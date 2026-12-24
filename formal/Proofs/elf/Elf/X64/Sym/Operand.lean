@@ -4,6 +4,8 @@ public import Elf.X64.Sym.Flags
 public import Elf.X64.Sym.Slots
 public import Elf.X64.Sym.Access
 
+open Kraken.X64 (Operation)
+
 /-!
 # Operands of instructions
 

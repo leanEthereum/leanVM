@@ -28,11 +28,19 @@ def flE : FlushesShape := ⟨⟨⟨0, 8⟩, []⟩, ⟨⟨0, 8⟩, []⟩⟩
 /-- G's records from `Flushes::default()` to the first `pair`: JUMP's columns and JUMP's `Flushes`, empty. -/
 abbrev rJ : GRecs := { named := true, fl := some {} }
 
-/-- **`Flushes::default()` from its six words**, the leaf's at the frame's 280. -/
+/-- `Flushes::default()` at the frame's `o`: two empty `Vec<Vec<Form>>`s (capacity `0`, the dangling pointer
+`8`). -/
+def flWAt (o : Nat) : List Write :=
+  [⟨0, o, 8, .lit 0⟩, ⟨0, o + 8, 8, .lit 8⟩, ⟨0, o + 16, 8, .lit 0⟩, ⟨0, o + 24, 8, .lit 0⟩, ⟨0, o + 32, 8, .lit 8⟩,
+    ⟨0, o + 40, 8, .lit 0⟩]
+
+theorem flW_eq : flW = flWAt 280 := rfl
+
+/-- **`Flushes::default()` from its six words**, the leaf's at the frame's `o`. -/
 theorem flushes_default [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
-    {fr : BitVec 64} (hb0 : env.regions[0]? = some (fr, 2072)) (h : wroteAll Sy flW = true) :
-    FlushesAt d.dmem (off fr 280) {} flE := by
-  simp only [wroteAll, flW, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
+    {fr : BitVec 64} (hb0 : env.regions[0]? = some (fr, 2072)) {o : Nat} (ho : o + 48 ≤ 2072)
+    (h : wroteAll Sy (flWAt o) = true) : FlushesAt d.dmem (off fr o) {} flE := by
+  simp only [wroteAll, flWAt, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   obtain ⟨h0, h8, h16, h24, h32, h40⟩ := h
   have hu : ∀ o v, o + 8 ≤ 2072 → v < 2 ^ 64 → wrote Sy 0 o (.lit v) = true →
       UsizeAt d.dmem (fr + BitVec.ofNat 64 o) v := fun o v ho hv hw => by
@@ -44,32 +52,32 @@ theorem flushes_default [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineDa
     rw [off, e, addr_add]
   refine ⟨⟨⟨?_, ?_, ?_, le_refl _, by decide, by decide, by decide⟩, rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩,
     ⟨⟨?_, ?_, ?_, le_refl _, by decide, by decide, by decide⟩, rfl, fun i h => absurd h (Nat.not_lt_zero _)⟩⟩
-  · rw [off]; exact hu 280 0 (by omega) (by decide) h0
-  · rw [e]; exact hu 288 8 (by omega) (by decide) h8
-  · rw [e]; exact hu 296 0 (by omega) (by decide) h16
-  · rw [e]; exact hu 304 0 (by omega) (by decide) h24
-  · rw [e1]; exact hu 312 8 (by omega) (by decide) h32
-  · rw [e1]; exact hu 320 0 (by omega) (by decide) h40
+  · rw [off]; exact hu o 0 (by omega) (by decide) h0
+  · rw [e]; exact hu (o + 8) 8 (by omega) (by decide) h8
+  · rw [e]; exact hu (o + 16) 0 (by omega) (by decide) h16
+  · rw [e]; exact hu (o + 24) 0 (by omega) (by decide) h24
+  · rw [e1, show o + 24 + 8 = o + 32 by omega]; exact hu (o + 32) 8 (by omega) (by decide) h32
+  · rw [e1, show o + 24 + 16 = o + 40 by omega]; exact hu (o + 40) 0 (by omega) (by decide) h40
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
-/-- **G's facts with JUMP's `Flushes`**, `Flushes::default()` written at the frame's 280. -/
+/-- **The facts with the `Flushes`**, `Flushes::default()` written at the frame's `r.fo`. -/
 theorem GFacts.addFl {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {d : MachineData} (h : GFacts rt σ0 m0 n r pad g d) (hr : r.fl = none)
-    (hfl : FlushesAt d.dmem (off (fr0 m0) 280) {} flE) : GFacts rt σ0 m0 n { r with fl := some {} } pad g d := by
+    (hfl : FlushesAt d.dmem (off (fr0 m0) r.fo) {} flE) : GFacts rt σ0 m0 n { r with fl := some {} } pad g d := by
   obtain ⟨⟨hdf, hP, σ, s, hrt, hperm, hnb, ⟨ht, hc, -, hl, hfs⟩⟩, hpad⟩ := h
   have hb : GShape.blocks { r with fl := some {} } { s with fl := flE } = GShape.blocks r s := by
     simp [GShape.blocks, hr, flE, FlushesShape.blocks, FormssShape.blocks, Buf.block]
   refine ⟨⟨hdf, hP, σ, { s with fl := flE }, hrt, ?_, ?_, ht, hc, fun f hf => ?_, hl, hfs⟩, hpad⟩
-  · show σ.live.Perm (pad ++ ((g 22, 624) :: GShape.blocks _ _) ++ σ0.live)
+  · show σ.live.Perm (pad ++ (r.rb g ++ GShape.blocks _ _) ++ σ0.live)
     rw [hb]
     exact hperm
-  · show ∀ x ∈ pad ++ ((g 22, 624) :: GShape.blocks _ _), _
+  · show ∀ x ∈ pad ++ (r.rb g ++ GShape.blocks _ _), _
     rw [hb]
     exact hnb
   · obtain rfl := Option.some.inj hf
-    exact hfl
+    exact ⟨hfl, show 24 * 0 < 2 ^ 63 by decide, show 24 * 0 < 2 ^ 63 by decide⟩
 
 /-- **`Flushes::default()` and `malloc(16)`**, from `gC5` to `gM1`: the key's buffer null or a new block. -/
 theorem gC5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
@@ -82,7 +90,7 @@ theorem gC5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
   have hA0 : Std0 gC5 = true := by decide
   have hun : (({ named := true } : GRecs).recs.all fun q => untouched wGC5.S0 0 q.1 q.2) = true := gC5_writes
   have hF := (GFacts.leaf hpre hS hA hA0 hm (callOk2_within gC5_call) (fun h => .inl h) hun (by decide)).addFl rfl
-    (flushes_default hm (frame_region hA hA0) gC5_fl)
+    (flushes_default hm (frame_region hA hA0) (by decide) (flW_eq ▸ gC5_fl))
   refine Eventually.mono (g_malloc (B := gM1) hmal hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) hA hm
     hpc hF (fun s _ j hj b sz hb i hi => ?_) gC5_call (by decide) hr1 hr2 (by omega) (by decide) (by decide)
     (fun _ j' h => by rcases h with rfl | rfl | rfl | ⟨h1, h2⟩ <;> [rfl; rfl; rfl; (interval_cases j' <;> rfl)])
@@ -121,8 +129,8 @@ omit [Host] in
 theorem inLim_blk {o hi : Nat} {b : BitVec 64} {sz : Nat} (hnw : NoWrap b sz) {a : BitVec 64} (h1 : b.toNat + o ≤ a.toNat) (h2 : a.toNat < b.toNat + hi) (hhi : hi ≤ sz) :
     InRange b sz a := (inRange_iff hnw).mpr ⟨by omega, by omega⟩
 
-/-- The first `prod`'s key: `[min(b, v_pc), max(b, v_pc)] = [6, 13]` (ghosts 50, 51). -/
-def Key1 (g : Nat → BitVec 64) : Prop := g 50 = 6 ∧ g 51 = 13
+/-- A two-column key `[x, y]` in the ghosts 50, 51. -/
+def Key2 (x y : Nat) (g : Nat → BitVec 64) : Prop := g 50 = BitVec.ofNat 64 x ∧ g 51 = BitVec.ofNat 64 y
 
 /-- **The key and `malloc(544)`**, from `gB1` to `gM2`: the key `[min(b, v_pc), max(b, v_pc)]` in region 10 (ghosts
 50, 51), the leaf null or a new block. -/
@@ -131,19 +139,19 @@ theorem gB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (hA : AtT k S σ0 m0 gB1 (GFacts rt σ0 m0 14 rJ [(g 48, 16)]) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 gM2
-        (fun g d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g d ∧ Key1 g) g' st') st := by
+        (fun g d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g d ∧ Key2 6 13 g) g' st') st := by
   have hS : 2064 ≤ S := by omega
   have h37 : g 37 = 6 := hA.p.1.2.1.2 6 (by omega)
   have h39 : g 39 = 13 := hA.p.1.2.1.2 8 (by omega)
-  have hk : ∀ d2, Key1 (gC [(50, minS), (51, maxS)] [(.rax, 49)] [] (gB1.envAt k g st.data) d2) := fun d2 => by
+  have hk : ∀ d2, Key2 6 13 (gC [(50, minV 37 39), (51, maxV 37 39)] [(.rax, 49)] [] (gB1.envAt k g st.data) d2) := fun d2 => by
     have e37 : (gB1.envAt k g st.data).vars 37 = 6 := h37
     have e39 : (gB1.envAt k g st.data).vars 39 = 13 := h39
     refine ⟨?_, ?_⟩
-    · show minS.eval (gB1.envAt k g st.data) = 6
-      simp only [minS, Sym.eval, SBool.eval, e37, e39]
+    · show (minV 37 39).eval (gB1.envAt k g st.data) = 6
+      simp only [minV, Sym.eval, SBool.eval, e37, e39]
       decide
-    · show maxS.eval (gB1.envAt k g st.data) = 13
-      simp only [maxS, Sym.eval, SBool.eval, e37, e39]
+    · show (maxV 37 39).eval (gB1.envAt k g st.data) = 13
+      simp only [maxV, Sym.eval, SBool.eval, e37, e39]
       decide
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := gB1_regs
@@ -164,7 +172,7 @@ theorem gB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (by decide) hA hm hpc hF (fun s _ j hj b sz hb i hi => ?_) gB1_call (by decide) hr1 hr2 (by omega) (by decide)
     (by decide)
     (fun _ j' h => by rcases h with rfl | rfl | rfl | ⟨h1, h2⟩ <;> [rfl; rfl; rfl; (interval_cases j' <;> rfl)])
-    (fun _ => rfl) (fun _ => rfl) (Q := Key1) hk
+    (fun _ => rfl) (fun _ => rfl) (Q := Key2 6 13) hk
   have hj : j = 6 ∨ j = 10 := by simpa [gB1, cutG] using hj
   rcases hj with rfl | rfl
   · rw [show (gB1.regions g)[6]? = some (g 22, 624) from rfl, Option.some.injEq, Prod.mk.injEq] at hb
@@ -177,10 +185,10 @@ theorem gB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The leaf**, from `gM2` to `gB2`: a null block stops at `handle_alloc_error`; a block is region 11. -/
 theorem gM2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : AtT k S σ0 m0 gM2 (fun g d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g d ∧ Key1 g) g st) :
+    (hA : AtT k S σ0 m0 gM2 (fun g d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g d ∧ Key2 6 13 g) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB2
-        (fun g d => GFacts rt σ0 m0 14 rJ [(g 48, 16), (g 49, 544)] g d ∧ Key1 g) g' st') st := by
+        (fun g d => GFacts rt σ0 m0 14 rJ [(g 48, 16), (g 49, 544)] g d ∧ Key2 6 13 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM2 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨_, _, hpc⟩ => .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)),
       fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨g, ?_⟩), trivial⟩
@@ -189,7 +197,7 @@ theorem gM2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     cases this
   have h := g_blk (A := gM2) (B := gB2) (n := 14) (r := rJ) (pad := [(g 48, 16)]) (j := 49) (sz := 544) hpre hS
     (by decide) (by decide) rfl rfl (by decide) rfl (by decide) rfl rfl (by decide) (by decide) (by decide)
-    (hA.reP (P' := fun g' d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g' d ∧ Key1 g') hA.p) hnz (fun s _ j hj b sz hb i hi => ?_) hm hpc gM2_edge gM2_within
+    (hA.reP (P' := fun g' d => GMal rt σ0 m0 14 rJ [(g 48, 16)] 49 544 g' d ∧ Key2 6 13 g') hA.p) hnz (fun s _ j hj b sz hb i hi => ?_) hm hpc gM2_edge gM2_within
   · rw [show gOf [] (gM2.envAt k g st.data) = g from funext fun _ => rfl] at h
     exact h.reP h.p
   have hj : j = 6 ∨ j = 10 := by simpa [gM2, cutG] using hj

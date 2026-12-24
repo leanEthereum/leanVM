@@ -222,6 +222,51 @@ theorem FlushesAt.move {f : FlushesRs} {s : FlushesShape} (h : FlushesAt d a f s
   ⟨h.1.move (hs.head (by omega)) (hb.mono fun _ hr => List.mem_append_left _ hr),
     h.2.move (hs.sub (k := 24) (by omega)) (hb.mono fun _ hr => List.mem_append_right _ hr)⟩
 
+/-- The bytes a `Vec`'s first `l` elements of `24` bytes copied: as a `FormAt` moves. -/
+theorem same_of_bytesOf {p q : BitVec 64} {n : Nat} (h : BytesAt d' q (bytesOf d p n))
+    (hmap : Mapped d p n) {o m : Nat} (hom : o + m ≤ n) : Same d d' (off p o) (off q o) m := fun i hi => by
+  have hl : (NativeRustcX64.bytesOf d p n).length = n := by simp [NativeRustcX64.bytesOf]
+  have hget : ∀ j (hj : j < (NativeRustcX64.bytesOf d p n).length),
+      (NativeRustcX64.bytesOf d p n)[j] = (d.get? (p + BitVec.ofNat 64 j)).getD 0 := by
+    simp [NativeRustcX64.bytesOf]
+  rw [off, off, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, h (o + i) (by rw [hl]; omega), hget]
+  obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap (o + i) (by omega))
+  rw [hy]
+  rfl
+
+/-- **A `Vec<Vec<Form>>` with a row pushed**: the old rows' 24-byte headers copied to the new buffer `b'`, their
+blocks unchanged, the new row at the end. -/
+theorem FormssAt.snoc {fss : List (List FormRs)} {s : FormssShape} (h : FormssAt d a fss s)
+    (hmap : Mapped d s.buf.ptr (24 * fss.length)) (hag : Agree d d' (s.rows.flatMap FormsShape.blocks))
+    {b' : Buf} (hv : VecHdrAt d' a' b' (fss.length + 1))
+    (hby : BytesAt d' b'.ptr (bytesOf d s.buf.ptr (24 * fss.length))) {row : List FormRs} {sr : FormsShape}
+    (hr : FormsAt d' (off b'.ptr (24 * fss.length)) row sr) :
+    FormssAt d' a' (fss ++ [row]) ⟨b', s.rows ++ [sr]⟩ := by
+  obtain ⟨-, hl, hf⟩ := h
+  refine ⟨by simpa using hv, by simp [hl], fun i hi hi' => ?_⟩
+  simp only [List.length_append, List.length_singleton] at hi hi'
+  rcases Nat.lt_or_ge i fss.length with h1 | h1
+  · simp only [List.getElem_append_left h1, List.getElem_append_left (show i < s.rows.length by omega)]
+    exact (hf i h1 (by omega)).move (same_of_bytesOf hby hmap (by omega))
+      (hag.mono fun x hx => List.mem_flatMap.mpr ⟨_, List.getElem_mem _, hx⟩)
+  · obtain rfl : i = fss.length := by omega
+    simp only [List.getElem_append_right (le_refl _), Nat.sub_self, List.getElem_cons_zero,
+      List.getElem_append_right (show s.rows.length ≤ fss.length by omega), hl]
+    exact hr
+
+/-- **A `Flushes` after `pair`**, from its two `Vec<Vec<Form>>`s with a row pushed. -/
+theorem FlushesAt.pair {f : FlushesRs} {s : FlushesShape} (h : FlushesAt d a f s)
+    (hmP : Mapped d s.push.buf.ptr (24 * f.push.length)) (hmL : Mapped d s.pull.buf.ptr (24 * f.pull.length))
+    (hag : Agree d d' (s.push.rows.flatMap FormsShape.blocks ++ s.pull.rows.flatMap FormsShape.blocks))
+    {bP bL : Buf} (hvP : VecHdrAt d' a bP (f.push.length + 1)) (hvL : VecHdrAt d' (off a 24) bL (f.pull.length + 1))
+    (hbyP : BytesAt d' bP.ptr (bytesOf d s.push.buf.ptr (24 * f.push.length)))
+    (hbyL : BytesAt d' bL.ptr (bytesOf d s.pull.buf.ptr (24 * f.pull.length))) {push pull : List FormRs}
+    {sP sL : FormsShape} (hfP : FormsAt d' (off bP.ptr (24 * f.push.length)) push sP)
+    (hfL : FormsAt d' (off bL.ptr (24 * f.pull.length)) pull sL) :
+    FlushesAt d' a (f.pair push pull) ⟨⟨bP, s.push.rows ++ [sP]⟩, ⟨bL, s.pull.rows ++ [sL]⟩⟩ :=
+  ⟨h.1.snoc hmP (hag.mono fun _ hx => List.mem_append_left _ hx) hvP hbyP hfP,
+    h.2.snoc hmL (hag.mono fun _ hx => List.mem_append_right _ hx) hvL hbyL hfL⟩
+
 /-! ## Tables -/
 
 /-- Column names copied: the `Vec<String>`'s 24 bytes moved, the buffer's and the names' blocks unchanged. -/

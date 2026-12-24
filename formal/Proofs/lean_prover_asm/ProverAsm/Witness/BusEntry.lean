@@ -347,7 +347,7 @@ theorem holdsAt_append {d : DataMem} {a : BitVec 64} {l₁ l₂ : List UInt8} (h
   refine ⟨fun i hi ↦ ?_, fun i hi ↦ ?_⟩
   · rw [h i (by rw [List.length_append]; omega), List.getElem_append_left hi]
   · have := h (l₁.length + i) (by rw [List.length_append]; omega)
-    rw [← add_ofNat_add] at this
+    rw [← ProverAsm.Runtime.add_ofNat_add] at this
     rw [this]
     simp [List.getElem_append_right]
 
@@ -403,7 +403,7 @@ theorem usizeAt_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Holds
   refine ⟨hn, fun i hi ↦ ?_⟩
   have hi' : i < 8 := by rw [length_w] at hi; exact hi
   have := h (j + i) (by omega)
-  rw [← add_ofNat_add] at this
+  rw [← ProverAsm.Runtime.add_ofNat_add] at this
   rw [this, List.getElem_of_eq hw.symm hi, List.getElem_take, List.getElem_drop]
 
 /-! ## The runtime, the pool, the scratch, the transcript -/

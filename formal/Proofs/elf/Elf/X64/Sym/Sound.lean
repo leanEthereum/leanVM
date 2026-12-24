@@ -9,6 +9,8 @@ public import Elf.X64.Sym.Sound.Bmi
 public import Elf.X64.Sym.Sound.Atomic
 public import Elf.X64.Sym.Sound.VecOps
 
+open Kraken.X64 (Operation)
+
 /-!
 # The symbolic executor is sound
 

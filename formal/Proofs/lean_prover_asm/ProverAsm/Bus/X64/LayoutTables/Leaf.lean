@@ -33,6 +33,9 @@ def copied (S : SState) (rd od rs os w : Nat) : Bool :=
 def untouched (S : SState) (r o n : Nat) : Bool :=
   (List.range n).all fun t => findWrite r (o + t) S.mem == none
 
+/-- The leaf leaves the frame's `8 · w` bytes at `os` alone (`os = od`) or copies them to `od`. -/
+def movedW (S : SState) (os od w : Nat) : Bool := (os == od && untouched S 0 os (8 * w)) || copied S 0 od 0 os w
+
 /-- The leaf's word at offset `o` of region `r` is `v`. -/
 def wrote (S : SState) (r o : Nat) (v : Sym) : Bool :=
   (List.range 8).all fun t => findWrite r (o + t) S.mem == some (v, t)
