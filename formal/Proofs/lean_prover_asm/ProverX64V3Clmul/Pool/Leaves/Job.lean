@@ -49,13 +49,14 @@ theorem leaves_jobSpec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S S' 
   rw [hentry]
   have hlf : LevelsFit y := levelsFit_of hinv
   refine (trampoline_run (x := x) hp hdk hx hfs hps hms).mono fun st h ↦ h.imp (fun h ↦ ?_) id
-  obtain ⟨hpc, hsp, hsv, hso, ⟨σ', hrtσ, htls, hlive, hown, -⟩, hmem, hdf'⟩ := h
+  obtain ⟨hpc, hsp, hsv, hso, ⟨⟨σ', hrtσ, htls, hlive, hown, -⟩, hhole⟩, hmem, hdf'⟩ := h
   have hnoNew : ∀ p, ¬ NewLive σ σ' T lines lines p := fun p ⟨b, hb, hnew, hnl, _⟩ ↦ by
     rw [hlive] at hb
     rcases hnew with h | ⟨i, hi, he⟩
     · exact h hb
     · exact hnl i hi he
-  refine ⟨hpc, hsp, σ', lines, ⟨⟨leavesEff y c m.dmem, rfl, fun p hp ↦ ?_⟩, hsv, hdf'⟩,
+  refine ⟨hpc, hsp, σ', lines, ⟨⟨leavesEff y c m.dmem, rfl, fun p hp ↦ ?_⟩, hsv, hdf',
+      ProverAsm.Witness.X64.Tramp.HoleNow.holeKept hhole⟩,
     ⟨hrtσ, htls, fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun b hb _ ↦ by rw [hlive]; exact hb,
       fun p hp ↦ (hown p hp).elim .inl fun h ↦ .inr (.inl h),
       fun b hb hn ↦ absurd (by rw [hlive] at hb; exact hb) hn⟩, fun _ h ↦ by cases h⟩

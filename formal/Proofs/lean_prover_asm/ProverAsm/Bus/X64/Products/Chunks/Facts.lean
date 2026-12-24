@@ -351,23 +351,30 @@ theorem Done.wordAt (hF : y.Fits vals) {d0 : DataMem} (hI : y.Inv d0) {c : Claim
   WordAt.of_agree (hI.1 w hw).1 fun i hi ↦ h.get? hF hI.2.2.1 (hR i hi) ((hI.1 w hw).2.2 i hi)
 
 /-- **The claim's end meets the trampoline's contract**: memory the claim's effect but on the
-trampoline's stack, the callee-saved registers and mapped memory kept, the direction flag clear;
-the runtime's state and the workers' scratches untouched (the job's bytes and the stack are off
-them), no heap. -/
+trampoline's stack, the callee-saved registers and mapped memory kept, the direction flag clear,
+the hole left alone (the claim writes only the destination and its stack, data memory); the
+runtime's state and the workers' scratches untouched (the job's bytes and the stack are off them),
+no heap. -/
 theorem Done.post [Kraken.Labels] (hF : y.Fits vals) (hnw : y.dst.toNat + 24 * y.len < 2 ^ 64)
     {rt : Runtime} {S T off' : Nat} {tbs : Nat → BitVec 64} {σ : RtState}
     {lines : Nat → BitVec 64 × Nat} {J : BitVec 64 → Prop} (hJ : ∀ p, y.Dst p → J p) {c : Claim}
-    {m m' : MachineData} (hrt : RtAt rt σ m.dmem) (hts : TlsScratch σ T tbs off' lines m.dmem)
+    {m m' : MachineData} (hmD : Mapped m.dmem y.dst (24 * y.len)) (hst : StackOk m S)
+    (hrt : RtAt rt σ m.dmem) (hts : TlsScratch σ T tbs off' lines m.dmem)
     (hoff : ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off' lines p)
     (h : y.Done vals m.dmem c (scratch m S) c.stop m'.dmem) (hsv : Saved m m') (hdf : m'.df = false) :
     ∃ σ' lines', ClaimPost S (y.eff vals) Eq σ σ' T lines lines' c m m' ∧
       RtStep rt T tbs off' σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off' lines' (fun _ ↦ []) m'.dmem := by
   have hsc : ∀ p, scratch m S p → scratchRet m S p := fun p hp ↦ by
     unfold scratch scratchRet InRange at *; omega
-  refine ⟨σ, lines, ⟨⟨_, rfl, fun p hp ↦ h.1 p fun h' ↦ hp (.inl h')⟩, hsv, hdf⟩,
+  have hout : SameOutside m.dmem m'.dmem (fun p ↦ y.W c p ∨ scratch m S p) := fun p hp ↦
+    (h.1 p fun h' ↦ hp (.inr h')).trans (get?_eff_out hF hnw c _ fun h' ↦ hp (.inl h'))
+  have hhole : HoleKept m m' := HoleKept.of_sameOutside hout fun p hp ↦ hp.elim
+    (fun hw ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hmD (W_dst hw))
+    fun hs ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hst.2.2 (hsc p hs)
+  refine ⟨σ, lines, ⟨⟨_, rfl, fun p hp ↦ h.1 p fun h' ↦ hp (.inl h')⟩, hsv, hdf, hhole⟩,
     ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt hts hsv.2 (W := fun p ↦ y.W c p ∨ scratch m S p)
       (fun p hp ↦ ?_) (fun p hp ↦ ?_), jobHeap_nil⟩
-  · exact (h.1 p fun h' ↦ hp (.inr h')).trans (get?_eff_out hF hnw c _ fun h' ↦ hp (.inl h'))
+  · exact hout p hp
   · rcases hp with hp | hp
     · exact hoff p (.inl (hJ p (W_dst hp)))
     · exact hoff p (.inr (hsc p hp))

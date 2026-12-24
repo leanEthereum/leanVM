@@ -260,7 +260,7 @@ theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S
   have hrs : rspOf st1.data = x.fb := by
     rw [rsp_leaf (o := 0) rfl hm hrsp, h17]; exact BitVec.add_zero _
   have hrt1c := hrt1
-  obtain ⟨σ, hrtσ, htls, -, hown, -⟩ := hrt1
+  obtain ⟨⟨σ, hrtσ, htls, -, hown, -⟩, -⟩ := hrt1
   have hlv0 : (liveOf rowsS).eval env = BitVec.ofNat 64 (liveB x.y t ci j) :=
     liveOf_eval (blkRows_eval rfl hC' hr) f29 f33 hrows hz (by omega)
   let cur := vals ((lvsB x.y t ci j).extract 0 (liveB x.y t ci j))
@@ -395,7 +395,7 @@ theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S'
   have hrs : rspOf st1.data = x.fb := by
     rw [rsp_leaf (o := 0) rfl hm hrsp, h17]; exact BitVec.add_zero _
   have hrt1c := hrt1
-  obtain ⟨σ, hrtσ, -, -, hown, -⟩ := hrt1
+  obtain ⟨⟨σ, hrtσ, -, -, hown, -⟩, -⟩ := hrt1
   let cur := vals ((p4B x.y t ci j).extract 0 (liveB x.y t ci j / 4))
   have hsz : ((p4B x.y t ci j).extract 0 (liveB x.y t ci j / 4)).size = liveB x.y t ci j / 4 := by
     rw [Array.size_extract, size_p4B]; have := Nat.div_le_div_right (c := 4) hlive; omega

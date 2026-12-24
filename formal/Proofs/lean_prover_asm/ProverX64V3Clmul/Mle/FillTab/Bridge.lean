@@ -496,8 +496,16 @@ theorem dispatchPost (h : DispParts rt S σ T pool wp cell sc rs ro m) {w0 : Nat
     · exact not_isNone_of_isSome (h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1 q hq) hu
     · obtain ⟨i, hi, hl⟩ := hG q hg
       exact h.reads_not_sc (.inl hq) (line_mem sc hi) hl
+  -- The pool's blocks hold a byte of the pool's memory, so none is a scratch line: they stay live.
+  have hpl : PoolLive σ' pool wp T m'.dmem :=
+    ProverAsm.Runtime.PoolLive.of_agree h.ready.2.2.2.2.2.2 (by obtain ⟨_, -, hw⟩ := h.ready.2.2.1; omega) harr'
+      fun b hb ⟨q, hin, hq⟩ ↦ hlive b hb fun hbs ↦ by
+        simp only [Scratches.blocks, List.mem_map, List.mem_range] at hbs
+        obtain ⟨i, hi, rfl⟩ := hbs
+        exact h.reads_not_sc (.inl hq) (line_mem sc hi) hin
   refine ⟨lines', ⟨⟨hinv, hla, hgot⟩, fun b hb hs _ ↦ hlive b hb hs,
-      ⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls, h.ready.2.2.2.2⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
+      ⟨hD.pub.topo, h.poolPre.of_pool hpool harr' hpown, ⟨w0, hD.pub.cellW, hD.pub.w0⟩, hD.tls,
+        h.ready.2.2.2.2.1, h.ready.2.2.2.2.2.1, hpl⟩, fun q hq ↦ (poolMem_congr harr' q).mp hq,
       fun i hi q hq ↦ .inl (hlines i hi q hq), fun b hb hnb q hq ↦ ?_, fun q hq ↦ ?_⟩, hsv, hdf,
     fun p hp ↦ hso p fun hc ↦ hp ?_⟩
   · obtain ⟨i, hi, rfl⟩ := hkept b hb (.inl hnb)

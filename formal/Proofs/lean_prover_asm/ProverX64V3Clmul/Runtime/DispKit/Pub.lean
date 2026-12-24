@@ -235,8 +235,10 @@ structure FrameOk (K : DispSite) (c : DispCtx) : Prop where
 `lines`, in the head's data `d`: the frame's numbers; the call's stack data memory, none of the
 dispatch's shared bytes, none of the runtime's, no byte of its GOT slots; the runtime (`RtAt`);
 the dispatching thread's statics (`PubPre`) and, with two threads, the pool's (`PoolPre`); the
-workers' scratches (`TlsScratch`); the shared bytes data memory, none of the runtime's or a GOT
-slot's, the lines apart from the rest of them; the closure's vtable (its `call` slot the
+workers' scratches (`TlsScratch`); the shared bytes data memory, none of the runtime's, and off the
+workers' `SCRATCH` cells none of a GOT slot's (a cell is thread-local storage, which the kit's
+dispatch does not need apart from the GOT, as `Mle.FillTab.DispAt.own` states), the lines apart
+from the rest of them; the closure's vtable (its `call` slot the
 trampoline, the slot's bytes none of the call's stack or the shared bytes). -/
 structure HeadInv [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState)
     (lines : Nat → BitVec 64 × Nat) (d : MachineData) : Prop where
@@ -249,7 +251,8 @@ structure HeadInv [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState)
   pub : PubPre c.X.T c.X.it c.X.cell c.X.w0 σc d.dmem
   pool : 2 ≤ c.X.T → PoolPre c.X.p c.X.wp c.X.T c.X.it c.X.cell σc d.dmem
   tls : TlsScratch σc c.X.T c.X.tbs c.X.off lines d.dmem
-  own : ∀ q, c.X.Shared lines d.dmem q → ¬ σc.own q ∧ GotApart q 1
+  own : ∀ q, c.X.Shared lines d.dmem q → ¬ σc.own q ∧
+    ((∀ i < c.X.T, ¬ InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q) → GotApart q 1)
   mapped : ∀ q, c.X.Shared lines d.dmem q → (d.dmem.get? q).isSome
   linesApart : ∀ i < c.X.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q →
     ¬ c.X.Fixed d.dmem q

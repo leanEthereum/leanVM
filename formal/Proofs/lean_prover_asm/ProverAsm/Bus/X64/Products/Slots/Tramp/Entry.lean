@@ -72,7 +72,8 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + tc.o 1) ∧
       rspOf st.data = fb (3 * tc.m3) m + 8#64 ∧ reg st.data .rbx = reg m .rdx ∧
       reg st.data .r15 = reg m .rsi ∧ reg st.data .r14 = y.data ∧ reg st.data .r12 = y.v ∧
-      reg st.data .rax = tb ∧ MemOk (3 * tc.m3) S σ m st.data.dmem ∧ st.data.df = false ∧
+      reg st.data .rax = tb ∧ MemOk (3 * tc.m3) S σ m st.data.dmem ∧ HoleKept m st.data ∧
+      st.data.df = false ∧
       ∃ σ', rt.Inv σ' st.data.dmem ∧ LiveApart σ' st.data.dmem ∧ GotSlots σ' st.data.dmem ∧
         σ'.live = σ.live ∧ ∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone)
       ⟨m, Host.addrOf (k + tc.o 0)⟩ := by
@@ -208,9 +209,15 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
       rw [Sym.inRange_iff (by have := hx.frame_noWrap; omega)] at h
       omega) (htlsJ i hi)
   have hdf1 : st1.data.df = false := hm1.df.trans hx.df
-  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
+  have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.pltHole htls hplt σ
   refine call_then hpc1 hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hx.JS_mapped (htlsJ i hi)),
-    by rw [hrdi1']; exact hx.inv.2.2.2.2.1.2.1, hdf1⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax⟩, hdf2⟩ ↦ ?_
+    by rw [hrdi1']; exact hx.inv.2.2.2.2.1.2.1, hdf1⟩
+    fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax, hhole2⟩, hdf2⟩ ↦ ?_
+  -- The hole: the entry block writes only its frame, data memory; `__tls_get_addr` leaves it alone.
+  have hhole : HoleKept m st2.data :=
+    (HoleKept.of_sameOutside (m' := st1.data) (R := InRange (fb (3 * tc.m3) m) (fr (3 * tc.m3))) hso1
+      fun p h ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hx.frame_mapped
+        (by unfold InRange at h ⊢; omega)).trans hhole2
   obtain ⟨hsv, hinv', hlive', hso2, hown', hgot'⟩ := hpost
   -- Bytes at or above `fb + 8` that are the trampoline's are kept by the call.
   have hkeep2 : ∀ p, (rspOf m).toNat - fr (3 * tc.m3) ≤ p.toNat → ¬ σ.own p →
@@ -237,7 +244,7 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
     hx.inv.2.2.2.2.1.2.2.of_agree fun i hi ↦ hso1 _ fun h ↦ htlsFr (8 + i) (by omega) (by
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at h)
   refine .done _ ⟨by rw [hpc2, Nat.add_assoc, tc.next 0 (by simp)], hrsp2', ?_, ?_, ?_, ?_, ?_,
-    ⟨?_, ?_, ?_, ?_⟩, hdf2, σ', hinv', hlive', hgot', hkl, fun p hp ↦ ?_⟩
+    ⟨?_, ?_, ?_, ?_⟩, hhole, hdf2, σ', hinv', hlive', hgot', hkl, fun p hp ↦ ?_⟩
   · rw [hreg .rbx rfl]
     show st1.data.regs.get64 .rbx = _
     rw [hm1.regs _ _ hrbx]

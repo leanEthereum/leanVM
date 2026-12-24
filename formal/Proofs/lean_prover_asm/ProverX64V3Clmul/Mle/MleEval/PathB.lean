@@ -368,7 +368,7 @@ theorem pathB (hp : Placed code k)
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
       beq_eq_false_iff_ne] at hc
     exact hc
-  obtain ⟨-, hh, -, hlive1⟩ := hal.2.resolve_left fun h ↦ hbuf0 h.1
+  obtain ⟨-, hh, -, hlive1⟩ := hal.2.1.resolve_left fun h ↦ hbuf0 h.1
   set m1 := st3.data with hm1def
   have hd12 : m1.dmem = m2.dmem := hm3.dmem_eq_ro hwf2 hmB2
   have hreg3 : ∀ r v, wB2.S1.reg r = some v → reg m1 r = v.eval env2 := fun r v hv ↦ hm3.regs r v hv

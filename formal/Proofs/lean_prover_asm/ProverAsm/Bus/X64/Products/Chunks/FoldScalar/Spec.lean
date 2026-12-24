@@ -158,7 +158,7 @@ theorem foldScalarJob_spec {kw Sm : Nat} (hp : Placed code k)
   refine (claim_run hp hfw hx).mono fun st h ↦ ?_
   rcases h with ⟨hpc, hrsp, hD, hsv, hdf'⟩ | hstop
   · exact .inl ⟨hpc, hrsp, ChunksView.Done.post hx.valsFit hx.inv.2.2.1 (J := JF y inputs)
-      (fun _ hp ↦ .inl (.inl hp)) hrt hts hoff hD hsv hdf'⟩
+      (fun _ hp ↦ .inl (.inl hp)) hx.inv.2.1 hst hrt hts hoff hD hsv hdf'⟩
   · exact .inr hstop
 
 end

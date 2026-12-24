@@ -113,7 +113,7 @@ theorem Ok.memcpyCall (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
   have hrs : rspOf st1.data = x.fb := by
     rw [rsp_leaf (o := 0) (by rw [hArs]; rfl) hm hrsp, h17]; exact BitVec.add_zero _
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  obtain ⟨σr, hrtσ, -, -, hown, -⟩ := hrt
+  obtain ⟨⟨σr, hrtσ, -, -, hown, -⟩, -⟩ := hrt
   have hstk : StackOk st1.data x.S' := (hx.rtPreF hrs hk1 hrtσ hown).1
   obtain ⟨hfnw, hfm, -⟩ := hx.framePart (o := o) (n := n) hon
   have hmapD : Mapped st1.data.dmem D n := fun i hi ↦ hx.outKept hk1 (hDo i hi)

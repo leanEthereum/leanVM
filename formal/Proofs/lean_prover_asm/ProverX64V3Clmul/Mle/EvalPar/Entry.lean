@@ -161,13 +161,13 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     (hso : SameOutside m.dmem m'.dmem (fun q ↦ scratch m S q ∨ InRange (reg m .rdi) 24 q))
     (hzero : ∀ i < 24, m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) = some 0) :
     MleEvalParPost rt S σ T pool wp cell sc table point m m' := by
-  obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, -, -, -, hrg, hsp, -, hsa, hss, -, -, hin⟩ := hpre
+  obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, -, -, -, hrg, hsp, -, hsa, hss, -, -, hin, -⟩ := hpre
   obtain ⟨hstk, hinv, hla, hno, hgot, hgoff⟩ := hrt
   have hscr : ∀ q, scratch m S q → scratchRet m S q := fun _ h ↦ scratchRet_of_scratch h
   -- The result's region: first of the regions.
   have hrdiR := hrg.1 (reg m .rdi, 24) (by simp [mleRegions])
   have hrdiIn : ∀ q, InRange (reg m .rdi) 24 q → InRegions (mleRegions m table.length point.length ++
-      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
       (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))) q :=
     fun q hq ↦ ⟨(reg m .rdi, 24), by simp [mleRegions], hq⟩
   have hown : ∀ q, InRange (reg m .rdi) 24 q → ¬ σ.own q := fun q hq ho ↦ by

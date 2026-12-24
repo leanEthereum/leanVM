@@ -7,7 +7,8 @@ public import ProverX64V3Clmul.Pool.Leaves.Kit
 
 The facts of the cut proof (`At2`'s `P`), by cut: the ghosts' meanings and the memory.
 
-- `Rt x d`: the runtime as at the entry, from `σ0` (`Tramp.RtNow` without blocks of the claim);
+- `Rt x d`: the runtime as at the entry, from `σ0` (`Tramp.RtNow` without blocks of the claim), and
+  the hole kept since the entry (`Tramp.RtNowH`);
 - `MemT x t d`: the output's bytes those of the claim's tasks before `t`;
 - `TaskG`, `ChunkG`, `GrpG`, `BlockG`: the ghosts of the task, its chunk, its group, the block;
 - `StAt x st d`: the model's state `st` in memory, its levels over the memory before the task
@@ -28,9 +29,9 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 section
 variable [Kraken.Labels] (x : Ctx)
 
-/-- The runtime as at the entry. -/
+/-- The runtime as at the entry, and the hole kept since then. -/
 abbrev Rt (d : MachineData) : Prop :=
-  ProverAsm.Witness.X64.Tramp.RtNow x.rt x.T x.tbs x.off x.lines x.σ0 x.m0 [] d.dmem
+  ProverAsm.Witness.X64.Tramp.RtNowH x.rt x.T x.tbs x.off x.lines x.σ0 x.m0 [] d.dmem
 
 /-- The memory before task `t`. -/
 abbrev bef (t : Nat) : DataMem := before x.y x.start t x.m0.dmem

@@ -206,7 +206,7 @@ theorem Ok.pcbStep (hx : Ok x) {l c n ci j : Nat} {g : Nat → BitVec 64} {d d' 
     · exact hx.stage_copyW ho (by omega) hw
   unfold NoWrap at hnw
   refine ⟨hC, ?_, hdf.trans hdf0, ?_, ?_, ?_, ?_, hpg, hs⟩
-  · refine ProverAsm.Witness.X64.Tramp.RtNow.frame hrt hk hso fun p hp ↦ ?_
+  · refine ProverAsm.Witness.X64.Tramp.RtNowH.frame hrt hk hso fun p hp ↦ ?_
     rcases hp with hp | hp
     · have ho := hdo p hp
       have hr := hx.offRt p (.inl (.inr ho))

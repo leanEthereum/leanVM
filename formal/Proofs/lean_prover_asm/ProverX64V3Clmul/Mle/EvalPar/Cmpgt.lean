@@ -6,12 +6,12 @@ public import Elf.X64.Sym.Walk
 /-!
 # `VPCMPGTQ` against zero, one step (x86-64)
 
-The symbolic executor has no 64-bit signed compare of vectors (`vpcmpgt .W64`). `mle_eval_par`'s
-combine of the slots uses it only as `vpcmpgtq x, zero, dst`, the sign mask of `x`: lane `j` is all
-ones when `x`'s lane `j` has its top bit set, else zero. `cmpgt0F` computes those lanes when the
-first source's lanes are literal zeros, `cmpgtAt code i S` the state after directive `i` (such a
-`vpcmpgtq`), and `cmpgtAt_ok` steps the machine over it: a walk stuck at `i` goes on at `i + 1`
-from `cmpgtAt`'s state.
+`mle_eval_par`'s combine of the slots uses `vpcmpgtq` only as `vpcmpgtq x, zero, dst`, the sign
+mask of `x`: lane `j` is all ones when `x`'s lane `j` has its top bit set, else zero. `cmpgt0F`
+computes those lanes, in the form the combine's facts state (`maskS`), when the first source's lanes
+are literal zeros, `cmpgtAt code i S` the state after directive `i` (such a `vpcmpgtq`), and
+`cmpgtAt_ok` steps the machine over it: a walk cut at `i` (`combCuts`) goes on at `i + 1` from
+`cmpgtAt`'s state.
 -/
 
 namespace ProverX64V3Clmul.Mle.EvalPar
@@ -35,7 +35,7 @@ def cmpgtAt (code : List Directive) (i : Nat) (S : SState) : Option SState :=
 
 end
 
-section
+public section
 variable [Kraken.Labels] {env : Env}
 
 theorem cmpgt0F_ok {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
@@ -66,7 +66,7 @@ theorem cmpgt0F_ok {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
 
 end
 
-section
+public section
 variable [Host] {env : Env} {code : List Directive} {k : Nat}
 
 /-- **A walk stuck at a `VPCMPGTQ` against zero goes on**: the machine at directive `i`, in a
@@ -96,14 +96,15 @@ theorem cmpgtAt_ok (hp : Placed code k) {i : Nat} {S S' : SState} (h : cmpgtAt c
     obtain ⟨d, pc⟩ := st
     simp only at hpc
     subst hpc
-    refine Eventually.bind (Host.eventually_of_interp hk (post := fun st ↦ Match env S₁ st.data ∧
-      PcOk env .fall (Host.addrOf (k + i + 1)) st) ?_) fun st ⟨hm1, hpc1⟩ ↦ ?_
+    refine Eventually.bind (Eventually.step1 (Rd := env.Rd) (Wr := env.Wr)
+      (Host.eventually_of_interpE (env := env) hk (post := fun st ↦
+        Match env S₁ st.data ∧ PcOk env .fall (Host.addrOf (k + i + 1)) st) ?_)) fun st ⟨hm1, hpc1⟩ ↦ ?_
     · have hlt : Width.W64.toLaneWidth.bits < w.bits := by cases w <;> decide
       have hA := vex2_ok (fun a b ↦ BitVec.packedBinOp Width.W64.toLaneWidth
           (fun x y ↦ if y.slt x then BitVec.allOnes _ else 0) a b hlt)
         (fun la lb r a b hF ha hb ↦ cmpgt0F_ok hF ha hb hlt) hwf hm hv
         ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩
-      simp only [Directive.interp, Instr.interp, AvxOperation.interp, Kraken.Effects.All]
+      simp only [Directive.interp, Instr.interp, AvxOperation.interp]
       exact hA
     · exact cont st hm1 hpc1
   · cases h
