@@ -376,6 +376,16 @@ variable [Host] {rt : Runtime} {S lanes : Nat} {sink : Sink} {cx : Ctx} {p np up
   {σ : RtState} {k first : Nat} {xs : List K} {m m1 : MachineData} {s : MachineState} {ups : List (BitVec 64)}
   {d0 : DataMem} {x : Conf}
 
+omit [Host] in
+/-- **The Merkle heap after the flags are allocated**: with the `Once` word complete and the header's flags'
+pointer and count those of `fl`, the heap is the one block `fl`. -/
+theorem merkleHeap_of_once {p : BitVec 64} {d : DataMem} {fl : BitVec 64 × Nat} (hO : OnceDone p d)
+    (hP : flagsPtr p d = fl.1) (hL : flagsLen p d = fl.2) : merkleHeap p d = [fl] := by
+  unfold merkleHeap
+  split
+  · rw [hP, hL]
+  · exact absurd hO ‹_›
+
 /-- **From `absorb`'s return to the Merkle sink's postcondition** (`SinkCallPost` of the job's effect
 `merkleEff`, the model's flags at `a`): a sink call from `m` whose memory represents `x` with its block `β` at
 its first step (`hR`, `hβ`, `MerklePre`'s), tail-jumped to `absorb` at `m1` (`Sink.Tail`) in `AbsorbPreW` of `x`'s
@@ -460,11 +470,7 @@ theorem merkle_post_of_ret
     rw [wordOf_of_usizeAt u288, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have hLs : flagsLen (reg m1 .rdi) s.data.dmem = fl.2 := wordOf_of_usizeAt u296
   have hOs : OnceDone (reg m1 .rdi) s.data.dmem := w0.2
-  have hHs : merkleHeap (reg m1 .rdi) s.data.dmem = [fl] := by
-    unfold merkleHeap
-    split
-    · rw [hPs, hLs]
-    · exact absurd hOs ‹_›
+  have hHs : merkleHeap (reg m1 .rdi) s.data.dmem = [fl] := merkleHeap_of_once hOs hPs hLs
   -- the memory the sink leaves: `m` on the frame, the return's off it
   let Fr := RtFrame S σ σ' 0 noLines noLines m
   let d := patch s.data.dmem m.dmem Fr
