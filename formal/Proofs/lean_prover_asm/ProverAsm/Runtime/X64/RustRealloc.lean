@@ -29,7 +29,9 @@ The proof follows `FinishGrow.lean`'s cuts: `entry` (the frame, the GOT slots of
 `posix_memalign`, `memcpy` and `free`), `post` after the call of `posix_memalign`, `post2` after
 the call of `memcpy` and `post3` after the call of `free`. The function's outer memory (`Out`) is
 the runtime's at the entry, the stack below the frame and the old block, which `free` gives back.
-It uses no proof of the other allocation entries: only the C library's contracts.
+It uses no proof of the other allocation entries: only the C library's contracts. The hole is left
+alone (`HoleKept`): the walks write only their frame, data memory at the entry, `memcpy` writes the
+new block and its scratch stack, and the C library's contracts state `HoleKept`.
 -/
 
 namespace ProverAsm.Runtime.X64.RustRealloc
@@ -611,12 +613,13 @@ theorem rtAt_of_same {G : BitVec 64 → Prop} {σ1 : RtState} {d d' : MachineDat
     ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.2.2.1 hw hgot, h.2.2.2⟩
 
-/-- After `posix_memalign`: DF clear, the old block's bytes as at the entry, the runtime at some
-`σ1`; RAX's low half (ghost 22) is `0` and `out` (ghost 23) a block of `n` bytes handed out,
-aligned to `align` and live, or it is not `0` and the live blocks are as they were. -/
+/-- After `posix_memalign`: DF clear, the hole as at the entry, the old block's bytes as at the
+entry, the runtime at some `σ1`; RAX's low half (ghost 22) is `0` and `out` (ghost 23) a block of
+`n` bytes handed out, aligned to `align` and live, or it is not `0` and the live blocks are as they
+were. -/
 def PostP (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧
+  d.df = false ∧ HoleKept m0 d ∧
     (∀ i < (reg m0 .rsi).toNat, d.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) =
       m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i)) ∧
     ∃ σ1, RtAt rt σ0 m0 (fun _ ↦ False) σ1 d ∧
@@ -625,11 +628,11 @@ def PostP (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat �
           σ1.live = (g 23, (reg m0 .rcx).toNat) :: σ0.live) ∨
         ((g 22).setWidth 32 ≠ 0 ∧ σ1.live = σ0.live))
 
-/-- After `memcpy`: DF clear, the new block (ghost 23) handed out, aligned, live and holding the
-old block's first `min(old, n)` bytes. -/
+/-- After `memcpy`: DF clear, the hole as at the entry, the new block (ghost 23) handed out,
+aligned, live and holding the old block's first `min(old, n)` bytes. -/
 def Post2P (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ g 23 ≠ 0 ∧
+  d.df = false ∧ HoleKept m0 d ∧ g 23 ≠ 0 ∧
     BytesAt d.dmem (g 23) (bytesOf m0.dmem (reg m0 .rdi)
       (min (reg m0 .rsi).toNat (reg m0 .rcx).toNat)) ∧
     ∃ σ1, RtAt rt σ0 m0 (fun _ ↦ False) σ1 d ∧
@@ -639,7 +642,7 @@ def Post2P (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat 
 /-- After `free`: as after `memcpy`, the old block given back to the runtime. -/
 def Post3P (rt : Runtime) (σ0 : RtState) (S : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  d.df = false ∧ g 23 ≠ 0 ∧
+  d.df = false ∧ HoleKept m0 d ∧ g 23 ≠ 0 ∧
     BytesAt d.dmem (g 23) (bytesOf m0.dmem (reg m0 .rdi)
       (min (reg m0 .rsi).toNat (reg m0 .rcx).toNat)) ∧
     ∃ σ1, RtAt rt σ0 m0 (blk m0) σ1 d ∧ Handed S σ0 σ1 (blk m0) m0 d (g 23) (reg m0 .rcx).toNat ∧
@@ -651,12 +654,13 @@ def Done (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : Machi
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     (let p := reg m0 .rdi; let n0 := (reg m0 .rsi).toNat; let n := (reg m0 .rcx).toNat
       let q := reg st.data .rax
-      ∃ σ', (q = 0 ∧ RtPost rt S σ0 σ' (fun _ ↦ False) m0 st.data ∧ σ'.live = σ0.live) ∨
+      ∃ σ', ((q = 0 ∧ RtPost rt S σ0 σ' (fun _ ↦ False) m0 st.data ∧ σ'.live = σ0.live) ∨
         (q ≠ 0 ∧ RtPost rt S σ0 σ' (InRange p n0) m0 st.data ∧
           Handed S σ0 σ' (InRange p n0) m0 st.data q n ∧
           q.toNat % (reg m0 .rdx).toNat = 0 ∧
           BytesAt st.data.dmem q (bytesOf m0.dmem p (min n0 n)) ∧
-          σ'.live = (q, n) :: σ0.live.erase (p, n0))) ∧ st.data.df = false
+          σ'.live = (q, n) :: σ0.live.erase (p, n0))) ∧ HoleKept m0 st.data) ∧
+      st.data.df = false
 
 /-- `RtPost` from a state with the same RSP and callee-saved registers, whose memory differs from
 `m`'s only on the scratch stack. -/
@@ -701,7 +705,7 @@ theorem post3_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 48 ≤ 
     (hA : At2 k m0 48 (Out σ0 S m0) NoH post3 (Post3P rt σ0 S m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hreg : (post3.envAt k g st.data).regions = frameRs m0 := cut_regions rfl rfl hA
-  obtain ⟨hdf, hne, hby, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hH, hal, hl⟩ := hA.p
+  obtain ⟨hdf, hhk, hne, hby, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hH, hal, hl⟩ := hA.p
   have hS0 := hpre.1.1
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost3 ⟨trivial, trivial⟩ ?_
   refine ⟨?_, trivial⟩
@@ -709,9 +713,10 @@ theorem post3_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 48 ≤ 
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := []) (by decide +kernel)
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf rfl
   have hrax : reg st'.data .rax = g 23 := hm.regs .rax (.var 23) rfl
+  have hhk' : HoleKept m0 st'.data := fun a ha hn => by rw [hd]; exact hhk a ha hn
   refine .done _ ⟨h1, h2, ⟨σ1, .inr ⟨by rw [hrax]; exact hne, ⟨h3, by rw [hd]; exact hinv1,
     by rw [hd]; exact hla1, h4.mono fun a h => ?_, fun a ha => ?_, by rw [hd]; exact hgs1⟩,
-    ?_, by rw [hrax]; exact hal, by rw [hrax, hd]; exact hby, by rw [hrax]; exact hl⟩⟩,
+    ?_, by rw [hrax]; exact hal, by rw [hrax, hd]; exact hby, by rw [hrax]; exact hl⟩, hhk'⟩,
     hm.df.trans hdf⟩
   · rcases h with h | h | h | h
     · exact .inr (.inl (inLim_scratch hS0 hS hreg (L := post3.dirty ++ []) rfl h).1)
@@ -738,7 +743,7 @@ theorem post2_step (hp : Placed code k) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hS48 : 48 ≤ S := by omega
   have hreg : (post2.envAt k g st.data).regions = frameRs m0 := cut_regions rfl rfl hA
-  obtain ⟨hdf, hne, hby, σ1, hrt1, hH, hal, hl⟩ := hA.p
+  obtain ⟨hdf, hhk, hne, hby, σ1, hrt1, hH, hal, hl⟩ := hA.p
   obtain ⟨hinv1, hla1, hgs1, hown1⟩ := hrt1
   have hS0 := hpre.1.1
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPost2 ⟨rfl, trivial⟩ ?_
@@ -753,6 +758,8 @@ theorem post2_step (hp : Placed code k) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤
     exact BitVec.add_zero _
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by decide +kernel)
+  have hhk1 : HoleKept st.data st1.data := HoleKept.of_sameOutside hso1 fun _ h =>
+    hA.kept _ (inLim_ent hpre hold hS48 hreg (L := [(0, 0, 48)]) rfl h).1
   have hrdi : reg st1.data .rdi = reg m0 .rdi :=
     (hm.regs .rdi (.var 5) rfl).trans (hA.fixed.regs .rdi)
   have hkm : Kept m0.dmem st1.data.dmem := fun a ha => hk1 _ (hA.kept a ha)
@@ -809,7 +816,7 @@ theorem post2_step (hp : Placed code k) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤
     (lim := [(0, 0, 48)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sp a ∨ blk m0 a ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 hA2 => post3_step hp hpre hS48 hA2
-  rintro st2 ⟨⟨σ', hres⟩, hdf2⟩
+  rintro st2 ⟨⟨σ', hres, hhk2⟩, hdf2⟩
   rcases hres with ⟨h0, -⟩ | ⟨-, hpost, hlv⟩
   · rw [hrdi] at h0; exact absurd h0 hpne
   rw [hrdi] at hpost hlv
@@ -836,7 +843,7 @@ theorem post2_step (hp : Placed code k) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   · -- `Post3P`
-    refine ⟨hdf2, ?_⟩
+    refine ⟨hdf2, (hhk.trans hhk1).trans hhk2, ?_⟩
     rw [hg23]
     refine ⟨hne, fun i hi => ?_, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩,
       ⟨fun i hi => hk2 _ (hk1 _ (hH.1 i hi)), hqnw, fun i hi => ?_⟩, hal, hlv'⟩
@@ -883,7 +890,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sp) (hfr : FreeSpec rt 
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hS48 : 48 ≤ S := by omega
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := cut_regions rfl rfl hA
-  obtain ⟨hdf, hpb, σ1, hrt1, hcase⟩ := hA.p
+  obtain ⟨hdf, hhk, hpb, σ1, hrt1, hcase⟩ := hA.p
   obtain ⟨hinv1, hla1, hgs1, hown1⟩ := hrt1
   have hS0 := hpre.1.1
   have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
@@ -913,6 +920,8 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sp) (hfr : FreeSpec rt 
       exact BitVec.add_zero _
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by decide +kernel)
+    have hhk1 : HoleKept st.data st1.data := HoleKept.of_sameOutside hso1 fun _ h =>
+      hA.kept _ (inLim_ent hpre hold hS48 hreg (L := [(0, 0, 48)]) rfl h).1
     have hrdi : reg st1.data .rdi = g 23 := hm.regs .rdi (.var 23) rfl
     have hrsi : reg st1.data .rsi = reg m0 .rdi :=
       (hm.regs .rsi (.var 5) rfl).trans (hA.fixed.regs .rdi)
@@ -995,6 +1004,13 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sp) (hfr : FreeSpec rt 
       have := hsoA.trans hso2
       rw [hrdi, hrdx] at this
       exact this
+    -- `memcpy` writes the new block and its scratch stack, both data memory at the call
+    have hhk2 : HoleKept st1.data st2.data := HoleKept.of_sameOutside hso fun a ha => by
+      rcases ha with ha | ha
+      · obtain ⟨i, hi, rfl⟩ := byte_of_inRange (by unfold NoWrap at hqnw ⊢; omega) ha
+        exact hk1 _ (hH.1 i (by omega))
+      · have := scratch_low hpre hS hrsp ha
+        exact hkm _ (stack_ok hpre (by omega) (by omega)).1
     rw [hrdi, hrsi, hrdx, bytesOf_congr fun i hi => hpb1 i (by omega)] at hbytes
     refine ⟨⟨hso.mono fun a ha => .inr (.inl ha), hRc, fun r b n' hr i hi ha => ?_, hk2, hsv.1⟩,
       (fun c hc => by cases hc), fresh2_none (by decide : post2.rs.length ≤ 5),
@@ -1009,7 +1025,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sp) (hfr : FreeSpec rt 
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
     · -- `Post2P`
-      refine ⟨hdf2, ?_⟩
+      refine ⟨hdf2, (hhk.trans hhk1).trans hhk2, ?_⟩
       rw [hg23]
       refine ⟨hne, ?_, σ1, rtAt_of_same hrt1 hk2 hso ?_ ?_,
         ⟨fun i hi => hk2 _ (hk1 _ (hH.1 i hi)), hH.2⟩, hal, hlv⟩
@@ -1041,6 +1057,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sp) (hfr : FreeSpec rt 
     intro st' ⟨hm, hc, hpc⟩
     obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := []) (by decide +kernel)
     have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf rfl
+    have hhk' : HoleKept m0 st'.data := fun a ha hn => by rw [hd]; exact hhk a ha hn
     have hz : cZ.eval (post.envAt k g st.data) = false := by
       have := hc.1
       simp only [SBool.eval] at this
@@ -1055,7 +1072,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sp) (hfr : FreeSpec rt 
         exact absurd hcz (by decide)
       · exact hl
     refine .done _ ⟨h1, h2, ⟨σ1, .inl ⟨hrax, ⟨h3, by rw [hd]; exact hinv1, by rw [hd]; exact hla1,
-      fun a ha => ?_, fun a ha => ?_, by rw [hd]; exact hgs1⟩, hl⟩⟩, hm.df.trans hdf⟩
+      fun a ha => ?_, fun a ha => ?_, by rw [hd]; exact hgs1⟩, hl⟩, hhk'⟩, hm.df.trans hdf⟩
     · by_cases hb : blk m0 a
       · obtain ⟨i, hi, rfl⟩ := byte_of_inRange hnw hb
         rw [hd]
@@ -1146,6 +1163,10 @@ theorem entry_step (hp : Placed code k) (hral : ReallocSpec rt S) (hpm : PosixMe
     have hpb : ∀ i < (reg m0 .rsi).toNat, st.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) =
         m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) := fun i hi =>
       hw _ fun h => hold.2.2 i hi (scratch_ret h)
+    -- the walk writes only its frame, data memory at the entry
+    have hhk0 : HoleKept m0 st.data := HoleKept.of_sameOutside
+      (hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by decide +kernel)) fun _ h =>
+        (inLim_ent hpre hold hS48 hreg (L := [(0, 0, 48)]) rfl h).1
     obtain ⟨d, pc⟩ := st
     simp only [Stop.Ok] at hpc
     subst hpc
@@ -1153,9 +1174,9 @@ theorem entry_step (hp : Placed code k) (hral : ReallocSpec rt S) (hpm : PosixMe
         by rw [hrdi]; exact fun i hi => hk _ ((hla0.2.2 _ hold.1).1 i hi), by rw [hrdi]; exact hnw,
         by rw [hrdi]; exact fun i hi => by rw [hscr]; exact hold.2.2 i hi,
         by rw [hrsi]; exact hn, hm.df.trans hdf⟩)
-      fun st' ⟨h1, h2, ⟨σ', hres⟩, hdf'⟩ =>
-        ⟨h1.trans (ProverX64V3Clmul.Runtime.retOf_congr hrsp hret), by rw [h2, hrsp], ⟨σ', ?_⟩,
-          hdf'⟩
+      fun st' ⟨h1, h2, ⟨σ', hres, hhk2⟩, hdf'⟩ =>
+        ⟨h1.trans (ProverX64V3Clmul.Runtime.retOf_congr hrsp hret), by rw [h2, hrsp],
+          ⟨σ', ?_, hhk0.trans hhk2⟩, hdf'⟩
     simp only [hrdi, hrsi] at hres
     rcases hres with ⟨h0, hpost, hl⟩ | ⟨h0, hpost, hH, hma, hby, hl⟩
     · exact .inl ⟨h0, rtpost_of_scratch hw hrsp hsv hpost, hl⟩
@@ -1172,6 +1193,8 @@ theorem entry_step (hp : Placed code k) (hral : ReallocSpec rt S) (hpm : PosixMe
       exact BitVec.add_zero _
     have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by decide +kernel)
+    have hhk1 : HoleKept m0 st1.data := HoleKept.of_sameOutside hso1 fun _ h =>
+      (inLim_ent hpre hold hS48 hreg (L := [(0, 0, 48)]) rfl h).1
     have hinv : rt.Inv σ0 st1.data.dmem := rt.inv_frame σ0 _ _ hinv0 fun a ha =>
       hso1 a fun h => (inLim_ent hpre hold hS48 hreg (L := [(0, 0, 48)]) rfl h).2 (.inl ha)
     have hgs := ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgs0 hso1
@@ -1227,7 +1250,7 @@ theorem entry_step (hp : Placed code k) (hral : ReallocSpec rt S) (hpm : PosixMe
       (lim := [(0, 0, 48)]) (clim := [(0, 8, 16)]) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sp a ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 hA2 => post_step hp hmc hfr hS hpre hold hn hA2
-    rintro st2 ⟨⟨σ', hres⟩, hdf2⟩
+    rintro st2 ⟨⟨σ', hres, hhk2⟩, hdf2⟩
     have hpost : RtPost rt Sp σ0 σ' (InRange (reg st1.data .rdi) 8) st1.data st2.data := by
       rcases hres with ⟨-, q, h, -⟩ | ⟨-, h, -⟩
       · exact h
@@ -1290,7 +1313,8 @@ theorem entry_step (hp : Placed code k) (hral : ReallocSpec rt S) (hpm : PosixMe
             cases this
         · obtain ⟨-, h1, h2⟩ := inLim_scratch hS0 hS48 hreg (L := [(0, 0, 48)]) rfl h
           exact blk_stack hpre hold hb (by omega) (by omega)
-      refine ⟨hdf2, hpb, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, hown2⟩, ?_⟩
+      refine ⟨hdf2, hhk1.trans hhk2, hpb, σ',
+        ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, hown2⟩, ?_⟩
       rw [hg22, hg23]
       rcases hres with ⟨h0, q, -, -, hw, hH, hal, hlv⟩ | ⟨h0, -, hlv⟩
       · have hq : word st2.data.dmem (reg st1.data .rdi) = q := by
