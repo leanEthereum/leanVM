@@ -298,6 +298,24 @@ def chunkZB (x : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)
 /-- The window's length and `x` are below `2^32` (`or; shr $32`). -/
 def chunk32B (x : Sym) : SBool := .cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 1 8 8) x) (.lit 32)) (.lit 0)
 
+/-- The deep pass's shift, `dkMaxS a` masked to `6` bits. -/
+def dkShiftS (a : Sym) : Sym := .bin .and .W32 (.un .trunc .W32 (dkMaxS a)) (.lit 63)
+
+/-- The sink's environment if the deep pass hands rows over itself (`0 < deep_start < log_d`, `test` of the two
+flags' bytes), else `0`. -/
+def dkSinkS : Sym :=
+  .ite (.not (.cmp .eq .W8 (.bin .and .W8 (setS (.reg .rcx) nz26B) (setS (.reg .rax) lt26B)) (.lit 0))) (.var 9)
+    (.lit 0)
+
+/-- The deep pass's job's values at `__tls_get_addr`'s call into `c1022` (`σ1022`'s ghosts `150` to `159`), with
+`a` the task's layers' bound (`log_d` or `log_d - par_log`): the window's header's words `0` and `8`, the chunk,
+the first task (`first_row >> shift`), `outer` (`log_d - log_task`), `log_task`, the sink's environment and vtable,
+the defer flag's byte. -/
+def dpJobS (a : Sym) : List (Nat × Sym) :=
+  [(150, .load 1 0 8), (151, dkChunkS a), (152, .load 1 8 8), (153, .bin .shr .W64 (.load 1 24 8) (dkShiftS a)),
+    (154, dkChunkS a), (155, .bin .sub .W64 (.var 21) (dkMaxS a)), (156, dkMaxS a), (157, dkSinkS),
+    (158, .load 6 0 8), (159, .un .trunc .W8 rbpS)]
+
 /-- `w842`'s leaves: no deep pass (to `c1160`); below `2^12` rows, the panic at 1559 (the chunk zero), the
 divisions of the window's length by the chunk (1009 `divl %ecx`, 974 `divq %rcx`), `with_message` (`c926`, the tag
 `2`); from `2^12` rows, the panic at 1538 (`next_power_of_two` overflows) and the same with `par_log` in the
@@ -396,6 +414,15 @@ theorem rbp_842 : regV w842.S0 .rbp = rbpS ∧ regV w1010a.S0 .rbp = rbpS ∧ re
 /-- R13 on `c842`'s edges out: the stack argument's word (`σ926`'s ghost `41`, the sink's vtable). -/
 theorem r13_842 : regV w842.S0 .r13 = .load 6 0 8 ∧ regV w1010a.S0 .r13 = .load 6 0 8 ∧
     regV w975a.S0 .r13 = .load 6 0 8 ∧ regV w1010b.S0 .r13 = .load 6 0 8 ∧ regV w975b.S0 .r13 = .load 6 0 8 := by
+  decide +kernel
+
+/-- The deep pass's job's values at the four calls into `c1022`: with `a = log_d` below `2^12` rows, with
+`a = log_d - par_log` from `2^12` rows. -/
+theorem σ1022_job :
+    σ1022 w1010a.S0 = (31, regV w1010a.S0 .r14) :: (dpJobS (.var 21) ++ σ926 w1010a.S0) ∧
+    σ1022 w975a.S0 = (31, regV w975a.S0 .r14) :: (dpJobS (.var 21) ++ σ926 w975a.S0) ∧
+    σ1022 w1010b.S0 = (31, regV w1010b.S0 .r14) :: (dpJobS dkA2S ++ σ926 w1010b.S0) ∧
+    σ1022 w975b.S0 = (31, regV w975b.S0 .r14) :: (dpJobS dkA2S ++ σ926 w975b.S0) := by
   decide +kernel
 
 /-! ## The returns' result words -/

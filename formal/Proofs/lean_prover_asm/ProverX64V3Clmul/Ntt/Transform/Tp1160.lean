@@ -312,7 +312,8 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun _ => ⟨by rw [g40]; exact hb40.1, by rw [g41]; exact hb40.2⟩, fun _ h => absurd h (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide),
-      ⟨fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => hHo⟩,
+      ⟨fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => hHo,
+        fun h => absurd h (by decide)⟩,
       SrcF.none (by decide)⟩
   -- the divisions
   obtain ⟨rdx0, rax0, rcx0⟩ := w1160_div

@@ -527,7 +527,7 @@ theorem BaseAt.ga_hop (h : BaseAt c 602 g d0) (hdf : d.df = false) : BaseAt c 45
     fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
     fun _ h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
     ⟨fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun _ ↦ ⟨hm, i81⟩,
-      fun h' ↦ absurd h' (by decide)⟩, SrcF.none (by decide)⟩
+      fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide)⟩, SrcF.none (by decide)⟩
 
 end
 

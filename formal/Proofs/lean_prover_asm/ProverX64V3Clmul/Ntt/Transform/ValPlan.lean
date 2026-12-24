@@ -255,6 +255,28 @@ theorem andb_low {x y : Sym} : low .W8 ((andbS x y).eval env) = low .W8 (x.eval 
   show BitVec.setWidth 8 (BitVec.setWidth 64 (low .W8 (x.eval env) &&& low .W8 (y.eval env))) = _
   rw [BitVec.setWidth_setWidth_of_le _ (by decide), BitVec.setWidth_eq]
 
+/-- `deep_start ≠ 0` (`nz26B`) for `deep_start` below `2^64`. -/
+theorem nz26_eval {ds : Nat} (h26 : env.vars 26 = BitVec.ofNat 64 ds) (hd : ds < 2 ^ 64) :
+    nz26B.eval env = decide (0 < ds) := by
+  simp only [nz26B, SBool.eval, Sym.eval, h26]
+  rw [show BinOp.apply .and .W64 (BitVec.ofNat 64 ds) (BitVec.ofNat 64 ds) = BitVec.ofNat 64 ds by
+    simp [BinOp.apply, low, ext], eq_nat hd (show 0 < 2 ^ 64 by decide)]
+  by_cases h : ds = 0
+  · simp [h]
+  · simp [h]
+    omega
+
+/-- `deep_start < log_d` (`lt26B`) for both below `2^64`. -/
+theorem lt26_eval {N ds : Nat} (h21 : env.vars 21 = BitVec.ofNat 64 N) (h26 : env.vars 26 = BitVec.ofNat 64 ds)
+    (hN : N < 2 ^ 64) (hd : ds < 2 ^ 64) : lt26B.eval env = decide (ds < N) := by
+  simp only [lt26B, SBool.eval, Sym.eval, h21, h26, ult_nat hN hd, eq_nat hN hd]
+  by_cases h : ds < N
+  · simp [h, show ¬ N < ds by omega, show ¬ N = ds by omega]
+  · by_cases h' : N = ds
+    · simp [h']
+    · simp [h, h']
+      omega
+
 /-- **The defer flag's byte**: `1` exactly when the source's tag (ghost `34`) is `0`, `Replicas`, and
 `0 < deep_start < log_d` (`Plan::fuses_rows`). -/
 theorem rbp_low {N ds : Nat} (h21 : env.vars 21 = BitVec.ofNat 64 N) (h26 : env.vars 26 = BitVec.ofNat 64 ds)
@@ -268,22 +290,8 @@ theorem rbp_low {N ds : Nat} (h21 : env.vars 21 = BitVec.ofNat 64 N) (h26 : env.
       simp [BinOp.apply, low, ext], show BitVec.ofNat 64 0 = 0#64 from rfl]
     simp only [CmpOp.apply, low, BitVec.setWidth_eq]
     by_cases h : env.vars 34 = 0#64 <;> simp [h]
-  have hz : nz26B.eval env = decide (0 < ds) := by
-    simp only [nz26B, SBool.eval, Sym.eval, h26]
-    rw [show BinOp.apply .and .W64 (BitVec.ofNat 64 ds) (BitVec.ofNat 64 ds) = BitVec.ofNat 64 ds by
-      simp [BinOp.apply, low, ext], eq_nat hd (show 0 < 2 ^ 64 by decide)]
-    by_cases h : ds = 0
-    · simp [h]
-    · simp [h]
-      omega
-  have hlt : lt26B.eval env = decide (ds < N) := by
-    simp only [lt26B, SBool.eval, Sym.eval, h21, h26, ult_nat hN hd, eq_nat hN hd]
-    by_cases h : ds < N
-    · simp [h, show ¬ N < ds by omega, show ¬ N = ds by omega]
-    · by_cases h' : N = ds
-      · simp [h']
-      · simp [h, h']
-        omega
+  have hz := nz26_eval h26 hd
+  have hlt := lt26_eval h21 h26 hN hd
   rw [hl, rbpS, andb_low, andb_low, set_low, set_low, set_low, ht, hz, hlt]
   by_cases ht0 : env.vars 34 = 0#64 <;> by_cases h0 : 0 < ds <;> by_cases h1 : ds < N <;> simp [ht0, h0, h1]
 

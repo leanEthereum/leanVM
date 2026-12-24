@@ -22,6 +22,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Transform
 open ProverAsm.Commit.X64.Keep (sub_nat)
+open ProverAsm.Model.Ntt (parLog)
 
 set_option Elab.async false
 
@@ -92,6 +93,80 @@ theorem dkShift_eq (a : Sym) {N D : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 N) (
     ext_low_W32 (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega)]
   exact and63_table _ (by omega)
 
+/-- **The deep pass's shift's value** (`dkShiftS a`): the layers a task, at most `log_d`, given `a` and `deep_start`
+at most `log_d`. -/
+theorem dkShift_val (a : Sym) {N D : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 N)
+    (h26 : E.vars 26 = BitVec.ofNat 64 D) (hD : D ≤ N) (hN : N < 64) (ha : (a.eval E).toNat ≤ N) :
+    ((dkMaxS a).eval E).toNat ≤ N ∧ (dkShiftS a).eval E = BitVec.ofNat 64 ((dkMaxS a).eval E).toNat := by
+  have hB : ((Sym.bin .sub .W64 (.var 21) (.var 26)).eval E).toNat ≤ N := by
+    show (BinOp.apply .sub .W64 (E.vars 21) (E.vars 26)).toNat ≤ N
+    rw [h21, h26, sub_nat hD (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
+  have hM : ((dkMaxS a).eval E).toNat ≤ N := ite_le E _ _ _ hB (le_trans (dkMin_le E a) ha)
+  refine ⟨hM, ?_⟩
+  generalize hm : (dkMaxS a).eval E = M at hM
+  show BinOp.apply .and .W32 (UnOp.apply .trunc .W32 ((dkMaxS a).eval E)) (BitVec.ofNat 64 63) = _
+  rw [hm]
+  conv_lhs => rw [ofNat_of_toNat (x := M) rfl]
+  rw [show UnOp.apply .trunc .W32 (BitVec.ofNat 64 M.toNat) = BitVec.ofNat 64 M.toNat from
+    ext_low_W32 (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega)]
+  exact and63_table _ (by omega)
+
+/-- **The deep pass's layers a task** (`dkMaxS a`): `max(log_d - deep_start, min(max_g, a))`. -/
+theorem dkMax_toNat (a : Sym) {N D G A : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 N)
+    (h26 : E.vars 26 = BitVec.ofNat 64 D) (h27 : (E.vars 27).toNat = G) (hD : D ≤ N) (hN : N < 64)
+    (ha : (a.eval E).toNat = A) : ((dkMaxS a).eval E).toNat = max (N - D) (min G A) := by
+  have hmin : ((dkMinS a).eval E).toNat = min G A := by
+    show (if (!CmpOp.apply .ult .W64 (a.eval E) (E.vars 27)) = true then E.vars 27 else a.eval E).toNat = _
+    rw [cmp_ult, ha, h27]
+    by_cases h : A < G
+    · rw [ite_eq_right (by simp [h]), ha]
+      omega
+    · rw [ite_eq_left (by simp [h]), h27]
+      omega
+  have hsub : ((Sym.bin .sub .W64 (.var 21) (.var 26)).eval E).toNat = N - D := by
+    show (BinOp.apply .sub .W64 (E.vars 21) (E.vars 26)).toNat = _
+    rw [h21, h26, sub_nat hD (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  show (if (CmpOp.apply .ult .W64 ((dkMinS a).eval E) ((Sym.bin .sub .W64 (.var 21) (.var 26)).eval E) ||
+      CmpOp.apply .eq .W64 ((dkMinS a).eval E) ((Sym.bin .sub .W64 (.var 21) (.var 26)).eval E)) = true then
+    (Sym.bin .sub .W64 (.var 21) (.var 26)).eval E else (dkMinS a).eval E).toNat = _
+  generalize (dkMinS a).eval E = m at hmin ⊢
+  generalize (Sym.bin .sub .W64 (.var 21) (.var 26)).eval E = s at hsub ⊢
+  rw [cmp_ult, cmp_eq]
+  by_cases h1 : min G A ≤ N - D
+  · have hc : (decide (m.toNat < s.toNat) || decide (m = s)) = true := by
+      rcases Nat.lt_or_ge (min G A) (N - D) with h | h
+      · simp [hmin, hsub, h]
+      · have e : m = s := BitVec.eq_of_toNat_eq (by omega)
+        simp [e]
+    rw [ite_eq_left hc, hsub]
+    omega
+  · have hc : ¬ (decide (m.toNat < s.toNat) || decide (m = s)) = true := by
+      simp only [Bool.or_eq_true, decide_eq_true_eq, not_or]
+      exact ⟨by omega, fun e ↦ by rw [e] at hmin; omega⟩
+    rw [ite_eq_right hc, hmin]
+    omega
+
+/-- **The sink's environment the deep pass's job holds** (`dkSinkS`): the sink's environment (ghost `9`) when
+`0 < deep_start < log_d`, else `0`. -/
+theorem dkSink_eval {N D : Nat} (h21 : E.vars 21 = BitVec.ofNat 64 N) (h26 : E.vars 26 = BitVec.ofNat 64 D)
+    (hN : N < 2 ^ 64) (hD : D < 2 ^ 64) :
+    dkSinkS.eval E = if 0 < D ∧ D < N then E.vars 9 else 0#64 := by
+  have hx := set_low (env := E) (x := .reg .rcx) (b := nz26B)
+  have hy := set_low (env := E) (x := .reg .rax) (b := lt26B)
+  rw [nz26_eval h26 hD] at hx
+  rw [lt26_eval h21 h26 hN hD] at hy
+  show (if (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 ((setS (.reg .rcx) nz26B).eval E)
+      ((setS (.reg .rax) lt26B).eval E)) (BitVec.ofNat 64 0)) = true then E.vars 9 else BitVec.ofNat 64 0) = _
+  simp only [CmpOp.apply, BinOp.apply, low_ext, hx, hy]
+  by_cases h0 : 0 < D <;> by_cases h1 : D < N <;> simp [h0, h1, low]
+
+omit [Kraken.Labels] in
+/-- A word truncated to its low byte, as a number: its value modulo `256`. -/
+theorem trunc8_toNat (x : BitVec 64) : (UnOp.apply .trunc .W8 x).toNat = x.toNat % 256 := by
+  simp [UnOp.apply, ext, low, BitVec.toNat_setWidth]
+  omega
+
 /-- **The deep pass's chunk** is not zero. -/
 theorem dkChunk_ne (a : Sym) {n N D : Nat} (h29 : E.vars 29 = BitVec.ofNat 64 n)
     (h21 : E.vars 21 = BitVec.ofNat 64 N) (h26 : E.vars 26 = BitVec.ofNat 64 D) (hD : D ≤ N) (hn : 0 < n)
@@ -103,6 +178,19 @@ end
 
 section
 variable [Host] {k : Nat} {c : Call} {PM : PMem}
+
+omit [Host] in
+/-- A choice on `0 < deep_start < log_d`, as the plan's `fusesRows`. -/
+theorem ite_fuses {α : Type} (x y : α) :
+    (if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then x else y) = if c.plan.fusesRows then x else y := by
+  by_cases hf : 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N
+  · have e : c.plan.fusesRows = true := (Call.fuses_iff (c := c)).mpr hf
+    simp only [hf, e, and_self, ↓reduceIte]
+  · have e : c.plan.fusesRows = false := by
+      cases h' : c.plan.fusesRows
+      · rfl
+      · exact absurd ((Call.fuses_iff (c := c)).mp h') hf
+    simp only [hf, e, ↓reduceIte, Bool.false_eq_true]
 
 /-- **From `c842`**: to `c1160` with no deep pass, else the deep pass's chunks and `__tls_get_addr`'s call into
 `c1022`; the branch to `with_message` (`c926`) does not run. -/
@@ -245,9 +333,10 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       Match E S s1.data → Stop.Ok E k s1 (.call "__tls_get_addr@PLT" 1022) →
       callOk2 (σ1022 S) [(.rax, 30)] [] c842 c1022 7 S limS [] [] = true →
       S.reg .rdi = some (.label inTaskTlsIndexLabel) → S.reg .rsp = some (.ptr 0 0) → regV S .rbp = rbpS →
-      regV S .r13 = .load 6 0 8 → Eventually (step1 Host.exe)
+      regV S .r13 = .load 6 0 8 → ∀ a : Sym, (a.eval E).toNat = c.a.N - parLog c.T c.a.N →
+      σ1022 S = (31, regV S .r14) :: (dpJobS a ++ σ926 S) → Eventually (step1 Host.exe)
         (fun s => AtStop s ∨ c.Lands k PM c926 s ∨ c.Lands k PM c1022 s ∨ c.Lands k PM c1160 s) s1 := by
-    intro S s1 hm hpc hok hrdi hrsp hrbp hr13
+    intro S s1 hm hpc hok hrdi hrsp hrbp hr13 a ha hS
     refine Eventually.mono (Call.tlsLeaf (A := c842) (B := c1022) (i := 842) (j := 1022) (g := g1) (st := st)
       (S := S) (σ := σ1022 S) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl
       (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => by simpa [limS, limF] using hq) (by decide) hok rfl hrdi
@@ -262,6 +351,58 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       show (regV S .r13).eval E = _
       rw [hr13]
       rfl
+    -- the deep pass's job's words (`dpJobS a`)
+    have gj : ∀ n, n ≠ 30 → g' n = (sv ((31, regV S .r14) :: (dpJobS a ++ σ926 S)) n).eval E := fun n hn ↦ by
+      rw [gσ n hn, hS]
+    have hmax := dkMax_toNat E a v21 v26 (G := c.plan.maxG)
+      (by show (g1 27).toNat = _; rw [eg 27 (by decide)]; exact hb.g27 (by decide)) hds (by omega) ha
+    have hsh := dkShift_val E a v21 v26 hds (by omega) (by rw [ha]; omega)
+    have hDp : c.DpAt g' := by
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      · rw [gj 150 (by decide)]
+        show E.load 1 0 8 = _
+        rw [Call.win_load hp hA1 hAp rfl (o := 0) (by decide)
+          (by rw [show ProverAsm.Statement.Commit.off c.a.win 0 = c.a.win from BitVec.add_zero _]; exact hwin.1)]
+        exact (ofNat_of_toNat rfl).symm
+      · rw [gj 151 (by decide), gj 156 (by decide)]
+        show (BinOp.apply .shl .W64 (E.vars 29) ((dkShiftS a).eval E)).toNat = c.a.numNtts * 2 ^ ((dkMaxS a).eval E).toNat
+        have hb' : c.a.numNtts * 2 ^ ((dkMaxS a).eval E).toNat < 2 ^ 64 :=
+          lt_of_le_of_lt (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) hsh.1)) (by omega)
+        rw [v29, hsh.2, shl_nat (by omega) hb', BitVec.toNat_ofNat, Nat.mod_eq_of_lt hb']
+      · rw [gj 152 (by decide)]
+        show (E.load 1 8 8).toNat = _
+        rw [Call.win_load hp hA1 hAp rfl (o := 8) (by decide) hwin.2.1, BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt hwin.2.1.1]
+      · rw [gj 153 (by decide), gj 156 (by decide)]
+        show (BinOp.apply .shr .W64 (E.load 1 24 8) ((dkShiftS a).eval E)).toNat =
+          c.a.firstRow / 2 ^ ((dkMaxS a).eval E).toNat
+        rw [hsh.2, Call.win_load hp hA1 hAp rfl (o := 24) (by decide) hwin.2.2.2.1,
+          ProverAsm.Commit.X64.Absorb.shr_apply_toNat _ (by omega), BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt hwin.2.2.2.1.1, Nat.shiftRight_eq_div_pow]
+      · rw [gj 154 (by decide), gj 151 (by decide)]
+        rfl
+      · rw [gj 155 (by decide), gj 156 (by decide)]
+        show (BinOp.apply .sub .W64 (E.vars 21) ((dkMaxS a).eval E)).toNat = c.a.N - ((dkMaxS a).eval E).toNat
+        have hM := hsh.1
+        generalize (dkMaxS a).eval E = M at hM ⊢
+        conv_lhs => rw [ofNat_of_toNat (x := M) rfl]
+        rw [v21, sub_nat hM (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+      · rw [gj 156 (by decide)]
+        exact hmax
+      · rw [gj 157 (by decide)]
+        show dkSinkS.eval E = _
+        rw [dkSink_eval E v21 v26 (by omega) (by omega), ite_fuses]
+        by_cases hf : c.plan.fusesRows = true
+        · simp only [hf, ↓reduceIte]
+          show g1 9 = _
+          rw [eg 9 (by decide)]
+          exact (hA.fixed.regs .r9).trans hp.sink.1
+        · simp only [hf, ↓reduceIte, Bool.false_eq_true]
+      · rw [gj 158 (by decide)]
+        exact hvt
+      · rw [gj 159 (by decide)]
+        show (UnOp.apply .trunc .W8 (rbpS.eval E)).toNat = _
+        rw [trunc8_toNat, hflag, ite_fuses]
     exact ⟨by decide, ⟨hdf, by rw [glow2 21 (by decide)]; exact hB.logd, by rw [glow2 29 (by decide)]; exact hB.num⟩,
       fun _ => by rw [glow2 22 (by decide)]; exact hb.g22 (by decide),
       fun _ => by rw [glow2 23 (by decide)]; exact hb.g23 (by decide),
@@ -272,7 +413,9 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun _ => ⟨by rw [g40]; exact hflag, g41⟩, fun _ h => absurd h (by decide),
-      fun h => absurd h (by decide), fun h => absurd h (by decide), SegAt.none (by decide), SrcF.none (by decide)⟩
+      fun h => absurd h (by decide), fun h => absurd h (by decide),
+      ⟨fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
+        fun h => absurd h (by decide), fun _ => hDp⟩, SrcF.none (by decide)⟩
   -- the divisions
   obtain ⟨rdx2, rax2, rcx2, rdx6, rax6, rcx6⟩ := w842_div
   obtain ⟨-, -, -, -, -, -, r1010a, s1010a, r975a, s975a, r1010b, s1010b, r975b, s975b, -⟩ := tls_regs
@@ -387,6 +530,23 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
           rw [q0]
           exact hvt⟩) (by decide))⟩)))
   have hC1' : ((dkChunkS (.var 21)).eval E).toNat ≠ 0 := by rw [eC1]; exact hC1
+  -- the task's layers' bound `a`: `log_d` below `2^12` rows (`par_log` is `0`), else `log_d - par_log`
+  have hN64 : c.a.N % 2 ^ 64 = c.a.N := Nat.mod_eq_of_lt (by omega)
+  have haA : SBool.eval E lt12B = true → ((Sym.var 21).eval E).toNat = c.a.N - parLog c.T c.a.N := fun h12 => by
+    simp only [lt12B, SBool.eval, Sym.eval, cmp_ult, v21, BitVec.toNat_ofNat, hN64, decide_eq_true_eq] at h12
+    show (E.vars 21).toNat = _
+    rw [v21, BitVec.toNat_ofNat, hN64]
+    simp only [parLog, show ¬ 12 ≤ c.a.N by omega, ↓reduceIte]
+    omega
+  have haB : SBool.eval E lt12B = false → (dkA2S.eval E).toNat = c.a.N - parLog c.T c.a.N := fun h12 => by
+    simp only [lt12B, SBool.eval, Sym.eval, cmp_ult, v21, BitVec.toNat_ofNat, hN64, decide_eq_false_iff_not,
+      Nat.not_lt] at h12
+    have hpar : parLog (perf + eff) c.a.N ≤ c.a.N := by
+      unfold parLog
+      split <;> omega
+    show (BinOp.apply .sub .W64 (E.vars 21) (parS.eval E)).toNat = _
+    rw [par_eval t0 t8 (by omega) (by omega) v21 (by omega) (by omega) hnz, v21, sub_nat hpar (by omega),
+      BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), hTpe]
   have hC2' : SBool.eval E lt12B = false → ((dkChunkS dkA2S).eval E).toNat ≠ 0 := fun h => by
     rw [eC2]
     exact hC2 h
@@ -395,18 +555,22 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     ⟨fun s ⟨hm, hc, hpc⟩ => to1160 hm hpc hc.1, fun s ⟨_, hc, _⟩ => (sZ _ hC1' hc.1).elim,
       fun s ⟨hm, hc, hpc⟩ => hdivl rdx2 rax2 rcx2 eC1 hC1 q70 q71 hm hpc hc.1 fun s' hps hms =>
         walk_then hk w1010a hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1010a_0 r1010a s1010a b1a q1a, trivial⟩,
-      fun s ⟨hm, _, hpc⟩ => hdivq rdx2 rax2 rcx2 eC1 hC1 q72 q73 hm hpc fun s' hps hms =>
+          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1010a_0 r1010a s1010a b1a q1a (.var 21)
+            (haA hc.2.2.2.1) σ1022_job.1, trivial⟩,
+      fun s ⟨hm, hc, hpc⟩ => hdivq rdx2 rax2 rcx2 eC1 hC1 q72 q73 hm hpc fun s' hps hms =>
         walk_then hk w975a hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w975a_0 r975a s975a b2a q2a, trivial⟩,
+          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w975a_0 r975a s975a b2a q2a (.var 21)
+            (haA hc.2.2.2.1) σ1022_job.2.1, trivial⟩,
       fun s ⟨_, hc, _⟩ => (s926 hc.1).elim, fun s ⟨_, hc, _⟩ => (s1538 hc.1).elim,
       fun s ⟨_, hc, _⟩ => (sZ _ (hC2' hc.2.2.2.1) hc.1).elim,
       fun s ⟨hm, hc, hpc⟩ => hdivl rdx6 rax6 rcx6 eC2 (hC2 hc.2.2.2.2.1) q74 q75 hm hpc hc.1 fun s' hps hms =>
         walk_then hk w1010b hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1010b_0 r1010b s1010b b1b q1b, trivial⟩,
+          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1010b_0 r1010b s1010b b1b q1b dkA2S
+            (haB hc.2.2.2.2.1) σ1022_job.2.2.1, trivial⟩,
       fun s ⟨hm, hc, hpc⟩ => hdivq rdx6 rax6 rcx6 eC2 (hC2 hc.2.2.2.2.1) q76 q77 hm hpc fun s' hps hms =>
         walk_then hk w975b hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w975b_0 r975b s975b b2b q2b, trivial⟩,
+          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w975b_0 r975b s975b b2b q2b dkA2S
+            (haB hc.2.2.2.2.1) σ1022_job.2.2.2, trivial⟩,
       fun s ⟨_, hc, _⟩ => (s926 hc.1).elim, trivial⟩
 
 end
