@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Commit.X64.Absorb.OnceClosure
 public import ProverAsm.Commit.X64.Finish.Kit
 public import ProverAsm.Heavy

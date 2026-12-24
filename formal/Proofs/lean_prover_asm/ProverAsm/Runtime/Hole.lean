@@ -8,8 +8,8 @@ public import Elf.X64.Sym.Bytes
 
 A claim's run leaves the hole alone (`HoleKept`, which the trampoline's post `ClaimPost` states)
 when each of its steps does: a walk, or a contract writing its pre's regions and the stack, writes
-only bytes that are data memory (`HoleKept.of_sameOutside`, in `Runtime/Basic.lean` with
-`HoleKept.refl` and `HoleKept.trans`), and each trusted runtime call's post states `HoleKept`.
+only bytes that are data memory (`HoleKept.of_sameOutside`, here with `HoleKept.refl` and
+`HoleKept.trans`), and each trusted runtime call's post states `HoleKept`.
 `JobSpec.holeKept_of_steps` chains such steps (`HoleSteps`). Across the same
 steps a hole with no byte of data memory stays so (`HoleUnmapped.of_kept`,
 `HoleUnmapped.of_sameOutside`).
@@ -20,6 +20,19 @@ namespace ProverAsm.Runtime
 open NativeRustcX64
 
 @[expose] public section
+
+theorem HoleKept.refl (m : MachineData) : HoleKept m m := fun _ _ h => h
+
+theorem HoleKept.trans {m m' m'' : MachineData} (h : HoleKept m m') (h' : HoleKept m' m'') :
+    HoleKept m m'' := fun p hp hn => h' p hp (h p hp hn)
+
+/-- **A change of memory only on bytes mapped at the start leaves the hole alone**: a walk, whose
+writes are to its regions, data memory, or a contract writing its pre's regions and the stack. -/
+theorem HoleKept.of_sameOutside {m m' : MachineData} {R : BitVec 64 → Prop}
+    (hs : SameOutside m.dmem m'.dmem R) (hR : ∀ p, R p → (m.dmem.get? p).isSome) : HoleKept m m' :=
+  fun p _ hn => by
+    rw [hs p fun hr => by have := hR p hr; rw [Option.isNone_iff_eq_none.mp hn] at this; cases this]
+    exact hn
 
 /-- One step of a claim's run from `m` to `m'` that leaves the hole alone: a trusted call whose
 post states `HoleKept`, or a walk or contract that changes only bytes that are data memory at `m`. -/
