@@ -176,6 +176,30 @@ theorem readySteps_lift_gen {L : Type} {Pre Inv E : DataMem → Prop} {l0 : Clai
   refine ⟨hQs c hc f hf s hq, hE _ _ he (hX c hc f hf (s.1, s.2 c) ho), fun p hh hp ↦ ?_⟩
   exact (hheap c hc f hf (s.1, s.2 c) p hh).elim (ho p · hp) (hFX p hp)
 
+/-- **The generic lift with a part carried apart** (the deep pass's window, mapped: `E` reads the regions `X` and
+needs `M`, which each step keeps, as the claim's own window write keeps the window mapped): as
+`readySteps_lift_gen`, `E` moving to memory that agrees on `X` and meets `M`. -/
+theorem readySteps_lift_gen2 {L : Type} {Pre Inv E M : DataMem → Prop} {l0 : Claim → L}
+    {Ready : Claim → DataMem → Prop} {steps : Claim → List (DataMem × L → DataMem × L)} {n : Nat}
+    {H : DataMem → List (BitVec 64 × Nat)} {X Fresh : BitVec 64 → Prop}
+    (h : ReadySteps Pre Inv l0 Ready steps n)
+    (hE : ∀ d d', E d → (∀ p, X p → d'.get? p = d.get? p) → M d' → E d')
+    (hM : ∀ c, c.stop ≤ n → ∀ f ∈ steps c, ∀ s, M s.1 → M (f s).1)
+    (hEM : ∀ d, E d → M d)
+    (hX : ∀ c, c.stop ≤ n → ∀ f ∈ steps c, ∀ s, (∀ p, HeapAt H s.1 p → ¬ X p) →
+      ∀ p, X p → (f s).1.get? p = s.1.get? p)
+    (hheap : ∀ c, c.stop ≤ n → ∀ f ∈ steps c, ∀ s p, HeapAt H (f s).1 p → HeapAt H s.1 p ∨ Fresh p)
+    (hFX : ∀ p, X p → ¬ Fresh p) :
+    ReadySteps (fun d ↦ Pre d ∧ E d ∧ ∀ p, HeapAt H d p → ¬ X p)
+      (fun d ↦ Inv d ∧ E d ∧ ∀ p, HeapAt H d p → ¬ X p) l0 Ready steps n := by
+    obtain ⟨Q, h0, hQI, hQs, hR⟩ := h
+    refine ⟨fun s ↦ Q s ∧ E s.1 ∧ ∀ p, HeapAt H s.1 p → ¬ X p, fun d ⟨hp, he, ho⟩ ↦ ⟨h0 d hp, he, ho⟩,
+      fun s ⟨hq, he, ho⟩ ↦ ⟨hQI s hq, he, ho⟩, fun c hc f hf s ⟨hq, he, ho⟩ ↦ ?_,
+      fun c c' hc hc' hap f hf s hq hr ↦ hR c c' hc hc' hap f hf s hq.1 hr⟩
+    refine ⟨hQs c hc f hf s hq, hE _ _ he (hX c hc f hf (s.1, s.2 c) ho) (hM c hc f hf (s.1, s.2 c) (hEM _ he)),
+      fun p hh hp ↦ ?_⟩
+    exact (hheap c hc f hf (s.1, s.2 c) p hh).elim (ho p · hp) (hFX p hp)
+
 /-- **The `ReadySteps` lift**: from the sink's `ReadySteps` on its invariant, for steps that write only the
 claim's footprint `W` (inside `J`) and the blocks `B` of their result (inside the heap), with the heap after a
 step holding only bytes of the heap before it or of `Fresh`, `J` and `Fresh` off the job's regions: `ReadySteps`
