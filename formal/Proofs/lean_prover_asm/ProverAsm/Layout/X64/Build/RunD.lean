@@ -195,7 +195,7 @@ theorem fixed_cell (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     have hi' := List.mem_range.mp hi'
     by_cases e : i = i'
     · subst e
-      exact (hno _ hq).2 hin
+      exact (hno _ hq).2.2 hin
     · exact hdj i' hi' e _ (.inl hq) (.inr hin)
   · exact h.scratchPre _ ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
       ⟨x, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx)), hin⟩
@@ -349,7 +349,7 @@ theorem runD_keep (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   have hreads : ∀ q, W q → ¬ PoolReads pool wp T cell sc.tbs sc.off d.dmem q := fun q hw hq => by
     have hd : DispatchReads pool wp T cell m0.dmem q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off)
         scratchCellBytes q := by
-      rcases hq with hq | hq | hq | hq | hq | hq
+      rcases hq with (hq | hq | hq | hq | hq) | hq
       · exact .inl (.inl (hD.2.2.2.1 q hq))
       · exact .inl (.inr (.inl hq))
       · exact .inl (.inr (.inr (.inl hq)))
@@ -510,7 +510,6 @@ theorem runD_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · exact bk (hnewB b hb hbo q hq)
   · exact (hng q ho).elim (src_own hD) fun hn => .inr (.inl (none_of_kept' hk0 hn))
 
-omit [Kraken.Labels] in
 /-- **The line a worker's `SCRATCH` cell records** at a ready pool is its scratch's. -/
 theorem cell_line {σ : RtState} {d : DataMem} {lines : Nat → BitVec 64 × Nat}
     (hts : TlsScratch σ T sc.tbs sc.off lines d) {i : Nat} (hi : i < T) {n : Nat} {p : BitVec 64}
@@ -519,7 +518,6 @@ theorem cell_line {σ : RtState} {d : DataMem} {lines : Nat → BitVec 64 × Nat
   obtain ⟨-, hc8, hc16, -⟩ := (hts i hi).1
   exact ⟨h8.2.symm.trans hc8.2, BitVec.eq_of_toNat_eq (h16.2.symm.trans hc16.2)⟩
 
-omit [Kraken.Labels] in
 /-- **A block of bytes the runtime owned or that were unmapped is apart from the scratches' lines** a ready pool
 records, the cells unchanged since. -/
 theorem lines_apart {σ : RtState} {d d' : DataMem} {lines : Nat → BitVec 64 × Nat}
@@ -996,7 +994,7 @@ theorem runD_ready (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · exact ⟨(srcAll (none hn)).1, (srcAll (none hn)).2.1, (srcAll (none hn)).2.2, noneB hn⟩
     · have hp0 := hD.2.2.2.1 q hp
       refine ⟨fun hw => fragIt_reads h (.inl hw) (.inl hp0), poolMem_s1 h hp0, fun ⟨r, hr, hin⟩ => ?_,
-        fun b hf hb => hready.2.2.2.2 q hp b hf.1.1 hb⟩
+        fun b hf hb => src_reads h htk (src_fresh hf hb) (.inl hp0)⟩
       obtain ⟨j, hj, rfl⟩ := inRange_eq hin
       exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r
         (rodD_ro (List.mem_append_right _ hr))).2 j hj).2 hp0
@@ -1010,7 +1008,6 @@ theorem runD_ready (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · exact ⟨(srcAll (src_own hD ho)).1, (srcAll (src_own hD ho)).2.1, (srcAll (src_own hD ho)).2.2, ownB ho⟩
     · exact ⟨(srcAll (none hn)).1, (srcAll (none hn)).2.1, (srcAll (none hn)).2.2, noneB hn⟩
 
-omit [Kraken.Labels] in
 /-- The scratches' lines a ready pool records are the same lines. -/
 theorem lines_eq {σ : RtState} {dd : DataMem} {l1 l2 : Nat → BitVec 64 × Nat}
     (h1 : TlsScratch σ T sc.tbs sc.off l1 dd) (h2 : TlsScratch σ T sc.tbs sc.off l2 dd) : ∀ i < T, l1 i = l2 i :=

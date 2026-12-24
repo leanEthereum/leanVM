@@ -104,7 +104,7 @@ theorem Pre.it_reads (h : Pre c) :
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, hSP, -, -, -, -, -, -, hSA, -⟩ := h.pre
   have mI : (c.itA, 1) ∈ c.rs ev tb := List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
-  have := h.rs_off hR hSP hSA mI (inRange_self _)
+  have := h.rs_off hR hSP hSA mI (ProverAsm.Runtime.inRange_self Nat.one_pos)
   exact ⟨this.2.2.2.2, this.2.2.2.1⟩
 
 /-- **A byte off `transform`'s stack, the stack argument, the arguments' headers and `TOPOLOGY`** is in the outer
