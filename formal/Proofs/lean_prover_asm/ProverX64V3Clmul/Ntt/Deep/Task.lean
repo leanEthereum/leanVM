@@ -138,7 +138,7 @@ theorem Ok.callee_out (hx : x.Ok) {d : MachineData} {n Sc : Nat} (hrsp : rspOf d
     (hn : Sc + n ≤ x.S) (h208 : 208 ≤ n) {p : BitVec 64} (hp : scratch d Sc p) : x.Out p := by
   obtain ⟨hs, -, h2⟩ := hx.callee_stk hrsp hn hp
   have hfb := hx.fb_toNat; have := hx.S_le; have := hx.rsp_lt; have := hx.sr
-  refine hx.stack_out hs fun hf ↦ ?_
+  refine hx.stack_out (hx.scratch_ret hs) fun hf ↦ ?_
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hf
   omega
 
@@ -388,7 +388,7 @@ theorem c194_c210 (hp : Placed code k) (hx : x.Ok) (hrl : RunLayersSpecD x.Sr)
     simp only [callOk2, Bool.and_eq_true] at this
     exact this.1.1.1.1.2
   have hW := hm.sameOutside_within hA.wf hwi
-  have hrun1 := hx.run_stack hrun (fun a h ↦ hx.frame_stack (hx.lim_frame (c := c194) rfl hgh.1 (by decide) h)) hW hk
+  have hrun1 := hx.run_stack hrun (fun a h ↦ (hx.lim_scratch (c := c194) rfl hgh.1 (by decide) h)) hW hk
     (hm.df.trans hrun.df)
   -- the call's registers and stack words
   have e0 : env.base 0 = x.fb := hb 0 (by decide)

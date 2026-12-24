@@ -274,7 +274,7 @@ theorem Ok.jsamew : x.j.SameWrite x.Jx x.H := by
 theorem Ok.run_write {t : Nat} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat} {d1 d2 : MachineData}
     {Sr : Nat} (h : x.RunAt t G σ l d1) (hdef : x.defer = false) (htk : t < x.held / 2 ^ x.lt) (hR : x.ReadyE t)
     (hs : SameOutside d1.dmem d2.dmem fun p ↦ InRange (x.taddr t) (8 * x.chunk) p ∨ scratch d1 Sr p)
-    (hstk : ∀ p, scratch d1 Sr p → scratchRet x.m0 x.S p) (hk : Kept d1.dmem d2.dmem)
+    (hstk : ∀ p, scratch d1 Sr p → scratch x.m0 x.S p) (hk : Kept d1.dmem d2.dmem)
     (hks : KsAt d2.dmem (x.taddr t) (x.rows (x.E t) t)) (hdf : d2.df = false) :
     x.RunE (x.W t (x.E t)) (fun p ↦ G p ∨ x.Stk p) σ l d2 := by
   obtain ⟨hta, hle⟩ := hx.taddr_toNat htk
@@ -338,10 +338,10 @@ theorem Ok.run_write {t : Nat} {G : BitVec 64 → Prop} {σ : RtState} {l : BitV
     (h.wr.trans hs).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf⟩
   · rcases hw with hw | hw
     · exact (hx.offRt _ (.inl (.inl (win_mem (hwinB _ hw).1)))).2.2 0 hx.T_pos (.inl (inRange_add' hi))
-    · exact (hx.offRt _ (.inr (hstk _ hw))).2.2 0 hx.T_pos (.inl (inRange_add' hi))
+    · exact (hx.offRt _ (.inr (hx.scratch_ret (hstk _ hw)))).2.2 0 hx.T_pos (.inl (inRange_add' hi))
   · by_cases hb : InRange a n (x.w + BitVec.ofNat 64 i)
     · exact hd2 _ hb
-    · rw [hs _ fun hw ↦ hw.elim hb fun hsc ↦ hx.stackJ _ (hstk _ hsc) (.inl (win_mem (inRange_add' hi))),
+    · rw [hs _ fun hw ↦ hw.elim hb fun hsc ↦ hx.stackJ _ (hx.scratch_ret (hstk _ hsc)) (.inl (win_mem (inRange_add' hi))),
         h.win i hi]
       exact (hWs.1 _ fun htb ↦ hb (hx.taskB_range htk htb)).symm
   · rcases hw with hw | hw

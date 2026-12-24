@@ -120,8 +120,8 @@ theorem to_c16 (hx : x.Ok) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.Sc tb)
       omega
   have hpre : RtPre x.rt x.Sc x.σ0 st1.data :=
     ProverX64V3Clmul.Runtime.RtPre.of_push (S := x.Sc) (j := 160) (rtPre_mono hx.rtPre (by omega)) hrsp hk hpush
-  have hrun1 := hx.run_stack hx.run_start (fun a h ↦ hx.frame_stack (hfr a h)) hW hk (hm.df.trans hx.df)
-  have hstk : ∀ p, scratch st1.data x.Sc p → scratchRet x.m0 x.S p ∧
+  have hrun1 := hx.run_stack hx.run_start (fun a h ↦ hx.lim_scratch (c := entry) rfl g0_17 (by decide) h) hW hk (hm.df.trans hx.df)
+  have hstk : ∀ p, scratch st1.data x.Sc p → scratch x.m0 x.S p ∧
       (rspOf x.m0).toNat - 160 - x.Sc ≤ p.toNat ∧ p.toNat < (rspOf x.m0).toNat - 160 :=
     fun p hp ↦ hx.callee_stk hrsp (by omega) hp
   -- The bytes of the `tls_index` are the job's, unwritten.
@@ -146,7 +146,7 @@ theorem to_c16 (hx : x.Ok) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.Sc tb)
     (fun a h ↦ .inl (hx.own_out hrun1.acc h))
     (fun a h hl ↦ by
       obtain ⟨hs, h1, h2⟩ := hstk a h
-      refine .inl (hx.stack_out hs fun hf ↦ hl (hlim a ?_ (by omega)))
+      refine .inl (hx.stack_out (hx.scratch_ret hs) fun hf ↦ hl (hlim a ?_ (by omega)))
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hf
       exact hf.1)
     (fun _ h ↦ h.elim) (fun r b n hr i hi ↦ hk _ (hA.wf.mapped r b n hr i hi))
@@ -165,9 +165,9 @@ theorem to_c16 (hx : x.Ok) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.Sc tb)
         have e : (x.fb + BitVec.ofNat 64 i).toNat = x.fb.toNat + i :=
           NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)
         exact hlim _ (by omega) (by omega)
-      · exact absurd hs (hx.rs_stack ⟨_, env_mem (x := x), by rw [g0_5, hx.env_eq]; exact inRange_add' hi⟩)
+      · exact absurd (hx.scratch_ret hs) (hx.rs_stack ⟨_, env_mem (x := x), by rw [g0_5, hx.env_eq]; exact inRange_add' hi⟩)
       · rw [g0_18] at hs
-        exact (hx.stack_got hs memset_mem hi rfl).elim)
+        exact (hx.stack_got (hx.scratch_ret hs) memset_mem hi rfl).elim)
   refine ⟨hce, fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by decide),
     ?_, fun q hq ↦ by simp [c16, pro] at hq, fun a h ↦ ?_, ?_⟩
   · intro q hq
@@ -199,7 +199,7 @@ theorem c16_c17 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : M
   let env := c16.envAt k g st.data
   refine .done _ ⟨gOf σ17 env, ?_⟩
   have hk := hm.kept_ro hA.wf
-  have hrun' := hx.run_stack hrun (fun a h ↦ hx.frame_stack (hx.lim_frame (c := c16) rfl hA.fixed.base_eq
+  have hrun' := hx.run_stack hrun (fun a h ↦ (hx.lim_scratch (c := c16) rfl hA.fixed.base_eq
     (by decide) h)) (hm.sameOutside_within hA.wf (wi_edge w16_0)) hk (hm.df.trans hrun.df)
   have e24 : gOf σ17 env 24 = x.cell0 := by
     show g 36 + (Kraken.label! (scratchLbl ++ "@DTPOFF")).toBitVec = _
@@ -224,7 +224,7 @@ theorem c17_c18 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : M
   refine .done _ ⟨gOf σ18 env, ?_⟩
   have hk := hm.kept_ro hA.wf
   have hE := hx.run_E hrun
-  have hrun' := hx.run_stack hrun (fun a h ↦ hx.frame_stack (hx.lim_frame (c := c17) rfl hA.fixed.base_eq
+  have hrun' := hx.run_stack hrun (fun a h ↦ (hx.lim_scratch (c := c17) rfl hA.fixed.base_eq
     (by decide) h)) (hm.sameOutside_within hA.wf (wi_edge w17_0)) hk (hm.df.trans hrun.df)
   have b3 : env.base 3 = x.e :=
     (Env.base_eq (env := env) (b := g 20) (n := 16) rfl).trans (hg 3 (by decide) _ _ rfl rfl)
@@ -254,7 +254,7 @@ theorem c18_c19 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : M
   refine .done _ ⟨gOf σ19 env, ?_⟩
   have hk := hm.kept_ro hA.wf
   have hE := hx.run_E hrun
-  have hrun' := hx.run_stack hrun (fun a h ↦ hx.frame_stack (hx.lim_frame (c := c18) rfl hA.fixed.base_eq
+  have hrun' := hx.run_stack hrun (fun a h ↦ (hx.lim_scratch (c := c18) rfl hA.fixed.base_eq
     (by decide) h)) (hm.sameOutside_within hA.wf (wi_edge w18_0)) hk (hm.df.trans hrun.df)
   have b4 : env.base 4 = x.clp :=
     (Env.base_eq (env := env) (b := g 21) (n := 8) rfl).trans (hg 4 (by decide) _ _ rfl rfl)
@@ -283,7 +283,7 @@ theorem c19_c20 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : M
   refine .done _ ⟨gOf σ20 env, ?_⟩
   have hk := hm.kept_ro hA.wf
   have hcl := (hx.run_E hrun).2.1.1
-  have hrun' := hx.run_stack hrun (fun a h ↦ hx.frame_stack (hx.lim_frame (c := c19) rfl hA.fixed.base_eq
+  have hrun' := hx.run_stack hrun (fun a h ↦ (hx.lim_scratch (c := c19) rfl hA.fixed.base_eq
     (by decide) h)) (hm.sameOutside_within hA.wf (wi_edge w19_0)) hk (hm.df.trans hrun.df)
   have b6 : env.base 6 = x.cl :=
     (Env.base_eq (env := env) (b := g 23) (n := 80) rfl).trans (hg 6 (by decide) _ _ rfl rfl)
@@ -323,7 +323,7 @@ theorem c20_c29 (hp : Placed code k) (hx : x.Ok) {g : Nat → BitVec 64} {st : M
   let env := c20.envAt k g st.data
   refine .done _ ⟨gOf [(35, .var 4)] env, ?_⟩
   have hk := hm.kept_ro hA.wf
-  have hrun' := hx.run_stack hrun (fun a h ↦ hx.frame_stack (hx.lim_frame (c := c20) rfl hA.fixed.base_eq
+  have hrun' := hx.run_stack hrun (fun a h ↦ (hx.lim_scratch (c := c20) rfl hA.fixed.base_eq
     (by decide) h)) (hm.sameOutside_within hA.wf (wi_edge w20_0)) hk (hm.df.trans hrun.df)
   have hgh : x.Gh (gOf [(35, .var 4)] env) :=
     (hg.gOf (by decide) rfl).gh ((gOf_none (σ := [(35, .var 4)]) (j := 41) rfl).trans g41)

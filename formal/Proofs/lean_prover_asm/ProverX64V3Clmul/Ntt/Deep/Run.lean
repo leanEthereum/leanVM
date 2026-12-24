@@ -177,22 +177,22 @@ theorem Ok.run_start : x.RunAt x.c.start (fun _ ↦ False) x.σ0 (x.lines 0) x.m
 
 /-- **A step that writes only the claim's stack** keeps the claim, the stack now unstated. -/
 theorem Ok.run_stack {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat}
-    {d d' : MachineData} (h : x.RunE Em G σ l d) {W : BitVec 64 → Prop} (hW : ∀ p, W p → scratchRet x.m0 x.S p)
+    {d d' : MachineData} (h : x.RunE Em G σ l d) {W : BitVec 64 → Prop} (hW : ∀ p, W p → scratch x.m0 x.S p)
     (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false) :
     x.RunE Em (fun p ↦ G p ∨ x.Stk p) σ l d' := by
   obtain ⟨acc, -⟩ := acc_stack h.acc hx.heapReads (fun p hp ↦ hx.stk_safe hp) (fun p hp ↦ hx.stk_got hp)
     (hs.mono fun p hp ↦ .inl (hW p hp)) hk
   refine ⟨acc, h.scr.of_sameOutside hk hs fun i hi _ hw ↦ ?_, fun i hi ↦ ?_,
     (h.wr.trans hs).mono fun p hp ↦ hp.elim id fun hw ↦ .inl (.inl (hW p hw)), hdf⟩
-  · exact (hx.offRt _ (.inr (hW _ hw))).2.2 0 hx.T_pos (.inl (inRange_add' hi))
-  · rw [hs _ fun hw ↦ hx.stackJ _ (hW _ hw) (.inl (win_mem (inRange_add' hi)))]
+  · exact (hx.offRt _ (.inr (hx.scratch_ret (hW _ hw)))).2.2 0 hx.T_pos (.inl (inRange_add' hi))
+  · rw [hs _ fun hw ↦ hx.stackJ _ (hx.scratch_ret (hW _ hw)) (.inl (win_mem (inRange_add' hi)))]
     exact h.win i hi
 
 /-- **A call into the runtime** that takes no gift and keeps the live blocks, its scratch stack inside the claim's:
 the claim continues, the call's writes now unstated. -/
 theorem Ok.run_rt0 {Em : DataMem} {G : BitVec 64 → Prop} {σ σ' : RtState} {l : BitVec 64 × Nat}
     {d1 d2 : MachineData} {Sc : Nat} (h : x.RunE Em G σ l d1) (hpost : RtPost x.rt Sc σ σ' (fun _ ↦ False) d1 d2)
-    (hlive : σ'.live = σ.live) (hhole : HoleKept d1 d2) (hstk : ∀ p, scratch d1 Sc p → scratchRet x.m0 x.S p)
+    (hlive : σ'.live = σ.live) (hhole : HoleKept d1 d2) (hstk : ∀ p, scratch d1 Sc p → scratch x.m0 x.S p)
     (hdf : d2.df = false) :
     x.RunE Em (fun p ↦ G p ∨ (σ.own p ∨ scratch d1 Sc p ∨ False ∨ (d1.dmem.get? p).isNone)) σ' l d2 := by
   have acc := h.acc
@@ -202,14 +202,14 @@ theorem Ok.run_rt0 {Em : DataMem} {G : BitVec 64 → Prop} {σ σ' : RtState} {l
   have hWJ : ∀ p, (σ.own p ∨ scratch d1 Sc p ∨ False ∨ (d1.dmem.get? p).isNone) → ¬ x.Jx p := by
     rintro p (h1 | h1 | h1 | h1) hj
     · exact hx.jx_rtMem hj (acc.own p h1)
-    · exact hx.stackJ p (hstk p h1) (jx_jb hj)
+    · exact hx.stackJ p (hx.scratch_ret (hstk p h1)) (jx_jb hj)
     · exact h1
     · exact hx.jx_rtMem hj (.inr (.inl (isNone_of_kept acc.kept h1)))
   have hWH : ∀ p, (σ.own p ∨ scratch d1 Sc p ∨ False ∨ (d1.dmem.get? p).isNone) →
       ∀ b ∈ x.H d1.dmem, ¬ InRange b.1 b.2 p := by
     rintro p (h1 | h1 | h1 | h1) b hb hin
     · exact (live_not_rtMem acc.rtAt (acc.heapLive b hb) hin).1 h1
-    · exact acc.safe_not_heap (hx.stack_safe (hstk p h1)) b hb hin
+    · exact acc.safe_not_heap (hx.stack_safe (hx.scratch_ret (hstk p h1))) b hb hin
     · exact h1
     · exact some_none (live_not_rtMem acc.rtAt (acc.heapLive b hb) hin).2 h1
   have hH : x.H d2.dmem = x.H d1.dmem :=
@@ -231,11 +231,11 @@ theorem Ok.run_rt0 {Em : DataMem} {G : BitVec 64 → Prop} {σ σ' : RtState} {l
   · have hc : InRange x.cell0 scratchCellBytes (x.cell0 + BitVec.ofNat 64 i) := inRange_add' hi
     rcases hw with h1 | h1 | h1 | h1
     · exact acc.safe_not_own (hx.cell_safe hx.T_pos hc) h1
-    · exact (hx.offRt _ (.inr (hstk _ h1))).2.2 0 hx.T_pos (.inl hc)
+    · exact (hx.offRt _ (.inr (hx.scratch_ret (hstk _ h1)))).2.2 0 hx.T_pos (.inl hc)
     · exact h1
     · exact some_none (acc.kept _ (hx.cell_safe hx.T_pos hc).2.2.1) h1
   · have hwin := win_mem (x := x) (inRange_add' hi)
-    rw [rt_keep acc hpost (hx.jb_safe hwin) fun h1 ↦ hx.stackJ _ (hstk _ h1) (.inl hwin)]
+    rw [rt_keep acc hpost (hx.jb_safe hwin) fun h1 ↦ hx.stackJ _ (hx.scratch_ret (hstk _ h1)) (.inl hwin)]
     exact h.win i hi
   · rcases hp with h1 | h1 | h1 | h1 | h1
     · exact h1
@@ -251,7 +251,7 @@ theorem Ok.run_rs {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState} {l : Bi
   have hsf := hx.jb_safe hj
   refine h.wr p fun hw ↦ ?_
   rcases hw with (h1 | h1) | h1 | h1 | h1 | h1
-  · exact hx.stackJ p h1 (.inl hj)
+  · exact hx.stackJ p (hx.scratch_ret h1) (.inl hj)
   · exact (hx.offRt p (.inl (.inl hj))).2.2 0 hx.T_pos (.inl h1)
   · exact hx.winApart p hp h1
   · exact hsf.1 h1

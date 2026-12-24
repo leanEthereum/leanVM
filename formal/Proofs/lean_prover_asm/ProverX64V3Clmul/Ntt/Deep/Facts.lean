@@ -27,8 +27,10 @@ variable (x : DCtx)
 /-- Worker `0`'s `SCRATCH` cell. -/
 def cell0 : BitVec 64 := scratchCell (x.tbs 0) x.off
 
-/-- **The bytes the claim writes and keeps**: its stack and return address, worker `0`'s cell. -/
-def Stk (p : BitVec 64) : Prop := scratchRet x.m0 x.S p ∨ InRange x.cell0 scratchCellBytes p
+/-- **The bytes the claim writes and keeps**: its stack below the return address, worker `0`'s cell. The return
+address is not among them: no call writes it, so the closure's return finds it (`Loop.Done`), and the claim's
+frame (`RtFrame`'s `scratch`) does not cover it. -/
+def Stk (p : BitVec 64) : Prop := scratch x.m0 x.S p ∨ InRange x.cell0 scratchCellBytes p
 
 end DCtx
 
@@ -87,6 +89,12 @@ theorem Ok.scratch_iff {p : BitVec 64} :
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
   omega
 
+/-- The claim's stack is in its stack and return address. -/
+theorem Ok.scratch_ret {p : BitVec 64} (hp : scratch x.m0 x.S p) : scratchRet x.m0 x.S p := by
+  rw [hx.scratch_iff] at hp
+  rw [hx.scratchRet_iff]
+  omega
+
 /-- **The claim's stack and return address are `Safe`.** -/
 theorem Ok.stack_safe {p : BitVec 64} (hp : scratchRet x.m0 x.S p) : Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p := by
   refine ⟨fun hj ↦ hx.stackJ p hp (jx_jb hj), (hx.offRt p (.inr hp)).1, ?_, fun b hb hin ↦ hx.heap.2 b hb p hin hp,
@@ -109,10 +117,10 @@ theorem Ok.cell_safe {i : Nat} (hi : i < x.T) {p : BitVec 64}
 
 /-- **The bytes the claim keeps are `Safe`.** -/
 theorem Ok.stk_safe {p : BitVec 64} (hp : x.Stk p) : Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p :=
-  hp.elim hx.stack_safe (hx.cell_safe hx.T_pos)
+  hp.elim (fun h ↦ hx.stack_safe (hx.scratch_ret h)) (hx.cell_safe hx.T_pos)
 
 theorem Ok.stk_got {p : BitVec 64} (hp : x.Stk p) : GotApart p 1 :=
-  hp.elim (fun h ↦ (hx.offRt p (.inr h)).2.1) fun h ↦ ((hx.tls 0 hx.T_pos).2.2.2 p h).2.1
+  hp.elim (fun h ↦ (hx.offRt p (.inr (hx.scratch_ret h))).2.1) fun h ↦ ((hx.tls 0 hx.T_pos).2.2.2 p h).2.1
 
 /-- **The job's regions and the window are `Safe`.** -/
 theorem Ok.jb_safe {p : BitVec 64} (hp : InRegions (x.rs ++ [x.win]) p) : Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p := by

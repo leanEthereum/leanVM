@@ -345,6 +345,23 @@ theorem Ok.lim_frame {k : Nat} {c : Cut2} (h0 : c.rs[0]? = some (17, 216)) {g : 
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)]
   omega
 
+/-- **The frame's bytes below the return address in a cut's coordinates**, ranges of region `0` up to `208`: the
+claim's stack. -/
+theorem Ok.lim_scratch {k : Nat} {c : Cut2} (h0 : c.rs[0]? = some (17, 216)) {g : Nat → BitVec 64}
+    (hg : g 17 = x.fb) {d : MachineData} {lim : List (Nat × Nat × Nat)}
+    (hl : ∀ q ∈ lim, q.1 = 0 ∧ q.2.2 ≤ 208) {a : BitVec 64} (h : InLim (c.envAt k g d) lim a) :
+    scratch x.m0 x.S a := by
+  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
+  obtain ⟨hq0, hq2⟩ := hl q hq
+  have hb' : (c.regions g)[q.1]? = some (b, sz) := hb
+  rw [hq0, Cut.regions_get, h0] at hb'
+  simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb'
+  obtain ⟨rfl, -⟩ := hb'
+  rw [hg] at h1 h2
+  have := hx.fb_toNat; have := hx.rsp_lt; have := hx.S_le; have := hx.sr
+  rw [hx.scratch_iff]
+  omega
+
 /-- **A byte of the claim's stack off the frame** is outer memory. -/
 theorem Ok.stack_out {p : BitVec 64} (hs : scratchRet x.m0 x.S p) (hf : ¬ InRange x.fb 216 p) : x.Out p := by
   rintro (h | h | h | h)
@@ -368,7 +385,7 @@ theorem Ok.own_out {L : Nat → BitVec 64 × Nat} {G : BitVec 64 → Prop} {σ :
 /-- **A callee's stack** from RSP `n` bytes below the entry's: inside the claim's, below RSP. -/
 theorem Ok.callee_stk {d : MachineData} {n Sc : Nat} (hrsp : rspOf d = rspOf x.m0 - BitVec.ofNat 64 n)
     (hn : Sc + n ≤ x.S) {p : BitVec 64} (hp : scratch d Sc p) :
-    scratchRet x.m0 x.S p ∧ (rspOf x.m0).toNat - n - Sc ≤ p.toNat ∧ p.toNat < (rspOf x.m0).toNat - n := by
+    scratch x.m0 x.S p ∧ (rspOf x.m0).toNat - n - Sc ≤ p.toNat ∧ p.toNat < (rspOf x.m0).toNat - n := by
   have hS := hx.S_le
   have hr := hx.rsp_lt
   have e1 : (rspOf d).toNat = (rspOf x.m0).toNat - n := by
@@ -379,7 +396,7 @@ theorem Ok.callee_stk {d : MachineData} {n Sc : Nat} (hrsp : rspOf d = rspOf x.m
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), e1]
   unfold scratch at hp
   rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), e2] at hp
-  exact ⟨hx.scratchRet_iff.mpr ⟨by omega, by omega⟩, hp.1, by omega⟩
+  exact ⟨hx.scratch_iff.mpr ⟨by omega, by omega⟩, hp.1, by omega⟩
 
 /-- `SCRATCH`'s cell: the dispatcher's block of thread-local storage plus `@DTPOFF`. -/
 theorem Ok.cell_eq : x.tbs 0 + (Kraken.label! (scratchLbl ++ "@DTPOFF")).toBitVec = x.cell0 := by

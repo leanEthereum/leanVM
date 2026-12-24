@@ -81,8 +81,8 @@ namespace DCtx
 variable {x : DCtx} [Host]
 
 omit [Host] in
-/-- A `usize` below `256`: its first byte. -/
-theorem usize_byte0 {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) (hv : v < 256) :
+/-- A `usize`'s first byte. -/
+theorem usize_byte0 {d : DataMem} {a : BitVec 64} {v : Nat} (h : UsizeAt d a v) :
     BytesAt d a [UInt8.ofNat v] := fun i hi ↦ by
   have hi0 : i = 0 := by simpa using hi
   subst hi0
@@ -241,9 +241,9 @@ theorem Ok.run_sink (hx : x.Ok) {s : Sink × SinkJob} (hs : x.sink = some s) {t 
   have hseq : SinkSeq x.j x.Jx x.H (InRange x.win.1 x.win.2) := by
     rw [j_some hs, jx_some hs]; exact (hx.ctx hs).1.seq
   -- the sink's stack: the claim's, below the frame's offset `48`
-  have hstk : ∀ p, scratch d1 x.Ss p → scratchRet x.m0 x.S p := fun p hp ↦
+  have hstk : ∀ p, scratch d1 x.Ss p → scratch x.m0 x.S p := fun p hp ↦
     (hx.callee_stk hrsp (by omega) hp).1
-  have acc' := acc_call hseq acc hpost hpre hrel hk (fun p hp ↦ ⟨.inl (hstk p hp), hx.stack_safe (hstk p hp)⟩)
+  have acc' := acc_call hseq acc hpost hpre hrel hk (fun p hp ↦ ⟨.inl (hstk p hp), hx.stack_safe (hx.scratch_ret (hstk p hp))⟩)
     (fun p hp ↦ hx.jx_rtMem hp) hhole
   have hE1 : x.E (t + 1) = x.j.eff (x.first t) (x.rows (x.E t) t) (x.W t (x.E t)) := by
     rw [E_succ hlo, body_W]
@@ -257,10 +257,10 @@ theorem Ok.run_sink (hx : x.Ok) {s : Sink × SinkJob} (hs : x.sink = some s) {t 
   rw [hE1]
   refine ⟨acc', h.scr.of_sameOutside hk (R := fun p ↦ ¬ (Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p ∧ ¬ scratch d1 x.Ss p))
       (fun p hp ↦ hkeep p (not_not.mp hp).1 (not_not.mp hp).2) fun i hi _ hn ↦ hn ⟨hx.cell_safe hx.T_pos
-        (inRange_add' hi), fun hsc ↦ (hx.offRt _ (.inr (hstk _ hsc))).2.2 0 hx.T_pos (.inl (inRange_add' hi))⟩,
+        (inRange_add' hi), fun hsc ↦ (hx.offRt _ (.inr (hx.scratch_ret (hstk _ hsc)))).2.2 0 hx.T_pos (.inl (inRange_add' hi))⟩,
     fun i hi ↦ ?_, (h.wr.trans hfr).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf⟩
   · have hwin := win_mem (x := x) (inRange_add' hi)
-    rw [hkeep _ (hx.jb_safe hwin) fun hsc ↦ hx.stackJ _ (hstk _ hsc) (.inl hwin), h.win i hi,
+    rw [hkeep _ (hx.jb_safe hwin) fun hsc ↦ hx.stackJ _ (hx.scratch_ret (hstk _ hsc)) (.inl hwin), h.win i hi,
       (hx.jkeep _ _ _ (inRange_add' hi) fun ⟨b, hb, hin⟩ ↦ hoff i hi b (hHW ▸ hb) hin).1]
   · rcases hw with hj | ⟨b, hb, hin⟩ | ⟨b, hb, hin⟩ | hf
     · exact .inr (.inr (.inl hj))
@@ -300,7 +300,7 @@ theorem c216_c222 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = false) {t :
   let env := c216.envAt k g st.data
   have hb16 : env.base 16 = x.a9 := base_rsJ (c := c216) (by decide) hgh (by decide)
   have l16 : env.load 16 0 1 = BitVec.ofNat 64 x.lt :=
-    load_byte (by rw [hb16]; exact usize_byte0 ha9 (by omega)) (by omega)
+    load_byte (by rw [hb16]; exact usize_byte0 ha9) (by omega)
   have hreg17 : env.regions[17]? = some (x.a8 + 8#64, 8) := by
     show (c216.regions g)[17]? = _
     rw [Cut.regions_get, show c216.rs[17]? = some (70, 8) from rfl, Option.map_some, g70]
@@ -324,7 +324,7 @@ theorem c216_c222 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = false) {t :
     simp only [callOk2, Bool.and_eq_true] at this
     exact this.1.1.1.1.2
   have hW := hm.sameOutside_within hA.wf hwi
-  have hrun1 := hx.run_stack hrun (fun a h ↦ hx.frame_stack (hx.lim_frame (c := c216) rfl hgh.1 (by decide) h)) hW hk
+  have hrun1 := hx.run_stack hrun (fun a h ↦ (hx.lim_scratch (c := c216) rfl hgh.1 (by decide) h)) hW hk
     (hm.df.trans hrun.df)
   have hrsp : rspOf st1.data = rspOf x.m0 - BitVec.ofNat 64 160 := (hm.regs .rsp _ rsp0).trans (by
     show env.base 0 + BitVec.ofInt 64 48 = _
@@ -360,6 +360,7 @@ theorem c216_c222 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = false) {t :
         · exact ProverX64V3Clmul.Ntt.HandOver.some_none (acc.kept a hsf.2.2.1) h2
     · rcases hf with hsc | ⟨h1 | h1 | ⟨i, hi, -⟩, -⟩
       · obtain ⟨hs2, h1, h2⟩ := hx.callee_stk hrsp (by omega) hsc
+        replace hs2 := hx.scratch_ret hs2
         rcases ho with h | h | h | h
         · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at h
           exact hl (hlim a h.1 (by omega))
@@ -370,8 +371,12 @@ theorem c216_c222 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = false) {t :
       · exact acc.safe_not_own hsf h1
       · exact ProverX64V3Clmul.Ntt.HandOver.some_none (acc.kept a hsf.2.2.1) h1
       · exact absurd hi (Nat.not_lt_zero _)
-  refine (callAtS (Stp := AtStop) (Rc := x.Out) hA hm hpc hent hspec hpre rfl w216_0 fun st2 hq ↦ ?_).mono
+  refine (callAtS (Stp := AtStop) (Rc := x.Out) (Qc := fun m m' ↦ (∃ σ', SinkRel s.2 (RtFrame x.Ss σ σ' 0 noLines noLines m)
+      m'.dmem (s.2.eff (x.first t) (x.rows (x.E t) t) m.dmem) ∧ SinkPost x.rt x.H σ σ' m.dmem m'.dmem ∧
+      SameOutside m.dmem m'.dmem (fun p ↦ x.J p ∨ HeapAt x.H m.dmem p ∨ HeapAt x.H m'.dmem p ∨
+        RtFrame x.Ss σ σ' 0 noLines noLines m p)) ∧ Saved m m' ∧ m'.df = false ∧ HoleKept m m') hA hm hpc hent hspec ?_ rfl w216_0 fun st2 hq ↦ ?_).mono
     fun st' h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
+  · exact hpre
   obtain ⟨⟨σ', hrel, hpost, hfr⟩, hsv, hdf2, hhole⟩ := hq
   have hgC : ∀ j, gC [] [] [] env st2.data j = g j := fun _ ↦ rfl
   have hgh2 : x.Gh (gC [] [] [] env st2.data) := hgh.congr fun i _ ↦ hgC i
