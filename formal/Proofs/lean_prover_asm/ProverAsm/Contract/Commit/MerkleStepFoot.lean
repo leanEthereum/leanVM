@@ -114,6 +114,61 @@ theorem merkle_conv (cx : Ctx) (hL : Layout p base uptr N cut Arena Free) (hAF :
     exact e4.mp ((hb.flagsIn ho').mpr (hfe (hb.once_iff.mp ho')))
   exact (same_of_free (cx := cx) hL hAF hfl hs).trans hb
 
+/-! ## The flags in `Arena`, a readiness (route (i) for `SinkInv`'s heap off the job's regions) -/
+
+/-- **The flags, once allocated, are in `Arena`.** -/
+def FlagsGuard (p : BitVec 64) (Arena : BitVec 64 → Prop) (d : DataMem) : Prop := OnceDone p d → FlagsIn p Arena d
+
+/-- **The heap is off bytes `X` that `Arena` misses**, under the guard: the heap is the flags' block. -/
+theorem heapOff_of_guard {d : DataMem} (hg : FlagsGuard p Arena d) {X : BitVec 64 → Prop}
+    (hX : ∀ q, Arena q → ¬ X q) {q : BitVec 64} (hq : HeapAt (merkleHeap p) d q) : ¬ X q := by
+  rw [heapAt_merkleHeap] at hq
+  obtain ⟨ho, hin⟩ := hq
+  obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
+  exact hX _ ((hg ho).2 i hi)
+
+/-- **`MerkleSame` keeps the guard.** -/
+theorem FlagsGuard.same {d d' : DataMem} (hg : FlagsGuard p Arena d) (h : MerkleSame p Arena Free d d') :
+    FlagsGuard p Arena d' := fun ho' ↦
+  have ho := h.once_iff.mpr ho'
+  (h.flagsIn ho).mp (hg ho)
+
+/-- **A change off the header keeps the guard** (the scratch cells `Free`, the header off them). -/
+theorem FlagsGuard.of_hdr (cx : Ctx) {d d' : DataMem} (hg : FlagsGuard p Arena d)
+    (hh : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)) :
+    FlagsGuard p Arena d' := fun ho' ↦ by
+  obtain ⟨e1, -, -, e4, -⟩ := hdr_words (cx := cx) (Arena := Arena) hh
+  exact e4.mpr (hg (e1.mp ho'))
+
+/-- **A claim's step keeps the guard**, its flags placed at `a`, `G0` bytes of `Arena` that do not wrap. -/
+theorem FlagsGuard.of_cstep (hL : Layout p base uptr N cut Arena Free)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (c : Claim) (t : Nat) (s : DataMem × MLoc)
+    (hg : FlagsGuard p Arena s.1) : FlagsGuard p Arena (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t s).1 := by
+  unfold cstep
+  split
+  · exact hg.of_hdr cx (memStep_hdr hL _ _)
+  · split
+    · exact hg
+    · rename_i hs
+      have ht : t < cx.G0 := Nat.lt_of_not_le fun h ↦ hs (.inl h)
+      have hpre : FlagsGuard p Arena (preClaim cx p (fun _ ↦ a) s.1) := by
+        unfold preClaim
+        split
+        · exact hg
+        · exact fun _ ↦ ⟨by rw [initFlags_ptr, initFlags_len]; exact hfa.1,
+            fun i hi ↦ by rw [initFlags_ptr]; rw [initFlags_len] at hi; exact hfa.2 i hi⟩
+      have har : Arena (flagsPtr p (preClaim cx p (fun _ ↦ a) s.1) + BitVec.ofNat 64 t) := by
+        unfold preClaim
+        split
+        · rename_i ho
+          have h2 : FlagsIn p Arena s.1 ∧ flagsLen p s.1 = cx.G0 :=
+            Classical.byContradiction fun h ↦ hs (.inr ⟨ho, .inr h⟩)
+          exact h2.1.2 t (by rw [h2.2]; exact ht)
+        · rw [initFlags_ptr]; exact hfa.2 t ht
+      have h1 : FlagsGuard p Arena (claimMem cx p (fun _ ↦ a) s.1 t) :=
+        hpre.of_hdr cx fun i hi ↦ by rw [claimMem_eq]; exact setFlag_hdr hL har hi
+      exact h1.of_hdr cx (memStep_hdr hL _ _)
+
 /-- **Every step of a claim is a `cstep` of one of its tasks.** -/
 theorem mStepsL_cstep {first : Nat} {c : Claim} {f : DataMem × MLoc → DataMem × MLoc}
     (h : f ∈ Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) :
