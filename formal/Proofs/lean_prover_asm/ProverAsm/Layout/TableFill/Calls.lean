@@ -51,7 +51,7 @@ theorem ro_facts {p : BitVec 64}
       exact ⟨(he.rodata _ hr).1 i hi, ((he.rodata _ hr).2 i hi).2⟩
     · have hl : b ∈ c.σ.live := gPowBlocks_live he.gTables.2 b hb
       obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-      exact ⟨(he.rtPre.2.2.1.2.2 b hl).1 i hi, fun hq ↦ he.ready.2.2.2.2 _ hq b hl hin⟩
+      exact ⟨(he.rtPre.2.2.1.2.2 b hl).1 i hi, he.gbPool b hb _ hin⟩
   exact ⟨hstk, hws, hoff.1, hmp.1, hmp.2, hoff⟩
 
 omit he in

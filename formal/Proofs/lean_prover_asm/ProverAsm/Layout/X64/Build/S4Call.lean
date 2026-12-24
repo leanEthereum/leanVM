@@ -1038,7 +1038,8 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hdet _ fun _ _ => rfl).1, (hdet _ fun _ _ => rfl).2, ?_, ?_, fun i hi => .inl (inR _ hi),
     fun i hi => .inr (.inl (inR _ hi)), harith, ?_, ?_, hdet, ?_, fa4_keccak a M ht m0 g st1.data.dmem,
     winsH_fa4 hwh ht, h.rowsFit t ht, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrodOff, h.rodataPlaced, hgbRod, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrodOff, h.rodataPlaced, hgbRod,
+    gpow_notPool h htkB hr1 fun _ hp => hD1.2.2.2.1 _ hp, ?_, ?_⟩
   · rw [hrsp1, hfbN]
     have := h.2.1
     have := h.frame.1

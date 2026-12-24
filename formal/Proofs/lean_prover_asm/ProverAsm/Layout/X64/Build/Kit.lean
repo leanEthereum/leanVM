@@ -178,6 +178,12 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.rowsFit
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : RowsFitTaus a :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- `TABLES`' buffers hold no byte of the pool's memory. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.gbPool
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    ∀ b ∈ gPowBlocks m.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem pool wp T m.dmem q :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
 /-- The layout's placements' buffer: data memory, not wrapping, its bytes inputs off the frame. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.placements
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
@@ -188,7 +194,7 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.placements
       ∀ p, InRange (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
         (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 p →
       a.inputs p ∧ ¬ InRange (rspOf m) proveBuildLoc.frameBytes p :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre

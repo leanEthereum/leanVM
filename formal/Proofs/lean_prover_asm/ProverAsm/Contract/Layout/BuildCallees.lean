@@ -355,7 +355,8 @@ the stack and apart from `ws`, the read-only data not wrapping around and apart 
 (`FillRodataPlaced`, the placed image's): the statics by the placed image, the buffers because no scratch line is one of them (before `TABLES` is
 built, `gPowBlocks m` is empty, so the buffers' half is vacuous); `TABLES`' buffers apart from the fills' read-only data
 (`fillRodata`) and from `TABLES`' 56 bytes (vacuous before `TABLES` is built); the pool's memory and the statics a
-dispatch reads apart from what the call writes (`SharedApart`). -/
+dispatch reads apart from what the call writes (`SharedApart`); `TABLES`' buffers hold no byte of the pool's memory
+(the build has it from `BuildPre`'s, which lane B's `prove_execution` discharges from `LiveApart`). -/
 def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (kind : TableKind) (a : FillArgs)
     (m : MachineData) : Prop :=
@@ -396,6 +397,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
           (addrOf gPowInitVtableLabel, 40), (gt, 56)] ++ gPowBlocks m.dmem) p →
       OffRt σ T sc.tbs sc.off sc.lines p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p) ∧
     FillRodataPlaced ∧ RegionsApart (gPowBlocks m.dmem) (fillRodata ++ [(gt, 56)]) ∧
+    (∀ b ∈ gPowBlocks m.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem pool wp T m.dmem q) ∧
     SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
 
 /-- A byte the context determines is not `IN_TASK`'s: `IN_TASK`'s byte is among `TableFillPre`'s `ws`. -/

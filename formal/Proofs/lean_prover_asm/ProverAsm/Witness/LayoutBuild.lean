@@ -1114,7 +1114,8 @@ theorem build_pre :
       obtain rfl : i = 0 := by change i < 1 at hi; omega
       decide, fun i hi ↦ by
       obtain rfl : i = 0 := by change i < 1 at hi; omega
-      decide +revert, fillRodataPlacedB, rowsFitB, placementsB⟩
+      decide +revert, fillRodataPlacedB, rowsFitB, fun b hb ↦ absurd (gPowBlocksB ▸ hb) List.not_mem_nil,
+      placementsB⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]

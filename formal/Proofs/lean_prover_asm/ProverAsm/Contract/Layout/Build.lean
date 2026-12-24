@@ -517,7 +517,10 @@ sorted by index (`CarveOk`), so that its assertions hold; the counters' window i
 `span` (`CountsBelowSpan`), so that the memory image's `gpow[cell.count]` does not panic; each bytecode counter is
 below `counts` (`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic; the fills'
 read-only data placed as `Table::fill` asks (`FillRodataPlaced`, a fact of the placed image); each table's trace rows
-at most its height (`RowsFitTaus`), so that its fill's `assert!(n_rows <= n)` does not panic; and the layout's
+at most its height (`RowsFitTaus`), so that its fill's `assert!(n_rows <= n)` does not panic; `TABLES`' buffers
+hold no byte of the pool's memory (lane B's `prove_execution` discharges it from `LiveApart`: each buffer is a live
+block that is none of the pool's blocks, the `Pool`, the workers' array and the started workers' thread blocks,
+which `PoolReady`'s `PoolLive` makes live); and the layout's
 placements' buffer (the block of its `Vec` at `72`), which `split_stack` reads after the fragment has written its
 frame, is data memory that does not wrap around and holds inputs off the frame. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
@@ -564,6 +567,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: (rs ++ [(addrOf gPowTablesLabel, 56)])) ∧
     GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout ∧ CarveOk a.layout ∧
     BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧ FillRodataPlaced ∧ RowsFitTaus a ∧
+    (∀ b ∈ gPowBlocks m.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem pool wp T m.dmem q) ∧
     Mapped m.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧ ∀ p, InRange pb.1 pb.2 p → a.inputs p ∧ ¬ InRange (rspOf m) loc.frameBytes p
 
 /-- The heap blocks of a `Witness` at `w` in `d`: the stack's buffer, the two `Vec<Vec<F64>>`s' buffers, and

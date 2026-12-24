@@ -127,6 +127,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
     OffRt c.σ c.T c.sc.tbs c.sc.off c.sc.lines p ∧ ¬ scratchRet c.m0 c.S p ∧ ¬ InRegions c.ws p
   rodNw : FillRodataPlaced
   gbRod : RegionsApart (gPowBlocks c.m0.dmem) (fillRodata ++ [(gtA, 56)])
+  gbPool : ∀ b ∈ gPowBlocks c.m0.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem c.pool c.wp c.T c.m0.dmem q
   shared : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (c.ws ++ [(gtA, 56)] ++ vtR) c.m0
 
 /-- A byte's range holds a byte. -/
@@ -170,12 +171,14 @@ theorem Entry.of_pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T 
     {sc : Scratches} {kind : TableKind} {a : FillArgs} {m0 : MachineData}
     (h : TableFillPre rt S σ T pool wp cell tb sc kind a m0) : Entry ⟨rt, S, σ, T, pool, wp, cell, tb, sc, kind, a, m0⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
-    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43, h44, h45⟩ := h
+    h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, h39, h40, h41, h42, h43, h44, h45,
+    h46⟩ := h
   -- `TableFillPre`'s reads are also off `IN_TASK`'s byte, which is one of `ws`'s: `Entry` drops that clause.
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23,
     h24, fun p hp ↦ (h25 p hp).imp_right fun h ↦ h.imp_right fun h ↦ h.imp_right fun h ↦ h.imp_right fun h ↦
       h.imp_right fun h ↦ h.imp_right fun h ↦ h.2,
-    h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, panicFree_drop h39, h40, h41, h42, h43, h44, h45⟩
+    h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, h37, h38, panicFree_drop h39, h40, h41, h42, h43, h44, h45,
+    h46⟩
 
 end
 
