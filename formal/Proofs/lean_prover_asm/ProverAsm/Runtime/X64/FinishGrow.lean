@@ -703,6 +703,24 @@ theorem rtpre_callee (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + F ≤ S) {d : 
     rw [inRange_iff (by omega), h3] at ha
     exact (stack_ok hpre (a := a) (by omega) (by omega)).2 ho
 
+/-- **The old block is off a callee's stack**: entered with RSP `F` bytes below the entry's, the
+callee's `Sr` bytes and return address are in the function's stack, which the old block is apart
+from. -/
+theorem old_not_scratch (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + F ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) {r : Region} (hr : r ∈ old size m0) :
+    ∀ i < r.2, ¬ scratchRet d Sr (r.1 + BitVec.ofNat 64 i) := by
+  intro i hi ha
+  have hS0 := hpre.2.1.1.1
+  have hF := rsp_sub (x := rspOf m0) (n := F) (by omega)
+  unfold scratchRet at ha
+  rw [hd] at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 F - BitVec.ofNat 64 Sr).toNat =
+      (rspOf m0).toNat - F - Sr := by rw [rsp_sub (by omega), hF]
+  rw [inRange_iff (by omega), h3] at ha
+  have hoff := toNat_off (old_noWrap hpre hr) hi
+  exact stack_not_old hpre (a := r.1 + BitVec.ofNat 64 i) (by omega) (by omega) r hr
+    (by rw [hoff]; omega)
+
 /-- A callee's scratch stack is the function's outer memory. -/
 theorem scratch_out (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + F ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) {a : BitVec 64} (ha : scratch d Sr a) :
@@ -1097,7 +1115,9 @@ theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Wri
     ⟨_, by rw [hold]; exact List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩
   refine Eventually.mono (At2.call hA hm hpc (hre σ0 (size * (reg m0 .rsi).toNat))
     ⟨hPc, by rw [hrdi1]; exact hl.1, by rw [hrdi1]; exact fun i hi => hk1 _ (hl.2.1 i hi),
-      by rw [hrdi1]; exact hl.2.2, by rw [hrsi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega,
+      by rw [hrdi1]; exact hl.2.2,
+      by rw [hrdi1]; exact old_not_scratch hpre hS hrsp1 (r := (reg m0 .rdx, _)) (by rw [hold]; simp),
+      by rw [hrsi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega,
       hm.df.trans hA.p⟩ rfl (σ := [])
     (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, F)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨
