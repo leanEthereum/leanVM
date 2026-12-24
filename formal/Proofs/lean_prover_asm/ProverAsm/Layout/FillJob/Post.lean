@@ -79,7 +79,9 @@ theorem fill_claimPost {S : Nat} {σ0 σ' : RtState} {T : Nat} {lines : Nat → 
     (hwin : ∀ p, InRegions (fillColRegions kind a) p → ¬ fillW kind a cl p → m'.dmem.get? p = m0.dmem.get? p)
     (hout : ∀ p, ¬ EndBytes kind a m'.dmem p → ¬ RtFrame S σ0 σ' T lines lines m0 p →
       m'.dmem.get? p = m0.dmem.get? p)
-    (hsv : Saved m0 m') (hdf : m'.df = false) :
+    (hsv : Saved m0 m') (hdf : m'.df = false)
+    -- TEMPORARY (decision 11): discharged by FillJobHK. The claim leaves the hole alone.
+    (hHole : HoleKept m0 m') :
     ClaimPost S (fillEff kind a) (FillSame kind y a Fresh d0) σ0 σ' T lines lines cl m0 m' := by
   classical
   let K := EndBytes kind a m'.dmem
@@ -130,7 +132,7 @@ theorem fill_claimPost {S : Nat} {σ0 σ' : RtState} {T : Nat} {lines : Nat → 
     by_cases h0 : gPowBlocks m0.dmem = []
     · rw [h0] at h; obtain ⟨_, h, _⟩ := h; cases h
     · rw [← hbuilt h0] at h; exact h2 h
-  refine ⟨⟨d, .inr ⟨hrelD, hrelE, fun q hq ↦ ?_⟩, fun p hp ↦ ?_⟩, hsv, hdf⟩
+  refine ⟨⟨d, .inr ⟨hrelD, hrelE, fun q hq ↦ ?_⟩, fun p hp ↦ ?_⟩, hsv, hdf, hHole⟩
   · rw [hd, ite_eq_left (.inr (.inr hq))]
     by_cases hw : fillW kind a cl q
     · exact hrows q hw
@@ -161,7 +163,7 @@ theorem fill_claimPost_witness {S : Nat} {σ0 σ' : RtState} {T : Nat} {lines : 
     (gPowTablesMem_mono (gPowTablesMem_agree hrel0.1 hT) fun _ _ ↦ trivial) (fun b hb' i hi ↦ ?_) (fun _ ↦ hb)
     (fun _ ↦ hT) (fun b hb' ↦ .inl (hb ▸ hb'))
     (fun _ _ ↦ rfl) (fun p _ hn ↦ effNot p hn) (fun p hK _ ↦ effNot p fun hw ↦ hK (.inr (.inr (hwin p hw))))
-    ⟨fun _ _ ↦ rfl, fun p hp ↦ ?_⟩ rfl
+    ⟨fun _ _ ↦ rfl, fun p hp ↦ ?_⟩ rfl (fun p _ hn ↦ ?_)
   · rw [hb] at hb'
     exact gPowBlocks_live hrel0.1 b hb' i hi
   · by_cases hw : fillW kind a cl p
@@ -170,6 +172,13 @@ theorem fill_claimPost_witness {S : Nat} {σ0 σ' : RtState} {T : Nat} {lines : 
       rw [fillEff_eq, get?_wordsEff_of hl.noWrap hl.apart cl m0.dmem hk]; rfl
     · show ((fillEff kind a cl m0.dmem).get? p).isSome
       rw [effNot p hw]; exact hp
+  · -- the effect writes only the windows, data memory at the entry
+    show ((fillEff kind a cl m0.dmem).get? p).isNone
+    by_cases hw : fillW kind a cl p
+    · have := hinv.windows_mapped (hwin p hw)
+      rw [Option.isNone_iff_eq_none.mp hn] at this
+      cases this
+    · rw [effNot p hw]; exact hn
 
 end
 

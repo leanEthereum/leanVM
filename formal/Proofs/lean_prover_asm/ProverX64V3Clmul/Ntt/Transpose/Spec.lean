@@ -41,12 +41,12 @@ theorem tile_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
     (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
-        TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
+        TlmPost0 x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
       ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st') st := by
   have from98 : ∀ {g' : Nat → BitVec 64} {st' : MachineState},
       At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' → Eventually (step1 Host.exe)
         (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
-          TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
+          TlmPost0 x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
         ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st') st' := fun h ↦
     Eventually.bind (c98_lane hp hx hres hset h) fun _ h ↦ h.elim
       (fun ⟨_, h⟩ ↦ Eventually.bind (lane_loop hp hx _ (Nat.lt_succ_self _) h) fun _ ⟨_, h⟩ ↦
@@ -67,7 +67,7 @@ theorem tile_loop (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
       At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := t }) g st →
       Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧
         rspOf st'.data = rspOf x.m0 + 8#64 ∧
-        TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') st
+        TlmPost0 x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') st
   | 0, _, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, t, g, _, hn, hA => by
     have ht : (g 30).toNat = t := hA.p.1.2.2.2.2.2.2
@@ -79,7 +79,7 @@ theorem tile_loop (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
 theorem tlm_main (hp : Placed code k) (hx : Ok x) (ht : x.t = (reg x.m0 .rsi).toNat)
     (hc : TlmCallees x.rt x.S (x.tbs 0)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
-      TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st')
+      TlmPost0 x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st')
       ⟨x.m0, Host.addrOf k⟩ := by
   obtain ⟨hcpy, hset, htls, hplt, hreg, hres⟩ := hc
   refine At2.walk hp (entry_at hx) wEntry ⟨trivial, rfl, trivial⟩
@@ -105,12 +105,19 @@ variable [Host] {k : Nat}
 
 /-- **`transpose_lane_major`'s task closure meets its contract**, given its callees'. -/
 theorem tlm_spec (hp : Placed code k) {rt : Runtime} {S : Nat} {tb : BitVec 64} {off : Nat}
-    (hc : TlmCallees rt S tb) : TlmSpec rt S tb off := by
+    (hc : TlmCallees rt S tb)
+    -- TEMPORARY (decision 11): discharged by a-ntjoin's transpose HoleKept thread (NtJoin4). `tlm_main` with
+    -- the hole left alone (`HoleKept`).
+    (hHole : ∀ x : Ctx, Ok x → x.t = (reg x.m0 .rsi).toNat → TlmCallees x.rt x.S (x.tbs 0) →
+      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
+        TlmPost0 x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data ∧ HoleKept x.m0 st'.data) ∨ AtStop st')
+        ⟨x.m0, Host.addrOf k⟩) : TlmSpec rt S tb off := by
   intro σ T tbs lines c htb m hpre
   let x : Ctx := ⟨m, rt, S, σ, T, tbs, off, lines, c, (reg m .rsi).toNat⟩
   rw [show Kraken.label! tlmLabel = Host.addrOf (k + 0) from hp.label code_0]
   have hc' : TlmCallees rt S (tbs 0) := by rw [htb]; exact hc
-  exact tlm_main (x := x) hp hpre rfl hc'
+  refine (hHole x hpre rfl hc').mono fun st' h ↦ h.imp (fun ⟨hpc, hsp, ⟨h1, h2, h3, h4, h5⟩, hhk⟩ ↦ ?_) id
+  exact ⟨hpc, hsp, h1, h2, h3, hhk, h4, h5⟩
 
 end
 

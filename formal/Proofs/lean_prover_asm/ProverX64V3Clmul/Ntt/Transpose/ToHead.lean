@@ -210,7 +210,7 @@ theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     · exact ((hts i hi).2.2.2 _ hin).1 h
     · by_cases hi0 : i = 0
       · subst hi0
-        exact ((hts 0 hi).2.2.2 _ hin).2 h
+        exact ((hts 0 hi).2.2.2 _ hin).2.2 h
       · exact (hts i hi).2.2.1 0 hx.tlsT hi0 _ (.inl hin) (.inr h)
     · unfold Unm at h
       rw [Option.isNone_iff_eq_none.mp h] at hm
@@ -640,7 +640,7 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
         rcases ho with h | h | h
         · exact hx.scratchOff 0 hx.tlsT _ (.inl hin) (outLow h)
         · exact (hts.2.2.2 _ hin).1 h
-        · exact (hts.2.2.2 _ hin).2 h
+        · exact (hts.2.2.2 _ hin).2.2 h
     · simp [head, rsH, rs0] at hq
   · exact aliasesH_eval (c := head) hx rfl ⟨e20, e21, e22, e23, e29, e41, by rw [e30, ht]⟩ hmo'
 

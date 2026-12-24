@@ -226,7 +226,7 @@ theorem RtIn.of_reserve (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} 
       · have := mapped_of_inRange hcm hc
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
-      · exact (hR0.2.2 p hc).2 h
+      · exact (hR0.2.2 p hc).2.2 h
     · obtain ⟨hm, ho, hs0⟩ := other j hj hj0 p hs
       rcases hnew p hp with h | h | h
       · exact ho h
@@ -306,7 +306,7 @@ theorem RtIn.of_reserve (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} 
     · exact (hR0.2.2 _ hc).1 h
     · exact (hx.linesOff _ (.inl hc)).1 (hscr _ h)
     · exact not_cell8 hcnw hi hi' h
-    · exact (hR0.2.2 _ hc).2 (inRegions_hdrOf h)
+    · exact (hR0.2.2 _ hc).2.2 (inRegions_hdrOf h)
     · have := mapped_of_inRange hcm hc
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
@@ -320,7 +320,7 @@ theorem RtIn.of_reserve (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} 
     · exact hs0 (.inr (inRegions_hdrOf h))
     · rw [Option.isNone_iff_eq_none.mp h] at hm
       cases hm
-  refine ⟨fun i hi ↦ ⟨?_, fun j hj hij p hp hq ↦ ?_, fun p hp ↦ ⟨fun ho ↦ ?_, fun hq ↦ ?_⟩⟩,
+  refine ⟨fun i hi ↦ ⟨?_, fun j hj hij p hp hq ↦ ?_, fun p hp ↦ ⟨fun ho ↦ ?_, ((hR.1 i hi).2.2 p hp).2.1, fun hq ↦ ?_⟩⟩,
     fun i hi p hp ↦ ?_, fun b hb hne ↦ ?_, fun p hp ↦ toRtMem p (hown' p hp), fun b hb hn p hp ↦ ?_,
     fun p hp ↦ ?_, fun b hb hn ↦ ?_⟩
   · by_cases hi0 : i = x.w
@@ -366,14 +366,14 @@ theorem RtIn.of_reserve (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} 
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
     · by_cases hi0 : i = x.w
-      · subst hi0; exact (hR0.2.2 p hp).2 h
+      · subst hi0; exact (hR0.2.2 p hp).2.2 h
       · exact (other i hi hi0 p (.inl hp)).2.2 (.inr h)
   · by_cases hi0 : i = x.w
     · subst hi0
       rw [ScrCtx.linesW_self] at hq
       exact (hnewOther p hq).1 hp
     · rw [ScrCtx.linesW_ne hi0] at hq
-      have := ((hR.1 i hi).2.2 p hp).2
+      have := ((hR.1 i hi).2.2 p hp).2.2
       rw [ScrCtx.linesW_ne hi0] at this
       exact this hq
   · by_cases hi0 : i = x.w

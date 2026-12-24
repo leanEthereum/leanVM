@@ -111,7 +111,7 @@ theorem kept_offLines (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
     exact (h.frame.sharedApart.2.2.2 q hq).2.2.2 ⟨r, List.mem_append_left _ hr, hin⟩
   · by_cases hij : j = i
     · subst hij
-      exact ((hts j hj).2.2.2 q hq).2 hl
+      exact ((hts j hj).2.2.2 q hq).2.2 hl
     · exact (hts j hj).2.2.1 i hi hij q (.inl hq) (.inr hl)
   · exact h.scratchPre q hreg ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _
       List.mem_cons_self)), hq⟩
@@ -206,7 +206,7 @@ theorem RunW.drain (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
       cases hm1
     · by_cases hli : l = i
       · subst hli
-        exact ((hts l hl).2.2.2 _ hq).2 hin
+        exact ((hts l hl).2.2.2 _ hq).2.2 hin
       · exact (hts i hi).2.2.1 l hl (Ne.symm hli) _ (.inl hq) (.inr hin)
   have hlines : ∀ i < T, lines' i = sc.lines i := fun i hi => by
     have h1 := (hts i hi).1
@@ -633,7 +633,7 @@ theorem cS_step (hp : Placed code k) (h : BuildPre rt S σs T pool wp cell tb sc
         (ProverAsm.Commit.X64.Keep.GotApart.sub (h.regions.1 _ hcRs).2.2 fun x hx => inRange_one hx ▸ inR _ hi)
     · have s0 := (sr p hp).1
       exact hrw1.offRt (srm p s0) (h.rtPre.2.2.2.1 p s0)
-        (fun ⟨r, hr, hin⟩ => Fragment.not_scratchRet_of_offStack hstk0 (h.frame.2.2.2.2.2.2 r hr) hin s0)
+        (h.frame.2.2.2.2.2.2.1 p s0)
         fun l hl i hi hin => h.rtPre.2.2.2.2.2 l hl i hi (inRange_one hin ▸ s0)
   have hap : ∀ p, scratchRet st1.data (Sj + drainFrame) p → ¬ GPowersJ (g 17 + BitVec.ofNat 64 328)
       (g 17 + BitVec.ofNat 64 2200) (g 17 + BitVec.ofNat 64 1352) (g 22) (g 26).toNat p := by

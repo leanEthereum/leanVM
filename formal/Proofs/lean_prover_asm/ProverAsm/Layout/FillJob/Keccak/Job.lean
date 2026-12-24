@@ -179,7 +179,11 @@ theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cel
     (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
     (Ready : Claim → DataMem → Prop)
     -- ← FillJobSpec RtFreshAt (union-8 JOIN): `RtFreshAt Fresh σ T lines m.dmem` unfolded, the pre's at the claim
-    (hfr : ∀ σ lines (m : MachineData), ∀ q, RtMem σ T lines m.dmem q → Fresh q) :
+    (hfr : ∀ σ lines (m : MachineData), ∀ q, RtMem σ T lines m.dmem q → Fresh q)
+    -- TEMPORARY (decision 11): discharged by FillJobHK. `keccak_claim` with the hole left alone (`HoleKept`).
+    (hHole : ∀ x : Ctx, Ok x → KeccakBlockSpec x.rt x.Sb → MemcpySpec x.Sb →
+      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧
+        KPost x st.data ∧ HoleKept x.m0 st.data) ∨ AtStop st) ⟨x.m0, Host.addrOf k⟩) :
     JobSpec rt S T tbs off (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a Fresh d0)
       (FillJ .keccak y a) Ready (fillEff .keccak a) (FillSame .keccak y a Fresh d0) gPowBlocks := by
   rintro cl hcl σ lines m ⟨hpre, hheap, hrt, hts, hoff⟩
@@ -190,12 +194,12 @@ theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cel
       big := hS, noJ := hnoJ, inv := hinv, rtAt := hrt, tls := hts, heap := hheap, offRt := hoff, df := hdf }
   have hentry : (fillJob .keccak y.data vt a.height).entry = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hentry]
-  refine (keccak_claim (x := x) hp hx hspec hmc).mono fun st' h ↦ h.imp (fun h ↦ ?_) id
-  obtain ⟨hpc, hsp, hsv, hdf', ⟨σ', hc⟩, hdone, hso⟩ := h
+  refine (hHole x hx hspec hmc).mono fun st' h ↦ h.imp (fun h ↦ ?_) id
+  obtain ⟨hpc, hsp, ⟨hsv, hdf', ⟨σ', hc⟩, hdone, hso⟩, hhk⟩ := h
   refine ⟨hpc, hsp, σ', lines, ?_, hc.rtStep, hc.heap⟩
   refine fill_claimPost hinv hx.layout hc.tables (fun b hb i hi ↦ ⟨(hc.apart b hb i hi).1, (hc.apart b hb i hi).2.1⟩)
     hc.built hc.kept (fun b hb ↦ ?_) (fun p ⟨kk, hk⟩ ↦ ?_) (fun p hw hn ↦ hso p (hx.winKept hw hn))
-    (fun p hK hR ↦ hso p ?_) hsv hdf'
+    (fun p hK hR ↦ hso p ?_) hsv hdf' hhk
   · by_cases h0 : gPowBlocks m.dmem = []
     · exact .inr fun i hi ↦ hfr σ lines m _ (hc.freshB h0 b hb i hi)
     · exact .inl (hc.built h0 ▸ hb)

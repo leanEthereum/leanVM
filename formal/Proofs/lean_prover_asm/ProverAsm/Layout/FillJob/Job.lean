@@ -77,9 +77,9 @@ theorem fillJob_admissible_of (hpA : Placed ProverX64V3Clmul.Witness.Closure0Clo
       UpToBlocks (fillEff kind a) Same B P ∧
         JobSpec rt S T tbs off job cell Inv (FillJ kind y a) Ready (fillEff kind a) Same gPowBlocks ∧
         HeapReads (FillJ kind y a) gPowBlocks ∧ Confined (fillEff kind a) W R cell ∧ InvFrame Inv W ∧
-        ReadySteps Ready steps ∧ InvSame Same Inv ∧ ReadySame Same Ready ∧
+        ReadySteps Pre Inv l0 Ready steps job.tasks ∧ InvSame Same Inv ∧ ReadySame Same Ready ∧
         FreeFrame (fillEff kind a) Inv Ready Free ∧ (∀ w ∈ L, w.toNat % 8 = 0) ∧
-        Linearizable Pre Same steps l0 (fillEff kind a) T ∧ ∀ d, Pre d :=
+        Linearizable Pre Same steps l0 (fillEff kind a) T ∧ ∀ d, Pre d ↔ Inv d :=
   fillJob_admissible (fillJobSpec_of hpA hpS hpD hpJ hpK hA hSt hD hJ hK hmc hS) hk T tbs y vt a Fresh d0 hl hT56 hcell
     halign
 

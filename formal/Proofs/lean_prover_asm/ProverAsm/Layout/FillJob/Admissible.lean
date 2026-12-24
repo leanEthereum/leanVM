@@ -69,21 +69,6 @@ theorem fillSame_upToBlocks (hl : FillLayout kind a)
     · rw [r1.2.1 p (fun h ↦ hb (.inl h)) (fun h ↦ hb (.inr h)) hwin,
         r2.2.1 p (fun h ↦ hb' (.inl h)) (fun h ↦ hb' (.inr h)) hwin]
 
-/-- The windows of the height are mapped in an invariant memory. -/
-theorem FillInv.windows_mapped {d : DataMem} (h : FillInv kind y a Fresh d0 d) {p : BitVec 64}
-    (hp : InRegions (fillColRegions kind a) p) : (d.get? p).isSome := by
-  obtain ⟨r, hr, hin⟩ := hp
-  have hc : r.1 ∈ fillAddrs kind a := by
-    simp only [fillColRegions, List.mem_map] at hr
-    obtain ⟨x, hx, rfl⟩ := hr
-    exact List.mem_map.mpr ⟨x, hx, rfl⟩
-  have hr2 : r.2 = 8 * a.height := by
-    simp only [fillColRegions, List.mem_map] at hr
-    obtain ⟨x, -, rfl⟩ := hr
-    rfl
-  rw [eq_add_sub r.1 p]
-  exact (h.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r.1 hc).1 _ (hr2 ▸ hin)
-
 /-- **The claims' writes keep the invariant** (`InvFrame`). -/
 theorem fill_invFrame (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)]) :
     InvFrame (FillInv kind y a Fresh d0) (fillW kind a) := by
@@ -133,17 +118,32 @@ theorem fillJob_admissible [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
       UpToBlocks (fillEff kind a) Same B P ∧
         JobSpec rt S T tbs off job cell Inv (FillJ kind y a) Ready (fillEff kind a) Same gPowBlocks ∧
         HeapReads (FillJ kind y a) gPowBlocks ∧ Confined (fillEff kind a) W R cell ∧ InvFrame Inv W ∧
-        ReadySteps Ready steps ∧ InvSame Same Inv ∧ ReadySame Same Ready ∧
+        ReadySteps Pre Inv l0 Ready steps job.tasks ∧ InvSame Same Inv ∧ ReadySame Same Ready ∧
         FreeFrame (fillEff kind a) Inv Ready Free ∧ (∀ w ∈ L, w.toNat % 8 = 0) ∧
-        Linearizable Pre Same steps l0 (fillEff kind a) T ∧ ∀ d, Pre d := by
+        Linearizable Pre Same steps l0 (fillEff kind a) T ∧ ∀ d, Pre d ↔ Inv d := by
   intro job Inv Same Ready Free
   refine ⟨_, _, fillW kind a, fun _ _ ↦ False, [addrOf gPowTablesLabel + 48#64], Unit,
-    fun c ↦ [fun s ↦ (fillEff kind a c s.1, s.2)], fun _ ↦ (), fun _ ↦ True,
+    fun c ↦ [fun s ↦ (fillEff kind a c s.1, s.2)], fun _ ↦ (), Inv,
     fillSame_upToBlocks hl hT56, hspec.jobSpec hk T tbs y vt a Fresh d0 Ready, fill_heapReads kind y a,
-    fill_confined hl hcell, fill_invFrame hT56, fun _ _ _ _ _ _ _ _ ↦ trivial, fill_invSame,
+    fill_confined hl hcell, fill_invFrame hT56,
+    ⟨fun s ↦ Inv s.1, fun _ h ↦ h, fun _ h ↦ h, fun c _ f hf s hs ↦ ?_, fun _ _ _ _ _ _ _ _ _ _ ↦ trivial⟩,
+    fill_invSame,
     fun _ _ _ _ _ ↦ trivial, ⟨fun d d' h _ hs ↦ ?_, fun _ _ _ _ _ _ ↦ trivial, fun c d d' hs p _ ↦
       fillEff_get?_congr hl c (.inr (hs p id).symm)⟩, fun w hw ↦ ?_,
-    linearizable_whole (fun _ ↦ .inl rfl) _ _ T, fun _ ↦ trivial⟩
+    ⟨(linearizable_whole (Same := Same) (fun _ ↦ .inl rfl) (fillEff kind a) (fun _ ↦ ()) T).1, fun c n cs ht ι hι d _ ↦
+      (linearizable_whole (Same := Same) (fun _ ↦ .inl rfl) (fillEff kind a) (fun _ ↦ ()) T).2 c n cs ht ι hι d trivial⟩,
+    fun _ ↦ Iff.rfl⟩
+  · -- a claim's step keeps the invariant: it writes only its rows (`fill_confined`), which the invariant
+    -- does not read (`fill_invFrame`)
+    obtain rfl := List.mem_singleton.mp hf
+    show Inv (fillEff kind a c s.1)
+    refine fill_invFrame hT56 _ _ hs (fun p hp ↦ ?_) fun p hp ↦ (fill_confined hl hcell).1 c s.1 p fun hw ↦ hp ⟨c, hw⟩
+    by_cases hw : fillW kind a c p
+    · obtain ⟨k, hk⟩ := hw
+      rw [fillEff_eq, get?_wordsEff_of hl.noWrap hl.apart c s.1 hk]
+      rfl
+    · rw [fillEff_get?_not hl c s.1 hw]
+      exact hp
   · have he : ∀ p, d'.get? p = d.get? p := fun p ↦ hs p id
     exact fillInv_transfer h (h.2.2.2.2.2.2.2.2.1.transfer (fun p _ ↦ he p) fun q _ _ _ ↦ he q)
       (fun p _ _ ↦ he p) fun p hp ↦ by rw [he p]; exact h.windows_mapped hp

@@ -74,7 +74,7 @@ the head with the next tile. -/
 theorem c30_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
-        TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨
+        TlmPost0 x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨
       ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st') st := by
   obtain ⟨⟨hHG, -, hlo, hhi, -, -, hdf⟩, -⟩ := hA.p
   let env := c30.envAt k g st.data

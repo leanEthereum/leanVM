@@ -49,7 +49,7 @@ theorem step_bcast128 {dst : AvxDst .W256} {src : AvxRegOrMem .W128}
     (hw : S.writeV dst [a, b, a, b] = some S') :
     Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env S' st.data)
       ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hk
+  refine Eventually.step1 (Host.eventually_of_interpE (env := env) hk ?_)
   simp only [Directive.interp, Instr.interp, AvxOperation.interp]
   exact hm.readV hwf hr _ fun x hx => hm.writeV hwf hw (vecOk_bcast128 hx) _ fun _ hm' => ⟨rfl, hm'⟩
 
