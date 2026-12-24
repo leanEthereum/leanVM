@@ -152,7 +152,8 @@ section
 variable [Kraken.Labels]
 
 /-- The facts of `preCuts`' `n`-th cut, `keccak_f`'s two (`100`, `101`): at the start (`c0`) the start's ghosts and
-state. -/
+state. No step stops at the 4-way Keccak-f's head `cP q`: `cM1 q`'s step runs the gather and the loop to `cA q`, so
+`cP q`'s facts are `False`. -/
 def preFact (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   if n = 0 then fun g m => g = startG J.y J.m0 ∧ m = J.m0
   else if n = 1 then fun g m => Base J g m ∧ J.Lanes 0 m
@@ -162,7 +163,7 @@ def preFact (J : Job) (n : Nat) : (Nat → BitVec 64) → MachineData → Prop :
     (match (n - 67) % 4 with
       | 0 => GrAt J ((n - 67) / 4) false
       | 1 => GrAt J ((n - 67) / 4) true
-      | 2 => GrAt J ((n - 67) / 4) true
+      | 2 => fun _ _ => False
       | _ => AAt J ((n - 67) / 4))
   else if n = 99 then OAt J (4 * (J.n / 4))
   else if n = 100 then KAt J false
