@@ -498,7 +498,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
   obtain ⟨hP1, hP2, hP3, hP4, hP5, hP6, hP7, hP8⟩ :=
     drain_pre hb0 he hj hT h hSd hrspm hrdi (hm2.df.trans h1'.df) hM1
   have hspec := hd X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
-    (hjob.in _)
+    (hjob.in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl) (mle_confined (mleEv y) hev hcell hok) (mle_invFrame y) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (mle_raceFree hok) (fun _ h ↦ h.elim)
     hcm.upTo m ⟨hP1, hP2, hP3, hP4, hP5, hP6, hP7, hP8, fun _ _ ↦ trivial⟩

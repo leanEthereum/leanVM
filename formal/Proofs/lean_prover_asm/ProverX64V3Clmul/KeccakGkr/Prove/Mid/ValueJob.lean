@@ -303,7 +303,7 @@ theorem vDrain [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
   fun m ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ ↦
     hd M.T (vJob E M) c w0 (vEffJ E M) Eq _ _ (vW E M) (vR E M) _ (VInv dtp E M) (VJc E M cell)
       (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines (fun _ ↦ []) (fun _ ↦ True) h.1
-      ((ht E M _ hcell).in _) h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2.1
+      ((ht E M _ hcell).in (fun _ ↦ rfl) _) h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2.1
       h.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2 m
       ⟨a1, a2, a3, a4, a5, a6, a7, a8, fun _ _ ↦ trivial⟩
 

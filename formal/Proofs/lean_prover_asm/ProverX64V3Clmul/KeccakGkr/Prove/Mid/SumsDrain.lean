@@ -327,7 +327,7 @@ theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec
   have hu := upToBlocks_eq y.eff
   refine (hd T (sumsJob y) 0 w0 y.eff Eq _ _ (regionsW y.reg y.tasks) (fun _ _ ↦ False)
     (fun _ ↦ False) (SumsInv y) (SumsJ y) (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines
-    (fun _ ↦ []) (fun _ ↦ True) hu ((ht y).in _) (fun _ _ _ ↦ rfl) (regions_confined hT)
+    (fun _ ↦ []) (fun _ ↦ True) hu ((ht y).in (fun _ ↦ rfl) _) (fun _ _ _ ↦ rfl) (regions_confined hT)
     (sumsInv_frame y)
     (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (regions_raceFree hT) (fun _ hp ↦ hp.elim) he.upTo m

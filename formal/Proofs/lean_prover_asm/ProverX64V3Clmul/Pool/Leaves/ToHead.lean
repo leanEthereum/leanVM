@@ -63,7 +63,7 @@ section
 variable [Kraken.Labels] {x : Ctx}
 
 theorem Ok.rt0 (hx : Ok x) : Rt x x.m0 :=
-  ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun _ h ↦ .inl h, fun _ hb ↦ by cases hb, fun _ _ hu ↦ hu⟩
+  ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun _ h ↦ .inl h, fun _ hb ↦ (by cases hb), fun _ _ hu ↦ hu⟩
 
 theorem Ok.start_lt (hx : Ok x) : x.start < x.y.tasks.length := by
   have := hx.claim; have := hx.stopLe; omega
