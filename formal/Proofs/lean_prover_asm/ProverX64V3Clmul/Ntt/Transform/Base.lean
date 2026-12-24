@@ -157,11 +157,13 @@ def segAtCuts : List Nat := segCuts ++ [1231, 1022]
 /-- **The hand-over's job at its dispatch's head** (`c1231`, ghosts `140` to `146`, the words `hoEnvW` stores): the
 window's words (`140`), its chunk of `num_ntts · 2^log_rows` words (`141`), the window's length in words (`142`),
 the sink's environment (`143`) and vtable (`144`), `first_row` (`145`), and `log_rows` (`146`) the plan's
-`log_handover_rows`. -/
+`log_handover_rows`; the plan does not fuse rows (else `c1160` returns), and the task count (R14, ghost `31`) is the
+window's rows by `2^log_rows`. -/
 def Call.HoAt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) : Prop :=
   g 140 = c.a.w ∧ (g 141).toNat = c.a.numNtts * 2 ^ (g 146).toNat ∧
     (g 142).toNat = c.a.windowRows * c.a.numNtts ∧ g 143 = c.a.sink.data ∧ g 144 = c.a.sink.vtable ∧
-    (g 145).toNat = c.a.firstRow ∧ (g 146).toNat = c.plan.logHandoverRows c.T
+    (g 145).toNat = c.a.firstRow ∧ (g 146).toNat = c.plan.logHandoverRows c.T ∧ c.plan.fusesRows = false ∧
+    (g 31).toNat = c.a.windowRows / 2 ^ (g 146).toNat
 
 /-- **The deep pass's job at its dispatch's head** (`c1022`, ghosts `150` to `159`, the words `dpEnvW` stores): the
 window's words (`150`), the chunk of `num_ntts · 2^log_task` words (`151`, and the task's words `154`), the window's
@@ -194,13 +196,13 @@ theorem SegAt.none [Kraken.Labels] {c : Call} {j : Nat} {g : Nat → BitVec 64} 
   exact ⟨fun e ↦ absurd e h.1, fun e ↦ absurd e h.2.1, fun e ↦ absurd e h.2.2.1, fun e ↦ absurd e h.2.2.2.1,
     fun e ↦ absurd e h.2.2.2.2⟩
 
-/-- `SegAt` reads the ghosts `17`, `80` to `86`, `100` to `131`, `140` to `146` and `150` to `159`. -/
+/-- `SegAt` reads the ghosts `17`, `31`, `80` to `86`, `100` to `131`, `140` to `146` and `150` to `159`. -/
 theorem SegAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec 64} (h : SegAt c j g)
-    (he : ∀ n, n = 17 ∨ (80 ≤ n ∧ n < 87) ∨ (100 ≤ n ∧ n < 132) ∨ (140 ≤ n ∧ n < 147) ∨ (150 ≤ n ∧ n < 160) →
-      g' n = g n) :
+    (he : ∀ n, n = 17 ∨ n = 31 ∨ (80 ≤ n ∧ n < 87) ∨ (100 ≤ n ∧ n < 132) ∨ (140 ≤ n ∧ n < 147) ∨
+      (150 ≤ n ∧ n < 160) → g' n = g n) :
     SegAt c j g' := by
-  have e : ∀ n, n = 17 ∨ (80 ≤ n ∧ n < 87) ∨ (100 ≤ n ∧ n < 132) ∨ (140 ≤ n ∧ n < 147) ∨ (150 ≤ n ∧ n < 160) →
-      g' n = g n := he
+  have e : ∀ n, n = 17 ∨ n = 31 ∨ (80 ≤ n ∧ n < 87) ∨ (100 ≤ n ∧ n < 132) ∨ (140 ≤ n ∧ n < 147) ∨
+      (150 ≤ n ∧ n < 160) → g' n = g n := he
   obtain ⟨h1, h2, h3, h4, h5⟩ := h
   refine ⟨fun hj ↦ ?_, fun hj ↦ ?_, fun hj ↦ ?_, fun hj ↦ ?_, fun hj ↦ ?_⟩
   · rw [e 80 (by decide), e 81 (by decide), e 82 (by decide)]; exact h1 hj
@@ -213,13 +215,13 @@ theorem SegAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec
     have hlt : w.1 / 8 < 24 := by
       have := gpassWords_off _ _ _ w hw
       omega
-    rw [e (106 + w.1 / 8) (.inr (.inr (.inl ⟨by omega, by omega⟩)))]
+    rw [e (106 + w.1 / 8) (.inr (.inr (.inr (.inl ⟨by omega, by omega⟩))))]
     exact ws w hw
   · rw [e 80 (by decide), e 81 (by decide), e 83 (by decide)]; exact h3 hj
   · have h := h4 hj
     unfold Call.HoAt at h ⊢
     rw [e 140 (by decide), e 141 (by decide), e 142 (by decide), e 143 (by decide), e 144 (by decide),
-      e 145 (by decide), e 146 (by decide)]
+      e 145 (by decide), e 146 (by decide), e 31 (by decide)]
     exact h
   · have h := h5 hj
     unfold Call.DpAt at h ⊢

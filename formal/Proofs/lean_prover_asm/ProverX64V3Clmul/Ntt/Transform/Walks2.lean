@@ -484,6 +484,11 @@ def hoJobS : List (Nat × Sym) :=
 theorem hoσ_job : (hoσ w1219.S0).tail = hoJobS ∧ (hoσ w1214.S0).tail = hoJobS := by
   decide +kernel
 
+/-- R14 at the calls into `c1231`: the task count from the division's quotient and remainder (`r14S`). -/
+theorem r14_1231 : regV w1219.S0 .r14 = r14S (.un .trunc .W32 (.var 70)) (.var 71) ∧
+    regV w1214.S0 .r14 = r14S (.var 72) (.var 73) := by
+  decide +kernel
+
 /-- `w1160`'s leaves: the panics at 1569 (`npo4S` zero, as `next_power_of_two` overflows) and 1559 (the chunk
 zero, `chunks_exact_mut`'s assert), the divisions of the window's length by the chunk (1218 `divl %ecx` when both
 are below `2^32`, 1213 `divq %rcx`), the return; the state at the divisions. -/
