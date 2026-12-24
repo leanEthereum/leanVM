@@ -264,8 +264,13 @@ theorem pm_tls : PMTls c c.pm where
     have hph : Call.phase j = Call.phase i ∧ Call.phase i ≤ 4 := by
       simp only [tlsEdges, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hij
       rcases hij with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
+    have hn : i ∉ segCuts ∧ j ∉ segCuts := by
+      simp only [tlsEdges, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hij
+      rcases hij with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
+    rw [c.memAt_eq hn.1] at hP
     obtain ⟨σ, h1, h2, h3, h4⟩ := Call.PhN.tlsOk h hr _ hph.2 hP
-    refine ⟨σ, h1, h2, h3, fun g' σ' d' hg hpost hlive ↦ ⟨h, ?_, ?_, hph.1 ▸ h4 σ' d' hpost hlive⟩⟩
+    refine ⟨σ, h1, h2, h3, fun g' σ' d' hg hpost hlive ↦ ⟨h, ?_, ?_, by
+      rw [c.memAt_eq hn.2]; exact hph.1 ▸ h4 σ' d' hpost hlive⟩⟩
     · rw [hg 17 (by decide)]
       exact h17
     · rw [hg 8 (by decide)]

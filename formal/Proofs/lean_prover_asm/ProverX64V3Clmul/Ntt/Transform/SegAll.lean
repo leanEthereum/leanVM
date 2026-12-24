@@ -28,15 +28,19 @@ variable [Host]
 /-- **`transform`'s segments**, for the facts at the dispatches' heads that give the kit's and the
 facts at their ends that follow from the kit's, the heap part kept across them. -/
 theorem segments_of {k : Nat} {rt : Runtime} {X : DispPool}
-    {HdT HdG HdD HdH : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {HdT HdD HdH : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {HdG : (Nat → BitVec 64) → DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
     {heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop}
     {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
     (hQ : ∀ st, AtStop st → Q st)
-    {BfT BfG BfD BfH : BitVec 64 → Prop}
-    {ValT ValG ValD ValH : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
+    {BfT BfD BfH : BitVec 64 → Prop} {BfG : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {ValT ValD ValH : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreDT PreIT PreDG PreIG PreDD PreID PreDH : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {ValG : (Nat → BitVec 64) → RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
+      MachineData → MachineData → Prop}
+    {PreDT PreIT PreDD PreID PreDH : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {PreDG PreIG : (Nat → BitVec 64) → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hinT : ∀ g st, At2 k m0 fsz Out (heap 291) c291 (fact 291) g st →
       KitIn tpK k Out BfT ValT PreDT PreIT g (g 8) rt X HdT st.data)
     (houtT : ∀ g st d, At2 k m0 fsz Out (heap 291) c291 (fact 291) g st →
@@ -44,10 +48,10 @@ theorem segments_of {k : Nat} {rt : Runtime} {X : DispPool}
       fact 427 g d)
     (hheapT : ∀ g a, heap 291 g a → heap 427 g a)
     (hinG : ∀ g st, At2 k m0 fsz Out (heap 602) c602 (fact 602) g st →
-      KitIn gaK k Out BfG ValG PreDG PreIG g (g 8) rt X HdG st.data)
+      KitIn gaK k Out (BfG g) (ValG g) (PreDG g) (PreIG g) g (g 8) rt X (HdG g) st.data)
     (htagG : ∀ g d, fact 602 g d → GaTag g)
     (houtG : ∀ g st d, At2 k m0 fsz Out (heap 602) c602 (fact 602) g st →
-      KitDone gaK k Out BfG ValG PreDG g (g 8) rt X (fun kc σ l d1 ↦ HdG kc σ l d1 ∧ d1 = st.data) d →
+      KitDone gaK k Out (BfG g) (ValG g) (PreDG g) g (g 8) rt X (fun kc σ l d1 ↦ HdG g kc σ l d1 ∧ d1 = st.data) d →
       fact 457 g d)
     (hheapG : ∀ g a, heap 602 g a → heap 457 g a)
     (hinD : ∀ g st, At2 k m0 fsz Out (heap 1022) c1022 (fact 1022) g st →

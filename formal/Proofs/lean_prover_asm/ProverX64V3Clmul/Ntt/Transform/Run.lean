@@ -1,16 +1,22 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.Tp196
-public import ProverX64V3Clmul.Ntt.Transform.Tp430
+public import ProverX64V3Clmul.Ntt.Transform.Tp439
+public import ProverX64V3Clmul.Ntt.Transform.Tp820
+public import ProverX64V3Clmul.Ntt.Transform.ValTls
+public import ProverX64V3Clmul.Ntt.Transform.ValReplPM
 
 /-!
 # `transform` meets its contract
 
 `transform_spec`: `TransformSpec`, from the entry's step (`Pre.entry_step`), the steps from cut to cut
-(`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`, and those still open,
-`Call.Steps`), the segments the walks do not cross (`Segments`), the returns (`Call.ret1160`, `Call.s1417`) and
-what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`). Outside the segments the cuts' graph has no loop
-(the gathered passes' loop is inside `Call.Steps.s439`), so the run is the steps one after another (`Spec`).
+(`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`,
+`Call.s439` and `Call.s457` of `Tp439`, `Call.s820` and `Call.s841` of `Tp820`, `Call.s842` of `Tp842`,
+`Call.s1160` of `Tp1160`, and the one still open, `Call.Steps`), the segments the walks do not cross (`Segments`),
+the returns (`Call.ret1160`, `Call.s1417`) and what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`, at
+the calls of `__tls_get_addr` `pm_tls`, at `replicate`'s `Call.pm_repl_at`, in the gathered passes' loop
+`pm_loop`). Outside the segments the cuts' graph has one loop, the gathered passes' (`c461 → c602 ⇒ c457 → c461`),
+whose layer (ghost `80`) grows each pass up to `deep_start`; the run is the steps one after another (`Spec`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -28,28 +34,50 @@ variable [Host] {k : Nat} {c : Call} {PM : PMem}
 
 /-- **`transform`'s run**, from the entry: a stop or the return in `TransformPost`. -/
 theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExit c PM) (hT : PMTls c PM)
+    (hL : PMLoop c PM)
     {Sr : Nat} (htls : TlsGetAddrSpec c.rt Sr (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr")
-    (hSr : Sr ≤ c.S - fsz) (hseg : Segments k c.m0 c.Out c.heap (fact c PM) AtStop) (hs : c.Steps k PM) :
+    (hSr : Sr ≤ c.S - fsz) (hR : PMRepl c PM)
+    (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec c.rt (c.S - fsz) c.cell (c.sc.tbs 0) c.sc.off)
+    (hseg : Segments k c.m0 c.Out c.heap (fact c PM) AtStop) (hs : c.Steps k PM) :
     Eventually (step1 Host.exe) c.Fin ⟨c.m0, Host.addrOf k⟩ := by
   have f1417 : ∀ s, c.Lands k PM c1417 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     (Call.s1417 hk hp hX hA).mono fun _ h ↦ .inl h
   have f1160 : ∀ s, c.Lands k PM c1160 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
-    Call.andThen (hs.s1160 g s hA) fun s h ↦ h.elim
+    Call.andThen (Call.s1160 hk hp hPM hT htls hplt hSr g s hA) fun s h ↦ h.elim
       (fun ⟨g, h⟩ ↦ Call.andThen (Call.seg hseg.handOver g s h) f1417)
       (fun h ↦ .done _ (.inl (Call.ret1160 hp hX h)))
   have f1158 : ∀ s, c.Lands k PM c1158 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     Call.andThen (Call.s1158 hk hPM hA) f1160
   have f842 : ∀ s, c.Lands k PM c842 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
-    Call.andThen (hs.s842 g s hA) fun s h ↦ by
+    Call.andThen (Call.s842 hk hp hPM hT htls hplt hSr g s hA) fun s h ↦ by
       rcases h with ⟨g, h⟩ | ⟨g, h⟩ | h
       · exact Call.andThen (Call.seg hseg.withMessage g s h) f1158
       · exact Call.andThen (Call.seg hseg.deep g s h) f1158
       · exact f1160 s h
   have f820 : ∀ s, c.Lands k PM c820 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
-    Call.andThen (hs.s820 g s hA) fun s h ↦ h.elim (fun ⟨g, h⟩ ↦ Call.andThen (hs.s841 g s h) f842) (f842 s)
+    Call.andThen (Call.s820 hk hp hPM hR hrep g s hA) fun s h ↦ h.elim (fun ⟨g, h⟩ ↦ Call.andThen (Call.s841 hk hPM g s h) f842) (f842 s)
+  have f816 : ∀ s, c.Lands k PM c816 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
+    Call.andThen (Call.s816 hk hPM hA) f820
+  -- the gathered passes' loop, by the layers left to `deep_start`
+  have f461 : ∀ n g s, c.AtF k PM c461 g s → c.plan.deepStart - (g 80).toNat ≤ n →
+      Eventually (step1 Host.exe) c.Fin s := by
+    intro n
+    induction n with
+    | zero =>
+      intro g s h hn
+      have := (h.p.1.2.seg.1 rfl).2.1
+      omega
+    | succ n ih =>
+      intro g s h hn
+      refine Call.andThen (hs.s461 g s h) fun s ⟨g', h', e80⟩ ↦ ?_
+      refine Call.andThen (hseg.gathered g' s h') fun s h457 ↦ ?_
+      refine Call.andThen (Call.s457 hk hp hL h457) fun s h ↦ h.elim (f816 s) fun ⟨g'', h'', hlt⟩ ↦ ih g'' s h'' ?_
+      have := (h''.p.1.2.seg.1 rfl).2.1
+      rw [e80] at hlt
+      omega
   have f430 : ∀ s, c.Lands k PM c430 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     Call.andThen (Call.s430 hk hp hPM hT htls hplt hSr g s hA) fun s h ↦ h.elim
-      (fun ⟨g, h⟩ ↦ Call.andThen (hs.s439 g s h) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s816 hk hPM h) f820) (f820 s)
+      (fun ⟨g, h⟩ ↦ Call.andThen (Call.s439 hk hp hL g s h) fun s ⟨g, h⟩ ↦ f461 _ g s h (Nat.le_refl _)) (f820 s)
   have f180 : ∀ s, c.Lands k PM c180 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     Call.andThen (Call.s180 hk hp hPM hA) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s196 hk hp hPM hT htls hplt hSr g s h) fun s ⟨g, h⟩ ↦
       Call.andThen (Call.seg hseg.transpose g s h) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s427 hk hPM h) f430
@@ -75,12 +103,12 @@ structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 
   fits : TransformFits S Ss
 
 /-- **`transform` meets its contract**, under `__tls_get_addr`'s (`TlsGetAddrSpec`, with `Sr` bytes of stack within
-`transform`'s below its frame), given for each call of the contract, with the phase-memory part of its facts
-`Call.pm` (`ValPM`), what the calls of `__tls_get_addr` need of it (`PMTls`), the segments the walks do not cross
-(`Segments`) and the steps not yet proved (`Call.Steps`). -/
+`transform`'s below its frame) and `replicate`'s (`ReplicateFnSpec`), given for each call of the contract, with the
+phase-memory part of its facts `Call.pm` (`ValPM`), the segments the walks do not cross (`Segments`) and the steps
+not yet proved (`Call.Steps`). -/
 theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64}
     {off : Nat} {Sr : Nat} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
-    (hT : ∀ c, Pre c → c.Of rt S Ss cell tb off → PMTls c c.pm)
+    (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec rt (S - fsz) cell tb off)
     (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → Segments k c.m0 c.Out c.heap (fact c c.pm) AtStop)
     (hs : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Steps k c.pm) :
     TransformSpec rt S Ss cell tb off := by
@@ -90,7 +118,8 @@ theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat
   have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps, ⟨hcomp, hwF⟩, hfits⟩
   have hlab : Kraken.label! transformLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
-  exact Call.run hk hp pm_ok pm_exit (hT c hp hc) (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega) (hseg c hp hc)
+  exact Call.run hk hp pm_ok pm_exit pm_tls pm_loop (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega)
+    ⟨fun _ _ hP hno hr hdi hsi hcx hdx hdf ↦ Call.pm_repl_at hP hno hr hdi hsi hcx hdx hdf⟩ (htb ▸ hoff ▸ hrep) (hseg c hp hc)
     (hs c hp hc)
 
 end

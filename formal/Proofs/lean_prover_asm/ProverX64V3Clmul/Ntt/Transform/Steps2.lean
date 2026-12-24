@@ -106,7 +106,8 @@ theorem baseF_140 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
     baseF c 140 g d :=
   ⟨by decide, h, fun _ => h22, fun _ => h23, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
-    fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega⟩
+    fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
+    SegAt.none (by decide), SrcF.none (by decide)⟩
 
 /-! ## `c106` to `c140` -/
 
@@ -176,7 +177,7 @@ theorem baseF_157 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
     (h26 : (g 26).toNat = c.plan.deepStart) : baseF c 157 g d :=
   ⟨by decide, h, fun _ => h22, fun _ => h23, fun _ => h24, fun _ => h25, fun _ => h26, fun h => by omega, fun h => by omega,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
-    fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega⟩
+    fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, SegAt.none (by decide), SrcF.none (by decide)⟩
 
 /-- **From `c140`**: to `c157` or a stop, with `L2 / num_ntts` (ghost `24`, the division at 156 up to
 `2^17` rows, else `0`) and `deep_start` (ghost `26`) the plan's. -/
@@ -326,17 +327,19 @@ theorem rest_eval {N s ds mg : Nat} (h21 : env.vars 21 = BitVec.ofNat 64 N) (h2 
 end
 
 /-- The base part at `c180` and `c430`: `c157`'s but `L2 / num_ntts`, `max_g` (ghost `27`), and at `c430` the
-source's tag `3` (`Lanes`) with a gathered pass to run, at `c180` the plan not reading the lanes. -/
+source's tag `3` (`Lanes`) with a gathered pass to run, the plan reading the lanes, the source's words as at the
+entry; at `c180` the plan not reading the lanes. -/
 theorem baseF_mid {j : Nat} (hj : j = 180 ∨ j = 430) {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
     (h22 : (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start) (h23 : (g 23).toNat = parLog c.T c.a.N)
     (h25 : (g 25).toNat = max (parLog c.T c.a.N) (c.a.N - deepFit c.a.N c.a.numNtts c.a.start))
     (h26 : (g 26).toNat = c.plan.deepStart) (h27 : (g 27).toNat = c.plan.maxG)
-    (h32 : j = 430 → g 32 = 3#64) (h32s : j = 430 → (g 2).toNat < (g 25).toNat)
-    (hrl : j = 180 → c.plan.readsLanes = false) : baseF c j g d :=
+    (h32 : j = 430 → g 32 = 3#64 ∧ c.plan.readsLanes = true) (h32s : j = 430 → (g 2).toNat < (g 25).toNat)
+    (hsrc : j = 430 → c.SrcAt d) (hrl : j = 180 → c.plan.readsLanes = false) : baseF c j g d :=
   ⟨by omega, h, fun _ => h22, fun _ => h23, fun h => by omega, fun _ => h25, fun _ => h26, fun _ => h27,
     fun h => .inl (h32 (by omega)), fun h _ => h32s (by omega), fun h => by omega, fun h => by omega,
     fun h => by omega, fun h => by omega, fun h => by omega, fun _ h => hrl (by omega), fun h => by omega,
-    fun h => by omega⟩
+    fun h => by omega, SegAt.none (by rcases hj with rfl | rfl <;> decide),
+    fun h' => hsrc (by rcases h' with ⟨h' | h', -⟩ | ⟨h', -⟩ <;> omega)⟩
 
 /-- **From `c157`**: to `c180`, or to `c430` when the first gathered pass reads the lanes (`Plan::reads_lanes`),
 with `max_g` (ghost `27`) the plan's. -/
@@ -383,7 +386,7 @@ theorem Call.s157 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
         (by rw [gOf_none (by rw [hσ]; rfl)]; exact h22) (by rw [gOf_none (by rw [hσ]; rfl)]; exact h23)
         (by rw [gOf_none (by rw [hσ]; rfl)]; exact h25) (by rw [gOf_none (by rw [hσ]; rfl)]; exact h26)
         (hσ27 (by rw [hσ]; rfl)) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
-        (fun _ => hrl))⟩))
+        (fun h => absurd h (by decide)) (fun _ => hrl))⟩))
   have e25 : (E.vars 25).toNat = max (parLog c.T c.a.N) (c.a.N - deepFit c.a.N c.a.numNtts c.a.start) := h25
   have e2 : (E.vars 2).toNat = c.a.start := g_start hp hA
   have hrlD : c.plan.readsLanes = (decide (c.a.start < c.plan.deepStart) && c.a.numNtts % 8 == 0 &&
@@ -448,8 +451,14 @@ theorem Call.s157 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
     (baseF_mid (.inr rfl) (B0.next hB hm (by rw [hσ]; rfl) (by rw [hσ]; rfl))
       (by rw [gOf_none (by rw [hσ]; rfl)]; exact h22) (by rw [gOf_none (by rw [hσ]; rfl)]; exact h23)
       (by rw [gOf_none (by rw [hσ]; rfl)]; exact h25) (by rw [gOf_none (by rw [hσ]; rfl)]; exact h26)
-      (hσ27 (by rw [hσ]; rfl)) (fun _ => g32)
+      (hσ27 (by rw [hσ]; rfl)) (fun _ => ⟨g32, hEk⟩)
       (fun _ => by rw [gOf_none (by rw [hσ]; rfl), gOf_none (by rw [hσ]; rfl)]; rw [e25, e2]; omega)
+      (fun _ => (hp.srcAt_le hA ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩ (by decide)).walk hp hA
+        ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩ hm (fun q hq => .inl (List.mem_singleton.mp hq))
+        (by decide) (by
+          have := w157_2
+          simp only [edgeOk2, Bool.and_eq_true] at this
+          exact this.1.1.2))
       (fun h => absurd h (by decide)))⟩))
 
 /-! ## `c180` to `c196` -/
@@ -473,7 +482,8 @@ theorem baseF_196 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
     (h39 : (g 39).toNat = c.a.windowRows * c.a.numNtts) : baseF c 196 g d :=
   ⟨by decide, h, fun _ => h22, fun _ => h23, fun h => by omega, fun _ => h25, fun _ => h26, fun _ => h27,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
-    fun h => by omega, fun h => by omega, fun _ _ => hrl, fun h => by omega, fun _ => ⟨h28, h39⟩⟩
+    fun h => by omega, fun h => by omega, fun _ _ => hrl, fun h => by omega, fun _ => ⟨h28, h39⟩,
+    SegAt.none (by decide), SrcF.none (by decide)⟩
 
 /-- **From `c180`**: to `c196`, the window's length divided by `num_ntts` (`divl` at 195 when both are below
 `2^32`, else `divq` at 190). -/
@@ -607,20 +617,23 @@ theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
 
 /-! ## Steps without arithmetic: `c427`, `c816`, `c1158` -/
 
-/-- The base part at a cut past `c180`, from one at a cut past `c180` whose ghosts below `30` are the same:
-the plan's numbers carry over, and `j`'s tags and defer flag are given. -/
+/-- The base part at a cut past `c427`, from one at a cut past `c180` whose ghosts below `30` are the same:
+the plan's numbers carry over, and `j`'s tags and defer flag are given; at `c430` only the tag `1`. -/
 theorem baseF_carry {i j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hi : 180 ≤ i)
-    (hj926 : j ≠ 926) (hj157 : j ≠ 157) (hjS : j ≠ 439) (h : BaseAt c i g d) (he : ∀ n, n < 30 → g' n = g n)
+    (hj926 : j ≠ 926) (hj157 : j ≠ 157) (hjS : j ≠ 439) (hjG : j ∉ segCuts) (h : BaseAt c i g d) (he : ∀ n, n < 30 → g' n = g n)
     (hdf : d'.df = false)
-    (t32 : (j = 430 ∨ j = 439) → g' 32 = 3#64 ∨ g' 32 = 1#64)
+    (t32 : (j = 430 ∨ j = 439) → g' 32 = 1#64 ∧ c.plan.readsLanes = false)
     (t32s : (j = 430 ∨ j = 439) → g' 32 = 3#64 → (g' 2).toNat < (g' 25).toNat)
-    (t816 : j = 816 → g' 33 = 0#64) (t820 : j = 820 → g' 33 = 0#64 ∨ g' 33 = 1#64)
+    (t816 : j = 816 → g' 33 = 0#64 ∧ c.a.start < c.plan.deepStart)
+    (t820 : j = 820 → (g' 33 = 0#64 ∧ c.a.start < c.plan.deepStart) ∨
+      (g' 33 = 1#64 ∧ ¬ c.a.start < c.plan.deepStart))
     (t842 : j = 842 → g' 34 = 0#64)
     (g40 : 842 < j → (g' 40).toNat % 256 = if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then 1 else 0)
-    (hrl : 291 < j) : baseF c j g' d' := by
+    (hrl : 427 < j) : baseF c j g' d' := by
   refine ⟨hj926, ⟨⟨hdf, ?_, ?_⟩, fun _ => ?_, fun _ => ?_, fun h' => absurd h' hj157, fun _ => ?_, fun _ => ?_,
-    fun _ => ?_, t32, t32s, fun h' => absurd h' hjS, t816, t820, t842, g40, fun _ h' => absurd h' (by omega),
-    fun h' => absurd h' (by omega), fun h' => absurd h' (by omega)⟩⟩
+    fun _ => ?_, fun h' => .inr (t32 h'), t32s, fun h' => absurd h' hjS, t816, t820, t842, g40,
+    fun _ h' => absurd h' (by omega), fun h' => absurd h' (by omega), fun h' => absurd h' (by omega), SegAt.none hjG,
+    fun h' => ?_⟩⟩
   · rw [he 21 (by decide)]; exact h.b0.logd
   · rw [he 29 (by decide)]; exact h.b0.num
   · rw [he 22 (by decide)]; exact h.g22 (by omega)
@@ -628,6 +641,10 @@ theorem baseF_carry {i j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} 
   · rw [he 25 (by decide)]; exact h.g25 (by omega)
   · rw [he 26 (by decide)]; exact h.g26 (by omega)
   · rw [he 27 (by decide)]; exact h.g27 (by omega)
+  · rcases h' with ⟨hj, h3⟩ | ⟨hj, -⟩
+    · rw [(t32 hj).1] at h3
+      exact absurd h3 (by decide)
+    · exact absurd (hj ▸ (by decide : 461 ∈ segCuts)) hjG
 
 /-- `gOf σ` for `σ` naming ghosts from `30` on keeps those below `30`. -/
 theorem gOf_lt30 {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (30 ≤ q.1)) = true) (env : Env) :
@@ -651,8 +668,8 @@ theorem Call.s427 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c427) (B := c430) hPM ⟨rfl, rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w427_0 (fun q hq => by simpa [limS, limF] using hq) (by decide) rfl (by decide)
       (by show c.EdgeOk 427 430; simp [Call.EdgeOk])
-      (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
-        (hm.df.trans hb.b0.df) (fun _ => .inr e32) (fun _ h => by rw [e32] at h; cases h)
+      (baseF_carry (by decide) (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
+        (hm.df.trans hb.b0.df) (fun _ => ⟨e32, hb.rl (by decide) (by decide)⟩) (fun _ h => by rw [e32] at h; cases h)
         (fun h => by omega) (fun h => by omega) (fun h => by omega) (fun h => by omega) (by decide))⟩), trivial⟩
 
 /-- **From `c816`**: to `c820`, the source's tag `0`. -/
@@ -661,14 +678,14 @@ theorem Call.s816 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
     Eventually (step1 Host.exe)
       (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 820) c820 (fact c PM 820) g' s) st := by
   have hb := hA.p.1.2
-  have e33 : gOf [] (c816.envAt k g st.data) 33 = 0#64 := hb.t816 rfl
+  obtain ⟨e33, hlt⟩ : gOf [] (c816.envAt k g st.data) 33 = 0#64 ∧ c.a.start < c.plan.deepStart := hb.t816 rfl
   refine At2.walk (cuts := cuts) (jt := jt) hk hA w816 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c816) (B := c820) hPM ⟨rfl, rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w816_0 (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl (by decide)
       (by show c.EdgeOk 816 820; simp [Call.EdgeOk])
-      (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
+      (baseF_carry (by decide) (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
         (hm.df.trans hb.b0.df) (fun h => by omega) (fun h => by omega) (fun h => by omega)
-        (fun _ => .inl e33) (fun h => by omega) (fun h => by omega) (by decide))⟩), trivial⟩
+        (fun _ => .inl ⟨e33, hlt⟩) (fun h => by omega) (fun h => by omega) (by decide))⟩), trivial⟩
 
 /-- **From `c1158`**: to `c1160`, the defer flag kept. -/
 theorem Call.s1158 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
@@ -680,7 +697,7 @@ theorem Call.s1158 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c1158) (B := c1160) hPM ⟨rfl, rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w1158_0 (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl (by decide)
       (by show c.EdgeOk 1158 1160; simp [Call.EdgeOk])
-      (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
+      (baseF_carry (by decide) (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
         (hm.df.trans hb.b0.df) (fun h => by omega) (fun h => by omega) (fun h => by omega)
         (fun h => by omega) (fun h => by omega) (fun _ => hb.g40 (by decide)) (by decide))⟩), trivial⟩
 

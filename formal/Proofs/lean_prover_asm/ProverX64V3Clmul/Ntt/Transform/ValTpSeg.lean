@@ -91,7 +91,8 @@ theorem BaseAt.tp_hop (h : BaseAt c 291 g d0) (hdf : d.df = false) : BaseAt c 42
     fun _ ↦ h.g27 (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
     fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
     fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
-    fun _ h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide)⟩
+    fun _ _ ↦ h.rl (by decide) (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
+    SegAt.none (by decide), SrcF.none (by decide)⟩
 
 end
 
@@ -106,13 +107,14 @@ theorem kitCtx_of {X : DispPool} (hX : X = c.tpX) {kc : DispCtx} (hrt : kc.rt = 
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hx
   exact ⟨hrt, h1, h2, h3, h4, h5, h6, h7⟩
 
-/-- **The transpose's call's stack**: the kit's frame `transform`'s from `16` below the body's RSP, its callees'
-stack within `transform`'s: its bytes are `transform`'s stack or its return address, which the dispatch does not
+/-- **A dispatch's call's stack**, for a site of `640` frame bytes whose slots are below `120`: the kit's frame
+`transform`'s from `16` below the body's RSP, its callees' stack within `transform`'s: its bytes are `transform`'s stack or its return address, which the dispatch does not
 write. -/
-theorem Call.tp_kitStk (h : Pre c) {kc : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d0 : MachineData}
-    (hI : HeadInv tpK kc σc lines d0) (hkc : c.KitCtx kc) {bs : List Nat} (hd : c.DoneAt bs σc lines d0)
+theorem Call.kitStkK (h : Pre c) {K : DispSite} (hfsz : K.fsz = 640) (hslot : ∀ s ∈ K.slots, s.1 + s.2.1 ≤ 120)
+    {kc : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d0 : MachineData}
+    (hI : HeadInv K kc σc lines d0) (hkc : c.KitCtx kc) {bs : List Nat} (hd : c.DoneAt bs σc lines d0)
     (hbase : kc.base = rspOf c.m0 - BitVec.ofNat 64 fsz - 8#64) (hS : kc.S + fsz ≤ c.S) :
-    c.KitStk tpK kc d0 := by
+    c.KitStk K kc d0 := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
   have hf := hI.fr
@@ -121,7 +123,6 @@ theorem Call.tp_kitStk (h : Pre c) {kc : DispCtx} {σc : RtState} {lines : Nat �
   have hR8 := hRt.1.2.1
   have hS8 := hf.S8
   have hlo := hf.lo
-  have hfsz : tpK.fsz = 640 := rfl
   have hF : fsz = 624 := rfl
   rw [hF] at hS hbase
   have e1 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf c.m0) (n := 624) (by omega64)
@@ -133,7 +134,7 @@ theorem Call.tp_kitStk (h : Pre c) {kc : DispCtx} {σc : RtState} {lines : Nat �
   rw [hfsz] at htop
   intro q hq
   have hlt : kc.lo.toNat + (kc.S - 8 + 640) ≤ 2 ^ 64 := stk_lt hlo htop
-  replace hq := (ProverX64V3Clmul.Runtime.inRange_iff hlt).mp (show InRange kc.lo (kc.S - 8 + 640) q from hq)
+  replace hq := (ProverX64V3Clmul.Runtime.inRange_iff hlt).mp (show InRange kc.lo (kc.S - 8 + 640) q by rw [← hfsz]; exact hq)
   have hret : scratchRet c.m0 c.S q := by
     unfold scratchRet
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [e2]; omega64), e2]
@@ -146,7 +147,6 @@ theorem Call.tp_kitStk (h : Pre c) {kc : DispCtx} {σc : RtState} {lines : Nat �
   right
   refine ⟨hret, by rw [hfsz]; exact (ProverX64V3Clmul.Runtime.inRange_iff htop).mpr (by omega64),
     ?_⟩
-  have hslot : ∀ s ∈ tpK.slots, s.1 + s.2.1 ≤ 120 := by decide
   rintro (h1 | h1 | ⟨s, hs, h1⟩ | ⟨-, h1⟩ | h1)
   · -- `IN_TASK` is off the stack
     rw [hkc.2.2.2.2.1] at h1
@@ -170,6 +170,13 @@ theorem Call.tp_kitStk (h : Pre c) {kc : DispCtx} {σc : RtState} {lines : Nat �
     exact (hSA.2.2.2 q (.inl (hD.2.2.2.1 q h1))).1 hret
   · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega64)] at h1
     omega64
+
+/-- **The transpose's call's stack** (`Call.kitStkK`). -/
+theorem Call.tp_kitStk (h : Pre c) {kc : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d0 : MachineData}
+    (hI : HeadInv tpK kc σc lines d0) (hkc : c.KitCtx kc) {bs : List Nat} (hd : c.DoneAt bs σc lines d0)
+    (hbase : kc.base = rspOf c.m0 - BitVec.ofNat 64 fsz - 8#64) (hS : kc.S + fsz ≤ c.S) :
+    c.KitStk tpK kc d0 :=
+  c.kitStkK h rfl (by decide) hI hkc hd hbase hS
 
 /-- `transform`'s pool has a thread. -/
 theorem Pre.T_pos (h : Pre c) : 0 < c.T := by
