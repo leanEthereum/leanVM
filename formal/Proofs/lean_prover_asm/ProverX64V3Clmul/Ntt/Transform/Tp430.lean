@@ -51,7 +51,7 @@ theorem Call.s430 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     refine .done _ (.inr (.inr ⟨_, Call.stepG (A := c430) (B := c820) hPM ⟨rfl, rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w430_0 (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl
       (by decide) (by show c.EdgeOk 430 820; simp [Call.EdgeOk, hno])
-      (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
+      (baseF_carry (by decide) (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
         (hm.df.trans hb.b0.df) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
         (fun h => absurd h (by decide)) (fun _ => ?_) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
         (by decide))⟩))
@@ -79,7 +79,7 @@ theorem Call.s430 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       fun _ => by rw [glow 2 (by decide), glow 25 (by decide)]; omega,
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun _ h => absurd h (by decide), fun h => absurd h (by decide),
-      fun h => absurd h (by decide)⟩⟩
+      fun h => absurd h (by decide), SegAt.none (by decide)⟩⟩
 
 end
 

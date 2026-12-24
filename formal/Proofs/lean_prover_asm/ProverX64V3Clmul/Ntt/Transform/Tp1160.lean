@@ -214,7 +214,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun _ => by rw [g40]; exact hb.g40 (by decide), fun _ h => absurd h (by decide),
-      fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+      fun h => absurd h (by decide), fun h => absurd h (by decide), SegAt.none (by decide)⟩
   -- the divisions
   obtain ⟨rdx0, rax0, rcx0⟩ := w1160_div
   have hdivl : ∀ {s : MachineState}, Match E w1160.S2 s.data → s.pc = Host.addrOf (k + 1218) →

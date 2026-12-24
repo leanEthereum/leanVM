@@ -264,7 +264,7 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun _ => by rw [g40]; exact hflag, fun _ h => absurd h (by decide),
-      fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+      fun h => absurd h (by decide), fun h => absurd h (by decide), SegAt.none (by decide)⟩
   -- the divisions
   obtain ⟨rdx2, rax2, rcx2, rdx6, rax6, rcx6⟩ := w842_div
   obtain ⟨-, -, -, -, -, -, r1010a, s1010a, r975a, s975a, r1010b, s1010b, r975b, s975b, -⟩ := tls_regs
@@ -368,7 +368,7 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     exact .done _ (.inr (.inr (.inr ⟨_, Call.stepG (A := c842) (B := c1160) hPM ⟨rfl, rfl, rfl, rfl⟩
       ⟨rfl, rfl, rfl, rfl⟩ hA1 hm hpc w842_0 (fun q hq => by simpa [limS, limF] using hq) (by decide) rfl
       (by decide) hEk
-      (baseF_carry (by decide) (by decide) (by decide) (by decide) hb1 (gOf_lt30 rfl _)
+      (baseF_carry (by decide) (by decide) (by decide) (by decide) (by decide) hb1 (gOf_lt30 rfl _)
         (hm.df.trans hb1.b0.df) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
         (fun h => absurd h (by decide)) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
         (fun _ => by

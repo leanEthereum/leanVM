@@ -203,7 +203,7 @@ def GatheredRunSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (tbs : Na
     let batch := if src.staged then 8 else 1
     let job : Job := ⟨env, addrOf gatheredRunVtableLabel, gp.step / batch, vtEntry gatheredRunVtableLabel⟩
     let rs : List (BitVec 64 × Nat) :=
-      [(env, 32), (pass, 193), (win, windowBytes), (basep, 8), winRegion w gp.numNtts gp.held] ++
+      [(env, 32), (pass, 193), (win, windowHdrBytes), (basep, 8), winRegion w gp.numNtts gp.held] ++
         nttRegions ntt ev tb gp.D ++ tableRegions transformTables ++
         (match src with | .lanes m len _ => [(m, 8 * len)] | _ => [])
     KeepsLiveJob rt S T tbs off job cell

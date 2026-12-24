@@ -121,11 +121,14 @@ def cutOf (height : Nat) : Nat := if 12 ≤ height then 4 else 0
 /-- Bytes of a `Window`. -/
 abbrev windowBytes : Nat := 40
 
+/-- Bytes of a `Window`'s fields: its four words and its `stream` byte (the rest of `windowBytes` is padding). -/
+abbrev windowHdrBytes : Nat := 33
+
 /-- **A `Window` at `p`** over the `len` words at `w`, rows of `numNtts` words from row `firstRow` of the
-domain on. -/
+domain on: its four words and its `stream` byte, the fields' `windowHdrBytes` bytes. -/
 def WindowAt (d : DataMem) (p w : BitVec 64) (len numNtts firstRow : Nat) : Prop :=
   UsizeAt d p w.toNat ∧ UsizeAt d (off p 8) len ∧ UsizeAt d (off p 16) numNtts ∧
-    UsizeAt d (off p 24) firstRow ∧ Mapped d (off p 32) 1 ∧ NoWrap w (8 * len) ∧ w.toNat % 8 = 0 ∧
+    UsizeAt d (off p 24) firstRow ∧ Mapped d (off p 32) (windowHdrBytes - 32) ∧ NoWrap w (8 * len) ∧ w.toNat % 8 = 0 ∧
     Mapped d w (8 * len)
 
 end

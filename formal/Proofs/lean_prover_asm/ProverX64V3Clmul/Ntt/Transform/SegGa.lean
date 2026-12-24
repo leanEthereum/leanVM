@@ -103,22 +103,23 @@ theorem gaCI_eval {env : Env} {x y b n : Nat} (hx : (env.regs .r14).toNat = x)
     simp only [Nat.reduceMul, Nat.reducePow, Nat.div_one] <;> omega
 
 /-- **A gathered pass's dispatch** as a segment of `transform`, for the kit's walks on its site
-(`D`, `I`), facts at `c602` that give the kit's (`KitIn`) and the batch's (`GaTag`), facts at `c457`
+(`D`, `I`), facts at `c602` that give the kit's (`KitIn`, its output, what the dispatch did and the calls'
+preconditions by the cut's ghosts: the pass's layer) and the batch's (`GaTag`), facts at `c457`
 that follow from the kit's end (`KitDone`), the heap part kept. -/
 theorem ga_seg {k : Nat} {rt : Runtime} {X : DispPool}
-    {Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {Hd : (Nat → BitVec 64) → DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (D : DispCode code gaK) (I : InlCode code gaK D.rs)
-    (hp : Placed code k) {m0 : MachineData} {Out Bf : BitVec 64 → Prop}
+    (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop} {Bf : (Nat → BitVec 64) → BitVec 64 → Prop}
     {heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop}
     {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
-    {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
+    {Val : (Nat → BitVec 64) → RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
-    {PreD PreI : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
+    {PreD PreI : (Nat → BitVec 64) → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hin : ∀ g st, At2 k m0 fsz Out (heap 602) c602 (fact 602) g st →
-      KitIn gaK k Out Bf Val PreD PreI g (g 8) rt X Hd st.data)
+      KitIn gaK k Out (Bf g) (Val g) (PreD g) (PreI g) g (g 8) rt X (Hd g) st.data)
     (htag : ∀ g d, fact 602 g d → GaTag g)
     (hout : ∀ g st d, At2 k m0 fsz Out (heap 602) c602 (fact 602) g st →
-      KitDone gaK k Out Bf Val PreD g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
+      KitDone gaK k Out (Bf g) (Val g) (PreD g) g (g 8) rt X (fun kc σ l d1 ↦ Hd g kc σ l d1 ∧ d1 = st.data) d →
       fact 457 g d)
     (hheap : ∀ g a, heap 602 g a → heap 457 g a) (hQ : ∀ st, AtStop st → Q st) :
     SegSpec k m0 Out heap fact Q c602 c457 := by
@@ -159,7 +160,7 @@ theorem ga_seg {k : Nat} {rt : Runtime} {X : DispPool}
     ⟨hA.pc, by rw [show rspOf st.data = _ from hrsp, hK.base, kbase_16], hK.it, hK.cnt, hK.nLt,
       hK.inv, hK.df, fun r hr ↦ absurd hr List.not_mem_nil,
       .inr (.inr (.inl (by rw [hit]; exact h81))), .inr fun env henv ↦ ?_⟩
-  · refine (disp_specK D I k c n Sd Si Sw Bf Val PreD PreI hp hK.sd hT.si hK.sw hK.wake lines σc
+  · refine (disp_specK D I k c n Sd Si Sw (Bf g) (Val g) (PreD g) (PreI g) hp hK.sd hT.si hK.sw hK.wake lines σc
       st hK.bf hK.drain hK.preD hT.tramp hT.preI hT.empty hh).mono ?_
     rintro ⟨d', pc'⟩ (hs | ⟨σ', lines', hd⟩)
     · exact .inl (hQ _ hs)

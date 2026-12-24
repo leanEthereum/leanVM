@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Transform.Run
 public import ProverX64V3Clmul.Ntt.Transform.ValTpHin
 public import ProverX64V3Clmul.Ntt.Transform.ValTls
+public import ProverX64V3Clmul.Ntt.Transform.ValReplPM
 
 /-!
 # `transform` meets its contract, the transpose's segment proved
@@ -51,9 +52,11 @@ theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell
     (hga : ∀ c, Pre c → c.Of rt S Ss cell tb off → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c602 c457)
     (hdp : ∀ c, Pre c → c.Of rt S Ss cell tb off → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
     (hho : ∀ c, Pre c → c.Of rt S Ss cell tb off → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417)
+    (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec rt (S - fsz) cell)
     (hst : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Steps k c.pm) :
     TransformSpec rt S Ss cell tb off := by
-  refine transform_spec hk htls hplt hSr (fun _ _ _ ↦ pm_tls) (fun c hp hc ↦ ⟨?_, hga c hp hc,
+  refine transform_spec hk htls hplt hSr hrep (fun _ _ _ ↦ pm_tls) (fun _ _ _ ↦ ⟨fun _ _ hP hno hr hdi hsi hcx hdx hdf ↦
+    Call.pm_repl_at hP hno hr hdi hsi hcx hdx hdf⟩) (fun c hp hc ↦ ⟨?_, hga c hp hc,
     seg_withMessage fun _ _ h ↦ baseF_926 h.1, hdp c hp hc, hho c hp hc⟩) hst
   obtain ⟨hrt, hS, hcell, htb, hoff, -⟩ := hc
   refine Call.seg_tp hk hp (by rw [hrt, hcell, hoff]; exact hd) (by rw [hrt, htb, hoff]; exact hs) hw

@@ -106,12 +106,41 @@ def PhN : Nat → MachineData → Prop
       (c.plan.fusesRows = false → ∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s4 pool f z) d)
   | _, d => c.Ends d
 
+/-- The plan's passes before layer `L`. -/
+def gpre (L : Nat) : List (Nat × Nat) := c.plan.gathered.filter fun x ↦ decide (x.1 < L)
+
+/-- The model's state after the passes before layer `L`, from the transpose's on the window `f` and the
+scratch `z`. -/
+def gst (pool : Pool) (L : Nat) (f z : Buf) : Source × (Buf × Buf) :=
+  gatheredPasses pool (AdditiveNtt.standard c.a.N) c.plan c.a.firstRow c.a.windowRows (c.gpre L) (c.s1 f).1
+    ((c.s1 f).2, z)
+
+/-- **Inside the gathered passes' loop**: between two dispatches, the window holding the passes before layer
+`L`, the message in memory. -/
+def GPh (L : Nat) (d : MachineData) : Prop :=
+  (∃ pool f z, pool.threads = c.T ∧ c.Mid (c.gst pool L f z).2.1 d) ∧ c.MsgAt d.dmem
+
+/-- **The memory at cut `i`**: inside the gathered passes' loop (`c461`, `c602`, `c457`) the window holds the
+passes before the pass's first layer (ghost `80`), at `c457` before the next one's (ghost `80` plus the pass's
+layers, ghost `83`); elsewhere the memory of the cut's phase. -/
+def memAt (i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  if i = 461 ∨ i = 602 then c.GPh (g 80).toNat d
+  else if i = 457 then c.GPh ((g 80).toNat + (g 83).toNat) d
+  else c.PhN (phase i) d
+
 /-- **The phase-memory part**: `TransformPre`, the frame's base (ghost `17`) and the source (ghost `8`) the
-entry's, and the memory of the cut's phase. -/
+entry's, and the memory at the cut. -/
 def pm : PMem := fun i g d ↦
-  Pre c ∧ g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz ∧ g 8 = reg c.m0 .r8 ∧ c.PhN (phase i) d
+  Pre c ∧ g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz ∧ g 8 = reg c.m0 .r8 ∧ c.memAt i g d
 
 end Call
+
+/-- Off the gathered passes' loop the memory at a cut is its phase's. -/
+theorem Call.memAt_eq [Kraken.Labels] (c : Call) {i : Nat} (hi : i ∉ segCuts) (g : Nat → BitVec 64) (d : MachineData) :
+    c.memAt i g d = c.PhN (Call.phase i) d := by
+  simp only [segCuts, List.mem_cons, List.not_mem_nil, or_false, not_or] at hi
+  unfold Call.memAt
+  rw [ite_eq_right (by omega), ite_eq_right hi.2.2]
 
 /-! ## The model's stages the plan skips -/
 
@@ -367,6 +396,13 @@ theorem Call.MsgAt.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 f
     rw [hs _ (Pre.not_walkW h17 h8 h (h.msg_apart hin).1 (h.msg_apart hin).2)]
     exact hm.2 i hi⟩
 
+/-- **Inside the loop**, the memory survives a walk's writes. -/
+theorem Call.GPh.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
+    (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hk : Kept d.dmem d'.dmem) {L : Nat} (hP : c.GPh L d) :
+    c.GPh L d' := by
+  obtain ⟨⟨pool, f, z, hT, hm⟩, hg⟩ := hP
+  exact ⟨⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩, Call.MsgAt.walk h h17 h8 hs hg⟩
+
 /-- **A phase's memory** survives a walk's writes. -/
 theorem Call.PhN.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
     (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hk : Kept d.dmem d'.dmem) :
@@ -431,16 +467,36 @@ theorem pm_ok : PMOk c c.pm where
   frame := by
     rintro i j g g' d d' hE hg hs hk ⟨h, h17, h8, hP⟩
     refine ⟨h, (hg 17 (.inl (by decide))).trans h17, (hg 8 (.inl (by decide))).trans h8, ?_⟩
-    have hP' := Call.PhN.walk h h17 h8 hs hk _ hP
     rcases hE with rfl | ⟨hE, hok⟩
-    · exact hP'
-    · exact Call.PhN.edge hE hok hP'
-  entry := fun h g d h17 h8 hfr hk ↦ ⟨h, h17, h8, ⟨_, h.mid_entry hfr hk⟩, h.msgAt_entry hfr⟩
+    · have e80 := hg 80 (.inr ⟨rfl, by decide, by decide⟩)
+      have e83 := hg 83 (.inr ⟨rfl, by decide, by decide⟩)
+      unfold Call.memAt at hP ⊢
+      rw [e80, e83]
+      split
+      · exact Call.GPh.walk h h17 h8 hs hk (by rwa [ite_eq_left ‹_›] at hP)
+      · rw [ite_eq_right ‹_›] at hP
+        split
+        · exact Call.GPh.walk h h17 h8 hs hk (by rwa [ite_eq_left ‹_›] at hP)
+        · rw [ite_eq_right ‹_›] at hP
+          exact Call.PhN.walk h h17 h8 hs hk _ hP
+    · have hn : ∀ {i j : Nat}, (i, j) ∈ pmEdges → i ∉ segCuts ∧ j ∉ segCuts := fun he ↦ by
+        simp only [pmEdges, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at he
+        rcases he with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
+          ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> decide
+      rw [c.memAt_eq (hn hE).1] at hP
+      rw [c.memAt_eq (hn hE).2]
+      exact Call.PhN.edge hE hok (Call.PhN.walk h h17 h8 hs hk _ hP)
+  entry := fun h g d h17 h8 hfr hk ↦ ⟨h, h17, h8, by
+    rw [c.memAt_eq (by decide)]; exact ⟨⟨_, h.mid_entry hfr hk⟩, h.msgAt_entry hfr⟩⟩
 
 /-- **The returns get `Call.Ends`** from the phase-memory part. -/
 theorem pm_exit : PMExit c c.pm where
-  e1160 := fun _ _ ⟨_, _, _, hP⟩ hf ↦ (hP.1 hf).1
-  e1417 := fun _ _ ⟨_, _, _, hP⟩ ↦ hP
+  e1160 := fun g d ⟨_, _, _, hP⟩ hf ↦ by
+    rw [c.memAt_eq (i := 1160) (by decide)] at hP
+    exact (hP.1 hf).1
+  e1417 := fun g d ⟨_, _, _, hP⟩ ↦ by
+    rw [c.memAt_eq (i := 1417) (by decide)] at hP
+    exact hP
 
 end
 

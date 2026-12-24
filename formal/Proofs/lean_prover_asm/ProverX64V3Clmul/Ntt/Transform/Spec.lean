@@ -67,7 +67,7 @@ theorem Pre.at66 (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64} {s : Mac
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
-    fun h ↦ absurd h (by decide)⟩, hPM.entry hp g s.data h17 h8 hfr hA.kept⟩ }
+    fun h ↦ absurd h (by decide), SegAt.none (by decide)⟩, hPM.entry hp g s.data h17 h8 hfr hA.kept⟩ }
 
 end
 

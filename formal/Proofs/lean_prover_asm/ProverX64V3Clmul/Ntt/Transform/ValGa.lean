@@ -80,24 +80,6 @@ theorem gatheredPasses_append (pool : Pool) (t : AdditiveNtt) (p : Plan) (firstR
   | [], _, _, _ => rfl
   | _ :: rest, l2, _, _ => gatheredPasses_append pool t p firstRow held rest l2 _ _
 
-namespace Call
-variable [Kraken.Labels] (c : Call)
-
-/-- The plan's passes before layer `L`. -/
-def gpre (L : Nat) : List (Nat × Nat) := c.plan.gathered.filter fun x ↦ decide (x.1 < L)
-
-/-- The model's state after the passes before layer `L`, from the transpose's on the window `f` and the
-scratch `z`. -/
-def gst (pool : Pool) (L : Nat) (f z : Buf) : Source × (Buf × Buf) :=
-  gatheredPasses pool (AdditiveNtt.standard c.a.N) c.plan c.a.firstRow c.a.windowRows (c.gpre L) (c.s1 f).1
-    ((c.s1 f).2, z)
-
-/-- **Inside the gathered passes' loop**: between two dispatches, the window holding the passes before layer
-`L`, the message in memory. -/
-def GPh (L : Nat) (d : MachineData) : Prop :=
-  (∃ pool f z, pool.threads = c.T ∧ c.Mid (c.gst pool L f z).2.1 d) ∧ c.MsgAt d.dmem
-
-end Call
 
 section
 variable [Kraken.Labels] {c : Call}
@@ -135,18 +117,6 @@ theorem Call.GPh.ph2 {d : MachineData} (h : c.GPh c.plan.deepStart d) : c.PhN 2 
   obtain ⟨⟨pool, f, z, hT, hm⟩, hg⟩ := h
   refine ⟨⟨pool, f, z, hT, ?_⟩, hg⟩
   rwa [Call.gst, Call.gpre_deep] at hm
-
-end
-
-section
-variable [Host] {c : Call} {g : Nat → BitVec 64} {d d' : MachineData}
-
-/-- **Inside the loop**, the memory survives a walk's writes. -/
-theorem Call.GPh.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
-    (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hk : Kept d.dmem d'.dmem) {L : Nat} (hP : c.GPh L d) :
-    c.GPh L d' := by
-  obtain ⟨⟨pool, f, z, hT, hm⟩, hg⟩ := hP
-  exact ⟨⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩, Call.MsgAt.walk h h17 h8 hs hg⟩
 
 end
 

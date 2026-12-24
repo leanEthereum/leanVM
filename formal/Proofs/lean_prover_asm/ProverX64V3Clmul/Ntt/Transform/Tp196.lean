@@ -405,7 +405,8 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       fun _ => by rw [glow2 27 (by decide)]; exact hb.g27 (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
-      fun h => absurd h (by decide), fun _ _ => hrl, fun _ => ?_, fun h => absurd h (by decide)⟩
+      fun h => absurd h (by decide), fun _ _ => hrl, fun _ => ?_, fun h => absurd h (by decide),
+      SegAt.none (by decide)⟩
     have hA4 : 2 ^ a ≤ 4096 := le_trans (Nat.le_mul_of_pos_right _ hn0) htrn
     have t_a : (BitVec.ofNat 64 (2 ^ a)).toNat = 2 ^ a := by
       rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)

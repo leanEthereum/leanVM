@@ -147,7 +147,7 @@ theorem Call.s820 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hR : PMRe
         rw [Option.isNone_iff_eq_none.mp h] at hm0
         cases hm0
     · -- the fact at `c841`
-      exact ⟨baseF_carry (by decide) (by decide) (by decide) (by decide) hb (fun n hn => glow _ n (by omega)) hdf2
+      exact ⟨baseF_carry (by decide) (by decide) (by decide) (by decide) (by decide) hb (fun n hn => glow _ n (by omega)) hdf2
         (fun h => absurd h (by decide)) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
         (fun h => absurd h (by decide)) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
         (by decide), hPM2⟩
@@ -167,7 +167,7 @@ theorem Call.s820 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hR : PMRe
     exact .done _ (.inr (.inr ⟨_, Call.stepG (A := c820) (B := c842) hPM hAl ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc
       w820_1 (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl (by decide)
       (by show c.EdgeOk 820 842; simp [Call.EdgeOk, hlt])
-      (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
+      (baseF_carry (by decide) (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
         (hm.df.trans hB.df) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
         (fun h => absurd h (by decide)) (fun h => absurd h (by decide)) (fun _ => e34)
         (fun h => absurd h (by decide)) (by decide))⟩))
