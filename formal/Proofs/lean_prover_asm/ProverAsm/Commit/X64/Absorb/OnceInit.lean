@@ -334,7 +334,8 @@ theorem closure_pre (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m
   have hdNr : (reg m1 .rdi).toNat = (rspOf m0).toNat - 32 := by rw [hrdi1, a.rsi, hDN]
   refine ⟨hrt1, hdf1, ?_, UsizeAt.of_eq a.cap (hfr _ _ hcN (by omega) (by omega)),
     UsizeAt.of_eq a.lock (hfr _ ((rspOf m0).toNat - 16) (by rw [off, toNat_add_of_lt (by omega), hcN]; omega) (by omega)
-      (by omega)), hn1, h.2.2.2.2.2.2.2.2, fun i hi ↦ hk1 _ (a.kept _ (h.2.2.2.1 i (by omega))),
+      (by omega)), hn1, h.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2,
+    fun i hi ↦ hk1 _ (a.kept _ (h.2.2.2.1 i (by omega))),
     fun r hr ↦ ?_, ?_⟩
   · rw [hrdi1, a.rsi]; exact UsizeAt.of_eq a.data (hfr _ _ hDN (by omega) (by omega))
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -685,7 +686,7 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
       exact ⟨h1.imp_right fun h' ↦ h'.imp_left (isNone_of_kept fun x h' ↦ hk21 x (hk02 x h')), h2,
         fun hs ↦ hnew i hi (.inl hs)⟩
     · have hla := hrt1.2.2.1
-      have hn0 := h.2.2.2.2.2.2.2.2
+      have hn0 := h.2.2.2.2.2.2.2.2.1
       rcases (hhand.2.2 0 hn0).1 with h' | h' | h'
       · exact hla.1 _ hb 0 hn0 h'
       · exact not_isNone_of_isSome ((hla.2.2 _ hb).1 0 hn0) h'

@@ -26,11 +26,14 @@ count `n` and the `OnceLock`'s value slot `lock`. It takes the `Option` (`c`'s f
 `n` clear bytes (`calloc(n, 1)` through the GOT) and writes the box (pointer, `n`) to `lock`.
 
 - `b0`: three pushes, the loads through RDI, the store of `0`, the test of `nptr` (`b9`, `unwrap_failed`,
-  on `0`);
-- `b1`: the load of `n`, its sign (`b2`, `capacity_overflow`, when negative); `b3`: `n = 0` (`b7`, the
-  dangling pointer `1`, which `0 < n` excludes);
+  on `0`, which `nptr ≠ 0` excludes);
+- `b1`: the load of `n`, its sign (`b2`, `capacity_overflow`, when negative, which `n < 2^63` excludes);
+  `b3`: `n = 0` (`b7`, the dangling pointer `1`, which `0 < n` excludes);
 - `b4`: `calloc(n, 1)`; `b5`: its result (`b6`, `handle_error`, on `0`);
 - `b8`: the box written to `lock`, the pops, `ret`.
+
+The closure's one stop is an allocation stop (`AllocStop`): `handle_error` after `calloc` returned null, the
+environment's. Its two panics, `b9` and `b2`, are unreachable from its precondition.
 
 `closure_run` is its run under any step relation that confines each step to what the closure reads
 (`closureRd`) and writes (`closureWr`) and in which `calloc` meets its contract: `closure_spec` proves its
@@ -54,14 +57,14 @@ open ProverX64V3Clmul.Commit.MerkleProgressClosure02
 def closureFrame : Nat := 32
 
 /-- The closure's entry state, with the runtime at `σ` and `Sc` bytes of stack for `calloc`: the direction flag
-clear; at RDI the pointer to `c`, the `Option` of the captures, which holds `nptr` (the flags' count `n > 0`)
-and `lock` (the `OnceLock`'s 16-byte value slot, data memory). The data word, `c`'s 16 bytes, `n` and `lock`
-are apart, off the stack, none of the runtime's and apart from its GOT slots. -/
+clear; at RDI the pointer to `c`, the `Option` of the captures, which holds `nptr` (not null, to the flags'
+count `n`, `0 < n < 2^63`) and `lock` (the `OnceLock`'s 16-byte value slot, data memory). The data word, `c`'s
+16 bytes, `n` and `lock` are apart, off the stack, none of the runtime's and apart from its GOT slots. -/
 def ClosurePre [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c nptr lock : BitVec 64) (n : Nat)
     (m : MachineData) : Prop :=
   RtPre rt (Sc + closureFrame) σ m ∧ m.df = false ∧
     UsizeAt m.dmem (reg m .rdi) c.toNat ∧ UsizeAt m.dmem c nptr.toNat ∧ UsizeAt m.dmem (off c 8) lock.toNat ∧
-    UsizeAt m.dmem nptr n ∧ 0 < n ∧ Mapped m.dmem lock 16 ∧
+    UsizeAt m.dmem nptr n ∧ 0 < n ∧ n < 2 ^ 63 ∧ nptr ≠ 0 ∧ Mapped m.dmem lock 16 ∧
     Regions σ m (Sc + closureFrame) [(reg m .rdi, 8), (c, 16), (nptr, 8), (lock, 16)]
 
 /-- The closure's return: the direction flag clear; the runtime from `σ` to `σ'`, given nothing, memory
@@ -74,6 +77,11 @@ def ClosurePost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c lock
     NoGift σ σ' m ∧ Handed (Sc + closureFrame) σ σ' (fun _ ↦ False) m m' p n ∧ σ'.live = (p, n) :: σ.live ∧
     (∀ g < n, m'.dmem.get? (p + BitVec.ofNat 64 g) = some 0) ∧
     UsizeAt m'.dmem lock p.toNat ∧ UsizeAt m'.dmem (off lock 8) n ∧ HoleKept m m'
+
+/-- **An allocation stop** of the closure entered with the runtime at `σ`: a stop entry, reached after
+`calloc` returned null (`handle_error`). The environment's failure, not a panic of the closure. -/
+def AllocStop [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (st : MachineState) : Prop :=
+  AtStop st ∧ ∃ d d', CallocPost rt Sc σ d d' ∧ reg d' .rax = 0
 
 /-- **The closure's contract.** -/
 def ClosureSpec [Host] (rt : Runtime) (Sc : Nat) : Prop :=
@@ -123,16 +131,12 @@ sym_part q4 := exec b4 q3.out
 sym_part q5 := exec b5 backS
 sym_part q8 := exec b8 q5.out
 
-sym_walk w2 := run code (jumpTable code) [] b2Offset stopS
 sym_walk w6 := run code (jumpTable code) [] b6Offset stopS
-sym_walk w9 := run code (jumpTable code) [] b9Offset stopS
 
 public section
 
 theorem q0_exit : q0.exit = .cond (.cmp .eq .W64 (.bin .and .W64 (.ptr 3 0) (.ptr 3 0)) (.lit 0)) label_6 := by
   decide +kernel
-theorem q0_rsp : q0.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
-theorem q1_rsp : q1.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
 theorem q0_mem : q0.out.mem = [⟨2, 0, 8, .lit 0⟩, ⟨0, 8, 8, .reg .rax⟩, ⟨0, 16, 8, .reg .rbx⟩,
     ⟨0, 24, 8, .reg .r14⟩] := by decide +kernel
 theorem q1_exit : q1.exit = .cond (.not (.msb .W64 (.bin .and .W64 (.load 3 0 8) (.load 3 0 8)))) label_2 := by
@@ -159,7 +163,6 @@ theorem entry_eq : entryOffset = b0Offset := by decide +kernel
 theorem label_2_eq : label_2Offset = b3Offset := by decide +kernel
 theorem label_3_eq : label_3Offset = b7Offset := by decide +kernel
 theorem label_5_eq : label_5Offset = b8Offset := by decide +kernel
-theorem label_6_eq : label_6Offset = b9Offset := by decide +kernel
 
 end
 
@@ -192,7 +195,8 @@ theorem known_usize [Kraken.Labels] {env : Env} {r o : Nat} {v : Sym} {x : BitVe
 variable [Host] {k : Nat}
 
 /-- **The closure's run**, under any step relation `tr` that takes each step within `closureRd` and
-`closureWr` (`hlift`) and in which `calloc` meets its contract when called within them (`hcal`). -/
+`closureWr` (`hlift`) and in which `calloc` meets its contract when called within them (`hcal`): it returns,
+or stops only when `calloc` fails (`AllocStop`). -/
 theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState} {c nptr lock : BitVec 64}
     {n : Nat} {m : MachineData} (hpre : ClosurePre rt Sc σ c nptr lock n m)
     {tr : MachineState → (MachineState → Prop) → Prop}
@@ -202,9 +206,9 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
         ∀ q, σ.own q ∨ (m'.dmem.get? q).isNone ∨ scratchRet m' Sc q →
           closureRd σ Sc c nptr lock m q ∧ closureWr σ Sc c lock m q)
       (fun m m' ↦ CallocPost rt Sc σ m m' ∧ m'.df = false)) :
-    Eventually tr (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ AtStop st)
+    Eventually tr (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ AllocStop rt Sc σ st)
       ⟨m, Kraken.label! claimOnceClosureLabel⟩ := by
-  obtain ⟨hrt, hdf, hwd, hwc, hwl, hwn, hn0, hlm, hreg⟩ := hpre
+  obtain ⟨hrt, hdf, hwd, hwc, hwl, hwn, hn0, hn63, hnp, hlm, hreg⟩ := hpre
   rw [show claimOnceClosureLabel = entryLabel from rfl, hp.label entry_at, entry_eq]
   set S := Sc + closureFrame with hSdef
   have hst := hrt.1
@@ -317,35 +321,11 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     fun st1 ⟨hm1, hpc1⟩ ↦ ?_
   rw [q0_exit] at hpc1
   simp only [PcOk, test_eval] at hpc1
-  have hk01 : Kept m.dmem st1.data.dmem := hm1.kept hwf
-  have hrsp1 : rspOf st1.data = F0 + 8#64 := by
-    show st1.data.regs.get64 .rsp = _
-    rw [hm1.regs _ _ q0_rsp]; rfl
   have hF8 : (F0 + 8#64).toNat = F0.toNat + 8 := toNat_add_of_lt (by omega)
-  -- a stop call from RSP 8 into the frame
-  have hstk : ∀ st : MachineState, rspOf st.data = F0 + 8#64 → Kept m.dmem st.data.dmem →
-      8 ≤ (rspOf st.data).toNat ∧ Mapped st.data.dmem (rspOf st.data - 8#64) 8 := fun st hr hk ↦ by
-    rw [hr, BitVec.add_sub_cancel]
-    exact ⟨by rw [hF8]; omega, fun i hi ↦ hk _ (hfm i (by omega))⟩
-  have hstop : ∀ {d d' : Nat} {lv : List Leaf}, run code (jumpTable code) [] d stopS = some lv →
-      (∀ lf ∈ lv, ∃ l ∈ stopEntries, lf.stop = .call l d') → ∀ st : MachineState,
-      st.pc = Host.addrOf (k + d) → rspOf st.data = F0 + 8#64 → Kept m.dmem st.data.dmem →
-      Eventually tr (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ AtStop st) st :=
-    fun hw hl st hpc hr hk ↦ by
-      obtain ⟨h8, hmap⟩ := hstk st hr hk
-      have hb : ∀ i < 8, closureWr σ Sc c lock m (rspOf st.data - 8#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
-        rw [hr, BitVec.add_sub_cancel]; exact hfr i (by omega)
-      exact ((stop_callAcc hp hw hl hpc h8 hmap (fun i hi ↦ .inl (hb i hi)) hb).of_imp hlift).monoR
-        fun _ h ↦ .inr h
   have e3 : (Sym.ptr 3 0).eval env = nptr := by show nptr + BitVec.ofInt 64 0 = nptr; simp
-  by_cases hz : nptr = 0
-  · -- `unwrap_failed`
-    have hpc : st1.pc = Host.addrOf (k + b9Offset) := by
-      rw [hpc1, e3, hz]; simp only [beq_self_eq_true, ↓reduceIte]; rw [hp.label label_6_at, label_6_eq]
-    exact hstop w9 (fun lf hlf ↦ by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) st1 hpc hrsp1 hk01
+  -- `nptr ≠ 0`: not `unwrap_failed`
   have hpc1' : st1.pc = Host.addrOf (k + b1Offset) := by
-    rw [hpc1, e3]; simp only [beq_iff_eq, hz, ↓reduceIte]; rw [Nat.add_assoc, b0_next]
+    rw [hpc1, e3]; simp only [beq_iff_eq, hnp, ↓reduceIte]; rw [Nat.add_assoc, b0_next]
   -- `b1`: `n` and its sign
   have en : (Sym.load 3 0 8).eval env = BitVec.ofNat 64 n :=
     load_usize (b := nptr) (n := 8) rfl
@@ -357,19 +337,13 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     fun st2 ⟨hm2, hpc2⟩ ↦ ?_
   rw [q1_exit] at hpc2
   simp only [PcOk, nsign_eval, en] at hpc2
-  by_cases hneg : (BitVec.ofNat 64 n).msb = true
-  · -- `capacity_overflow`
-    have hpc : st2.pc = Host.addrOf (k + b2Offset) := by
-      rw [hpc2]; simp only [hneg, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; rw [Nat.add_assoc, b1_next]
-    have hrsp2 : rspOf st2.data = F0 + 8#64 := by
-      show st2.data.regs.get64 .rsp = _
-      rw [hm2.regs _ _ q1_rsp]; rfl
-    exact hstop w2 (fun lf hlf ↦ by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) st2 hpc hrsp2
-      (hm2.kept hwf)
+  have hn64 : n < 2 ^ 64 := hwn.1
+  -- `n < 2^63`: its sign clear, not `capacity_overflow`
+  have hneg : (BitVec.ofNat 64 n).msb = false := by
+    rw [BitVec.msb_eq_decide, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
+    exact decide_eq_false (Nat.not_le.mpr hn63)
   have hpc2' : st2.pc = Host.addrOf (k + b3Offset) := by
     rw [hpc2]; simp only [hneg, Bool.not_false, ↓reduceIte]; rw [hp.label label_2_at, label_2_eq]
-  have hn64 : n < 2 ^ 64 := hwn.1
   have hnz : (BitVec.ofNat 64 n == 0) = false := by
     rw [beq_eq_false_iff_ne]; intro h
     have := congrArg BitVec.toNat h
@@ -463,6 +437,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
       · exact .inr (.inl (isNone_of_kept hk04 h))
       · exact .inr (.inr (.inl (hsr4 q h)))
     exact ⟨.inl hw, hw⟩
+  have hcp5 : CallocPost rt Sc σ st4.data st5.data := hcp
   obtain ⟨σ', ⟨hpost, halloc, hhk45⟩, hzero⟩ := hcp
   simp only [hnn] at halloc hzero
   have hk45 : Kept st4.data.dmem st5.data.dmem := hpost.1.2
@@ -512,18 +487,23 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
   have hd6 : st6.data.dmem = st5.data.dmem := hm6.dmem_eq hwf2 q5_rsp.2
   set pp := reg st5.data .rax with hpp
   by_cases hp0 : pp = 0
-  · -- `handle_error`
+  · -- `handle_error`: the allocation stop, a stop call from RSP 8 into the frame
     have hpc : st6.pc = Host.addrOf (k + b6Offset) := by
       rw [hpc6]
       simp only [show (Sym.reg .rax).eval env2 = pp from rfl, hp0, beq_self_eq_true, Bool.not_true,
         Bool.false_eq_true, ↓reduceIte]
       rw [Nat.add_assoc, b5_next]
-    have hrsp6 : rspOf st6.data = F0 + 8#64 := by
+    have hr : rspOf st6.data = F0 + 8#64 := by
       show st6.data.regs.get64 .rsp = _
       rw [hm6.regs _ _ q5_rsp.1]; rfl
-    exact hstop w6 (fun lf hlf ↦ by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) st6 hpc hrsp6
-      fun q hq ↦ by rw [hd6]; exact hk05 q hq
+    have h8 : 8 ≤ (rspOf st6.data).toNat := by rw [hr, hF8]; omega
+    have hmap : Mapped st6.data.dmem (rspOf st6.data - 8#64) 8 := fun i hi ↦ by
+      rw [hr, BitVec.add_sub_cancel, hd6]; exact hk05 _ (hfm i (by omega))
+    have hb : ∀ i < 8, closureWr σ Sc c lock m (rspOf st6.data - 8#64 + BitVec.ofNat 64 i) := fun i hi ↦ by
+      rw [hr, BitVec.add_sub_cancel]; exact hfr i (by omega)
+    exact ((stop_callAcc hp w6 (fun lf hlf ↦ by
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
+      (fun i hi ↦ .inl (hb i hi)) hb).of_imp hlift).monoR fun _ h ↦ .inr ⟨h, _, _, hcp5, hp0⟩
   -- `b8`: the box written to `lock`, `ret`
   have hpc6' : st6.pc = Host.addrOf (k + b8Offset) := by
     have hc : (!((Sym.reg .rax).eval env2 == 0)) = true := by
@@ -667,14 +647,14 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
 /-- **The closure meets its contract**, using `calloc`'s. -/
 theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : CallocSpec rt Sc) :
     ClosureSpec rt Sc :=
-  fun σ _ _ _ _ _ hpre ↦ closure_run hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.all h)
-    fun m' ⟨h1, h2, h3, _⟩ ↦ hcal σ m' ⟨h1, h2, h3⟩
+  fun σ _ _ _ _ _ hpre ↦ (closure_run hp hpre (fun _ _ h ↦ Kraken.Effects.AllAcc.all h)
+    fun m' ⟨h1, h2, h3, _⟩ ↦ hcal σ m' ⟨h1, h2, h3⟩).monoR fun _ h ↦ h.imp_right (·.1)
 
 /-- **The closure meets its contract, its accesses confined**: `calloc`, called within them, one step. -/
 theorem closure_specIn (hp : Placed code k) {rt : Runtime} {Sc : Nat} : ClosureSpecIn rt Sc :=
-  fun σ _ _ _ _ _ hpre ↦ closure_run hp hpre (fun _ _ h ↦ .inl (step1Acc_iff.mp h))
+  fun σ _ _ _ _ _ hpre ↦ (closure_run hp hpre (fun _ _ h ↦ .inl (step1Acc_iff.mp h))
     fun _ ⟨h1, h2, h3, h4⟩ ↦ .step _ _ (.inr (.inr (.inr ⟨Sc, σ, rfl, h1, h2, h3, h4, fun _ h ↦ h⟩)))
-      fun _ h ↦ .done _ h
+      fun _ h ↦ .done _ h).monoR fun _ h ↦ h.imp_right (·.1)
 
 end
 
