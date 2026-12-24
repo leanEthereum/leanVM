@@ -2,9 +2,7 @@ module
 
 public import ProverAsm.FieldLanes64.Tactic
 
-/-! A variant of `F192 * F192` of the pinned assembly that accumulates, proved by `field_e`:
-`fold_ladder`'s `interp(lo, hi, p) = lo + p · (lo + hi)`, the sum `lo + hi` (`a`) given, the
-product by `p` (`b`) added to `lo` (`c`). -/
+/-! A variant of `F192 * F192` of the pinned assembly, proved by `field_e`. -/
 
 namespace ProverAsm.FieldLanes64.Sites.E_314883
 
@@ -57,19 +55,18 @@ def e314883Prog : Program := ⸨prog|
 
 theorem e314883_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b c : F192)
-    (h0 : s.zmms.get (⸨reg| %xmm6 ⸩) = pair a.c0 a.c1)
-    (h1 : s.regs.get (⸨reg| %rbp ⸩) = a.c2)
-    (h2 : s.zmms.get (⸨reg| %xmm5 ⸩) = pair a.c2 a.c2)
-    (h3 : s.zmms.get (⸨reg| %xmm1 ⸩) = pair b.c0 b.c1)
-    (h4 : s.zmms.get (⸨reg| %xmm2 ⸩) = pair b.c2 (b.c0 ^^^ b.c1))
-    (h5 : s.zmms.get (⸨reg| %xmm3 ⸩) = pair (b.c0 ^^^ b.c2) (b.c1 ^^^ b.c2))
-    (h6 : s.zmms.get (⸨reg| %xmm0 ⸩) = FieldE.gSpill)
-    (h7 : s.zmms.get (⸨reg| %xmm4 ⸩) = pair c.c0 c.c1)
-    (h8 : s.regs.get (⸨reg| %rbx ⸩) = c.c2)
+    (h0 : s.zmms.get (⸨reg| %xmm1 ⸩) = pair a.c0 a.c1)
+    (h1 : s.zmms.get (⸨reg| %xmm3 ⸩) = pair (a.c0 ^^^ a.c2) (a.c1 ^^^ a.c2))
+    (h2 : s.zmms.get (⸨reg| %xmm2 ⸩) = pair a.c2 (a.c0 ^^^ a.c1))
+    (h3 : s.zmms.get (⸨reg| %xmm6 ⸩) = pair b.c0 b.c1)
+    (h4 : s.zmms.get (⸨reg| %xmm5 ⸩) = pair b.c2 b.c2)
+    (h5 : s.regs.get (⸨reg| %rbp ⸩) = b.c2)
+    (h6 : s.zmms.get (⸨reg| %xmm4 ⸩) = pair c.c0 c.c1)
+    (h7 : s.regs.get (⸨reg| %rbx ⸩) = c.c2)
+    (h8 : s.zmms.get (⸨reg| %xmm0 ⸩) = FieldE.gSpill)
     (hpost : ∀ (regs : Reg64s) (z : RegZmms) (st : StatusFlags),
-      (∀ r : Reg64, r ≠ .r8 → r ≠ .r13 → r ≠ .rdx → regs.get64 r = s.regs.get64 r) →
-      (∀ r : RegMm, r ≠ .mm4 → r ≠ .mm5 → r ≠ .mm6 → r ≠ .mm7 → r ≠ .mm8 → r ≠ .mm9 → r ≠ .mm10 →
-        z.get512 r = s.zmms.get512 r) →
+      (∀ r : Reg64, r ≠ .r13 → r ≠ .r8 → r ≠ .rdx → regs.get64 r = s.regs.get64 r) →
+      (∀ r : RegMm, r ≠ .mm4 → r ≠ .mm5 → r ≠ .mm6 → r ≠ .mm7 → r ≠ .mm8 → r ≠ .mm9 → r ≠ .mm10 → z.get512 r = s.zmms.get512 r) →
       F192.toE ⟨(z.get (⸨reg| %xmm4 ⸩)).lane 64 0, (z.get (⸨reg| %xmm4 ⸩)).lane 64 1,
         regs.get (⸨reg| %r13 ⸩)⟩ = c.toE + a.toE * b.toE →
       (ret ((List.ofFn n).foldl (fun p k ↦ p + .ofNat k) pc)
