@@ -228,7 +228,7 @@ theorem grow_step (he : Entry c)
     (p := 8) (lim := lim0) (clim := [cstk, (0, 104, 120)]) (cp := []) (Rc := RcOf c env) hok
     fun st2 hpost ↦ ?_).mono fun st2 h ↦
       h.elim (fun h ↦ .inl ⟨_, h, by simp [gC, σgrow, sv]⟩) .inr
-  obtain ⟨σ2, h', hrp, hraw2, hcap2, -, -, hbl2, hbytes, hlv, hmv, hno2, -, hdf2⟩ := hpost
+  obtain ⟨σ2, h', hrp, hraw2, hcap2, -, -, hbl2, hbytes, hlv, hmv, hno2, -, -, hdf2⟩ := hpost
   have hf := Frame.of_post hrp
   set g' := gC (σgrow S r) [] [(0, 104, 100), (0, 112, 101)] env st2.data with hg'
   have hkeepG : ∀ i, i ≠ 71 → i ≠ 73 → i ≠ 100 → i ≠ 101 → g' i = g i := fun i h1 h2 h3 h4 ↦

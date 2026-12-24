@@ -142,7 +142,7 @@ theorem got_of_stk (hI : HeadInv hoK c σc lines d) {q : BitVec 64}
     (h : hoK.Stk c q ∨ c.X.Shared lines d.dmem q) : GotApart q 1 := by
   rcases h with h | h
   · exact fun l hl i hi hin ↦ hI.stkGot l hl i hi (by rw [inRange_one.mp hin]; exact h)
-  · exact (hI.own q h).2
+  · exact hI.got h
 
 /-- The environment's word: a frame word off the slots. -/
 theorem env_not_dispW (hI : HeadInv hoK c σc lines d) {q : BitVec 64} (h : InRange (hoK.e c) 8 q) :

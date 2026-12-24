@@ -224,7 +224,7 @@ theorem c731_step (hp : Placed WitnessProve.code k) (he : Entry c)
     ⟨hpre, by rw [hrdi]; exact hidx.2.1, by rw [hrdi]; exact hidx.2.2, hdf1⟩ rfl (σ := [])
     (res := [(.rax, 113)]) (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := [])
     (Rc := RcOf c env) e745 fun st2 hq ↦ ?_).mono fun _ h ↦ ⟨_, h⟩
-  obtain ⟨⟨σ2, hpost, hlive, hrax⟩, hdf2⟩ := hq
+  obtain ⟨⟨σ2, hpost, hlive, hrax, -⟩, hdf2⟩ := hq
   set g' := gC [] [(.rax, 113)] [] env st2.data
   have e : ∀ i < 113, g' i = g i := fun i hi ↦
     gC_keep (fun _ h ↦ by cases h) (fun q hq ↦ by

@@ -334,6 +334,16 @@ structure HeadInv [Kraken.Labels] (K : DispSite) (c : DispCtx) (σc : RtState)
     ∀ i < 8, ¬ K.Stk c (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i) ∧
       ¬ c.X.Shared lines d.dmem (addrOf K.vt + BitVec.ofNat 64 vtableCall + BitVec.ofNat 64 i)
 
+/-- **A shared byte is no GOT slot's**: off the workers' `SCRATCH` cells by `own`, in one of them by
+the scratches' own clause (`TlsScratch`). -/
+theorem HeadInv.got [Kraken.Labels] {K : DispSite} {c : DispCtx} {σc : RtState}
+    {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hI : HeadInv K c σc lines d) {q : BitVec 64}
+    (h : c.X.Shared lines d.dmem q) : GotApart q 1 := by
+  by_cases hc : ∃ i < c.X.T, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q
+  · obtain ⟨i, hi, hin⟩ := hc
+    exact ((hI.tls i hi).2.2.2 q hin).2.1
+  · exact (hI.own q h).2 fun i hi hin ↦ hc ⟨i, hi, hin⟩
+
 /-! ## The publication's ends
 
 The machine is at the head with data `d0` and `HeadInv` there. `PubKeep` says what memory did since

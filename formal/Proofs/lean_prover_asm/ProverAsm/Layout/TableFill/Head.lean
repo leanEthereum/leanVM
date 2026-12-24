@@ -309,11 +309,11 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
     rw [htb] at this
     exact this
   · rcases hsh q hs with h | h | ⟨i, hi, h⟩
-    · exact ⟨ownc q (hdr h).2.1 (dr_mapped he h), (hdr h).2.2.1⟩
-    · refine ⟨ownc q (ws_own he (itR h)).1 ?_, (ws_own he (itR h)).2⟩
+    · exact ⟨ownc q (hdr h).2.1 (dr_mapped he h), fun _ ↦ (hdr h).2.2.1⟩
+    · refine ⟨ownc q (ws_own he (itR h)).1 ?_, fun _ ↦ (ws_own he (itR h)).2⟩
       obtain ⟨j, hj, rfl⟩ := InRange.exists h
       exact he.wsMapped _ it_ws_mem j hj
-    · exact ⟨ownc q (line_facts he hi h).1 (line_facts he hi h).2.2.1, (line_facts he hi h).2.1⟩
+    · exact ⟨ownc q (line_facts he hi h).1 (line_facts he hi h).2.2.1, fun _ ↦ (line_facts he hi h).2.1⟩
   · rcases hsh q hs with h | h | ⟨i, hi, h⟩
     · exact hd.1 _ (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl h))
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h

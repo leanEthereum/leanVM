@@ -75,7 +75,7 @@ theorem atDone_dispatchRt (hI : HeadInv K c σc lines d0)
         rcases h with rfl | h
         · exact .inr (.inl (ProverX64V3Clmul.DispKit.inRange_self _))
         · exact .inl h
-      exact ⟨(hI.own q (DispPool.shared_of_fixed hfx)).1, (hI.own q (DispPool.shared_of_fixed hfx)).2,
+      exact ⟨(hI.own q (DispPool.shared_of_fixed hfx)).1, hI.got (DispPool.shared_of_fixed hfx),
         hI.mapped q (DispPool.shared_of_fixed hfx), fun i hi hl ↦ hI.linesApart i hi q hl hfx⟩
     have hst : K.Stk c q → ¬ σc.own q ∧ GotApart q 1 ∧ (d0.dmem.get? q).isSome ∧
         ∀ i < c.X.T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q := fun h ↦

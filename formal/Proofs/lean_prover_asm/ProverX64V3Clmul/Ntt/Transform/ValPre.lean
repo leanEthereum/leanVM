@@ -58,7 +58,7 @@ theorem rt_tls_of_pubKeep (hI : HeadInv K c σc lines d0) (hk : PubKeep K c sl d
     · exact (hI.own q h).1
   · rcases pubSet_stk_or_shared hI hq with h | h
     · exact hI.stkGot l hl i hi h
-    · exact (hI.own _ h).2 l hl i hi (ProverX64V3Clmul.DispKit.inRange_self _)
+    · exact hI.got h l hl i hi (ProverX64V3Clmul.DispKit.inRange_self _)
   · rcases pubSet_stk_or_shared hI hw with h | h
     · exact (hcell i hi q hq).1 h
     · exact (hcell i hi q hq).2 h
