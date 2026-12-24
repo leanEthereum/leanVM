@@ -150,26 +150,44 @@ theorem gpassWords_off (gp : Gathered) (src : GSrc) (stream : Bool) :
 /-- The cuts whose base part names a segment's closure: the gathered passes' (`461`, `602`, `457`). -/
 def segCuts : List Nat := [461, 602, 457]
 
-/-- **The base part at the segments' cuts** (`segCuts`): at a gathered pass's head (`c461`) a layer the loop
+/-- The cuts where `SegAt` states a fact: the gathered passes' (`segCuts`) and the hand-over's dispatch's head
+(`1231`). -/
+def segAtCuts : List Nat := segCuts ++ [1231]
+
+/-- **The hand-over's job at its dispatch's head** (`c1231`, ghosts `140` to `146`, the words `hoEnvW` stores): the
+window's words (`140`), its chunk of `num_ntts · 2^log_rows` words (`141`), the window's length in words (`142`),
+the sink's environment (`143`) and vtable (`144`), `first_row` (`145`), and `log_rows` (`146`) the plan's
+`log_handover_rows`. -/
+def Call.HoAt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) : Prop :=
+  g 140 = c.a.w ∧ (g 141).toNat = c.a.numNtts * 2 ^ (g 146).toNat ∧
+    (g 142).toNat = c.a.windowRows * c.a.numNtts ∧ g 143 = c.a.sink.data ∧ g 144 = c.a.sink.vtable ∧
+    (g 145).toNat = c.a.firstRow ∧ (g 146).toNat = c.plan.logHandoverRows c.T
+
+/-- **The base part at the segments' cuts** (`segAtCuts`): at a gathered pass's head (`c461`) a layer the loop
 reaches, below `deep_start`, `IN_TASK`'s address and the source's tag the pass's (`Call.gsrc`) (ghosts `80`, `81`,
-`82`); at its dispatch's head `Call.GaAt`; at its end the pass one of the plan's. -/
+`82`); at its dispatch's head `Call.GaAt`; at its end the pass one of the plan's; at the hand-over's dispatch's head
+its job (`Call.HoAt`). -/
 def SegAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) : Prop :=
   (j = 461 → c.GLay (g 80).toNat ∧ (g 80).toNat < c.plan.deepStart ∧
     g 81 = c.sc.tbs 0 + addrOf inTaskDtpoffLabel ∧ (g 82).toNat = (c.gsrc (g 80).toNat).tag) ∧
   (j = 602 → c.GaAt g) ∧
-  (j = 457 → ((g 80).toNat, (g 83).toNat) ∈ c.plan.gathered ∧ g 81 = c.sc.tbs 0 + addrOf inTaskDtpoffLabel)
+  (j = 457 → ((g 80).toNat, (g 83).toNat) ∈ c.plan.gathered ∧ g 81 = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧
+  (j = 1231 → c.HoAt g)
 
-/-- `SegAt` off the segments' cuts. -/
-theorem SegAt.none [Kraken.Labels] {c : Call} {j : Nat} {g : Nat → BitVec 64} (h : j ∉ segCuts) : SegAt c j g := by
-  simp only [segCuts, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-  exact ⟨fun e ↦ absurd e h.1, fun e ↦ absurd e h.2.1, fun e ↦ absurd e h.2.2⟩
+/-- `SegAt` off the cuts where it states a fact. -/
+theorem SegAt.none [Kraken.Labels] {c : Call} {j : Nat} {g : Nat → BitVec 64} (h : j ∉ segAtCuts) :
+    SegAt c j g := by
+  simp only [segAtCuts, segCuts, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false,
+    not_or] at h
+  exact ⟨fun e ↦ absurd e h.1, fun e ↦ absurd e h.2.1, fun e ↦ absurd e h.2.2.1, fun e ↦ absurd e h.2.2.2⟩
 
-/-- `SegAt` reads the ghosts `17`, `80` to `86` and `100` to `131`. -/
+/-- `SegAt` reads the ghosts `17`, `80` to `86`, `100` to `131` and `140` to `146`. -/
 theorem SegAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec 64} (h : SegAt c j g)
-    (he : ∀ n, n = 17 ∨ (80 ≤ n ∧ n < 87) ∨ (100 ≤ n ∧ n < 132) → g' n = g n) : SegAt c j g' := by
-  have e : ∀ n, n = 17 ∨ (80 ≤ n ∧ n < 87) ∨ (100 ≤ n ∧ n < 132) → g' n = g n := he
-  obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨fun hj ↦ ?_, fun hj ↦ ?_, fun hj ↦ ?_⟩
+    (he : ∀ n, n = 17 ∨ (80 ≤ n ∧ n < 87) ∨ (100 ≤ n ∧ n < 132) ∨ (140 ≤ n ∧ n < 147) → g' n = g n) :
+    SegAt c j g' := by
+  have e : ∀ n, n = 17 ∨ (80 ≤ n ∧ n < 87) ∨ (100 ≤ n ∧ n < 132) ∨ (140 ≤ n ∧ n < 147) → g' n = g n := he
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨fun hj ↦ ?_, fun hj ↦ ?_, fun hj ↦ ?_, fun hj ↦ ?_⟩
   · rw [e 80 (by decide), e 81 (by decide), e 82 (by decide)]; exact h1 hj
   · obtain ⟨i81, stream, m, s84, tag, w100, w102, w103, w104, w105, ws, s131, al⟩ := h2 hj
     unfold Call.GaAt
@@ -180,9 +198,14 @@ theorem SegAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec
     have hlt : w.1 / 8 < 24 := by
       have := gpassWords_off _ _ _ w hw
       omega
-    rw [e (106 + w.1 / 8) (.inr (.inr ⟨by omega, by omega⟩))]
+    rw [e (106 + w.1 / 8) (.inr (.inr (.inl ⟨by omega, by omega⟩)))]
     exact ws w hw
   · rw [e 80 (by decide), e 81 (by decide), e 83 (by decide)]; exact h3 hj
+  · have h := h4 hj
+    unfold Call.HoAt at h ⊢
+    rw [e 140 (by decide), e 141 (by decide), e 142 (by decide), e 143 (by decide), e 144 (by decide),
+      e 145 (by decide), e 146 (by decide)]
+    exact h
 
 /-- **The source's words from `8` as at the entry**, at `d`: the `Lanes` source's message address and length and
 its lane count (`TransformPre`'s), which the first gathered pass reads when it reads the lanes. -/
@@ -215,7 +238,8 @@ from the cut that names each on: `deep` (ghost `22`, `deepFit`), `par_log` (`23`
 bound, ghosts `2`, `25`), which `c439` has, with the dispatcher's block of thread-local storage (ghost `30`); the tag `0`
 once the gathered passes ran (`c816`, ghost `33`, a gathered pass to run: `start < deep_start`); at `c820`, `0` with a
 gathered pass run, else `1`; the new tag `0` at `c842` (ghost `34`);
-past `c842`, the defer flag's byte (ghost `40`) set exactly when the deep pass is deferred; through the
+past `c842`, the defer flag's byte (ghost `40`) set exactly when the deep pass is deferred and the sink's vtable
+(ghost `41`, the stack argument); through the
 transpose (`c180` to `c427`), the plan does not read the lanes; at the transpose's dispatch's head (`c291`), its
 closure's words (ghosts `62` to `69`, `78`, `79`), the thread's block of thread-local storage in RAX (ghost `30`,
 the dispatcher's, `__tls_get_addr`'s result) and the task count in R14 (ghost `31`, the message's rows by the
@@ -237,7 +261,7 @@ structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d
   t820 : j = 820 → (g 33 = 0#64 ∧ c.a.start < c.plan.deepStart) ∨ (g 33 = 1#64 ∧ ¬ c.a.start < c.plan.deepStart)
   t842 : j = 842 → g 34 = 0#64
   g40 : 842 < j → (g 40).toNat % 256 =
-    if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then 1 else 0
+    (if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then 1 else 0) ∧ g 41 = c.a.sink.vtable
   rl : 180 ≤ j → j ≤ 427 → c.plan.readsLanes = false
   tp291 : j = 291 → (g 62).toNat = c.a.numNtts - c.a.nLanes ∧
     (g 63).toNat = ProverAsm.Model.Ntt.tileRows c.a.numNtts (2 ^ (c.a.N - c.a.start)) ∧
@@ -254,22 +278,22 @@ structure BaseAt [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d
 def baseF [Kraken.Labels] (c : Call) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   j ≠ 926 ∧ BaseAt c j g d
 
-/-- `BaseAt` reads the ghosts up to `40`, from `62` to `69`, `78` and `79`, and `SegAt`'s: `80` to `86` and `100` to
-`131`. -/
+/-- `BaseAt` reads the ghosts up to `41`, from `62` to `69`, `78` and `79`, and `SegAt`'s: `80` to `86`, `100` to
+`131` and `140` to `146`. -/
 theorem BaseAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec 64} {d : MachineData}
-    (h : BaseAt c j g d) (he : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 70) ∨ n = 78 ∨ n = 79 ∨ (80 ≤ n ∧ n < 87) ∨
-      (100 ≤ n ∧ n < 132) → g' n = g n) :
+    (h : BaseAt c j g d) (he : ∀ n, n < 42 ∨ (62 ≤ n ∧ n < 70) ∨ n = 78 ∨ n = 79 ∨ (80 ≤ n ∧ n < 87) ∨
+      (100 ≤ n ∧ n < 132) ∨ (140 ≤ n ∧ n < 147) → g' n = g n) :
     BaseAt c j g' d := by
   obtain ⟨⟨h1, h2, h3⟩, h22, h23, h24, h25, h26, h27, h4, h5, h6, h7, h8, h9, h10, hrl, htp, h28, hseg, hsrc⟩ := h
-  have e : ∀ n, n < 41 ∨ (62 ≤ n ∧ n < 70) ∨ n = 78 ∨ n = 79 ∨ (80 ≤ n ∧ n < 87) ∨ (100 ≤ n ∧ n < 132) →
-      g' n = g n := he
+  have e : ∀ n, n < 42 ∨ (62 ≤ n ∧ n < 70) ∨ n = 78 ∨ n = 79 ∨ (80 ≤ n ∧ n < 87) ∨ (100 ≤ n ∧ n < 132) ∨
+      (140 ≤ n ∧ n < 147) → g' n = g n := he
   refine ⟨⟨h1, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrl, ?_, ?_,
     hseg.of_low fun n hn ↦ e n (by omega),
     fun h ↦ hsrc (by rwa [e 32 (by decide), e 82 (by decide)] at h)⟩ <;>
     simp only [e 2 (by decide), e 21 (by decide), e 28 (by decide), e 39 (by decide), e 22 (by decide), e 23 (by decide), e 24 (by decide),
       e 25 (by decide), e 26 (by decide), e 27 (by decide), e 29 (by decide), e 30 (by decide),
       e 31 (by decide), e 32 (by decide),
-      e 33 (by decide), e 34 (by decide), e 40 (by decide), e 62 (by decide), e 63 (by decide),
+      e 33 (by decide), e 34 (by decide), e 40 (by decide), e 41 (by decide), e 62 (by decide), e 63 (by decide),
       e 64 (by decide), e 65 (by decide), e 66 (by decide), e 67 (by decide), e 68 (by decide),
       e 69 (by decide), e 78 (by decide), e 79 (by decide)] <;> assumption
 
@@ -406,11 +430,13 @@ theorem Call.step {PM : PMem} (hPM : PMOk c PM) {t t' : Sym} {i j : Nat} {rA rB 
       (gOf σ ((baseT t i rA wA).envAt k g st.data)) st' :=
   Call.stepG hPM baseT_like baseT_like hA hm hpc hok hlim h3 hσ hE hEk hB
 
-/-- **A ghost from `41` to `61`, from `70` to `77`, from `87` to `99` or from `132` on set** at a cut, the fact kept:
-the base part names none of them, and the phase-memory part keeps the ghosts below `20` and, at one cut, `80` to `86`. -/
+/-- **A ghost from `42` to `61`, from `70` to `77`, from `87` to `99`, from `132` to `139` or from `147` on set** at a
+cut, the fact kept: the base part names none of them, and the phase-memory part keeps the ghosts below `20` and, at
+one cut, `80` to `86`. -/
 theorem Call.upd {PM : PMem} (hPM : PMOk c PM) {A : Cut2} {i j : Nat} {x : BitVec 64}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
-    (hj : 41 ≤ j ∧ (j < 62 ∨ (70 ≤ j ∧ j < 78) ∨ (87 ≤ j ∧ j < 100) ∨ 132 ≤ j)) (hrs : ∀ p ∈ A.rs, p.1 ≠ j) (hS : stFree (some j) A.S = true) :
+    (hj : 42 ≤ j ∧ (j < 62 ∨ (70 ≤ j ∧ j < 78) ∨ (87 ≤ j ∧ j < 100) ∨ (132 ≤ j ∧ j < 140) ∨ 147 ≤ j))
+    (hrs : ∀ p ∈ A.rs, p.1 ≠ j) (hS : stFree (some j) A.S = true) :
     At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) (setG g j x) st := by
   refine At2.update hA (by omega) hrs hS (fun _ => Iff.rfl)
     ⟨⟨hA.p.1.1, hA.p.1.2.of_low fun n hn => setG_ne (by omega)⟩, ?_⟩

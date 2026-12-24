@@ -691,7 +691,8 @@ theorem Call.s461 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hL : PMLo
       (fun q hq => by simpa [limS, limF] using hq) (fun _ => by decide) (by rw [hT]; rfl)
       (fun q (hq : q ∈ c602.bounds) => absurd hq List.not_mem_nil)
       (baseF_seg (by decide) (by decide) hb1 (gOf_lt30 (by rw [hT]; rfl) _) (hm.df.trans hb1.b0.df)
-        ⟨fun h => absurd h (by decide), fun _ => hGa, fun h => absurd h (by decide)⟩ (SrcF.none (by decide)))
+        ⟨fun h => absurd h (by decide), fun _ => hGa, fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+        (SrcF.none (by decide)))
       (fun hl hs hk => hL.e461 g1 _ st.data s.data hl (by rw [hT]; rfl) hs hk hA1.p.2), by rw [hT]; rfl⟩)
   obtain ⟨rax1, rdx1, r111⟩ := w461_div
   have vr11 : ∀ {d : MachineData}, Match E w461.S1 d → d.regs.get64 .r11 = Nn := fun hm ↦

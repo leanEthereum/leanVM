@@ -43,9 +43,11 @@ theorem subz_le (E : Env) (a b : Sym) :
     omega
   · simp
 
-/-- **The hand-over's chunk** is not zero: `num_ntts << s`, `s ≤ log_d`, does not overflow. -/
-theorem chunk_ne {E : Env} {n N : Nat} (h29 : E.vars 29 = BitVec.ofNat 64 n) (h21 : (E.vars 21).toNat = N)
-    (hn : 0 < n) (hN : N < 64) (h : n * 2 ^ N < 2 ^ 64) : (hoChunkS.eval E).toNat ≠ 0 := by
+/-- **The hand-over's chunk**, `num_ntts << s` for `s ≤ log_d` (`hoShiftS`), does not overflow: it is
+`num_ntts · 2^s` words. -/
+theorem chunk_toNat {E : Env} {n N : Nat} (h29 : E.vars 29 = BitVec.ofNat 64 n) (h21 : (E.vars 21).toNat = N)
+    (hN : N < 64) (h : n * 2 ^ N < 2 ^ 64) :
+    (hoChunkS.eval E).toNat = n * 2 ^ (hoShiftS.eval E).toNat := by
   have hs : (hoShiftS.eval E).toNat ≤ N := h21 ▸ subz_le E (.var 21) hoLogS
   generalize hy : hoShiftS.eval E = y at hs
   have hb : n * 2 ^ y.toNat < 2 ^ 64 :=
@@ -55,12 +57,17 @@ theorem chunk_ne {E : Env} {n N : Nat} (h29 : E.vars 29 = BitVec.ofNat 64 n) (h2
     rw [h29, hy, ofNat_of_toNat (x := y) rfl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     exact shl_nat (by omega) hb
   rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hb]
+
+/-- **The hand-over's chunk** is not zero: `num_ntts << s`, `s ≤ log_d`, does not overflow. -/
+theorem chunk_ne {E : Env} {n N : Nat} (h29 : E.vars 29 = BitVec.ofNat 64 n) (h21 : (E.vars 21).toNat = N)
+    (hn : 0 < n) (hN : N < 64) (h : n * 2 ^ N < 2 ^ 64) : (hoChunkS.eval E).toNat ≠ 0 := by
+  rw [chunk_toNat h29 h21 hN h]
   exact Nat.pos_iff_ne_zero.mp (Nat.mul_pos hn (Nat.two_pow_pos _))
 
-/-- **`(4T).next_power_of_two()`** is not zero for a thread count `T` below `2^60`. -/
-theorem npo4_ne {E : Env} {perf eff : Nat} (h0 : E.load 5 0 8 = BitVec.ofNat 64 perf)
+/-- **`(4T).next_power_of_two()`** as the code computes it (`npo4S`), for a thread count `T` below `2^60`. -/
+theorem npo4_eval {E : Env} {perf eff : Nat} (h0 : E.load 5 0 8 = BitVec.ofNat 64 perf)
     (h8 : E.load 5 8 8 = BitVec.ofNat 64 eff) (h1 : 1 ≤ perf + eff) (hT : perf + eff < 2 ^ 60) :
-    npo4S.eval E ≠ 0#64 := by
+    npo4S.eval E = BitVec.ofNat 64 (4 * (perf + eff)).nextPowerOfTwo := by
   have ht : 4 ≤ (eff + perf) * 2 ^ 2 ∧ (eff + perf) * 2 ^ 2 < 2 ^ 62 := by omega
   generalize htd : (eff + perf) * 2 ^ 2 = t at ht
   have hx : BinOp.apply .shl .W64 (BinOp.apply .add .W64 (E.load 5 8 8) (E.load 5 0 8)) (BitVec.ofNat 64 2) =
@@ -89,10 +96,63 @@ theorem npo4_ne {E : Env} {perf eff : Nat} (h0 : E.load 5 0 8 = BitVec.ofNat 64 
       (BitVec.ofNat 64 (63 - Nat.log2 (t - 1))) = BitVec.ofNat 64 (2 ^ (Nat.log2 (t - 1) + 1) - 1) from
       BitVec.eq_of_toNat_eq (by rw [hs, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]),
     add_nat, Nat.sub_add_cancel (Nat.two_pow_pos _)]
+  have h4 : 4 * (perf + eff) = t := by
+    rw [← htd]
+    simp only [Nat.reducePow]
+    omega
+  rw [h4, ProverAsm.Commit.X64.Keep.npo_log (by omega)]
+
+omit [Kraken.Labels] in
+/-- `(4T).next_power_of_two()` for a thread count `T` below `2^60`: positive and below `2^64`. -/
+theorem npo4_facts {T : Nat} (h1 : 1 ≤ T) (hT : T < 2 ^ 60) :
+    0 < (4 * T).nextPowerOfTwo ∧ (4 * T).nextPowerOfTwo < 2 ^ 64 := by
+  rw [ProverAsm.Commit.X64.Keep.npo_log (by omega)]
+  have hl : Nat.log2 (4 * T - 1) < 62 := (Nat.log2_lt (by omega)).mpr (by omega)
+  exact ⟨Nat.two_pow_pos _, Nat.pow_lt_pow_right (by decide) (by omega)⟩
+
+/-- **`(4T).next_power_of_two()`** is not zero for a thread count `T` below `2^60`. -/
+theorem npo4_ne {E : Env} {perf eff : Nat} (h0 : E.load 5 0 8 = BitVec.ofNat 64 perf)
+    (h8 : E.load 5 8 8 = BitVec.ofNat 64 eff) (h1 : 1 ≤ perf + eff) (hT : perf + eff < 2 ^ 60) :
+    npo4S.eval E ≠ 0#64 := by
+  obtain ⟨hp0, hp64⟩ := npo4_facts h1 hT
+  rw [npo4_eval h0 h8 h1 hT]
   intro h
   have := congrArg BitVec.toNat h
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp] at this
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp64] at this
   simp at this
+  omega
+
+/-- **The hand-over's rows a task, as a log** (`hoShiftS`, `log_d ∸ bsr((4T).next_power_of_two())`): the plan's
+`log_handover_rows` for the thread count `T = perf + eff` below `2^60`. -/
+theorem hoShift_toNat {E : Env} {perf eff N : Nat} (h0 : E.load 5 0 8 = BitVec.ofNat 64 perf)
+    (h8 : E.load 5 8 8 = BitVec.ofNat 64 eff) (h1 : 1 ≤ perf + eff) (hT : perf + eff < 2 ^ 60)
+    (h21 : E.vars 21 = BitVec.ofNat 64 N) (hN : N < 64) :
+    (hoShiftS.eval E).toNat = N - min (Nat.log2 (4 * (perf + eff)).nextPowerOfTwo) N := by
+  obtain ⟨hp0, hp64⟩ := npo4_facts h1 hT
+  generalize hP : (4 * (perf + eff)).nextPowerOfTwo = P at hp0 hp64 ⊢
+  have hnpo : npo4S.eval E = BitVec.ofNat 64 P := hP ▸ npo4_eval h0 h8 h1 hT
+  have hL64 : Nat.log2 P < 64 := (Nat.log2_lt (by omega)).mpr hp64
+  have eL : hoLogS.eval E = BitVec.ofNat 64 (Nat.log2 P) := by
+    show (if CmpOp.apply .eq .W64 (npo4S.eval E) (BitVec.ofNat 64 0) = true then npo4S.eval E
+      else UnOp.apply .bsr .W64 (npo4S.eval E)) = _
+    have hne : ¬ decide (BitVec.ofNat 64 P = BitVec.ofNat 64 0) = true := by
+      intro h
+      have := congrArg BitVec.toNat (of_decide_eq_true h)
+      rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hp64] at this
+      simp at this
+      omega
+    rw [hnpo, cmp_eq, ite_eq_right hne, ProverAsm.Commit.X64.Keep.bsr_nat hp0 hp64]
+  show (if (!CmpOp.apply .ult .W64 (E.vars 21) (hoLogS.eval E)) = true then
+    BinOp.apply .sub .W64 (E.vars 21) (hoLogS.eval E) else BitVec.ofNat 64 0).toNat = _
+  rw [h21, eL, cmp_ult, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+    Nat.mod_eq_of_lt (by omega)]
+  by_cases hlt : N < Nat.log2 P
+  · rw [ite_eq_right (by simp [hlt])]
+    simp only [BitVec.toNat_ofNat, Nat.zero_mod]
+    omega
+  · rw [ite_eq_left (by simp [hlt]), ProverAsm.Commit.X64.Keep.sub_nat (by omega) (by omega), BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (by omega)]
+    omega
 
 end
 
@@ -194,9 +254,9 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
   have callLeaf : ∀ {S : SState} {s1 : MachineState},
       Match E S s1.data → Stop.Ok E k s1 (.call "__tls_get_addr@PLT" 1231) →
       callOk2 (hoσ S) [(.rax, 30)] [] c1160 c1231 7 S limF [] [] = true →
-      S.reg .rdi = some (.label inTaskTlsIndexLabel) → S.reg .rsp = some (.ptr 0 0) →
+      S.reg .rdi = some (.label inTaskTlsIndexLabel) → S.reg .rsp = some (.ptr 0 0) → (hoσ S).tail = hoJobS →
       Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Lands k PM c1231 s ∨ c.Ret1160 k PM s) s1 := by
-    intro S s1 hm hpc hok hrdi hrsp
+    intro S s1 hm hpc hok hrdi hrsp hS
     refine Eventually.mono (Call.tlsLeaf (A := c1160) (B := c1231) (i := 1160) (j := 1231) (g := g1) (st := st)
       (S := S) (σ := hoσ S) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl
       (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) hok rfl hrdi hrsp
@@ -204,6 +264,43 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
     intro g' d glow g30 gσ hdf _
     have glow2 : ∀ j, j < 30 → g' j = g j := fun j hj => (glow j hj).trans (eg j (by omega))
     have g40 : g' 40 = g 40 := (gσ 40 (by decide)).trans (eg 40 (by decide))
+    have g41 : g' 41 = g 41 := (gσ 41 (by decide)).trans (eg 41 (by decide))
+    -- the hand-over's job's words (`hoJobS`)
+    have eσ : hoσ S = (31, regV S .r14) :: hoJobS := by rw [← hS]; rfl
+    have gj : ∀ n, n ≠ 30 → g' n = (sv ((31, regV S .r14) :: hoJobS) n).eval E := fun n hn ↦ by
+      rw [gσ n hn, eσ]
+    have hb40 := hb.g40 (by decide)
+    have hHo : c.HoAt g' := by
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      · rw [gj 140 (by decide)]
+        show E.load 1 0 8 = _
+        rw [Call.win_load hp hA1 hAp rfl (o := 0) (by decide)
+          (by rw [show ProverAsm.Statement.Commit.off c.a.win 0 = c.a.win from BitVec.add_zero _]; exact hwin.1)]
+        exact (ofNat_of_toNat rfl).symm
+      · rw [gj 141 (by decide), gj 146 (by decide)]
+        exact chunk_toNat (n := c.a.numNtts) (N := c.a.N) (by show g1 29 = _; rw [eg 29 (by decide)]; exact ofNat_of_toNat hB.num)
+          (by show (g1 21).toNat = _; rw [eg 21 (by decide)]; exact hB.logd) (by omega) (by omega)
+      · rw [gj 142 (by decide)]
+        show (E.load 1 8 8).toNat = _
+        rw [Call.win_load hp hA1 hAp rfl (o := 8) (by decide) hwin.2.1, BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt hwin.2.1.1]
+      · rw [gj 143 (by decide)]
+        show g1 9 = _
+        rw [eg 9 (by decide)]
+        exact (hA.fixed.regs .r9).trans hp.sink.1
+      · rw [gj 144 (by decide)]
+        show g1 41 = _
+        rw [eg 41 (by decide)]
+        exact hb40.2
+      · rw [gj 145 (by decide)]
+        show (E.load 1 24 8).toNat = _
+        rw [Call.win_load hp hA1 hAp rfl (o := 24) (by decide) hwin.2.2.2.1, BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt hwin.2.2.2.1.1]
+      · rw [gj 146 (by decide)]
+        show (hoShiftS.eval E).toNat = _
+        rw [hoShift_toNat t0 t8 (by omega) (by omega)
+          (by show g1 21 = _; rw [eg 21 (by decide)]; exact ofNat_of_toNat hB.logd) (by omega), ← hTpe]
+        rfl
     exact ⟨by decide, ⟨hdf, by rw [glow2 21 (by decide)]; exact hB.logd, by rw [glow2 29 (by decide)]; exact hB.num⟩,
       fun _ => by rw [glow2 22 (by decide)]; exact hb.g22 (by decide),
       fun _ => by rw [glow2 23 (by decide)]; exact hb.g23 (by decide),
@@ -213,8 +310,10 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
       fun _ => by rw [glow2 27 (by decide)]; exact hb.g27 (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
-      fun _ => by rw [g40]; exact hb.g40 (by decide), fun _ h => absurd h (by decide),
-      fun h => absurd h (by decide), fun h => absurd h (by decide), SegAt.none (by decide), SrcF.none (by decide)⟩
+      fun _ => ⟨by rw [g40]; exact hb40.1, by rw [g41]; exact hb40.2⟩, fun _ h => absurd h (by decide),
+      fun h => absurd h (by decide), fun h => absurd h (by decide),
+      ⟨fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => hHo⟩,
+      SrcF.none (by decide)⟩
   -- the divisions
   obtain ⟨rdx0, rax0, rcx0⟩ := w1160_div
   have hdivl : ∀ {s : MachineState}, Match E w1160.S2 s.data → s.pc = Host.addrOf (k + 1218) →
@@ -247,7 +346,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
         rw [setG_ne (by decide), setG_ne (by decide), setG_eq])) fun s' ⟨hps, hms⟩ => ?_
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, r1219, s1219, -⟩ := tls_regs
     exact walk_then hk w1219 hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1219_0 r1219 s1219, trivial⟩
+      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1219_0 r1219 s1219 hoσ_job.1, trivial⟩
   have hdivq : ∀ {s : MachineState}, Match E w1160.S2 s.data → s.pc = Host.addrOf (k + 1213) →
       Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Lands k PM c1231 s ∨ c.Ret1160 k PM s) s := by
     intro s hm hpc
@@ -271,7 +370,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
         rw [setG_eq])) fun s' ⟨hps, hms⟩ => ?_
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, r1214, s1214⟩ := tls_regs
     exact walk_then hk w1214 hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1214_0 r1214 s1214, trivial⟩
+      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1214_0 r1214 s1214 hoσ_job.2, trivial⟩
   refine At2.walk (cuts := cuts) (jt := jt) hk hA1 w1160_leaves
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨_, hc, _⟩ => (s1569 hc.1).elim, fun s ⟨_, hc, _⟩ => (s1559 hc.1).elim,

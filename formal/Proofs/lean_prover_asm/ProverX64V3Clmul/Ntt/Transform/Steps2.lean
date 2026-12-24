@@ -84,6 +84,76 @@ theorem Call.topo_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64
   rw [hb5]
   exact ⟨fun j hj => by rw [hsame j hj]; exact hw.1 j hj, hagree.trans hw.2⟩
 
+/-- **The stack argument's word at a cut** laid out as `baseT`'s (region `6`, the word above the return address,
+at the frame's `632`): as at the entry, the sink's vtable (`TransformPre`'s `stackArg m 1`). -/
+theorem Call.stk_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAl : BaseLike A)
+    (hro : 0 ∉ A.ro ∧ 3 ∉ A.ro) :
+    (A.envAt k g st.data).load 6 0 8 = c.a.sink.vtable := by
+  let E := A.envAt k g st.data
+  have hAp : Plain A := hAl.plain
+  have hr0 : E.regions[0]? = some (g 17, fsz + 8) := by
+    show (A.regions g)[0]? = _
+    rw [Cut.regions_get, hAl.rs]
+    rfl
+  have hr3 : E.regions[3]? = some (g 8, 32) := by
+    show (A.regions g)[3]? = _
+    rw [Cut.regions_get, hAl.rs]
+    rfl
+  have hr6 : E.regions[6]? = some (g 19, 8) := by
+    show (A.regions g)[6]? = _
+    rw [Cut.regions_get, hAl.rs]
+    rfl
+  have hb0 : E.base 0 = g 17 := Env.base_eq hr0
+  have hb6 : E.base 6 = g 19 := Env.base_eq hr6
+  have hal : E.base 0 + BitVec.ofInt 64 632 = E.base 6 + BitVec.ofInt 64 0 :=
+    hA.m.aliases (.ptr 0 632) 6 0 (by unfold Cut2.S; rw [hAl.aliases, hAl.bounds]; rfl)
+  rw [hb0, hb6, show BitVec.ofInt 64 632 = BitVec.ofNat 64 632 by decide,
+    show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero] at hal
+  have hnw6 : (g 19).toNat + 8 ≤ 2 ^ 64 := hA.wf.noWrap 6 _ _ hr6
+  have hd06 := hA.wf.disjointOf 0 6 _ _ _ _ hro.1 (by decide) hr0 hr6
+  have hd36 := hA.wf.disjointOf 3 6 _ _ _ _ hro.2 (by decide) hr3 hr6
+  have e8 : g 8 = reg c.m0 .r8 := hA.fixed.regs .r8
+  -- the stack argument at the entry: `off (rspOf c.m0) 8` is region `6`'s base
+  have hrsp : ProverAsm.Statement.Commit.off (rspOf c.m0) 8 = g 19 := by
+    rw [← hal, ← hA.fixed.base]
+    simp only [ProverAsm.Statement.Commit.off, fsz, BitVec.add_assoc, ← BitVec.ofNat_add]
+  obtain ⟨ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmap8, -⟩ := hp.args
+  obtain ⟨-, hva⟩ := hp.sink
+  have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
+    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  have hsame : ∀ j < 8, st.data.dmem.get? (g 19 + BitVec.ofNat 64 j) = c.m0.dmem.get? (g 19 + BitVec.ofNat 64 j) := by
+    intro j hj
+    have hq : (g 19 + BitVec.ofNat 64 j).toNat = (g 19).toNat + j := toNat_add_ofNat _ _ (by omega)
+    refine Call.get_entry hA hAp ?_ (fun hx => ?_) ⟨(rspOf c.m0 - BitVec.ofNat 64 fsz, fsz + 16),
+      List.mem_cons_self, ?_⟩ ?_
+    · rw [← h17, hq]
+      simp only [fsz] at hd06 ⊢
+      omega
+    · have hx' := Call.heap_src hx
+      rw [← e8, inRange_iff (hA.wf.noWrap 3 _ _ hr3), hq] at hx'
+      omega
+    · -- the word is the frame region's `632 + j`, wrapping or not
+      rw [← h17, ← hal]
+      unfold InRange
+      rw [BitVec.add_assoc, BitVec.add_comm (g 17), BitVec.add_sub_cancel, ← BitVec.ofNat_add, BitVec.toNat_ofNat,
+        Nat.mod_eq_of_lt (by omega)]
+      simp only [fsz]
+      omega
+    · have := hmap8 j hj
+      rwa [hrsp] at this
+  refine (ProverAsm.Commit.X64.LeafHash.load_of_wordAt (env := E) (r := 6) (off := 0) (v := c.a.sink.vtable.toNat)
+    (by decide) ?_).trans (ofNat_of_toNat rfl).symm
+  show WordAt st.data.dmem _ _ _
+  rw [hb6, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+  refine ⟨fun j hj => by rw [hsame j hj, ← hrsp]; exact hmap8 j hj, ?_⟩
+  rw [← hva]
+  show wordOf st.data.dmem (g 19) 8 = wordOf c.m0.dmem (ProverAsm.Statement.Commit.off (rspOf c.m0) 8) 8
+  rw [hrsp]
+  unfold wordOf
+  congr 1
+  exact List.map_congr_left fun j hj => by rw [hsame j (List.mem_range.mp hj)]
+
 /-- The thread count is below `2^60`: the pool's workers' array, `24` bytes a worker, does not wrap around. -/
 theorem Pre.T_lt (hp : Pre c) : c.T < 2 ^ 60 := by
   have hnw := hp.pre.2.2.2.1.2.1.pool.2.2.2.2.2.2.2.2.2.2.1
@@ -620,7 +690,8 @@ theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
 /-- The base part at a cut past `c427`, from one at a cut past `c180` whose ghosts below `30` are the same:
 the plan's numbers carry over, and `j`'s tags and defer flag are given; at `c430` only the tag `1`. -/
 theorem baseF_carry {i j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hi : 180 ≤ i)
-    (hj926 : j ≠ 926) (hj157 : j ≠ 157) (hjS : j ≠ 439) (hjG : j ∉ segCuts) (h : BaseAt c i g d) (he : ∀ n, n < 30 → g' n = g n)
+    (hj926 : j ≠ 926) (hj157 : j ≠ 157) (hjS : j ≠ 439) (hjG : j ∉ segAtCuts) (h : BaseAt c i g d)
+    (he : ∀ n, n < 30 → g' n = g n)
     (hdf : d'.df = false)
     (t32 : (j = 430 ∨ j = 439) → g' 32 = 1#64 ∧ c.plan.readsLanes = false)
     (t32s : (j = 430 ∨ j = 439) → g' 32 = 3#64 → (g' 2).toNat < (g' 25).toNat)
@@ -628,7 +699,8 @@ theorem baseF_carry {i j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} 
     (t820 : j = 820 → (g' 33 = 0#64 ∧ c.a.start < c.plan.deepStart) ∨
       (g' 33 = 1#64 ∧ ¬ c.a.start < c.plan.deepStart))
     (t842 : j = 842 → g' 34 = 0#64)
-    (g40 : 842 < j → (g' 40).toNat % 256 = if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then 1 else 0)
+    (g40 : 842 < j → (g' 40).toNat % 256 =
+      (if 0 < c.plan.deepStart ∧ c.plan.deepStart < c.a.N then 1 else 0) ∧ g' 41 = c.a.sink.vtable)
     (hrl : 427 < j) : baseF c j g' d' := by
   refine ⟨hj926, ⟨⟨hdf, ?_, ?_⟩, fun _ => ?_, fun _ => ?_, fun h' => absurd h' hj157, fun _ => ?_, fun _ => ?_,
     fun _ => ?_, fun h' => .inr (t32 h'), t32s, fun h' => absurd h' hjS, t816, t820, t842, g40,
@@ -644,7 +716,7 @@ theorem baseF_carry {i j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} 
   · rcases h' with ⟨hj, h3⟩ | ⟨hj, -⟩
     · rw [(t32 hj).1] at h3
       exact absurd h3 (by decide)
-    · exact absurd (hj ▸ (by decide : 461 ∈ segCuts)) hjG
+    · exact absurd (hj ▸ (by decide : 461 ∈ segAtCuts)) hjG
 
 /-- `gOf σ` for `σ` naming ghosts from `30` on keeps those below `30`. -/
 theorem gOf_lt30 {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (30 ≤ q.1)) = true) (env : Env) :

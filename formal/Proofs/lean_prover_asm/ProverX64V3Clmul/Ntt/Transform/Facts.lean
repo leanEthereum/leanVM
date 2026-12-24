@@ -164,6 +164,12 @@ theorem args : ∃ ev tb, NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
   exact ⟨ev, tb, hntt, hrdx, hwin, hrcx, hs1, hsN, hN63, hr8, h0, h8, h16, h24, hlen, hnl0, hnlN, hmap8, hmapres,
     hR, hSA⟩
 
+/-- **The sink's words at the entry**: its environment in R9, its vtable the stack argument. -/
+theorem sink : reg c.m0 .r9 = c.a.sink.data ∧ stackArg c.m0 1 = c.a.sink.vtable.toNat := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h9, -, -,
+    hva, -⟩ := h.pre
+  exact ⟨h9, hva⟩
+
 end Pre
 
 end

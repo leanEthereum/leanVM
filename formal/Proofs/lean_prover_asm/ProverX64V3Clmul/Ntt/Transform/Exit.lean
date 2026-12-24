@@ -189,7 +189,7 @@ theorem Call.ret_leaf (hp : Pre c) {A : Cut2} {g : Nat → BitVec 64} {st s : Ma
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add, hm.mem 4 _ 48 hb4 (40 + 0) (by omega)]
     unfold memByte
     rw [w40]
-    exact congrArg some (byteOf_trunc_flag (flag_fuses (hB.g40 hi)))
+    exact congrArg some (byteOf_trunc_flag (flag_fuses (hB.g40 hi).1))
 
 /-- **`c1160`'s return**: its branch is the deferred deep pass (`0 < deep_start < log_d`). -/
 theorem Call.ret1160 (hp : Pre c) (hX : PMExit c PM) {s : MachineState} (h : c.Ret1160 k PM s) : c.Ret s := by

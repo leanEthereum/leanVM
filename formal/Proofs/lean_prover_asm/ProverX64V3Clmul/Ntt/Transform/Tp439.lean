@@ -143,7 +143,8 @@ theorem Call.s439 (hk : Placed code k) (hp : Pre c) (hL : PMLoop c PM) :
     (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl
     (fun q hq => c461_bounds (by rw [gOf_low rfl E (by decide : 17 < 20)]; exact h16) q hq)
     (baseF_seg (by decide) (by decide) hb (gOf_lt30 rfl E) (hm.df.trans hb.b0.df)
-      ⟨fun _ => ⟨?_, ?_, e81, ?_⟩, fun h => absurd h (by decide), fun h => absurd h (by decide)⟩ ?_)
+      ⟨fun _ => ⟨?_, ?_, e81, ?_⟩, fun h => absurd h (by decide), fun h => absurd h (by decide),
+        fun h => absurd h (by decide)⟩ ?_)
     (fun hl hs hk => hL.e439 g _ st.data s.data hl (by rw [e80]; exact e2) hs hk hA.p.2)
   · -- the layer `start`, one the loop reaches
     rw [e80, e2]
@@ -170,7 +171,7 @@ theorem Call.s457 (hk : Placed code k) (hp : Pre c) (hL : PMLoop c PM) {g : Nat 
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Lands k PM c816 s ∨
       ∃ g', c.AtF k PM c461 g' s ∧ (g 80).toNat < (g' 80).toNat) st := by
   have hb := hA.p.1.2
-  obtain ⟨hmem, h81⟩ := hb.seg.2.2 rfl
+  obtain ⟨hmem, h81⟩ := hb.seg.2.2.1 rfl
   obtain ⟨hsL, hG1, hLG⟩ := Plan.gatheredFrom_cover c.plan (Plan.one_le_fit _ _)
     (c.plan.deepStart - c.plan.start) c.plan.start (Nat.le_refl _) _ hmem
   simp only at hsL hG1 hLG
@@ -215,7 +216,7 @@ theorem Call.s457 (hk : Placed code k) (hp : Pre c) (hL : PMLoop c PM) {g : Nat 
       (fun q hq => c461_bounds (by rw [gOf_low rfl E (by decide : 17 < 20)]; exact h16) q hq)
       (baseF_seg (by decide) (by decide) hb (gOf_lt30 rfl E) (hm.df.trans hb.b0.df)
         ⟨fun _ => ⟨?_, by rw [e80]; exact h0, by rw [e81]; exact h81, ?_⟩, fun h => absurd h (by decide),
-          fun h => absurd h (by decide)⟩ ?_)
+          fun h => absurd h (by decide), fun h => absurd h (by decide)⟩ ?_)
       (fun hl hs hk => hL.e457 g _ st.data s.data hl e80 hs hk hA.p.2), by rw [e80]; omega⟩))
     · -- the next pass's layer, one the loop reaches
       rw [e80]

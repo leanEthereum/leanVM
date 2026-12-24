@@ -393,6 +393,11 @@ theorem rbp_842 : regV w842.S0 .rbp = rbpS ∧ regV w1010a.S0 .rbp = rbpS ∧ re
     regV w1010b.S0 .rbp = rbpS ∧ regV w975b.S0 .rbp = rbpS := by
   decide +kernel
 
+/-- R13 on `c842`'s edges out: the stack argument's word (`σ926`'s ghost `41`, the sink's vtable). -/
+theorem r13_842 : regV w842.S0 .r13 = .load 6 0 8 ∧ regV w1010a.S0 .r13 = .load 6 0 8 ∧
+    regV w975a.S0 .r13 = .load 6 0 8 ∧ regV w1010b.S0 .r13 = .load 6 0 8 ∧ regV w975b.S0 .r13 = .load 6 0 8 := by
+  decide +kernel
+
 /-! ## The returns' result words -/
 
 /-- **The result's words a return writes** (region `4`): `log_d` (ghost `21`), `num_ntts` (`29`), `start`
@@ -442,6 +447,15 @@ def hoShiftS : Sym := .ite (.not (.cmp .ult .W64 (.var 21) hoLogS)) (.bin .sub .
 
 /-- The hand-over's chunk, `num_ntts << hoShiftS` words. -/
 def hoChunkS : Sym := .bin .shl .W64 (.var 29) hoShiftS
+
+/-- The hand-over's job's values at `__tls_get_addr`'s call into `c1231` (`hoσ`'s ghosts `140` to `146`): the
+window's header's words `0`, `8` and `24` (region `1`), the chunk, the sink's words (ghosts `9`, `41`), the shift. -/
+def hoJobS : List (Nat × Sym) :=
+  [(140, .load 1 0 8), (141, hoChunkS), (142, .load 1 8 8), (143, .var 9), (144, .var 41), (145, .load 1 24 8),
+    (146, hoShiftS)]
+
+theorem hoσ_job : (hoσ w1219.S0).tail = hoJobS ∧ (hoσ w1214.S0).tail = hoJobS := by
+  decide +kernel
 
 /-- `w1160`'s leaves: the panics at 1569 (`npo4S` zero, as `next_power_of_two` overflows) and 1559 (the chunk
 zero, `chunks_exact_mut`'s assert), the divisions of the window's length by the chunk (1218 `divl %ecx` when both
