@@ -28,7 +28,7 @@ theorem eq_base_add (b a : BitVec 64) : a = b + BitVec.ofNat 64 (a - b).toNat :=
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega
 
 /-- **The scratches kept**: memory kept but on `R`, which misses every cell. -/
-theorem tls_keep {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+theorem tls_keep [Kraken.Labels] {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {lines : Nat → BitVec 64 × Nat} {d d' : DataMem} {R : BitVec 64 → Prop}
     (h : TlsScratch σ T tbs off lines d) (hs : SameOutside d d' R) (hk : Kept d d')
     (hR : ∀ i < T, ∀ a, InRange (scratchCell (tbs i) off) scratchCellBytes a → ¬R a)

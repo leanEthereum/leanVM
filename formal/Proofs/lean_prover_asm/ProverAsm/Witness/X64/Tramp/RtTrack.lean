@@ -63,7 +63,6 @@ theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
   ⟨(p - a).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm,
     BitVec.sub_add_cancel]⟩
 
-omit [Kraken.Labels] in
 /-- A byte of a worker's `SCRATCH` cell is neither the runtime's at the entry nor unmapped then. -/
 theorem cell_off (htls0 : TlsScratch σ0 T tbs off lines m0.dmem) {i : Nat} (hi : i < T)
     {p : BitVec 64} (hp : InRange (scratchCell (tbs i) off) scratchCellBytes p) :

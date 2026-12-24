@@ -481,7 +481,9 @@ theorem tlsScratchB : TlsScratch σB 1 scr.tbs scr.off scr.lines dmB := by
   intro i hi
   obtain rfl : i = 0 := by omega
   exact ⟨scratchAtB, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun _ hp ↦ ⟨fun h ↦ h, ProverAsm.Witness.Commit.gotApart_cell gotAddr_B (c := sc) (by decide)
+      (by decide) (.inl (by decide)) (by rwa [show scratchCell (scr.tbs 0) scr.off = sc by decide] at hp),
+      fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, the scratches'
 block `0x37000` plus its `@DTPOFF` `-0x31000`. -/
