@@ -101,6 +101,7 @@ structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 
   steps : c.j.Steps
   composes : c.j.Composes c.J c.H ∧ ∀ p, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) p → ¬ c.j.Fresh p
   fits : TransformFits S Ss
+  hSs : c.Ss = Ss
 
 /-- **`transform` meets its contract**, under `__tls_get_addr`'s (`TlsGetAddrSpec`, with `Sr` bytes of stack within
 `transform`'s below its frame) and `replicate`'s (`ReplicateFnSpec`), given for each call of the contract, with the
@@ -113,7 +114,7 @@ theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat
   intro σ T pool wp sc a j J H htb hoff hsink hsteps hcomp hwF hfits m hpre
   let c : Call := ⟨rt, Host.exe, S, Ss, σ, T, pool, wp, cell, sc, a, j, J, H, m⟩
   have hp : Pre c := ⟨hpre, show fsz ≤ S by unfold TransformFits at hfits; simp only [fsz]; omega⟩
-  have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps, ⟨hcomp, hwF⟩, hfits⟩
+  have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps, ⟨hcomp, hwF⟩, hfits, rfl⟩
   have hlab : Kraken.label! transformLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
   exact Call.run hk hp pm_ok pm_exit pm_tls pm_loop (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega)

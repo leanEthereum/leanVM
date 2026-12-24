@@ -78,9 +78,11 @@ variable [Host] {rt : Runtime} {T : Nat} {cell : BitVec 64} {tbs : Nat → BitVe
 
 /-- **`drain`'s contract for a linearizable job's site**, from the pool's for linearizable jobs: for a job that
 meets the trampoline's contract with `Sd` bytes of stack (`JobSpecInLive` at `LiveInHeap`) and the linearizable
-side conditions, whose claims write, outside the output's bytes `Bf`, nothing (no footprint, no thread-local
-memory, no block the renaming moves, no pointer word it renames), `drain` from the counter at `0` meets `DispPost`
-with `JobValLin`. -/
+side conditions, whose claims write, outside the output's bytes `Bf` and the memory the runtime could change at
+the call (none of the runtime's, no scratch line), nothing (no footprint, no thread-local memory, no block the
+renaming moves, no pointer word it renames), `drain` from the counter at `0` meets `DispPost` with `JobValLin`. A
+block a claim allocates may lie at a scratch line's address (a line freed and handed out again): it need not be
+among `Bf`. -/
 theorem kit_drain_lin {Sd : Nat} {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} {Loc : Type}
     {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Pre : DataMem → Prop}
     (hd : DrainSpecLinearizable rt Sd cell off) (hu : UpToBlocks eff Same B P)
@@ -89,7 +91,8 @@ theorem kit_drain_lin {Sd : Nat} {L : DataMem → List (BitVec 64 × Nat)} {O : 
     (hrs : ReadySteps Pre Inv l0 Ready steps job.tasks) (his : InvSame Same Inv) (hrsm : ReadySame Same Ready)
     (hff : FreeFrame eff Inv Ready Free) (hL : ∀ d, AlignedWords (L d)) (hO : AlignedWords O)
     (hlin : Linearizable Pre Same steps l0 eff T)
-    (hBf : ∀ q, ¬ Bf q → (∀ c, ¬ W c q) ∧ ¬ Free q ∧ (∀ d, ¬ B d q) ∧ ¬ P q) :
+    (hBf : ∀ q, ¬ Bf q → ¬ σ.own q → (∀ i < T, ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) →
+      (∀ c, ¬ W c q) ∧ ¬ Free q ∧ (∀ d, ¬ B d q) ∧ ¬ P q) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre Sd T job cell 0 w0 m ∧
         DrainInLin rt Sd T tbs off job cell L O steps l0 Same Pre Inv J Ready Free H Fresh Bf σ lines m)
@@ -102,7 +105,8 @@ theorem kit_drain_lin {Sd : Nat} {L : DataMem → List (BitVec 64 × Nat)} {O : 
   rintro ⟨hpc, hsp, ⟨cs, π, d, σ', lines', ht, hp, hs, hso, hst, hjh, hnl, -⟩, hsv, hdf⟩
   refine ⟨hpc, hsp, hsv, hdf, σ', lines', hst, fun q hq ↦ ?_,
     ⟨cs, π, d, ht, hp, hs, fun q hb hF hR ↦ hso q ?_⟩, hjh, hnl⟩
-  · obtain ⟨hW, hF, hB, hP'⟩ := hBf q fun h ↦ hq (.inr (.inr (.inl h)))
+  · obtain ⟨hW, hF, hB, hP'⟩ := hBf q (fun h ↦ hq (.inr (.inr (.inl h)))) (fun h ↦ hq (.inr (.inr (.inr (.inl h)))))
+      fun i hi h ↦ hq (.inr (.inr (.inr (.inr (.inr ⟨i, hi, h⟩)))))
     rw [hso q fun h ↦ ?_, hu.agree _ _ hs q (hB _) (hB _) hP']
     · exact ProverX64V3Clmul.Runtime.runClaims_get?_of (W := fun c p ↦ W c p ∨ ∃ d, B d p)
         (fun c d p hp ↦ hcf.1 c d p fun h ↦ hp (h.imp_right fun h ↦ ⟨_, h⟩))

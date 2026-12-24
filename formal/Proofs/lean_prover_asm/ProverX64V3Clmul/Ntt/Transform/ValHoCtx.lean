@@ -112,8 +112,8 @@ structure Call.SlotR4 (c : Call) : Prop where
   scratch : ScratchPre c.T c.sc [(c.slotA, 8)]
   shared : ∀ q, DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q → ¬ InRange c.slotA 8 q
 
-/-- **The slot's bytes are safe** (`Call.ArgSafe`) under rev 4's facts: mapped by `TransformPre`'s `VtableSlotAt`,
-the rest by `Call.SlotR4`. -/
+/-- **The slot's bytes are safe** (`Call.ArgSafe`), CONDITIONAL on rev 4's facts (`Call.SlotR4`): mapped by
+`TransformPre`'s `VtableSlotAt`, the rest by `Call.SlotR4`. -/
 theorem Call.SlotR4.argSafe (h : Pre c) (hs : c.SlotR4) {q : BitVec 64} (hq : InRange c.slotA 8 q) :
     c.ArgSafe q := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
@@ -134,10 +134,9 @@ theorem Call.SlotR4.argSafe (h : Pre c) (hs : c.SlotR4) {q : BitVec 64} (hq : In
     unfold InRange
     simp
 
-/-- **Conditional negative test** of rev 4: a state of the OLD text (`Pre c`) whose slot's first byte is `IN_TASK`
-has a slot that is not safe, and rev 4's facts exclude it. CONDITIONAL until `Pre c` and the overlap are jointly
-witnessed: no clause of the old text relates the slot to `IN_TASK`; `IN_TASK`'s byte is `0` (`InlineDispatchPre`)
-and the slot's word holds the sink's entry, so a joint witness needs an entry whose low byte is `0`. -/
+/-- **Conditional negative test** of rev 4: if the slot's first byte is `IN_TASK`, the slot is not safe and rev 4's
+facts (`Call.SlotR4`) are false. It does not show that the old text admits that overlap: the proof does not use
+`Pre c`, and no state with `Pre c` and the overlap is constructed (no countermodel). -/
 theorem Call.slot_inTask_not_argSafe (_h : Pre c) (hov : c.slotA = c.itA) : ¬ c.ArgSafe c.slotA ∧ ¬ c.SlotR4 := by
   refine ⟨fun hs ↦ hs.it hov, fun hs ↦ ?_⟩
   have hr := (hs.regions.1 _ List.mem_cons_self).1
