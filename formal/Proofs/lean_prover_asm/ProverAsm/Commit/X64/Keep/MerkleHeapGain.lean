@@ -100,7 +100,8 @@ theorem merkleHeapGain_ret {T : Nat} {lines : Nat → BitVec 64 × Nat}
   obtain ⟨σ, fl, -, -, hfresh, hsome, hH⟩ := merkleHeap_ret hret
   intro b hb
   rw [hH, List.mem_singleton] at hb
-  subst hb
+  -- keep `fl` (a `subst` would eliminate it for `b`)
+  rw [hb]
   rcases hfo : flagsOf (reg m0 .rdi) m0.dmem with _ | f
   · -- (2) the fresh allocation: not live at the entry
     exact .inr (.inl (hfresh hfo).2.2)
