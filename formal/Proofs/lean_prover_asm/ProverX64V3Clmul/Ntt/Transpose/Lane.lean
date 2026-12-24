@@ -307,7 +307,7 @@ theorem enter192 (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
   have h0 := hx.tlsT
   have e55 : (gOf σ192 (A.envAt k g st.data)) 55 = l.1 := by rw [e55', e47, e54]; simp
   have hcpos := hx.chunk_pos
-  obtain ⟨_, -, hF1, -, hF1'⟩ := hIn
+  obtain ⟨_, -, hF1, -, hF1', -⟩ := hIn
   have hl1 : 1 ≤ l.2 := by have := hF1.2.2.2.1.2; omega
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF1.2.2.2.2.2.2.1
   have hmapL : Mapped st'.data.dmem l.1 (lineBytes * l.2) := hF1.2.2.2.2.2.2.2.1
