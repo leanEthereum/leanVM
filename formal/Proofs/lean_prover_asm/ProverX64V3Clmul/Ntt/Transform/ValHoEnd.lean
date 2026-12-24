@@ -284,6 +284,37 @@ theorem Call.ho_hout_of {k Sd : Nat} {x : HoLinW} (hS : fsz + 8 ≤ c.S) (hx : c
   obtain ⟨m, m', -, -, hE⟩ := hD.eff
   exact c.ho_fact1417 hA.p hD.df ⟨bs, σ', lines', hDn, hHp, hBl, hfin pool f z hT _ hwd, wordAt_one_of_get hE.it⟩
 
+
+/-- **The hand-over's segment** with its head (`Call.ho_hin`) and its end (`Call.ho_hout_of`) discharged:
+`Call.seg_hoK`'s named hypotheses, the sink's calls composing (`hcomp`), and the end's `hDone` and `hfin`. -/
+theorem Call.seg_hoE {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
+    {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
+    (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
+    (hho : HandOverSpec c.rt Sd c.Ss c.cell c.sc.tbs c.sc.off) (hw : FutexWakeSpec Sw)
+    (hSd : Sd + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) (hSs : c.Ss + 32 ≤ Sd)
+    (hslot : ∀ p, InRange c.slotA 8 p → ¬ c.J p) (hs4 : c.SlotR4)
+    {x : HoLinW} (hx : c.HoLinOk x) (hg : c.HoGuard)
+    (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p) (hF : c.FreshOff)
+    (hJA : ∀ q, c.J q → ¬ InRange (off (rspOf c.m0) 8) 8 q ∧ ¬ InRange (reg c.m0 .rdx) 33 q ∧
+      ¬ InRange (reg c.m0 .rsi) 48 q)
+    (hFA : ∀ q, c.ArgR q → (c.m0.dmem.get? q).isSome → ¬ c.j.Fresh q)
+    (hHead : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHead Sd st.data)
+    (hSR : ∀ g st w0 st', At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
+      AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
+      StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
+        c.hoArgs.Jc c.hoReady c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data)
+    (hcomp : c.j.Composes c.J c.H)
+    (hfin : ∀ pool f z, pool.threads = c.T → ∀ d, c.WinAt (c.s4 pool f z) d → c.WinAt c.final d)
+    (hDone : ∀ w0 σc lines σ' lines' (d0 : MachineData) (st : MachineState), c.HoHd (c.kctx w0) σc lines d0 →
+      AtDoneK hoK k (c.kctx w0) σc lines (c.hoBfD d0) c.hoValK d0 σ' lines' st →
+      ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
+        Blocks c.a.firstRow c.a.windowRows c.kL bs) :
+    SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
+  have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
+  exact c.seg_hoK hk h hc hdl hho hw hSd hSw hSs hslot hs4 hx hg hFrs hF hJA hFA hHead hSR
+    (c.ho_hout_of hS hx (c.ho_rsJ h hslot) hFrs (c.ho_seq h hcomp fun p hp ↦ hFrs p ⟨_, Call.win_rs, hp⟩) hfin
+      hHead hDone)
+
 end
 
 end ProverX64V3Clmul.Ntt.Transform
