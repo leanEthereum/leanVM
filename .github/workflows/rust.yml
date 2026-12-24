@@ -59,9 +59,6 @@ jobs:
     needs: guest-artifact
     if: github.ref == 'refs/heads/main' && github.repository == 'leanEthereum/leanVM'
     runs-on: ubuntu-latest
-    # One at a time: the first creates the release, and two pushes can publish the same guest.
-    concurrency:
-      group: publish-guest
     permissions:
       contents: write
     steps:
@@ -76,10 +73,15 @@ jobs:
         run: |
           file=guests/lean_ethereum-$(sed -n 's/^guest //p' guests/lean_ethereum.digest).compiled
           mv guests/lean_ethereum.compiled "$file"
-          gh release view guest-artifacts > /dev/null ||
-            gh release create guest-artifacts --prerelease --latest=false --title "Compiled guests" \
-              --notes "The aggregation guest compiled by Lean, by digest: a build of leanVM downloads the one its tree names."
-          GITHUB_REF_NAME=guest-artifacts sh .github/scripts/attach-release-assets.sh "$file"
+          # Again after a failure: another push's run can create the release or attach the same guest first.
+          publish() {
+            gh release view guest-artifacts > /dev/null ||
+              gh release create guest-artifacts --prerelease --latest=false --title "Compiled guests" \
+                --notes "The aggregation guest compiled by Lean, by digest: a build of leanVM downloads the one its tree names." ||
+              return
+            GITHUB_REF_NAME=guest-artifacts sh .github/scripts/attach-release-assets.sh "$file"
+          }
+          publish || { sleep 10; publish; }
 
   # The runner has no Lean. Only main's guest is published: any other build finds the file in `guests/`.
   no-lean:

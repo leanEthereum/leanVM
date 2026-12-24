@@ -123,8 +123,8 @@ jobs:
           mkdir -p ab/head ab/base
           build head
           git checkout --quiet --detach HEAD^1
-          # The base embeds the guest of its own digest, main's, which its build finds in `guests/` or downloads.
-          unset LEANVM_GUEST_ARTIFACT
+          # The base is built with the pull request's guest and its digest: neither benchmark loads the guest.
+          git checkout --quiet "$GITHUB_SHA" -- guests
           if has; then
             build base
             echo "compare=true" >> "$GITHUB_OUTPUT"
@@ -132,7 +132,7 @@ jobs:
             echo "::notice::The base has no $BENCHMARK benchmark, so there is nothing to compare."
             echo "compare=false" >> "$GITHUB_OUTPUT"
           fi
-          git checkout --quiet --detach "$GITHUB_SHA"
+          git checkout --quiet --force --detach "$GITHUB_SHA"
       - name: Run in turns
         if: steps.build.outputs.compare == 'true'
         env:

@@ -46,11 +46,11 @@ fn main() {
     let digest = root.join("guests/lean_ethereum.digest");
     println!("cargo:rerun-if-env-changed=LEANVM_GUEST_ARTIFACT");
     println!("cargo:rerun-if-changed={}", digest.display());
-    let (artifact, guest) = match std::env::var_os("LEANVM_GUEST_ARTIFACT") {
+    // The compiled guest's own file is no input: whatever has the digest's hash holds the same bytes.
+    let guest = match std::env::var_os("LEANVM_GUEST_ARTIFACT") {
         Some(path) => named_artifact(path.into(), &digest),
         None => tree_artifact(&root, &digest, started),
     };
-    println!("cargo:rerun-if-changed={}", artifact.display());
     let embedded = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("lean_ethereum.compiled");
     std::fs::write(&embedded, guest).unwrap_or_else(|e| panic!("{}: {e}", embedded.display()));
     println!("cargo:rustc-env=LEANVM_GUEST_ARTIFACT_PATH={}", embedded.display());
@@ -66,8 +66,8 @@ fn pin<'a>(pins: &'a str, name: &str) -> Option<&'a str> {
     pins.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(' '))
 }
 
-/// The file `LEANVM_GUEST_ARTIFACT` names and its bytes, once they have the hash committed in `digest`.
-fn named_artifact(path: PathBuf, digest: &Path) -> (PathBuf, Vec<u8>) {
+/// The bytes of the file `LEANVM_GUEST_ARTIFACT` names, once they have the hash committed in `digest`.
+fn named_artifact(path: PathBuf, digest: &Path) -> Vec<u8> {
     let shown = path.display();
     assert!(
         path.is_absolute(),
@@ -79,11 +79,11 @@ fn named_artifact(path: PathBuf, digest: &Path) -> (PathBuf, Vec<u8>) {
         "LEANVM_GUEST_ARTIFACT: {shown} is not the guest pinned by guests/lean_ethereum.digest; after a change to the \
          guest, its compiler or its placeholders, run `{GUEST_ARTIFACT} --digest`, which writes both"
     );
-    (path, bytes)
+    bytes
 }
 
-/// Leaves in `guests/` the compiled guest of this tree, and gives its path and its bytes.
-fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> (PathBuf, Vec<u8>) {
+/// Leaves in `guests/` the compiled guest of this tree, and gives its bytes.
+fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> Vec<u8> {
     let path = root.join("guests/lean_ethereum.compiled");
     let pins = read_pins(digest);
     let has_lean_tree = root.join(GUEST_ARTIFACT).exists();
@@ -96,10 +96,11 @@ fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> (PathBuf, V
     };
     let failure = match pin(&pins, "guest") {
         Some(guest) if !edited => match fetch_artifact(&path, guest) {
-            Ok(bytes) => return (path, bytes),
+            Ok(bytes) => return bytes,
             Err(e) => e,
         },
-        _ => "its Lean sources changed (guests/lean_ethereum.digest pins others)".into(),
+        Some(_) => "its Lean sources changed (guests/lean_ethereum.digest pins others)".into(),
+        None => "guests/lean_ethereum.digest names no guest".into(),
     };
     let Some(bin) = lean_bin().filter(|_| has_lean_tree) else {
         panic!(
@@ -122,12 +123,9 @@ fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> (PathBuf, V
     if written != pins {
         println!("cargo:warning=the compiled guest or its Lean sources changed: commit guests/lean_ethereum.digest");
     }
-    for file in [&path, digest] {
-        date_before(file, started);
-    }
+    date_before(digest, started);
     let bytes = pin(&written, "guest").and_then(|guest| pinned_bytes(&path, guest));
-    let bytes = bytes.unwrap_or_else(|| panic!("{} changed since {GUEST_ARTIFACT} wrote it", path.display()));
-    (path, bytes)
+    bytes.unwrap_or_else(|| panic!("{} changed since {GUEST_ARTIFACT} wrote it", path.display()))
 }
 
 /// Dates `file` before `time`, the start of this run, if it was written since: cargo runs this script again when a file
@@ -135,7 +133,7 @@ fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> (PathBuf, V
 fn date_before(file: &Path, time: SystemTime) {
     let _ = std::fs::File::options().append(true).open(file).and_then(|f| {
         if f.metadata()?.modified()? >= time {
-            f.set_modified(time - Duration::from_secs(60))?;
+            f.set_modified(time - Duration::from_secs(1))?;
         }
         Ok(())
     });
@@ -180,8 +178,7 @@ fn pinned_bytes(path: &Path, digest: &str) -> Option<Vec<u8>> {
 }
 
 /// Downloads the published guest of digest `digest` to `path`, unless it is there, and gives its bytes. They are checked
-/// before the file takes its name, so a build beside this one reads a whole file. The file keeps the date it was
-/// published at (`-R`), older than this run, or the next build would run this script again.
+/// before the file takes its name, so a build beside this one reads a whole file.
 fn fetch_artifact(path: &Path, digest: &str) -> Result<Vec<u8>, String> {
     if let Some(bytes) = pinned_bytes(path, digest) {
         return Ok(bytes);
@@ -191,7 +188,7 @@ fn fetch_artifact(path: &Path, digest: &str) -> Result<Vec<u8>, String> {
     let download = path.with_extension(format!("compiled.{}", std::process::id()));
     let curl = Command::new("curl")
         .args([
-            "-fsSLR",
+            "-fsSL",
             "--retry",
             "3",
             "--connect-timeout",
