@@ -513,8 +513,8 @@ theorem Call.ho_done (hS : fsz + 8 ≤ c.S) (hF : c.FreshOff)
 
 
 /-- **The hand-over's segment with its end's sink part discharged** (`Call.seg_hoE` with `hDone` from
-`Call.ho_done`, `hfin` from `Call.ho_fin`). Remaining: `Call.seg_hoK`'s named hypotheses, `hcomp`, `hst`
-(`SinkJob.Steps`), `hOld` (`HoHeapOld`, `drain`'s path). -/
+`Call.ho_done`, `hfin` from `Call.ho_fin`, `hcomp` and `hst` from the call's sink facts `Call.Of`). Remaining:
+`Call.seg_hoK`'s named hypotheses and `hOld` (`HoHeapOld`, `drain`'s path). -/
 theorem Call.seg_hoD {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k) (h : Pre c) {rt : Runtime}
     {S Ss : Nat} {cell tb : BitVec 64} {o : Nat} (hc : c.Of rt S Ss cell tb o)
     (hdl : DrainSpecLinearizable c.rt Sd c.cell c.sc.off)
@@ -531,12 +531,13 @@ theorem Call.seg_hoD {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
       AtDrain hoK k (c.kctx w0) c.hoN Sd st.data st' →
       StepsRealized c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.j.Inv
         c.hoArgs.Jc c.hoReady c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data)
-    (hcomp : c.j.Composes c.J c.H) (hst : c.j.Steps)
     (hOld : ∀ σc lines σ' lines' (m m' : MachineData), JobValLin c.T c.hoN c.hoEff c.j.Same
       (fun _ q ↦ hoK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.cellsF c.sc.tbs
       c.sc.off c.H σc lines σ' lines' m m' → HeapOld c.H σc c.T lines lines' m m') :
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
   have hS : fsz + 8 ≤ c.S := by unfold drainFrame at hSd; omega
+  have hcomp : c.j.Composes c.J c.H := hc.composes.1
+  have hst : c.j.Steps := hc.steps
   exact c.seg_hoE hk h hc hdl hho hw hSd hSw hSs hslot hs4 hx hg hFrs hF hJA hFA hHead hSR hcomp (fun hnf ↦ c.ho_fin h hnf)
     (c.ho_done hS hF hx hcomp hst hFrs hOld)
 
