@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValKit
+public import ProverX64V3Clmul.Ntt.Transform.ValPre
 
 /-!
 # The kit's calls' contracts for a linearizable job
@@ -154,6 +155,68 @@ theorem kit_tramp_lin {Si : Nat}
   · rintro (h | ⟨h, -⟩)
     · exact hstk q h hb
     · exact hR h
+
+end
+
+
+section
+variable [Host] {K : DispSite} {k : Nat} {c : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat}
+  {d0 : MachineData} {n Sd : Nat} {st : MachineState} {job : Job} {cell : BitVec 64}
+  {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} {Loc : Type}
+  {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Same : DataMem → DataMem → Prop}
+  {Pre Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
+  {Free Fresh Bf : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+
+/-- **`drain`'s precondition beyond `DrainPre` at its entry for a linearizable job** (`DrainInLin`), from the
+head's facts (`HeadInv`): for a job whose `Pre`, invariant, readiness and heap (in place, its blocks off the call's
+stack) hold in every memory that keeps the head's bytes off the call's stack and the shared bytes and the frame's
+bytes the dispatch does not write (the publication keeps them); whose bytes `J` are off the call's stack, the shared
+bytes and the runtime's state; the workers' `SCRATCH` cells and the output's bytes off the call's stack and the shared
+bytes; the trampoline's code realizing the claims' steps at `drain`'s entry (`hSR`); and the memory the runtime
+could hand out at the head among `Fresh`. `drainIn_of_head` is the race-free job's, without a heap. -/
+theorem drainInLin_of_head (hI : HeadInv K c σc lines d0) (hA : AtDrain K k c n Sd d0 st)
+    (hSd : Sd + drainFrame + 8 ≤ c.S)
+    (hInv : ∀ d, (∀ q, (¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q) ∨ (InRange c.base K.fsz q ∧ ¬ DispW K c d0 q) →
+      d.get? q = d0.dmem.get? q) → Kept d0.dmem d →
+      Pre d ∧ Inv d ∧ AllReady c.X.T job 0 Ready d ∧ JobHeap σc c.X.T c.X.tbs c.X.off lines H d ∧
+        ∀ b ∈ H d, ∀ p, InRange b.1 b.2 p → ¬ K.Stk c p)
+    (hJ : ∀ p, J p → ¬ K.Stk c p ∧ ¬ c.X.Shared lines d0.dmem p ∧ OffRt σc c.X.T c.X.tbs c.X.off lines p)
+    (hcell : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q →
+      ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q)
+    (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q)
+    (hSR : StepsRealized c.rt Sd c.X.T c.X.tbs c.X.off job cell L O steps l0 Same Inv J Ready Free σc lines H st.data)
+    (hFr : ∀ p, RtMem σc c.X.T lines d0.dmem p → Fresh p) :
+    DrainInLin c.rt Sd c.X.T c.X.tbs c.X.off job cell L O steps l0 Same Pre Inv J Ready Free H Fresh Bf σc lines
+      st.data := by
+  have hk := hA.keep
+  have stk : ∀ q, scratchRet st.data (Sd + drainFrame) q → K.Stk c q := fun q hq ↦
+    scratchRet_stk hI.fr hA.rsp hSd hq
+  have cnt : ∀ q, InRange (reg st.data .rdi + BitVec.ofNat 64 poolCounter) 8 q → c.X.Shared lines d0.dmem q := by
+    intro q hq
+    rw [hA.rdi] at hq
+    refine .inl (.inl ⟨hA.T2, .inl ?_⟩)
+    unfold InRange at hq ⊢
+    unfold poolCounter at hq
+    unfold poolBytes
+    have : (q - c.X.p).toNat = (q - (c.X.p + BitVec.ofNat 64 128)).toNat + 128 := by bv_omega
+    omega
+  obtain ⟨hP, hinv, hall, hjh, hHs⟩ :=
+    hInv _ (fun q hq ↦ hq.elim (fun h ↦ hk.keepOff hI h.1 h.2) fun h ↦ hk.frame q h.2 h.1) hk.kept
+  obtain ⟨hrt, htls⟩ := rt_tls_of_pubKeep hI hk hcell
+  refine ⟨hP, hinv, hall, ⟨hjh, fun b hb p hp hs ↦ hHs b hb p hp (stk p hs)⟩, hrt, htls, fun p hp ↦ ?_,
+    fun p hp hj ↦ (hJ p hj).1 (stk p hp), fun p hp hj ↦ (hJ p hj).2.1 (cnt p hp), hSR, fun p hp ↦ hFr p ?_,
+    fun q hq hb ↦ (hBf q hb).1 (stk q ?_), fun q hq hb ↦ (hBf q hb).2 (cnt q hq)⟩
+  · rcases hp with hp | hp
+    · exact (hJ p hp).2.2
+    · exact offRt_of_stk hI hcell (stk p hp)
+  · rcases hp with h1 | h1 | h1
+    · exact .inl h1
+    · exact .inr (.inl (isNone_of_kept hk.kept h1))
+    · exact .inr (.inr h1)
+  · unfold scratch at hq
+    unfold scratchRet InRange
+    unfold InRange at hq
+    omega
 
 end
 
