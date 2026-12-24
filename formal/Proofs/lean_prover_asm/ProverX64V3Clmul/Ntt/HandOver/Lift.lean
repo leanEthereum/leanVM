@@ -146,6 +146,14 @@ theorem fresh_off_rs {Fresh : BitVec 64 → Prop} {d0 : DataMem} (hE : x.Env d0)
     ¬ Fresh p :=
   hF p hp (hE.rs_mapped hp)
 
+/-- **`Fresh` off protected bytes `X`, transported from one memory**: from the bytes of `X` mapped in `d0` (the
+dispatch's bytes at `transform`'s entry: the frame by `StackOk`, the call slot by `VtableSlotAt`, the window by
+`WindowAt`) and `Fresh` off the mapped bytes of `X` in `d0` (the held draft's `TransformPre` clause at the entry).
+`Fresh` is a fixed set, so no later memory is involved: no `Kept` backwards. -/
+theorem fresh_off_of_entry {X Fresh : BitVec 64 → Prop} {d0 : DataMem} (hM : ∀ p, X p → (d0.get? p).isSome)
+    (hF : ∀ p, (d0.get? p).isSome → X p → ¬ Fresh p) {p : BitVec 64} (hp : X p) : ¬ Fresh p :=
+  hF p (hM p hp) hp
+
 /-- **The generic `ReadySteps` lift**: from `ReadySteps` on the sink's invariant `Inv`, for a part `E` of the job's
 invariant that reads only the bytes `X` (`hE`), steps that keep `X` while the heap is off `X` (`hX`), and a heap
 whose new bytes are `Fresh`, off `X`: `ReadySteps` on `Inv`, `E` and the heap off `X`, from memory with `Pre` and
