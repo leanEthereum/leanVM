@@ -327,13 +327,14 @@ theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec
   have hu := upToBlocks_eq y.eff
   refine (hd T (sumsJob y) 0 w0 y.eff Eq _ _ (regionsW y.reg y.tasks) (fun _ _ ↦ False)
     (fun _ ↦ False) (SumsInv y) (SumsJ y) (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines
-    (fun _ ↦ []) hu (ht y) (fun _ _ _ ↦ rfl) (regions_confined hT) (sumsInv_frame y)
+    (fun _ ↦ []) (fun _ ↦ True) hu ((ht y).in _) (fun _ _ _ ↦ rfl) (regions_confined hT)
+    (sumsInv_frame y)
     (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (regions_raceFree hT) (fun _ hp ↦ hp.elim) he.upTo m
     ⟨hdp, ⟨⟨m.dmem, hm, fun _ h ↦ h, fun _ _ ↦ rfl⟩, hbuf⟩, allReady_true _ _ _ _, heapPre_nil,
-      hrt, htls, hoff, hstk⟩).mono ?_
+      hrt, htls, hoff, hstk, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, ⟨cs, π, d, σ', lines', hti, hr, hs, hso, hst, -, -⟩, hsv, hdf⟩
+  rintro ⟨hpc, hsp, ⟨cs, π, d, σ', lines', hti, hr, hs, hso, hst, -, -, -⟩, hsv, hdf⟩
   have hd' : d = tasksRun y.task y.tasks m.dmem :=
     hs.trans ((runClaims_reorder_upTo hu.refl hu.trans hu.congr he.upTo hti.pairwise hr
       m.dmem).trans (runClaims_regions (f := y.task) (n := y.tasks) hti m.dmem))
@@ -377,7 +378,7 @@ theorem sumsInlineSpec (ht : SumsTrampSpec rt S T tbs off cell) :
       hsj, hcw, ⟨⟨m.dmem, hm, fun _ h ↦ h, fun _ _ ↦ rfl⟩, hbuf⟩, trivial, hdf⟩,
       heapPre_nil, hrt, htls, hoff⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hd, hso⟩, hsv, hdf'⟩, hst, -⟩
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hd, hso⟩, hsv, hdf', -⟩, hst, -⟩
   have hd' : d = tasksRun y.task y.tasks m.dmem := hd.trans (regionsEff_whole _ _ _ _)
   have hframe : ∀ p, InRange y.buf (48 * y.n) p → ¬ RtFrame S σ σ' T lines lines' m p :=
     fun p hp ↦ by

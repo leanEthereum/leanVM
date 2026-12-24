@@ -7,6 +7,8 @@ import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Away
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
 
+open Kraken.X64 (Operation)
+
 /-!
 # `AtInstance::value`'s dispatch: the steps to `TOPOLOGY`'s read (x86-64)
 
