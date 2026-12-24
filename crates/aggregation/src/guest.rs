@@ -10,15 +10,11 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::LazyLock;
 
-/// The line `guest`, Keccak-256 of the [`ARTIFACT`]'s bytes in hexadecimal: the one guest every prover and verifier of
-/// this tree loads. The line `sources` is the hash of what it is compiled from, which `build.rs` reads.
-/// `formal/Proofs/lean_vm/scripts/guest-artifact --digest` writes both, and CI checks that they are the tree's.
-const DIGEST: &str = include_str!("../../../guests/lean_ethereum.digest");
-
 /// The guest compiled by the back end written in Lean (`formal/Proofs/lean_vm/LeanVM/Compiler`), at the fixed point on
 /// its own size: a `placeholders` line (the digest of the [`placeholder_lines`] it was compiled at), then the program in
 /// `isa`'s line format, source lines included, which a failure report names.
-/// `formal/Proofs/lean_vm/scripts/guest-artifact` writes it, and it is not committed: `build.rs` finds it.
+/// `formal/Proofs/lean_vm/scripts/guest-artifact` writes it, and it is not committed: `build.rs` finds it and checks
+/// that it has the hash committed in `guests/lean_ethereum.digest`.
 pub(super) const ARTIFACT: &str = include_str!(env!("LEANVM_GUEST_ARTIFACT_PATH"));
 
 /// The aggregation bytecode: the one fixed program every node proves, and whose stacked bytecode every node's
@@ -29,11 +25,10 @@ pub(super) const ARTIFACT: &str = include_str!(env!("LEANVM_GUEST_ARTIFACT_PATH"
 ///
 /// # Panics
 ///
-/// If the artifact is not the one of `guests/lean_ethereum.digest`, or this crate's placeholders are not those it was
-/// compiled at.
+/// If this crate's placeholders are not those the artifact was compiled at.
 pub fn unified_guest() -> &'static Program {
     static GUEST: LazyLock<Program> =
-        LazyLock::new(|| load(ARTIFACT).unwrap_or_else(|e| panic!("{}: {e}", env!("LEANVM_GUEST_ARTIFACT_PATH"))));
+        LazyLock::new(|| parse(ARTIFACT).unwrap_or_else(|e| panic!("{}: {e}", env!("LEANVM_GUEST_ARTIFACT_PATH"))));
     &GUEST
 }
 
@@ -52,23 +47,6 @@ pub(super) fn hex(bytes: &[u8]) -> String {
         write!(s, "{b:02x}").unwrap();
         s
     })
-}
-
-/// The program of the artifact `text`, once its bytes have the committed digest.
-pub(super) fn load(text: &str) -> Result<Program, String> {
-    let digest = hex(&hash(text.as_bytes()));
-    let committed = DIGEST
-        .lines()
-        .find_map(|line| line.strip_prefix("guest "))
-        .unwrap_or("nothing");
-    if digest != committed {
-        return Err(format!(
-            "not the guest of this tree: its Keccak-256 is {digest}, and `guests/lean_ethereum.digest` says {committed}; \
-             after a change to the guest, its compiler or its placeholders, run \
-             `formal/Proofs/lean_vm/scripts/guest-artifact --digest`, which writes both"
-        ));
-    }
-    parse(text)
 }
 
 /// The program an artifact describes, once its `placeholders` line is this crate's at the program's size.

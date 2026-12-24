@@ -1,9 +1,7 @@
-//! The overlay: leanVM's `aggregation` crate, its sources copied into `OUT_DIR` (the guest's digest with them, its
-//! `include_str!` pointed at the copy, and the compiled guest it loads named) and compiled as this crate's module
-//! `aggregation`, with one line appended to its
-//! root that declares a copy of this crate's `src/export/` as its child module `lean_export`. Nothing under `crates/`
-//! is written. The sources are named relative to this crate (cargo runs the script here), so a copy of a built tree
-//! reruns it when its sources differ.
+//! The overlay: leanVM's `aggregation` crate, its sources copied into `OUT_DIR` (the compiled guest it loads named) and
+//! compiled as this crate's module `aggregation`, with one line appended to its root that declares a copy of this crate's
+//! `src/export/` as its child module `lean_export`. Nothing under `crates/` is written. The sources are named relative to
+//! this crate (cargo runs the script here), so a copy of a built tree reruns it when its sources differ.
 
 use std::path::{Path, PathBuf};
 
@@ -93,17 +91,6 @@ fn main() {
     // A fresh copy: a file leanVM moved or removed must not linger from an earlier pin.
     let _ = std::fs::remove_dir_all(&out);
     copy_dir(&crate_dir.join("src"), &out.join("src"));
-    // The compiled guest's committed digest sits at the repository's root, two levels above the crate: the copy reads it
-    // beside itself.
-    let digest = leanvm.join("guests/lean_ethereum.digest");
-    println!("cargo:rerun-if-changed={}", digest.display());
-    std::fs::create_dir_all(out.join("guests")).unwrap();
-    std::fs::copy(&digest, out.join("guests/lean_ethereum.digest")).unwrap();
-    let guest = out.join("src/guest.rs");
-    let text = std::fs::read_to_string(&guest).unwrap();
-    let from = r#"include_str!("../../../guests/"#;
-    assert_eq!(text.matches(from).count(), 1, "the guest's digest is included from the repository's root");
-    std::fs::write(&guest, text.replace(from, r#"include_str!("../guests/"#)).unwrap();
     // The compiled guest, which `aggregation`'s own `build.rs` names: the one `scripts/guest-artifact` wrote, or,
     // before there is one, an empty file, so that `guest-export --placeholders` (which reads no compiled guest) builds
     // and `scripts/guest-artifact` can write the first one; any other export then fails on loading it.

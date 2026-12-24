@@ -25,8 +25,8 @@ Run from `formal/Proofs/lean_vm`.
   `crates/aggregation/src/guest.rs` loads it.
 * `lake exe guest-artifact FILE --digest DIGEST SOURCES` also writes `DIGEST`, the repository's committed
   `guests/lean_ethereum.digest`: a line `guest`, Keccak-256 of `FILE`'s bytes in hexadecimal, and a line `sources`,
-  `SOURCES`, the hash of what the guest is compiled from (`guest-export --sources`). `guest.rs` loads no other `FILE`,
-  and `crates/aggregation/build.rs` compiles the guest again once its sources have another hash.
+  `SOURCES`, the hash of what the guest is compiled from (`guest-export --sources`). `crates/aggregation/build.rs`
+  embeds no other `FILE`, and compiles the guest again once its sources have another hash.
 * With `--check` it writes nothing and fails when `FILE` (or `DIGEST`) differs.
 
 The guest is compiled at the fixed point on its own size: its placeholders are computed for a log

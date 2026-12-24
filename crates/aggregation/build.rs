@@ -8,7 +8,7 @@
 //!
 //! `LEANVM_GUEST_ARTIFACT` names a file to take instead, written by that script from the same tree. A package without
 //! the Lean tree (the Python sdist, `bindings/python/scripts/complete-sdist.sh`) ships the pinned file in `guests/`.
-//! `unified_guest` checks the hash of the guest it loads, wherever it is from.
+//! Whichever it takes, the guest the crate embeds has the committed hash.
 
 mod guest_sources;
 
@@ -37,8 +37,13 @@ const NESTED_CARGO_UNSET: &[&str] = &[
 
 fn main() {
     let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../..");
+    let digest = root.join("guests/lean_ethereum.digest");
     println!("cargo:rerun-if-env-changed=LEANVM_GUEST_ARTIFACT");
-    let artifact = std::env::var_os("LEANVM_GUEST_ARTIFACT").map_or_else(|| tree_artifact(&root), PathBuf::from);
+    println!("cargo:rerun-if-changed={}", digest.display());
+    let artifact = match std::env::var_os("LEANVM_GUEST_ARTIFACT") {
+        Some(path) => named_artifact(path.into(), &digest),
+        None => tree_artifact(&root, &digest),
+    };
     println!("cargo:rerun-if-changed={}", artifact.display());
     let artifact = artifact
         .canonicalize()
@@ -46,23 +51,37 @@ fn main() {
     println!("cargo:rustc-env=LEANVM_GUEST_ARTIFACT_PATH={}", artifact.display());
 }
 
+/// The hash on the line `name` of a digest file's text.
+fn pin<'a>(pins: &'a str, name: &str) -> Option<&'a str> {
+    pins.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(' '))
+}
+
+/// The file `LEANVM_GUEST_ARTIFACT` names, once it has the hash committed in `digest`.
+fn named_artifact(path: PathBuf, digest: &Path) -> PathBuf {
+    let pins = std::fs::read_to_string(digest).unwrap_or_default();
+    assert!(
+        pin(&pins, "guest").is_some_and(|guest| is_pinned(&path, guest)),
+        "LEANVM_GUEST_ARTIFACT: {} is not the guest pinned by guests/lean_ethereum.digest; after a change to the guest, its \
+         compiler or its placeholders, run `{GUEST_ARTIFACT} --digest`, which writes both",
+        path.display()
+    );
+    path
+}
+
 /// Leaves in `guests/` the compiled guest of this tree, and gives its path.
-fn tree_artifact(root: &Path) -> PathBuf {
+fn tree_artifact(root: &Path, digest: &Path) -> PathBuf {
     let path = root.join("guests/lean_ethereum.compiled");
-    let digest = root.join("guests/lean_ethereum.digest");
-    println!("cargo:rerun-if-changed={}", digest.display());
-    let read_pins = || std::fs::read_to_string(&digest).unwrap_or_default();
+    let read_pins = || std::fs::read_to_string(digest).unwrap_or_default();
     let pins = read_pins();
-    let pin = |name| pins.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(' '));
     let has_lean_tree = root.join(GUEST_ARTIFACT).exists();
     let edited = has_lean_tree && {
         let files = guest_sources::files(root);
         for file in &files {
             println!("cargo:rerun-if-changed={}", root.join(file).display());
         }
-        pin("sources") != Some(&guest_sources::hash(root, &files))
+        pin(&pins, "sources") != Some(&guest_sources::hash(root, &files))
     };
-    let failure = match pin("guest") {
+    let failure = match pin(&pins, "guest") {
         Some(guest) if !edited => match fetch_artifact(&path, guest) {
             Ok(()) => return path,
             Err(e) => e,

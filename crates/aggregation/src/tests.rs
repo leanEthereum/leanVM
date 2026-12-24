@@ -2,7 +2,7 @@ use super::cells::{cell_bytes, count, symbol};
 use super::child::{QUERY_WINDOW_BITS, merkle_cap_depth, whir_levels};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
-use super::guest::{ARTIFACT, load, parse, unified_guest};
+use super::guest::{ARTIFACT, parse, unified_guest};
 use super::hints::{
     DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, digit_hints, key_stream, lean_sphincs_hints,
     lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, value_slot, value_slots,
@@ -224,13 +224,9 @@ fn the_compiled_guest_round_trips_through_text() {
     assert_eq!(unified_guest().__to_text(), text);
 }
 
-/// An artifact with one instruction changed is refused, and so is one compiled at other placeholders than this crate's
-/// at its own size.
+/// An artifact compiled at other placeholders than this crate's at its own size is refused.
 #[test]
-fn an_altered_or_stale_artifact_is_refused() {
-    let altered = ARTIFACT.replacen("\nX ", "\nM ", 1);
-    assert!(parse(&altered).is_ok(), "nothing in the file shows the change");
-    assert!(load(&altered).unwrap_err().starts_with("not the guest of this tree"));
+fn a_stale_artifact_is_refused() {
     let (_, program) = ARTIFACT.split_once('\n').unwrap();
     let stale = format!("placeholders {}\n{program}", "0".repeat(64));
     assert!(parse(&stale).unwrap_err().starts_with("stale"));
