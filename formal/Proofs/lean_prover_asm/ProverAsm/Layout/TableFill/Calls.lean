@@ -183,10 +183,11 @@ theorem pubSet_off (hI : HeadInv K (kctx O c w0) σc c.sc.lines d0) {q : BitVec 
       rw [BitVec.add_zero] at he
       exact hI.stkGot l hl i hi (he ▸ h)⟩
   rcases hq with h | h | h | h
-  · have hs := DispPool.shared_of_fixed (.inr (.inl (h ▸ ProverX64V3Clmul.DispKit.inRange_self _)))
+  · have hs : (kctx O c w0).X.Shared c.sc.lines d0.dmem q :=
+      DispPool.shared_of_fixed (.inr (.inl (h ▸ ProverX64V3Clmul.DispKit.inRange_self _)))
     exact ⟨(hI.own q hs).1, hI.got hs⟩
   · exact hst (hf.frame_stk h)
-  · have hs := DispPool.shared_of_fixed (.inl h)
+  · have hs : (kctx O c w0).X.Shared c.sc.lines d0.dmem q := DispPool.shared_of_fixed (.inl h)
     exact ⟨(hI.own q hs).1, hI.got hs⟩
   · exact hst (hf.out_stack h).1
 
