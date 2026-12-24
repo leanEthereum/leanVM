@@ -92,7 +92,7 @@ executor (`ProverAsm.Model.Segments`) imported beside `lean_vm`'s proofs of the 
 executor (`LeanVM.Prover.ExecuteSound`, `LeanVM.Prover.ReplayFacts`, through
 `LeanVM.Prover.ExecuteMem`): the model's lemmas on `Exec.Mem` that `lean_vm` proves too are under
 `ProverAsm.SpecMem`, so no declaration is in both. The two invariants of the write-once memory
-are different structures. Kraken stays out: its root-level `Operation` clashes with Clean's.
+are different structures.
 -/
 
 namespace ProverEnd

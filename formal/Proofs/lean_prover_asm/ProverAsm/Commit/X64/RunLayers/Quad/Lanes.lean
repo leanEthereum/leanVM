@@ -47,21 +47,21 @@ def σS1 (b : Nat) (mul : Bool) : List (Nat × Sym) :=
       (80 + 4 * (2 * p + h + 4) + t,
         if mul then mkBin .xor .W64 (mulQ (.var 29) us vs t) (vs t) else mkBin .xor .W64 (vs t) (us t))]
 
-theorem e306_330 : edgeOkF 18 σ330 (c306 false) c330 13 w306n.S1 [] = true := by heavy_decide
-theorem e306_320 : edgeOkF 18 σ320 (c306 true) c320 13 w306s.S2 [] = true := by heavy_decide
+theorem e306_330 : edgeOkF 18 σ330 (c306 false) c330 13 w306n.S1 [] = true := by decide +kernel
+theorem e306_320 : edgeOkF 18 σ320 (c306 true) c320 13 w306s.S2 [] = true := by decide +kernel
 theorem c306_330 : ((c306 false).dirty ++ []).all (covered σ330 [] (c306 false) c330) = true := by
   decide
 theorem c306_320 : ((c306 true).dirty ++ []).all (covered σ320 [] (c306 true) c320) = true := by
   decide
 
-theorem e320_405k : edgeOkF 18 (σS1 17 false) c320 (c405 true) 13 w320.S0 [] = true := by heavy_decide
-theorem e320_432k : edgeOkF 18 (σS1 17 false) c320 (c432 true) 13 w320.S0 [] = true := by heavy_decide
-theorem e320_432m : edgeOkF 18 (σS1 17 true) c320 (c432 true) 13 w320.S1 [] = true := by heavy_decide
-theorem e320_405m : edgeOkF 18 (σS1 17 true) c320 (c405 true) 13 w320.S1 [] = true := by heavy_decide
-theorem e330_405k : edgeOkF 18 (σS1 13 false) c330 (c405 false) 13 w330.S0 [] = true := by heavy_decide
-theorem e330_432k : edgeOkF 18 (σS1 13 false) c330 (c432 false) 13 w330.S0 [] = true := by heavy_decide
-theorem e330_432m : edgeOkF 18 (σS1 13 true) c330 (c432 false) 13 w330.S1 [] = true := by heavy_decide
-theorem e330_405m : edgeOkF 18 (σS1 13 true) c330 (c405 false) 13 w330.S1 [] = true := by heavy_decide
+theorem e320_405k : edgeOkF 18 (σS1 17 false) c320 (c405 true) 13 w320.S0 [] = true := by decide +kernel
+theorem e320_432k : edgeOkF 18 (σS1 17 false) c320 (c432 true) 13 w320.S0 [] = true := by decide +kernel
+theorem e320_432m : edgeOkF 18 (σS1 17 true) c320 (c432 true) 13 w320.S1 [] = true := by decide +kernel
+theorem e320_405m : edgeOkF 18 (σS1 17 true) c320 (c405 true) 13 w320.S1 [] = true := by decide +kernel
+theorem e330_405k : edgeOkF 18 (σS1 13 false) c330 (c405 false) 13 w330.S0 [] = true := by decide +kernel
+theorem e330_432k : edgeOkF 18 (σS1 13 false) c330 (c432 false) 13 w330.S0 [] = true := by decide +kernel
+theorem e330_432m : edgeOkF 18 (σS1 13 true) c330 (c432 false) 13 w330.S1 [] = true := by decide +kernel
+theorem e330_405m : edgeOkF 18 (σS1 13 true) c330 (c405 false) 13 w330.S1 [] = true := by decide +kernel
 theorem c320_405k : (c320.dirty ++ []).all (covered (σS1 17 false) [] c320 (c405 true)) = true := by decide
 theorem c320_405m : (c320.dirty ++ []).all (covered (σS1 17 true) [] c320 (c405 true)) = true := by decide
 theorem c330_405k : (c330.dirty ++ []).all (covered (σS1 13 false) [] c330 (c405 false)) = true := by decide

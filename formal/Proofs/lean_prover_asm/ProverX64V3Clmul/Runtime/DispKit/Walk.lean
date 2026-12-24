@@ -15,6 +15,13 @@ The conditions are the ones the three dispatches' code tests, in the walks' regi
 (`lockBad`: region `1` `POOL`'s `12` bytes, `2` `GLOBAL_PANIC_COUNT`, `3` the `Pool`), the join's
 `CLOSED` loop (`closeBad`: region `0` the `Pool`) and the locks' release (`unlockBad`: region `2`
 the `Pool`, `3` `GLOBAL_PANIC_COUNT`).
+
+The dispatch's stop calls are on these slow paths, so a site's cuts end its walks there and the
+checks refute them: `Result::unwrap_failed` on the dispatch lock poisoned (`cPoison 3 540`, the
+lock's walk) and on the panic lock poisoned (`cPoison 2 548`, the release's), `slice_index_fail`
+with no worker (`cLen0`, the lock's), `resume_unwind` of a worker's payload (`cNp` false, the
+release's, also past the dispatch lock's contended wake `cL2`). For `SET`'s fill these are
+directives 503, 534, 511 and 388.
 -/
 
 namespace ProverX64V3Clmul.DispKit

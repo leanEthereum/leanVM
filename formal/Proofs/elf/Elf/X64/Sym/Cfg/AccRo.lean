@@ -1,6 +1,7 @@
 module
 
-public import Elf.X64.Sym.Cfg.AccStep
+public import Elf.X64.Sym.Cfg.Acc
+public import Elf.X64.Sym.Cfg.Div
 
 /-!
 # A walk re-run with more read-only regions

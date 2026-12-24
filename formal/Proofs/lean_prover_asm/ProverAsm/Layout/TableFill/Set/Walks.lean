@@ -37,7 +37,7 @@ def σJ : List (Nat × Sym) := (64, tasksS) :: (List.range 8).map fun c => (80 +
 
 /-- **`SET`'s windows' checks** (`WinSite`): eight windows, the ghosts `30 + j`, `50 + j`, `70 + j`, the height `60`; an
 empty window `j` leaves in its address's ghost what its slot or register held (`53` to `57`); the windows'
-`assert_failed` (449) and the column count's (456) unreachable. -/
+`assert_failed` (449), the column count's (456) and the rows' `panic_fmt` (461) unreachable. -/
 def W : WinSite where
   O := O
   n := 8
@@ -51,10 +51,10 @@ def W : WinSite where
     | 6 => [(56, .var 76)]
     | 7 => [(57, .var 60)]
     | _ => []
-  stops := stops
+  stops := []
   head := head
   xH := [(61, .load 8 0 8), (62, .bin .add .W64 (.lit 64) (.load 1 24 8))]
-  panics := [449, 456]
+  panics := [449, 456, 461]
 
 theorem W_ok : W.Ok = true := by decide +kernel
 
@@ -112,9 +112,6 @@ theorem wJ_1regs : wJ.S1.reg .rdi = some (.label ProverAsm.Runtime.inTaskTlsInde
 theorem wJ_0 : wJ.S0.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
-/-- The stop calls' sites each call a stop entry. -/
-theorem stops_ok : stops.all (stopOk code jt) = true := by
-  decide +kernel
 sym_walk wD := run code jt cuts cD.i cD.S
 theorem wD_exit : exitOk O.fsz cD.toCut wD.S0 (.var 16) [] = true := by
   decide +kernel

@@ -31,14 +31,14 @@ def FillW (c : Call) (d : DataMem) (p : BitVec 64) : Prop :=
 
 /-- **At the dispatch's end**, data `d`: the runtime and the pool after the dispatch (`DispatchRt`, the scratches
 holding `lines'`), memory the entry's but for what code that dispatches may write and `FillW`; `IN_TASK` clear;
-`TABLES` built or not; `filled` the column count; every window empty or of the height, each window of the height
+`TABLES` built or not, its buffers off the workers' scratches (`OffScratchAt`); `filled` the column count; every window empty or of the height, each window of the height
 holding its column of the model's `TableKind.fill`. -/
 def DoneP (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.pool c.wp c.cell c.T c.sc [] lines' c.m0 d ∧
     SameOutside c.m0.dmem d.dmem (fun p ↦ (DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∧
       ¬ NewLive c.σ σ' c.T c.sc.lines lines' p) ∨ FillW c d.dmem p) ∧
     ProverAsm.Runtime.WordAt d.dmem c.it 1 0 ∧ GPowTablesAt σ' d.dmem ∧ GPowBuiltFresh c.σ c.T c.sc.lines c.m0.dmem d.dmem ∧
-    UsizeAt d.dmem (off c.ctx 96) c.n ∧ (∀ w ∈ c.a.windows, w.2 = 0 ∨ w.2 = c.a.height) ∧
+    (∀ b ∈ gPowBlocks d.dmem, OffScratchAt d.dmem c.T c.sc.tbs c.sc.off b) ∧ UsizeAt d.dmem (off c.ctx 96) c.n ∧ (∀ w ∈ c.a.windows, w.2 = 0 ∨ w.2 = c.a.height) ∧
     ∀ i (h : i < c.a.windows.length), c.a.windows[i].2 = c.a.height →
       KsAt d.dmem c.a.windows[i].1 ((c.kind.fill (c.a.ctx c.kind) c.a.out).getD i #[]).toList
 
@@ -70,13 +70,13 @@ theorem fill_exit {k : Nat} {O : Offs} {c : Call} {A : Cut2} {g : Nat → BitVec
     Std.ExtHashMap.ext_getElem? fun p => by
       rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
       exact hso p fun ⟨_, hq, _⟩ => by cases hq
-  obtain ⟨hdf, σ', lines', hrt, hsame, hit, hgt, hfresh, hfl, hwl, hks⟩ := hA.p
+  obtain ⟨hdf, σ', lines', hrt, hsame, hit, hgt, hfresh, hosc, hfl, hwl, hks⟩ := hA.p
   refine ⟨h1, h2, σ', ⟨lines', ?_, h3, hm.df.trans hdf, ?_⟩, ?_⟩
   · unfold DispatchRt at hrt ⊢
     rw [heq]; exact hrt
   · unfold FillW at hsame
     rw [heq]; exact hsame
-  · rw [heq]; exact ⟨hit, hgt, hfresh, hfl, hwl, hks⟩
+  · rw [heq]; exact ⟨hit, hgt, hfresh, hosc, hfl, hwl, hks⟩
 
 end
 

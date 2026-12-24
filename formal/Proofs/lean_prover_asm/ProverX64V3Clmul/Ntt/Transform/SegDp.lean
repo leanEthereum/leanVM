@@ -46,7 +46,7 @@ theorem dp_seg {k : Nat} {rt : Runtime} {X : DispPool}
   have hr13 : st.data.regs.get64 .r13 = g 41 := hA.m.regs .r13 _ rfl
   have hh : AtHeadK dpK k c σc lines n st :=
     ⟨hA.pc, by rw [show rspOf st.data = _ from hrsp, hK.base, kbase_16], hK.it, hK.cnt, hK.nLt,
-      hK.inv, hK.df, fun r hr ↦ absurd hr List.not_mem_nil, .inr (.inl (by decide)), .inl rfl⟩
+      hK.inv, hK.df, fun r hr ↦ absurd hr List.not_mem_nil, .inr (.inl (by decide)), .inl rfl, fun _ h ↦ by cases h⟩
   refine (disp_specK dpD dpI k c n Sd Si Sw Bf Val PreD PreI hp hK.sd hT.si hK.sw hK.wake lines σc
     st hK.bf hK.drain hK.preD hT.tramp hT.preI hT.empty hh).mono ?_
   rintro ⟨d', pc'⟩ (hs | ⟨σ', lines', hd⟩)

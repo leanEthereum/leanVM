@@ -26,8 +26,8 @@ sym_walk w211 := run code (jumpTable code) cuts c211.i c211.S
 
 @[expose] public section
 
-theorem x211_0 : exitOk 48 c211.toCut w211.S0 (.var 16) [] = true := by heavy_decide
-theorem e211_109 : edgeOkF 18 σNext c211 c109 13 w211.S1 [] = true := by heavy_decide
+theorem x211_0 : exitOk 48 c211.toCut w211.S0 (.var 16) [] = true := by decide +kernel
+theorem e211_109 : edgeOkF 18 σNext c211 c109 13 w211.S1 [] = true := by decide +kernel
 theorem c211_109 : (c211.dirty ++ []).all (covered σNext [] c211 c109) = true := by decide
 
 section

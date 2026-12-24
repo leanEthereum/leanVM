@@ -28,7 +28,6 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Commit.X64.Keep (RtK)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 set_option Elab.async false
@@ -577,7 +576,7 @@ def LiveW (σs : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (σ : Rt
 /-- **The runtime along a dispatch**: `RunB` with the pool's memory written; after a `drain` too (`RunW.drain`). -/
 def RunW (rt : Runtime) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (m0 : MachineData) (σ : RtState) (d : MachineData) : Prop :=
-  RtK rt σs T sc m0 σ d ∧ LiveW σs T sc m0 σ ∧ ReadyKeptW pool wp T cell sc m0 d
+  RtB rt σs T sc m0 σ d ∧ LiveW σs T sc m0 σ ∧ ReadyKeptW pool wp T cell sc m0 d
 
 end
 

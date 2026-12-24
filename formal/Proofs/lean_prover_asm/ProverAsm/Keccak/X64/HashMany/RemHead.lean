@@ -117,6 +117,13 @@ theorem data_buf (hpre : HashManyPre S m0) {o n : Nat} (hn : 0 < n)
   have := hmap (o + i) (by omega)
   rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
 
+/-- Input `i`'s bytes are bytes of the inputs. -/
+theorem input_le (hpre : HashManyPre S m0) {i : Nat} (hi : i < outLenN m0 / 32) :
+    i * lenN m0 + lenN m0 ≤ (reg m0 .rsi).toNat := by
+  obtain ⟨-, -, -, -, -, hdl, -⟩ := hpre
+  rw [hdl, show i * lenN m0 + lenN m0 = (i + 1) * lenN m0 by rw [Nat.succ_mul]]
+  exact Nat.mul_le_mul_right _ (by unfold outLenN at hi; omega)
+
 /-- **`n` bytes from offset `o` of the inputs** as the new read-only region 10 (base ghost 73) of a
 cut over the frame's regions. -/
 theorem fresh_input (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
@@ -283,11 +290,25 @@ omit [Host] in
 theorem remSt_zero (m0 : MachineData) (i : Nat) : remSt m0 i 0 = remSt m0 0 0 := by
   simp [remSt, absorbBlocks]
 
+/-- **A cut of a block of input `i`** (`bC`'s regions, block `b`): within `hash_many`'s accesses. -/
+theorem bC_in {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hpre : HashManyPre S m0)
+    (hA : At2 k m0 48 Out H bC P g st) (h40 : g 40 = alignedBase m0)
+    {i b : Nat} (hi : i < outLenN m0 / 32) (hb : 136 * (b + 1) ≤ lenN m0)
+    (h73 : g 73 = reg m0 .rdi + BitVec.ofNat 64 (i * lenN m0 + 136 * b)) :
+    bC.In (hashManyRd S m0) (hashManyWr S m0) g := by
+  have := input_le hpre hi
+  refine in_data hpre hA (X := [(73, 136)]) rfl rfl (by decide) h40 fun j p hp => ?_
+  match j, hp with
+  | 0, hp => cases hp; exact ⟨by decide, _, h73, by omega⟩
+  | _ + 1, hp => simp at hp
+
 /-- **From the remainder's head**: the input's slices checked, its first whole block's head, or
 its tail's when `len < 136`. -/
-theorem in_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem in_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) iC (IP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70) ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) tC (TP m0) g' st' ∧ NoNew m0 st'.data ∧
@@ -326,7 +347,8 @@ theorem in_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     rw [sub_toNat (by rw [hblk, h3]; omega), hblk, h3]
   have hbd : ∀ q ∈ frameC.bounds, q ∈ iC.S.bounds := fun q hq => by
     simpa [iC, frameC, Cut2.S, init] using hq
-  refine At2.walk hp hA wIn (allOf_retOk (by decide +kernel))
+  refine At2.walkR hR.lift hp hA (cut_in0 hpre hA rfl rfl (by decide) h40)
+    wIn (allOf_retOk (by decide +kernel))
     ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨-, hc, -⟩
     have h1 : CmpOp.apply .ult .W64 (g 9) (BinOp.apply .shl .W64 (g 70) (BitVec.ofNat 64 5)) = true :=

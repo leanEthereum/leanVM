@@ -409,9 +409,10 @@ theorem len_facts (hpre : HashManyPre S m0) {G : Nat} (hG : G < outLenN m0 / 128
 
 /-- **From the tail's head**: to word 0 of the tail's loop, or to the partial word's head when the
 tail has no whole word. -/
-theorem tail_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem tail_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) (twC 0) (TwP 0 m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 30 = g 30) ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st' ∧ NoNew m0 st'.data ∧
@@ -430,7 +431,8 @@ theorem tail_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       Kept m0.dmem st''.data.dmem := fun hm => hA.kept.trans (hm.kept_ro hA.wf)
   have hbd : ∀ q ∈ frameC.bounds, q ∈ tailC.S.bounds := fun q hq => by
     simpa [tailC, frameC, Cut2.S, init] using hq
-  refine At2.walk hp hA wTail (allOf_retOk (by decide +kernel)) ⟨?_, ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (cut_in0 hpre hA rfl rfl (by decide) h40)
+    wTail (allOf_retOk (by decide +kernel)) ⟨?_, ?_, trivial⟩
   · rintro st' ⟨hm, hc, hpc⟩
     have h1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (w32S.eval (tailC.envAt k g st.data))
         (w32S.eval (tailC.envAt k g st.data))) (BitVec.ofNat 64 0) = true := hc.1
@@ -601,10 +603,11 @@ theorem word_lane {c : Nat} (hpre : HashManyPre S m0)
 
 /-- **A word of the tail's loop**, given its walk's closed checks: to the next word, or to the
 partial word's head after the last. -/
-theorem word_step {c : Nat} (hp : Placed code k) (hpre : HashManyPre S m0) {lv : List Leaf}
+theorem word_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    {c : Nat} (hp : Placed code k) (hpre : HashManyPre S m0) {lv : List Leaf}
     (hw : walkC c = some lv) (hok : iterOk c lv = true)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) (twC (c + 1)) (TwP (c + 1) m0) g' st' ∧
         NoNew m0 st'.data ∧ g' 30 = g 30) ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st' ∧ NoNew m0 st'.data ∧
@@ -623,7 +626,23 @@ theorem word_step {c : Nat} (hp : Placed code k) (hpre : HashManyPre S m0) {lv :
     simp [rsE, h40]
   have h71n : (g 71).toNat = 32 * (wordsN m0 - c) := by
     rw [h71, BitVec.toNat_ofNat]; unfold wordsN at *; omega
-  refine At2.walk hp hA hw (allOf_retOk hnc) (allOf_of_forall fun lf hlf st' hh => ?_)
+  have hin : (twC c).In (hashManyRd S m0) (hashManyWr S m0) g := by
+    have ha := pre_arith hpre hG
+    have hb : blkN m0 + 8 * c + 8 ≤ lenN m0 := by
+      have := Nat.div_add_mod (lenN m0) 136
+      unfold blkN wordsN at *
+      omega
+    refine in_data hpre hA (X := [(60, 8), (61, 8), (62, 8), (63, 8)]) rfl rfl
+      (fun _ hr => List.mem_append_left _ hr) h40 fun j p hp => ?_
+    have hro : ∀ j < 4, 10 + j ∈ (twC c).ro := fun j hj =>
+      List.mem_append_right _ (by simp only [List.mem_cons, List.not_mem_nil]; omega)
+    match j, hp with
+    | 0, hp => cases hp; exact ⟨hro 0 (by decide), _, h6x 0 (by decide), by omega⟩
+    | 1, hp => cases hp; exact ⟨hro 1 (by decide), _, h6x 1 (by decide), by omega⟩
+    | 2, hp => cases hp; exact ⟨hro 2 (by decide), _, h6x 2 (by decide), by omega⟩
+    | 3, hp => cases hp; exact ⟨hro 3 (by decide), _, h6x 3 (by decide), by omega⟩
+    | _ + 4, hp => simp at hp
+  refine At2.walkR hR.lift hp hA hin hw (allOf_retOk hnc) (allOf_of_forall fun lf hlf st' hh => ?_)
   have hi := List.all_eq_true.mp hlv lf hlf
   simp only [iterLeaf, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hi
   rcases hi with (hr | ⟨⟨hs7, hS7⟩, hc7⟩) | ⟨⟨hs8, hS8⟩, hc8⟩

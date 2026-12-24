@@ -36,11 +36,11 @@ variable [Kraken.Labels] {x : Ctx}
 
 /-- The tile and the scratch's lines are apart. -/
 theorem tile_apart_lines (hx : Ok x) {t : Nat} (hlo : (reg x.m0 .rsi).toNat ≤ t)
-    (ht : t < (reg x.m0 .rdx).toNat) {σ : RtState} {l : BitVec 64 × Nat} (hR : RtFacts x σ l)
+    (ht : t < (reg x.m0 .rdx).toNat) {σ : RtState} {l : BitVec 64 × Nat} (hR : RtFacts x.scr σ l)
     (hl : 0 < l.2) : Apart (x.c.outAddr t 0) (8 * x.c.chunk) l.1 (64 * l.2) :=
   apart_of_ne (by have := hx.chunk_pos; omega) (by omega) fun i hi j hj he ↦
     (outByte_off hx (OutTile.out hx hlo ht (inRange_self hi))).2.1
-      (he ▸ hR.2.1 0 hx.tlsT _ (by rw [lines0_zero]; exact inRange_self (by unfold lineBlock lineBytes; dsimp only; omega)))
+      (he ▸ hR.2.1 0 hx.tlsT _ (by rw [(show x.scr.linesW _ 0 = _ from ScrCtx.linesW_self)]; exact inRange_self (by unfold lineBlock lineBytes; dsimp only; omega)))
 
 /-- **The tile's bytes fit below `2^64`**: the tile and the lines, as many bytes or more, are apart. -/
 theorem PC.chunk8 (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} {o : Nat} (h : PC x g d o) :

@@ -63,8 +63,12 @@ def setRs : List (Reg64 × Sym) := [(.r15, .reg .r15), (.r14, .reg .r14), (.rbp,
 `IN_TASK`'s address RBP and `CLOSED` R12 kept. -/
 def setR : WakeRegs := ⟨.rbx, .r15, .r13, .rbp, [.r14, .rbp, .r12]⟩
 
-/-- The walks' cuts: the site's, the stops and the slow paths. -/
-abbrev dCuts (l : List Nat) : List Nat := l ++ stops ++ (jt.map Prod.snd).filter (439 ≤ ·)
+/-- The pool's panic calls, none reached (the kit's `lockBad`, `unlockBad`): `resume_unwind` (388), the poisoned
+locks' `unwrap_failed` (503, 534), no worker's `slice_index_fail` (511). -/
+def poolPanics : List Nat := [388, 503, 511, 534]
+
+/-- The walks' cuts: the site's, the panic calls and the slow paths. -/
+abbrev dCuts (l : List Nat) : List Nat := l ++ panicCalls ++ poolPanics ++ (jt.map Prod.snd).filter (439 ≤ ·)
 
 sym_walk dHead := run code jt (dCuts [390, 280]) 266 setK.headS
 sym_walk dWHead := run code jt (dCuts [419, 318, 426]) 419 setR.wakeS
@@ -102,7 +106,7 @@ def setH : HeadCode code setK setRs where
   s3 := dHead.S3
   s4 := dHead.S3
   wH := dHead
-  cN_eval := fun env n hn h ↦ by
+  cN_eval := fun _ env n hn h ↦ by
     show CmpOp.apply .ult .W64 ((Sym.reg .r15).eval env) (BitVec.ofNat 64 2) = _
     rw [show (Sym.reg .r15).eval env = _ from h, ProverX64V3Clmul.Trace.ult_apply hn (by decide)]
   cT_eval := fun env perf eff hp he ↦ by

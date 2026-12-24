@@ -53,7 +53,7 @@ zeroes the buffer's 32 bytes, then `memcpy` copies `L ≤ 32` bytes at `x`, off 
 `B`'s new regions, aliases and bounds given its base and that memory stays mapped; its facts given
 the block as before the call
 and the buffer: the bytes at `x` before the call, then zeros. -/
-theorem memcpy_to_buf {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 ≤ S)
+theorem memcpy_to_buf {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ S)
     (h : pre S a m0) (hS : smin ≤ S) {bo : Nat} (hbo : 8 ≤ bo ∧ bo + 32 ≤ fsz) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a)) A P g st)
@@ -216,7 +216,7 @@ theorem inRange_dst (h : pre S a m0) {o L : Nat} (hL0 : 0 < L) (hoL : o + L ≤ 
 from a cut whose regions are neither outer memory's stack part nor the destination: `memcpy` copies
 `L ≤ 32` bytes of the buffer to the block at `o`. `B`'s new regions, aliases and bounds given its
 base; its facts given the block after the call. -/
-theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 ≤ S)
+theorem memcpy_to_blk {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ S)
     (h : pre S a m0) (hS : smin ≤ S) {bo : Nat} (hbo : 8 ≤ bo ∧ bo + 32 ≤ fsz) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a)) A P g st)

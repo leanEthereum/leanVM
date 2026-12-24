@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.TableFill.Facts
+public import ProverAsm.Layout.FillJob.Block.Buf
 
 /-!
 # The windows' checks: one edge between two windows' tests
@@ -344,6 +345,72 @@ theorem ctx_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
   refine load_usize (by rw [hb]) (fun i hi => ?_) hv
   simp only [off, addr_add]
   exact reads_eq he hS hA hAr hAa hAd (he.ctxReads _ (by omega)) (by rw [← addr_add]; exact usize_mapped hv i hi)
+
+omit [Host] he hS in
+/-- The trace's word at a table's rows' length: the table's rows' count (`TraceAt`'s `RowsAt`). -/
+theorem traceAt_rows {d : DataMem} {ta : BitVec 64} {tr : ProverAsm.Model.Witness.Tables.Trace} {bc : Array Nat}
+    {n : Nat} (h : TraceAt d ta tr bc n) (kind : ProverAsm.Model.Witness.Tables.TableKind) :
+    UsizeAt d (off ta (traceRowsOff kind + 24)) (fillRows kind tr) := by
+  have e : ∀ x, off (off ta x) 24 = off ta (x + 24) := fun x => by simp only [off, addr_add]
+  rcases kind with x | _ | _ | _ | _
+  · cases x
+    · simpa [traceRowsOff, fillRows, e] using h.2.1.2.1
+    · simpa [traceRowsOff, fillRows] using h.1.2.1
+  · simpa [traceRowsOff, fillRows, e] using h.2.2.1.2.1
+  · simpa [traceRowsOff, fillRows, e] using h.2.2.2.1.2.1
+  · simpa [traceRowsOff, fillRows, e] using h.2.2.2.2.1.2.1
+  · simpa [traceRowsOff, fillRows, e] using h.2.2.2.2.2.1.2.1
+
+/-- **The table's rows' count** (region `8`'s word) at a cut with the head's regions and aliases. -/
+theorem rowsCount_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hAr : A.rs = rsH O)
+    (hAa : A.aliases = aliasH O) (hAd : ∀ q ∈ A.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8))
+    (hrows : O.rowsLen = traceRowsOff c.kind + 24) :
+    (A.envAt k g st.data).load 8 0 8 = BitVec.ofNat 64 (fillRows c.kind c.a.trace) := by
+  obtain ⟨ta, hta, htr⟩ := he.ctxAt.2.1
+  have hr := traceAt_rows htr c.kind
+  rw [← hrows] at hr
+  have hl1 : (A.envAt k g st.data).load 1 24 8 = ta := by
+    rw [ctx_word he hS hA hAr hAa hAd (by decide) hta, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hal := hA.m.aliases (.load 1 24 8) 8 (-(O.rowsLen : Int)) (by
+    rw [show A.S.aliases = A.aliases from rfl, hAa]; rfl)
+  have hb8 : (A.envAt k g st.data).base 8 = off ta O.rowsLen := by
+    have e : (Sym.load 1 24 8).eval (A.envAt k g st.data) = (A.envAt k g st.data).load 1 24 8 := rfl
+    rw [e, hl1] at hal
+    rw [hal, off, BitVec.add_assoc, BitVec.ofInt_neg, BitVec.ofInt_natCast, BitVec.add_left_neg, BitVec.add_zero]
+  refine load_usize (by rw [hb8, BitVec.add_zero]) (fun i hi => ?_) hr
+  have hrd := he.rowsReads ta hta i hi
+  have ea : off ta O.rowsLen + BitVec.ofNat 64 i = off ta (traceRowsOff c.kind + 24 + i) := by
+    rw [← hrows]; simp only [off, addr_add]
+  rw [ea]
+  exact reads_eq he hS hA hAr hAa hAd hrd (by rw [← ea]; exact usize_mapped hr i hi)
+
+/-- **The padding row's word `j`** (region `9`'s) at a cut with the head's regions, aliases and dirty ranges. -/
+theorem padWord_load {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hAr : A.rs = rsH O)
+    (hAa : A.aliases = aliasH O) (hAd : ∀ q ∈ A.dirty, q = (0, 0, O.fsz) ∨ q = (10, 0, 8)) {j : Nat}
+    (hj : j < c.kind.padding.size) :
+    (A.envAt k g st.data).load 9 (8 * j) 8 = kWord (c.kind.padding.getD j 0) := by
+  obtain ⟨⟨pp, ⟨-, -, hpp, -⟩, hks⟩, -⟩ := he.ctxAt
+  let env := A.envAt k g st.data
+  have hl8 : env.load 1 8 8 = pp := by
+    rw [ctx_word he hS hA hAr hAa hAd (by decide) hpp, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  have hal := hA.m.aliases (.load 1 8 8) 9 0 (by rw [show A.S.aliases = A.aliases from rfl, hAa]; rfl)
+  have hb9 : env.base 9 = pp := by
+    have e : (Sym.load 1 8 8).eval env = env.load 1 8 8 := rfl
+    rw [e, hl8, show BitVec.ofInt 64 (0 : Int) = 0#64 from rfl, BitVec.add_zero] at hal
+    exact hal.symm
+  have hjl : j < c.kind.padding.toList.length := by rw [Array.length_toList]; exact hj
+  have hget : c.kind.padding.getD j 0 = c.kind.padding.toList[j] := by
+    rw [Array.getElem_toList]; simp [Array.getD, hj]
+  rw [hget]
+  refine ProverAsm.Layout.FillJob.Block.load8_of_bytes fun u hu => ?_
+  have hb := (ProverAsm.Layout.FillJob.Block.ksAt_iff hks.1).mp hks j hjl u hu
+  rw [hb9]
+  have ea : pp + BitVec.ofNat 64 (8 * j + u) = off pp (8 * j + u) := rfl
+  rw [ea] at hb ⊢
+  refine (reads_eq he hS hA hAr hAa hAd (he.padReads pp hpp _ (by omega)) ?_).trans hb
+  rw [hb]; rfl
 
 /-- **An edge between two cuts with the head's regions and aliases**, writing the frame only: `At2.next` with the
 aliases carried over (the regions' ghosts below `26` kept, the context's bytes unwritten). -/

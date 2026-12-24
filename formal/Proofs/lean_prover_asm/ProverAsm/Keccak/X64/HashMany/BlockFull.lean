@@ -244,16 +244,18 @@ theorem block_atoms (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g 
     | (rw [h58, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega)
 
 /-- **From a whole block's head to the 4-way Keccak-f's head.** -/
-theorem block_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem block_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨-, -, -, G, b, hG, -, -, hb, hBA, -⟩ := hA.p
   have h4 : 4 * lenN m0 < 2 ^ 64 := by
     have := pre_arith hpre hG
     have := (reg m0 .rsi).isLt
     omega
-  exact At2.walk hp hA wBlock (allOf_retOk (by decide +kernel))
+  exact At2.walkR hR.lift hp hA (block_in hpre hA rfl rfl rfl hA.p.2.1 hG hBA hb)
+    wBlock (allOf_retOk (by decide +kernel))
     (allOf_refute (block_atoms hA hBA hb h4) (by omega) h4 (m := 136) (S := wBlock.S136)
       (stop := .at 490) rfl
       (by decide +kernel) fun st' hm hpc =>

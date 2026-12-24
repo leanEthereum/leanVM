@@ -30,17 +30,17 @@ sym_walk w311 := run code (jumpTable code) cuts c311.i c311.S
 def σ311_311 : List (Nat × Sym) := [(72, .bin .add .W64 (.var 72) (.lit 8)),
   (73, .bin .add .W64 (.var 73) (.lit 8)), (81, .bin .add .W64 (.var 81) (.lit 1))]
 
-theorem e311_311 : edgeOkF 18 σ311_311 c311 c311 13 w311.S0 [(14, 0, 8)] = true := by heavy_decide
-theorem x311_1 : exitOk 48 c311.toCut w311.S1 (.var 16) [(14, 0, 8)] = true := by heavy_decide
-theorem e311_239 : edgeOkF 18 σNext c311 c239 13 w311.S2 [(14, 0, 8)] = true := by heavy_decide
+theorem e311_311 : edgeOkF 18 σ311_311 c311 c311 13 w311.S0 [(14, 0, 8)] = true := by decide +kernel
+theorem x311_1 : exitOk 48 c311.toCut w311.S1 (.var 16) [(14, 0, 8)] = true := by decide +kernel
+theorem e311_239 : edgeOkF 18 σNext c311 c239 13 w311.S2 [(14, 0, 8)] = true := by decide +kernel
 theorem c311_311 : [(0, 0, 48), (4, 0, 296)].all (covered σ311_311 [] c311 c311) = true := by decide
 theorem c311_239 : [(0, 0, 48), (4, 0, 296)].all (covered σNext [] c311 c239) = true := by decide
 theorem w311_0 : ∀ t < 1, ∀ u < 8, findWrite 14 (8 * t + u) w311.S0.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem w311_1 : ∀ t < 1, ∀ u < 8, findWrite 14 (8 * t + u) w311.S1.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem w311_2 : ∀ t < 1, ∀ u < 8, findWrite 14 (8 * t + u) w311.S2.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}

@@ -19,6 +19,9 @@ block's rows, born and writable, or of the source's block, read-only.
 namespace ProverAsm.Commit.X64.RunLayers
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Statement.Commit
 
 set_option Elab.async false
@@ -37,7 +40,7 @@ class Blocks {α : Type} (pre : Nat → α → MachineData → Prop) (blk : outP
   in_some : ∀ a {p len}, src a = some (p, len) → (shape a).inPtr = p
   src_ok : ∀ {S a m p len}, pre S a m → src a = some (p, len) →
     p ≠ 0 ∧ NoWrap p (8 * len) ∧ (shape a).start + be a ≤ len ∧
-      Mapped m.dmem ((shape a).srcBlk p) (8 * be a) ∧ OffStackL m S ((shape a).srcBlk p) (8 * be a) ∧
+      Mapped m.dmem ((shape a).srcBlk p) (8 * be a) ∧ OffStack m S ((shape a).srcBlk p) (8 * be a) ∧
       Apart ((shape a).srcBlk p) (8 * be a) (blk a) (8 * be a)
 
 /-- The ghosts from `m` on, kept by an edge that sets only ghosts below `m`. -/

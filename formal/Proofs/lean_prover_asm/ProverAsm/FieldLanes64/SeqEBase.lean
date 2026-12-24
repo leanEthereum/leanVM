@@ -2,6 +2,8 @@ module
 
 public import ProverAsm.FieldLanes64.SeqX4
 
+open Kraken.X64 (Operation)
+
 /-!
 # An inlined `F192::mul_base` of the pinned assembly, on Kraken's semantics
 

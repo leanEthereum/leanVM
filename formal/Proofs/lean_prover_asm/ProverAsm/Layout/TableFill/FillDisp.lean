@@ -118,8 +118,8 @@ theorem fillDisp_of {code : List Directive} {K : DispSite} (D : DispCode code K)
     · rcases hb with hb | h
       · exact absurd ‹_› hb
       · exact .inr h
-  -- the kit's dispatch
-  have hdisp := disp_specK D I k (kctx O c w0) n Sj Sj Sw (fillBf c) (FillValN c.kind c.a c.T)
+  -- the kit's dispatch, stopping only where `drain` or the trampoline does (`AtStop`, their contracts' stops)
+  have hdisp := disp_specKIn AtStop D I k (kctx O c w0) n Sj Sj Sw (fillBf c) (FillValN c.kind c.a c.T)
     (fun σ lines m ↦ FillDrainPre c.rt Sj c.T c.sc.tbs c.sc.off c.cell c.kind y c.a (fillBf c) σ lines m)
     (fun σ lines m ↦ FillTrampPre c.rt Sj c.T c.sc.tbs c.sc.off c.kind y c.a (fillBf c) n σ lines m)
     hp hSj (by show Sj + 8 ≤ c.S - O.fsz; omega) hSw hwake c.sc.lines σc st hBf

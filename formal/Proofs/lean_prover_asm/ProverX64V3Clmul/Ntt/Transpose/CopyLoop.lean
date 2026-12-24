@@ -124,7 +124,7 @@ theorem c334_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
         show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero])
     have lineRt : ∀ i < 64, RtMem x.σ0 x.T x.lines x.m0.dmem (g 68 + BitVec.ofNat 64 i) := fun i hi ↦
       hR.2.1 0 h0 _ (by
-        rw [lines0_zero, e68, e54, ProverAsm.Runtime.add_ofNat_add]
+        rw [(show x.scr.linesW _ 0 = _ from ScrCtx.linesW_self), e68, e54, ProverAsm.Runtime.add_ofNat_add]
         exact inRange_self (by unfold lineBlock lineBytes; dsimp only; have := hF.2.2.2.1.2; omega))
     refine (last_call hx hcpy hA hm hpc hok (fun d a h ↦ ?_) w334_1_regs v66 h60 h61 hrsp
       (by rw [← hq1, ← Nat.add_assoc]; exact hPC') fun r b m hb i hi ↦ ?_).mono fun _ h ↦ .inl h
@@ -168,7 +168,7 @@ theorem c334_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
         omega
       · rw [hb15, Option.some.injEq, Prod.mk.injEq] at hb
         obtain ⟨rfl, rfl⟩ := hb
-        refine ⟨fun h ↦ ?_, fun _ h ↦ hx.stackNotRtMem h (lineRt i hi)⟩
+        refine ⟨fun h ↦ ?_, fun _ h ↦ hx.scr.stackNotRtMem h (lineRt i hi)⟩
         obtain ⟨j, -, hj, e⟩ := hdst _ h
         exact (outByte_off hx (OutTile.out hx hlo hhi (e ▸ inRange_self hj))).2.1 (lineRt i hi)
 

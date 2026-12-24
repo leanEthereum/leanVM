@@ -27,6 +27,9 @@ with both; each closure gives its instances and its own walks.
 namespace ProverAsm.Commit.X64.RunLayers
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Statement.Commit
 
 set_option Elab.async false
@@ -41,17 +44,17 @@ class Layout [Kraken.Labels] {α : Type} (pre : Nat → α → MachineData → P
   parts : ∀ {S : Nat} {a : α} {m : MachineData}, pre S a m →
     m.df = false ∧ StackOk m S ∧ reg m .rdi = env a ∧ (reg m .rsi).toNat = b a ∧
     (∀ c ∈ cells a, wordOf m.dmem c.1 8 = c.2.toNat) ∧
-    (∀ r ∈ cellRegions a, Mapped m.dmem r.1 r.2 ∧ OffStackL m S r.1 r.2 ∧
+    (∀ r ∈ cellRegions a, Mapped m.dmem r.1 r.2 ∧ OffStack m S r.1 r.2 ∧
       Apart r.1 r.2 (blk a) (8 * be a)) ∧
     (∃ ev tb, NttAt m.dmem (self a) ev tb (N a) ∧
-      (∀ r ∈ nttRegionsL (self a) ev tb (N a), OffStackL m S r.1 r.2 ∧
+      (∀ r ∈ nttRegions (self a) ev tb (N a), OffStack m S r.1 r.2 ∧
         Apart r.1 r.2 (blk a) (8 * be a))) ∧
-    TablesAtL m S (twiddleTablesL ++ [(tab, layersShuffleBytes)]) ∧
-    TablesApart (blk a) (8 * be a) (twiddleTablesL ++ [(tab, layersShuffleBytes)]) ∧
+    TablesAt m S (twiddleTables ++ [(tab, layersShuffleBytes)]) ∧
+    TablesApart (blk a) (8 * be a) (twiddleTables ++ [(tab, layersShuffleBytes)]) ∧
     GotAt m S [(blk a, 8 * be a)] ["memcpy"] ∧ N a ≤ 63 ∧
-    Mapped m.dmem (blk a) (8 * be a) ∧ OffStackL m S (blk a) (8 * be a)
+    Mapped m.dmem (blk a) (8 * be a) ∧ OffStack m S (blk a) (8 * be a)
   env_mem : ∀ a, (env a, 72) ∈ cellRegions a
-  tab_al : tableAlignL tab = 32
+  tab_al : tableAlign tab = 32
   offs_mem : ∀ a, ∀ x ∈ offs a, x ∈ cellRegions a ∨ x = (gotAddr "memcpy", 8) ∨
     x = ((Kraken.Labels.label! tab).toBitVec, 32) ∨ x = (self a, 48)
 
@@ -127,7 +130,7 @@ theorem base_step [Kraken.Labels] {S : Nat} {bl : BitVec 64} {n : Nat} {m0 : Mac
 /-- Bytes off the stack and apart from the block are as at the entry. -/
 theorem agree_of {S : Nat} {bl : BitVec 64} {n : Nat} {m0 : MachineData}
     (hS0 : S ≤ (rspOf m0).toNat) (hblk : bl.toNat + n ≤ 2 ^ 64)
-    {d : MachineData} (hb : CutBase S bl n m0 d) {x : BitVec 64} {nx : Nat} (ho : OffStackL m0 S x nx)
+    {d : MachineData} (hb : CutBase S bl n m0 d) {x : BitVec 64} {nx : Nat} (ho : OffStack m0 S x nx)
     (hap : Apart x nx bl n) : Agree m0.dmem d.dmem x nx := by
   rw [offStack_iff hS0] at ho
   intro i hi
@@ -210,23 +213,23 @@ include hL
 theorem pre_parts (h : pre S a m0) :
     m0.df = false ∧ StackOk m0 S ∧ reg m0 .rdi = envP a ∧ (reg m0 .rsi).toNat = bP a ∧
     (∀ c ∈ cells a, wordOf m0.dmem c.1 8 = c.2.toNat) ∧
-    (∀ r ∈ cellRegions a, Mapped m0.dmem r.1 r.2 ∧ OffStackL m0 S r.1 r.2 ∧
+    (∀ r ∈ cellRegions a, Mapped m0.dmem r.1 r.2 ∧ OffStack m0 S r.1 r.2 ∧
       Apart r.1 r.2 (blk a) (8 * be a)) ∧
-    TablesAtL m0 S (twiddleTablesL ++ [(tab, layersShuffleBytes)]) ∧
+    TablesAt m0 S (twiddleTables ++ [(tab, layersShuffleBytes)]) ∧
     GotAt m0 S [(blk a, 8 * be a)] ["memcpy"] ∧
-    Mapped m0.dmem (blk a) (8 * be a) ∧ OffStackL m0 S (blk a) (8 * be a) := by
+    Mapped m0.dmem (blk a) (8 * be a) ∧ OffStack m0 S (blk a) (8 * be a) := by
   obtain ⟨h1, h3, h4, h5, h6, h7, -, h9, -, h11, -, h17, h18⟩ := Layout.parts h
   exact ⟨h1, h3, h4, h5, h6, h7, h9, h11, h17, h18⟩
 
 /-- The table of `standard(N)`, off the stack and apart from the block. -/
 theorem ntt_of (h : pre S a m0) : ∃ ev tb, NttAt m0.dmem (self a) ev tb (N a) ∧
-    (∀ r ∈ nttRegionsL (self a) ev tb (N a), OffStackL m0 S r.1 r.2 ∧
+    (∀ r ∈ nttRegions (self a) ev tb (N a), OffStack m0 S r.1 r.2 ∧
       Apart r.1 r.2 (blk a) (8 * be a)) :=
   (Layout.parts h).2.2.2.2.2.2.1
 
 /-- The tables apart from the block. -/
 theorem tabs_apart (h : pre S a m0) :
-    TablesApart (blk a) (8 * be a) (twiddleTablesL ++ [(tab, layersShuffleBytes)]) :=
+    TablesApart (blk a) (8 * be a) (twiddleTables ++ [(tab, layersShuffleBytes)]) :=
   (Layout.parts h).2.2.2.2.2.2.2.2.1
 
 /-- The domain's size. -/
@@ -252,7 +255,7 @@ theorem stack_mapped (h : pre S a m0) {b : BitVec 64} {n : Nat}
   rwa [he] at this
 
 /-- The shuffle table's facts. -/
-theorem tab_at (h : pre S a m0) : TableAtL m0 S (tab, layersShuffleBytes) :=
+theorem tab_at (h : pre S a m0) : TableAt m0 S (tab, layersShuffleBytes) :=
   (pre_parts h).2.2.2.2.2.2.1 _ (List.mem_append_right _ (List.mem_singleton_self _))
 
 omit hL in
@@ -291,7 +294,7 @@ theorem entry_wf (h : pre S a m0) (hS : 48 ≤ S) : ((entryOf tab).envAt k (g0 t
   obtain ⟨-, -, hrdi, -, -, hcr, -, hgot, -⟩ := pre_parts h
   obtain ⟨hme, hoe, -⟩ := hcr (envP a, 72) (Layout.env_mem (pre := pre) a)
   obtain ⟨-, hnwg, hapg, -⟩ := hgot.1 "memcpy" (by simp)
-  obtain ⟨-, hmt, hot, -⟩ := tab_at h
+  obtain ⟨-, hmt, hot, -⟩ := (tab_at h).parts
   dsimp only at hme hoe hmt hot
   rw [offStack_iff hS0] at hoe hot
   unfold Apart at hapg
@@ -345,7 +348,7 @@ theorem entry_at (h : pre S a m0) (hS : smin ≤ S) :
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨hdf, -, hrdi, -, -, hcr, -, hgot, -⟩ := pre_parts h
   obtain ⟨-, hoe, -⟩ := hcr (envP a, 72) (Layout.env_mem (pre := pre) a)
-  obtain ⟨hbt, -, hot, -⟩ := tab_at h
+  obtain ⟨hbt, -, hot, -⟩ := (tab_at h).parts
   dsimp only at hoe hbt hot
   obtain ⟨-, hnwg, hapg, -⟩ := hgot.1 "memcpy" (by simp)
   have hg := frame_geom fsz (m0 := m0) (by omega)
@@ -406,7 +409,7 @@ theorem offs_ok (h : pre S a m0) : ∀ x ∈ offs a, OffOk S (blk a) (8 * be a) 
     rw [rsp_sub hS0] at hap
     exact ⟨hnw, hgot.mapped (by simp), by dsimp only; omega, hareas (blk a, 8 * be a) (by simp)⟩
   · rw [hx]
-    obtain ⟨-, hm, ho, -⟩ := htab _ (List.mem_append_right _ (List.mem_singleton_self _))
+    obtain ⟨-, hm, ho, -⟩ := (htab _ (List.mem_append_right _ (List.mem_singleton_self _))).parts
     rw [offStack_iff hS0] at ho
     have ha := htap _ (List.mem_append_right _ (List.mem_singleton_self _))
     simp only [layersShuffleBytes, reduceShuffleBytes, List.length_append, List.length_cons,
@@ -414,7 +417,7 @@ theorem offs_ok (h : pre S a m0) : ∀ x ∈ offs a, OffOk S (blk a) (8 * be a) 
     exact ⟨ho.1, hm, ho.2, ha⟩
   · rw [hx]
     obtain ⟨ev, tb, hntt, hreg⟩ := ntt_of h
-    obtain ⟨ho, hap⟩ := hreg (self a, nttBytes) (by simp [nttRegionsL])
+    obtain ⟨ho, hap⟩ := hreg (self a, nttBytes) (by simp [nttRegions])
     rw [offStack_iff hS0] at ho
     exact ⟨ho.1, ntt_mapped hntt, ho.2, hap⟩
 
@@ -601,7 +604,7 @@ theorem bnds_ok (h : pre S a m0) (hS : smin ≤ S) {B : Cut} {g : Nat → BitVec
   have := hF.ok
   obtain ⟨hS0, hS1⟩ := stack_facts h
   have hg := frame_geom fsz (m0 := m0) (by omega)
-  obtain ⟨-, -, -, htal⟩ := tab_at h
+  obtain ⟨-, -, -, htal⟩ := (tab_at h).parts
   intro q hq
   simp only [bndsOf, List.mem_append, List.mem_map, List.mem_singleton] at hq
   rcases hq with ⟨o, ho, rfl⟩ | rfl
@@ -648,8 +651,8 @@ theorem scr_of_inLim (h : pre S a m0) (hS : smin ≤ S) {env : Env}
 omit [Host] hL in
 /-- Off the entry's stack is off the stack of a call from the frame's base. -/
 theorem offStack_call (hS0 : S ≤ (rspOf m0).toNat) (hS : smin ≤ S) {d : MachineData}
-    (hd : rspOf d = fBase fsz m0) {x : BitVec 64} {n : Nat} (ho : OffStackL m0 S x n) :
-    OffStackL d 24 x n := by
+    (hd : rspOf d = fBase fsz m0) {x : BitVec 64} {n : Nat} (ho : OffStack m0 S x n) :
+    OffStack d 24 x n := by
   have := hF.ok
   have hg := frame_geom fsz (m0 := m0) (by omega)
   rw [offStack_iff hS0] at ho
@@ -694,18 +697,18 @@ theorem scratch_call (h : pre S a m0) (hS : smin ≤ S) {d : MachineData}
 /-- A table of the precondition's at a call from the frame's base. -/
 theorem table_call (h : pre S a m0) (hS : smin ≤ S) {d : MachineData}
     (hd : rspOf d = fBase fsz m0) (hk : Kept m0.dmem d.dmem) (hb : CutBase S (blk a) (8 * be a) m0 d)
-    {t : Label × List UInt8} (ht : t ∈ twiddleTablesL ++ [(tab, layersShuffleBytes)]) :
-    TableAtL d 24 t := by
+    {t : Label × List UInt8} (ht : t ∈ twiddleTables ++ [(tab, layersShuffleBytes)]) :
+    TableAt d 24 t := by
   obtain ⟨hS0, hS1⟩ := stack_facts h
   obtain ⟨-, -, -, -, -, -, htab, -⟩ := pre_parts h
-  obtain ⟨hby, hm, ho, hal⟩ := htab t ht
-  exact ⟨BytesAt.agree hby (agree_of hS0 (blk_nw h) hb ho (tabs_apart h t ht)),
-    fun i hi => hk _ (hm i hi), offStack_call hS0 hS hd ho, hal⟩
+  obtain ⟨hby, hm, ho, hal⟩ := (htab t ht).parts
+  exact .of_parts (BytesAt.agree hby (agree_of hS0 (blk_nw h) hb ho (tabs_apart h t ht)))
+    (fun i hi => hk _ (hm i hi)) (offStack_call hS0 hS hd ho) hal
 
 /-- **A call to `twiddle`** from a cut `A` with the regions `L` to `B`, with `A`'s regions, whose
 ghosts are below `j0`, its result RAX in ghost `j`: `twiddle(self, Lr, blkI)`, `B`'s aliases and
 facts given. -/
-theorem tw_call (htw : TwiddleSpecT) (h : pre S a m0) (hS : smin ≤ S) {L : List (BitVec 64 × Nat)}
+theorem tw_call (htw : TwiddleSpec) (h : pre S a m0) (hS : smin ≤ S) {L : List (BitVec 64 × Nat)}
     (hL0 : RegOk fsz m0 (offs a) L) (h0 : L[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56))
     (h3 : L[3]? = some ((Kraken.Labels.label! tab).toBitVec, 32))
     (h4 : L[4]? = some (fBase fsz m0, fsz))
@@ -713,7 +716,7 @@ theorem tw_call (htw : TwiddleSpecT) (h : pre S a m0) (hS : smin ≤ S) {L : Lis
     {st st1 : MachineState} (hA : At2 k m0 48 (Out fsz S m0) NoH A P g st)
     (hb0 : CutBase S (blk a) (8 * be a) m0 st.data) (hR : A.regions g = L) {j0 : Nat}
     (hlt : ∀ q ∈ A.rs, q.1 < j0) {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data)
-    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call twiddleLabelL B.i))
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call twiddleLabel B.i))
     (hBR : B.rs = A.rs) (hBbd : B.bounds = bndsOf slots) {j : Nat} (hj : j0 ≤ j)
     {σ : List (Nat × Sym)} (hσ : ∀ q ∈ σ, j0 ≤ q.1) {p : Nat} (hpl : A.rs.length ≤ p)
     (hok : callOk2 σ [(.rax, j)] [] A B p Sy [(4, 0, fsz)] [] [] = true)
@@ -747,8 +750,8 @@ theorem tw_call (htw : TwiddleSpecT) (h : pre S a m0) (hS : smin ≤ S) {L : Lis
       BitVec.ofInt_natCast, BitVec.add_zero]
     rfl
   obtain ⟨ev, tb, hntt, hnreg⟩ := ntt_of h
-  have hPc : TwiddlePreT (N a) Lr blkI st1.data :=
-    ⟨stackOk_call h hS hrsp1 hk1 (by unfold twiddleStackL; omega),
+  have hPc : TwiddlePre (N a) Lr blkI st1.data :=
+    ⟨stackOk_call h hS hrsp1 hk1 (by unfold twiddleStack; omega),
       fun t ht => table_call h hS hrsp1 hk1 hb1 (List.mem_append_left _ ht),
       ⟨ev, tb, (by rw [vrdi]; exact hntt.agree fun r hr => agree_of hS0 (blk_nw h) hb1 (hnreg r hr).1 (hnreg r hr).2),
         fun r hr => by rw [vrdi] at hr; exact offStack_call hS0 hS hrsp1 (hnreg r hr).1⟩,
@@ -768,7 +771,7 @@ theorem tw_call (htw : TwiddleSpecT) (h : pre S a m0) (hS : smin ≤ S) {L : Lis
     exact List.map_congr_left fun q hq => by rw [hg2 q.1 (hlt q hq)]
   have hb2 : CutBase S (blk a) (8 * be a) m0 st2.data :=
     ⟨hdf.trans hb1.1, (hb1.2.trans hso).mono fun x hx => hx.elim id fun hx =>
-      .inr (scratch_call h hS hrsp1 (by unfold twiddleStackL; omega) hx)⟩
+      .inr (scratch_call h hS hrsp1 (by unfold twiddleStack; omega) hx)⟩
   refine ⟨⟨hso.mono fun x hx => .inr (.inl hx), fun x hx => .inl (scratch_out h hS hrsp1 (by omega) hx),
     fun r b n hr i hi hx => ?_, hsv.2, hsv.1⟩, (fun c hc => by cases hc),
     (fresh2_none (by rw [hBR]; exact hpl)), hal _ _ hb2 hg2' hR2,

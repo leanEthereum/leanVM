@@ -2,12 +2,13 @@ module
 
 public import ProverAsm.Keccak.X64.Rebase
 public import Elf.X64.Sym.Cfg.At
+public import Elf.X64.Sym.Cfg.Acc
 
 /-!
 # A 4-way Keccak-f loop, run by run
 
 What a loop of the 4-way Keccak-f carries from one symbolic run to the next (`Permute`,
-`Full.Permute`): the model's rounds (`stepR`, `rounds`, `rounds_24` the whole permutation of each
+`Loop24`): the model's rounds (`stepR`, `rounds`, `rounds_24` the whole permutation of each
 state), rustc's round constants in region 1 (`RcOk`), and the lanes and round constants across a
 rebase (`lanesV_envOf`, `rcOk_envOf`), and what the runs write (`sameOutside_lim`: memory outside
 the ranges `lim` of the regions is as it was).

@@ -194,12 +194,6 @@ theorem n_eq : c.n = 8 := by simp [Call.n, hk, ProverAsm.Model.Witness.Tables.Ta
 omit [Host] he hS hp in
 theorem offsOk : OffsOk O c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl⟩
 
-omit he hk hS in
-/-- The stop calls' sites reach a stop. -/
-theorem stop_sites : ∀ d ∈ stops, ∀ st : MachineState, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
-    Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (step1 Host.exe) AtStop st :=
-  fun d hd _ hpc h8 hmap => stop_site hp (List.all_eq_true.mp stops_ok d hd) hpc h8 hmap
-
 /-- **From the head to the windows' checks' end**. -/
 theorem toJ {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head P g st) (hmem : MemAt c st.data) :
@@ -207,12 +201,12 @@ theorem toJ {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitV
       (fun g d => WinsP W.G c 8 none g ∧ MemAt c d ∧ GX c g) g' st') st := by
   have hn : W.n = c.n := (n_eq hk).symm
   have hG : W.G.Ok c.n := by rw [n_eq hk]; decide
-  refine Eventually.bind (W.headStep he hS W_ok hn hG hp headWalk (stop_sites hp)
+  refine Eventually.bind (W.headStep he hS W_ok hn hG (offsOk hk).rows hp headWalk (fun _ h => by cases h)
     (X := fun g d => MemAt c d ∧ GX c g) hA
     fun g' d hx hfs => ⟨MemAt.step he hS hmem hfs, gx_head he hk hS hA g' hx⟩) fun st1 h => ?_
   rcases h with h | ⟨ne, g1, h⟩
   · exact .done _ (.inl h)
-  · exact W.chain he hS W_ok hn hG hp walks (stop_sites hp) (gx_stable he hk hS) 7 1 ne g1
+  · exact W.chain he hS W_ok hn hG hp walks (fun _ h => by cases h) (gx_stable he hk hS) 7 1 ne g1
       st1 rfl (by decide) (by decide) h
 
 /-- **From the windows' checks' end to `__tls_get_addr`'s return**: ghost `63` the thread's block. -/

@@ -81,6 +81,32 @@ theorem fillTable_get (b : Bufs) (wins : Array Win) (fill : Nat → Nat → Arra
   · omega
   · exact hold buf j v hb hn
 
+/-- **A slot no nonempty window covers** holds after the fills of tables `0` to `t - 1` what it held before. -/
+theorem fillsTo_get_apart {b : Bufs} {wins : Array Win} {fill : Nat → Nat → Array K} {buf : Buf} {p : Nat}
+    (hap : ∀ c (hc : c < wins.size), wins[c].len ≠ 0 → wins[c].buf = buf →
+      ¬ (wins[c].off ≤ p ∧ p < wins[c].off + wins[c].len)) :
+    ∀ t, (fillsTo b wins fill t).get buf p = b.get buf p := by
+  intro t
+  induction t with
+  | zero => simp [fillsTo]
+  | succ t ih =>
+    rw [fillsTo_succ, ← ih]
+    exact fold_inv (fun _ (b' : Bufs) ↦ b'.get buf p = (fillsTo b wins fill t).get buf p) (tableWidths.getD t 0)
+      (fun i _ b' ↦ fillColumn wins fill t i b') _ rfl fun i _ b' hb' ↦ by
+      simp only [fillColumn]
+      rw [Bufs.get_writeRun, hb']
+      split_ifs with hw
+      swap
+      · rfl
+      exfalso
+      obtain ⟨hb, h1, h2, -⟩ := hw
+      by_cases hc : globalColumnBases.getD t 0 + i < wins.size
+      · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hc, Option.getD_some] at hb h1 h2
+        exact hap _ hc (by omega) hb.symm ⟨h1, h2⟩
+      · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega), Option.getD_none] at h1 h2
+        simp only [Win.empty] at h1 h2
+        omega
+
 theorem getD_none_eq {a : Array (Option K)} {j : Nat} {v : K} : a.getD j none = some v ↔ a[j]? = some (some v) := by
   rw [Array.getD_eq_getD_getElem?]
   cases a[j]? <;> simp
@@ -98,6 +124,14 @@ theorem KsAt.slot {d : DataMem} {a : BitVec 64} {xs : List K} (h : KsAt d a xs) 
   · obtain rfl : j = 0 := by simpa using hj
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     simpa using h k hk u hu
+
+/-- **The words at `a`** from each word at its slot. -/
+theorem ksAt_of_slots {d : DataMem} {a : BitVec 64} {xs : List K} (hnw : NoWrap a (8 * xs.length))
+    (h : ∀ k (hk : k < xs.length), KsAt d (off a (8 * k)) [xs[k]]) : KsAt d a xs := by
+  refine (ProverAsm.Layout.FillJob.Block.ksAt_iff hnw).2 fun k hk u hu => ?_
+  have hs := (ProverAsm.Layout.FillJob.Block.ksAt_iff (h k hk).1).1 (h k hk) 0 (by simp) u hu
+  rw [off, BitVec.add_assoc, ← BitVec.ofNat_add] at hs
+  simpa using hs
 
 /-- **A window's column in memory, slot by slot**: the column `col` at the window's address, of at least its length,
 holds its word `jj` at the window's slot `jj`. -/

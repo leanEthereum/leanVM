@@ -287,7 +287,8 @@ theorem pw_window (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) 
 /-- **A call of `keccak_f`** on the frame's lanes (offset `1472`), at a cut of the frame and the
 return address's slot: after it, at `B`, the lanes' ghosts (`100` to `124`) those of
 `keccakF1600 s`, the memory outside the frame and the callee's stack as before. -/
-theorem kf_call (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec) {A B : Cut2}
+theorem kf_call {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hpre : HashManyPre S m0) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {r : Nat}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hArs : A.rs = pwRs)
     (hAd : A.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)]) (hlab : A.labels = frameC.labels)
@@ -309,7 +310,7 @@ theorem kf_call (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec) {A B : Cut2
         a.toNat < (alignedBase m0).toNat + 3136) →
       P' (gC [] [] resL (A.envAt k g st.data) d2) d2)
     (hnn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually tr (fun st2 =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) B P' g' st2 ∧ NoNew m0 st2.data) st' := by
   obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
   have hn := hashManyStack_eq S
@@ -414,6 +415,14 @@ theorem kf_call (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec) {A B : Cut2
       dsimp only
       rw [erdi, eL, hlrc]
       omega
+  have hPc' : Keccak.KeccakFPre st'.data ∧ (∀ q, Scalar.keccakFRd st'.data q → hashManyRd S m0 q) ∧
+      ∀ q, Scalar.keccakFWr st'.data q → hashManyWr S m0 q := by
+    have hst : ∀ q, InRange (stackOf st'.data Keccak.keccakFStack) (Keccak.keccakFStack + 8) q →
+        hashManyWr S m0 q := fun q hq => callee_wr hpre ersp hK (Nat.le_refl _) hq
+    have hl : ∀ q, InRange (reg st'.data .rdi) 200 q → hashManyWr S m0 q := fun q hq =>
+      frame_wr hpre (o := 1472) (n := 200) (by decide) (by rw [erdi] at hq; exact hq)
+    exact ⟨hPc, fun q hq => hq.elim (fun h => rd_of_wr (hst q h)) fun h => h.elim
+      (fun h => rd_of_wr (hl q h)) rc_rd, fun q hq => hq.elim (hst q) (hl q)⟩
   have hW : ∀ x, InRange (reg st'.data .rdi) 200 x →
       InLim (A.envAt k g st.data) [(9, 1472, 1672)] x ∧
         (alignedBase m0).toNat + 1472 ≤ x.toNat ∧ x.toNat < (alignedBase m0).toNat + 1672 := by
@@ -430,10 +439,10 @@ theorem kf_call (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec) {A B : Cut2
     unfold stackOf at this
     rw [eS, hK280] at this
     omega
-  refine Eventually.mono (At2.call (l := Keccak.keccakFSym) (σ := []) (res := []) (resM := resL) (p := 11)
+  refine Eventually.monoR (At2.callR (l := Keccak.keccakFSym) (σ := []) (res := []) (resM := resL) (p := 11)
     (lim := [(10, 0, 8)]) (clim := [(9, 1472, 1672)]) (cp := [])
     (Rc := InRange (stackOf st'.data Keccak.keccakFStack) Keccak.keccakFStack)
-    (P' := fun g d => P' g d ∧ NoNew m0 d) hA hm hpc hkf hPc hBi hok fun st2 hq => ?_)
+    (P' := fun g d => P' g d ∧ NoNew m0 d) hA hm hpc hR.kf hPc' hBi hok fun st2 hq => ?_)
     fun st2 h => ⟨_, h.of_and⟩
   obtain ⟨hby2, ⟨hso, hsv⟩, hdf2⟩ := hq
   have hnn2 : NoNew m0 st2.data := (hnn.of_match hA.wf rfl hm).of_sameOutside hso fun a h => by
@@ -664,13 +673,15 @@ theorem to_pw (hpre : HashManyPre S m0) {A B : Cut2} {P P' : (Nat → BitVec 64)
 /-! ## The loop's steps -/
 
 /-- **From the loop's head to its call**: block `b`'s words XORed into the lanes. -/
-theorem bk_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem bk_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) kP (KPP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70 ∧ g' 72 = g 72) st := by
   obtain ⟨hdf, h40, i, b, hIn, hout, hb, h72, h73, hl⟩ := hA.p
-  refine At2.walk hp hA wBK (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (bC_in hpre hA h40 hIn.2.1 hb h73)
+    wBK (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
   have hg : ∀ j < 125, (j < 64 ∨ (64 < j ∧ j < 100) ∨ 117 ≤ j) →
       gOf σbk (bC.envAt k g st.data) j = g j := fun j hj h => by
@@ -710,9 +721,10 @@ theorem bk_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     exact hl q hq
 
 /-- **The loop's call**: `keccak_f` on the lanes, to after it. -/
-theorem kp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec)
+theorem kp_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) kP (KPP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) kC (KCP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70 ∧ g' 72 = g 72) st := by
   obtain ⟨i, b, ⟨hdf, h40, h64, hIn, hout, hb, h72, h73⟩, hl⟩ := hA.p
@@ -720,12 +732,14 @@ theorem kp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.Kec
   have r9' : (kP.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
     rw [← h40]; exact r9
   obtain ⟨hnR, -, hb1, hb2⟩ := stack_nums hpre
-  refine At2.walk hp hA wKC (allOf_retIs (c := kP) (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (in_slot hpre hA (X := []) rfl rfl (by decide) h40 h64
+    fun _ _ h => by simp at h) wKC (allOf_retIs (c := kP) (by decide +kernel))
+    ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
-  refine (kf_call (B := kC) (P' := fun g' d => KCP m0 g' d ∧ (g' 70 = g 70 ∧ g' 72 = g 72)) hpre
-    hkf hA rfl rfl rfl (fun q hq => hq) hdf h40 h64 rfl rfl rfl rfl rfl hm hpc kc_regs.1 kc_regs.2 kc_ok
+  refine (kf_call (B := kC) (P' := fun g' d => KCP m0 g' d ∧ (g' 70 = g 70 ∧ g' 72 = g 72)) hR hpre
+    hA rfl rfl rfl (fun q hq => hq) hdf h40 h64 rfl rfl rfl rfl rfl hm hpc kc_regs.1 kc_regs.2 kc_ok
     (lanes_bytes hA (fun w hw => List.mem_append_right _ hw) r9' hl)
-    (fun d2 hdf2 hlanes hsame => ?_) hn).mono fun _ ⟨g', h, hn'⟩ => ⟨g', h.of_and.1, hn', h.of_and.2⟩
+    (fun d2 hdf2 hlanes hsame => ?_) hn).monoR fun _ ⟨g', h, hn'⟩ => ⟨g', h.of_and.1, hn', h.of_and.2⟩
   have hgk : ∀ j < 100, gC [] [] resL (kP.envAt k g st.data) d2 j = g j :=
     fun j hj => gC_other (.inl hj)
   obtain ⟨hi0, hi, h70, h71⟩ := hIn
@@ -741,9 +755,10 @@ theorem kp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.Kec
   omega
 
 /-- **After the loop's call**: to the next block's head while one is left, else to the tail's. -/
-theorem kc_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem kc_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) kC (KCP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70 ∧ g' 72 = BitVec.ofNat 64 136 + g 72) ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) tC (TP m0) g' st' ∧ NoNew m0 st'.data ∧
@@ -767,7 +782,8 @@ theorem kc_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     omega
-  refine At2.walk hp hA wKB (allOf_retOk (by decide +kernel)) ⟨?_, ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (in_slot hpre hA (X := []) rfl rfl (by decide) h40 h64
+    fun _ _ h => by simp at h) wKB (allOf_retOk (by decide +kernel)) ⟨?_, ?_, trivial⟩
   · -- Another whole block.
     rintro st' ⟨hm, hc, hpc⟩
     have h1 : (!(CmpOp.apply .eq .W64 (blkS.eval (kC.envAt k g st.data))

@@ -41,19 +41,19 @@ def tailJnS : Sym :=
 def σ109_168 : List (Nat × Sym) :=
   [(53, .bin .add .W64 (.var 47) (.bin .mul .W64 jnS (.lit 8))), (54, tailJnS)]
 
-theorem x109_3 : exitOk 48 c109.toCut w109.S3 (.var 16) [] = true := by heavy_decide
-theorem e109_109 : edgeOkF 18 σNext c109 c109 13 w109.S4 [] = true := by heavy_decide
+theorem x109_3 : exitOk 48 c109.toCut w109.S3 (.var 16) [] = true := by decide +kernel
+theorem e109_109 : edgeOkF 18 σNext c109 c109 13 w109.S4 [] = true := by decide +kernel
 theorem e109_168 : callOk2 σ109_168 [] [] c109 c168 13 w109.S5 [(4, 0, 296)] [(4, 72, 104)] [] =
-    true := by heavy_decide
-theorem e109_125 : edgeOkF 18 σ109_125 c109 c125 13 w109.S6 [] = true := by heavy_decide
+    true := by decide +kernel
+theorem e109_125 : edgeOkF 18 σ109_125 c109 c125 13 w109.S6 [] = true := by decide +kernel
 theorem c109_109 : (c109.dirty ++ []).all (covered σNext [] c109 c109) = true := by decide
 theorem c109_125 : (c109.dirty ++ []).all (covered σ109_125 [] c109 c125) = true := by decide
 theorem c109_168 : (c109.dirty ++ [(4, 0, 296)] ++ [(4, 72, 104)]).all
     (covered σ109_168 (exOf [] []) c109 c168) = true := by decide
 theorem r109_168 : w109.S5.reg .rsp = some (.ptr 4 0) ∧ w109.S5.reg .rdi = some (.ptr 4 72) ∧
-    w109.S5.reg .rsi = some tailJnS ∧ w109.S5.reg .rdx = some (.var 45) := by heavy_decide
+    w109.S5.reg .rsi = some tailJnS ∧ w109.S5.reg .rdx = some (.var 45) := by decide +kernel
 theorem z109_168 : ∀ t < 4, ∀ u < 8, findWrite 4 (72 + 8 * t + u) w109.S5.mem = some (.lit 0, u) := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}
@@ -66,7 +66,7 @@ def After109 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (M : Nat) (st : Machi
 
 set_option maxHeartbeats 1000000 in
 /-- **From a mul loop's row head.** -/
-theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c109_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c109 (P109 S a m0) g st) :
     Eventually (step1 Host.exe) (After109 k S a m0 (μHead a g)) st := by

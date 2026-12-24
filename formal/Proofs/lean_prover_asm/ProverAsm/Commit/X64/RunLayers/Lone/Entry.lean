@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Commit.X64.RunLayers.Lone.Kit
 public import Elf.X64.Got
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.WalkCmd
@@ -54,7 +53,7 @@ def σE : List (Nat × Sym) :=
     (27, .load 1 56 8), (28, .load 1 64 8)]
 
 omit [Host] in
-theorem eEntry : edgeOkF 18 σE entry c10 4 wEntry.S0 [(0, 0, 48)] = true := by heavy_decide
+theorem eEntry : edgeOkF 18 σE entry c10 4 wEntry.S0 [(0, 0, 48)] = true := by decide +kernel
 
 omit [Host] in
 theorem cEntry : [(0, 0, 48)].all (covered σE [] entry c10) = true := by decide
@@ -72,7 +71,7 @@ theorem entry_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) :
     rw [hrdi] at this; exact this
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  have hb := base_step (lim := [(0, 0, 48)]) hA.p rfl rfl hA.wf hm (by heavy_decide)
+  have hb := base_step (lim := [(0, 0, 48)]) hA.p rfl rfl hA.wf hm (by decide +kernel)
     fun x hx => .inr (scr_of_inLim h hS (by show (entry.regions (g0 ".LCPI637_0" m0))[0]? = _; rw [hER]; rfl)
       (.inr (by show (entry.regions (g0 ".LCPI637_0" m0)).length ≤ 4; rw [hER]; simp)) (by decide) hx)
   let env := entry.envAt k (g0 ".LCPI637_0" m0) m0
@@ -195,7 +194,7 @@ theorem rs13_R [Kraken.Labels] {B : Cut} (hB : B.rs = rs13) {g : Nat → BitVec 
 def σ11 : List (Nat × Sym) := [(23, .load 6 0 8), (24, .load 6 8 8)]
 
 omit [Host] in
-theorem e10 : edgeOkF 18 σ11 c10 c11 11 w10.S0 [] = true := by heavy_decide
+theorem e10 : edgeOkF 18 σ11 c10 c11 11 w10.S0 [] = true := by decide +kernel
 
 omit [Host] in
 theorem c10c : (c10.dirty ++ []).all (covered σ11 [] c10 c11) = true := by decide
@@ -212,7 +211,7 @@ theorem c10_step (hp : Placed code k) (h : LonePre S a m0) (hS : 400 ≤ S) {g :
   have hRA := c10_R h17 h5 hG
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w10 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  have hb := base_step (lim := []) hb0 rfl rfl hA.wf hm (by heavy_decide)
+  have hb := base_step (lim := []) hb0 rfl rfl hA.wf hm (by decide +kernel)
     fun x hx => (not_inLim_nil hx).elim
   let env := c10.envAt k g st.data
   have hw : ∀ (o : Nat) (v : BitVec 64), (a.pGlobal + BitVec.ofNat 64 o, v) ∈ a.cells → o + 8 ≤ 16 →

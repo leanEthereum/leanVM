@@ -82,7 +82,7 @@ variable [Kraken.Labels]
   s3 := gaHead.S3
   s4 := gaHead.S3
   wH := gaHead
-  cN_eval := gaCN_eval
+  cN_eval := fun _ ↦ gaCN_eval
   cT_eval := cT_eval
   ok := by decide +kernel
 

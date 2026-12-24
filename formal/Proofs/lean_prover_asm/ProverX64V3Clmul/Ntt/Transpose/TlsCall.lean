@@ -55,17 +55,6 @@ end
 
 public section
 
-/-- The callee's stack below RSP is part of a larger one's. -/
-theorem scratchRet_mono {m : MachineData} {S S' : Nat} (hS : S ≤ (rspOf m).toNat) (hle : S' ≤ S)
-    {p : BitVec 64} (hp : scratchRet m S' p) : scratchRet m S p := by
-  unfold scratchRet InRange at *
-  have := p.isLt
-  have := (rspOf m).isLt
-  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat] at hp ⊢
-  rw [Nat.mod_eq_of_lt (show S' < 2 ^ 64 by omega)] at hp
-  rw [Nat.mod_eq_of_lt (show S < 2 ^ 64 by omega)]
-  omega
-
 /-- **The runtime's precondition for a smaller stack.** -/
 theorem RtPre.mono [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtState} {m : MachineData}
     (h : RtPre rt S σ m) (hle : S' ≤ S) : RtPre rt S' σ m :=

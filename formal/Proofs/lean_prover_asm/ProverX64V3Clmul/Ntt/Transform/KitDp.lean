@@ -71,7 +71,7 @@ variable [Kraken.Labels]
   s3 := dpHead.S3
   s4 := dpHead.S3
   wH := dpHead
-  cN_eval := cN_eval
+  cN_eval := fun _ ↦ cN_eval
   cT_eval := cT_eval
   ok := by decide +kernel
 

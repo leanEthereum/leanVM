@@ -27,7 +27,7 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Commit.X64.Keep (RtK FreshK)
+open ProverAsm.Commit.X64.Keep (FreshK)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 open ProverX64V3Clmul.Pool.GPowers (gWord mulByG stepS maskS powAcc mulAsm mulHi spillByte)
 open ProverAsm.FieldE (mul64 square64)

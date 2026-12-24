@@ -93,7 +93,7 @@ theorem msg_next (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
       have cov := lane_cov
       simp only [Bool.and_eq_true] at cov
       exact cov.2) rfl
-    (fun a h ↦ (hR.linesOut hx.tlsT (hcw a (hW a h))).elim .inl .inr) ?_
+    (fun a h ↦ (hR.linesOut hx.scr (hcw a (hW a h))).elim .inl .inr) ?_
     (fun q hq ↦ aliasesV_eval (k := k) (c := c240) (g' := g') hx rfl hHG hVG hTS'.2.2.2.2.2.1 q
       (by rw [show c240.aliases = aliasesV from rfl] at hq; exact hq))
     (fun q hq ↦ by simp [c240, base] at hq) ⟨⟨hTS', h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn',

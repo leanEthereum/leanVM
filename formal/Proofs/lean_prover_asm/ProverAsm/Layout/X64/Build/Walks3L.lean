@@ -10,7 +10,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 # The build fragment's third segment (S3): the walk from `c3L`
 
 `wk3L` from `c3L`: the spare slots' loop again (`c3L`), or past it as `w3`; each leaf checked by `leaf3Ok c3L`. The
-check is decided on the compiled walk.
+kernel checks the walk's literal leaves.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -25,7 +25,7 @@ set_option Elab.async false
 sym_walk_shared wk3L := run code jt cuts3 c3L.i c3L.S
 
 theorem wk3L_ok : leavesOk (run code jt cuts3 c3L.i c3L.S) (leaf3Ok c3L) = true := by
-  heavy_decide
+  rw [wk3L]; decide +kernel
 
 end
 

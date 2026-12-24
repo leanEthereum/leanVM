@@ -54,8 +54,8 @@ theorem pre_parts (hpre : StackOffsetsPre rt S σ0 sizes m0) :
     RtPre rt S σ0 m0 ∧ Mapped m0.dmem (reg m0 .rdi) 32 ∧ UsizesAt m0.dmem (reg m0 .rsi) sizes ∧
       (reg m0 .rdx).toNat = sizes.length ∧ (∀ s ∈ sizes, s < 64) ∧
       (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧
-      Regions σ0 m0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] ∧
-      PoolsAt σ0 S [(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)] m0 ∧ m0.df = false := by
+      Regions σ0 m0 S [(reg m0 .rdi, 32)] ∧ SizesArea σ0 m0 S (reg m0 .rdi) (reg m0 .rsi) (8 * sizes.length) ∧
+      PoolsAt σ0 S [(reg m0 .rdi, 32)] m0 ∧ m0.df = false := by
   unfold StackOffsetsPre at hpre; exact hpre
 
 /-- The entry state's runtime precondition. -/
@@ -65,7 +65,7 @@ theorem pre_rt (hpre : StackOffsetsPre rt S σ0 sizes m0) : RtPre rt S σ0 m0 :=
 /-- The GOT slots of `stackOffsetsGot`, the runtime's (`RtPre`'s `GotSlots`), apart from the
 stack and the areas, none of them the runtime's. -/
 theorem pre_got (hpre : StackOffsetsPre rt S σ0 sizes m0) :
-    GotAt m0 S ([(reg m0 .rdi, 32), (reg m0 .rsi, 8 * sizes.length)].filter fun r => 0 < r.2)
+    GotAt m0 S ([(reg m0 .rdi, 32)].filter fun r => 0 < r.2)
       stackOffsetsGot ∧ ∀ l ∈ stackOffsetsGot, ∀ i < 8, ¬σ0.own (off (gotAddr l) i) :=
   gotAt_of_regions (pre_parts hpre).1 (pre_parts hpre).2.2.2.2.2.2.2.1 (by decide)
 
@@ -173,9 +173,19 @@ theorem usizes_mapped {d : DataMem} {a : BitVec 64} {ns : List Nat} (h : UsizesA
 /-- **`sizes` is the function's to read**: its bytes. -/
 theorem sizes_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {i : Nat} (hi : i < 8 * sizes.length) :
     Mine σ0 S m0 (reg m0 .rsi + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, hs, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨hoff, hown⟩ := hall (reg m0 .rsi, 8 * sizes.length) (by simp)
-  exact mine_of_region hpre (usizes_mapped hs) hoff hown.1 hi
+  obtain ⟨-, -, hs, -, -, -, -, -, ⟨-, hsz⟩, -⟩ := pre_parts hpre
+  exact ⟨usizes_mapped hs i hi, (hsz i hi).2.1, (hsz i hi).1⟩
+
+/-- The result is apart from a nonempty `sizes`. -/
+theorem res_sizes_apart (hpre : StackOffsetsPre rt S σ0 sizes m0) (hn : 0 < sizes.length) :
+    Apart (reg m0 .rdi) 32 (reg m0 .rsi) (8 * sizes.length) := by
+  obtain ⟨-, -, -, -, -, -, -, ⟨hall, -⟩, ⟨-, hsz⟩, -⟩ := pre_parts hpre
+  obtain ⟨⟨hnw, -⟩, -⟩ := hall (reg m0 .rdi, 32) (by simp)
+  unfold NoWrap at hnw
+  refine Classical.byContradiction fun hap => ?_
+  obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart (by decide) (by omega) hap
+  obtain ⟨j, hj, rfl⟩ := addr_of_range h3 h4
+  exact (hsz j hj).2.2 (by rw [inRange_iff hnw]; exact ⟨h1, h2⟩)
 
 /-- **The result is the function's** until the exit: its 32 bytes. -/
 theorem res_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {i : Nat} (hi : i < 32) :
@@ -195,19 +205,13 @@ theorem got_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {l : Label} (hl : l 
 theorem pool_mine (hpre : StackOffsetsPre rt S σ0 sizes m0) {p : Label × List Nat}
     (hp : p ∈ poolWords) {i : Nat} (hi : i < 8 * p.2.length) :
     Mine σ0 S m0 (labelAddr p.1 + BitVec.ofNat 64 i) := by
-  obtain ⟨-, -, -, -, -, -, -, -, ⟨hpools, -⟩, -⟩ := pre_parts hpre
+  obtain ⟨-, -, -, -, -, -, -, -, -, ⟨hpools, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hw, hoff, -, -, hown⟩ := hpools p hp
   exact mine_of_region hpre (usizes_mapped hw) hoff hown hi
 
 /-- The `8 n` bytes of `sizes` fit below `2^64`. -/
 theorem len8 (hpre : StackOffsetsPre rt S σ0 sizes m0) : 8 * sizes.length < 2 ^ 64 := by
-  obtain ⟨-, -, -, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨⟨hnw, hap⟩, -⟩ := hall (reg m0 .rsi, 8 * sizes.length) (by simp)
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  unfold NoWrap at hnw
-  unfold Apart at hap
-  rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0] at hap
-  simp only at hnw hap
+  have := (pre_parts hpre).2.2.2.2.2.2.1
   omega
 
 /-! ## Dirty ranges -/

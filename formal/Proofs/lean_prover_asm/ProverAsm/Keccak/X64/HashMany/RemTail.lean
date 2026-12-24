@@ -238,13 +238,15 @@ theorem data_kept (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) 
     At2.get_outside hpre hA hwin (by rw [ea]; omega) hout (hmap _ hx)]
 
 /-- **From the tail's head to the call**: the frame's bytes at `1280` zeroed. -/
-theorem tm_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem tm_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tC (TP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) tM (TMP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70) st := by
   obtain ⟨hdf, h40, i, hIn, hout, hl⟩ := hA.p
-  refine At2.walk hp hA wTM (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (cut_in0 hpre hA rfl rfl (by decide) h40)
+    wTM (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
   have hg : ∀ j < 125, j ≠ 64 → gOf σtm (tC.envAt k g st.data) j = g j := fun j hj h => by
     simp only [gOf, sv_tm_ne j hj h]; rfl
@@ -269,9 +271,10 @@ theorem tm_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     fun q hq => (hg (100 + q) (by omega) (by omega)).trans (hl q hq)⟩
 
 /-- **The call of `memcpy`**: the input's tail into the frame's bytes at `1280`. -/
-theorem cp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S)
+theorem cp_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tM (TMP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) mC (MCP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, hl⟩ := hA.p
@@ -296,7 +299,8 @@ theorem cp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
     rw [sub_toNat (by rw [hblk, h3]; unfold blkN; omega), hblk, h3]
     unfold blkN; omega
   have hlen := tailB_length hpre hi
-  refine At2.walk hp hA wCP (allOf_retIs (c := tM) (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (in_slot hpre hA (X := []) rfl rfl (by decide) h40 h64
+    fun _ _ h => by simp at h) wCP (allOf_retIs (c := tM) (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
   obtain ⟨-, r9, r10, -⟩ := pw_regions (c := tM.toCut) rfl g
   have r9' : (tM.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
@@ -356,10 +360,10 @@ theorem cp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
     have := inRange_toNat h (by rw [eD]; omega)
     rw [eD] at this
     exact this
-  refine Eventually.mono (At2.call (l := "memcpy") (σ := []) (res := []) (resM := []) (p := 11)
+  refine Eventually.monoR (At2.callR (l := "memcpy") (σ := []) (res := []) (resM := []) (p := 11)
     (lim := [(10, 0, 8)]) (clim := [(9, 1280, 1416)]) (cp := [])
     (Rc := ProverAsm.Runtime.scratch st'.data S) (P' := fun g' d => MCP m0 g' d ∧ NoNew m0 d ∧ g' 70 = g 70)
-    hA hm hpc hcpy hPc rfl cp_ok fun st2 hq => ?_) fun st2 h => ⟨_, h.of_and.1, h.of_and.2⟩
+    hA hm hpc hR.mc hPc rfl cp_ok fun st2 hq => ?_) fun st2 h => ⟨_, h.of_and.1, h.of_and.2⟩
   obtain ⟨⟨⟨d, ⟨-, hbytes, hsod, hsvd⟩, hsc⟩, hkd⟩, hdf2⟩ := hq
   simp only [erdi, ersi, erdx] at hbytes hsod
   have hsoS : SameOutside st'.data.dmem st2.data.dmem (fun a =>
@@ -458,9 +462,10 @@ theorem cp_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
       exact hz.trans (by simp [Sym.eval, byteOf])
 
 /-- **The padding**: from `mC` to `pC`, the frame's bytes at `1280` the padded block's. -/
-theorem mp_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem mp_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) mC (MCP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) pC (PCP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, hl, hbuf⟩ := hA.p
@@ -480,7 +485,8 @@ theorem mp_spec (hp : Placed code k) (hpre : HashManyPre S m0)
   have r9' : (mC.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
     rw [← h40]; exact r9
   have b9 : (mC.envAt k g st.data).base 9 = alignedBase m0 := Env.base_eq r9'
-  refine At2.walk hp hA wMP (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (in_slot hpre hA (X := []) rfl rfl (by decide) h40 h64
+    fun _ _ h => by simp at h) wMP (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
   have hso := hm.sameOutside_within hA.wf (writes_of_edge mp_ok)
   refine .done _ ⟨_, next_pw (B := pC) (σ := []) hA hm hpc mp_ok rfl rfl

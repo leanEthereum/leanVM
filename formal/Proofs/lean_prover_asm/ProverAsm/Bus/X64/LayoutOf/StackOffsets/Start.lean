@@ -77,7 +77,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 80 ≤ S := by omega
   have hA := entry_at (k := k) hpre hS
-  obtain ⟨hrt0, -, -, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
+  obtain ⟨hrt0, -, -, -, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
   have h3 := g0_3 hpre
@@ -153,7 +153,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
     · -- the pools' alignment
       simp only [pm, List.mem_singleton] at hq
       subst hq
-      obtain ⟨-, -, -, -, -, -, -, -, ⟨-, -, hal32⟩, -⟩ := pre_parts hpre
+      obtain ⟨-, -, -, -, -, -, -, -, -, ⟨-, -, hal32⟩, -⟩ := pre_parts hpre
       have hb : (pm.envAt k (gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data) st2.data).base 5 =
           labelAddr ".LCPI1167_0" := by
         rw [Env.base_eq (b := gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 21) (n := 32) rfl]

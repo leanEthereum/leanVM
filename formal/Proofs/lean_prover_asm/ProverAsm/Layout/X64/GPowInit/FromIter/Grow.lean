@@ -117,7 +117,7 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
   have hB := hpre.base
   obtain ⟨hS0, hS1⟩ := stack_bounds hpre
   have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
-  obtain ⟨hdf, hinp, hlp, hv⟩ := hA.p
+  obtain ⟨hh, hdf, hinp, hlp, hv⟩ := hA.p
   have h17 := base17 hA
   have hb0 : (h.envAt k g st.data).regions[0]? = some (g 17, 104) := rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wH ⟨trivial, rfl, trivial⟩ ?_
@@ -141,8 +141,8 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
       (fresh_slot (g' := gOf σHT (h.envAt k g st.data)) hpre hS hA rfl rfl rfl hinp.1 rfl rfl rfl hnb hlt e39)
       (slot_alias e39) (fun q hq => by cases hq)
       (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) ha)) .inr)
-      ⟨(hm.df).trans hdf, ⟨hinp.1, hinp.2.1, hinp.2.2⟩, hlp, ⟨σ, hrt, hl, hnb, hks, hle, hcap, hpos⟩, hlt, e39⟩,
-      rfl⟩)
+      ⟨hh.trans (hole_walk hm hA.wf rfl), (hm.df).trans hdf, ⟨hinp.1, hinp.2.1, hinp.2.2⟩, hlp,
+        ⟨σ, hrt, hl, hnb, hks, hle, hcap, hpos⟩, hlt, e39⟩, rfl⟩)
   · -- the `Vec` full: `do_reserve_and_handle`
     have heq : g 33 = g 36 := by
       have := hc.1
@@ -267,7 +267,7 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (g 35) (8 * (g 36).toNat) a ∨
         (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 hx => hx.elim (fun hx => .inr (.inl ⟨_, hx, rfl⟩)) fun hx => .inr (.inr hx)
-    intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', _, hbl', hby, hlive, hmv, hno, _, _, hdf2⟩
+    intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', _, hbl', hby, hlive, hmv, hno, _, hhk, hdf2⟩
     rw [hG] at hpost
     rw [hrdi] at hraw hno
     rw [hrsi] at hroom hby
@@ -354,7 +354,7 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
         rfl
       have h37n : (BitVec.ofNat 64 h'.cap.toNat).toNat = h'.cap.toNat := by
         rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hcapn]
-      refine ⟨hdf2, ⟨hinp.1, hinp.2.1, hinp.2.2⟩, hlp,
+      refine ⟨(hh.trans (hole_walk hm hA.wf rfl)).trans hhk, hdf2, ⟨hinp.1, hinp.2.1, hinp.2.2⟩, hlp,
         ⟨σ', ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a ha => ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with hx | hx | hx | hx
         · exact hrt.2.2 a hx
@@ -388,7 +388,7 @@ theorem rv_step (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0) (
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 x s ps n m0) g' st' ∧
         (g' 33).toNat = (g 33).toNat) st := by
   have hB := hpre.base
-  obtain ⟨hdf, hinp, hlp, hv, hlt⟩ := hA.p
+  obtain ⟨hh, hdf, hinp, hlp, hv, hlt⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRv ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
@@ -402,8 +402,8 @@ theorem rv_step (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0) (
     (fresh_slot (g' := gOf σRT (rv.envAt k g st.data)) hpre hS hA rfl rfl rfl hinp.1 rfl rfl rfl hnb hlt e39)
     (slot_alias e39) (fun q hq => by cases hq)
     (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) ha)) .inr)
-    ⟨(hm.df).trans hdf, ⟨hinp.1, hinp.2.1, hinp.2.2⟩, hlp, ⟨σ, hrt, hl, hnb, hks, hle, hcap, hpos⟩, hlt, e39⟩,
-    rfl⟩
+    ⟨hh.trans (hole_walk hm hA.wf rfl), (hm.df).trans hdf, ⟨hinp.1, hinp.2.1, hinp.2.2⟩, hlp,
+      ⟨σ, hrt, hl, hnb, hks, hle, hcap, hpos⟩, hlt, e39⟩, rfl⟩
 
 end
 

@@ -71,15 +71,15 @@ theorem c36_102s : (c36.dirty ++ [(4, 0, 680)]).all (covered (σ36 srcS) [] c36 
   decide
 theorem c36_78s : (c36.dirty ++ [(4, 0, 680)]).all (covered (σ36 srcS) [] c36 c78) = true := by
   decide
-theorem e36_102n : edgeOkF 18 (σ36 (.lit 0)) c36 c102 13 w36.S3 [(4, 0, 680)] = true := by heavy_decide
-theorem e36_78n : edgeOkF 18 (σ36 (.lit 0)) c36 c78 13 w36.S4 [(4, 0, 680)] = true := by heavy_decide
-theorem e36_102s : edgeOkF 18 (σ36 srcS) c36 c102 13 w36.S7 [(4, 0, 680)] = true := by heavy_decide
-theorem e36_78s : edgeOkF 18 (σ36 srcS) c36 c78 13 w36.S8 [(4, 0, 680)] = true := by heavy_decide
-theorem e79_116 : edgeOkF 18 [] c79 c116 13 w79.S5 [] = true := by heavy_decide
-theorem e79_97 : edgeOkF 18 [] c79 c97 13 w79.S6 [] = true := by heavy_decide
-theorem e103_116 : edgeOkF 18 [] c103 c116 13 w103.S4 [] = true := by heavy_decide
-theorem e103_97 : edgeOkF 18 [] c103 c97 13 w103.S5 [] = true := by heavy_decide
-theorem e98_117 : edgeOkF 18 [] c98 c117 13 w98.S0 [] = true := by heavy_decide
+theorem e36_102n : edgeOkF 18 (σ36 (.lit 0)) c36 c102 13 w36.S3 [(4, 0, 680)] = true := by decide +kernel
+theorem e36_78n : edgeOkF 18 (σ36 (.lit 0)) c36 c78 13 w36.S4 [(4, 0, 680)] = true := by decide +kernel
+theorem e36_102s : edgeOkF 18 (σ36 srcS) c36 c102 13 w36.S7 [(4, 0, 680)] = true := by decide +kernel
+theorem e36_78s : edgeOkF 18 (σ36 srcS) c36 c78 13 w36.S8 [(4, 0, 680)] = true := by decide +kernel
+theorem e79_116 : edgeOkF 18 [] c79 c116 13 w79.S5 [] = true := by decide +kernel
+theorem e79_97 : edgeOkF 18 [] c79 c97 13 w79.S6 [] = true := by decide +kernel
+theorem e103_116 : edgeOkF 18 [] c103 c116 13 w103.S4 [] = true := by decide +kernel
+theorem e103_97 : edgeOkF 18 [] c103 c97 13 w103.S5 [] = true := by decide +kernel
+theorem e98_117 : edgeOkF 18 [] c98 c117 13 w98.S0 [] = true := by decide +kernel
 theorem c98_117 : (c98.dirty ++ []).all (covered [] [] c98 c117) = true := by decide
 theorem c79_97 : (c79.dirty ++ []).all (covered [] [] c79 c97) = true := by decide
 theorem c79_116 : (c79.dirty ++ []).all (covered [] [] c79 c116) = true := by decide
@@ -90,20 +90,20 @@ theorem c117_1431 : (c117.dirty ++ [(4, 0, 680)]).all (covered [] [] c117 c1431)
 /-- The source's rows the loop's head finds in the frame, written by `c117`'s leaf with a source. -/
 theorem w117_src : ∀ s, 1 ≤ s → s < 4 → ∀ u < 8,
     findWrite 4 (584 + 8 * s + u) w117.S2.mem = some (plusSlabs (.var 35) s, u) := by decide
-theorem e117_1431n : edgeOkF 18 [] c117 c1431 13 w117.S0 [(4, 0, 680)] = true := by heavy_decide
-theorem e117_193n : edgeOkF 18 σ193 c117 c193 13 w117.S1 [(4, 0, 680)] = true := by heavy_decide
-theorem e117_193s : edgeOkF 18 σ193 c117 c193 13 w117.S2 [(4, 0, 680)] = true := by heavy_decide
-theorem e117_1431s : edgeOkF 18 [] c117 c1431 13 w117.S3 [(4, 0, 680)] = true := by heavy_decide
+theorem e117_1431n : edgeOkF 18 [] c117 c1431 13 w117.S0 [(4, 0, 680)] = true := by decide +kernel
+theorem e117_193n : edgeOkF 18 σ193 c117 c193 13 w117.S1 [(4, 0, 680)] = true := by decide +kernel
+theorem e117_193s : edgeOkF 18 σ193 c117 c193 13 w117.S2 [(4, 0, 680)] = true := by decide +kernel
+theorem e117_1431s : edgeOkF 18 [] c117 c1431 13 w117.S3 [(4, 0, 680)] = true := by decide +kernel
 
 theorem dir78 : RunLayersClosure3.code[78]? = some (divDir .W64 .rcx) := by decide
 theorem dir102 : RunLayersClosure3.code[102]? = some (divDir .W32 .rcx) := by decide
 theorem dir97 : RunLayersClosure3.code[97]? = some (divDir .W64 .r14) := by decide
 theorem dir116 : RunLayersClosure3.code[116]? = some (divDir .W32 .r14) := by decide
 
-theorem e78 : edgeOkF 18 [] c78 c79 13 (divS c78 36 37) [] = true := by heavy_decide
-theorem e102 : edgeOkF 18 [] c102 c103 13 (divS c102 36 37) [] = true := by heavy_decide
-theorem e97 : edgeOkF 18 [] c97 c98 13 (divS c97 38 39) [] = true := by heavy_decide
-theorem e116 : edgeOkF 18 [] c116 c117 13 (divS c116 38 39) [] = true := by heavy_decide
+theorem e78 : edgeOkF 18 [] c78 c79 13 (divS c78 36 37) [] = true := by decide +kernel
+theorem e102 : edgeOkF 18 [] c102 c103 13 (divS c102 36 37) [] = true := by decide +kernel
+theorem e97 : edgeOkF 18 [] c97 c98 13 (divS c97 38 39) [] = true := by decide +kernel
+theorem e116 : edgeOkF 18 [] c116 c117 13 (divS c116 38 39) [] = true := by decide +kernel
 
 /-! ## The setup's facts -/
 

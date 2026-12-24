@@ -114,9 +114,10 @@ theorem out_before (hpre : HashManyPre S m0) {G : Nat} (hG : G < outLenN m0 / 12
     omega
 
 /-- **The digests of `G + 1` groups in `out`**: from `tlC`, the loop and the block after it. -/
-theorem tl_out (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem tl_out {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) :
-    ∃ G, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧ Eventually (step1 Host.exe) (fun st' =>
+    ∃ G, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧ Eventually tr (fun st' =>
       let E := renEnv (tlC.envAt k g st.data) πT (startA 0).roRegions
       ∃ d : MachineData, (envOf E d).WFRo ∧ Match (envOf E d) outC st'.data ∧
       PcOk (envOf E d) exitC (Host.addrOf (k + postOff + postBlk.length)) st' ∧
@@ -125,8 +126,8 @@ theorem tl_out (hp : Placed code k) (hpre : HashManyPre S m0)
       st'.data.df = st.data.df ∧ (∀ r ∈ keepRegs, d.regs.get64 r = st.data.regs.get64 r) ∧
       SameOutside st.data.dmem d.dmem (InLim E loopLim)) st := by
   obtain ⟨-, h40, -⟩ := hA.p
-  obtain ⟨G, hG, hGA, hgo, hev⟩ := tl_loop hp hA
-  refine ⟨G, hG, hGA, hev.mono fun st' h => ?_⟩
+  obtain ⟨G, hG, hGA, hgo, hev⟩ := tl_loop hR hp hpre hA
+  refine ⟨G, hG, hGA, hev.monoR fun st' h => ?_⟩
   obtain ⟨d, hw, hm, hpc, hlo, hk, hso, hdf, hkr, hsoD⟩ := h
   refine ⟨d, hw, hm, hpc, ?_, hk, hso, hdf, hkr, hsoD⟩
   rw [groupsOut_succ (pre_arith hpre hG)]

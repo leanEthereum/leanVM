@@ -50,6 +50,10 @@ structure RtCur (x : Ctx) (σ : RtState) (d : DataMem) : Prop where
   apart : ∀ b ∈ gPowBlocks d, ∀ i < b.2, ¬ x.J (b.1 + BitVec.ofNat 64 i) ∧
     ¬ InRegions (fillColRegions .keccak x.a) (b.1 + BitVec.ofNat 64 i) ∧
     ¬ scratchRet x.m0 x.S (b.1 + BitVec.ofNat 64 i)
+  kept : gPowBlocks x.m0.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks x.m0.dmem) p →
+    d.get? p = x.m0.dmem.get? p
+  freshB : gPowBlocks x.m0.dmem = [] → ∀ b ∈ gPowBlocks d, ∀ i < b.2,
+    RtMem x.σ0 x.T x.lines x.m0.dmem (b.1 + BitVec.ofNat 64 i)
 
 variable {x : Ctx}
 
@@ -106,6 +110,8 @@ theorem rtCur_entry (hx : Ok x) : RtCur x x.σ0 x.m0.dmem where
     have hin : InRegions (gPowBlocks x.m0.dmem) (b.1 + BitVec.ofNat 64 i) := ⟨b, hb, inRange_off _ ‹_›⟩
     obtain ⟨h1, h2⟩ := hx.inv.2.2.2.2.2.2.2.2.1.not_blocks hin
     exact ⟨h1, h2, hx.heap.2 b hb _ (inRange_off _ ‹_›)⟩
+  kept _ _ _ := rfl
+  freshB h b hb := by rw [h] at hb; cases hb
 
 /-- `TABLES`' buffers read only `TABLES`' 56 bytes. -/
 theorem gPowBlocks_of_same {d d' : DataMem} {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
@@ -135,7 +141,11 @@ theorem RtCur.frame (hx : Ok x) {σ : RtState} {d d' : DataMem} (hc : RtCur x σ
     gPowTablesMem_agree hc.tables fun p hp ↦ hs p fun h ↦ by
       obtain ⟨-, -, -, h4, h5⟩ := ho p h
       exact hp.elim h4 h5,
-    by rw [hG]; exact hc.built, by rw [hG]; exact hc.apart⟩
+    by rw [hG]; exact hc.built, by rw [hG]; exact hc.apart,
+    fun hne p hp ↦ (hs p fun h ↦ by
+      obtain ⟨-, -, -, h4, h5⟩ := ho p h
+      exact hp.elim h4 fun hb ↦ h5 (by rw [hc.built hne]; exact hb)).trans (hc.kept hne p hp),
+    fun h b hb ↦ hc.freshB h b (hG ▸ hb)⟩
 
 /-- **The job's bytes and the claim's stack are none of the runtime's memory** along the claim. -/
 theorem Ok.notRtMem (hx : Ok x) {σ : RtState} {d : DataMem} (hc : RtCur x σ d)
@@ -179,13 +189,15 @@ theorem RtCur.block (hx : Ok x) {σ σ' : RtState} {m m' : MachineData} (hc : Rt
     (hnew : ∀ p, NewLive σ σ' x.T x.lines x.lines p → InRegions (gPowBlocks m'.dmem) p)
     (hbuilt : gPowBlocks m.dmem ≠ [] → gPowBlocks m'.dmem = gPowBlocks m.dmem)
     (hfresh : gPowBlocks m.dmem = [] → ∀ b ∈ gPowBlocks m'.dmem, ∀ i < b.2,
-      RtMem σ x.T x.lines m.dmem (b.1 + BitVec.ofNat 64 i)) : RtCur x σ' m'.dmem := by
+      RtMem σ x.T x.lines m.dmem (b.1 + BitVec.ofNat 64 i))
+    (hkeep : gPowBlocks m.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks m.dmem) p →
+      m'.dmem.get? p = m.dmem.get? p) : RtCur x σ' m'.dmem := by
   obtain ⟨hrt', htls', -, hlive', hown', hfresh'⟩ := hst
   refine ⟨hrt', htls', hheap, fun b hb hl ↦ hlive' b (hc.live b hb hl) hl, fun p hp ↦ ?_,
     fun p ⟨b, hb, hn, hl, hin⟩ ↦ ?_,
     fun b hb hb0 p hp ↦ (Classical.em (b ∈ σ.live)).elim (fun hbs ↦ hc.fresh b hbs hb0 p hp)
       fun hbs ↦ hc.rtMem_entry hk0 (hfresh' b hb hbs p hp),
-    htab, fun h ↦ ?_, fun b hb i hi ↦ ?_⟩
+    htab, fun h ↦ ?_, fun b hb i hi ↦ ?_, fun hne p hp ↦ ?_, fun h0 b hb i hi ↦ ?_⟩
   · rcases hown' p hp with h | h | ⟨i, hi, h⟩
     · exact hc.own p h
     · refine .inr ?_
@@ -217,6 +229,12 @@ theorem RtCur.block (hx : Ok x) {σ σ' : RtState} {m m' : MachineData} (hc : Rt
       exact ⟨fun h ↦ hn _ (.inl h) hr, fun h ↦ hn _ (.inl (hx.col_J h)) hr, fun h ↦ hn _ (.inr h) hr⟩
     · rw [hbuilt h0] at hb
       exact hc.apart b hb i hi
+  · have h0 := hc.built hne
+    exact (hkeep (by rw [h0]; exact hne) p (by rw [h0]; exact hp)).trans (hc.kept hne p hp)
+  · by_cases he : gPowBlocks m.dmem = []
+    · exact hc.rtMem_entry hk0 (hfresh he b hb i hi)
+    · rw [hbuilt he] at hb
+      exact hc.freshB h0 b hb i hi
 
 /-- **At the return**, the runtime stepped from the entry's, the scratch lines kept. -/
 theorem RtCur.rtStep {σ : RtState} {m' : MachineData} (hc : RtCur x σ m'.dmem) :

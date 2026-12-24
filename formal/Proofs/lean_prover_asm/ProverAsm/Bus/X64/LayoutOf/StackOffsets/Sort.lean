@@ -264,7 +264,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
       rcases hx with rfl | rfl | rfl
       · exact ⟨by omega, hnwB, 2, by decide, hbk, by intro h; cases h⟩
       · exact ⟨by omega, hnwS, 1, by decide, hmine, fun _ =>
-          ((pre_parts hpre).2.2.2.2.2.2.2.1.1 (reg m0 .rsi, 8 * sizes.length) (by simp)).2.2⟩
+          (pre_parts hpre).2.2.2.2.2.2.2.2.1.1⟩
       · exact ⟨Nat.lt_of_sub_eq_succ rfl, hnwC, 0, by decide, hcl, by intro h; cases h⟩
     · simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
         forall_eq, List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true]

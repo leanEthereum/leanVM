@@ -23,7 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement (vtableRegions tlsIndexRegions)
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Commit.X64.Keep (RtK FreshK)
+open ProverAsm.Commit.X64.Keep (FreshK)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
 set_option Elab.async false

@@ -3,6 +3,8 @@ module
 public import Elf.X64.Sym.Sound
 public import Elf.X64.Sym.Cfg.At2
 
+open Kraken.X64 (Operation)
+
 /-!
 # One instruction as one machine step
 

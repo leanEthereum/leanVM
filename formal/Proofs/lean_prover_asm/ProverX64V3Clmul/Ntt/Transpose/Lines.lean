@@ -159,15 +159,15 @@ scratch's lines `l` and length `len` at `.L…_13`, `8 · len` below the tile's 
 theorem c98_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st) {R : MachineState → Prop}
     (k192 : ∀ g' st', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' → Eventually (step1 Host.exe) R st')
-    (kRes : ∀ (l : BitVec 64 × Nat) (len : Nat) {st' : MachineState}, RtIn x st.data l len 0 →
+    (kRes : ∀ (l : BitVec 64 × Nat) (len : Nat) {st' : MachineState}, RtIn x.scr st.data l len 0 →
       len * 8 < x.c.chunk → l.2 < (x.c.chunk + 7) / 8 → Match (c98.envAt k g st.data) w98.S8 st'.data →
       Stop.Ok (c98.envAt k g st.data) k st' (.call reserveLbl 379) → Eventually (step1 Host.exe) R st')
-    (k117 : ∀ (l : BitVec 64 × Nat) (len : Nat) {st' : MachineState}, RtIn x st.data l len 0 →
+    (k117 : ∀ (l : BitVec 64 × Nat) (len : Nat) {st' : MachineState}, RtIn x.scr st.data l len 0 →
       len * 8 < x.c.chunk → (x.c.chunk + 7) / 8 ≤ l.2 → Match (c98.envAt k g st.data) w98.S9 st'.data →
       st'.pc = Host.addrOf (k + 117) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, hrt, hdf⟩, hVG⟩ := hA.p
-  obtain ⟨l, len, hIn⟩ := (rtNow_iff hx).mp hrt
+  obtain ⟨l, len, hIn⟩ := (rtNow_iff hx.scr).mp hrt
   obtain ⟨-, -, hF0, -⟩ := id hIn
   let env := c98.envAt k g st.data
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
