@@ -16,7 +16,7 @@ namespace ProverX64V3Clmul.Ntt.Deep
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.TransformJobs
-open ProverX64V3Clmul.Ntt.HandOver (Safe inRange_base inRange_add' live_not_rtMem gotApart_live)
+open ProverX64V3Clmul.Ntt.HandOver (Safe inRange_base inRange_add' live_not_rtMem inRange_one)
 
 set_option Elab.async false
 
@@ -26,6 +26,12 @@ namespace DCtx
 
 variable {x : DCtx} [Host]
 
+/-- A byte of a live block holds no byte of the runtime's GOT slots. -/
+theorem gotApart_live {rt : Runtime} {σ : RtState} {d : DataMem} (hrt : RtAt rt σ d) {b : BitVec 64 × Nat}
+    (hb : b ∈ σ.live) {p : BitVec 64} (hp : InRange b.1 b.2 p) : GotApart p 1 :=
+  ProverX64V3Clmul.Runtime.GotApart.mono (hrt.2.2.2.1 b hb) fun q hq ↦ by rw [inRange_one.mp hq]; exact hp
+
+omit [Host] in
 /-- The sink's `Same`, as `DeepInPlaceSpec` states it. -/
 theorem j_same : x.j.Same = (match x.sink with | some s => s.2.Same | none => Eq) := by
   unfold j
@@ -112,7 +118,10 @@ theorem Ok.post_of_run (hx : x.Ok) {m' : MachineData} (hsv : Saved x.m0 m') (hru
       gotApart_live acc.rtAt (acc.heapLive b hb) hin, fun i hi hsc ↦ ?_⟩⟩,
     acc.heapOld, fun b hb hn ↦ ?_, acc.heapMono⟩
   · -- the witness is the accumulator's but on worker `0`'s cell
-    rw [hcb p, if_neg (show ¬ (p - x.cell0).toNat < scratchCellBytes from hp)]
+    rw [hcb p]
+    split
+    · exact absurd ‹_› hp
+    · rfl
   · -- outside the claim's frame, memory is the witness
     rw [hcb p]
     split
@@ -199,7 +208,7 @@ theorem claim (hp : Placed DeepDeepPassClosure0.code k) (hx : x.Ok) (htls : TlsG
         LiveInHeap x.T x.H x.σ0 x.lines σ' lines' x.m0 st.data) ∨ AtStop st) ⟨x.m0, Host.addrOf k⟩ :=
   (pro_c29 hp hx htls hplt rfl).bind fun st ⟨g, hA⟩ ↦
     (loop hp hx hrunT _ x.c.start g st le_rfl hA).mono fun _ h ↦
-      h.elim .inr fun ⟨hpc, hrsp, hsv, -, hrun⟩ ↦ .inl ⟨hpc, hrsp, hx.post_of_run hsv hrun⟩
+      h.elim .inr fun ⟨hpc, hrsp, hsv, _, hrun⟩ ↦ .inl ⟨hpc, hrsp, hx.post_of_run hsv hrun⟩
 
 end DCtx
 
