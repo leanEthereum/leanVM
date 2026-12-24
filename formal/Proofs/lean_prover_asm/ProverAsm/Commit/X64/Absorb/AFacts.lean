@@ -92,6 +92,21 @@ abbrev Xa (m : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitV
     (fp : Option (BitVec 64 × Nat)) : BitVec 64 → Prop :=
   InRegions (builderRegions (reg m .rdi) np up ups fp st).tail
 
+/-- **A walk leaves the hole alone**: a byte that is not data memory in `d`, the walk's start, is not
+data memory after it, since the walk writes only its regions, which are data memory (`Env.WFRo`). -/
+theorem holeKept_of_match [Kraken.Labels] {env : Env} {Sy : SState} {d m : MachineData}
+    (hm : Match env Sy m) (hwf : env.WFRo) (he : env.mem0 = d.dmem) : HoleKept d m := by
+  intro a _ ha
+  rw [← he] at ha
+  by_cases hin : ∃ (r : Nat) (b : BitVec 64) (sz : Nat), env.regions[r]? = some (b, sz) ∧
+      b.toNat ≤ a.toNat ∧ a.toNat < b.toNat + sz
+  · obtain ⟨r, b, sz, hb, h1, h2⟩ := hin
+    have hs := hwf.mapped r b sz hb (a.toNat - b.toNat) (by omega)
+    rw [← Env.addr_in_ro hwf hb h1, Option.isNone_iff_eq_none.mp ha] at hs
+    cases hs
+  · rw [hm.outside a fun r b sz hb hc => hin ⟨r, b, sz, hb, hc⟩]
+    exact ha
+
 section
 variable {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}

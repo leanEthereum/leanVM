@@ -144,7 +144,7 @@ theorem merkleRep_absorb {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem}
     MerkleRep (reg m0 .rdi) np uptr N cut d0 n m'.dmem
       (st.absorb keccakF1600 first (rowsOf st.leaves.rowBytes xs))
       (fun g ↦ done g || g == first / (rowsOf st.leaves.rowBytes xs).length) := by
-  obtain ⟨σ', ⟨f', n'⟩, -, -, -, -, hB', hF', hso, -, hsome, hcnt, hgrow⟩ := hpost
+  obtain ⟨σ', ⟨f', n'⟩, -, -, -, -, hB', hF', hso, -, hsome, hcnt, hgrow, -⟩ := hpost
   obtain ⟨hN', -, hc', -⟩ := Builder.absorb_fields (π := keccakF1600) st first (rowsOf st.leaves.rowBytes xs)
   generalize st.absorb keccakF1600 first (rowsOf st.leaves.rowBytes xs) = st' at hB' hF' hso hgrow hN' hc' ⊢
   generalize hdone : (fun g ↦ done g || g == first / (rowsOf st.leaves.rowBytes xs).length) = done' at hF' ⊢

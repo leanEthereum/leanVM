@@ -227,7 +227,7 @@ builder's `OnceLock` but its padding (its first `20` bytes), its buffers and wha
 nodes and counters only the bytes the model's `absorb` may write (`BuilderWrites`); the runtime in `absorb`'s
 `RtPost`, given nothing, its live blocks kept, the one new live block the flags' if they were not allocated; the
 builder the model's `absorb` of the block, its flags at `fl` the blocks done and the block's, one per block of the
-block's size. -/
+block's size; the hole left alone since `m0` (`HoleKept`). -/
 def AbsorbRetM [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m0 : MachineData) (s : MachineState) : Prop :=
@@ -242,7 +242,7 @@ def AbsorbRetM [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (s
       BuilderAt s.data.dmem (reg m0 .rdi) lanes (absorbSt st first xs) np up ups (some fl) ∧
       (∀ i < fl.2, s.data.dmem.get? (off fl.1 i) =
         some (if done i || i == first / (rowsOf st.leaves.rowBytes xs).length then 1 else 0)) ∧
-      fl.2 = st.numLeaves / (rowsOf st.leaves.rowBytes xs).length
+      fl.2 = st.numLeaves / (rowsOf st.leaves.rowBytes xs).length ∧ HoleKept m0 s.data
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {np up : BitVec 64}
@@ -267,7 +267,7 @@ theorem absorb_exit_m (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.c
   have hlen : (rowsOf st.leaves.rowBytes xs).length = 2 ^ c := (Absorb.rows_length hsh).trans hpow
   have hblk : first / (rowsOf st.leaves.rowBytes xs).length = first >>> c := by
     rw [hlen, Nat.shiftRight_eq_div_pow]
-  obtain ⟨_, ⟨f, nf⟩, _, _, hol0, _, hfl0, hnone, hsome⟩ := id hon
+  obtain ⟨_, ⟨f, nf⟩, _, _, hol0, _, hfl0, hnone, hsome, -⟩ := id hon
   have hnf : nf = st.numLeaves >>> c := by
     rw [← h24]
     rcases hfp : fp with _ | f0
@@ -277,10 +277,10 @@ theorem absorb_exit_m (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.c
       exact this
   obtain ⟨hf1, -, hf3, -⟩ := Builder.absorb_fields (π := keccakF1600) st first (rowsOf st.leaves.rowBytes xs)
   refine (Absorb.absorb_exit_w hp h hS hA).mono fun s ⟨hpc', hrsp', hdf', hso, hk1, hfr, σ, fl, hol, hpost, hng, hkl,
-    hfresh, hsome'⟩ => ?_
+    hfresh, hsome', hhk⟩ => ?_
   obtain rfl : fl = (f, nf) := Absorb.onceLockAt_some_unique hol hol0
   refine ⟨hpc', hrsp', hdf', hfr, fun a ha hm ha' => ?_, σ, (f, nf), hpost, hng, hkl.1, hkl.2, hfresh, hsome',
-    Absorb.builderAt_of_same h hf1 hf3 (hB _ hol0) hol0 hso hk1, fun i hi => ?_, ?_⟩
+    Absorb.builderAt_of_same h hf1 hf3 (hB _ hol0) hol0 hso hk1, fun i hi => ?_, ?_, hhk⟩
   · exact (hso a (Absorb.xa_off h (Absorb.xn_xa ha))).trans (hkx a ha hm ha')
   · obtain ⟨-, -, hns, hv⟩ := hfl0 i hi
     rw [hso _ hns, hv, hblk]
@@ -402,7 +402,7 @@ theorem merkle_post_of_ret
       Sink.SinkCallPost rt S σ (merkleJob p np up uptr N cut lh tabs Arena Free
         (merkleEff cx p np uptr N cut Arena a) (MerklePre cx p np uptr N cut Arena Free wt blk)) J (merkleHeap p)
         (merkleEff cx p np uptr N cut Arena a first xs m.dmem) m s.data := by
-  obtain ⟨hpc, hrsp, hdf, hfr, hY, σ', fl, hpost, hng, hkl, hlv, hfresh, hsome, hB', hflv, hfl2⟩ := hret
+  obtain ⟨hpc, hrsp, hdf, hfr, hY, σ', fl, hpost, hng, hkl, hlv, hfresh, hsome, hB', hflv, hfl2, hhk⟩ := hret
   obtain ⟨hrt, -, -, -, -, hI, -, -, -, -, -, hsJ, hJo, hHl, -, -, -, -, -, hFr, -⟩ := hpre
   subst hp
   have hd1 : m1.dmem = m.dmem := ht.1
@@ -601,7 +601,8 @@ theorem merkle_post_of_ret
     · exact hin
   refine ⟨by rw [hpc, Sink.retOf_tail ht], by rw [hrsp, hrsp1], ⟨σ', ⟨d, ?_, fun q hq ↦ (hdo q hq).symm⟩,
     ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl, fun b hb ↦ ?_, fun q hq ↦ ?_, fun b hb hnb q hq ↦ ?_,
-    fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb hnb ↦ ?_, fun q hq ↦ ?_⟩, ⟨fun r hr ↦ ?_, ?_⟩, hdf⟩
+    fun b hb ↦ ?_, fun b hb ↦ ?_, fun b hb hnb ↦ ?_, fun q hq ↦ ?_⟩, ⟨fun r hr ↦ ?_, ?_⟩, hdf,
+    fun q hq hn ↦ hhk q hq (hd1 ▸ hn)⟩
   · -- the memory the sink leaves and the model's represent one configuration
     exact merkleSame_of_rep (fun i hi ↦ ⟨(hL.hdr i hi).2.1, (hL.hdr i hi).2.2⟩) ⟨_, _, _, hRd, hRe⟩
   · rw [hHs, List.mem_singleton] at hb; rw [hb]; exact hflL

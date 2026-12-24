@@ -27,12 +27,12 @@ set_option Elab.async false
 @[expose] public section
 
 /-- At `c4`: the rows' count `n` (ghost 20), their bytes (21), the row's (22); the outer memory's part
-`X` (the builder's buffers) as at the entry. -/
+`X` (the builder's buffers) as at the entry; the hole left alone since the entry (`HoleKept`). -/
 def P4 [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop) (st : Builder)
     (xs : List K) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ RtIn rt σ0 m0 X σ0 d ∧ (g 22).toNat = st.leaves.rowBytes ∧
     (g 21).toNat = 8 * xs.length ∧ (g 20).toNat = 8 * xs.length / st.leaves.rowBytes ∧
-    ∀ a, X a → d.dmem.get? a = m0.dmem.get? a
+    (∀ a, X a → d.dmem.get? a = m0.dmem.get? a) ∧ HoleKept m0 d
 
 theorem scratchRet_of_scratch {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S a) :
     scratchRet m S a := by
@@ -204,7 +204,7 @@ theorem aentry_stepR {tr : MachineState → (MachineState → Prop) → Prop}
         (gOf σ (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0)) s.data :=
     fun hm hw h22 h21 h20 => ⟨(df_leaf (st := ⟨m0, Host.addrOf k⟩) hm).trans (apre_df h),
       rtIn_leaf hrt hS hX hA hregOk hm hw (by decide) (got_not_frame hrt hS hA rfl (by decide)) ⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1, fun a h => .inl h⟩,
-      h22, h21, h20, xa_leaf h hS hA rfl hm hw fun _ _ => rfl⟩
+      h22, h21, h20, xa_leaf h hS hA rfl hm hw fun _ _ => rfl, holeKept_of_match hm hA.wf rfl⟩
   have g22 : ∀ σ : List (Nat × Sym), sv σ 22 = .load 1 8 8 →
       (gOf σ (entry.envAt k (ag1 m0 (8 * xs.length) st.leaves.rowBytes) m0) 22).toNat =
         st.leaves.rowBytes := fun σ hσ => by

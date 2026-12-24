@@ -186,7 +186,7 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop}
     rw [hst] at hFN hFc
     have hcN : stF.numLeaves = st.numLeaves := by rw [← hFN]; simp
     have hcc : stF.cut = st.cut := by rw [← hFc]; simp
-    obtain ⟨σ, fl, hσ, -, hol0, -, -, hnone, hsome⟩ := id hon
+    obtain ⟨σ, fl, hσ, -, hol0, -, -, hnone, hsome, -⟩ := id hon
     have hpos : 0 < fl.2 := flags_pos h hbl h24f (fun h0 => (hnone h0).1) hsome
     have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eCM_ww
     have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf

@@ -163,7 +163,7 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop}
     show st.absorb keccakF1600 first _ = _
     rw [Builder.absorb_eq (π := keccakF1600), ite_eq_left hcut, hlen]
   -- the flags and the builder at `cU`
-  obtain ⟨σ, fl, hσ, -, hol0, -, -, hnone, hsome⟩ := id hon
+  obtain ⟨σ, fl, hσ, -, hol0, -, -, hnone, hsome, -⟩ := id hon
   have hpos : 0 < fl.2 := flags_pos h hbl h24f (fun h0 => (hnone h0).1) hsome
   have hB0 := hB fl hol0
   have hin := cut_in h hS hA rfl rfl rfl
