@@ -273,7 +273,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
       rw [gσ n hn, eσ]
     have hb40 := hb.g40 (by decide)
     have hHo : c.HoAt g' := by
-      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hnf, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hnf, ?_, g30⟩
       · rw [gj 140 (by decide)]
         show E.load 1 0 8 = _
         rw [Call.win_load hp hA1 hAp rfl (o := 0) (by decide)

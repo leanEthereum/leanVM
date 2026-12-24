@@ -180,7 +180,7 @@ theorem Call.ho_tasks {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st) (hho : c.HoAt g) {kc : DispCtx}
     {n : Nat} (hcnt : hoK.nS.eval (hoK.headEnv kc st.data) = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) :
     n = c.hoArgs.held / 2 ^ c.hoArgs.lr := by
-  obtain ⟨-, -, -, -, -, -, w146, -, w31⟩ := hho
+  obtain ⟨-, -, -, -, -, -, w146, -, w31, -⟩ := hho
   have hr14 : st.data.regs.get64 .r14 = g 31 := hA.m.regs .r14 _ rfl
   have e : BitVec.ofNat 64 n = g 31 := hcnt.symm.trans hr14
   have := congrArg BitVec.toNat e
