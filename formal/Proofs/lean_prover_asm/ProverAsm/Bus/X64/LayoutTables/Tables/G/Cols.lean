@@ -127,10 +127,11 @@ theorem colsRes_eq {n j : Nat} : colsRes n j = colsResAt 200 n j := rfl
 
 /-- **`cols`**, from a cut `A` to `B`: the leaf has written the `n` names' `&str`s (`nl`: label, length) at the
 frame's 408 and points RDI at the frame's `o`; the call writes `cols rs ns` there, `rs` the strings of a table of
-names (`StrTab`, at the label `l`), the ghosts from `31 + n0` at `B`. -/
+names (`StrTab`, at the label `l`), the ghosts from `31 + n0` at `B`. `A`'s regions are G's ten, then its label
+regions (`labs`), none born but the result's buffer; `B` keeps them. -/
 theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) {r : GRecs}
-    (hAr : A.rs = rsGb r.buf) (hBr : B.rs = rsGb r.buf) (hAl : LabsOk A = true) (hAb : A.born = [6])
+    (hAl : LabsOk A = true) (hAb : A.born = [6])
     (hBal : B.aliases = []) (hBb : B.bounds = alignedG) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A (GFacts rt σ0 m0 n0 r []) g st)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
@@ -138,7 +139,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     {l : Label} {tn : List (Label × List UInt8)} {rs : List String} (ht : StrTab σ0 S m0 l tn rs)
     (htn : tn.length < 2 ^ 64) {o : Nat} (ho : 8 ≤ o) (hoe : o + 8 * n ≤ 2064) (hon : o + 8 * n ≤ 408 ∨ 408 + 16 * n ≤ o)
     {ns : List String} (hn : ns.length = n) (hn9 : n ≤ 9) {nl : List (Label × Nat)}
-    (hok : callOk2 [] [] (colsResAt o n (31 + n0)) A B 10 Sy [(0, 0, 2064)] [(0, o, o + 8 * n)] [] = true)
+    {p : Nat} (hok : callOk2 [] [] (colsResAt o n (31 + n0)) A B p Sy [(0, 0, 2064)] [(0, o, o + 8 * n)] [] = true)
     (hcv : (A.dirty ++ [(0, 0, 2064)] ++ [(0, o, o + 8 * n)]).all
       (covered [] (exOf [] (colsResAt o n (31 + n0))) A B) = true)
     (hregs : Sy.reg .rsp = some (.ptr 0 0) ∧ Sy.reg .rdi = some (.ptr 0 o) ∧ Sy.reg .rsi = some (.ptr 0 408) ∧
@@ -153,7 +154,8 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     (hg : ∀ d2, ∀ j, (j < 31 + n0 ∨ 31 + n0 + n ≤ j) →
       gC [] [] (colsResAt o n (31 + n0)) (A.envAt k g st.data) d2 j = g j)
     (hres : ∀ d2, ∀ i < n, gC [] [] (colsResAt o n (31 + n0)) (A.envAt k g st.data) d2 (31 + n0 + i) =
-      word d2.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 (o + 8 * i))) :
+      word d2.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 (o + 8 * i)))
+    (hpl : A.rs.length = p := by rfl) (hAr : A.rs.take 10 = rsGb r.buf := by rfl) (hBr : B.rs = A.rs := by rfl) :
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 (n0 + n) r []) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
@@ -167,7 +169,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     have := hA.m.labels constLabel 8 (LabsOk.lookup hAl rfl)
     rwa [Env.base_eq (show E0.regions[8]? = some (g 46, 32) by
       show (A.regions g)[8]? = _
-      rw [Cut.regions_get, hAr]
+      rw [Cut.regions_get, ← List.take_append_drop 10 A.rs, hAr]
       rfl)] at this
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
@@ -268,7 +270,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
           exact ⟨apart_frame hpre hS hbuf.2.2 (by omega) (by omega), offStack_callee hpre hSr hrsp hbuf.2⟩
   -- the call
   refine Eventually.mono (At2.call hA hm hpc (hcols rs ns (ptrsOf tn) pn hn) hPc rfl
-    (σ := []) (res := []) (resM := colsResAt o n (31 + n0)) (p := 10) (lim := [(0, 0, 2064)])
+    (σ := []) (res := []) (resM := colsResAt o n (31 + n0)) (p := p) (lim := [(0, 0, 2064)])
     (clim := [(0, o, o + 8 * n)]) (cp := []) (Rc := fun a => scratch st1.data Sr a) hok ?_)
     fun st2 h => ⟨_, h⟩
   intro st2 ⟨hsv, hnats, hso, hdf2⟩
@@ -344,7 +346,8 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     by_cases hrb' : r' ∈ A.born
     · rw [hAb, List.mem_singleton] at hrb'
       subst hrb'
-      rw [Cut.regions_get, hAr, show (rsGb r.buf)[6]? = some (22, rbSize r.buf) from rfl, Option.map_some,
+      rw [Cut.regions_get, ← List.take_append_drop 10 A.rs, hAr,
+        show (rsGb r.buf ++ A.rs.drop 10)[6]? = some (22, rbSize r.buf) from rfl, Option.map_some,
         Option.some.injEq, Prod.mk.injEq] at hr'
       obtain ⟨rfl, rfl⟩ := hr'
       cases hbf : r.buf
@@ -360,9 +363,9 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
       exact ⟨_, List.mem_singleton_self _, fr0 m0, 2072, hb0, by simp only; omega, by simp only; omega⟩
   exact ⟨⟨hso.mono fun a h => h.elim (fun h => .inr (.inl h)) fun h => .inl (hcl a h),
       fun a h => .inl (callee_out hpre hSr hrsp h).1, hap, hsv.2, hsv.1⟩,
-    (fun c hc => by cases hc), fresh2_none (by rw [hBr]; exact Nat.le_of_eq rfl),
+    (fun c hc => by cases hc), fresh2_none (by rw [hBr, hpl]),
     (by rw [hBal]; exact fun q hq => by cases hq),
-    (by rw [hBb]; exact alignedG_ok hpre hS hB0 (by rw [hBr]; rfl) hB17 hB46),
+    (by rw [hBb]; exact alignedG_ok hpre hS hB0 (by rw [hBr]; exact hAr) hB17 hB46),
     fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) hcv h)) (fun h => .inr (.inl h)), hP⟩
 
 /-- The ghosts outside `cols`' results are the cut's. -/
@@ -400,7 +403,7 @@ theorem gN_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 2064 �
       (fun st' => ∃ g', AtT k S σ0 m0 gC9 (GFacts rt σ0 m0 9 { named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGN ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 0) (ns := ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "b"]) (nl := names9)
-    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl hA hm (by rw [colsLabel_9]; exact hpc)
+    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl hA hm (by rw [colsLabel_9]; exact hpc)
     (jumpTab hpre) (by decide) (by decide) (by decide) (by decide) rfl (by decide) gN_call
     (by decide) gN_regs rfl (by decide +kernel) (by decide) (by decide) (by decide) gN_writes (by decide)
     (by decide) (fun d2 j h => gC_cols_other h) (fun d2 i hi => by interval_cases i <;> rfl)
@@ -413,7 +416,7 @@ theorem gC9_step (hp : Placed code k) (hcols : ColsSpec 5 Sr) (hSr : Sr + 2064 �
       (fun st' => ∃ g', AtT k S σ0 m0 gC5 (GFacts rt σ0 m0 14 { named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGC9 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 9) (ns := ["cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w"]) (nl := names5)
-    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl hA hm (by rw [colsLabel_5]; exact hpc)
+    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl hA hm (by rw [colsLabel_5]; exact hpc)
     (jumpTab hpre) (by decide) (by decide) (by decide) (by decide) rfl (by decide) gC9_call
     (by decide) gC9_regs rfl (by decide +kernel) (by decide) (by decide) (by decide) gC9_writes (by decide)
     (by decide) (fun d2 j h => gC_cols_other h) (fun d2 i hi => by interval_cases i <;> rfl)

@@ -175,7 +175,7 @@ theorem arithRod (hpre : TablesPre rt S σ0 m0) :
       RefTableAt σ0 S towerLanesLabel (towerLanesSlices.map fun t ↦ (t.1, t.2.length / 16)) m0 :=
   ⟨fun t ht => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t (List.mem_append_right _ ht),
     fun t ht => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t (List.mem_append_right _ ht),
-    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
 
 /-- **The names' read-only data at the entry** (`namesRod`), none of it the runtime's. -/
 theorem namesRod_at (hpre : TablesPre rt S σ0 m0) : Statement.TablesAt m0 S namesRod ∧
