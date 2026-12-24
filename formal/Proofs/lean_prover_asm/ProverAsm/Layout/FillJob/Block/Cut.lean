@@ -161,7 +161,7 @@ theorem com_leaf (hpre : B.Pre sh) (hS8 : 8 ≤ B.S) (hc : sh.IsCut c = true)
   have hfr : (c.envAt k g st.data).regions[0]? = some (Fragment.fragBase B.m0, sh.fs) := frame_region hc hA _
   refine ⟨hm.df.trans hdf, ⟨σ, hrt.frame (hm.kept_ro hA.wf) hso fun p hp => ?_⟩, fun o ho i hi => ?_⟩
   · obtain ⟨hoff, hsome, hT, hb⟩ := frame_byte hpre hS8 (inLim_frame hc hA hp)
-    exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hb⟩
+    exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hb, hsome⟩
   · have ho8 : o.1 + 8 + o.2 ≤ sh.fs := by have := sh.keep_le o ho; simp only [Shape.fs]; omega
     have hu := hkeep (o.1 + 8, o.2) (List.mem_map_of_mem ho)
     have hsame := ProverAsm.Bus.X64.LayoutTables.untouched_same hm hfr ho8 hu i hi

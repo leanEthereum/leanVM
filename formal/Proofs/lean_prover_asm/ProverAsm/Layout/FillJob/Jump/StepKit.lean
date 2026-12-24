@@ -95,7 +95,7 @@ theorem common_leaf_pre {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : D
   have hF : InFrameB J.m0 frameSize p := Fragment.inFrag_of_inLim hr0 hfnw (by decide) hp
   obtain ⟨hoff, hsome⟩ := hfr p hF
   refine ⟨hrt.offRt hoff hsome, fun hT => not_fillJ_of_frame hJ hS8 hF (fillJ_of_reads (.inr (.inr hT))),
-    hrt.not_blocks hoff hsome ?_⟩
+    hrt.not_blocks hoff hsome ?_, hsome⟩
   rintro ⟨b, hb, hin⟩
   obtain ⟨-, -, -, -, hstk, -, -, -, ⟨-, hheap⟩, -, -, -, hnw, -, hblk⟩ := hJ
   rcases inFrameB_cases hS8 hstk hnw hF with h | h

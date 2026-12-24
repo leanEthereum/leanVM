@@ -9,7 +9,7 @@ public import ProverAsm.Heavy
 `fill_claimPost`: a fill trampoline's claim, which leaves the claim's rows of the windows the
 effect's (`fillEff`), the other windows' bytes as they were, `TABLES` in place (built or not, its
 buffers off the job's bytes and the windows, as built if it was), and every other byte as it was
-outside `RtFrame`, meets `ClaimPost` with `FillSame`.
+outside `RtFrame`, and the hole as it was (`HoleKept`), meets `ClaimPost` with `FillSame`.
 
 The memory `JobSpec` asks for (`d`, `FillSame`-related to the effect, equal to the end's outside
 `RtFrame`) is `mixMem K m0 m'`: the end's bytes on `TABLES`' 56, its buffers and the windows, the
@@ -79,9 +79,7 @@ theorem fill_claimPost {S : Nat} {σ0 σ' : RtState} {T : Nat} {lines : Nat → 
     (hwin : ∀ p, InRegions (fillColRegions kind a) p → ¬ fillW kind a cl p → m'.dmem.get? p = m0.dmem.get? p)
     (hout : ∀ p, ¬ EndBytes kind a m'.dmem p → ¬ RtFrame S σ0 σ' T lines lines m0 p →
       m'.dmem.get? p = m0.dmem.get? p)
-    (hsv : Saved m0 m') (hdf : m'.df = false)
-    -- TEMPORARY (decision 11): discharged by FillJobHK. The claim leaves the hole alone.
-    (hHole : HoleKept m0 m') :
+    (hsv : Saved m0 m') (hdf : m'.df = false) (hhole : HoleKept m0 m') :
     ClaimPost S (fillEff kind a) (FillSame kind y a Fresh d0) σ0 σ' T lines lines cl m0 m' := by
   classical
   let K := EndBytes kind a m'.dmem
@@ -132,7 +130,7 @@ theorem fill_claimPost {S : Nat} {σ0 σ' : RtState} {T : Nat} {lines : Nat → 
     by_cases h0 : gPowBlocks m0.dmem = []
     · rw [h0] at h; obtain ⟨_, h, _⟩ := h; cases h
     · rw [← hbuilt h0] at h; exact h2 h
-  refine ⟨⟨d, .inr ⟨hrelD, hrelE, fun q hq ↦ ?_⟩, fun p hp ↦ ?_⟩, hsv, hdf, hHole⟩
+  refine ⟨⟨d, .inr ⟨hrelD, hrelE, fun q hq ↦ ?_⟩, fun p hp ↦ ?_⟩, hsv, hdf, hhole⟩
   · rw [hd, ite_eq_left (.inr (.inr hq))]
     by_cases hw : fillW kind a cl q
     · exact hrows q hw
