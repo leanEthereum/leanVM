@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LeafLayout.Tail
+public import ProverAsm.Heavy
 
 /-!
 # `leaf::layout`'s contract

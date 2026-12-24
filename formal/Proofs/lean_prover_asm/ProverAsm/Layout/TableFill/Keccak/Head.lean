@@ -203,7 +203,7 @@ theorem fillHead (hO : FrameNums O c) {Sr : Nat} {g : Nat → BitVec 64} {st : M
   -- the kit's head
   · have hrg : ∀ r v, cT.S.reg r = some v → st.data.regs.get64 r = v.eval (cT.envAt k g st.data) := hA.m.regs
     refine ⟨hA.pc, ?_, ?_, ?_, hlt, hI, hdf, fun r hr => ?_, .inr (.inr (.inr (List.cons_ne_nil _ _))),
-      .inr fun env' hz => ?_⟩
+      .inr fun env' hz => ?_, fun _ h ↦ by cases h⟩
     · show st.data.regs.get64 .rsp = fb O c - 8#64 + BitVec.ofNat 64 (8 + 8)
       rw [fb_off, hrg .rsp (.ptr 0 8) rfl]
       show (cT.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _

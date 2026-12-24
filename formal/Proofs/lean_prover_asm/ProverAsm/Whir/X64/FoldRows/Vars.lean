@@ -7,7 +7,7 @@ public import Elf.X64.Sym.Cfg.At2
 
 A symbolic value that mentions no variable `i` with `p i` (`Sym.freeOf p`) has the same value in
 two environments whose variables differ only there (`Sym.eval_freeOf`); so does a symbolic state
-(`SState.freeOf`, `Match.vars`). At a cut whose template mentions none of them, the ghosts may
+(`SState.freeOf`, `Match.varsFreeOf`). At a cut whose template mentions none of them, the ghosts may
 take other values there (`At2.vars`): what a step beside the walks gives (`step_div`'s quotient
 and remainder, the environment's variables).
 -/
@@ -163,7 +163,7 @@ theorem lookup_mem {α : Type} [BEq α] [LawfulBEq α] {β : Type} {l : List (α
 
 /-- **A state that mentions none of the changed variables** matches the machine in the changed
 environment. -/
-theorem Sym.Match.vars {S : SState} {m : MachineData} (hm : Match env S m) (hS : S.freeOf p = true)
+theorem Sym.Match.varsFreeOf {S : SState} {m : MachineData} (hm : Match env S m) (hS : S.freeOf p = true)
     (hv : ∀ i, p i = false → v i = env.vars i) : Match { env with vars := v } S m := by
   simp only [SState.freeOf, Bool.and_eq_true, List.all_eq_true] at hS
   obtain ⟨⟨⟨⟨⟨⟨hr, hf⟩, hmem⟩, hb⟩, ha⟩, hk⟩, hvr⟩ := hS
@@ -253,7 +253,7 @@ theorem At2.vars {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → P
   · rw [hv 16 (hfix 16 (by decide))]; exact hA.fixed.ret
   · rw [hv 17 (hfix 17 (by decide))]; exact hA.fixed.base
   · rw [he]; exact ⟨hA.wf.noWrap, hA.wf.mapped, hA.wf.disjointOf⟩
-  · rw [he]; exact hA.m.vars hS fun i hi => hv i hi
+  · rw [he]; exact hA.m.varsFreeOf hS fun i hi => hv i hi
   · rw [he, hH]; exact hA.frame
   · rw [hr]; exact hA.outer
   · rw [hr]; exact hA.born

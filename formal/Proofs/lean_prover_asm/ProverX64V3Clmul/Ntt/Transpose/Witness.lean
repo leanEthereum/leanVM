@@ -137,7 +137,9 @@ theorem tlsScratch : TlsScratch σ0 1 (fun _ ↦ 0x7000) 0x100 (fun _ ↦ (0x40,
   intro i hi
   obtain rfl : i = 0 := by omega
   exact ⟨scratchAt_dW, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (by simp [InRange, lineBlock])⟩⟩
+    fun _ hp ↦ ⟨fun h ↦ h, gotApart_cell gotAddr_dW (c := 0x7100) (by decide) (by decide) (.inl (by decide))
+      (by change InRange 0x7100 scratchCellBytes _ at hp; exact hp),
+      fun h ↦ absurd h (by simp [InRange, lineBlock])⟩⟩
 
 theorem rtPre : RtPre rt (tlmStack 0) σ0 mW := by
   refine ⟨⟨by decide, by decide, ?_⟩, trivial, ⟨fun _ h ↦ absurd h List.not_mem_nil,

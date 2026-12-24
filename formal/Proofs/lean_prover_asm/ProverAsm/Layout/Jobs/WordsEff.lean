@@ -323,7 +323,7 @@ theorem wordsEff_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   have hinvW : InvFrame Inv (wordsW cols w n) := fun d d' h hk hs ↦
     hinv d d' h hk fun p hp ↦ hs p fun ⟨_, k, hkc⟩ ↦ hp ⟨_, getD_mem hkc.1, hkc.inRange (Nat.min_le_right _ _)⟩
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in _)
+  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl) hcf hinvW
     (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (words_raceFree hnw hap)
     (fun _ h ↦ h.elim) he.upTo m

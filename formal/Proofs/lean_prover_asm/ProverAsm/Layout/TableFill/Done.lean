@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Layout.TableFill.CallPre
 public import ProverAsm.Layout.TableFill.End
+public import ProverX64V3Clmul.Ntt.Transform.ValDisp
 
 /-!
 # `Table::fill`: the dispatch's end
@@ -116,7 +117,8 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
     gPowBlocks_agree fun p hp ↦ hE.s3 p (ro_notPub he hO hK hd (.inr (.inr (.inl hp))))
   -- the runtime and the pool
   have h0 := ready_head he hd
-  have hrt2 := atDone_dispatchRt hI h0 hA (fun q hq ↦ by
+  have hR : ∀ q, PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off d0.dmem q →
+      ¬ K.Stk (kctx O c w0) q ∧ ¬ fillBf c q := fun q hq ↦ by
       have hc : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨
           ∃ i < c.T, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q := by
         rcases hq with h | h | h | h | h | h
@@ -139,13 +141,20 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
         refine ⟨fun hs ↦ (sc_off he hsc).1 (hstk hs), ?_⟩
         rintro (hb | ⟨-, h56⟩)
         · exact (sc_off he hsc).2 (win_ws (colWs q hb))
-        · exact (rod_off he (.inr (.inl h56))).1.2.2 i hi (.inl h))
+        · exact (rod_off he (.inr (.inl h56))).1.2.2 i hi (.inl h)
+  have hrt2 := ProverX64V3Clmul.Ntt.Transform.atDone_dispatchRt hI h0 hA (fun q hq ↦ (hR q hq).1)
+    (fun q hq ↦ (hR q (by
+      rcases hq with h | h | h | h | h
+      exacts [.inl h, .inr (.inl h), .inr (.inr (.inl h)), .inr (.inr (.inr (.inl h))),
+        .inr (.inr (.inr (.inr (.inl h))))])).2)
     (fun i hi q h ↦ by
       have hsc : InRegions (c.sc.regions c.T) q := ⟨_, cell_mem hi, h⟩
       refine ⟨fun he' ↦ (sc_off he hsc).2 ⟨_, it_ws_mem, he' ▸ inRange_self _⟩, fun hpm ↦ ?_⟩
       exact (he.shared.2.2.2 _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
         ⟨_, List.mem_append_left _ (cell_mem hi), h⟩)
     (by show c.tb + _ = c.sc.tbs 0 + _; rw [htb])
+    (fun i hi q h hpm ↦ (he.shared.2.2.2 _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
+      ⟨_, List.mem_append_left _ (line_mem hi), h⟩)
   have hrt1 : DispatchRt c.rt c.σ σc c.pool c.wp c.cell c.T c.sc [] c.sc.lines c.m0 d0 :=
     DispatchRt.of_agree hI.rt he.ready hd.1 (fun q hq _ ↦ by
       rcases hq with h | h | h | h | h | ⟨i, hi, h⟩

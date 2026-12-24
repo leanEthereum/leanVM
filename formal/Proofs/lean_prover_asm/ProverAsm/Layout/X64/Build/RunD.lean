@@ -171,7 +171,7 @@ theorem fixed_stack (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     (hq : scratchRet m0 S q) : Fixed σs T sc m0 a.taken q := by
   have hstk := h.rtPre.1
   obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-  refine ⟨hstk.2.2 j hj, h.rtPre.2.2.2.1 _ hq, fun hr => h.frame.stackScratch hstk hq (inRegions_blocks hr),
+  refine ⟨hstk.2.2 j hj, h.rtPre.2.2.2.1 _ hq, fun hr => h.frame.stackScratch hq (inRegions_blocks hr),
     fun ⟨x, hx, hin⟩ => ?_⟩
   obtain ⟨⟨hnw, hap⟩, -, -⟩ := h.regions.1 x
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx)))
@@ -423,7 +423,7 @@ theorem call_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     · rw [Option.isNone_iff_eq_none.mp hn] at hm; cases hm
   · rcases hw with ho | hs | hg | hn
     · exact (hready.2.2.2.1 i hi |>.2.2.2 q hc).1 ho
-    · exact h.frame.stackScratch hstk (hst hs)
+    · exact h.frame.stackScratch (hst hs)
         ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
     · rcases hG q hg with hg | hg | ⟨hsrc, -⟩
       · exact fragIt_cell h (.inl hg) hi hc
@@ -493,8 +493,7 @@ theorem runD_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       · exact h1.elim
   have hready : PoolReady σ' T pool wp cell { sc with lines } d'.dmem :=
     PoolReady.transfer hD.2.2.1 hk (fun q hq hm => hag q (.inl hq) hm) (fun _ _ hb => hkl _ hb)
-      (X := fun _ => False) (fun q ho => (hng q ho).imp_right .inl) (fun _ h => h.elim)
-      fun b hb hn q hq => (hnewB b hb hn q hq).imp_right .inl
+      (X := fun _ => False) (fun q ho => (hng q ho).imp_right .inl) (fun _ h => h.elim) fun b hb _ => hkl b hb
   have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
     hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
@@ -640,9 +639,13 @@ theorem runD_free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     PoolReady.transfer hD.2.2.1 hk (fun q hq hm => hag q (.inl hq) hm)
       (fun i hi hb => by rw [hlive]; exact (List.mem_erase_of_ne (hne i hi)).mpr hb)
       (fun q ho => hpost.2.2.2.2.1 q ho)
-      (fun q hq => ⟨fun hp => hD.2.2.1.2.2.2.2 q hp b hf.1.1 hq, fun i hi hc =>
+      (fun q hq => ⟨fun hp => src_reads h htk (src_fresh hf hq) (.inl (hD.2.2.2.1 q hp)), fun i hi hc =>
         (fixed_cell h hi hc).not_src htk (src_fresh hf hq)⟩)
-      (fun x hx hn => absurd (hsub x hx) hn)
+      fun x hx ⟨q, hq, hpm⟩ => by
+        rw [hlive]
+        refine (List.mem_erase_of_ne fun e => ?_).mpr hx
+        subst e
+        exact src_reads h htk (src_fresh hf hq) (.inl (hD.2.2.2.1 q hpm))
   have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
     hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
@@ -730,8 +733,10 @@ theorem runD_realloc (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
   have hready : PoolReady σ' T pool wp cell { sc with lines } d'.dmem :=
     PoolReady.transfer hD.2.2.1 hk (fun q hq hm => hag q (.inl hq) hm)
       (fun i hi hb => hlive _ hb (hneL i hi)) (X := InRegions old) hown
-      (fun q ⟨x, hx, hq⟩ => ⟨fun hp => hD.2.2.1.2.2.2.2 q hp x (hold x hx).1.1.1 hq, fun i hi hc =>
-        (fixed_cell h hi hc).not_src htk (src_fresh (hold x hx).1 hq)⟩) hnewB
+      (fun q ⟨x, hx, hq⟩ => ⟨fun hp => src_reads h htk (src_fresh (hold x hx).1 hq) (.inl (hD.2.2.2.1 q hp)), fun i hi hc =>
+        (fixed_cell h hi hc).not_src htk (src_fresh (hold x hx).1 hq)⟩)
+      fun x hx ⟨q, hq, hpm⟩ => hlive x hx fun ho =>
+        src_reads h htk (src_fresh (hold x ho).1 hq) (.inl (hD.2.2.2.1 q hpm))
   have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
     hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq

@@ -135,7 +135,7 @@ theorem labW_known (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     have hown := hpre.2.2.2.2.2.2.2.2.2.2.1 t hrod'
     have hbyte : ∀ p (hp : p < t.2.length),
         st.data.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 p) = some t.2[p] := fun p hp =>
-      (rod_same hpre hS hA hc hd (rod_of_buf hpre hT.2.1 hown hp)).trans (hT.1 p hp)
+      (rod_same hpre hS hA hc hd (rod_of_buf hpre hT.2 hown hp)).trans (hT.1.1 p hp)
     dsimp only at hw
     unfold tabW at hw
     by_cases h8 : t.2.length % 8 = 0
@@ -182,7 +182,7 @@ theorem alignB_ok (hpre : TablesPre rt S σ0 m0) {c : Cut2} {P : (Nat → BitVec
     rw [List.getElem?_append_right (by omega), h18, Nat.add_sub_cancel_left, List.getElem?_append_left hjl,
       List.getElem?_eq_getElem hjl]
   have hlk : c.labels.lookup lcpiB[j].1 = some (11 + (18 + j)) := hl.2 _ hidx
-  have hal := (hpre.2.2.2.2.2.2.2.2.2.1 _ (bytesB_sub _ hmem)).2.2
+  have hal := (hpre.2.2.2.2.2.2.2.2.2.1 _ (bytesB_sub _ hmem)).1.2
   have h32 : Statement.tableAlign lcpiB[j].1 = 32 := by
     have := List.all_eq_true.mp lcpiB_align _ (List.mem_map.mpr ⟨_, List.getElem_mem hjl, rfl⟩)
     simpa using this

@@ -136,12 +136,12 @@ theorem got0 : ∀ i < 8, m0.dmem.get? (gotAddr "free" + BitVec.ofNat 64 i) =
   bytes_of_wordAt (V.pre.2.2.2.2.1.1 "free" (by decide)).1
 
 theorem tWithin {o n : Nat} (h : o + n ≤ 64) (hn : 0 < n) :
-    Within (reg m0 .rdi + BitVec.ofNat 64 o) n (reg m0 .rdi) 64 :=
+    ProverX64V3Clmul.Shim.Drop.Within (reg m0 .rdi + BitVec.ofNat 64 o) n (reg m0 .rdi) 64 :=
   within_add (V.obj _ tObj_mem).2.1 h hn
 
 /-- The environment after the push is well formed. -/
 theorem tEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) (ret : BitVec 64) : (tEnv m0 m ret).WF := by
-  have hW : Within (reg m0 .rdi) 64 (reg m0 .rdi) 64 := ⟨Nat.le_refl _, Nat.le_refl _⟩
+  have hW : ProverX64V3Clmul.Shim.Drop.Within (reg m0 .rdi) 64 (reg m0 .rdi) 64 := ⟨Nat.le_refl _, Nat.le_refl _⟩
   have ho := V.area_obj (st := ⟨m, 0⟩) hk tObj_mem hW (by simp)
   have hg := V.area_got (st := ⟨m, 0⟩) hk
   refine wf_of_list (fun x hx ↦ ?_)
@@ -322,7 +322,7 @@ theorem dropSplitEq_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec r
   -- The entry (`0` to `4`): the push, the value in RBX, `lo`'s test.
   obtain ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrbx1, hk1⟩ := hent
   let env0 : Env := Env.ofMachine m0 [frm tF m0, (reg m0 .rdi, 64)] (fun _ ↦ 0) 0
-  have hT : Within (reg m0 .rdi) 64 (reg m0 .rdi) 64 := ⟨Nat.le_refl _, Nat.le_refl _⟩
+  have hT : ProverX64V3Clmul.Shim.Drop.Within (reg m0 .rdi) 64 (reg m0 .rdi) 64 := ⟨Nat.le_refl _, Nat.le_refl _⟩
   have hTa := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) tObj_mem hT (by simp)
   have hwf : env0.WF := wf_of_list (fun x hx ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx

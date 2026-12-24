@@ -77,7 +77,7 @@ theorem aE_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
   exact a_malloc (A := aE) (B := aM0) (r := { vec := false }) (j := 103) (sz := 6) (padF := fun _ => []) hmal hSr hpre hA0 (by decide +kernel) (buf := false) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hA hm hpc hF
     (fun s _ => born6 (by decide +kernel) (by decide +kernel) rfl) aE_call aE_cov aE_regs.1
-    (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ aE_regs.2]; rfl) (fun q hq => by simp [ARecs.recs] at hq)
+    (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ aE_regs.2]; rfl) (by decide) (fun q hq => by simp [ARecs.recs] at hq)
     (fun d2 j' h => by rcases h with rfl | rfl | rfl <;> rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => trivial)
 
 /-- **After `malloc(6)`**: a null block ends at `raw_vec::handle_error`, a stop entry; a block is region 53 of

@@ -172,7 +172,7 @@ theorem aH1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     AFacts.leafKeep hpre hS hA vec_hH1 hm (callOk2_within aH1_call) (fun h => .inl h) (by decide +kernel) (by decide)
   exact a_malloc (A := aH1) (B := aM1) (r := rH1) (j := 104) (sz := 3288) (padF := fun _ => []) hmal hSr hpre vec_hH1 vec_hM1
     vec_hrH1 vec_hMH vec_hoH1 vec_haM1 vec_hgM1 vec_hbH1 hA hm hpc hF (fun s _ => born6 vec_hbH1p vec_hrH1 rfl) aH1_call aH1_cov
-    aH1_regs.1 (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ aH1_regs.2]; rfl) (by decide)
+    aH1_regs.1 (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ aH1_regs.2]; rfl) (by decide) (by decide)
     (fun d2 j' h => by rcases h with rfl | rfl | rfl <;> rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => trivial)
 
 /-- **After `malloc(3288)`**: a null block ends at `raw_vec::handle_error`, a stop entry; a block, 8-aligned, is

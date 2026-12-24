@@ -174,7 +174,7 @@ theorem alloc_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr +
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := BaseB rt S σ0 m0 a c.B Q') (fun _ _ h => .inl h) fun st2 hq2 => ?_).mono
     fun _ h => h.resolve_right id
-  obtain ⟨⟨σ1, hpost, hres⟩, hdf2⟩ := hQ σ _ hq2
+  obtain ⟨⟨σ1, hpost, hres, -⟩, hdf2⟩ := hQ σ _ hq2
   obtain ⟨hs2, hkeep⟩ := StateB.alloc h hSr hrsp1 hs1 hpost hn
     (hres.imp id fun ⟨h1, h2, _, h4⟩ => ⟨h1, h2, h4⟩)
   have hg : ∀ j < 31, c.ghosts A lf.S (A.envAt k g st.data) st2.data j = g j := fun j hj =>

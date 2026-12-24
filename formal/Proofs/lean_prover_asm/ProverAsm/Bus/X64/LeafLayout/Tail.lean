@@ -229,7 +229,7 @@ theorem rt_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
         hdf'⟩) fun st'' h => ?_
     obtain ⟨hpc'', hrsp'', ⟨σ3, hfp⟩, hdf''⟩ := h
     rw [hrdi] at hfp
-    obtain ⟨-, hpost2, hl3⟩ := hfp.resolve_left fun h => h21 h.1
+    obtain ⟨-, hpost2, hl3⟩ := hfp.1.resolve_left fun h => h21 h.1
     -- what `free` may change: none of the result's bytes, none of the offsets'
     have hnot : ∀ a, (Mine σ0 S m0 a ∨ ∃ i < 8 * bs.length, a = g 29 + BitVec.ofNat 64 i) →
         ¬(σ.own a ∨ scratch d' Sr a ∨ InRange (g 21) (8 * bs.length) a ∨ (d'.dmem.get? a).isNone) := by

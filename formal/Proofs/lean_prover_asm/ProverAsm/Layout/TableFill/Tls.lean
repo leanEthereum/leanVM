@@ -238,7 +238,7 @@ theorem tls_call (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls :
   rw [hrdi1, h8] at hrax
   have hgres : gC σ [(.rax, res)] [] env st2.data res = c.tb := by
     have e : gC σ [(.rax, res)] [] env st2.data res = st2.data.regs.get64 .rax := by simp [gC]
-    rw [e, show st2.data.regs.get64 .rax = reg st2.data .rax from rfl, hrax]
+    rw [e, show st2.data.regs.get64 .rax = reg st2.data .rax from rfl, hrax.1]
     exact BitVec.add_zero _
   have heff := CallEff.of_rtpost_in (E := env) (Out := Out O c) (B := B) (g' := gC σ [(.rax, res)] [] env st2.data) (p := 11) (clim := []) hpost hk1
     (fun a h => .inl (.inl h)) (fun a h => .inl (hscr a h)) (fun _ h => h.elim)

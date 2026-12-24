@@ -50,7 +50,7 @@ def RtFacts [Kraken.Labels] (x : ScrCtx) (σ : RtState) (l : BitVec 64 × Nat) :
     (∀ j < x.T, i ≠ j → ∀ p, InScratch (scratchCell (x.tbs i) x.off) (x.linesW l i) p →
       ¬ InScratch (scratchCell (x.tbs j) x.off) (x.linesW l j) p) ∧
     ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p →
-      ¬ σ.own p ∧ ¬ InRange (lineBlock (x.linesW l i)).1 (lineBlock (x.linesW l i)).2 p) ∧
+      ¬ σ.own p ∧ GotApart p 1 ∧ ¬ InRange (lineBlock (x.linesW l i)).1 (lineBlock (x.linesW l i)).2 p) ∧
   (∀ i < x.T, ∀ p, InRange (lineBlock (x.linesW l i)).1 (lineBlock (x.linesW l i)).2 p →
       RtMem x.σ0 x.T x.lines x.m0.dmem p) ∧
     (∀ b ∈ x.σ0.live, (∀ i < x.T, b ≠ lineBlock (x.lines i)) → b ∈ σ.live) ∧
@@ -210,7 +210,7 @@ theorem RtIn.linesOff {d : MachineData} {l : BitVec 64 × Nat} {σ : RtState}
     exact hp
   · by_cases hi0 : i = x.w
     · subst hi0
-      have := ((h.1 x.w h0).2.2 _ hc).2
+      have := ((h.1 x.w h0).2.2 _ hc).2.2
       rw [ScrCtx.linesW_self] at this
       exact this hp
     · have := (h.1 x.w h0).2.1 i hi (Ne.symm hi0) _ (.inr (by rw [ScrCtx.linesW_self]; exact hp))
@@ -264,7 +264,7 @@ theorem RtIn.frame (hx : x.Ok) {d d' : MachineData} {l : BitVec 64 × Nat} {len 
   have hin : InRange x.cell scratchCellBytes (x.cell + BitVec.ofNat 64 i) := inRange_self hi
   rcases hW _ hw with h | h
   · exact (hx.linesOff _ (.inl hin)).1 h
-  · exact ((hF.1 x.w h0).2.2 _ hin).2 (by rw [ScrCtx.linesW_self]; exact h)
+  · exact ((hF.1 x.w h0).2.2 _ hin).2.2 (by rw [ScrCtx.linesW_self]; exact h)
 
 /-- The lines' bytes are outer memory or were not data memory at the entry. -/
 theorem RtFacts.linesOut (hx : x.Ok) {σ : RtState} {l : BitVec 64 × Nat} (h : RtFacts x σ l)

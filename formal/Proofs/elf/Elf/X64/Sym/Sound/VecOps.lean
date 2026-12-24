@@ -2387,7 +2387,7 @@ theorem ok_ptest {w : AvxWidth} {a b : AvxRegOrMem w} {S S' : SState} {x : Exit}
     (b.interp m p (fun vb s => a.interp s p (fun va s =>
       (fun m' => Kraken.Effects.done ⟨m', p.upper⟩)
         { s with status := { cf := ~~~va &&& vb == 0, pf := false, af := false,
-                             zf := va &&& vb == 0, sf := false, of := false } }))).All
+                             zf := va &&& vb == 0, sf := false, of := false } }))).AllEnv env
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
   simp only [VStep.ptest, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
     Prod.mk.injEq] at h

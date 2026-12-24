@@ -192,7 +192,7 @@ theorem AFacts.toVec {r : ARecs} {pad : List (BitVec 64 × Nat)} {g : Nat → Bi
       ⟨⟨c, b⟩, [], s.pend⟩) := by
     rw [hbl, hbr]
     exact List.perm_middle.symm
-  have hnz : b ≠ 0 := (hrt.1.2.1.2.2 (b, 24 * c) (hperm.mem_iff.mpr (by simp))).2.2
+  have hnz : b ≠ 0 := (hrt.1.2.1.2.2 (b, 24 * c) (hperm.mem_iff.mpr (by simp))).2.2.1
   refine ⟨hdf, hP, σ, ⟨⟨c, b⟩, [], s.pend⟩, hrt, hperm.trans (hp.append_right _),
     fun x hx => hnb x (hp.symm.mem_iff.mp hx), fun _ => ⟨⟨hc, hpt, by simp, hc63, hnz, hal⟩, by simp,
       fun i h => by simp at h⟩, hat.2.1, hat.2.2.1, hat.2.2.2⟩
@@ -418,7 +418,7 @@ theorem a_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     (hok : callOk2 σs [(.rax, j)] [] A B A.rs.length Sy lim [] [] = true)
     (hcv : (A.dirty ++ lim ++ []).all (coveredP σs (exOf [(.rax, j)] []) A B A.rs.length) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) {sz : Nat} (hrdi1 : (reg st1.data .rdi).toNat = sz)
-    (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
+    (hsz : 0 < sz) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j', (j' = 17 ∨ j' = 22 ∨ j' = 46) → gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j' = g j')
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
@@ -440,7 +440,7 @@ theorem a_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   have hL : ∀ x ∈ padF g ++ s.blocks r, x ∈ σ.live := fun x hx =>
     hperm.mem_iff.mpr (List.mem_append_left _ hx)
   refine Eventually.mono (At2.call hA hm hpc (hmal σ)
-    ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp1 hk0 hrt, hdf⟩ rfl
+    ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp1 hk0 hrt, by rw [hrdi1]; exact hsz, hdf⟩ rfl
     (σ := σs) (res := [(.rax, j)]) (resM := []) (p := A.rs.length) (lim := lim) (clim := [])
     (cp := []) (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone ∨ False)
     (H' := Hp σ0 m0) (P' := fun g' d => AMal rt σ0 m0 r (padF g') j sz g' d ∧ Q g') hok ?_)

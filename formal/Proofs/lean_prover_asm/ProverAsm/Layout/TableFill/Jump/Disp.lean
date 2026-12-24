@@ -109,7 +109,7 @@ def jumpH : HeadCode code jumpK jumpRs where
   s3 := dHead.S3
   s4 := dHead.S3
   wH := dHead
-  cN_eval := fun env n hn h ↦ by
+  cN_eval := fun _ env n hn h ↦ by
     show CmpOp.apply .ult .W64 ((Sym.reg .r15).eval env) (BitVec.ofNat 64 2) = _
     rw [show (Sym.reg .r15).eval env = _ from h, ProverX64V3Clmul.Trace.ult_apply hn (by decide)]
   cT_eval := fun env perf eff hp he ↦ by

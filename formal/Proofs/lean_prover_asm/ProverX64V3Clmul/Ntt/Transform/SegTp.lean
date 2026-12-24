@@ -56,7 +56,7 @@ theorem tp_seg {k : Nat} {rt : Runtime} {X : DispPool}
       hK.inv, hK.df, fun r hr ↦ by
         rw [show r = (.r12, .word 144) from List.mem_singleton.mp hr]
         exact hr12.trans hw2.symm,
-      .inr (.inl (by decide)), .inl rfl⟩
+      .inr (.inl (by decide)), .inl rfl, fun _ h ↦ by cases h⟩
   refine (disp_specK tpD tpI k c n Sd Si Sw Bf Val PreD PreI hp hK.sd hT.si hK.sw hK.wake lines σc
     st hK.bf hK.drain hK.preD hT.tramp hT.preI hT.empty hh).mono ?_
   rintro ⟨d', pc'⟩ (hs | ⟨σ', lines', hd⟩)

@@ -99,7 +99,7 @@ theorem cOk_spec [Kraken.Labels] {env : Env} (h : cOk.eval env = true) :
     (env.vars 8).toNat * (env.vars 2).toNat + 8 ≤ 2 ^ 63 ∧
       (nbytes.eval env).toNat = (env.vars 8).toNat * (env.vars 2).toNat := by
   simp only [cOk, nbytes, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext,
-    Width.bits, BitVec.setWidth_eq, FinishGrow.setWidth_replaceLow] at h ⊢
+    Width.bits, BitVec.setWidth_eq, setWidth_replaceLow] at h ⊢
   generalize env.vars 8 = x at *
   generalize env.vars 2 = y at *
   by_cases h1 : (!BitVec.ult (x * y) 9223372036854775800#64 &&
@@ -129,7 +129,7 @@ theorem cOk_of_le [Kraken.Labels] {env : Env}
     (h : (env.vars 8).toNat * (env.vars 2).toNat + 8 ≤ 2 ^ 63) :
     cOk.eval env = true := by
   simp only [cOk, nbytes, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, ext,
-    Width.bits, BitVec.setWidth_eq, FinishGrow.setWidth_replaceLow]
+    Width.bits, BitVec.setWidth_eq, setWidth_replaceLow]
   generalize env.vars 8 = x at *
   generalize env.vars 2 = y at *
   have hm := BitVec.toNat_mul x y

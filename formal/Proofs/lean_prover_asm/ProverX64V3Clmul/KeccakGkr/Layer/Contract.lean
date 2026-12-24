@@ -130,16 +130,16 @@ def Args.reads (a : Args) (c : KeccakClaim) : List (BitVec 64 × Nat) :=
   [(a.sc, 48), (a.ca, claimBytes), (a.cpp, 24 * c.point.length), (a.cwp, 24 * c.weights.length)]
 
 /-- **`prove_layer`'s precondition**, with `S` bytes of stack and `Sw` for `Witness::layer`: the
-runtime's precondition, the pool set up (`T` threads), the direction flag clear; the arguments in
+runtime's precondition, the pool ready (`T` threads, the scratches `sc`), the direction flag clear; the arguments in
 their registers; a `ProverState` holding `sponge` (no grind's challenge waiting) and `proof`, in
 the live block `(buf, cap0)`; the witness (`WitnessOk`), the scratch's table buffer and its padding
 rows `pads`, the claim `c` (`ClaimOk`); the regions apart, off the stack, none of the runtime's,
 none in the witness's bytes or `tls`. -/
 def LayerPre [Host] (rt : Runtime) (S Sw : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
-    (tls : BitVec 64 → Prop) (a : Args) (sponge : Sponge) (proof : List UInt8) (WitInv : DataMem → Prop)
+    (sc : Scratches) (tls : BitVec 64 → Prop) (a : Args) (sponge : Sponge) (proof : List UInt8) (WitInv : DataMem → Prop)
     (WitFp : BitVec 64 → Prop) (W : LayerWitness) (pads : Array WRow) (step : Nat) (c : KeccakClaim)
     (m : MachineData) : Prop :=
-  RtPre rt S σ m ∧ PoolReady T pool wp cell m.dmem ∧ m.df = false ∧
+  RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ m.df = false ∧
     reg m .rdi = a.out ∧ reg m .rsi = a.ps ∧ reg m .rdx = a.wit ∧ reg m .rcx = a.sc ∧
     reg m .r8 = BitVec.ofNat 64 step ∧ reg m .r9 = a.ca ∧
     ProverAsm.Statement.Transcript.X64.StateAt m.dmem a.ps sponge ∧ sponge.ground = none ∧
@@ -155,12 +155,12 @@ sending `sent`; the `ProverState` holds the sponge after, the proof `proof` then
 buffer the old one or a fresh one; the result is `c'`, its two buffers fresh; the scratch's padding
 rows some rows of the same count; memory changes only in the writes and what code that dispatches
 may write, RSP as at the start. -/
-def LayerPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64)
-    (tls : BitVec 64 → Prop) (a : Args) (sponge : Sponge) (proof : List UInt8) (W : LayerWitness)
+def LayerPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
+    (sc : Scratches) (a : Args) (sponge : Sponge) (proof : List UInt8) (W : LayerWitness)
     (pads : Array WRow) (step : Nat) (c : KeccakClaim) (m m' : MachineData) : Prop :=
   ∃ c' sponge' sent, play (proveLayerW W pads step c) sponge = some (c', sponge', sent) ∧
   ∃ σ' ptr cap pp' wp' pads', rspOf m' = rspOf m ∧
-    DispatchPost rt S σ σ' pool wp T tls (fun p ↦ InRegions (a.writes pads.size) p) m.dmem m m' ∧
+    DispatchPost rt S σ σ' pool wp cell T sc (fun p ↦ InRegions (a.writes pads.size) p) m.dmem m m' ∧
     m'.df = false ∧
     ProverAsm.Statement.Transcript.X64.StateAt m'.dmem a.ps sponge' ∧
     ProofBytesAt m'.dmem a.ps ptr (proof ++ sent.flatMap E.toBytes) ∧
@@ -171,10 +171,10 @@ def LayerPost (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVe
 
 /-- **`prove_layer`'s contract**: it returns as `LayerPost`, or stops. -/
 def ProveLayerSpec [Host] (rt : Runtime) (S Sw : Nat) : Prop :=
-  ∀ σ T pool wp cell tls a sponge proof WitInv WitFp W pads step c,
+  ∀ σ T pool wp cell sc tls a sponge proof WitInv WitFp W pads step c,
     SpecOrStop (Kraken.label! proveLayerLabel)
-      (LayerPre rt S Sw σ T pool wp cell tls a sponge proof WitInv WitFp W pads step c)
-      (LayerPost rt S σ T pool wp tls a sponge proof W pads step c)
+      (LayerPre rt S Sw σ T pool wp cell sc tls a sponge proof WitInv WitFp W pads step c)
+      (LayerPost rt S σ T pool wp cell sc a sponge proof W pads step c)
 
 end
 

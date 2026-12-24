@@ -129,7 +129,7 @@ theorem aB0_step (hp : Placed code k) (hhint : ColumnsHintSpec) (hSh : columnsHi
   obtain ⟨-, -, σ, s0, hrt, hperm, -, -⟩ := hA.p.1
   have hnz : g 103 ≠ 0 := by
     have hm' : (g 103, 6) ∈ σ.live := hperm.mem_iff.mpr (by simp)
-    exact (hrt.1.2.1.2.2 _ hm').2.2
+    exact (hrt.1.2.1.2.2 _ hm').2.2.1
   have hstr : StringAt st1.data.dmem (off (fr0 m0) 432) ⟨6, g 103⟩ "cnt_bc" :=
     ⟨u432, u440, by rw [cntBc_bytes.1]; exact u448, by rw [cntBc_bytes.1], by norm_num, hnz, hbytes⟩
   have hF1 : AFacts rt σ0 m0 rCb [] g st1.data := by

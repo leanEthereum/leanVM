@@ -388,7 +388,7 @@ theorem reserve_stepB (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr
       (fun r h7 hr => absurd hr (by rw [hrsB]; show ¬r < 7; omega))
       (fun r _ _ _ _ _ h7 _ _ hb _ _ => (no_new (by rw [hrsB]; rfl) h7 hb).elim),
     (fun _ hq => by rw [halB] at hq; cases hq),
-    fun q hq => alignF_ok h hS h0B q (by rw [hbdB, List.append_nil] at hq; exact hq), hdf2,
+    fun q hq => alignF_ok h hS h0B q (by rw [hbdB, List.append_nil] at hq; exact hq), hdf2.2,
     fun j hj => (hg _ (by omega)).trans (hargs j hj), σ', (h'.ptr, sz * h'.cap.toNat) :: L0, hs2, hregB,
     hB st2 σ σ' L len L0 h' hq hLe h1034 hs2 (fun q hq => (hkeep q hq).trans (hkB q (by rw [hLe]; exact InBlk.cons hq _)))
       hkB (by omega) hcap' hby hnwN g1034 g1035⟩

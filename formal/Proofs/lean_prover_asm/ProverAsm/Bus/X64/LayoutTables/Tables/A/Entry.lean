@@ -192,7 +192,7 @@ theorem labOk_ent (hpre : TablesPre rt S σ0 m0) (j : Nat) (hj : j < labsEnt.len
     simp only [Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq, List.any_eq_true, Bool.and_eq_true] at hr
     obtain ⟨t, ht, hl, hn⟩ := hr.resolve_left fun h => h.elim (fun h' => hg (by omega)) h7
     rw [← hl]
-    obtain ⟨-, ⟨hmap, hnw, hap⟩, -⟩ := hT t ht
+    obtain ⟨-, hmap, hnw, hap⟩ := hT t ht
     exact (LabOk.of_apart hpre hmap hnw hap (hTo t ht) (hAp t ht)).mono hn
 
 /-- A frame byte is on the scratch stack. -/
@@ -320,10 +320,10 @@ theorem entA_words (hpre : TablesPre rt S σ0 m0) : ∀ w ∈ lwEnt, ∀ i < w.n
           exact (hpre.2.2.2.2.2.2.1 (oneLabel, eNew 1 0 0) (by simp)).1.2
         · rw [show 8 = 3 + 5 from rfl, entA_base (by rw [labsEnt_len]; omega)]
           rw [show (labsEnt.getD 5 ("", 0)).1 = constLabel by decide +kernel]
-          exact (hT (constLabel, wordsLE [0, 0, 8, 0]) (by decide +kernel)).1
+          exact (hT (constLabel, wordsLE [0, 0, 8, 0]) (by decide +kernel)).1.1
         · rw [show 9 = 3 + 6 from rfl, entA_base (by rw [labsEnt_len]; omega)]
           rw [show (labsEnt.getD 6 ("", 0)).1 = eightLabel by decide +kernel]
-          exact (hT (eightLabel, wordsLE [8, 0, 0]) (by decide +kernel)).1
+          exact (hT (eightLabel, wordsLE [8, 0, 0]) (by decide +kernel)).1.1
       have hvi := hv i hi
       obtain ⟨hlt, hget⟩ := List.getElem?_eq_some_iff.mp hvi
       rw [hB (off + i) hlt, hget]

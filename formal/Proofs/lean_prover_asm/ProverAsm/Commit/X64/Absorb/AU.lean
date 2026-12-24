@@ -480,7 +480,7 @@ theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop} (h : A
       RegOk σ0 S m0 (Xa m0 st np up ups fp) fsz b n := fun r b n hr => by
     rw [hreg] at hr
     exact aregs_ok h (List.mem_of_getElem? hr)
-  obtain ⟨σ, fpp, hσ, hkl, hol, hnwf, hfl, hnone, hsome⟩ := id hon
+  obtain ⟨σ, fpp, hσ, hkl, hol, hnwf, hfl, hnone, hsome, -⟩ := id hon
   have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
     rtIn_leaf hrt hS hX hA hregOk hm eU_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩

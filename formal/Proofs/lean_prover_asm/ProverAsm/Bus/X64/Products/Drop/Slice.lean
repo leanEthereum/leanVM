@@ -179,7 +179,8 @@ theorem slice_noWrap : NoWrap (reg m0 .rdi) (sh.stride * nOf m0) := (V.obj _ tOb
 
 /-- `o` bytes into record `i`, `n` of them inside it, are in the slice. -/
 theorem rWithin {i o n : Nat} (hi : i < nOf m0) (h : o + n ≤ sh.stride) (hn : 0 < n) :
-    Within (recA sh (reg m0 .rdi) i + BitVec.ofNat 64 o) n (reg m0 .rdi) (sh.stride * nOf m0) := by
+    ProverX64V3Clmul.Shim.Drop.Within (recA sh (reg m0 .rdi) i + BitVec.ofNat 64 o) n (reg m0 .rdi)
+      (sh.stride * nOf m0) := by
   rw [add_add_ofNat]
   refine within_add (slice_noWrap V) ?_ hn
   have : sh.stride * (i + 1) ≤ sh.stride * nOf m0 := Nat.mul_le_mul_left _ hi

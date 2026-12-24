@@ -164,6 +164,7 @@ theorem aN_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
     (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]
         show (BitVec.ofNat 64 (nameLen j)).toNat = _
         rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (name_rs j hj).2.2.2.1; omega)])
+    (name_rs j hj).2.2.1
     (cbP_recs j) (fun d2 j' h => by rcases h with rfl | rfl | rfl <;> rfl) (fun _ => rfl) (fun _ => rfl)
     (fun _ => trivial)
 
@@ -238,7 +239,7 @@ theorem aNB_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 2064 �
   have hnb : nameBytes j = keccakHeadNames[j].2 := by rw [nameBytes, hgd]
   have hbl2 : keccakHeadNames[j].2.length = nameLen j := by rw [← hnb]; exact hblen
   have hnw : NoWrap (Kraken.label! keccakHeadNames[j].1).toBitVec (nameLen j) := by
-    have := hT.2.1.2.1
+    have := hT.2.2.1
     rwa [hbl2] at this
   have hrdi1 : reg st1.data .rdi = g 105 := (hm.regs .rdi _ hrdi).trans (by
     show E0.base 54 + BitVec.ofInt 64 0 = _
@@ -256,8 +257,8 @@ theorem aNB_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 2064 �
       rw [Cut.regions_get, h54] at h
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
       exact List.mem_singleton_self _)
-    hl h54e (List.mem_singleton_self _) hpos hok hcv hrsp (cbP_recs j) hrdi1 hrdx1 hrsi1 hbl2 hT.1
-    (fun i hi => rod_of_buf hpre hT.2.1 hown (by rw [hbl2]; exact hi)) hnw) fun st2 h =>
+    hl h54e (List.mem_singleton_self _) hpos hok hcv hrsp (cbP_recs j) hrdi1 hrdx1 hrsi1 hbl2 hT.1.1
+    (fun i hi => rod_of_buf hpre hT.2 hown (by rw [hbl2]; exact hi)) hnw) fun st2 h =>
       ⟨g, h.reP ⟨h.p.1, by rw [hnb]; exact h.p.2⟩⟩
 
 /-- **Name `j`'s push**, from `aNC j` to `nxt j`: slot `j` of the columns' buffer the name's `String`, its block
@@ -285,7 +286,7 @@ theorem aNC_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
   obtain ⟨hF, hby⟩ := hA.p
   have hnz : g 105 ≠ 0 := by
     obtain ⟨-, -, σ, s0, hrt, hperm, -, -⟩ := hF
-    exact (hrt.1.2.1.2.2 (g 105, nameLen j) (hperm.mem_iff.mpr (by simp))).2.2
+    exact (hrt.1.2.1.2.2 (g 105, nameLen j) (hperm.mem_iff.mpr (by simp))).2.2.1
   have hlit : ((Sym.lit (nameLen j)).eval E0).toNat = nameLen j := by
     show (BitVec.ofNat 64 (nameLen j)).toNat = _
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]

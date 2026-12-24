@@ -250,7 +250,7 @@ theorem pools_at (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   · have hpre := (pre_regs h).1 _ (List.mem_append_right _ (table_mem (hrow q hq)))
     simp only [length_wordsLE] at hpre
     obtain ⟨hoff, hown, hgot⟩ := hpre
-    have hb := (pre_tables h _ (hrow q hq)).1
+    have hb := (pre_tables h _ (hrow q hq)).1.1
     simp only at hb
     have hnw := hoff.1
     unfold NoWrap at hnw
@@ -276,7 +276,7 @@ theorem pools_at (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz ≤ 
   · have := List.pairwise_map.mp (List.pairwise_map.mp hpw)
     refine this.imp fun {x y} hxy => ?_
     simpa only [length_wordsLE] using hxy
-  · have := (pre_tables h _ (hrow _ (by simp [poolWords] : (".LCPI1167_0", [0, 1, 2, 3]) ∈ poolWords))).2.2
+  · have := (pre_tables h _ (hrow _ (by simp [poolWords] : (".LCPI1167_0", [0, 1, 2, 3]) ∈ poolWords))).1.2
     have ha : tableAlign ".LCPI1167_0" = 32 := by decide
     rw [ha] at this
     exact this
@@ -350,10 +350,10 @@ theorem table_kept (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hS : fsz �
     rw [inRange_iff hnw, toNat_add_ofNat _ _ (by omega)]; omega
   have hret := offStack_not_ret h hoff hi
   have hmap : (m0.dmem.get? ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i)).isSome := by
-    rw [(pre_tables h t ht).1 i hi]; rfl
+    rw [(pre_tables h t ht).1.1 i hi]; rfl
   have hsc : ¬InRegions (sc.regions T) ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
     fun hs => pre_scratch h _ hs ⟨_, hyL, hin⟩
-  have hpool := ((pre_safe h) _ (List.mem_append_left _ hy) i hi).2
+  have hpool := (((pre_safe h) _ (List.mem_append_left _ hy)).2 i hi).2
   have hap : ∀ x ∈ preRs m0 a, ¬InRange x.1 x.2 ((Kraken.Labels.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
     fun x hx hq => not_inRange_of_apart (tables_apart h (List.mem_append_left _ hx) hy)
       ((pre_regs h).1 x (List.mem_append_left _ (List.mem_append_left _ hx))).1.1 hoff.1 hin hq

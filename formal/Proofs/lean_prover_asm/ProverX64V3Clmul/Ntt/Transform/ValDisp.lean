@@ -276,7 +276,7 @@ theorem Call.DoneAt.step (h : Pre c)
       exact not_isNone_of_isSome ((ht i hi).1.2.2.2.2.2.2.2.2.1 k hk) h1
     · by_cases hij : i = j
       · subst hij
-        exact ((ht i hi).2.2.2 q hq).2 h1
+        exact ((ht i hi).2.2.2 q hq).2.2 h1
       · exact (ht i hi).2.2.1 j hj hij q (.inl hq) (.inr h1)
   have cellNL : ∀ i < c.T, ∀ q, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q →
       ¬ NewLive c.σ σc c.T c.sc.lines lines q := by

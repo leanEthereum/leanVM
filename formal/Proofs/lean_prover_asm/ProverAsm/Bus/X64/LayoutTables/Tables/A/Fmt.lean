@@ -118,11 +118,11 @@ theorem rod_rng (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtS
   have hS : 2064 ≤ S := by omega
   have hT := hpre.2.2.2.2.2.2.2.2.2.1 t ht
   have hown := hpre.2.2.2.2.2.2.2.2.2.2.1 t ht
-  refine ⟨offStack_callee hpre hSr hrsp ⟨hT.2.1.2.1, hT.2.1.2.2⟩, fun i hi ho => ?_, fun o l ho hol =>
-    apart_symm (apart_frame hpre hS hT.2.1.2.2 ho hol)⟩
+  refine ⟨offStack_callee hpre hSr hrsp ⟨hT.2.2.1, hT.2.2.2⟩, fun i hi ho => ?_, fun o l ho hol =>
+    apart_symm (apart_frame hpre hS hT.2.2.2 ho hol)⟩
   rcases hrt.2 _ ho with h | h
   · exact hown i hi h
-  · have := hT.2.1.1 i hi
+  · have := hT.2.1 i hi
     have h' : (m0.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)).isNone := h
     rw [Option.isNone_iff_eq_none.mp h'] at this
     cases this
@@ -248,7 +248,7 @@ theorem fmt_lit_pre (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c : 
     rtPre_callee_rtPre (pre_rt hpre) hSr hrsp1 hk hrt, hdf, ?_, ⟨fr0 m0 + BitVec.ofNat 64 920, rfl, ?_, ?_, ?_⟩,
     by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hreg, ?_⟩
   · rw [hrsi1]
-    exact BytesAt.rod (rod_leaf hpre hS hA hc hd hm hw (by rfl)) hT.1 fun i hi => rod_of_buf hpre hT.2.1 hown hi
+    exact BytesAt.rod (rod_leaf hpre hS hA hc hd hm hw (by rfl)) hT.1.1 fun i hi => rod_of_buf hpre hT.2 hown hi
   · rw [hrdx1]; exact u88
   · rw [hrdx1, off, BitVec.add_assoc, ← BitVec.ofNat_add]; exact u96
   · have e : ((Sym.lit v).eval E).toNat = v := by
@@ -334,14 +334,14 @@ theorem fmt_pair_pre (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c :
     ⟨fr0 m0 + BitVec.ofNat 64 928, (Kraken.label! inL).toBitVec, fr0 m0 + BitVec.ofNat 64 200, rfl, ?_, ?_, ?_, ?_,
       ?_, ?_, ?_, ?_⟩, by rw [hrdi1]; exact hmap, by rw [hrdi1]; exact hreg, ?_⟩
   · rw [hrsi1]
-    exact BytesAt.rod hrod hT.1 fun i hi => rod_of_buf hpre hT.2.1 hown hi
+    exact BytesAt.rod hrod hT.1.1 fun i hi => rod_of_buf hpre hT.2 hown hi
   · rw [hrdx1]; exact u0
   · rw [hrdx1, hoff]; exact u8
   · rw [hrdx1, hoff]; exact u16
   · rw [hrdx1, hoff]; exact u24
   · exact u928
   · rw [hoff]; exact u936
-  · exact BytesAt.rod hrod hI.1 fun i hi => rod_of_buf hpre hI.2.1 hiown hi
+  · exact BytesAt.rod hrod hI.1.1 fun i hi => rod_of_buf hpre hI.2 hiown hi
   · exact u200
   intro r hr
   rw [hrdi1]

@@ -306,7 +306,7 @@ theorem cell_not_rtMem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
   · by_cases e : i = j
-    · subst e; exact (htls.2.2.2 q hq).2 hl
+    · subst e; exact (htls.2.2.2 q hq).2.2 hl
     · exact htls.2.2.1 j hj e q (.inl hq) (.inr hl)
 
 /-- **A byte of a live block off the scratches' lines, made of what the runtime could change at the start, is
@@ -367,7 +367,6 @@ theorem fresh_of_rtMem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
       · exact absurd (live_not_both hla hr hL e hself hl) id
   · exact .inl hr
 
-omit [Kraken.Labels] in
 /-- A block apart from each line of the scratches, live with them. -/
 theorem offLines_of_live {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (hla : LiveApart σ d)
     (htls : TlsScratch σ T sc.tbs sc.off lines d) {r : BitVec 64 × Nat} (hr : r ∈ σ.live)

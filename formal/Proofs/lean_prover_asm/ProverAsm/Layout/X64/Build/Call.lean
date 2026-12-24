@@ -8,12 +8,13 @@ public import Elf.X64.Sym.Cfg.Rt
 # The build fragment's calls into the runtime, once for all its cuts
 
 The steps from a cut of the fragment (entered from `m0` with `fsz = 8`, region 0 the frame) through a walk to a
-call share their arguments. The runtime along the fragment is `Keep.RtK` (its invariant, owning only what it owned
-at `m0` or what was not data memory then).
+call share their arguments. The runtime along the fragment is `RtB` (its invariant, owning only what it owned
+at `m0` or what was not data memory then). `RunB` (Pool) carries the pool's bytes and the live blocks beside it.
 
+- `RtB`, `RtB.frame`, `RtB.post`: the runtime along the fragment, across writes and across a call;
 - `rtK_start`: the runtime along the fragment at its start;
 - `b_callee`: a byte of the start's regions (`buildRegions`) is off a callee's footprint;
-- `RtK.walkB`: a walk that writes only frame bytes keeps the runtime along the fragment;
+- `RtB.walkB`: a walk that writes only frame bytes keeps the runtime along the fragment;
 - `call_effB`: a call into the runtime entered at the frame's base, whose gift lies in the callee's ranges, is a
   `CallEff` with the fragment's outer memory `OutB`;
 - `freshK_of_handed`: a block an allocator handed out is one along the fragment;
@@ -25,18 +26,46 @@ namespace ProverAsm.Layout.X64.Build
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
-open ProverAsm.Commit.X64.Keep (RtK unm_of_kept)
+open ProverAsm.Commit.X64.Keep (unm_of_kept)
 open ProverAsm.Statement.Build.X64
 
 @[expose] public section
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat}
+variable [Kraken.Labels]
+
+/-- **The runtime along the fragment** at `σ` in `d`: its invariant, its live blocks apart and mapped, its GOT
+slots; it owns only what it owned at `m0` or what was not data memory then, and keeps every live block of `m0`
+but the `T` workers' scratches' lines. -/
+def RtB (rt : Runtime) (σ0 : RtState) (T : Nat) (sc : Scratches) (m0 : MachineData) (σ : RtState)
+    (d : MachineData) : Prop :=
+  rt.Inv σ d.dmem ∧ LiveApart σ d.dmem ∧ GotSlots σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a) ∧
+    ∀ b ∈ σ0.live, b ∉ sc.blocks T → b ∈ σ.live
+
+/-- **The runtime along the fragment across memory writes** `W` that miss its memory and its GOT slots. -/
+theorem RtB.frame {rt : Runtime} {σ0 σ : RtState} {T : Nat} {sc : Scratches} {m0 d d' : MachineData}
+    (h : RtB rt σ0 T sc m0 σ d) (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
+    (hs : SameOutside d.dmem d'.dmem W)
+    (hW : ∀ a, W a → ¬ σ.own a ∧ ∀ l ∈ runtimeSyms, ∀ i < 8, a ≠ gotAddr l + BitVec.ofNat 64 i) :
+    RtB rt σ0 T sc m0 σ d' :=
+  ⟨rt.inv_frame σ _ _ h.1 fun p hp => hs p fun hw => (hW p hw).1 hp, LibcWitness.LiveApart.kept h.2.1 hk,
+    LibcWitness.GotSlots.frame h.2.2.1 fun l hl i hi => hs _ fun hw => (hW _ hw).2 l hl i hi rfl, h.2.2.2⟩
+
+/-- **The runtime after a call** that gives it nothing (`NoGift`), from the runtime along the fragment: its
+`RtPost` with memory kept since the start. -/
+theorem RtB.post {rt : Runtime} {σ0 σ σ' : RtState} {T : Nat} {sc : Scratches} {m0 d1 d2 : MachineData}
+    {Sr : Nat} {G : BitVec 64 → Prop} (h : RtB rt σ0 T sc m0 σ d1) (hk : Kept m0.dmem d1.dmem)
+    (hpost : RtPost rt Sr σ σ' G d1 d2) (hng : NoGift σ σ' d1) (hkl : KeepsLive σ σ') :
+    RtB rt σ0 T sc m0 σ' d2 :=
+  ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => (hng a ha).elim (h.2.2.2.1 a)
+    fun hn => .inr (unm_of_kept hk hn), fun b hb hn => hkl b (h.2.2.2.2 b hb hn)⟩
+
+variable {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
 
 /-- **The runtime along the fragment at its start.** -/
 theorem rtK_start (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) :
-    RtK rt σ0 T sc m0 σ0 m0 :=
+    RtB rt σ0 T sc m0 σ0 m0 :=
   ⟨h.rtPre.2.1, h.rtPre.2.2.1, h.rtPre.2.2.2.2.1, fun _ h => .inl h, fun _ hb _ => hb⟩
 
 /-- **The start's regions are off a callee's footprint**: none of the runtime's at a state `σ` that owns only what
@@ -82,11 +111,11 @@ theorem writes_of_callOk2 {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {
   exact h.1.1.1.1.2
 
 /-- **A walk that writes only frame bytes keeps the runtime along the fragment.** -/
-theorem RtK.walkB (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem RtB.walkB (h : BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8)) {σ : RtState}
-    (hrt : RtK rt σ0 T sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
+    (hrt : RtB rt σ0 T sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
-    (hw : writesWithin S' lim = true) : RtK rt σ0 T sc m0 σ st1.data := by
+    (hw : writesWithin S' lim = true) : RtB rt σ0 T sc m0 σ st1.data := by
   have hF := h.frame
   refine hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) fun p hp => ?_
   have hf := Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) hF.noWrap hlim hp

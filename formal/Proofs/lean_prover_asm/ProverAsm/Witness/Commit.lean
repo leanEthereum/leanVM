@@ -972,25 +972,6 @@ theorem mapped_panicRcSlot :
   subst hr
   exact mapped_of (hold 109 (by decide)) 8 (by decide)
 
-/-- `GLOBAL_PANIC_COUNT`, at `0x6008`, is data memory. -/
-theorem mapped_panic : ∀ r ∈ [(TranscriptTier.panicCountAddr, 8)], Mapped dm r.1 r.2 := by
-  intro r hr
-  rw [List.mem_singleton] at hr
-  subst hr
-  rw [show TranscriptTier.panicCountAddr = (0x6000 : BitVec 64) + BitVec.ofNat 64 8 by decide]
-  exact mapped_at (hold 7 (by decide)) 8 8 (by decide)
-
-/-- `GLOBAL_PANIC_COUNT` and the round constants are data memory. -/
-theorem mapped_panicRc :
-    ∀ r ∈ [(TranscriptTier.panicCountAddr, 8), (TranscriptTier.rcAddr, TranscriptTier.rcSize)],
-      Mapped dm r.1 r.2 := by
-  intro r hr
-  rcases List.mem_cons.mp hr with rfl | hr
-  · exact mapped_panic _ (List.mem_singleton_self _)
-  · rw [List.mem_singleton] at hr
-    subst hr
-    exact mapped_rc rcAt_dm
-
 /-! ## `twiddle` -/
 
 def sTw : MachineData :=
@@ -1015,22 +996,22 @@ def sRl : MachineData :=
 /-- The one layer of `standard(1)` on two rows, one word each, from `0x20000`. -/
 def aRl : RunLayersArgs := ⟨1, 1, 0x20000, zs 2, none, 1, 0, 0, 0, none⟩
 
-/-- `memcpy`'s GOT slot, the sixth of the runtime's at `40` (`gotSlots_dm`), holds `0`, its label; it is apart
-from the stack and from the buffer. -/
+/-- `memcpy`'s GOT slot, the sixth of the runtime's at `40` (`gotSlots_dm`), holds `0x401000`, its label; it is
+apart from the stack and from the buffer. -/
 theorem runLayers_got : GotAt sRl 0 [(aRl.bufPtr, 8 * aRl.buf.length)] ["memcpy"] := by
   have hg : gotAddr "memcpy" = 40#64 := (gotAddr_dm "memcpy" (by decide)).trans (by decide)
   refine ⟨fun l hl ↦ ?_, List.pairwise_singleton _ _⟩
   obtain rfl := List.mem_singleton.mp hl
   refine ⟨fun i hi ↦ ?_, by rw [hg]; unfold NoWrap; decide, by rw [hg]; unfold Apart; decide, fun r hr ↦ ?_⟩
-  · have hz : (Kraken.label! "memcpy").toBitVec.toInt = 0 := by decide
+  · have hz : (Kraken.label! "memcpy").toBitVec.toInt = 0x401000 := by decide
     simp only [hz, Int.toBytes_length] at hi ⊢
-    have hh : HoldsAt dm (BitVec.ofNat 64 0) (z 104) := hold 64 (by decide)
-    have h := hh (40 + i) (by simp only [z, List.length_replicate]; omega)
+    have hh : HoldsAt dm (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten := hold 64 (by decide)
+    have h := hh (40 + i) (by rw [length_gotW]; omega)
     rw [hg, show (40#64 : BitVec 64) + BitVec.ofNat 64 i = BitVec.ofNat 64 0 + BitVec.ofNat 64 (40 + i) by
       rw [BitVec.ofNat_add, BitVec.zero_add]]
     refine h.trans ?_
     congr 1
-    simp only [z, List.getElem_replicate]
+    clear h hh
     interval_cases i <;> decide +revert
   · obtain rfl := List.mem_singleton.mp hr
     rw [hg]; unfold Apart; decide

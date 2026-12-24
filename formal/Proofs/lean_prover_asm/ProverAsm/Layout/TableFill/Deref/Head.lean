@@ -209,7 +209,7 @@ theorem headCols (hO : FrameNums O c) (hfs : O.fsz = 8176) (hkind : c.kind = .de
     rw [hn]; exact h
   -- the kit's head
   · refine ⟨by rw [← hBi]; exact hA.pc, ?_, ?_, ?_, hlt, hI, hdf, ?_, .inr (.inr (.inr hitR)),
-      .inr fun env' hz => ?_⟩
+      .inr fun env' hz => ?_, fun _ h ↦ by cases h⟩
     · show st.data.regs.get64 .rsp = fb O c - 8#64 + BitVec.ofNat 64 (8 + 8)
       rw [fb_off, hreg .rsp _ hrsp]
       show (B.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _

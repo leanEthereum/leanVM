@@ -158,7 +158,7 @@ theorem ga_seg {k : Nat} {rt : Runtime} {X : DispPool}
   have hh : AtHeadK gaK k c σc lines n st :=
     ⟨hA.pc, by rw [show rspOf st.data = _ from hrsp, hK.base, kbase_16], hK.it, hK.cnt, hK.nLt,
       hK.inv, hK.df, fun r hr ↦ absurd hr List.not_mem_nil,
-      .inr (.inr (.inl (by rw [hit]; exact h81))), .inr fun env henv ↦ ?_⟩
+      .inr (.inr (.inl (by rw [hit]; exact h81))), .inr fun env henv ↦ ?_, fun _ h ↦ by cases h⟩
   · refine (disp_specK D I k c n Sd Si Sw Bf Val PreD PreI hp hK.sd hT.si hK.sw hK.wake lines σc
       st hK.bf hK.drain hK.preD hT.tramp hT.preI hT.empty hh).mono ?_
     rintro ⟨d', pc'⟩ (hs | ⟨σ', lines', hd⟩)

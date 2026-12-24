@@ -154,7 +154,7 @@ theorem alloc_step (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + 
     (σ := σv) (res := [(.rax, j)]) (resM := []) (p := p) (lim := lim) (clim := []) (cp := [])
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) hc ?_
   intro st2 hq
-  obtain ⟨⟨σ1, hpost, hres⟩, hdf2⟩ := hQ _ hq
+  obtain ⟨⟨σ1, hpost, hres, -⟩, hdf2⟩ := hQ _ hq
   have hv := gC_gok σv [(.rax, j)] [] (A.envAt k g st.data) st2.data
   have hX := gC_x (res := [(.rax, j)]) hσv (fun q hq => by rw [List.mem_singleton.mp hq]; exact hj)
     (A.envAt k g st.data) st2.data

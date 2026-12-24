@@ -22,7 +22,6 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Build.X64 ProverAsm.St
 
 variable [Kraken.Labels]
 
-omit [Kraken.Labels] in
 /-- **A block all of whose bytes the runtime could hand out at `d0` is not live in `σ0`, or is a scratch line
 there.** -/
 theorem not_live_or_line_of_rtMem {σ0 : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}

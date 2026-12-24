@@ -536,7 +536,7 @@ theorem cG_grow (h : BalancePre rt S σ0 T pool wp cell sc a m0) (hSr : Sr + fsz
   have hpos' : 0 < 16 * h'.cap.toNat := by
     have : h'.cap.toNat ≠ 0 := fun he => hcap0 (BitVec.eq_of_toNat_eq he)
     omega
-  refine PSide.swap h hSr (by omega) hPI hin1 hag1 hdf2 hrsp1 hpost (fun q hq => (hGs q hq).imp_left fun hq => by
+  refine PSide.swap h hSr (by omega) hPI hin1 hag1 hdf2.2 hrsp1 hpost (fun q hq => (hGs q hq).imp_left fun hq => by
       obtain ⟨t, ht, rfl⟩ := hinR q hq
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
       exact frame_scr h hS (by omega))

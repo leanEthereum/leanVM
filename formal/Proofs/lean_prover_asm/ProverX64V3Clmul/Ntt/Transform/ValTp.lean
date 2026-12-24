@@ -167,7 +167,7 @@ theorem tlm_keepsLive (hs : TlmSpec rt S tb off) (ok : TlmOk tb off job.data c) 
           exact Nat.pos_of_mul_pos_left this
         exact gotApart_one (hrt.2.2.2.1 _ ((htls 0 hT0).2.1 hpos)) hl
   refine (hs σ T tbs lines c htb m hpre).mono fun st hpo ↦ hpo.imp_left fun ⟨hpc, hsp, hpost⟩ ↦ ⟨hpc, hsp, ?_⟩
-  obtain ⟨htile, hso, ⟨σ', l0, hst, hnl⟩, hsv, hdf'⟩ := hpost
+  obtain ⟨htile, hso, ⟨σ', l0, hst, hnl⟩, hhk, hsv, hdf'⟩ := hpost
   set lines' := Function.update lines 0 l0
   set lo := cl.start
   set hi := cl.stop
@@ -198,7 +198,7 @@ theorem tlm_keepsLive (hs : TlmSpec rt S tb off) (ok : TlmOk tb off job.data c) 
       else (tlmEff c cl m.dmem).get? p := fun p ↦
     get?_writeBytes _ _ _ _ _ (by rw [scratchCellBytes]; omega)
   refine ⟨σ', lines', ⟨⟨d, fun p hp ↦ by rw [hd]; split; exacts [absurd ‹_› hp, rfl], fun p hp ↦ ?_⟩,
-    hsv, hdf'.trans hdf⟩, hst,
+    hsv, hdf'.trans hdf, hhk⟩, hst,
     fun b hb ↦ absurd hb List.not_mem_nil, hnl⟩
   have hsc : ¬ scratch m (tlmStack S) p := fun h ↦ hp (.inl h)
   have hrm : ¬ RtMem σ T lines m.dmem p := fun h ↦ hp (.inr ⟨h, nnl p⟩)

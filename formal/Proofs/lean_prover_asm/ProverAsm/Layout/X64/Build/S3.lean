@@ -28,7 +28,7 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Commit.X64.Keep (RtK FreshK)
+open ProverAsm.Commit.X64.Keep (FreshK)
 open ProverAsm.Model.Witness.Columns (Buf Win Bufs)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 

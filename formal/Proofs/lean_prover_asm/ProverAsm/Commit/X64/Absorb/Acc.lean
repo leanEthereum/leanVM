@@ -88,10 +88,9 @@ theorem lift_segIn {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hRd : ∀ q, abs
 theorem segStepIn_mono {rt : Runtime} {Rd Wr Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)
     (hWr : ∀ q, Wr q → Wr' q) {exe : Executable} {s : MachineState} {post : MachineState → Prop}
     (h : SegStepIn exe rt Rd Wr s post) : SegStepIn exe rt Rd' Wr' s post := by
-  rcases h with h | ⟨S, σ, f, Rc, Wc, Q, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
+  rcases h with h | ⟨S, σ, f, Rc, Wc, Q, h1, h2, h3, h4, h5, h6⟩
   · exact .inl (step0In_mono hRd hWr h)
-  · exact .inr ⟨S, σ, f, Rc, Wc, Q, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, fun q hq ↦ hRd q (h11 q hq),
-      fun q hq ↦ hWr q (h12 q hq), h13, h14⟩
+  · exact .inr ⟨S, σ, f, Rc, Wc, Q, h1, h2, fun q hq ↦ hRd q (h3 q hq), fun q hq ↦ hWr q (h4 q hq), h5, h6⟩
 
 /-! ## The callees' contracts under a step relation -/
 
