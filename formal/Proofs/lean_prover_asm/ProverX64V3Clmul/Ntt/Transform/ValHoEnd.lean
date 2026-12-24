@@ -211,7 +211,6 @@ theorem Call.ho_fact1417 (h1231 : fact c c.pm 1231 g d0) (hdf : d.df = false) (h
 
 end
 
-end
 
 
 /-! ## The hand-over's end -/
@@ -233,19 +232,30 @@ theorem Call.winAt_final_s4 (h : Pre c) (hn : 0 < c.a.numNtts) (hf : 2 ^ (c.a.N 
     c.WinAt c.final d :=
   c.winAt_final_of_transform h pool hT (f, z, []) hn hf hh (hwin pool hT) (hlt pool hT) hw
 
-/-- **The publication keeps the heap off the job's regions**, from `Call.HoHead.pub`: memory that the publication
-left (off `PubSet`, and the frame off the dispatch's writes) agrees with the head's on the bytes `pub` names. -/
+/-- **`Call.HoHead.pub` at memory the publication left** (off `PubSet`, and the frame off the dispatch's writes):
+`PubSet` is within the call's stack and the dispatch's shared bytes. -/
+theorem Call.HoHead.pubAt {Sd : Nat} {d : MachineData} (hH : c.HoHead Sd d) {w0 : Nat} {σc : RtState}
+    {lines : Nat → BitVec 64 × Nat} (hI : HeadInv hoK (c.kctx w0) σc lines d) {m : MachineData}
+    (hs1 : SameOutside d.dmem m.dmem (PubSet hoK (c.kctx w0) d))
+    (hf1 : ∀ q, ¬ DispW hoK (c.kctx w0) d q → InRange (c.kctx w0).base hoK.fsz q → m.dmem.get? q = d.dmem.get? q)
+    (hk : Kept d.dmem m.dmem) :
+    c.hoPre m.dmem ∧ c.j.Inv m.dmem ∧ AllReady c.T c.hoJob 0 c.hoReady m.dmem ∧
+      JobHeap (c.hoRt d).1 c.T c.sc.tbs c.sc.off (c.hoRt d).2 c.H m.dmem ∧
+      ∀ b ∈ c.H m.dmem, ∀ p, InRange b.1 b.2 p → ¬ hoK.Stk (c.kctx w0) p :=
+  hH.pub w0 m.dmem (fun q hq ↦ hq.elim (fun ⟨hst, hsh⟩ ↦ hs1 q fun hp ↦ by
+      rcases hp with h1 | h1 | ⟨h2, h1⟩ | h1
+      · exact hsh (.inl (.inr (.inl (by rw [h1]; unfold InRange; simp))))
+      · exact hst (hI.fr.frame_stk h1)
+      · exact hsh (.inl (.inl ⟨h2, h1⟩))
+      · exact hst (hI.fr.out_stack h1).1) fun ⟨hfr, hdw⟩ ↦ hf1 q hdw hfr) hk
+
+/-- **The publication keeps the heap off the job's regions** (`Call.HoHead.pubAt`). -/
 theorem Call.HoHead.heapOff_pub {Sd : Nat} {d : MachineData} (hH : c.HoHead Sd d) {w0 : Nat} {σc : RtState}
     {lines : Nat → BitVec 64 × Nat} (hI : HeadInv hoK (c.kctx w0) σc lines d) {m : MachineData}
     (hs1 : SameOutside d.dmem m.dmem (PubSet hoK (c.kctx w0) d))
     (hf1 : ∀ q, ¬ DispW hoK (c.kctx w0) d q → InRange (c.kctx w0).base hoK.fsz q → m.dmem.get? q = d.dmem.get? q)
     (hk : Kept d.dmem m.dmem) : c.hoArgs.HeapOff m.dmem := by
-  have hp := (hH.pub w0 m.dmem (fun q hq ↦ hq.elim (fun ⟨hst, hsh⟩ ↦ hs1 q fun hp ↦ by
-      rcases hp with h1 | h1 | ⟨h2, h1⟩ | h1
-      · exact hsh (.inl (.inr (.inl (by rw [h1]; unfold InRange; simp))))
-      · exact hst (hI.fr.frame_stk h1)
-      · exact hsh (.inl (.inl ⟨h2, h1⟩))
-      · exact hst (hI.fr.out_stack h1).1) fun ⟨hfr, hdw⟩ ↦ hf1 q hdw hfr) hk).1
+  have hp := (hH.pubAt hI hs1 hf1 hk).1
   unfold Call.hoPre at hp
   exact hp.2.2
 
@@ -342,6 +352,8 @@ theorem Call.seg_hoE {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
   exact c.seg_hoK hk h hc hdl hho hw hSd hSw hSs hslot hs4 hx hg hFrs hF hJA hFA hHead hSR
     (c.ho_hout_of hS hx (c.ho_rsJ h hslot) hFrs (c.ho_seq h hcomp fun p hp ↦ hFrs p ⟨_, Call.win_rs, hp⟩) hfin
       hHead hDone)
+
+end
 
 end
 
