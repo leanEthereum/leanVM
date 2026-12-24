@@ -134,8 +134,9 @@ theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoLinW} (hx : c.
     {st : MachineState} {Bf : BitVec 64 → Prop} (hd : c.DoneAt bs σc lines d0)
     (hI : HeadInv hoK (c.kctx w0) σc lines d0) (hStk : c.KitStk hoK (c.kctx w0) d0)
     (hA : AtDoneK hoK k (c.kctx w0) σc lines Bf c.hoValK d0 σ' lines' st)
-    (hpub : ∀ m : MachineData, SameOutside d0.dmem m.dmem (PubSet hoK (c.kctx w0) d0) → Kept d0.dmem m.dmem →
-      c.hoArgs.HeapOff m.dmem)
+    (hpub : ∀ m : MachineData, SameOutside d0.dmem m.dmem (PubSet hoK (c.kctx w0) d0) →
+      (∀ q, ¬ DispW hoK (c.kctx w0) d0 q → InRange (c.kctx w0).base hoK.fsz q → m.dmem.get? q = d0.dmem.get? q) →
+      Kept d0.dmem m.dmem → c.hoArgs.HeapOff m.dmem)
     {q : BitVec 64} (hq : InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) :
     st.data.dmem.get? q = d0.dmem.get? q := by
   have hkc : c.KitCtx (c.kctx w0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -159,7 +160,7 @@ theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoLinW} (hx : c.
       · exact hcell h1
       · exact hK (.inr (.inr (.inr h1)))
   · -- the inline path: the sink's calls keep the window's words while they are off the heap
-    have hHm : ¬ ProverAsm.Statement.Commit.X64.HeapAt c.H m.dmem q := fun hH ↦ hpub m hE.s1 hE.k1 q hH hrs
+    have hHm : ¬ ProverAsm.Statement.Commit.X64.HeapAt c.H m.dmem q := fun hH ↦ hpub m hE.s1 hE.f1 hE.k1 q hH hrs
     rw [hso q ?_, hx.hu.agree _ _ hsame q (hB _) (hB _) hPq]
     · exact ProverX64V3Clmul.Ntt.HandOver.foldl_keep (H := c.H) c.hoArgs.body
         (fun i d hd ↦ hseq.keep _ _ d q hq hd) _ _ hHm
@@ -175,8 +176,9 @@ theorem Call.ho_winAt (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoLinW} (hx : c.Ho
     {st : MachineState} {Bf : BitVec 64 → Prop} (hd : c.DoneAt bs σc lines d0)
     (hI : HeadInv hoK (c.kctx w0) σc lines d0) (hStk : c.KitStk hoK (c.kctx w0) d0)
     (hA : AtDoneK hoK k (c.kctx w0) σc lines Bf c.hoValK d0 σ' lines' st)
-    (hpub : ∀ m : MachineData, SameOutside d0.dmem m.dmem (PubSet hoK (c.kctx w0) d0) → Kept d0.dmem m.dmem →
-      c.hoArgs.HeapOff m.dmem)
+    (hpub : ∀ m : MachineData, SameOutside d0.dmem m.dmem (PubSet hoK (c.kctx w0) d0) →
+      (∀ q, ¬ DispW hoK (c.kctx w0) d0 q → InRange (c.kctx w0).base hoK.fsz q → m.dmem.get? q = d0.dmem.get? q) →
+      Kept d0.dmem m.dmem → c.hoArgs.HeapOff m.dmem)
     {f : Nat → Nat → K} (hw : c.WinAt f d0.dmem) : c.WinAt f st.data.dmem :=
   hw.congr fun _ hq ↦ c.ho_winKept h hS hx hJrs hFrs hseq hd hI hStk hA hpub hq
 
@@ -231,19 +233,33 @@ theorem Call.winAt_final_s4 (h : Pre c) (hn : 0 < c.a.numNtts) (hf : 2 ^ (c.a.N 
     c.WinAt c.final d :=
   c.winAt_final_of_transform h pool hT (f, z, []) hn hf hh (hwin pool hT) (hlt pool hT) hw
 
+/-- **The publication keeps the heap off the job's regions**, from `Call.HoHead.pub`: memory that the publication
+left (off `PubSet`, and the frame off the dispatch's writes) agrees with the head's on the bytes `pub` names. -/
+theorem Call.HoHead.heapOff_pub {Sd : Nat} {d : MachineData} (hH : c.HoHead Sd d) {w0 : Nat} {σc : RtState}
+    {lines : Nat → BitVec 64 × Nat} (hI : HeadInv hoK (c.kctx w0) σc lines d) {m : MachineData}
+    (hs1 : SameOutside d.dmem m.dmem (PubSet hoK (c.kctx w0) d))
+    (hf1 : ∀ q, ¬ DispW hoK (c.kctx w0) d q → InRange (c.kctx w0).base hoK.fsz q → m.dmem.get? q = d.dmem.get? q)
+    (hk : Kept d.dmem m.dmem) : c.hoArgs.HeapOff m.dmem := by
+  have hp := (hH.pub w0 m.dmem (fun q hq ↦ hq.elim (fun ⟨hst, hsh⟩ ↦ hs1 q fun hp ↦ by
+      rcases hp with h1 | h1 | ⟨h2, h1⟩ | h1
+      · exact hsh (.inl (.inr (.inl (by rw [h1]; unfold InRange; simp))))
+      · exact hst (hI.fr.frame_stk h1)
+      · exact hsh (.inl (.inl ⟨h2, h1⟩))
+      · exact hst (hI.fr.out_stack h1).1) fun ⟨hfr, hdw⟩ ↦ hf1 q hdw hfr) hk).1
+  unfold Call.hoPre at hp
+  exact hp.2.2
+
 /-- **The hand-over's segment's end** (`Call.seg_hoK`'s `hout`): from the fact at `c1231` and the kit's end, the
 fact at `c1417` (`Call.ho_fact1417`). `Call.Ends` there: the window kept from the head (`Call.ho_winAt`), where it
 holds the model's buffer after `transform` (`Call.Mid` at `c1231`), so `Call.final` (`hfin`); `IN_TASK` clear (the
 join's); the dispatches' facts with the window's blocks handed to the sink (`hDone`, the sink's part: named here,
-its model part is `Call.ho_model`). Named: `hpub` (the publication keeps the heap off the job's regions, from
-`Call.HoHead.pub`), `hDone`, `hfin`'s side conditions (`Call.winAt_final_s4`). -/
+its model part is `Call.ho_model`). Named: `hDone`, `Call.HoHead` at the head (as `Call.seg_hoK`'s), `hfin`'s side
+conditions (`Call.winAt_final_s4`). -/
 theorem Call.ho_hout_of {k Sd : Nat} {x : HoLinW} (hS : fsz + 8 ≤ c.S) (hx : c.HoLinOk x)
     (hJrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.J p) (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p)
     (hseq : SinkSeq c.j c.J c.H (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts))))
     (hfin : ∀ pool f z, pool.threads = c.T → ∀ d, c.WinAt (c.s4 pool f z) d → c.WinAt c.final d)
-    (hpub : ∀ w0 g st (m : MachineData), At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
-      SameOutside st.data.dmem m.dmem (PubSet hoK (c.kctx w0) st.data) → Kept st.data.dmem m.dmem →
-      c.hoArgs.HeapOff m.dmem)
+    (hHead : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHead Sd st.data)
     (hDone : ∀ w0 σc lines σ' lines' (d0 : MachineData) (st : MachineState), c.HoHd (c.kctx w0) σc lines d0 →
       AtDoneK hoK k (c.kctx w0) σc lines (c.hoBfD d0) c.hoValK d0 σ' lines' st →
       ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
@@ -264,7 +280,7 @@ theorem Call.ho_hout_of {k Sd : Nat} {x : HoLinW} (hS : fsz + 8 ≤ c.S) (hx : c
   have hkc : c.KitCtx (c.kctx w0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   have hStk : c.KitStk hoK (c.kctx w0) st.data :=
     c.kitStkK h rfl (by decide) hK.inv hkc hd rfl (by show c.S - fsz + fsz ≤ c.S; omega)
-  have hwd := c.ho_winAt h hS hx hJrs hFrs hseq hd hK.inv hStk hD (hpub w0 g st · hA) hw
+  have hwd := c.ho_winAt h hS hx hJrs hFrs hseq hd hK.inv hStk hD (fun _ hs1 hf1 hk ↦ (hHead g st hA).heapOff_pub hK.inv hs1 hf1 hk) hw
   obtain ⟨m, m', -, -, hE⟩ := hD.eff
   exact c.ho_fact1417 hA.p hD.df ⟨bs, σ', lines', hDn, hHp, hBl, hfin pool f z hT _ hwd, wordAt_one_of_get hE.it⟩
 
