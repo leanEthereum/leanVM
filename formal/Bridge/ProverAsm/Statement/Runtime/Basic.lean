@@ -164,19 +164,6 @@ no byte of the hole that was unmapped. -/
 def HoleKept (m m' : MachineData) : Prop :=
   ∀ p, InHole p → (m.dmem.get? p).isNone → (m'.dmem.get? p).isNone
 
-theorem HoleKept.refl (m : MachineData) : HoleKept m m := fun _ _ h => h
-
-theorem HoleKept.trans {m m' m'' : MachineData} (h : HoleKept m m') (h' : HoleKept m' m'') :
-    HoleKept m m'' := fun p hp hn => h' p hp (h p hp hn)
-
-/-- **A change of memory only on bytes mapped at the start leaves the hole alone**: a walk, whose
-writes are to its regions, data memory, or a contract writing its pre's regions and the stack. -/
-theorem HoleKept.of_sameOutside {m m' : MachineData} {R : BitVec 64 → Prop}
-    (hs : SameOutside m.dmem m'.dmem R) (hR : ∀ p, R p → (m.dmem.get? p).isSome) : HoleKept m m' :=
-  fun p _ hn => by
-    rw [hs p fun hr => by have := hR p hr; rw [Option.isNone_iff_eq_none.mp hn] at this; cases this]
-    exact hn
-
 /-- The return of a call into the runtime that takes it from `σ` to `σ'` and to which the caller
 gives `G`. The callee-saved registers and the mapped memory are kept. Memory changes only where the
 runtime owns it, on the scratch stack, in `G`, and where it was unmapped. The invariant holds for
