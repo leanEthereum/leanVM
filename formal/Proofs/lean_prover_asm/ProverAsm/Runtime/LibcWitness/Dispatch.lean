@@ -16,14 +16,10 @@ target is no label), with RDI, RSI and RDX the environment and the range `[c, n)
 memory as `drain` found them. The trampoline's contract (`JobSpec`) on the one claim `⟨c, n, w0⟩`,
 `w0` the running worker, then returns to `drain`'s caller with the claim's effect. The tiling is
 that one claim (or none), which every order keeps (`Reorder.refl`, `List.Perm.refl`); the runtime's
-state after it (`DrainRt`) is the trampoline's, or unchanged when there is no claim. `drain_run`
-takes the trampoline's contract with a further precondition `E` (which `drain`'s entry gives) and a
-further postcondition `X` on the claims run (which no claim gives for `[]`): for a job whose claims
-keep the live blocks (`KeepsLiveJob`), the one claim's contract keeps them and its scratch lines,
-so each block live after `drain` that was not before or was a scratch line is a scratch line
-(`NewLiveIn`); for a job whose claims allocate and keep blocks (`AllocJobSpec`), the one claim's
-blocks `bs` give the run exactly (`AllocRun`, with `gs := fun _ ↦ bs`): its effect with them, the
-blocks in place, apart and handed out (`NewBlock`).
+state after it (`DrainRt`) is the trampoline's, or unchanged when there is no claim. For a job whose
+claims keep the live blocks (`KeepsLiveJob`), the one claim's contract keeps them and its scratch
+lines, so each block live after `drain` that was not before or was a scratch line is a scratch line
+(`NewLiveIn`).
 -/
 
 namespace ProverAsm.Runtime.LibcWitness
@@ -57,90 +53,56 @@ theorem SpecOrStop.apply {entry : Int64} {P : MachineData → Prop}
 /-- The return and the claims of `drain` from `m`: the claims `cs` tile `[c, n)` among `T` workers,
 and memory is their effects up to `Same` but for the scratch stack, the counter and the runtime's
 memory outside the blocks handed out and kept, the runtime going to `σ'` and `lines'` with the
-job's heap `H` in place and the further postcondition `X cs` of the claims run, the hole left alone
-(`HoleKept`). -/
+job's heap `H` in place and, if `Keep` holds, only scratch lines live there that were not in `σ` or
+were scratch lines in `lines` (`NewLiveIn`), the hole left alone (`HoleKept`). -/
 def DrainDone [Kraken.Labels] (S T : Nat) (job : Job) (c : Nat) (eff : Claim → DataMem → DataMem)
     (Same : DataMem → DataMem → Prop) (rt : Runtime) (tbs : Nat → BitVec 64) (dtpoff : Nat)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (H : DataMem → List (BitVec 64 × Nat))
-    (X : List Claim → RtState → (Nat → BitVec 64 × Nat) → DataMem → MachineData → Prop)
-    (m : MachineData) (st : MachineState) : Prop :=
+    (Keep : Prop) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
     (∃ cs : List Claim, Tiles T c job.tasks cs ∧ ∃ d σ' lines', Same d (runClaims eff cs m.dmem) ∧
       SameOutside d st.data.dmem (fun q ↦ scratch m (S + drainFrame) q ∨
         InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨
         (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
       RtStep rt T tbs dtpoff σ lines σ' lines' m st.data ∧
-      JobHeap σ' T tbs dtpoff lines' H st.data.dmem ∧ X cs σ' lines' m.dmem st.data) ∧
+      JobHeap σ' T tbs dtpoff lines' H st.data.dmem ∧
+      (Keep → NewLiveIn σ σ' T lines lines' [])) ∧
     Saved m st.data ∧ st.data.df = false ∧ HoleKept m st.data
 
-omit [Host] in
-/-- The job's heap at `drain`'s entry `m` is the job's heap at a state `d` with `m`'s memory whose
-scratch stack and return address lie in `m`'s. -/
-theorem heapPre_down [Kraken.Labels] {S S' T : Nat} {σ : RtState} {tbs : Nat → BitVec 64}
-    {dtpoff : Nat} {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
-    {m d : MachineData} (h : HeapPre S' σ T tbs dtpoff lines H m) (hd : d.dmem = m.dmem)
-    (hs : ∀ q, scratchRet d S q → scratchRet m S' q) : HeapPre S σ T tbs dtpoff lines H d :=
-  ⟨by rw [hd]; exact h.1, fun b hb q hq hq' => h.2 b (by rwa [hd] at hb) q hq (hs q hq')⟩
-
-/-- The trampoline's contract on claims from runtime states that hand out only `Fresh`
-(`JobSpecIn`), in `drain_run`'s form (the further precondition that `RtMem` is in `Fresh`), with
-the further postcondition `NewLiveIn` when `Keep` holds: `KeepsLiveJob` gives it, `JobSpecIn`
-otherwise. -/
-theorem jobSpec_keep {S T : Nat} {job : Job} {cell : BitVec 64} {eff : Claim → DataMem → DataMem}
-    {Same : DataMem → DataMem → Prop} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
-    {Ready : Claim → DataMem → Prop} {rt : Runtime} {tbs : Nat → BitVec 64} {dtpoff : Nat}
-    {σ : RtState} {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
-    {Keep : Prop} {Fresh : BitVec 64 → Prop}
-    (hJob : JobSpecIn rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh)
-    (hKeep : Keep → KeepsLiveJob rt S T tbs dtpoff job cell Inv J Ready eff Same H) :
-    ∀ cl, ClaimOf T job.tasks cl → SpecOrStop job.entry
-      (fun mc ↦ (ClaimPre S job cell Inv J Ready cl mc ∧ HeapPre S σ T tbs dtpoff lines H mc ∧
-        RtAt rt σ mc.dmem ∧ TlsScratch σ T tbs dtpoff lines mc.dmem ∧
-        ∀ p, J p ∨ scratchRet mc S p → OffRt σ T tbs dtpoff lines p) ∧
-        ∀ p, RtMem σ T lines mc.dmem p → Fresh p)
-      (fun mc m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' cl mc m' ∧
-        RtStep rt T tbs dtpoff σ lines σ' lines' mc m' ∧ JobHeap σ' T tbs dtpoff lines' H m'.dmem ∧
-        (Keep → NewLiveIn σ σ' T lines lines' [])) := by
-  by_cases hK : Keep
-  · exact fun cl hc mc hm => (hKeep hK cl hc σ lines mc hm.1).mono fun _ h =>
-      h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, g6⟩ =>
-        ⟨g1, g2, σ', lines', g3, g4, g5, fun _ => g6.2⟩
-  · exact fun cl hc mc hm => (hJob cl hc σ lines mc hm).mono fun _ h =>
-      h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5⟩ =>
-        ⟨g1, g2, σ', lines', g3, g4, g5, fun h => absurd h hK⟩
-
-/-- **`drain`'s run**, on the pool's and the vtable's words that do not wrap around, from the
-trampoline's contract with a further precondition `E`, which every state with `drain`'s memory and
-a stack in `drain`'s meets (`hE`), and a further postcondition `X` of the claims run, which no claim
-meets with memory unchanged (`hX0`). -/
+/-- **`drain`'s run**, on the pool's and the vtable's words that do not wrap around. -/
 theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64}
     {c w0 : Nat} {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
     {rt : Runtime} {tbs : Nat → BitVec 64} {dtpoff : Nat} {σ : RtState}
-    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)}
-    {E : MachineData → Prop}
-    {X : List Claim → RtState → (Nat → BitVec 64 × Nat) → DataMem → MachineData → Prop}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {Keep : Prop}
+    {Fresh : BitVec 64 → Prop}
     (hrefl : ∀ d, Same d d)
-    (hJob : ∀ cl, ClaimOf T job.tasks cl → SpecOrStop job.entry
-      (fun mc ↦ (ClaimPre S job cell Inv J Ready cl mc ∧ HeapPre S σ T tbs dtpoff lines H mc ∧
-        RtAt rt σ mc.dmem ∧ TlsScratch σ T tbs dtpoff lines mc.dmem ∧
-        ∀ p, J p ∨ scratchRet mc S p → OffRt σ T tbs dtpoff lines p) ∧ E mc)
-      (fun mc m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' cl mc m' ∧
-        RtStep rt T tbs dtpoff σ lines σ' lines' mc m' ∧ JobHeap σ' T tbs dtpoff lines' H m'.dmem ∧
-        X [cl] σ' lines' mc.dmem m'))
+    (hJob : JobSpecIn rt S T tbs dtpoff job cell Inv J Ready eff Same H Fresh)
+    (hKeep : Keep → KeepsLiveJob rt S T tbs dtpoff job cell Inv J Ready eff Same H)
     {m : MachineData}
-    (hE : ∀ d : MachineData, d.dmem = m.dmem → rspOf d = rspOf m →
-      (∀ q, scratchRet d S q → scratchRet m (S + drainFrame) q) → E d)
-    (hX0 : ∀ d : MachineData, d.dmem = m.dmem → X [] σ lines m.dmem d)
     (hpre : DrainPre S T job cell c w0 m) (hinv : Inv m.dmem)
     (hready : AllReady T job c Ready m.dmem)
     (hheap : HeapPre (S + drainFrame) σ T tbs dtpoff lines H m) (hrt : RtAt rt σ m.dmem)
     (htls : TlsScratch σ T tbs dtpoff lines m.dmem)
     (hoff : ∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs dtpoff lines p)
-    (hJ : ∀ p, scratchRet m (S + drainFrame) p → ¬ J p) :
+    (hJ : ∀ p, scratchRet m (S + drainFrame) p → ¬ J p) (hF : ∀ p, RtMem σ T lines m.dmem p → Fresh p) :
     Eventually (step1 Host.exe)
-      (fun st => DrainDone S T job c eff Same rt tbs dtpoff σ lines H X m st ∨ AtStop st)
+      (fun st => DrainDone S T job c eff Same rt tbs dtpoff σ lines H Keep m st ∨ AtStop st)
       ⟨m, Kraken.label! drainLabel⟩ := by
+  -- The trampoline's contract, keeping the live blocks when `Keep` holds.
+  have hJob' : ∀ cl, ClaimOf T job.tasks cl → ∀ σ lines, SpecOrStop job.entry
+      (fun m ↦ JobPre rt S T tbs dtpoff job cell Inv J Ready H cl σ lines m ∧
+        ∀ p, RtMem σ T lines m.dmem p → Fresh p)
+      (fun m m' ↦ ∃ σ' lines', ClaimPost S eff Same σ σ' T lines lines' cl m m' ∧
+        RtStep rt T tbs dtpoff σ lines σ' lines' m m' ∧
+        JobHeap σ' T tbs dtpoff lines' H m'.dmem ∧ (Keep → NewLiveIn σ σ' T lines lines' [])) := by
+    by_cases hK : Keep
+    · exact fun cl hc σ lines m hm => (hKeep hK cl hc σ lines m hm.1).mono fun _ h =>
+        h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5, g6⟩ =>
+          ⟨g1, g2, σ', lines', g3, g4, g5, fun _ => g6.2⟩
+    · exact fun cl hc σ lines m hm => (hJob cl hc σ lines m hm).mono fun _ h =>
+        h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5⟩ =>
+          ⟨g1, g2, σ', lines', g3, g4, g5, fun h => absurd h hK⟩
   obtain ⟨hstk, halign, -, hnwP, hc, ⟨-, hjd, hjv, hjt, hje, hnwV⟩, hcell, hw0, hdf0⟩ := hpre
   have hP : (reg m .rdi).toNat + 640 ≤ 2 ^ 64 := hnwP
   have hV : job.vtable.toNat + 48 ≤ 2 ^ 64 := hnwV
@@ -162,7 +124,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
         Or.inl ⟨g1, g2, ⟨[], h5, m.dmem, σ, lines, hrefl _, fun _ _ => by rw [g3],
           ⟨by rw [g3]; exact hrt, by rw [g3]; exact htls,
             fun i hi _ hp => Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ => hb, fun _ h => .inl h, fun _ hb hn => absurd hb hn⟩,
-          by rw [g3]; exact hheap.1, hX0 _ g3⟩, h4.trans g5,
+          by rw [g3]; exact hheap.1, fun _ _ hb h => .inr (h.resolve_left (· hb))⟩, h4.trans g5,
           g6.trans (hd.trans hdf0), fun _ _ hn => by rw [g3]; exact hn⟩
     · let cl : Claim := ⟨c, job.tasks, w0⟩
       have hr : rspOf st.data = rspOf m := h3
@@ -174,9 +136,10 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
           by rw [h2]; exact hready cl ⟨h5, Nat.le_refl _, hw0⟩ (Nat.le_refl _), hd.trans hdf0⟩
         · obtain ⟨a1, a2, a3⟩ := StackOk.down (S := S) hstk (Nat.le_add_right _ _)
           exact ⟨by rw [hr]; exact a1, by rw [hr]; exact a2, by rw [hr, h2]; exact a3⟩
-      refine Eventually.mono (SpecOrStop.apply (hJob cl ⟨h5, Nat.le_refl _, hw0⟩) h1
-          ⟨⟨hcp, heapPre_down hheap h2 hsr, by rw [h2]; exact hrt, by rw [h2]; exact htls,
-            fun q hq => hoff q (hq.imp_right (hsr q))⟩, hE _ h2 hr hsr⟩)
+      refine Eventually.mono (SpecOrStop.apply (hJob' cl ⟨h5, Nat.le_refl _, hw0⟩ σ lines) h1
+          ⟨⟨hcp, ⟨by rw [h2]; exact hheap.1, fun b hb q hq hs => hheap.2 b (by rwa [h2] at hb) q hq
+              (hsr q hs)⟩, by rw [h2]; exact hrt, by rw [h2]; exact htls,
+            fun q hq => hoff q (hq.imp_right (hsr q))⟩, by rw [h2]; exact hF⟩)
         fun st' h => h.imp_left fun ⟨g1, g2, σ', lines', ⟨⟨d, hd1, hd2⟩, g4, g5, g6⟩, gr, gh, gk⟩ =>
           ⟨?_, by rw [g2, hr],
           ⟨[cl], ?_, d, σ', lines', ?_, fun q hq => hd2 q fun hs => by
@@ -185,7 +148,7 @@ theorem drain_run (hp : Placed libc k) (hdf : DfKept) {S T : Nat} {job : Job} {c
                 (by unfold scratch at hs ⊢; rwa [hr] at hs)))
             · exact hq (.inr (.inr (by rwa [h2] at hs))),
           by unfold RtStep at gr ⊢; rwa [h2] at gr, gh,
-          by rw [h2] at gk; exact gk⟩, h4.trans g4, g5, fun q hq hn => g6 q hq (by rwa [h2])⟩
+          gk⟩, h4.trans g4, g5, fun q hq hn => g6 q hq (by rwa [h2])⟩
       · rw [g1]
         exact retOf_eq hr fun i _ => by rw [h2]
       · exact ⟨rfl, h5, Nat.le_refl _, hw0, Nat.le_refl _⟩
@@ -325,10 +288,8 @@ too. -/
 theorem drainDone_post [Kraken.Labels] {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop} {rt : Runtime}
     {tbs : Nat → BitVec 64} {dtpoff : Nat} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
-    {H : DataMem → List (BitVec 64 × Nat)}
-    {X : List Claim → RtState → (Nat → BitVec 64 × Nat) → DataMem → MachineData → Prop}
-    {m : MachineData} {st : MachineState}
-    (h : DrainDone S T job c eff Same rt tbs dtpoff σ lines H X m st)
+    {H : DataMem → List (BitVec 64 × Nat)} {Keep : Prop} {m : MachineData} {st : MachineState}
+    (h : DrainDone S T job c eff Same rt tbs dtpoff σ lines H Keep m st)
     (Free : BitVec 64 → Prop) {O : List Claim → List Claim → Prop}
     (hO : ∀ cs, O cs cs) :
     st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
@@ -337,107 +298,31 @@ theorem drainDone_post [Kraken.Labels] {S T : Nat} {job : Job} {c : Nat}
           InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
           (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
         RtStep rt T tbs dtpoff σ lines σ' lines' m st.data ∧
-        JobHeap σ' T tbs dtpoff lines' H st.data.dmem ∧ X π σ' lines' m.dmem st.data ∧
-        HoleKept m st.data) ∧
+        JobHeap σ' T tbs dtpoff lines' H st.data.dmem ∧
+        (Keep → NewLiveIn σ σ' T lines lines' []) ∧ HoleKept m st.data) ∧
       Saved m st.data ∧ st.data.df = false) :=
   let ⟨g1, g2, ⟨cs, ht, d, σ', lines', hs, hso, hst, hh, hk⟩, g4, g5, g6⟩ := h
   ⟨g1, g2, ⟨cs, cs, d, σ', lines', ht, hO cs, hs, fun q hq => hso q fun h' =>
     hq (h'.elim .inl fun h' => .inr (h'.elim .inl (.inr ∘ .inr))), hst, hh, hk, g6⟩, g4, g5⟩
 
-/-- The allocating route's run of the claims `cs` from `drain`'s entry `m`, each with its blocks
-`gs c`: memory is their effects with those blocks outside the scratch stack, the counter and the
-runtime's memory outside the blocks handed out and kept, and the blocks are in place, apart and
-handed out. -/
-abbrev AllocRun [Kraken.Labels] (S T : Nat) (eff : Claim → List (BitVec 64 × Nat) → DataMem → DataMem)
-    (tbs : Nat → BitVec 64) (dtpoff : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
-    (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (m : MachineData) (cs : List Claim)
-    (gs : Claim → List (BitVec 64 × Nat)) (m' : MachineData) : Prop :=
-  SameOutside (runClaims (fun c ↦ eff c (gs c)) cs m.dmem) m'.dmem
-      (fun q ↦ scratch m (S + drainFrame) q ∨
-        InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨
-        (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
-    JobHeap σ' T tbs dtpoff lines' (fun _ ↦ cs.flatMap gs) m'.dmem ∧
-    (cs.flatMap gs).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
-    ∀ b ∈ cs.flatMap gs, NewBlock σ σ' T lines lines' b
-
-omit [Host] in
-/-- The one claim's run: its contract's blocks `bs`, its effect with them outside its frame, which
-lies in `drain`'s (the same RSP, the same memory at its entry). -/
-theorem allocRun_one [Kraken.Labels] {S T : Nat}
-    {eff : Claim → List (BitVec 64 × Nat) → DataMem → DataMem} {tbs : Nat → BitVec 64}
-    {dtpoff : Nat} {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat}
-    {m mc m' : MachineData} {cl : Claim} {bs : List (BitVec 64 × Nat)} {d : DataMem}
-    (hstk : StackOk m (S + drainFrame)) (hmd : mc.dmem = m.dmem) (hrs : rspOf mc = rspOf m)
-    (hd : d = eff cl bs mc.dmem)
-    (hso : SameOutside d m'.dmem (RtFrame S σ σ' T lines lines' mc))
-    (p4 : JobHeap σ' T tbs dtpoff lines' (fun _ ↦ bs) m'.dmem)
-    (p5 : bs.Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2))
-    (p6 : ∀ b ∈ bs, NewBlock σ σ' T lines lines' b) :
-    ∃ gs, AllocRun S T eff tbs dtpoff σ lines σ' lines' m [cl] gs m' := by
-  have e : [cl].flatMap (fun _ ↦ bs) = bs := by simp
-  refine ⟨fun _ ↦ bs, fun q hq => ?_, by rw [e]; exact p4, by rw [e]; exact p5, by rw [e]; exact p6⟩
-  show m'.dmem.get? q = (eff cl bs m.dmem).get? q
-  rw [← hmd, ← hd]
-  refine hso q fun hf => hq ?_
-  rcases (show scratch mc S q ∨ (RtMem σ T lines mc.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)
-    from hf) with hs | ⟨hrm, hnl⟩
-  · exact .inl (scratch_mono' hstk (Nat.le_add_right _ _)
-      (by unfold scratch at hs ⊢; rwa [hrs] at hs))
-  · exact .inr (.inr ⟨by rwa [hmd] at hrm, hnl⟩)
-
-/-- **`drain` meets its contract**, the three routes: its one claim (or none) is a tiling in every
+/-- **`drain` meets its contract**, both routes: its one claim (or none) is a tiling in every
 order (`Reorder.refl`, `List.Perm.refl`), and the trampoline's contract keeps the runtime's
 state; for a job whose claims keep the live blocks, that claim's contract (`KeepsLiveJob`) keeps
-them and its scratch lines (`NewLiveIn`); for a job whose claims allocate and keep blocks, that
-claim's contract (`AllocJobSpec`) gives the blocks `bs` it was handed, and the run is its effect
-with them (`AllocRun`, `gs := fun _ ↦ bs`). -/
+them and its scratch lines (`NewLiveIn`). -/
 theorem drain_spec (hp : Placed libc k) (hdf : DfKept) {rt : Runtime} {S : Nat} {cell : BitVec 64}
     {dtpoff : Nat} : DrainSpec rt S cell dtpoff :=
-  ⟨fun T job _ _ eff Same _ _ _ _ _ Inv J Ready _ σ tbs lines H _ hU hJob _ _ _ _ _ _ _ _ _ _ _
+  ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
       ⟨hpre, hinv, hready, hheap, hrt, htls, hoff, hJ, hF⟩ =>
-    Eventually.mono (drain_run hp hdf hU.refl
-        (X := fun _ σ' lines' _ _ ↦ KeepsLiveJob rt S T tbs dtpoff job cell Inv J Ready eff Same H →
-          NewLiveIn σ σ' T lines lines' [])
-        (jobSpec_keep hJob id) (fun _ hd _ _ p hp => hF p (by rwa [hd] at hp))
-        (fun _ _ _ _ hb h => .inr (h.resolve_left (· hb))) hpre hinv hready hheap hrt htls hoff hJ)
+    Eventually.mono (drain_run hp hdf hU.refl hJob id hpre hinv hready hheap hrt htls hoff hJ hF)
       fun _ h => h.imp_left (drainDone_post · _ Reorder.refl),
-   fun T _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ σ _ lines _ Fresh hU hJob _ _ _ _ _ _ _ _ _ _ _
+   fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hU hJob _ _ _ _ _ _ _ _ _ _ _
       ⟨hpre, _, hinv, hready, hheap, hrt, htls, hoff, hJ, _, _, hF⟩ =>
-    Eventually.mono (drain_run hp hdf hU.refl
-        (E := fun mc ↦ ∀ p, RtMem σ T lines mc.dmem p → Fresh p) (X := fun _ _ _ _ _ ↦ True)
-        (fun cl hc mc hm => (hJob cl hc σ lines mc hm).mono fun _ h =>
-          h.imp_left fun ⟨g1, g2, σ', lines', g3, g4, g5⟩ => ⟨g1, g2, σ', lines', g3, g4, g5, trivial⟩)
-        (fun _ hd _ _ p hp => hF p (by rwa [hd] at hp)) (fun _ _ => trivial)
-        hpre hinv hready hheap hrt htls hoff hJ)
+    Eventually.mono (drain_run (Keep := False) hp hdf hU.refl hJob False.elim hpre hinv
+        hready hheap hrt htls hoff hJ hF)
       fun _ h => h.imp_left fun h' =>
         let ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, _, hk⟩, g4, g5⟩ :=
           drainDone_post h' _ (O := fun cs π => π.Perm cs) List.Perm.refl
-        ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, hk⟩, g4, g5⟩,
-   fun T _ _ _ eff _ _ _ _ _ _ Free σ tbs lines _ hJob _ _ _ _ _ _ _ _ m
-      ⟨hpre, hinv, hready, hheap, hrt, htls, hoff, hJ⟩ =>
-    Eventually.mono (drain_run hp hdf (eff := fun _ d ↦ d) (Same := fun _ _ ↦ True)
-        (fun _ ↦ trivial)
-        (E := fun mc ↦ mc.dmem = m.dmem ∧ rspOf mc = rspOf m)
-        (X := fun cs σ' lines' _ m' ↦ ∃ gs, AllocRun S T eff tbs dtpoff σ lines σ' lines' m cs gs m')
-        (fun cl hc mc ⟨⟨g1, g2, g3, g4, g5⟩, hmd, hrs⟩ =>
-          (hJob cl hc σ lines mc ⟨g1, g2, g3, g4, g5⟩).mono fun _ h =>
-            h.imp_left fun ⟨r1, r2, σ', lines', bs, ⟨⟨d, hd, hso⟩, hsv, hdf', hhk⟩, p2, p3, p4, p5, p6⟩ =>
-              ⟨r1, r2, σ', lines', ⟨⟨d, trivial, hso⟩, hsv, hdf', hhk⟩, p2, p3,
-                allocRun_one (by obtain ⟨h, -⟩ := hpre; exact h) hmd hrs hd hso p4 p5 p6⟩)
-        (fun _ hd hr _ => ⟨hd, hr⟩)
-        (fun d hd => ⟨fun _ ↦ [], fun q _ => by show d.dmem.get? q = m.dmem.get? q; rw [hd],
-          fun _ hb => by simp at hb, List.Pairwise.nil, fun _ hb => by simp at hb⟩)
-        hpre hinv hready hheap hrt htls hoff hJ)
-      fun _ h => h.imp_left fun h' => (by
-        obtain ⟨g1, g2, ⟨cs, π, _, σ', lines', ht, hπ, -, -, hst, hh, hX, -⟩, g4, g5⟩ :=
-          drainDone_post h' Free Reorder.refl
-        obtain ⟨gs, hrun, hk, hpw, hnb⟩ := hX
-        refine ⟨g1, g2, ⟨cs, π, gs, σ', lines', ht, hπ, fun q hq => hrun q fun hf => hq ?_, hst, hh,
-          hk, hpw, hnb⟩, g4, g5⟩
-        rcases hf with hf | hf | hf
-        · exact .inl hf
-        · exact .inr (.inl hf)
-        · exact .inr (.inr (.inr hf)))⟩
+        ⟨g1, g2, ⟨cs, π, d, σ', lines', ht, hπ, hs, hso, hst, hh, hk⟩, g4, g5⟩⟩
 
 end
 

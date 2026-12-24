@@ -47,10 +47,6 @@ differ in where the new blocks are, and in the pointers to them. So memory is st
 a renaming of the blocks that the allocator hands out during the dispatch (`UpToBlocks`): the
 trampoline's run is `eff` up to `Same`, concurrent claims commute up to `Same`, and the memory after
 the dispatch is the claims' run up to `Same`. For claims that do not allocate, `Same` is equality.
-A job whose claims allocate and keep blocks (`map_collect` of values that own heap blocks) takes
-the third route (`DrainSpecAllocating`) instead: its effect `eff c bs` takes the blocks `bs` the
-claim is handed as an argument and is exact given them, and the contract states the blocks each
-claim was handed existentially, since they are the allocator's choice.
 
 The proofs show (`ProverAsm.Runtime`) that such an order yields the run in index order up to `Same`,
 and per kind of call site (`fill`, `map_collect`, `chunks_mut`, `for_each*`, the reductions,
@@ -262,13 +258,6 @@ def KeepsLiveJob [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (of
 to the claims' footprints `W` that keeps mapped memory mapped. -/
 def InvFrame (Inv : DataMem → Prop) (W : Claim → BitVec 64 → Prop) : Prop :=
   ∀ d d', Inv d → Kept d d' → SameOutside d d' (fun p ↦ ∃ c, W c p) → Inv d'
-
-/-- The job's invariant reads no byte that a claim writes, the blocks claims allocate included
-(`ConfinedB`'s `B`): it survives a change of memory confined to the footprints `W` and to the blocks
-`B d'` of the memory after it, that keeps mapped memory mapped. -/
-def InvFrameB (Inv : DataMem → Prop) (W : Claim → BitVec 64 → Prop) (B : DataMem → BitVec 64 → Prop) :
-    Prop :=
-  ∀ d d', Inv d → Kept d d' → SameOutside d d' (fun p ↦ (∃ c, W c p) ∨ B d' p) → Inv d'
 
 /-- A claim's readiness survives the other claims' writes: a change of memory confined to the
 footprints `W` of claims on ranges disjoint from it, that keeps mapped memory mapped, keeps it. -/
@@ -841,118 +830,10 @@ def DrainSpecLinearizable [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (of
           ∀ p, RtMem σ T lines m.dmem p → Fresh p)
         (DrainPostAnyOrder S T job c eff Same Free rt σ tbs off lines H)
 
-/-- The block `b` is handed out from `σ` to `σ'` and kept: live in `σ'`, not live in `σ` or a
-worker's scratch line there (`lines`), and no worker's scratch line in `lines'`. -/
-def NewBlock (σ σ' : RtState) (T : Nat) (lines lines' : Nat → BitVec 64 × Nat)
-    (b : BitVec 64 × Nat) : Prop :=
-  b ∈ σ'.live ∧ (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) ∧ ∀ i < T, b ≠ lineBlock (lines' i)
-
-/-- **The trampoline's contract for a job whose claims allocate and keep blocks**: `JobSpec`'s
-precondition; on return, for some blocks `bs` (the blocks the claim was handed and keeps, in the
-order its allocator calls returned them: the allocator's choice, so the contract states them
-existentially), memory is exactly the claim's effect `eff c bs` outside `RtFrame`, the blocks are in
-place (`JobHeap`), pairwise apart, and each handed out by the claim (`NewBlock`: live after it, and
-not live or an old scratch line at its start), so `bs` is pinned down by the run, not chosen
-freely. The effect is exact given the blocks: what it writes into them and the pointers to them it
-stores are `eff c bs`'s. -/
-def AllocJobSpec [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (job : Job)
-    (cell : BitVec 64) (Inv : DataMem → Prop) (J : BitVec 64 → Prop)
-    (Ready : Claim → DataMem → Prop)
-    (eff : Claim → List (BitVec 64 × Nat) → DataMem → DataMem)
-    (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
-  ∀ c, ClaimOf T job.tasks c → ∀ σ lines, SpecOrStop job.entry
-    (fun m ↦ ClaimPre S job cell Inv J Ready c m ∧ HeapPre S σ T tbs off lines H m ∧
-      RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-      ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
-    (fun m m' ↦ ∃ σ' lines' bs, ClaimPost S (fun c ↦ eff c bs) Eq σ σ' T lines lines' c m m' ∧
-      RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
-      JobHeap σ' T tbs off lines' (fun _ ↦ bs) m'.dmem ∧
-      bs.Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧ ∀ b ∈ bs, NewBlock σ σ' T lines lines' b)
-
-/-- The claims' footprints, given the blocks each is handed: a claim `c` handed `bs` writes only
-`W c` and `bs`'s bytes, and what it writes there depends only on `R c` and `W c`. Neither `W c` nor
-`R c` holds a byte of the thread-local word at `cell`. -/
-def ConfinedG (eff : Claim → List (BitVec 64 × Nat) → DataMem → DataMem)
-    (W R : Claim → BitVec 64 → Prop) (cell : BitVec 64) : Prop :=
-  (∀ c bs d, SameOutside d (eff c bs d) (fun p ↦ W c p ∨ ∃ b ∈ bs, InRange b.1 b.2 p)) ∧
-    (∀ c bs d d', (∀ p, R c p ∨ W c p → d.get? p = d'.get? p) →
-      ∀ p, (W c p ∨ ∃ b ∈ bs, InRange b.1 b.2 p) → (eff c bs d).get? p = (eff c bs d').get? p) ∧
-    ∀ c i, i < 8 → ¬ W c (cell + BitVec.ofNat 64 i) ∧ ¬ R c (cell + BitVec.ofNat 64 i)
-
-/-- The job's invariant reads no byte that a claim writes: it survives a change of memory confined
-to the footprints `W` and to bytes `bl` off the job's bytes `J` (the blocks the claims are handed,
-which the allocator takes from memory that holds none of the job's bytes), that keeps mapped memory
-mapped. -/
-def InvFrameG (Inv : DataMem → Prop) (W : Claim → BitVec 64 → Prop) (J : BitVec 64 → Prop) : Prop :=
-  ∀ d d' (bl : BitVec 64 → Prop), (∀ p, bl p → ¬ J p) → Inv d → Kept d d' →
-    SameOutside d d' (fun p ↦ (∃ c, W c p) ∨ bl p) → Inv d'
-
-/-- A claim's readiness survives the other claims' writes: a change of memory confined to the
-footprints `W` of claims on ranges disjoint from it and to bytes off the job's bytes `J`, that
-keeps mapped memory mapped, keeps it. -/
-def ReadyFrameG (Ready : Claim → DataMem → Prop) (W : Claim → BitVec 64 → Prop)
-    (J : BitVec 64 → Prop) : Prop :=
-  ∀ c d d' (bl : BitVec 64 → Prop), (∀ p, bl p → ¬ J p) → Ready c d → Kept d d' →
-    SameOutside d d' (fun p ↦ (∃ c', RangesApart c c' ∧ W c' p) ∨ bl p) → Ready c d'
-
-/-- Concurrent claims commute, each with the blocks it is handed, when those are pairwise apart and
-off the job's bytes `J`. -/
-def CommuteG (eff : Claim → List (BitVec 64 × Nat) → DataMem → DataMem) (J : BitVec 64 → Prop) :
-    Prop :=
-  ∀ c c', Concurrent c c' → ∀ bs bs', (bs ++ bs').Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) →
-    (∀ b ∈ bs ++ bs', ∀ p, InRange b.1 b.2 p → ¬ J p) →
-      ∀ d, eff c' bs' (eff c bs d) = eff c bs (eff c' bs' d)
-
-/-- **The pool's dispatch contract for race-free jobs whose claims allocate and keep blocks**
-(`map_collect` of a value that owns heap blocks, `step_sums`' `BitFold`s). The allocator chooses
-each claim's blocks, and which blocks a claim gets depends on the order of the workers' calls, so
-the effect `eff c bs` takes them as an argument, and the run is stated with the blocks each claim
-was actually handed (`gs`), existentially: for some tiling, some order that keeps each worker's
-claims in index order and some blocks `gs c` for each claim (claim `c`'s blocks in the order its
-allocator calls returned them), memory is exactly the claims' effects with their blocks, run in
-that order, outside `DrainPost`'s frame; the blocks are in place after the dispatch, pairwise apart,
-each handed out during it (`NewBlock`: live after the dispatch, and not live or an old scratch line
-at its start), so the blocks are fresh and the `∃` is not vacuous. The hypotheses are
-`DrainSpecRaceFree`'s with the blocks: the trampoline's contract `AllocJobSpec`, the footprints
-`ConfinedG`, the invariant and the readiness framed by them and by the blocks (`InvFrameG`,
-`ReadyFrameG`), `RaceFree` on the footprints `W` alone (two concurrent claims' blocks are apart
-because the allocator hands out distinct blocks, and new, so off the job's bytes), and concurrent
-claims that commute with blocks apart (`CommuteG`). -/
-def DrainSpecAllocating [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  ∀ (T : Nat) (job : Job) (c w0 : Nat) (eff : Claim → List (BitVec 64 × Nat) → DataMem → DataMem)
-    (W R : Claim → BitVec 64 → Prop) (A : BitVec 64 → Prop) (Inv : DataMem → Prop)
-    (J : BitVec 64 → Prop) (Ready : Claim → DataMem → Prop) (Free : BitVec 64 → Prop)
-    (σ : RtState) (tbs : Nat → BitVec 64) (lines : Nat → BitVec 64 × Nat)
-    (H : DataMem → List (BitVec 64 × Nat)),
-    AllocJobSpec rt S T tbs off job cell Inv J Ready eff H → HeapReads J H →
-      ConfinedG eff W R cell → InvFrameG Inv W J → ReadyFrameG Ready W J →
-      (∀ bs, FreeFrame (fun c ↦ eff c bs) Inv Ready Free) → RaceFree W R A → AtomicWords A →
-      CommuteG eff J →
-      SpecOrStop (Kraken.label! drainLabel)
-        (fun m ↦ DrainPre S T job cell c w0 m ∧ Inv m.dmem ∧ AllReady T job c Ready m.dmem ∧
-          HeapPre (S + drainFrame) σ T tbs off lines H m ∧
-          RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-          (∀ p, J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-          ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
-        (fun m m' ↦ let p := reg m .rdi
-          (∃ cs π, ∃ gs : Claim → List (BitVec 64 × Nat), ∃ σ' lines', Tiles T c job.tasks cs ∧
-            Reorder cs π ∧
-            SameOutside (runClaims (fun c ↦ eff c (gs c)) π m.dmem) m'.dmem
-              (fun q ↦ scratch m (S + drainFrame) q ∨
-                InRange (p + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
-                (RtMem σ T lines m.dmem q ∧ ¬ NewLive σ σ' T lines lines' q)) ∧
-            RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' H m'.dmem ∧
-            JobHeap σ' T tbs off lines' (fun _ ↦ π.flatMap gs) m'.dmem ∧
-            (π.flatMap gs).Pairwise (fun a b ↦ Apart a.1 a.2 b.1 b.2) ∧
-            ∀ b ∈ π.flatMap gs, NewBlock σ σ' T lines lines' b) ∧
-          Saved m m' ∧ m'.df = false)
-
-/-- **The pool's dispatch contract**: the admissible kinds of job, race-free jobs whose concurrent
-claims commute (`DrainSpecRaceFree`), linearizable jobs (`DrainSpecLinearizable`) and race-free jobs
-whose claims allocate and keep blocks (`DrainSpecAllocating`). -/
+/-- **The pool's dispatch contract**: both admissible kinds of job, race-free jobs whose concurrent
+claims commute (`DrainSpecRaceFree`) and linearizable jobs (`DrainSpecLinearizable`). -/
 def DrainSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : Nat) : Prop :=
-  DrainSpecRaceFree rt S cell off ∧ DrainSpecLinearizable rt S cell off ∧
-    DrainSpecAllocating rt S cell off
+  DrainSpecRaceFree rt S cell off ∧ DrainSpecLinearizable rt S cell off
 
 /-- The offsets of the dispatch lock (a 4-byte futex word and its poison byte), the panic lock,
 and the panic payload (`0` for `None`). -/
