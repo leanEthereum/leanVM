@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValHoRun
 public import ProverX64V3Clmul.Ntt.Transform.ValHoDrain
+public import ProverX64V3Clmul.Ntt.Transform.ValPM
 
 /-!
 # The hand-over's end: the sink's calls against the model's run
@@ -103,6 +104,33 @@ theorem Call.ho_model {x : HoLinW} (hx : c.HoLinOk x) {Out : BitVec 64 → Prop}
     rw [hrun e0] at hc
     exact hx.hu.trans _ _ _ hd hc
   · exact blocks_of_tasks hperm hrows
+
+end
+
+/-! ## The fact after the hand-over -/
+
+section
+variable [Kraken.Labels] {c : Call} {g : Nat → BitVec 64} {d0 d : MachineData}
+
+/-- **Across the hand-over's dispatch, the base part**: the ghosts are kept. -/
+theorem BaseAt.ho_hop (h : BaseAt c 1231 g d0) (hdf : d.df = false) : BaseAt c 1417 g d :=
+  ⟨⟨hdf, h.b0.logd, h.b0.num⟩, fun _ ↦ h.g22 (by decide), fun _ ↦ h.g23 (by decide),
+    fun h' ↦ absurd h' (by decide), fun _ ↦ h.g25 (by decide), fun _ ↦ h.g26 (by decide),
+    fun _ ↦ h.g27 (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
+    fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
+    fun h' ↦ absurd h' (by decide), fun _ ↦ h.g40 (by decide),
+    fun _ h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
+    SegAt.none (by decide), SrcF.none (by decide)⟩
+
+/-- **The fact after the hand-over** (`c1417`): the base part kept from `c1231` (`BaseAt.ho_hop`), and the
+phase-memory part the return's, `Call.Ends`: the dispatches' facts with the blocks handed to the sink, the job's
+heap, the blocks the window's, the window holding its final rows, `IN_TASK` clear. -/
+theorem Call.ho_fact1417 (h1231 : fact c c.pm 1231 g d0) (hdf : d.df = false) (hE : c.Ends d) :
+    fact c c.pm 1417 g d := by
+  obtain ⟨⟨-, hb⟩, h, h17, h8, -⟩ := h1231
+  refine ⟨⟨by decide, hb.ho_hop hdf⟩, h, h17, h8, ?_⟩
+  rw [c.memAt_eq (i := 1417) (by decide)]
+  exact hE
 
 end
 
