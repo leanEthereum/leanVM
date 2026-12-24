@@ -24,6 +24,8 @@ The contracts, innermost first:
 - `GPowInitSpec`: `OnceLock::initialize` for `TABLES`: from `TABLES` not built or built (`GPowTablesAt`), it is
   built, with the runtime at some `σ'` that keeps every live block; memory changed only in `TABLES`, the runtime's
   memory and the stack.
+
+Both functions allocate, so both posts state that the hole is left alone (`HoleKept`, decision 11).
 -/
 
 namespace ProverAsm.Contract.Layout.GPowInit
@@ -70,13 +72,15 @@ def FromIterPre (rt : Runtime) (S : Nat) (σ : RtState) (x s : K) (ps : BitVec 6
 
 /-- `spec_from_iter`'s return: at RDI a `Vec<K>` of capacity `cap ≥ n`, its buffer `p` a fresh block of `8 · cap`
 bytes holding `powersFrom x s n`, length `n`; memory changed only at RDI, the runtime's memory and the stack, the
-runtime given nothing; the live blocks the entry's and `p`'s; the direction flag clear. -/
+runtime given nothing; the live blocks the entry's and `p`'s; the direction flag clear; the hole left alone
+(`HoleKept`). -/
 def FromIterPost (rt : Runtime) (S : Nat) (σ : RtState) (x s : K) (n : Nat) (m m' : MachineData) : Prop :=
   let out := reg m .rdi
   ∃ (σ' : RtState) (p : BitVec 64) (cap : Nat), m'.df = false ∧ RtPost rt S σ σ' (InRange out 24) m m' ∧
     NoGift σ σ' m ∧ σ'.live = (p, 8 * cap) :: σ.live ∧ n ≤ cap ∧ UsizeAt m'.dmem out cap ∧
     UsizeAt m'.dmem (off out 8) p.toNat ∧
-    UsizeAt m'.dmem (off out 16) n ∧ Fresh S σ σ' m m' p (8 * cap) ∧ KsAt m'.dmem p (powersFrom x s n)
+    UsizeAt m'.dmem (off out 16) n ∧ Fresh S σ σ' m m' p (8 * cap) ∧ KsAt m'.dmem p (powersFrom x s n) ∧
+    HoleKept m m'
 
 /-- `OnceLock::initialize`'s precondition for `TABLES`, with the runtime at `σ` and `S` bytes of stack: the
 direction flag clear, RSP `8` modulo `16`; `TABLES` built or not (`GPowTablesAt`), off the stack and apart from the
@@ -100,11 +104,12 @@ def GPowNewBlocks (S : Nat) (σ σ' : RtState) (m m' : MachineData) : Prop :=
 
 /-- `OnceLock::initialize`'s return for `TABLES`: built (the `Once` word `0`, `GPowTablesAt`) with the runtime at
 some `σ'` that keeps every live block, the blocks newly live `TABLES`' fresh buffers (`GPowNewBlocks`); memory
-changed only in `TABLES`, the runtime's memory and the stack; the direction flag clear. -/
+changed only in `TABLES`, the runtime's memory and the stack; the direction flag clear; the hole left alone
+(`HoleKept`). -/
 def GPowInitPost (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
   ∃ σ', m'.df = false ∧ RtPost rt S σ σ' (InRange (addrOf gPowTablesLabel) 56) m m' ∧ KeepsLive σ σ' ∧
     GPowNewBlocks S σ σ' m m' ∧ GPowTablesAt σ' m'.dmem ∧
-    ProverAsm.Runtime.WordAt m'.dmem (addrOf gPowTablesLabel + 48#64) 4 0
+    ProverAsm.Runtime.WordAt m'.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ HoleKept m m'
 
 end
 

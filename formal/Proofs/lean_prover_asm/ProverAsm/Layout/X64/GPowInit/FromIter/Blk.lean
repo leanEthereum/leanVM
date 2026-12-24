@@ -67,7 +67,7 @@ theorem blk_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
   have hn0 : 0 < n := hpre.2.2.2.1
-  obtain ⟨hdf, hinp, hpr, σ1, hrt, hl, hnb⟩ := hA.p
+  obtain ⟨hh, hdf, hinp, hpr, σ1, hrt, hl, hnb⟩ := hA.p
   obtain ⟨h19, h20, h21⟩ := hinp
   have hb1 : (blk.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
     show some (g 5, 24) = _; rw [show g 5 = reg m0 .rdi from hA.fixed.regs .rdi]
@@ -105,7 +105,7 @@ theorem blk_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
     refine .inl ⟨e1, e2, post_of hpre hS e3 ((hm.df).trans hdf)
       (exit_so hpre hS hA rfl rfl hb3 hown (by decide +kernel) e4)
       (rtAt_frb hpre hS hA rfl rfl hb3 hnb hrt hm hw (by decide +kernel)) (cap := 4) hl
-      (hnb.kept (hm.kept_ro hA.wf)) (by decide) (by omega) hc hpw hlen hks⟩
+      (hnb.kept (hm.kept_ro hA.wf)) (by decide) (by omega) hc hpw hlen hks (hh.trans (hole_walk hm hA.wf rfl))⟩
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wBlk ⟨trivial, trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st' ⟨hm, hcd, hpc⟩ => ?_, fun st1 ⟨hm, hcd, hpc⟩ => ?_, trivial⟩
   · -- `n = 1`
@@ -186,12 +186,13 @@ theorem blk_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
       (lim := [(0, 0, 96), (3, 0, 32)]) (by decide +kernel) (by decide +kernel) (fun _ _ => fresh2_none (by decide))
       rfl rfl (fun d a h => h.elim (fun h => (ProverAsm.Bus.X64.Coarsen.cov_blk (B := c2) (r := 3)
         (gC_gok _ _ _ _ _) (by decide +kernel) (by decide +kernel) hb3 (Hb := Hp σ0 m0 _) hown h).imp_right .inl)
-        fun h => .inr (.inl h)) fun st2 hq => ?_) fun st2 h => .inr ⟨_, h⟩
+        fun h => .inr (.inl h)) fun st2 hq hhq => ?_) fun st2 h => .inr ⟨_, h⟩
     have hso := hq.2.2.2.1
     have hk2 : Kept st1.data.dmem st2.data.dmem := hq.1.2
     have e28 : (Sym.ptr 3 0).eval (blk.envAt k g st.data) = g 25 :=
       (Env.base_eq hb3).symm ▸ BitVec.add_zero _
-    refine ⟨hq.2.2.2.2.trans ((hm.df).trans hdf), ⟨h19, h20, h21⟩, hpr.1, hn2, rfl,
+    refine ⟨(hh.trans (hole_walk hm hA.wf rfl)).trans hhq, hq.2.2.2.2.trans ((hm.df).trans hdf), ⟨h19, h20, h21⟩,
+      hpr.1, hn2, rfl,
       ⟨σ1, rtAt_scratch hB hSc hrsp hrt1 hso hk2, ?_, ?_, ?_, show 2 ≤ 4 by decide, show 8 * 4 < 2 ^ 63 by decide,
         show 0 < 4 by decide⟩, ?_, ?_⟩
     · show σ1.live = ((Sym.ptr 3 0).eval (blk.envAt k g st.data), 8 * 4) :: σ0.live

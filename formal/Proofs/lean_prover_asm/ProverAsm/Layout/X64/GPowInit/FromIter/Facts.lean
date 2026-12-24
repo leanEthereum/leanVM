@@ -8,6 +8,7 @@ public import ProverAsm.Bus.X64.LayoutTables.EMul.Arith
 public import ProverAsm.Bus.X64.LayoutTables.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Contract
 public import Bridge.ProverAsm.Statement.RawVec
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `spec_from_iter`: the facts its cuts carry
@@ -19,7 +20,9 @@ part `Hp`, the bytes the function only reads (`Mine`), the runtime along the fun
   `clmul`'s words), `powersFrom` one term further (`powersFrom_succ`), the `K`s of a block across writes elsewhere and
   pushed one more (`KsAt.move`, `KsAt.push`);
 - the inputs (`Inp`): `ps`, `x` and `n` in ghosts 19 to 21, `s` and `clmul`'s constants the function's to read;
-- the cuts' invariants, `PA` … `PT`, over the length `i` (ghost 33) and the `Vec` so far (`VecL`).
+- the cuts' invariants, `PA` … `PT`, over the length `i` (ghost 33) and the `Vec` so far (`VecL`), each with the
+  hole left alone since the entry (`HoleKept`): a walk writes only its regions, data memory (`hole_walk`), and
+  `clmul`'s, `malloc`'s and `do_reserve_and_handle`'s posts keep it.
 -/
 
 namespace ProverAsm.Layout.X64.GPowInit.FromIter
@@ -199,6 +202,28 @@ theorem tab_mine (hpre : FromIterPre rt S σ0 x s ps n m0) {tb : Label × List U
 
 end
 
+/-! ## The hole -/
+
+section
+variable [Kraken.Labels]
+
+/-- **A walk keeps the hole**: a byte that is not data memory where the walk starts (`env.mem0`, the memory at
+`d`) is not data memory after it. A byte of a region was data memory (`Env.WFRo.mapped`); memory outside the
+regions is `env.mem0`'s (`Match.outside`). -/
+theorem hole_walk {env : Env} {Sy : SState} {d d' : MachineData} (hm : Match env Sy d') (hwf : env.WFRo)
+    (he : env.mem0 = d.dmem) : HoleKept d d' := fun p _ h0 => by
+  rw [← he] at h0
+  by_cases hin : ∃ (r : Nat) (b : BitVec 64) (sz : Nat), env.regions[r]? = some (b, sz) ∧
+      b.toNat ≤ p.toNat ∧ p.toNat < b.toNat + sz
+  · obtain ⟨r, b, sz, hb, h1, h2⟩ := hin
+    have hmp := hwf.mapped r b sz hb (p.toNat - b.toNat) (by omega)
+    rw [← Env.addr_in_ro hwf hb h1, Option.isNone_iff_eq_none.mp h0] at hmp
+    cases hmp
+  · rw [hm.outside p fun r b sz hb hc => hin ⟨r, b, sz, hb, hc⟩]
+    exact h0
+
+end
+
 /-! ## The cuts' invariants -/
 
 /-- The inputs in the ghosts: the address of `s` (19), `x`'s word (20), `n` (21). -/
@@ -222,9 +247,9 @@ def VecL (cp pp i : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
     NewBlk σ0 m0 σ d (g pp) (8 * (g cp).toNat) ∧ KsAt d.dmem (g pp) (powersFrom x s i) ∧
     i ≤ (g cp).toNat ∧ 8 * (g cp).toNat < 2 ^ 63 ∧ 0 < (g cp).toNat
 
-/-- At `a`: the runtime as at the entry, the inputs. -/
+/-- At `a`: the hole kept, the runtime as at the entry, the inputs. -/
 def PA (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ Inp x ps n g
+  HoleKept m0 d ∧ d.df = false ∧ RtAt rt σ0 m0 σ0 d ∧ Inp x ps n g
 
 /-- `s`'s word (22) and `clmul`'s words of `x · s` (23, 24). -/
 def Prod1 (g : Nat → BitVec 64) : Prop :=
@@ -234,34 +259,35 @@ def Prod1 (g : Nat → BitVec 64) : Prop :=
 def PC1 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PA rt σ0 x ps n m0 g d ∧ Prod1 x s g
 
-/-- After `malloc`: RAX (25) null with the live blocks as they were, or a new live block of 32 bytes. -/
+/-- After `malloc`: the hole kept; RAX (25) null with the live blocks as they were, or a new live block of 32
+bytes. -/
 def PPm (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ Inp x ps n g ∧ Prod1 x s g ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ ((g 25 = 0 ∧ σ1.live = σ0.live) ∨
-    (g 25 ≠ 0 ∧ σ1.live = (g 25, 32) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 25) 32))
+  HoleKept m0 d ∧ d.df = false ∧ Inp x ps n g ∧ Prod1 x s g ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧
+    ((g 25 = 0 ∧ σ1.live = σ0.live) ∨ (g 25 ≠ 0 ∧ σ1.live = (g 25, 32) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 25) 32))
 
-/-- At `blk`: the new block of 32 bytes at ghost 25. -/
+/-- At `blk`: the hole kept, the new block of 32 bytes at ghost 25. -/
 def PBlk (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ Inp x ps n g ∧ Prod1 x s g ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧ σ1.live = (g 25, 32) :: σ0.live ∧
-    NewBlk σ0 m0 σ1 d (g 25) 32
+  HoleKept m0 d ∧ d.df = false ∧ Inp x ps n g ∧ Prod1 x s g ∧ ∃ σ1, RtAt rt σ0 m0 σ1 d ∧
+    σ1.live = (g 25, 32) :: σ0.live ∧ NewBlk σ0 m0 σ1 d (g 25) 32
 
-/-- At `c2`: the `Vec` of capacity 4 (29) at the block (28) holding `x`, `x · s`, `n > 2`, and `clmul`'s words of
-`x · s · s` (26, 27). -/
+/-- At `c2`: the hole kept, the `Vec` of capacity 4 (29) at the block (28) holding `x`, `x · s`, `n > 2`, and
+`clmul`'s words of `x · s · s` (26, 27). -/
 def PC2 (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ Inp x ps n g ∧ g 22 = W s ∧ 2 < n ∧ (g 29).toNat = 4 ∧ VecL rt σ0 x s m0 29 28 2 g d ∧
-    g 26 = (clmul (W (x * s)) (W s)).1 ∧ g 27 = (clmul (W (x * s)) (W s)).2
+  HoleKept m0 d ∧ d.df = false ∧ Inp x ps n g ∧ g 22 = W s ∧ 2 < n ∧ (g 29).toNat = 4 ∧
+    VecL rt σ0 x s m0 29 28 2 g d ∧ g 26 = (clmul (W (x * s)) (W s)).1 ∧ g 27 = (clmul (W (x * s)) (W s)).2
 
-/-- At `h`: the loop's ghosts, the `Vec` of capacity 36 at 35. -/
+/-- At `h`: the hole kept, the loop's ghosts, the `Vec` of capacity 36 at 35. -/
 def PH (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ Inp x ps n g ∧ Lp x s n g ∧ VecL rt σ0 x s m0 36 35 (g 33).toNat g d
+  HoleKept m0 d ∧ d.df = false ∧ Inp x ps n g ∧ Lp x s n g ∧ VecL rt σ0 x s m0 36 35 (g 33).toNat g d
 
-/-- At `rv`: the `Vec` regrown (37, 38) with room for one more. -/
+/-- At `rv`: the hole kept, the `Vec` regrown (37, 38) with room for one more. -/
 def PRv (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ Inp x ps n g ∧ Lp x s n g ∧ VecL rt σ0 x s m0 37 38 (g 33).toNat g d ∧
+  HoleKept m0 d ∧ d.df = false ∧ Inp x ps n g ∧ Lp x s n g ∧ VecL rt σ0 x s m0 37 38 (g 33).toNat g d ∧
     (g 33).toNat < (g 37).toNat
 
-/-- At `t`: as `h`, with room for one more, the slot (39) after the terms. -/
+/-- At `t`: as `h` (the hole kept), with room for one more, the slot (39) after the terms. -/
 def PT (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ Inp x ps n g ∧ Lp x s n g ∧ VecL rt σ0 x s m0 36 35 (g 33).toNat g d ∧
+  HoleKept m0 d ∧ d.df = false ∧ Inp x ps n g ∧ Lp x s n g ∧ VecL rt σ0 x s m0 36 35 (g 33).toNat g d ∧
     (g 33).toNat < (g 36).toNat ∧ g 39 = g 35 + BitVec.ofNat 64 (8 * (g 33).toNat)
 
 end
@@ -291,7 +317,7 @@ theorem VecL.frame (hB : Base rt S σ0 m0) {cp pp i : Nat} {g : Nat → BitVec 6
     rw [powersFrom_length] at hj; omega), hle, hcap, hpos⟩
 
 /-- **The return's postcondition**: the `Vec` of `powersFrom x s n` in a block of `8 · cap` bytes the function
-allocated, its header at the result. -/
+allocated, its header at the result, the hole kept. -/
 theorem post_of (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S) {p : BitVec 64} {cap : Nat}
     (hsv : Saved m0 m') (hdf : m'.df = false)
     (hso : SameOutside m0.dmem m'.dmem (fun a => InRange (rspOf m0 - BitVec.ofNat 64 96) 96 a ∨
@@ -299,12 +325,12 @@ theorem post_of (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S) {p : B
     (hrt : RtAt rt σ0 m0 σ m') (hlive : σ.live = (p, 8 * cap) :: σ0.live) (hnb : NewBlk σ0 m0 σ m' p (8 * cap))
     (hcap : 0 < cap) (hle : n ≤ cap) (hc : UsizeAt m'.dmem (reg m0 .rdi) cap)
     (hp : UsizeAt m'.dmem (off (reg m0 .rdi) 8) p.toNat) (hl : UsizeAt m'.dmem (off (reg m0 .rdi) 16) n)
-    (hks : KsAt m'.dmem p (powersFrom x s n)) : FromIterPost rt S σ0 x s n m0 m' := by
+    (hks : KsAt m'.dmem p (powersFrom x s n)) (hh : HoleKept m0 m') : FromIterPost rt S σ0 x s n m0 m' := by
   have hB := hpre.base
   have hmem : (p, 8 * cap) ∈ σ.live := by rw [hlive]; exact List.mem_cons_self
   refine ⟨σ, p, cap, hdf, ⟨hsv, hrt.1, hrt.2.1.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.1.2⟩,
     fun a h => hrt.2.2 a h, hlive, hle, hc, hp, hl,
-    ⟨ProverAsm.Bus.X64.Coarsen.handed_of_newBlk hB hnb, hmem, fun h0 => ?_⟩, hks⟩
+    ⟨ProverAsm.Bus.X64.Coarsen.handed_of_newBlk hB hnb, hmem, fun h0 => ?_⟩, hks, hh⟩
   · rcases h with h | h | h | h | h
     · exact .inr (.inl (ProverAsm.Bus.X64.Coarsen.frame_scratch hB hS h))
     · exact .inr (.inr (.inl h))

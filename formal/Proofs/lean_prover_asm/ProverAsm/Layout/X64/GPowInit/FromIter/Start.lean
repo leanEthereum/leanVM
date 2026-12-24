@@ -111,7 +111,7 @@ theorem a_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
       (fun st' => ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c1 (PC1 rt σ0 x s ps n m0) g' st') st := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
-  obtain ⟨hdf, hrt, h19, h20, h21⟩ := hA.p
+  obtain ⟨hh, hdf, hrt, h19, h20, h21⟩ := hA.p
   have hls := load_s hpre hS hA (by decide +kernel) rfl h19
   have hreg : RegsOk σ0 S m0 a g := fun r b nn hb => by
     rcases (show r < 3 ∨ r = 3 ∨ 3 < r by omega) with hr | rfl | hr
@@ -138,9 +138,9 @@ theorem a_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
   refine Eventually.mono (clmul_step hc hpre hSc hA (by decide +kernel) hreg hm hpc hrsp rfl (σ := σA) (res := [(.rax, 23), (.rdx, 24)])
     (p := 4) (lim := [(0, 0, 96)]) (by decide +kernel) (by decide +kernel) (fun _ _ => fresh2_none (by decide))
     rfl rfl (fun d a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 23), (.rdx, 24)] [])
-      (gC_gok _ _ _ _ _) (by decide +kernel) h)) fun h => .inr (.inl h)) fun st2 hq => ?_) fun st2 h => ⟨_, h⟩
-  refine ⟨⟨hq.2.2.2.2.trans ((hm.df).trans hdf), rtAt_scratch hB hSc hrsp hrt1 hq.2.2.2.1 hq.1.2, h19, h20, h21⟩,
-    hls, ?_, ?_⟩
+      (gC_gok _ _ _ _ _) (by decide +kernel) h)) fun h => .inr (.inl h)) fun st2 hq hhq => ?_) fun st2 h => ⟨_, h⟩
+  refine ⟨⟨(hh.trans (hole_walk hm hA.wf rfl)).trans hhq, hq.2.2.2.2.trans ((hm.df).trans hdf),
+    rtAt_scratch hB hSc hrsp hrt1 hq.2.2.2.1 hq.1.2, h19, h20, h21⟩, hls, ?_, ?_⟩
   · show reg st2.data .rax = _
     rw [hq.2.1, hrdi, hrsi]
   · show reg st2.data .rdx = _
@@ -156,7 +156,7 @@ theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 �
       (fun st' => ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 x s ps n m0) g' st') st := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
-  obtain ⟨⟨hdf, hrt, hinp⟩, hpr⟩ := hA.p
+  obtain ⟨⟨hh, hdf, hrt, hinp⟩, hpr⟩ := hA.p
   have hfm : ∀ (r : Nat) (b : BitVec 64) (nn : Nat), (c1.regions g)[r]? = some (b, nn) → ∀ i < nn,
       Fr m0 (b + BitVec.ofNat 64 i) ∨ Mine σ0 S m0 (b + BitVec.ofNat 64 i) := fun r b nn hb => by
     rcases (show r < 3 ∨ r = 3 ∨ 3 < r by omega) with hr | rfl | hr
@@ -211,7 +211,8 @@ theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 �
         simp only [beq_iff_eq]
         exact fun h => hj h.symm)]
       rfl
-    refine ⟨hdf2, ⟨(e 19 (by decide)).trans hinp.1, (e 20 (by decide)).trans hinp.2.1,
+    refine ⟨(hh.trans (hole_walk hm hA.wf rfl)).trans hal.2.2, hdf2,
+      ⟨(e 19 (by decide)).trans hinp.1, (e 20 (by decide)).trans hinp.2.1,
         by rw [e 21 (by decide)]; exact hinp.2.2⟩,
       ⟨(e 22 (by decide)).trans hpr.1, (e 23 (by decide)).trans hpr.2.1, (e 24 (by decide)).trans hpr.2.2⟩,
       σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
@@ -220,7 +221,7 @@ theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 �
       · exact .inr (unm_of_kept hk0 h)
       · exact h.elim
     · show reg st2.data .rax = 0 ∧ _ ∨ reg st2.data .rax ≠ 0 ∧ _
-      rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
+      rcases hal.2.1 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
       · exact .inl ⟨h0, hl⟩
       · have h32 : (reg st1.data .rdi).toNat = 32 := by rw [hrdi]; rfl
         rw [h32] at hl hH
@@ -236,7 +237,7 @@ theorem pm_step (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0) (
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 x s ps n m0) g' st') st := by
   have hB := hpre.base
-  obtain ⟨hdf, hinp, hpr, σ1, hrt, hcase⟩ := hA.p
+  obtain ⟨hh, hdf, hinp, hpr, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
@@ -255,7 +256,7 @@ theorem pm_step (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0) (
           | 0, _ | 1, _ | 2, _ => exact hb2) i hi)⟩)
       (fun q hq => absurd hq List.not_mem_nil) (fun q hq => absurd hq List.not_mem_nil)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨(hm.df).trans hdf, hinp, hpr, σ1,
+      ⟨hh.trans (hole_walk hm hA.wf rfl), (hm.df).trans hdf, hinp, hpr, σ1,
         ProverAsm.Bus.X64.Coarsen.rtAt_leaf (lim := []) hB hS hA rfl rfl hm (by decide +kernel) (by decide +kernel)
           hrt, hl, hnb'⟩⟩)
     rw [Cut.regions_get] at hb2
