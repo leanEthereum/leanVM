@@ -99,7 +99,7 @@ theorem kit_drain {Sd : Nat} {A : BitVec 64 → Prop} (hd : DrainSpecRaceFree rt
   rintro ⟨hpc, hsp, hpost⟩
   have hran := (ProverX64V3Clmul.Runtime.DrainPost.ranInOrder hu hcom hpost).1
   have hget := fun {q : BitVec 64} ↦ ProverX64V3Clmul.Runtime.DrainPost.get?_eq (q := q) hu hcf.1 hpost
-  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hst, hjh, hkeep⟩, hsv, hdf⟩ := hpost
+  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hst, hjh, hkeep, -⟩, hsv, hdf⟩ := hpost
   obtain ⟨cs, d, ht, hs, hso⟩ := hran
   refine ⟨hpc, hsp, hsv, hdf, σ', lines', hst, fun q hq ↦ ?_,
     ⟨cs, d, ht, hs, fun q hb hF hR ↦ hso q ?_⟩, hjh, hkeep⟩
@@ -133,7 +133,7 @@ theorem kit_tramp {Si : Nat} {Keep : Prop} (hkl : KeepsLiveJob rt Si T tbs off j
     ⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnlt], hsk, hal, hsJ, hcw, hinv,
       hrdy w0 hcw, hdf⟩
   refine (hkl _ hc σ lines m ⟨hcp, hhp, hrt, htls, hoff⟩).mono fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf'⟩, hst, hjh, hnl⟩
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf', -⟩, hst, hjh, hnl⟩
   refine ⟨hpc, hsp, hsv, hdf', σ', lines', hst, fun q hq ↦ ?_,
     ⟨[⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩, hs, fun q hb _ hR ↦ hso q ?_⟩,
     hjh, fun _ ↦ hnl⟩

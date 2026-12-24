@@ -327,7 +327,16 @@ theorem finishCountsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime
   intro c ⟨hcs, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   refine (trampoline_run hp hc hnw hS hcs hcn hrdi hrsi hrdx hst hJ hinv).mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
-      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf⟩, ?_⟩
+      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf, ?_⟩, ?_⟩
+  -- The hole: memory changed only in the counts' words and the stack, both mapped.
+  · refine ProverAsm.Runtime.HoleKept.of_sameOutside
+      (R := fun p ↦ scratch m S p ∨ ∃ j < C.P, ProverAsm.Runtime.slotReg C.tot C.seg C.K j p) (fun p hp ↦ ?_)
+      fun p hp ↦ hp.elim (hst.isSome_of_scratch le_rfl) fun ⟨j, hj, q, -, hq, -, hr⟩ ↦
+        (hinv.mapped j hj q (by omega)).isSome_of_inRange hr
+    rw [hso p fun h ↦ hp (.inl h)]
+    simp only [regionsEff, ProverAsm.Runtime.loopEff]
+    exact (tasks_regions hc).foldl_writes c.start _ m.dmem p fun ⟨_, _, _, ⟨_, e, _, _, he, hr⟩⟩ ↦
+      hp (.inr ⟨e, he, hr⟩)
   -- Memory changed only in the counts and the stack.
   have hW : SameOutside m.dmem st.data.dmem (fun p ↦ C.J p ∨ scratchRet m S p) := fun p hp ↦ by
     rw [hso p fun h ↦ hp (Or.inr (by

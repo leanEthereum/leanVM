@@ -265,13 +265,14 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
       (x.j.eff (x.first t) (x.rows (x.E t) t) mc.dmem))
     (hfr : SameOutside mc.dmem st2.data.dmem fun p ↦ x.J p ∨ HeapAt x.H mc.dmem p ∨
       HeapAt x.H st2.data.dmem p ∨ RtFrame x.Ss σ σ' 0 noLines noLines mc p)
-    (hsaved : Saved mc st2.data) (hdf2 : st2.data.df = false) (hpc2 : st2.pc = retOf mc)
+    (hsaved : Saved mc st2.data) (hdf2 : st2.data.df = false) (hhole : HoleKept mc st2.data)
+    (hpc2 : st2.pc = retOf mc)
     (hrsp2 : rspOf st2.data = rspOf mc + 8#64) (hret : retOf mc = Host.addrOf (k + x.L.ret)) :
     Eventually (step1 Host.exe) (Out x k t) st2 := by
   have hFn := h.frNw; have h8 := h.fsz8
   have hJ : ∀ p, x.J p → ¬ RtMem x.σ0 x.T x.lines x.m0.dmem p := fun p hp' ↦ h.j_rtMem hp'
   have acc2 := acc_call h.seq acc hpost hpre hrel hsaved.2
-    (fun p hp' ↦ ⟨h.sink_scratch ersp hp', h.stkSafe _ (h.sink_scratch ersp hp')⟩) hJ
+    (fun p hp' ↦ ⟨h.sink_scratch ersp hp', h.stkSafe _ (h.sink_scratch ersp hp')⟩) hJ hhole
   rw [show x.j.eff (x.first t) (x.rows (x.E t) t) (x.E t) = x.E (t + 1) from (E_succ hd.lo).symm] at acc2
   have hsafe2 : ∀ p, Safe x.σ0 x.T x.lines x.m0 x.J x.H p → ¬ scratch mc x.Ss p →
       st2.data.dmem.get? p = mc.dmem.get? p := fun p hs hns ↦ safe_call acc hpost hfr hs hns
@@ -528,8 +529,8 @@ theorem call_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : Bit
     fun i hi hj ↦ h.rsJ _ (hrow i hi) hj, fun i hi b hb ↦ acc.safe_not_heap (h.rs_safe (hrow i hi)) b hb,
     fun p hp' ↦ h.fresh p (acc.rtMem_back hp'), hoffH⟩
   refine (hpreS.bind fun st2 hst2 ↦ ?_)
-  rcases hst2 with ⟨hpc2, hrsp2, ⟨⟨σ', hrel, hpost, hfr⟩, hsaved, hdf2, -⟩⟩ | hstop
-  · exact ret_step h C hp hd ersp ereg' ec ee hsame keepc acc hpost hPre hrel hfr hsaved hdf2 hpc2 hrsp2
+  rcases hst2 with ⟨hpc2, hrsp2, ⟨⟨σ', hrel, hpost, hfr⟩, hsaved, hdf2, hhole⟩⟩ | hstop
+  · exact ret_step h C hp hd ersp ereg' ec ee hsame keepc acc hpost hPre hrel hfr hsaved hdf2 hhole hpc2 hrsp2
       hpc.2
   · exact .done _ (.inl hstop)
 

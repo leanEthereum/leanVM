@@ -566,7 +566,7 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
           by rw [hrdi1]; exact hnwIT, hm.df.trans hB.df⟩ rfl
         (Rc := fun a ↦ σ.own a ∨ scratch s1.data Sr a ∨ (fun _ ↦ False) a ∨ (s1.data.dmem.get? a).isNone)
         hok ?_) fun s2 h => .inr ⟨_, h⟩
-    intro st2 ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩
+    intro st2 ⟨⟨σ', hpost, hlive, hrax, _⟩, hdf2⟩
     -- the ghosts at `c291`
     have glow : ∀ j, j < 30 → gC (σ291 S) [(.rax, 30)] [] (c196.envAt k g1 st.data) st2.data j = (c196.envAt k g1 st.data).vars j := fun j hj => by
       have hl : (σ291 S).lookup j = none := by

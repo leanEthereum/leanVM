@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Pool.MleEvalPar.Head
 public import ProverX64V3Clmul.Pool.MleEvalPar.Eval
 public import ProverAsm.Runtime.FirstDispatch
+public import ProverAsm.Runtime.Hole
 
 /-!
 # The trampoline's contract (x86-64)
@@ -74,7 +75,7 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
       exact Eventually.bind (head_clear hp hev hx hT hdf1 hbx1 hr151 (Nat.mod_two_ne_one.mp htag) hm3 hpc3) hafter
   refine Eventually.bind hepi fun st2 h2 ↦ (epi_run hx hT hp h2).mono
     fun st' ⟨hpc', hsp', hsv', hsl', hso', hk', hdf'⟩ ↦ .inl ⟨hpc', hsp', σ', lines,
-      ⟨⟨_, rfl, ?_⟩, ⟨hsv', ?_⟩, hdf'⟩, ?_⟩
+      ⟨⟨_, rfl, ?_⟩, ⟨hsv', ?_⟩, hdf', ?_⟩, ?_⟩
   all_goals
     have hmidE := h2.mid
     have hscRet : ∀ p, scratch m S p → scratchRet m S p := fun p h ↦ by
@@ -101,6 +102,15 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
       refine hout p hs (fun h ↦ hp (.inl h)) (fun h ↦ hp (.inr ⟨.inl h, hnoNew p⟩))
         (hsome p fun hn ↦ hp (.inr ⟨.inr (.inl hn), hnoNew p⟩))
   · exact fun p hp ↦ hk' p (hmidE.2 p (hT.kept p hp))
+  · -- The hole: the stack and the slot are mapped, and `__tls_get_addr` left the rest unmapped.
+    intro p hp hn
+    by_cases hR : Low m S p ∨ InRange (y.slot c.worker) 32 p
+    · have hs : (m.dmem.get? p).isSome :=
+        hR.elim (fun h ↦ hst.isSome_of_scratch le_rfl (hlowS p h)) fun h ↦ J_mapped hx (hslJ p h)
+      rw [Option.isNone_iff_eq_none.mp hn] at hs
+      cases hs
+    · rw [(hso' p fun hs ↦ hR (.inr hs)).trans (hmidE.1 p hR)]
+      exact hT.hole p hp hn
   · -- The runtime's state: `σ'` after `__tls_get_addr`, the scratches' lines unchanged.
     have hlowM : ∀ p, Low m S p → ¬ σ.own p ∧ (m.dmem.get? p).isSome := fun p h ↦ by
       refine ⟨(hoff p (.inr (hscRet p (hlowS p h)))).1, ?_⟩

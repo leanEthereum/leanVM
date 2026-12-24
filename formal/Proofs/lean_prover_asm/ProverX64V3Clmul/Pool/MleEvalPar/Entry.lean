@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Pool.MleEvalPar.Contract
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.Pool.GPowers.Seed
+public import ProverAsm.Runtime.Hole
 
 /-!
 # The trampoline's entry and its call of `__tls_get_addr` (x86-64)
@@ -14,7 +15,7 @@ the regions after the call (`regs1`, well formed: `env1_wf`), 192-bit words as t
 (`lane_of_wordAt24`), and `entry_run`: the prologue and the call of `__tls_get_addr` on
 `WORKER_ID`'s `tls_index` (`TlsGetAddrSpec`), back at `b1` with RAX the thread's block, the
 pushes in place (`Saves`), memory as at the entry outside the stack, the runtime's memory and what
-was unmapped (`MemOk`), and the runtime's state `σ'` after the call.
+was unmapped and the hole left unmapped (`MemOk`), and the runtime's state `σ'` after the call.
 -/
 
 namespace ProverX64V3Clmul.Pool.MleEvalPar
@@ -36,7 +37,7 @@ def Saves (m : MachineData) (d : DataMem) : Prop :=
 
 /-- Memory `d` in a run from `m`, the runtime at `σ`: the same as `m`'s outside the stack, the
 runtime's memory, what was unmapped and the slot at `sl`; the mapped memory kept; the saved
-registers and the return address in place. -/
+registers and the return address in place; no byte of the hole unmapped at `m` mapped. -/
 structure MemOk (S : Nat) (σ : RtState) (W : BitVec 64 → Prop) (m : MachineData) (d : DataMem) :
     Prop where
   same : ∀ p, ¬ scratch m S p → ¬ σ.own p → (m.dmem.get? p).isSome → ¬ W p →
@@ -44,6 +45,7 @@ structure MemOk (S : Nat) (σ : RtState) (W : BitVec 64 → Prop) (m : MachineDa
   kept : Kept m.dmem d
   saves : Saves m d
   ret : ∀ j < 8, d.get? (rspOf m + BitVec.ofNat 64 j) = m.dmem.get? (rspOf m + BitVec.ofNat 64 j)
+  hole : ∀ p, InHole p → (m.dmem.get? p).isNone → (d.get? p).isNone
 
 /-- What the trampoline's proof uses of a claim's precondition. -/
 structure Ctx [Kraken.Labels] (S S' : Nat) (y : MleLayout) (cell : BitVec 64) (σ : RtState)
@@ -455,7 +457,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have hdf1 : st1.data.df = false := hm1.df.trans hdf
   have hspec := ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ
   refine call_then hpc1 hspec ⟨hpre, by rw [hrdi1']; exact fun i hi ↦ hk1 _ (hinv.tls_mapped i hi),
-    by rw [hrdi1']; exact hinv.tls_noWrap, hdf1⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax⟩, hdf2⟩ ↦ ?_
+    by rw [hrdi1']; exact hinv.tls_noWrap, hdf1⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hpost, hkl, hrax, hhk2⟩, hdf2⟩ ↦ ?_
   obtain ⟨hsv, hinv', hlive', hso2, hown', hgot'⟩ := hpost
   -- Bytes at or above `fb + 8` that are the trampoline's are kept by the call.
   have hkeep2 : ∀ p, (fb m + 8#64).toNat ≤ p.toNat → ¬ σ.own p → (st1.data.dmem.get? p).isSome →
@@ -484,7 +486,7 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
   have htlsW : WordAt st1.data.dmem (addrOf mleTlsIndex + 8#64) 8 0 :=
     hinv.tls_off.of_agree fun i hi ↦ hso1 _ fun h ↦ htlsFr (8 + i) (by omega) (by
       rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at h)
-  refine .done _ ⟨by rw [hpc2, Nat.add_assoc, b0_next], hrsp2', ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_⟩, hdf2,
+  refine .done _ ⟨by rw [hpc2, Nat.add_assoc, b0_next], hrsp2', ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_⟩, hdf2,
     σ', hinv', hlive', hgot', hkl, fun p hp ↦ ?_⟩
   · rw [hreg .rbx rfl]
     show st1.data.regs.get64 .rbx = _
@@ -534,6 +536,12 @@ theorem entry_run (hp : Placed code k) {rt : Runtime} {S S' : Nat} {tb : BitVec 
       unfold fb stackBelow; bv_omega
     rw [e, hframeKeep _ (by omega) (by omega), hso1 _ fun h ↦ by
       unfold InRange fb stackBelow at h; bv_omega]
+  · intro p hp hn
+    have hnf : ¬ InRange (fb m) 152 p := fun h ↦ by
+      have hs := hfm.isSome_of_inRange (show InRange (fb m) 160 p by unfold InRange at h ⊢; omega)
+      rw [Option.isNone_iff_eq_none.mp hn] at hs
+      cases hs
+    exact hhk2 p hp (by rw [hso1 p hnf]; exact hn)
   · rcases hown' p hp with h | h | h
     · exact Or.inl h
     · refine Or.inr ?_
