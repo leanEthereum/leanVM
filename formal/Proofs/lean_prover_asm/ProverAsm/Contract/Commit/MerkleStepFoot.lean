@@ -96,6 +96,24 @@ theorem cstep_heap (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (hL : La
   · exact .inl h1
   · exact .inr (hfa i hi)
 
+/-- **`MerkleSame` absorbs a change of scratch bytes, at a claim's result** (route (a′) of the deep pass's `Same`,
+`JobSpecInLive.of_outside`'s conversion): from `d'` the same as the result `e` and `d` equal to `d'` but on bytes
+`C` of the scratch cells `Free`, `d` is the same as `e`, when the result's flags, once allocated, are in `Arena`.
+No law of `MerkleSame`: the flags-in-`Arena` guard is the result's (`hfe`), carried to `d'` by `MerkleSame.flagsIn`
+and to `d` by the header, which `C` misses; then `same_of_free` and transitivity. -/
+theorem merkle_conv (cx : Ctx) (hL : Layout p base uptr N cut Arena Free) (hAF : ∀ q, Arena q → ¬ Free q)
+    {C : BitVec 64 → Prop} (hC : ∀ q, C q → Free q) {e : DataMem} (hfe : OnceDone p e → FlagsIn p Arena e)
+    {d d' : DataMem} (hdd : SameOutside d d' C) (hb : MerkleSame p Arena Free d' e) :
+    MerkleSame p Arena Free d e := by
+  have hs : SameOutside d d' Free := fun q hq ↦ hdd q fun h ↦ hq (hC q h)
+  have hh : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) :=
+    fun i hi ↦ hs _ (hL.hdr i hi).2.2
+  obtain ⟨e1, -, -, e4, -⟩ := hdr_words (cx := cx) (Arena := Arena) hh
+  have hfl : OnceDone p d → FlagsIn p Arena d := fun ho ↦ by
+    have ho' : OnceDone p d' := e1.mpr ho
+    exact e4.mp ((hb.flagsIn ho').mpr (hfe (hb.once_iff.mp ho')))
+  exact (same_of_free (cx := cx) hL hAF hfl hs).trans hb
+
 /-- **Every step of a claim is a `cstep` of one of its tasks.** -/
 theorem mStepsL_cstep {first : Nat} {c : Claim} {f : DataMem × MLoc → DataMem × MLoc}
     (h : f ∈ Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) :
