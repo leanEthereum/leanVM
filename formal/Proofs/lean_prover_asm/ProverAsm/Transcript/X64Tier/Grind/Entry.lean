@@ -180,7 +180,7 @@ theorem topo {q : BitVec 64} (hq : InRange (addrOf topologyLabel) topoBytes q) :
   · exact hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..),
       InRange.mono h (show c.n - 672 ≤ c.n + 8 by omega)⟩
   · exact hown h
-  · exact ((he.poolPre h.1).statics q h.2).1 (.inl (InRange.mono hq (by decide)))
+  · exact ((he.poolPre h.1).statics q h.2.1).1 (.inl (InRange.mono hq (by decide)))
   · simp only [InScratch] at hs
     rcases hs with hs | hs
     · exact hreg ⟨_, List.mem_append_right _
@@ -255,19 +255,34 @@ theorem area_stk {q : BitVec 64}
     show _ + (dispatchStack c.S + 672) ≤ _
     omega
 
+/-- **The bytes a dispatch reads, the vtable's `call` slot and `IN_TASK` are shared memory**
+(`GrindShared`). -/
+theorem grindShared_of_reads {q : BitVec 64}
+    (hq : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨
+      InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange c.it 1 q) :
+    GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q := by
+  rcases hq with (h | h | h | h | h) | h | h
+  · exact .inl (.inl h)
+  · exact .inl (.inr (.inl (InRange.mono h (by decide))))
+  · exact .inl (.inr (.inr (.inl (InRange.mono h (by decide)))))
+  · exact .inl (.inr (.inr (.inr h)))
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl (InRange.of_off h (by decide) he.vt.2)))
+  · exact .inr (.inr (.inr (.inr h)))
+
 /-- **`grind`'s entry gives the window dispatch's memory facts** (`DispatchPre`'s `vt`, `vtPool`,
 `tablesOff` and `shared`) at the frame `F`, the entry's RSP less 664: the vtable's `call` slot and its
 bytes none of the pool's; the tables apart from the dispatch's stack and frame (`TablesAt`'s stack
-apartness); the shared memory apart from the scratches, the tables and that area, and not the
-runtime's (`GrindShared`'s clause). -/
+apartness); the bytes a dispatch reads, the vtable's `call` slot and `IN_TASK` apart from the
+scratches, the tables and that area, and not the runtime's (`GrindShared`'s clause). -/
 theorem dispatchPre_of_grindPre :
     VtableSlotAt c.m0.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     (∀ i < 48, ¬ PoolMem c.p c.wp c.T c.m0.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)) ∧
     (∀ q, InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
         (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q →
       ¬ InRegions (tableRegions firstNonceTables) q) ∧
-    (∀ q, DispatchShared c.p c.wp c.T c.cell c.m0.dmem q ∨ InRange panicCountAddr 8 q ∨
-        InRange (addrOf grindVtableLabel) 48 q ∨ InRange c.it 1 q →
+    (∀ q, DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨
+        InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange c.it 1 q →
       ¬ InRegions (c.sc.regions c.T ++ tableRegions firstNonceTables) q ∧ ¬ c.σ.own q ∧
         ¬ InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
           (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q) := by
@@ -280,13 +295,7 @@ theorem dispatchPre_of_grindPre :
       Disjoint.noWrap he.disj r (List.mem_cons_of_mem _ hr')
     obtain ⟨j, hj, rfl⟩ := InRange.exists hin
     exact not_inRange_of_apart (Apart.symm (he.stk_apart r hr')) hnw he.stk_nw hj hs
-  · have hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q := by
-      rcases hq with h | h | h | h
-      · exact .inl h
-      · exact .inr (.inl h)
-      · exact .inr (.inr (.inl h))
-      · exact .inr (.inr (.inr (.inr h)))
-    obtain ⟨hreg, hown⟩ := he.shared q hg
+  · obtain ⟨hreg, hown⟩ := he.shared q (grindShared_of_reads he hq)
     refine ⟨fun ⟨r, hr, hin⟩ => hreg ⟨r, ?_, hin⟩, hown, fun ha => hreg ⟨c.stk, ?_, area_stk he ha⟩⟩
     · rcases List.mem_append.mp hr with hr | hr
       · exact List.mem_append_right _ hr
@@ -312,15 +321,19 @@ theorem rcBytes_length : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
   rfl
 
 omit he in
-/-- The round constants are among the tables. -/
-theorem rc_rest : (Statement.TranscriptTier.rcAddr, rcSize) ∈ c.rest := by
-  refine List.mem_append_left _ ?_
+/-- The round constants are among `first_nonce`'s tables. -/
+theorem rc_tables : (Statement.TranscriptTier.rcAddr, rcSize) ∈ tableRegions firstNonceTables := by
   have h : (Statement.TranscriptTier.rcAddr, rcSize) =
       ((Kraken.label! ProverAsm.Statement.Keccak.rcLabel).toBitVec,
         ProverAsm.Statement.Keccak.rcBytes.length) := by
     rw [rcBytes_length]
   rw [h]
   exact List.mem_cons_self ..
+
+omit he in
+/-- The round constants are among the regions the stack is apart from. -/
+theorem rc_rest : (Statement.TranscriptTier.rcAddr, rcSize) ∈ c.rest :=
+  List.mem_append_left _ rc_tables
 
 end
 

@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Model.KeccakGkr.Verifier.Model
-import ProverAsm.Heavy
 import ProverAsm.Model.KeccakGkr.Open.StepSums
 import Mathlib.Tactic.Ring
 public meta import Spec.Verifier.Keccak
@@ -27,7 +26,7 @@ open ProverAsm.Model.KeccakGkr ProverAsm.Model.KeccakGkr.Stage
 /-- **`along` is `keccakAlong`.** -/
 theorem along_eq (j k : Nat) : along j k = keccakAlong j k := rfl
 
-theorem constants_eq : pointOffset = keccakPointOffset ∧ yInvR = yInv := by heavy_decide
+theorem constants_eq : pointOffset = keccakPointOffset ∧ yInvR = yInv := by decide +kernel
 
 /-- **`layer_point` is `keccakLayerPoint`.** -/
 theorem layerPoint_eq (t : E) : layerPoint t = keccakLayerPoint t := by
@@ -71,7 +70,7 @@ theorem modify_add_zero (acc : Array E) (i : Nat) : acc.modify i (· + 0) = acc 
 theorem outputWordWindows_bounds :
     (List.range keccakOutputWords).all (fun w ↦ (outputWordWindows w).all fun win ↦
       decide (win.toBit + win.len ≤ 64)) = true := by
-  heavy_decide
+  decide +kernel
 
 theorem output_window_bound {w : Nat} (hw : w < keccakOutputWords) {win : Window}
     (h : win ∈ outputWordWindows w) : win.toBit + win.len ≤ 64 := by

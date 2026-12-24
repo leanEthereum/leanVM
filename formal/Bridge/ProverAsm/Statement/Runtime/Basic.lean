@@ -74,11 +74,13 @@ def LiveDisjoint (σ : RtState) : Prop :=
   σ.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2
 
 /-- Every live heap block is data memory in `d` that does not wrap around, at a nonzero address,
-of fewer than `2 ^ 63` bytes: the allocator hands out only such blocks (a null pointer is a
-failure, and glibc's allocators refuse a size above `PTRDIFF_MAX`), and memory once mapped stays
-mapped. -/
+of fewer than `2 ^ 63` bytes and at least one, ending strictly below `2 ^ 64`: the allocator hands
+out only such blocks (a null pointer is a failure, glibc's allocators refuse a size above
+`PTRDIFF_MAX`, the allocators' contracts ask for a positive size, and glibc's chunks end below the
+top of the address space), and memory once mapped stays mapped. -/
 def LiveMapped (σ : RtState) (d : DataMem) : Prop :=
-  ∀ b ∈ σ.live, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63
+  ∀ b ∈ σ.live, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2 ∧ b.1 ≠ 0 ∧ b.2 < 2 ^ 63 ∧
+    0 < b.2 ∧ b.1.toNat + b.2 < 2 ^ 64
 
 /-- No live heap block holds a byte that the runtime owns, the live blocks are pairwise apart
 (`LiveDisjoint`), and each is data memory in `d` that does not wrap around (`LiveMapped`). -/

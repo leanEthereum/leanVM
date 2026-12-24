@@ -242,8 +242,12 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       fun l hl i hi hq ↦ hgoff l hl i hi (hFstk (by omega) hq)).mono (fun q hq ↦ hFscr (by omega) hq)
       fun _ h ↦ h
   have hrsp1' : rspOf m1 = rspOf m0 - BitVec.ofNat 64 64 := hrsp1
-  have hpre1 : RtPre rt Sc σ m1 ∧ m1.df = false :=
-    ⟨RtPre.of_frame_below hpre.rt F01 hrsp1' (by omega) fun _ h ↦ h.elim, hdf1⟩
+  have hpos1 : 0 < (reg m1 .rdi).toNat := by
+    have : 24 * 2 ^ r.length < 2 ^ 64 := by omega
+    rw [hrdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
+    exact Nat.mul_pos (by decide) (Nat.two_pow_pos _)
+  have hpre1 : RtPre rt Sc σ m1 ∧ 0 < (reg m1 .rdi).toNat ∧ m1.df = false :=
+    ⟨RtPre.of_frame_below hpre.rt F01 hrsp1' (by omega) fun _ h ↦ h.elim, hpos1, hdf1⟩
   refine call_leaf hpc1 (hmal σ) hpre1 fun st2 hpc2 hrsp2 ⟨⟨σ1, hal⟩, hdf2⟩ ↦ ?_
   -- Back from `malloc` in `m2`.
   set m2 := st2.data with hm2def

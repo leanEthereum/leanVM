@@ -273,37 +273,38 @@ theorem inner_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
   refine eventually_trans _ _ _ _ (eventually_of_directives hkE
     (Q := Eventually (step1 Host.exe) R) ?_) fun _ h ↦ h
   rw [hlE, sizesFrom_eq_ofFn]
-  refine ProverAsm.FieldLanes64.Sites.E_314883.e314883_spec _ d1 _ _ _ (lo.add hiF)
-    (ProverAsm.Mle.F192.ofE p) lo ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ fun regs z sf hregs2 hz2 hval ↦ ?_
+  -- The site multiplies `a = p` (XMM1 to XMM3) by `b = lo + hi` (XMM6, XMM5, RBP) and adds `c = lo`.
+  refine ProverAsm.FieldLanes64.Sites.E_314883.e314883_spec _ d1 _ _ _ (ProverAsm.Mle.F192.ofE p)
+    (lo.add hiF) lo ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ fun regs z sf hregs2 hz2 hval ↦ ?_
+  · show d1.zmms.get (AvxReg.xmm .mm1) = _
+    rw [xmm_of_atoms (fun _ ↦ rfl) hm1 hv1]
+    exact hx1
+  · show d1.zmms.get (AvxReg.xmm .mm3) = _
+    rw [xmm_of_atoms (fun _ ↦ rfl) hm1 hv3]
+    exact hx3
+  · show d1.zmms.get (AvxReg.xmm .mm2) = _
+    rw [xmm_of_atoms (fun _ ↦ rfl) hm1 hv2]
+    exact hx2
   · show d1.zmms.get (AvxReg.xmm .mm6) = _
     rw [xmm_of_vreg hm1 hv6, xr_eval, xr_eval, hl, hl, hl, hl, hlo'.1, hlo'.2.1, hhi'.1, hhi'.2.1]
+    rfl
+  · show d1.zmms.get (AvxReg.xmm .mm5) = _
+    rw [xmm_of_vreg hm1 hv5, xr_eval, hl, hl, hhi'.2.2, hlo'.2.2, BitVec.xor_comm]
     rfl
   · show d1.regs.get (Reg.low .rbp .W64) = _
     rw [regs_get_low]
     refine (hm1.regs _ _ hbp1).trans ?_
     rw [xr_eval, hl, hl, hhi'.2.2, hlo'.2.2, BitVec.xor_comm]
     rfl
-  · show d1.zmms.get (AvxReg.xmm .mm5) = _
-    rw [xmm_of_vreg hm1 hv5, xr_eval, hl, hl, hhi'.2.2, hlo'.2.2, BitVec.xor_comm]
-    rfl
-  · show d1.zmms.get (AvxReg.xmm .mm1) = _
-    rw [xmm_of_atoms (fun _ ↦ rfl) hm1 hv1]
-    exact hx1
-  · show d1.zmms.get (AvxReg.xmm .mm2) = _
-    rw [xmm_of_atoms (fun _ ↦ rfl) hm1 hv2]
-    exact hx2
-  · show d1.zmms.get (AvxReg.xmm .mm3) = _
-    rw [xmm_of_atoms (fun _ ↦ rfl) hm1 hv3]
-    exact hx3
-  · show d1.zmms.get (AvxReg.xmm .mm0) = _
-    rw [xmm_of_atoms (fun _ ↦ rfl) hm1 hv0]
-    exact B.x0
   · show d1.zmms.get (AvxReg.xmm .mm4) = _
     rw [xmm_of_vreg hm1 hv4, hl, hl, hlo'.1, hlo'.2.1]
   · show d1.regs.get (Reg.low .rbx .W64) = _
     rw [regs_get_low]
     refine (hm1.regs _ _ hbx1).trans ?_
     rw [hl, hlo'.2.2]
+  · show d1.zmms.get (AvxReg.xmm .mm0) = _
+    rw [xmm_of_atoms (fun _ ↦ rfl) hm1 hv0]
+    exact B.x0
   have hfold := foldl_sizesFrom hkE
   rw [hlE, sizesFrom_eq_ofFn] at hfold
   simp only [Kraken.Effects.All]
@@ -311,7 +312,7 @@ theorem inner_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
   -- The store, from 95.
   set d2 : MachineData := { d1 with regs, zmms := z, status := sf } with hd2
   have hk2 : ∀ r, r ≠ .r8 → r ≠ .r13 → r ≠ .rdx → reg d2 r = reg d1 r := fun r h1 h2 h3 ↦
-    hregs2 r h1 h2 h3
+    hregs2 r h2 h1 h3
   have hz2' : ∀ X, X ≠ .mm4 → X ≠ .mm5 → X ≠ .mm6 → X ≠ .mm7 → X ≠ .mm8 → X ≠ .mm9 → X ≠ .mm10 →
       d2.zmms.get (AvxReg.xmm X) = d1.zmms.get (AvxReg.xmm X) := fun X h1 h2 h3 h4 h5 h6 h7 ↦ by
     show z.get (AvxReg.xmm X) = d1.zmms.get (AvxReg.xmm X)

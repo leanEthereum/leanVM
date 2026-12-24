@@ -214,7 +214,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
   have A02 : Apart (fb m0) 248 (gotAddr "free") 8 := EqTabSer.apart_of_out (by decide) (by decide) hFnw
     fun j hj hin ↦ hgstk j hj (hpre.fb_scratch hin)
   have A12 : Apart X.it 1 (gotAddr "free") 8 := EqTabSer.apart_of_out (by decide) (by decide)
-    X.it.isLt fun j hj hin ↦ hgit j hj (eq_of_inRange_one hin)
+    (X.it.isLt : NoWrap X.it 1) fun j hj hin ↦ hgit j hj (eq_of_inRange_one hin)
   set env : Env := { Env.ofMachine st.data [(fb m0, 248), (X.it, 1), (gotAddr "free", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + 284)).toBitVec with roRegions := [2] } with henv
   have hfmap : Mapped st.data.dmem (fb m0) 248 := fun i hi ↦ by
@@ -223,7 +223,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     refine Env.wf_of_ro ⟨⟨hfmap, hFnw⟩, ⟨fun i hi ↦ by
       obtain rfl : i = 0 := (by omega)
       show (st.data.dmem.get? (X.it + BitVec.ofNat 64 0)).isSome = true
-      rw [BitVec.add_zero]; exact h.itMapped, X.it.isLt⟩,
+      rw [BitVec.add_zero]; exact h.itMapped, (X.it.isLt : NoWrap X.it 1)⟩,
       ⟨hgw'.1, hgnw⟩, trivial⟩ fun q q' b b' n n' hq hne h1 h2 ↦ ?_
     have hq3 := (List.getElem?_eq_some_iff.mp h1).1
     have hq3' := (List.getElem?_eq_some_iff.mp h2).1

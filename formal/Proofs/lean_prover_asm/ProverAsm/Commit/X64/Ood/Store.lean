@@ -53,8 +53,8 @@ def BlockOk (σ0 : RtState) (buf : BitVec 64) (cap0 : Nat) (m0 : MachineData) (z
 pointer `p`, the point's `Vec` of capacity `zcap` and pointer `zp`, the proof's `Vec` `pv`: the runtime as after
 code that dispatches from the start and may free the proof's old block; the `ProverState` holding the sponge that
 observed the value, its proof in `pv`'s block with room for the value, the old block or one grown from it
-(`Regrown`, `BlockOk`), the rest of its heap as at the start; the challenges in the point's `Vec` (`PointAt`), its
-block handed out since the start. -/
+(`Regrown`, `BlockOk`), none of its bytes one the pool read at the start, the rest of its heap as at the start;
+the challenges in the point's `Vec` (`PointAt`), its block handed out since the start. -/
 def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (sponge : Sponge) (proof : List UInt8) (buf : BitVec 64) (cap0 : Nat) (stack : List K) (m0 : MachineData)
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (p zcap zp : Nat) (pv : VecHdr) (d : MachineData) : Prop :=
@@ -63,8 +63,9 @@ def Room (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitV
       (ProverAsm.Statement.Transcript.observed (zOf sponge m0).2 (valOf sponge stack m0)) proof []
       { heap0 buf cap0 p with proof := pv } ∧
     proof.length + 24 ≤ pv.cap.toNat ∧ Regrown S σ0 σ T sc.lines m0 d (buf, cap0) (pv.ptr, pv.cap.toNat) ∧
-    BlockOk σ0 buf cap0 m0 zcap zp (pv.ptr, pv.cap.toNat) ∧ PointAt m0 (zOf sponge m0).1 zcap zp d ∧
-    Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap)
+    BlockOk (rtL σ0 T sc) buf cap0 m0 zcap zp (pv.ptr, pv.cap.toNat) ∧
+    (∀ q, InRange pv.ptr pv.cap.toNat q → ¬ PoolReads pool wp T cell sc.tbs sc.off m0.dmem q) ∧
+    PointAt m0 (zOf sponge m0).1 zcap zp d ∧ Fresh S σ0 σ m0 d (BitVec.ofNat 64 zp) (24 * zcap)
 
 /-- **The facts at `cR`**, after `do_reserve_and_handle`: `Room`, the value's limbs, the direction flag clear. -/
 def PR (rt : Runtime) (S : Nat) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -195,7 +196,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
     (hok : edgeOk2 σJ cJ cW 1 S' limJ = true) (hcond : fullC.eval (cJ.envAt k g st.data) = false) :
     At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) (gOf σJ (cJ.envAt k g st.data)) st' := by
-  obtain ⟨-, -, hF, hRt, hready, hliveIn, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -,
+  obtain ⟨-, -, hF, hRt, hready, hliveIn, -, -, -, -, -, -, -, -, -, -, hlive0, -, -, -, -, -, -, -, -,
     ⟨hreg, -⟩, -, -, hsp, -, -⟩ := id h
   obtain ⟨_, hMid0, -, -, -, hlimbs, hdf⟩ := hA.p
   obtain ⟨_, _, p0, _, _, -, -, hps0, -⟩ := id hMid0
@@ -248,7 +249,7 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
   have hslotN : (buf + BitVec.ofNat 64 proof.length).toNat = buf.toNat + proof.length :=
     toNat_add_ofNat _ _ (by unfold NoWrap at hnwB; omega)
   have hapS : Apart (buf + BitVec.ofNat 64 proof.length) 24 (Fragment.fragBase m0) 2896 :=
-    ProverAsm.Transcript.X64Tier.Apart.sub hapB (by omega) (by omega)
+    ProverAsm.Commit.X64.Apart.sub hapB (by omega) (by omega)
   have h27 : gOf σJ (cJ.envAt k g st.data) 27 = buf + BitVec.ofNat 64 proof.length := by
     show BinOp.apply .add .W64 ((cJ.envAt k g st.data).load 0 1216 8) ((cJ.envAt k g st.data).load 0 1224 8) = _
     rw [hptr, hlen]
@@ -296,7 +297,11 @@ theorem room_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
     (fun a h => .inl (covered_all (fun _ _ => rfl)
       (by decide +kernel : (cJ.dirty ++ limJ).all (covered σJ [] cJ cW) = true) (h.resolve_right id)))
     ⟨σ, lines, p, zcap, zp, ⟨BitVec.ofNat 64 cap0, buf⟩, ⟨hD.freed_mono fun _ h => absurd h List.not_mem_nil, hps,
-      by rw [hcapN]; exact hroom, ⟨.inl (by rw [hcapN]), fun hne => absurd (by rw [hcapN]) hne⟩, ?_, hz, hfr⟩, h24, h27,
+      by rw [hcapN]; exact hroom, ⟨.inl (by rw [hcapN]), fun hne => absurd (by rw [hcapN]) hne⟩, ?_,
+      fun q hq hr => (Fragment.poolReads_off hF h.2.2.2.1.1 hready hsp hr).2.2
+        ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+          (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)))))),
+          by rwa [hcapN] at hq⟩, hz, hfr⟩, h24, h27,
       ?_, ?_, hlimbs, hm.df.trans hdf⟩
   · simp only [cW, List.mem_singleton] at hq
     subst hq

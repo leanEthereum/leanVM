@@ -77,9 +77,7 @@ def MleEvalParPre (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cel
     Regions σ m S (rs ++ ro) ∧ ScratchPre T sc (rs ++ ro) ∧ PanicFree S (rs ++ ro ++ sc.regions T) m ∧
     SharedApart σ S pool wp T cell sc (rs ++ ro) m ∧ (∀ r ∈ sc.regions T, OffStack m S r.1 r.2) ∧
     Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 ∧
-    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧
-    Mapped m.dmem (addrOf workerIdTlsIndexLabel) 16 ∧ NoWrap (addrOf workerIdTlsIndexLabel) 16 ∧
-    WordAt m.dmem (addrOf workerIdTlsIndexLabel + 8#64) 8 0
+    WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 ∧ TlsIndexAt m.dmem (addrOf workerIdTlsIndexLabel)
 
 /-- `mle_eval_par`'s return: the table's multilinear at the point (`mleValue`) at the result; `IN_TASK` clear
 again; memory changed only in the result, `IN_TASK` and what code that dispatches may write; the pool ready for

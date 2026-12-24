@@ -38,7 +38,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Field.MultilinearFillEqT
 open ProverX64V3Clmul.Pool (slice)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll)
 open ProverX64V3Clmul.Runtime (keepsOff wroteAt)
-open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel inTaskDtpoffLabel inTaskTlsIndexLabel)
+open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel inTaskTlsIndexLabel inTaskDtpoffLabel)
 
 @[expose] public section
 

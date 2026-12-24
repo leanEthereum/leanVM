@@ -121,7 +121,7 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
       (frame_buf hrt (by omega) hk0 hrsp (by omega) hlenS (by omega))
       (frame_apart hrt hS hlenS (by omega) (aRs_off h hPmem).1)
       (frame_apart hrt hS hlenS (by omega) (aRs_off h (r := (reg m0 .rdx, 8 * xs.length)) List.mem_cons_self).1)
-      (fun t ht => frame_apart hrt hS hlenS (by omega) (apre_tables h t (hBT t ht)).2.1.2)
+      (fun t ht => frame_apart hrt hS hlenS (by omega) (apre_tables h t (hBT t ht)).2.2)
       (fun l hl => by
         obtain ⟨-, hnw, hap, -⟩ := (apre_got h).1.1 l hl
         exact apart_symm (frame_apart hrt hS hlenS (by omega) ⟨hnw, hap⟩))

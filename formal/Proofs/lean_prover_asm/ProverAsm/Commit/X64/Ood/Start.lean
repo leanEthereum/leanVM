@@ -103,7 +103,7 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
     match r, hr with
     | 0, hr =>
       cases hr
-      exact hOut _ hO ⟨_, List.mem_singleton_self _, Keep.inRange_add _ hi (by omega)⟩
+      exact hOut _ hO ⟨_, List.mem_singleton_self _, ProverAsm.Runtime.inRange_add hi⟩
 
 end
 

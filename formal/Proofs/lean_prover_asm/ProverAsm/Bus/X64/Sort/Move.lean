@@ -21,6 +21,10 @@ open ProverAsm.Statement.Commit ProverAsm.Contract.Sort
 def Moves {α : Type} (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) : Prop :=
   ∀ d d' a a' x, At d a x → (∀ i < sz, d'.get? (a' + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) → At d' a' x
 
+/-- What moves stays in place. -/
+theorem Moves.local {α : Type} {At : DataMem → BitVec 64 → α → Prop} {sz : Nat} (h : Moves At sz) : Local At sz :=
+  fun d d' a x hx he => h d d' a a x hx he
+
 theorem usizeAt_moves : Moves UsizeAt 8 := fun _ _ _ _ _ h he =>
   ⟨h.1, fun i hi => by
     have hl : i < 8 := by

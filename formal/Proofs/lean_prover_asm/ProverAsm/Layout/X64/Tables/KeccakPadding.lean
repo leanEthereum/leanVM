@@ -436,9 +436,10 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
   refine stageA hp hst (by omega) hom hnw hap hgot fun st hA ↦ ?_
   have hpre1 : RtPre rt Sc σ st.data :=
     RtPre.of_push (j := 512) (RtPre.mono hrt (by omega)) hA.rsp hA.kept hA.same
-  refine Eventually.bind (Spec.apply (hcal σ) hA.pc ⟨hpre1, hA.df.trans hdf⟩) fun st2 ⟨hpc2, hrsp2, hcp, hdf2⟩ ↦ ?_
-  obtain ⟨σ', ⟨hrtp, halloc⟩, hzero⟩ := id hcp
   have hN : (reg st.data .rdi).toNat * (reg st.data .rsi).toNat = 1096 := by rw [hA.rdi, hA.rsi]; rfl
+  refine Eventually.bind (Spec.apply (hcal σ) hA.pc ⟨hpre1, by rw [hN]; decide, hA.df.trans hdf⟩)
+    fun st2 ⟨hpc2, hrsp2, hcp, hdf2⟩ ↦ ?_
+  obtain ⟨σ', ⟨hrtp, halloc⟩, hzero⟩ := id hcp
   rw [hN] at halloc hzero
   have hsv2 := hrtp.1
   -- A byte of `m` that is mapped and none of the runtime's, off `calloc`'s scratch stack, keeps its value there.
@@ -482,7 +483,7 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
       NoWrap (Kraken.label! t.1).toBitVec t.2.length ∧ Apart F 520 (Kraken.label! t.1).toBitVec t.2.length ∧
       Apart p 1096 (Kraken.label! t.1).toBitVec t.2.length := by
     intro t ht
-    obtain ⟨hb, ⟨hmap, hnwt, hapt⟩, -⟩ := htab t ht
+    obtain ⟨⟨hb, -⟩, hmap, hnwt, hapt⟩ := htab t ht
     have hno : ∀ i < t.2.length, ¬ σ.own ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) :=
       hnown _ (List.mem_map_of_mem (hsub t ht))
     unfold NoWrap at hnwt
@@ -502,7 +503,7 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
   refine stageC hp hB.pc (F := F) (p := p) ((hB.rsp).trans (by rw [hrsp2, hA.rsp]))
     (hB.regs .rax (by simp)) (fun i hi ↦ by rw [hB2]; exact hmapF2 i hi) (by unfold NoWrap; omega)
     (fun i hi ↦ by rw [hB2]; exact hand.1 i hi) hnwP hFP htab3
-    (fun t ht ↦ by have := (htab t (by simp only [padTabs, List.mem_append]; exact .inl ht)).2.2
+    (fun t ht ↦ by have := (htab t (by simp only [padTabs, List.mem_append]; exact .inl ht)).1.2
                    rwa [keccakPadding_align t ht] at this) hzero3 fun st4 hC ↦ ?_
   -- The stores' start: the frame's bytes outside the loop's writes are as at `calloc`'s call.
   have hC3 : ∀ q, InRange F 520 q → ¬ InRange (F + 8#64) 488 q → st4.data.dmem.get? q = st3.data.dmem.get? q :=

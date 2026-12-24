@@ -416,7 +416,7 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
       exact h.blkB.fresh t ht'
   refine ⟨hpc'.trans ?_, by rw [hrsp', hrsp], σf, P, T, ⟨⟨fun r hr => (hsv r hr).trans (hregs r hr),
     kept_trans ht.kept hk⟩, hinv, hlive, ?_, fun q hq => (hng q hq).elim .inl (fun h' => .inr (.inl h')), hgot⟩,
-    hng, hdf', ?_, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_⟩
+    hng, hdf', ?_, ?_, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_⟩
   · simp only [retOf, hrsp, loadInt_congr fun i hi => ret_kept c ht hi]
   · intro q hq
     have hmq : (m0.dmem.get? q).isSome := by
@@ -434,6 +434,17 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
       rw [hlf]
       exact (List.mem_erase_of_ne (a := b) (b := (B, 8 * dim)) fun he => h.blkB.not_live0 c (by rw [← he]; exact hb)).2
         (ht.keeps b hb)
+  · -- the blocks live at the return and not at the entry: the tables' and the evaluations' (`free` took the basis's)
+    intro b hb hb0
+    have hf' : σf.live = (T, 6144 * dim) :: (P, 8 * nOf dim) :: σ0.live := by
+      rw [hlf, h.live, List.erase_cons_tail (by simpa using hTne), List.erase_cons_tail (by simpa using hPne),
+        List.erase_cons_head]
+    rw [hf'] at hb
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact hfresh h.blkT hTf
+    rcases List.mem_cons.mp hb with rfl | hb
+    · exact hfresh h.blkP hPf
+    · exact absurd hb hb0
   · rw [length_nttEvals' dim hd]
     refine ⟨nOf dim, usizeAt_of_W (by omega) (by simpa using ko 0 (by omega) _ w0),
       usizeAt_of_W P.isLt (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact ko 8 (by omega) _ w8),

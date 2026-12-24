@@ -426,11 +426,11 @@ def FlushPre [Kraken.Labels] (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
     ProverAsm.Statement.TablesAt m S flushTables ∧ ProverAsm.Statement.ApartTables (reg m .rdi) 480 flushTables
 
 /-- `flush`'s return: the message is the model's `Message.flush`; memory changed only in its sums and totals and
-the stack. -/
+the stack; the direction flag kept. -/
 def FlushPost (S : Nat) (eq : ProverAsm.Model.Gkr.SplitEq)
     (msg : ProverAsm.Model.Gkr.Vertical.Message) (m m' : MachineData) : Prop :=
   MessageAt m'.dmem (reg m .rdi) (ProverAsm.Model.Gkr.Vertical.Message.flush eq msg) ∧
-    SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 480 p ∨ scratch m S p) ∧ Saved m m'
+    SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 480 p ∨ scratch m S p) ∧ Saved m m' ∧ m'.df = m.df
 
 /-- **`flush`'s contract**. -/
 def FlushSpec [Host] (S : Nat) : Prop :=

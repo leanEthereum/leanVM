@@ -14,8 +14,8 @@ call share their arguments:
 - `RtK.walk`: a walk that writes only frame bytes keeps the runtime along the fragment;
 - `FragSame`, `fragSame_cut`, `fragSame_leaf`: the fragment's memory differs from the start's only in the
   frame's slots it writes, what code that dispatches may write and what was not data memory;
-- `rodata_same`, `tablesAt_leaf`: the tables and the round constants keep their bytes, so a callee finds its
-  tables (`TablesAt`) at a call;
+- `rodata_same`, `tablesAt_leaf`: the message, the tables, the vtables and the round constants keep their bytes,
+  so a callee finds its tables (`TablesAt`) at a call;
 - `regions_slot`: a frame slot and some of the start's read-only regions are a callee's `Regions`;
 - `call_eff`: a call into the runtime entered at the frame's base, whose gift lies in the callee's ranges of the
   frame, is a `CallEff` (`CallEff.of_rtpost_in`) with the fragment's outer memory `OutK`.
@@ -87,41 +87,34 @@ theorem fragSame_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   ((fragSame_cut h hA hrs hd).trans (hm.sameOutside_within hA.wf hw)).mono fun _ ha =>
     ha.elim id fun ha => .inl (slotW_of_inLim h.2.2.1.1 h.2.2.1.2.1 (Fragment.region0 hA hrs st.data) hl ha)
 
-/-- **The tables and the round constants keep their bytes** along the fragment. -/
+/-- **The message, the tables, the vtables and the round constants keep their bytes** along the fragment. -/
 theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d) {r : BitVec 64 × Nat}
-    (hr : r ∈ ProverAsm.Statement.tableRegions commitTables ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
-    (hmap : Mapped m0.dmem r.1 r.2) {i : Nat} (hi : i < r.2) :
+    (hr : r = (proveCommitLoc.msg m0, 8 * msg.length) ∨ r ∈ roK) {i : Nat} (hi : i < r.2)
+    (hm : (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isSome) :
     d.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i) := by
   have hstk : StackOk m0 S := h.2.2.2.1.1
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -, hro⟩ := id h
+  obtain ⟨-, -, hF, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, hsp, -⟩ := id h
   have hrs : r ∈ (proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
-    refine List.mem_cons_of_mem _ (List.mem_append.mpr ?_)
-    rcases List.mem_append.mp hr with h | h
-    · exact .inl (List.mem_append_right _ h)
-    · exact .inr h
+      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] := by
+    rcases hr with rfl | hr
+    · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self))
+    · exact roK_rs hr
   obtain ⟨⟨hnw, hap⟩, hno, -⟩ := hreg r hrs
-  have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := Runtime.inRange_add hi
-  have hro' := hro r (by
-    rcases List.mem_append.mp hr with h | h
-    · exact List.mem_append_left _ h
-    · rw [List.mem_singleton] at h
-      subst h
-      simp) i hi
+  have hin : InRange r.1 r.2 (r.1 + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add (a := r.1) hi
   have hrsI : InRegions ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
+      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
       proveCommitLoc.frame m0) (r.1 + BitVec.ofNat 64 i) := ⟨r, List.mem_append_left _ hrs, hin⟩
   have unm : ¬ (m0.dmem.get? (r.1 + BitVec.ofNat 64 i)).isNone := fun hw => by
-    have := hmap i hi
-    rw [Option.isNone_iff_eq_none.mp hw] at this
-    cases this
+    rw [Option.isNone_iff_eq_none.mp hw] at hm
+    cases hm
   refine hf _ fun hw => ?_
   rcases hw with hw | hw | hw
-  · exact slotW_not h hS (.inr hr) hin hw
+  · exact slotW_not h hS hr hin hw
   · rcases hw with hw | hw | hw | hw | hw
     · -- the stack below RSP is apart from the region
       have hsub := Fragment.sub_toNat hstk.1
@@ -133,9 +126,10 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       unfold Apart at hap
       rw [hsub] at hap
       omega
-    · exact hro'.1 hw
+    · exact hno i hi hw
     · exact unm hw
-    · exact hro'.2 hw
+    · exact (hF.reads (.inl hw)).2.2.2
+        ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hrs)), hin⟩
     · rcases hw with ⟨j, hj, hw⟩ | hw | hw
       · refine hsp _ ?_ hrsI
         rcases hw with hw | hw
@@ -143,7 +137,7 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
             List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj, List.mem_cons_self⟩, hw⟩
         · exact ⟨lineBlock (sc.lines j), List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
             List.mem_cons_of_mem _ List.mem_cons_self⟩, hw⟩
-      · exact hro'.1 hw
+      · exact hno i hi hw
       · exact unm hw
   · exact unm hw
 
@@ -155,12 +149,11 @@ theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
     ProverAsm.Statement.TablesAt d Sr ts := by
   have hS8 : 8 ≤ S := by omega
   intro t ht
-  obtain ⟨hb, ⟨hmap, hnw, hap⟩, hal⟩ := h.2.2.2.2.2.2.1 t (hts t ht)
-  have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ ProverAsm.Statement.tableRegions commitTables ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] :=
-    List.mem_append_left _ (List.mem_map_of_mem (hts t ht))
-  refine ⟨fun i hi => ?_, ⟨fun i hi => hk _ (hmap i hi), hnw, ?_⟩, hal⟩
-  · rw [rodata_same h hS8 hf hr hmap hi]
+  obtain ⟨⟨hb, hal⟩, hmap, hnw, hap⟩ := h.2.2.2.2.2.2.1 t (hts t ht)
+  have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ roK :=
+    List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem (hts t ht)))
+  refine ⟨⟨fun i hi => ?_, hal⟩, fun i hi => hk _ (hmap i hi), hnw, ?_⟩
+  · rw [rodata_same h hS8 hf (.inr hr) hi (hmap i hi)]
     exact hb i hi
   · exact (OffStack.callee h.2.2.2.1.1 hSr hd ⟨hnw, hap⟩).2
 
@@ -172,8 +165,7 @@ theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
     {σ : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {d : MachineData}
     (hd : rspOf d = Fragment.fragBase m0) {o n : Nat} (hfr : (frameAt m0 o, n) ∈ proveCommitLoc.frame m0)
     (hn : 0 < n) (hon : o + n ≤ 2888) {rs : List (BitVec 64 × Nat)}
-    (hrs : rs.Sublist (ProverAsm.Statement.tableRegions commitTables ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]))
+    (hrs : rs.Sublist roK)
     (hmap : ∀ r ∈ rs, Mapped m0.dmem r.1 r.2) (hpos : ∀ r ∈ rs, 0 < r.2) :
     Regions σ d Sr ((frameAt m0 o, n) :: rs) := by
   have hF := h.2.2.1
@@ -182,8 +174,9 @@ theorem regions_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, -, hap, -⟩ := id h
   have hsub : rs.Sublist ((proveCommitLoc.msg m0, 8 * msg.length) :: proveCommitLoc.results m0 ++
       ProverAsm.Statement.tableRegions commitTables ++
-        [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) := by
-    rw [List.append_assoc]
+      ProverAsm.Statement.vtableRegions (ProverAsm.Statement.dispatchVtables (commitVtables ++ transformVtables)) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) := by
+    simp only [roK, List.append_assoc] at hrs ⊢
     exact hrs.trans (List.sublist_append_right _ _)
   have hslot : ∀ x, InRange (frameAt m0 o) n x → Fragment.InFrag m0 2888 x := fun x hx => hF.inFrag_slot hon hx
   have hoff := hF.offStack hstk hSr hd hn hon
@@ -249,15 +242,37 @@ theorem keepF_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsF) (hl : A
 /-- **A walk that writes only frame bytes keeps the runtime along the fragment.** -/
 theorem RtK.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8)) {σ : RtState}
-    (hrt : RtK rt σ0 T sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
+    (hrt : RtK rt σ0 T pool wp cell sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
-    (hw : writesWithin S' lim = true) : RtK rt σ0 T sc m0 σ st1.data := by
+    (hsl : InSlots lim = true) (hw : writesWithin S' lim = true) : RtK rt σ0 T pool wp cell sc m0 σ st1.data := by
   have hF := h.2.2.1
-  refine hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) fun a ha => ?_
+  refine hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) (fun a ha => ?_) fun a ha _ =>
+    not_poolReads h (by omega) hrt (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 (Fragment.region0 hA hrs st.data) hsl ha)))
   have hf := Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) hF.noWrap hlim ha
   exact ⟨hF.not_own h.2.2.2.1.1 hS (X := fun _ => False) (fun _ h => h.elim)
       (fun a h => (hrt.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) hf,
     fun l hl i hi he => hF.gotApart l hl i hi (he ▸ hf)⟩
+
+omit [Host] in
+/-- A byte of a frame slot `(o, n)` of `slotsW` is one the fragment may write. -/
+theorem slotW_frame {o n : Nat} (hs : (o, n) ∈ slotsW) {a : BitVec 64} (ha : InRange (frameAt m0 o) n a) :
+    SlotW m0 a :=
+  .inr ⟨(frameAt m0 o, n), by rw [slots_eq]; exact List.mem_map.mpr ⟨(o, n), hs, rfl⟩, ha⟩
+
+/-- **A runtime call's writes miss the bytes the pool reads**: its `RtPost` footprint, entered at the frame's
+base with `Sr + 8 ≤ S` bytes, its gift `G` in frame slots the fragment writes. -/
+theorem call_notPool (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
+    {σ : RtState} {d1 : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d1)
+    (hrsp : rspOf d1 = Fragment.fragBase m0) {G : BitVec 64 → Prop} (hG : ∀ a, G a → SlotW m0 a) :
+    ∀ a, (σ.own a ∨ scratch d1 Sr a ∨ G a ∨ (d1.dmem.get? a).isNone) → (d1.dmem.get? a).isSome →
+      ¬ PoolReads pool wp T cell sc.tbs sc.off d1.dmem a := by
+  intro a ha hm
+  rcases ha with ho | hs | hg | hu
+  · exact not_poolReads h (by omega) hrt (.inl ho)
+  · exact not_poolReads h (by omega) hrt (.inr (.inl (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp hs).1))
+  · exact not_poolReads h (by omega) hrt (.inr (.inr (hG a hg)))
+  · rw [Option.isNone_iff_eq_none.mp hu] at hm
+    cases hm
 
 /-- **A call into the runtime from the fragment** entered at the frame's base with `Sr + 8 ≤ S` bytes, the
 runtime at `σ` owning only what the start's owned or what was not data memory then, its gift `G` in the callee's

@@ -79,7 +79,10 @@ theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
     have hdf1 : st1.data.df = false := hm.df.trans hA.p.2
     have hrdi : st1.data.regs.get64 .rdi = bytesS.eval (entry.envAt k g st.data) := hm.regs .rdi bytesS (by decide +kernel)
     have hspec : Spec (Kraken.Labels.label! "malloc") _ _ := hmal σ0
-    have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hdf1⟩ : RtPre rt Srt σ0 st1.data ∧ st1.data.df = false)
+    have hn0 : 0 < (reg st1.data .rdi).toNat := by
+      rw [show reg st1.data .rdi = _ from hrdi, hbytes]; omega
+    have hPc := (⟨rtPre_call hpre hS hrsp hk hrtf1, hn0, hdf1⟩ :
+      RtPre rt Srt σ0 st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧ st1.data.df = false)
     have hcall := At2.call (B := cA) (σ := σA) (res := [(.rax, 25)]) (resM := []) (p := 6)
       (lim := [(0, 0, 608)]) (clim := []) (cp := []) (H' := Hp Srt σ0 m0) (P' := fact rt σ0 m0 nl rw dw lw 1)
       (Rc := fun a => σ0.own a ∨ scratch st1.data Srt a ∨ (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone)
@@ -105,10 +108,10 @@ theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
           by show (cutS.eval _).toNat = _; rw [cutS_eval hN, hnl],
           by show (lenS.eval _).toNat = _; rw [hlen]⟩
       rcases hal.2 with ⟨h0, hlive⟩ | ⟨hne, hH, halign, hlive⟩
-      · exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_eq hlive)), .inl h0⟩
+      · exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive)), .inl h0⟩
       · rw [hn] at hH halign hlive
         have hblk := blk_alloc hrtf1 hk hH (by omega) hlive
-        exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_cons hlive)),
+        exact ⟨σ', hcm σ' (rtF_post hrtf1 hk hal.1 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk)),
           .inr ⟨hne, halign 4 (by decide) (by omega), hblk⟩⟩
     · have := W_big
       simp only [μ, phase]

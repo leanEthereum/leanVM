@@ -105,7 +105,7 @@ theorem task_spec (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
       ⟨fun i hi ↦ by
         obtain rfl : i = 0 := (by omega)
         show (d.get? (X.it + BitVec.ofNat 64 0)).isSome = true
-        rw [BitVec.add_zero]; exact hitM, X.it.isLt⟩, trivial⟩ fun q q' b b' n n' hq hne h1 h2 ↦ ?_
+        rw [BitVec.add_zero]; exact hitM, (X.it.isLt : NoWrap X.it 1)⟩, trivial⟩ fun q q' b b' n n' hq hne h1 h2 ↦ ?_
     have hq3 := (List.getElem?_eq_some_iff.mp h1).1
     have hq3' := (List.getElem?_eq_some_iff.mp h2).1
     simp only [env, Env.ofMachine, List.length_cons, List.length_nil] at hq3 hq3'

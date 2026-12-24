@@ -125,7 +125,7 @@ theorem cM_step (hp : Placed code k)
   · -- four scalars waiting: `duplex`, its challenge at `480`
     obtain ⟨hm, hc, hpc⟩ := hlf
     obtain ⟨hMid, hlimbs, hdf⟩ := hA.p
-    obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, hapF, -, -,
+    obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, hapF, -, -,
       -⟩ := id h
     have hstk : StackOk m0 S := hRt.1
     have h8 := hF.1
@@ -196,13 +196,13 @@ theorem cM_step (hp : Placed code k)
     have hoff0 := regionsOff_start h hS8
     -- the arguments' regions and the callee's stack
     have hDSv : ProverAsm.Statement.TranscriptTier.duplexStack = 296 := rfl
-    have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length := by
+    have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
       rw [argRegions_eq]
       exact List.mem_cons_of_mem _ (by simp)
     have hrcOff := (hreg _ hrcM).1
     have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := by
       have hpw' : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
-          ((proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 stack.length) := hpw
+          ((proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) := hpw
       exact (List.pairwise_cons.mp hpw').1 _ (by simp)
     have h480rc : Apart (frameAt m0 480) 24 rcR.1 rcR.2 :=
       Fragment.apart_of_disjoint (show 0 < 24 by decide) (show 0 < 192 by decide)
@@ -220,7 +220,7 @@ theorem cM_step (hp : Placed code k)
     rw [Fragment.sub_toNat hS] at hrcA
     simp only [ProverAsm.Statement.TranscriptTier.rcSize] at hrcN hrcA hpsrc h480rc
     have hpre : ProverAsm.Statement.TranscriptTier.DuplexPre (zOf sponge m0).2 s.data := by
-      refine ⟨hm.df.trans hdf, (Fragment.callee_rtPre hRt hDS hrsp hkS hrt1.1 hrt1.2.1 hrt1.2.2.1 hrt1.2.2.2.1).1,
+      refine ⟨hm.df.trans hdf, (callee_rtPreL h hDS hrsp hkS hrt1).1,
         hrc1, by rw [hrsi]; exact hps1.1, ?_, ?_⟩
       · rw [hrdi]
         intro i hi

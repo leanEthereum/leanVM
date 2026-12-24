@@ -324,7 +324,10 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
     · intro l hl i hi hin
       have := hscr1 _ hin
       exact hgoff l hl i hi (hstk _ (by omega) (by omega)).2
-  refine call_leaf hpc1 (hmal σ) hpre1 fun st2 hpc2 hrsp2 ⟨⟨σ', hal⟩, hdf2⟩ ↦ ?_
+  have hpos1 : 0 < (reg m1 .rdi).toNat := by
+    rw [hrdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    exact Nat.mul_pos (by decide) (Nat.two_pow_pos _)
+  refine call_leaf hpc1 (hmal σ) ⟨hpre1.1, hpos1, hpre1.2⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hal⟩, hdf2⟩ ↦ ?_
   -- Back from `malloc` in `m2`.
   set m2 := st2.data with hm2def
   obtain ⟨⟨hsv12, k12⟩, -, -, s12, -, -⟩ := hal.1
