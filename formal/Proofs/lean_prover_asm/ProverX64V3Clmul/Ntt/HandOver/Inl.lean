@@ -33,13 +33,15 @@ open ProverX64V3Clmul.Ntt.AdditiveNttF64Transform (code)
 @[expose] public section
 
 /-- **The hand-over's dispatch's facts** (`DispPost`'s `Val`) of a run of its `n` tasks from `m` to
-`m'`: memory on the job's bytes (`Jc`) the tasks' effects in order up to the sink's `Same`; the job's
+`m'`: memory on the job's bytes (`Jc`), the heap's blocks at `m` and the blocks new and kept (`NewLive`, whose
+contents are the tasks') the tasks' effects in order up to the sink's `Same`; the job's
 heap in place with the runtime at `σ'` and the workers' scratches holding `lines'`, gaining only
 blocks not live in `σ` or old lines given up (`HeapOld`, `JobSpecInLive`'s), each block newly live in the
 heap or a line and the heap dropping none (`LiveInHeap`, as a claim of `HandOverSpec`). -/
 def hoVal [Kraken.Labels] (a : HoArgs) (n : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
-  (∃ d, a.j.Same d (loopEff a.body ⟨0, n, 0⟩ m.dmem) ∧ ∀ q, a.Jc q → m'.dmem.get? q = d.get? q) ∧
+  (∃ d, a.j.Same d (loopEff a.body ⟨0, n, 0⟩ m.dmem) ∧
+    ∀ q, a.Jc q ∨ HeapAt a.H m.dmem q ∨ NewLive σ σ' a.T lines lines' q → m'.dmem.get? q = d.get? q) ∧
     JobHeap σ' a.T a.tbs a.off lines' a.H m'.dmem ∧ HeapOld a.H σ a.T lines lines' m m' ∧
     LiveInHeap a.T a.H σ lines σ' lines' m m'
 
@@ -543,7 +545,31 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
           exact hstat hi.keep hT hq
     have hval : hoVal a n σc lines σ' lines s1.data s2.data := by
       refine ⟨⟨dd, hdd, fun q hq ↦ hso q fun h' ↦ ?_⟩, ?_⟩
-      · rcases h' with h' | ⟨hrm, -⟩
+      · rcases hq with hq | ⟨b, hb, hin⟩ | hN
+        rotate_left
+        · -- a byte of the heap's blocks at the call: off the stack, none the runtime could change
+          rcases h' with h' | ⟨hrm, -⟩
+          · exact (hok.stkSafe q h').2.2.2.1 b hb hin
+          · obtain ⟨hlive, hoff⟩ := hok.heap b hb
+            rcases hrm with h1 | h1 | ⟨i, hi', h1⟩
+            · exact (hoff q hin).1 h1
+            · have hmap := (hok.rtAt.2.1.2.2 b hlive).1 _ hin
+              rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hmap
+              exact not_isNone_of_isSome hmap h1
+            · exact (hoff q hin).2.2 i hi' (.inr h1)
+        · -- a byte of a block new and kept: memory the runtime could change, off the stack
+          have hN' : NewLive x.σ0 σ' x.T x.lines x.lines q := by rw [hj.T] at hN; exact hN
+          rcases h' with h' | ⟨-, h'⟩
+          · obtain ⟨-, hown, hmap, -, hline⟩ := hok.stkSafe q h'
+            obtain ⟨b, hb, hnew, -, hin⟩ := hN'
+            rcases hnew with hn | ⟨i, hi', rfl⟩
+            · rcases hst.2.2.2.2.2 b hb hn q hin with h1 | h1 | ⟨i, hi', h1⟩
+              · exact hown h1
+              · exact not_isNone_of_isSome hmap h1
+              · exact hline i hi' h1
+            · exact hline i hi' hin
+          · exact h' hN'
+        rcases h' with h' | ⟨hrm, -⟩
         · rcases hq with hr | hJ
           · exact hok.stkRs q h' hr
           · exact (hok.stkSafe q h').1 hJ

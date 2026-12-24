@@ -30,15 +30,39 @@ variable [Kraken.Labels]
 /-- **What a linearizable job's dispatch did, for its site** (`DispPost`'s `Val`), from `m` (the runtime at `σ`, the
 scratches at `lines`) to `m'` (at `σ'`, `lines'`): on the output's bytes `Bf` but the job's thread-local memory
 `Free` and the memory the runtime could change at `m`, memory is the claims of a tiling of the `n` tasks among `T`
-workers in some order, up to `Same`; the job's heap `H` in place; each block new and kept in the heap or a scratch
+workers in some order, up to `Same`, and so on the blocks new and kept (`NewLive`) but `Free` and the pool's counter
+(their contents are the claims'); the job's heap `H` in place; each block new and kept in the heap or a scratch
 line (`NewLiveIn` with the heap). -/
 def JobValLin (T n : Nat) (eff : Claim → DataMem → DataMem) (Same : DataMem → DataMem → Prop)
     (Bf Free : BitVec 64 → Prop) (tbs : Nat → BitVec 64) (off : Nat) (H : DataMem → List (BitVec 64 × Nat))
     (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∃ cs π d, Tiles T 0 n cs ∧ π.Perm cs ∧ Same d (runClaims eff π m.dmem) ∧
-    ∀ q, Bf q → ¬ Free q → ¬ RtMem σ T lines m.dmem q → m'.dmem.get? q = d.get? q) ∧
+    (∀ q, Bf q → ¬ Free q → ¬ RtMem σ T lines m.dmem q → m'.dmem.get? q = d.get? q) ∧
+    ∀ q, NewLive σ σ' T lines lines' q → ¬ Free q →
+      ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q → m'.dmem.get? q = d.get? q) ∧
   JobHeap σ' T tbs off lines' H m'.dmem ∧ NewLiveIn σ σ' T lines lines' (H m'.dmem)
+
+/-- A byte of a block new and kept after a runtime step was memory the runtime could change. -/
+theorem RtStep.newLive_rtMem {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {σ σ' : RtState}
+    {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} (hst : RtStep rt T tbs off σ lines σ' lines' m m')
+    {q : BitVec 64} (h : NewLive σ σ' T lines lines' q) : RtMem σ T lines m.dmem q := by
+  obtain ⟨b, hb, hnew, -, hin⟩ := h
+  rcases hnew with hn | ⟨i, hi, rfl⟩
+  · exact hst.2.2.2.2.2 b hb hn q hin
+  · exact .inr (.inr ⟨i, hi, hin⟩)
+
+/-- A byte of the call's stack and return address off the runtime's state is none the runtime could change. -/
+theorem not_rtMem_stk {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {lines : Nat → BitVec 64 × Nat} {m : MachineData} {S : Nat} {q : BitVec 64} (hsk : StackOk m S)
+    (hoff : OffRt σ T tbs off lines q) (hq : scratchRet m S q) : ¬ RtMem σ T lines m.dmem q := by
+  have hmap : (m.dmem.get? q).isSome := by
+    have := hsk.2.2 _ hq
+    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+  rintro (h | h | ⟨i, hi, h⟩)
+  · exact hoff.1 h
+  · exact not_isNone_of_isSome hmap h
+  · exact hoff.2.2 i hi (.inr h)
 
 /-- **`drain`'s precondition beyond `DrainPre`** for a linearizable job, with `Sd` bytes of stack for the claims,
 the runtime at `σ` and the scratches at `lines`: the pool's linearizable contract's on the job (from its counter at
@@ -105,7 +129,7 @@ theorem kit_drain_lin {Sd : Nat} {L : DataMem → List (BitVec 64 × Nat)} {O : 
     fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, ⟨cs, π, d, σ', lines', ht, hp, hs, hso, hst, hjh, hnl, -⟩, hsv, hdf⟩
   refine ⟨hpc, hsp, hsv, hdf, σ', lines', hst, fun q hq ↦ ?_,
-    ⟨cs, π, d, ht, hp, hs, fun q hb hF hR ↦ hso q ?_⟩, hjh, hnl⟩
+    ⟨cs, π, d, ht, hp, hs, fun q hb hF hR ↦ hso q ?_, fun q hN hF hc ↦ hso q ?_⟩, hjh, hnl⟩
   · obtain ⟨hW, hF, hB, hP'⟩ := hBf q (fun h ↦ hq (.inr (.inr (.inl h)))) (fun h ↦ hq (.inr (.inr (.inr (.inl h)))))
       fun i hi h ↦ hq (.inr (.inr (.inr (.inr (.inr ⟨i, hi, h⟩)))))
     rw [hso q fun h ↦ ?_, hu.agree _ _ hs q (hB _) (hB _) hP']
@@ -122,6 +146,12 @@ theorem kit_drain_lin {Sd : Nat} {L : DataMem → List (BitVec 64 × Nat)} {O : 
     · exact hcnt q h hb
     · exact hF h
     · exact hR h.1
+  · rintro (h | h | h | h)
+    · have h' : scratchRet m (Sd + drainFrame) q := by unfold scratch scratchRet InRange at *; omega
+      exact not_rtMem_stk hpre.1 (hoff q (.inr h')) h' (RtStep.newLive_rtMem hst hN)
+    · exact hc h
+    · exact hF h
+    · exact h.2 hN
 
 /-- **The trampoline's contract for a linearizable job's site**, from the job's (`JobSpecInLive` at
 `LiveInHeap`), with `Si` bytes of stack: called on the claim of the `n > 0` tasks, for claims that write, outside
@@ -145,7 +175,7 @@ theorem kit_tramp_lin {Si : Nat}
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf', -⟩, hst, hjh, -, hnl, -⟩
   refine ⟨hpc, hsp, hsv, hdf', σ', lines', hst, fun q hq ↦ ?_,
     ⟨[⟨0, job.tasks, w0⟩], [⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩,
-      List.Perm.refl _, hs, fun q hb _ hR ↦ hso q ?_⟩, hjh, hnl⟩
+      List.Perm.refl _, hs, fun q hb _ hR ↦ hso q ?_, fun q hN _ _ ↦ hso q ?_⟩, hjh, hnl⟩
   · obtain ⟨hW, hB, hP⟩ := hBf q fun h ↦ hq (.inr (.inr (.inl h)))
     rw [hso q ?_, hu.agree _ _ hs q (hB _) (hB _) hP]
     · exact hw _ _ q (hW _)
@@ -155,6 +185,10 @@ theorem kit_tramp_lin {Si : Nat}
   · rintro (h | ⟨h, -⟩)
     · exact hstk q h hb
     · exact hR h
+  · rintro (h | ⟨-, h⟩)
+    · have h' : scratchRet m Si q := by unfold scratch scratchRet InRange at *; omega
+      exact not_rtMem_stk hsk (hoff q (.inr h')) h' (RtStep.newLive_rtMem hst hN)
+    · exact h hN
 
 end
 
