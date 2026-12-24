@@ -145,6 +145,18 @@ theorem Ok.taddr_toNat {t : Nat} (htk : t < x.held / 2 ^ x.lt) :
   rw [BitVec.toNat_add_of_lt (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega), BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (by omega)]
 
+/-- **Every task's words are at a nonzero address** when the window's are: the window does not wrap. -/
+theorem Ok.taddr_ne (hw : x.w ≠ 0) {t : Nat} (htk : t < x.held / 2 ^ x.lt) : x.taddr t ≠ 0 := by
+  obtain ⟨hta, -⟩ := hx.taddr_toNat htk
+  have hw0 : 0 < x.w.toNat := by
+    rcases Nat.eq_zero_or_pos x.w.toNat with h | h
+    · exact absurd (BitVec.eq_of_toNat_eq (by rw [h]; rfl)) hw
+    · exact h
+  intro h0
+  rw [h0] at hta
+  simp at hta
+  omega
+
 /-- **Task `t`'s words in `d`**, where the window is the effects' `Em`. -/
 theorem Ok.ksAt_task {d Em : DataMem} (hw : x.WinEq d Em) (hmap : Mapped Em x.w (8 * x.len)) {t : Nat}
     (htk : t < x.held / 2 ^ x.lt) : KsAt d (x.taddr t) (x.taskKs Em t) := by
