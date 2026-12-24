@@ -441,12 +441,13 @@ def stepOf (x : Word) : B Word := do
       return o
 
 /-- A loop of its counter from `g^lo` up to `g^hi`, excluded, at compile-time bounds: the helper takes the counter and
-the captures, its exit test and its self-call each make `x · g` (`stepOf`); the caller calls it once, unless `lo = hi`, from `noValue` if `hi < lo`.
+the captures, its exit test and its self-call each make `x · g` (`stepOf`); the caller calls it once, from `noValue` if `hi < lo`. Nothing at `lo = hi`.
 The captures are an action, lowered at the call (a capture bound to a constant or a shifted pointer is made
 there); `ncaps` counts their cells. -/
 def loopConstF (lo hi : Nat) (ncaps : Nat) (caps : B (List V))
     (body : Word → List V → B Unit) : B Unit := do
   let name ← loopName
+  if lo = hi then return
   helper name (ncaps + 1) (fun ps => do
     let x : Word := ⟨ps.head!⟩
     body x ps.tail
@@ -455,10 +456,9 @@ def loopConstF (lo hi : Nat) (ncaps : Nat) (caps : B (List V))
     let c ← add nx ex
     let nx2 ← stepOf x
     emit (.callIf c.v (fnCode name) (nx2.v :: ps.tail))) (some hi)
-  if lo ≠ hi then
-    let x0 : Word ← if hi < lo then pure default else const (gpowE lo)
-    let cs ← caps
-    emit (.call (fnCode name) (x0.v :: cs) [])
+  let x0 : Word ← if hi < lo then pure default else const (gpowE lo)
+  let cs ← caps
+  emit (.call (fnCode name) (x0.v :: cs) [])
 
 /-- A loop of its counter from `g^lo` up to the runtime bound `hi`, excluded: a helper's loop,
 the stepped counter made by `stepOf` and the captures an action lowered after the entry test, at the call. -/

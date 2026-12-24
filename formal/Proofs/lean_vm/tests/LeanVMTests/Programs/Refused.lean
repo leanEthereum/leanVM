@@ -72,6 +72,29 @@ def accepted (body : Word → Word → B Unit) : Bool := (Program.assemble (call
   let b ← B.heap 2
   hint_witness b[1:3] "s"
 
+#guard refused fun x _ => do
+  let b ← B.heap 2
+  assert b[GEN * GEN ^ 5 * x] == x
+
+-- a branch's condition and a match's selector, whose blocks have lines of their own
+#guard refused fun x _ => do
+  let r ← B.stackBuf 2
+  vm_if r[5] == 0 then
+    B.line 6
+    assert x == 1
+  else
+    B.line 7
+    assert x == 2
+#guard refused fun x _ => do
+  let r ← B.stackBuf 2
+  vm_match log r[5] into t = [_] for j < 2 =>
+    B.line 6
+    t[0] := x * (j : Ex)
+
+-- a loop over nothing emits nothing
+#guard accepted fun _ _ => do
+  for _ in mul_range (GEN ^ 5) (GEN ^ 5) do assert 1 == 0
+
 -- a loop that ends before it starts, an empty bound, a default never set
 #guard refused fun _ _ => do
   for _ in mul_range (GEN ^ 5) (GEN ^ 3) do assert 1 == 1

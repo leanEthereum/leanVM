@@ -29,7 +29,7 @@ and strings included, so that no lexer's reading of a file can hide one (a user 
 
 A file git ignores is a generated one (`.gitignore`), and holds data and proofs only: it also fails on the words that
 define syntax, a tactic or code run at elaboration (`GENERATED_PATTERN`: `macro`, `elab`, `syntax`, `initialize`, ...),
-which could build an option's name from pieces, and on `set_option` of any other option than those the generators set.
+which could build an option's name from pieces, on every attribute but `@[expose]`, which could register one, and on `set_option` of any other option than those the generators set.
 
 A word glued after a digit (`1unsafe`) still counts: Lean reads the digit as a literal of its own.
 
@@ -97,7 +97,9 @@ CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«
 # Searched in the raw text of a generated file besides.
 GENERATED_PATTERN = re.compile(
     START + r"(?:macro|macro_rules|elab|elab_rules|by_elab|syntax|declare_syntax_cat|initialize|builtin_initialize|"
-    r"simproc|run_tac)\b"
+    r"d?simproc|d?simproc_decl|run_tac)\b"
+    r"|@\[(?!expose\])"
+    r"|\battribute\b"
     r"|\$\("
     r"|\bset_option\b(?! (?:Elab\.async|maxRecDepth|maxHeartbeats|linter\.all|compiler\.extract_closed) )")
 

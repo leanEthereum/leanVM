@@ -146,8 +146,17 @@ class HeapPtr (α : Type) where
 
 instance {τ : Ty} : HeapPtr (Var τ) := ⟨fun p i => heapAt ⟨p.v⟩ 0 i⟩
 instance : HeapPtr Shifted := ⟨fun p i => heapAt p.base p.exp i⟩
+/-- The exponent of the `g`-powers in an index, `0` when a factor is another constant, which may be a power below `1`. -/
+def Ex.offset (i : Ex) : Nat := (go i).getD 0
+where
+  go : Ex → Option Nat
+    | .g k | .sh _ k => some k
+    | .mul a b => return (← go a) + (← go b)
+    | .c _ => none
+    | _ => some 0
+
 /-- A `HeapBuf`'s word: the index's constant offset inside it, else its pointer is `noValue`. -/
-instance {n : Nat} : HeapPtr (HeapBuf n) := ⟨fun b i => heapAt (if i.split.1 < n then b.p else default) 0 i⟩
+instance {n : Nat} : HeapPtr (HeapBuf n) := ⟨fun b i => heapAt (if i.offset < n then b.p else default) 0 i⟩
 
 /-- What indexes the heap: an expression, a word, or a shifted pointer. -/
 class HeapIdx (ι : Type) where

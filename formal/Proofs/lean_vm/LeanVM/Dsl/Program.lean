@@ -54,14 +54,21 @@ partial def Stmt.renumber (r : FnId → FnId) : Core.Stmt → Core.Stmt
   | .dispatch x fs args rets => .dispatch x (fs.map r) args rets
   | s => s
 
-/-- The values each statement names itself, a block's statements before the one that holds it: in the order of the
-trace's `emit` events. -/
-partial def ownVals : List Core.Stmt → List (List V)
-  | [] => []
-  | s :: ss => (match s with
-      | .ite c z nz => ownVals z ++ ownVals nz ++ [[c]]
-      | .match_ x arms => arms.flatMap ownVals ++ [[x]]
-      | s => [s.vals]) ++ ownVals ss
+/-- The values a statement names itself, not its blocks. -/
+def ownVals : Core.Stmt → List V
+  | .ite c _ _ => [c]
+  | .match_ x _ => [x]
+  | s => s.vals
+
+/-- Where the statement begins whose `emit` is event `i` of the trace `es`: before its blocks. -/
+def beginsAt (es : Array Event) (i : Nat) (depth : Nat := 0) : Nat :=
+  match i with
+  | 0 => 0
+  | i + 1 => match es[i]?, depth with
+    | some .leave, _ => beginsAt es i (depth + 1)
+    | some .enter, d + 1 => beginsAt es i d
+    | _, d + 1 => beginsAt es i (d + 1)
+    | _, 0 => i + 1
 
 /-- The source line of the first statement naming a value that is no parameter and that the function does not make, if
 there is one: `noValue`. -/
@@ -70,10 +77,10 @@ def unmade (e : Elab) : Option SrcLine := do
     match ev with
     | .alloc vs _ => made.insertMany vs
     | _ => made
-  let j ← (ownVals e.1.core.body).findIdx? (·.any fun v => !made.contains v)
+  let j ← (postOrder e.1.core.body).findIdx? fun s => (ownVals s).any (!made.contains ·)
   let emits := (List.range e.1.trace.size).filter fun i => (e.1.trace[i]?).any isEmit
-  let at_ := emits.getD j 0
-  return ((e.2.filter (·.1 ≤ at_)).back?.map (·.2)).getD {}
+  let start := beginsAt e.1.trace (emits.getD j 0)
+  return ((e.2.filter (·.1 ≤ start)).back?.map (·.2)).getD {}
 
 /-- The program `prog` lists, elaborated: every function the compiler lowers, in its order, each
 with its trace and its source lines. With `from_ := some f`, the program is the functions `f`

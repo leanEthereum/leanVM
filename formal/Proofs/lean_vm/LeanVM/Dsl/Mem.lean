@@ -33,7 +33,7 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Compiler
 
 @[expose] public section
 
-/-- The largest offset a `DEREF` folds, below what one holds (`Compiler.foldMaxExp`). -/
+/-- The largest offset a `DEREF` folds, what one holds (`Compiler.foldMaxExp`). -/
 def foldMax : Nat := 2 ^ 16
 
 /-- A heap buffer of `n` words. -/

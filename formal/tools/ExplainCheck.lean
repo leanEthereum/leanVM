@@ -181,9 +181,7 @@ partial def blame (e0 : Expr) : M Unit := do
 
 /-- Whether the kernel finds the two sides of an equality equal. -/
 def kernelEq (a b : Expr) : M Bool := do
-  match Kernel.isDefEq (← getEnv) (← getLCtx) a b with
-  | .ok r => return r
-  | .error _ => return false
+  ofExceptKernelException (Kernel.isDefEq (← getEnv) (← getLCtx) a b)
 
 /-- Both sides' values. -/
 def sides (p : Expr) : M Unit := do
