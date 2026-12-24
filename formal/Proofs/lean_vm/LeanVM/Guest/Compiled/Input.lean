@@ -47,19 +47,12 @@ def renamingOf (f : Fn) (trace : Array Event) : Std.HashMap V Nat := Id.run do
         next := next + 1
   return m
 
-/-- An event with its values renamed. -/
-def renameEvent (r : V → V) : Event → Event
-  | .alloc vs k => .alloc (vs.map r) k
-  | .use v => .use (r v)
-  | .shift v e => .shift (r v) e
-  | e => e
-
 /-- The guest's traced functions, renamed: the input `Guest/Compiled/Traced.lean` denotes. -/
 def renamed (P : List TracedFn) : List TracedFn :=
   P.map fun tf =>
     let m := renamingOf tf.core tf.trace
     let r : V → V := fun v => V.n (m.getD v 0)
-    { tf with core := tf.core.renumber, trace := tf.trace.map (renameEvent r) }
+    { tf with core := tf.core.renumber, trace := tf.trace.map (Event.rename r) }
 
 /-- The traced input: the elaborated guest renamed, with its constant parameters. Its core functions are
 `Dsl.Program.core`'s, the same elaboration, renumbered as `guest-core` writes them. -/

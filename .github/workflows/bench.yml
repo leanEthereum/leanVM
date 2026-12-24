@@ -31,8 +31,7 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   ROUNDS: 5
-  # The compiled guest, from the `guest-artifact` job: `leanvm-bench` builds `aggregation`. The base is built with the
-  # same file: neither benchmark loads the guest, so a base whose guest differs builds and runs alike.
+  # The compiled guest of the pull request's tree, from the `guest-artifact` job: `leanvm-bench` builds `aggregation`.
   LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
 
 jobs:
@@ -124,6 +123,8 @@ jobs:
           mkdir -p ab/head ab/base
           build head
           git checkout --quiet --detach HEAD^1
+          # The base embeds the guest of its own digest, main's, which its build finds in `guests/` or downloads.
+          unset LEANVM_GUEST_ARTIFACT
           if has; then
             build base
             echo "compare=true" >> "$GITHUB_OUTPUT"

@@ -1316,7 +1316,7 @@ guest_fn ringSwitchTarget (slices mapChallenges : Word) : Ex := do
   let rsChain ← B.heapBuf ((BASE_FIELD_BITS / RS_CHUNK + 1) * RING_MAP_WIDTH)
   for p in [0:RING_MAP_WIDTH] do
     rsChain[GEN ^ p] := 0
-  for xRound in mul_range 1 (GEN ^ RS_CHUNK) carrying mapChallenges, slices, rsChain do
+  for xRound in mul_range 1 (GEN ^ (BASE_FIELD_BITS / RS_CHUNK)) carrying mapChallenges, slices, rsChain do
     let g ← B.stackBuf RING_MAP_WIDTH  -- read once an iteration, not once a row
     for b in [0:RING_MAP_WIDTH] do
       g[b] := mapChallenges[GEN ^ (RING_MAP_WIDTH + b)]
@@ -1330,14 +1330,14 @@ guest_fn ringSwitchTarget (slices mapChallenges : Word) : Ex := do
       for r in [0:RS_CHUNK] do
         acc ← val (acc * arrWord RING_W p + psi[r])
       row[GEN ^ (RING_MAP_WIDTH + p)] := acc
-  let sums ← val (rsChain * (GEN ^ 8) ^ 8)
+  let sums ← val (rsChain * GEN ^ (BASE_FIELD_BITS / RS_CHUNK * RING_MAP_WIDTH))
   let mut total ← val (mapChallenges[GEN ^ 0] * sums[GEN ^ 0])
   for p in [1:RING_MAP_WIDTH] do
     let mut h ← val sums[GEN ^ p]
     for _ in [0:RING_MAP_WIDTH * p] do
       h ← val (h * h)
     total ← val (total + mapChallenges[GEN ^ p] * h)
-  return total * GEN ^ 63
+  return total * GEN ^ (BASE_FIELD_BITS - 1)
 
 /-- One ring-switched claim's transparent weight at the opening point: sum_k c_k eq-run_k, the map's Frobenius coefficients `cTable` against `rs_eq_run`'s products over the slot point at `zVals` (`point1` = 1 + the opening point, `qkeccakvG` the q_keccak column's coordinate count in the exponent). Returns the weight. -/
 guest_fn ringSwitchWeight (zVals point1 cTable qkeccakvG : Word) : Ex := do

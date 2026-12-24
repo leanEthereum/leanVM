@@ -17,7 +17,7 @@ A guest computes with values (`Word`) and with field constants it knows while el
 * `FW`: a scalar that is a constant (`.c`) or a value (`.w`). `FW.val` materializes it (a constant is one `SET`), `FW.msg` gives it as a Keccak message cell (a zero is the padding run's).
 * `Ex`: a field expression over constants (`.c`; `.g k` is `g^k`), values (`.w`; a frame cell `.v`), pointers (`.sh p k` is `p · g^k`) and actions (`.act`, a heap read `.ld`), built with `.add`, `.mul`, `.pow`. `Ex.lower` gives its value, `Ex.into d` writes it into the cell `d`, `Ex.bind` gives it as an `FW`. All three fold: a constant subexpression is computed by Lean, a sum with a constant `0` or a product with a constant `1` is its other operand, and nothing else is rewritten, except that a product of one `.w` value and `g`-powers is that pointer (`B.shifted`); the operands' instructions are emitted left to right, each constant set where its operand is lowered.
 
-So `acc := ← (acc.ex.add t.ex).bind` in a loop from `acc := .c 0` emits nothing at the first iteration (the sum is `t`) and one `XOR` at each later one. The lemmas state the value each one gives for expressions without actions, by cases on the fold: what is emitted differs, the value does not.
+So `acc := ← (acc.ex.add t.ex).bind` in a loop from `acc := .c 0` emits nothing at the first iteration (the sum is `t`) and one `XOR` at each later one.
 -/
 
 namespace LeanVM.Dsl

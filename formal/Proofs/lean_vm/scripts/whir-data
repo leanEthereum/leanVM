@@ -43,7 +43,7 @@ BODIES = {}
 def loops(name):
     """The loops a function calls, in order, read off its core IR's text."""
     if not BODIES:
-        for t in coredata.legacy_texts("LeanVM/Guest/Data"):
+        for t in coredata.indexed_texts("LeanVM/Guest/Data"):
             for m in re.finditer(r'^namespace core(\d+)\n(.*?)^end core\1$', t, re.M | re.S):
                 BODIES[int(m.group(1))] = BODIES.get(int(m.group(1)), "") + m.group(2)
             for m in re.finditer(r'noncomputable def core(\d+) : Core\.Fn where\n(.*?)(?=\n\n)', t, re.S):

@@ -94,6 +94,13 @@ inductive Event where
   | note (n : Nat)
   deriving Repr, Inhabited
 
+/-- An event with its values renamed. -/
+def Event.rename (r : V → V) : Event → Event
+  | .alloc vs k => .alloc (vs.map r) k
+  | .use v => .use (r v)
+  | .shift v e => .shift (r v) e
+  | e => e
+
 /-- The event is an `emit`. -/
 def isEmit : Event → Bool
   | .emit => true

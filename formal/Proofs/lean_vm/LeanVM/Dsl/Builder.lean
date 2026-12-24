@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Core
 public import LeanVM.Core.Word
+public import LeanVM.Core.Renumber
 public import LeanVM.Compiler.Unnamed
 public import LeanVM.Compiler.Pooled
 public import LeanVM.Compiler.Joined
@@ -28,12 +29,14 @@ is Lean evaluation:
 * a compile-time integer or field constant is a Lean `Nat` or `E`, folded by Lean, so nothing is
   bound virtually and no `+` means an integer sum in one place and `XOR` in another.
 
-A runtime value is a core value `V`, carried as `Var τ`, whose type `τ` names the fact the program
-logic proves of it from the statements emitted: a word, a bit, a power of `g` with a bounded log, an
-element of `K`. A hint's outputs are `Hinted`: no primitive takes them as a typed value until a
-check turns them into one, so an unchecked hint cannot reach a use that needs a fact. Runtime
-control is the core IR's: `match` and fused `dispatch` on a selector, calls, and `mul_range` loops
+A runtime value is a core value `V`, carried as `Var τ`, whose type `τ` names what the statements
+emitted establish of it: a word, or an element of `K`. A hint's output is a word like another: the program
+checks it (`LeanVM.Dsl.Hints`). Runtime control is the core IR's: `match` and fused `dispatch` on a selector, calls, and `mul_range` loops
 lifted to helper functions (`loopConst`) that take their captured values explicitly.
+
+The builder does not fail: what has no meaning (an index past a run's end, an empty bound) is `noValue`, and so is, in
+a loop's body, a value of the enclosing function that the loop does not carry (`B.helper`). `Program.assemble` refuses
+a function that uses it.
 
 Each fresh value is `⟨[], t, k⟩` for the `t`-th allocation (`t ≥ 1`), so it never meets a
 parameter (`V.param k = ⟨[], 0, k⟩`). The trace records each allocation with its
@@ -47,6 +50,12 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Compiler
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
+
+/-- No value: no function makes it, so one that names it is refused (`Program.assemble`). -/
+def noValue : V := ⟨[.e], 0, 0⟩
+
+/-- In the builder, a default value is `noValue`, not a parameter's. -/
+scoped instance (priority := high) : Inhabited V := ⟨noValue⟩
 
 /-- A function elaborated, and its source lines (`(n, line)`: the statement at `line` begun when
 the trace held `n` events). -/
@@ -114,12 +123,9 @@ structure St where
 /-- The builder. -/
 abbrev B := StateM St
 
-/-- What the program logic proves of a value. -/
+/-- What the statements emitted establish of a value. -/
 inductive Ty where
   | word
-  | bit
-  /-- `g^k` for some `k < n`. -/
-  | gpow (n : Nat)
   /-- An element of `K`. -/
   | inK
   deriving DecidableEq, Repr, Inhabited
@@ -131,11 +137,6 @@ structure Var (τ : Ty) where
 
 /-- A word. -/
 abbrev Word := Var .word
-
-/-- A value a hint wrote: no fact holds of it until a check gives one. -/
-structure Hinted where
-  v : V
-  deriving Repr, Inhabited
 
 /-- Any value, seen as a word. -/
 def Var.word {τ : Ty} (x : Var τ) : Word := ⟨x.v⟩
@@ -398,13 +399,22 @@ def GFn.elab (f : GFn) : List Elab :=
 
 namespace B
 
+/-- The value `v` of a loop's body run from the tag `base`, as its helper numbers it: `noValue` for one of the enclosing
+function, whose tags are below `base`. -/
+def ownValue (base : Nat) (v : V) : V :=
+  if v.tag < base then noValue else
+    ⟨v.path.map fun | .i f site => .i f (site - base) | s => s, v.tag - base, v.idx⟩
+
 /-- Elaborate a loop helper named `name` over `arity` parameters and record it, with the helpers
-its own body made. -/
+its own body made. The body runs from the enclosing function's next tag, which its parameters take, so that a value it
+reads without carrying it is told from its own (`ownValue`). -/
 def helper (name : String) (arity : Nat) (body : List V → B Unit) (hi : Option Nat) : B Unit := do
-  let ps := params arity
-  let ((), st) := (do body ps; ret []).run { name, faithful := (← get).faithful }
-  let core : Core.Fn := ⟨fnCode name, ps, st.out.toList⟩
-  modify fun s => { s with helpers := (s.helpers.push (finish name core st.trace st.lines 0 (true, hi))) ++ st.helpers }
+  let base := (← get).tag
+  let ps := (List.range arity).map fun k => (⟨[], base, k⟩ : V)
+  let ((), st) := (do body ps; ret []).run { tag := base + 1, name, faithful := (← get).faithful }
+  let core : Core.Fn := ⟨fnCode name, params arity, Stmt.renameList (ownValue base) st.out.toList⟩
+  let trace := st.trace.map (Event.rename (ownValue base))
+  modify fun s => { s with helpers := (s.helpers.push (finish name core trace st.lines 0 (true, hi))) ++ st.helpers }
 
 /-- The next loop helper's name: `__loop{k}_{f}`, the `k`-th loop lowered
 in the function `f` (an inlined function's loops are its caller's; a helper's own loops are the
@@ -431,7 +441,7 @@ def stepOf (x : Word) : B Word := do
       return o
 
 /-- A loop of its counter from `g^lo` up to `g^hi`, excluded, at compile-time bounds: the helper takes the counter and
-the captures, its exit test and its self-call each make `x · g` (`stepOf`); the caller calls it once, unless `lo = hi`.
+the captures, its exit test and its self-call each make `x · g` (`stepOf`); the caller calls it once, unless `lo = hi`, from `noValue` if `hi < lo`.
 The captures are an action, lowered at the call (a capture bound to a constant or a shifted pointer is made
 there); `ncaps` counts their cells. -/
 def loopConstF (lo hi : Nat) (ncaps : Nat) (caps : B (List V))
@@ -446,7 +456,7 @@ def loopConstF (lo hi : Nat) (ncaps : Nat) (caps : B (List V))
     let nx2 ← stepOf x
     emit (.callIf c.v (fnCode name) (nx2.v :: ps.tail))) (some hi)
   if lo ≠ hi then
-    let x0 ← const (gpowE lo)
+    let x0 : Word ← if hi < lo then pure default else const (gpowE lo)
     let cs ← caps
     emit (.call (fnCode name) (x0.v :: cs) [])
 

@@ -15,8 +15,7 @@ public import LeanVM.Dsl.Control
 
 A hint writes values the prover chooses into a destination (`Core.Dest`: frame cells, or a run of
 heap words from a pointer); it is pending until the next instruction. A
-hint's outputs carry no fact: what a function may assume of them comes from the checks it emits,
-each an atom whose relation the program logic reads.
+hint's outputs carry no fact: what a function may assume of them comes from the checks it emits.
 
 Each hint takes its destination whole (`B.witness` of a
 `StackBuf`, a `StackBuf` slice or a heap slice, `LeanVM.Dsl.Mem`), except `B.hintWindowsExp`,
@@ -37,7 +36,7 @@ namespace B
 def witness (stream : String) (d : Dest) : B Unit := hint (.witness stream d)
 
 /-- The next entry of a witness stream, into a fresh cell. -/
-def witnessCell (stream : String) : B Hinted := do
+def witnessCell (stream : String) : B Word := do
   let o ← fresh
   hint (.witness stream (.stack [o]))
   return ⟨o⟩
@@ -69,7 +68,7 @@ def hintWindowsExp {τ : Ty} (d : Dest) (x : Var τ) (start width count skip : N
 
 /-- `g^max(⌈log₂ v⌉, floor)`, `v` the value of the `nbits`
 bits at `bits`, into a fresh cell. -/
-def hintLog2Ceil (bits : Dest) (nbits floor : Nat) : B Hinted := do
+def hintLog2Ceil (bits : Dest) (nbits floor : Nat) : B Word := do
   let o ← fresh
   hint (.log2Ceil bits nbits floor o)
   return ⟨o⟩

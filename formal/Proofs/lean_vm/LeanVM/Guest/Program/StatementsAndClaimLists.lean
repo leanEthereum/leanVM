@@ -133,7 +133,7 @@ guest_fn claimListDigest (entriesPtr nG : Word) : Word × Word := do
   assert_gpow nG
   return (digest[0], digest[1])
 
-/-- n of a child's claims, each read at a hinted index into THIS node's table and marked in the coverage table. The index is an offset into the scheme's region (`region`, the coverage table from the scheme's origin) and bounded by that region's size, last_g * GEN, so a child's claim can only ever land on a slot of its own scheme. The bound so written is its own range-check target, last_g. Claim j's slot gets the mark `marks · g^j` and its cells are copied into `blk[CLAIM_CELLS j ..]`. -/
+/-- n of a child's claims, each read at a hinted index into THIS node's table and marked in the coverage table. The index is an offset into the scheme's region (`region`, the coverage table from the scheme's origin) and bounded by that region's size, whose last index is log last_g, so a child's claim can only ever land on a slot of its own scheme. Claim j's slot gets the mark `marks · g^j` and its cells are copied into `blk[CLAIM_CELLS j ..]`. -/
 inline_fn childClaims (entriesPtr region marks lastG : Word) (blk : List V) (n : Nat) : Unit := do
   for j in [0:n] do
     let offHint ← hint_witness "child_claim_index"

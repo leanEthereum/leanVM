@@ -126,7 +126,7 @@ def block(e, defs): return [stmt(x, defs) for x in tolist(e, defs)]
 def _texts(D):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     import coredata
-    return coredata.legacy_texts(D)
+    return coredata.indexed_texts(D)
 
 
 # the compiler's name of each function by its index (`Core.FnId`, from `1`), set by `_load`

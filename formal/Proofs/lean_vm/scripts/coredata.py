@@ -3,11 +3,9 @@
 `LeanVM/Guest/Data/Core.lean` lists the functions in the compiler's order (`coreFunctions`, each
 `Fn.«key».core`), and function `key`'s definitions sit, in its namespace `LeanVM.Guest.Fn.«key»`, in
 its pack `LeanVM/Guest/Pack/P<k>/Core.lean` (`packs.pack_of`), or, for a long function, in its own
-`LeanVM/Guest/Pack/<key>/Core*.lean` (`PackHash.packCount`, `guest-core`'s `ownSize`); an old snapshot may
-hold them in `LeanVM/Guest/Fn/<key>/Core*.lean`.
-`legacy_texts(data)` gives each function's text in the form the packed `Data/Core{k}.lean` held
-before (function `j` as `core{j}`, its definitions in `namespace core{j}`), which the readers parse;
-a data directory still in that form (an old snapshot) is read as it is.
+`LeanVM/Guest/Pack/<key>/Core*.lean` (`PackHash.packCount`, `guest-core`'s `ownSize`).
+`indexed_texts(data)` gives each function's text by its index, which the readers parse: function `j` as `core{j}`,
+its definitions in `namespace core{j}`.
 The core IR names a function by its index (`FnId`): core function `j` (from `0`) has the index `j + 1`, its name the
 `j`-th of `fn_names(data)`.
 """
@@ -108,15 +106,11 @@ def fn_text(data, key):
     """Function `key`'s text: its namespace in its pack, or its own files, the continuations first."""
     if key in packed(data):
         return packed(data)[key][0]
-    for top in ('Pack', 'Fn'):
-        d = Path(data).parent / top / key
-        files = sorted(d.glob('Core*.lean'), key=lambda p: (p.stem == 'Core', int(p.stem[4:] or 0)))
-        if files:
-            return ''.join(plain(p) for p in files)
-    return ''
+    files = (Path(data).parent / 'Pack' / key).glob('Core*.lean')
+    return ''.join(plain(p) for p in sorted(files, key=lambda p: (p.stem == 'Core', int(p.stem[4:] or 0))))
 
 
-def legacy(text, j):
+def indexed(text, j):
     """A function's text with its definitions named as function `j`'s."""
     text = re.sub(r'^namespace core$', f'namespace core{j}', text, flags=re.M)
     text = re.sub(r'^end core$', f'end core{j}', text, flags=re.M)
@@ -125,13 +119,9 @@ def legacy(text, j):
     return re.sub(r'^  body := core\.body$', f'  body := core{j}.body', text, flags=re.M)
 
 
-def legacy_texts(data):
-    """Each function's text as the packed `Data/Core{k}.lean` held it, in the compiler's order (an old
-    snapshot: its files' texts)."""
-    ks = keys(data)
-    if ks is None or not ks:
-        return [p.read_text(encoding='utf-8') for p in sorted(Path(data).glob('Core[0-9]*.lean'))]
-    return [legacy(fn_text(data, k), j) for j, k in enumerate(ks)]
+def indexed_texts(data):
+    """Each function's text by its index (`indexed`), in the compiler's order."""
+    return [indexed(fn_text(data, k), j) for j, k in enumerate(keys(data) or [])]
 
 
 def name_strings(data):

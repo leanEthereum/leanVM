@@ -1,0 +1,81 @@
+import LeanVMTests.Programs.Support
+
+/-!
+# Programs the builder refuses
+
+A value a function uses and does not have is an error of `Dsl.Program.assemble`, which names the function and the line
+of the statement using it.
+-/
+
+namespace LeanVMTests.Programs.Refused
+
+open LeanVM.Core LeanVM.Dsl LeanVMTests.Programs
+
+/-- `f(x, y)` running `body`, called by `main`, at line 5. -/
+def calling (body : Word → Word → B Unit) : List (String × List GFn) :=
+  let f : GFn :=
+    { name := "f", arity := 2, rets := 0, body := fun ps => do B.line 5; body ⟨ps[0]!⟩ ⟨ps[1]!⟩; return [] }
+  [("main", [mainOf do B.callInto "f" (← args [1, 2]) []]), ("f", [f])]
+
+/-- Whether the function `name` is refused for a value it does not have, at line 5. -/
+def refused (body : Word → Word → B Unit) (name : String := "f") : Bool :=
+  match Program.assemble (calling body) with
+  | .error e => e.startsWith s!"`{name}`, :5: a value the function does not have"
+  | .ok _ => false
+
+/-- Whether the program assembles. -/
+def accepted (body : Word → Word → B Unit) : Bool := (Program.assemble (calling body)).toOption.isSome
+
+-- a loop's body reading a parameter, a value, a frame cell or the counter of the function around it
+#guard accepted fun x y => do
+  for i in mul_range 1 (GEN ^ 3) carrying x, y do assert i * x != y
+#guard refused (name := "__loop0_f") fun x y => do
+  for i in mul_range 1 (GEN ^ 3) carrying x do B.line 5; assert i * x != y
+#guard refused (name := "__loop0_f") fun x y => do
+  let z ← val (x * y)
+  for i in mul_range 1 (GEN ^ 3) do B.line 5; assert i != z
+#guard refused (name := "__loop0_f") fun x _ => do
+  let r ← B.stackBuf 2
+  r[1] := x
+  for i in mul_range 1 x do B.line 5; assert i != r[1]
+#guard refused (name := "__loop0___loop0_f") fun _ _ => do
+  for i in mul_range 1 (GEN ^ 3) do
+    for j in mul_range 1 (GEN ^ 3) do B.line 5; assert i != j
+
+-- a frame run read, written or sliced past its end
+#guard accepted fun x _ => do
+  let r ← B.stackBuf 2
+  r[1] := x
+  hint_witness r[0:1] "s"
+#guard refused fun x _ => do
+  let r ← B.stackBuf 2
+  assert r[2] == x
+#guard refused fun x _ => do
+  let r ← B.stackBuf 2
+  r[2] := x
+#guard refused fun _ _ => do
+  let r ← B.stackBuf 2
+  hint_witness r[1:3] "s"
+
+-- a heap buffer, the same; an index with a runtime part by its constant offset
+#guard accepted fun x _ => do
+  let b ← B.heap 2
+  b[GEN * x] := x
+  hint_witness b[0:2] "s"
+#guard refused fun x _ => do
+  let b ← B.heap 2
+  assert b[GEN ^ 2] == x
+#guard refused fun x _ => do
+  let b ← B.heap 2
+  b[GEN ^ 2 * x] := x
+#guard refused fun _ _ => do
+  let b ← B.heap 2
+  hint_witness b[1:3] "s"
+
+-- a loop that ends before it starts, an empty bound, a default never set
+#guard refused fun _ _ => do
+  for _ in mul_range (GEN ^ 5) (GEN ^ 3) do assert 1 == 1
+#guard refused fun x _ => do assert log x < 0
+#guard refused fun x _ => do assert x == (default : Word)
+
+end LeanVMTests.Programs.Refused

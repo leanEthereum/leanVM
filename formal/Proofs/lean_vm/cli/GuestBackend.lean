@@ -37,8 +37,8 @@ open LeanVM.Core LeanVM.Compiler LeanVM.Cli
 namespace GuestBackend
 
 /-- Compile each program and write it to `DIR/<name>.txt`, and for those marked its public input and
-streams to `DIR/<name>.inputs` (`LeanVMTests.Programs.inputsText`), or with `check` fail when a
-file differs; `what` names the command that writes them. -/
+streams to `DIR/<name>.inputs` (`LeanVMTests.Programs.inputsText`), and remove any other `.txt` or `.inputs` file there, or
+with `check` fail when a file differs or is no program's; `what` names the command that writes them. -/
 def exportAll (what : String) (programs : List (LeanVMTests.Programs.TestProgram × Bool))
     (dir : System.FilePath) (check : Bool) : IO UInt32 := do
   let mut failed := false
@@ -62,7 +62,10 @@ def exportAll (what : String) (programs : List (LeanVMTests.Programs.TestProgram
         if inputs then files := files.push (dir / s!"{t.name}.inputs", LeanVMTests.Programs.inputsText t)
         unless check do
           IO.println s!"{t.name}: {c.code.size} instructions, size {c.size}, main frame {c.mainFrame}"
-  let stale ← sync s!"lake exe guest-backend export {what} {dir}" check files.toList
+  let existing := if ← dir.isDir then
+    (← dir.readDir).toList.map (·.path) |>.filter fun p => p.extension == some "txt" || p.extension == some "inputs"
+  else []
+  let stale ← sync s!"lake exe guest-backend export {what} {dir}" check files.toList existing
   return if failed then 1 else stale
 
 /-- The test programs, with the inputs they declare, the verifiers' fixture program at each of its step counts, and

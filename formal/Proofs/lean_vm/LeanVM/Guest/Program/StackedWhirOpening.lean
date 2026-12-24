@@ -129,7 +129,7 @@ inline_fn walkLink (walk : List V) (run prev tabs cap flags : Word) (pathDepth c
         walk[4 * lvl + 2 + half] := prev[GEN ^ (4 * lvl + 2 + half)]
   return run[GEN ^ index]
 
-/-- A Merkle path from its leaf's digest, in walk[0:2], into the cap, with its query's windows and fold: its siblings hinted, a window of QW levels a dispatch, each arm knowing its levels' order bits. Then `walk_link` ties it to the path before it, where the hinted g^tie says they part. The dispatches sit in one `unroll`, which chains them: an arm ends in the next one's. Their ranges are literals: 2^QW windows, path_depth + 3 ties. -/
+/-- A Merkle path from its leaf's digest, in walk[0:2], into the cap, with its query's windows and fold: its siblings hinted, a window of QW levels a dispatch, each arm knowing its levels' order bits. Then `walk_link` ties it to the path before it, where the hinted g^tie says they part. The windows' dispatches are one after the other, so each arm ends in the next one's. Their ranges are literals: 2^QW windows, path_depth + 3 ties. -/
 inline_fn walkPath (walk : List V) (run wins fold prev tie tabs cap flags : Word) (pathDepth : Nat) : Unit := do
   let win := 4 * pathDepth + 2
   for i in [0:pathDepth / QW + 1] do

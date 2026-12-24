@@ -13,7 +13,7 @@ names = [c for _, c in pairs]
 if 'verify_tables' not in names:
     sys.exit(f'dump.py: no verify_tables in the core IR of {data}')
 jv = names.index('verify_tables')
-src = coredata.legacy_texts(data)[jv]
+src = coredata.indexed_texts(data)[jv]
 m = re.search(rf'^noncomputable def (core{jv}) : Core\.Fn where\n  id := \d+\n  params := \[(.*)\]$', src, re.M)
 
 

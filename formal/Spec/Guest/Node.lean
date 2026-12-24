@@ -21,7 +21,8 @@ The guest program is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, cited by its
 are `Spec/Schemes/LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
 `LeanDa.lean`'s.
 
-A function of the guest program is cited by its compiled name, its Lean name in snake case (`da_vector` is `daVector`).
+A function of the guest program is cited by its Lean name in snake case (`da_vector` is `daVector`), a
+hint by its stream's name.
 -/
 
 @[expose] public section
@@ -96,7 +97,7 @@ its three limbs and 8 zero bytes, little-endian (the guest program's DA digest,
 def daClaimDigest (claim : DaClaim) : Digest256 :=
   keccak256 (digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 8 0)
 
-/-- The DA digest of a statement without a DA claim: zeros (`ownDa`'s zero cells,
+/-- The DA digest of a statement without a DA claim: zeros (written by `main`,
 `formal/Proofs/lean_vm/LeanVM/Guest/Program/`). -/
 def zeroDigest : Digest256 := Vector.replicate 4 0
 

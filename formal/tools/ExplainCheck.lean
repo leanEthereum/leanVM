@@ -179,6 +179,18 @@ partial def blame (e0 : Expr) : M Unit := do
     | .lam .. => e := f.beta args; continue
     | _ => leaf e s!"stuck {f.ctorName}"; return
 
+/-- Whether the kernel finds the two sides of an equality equal. -/
+def kernelEq (a b : Expr) : M Bool := do
+  match Kernel.isDefEq (← getEnv) (← getLCtx) a b with
+  | .ok r => return r
+  | .error _ => return false
+
+/-- Both sides' values. -/
+def sides (p : Expr) : M Unit := do
+  for s in [p.appFn!.appArg!, p.appArg!] do
+    let w ← kwhnf s
+    say s!"  SIDE {← showE s 200} = {← showE w 600}"
+
 /-- The check `stmt`: `lhs = true` is blamed on `lhs`, a conjunction part by part, any other
 decidable statement reported with both sides' values. -/
 partial def explainProp (p : Expr) : M Unit := do
@@ -191,14 +203,15 @@ partial def explainProp (p : Expr) : M Unit := do
     if v.isConstOf ``Bool.true then say "OK"; return
     say s!"FALSE {← showE l}"
     blame l; return
+  -- `kernel_rfl` proves an equality of data by comparing its sides, `Decidable` or not.
+  if p.isAppOfArity ``Eq 3 then
+    if ← kernelEq p.appFn!.appArg! p.appArg! then say "OK"; return
+    say s!"FALSE {← showE p}"
+    sides p; return
   let d ← mkDecide p
   let v ← kwhnf d
   if v.isConstOf ``Bool.true then say "OK"; return
   say s!"FALSE {← showE p}"
-  if p.isAppOfArity ``Eq 3 then
-    for s in [p.appFn!.appArg!, p.appArg!] do
-      let w ← kwhnf s
-      say s!"  SIDE {← showE s 200} = {← showE w 600}"
 
 syntax (name := explainCheck) "#explain_check " ident " : " term : command
 

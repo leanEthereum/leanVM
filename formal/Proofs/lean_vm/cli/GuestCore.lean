@@ -43,8 +43,6 @@ def maxFile : Nat := 750000
 
 def dataDir : System.FilePath := "LeanVM/Guest/Data"
 
-def fnDir : System.FilePath := "LeanVM/Guest/Fn"
-
 def packDir : System.FilePath := "LeanVM/Guest/Pack"
 
 /-! ## Values -/
@@ -642,23 +640,17 @@ def files (names : Array String) (P : LeanVM.Core.Program) : List (String × Str
     ("Data/Names.lean", namesFile names P), ("Data/NameStrings.lean", nameStringsFile names P),
     ("Data/Consts.lean", constsFile)]
 
-/-- The generated files on disk, by path below `LeanVM/Guest`: the old `Data/Core{k}` and
-`Fn/<key>/Core*.lean`, and the packs' `Pack/*/Core*.lean`. -/
+/-- The generated files on disk, by path below `LeanVM/Guest`: the packs' `Pack/*/Core*.lean`. -/
 def existing : IO (List String) := do
-  let numbered (pre n : String) : Bool :=
-    let cs := n.toList
-    cs.take pre.length == pre.toList && cs.reverse.take 5 == ".lean".toList.reverse &&
-      ((cs.drop pre.length).take (cs.length - pre.length - 5)).all Char.isDigit
-  let isCore (n : String) : Bool := numbered "Core" n
-  let data := ((← dataDir.readDir).toList.map (·.fileName)).filter fun n => isCore n && n != "Core.lean"
+  let isCore (n : String) : Bool :=
+    n.startsWith "Core" && n.endsWith ".lean" && ((n.drop 4).dropEnd 5).all Char.isDigit
   let mut fns : List String := []
-  for (dir, top) in [(fnDir, "Fn"), (packDir, "Pack")] do
-    if ← dir.isDir then
-      for d in ← dir.readDir do
-        if ← d.path.isDir then
-          for e in ← d.path.readDir do
-            if isCore e.fileName then fns := s!"{top}/{d.fileName}/{e.fileName}" :: fns
-  return data.map ("Data/" ++ ·) ++ fns
+  if ← packDir.isDir then
+    for d in ← packDir.readDir do
+      if ← d.path.isDir then
+        for e in ← d.path.readDir do
+          if isCore e.fileName then fns := s!"Pack/{d.fileName}/{e.fileName}" :: fns
+  return fns
 
 end GuestCore
 

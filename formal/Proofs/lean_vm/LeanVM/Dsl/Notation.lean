@@ -16,21 +16,21 @@ public meta import Lean.Elab.Command
 /-!
 # The guest's notation
 
-Everything here unfolds to the builder (`Dsl/Builder`, `Dsl/Control`, `Dsl/Placement`, `Dsl/Fold`), so a function written with it emits what the builder calls it abbreviates would, in the same order, and the builder's `Spec` lemmas apply to it. How to read and write a guest with it: `formal/Proofs/lean_vm/LeanVM/Dsl/README.md`. What each form is:
+Everything here unfolds to the builder (`Dsl/Builder`, `Dsl/Control`, `Dsl/Placement`, `Dsl/Fold`), so a function written with it emits what the builder calls it abbreviates would, in the same order. How to read and write a guest with it: `formal/Proofs/lean_vm/LeanVM/Dsl/README.md`. What each form is:
 
 * **Functions.** `guest_fn f (d : Nat) (x y : Word) (r : StackBuf 4) : Word × Ex := do … return (a, e)` is `def f (d : Nat) : GFn` named `instName "f_snake" [.L d]` (`"f_snake"` without compile-time parameters; `named "x"` overrides the derived name, which is the Lean name in snake case), its arity the parameters' cells (a `Word`, `Shifted` or `HeapBuf n` parameter one, a `StackBuf n` one `n`; `f.paramCells` the one-cell parameters' cells by snake-case name), its returns the cells of the return type: a `Word` returned is copied into its cell (`Ret.v`), an `Ex` is written into it (`Ex.ret`), a `Ret` is as it is. It also defines `f.Out`, what a caller gets (`Word`s), and `f.call d x y r : B f.Out` (`callWith`: the return cells, then the arguments lowered left to right, then the call). `inline_fn g (…) : α := do …` is `def g (…) : B α := B.inline "g_snake" do …`.
 * **Runtime loops.** `for i in mul_range lo hi carrying a, b do body`: `lo` is `1`, `GEN` or `GEN ^ k` (`g^0`, `g^1`, `g^k`); a bound written `GEN ^ k` is compile time (`B.loopConstF`), any other bound a runtime word (`B.loopRtF`, the bound read through `LoopBound`); the captures `a, b` (words, `HeapBuf`s, frame runs, `Shifted` pointers) are the helper's parameters, their cells made at the call in order (a `Shifted` pointer materialized there, `B.shifted`), rebound in the body under their own names (`CarryAt`; a `Shifted` one as a word).
 * **Runtime branches.** `vm_if a == b then … else …` is `B.ite (a + b)` (`B.ite a` at `b = 0`), `then` the zero block; without `else`, `B.ite0`. `vm_if a != b then t else e` is the same branch with the blocks swapped, without `else` an empty zero block. `a` must be a runtime value (`rt_ex%`: a `Nat`, `Prop`, `Bool` or field constant is an error), and a runtime word has no decidable equality, so a Lean `if` on one does not typecheck. `vm_return x` is a runtime `return` (`B.ret`).
 * **`match`.** `vm_match log x into t = [_, c] with | 0 => … | 1 => …` (or `for j < n => body`) is `B.matchPlaced x [none, some c]` with arm `j` the `j`-th block: the targets (`_` a fresh cell, `c` an existing cell written again, so asserted) bound as the run `t`, which the arms write. The placement (chaining from a `match` just before, the Keccak constants set before arms that hash) is `Dsl/Placement`'s.
 * **Dispatch.** `let (a, b) ← vm_dispatch log x with j < n => f j (u, v)` is a fused `match` of the calls `f j` on `(u, v)` (`B.dispatchInto`): the return cells (`f.Out`'s), then the arguments, then the dispatch. `vm_dispatch log x into t = [c, _] with j < n => f j (u, v)` writes existing cells among the targets and binds the run `t`.
-* **Calls by name** (a recursive or forward reference): `call f [a, b]`, `call1 f [a, b]`, `callN f [a, b] n`, `call_into f [a] cells`, `f` a name or a `GFn`.
+* **Calls by name** (a recursive or forward reference): `call1 f [a, b]`, `callN f [a, b] n`, `call_into f [a] cells`, `f` a name or a `GFn`.
 * **Arithmetic** is `Ex` (`LeanVM.Dsl.Fold`): `a + b`, `a * b`, `a ^ k` (`k` a `Nat`) and `a / b` build an
   expression that `val` lowers (`Ex.lower`), `fold` binds as an `FW` (`Ex.bind`), and a store writes into its
   cell (`Ex.into`). Its leaves are coerced: a word is `.w`, a numeral or a `Nat` is `Ex.nat` (an integer, a `g`-power
   when it is a power of two), a field constant `E` is `.c`, an `FW` its expression, a `Shifted` pointer `.sh`, a
   `HeapBuf` its pointer, an action `B Word` `.act`. `GEN ^ k` is the constant `g^k` (`.g k`) and `GEN` is `g`. An `FW`
   is also written as a number (`NatCast`, `OfNat`) or a word.
-* **Memory.** `r[i]` is cell `i` of a frame run `r : List V`, `r[lo:hi]` its cells `lo ..< hi`; `p[i]` is the heap word at `p` indexed by the expression `i` (a word, `Shifted` or `HeapBuf`), read where the expression is lowered: the `g`-power factor of `i` folds into the offset and the rest multiplies the pointer, so `p[GEN ^ k]` is `B.load p k` and `p[GEN ^ k * d]` is `B.load (p · d) k`; `p[lo:hi]` is the heap run of words `lo ..< hi` (`HeapRun`). `x[i] := e` writes `e` into the frame cell (`Ex.into`) or stores it in the heap (`B.store`, the address first).
+* **Memory.** `r[i]` is cell `i` of a frame run `r : List V`, `r[lo:hi]` its cells `lo ..< hi`, `noValue` past the run's end; `p[i]` is the heap word at `p` indexed by the expression `i` (a word, `Shifted` or `HeapBuf`), read where the expression is lowered: the `g`-power factor of `i` folds into the offset and the rest multiplies the pointer, so `p[GEN ^ k]` is `B.load p k` and `p[GEN ^ k * d]` is `B.load (p · d) k`; `p[lo:hi]` is the heap run of words `lo ..< hi` (`HeapRun`). `x[i] := e` writes `e` into the frame cell (`Ex.into`) or stores it in the heap (`B.store`, the address first).
 * **Keccak.** `keccak a b out (tail := t) (len := n)`, or with `(state := s)` the duplex step, is `B.keccak`, `keccak_row cells out`, with every operand and flag named, `B.keccakRow`, `keccak_cells cells out (state := s) (len := n) (final := false)` `B.keccakCells`. An operand written `[x, y]` is message words (`ToMsg`, lowered in order before the hash: a word, an `FW`, a number, `0` the padding run's zero, any other term an `Ex`); any other operand is a frame run or a heap run.
 * **Hints** (advice, unconstrained until a check pins them): `hint_witness "s"` (a fresh cell), `hint_witness dest "s"`, `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`. **Checks**: `assert a == b` (`B.assertEq`), `assert a != b` (`B.assertNe`), `assert log x < n` (a range check at the constant bound `n`: the bound set first, then `x` lowered), `assert log x < log b` (at the runtime bound `b`, `B.rangeCheckRt`), `assert log x ≤ log b` (at the runtime bound `b` itself, `B.rangeCheckK`: the bound lowered first, then `x`), `assert_gpow x`, `assert_in_k a b`.
 -/
@@ -82,8 +82,8 @@ abbrev fold (e : Ex) : B FW := e.bind
 scoped instance (priority := high) : GetElem (List V) Nat Word (fun _ _ => True) :=
   ⟨fun r i _ => ⟨r.getD i default⟩⟩
 
-/-- Cells `lo ..< hi` of a frame run. -/
-def runSlice (r : List V) (lo hi : Nat) : List V := (r.drop lo).take (hi - lo)
+/-- Cells `lo ..< hi` of a frame run, `noValue` past its end. -/
+def runSlice (r : List V) (lo hi : Nat) : List V := (List.range' lo (hi - lo)).map (r.getD · default)
 
 /-- `len` heap words from `ptr·g^lo`: a hint's destination, a Keccak operand or output (`p[lo:hi]` for a pointer `p`). -/
 structure HeapRun where
@@ -96,13 +96,13 @@ instance : Coe HeapRun Cells := ⟨fun r => .heap r.ptr r.lo r.len⟩
 instance : Coe HeapRun Operand := ⟨fun r => .cells (.heap r.ptr r.lo r.len)⟩
 instance : Coe (List V) Dest := ⟨.stack⟩
 
-/-- What `x[lo:hi]` takes: a frame run's cells `lo ..< hi`, or a pointer's heap words `lo ..< hi` (from `p·g^lo`, unchecked). -/
+/-- What `x[lo:hi]` takes: a frame run's cells `lo ..< hi`, or a pointer's heap words `lo ..< hi` (from `p·g^lo`), which end inside a `HeapBuf` (else its pointer is `noValue`). -/
 class Slice (α : Type) (β : outParam Type) where
   slice : α → Nat → Nat → β
 
 instance : Slice (List V) (List V) := ⟨runSlice⟩
 instance {τ : Ty} : Slice (Var τ) HeapRun := ⟨fun p lo hi => ⟨p.v, lo, hi - lo⟩⟩
-instance {n : Nat} : Slice (HeapBuf n) HeapRun := ⟨fun b lo hi => ⟨b.p.v, lo, hi - lo⟩⟩
+instance {n : Nat} : Slice (HeapBuf n) HeapRun := ⟨fun b lo hi => ⟨if hi ≤ n then b.p.v else default, lo, hi - lo⟩⟩
 instance : Slice Shifted HeapRun := ⟨fun p lo hi => ⟨p.base.v, p.exp + lo, hi - lo⟩⟩
 
 scoped macro_rules
@@ -146,7 +146,8 @@ class HeapPtr (α : Type) where
 
 instance {τ : Ty} : HeapPtr (Var τ) := ⟨fun p i => heapAt ⟨p.v⟩ 0 i⟩
 instance : HeapPtr Shifted := ⟨fun p i => heapAt p.base p.exp i⟩
-instance {n : Nat} : HeapPtr (HeapBuf n) := ⟨fun b i => heapAt b.p 0 i⟩
+/-- A `HeapBuf`'s word: the index's constant offset inside it, else its pointer is `noValue`. -/
+instance {n : Nat} : HeapPtr (HeapBuf n) := ⟨fun b i => heapAt (if i.split.1 < n then b.p else default) 0 i⟩
 
 /-- What indexes the heap: an expression, a word, or a shifted pointer. -/
 class HeapIdx (ι : Type) where
@@ -336,7 +337,7 @@ instance {τ : Ty} : ToState (Var τ) := ⟨fun p => .heap p.v 0 stateCells⟩
 class HintWitness (α : Type) (β : outParam Type) where
   hint : α → β
 
-instance : HintWitness String (B Word) := ⟨fun s => do return ⟨(← B.witnessCell s).v⟩⟩
+instance : HintWitness String (B Word) := ⟨B.witnessCell⟩
 instance : HintWitness (List V) (String → B Unit) := ⟨fun d s => B.witness s (.stack d)⟩
 instance : HintWitness Dest (String → B Unit) := ⟨fun d s => B.witness s d⟩
 instance : HintWitness HeapRun (String → B Unit) := ⟨fun d s => B.witness s d⟩
@@ -348,8 +349,7 @@ abbrev hint_bits {τ : Ty} (d : Dest) (x : Var τ) (start nbits : Nat) : B Unit 
 /-- Advice: the `nbits` low bits of `log x` into `d` (`B.hintBitsExpTo`). -/
 abbrev hint_bits_exp {τ : Ty} (d : Dest) (x : Var τ) (nbits : Nat) : B Unit := B.hintBitsExpTo d x nbits
 /-- Advice: `g^max(⌈log₂ v⌉, floor)` of the `nbits` bits at `bits`, into a fresh cell (`B.hintLog2Ceil`). -/
-abbrev hint_log2_ceil (bits : Dest) (nbits floor : Nat) : B Word := do
-  return ⟨(← B.hintLog2Ceil bits nbits floor).v⟩
+abbrev hint_log2_ceil (bits : Dest) (nbits floor : Nat) : B Word := B.hintLog2Ceil bits nbits floor
 /-- Advice: the limbs of `x` into the frame cells `cells` (`B.hintLimbs`). -/
 abbrev hint_limbs {τ : Ty} (x : Var τ) (cells : List V) : B Unit := B.hintLimbs x cells
 /-- `assert_gpow(x)`: `x` is a `g`-power below the memory size (`B.assertGpow`). -/
@@ -357,9 +357,9 @@ abbrev assert_gpow {τ : Ty} (x : Var τ) : B Unit := discard (B.assertGpow x)
 /-- `assert_in_k(a, b)`: both are in `K` (`B.assertInK`). -/
 abbrev assert_in_k {σ τ : Ty} (a : Var σ) (b : Var τ) : B Unit := B.assertInK a b
 
-/-- `assert log x < n`: `x = g^k` with `k < n`, at a constant bound (`B.rangeCheckK`, its bound set first). -/
+/-- `assert log x < n`: `x = g^k` with `k < n`, at a constant bound (`B.rangeCheckK`, its bound set first; `noValue` at `n = 0`). -/
 def assertLog (x : Ex) (n : Nat) : B Unit := do
-  let k ← B.const (gpowE (n - 1))
+  let k : Word ← if n = 0 then pure default else B.const (gpowE (n - 1))
   let _ ← B.rangeCheckK (← x.lower) k
 
 /-- `assert log x ≤ log b`: `x = g^k` with `k ≤ log b`, at the runtime bound `b` itself (`B.rangeCheckK`, the bound lowered first). -/

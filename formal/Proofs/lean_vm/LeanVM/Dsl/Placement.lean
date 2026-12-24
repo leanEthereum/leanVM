@@ -93,9 +93,5 @@ def matchPlaced {τ : Ty} {α : Type} (x : Var τ) (ts : List (Option V))
 
 end B
 
-/-! ## The logic -/
-
-variable {C : CallRel} {rd : Reader}
-
 end
 end LeanVM.Dsl

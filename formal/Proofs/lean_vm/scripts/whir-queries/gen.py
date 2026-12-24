@@ -13,7 +13,7 @@ names = [c for _, c in pairs]
 fns = {c: j for j, c in enumerate(names)}   # name -> core index
 stable = {c: s for s, c in pairs}
 bodies = {}  # coreN -> namespace text
-for t in coredata.legacy_texts(D):
+for t in coredata.indexed_texts(D):
     for m in re.finditer(r'^namespace (core\d+)\n(.*?)^end \1$', t, re.M | re.S):
         bodies[m.group(1)] = m.group(2)
 

@@ -21,8 +21,8 @@ loop helpers it made, named `__loop{k}_{f}` as the compiler names them, `B.loopN
 them as the compiler's queue does: the listed functions, then, walking the queue in order, each
 function's callees in the order its body names them, each the first time it is named.
 
-A callee no listed function elaborates, a listed function nothing reaches, and two different
-functions of one name are errors: the list names exactly what the program runs. Function `i` of the
+A value a function uses and does not make (`unmade`), a callee no listed function elaborates, a listed function nothing
+reaches, and two different functions of one name are errors: the list names exactly what the program runs. Function `i` of the
 order (from `0`) has the index `i + 1` (`FnId`, as the compiled program numbers it, `main` the first): every
 call, named while elaborating by its callee's name's code (`fnCode`), is renumbered so (`Stmt.renumber`).
 -/
@@ -54,6 +54,27 @@ partial def Stmt.renumber (r : FnId → FnId) : Core.Stmt → Core.Stmt
   | .dispatch x fs args rets => .dispatch x (fs.map r) args rets
   | s => s
 
+/-- The values each statement names itself, a block's statements before the one that holds it: in the order of the
+trace's `emit` events. -/
+partial def ownVals : List Core.Stmt → List (List V)
+  | [] => []
+  | s :: ss => (match s with
+      | .ite c z nz => ownVals z ++ ownVals nz ++ [[c]]
+      | .match_ x arms => arms.flatMap ownVals ++ [[x]]
+      | s => [s.vals]) ++ ownVals ss
+
+/-- The source line of the first statement naming a value that is no parameter and that the function does not make, if
+there is one: `noValue`. -/
+def unmade (e : Elab) : Option SrcLine := do
+  let made : Std.HashSet V := e.1.trace.foldl (init := .ofList e.1.core.params) fun made ev =>
+    match ev with
+    | .alloc vs _ => made.insertMany vs
+    | _ => made
+  let j ← (ownVals e.1.core.body).findIdx? (·.any fun v => !made.contains v)
+  let emits := (List.range e.1.trace.size).filter fun i => (e.1.trace[i]?).any isEmit
+  let at_ := emits.getD j 0
+  return ((e.2.filter (·.1 ≤ at_)).back?.map (·.2)).getD {}
+
 /-- The program `prog` lists, elaborated: every function the compiler lowers, in its order, each
 with its trace and its source lines. With `from_ := some f`, the program is the functions `f`
 reaches, the others listed with it left out: a `main` over a library's functions. -/
@@ -64,6 +85,10 @@ def assemble (prog : List (String × List GFn)) (from_ : Option String := none) 
   for (_, fs) in prog do
     for f in fs do
       for e in f.elab do
+        if let some l := unmade e then
+          throw s!"`{e.1.name}`{if l.line == 0 then "" else s!", {l.file}:{l.line}"}: a value the function does not \
+            have: an index or a slice past the end of its buffer, a `mul_range` that ends before it starts, a bound \
+            `< 0`, a default never set, or, in a loop, a value of the enclosing function it does not carry"
         let n := e.1.core.id
         match byCode[n]? with
         | some old =>

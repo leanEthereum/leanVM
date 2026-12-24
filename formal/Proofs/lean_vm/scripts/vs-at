@@ -24,7 +24,7 @@ def body(name):
     if name not in NAMES:
         sys.exit(f"vs-at: no core function {name}")
     j = NAMES.index(name)
-    b = re.search(r"^namespace core%d\n(.*?)^end core%d$" % (j, j), coredata.legacy_texts(D)[j], re.M | re.S)
+    b = re.search(r"^namespace core%d\n(.*?)^end core%d$" % (j, j), coredata.indexed_texts(D)[j], re.M | re.S)
     return [l for l in b.group(1).split("\n") if l.startswith("  .")]
 
 

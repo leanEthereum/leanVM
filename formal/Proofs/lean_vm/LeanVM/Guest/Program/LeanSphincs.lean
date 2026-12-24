@@ -20,7 +20,7 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 @[expose] public section
 
-/-- The bits digest cell q holds of FORS leaf ch's half w (0 the low one) at value k, a constant (`sp_md_bits` adds it to its accumulator). A leaf's bits run most significant first from digest bit SP_FORS_HEIGHT ch (base_2b), so the half's lowest is digest bit p and the others below it: in p's byte from bit 7 - p % 8 up, then in the byte before from bit 0 up. -/
+/-- The bits digest cell q holds of FORS leaf ch's half w (0 the low one) at value k, a constant. A leaf's bits run most significant first from digest bit SP_FORS_HEIGHT ch (base_2b), so the half's lowest is digest bit p and the others below it: in p's byte from bit 7 - p % 8 up, then in the byte before from bit 0 up. -/
 def spMdBits (ch w k q : Nat) : Nat :=
   let p := SP_FORS_HEIGHT * ch + SP_FORS_HEIGHT - 1 - SP_FORS_HALF * w
   let n := p % 8 + 1

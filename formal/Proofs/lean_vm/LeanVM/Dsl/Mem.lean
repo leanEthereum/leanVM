@@ -2,9 +2,8 @@
   LeanVM.Dsl.Mem
 
   Memory in the embedded guest language beyond loads and stores: `addr` pointers to frame runs,
-  shifted pointers made values where one is needed, heap buffers with a static size whose
-  slices are bounds-checked by a proof, runtime-start heap slices, `StackBuf` slices, dynamic
-  `HeapBuf`s and constant arrays.
+  shifted pointers made values where one is needed, heap buffers with a static size,
+  dynamic `HeapBuf`s and constant arrays.
 -/
 
 module
@@ -23,9 +22,9 @@ An `addr` pointer names its frame run and no value (`B.addr`, `Kind.unnamed`): a
 constant offset is the run's cell (`B.deref`), and it is made a value, shifted or not, as the `addr` of the run
 from that cell on, once per scope (`B.matAddr`).
 
-A `HeapBuf n` carries its size in its type: a slice or an element at a compile-time offset takes a
-proof that it lies inside, the whole span of a slice at once. A runtime-start slice `buf[i:i + k]` is the product
-`buf · i` with the constant offset folded, unchecked at compile time.
+A `HeapBuf n` carries its size in its type: `HeapBuf.slice` takes a proof that the whole span lies inside, and an index
+or a slice of the notation past the end is refused (`LeanVM.Dsl.Notation`). A runtime part of an index is unchecked at
+compile time.
 -/
 
 namespace LeanVM.Dsl
@@ -34,7 +33,7 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Compiler
 
 @[expose] public section
 
-/-- The largest offset a `DEREF` folds. -/
+/-- The largest offset a `DEREF` folds, below what one holds (`Compiler.foldMaxExp`). -/
 def foldMax : Nat := 2 ^ 16
 
 /-- A heap buffer of `n` words. -/

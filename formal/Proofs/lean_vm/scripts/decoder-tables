@@ -24,7 +24,7 @@ OUT = "LeanVM/Guest/DecoderTables/GuestTables.lean"
 
 def cores():
     out = {}
-    for s in coredata.legacy_texts("LeanVM/Guest/Data"):
+    for s in coredata.indexed_texts("LeanVM/Guest/Data"):
         for m in re.finditer(r"noncomputable def core(\d+) : Core\.Fn where\n  id := \d+\n"
                              r"  params := (.*?)\n  body", s, re.S):
             p = m.group(2).strip()

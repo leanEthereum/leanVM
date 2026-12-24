@@ -119,6 +119,9 @@ def signatures():
     D = coreir.load()
     old = written()
     out, kept, need = {}, 0, []
+    stale = sorted(set(old) - set(D['core']))
+    if stale:
+        raise SystemExit('sigc: contracts.tsv holds contracts of functions the guest does not have: ' + ', '.join(stale))
     for k in sorted(D['core']):
         if k in SEEDS:
             out[k] = ' '.join(SEEDS[k].split())

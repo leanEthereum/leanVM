@@ -149,7 +149,7 @@ inductive Atom where
   | copy (d s : V)
   /-- `DEREF`: `p` is in `K` and the word at `p·g^off` is `d`. -/
   | load (d p : V) (off : Nat)
-  /-- `assert a == b`: `XOR` into the frame's zero cell. -/
+  /-- `assert a == b`: `MUL` by the frame's one cell, `a = b`. -/
   | assertEq (a b : V)
   /-- `assert a != b` on `x = a + b`: `p = x · inv` (`MUL`) and `p = 1` (`SET`). -/
   | assertNe (x inv p : V)

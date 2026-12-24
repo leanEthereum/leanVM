@@ -131,7 +131,6 @@ part_export() {
     rm -rf .lake/guest-before
     if compgen -G "LeanVM/Guest/Data/Core*.lean" > /dev/null; then
       mkdir -p .lake/guest-before/Data && cp LeanVM/Guest/Data/Core*.lean .lake/guest-before/Data/
-      if [ -d LeanVM/Guest/Fn ]; then cp -R LeanVM/Guest/Fn .lake/guest-before/Fn; fi
       if [ -d LeanVM/Guest/Pack ]; then cp -R LeanVM/Guest/Pack .lake/guest-before/Pack; fi
     fi
   fi
