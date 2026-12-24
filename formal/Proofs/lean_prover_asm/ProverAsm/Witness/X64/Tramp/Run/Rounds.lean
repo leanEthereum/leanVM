@@ -402,7 +402,7 @@ theorem Ok.lanesLeaf (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → Machine
     rw [e] at h
     exact not_inLim4 hrs hnw4 (o := 144 + i) (by omega)
       (fun q hq ↦ ⟨(hlq q hq).1, by have := (hlq q hq).2.2; omega⟩) h
-  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := id hrt1
+  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn⟩, -⟩ := id hrt1
   have hstL : (g 32, blockBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hstM, hstW, -⟩ := hrtσ.2.1.2.2 _ hstL
   have htab : TablesIn st1.data.dmem lanesTables := fun tb htb ↦ by

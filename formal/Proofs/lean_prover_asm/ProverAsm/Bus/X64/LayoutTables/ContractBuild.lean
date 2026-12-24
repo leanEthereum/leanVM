@@ -363,12 +363,13 @@ def FlushesArithPre (rt : Runtime) (S : Nat) (σ : RtState) (mul : Bool) (m : Ma
     RefTableAt σ S towerLanesLabel (towerLanesSlices.map fun t ↦ (t.1, t.2.length / 16)) m
 
 /-- `flushes_arith`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what
-was unmapped; the result holds `flushesArithRs opcode multiply`, the blocks it owns the call's new live blocks;
-the direction flag clear. -/
+was unmapped; the result holds `flushesArithRs opcode multiply`, its two buffers below `2^63` bytes, the blocks it
+owns the call's new live blocks; the result not the runtime's; the direction flag clear. -/
 def FlushesArithPost (rt : Runtime) (S : Nat) (σ : RtState) (mul : Bool) (m m' : MachineData) : Prop :=
   ∃ σ' s, RtPost rt S σ σ' (InRange (reg m .rdi) 48) m m' ∧
-    FlushesAt m'.dmem (reg m .rdi) (flushesArithRs (reg m .rsi).toNat mul) s ∧ NewBlocks S σ σ' m m' s.blocks ∧
-    m'.df = false
+    FlushesAt m'.dmem (reg m .rdi) (flushesArithRs (reg m .rsi).toNat mul) s ∧
+    24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63 ∧ NewBlocks S σ σ' m m' s.blocks ∧
+    NotOwned σ' [(reg m .rdi, 48)] ∧ m'.df = false
 
 end
 

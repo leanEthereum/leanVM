@@ -365,7 +365,14 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
   refine (trampoline_run hp (vmov_spec hp hdk) (seed_spec hp hdk) hS hc hcn hrdi hrsi hrdx hst hJ
     h0 h1 h2 h3 h4 hvw hbm hb64 hconst hca hwords).mono fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦
       Or.inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv,
-        hdf'.trans hdf⟩, ?_⟩
+        hdf'.trans hdf, ?_⟩, ?_⟩
+  · -- The hole: the claim writes only the buffer, data memory, and its stack.
+    refine ProverX64V3Clmul.Runtime.holeKept_of_stack (W := InRange base (8 * n)) hst
+      (fun p hp ↦ ?_) fun p h ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hbm h
+    rw [hso p fun h ↦ hp (Or.inr (by
+      simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
+      ProverAsm.Runtime.get?_gPowersEff gWord hb64,
+      ite_eq_right fun h ↦ hp (Or.inl (inTasks_buf h))]
   -- Memory changed only in the job's bytes and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ GPowersJ data e v base n p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by

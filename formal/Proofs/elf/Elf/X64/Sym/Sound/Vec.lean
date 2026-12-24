@@ -208,6 +208,40 @@ theorem bytes_pow (w : AvxWidth) : ∃ k, w.bytes = 2 ^ k := by
   · exact ⟨5, rfl⟩
   · exact ⟨6, rfl⟩
 
+theorem lane_addr (a : BitVec 64) (j : Nat) :
+    a + (Sym.lit 8).eval env + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (8 + j) := by
+  rw [show (Sym.lit 8).eval env = BitVec.ofNat 64 8 from rfl, addr_add]
+
+/-- **The bytes a vector load reads are bytes of `env`'s regions.** -/
+theorem Match.loadV_rd (hm : Match env S m) (hwf : env.WFRo) :
+    ∀ {n : Nat} {a : Sym} {ls : List Sym}, S.loadV a n = some ls →
+      ∀ j < 8 * n, env.Rd (a.eval env + BitVec.ofNat 64 j)
+  | 0, _, _, _ => fun j hj => absurd hj (by omega)
+  | n + 1, a, ls, h => by
+    simp only [SState.loadV, Option.bind_eq_bind, Option.bind_eq_some_iff,
+      Option.some.injEq] at h
+    obtain ⟨v, hv, vs, hvs, -⟩ := h
+    intro j hj
+    by_cases hj8 : j < 8
+    · exact hm.loadAt_rd hwf hv j hj8
+    · have := hm.loadV_rd hwf hvs (j - 8) (by omega)
+      rwa [eval_mkAdd64, lane_addr, show 8 + (j - 8) = j by omega] at this
+
+/-- **The bytes a vector store writes are bytes of `env`'s writable regions.** -/
+theorem Match.storeV_wr (hwf : env.WFRo) :
+    ∀ {ls : List Sym} {a : Sym} {S S' : SState} {m : MachineData}, Match env S m →
+      S.storeV a ls = some S' → ∀ j < 8 * ls.length, env.Wr (a.eval env + BitVec.ofNat 64 j)
+  | [], _, _, _, _, _, _ => fun j hj => absurd hj (by simp)
+  | u :: us, a, S, S', m, hm, h => by
+    simp only [SState.storeV, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨S₁, h1, h2⟩ := h
+    obtain ⟨-, hm₁⟩ := hm.storeAt hwf h1 (by decide) (by decide) _ (store_bytes .W64 (u.eval env))
+    intro j hj
+    by_cases hj8 : j < 8
+    · exact hm.storeAt_wr hwf h1 j hj8
+    · have := Match.storeV_wr hwf hm₁ h2 (j - 8) (by simp at hj; omega)
+      rwa [eval_mkAdd64, lane_addr, show 8 + (j - 8) = j by omega] at this
+
 /-- Kraken's alignment check passes on an access the executor allows. -/
 theorem check_ok (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {a : Sym} {ca : Bool}
     (h : (!ca || S.alignedAt a w.bytes) = true) :
@@ -225,8 +259,8 @@ theorem check_ok (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {a : Sym} 
 theorem Match.readV (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {o : AvxRegOrMem w}
     {ca : Bool} {ls : List Sym} (h : S.readV o ca = some ls) (p : Std.Rco Int64)
     {ret : w.type → MachineData → Effects} {post : MachineState → Prop}
-    (hret : ∀ x : w.type, VecOk env ls x → (ret x m).All post) :
-    (o.interp m p ret ca).All post := by
+    (hret : ∀ x : w.type, VecOk env ls x → (ret x m).AllEnv env post) :
+    (o.interp m p ret ca).AllEnv env post := by
   cases o with
   | avx r => exact hret _ (hm.getV h)
   | mem a =>
@@ -235,12 +269,15 @@ theorem Match.readV (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {o : Av
     split at hl
     · rename_i hc
       obtain ⟨hlen, hld⟩ := hm.loadV hwf hl
+      have hrd := hm.loadV_rd hwf hl
       have hA := hm.addr hxa p
-      show (m.loadAvx _ w ret ca).All post
+      show (m.loadAvx _ w ret ca).AllEnv env post
       unfold MachineData.loadAvx
       rw [hA, check_ok hm hwf hc]
       simp only [Bool.false_eq_true, ↓reduceIte]
-      rw [Kraken.Effects.All_require_read_access, bytes_eq_lanes, hld]
+      rw [bytes_eq_lanes]
+      refine Kraken.Effects.AllAcc.read hrd ?_
+      rw [hld]
       exact hret _ (vecOk_ofInt (by rw [bits_eq_lanes]; omega) ls)
     · cases hl
 
@@ -249,16 +286,18 @@ theorem storeAvx_All (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {a : S
     (hc : (!ca || S.alignedAt a w.bytes) = true)
     {ls : List Sym} {S' : SState} (hs : S.storeV a (mkLanes (vlanes w) (vlaneAt ls)) = some S')
     {x : w.type} (hx : VecOk env ls x) {ret : MachineData → Effects} {post : MachineState → Prop}
-    (hret : ∀ m', Match env S' m' → (ret m').All post) :
-    (m.storeAvx (a.eval env) x ret ca).All post := by
+    (hret : ∀ m', Match env S' m' → (ret m').AllEnv env post) :
+    (m.storeAvx (a.eval env) x ret ca).AllEnv env post := by
   obtain ⟨hsome, hm'⟩ := Match.storeV hwf hm hs (by rw [length_mkLanes]; cases w <;> decide)
+  have hwr := Match.storeV_wr hwf hm hs
   unfold MachineData.storeAvx
   rw [check_ok hm hwf hc]
   simp only [Bool.false_eq_true, ↓reduceIte]
-  rw [Kraken.Effects.All_require_write_access]
-  rw [length_mkLanes] at hsome hm'
+  rw [length_mkLanes] at hsome hm' hwr
+  rw [bytes_eq_lanes]
+  refine Kraken.Effects.AllAcc.write hwr ?_
   obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp hsome
-  rw [bytes_eq_lanes, hy]
+  rw [hy]
   apply hret
   rw [storeInt_toInt _ _ _ (by rw [bits_eq_lanes]; omega) x,
     toNat_of_vecOk (hx.fit (vlanes w) (bits_eq_lanes w)) (by rw [bits_eq_lanes]; omega)
@@ -278,8 +317,8 @@ theorem Match.setAvxReg (hm : Match env S m) {w : AvxWidth} (r : AvxReg w) {ls :
 theorem Match.writeV (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {d : AvxDst w}
     {ca : Bool} {ls : List Sym} {S' : SState} (h : S.writeV d ls ca = some S') {x : w.type}
     (hx : VecOk env ls x) (p : Std.Rco Int64) {next : MachineData → Effects}
-    {post : MachineState → Prop} (hnext : ∀ m', Match env S' m' → (next m').All post) :
-    (m.setAvx d x p next ca).All post := by
+    {post : MachineState → Prop} (hnext : ∀ m', Match env S' m' → (next m').AllEnv env post) :
+    (m.setAvx d x p next ca).AllEnv env post := by
   cases d with
   | avx r =>
     cases h
@@ -290,7 +329,7 @@ theorem Match.writeV (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {d : A
     obtain ⟨xa, hxa, hs⟩ := h
     split at hs
     · rename_i hc
-      show (m.storeAvx _ x next ca).All post
+      show (m.storeAvx _ x next ca).AllEnv env post
       rw [hm.addr hxa p]
       exact storeAvx_All hm hwf hc hs hx hnext
     · cases hs
@@ -315,8 +354,8 @@ theorem Match.setAvxLegacyReg (hm : Match env S m) {w : AvxWidth} (r : AvxReg w)
 theorem Match.writeLegacy (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {d : AvxDst w}
     {ca : Bool} {ls : List Sym} {S' : SState} (h : S.writeLegacy d ls ca = some S') {x : w.type}
     (hx : VecOk env ls x) (p : Std.Rco Int64) {next : MachineData → Effects}
-    {post : MachineState → Prop} (hnext : ∀ m', Match env S' m' → (next m').All post) :
-    (m.setAvxLegacy d x p next ca).All post := by
+    {post : MachineState → Prop} (hnext : ∀ m', Match env S' m' → (next m').AllEnv env post) :
+    (m.setAvxLegacy d x p next ca).AllEnv env post := by
   cases d with
   | avx r =>
     simp only [SState.writeLegacy, Option.bind_eq_bind, Option.bind_eq_some_iff,
@@ -328,7 +367,7 @@ theorem Match.writeLegacy (hm : Match env S m) (hwf : env.WFRo) {w : AvxWidth} {
     obtain ⟨xa, hxa, hs⟩ := h
     split at hs
     · rename_i hc
-      show (m.storeAvx _ x next ca).All post
+      show (m.storeAvx _ x next ca).AllEnv env post
       rw [hm.addr hxa p]
       exact storeAvx_All hm hwf hc hs hx hnext
     · cases hs

@@ -260,9 +260,10 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The partial word's head**: from `partC` to `p1C`, lane `w` of the four states loaded. -/
-theorem part_head (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem part_head {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) p1C (P1P m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 30 = g 30) st := by
   obtain ⟨hdf, h40, hst, G, hT⟩ := hA.p
@@ -287,7 +288,8 @@ theorem part_head (hp : Placed code k) (hpre : HashManyPre S m0)
     have := List.all_eq_true.mp hall lf hlf
     simp only [Bool.and_eq_true, beq_iff_eq] at this
     exact this
-  refine At2.walk hp hB hl' (allOf_retOk (List.all_eq_true.mpr fun lf hlf => by
+  refine At2.walkR hR.lift hp hB (cut_in0 hpre hB rfl rfl (fun _ hr => hr) h40) hl'
+    (allOf_retOk (List.all_eq_true.mpr fun lf hlf => by
     rw [(hstop lf hlf).1]; rfl)) (allOf_of_forall fun lf hlf st' hh => ?_)
   obtain ⟨hm, -, hpc⟩ := hh
   rw [(hstop lf hlf).2] at hm

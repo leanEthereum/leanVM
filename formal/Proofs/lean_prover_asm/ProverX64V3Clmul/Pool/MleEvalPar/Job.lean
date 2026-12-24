@@ -53,8 +53,8 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
     (fun p hp ↦ ⟨(hoff p (.inr hp)).1, (hoff p (.inr hp)).2.1⟩)
     (fun p hp ↦ ⟨fun h ↦ hJ p hp (by rw [hrel (a := y.data) (p := p)]; exact words_inJ hwd h),
       fun h ↦ hJ p hp (.inr (.inr (.inr (.inr (.inr (.inl h))))))⟩) hrt hdf)
-    fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121, hrax1, hT, hdf1, σ', hinv', hlive', hgot', hkl,
-      hown'⟩ ↦ ?_
+    fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121, hrax1, hT, hH1, hdf1, σ', hinv', hlive', hgot',
+      hkl, hown'⟩ ↦ ?_
   let dT := st1.data.dmem
   -- To the epilogue: the first row by the slot's tag bit, then the loop.
   have hepi : Eventually (step1 Host.exe) (EpiAt k S y c m dT) st1 := by
@@ -74,7 +74,7 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
       exact Eventually.bind (head_clear hp hev hx hT hdf1 hbx1 hr151 (Nat.mod_two_ne_one.mp htag) hm3 hpc3) hafter
   refine Eventually.bind hepi fun st2 h2 ↦ (epi_run hx hT hp h2).mono
     fun st' ⟨hpc', hsp', hsv', hsl', hso', hk', hdf'⟩ ↦ .inl ⟨hpc', hsp', σ', lines,
-      ⟨⟨_, rfl, ?_⟩, ⟨hsv', ?_⟩, hdf'⟩, ?_⟩
+      ⟨⟨_, rfl, ?_⟩, ⟨hsv', ?_⟩, hdf', ?_⟩, ?_⟩
   all_goals
     have hmidE := h2.mid
     have hscRet : ∀ p, scratch m S p → scratchRet m S p := fun p h ↦ by
@@ -101,6 +101,16 @@ theorem mle_jobSpec (hp : Placed code k) {rt : Runtime} {T : Nat} {tbs : Nat →
       refine hout p hs (fun h ↦ hp (.inl h)) (fun h ↦ hp (.inr ⟨.inl h, hnoNew p⟩))
         (hsome p fun hn ↦ hp (.inr ⟨.inr (.inl hn), hnoNew p⟩))
   · exact fun p hp ↦ hk' p (hmidE.2 p (hT.kept p hp))
+  · -- The hole: the entry and `__tls_get_addr` leave it alone (`entry_run`); then the claim
+    -- writes only its stack and its slot, data memory.
+    refine hH1.trans (ProverAsm.Runtime.HoleKept.of_sameOutside (m := st1.data)
+      (R := fun p ↦ Low m S p ∨ InRange (y.slot c.worker) 32 p)
+      (fun p h ↦ (hso' p fun hs ↦ h (.inr hs)).trans (hmidE.1 p h)) fun p h ↦ hT.kept p ?_)
+    rcases h with h | h
+    · have h1 := hst.1
+      have hi := hst.2.2 (p - (rspOf m - BitVec.ofNat 64 S)).toNat (by unfold Low InRange at h; omega)
+      rwa [← hrel] at hi
+    · exact J_mapped hx (hslJ p h)
   · -- The runtime's state: `σ'` after `__tls_get_addr`, the scratches' lines unchanged.
     have hlowM : ∀ p, Low m S p → ¬ σ.own p ∧ (m.dmem.get? p).isSome := fun p h ↦ by
       refine ⟨(hoff p (.inr (hscRet p (hlowS p h)))).1, ?_⟩

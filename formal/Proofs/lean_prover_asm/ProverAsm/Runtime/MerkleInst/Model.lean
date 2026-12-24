@@ -41,17 +41,18 @@ theorem absorbStep_node_eq {st : Builder} (hN : st.numLeaves = N) (hl : st.lanes
 theorem absorbStep_arrive_eq {st : Builder} (hN : st.numLeaves = N) (d : DataMem)
     (fuel level first n : Nat)
     (hw : wordOf d (unitAddr uptr level (first / min unitNodes (N >>> level))) 8 =
-      st.units level (first / min unitNodes (N >>> level))) :
+      st.units level (first / min unitNodes (N >>> level)))
+    (hin : InUnits N level (first / min unitNodes (N >>> level))) :
     absorbStep cx.π (.arrive fuel level first n) st =
       ({ st with units := fun l u ↦ if l = level ∧ u = first / min unitNodes (N >>> level) then
           st.units level (first / min unitNodes (N >>> level)) + n else st.units l u },
         (memStep cx base uptr N cut (.arrive fuel level first n) d).2) := by
-  simp only [absorbStep, memStep, Builder.width, hN, hw]
+  simp only [absorbStep, memStep, Builder.width, hN, hw, hin, true_and]
 
-/-- A first step's place, on memory. -/
-theorem memStep_start_pc (β : Nat) (rows : List (List UInt8)) (hlen : rows.length = 2 ^ cx.sh.b)
+/-- A claimed block's step's place, on memory. -/
+theorem memStep_claimed_pc (β : Nat) (rows : List (List UInt8)) (hlen : rows.length = 2 ^ cx.sh.b)
     (hcb : cut ≤ cx.sh.b) (d : DataMem) :
-    (memStep cx base uptr N cut (.start (β * 2 ^ cx.sh.b) rows) d).2 =
+    (memStep cx base uptr N cut (.claimed (β * 2 ^ cx.sh.b) rows) d).2 =
       .node 64 cut (β * 2 ^ (cx.sh.b - cut)) (2 ^ (cx.sh.b - cut)) := by
   simp only [memStep, hlen]
   by_cases h0 : cut = 0

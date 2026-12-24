@@ -339,54 +339,54 @@ theorem ok_entry : callOk2 [] [] eqRes entryC eC 6 wEntry.S1 lim0 [(0, 40, 64)] 
     writesWithin wEntry.S1 lim0 = true ∧
     (entryC.dirty ++ lim0 ++ [(0, 40, 64)]).all (covered [] (exOf [] eqRes) entryC eC) = true ∧
     wEntry.S1.reg .rsi = some rsiS ∧ wEntry.S1.reg .rdx = some rdxS ∧
-    wEntry.S1.reg .rdi = some (.ptr 0 40) ∧ wEntry.S1.reg .rsp = some (.ptr 0 0) := by heavy_decide
+    wEntry.S1.reg .rdi = some (.ptr 0 40) ∧ wEntry.S1.reg .rsp = some (.ptr 0 0) := by decide +kernel
 
 theorem ok_entry_fail : edgeOkF 18 [] entryC sC 1 wEntry.S0 lim0 = true ∧
-    (entryC.dirty ++ lim0).all (covered [] [] entryC sC) = true := by heavy_decide
+    (entryC.dirty ++ lim0).all (covered [] [] entryC sC) = true := by decide +kernel
 
 theorem ok_wE_div : edgeOkF 18 σD eC d0C 6 wE.S0 lim0 = true ∧
     (eC.dirty ++ lim0).all (covered σD [] eC d0C) = true ∧
     regOf wE.S0 .rax = .un (.zext .W8) .W32 (.bin .merge .W8 (.reg .rax) (.lit 24)) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_wE_malloc : callOk2 σS0 [(.rax, 25)] [] eC mC 6 wE.S1 lim0 [] [] = true ∧
     (eC.dirty ++ lim0 ++ []).all (covered σS0 (exOf [(.rax, 25)] []) eC mC) = true ∧
-    writesWithin wE.S1 lim0 = true ∧ regOf wE.S1 .r14 = .lit 0 := by heavy_decide
+    writesWithin wE.S1 lim0 = true ∧ regOf wE.S1 .r14 = .lit 0 := by decide +kernel
 
 theorem ok_wD : callOk2 σS [(.rax, 25)] [] d1C mC 6 wD.S0 lim0 [] [] = true ∧
     (d1C.dirty ++ lim0 ++ []).all (covered σS (exOf [(.rax, 25)] []) d1C mC) = true ∧
     writesWithin wD.S0 lim0 = true ∧ regOf wD.S0 .r14 = slotS ∧
-    wD.S0.reg .rdi = some (.bin .shl .W64 (.lit 1536) slotS) := by heavy_decide
+    wD.S0.reg .rdi = some (.bin .shl .W64 (.lit 1536) slotS) := by decide +kernel
 
-theorem ok_div_cov : (d0C.dirty ++ lim0).all (covered [] [] d0C d1C) = true := by heavy_decide
+theorem ok_div_cov : (d0C.dirty ++ lim0).all (covered [] [] d0C d1C) = true := by decide +kernel
 
 /-- Directive `30` is `divb %r15b`. -/
-theorem code_30 : OpenSlotWeights.code[30]? = some (divbDir .r15) := by heavy_decide
+theorem code_30 : OpenSlotWeights.code[30]? = some (divbDir .r15) := by decide +kernel
 
 /-- **`slot_log` as the code computes it**: `64 - lzcnt(25 q - 1)` is `log2Ceil (25 q)` for the
 quotients `q` of `24` by a depth up to `24`, and `1536 << slot_log` is `24 · 64 · 2^slot_log`. -/
 theorem slotF_table : ∀ q < 25, 0 < q →
     slotF (BitVec.ofNat 64 q) = BitVec.ofNat 64 (LeanVM.log2Ceil (25 * q)) ∧
-      LeanVM.log2Ceil (25 * q) ≤ 10 := by heavy_decide
+      LeanVM.log2Ceil (25 * q) ≤ 10 := by decide +kernel
 
 /-- `64 << L` and `1536 << L` for `L ≤ 10`. -/
 theorem shl_table : ∀ L ≤ 10, BinOp.apply .shl .W64 (BitVec.ofNat 64 64) (BitVec.ofNat 64 L) =
       BitVec.ofNat 64 (64 * 2 ^ L) ∧
     BinOp.apply .shl .W64 (BitVec.ofNat 64 1536) (BitVec.ofNat 64 L) =
-      BitVec.ofNat 64 (24 * (64 * 2 ^ L)) := by heavy_decide
+      BitVec.ofNat 64 (24 * (64 * 2 ^ L)) := by decide +kernel
 
 theorem ok_wM : edgeOkF 18 σZ0 mC zC 6 wM.S1 lim0 = true ∧
-    (mC.dirty ++ lim0).all (covered σZ0 [] mC zC) = true := by heavy_decide
+    (mC.dirty ++ lim0).all (covered σZ0 [] mC zC) = true := by decide +kernel
 
 theorem ok_wZ_loop : edgeOkF 18 σZ zC zC 6 wZ.S0 (lim0 ++ [(6, 0, 192)]) = true ∧
     (zC.dirty ++ lim0).all (covered σZ [] zC zC) = true ∧
     (∀ o < 192, findWrite 6 o wZ.S0.mem = some (.lit 0, o % 8)) ∧
     regOf wZ.S0 .rax = .ptr 6 192 ∧ regOf wZ.S0 .rcx = .bin .add .W64 (.lit 8) (.var 27) := by
-  heavy_decide
+  decide +kernel
 
 theorem ok_wZ_out : edgeOkF 18 [] zC xC 6 wZ.S1 (lim0 ++ [(6, 0, 384)]) = true ∧
     (zC.dirty ++ lim0).all (covered [] [] zC xC) = true ∧
-    (∀ o < 384, findWrite 6 o wZ.S1.mem = some (.lit 0, o % 8)) := by heavy_decide
+    (∀ o < 384, findWrite 6 o wZ.S1.mem = some (.lit 0, o % 8)) := by decide +kernel
 
 theorem ok_wZ_seg : edgeOkF 18 σO0 zC oC 6 wZ.S2 (lim0 ++ [(6, 0, 384)]) = true ∧
     (zC.dirty ++ lim0).all (covered σO0 [] zC oC) = true ∧
@@ -394,56 +394,56 @@ theorem ok_wZ_seg : edgeOkF 18 σO0 zC oC 6 wZ.S2 (lim0 ++ [(6, 0, 384)]) = true
     regOf wZ.S2 .r10 = .bin .mul .W64 (.var 8) (.lit 1600) ∧
     regOf wZ.S2 .r11 = .bin .add .W64 (.lit 16)
       (.bin .add .W64 (.bin .mul .W64 (.var 8) (.lit 38400)) (.var 25)) ∧
-    regOf wZ.S2 .r9 = .load 2 32 8 ∧ regOf wZ.S2 .r8 = .load 2 40 8 := by heavy_decide
+    regOf wZ.S2 .r9 = .load 2 32 8 ∧ regOf wZ.S2 .r8 = .load 2 40 8 := by decide +kernel
 
 theorem ok_wO : edgeOkF 18 σI0 oC iC 6 wO.S1 lim0 = true ∧
-    (oC.dirty ++ lim0).all (covered σI0 [] oC iC) = true := by heavy_decide
+    (oC.dirty ++ lim0).all (covered σI0 [] oC iC) = true := by decide +kernel
 
 theorem ok_wI : edgeOkF 18 [] iC cC 7 wI.S2 lim0 = true ∧
-    (iC.dirty ++ lim0).all (covered [] [] iC cC) = true := by heavy_decide
+    (iC.dirty ++ lim0).all (covered [] [] iC cC) = true := by decide +kernel
 
 theorem ok_wC : edgeOkF 18 σA cC aC 9 wC.S0 lim0 = true ∧
-    (cC.dirty ++ lim0).all (covered σA [] cC aC) = true := by heavy_decide
+    (cC.dirty ++ lim0).all (covered σA [] cC aC) = true := by decide +kernel
 
 /-- The segment's increment and `eq[segment]`'s address. -/
 theorem ok_wO_regs : regOf wO.S1 .r13 = .bin .add .W64 (.var 28) (.lit 1) ∧
     regOf wO.S1 .rbp = .bin .add .W64 (.var 22)
       (.bin .mul .W64 (.bin .add .W64 (.var 28) (.bin .mul .W64 (.var 28) (.lit 2))) (.lit 8)) := by
-  heavy_decide
+  decide +kernel
 
 /-- The weight's and the segment's next offsets. -/
 theorem ok_wB_regs : regOf wB.S0 .r12 = .bin .add .W64 (.lit 24) (.var 35) ∧
     regOf wB.S1 .r10 = .bin .add .W64 (.lit 1600) (.var 29) ∧
-    regOf wB.S1 .r11 = .bin .add .W64 (.lit 38400) (.var 30) := by heavy_decide
+    regOf wB.S1 .r11 = .bin .add .W64 (.lit 38400) (.var 30) := by decide +kernel
 
 theorem ok_wA : edgeOkF 18 σB aC bC 9 wA.S0 lim0 = true ∧
-    (aC.dirty ++ lim0).all (covered σB [] aC bC) = true := by heavy_decide
+    (aC.dirty ++ lim0).all (covered σB [] aC bC) = true := by decide +kernel
 
 theorem ok_wB_next : edgeOkF 18 σI bC iC 7 wB.S0 (lim0 ++ [(8, 0, 24)]) = true ∧
-    (bC.dirty ++ lim0).all (covered σI [] bC iC) = true := by heavy_decide
+    (bC.dirty ++ lim0).all (covered σI [] bC iC) = true := by decide +kernel
 
 theorem ok_wB_seg : edgeOkF 18 σO bC oC 6 wB.S1 (lim0 ++ [(8, 0, 24)]) = true ∧
-    (bC.dirty ++ lim0).all (covered σO [] bC oC) = true := by heavy_decide
+    (bC.dirty ++ lim0).all (covered σO [] bC oC) = true := by decide +kernel
 
 theorem ok_wB_out : edgeOkF 18 [] bC xC 6 wB.S1 (lim0 ++ [(8, 0, 24)]) = true ∧
-    (bC.dirty ++ lim0).all (covered [] [] bC xC) = true := by heavy_decide
+    (bC.dirty ++ lim0).all (covered [] [] bC xC) = true := by decide +kernel
 
-theorem ok_wX_ret : exitOk 128 xC.toCut wX.S0 (.var 16) (lim0 ++ [(1, 0, 24)]) = true := by heavy_decide
+theorem ok_wX_ret : exitOk 128 xC.toCut wX.S0 (.var 16) (lim0 ++ [(1, 0, 24)]) = true := by decide +kernel
 
 /-- The division as one step: the cut before it, RAX and the flags forgotten, is the cut after it. -/
 theorem ok_div : edgeOkF 18 [] d0C d1C 6 ((d0C.S.setReg .rax none).setFlags unknownFlags) lim0 = true := by
-  heavy_decide
+  decide +kernel
 
 /-- The calls' arguments: `eq_table`'s `Vec` in the frame, `malloc`'s size. -/
 theorem ok_args : wE.S1.reg .rdi = some (.lit 1536) ∧ wE.S1.reg .rsp = some (.ptr 0 0) ∧
-    wD.S0.reg .rsp = some (.ptr 0 0) := by heavy_decide
+    wD.S0.reg .rsp = some (.ptr 0 0) := by decide +kernel
 
 /-- The tail jump to `free`: RSP at the return address, the callee-saved registers the caller's,
 RDI `eq`'s buffer, the `Vec` at `out`. -/
 theorem ok_wX_free : wX.S1.reg .rsp = some (.ptr 0 128) ∧ wX.S1.reg .rdi = some (.var 22) ∧
     [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].all (fun q ↦ wX.S1.reg q == some (.var q.idx)) = true ∧
     writesWithin wX.S1 (lim0 ++ [(1, 0, 24)]) = true ∧
-    wX.S1.mem = [⟨1, 16, 8, lenS⟩, ⟨1, 8, 8, .var 25⟩, ⟨1, 0, 8, lenS⟩] := by heavy_decide
+    wX.S1.mem = [⟨1, 16, 8, lenS⟩, ⟨1, 8, 8, .var 25⟩, ⟨1, 0, 8, lenS⟩] := by decide +kernel
 
 end
 

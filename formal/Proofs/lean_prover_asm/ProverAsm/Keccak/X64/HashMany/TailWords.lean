@@ -55,34 +55,36 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData}
 
 /-- From word `c` of the tail's loop, the partial word's head. -/
-theorem words_from (hp : Placed code k) (hpre : HashManyPre S m0) :
+theorem words_from {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0) :
     ∀ n c, wordsN m0 - c = n → ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st → NoNew m0 st.data →
-      Eventually (step1 Host.exe) (fun st' =>
+      Eventually tr (fun st' =>
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st' ∧ NoNew m0 st'.data ∧
           g' 30 = g 30) st
   | n, c, hn, g, st, hA, hnn => by
     have hcw : c < wordsN m0 := hA.p.2.2.2.choose_spec.2.1
     have hc16 : c < 16 := by unfold wordsN at hcw; omega
     obtain ⟨lv, hw, hok⟩ := iter_ok c hc16
-    refine (word_step hp hpre hw hok hA hnn).bind fun st' h => ?_
+    refine (word_step hR hp hpre hw hok hA hnn).bindR fun st' h => ?_
     rcases h with ⟨g', h, hn', he⟩ | h
     · match n, hn with
       | 0, hn => exact absurd hn (by omega)
       | n + 1, hn =>
-        exact (words_from hp hpre n (c + 1) (by omega) h hn').mono fun _ ⟨g'', h, hn'', he'⟩ =>
+        exact (words_from hR hp hpre n (c + 1) (by omega) h hn').monoR fun _ ⟨g'', h, hn'', he'⟩ =>
           ⟨g'', h, hn'', he'.trans he⟩
     · exact .done _ h
 
 /-- **The tail's whole words**: from the tail's head, the partial word's head. -/
-theorem words_spec (hp : Placed code k) (hpre : HashManyPre S m0) {g : Nat → BitVec 64}
+theorem words_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g st)
     (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 30 = g 30) st :=
-  (tail_spec hp hpre hA hn).bind fun _ h => h.elim
-    (fun ⟨_, h, hn', he⟩ => (words_from hp hpre _ 0 rfl h hn').mono
+  (tail_spec hR hp hpre hA hn).bindR fun _ h => h.elim
+    (fun ⟨_, h, hn', he⟩ => (words_from hR hp hpre _ 0 rfl h hn').monoR
       fun _ ⟨g'', h, hn'', he'⟩ => ⟨g'', h, hn'', he'.trans he⟩) (fun h => .done _ h)
 
 end

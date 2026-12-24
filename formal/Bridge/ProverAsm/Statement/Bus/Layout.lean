@@ -302,10 +302,112 @@ def jumpColumnNames : List (Label × List UInt8) :=
 /-- `JUMP_COLUMNS`' label: relocated data, stated as `LayoutTables.RefTableAt`, not as bytes. -/
 def jumpColumnsLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.236"
 
+/-- `DEREF_COLUMNS` (`verifier::layout`), the table of 15 `&str`s at `derefColumnsLabel` (`.data.rel.ro`, 240 bytes,
+each name's address then its length), which `tables` passes to `named` and to `flushes_deref`'s two `cols`: the
+names' labels and bytes, in the table's order. -/
+def derefColumnNames : List (Label × List UInt8) :=
+  [(".Lanon.94652743c5a109e45c8ff487e7f2c5e1.217", [0x70, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.218", [0x66, 0x70]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.254", [0x6f, 0x31]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.255", [0x6f, 0x32]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.256", [0x6f, 0x33]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.257", [0x66, 0x5f, 0x70, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.258", [0x66, 0x5f, 0x66, 0x70]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.259", [0x70, 0x74, 0x72]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.260", [0x76, 0x33, 0x5f, 0x30]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.261", [0x76, 0x33, 0x5f, 0x31]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.262", [0x76, 0x33, 0x5f, 0x32]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.263", [0x63, 0x6e, 0x74, 0x5f, 0x70, 0x74, 0x72]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.264", [0x63, 0x6e, 0x74, 0x5f, 0x74, 0x61, 0x72, 0x67, 0x65, 0x74]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.265", [0x63, 0x6e, 0x74, 0x5f, 0x6c, 0x6f, 0x63, 0x61, 0x6c]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.220", [0x63, 0x6e, 0x74, 0x5f, 0x62, 0x63])]
+
+/-- `DEREF_COLUMNS`' label: relocated data, stated as `LayoutTables.RefTableAt`, not as bytes. -/
+def derefColumnsLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.266"
+
+/-- `SET_COLUMNS` (`verifier::layout`), the table of 8 `&str`s at `setColumnsLabel` (`.data.rel.ro`, 128 bytes, each
+name's address then its length; `prover-x86v3clmul.s` lines 461163 to 461180), which `tables` passes to `named`
+(line 430126) and to `flushes_set`'s two `cols` (lines 430148 and 430170): the names' labels and bytes, in the
+table's order. Four of its names are also other tables' (`pc`, `fp`, `o`, `cnt_bc`); `tablesRodata` holds each
+label once. -/
+def setColumnNames : List (Label × List UInt8) :=
+  [(".Lanon.94652743c5a109e45c8ff487e7f2c5e1.217", [0x70, 0x63]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.218", [0x66, 0x70]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.219", [0x6f]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.221", [0x6b, 0x5f, 0x30]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.222", [0x6b, 0x5f, 0x31]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.223", [0x6b, 0x5f, 0x32]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.43", [0x63, 0x6e, 0x74]),
+    (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.220", [0x63, 0x6e, 0x74, 0x5f, 0x62, 0x63])]
+
+/-- `SET_COLUMNS`' label: relocated data, stated as `LayoutTables.RefTableAt`, not as bytes. -/
+def setColumnsLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.224"
+
+/-- `verifier::keccak::OUTPUT_WINDOWS`' label (`.rodata`, 2592 bytes, `.p2align 3`; `prover-x86v3clmul.s` lines 461111
+to 461116), which `tables` reads in the `KECCAK` padding's loop (directives 1340 to 1388: `output_words` of the zero
+state permuted, word `w` its windows' `(slot, from, len, to)` at `OUTPUT_WINDOWS + 64 w`, their count at
+`OUTPUT_WINDOWS + 2304 + 8 w`; a count of `3` or more panics, `cmpq $3, %rsi; jae .LBB1172_350`). -/
+def outputWindowsLabel : Label := "_RNvNtCs2L9M1WNSt1a_8verifier6keccak14OUTPUT_WINDOWS"
+
+/-- `OUTPUT_WINDOWS`' words, a `WordWindows<36, 2>` (`crates/verifier/src/keccak.rs`): per output word its two windows
+(`slot`, `from`, `len`, `to`, a `usize` each; an unused one zero), then the words' window counts, each `1` or `2`
+(words 29 to 34 two), so that the padding loop's `cmpq $3` never panics. They are the Rust `const` block's value
+and, as `outputWindowsBytes`, the assembly's bytes (`rodata.sh --check`). -/
+def outputWindowsTable : List Nat :=
+  [0, 0, 64, 0, 0, 0, 0, 0,
+    1, 0, 64, 0, 0, 0, 0, 0,
+    2, 0, 64, 0, 0, 0, 0, 0,
+    3, 0, 64, 0, 0, 0, 0, 0,
+    4, 0, 64, 0, 0, 0, 0, 0,
+    5, 0, 64, 0, 0, 0, 0, 0,
+    6, 0, 64, 0, 0, 0, 0, 0,
+    7, 0, 64, 0, 0, 0, 0, 0,
+    8, 0, 64, 0, 0, 0, 0, 0,
+    9, 0, 64, 0, 0, 0, 0, 0,
+    10, 0, 64, 0, 0, 0, 0, 0,
+    11, 0, 64, 0, 0, 0, 0, 0,
+    12, 0, 64, 0, 0, 0, 0, 0,
+    13, 0, 64, 0, 0, 0, 0, 0,
+    14, 0, 64, 0, 0, 0, 0, 0,
+    15, 0, 64, 0, 0, 0, 0, 0,
+    16, 0, 64, 0, 0, 0, 0, 0,
+    17, 0, 64, 0, 0, 0, 0, 0,
+    18, 0, 64, 0, 0, 0, 0, 0,
+    19, 0, 64, 0, 0, 0, 0, 0,
+    20, 0, 64, 0, 0, 0, 0, 0,
+    21, 0, 64, 0, 0, 0, 0, 0,
+    22, 0, 64, 0, 0, 0, 0, 0,
+    23, 0, 64, 0, 0, 0, 0, 0,
+    24, 0, 64, 0, 0, 0, 0, 0,
+    2, 0, 32, 0, 0, 0, 0, 0,
+    0, 0, 16, 48, 0, 0, 0, 0,
+    0, 0, 32, 32, 0, 0, 0, 0,
+    0, 0, 48, 16, 0, 0, 0, 0,
+    0, 16, 48, 0, 1, 0, 16, 48,
+    0, 32, 32, 0, 1, 0, 32, 32,
+    0, 48, 16, 0, 1, 0, 48, 16,
+    1, 16, 48, 0, 2, 0, 16, 48,
+    1, 32, 32, 0, 2, 0, 32, 32,
+    1, 48, 16, 0, 2, 0, 32, 16,
+    2, 16, 16, 0, 0, 0, 0, 0] ++
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1]
+
+/-- `OUTPUT_WINDOWS`' 2592 bytes, its words little-endian. -/
+def outputWindowsBytes : List UInt8 := wordsLE outputWindowsTable
+
+/-- `VALUE_AT` (`crates/verifier/src/keccak.rs`, `[42, 42 + VALUE_BYTES]`: the input bytes the value slots `o_x0`
+and `o_x1` hold), at `.Lanon….287` (`.rodata.cst16`, 16 bytes, `.p2align 3`; `prover-x86v3clmul.s` line 461677):
+`tables` reads `VALUE_AT[k / 2]` from it in `flushes_keccak`'s slot loop (directives 812 to 1019,
+`keccak_slot_limbs`, inlined). -/
+def valueAtLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.287"
+
 /-- `verifier::layout::tables`' own constants, as the pinned assembly holds them: the forms' term words it stores
 whole (`.LCPI1172_*`, 32 bytes each, moved aligned), a one-term form's value `8` (`.Lanon….106`, a key `[8]`'s
 leaf), the one-letter column names it copies (`"o"`, `"b"`, `"w"`, and `"F"`, one of `KECCAK_HEAD`'s),
-`KECCAK_HEAD`'s names (`keccakHeadNames`) and `JUMP_COLUMNS`' others (`jumpColumnNames`). -/
+`KECCAK_HEAD`'s names (`keccakHeadNames`), `JUMP_COLUMNS`' others (`jumpColumnNames`), `DEREF_COLUMNS`' others
+(`derefColumnNames`), `SET_COLUMNS`' others (`setColumnNames`) and `verifier::keccak::OUTPUT_WINDOWS`, which the
+`KECCAK` padding's loop reads (`outputWindowsBytes`), and `VALUE_AT`, which the slot loop reads (`valueAtLabel`). -/
 def tablesRodata : List (Label × List UInt8) :=
   [(".LCPI1172_0", wordsLE [1, 0, 27, 1]),
     (".LCPI1172_1", wordsLE [1, 0, 1, 6]),
@@ -342,7 +444,25 @@ def tablesRodata : List (Label × List UInt8) :=
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.232", [0x63, 0x6e, 0x74, 0x5f, 0x63]),
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.233", [0x63, 0x6e, 0x74, 0x5f, 0x64]),
       (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.234", [0x63, 0x6e, 0x74, 0x5f, 0x66]),
-      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.220", [0x63, 0x6e, 0x74, 0x5f, 0x62, 0x63])]
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.220", [0x63, 0x6e, 0x74, 0x5f, 0x62, 0x63]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.254", [0x6f, 0x31]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.255", [0x6f, 0x32]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.256", [0x6f, 0x33]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.257", [0x66, 0x5f, 0x70, 0x63]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.258", [0x66, 0x5f, 0x66, 0x70]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.259", [0x70, 0x74, 0x72]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.260", [0x76, 0x33, 0x5f, 0x30]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.261", [0x76, 0x33, 0x5f, 0x31]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.262", [0x76, 0x33, 0x5f, 0x32]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.263", [0x63, 0x6e, 0x74, 0x5f, 0x70, 0x74, 0x72]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.264", [0x63, 0x6e, 0x74, 0x5f, 0x74, 0x61, 0x72, 0x67, 0x65, 0x74]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.265", [0x63, 0x6e, 0x74, 0x5f, 0x6c, 0x6f, 0x63, 0x61, 0x6c]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.221", [0x6b, 0x5f, 0x30]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.222", [0x6b, 0x5f, 0x31]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.223", [0x6b, 0x5f, 0x32]),
+      (".Lanon.94652743c5a109e45c8ff487e7f2c5e1.43", [0x63, 0x6e, 0x74]),
+      (outputWindowsLabel, outputWindowsBytes),
+      (valueAtLabel, wordsLE [42, 62])]
 
 /-- The field library's 64-bit carry-less product's reduction table (`vpshufb`), as the pinned assembly holds it. -/
 def reduceNibbles64 : List UInt8 := [0, 27, 54, 45, 108, 119, 90, 65, 216, 195, 238, 245, 180, 175, 130, 153]

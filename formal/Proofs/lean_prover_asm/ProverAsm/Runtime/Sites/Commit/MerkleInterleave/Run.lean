@@ -8,11 +8,12 @@ public import ProverAsm.Runtime.Sites.Commit.MerkleInterleave.Step
 `Run x B0 C B φ`: the invariant (`Inv`), with the blocks begun before the dispatch (`B0`) and the
 steps each task has taken in it (`C`): a block not begun still stands at its first step (`fresh`),
 a task past the tree's blocks has nothing to do (`outside`), the begun blocks are the earlier ones and
-those whose task has stepped (`bdef`), and a task that holds a group of stage `s` has taken `1 + 2s`
-steps (`2 + 2s` once climbed).
+those whose task has stepped twice (`bdef`: the claim, then the block's leaves; a block not begun is
+claimed after one step, `freshPc`), and a task that holds a group of stage `s` has taken `2 + 2s` steps
+(`3 + 2s` once climbed).
 
 Every step of every task keeps it (`Run.step`), so does every sequence of steps (`Run.steps`), and a
-sequence in which each task takes no step or at least `129` leaves no task holding a group
+sequence in which each task takes no step or at least `130` leaves no task holding a group
 (`Run.quiescent`): the builder is then fixed by the blocks begun (`Run.builder_unique`), whatever the
 order of the steps (`runLabels_perm`).
 -/
@@ -35,15 +36,19 @@ def G0 : Nat := 2 ^ (cx.sh.h - cx.sh.b)
 def initPcs : Nat → AbsorbPc :=
   fun t ↦ if t < cx.G0 then .start (t * 2 ^ cx.sh.b) (cx.rows t) else .done
 
+/-- A block's task not begun after `k` steps: at its first step, or claimed after one. -/
+def freshPc (k t : Nat) : AbsorbPc :=
+  if k = 0 then .start (t * 2 ^ cx.sh.b) (cx.rows t) else .claimed (t * 2 ^ cx.sh.b) (cx.rows t)
+
 /-- **Any run of the absorbs' steps**: see the module docstring. -/
 structure Run (x : Conf) (B0 : Nat → Bool) (C : Nat → Nat) (B : Nat → Bool) (φ : Nat → Nat → GS) :
     Prop where
   inv : cx.Inv x B φ (fun _ ↦ true)
-  fresh : ∀ t, t < cx.G0 → B t = false → x.2 t = .start (t * 2 ^ cx.sh.b) (cx.rows t)
+  fresh : ∀ t, t < cx.G0 → B t = false → x.2 t = cx.freshPc (C t) t
   outside : ∀ t, cx.G0 ≤ t → x.2 t = .done
-  bdef : ∀ t, B t = (B0 t || (decide (t < cx.G0) && decide (1 ≤ C t)))
-  heldC : ∀ s g t, φ s g = .held t → B0 t = false ∧ C t = 1 + 2 * s
-  climbedC : ∀ s g t, φ s g = .climbed t → B0 t = false ∧ C t = 2 + 2 * s
+  bdef : ∀ t, B t = (B0 t || (decide (t < cx.G0) && decide (2 ≤ C t)))
+  heldC : ∀ s g t, φ s g = .held t → B0 t = false ∧ C t = 2 + 2 * s
+  climbedC : ∀ s g t, φ s g = .climbed t → B0 t = false ∧ C t = 3 + 2 * s
 
 /-- The steps the tasks of `ℓ` take, in that order. -/
 def runLabels (ℓ : List Nat) (x : Conf) : Conf := ℓ.foldl (fun x t ↦ cx.advStep t x) x
@@ -63,8 +68,15 @@ theorem advStep_done {x : Conf} {t : Nat} (h : x.2 t = .done) : cx.advStep t x =
   · rfl
 
 theorem advStep_start {x : Conf} {t : Nat} (h : x.2 t = .start (t * 2 ^ cx.sh.b) (cx.rows t)) :
+    cx.advStep t x = (x.1, upd x.2 t (.claimed (t * 2 ^ cx.sh.b) (cx.rows t))) := by
+  unfold advStep; rw [h]; rfl
+
+theorem advStep_claimed {x : Conf} {t : Nat} (h : x.2 t = .claimed (t * 2 ^ cx.sh.b) (cx.rows t)) :
     cx.advStep t x = cx.beginStep t x := by
   unfold advStep beginStep; rw [h]
+
+theorem freshPc_ne_done (k t : Nat) : cx.freshPc k t ≠ .done := by
+  unfold freshPc; split <;> exact AbsorbPc.noConfusion
 
 theorem advStep_other (x : Conf) {t t' : Nat} (h : t' ≠ t) : (cx.advStep t x).2 t' = x.2 t' := by
   show upd x.2 t _ t' = _; simp [upd, h]
@@ -96,18 +108,20 @@ theorem Run.of_inv {x x' : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B B' : N
     {φ φ' : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) {t : Nat}
     (hI : cx.Inv x' B' φ' (fun _ ↦ true))
     (hpc : ∀ t', t' ≠ t → x'.2 t' = x.2 t') (hB : ∀ t', t' ≠ t → B' t' = B t')
-    (hBt : B' t = (B0 t || (decide (t < cx.G0) && decide (1 ≤ C t + 1))))
-    (hfresh : t < cx.G0 → B' t = true) (hout : cx.G0 ≤ t → x'.2 t = .done)
+    (hBt : B' t = (B0 t || (decide (t < cx.G0) && decide (2 ≤ C t + 1))))
+    (hfresh : t < cx.G0 → B' t = false → x'.2 t = cx.freshPc (C t + 1) t)
+    (hout : cx.G0 ≤ t → x'.2 t = .done)
     (hheld : ∀ s g t', φ' s g = .held t' →
-      (t' ≠ t ∧ φ s g = .held t') ∨ (t' = t ∧ B0 t = false ∧ C t + 1 = 1 + 2 * s))
+      (t' ≠ t ∧ φ s g = .held t') ∨ (t' = t ∧ B0 t = false ∧ C t + 1 = 2 + 2 * s))
     (hclimbed : ∀ s g t', φ' s g = .climbed t' →
-      (t' ≠ t ∧ φ s g = .climbed t') ∨ (t' = t ∧ B0 t = false ∧ C t + 1 = 2 + 2 * s)) :
+      (t' ≠ t ∧ φ s g = .climbed t') ∨ (t' = t ∧ B0 t = false ∧ C t + 1 = 3 + 2 * s)) :
     cx.Run x' B0 (bump C t) B' φ' where
   inv := hI
   fresh := fun t' h1 h2 ↦ by
     by_cases ht : t' = t
-    · subst t'; rw [hfresh h1] at h2; cases h2
-    · rw [hpc t' ht]; exact hR.fresh t' h1 (by rw [← hB t' ht]; exact h2)
+    · subst t'; simp only [bump, ite_true]; exact hfresh h1 h2
+    · simp only [bump, ite_eq_right ht]; rw [hpc t' ht]
+      exact hR.fresh t' h1 (by rw [← hB t' ht]; exact h2)
   outside := fun t' h ↦ by
     by_cases ht : t' = t
     · subst t'; exact hout h
@@ -140,40 +154,52 @@ theorem Run.step {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → B
     · rw [hbt]
       by_cases hl : t < cx.G0
       · cases hB : B t
-        · exact absurd (hR.fresh t hl hB) (by rw [hd]; exact AbsorbPc.noConfusion)
+        · exact absurd (hR.fresh t hl hB) (by rw [hd]; exact (freshPc_ne_done _ _).symm)
         · rw [hbt] at hB; simp only [decide_eq_true hl, Bool.true_and] at hB ⊢
           cases hb0 : B0 t
           · rw [hb0] at hB; simp at hB; simp; omega
           · rfl
       · simp [hl]
-    · cases hB : B t
-      · exact absurd (hR.fresh t h hB) (by rw [hd]; exact AbsorbPc.noConfusion)
-      · rfl
+    · intro hB
+      exact absurd (hR.fresh t h hB) (by rw [hd]; exact (freshPc_ne_done _ _).symm)
   · by_cases hB : B t = false
-    · -- The block's first step.
-      have hl : t < cx.G0 := Decidable.byContradiction fun h ↦ hd (hR.outside t (by omega))
-      rw [advStep_start (hR.fresh t hl hB)]
-      have hb0 : B0 t = false ∧ C t = 0 := by
+    · have hl : t < cx.G0 := Decidable.byContradiction fun h ↦ hd (hR.outside t (by omega))
+      obtain ⟨hb00, hC1⟩ : B0 t = false ∧ C t ≤ 1 := by
         rw [hB] at hbt
         simp only [decide_eq_true hl, Bool.true_and] at hbt
         cases hb : B0 t
         · rw [hb] at hbt; simp at hbt; exact ⟨rfl, by omega⟩
         · rw [hb] at hbt; cases hbt
-      have hI := hR.inv.begin (β := t) rfl hB hl
       have hnot : ∀ s g, ¬ (φ s g).Holds t := fun s g h ↦ by
         have := (hR.inv.task s g t h).1; rw [hB] at this; cases this
+      have hfr := hR.fresh t hl hB
+      by_cases hC0 : C t = 0
+      · -- The claim: the task is claimed, nothing else changes.
+        rw [hC0, freshPc, ite_eq_left rfl] at hfr
+        rw [advStep_start hfr]
+        refine ⟨B, φ, hR.of_inv (hR.inv.place hB _) (fun t' ht ↦ by simp [upd, ht]) (fun _ _ ↦ rfl)
+          ?_ (fun _ _ ↦ ?_) (fun h ↦ absurd hl (by omega))
+          (fun s g t' h ↦ .inl ⟨fun e ↦ hnot s g (by rw [h, e]; rfl), h⟩)
+          (fun s g t' h ↦ .inl ⟨fun e ↦ hnot s g (by rw [h, e]; rfl), h⟩)⟩
+        · rw [hB, hb00, hC0]; simp
+        · simp [upd, freshPc]
+      -- The block's leaves: its first step after the claim.
+      rw [freshPc, ite_eq_right hC0] at hfr
+      rw [advStep_claimed hfr]
+      have hI := hR.inv.begin (β := t) rfl hB hl
+      have hC2 : C t = 1 := by omega
       refine ⟨_, _, hR.of_inv hI (fun t' ht ↦ ?_) (fun t' ht ↦ ?_)
-        ?_ (fun _ ↦ by simp) (fun h ↦ absurd hl (by omega)) ?_ ?_⟩
+        ?_ (fun _ h ↦ by simp at h) (fun h ↦ absurd hl (by omega)) ?_ ?_⟩
       · show upd x.2 t _ t' = _; simp [upd, ht]
       · simp [ht]
-      · simp [hl]
+      · simp [hl, hb00, hC2]
       · intro s g t' h
         by_cases h0 : s = 0 ∧ g = t
         · obtain ⟨e1, e2⟩ := h0; subst s g
           rw [setφ_same] at h
           have e : t = t' := GS.held.inj h
           subst t'
-          exact .inr ⟨rfl, hb0.1, by rw [hb0.2]⟩
+          exact .inr ⟨rfl, hb00, by omega⟩
         · rw [setφ_other _ h0] at h
           exact .inl ⟨fun e ↦ hnot s g (by rw [h, e]; rfl), h⟩
       · intro s g t' h
@@ -190,8 +216,10 @@ theorem Run.step {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → B
         intro s' g' h hh'
         have := hR.inv.inj s g s' g' t hh hh'
         exact h ⟨this.1.symm, this.2.symm⟩
-      have hBt' : (B0 t || (decide (t < cx.G0) && decide (1 ≤ C t + 1))) = true := by
-        simp [decide_eq_true hl]
+      have hBt' : (B0 t || (decide (t < cx.G0) && decide (2 ≤ C t + 1))) = true := by
+        have h := hbt.symm.trans hBt
+        simp only [decide_eq_true hl, Bool.true_and, Bool.or_eq_true, decide_eq_true_eq] at h ⊢
+        exact h.imp id fun h ↦ by omega
       cases hφ : φ s g with
       | pend => rw [hφ] at hh; exact hh.elim
       | arr => rw [hφ] at hh; exact hh.elim
@@ -201,7 +229,7 @@ theorem Run.step {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → B
         subst t'
         have hc := hR.heldC s g t hφ
         refine ⟨B, _, hR.of_inv (hR.inv.climb hφ) (fun t' ht ↦ advStep_other x ht) (fun _ _ ↦ rfl)
-          (by rw [hBt', hBt]) (fun _ ↦ hBt) (fun h ↦ absurd hl (by omega)) ?_ ?_⟩
+          (by rw [hBt', hBt]) (fun _ h ↦ by rw [hBt] at h; cases h) (fun h ↦ absurd hl (by omega)) ?_ ?_⟩
         · intro s' g' t'' h
           by_cases h0 : s' = s ∧ g' = g
           · obtain ⟨e1, e2⟩ := h0; subst s' g'
@@ -223,7 +251,7 @@ theorem Run.step {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → B
         subst t'
         have hc := hR.climbedC s g t hφ
         refine ⟨B, _, hR.of_inv (hR.inv.arrive hφ) (fun t' ht ↦ advStep_other x ht) (fun _ _ ↦ rfl)
-          (by rw [hBt', hBt]) (fun _ ↦ hBt) (fun h ↦ absurd hl (by omega)) ?_ ?_⟩
+          (by rw [hBt', hBt]) (fun _ h ↦ by rw [hBt] at h; cases h) (fun h ↦ absurd hl (by omega)) ?_ ?_⟩
         · intro s' g' t'' h
           split at h
           · by_cases h1 : s' = s + 1 ∧ g' = g / cx.sh.R s
@@ -271,9 +299,9 @@ theorem Run.steps : ∀ (ℓ : List Nat) {x : Conf} {B0 : Nat → Bool} {C : Nat
     rw [← e]
     exact h'
 
-/-- A run in which each task took no step or at least `129` leaves no holder. -/
+/-- A run in which each task took no step or at least `130` leaves no holder. -/
 theorem Run.quiescent {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
-    {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hC : ∀ t, C t = 0 ∨ 129 ≤ C t) :
+    {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hC : ∀ t, C t = 0 ∨ 130 ≤ C t) :
     Quiescent φ := by
   intro s g t h
   have hs : cx.sh.IsStage s := (hR.inv.rng s g (GS.ne_pend_of_holds h)).1
@@ -293,17 +321,32 @@ theorem Run.quiescent {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat 
 /-- **The builder of a run without holders is fixed** by the blocks begun before and the counts. -/
 theorem Run.builder_unique {x y : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B B' : Nat → Bool}
     {φ φ' : Nat → Nat → GS} (hx : cx.Run x B0 C B φ) (hy : cx.Run y B0 C B' φ')
-    (hC : ∀ t, C t = 0 ∨ 129 ≤ C t) : x.1 = y.1 := by
+    (hC : ∀ t, C t = 0 ∨ 130 ≤ C t) : x.1 = y.1 := by
   have hB : B = B' := funext fun t ↦ (hx.bdef t).trans (hy.bdef t).symm
   subst hB
   exact hx.inv.builder_eq hy.inv (hx.quiescent hC) (hy.quiescent hC)
 
-/-- A run without holders starts another: its begun blocks are the earlier ones. -/
+/-- In a run in which each task took no step or at least `130`, a block not begun is at its first
+step (not claimed). -/
+theorem Run.fresh_start {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+    {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hC : ∀ t, C t = 0 ∨ 130 ≤ C t) {t : Nat}
+    (hl : t < cx.G0) (hB : B t = false) : x.2 t = .start (t * 2 ^ cx.sh.b) (cx.rows t) := by
+  have hC0 : C t = 0 := by
+    have hb := hR.bdef t
+    rw [hB] at hb
+    rcases hC t with h | h
+    · exact h
+    · simp [decide_eq_true hl, show 2 ≤ C t by omega] at hb
+  rw [hR.fresh t hl hB, hC0]; rfl
+
+/-- A run without holders, every block not begun at its first step (none claimed), starts another: its
+begun blocks are the earlier ones. -/
 theorem Run.restart {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
-    {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hq : Quiescent φ) :
+    {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hq : Quiescent φ)
+    (hs : ∀ t, t < cx.G0 → B t = false → x.2 t = .start (t * 2 ^ cx.sh.b) (cx.rows t)) :
     cx.Run x B (fun _ ↦ 0) B φ where
   inv := hR.inv
-  fresh := hR.fresh
+  fresh := hs
   outside := hR.outside
   bdef := fun t ↦ by simp
   heldC := fun s g t h ↦ absurd (show (φ s g).Holds t by rw [h]; rfl) (hq s g t)
@@ -315,46 +358,47 @@ def Pre (x : Conf) : Prop := ∃ B0 φ, cx.Run x B0 (fun _ ↦ 0) B0 φ
 /-- **Without holders, each task's place is fixed by the blocks begun**: done once begun or past
 the blocks, else at its first step. -/
 theorem Run.pcs_eq {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
-    {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hq : Quiescent φ) (t : Nat) :
+    {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hC : ∀ t, C t = 0 ∨ 130 ≤ C t) (t : Nat) :
     x.2 t = if B t = true ∨ cx.G0 ≤ t then .done else .start (t * 2 ^ cx.sh.b) (cx.rows t) := by
   by_cases hB : B t = true
   · rw [ite_eq_left (.inl hB)]
     rcases hR.inv.done t rfl hB with ⟨s, g, hh⟩ | hd
-    · exact absurd hh (hq s g t)
+    · exact absurd hh (hR.quiescent hC s g t)
     · exact hd
   · by_cases hl : cx.G0 ≤ t
     · rw [ite_eq_left (.inr hl)]; exact hR.outside t hl
     · rw [ite_eq_right (fun h ↦ h.elim hB hl)]
-      exact hR.fresh t (by omega) (by simpa using hB)
+      exact hR.fresh_start hC (by omega) (by simpa using hB)
 
 /-- **Any two orders of the same steps end in the same configuration**, builder and places, from a
-dispatch's start, when each task takes no step or at least `129`. -/
+dispatch's start, when each task takes no step or at least `130`. -/
 theorem runLabels_perm_conf {x : Conf} (hx : cx.Pre x) {ℓ ℓ' : List Nat} (hp : ℓ.Perm ℓ')
-    (hc : ∀ t, ℓ.count t = 0 ∨ 129 ≤ ℓ.count t) : cx.runLabels ℓ x = cx.runLabels ℓ' x := by
+    (hc : ∀ t, ℓ.count t = 0 ∨ 130 ≤ ℓ.count t) : cx.runLabels ℓ x = cx.runLabels ℓ' x := by
   obtain ⟨B0, φ0, hR⟩ := hx
   obtain ⟨B1, φ1, h1⟩ := Run.steps ℓ hR
   obtain ⟨B2, φ2, h2⟩ := Run.steps ℓ' hR
   have e : (fun t ↦ 0 + ℓ'.count t) = fun t ↦ 0 + ℓ.count t := by
     funext t; rw [hp.count_eq]
   rw [e] at h2
-  have hC : ∀ t, 0 + ℓ.count t = 0 ∨ 129 ≤ 0 + ℓ.count t := fun t ↦ by simpa using hc t
+  have hC : ∀ t, 0 + ℓ.count t = 0 ∨ 130 ≤ 0 + ℓ.count t := fun t ↦ by simpa using hc t
   have hB : B1 = B2 := funext fun t ↦ (h1.bdef t).trans (h2.bdef t).symm
   subst hB
   refine Prod.ext (h1.builder_unique h2 hC) (funext fun t ↦ ?_)
-  rw [h1.pcs_eq (h1.quiescent hC), h2.pcs_eq (h2.quiescent hC)]
+  rw [h1.pcs_eq hC, h2.pcs_eq hC]
 
 /-- **Any two orders of the same steps end with the same builder**, from a dispatch's start, when
-each task takes no step or at least `129`. -/
+each task takes no step or at least `130`. -/
 theorem runLabels_perm {x : Conf} (hx : cx.Pre x) {ℓ ℓ' : List Nat} (hp : ℓ.Perm ℓ')
-    (hc : ∀ t, ℓ.count t = 0 ∨ 129 ≤ ℓ.count t) : (cx.runLabels ℓ x).1 = (cx.runLabels ℓ' x).1 :=
+    (hc : ∀ t, ℓ.count t = 0 ∨ 130 ≤ ℓ.count t) : (cx.runLabels ℓ x).1 = (cx.runLabels ℓ' x).1 :=
   congrArg Prod.fst (runLabels_perm_conf hx hp hc)
 
 /-- A dispatch's end, without holders, is the next dispatch's start. -/
 theorem Pre.runLabels {x : Conf} (hx : cx.Pre x) (ℓ : List Nat)
-    (hc : ∀ t, ℓ.count t = 0 ∨ 129 ≤ ℓ.count t) : cx.Pre (cx.runLabels ℓ x) := by
+    (hc : ∀ t, ℓ.count t = 0 ∨ 130 ≤ ℓ.count t) : cx.Pre (cx.runLabels ℓ x) := by
   obtain ⟨B0, φ0, hR⟩ := hx
   obtain ⟨B1, φ1, h1⟩ := Run.steps ℓ hR
-  exact ⟨B1, φ1, h1.restart (h1.quiescent fun t ↦ by simpa using hc t)⟩
+  have hC : ∀ t, 0 + ℓ.count t = 0 ∨ 130 ≤ 0 + ℓ.count t := fun t ↦ by simpa using hc t
+  exact ⟨B1, φ1, h1.restart (h1.quiescent hC) fun _ hl hB ↦ h1.fresh_start hC hl hB⟩
 
 /-! ## The start -/
 
@@ -378,7 +422,7 @@ theorem run_new (rowWords dataWords leafWords : Nat)
       done := fun _ _ h ↦ (by cases h),
       count := fun s u _ _ ↦ (by rw [hcnt]; rfl), count0 := fun _ _ _ ↦ rfl,
       nodes := fun j i ↦ ?_ },
-    fresh := fun t h _ ↦ (by simp [initPcs, h]),
+    fresh := fun t h _ ↦ (by simp [initPcs, freshPc, h]),
     outside := fun t h ↦ (by simp [initPcs]; omega),
     bdef := fun t ↦ (by simp),
     heldC := fun _ _ _ h ↦ (by cases h),
@@ -408,7 +452,7 @@ theorem run_empty :
       done := fun _ _ h ↦ (by cases h),
       count := fun s u _ _ ↦ (by rw [hcnt]; rfl), count0 := fun _ _ _ ↦ rfl,
       nodes := fun j i ↦ ?_ },
-    fresh := fun t h _ ↦ (by simp [initPcs, h]),
+    fresh := fun t h _ ↦ (by simp [initPcs, freshPc, h]),
     outside := fun t h ↦ (by simp [initPcs]; omega),
     bdef := fun t ↦ (by simp),
     heldC := fun _ _ _ h ↦ (by cases h),

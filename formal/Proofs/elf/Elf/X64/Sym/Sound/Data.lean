@@ -2,6 +2,8 @@ module
 
 public import Elf.X64.Sym.Operand
 
+open Kraken.X64 (Operation)
+
 /-!
 # Data instructions are sound
 
@@ -35,7 +37,7 @@ theorem movx_ok (op : UnOp) {w' : Width} (f : w'.type → w.type)
     (hf : ∀ y, op.apply w y = ext w (f (low w' y))) {dst : Dst w} {src : RegOrMem w'}
     {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : Step.movx op dst src S = some (S', x)) (p : Std.Rco Int64) :
-    (src.interp m p (fun val s => s.set dst (f val) p (fun m' => .done ⟨m', p.upper⟩))).All
+    (src.interp m p (fun val s => s.set dst (f val) p (fun m' => .done ⟨m', p.upper⟩))).AllEnv env
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
   simp only [Step.movx, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨v, hv, h⟩ := h
@@ -110,7 +112,7 @@ theorem logic_ok (op : BinOp) (f : w.type → w.type → w.type)
     (dst.interp m p (fun a s => src.interp s p (fun b s =>
       undefined (fun af =>
         { s with status := StatusFlags.from_result (f a b) { cf := false, of := false, af } }.set
-          dst (f a b) p (fun m' => .done ⟨m', p.upper⟩))))).All
+          dst (f a b) p (fun m' => .done ⟨m', p.upper⟩))))).AllEnv env
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
   simp only [Step.logic, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨a, ha, b, hb, h⟩ := h

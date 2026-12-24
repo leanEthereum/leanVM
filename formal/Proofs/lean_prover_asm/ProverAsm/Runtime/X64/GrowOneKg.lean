@@ -10,10 +10,10 @@ public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
 # `RawVec<(usize, &[usize])>::grow_one` of `keccak_gkr` (x86-64)
 
 `RawVec<(usize, &[usize])>::grow_one(&mut vec.buf)` (RDI) of the `keccak_gkr` crate, which
-`Witness::prove` calls: the new capacity is twice the old one, at least 4 (`GrowOne.ncapS`), and
+`Witness::prove` calls: the new capacity is twice the old one, at least 4 (`GrowOneFrame.ncapS`), and
 `keccak_gkr`'s `finish_grow` (`FinishGrowKg.lean`) regrows the block of 24-byte elements aligned to 8;
 on success the `RawVecInner` takes the new capacity and block, on an error the run reaches
-`handle_error`, a stop. The cuts (`entry`, `post`) and the frame are `GrowOne.lean`'s.
+`handle_error`, a stop. The cuts (`entry`, `post`) and the frame are `GrowOneFrame.lean`'s.
 
 `grow_one_spec`: `GrowOneSpecFor growOneSym 24 8` from `finish_grow`'s contract with 48 bytes less of
 stack.

@@ -8,6 +8,8 @@ public import ProverAsm.Heavy
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
 
+open Kraken.X64 (Operation)
+
 /-!
 # `Witness::prove`'s committed outputs' weights (x86-64)
 

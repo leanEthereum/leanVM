@@ -53,13 +53,14 @@ open LeanVM.Prover.Exec LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Lean
 
 /-- A hint of a shape the compiler emits, on which the two executors agree: bit and digit counts of
 at most `64` where the deployed executor shifts by them unchecked, at most `192` bits where it
-checks them against a word, and one to three limbs. -/
+checks them against a word (for `windowsExp`, its windows' end), each window of `windowsExp` at most `64`
+bits wide (the deployed executor shifts by a window's bits unchecked), and one to three limbs. -/
 def Hint.Shaped : Hint → Prop
   | .log2Ceil _ _ nbits _ => nbits ≤ 64
   | .bitDecompose _ _ nbits => nbits ≤ 192
   | .bitDecomposeExp _ _ nbits => nbits ≤ 64
   | .digitDecomposeExp _ _ nbits _ digitBits _ _ => nbits ≤ 64 ∧ digitBits ≤ 64
-  | .windowsExp _ _ _ start width count => start + width * count ≤ 192
+  | .windowsExp _ _ _ start width count => width ≤ 64 ∧ start + width * count ≤ 192
   | .fieldLimbs _ _ len => 1 ≤ len ∧ len ≤ 3
   | _ => True
 
@@ -187,8 +188,10 @@ def OutRegion (outp buf : BitVec 64) (cap unit : Nat) (p : BitVec 64) : Prop :=
 /-- The common premises of both entries at `initState`, entered with the input at RDI and the
 output's struct at RSI, `retAddr` at RSP: the input spells `x` in the region `R`; the output's
 struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stackSize` bytes below
-RSP; the runtime's contracts hold, the runtime owning `own`; and the input, the output's struct,
-the buffer, the stack and `own` are apart. -/
+RSP; the runtime's contracts hold, the runtime owning `own`; the input, the output's struct,
+the buffer, the stack and `own` are apart; and no byte of the hole `[2^62, 2^63)` is data memory
+(`HoleUnmapped`, user decision 11: the prover's Merkle sink keeps its model's flags there; true of
+every x86-64 process, as these addresses are non-canonical with four- and five-level paging). -/
 def EntryPre [Host] (stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64) : Prop :=
   let inp := reg initState .rdi
@@ -200,7 +203,8 @@ def EntryPre [Host] (stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Pr
     RuntimeOk initState own ∧
     (∀ p, R p → ¬ InRange outp 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
     (∀ p, InRange outp 32 p → ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
-    (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p)
+    (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p) ∧
+    ProverAsm.Runtime.HoleUnmapped initState.dmem
 
 /-- The common conclusion of both entries from `initState`: the run returns to `retAddr` with the
 return address popped, in a state `m` with `post m`, the callee-saved registers and the mapped

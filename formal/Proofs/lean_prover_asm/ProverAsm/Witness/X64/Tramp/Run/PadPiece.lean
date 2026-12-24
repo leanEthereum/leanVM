@@ -41,7 +41,7 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
   subst hS
   obtain ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩, hwr⟩ := hA.p
   have hws := hx.wordsAtBase hA rfl rfl f20 fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h
-  obtain ⟨σ, hrtσ, -, -, hown, -⟩ := hrt
+  obtain ⟨⟨σ, hrtσ, -, -, hown, -⟩, -⟩ := hrt
   have hk : Kept x.m0.dmem st.data.dmem := hA.kept
   have hfr := hx.fr_toNat
   have hlo := hx.lo_toNat

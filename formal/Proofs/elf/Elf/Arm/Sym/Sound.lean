@@ -4,6 +4,8 @@ public import Elf.Arm.Sym.Sound.Data
 public import Elf.Arm.Sym.Sound.Mem
 public import Elf.Arm.Sym.Sound.Branch
 
+open Kraken.AArch64 (Operation)
+
 /-!
 # The symbolic executor is sound
 

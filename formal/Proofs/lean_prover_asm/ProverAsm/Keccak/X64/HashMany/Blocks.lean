@@ -261,6 +261,25 @@ theorem block_buf (hpre : HashManyPre S m0) {G : Nat} (hG : G < outLenN m0 / 128
   have := hmap (o + i) (by omega)
   rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
 
+/-- **A cut of a block's four slices** (`blockRs`, read-only regions 10 to 13): its regions within
+`hash_many`'s accesses. -/
+theorem block_in {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hpre : HashManyPre S m0)
+    (hA : At2 k m0 48 Out H c P g st) (hrs : c.rs = blockRs) (hlab : c.labels = frameC.labels)
+    (hro : c.ro = blockC.ro) (h40 : g 40 = alignedBase m0) {G b : Nat} (hG : G < outLenN m0 / 128)
+    (hBA : BlockAt m0 g G b) (hb : 136 * (b + 1) ≤ lenN m0) :
+    c.In (hashManyRd S m0) (hashManyWr S m0) g := by
+  have ha := pre_arith hpre hG
+  obtain ⟨-, -, -, -, -, -, -, -, -, h60⟩ := hBA
+  refine in_data hpre hA (X := [(60, 136), (61, 136), (62, 136), (63, 136)]) hrs hlab
+    (by rw [hro]; decide) h40 fun j p hp => ?_
+  match j, hp with
+  | 0, hp => cases hp; exact ⟨by rw [hro]; decide, _, h60 0 (by decide), by omega⟩
+  | 1, hp => cases hp; exact ⟨by rw [hro]; decide, _, h60 1 (by decide), by omega⟩
+  | 2, hp => cases hp; exact ⟨by rw [hro]; decide, _, h60 2 (by decide), by omega⟩
+  | 3, hp => cases hp; exact ⟨by rw [hro]; decide, _, h60 3 (by decide), by omega⟩
+  | _ + 4, hp => simp at hp
+
 /-! ## The first block's counters, as the head computes them -/
 
 omit [Host] in

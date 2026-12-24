@@ -644,7 +644,14 @@ theorem trampoline_spec (hp : Placed code K) (rt : Runtime) {S T : Nat} (tbs : N
   have hso : SameOutside (appendEff .drow L.chunkPtr L.bytes L.pos L.len L.n c m.dmem)
       st3.data.dmem (scratch m S) := fun p hp ↦ by rw [hdm3]; exact hm2 p hp
   refine .inl ⟨hpc3, hrsp3, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (.inl h)⟩, hsv,
-    hdf3.trans hdf⟩,
+    hdf3.trans hdf, ProverX64V3Clmul.Runtime.holeKept_of_stack
+      (W := fun p ↦ ∃ i, L.pos 0 ≤ i ∧ i < L.pos L.n ∧ rowReg .drow L.chunkPtr i p) hst
+      (fun p hp ↦ by
+        rw [hso p fun h ↦ hp (.inr (scratchRet_of_scratch h))]
+        show (doneTo .drow L c.start c.stop 0 m.dmem).get? p = _
+        exact doneTo_out hc (fun i h0 hi hr ↦ hp (.inl ⟨i, h0, hi, hr⟩)) _ _ _ _)
+      fun p ⟨i, h0, hi, hr⟩ ↦
+        ProverX64V3Clmul.Runtime.Mapped.get_of_inRange (hinv.mapped i h0 hi) hr⟩,
     ⟨rtStep_of_sameOutside hrt htls hoff hsv fun p hp ↦ ?_, fun _ h ↦ (nomatch h)⟩⟩
   rw [hso p fun h ↦ hp (.inr (scratchRet_of_scratch h))]
   show (doneTo .drow L c.start c.stop 0 m.dmem).get? p = _

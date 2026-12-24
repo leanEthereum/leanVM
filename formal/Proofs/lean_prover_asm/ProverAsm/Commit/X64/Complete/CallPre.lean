@@ -24,9 +24,9 @@ open ProverAsm.Model.Merkle ProverAsm.Model.Merkle.Builder ProverAsm.Contract.Co
 section
 variable [Kraken.Labels] {c : Call}
 
-namespace Pre
+namespace PreC
 
-variable (hp : Pre c)
+variable (hp : PreC c)
 include hp
 
 /-- **A byte off the stack and off the builder's regions is the entry's.** -/
@@ -184,7 +184,7 @@ theorem call_pre {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes u
       obtain rfl : a = _ := by simpa using ha
       exact og
 
-end Pre
+end PreC
 
 end
 

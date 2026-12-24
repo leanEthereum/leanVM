@@ -30,6 +30,8 @@ state `step_div` leaves (`afterDiv 40 41`), RAX and RDX the ghosts `40` and `41`
 - `cO` (295), after `OnceLock::initialize`, and `c13` (83): the claim, the blocks' count (24), `log2 n` (25);
 - `cX` (96): the swap of the block's flag, a region of a byte (3, ghost 29) at the flags' buffer (26) plus
   the block's index (27);
+- `cXs` (97): right after the swap, the boundary after the claim's atomic access: RCX the old flag merged
+  into CL (ghost 48), the flag's region dropped;
 - `cS` (100): the flag swapped, found clear;
 - `cU` (136): after the uncut tree's `LeafHasher::hash`;
 - `c28` (156): after the cut tree's division of the rows' bytes by the chunk's (31);
@@ -128,6 +130,19 @@ def cX : Cut2 where
   labels := [(gotLabel "memcpy", 2)]
   ro := [2]
   aliases := [(.bin .add .W64 (.var 26) (.var 27), 3, 0)]
+  ret := 136
+
+/-- Right after the swap of the block's flag: RCX the old flag merged into CL (ghost 48), the rest as at `cX`
+but the flag's region, which it drops. -/
+def cXs : Cut2 where
+  i := 97
+  rs := rs3
+  regs := [(.rsp, .ptr 0 8), (.r9, .ptr 1 0), (.rax, .var 26), (.rdi, .var 27), (.rcx, .var 48),
+    (.r8, .var 4), (.rbx, .var 24), (.r14, .var 25), (.r13, .var 3), (.r12, .var 21), (.rbp, .var 20)]
+  words := pushW ++ gotW ++ claimW ++ [⟨0, 32, 8, .ptr 1 0⟩]
+  dirty := dirtyO
+  labels := [(gotLabel "memcpy", 2)]
+  ro := [2]
   ret := 136
 
 /-- The block's flag swapped and found clear: the builder (R9), `first_leaf` (R8), the rows (R13) and
@@ -254,7 +269,7 @@ def cC : Cut2 where
 def panics : List Nat := [147, 274, 279, 286, 296, 303, 308, 313, 318, 321]
 
 /-- The cuts' directives and the panic blocks'. -/
-def cuts : List Nat := [35, 61, 83, 96, 100, 136, 156, 208, 215, 224, 232, 246, 266, 295] ++ panics
+def cuts : List Nat := [35, 61, 83, 96, 97, 100, 136, 156, 208, 215, 224, 232, 246, 266, 295] ++ panics
 
 /-- A walk's writes: the frame below the return address. -/
 def limF : List (Nat × Nat × Nat) := [(0, 0, fsz)]

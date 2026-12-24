@@ -224,7 +224,7 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
     refine .done _ (.inl ⟨hr1, hr2, σr, g 25, g 30, (List.range (kOf nl + 1)).map u,
       ⟨hsaved, hrtf'.inv, hrtf'.apart, hso.mono fun a h => ?_, fun p hp => ?_, hrtf'.got⟩,
       fun p hp => hrtf'.own p hp, hrtf'.keeps, fun b hb hn => fresh_of_blk hpre.1 (hrtf'.blks b hb hn) hrtf',
-      hm.df.trans hbase.cm.df, ?_, ?_, ?_⟩)
+      hm.df.trans hbase.cm.df, ?_, ?_, ?_, fun p hp hu => hrtf'.hole p hp hu⟩)
     · rcases h with h | h | h | h
       · rcases hcl a h with h | h | h | h
         · exact .inr (.inl h)
