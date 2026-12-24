@@ -427,6 +427,21 @@ theorem fillInv_transfer {d0' : DataMem} (h : FillInv kind y a Fresh d0 d) (hrel
     obtain ⟨x, hx, rfl⟩ := hc
     exact ⟨x, hx, rfl⟩
 
+/-- The windows of the height are mapped in an invariant memory. -/
+theorem FillInv.windows_mapped {d : DataMem} (h : FillInv kind y a Fresh d0 d) {p : BitVec 64}
+    (hp : InRegions (fillColRegions kind a) p) : (d.get? p).isSome := by
+  obtain ⟨r, hr, hin⟩ := hp
+  have hc : r.1 ∈ fillAddrs kind a := by
+    simp only [fillColRegions, List.mem_map] at hr
+    obtain ⟨x, hx, rfl⟩ := hr
+    exact List.mem_map.mpr ⟨x, hx, rfl⟩
+  have hr2 : r.2 = 8 * a.height := by
+    simp only [fillColRegions, List.mem_map] at hr
+    obtain ⟨x, -, rfl⟩ := hr
+    rfl
+  rw [eq_add_sub r.1 p]
+  exact (h.2.2.2.2.2.2.2.2.2.2.2.2.1.1 r.1 hc).1 _ (hr2 ▸ hin)
+
 end
 
 end

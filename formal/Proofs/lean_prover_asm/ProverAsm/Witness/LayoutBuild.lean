@@ -542,59 +542,6 @@ theorem poolReadyB : PoolReady σB 1 0x4000 0x5000 0x6000 scr dmB := by
     · rw [NoPanic, addr_gpc]
       exact ⟨mapped_of (holdB 1 (by decide)) 8 (by decide), (word0B 1 (by decide) 8 (by decide)).trans (by decide)⟩
 
-/-- The vtables are data memory: each job's and fill's 40 bytes and its `call` slot, the tables' 56, `TABLES`'
-initializer's 32 and its `call_mut` slot. -/
-theorem mappedVtB : ∀ r ∈ vtB, Mapped dmB r.1 r.2 := by
-  have hv : vtB = (List.range 5).map (fun j ↦ (BitVec.ofNat 64 (0x90000 + 0x40 * j), 48)) ++
-      (List.range 5).map (fun j ↦ (BitVec.ofNat 64 (0x92000 + 0x40 * j), 48)) ++
-      (List.range 5).map (fun j ↦ (BitVec.ofNat 64 (0x91000 + 0x40 * j), 56)) ++ [(0x93000, 40)] := by
-    decide
-  have hj5 : buildJobVtables.length = 5 := by decide
-  have hf5 : tableFillVtables.length = 5 := by decide
-  rw [hv]
-  intro r hr
-  simp only [List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at hr
-  rcases hr with ((⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩) | rfl
-  · have hh := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
-      (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))))))
-    have hs := holdIn (List.mem_append_right _ (List.mem_append_left _
-      (List.mem_map.2 ⟨j, List.mem_range.2 (hj5 ▸ hj), rfl⟩)))
-    have hs8 := mapped_of hs 8 (by simp [NativeRustc.length_wordBytes])
-    rw [show vtableCall = 40 from rfl, BitVec.ofNat_add] at hs8
-    exact mapped_append (n := 40) (k := 8) (mapped_of hh 40 (by simp [z])) hs8
-  · have hh := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
-      (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))))))
-    have hs := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _
-      (List.mem_map.2 ⟨j, List.mem_range.2 (hf5 ▸ hj), rfl⟩))))
-    have hs8 := mapped_of hs 8 (by simp [NativeRustc.length_wordBytes])
-    rw [show vtableCall = 40 from rfl, BitVec.ofNat_add] at hs8
-    exact mapped_append (n := 40) (k := 8) (mapped_of hh 40 (by simp [z])) hs8
-  · exact mapped_of (holdIn (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-      (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩))))) 56 (by simp [z])
-  · have hh := holdIn (List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
-      (List.mem_append_right _ (List.mem_singleton_self _)))))
-    exact mapped_append (n := 32) (k := 8) (mapped_of hh 32 (by decide))
-      (mapped_of (holdB 33 (by decide)) 8 (by decide))
-
-/-- The read-only data is data memory: table `i` at `0x80000 + 0x100 i`, the round constants, `g_powers`' constant,
-`GLOBAL_PANIC_COUNT`. -/
-theorem mappedRoB : ∀ r ∈ roB, Mapped dmB r.1 r.2 := by
-  intro r hr
-  rcases List.mem_append.mp hr with h | h
-  · rcases List.mem_append.mp h with h | h
-    · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
-      rw [(tab_ok i hi).1]
-      exact mapped_of (tabHold i hi) _ (le_refl _)
-    · rw [vt_B] at h
-      exact mappedVtB r h
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl | rfl
-  · rw [addr_rc]; exact mapped_of h_rc 192 (by rw [length_rcW])
-  · rw [addr_gpow]; exact mapped_of h_gp 16 (by decide)
-  · rw [addr_panic]; exact mapped_of (holdB 1 (by decide)) 8 (by decide)
-  · rw [addr_gpt]; exact mapped_of h_gpt 56 (by decide)
-
 /-- Each read-only region but the tables does not wrap and each of its bytes is in a region of the memory. -/
 theorem roTail_in : ∀ r ∈ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
@@ -945,21 +892,6 @@ theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1
   rw [ht, buildReadsB, vt_B, addr_gpt]
   decide
 
-theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 136 2888
-    (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-      buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
-      [(addrOf gPowTablesLabel, 56)]) sB := by
-  refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
-    gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
-    by unfold OffStack NoWrap Apart; decide⟩
-  · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
-    exact ⟨fun h ↦ h, notScB (by omega)⟩
-  · rw [writesB]
-    exact sharedApart_regions poolLay _ (fun _ ↦ poolMemB_in) (fun _ ↦ statics_in addr_topology addr_pool addr_gpc)
-      (by rw [addr_topology]; exact noWrap_of (by decide)) (by rw [addr_pool]; exact noWrap_of (by decide))
-      (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
-      (fun _ _ h ↦ h) gotAddr_B (by decide) (by decide)
-
 theorem stackB : StackOk sB 136 := by
   refine ⟨by decide, by decide, ?_⟩
   show Mapped dmB (rsp - 136#64) (136 + 8)
@@ -967,9 +899,10 @@ theorem stackB : StackOk sB 136 := by
   rw [show rsp - 136#64 + BitVec.ofNat 64 136 = rsp by decide]
   exact mapped_of h_fr1 8 (by rw [length_ws]; decide)
 
-theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
+theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 136 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
-      buildReads proveBuildLoc sB ++ vtableRegions buildVtables) sB := by
+      buildReads proveBuildLoc sB ++ (vtableRegions buildVtables ++ tlsIndexRegions [0x38000]) ++
+      [(addrOf gPowTablesLabel, 56)]) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
     fun p hs hin ↦ ProverAsm.Runtime.Fragment.not_scratchRet_of_offStacks stackB
@@ -1185,7 +1118,10 @@ theorem build_pre :
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]
-  · exact fun b hb ↦ hb
+  · intro b hb
+    simp only [List.nil_append, List.mem_singleton] at hb
+    subst hb
+    exact List.mem_cons_self
   · exact regions_rsB
   · exact frameApart_rsB
   · exact scratchPre_rsB
