@@ -157,7 +157,7 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
     hm2.df.trans H.df⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
   obtain ⟨⟨σf, hfp⟩, hdf3⟩ := hpost3
   rw [hrdic] at hfp
-  obtain ⟨-, hfp⟩ := hfp.resolve_left fun h ↦ hpM.2.2.1 h.1
+  obtain ⟨-, hfp⟩ := hfp.1.resolve_left fun h ↦ hpM.2.2.1 h.1
   set m3 := st3.data with hm3def
   have Ff : Frame rt σc σf (scratch mc Sc) (InRange p (192 * wOf n)) mc m3 := Frame.of_post hfp.1
   have hscm : ∀ {q : BitVec 64}, scratch mc Sc q → scratch m0 S q := fun {q} hq ↦ by
