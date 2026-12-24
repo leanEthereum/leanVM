@@ -113,7 +113,9 @@ theorem tabDone_step (hp : Placed code k) (he : Entry c) (hmal : MallocSpec c.rt
     rw [h3]
     simp only [nibsLen, entryBytes, Call.nc] at *
     omega
-  refine (At2.call hA hm hpc (hmal σ') hPc rfl (σ := []) (res := [(.rax, 26)]) (resM := [])
+  refine (At2.call hA hm hpc (hmal σ')
+    ⟨hPc.1, by rw [hrdi']; exact Nat.mul_pos (by decide) (Nat.mul_pos (by decide) hP.rows.nc_pos), hPc.2⟩
+    rfl (σ := []) (res := [(.rax, 26)]) (resM := [])
     (p := 5) (lim := lim0) (clim := []) (cp := []) (Rc := rtFoot c σ' st1.data) hok
     fun st2 ⟨⟨σ'', hal⟩, hdf2⟩ => ?_).mono fun st2 h => .inr ⟨6, _, h, by simp [μ]⟩
   rw [hrdi'] at hal

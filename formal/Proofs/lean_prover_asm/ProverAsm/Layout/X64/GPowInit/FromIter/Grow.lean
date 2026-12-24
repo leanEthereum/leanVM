@@ -16,7 +16,8 @@ namespace ProverAsm.Layout.X64.GPowInit.FromIter
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout.GPowInit ProverX64V3Clmul.Isa.FieldKFromIter
-open ProverAsm.Bus.X64 (RtAt NewBlk unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
+open ProverAsm.Commit.X64 (unm_of_kept)
 open ProverAsm.Bus.X64.Coarsen (Out Hp Mine Base base17 usize_leaf)
 open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive stackRegion)
 open ProverAsm.Statement.RawVec
@@ -200,7 +201,7 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
     have aSt : Apart (g 35) (8 * (g 36).toNat) (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr) (Sr + 8) :=
       hapS (by omega) fun i hi => (ProverAsm.Bus.X64.Coarsen.callee_stack hB hSr hrsp (by
         unfold scratchRet InRange
-        rw [hrsp, ProverAsm.Bus.X64.add_ofNat_sub]
+        rw [hrsp, ProverAsm.Commit.X64.add_ofNat_sub]
         omega)).1
     have hPre : ReservePreFor 8 8 true rt Sr σ ⟨g 36, g 35⟩ st1.data := by
       refine ⟨(hm.df).trans hdf, ProverAsm.Bus.X64.Coarsen.callee_rtPre hB hSr hrsp hk0 hrt, ⟨?_, ?_⟩, ?_, ?_,
@@ -266,7 +267,7 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (g 35) (8 * (g 36).toNat) a ∨
         (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 hx => hx.elim (fun hx => .inr (.inl ⟨_, hx, rfl⟩)) fun hx => .inr (.inr hx)
-    intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', _, hbl', hby, hlive, hmv, hno, _, hdf2⟩
+    intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', _, hbl', hby, hlive, hmv, hno, _, _, hdf2⟩
     rw [hG] at hpost
     rw [hrdi] at hraw hno
     rw [hrsi] at hroom hby

@@ -45,8 +45,8 @@ theorem tablesAt_below [Kraken.Labels] {m m' : MachineData} {S S' n : Nat} {ts :
       m.dmem.get? ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)) :
     Statement.TablesAt m' S' ts := by
   intro t ht
-  obtain ⟨hby, ⟨hmap, hnw, hap⟩, hal⟩ := h t ht
-  refine ⟨fun i hi => (hb t ht i hi).trans (hby i hi), ⟨fun i hi => ?_, hnw, ?_⟩, hal⟩
+  obtain ⟨⟨hby, hal⟩, hmap, hnw, hap⟩ := h t ht
+  refine ⟨⟨fun i hi => (hb t ht i hi).trans (hby i hi), hal⟩, fun i hi => ?_, hnw, ?_⟩
   · rw [hb t ht i hi]
     exact hmap i hi
   · have h1 : (rspOf m - BitVec.ofNat 64 n).toNat = (rspOf m).toNat - n := rsp_sub (by omega)
@@ -326,6 +326,16 @@ def NewBlk (σ0 : RtState) (m0 : MachineData) (σ : RtState) (d : MachineData) (
     ∀ i < n, (σ0.own (b + BitVec.ofNat 64 i) ∨ Unm m0 (b + BitVec.ofNat 64 i)) ∧
       ¬σ.own (b + BitVec.ofNat 64 i)
 
+/-- Two ranges, the bytes of one all `Q` and of the other none, are apart. -/
+theorem apart_of_sep {Q : BitVec 64 → Prop} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n) (hn2 : 0 < n2)
+    (h1 : ∀ i < n, Q (b + BitVec.ofNat 64 i)) (h2 : ∀ i < n2, ¬Q (b2 + BitVec.ofNat 64 i)) :
+    Apart b n b2 n2 :=
+  Classical.byContradiction fun hap => by
+    obtain ⟨a, ⟨h3, h4⟩, h5, h6⟩ := common_of_not_apart hn hn2 hap
+    obtain ⟨i, hi, rfl⟩ := addr_of_range h3 h4
+    obtain ⟨j, hj, hj'⟩ := addr_of_range h5 h6
+    exact h2 j hj (hj' ▸ h1 i hi)
+
 /-- A block of bytes each the runtime's at the entry or not data memory then is apart from a range
 of data memory at the entry none the runtime's. -/
 theorem apart_of_new {σ0 : RtState} {m0 : MachineData} {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
@@ -406,6 +416,17 @@ theorem NewBlk.step {σ' : RtState} {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0
     · have := h.1 i hi
       rw [Option.isNone_iff_eq_none.mp h'] at this
       cases this⟩⟩
+
+omit [Kraken.Labels] in
+/-- **A block a call handed out** (`Handed`, nothing given) is one the function allocated. -/
+theorem newBlk_of_handed {Sr : Nat} {σ1 σ2 : RtState} {d1 d2 : MachineData} (hk0 : Kept m0.dmem d1.dmem)
+    (hown : ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a) {b : BitVec 64} {n : Nat}
+    (hH : Handed Sr σ1 σ2 (fun _ => False) d1 d2 b n) : NewBlk σ0 m0 σ2 d2 b n :=
+  ⟨hH.1, hH.2.1, fun i hi => ⟨by
+    rcases (hH.2.2 i hi).1 with h | h | h
+    · exact hown _ h
+    · exact .inr (unm_of_kept hk0 h)
+    · exact h.elim, (hH.2.2 i hi).2.1⟩⟩
 
 /-! ## A callee's stack, below a frame of `fsz` bytes -/
 

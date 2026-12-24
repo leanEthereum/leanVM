@@ -14,6 +14,7 @@ namespace ProverAsm.Transcript.X64Tier.AddScalar
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
+open ProverAsm.Commit.X64 (Apart.symm Apart.sub InRange.exists)
 open ProverAsm.Statement.RawVec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open NativeRustcX64.Hasher NativeProver.Transcript
@@ -183,7 +184,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   rw [hst]
   refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
   rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2,
-    hby2, hlive2, hmoved, hvno, -, hdf2⟩ | hstop
+    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by

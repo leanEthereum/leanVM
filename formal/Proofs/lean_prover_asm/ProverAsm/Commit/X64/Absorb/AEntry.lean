@@ -19,7 +19,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
 open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf)
-open ProverAsm.Bus.X64 (wfro_of)
+
 open LeanVM.Parameters
 
 set_option Elab.async false
@@ -66,7 +66,7 @@ theorem aentry_regions {g : Nat → BitVec 64} (h17 : g 17 = ag0 m0 17) (h5 : g 
   rw [h17, h5, h18, ag0_17, ag0_18, show (5 : Nat) = Reg64.rdi.idx from rfl, ag0_reg]
 
 /-- The entry's regions: the frame, the builder, `memcpy`'s slot. -/
-theorem aregs_ok (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) {b : BitVec 64} {n : Nat}
+theorem aregs_ok (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {b : BitVec 64} {n : Nat}
     (hb : (b, n) ∈ [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328), (gotAddr "memcpy", 8)]) :
     RegOk σ0 S m0 (Xa m0 st np up ups fp) fsz b n := by
   simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hb
@@ -76,7 +76,7 @@ theorem aregs_ok (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
   · exact .inr fun i hi => got_mine h (by decide) hi
 
 /-- **The entry's environment is well formed.** -/
-theorem aentry_wf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) :
+theorem aentry_wf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) :
     (entry.envAt k (ag0 m0) m0).WFRo := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
@@ -109,7 +109,7 @@ theorem aentry_wf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0
     all_goals simp only [fsz] at hS ⊢; omega
 
 /-- **At the entry.** -/
-theorem aentry_at (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) :
+theorem aentry_at (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) :
     AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) entry (fun _ d => d.df = false) (ag0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hgot, -⟩ := apre_got h
@@ -144,7 +144,7 @@ theorem ag1_low {a b j : Nat} (hj : j < 18) : ag1 m0 a b j = ag0 m0 j := by
   rw [setG_ne (by omega), setG_ne (by omega)]
 
 /-- **The builder's buffers across a leaf** that writes only the frame below its return address. -/
-theorem xa_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {c : Cut2}
+theorem xa_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s' : MachineState} {Sy : SState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c P g s) (hrs : c.rs[0]? = some (17, fsz + 8))
     (hm : Match (c.envAt k g s.data) Sy s'.data) (hw : writesWithin Sy limF = true)
@@ -154,7 +154,7 @@ theorem xa_leaf (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) 
     (inLim_scratch (apre_rt h) hS hA hrs (l := limF) (by decide) hl))).trans (hx a ha)
 
 /-- **From the entry to `c4`**, or a panic. -/
-theorem aentry_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s)

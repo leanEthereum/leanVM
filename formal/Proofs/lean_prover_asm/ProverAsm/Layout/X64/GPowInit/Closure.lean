@@ -531,11 +531,11 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
     rw [scratch_iff hS] at h; exact (hscr q).2 ⟨h.1, by omega⟩
   have htabS : ∀ t ∈ ProverAsm.Statement.Bus.clmulRodata, ∀ i < t.2.length,
       ¬ scratchRet m S ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := fun t ht i hi ↦ by
-    obtain ⟨-, ⟨-, hnw, hap⟩, -⟩ := htab t ht
+    obtain ⟨-, -, hnw, hap⟩ := htab t ht
     exact not_scratchRet_of_apart hS htop hnw hap hi
   have htabOurs : ∀ t ∈ ProverAsm.Statement.Bus.clmulRodata, ∀ i < t.2.length,
       Ours σ m ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i) := fun t ht i hi ↦
-    ⟨(htab t ht).2.1.1 i hi, hsafe t ht i hi⟩
+    ⟨(htab t ht).2.1 i hi, hsafe t ht i hi⟩
   -- `spec_from_iter`'s precondition
   have hrsp2' : rspOf st2.data = rspOf m - BitVec.ofNat 64 128 := ersp2
   have hdf2' : st2.data.df = false := by rw [hdf2, hdf1]; exact hdf
@@ -701,7 +701,7 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
     fun o i h1 h2 ↦ not_own f4 (hFrOurs o i h1 h2).1 (hFrOurs o i h1 h2).2
   have hpre2 : FromIterPre rt Sc σ1 1 (g ^ 2 ^ 16) (F0 + BitVec.ofNat 64 88) 65536 st4.data := by
     refine ⟨rtPre_below hrt f4 ersp4 (by omega), hdf4', by rw [ersp4, hF0]; omega, by decide, ?_, ?_, ?_, ?_, ?_,
-      ?_, ?_, ?_, fun t ht i hi ho ↦ not_own f4 ((htab t ht).2.1.1 i hi) (hsafe t ht i hi) ho⟩
+      ?_, ?_, ?_, fun t ht i hi ho ↦ not_own f4 ((htab t ht).2.1 i hi) (hsafe t ht i hi) ho⟩
     · rw [ersi4]; exact u4 8 (.lit 1) (by omega) (by rw [q3_mem]; decide)
     · rw [ersi4, off, addr_add]
       exact kWordAt_of (by unfold NoWrap; rw [hFo 16 (by omega)]; omega)
@@ -733,7 +733,7 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
           · exact hsafe t ht i hi h
           · exact h.elim (fun h ↦ htabS t ht i hi (hss _ h)) (htc t ht i hi)
           · exact h
-          · exact not_isNone_of_isSome ((htab t ht).2.1.1 i hi) h
+          · exact not_isNone_of_isSome ((htab t ht).2.1 i hi) h
   -- the second `spec_from_iter`
   refine eventually_at hpc4.1 (Eventually.bind (hfi σ1 1 (g ^ 2 ^ 16) _ 65536 st4.data hpre2) fun st5 h5 ↦ ?_)
   rcases h5 with ⟨hpc5, hrsp5, hpost2⟩ | hstop

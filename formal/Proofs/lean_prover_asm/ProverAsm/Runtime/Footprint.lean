@@ -42,6 +42,12 @@ theorem commute_of_footprints {ι : Type} (f : ι → DataMem → DataMem)
       exact (hw j d q (fun hj' ↦ hji q hj' hq)).symm
     · rw [hw j _ p hj, hw i _ p hi, hw i _ p hi, hw j _ p hj]
 
+/-- **`Confined` is `ConfinedB` with no block allocated.** -/
+theorem confined_iff (eff : Claim → DataMem → DataMem) (W R : Claim → BitVec 64 → Prop) (cell : BitVec 64) :
+    Confined eff W R cell ↔ ConfinedB eff W R (fun _ _ ↦ False) cell :=
+  ⟨fun ⟨h1, h2, h3⟩ ↦ ⟨fun c d p hp ↦ h1 c d p fun h ↦ hp (.inl h), h2, h3⟩,
+    fun ⟨h1, h2, h3⟩ ↦ ⟨fun c d p hp ↦ h1 c d p fun h ↦ hp (h.resolve_right id), h2, h3⟩⟩
+
 /-- **A race-free dispatch's claims commute**: with footprints that confine the claims' effects
 and no byte that one concurrent claim writes and the other reads or writes. -/
 theorem commute_of_raceFree {eff : Claim → DataMem → DataMem} {W R : Claim → BitVec 64 → Prop}

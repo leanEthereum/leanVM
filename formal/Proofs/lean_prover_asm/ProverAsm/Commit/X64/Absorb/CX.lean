@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Absorb.Div
 public import ProverAsm.Commit.X64.Absorb.Cuts
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Cfg.Call2
+public import Elf.X64.Sym.Cfg.Step1
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Absorb.Cuts
@@ -12,7 +13,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderAbsorb
 /-!
 # `MerkleBuilder::absorb`: the swap of the block's flag
 
-The walk from `cX` (`wX`): the flag swapped to `1`, a panic if it was set (`wXP303`), else to `cS`. The walk
+The swap at `cX` is one instruction, one machine step (`At2.step1_at`) to `cXs`, its symbolic state `sXs`:
+the flag written with CL's `1`, RCX the old flag merged into CL (ghost 48, `σXs`). The walk from `cXs`
+(`wXs`): a panic if the flag was set (`wXsP303`), else to `cS`. The walk
 from `cS` (`wS`): an uncut tree hashes the rows into the tree (`LeafHasher::hash`, to `cU`); a cut tree
 divides the rows' bytes by the chunk's, 64-bit (`wD116`, to `c28`) or 32-bit (its state at `c28` itself), or
 panics on a zero chunk (`wSP313`).
@@ -27,21 +30,32 @@ set_option Elab.async false
 
 @[expose] public section
 
-sym_walk wX := run code (jumpTable code) cuts cX.i cX.S
-sym_walk wXP303 := run code (jumpTable code) cuts 303 wX.S0
+/-- The swap's writes: the frame and the flag, region 3. -/
+def limX : List (Nat × Nat × Nat) := limF ++ [(3, 0, 1)]
+
+/-- The ghost at `cXs`: RCX after the swap, the old flag merged into CL. -/
+def σXs : List (Nat × Sym) := [(48, .bin .merge .W8 (.var 28) (.load 3 0 1))]
+
+/-- **The swap**: one instruction the symbolic executor steps, falling through to `cXs`, writing CL to the
+flag and only within `limX`. -/
+theorem sXs_ok : ((stepAt code cX.i cX.S).all fun S => edgeOkF 18 σXs cX cXs 3 S limX &&
+    writesWithin S limX && decide (S.mem = [⟨3, 0, 1, .var 28⟩])) = true := by decide +kernel
+
+theorem sXs_some : (stepAt code cX.i cX.S).isSome = true := by decide +kernel
+
+theorem eXs_cov : (cX.dirty ++ limF).all (covered σXs [] cX cXs) = true := by decide +kernel
+
+sym_walk wXs := run code (jumpTable code) cuts cXs.i cXs.S
+sym_walk wXsP303 := run code (jumpTable code) cuts 303 wXs.S0
 sym_walk wS := run code (jumpTable code) cuts cS.i cS.S
 sym_walk wD116 := run code (jumpTable code) cuts 117 (afterDiv 40 41 wS.S3)
 sym_walk wSP313 := run code (jumpTable code) cuts 313 wS.S1
 
-theorem wX_noRet : stFree none wX.S0 = true := by decide +kernel
+theorem wXs_noRet : stFree none wXs.S0 = true := by decide +kernel
 
-/-- The swap's write: the flag, region 3. -/
-def limX : List (Nat × Nat × Nat) := limF ++ [(3, 0, 1)]
-
-theorem eS_ok : edgeOkF 18 [] cX cS 3 wX.S0 limX = true := by decide +kernel
-theorem eS_ww : writesWithin wX.S0 limX = true := by decide +kernel
-theorem eS_cov : (cX.dirty ++ limF).all (covered [] [] cX cS) = true := by decide +kernel
-theorem wX_flag : wX.S0.mem = [⟨3, 0, 1, .var 28⟩] := by decide +kernel
+theorem eS_ok : edgeOkF 18 [] cXs cS 3 wXs.S0 limF = true := by decide +kernel
+theorem eS_ww : writesWithin wXs.S0 limF = true := by decide +kernel
+theorem eS_cov : (cXs.dirty ++ limF).all (covered [] [] cXs cS) = true := by decide +kernel
 
 /-- The call of `LeafHasher::hash`: the hasher (the builder, RDI), the rows (RSI, RDX bytes), the leaves'
 slots (RCX: the nodes' buffer plus `32 * first`, through the flat start of the cut), their count (R8). -/

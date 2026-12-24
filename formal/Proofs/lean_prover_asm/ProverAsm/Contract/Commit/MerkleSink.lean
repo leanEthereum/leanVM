@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Commit.MerkleFlagsInterleave
 public import ProverAsm.Runtime.MerkleSite
+public import ProverAsm.Heavy
 
 /-!
 # The flags after `transform`'s calls of the Merkle sink
@@ -15,8 +16,8 @@ takes that to `FlagsAt`, the flags `finish` checks:
 - `SinkAbsorbs`: a call of the sink on a block it may take represents the model's `absorb` of the
   block's rows, with exactly that block newly done. The site's simulation gives it
   (`MerkleSinkSim.lean`); here it is a hypothesis;
-- `RepSteps`: such a call, on memory `Rep` represents, keeps `Inv` and the other blocks not done and
-  fitting (`SinkJob.Steps` gives it on all memory);
+- `RepSteps`: such a call, on memory `Rep` represents, keeps `Inv` and the other aligned blocks not done,
+  fitting and with their `Pre` (`SinkJob.Steps` gives it on all memory);
 - under them, the calls in the order `bs` represent `absorbAll` over that order (`sinkRun_rep`), and
   for the Merkle representation (`MerkleRep`: the nodes and counters as `RepMem`, the flags' bytes the
   blocks done once allocated) leave `FlagsAt` of the window's blocks, the same as for the claims in
@@ -89,22 +90,26 @@ def SinkAbsorbs (π : KeccakState → KeccakState) (j : SinkJob) (Rep : DataMem 
   ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →
     Rep (j.eff first (blk first) d) (st.absorb π first (rowsOf (blk first))) fun g ↦ done g || g == first / 2 ^ b
 
-/-- **The sink's calls keep what the next calls need**, on the memories `Rep` represents: a call on a block it
-may take (`Inv`, not done, its rows fit) keeps `Inv`, and the other aligned blocks not done and fitting (a row
-of the call's own block becomes done with it). `SinkJob.Steps`
-gives it for every memory (`SinkJob.Steps.repSteps`); the Merkle site's from its simulation. -/
+/-- **The sink's calls keep what the next calls need**, on the memories `Rep` represents: a call on an
+aligned block it may take (`Inv`, `Pre`, not done, its rows fit) keeps `Inv`, and the other aligned blocks
+not done, fitting and with their `Pre` (a row of the call's own block becomes done with it).
+`SinkJob.Steps` gives it for every memory (`SinkJob.Steps.repSteps`); the Merkle site's from its
+simulation. -/
 def RepSteps (j : SinkJob) (Rep : DataMem → Builder → (Nat → Bool) → Prop) (b : Nat) (blk : Nat → List K) :
     Prop :=
-  ∀ d st done first, j.Inv d → ¬ j.Done d first → j.Fits b first (blk first).length d → Rep d st done →
+  ∀ d st done first, 2 ^ b ∣ first → j.Inv d → j.Pre first (blk first) d → ¬ j.Done d first →
+    j.Fits b first (blk first).length d → Rep d st done →
     j.Inv (j.eff first (blk first) d) ∧
-      ∀ g, 2 ^ b ∣ g → g ≠ first → ¬ j.Done d g → j.Fits b g (blk g).length d →
-        ¬ j.Done (j.eff first (blk first) d) g ∧ j.Fits b g (blk g).length (j.eff first (blk first) d)
+      ∀ g, 2 ^ b ∣ g → g ≠ first → ¬ j.Done d g → j.Fits b g (blk g).length d → j.Pre g (blk g) d →
+        ¬ j.Done (j.eff first (blk first) d) g ∧ j.Fits b g (blk g).length (j.eff first (blk first) d) ∧
+          j.Pre g (blk g) (j.eff first (blk first) d)
 
 theorem _root_.ProverAsm.Statement.Commit.X64.SinkJob.Steps.repSteps {j : SinkJob} (hj : j.Steps)
     (Rep : DataMem → Builder → (Nat → Bool) → Prop) (b : Nat) (blk : Nat → List K) : RepSteps j Rep b blk :=
-  fun _ _ _ first hI _ _ _ ↦ by
-    obtain ⟨hI', -, hnd, hfit⟩ := hj first _ _ hI
-    exact ⟨hI', fun g _ hg h1 h2 ↦ ⟨hnd g hg h1, hfit b g _ hg h2⟩⟩
+  fun _ _ _ first hdv hI hP hnd hfit _ ↦ by
+    obtain ⟨hI', -, hother⟩ := hj b first _ _ hdv hI hP hnd hfit
+    exact ⟨hI', fun g hdg hg h1 h2 h3 ↦
+      ⟨(hother g (blk g) hdg hg).1 h1, (hother g (blk g) hdg hg).2.1 _ h2, (hother g (blk g) hdg hg).2.2 h3⟩⟩
 
 /-- **The sink's calls represent `absorbAll`**: under `SinkAbsorbs`, the calls on distinct aligned
 blocks `bs` that the sink may take, in that order, represent `absorbAll` over their indices in that
@@ -114,7 +119,8 @@ theorem sinkRun_rep {π : KeccakState → KeccakState} {j : SinkJob}
     {rowsOf : List K → List (List UInt8)} (hj : RepSteps j Rep b (blockRows N start numNtts b lane))
     (hA : SinkAbsorbs π j Rep b rowsOf (blockRows N start numNtts b lane)) :
     ∀ (bs : List Nat) (d : DataMem) (st : Builder) (done : Nat → Bool), bs.Nodup → (∀ x ∈ bs, 2 ^ b ∣ x) →
-      j.Inv d → (∀ x ∈ bs, ¬ j.Done d x ∧ j.Fits b x (blockRows N start numNtts b lane x).length d) →
+      j.Inv d → (∀ x ∈ bs, ¬ j.Done d x ∧ j.Fits b x (blockRows N start numNtts b lane x).length d ∧
+        j.Pre x (blockRows N start numNtts b lane x) d) →
       Rep d st done →
       Rep (sinkRun j.eff N start numNtts b lane bs d)
         (absorbAll π b (fun β ↦ rowsOf (blockRows N start numNtts b lane (β * 2 ^ b))) (bs.map (· / 2 ^ b))
@@ -125,14 +131,14 @@ theorem sinkRun_rep {π : KeccakState → KeccakState} {j : SinkJob}
     rw [this]; exact hR
   | x :: bs, d, st, done, hnd, hdv, hI, hok, hR => by
     obtain ⟨hx, hnd'⟩ := List.nodup_cons.mp hnd
-    obtain ⟨hnot, hfit⟩ := hok x List.mem_cons_self
+    obtain ⟨hnot, hfit, hpre⟩ := hok x List.mem_cons_self
     have hxe : x / 2 ^ b * 2 ^ b = x := Nat.div_mul_cancel (hdv x List.mem_cons_self)
     have h1 := hA d st done x hI hnot hfit hR
-    obtain ⟨hI', hnext⟩ := hj d st done x hI hnot hfit hR
+    obtain ⟨hI', hnext⟩ := hj d st done x (hdv x List.mem_cons_self) hI hpre hnot hfit hR
     have ih := sinkRun_rep hj hA bs _ _ _ hnd' (fun y hy ↦ hdv y (List.mem_cons_of_mem _ hy)) hI'
       (fun y hy ↦ by
-        obtain ⟨h1, h2⟩ := hok y (List.mem_cons_of_mem _ hy)
-        exact hnext y (hdv y (List.mem_cons_of_mem _ hy)) (fun e ↦ hx (e ▸ hy)) h1 h2) h1
+        obtain ⟨h1, h2, h3⟩ := hok y (List.mem_cons_of_mem _ hy)
+        exact hnext y (hdv y (List.mem_cons_of_mem _ hy)) (fun e ↦ hx (e ▸ hy)) h1 h2 h3) h1
     have he : (fun g ↦ done g || decide (g ∈ (x :: bs).map (· / 2 ^ b))) =
         fun g ↦ (done g || g == x / 2 ^ b) || decide (g ∈ bs.map (· / 2 ^ b)) := by
       funext g
@@ -148,12 +154,12 @@ theorem sinkRun_rep {π : KeccakState → KeccakState} {j : SinkJob}
 
 /-- **Memory represents the builder `st` and the blocks `done`**: its nodes and counters `st`'s
 (`RepMem`); once the flags are allocated, `n` of them, flag `g` the byte `1` if `done g` and `0` if not;
-before, no block done. -/
+before, none of the `n` blocks done. -/
 def MerkleRep (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (d0 : DataMem) (n : Nat)
     (d : DataMem) (st : Builder) (done : Nat → Bool) : Prop :=
   RepMem base uptr N cut d0 d st ∧
     (OnceDone p d → flagsLen p d = n ∧ ∀ g < n, d.get? (off (flagsPtr p d) g) = some (if done g then 1 else 0)) ∧
-    (¬ OnceDone p d → ∀ g, done g = false)
+    (¬ OnceDone p d → ∀ g < n, done g = false)
 
 /-- **The Merkle sink's calls leave `FlagsAt` of the window's blocks**, whatever their order: for a
 representation `Rep` that gives `MerkleRep` (the site's `RepL`-reachable memories, say), from memory
@@ -171,7 +177,8 @@ theorem sinkRun_flagsAt {π : KeccakState → KeccakState} {j : SinkJob} {p base
     (hj : RepSteps j Rep b (blockRows N start numNtts b lane))
     (hA : SinkAbsorbs π j Rep b rowsOf (blockRows N start numNtts b lane))
     (hbl : Blocks first rows b bs) (hdv : 2 ^ b ∣ first) (hne : bs ≠ []) (hI : j.Inv d)
-    (hok : ∀ x ∈ bs, ¬ j.Done d x ∧ j.Fits b x (blockRows N start numNtts b lane x).length d)
+    (hok : ∀ x ∈ bs, ¬ j.Done d x ∧ j.Fits b x (blockRows N start numNtts b lane x).length d ∧
+      j.Pre x (blockRows N start numNtts b lane x) d)
     (hR : Rep d st done)
     (hf : FlagsAt d st fp done) (hfp : ∀ f0 n0, fp = some (f0, n0) → n0 = n)
     (hN : st.numLeaves = 2 ^ h) (hh : h ≤ 62) (hl0 : 0 < st.lanes) (hl : st.lanes ≤ 512)
@@ -194,7 +201,7 @@ theorem sinkRun_flagsAt {π : KeccakState → KeccakState} {j : SinkJob} {p base
   have ho : OnceDone p d' := by
     refine Classical.byContradiction fun hno ↦ ?_
     obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil bs hne
-    have := hoff hno (x / 2 ^ b)
+    have := hoff hno (x / 2 ^ b) (hin x hx).1
     simp [List.mem_map.mpr ⟨x, hx, rfl⟩] at this
   obtain ⟨hlen, hbytes⟩ := hon ho
   have hd' : ∀ g < n, d'.get? (off (flagsPtr p d') g) =
@@ -209,8 +216,6 @@ theorem sinkRun_flagsAt {π : KeccakState → KeccakState} {j : SinkJob} {p base
 
 end
 
-/-- info: 'ProverAsm.Contract.Commit.Merkle.sinkRun_flagsAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms sinkRun_flagsAt
+#guard_axioms sinkRun_flagsAt
 
 end ProverAsm.Contract.Commit.Merkle

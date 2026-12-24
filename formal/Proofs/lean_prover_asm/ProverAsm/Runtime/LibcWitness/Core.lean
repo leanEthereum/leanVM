@@ -26,6 +26,7 @@ structure AllocOk [Kraken.Labels] (σ : RtState) (m : MachineData) (d : DataMem)
   inv : wrt.Inv (grant σ q n) d
   apart : LiveApart (grant σ q n) d
   same : SameOutside m.dmem d σ.own
+  unm : ∀ p, (m.dmem.get? p).isNone → d.get? p = m.dmem.get? p
   kept : Kept m.dmem d
   mapped : Mapped d q n
   nowrap : NoWrap q n
@@ -70,6 +71,26 @@ theorem AllocOk.handed [Kraken.Labels] {S : Nat} {σ : RtState} {m : MachineData
     rw [e, BitVec.toNat_ofNat]
     omega), fun hs => hpre.2.2.2.1 _ hs (h.own i (by omega))⟩⟩
 
+/-- A call that leaves memory as it was leaves the hole alone. -/
+theorem holeKept_of_eq {m m' : MachineData} (h : m'.dmem = m.dmem) : HoleKept m m' :=
+  fun _ _ hu => by rw [h]; exact hu
+
+/-- A byte unmapped in `d` is in no range mapped in `d`. -/
+theorem not_inRange_of_unm {d : DataMem} {a p : BitVec 64} {n : Nat} (hm : Mapped d a n)
+    (hu : (d.get? p).isNone) : ¬ InRange a n p := fun hr => by
+  have e : a + BitVec.ofNat 64 (p - a).toNat = p := by
+    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+  have := hm _ hr
+  rw [e, Option.isNone_iff_eq_none.mp hu] at this
+  cases this
+
+/-- **The allocation leaves the hole alone**: it changes only mapped bytes (`AllocOk.unm`), and
+what follows it to `m'` changes no byte unmapped at `m`. -/
+theorem AllocOk.holeKept [Kraken.Labels] {σ : RtState} {m m' : MachineData} {d : DataMem}
+    {q : BitVec 64} {n : Nat} (h : AllocOk σ m d q n)
+    (hd : ∀ p, (m.dmem.get? p).isNone → m'.dmem.get? p = d.get? p) : HoleKept m m' :=
+  fun p _ hu => by rw [hd p hu, h.unm p hu]; exact hu
+
 /-- `AllocOk`'s runtime post. -/
 theorem AllocOk.rtPost [Kraken.Labels] {S : Nat} {σ : RtState} {m m' : MachineData} {q : BitVec 64} {n : Nat}
     (h : AllocOk σ m m'.dmem q n) (hs : Saved m m') (G : BitVec 64 → Prop) :
@@ -108,7 +129,8 @@ theorem fail_path (hp : Placed libc k) {st : MachineState} (hpc : st.pc = Host.a
 
 /-- **The allocator's core.** -/
 theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre wrt S σ m)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 23)) (hd : st.data.dmem = m.dmem) :
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 23)) (hd : st.data.dmem = m.dmem)
+    (hn0 : 0 < (reg st.data .rdi).toNat) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + off 26) ∧
       KeepR st.data st'.data ∧ ((reg st'.data .rax = 0 ∧ st'.data.dmem = m.dmem) ∨
         AllocOk σ m st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat)) st := by
@@ -283,12 +305,22 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
     hk3 _ (hfree _ (by rw [hqi i hi']; omega) (by rw [hqi i hi']; omega)).2
   have hown3 : ∀ i < max n 1, σ.own (q + BitVec.ofNat 64 i) := fun i hi' =>
     (hfree _ (by rw [hqi' i hi']; omega) (by rw [hqi' i hi']; omega)).1
-  refine ⟨⟨bumpNext h n, ?_⟩, ?_, hsame3, hk3, hmap3, hqn, hown3,
+  have hunm3 : ∀ p, (m.dmem.get? p).isNone → st3.data.dmem.get? p = m.dmem.get? p := by
+    intro p hu
+    have hns : ¬ (m.dmem.get? p).isSome := fun hs => by
+      rw [Option.isNone_iff_eq_none.mp hu] at hs; cases hs
+    refine hout p (fun ⟨h1, h2⟩ => hns ?_) (fun ⟨h1, h2⟩ => hns (hfree p (by omega) (by omega)).2)
+    have e : p = bumpW + BitVec.ofNat 64 (p.toNat - 0x10000000) := by
+      apply BitVec.eq_of_toNat_eq
+      rw [toNat_add_ofNat _ _ (by rw [hbw]; omega), hbw]
+      omega
+    rw [e]
+    exact hi.bump.1 _ (by omega)
+  refine ⟨⟨bumpNext h n, ?_⟩, ?_, hsame3, hunm3, hk3, hmap3, hqn, hown3,
     by rw [hq]; have := hi.al; omega, hne, ?_⟩
   · refine ⟨hw0, by unfold bumpNext; show 0x10000010 ≤ _; omega,
       by unfold bumpNext; show _ ≤ 0x20000000; omega, by unfold bumpNext; omega,
-      fun i hi' => ⟨hi.ownBump i hi', hnotq _ (.inl ?_)⟩, fun p h1 h2 => ?_, fun b hb => ?_,
-      hi.ext.mono (fun p hp' ho => ⟨ho, hnotq _ (.inl ?_)⟩) fun p hp' => hout p ?_ ?_⟩
+      fun i hi' => ⟨hi.ownBump i hi', hnotq _ (.inl ?_)⟩, fun p h1 h2 => ?_, fun b hb => ?_⟩
     · rw [toNat_add_ofNat _ _ (by rw [hbw]; omega), hbw]
       omega
     · have h2' : p.toNat < 0x20000000 := h2
@@ -309,12 +341,6 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
           exact hout _ (by rw [e]; omega) (by rw [e]; omega)
         · have e := hhdr b.1 i hi' (by omega)
           exact ⟨a4 i hi', hnotq _ (.inl (by rw [e]; omega))⟩
-    · unfold Rsv at hp'
-      omega
-    · unfold Rsv at hp'
-      omega
-    · unfold Rsv at hp'
-      omega
   · refine ⟨fun b hb i hi' ⟨ho, hn'⟩ => ?_, List.pairwise_cons.mpr ⟨fun b hb => .inr ?_,
       hpre.2.2.1.2.1⟩, fun b hb => ?_⟩
     · simp only [grant, List.mem_cons] at hb
@@ -333,7 +359,7 @@ theorem core (hp : Placed libc k) {σ : RtState} {m : MachineData} (hpre : RtPre
       exact (hfree _ (by rw [e]; exact Nat.le_refl _) (by rw [e]; omega)).1
     · simp only [grant, List.mem_cons] at hb
       rcases hb with rfl | hb
-      · exact ⟨hmap3, hqn, hne, by omega⟩
+      · exact ⟨hmap3, hqn, hne, by omega, hn0, by rw [hq]; omega⟩
       · exact ⟨fun i hi' => hk3 _ ((hpre.2.2.1.2.2 b hb).1 i hi'), (hpre.2.2.1.2.2 b hb).2⟩
   · refine gotSlots_post (σ' := grant σ q n) (m' := st3.data) (G := fun _ => False) hpre.2.2.2.2.1 hpre.2.2.2.2.2
       (fun p hp' => hsame3 p fun ho => hp' (.inl ho)) (fun _ _ _ _ h => h) (fun _ h => .inl h.1)

@@ -1,9 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Trace.Append.Tasks
-public import ProverX64V3Clmul.Trace.Append.Leaves
-public meta import ProverX64V3Clmul.Trace.Append.Leaves
-public meta import ProverX64V3Clmul.Trace.Append.Tasks
+public import ProverX64V3Clmul.Trace.Append.SetLeaves
 
 /-!
 # `Rows::append`'s chunks, in `RowSet::append` (x86-64)
@@ -25,7 +22,7 @@ from `.LBB507_222` (the segment `Tab.seg`): `end`'s chunk count, then
 
 A failed allocation reaches `raw_vec::handle_error` (`.LBB507_691`, the segment `Tab.fail`), a stop.
 
-A step's walk is the `SET` table's, its leaves (`sym_leaves`) adapted to the table `T` (`rszL T`,
+A step's walk is the `SET` table's, its leaves (`SetLeaves.lean`) adapted to the table `T` (`rszL T`,
 ...): the header's place `Tab.H` in the aliases and in RDI, a chunk's bytes `Tab.cb`, the labels out
 of the segment. `Tab.RszOk T` claims the walks; each table's walk module proves it.
 
@@ -51,42 +48,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec ProverX64V3Cl
 
 @[expose] public section
 
-/-! ## The walks -/
-
-/-- The cuts: after the reserve, the allocation loop, the copy, the drop (ruled out), the job. -/
-def cutsR : List Nat := [17, 26, 55, 79, 203]
-
-/-- The resize's entry: region 0 the frame, region 1 the chunks' `Vec`'s header (capacity, pointer,
-length; the `RowSet` at the frame's word at 80, `- H`), region 2 `malloc`'s GOT slot. -/
-def rszS (H : Nat) : SState := initRo [2] [176, 24, 8] [(.rsp, .ptr 0 8)] [(gotLabel "malloc", 2)] []
-  [(.load 0 88 8, 1, -(H : Int))]
-
-/-- `.LBB507_224`: as `rszS`, RBX the `RowSet`. -/
-def rsz72S (H : Nat) : SState := initRo [2] [176, 24, 8] [(.rsp, .ptr 0 8)] [(gotLabel "malloc", 2)] []
-  [(.reg .rbx, 1, -(H : Int))]
-
-/-- The allocation loop's head: the frame, R14 `malloc`. -/
-def malS : SState := init [176] [(.rsp, .ptr 0 8), (.r14, .label "malloc")]
-
-/-- After `malloc`: region 1 the chunk's `Vec` (RBX `+ 16`), region 2 the chunks' length. -/
-def malPostS (H : Nat) : SState := init [176, 24, 8] [(.rsp, .ptr 0 8), (.r14, .label "malloc")] [] []
-  [(.reg .rbx, 1, 16), (.load 0 88 8, 2, -((H + 16 : Nat) : Int))]
-
-/-- The frame alone. -/
-def frS : SState := init [176] [(.rsp, .ptr 0 8)]
-
-/-- After `do_reserve_and_handle`: region 1 the chunks' `Vec`'s header (RBX the `RowSet`). -/
-def rsvPostS (H : Nat) : SState := init [176, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, -(H : Int))]
-
-set_option Elab.async false
-
-sym_leaves rszB := run setRsz (jumpTable setRsz) cutsR 0 (rszS setTab.H)
-sym_leaves r72B := run setRsz (jumpTable setRsz) cutsR 17 (rsz72S setTab.H)
-sym_leaves malB := run setRsz (jumpTable setRsz) cutsR 26 malS
-sym_leaves malPostB := run setRsz (jumpTable setRsz) cutsR 30 (malPostS setTab.H)
-sym_leaves rsvB := run setRsv (jumpTable setRsv) [] 0 frS
-sym_leaves rsvPostB := run setRsv (jumpTable setRsv) [] 7 (rsvPostS setTab.H)
-sym_leaves failB := run b850 (jumpTable b850) [] 0 frS
+/-! ## The walks' leaves for a table -/
 
 /-- The `RowSet`'s chunks' `Vec`, the reserve's first argument: the frame's word at 80, `+ H`. -/
 def hbSym (H : Nat) : Sym := .bin .add .W64 (.load 0 88 8) (.lit H)
@@ -132,6 +94,7 @@ structure Tab.RszOk (T : Tab) : Prop where
   lFail : T.fail[0]? = some (.label T.lFail)
   cb64 : T.cb < 2 ^ 64
   H64 : T.H + 24 < 2 ^ 64
+  cbPos : 0 < T.cb
 
 public section
 
@@ -704,12 +667,13 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
     hm1.regs r (.reg r) (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl)
-  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, hdf1⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
-  have hsv : Saved d1 st2.data := ha.1.1
-  obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
   have hrdi : (reg d1 .rdi).toNat = X.cb := by
     have e : reg d1 .rdi = BitVec.ofNat 64 T.cb := hm1.regs .rdi (.lit T.cb) rfl
     rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hT.cb64, hx.cbT]
+  refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi, hx.cbT]; exact hT.cbPos, hdf1⟩)
+    fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
+  have hsv : Saved d1 st2.data := ha.1.1
+  obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
   rw [hrdi] at hnew
   have hrsp2' : reg st2.data .rsp = X.F := by
     show rspOf st2.data = X.F
@@ -1440,7 +1404,7 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
     (hpost : ReservePostFor 24 8 rt S X.σ0 X.hc0 m m') :
     ∃ σ' hc', AState rt S m0 K X σ' hc' X.cp0 X.c0 X.c0 m'.dmem ∧ m'.df = false ∧ Saved m m' := by
   obtain ⟨σ', h', ⟨hsv, hinv, hla, hso, hown, hgs⟩, hraw, hP, hc63, -, hbl, hbytes, hlive, hmv, hno, -,
-    hdf⟩ := hpost
+    -, hdf⟩ := hpost
   rw [hrdi] at hraw hso hown hno
   have hF := hy.frame
   have hc0 := hx.c0le

@@ -21,7 +21,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Commit.X64.Finish
 open ProverX64V3Clmul.Commit.MerkleBuilderAbsorb
 open ProverAsm.Bus.X64.Coarsen (df_leaf usize_leaf)
-open ProverAsm.Bus.X64 (unm_of_kept)
+
 open LeanVM.Parameters
 
 set_option Elab.async false
@@ -201,7 +201,7 @@ theorem mineF_leaf (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {X : BitVec 64 →
   exact ha.2.2.1 (by unfold scratch at hs; unfold scratchRet InRange at *; omega)
 
 /-- **From `c8` to the claim**: `cO` after `OnceLock::initialize`, or `c13`; or a panic. -/
-theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64}
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0) :
@@ -422,7 +422,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups 
         · exact absurd ha (hno a h')
       · obtain ⟨hold, hno', hstk⟩ := hfe.1.2.2 i hi
         refine ⟨hold.elim .inl fun h' => h'.elim (fun h' => .inr (.inl h')) False.elim, hno', hstk, ?_⟩
-        rw [hclear i (by rw [← h2]; exact hi), (apre_flags h).2.1 i]
+        rw [hclear i (by rw [← h2]; exact hi), (apre_flags h).2 i]
         rfl
       · -- the nodes and the counters: not the runtime's, the callee's stack, the `OnceLock` or unmapped
         have h1 : s1.data.dmem.get? a = m0.dmem.get? a := xa_leaf h hS hA rfl hm w8_call_ww hxk a (xn_xa ha)

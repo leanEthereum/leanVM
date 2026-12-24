@@ -189,9 +189,6 @@ theorem putEach_sim (H : MemFacts T) {m : Mem T} {sm : Exec.Mem} (h : MemRel m s
 
 variable [GPowTable T] [LawfulGPowTable T] {m : Mem T} {r : Run} {s : Exec.St}
 
-/-- Cells index the g-power table. -/
-theorem maxCells_le_maxIndex : maxCells ≤ maxIndex := Nat.pow_le_pow_right (by decide) (by decide)
-
 /-- The statement's logarithms below `maxCells` are within `Dlog.log_fst`'s bound. -/
 theorem exec_maxCells_le : Exec.maxCells ≤ 2 ^ 30 := Nat.pow_le_pow_right (by decide) (by decide)
 

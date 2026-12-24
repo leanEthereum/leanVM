@@ -6,7 +6,7 @@ public import ProverAsm.Runtime.Sites.Commit.MerkleInterleave.Run
 # The deep pass's absorbs are linearizable
 
 The Merkle builder's absorbs run inside the deep pass's claims (`Commit/Merkle.lean`): task `i` of a
-dispatch absorbs block `first + i`, in the atomic steps of `absorbStep` (`claimSteps`, `130` steps a
+dispatch absorbs block `first + i`, in the atomic steps of `absorbStep` (`claimSteps`, `131` steps a
 task, a finished task's extra steps doing nothing). The claims are not race-free: a unit's last
 arrival climbs nodes the other arrivals wrote. Every interleaving of the workers' steps (`modelWorkers`)
 ends with the builder of the claims run whole in index order (`interleaving_eq`; `Sim.lean` states
@@ -122,9 +122,9 @@ theorem workers_perm (cs : List Claim) : ∀ T : Nat,
 
 /-! ## The claims' steps -/
 
-/-- The tasks whose steps a claim takes: task `i` absorbs block `first + i`, in `130` steps. -/
+/-- The tasks whose steps a claim takes: task `i` absorbs block `first + i`, in `131` steps. -/
 def claimLabels (first : Nat) (c : Claim) : List Nat :=
-  (claimTasks c).flatMap fun i ↦ List.replicate 130 (first + i)
+  (claimTasks c).flatMap fun i ↦ List.replicate 131 (first + i)
 
 theorem nodup_map_add (first : Nat) {l : List Nat} (hl : l.Nodup) : (l.map (first + ·)).Nodup :=
   List.Pairwise.map _ (fun _ _ h e ↦ h (by simpa using e)) hl
@@ -160,7 +160,7 @@ theorem runSteps_map : ∀ (ℓ : List Nat) (x : Conf), runSteps (ℓ.map cx.adv
   | t :: ℓ, x => runSteps_map ℓ (cx.advStep t x)
 
 theorem count_labels (first t : Nat) : ∀ l : List Nat,
-    (l.flatMap fun i ↦ List.replicate 130 (first + i)).count t = 130 * (l.map (first + ·)).count t
+    (l.flatMap fun i ↦ List.replicate 131 (first + i)).count t = 131 * (l.map (first + ·)).count t
   | [] => rfl
   | i :: l => by
     rw [List.flatMap_cons, List.count_append, List.count_replicate, count_labels first t l,
@@ -168,8 +168,8 @@ theorem count_labels (first t : Nat) : ∀ l : List Nat,
     by_cases h : first + i = t <;> simp [h] <;> omega
 
 theorem labels_count (first : Nat) {l : List Nat} (hl : l.Nodup) (t : Nat) :
-    (l.flatMap fun i ↦ List.replicate 130 (first + i)).count t = 0 ∨
-      129 ≤ (l.flatMap fun i ↦ List.replicate 130 (first + i)).count t := by
+    (l.flatMap fun i ↦ List.replicate 131 (first + i)).count t = 0 ∨
+      130 ≤ (l.flatMap fun i ↦ List.replicate 131 (first + i)).count t := by
   rw [count_labels]
   have := count_le_one_of_nodup t (nodup_map_add first hl)
   omega
@@ -177,7 +177,7 @@ theorem labels_count (first : Nat) {l : List Nat} (hl : l.Nodup) (t : Nat) :
 /-- The claims' steps, run in an order of a tiling, are their tasks' steps in index order. -/
 theorem tiling_labels {first T c n : Nat} {cs : List Claim} (ht : Tiles T c n cs) :
     cs.flatMap (claimLabels first) =
-      (List.range' c (n - c)).flatMap fun i ↦ List.replicate 130 (first + i) := by
+      (List.range' c (n - c)).flatMap fun i ↦ List.replicate 131 (first + i) := by
   rw [← ht.flatMap_tasks, List.flatMap_assoc]
   rfl
 
@@ -227,8 +227,8 @@ theorem interleaved_absorbAll {first T c n : Nat} {cs : List Claim} (ht : Tiles 
     (runSteps ι x).1 =
       absorbAll cx.π cx.sh.b cx.rows ((List.range' c (n - c)).map (first + ·)) x.1 := by
   rw [interleaving_eq ht hι ⟨B0, φ0, hR⟩, tiling_labels ht]
-  have e : ((List.range' c (n - c)).flatMap fun i ↦ List.replicate 130 (first + i)) =
-      ((List.range' c (n - c)).map (first + ·)).flatMap fun k ↦ List.replicate 130 k := by
+  have e : ((List.range' c (n - c)).flatMap fun i ↦ List.replicate 131 (first + i)) =
+      ((List.range' c (n - c)).map (first + ·)).flatMap fun k ↦ List.replicate 131 k := by
     rw [List.flatMap_map]
   obtain ⟨st, pcs⟩ := x
   rw [e, runLabels_runTrace]
@@ -237,7 +237,7 @@ theorem interleaved_absorbAll {first T c n : Nat} {cs : List Claim} (ht : Tiles 
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hk
   have hi' := List.mem_range'_1.mp hi
   obtain ⟨h1, h2⟩ := hblk i hi'.1 (by omega)
-  exact hR.fresh _ h1 (by rw [hR.bdef]; simp [h2])
+  exact (hR.fresh _ h1 (by rw [hR.bdef]; simp [h2])).trans (ite_eq_left rfl)
 
 /-! ## Dispatches one after the other -/
 
@@ -254,7 +254,7 @@ theorem interleaved_run {first T n : Nat} {cs : List Claim} (ht : Tiles T 0 n cs
       (fun t ↦ B0 t || (decide (t < cx.G0) && decide (t ∈ (List.range n).map (first + ·)))) φ1 := by
   obtain ⟨ι', rfl, hp⟩ := interleaving_labels ht hι
   obtain ⟨B1, φ1, h1⟩ := Run.steps ι' hR
-  have hcnt : ∀ t, ι'.count t = 130 * ((List.range n).map (first + ·)).count t := by
+  have hcnt : ∀ t, ι'.count t = 131 * ((List.range n).map (first + ·)).count t := by
     intro t
     rw [hp.count_eq, tiling_labels ht, count_labels, Nat.sub_zero, ← List.range_eq_range']
   have hle : ∀ t, ((List.range n).map (first + ·)).count t ≤ 1 :=
@@ -270,8 +270,9 @@ theorem interleaved_run {first T n : Nat} {cs : List Claim} (ht : Tiles T 0 n cs
     omega
   subst hB1
   rw [runSteps_map]
-  exact ⟨φ1, h1.restart (h1.quiescent fun t ↦ by
-    rw [Nat.zero_add, hcnt t]; have := hle t; omega)⟩
+  have hC : ∀ t, 0 + ι'.count t = 0 ∨ 130 ≤ 0 + ι'.count t := fun t ↦ by
+    rw [Nat.zero_add, hcnt t]; have := hle t; omega
+  exact ⟨φ1, h1.restart (h1.quiescent hC) fun _ hl hB ↦ h1.fresh_start hC hl hB⟩
 
 theorem absorbAll_append (l l' : List Nat) (st : Builder) :
     absorbAll cx.π cx.sh.b cx.rows (l ++ l') st =

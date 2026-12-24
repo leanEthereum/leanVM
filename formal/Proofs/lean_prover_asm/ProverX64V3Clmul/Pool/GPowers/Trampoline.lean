@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Pool.GPowers.Task
 public import ProverX64V3Clmul.Pool.GPowers.Seed
 public import ProverAsm.Runtime.FirstDispatch
@@ -377,5 +378,7 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
     fun _ h ↦ (nomatch h)⟩
 
 end
+
+#guard_axioms gPowersTrampoline_spec
 
 end ProverX64V3Clmul.Pool.GPowers

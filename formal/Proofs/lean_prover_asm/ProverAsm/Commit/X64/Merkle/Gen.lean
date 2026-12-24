@@ -170,6 +170,10 @@ theorem rtf_walk {σ : RtState} {env : Env} {S' : SState} {d' : MachineData}
       ∀ i < n, NotGot (b + BitVec.ofNat 64 i)) :
     RtF rt σ0 m0 σ d'.dmem := by
   refine rtF_frame hf (hm.kept_ro hwf) (hm.sameOutside_within hwf hlim)
+    (fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => by
+      have hle := hfit q hq b sz hb
+      rw [Env.addr_in_ro hwf hb (a := a) (by omega)]
+      exact hwf.mapped q.1 b sz hb _ (by omega))
     (fun a ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_) fun l hl j hj ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_
   · have hle := hfit q hq b sz hb
     have ha := Env.addr_in_ro hwf hb (a := a) (by omega)

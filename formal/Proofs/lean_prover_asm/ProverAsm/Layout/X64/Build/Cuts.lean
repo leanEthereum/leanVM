@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Sym.Cfg.Got
 public import Bridge.ProverAsm.Statement.Runtime
+public import Bridge.ProverAsm.Statement.Build.X64
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 
 /-!
@@ -40,10 +41,14 @@ at the start, so the frame's slots that the code moves with an aligned move are 
 
 S1's cuts: `c0` the start (118); `cM` after `malloc` (187); `cZ` the buffer's join (`.LBB325_26`, 193); `cT`
 after `__tls_get_addr` (209), where D1 begins. S1's regions: 1 the execution's 296 bytes (ghost 18, the frame word
-`192(%rsp)`); 2 the steps' `Blocks` (ghost 19, RBX); 3 `malloc`'s GOT slot (ghost 20). Ghosts from 21: the
+`192(%rsp)`); 2 the steps' `Blocks` (ghost 19, RBX); 3 `malloc`'s GOT slot (ghost 20); 4 `IN_TASK`'s byte (ghost
+56, `tb + addrOf inTaskDtpoffLabel`, written by D1); 5 to 8 the GOT slots of `free`, `syscall`, `memset`, `memcpy` (ghosts 57, 58, 59,
+70); 9 to 17 the read-only data at their labels that later segments read (`labR`): `TOPOLOGY` (80), `POOL` (81),
+`GLOBAL_PANIC_COUNT` (82), `GLOBAL_COLUMN_BASES` (76), the five `dyn Table` vtables (71 to 75). Ghosts from 21: the
 program's length (21, the frame word `112(%rsp)`, `proveBuildLoc.liveIn`), the buffer (22, `malloc`'s block or the
 dangling `8`), `__tls_get_addr`'s result (23), the memory's length (24, the execution's word `24`), `cycles` (25, its
-word `280`), `g_powers`' length `n` (26), the `Blocks`' three words (27 to 29), the `Layout`'s 26 words (30 to 55).
+word `280`), `g_powers`' length `n` (26), the `Blocks`' three words (27 to 29), the `Layout`'s 26 words (30 to 55);
+D1's from 83.
 A cut's template holds no load (`tsub` rewrites none), so a word S1 loads and later code reads is a ghost, its value
 over `c0`'s environment given by the edge (`σ0`).
 -/
@@ -51,6 +56,7 @@ over `c0`'s environment given by the edge (`σ0`).
 namespace ProverAsm.Layout.X64.Build
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime (topologyLabel poolLabel globalPanicCountLabel)
 
 @[expose] public section
 
@@ -138,15 +144,64 @@ def dirtyB : List (Nat × Nat × Nat) := [(0, 0, 480), (0, 488, 2896)]
 
 /-! ## S1 -/
 
-/-- S1's regions: the frame, the execution, the steps' `Blocks`, `malloc`'s GOT slot. -/
-def rs1 : List (Nat × Nat) := [(17, 2896), (18, 296), (19, 24), (20, 8)]
+/-- The read-only data at their labels that the fragment reads past S1, regions 9 to 17 of every cut, each
+`(label, base ghost, bytes)`: `TOPOLOGY`'s 20 bytes, `POOL`'s 12, `GLOBAL_PANIC_COUNT`'s 8 (the dispatches),
+`GLOBAL_COLUMN_BASES` (`.Lanon.fa7bb112913a791c48da4d7d7df50f96.222`, six words), the five `dyn Table` vtables'
+56 (S4). -/
+def labR : List (Label × Nat × Nat) :=
+  [(topologyLabel, 80, 20), (poolLabel, 81, 12), (globalPanicCountLabel, 82, 8),
+    (ProverAsm.Statement.Build.X64.globalColumnBasesLabel, 76, 48),
+    (ProverAsm.Statement.Build.X64.arithVtableLabel, 71, 56), (ProverAsm.Statement.Build.X64.setVtableLabel, 72, 56),
+    (ProverAsm.Statement.Build.X64.derefVtableLabel, 73, 56), (ProverAsm.Statement.Build.X64.jumpVtableLabel, 74, 56),
+    (ProverAsm.Statement.Build.X64.keccakVtableLabel, 75, 56)]
 
-/-- S1's label regions. -/
-def labs1 : List (Label × Nat) := [(gotLabel "malloc", 3)]
+/-- S1's regions: the frame, the execution, the steps' `Blocks`, `malloc`'s GOT slot, `IN_TASK`'s byte, the GOT
+slots of `free`, `syscall`, `memset` and `memcpy` (`gotS1`), the read-only data of `labR`, the program's `Vec`
+header (18, R12's start value). -/
+def rs1 : List (Nat × Nat) :=
+  [(17, 2896), (18, 296), (19, 24), (20, 8), (56, 1), (57, 8), (58, 8), (59, 8), (70, 8)] ++ labR.map (·.2) ++
+    [(Reg64.r12.idx, 24)]
 
-/-- The words every cut of S1 knows: `malloc`'s GOT slot, the execution (`192(%rsp)`), the program's length
-(`112(%rsp)`). -/
-def inW : List Write := [⟨3, 0, 8, .label "malloc"⟩, ⟨0, 200, 8, .ptr 1 0⟩, ⟨0, 120, 8, .var 21⟩]
+/-- S1's label regions: the GOT slots, `labR`'s (region `9 + j` for its `j`th). -/
+def labs1 : List (Label × Nat) :=
+  [(gotLabel "malloc", 3), (gotLabel "free", 5), (gotLabel "syscall", 6), (gotLabel "memset", 7),
+    (gotLabel "memcpy", 8), (topologyLabel, 9), (poolLabel, 10), (globalPanicCountLabel, 11),
+    (ProverAsm.Statement.Build.X64.globalColumnBasesLabel, 12), (ProverAsm.Statement.Build.X64.arithVtableLabel, 13),
+    (ProverAsm.Statement.Build.X64.setVtableLabel, 14), (ProverAsm.Statement.Build.X64.derefVtableLabel, 15),
+    (ProverAsm.Statement.Build.X64.jumpVtableLabel, 16), (ProverAsm.Statement.Build.X64.keccakVtableLabel, 17)]
+
+/-- S1's read-only regions: all but the frame and `IN_TASK`'s byte. -/
+def ro1 : List Nat := [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+
+/-- The GOT slots the fragment reads past S1, regions 5 to 8 of every cut (a label region is inherited, never
+born): `free`, `syscall` (the wake loops), `memset` (D2), `memcpy`. -/
+def gotS1 : List Label := ["free", "syscall", "memset", "memcpy"]
+
+/-- The words of `labR`'s regions the fragment reads: `GLOBAL_COLUMN_BASES`' (region 12), each `dyn Table` vtable's
+`n_committed_columns`, `padding` and `fill` slots (regions 13 to 17, `tableVtables`' functions). -/
+def labW : List Write :=
+  [⟨12, 0, 8, .lit 6⟩, ⟨12, 8, 8, .lit 21⟩, ⟨12, 16, 8, .lit 36⟩, ⟨12, 24, 8, .lit 44⟩, ⟨12, 32, 8, .lit 59⟩,
+    ⟨12, 40, 8, .lit 73⟩, ⟨13, 24, 8, .label ProverAsm.Statement.Build.X64.arithVtable.nCommitted⟩,
+    ⟨13, 40, 8, .label ProverAsm.Statement.Build.X64.arithVtable.padding⟩,
+    ⟨13, 48, 8, .label ProverAsm.Statement.Build.X64.arithVtable.fill⟩,
+    ⟨14, 24, 8, .label ProverAsm.Statement.Build.X64.setVtable.nCommitted⟩,
+    ⟨14, 40, 8, .label ProverAsm.Statement.Build.X64.setVtable.padding⟩,
+    ⟨14, 48, 8, .label ProverAsm.Statement.Build.X64.setVtable.fill⟩,
+    ⟨15, 24, 8, .label ProverAsm.Statement.Build.X64.derefVtable.nCommitted⟩,
+    ⟨15, 40, 8, .label ProverAsm.Statement.Build.X64.derefVtable.padding⟩,
+    ⟨15, 48, 8, .label ProverAsm.Statement.Build.X64.derefVtable.fill⟩,
+    ⟨16, 24, 8, .label ProverAsm.Statement.Build.X64.jumpVtable.nCommitted⟩,
+    ⟨16, 40, 8, .label ProverAsm.Statement.Build.X64.jumpVtable.padding⟩,
+    ⟨16, 48, 8, .label ProverAsm.Statement.Build.X64.jumpVtable.fill⟩,
+    ⟨17, 24, 8, .label ProverAsm.Statement.Build.X64.keccakVtable.nCommitted⟩,
+    ⟨17, 40, 8, .label ProverAsm.Statement.Build.X64.keccakVtable.padding⟩,
+    ⟨17, 48, 8, .label ProverAsm.Statement.Build.X64.keccakVtable.fill⟩]
+
+/-- The words every cut of S1 knows: the GOT slots, the execution (`192(%rsp)`), the program's length
+(`112(%rsp)`), `labW`. -/
+def inW : List Write :=
+  [⟨3, 0, 8, .label "malloc"⟩, ⟨5, 0, 8, .label "free"⟩, ⟨6, 0, 8, .label "syscall"⟩, ⟨7, 0, 8, .label "memset"⟩,
+    ⟨8, 0, 8, .label "memcpy"⟩, ⟨0, 200, 8, .ptr 1 0⟩, ⟨0, 120, 8, .var 21⟩] ++ labW
 
 /-- **The start**: RSP 8 into the frame, RBX the steps' `Blocks`, RBP `log2` of the program's length, R12 the
 program, R13 `log_inv_rate`, R14 the result, R15 the start's; `malloc` returns to 187. -/
@@ -158,7 +213,7 @@ def c0 : Cut2 where
   words := inW
   bounds := frameAligned
   labels := labs1
-  ro := [1, 2, 3]
+  ro := ro1
   ret := 187
 
 /-- The larger of the program's length and `mem_used` (the execution's word `288`), `cmova`'s. -/
@@ -208,7 +263,7 @@ def cM : Cut2 where
   bounds := frameAligned
   dirty := dirtyB
   labels := labs1
-  ro := [1, 2, 3]
+  ro := ro1
 
 /-- **The buffer's join** (`.LBB325_26`, 193): R13 the buffer (ghost 22); `__tls_get_addr` returns to 209. -/
 def cZ : Cut2 where
@@ -219,7 +274,7 @@ def cZ : Cut2 where
   bounds := frameAligned
   dirty := dirtyB
   labels := labs1
-  ro := [1, 2, 3]
+  ro := ro1
   ret := 209
 
 /-- The words of `g_powers`' job before `__tls_get_addr`: the closure's (zero-sized) environment `191(%rsp)` at
@@ -229,21 +284,18 @@ def wJ : List Write :=
   [⟨0, 104, 8, .ptr 0 1352⟩, ⟨0, 328, 8, .ptr 0 2200⟩, ⟨0, 1352, 8, .var 22⟩, ⟨0, 1360, 8, .lit 4096⟩,
     ⟨0, 1368, 8, .var 26⟩, ⟨0, 1720, 8, .ptr 0 199⟩, ⟨0, 2200, 8, .ptr 0 1720⟩, ⟨0, 2208, 8, .ptr 0 1352⟩]
 
-/-- `IN_TASK`'s `tls_index` (`…@TLSLD`), `__tls_get_addr`'s argument. -/
-def inTaskTlsIndex : Label :=
-  "_RNvNCNKNvCsbEINLP2WzYj_8parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL@TLSLD"
-
 /-- **After `__tls_get_addr`** (209), where `g_powers`' dispatch (D1) begins: RAX the thread's block of
-thread-local storage (ghost 23), R13 the buffer. -/
+thread-local storage (ghost 23), `IN_TASK` (region 4) at its `@DTPOFF`, R13 the buffer. -/
 def cT : Cut2 where
   i := 209
   rs := rs1
   regs := saved1 ++ [(.rax, .var 23), (.r13, .var 22)]
   words := inW ++ w1 ++ wJ
   bounds := frameAligned
+  aliases := [(.bin .add .W64 (.var 23) (.label ProverAsm.Runtime.inTaskDtpoffLabel), 4, 0)]
   dirty := dirtyB
   labels := labs1
-  ro := [1, 2, 3]
+  ro := ro1
 
 /-- S1's cuts' directives. -/
 def cuts1 : List Nat := [187, 193, 209] ++ stopSites

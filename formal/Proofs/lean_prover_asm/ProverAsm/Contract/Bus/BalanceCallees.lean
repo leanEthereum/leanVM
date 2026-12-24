@@ -1,7 +1,7 @@
 module
 
 public import ProverAsm.Contract.Bus.Callees
-public import ProverAsm.Model.Bus.Leaves.Filled
+public import ProverAsm.Model.Bus.Leaves.Apart
 public import ProverAsm.Runtime.GPowersSite
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
@@ -141,8 +141,8 @@ def TasksIt.rest (shapes : List (Nat × Nat)) (groups : List (List LeafBlock)) (
   (tasks (shapes.drop it.idx) (groups.drop it.idx)).map fun t ↦ (t.1 + it.idx, t.2)
 
 /-- **The tasks iterator at `a`** is `it` over `shapes` and `groups`: the shapes (16 bytes each, `kappa` first) and
-the groups (`Vec<LeafBlock>`s, their lengths at `16`) in their buffers, none past the last group, no back
-iterator. -/
+the groups (`Vec<LeafBlock>`s, their lengths at `16`) in their buffers, none past the last group, the front
+iterator's runs below `2^64`, no back iterator. -/
 def TasksItAt (d : DataMem) (a : BitVec 64) (shapes : List (Nat × Nat)) (groups : List (List LeafBlock))
     (it : TasksIt) : Prop :=
   UsizeAt d a it.sp.toNat ∧ UsizeAt d (off a 16) it.gp.toNat ∧ UsizeAt d (off a 32) it.idx ∧
@@ -151,7 +151,8 @@ def TasksItAt (d : DataMem) (a : BitVec 64) (shapes : List (Nat × Nat)) (groups
       | none => BytesAt d (off a 96) [2]
       | some (g, rows, z, k) =>
         UsizeAt d (off a 56) g ∧ UsizeAt d (off a 64) rows ∧ UsizeAt d (off a 72) z ∧ UsizeAt d (off a 80) k ∧
-          UsizeAt d (off a 88) (rows - 1) ∧ 0 < rows ∧ (BytesAt d (off a 96) [0] ∨ BytesAt d (off a 96) [1])) ∧
+          UsizeAt d (off a 88) (rows - 1) ∧ 0 < rows ∧ z + k * rows < 2 ^ 64 ∧
+          (BytesAt d (off a 96) [0] ∨ BytesAt d (off a 96) [1])) ∧
     BytesAt d (off a 144) [2] ∧ it.sp ≠ 0 ∧ groups.length = shapes.length ∧
     NoWrap it.sp (16 * shapes.length) ∧ NoWrap it.gp (24 * groups.length) ∧
     (∀ i (h : i < shapes.length), UsizeAt d (off it.sp (16 * i)) shapes[i].1) ∧
@@ -241,7 +242,7 @@ def LevelsDropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 count; and where they are. The environment `data` holds the captures' address `c`, whose four words are the
 addresses of the tasks' `Vec` (`tv`), the groups' (`gv`), the columns' (`cv`) and the level pointers' table
 (`pv`); `tp`, `gp`, `cp` their buffers; `bps g` group `g`'s blocks' buffer, `tps g j` its block `j`'s terms'; `cs`
-the columns' words; `bases l s` level `l`'s (leaves, fours, sixteens) buffer of side `s`; `inputs` the bytes that
+the columns' words; `bases l s` level `l`'s (leaves, fours, sixteens) buffer of side `s`; `ins` the regions that
 hold all of it but the output. -/
 structure LeavesJob where
   tasks : List (Nat × Nat × Nat)
@@ -261,11 +262,14 @@ structure LeavesJob where
   tps : Nat → Nat → BitVec 64
   cs : List (BitVec 64)
   bases : Nat → Nat → BitVec 64
-  inputs : BitVec 64 → Prop
+  ins : List (BitVec 64 × Nat)
 
 namespace LeavesJob
 
 variable (y : LeavesJob)
+
+/-- The bytes that hold what the job reads: those of the regions `ins`. -/
+def inputs (p : BitVec 64) : Prop := Statement.Commit.X64.InRegions y.ins p
 
 /-- Level `l`'s length of side `s`: its leaves, fours or sixteens. -/
 def levelLen (l s : Nat) : Nat := y.lens s / 4 ^ l
@@ -273,8 +277,8 @@ def levelLen (l s : Nat) : Nat := y.lens s / 4 ^ l
 /-- The output's bytes: every level's buffer of every side. -/
 def Out (p : BitVec 64) : Prop := ∃ l < 3, ∃ s < 3, InRange (y.bases l s) (24 * y.levelLen l s) p
 
-/-- What the job reads, at `d`: the environment, the tasks, the groups' blocks, the columns and the level
-pointers. -/
+/-- What the job reads, at `d`: the environment, the tasks, the groups' blocks, the columns, the level
+pointers, `F192::ONE` and `products_into`'s constants. -/
 def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
   UsizeAt d y.data y.c.toNat ∧ UsizeAt d y.c y.tv.toNat ∧ UsizeAt d (off y.c 8) y.gv.toNat ∧
     UsizeAt d (off y.c 16) y.cv.toNat ∧ UsizeAt d (off y.c 24) y.pv.toNat ∧
@@ -288,16 +292,28 @@ def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
       ∀ j (h' : j < y.groups[g].length), LeafBlockAt d (off (y.bps g) (88 * j)) (y.tps g j) y.groups[g][j]) ∧
     UsizeAt d (off y.cv 8) y.cp.toNat ∧ UsizeAt d (off y.cv 16) y.cols.length ∧ ColsAt d y.cp y.cs y.cols ∧
     (∀ l < 3, ∀ s < 3, UsizeAt d (off y.pv (24 * l + 8 * s)) (y.bases l s).toNat) ∧
-    BytesAt d (addrOf oneLabel) (1 : E).toBytes
+    BytesAt d (addrOf oneLabel) (1 : E).toBytes ∧ ∀ t ∈ productsIntoRodata, BytesAt d (addrOf t.1) t.2
 
 end LeavesJob
 
-/-- **The job's invariant**: what it reads holds in every memory that agrees with `d` on `inputs`; the output's
-buffers mapped, not wrapping around, apart from each other and from `inputs`, none of them `F192::ONE`'s bytes. -/
+/-- **The job's invariant**: what it reads holds in every memory that agrees with `d` on `inputs`; the input regions
+mapped and not wrapping around (none of their bytes the runtime's: they are the job's bytes, `LeavesJ`, which a
+claim's precondition puts off the runtime, `JobSpec`'s `OffRt`); `F192::ONE`'s bytes and `products_into`'s
+constants among `inputs`, not wrapping around, the constants aligned (`products_into`'s `RodataPre`); the output's
+buffers mapped, not wrapping around, 8-aligned
+(`malloc`'s), apart from each other and from `inputs`; every chunk a task copies inside its side
+(`Model.Bus.Leaves.TasksFit`, `Model.Bus.Leaves.buildLeaves_tasksFit`); every block's `rows` such that
+`next_multiple_of(16)` does not overflow (`Model.Bus.Leaves.group_rows`). -/
 def LeavesInv [Kraken.Labels] (y : LeavesJob) (d : DataMem) : Prop :=
   y.ReadsAt d ∧ (∀ d', (∀ p, y.inputs p → d'.get? p = d.get? p) → y.ReadsAt d') ∧
+    (∀ r ∈ y.ins, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2) ∧
     (∀ p, y.Out p → ¬ y.inputs p) ∧ (∀ i < 24, y.inputs (addrOf oneLabel + BitVec.ofNat 64 i)) ∧
+    NoWrap (addrOf oneLabel) 24 ∧
+    (∀ t ∈ productsIntoRodata, NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
+      ∀ i < t.2.length, y.inputs (addrOf t.1 + BitVec.ofNat 64 i)) ∧
+    TasksFit y.tasks y.groups y.lens ∧ (∀ grp ∈ y.groups, ∀ blk ∈ grp, blk.rows + 15 < 2 ^ 64) ∧
     ∀ l < 3, ∀ s < 3, Mapped d (y.bases l s) (24 * y.levelLen l s) ∧ NoWrap (y.bases l s) (24 * y.levelLen l s) ∧
+      (y.bases l s).toNat % 8 = 0 ∧
       ∀ l' < 3, ∀ s' < 3, (l, s) ≠ (l', s') →
         Apart (y.bases l s) (24 * y.levelLen l s) (y.bases l' s') (24 * y.levelLen l' s')
 
@@ -320,7 +336,8 @@ def noLevels (lens : Nat → Nat) : Levels :=
   ⟨fun s ↦ Array.replicate (lens s) none, fun s ↦ Array.replicate (lens s / 4) none,
     fun s ↦ Array.replicate (lens s / 16) none⟩
 
-/-- Task `t`: the slots the model's `runTask` writes on fresh levels, into their sides' buffers. -/
+/-- Task `t`: the slots the model's `runTask` writes on fresh levels, into their sides' buffers. `build_leaves`'
+tasks write apart (`Model.Bus.Leaves.buildLeaves_tasksApart`). -/
 def leavesTask (y : LeavesJob) (t : Nat) (d : DataMem) : DataMem :=
   let lv := runTask (y.cols.map List.toArray).toArray y.groups (noLevels y.lens) (y.tasks.getD t (0, 0, 0))
   (List.range 3).foldl (fun d s ↦ slotsWrite (y.bases 2 s) (lv.sixteens s)

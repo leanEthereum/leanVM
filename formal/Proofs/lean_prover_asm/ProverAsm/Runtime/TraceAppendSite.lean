@@ -330,8 +330,8 @@ theorem append_inline {S w n : Nat} {k : RowKind} {chunkPtr : Nat → BitVec 64}
       m') :
     AppendBytes k chunkPtr bytes pos n (RtFrame S σ σ' T lines lines' m) m.dmem
       m'.dmem ∧ Saved m m' ∧ m'.df = false := by
-  obtain ⟨⟨d, rfl, hso⟩, hsv⟩ := h
-  exact ⟨appendBytes_of_tasksRun hc hr fun p hp ↦ by rw [hso p hp, appendEff, regionsEff_whole], hsv⟩
+  obtain ⟨⟨d, rfl, hso⟩, hsv, hdf, -⟩ := h
+  exact ⟨appendBytes_of_tasksRun hc hr fun p hp ↦ by rw [hso p hp, appendEff, regionsEff_whole], hsv, hdf⟩
 
 /-- **A row after the dispatch**: its bytes, where they are outside the frame. -/
 theorem AppendBytes.row {k : RowKind} {chunkPtr : Nat → BitVec 64} {bytes : Nat → Nat → UInt8}
@@ -348,10 +348,6 @@ theorem AppendBytes.row {k : RowKind} {chunkPtr : Nat → BitVec 64} {bytes : Na
 
 theorem RowKind.pcOff_add (k : RowKind) : k.pcOff + 4 ≤ k.size := by cases k <;> decide
 theorem RowKind.brOff_add (k : RowKind) : k.brOff + 4 ≤ k.size := by cases k <;> decide
-
-theorem toNat_add_ofNat_sub (a : BitVec 64) {x : Nat} (hx : x < 2 ^ 64) :
-    (a + BitVec.ofNat 64 x - a).toNat = x := by
-  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hx
 
 theorem add_ofNat_add_ofNat (a : BitVec 64) (x y : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by

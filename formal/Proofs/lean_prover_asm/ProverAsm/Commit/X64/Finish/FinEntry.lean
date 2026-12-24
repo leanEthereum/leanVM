@@ -22,7 +22,6 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle
 open ProverX64V3Clmul.Commit.MerkleBuilderFinish
 open ProverAsm.Bus.X64.Coarsen (load_usize df_leaf eq64)
-open ProverAsm.Bus.X64 (wfro_of unm_of_kept)
 
 set_option Elab.async false
 
@@ -156,7 +155,7 @@ omit [Host] in
 theorem xf_mem {i : Nat} (hi : i < 32 * lenOf st) (hnb : 32 * lenOf st < 2 ^ 64) :
     Xf st np (np + BitVec.ofNat 64 i) := by
   unfold Xf InRange
-  rw [ProverAsm.Bus.X64.add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
+  rw [ProverAsm.Commit.X64.add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
   exact hi
 
 /-- The nodes' buffer is less than the address space. -/

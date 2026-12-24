@@ -57,7 +57,7 @@ theorem entry_regions {d : MachineData} :
   rw [h17, h5, h2, h8, h18, h19, h20]
 
 /-- **The entry's environment is well formed.** -/
-theorem entry_wf (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0) :
+theorem entry_wf (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0) :
     (entry.envAt k (g0 m0) m0).WFRo := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS := hC.hS
@@ -69,7 +69,7 @@ theorem entry_wf (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
     apart_of_pt (by decide) (by omega) fun i hi j hj he => hgo _ hmal i hi (by
       rw [he]; unfold scratchRet InRange; rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]; exact hj)
   obtain ⟨hesO, ⟨hnwO, hapO⟩, hORo, -⟩ := one_facts h
-  obtain ⟨⟨-, ⟨hmapL, hnwL, hapL⟩, -⟩, hLR, -⟩ := lcpi_facts h
+  obtain ⟨⟨-, hmapL, hnwL, hapL⟩, hLR, -⟩ := lcpi_facts h
   have hlL : (wordsLE [0, 0, 8, 0]).length = 32 := rfl
   rw [hlL] at hmapL hnwL hapL
   replace hmapL : Mapped m0.dmem lcpiAddr 32 := hmapL
@@ -175,7 +175,7 @@ theorem entry_wf (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
 theorem lcpi_word (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) {j : Nat} (hj : j < 4) :
     ∀ i < 8, m0.dmem.get? (lcpiAddr + BitVec.ofNat 64 (8 * j + i)) =
       some (byteOf (BitVec.ofNat 64 ([0, 0, 8, 0].getD j 0)) i) := fun i hi => by
-  have hb := (lcpi_facts h).1.1 (8 * j + i) (show 8 * j + i < 32 by omega)
+  have hb := (lcpi_facts h).1.1.1 (8 * j + i) (show 8 * j + i < 32 by omega)
   have := lcpi_bytes j hj i hi
   rw [List.getElem?_eq_getElem (show 8 * j + i < (wordsLE [0, 0, 8, 0]).length from by
     show 8 * j + i < 32; omega), Option.some.injEq] at this
@@ -204,7 +204,7 @@ theorem entry_words (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) :
   · rw [hb6]; exact lcpi_word h (j := 3) (by decide) i hi
 
 /-- **At the entry**, no block allocated. -/
-theorem entry_at (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx rt 128 S (old bP bL) σ0 m0) :
+theorem entry_at (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0) :
     At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) entry (Allocd rt σ0 m0 (old bP bL) [] []) (g0 m0)
       ⟨m0, Host.addrOf k⟩ := by
   have hrt0 := pre_rt h

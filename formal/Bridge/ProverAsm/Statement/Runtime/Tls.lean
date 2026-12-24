@@ -36,15 +36,16 @@ hold the `RefCell`'s borrow flag `0` (no pass holds it between calls), its `Vec<
 `8`, buffer at `16` and length at `24`, at most the capacity, and the thread-local's state byte at
 `32`: `0` (alive) or `1` (initial, as `.tdata` holds it: the first use registers the thread's
 destructor, `CxaThreadAtexitSpec`, and sets it to `0`; the destroyed state `2` panics). The buffer
-is 64-byte aligned, does not wrap around and is data memory; with capacity `0` it is the dangling
-`0x40` and holds nothing. The cell's 40 bytes, its padding after the state byte included, are data
-memory (the thread's block of thread-local storage holds them whole). -/
+is 64-byte aligned, does not wrap around and is data memory; with capacity `0` it holds nothing, and its
+address is any 64-byte aligned one (the Rust's is the dangling `0x40`, which this does not state). The cell's 40 bytes, its padding after the state byte included, are data
+memory and do not wrap around (the thread's block of thread-local storage holds them whole). -/
 def ScratchAt (d : DataMem) (cell : BitVec 64) (line : BitVec 64 × Nat) : Prop :=
   WordAt d cell 8 0 ∧ WordAt d (cell + 8#64) 8 line.2 ∧ WordAt d (cell + 16#64) 8 line.1.toNat ∧
     (∃ len, WordAt d (cell + 24#64) 8 len ∧ len ≤ line.2) ∧
     (∃ s, WordAt d (cell + 32#64) 1 s ∧ (s = 0 ∨ s = 1)) ∧
     line.1.toNat % lineBytes = 0 ∧ NoWrap line.1 (lineBytes * line.2) ∧
-    Mapped d line.1 (lineBytes * line.2) ∧ Mapped d cell scratchCellBytes
+    Mapped d line.1 (lineBytes * line.2) ∧ Mapped d cell scratchCellBytes ∧
+    NoWrap cell scratchCellBytes
 
 /-- The heap block a scratch's lines occupy, in bytes. -/
 def lineBlock (line : BitVec 64 × Nat) : BitVec 64 × Nat := (line.1, lineBytes * line.2)
@@ -65,22 +66,24 @@ def scratchCell (tb : BitVec 64) (off : Nat) : BitVec 64 := tb + BitVec.ofNat 64
 /-- **The workers' scratches**: worker `i < T`'s block of thread-local storage is at `tbs i` (the
 dispatcher's, worker `0`, is the contracts' `tb`), its `SCRATCH` holds the lines `lines i`, a live
 heap block unless empty, no byte is in the scratches of two workers, and no byte of a `SCRATCH`
-cell is the runtime's memory.
+cell is the runtime's or a byte of its own lines.
 
-The last clause is glibc's: a thread's block of thread-local storage is the loader's, but once it
-exists the runtime never writes the module's thread-local data in it while the thread lives. The
-pinned prover links its thread-locals into the executable's static TLS block, which `pthread_create`
-places with the thread's descriptor in the thread's own stack mapping and copies `.tdata` into; a
-module loaded by `dlopen` would instead get a block that `__tls_get_addr` allocates on the thread's
-first access, and that block too is handed out to the thread, as `malloc`'s blocks are, not kept by
-the runtime. -/
+The last clause's first half is glibc's: a thread's block of thread-local storage is the loader's,
+but once it exists the runtime never writes the module's thread-local data in it while the thread
+lives. The pinned prover links its thread-locals into the executable's static TLS block, which
+`pthread_create` places with the thread's descriptor in the thread's own stack mapping and copies
+`.tdata` into; a module loaded by `dlopen` would instead get a block that `__tls_get_addr` allocates
+on the thread's first access, and that block too is handed out to the thread, as `malloc`'s blocks
+are, not kept by the runtime. Its second half holds because the lines are a block `malloc` handed
+out, which never overlaps the thread's block of thread-local storage that holds the cell. -/
 def TlsScratch (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) : Prop :=
   ∀ i < T, ScratchAt d (scratchCell (tbs i) off) (lines i) ∧
     (0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) ∧
     (∀ j < T, i ≠ j → ∀ p, InScratch (scratchCell (tbs i) off) (lines i) p →
       ¬ InScratch (scratchCell (tbs j) off) (lines j) p) ∧
-    ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ σ.own p
+    ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p →
+      ¬ σ.own p ∧ ¬ InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
 
 /-- **What the workers' scratches may change in a dispatch**: their cells and lines, and the
 memory the runtime owns or that is unmapped, from which a pass regrows its lines. -/

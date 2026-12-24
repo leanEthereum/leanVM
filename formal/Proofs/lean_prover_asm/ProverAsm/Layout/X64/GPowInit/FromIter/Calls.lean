@@ -16,7 +16,8 @@ namespace ProverAsm.Layout.X64.GPowInit.FromIter
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout.GPowInit
-open ProverAsm.Bus.X64 (RtAt NewBlk unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
+open ProverAsm.Commit.X64 (unm_of_kept)
 open ProverAsm.Bus.X64.Coarsen (Out Hp Mine Base Wr DirtyOk DirtyIn)
 open ProverAsm.Bus.X64.LayoutTables (ClmulSpec ClmulPre ClmulPost clmulLabel)
 open ProverAsm.Commit.X64 (toNat_sub_ofNat)

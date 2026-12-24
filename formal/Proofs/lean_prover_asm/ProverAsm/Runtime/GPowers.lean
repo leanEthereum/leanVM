@@ -25,9 +25,6 @@ public section
 
 variable {F : Type}
 
-/-- The buffer `v` with slot `i` set to `x`. -/
-def setAt (v : Nat → F) (i : Nat) (x : F) : Nat → F := fun j ↦ if j = i then x else v j
-
 /-- `g_powers`'s task `ci` on `n` slots: `acc` starts at `gPow (ci·4096)`; each slot of the chunk,
 in order, gets `acc`, then `acc` becomes `mulG acc`. -/
 def gPowersTask (gPow : Nat → F) (mulG : F → F) (n ci : Nat) (v : Nat → F) : Nat → F :=

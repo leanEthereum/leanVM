@@ -18,7 +18,8 @@ namespace ProverAsm.Layout.X64.GPowInit.FromIter
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout.GPowInit ProverX64V3Clmul.Isa.FieldKFromIter
-open ProverAsm.Bus.X64 (RtAt NewBlk unm_of_kept)
+open ProverAsm.Bus.X64 (RtAt NewBlk)
+open ProverAsm.Commit.X64 (unm_of_kept)
 open ProverAsm.Bus.X64.Coarsen (Out Hp Mine Base base17)
 open ProverAsm.Bus.X64.LayoutTables (ClmulSpec ClmulPost)
 open NativeRustcVm.Field (clmul)
@@ -181,7 +182,7 @@ theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 �
   have hrt1 := ProverAsm.Bus.X64.Coarsen.rtAt_leaf (lim := [(0, 0, 96)]) hB hS hA rfl rfl hm (by decide +kernel)
     (by decide +kernel) hrt
   have hPc := ProverAsm.Bus.X64.Coarsen.callee_rtPre hB hSc hrsp hk0 hrt1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, (hm.df).trans hdf⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, (hm.df).trans hdf⟩ rfl
     (σ := []) (res := [(.rax, 25)]) (resM := []) (p := 3) (lim := [(0, 0, 96)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sc a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩

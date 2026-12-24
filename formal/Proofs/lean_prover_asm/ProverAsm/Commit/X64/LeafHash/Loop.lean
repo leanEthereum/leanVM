@@ -232,7 +232,7 @@ theorem edgeOk2_writes {σ : List (Nat × Sym)} {A B : Cut2} {p : Nat} {S : SSta
   exact h.1.1.2
 
 section
-variable [Host] {k : Nat} {c : Call}
+variable [Host] {k : Nat} {c : Call} {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-! ## The ghosts and memory through the loop -/
 
@@ -320,14 +320,14 @@ theorem mSym_eval {env : Env} {t : Nat} (h58 : env.vars 58 = BitVec.ofNat 64 (c.
   exact this
 
 /-- **`cutR` to `cutC`**: the walk to the call of `hash_many_from_state_uninit`. -/
-theorem stepR (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {t : Nat} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutR (PF c t) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutC (PF c t) g' st') st := by
+theorem stepR (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t : Nat}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutR (PF c t) g st) :
+    Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutC (PF c t) g' st') st := by
   obtain ⟨hx, hmem⟩ := hA.p
   have h17 := base17 hA
   have hb0 := region0 (A := cutR) (k := k) (d := st.data) rfl h17
-  refine At2.walk hp hA wR (by simp [AllOf, Stop.RetOk]) ⟨fun st1 hl => ?_, trivial⟩
+  refine At2.walkR hr.lift hp hA (hpre.cut_in hA rfl rfl rfl) wR (by simp [AllOf, Stop.RetOk])
+    ⟨fun st1 hl => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
   exact .done _ ⟨_, hA.next (B := cutC) (P' := PF c t) (H' := NoH) hm hpc (σ := []) (p := 4)
     (lim := wLim) okRC (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
@@ -336,17 +336,17 @@ theorem stepR (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {t : Nat} {g : Na
       (hm.sameOutside_within hA.wf (edgeOk2_writes okRC))⟩⟩
 
 /-- **`cutI` to `cutM1`**: slot `2j` copied. -/
-theorem stepI (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec c.S) {t j : Nat}
+theorem stepI (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t j : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out NoH cutI (PI c t j (2 * j)) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' => At2 k c.m0 fsz c.Out NoH cutM1 (PI c t j (2 * j + 1)) g st') st := by
+    Eventually tr (fun st' => At2 k c.m0 fsz c.Out NoH cutM1 (PI c t j (2 * j + 1)) g st') st := by
   obtain ⟨hx, hi, hmem⟩ := hA.p
   have hgl := hx.2.1
   have hkI := c.kept_le_img
-  refine At2.walk hp hA wI (by simp [AllOf, Stop.RetOk] <;> rfl) ⟨fun st1 hl => ?_, trivial⟩
+  refine At2.walkR hr.lift hp hA (hpre.cut_in hA rfl rfl rfl) wI (by simp [AllOf, Stop.RetOk] <;> rfl)
+    ⟨fun st1 hl => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
-  refine copy_call (A := cutI) (B := cutM1) hpre hs hMC rfl rfl rfl rfl rfl rfl rfl hA hm hpc rfl okI okIw (by decide +kernel) hmem
+  refine copy_call (A := cutI) (B := cutM1) hpre hs hr rfl rfl rfl rfl rfl rfl rfl hA hm hpc rfl okI okIw (by decide +kernel) hmem
     (Nat.le_of_lt (hs.lt_count hx.1)) hx.1 (by have := hi.lt; omega) ?_ ?_ ?_ fun d hd => ⟨hx, hi, hd⟩
   · refine (hm.regs .rdi (.bin .add .W64 (.var 48) (.var 59)) rfl).trans ?_
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, envAt_vars, hgl.img, hi.dst]
@@ -357,18 +357,18 @@ theorem stepI (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec
   · exact (hm.regs .rdx (.var 51) rfl).trans hgl.kept
 
 /-- **`cutM1` to `cutM2`**: slot `2j + 1` copied. -/
-theorem stepM1 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec c.S) {t j : Nat}
+theorem stepM1 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t j : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out NoH cutM1 (PI c t j (2 * j + 1)) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' => At2 k c.m0 fsz c.Out NoH cutM2 (PI c t j (2 * j + 2)) g st') st := by
+    Eventually tr (fun st' => At2 k c.m0 fsz c.Out NoH cutM2 (PI c t j (2 * j + 2)) g st') st := by
   obtain ⟨hx, hi, hmem⟩ := hA.p
   have hgl := hx.2.1
   have hkI := c.kept_le_img
   have hkR := c.kept_le_rb
-  refine At2.walk hp hA wM1 (by simp [AllOf, Stop.RetOk] <;> rfl) ⟨fun st1 hl => ?_, trivial⟩
+  refine At2.walkR hr.lift hp hA (hpre.cut_in hA rfl rfl rfl) wM1 (by simp [AllOf, Stop.RetOk] <;> rfl)
+    ⟨fun st1 hl => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hl
-  refine copy_call (A := cutM1) (B := cutM2) hpre hs hMC rfl rfl rfl rfl rfl rfl rfl hA hm hpc rfl okM1 okM1w (by decide +kernel) hmem
+  refine copy_call (A := cutM1) (B := cutM2) hpre hs hr rfl rfl rfl rfl rfl rfl rfl hA hm hpc rfl okM1 okM1w (by decide +kernel) hmem
     (Nat.le_of_lt (hs.lt_count hx.1)) hx.1 (by have := hi.lt; omega) ?_ ?_ ?_ fun d hd => ⟨hx, hi, hd⟩
   · refine (hm.regs .rdi (.bin .add .W64 (.bin .add .W64 (.var 48) (.var 48)) (.var 59)) rfl).trans ?_
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, envAt_vars, hgl.img, hi.dst]
@@ -380,10 +380,10 @@ theorem stepM1 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpe
 
 /-- **`cutM2`**: on to the next pair; or the slots filled, through the last slot's copy when their
 count is odd. -/
-theorem stepM2 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec c.S) {t j : Nat}
+theorem stepM2 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t j : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out NoH cutM2 (PI c t j (2 * j + 2)) g st) :
-    Eventually (step1 Host.exe)
+    Eventually tr
       (fun st' => (∃ g', At2 k c.m0 fsz c.Out NoH cutI (PI c t (j + 1) (2 * (j + 1))) g' st') ∨
         ∃ g', At2 k c.m0 fsz c.Out NoH cutC (PF c t) g' st') st := by
   obtain ⟨hx, hi, hmem⟩ := hA.p
@@ -412,7 +412,7 @@ theorem stepM2 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpe
       (BitVec.ofNat 64 1)) (BitVec.ofNat 64 0) = true
     rw [hi.n63, even_8 (by omega)]
     simp
-  refine At2.walk hp hA wM2 (by simp [AllOf, Stop.RetOk] <;> rfl)
+  refine At2.walkR hr.lift hp hA (hpre.cut_in hA rfl rfl rfl) wM2 (by simp [AllOf, Stop.RetOk] <;> rfl)
     ⟨fun st1 hl => ?_, fun st1 hl => ?_, fun st1 hl => ?_, trivial⟩ <;>
     obtain ⟨hm, hc, hpc⟩ := hl <;> simp only [CondsOk, AllOf] at hc
   · -- The next pair.
@@ -458,9 +458,9 @@ theorem stepM2 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpe
     have h2 : ¬c.nr t % 2 = 0 := fun h => absurd ((hev _ hc.1).mp h) (by decide)
     have hn : c.nr t = 2 * j + 3 := by omega
     have hb0' : (cutM2.envAt k g st.data).base 0 = c.base := Env.base_eq hb0
-    refine (copy_call (A := cutM2) (B := cutR) (s := 2 * j + 2) hpre hs hMC rfl rfl rfl rfl rfl rfl rfl hA hm hpc rfl okMR okMRw (by decide +kernel)
-      hmem hdone hx.1 (by omega) ?_ ?_ ?_ (P' := PF c t) fun d hd => ⟨hx, by rw [hn]; exact hd⟩).bind
-      fun st2 h => (stepR hp hpre hs h).mono fun _ h => .inr h
+    refine (copy_call (A := cutM2) (B := cutR) (s := 2 * j + 2) hpre hs hr rfl rfl rfl rfl rfl rfl rfl hA hm hpc rfl okMR okMRw (by decide +kernel)
+      hmem hdone hx.1 (by omega) ?_ ?_ ?_ (P' := PF c t) fun d hd => ⟨hx, by rw [hn]; exact hd⟩).bindR
+      fun st2 h => (stepR hp hpre hs hr h).monoR fun _ h => .inr h
     · refine (hm.regs .rdi (.bin .add .W64 (.bin .add .W64 (.lit 200) (.bin .add .W64 (.ptr 0 8)
         (.bin .sub .W64 (.var 48) (.var 51)))) (.bin .mul .W64 (.bin .add .W64 (.lit 2) (.var 61))
         (.var 48))) rfl).trans ?_
@@ -476,11 +476,10 @@ theorem stepM2 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpe
     · exact (hm.regs .rdx (.var 51) rfl).trans hgl.kept
 
 /-- **The inner loop**: from pair `j`, the slots filled. -/
-theorem inner (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec c.S) {t : Nat} :
+theorem inner (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t : Nat} :
     ∀ n j (g : Nat → BitVec 64) (st : MachineState), c.nr t / 2 - j = n →
       At2 k c.m0 fsz c.Out NoH cutI (PI c t j (2 * j)) g st →
-      Eventually (step1 Host.exe)
-        (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutC (PF c t) g' st') st := by
+      Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutC (PF c t) g' st') st := by
   intro n
   induction n with
   | zero =>
@@ -489,17 +488,16 @@ theorem inner (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec
     omega
   | succ n ih =>
     intro j g st hn hA
-    refine (stepI hp hpre hs hMC hA).bind fun st1 h1 => (stepM1 hp hpre hs hMC h1).bind
-      fun st2 h2 => (stepM2 hp hpre hs hMC h2).bind fun st3 h3 => ?_
+    refine (stepI hp hpre hs hr hA).bindR fun st1 h1 => (stepM1 hp hpre hs hr h1).bindR
+      fun st2 h2 => (stepM2 hp hpre hs hr h2).bindR fun st3 h3 => ?_
     rcases h3 with ⟨g', h3⟩ | h3
     · exact ih (j + 1) g' st3 (by omega) h3
     · exact .done _ h3
 
 /-- **`cutX` to `cutC`**: one slot, or the inner loop. -/
-theorem stepX (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec c.S) {t : Nat}
+theorem stepX (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutX (PX c t) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutC (PF c t) g' st') st := by
+    Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutC (PF c t) g' st') st := by
   obtain ⟨hx, hmem⟩ := hA.p
   have hgl := hx.2.1
   have hkI := c.kept_le_img
@@ -522,7 +520,7 @@ theorem stepX (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec
     rw [← cond_ne hb, hM]
     show _ ↔ BitVec.ofNat 64 (c.nr t) = BitVec.ofNat 64 1
     rw [ofNat_inj (by omega) (by decide)]
-  refine At2.walk hp hA wX (by simp [AllOf, Stop.RetOk] <;> rfl)
+  refine At2.walkR hr.lift hp hA (hpre.cut_in hA rfl rfl rfl) wX (by simp [AllOf, Stop.RetOk] <;> rfl)
     ⟨fun st1 hl => ?_, fun st1 hl => ?_, fun st1 hl => ?_, trivial⟩ <;>
     obtain ⟨hm, hc, hpc⟩ := hl <;> simp only [CondsOk, AllOf] at hc
   · -- No slots: ruled out.
@@ -537,7 +535,7 @@ theorem stepX (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec
       fun i h1 h2 => gOf_keep (by
         simp only [σXI, List.mem_cons, List.not_mem_nil, or_false]
         rintro q (rfl | rfl | rfl | rfl | rfl) <;> simp <;> omega)
-    refine inner hp hpre hs hMC _ 0 _ _ rfl (hA.next (B := cutI) (P' := PI c t 0 (2 * 0)) (H' := NoH)
+    refine inner hp hpre hs hr _ 0 _ _ rfl (hA.next (B := cutI) (P' := PI c t 0 (2 * 0)) (H' := NoH)
       hm hpc (σ := σXI) (p := 4) (lim := wLim) okXI (fresh2_none (by decide)) (fun q hq => by cases hq)
       (fun q hq => by cases hq)
       (cov_frame cutX cutI rfl rfl rfl rfl h17 ((gOf_keep (by simp [σXI])).trans h17) wLim_frame)
@@ -558,9 +556,9 @@ theorem stepX (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hMC : MemcpySpec
   · -- One slot: its copy, then `cutC`.
     have h1 : c.nr t = 1 := (hM1 _ hc.1).mpr rfl
     have hb0' : (cutX.envAt k g st.data).base 0 = c.base := Env.base_eq hb0
-    refine (copy_call (A := cutX) (B := cutR) (s := 0) hpre hs hMC rfl rfl rfl rfl rfl rfl rfl hA hm hpc rfl okXR okXRw (by decide +kernel)
-      hmem hdone hx.1 (by omega) ?_ ?_ ?_ (P' := PF c t) fun d hd => ⟨hx, by rw [h1]; exact hd⟩).bind
-      fun st2 h => stepR hp hpre hs h
+    refine (copy_call (A := cutX) (B := cutR) (s := 0) hpre hs hr rfl rfl rfl rfl rfl rfl rfl hA hm hpc rfl okXR okXRw (by decide +kernel)
+      hmem hdone hx.1 (by omega) ?_ ?_ ?_ (P' := PF c t) fun d hd => ⟨hx, by rw [h1]; exact hd⟩).bindR
+      fun st2 h => stepR hp hpre hs hr h
     · refine (hm.regs .rdi (.bin .add .W64 (.bin .add .W64 (.lit 200) (.bin .add .W64 (.ptr 0 8)
         (.bin .sub .W64 (.var 48) (.var 51)))) (.bin .mul .W64 (.lit 0) (.var 48))) rfl).trans ?_
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, envAt_vars, hb0', hgl.img, hgl.kept]
@@ -614,10 +612,10 @@ theorem toX (hpre : Pre c) (hs : Stg c) {t : Nat} {g : Nat → BitVec 64} {st : 
     exact nrSym_eval hs (ts := .var 53) hgl.tt h8 hgl.pt hdone
 
 /-- **From the outer loop's head**: the tile's rows' `div` (32 or 64 bits), then `cutX`. -/
-theorem stepL (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {t : Nat} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutL (PL c t) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutX (PX c t) g' st') st := by
+theorem stepL (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t : Nat}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutL (PL c t) g st) :
+    Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutX (PX c t) g' st') st := by
+  have hin := hpre.cut_in hA rfl rfl rfl
   obtain ⟨ht, hgl, -⟩ := hA.p
   have hdone := Nat.le_of_lt (hs.lt_count ht)
   have hcb := hs.cb_lt
@@ -642,7 +640,7 @@ theorem stepL (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {t : Nat} {g : Na
     show g 46 = _
     rw [hgl.low 46 (by decide) (by decide), gE_quot (by decide)]
     rfl
-  refine At2.walk hp hA wL (by simp [AllOf, Stop.RetOk])
+  refine At2.walkR hr.lift hp hA hin wL (by simp [AllOf, Stop.RetOk])
     ⟨fun st1 hl => ?_, fun st1 hl => ?_, trivial⟩ <;>
     obtain ⟨hm, hc, hpc⟩ := hl <;> simp only [CondsOk, AllOf] at hc <;>
     obtain ⟨d1, pc1⟩ := st1 <;> simp only [Stop.Ok] at hpc <;> subst hpc
@@ -661,10 +659,11 @@ theorem stepL (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {t : Nat} {g : Na
       rw [hm.regs .rax (.un .trunc .W32 xLSym) rfl]
       show UnOp.apply .trunc .W32 (xLSym.eval _) = _
       rw [hX, trunc32_ofNat hx32]
-    refine Eventually.bind (div_step hp (d := 178) (w := .W32) (Or.inl rfl) (r := .rsi) rfl hm hx
+    refine Eventually.thenR hr.lift (div_step hp (d := 178) (w := .W32) (Or.inl rfl) (r := .rsi) rfl hm hx
       ((hm.regs .rsi (.var 49) rfl).trans hgl.rb) (hm.regs .rdx (.lit 0) rfl) hx32 hr32 hrb
       (i := 57) (j := 46) h57 h46) fun st2 h2 => ?_
-    refine walk_then hp wLa hA.wf (by simp [AllOf, Stop.RetOk]) (h2.1.trans rfl) h2.2
+    refine walk_thenR hr.lift hp wLa hA.wf (by simp [AllOf, Stop.RetOk]) (hin.rd _ _) (hin.wr _ _)
+      (h2.1.trans rfl) h2.2
       ⟨fun st3 hl3 => ?_, trivial⟩
     obtain ⟨hm3, -, hpc3⟩ := hl3
     exact .done _ ⟨_, toX hpre hs hA hm3 hpc3 okLa (by
@@ -673,10 +672,11 @@ theorem stepL (hp : Placed code k) (hpre : Pre c) (hs : Stg c) {t : Nat} {g : Na
   · -- The `div` in 64 bits.
     have hx : d1.regs.get64 .rax = BitVec.ofNat 64 (c.nr t * c.rb) :=
       (hm.regs .rax xLSym rfl).trans hX
-    refine Eventually.bind (div_step hp (d := 172) (w := .W64) (Or.inr rfl) (r := .rsi) rfl hm hx
+    refine Eventually.thenR hr.lift (div_step hp (d := 172) (w := .W64) (Or.inr rfl) (r := .rsi) rfl hm hx
       ((hm.regs .rsi (.var 49) rfl).trans hgl.rb) (hm.regs .rdx (.lit 0) rfl) hnrb hrb64 hrb
       (i := 57) (j := 46) h57 h46) fun st2 h2 => ?_
-    refine walk_then hp wLb hA.wf (by simp [AllOf, Stop.RetOk]) (h2.1.trans rfl) h2.2
+    refine walk_thenR hr.lift hp wLb hA.wf (by simp [AllOf, Stop.RetOk]) (hin.rd _ _) (hin.wr _ _)
+      (h2.1.trans rfl) h2.2
       ⟨fun st3 hl3 => ?_, trivial⟩
     obtain ⟨hm3, -, hpc3⟩ := hl3
     exact .done _ ⟨_, toX hpre hs hA hm3 hpc3 okLb hgl.nr⟩

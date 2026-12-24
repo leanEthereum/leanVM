@@ -209,9 +209,9 @@ theorem DrainPost.get?_eq [Kraken.Labels] {S T : Nat} {job : Job} {c : Nat}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop}
     {Free : BitVec 64 → Prop} {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
-    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {m m' : MachineData}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {Keep : Prop} {m m' : MachineData}
     (hu : UpToBlocks eff Same B P) (hw : ∀ c d, SameOutside d (eff c d) (W c))
-    (h : DrainPost S T job c eff Same Free rt σ tbs off lines H m m') {q : BitVec 64}
+    (h : DrainPost S T job c eff Same Free rt σ tbs off lines H Keep m m') {q : BitVec 64}
     (hf : ¬ DrainFrame S σ T lines m q) (hfree : ¬ Free q) (hW : ∀ c, ¬ W c q) (hB : ∀ d, ¬ B d q)
     (hP : ¬ P q) : m'.dmem.get? q = m.dmem.get? q := by
   obtain ⟨⟨cs, π, d, σ', lines', -, -, hs, hso, -⟩, -⟩ := h
@@ -315,9 +315,9 @@ theorem DrainPost.ranInOrder [Kraken.Labels] {S T : Nat} {job : Job}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {B : DataMem → BitVec 64 → Prop} {P : BitVec 64 → Prop} {Free : BitVec 64 → Prop}
     {rt : Runtime} {σ : RtState} {tbs : Nat → BitVec 64} {off : Nat}
-    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {m m' : MachineData}
+    {lines : Nat → BitVec 64 × Nat} {H : DataMem → List (BitVec 64 × Nat)} {Keep : Prop} {m m' : MachineData}
     (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
-    (h : DrainPost S T job 0 eff Same Free rt σ tbs off lines H m m') :
+    (h : DrainPost S T job 0 eff Same Free rt σ tbs off lines H Keep m m') :
     RanInOrder T job.tasks eff Same m.dmem (fun q ↦ DrainFrame S σ T lines m q ∨ Free q) m'.dmem ∧
       Saved m m' ∧ m'.df = false := by
   obtain ⟨⟨cs, d, ht, hs, hso⟩, hsv⟩ := h.inOrder hu he
@@ -349,7 +349,7 @@ theorem inline_spec [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} 
   intro m hP
   refine (hjob ⟨0, job.tasks, w0⟩ ⟨hn, Nat.le_refl _, hw0⟩ σ lines m hP).mono fun _ hpo ↦
     hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf⟩, hst, -⟩
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf, -⟩, hst, -⟩
   exact ⟨hpc, hsp, ⟨[⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩, hs,
     fun q hq ↦ hso q fun h' ↦ hq (h'.imp_right And.left)⟩, ⟨σ', lines', hst⟩, hsv, hdf⟩
 

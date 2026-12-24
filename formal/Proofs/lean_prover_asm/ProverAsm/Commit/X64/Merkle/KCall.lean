@@ -33,7 +33,7 @@ theorem tab_facts (hpre : NewPre rt S σ0 nl rw dw lw m0) :
       (∀ i < tabB.length, ¬σ0.own (tabA + BitVec.ofNat 64 i)) ∧
       Apart (reg m0 .rdi) 328 tabA tabB.length := by
   obtain ⟨hreg, hpw⟩ := NewPre.regions hpre
-  obtain ⟨hby, ⟨hmap, hnw, hap⟩, -⟩ := (NewPre.tables hpre) (ProverAsm.Statement.Keccak.rcLabel, tabB)
+  obtain ⟨⟨hby, -⟩, hmap, hnw, hap⟩ := (NewPre.tables hpre) (ProverAsm.Statement.Keccak.rcLabel, tabB)
     (List.mem_singleton_self _)
   have hmemT : (tabA, tabB.length) ∈
       ProverAsm.Statement.tableRegions ProverAsm.Statement.Keccak.keccakFTables :=
@@ -192,14 +192,15 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
             omega)] at this
     · simp only [ProverAsm.Statement.Keccak.keccakFTables, List.mem_singleton] at ht
       subst ht
-      show BytesAt st1.data.dmem tabA tabB ∧ ProverAsm.Statement.BufAt st1.data _ tabA tabB.length ∧
-        tabA.toNat % ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel = 0
+      show (BytesAt st1.data.dmem tabA tabB ∧
+        tabA.toNat % ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel = 0) ∧
+        ProverAsm.Statement.BufAt st1.data _ tabA tabB.length
       have hsame : ∀ i < tabB.length, st1.data.dmem.get? (tabA + BitVec.ofNat 64 i) = some tabB[i]! := by
         intro i hi
         rw [tab_same hpre hS hc0 hcd hA hm hlim hi, hby i hi]
         simp [hi]
-      refine ⟨fun i hi => by rw [hsame i hi]; simp [hi], ⟨fun i hi => by rw [hsame i hi]; rfl, hnw, ?_⟩,
-        ((NewPre.tables hpre) _ (List.mem_singleton_self _)).2.2⟩
+      refine ⟨⟨fun i hi => by rw [hsame i hi]; simp [hi], ((NewPre.tables hpre) _ (List.mem_singleton_self _)).1.2⟩,
+        fun i hi => by rw [hsame i hi]; rfl, hnw, ?_⟩
       unfold Apart at hap ⊢
       rw [toNat_sub_of_le _ _ (by rw [toNat_ofNat_lt (by omega)]; omega), toNat_ofNat_lt (by omega)] at hap
       show tabA.toNat + _ ≤ (rspOf st1.data - BitVec.ofNat 64 ProverAsm.Statement.Keccak.keccakFStack).toNat ∨
@@ -245,7 +246,10 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
   · rcases h with h | h
     · exact .inl (covered_all (gC_gok _ _ _ _ _) hcov h)
     · exact .inr (.inl h)
-  · refine hP' st2.data (rtF_frame hf1 hsv.2 hso (fun x hx ho => ?_) fun l hl i hi hx => ?_) hdf2 ?_
+  · refine hP' st2.data (rtF_frame hf1 hsv.2 hso (fun x hx => hx.elim
+      (fun hx => (show Mapped st1.data.dmem (NativeRustcX64.reg st1.data .rdi) 200 from fun i hi => by
+        rw [hrdi1, addr_add]; exact hfr _ (by omega)).isSome_of_inRange hx)
+      fun hx => hk _ (stack_m0 hpre hS (hstk x hx)).1) (fun x hx ho => ?_) fun l hl i hi hx => ?_) hdf2 ?_
     · rcases hx with hx | hx
       · obtain ⟨q, hq, b, sz, hbq, h1, h2⟩ := hW x hx
         simp only [List.mem_singleton] at hq
