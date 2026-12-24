@@ -331,7 +331,7 @@ theorem finishCountsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime
   -- The hole: memory changed only in the counts' words and the stack, both mapped.
   · refine ProverAsm.Runtime.HoleKept.of_sameOutside
       (R := fun p ↦ scratch m S p ∨ ∃ j < C.P, ProverAsm.Runtime.slotReg C.tot C.seg C.K j p) (fun p hp ↦ ?_)
-      fun p hp ↦ hp.elim (hst.isSome_of_scratch le_rfl) fun ⟨j, hj, q, -, hq, -, hr⟩ ↦
+      fun p hp ↦ hp.elim (hst.isSome_of_scratch le_rfl) fun ⟨j, hj, q, _, hq, _, hr⟩ ↦
         (hinv.mapped j hj q (by omega)).isSome_of_inRange hr
     rw [hso p fun h ↦ hp (.inl h)]
     simp only [regionsEff, ProverAsm.Runtime.loopEff]
