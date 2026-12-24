@@ -220,7 +220,7 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
         (by rw [stage, off_off]; exact (hx.frameByte (by omega)).2),
         hx.gotApartF hfr⟩
     · obtain ⟨hmp, hsr, ho, -⟩ := hx.inputOff hp
-      refine ⟨fun h ↦ ?_, fun h ↦ hsr (hx.calleeRet' hrs (scratch_ret h)),
+      refine ⟨fun h ↦ ?_, fun h ↦ hsr (hx.calleeRet' hrs h),
         fun h ↦ hsr (by rw [e_rdx] at h; exact (hx.frameIn hfr h).1)⟩
       rcases hown p h with h | h
       · exact ho.1 h

@@ -172,8 +172,9 @@ theorem packedEqPre3 : ∃ w0, PackedEq.PackedEqPre rt (SW - 160) 160 σ (mleDis
 /-! ## `fold_ladder` -/
 
 theorem gotSlots_F : GotSlots σF dm :=
-  gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide +kernel)
-    (gotWords_of (hold 64 (by decide +kernel) : HoldsAt dm (BitVec.ofNat 64 0) (z 104)) (by decide +kernel)
+  gotSlots_at (g := 0) (v := 0x401000) gotAddr_dm (by decide +kernel)
+    (gotWords_of (hold 64 (by decide +kernel) :
+      HoldsAt dm (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten) (by decide +kernel)
       (by decide +kernel))
     (by decide +kernel) (fun _ h ↦ h) (by decide +kernel)
 

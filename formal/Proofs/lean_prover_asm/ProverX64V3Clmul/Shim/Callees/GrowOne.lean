@@ -50,7 +50,7 @@ contract with 48 bytes less of stack. -/
 theorem op_spec [Host] {k : Nat} (hp : Placed Isa.IsaOpGrowOne.code k) {rt : Runtime} {S Sf : Nat}
     (hfg : FgSpec pinFgSym rt Sf 48) (hS : Sf + 48 ≤ S) : GrowOneSpecFor opSym 48 8 rt S :=
   grow_one_fg hp rfl (opWE.trans (rfl : _ = some [callLeaf pinFgSym 8 (some 48) 16]))
-    (opWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (opWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide)
 
 /-- **`RawVec<isa::RHint>::grow_one` meets `GrowOneSpecFor`**, given the pin's `finish_grow`'s
 contract with 48 bytes less of stack. -/
@@ -58,7 +58,7 @@ theorem rhint_spec [Host] {k : Nat} (hp : Placed Isa.IsaRHintGrowOne.code k) {rt
     {S Sf : Nat} (hfg : FgSpec pinFgSym rt Sf 40) (hS : Sf + 48 ≤ S) :
     GrowOneSpecFor rhintSym 40 8 rt S :=
   grow_one_fg hp rfl (rhintWE.trans (rfl : _ = some [callLeaf pinFgSym 8 (some 40) 16]))
-    (rhintWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (rhintWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide)
 
 end
 

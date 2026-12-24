@@ -241,7 +241,7 @@ theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n 
     (lim := limA) (clim := reserveLim) (cp := []) (Rc := RcOfT c env) (e2431 n hn4)
     fun st2 hpost ↦ ?_).mono fun st2 h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
   have hgC : gC (σCv (w1610S n 0)) [] [] env st2.data = g' := funext fun _ ↦ rfl
-  obtain ⟨σ2, pv2, hrp, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := id hpost
+  obtain ⟨σ2, pv2, hrp, -, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := id hpost
   have hf := Frame.of_post hrp
   -- the blocks of the run and the first claim's `mu`, across the call
   have hag : AgreeBl (blk1239 c g') st1.data.dmem st2.data.dmem :=

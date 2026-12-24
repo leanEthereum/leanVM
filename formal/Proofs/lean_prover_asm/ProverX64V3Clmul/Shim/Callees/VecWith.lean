@@ -33,7 +33,7 @@ namespace ProverX64V3Clmul.Shim.Callees.VecWith
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (InRegions)
-open ProverAsm.Runtime.X64.FinishGrow (FgPre FgPost FgSpec rsp_sub add_ofNat_sub inRange_nat
+open ProverAsm.Runtime.X64.FinishGrow (FgPre FgSpec rsp_sub add_ofNat_sub inRange_nat
   unm_of_kept word_at old)
 open ProverAsm.Runtime.X64.GrowOneCopies (pinFgSym)
 
@@ -343,13 +343,15 @@ theorem entry_step (hp : Placed code k)
       omega
     have hnb : ProverAsm.Runtime.X64.FinishGrow.nbOf size st1.data = size * (reg m0 .rsi).toNat := by
       unfold ProverAsm.Runtime.X64.FinishGrow.nbOf; rw [hrcx]
+    have hr8 : (reg st1.data .r8).toNat = 8 := by
+      rw [show reg st1.data .r8 = _ from hm.regs .r8 (.lit 8) rfl]; rfl
+    have h8n : 8 ≤ size * (reg m0 .rsi).toNat := Nat.le_trans hsz8 (Nat.le_mul_of_pos_right _ hn1)
     have hFg : FgPre rt Sf size σ0 st1.data := by
       refine ⟨hm.df.trans hA.p, hPc, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · rw [show reg st1.data .r8 = _ from hm.regs .r8 (.lit 8) rfl]
-        exact ⟨Nat.zero_lt_succ _, Nat.le_refl _, .inl rfl⟩
+      · rw [hr8]; exact ⟨by decide, by decide⟩
       · rw [show reg st1.data .r9 = _ from hm.regs .r9 (.lit size) rfl]
         exact Nat.mod_eq_of_lt hsz
-      · rw [hnb]; exact Nat.le_trans hsz8 (Nat.le_mul_of_pos_right _ hn1)
+      · rw [hnb]; exact h8n
       · rw [hold]; intro b hb; cases hb
       · rw [hrdi]
         intro i hi
@@ -426,12 +428,13 @@ theorem entry_step (hp : Placed code k)
         rw [he16]
       refine ⟨hdf2, hn0, σ1, hrt, ?_⟩
       rw [hg20, hg21]
-      rcases hres with h | ⟨h0, hb, hq, hal, hH, -, hlv⟩
-      · exact .inl h
-      · rw [hnb] at hb hH hlv
+      rcases hres with h | ⟨h0, hb, hq, hal, hH, -, hlv, -⟩
+      · exact .inl h.1
+      · rw [hnb, hr8] at hb
+        rw [hnb] at hal hH hlv
         rw [hold, List.foldl_nil] at hlv
-        exact .inr ⟨h0, hq, hal, hb, handed_up hpre (oldOk_nil _ _ _) (G' := fun _ ↦ False)
-          (hG' := fun _ h ↦ h.elim) (G := InRegions (old size st1.data))
+        exact .inr ⟨h0, hq, hal 3 (by decide) h8n, hb, handed_up hpre (oldOk_nil _ _ _)
+          (G' := fun _ ↦ False) (hG' := fun _ h ↦ h.elim) (G := InRegions (old size st1.data))
           (fun a ⟨r, hr, _⟩ ↦ by rw [hold] at hr; cases hr) hk1 hH, hlv⟩
   · -- `n = 0`: the empty `Vec`.
     have hz : (SBool.not (ProverAsm.Runtime.X64.FinishGrow.cZero (.var 4))).eval

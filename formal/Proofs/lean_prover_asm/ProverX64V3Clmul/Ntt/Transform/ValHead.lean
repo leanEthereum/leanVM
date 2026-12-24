@@ -278,10 +278,10 @@ theorem Pre.headInv (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.fs
     exact (hSA.2.2.2 _ hd').2.2.2 itRs
   · rcases hsh q hs with h1 | h1 | ⟨i, hi, h1⟩
     · have ho := h.reads_off h1
-      exact ⟨ownc q ho.2.2.1 ho.1 ho.2.2.2.2, ho.2.2.2.1⟩
-    · exact ⟨ownc q (itOff h1).2.1 (itMap h1) (itOff h1).2.2.2.1, (itOff h1).2.2.1⟩
+      exact ⟨ownc q ho.2.2.1 ho.1 ho.2.2.2.2, fun _ ↦ ho.2.2.2.1⟩
+    · exact ⟨ownc q (itOff h1).2.1 (itMap h1) (itOff h1).2.2.2.1, fun _ ↦ (itOff h1).2.2.1⟩
     · have hb := lineLive i hi q h1
-      refine ⟨fun ho ↦ ?_, gotApart_one (hD.1.2.2.2.1 _ hb) h1⟩
+      refine ⟨fun ho ↦ ?_, fun _ ↦ gotApart_one (hD.1.2.2.2.1 _ hb) h1⟩
       obtain ⟨j, hj, he⟩ := ProverAsm.Commit.X64.InRange.exists h1
       rw [he] at ho
       exact hD.1.2.1.1 _ hb j hj ho
