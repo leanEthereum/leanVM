@@ -41,6 +41,10 @@ The cuts: the entry (the frame of 80 bytes, `out`, the GOT slots of `malloc` and
 before the call of `malloc`, `postR` and `postM` after the calls. Its contract `FgSpec sym` is the
 one `do_reserve_and_handle`'s proof calls it under.
 
+The cuts (`fgEntry`, `fgMid`), the memory lemmas and each leaf's lemma (`entry_mal`, `entry_realloc`,
+`mal_call`, `post_ok`, `post_err`, `entry_err`) serve a copy whose frame is `F` bytes:
+`primitives`' copy, of 48 bytes, is `FinishGrowPrim.lean`.
+
 The proof serves every copy of the function whose code is `lean_vm_core`'s with its labels renamed
 (`fg_spec_relabel`): its walks are the original's (`run_relabel`). The verifier's copy is one
 (`verifier_copy`, `fg_spec_verifier`), and `isa`'s (`isa_copy`, `fg_spec_isa`).
@@ -57,10 +61,14 @@ public section
 
 @[expose] public section
 
-/-- The entry: the frame (six pushes, 24 bytes, the callee's return slot: 80 bytes), region 1 `out`
-(RDI, 24 bytes), regions 2 and 3 the GOT slots of `malloc` and `realloc`; the call of `realloc`
-returns to directive 72. -/
-def entry : Cut2 := Cut2.entryGot 80 [(5, 24)] ["malloc", "realloc"] 72
+/-- The entry of a copy whose frame is `F` bytes (its pushes, its locals and its callee's return
+slot): region 1 `out` (RDI, 24 bytes), regions 2 and 3 the GOT slots of `malloc` and `realloc`; the
+call of `realloc` returns to directive `ret`. -/
+def fgEntry (F ret : Nat) : Cut2 := Cut2.entryGot F [(5, 24)] ["malloc", "realloc"] ret
+
+/-- The entry: the frame of 80 bytes (six pushes, 24 bytes, the callee's return slot); the call of
+`realloc` returns to directive 72. -/
+def entry : Cut2 := fgEntry 80 72
 
 /-- The new block's size, `size · new_cap` (R9 · RCX). -/
 def nbytes : Sym := .bin .mul .W64 (.var 9) (.var 2)
@@ -73,17 +81,26 @@ def frameWords : List Write :=
 /-- The GOT slots' words. -/
 def slotWords : List Write := [⟨2, 0, 8, .label "malloc"⟩, ⟨3, 0, 8, .label "realloc"⟩]
 
-/-- A cut inside the function at `i`, its calls returning to `ret`, RAX `rax`. -/
-def mid (i ret : Nat) (rax : List (Reg64 × Sym)) : Cut2 where
+/-- A cut at `i` inside a copy whose frame is `F` bytes: the registers `regs`, the frame's words
+`words`, its calls returning to `ret`, RAX `rax`. -/
+def fgMid (F : Nat) (regs : List (Reg64 × Sym)) (words : List Write) (i ret : Nat)
+    (rax : List (Reg64 × Sym)) : Cut2 where
   i := i
-  rs := [(17, 88), (5, 24), (18, 8), (19, 8)]
-  regs := ([(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r14, nbytes), (.r15, .var 8), (.rbp, .lit 1),
-    (.r12, .var 3), (.r13, .var 13)] : List (Reg64 × Sym)) ++ rax
-  words := frameWords ++ slotWords
-  dirty := [(0, 0, 80)]
+  rs := [(17, F + 8), (5, 24), (18, 8), (19, 8)]
+  regs := regs ++ rax
+  words := words ++ slotWords
+  dirty := [(0, 0, F)]
   labels := [(gotLabel "malloc", 2), (gotLabel "realloc", 3)]
   ret := ret
   ro := [2, 3]
+
+/-- The registers at a cut inside the function. -/
+def midRegs : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0), (.r14, nbytes), (.r15, .var 8), (.rbp, .lit 1),
+    (.r12, .var 3), (.r13, .var 13)]
+
+/-- A cut inside the function at `i`, its calls returning to `ret`, RAX `rax`. -/
+abbrev mid (i ret : Nat) (rax : List (Reg64 × Sym)) : Cut2 := fgMid 80 midRegs frameWords i ret rax
 
 /-- Before the call of `malloc`. -/
 def mal : Cut2 := mid 82 85 []
@@ -414,24 +431,27 @@ theorem word_at [Kraken.Labels] {env : Env} {S : SState} {m : MachineData} (hm :
 /-! ## The function's memory -/
 
 section
-variable [Host] {k : Nat} {rt : Runtime} {S Sr size : Nat} {σ0 : RtState} {m0 : MachineData}
+variable [Host] {k : Nat} {rt : Runtime} {F S Sr size : Nat} {σ0 : RtState} {m0 : MachineData}
   {ρ : Label → Label}
+
+/-! The lemmas but the steps serve every copy whose frame is `F` bytes: RSP is `F` bytes below the
+entry's at its calls, the cuts' region 0 the frame and the return address (`frameRs`). -/
 
 /-- The function's outer memory: the runtime's at the entry, the stack below the frame, the old
 block. -/
-def Out (σ0 : RtState) (S size : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
-  σ0.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 80) a ∨ InRegions (old size m0) a
+def Out (F : Nat) (σ0 : RtState) (S size : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
+  σ0.own a ∨ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - F) a ∨ InRegions (old size m0) a
 
 /-- A byte the function owns at the entry: data memory, not outer memory. -/
-def Ent (σ0 : RtState) (S size : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
-  (m0.dmem.get? a).isSome ∧ ¬Out σ0 S size m0 a
+def Ent (F : Nat) (σ0 : RtState) (S size : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
+  (m0.dmem.get? a).isSome ∧ ¬Out F σ0 S size m0 a
 
 /-- No heap memory is dirty. -/
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- The regions of every cut: the frame, `out`, the GOT slots of `malloc` and `realloc`. -/
-def frameRs (m0 : MachineData) : List Region :=
-  [(rspOf m0 - BitVec.ofNat 64 80, 88), (reg m0 .rdi, 24), (gotAddr "malloc", 8),
+def frameRs (F : Nat) (m0 : MachineData) : List Region :=
+  [(rspOf m0 - BitVec.ofNat 64 F, F + 8), (reg m0 .rdi, 24), (gotAddr "malloc", 8),
     (gotAddr "realloc", 8)]
 
 /-- The old block does not wrap. -/
@@ -458,9 +478,9 @@ theorem got (hpre : FgPreAl rt S size σ0 m0) :
 below the frame and not in the old block. -/
 theorem ent_of (hpre : FgPreAl rt S size σ0 m0) {a : BitVec 64} (hmap : (m0.dmem.get? a).isSome)
     (hown : ¬σ0.own a)
-    (hst : ¬((rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - 80))
+    (hst : ¬((rspOf m0).toNat - S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - F))
     (hold : ∀ r ∈ old size m0, ¬(r.1.toNat ≤ a.toNat ∧ a.toNat < r.1.toNat + r.2)) :
-    Ent σ0 S size m0 a := by
+    Ent F σ0 S size m0 a := by
   have hS0 := hpre.2.1.1.1
   refine ⟨hmap, fun h => h.elim hown fun h => h.elim (fun hb => hst ?_) fun ⟨r, hr, hin⟩ => ?_⟩
   · rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0] at hb
@@ -491,13 +511,13 @@ theorem stack_ok (hpre : FgPreAl rt S size σ0 m0) {a : BitVec 64}
   exact hi
 
 /-- **The regions of the cuts are the function's**, do not wrap and are pairwise apart. -/
-theorem frame_facts (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) :
-    (∀ x ∈ frameRs m0, NoWrap x.1 x.2 ∧ ∀ i < x.2, Ent σ0 S size m0 (x.1 + BitVec.ofNat 64 i)) ∧
-      (frameRs m0).Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
+theorem frame_facts (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) :
+    (∀ x ∈ frameRs F m0, NoWrap x.1 x.2 ∧ ∀ i < x.2, Ent F σ0 S size m0 (x.1 + BitVec.ofNat 64 i)) ∧
+      (frameRs F m0).Pairwise fun x y => Apart x.1 x.2 y.1 y.2 := by
   obtain ⟨-, ⟨⟨hS0, hS1, -⟩, -⟩, -, -, -, -, hmo, hnwo, hapo, hono, -⟩ := id hpre
   obtain ⟨⟨hgot, hgown⟩, hgold⟩ := got hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
-  have hlo80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have hloF := rsp_sub (x := rspOf m0) (n := F) (by omega)
   obtain ⟨hbm, hnwm, hapm, harm⟩ := hgot.1 "malloc" (by simp)
   obtain ⟨hbr, hnwr, hapr, harr⟩ := hgot.1 "realloc" (by simp)
   have hmr := hgot.2
@@ -511,7 +531,7 @@ theorem frame_facts (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) :
   simp only at hom hor
   -- each region's bytes
   have hslot : ∀ l ∈ ["malloc", "realloc"], ∀ i < 8,
-      Ent σ0 S size m0 (gotAddr l + BitVec.ofNat 64 i) := by
+      Ent F σ0 S size m0 (gotAddr l + BitVec.ofNat 64 i) := by
     intro l hl i hi
     obtain ⟨-, hnw, hap, -⟩ := hgot.1 l hl
     have ht := toNat_off hnw hi
@@ -521,11 +541,11 @@ theorem frame_facts (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) :
       hgold l (fgGot_sub.subset hl) i hi r hr ((inRange_nat (old_noWrap hpre hr)).mpr hin)
   refine ⟨?_, ?_⟩
   · simp only [frameRs, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-    refine ⟨⟨by unfold NoWrap; rw [hlo80]; omega, fun i hi => ?_⟩, ⟨hnwo, fun i hi => ?_⟩,
+    refine ⟨⟨by unfold NoWrap; rw [hloF]; omega, fun i hi => ?_⟩, ⟨hnwo, fun i hi => ?_⟩,
       ⟨hnwm, hslot "malloc" (by simp)⟩, ⟨hnwr, hslot "realloc" (by simp)⟩⟩
-    · have ht : (rspOf m0 - BitVec.ofNat 64 80 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 80 + i := by
-        rw [toNat_add_ofNat _ _ (by omega), hlo80]
-      obtain ⟨hm, ho⟩ := stack_ok hpre (a := rspOf m0 - BitVec.ofNat 64 80 + BitVec.ofNat 64 i)
+    · have ht : (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - F + i := by
+        rw [toNat_add_ofNat _ _ (by omega), hloF]
+      obtain ⟨hm, ho⟩ := stack_ok hpre (a := rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 i)
         (by omega) (by omega)
       exact ent_of hpre hm ho (by omega) (stack_not_old hpre (by omega) (by omega))
     · have ht := toNat_off hnwo hi
@@ -536,76 +556,81 @@ theorem frame_facts (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) :
   · simp only [frameRs, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
       forall_eq_or_imp, forall_eq, Apart, List.Pairwise.nil, and_true, false_implies,
       implies_true]
-    rw [hlo80]
+    rw [hloF]
     have := Nat.sub_add_cancel hS0
-    have := Nat.sub_add_cancel (show 80 ≤ (rspOf m0).toNat by omega)
+    have := Nat.sub_add_cancel (show F ≤ (rspOf m0).toNat by omega)
     omega
 
 /-! ## The cuts' regions -/
 
 /-- The entry's ghosts. -/
-abbrev g0 (m0 : MachineData) : Nat → BitVec 64 := entryG m0 80 (gotLabs ["malloc", "realloc"])
+abbrev g0 (F : Nat) (m0 : MachineData) : Nat → BitVec 64 :=
+  entryG m0 F (gotLabs ["malloc", "realloc"])
 
 /-- The entry's regions are `frameRs`. -/
-theorem entry_regions (m0 : MachineData) : entry.regions (g0 m0) = frameRs m0 := by
-  show [(g0 m0 17, 88), (g0 m0 5, 24), (g0 m0 18, 8), (g0 m0 19, 8)] = _
-  have h18 : g0 m0 18 = gotAddr "malloc" := by
+theorem entry_regions (F ret : Nat) (m0 : MachineData) :
+    (fgEntry F ret).regions (g0 F m0) = frameRs F m0 := by
+  show [(g0 F m0 17, F + 8), (g0 F m0 5, 24), (g0 F m0 18, 8), (g0 F m0 19, 8)] = _
+  have h18 : g0 F m0 18 = gotAddr "malloc" := by
     unfold g0 entryG; rw [dite_eq_left ⟨by decide, by simp [gotLabs]⟩]; rfl
-  have h19 : g0 m0 19 = gotAddr "realloc" := by
+  have h19 : g0 F m0 19 = gotAddr "realloc" := by
     unfold g0 entryG; rw [dite_eq_left ⟨by decide, by simp [gotLabs]⟩]; rfl
   rw [h18, h19, g0, entryG_low (by decide), entryG_low (by decide)]
-  show [(fixedG m0 80 17, 88), (fixedG m0 80 Reg64.rdi.idx, 24), _, _] = _
+  show [(fixedG m0 F 17, F + 8), (fixedG m0 F Reg64.rdi.idx, 24), _, _] = _
   rw [fixedG_reg]
   rfl
 
 /-- **The regions of a cut inside the function** are `frameRs`: the frame and `out` at the ghosts
 the entry fixed, the slots at their labels. -/
-theorem mid_regions {i ret : Nat} {rax : List (Reg64 × Sym)} {O : BitVec 64 → Prop}
+theorem mid_regions {regs : List (Reg64 × Sym)} {words : List Write} {i ret : Nat}
+    {rax : List (Reg64 × Sym)} {O : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 80 O H (mid i ret rax) P g st) :
-    (mid i ret rax).regions g = frameRs m0 := by
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 F O H (fgMid F regs words i ret rax) P g st) :
+    (fgMid F regs words i ret rax).regions g = frameRs F m0 := by
   have h18 := hA.m.labels (gotLabel "malloc") 2 rfl
   have h19 := hA.m.labels (gotLabel "realloc") 3 rfl
-  have hb2 : ((mid i ret rax).envAt k g st.data).base 2 = g 18 :=
-    Env.base_eq (env := (mid i ret rax).envAt k g st.data) (b := g 18) (n := 8) rfl
-  have hb3 : ((mid i ret rax).envAt k g st.data).base 3 = g 19 :=
-    Env.base_eq (env := (mid i ret rax).envAt k g st.data) (b := g 19) (n := 8) rfl
+  have hb2 : ((fgMid F regs words i ret rax).envAt k g st.data).base 2 = g 18 :=
+    Env.base_eq (env := (fgMid F regs words i ret rax).envAt k g st.data) (b := g 18) (n := 8) rfl
+  have hb3 : ((fgMid F regs words i ret rax).envAt k g st.data).base 3 = g 19 :=
+    Env.base_eq (env := (fgMid F regs words i ret rax).envAt k g st.data) (b := g 19) (n := 8) rfl
   rw [hb2] at h18
   rw [hb3] at h19
-  have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 80 := by rw [← hA.fixed.base]; bv_omega
-  show [(g 17, 88), (g 5, 24), (g 18, 8), (g 19, 8)] = _
+  have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 F := by
+    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  show [(g 17, F + 8), (g 5, 24), (g 18, 8), (g 19, 8)] = _
   rw [h17, h18, h19, show g 5 = reg m0 .rdi from hA.fixed.regs .rdi]
   rfl
 
 /-- The regions of an environment that are `frameRs` are the function's bytes. -/
-theorem regions_ent (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {rs : List Region}
-    (he : rs = frameRs m0) {r : Nat} {b : BitVec 64} {n : Nat} (h : rs[r]? = some (b, n)) :
-    NoWrap b n ∧ ∀ i < n, Ent σ0 S size m0 (b + BitVec.ofNat 64 i) := by
+theorem regions_ent (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {rs : List Region}
+    (he : rs = frameRs F m0) {r : Nat} {b : BitVec 64} {n : Nat} (h : rs[r]? = some (b, n)) :
+    NoWrap b n ∧ ∀ i < n, Ent F σ0 S size m0 (b + BitVec.ofNat 64 i) := by
   rw [he] at h
   exact (frame_facts hpre hS).1 _ (List.mem_of_getElem? h)
 
 /-- The entry is well formed. -/
-theorem entry_wf (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) :
-    (entry.envAt k (g0 m0) m0).WFRo := by
-  have he : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0
+theorem entry_wf (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) (ret : Nat) :
+    ((fgEntry F ret).envAt k (g0 F m0) m0).WFRo := by
+  have he : ((fgEntry F ret).envAt k (g0 F m0) m0).regions = frameRs F m0 := entry_regions F ret m0
   obtain ⟨h1, h2⟩ := frame_facts hpre hS
   exact wfro_of (by rw [he]; exact fun x hx => (h1 x hx).1)
     (by rw [he]; exact fun x hx i hi => ((h1 x hx).2 i hi).1) (by rw [he]; exact h2)
 
 /-- **The entry.** -/
-theorem entry_at (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) :
-    At2 k m0 80 (Out σ0 S size m0) NoH entry (fun _ d => d.df = false) (g0 m0)
+theorem entry_at (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) (ret : Nat) :
+    At2 k m0 F (Out F σ0 S size m0) NoH (fgEntry F ret) (fun _ d => d.df = false) (g0 F m0)
       ⟨m0, Host.addrOf k⟩ :=
   At2.entry2 (rest := [(5, 24)]) (labs := gotLabs ["malloc", "realloc"])
-    (lw := gotWords 1 ["malloc", "realloc"]) (ret := 72) (ro := gotRo 1 2) (entry_wf hpre hS)
-    (entryGot_words (rest := [(5, 24)]) (syms := ["malloc", "realloc"]) (ret := 72) (k := k)
+    (lw := gotWords 1 ["malloc", "realloc"]) (ret := ret) (ro := gotRo 1 2) (entry_wf hpre hS ret)
+    (entryGot_words (rest := [(5, 24)]) (syms := ["malloc", "realloc"]) (ret := ret) (k := k)
       (fun _ hl _ hi => (got hpre).1.1.byte hl hi))
-    (fun _ _ _ hr i hi => (regions_ent hpre hS (entry_regions m0) hr).2 i hi |>.2) hpre.1
+    (fun _ _ _ hr i hi => (regions_ent hpre hS (entry_regions F ret m0) hr).2 i hi |>.2) hpre.1
 
 /-! ## Facts across the cuts -/
 
 /-- The ghosts of the arguments. -/
-theorem ghosts {g : Nat → BitVec 64} (hpre : FgPreAl rt S size σ0 m0) (hf : Fixed m0 80 g) :
+theorem ghosts {g : Nat → BitVec 64} (hpre : FgPreAl rt S size σ0 m0) (hf : Fixed m0 F g) :
     (0 < (g 8).toNat ∧ (g 8).toNat ≤ 8 ∧ (g 8).toNat ≤ nbOf size m0) ∧
       (g 9).toNat * (g 2).toNat = nbOf size m0 ∧
       g 4 = reg m0 .rsi ∧ g 3 = reg m0 .rdx ∧ g 5 = reg m0 .rdi := by
@@ -657,7 +682,7 @@ theorem not_stack (hpre : FgPreAl rt S size σ0 m0) {a : BitVec 64}
 omit [Host] in
 /-- **Writes to the function's bytes leave the hole alone**: they are data memory at the entry. -/
 theorem holeKept_ent {d d' : MachineData} {W : BitVec 64 → Prop} (h : HoleKept m0 d)
-    (hso : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Ent σ0 S size m0 a) : HoleKept m0 d' :=
+    (hso : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Ent F σ0 S size m0 a) : HoleKept m0 d' :=
   fun p hp hn => by
     rw [hso p fun hw => by
       have := (hW p hw).1
@@ -668,62 +693,62 @@ theorem holeKept_ent {d d' : MachineData} {W : BitVec 64 → Prop} (h : HoleKept
 omit [Host] in
 /-- Such a byte is not the function's. -/
 theorem not_ent {a : BitVec 64} (h : σ0.own a ∨ Unm m0 a ∨ InRegions (old size m0) a)
-    (he : Ent σ0 S size m0 a) : False := by
+    (he : Ent F σ0 S size m0 a) : False := by
   rcases h with h | h | h
   · exact he.2 (.inl h)
   · have := he.1; unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
   · exact he.2 (.inr (.inr h))
 
-/-- **A callee's stack**: entered with RSP 80 bytes below the entry's, its `Sr` bytes and return
+/-- **A callee's stack**: entered with RSP F bytes below the entry's, its `Sr` bytes and return
 address are the function's outer stack and frame. -/
-theorem rtpre_callee (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d : MachineData}
-    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) (hk : Kept m0.dmem d.dmem)
+theorem rtpre_callee (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + F ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) (hk : Kept m0.dmem d.dmem)
     (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sr σ0 d := by
   obtain ⟨⟨hS0, hS1, hmap⟩, -, hla, -, -, hoff⟩ := hpre.2.1
   have hlo := rsp_sub (x := rspOf m0) hS0
-  have h80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have hF := rsp_sub (x := rspOf m0) (n := F) (by omega)
   have hin : ∀ a, scratchRet d Sr a → scratchRet m0 S a := fun a ha => by
     unfold scratchRet at ha ⊢
     rw [hd] at ha
-    have h3 : (rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr).toNat =
-        (rspOf m0).toNat - 80 - Sr := by rw [rsp_sub (by omega), h80]
+    have h3 : (rspOf m0 - BitVec.ofNat 64 F - BitVec.ofNat 64 Sr).toNat =
+        (rspOf m0).toNat - F - Sr := by rw [rsp_sub (by omega), hF]
     rw [inRange_iff (by omega), h3] at ha
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     omega
-  refine ⟨⟨by rw [hd, h80]; omega, by rw [hd, h80]; omega, fun i hi => ?_⟩, hinv,
+  refine ⟨⟨by rw [hd, hF]; omega, by rw [hd, hF]; omega, fun i hi => ?_⟩, hinv,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun a ha ho => ?_, hgs, fun l hl i hi h => hoff l hl i hi (hin _ h)⟩
-  · have := hk _ (hmap (S - 80 - Sr + i) (by omega))
-    have he : rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
-        rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 80 - Sr + i) := by
+  · have := hk _ (hmap (S - F - Sr + i) (by omega))
+    have he : rspOf m0 - BitVec.ofNat 64 F - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
+        rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - F - Sr + i) := by
       apply BitVec.eq_of_toNat_eq
-      rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), h80]; omega), rsp_sub (by omega), h80,
+      rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), hF]; omega), rsp_sub (by omega), hF,
         toNat_add_ofNat _ _ (by omega), hlo]
       omega
     rw [hd, he]
     exact this
   · unfold scratchRet at ha
     rw [hd] at ha
-    have h3 : (rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr).toNat =
-        (rspOf m0).toNat - 80 - Sr := by rw [rsp_sub (by omega), h80]
+    have h3 : (rspOf m0 - BitVec.ofNat 64 F - BitVec.ofNat 64 Sr).toNat =
+        (rspOf m0).toNat - F - Sr := by rw [rsp_sub (by omega), hF]
     rw [inRange_iff (by omega), h3] at ha
     exact (stack_ok hpre (a := a) (by omega) (by omega)).2 ho
 
 /-- A callee's scratch stack is the function's outer memory. -/
-theorem scratch_out (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + 80 ≤ S) {d : MachineData}
-    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) {a : BitVec 64} (ha : scratch d Sr a) :
-    Out σ0 S size m0 a := by
+theorem scratch_out (hpre : FgPreAl rt S size σ0 m0) (hS : Sr + F ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) {a : BitVec 64} (ha : scratch d Sr a) :
+    Out F σ0 S size m0 a := by
   have hS0 := hpre.2.1.1.1
-  have h80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have hF := rsp_sub (x := rspOf m0) (n := F) (by omega)
   unfold scratch at ha
   rw [hd] at ha
-  have h3 : (rspOf m0 - BitVec.ofNat 64 80 - BitVec.ofNat 64 Sr).toNat =
-      (rspOf m0).toNat - 80 - Sr := by rw [rsp_sub (by omega), h80]
+  have h3 : (rspOf m0 - BitVec.ofNat 64 F - BitVec.ofNat 64 Sr).toNat =
+      (rspOf m0).toNat - F - Sr := by rw [rsp_sub (by omega), hF]
   rw [inRange_iff (by omega), h3] at ha
   refine .inr (.inl ?_)
   rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
   omega
 
-/-- **A block an allocator handed out** to a callee entered 80 bytes below is one handed out to
+/-- **A block an allocator handed out** to a callee entered F bytes below is one handed out to
 the function. -/
 theorem handed_up (hpre : FgPreAl rt S size σ0 m0) {G : BitVec 64 → Prop}
     (hG : ∀ a, G a → InRegions (old size m0) a) {σ1 : RtState} {d1 d2 : MachineData}
@@ -749,13 +774,14 @@ theorem rtpost_mono {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 6
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h => h.imp_right (Or.imp_right (Or.imp_left (hG a))),
     fun a ha => (h.2.2.2.2.1 a ha).imp_right (Or.imp_right (hG a)), h.2.2.2.2.2⟩
 
-/-- The ranges a cut's walk may write: in the frame's first 88 bytes, or in `out`. -/
-def okq (q : Nat × Nat × Nat) : Bool := (q.1 == 0 && decide (q.2.2 ≤ 88)) || (q.1 == 1 && decide (q.2.2 ≤ 24))
+/-- The ranges a cut's walk may write: in the frame and the return address, or in `out`. -/
+def okq (F : Nat) (q : Nat × Nat × Nat) : Bool :=
+  (q.1 == 0 && decide (q.2.2 ≤ F + 8)) || (q.1 == 1 && decide (q.2.2 ≤ 24))
 
 /-- A byte a walk wrote is the function's. -/
-theorem inLim_ent (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {env : Env}
-    (he : env.regions = frameRs m0) {L : List (Nat × Nat × Nat)} (hL : L.all okq = true)
-    {a : BitVec 64} (h : InLim env L a) : Ent σ0 S size m0 a := by
+theorem inLim_ent (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {env : Env}
+    (he : env.regions = frameRs F m0) {L : List (Nat × Nat × Nat)} (hL : L.all (okq F) = true)
+    {a : BitVec 64} (h : InLim env L a) : Ent F σ0 S size m0 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   have hq' := List.all_eq_true.mp hL q hq
   have hsz : q.2.2 ≤ sz := by
@@ -767,16 +793,16 @@ theorem inLim_ent (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {env : Env}
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := b) (a := a) (n := sz) (by omega) (by omega)
   exact hent i hi
 
-/-- A byte the walk wrote, in the frame's first 80 bytes or in `out`, is on the scratch stack or
+/-- A byte the walk wrote, in the frame's first F bytes or in `out`, is on the scratch stack or
 in `out`. -/
-theorem inLim_out (hS0 : S ≤ (rspOf m0).toNat) (hS : 80 ≤ S) (hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
-    (hnwo : NoWrap (reg m0 .rdi) 24) {env : Env} (he : env.regions = frameRs m0)
+theorem inLim_out (hS0 : S ≤ (rspOf m0).toNat) (hS : F ≤ S) (hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
+    (hnwo : NoWrap (reg m0 .rdi) 24) {env : Env} (he : env.regions = frameRs F m0)
     {L : List (Nat × Nat × Nat)}
-    (hL : L.all (fun q => (q.1 == 0 && decide (q.2.2 ≤ 80)) || (q.1 == 1 && decide (q.2.2 ≤ 24))) = true)
+    (hL : L.all (fun q => (q.1 == 0 && decide (q.2.2 ≤ F)) || (q.1 == 1 && decide (q.2.2 ≤ 24))) = true)
     {a : BitVec 64} (h : InLim env L a) : scratch m0 S a ∨ InRange (reg m0 .rdi) 24 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   have hq' := List.all_eq_true.mp hL q hq
-  have h80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have hF := rsp_sub (x := rspOf m0) (n := F) (by omega)
   rw [he] at hb
   rcases q with ⟨_ | _ | r, lo, hi⟩ <;> simp at hq' <;> simp [frameRs] at hb
   · obtain ⟨rfl, rfl⟩ := hb
@@ -784,7 +810,7 @@ theorem inLim_out (hS0 : S ≤ (rspOf m0).toNat) (hS : 80 ≤ S) (hS1 : (rspOf m
     unfold scratch
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     simp only at h1 h2
-    rw [h80] at h1 h2
+    rw [hF] at h1 h2
     omega
   · obtain ⟨rfl, rfl⟩ := hb
     refine .inr ?_
@@ -794,13 +820,13 @@ theorem inLim_out (hS0 : S ≤ (rspOf m0).toNat) (hS : 80 ≤ S) (hS1 : (rspOf m
 
 /-- A byte the walk wrote, in the frame or in `out`, is on the stack, the return address
 included, or in `out`. -/
-theorem inLim_ret (hS0 : S ≤ (rspOf m0).toNat) (hS : 80 ≤ S) (hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
-    (hnwo : NoWrap (reg m0 .rdi) 24) {env : Env} (he : env.regions = frameRs m0)
-    {L : List (Nat × Nat × Nat)} (hL : L.all okq = true) {a : BitVec 64} (h : InLim env L a) :
+theorem inLim_ret (hS0 : S ≤ (rspOf m0).toNat) (hS : F ≤ S) (hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
+    (hnwo : NoWrap (reg m0 .rdi) 24) {env : Env} (he : env.regions = frameRs F m0)
+    {L : List (Nat × Nat × Nat)} (hL : L.all (okq F) = true) {a : BitVec 64} (h : InLim env L a) :
     scratchRet m0 S a ∨ InRange (reg m0 .rdi) 24 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
   have hq' := List.all_eq_true.mp hL q hq
-  have h80 := rsp_sub (x := rspOf m0) (n := 80) (by omega)
+  have hF := rsp_sub (x := rspOf m0) (n := F) (by omega)
   rw [he] at hb
   rcases q with ⟨_ | _ | r, lo, hi⟩ <;> simp [okq] at hq' <;> simp [frameRs] at hb
   · obtain ⟨rfl, rfl⟩ := hb
@@ -808,7 +834,7 @@ theorem inLim_ret (hS0 : S ≤ (rspOf m0).toNat) (hS : 80 ≤ S) (hS1 : (rspOf m
     unfold scratchRet
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     simp only at h1 h2
-    rw [h80] at h1 h2
+    rw [hF] at h1 h2
     omega
   · obtain ⟨rfl, rfl⟩ := hb
     refine .inr ?_
@@ -817,8 +843,8 @@ theorem inLim_ret (hS0 : S ≤ (rspOf m0).toNat) (hS : 80 ≤ S) (hS1 : (rspOf m
     omega
 
 /-- A byte a walk wrote is no byte of the runtime's GOT slots: the stack and `out` hold none. -/
-theorem inLim_not_got (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {env : Env}
-    (he : env.regions = frameRs m0) {L : List (Nat × Nat × Nat)} (hL : L.all okq = true) :
+theorem inLim_not_got (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {env : Env}
+    (he : env.regions = frameRs F m0) {L : List (Nat × Nat × Nat)} (hL : L.all (okq F) = true) :
     ∀ l ∈ runtimeSyms, ∀ i < 8, ¬InLim env L (gotAddr l + BitVec.ofNat 64 i) := by
   intro l hl i hi h
   obtain ⟨-, ⟨⟨hS0, hS1, -⟩, -, -, -, -, hoff⟩, -, -, -, -, -, hnwo, -, -, -, hga⟩ := id hpre
@@ -827,8 +853,8 @@ theorem inLim_not_got (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {env : E
   · exact hga l hl i hi h
 
 /-- The runtime's GOT slots across a walk's writes. -/
-theorem gotSlots_write (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {env : Env}
-    (he : env.regions = frameRs m0) {L : List (Nat × Nat × Nat)} (hL : L.all okq = true)
+theorem gotSlots_write (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {env : Env}
+    (he : env.regions = frameRs F m0) {L : List (Nat × Nat × Nat)} (hL : L.all (okq F) = true)
     {σ : RtState} {d d' : DataMem} (hg : GotSlots σ d) (hso : SameOutside d d' (InLim env L)) :
     GotSlots σ d' :=
   ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hg hso (inLim_not_got hpre hS he hL)
@@ -836,37 +862,37 @@ theorem gotSlots_write (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {env : 
 /-- `RtAt` across writes to the function's bytes, none of the runtime's GOT slots. -/
 theorem RtAt.frame {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 size m0 σ1 d)
     {W : BitVec 64 → Prop} (hso : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem)
-    (hW : ∀ a, W a → Ent σ0 S size m0 a)
+    (hW : ∀ a, W a → Ent F σ0 S size m0 a)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬W (gotAddr l + BitVec.ofNat 64 i)) :
     RtAt rt σ0 size m0 σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hw => not_ent (hrt.2.2.2 a ha) (hW a hw),
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk, ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso hgot, hrt.2.2.2⟩
 
 /-- The function's return, its contract's. -/
-def Done (rt : Runtime) (S size : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) :
+@[expose] def Done (rt : Runtime) (S size : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) :
     Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
     FgPostAl (reg m0 .r8).toNat rt S size σ0 m0 st.data
 
 /-- **A `ret` leaf**: the return, DF clear, the runtime at `σ1`, the frame as `RtPost` says; the
 leaf wrote only the function's bytes. -/
-theorem exit_rt (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {c : Cut2}
+theorem exit_rt (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     {S' : SState} {lim : List (Nat × Nat × Nat)}
-    (hA : At2 k m0 80 (Out σ0 S size m0) NoH c P g st) (hreg : c.regions g = frameRs m0)
+    (hA : At2 k m0 F (Out F σ0 S size m0) NoH c P g st) (hreg : c.regions g = frameRs F m0)
     (hm : Match (c.envAt k g st.data) S' st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
-    (hok : exitOk 80 c.toCut S' (.var 16) lim = true)
+    (hok : exitOk F c.toCut S' (.var 16) lim = true)
     (hL : (c.dirty ++ lim).all
-      (fun q => (q.1 == 0 && decide (q.2.2 ≤ 80)) || (q.1 == 1 && decide (q.2.2 ≤ 24))) = true)
+      (fun q => (q.1 == 0 && decide (q.2.2 ≤ F)) || (q.1 == 1 && decide (q.2.2 ≤ 24))) = true)
     (hdf : st.data.df = false) {σ1 : RtState} (hrt : RtAt rt σ0 size m0 σ1 st.data) :
     st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ st'.data.df = false ∧
       RtAt rt σ0 size m0 σ1 st'.data ∧
       RtPost rt S σ0 σ1 (fun a ↦ InRange (reg m0 .rdi) 24 a ∨ InRegions (old size m0) a) m0
         st'.data ∧
-      SameOutside st.data.dmem st'.data.dmem (Ent σ0 S size m0) ∧ Kept st.data.dmem st'.data.dmem := by
+      SameOutside st.data.dmem st'.data.dmem (Ent F σ0 S size m0) ∧ Kept st.data.dmem st'.data.dmem := by
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
-  have hokq : (c.dirty ++ lim).all okq = true := by
+  have hokq : (c.dirty ++ lim).all (okq F) = true := by
     rw [List.all_eq_true] at hL ⊢
     intro q hq
     have := hL q hq
@@ -876,10 +902,10 @@ theorem exit_rt (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {c : Cut2}
     simp only [exitOk, Bool.and_eq_true] at hok
     exact hok.2
   have hso := hm.sameOutside_within hA.wf hwl
-  have hlimq : lim.all okq = true := by
+  have hlimq : lim.all (okq F) = true := by
     rw [List.all_eq_true] at hokq ⊢
     exact fun q hq => hokq q (List.mem_append_right _ hq)
-  have hW : ∀ a, InLim (c.envAt k g st.data) lim a → Ent σ0 S size m0 a :=
+  have hW : ∀ a, InLim (c.envAt k g st.data) lim a → Ent F σ0 S size m0 a :=
     fun a h => inLim_ent hpre hS hreg hlimq h
   have hrt' := hrt.frame hso (hm.kept_ro hA.wf) hW (inLim_not_got hpre hS hreg hlimq)
   obtain ⟨-, ⟨⟨hS0, hS1, -⟩, -⟩, -, -, -, -, -, hnwo, -⟩ := id hpre
@@ -940,7 +966,7 @@ theorem post_of_alloc (hpre : FgPreAl rt S size σ0 m0) {G : BitVec 64 → Prop}
 
 /-- The size test passed: the size does not overflow and is at most `2^63 - align`. -/
 theorem size_ok {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
-    (hpre : FgPreAl rt S size σ0 m0) (hf : Fixed m0 80 g) (h : cOk.eval env = true) :
+    (hpre : FgPreAl rt S size σ0 m0) (hf : Fixed m0 F g) (h : cOk.eval env = true) :
     nbOf size m0 + (reg m0 .r8).toNat ≤ 2 ^ 63 ∧ (nbytes.eval env).toNat = nbOf size m0 := by
   subst hv
   obtain ⟨⟨-, ha8, -⟩, hg92, -⟩ := ghosts hpre hf
@@ -951,7 +977,7 @@ theorem size_ok {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
 
 /-- The size, once tested. -/
 theorem nbytes_toNat {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
-    (hpre : FgPreAl rt S size σ0 m0) (hf : Fixed m0 80 g)
+    (hpre : FgPreAl rt S size σ0 m0) (hf : Fixed m0 F g)
     (hb : nbOf size m0 + (reg m0 .r8).toNat ≤ 2 ^ 63) :
     (nbytes.eval env).toNat = nbOf size m0 := by
   subst hv
@@ -973,7 +999,7 @@ theorem bytesOf_congr {d d' : DataMem} {p : BitVec 64} {n : Nat}
 omit [Host] in
 /-- The old block's bytes, unchanged by writes to the function's bytes. -/
 theorem old_bytes {d : DataMem} {W : BitVec 64 → Prop} (hso : SameOutside m0.dmem d W)
-    (hW : ∀ a, W a → Ent σ0 S size m0 a) (hcap : reg m0 .rsi ≠ 0) {n : Nat}
+    (hW : ∀ a, W a → Ent F σ0 S size m0 a) (hcap : reg m0 .rsi ≠ 0) {n : Nat}
     (hn : n ≤ size * (reg m0 .rsi).toNat) :
     NativeRustcX64.bytesOf d (reg m0 .rdx) n = NativeRustcX64.bytesOf m0.dmem (reg m0 .rdx) n := by
   refine bytesOf_congr fun i hi => hso _ fun hw => (hW _ hw).2
@@ -984,220 +1010,268 @@ theorem old_bytes {d : DataMem} {W : BitVec 64 → Prop} (hso : SameOutside m0.d
     rw [add_ofNat_sub]
     omega
 
-/-- **The entry's walk**: an overflowing size returns the error; capacity `0` goes to `mal`; else
-the call of `realloc`. The `posix_memalign` paths and the dangling block need a size below `8`. -/
-theorem entry_step (hp : Placed (code.map (relabel ρ)) k) (hre : ReallocSpec rt Sr)
-    (hS : Sr + 80 ≤ S)
-    (hpre : FgPreAl rt S size σ0 m0) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
-      (∃ g', At2 k m0 80 (Out σ0 S size m0) NoH mal (MalP rt σ0 size m0) g' st') ∨
-      (∃ g', At2 k m0 80 (Out σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g' st'))
-      ⟨m0, Host.addrOf k⟩ := by
-  have hS80 : 80 ≤ S := by omega
-  have hA := entry_at (k := k) hpre hS80
-  obtain ⟨hg8, -, hg4, hg3, -⟩ := ghosts hpre hA.fixed
-  have hreg : (entry.envAt k (g0 m0) m0).regions = frameRs m0 := entry_regions m0
+/-! ## The leaves of a copy
+
+Every copy's walks have `lean_vm_core`'s leaves, at its own directives: each leaf's lemma below
+takes the walk's checks (`decide`) on the leaf's state, at the copy's cuts `fgEntry F ret` and
+`fgMid F regs words`. -/
+
+/-- The capacity's test: RSI at the entry is `0`. -/
+theorem cap_spec (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} (hf : Fixed m0 F g)
+    {env : Env} (hv : env.vars = g) {b : Bool} (h : (cZero (.var 4)).eval env = b) :
+    b = decide (reg m0 .rsi = 0) := by
+  subst hv
+  rw [cZero_spec h, ← (ghosts hpre hf).2.2.1]
+  rfl
+
+/-- **No dangling block**: a size that passed its test is at least `8`, not `0`. -/
+theorem no_dangling (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} (hf : Fixed m0 F g)
+    {env : Env} (hv : env.vars = g) (hz : (cZero nbytes).eval env = true)
+    (hok : cOk.eval env = true) : False := by
+  obtain ⟨-, hn⟩ := size_ok hv hpre hf hok
   have h8n := hpre.2.2.2.2.1
   have ha0 := hpre.2.2.1.1
-  have hb1 : (entry.envAt k (g0 m0) m0).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
-  have hcap : ∀ {b : Bool}, (cZero (.var 4)).eval (entry.envAt k (g0 m0) m0) = b →
-      b = decide (reg m0 .rsi = 0) := fun h => by rw [cZero_spec h]; rw [← hg4]; rfl
-  refine At2.walk hp hA (cuts := [82]) (jt := jumpTable code)
-    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wEntry rfl)
-    ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩ ?_
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
-  · -- the dangling block of size 0
-    intro st' ⟨hm, hc, hpc⟩
-    exfalso
-    have hz := cZero_spec hc.1
-    obtain ⟨-, hn⟩ := size_ok rfl hpre hA.fixed hc.2.2.1
-    have : nbytes.eval (entry.envAt k (g0 m0) m0) = 0#64 := of_decide_eq_true hz.symm
-    rw [this] at hn
-    simp at hn
-    omega
-  · -- capacity 0: `mal`
-    intro st' ⟨hm, hc, hpc⟩
-    obtain ⟨hb, -⟩ := size_ok rfl hpre hA.fixed hc.2.2.2.1
-    have hc0 : reg m0 .rsi = 0 := of_decide_eq_true (hcap hc.2.2.1).symm
-    have hso := hm.sameOutside_within hA.wf (lim := [(0, 0, 80)]) (by decide +kernel)
-    have hinv : rt.Inv σ0 st'.data.dmem := rt.inv_frame σ0 _ _ hpre.2.1.2.1 fun a ha =>
-      hso a fun h => (inLim_ent hpre hS80 hreg (by decide) h).2 (.inl ha)
-    exact .done _ (.inr (.inl ⟨_, hA.next (B := mal) hm hpc (σ := []) (p := 4)
-      (lim := [(0, 0, 80)]) (by decide +kernel) (fresh2_none (by decide))
-      (fun q hq => by cases hq) (fun q hq => by cases hq)
-      (fun a h => .inl (covered_all (ex := []) (l := entry.dirty ++ [(0, 0, 80)]) (fun _ _ => rfl)
-        (by decide +kernel) (h.elim id False.elim)))
-      ⟨hm.df.trans hA.p, hc0, hb, hinv,
-        gotSlots_write hpre hS80 hreg (by decide) hpre.2.1.2.2.2.2.1 hso,
-        holeKept_ent (.refl m0) hso fun a h => inLim_ent hpre hS80 hreg (by decide) h⟩⟩))
-  · -- `posix_memalign`, capacity 0
-    intro st' ⟨hm, hc, hpc⟩
-    exfalso
-    obtain ⟨-, hn⟩ := size_ok rfl hpre hA.fixed hc.2.2.2.1
-    have := cLe_spec hc.1
-    rw [hn] at this
-    have h8 : ((entry.envAt k (g0 m0) m0).vars 8).toNat ≤ nbOf size m0 := hg8.2.2
-    simp at this
-    omega
-  · -- the call of `realloc`
-    intro st1 ⟨hm, hc, hpc⟩
-    obtain ⟨hb, hn⟩ := size_ok rfl hpre hA.fixed hc.2.2.1
-    have hc0 : reg m0 .rsi ≠ 0 := of_decide_eq_false (hcap hc.2.1).symm
-    have hold := old_of_ne (size := size) hc0
-    have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
-      rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
-      show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 0 = _
-      rw [Env.base_eq (env := entry.envAt k (g0 m0) m0) (b := rspOf m0 - BitVec.ofNat 64 80)
-        (n := 88) (by rw [hreg]; rfl)]
-      exact BitVec.add_zero _
-    have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 80)]) (by decide +kernel)
-    have hW1 : ∀ a, InLim (entry.envAt k (g0 m0) m0) [(0, 0, 80)] a → Ent σ0 S size m0 a :=
-      fun a h => inLim_ent hpre hS80 hreg (by decide) h
-    have hinv : rt.Inv σ0 st1.data.dmem := rt.inv_frame σ0 _ _ hpre.2.1.2.1 fun a ha =>
-      hso1 a fun h => (hW1 a h).2 (.inl ha)
-    have hPc := rtpre_callee hpre hS hrsp hk1 hinv
-      (gotSlots_write hpre hS80 hreg (by decide) hpre.2.1.2.2.2.2.1 hso1)
-    have hrdi : reg st1.data .rdi = reg m0 .rdx := (hm.regs .rdi (.var 3) rfl).trans hg3
-    have hrsi : (reg st1.data .rsi).toNat = nbOf size m0 := by
-      show (st1.data.regs.get64 .rsi).toNat = _
-      rw [hm.regs .rsi nbytes rfl]; exact hn
-    have hl := hpre.2.2.2.2.2.1 (reg m0 .rdx, size * (reg m0 .rsi).toNat) (by rw [hold]; simp)
-    have hG : ∀ a, InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a →
-        InRegions (old size m0) a := fun a h =>
-      ⟨_, by rw [hold]; exact List.mem_singleton_self _, by rw [← hrdi]; exact h⟩
-    refine Eventually.mono (At2.call hA hm hpc (hre σ0 (size * (reg m0 .rsi).toNat))
-      ⟨hPc, by rw [hrdi]; exact hl.1, by rw [hrdi]; exact fun i hi => hk1 _ (hl.2.1 i hi),
-        by rw [hrdi]; exact hl.2.2, by rw [hrsi]; omega, hm.df.trans hA.p⟩ rfl (σ := [])
-      (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
-      (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨
-        InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a ∨
-        (st1.data.dmem.get? a).isNone)
-      (by decide +kernel) ?_) fun st2 h => .inr (.inr ⟨_, h⟩)
-    intro st2 ⟨⟨σ1, hcase, hhk⟩, hdf2⟩
-    have hpost : RtPost rt Sr σ0 σ1 (InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat))
-        st1.data st2.data := by
-      rcases hcase with ⟨-, h, -⟩ | ⟨-, h, -⟩
-      · exact rtpost_mono h fun _ h => h.elim
-      · exact h
-    refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
-        (fun a h => .inl (scratch_out hpre hS hrsp h)) (fun a h => .inl (.inr (.inr (hG a h))))
-        (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
-      (fun c hc => by cases hc), fresh2_none (by decide : postR.rs.length ≤ 4),
-      (fun q hq => by cases hq), (fun q hq => by cases hq),
-      fun a h => .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _)
-        (by decide +kernel) (h.elim id False.elim)), ?_⟩
-    · have he := (regions_ent hpre hS80 hreg hr).2 i hi
-      exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
-        (fun h => he.2 (scratch_out hpre hS hrsp h)) fun h => he.2 (.inr (.inr (hG _ h)))
-    · refine post_of_alloc hpre hG hk1 hpost hdf2 hb ((holeKept_ent (.refl m0) hso1 hW1).trans hhk) ?_
-      show (reg st2.data .rax = 0 ∧ _) ∨ _
-      rcases hcase with ⟨h0, -, hlv⟩ | ⟨h0, -, hH, hal, hby, hlv⟩
-      · exact .inl ⟨h0, hlv⟩
-      · rw [hrsi] at hH hal hby hlv
-        refine .inr ⟨h0, hH, hal, ?_, ?_⟩
-        · rw [hrdi, old_bytes hso1 hW1 hc0 (Nat.min_le_left _ _)] at hby
-          exact hby
-        · rw [hlv, hrdi, hold]
-          rfl
-  · -- `posix_memalign`, capacity not 0
-    intro st' ⟨hm, hc, hpc⟩
-    exfalso
-    obtain ⟨-, hn⟩ := size_ok rfl hpre hA.fixed hc.2.2.1
-    have := cLe_spec hc.1
-    rw [hn] at this
-    have h8 : ((entry.envAt k (g0 m0) m0).vars 8).toNat ≤ nbOf size m0 := hg8.2.2
-    simp at this
-    omega
-  · -- the size's overflow: the error
-    intro st' ⟨hm, hc, hpc⟩
-    obtain ⟨h1, h2, hdf', -, hpost, hso, -⟩ := exit_rt hpre hS80 hA hreg hm hpc
-      (lim := [(0, 0, 80), (1, 0, 24)]) (by decide +kernel) (by decide +kernel) hA.p
-      (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
-    have hw := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
-    rw [BitVec.add_zero] at hw
-    refine .done _ (.inl ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h,
-      .inl ⟨hw, rfl, fun hle => ?_, holeKept_ent (.refl m0) hso fun _ h => h⟩⟩)
-    exfalso
-    obtain ⟨-, hg92, -⟩ := ghosts hpre hA.fixed
-    have hok := cOk_of_le (env := entry.envAt k (g0 m0) m0) (by
-      show (g0 m0 9).toNat * (g0 m0 2).toNat + (g0 m0 8).toNat ≤ 2 ^ 63
-      rw [hg92, show g0 m0 8 = reg m0 .r8 from hA.fixed.regs .r8]
-      exact hle)
-    have hf : cOk.eval (entry.envAt k (g0 m0) m0) = false := hc.1
-    exact absurd (hok.symm.trans hf) (by decide)
+  rw [of_decide_eq_true (cZero_spec hz).symm] at hn
+  simp at hn
+  omega
 
-/-- **The call of `malloc`**, capacity `0`. -/
-theorem mal_step (hp : Placed (code.map (relabel ρ)) k) (hmal : MallocSpec rt Sr)
-    (hS : Sr + 80 ≤ S)
-    (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out σ0 S size m0) NoH mal (MalP rt σ0 size m0) g st) :
-    Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 80 (Out σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g' st')
-      st := by
-  have hS80 : 80 ≤ S := by omega
-  have hreg : (mal.envAt k g st.data).regions = frameRs m0 := mid_regions hA
+/-- **No `posix_memalign`**: the alignment is at most a size that passed its test. -/
+theorem no_posix (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} (hf : Fixed m0 F g)
+    {env : Env} (hv : env.vars = g) (hle : cLe.eval env = false) (hok : cOk.eval env = true) :
+    False := by
+  obtain ⟨-, hn⟩ := size_ok hv hpre hf hok
+  have h8 : (env.vars 8).toNat ≤ nbOf size m0 := by rw [hv]; exact (ghosts hpre hf).1.2.2
+  have := cLe_spec hle
+  rw [hn] at this
+  simp at this
+  omega
+
+/-- **The entry's edge to the call of `malloc`**, capacity `0`. -/
+theorem entry_mal {ret i r : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
+    (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S)
+    (hA : At2 k m0 F (Out F σ0 S size m0) NoH (fgEntry F ret) (fun _ d => d.df = false) (g0 F m0)
+      ⟨m0, Host.addrOf k⟩)
+    {S' : SState} {st' : MachineState}
+    (hm : Match ((fgEntry F ret).envAt k (g0 F m0) m0) S' st'.data)
+    (hpc : st'.pc = Host.addrOf (k + i))
+    (hcap : (cZero (.var 4)).eval ((fgEntry F ret).envAt k (g0 F m0) m0) = true)
+    (hok : cOk.eval ((fgEntry F ret).envAt k (g0 F m0) m0) = true)
+    (hwl : writesWithin S' [(0, 0, F)] = true)
+    (hedge : edgeOk2 [] (fgEntry F ret) (fgMid F regs words i r []) 4 S' [(0, 0, F)] = true)
+    (hcov : ((fgEntry F ret).dirty ++ [(0, 0, F)]).all
+      (covered [] [] (fgEntry F ret) (fgMid F regs words i r [])) = true) :
+    At2 k m0 F (Out F σ0 S size m0) NoH (fgMid F regs words i r []) (MalP rt σ0 size m0)
+      (gOf [] ((fgEntry F ret).envAt k (g0 F m0) m0)) st' := by
+  have hreg : ((fgEntry F ret).envAt k (g0 F m0) m0).regions = frameRs F m0 :=
+    entry_regions F ret m0
+  have hq : [(0, 0, F)].all (okq F) = true := by simp [okq]
+  obtain ⟨hb, -⟩ := size_ok rfl hpre hA.fixed hok
+  have hc0 : reg m0 .rsi = 0 := of_decide_eq_true (cap_spec hpre hA.fixed rfl hcap).symm
+  have hso := hm.sameOutside_within hA.wf hwl
+  have hinv : rt.Inv σ0 st'.data.dmem := rt.inv_frame σ0 _ _ hpre.2.1.2.1 fun a ha =>
+    hso a fun h => (inLim_ent hpre hS hreg hq h).2 (.inl ha)
+  exact hA.next (B := fgMid F regs words i r []) hm hpc (σ := []) (p := 4) (lim := [(0, 0, F)])
+    hedge (fresh2_none (Nat.le_refl 4)) (fun q hq => by cases hq) (fun q hq => by cases hq)
+    (fun a h => .inl (covered_all (ex := []) (l := (fgEntry F ret).dirty ++ [(0, 0, F)])
+      (fun _ _ => rfl) hcov (h.elim id False.elim)))
+    ⟨hm.df.trans hA.p, hc0, hb, hinv, gotSlots_write hpre hS hreg hq hpre.2.1.2.2.2.2.1 hso,
+      holeKept_ent (.refl m0) hso fun a h => inLim_ent hpre hS hreg hq h⟩
+
+/-- **The entry's call of `realloc`**, capacity not `0`: the old block regrown, at `postR`. -/
+theorem entry_realloc {ret : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
+    (hre : ReallocSpec rt Sr) (hS : Sr + F ≤ S) (hpre : FgPreAl rt S size σ0 m0)
+    (hA : At2 k m0 F (Out F σ0 S size m0) NoH (fgEntry F ret) (fun _ d => d.df = false) (g0 F m0)
+      ⟨m0, Host.addrOf k⟩)
+    {S' : SState} {st1 : MachineState}
+    (hm : Match ((fgEntry F ret).envAt k (g0 F m0) m0) S' st1.data)
+    (hpc : Stop.Ok ((fgEntry F ret).envAt k (g0 F m0) m0) k st1 (.call "realloc" ret))
+    (hcap : (cZero (.var 4)).eval ((fgEntry F ret).envAt k (g0 F m0) m0) = false)
+    (hok : cOk.eval ((fgEntry F ret).envAt k (g0 F m0) m0) = true)
+    (hrsp : S'.reg .rsp = some (.ptr 0 0)) (hrdi : S'.reg .rdi = some (.var 3))
+    (hrsi : S'.reg .rsi = some nbytes) (hwl : writesWithin S' [(0, 0, F)] = true)
+    (hcall : callOk2 [] [(.rax, 20)] [] (fgEntry F ret) (fgMid F regs words ret 0 [(.rax, .var 20)])
+      4 S' [(0, 0, F)] [] [] = true)
+    (hcov : ((fgEntry F ret).dirty ++ [(0, 0, F)] ++ []).all (covered [] (exOf [(.rax, 20)] [])
+      (fgEntry F ret) (fgMid F regs words ret 0 [(.rax, .var 20)])) = true) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 F (Out F σ0 S size m0) NoH
+      (fgMid F regs words ret 0 [(.rax, .var 20)]) (PostP rt σ0 S size m0) g' st2) st1 := by
+  have hSF : F ≤ S := by omega
+  have hreg : ((fgEntry F ret).envAt k (g0 F m0) m0).regions = frameRs F m0 :=
+    entry_regions F ret m0
+  have hq : [(0, 0, F)].all (okq F) = true := by simp [okq]
+  obtain ⟨hb, hn⟩ := size_ok rfl hpre hA.fixed hok
+  have hc0 : reg m0 .rsi ≠ 0 := of_decide_eq_false (cap_spec hpre hA.fixed rfl hcap).symm
+  have hold := old_of_ne (size := size) hc0
+  have hrsp1 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 F := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) hrsp]
+    show ((fgEntry F ret).envAt k (g0 F m0) m0).base 0 + BitVec.ofInt 64 0 = _
+    rw [Env.base_eq (env := (fgEntry F ret).envAt k (g0 F m0) m0)
+      (b := rspOf m0 - BitVec.ofNat 64 F) (n := F + 8) (by rw [hreg]; rfl)]
+    exact BitVec.add_zero _
+  have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hso1 := hm.sameOutside_within hA.wf hwl
+  have hW1 : ∀ a, InLim ((fgEntry F ret).envAt k (g0 F m0) m0) [(0, 0, F)] a →
+      Ent F σ0 S size m0 a := fun a h => inLim_ent hpre hSF hreg hq h
+  have hinv : rt.Inv σ0 st1.data.dmem := rt.inv_frame σ0 _ _ hpre.2.1.2.1 fun a ha =>
+    hso1 a fun h => (hW1 a h).2 (.inl ha)
+  have hPc := rtpre_callee hpre hS hrsp1 hk1 hinv
+    (gotSlots_write hpre hSF hreg hq hpre.2.1.2.2.2.2.1 hso1)
+  have hrdi1 : reg st1.data .rdi = reg m0 .rdx :=
+    (hm.regs .rdi (.var 3) hrdi).trans (ghosts hpre hA.fixed).2.2.2.1
+  have hrsi1 : (reg st1.data .rsi).toNat = nbOf size m0 := by
+    show (st1.data.regs.get64 .rsi).toNat = _
+    rw [hm.regs .rsi nbytes hrsi]; exact hn
+  have hl := hpre.2.2.2.2.2.1 (reg m0 .rdx, size * (reg m0 .rsi).toNat) (by rw [hold]; simp)
+  have hG : ∀ a, InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a →
+      InRegions (old size m0) a := fun a h =>
+    ⟨_, by rw [hold]; exact List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩
+  refine Eventually.mono (At2.call hA hm hpc (hre σ0 (size * (reg m0 .rsi).toNat))
+    ⟨hPc, by rw [hrdi1]; exact hl.1, by rw [hrdi1]; exact fun i hi => hk1 _ (hl.2.1 i hi),
+      by rw [hrdi1]; exact hl.2.2, by rw [hrsi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega,
+      hm.df.trans hA.p⟩ rfl (σ := [])
+    (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, F)]) (clim := []) (cp := [])
+    (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨
+      InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a ∨
+      (st1.data.dmem.get? a).isNone)
+    hcall ?_) fun st2 h => ⟨_, h⟩
+  intro st2 ⟨⟨σ1, hcase, hhk⟩, hdf2⟩
+  have hpost : RtPost rt Sr σ0 σ1 (InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat))
+      st1.data st2.data := by
+    rcases hcase with ⟨-, h, -⟩ | ⟨-, h, -⟩
+    · exact rtpost_mono h fun _ h => h.elim
+    · exact h
+  refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
+      (fun a h => .inl (scratch_out hpre hS hrsp1 h)) (fun a h => .inl (.inr (.inr (hG a h))))
+      (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
+    (fun c hc => by cases hc), fresh2_none (Nat.le_refl 4),
+    (fun q hq => by cases hq), (fun q hq => by cases hq),
+    fun a h => .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _) hcov
+      (h.elim id False.elim)), ?_⟩
+  · have he := (regions_ent hpre hSF hreg hr).2 i hi
+    exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
+      (fun h => he.2 (scratch_out hpre hS hrsp1 h)) fun h => he.2 (.inr (.inr (hG _ h)))
+  · refine post_of_alloc hpre hG hk1 hpost hdf2 hb ((holeKept_ent (.refl m0) hso1 hW1).trans hhk) ?_
+    show (reg st2.data .rax = 0 ∧ _) ∨ _
+    rcases hcase with ⟨h0, -, hlv⟩ | ⟨h0, -, hH, hal, hby, hlv⟩
+    · exact .inl ⟨h0, hlv⟩
+    · rw [hrsi1] at hH hal hby hlv
+      refine .inr ⟨h0, hH, hal, ?_, ?_⟩
+      · rw [hrdi1, old_bytes hso1 hW1 hc0 (Nat.min_le_left _ _)] at hby
+        exact hby
+      · rw [hlv, hrdi1, hold]
+        rfl
+
+/-- **The call of `malloc`**, capacity `0`: a new block, at `postM`. -/
+theorem mal_call {i r : Nat} {regs : List (Reg64 × Sym)} {words : List Write}
+    (hmal : MallocSpec rt Sr) (hS : Sr + F ≤ S) (hpre : FgPreAl rt S size σ0 m0)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 F (Out F σ0 S size m0) NoH (fgMid F regs words i r []) (MalP rt σ0 size m0) g st)
+    {S' : SState} {st1 : MachineState}
+    (hm : Match ((fgMid F regs words i r []).envAt k g st.data) S' st1.data)
+    (hpc : Stop.Ok ((fgMid F regs words i r []).envAt k g st.data) k st1 (.call "malloc" r))
+    (hrsp : S'.reg .rsp = some (.ptr 0 0)) (hrdi : S'.reg .rdi = some nbytes)
+    (hwl : writesWithin S' [(0, 0, F)] = true)
+    (hcall : callOk2 [] [(.rax, 20)] [] (fgMid F regs words i r [])
+      (fgMid F regs words r 0 [(.rax, .var 20)]) 4 S' [(0, 0, F)] [] [] = true)
+    (hcov : ((fgMid F regs words i r []).dirty ++ [(0, 0, F)] ++ []).all
+      (covered [] (exOf [(.rax, 20)] []) (fgMid F regs words i r [])
+        (fgMid F regs words r 0 [(.rax, .var 20)])) = true) :
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 F (Out F σ0 S size m0) NoH
+      (fgMid F regs words r 0 [(.rax, .var 20)]) (PostP rt σ0 S size m0) g' st2) st1 := by
+  have hSF : F ≤ S := by omega
+  have hreg : ((fgMid F regs words i r []).envAt k g st.data).regions = frameRs F m0 :=
+    mid_regions hA
+  have hq : [(0, 0, F)].all (okq F) = true := by simp [okq]
   obtain ⟨hdf, hc0, hb, hinv0, hgs0, hh0⟩ := hA.p
   have hold := old_of_eq (size := size) hc0
-  refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
-    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wMal rfl) ⟨rfl, trivial⟩ ?_
-  refine ⟨?_, trivial⟩
-  intro st1 ⟨hm, hc, hpc⟩
-  have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
-    rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
-    show (mal.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
-    rw [Env.base_eq (env := mal.envAt k g st.data) (b := rspOf m0 - BitVec.ofNat 64 80)
-      (n := 88) (by rw [hreg]; rfl)]
+  have hrsp1 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 F := by
+    rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) hrsp]
+    show ((fgMid F regs words i r []).envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
+    rw [Env.base_eq (env := (fgMid F regs words i r []).envAt k g st.data)
+      (b := rspOf m0 - BitVec.ofNat 64 F) (n := F + 8) (by rw [hreg]; rfl)]
     exact BitVec.add_zero _
   have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 80)]) (by decide +kernel)
+  have hso1 := hm.sameOutside_within hA.wf hwl
   have hinv : rt.Inv σ0 st1.data.dmem := rt.inv_frame σ0 _ _ hinv0 fun a ha =>
-    hso1 a fun h => (inLim_ent hpre hS80 hreg (by decide) h).2 (.inl ha)
-  have hPc := rtpre_callee hpre hS hrsp hk1 hinv (gotSlots_write hpre hS80 hreg (by decide) hgs0 hso1)
-  have hrdi : (reg st1.data .rdi).toNat = nbOf size m0 := by
+    hso1 a fun h => (inLim_ent hpre hSF hreg hq h).2 (.inl ha)
+  have hPc := rtpre_callee hpre hS hrsp1 hk1 hinv (gotSlots_write hpre hSF hreg hq hgs0 hso1)
+  have hrdi1 : (reg st1.data .rdi).toNat = nbOf size m0 := by
     show (st1.data.regs.get64 .rdi).toNat = _
-    rw [hm.regs .rdi nbytes rfl]
+    rw [hm.regs .rdi nbytes hrdi]
     exact nbytes_toNat rfl hpre hA.fixed hb
   refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by
-      rw [hrdi]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega, hm.df.trans hdf⟩ rfl (σ := [])
-    (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
+      rw [hrdi1]; have := hpre.2.2.2.2.1; have := hpre.2.2.1.1; omega, hm.df.trans hdf⟩ rfl (σ := [])
+    (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, F)]) (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
-    (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
+    hcall ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   have hpost := hal.1
   have hh2 : HoleKept m0 st2.data :=
-    ((holeKept_ent hh0 hso1 fun a h => inLim_ent hpre hS80 hreg (by decide) h).trans hal.2.2)
+    (holeKept_ent hh0 hso1 fun a h => inLim_ent hpre hSF hreg hq h).trans hal.2.2
   refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
-      (fun a h => .inl (scratch_out hpre hS hrsp h)) (fun a h => h.elim)
+      (fun a h => .inl (scratch_out hpre hS hrsp1 h)) (fun a h => h.elim)
       (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi))
       (fun r b n hr i hi h => ?_),
-    (fun c hc => by cases hc), fresh2_none (by decide : postM.rs.length ≤ 4),
+    (fun c hc => by cases hc), fresh2_none (Nat.le_refl 4),
     (fun q hq => by cases hq), (fun q hq => by cases hq),
-    fun a h => .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _)
-      (by decide +kernel) (h.elim id False.elim)), ?_⟩
-  · have he := (regions_ent hpre hS80 hreg hr).2 i hi
+    fun a h => .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _) hcov
+      (h.elim id False.elim)), ?_⟩
+  · have he := (regions_ent hpre hSF hreg hr).2 i hi
     exact h.elim (fun h => he.2 (.inl h)) fun h => h.elim
-      (fun h => he.2 (scratch_out hpre hS hrsp h)) fun h => h.elim
+      (fun h => he.2 (scratch_out hpre hS hrsp1 h)) fun h => h.elim
   · refine post_of_alloc hpre (G := fun _ => False) (fun _ h => h.elim) hk1 hpost hdf2 hb hh2 ?_
     show (reg st2.data .rax = 0 ∧ _) ∨ _
     rcases hal.2.1 with ⟨h0, hlv⟩ | ⟨h0, hH, hal', hlv⟩
     · exact .inl ⟨h0, hlv⟩
-    · rw [hrdi] at hH hal' hlv
+    · rw [hrdi1] at hH hal' hlv
       refine .inr ⟨h0, hH, hal', fun i hi => ?_, ?_⟩
       · simp [hdr, hc0, NativeRustcX64.bytesOf] at hi
       · rw [hlv, hold]
         rfl
 
+/-- **The entry's error**: a size that overflows writes `1` at `out` and returns. -/
+theorem entry_err {ret : Nat} (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S)
+    (hA : At2 k m0 F (Out F σ0 S size m0) NoH (fgEntry F ret) (fun _ d => d.df = false) (g0 F m0)
+      ⟨m0, Host.addrOf k⟩)
+    {S' : SState} {st' : MachineState}
+    (hm : Match ((fgEntry F ret).envAt k (g0 F m0) m0) S' st'.data)
+    (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval ((fgEntry F ret).envAt k (g0 F m0) m0)))
+    (hc : cOk.eval ((fgEntry F ret).envAt k (g0 F m0) m0) = false)
+    (hok : exitOk F (fgEntry F ret).toCut S' (.var 16) [(0, 0, F), (1, 0, 24)] = true)
+    (hL : ((fgEntry F ret).dirty ++ [(0, 0, F), (1, 0, 24)]).all
+      (fun q => (q.1 == 0 && decide (q.2.2 ≤ F)) || (q.1 == 1 && decide (q.2.2 ≤ 24))) = true)
+    (hw : ∀ t < 8, findWrite 1 (0 + t) S'.mem = some (.lit 1, t)) :
+    Done rt S size σ0 m0 st' := by
+  have hreg : ((fgEntry F ret).envAt k (g0 F m0) m0).regions = frameRs F m0 :=
+    entry_regions F ret m0
+  have hb1 : ((fgEntry F ret).envAt k (g0 F m0) m0).regions[1]? = some (reg m0 .rdi, 24) := by
+    rw [hreg]; rfl
+  obtain ⟨h1, h2, hdf', -, hpost, hso, -⟩ := exit_rt hpre hS hA hreg hm hpc hok hL hA.p
+    (σ1 := σ0) ⟨hpre.2.1.2.1, hpre.2.1.2.2.1, hpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
+  have hw1 := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) hw
+  rw [BitVec.add_zero] at hw1
+  refine ⟨h1, h2, hdf', σ0, hpost, fun a h => .inl h,
+    .inl ⟨hw1, rfl, fun hle => ?_, holeKept_ent (.refl m0) hso fun _ h => h⟩⟩
+  exfalso
+  obtain ⟨-, hg92, -⟩ := ghosts hpre hA.fixed
+  have hok' := cOk_of_le (env := (fgEntry F ret).envAt k (g0 F m0) m0) (by
+    show (g0 F m0 9).toNat * (g0 F m0 2).toNat + (g0 F m0 8).toNat ≤ 2 ^ 63
+    rw [hg92, show g0 F m0 8 = reg m0 .r8 from hA.fixed.regs .r8]
+    exact hle)
+  exact absurd (hok'.symm.trans hc) (by decide)
+
 /-- **After the allocator, the return**: the error `1` when it failed, else `0` and the block. -/
-theorem post_done (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {i : Nat} {g : Nat → BitVec 64}
+theorem post_done (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {regs : List (Reg64 × Sym)}
+    {words : List Write} {i : Nat} {g : Nat → BitVec 64}
     {st st' : MachineState} {S' : SState} {lim : List (Nat × Nat × Nat)}
-    (hA : At2 k m0 80 (Out σ0 S size m0) NoH (mid i 0 [(.rax, .var 20)]) (PostP rt σ0 S size m0) g
-      st)
-    (hm : Match ((mid i 0 [(.rax, .var 20)]).envAt k g st.data) S' st'.data)
-    (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval ((mid i 0 [(.rax, .var 20)]).envAt k g st.data)))
-    (hok : exitOk 80 (mid i 0 [(.rax, .var 20)]).toCut S' (.var 16) lim = true)
-    (hL : ((mid i 0 [(.rax, .var 20)]).dirty ++ lim).all
-      (fun q => (q.1 == 0 && decide (q.2.2 ≤ 80)) || (q.1 == 1 && decide (q.2.2 ≤ 24))) = true)
+    (hA : At2 k m0 F (Out F σ0 S size m0) NoH (fgMid F regs words i 0 [(.rax, .var 20)])
+      (PostP rt σ0 S size m0) g st)
+    (hm : Match ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data) S' st'.data)
+    (hpc : st'.pc =
+      Int64.ofBitVec ((Sym.var 16).eval ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data)))
+    (hok : exitOk F (fgMid F regs words i 0 [(.rax, .var 20)]).toCut S' (.var 16) lim = true)
+    (hL : ((fgMid F regs words i 0 [(.rax, .var 20)]).dirty ++ lim).all
+      (fun q => (q.1 == 0 && decide (q.2.2 ≤ F)) || (q.1 == 1 && decide (q.2.2 ≤ 24))) = true)
     (hw : (word st'.data.dmem (reg m0 .rdi) = 1#64 ∧ g 20 = 0 ∧
         word st'.data.dmem (reg m0 .rdi + 8#64) = g 8) ∨
       (word st'.data.dmem (reg m0 .rdi) = 0#64 ∧ g 20 ≠ 0 ∧
@@ -1223,7 +1297,7 @@ theorem post_done (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {i : Nat} {g
   rcases hcase with ⟨h0, -⟩ | ⟨-, hal, hH, hby, hl⟩
   · exact absurd h0 hq
   rw [hw8]
-  have hbyte : ∀ j < nbOf size m0, ¬Ent σ0 S size m0 (g 20 + BitVec.ofNat 64 j) := fun j hj he =>
+  have hbyte : ∀ j < nbOf size m0, ¬Ent F σ0 S size m0 (g 20 + BitVec.ofNat 64 j) := fun j hj he =>
     not_ent (hH.2.2 j hj).1 he
   refine .inr ⟨hw0, hb, hq, hal, ⟨fun j hj => hk _ (hH.1 j hj), hH.2.1, hH.2.2⟩,
     fun j hj => ?_, hl, hh'⟩
@@ -1234,67 +1308,124 @@ theorem post_done (hpre : FgPreAl rt S size σ0 m0) (hS : 80 ≤ S) {i : Nat} {g
   rw [hso _ (hbyte j hj')]
   exact hby j hj
 
+/-- **After the allocator, its success**: `0` and the block at `out`. -/
+theorem post_ok (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {regs : List (Reg64 × Sym)}
+    {words : List Write} {i : Nat} {g : Nat → BitVec 64} {st st' : MachineState} {S' : SState}
+    (hA : At2 k m0 F (Out F σ0 S size m0) NoH (fgMid F regs words i 0 [(.rax, .var 20)])
+      (PostP rt σ0 S size m0) g st)
+    (hm : Match ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data) S' st'.data)
+    (hpc : st'.pc =
+      Int64.ofBitVec ((Sym.var 16).eval ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data)))
+    (hz : (SBool.not (cZero (.var 20))).eval
+      ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data) = true)
+    (hok : exitOk F (fgMid F regs words i 0 [(.rax, .var 20)]).toCut S' (.var 16) [(1, 0, 24)] = true)
+    (hw0 : ∀ t < 8, findWrite 1 (0 + t) S'.mem = some (.lit 0, t))
+    (hw8 : ∀ t < 8, findWrite 1 (8 + t) S'.mem = some (.var 20, t)) :
+    Done rt S size σ0 m0 st' := by
+  have hreg : ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data).regions = frameRs F m0 :=
+    mid_regions hA
+  have hb1 : ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data).regions[1]? =
+      some (reg m0 .rdi, 24) := by rw [hreg]; rfl
+  simp only [SBool.eval, Bool.not_eq_true'] at hz
+  have h20 : g 20 ≠ 0 := of_decide_eq_false (cZero_spec hz).symm
+  have h0 := word_at hm (r := 1) (off := 0) (v := .lit 0) hb1 (by decide) hw0
+  have h8 := word_at hm (r := 1) (off := 8) (v := .var 20) hb1 (by decide) hw8
+  rw [BitVec.add_zero] at h0
+  exact post_done hpre hS hA hm hpc hok (by simp [fgMid]) (.inr ⟨h0, h20, h8⟩)
+
+/-- **After the allocator, its failure**: the error `1` at `out`. -/
+theorem post_err (hpre : FgPreAl rt S size σ0 m0) (hS : F ≤ S) {regs : List (Reg64 × Sym)}
+    {words : List Write} {i : Nat} {g : Nat → BitVec 64} {st st' : MachineState} {S' : SState}
+    (hA : At2 k m0 F (Out F σ0 S size m0) NoH (fgMid F regs words i 0 [(.rax, .var 20)])
+      (PostP rt σ0 S size m0) g st)
+    (hm : Match ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data) S' st'.data)
+    (hpc : st'.pc =
+      Int64.ofBitVec ((Sym.var 16).eval ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data)))
+    (hz : (SBool.not (cZero (.var 20))).eval
+      ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data) = false)
+    (hok : exitOk F (fgMid F regs words i 0 [(.rax, .var 20)]).toCut S' (.var 16) [(1, 0, 24)] = true)
+    (hw0 : ∀ t < 8, findWrite 1 (0 + t) S'.mem = some (.lit 1, t))
+    (hw8 : ∀ t < 8, findWrite 1 (8 + t) S'.mem = some (.var 8, t)) :
+    Done rt S size σ0 m0 st' := by
+  have hreg : ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data).regions = frameRs F m0 :=
+    mid_regions hA
+  have hb1 : ((fgMid F regs words i 0 [(.rax, .var 20)]).envAt k g st.data).regions[1]? =
+      some (reg m0 .rdi, 24) := by rw [hreg]; rfl
+  simp only [SBool.eval, Bool.not_eq_false'] at hz
+  have h0 := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) hw0
+  have h8 := word_at hm (r := 1) (off := 8) (v := .var 8) hb1 (by decide) hw8
+  rw [BitVec.add_zero] at h0
+  exact post_done hpre hS hA hm hpc hok (by simp [fgMid])
+    (.inl ⟨h0, of_decide_eq_true (cZero_spec hz).symm, h8⟩)
+
+/-! ## `lean_vm_core`'s steps -/
+
+/-- **The entry's walk**: an overflowing size returns the error; capacity `0` goes to `mal`; else
+the call of `realloc`. The `posix_memalign` paths and the dangling block need a size below `8`. -/
+theorem entry_step (hp : Placed (code.map (relabel ρ)) k) (hre : ReallocSpec rt Sr)
+    (hS : Sr + 80 ≤ S) (hpre : FgPreAl rt S size σ0 m0) :
+    Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
+      (∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH mal (MalP rt σ0 size m0) g' st') ∨
+      (∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g' st'))
+      ⟨m0, Host.addrOf k⟩ := by
+  have hS80 : 80 ≤ S := by omega
+  have hA := entry_at (k := k) hpre hS80 72
+  refine At2.walk hp hA (cuts := [82]) (jt := jumpTable code)
+    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wEntry rfl)
+    ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial⟩ ?_
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  · intro _ ⟨_, hc, _⟩
+    exact (no_dangling hpre hA.fixed rfl hc.1 hc.2.2.1).elim
+  · intro st' ⟨hm, hc, hpc⟩
+    exact .done _ (.inr (.inl ⟨_, entry_mal (regs := midRegs) (words := frameWords) hpre hS80 hA hm
+      hpc hc.2.2.1 hc.2.2.2.1 (by decide +kernel) (by decide +kernel) (by decide +kernel)⟩))
+  · intro _ ⟨_, hc, _⟩
+    exact (no_posix hpre hA.fixed rfl hc.1 hc.2.2.2.1).elim
+  · intro st1 ⟨hm, hc, hpc⟩
+    exact (entry_realloc (regs := midRegs) (words := frameWords) hre hS hpre hA hm hpc hc.2.1
+      hc.2.2.1 rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel)).mono
+      fun _ h => .inr (.inr h)
+  · intro _ ⟨_, hc, _⟩
+    exact (no_posix hpre hA.fixed rfl hc.1 hc.2.2.1).elim
+  · intro _ ⟨hm, hc, hpc⟩
+    exact .done _ (.inl (entry_err hpre hS80 hA hm hpc hc.1 (by decide +kernel) (by decide +kernel)
+      (by decide +kernel)))
+
+/-- **The call of `malloc`**, capacity `0`. -/
+theorem mal_step (hp : Placed (code.map (relabel ρ)) k) (hmal : MallocSpec rt Sr)
+    (hS : Sr + 80 ≤ S) (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH mal (MalP rt σ0 size m0) g st) :
+    Eventually (step1 Host.exe)
+      (fun st' => ∃ g', At2 k m0 80 (Out 80 σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g' st')
+      st := by
+  refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
+    (run_relabel (jtDirect_jumpTable code noJmpVal_code) wMal rfl) ⟨rfl, trivial⟩ ?_
+  refine ⟨fun st1 ⟨hm, _, hpc⟩ => mal_call hmal hS hpre hA hm hpc rfl rfl (by decide +kernel)
+    (by decide +kernel) (by decide +kernel), trivial⟩
+
 /-- **After `realloc`.** -/
 theorem postR_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
-    (hpre : FgPreAl rt S size σ0 m0)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g st) :
+    (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
-  have hreg : (postR.envAt k g st.data).regions = frameRs m0 := mid_regions hA
-  have hb1 : (postR.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
     (run_relabel (jtDirect_jumpTable code noJmpVal_code) wPostR rfl) ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨?_, ?_, trivial⟩
-  · intro st' ⟨hm, hc, hpc⟩
-    have hz : (SBool.not (cZero (.var 20))).eval (mid _ 0 [(.rax, .var 20)] |>.envAt k g st.data) =
-        true := hc.1
-    simp only [SBool.eval, Bool.not_eq_true'] at hz
-    have h20 : g 20 ≠ 0 := of_decide_eq_false (cZero_spec hz).symm
-    have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 0) hb1 (by decide) (by decide +kernel)
-    have hw8 := word_at hm (r := 1) (off := 8) (v := .var 20) hb1 (by decide) (by decide +kernel)
-    rw [BitVec.add_zero] at hw0
-    exact .done _ (post_done hpre hS hA hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
-      (by decide +kernel) (.inr ⟨hw0, h20, hw8⟩))
-  · intro st' ⟨hm, hc, hpc⟩
-    have hz : (SBool.not (cZero (.var 20))).eval (mid _ 0 [(.rax, .var 20)] |>.envAt k g st.data) =
-        false := hc.1
-    simp only [SBool.eval, Bool.not_eq_false'] at hz
-    have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
-    have hw8 := word_at hm (r := 1) (off := 8) (v := .var 8) hb1 (by decide) (by decide +kernel)
-    rw [BitVec.add_zero] at hw0
-    exact .done _ (post_done hpre hS hA hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
-      (by decide +kernel) (.inl ⟨hw0, of_decide_eq_true (cZero_spec hz).symm, hw8⟩))
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (post_ok hpre hS hA hm hpc hc.1 (by decide +kernel)
+      (by decide +kernel) (by decide +kernel)),
+    fun st' ⟨hm, hc, hpc⟩ => .done _ (post_err hpre hS hA hm hpc hc.1 (by decide +kernel)
+      (by decide +kernel) (by decide +kernel)), trivial⟩
 
 /-- **After `malloc`.** -/
 theorem postM_step (hp : Placed (code.map (relabel ρ)) k) (hS : 80 ≤ S)
-    (hpre : FgPreAl rt S size σ0 m0)
-    {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g st) :
+    (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 80 (Out 80 σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
-  have hreg : (postM.envAt k g st.data).regions = frameRs m0 := mid_regions hA
-  have hb1 : (postM.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code)
     (run_relabel (jtDirect_jumpTable code noJmpVal_code) wPostM rfl) ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨?_, ?_, trivial⟩
-  · intro st' ⟨hm, hc, hpc⟩
-    have hz : (SBool.not (cZero (.var 20))).eval (mid _ 0 [(.rax, .var 20)] |>.envAt k g st.data) =
-        true := hc.1
-    simp only [SBool.eval, Bool.not_eq_true'] at hz
-    have h20 : g 20 ≠ 0 := of_decide_eq_false (cZero_spec hz).symm
-    have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 0) hb1 (by decide) (by decide +kernel)
-    have hw8 := word_at hm (r := 1) (off := 8) (v := .var 20) hb1 (by decide) (by decide +kernel)
-    rw [BitVec.add_zero] at hw0
-    exact .done _ (post_done hpre hS hA hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
-      (by decide +kernel) (.inr ⟨hw0, h20, hw8⟩))
-  · intro st' ⟨hm, hc, hpc⟩
-    have hz : (SBool.not (cZero (.var 20))).eval (mid _ 0 [(.rax, .var 20)] |>.envAt k g st.data) =
-        false := hc.1
-    simp only [SBool.eval, Bool.not_eq_false'] at hz
-    have hw0 := word_at hm (r := 1) (off := 0) (v := .lit 1) hb1 (by decide) (by decide +kernel)
-    have hw8 := word_at hm (r := 1) (off := 8) (v := .var 8) hb1 (by decide) (by decide +kernel)
-    rw [BitVec.add_zero] at hw0
-    exact .done _ (post_done hpre hS hA hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
-      (by decide +kernel) (.inl ⟨hw0, of_decide_eq_true (cZero_spec hz).symm, hw8⟩))
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (post_ok hpre hS hA hm hpc hc.1 (by decide +kernel)
+      (by decide +kernel) (by decide +kernel)),
+    fun st' ⟨hm, hc, hpc⟩ => .done _ (post_err hpre hS hA hm hpc hc.1 (by decide +kernel)
+      (by decide +kernel) (by decide +kernel)), trivial⟩
 
 end
 

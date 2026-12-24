@@ -3,6 +3,7 @@ module
 public import Elf.X64.Frame
 public import Elf.X64.Got
 public import Elf.X64.Sym.Run
+public import Elf.X64.Sym.Walk
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import ProverAsm.Runtime.Bytes
@@ -27,6 +28,7 @@ state that the caller's own blocks reach. These lemmas carry the caller's facts 
 - `GotApart.mono`, `RtPre.gotApart_live`, `GotOffStack.gotApart`: no byte of the runtime's GOT slots in a part of a
   region apart from them, of a live heap block, or of the call's stack and return address.
 - `BytesAt.of_same`, `bytesOf_congr`: bytes read where memory is the same.
+- `walk_df`: a walk's leaves, the direction flag kept (`DfKept`).
 -/
 
 namespace ProverX64V3Clmul.Runtime
@@ -242,3 +244,25 @@ theorem inRange_add {a : BitVec 64} {n i : Nat} (hn : n < 2 ^ 64) (hi : i < n) :
 end
 
 end ProverX64V3Clmul.Runtime
+
+namespace ProverX64V3Clmul
+
+open NativeRustcX64 NativeRustcX64.Sym
+
+public section
+
+/-- **A walk's leaves**, with the direction flag kept. -/
+theorem walk_df [Host] {k : Nat} {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat}
+    (hp : Placed code k) (hdk : DfKept) {i : Nat} {S : SState} {lv : List Leaf}
+    (hw : run code jt cuts i S = some lv) {env : Env} (hwf : env.WFRo)
+    (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
+    (hm : Match env S st.data) :
+    Eventually (step1 Host.exe)
+      (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ st'.data.df = st.data.df) st :=
+  ((walk_cases hp hw hwf hret hpc hm (R := fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st')
+    fun lf hlf _ h ↦ .done _ ⟨lf, hlf, h⟩).dfKept hdk).mono fun _ ⟨⟨lf, hlf, h⟩, hdf⟩ ↦
+      ⟨lf, hlf, h, hdf⟩
+
+end
+
+end ProverX64V3Clmul

@@ -39,10 +39,10 @@ the `finish_grow` it calls:
   their sizes multiples of `4` (`FinishGrow.AlignOk`);
 - `leanvm_prover_pin`'s, `lean_vm_core`'s with its labels renamed (`pin_copy`, `fg_spec_pin`), for
   `Vec<F192>`;
-- `pcs`'s and `primitives`'s, for `F64` and `F192`: not ingested yet (`callees.txt`, "unproved
-  alloc copy"), so their `FgSpec` is the theorem's hypothesis;
+- `pcs`'s and `primitives`'s, for `F64` and `F192`: their `FgSpec` is the theorem's hypothesis;
+  `primitives`' is proved in `FinishGrowPrim.lean` (`FinishGrowPrim.fg_spec`, `growOne_spec`);
 - `keccak_gkr`'s, for `[F192; 4]`: a `finish_grow` monomorphised for the alignment `8`, taking the
-  size in R8 (`FgPreK`, `FgSpecK`), not ingested yet either.
+  size in R8 (`FgPreK`, `FgSpecK`), not ingested yet.
 -/
 
 namespace ProverAsm.Runtime.X64.GrowOneCopies
