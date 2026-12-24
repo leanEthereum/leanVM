@@ -26,6 +26,11 @@ theorem Pre.entry_frame_mapped (h : Pre c) {q : BitVec 64} (hq : scratchRet c.m0
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
   exact h.stackOk.2.2 i hi
 
+/-- **The frame's bytes are off the sink's bytes `J`** (`TransformPre`): the jobs' environments and captures there,
+`a8`'s two words among them (`DeepInPlaceSpec`'s `(a8, 16)`), are none of the sink's. -/
+theorem Pre.frame_off_J (h : Pre c) {q : BitVec 64} (hq : scratchRet c.m0 c.S q) : ¬ c.J q :=
+  h.pre.2.2.2.2.2.1 q hq
+
 /-- **The sink's call slot is mapped at the entry** (`VtableSlotAt`). -/
 theorem Pre.entry_slot_mapped (h : Pre c) {q : BitVec 64}
     (hq : InRange (c.a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 q) : (c.m0.dmem.get? q).isSome := by
