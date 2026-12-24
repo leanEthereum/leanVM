@@ -239,7 +239,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     (lim := [(0, 0, 104), (8, 0, 8)]) (clim := [(8, 8, 24)]) (cp := [])
     (Rc := fun a ↦ σ1.own a ∨ scratch st1.data x.S a ∨ InRange (lineBlock l).1 (lineBlock l).2 a ∨
       (st1.data.dmem.get? a).isNone) hok ?_) fun st2 h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
-  rintro st2 ⟨σ', h', hpost, hraw, hroom, -, hal', hbl', -, hlive, hmv, hno, -, hdf2⟩
+  rintro st2 ⟨σ', h', hpost, hraw, hroom, -, hal', hbl', -, hlive, hmv, hno, -, -, hdf2⟩
   rw [hrdi] at hpost hraw hno
   rw [hrsiN, hrdx] at hroom
   let g' := gC [(69, .load 8 24 8), (70, v70S)] [] [] env st2.data

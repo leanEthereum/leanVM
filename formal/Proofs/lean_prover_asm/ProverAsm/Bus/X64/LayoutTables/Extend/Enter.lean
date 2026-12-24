@@ -209,7 +209,7 @@ theorem entry_step (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24) (h
       (res := []) (resM := []) (p := 2) (lim := [(0, 0, 96)]) (clim := [(1, 0, 16)]) (cp := []) hok
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ InRegions (b.block 24) a ∨
         (st1.data.dmem.get? a).isNone) fun st2 hQ => ?_) fun st2 h => h.elim (fun h => .inr (.inl ⟨_, h⟩)) .inl
-    obtain ⟨σ', h', hrp, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := id hQ
+    obtain ⟨σ', h', hrp, -, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := id hQ
     rw [Pair.hdr_block b hcn] at hrp
     refine ⟨reserve_eff h hC hSr hrsp hk1 hrdi hrp, nofun, fresh2_none (by decide), (fun q hq => by cases hq),
       (fun q hq => by cases hq),

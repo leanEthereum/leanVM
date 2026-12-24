@@ -726,7 +726,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : Res
       (cp := []) (Rc := Rc) call_ok fun st2 hq => ?_)
       fun st2 h => h.elim (fun hA2 => post_step hp he hA2) fun hs => .done _ (.inr hs)
     have hq' := hq
-    obtain ⟨σ', h', ⟨hsv, -, -, hso2, -, -⟩, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := hq'
+    obtain ⟨σ', h', ⟨hsv, -, -, hso2, -, -⟩, -, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := hq'
     refine ⟨⟨hso2.mono fun a ha => ?_, fun a ha => ?_, nRc, hsv.2, hsv.1⟩, (fun _ hc => by cases hc),
       fresh2_none (by decide), (fun _ hq => by cases hq), align_bound he rfl,
       (fun a hh => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) call_cov (hh.elim id False.elim))),

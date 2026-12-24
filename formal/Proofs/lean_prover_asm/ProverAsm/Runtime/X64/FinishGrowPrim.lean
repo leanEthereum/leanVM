@@ -25,8 +25,9 @@ namespace ProverAsm.Runtime.X64.FinishGrowPrim
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
-open ProverAsm.Runtime.X64.FinishGrow (fgEntry fgMid nbytes FgPre FgSpec Out NoH Done MalP PostP
-  entry_at no_dangling no_posix entry_mal entry_realloc mal_call post_ok post_err entry_err)
+open ProverAsm.Runtime.X64.FinishGrow (fgEntry fgMid nbytes FgPreAl FgSpec FgSpecAl fgSpec_of_al Out
+  NoH Done MalP PostP entry_at no_dangling no_posix entry_mal entry_realloc mal_call post_ok post_err
+  entry_err)
 open ProverAsm.Runtime.X64.GrowOneCopies (primFgSym f192GrowOneSym f192_spec)
 open ProverX64V3Clmul.Std.RawVecInnerFinishGrow2
 
@@ -78,7 +79,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr size : Nat} {σ0 : RtState} {m0 :
 /-- **The entry's walk**: an overflowing size returns the error; capacity `0` goes to `mal`; else
 the call of `realloc`. The `posix_memalign` path and the dangling block need a size below `8`. -/
 theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S)
-    (hpre : FgPre rt S size σ0 m0) :
+    (hpre : FgPreAl rt S size σ0 m0) :
     Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
       (∃ g', At2 k m0 48 (Out 48 σ0 S size m0) NoH mal (MalP rt σ0 size m0) g' st') ∨
       (∃ g', At2 k m0 48 (Out 48 σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g' st'))
@@ -99,13 +100,13 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 
     exact (entry_realloc (regs := midRegs) (words := frameWords) hre hS hpre hA hm hpc hc.1 hc.2.1
       rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel)).mono
       fun _ h => .inr (.inr h)
-  · intro _ ⟨hm, _, hpc⟩
-    exact .done _ (.inl (entry_err hpre hS48 hA hm hpc (by decide +kernel) (by decide +kernel)
+  · intro _ ⟨hm, hc, hpc⟩
+    exact .done _ (.inl (entry_err hpre hS48 hA hm hpc hc.1 (by decide +kernel) (by decide +kernel)
       (by decide +kernel)))
 
 /-- **The call of `malloc`**, capacity `0`. -/
 theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 ≤ S)
-    (hpre : FgPre rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : FgPreAl rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 48 σ0 S size m0) NoH mal (MalP rt σ0 size m0) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', At2 k m0 48 (Out 48 σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g' st')
@@ -115,33 +116,34 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 �
     (by decide +kernel) (by decide +kernel), trivial⟩
 
 /-- **After `realloc`.** -/
-theorem postR_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgPre rt S size σ0 m0)
+theorem postR_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgPreAl rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 48 σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostR ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (post_ok hpre hS hA hm hpc hc.1 (by decide +kernel)
       (by decide +kernel) (by decide +kernel)),
-    fun st' ⟨hm, _, hpc⟩ => .done _ (post_err hpre hS hA hm hpc (by decide +kernel)
-      (by decide +kernel)), trivial⟩
+    fun st' ⟨hm, hc, hpc⟩ => .done _ (post_err hpre hS hA hm hpc hc.1 (by decide +kernel)
+      (by decide +kernel) (by decide +kernel)), trivial⟩
 
 /-- **After `malloc`.** -/
-theorem postM_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgPre rt S size σ0 m0)
+theorem postM_step (hp : Placed code k) (hS : 48 ≤ S) (hpre : FgPreAl rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 48 σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g st) :
     Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostM ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (post_ok hpre hS hA hm hpc hc.1 (by decide +kernel)
       (by decide +kernel) (by decide +kernel)),
-    fun st' ⟨hm, _, hpc⟩ => .done _ (post_err hpre hS hA hm hpc (by decide +kernel)
-      (by decide +kernel)), trivial⟩
+    fun st' ⟨hm, hc, hpc⟩ => .done _ (post_err hpre hS hA hm hpc hc.1 (by decide +kernel)
+      (by decide +kernel) (by decide +kernel)), trivial⟩
 
 end
 
-/-- **`finish_grow` of `primitives` meets its contract**, given the allocator's. -/
-theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size : Nat}
+/-- **`finish_grow` of `primitives` meets its contract for every alignment its code serves**,
+given the allocator's. -/
+theorem fg_specAl [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) :
-    FgSpec primFgSym rt S size := by
+    FgSpecAl primFgSym rt S size := by
   intro σ0 m0 hpre
   rw [show Kraken.label! primFgSym = Host.addrOf k from hp.label (j := 0) rfl]
   refine Eventually.bind (entry_step hp hre hS hpre) fun st h => ?_
@@ -150,6 +152,12 @@ theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size 
   · exact Eventually.bind (mal_step hp hmal hS hpre h) fun _ ⟨_, h'⟩ =>
       postM_step hp (by omega) hpre h'
   · exact postR_step hp (by omega) hpre h
+
+/-- **`finish_grow` of `primitives` meets its contract**, given the allocator's. -/
+theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size : Nat}
+    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S) :
+    FgSpec primFgSym rt S size :=
+  fgSpec_of_al (fg_specAl hp hmal hre hS)
 
 /-- **`RawVec<F192>::grow_one` of `primitives` meets `GrowOneSpecFor`**, given the allocator's
 contracts with `96` bytes less of stack. -/

@@ -447,7 +447,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     (clim := climR) (cp := []) (Rc := Rc) (B := cr) (H' := Hp S σ0 h m0)
     (P' := Fr rt σ0 proof O h m0) hA hm hpc (hR σ' hpv) hpre rfl chk6_r
     fun st2 hq => ?_).mono fun st2 h2 => ?_
-  · obtain ⟨σ'', hv', hRt, hraw, hroom, -, -, hbl, hby, hlive, hmv, hno, -, hdf2⟩ := hq
+  · obtain ⟨σ'', hv', hRt, hraw, hroom, -, -, hbl, hby, hlive, hmv, hno, -, -, hdf2⟩ := hq
     rw [rdi1] at hRt hraw hno
     rw [rsi1] at hby hroom
     -- a byte of the openings' blocks: kept by the call

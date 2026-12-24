@@ -267,7 +267,7 @@ theorem h_step (hp : Placed code k) (hres : ReserveSpecFor isaReserveSym 8 8 tru
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (g 35) (8 * (g 36).toNat) a ∨
         (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 hx => hx.elim (fun hx => .inr (.inl ⟨_, hx, rfl⟩)) fun hx => .inr (.inr hx)
-    intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', _, hbl', hby, hlive, hmv, hno, _, hdf2⟩
+    intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', _, hbl', hby, hlive, hmv, hno, _, _, hdf2⟩
     rw [hG] at hpost
     rw [hrdi] at hraw hno
     rw [hrsi] at hroom hby

@@ -36,7 +36,8 @@ opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus
 `.LCPI256_0` to `.LCPI256_7` at 32 and `.LCPI223_0`, `.LCPI227_0`, `.LCPI253_0`, `.LCPI254_0`, `.LCPI259_0` at 16;
 the transpose masks of `keccak_gkr`'s `block` closures (`.LCPI207_4`, `.LCPI209_4`, `.LCPI213_4`, `.LCPI214_4`) at 32
 and the witness build's `.LCPI325_0` at 16; the tables' fills' `.LCPI420_0`, `.LCPI420_1` and
-`KeccakTable::padding`'s `.LCPI418_0` to `.LCPI418_5` at 32, `.LCPI420_3` to `.LCPI420_5` and `.LCPI426_0` at 16;
+`KeccakTable::padding`'s `.LCPI418_0` to `.LCPI418_5` at 32, `clmul`'s `.LCPI1155_1` to `.LCPI1155_3`, `.LCPI420_3` to
+`.LCPI420_5` and `.LCPI426_0` at 16;
 `1` for the others (`open`'s `.LCPI263_1` to `.LCPI266_1`, single bytes in `.rodata` that `vpbroadcastb` reads,
 among them). -/
 def tableAlign (l : Label) : Nat :=

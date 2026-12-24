@@ -277,7 +277,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       (st1.data.dmem.get? q).isNone) hok fun st2 hq => ?_).mono
     fun st2 h => h.imp_left fun h => ⟨_, h⟩
   obtain ⟨σ2, pv, ⟨hsv, hinv, hla, hso2, hown2, hgot⟩, hraw2, hroom, -, -, hbl2, hby2, hlive2,
-    hmoved, hvno, -, hdf2⟩ := hq
+    hmoved, hvno, -, -, hdf2⟩ := hq
   rw [hrdi1] at hso2 hown2 hraw2 hvno
   rw [hrsi1] at hby2
   rw [hrsi1, hrdx1] at hroom

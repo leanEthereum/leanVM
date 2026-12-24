@@ -1243,11 +1243,12 @@ theorem runD_ok (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
       (RunD rt σs T pool wp cell sc m0 tk) where
   pre {σ d Sr} hr hk hrsp hSr := by
     obtain ⟨⟨lines, hD⟩, -⟩ := hr
-    refine Fragment.callee_rtPre_of h.rtPre hSr hrsp hk hD.1.1 hD.1.2.1 hD.1.2.2 fun q ho hq => ?_
+    refine Fragment.callee_rtPre_on h.rtPre hSr hrsp hk hD.1.1 hD.1.2.1 hD.1.2.2 fun q hq ho => ?_
     rcases src_own hD ho with ho | hu | hx
     · exact .inl ho
     · exact .inr hu
-    · exact ((fixed_stack h hq).not_src htk (.inr (.inr hx))).elim
+    · exact ((fixed_stack h (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp hq)).not_src htk
+        (.inr (.inr hx))).elim
   own {σ d q} hr ho := by
     obtain ⟨⟨lines, hD⟩, -⟩ := hr
     rcases src_own hD ho with ho | hu | ⟨x, hx, hin⟩
