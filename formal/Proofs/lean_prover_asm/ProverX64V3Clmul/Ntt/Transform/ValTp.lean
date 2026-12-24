@@ -6,6 +6,7 @@ public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Commit.X64.Mem
 public import ProverAsm.Runtime.Drain
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverX64V3Clmul.Ntt.Transform.ValPM
 public import ProverX64V3Clmul.Ntt.Transform.ValKit
 public import ProverX64V3Clmul.Ntt.Transform.ValDisp
 

@@ -172,6 +172,15 @@ theorem Call.TabAt.congr [Kraken.Labels] {c : Call} {d d' : DataMem} (ht : c.Tab
     let s := hok.safe q hq
     (hag q s.1 s.2.2.1 s.2.2.2).trans (he q hq)⟩
 
+/-- A byte of a region apart from the GOT slots is apart from them. -/
+theorem gotApart_one [Kraken.Labels] {a p : BitVec 64} {n : Nat} (h : GotApart a n) (hp : InRange a n p) : GotApart p 1 := by
+  intro l hl i hi hin
+  have h0 : (gotAddr l + BitVec.ofNat 64 i - p).toNat = 0 := by unfold InRange at hin; omega
+  have he : gotAddr l + BitVec.ofNat 64 i = p := by
+    have := BitVec.eq_of_toNat_eq (x := gotAddr l + BitVec.ofNat 64 i - p) (y := 0#64) (by simpa using h0)
+    rw [← BitVec.sub_add_cancel (gotAddr l + BitVec.ofNat 64 i) p, this, BitVec.zero_add]
+  exact h l hl i hi (he ▸ hp)
+
 /-- The NTT table's `768` words a dimension. -/
 theorem length_nttTables' (dim : Nat) : (nttTables dim).length = 768 * dim := by
   simp only [nttTables, nttTable, List.length_flatMap, List.length_map, List.length_range,
