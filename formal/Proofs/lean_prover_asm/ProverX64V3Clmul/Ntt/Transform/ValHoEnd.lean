@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.Transform.ValHoRun
 public import ProverX64V3Clmul.Ntt.Transform.ValHoDrain
 public import ProverX64V3Clmul.Ntt.Transform.ValPM
+public import ProverX64V3Clmul.Ntt.Transform.ValHoHin
 
 /-!
 # The hand-over's end: the sink's calls against the model's run
@@ -22,7 +23,7 @@ namespace ProverX64V3Clmul.Ntt.Transform
 
 open NativeRustcX64 hiding rcAddr
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters
+open ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters ProverX64V3Clmul.DispKit
 
 @[expose] public section
 
@@ -104,6 +105,79 @@ theorem Call.ho_model {x : HoLinW} (hx : c.HoLinOk x) {Out : BitVec 64 → Prop}
     rw [hrun e0] at hc
     exact hx.hu.trans _ _ _ hd hc
   · exact blocks_of_tasks hperm hrows
+
+end
+
+/-! ## The window kept across the hand-over -/
+
+/-- **The claims keep each byte off their footprints and blocks.** -/
+theorem runClaims_get_off {eff : Claim → DataMem → DataMem} {W : Claim → BitVec 64 → Prop}
+    {B : DataMem → BitVec 64 → Prop} (hc : ∀ cl d, SameOutside d (eff cl d) (fun p ↦ W cl p ∨ B (eff cl d) p))
+    {q : BitVec 64} (hW : ∀ cl, ¬ W cl q) (hB : ∀ d, ¬ B d q) :
+    ∀ (π : List Claim) (d : DataMem), (runClaims eff π d).get? q = d.get? q
+  | [], _ => rfl
+  | cl :: π, d => (runClaims_get_off hc hW hB π (eff cl d)).trans (hc cl d q fun h ↦ h.elim (hW cl) (hB _))
+
+section
+variable [Host] {c : Call}
+
+/-- **The hand-over's dispatch keeps the window's words**, on either path. The byte is safe (`Call.ArgSafe`), so
+neither the publication nor the join touches it. On `drain`'s path the claims write only their footprints (in
+`J`) and their blocks (in `Fresh`), and `Same` renames only bytes of `J`, `Fresh` and the cells, none of them in
+the window. On the inline path the sink's calls keep the window (`SinkSeq.keep`) while it is off the heap, which
+it is at the call (`hpub`, the publication keeping `HeapOff`). -/
+theorem Call.ho_winKept (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoLinW} (hx : c.HoLinOk x)
+    (hJrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.J p) (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p)
+    (hseq : SinkSeq c.j c.J c.H (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts))))
+    {w0 k : Nat} {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {bs : List Nat} {d0 : MachineData}
+    {st : MachineState} {Bf : BitVec 64 → Prop} (hd : c.DoneAt bs σc lines d0)
+    (hI : HeadInv hoK (c.kctx w0) σc lines d0) (hStk : c.KitStk hoK (c.kctx w0) d0)
+    (hA : AtDoneK hoK k (c.kctx w0) σc lines Bf c.hoValK d0 σ' lines' st)
+    (hpub : ∀ m : MachineData, SameOutside d0.dmem m.dmem (PubSet hoK (c.kctx w0) d0) → Kept d0.dmem m.dmem →
+      c.hoArgs.HeapOff m.dmem)
+    {q : BitVec 64} (hq : InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q) :
+    st.data.dmem.get? q = d0.dmem.get? q := by
+  have hkc : c.KitCtx (c.kctx w0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  have hs := h.argSafe (.inl hq)
+  have hrs : InRegions c.hoArgs.rs q := ⟨_, Call.win_rs, hq⟩
+  obtain ⟨m, m', hv, -, hE⟩ := hA.eff
+  obtain ⟨hP, hK⟩ := hs.kit hkc hd hI hStk hE.k1
+  have hcell : ¬ c.cellsF q := fun ⟨i, hi, hc⟩ ↦
+    hs.scr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
+  have hB : ∀ d, ¬ x.B d q := fun d hb ↦ hFrs q hrs (hx.hB d q hb)
+  have hPq : ¬ x.P q := fun hp ↦ (hx.hP q hp).elim (hJrs q hrs) fun h' ↦ h'.elim (hFrs q hrs) hcell
+  rw [hE.s3 q hP, ← hE.s1 q hP]
+  rcases hv with ⟨⟨cs, π, dd, -, -, hsame, hso⟩, -, -⟩ | ⟨⟨dd, hsame, hso⟩, -, -, -⟩
+  · -- `drain`'s path: the claims write their footprints and blocks
+    rw [hso q ?_, hx.hu.agree _ _ hsame q (hB _) (hB _) hPq]
+    · exact runClaims_get_off hx.hcf.1 (fun cl hw ↦ hJrs q hrs (hx.hWJ cl q hw)) hB π m.dmem
+    · rintro (h1 | h1 | ⟨h1, -⟩)
+      · rcases h1 with h1 | h1
+        · exact hs.notStk hS rfl 0 h1
+        · exact hs.reads (.inl (.inl (cnt_pool h1)))
+      · exact hcell h1
+      · exact hK (.inr (.inr (.inr h1)))
+  · -- the inline path: the sink's calls keep the window's words while they are off the heap
+    have hHm : ¬ ProverAsm.Statement.Commit.X64.HeapAt c.H m.dmem q := fun hH ↦ hpub m hE.s1 hE.k1 q hH hrs
+    rw [hso q ?_, hx.hu.agree _ _ hsame q (hB _) (hB _) hPq]
+    · exact ProverX64V3Clmul.Ntt.HandOver.foldl_keep (H := c.H) c.hoArgs.body
+        (fun i d hd ↦ hseq.keep _ _ d q hq hd) _ _ hHm
+    · rintro (h1 | ⟨h1, -⟩)
+      · exact hK (h1.elim .inl fun h2 ↦ .inr (.inl h2))
+      · exact hK (.inr (.inr (.inr h1)))
+
+/-- **The window holds the same rows after the hand-over** (`Call.ho_winKept`). -/
+theorem Call.ho_winAt (h : Pre c) (hS : fsz + 8 ≤ c.S) {x : HoLinW} (hx : c.HoLinOk x)
+    (hJrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.J p) (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p)
+    (hseq : SinkSeq c.j c.J c.H (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts))))
+    {w0 k : Nat} {σc σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {bs : List Nat} {d0 : MachineData}
+    {st : MachineState} {Bf : BitVec 64 → Prop} (hd : c.DoneAt bs σc lines d0)
+    (hI : HeadInv hoK (c.kctx w0) σc lines d0) (hStk : c.KitStk hoK (c.kctx w0) d0)
+    (hA : AtDoneK hoK k (c.kctx w0) σc lines Bf c.hoValK d0 σ' lines' st)
+    (hpub : ∀ m : MachineData, SameOutside d0.dmem m.dmem (PubSet hoK (c.kctx w0) d0) → Kept d0.dmem m.dmem →
+      c.hoArgs.HeapOff m.dmem)
+    {f : Nat → Nat → K} (hw : c.WinAt f d0.dmem) : c.WinAt f st.data.dmem :=
+  hw.congr fun _ hq ↦ c.ho_winKept h hS hx hJrs hFrs hseq hd hI hStk hA hpub hq
 
 end
 
