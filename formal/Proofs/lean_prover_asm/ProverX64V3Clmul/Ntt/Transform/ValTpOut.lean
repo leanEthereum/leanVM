@@ -19,6 +19,7 @@ namespace ProverX64V3Clmul.Ntt.Transform
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Ntt.Transpose ProverAsm.Model.Ntt
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 LeanVM.Parameters
 open ProverAsm.Statement ProverX64V3Clmul.DispKit
+open ProverAsm.Contract.Commit.TransformJobs (ScratchCellByte CellSame)
 
 @[expose] public section
 
@@ -222,7 +223,7 @@ theorem Call.tp_out (h : Pre c) (hrl : c.plan.readsLanes = false) {tc : TCapture
     (hkc : c.KitCtx kc) (hd : c.DoneAt [] σc lines d0) (hJH : c.HeapAt σc lines d0)
     (hw : c.WinAt f d0.dmem) (hm : c.MsgAt d0.dmem) (hro : c.RoAt d0.dmem) (hI : HeadInv K kc σc lines d0)
     (hA : AtDoneK K k kc σc lines (tlmBf tc (c.sc.tbs 0) c.sc.off)
-      (JobVal c.T tc.tiles (tlmEff tc) (tlmSame (c.sc.tbs 0) c.sc.off) (tlmBf tc (c.sc.tbs 0) c.sc.off)
+      (JobVal c.T tc.tiles (tlmEff tc) (CellSame (c.sc.tbs 0) c.sc.off) (tlmBf tc (c.sc.tbs 0) c.sc.off)
         (fun _ ↦ False) c.sc.tbs c.sc.off H Keep) d0 σ' lines' stt)
     (hKeep : Keep) (hStk : c.KitStk K kc d0) (hT : 0 < c.T) :
     c.Mid (c.s1 f).2 stt.data ∧ c.MsgAt stt.data.dmem := by
@@ -243,7 +244,7 @@ theorem Call.tp_out (h : Pre c) (hrl : c.plan.readsLanes = false) {tc : TCapture
   -- a safe byte: none of the publication's or the join's, none the call changes but the output's
   have kept : ∀ q, c.ArgSafe q → stt.data.dmem.get? q = m'.dmem.get? q ∧ m.dmem.get? q = d0.dmem.get? q :=
     fun q hs ↦ ⟨hE.s3 q (hs.kit hkc hd hI hStk hE.k1).1, hE.s1 q (hs.kit hkc hd hI hStk hE.k1).1⟩
-  have notCell : ∀ q, c.ArgSafe q → ¬ tlmCell (c.sc.tbs 0) c.sc.off q := fun q hs hcl ↦
+  have notCell : ∀ q, c.ArgSafe q → ¬ ScratchCellByte (c.sc.tbs 0) c.sc.off q := fun q hs hcl ↦
     hs.scr ⟨_, List.mem_flatMap.mpr ⟨0, List.mem_range.mpr hT, List.mem_cons_self⟩, hcl⟩
   have offBf : ∀ q, c.ArgSafe q → ¬ tlmBf tc (c.sc.tbs 0) c.sc.off q → m'.dmem.get? q = m.dmem.get? q := by
     intro q hs hb

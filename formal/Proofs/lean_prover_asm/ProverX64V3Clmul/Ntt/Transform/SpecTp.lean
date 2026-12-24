@@ -22,6 +22,7 @@ namespace ProverX64V3Clmul.Ntt.Transform
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverX64V3Clmul.Ntt.Transpose
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Ntt.AdditiveNttF64Transform (code)
+open ProverAsm.Contract.Commit.TransformJobs (ScratchCellByte CellSame)
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ theorem Call.seg_tp {St Sw : Nat} (hk : Placed code k) (h : Pre c)
     (hw : FutexWakeSpec Sw) (hSd : tlmStack St + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) :
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c291 c427 := by
   -- Worker `0`'s `SCRATCH` cell is apart from the GOT slots (`PoolReady`'s `TlsScratch`).
-  have hGot : ∀ p, tlmCell (c.sc.tbs 0) c.sc.off p → GotApart p 1 := by
+  have hGot : ∀ p, ScratchCellByte (c.sc.tbs 0) c.sc.off p → GotApart p 1 := by
     obtain ⟨-, -, -, ⟨-, -, ⟨w0, -, hw0⟩, hTls, -⟩, -⟩ := h.pre
     exact fun p hp ↦ hTls.gotApart (Nat.lt_of_le_of_lt (Nat.zero_le _) hw0) hp
   exact tp_seg hk (fun g st hA ↦ c.tp_hin h hd hs hw hSd hSw hGot g st hA)

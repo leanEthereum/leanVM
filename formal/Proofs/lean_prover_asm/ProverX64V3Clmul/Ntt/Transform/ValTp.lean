@@ -26,6 +26,7 @@ namespace ProverX64V3Clmul.Ntt.Transform
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Ntt.Transpose
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverX64V3Clmul.DispKit (DispPost DispSite DispCtx HeadInv AtDoneK)
+open ProverAsm.Contract.Commit.TransformJobs (ScratchCellByte CellSame)
 
 @[expose] public section
 
@@ -39,13 +40,6 @@ def tlmEff (c : TCapture) (cl : Claim) (d : DataMem) : DataMem :=
   if cl.stop ≤ c.tiles then
     writeBytes d (c.outAddr cl.start 0) (tlmByte c d cl.start) (8 * ((cl.stop - cl.start) * c.chunk))
   else d
-
-/-- Worker `0`'s `SCRATCH` cell, at the dispatcher's block of thread-local storage `tb`. -/
-abbrev tlmCell (tb : BitVec 64) (off : Nat) (p : BitVec 64) : Prop :=
-  InRange (scratchCell tb off) scratchCellBytes p
-
-/-- The transpose's claims' `Same`: equal but on worker `0`'s `SCRATCH` cell. -/
-def tlmSame (tb : BitVec 64) (off : Nat) (d e : DataMem) : Prop := SameOutside d e (tlmCell tb off)
 
 section
 variable [Kraken.Labels]
@@ -62,8 +56,8 @@ structure TlmOk (tb : BitVec 64) (off : Nat) (a : BitVec 64) (c : TCapture) : Pr
   geom : c.Geometry
   nowrap : ∀ r ∈ tlmRegions c a, NoWrap r.1 r.2
   apart : ∀ r ∈ (tlmRegions c a).tail, Apart c.out (8 * c.outLen) r.1 r.2
-  cell : ∀ p, InRegions (tlmRegions c a) p → ¬ tlmCell tb off p
-  cellGot : ∀ p, tlmCell tb off p → GotApart p 1
+  cell : ∀ p, InRegions (tlmRegions c a) p → ¬ ScratchCellByte tb off p
+  cellGot : ∀ p, ScratchCellByte tb off p → GotApart p 1
   cxa : CxaThreadAtexitLinked
   align : c.out.toNat % 8 = 0
 
@@ -137,7 +131,7 @@ no block new and kept but the scratches' lines (`KeepsLiveJob`). -/
 theorem tlm_keepsLive (hs : TlmSpec rt S tb off) (ok : TlmOk tb off job.data c) (htb : tbs 0 = tb)
     (hje : job.entry = Kraken.label! tlmLabel) (hjt : job.tasks = c.tiles) :
     KeepsLiveJob rt (tlmStack S) T tbs off job cell (TlmInv off job.data c) (InRegions (tlmRegions c job.data))
-      (fun _ _ ↦ True) (tlmEff c) (tlmSame tb off) (fun _ ↦ []) := by
+      (fun _ _ ↦ True) (tlmEff c) (CellSame tb off) (fun _ ↦ []) := by
   intro cl hcl σ lines
   rw [hje]
   rintro m ⟨⟨hdi, hsi, hdx, hsk, -, hsJ, -, ⟨hTls, hCap, hMo, hMm⟩, -, hdf⟩, -, hrt, htls, hoff⟩
@@ -242,7 +236,7 @@ theorem tlm_keepsLive (hs : TlmSpec rt S tb off) (ok : TlmOk tb off job.data c) 
 theorem tlm_jobSpec (hs : TlmSpec rt S tb off) (ok : TlmOk tb off job.data c) (htb : tbs 0 = tb)
     (hje : job.entry = Kraken.label! tlmLabel) (hjt : job.tasks = c.tiles) :
     JobSpec rt (tlmStack S) T tbs off job cell (TlmInv off job.data c) (InRegions (tlmRegions c job.data))
-      (fun _ _ ↦ True) (tlmEff c) (tlmSame tb off) (fun _ ↦ []) :=
+      (fun _ _ ↦ True) (tlmEff c) (CellSame tb off) (fun _ ↦ []) :=
   fun cl hcl σ lines m hm ↦ (tlm_keepsLive hs ok htb hje hjt cl hcl σ lines m hm).mono fun _ h ↦
     h.imp_left fun ⟨h1, h2, σ', l', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', l', h3, h4, h5⟩
 
@@ -437,13 +431,13 @@ apart tiles, and commute. -/
 theorem tlm_race {a cell : BitVec 64} (ok : TlmOk tb off a c)
     (hwc : ∀ i < 8, ¬ InRange c.out (8 * c.outLen) (cell + BitVec.ofNat 64 i) ∧
       ¬ InRange c.msg (8 * c.msgLen) (cell + BitVec.ofNat 64 i)) :
-    UpToBlocks (tlmEff c) (tlmSame tb off) (fun _ _ ↦ False) (tlmCell tb off) ∧
+    UpToBlocks (tlmEff c) (CellSame tb off) (fun _ _ ↦ False) (ScratchCellByte tb off) ∧
       Confined (tlmEff c) (tlmW c) (tlmR c) cell ∧ InvFrame (TlmInv off a c) (tlmW c) ∧
-      ReadyFrame (fun _ _ ↦ True) (tlmW c) ∧ InvSame (tlmSame tb off) (TlmInv off a c) ∧
-      ReadySame (tlmSame tb off) (fun _ _ ↦ True) ∧
+      ReadyFrame (fun _ _ ↦ True) (tlmW c) ∧ InvSame (CellSame tb off) (TlmInv off a c) ∧
+      ReadySame (CellSame tb off) (fun _ _ ↦ True) ∧
       FreeFrame (tlmEff c) (TlmInv off a c) (fun _ _ ↦ True) (fun _ ↦ False) ∧
       RaceFree (tlmW c) (tlmR c) (fun _ ↦ False) ∧ AtomicWords (fun _ ↦ False) ∧
-      CommuteUpTo (tlmSame tb off) (tlmEff c) := by
+      CommuteUpTo (CellSame tb off) (tlmEff c) := by
   have g := ok.geom
   have hnw : NoWrap c.out (8 * c.outLen) := ok.nowrap _ List.mem_cons_self
   -- a byte of a region but the output is none of the output's
@@ -452,7 +446,7 @@ theorem tlm_race {a cell : BitVec 64} (ok : TlmOk tb off a c)
     exact not_both_of_apart (ok.apart r hr) hnw (ok.nowrap r (List.mem_of_mem_tail hr)) ho hin
   have msgTail : ∀ p, InRange c.msg (8 * c.msgLen) p → InRegions (tlmRegions c a).tail p :=
     fun p h ↦ ⟨(c.msg, 8 * c.msgLen), by simp [tlmRegions], h⟩
-  have cellOff : ∀ p, InRegions (tlmRegions c a) p → ¬ tlmCell tb off p := ok.cell
+  have cellOff : ∀ p, InRegions (tlmRegions c a) p → ¬ ScratchCellByte tb off p := ok.cell
   have outReg : ∀ p, InRange c.out (8 * c.outLen) p → InRegions (tlmRegions c a) p :=
     fun p h ↦ ⟨_, List.mem_cons_self, h⟩
   have tailReg : ∀ p, InRegions (tlmRegions c a).tail p → InRegions (tlmRegions c a) p :=
@@ -498,7 +492,7 @@ end
 
 /-- The transpose's output's bytes: the output and worker `0`'s `SCRATCH` cell. -/
 def tlmBf (c : TCapture) (tb : BitVec 64) (off : Nat) (q : BitVec 64) : Prop :=
-  InRange c.out (8 * c.outLen) q ∨ tlmCell tb off q
+  InRange c.out (8 * c.outLen) q ∨ ScratchCellByte tb off q
 
 section
 variable [Host] {rt : Runtime} {S T : Nat} {tb : BitVec 64} {off : Nat} {tbs : Nat → BitVec 64}
@@ -517,9 +511,9 @@ theorem tp_drain (hd : DrainSpecRaceFree rt (tlmStack S) cell off) (hs : TlmSpec
           (fun _ _ ↦ True) (fun _ ↦ []) (tlmBf c tb off) σ lines m)
       (fun m m' ↦ DispPost (tlmStack S + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         (tlmBf c tb off) rt σ T tbs off lines
-        (JobVal T job.tasks (tlmEff c) (tlmSame tb off) (tlmBf c tb off) (fun _ ↦ False) tbs off (fun _ ↦ [])
+        (JobVal T job.tasks (tlmEff c) (CellSame tb off) (tlmBf c tb off) (fun _ ↦ False) tbs off (fun _ ↦ [])
           (KeepsLiveJob rt (tlmStack S) T tbs off job cell (TlmInv off job.data c)
-            (InRegions (tlmRegions c job.data)) (fun _ _ ↦ True) (tlmEff c) (tlmSame tb off) (fun _ ↦ [])))
+            (InRegions (tlmRegions c job.data)) (fun _ _ ↦ True) (tlmEff c) (CellSame tb off) (fun _ ↦ [])))
         m m') := by
   obtain ⟨hu, hcf, hif, hrf, his, hrs, hff, hrace, hat, hcom⟩ := tlm_race ok hwc
   have hnw : NoWrap c.out (8 * c.outLen) := ok.nowrap _ List.mem_cons_self
