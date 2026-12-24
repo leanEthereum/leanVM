@@ -2,13 +2,13 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.Tp196
 public import ProverX64V3Clmul.Ntt.Transform.Tp430
-public import ProverX64V3Clmul.Ntt.Transform.Tp842
+public import ProverX64V3Clmul.Ntt.Transform.Tp820
 
 /-!
 # `transform` meets its contract
 
 `transform_spec`: `TransformSpec`, from the entry's step (`Pre.entry_step`), the steps from cut to cut
-(`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`, `Call.s842` of `Tp842`, `Call.s1160` of `Tp1160`, and those still open,
+(`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`, `Call.s820` of `Tp820`, `Call.s842` of `Tp842`, `Call.s1160` of `Tp1160`, and those still open,
 `Call.Steps`), the segments the walks do not cross (`Segments`), the returns (`Call.ret1160`, `Call.s1417`) and
 what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`). Outside the segments the cuts' graph has no loop
 (the gathered passes' loop is inside `Call.Steps.s439`), so the run is the steps one after another (`Spec`).
@@ -30,7 +30,9 @@ variable [Host] {k : Nat} {c : Call} {PM : PMem}
 /-- **`transform`'s run**, from the entry: a stop or the return in `TransformPost`. -/
 theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExit c PM) (hT : PMTls c PM)
     {Sr : Nat} (htls : TlsGetAddrSpec c.rt Sr (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr")
-    (hSr : Sr ≤ c.S - fsz) (hseg : Segments k c.m0 c.Out c.heap (fact c PM) AtStop) (hs : c.Steps k PM) :
+    (hSr : Sr ≤ c.S - fsz) (hR : PMRepl c PM)
+    (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec c.rt (c.S - fsz) c.cell)
+    (hseg : Segments k c.m0 c.Out c.heap (fact c PM) AtStop) (hs : c.Steps k PM) :
     Eventually (step1 Host.exe) c.Fin ⟨c.m0, Host.addrOf k⟩ := by
   have f1417 : ∀ s, c.Lands k PM c1417 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     (Call.s1417 hk hp hX hA).mono fun _ h ↦ .inl h
@@ -47,7 +49,7 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
       · exact Call.andThen (Call.seg hseg.deep g s h) f1158
       · exact f1160 s h
   have f820 : ∀ s, c.Lands k PM c820 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
-    Call.andThen (hs.s820 g s hA) fun s h ↦ h.elim (fun ⟨g, h⟩ ↦ Call.andThen (hs.s841 g s h) f842) (f842 s)
+    Call.andThen (Call.s820 hk hp hPM hR hrep g s hA) fun s h ↦ h.elim (fun ⟨g, h⟩ ↦ Call.andThen (hs.s841 g s h) f842) (f842 s)
   have f430 : ∀ s, c.Lands k PM c430 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     Call.andThen (Call.s430 hk hp hPM hT htls hplt hSr g s hA) fun s h ↦ h.elim
       (fun ⟨g, h⟩ ↦ Call.andThen (hs.s439 g s h) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s816 hk hPM h) f820) (f820 s)
@@ -82,7 +84,9 @@ structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 
 (`Segments`) and the steps not yet proved (`Call.Steps`). -/
 theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64}
     {off : Nat} {Sr : Nat} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
+    (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec rt (S - fsz) cell)
     (hT : ∀ c, Pre c → c.Of rt S Ss cell tb off → PMTls c c.pm)
+    (hR : ∀ c, Pre c → c.Of rt S Ss cell tb off → PMRepl c c.pm)
     (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → Segments k c.m0 c.Out c.heap (fact c c.pm) AtStop)
     (hs : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Steps k c.pm) :
     TransformSpec rt S Ss cell tb off := by
@@ -92,7 +96,8 @@ theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat
   have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps, ⟨A, hcomp, hwA⟩, hfits⟩
   have hlab : Kraken.label! transformLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
-  exact Call.run hk hp pm_ok pm_exit (hT c hp hc) (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega) (hseg c hp hc)
+  exact Call.run hk hp pm_ok pm_exit (hT c hp hc) (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega)
+    (hR c hp hc) hrep (hseg c hp hc)
     (hs c hp hc)
 
 end
