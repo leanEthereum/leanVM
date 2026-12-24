@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.AEntry
 public import ProverAsm.Commit.X64.Absorb.C4
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `MerkleBuilder::absorb`: from `c4` to `c8`

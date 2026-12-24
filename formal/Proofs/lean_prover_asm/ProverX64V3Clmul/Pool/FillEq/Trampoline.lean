@@ -346,7 +346,7 @@ theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k) (hdk : DfKept
       simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
       get?_fillEff fieldMul hinv.ok, ite_eq_right fun h ↦ hp (Or.inl (Or.inl h.out))]
   exact ⟨ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff,
-    fun _ h ↦ (nomatch h), rfl, .of_live_eq rfl⟩
+    fun _ h ↦ (nomatch h), .of_live_eq rfl⟩
 
 /-- **`fill_eq_table`'s trampoline meets the job's contract** (`JobSpec`): `fillTrampoline_live`
 without its live blocks' clause. -/
