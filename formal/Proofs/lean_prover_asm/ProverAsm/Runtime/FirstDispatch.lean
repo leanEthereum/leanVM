@@ -11,7 +11,8 @@ with its block of thread-local storage, whose `SCRATCH` holds the scratch a thre
 (`WorkersFresh`). The dispatcher's own scratch is where its earlier passes left it. Together they
 are the workers' scratches that a later dispatch's job names (`TlsScratch`): `tlsScratch_of_poolInit`
 proves it from the setup's postcondition, given that the dispatcher's scratch is data memory the
-runtime does not own, off the scratch stack and off `POOL` (which the setup writes).
+runtime does not own, off the scratch stack and off `POOL` (which the setup writes), with its cell
+off the GOT. A worker's cell is off the GOT because it was the runtime's or unmapped (`GotSlots`).
 -/
 
 namespace ProverAsm.Runtime
@@ -53,6 +54,42 @@ theorem not_inScratch_empty_lines {p : BitVec 64} :
     ¬ InRange (lineBlock scratchEmpty).1 (lineBlock scratchEmpty).2 p := by
   simp [InRange, lineBlock, scratchEmpty]
 
+/-- **A `SCRATCH` cell is off the GOT** (`TlsScratch`'s last clause). The clause reads only the
+cells' places (`tbs`, `off`), and a pass moves no cell: so every later `TlsScratch` on the same
+`tbs` and `off` (after `RtStep`, after a drain) gets this fact back from this lemma on the earlier
+one. -/
+theorem TlsScratch.gotApart [Kraken.Labels] {σ : RtState} {T : Nat} {tbs : Nat → BitVec 64}
+    {off : Nat} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (h : TlsScratch σ T tbs off lines d)
+    {i : Nat} (hi : i < T) {p : BitVec 64} (hp : InRange (scratchCell (tbs i) off) scratchCellBytes p) :
+    GotApart p 1 :=
+  ((h i hi).2.2.2 p hp).2.1
+
+/-- A byte that the runtime owns or that is unmapped is no byte of a GOT slot. -/
+theorem gotApart_of_ownOrNone [Kraken.Labels] {σ : RtState} {d : DataMem} {q : BitVec 64}
+    (hg : GotSlots σ d) (h : σ.own q ∨ (d.get? q).isNone) : GotApart q 1 := by
+  intro l hl k hk hr
+  have e : gotAddr l + BitVec.ofNat 64 k = q := by unfold InRange at hr; bv_omega
+  rcases h with h | h
+  · exact (hg.1 l hl).2.2 k hk (e ▸ h)
+  · have hm := (hg.1 l hl).1.1 k hk
+    rw [e, Option.isNone_iff_eq_none.mp h] at hm
+    cases hm
+
+/-- **A worker's scratch is off the GOT**: its cell by `TlsScratch.gotApart`, its lines because they
+are a live heap block (`GotSlots`), or no bytes when it has none. -/
+theorem TlsScratch.inScratch_gotApart [Kraken.Labels] {σ : RtState} {T : Nat}
+    {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
+    (h : TlsScratch σ T tbs off lines d) (hg : GotSlots σ d) {i : Nat} (hi : i < T) :
+    ∀ p, InScratch (scratchCell (tbs i) off) (lines i) p → GotApart p 1 := by
+  rintro p (hc | hlb)
+  · exact h.gotApart hi hc
+  · have hpos : 0 < (lines i).2 := by
+      refine Nat.pos_of_ne_zero fun h0 ↦ ?_
+      simp [InRange, lineBlock, h0] at hlb
+    intro l hl k hk hr
+    have e : gotAddr l + BitVec.ofNat 64 k = p := by unfold InRange at hr; bv_omega
+    exact hg.2.1 _ ((h i hi).2.1 hpos) l hl k hk (e ▸ hlb)
+
 /-- **The workers' scratches after the pool's setup**: worker `0` is the dispatcher, with its
 scratch at `tb`'s `SCRATCH` holding `line0`, apart from its cell, and worker `i > 0` has the fresh
 scratch of `WorkersFresh`. -/
@@ -63,7 +100,8 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
     (hs : ScratchAt m.dmem (scratchCell tb off) line0)
     (hl : 0 < line0.2 → lineBlock line0 ∈ σ.live)
     (hcl : ∀ q, InRange (scratchCell tb off) scratchCellBytes q →
-      ¬ InRange (lineBlock line0).1 (lineBlock line0).2 q)
+      GotApart q 1 ∧ ¬ InRange (lineBlock line0).1 (lineBlock line0).2 q)
+    (hg : GotSlots σ m.dmem)
     (hapart : ∀ q, InScratch (scratchCell tb off) line0 q →
       (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratch m S q ∧ ¬ InRange (addrOf poolLabel) 16 q) :
     TlsScratch σ' T (fun i ↦ if i = 0 then tb else tbs i) off
@@ -83,7 +121,7 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
   · subst hi0
     simp only [↓reduceIte]
     refine ⟨hs.of_sameOutside hk hso fun k hk' hm ↦ ?_, fun h ↦ hkl _ (hl h),
-      fun j hj hij q hq ↦ ?_, fun q hq ↦ ⟨fun h ↦ ?_, hcl q hq⟩⟩
+      fun j hj hij q hq ↦ ?_, fun q hq ↦ ⟨fun h ↦ ?_, (hcl q hq).1, (hcl q hq).2⟩⟩
     · unfold scratchCellBytes at hk'
       obtain ⟨-, hown, hsc, hpl⟩ := hapart (scratchCell tb off + BitVec.ofNat 64 k)
         (.inl (by unfold InRange scratchCellBytes; bv_omega))
@@ -109,7 +147,8 @@ theorem tlsScratch_of_poolInit [Kraken.Labels] {rt : Runtime} {S T off : Nat} {�
   · simp only [hi0, ↓reduceIte]
     have hpos : 0 < i := Nat.pos_of_ne_zero hi0
     refine ⟨(hw i hpos hi).1, fun h ↦ absurd h (by simp [scratchEmpty]), fun j hj hij q hq ↦ ?_,
-      fun q hq ↦ ⟨((hw i hpos hi).2 q hq).2.1, not_inScratch_empty_lines⟩⟩
+      fun q hq ↦ ⟨((hw i hpos hi).2 q hq).2.1,
+        gotApart_of_ownOrNone hg ((hw i hpos hi).2 q hq).1, not_inScratch_empty_lines⟩⟩
     have hq' : InRange (scratchCell (tbs i) off) scratchCellBytes q :=
       Or.resolve_right hq not_inScratch_empty_lines
     by_cases hj0 : j = 0

@@ -59,13 +59,12 @@ def CellsApart (T : Nat) (sc : Scratches) : Prop :=
   ∀ i < T, ∀ j < T, ∀ p, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes p →
     ¬ InRange (lineBlock (sc.lines j)).1 (lineBlock (sc.lines j)).2 p
 
-omit [Kraken.Labels] in
 /-- `TlsScratch` puts a worker's cell apart from its own lines and from the other workers' scratches. -/
 theorem cellsApart {σ : RtState} {T : Nat} {sc : Scratches} {d : DataMem}
     (h : TlsScratch σ T sc.tbs sc.off sc.lines d) : CellsApart T sc := fun i hi j hj p hc hl => by
   by_cases hij : i = j
   · subst hij
-    exact ((h i hi).2.2.2 p hc).2 hl
+    exact ((h i hi).2.2.2 p hc).2.2 hl
   · exact (h i hi).2.2.1 j hj hij p (.inl hc) (.inr hl)
 
 /-- **The tree `finish` left at `240`**, its nodes' buffer ghost 57 and their count ghost 58: a model tree of

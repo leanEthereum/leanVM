@@ -164,7 +164,6 @@ theorem offRt_rebase {σ : RtState} {T : Nat} (sc : Scratches) (off : Nat)
     OffRt σ T (rebase sc off) off lines q ↔ OffRt σ T sc.tbs sc.off lines q := by
   simp only [OffRt, scratchCell_rebase]
 
-omit [Kraken.Labels] in
 theorem tlsScratch_rebase {σ : RtState} {T : Nat} (sc : Scratches) (off : Nat)
     (lines : Nat → BitVec 64 × Nat) (d : DataMem) :
     TlsScratch σ T (rebase sc off) off lines d ↔ TlsScratch σ T sc.tbs sc.off lines d := by
