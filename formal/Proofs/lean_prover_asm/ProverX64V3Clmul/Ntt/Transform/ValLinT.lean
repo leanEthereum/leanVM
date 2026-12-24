@@ -86,6 +86,22 @@ theorem JobSpecInLive.of_outside [Host] {rt : Runtime} {S T : Nat} {tbs : Nat �
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, ⟨d', hdd, hb⟩, hso⟩, hrest⟩, hpost⟩
   exact ⟨hpc, hsp, σ', lines', ⟨⟨d, hconv c m.dmem hc hinv hrdy d d' hdd hb, hso⟩, hrest⟩, hpost⟩
 
+/-- **A property every task keeps holds after a claim's loop** (`loopEff`). -/
+theorem loopEff_keep {σ : Type} {G : σ → Prop} {body : Nat → σ → σ} (hb : ∀ i d, G d → G (body i d))
+    (c : Claim) (d : σ) (hd : G d) : G (loopEff body c d) := by
+  unfold loopEff
+  generalize List.range' c.start (c.stop - c.start) = is
+  induction is generalizing d with
+  | nil => exact hd
+  | cons i is ih => exact ih _ (hb i d hd)
+
+/-- **A property every claim keeps holds after the claims in any order** (`runClaims`): the final memory's, with no
+claim's readiness, the empty dispatch included. -/
+theorem runClaims_keep {σ : Type} {G : σ → Prop} {eff : Claim → σ → σ} (he : ∀ c d, G d → G (eff c d)) :
+    ∀ (cs : List Claim) (d : σ), G d → G (runClaims eff cs d)
+  | [], _, hd => hd
+  | c :: cs, d, hd => runClaims_keep he cs _ (he c d hd)
+
 section
 variable {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
 
