@@ -5,6 +5,7 @@ public import Bridge.Elf.X64.Spec.Got
 public import Bridge.ProverAsm.Statement.Runtime.Basic
 public import Bridge.ProverAsm.Statement.Commit.Layout
 public import Bridge.ProverAsm.Statement.Commit.Spec
+public import Bridge.ProverAsm.Statement.Tables
 
 /-!
 # The contracts `run_layers`' proof uses, until the statement carries them
@@ -52,9 +53,6 @@ def nttRegionsL (p ev tb : BitVec 64) (dim : Nat) : List (BitVec 64 × Nat) :=
 /-- `prover-fv/a`'s `twiddleStack`. -/
 abbrev twiddleStackL : Nat := 24
 
-/-- `prover-fv/a`'s `tableAlign`, on the tables here. -/
-def tableAlignL (l : Label) : Nat := if l ∈ [".LCPI638_0", ".LCPI635_0", ".LCPI636_0", ".LCPI637_0"] then 32 else 1
-
 /-- `prover-fv/a`'s `twiddleTables`. -/
 def twiddleTablesL : List (Label × List UInt8) :=
   [(".LCPI638_0", [0, 1, 2, 3].flatMap fun n ↦ wordBytes (UInt64.ofNat n)), (".LCPI638_1", wordBytes 4),
@@ -75,7 +73,7 @@ def TableAtL (m : MachineData) (n : Nat) (t : Label × List UInt8) : Prop :=
   BytesAt m.dmem (Kraken.Labels.label! t.1).toBitVec t.2 ∧
     Mapped m.dmem (Kraken.Labels.label! t.1).toBitVec t.2.length ∧
     OffStackL m n (Kraken.Labels.label! t.1).toBitVec t.2.length ∧
-    (Kraken.Labels.label! t.1).toBitVec.toNat % tableAlignL t.1 = 0
+    (Kraken.Labels.label! t.1).toBitVec.toNat % Statement.tableAlign t.1 = 0
 
 /-- `prover-fv/a`'s `TablesAt`. -/
 def TablesAtL (m : MachineData) (n : Nat) (ts : List (Label × List UInt8)) : Prop := ∀ t ∈ ts, TableAtL m n t

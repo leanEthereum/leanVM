@@ -51,7 +51,7 @@ class Layout [Kraken.Labels] {α : Type} (pre : Nat → α → MachineData → P
     GotAt m S [(blk a, 8 * be a)] ["memcpy"] ∧ N a ≤ 63 ∧
     Mapped m.dmem (blk a) (8 * be a) ∧ OffStackL m S (blk a) (8 * be a)
   env_mem : ∀ a, (env a, 72) ∈ cellRegions a
-  tab_al : tableAlignL tab = 32
+  tab_al : Statement.tableAlign tab = 32
   offs_mem : ∀ a, ∀ x ∈ offs a, x ∈ cellRegions a ∨ x = (gotAddr "memcpy", 8) ∨
     x = ((Kraken.Labels.label! tab).toBitVec, 32) ∨ x = (self a, 48)
 
