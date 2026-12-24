@@ -587,7 +587,7 @@ theorem c138_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
         omega
       · have := (hR.1 0 h0).2.2 _ hc
         rw [lines0_zero] at this
-        exact this.2 (h14 _ h)) hlen' hr
+        exact this.2.2 (h14 _ h)) hlen' hr
   have hIn' := RtIn.frame' hx hIn hk hW hWf hF'
   have e30 : gOf σ192 env 30 = g 30 := rfl
   refine to192 hx hA rfl hVG hmo e18 e19 hm hpc hok (fun a h ↦ ?_)
