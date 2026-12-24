@@ -437,7 +437,7 @@ theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   have hreg1 : ∀ q ∈ [Reg64.rbp, .r12, .r13], reg st1.data q = reg st.data q :=
     fun q hq ↦ reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkeep1 hq
   have hrbx1 : reg st1.data .rbx = BitVec.ofNat 64 X.T := (hm1.regs _ _ hbx1).trans hL40
-  have hrax2 : reg st2.data .rax = X.tb + BitVec.ofNat 64 X.dtp := by rw [hrax, hrdi1, hidx.1.2]
+  have hrax2 : reg st2.data .rax = X.tb + BitVec.ofNat 64 X.dtp := by rw [hrax.1, hrdi1, hidx.1.2]
   have hr12 : reg st2.data .r12 = reg m0 .rdx :=
     (hpost.1.1 .r12 rfl).trans ((hreg1 .r12 (by simp)).trans h.r12)
   have hrbx2 : reg st2.data .rbx = BitVec.ofNat 64 X.T := (hpost.1.1 .rbx rfl).trans hrbx1
