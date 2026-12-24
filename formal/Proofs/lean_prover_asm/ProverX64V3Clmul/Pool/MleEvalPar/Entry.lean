@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Pool.MleEvalPar.TrampExec
 public import ProverX64V3Clmul.Pool.MleEvalPar.Contract
 public import ProverX64V3Clmul.Runtime.Common

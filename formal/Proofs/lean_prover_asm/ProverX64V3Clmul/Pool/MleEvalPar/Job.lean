@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Pool.MleEvalPar.Head
 public import ProverX64V3Clmul.Pool.MleEvalPar.Eval
 public import ProverAsm.Runtime.FirstDispatch

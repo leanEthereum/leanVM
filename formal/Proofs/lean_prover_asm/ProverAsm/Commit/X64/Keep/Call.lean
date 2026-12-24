@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Commit.X64.Keep.Inv
 public import Elf.X64.Sym.Cfg.Rt
 

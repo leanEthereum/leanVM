@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Commit.X64.Keep.Start
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverAsm.Runtime.Fragment

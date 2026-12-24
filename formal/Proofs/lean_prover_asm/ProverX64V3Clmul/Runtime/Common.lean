@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import Elf.X64.Frame
 public import Elf.X64.Got
 public import Elf.X64.Sym.Run
