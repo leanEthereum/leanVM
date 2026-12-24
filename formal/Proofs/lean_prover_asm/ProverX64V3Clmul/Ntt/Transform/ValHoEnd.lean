@@ -298,7 +298,8 @@ theorem Call.ho_hout_of {k Sd : Nat} {x : HoLinW} (hS : fsz + 8 ≤ c.S) (hx : c
     (hseq : SinkSeq c.j c.J c.H (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts))))
     (hfin : ∀ pool f z, pool.threads = c.T → ∀ d, c.WinAt (c.s4 pool f z) d → c.WinAt c.final d)
     (hHead : ∀ g st, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st → c.HoHead Sd st.data)
-    (hDone : ∀ w0 σc lines σ' lines' (d0 : MachineData) (st : MachineState), c.HoHd (c.kctx w0) σc lines d0 →
+    (hDone : ∀ w0 σc lines σ' lines' (d0 : MachineData) (st : MachineState), c.plan.fusesRows = false →
+      c.HoHd (c.kctx w0) σc lines d0 → c.HoHead Sd d0 → HeadInv hoK (c.kctx w0) σc lines d0 → c.KitStk hoK (c.kctx w0) d0 →
       AtDoneK hoK k (c.kctx w0) σc lines (c.hoBfD d0) c.hoValK d0 σ' lines' st →
       ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
         Blocks c.a.firstRow c.a.windowRows c.kL bs) :
@@ -309,7 +310,6 @@ theorem Call.ho_hout_of {k Sd : Nat} {x : HoLinW} (hS : fsz + 8 ≤ c.S) (hx : c
   obtain ⟨kc, σc, lines, n, Sd', Sw, d0, σ', lines', hK, ⟨hHd, rfl⟩, hD⟩ := hKD
   have hHd' := hHd
   obtain ⟨h, ⟨w0, rfl⟩, -, hd, -, -, -⟩ := hHd
-  obtain ⟨bs, hDn, hHp, hBl⟩ := hDone w0 σc lines σ' lines' st.data _ hHd' hD
   -- the window at the head: the model's buffer after `transform`
   have hP := hA.p.2.2.2.2
   rw [c.memAt_eq (i := 1231) (by decide)] at hP
@@ -318,6 +318,7 @@ theorem Call.ho_hout_of {k Sd : Nat} {x : HoLinW} (hS : fsz + 8 ≤ c.S) (hx : c
   have hkc : c.KitCtx (c.kctx w0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   have hStk : c.KitStk hoK (c.kctx w0) st.data :=
     c.kitStkK h rfl (by decide) hK.inv hkc hd rfl (by show c.S - fsz + fsz ≤ c.S; omega)
+  obtain ⟨bs, hDn, hHp, hBl⟩ := hDone w0 σc lines σ' lines' st.data _ hnf hHd' (hHead g st hA) hK.inv hStk hD
   have hwd := c.ho_winAt h hS hx hJrs hFrs hseq hd hK.inv hStk hD (fun _ hs1 hf1 hk ↦ (hHead g st hA).heapOff_pub hK.inv hs1 hf1 hk) hw
   obtain ⟨m, m', -, -, hE⟩ := hD.eff
   exact c.ho_fact1417 hA.p hD.df ⟨bs, σ', lines', hDn, hHp, hBl, hfin pool f z hT _ hwd, wordAt_one_of_get hE.it⟩
@@ -343,7 +344,8 @@ theorem Call.seg_hoE {k Sd Sw : Nat} (hk : Placed AdditiveNttF64Transform.code k
         c.hoArgs.Jc c.hoReady c.cellsF (c.hoRt st.data).1 (c.hoRt st.data).2 c.H st'.data)
     (hcomp : c.j.Composes c.J c.H)
     (hfin : ∀ pool f z, pool.threads = c.T → ∀ d, c.WinAt (c.s4 pool f z) d → c.WinAt c.final d)
-    (hDone : ∀ w0 σc lines σ' lines' (d0 : MachineData) (st : MachineState), c.HoHd (c.kctx w0) σc lines d0 →
+    (hDone : ∀ w0 σc lines σ' lines' (d0 : MachineData) (st : MachineState), c.plan.fusesRows = false →
+      c.HoHd (c.kctx w0) σc lines d0 → c.HoHead Sd d0 → HeadInv hoK (c.kctx w0) σc lines d0 → c.KitStk hoK (c.kctx w0) d0 →
       AtDoneK hoK k (c.kctx w0) σc lines (c.hoBfD d0) c.hoValK d0 σ' lines' st →
       ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
         Blocks c.a.firstRow c.a.windowRows c.kL bs) :
