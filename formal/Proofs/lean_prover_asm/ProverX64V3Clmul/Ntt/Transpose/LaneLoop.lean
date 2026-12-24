@@ -162,7 +162,7 @@ theorem lane_bounds (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hTS :
   have hcap := hx.capture
   refine ⟨by rw [hg.2.2.2.1]; exact Nat.le_mul_of_pos_left _ hg.2.1, TS.chunk8 hx hTS,
     hcap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hcap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
-    hcap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, ?_, hg.2.2.2.2.2⟩
+    hcap.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, ?_, hg.2.2.2.2.2.1⟩
   have ht := hx.tiles (Nat.lt_of_le_of_lt hTS.2.2.1 hTS.2.2.2.1)
   have := hTS.2.2.2.1
   unfold TCapture.tiles at ht
