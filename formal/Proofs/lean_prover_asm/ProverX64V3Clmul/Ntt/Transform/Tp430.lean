@@ -66,7 +66,8 @@ theorem Call.s430 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     obtain ⟨hr430, hs430, -⟩ := tls_regs.2.2.2.2
     refine Eventually.mono (Call.tlsLeaf (A := c430) (B := c439) (i := 430) (j := 439) (S := w430.S1) (σ := []) hp hPM hT htls hplt hSr
       ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl (by decide)
-      (fun _ _ _ h => h) hA hm hpc w430_1 w430_cov rfl hr430 hs430 ?_) fun s h => h.imp_right .inl
+      (fun _ _ _ h => h) hA hm hpc (fun q hq => .inl (List.mem_singleton.mp hq)) w430_1 w430_cov rfl hr430 hs430
+      ?_) fun s h => h.imp_right .inl
     intro g' d glow g30 gσ hdf
     refine ⟨by decide, ⟨⟨hdf, by rw [glow 21 (by decide)]; exact hb.b0.logd, by rw [glow 29 (by decide)]; exact hb.b0.num⟩,
       fun _ => by rw [glow 22 (by decide)]; exact hb.g22 (by decide),

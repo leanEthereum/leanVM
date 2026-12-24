@@ -173,8 +173,8 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "__tls_get_addr@PLT" B.i)) {σ : List (Nat × Sym)}
-    (hok : callOk2 σ [(.rax, 30)] [] A B 7 S limF [] [] = true)
-    (hcov : (A.dirty ++ limF ++ []).all (covered σ (exOf [(.rax, 30)] []) A B) = true)
+    {lim : List (Nat × Nat × Nat)} (hlim : LimOk lim) (hok : callOk2 σ [(.rax, 30)] [] A B 7 S lim [] [] = true)
+    (hcov : (A.dirty ++ lim ++ []).all (covered σ (exOf [(.rax, 30)] []) A B) = true)
     (hσ : σ.all (fun q => decide (30 ≤ q.1)) = true)
     (hrdi : S.reg .rdi = some (.label inTaskTlsIndexLabel)) (hrsp : S.reg .rsp = some (.ptr 0 0))
     (hbase : ∀ (g' : Nat → BitVec 64) (d : MachineData), (∀ n < 30, g' n = g n) → g' 30 = c.sc.tbs 0 →
@@ -185,7 +185,7 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
   have hAp : Plain A := hAl.plain
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : Kept c.m0.dmem st1.data.dmem := fun p hp => hk1 p (hA.kept p hp)
-  have hw : writesWithin S limF = true := by
+  have hw : writesWithin S lim = true := by
     have := hok
     simp only [callOk2, Bool.and_eq_true] at this
     exact this.1.1.1.1.2
@@ -193,7 +193,7 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
   have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
   have hPM1 : PM i g st1.data := hPM.frame i i g g st.data st1.data (.inl rfl) (fun _ _ => rfl)
-    (hW.mono fun a h => walkW_of_lim hA hAp (fun q hq => .inl (List.mem_singleton.mp hq)) h) hk1 hA.p.2
+    (hW.mono fun a h => walkW_of_lim hA hAp hlim h) hk1 hA.p.2
   have hb0 : E.base 0 = g 17 := Env.base_eq (n := fsz + 8) (by
     show (A.regions g)[0]? = _
     rw [Cut.regions_get, hAl.rs]

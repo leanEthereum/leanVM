@@ -391,7 +391,7 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     intro S s1 q r hm hpc hok hcov hσ hrdi hrsp h31
     refine Eventually.mono (Call.tlsLeaf (A := c196) (B := c291) (i := 196) (j := 291) (g := g1) (st := st) (S := S)
       (σ := σ291 S) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl (by decide) (fun _ _ _ h => h) hA1 hm
-      hpc hok hcov (by rw [hσ]; rfl) hrdi hrsp ?_) fun _ h => h
+      hpc (fun q hq => .inl (List.mem_singleton.mp hq)) hok hcov (by rw [hσ]; rfl) hrdi hrsp ?_) fun _ h => h
     intro g' d glow g30 gσ hdf
     have glow2 : ∀ j, j < 30 → g' j = g j := fun j hj => (glow j hj).trans (eg j (by omega))
     have gσ' : ∀ j, j ≠ 30 → g' j = (sv (σ291v (r14S q r)) j).eval (c196.envAt k g1 st.data) := fun j hj => by

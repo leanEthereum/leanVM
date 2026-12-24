@@ -236,6 +236,91 @@ theorem w1010b_0 : callOk2 (σ1022 w1010b.S0) [(.rax, 30)] [] c842 c1022 7 w1010
 theorem w975b_0 : callOk2 (σ1022 w975b.S0) [(.rax, 30)] [] c842 c1022 7 w975b.S0 limS [] [] = true := by
   decide +kernel
 
+theorem w1010a_cov : (c842.dirty ++ limS ++ []).all
+    (covered (σ1022 w1010a.S0) (exOf [(.rax, 30)] []) c842 c1022) = true := by
+  decide +kernel
+
+theorem w975a_cov : (c842.dirty ++ limS ++ []).all
+    (covered (σ1022 w975a.S0) (exOf [(.rax, 30)] []) c842 c1022) = true := by
+  decide +kernel
+
+theorem w1010b_cov : (c842.dirty ++ limS ++ []).all
+    (covered (σ1022 w1010b.S0) (exOf [(.rax, 30)] []) c842 c1022) = true := by
+  decide +kernel
+
+theorem w975b_cov : (c842.dirty ++ limS ++ []).all
+    (covered (σ1022 w975b.S0) (exOf [(.rax, 30)] []) c842 c1022) = true := by
+  decide +kernel
+
+/-- `min(a, max_g)` (ghost `27`, `cmovae`). -/
+def dkMinS (a : Sym) : Sym := .ite (.not (.cmp .ult .W64 a (.var 27))) (.var 27) a
+
+/-- The deep pass's layers a task, `max(dkMinS a, log_d - deep_start)` (`cmovbe`). -/
+def dkMaxS (a : Sym) : Sym :=
+  .ite (.or (.cmp .ult .W64 (dkMinS a) (.bin .sub .W64 (.var 21) (.var 26)))
+      (.cmp .eq .W64 (dkMinS a) (.bin .sub .W64 (.var 21) (.var 26))))
+    (.bin .sub .W64 (.var 21) (.var 26)) (dkMinS a)
+
+/-- The deep pass's chunk, `num_ntts << dkMaxS a` words. -/
+def dkChunkS (a : Sym) : Sym := .bin .shl .W64 (.var 29) (.bin .and .W32 (.un .trunc .W32 (dkMaxS a)) (.lit 63))
+
+/-- `log_d - par_log`, the deep pass's bound from `2^12` rows on. -/
+def dkA2S : Sym := .bin .sub .W64 (.var 21) parS
+
+/-- `log_d ≤ deep_start`: no deep pass. -/
+def le26B : SBool := .or (.cmp .ult .W64 (.var 21) (.var 26)) (.cmp .eq .W64 (.var 21) (.var 26))
+
+/-- The source's new tag is not `2` (`Message`). -/
+def tag2B : SBool := .not (.cmp .eq .W64 (.var 34) (.lit 2))
+
+/-- `log_d < 12`. -/
+def lt12B : SBool := .cmp .ult .W64 (.var 21) (.lit 12)
+
+/-- `x` is zero (`test`). -/
+def chunkZB (x : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)
+
+/-- The window's length and `x` are below `2^32` (`or; shr $32`). -/
+def chunk32B (x : Sym) : SBool := .cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 (.load 1 8 8) x) (.lit 32)) (.lit 0)
+
+/-- `w842`'s leaves: no deep pass (to `c1160`); below `2^12` rows, the panic at 1559 (the chunk zero), the
+divisions of the window's length by the chunk (1009 `divl %ecx`, 974 `divq %rcx`), `with_message` (`c926`, the tag
+`2`); from `2^12` rows, the panic at 1538 (`next_power_of_two` overflows) and the same with `par_log` in the
+chunk. -/
+theorem w842_leaves : run code jt cuts c842.i c842.S = some
+    [⟨[(le26B, true)], w842.S0, .at 1160⟩,
+     ⟨[(chunkZB (dkChunkS (.var 21)), true), (tag2B, true), (lt12B, true), (le26B, false)], w842.S1, .at 1559⟩,
+     ⟨[(chunk32B (dkChunkS (.var 21)), true), (chunkZB (dkChunkS (.var 21)), false), (tag2B, true), (lt12B, true),
+       (le26B, false)], w842.S2, .stuck 1009⟩,
+     ⟨[(chunk32B (dkChunkS (.var 21)), false), (chunkZB (dkChunkS (.var 21)), false), (tag2B, true),
+       (lt12B, true), (le26B, false)], w842.S2, .stuck 974⟩,
+     ⟨[(tag2B, false), (lt12B, true), (le26B, false)], w842.S3, .at 926⟩,
+     ⟨[(chunkZB npoS, true), (lt12B, false), (le26B, false)], w842.S4, .at 1538⟩,
+     ⟨[(chunkZB (dkChunkS dkA2S), true), (tag2B, true), (chunkZB npoS, false), (lt12B, false), (le26B, false)],
+       w842.S5, .at 1559⟩,
+     ⟨[(chunk32B (dkChunkS dkA2S), true), (chunkZB (dkChunkS dkA2S), false), (tag2B, true),
+       (chunkZB npoS, false), (lt12B, false), (le26B, false)], w842.S6, .stuck 1009⟩,
+     ⟨[(chunk32B (dkChunkS dkA2S), false), (chunkZB (dkChunkS dkA2S), false), (tag2B, true),
+       (chunkZB npoS, false), (lt12B, false), (le26B, false)], w842.S6, .stuck 974⟩,
+     ⟨[(tag2B, false), (chunkZB npoS, false), (lt12B, false), (le26B, false)], w842.S7, .at 926⟩] := by
+  rw [w842]
+  decide +kernel
+
+/-- The divisions from `c842`: RDX zero, RAX the window's length, RCX the chunk. -/
+theorem w842_div : w842.S2.reg .rdx = some (.lit 0) ∧ w842.S2.reg .rax = some (.load 1 8 8) ∧
+    w842.S2.reg .rcx = some (dkChunkS (.var 21)) ∧ w842.S6.reg .rdx = some (.lit 0) ∧
+    w842.S6.reg .rax = some (.load 1 8 8) ∧ w842.S6.reg .rcx = some (dkChunkS dkA2S) := by
+  decide +kernel
+
+/-- The divisions from `c842`: 1009 (`divl %ecx`), 974 (`divq %rcx`). -/
+theorem code_div842 : code[1009]? = some (divDir .W32 .rcx) ∧ code[974]? = some (divDir .W64 .rcx) := by
+  decide +kernel
+
+/-- `c842`'s state reads none of its divisions' ghosts, 70 to 77. -/
+theorem c842_free : stFree (some 70) c842.S = true ∧ stFree (some 71) c842.S = true ∧
+    stFree (some 72) c842.S = true ∧ stFree (some 73) c842.S = true ∧ stFree (some 74) c842.S = true ∧
+    stFree (some 75) c842.S = true ∧ stFree (some 76) c842.S = true ∧ stFree (some 77) c842.S = true := by
+  decide +kernel
+
 /-! ## The deep pass's end (`c1158`) to the hand-over (`c1231`) and the return -/
 
 sym_walk w1158 := run code jt cuts c1158.i c1158.S

@@ -200,7 +200,8 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
     intro S s1 hm hpc hok hcov hrdi hrsp
     refine Eventually.mono (Call.tlsLeaf (A := c1160) (B := c1231) (i := 1160) (j := 1231) (g := g1) (st := st)
       (S := S) (σ := [(31, regV S .r14)]) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl
-      (by decide) (fun _ _ _ h => h) hA1 hm hpc hok hcov rfl hrdi hrsp ?_) fun _ h => h.imp_right .inl
+      (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => .inl (List.mem_singleton.mp hq)) hok hcov rfl hrdi hrsp
+      ?_) fun _ h => h.imp_right .inl
     intro g' d glow g30 gσ hdf
     have glow2 : ∀ j, j < 30 → g' j = g j := fun j hj => (glow j hj).trans (eg j (by omega))
     have g40 : g' 40 = g 40 := (gσ 40 (by decide)).trans (eg 40 (by decide))
