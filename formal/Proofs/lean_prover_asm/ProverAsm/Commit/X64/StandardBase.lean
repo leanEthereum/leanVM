@@ -44,6 +44,7 @@ structure Traj (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ :
   same : SameOutside m0.dmem d (Allowed σ0 S m0)
   own : ∀ p, σ.own p → σ0.own p ∨ (m0.dmem.get? p).isNone
   keeps : KeepsLive σ0 σ
+  hole : ∀ p, InHole p → (m0.dmem.get? p).isNone → (d.get? p).isNone
 
 /-- The entry's stack and runtime: `RtPre` at `m0`, the result's 48 bytes off the stack, not the runtime's and
 apart from the GOT slots. -/
@@ -139,6 +140,7 @@ theorem traj_entry (h : RtPre rt S σ0 m0) : Traj rt S σ0 m0 σ0 m0.dmem where
   same := fun _ _ => rfl
   own := fun _ hp => .inl hp
   keeps := fun _ hb => hb
+  hole := fun _ _ h => h
 
 /-- The entry's stack is not the runtime's at any point of the run. -/
 theorem Traj.not_own_scratch {d : DataMem} (ht : Traj rt S σ0 m0 σ d) (he : Entry rt S σ0 m0) {p : BitVec 64}
@@ -175,7 +177,8 @@ theorem rtPre_call {d : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) (he : Ent
 /-- **Across a call into the runtime** `c ≥ 8` bytes under the entry's RSP, with nothing given. -/
 theorem traj_rt {d d' : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) (he : Entry rt S σ0 m0) {S' c : Nat}
     (hS : 8 + c + S' ≤ S) (hc : 8 ≤ c) (hr : rspOf d = rspOf m0 - BitVec.ofNat 64 c)
-    (hp : RtPost rt S' σ σ' (fun _ ↦ False) d d') (hk : KeepsLive σ σ') : Traj rt S σ0 m0 σ' d'.dmem where
+    (hp : RtPost rt S' σ σ' (fun _ ↦ False) d d') (hk : KeepsLive σ σ') (hh : HoleKept d d') :
+    Traj rt S σ0 m0 σ' d'.dmem where
   inv := hp.2.1
   live := hp.2.2.1
   got := hp.2.2.2.2.2
@@ -198,6 +201,7 @@ theorem traj_rt {d d' : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) (he : Ent
     · exact .inr (unmapped_of_kept ht.kept h)
     · exact h.elim
   keeps := fun b hb => hk b (ht.keeps b hb)
+  hole := fun p hp hn => hh p hp (ht.hole p hp hn)
 
 omit [Kraken.Labels] in
 theorem addr_of_inRange {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
@@ -225,7 +229,8 @@ theorem traj_write {W : BitVec 64 → Prop} {d d' : DataMem} (ht : Traj rt S σ0
   have hS0 := he.pre.1
   refine ⟨rt.inv_frame σ d d' ht.inv fun p ho => hs p fun h => hnot p h ho,
     ⟨ht.live.1, ht.live.2.1, fun b hb => ⟨fun i hi => hk _ ((ht.live.2.2 b hb).1 i hi),
-      (ht.live.2.2 b hb).2⟩⟩, ⟨fun l hl => ?_, ht.got.2.1, ht.got.2.2⟩, kept_trans ht.kept hk, ?_, ht.own, ht.keeps⟩
+      (ht.live.2.2 b hb).2⟩⟩, ⟨fun l hl => ?_, ht.got.2.1, ht.got.2.2⟩, kept_trans ht.kept hk, ?_, ht.own,
+      ht.keeps, ?_⟩
   · obtain ⟨⟨hm, hv⟩, hnw, hno⟩ := ht.got.1 l hl
     have hb : ∀ i < 8, d'.get? (gotAddr l + BitVec.ofNat 64 i) = d.get? (gotAddr l + BitVec.ofNat 64 i) := by
       intro i hi
@@ -250,6 +255,22 @@ theorem traj_write {W : BitVec 64 → Prop} {d d' : DataMem} (ht : Traj rt S σ0
     · rcases h with h | h
       · exact .inl h
       · exact .inr (.inr (.inr h))
+  · -- The writes are to data memory: the entry's stack, the result, live blocks.
+    intro p hp hn
+    have hd := ht.hole p hp hn
+    rw [hs p fun hw => ?_]
+    · exact hd
+    rcases hW p hw with h | h | ⟨-, b, hb, h⟩
+    · obtain ⟨i, hi, rfl⟩ : ∃ i < S, p = rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i :=
+        ⟨_, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega⟩
+      have := hS0.2.2 i (by omega)
+      simp_all
+    · obtain ⟨i, hi, rfl⟩ := addr_of_inRange h
+      have := he.outMapped i hi
+      simp_all
+    · obtain ⟨i, hi, rfl⟩ := addr_of_inRange h
+      have := (ht.live.2.2 b hb).1 i hi
+      simp_all
 
 end
 

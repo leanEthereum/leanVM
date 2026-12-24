@@ -337,6 +337,10 @@ codeword's `log_d`, `num_ntts`, `start`, `deep_start`, `max_g`. -/
 def planW : List Write :=
   [⟨0, 336, 8, .var 52⟩, ⟨0, 344, 8, .var 53⟩, ⟨0, 352, 8, .var 54⟩, ⟨0, 360, 8, .var 55⟩, ⟨0, 368, 8, .var 56⟩]
 
+/-- `log_n` at `120` (`128` in the frame, ghost 25), which the code after the fragment reads (`proveCommitLoc`'s
+`slots`). -/
+def logW : Write := ⟨0, 128, 8, .var 25⟩
+
 /-- The codeword's words of a plan that keeps a buffer (`Whole`, tag `0`, or `BeforeDeep`, `1`: ghost 50):
 its `Vec` at `48` (capacity, buffer, length: the window's). -/
 def keptW : List Write :=
@@ -356,7 +360,7 @@ def cFr : Cut2 where
   i := 3614
   rs := rsL
   regs := doneR ++ [(.rbx, .ptr 0 304), (.rdi, .var 42)]
-  words := gotW ++ inW ++ setupW ++ [builderW] ++ nothingW
+  words := gotW ++ inW ++ setupW ++ [builderW, logW] ++ nothingW
   dirty := dirtyF
   labels := labsL
   ro := [1, 2, 3]
@@ -367,7 +371,7 @@ def cF : Cut2 where
   i := 3615
   rs := rsL
   regs := doneR ++ [(.rbx, .ptr 0 304)]
-  words := gotW ++ inW ++ setupW ++ [builderW] ++ nothingW
+  words := gotW ++ inW ++ setupW ++ [builderW, logW] ++ nothingW
   dirty := dirtyF
   labels := labsL
   ro := [1, 2, 3]
@@ -381,14 +385,14 @@ def cC : Cut2 where
   i := 3631
   rs := rsL
   regs := doneR ++ [(.rbx, .ptr 0 488)]
-  words := gotW ++ inW ++ setupW ++ copyW ++ keptW
+  words := gotW ++ inW ++ setupW ++ logW :: copyW ++ keptW
   dirty := dirtyF
   labels := labsL
   ro := [1, 2, 3]
   ret := 3634
 
 /-- **After `memcpy`**, the plan keeping nothing. -/
-def cC2 : Cut2 := { cC with words := gotW ++ inW ++ setupW ++ copyW ++ nothingW }
+def cC2 : Cut2 := { cC with words := gotW ++ inW ++ setupW ++ logW :: copyW ++ nothingW }
 
 /-- The tree `finish` left at `240` (`248` in the frame): its nodes' buffer (ghost 57) and their count (ghost
 58). -/
@@ -399,13 +403,13 @@ def cX : Cut2 where
   i := 3634
   rs := rsL
   regs := doneR
-  words := gotW ++ inW ++ setupW ++ copyW ++ keptW ++ treeW
+  words := gotW ++ inW ++ setupW ++ logW :: copyW ++ keptW ++ treeW
   dirty := dirtyF
   labels := labsL
   ro := [1, 2, 3]
 
 /-- **After `finish`**, the plan keeping nothing. -/
-def cX2 : Cut2 := { cX with words := gotW ++ inW ++ setupW ++ copyW ++ nothingW ++ treeW }
+def cX2 : Cut2 := { cX with words := gotW ++ inW ++ setupW ++ logW :: copyW ++ nothingW ++ treeW }
 
 /-- The root's offset in the nodes' buffer, `32 · (count − 1)` (`shlq $5`). -/
 def rootOffS : Sym := .bin .shl .W64 (.bin .sub .W64 (.var 58) (.lit 1)) (.lit 5)
@@ -417,7 +421,7 @@ def cY : Cut2 where
   i := 3639
   rs := rsL ++ [(59, 32)]
   regs := doneR ++ [(.rax, .var 57), (.rdi, rootOffS)]
-  words := gotW ++ inW ++ setupW ++ copyW ++ keptW ++ treeW
+  words := gotW ++ inW ++ setupW ++ logW :: copyW ++ keptW ++ treeW
   dirty := dirtyF
   born := [4]
   labels := labsL
@@ -425,7 +429,7 @@ def cY : Cut2 where
   aliases := [(.bin .add .W64 (.var 57) rootOffS, 4, 0)]
 
 /-- **At the root's load**, the plan keeping nothing. -/
-def cY2 : Cut2 := { cY with words := gotW ++ inW ++ setupW ++ copyW ++ nothingW ++ treeW }
+def cY2 : Cut2 := { cY with words := gotW ++ inW ++ setupW ++ logW :: copyW ++ nothingW ++ treeW }
 
 /-- The state after a division `step_div` steps over: RAX and RDX the variables `a` and `a + 1` (the quotient
 and the remainder), the flags unknown. -/

@@ -349,7 +349,7 @@ theorem inline_spec [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} 
   intro m hP
   refine (hjob ⟨0, job.tasks, w0⟩ ⟨hn, Nat.le_refl _, hw0⟩ σ lines m hP).mono fun _ hpo ↦
     hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf⟩, hst, -⟩
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf, -⟩, hst, -⟩
   exact ⟨hpc, hsp, ⟨[⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩, hs,
     fun q hq ↦ hso q fun h' ↦ hq (h'.imp_right And.left)⟩, ⟨σ', lines', hst⟩, hsv, hdf⟩
 

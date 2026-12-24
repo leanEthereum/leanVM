@@ -171,7 +171,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ2, hcase⟩, hdf2⟩
   have hrdi0 : reg st1.data .rdi ≠ 0 := by rw [hrdi]; exact h26z
-  obtain ⟨-, hpost, hlive2⟩ := hcase.resolve_left fun h => hrdi0 h.1
+  obtain ⟨-, hpost, hlive2⟩ := hcase.1.resolve_left fun h => hrdi0 h.1
   -- a byte of the offsets' buffer is none of what the call may change
   have hnot : ∀ i < 8 * sizes.length, ¬(σ1.own (g 32 + BitVec.ofNat 64 i) ∨
       scratch st1.data Sr (g 32 + BitVec.ofNat 64 i) ∨

@@ -68,6 +68,9 @@ def maxCells : Nat := 2 ^ 28
 /-- `MAX_INDEX` (`hints.rs:14`): `1 << MAX_LOG_BYTECODE` with `MAX_LOG_BYTECODE = 30`. -/
 def maxIndex : Nat := 2 ^ 30
 
+/-- Cells index the g-power table. -/
+theorem maxCells_le_maxIndex : maxCells ≤ maxIndex := Nat.pow_le_pow_right (by decide) (by decide)
+
 /-- `MAX_STEPS` (`execute.rs:206`), with `MAX_STACKED_LOG = 30`, `MIN_COMMITTED_COLUMNS = 8` and
 `ROW_CELLS = 30`. -/
 def maxSteps : Nat := min (2 ^ 30 / 8) ((2 ^ 32 - 2) / 30)

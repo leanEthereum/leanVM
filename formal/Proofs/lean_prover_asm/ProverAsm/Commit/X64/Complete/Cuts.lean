@@ -33,6 +33,7 @@ The divisions (`div`, which the executor does not follow) stop a walk; the walk 
   entry of the counters' outer box (region 2, ghost 36, at R8 + R9: the box (34) and `16 (level + h)` (35));
 - `cX` (122): the `lock xadd` of the unit's counter (region 3, ghost 39, at R8 + 8 RAX: the level's counters
   (37) and the unit's index), RCX and R9 `n >> h` (38);
+- `cXa` (123): right after it, R9 the counter's old value (44), the boundary after the arrival's atomic access;
 - `c2` (133): the whole level's climb, `n` (RSI, 20) and `level` (RDI, 21);
 - `c5` (147), `c5r` (168): its loop, before and after `hash_many_from_state_uninit`: the level (RBP, 26),
   the count (R13, RSI; 28), the levels left (R12, 29), `2N` (RDX, R15; 30), `(2N) >> cut` (RBX, 25).
@@ -142,6 +143,17 @@ def cX : Cut2 where
   dirty := limF
   ro := [1, 2]
   aliases := [(.bin .add .W64 (.var 37) (.bin .mul .W64 (.var 40) (.lit 8)), 3, 0)]
+
+/-- Right after the `lock xadd`: R9 the counter's old value (ghost 44), the registers as at `cX`, the frame
+and the builder: the walk from it reads neither the counters' outer box nor the counter (a claim accesses the
+counters only by their atomic instructions). -/
+def cXa : Cut2 where
+  i := 123
+  rs := rs2
+  regs := divRegs ++ [(.rcx, .var 38), (.r8, .var 37), (.r9, .var 44)]
+  words := pW
+  dirty := limF
+  ro := [1]
 
 /-- The whole level's climb: `n` (RSI), `level` (RDI). -/
 def c2 : Cut2 where

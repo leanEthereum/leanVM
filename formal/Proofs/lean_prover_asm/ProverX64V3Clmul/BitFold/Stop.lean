@@ -34,7 +34,9 @@ sym_walk wStop307 := run code (jumpTable code) [] 307 stopS
 sym_walk wStop311 := run code (jumpTable code) [] 311 stopS
 
 /-- The directives of the stop calls' cuts. -/
-@[expose] public def stopCuts : List Nat := [31, 299, 307, 311]
+def stopCuts : List Nat := [31, 299, 307, 311]
+
+end
 
 public section
 

@@ -83,7 +83,8 @@ def PC (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc :
   PE rt σ0 T pool wp cell sc m0 J (fun deferred deep σ lines d => (g 38).toNat = 0 ∧
     g 50 = BitVec.ofNat 64 (if deferred = true then 1 else 0) ∧ RowsAt m0 msg (g 42) deferred deep d.dmem ∧
     FreshK σ0 σ m0 (g 42, 8 * winWords m0 (g 38).toNat) d ∧
-    OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧ CopyAt m0 d.dmem) g d
+    OffLines T lines (g 42, 8 * winWords m0 (g 38).toNat) ∧ ((g 42).toNat % 8 = 0 ∧ g 42 ≠ 0#64) ∧
+    CopyAt m0 d.dmem) g d
 
 /-- **After `free`** of the window's buffer (`cF`), the plan keeping nothing: `PE`. -/
 def PF (rt : Runtime) (σ0 : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches) (m0 : MachineData)
@@ -423,7 +424,7 @@ theorem memcpy_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
       (PC rt σ0 T pool wp cell sc m0 msg J) g' s) s1 := by
   have hS8 : 8 ≤ S := by omega
-  obtain ⟨hdf, hG, -, hfl, v43, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hres⟩ := hA.p
+  obtain ⟨hdf, hG, -, hfl, v43, -, -, -, -, -, -, -, -, -, -, -, -, hal, -, hres⟩ := hA.p
   rw [h48, h38] at hres
   obtain ⟨deferred, deep, maxG, u0, u8, u16, u24, u32, hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hres
   have h0 := Fragment.region0 hA (show cT.rs[0]? = some (17, 2888 + 8) from rfl) st.data
@@ -453,7 +454,7 @@ theorem memcpy_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   exact ⟨hdf2, hG.of_low fun j hj => look j (by omega), by show _ ∨ _; rw [look 38 (by omega)]; exact hfl, v43,
     deferred, deep, maxG, ⟨(eσ 52).trans L52, (eσ 53).trans L53, (eσ 54).trans L54, (eσ 55).trans L55,
       (eσ 56).trans L56, hsd, hdN, hdef1, hdef2⟩, σ, lines, ev, tb, hrt2, hnl2, hJ2,
-    rfl, (eσ 50).trans (by rw [htd]; rfl), hrow2, hfb1.keep hfb1.1 hk12, hlb, hcopy⟩
+    rfl, (eσ 50).trans (by rw [htd]; rfl), hrow2, hfb1.keep hfb1.1 hk12, hlb, hal, hcopy⟩
 
 /-- **From `cT`**: back to the windows' loop while windows are left (`cL`, `PL`); after the last, the panic at
 7851, `free`'s call when the plan keeps nothing (`cFr`, `PFr`), or `memcpy` of the builder when the codeword keeps
@@ -462,7 +463,8 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hJF : JFrame σ0 T sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT (PT rt σ0 T pool wp cell sc m0 msg J) g st) :
     Eventually (step1 Host.exe) (fun s =>
-      (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g' s) ∨
+      (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g' s ∧
+        g' 48 = g 48) ∨
       (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr rt σ0 T pool wp cell sc m0 J) g' s) ∨
       (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
         (PC rt σ0 T pool wp cell sc m0 msg J) g' s) ∨ AtStop s) st := by
@@ -500,7 +502,7 @@ theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       walkT h hS8 hJF hA hm wr0 (by decide) (by decide) (by decide)
     refine .done _ (.inl ⟨_, At2.next hA hm hpc ok0 (fresh2_none (by decide)) (fun q hq => by simp [cL] at hq)
       (fun q hq => by simp [cL] at hq)
-      (fun a ha => ha.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) cov0 h)) fun h => h.elim) ?_⟩)
+      (fun a ha => ha.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) cov0 h)) fun h => h.elim) ?_, rfl⟩)
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hal, -, -⟩ := hA.p
     have e : gOf [] (cT.envAt k g st.data) = g := funext fun _ => rfl
     rw [e]
@@ -632,10 +634,7 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
       (fun q hq ⟨r, hr, hin⟩ => by
         rw [List.mem_singleton] at hr
         subst hr
-        rcases hq with hpm | ⟨i, hi, hc⟩
-        · exact hrt1.2.2.1.2.2.2.2 q hpm _ hfb1.1 hin
-        have htls := h.2.2.2.2.1.2.2.2.1 i hi
-        exact not_new_of (htls.2.2.2 q hc).1 (mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc) (hfb1.byte hin))
+        exact not_poolReads_of h hS8 hrt1.2.2.2.1 (.inl (hfb1.byte hin)) (hq.imp_left .inl))
       (fun b hb hn => hl1 b hb fun e => hn (by rw [e]; exact List.mem_singleton_self _))
       (fun b hb hn => absurd (hl2 b hb) hn)
       fun q ho => (hpost.2.2.2.2.1 q ho).imp id fun h1 => h1.imp id fun hg =>

@@ -44,11 +44,6 @@ open LeanVM.Protocol.Verifier
 def wordByte (base : BitVec 64) (f : Nat → UInt64) (p : BitVec 64) : UInt8 :=
   byteOf (f ((p - base).toNat / 8)).toBitVec ((p - base).toNat % 8)
 
-theorem toNat_add_ofNat_sub {base : BitVec 64} {k : Nat} (hk : k < 2 ^ 64) :
-    (base + BitVec.ofNat 64 k - base).toNat = k := by
-  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt hk
-
 /-- **A buffer's word after a dispatch**: if `drain` left the buffer `b`'s bytes as `wordByte`
 of `f x`, `x` the inputs at the start, word `i` of the buffer is `f x i` when its bytes are outside
 the scratch stack, the counter and the heap's scratch. -/
@@ -66,7 +61,7 @@ theorem BufsPost.word {bs : List Buf} {I : Type} {decode : DataMem → I}
   have ha : b.base + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 k =
       b.base + BitVec.ofNat 64 (8 * i + k) := by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  have hoff := toNat_add_ofNat_sub (base := b.base) (k := 8 * i + k) (by omega)
+  have hoff := toNat_add_ofNat_sub b.base (x := 8 * i + k) (by omega)
   have hin : InRange b.base b.size (b.base + BitVec.ofNat 64 (8 * i + k)) := by
     simp only [InRange]; rw [hoff]; omega
   rw [ha, h.1 _ (hf k hk).1 (hf k hk).2, ite_eq_left ⟨b, hb, hin⟩, hval _ _ hin, wordByte, hoff,
@@ -98,7 +93,7 @@ theorem decodeInputs_congr (inp : BitVec 64) {k : Nat} (hk : 200 * k ≤ 2 ^ 64)
       inp + BitVec.ofNat 64 (8 * (25 * j.val + l.val) + i) := by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   simp only [inputsBytes, InRange]
-  rw [e, toNat_add_ofNat_sub (by omega)]
+  rw [e, toNat_add_ofNat_sub _ (by omega)]
   exact hlt
 
 /-- `run`'s values on the column at `col`: the model's `write_committed` column of the inputs. -/
@@ -189,7 +184,7 @@ theorem decodeCommitted_congr (cm : BitVec 64) {N : Nat} (hN : 8 * N ≤ 2 ^ 64)
     have e : cm + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 i = cm + BitVec.ofNat 64 (8 * j + i) := by
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     simp only [InRange]
-    rw [e, toNat_add_ofNat_sub (by omega)]
+    rw [e, toNat_add_ofNat_sub _ (by omega)]
     omega
   · rfl
 

@@ -16,7 +16,10 @@ live blocks `bs` on top of the entry's.
 - `RtNow.frame`, `RtNow.frameBs`: a write off the runtime, or in the trampoline's blocks, keeps it;
 - `RtNow.of_rtPost`: a call into the runtime keeps it, with the live blocks the call leaves;
 - `RtNow.calloc`, `RtNow.free`: an allocation adds its block (if it does not fail), a `free` of the
-  trampoline's newest block takes it off.
+  trampoline's newest block takes it off;
+- `HoleNow`: the hole `[2^62, 2^63)` kept since the entry (`HoleKept`), through walks
+  (`HoleNow.frame`) and calls that leave it alone (`HoleNow.call`, `calloc_holeKept`,
+  `free_holeKept`).
 -/
 
 namespace ProverAsm.Witness.X64.Tramp
@@ -213,7 +216,7 @@ theorem RtNow.calloc {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (
           BytesAt m2.dmem p (List.replicate n 0) ∧
           RtNow rt T tbs off lines σ0 m0 ((p, n) :: bs) m2.dmem)) := by
   intro n p
-  obtain ⟨σ', ⟨hpost, hres⟩, hz⟩ := h
+  obtain ⟨σ', ⟨hpost, hres, -⟩, hz⟩ := h
   have hG : ∀ q, (fun _ ↦ False : BitVec 64 → Prop) q → σ0.own q ∨ Unm m0 q := fun _ h ↦ h.elim
   refine ⟨σ', hpost, ?_⟩
   rcases hres with ⟨h0, hl⟩ | ⟨hne, hh, -, hl⟩
@@ -245,13 +248,90 @@ theorem RtNow.free {S : Nat} {σ : RtState} {m1 m2 : MachineData} {bs : List (Bi
     (hcell : ∀ i < T, ∀ q, InRange (scratchCell (tbs i) off) scratchCellBytes q → ¬ scratch m1 S q)
     (hrdi : reg m1 .rdi = p) (hp : p ≠ 0) (h : FreePost rt S σ n m1 m2) :
     ∃ σ', RtPost rt S σ σ' (InRange p n) m1 m2 ∧ RtNow rt T tbs off lines σ0 m0 bs m2.dmem := by
-  obtain ⟨σ', ⟨h0, -⟩ | ⟨-, hpost, hl⟩⟩ := h
+  obtain ⟨σ', ⟨h0, -⟩ | ⟨-, hpost, hl⟩, -⟩ := h
   · exact absurd (hrdi ▸ h0) hp
   rw [hrdi] at hpost hl
   refine ⟨σ', hpost, RtNow.of_rtPost htls0 htls hown hk0 hpost (fun q hq ↦ ?_) hcell
     (by rw [hl, hlive, List.cons_append, List.erase_cons_head]) fun b hb ↦ hborn b (.tail _ hb)⟩
   obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
   exact hborn _ List.mem_cons_self j hj
+
+/-! ## The hole -/
+
+omit [Kraken.Labels] in
+/-- **The hole kept since `m0`**: no byte of the hole `[2^62, 2^63)` that was not data memory at
+`m0` is data memory in `d` (at a machine `m`, `HoleKept m0 m`). A walk keeps it (`HoleNow.frame`),
+and so does a call into the runtime whose contract leaves the hole alone (`HoleNow.call`). -/
+def HoleNow (m0 : MachineData) (d : DataMem) : Prop :=
+  ∀ p, InHole p → (m0.dmem.get? p).isNone → (d.get? p).isNone
+
+omit [Kraken.Labels] in
+theorem holeNow_refl (m0 : MachineData) : HoleNow m0 m0.dmem := fun _ _ h ↦ h
+
+omit [Kraken.Labels] in
+/-- **A call that leaves the hole alone keeps it.** -/
+theorem HoleNow.call {m1 m2 : MachineData} (h : HoleNow m0 m1.dmem) (hk : HoleKept m1 m2) :
+    HoleNow m0 m2.dmem :=
+  fun p hp h0 ↦ hk p hp (h p hp h0)
+
+omit [Kraken.Labels] in
+/-- **A write to bytes that were data memory at `m0` or are now keeps it.** -/
+theorem HoleNow.frame {d d' : DataMem} (h : HoleNow m0 d) {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W) (hW : ∀ p, W p → ¬ Unm m0 p ∨ (d.get? p).isSome) :
+    HoleNow m0 d' := fun p hp h0 ↦ by
+  have hd := h p hp h0
+  by_cases hw : W p
+  · rcases hW p hw with hu | hm
+    · exact absurd h0 hu
+    · rw [Option.isNone_iff_eq_none.mp hd] at hm; cases hm
+  · rw [hs p hw]; exact hd
+
+omit [Kraken.Labels] in
+/-- At a machine, `HoleNow` is `HoleKept` from `m0`. -/
+theorem HoleNow.holeKept {m : MachineData} (h : HoleNow m0 m.dmem) : HoleKept m0 m := h
+
+/-- **The runtime now, and the hole kept since the entry**: `RtNow` and `HoleNow`, the state a
+trampoline that allocates carries so that its post states `HoleKept` (`ClaimPost`). -/
+abbrev RtNowH (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+    (lines : Nat → BitVec 64 × Nat) (σ0 : RtState) (m0 : MachineData)
+    (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
+  RtNow rt T tbs off lines σ0 m0 bs d ∧ HoleNow m0 d
+
+/-- **Both survive a write off the runtime** (`RtNow.frame`): the written bytes were data memory
+at the entry. -/
+theorem RtNowH.frame {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
+    (h : RtNowH rt T tbs off lines σ0 m0 bs d) (hk : Kept d d') {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → ¬ σ0.own p ∧ ¬ Unm m0 p ∧ OffRt σ0 T tbs off lines p) :
+    RtNowH rt T tbs off lines σ0 m0 bs d' :=
+  ⟨h.1.frame hk hs hW, h.2.frame hs fun p hp ↦ .inl (hW p hp).2.1⟩
+
+/-- **Both survive a write to the trampoline's blocks** and off the runtime (`RtNow.frameBs`): a
+written byte was data memory at the entry, or is in a live block, data memory now. -/
+theorem RtNowH.frameBs {bs : List (BitVec 64 × Nat)} {d d' : DataMem}
+    (h : RtNowH rt T tbs off lines σ0 m0 bs d) (htls0 : TlsScratch σ0 T tbs off lines m0.dmem)
+    (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → (¬ σ0.own p ∧ ¬ Unm m0 p ∧ OffRt σ0 T tbs off lines p) ∨
+      ∃ b ∈ bs, InRange b.1 b.2 p) :
+    RtNowH rt T tbs off lines σ0 m0 bs d' := by
+  refine ⟨h.1.frameBs htls0 hk hs hW, h.2.frame hs fun p hp ↦ ?_⟩
+  rcases hW p hp with hw | ⟨b, hb, hin⟩
+  · exact .inl hw.2.1
+  · obtain ⟨σ, hrt, -, hlive, -, -⟩ := h.1
+    obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hin
+    exact .inr ((hrt.2.1.2.2 b (by rw [hlive]; exact List.mem_append_left _ hb)).1 j hj)
+
+/-- `calloc` leaves the hole alone. -/
+theorem calloc_holeKept {S : Nat} {σ : RtState} {m1 m2 : MachineData}
+    (h : CallocPost rt S σ m1 m2) : HoleKept m1 m2 := by
+  obtain ⟨-, ⟨-, -, hk⟩, -⟩ := h
+  exact hk
+
+/-- `free` leaves the hole alone. -/
+theorem free_holeKept {S : Nat} {σ : RtState} {n : Nat}
+    {m1 m2 : MachineData} (h : FreePost rt S σ n m1 m2) : HoleKept m1 m2 := by
+  obtain ⟨-, -, hk⟩ := h
+  exact hk
 
 end
 

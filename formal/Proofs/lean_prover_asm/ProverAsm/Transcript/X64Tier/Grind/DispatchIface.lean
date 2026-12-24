@@ -70,7 +70,8 @@ def windowPred (tmpl : KeccakState) (pos bits w : Nat) (i : Nat) : Bool :=
 
 /-- **At the window's dispatch** (directive 153 of `grind` placed at `k`): RSP `F`, 16-aligned, R15 the
 window's first batch `w`, R14 the thread's `IN_TASK` at `it` (set: `1`), RBP `CLOSED` (`2^63`), the
-direction flag clear. `T ≥ 2` threads, the pool ready (`PoolReady`, the scratches `sc` with them),
+direction flag clear. `T ≥ 2` threads, the pool ready (`PoolReady`, the scratches `sc` with them;
+its `ready.2.2.1` is `drain`'s `WORKER_ID` word at `cell` below `T`),
 and the pool's memory apart from the statics, `IN_TASK`, `WORKER_ID` at `cell`, the runtime's
 memory and the GOT (`PoolPre`), the statics not wrapping around. The runtime at `σ` (`RtAt`). The
 job's invariant on the frame (`GrindInv`, `frameEnv`) with `best` `usize::MAX`, and `w` at
@@ -95,7 +96,6 @@ structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 6
   two : 2 ≤ T
   ready : ProverAsm.Statement.Commit.X64.PoolReady σ T p wp cell sc st.data.dmem
   pool : PoolPre p wp T it cell σ st.data.dmem
-  w0 : ∃ w0, WordAt st.data.dmem cell 8 w0 ∧ w0 < T
   inTask : WordAt st.data.dmem it 1 1
   topoNw : NoWrap (addrOf topologyLabel) topoBytes
   poolNw : NoWrap (addrOf poolLabel) poolStaticBytes

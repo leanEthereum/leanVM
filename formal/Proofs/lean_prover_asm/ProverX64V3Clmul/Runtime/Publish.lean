@@ -50,8 +50,8 @@ open NativeRustcX64 ProverAsm.Runtime
 section
 variable [Kraken.Labels]
 
-/-- The statics a dispatch reads: `TOPOLOGY`'s and `POOL`'s bytes it reads (`topoBytes`,
-`poolStaticBytes`, inside the statement's `DispatchStatics`) and `GLOBAL_PANIC_COUNT`'s. -/
+/-- The statics a dispatch reads, apart from `WORKER_ID`: `TOPOLOGY`'s and `POOL`'s bytes it reads (`topoBytes`,
+`poolStaticBytes`, as in the statement's `DispatchStatics`) and `GLOBAL_PANIC_COUNT`'s. -/
 def Statics (q : BitVec 64) : Prop :=
   InRange (addrOf topologyLabel) topoBytes q ∨ InRange (addrOf poolLabel) poolStaticBytes q ∨
     InRange (addrOf globalPanicCountLabel) 8 q
@@ -288,8 +288,8 @@ theorem _root_.ProverAsm.Runtime.PoolPre.not_statics {p wp : BitVec 64} {T : Nat
     (hq : PoolMem p wp T d q) : ¬ Statics q := by
   have ⟨hd, hg⟩ := h.statics q hq
   rintro (h1 | h1 | h1)
-  · exact hd (.inl (Nat.lt_of_lt_of_le h1 (by decide)))
-  · exact hd (.inr (.inl (Nat.lt_of_lt_of_le h1 (by decide))))
+  · exact hd (.inl h1)
+  · exact hd (.inr (.inl h1))
   · exact hg h1
 
 theorem _root_.ProverAsm.Runtime.PoolPre.wakeOk {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ : RtState} {d : DataMem}
@@ -312,6 +312,17 @@ theorem parkerOf_congr {wp : BitVec 64} {T j : Nat} (hj : j < T) {d d' : DataMem
     (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) :
     parkerOf d' wp j = parkerOf d wp j := by
   unfold parkerOf
+  rw [wordOf_congr (d' := d) fun i hi ↦ by
+    have := h _ (worker_inRange (o := 0) (i := i) hj (by unfold workerBytes; omega))
+    rw [Nat.add_zero] at this
+    exact this]
+
+omit [Kraken.Labels] in
+/-- Worker `j`'s thread handle depends only on the array. -/
+theorem threadOf_congr {wp : BitVec 64} {T j : Nat} (hj : j < T) {d d' : DataMem}
+    (h : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) :
+    threadOf d' wp j = threadOf d wp j := by
+  unfold threadOf
   rw [wordOf_congr (d' := d) fun i hi ↦ by
     have := h _ (worker_inRange (o := 0) (i := i) hj (by unfold workerBytes; omega))
     rw [Nat.add_zero] at this

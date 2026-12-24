@@ -342,7 +342,7 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
     exact ⟨h.blkB.live, h.blkB.mapped ht, h.blkB.nowrap⟩
   refine (Spec.apply (hfree σ (8 * dim)) hpc ⟨hpre, hdf⟩).mono fun st' ⟨hpc', hrsp', ⟨σf, hpost⟩, hdf'⟩ => ?_
   simp only [hdi'] at hpost
-  obtain ⟨-, hrp, hlf⟩ := hpost.resolve_left fun h' => h.blkB.ne h'.1
+  obtain ⟨-, hrp, hlf⟩ := hpost.1.resolve_left fun h' => h.blkB.ne h'.1
   obtain ⟨⟨hsv, hk⟩, hinv, hlive, hsame, hown, hgot⟩ := hrp
   have fk : ∀ q, ¬ σ.own q → ¬ scratch m0 S q → ¬ InRange B (8 * dim) q → (s.data.dmem.get? q).isSome →
       st'.data.dmem.get? q = s.data.dmem.get? q := fun q h1 h2 h3 h4 => hsame q fun hq => by
@@ -416,7 +416,7 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
       exact h.blkB.fresh t ht'
   refine ⟨hpc'.trans ?_, by rw [hrsp', hrsp], σf, P, T, ⟨⟨fun r hr => (hsv r hr).trans (hregs r hr),
     kept_trans ht.kept hk⟩, hinv, hlive, ?_, fun q hq => (hng q hq).elim .inl (fun h' => .inr (.inl h')), hgot⟩,
-    hng, hdf', ?_, ?_, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_⟩
+    hng, hdf', ?_, ?_, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_, fun p hp hn => hpost.2 p hp (ht.hole p hp hn)⟩
   · simp only [retOf, hrsp, loadInt_congr fun i hi => ret_kept c ht hi]
   · intro q hq
     have hmq : (m0.dmem.get? q).isSome := by

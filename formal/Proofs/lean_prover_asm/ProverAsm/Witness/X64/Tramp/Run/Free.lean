@@ -48,7 +48,7 @@ theorem free_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
     (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p)
     (hborn' : ∀ c ∈ (b, blockBytes) :: bs, ∀ i < c.2,
       x.σ0.own (c.1 + BitVec.ofNat 64 i) ∨ Unm x.m0 (c.1 + BitVec.ofNat 64 i))
-    (hrdi : reg st1.data .rdi = b) (hb0 : b ≠ 0)
+    (hh : HoleNow x.m0 st1.data.dmem) (hrdi : reg st1.data .rdi = b) (hb0 : b ≠ 0)
     (hpost : FreePost x.rt x.S' σ blockBytes st1.data st2.data) {t : Nat} (ht : t ≤ x.nBlocks)
     (hcol : ColDone x x.start t st1.data.dmem) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (A.envAt k g st.data) x.Out x.m0 B g' p []
@@ -62,9 +62,9 @@ theorem free_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
     obtain ⟨e, hj⟩ := eq_add_of_inRange h
     rw [e]; exact hborn' _ List.mem_cons_self _ hj
   have hframe := hrp.2.2.2.1
-  refine ⟨hx.callEff hA hrs hl hborn hB hm hr hframe hrp.1 fun a h ↦ rtFoot hown hG h, hrt2,
-    hcol.rtCall hx ht hr hk1 hown (fun a h hin ↦ ?_) hframe⟩
-  have hbB := hx.blockByte (bs := (b, blockBytes) :: bs) ⟨σ, hrtσ, htls, hlive, hown, hborn'⟩
+  refine ⟨hx.callEff hA hrs hl hborn hB hm hr hframe hrp.1 fun a h ↦ rtFoot hown hG h,
+    ⟨hrt2, hh.call (free_holeKept hpost)⟩, hcol.rtCall hx ht hr hk1 hown (fun a h hin ↦ ?_) hframe⟩
+  have hbB := hx.blockByte (bs := (b, blockBytes) :: bs) ⟨⟨σ, hrtσ, htls, hlive, hown, hborn'⟩, hh⟩
     List.mem_cons_self h
   exact hbB.2.2 hin
 
@@ -86,7 +86,7 @@ theorem c26_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S') {g 
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_26.2.1).trans f20
   have tle : (g 25).toNat + 1 ≤ x.nBlocks := by have := ht.2.1; have := hx.stopLe; omega
   have hcol1 := hcol.frame hx tle hW fun a h hin ↦ (hx.colOff a hin).1 (hx.limFrame rfl f20 h)
-  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt1
+  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn⟩, hh1⟩ := hrt1
   have hrdi : reg st1.data .rdi = g 38 := hm.regs .rdi (.var 38) chk_26.2.2.1
   have hmem : (g 38, blockBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hM, hNW, -⟩ := hrtσ.2.1.2.2 _ hmem
@@ -98,7 +98,7 @@ theorem c26_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S') {g 
       (st1.data.dmem.get? a).isNone) chk_26.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ ⟨_, h, rfl⟩
   obtain ⟨heff, hrt2, hcol2⟩ := free_eff hx hA rfl rfl rfl hB' hm hr hrtσ htls hlive hown hborn
-    hrdi (by assumption) hpost tle hcol1
+    hh1 hrdi (by assumption) hpost tle hcol1
   exact ⟨heff, (fun c hc ↦ by cases hc), fresh2_none (by decide),
     baseAliases_ok rfl rfl (by show g 26 = g 21; rw [f26, f21]), frameAlign_ok hx rfl rfl f20,
     fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) (by decide +kernel)
@@ -122,7 +122,7 @@ theorem c32_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S') {g 
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call rfl hm chk_32.2.1).trans f20
   have tle : (g 25).toNat + 1 ≤ x.nBlocks := by have := ht.2.1; have := hx.stopLe; omega
   have hcol1 := hcol.frame hx tle hW fun a h hin ↦ (hx.colOff a hin).1 (hx.limFrame rfl f20 h)
-  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt1
+  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn⟩, hh1⟩ := hrt1
   have hrdi : reg st1.data .rdi = g 32 := hm.regs .rdi (.var 32) chk_32.2.2.1
   have hmem : (g 32, blockBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hM, hNW, -⟩ := hrtσ.2.1.2.2 _ hmem
@@ -134,7 +134,7 @@ theorem c32_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S') {g 
       (st1.data.dmem.get? a).isNone) chk_32.2.2.2 fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ ⟨_, h, rfl⟩
   obtain ⟨heff, hrt2, hcol2⟩ := free_eff hx hA rfl rfl rfl hB' hm hr hrtσ htls hlive hown hborn
-    hrdi (by assumption) hpost tle hcol1
+    hh1 hrdi (by assumption) hpost tle hcol1
   exact ⟨heff, (fun c hc ↦ by cases hc), fresh2_none (by decide),
     baseAliases_ok rfl rfl (by show g 26 = g 21; rw [f26, f21]), frameAlign_ok hx rfl rfl f20,
     fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) (by decide +kernel)

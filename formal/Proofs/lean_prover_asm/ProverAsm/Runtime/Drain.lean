@@ -35,6 +35,36 @@ theorem InvFrame.runClaims {Inv : DataMem → Prop} {W : Claim → BitVec 64 →
     InvFrame.runClaims h hw hk cs (eff c d)
       (h d _ hd (hk c d) fun p hp ↦ hw c d p fun h' ↦ hp ⟨c, h'⟩)
 
+/-- `JobSpec` gives `JobSpecIn` for every `Fresh`: its precondition is the weaker. -/
+theorem JobSpec.in [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job}
+    {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
+    {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
+    {H : DataMem → List (BitVec 64 × Nat)} (h : JobSpec rt S T tbs off job cell Inv J Ready eff Same H)
+    (Fresh : BitVec 64 → Prop) : JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh :=
+  fun c hc σ lines m hm ↦ h c hc σ lines m hm.1
+
+/-- **What the runtime could hand out after a claim it could hand out before**: a claim's runtime
+step (`RtStep`) that keeps mapped memory mapped hands out only what the runtime owned, unmapped
+memory or an old scratch line. So `JobSpecIn`'s precondition carries from `drain`'s entry to every
+claim's, in the sequential view. -/
+theorem RtStep.rtMem_back [Kraken.Labels] {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData}
+    (h : RtStep rt T tbs off σ lines σ' lines' m m') (hk : Kept m.dmem m'.dmem) {p : BitVec 64}
+    (hp : RtMem σ' T lines' m'.dmem p) : RtMem σ T lines m.dmem p := by
+  rcases hp with ho | hu | ⟨i, hi, hl⟩
+  · rcases h.2.2.2.2.1 p ho with h1 | h1 | h1
+    · exact .inl h1
+    · exact .inr (.inl h1)
+    · exact .inr (.inr h1)
+  · refine .inr (.inl ?_)
+    cases hd : m.dmem.get? p with
+    | none => rfl
+    | some v =>
+      have := hk p (by rw [hd]; rfl)
+      rw [Option.isNone_iff_eq_none.mp hu] at this
+      cases this
+  · exact h.2.2.1 i hi p hl
+
 /-! A job whose claims need no readiness of their own takes `Ready := fun _ _ ↦ True`: its
 obligations hold outright. -/
 
