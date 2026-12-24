@@ -279,6 +279,11 @@ theorem RunD.gpowKeep (hr : RunD rt σs T pool wp cell sc m0 tk σ d) {σ' : RtS
   rw [gPowBlocks_agree fun p hp => hag p (.inl hp)]
   exact hr.2.2.2
 
+/-- **A source byte is none of the bytes a dispatch reads at the start.** -/
+theorem src_reads (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (htk : ∀ x ∈ tk, x ∈ a.taken)
+    {q : BitVec 64} (hs : Src σs T sc m0 tk q) (hq : DispatchReads pool wp T cell m0.dmem q) : False :=
+  (fixed_reads h hq).not_src htk hs
+
 /-- **`TABLES`' buffers along the run hold no byte of the pool's memory**: the start's by `BuildPre`, the others of the
 sources, none of which a dispatch reads. -/
 theorem gpow_notPool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (htk : ∀ x ∈ tk, x ∈ a.taken)
@@ -288,11 +293,6 @@ theorem gpow_notPool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
   rcases hr.2.2.2 x hx with hx0 | hs
   · exact h.gbPool x hx0 q hin (hpm q hq)
   · exact src_reads h htk (hs _ hin) (.inl (hpm q hq))
-
-/-- **A source byte is none of the bytes a dispatch reads at the start.** -/
-theorem src_reads (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (htk : ∀ x ∈ tk, x ∈ a.taken)
-    {q : BitVec 64} (hs : Src σs T sc m0 tk q) (hq : DispatchReads pool wp T cell m0.dmem q) : False :=
-  (fixed_reads h hq).not_src htk hs
 
 /-- The frame and `IN_TASK` are none of the bytes a dispatch reads at the start. -/
 theorem fragIt_reads (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}

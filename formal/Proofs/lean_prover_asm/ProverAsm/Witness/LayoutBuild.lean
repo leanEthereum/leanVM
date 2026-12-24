@@ -1118,7 +1118,7 @@ theorem build_pre :
       fun b hb q hq ↦ by
         rw [traceBlocksB, List.mem_singleton] at hb
         subst hb
-        exact notPoolB (.inr (inRange_bound (A := 0x212000) rfl hq (by decide)).1), placementsB⟩
+        exact notPoolB (.inr (by have := (inRange_bound (A := 0x212000) rfl hq (by decide)).1; omega)), placementsB⟩
   all_goals rw [traceBlocksB]
   all_goals rw [ht]
   all_goals try rw [buildReadsB]
