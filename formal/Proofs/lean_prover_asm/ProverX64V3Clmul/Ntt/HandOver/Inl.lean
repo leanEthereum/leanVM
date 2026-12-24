@@ -79,13 +79,14 @@ structure HoJobAt [Host] (a : HoArgs) (c : DispCtx) (σc : RtState) (lines : Nat
     ¬ DispW hoK c d q
 
 /-- **The hand-over's dispatch's inline path**: from its head (`AtInl`), the kit's facts at the
-dispatch's head (`KitAt`, `AtHeadK`) and the job's (`HoJobAt`), to a stop entry or the dispatch's
-end with `hoVal a n`. -/
+dispatch's head (`KitAt`, for any site facts `Val`: the path reads only the kit's context facts and the output's
+bytes, not `drain`'s contract) and the job's (`HoJobAt`), to a stop entry or the dispatch's end with `hoVal a n`. -/
 def HoInlSpec [Host] (k : Nat) (rt : Runtime) (X : DispPool) (Out Bf : BitVec 64 → Prop) (a : HoArgs)
     (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
-  ∀ (g : Nat → BitVec 64) (c : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (n Sd Sw : Nat)
+  ∀ (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData →
+      Prop) (g : Nat → BitVec 64) (c : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat) (n Sd Sw : Nat)
     (sh st : MachineState),
-    KitAt hoK k Out Bf (hoVal a n) PreD g (g 8) rt X c σc lines n Sd Sw sh.data →
+    KitAt hoK k Out Bf Val PreD g (g 8) rt X c σc lines n Sd Sw sh.data →
     HoJobAt a c σc lines n Bf sh.data → AtHeadK hoK k c σc lines n sh → AtInl hoK k c hoRs sh.data st →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ σ' lines', AtDoneK hoK k c σc lines Bf (hoVal a n) sh.data σ' lines' st') st
@@ -180,7 +181,8 @@ theorem jh_not_dispW (hI : HeadInv hoK c σc lines d) (hj : HoJobAt a c σc line
 writes. -/
 theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     {g : Nat → BitVec 64} {Sd Sw : Nat} {sh : MachineState} {rt : Runtime} {X : DispPool}
-    (hK : KitAt hoK k Out Bf (hoVal a n) PreD g (g 8) rt X c σc lines n Sd Sw sh.data)
+    {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData → Prop}
+    (hK : KitAt hoK k Out Bf Val PreD g (g 8) rt X c σc lines n Sd Sw sh.data)
     (hj : HoJobAt a c σc lines n Bf sh.data) {m1 : MachineData} (hk1 : Kept sh.data.dmem m1.dmem)
     (hs1 : SameOutside sh.data.dmem m1.dmem (DispW hoK c sh.data)) :
     (hoCtx a c σc lines n m1).Ok := by
@@ -301,7 +303,7 @@ theorem hoVal_zero {a : HoArgs} {c : DispCtx} {σc : RtState} {lines : Nat → B
 theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoArgs}
     {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} {rt : Runtime} {X : DispPool} :
     HoInlSpec k rt X Out Bf a PreD := by
-  intro g c σc lines n Sd Sw sh st hK hj hh hi
+  intro Val g c σc lines n Sd Sw sh st hK hj hh hi
   have hI := hh.inv
   have hf := hI.fr
   have hsl : slotsOk hoK = true := by decide
