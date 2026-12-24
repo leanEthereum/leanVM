@@ -143,8 +143,8 @@ end
 
 
 /-- **The size test passed**: the size `size · new_cap` does not overflow and is at most
-`2^63 - align`, for an alignment (ghost 8) of at most `8`. -/
-theorem cOk_spec [Kraken.Labels] {env : Env} (h8 : (env.vars 8).toNat ≤ 8)
+`2^63 - align`, for an alignment (ghost 8) of at most `2^63`. -/
+theorem cOk_spec [Kraken.Labels] {env : Env} (h8 : (env.vars 8).toNat ≤ 9223372036854775808)
     (h : cOk.eval env = true) :
     (env.vars 9).toNat * (env.vars 2).toNat + (env.vars 8).toNat ≤ 2 ^ 63 ∧
       (nbytes.eval env).toNat = (env.vars 9).toNat * (env.vars 2).toNat := by
@@ -311,6 +311,31 @@ def FgPreAl [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : Ma
 def FgSpecAl [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! sym) (FgPreAl rt S size σ) fun m ↦ FgPostAl (reg m .r8).toNat rt S size σ m
 
+/-- `finish_grow`'s precondition as `do_reserve_and_handle` calls it, for the alignment `al` it
+passes: as `FgPre`, with R8 the alignment `al` (positive, of any size) and the new capacity (RCX)
+at least the old one (RSI), so that the old block fits in the new one. -/
+def FgPreQ [Kraken.Labels] (al : Nat) (rt : Runtime) (S size : Nat) (σ : RtState)
+    (m : MachineData) : Prop :=
+  let out := reg m .rdi
+  m.df = false ∧ RtPre rt S σ m ∧ (0 < al ∧ (reg m .r8).toNat = al) ∧ (reg m .r9).toNat = size ∧
+    (8 ≤ nbOf size m ∧ (hdr m).cap.toNat ≤ (reg m .rcx).toNat) ∧ BlocksLive σ m.dmem (old size m) ∧
+    Mapped m.dmem out 24 ∧ NoWrap out 24 ∧ Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
+    (∀ i < 24, ¬σ.own (out + BitVec.ofNat 64 i)) ∧
+    (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧
+    GotApart out 24
+
+/-- `finish_grow`'s postcondition for the alignment `al`: `FgPostAl al`, and a new block (the
+tag `0`) aligned to `al`. -/
+def FgPostQ [Kraken.Labels] (al : Nat) (rt : Runtime) (S size : Nat) (σ : RtState)
+    (m m' : MachineData) : Prop :=
+  FgPostAl al rt S size σ m m' ∧
+    (word m'.dmem (reg m .rdi) = 0#64 → (word m'.dmem (reg m .rdi + 8#64)).toNat % al = 0)
+
+/-- **`finish_grow`'s contract for the alignment `al`**, at the copy `sym`, for every runtime
+state: the one `do_reserve_and_handle`'s proof calls it under (`Reserve.entry_stepR`). -/
+def FgSpecQ [Host] (sym : Label) (rt : Runtime) (S size al : Nat) : Prop :=
+  ∀ σ, Spec (Kraken.label! sym) (FgPreQ al rt S size σ) (FgPostQ al rt S size σ)
+
 end
 
 /-- `FgPre` is `FgPreAl` for a new block of at least `8` bytes. -/
@@ -322,6 +347,25 @@ theorem FgPre.al [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState} {m
 /-- **`FgSpec` from `FgSpecAl`.** -/
 theorem fgSpec_of_al [Host] {sym : Label} {rt : Runtime} {S size : Nat}
     (h : FgSpecAl sym rt S size) : FgSpec sym rt S size := fun σ m hpre => h σ m hpre.al
+
+/-- `FgPreQ al` is `FgPre` for an alignment of at most `8`. -/
+theorem FgPreQ.fgPre [Kraken.Labels] {al : Nat} {rt : Runtime} {S size : Nat} {σ : RtState}
+    {m : MachineData} (h : FgPreQ al rt S size σ m) (h8 : al ≤ 8) : FgPre rt S size σ m := by
+  obtain ⟨hdf, hrt, ⟨h0, hr8⟩, h9, ⟨hnb, -⟩, hrest⟩ := h
+  exact ⟨hdf, hrt, ⟨by omega, by omega⟩, h9, hnb, hrest⟩
+
+/-- **`FgSpecQ` from `FgSpec`** for an alignment dividing `8`: a new block of at least `8` bytes
+is aligned as `malloc`'s, so to `8`. -/
+theorem fgSpecQ_of_fgSpec [Host] {sym : Label} {rt : Runtime} {S size al : Nat}
+    (h : FgSpec sym rt S size) (hal : al ∣ 8) : FgSpecQ sym rt S size al := fun σ m hpre => by
+  have h8 : 8 ≤ nbOf size m := hpre.2.2.2.2.1.1
+  have hr8 : (reg m .r8).toNat = al := hpre.2.2.1.2
+  refine (h σ m (hpre.fgPre (Nat.le_of_dvd (by decide) hal))).mono fun st hst => ?_
+  obtain ⟨hpc, hrsp, hq⟩ := hst
+  refine ⟨hpc, hrsp, by rwa [hr8] at hq, fun hw => ?_⟩
+  obtain ⟨-, σ', -, -, ⟨hw1, -⟩ | ⟨-, -, -, hma, -⟩⟩ := hq
+  · exact absurd (hw.symm.trans hw1) (by decide)
+  · exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hal (Nat.dvd_of_mod_eq_zero (hma 3 (by decide) h8)))
 
 /-! ## Arithmetic -/
 
@@ -940,7 +984,7 @@ theorem size_ok {env : Env} {g : Nat → BitVec 64} (hv : env.vars = g)
     nbOf size m0 + (reg m0 .r8).toNat ≤ 2 ^ 63 ∧ (nbytes.eval env).toNat = nbOf size m0 := by
   subst hv
   obtain ⟨⟨-, ha8, -⟩, hg92, -⟩ := ghosts hpre hf
-  obtain ⟨h1, h2⟩ := cOk_spec ha8 h
+  obtain ⟨h1, h2⟩ := cOk_spec (by omega) h
   rw [hg92, show env.vars 8 = reg m0 .r8 from hf.regs .r8] at h1
   rw [hg92] at h2
   exact ⟨h1, h2⟩

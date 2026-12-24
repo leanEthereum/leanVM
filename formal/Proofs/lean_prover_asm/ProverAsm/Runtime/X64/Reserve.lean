@@ -16,18 +16,23 @@ RSI, RDX, RCX, R8) of the `lean_vm_core` crate (`RawVec.coreReserveSym`): if `le
 overflows it calls `handle_error`; else it computes the new capacity, the largest of
 `len + additional`, twice the old capacity and 4 (8 for elements of one byte) (`ncapS`), calls
 `finish_grow` (`FinishGrow.lean`) with its result in its frame, and on success stores the new
-capacity and block in the `RawVecInner`; on an error it calls `handle_error`.
+capacity and block in the `RawVecInner`; on an error it calls `handle_error`. Every stop of the
+function is at `handle_error` (`AtHandleError`), an allocation failure's entry: the overflow of
+`len + additional` and `finish_grow`'s error alike.
 
 The cuts: the entry (the frame of 48 bytes, the `RawVecInner`), `ovf` before the first
 `handle_error`, `post` after `finish_grow` (the new capacity, the result's tag and pointer as
-ghosts). `reserve_spec` proves `RawVec.ReserveSpecFor coreReserveSym size align true` for every
-positive size and every alignment that divides `8` from `finish_grow`'s contract,
+ghosts). The proof takes `finish_grow`'s contract for the alignment it passes (`FgSpecQ`), so it
+serves every alignment a copy of `finish_grow` serves (`reserve_specQ_relabel`). `reserve_spec`
+proves `RawVec.ReserveSpecFor coreReserveSym size align true` for every positive size and every
+alignment that divides `8` from `finish_grow`'s contract (`fgSpecQ_of_fgSpec`),
 `reserve_core_spec` from the allocator's: `layout_of`'s instance is `size = 32`, `gkr::coarsen`'s
 `size = 16`, both aligned to `8`; a `Vec<u32>`'s is `size = 4`, aligned to `4`.
 
 The proof serves every copy of the function whose code is `lean_vm_core`'s with its labels and its
-call of `finish_grow` renamed (`reserve_spec_relabel`): its walks are the original's with the calls'
-targets renamed (`run_relabel_calls`). `isa`'s copy is one (`isa_copy`, `reserve_isa_spec`).
+call of `finish_grow` renamed (`reserve_specQ_relabel`, `reserve_spec_relabel`): its walks are the
+original's with the calls' targets renamed (`run_relabel_calls`). `isa`'s copy is one (`isa_copy`,
+`reserve_isa_spec`); `pcs`'s, on `Vec<Line>` (64 bytes aligned to 64), is `ReservePcs.lean`.
 -/
 
 namespace ProverAsm.Runtime.X64.Reserve
@@ -80,12 +85,48 @@ theorem noJmpVal_reserve : noJmpVal code = true := by heavy_decide
 /-- `raw_vec::handle_error`, which every copy calls. -/
 def handleErrorSym : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
 
+/-- The machine is at `raw_vec::handle_error`, a stop entry (`stopEntries`). It is an allocation
+failure only on its `AllocError` arm, RDI (the layout's alignment) not zero; with RDI zero it is
+the `CapacityOverflow` arm, an internal panic. -/
+def AtHandleError [Kraken.Labels] (st : MachineState) : Prop := st.pc = Kraken.label! handleErrorSym
+
+/-- The capacity `do_reserve_and_handle` asks `finish_grow` for: the largest of `len + additional`,
+twice the capacity and the least capacity (8 for elements of one byte, else 4). The machine computes
+it modulo `2^64` (`ncapS`), so at most this (`ncap_le`). -/
+def newCap (len add cap size : Nat) : Nat :=
+  max (len + add) (max (2 * cap) (if size = 1 then 8 else 4))
+
+/-- **Where `do_reserve_and_handle` stops**, for elements of `size` bytes aligned to `align`, from
+`m0` with the `RawVecInner` `h`: at `handle_error`, with RDI `0` (`CapacityOverflow`) after
+`len + additional` overflowed; else with RDI not `0` (an `AllocError`) whenever the layout of
+`newCap` elements is valid. -/
+def ResStop [Kraken.Labels] (size align : Nat) (h : ProverAsm.Statement.TranscriptTier.VecHdr)
+    (m0 : MachineData) (st : MachineState) :
+    Prop :=
+  AtHandleError st ∧
+    ((2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∧ reg st.data .rdi = 0) ∨
+      ((reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64 ∧
+        (size * newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size + align ≤ 2 ^ 63 →
+          reg st.data .rdi ≠ 0)))
+
 /-- A walk of a copy: the original's leaves, the direct calls' targets renamed (`callName`). -/
 theorem walk_copy {ρ : Label → Label} {cuts : List Nat} {i : Nat} {S : SState} {lv : List Leaf}
     (h : run code (jumpTable code) cuts i S = some lv) (hno : noOut lv = true := by rfl) :
     run (code.map (relabel ρ)) (jumpTable code) cuts i S =
       some (lv.map (Leaf.relabelCall (callName ρ code))) :=
   run_relabel_calls (jtDirect_jumpTable code noJmpVal_reserve) h hno
+
+/-- `handle_error` is a stop entry. -/
+theorem AtHandleError.atStop [Kraken.Labels] {st : MachineState} (h : AtHandleError st) :
+    AtStop st :=
+  ⟨_, by simp [stopEntries, handleErrorSym], h⟩
+
+/-- A copy's call of `handle_error`, which it does not rename, lands at `handle_error`. -/
+theorem atHandleError_of_call [Kraken.Labels] {ρ : Label → Label} {i : Nat}
+    (hhe : ρ handleErrorSym = handleErrorSym) {st : MachineState}
+    (h : st.pc = Kraken.label! (callName ρ code i handleErrorSym)) : AtHandleError st := by
+  rw [callName_fix hhe] at h
+  exact h
 
 /-! ## The new capacity -/
 
@@ -133,6 +174,76 @@ theorem max_ite' (m c : BitVec 64) :
   rw [ult_eq, beq_eq]
   by_cases h1 : m.toNat < c.toNat <;> by_cases h2 : m.toNat = c.toNat <;> simp [h1, h2] <;> omega
 
+/-- `len + additional` overflowed (`add rsi, rdx; jb` taken). -/
+theorem cOvf_carry [Kraken.Labels] {env : Env} (h : cOvf.eval env = true) :
+    2 ^ 64 ≤ (env.vars 3).toNat + (env.vars 4).toNat := by
+  simp only [cOvf, SBool.eval, Sym.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq,
+    bne_iff_ne, ne_eq, BitVec.unsigned] at h
+  have := BitVec.toNat_add (env.vars 3) (env.vars 4)
+  omega
+
+/-- The least capacity: 8 for elements of one byte (ghost 8 the size), else 4. -/
+theorem minS_toNat [Kraken.Labels] {env : Env} :
+    (minS.eval env).toNat = if env.vars 8 = 1#64 then 8 else 4 := by
+  simp only [minS, Sym.eval, BinOp.apply, SBool.eval, CmpOp.apply, low, ext, Width.bits,
+    BitVec.setWidth_eq]
+  by_cases h8 : env.vars 8 = 1#64
+  · simp only [h8, beq_self_eq_true, ite_true]; decide
+  · have : (env.vars 8 == 1#64) = false := by simpa using h8
+    simp only [this, h8, Bool.false_eq_true, ite_false]; decide
+
+/-- **The new capacity is at most `newCap`'s** (the word at region 1 the capacity): it is one of
+`len + additional`, twice the capacity and the least capacity, each modulo `2^64`. -/
+theorem ncap_le [Kraken.Labels] {env : Env} :
+    (ncapS.eval env).toNat ≤ max ((env.vars 3).toNat + (env.vars 4).toNat)
+      (max (2 * (env.load 1 0 8).toNat) (if env.vars 8 = 1#64 then 8 else 4)) := by
+  have e1 : m1S.eval env = if (!(sumS.eval env).ult (dblS.eval env) &&
+      !(sumS.eval env) == (dblS.eval env)) = true then sumS.eval env else dblS.eval env := by
+    simp only [m1S, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
+  have e2 : ncapS.eval env = if ((m1S.eval env).ult (minS.eval env) ||
+      (m1S.eval env) == (minS.eval env)) = true then minS.eval env else m1S.eval env := by
+    simp only [ncapS, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
+  have hs : (sumS.eval env).toNat ≤ (env.vars 3).toNat + (env.vars 4).toNat := by
+    simp only [sumS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
+      BitVec.toNat_add]
+    exact Nat.mod_le _ _
+  have hd : (dblS.eval env).toNat ≤ 2 * (env.load 1 0 8).toNat := by
+    simp only [dblS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
+      BitVec.toNat_add]
+    have := Nat.mod_le ((env.load 1 0 8).toNat + (env.load 1 0 8).toNat) (2 ^ 64)
+    omega
+  have hm := minS_toNat (env := env)
+  have hcases : ncapS.eval env = minS.eval env ∨ ncapS.eval env = sumS.eval env ∨
+      ncapS.eval env = dblS.eval env := by
+    rw [e2]
+    split
+    · exact .inl rfl
+    · rw [e1]
+      split
+      · exact .inr (.inl rfl)
+      · exact .inr (.inr rfl)
+  rcases hcases with h | h | h <;> rw [h]
+  · rw [hm]; exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
+  · exact Nat.le_trans hs (Nat.le_max_left _ _)
+  · exact Nat.le_trans hd (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+
+/-- **The new capacity is the largest** of `len + additional`, twice the capacity and the least
+capacity, as the machine computes them. -/
+theorem ncap_max [Kraken.Labels] {env : Env} :
+    (sumS.eval env).toNat ≤ (ncapS.eval env).toNat ∧ (dblS.eval env).toNat ≤ (ncapS.eval env).toNat ∧
+      (minS.eval env).toNat ≤ (ncapS.eval env).toNat := by
+  have e1 : m1S.eval env = if (!(sumS.eval env).ult (dblS.eval env) &&
+      !(sumS.eval env) == (dblS.eval env)) = true then sumS.eval env else dblS.eval env := by
+    simp only [m1S, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
+  have e2 : ncapS.eval env = if ((m1S.eval env).ult (minS.eval env) ||
+      (m1S.eval env) == (minS.eval env)) = true then minS.eval env else m1S.eval env := by
+    simp only [ncapS, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
+  have hm := max_ite (sumS.eval env) (dblS.eval env)
+  have hn := max_ite' (m1S.eval env) (minS.eval env)
+  rw [← e1] at hm
+  rw [← e2] at hn
+  exact ⟨by omega, by omega, hn.2⟩
+
 /-- **The new capacity** is at least `len + additional` (which does not overflow), at least 4, and
 at least 8 for elements of one byte. -/
 theorem ncap_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
@@ -144,24 +255,20 @@ theorem ncap_spec [Kraken.Labels] {env : Env} (hov : cOvf.eval env = false) :
     simp only [sumS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
     have := BitVec.toNat_add (env.vars 3) (env.vars 4)
     omega
-  have e1 : m1S.eval env = if (!(sumS.eval env).ult (dblS.eval env) &&
-      !(sumS.eval env) == (dblS.eval env)) = true then sumS.eval env else dblS.eval env := by
-    simp only [m1S, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
-  have e2 : ncapS.eval env = if ((m1S.eval env).ult (minS.eval env) ||
-      (m1S.eval env) == (minS.eval env)) = true then minS.eval env else m1S.eval env := by
-    simp only [ncapS, Sym.eval, SBool.eval, CmpOp.apply, low, Width.bits, BitVec.setWidth_eq]
-  have hc : (minS.eval env).toNat = if env.vars 8 = 1#64 then 8 else 4 := by
-    simp only [minS, Sym.eval, BinOp.apply, SBool.eval, CmpOp.apply, low, ext, Width.bits,
-      BitVec.setWidth_eq]
-    by_cases h8 : env.vars 8 = 1#64
-    · simp only [h8, beq_self_eq_true, ite_true]; decide
-    · have : (env.vars 8 == 1#64) = false := by simpa using h8
-      simp only [this, h8, Bool.false_eq_true, ite_false]; decide
-  have hm := max_ite (sumS.eval env) (dblS.eval env)
-  have hn := max_ite' (m1S.eval env) (minS.eval env)
-  rw [← e1] at hm
-  rw [← e2] at hn
+  have hc := minS_toNat (env := env)
+  obtain ⟨h1, -, h3⟩ := ncap_max (env := env)
   refine ⟨by omega, by split at hc <;> omega, fun h8 => by simp only [h8, ite_true] at hc; omega⟩
+
+/-- **The new capacity is at least the old one** (the word at region 1, `c`), for an old capacity
+below `2^63`, so that twice it does not wrap. -/
+theorem cap_le_ncap [Kraken.Labels] {env : Env} {c : Nat} (hc : (env.load 1 0 8).toNat = c)
+    (hc63 : c < 2 ^ 63) : c ≤ (ncapS.eval env).toNat := by
+  have hd : (dblS.eval env).toNat = 2 * c := by
+    simp only [dblS, Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq,
+      BitVec.toNat_add, hc]
+    omega
+  have := (ncap_max (env := env)).2.1
+  omega
 
 /-! ## Words -/
 
@@ -351,15 +458,24 @@ slots, its memory what it owned at the entry, was not data memory then or is the
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (h.block size) a
 
 /-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, or `0` and the
-pointer (ghost 22) the new block. -/
-@[expose] def PostQ (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData)
-    (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+pointer (ghost 22) the new block, aligned to `al`. -/
+@[expose] def PostQ (al : Nat) (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr)
+    (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ (g 20).toNat ∧ 4 ≤ (g 20).toNat ∧
     (g 21 = 1#64 ∨ (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧ HoleKept m0 d ∧
-      size * (g 20).toNat < 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧
+      size * (g 20).toNat < 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % al = 0 ∧
       Handed S σ0 σ1 (InRegions (h.block size)) m0 d (g 22) (size * (g 20).toNat) ∧
       BytesAt d.dmem (g 22) (NativeRustcX64.bytesOf m0.dmem h.ptr (size * (reg m0 .rsi).toNat)) ∧
       σ1.live = (g 22, size * (g 20).toNat) :: (h.block size).foldl List.erase σ0.live))
+
+/-- `PostQ` with what the stop at `handle_error` needs: the new capacity (ghost 20) at most
+`newCap`'s, and on `finish_grow`'s error (the tag `1`) its first word (ghost 22, RDI at
+`handle_error`) not zero when the layout of the new capacity is valid. -/
+@[expose] def PostQX (al : Nat) (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr)
+    (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  PostQ al rt σ0 S size h m0 g d ∧
+    (g 20).toNat ≤ newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size ∧
+    (g 21 = 1#64 → size * (g 20).toNat + al ≤ 2 ^ 63 → g 22 ≠ 0)
 
 omit [Host] in
 /-- A prefix of the bytes. -/
@@ -510,15 +626,16 @@ theorem rtpre_calleeR (hpre : ReservePreFor size align la rt S σ0 h m0) (hS : S
     rw [inRange_iff (by omega), h3] at ha
     exact (stack_okR hpre (a := a) (by omega) (by omega)).2.1 ho
 
-/-- **The entry's walk**: `len + additional` overflows (`ovf`), or the call of `finish_grow`. -/
+/-- **The entry's walk**: `len + additional` overflows (`ovf`), or the call of `finish_grow`, under
+its contract for the alignment `align` the caller passes. -/
 theorem entry_stepR (hp : Placed (code.map (relabel ρ)) k)
-    (hfg : FgSpec (callName ρ code 24 FinishGrow.fgSym) rt Sf size)
-    (hS : Sf + 48 ≤ S)
-    (hsize : 0 < size) (h0 : 0 < align) (ha8 : align ≤ 8)
+    (hfg : FgSpecQ (callName ρ code 24 FinishGrow.fgSym) rt Sf size align)
+    (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align)
     (hpre : ReservePreFor size align true rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g' st') ∨
-      (∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQ rt σ0 S size h m0) g' st'))
+      (2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∧
+        ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g' st') ∨
+      (∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX align rt σ0 S size h m0) g' st'))
       ⟨m0, Host.addrOf k⟩ := by
   have hS48 : 48 ≤ S := by omega
   have hA : At2 k m0 48 (OutR σ0 S size h m0) NoH entry (fun _ d => d.df = false) (g0R m0)
@@ -534,7 +651,10 @@ theorem entry_stepR (hp : Placed (code.map (relabel ρ)) k)
   refine At2.walk hp hA (cuts := [33]) (jt := jumpTable code) hw ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
-    exact .done _ (.inl ⟨_, hA.next (B := ovf) hm hpc (σ := []) (p := 2) (lim := [(0, 0, 48)])
+    have hcarry := cOvf_carry hc.1
+    rw [show (entry.envAt k (g0R m0) m0).vars 3 = reg m0 .rdx from hg3,
+      show (entry.envAt k (g0R m0) m0).vars 4 = reg m0 .rsi from hg4] at hcarry
+    exact .done _ (.inl ⟨by omega, _, hA.next (B := ovf) hm hpc (σ := []) (p := 2) (lim := [(0, 0, 48)])
       (by (try dsimp only); decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq)
       (fun q hq => by cases hq)
       (fun a h => .inl (covered_all (ex := []) (l := entry.dirty ++ [(0, 0, 48)]) (fun _ _ => rfl)
@@ -581,6 +701,42 @@ theorem entry_stepR (hp : Placed (code.map (relabel ρ)) k)
     cases h; simp only [FinishGrow.hdr, hrsi1, hrdx1]
   have hold1 : FinishGrow.old size st1.data = h.block size := by
     unfold FinishGrow.old; rw [hhdr]
+  have hl : ((entry.envAt k (g0R m0) m0).load 1 0 8).toNat = h.cap.toNat := by
+    rw [load_wordAt (by rw [hb1, BitVec.add_zero]; exact hraw.1), BitVec.toNat_ofNat]
+    exact Nat.mod_eq_of_lt h.cap.isLt
+  -- the new capacity is at least the old one: a live block holds fewer than `2^63` bytes
+  have hcap : (FinishGrow.hdr st1.data).cap.toNat ≤ (reg st1.data .rcx).toNat := by
+    rw [hhdr, hrcx1]
+    by_cases hc0 : h.cap = 0
+    · rw [hc0]; exact Nat.zero_le _
+    have hlv : (h.ptr, size * h.cap.toNat) ∈ σ0.live :=
+      (hpre.2.2.2.2.1 _ (by
+        unfold VecHdr.block
+        split
+        · exact absurd ‹_› hc0
+        · exact List.mem_singleton_self _)).1
+    have h63 : size * h.cap.toNat < 2 ^ 63 := (hpre.2.1.2.2.1.2.2 _ hlv).2.2.2.1
+    exact cap_le_ncap hl (Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_left _ hsize) h63)
+  -- and at most `newCap`'s
+  have hncap_le : (ncapS.eval (entry.envAt k (g0R m0) m0)).toNat ≤
+      newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size := by
+    have h1 := ncap_le (env := entry.envAt k (g0R m0) m0)
+    have e3 : ((entry.envAt k (g0R m0) m0).vars 3).toNat = (reg m0 .rdx).toNat := by
+      rw [show (entry.envAt k (g0R m0) m0).vars 3 = reg m0 .rdx from hg3]
+    have e4 : ((entry.envAt k (g0R m0) m0).vars 4).toNat = (reg m0 .rsi).toNat := by
+      rw [show (entry.envAt k (g0R m0) m0).vars 4 = reg m0 .rsi from hg4]
+    unfold newCap
+    by_cases hv : (entry.envAt k (g0R m0) m0).vars 8 = 1#64
+    · have hs : size = 1 := by rw [← hg8]; exact congrArg BitVec.toNat hv
+      rw [ite_eq_left_of_eq_true _ _ (eq_true hv)] at h1
+      rw [ite_eq_left_of_eq_true _ _ (eq_true hs)]
+      omega
+    · have hs : size ≠ 1 := fun hs => hv (BitVec.eq_of_toNat_eq (by
+        show (g0R m0 8).toNat = (1#64).toNat
+        rw [hg8, hs]; rfl))
+      rw [ite_eq_right_of_eq_false _ _ (eq_false hv)] at h1
+      rw [ite_eq_right_of_eq_false _ _ (eq_false hs)]
+      omega
   have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) (by (try dsimp only); decide +kernel)
   have hfr : ∀ a, InLim (entry.envAt k (g0R m0) m0) [(0, 0, 48)] a →
@@ -602,10 +758,10 @@ theorem entry_stepR (hp : Placed (code.map (relabel ρ)) k)
       have := hn8 this
       omega
     · exact Nat.le_trans (by decide : 8 ≤ 2 * 4) (Nat.mul_le_mul (by omega) hn4)
-  have hFg : FgPre rt Sf size σ0 st1.data := by
+  have hFg : FgPreQ align rt Sf size σ0 st1.data := by
     have hrsf : (rspOf st1.data - BitVec.ofNat 64 Sf).toNat = (rspOf m0).toNat - 48 - Sf := by
       rw [hrsp, rsp_sub (by rw [h48]; omega), h48]
-    refine ⟨hm.df.trans hA.p, hPc, ⟨by omega, by omega⟩, hr9, hnb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hm.df.trans hA.p, hPc, ⟨h0, hr8⟩, hr9, ⟨hnb, hcap⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hold1]
       exact fun b hb => ⟨(hpre.2.2.2.2.1 b hb).1, fun i hi => hk1 _ ((hpre.2.2.2.2.1 b hb).2.1 i hi),
         (hpre.2.2.2.2.1 b hb).2.2⟩
@@ -649,7 +805,7 @@ theorem entry_stepR (hp : Placed (code.map (relabel ρ)) k)
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sf a ∨ InRegions (h.block size) a ∨
       (st1.data.dmem.get? a).isNone)
     (by (try dsimp only); decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩
-  intro st2 ⟨hdf2, σ1, hpost, hown1, hres⟩
+  intro st2 ⟨⟨hdf2, σ1, hpost, hown1, hres⟩, halq⟩
   have hg20 : gC [(20, ncapS)] [] [(0, 8, 21), (0, 16, 22)] (entry.envAt k (g0R m0) m0) st2.data 20 =
       ncapS.eval (entry.envAt k (g0R m0) m0) := rfl
   have hg21 : gC [(20, ncapS)] [] [(0, 8, 21), (0, 16, 22)] (entry.envAt k (g0R m0) m0) st2.data 21 =
@@ -694,25 +850,33 @@ theorem entry_stepR (hp : Placed (code.map (relabel ρ)) k)
     · have := hk1 _ he.1
       rw [Option.isNone_iff_eq_none.mp ha] at this
       cases this
-  · -- `PostQ`
+  · -- `PostQX`
     have hn1' : (g0R m0 3).toNat + (g0R m0 4).toNat ≤
         (ncapS.eval (entry.envAt k (g0R m0) m0)).toNat := hn1
     rw [hg4, hg3] at hn1'
-    refine ⟨hdf2, by rw [hg20]; omega, by rw [hg20]; exact hn4, ?_⟩
+    have hnb' : FinishGrow.nbOf size st1.data = size * (ncapS.eval (entry.envAt k (g0R m0) m0)).toNat := by
+      unfold FinishGrow.nbOf; rw [hrcx1]
+    refine ⟨⟨hdf2, by rw [hg20]; omega, by rw [hg20]; exact hn4, ?_⟩, by rw [hg20]; exact hncap_le,
+      fun h1 hB => ?_⟩
+    rotate_left
+    · -- `finish_grow`'s error on a valid layout is an `AllocError`: its first word is not zero
+      rw [hg21] at h1
+      rw [hg20] at hB
+      rw [hg22]
+      rcases hres with ⟨-, -, hq, -⟩ | ⟨hw0, -⟩
+      · exact hq (by rw [hnb']; exact hB)
+      · exact absurd (hw0.symm.trans h1) (by decide)
     rw [hg21, hg22, hg20]
     rcases hres with ⟨hw, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, hhk⟩
     · exact .inl hw
     have hhk2 : HoleKept m0 st2.data :=
       (HoleKept.of_sameOutside hso1 fun a hin => (stack_okR hpre (by have := (hfr a hin).1; omega)
         (by have := (hfr a hin).2; omega)).1).trans hhk
-    have hnb' : FinishGrow.nbOf size st1.data = size * (ncapS.eval (entry.envAt k (g0R m0) m0)).toNat := by
-      unfold FinishGrow.nbOf; rw [hrcx1]
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
     refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2,
-      by have := hr8; omega, hq, hal 3 (by decide) hnb,
-      ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
+      by omega, hq, halq hw0, ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1
       · exact .inr (.inl (unm_of_kept hk1 h1))
@@ -781,11 +945,11 @@ theorem inLim_outR (hS0 : S ≤ (rspOf m0).toNat) (hS : 48 ≤ S)
 new capacity and block, and the function returns. -/
 theorem post_stepR (hp : Placed (code.map (relabel ρ)) k) (hhe : ρ handleErrorSym = handleErrorSym)
     (hpre : ReservePreFor size align true rt S σ0 h m0)
-    (hS48 : 48 ≤ S) (hsize : 0 < size) (hdvd : align ∣ 8) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQ rt σ0 S size h m0) g st) :
+    (hS48 : 48 ≤ S) (hsize : 0 < size) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX align rt σ0 S size h m0) g st) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st'.data) ∨
-      AtStop st') st := by
+      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : (post.envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post) rfl hA.fixed
@@ -793,12 +957,24 @@ theorem post_stepR (hp : Placed (code.map (relabel ρ)) k) (hhe : ρ handleError
   have hw := walk_copy (ρ := ρ) wPost
   simp only [List.map_cons, List.map_nil, Leaf.relabelCall, Stop.relabelCall] at hw
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) hw ⟨rfl, trivial, trivial⟩ ?_
+  obtain ⟨⟨hdf, hn1, hn4, htag⟩, -, hX⟩ := hA.p
   refine ⟨?_, ?_, trivial⟩
-  · intro st' ⟨hm, hc, hpc⟩
-    exact .done _ (.inr (hpc.call_stop fun st h =>
-      ⟨_, by unfold handleErrorSym at hhe; rw [callName_fix hhe]; simp [stopEntries], h⟩))
+  · -- `finish_grow`'s error: `handle_error` with its first word (ghost 22) in RDI
+    intro st' ⟨hm, hc, hpc⟩
+    refine .done _ (.inr ⟨atHandleError_of_call hhe hpc.1, fun hB => ?_⟩)
+    have h21 : g 21 = 1#64 := by
+      rcases htag with h | ⟨h0, -⟩
+      · exact h
+      · exfalso
+        have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval
+            (post.envAt k g st.data) = true := hc.1
+        have hv : (post.envAt k g st.data).vars 21 = 0#64 := h0
+        simp only [SBool.eval, Sym.eval, hv] at hc1
+        revert hc1
+        decide
+    rw [show reg st'.data .rdi = g 22 from hm.regs .rdi (.var 22) rfl]
+    exact hX h21 hB
   intro st' ⟨hm, hc, hpc⟩
-  obtain ⟨hdf, hn1, hn4, htag⟩ := hA.p
   have h21 : g 21 ≠ 1#64 := fun h1 => by
     have hc1 : (SBool.cmp .eq .W32 (.un (.bytes 0 4) .W64 (.var 21)) (.lit 1)).eval
         (post.envAt k g st.data) = false := hc.1
@@ -836,8 +1012,7 @@ theorem post_stepR (hp : Placed (code.map (relabel ρ)) k) (hhe : ρ handleError
     (frame_factsR hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
   refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
     fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, by show _ ≤ (g 20).toNat; omega,
-    by show size * (g 20).toNat < 2 ^ 63; omega,
-    Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdvd (Nat.dvd_of_mod_eq_zero hal)), ?_, ?_, ?_, ?_, ?_, ?_,
+    by show size * (g 20).toNat < 2 ^ 63; omega, hal, ?_, ?_, ?_, ?_, ?_, ?_,
     hhk.trans (HoleKept.of_sameOutside hso fun a hin => hA.kept _ (hW a hin).1), hm.df.trans hdf⟩)
   · rcases ha with ha | ha | ha | ha
     · rcases inLim_outR hS0 hS48 hnwa hreg (by decide) ha with ha | ha
@@ -903,16 +1078,85 @@ theorem ovf_step (hp : Placed (code.map (relabel ρ)) k) (hhe : ρ handleErrorSy
     {g : Nat → BitVec 64} {st : MachineState}
     {Q : MachineState → Prop}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Q st' ∨ AtStop st') st := by
+    Eventually (step1 Host.exe) (fun st' => Q st' ∨ (AtHandleError st' ∧ reg st'.data .rdi = 0))
+      st := by
   have hw := walk_copy (ρ := ρ) wOvf
   simp only [List.map_cons, List.map_nil, Leaf.relabelCall, Stop.relabelCall] at hw
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) hw ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st' ⟨hm, hc, hpc⟩
-  exact .done _ (.inr (hpc.call_stop fun st h =>
-    ⟨_, by unfold handleErrorSym at hhe; rw [callName_fix hhe]; simp [stopEntries], h⟩))
+  -- `xorl %edi, %edi`: `CapacityOverflow`, RDI zero
+  refine .done _ (.inr ⟨atHandleError_of_call hhe hpc.1, ?_⟩)
+  rw [show reg st'.data .rdi = _ from hm.regs .rdi _ rfl]
+  simp [Sym.eval]
 
 end
+
+/-- **A copy of `do_reserve_and_handle` returns grown or stops at `handle_error`**:
+`lean_vm_core`'s code with its labels renamed by `ρ`, at the symbol `ρ coreReserveSym`, for
+elements of any positive size and a positive alignment `align`, given the contract of
+`finish_grow`'s copy `ρ fgSym` for that alignment (`FgSpecQ`) with 48 bytes less of stack; the copy
+calls the same `handle_error`. Every stop is at `handle_error`, with RDI as `ResStop` says: zero
+after `len + additional` overflowed, else not zero when the layout of `newCap` elements is valid. -/
+theorem reserve_he_relabel [Host] (ρ : Label → Label) {k : Nat}
+    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    (hfg : FgSpecQ (ρ FinishGrow.fgSym) rt Sf size align) (hhe : ρ handleErrorSym = handleErrorSym)
+    (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
+    (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0) :
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
+      rspOf st.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st.data) ∨
+      ResStop size align h m0 st) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ := by
+  rw [show Kraken.label! (ρ coreReserveSym) = Host.addrOf k from hp.label (j := 0) rfl]
+  rw [← callName_direct (ρ := ρ) (code := code) (i := 24) (l := FinishGrow.fgSym) (by rfl)] at hfg
+  refine Eventually.bind (entry_stepR hp hfg hS hsize h0 hpre) fun st hst => ?_
+  rcases hst with ⟨hov, g, hA⟩ | ⟨g, hA⟩
+  · exact (ovf_step hp hhe hA).mono fun _ hs => hs.imp_right fun ⟨he, hr⟩ => ⟨he, .inl ⟨hov, hr⟩⟩
+  · obtain ⟨⟨-, hn1, -, -⟩, hle, -⟩ := hA.p
+    exact (post_stepR hp hhe hpre (by omega) hsize hA).mono fun _ hs => hs.imp_right
+      fun ⟨he, hr⟩ => ⟨he, .inr ⟨by have := (g 20).isLt; omega, fun hB =>
+        hr (Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left _ hle) _) hB)⟩⟩
+
+/-- **Under bounds that exclude both overflows, a copy of `do_reserve_and_handle` returns grown or
+stops at an allocation failure**: `handle_error` with RDI not zero (its `AllocError` arm). The
+caller's bounds: `len + additional` fits in 64 bits, and the layout of `newCap` elements (the
+largest of `len + additional`, twice the capacity and the least capacity) is valid. -/
+theorem reserve_alloc_relabel [Host] (ρ : Label → Label) {k : Nat}
+    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    (hfg : FgSpecQ (ρ FinishGrow.fgSym) rt Sf size align) (hhe : ρ handleErrorSym = handleErrorSym)
+    (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
+    (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0)
+    (hB1 : (reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64)
+    (hB2 : size * newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size + align ≤
+      2 ^ 63) :
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
+      rspOf st.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st.data) ∨
+      (AtHandleError st ∧ reg st.data .rdi ≠ 0)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
+  (reserve_he_relabel ρ hp hfg hhe hS hsize h0 σ0 h m0 hpre).mono fun _ hs => hs.imp_right
+    fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨hc, _⟩ => absurd hc (by omega)) fun ⟨_, hr⟩ => hr hB2⟩
+
+/-- **After `len + additional` overflowed, a copy of `do_reserve_and_handle` stops at
+`handle_error` with RDI zero** (`CapacityOverflow`, not an allocation failure). -/
+theorem reserve_ovf_relabel [Host] (ρ : Label → Label) {k : Nat}
+    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    (hfg : FgSpecQ (ρ FinishGrow.fgSym) rt Sf size align) (hhe : ρ handleErrorSym = handleErrorSym)
+    (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
+    (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0)
+    (hov : 2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat) :
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
+      rspOf st.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st.data) ∨
+      (AtHandleError st ∧ reg st.data .rdi = 0)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
+  (reserve_he_relabel ρ hp hfg hhe hS hsize h0 σ0 h m0 hpre).mono fun _ hs => hs.imp_right
+    fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨_, h0⟩ => h0) fun ⟨hc, _⟩ => absurd hc (by omega)⟩
+
+/-- **A copy of `do_reserve_and_handle` meets `ReserveSpecFor`** for the alignment its
+`finish_grow`'s contract serves (`FgSpecQ`): `reserve_he_relabel`, `handle_error` a stop entry. -/
+theorem reserve_specQ_relabel [Host] (ρ : Label → Label) {k : Nat}
+    (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    (hfg : FgSpecQ (ρ FinishGrow.fgSym) rt Sf size align) (hhe : ρ handleErrorSym = handleErrorSym)
+    (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) :
+    ReserveSpecFor (ρ coreReserveSym) size align true rt S := fun σ0 h m0 hpre =>
+  (reserve_he_relabel ρ hp hfg hhe hS hsize h0 σ0 h m0 hpre).mono fun _ hst =>
+    hst.imp_right fun hr => hr.1.atStop
 
 /-- **A copy of `do_reserve_and_handle` meets `ReserveSpecFor`**: `lean_vm_core`'s code with its
 labels renamed by `ρ`, at the symbol `ρ coreReserveSym`, for elements of any positive size aligned to
@@ -922,15 +1166,8 @@ theorem reserve_spec_relabel [Host] (ρ : Label → Label) {k : Nat}
     (hp : Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
     (hfg : FgSpec (ρ FinishGrow.fgSym) rt Sf size) (hhe : ρ handleErrorSym = handleErrorSym)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (hdvd : align ∣ 8) (h0 : 0 < align) :
-    ReserveSpecFor (ρ coreReserveSym) size align true rt S := by
-  intro σ0 h m0 hpre
-  rw [show Kraken.label! (ρ coreReserveSym) = Host.addrOf k from hp.label (j := 0) rfl]
-  rw [← callName_direct (ρ := ρ) (code := code) (i := 24) (l := FinishGrow.fgSym) (by rfl)] at hfg
-  refine Eventually.bind
-    (entry_stepR hp hfg hS hsize h0 (Nat.le_of_dvd (by decide) hdvd) hpre) fun st hst => ?_
-  rcases hst with ⟨g, hA⟩ | ⟨g, hA⟩
-  · exact ovf_step hp hhe hA
-  · exact post_stepR hp hhe hpre (by omega) hsize hdvd hA
+    ReserveSpecFor (ρ coreReserveSym) size align true rt S :=
+  reserve_specQ_relabel ρ hp (fgSpecQ_of_fgSpec hfg hdvd) hhe hS hsize h0
 
 /-- **`do_reserve_and_handle` of `lean_vm_core` meets `ReserveSpecFor`** for elements of any
 positive size aligned to a divisor of `8`, given `finish_grow`'s contract with 48 bytes less of
