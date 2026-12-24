@@ -143,20 +143,64 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPre.shape
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : ShiftsFit a.layout :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-/-- Each cell's count is below `build`'s `span` (`CountsBelowSpan`). -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPre.counts
-    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : CountsBelowSpan a :=
+/-- Each table's placed columns are over its height (`TableVars`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.tableVars
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : TableVars a.layout :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-/-- Each bytecode counter is below the run's `counts` (`BytecodeCountsBelow`). -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPre.bytecodeCounts
-    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : BytecodeCountsBelow a :=
+/-- `split_stack` carves the stack (`CarveOk`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.carveOk
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : CarveOk a.layout :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- The bytecode counters' window is within `bytecode_count` (`BytecodeWindowFits`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.bytecodeWindow
     (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : BytecodeWindowFits a :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- Each cell's count is below `build`'s `span` (`CountsBelowSpan`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.counts
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : CountsBelowSpan a :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- Each bytecode counter is below the run's `counts` (`BytecodeCountsBelow`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.bytecodeCounts
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : BytecodeCountsBelow a :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The fills' read-only data placed as `Table::fill` asks (`FillRodataPlaced`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.rodataPlaced
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : FillRodataPlaced :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- Each table's trace rows fit its height (`RowsFitTaus`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.rowsFit
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) : RowsFitTaus a :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- `TABLES`' buffers hold no byte of the pool's memory. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.gbPool
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    BlocksOffPool pool wp T m.dmem (gPowBlocks m.dmem) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The trace's heap blocks hold no byte of the pool's memory. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.tbPool
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    BlocksOffPool pool wp T m.dmem (traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- The layout's placements' buffer: data memory, not wrapping, its bytes inputs off the frame. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPre.placements
+    (h : BuildPre rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    Mapped m.dmem (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
+      NoWrap (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
+      ∀ p, InRange (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 p →
+      a.inputs p ∧ ¬ InRange (rspOf m) proveBuildLoc.frameBytes p :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The runtime. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPre.rtPre

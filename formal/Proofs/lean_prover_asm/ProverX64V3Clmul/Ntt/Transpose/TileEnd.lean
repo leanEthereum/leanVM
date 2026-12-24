@@ -31,7 +31,7 @@ theorem release (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g st) {S : SState} {st' : MachineState}
     (hm : Match (c30.envAt k g st.data) S st'.data) (hwi : writesWithin S [(8, 0, 8)] = true)
     (hfl : ∀ i < 8, findWrite 8 i S.mem = some (.bin .add .W64 (.load 8 0 8) (.lit 1), i)) :
-    Done x ((g 30).toNat + 1) st'.data.dmem ∧ MemOk x st'.data.dmem ∧ RtNow x st'.data ∧
+    Done x ((g 30).toNat + 1) st'.data.dmem ∧ MemOk x st'.data.dmem ∧ RtNow x.scr st'.data ∧
       ∀ a, InLim (c30.envAt k g st.data) [(8, 0, 8)] a → InRange x.cell scratchCellBytes a := by
   obtain ⟨⟨hHG, -, hlo, hhi, hdone, hmo, -⟩, l, len, hIn, -, -, -, hcop⟩ := hA.p
   obtain ⟨_, _, hF0, _⟩ := id hIn
@@ -67,7 +67,7 @@ theorem release (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     · obtain rfl : t' = (g 30).toNat := by omega
       exact hcop.words
   exact ⟨hD.trans hx (by omega) hW hFoot, hmo.trans hx hW hFoot,
-    (rtNow_iff hx).mpr ⟨l, len, RtIn.frame' hx hIn hk hW (fun p hp ↦ .inr (.inr (hWc p hp))) hF1⟩, hWc⟩
+    (rtNow_iff hx.scr).mpr ⟨l, len, RtIn.frame' hx.scr hIn hk hW (fun p hp ↦ .inr (.inr (hWc p hp))) hF1⟩, hWc⟩
 
 /-- **A tile's end** (`c30`): the borrow released, then the return with every tile done (`TlmPost`), or
 the head with the next tile. -/

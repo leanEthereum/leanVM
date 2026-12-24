@@ -65,8 +65,10 @@ theorem fullLabel_at [Host] {p : Nat} (hp : Placed code p) :
 head of iteration `k + 1` (after the loop at `k = 11`), two rounds further. -/
 theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : DataMem}
     {A : Vector (Vector UInt64 4) 25} {k : Nat} (hk : k < 12) {st : MachineState}
-    (h : LoopAt p env₀ d₀ A k st) : Eventually (step1 Host.exe) (LoopAt p env₀ d₀ A (k + 1)) st := by
+    (h : LoopAt p env₀ d₀ A k st) :
+    Eventually (step1Env env₀ Host.exe) (LoopAt p env₀ d₀ A (k + 1)) st := by
   obtain ⟨env, henv, hreg, hwf, hrc, hm, hpc, hL, hP, hkept, hso, hdf, hkr⟩ := h
+  have hro : env.roRegions = env₀.roRegions := by split at henv <;> subst henv <;> rfl
   obtain ⟨m, pc⟩ := st
   simp only [hk, ↓reduceIte] at hpc
   subst hpc
@@ -74,7 +76,7 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
   obtain ⟨hBA, hlocB, hpar, hregB, hldB, hwB, hrB⟩ := chainB k hk
   have hrc0 : env.load 1 (16 * k) 8 = (keccakRC.getD (2 * k) 0).toBitVec := by
     rw [show 16 * k = 8 * (2 * k) by omega]; exact hrc _ (by omega)
-  refine (specA hp hk hwf hm).bind fun s1 ⟨hm1, hpc1⟩ => ?_
+  refine eventually_trans _ _ _ _ ((specA hp hk hwf hm).envCongr hreg hro) fun s1 ⟨hm1, hpc1⟩ => ?_
   obtain ⟨d1, pc1⟩ := s1
   simp only [blkA_length] at hpc1
   subst hpc1
@@ -89,7 +91,7 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
     rfl
   have hrc1' : (envOf env d1).load 1 (16 * k + 8) 8 = (keccakRC.getD (2 * k + 1) 0).toBitVec := by
     rw [show 16 * k + 8 = 8 * (2 * k + 1) by omega]; exact hrc1 _ (by omega)
-  refine (specB hp hk hwf1 (rebase hm1 hwf hAB)).mono fun s2 ⟨hm2, hpc2⟩ => ?_
+  refine (((specB hp hk hwf1 (rebase hm1 hwf hAB)).envCongr hreg hro).monoR) fun s2 ⟨hm2, hpc2⟩ => ?_
   obtain ⟨hk2, hso2⟩ := frame_run (rebase hm1 hwf hAB) rfl hm2 hwf1 hwB
   have hB : roundBV (envOf env d1) (keccakRC.getD (2 * k + 1) 0) =
       round avx2Ops 5 (stepR (lanesV env inLoc) (keccakRC.getD (2 * k) 0))
@@ -146,9 +148,10 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
 head and the end of the loop. -/
 theorem loop_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : DataMem}
     {A : Vector (Vector UInt64 4) 25} {st : MachineState} (h : LoopAt p env₀ d₀ A 0 st) :
-    ∀ k ≤ 12, Eventually (step1 Host.exe) (LoopAt p env₀ d₀ A k) st
+    ∀ k ≤ 12, Eventually (step1Env env₀ Host.exe) (LoopAt p env₀ d₀ A k) st
   | 0, _ => .done _ h
-  | k + 1, hk => (loop_spec hp h k (by omega)).bind fun _ h' => iter_spec hp (by omega) h'
+  | k + 1, hk => eventually_trans _ _ _ _ (loop_spec hp h k (by omega))
+      fun _ h' => iter_spec hp (by omega) h'
 
 theorem rounds_all (A : Vector (Vector UInt64 4) 25) (l : Fin 4) :
     proj l (rounds A 24) = keccakF1600 (proj l A) := by
@@ -163,7 +166,7 @@ direction flag and the registers of `keepRegs`. -/
 public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (hwf : env.WFRo)
     (hrc : RcOk 24 env) {m : MachineData} (hm : Match env (startA 0) m)
     (hpar : parV env parReg = parities avx2Ops (lanesV env inLoc)) :
-    Eventually (step1 Host.exe) (fun st => (envOf env st.data).WFRo ∧
+    Eventually (step1Env env Host.exe) (fun st => (envOf env st.data).WFRo ∧
       RcOk 24 (envOf env st.data) ∧ Match (envOf env st.data) (startA 12) st.data ∧
       st.pc = Host.addrOf (p + (fullOff + 439)) ∧
       (∀ j : Fin 4, proj j (lanesV (envOf env st.data) inLoc) = keccakF1600 (proj j (lanesV env inLoc))) ∧
@@ -174,7 +177,7 @@ public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (h
   have h0 : LoopAt p env m.dmem (lanesV env inLoc) 0 ⟨m, Host.addrOf (p + fullOff)⟩ :=
     ⟨env, rfl, rfl, hwf, hrc, hm, rfl, rfl, hpar, Kept.refl _, SameOutside.refl _ _, hm.df,
       fun r hr => hm.regs r (.reg r) (startA_reg hr)⟩
-  refine (loop_spec hp h0 12 (Nat.le_refl 12)).mono
+  refine (loop_spec hp h0 12 (Nat.le_refl 12)).monoR
     fun s ⟨env', henv, _, hwf', hrc', hm', hpc, hL, hP, hk, hso, hdf, hkr⟩ => ?_
   simp only [show (12 = 0) = False from by decide, ite_false] at henv
   subst henv

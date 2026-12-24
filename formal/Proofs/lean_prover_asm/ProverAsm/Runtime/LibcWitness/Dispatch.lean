@@ -3,6 +3,8 @@ module
 public import ProverAsm.Heavy
 public import ProverAsm.Runtime.LibcWitness.Pool
 
+open Kraken.X64 (Operation)
+
 /-!
 # `drain` meets its contract
 

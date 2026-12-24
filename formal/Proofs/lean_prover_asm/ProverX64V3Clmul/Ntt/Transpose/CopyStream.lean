@@ -85,14 +85,14 @@ theorem fresh334 (hx : Ok x) {g : Nat → BitVec 64} (hHG : HG x g) (hVG : VG x 
     (e67 : g 67 = g 44 + BitVec.ofNat 64 o) (e68 : g 68 = g 54 + BitVec.ofNat 64 o) :
     Fresh2 x.m0 d x.Out c334 g 14 := by
   obtain ⟨⟨-, -, hlo, hhi, -⟩, l, len, hIn, hle, e54, -⟩ := hP
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have h0 := hx.tlsT
   have hlen : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   obtain ⟨-, hnwT⟩ := tile_toNat hx hlo hhi 0
   have e44 : g 44 = x.c.outAddr (g 30).toNat 0 := hVG.2.2.2.2.2.2.2.2
   have lineRt : ∀ {q}, InRange (lineBlock l).1 (lineBlock l).2 q → RtMem x.σ0 x.T x.lines x.m0.dmem q :=
-    fun h ↦ hR.2.1 0 h0 _ (by rw [lines0_zero]; exact h)
+    fun h ↦ hR.2.1 0 h0 _ (by rw [(show x.scr.linesW _ 0 = _ from ScrCtx.linesW_self)]; exact h)
   have hsrc : ∀ i < 64, InRange (lineBlock l).1 (lineBlock l).2 (g 68 + BitVec.ofNat 64 i) := fun i hi ↦ by
     rw [e68, e54, ProverAsm.Runtime.add_ofNat_add]
     exact inRange_self (by unfold lineBlock lineBytes; dsimp only; omega)
@@ -132,7 +132,7 @@ theorem fresh334 (hx : Ok x) {g : Nat → BitVec 64} (hHG : HG x g) (hVG : VG x 
   · rw [hb15, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     refine ⟨fun i hi ↦ ?_, ?_, fun r2 b2 n2 hne hb2 _ ↦ ?_, fun h ↦ absurd (by decide) h,
-      fun _ i hi ↦ (hR.linesOut h0 (hsrc i hi)).imp id Option.isNone_iff_eq_none.mp⟩
+      fun _ i hi ↦ (hR.linesOut hx.scr (hsrc i hi)).imp id Option.isNone_iff_eq_none.mp⟩
     · rw [e68, e54, ProverAsm.Runtime.add_ofNat_add]
       exact hF.2.2.2.2.2.2.2.1 _ (by unfold lineBytes; omega)
     · unfold NoWrap

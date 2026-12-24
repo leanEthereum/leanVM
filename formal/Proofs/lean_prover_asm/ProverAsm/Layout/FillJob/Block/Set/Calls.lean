@@ -264,7 +264,7 @@ theorem clmul_set (hcl : ClmulSpec Sc) (hSc : Sc + 8 ≤ B.S) (hpre : B.Pre) (hS
       (built_agree hb1 fun q hT => hst q fun h => (Block.stack_byte hpre hS8 h).2.2.1 hT)
       (fun h => buf_after hfr (buf_leaf hpre hc hA h hm hf)) hreads
     obtain ⟨hoff, hsome, hT, hbl⟩ := Block.stack_byte hpre hS8 (hsc q h).1
-    exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hbl⟩
+    exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hbl, hsome⟩
 
 end
 

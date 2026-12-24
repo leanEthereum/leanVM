@@ -3,7 +3,6 @@ module
 public import ProverAsm.Commit.X64.RunLayers.Oct.Setup
 public import ProverAsm.Model.Whir.Induce.Subspace
 public import ProverAsm.Bus.X64.ProductsInto.Facts
-public import ProverAsm.Heavy
 
 /-!
 # The radix-8 closure: `radix8`'s seven twiddles
@@ -33,7 +32,7 @@ set_option Elab.async false
 
 /-- The rows before row `i` have `rowOff n i` words. -/
 theorem rows_before : ∀ n < 64, ∀ i < n + 1, ((List.range i).map fun j ↦ n - j).sum = rowOff n i := by
-  heavy_decide
+  decide +kernel
 
 /-- **Row `i`'s entry `k`** in the table's evaluations: `Ŵ_i(2^(i + k))`. -/
 theorem evals_get {n i k : Nat} (hn : n < 64) (hk : i + k < n) :

@@ -4,6 +4,7 @@ public import ProverAsm.Witness.X64.Lanes.Transpose
 public import ProverAsm.Witness.X64.Lanes.Commit
 public import ProverAsm.Witness.X64.Lanes.LoopWalks
 public import Elf.X64.Got
+public import ProverAsm.Runtime.Word
 import Mathlib.Tactic.Ring
 
 /-!
@@ -144,11 +145,6 @@ theorem word_eq {d : DataMem} {a : BitVec 64} (h : Mapped d a 8) :
   unfold word
   rw [loadInt_of_get? d a 8 _ hget, Option.getD_some, ofBytes_natCast, BitVec.ofInt_natCast,
     wordOf_eq_ofBytes]
-
-/-- A word of memory holding `v`, as the frame's `word` reads it. -/
-theorem word_of_wordAt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) :
-    word d a = BitVec.ofNat 64 v := by
-  rw [word_eq h.1, h.2]
 
 /-- Two nonempty ranges that do not wrap and share no address are apart. -/
 theorem apart_of_pointwise {a b : BitVec 64} {n n' : Nat} (ha : NoWrap a n) (hb : NoWrap b n')

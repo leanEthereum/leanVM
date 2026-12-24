@@ -33,7 +33,7 @@ def Copied (x : Ctx) (t o : Nat) (d : DataMem) : Prop :=
 /-- **At the copy out**: the lane loop's facts at its end, and tile `t`'s bytes `[0, o)` in the
 output. -/
 def PC [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) (o : Nat) : Prop :=
-  TS x g d ∧ ∃ l len, RtIn x d l len (2 ^ 64 - 1) ∧ x.c.chunk ≤ 8 * len ∧ g 54 = l.1 ∧
+  TS x g d ∧ ∃ l len, RtIn x.scr d l len (2 ^ 64 - 1) ∧ x.c.chunk ≤ 8 * len ∧ g 54 = l.1 ∧
     Filled x (g 54) (g 30).toNat x.c.rowWords d.dmem ∧ Copied x (g 30).toNat o d.dmem
 
 end
@@ -127,14 +127,14 @@ theorem PC.transOut (hx : Ok x) {g : Nat → BitVec 64} {d d' : MachineData} {o 
       some (tileByte x (g 30).toNat j))
     (hdf : d'.df = d.df) : PC x g d' o' := by
   obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf0⟩, l, len, hIn, hle, e54, hfill, hcop⟩ := h
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have h0 := hx.tlsT
   have hW' : ∀ a, W a → scratchRet x.m0 x.n a ∨ InRange (x.c.outAddr (g 30).toNat 0) (8 * x.c.chunk) a :=
     fun a ha ↦ (hW a ha).imp id fun ⟨j, _, hj, e⟩ ↦ e ▸ inRange_self hj
   have hout : ∀ a, W a → scratchRet x.m0 x.n a ∨ InRange x.c.out (8 * x.c.outLen) a := fun a ha ↦
     (hW' a ha).imp id (OutTile.out hx hlo hhi)
   refine ⟨⟨hHG, hVG, hlo, hhi, hdone.transOut hx hlo hhi hs hW', hmo.transOut hx hs hout,
-    hdf.trans hdf0⟩, l, len, hIn.frameOut hx hk hs hout, hle, e54, fun i hi hl j hj ↦ ?_, fun j hj ↦ ?_⟩
+    hdf.trans hdf0⟩, l, len, RtIn.frameOut hx hIn hk hs hout, hle, e54, fun i hi hl j hj ↦ ?_, fun j hj ↦ ?_⟩
   · refine (hs _ fun hw ↦ ?_).trans (hfill i hi hl j hj)
     have hline : InRange (lineBlock l).1 (lineBlock l).2 (g 54 + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 j) := by
       rw [e54, ProverAsm.Runtime.add_ofNat_add]
@@ -142,9 +142,9 @@ theorem PC.transOut (hx : Ok x) {g : Nat → BitVec 64} {d d' : MachineData} {o 
       have := hF.2.2.2.1.2
       exact InRange.mono (inRange_self (n := 8 * x.c.chunk) (by omega))
         (by unfold lineBlock lineBytes; dsimp only; omega)
-    have hrt := hR.2.1 0 h0 _ (by rw [lines0_zero]; exact hline)
+    have hrt := hR.2.1 0 h0 _ (by rw [(show x.scr.linesW _ 0 = _ from ScrCtx.linesW_self)]; exact hline)
     rcases hout _ hw with h' | h'
-    · exact hx.stackNotRtMem h' hrt
+    · exact hx.scr.stackNotRtMem h' hrt
     · exact (outByte_off hx h').2.1 hrt
   · by_cases hjo : j < o
     · refine (hs _ fun hw ↦ ?_).trans (hcop j hjo)
@@ -190,7 +190,7 @@ theorem copy_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A B : Cut2}
   set dst := x.c.outAddr (g 30).toNat 0 + BitVec.ofNat 64 o with hdst
   have hP1' := hP1
   obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, l, len, hIn, hle, e54, hfill, hcop⟩ := hP1'
-  obtain ⟨σr, hrt, hF, -, hR⟩ := id hIn
+  obtain ⟨σr, hrt, hF, -, hR, -⟩ := id hIn
   have h0 := hx.tlsT
   have hk : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   obtain ⟨hpad, htr, -, hch, -⟩ := hx.2.2.2.2.2.2.1
@@ -218,8 +218,8 @@ theorem copy_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A B : Cut2}
       rw [ProverAsm.Runtime.add_ofNat_add]
       exact inRange_self (by unfold lineBlock lineBytes; dsimp only; omega)
   have hsrcRt : ∀ i < n, RtMem x.σ0 x.T x.lines x.m0.dmem (l.1 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
-    fun i hi ↦ hR.2.1 0 h0 _ (by rw [lines0_zero]; exact hsrc i hi)
-  have hpre := RtPre.mono (hx.rtPreCall hrt hR.2.2.2.1 hk hrsp) (S' := x.S) (by omega)
+    fun i hi ↦ hR.2.1 0 h0 _ (by rw [(show x.scr.linesW _ 0 = _ from ScrCtx.linesW_self)]; exact hsrc i hi)
+  have hpre := RtPre.mono (hx.scr.rtPreCall hrt hR.2.2.2.1 hk hrsp) (S' := x.S) (Nat.le_add_right _ _)
   have hrsp8 : ∀ j < 8, scratchRet x.m0 x.n (rspOf st1.data + BitVec.ofNat 64 j) := fun j hj ↦ by
     rw [hrsp]; exact (hx.frameByte (i := j) (by omega)).2.1
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data x.S ∧ st1.data.df = false := by
@@ -253,7 +253,7 @@ theorem copy_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A B : Cut2}
       have ha := apart_of_ne (a := x.c.outAddr (g 30).toNat 0) (n := 8 * x.c.chunk) (b := l.1) (m := 64 * l.2)
         (by omega) (by omega) fun i hi j hj he ↦
           (outByte_off hx (OutTile.out hx hlo hhi (inRange_self hi))).2.1
-            (he ▸ hR.2.1 0 h0 _ (by rw [lines0_zero]; exact inRange_self (by unfold lineBlock lineBytes; dsimp only; omega)))
+            (he ▸ hR.2.1 0 h0 _ (by rw [(show x.scr.linesW _ 0 = _ from ScrCtx.linesW_self)]; exact inRange_self (by unfold lineBlock lineBytes; dsimp only; omega)))
       have e1 := edst 0 (Nat.zero_le _)
       rw [BitVec.add_zero] at e1
       unfold Apart at ha ⊢

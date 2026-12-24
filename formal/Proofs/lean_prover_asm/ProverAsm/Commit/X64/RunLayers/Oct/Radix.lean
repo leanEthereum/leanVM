@@ -19,6 +19,9 @@ evaluations (`row_fit`).
 namespace ProverAsm.Commit.X64.RunLayers.Oct
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
 open ProverX64V3Clmul.Ntt.RunLayersClosure2
 
@@ -37,7 +40,7 @@ first three. -/
 theorem row_fit : ∀ n < 64, ∀ l < 64, l + 3 ≤ n →
     rowOff n (n - l - 2) + 2 ≤ ((List.range n).map fun i ↦ n - i).sum ∧
       rowOff n (n - l - 3) + 3 ≤ ((List.range n).map fun i ↦ n - i).sum := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}
@@ -55,7 +58,7 @@ theorem ev_sub (h : OctPre S a m0) {o n : Nat} (hn : 0 < n) (ho : o + n ≤ 8 * 
     show BitVec.ofNat 64 (wordOf m0.dmem (a.self + BitVec.ofNat 64 8) 8) = ev
     rw [wordOf_usize h8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   obtain ⟨⟨-, hnw, hby⟩, -⟩ := hntt
-  obtain ⟨hoff, hap⟩ := hreg (ev, 8 * (nttEvals a.N).length) (by simp [nttRegionsL])
+  obtain ⟨hoff, hap⟩ := hreg (ev, 8 * (nttEvals a.N).length) (by simp [nttRegions])
   rw [offStack_iff hS0] at hoff
   unfold NoWrap at hnw
   unfold Apart at hap
@@ -89,7 +92,7 @@ def P98 (S : Nat) (a : OctArgs) (m0 : MachineData) (g : Nat → BitVec 64) (d : 
   P78 S a m0 g d ∧ RadixG a m0 g
 
 omit [Host] in
-theorem e78 : edgeOkF 18 σ98 c78 c98 14 w78.S4 [] = true := by heavy_decide
+theorem e78 : edgeOkF 18 σ98 c78 c98 14 w78.S4 [] = true := by decide +kernel
 
 omit [Host] in
 theorem c78c : (c78.dirty ++ []).all (covered σ98 [] c78 c98) = true := by decide
@@ -139,7 +142,7 @@ theorem c78_step (hp : Placed code k) (h : OctPre S a m0) (hS : 1600 ≤ S) {g :
     fun st' ⟨hm, _, hpc⟩ => hstop wP3010 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, _, hpc⟩ => hstop wP3010 (by simp [stopEntries]) hm hpc (by decide),
     fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  have hb := base_step (lim := []) hb0 rfl rfl hA.wf hm (by heavy_decide)
+  have hb := base_step (lim := []) hb0 rfl rfl hA.wf hm (by decide +kernel)
     fun x hx => (not_inLim_nil hx).elim
   let E := c78.envAt k g st.data
   let g' := gOf σ98 E

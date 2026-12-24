@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.A8
 public import ProverAsm.Commit.X64.Absorb.C13
+public import Elf.X64.Sym.ReplaceLow
 
 /-!
 # `MerkleBuilder::absorb`: from the claim to the swap of the block's flag
@@ -37,15 +38,7 @@ def PX [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineDat
 /-- The low byte of a byte merged in. -/
 theorem low8_merge (v y : BitVec 64) : low .W8 (BinOp.apply .merge .W8 v y) = low .W8 y := by
   show BitVec.setWidth 8 (v.replaceLow (y.setWidth 8)) = y.setWidth 8
-  generalize BitVec.setWidth 8 y = z
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
-  have h := BitVec.getLsbD_append (x := v.drop 8) (y := z) (i := i)
-  simp only [hi, ite_true] at h
-  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
-  simp [show i < 64 by omega]
-  exact h
+  exact setWidth_replaceLow _ _
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}

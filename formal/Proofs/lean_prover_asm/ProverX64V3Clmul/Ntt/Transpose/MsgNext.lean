@@ -47,7 +47,7 @@ theorem msg_next (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     exact hok.1.1.2
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hwi
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   have hcw : ∀ a, InRange (g 54) (8 * x.c.chunk) a → InRange (lineBlock l).1 (lineBlock l).2 a :=
@@ -93,7 +93,7 @@ theorem msg_next (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
       have cov := lane_cov
       simp only [Bool.and_eq_true] at cov
       exact cov.2) rfl
-    (fun a h ↦ (hR.linesOut hx.tlsT (hcw a (hW a h))).elim .inl .inr) ?_
+    (fun a h ↦ (hR.linesOut hx.scr (hcw a (hW a h))).elim .inl .inr) ?_
     (fun q hq ↦ aliasesV_eval (k := k) (c := c240) (g' := g') hx rfl hHG hVG hTS'.2.2.2.2.2.1 q
       (by rw [show c240.aliases = aliasesV from rfl] at hq; exact hq))
     (fun q hq ↦ by simp [c240, base] at hq) ⟨⟨hTS', h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn',

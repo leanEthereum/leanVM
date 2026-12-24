@@ -47,17 +47,12 @@ theorem RunW.toD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       rw [Option.isNone_iff_eq_none.mp hu] at this
       cases this
   have hready : PoolReady σ T pool wp cell sc d.dmem := by
-    refine ⟨hr.topology h, hpp.of_pool hpool harr hpown, hr.workerId h, hr.tls h hk, fun q hq b hb hin => ?_⟩
-    have hq0 := (hpm q).mp hq
-    by_cases hbs : b ∈ σs.live
-    · exact h.2.2.2.2.1.2.2.2.2 q hq0 b hbs hin
-    · rcases hr.2.1.2 b hb hbs q hin with ho | hn | ⟨i, hi, hl⟩
-      · exact hpp.own q hq0 ho
-      · have := hmap hq0
-        rw [Option.isNone_iff_eq_none.mp hn] at this
-        cases this
-      · exact (h.frame.sharedApart.2.2.2 q (.inl hq0)).2.2.2 ⟨_, List.mem_append_left _
-          (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩), hl⟩
+    obtain ⟨htopo, -, -, -, hcell, hcnw, hpl⟩ := h.2.2.2.2.1
+    have hT : 0 < T := by
+      obtain ⟨_, _, -, -, -, -, h1⟩ := htopo
+      omega
+    exact ⟨hr.topology h, hpp.of_pool hpool harr hpown, hr.workerId h, hr.tls h hk, hcell, hcnw,
+      hpl.of_agree hT harr fun b hb _ => hr.2.1.1 b hb⟩
   have hgp := h.gpow
   have hla0 := h.rtPre.2.2.1
   -- `TABLES` and its buffers, kept since the start
@@ -73,7 +68,7 @@ theorem RunW.toD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     rcases hp with hp | ⟨b, hb, hin⟩
     · exact (h.frame.sharedApart.2.2.2 p (.inl hw.mem)).2.2.2 ⟨_, List.mem_append_right _
         (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)), hp⟩
-    · exact h.2.2.2.2.1.2.2.2.2 p hw.mem b (gPowBlocks_live hgp.2 b hb) hin
+    · exact h.gbPool b hb p hin hw.mem
   have hgb : gPowBlocks d.dmem = gPowBlocks m0.dmem := gPowBlocks_agree fun p hp => hT p (.inl hp)
   refine ⟨⟨sc.lines, ⟨hr.1.1, hr.1.2.1, hr.1.2.2.1⟩, fun b hb _ _ => hr.2.1.1 b hb, hready,
     fun q hq => (hpm q).mp hq, fun i hi p hp => .inl (.inr (.inr ⟨i, hi, hp⟩)),

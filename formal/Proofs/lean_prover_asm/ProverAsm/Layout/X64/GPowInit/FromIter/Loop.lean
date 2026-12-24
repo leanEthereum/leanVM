@@ -66,7 +66,7 @@ theorem c2_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
       (fun st' => ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h (PH rt σ0 x s ps n m0) g' st') st := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
-  obtain ⟨hdf, ⟨h19, h20, h21⟩, h22, hn2, h29, hv, h26, h27⟩ := hA.p
+  obtain ⟨hh, hdf, ⟨h19, h20, h21⟩, h22, hn2, h29, hv, h26, h27⟩ := hA.p
   have hls := load_s hpre hS hA (by decide +kernel) rfl h19
   have hreg : RegsOk σ0 S m0 c2 g := fun r b nn hb => by
     rcases (show r < 3 ∨ 3 ≤ r by omega) with hr | hr
@@ -92,11 +92,11 @@ theorem c2_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
     (res := [(.rax, 31), (.rdx, 32)]) (p := 3) (lim := [(0, 0, 96)]) (by decide +kernel) (by decide +kernel)
     (fun _ _ => fresh2_none (by decide)) rfl rfl
     (fun d a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 31), (.rdx, 32)] [])
-      (gC_gok _ _ _ _ _) (by decide +kernel) h)) fun h => .inr (.inl h)) fun st2 hq => ?_) fun st2 h => ⟨_, h⟩
+      (gC_gok _ _ _ _ _) (by decide +kernel) h)) fun h => .inr (.inl h)) fun st2 hq hhq => ?_) fun st2 h => ⟨_, h⟩
   have hv2 := hv1.frame hB hq.2.2.2.1 hq.1.2 fun a ha => scr_wr hB hSc hrsp ha
   have e33 : (gC σC2 [(.rax, 31), (.rdx, 32)] [] (c2.envAt k g st.data) st2.data 33).toNat = 2 := rfl
-  refine ⟨hq.2.2.2.2.trans ((hm.df).trans hdf), ⟨h19, h20, h21⟩, ⟨by rw [e33], by rw [e33]; exact hn2, ?_, ?_, ?_, ?_⟩,
-    ?_⟩
+  refine ⟨(hh.trans (hole_walk hm hA.wf rfl)).trans hhq, hq.2.2.2.2.trans ((hm.df).trans hdf), ⟨h19, h20, h21⟩,
+    ⟨by rw [e33], by rw [e33]; exact hn2, ?_, ?_, ?_, ?_⟩, ?_⟩
   · show UnOp.apply .neg .W64 (g 21) = -g 21
     exact neg64 _
   · show prodC2.eval (c2.envAt k g st.data) = _
@@ -152,8 +152,8 @@ theorem t_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
   obtain ⟨hS0, hS1⟩ := stack_bounds hpre
-  obtain ⟨hdf, ⟨h19, h20, h21⟩, ⟨hi2, hin, h34, h30, h31, h32⟩, ⟨σ, hrt, hl, hnb, hks, hle, hcap, hpos⟩, hic, h39⟩ :=
-    hA.p
+  obtain ⟨hh, hdf, ⟨h19, h20, h21⟩, ⟨hi2, hin, h34, h30, h31, h32⟩, ⟨σ, hrt, hl, hnb, hks, hle, hcap, hpos⟩, hic,
+    h39⟩ := hA.p
   have hn64 : n < 2 ^ 64 := by rw [← h21]; exact (g 21).isLt
   have hnw := hnb.2.1
   unfold NoWrap at hnw
@@ -214,7 +214,7 @@ theorem t_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
     refine .done _ (.inl (.inl ⟨e1, e2, post_of hpre hS e3 ((hm.df).trans hdf)
       (exit_so hpre hS hA rfl rfl hb3' hown (by decide +kernel) e4)
       (rtAt_frb hpre hS hA rfl rfl hb3' hslot hrt hm hw (by decide +kernel))
-      hl (hnb.kept (hm.kept_ro hA.wf)) hpos (by omega) w0 w8 w16 ?_⟩))
+      hl (hnb.kept (hm.kept_ro hA.wf)) hpos (by omega) w0 w8 w16 ?_ (hh.trans (hole_walk hm hA.wf rfl))⟩))
     rw [← hlast]
     exact hks' hm hw (by decide +kernel) (by decide +kernel)
   · -- the next term, and its product by `s`
@@ -247,13 +247,13 @@ theorem t_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
       (by decide +kernel) (fun _ _ => fresh2_none (by decide)) rfl rfl
       (fun d a h => h.elim (fun h => (ProverAsm.Bus.X64.Coarsen.cov_blk (B := ProverAsm.Layout.X64.GPowInit.FromIter.h)
         (r := 3) (gC_gok _ _ _ _ _) (by decide +kernel) (by decide +kernel) hb3' (Hb := Hp σ0 m0 _) hown h).imp_right
-        .inl) fun h => .inr (.inl h)) fun st2 hq => ?_) fun st2 h => .inr ⟨_, h, h33⟩
+        .inl) fun h => .inr (.inl h)) fun st2 hq hhq => ?_) fun st2 h => .inr ⟨_, h, h33⟩
     · have hso := hq.2.2.2.1
       have hk2 : Kept st1.data.dmem st2.data.dmem := hq.1.2
       have e33 : (gC σT [(.rax, 31), (.rdx, 32)] [] (t.envAt k g st.data) st2.data 33).toNat = (g 33).toNat + 1 :=
         h33
-      refine ⟨hq.2.2.2.2.trans ((hm.df).trans hdf), ⟨h19, h20, h21⟩,
-        ⟨by rw [e33]; omega, by rw [e33]; exact hnext, h34, ?_, ?_, ?_⟩,
+      refine ⟨(hh.trans (hole_walk hm hA.wf rfl)).trans hhq, hq.2.2.2.2.trans ((hm.df).trans hdf),
+        ⟨h19, h20, h21⟩, ⟨by rw [e33]; omega, by rw [e33]; exact hnext, h34, ?_, ?_, ?_⟩,
         ⟨σ, rtAt_scratch hB hSc hrsp hrt1 hso hk2, hl, (hnb.kept hk1).kept hk2, ?_,
           (show (gC σT [(.rax, 31), (.rdx, 32)] [] (t.envAt k g st.data) st2.data 33).toNat ≤ (g 36).toNat by
             rw [e33]; omega), hcap, hpos⟩⟩

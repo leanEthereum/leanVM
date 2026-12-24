@@ -171,7 +171,7 @@ theorem fixed_stack (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     (hq : scratchRet m0 S q) : Fixed σs T sc m0 a.taken q := by
   have hstk := h.rtPre.1
   obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-  refine ⟨hstk.2.2 j hj, h.rtPre.2.2.2.1 _ hq, fun hr => h.frame.stackScratch hstk hq (inRegions_blocks hr),
+  refine ⟨hstk.2.2 j hj, h.rtPre.2.2.2.1 _ hq, fun hr => h.frame.stackScratch hq (inRegions_blocks hr),
     fun ⟨x, hx, hin⟩ => ?_⟩
   obtain ⟨⟨hnw, hap⟩, -, -⟩ := h.regions.1 x
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx)))
@@ -195,7 +195,7 @@ theorem fixed_cell (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     have hi' := List.mem_range.mp hi'
     by_cases e : i = i'
     · subst e
-      exact (hno _ hq).2 hin
+      exact (hno _ hq).2.2 hin
     · exact hdj i' hi' e _ (.inl hq) (.inr hin)
   · exact h.scratchPre _ ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
       ⟨x, List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hx)), hin⟩
@@ -284,6 +284,16 @@ theorem src_reads (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     {q : BitVec 64} (hs : Src σs T sc m0 tk q) (hq : DispatchReads pool wp T cell m0.dmem q) : False :=
   (fixed_reads h hq).not_src htk hs
 
+/-- **`TABLES`' buffers along the run hold no byte of the pool's memory**: the start's by `BuildPre`, the others of the
+sources, none of which a dispatch reads. -/
+theorem gpow_notPool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (htk : ∀ x ∈ tk, x ∈ a.taken)
+    (hr : RunD rt σs T pool wp cell sc m0 tk σ d)
+    (hpm : ∀ q, PoolMem pool wp T d.dmem q → PoolMem pool wp T m0.dmem q) :
+    BlocksOffPool pool wp T d.dmem (gPowBlocks d.dmem) := fun x hx q hin hq => by
+  rcases hr.2.2.2 x hx with hx0 | hs
+  · exact h.gbPool x hx0 q hin (hpm q hq)
+  · exact src_reads h htk (hs _ hin) (.inl (hpm q hq))
+
 /-- The frame and `IN_TASK` are none of the bytes a dispatch reads at the start. -/
 theorem fragIt_reads (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) {q : BitVec 64}
     (hw : Fragment.InFrag m0 2888 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q)
@@ -349,7 +359,7 @@ theorem runD_keep (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   have hreads : ∀ q, W q → ¬ PoolReads pool wp T cell sc.tbs sc.off d.dmem q := fun q hw hq => by
     have hd : DispatchReads pool wp T cell m0.dmem q ∨ ∃ i < T, InRange (scratchCell (sc.tbs i) sc.off)
         scratchCellBytes q := by
-      rcases hq with hq | hq | hq | hq | hq | hq
+      rcases hq with (hq | hq | hq | hq | hq) | hq
       · exact .inl (.inl (hD.2.2.2.1 q hq))
       · exact .inl (.inr (.inl hq))
       · exact .inl (.inr (.inr (.inl hq)))
@@ -423,7 +433,7 @@ theorem call_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     · rw [Option.isNone_iff_eq_none.mp hn] at hm; cases hm
   · rcases hw with ho | hs | hg | hn
     · exact (hready.2.2.2.1 i hi |>.2.2.2 q hc).1 ho
-    · exact h.frame.stackScratch hstk (hst hs)
+    · exact h.frame.stackScratch (hst hs)
         ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
     · rcases hG q hg with hg | hg | ⟨hsrc, -⟩
       · exact fragIt_cell h (.inl hg) hi hc
@@ -442,6 +452,13 @@ theorem call_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       · exact (fixed_rod h hq).not_src htk hsrc
     · rw [Option.isNone_iff_eq_none.mp hn] at hm; cases hm
 
+/-- A call's gift in the frame or in a block handed out along the fragment is a write of `WriteD`. -/
+theorem writeD_of_gift {G : BitVec 64 → Prop}
+    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨
+      ∃ b, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem ∧ InRange b.1 b.2 q) :
+    ∀ q, G q → WriteD σs T sc m0 tk (tb + addrOf inTaskDtpoffLabel) σ q := fun q hq =>
+  (hG q hq).elim .inl fun ⟨b, hf, _, hb⟩ => .inr (.inr ⟨src_fresh hf hb, b, hf.1.1, hb⟩)
+
 /-- **`RunD` across a call into the runtime** from the frame's base that gives it nothing, keeps the live blocks
 and hands out new ones, its writes `G` in the frame. -/
 theorem runD_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
@@ -449,14 +466,17 @@ theorem runD_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     {Sr : Nat} (hSr : Sr + 8 ≤ S) (hrsp : rspOf d = Fragment.fragBase m0) {σ' : RtState} {d' : MachineData}
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d d') (hng : NoGift σ σ' d) (hkl : KeepsLive σ σ')
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Handed Sr σ σ' (fun _ => False) d d' b.1 b.2)
-    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q) :
+    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨
+      ∃ b, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem ∧ InRange b.1 b.2 q) :
     RunD rt σs T pool wp cell sc m0 tk σ' d' ∧ KeepsB σs T sc m0 σ σ' d d' := by
   have hgk := hr.gpowKeep (fun p hp => hpost.2.2.2.1 p fun hw => by
-      obtain ⟨hfr, -, hst, hno, hm, -⟩ := gpow_off h hS htk hr hp
+      obtain ⟨hfr, -, hst, hno, hm, hfb⟩ := gpow_off h hS htk hr hp
       rcases hw with ho | hs | hg | hn
       · exact hno ho
       · exact hst (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp (scratchRet_of_scratch hs))
-      · exact hfr (hG p hg)
+      · rcases hG p hg with hg | ⟨b, hf, hbg, hb⟩
+        · exact hfr hg
+        · exact hfb b hf hbg hb
       · rw [Option.isNone_iff_eq_none.mp hn] at hm
         cases hm)
     (fun i hi ho => (hng _ ho).elim (hr.2.2.1.1 i hi) fun hn => by
@@ -468,7 +488,7 @@ theorem runD_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
   have hk : Kept d.dmem d'.dmem := hpost.1.2
   have hag : ∀ q, (ReadsB pool wp T cell sc d.dmem q ∨ InRegions rodD q) → (d.dmem.get? q).isSome →
       d'.dmem.get? q = d.dmem.get? q := fun q hq hm =>
-    hpost.2.2.2.1 q fun hw => call_off h hS htk hD hSr hrsp (fun q hq => .inl (hG q hq)) hq hw hm
+    hpost.2.2.2.1 q fun hw => call_off h hS htk hD hSr hrsp (writeD_of_gift hG) hq hw hm
   have hcell : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q →
       d'.dmem.get? q = d.dmem.get? q := fun i hi q hq =>
     hag q (.inl (.inr ⟨i, hi, hq⟩)) (by
@@ -483,7 +503,7 @@ theorem runD_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
       · exact h1.elim
   have hready : PoolReady σ' T pool wp cell { sc with lines } d'.dmem :=
     PoolReady.transfer hD.2.2.1 hk (fun q hq hm => hag q (.inl hq) hm) (fun _ _ hb => hkl _ hb)
-      (X := fun _ => False) (fun q ho => (hng q ho).imp_right .inl) (fun _ h => h.elim) hnewB
+      (X := fun _ => False) (fun q ho => (hng q ho).imp_right .inl) (fun _ h => h.elim) fun b hb _ => hkl b hb
   have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
     hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
@@ -500,7 +520,6 @@ theorem runD_call (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · exact bk (hnewB b hb hbo q hq)
   · exact (hng q ho).elim (src_own hD) fun hn => .inr (.inl (none_of_kept' hk0 hn))
 
-omit [Kraken.Labels] in
 /-- **The line a worker's `SCRATCH` cell records** at a ready pool is its scratch's. -/
 theorem cell_line {σ : RtState} {d : DataMem} {lines : Nat → BitVec 64 × Nat}
     (hts : TlsScratch σ T sc.tbs sc.off lines d) {i : Nat} (hi : i < T) {n : Nat} {p : BitVec 64}
@@ -509,7 +528,6 @@ theorem cell_line {σ : RtState} {d : DataMem} {lines : Nat → BitVec 64 × Nat
   obtain ⟨-, hc8, hc16, -⟩ := (hts i hi).1
   exact ⟨h8.2.symm.trans hc8.2, BitVec.eq_of_toNat_eq (h16.2.symm.trans hc16.2)⟩
 
-omit [Kraken.Labels] in
 /-- **A block of bytes the runtime owned or that were unmapped is apart from the scratches' lines** a ready pool
 records, the cells unchanged since. -/
 theorem lines_apart {σ : RtState} {d d' : DataMem} {lines : Nat → BitVec 64 × Nat}
@@ -543,7 +561,9 @@ theorem runD_handed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     {Sr : Nat} (hSr : Sr + 8 ≤ S) (hrsp : rspOf d = Fragment.fragBase m0) {σ' : RtState} {d' : MachineData}
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G d d') {b : BitVec 64 × Nat}
     (hH : Handed Sr σ σ' (fun _ => False) d d' b.1 b.2) (hb : b ∈ σ'.live) (hpos : 0 < b.2)
-    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q) : FreshB σs T sc tk σ' m0 b d' := by
+    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨
+      ∃ b, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem ∧ InRange b.1 b.2 q) :
+    FreshB σs T sc tk σ' m0 b d' := by
   obtain ⟨⟨lines, hD⟩, -⟩ := hr
   have hla := hD.1.2.1
   have hby : ∀ q, InRange b.1 b.2 q → σ.own q ∨ (d.dmem.get? q).isNone := fun q hq => by
@@ -554,7 +574,7 @@ theorem runD_handed (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a 
     · exact h1.elim
   have hcell : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q →
       d'.dmem.get? q = d.dmem.get? q := fun i hi q hq =>
-    hpost.2.2.2.1 q fun hw => call_off h hS htk hD hSr hrsp (fun q hq => .inl (hG q hq)) (.inl (.inr ⟨i, hi, hq⟩)) hw (by
+    hpost.2.2.2.1 q fun hw => call_off h hS htk hD hSr hrsp (writeD_of_gift hG) (.inl (.inr ⟨i, hi, hq⟩)) hw (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
       exact (hD.2.2.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 j hj)
   refine ⟨⟨hb, fun hs => ?_, hH.1, hH.2.1, fun i hi => ?_⟩, hpos,
@@ -627,9 +647,13 @@ theorem runD_free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     PoolReady.transfer hD.2.2.1 hk (fun q hq hm => hag q (.inl hq) hm)
       (fun i hi hb => by rw [hlive]; exact (List.mem_erase_of_ne (hne i hi)).mpr hb)
       (fun q ho => hpost.2.2.2.2.1 q ho)
-      (fun q hq => ⟨fun hp => hD.2.2.1.2.2.2.2 q hp b hf.1.1 hq, fun i hi hc =>
+      (fun q hq => ⟨fun hp => src_reads h htk (src_fresh hf hq) (.inl (hD.2.2.2.1 q hp)), fun i hi hc =>
         (fixed_cell h hi hc).not_src htk (src_fresh hf hq)⟩)
-      (fun x hx hn => absurd (hsub x hx) hn)
+      fun x hx ⟨q, hq, hpm⟩ => by
+        rw [hlive]
+        refine (List.mem_erase_of_ne fun e => ?_).mpr hx
+        subst e
+        exact src_reads h htk (src_fresh hf hq) (.inl (hD.2.2.2.1 q hpm))
   have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
     hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
@@ -649,6 +673,139 @@ theorem runD_free (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · exact src_own hD ho
     · exact .inr (.inl (none_of_kept' hk0 hn))
     · exact src_fresh hf hq
+
+/-- **`RunD` across a call that moves blocks handed out along the fragment** (`do_reserve_and_handle`): it takes
+back `old`, none of `TABLES`' buffers, writes them and the frame, keeps the other live blocks and hands out new ones
+of what the runtime owned, was unmapped or was `old`, each then one of the fragment's and none of `TABLES`'
+buffers. -/
+theorem runD_realloc (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    (htk : ∀ x ∈ tk, x ∈ a.taken) (hr : RunD rt σs T pool wp cell sc m0 tk σ d) (hk0 : Kept m0.dmem d.dmem)
+    {Sr : Nat} (hSr : Sr + 8 ≤ S) (hrsp : rspOf d = Fragment.fragBase m0) {σ' : RtState} {d' : MachineData}
+    {G : BitVec 64 → Prop} {old : List (BitVec 64 × Nat)}
+    (hold : ∀ b ∈ old, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem) (hpost : RtPost rt Sr σ σ' G d d')
+    (hown : ∀ q, σ'.own q → σ.own q ∨ (d.dmem.get? q).isNone ∨ InRegions old q)
+    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q ∨ InRegions old q) (hlive : ∀ b ∈ σ.live, b ∉ old → b ∈ σ'.live)
+    (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Handed Sr σ σ' (InRegions old) d d' b.1 b.2) :
+    RunD rt σs T pool wp cell sc m0 tk σ' d' ∧ KeepsB σs T sc m0 σ σ' d d' ∧
+      ∀ b ∈ σ'.live, b ∉ σ.live → 0 < b.2 → FreshB σs T sc tk σ' m0 b d' ∧ b ∉ gPowBlocks d'.dmem := by
+  have hG' : ∀ q, G q → Fragment.InFrag m0 2888 q ∨
+      ∃ b, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem ∧ InRange b.1 b.2 q := fun q hq =>
+    (hG q hq).imp_right fun ⟨b, hb, hin⟩ => ⟨b, (hold b hb).1, (hold b hb).2, hin⟩
+  have hagT : ∀ p, T56 p ∨ InRegions (gPowBlocks d.dmem) p → d'.dmem.get? p = d.dmem.get? p := fun p hp =>
+    hpost.2.2.2.1 p fun hw => by
+      obtain ⟨hfr, -, hst, hno, hm, hfb⟩ := gpow_off h hS htk hr hp
+      rcases hw with ho | hs | hg | hn
+      · exact hno ho
+      · exact hst (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp (scratchRet_of_scratch hs))
+      · rcases hG' p hg with hg | ⟨b, hf, hbg, hb⟩
+        · exact hfr hg
+        · exact hfb b hf hbg hb
+      · rw [Option.isNone_iff_eq_none.mp hn] at hm
+        cases hm
+  have hnotOld : ∀ x ∈ σ.live, x ∈ gPowBlocks d.dmem → x ∉ old := fun x _ hx ho => (hold x ho).2 hx
+  have hgk := hr.gpowKeep hagT
+    (fun i hi ho => by
+      rcases hown _ ho with ho | hn | ⟨x, hx, hq⟩
+      · exact hr.2.2.1.1 i hi ho
+      · have := hr.2.2.1.2.1 i hi
+        rw [Option.isNone_iff_eq_none.mp hn] at this
+        cases this
+      · exact (fixed_tables h (inR _ hi)).not_src htk (src_fresh (hold x hx).1 hq))
+    fun x hx => hlive x (gPowBlocks_live hr.2.2.1.2 x hx)
+      (hnotOld x (gPowBlocks_live hr.2.2.1.2 x hx) hx)
+  have hgp : gPowBlocks d'.dmem = gPowBlocks d.dmem := gPowBlocks_agree fun p hp => hagT p (.inl hp)
+  have hgpT := hr.2.2.1
+  obtain ⟨⟨lines, hD⟩, hrod, -⟩ := hr
+  have hla := hD.1.2.1
+  have hk : Kept d.dmem d'.dmem := hpost.1.2
+  have hag : ∀ q, (ReadsB pool wp T cell sc d.dmem q ∨ InRegions rodD q) → (d.dmem.get? q).isSome →
+      d'.dmem.get? q = d.dmem.get? q := fun q hq hm =>
+    hpost.2.2.2.1 q fun hw => call_off h hS htk hD hSr hrsp (writeD_of_gift hG') hq hw hm
+  have hcell : ∀ i < T, ∀ q, InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q →
+      d'.dmem.get? q = d.dmem.get? q := fun i hi q hq =>
+    hag q (.inl (.inr ⟨i, hi, hq⟩)) (by
+      obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+      exact (hD.2.2.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 j hj)
+  have hts := hD.2.2.1.2.2.2.1
+  have hnewB : ∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q →
+      σ.own q ∨ (d.dmem.get? q).isNone ∨ InRegions old q := fun b hb hn q hq => by
+    obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+    exact ((hnew b hb hn).2.2 j hj).1
+  have hneL : ∀ i < T, lineBlock (lines i) ∉ old := fun i hi ho => by
+    obtain ⟨-, hc8, hc16, -⟩ := (hts i hi).1
+    have hf := (hold _ ho).1
+    have hq : InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 (lineBlock (lines i)).1 := by
+      have := inR (lineBlock (lines i)).1 hf.2.1
+      rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+    exact hf.2.2 i hi _ _ hc8 hc16 _ hq hq
+  have hready : PoolReady σ' T pool wp cell { sc with lines } d'.dmem :=
+    PoolReady.transfer hD.2.2.1 hk (fun q hq hm => hag q (.inl hq) hm)
+      (fun i hi hb => hlive _ hb (hneL i hi)) (X := InRegions old) hown
+      (fun q ⟨x, hx, hq⟩ => ⟨fun hp => src_reads h htk (src_fresh (hold x hx).1 hq) (.inl (hD.2.2.2.1 q hp)), fun i hi hc =>
+        (fixed_cell h hi hc).not_src htk (src_fresh (hold x hx).1 hq)⟩)
+      fun x hx ⟨q, hq, hpm⟩ => hlive x hx fun ho =>
+        src_reads h htk (src_fresh (hold x ho).1 hq) (.inl (hD.2.2.2.1 q hpm))
+  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.dmem.get? q = d.dmem.get? q := fun q hq =>
+    hag q (.inl (.inl (.inl (.inr (.inl hq))))) (by
+      obtain ⟨j, hj, rfl⟩ := inRange_eq hq
+      exact hD.2.2.1.2.1.pool.2.2.2.2.2.2.2.2.2.1 j hj)
+  have bk : ∀ {q}, σ.own q ∨ (d.dmem.get? q).isNone ∨ InRegions old q →
+      RtMem σs T sc.lines m0.dmem q ∨ InRegions tk q := fun {q} h' => by
+    rcases h' with ho | hn | ⟨x, hx, hq⟩
+    · exact rtMem_of_src (src_own hD ho)
+    · exact .inl (.inr (.inl (none_of_kept' hk0 hn)))
+    · exact rtMem_of_src (src_fresh (hold x hx).1 hq)
+  have hsrc : ∀ {q}, σ.own q ∨ (d.dmem.get? q).isNone ∨ InRegions old q → Src σs T sc m0 tk q := fun {q} h' => by
+    rcases h' with ho | hn | ⟨x, hx, hq⟩
+    · exact src_own hD ho
+    · exact .inr (.inl (none_of_kept' hk0 hn))
+    · exact src_fresh (hold x hx).1 hq
+  refine ⟨⟨⟨lines, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun x hx hx1 hx2 => ?_,
+    hready, fun q hq => hD.2.2.2.1 q ((ProverX64V3Clmul.Runtime.poolMem_congr harr q).mp hq), hD.2.2.2.2.1,
+    fun b hb hn q hq => ?_, fun q ho => hsrc (hown q ho)⟩,
+    fun q hq hm => (hag q (.inr hq) (hk0 _ hm)).trans (hrod q hq hm), hgk⟩,
+    fun tk' x hx hl => hx.keep hl hk hcell, fun b hb hn hpos => ⟨?_, ?_⟩⟩
+  · refine hlive x (hD.2.1 x hx hx1 hx2) fun ho => ?_
+    rcases List.mem_append.mp ((hold x ho).1.1.2.1 hx) with h' | h'
+    · exact hx1 h'
+    · exact hx2 h'
+  · by_cases hbo : b ∈ σ.live
+    · exact hD.2.2.2.2.2.1 b hbo hn q hq
+    · exact bk (hnewB b hb hbo q hq)
+  · have hH := hnew b hb hn
+    refine ⟨⟨hb, fun hs => ?_, hH.1, hH.2.1, fun i hi => ?_⟩, hpos, fun i hi n p h8 h16 q hq hl => ?_⟩
+    · refine Classical.byContradiction fun hn' => ?_
+      have hl := hD.2.1 b hs (fun h' => hn' (List.mem_append_left _ h'))
+        (fun h' => hn' (List.mem_append_right _ h'))
+      exact hn hl
+    · rcases hsrc (hnewB b hb hn _ (inR _ hi)) with ho | hu | ⟨x, hx, hin⟩
+      · exact .inl ho
+      · exact .inr (.inl hu)
+      · rcases List.mem_append.mp hx with hx | hx
+        · exact .inr (.inr ⟨x, List.mem_append_right _ hx, hin⟩)
+        · exact .inr (.inr ⟨x, List.mem_append_left _ hx, hin⟩)
+    · have back : ∀ k, k + 8 ≤ scratchCellBytes → ∀ {v},
+          WordAt d'.dmem (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 k) 8 v →
+          WordAt d.dmem (scratchCell (sc.tbs i) sc.off + BitVec.ofNat 64 k) 8 v := fun k hk' v hw =>
+        hw.of_agree fun j hj => (hcell i hi _ (inR2 _ (by omega))).symm
+      have h8d := back 8 (by unfold scratchCellBytes; omega) h8
+      have h16d := back 16 (by unfold scratchCellBytes; omega) h16
+      rcases hnewB b hb hn q hq with ho | hu | ⟨x, hx, hin⟩
+      · exact lines_apart hts hla (fun _ _ _ _ => rfl) (b := (q, 1)) (fun q' hq' => by
+          obtain ⟨j, hj, rfl⟩ := inRange_eq hq'
+          rw [show j = 0 by omega, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+          exact .inl ho) i hi n p h8d h16d q (by
+            have := inR q (show 0 < 1 by decide)
+            rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this) hl
+      · exact lines_apart hts hla (fun _ _ _ _ => rfl) (b := (q, 1)) (fun q' hq' => by
+          obtain ⟨j, hj, rfl⟩ := inRange_eq hq'
+          rw [show j = 0 by omega, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+          exact .inr hu) i hi n p h8d h16d q (by
+            have := inR q (show 0 < 1 by decide)
+            rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this) hl
+      · exact (hold x hx).1.2.2 i hi n p h8d h16d q hin hl
+  · rw [hgp]
+    exact fun hg => hn (gPowBlocks_live hgpT.2 b hg)
 
 /-- **A byte off S1's regions**: off the frame, `buildReads`, `IN_TASK`, the runtime's GOT slots, the statics of
 `labR` and the vtables and tables. -/
@@ -847,7 +1004,7 @@ theorem runD_ready (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · exact ⟨(srcAll (none hn)).1, (srcAll (none hn)).2.1, (srcAll (none hn)).2.2, noneB hn⟩
     · have hp0 := hD.2.2.2.1 q hp
       refine ⟨fun hw => fragIt_reads h (.inl hw) (.inl hp0), poolMem_s1 h hp0, fun ⟨r, hr, hin⟩ => ?_,
-        fun b hf hb => hready.2.2.2.2 q hp b hf.1.1 hb⟩
+        fun b hf hb => src_reads h htk (src_fresh hf hb) (.inl hp0)⟩
       obtain ⟨j, hj, rfl⟩ := inRange_eq hin
       exact ((h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 r
         (rodD_ro (List.mem_append_right _ hr))).2 j hj).2 hp0
@@ -861,7 +1018,6 @@ theorem runD_ready (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
     · exact ⟨(srcAll (src_own hD ho)).1, (srcAll (src_own hD ho)).2.1, (srcAll (src_own hD ho)).2.2, ownB ho⟩
     · exact ⟨(srcAll (none hn)).1, (srcAll (none hn)).2.1, (srcAll (none hn)).2.2, noneB hn⟩
 
-omit [Kraken.Labels] in
 /-- The scratches' lines a ready pool records are the same lines. -/
 theorem lines_eq {σ : RtState} {dd : DataMem} {l1 l2 : Nat → BitVec 64 × Nat}
     (h1 : TlsScratch σ T sc.tbs sc.off l1 dd) (h2 : TlsScratch σ T sc.tbs sc.off l2 dd) : ∀ i < T, l1 i = l2 i :=
@@ -1128,9 +1284,11 @@ theorem runD_ok (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
         · exact hfr hw
         · exact hit hw
         · exact hfb b hf hbg hb
-  call {σ σ' d d' Sr G} hSr hr hk hrsp hpost hng hkl hnew hG := runD_call h hS htk hr hk hSr hrsp hpost hng hkl hnew hG
-  handed {σ σ' d d' Sr G b} hSr hr hk hrsp hpost hH hb hpos hG :=
+  callG {σ σ' d d' Sr G} hSr hr hk hrsp hpost hng hkl hnew hG := runD_call h hS htk hr hk hSr hrsp hpost hng hkl hnew hG
+  handedG {σ σ' d d' Sr G b} hSr hr hk hrsp hpost hH hb hpos hG :=
     runD_handed h hS htk hr hk hSr hrsp hpost hH hb hpos hG
+  realloc {σ σ' d d' Sr G old} hSr hr hk hrsp hold hpost hown hG hlive hnew :=
+    runD_realloc h hS htk hr hk hSr hrsp hold hpost hown hG hlive hnew
   rod {σ d q} hr hq hm := hr.2.1 q ⟨_, List.mem_append_right _ hq.choose_spec.1, hq.choose_spec.2⟩ hm
   free {σ σ' d d' Sr b} hSr hr hk hrsp hf hbg hpost hlive := runD_free h hS htk hr hk hSr hrsp hf hbg hpost hlive
   live {σ d b} hr hb hn ht := hr.1.choose_spec.2.1 b hb hn ht
@@ -1138,7 +1296,7 @@ theorem runD_ok (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) 
   out {σ d Sr lines q} hr hk hrsp hSr hready hq := runD_out h hS hcg hr hk hrsp hSr hready hq
   rodK hr := hr.2.1
   gpow hr := hr.2.2.1
-  dispatch {σ σ' d d' Sr lines W} hSr hr hk hrsp hready hpost hW hgt hfr :=
+  dispatch {σ σ' d d' Sr lines W} hSr hr hk hrsp hready hpost hW hgt hfr _ :=
     runD_dispatch h hS htk hr hk hrsp hSr hready hpost hW hgt hfr
 
 /-- The `Blocks`' buffer, if any: the block of `a.taken` S4 frees. -/
@@ -1202,7 +1360,7 @@ theorem freesTo_runD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a
       List.mem_append_left _ (List.mem_append_right _ hbt)
     rcases hr.2.2.2 b hb with hb0 | hs
     · exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨b, hb0, hq⟩
-        ⟨b, List.mem_cons_of_mem _ (List.mem_append_left _ hbr), hq⟩
+        ⟨b, List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hbr)), hq⟩
     · rcases hs _ hq with ho | hu | ⟨x, hx, hin⟩
       · exact h.rtPre.2.2.1.1 b hbs 0 hpos ho
       · have := (h.rtPre.2.2.1.2.2 b hbs).1 0 hpos

@@ -9,9 +9,7 @@ public import LeanVM.Parameters.Whir
 
 B2.8 proves B1.9's statement (`ProverAsm.Statement.ProveCorrect`, `Bridge/ProverAsm/Statement/Prove.lean`)
 and joins it with `lean_vm`'s completeness. The statement is a machine-code statement, on Kraken's
-machine; this package cannot import it beside `lean_vm` until Kraken's root `Operation` no longer
-clashes with Clean's, nor `lean_prover_asm`'s executor model beside `lean_vm`'s executor lemmas
-until the model's lemmas on `Exec.Mem` leave `LeanVM.Prover.Exec.Mem`. This module is the part of
+machine, which imports beside `lean_vm` (`KrakenBeside`). This module is the part of
 the composition that reads the specification alone: `specSide` gives, for every execution
 `Exec.execute` returns, each input of the end theorem that `lean_vm` owns, in the form the end
 theorem's hypotheses take (`ProverAsm/Model/End/OPEN.md`, "B2.8"):

@@ -28,31 +28,6 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- **Rows `J … J' - 1` stored**: their words of lanes `c … c + m - 1` of group `j` the schedule's,
-the others as they were. -/
-theorem _root_.ProverAsm.Commit.X64.RunLayers.Shape.RowsP.stepTo {s : Shape} {d0 d d' : DataMem}
-    {j c m J J' : Nat} (h : s.RowsP d0 d j c m J) (hJ : J ≤ J')
-    (hnew : ∀ i, J ≤ i → i < J' → ∀ l, c ≤ l → l < c + m → l < s.n →
-      s.blkAt d' (i * s.q + j) l = (s.out d0 j l).getD i 0)
-    (hrest : ∀ r < s.q, ∀ l < s.n, ∀ i < s.k, ¬(r = j ∧ J ≤ i ∧ i < J' ∧ c ≤ l ∧ l < c + m) →
-      s.blkAt d' (i * s.q + r) l = s.blkAt d (i * s.q + r) l) :
-    s.RowsP d0 d' j c m J' := by
-  intro r hr l hl i hi
-  by_cases hin : r = j ∧ J ≤ i ∧ i < J' ∧ c ≤ l ∧ l < c + m
-  · obtain ⟨rfl, h0, h1, h2, h3⟩ := hin
-    exact ⟨fun _ => hnew i h0 h1 l h2 h3 hl, fun hd => absurd (.inr ⟨rfl, h2, h3, h1⟩) hd⟩
-  · have hd : (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J')) ↔
-        (Done j c r l ∨ (r = j ∧ c ≤ l ∧ l < c + m ∧ i < J)) := by
-      constructor
-      · rintro (h1 | ⟨h1, h2, h3, h4⟩)
-        · exact .inl h1
-        · exact .inr ⟨h1, h2, h3, Nat.lt_of_not_le fun hJi => hin ⟨h1, hJi, h4, h2, h3⟩⟩
-      · rintro (h1 | ⟨h1, h2, h3, h4⟩)
-        · exact .inl h1
-        · exact .inr ⟨h1, h2, h3, by omega⟩
-    rw [hrest r hr l hl i hi hin, hd]
-    exact h r hr l hl i hi
-
 /-! ## The leaves' checks -/
 
 /-- Output row `j`'s butterflies: rows `0` and `1` are done after the schedule's third, rows `2`
@@ -422,7 +397,7 @@ theorem dstS_eval [Kraken.Labels] {E : Env} {s : Bool} {i c k' : Nat} (hL : Lane
 /-- **A store's leaf calls `memcpy`** for output half-row `k'` (row `k' / 2`, half `k' % 2`), from
 the frame's buffer to the block, row `k' / 2`'s first half stored whole before with `k'` odd: rows
 `0 … k' / 2` stored, on to `cS s k'`. -/
-theorem to_cS {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S) (h : QuadPre S a m0)
+theorem to_cS {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S) (h : QuadPre S a m0)
     (hS : 800 ≤ S) {A : Cut2} {big : Bool} (hArs : A.rs = rs13 ++ (if big then ldX false else []))
     (hAd : A.dirty = if big then blkD else frD) {P : (Nat → BitVec 64) → MachineData → Prop}
     {s : Bool} {k' : Nat} (hk8 : k' < 8) (hbk : big = true ↔ k' % 2 = 1) {g : Nat → BitVec 64}
@@ -607,7 +582,7 @@ def AfterS (k S : Nat) (a : QuadArgs) (m0 : MachineData) (s : Bool) (k' : Nat) (
 /-- **A store's walk**: its leaves refuted for the counts `R`, or `stLive`'s: the `memcpy` of output
 half-row `k'` (the counts past `Rn`, `hN`'s facts), or the group's end with the rows `W` stored whole
 (the counts past `Re`, `hE`'s). -/
-theorem st_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem st_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {A : Cut2} {big : Bool}
     (hArs : A.rs = rs13 ++ (if big then ldX false else [])) (hAd : A.dirty = if big then blkD else frD)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -758,7 +733,7 @@ theorem len4_eval {s : Bool} {g : Nat → BitVec 64} {d : MachineData} {i c : Na
   omega
 
 /-- **The outputs with `r < 4`** (`c1181 s false`): the `memcpy` of row `0`'s first half. -/
-theorem c1181n_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem c1181n_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c1181 s false) (P1181 S a m0 s false) g st)
     {cs : List Nat} {lv : List Leaf}
@@ -776,7 +751,7 @@ theorem c1181n_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm
 
 /-- **The outputs with `r ≥ 4`** (`c1181 s true`): with `r = 4` the four first halves stored whole
 and the group's end, with `r > 4` row `0`'s first half stored whole and the `memcpy` of its second. -/
-theorem c1181b_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem c1181b_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c1181 s true) (P1181 S a m0 s true) g st)
     {cs : List Nat} {lv : List Leaf}
@@ -799,7 +774,7 @@ theorem c1181b_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm
 
 /-- **A store's cut with `r < 4`** (`cS s k`, `k` even): the `memcpy` of row `k / 2 + 1`'s first half
 (`k < 6`), or the group's end (`k = 6`). -/
-theorem cSe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem cSe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 0) (hk6 : kk ≤ 6)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cS s kk) (POut S a m0 s kk) g st) {cs : List Nat}
@@ -832,7 +807,7 @@ theorem cSe_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
 
 /-- **A store's cut with `r > 4`** (`cS s k`, `k` odd): row `k / 2 + 1`'s first half stored whole and
 the `memcpy` of its second (`k < 7`), or the group's end (`k = 7`). -/
-theorem cSo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem cSo_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {kk : Nat} (hk2 : kk % 2 = 1) (hk7 : kk ≤ 7)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (cS s kk) (POut S a m0 s kk) g st) {cs : List Nat}

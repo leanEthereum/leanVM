@@ -214,9 +214,10 @@ variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : Mac
 
 /-- **From the remainder's head**: the return when the digests are the groups', else input
 `n & !3`. -/
-theorem rem_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem rem_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) remC (RemP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' => Done S m0 st' ∨
+    Eventually tr (fun st' => Done S m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) iC (IP m0) g' st' ∧ NoNew m0 st'.data) st := by
   obtain ⟨hdf, h40, hout⟩ := hA.p
   have hpre' := hpre
@@ -242,7 +243,8 @@ theorem rem_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     rw [Cut.regions_get, show remC.rs = rsE ++ [(40, 3136)] from frameC_rs]
     simp [rsE, h40]
   have e128 : outLenN m0 / 128 = outLenN m0 / 32 / 4 := by rw [Nat.div_div_eq_div_mul]
-  refine At2.walk hp hA wRem ⟨trivial, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (cut_in0 hpre hA rfl rfl (by decide) h40)
+    wRem ⟨trivial, trivial, trivial⟩ ⟨?_, ?_, trivial⟩
   · rintro st' ⟨hm, hc, hpc⟩
     have hc1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BitVec.ofNat 64 288230376151711740)
         (BinOp.apply .shr .W64 (g 9) (BitVec.ofNat 64 5)))

@@ -28,7 +28,7 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
-open ProverAsm.Commit.X64.Keep (RtK FreshK)
+open ProverAsm.Commit.X64.Keep (FreshK)
 open ProverAsm.Model.Witness.Columns (Buf Win Bufs)
 open ProverX64V3Clmul.Prove.CpuProveExecution
 
@@ -76,16 +76,13 @@ def vtFill : List (BitVec 64 × Nat) :=
 only as a block the fragment may have given back (a scratch's line at the start, or one of `tk`: the allocator
 may hand it out again), mapped and not wrapping in `d`, each byte the runtime's at the start, not data memory then, or in a block the
 fragment may have given back by then (a scratch's line at the start, which a dispatch may free, or one of `tk`);
-nonempty, and apart from the line each of the `T` workers' `SCRATCH` cells records in `d` (its capacity at `8`, its
+nonempty, and on no worker's scratch line in `d` (`OffLinesAt`, through each worker's `SCRATCH` cell: its capacity at `8`, its
 buffer at `16`): a dispatch may make a new line of what the runtime owned. -/
 def FreshB (σs : RtState) (T : Nat) (sc : Scratches) (tk : List (BitVec 64 × Nat)) (σ : RtState)
     (m0 : MachineData) (b : BitVec 64 × Nat) (d : MachineData) : Prop :=
   (b ∈ σ.live ∧ (b ∈ σs.live → b ∈ sc.blocks T ++ tk) ∧ Mapped d.dmem b.1 b.2 ∧ NoWrap b.1 b.2 ∧
     ∀ i < b.2, σs.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i) ∨
-      InRegions (sc.blocks T ++ tk) (b.1 + BitVec.ofNat 64 i)) ∧ 0 < b.2 ∧ ∀ i < T, ∀ (n : Nat) (p : BitVec 64),
-    WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 8#64) 8 n →
-    WordAt d.dmem (scratchCell (sc.tbs i) sc.off + 16#64) 8 p.toNat →
-    ∀ q, InRange b.1 b.2 q → ¬ InRange p (lineBytes * n) q
+      InRegions (sc.blocks T ++ tk) (b.1 + BitVec.ofNat 64 i)) ∧ 0 < b.2 ∧ OffLinesAt d.dmem T sc.tbs sc.off b
 
 /-- The blocks of `FreshB` at `σ` in `d` live at `σ'` are those of `FreshB` at `σ'` in `d'`, whatever the blocks
 given back. -/
@@ -138,15 +135,18 @@ fragment free to free the start's blocks `tk`: a callee entered at the frame's b
 (`pre`); the runtime's memory is outer memory, was not data memory at the start or is one of `tk` (`own`); S1's
 regions, the pool's memory and the tables are none of it (`notOwn`); a walk that writes the frame, `IN_TASK` and
 blocks handed out along the fragment that are none of `TABLES`' buffers keeps `R` (`walk`), so does a call into the
-runtime that gives it nothing and writes frame bytes (`call`), and `free` of a block handed out along the fragment
-that is none of `TABLES`' buffers (`free`), each keeping the blocks handed out (`KeepsB`); the start's blocks but the
-scratches' lines and `tk` stay live (`live`); a block a call hands out is one of the fragment's (`handed`); the
+runtime that gives it nothing and writes frame bytes and such blocks (`callG`), `free` of a block handed out along
+the fragment that is none of `TABLES`' buffers (`free`), and a call that moves such blocks (`realloc`: it takes them
+back, keeps the other live blocks and hands out new ones, which are the fragment's and none of `TABLES`' buffers),
+each keeping the blocks handed out (`KeepsB`); the start's blocks but the
+scratches' lines and `tk` stay live (`live`); a block a call hands out is one of the fragment's (`handedG`); the
 tables keep their bytes (`rod`); at a call from the frame's base the pool is ready with some lines in the scratches,
 apart from what the call names, and what code that dispatches may write is none of the frame, S1's regions, the
 tables and the blocks handed out (`ready`), and is the fragment's outer memory, unmapped at the start or one of `tk`
 (`out`); the read-only bytes `rodD` are kept (`rodK`); `g_pow`'s `TABLES` is in place (`gpow`); a call that
 dispatches with those lines, writes the frame, blocks handed out and, when `TABLES` was not built before it, `TABLES`
-and its buffers after it, and leaves `TABLES` in place, its buffers new if it built them, keeps `R` and the blocks
+and its buffers after it, and leaves `TABLES` in place, its buffers new if it built them and off the workers'
+scratches after it (`OffScratchAt`, as a table's fill's post states), keeps `R` and the blocks
 handed out, each block it hands out is the fragment's outer memory, unmapped at the start or one of `tk`, and a block
 live before it that was none of `TABLES`' buffers is none after it (`dispatch`). -/
 structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
@@ -164,14 +164,26 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
     (∀ q, W q → Fragment.InFrag m0 2888 q ∨ InRange it 1 q ∨
       ∃ b, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem ∧ InRange b.1 b.2 q) →
     R σ d' ∧ KeepsB σs T sc m0 σ σ d d'
-  call : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop}, Sr + 8 ≤ S → R σ d →
+  callG : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop}, Sr + 8 ≤ S → R σ d →
     Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → RtPost rt Sr σ σ' G d d' → NoGift σ σ' d →
     KeepsLive σ σ' → (∀ b ∈ σ'.live, b ∉ σ.live → Handed Sr σ σ' (fun _ => False) d d' b.1 b.2) →
-    (∀ q, G q → Fragment.InFrag m0 2888 q) → R σ' d' ∧ KeepsB σs T sc m0 σ σ' d d'
-  handed : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop} {b : BitVec 64 × Nat},
+    (∀ q, G q → Fragment.InFrag m0 2888 q ∨
+      ∃ b, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem ∧ InRange b.1 b.2 q) →
+    R σ' d' ∧ KeepsB σs T sc m0 σ σ' d d'
+  handedG : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop} {b : BitVec 64 × Nat},
     Sr + 8 ≤ S → R σ d → Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 → RtPost rt Sr σ σ' G d d' →
     Handed Sr σ σ' (fun _ => False) d d' b.1 b.2 → b ∈ σ'.live → 0 < b.2 →
-    (∀ q, G q → Fragment.InFrag m0 2888 q) → FreshB σs T sc tk σ' m0 b d'
+    (∀ q, G q → Fragment.InFrag m0 2888 q ∨
+      ∃ b, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem ∧ InRange b.1 b.2 q) →
+    FreshB σs T sc tk σ' m0 b d'
+  realloc : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {G : BitVec 64 → Prop}
+    {old : List (BitVec 64 × Nat)}, Sr + 8 ≤ S → R σ d → Kept m0.dmem d.dmem → rspOf d = Fragment.fragBase m0 →
+    (∀ b ∈ old, FreshB σs T sc tk σ m0 b d ∧ b ∉ gPowBlocks d.dmem) → RtPost rt Sr σ σ' G d d' →
+    (∀ q, σ'.own q → σ.own q ∨ (d.dmem.get? q).isNone ∨ InRegions old q) →
+    (∀ q, G q → Fragment.InFrag m0 2888 q ∨ InRegions old q) → (∀ b ∈ σ.live, b ∉ old → b ∈ σ'.live) →
+    (∀ b ∈ σ'.live, b ∉ σ.live → Handed Sr σ σ' (InRegions old) d d' b.1 b.2) →
+    R σ' d' ∧ KeepsB σs T sc m0 σ σ' d d' ∧
+      ∀ b ∈ σ'.live, b ∉ σ.live → 0 < b.2 → FreshB σs T sc tk σ' m0 b d' ∧ b ∉ gPowBlocks d'.dmem
   rod : ∀ {σ : RtState} {d : MachineData} {q : BitVec 64}, R σ d → InRegions buildRod q →
     (m0.dmem.get? q).isSome → d.dmem.get? q = m0.dmem.get? q
   free : ∀ {σ σ' : RtState} {d d' : MachineData} {Sr : Nat} {b : BitVec 64 × Nat}, Sr + 8 ≤ S → R σ d →
@@ -199,10 +211,31 @@ structure RunOk (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat) (pool wp cell
     (∀ q, W q → Fragment.InFrag m0 2888 q ∨ (∃ b, FreshB σs T sc tk σ m0 b d ∧ InRange b.1 b.2 q) ∨
       (¬ TablesBuilt d.dmem ∧ (InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks d'.dmem) q))) →
     GPowTablesAt σ' d'.dmem → GPowBuiltFresh σ T lines d.dmem d'.dmem →
+    (∀ b ∈ gPowBlocks d'.dmem, OffScratchAt d'.dmem T sc.tbs sc.off b) →
     R σ' d' ∧ (∀ tk' b, FreshB σs T sc tk' σ m0 b d → FreshB σs T sc tk' σ' m0 b d') ∧
       (∀ b ∈ σ'.live, b ∉ σ.live → ∀ q, InRange b.1 b.2 q → OutB S σs pool wp T sc it m0 q ∨ Unm m0 q ∨
         InRegions tk q) ∧
       ∀ b ∈ σ.live, b ∉ gPowBlocks d.dmem → (∀ i < T, b ≠ lineBlock (lines i)) → b ∉ gPowBlocks d'.dmem
+
+/-- **A call into the runtime** that gives it nothing and writes frame bytes keeps `R` (`RunOk.callG`). -/
+theorem RunOk.call {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {it : BitVec 64} {m0 : MachineData} {tk : List (BitVec 64 × Nat)} {R : RtState → MachineData → Prop}
+    (hRO : RunOk rt S σs T pool wp cell sc it m0 tk R) {σ σ' : RtState} {d d' : MachineData} {Sr : Nat}
+    {G : BitVec 64 → Prop} (hSr : Sr + 8 ≤ S) (hr : R σ d) (hk : Kept m0.dmem d.dmem)
+    (hrsp : rspOf d = Fragment.fragBase m0) (hpost : RtPost rt Sr σ σ' G d d') (hng : NoGift σ σ' d)
+    (hkl : KeepsLive σ σ') (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Handed Sr σ σ' (fun _ => False) d d' b.1 b.2)
+    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q) : R σ' d' ∧ KeepsB σs T sc m0 σ σ' d d' :=
+  hRO.callG hSr hr hk hrsp hpost hng hkl hnew fun q h => .inl (hG q h)
+
+/-- **A block a call into the runtime that writes frame bytes hands out** is the fragment's (`RunOk.handedG`). -/
+theorem RunOk.handed {rt : Runtime} {S : Nat} {σs : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {it : BitVec 64} {m0 : MachineData} {tk : List (BitVec 64 × Nat)} {R : RtState → MachineData → Prop}
+    (hRO : RunOk rt S σs T pool wp cell sc it m0 tk R) {σ σ' : RtState} {d d' : MachineData} {Sr : Nat}
+    {G : BitVec 64 → Prop} {b : BitVec 64 × Nat} (hSr : Sr + 8 ≤ S) (hr : R σ d) (hk : Kept m0.dmem d.dmem)
+    (hrsp : rspOf d = Fragment.fragBase m0) (hpost : RtPost rt Sr σ σ' G d d')
+    (hH : Handed Sr σ σ' (fun _ => False) d d' b.1 b.2) (hb : b ∈ σ'.live) (hpos : 0 < b.2)
+    (hG : ∀ q, G q → Fragment.InFrag m0 2888 q) : FreshB σs T sc tk σ' m0 b d' :=
+  hRO.handedG hSr hr hk hrsp hpost hH hb hpos fun q h => .inl (hG q h)
 
 /-- **`free` of the start's block `b` takes the runtime along the fragment from `R` to `R'`**, keeping the blocks
 handed out. -/

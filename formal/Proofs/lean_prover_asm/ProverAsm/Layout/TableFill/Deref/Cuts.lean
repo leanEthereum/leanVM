@@ -1,6 +1,7 @@
 module
 
-public import ProverAsm.Layout.TableFill.Cuts
+public import ProverAsm.Layout.TableFill.Set.Cuts
+public import ProverAsm.Layout.TableFill.Memcpy
 
 /-!
 # `DerefTable::fill`: the cuts
@@ -40,9 +41,9 @@ def jt : List (Nat × Nat) :=
     (488,501), (493,629), (496,501), (515,521), (520,423), (524,517), (527,517), (532,517), (539,517), (570,379),
     (573,389), (580,401), (587,406), (599,629), (606,629), (613,454), (619,459), (639,476), (640,481), (648,501),
     (649,489), (653,469), (655,469), (659,481), (661,481), (668,670), (701,697), (706,679), (711,707), (712,679)]
-/-- The calls that panic: the windows' `assert_failed` (550), the column count's (557), the rows' `panic_fmt` (562),
-`IN_TASK`'s (567), the padding row's `panic_bounds_check` (666). -/
-def stops : List Nat := [550, 557, 562, 567, 666]
+/-- The panic calls the walks end at, none reached (decision 14(c)): the windows' `assert_failed` (550), the column
+count's (557), the rows' `panic_fmt` (562), `IN_TASK`'s (567), the padding row's `panic_bounds_check` (666). -/
+def panicCalls : List Nat := [550, 557, 562, 567, 666]
 
 /-- Where a window's value lives: a frame word (region `0`'s offset) or a register. -/
 inductive Loc where
@@ -93,7 +94,8 @@ def doneWords (j : Nat) : List Write :=
 
 /-- The callee-saved registers of windows `j` on, as at the entry. -/
 def todoRegs (j : Nat) : List (Reg64 × Sym) :=
-  [(8, Reg64.r15, Sym.var 15), (10, .rbx, .var 1), (10, .r13, .var 13), (11, .r12, .var 12), (12, .rbp, .var 7)].filterMap
+  [(8, Reg64.r15, Sym.var 15), (10, .rbx, .var 1), (10, .r13, .var 13), (11, .r12, .var 12),
+    (12, .rbp, .var 7)].filterMap
     fun (i, r, s) => if j ≤ i then some (r, s) else none
 
 /-- The words every cut of the windows' checks keeps: the saved registers and the return address, the read-only
@@ -126,8 +128,65 @@ def cJ : Cut2 where
   labels := labsR
   ro := roH
 
-/-- The cuts' directives: the head, the windows' tests, the checks' end, the stops. -/
-def cuts : List Nat := [10] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [278] ++ stops
+/-- The windows' array at `184(%rsp)`: entry `j` its tag and its address (or what its slot or register held). -/
+def arrayWords : List Write :=
+  (List.range 15).flatMap fun j => [⟨0, 192 + 16 * j, 8, .var (100 + j)⟩, ⟨0, 200 + 16 * j, 8, .var (120 + j)⟩]
+
+/-- The padding block at `o`: column `j`, `RUN` copies of the padding row's word `j` (ghost `160 + j`). -/
+def padWords (o : Nat) : List Write :=
+  (List.range 15).flatMap fun j => (List.range 32).map fun i => ⟨0, o + 256 * j + 8 * i, 8, .var (160 + j)⟩
+
+/-- **`memcpy`'s return** (355): the padding block built at `4280(%rsp)`, RBX its copy's address `440(%rsp)`, R12 the
+block's; `filled` set; the windows' array written. -/
+def cM : Cut2 where
+  i := 355
+  ret := 372
+  rs := rsH O
+  regs := [(.rsp, .ptr 0 8), (.r14, .var 60), (.rbx, .ptr 0 448), (.r12, .ptr 0 4288)]
+  words := wordsW ++ doneWords 15 ++ arrayWords ++ padWords 4288 ++ [⟨10, 0, 8, .lit 15⟩]
+  aliases := aliasH O
+  dirty := [(0, 0, O.fsz), (10, 0, 8)]
+  labels := labsR
+  ro := roH
+
+/-- A word off the padding block (`4288` to `8128`, region `0`). -/
+def offBlock (w : Write) : Bool := !(w.r == 0 && decide (4288 ≤ w.off) && decide (w.off < 8128))
+
+/-- `cM` with the copy's words in place of the block's, written out (`cM'_words`: `copyW`'s, which the kernel is too
+slow to filter in every check). -/
+def cM' : Cut2 := { cM with words := wordsW ++ doneWords 15 ++ arrayWords ++ [⟨10, 0, 8, .lit 15⟩] ++ padWords 448 }
+
+/-- The job's environment's five words at `4280(%rsp)`: the height's word, the padding block's copy, the rows' count's
+word, the closure, the windows' array. -/
+def envWords : List Write :=
+  [⟨0, 4288, 8, .ptr 0 88⟩, ⟨0, 4296, 8, .ptr 0 448⟩, ⟨0, 4304, 8, .ptr 0 184⟩, ⟨0, 4312, 8, .ptr 0 432⟩,
+    ⟨0, 4320, 8, .ptr 0 192⟩]
+
+/-- The tasks' count, `⌈height / 32⌉` as the code computes it (`height >> 5`, plus one by `sbb $-1` when the low five
+bits are not all clear). -/
+def tasksS : Sym := Set.tasksS
+
+/-- **`__tls_get_addr`'s return** (372): RAX the thread's block, R14 the height, R15 the tasks' count, R12 the job's
+environment; `filled` set; the windows' array, the padding block's copy and the job's environment written. -/
+def cT : Cut2 where
+  i := 372
+  rs := rsH O
+  regs := [(.rsp, .ptr 0 8), (.rax, .var 63), (.r14, .var 60), (.r15, .var 64), (.r12, .ptr 0 4288)]
+  words := wordsW ++ doneWords 15 ++ arrayWords ++ padWords 448 ++ envWords ++ [⟨10, 0, 8, .lit 15⟩]
+  aliases := aliasH O
+  dirty := [(0, 0, O.fsz), (10, 0, 8)]
+  labels := labsR
+  ro := roH
+
+/-- **After the dispatch** (503, after `IN_TASK`'s clear, the dispatch kit's end). -/
+def cD : Cut2 := cBack O 503
+
+/-- The cuts' directives: the head, the windows' tests, the checks' end, `memcpy`'s and `__tls_get_addr`'s returns,
+the dispatch's end, the panic calls. -/
+def cuts : List Nat := [10] ++ nIdx.drop 1 ++ eIdx.drop 1 ++ [278, 355, 372, 503] ++ panicCalls
+
+/-- The frame and `filled`. -/
+def frF : List (Nat × Nat × Nat) := [(0, 0, O.fsz), (10, 0, 8)]
 
 /-- The frame, the walks' writes up to the windows' checks' end. -/
 def fr : List (Nat × Nat × Nat) := [(0, 0, O.fsz)]

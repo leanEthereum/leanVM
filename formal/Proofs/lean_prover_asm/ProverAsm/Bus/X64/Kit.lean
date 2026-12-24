@@ -50,6 +50,20 @@ theorem word_of_usizeAt {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a
     word d a = BitVec.ofNat 64 n :=
   word_of_bytes (bytes_of_usizeAt h)
 
+/-- **A `usize` moved**: the bytes of `N` from `b` now at `b'`. -/
+theorem UsizeAt.of_bytesOf {d d' : DataMem} {b b' : BitVec 64} {N o v : Nat}
+    (hby : BytesAt d' b' (NativeRustcX64.bytesOf d b N)) (ho : o + 8 ≤ N) (hu : UsizeAt d (off b o) v) :
+    UsizeAt d' (off b' o) v := by
+  have := usizeAt_of_bytes (d := d') (a := off b' o) (x := BitVec.ofNat 64 v) fun t ht => by
+    have hb := hby (o + t) (by simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]; omega)
+    simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range] at hb
+    have e : ∀ x : BitVec 64, off x o + BitVec.ofNat 64 t = x + BitVec.ofNat 64 (o + t) := fun x => by
+      rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
+    rw [e, hb, ← e, bytes_of_usizeAt hu t ht]
+    rfl
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu.1] at this
+  exact this
+
 /-- A `usize` in memory that agrees on its bytes. -/
 theorem UsizeAt.of_eq {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n)
     (he : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :

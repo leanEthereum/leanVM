@@ -126,7 +126,7 @@ theorem in_word (h : pre S a m0) (hS : smin ≤ S) {A : Cut2}
 `0 < r ≤ 4` and not yet done, into the frame's buffer at `bo`, to a cut `B`; the leaf writes only
 scratch. `B`'s new regions, aliases and bounds given; its facts given the block as before and the
 buffer's first `r` words. -/
-theorem ld_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + fsz + 80 ≤ S) (h : pre S a m0)
+theorem ld_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + fsz + 80 ≤ S) (h : pre S a m0)
     (hS : smin ≤ S) {bo : Nat} (hbo : 8 ≤ bo ∧ bo + 32 ≤ fsz) {A B : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutBlk fsz S (blk a) (8 * be a) m0) (HBlk (blk a) (8 * be a)) A P g st)

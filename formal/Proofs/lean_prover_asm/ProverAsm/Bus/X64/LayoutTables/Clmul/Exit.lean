@@ -14,7 +14,7 @@ The walk from `rev` (`wRev`) multiplies the reversed operands' classes with `vpm
 lanes, reverses the result with `bswap` and the swaps of nibbles, pairs and bits, shifts it right by
 one into RDX, and returns the low word, `rev`'s RDI masked or R13, in RAX. `high_check`: RDX, its
 products fused (`fuse`), is `clmulLow` of the reversed operands reversed and shifted (by
-`Lin.check`). `clmul_spec`: `clmul` meets `ClmulSpec`.
+`Lin.check`), so `clmul`'s high word (`high_of_check`). `clmul_spec`: `clmul` meets `ClmulSpec`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Clmul
@@ -76,12 +76,9 @@ theorem rev_step (hpre : ClmulPre S m0) (hS : 48 ≤ S) (hp : Placed code k) {g 
     rw [Lin.or_apply, Lin.and_apply, show reg m0 .rdi = m0.regs.get64 .rdi from rfl,
       show reg m0 .rsi = m0.regs.get64 .rsi from rfl, ← h5, ← h4]
     exact hlow
-  · rw [show reg st'.data .rdx = st'.data.regs.get64 .rdx from rfl, hm.regs .rdx _ rdx_ret, ← eval_fuse env, Lin.eval_eq_of_check high_check env]
-    show BinOp.apply .shr .W64 ((Lin.revS _).eval env) (BitVec.ofNat 64 1) = _
-    rw [Lin.shr_apply _ (show 1 < 64 by decide), Lin.eval_revS, Lin.eval_clmulLowS]
-    show (NativeRustcVm.Field.clmulLow (g 34) (g 33)).reverse >>> 1 = _
-    rw [h33, h34, show reg m0 .rdi = m0.regs.get64 .rdi from rfl,
-      show reg m0 .rsi = m0.regs.get64 .rsi from rfl, ← h5, ← h4]
+  · rw [show reg st'.data .rdx = st'.data.regs.get64 .rdx from rfl, hm.regs .rdx _ rdx_ret,
+      high_of_check (env := env) (a := .var 5) (b := .var 4) high_check h34 h33,
+      show reg m0 .rdi = m0.regs.get64 .rdi from rfl, show reg m0 .rsi = m0.regs.get64 .rsi from rfl, ← h5, ← h4]
     rfl
 
 /-- **`verifier::field::clmul` meets its contract**, with 48 bytes of stack. -/

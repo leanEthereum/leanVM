@@ -19,7 +19,7 @@ claim's stack below the frame's region (the callees' stacks), the memory the run
 - `RtCur`: the runtime at some `σ` in memory, stepped from `σ0` as a claim's may (`RtStep`'s clauses), its new live
   blocks `TABLES`' buffers;
 - `MemOk`: that, `TABLES` in place with its buffers apart from the job's bytes and the windows and off the claim's
-  stack, a built `TABLES` as at the entry, the direction flag clear;
+  stack, a built `TABLES` as at the entry, the direction flag clear, the hole left alone since the entry;
 - `WinOk t col n`: the windows' bytes the claim wrote (`Wr t col n`: its tasks before `t`, of task `t` the columns
   before `col` and the first `n` bytes of column `col`) the model's (`want`), every other byte of the windows the
   entry's.
@@ -134,13 +134,19 @@ def RtCur (x : Ctx) (d : DataMem) : Prop :=
     ∀ b ∈ σ.live, b ∉ x.σ0.live → ∀ p, InRange b.1 b.2 p → RtMem x.σ0 x.T x.lines x.m0.dmem p
 
 /-- **The memory at a cut**: the runtime now, `TABLES` in place with its buffers apart from the job's bytes and the
-windows and off the claim's stack, a built `TABLES` as at the entry, the direction flag clear. -/
+windows and off the claim's stack, a built `TABLES` as at the entry, the direction flag clear, the hole left alone
+since the entry (`HoleKept`). -/
 structure MemOk (x : Ctx) (d : MachineData) : Prop where
   rt : RtCur x d.dmem
   gp : GPowTablesMem (LiveJ x) d.dmem
   built : gPowBlocks x.m0.dmem ≠ [] → gPowBlocks d.dmem = gPowBlocks x.m0.dmem
   off : ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2, ¬ scratchRet x.m0 x.S (b.1 + BitVec.ofNat 64 i)
   df : d.df = false
+  kept : gPowBlocks x.m0.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks x.m0.dmem) p →
+    d.dmem.get? p = x.m0.dmem.get? p
+  freshB : gPowBlocks x.m0.dmem = [] → ∀ b ∈ gPowBlocks d.dmem, ∀ i < b.2,
+    RtMem x.σ0 x.T x.lines x.m0.dmem (b.1 + BitVec.ofNat 64 i)
+  hole : HoleKept x.m0 d
 
 /-- **The windows at a cut**: the bytes the claim wrote (`Wr t col n`) the model's, the others the entry's. -/
 abbrev WinOk (x : Ctx) (t col n : Nat) (d : DataMem) : Prop :=

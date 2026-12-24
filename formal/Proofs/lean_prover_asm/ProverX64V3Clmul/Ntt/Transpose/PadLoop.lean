@@ -72,7 +72,7 @@ theorem pad_next (hx : Ok x) {P : (Nat → BitVec 64) → MachineData → Prop} 
     exact hok.1.1.2
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hwi
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   have hcw : ∀ a, InRange (g 54) (8 * x.c.chunk) a → InRange (lineBlock l).1 (lineBlock l).2 a :=
@@ -103,7 +103,7 @@ theorem pad_next (hx : Ok x) {P : (Nat → BitVec 64) → MachineData → Prop} 
   have hb15 : (c210.regions g')[15]? = some (g' 56, 8) := rfl
   have hr1' : (r + 1) * x.c.rowWords + lane < x.c.chunk := row_lt hg hr hlane
   refine ⟨g', lane_edge hA hm hpc hok hcov rfl
-    (fun a h ↦ (hR.linesOut hx.tlsT (hcw a (hW a h))).elim .inl .inr) ?_ ?_
+    (fun a h ↦ (hR.linesOut hx.scr (hcw a (hW a h))).elim .inl .inr) ?_ ?_
     (fun q hq ↦ by simp [c210, base] at hq) ⟨⟨hTS', h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn',
       hle, e54, hF'⟩, hpd, r + 1, by omega, hr, e56', e57', hR'⟩, rfl, ?_⟩
   · refine fresh_lane hx (B := c210) (g := g') rfl hHG hVG (g17_eq hA : g 17 = x.fb)
@@ -162,7 +162,7 @@ theorem c210_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
   have hTS0 := hTS
   obtain ⟨hHG, hVG, -, -, -, hmo, -⟩ := hTS0
   let env := c210.envAt k g st.data
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   obtain ⟨hrwc, h8c, -⟩ := lane_bounds hx hTS

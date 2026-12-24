@@ -32,13 +32,13 @@ def σ458 : List (Nat × Sym) :=
     (78, .bin .add .W64 (.lit 64) (.var 78))]
 
 theorem e458n_367 : edgeOkF 18 σ458 (c458 false) (c367 false) 14 w458n.S0 chunkD = true := by
-  heavy_decide
+  decide +kernel
 theorem e458n_492 : edgeOkF 18 σ458 (c458 false) (c492 false) 14 w458n.S0 chunkD = true := by
-  heavy_decide
+  decide +kernel
 theorem e458s_367 : edgeOkF 18 σ458 (c458 true) (c367 true) 14 w458s.S0 chunkD = true := by
-  heavy_decide
+  decide +kernel
 theorem e458s_492 : edgeOkF 18 σ458 (c458 true) (c492 true) 14 w458s.S0 chunkD = true := by
-  heavy_decide
+  decide +kernel
 theorem c458n_367 : [(0, 0, 48), (4, 0, 1384)].all (covered σ458 [] (c458 false) (c367 false)) = true := by
   decide
 theorem c458n_492 : [(0, 0, 48), (4, 0, 1384)].all (covered σ458 [] (c458 false) (c492 false)) = true := by
@@ -48,9 +48,9 @@ theorem c458s_367 : [(0, 0, 48), (4, 0, 1384)].all (covered σ458 [] (c458 true)
 theorem c458s_492 : [(0, 0, 48), (4, 0, 1384)].all (covered σ458 [] (c458 true) (c492 true)) = true := by
   decide
 theorem s458n : storesOk radix8Schedule 8 14 (laneL y458 f458) (ghS 200) twS (fun _ => true) w458n.S0 =
-    true := by heavy_decide
+    true := by decide +kernel
 theorem s458s : storesOk radix8Schedule 8 14 (laneL y458 f458) (ghS 200) twS (fun _ => true) w458s.S0 =
-    true := by heavy_decide
+    true := by decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}

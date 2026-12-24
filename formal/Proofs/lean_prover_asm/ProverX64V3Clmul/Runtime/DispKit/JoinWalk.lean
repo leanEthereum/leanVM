@@ -52,10 +52,13 @@ def unAl (itO : Nat) : List Reg64 → List (Sym × Nat × Int)
 
 /-- The locks' release's state: the frame, `IN_TASK` (aliased by `unAl`), the `Pool` (`pR`, and
 with `lk` the frame word at `lockO` its dispatch lock; without, the release computes the lock's
-address from `pR`), `GLOBAL_PANIC_COUNT`. -/
-def unS (fsz itO lockO : Nat) (pR : Reg64) (itR : List Reg64 := []) (lk : Bool := true) : SState :=
+address from `pR`; the registers `lkR` its dispatch lock, `DispSite.lockRegs`),
+`GLOBAL_PANIC_COUNT`. -/
+def unS (fsz itO lockO : Nat) (pR : Reg64) (itR : List Reg64 := []) (lk : Bool := true)
+    (lkR : List Reg64 := []) : SState :=
   initRo [3] [fsz, 1, 640, 8] [(.rsp, .ptr 0 16), (pR, .ptr 2 0)] [(globalPanicCountLabel, 3)] []
-    (unAl itO itR ++ if lk then [(.load 0 lockO 8, 2, 536)] else [])
+    (unAl itO itR ++ (if lk then [(.load 0 lockO 8, 2, 536)] else []) ++
+      lkR.map fun y ↦ (.reg y, 2, 536))
 
 /-- The release writes in the `Pool` only the two locks' futex words and the payload's first
 word, `0`. -/
@@ -283,11 +286,11 @@ def unEnv [Kraken.Labels] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : Mach
 /-- **The locks' release**: from the release's head (`un`) with the `Pool` at `p` (the dispatch
 lock taken, the panic lock free and not poisoned, no payload, no panic), `IN_TASK`'s address in
 the frame word `itO` (no `itRegs`) or in the registers `itRegs`, with `lk` the lock's in the frame
-word `lockO`, to the dispatch's end: `IN_TASK` cleared, the locks released, the payload's word `0`,
-`outRegs` the named values. -/
+word `lockO`, and in the registers `lockRegs`, to the dispatch's end: `IN_TASK` cleared, the locks
+released, the payload's word `0`, `outRegs` the named values. -/
 theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     {cuts : List Nat} {pR : Reg64} {kr : List Reg64} {un lockO : Nat} {lk : Bool} {lvU : List Leaf}
-    (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk) = some lvU)
+    (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) = some lvU)
     (okU : leavesOk (unlockGood K kr) unlockBad lvU = true) {d0 : MachineData} {st : MachineState}
     (hwf : (unEnv K c p st.data).WFRo) (hpc : st.pc = Host.addrOf (k + un))
     (hrsp : reg st.data .rsp = c.base + 16#64) (hpR : reg st.data pR = p)
@@ -295,6 +298,7 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
     (hitR : ∀ r ∈ K.itRegs, reg st.data r = c.X.it)
     (hlockW : lk = true → WordAt st.data.dmem (c.base + BitVec.ofNat 64 lockO) 8
       (p + BitVec.ofNat 64 poolDispatchLock).toNat)
+    (hlockR : ∀ r ∈ K.lockRegs, reg st.data r = p + BitVec.ofNat 64 poolDispatchLock)
     (hl : WordAt st.data.dmem (p + BitVec.ofNat 64 poolDispatchLock) 4 1)
     (hpl : WordAt st.data.dmem (p + BitVec.ofNat 64 poolPanicLock) 4 0)
     (hpp : WordAt st.data.dmem (p + BitVec.ofNat 64 (poolPanicLock + 4)) 1 0)
@@ -323,7 +327,7 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
   have hLlk (h : lk = true) : env.load 0 lockO 8 = p + BitVec.ofNat 64 poolDispatchLock := by
     rw [eval_load (v := (p + BitVec.ofNat 64 poolDispatchLock).toNat) (hlockW h),
       ProverX64V3Clmul.Trace.ofNat_toNat']
-  have hm0 : Match env (unS K.fsz K.itO lockO pR K.itRegs lk) st.data := by
+  have hm0 : Match env (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ ⟨rfl, trivial⟩ trivial
       (allOf_of_forall fun x hx ↦ ?_)
     · show reg st.data .rsp = c.base + BitVec.ofInt 64 16
@@ -331,6 +335,11 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
     · show reg st.data pR = p + BitVec.ofInt 64 0
       rw [hpR, ProverX64V3Clmul.Trace.add_ofInt_zero]
     · rcases List.mem_append.mp hx with hx | hx
+      swap
+      · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hx
+        show reg st.data r = p + BitVec.ofInt 64 536
+        rw [hlockR r hr]; rfl
+      rcases List.mem_append.mp hx with hx | hx
       · revert hx hitW hitR
         cases K.itRegs with
         | nil =>
@@ -414,12 +423,13 @@ theorem join_step (hp : Placed code k)
     (hh : AtHeadK K k c σc lines n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
     {kr : List Reg64} (hit : itOk K kr = true) {jt : List (Nat × Nat)} {cuts : List Nat} {pR : Reg64}
     {cl un lockO : Nat} {lk : Bool} (hlo : lk = true → (lockO, 8, DVal.lock) ∈ K.slots)
+    (hlr : ∀ r ∈ K.lockRegs, knDrain K kr r .lock = true)
     (hcs : (pR :: kr).all (fun r ↦ calleeSaved r) = true) {cR : Reg64} {cSet : Bool}
     {lvJ : List Leaf} (hJ : run code jt cuts K.back (joinS pR) = some lvJ)
     (okJ : j0Ok pR kr cl cR cSet lvJ = true) {lvC : List Leaf}
     (hC : run code jt cuts cl (joinS pR) = some lvC)
     (okC : leavesOk (closeGood pR kr un cR) (closeBad cR) lvC = true) {lvU : List Leaf}
-    (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk) = some lvU)
+    (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) = some lvU)
     (okU : leavesOk (unlockGood K kr) unlockBad lvU = true) {Sd : Nat}
     (hSd : Sd + drainFrame + 8 ≤ c.S) {md : MachineState} (hd : AtDrain K k c n Sd sh.data md)
     (hpR : reg md.data pR = c.X.p)
@@ -580,7 +590,8 @@ theorem join_step (hp : Placed code k)
       | cons y l => intro hit _; exact hit
     exact hkn r .it (List.all_eq_true.mp hall r hr)
   refine Eventually.bind (unlock_step (K := K) (d0 := sh.data) hp hU okU hwf5 hpc5 hrsp5
-    ((kp5 pR (by simp)).trans hpRst) hit5 hitR5 hlk5 (hPW (by decide) (by decide) hJ2.lock)
+    ((kp5 pR (by simp)).trans hpRst) hit5 hitR5 hlk5 (fun r hr ↦ hkn r .lock (hlr r hr))
+    (hPW (by decide) (by decide) hJ2.lock)
     (hPW (by decide) (by decide) hJ2.panicFutex) (hPW (by decide) (by decide) hJ2.panicPoison)
     (hPW (by decide) (by decide) hJ2.payload) hnp5 hkn hslot5 hfrF) fun st6 h6 ↦ .done _ ?_
   obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ := h6

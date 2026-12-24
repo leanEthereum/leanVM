@@ -31,42 +31,10 @@ public section
 
 theorem cxa_mem : "__cxa_thread_atexit_impl" ∈ runtimeSyms := by decide
 
-/-- **A scratch survives its state byte set to `0`** (alive). -/
-theorem ScratchAt.setAlive {d d' : DataMem} {cell : BitVec 64} {line : BitVec 64 × Nat}
-    (h : ScratchAt d cell line) (hk : Kept d d') (hs : SameOutside d d' (· = cell + 32#64))
-    (hb : d'.get? (cell + 32#64) = some 0) : ScratchAt d' cell line := by
-  obtain ⟨h0, h8, h16, ⟨len, h24, hlen⟩, -, hal, hnw, hmap, hcm, hcnw⟩ := h
-  have ne : ∀ j, j < 32 → cell + BitVec.ofNat 64 j ≠ cell + BitVec.ofNat 64 32 := fun j hj he ↦ by
-    unfold NoWrap scratchCellBytes at hcnw
-    have := congrArg BitVec.toNat he
-    rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)] at this
-    omega
-  have off : ∀ o, o + 8 ≤ 32 → ∀ i < 8, (d.get? (cell + BitVec.ofNat 64 o + BitVec.ofNat 64 i)).isSome →
-      ¬ cell + BitVec.ofNat 64 o + BitVec.ofNat 64 i = cell + 32#64 := fun o ho i hi _ he ↦
-    ne (o + i) (by omega) (by rw [← add_ofNat_add]; exact he)
-  refine ⟨h0.of_sameOutside hs fun i hi _ he ↦ ne i (by omega) he, h8.of_sameOutside hs (off 8 (by decide)),
-    h16.of_sameOutside hs (off 16 (by decide)), ⟨len, h24.of_sameOutside hs (off 24 (by decide)), hlen⟩,
-    ⟨0, wordAt_of_digits (by decide) fun i hi ↦ ?_, .inl rfl⟩, hal, hnw, fun i hi ↦ hk _ (hmap i hi),
-    fun i hi ↦ hk _ (hcm i hi), hcnw⟩
-  obtain rfl : i = 0 := by omega
-  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, hb]
-  rfl
-
 variable [Kraken.Labels] {x : Ctx}
 
 theorem Ok.cxa (hx : Ok x) : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0 :=
   hx.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-
-/-- The callees' stack is the call's stack below the frame. -/
-theorem Ok.fb_sub (hx : Ok x) : x.fb - BitVec.ofNat 64 (x.S + 56) = x.lo := by
-  obtain ⟨n1, n2, n3⟩ := hx.n_toNat
-  have hfb := (hx.frameByte (i := 0) (by decide)).1
-  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hfb
-  apply BitVec.eq_of_toNat_eq
-  simp only [Ctx.lo]
-  rw [BitVec.toNat_sub, BitVec.toNat_sub, hfb, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-  simp only [Ctx.n, tlmStack, tlmFrame, Ctx.rsp0] at *
-  omega
 
 /-- A byte of the callees' stack, at a call from the frame's base, is outer memory. -/
 theorem Ok.calleeStack (hx : Ok x) {d : MachineData} (hrsp : rspOf d = x.fb) {p : BitVec 64}
@@ -74,106 +42,6 @@ theorem Ok.calleeStack (hx : Ok x) {d : MachineData} (hrsp : rspOf d = x.fb) {p 
   unfold scratch at h
   rw [hrsp, hx.fb_sub] at h
   rwa [show x.n - 176 = x.S + 56 by simp only [Ctx.n, tlmStack, tlmFrame]; omega]
-
-/-- A byte of the callees' stack or the return address, at a call from the frame's base, is one of
-the call's stack. -/
-theorem Ok.calleeRet (hx : Ok x) {d : MachineData} (hrsp : rspOf d = x.fb) {p : BitVec 64}
-    (h : scratchRet d (x.S + 56) p) : scratchRet x.m0 x.n p := by
-  unfold scratchRet at *
-  rw [hrsp, hx.fb_sub] at h
-  show InRange x.lo (x.n + 8) p
-  unfold InRange at *
-  have : x.S + 56 + 8 ≤ x.n + 8 := by simp only [Ctx.n, tlmStack, tlmFrame]; omega
-  omega
-
-/-- **The runtime's precondition at a call from the frame's base**, for `S + 56` bytes of stack
-(`register`'s `56` and its callee's `S`), from the runtime at `σ`, which owns only what it owned at
-the entry, what was not data memory or the scratches' lines then. -/
-theorem Ok.rtPreCall (hx : Ok x) {σ : RtState} {d : MachineData} (hrt : RtAt x.rt σ d.dmem)
-    (hown : ∀ p, σ.own p → x.σ0.own p ∨ (x.m0.dmem.get? p).isNone ∨
-      ∃ i < x.T, InRange (lineBlock (x.lines i)).1 (lineBlock (x.lines i)).2 p)
-    (hk : Kept x.m0.dmem d.dmem) (hrsp : rspOf d = x.fb) : RtPre x.rt (x.S + 56) σ d := by
-  obtain ⟨n1, n2, n3⟩ := hx.n_toNat
-  have hfb := (hx.frameByte (i := 0) (by decide)).1
-  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hfb
-  have hst0 := hx.stack
-  refine ⟨⟨?_, ?_, ?_⟩, hrt.1, hrt.2.1, fun p hp ho ↦ ?_, hrt.2.2,
-    fun l hl i hi hp ↦ hx.gotOffStack hl hi (hx.calleeRet hrsp hp)⟩
-  · rw [hrsp, hfb]; simp only [Ctx.n, tlmStack, tlmFrame, Ctx.rsp0] at *; omega
-  · rw [hrsp, hfb]; simp only [Ctx.rsp0] at *; omega
-  · rw [hrsp, hx.fb_sub]
-    intro i hi
-    exact hk _ (hst0.2.2 i (by simp only [Ctx.n, tlmStack, tlmFrame] at *; omega))
-  · have hr := hx.calleeRet hrsp hp
-    rcases hown p ho with h | h | ⟨i, hi, h⟩
-    · exact hx.stackNotOwn hr h
-    · have := hx.stackMapped hr
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-    · exact hx.scratchOff i hi p (.inr h) hr
-
-/-- **The runtime at a tile after a call** that keeps the live blocks and whose stack is the call's. -/
-theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d' : MachineData}
-    {S : Nat} (hst : RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d)
-    (ho : ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p)
-    (hnl : NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) []) (hk0 : Kept x.m0.dmem d.dmem)
-    (hh : HoleIn x d.dmem) (hpost : RtPost x.rt S σ σ' (fun _ ↦ False) d d') (hlive : σ'.live = σ.live)
-    (hhk : HoleKept d d')
-    (hscr : ∀ p, scratch d S p → scratchRet x.m0 x.n p) : RtNow x d' := by
-  obtain ⟨-, hts, h3, h4, h5, h6⟩ := hst
-  obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
-  have unm : ∀ p, (d.dmem.get? p).isNone → Unm x.m0 p := fun p h ↦ by
-    unfold Unm
-    cases h0 : x.m0.dmem.get? p
-    · rfl
-    · have := hk0 p (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  refine ⟨σ', l, ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ?_, h3, fun b hb hn ↦ by rw [hlive]; exact h4 b hb hn,
-    fun p hp ↦ ?_, fun b hb hn ↦ h6 b (by rw [← hlive]; exact hb) hn⟩, fun p hp ↦ ?_,
-    fun b hb ↦ hnl b (by rw [← hlive]; exact hb), hh.of_kept hhk⟩
-  · obtain ⟨hsc, hlv, hdis, hcell⟩ := hts i hi
-    refine ⟨hsc.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_, fun h ↦ by rw [hlive]; exact hlv h,
-      hdis, fun p hp ↦ ⟨fun ho' ↦ ?_, (hcell p hp).2⟩⟩
-    · rcases hR with h | h | h | h
-      · exact (hcell _ (inRange_self hj)).1 h
-      · exact hx.scratchOff i hi _ (.inl (inRange_self hj)) (hscr _ h)
-      · exact h
-      · rw [Option.isNone_iff_eq_none.mp h] at hm
-        cases hm
-    · rcases hown p ho' with h | h | h
-      · exact (hcell p hp).1 h
-      · have := mapped_of_inRange hsc.2.2.2.2.2.2.2.2.1 hp
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
-      · exact h
-  · rcases hown p hp with h | h | h
-    · exact h5 p h
-    · exact .inr (.inl (unm p h))
-    · exact h.elim
-  · rcases hown p hp with h | h | h
-    · exact ho p h
-    · exact .inr (unm p h)
-    · exact h.elim
-
-/-- **The runtime at a tile after the state byte set to `0`.** -/
-theorem RtNow.setAlive (hx : Ok x) {d d' : MachineData} (h : RtNow x d) (hk : Kept d.dmem d'.dmem)
-    (hs : SameOutside d.dmem d'.dmem (· = x.cell + 32#64))
-    (hb : d'.dmem.get? (x.cell + 32#64) = some 0) : RtNow x d' := by
-  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho, hnl, hh⟩ := h
-  have hin : InRange x.cell scratchCellBytes (x.cell + 32#64) := inRange_self (i := 32) (by decide)
-  have hnot := ((hts 0 hx.tlsT).2.2.2 _ hin).1
-  refine ⟨σ, l, ⟨⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun he ↦ hnot (he ▸ hp),
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
-      fun l hl i hi he ↦ (hx.linesOff _ (.inl hin)).2 l hl i hi (inRange_one.mpr he)⟩,
-    fun i hi ↦ ⟨?_, (hts i hi).2.1, (hts i hi).2.2.1, (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho, hnl,
-    hh.frame hs fun p he _ ↦ he ▸ ((hts 0 hx.tlsT).1).2.2.2.2.2.2.2.2.1.isSome_of_inRange hin⟩
-  by_cases hi0 : i = 0
-  · subst hi0
-    exact ScratchAt.setAlive (hts 0 hi).1 hk hs hb
-  · exact (hts i hi).1.of_sameOutside hk hs fun j hj _ he ↦
-      (hts 0 hx.tlsT).2.2.1 i hi (Ne.symm hi0) _ (.inl hin) (he ▸ .inl (inRange_self hj))
 
 omit [Kraken.Labels] in
 /-- A byte of a range of the cell (region `8`) is the cell's. -/
@@ -238,8 +106,8 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
     (Env.base_eq (env := env) (b := gD x g 18) (n := 8) rfl).symm.trans (hA'.m.labels _ 2 rfl)
   have e19 : gD x g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := gD x g 19) (n := 8) rfl).symm.trans (hA'.m.labels _ 3 rfl)
-  obtain ⟨σ, l, hst1, ho1, hnl1, hh1⟩ := hrt.trans hx hk hW hWs
-  have hpre1 := hx.rtPreCall hst1.1 hst1.2.2.2.2.1 hk1 hrsp1
+  obtain ⟨σ, l, hst1, ho1, hnl1, hh1⟩ := hrt.trans hx.scr hk hW hWs
+  have hpre1 := hx.scr.rtPreCall hst1.1 hst1.2.2.2.2.1 hk1 hrsp1
   have unm : ∀ p, (st1.data.dmem.get? p).isNone → Unm x.m0 p := fun p h ↦ by
     unfold Unm
     cases h0 : x.m0.dmem.get? p
@@ -263,7 +131,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
     rcases h with h | h | h
     · rcases ho1 _ h with h | h
       · exact hout h
-      · unfold Unm at h
+      · change (x.m0.dmem.get? _).isNone at h
         rw [Option.isNone_iff_eq_none.mp h] at hmap0
         cases hmap0
     · exact hout (.inl (hx.calleeStack hrsp1 h))
@@ -296,7 +164,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
       (by rw [show c365.aliases = aliasesH from rfl] at hq; exact hq),
     fun q hq ↦ by simp [c365, base] at hq, fun a h ↦ ?_,
     ⟨⟨hHG', hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hs2 hfoot, hmo2,
-      RtNow.of_post hx hst1 ho1 hnl1 hk1 hh1 hpost hlive hhk2 fun p h ↦ outLow (hx.calleeStack hrsp1 h),
+      RtNow.of_post hx.scr hst1 ho1 hnl1 hk1 hh1 hpost hlive hhk2 fun p h ↦ outLow (hx.calleeStack hrsp1 h),
       hdf2⟩,
       head_VG hx hA'.p rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl⟩⟩
   rcases covered_cov (gC_gok σReg [] [] env st2.data) headReg_cov (H' := Hh x g')
@@ -344,7 +212,7 @@ theorem c365_c98 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
   have e17 : gOf [] env 17 = x.fb := g17_eq hA
   have hP' : PT x (gOf [] env) st'.data :=
     ⟨⟨hHG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hW hfoot, hmo',
-      hrt.setAlive hx hk hs32 hb, hm.df.trans hdf⟩, hVG⟩
+      hrt.setAlive hx.scr hk hs32 hb, hm.df.trans hdf⟩, hVG⟩
   exact hA.next (S := w365.S0) (B := c98) (σ := []) (p := 9) (lim := [(8, 32, 33)]) hm hpc hok
     (fresh98 hx hHG hVG e17 hk')
     (fun q hq ↦ aliasesV_eval (c := c98) hx rfl hHG hVG hmo' q hq)

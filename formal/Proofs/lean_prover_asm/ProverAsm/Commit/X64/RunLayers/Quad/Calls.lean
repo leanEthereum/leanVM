@@ -15,6 +15,9 @@ to `c30`, `twiddle(layer + 1, 2 gb + 1)` to `c36`.
 namespace ProverAsm.Commit.X64.RunLayers.Quad
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit
 open ProverX64V3Clmul.Ntt.RunLayersClosure3
 
@@ -47,13 +50,13 @@ def σ24 : List (Nat × Sym) := [(32, .load 1 8 8), (33, gbS), (34, .load 1 16 8
 
 omit [Host] in
 theorem e11 : callOk2 σ24 [(.rax, 29)] [] c11 c24 13 w11.S0 [(4, 0, 680)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 omit [Host] in
 theorem e24 : callOk2 [] [(.rax, 30)] [] c24 c30 13 w24.S0 [(4, 0, 680)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 omit [Host] in
 theorem e30 : callOk2 [] [(.rax, 31)] [] c30 c36 13 w30.S0 [(4, 0, 680)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 omit [Host] in
 theorem c11c : (c11.dirty ++ [(4, 0, 680)] ++ []).all (covered σ24 (exOf [(.rax, 29)] []) c11 c24) =
     true := by decide
@@ -141,7 +144,7 @@ theorem layer1 {x : BitVec 64} {L : Nat} (hx : x = BitVec.ofNat 64 L) (hL : L + 
 
 set_option maxHeartbeats 1000000 in
 /-- **The first call to `twiddle`**, from `c11` to `c24`. -/
-theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) (hS : 800 ≤ S)
+theorem c11_step (hp : Placed code k) (htw : TwiddleSpec) (h : QuadPre S a m0) (hS : 800 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 680 S m0) NoH c11 (P11 S a m0) g st) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c24 (P24 S a m0) g st)
@@ -169,7 +172,7 @@ theorem c11_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) 
 
 set_option maxHeartbeats 1000000 in
 /-- **The second call to `twiddle`**, from `c24` to `c30`. -/
-theorem c24_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) (hS : 800 ≤ S)
+theorem c24_step (hp : Placed code k) (htw : TwiddleSpec) (h : QuadPre S a m0) (hS : 800 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 680 S m0) NoH c24 (P24 S a m0) g st) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c30 (P30 S a m0) g st)
@@ -196,7 +199,7 @@ theorem c24_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) 
 
 set_option maxHeartbeats 1000000 in
 /-- **The third call to `twiddle`**, from `c30` to `c36`. -/
-theorem c30_step (hp : Placed code k) (htw : TwiddleSpecT) (h : QuadPre S a m0) (hS : 800 ≤ S)
+theorem c30_step (hp : Placed code k) (htw : TwiddleSpec) (h : QuadPre S a m0) (hS : 800 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out 680 S m0) NoH c30 (P30 S a m0) g st) :
     Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 (Out 680 S m0) NoH c36 (P36 S a m0) g st)

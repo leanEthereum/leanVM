@@ -36,7 +36,7 @@ theorem c240_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
   have hTS0 := hTS
   obtain ⟨hHG, hVG, -, -, -, hmo, -⟩ := hTS0
   let env := c240.envAt k g st.data
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   obtain ⟨hrwc, h8c, hml, -, -, ht, hmlen⟩ := lane_bounds hx hTS

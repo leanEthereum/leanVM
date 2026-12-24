@@ -74,7 +74,7 @@ def savedOk (l : List (Reg64 × DVal)) : Bool := l.all fun r ↦ calleeSaved r.1
 
 /-- The registers `l` are named by the head's walk (`rs`). -/
 def rsOk (K : DispSite) (l : List (Reg64 × DVal)) (rs : List (Reg64 × Sym)) : Bool :=
-  l.all fun r ↦ match r.2.sym K with
+  l.all fun r ↦ match r.2.headSym K with
     | some s => rs.any fun q ↦ decide (q = (r.1, s))
     | none => false
 
@@ -133,13 +133,13 @@ theorem rs_val {l : List (Reg64 × DVal)} {rs : List (Reg64 × Sym)} (hcr : rsOk
     (hv : ∀ r ∈ rs, v r.1 = r.2.eval (K.headEnv c d0)) :
     ∀ r ∈ l, v r.1 = r.2.eval c d0 := fun r hr ↦ by
   have hc := List.all_eq_true.mp hcr r hr
-  cases hsym : r.2.sym K with
+  cases hsym : r.2.headSym K with
   | none => simp only [hsym] at hc; cases hc
   | some s =>
     simp only [hsym, List.any_eq_true, decide_eq_true_eq] at hc
     obtain ⟨q, hq, rfl⟩ := hc
     rw [hv _ hq]
-    exact DVal.sym_eval hit hsym
+    exact DVal.headSym_eval hit hsym
 
 omit [Host] in
 theorem and64_self' (a : BitVec 64) : BinOp.apply .and .W64 a a = a := by

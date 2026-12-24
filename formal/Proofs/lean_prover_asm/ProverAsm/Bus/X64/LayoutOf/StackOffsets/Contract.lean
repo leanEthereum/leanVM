@@ -122,26 +122,33 @@ def PoolsAt [Kraken.Labels] (σ : RtState) (S : Nat) (areas : List (BitVec 64 ×
   poolWords.Pairwise (fun p q ↦ Apart (labelAddr p.1) (8 * p.2.length) (labelAddr q.1) (8 * q.2.length)) ∧
   (labelAddr ".LCPI1167_0").toNat % 32 = 0
 
+/-- The `n` bytes of the slice `sizes` at `sp`, which `stack_offsets` only reads: none of the runtime's
+GOT slots, and no byte the stack's or the return address's, the runtime's, or one of the result's `32`
+at `a`. Bytewise, so an empty slice's dangling pointer is one. -/
+def SizesArea [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (a sp : BitVec 64) (n : Nat) : Prop :=
+  GotApart sp n ∧ ∀ i < n, ¬ scratchRet m S (off sp i) ∧ ¬ σ.own (off sp i) ∧ ¬ InRange a 32 (off sp i)
+
 /-- `stack_offsets`' entry state, with the runtime at `σ` and `S` bytes of stack: the result's 32
 bytes at RDI; the slice `sizes` at RSI, its length in RDX; each size below `64`, their powers of two
-summing below `2^64`, their bytes below `2^63` (a slice's, at most `isize::MAX`); the two apart, off the stack, none the runtime's; the constant pools;
-the direction flag clear. The GOT slots it calls through are the runtime's (`RtPre`'s `GotSlots`). -/
+summing below `2^64`, their bytes below `2^63` (a slice's, at most `isize::MAX`); the result off the
+stack, none the runtime's; the slice's bytes (`SizesArea`); the constant pools; the direction flag
+clear. The GOT slots it calls through are the runtime's (`RtPre`'s `GotSlots`). -/
 def StackOffsetsPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat)
     (m : MachineData) : Prop :=
   let a := reg m .rdi; let sp := reg m .rsi
   RtPre rt S σ m ∧ Mapped m.dmem a 32 ∧ UsizesAt m.dmem sp sizes ∧
     (reg m .rdx).toNat = sizes.length ∧ (∀ s ∈ sizes, s < 64) ∧
-    (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧ Regions σ m S [(a, 32), (sp, 8 * sizes.length)] ∧
-    PoolsAt σ S [(a, 32), (sp, 8 * sizes.length)] m ∧ m.df = false
+    (sizes.map (2 ^ ·)).sum < 2 ^ 64 ∧ 8 * sizes.length < 2 ^ 63 ∧ Regions σ m S [(a, 32)] ∧
+    SizesArea σ m S a sp (8 * sizes.length) ∧ PoolsAt σ S [(a, 32)] m ∧ m.df = false
 
-/-- `stack_offsets`' return: memory changes only in the result (`RtPost`); the result holds the
-model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p` a block of `8 n` bytes handed out
-during the call and the one new live block (none for no sizes), then the model's log-size; the
-direction flag clear. -/
+/-- `stack_offsets`' return: memory changes only in the result (`RtPost`), which the runtime is not
+given (`NoGift`); the result holds the model's offsets in a `Vec<u64>` of capacity `n`, its buffer `p`
+a block of `8 n` bytes handed out during the call and the one new live block (none for no sizes),
+then the model's log-size; the direction flag clear. -/
 def StackOffsetsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m m' : MachineData) :
     Prop :=
   let a := reg m .rdi; let n := sizes.length
-  ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 32) m m' ∧
+  ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 32) m m' ∧ NoGift σ σ' m ∧
     VecUsizesAt m'.dmem a p (stackOffsetsRs sizes).1 ∧ UsizeAt m'.dmem a n ∧
     UsizeAt m'.dmem (off a 24) (stackOffsetsRs sizes).2 ∧
     (n = 0 ∧ σ'.live = σ.live ∨

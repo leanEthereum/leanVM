@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.Cfg.Div
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
@@ -173,30 +172,30 @@ theorem panics_free : stFree none wB.S0 = true ∧ stFree none wB.S1 = true ∧ 
 
 /-- The entry's two leaves at `B`. -/
 theorem eB : edgeOk2 σB entry B 3 wE.S10 limI = true ∧ edgeOk2 σB entry B 3 wE.S15 limI = true := by
-  heavy_decide
+  decide +kernel
 
 theorem eB_cov : (entry.dirty ++ limI).all (covered σB [] entry B) = true := by decide +kernel
 
 /-- The entry's leaf at `C`. -/
-theorem eCE : edgeOk2 σCE entry C 3 wE.S11 limI = true := by heavy_decide
+theorem eCE : edgeOk2 σCE entry C 3 wE.S11 limI = true := by decide +kernel
 
 theorem eCE_cov : (entry.dirty ++ limI).all (covered σCE [] entry C) = true := by decide +kernel
 
 /-- `B`'s leaf at `C`. -/
-theorem eC16 : edgeOk2 σC16 B C 3 wB.S2 limI = true := by heavy_decide
+theorem eC16 : edgeOk2 σC16 B C 3 wB.S2 limI = true := by decide +kernel
 
 theorem eC16_cov : (B.dirty ++ limI).all (covered σC16 [] B C) = true := by decide +kernel
 
 /-- The leaf after the `div` at `C`. -/
-theorem eCD : edgeOk2 σCD B C 3 wD.S1 limI = true := by heavy_decide
+theorem eCD : edgeOk2 σCD B C 3 wD.S1 limI = true := by decide +kernel
 
 theorem eCD_cov : (B.dirty ++ limI).all (covered σCD [] B C) = true := by decide +kernel
 
 /-- The entry's returns of `None`. -/
 theorem exE : exitOk 112 entry.toCut wE.S9 (.var 16) limR = true ∧
-    exitOk 112 entry.toCut wE.S14 (.var 16) limR = true := by heavy_decide
+    exitOk 112 entry.toCut wE.S14 (.var 16) limR = true := by decide +kernel
 
-theorem exC : exitOk 112 C.toCut wC.S0 (.var 16) limR = true := by heavy_decide
+theorem exC : exitOk 112 C.toCut wC.S0 (.var 16) limR = true := by decide +kernel
 
 theorem limE_ok : (entry.dirty ++ limR).all (okq 112 objs [1, 2]) = true ∧
     (entry.dirty ++ limR).all (fun q => q.1 != 0 || decide (q.2.2 ≤ 112)) = true := by decide +kernel

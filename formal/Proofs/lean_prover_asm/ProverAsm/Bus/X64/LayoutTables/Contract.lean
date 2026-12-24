@@ -367,6 +367,43 @@ theorem jumpColumnNames_rs :
   decide
 
 omit [Host] in
+/-- `DEREF_COLUMNS`' pairs, which `rodata.sh` cannot compare: their order and lengths are the Rust source's
+(`derefColumnsRs`), each name `tablesRodata`'s under a label of its own. -/
+theorem derefColumnNames_rs :
+    derefColumnNames.map (fun t => t.2.map UInt8.toNat) = derefColumnsRs.map (fun s => s.toList.map Char.toNat) ∧
+      (∀ t ∈ derefColumnNames, t ∈ tablesRodata) ∧ (derefColumnNames.map (·.1)).Nodup := by
+  decide
+
+omit [Host] in
+/-- `SET_COLUMNS`' pairs, which `rodata.sh` cannot compare: their order and lengths are the Rust source's
+(`setColumnsRs`), each name `tablesRodata`'s under a label of its own. -/
+theorem setColumnNames_rs :
+    setColumnNames.map (fun t => t.2.map UInt8.toNat) = setColumnsRs.map (fun s => s.toList.map Char.toNat) ∧
+      (∀ t ∈ setColumnNames, t ∈ tablesRodata) ∧ (setColumnNames.map (·.1)).Nodup := by
+  decide
+
+/-- `OUTPUT_WINDOWS` as `output_word_windows` reads it: per output word its windows padded with zero ones to two, as
+words `(slot, from, len, to)`, then the words' window counts. -/
+def outputWindowsWords : List Nat :=
+  (List.range outputWordsCountRs).flatMap (fun w =>
+    let ws := outputWordWindowsRs w
+    (ws ++ List.replicate (2 - ws.length) (⟨0, 0, 0, 0⟩ : LeanVM.Protocol.Verifier.Window)).flatMap fun x =>
+      [x.slot, x.fromBit, x.len, x.toBit]) ++
+    (List.range outputWordsCountRs).map fun w => (outputWordWindowsRs w).length
+
+omit [Host] in
+/-- **`OUTPUT_WINDOWS`' words are the model's windows** (`outputWordWindowsRs`), each word with at most two, so that
+the `KECCAK` padding's loop does not panic (`cmpq $3`). -/
+theorem outputWindowsTable_rs :
+    outputWindowsTable = outputWindowsWords ∧ ∀ w < outputWordsCountRs, (outputWordWindowsRs w).length ≤ 2 :=
+  ⟨by decide +kernel, by decide +kernel⟩
+
+omit [Host] in
+/-- `VALUE_AT`'s words, which the slot loop reads, are the model's (`valueAtRs`), the generator's `valueAt`
+(`RustTables.valueAt_eq`). -/
+theorem valueAt_rs : (valueAtLabel, wordsLE valueAtRs) ∈ tablesRodata := by decide
+
+omit [Host] in
 /-- `ARITH_COLUMNS`' pairs, which `rodata.sh` cannot compare: their order and lengths are the Rust source's
 (`arithColumnsRs`), each name under a label of its own. -/
 theorem arithColumnNames_rs :
@@ -545,37 +582,66 @@ def strDisplayLabel : Label := "_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Displa
 /-- `<usize as Display>::fmt`, the second argument's formatter. -/
 def usizeDisplayLabel : Label := "_RNvXsd_NtNtNtCskADBYZwJmSU_4core3fmt3num3impyNtB9_7Display3fmt"
 
-/-- `format_inner(out, template, args)`'s precondition for `format!("{}_{}", s, n)`, with `S` bytes of stack and the
-runtime at `σ`: the direction flag clear; RSI the template `fmtPairTemplate`; RDX two arguments of 16 bytes each, a
-value's address and its formatter's: the first's value a `&str` (its pointer and length) holding `s`, formatted by
-`strDisplayLabel`, the second's a `usize` `n`, formatted by `usizeDisplayLabel`; RDI the 24 bytes of the returned
-`String`, neither the runtime's nor on the stack, apart from the GOT slots and from every byte the call reads, which
-are off the stack and not the runtime's either. -/
-def FormatPre (rt : Runtime) (S : Nat) (σ : RtState) (s : String) (n : Nat) (m : MachineData) : Prop :=
-  let a := reg m .rdx
-  ∃ ps q pn : BitVec 64,
-    RtPre rt S σ m ∧ m.df = false ∧ BytesAt m.dmem (reg m .rsi) fmtPairTemplate ∧
-    UsizeAt m.dmem a ps.toNat ∧ UsizeAt m.dmem (off a 8) (Kraken.label! strDisplayLabel).toBitVec.toNat ∧
-    UsizeAt m.dmem (off a 16) pn.toNat ∧ UsizeAt m.dmem (off a 24) (Kraken.label! usizeDisplayLabel).toBitVec.toNat ∧
-    UsizeAt m.dmem ps q.toNat ∧ UsizeAt m.dmem (off ps 8) s.utf8ByteSize ∧ BytesAt m.dmem q s.toUTF8.toList ∧
-    UsizeAt m.dmem pn n ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+/-- The two `format!` calls whose result `format_inner`'s contract states: `format!("{}_{}", s, n)` (`pair s`: the
+`&str` `s`, `"_"`, the `usize` `n`) and a literal prefix then a `usize`, as `format!("out_{}", n)` (`lit p`: the
+literal prefix `p`, as `"out_"`, `"inw_"` and `"cnt_"`, then the `usize` `n`), each `n` in decimal. -/
+inductive FmtShape where
+  | pair (s : String)
+  | lit (p : String)
+
+/-- The template the pinned standard library encodes for the shape: for `pair`, `fmtPairTemplate`; for `lit p`,
+a literal piece (its length byte, below `0x80`, then its bytes), an argument (`0xc0`) and the end (`0`), as
+`.Lanon….69` to `.71` hold `"out_{}"`, `"inw_{}"` and `"cnt_{}"`. -/
+def FmtShape.template : FmtShape → List UInt8
+  | .pair _ => fmtPairTemplate
+  | .lit p => p.utf8ByteSize.toUInt8 :: p.toUTF8.toList ++ [0xc0, 0x00]
+
+/-- The shapes the contract covers: a `lit` prefix of 1 to 63 bytes (one literal piece, its length one byte). -/
+def FmtShape.Ok : FmtShape → Prop
+  | .pair _ => True
+  | .lit p => 0 < p.utf8ByteSize ∧ p.utf8ByteSize < 64
+
+/-- The `String` the call returns. -/
+def FmtShape.result (n : Nat) : FmtShape → String
+  | .pair s => s ++ "_" ++ Model.Layout.Verifier.displayUsize n
+  | .lit p => p ++ Model.Layout.Verifier.displayUsize n
+
+/-- The arguments at `a` for the shape, and the ranges besides the template they lie in (`reads`): for `pair s`,
+two arguments of 16 bytes each, a value's address and its formatter's, the first's value a `&str` (its pointer and
+length) holding `s`, formatted by `strDisplayLabel`, the second's a `usize` `n`, formatted by `usizeDisplayLabel`;
+for `lit p`, the second only. -/
+def FmtShape.ArgsAt (d : DataMem) (a : BitVec 64) (n : Nat) : FmtShape → List (BitVec 64 × Nat) → Prop
+  | .pair s, reads => ∃ ps q pn : BitVec 64, reads = [(a, 32), (ps, 16), (q, s.utf8ByteSize), (pn, 8)] ∧
+      UsizeAt d a ps.toNat ∧ UsizeAt d (off a 8) (Kraken.label! strDisplayLabel).toBitVec.toNat ∧
+      UsizeAt d (off a 16) pn.toNat ∧ UsizeAt d (off a 24) (Kraken.label! usizeDisplayLabel).toBitVec.toNat ∧
+      UsizeAt d ps q.toNat ∧ UsizeAt d (off ps 8) s.utf8ByteSize ∧ BytesAt d q s.toUTF8.toList ∧ UsizeAt d pn n
+  | .lit _, reads => ∃ pn : BitVec 64, reads = [(a, 16), (pn, 8)] ∧
+      UsizeAt d a pn.toNat ∧ UsizeAt d (off a 8) (Kraken.label! usizeDisplayLabel).toBitVec.toNat ∧ UsizeAt d pn n
+
+/-- `format_inner(out, template, args)`'s precondition for the shape `sh` (`FmtShape.Ok`) and the `usize` `n`,
+with `S` bytes of stack and the runtime at `σ`: the direction flag clear; RSI the template `sh.template`; RDX the
+arguments (`FmtShape.ArgsAt`); RDI the 24 bytes of the returned `String`, neither the runtime's nor on the stack,
+apart from the GOT slots and from every byte the call reads, which are off the stack and not the runtime's
+either. -/
+def FormatPre (rt : Runtime) (S : Nat) (σ : RtState) (sh : FmtShape) (n : Nat) (m : MachineData) : Prop :=
+  ∃ reads, sh.Ok ∧ RtPre rt S σ m ∧ m.df = false ∧ BytesAt m.dmem (reg m .rsi) sh.template ∧
+    sh.ArgsAt m.dmem (reg m .rdx) n reads ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧
-    ∀ r ∈ [(reg m .rsi, 5), (a, 32), (ps, 16), (q, s.utf8ByteSize), (pn, 8)],
+    ∀ r ∈ (reg m .rsi, sh.template.length) :: reads,
       OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ Apart (reg m .rdi) 24 r.1 r.2
 
 /-- `format_inner`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
-unmapped; the result a `String` holding `s ++ "_" ++ displayUsize n` (`n` in decimal), its buffer the call's new
-live block, if any; the direction flag clear. -/
-def FormatPost (rt : Runtime) (S : Nat) (σ : RtState) (s : String) (n : Nat) (m m' : MachineData) : Prop :=
-  ∃ σ' b, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧
-    StringAt m'.dmem (reg m .rdi) b (s ++ "_" ++ Model.Layout.Verifier.displayUsize n) ∧
-    NewBlocks S σ σ' m m' (b.block 1) ∧ m'.df = false
+unmapped; the result a `String` holding `sh.result n`, its buffer the call's new live block, if any; the result's
+24 bytes, the caller's, not the runtime's after the call (`NotOwned`); the direction flag clear. -/
+def FormatPost (rt : Runtime) (S : Nat) (σ : RtState) (sh : FmtShape) (n : Nat) (m m' : MachineData) : Prop :=
+  ∃ σ' b, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ StringAt m'.dmem (reg m .rdi) b (sh.result n) ∧
+    NewBlocks S σ σ' m m' (b.block 1) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
 
-/-- **`format_inner`'s contract on `format!("{}_{}", s, n)`**, standard library code (`alloc::fmt`, the standard
-I/O and formatting class of `callees.txt`) left as a contract: the proofs take it as a hypothesis, as they take the
-allocator's. A failed allocation ends at a stop entry. -/
+/-- **`format_inner`'s contract on `format!("{}_{}", s, n)` and `format!("out_{}", n)`** (`FmtShape`), standard
+library code (`alloc::fmt`, the standard I/O and formatting class of `callees.txt`) left as a contract: the proofs
+take it as a hypothesis, as they take the allocator's. A failed allocation ends at a stop entry. -/
 def FormatSpec (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ s n, SpecOrStop (Kraken.label! formatInnerLabel) (FormatPre rt S σ s n) (FormatPost rt S σ s n)
+  ∀ σ sh n, SpecOrStop (Kraken.label! formatInnerLabel) (FormatPre rt S σ sh n) (FormatPost rt S σ sh n)
 
 end
 
@@ -591,7 +657,13 @@ address not the runtime's; the direction flag clear; `E::ONE`, `E::GEN`, `clmul`
 which `col`, `prod`, `<E as Mul>::mul` and `E::square` read, as `ProdPre` has them; its own constants
 (`tablesRodata`), at their labels apart from the stack, aligned as `tableAlign` has them, none of them the
 runtime's; `KECCAK_HEAD` and `JUMP_COLUMNS`, the tables of names `keccak_columns` and `flushes_jump` read
-(`RefTableAt`). The runtime's GOT slots are `RtPre`'s. -/
+(`RefTableAt`); the constants of the `Flushes` methods it calls and of `flushes_arith` (`stateDerivedRodata`,
+`flushesRodata`, `flushesArithRodata`), as their contracts have them, none of them the runtime's; `DEREF_COLUMNS` and
+`SET_COLUMNS`, the tables of names `flushes_deref` and `flushes_set` read; `ARITH_COLUMNS` (`.Lanon….249`, which
+`named` reads, directives 1550 and 1606) and `TOWER_LANES`, as `FlushesArithPre` has them, for the two calls of
+`flushes_arith` (directives 1554 and 1610, XOR's and MUL's `Flushes`); the result's 24 bytes apart from
+`tablesRodata`'s tables and from `KECCAK_HEAD`'s table, which ends strictly below `2 ^ 64` (the chain over it that
+`keccak_columns` builds holds its end address). The runtime's GOT slots are `RtPre`'s. -/
 def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ (rspOf m).toNat % 16 = 8 ∧ (∀ i < 8, ¬ σ.own (off (rspOf m) i)) ∧ Mapped m.dmem (reg m .rdi) 24 ∧
     Regions σ m S [(reg m .rdi, 24)] ∧ m.df = false ∧
@@ -601,7 +673,17 @@ def TablesPre (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :
     Statement.TablesAt m S tablesRodata ∧
     (∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
     RefTableAt σ S keccakHeadLabel (strRefs keccakHeadNames) m ∧
-    RefTableAt σ S jumpColumnsLabel (strRefs jumpColumnNames) m
+    RefTableAt σ S jumpColumnsLabel (strRefs jumpColumnNames) m ∧
+    Statement.TablesAt m S (stateDerivedRodata ++ flushesRodata ++ flushesArithRodata) ∧
+    (∀ t ∈ stateDerivedRodata ++ flushesRodata ++ flushesArithRodata, ∀ i < t.2.length,
+      ¬ σ.own (off (Kraken.label! t.1).toBitVec i)) ∧
+    RefTableAt σ S derefColumnsLabel (strRefs derefColumnNames) m ∧
+    RefTableAt σ S setColumnsLabel (strRefs setColumnNames) m ∧
+    RefTableAt σ S arithColumnsLabel (strRefs arithColumnNames) m ∧
+    RefTableAt σ S towerLanesLabel (towerLanesSlices.map fun t ↦ (t.1, t.2.length / 16)) m ∧
+    Statement.ApartTables (reg m .rdi) 24 tablesRodata ∧
+    Apart (reg m .rdi) 24 (Kraken.label! keccakHeadLabel).toBitVec (16 * (strRefs keccakHeadNames).length) ∧
+    (Kraken.label! keccakHeadLabel).toBitVec.toNat + 16 * (strRefs keccakHeadNames).length < 2 ^ 64
 
 /-- `tables()`'s postcondition: memory changed only in the result, the runtime's memory, the stack and what was
 unmapped; the result holds `tablesRs`, and the blocks it owns are the call's new live blocks (every temporary

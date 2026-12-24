@@ -102,7 +102,9 @@ structure DispCtx where
 /-- **A value the dispatch leaves in a register or a frame slot**, in terms of the head's machine
 data `d0`: `IN_TASK`'s address, the dispatch lock's address (`p + 536`), `0`, a register kept from
 the head, the head's frame word at a region offset, an address in the frame, a register kept from
-the head plus the head's frame word at a region offset. -/
+the head plus the head's frame word at a region offset, a symbolic value over the head's frame
+words (`sym`, its value in `DVal.env`; a walk names it when it computes that very value from frame
+words it still holds, `frameSym`). -/
 inductive DVal where
   | it
   | lock
@@ -111,6 +113,8 @@ inductive DVal where
   | word (o : Nat)
   | lea (o : Nat)
   | addW (r : Reg64) (o : Nat)
+  | sym (s : Sym)
+  | lit (v : Nat)
   deriving DecidableEq, Repr
 
 /-- **A dispatch site's numbers**: directive indices of the code (`k`-relative), the frame's size,
@@ -173,10 +177,42 @@ structure DispSite where
   /-- The registers the inline path's test reads, with their values in the head's state (among
   the head's walk's `rs`). -/
   zR : List (Reg64 × Sym) := []
+  /-- The register that holds the job's environment (`e`, region `0`'s `data`) at `POOL`'s test,
+  set before the head: the lock's walk writes the job's word from it (`lockGood`), and the head's
+  leaf to `POOL`'s test names its value (`dataROk`). None: the lock's walk computes the address
+  (`.ptr 0 data`). -/
+  dataR : Option Reg64 := none
+  /-- The registers that hold the dispatch lock's address (`DVal.lock`) from the lock's walk
+  through the locks' release, which takes the lock through them (`unS`): the lock's walk sets them
+  (`lockGood`), and the wake loop, `drain`'s call and the join keep them (each among `kr`, so
+  callee-saved, with `(r, .lock)` among `callRegs`: `DispCode.okLR`). Empty: the release reads the
+  lock's address from a frame word or computes it (`DispCode.lk`). -/
+  lockRegs : List Reg64 := []
+  /-- The site's own test of fewer than two tasks, when the head's walk tests a value other than
+  the count `nS` (another register, or the count before a rounding that may wrap): its value at the
+  head is the site's to state (`AtHeadK.nt`), and the head's walk branches on it (`HeadCode.okNt`).
+  None: the head's walk tests the count itself (`HeadCode.cN_eval`). -/
+  nt : Option SBool := none
+
+/-- `x` is one of the registers `l`. -/
+def regIn (l : List Reg64) (x : Reg64) : Bool := l.any fun y ↦ decide (y = x)
+
+theorem regIn_iff {l : List Reg64} {x : Reg64} : regIn l x = true ↔ x ∈ l := by
+  unfold regIn
+  rw [List.any_eq_true]
+  exact ⟨fun ⟨y, hy, h⟩ ↦ of_decide_eq_true h ▸ hy, fun h ↦ ⟨x, h, decide_eq_true rfl⟩⟩
+
+theorem regIn_false {l : List Reg64} {x : Reg64} (h : x ∉ l) : regIn l x = false :=
+  Bool.eq_false_iff.mpr fun h' ↦ h (regIn_iff.mp h')
 
 namespace DVal
 
 variable [Kraken.Labels]
+
+/-- **The head's environment as `sym` reads it**: the head's data `d0`, region `0` the frame from
+`c.base` (a symbolic value does not depend on a region's size, so the frame's size is not needed:
+`frameSym_eval`). -/
+def env (c : DispCtx) (d0 : MachineData) : Env := Env.ofMachine d0 [(c.base, 0)]
 
 /-- The value, from the head's data `d0`. -/
 def eval (v : DVal) (c : DispCtx) (d0 : MachineData) : BitVec 64 :=
@@ -188,8 +224,46 @@ def eval (v : DVal) (c : DispCtx) (d0 : MachineData) : BitVec 64 :=
   | .word o => BitVec.ofNat 64 (wordOf d0.dmem (c.base + BitVec.ofNat 64 o) 8)
   | .lea o => c.base + BitVec.ofNat 64 o
   | .addW r o => reg d0 r + BitVec.ofNat 64 (wordOf d0.dmem (c.base + BitVec.ofNat 64 o) 8)
+  | .sym s => s.eval (env c d0)
+  | .lit v => BitVec.ofNat 64 v
 
 end DVal
+
+mutual
+
+/-- **A symbolic value over frame words**: literals and the frame's words `.load 0 o 8` with
+`ok o`, under operations and choices over such values. -/
+def frameSym (ok : Nat → Bool) : Sym → Bool
+  | .lit _ => true
+  | .reg _ => false
+  | .var _ => false
+  | .ptr _ _ => false
+  | .label _ => false
+  | .load r o n => decide (r = 0) && decide (n = 8) && ok o
+  | .loadx _ _ _ _ => false
+  | .retAddr => false
+  | .vreg _ _ => false
+  | .bin _ _ a b => frameSym ok a && frameSym ok b
+  | .un _ _ a => frameSym ok a
+  | .tern _ _ a b c => frameSym ok a && frameSym ok b && frameSym ok c
+  | .ite c a b => frameBool ok c && frameSym ok a && frameSym ok b
+
+/-- **A symbolic boolean over frame words** (`frameSym`), no flag. -/
+def frameBool (ok : Nat → Bool) : SBool → Bool
+  | .lit _ => true
+  | .not b => frameBool ok b
+  | .and b c => frameBool ok b && frameBool ok c
+  | .or b c => frameBool ok b && frameBool ok c
+  | .beq b c => frameBool ok b && frameBool ok c
+  | .ite c a b => frameBool ok c && frameBool ok a && frameBool ok b
+  | .cmp _ _ a b => frameSym ok a && frameSym ok b
+  | .msb _ a => frameSym ok a
+  | .flagCF => false
+  | .flagZF => false
+  | .flagSF => false
+  | .flagOF => false
+
+end
 
 namespace DispSite
 
@@ -286,6 +360,10 @@ structure AtHeadK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
   zt : K.cI = .cmp .eq .W64 (.bin .and .W64 K.nC K.nC) (.lit 0) ∨
     ∀ env : Env, (∀ r ∈ K.zR, env.regs r.1 = r.2.eval (K.headEnv c st.data)) →
       K.cI.eval env = decide (n = 0)
+  /-- The site's test of fewer than two tasks (`DispSite.nt`), in the head's environment: true
+  exactly with fewer than two tasks. -/
+  nt : ∀ b, K.nt = some b → b.eval (K.headEnv c st.data) = decide (n < 2) := by
+    intro _ h; cases h
 
 /-- **The bytes a dispatch itself writes** from the head's `d0`: `IN_TASK`, the frame's lowest
 `16` bytes (the calls' return slot), the site's slots, the pool's memory (with two threads) and the
@@ -373,7 +451,7 @@ def cTopo : SBool := (SBool.cmp .eq .W32 (.bin .and .W32 (.load 2 16 4) (.load 2
 namespace DVal
 
 /-- The value as the head's symbolic state names it (`lock`: none, the lock is not taken yet). -/
-def sym (K : DispSite) : DVal → Option Sym
+def headSym (K : DispSite) : DVal → Option Sym
   | .it => some K.itS
   | .lock => none
   | .zero => some (.lit 0)
@@ -381,8 +459,19 @@ def sym (K : DispSite) : DVal → Option Sym
   | .word o => some (.load 0 o 8)
   | .lea o => some (.ptr 0 o)
   | .addW _ _ => none
+  | .sym _ => none
+  | .lit v => some (.lit v)
 
 end DVal
+
+/-- **The job's environment register** (`DispSite.dataR`) at the head's leaf `S` to `POOL`'s test:
+the address `.ptr 0 data`, or a register the head's cut states holds it (`headRegs` with
+`.lea data`, so `AtHeadK.regs`). -/
+def dataROk (K : DispSite) (S : SState) : Bool :=
+  match K.dataR with
+  | none => true
+  | some r => decide (S.reg r = some (.ptr 0 K.data)) ||
+      K.headRegs.any fun q ↦ decide (q.2 = .lea K.data) && decide (S.reg r = some (.reg q.1))
 
 /-- **A head leaf's checks**: RSP region `0`'s `16`; writes in the frame and `IN_TASK` only;
 `IN_TASK` set; the frame's bytes but the low `16` and the slots unwritten; the head's slots
@@ -393,7 +482,7 @@ def leafOk (K : DispSite) (rs : List (Reg64 × Sym)) (S : SState) : Bool :=
     ProverX64V3Clmul.Runtime.keepsOff 0 K.fsz ((0, 16) :: K.slots.map fun s ↦ (s.1, s.1 + s.2.1))
       S.mem &&
     K.hslots.all (fun s ↦ decide (s.1 + s.2.1 ≤ K.fsz) && decide (s.2.1 = 8 ∨ s.2.2 = .zero) &&
-      match s.2.2.sym K with
+      match s.2.2.headSym K with
       | some v => ProverX64V3Clmul.Runtime.wroteAt 0 s.1 s.2.1 v S.mem
       | none => false) &&
     rs.all fun r ↦ decide (S.reg r.1 = some r.2)
@@ -422,18 +511,25 @@ structure HeadCode (code : List Directive) (K : DispSite) (rs : List (Reg64 × S
      ⟨[(cN, true), (cTopo, false), (cIT, false)], s2, .at K.inl⟩,
      ⟨[(cT, true), (cN, false), (cTopo, false), (cIT, false)], s3, .at K.inl⟩,
      ⟨[(cT, false), (cN, false), (cTopo, false), (cIT, false)], s4, .at pool⟩]
-  cN_eval : ∀ (env : Env) (n : Nat), n < 2 ^ 64 → K.nS.eval env = BitVec.ofNat 64 n →
+  /-- With no site test (`DispSite.nt`), `cN` is the count's: true exactly with fewer than two
+  tasks. -/
+  cN_eval : K.nt = none → ∀ (env : Env) (n : Nat), n < 2 ^ 64 → K.nS.eval env = BitVec.ofNat 64 n →
     cN.eval env = decide (n < 2)
   cT_eval : ∀ (env : Env) (perf eff : Nat), env.load 2 0 8 = BitVec.ofNat 64 perf →
     env.load 2 8 8 = BitVec.ofNat 64 eff → cT.eval env = decide ((eff + perf) % 2 ^ 64 < 2)
   ok : leafOk K rs s2 = true ∧ leafOk K rs s3 = true ∧ leafOk K rs s4 = true
+  /-- The job's environment register at `POOL`'s test (`DispSite.dataR`). -/
+  okD : dataROk K s4 = true := by decide
+  /-- With a site test (`DispSite.nt`), the head's walk branches on it. -/
+  okNt : ∀ b, K.nt = some b → cN = b := by intro _ h; cases h
 
 end
 
 section
 variable [Host]
 
-/-- **At `POOL`'s test** (`H.pool`), two tasks and two threads at least: as `AtInl`. -/
+/-- **At `POOL`'s test** (`H.pool`), two tasks and two threads at least: as `AtInl`, and the job's
+environment in `DispSite.dataR`. -/
 structure AtPool {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)}
     (H : HeadCode code K rs) (k : Nat) (c : DispCtx) (n : Nat) (d0 : MachineData)
     (st : MachineState) : Prop where
@@ -446,6 +542,8 @@ structure AtPool {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym
   pool : ∀ q, 2 ≤ c.X.T → PoolMem c.X.p c.X.wp c.X.T d0.dmem q →
     st.data.dmem.get? q = d0.dmem.get? q
   regs : ∀ r ∈ rs, reg st.data r.1 = r.2.eval (K.headEnv c d0)
+  /-- The job's environment in `DispSite.dataR`. -/
+  dat : ∀ r, K.dataR = some r → reg st.data r = K.e c
 
 end
 
@@ -536,9 +634,9 @@ theorem inRange_of_lt (b : BitVec 64) {j n : Nat} (h : j < n) :
 section
 variable [Kraken.Labels] {c : DispCtx} {K : DispSite} {d : MachineData}
 
-theorem DVal.sym_eval (hit : K.itS.eval (K.headEnv c d) = c.X.it) {v : DVal} {s : Sym}
-    (h : v.sym K = some s) : s.eval (K.headEnv c d) = v.eval c d := by
-  cases v <;> simp only [DVal.sym, Option.some.injEq, reduceCtorEq] at h <;> subst h
+theorem DVal.headSym_eval (hit : K.itS.eval (K.headEnv c d) = c.X.it) {v : DVal} {s : Sym}
+    (h : v.headSym K = some s) : s.eval (K.headEnv c d) = v.eval c d := by
+  cases v <;> simp only [DVal.headSym, Option.some.injEq, reduceCtorEq] at h <;> subst h
   · exact hit
   · rfl
   · rfl
@@ -546,6 +644,94 @@ theorem DVal.sym_eval (hit : K.itS.eval (K.headEnv c d) = c.X.it) {v : DVal} {s 
     rw [ProverX64V3Clmul.Trace.load_eq_wordOf']; rfl
   · show c.base + BitVec.ofInt 64 _ = c.base + BitVec.ofNat 64 _
     rw [BitVec.ofInt_natCast]
+  · rfl
+
+mutual
+
+/-- **A value over frame words** (`frameSym ok`) is the same in two environments whose frame
+words at the offsets `ok` accepts agree. -/
+theorem frameSym_eval {ok : Nat → Bool} {e1 e2 : Env}
+    (h : ∀ o, ok o = true → e1.load 0 o 8 = e2.load 0 o 8) :
+    ∀ s : Sym, frameSym ok s = true → s.eval e1 = s.eval e2
+  | .lit _, _ => rfl
+  | .reg _, hs => by simp [frameSym] at hs
+  | .var _, hs => by simp [frameSym] at hs
+  | .ptr _ _, hs => by simp [frameSym] at hs
+  | .label _, hs => by simp [frameSym] at hs
+  | .load r o n, hs => by
+    simp only [frameSym, Bool.and_eq_true, decide_eq_true_eq] at hs
+    obtain ⟨⟨rfl, rfl⟩, ho⟩ := hs
+    exact h o ho
+  | .loadx _ _ _ _, hs => by simp [frameSym] at hs
+  | .retAddr, hs => by simp [frameSym] at hs
+  | .vreg _ _, hs => by simp [frameSym] at hs
+  | .bin op w a b, hs => by
+    simp only [frameSym, Bool.and_eq_true] at hs
+    show op.apply w (a.eval e1) (b.eval e1) = op.apply w (a.eval e2) (b.eval e2)
+    rw [frameSym_eval h a hs.1, frameSym_eval h b hs.2]
+  | .un op w a, hs => by
+    simp only [frameSym] at hs
+    show op.apply w (a.eval e1) = op.apply w (a.eval e2)
+    rw [frameSym_eval h a hs]
+  | .tern op w a b x, hs => by
+    simp only [frameSym, Bool.and_eq_true] at hs
+    show op.apply w (a.eval e1) (b.eval e1) (x.eval e1) = op.apply w (a.eval e2) (b.eval e2) (x.eval e2)
+    rw [frameSym_eval h a hs.1.1, frameSym_eval h b hs.1.2, frameSym_eval h x hs.2]
+  | .ite x a b, hs => by
+    simp only [frameSym, Bool.and_eq_true] at hs
+    show (if x.eval e1 then a.eval e1 else b.eval e1) = (if x.eval e2 then a.eval e2 else b.eval e2)
+    rw [frameBool_eval h x hs.1.1, frameSym_eval h a hs.1.2, frameSym_eval h b hs.2]
+
+/-- `frameSym_eval` for booleans. -/
+theorem frameBool_eval {ok : Nat → Bool} {e1 e2 : Env}
+    (h : ∀ o, ok o = true → e1.load 0 o 8 = e2.load 0 o 8) :
+    ∀ b : SBool, frameBool ok b = true → b.eval e1 = b.eval e2
+  | .lit _, _ => rfl
+  | .not b, hs => by
+    simp only [frameBool] at hs
+    show (!b.eval e1) = !b.eval e2
+    rw [frameBool_eval h b hs]
+  | .and b x, hs => by
+    simp only [frameBool, Bool.and_eq_true] at hs
+    show (b.eval e1 && x.eval e1) = (b.eval e2 && x.eval e2)
+    rw [frameBool_eval h b hs.1, frameBool_eval h x hs.2]
+  | .or b x, hs => by
+    simp only [frameBool, Bool.and_eq_true] at hs
+    show (b.eval e1 || x.eval e1) = (b.eval e2 || x.eval e2)
+    rw [frameBool_eval h b hs.1, frameBool_eval h x hs.2]
+  | .beq b x, hs => by
+    simp only [frameBool, Bool.and_eq_true] at hs
+    show (b.eval e1 == x.eval e1) = (b.eval e2 == x.eval e2)
+    rw [frameBool_eval h b hs.1, frameBool_eval h x hs.2]
+  | .ite x a b, hs => by
+    simp only [frameBool, Bool.and_eq_true] at hs
+    show (if x.eval e1 then a.eval e1 else b.eval e1) = (if x.eval e2 then a.eval e2 else b.eval e2)
+    rw [frameBool_eval h x hs.1.1, frameBool_eval h a hs.1.2, frameBool_eval h b hs.2]
+  | .cmp op w a b, hs => by
+    simp only [frameBool, Bool.and_eq_true] at hs
+    show op.apply w (a.eval e1) (b.eval e1) = op.apply w (a.eval e2) (b.eval e2)
+    rw [frameSym_eval h a hs.1, frameSym_eval h b hs.2]
+  | .msb w a, hs => by
+    simp only [frameBool] at hs
+    show (low w (a.eval e1)).msb = (low w (a.eval e2)).msb
+    rw [frameSym_eval h a hs]
+  | .flagCF, hs => by simp [frameBool] at hs
+  | .flagZF, hs => by simp [frameBool] at hs
+  | .flagSF, hs => by simp [frameBool] at hs
+  | .flagOF, hs => by simp [frameBool] at hs
+
+end
+
+/-- The head's frame word at `o` in `DVal.env`. -/
+theorem DVal.env_load (o : Nat) :
+    (DVal.env c d).load 0 o 8 = BitVec.ofNat 64 (wordOf d.dmem (c.base + BitVec.ofNat 64 o) 8) := by
+  rw [ProverX64V3Clmul.Trace.load_eq_wordOf']; rfl
+
+/-- **A `DVal.sym` over the head's frame words** is the value the head's state names. -/
+theorem DVal.sym_headEnv {s : Sym} (hs : frameSym (fun _ ↦ true) s = true) :
+    s.eval (K.headEnv c d) = (DVal.sym s).eval c d :=
+  frameSym_eval (fun o _ ↦ by
+    rw [ProverX64V3Clmul.Trace.load_eq_wordOf', DVal.env_load]; rfl) s hs
 
 omit [Kraken.Labels] in
 /-- `n` bytes of a value below `256 ^ n` a write leaves. -/
@@ -624,7 +810,7 @@ theorem leaf_post {d : MachineData} (hI : HeadInv K c σc lines d) (hdf : d.df =
           unfold InRange; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; omega)))
       · exact hq (.inr (.inr (.inl ⟨s, hs, inRange_of_off hj'.1 hj'.2 (by omega)⟩)))
   · obtain ⟨⟨hle, hw8⟩, hwr⟩ := hsl s hs
-    cases hv : s.2.2.sym K with
+    cases hv : s.2.2.headSym K with
     | none => rw [hv] at hwr; cases hwr
     | some v =>
       rw [hv] at hwr
@@ -632,13 +818,30 @@ theorem leaf_post {d : MachineData} (hI : HeadInv K c σc lines d) (hdf : d.df =
       have := wordAt_of_bytesAt' hb (by
         rcases hw8 with h8 | hz
         · rw [h8]; exact (v.eval env).isLt
-        · rw [hz] at hv; simp only [DVal.sym, Option.some.injEq] at hv; subst hv
+        · rw [hz] at hv; simp only [DVal.headSym, Option.some.injEq] at hv; subst hv
           show (BitVec.ofNat 64 0).toNat < _
           simp)
-      rwa [DVal.sym_eval hit hv] at this
+      rwa [DVal.headSym_eval hit hv] at this
   · refine hout q (fun h0 ↦ hS0 q h0 (.inl (.inl ⟨hT, hq⟩))) fun h1 ↦ ?_
     subst h1
     exact (hI.pool hT).itApart hq
+
+/-- **The job's environment register** at a head leaf passing `dataROk`. -/
+theorem dat_of_dataROk {st : MachineState} (h : AtHeadK K k c σc lines n st) {S : SState}
+    (hok : dataROk K S = true) {d' : MachineData} (hm : Match (K.headEnv c st.data) S d') :
+    ∀ r, K.dataR = some r → reg d' r = K.e c := by
+  intro r hr
+  unfold dataROk at hok
+  rw [hr] at hok
+  simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.and_eq_true] at hok
+  rcases hok with hp | ⟨q, hq, hq2, hqr⟩
+  · refine (hm.regs r _ hp).trans ?_
+    show c.base + BitVec.ofInt 64 (K.data : Int) = c.base + BitVec.ofNat 64 K.data
+    rw [BitVec.ofInt_natCast]
+  · refine (hm.regs r _ hqr).trans ?_
+    show reg st.data q.1 = _
+    rw [h.regs q hq, hq2]
+    rfl
 
 /-- **The head**: from `AtHeadK`, `IN_TASK` clear and `TOPOLOGY` initialized, to the inline path
 (fewer than two tasks or threads) or `POOL`'s test. -/
@@ -714,7 +917,10 @@ theorem head_step (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSta
     show (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (env.load 2 16 4) (env.load 2 16 4))
       (BitVec.ofNat 64 0)) = false
     rw [hL2]; decide
-  have c_n := H.cN_eval env n h.nLt h.cnt
+  have c_n : H.cN.eval env = decide (n < 2) := by
+    cases hK : K.nt with
+    | none => exact H.cN_eval hK env n h.nLt h.cnt
+    | some b => rw [H.okNt b hK]; exact h.nt b hK
   have c_T := H.cT_eval env perf eff hLp hLe
   obtain ⟨ok2, ok3, ok4⟩ := H.ok
   have hit := h.it
@@ -740,7 +946,7 @@ theorem head_step (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSta
     have h2 := of_decide_eq_false hc2
     obtain ⟨g1, g2, g3, g4, g5⟩ := leaf_post hI hdf hit hwf ok4 hm'
     have hle : (eff + perf) % 2 ^ 64 ≤ eff + perf := Nat.mod_le _ _
-    exact .done _ (.inr ⟨hpc', by omega, by omega, g1, g2, g3, g4, g5⟩)
+    exact .done _ (.inr ⟨hpc', by omega, by omega, g1, g2, g3, g4, g5, dat_of_dataROk h H.okD hm'⟩)
 
 end
 

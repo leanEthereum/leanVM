@@ -35,14 +35,13 @@ call of `finish_grow` with the layout's immediates; `<copy>WP`, after the call) 
 the `finish_grow` it calls:
 
 - `lean_vm_core`'s (`FinishGrow.fgSym`, `FinishGrow.fg_spec`) for `Event`, `Fixup`, `Vec<Drow>`,
-  `Drow`, `Krow`, `Srow` and `Box<[Cell; PAGE]>`; `Fixup`, `Drow` and `Srow` are aligned to `4`,
-  their sizes multiples of `4` (`FinishGrow.AlignOk`);
+  `Drow`, `Krow`, `Srow` and `Box<[Cell; PAGE]>`; `Fixup`, `Drow` and `Srow` are aligned to `4`;
 - `leanvm_prover_pin`'s, `lean_vm_core`'s with its labels renamed (`pin_copy`, `fg_spec_pin`), for
   `Vec<F192>`;
-- `pcs`'s and `primitives`'s, for `F64` and `F192`: not ingested yet (`callees.txt`, "unproved
-  alloc copy"), so their `FgSpec` is the theorem's hypothesis;
+- `pcs`'s and `primitives`'s, for `F64` and `F192`: their `FgSpec` is the theorem's hypothesis;
+  `primitives`' is proved in `FinishGrowPrim.lean` (`FinishGrowPrim.fg_spec`, `growOne_spec`);
 - `keccak_gkr`'s, for `[F192; 4]`: a `finish_grow` monomorphised for the alignment `8`, taking the
-  size in R8 (`FgPreK`, `FgSpecK`), not ingested yet either.
+  size in R8 (`FgPreK`, `FgSpecK`), not ingested yet.
 -/
 
 namespace ProverAsm.Runtime.X64.GrowOneCopies
@@ -173,7 +172,7 @@ theorem event_spec [Host] {k : Nat} (hp : Placed SegmentsEventGrowOne.code k)
     GrowOneSpecFor ProverAsm.Statement.RawVec.eventGrowOneSym 32 8 rt S :=
   grow_one_fg hp rfl (eventWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 32) 16]))
     (eventWP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk fixupWE := run SegmentsFixupGrowOne.code
     (jumpTable SegmentsFixupGrowOne.code) [] (GrowOne.entry 16).i
@@ -190,7 +189,7 @@ theorem fixup_spec [Host] {k : Nat} (hp : Placed SegmentsFixupGrowOne.code k)
     GrowOneSpecFor fixupGrowOneSym 12 4 rt S :=
   grow_one_fg hp rfl (fixupWE.trans (rfl : _ = some [callLeaf fgSym 4 (some 12) 16]))
     (fixupWP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inr (by decide))
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk drowVecWE := run TraceDrowGrowOne.code
     (jumpTable TraceDrowGrowOne.code) [] (GrowOne.entry 16).i
@@ -207,7 +206,7 @@ theorem drowVec_spec [Host] {k : Nat} (hp : Placed TraceDrowGrowOne.code k)
     GrowOneSpecFor drowVecGrowOneSym 24 8 rt S :=
   grow_one_fg hp rfl (drowVecWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 24) 16]))
     (drowVecWP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk drowWE := run TraceDrowGrowOne2.code
     (jumpTable TraceDrowGrowOne2.code) [] (GrowOne.entry 16).i
@@ -224,7 +223,7 @@ theorem drow_spec [Host] {k : Nat} (hp : Placed TraceDrowGrowOne2.code k)
     GrowOneSpecFor drowGrowOneSym 24 4 rt S :=
   grow_one_fg hp rfl (drowWE.trans (rfl : _ = some [callLeaf fgSym 4 (some 24) 16]))
     (drowWP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inr (by decide))
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk krowWE := run TraceKrowGrowOne.code
     (jumpTable TraceKrowGrowOne.code) [] (GrowOne.entry 16).i
@@ -241,7 +240,7 @@ theorem krow_spec [Host] {k : Nat} (hp : Placed TraceKrowGrowOne.code k)
     GrowOneSpecFor krowGrowOneSym 176 8 rt S :=
   grow_one_fg hp rfl (krowWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 176) 16]))
     (krowWP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk srowWE := run TraceSrowGrowOne.code
     (jumpTable TraceSrowGrowOne.code) [] (GrowOne.entry 16).i
@@ -258,7 +257,7 @@ theorem srow_spec [Host] {k : Nat} (hp : Placed TraceSrowGrowOne.code k)
     GrowOneSpecFor srowGrowOneSym 16 4 rt S :=
   grow_one_fg hp rfl (srowWE.trans (rfl : _ = some [callLeaf fgSym 4 (some 16) 16]))
     (srowWP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inr (by decide))
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk cellWE := run ExecuteCellGrowOne.code
     (jumpTable ExecuteCellGrowOne.code) [] (GrowOne.entry 16).i
@@ -275,7 +274,7 @@ theorem cell_spec [Host] {k : Nat} (hp : Placed ExecuteCellGrowOne.code k)
     GrowOneSpecFor cellGrowOneSym 8 8 rt S :=
   grow_one_fg hp rfl (cellWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 8) 16]))
     (cellWP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk f64WE := run Gf264F64GrowOne.code
     (jumpTable Gf264F64GrowOne.code) [] (GrowOne.entry 16).i
@@ -292,7 +291,7 @@ theorem f64_spec [Host] {k : Nat} (hp : Placed Gf264F64GrowOne.code k)
     GrowOneSpecFor f64GrowOneSym 8 8 rt S :=
   grow_one_fg hp rfl (f64WE.trans (rfl : _ = some [callLeaf pcsFgSym 8 (some 8) 16]))
     (f64WP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk f192VecWE := run Gf264x3F192GrowOne2.code
     (jumpTable Gf264x3F192GrowOne2.code) [] (GrowOne.entry 16).i
@@ -309,7 +308,7 @@ theorem f192Vec_spec [Host] {k : Nat} (hp : Placed Gf264x3F192GrowOne2.code k)
     GrowOneSpecFor f192VecGrowOneSym 24 8 rt S :=
   grow_one_fg hp rfl (f192VecWE.trans (rfl : _ = some [callLeaf pinFgSym 8 (some 24) 16]))
     (f192VecWP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk f192WE := run Gf264x3F192GrowOne3.code
     (jumpTable Gf264x3F192GrowOne3.code) [] (GrowOne.entry 16).i
@@ -326,7 +325,7 @@ theorem f192_spec [Host] {k : Nat} (hp : Placed Gf264x3F192GrowOne3.code k)
     GrowOneSpecFor f192GrowOneSym 24 8 rt S :=
   grow_one_fg hp rfl (f192WE.trans (rfl : _ = some [callLeaf primFgSym 8 (some 24) 16]))
     (f192WP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk f192x4WE := run Gf264x3F192GrowOne.code
     (jumpTable Gf264x3F192GrowOne.code) [] (GrowOne.entry 15).i

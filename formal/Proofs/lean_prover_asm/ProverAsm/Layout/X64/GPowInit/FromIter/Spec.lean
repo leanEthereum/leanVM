@@ -88,7 +88,7 @@ theorem cut_step (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt 
     exact Eventually.mono (rv_step hp hpre hS hA) fun st' ⟨g', h', he⟩ =>
       .inr ⟨7, g', h', by simp only [μ, he]; omega⟩
   | j + 7, hA =>
-    have hin : (g 33).toNat < n := hA.p.2.2.1.2.1
+    have hin : (g 33).toNat < n := hA.p.2.2.2.1.2.1
     exact Eventually.mono (t_step hp hc hSc hpre hA) fun st' h' =>
       h'.imp id fun ⟨g', h', he⟩ => ⟨5, g', h', by
         show 4 * (n - (g' 33).toNat) + 3 < 4 * (n - (g 33).toNat) + 1

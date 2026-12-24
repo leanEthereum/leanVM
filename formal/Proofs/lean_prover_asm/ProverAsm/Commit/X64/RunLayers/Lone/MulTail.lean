@@ -38,34 +38,34 @@ def σ168_180 : List (Nat × Sym) :=
   [(55, botTailS), (56, v72 0), (57, v72 1), (58, v72 2), (59, v72 3)]
 
 theorem e168_180 : callOk2 σ168_180 [] [] c168 c180 13 w168.S0 [(4, 0, 296)] [(4, 72, 104)] [] =
-    true := by heavy_decide
+    true := by decide +kernel
 theorem c168_180 : (c168.dirty ++ [(4, 0, 296)] ++ [(4, 72, 104)]).all
     (covered σ168_180 (exOf [] []) c168 c180) = true := by decide
 theorem r168_180 : w168.S0.reg .rsp = some (.ptr 4 0) ∧ w168.S0.reg .rdi = some (.ptr 4 72) ∧
-    w168.S0.reg .rsi = some botTailS ∧ w168.S0.reg .rdx = some (.var 45) := by heavy_decide
+    w168.S0.reg .rsi = some botTailS ∧ w168.S0.reg .rdx = some (.var 45) := by decide +kernel
 theorem z168_180 : ∀ t < 4, ∀ u < 8, findWrite 4 (72 + 8 * t + u) w168.S0.mem = some (.lit 0, u) := by
-  heavy_decide
+  decide +kernel
 
 def σ180_203 : List (Nat × Sym) := [(60, tailTopS 0), (61, tailTopS 1), (62, tailTopS 2),
   (63, tailTopS 3), (64, v72 0), (65, v72 1), (66, v72 2), (67, v72 3)]
 
 theorem e180_203 : callOk2 σ180_203 [] [] c180 c203 13 w180.S0 [(4, 0, 296)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 theorem c180_203 : (c180.dirty ++ [(4, 0, 296)] ++ []).all
     (covered σ180_203 (exOf [] []) c180 c203) = true := by decide
 theorem r180_203 : w180.S0.reg .rsp = some (.ptr 4 0) ∧ w180.S0.reg .rdi = some (.var 54) ∧
-    w180.S0.reg .rsi = some (.ptr 4 72) ∧ w180.S0.reg .rdx = some (.var 45) := by heavy_decide
+    w180.S0.reg .rsi = some (.ptr 4 72) ∧ w180.S0.reg .rdx = some (.var 45) := by decide +kernel
 theorem t180_203 : ∀ t < 4, ∀ u < 8, findWrite 4 (72 + 8 * t + u) w180.S0.mem =
-    some (tailTopS t, u) := by heavy_decide
+    some (tailTopS t, u) := by decide +kernel
 
 theorem e203_211 : callOk2 [] [] [] c203 c211 13 w203.S0 [(4, 0, 296)] [] [] = true := by
-  heavy_decide
+  decide +kernel
 theorem c203_211 : (c203.dirty ++ [(4, 0, 296)] ++ []).all (covered [] (exOf [] []) c203 c211) =
     true := by decide
 theorem r203_211 : w203.S0.reg .rsp = some (.ptr 4 0) ∧ w203.S0.reg .rdi = some (.var 55) ∧
-    w203.S0.reg .rsi = some (.ptr 4 72) ∧ w203.S0.reg .rdx = some (.var 45) := by heavy_decide
+    w203.S0.reg .rsi = some (.ptr 4 72) ∧ w203.S0.reg .rdx = some (.var 45) := by decide +kernel
 theorem t203_211 : ∀ t < 4, ∀ u < 8, findWrite 4 (72 + 8 * t + u) w203.S0.mem =
-    some (.bin .xor .W64 (.var (60 + t)) (.var (64 + t)), u) := by heavy_decide
+    some (.bin .xor .W64 (.var (60 + t)) (.var (64 + t)), u) := by decide +kernel
 
 /-- A word of the block from its row's address. -/
 theorem blkAt_eq {a : LoneArgs} {d : DataMem} {p : BitVec 64} {r c t : Nat}
@@ -102,7 +102,7 @@ theorem g56 [Kraken.Labels] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) 
 
 set_option maxHeartbeats 1000000 in
 /-- **From the row's tail after its first `memcpy`.** -/
-theorem c168_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c168_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c168 (P168 S a m0) g st) :
     Eventually (step1 Host.exe)
@@ -197,7 +197,7 @@ theorem g60 [Kraken.Labels] {E : Env} {d2 : MachineData} {t : Nat} (ht : t < 4) 
 
 set_option maxHeartbeats 1000000 in
 /-- **From the row's tail after its second `memcpy`**: the top row's tail's butterfly. -/
-theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c180_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c180 (P180 S a m0) g st) :
     Eventually (step1 Host.exe)
@@ -290,7 +290,7 @@ theorem blkAt_same {a : LoneArgs} {d d' : DataMem} {r l : Nat}
 set_option maxHeartbeats 1000000 in
 /-- **From the row's tail after its third `memcpy`**: the bottom row's tail's butterfly; row pair
 `j` done. -/
-theorem c203_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c203_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c203 (P203 S a m0) g st) :
     Eventually (step1 Host.exe)

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Tramp.Loop
+public import ProverAsm.Layout.TableFill.Fresh
 import ProverAsm.Heavy
 
 /-!
@@ -53,9 +54,10 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
     (hFA : ∀ x : Ctx, x.kind = kind → ∀ t m, StdFrame O x t m → FA x.y x.a t m)
     (hbs : FillBlockSpec rt Sb kind k O.hd O.tl fs bo keep regs FA) (T : Nat) (tbs : Nat → BitVec 64)
     (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem) (Ready : Claim → DataMem → Prop) :
-    JobSpec rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0)
-      (FillJ kind y a) Ready (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks := by
-  rintro cl hcl σ lines m ⟨hpre, hheap, hrt, hts, hoff⟩
+    JobSpecInLive rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0)
+      (FillJ kind y a) Ready (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks Fresh
+      (LiveInHeap T gPowBlocks) := by
+  rintro cl hcl σ lines m ⟨⟨hpre, hheap, hrt, hts, hoff⟩, hF⟩
   obtain ⟨hrdi, hrsi, hrdx, hst, hal, hnoJ, -, hinv, -, hdf⟩ := hpre
   let x : Ctx := ⟨m, rt, S, Sb, Sm, T, tbs, off, σ, lines, cl, kind, y, a, Fresh, d0⟩
   have hx : Ok O x :=
@@ -68,13 +70,20 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
     fun st' h ↦ h.imp (fun h ↦ ?_) id
   obtain ⟨hpc, hsp, hsv, hso, hM, hW⟩ := h
   obtain ⟨σ', hrt', hts', hjh, hown, hlive, hnew, hfresh⟩ := hM.rt
-  refine ⟨hpc, hsp, σ', lines, ?_, ⟨hrt', hts', fun i hi _ hq ↦ .inr (.inr ⟨i, hi, hq⟩), hlive, hown, hfresh⟩, hjh⟩
+  refine ⟨hpc, hsp, σ', lines, ?_, ⟨hrt', hts', fun i hi _ hq ↦ .inr (.inr ⟨i, hi, hq⟩), hlive, hown, hfresh⟩, hjh,
+    ProverAsm.Layout.TableFill.gPow_heapOld hrt.2.1 hts hjh hM.built hM.freshB,
+    ProverAsm.Layout.TableFill.newLiveIn_of_bytes hrt'.2.1 (fun b hb ↦ (hjh b hb).1) hnew,
+    fun b hb ↦ by rw [hM.built (List.ne_nil_of_mem hb)]; exact hb⟩
   -- the windows of the height: the claim's rows the effect's, the others the entry's
   have heff : ∀ p, InRegions (fillColRegions kind a) p → st'.data.dmem.get? p = (fillEff kind a cl m.dmem).get? p :=
     fun p hq ↦ winMem_eff hx.layout hW (wr_stop x) hq
   refine fill_claimPost hinv hx.layout (gPowTablesMem_mono hM.gp fun _ _ ↦ trivial)
-    (fun b hb i hi ↦ gPowBlocks_live hM.gp b hb i hi) hM.built (fun p hq ↦ heff p (fillW_windows hq))
+    (fun b hb i hi ↦ gPowBlocks_live hM.gp b hb i hi) hM.built hM.kept (fun b hb ↦ ?_) (fun p hq ↦ heff p (fillW_windows hq))
     (fun p hq hn ↦ (heff p hq).trans (fillEff_get?_not hx.layout cl m.dmem hn)) (fun p hK hR ↦ hso p ?_) hsv hM.df
+    hM.hole
+  · by_cases h0 : gPowBlocks m.dmem = []
+    · exact .inr fun i hi ↦ hF _ (hM.freshB h0 b hb i hi)
+    · exact .inl (hM.built h0 ▸ hb)
   -- a byte the claim may change is in `RtFrame` or among the end's bytes
   rintro (h | (h | h | h | h) | h)
   · exact hR (.inl h)

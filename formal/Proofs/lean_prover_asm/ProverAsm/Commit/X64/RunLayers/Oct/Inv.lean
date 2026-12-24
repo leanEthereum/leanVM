@@ -27,7 +27,7 @@ sym_walk w2940 := run code (jumpTable code) cuts c2940.i c2940.S
 
 @[expose] public section
 
-theorem x2940 : exitOk 48 c2940.toCut w2940.S0 (.var 16) [] = true := by heavy_decide
+theorem x2940 : exitOk 48 c2940.toCut w2940.S0 (.var 16) [] = true := by decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}

@@ -51,8 +51,9 @@ theorem set_jobSpec (hp : Placed ProverX64V3Clmul.Witness.Closure0Closure22.code
     (hspec : FillJobSet.SetBlockSpec rt Sb) (hmc : MemcpySpec Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S) (T : Nat)
     (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
     (Ready : Claim → DataMem → Prop) :
-    JobSpec rt S T tbs off (fillJob .set y.data vt a.height) cell (FillInv .set y a Fresh d0) (FillJ .set y a)
-      Ready (fillEff .set a) (FillSame .set y a Fresh d0) gPowBlocks :=
+    JobSpecInLive rt S T tbs off (fillJob .set y.data vt a.height) cell (FillInv .set y a Fresh d0)
+      (FillJ .set y a) Ready (fillEff .set a) (FillSame .set y a Fresh d0) gPowBlocks Fresh
+      (LiveInHeap T gPowBlocks) :=
   tramp_jobSpec hp walks offsOk bufOk cutRegs rfl rfl (by decide) hS hmc pieceOk keepOk
     (fun h ↦ absurd h (by decide)) (frameAt) (hspec k hp) T tbs y vt a Fresh d0 Ready
 

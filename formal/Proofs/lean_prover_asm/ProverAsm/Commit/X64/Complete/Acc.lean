@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Complete.CallPre
 public import ProverAsm.Keccak.X64.HashManyIn
-public import Elf.X64.Sym.Cfg.AccStep
+public import Elf.X64.Sym.Cfg.Acc
 public import Elf.X64.Sym.WalkIn
 
 /-!

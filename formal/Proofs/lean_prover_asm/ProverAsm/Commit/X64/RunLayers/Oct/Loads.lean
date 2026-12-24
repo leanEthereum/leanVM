@@ -37,25 +37,25 @@ def σ515 : List (Nat × Sym) :=
 
 theorem sv515 : ∀ j < 7, sv σ515 (102 + (j + 1)) = a8 (79 + j) := by decide
 
-theorem e492n : edgeOkF 18 σ540 (c492 false) c540 14 w492n.S1 [] = true := by heavy_decide
-theorem e492s : edgeOkF 18 σ515 (c492 true) c515 14 w492s.S2 [] = true := by heavy_decide
+theorem e492n : edgeOkF 18 σ540 (c492 false) c540 14 w492n.S1 [] = true := by decide +kernel
+theorem e492s : edgeOkF 18 σ515 (c492 true) c515 14 w492s.S2 [] = true := by decide +kernel
 theorem c492n : ((c492 false).dirty ++ []).all (covered σ540 [] (c492 false) c540) = true := by
   decide
 theorem c492s : ((c492 true).dirty ++ []).all (covered σ515 [] (c492 true) c515) = true := by
   decide
 
 theorem e540 : edgeOkF 18 (laneσ y569 f569 w540.S0) c540 (c569 false) 14 w540.S0 [(4, 0, 1384)] =
-    true := by heavy_decide
+    true := by decide +kernel
 theorem c540c : (c540.dirty ++ [(4, 0, 1384)]).all (covered (laneσ y569 f569 w540.S0) [] c540
-    (c569 false)) = true := by heavy_decide
+    (c569 false)) = true := by decide +kernel
 theorem l540 : (laneL y569 f569).all (entryOk 200 radix8Schedule 8 inL (ldS 14)
-    (laneσ y569 f569 w540.S0) twS fun _ => true) = true := by heavy_decide
+    (laneσ y569 f569 w540.S0) twS fun _ => true) = true := by decide +kernel
 theorem e515 : edgeOkF 18 (laneσ y569 f569 w515.S0) c515 (c569 true) 14 w515.S0 [(4, 0, 1384)] =
-    true := by heavy_decide
+    true := by decide +kernel
 theorem c515c : (c515.dirty ++ [(4, 0, 1384)]).all (covered (laneσ y569 f569 w515.S0) [] c515
-    (c569 true)) = true := by heavy_decide
+    (c569 true)) = true := by decide +kernel
 theorem l515 : (laneL y569 f569).all (entryOk 200 radix8Schedule 8 inL (ldS 22)
-    (laneσ y569 f569 w515.S0) twS fun _ => true) = true := by heavy_decide
+    (laneσ y569 f569 w515.S0) twS fun _ => true) = true := by decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : OctArgs} {m0 : MachineData}

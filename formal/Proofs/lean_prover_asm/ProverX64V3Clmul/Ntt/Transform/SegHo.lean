@@ -60,7 +60,7 @@ theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
   have hrbp : st.data.regs.get64 .rbp = g 40 := hA.m.regs .rbp _ rfl
   have hh : AtHeadK hoK k c σc lines n st :=
     ⟨hA.pc, by rw [show rspOf st.data = _ from hrsp, hK.base, kbase_16], hK.it, hK.cnt, hK.nLt,
-      hK.inv, hK.df, fun r hr ↦ absurd hr List.not_mem_nil, .inl (List.mem_singleton_self _), .inl rfl⟩
+      hK.inv, hK.df, fun r hr ↦ absurd hr List.not_mem_nil, .inl (List.mem_singleton_self _), .inl rfl, fun _ h ↦ by cases h⟩
   have hend : ∀ st', (∃ σ' lines', AtDoneK hoK k c σc lines Bf Val st.data σ' lines' st') →
       Q st' ∨ ∃ g', At2 k m0 fsz Out (heap c1417.i) c1417 (fact c1417.i) g' st' := by
     rintro ⟨d', pc'⟩ ⟨σ', lines', hd⟩

@@ -19,6 +19,9 @@ the block and the `S` bytes below the entry RSP.
 namespace ProverAsm.Commit.X64.RunLayers
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Statement.Commit
 open LeanVM.Parameters
 
@@ -113,9 +116,9 @@ theorem scratch_iff (hS : S ≤ (rspOf m0).toNat) {a : BitVec 64} :
 
 /-- Off the stack, in numbers. -/
 theorem offStack_iff (hS : S ≤ (rspOf m0).toNat) {b : BitVec 64} {n : Nat} :
-    OffStackL m0 S b n ↔ b.toNat + n ≤ 2 ^ 64 ∧
+    OffStack m0 S b n ↔ b.toNat + n ≤ 2 ^ 64 ∧
       (b.toNat + n ≤ (rspOf m0).toNat - S ∨ (rspOf m0).toNat + 8 ≤ b.toNat) := by
-  unfold OffStackL NoWrap Apart
+  unfold OffStack NoWrap Apart
   rw [rsp_sub hS]
   omega
 
@@ -174,11 +177,11 @@ theorem _root_.ProverAsm.Statement.Commit.VecAt.agree {d d' : DataMem} {a p : Bi
 
 /-- **The NTT's table where memory agrees on its three regions.** -/
 theorem _root_.ProverAsm.Statement.Commit.NttAt.agree {d d' : DataMem} {p ev tb : BitVec 64} {dim : Nat} (h : NttAt d p ev tb dim)
-    (ha : ∀ r ∈ nttRegionsL p ev tb dim, Agree d d' r.1 r.2) : NttAt d' p ev tb dim := by
+    (ha : ∀ r ∈ nttRegions p ev tb dim, Agree d d' r.1 r.2) : NttAt d' p ev tb dim := by
   obtain ⟨⟨hv, hk1, hk2⟩, hv2, hk3, hk4⟩ := h
-  have hp := ha (p, nttBytes) (by simp [nttRegionsL])
-  have he := ha (ev, 8 * (nttEvals dim).length) (by simp [nttRegionsL])
-  have ht := ha (tb, tableBytes * dim) (by simp [nttRegionsL])
+  have hp := ha (p, nttBytes) (by simp [nttRegions])
+  have he := ha (ev, 8 * (nttEvals dim).length) (by simp [nttRegions])
+  have ht := ha (tb, tableBytes * dim) (by simp [nttRegions])
   dsimp only [nttBytes] at hp he ht
   refine ⟨⟨hv.agree (fun i hi => hp i (by omega)), hk1,
       hk2.agree (by rw [length_flatMap_toBytes]; exact he)⟩,

@@ -2,6 +2,8 @@ module
 
 public import Elf.X64.Sym.Sound.Data
 
+open Kraken.X64 (Operation)
+
 /-!
 # Shifts and rotations are sound
 

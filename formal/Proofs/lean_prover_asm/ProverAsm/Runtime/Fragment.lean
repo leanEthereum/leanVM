@@ -320,6 +320,15 @@ theorem callee_rtPre {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPr
     RtPre rt Sr σ d :=
   callee_rtPre_on hrt0 hSr hd hk hinv hla hgot fun a _ h => hown a h
 
+/-- **A callee's runtime precondition** at a runtime state `σ` that owns of the start's stack only what `σ0` owned
+at the start or what was not data memory then (`callee_rtPre_on`: the callee's stack lies in the start's). -/
+theorem callee_rtPre_of {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPre rt S σ0 m) (hSr : Sr + 8 ≤ S)
+    {d : MachineData} (hd : rspOf d = fragBase m) (hk : Kept m.dmem d.dmem) (hinv : rt.Inv σ d.dmem)
+    (hla : LiveApart σ d.dmem) (hgot : GotSlots σ d.dmem)
+    (hown : ∀ a, σ.own a → scratchRet m S a → σ0.own a ∨ Unm m a) :
+    RtPre rt Sr σ d :=
+  callee_rtPre_on hrt0 hSr hd hk hinv hla hgot fun a hs h => hown a h (callee_scratchRet hrt0.1 hSr hd hs)
+
 omit [Kraken.Labels] in
 /-- **Off the start's stack is off a callee's**: a callee entered at the frame's base with `Sr + 8 ≤ S` bytes. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.OffStack.callee {S Sr : Nat} (hstk : StackOk m S)

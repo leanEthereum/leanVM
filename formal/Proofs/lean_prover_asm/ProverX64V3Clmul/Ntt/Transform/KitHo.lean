@@ -66,7 +66,7 @@ variable [Kraken.Labels]
   s3 := hoHead.S3
   s4 := hoHead.S3
   wH := hoHead
-  cN_eval := cN_eval
+  cN_eval := fun _ ↦ cN_eval
   cT_eval := cT_eval
   ok := by decide +kernel
 

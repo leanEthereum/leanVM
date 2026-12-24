@@ -51,7 +51,7 @@ theorem ro_facts {p : BitVec 64}
       exact ⟨(he.rodata _ hr).1 i hi, ((he.rodata _ hr).2 i hi).2⟩
     · have hl : b ∈ c.σ.live := gPowBlocks_live he.gTables.2 b hb
       obtain ⟨i, hi, rfl⟩ := InRange.exists hin
-      exact ⟨(he.rtPre.2.2.1.2.2 b hl).1 i hi, fun hq ↦ he.ready.2.2.2.2 _ hq b hl hin⟩
+      exact ⟨(he.rtPre.2.2.1.2.2 b hl).1 i hi, he.gbPool b hb _ hin⟩
   exact ⟨hstk, hws, hoff.1, hmp.1, hmp.2, hoff⟩
 
 omit he in
@@ -85,7 +85,7 @@ theorem pub_keep {sl : List (Nat × Nat × DVal)} {d : DataMem} (hk : PubKeep K 
   have hstk : ∀ {q}, K.Stk (kctx O c w0) q → scratchRet c.m0 c.S q := (kstk_iff hO hK w0).mp
   refine hk.same p ?_
   rintro (h | h | ⟨-, h⟩ | h)
-  · exact hit (h ▸ inRange_self _)
+  · exact hit (h ▸ ProverX64V3Clmul.DispKit.inRange_self _)
   · exact hs (hstk (hf.frame_stk h))
   · exact hpm ((poolMem_head he hd p).mp h)
   · exact hs (hstk (hf.out_stack h).1)
@@ -96,7 +96,7 @@ theorem not_pubSet {p : BitVec 64} (hs : ¬ scratchRet c.m0 c.S p) (hit : ¬ InR
   have hf : FrameOk K (kctx O c w0) := kframeOk he hO hK w0
   have hstk : ∀ {q}, K.Stk (kctx O c w0) q → scratchRet c.m0 c.S q := (kstk_iff hO hK w0).mp
   rintro (h | h | ⟨-, h⟩ | h)
-  · exact hit (h ▸ inRange_self _)
+  · exact hit (h ▸ ProverX64V3Clmul.DispKit.inRange_self _)
   · exact hs (hstk (hf.frame_stk h))
   · exact hpm ((poolMem_head he hd p).mp h)
   · exact hs (hstk (hf.out_stack h).1)
@@ -124,7 +124,7 @@ theorem rtMem_notPub (hI : HeadInv K (kctx O c w0) σc c.sc.lines d0) {d : DataM
     · exact not_isNone_of_isSome (hk _ (hI.stkMapped q hs)) h
     · exact hI.stackX q hs (.inl (.inr (.inr ⟨i, hi, hl⟩)))
   rintro (h | h | h | h)
-  · exact hfix (.inr (.inl (h ▸ inRange_self _)))
+  · exact hfix (.inr (.inl (h ▸ ProverX64V3Clmul.DispKit.inRange_self _)))
   · exact hst (hf.frame_stk h)
   · exact hfix (.inl h)
   · exact hst (hf.out_stack h).1
@@ -183,7 +183,7 @@ theorem pubSet_off (hI : HeadInv K (kctx O c w0) σc c.sc.lines d0) {q : BitVec 
       rw [BitVec.add_zero] at he
       exact hI.stkGot l hl i hi (he ▸ h)⟩
   rcases hq with h | h | h | h
-  · exact hI.own q (DispPool.shared_of_fixed (.inr (.inl (h ▸ inRange_self _))))
+  · exact hI.own q (DispPool.shared_of_fixed (.inr (.inl (h ▸ ProverX64V3Clmul.DispKit.inRange_self _))))
   · exact hst (hf.frame_stk h)
   · exact hI.own q (DispPool.shared_of_fixed (.inl h))
   · exact hst (hf.out_stack h).1

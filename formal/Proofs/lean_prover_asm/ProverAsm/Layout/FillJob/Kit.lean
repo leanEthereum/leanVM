@@ -260,7 +260,8 @@ mapped; block `t` in the buffer (`blockOut`); the frame's live slots `keep` (off
 registers live across the piece's end `regs` as before; the runtime stepped (`RtStep`) with the job's heap in place,
 `TABLES` built or not; memory changed only on the stack, in the frame, in `TABLES`' 56 bytes and in the runtime's
 memory; the blocks the piece hands out and keeps (`NewLive`) `TABLES`' buffers, a built `TABLES` as it was, a newly
-built one's buffers from the runtime's memory, and the scratch lines as they were.
+built one's buffers from the runtime's memory, and the scratch lines as they were; the hole left alone
+(`HoleKept`).
 
 The `NewLive` and built-`TABLES` clauses are what `FillSame` asks of a claim, which may differ from the dispatch's
 start only in `TABLES` and its buffers: the only call of the block closures that keeps a block is
@@ -287,7 +288,8 @@ def FillBlockPost (rt : Runtime) (S frameSize bufOff : Nat) (keep : List (Nat ×
         RtMem σ T lines m.dmem (b.1 + BitVec.ofNat 64 i)) ∧
       SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨ InRange (rspOf m) frameSize p ∨
         InRange (addrOf gPowTablesLabel) 56 p ∨ RtMem σ T lines m.dmem p) ∧
-      (gPowBlocks m.dmem ≠ [] → ∀ p, InRange (addrOf gPowTablesLabel) 56 p → m'.dmem.get? p = m.dmem.get? p)
+      (gPowBlocks m.dmem ≠ [] → ∀ p, InRange (addrOf gPowTablesLabel) 56 p → m'.dmem.get? p = m.dmem.get? p) ∧
+      HoleKept m m'
 
 /-- **The block closure's contract**, a table's: the piece of its trampoline (placed at `k`) from directive `hd`
 (the buffer just filled with the padding block) to directive `tl` (the streaming of the buffer into the windows),

@@ -92,9 +92,10 @@ theorem rows_reads (h : FillInv .jump y a Fresh d0 d) {i : Nat} (hi : i < 24) :
   exact vec_mem hv hi
 
 /-- **The `Memory`**: its address is the word at `ms`, which copies `ctx`'s at `32`; its pages' `Vec`, 24 bytes,
-are bytes `reads`, not wrapping. -/
+are bytes `reads`, not wrapping; its pages, in memory restricted to the bytes `reads`. -/
 theorem mem_reads (h : FillInv .jump y a Fresh d0 d) :
-    ∃ ma : BitVec 64, wordOf d y.ms 8 = ma.toNat ∧ NoWrap ma 24 ∧ ∀ i < 24, a.reads (ma + BitVec.ofNat 64 i) := by
+    ∃ ma : BitVec 64, wordOf d y.ms 8 = ma.toNat ∧ NoWrap ma 24 ∧ (∀ i < 24, a.reads (ma + BitVec.ofNat 64 i)) ∧
+      CellsAt (restrictTo d a.reads) ma a.mem a.pages a.pagesBuf := by
   obtain ⟨-, -, ⟨ma, hma, hc⟩, -⟩ := FillInv.ctxAt_reads h
   obtain ⟨hma', -⟩ := UsizeAt.of_restrictTo hma
   have hcp : ∀ i < 8, d.get? (off y.ms i) = d.get? (off y.ctx (32 + i)) := h.1.2.2.2.2.2.2.2.2.1.2.2.2.2.2
@@ -104,7 +105,7 @@ theorem mem_reads (h : FillInv .jump y a Fresh d0 d) :
     have hi8 : i < 8 := List.mem_range.mp hi
     rw [off_off]
     exact congrArg (fun o => (o.getD 0).toNat * 256 ^ i) (hcp i hi8)
-  refine ⟨ma, hw.trans (wordOf_usizeAt hma'), ?_, fun i hi => vec_mem hc.2.2.1 hi⟩
+  refine ⟨ma, hw.trans (wordOf_usizeAt hma'), ?_, fun i hi => vec_mem hc.2.2.1 hi, hc⟩
   have := hc.1
   unfold NoWrap at this ⊢
   omega
@@ -126,7 +127,7 @@ theorem c0_at (h : FillBlockPre rt S frameSize bufOff .jump FrameAt T tbs off' y
   have hmap : Mapped m0.dmem (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨-, -, hrdx, -, -, -, -, -, -, -, h152, h240, h248⟩ := h.1
   obtain ⟨hc0, hc8, hc16, hc24, -⟩ := hinv.1.2.2.2.2.2.2.2.2.1
-  obtain ⟨ma, hma, hmanw, hmar⟩ := mem_reads hinv
+  obtain ⟨ma, hma, hmanw, hmar, -⟩ := mem_reads hinv
   have hnwE : ∀ r ∈ fillEnvRegions .jump y ++ fillRodata, NoWrap r.1 r.2 := hinv.2.2.2.2.2.2.2.2.2.1
   have mE : ∀ r ∈ fillEnvRegions .jump y, r ∈ fillEnvRegions .jump y ++ fillRodata :=
     fun r hr => List.mem_append_left _ hr

@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Layout.FillJob.Jump.Facts
+public import ProverAsm.Layout.FillJob.Jump.StepKit
 
 /-!
 # `JUMP`'s block closure meets `JumpBlockSpec`, given its cuts' steps
@@ -23,94 +23,6 @@ open ProverAsm.Contract.Layout.FillJobJump (code frameSize bufOff keep regs Fram
 
 section
 variable [Host]
-
-/-- The heap part of the cuts: none. -/
-abbrev H0 : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
-
-/-- The piece's end: at `FillPieces.jumpTl` with `FillBlockPost`, or a stop entry. -/
-def Q (k : Nat) (J : Job) (st : MachineState) : Prop :=
-  (st.pc = Host.addrOf (k + FillPieces.jumpTl) ∧
-    FillBlockPost J.rt J.S frameSize bufOff keep regs .jump J.T J.tbs J.off J.a J.σ0 J.lines J.t J.m0 st.data) ∨
-    AtStop st
-
-/-- **Cut `n`'s step**: to the end, a stop entry, or a cut of smaller measure. -/
-def StepOk (k : Nat) (J : Job) (n : Nat) : Prop :=
-  ∀ g st, At2 k J.m0 8 J.Out H0 (node n) (fact J n) g st →
-    Eventually (step1 Host.exe) (fun st' ↦ Q k J st' ∨ ∃ n' g',
-      At2 k J.m0 8 J.Out H0 (node n') (fact J n') g' st' ∧ μ J n' g' st'.data < μ J n g st.data) st
-
-/-- The job of a start's state. -/
-def job (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (y : FillEnv) (a : FillArgs)
-    (σ : RtState) (lines : Nat → BitVec 64 × Nat) (t : Nat) (m0 : MachineData) : Job :=
-  ⟨rt, S, T, tbs, off, y, a, σ, lines, t, m0⟩
-
-/-- A job's start: `FillBlockPre` with some `d0`. -/
-def Pre (J : Job) : Prop :=
-  ∃ Fresh d0, FillBlockPre J.rt J.S frameSize bufOff .jump FrameAt J.T J.tbs J.off J.y J.a Fresh d0 J.σ0 J.lines J.t J.m0
-
-/-- A frame word `o(%rsp)` (`o + 8 ≤ frameSize`) whose cut word holds the start's keeps its bytes. -/
-theorem frame_word {k : Nat} {J : Job} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st)
-    (h0 : c.rs[0]? = some (17, frameSize + 8)) (hmap : Mapped J.m0.dmem (rspOf J.m0) frameSize) {o : Nat}
-    (ho : o + 8 ≤ frameSize) {v : Sym} (hw : (⟨0, o + 8, 8, v⟩ : Write) ∈ c.words)
-    (hv : v.eval (c.envAt k g st.data) = BitVec.ofNat 64 (wordOf J.m0.dmem (rspOf J.m0 + BitVec.ofNat 64 o) 8))
-    {i : Nat} (hi : i < 8) :
-    st.data.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 (o + i)) =
-      J.m0.dmem.get? (rspOf J.m0 + BitVec.ofNat 64 (o + i)) := by
-  have hr0 := Fragment.region0 hA h0 st.data
-  have hk := hA.m.known _ hw i hi
-  have hb : (c.envAt k g st.data).base 0 = Fragment.fragBase J.m0 := Env.base_eq hr0
-  have ha : Fragment.fragBase J.m0 + BitVec.ofNat 64 (o + 8 + i) = rspOf J.m0 + BitVec.ofNat 64 (o + i) := by
-    unfold Fragment.fragBase
-    rw [show o + 8 + i = 8 + (o + i) by omega, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.sub_add_cancel]
-  have hm0 := slot_byte_w (slotAt_self hmap ho) hi
-  rw [ha] at hm0
-  show (c.envAt k g st.data).mem0.get? _ = _
-  rw [← ha, ← hb, hk, hv, hb, ha, hm0]
-
-/-- A dirty byte of a cut whose dirty ranges are `dirtyAll`, region 5 `TABLES`: a frame byte or one of `TABLES`'. -/
-theorem dirty_cases {k : Nat} {J : Job} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st)
-    (h0 : c.rs[0]? = some (17, frameSize + 8)) (h5 : c.rs[5]? = some (22, 56)) (hd : c.dirty = dirtyAll)
-    (h22 : g 22 = addrOf gPowTablesLabel) (hfnw : NoWrap (Fragment.fragBase J.m0) (frameSize + 8))
-    (htnw : NoWrap (addrOf gPowTablesLabel) 56) {a : BitVec 64}
-    (h : InLim (c.envAt k g st.data) c.dirty a) : InFrameB J.m0 frameSize a ∨ T56 a := by
-  have hr0 := Fragment.region0 hA h0 st.data
-  have hr5 : (c.envAt k g st.data).regions[5]? = some (addrOf gPowTablesLabel, 56) := by
-    show (c.regions g)[5]? = _
-    rw [Cut.regions_get, h5, Option.map_some, h22]
-  rw [hd] at h
-  obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
-  simp only [dirtyAll, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl
-  · rw [hr0, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    left
-    unfold InFrameB
-    unfold NoWrap at hfnw
-    rw [inRange_iff hfnw]
-    simp only [frameSize] at h1 h2 ⊢
-    omega
-  · rw [hr5, Option.some.injEq, Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    right
-    unfold T56
-    unfold NoWrap at htnw
-    rw [inRange_iff htnw]
-    simp only at h1 h2
-    omega
-
-end
-
-end
-
-section
-variable [Host]
-
-/-- A start ghost of a frame word `o(%rsp)` is the word the start holds there. -/
-theorem startG_word (y : FillEnv) (m0 : MachineData) {x : Nat} (hx : 200 ≤ x) :
-    startG y m0 x = BitVec.ofNat 64 (wordOf m0.dmem (rspOf m0 + BitVec.ofNat 64 (8 * (x - 200))) 8) := by
-  simp only [startG, show ¬ x < 18 by omega, hx, ↓reduceIte]
 
 /-- **At the end, `FillBlockPost`**. -/
 theorem e_done {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
@@ -140,7 +52,7 @@ theorem e_done {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
     (fun _ h => h) hA.kept hrsp hdf hrt ?_ ?_ ?_⟩
   · refine hA.frame.mono fun a h => ?_
     rcases h with h | h | h | h
-    · exact (dirty_cases hA rfl rfl rfl h22 hfnw htnw h).elim .inl fun h => .inr (.inl h)
+    · exact (dirty_cases (t := 5) hA rfl rfl rfl h22 hfnw htnw h).elim .inl fun h => .inr (.inl h)
     · exact h.elim
     · exact .inr (.inr (.inl h))
     · exact .inr (.inr (.inr h))
@@ -193,9 +105,9 @@ theorem e_done {k : Nat} {J : Job} {Fresh : BitVec 64 → Prop} {d0 : DataMem}
     subst hr
     exact (hA.m.regs .rbx (.var 103) rfl).trans h103
 
-/-- **`JUMP`'s block closure meets its contract**, given each cut's step below the end (`node 56`). -/
+/-- **`JUMP`'s block closure meets its contract**, given each cut's step below the end (`node 57`). -/
 theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
-    (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Pre J → ∀ n < 56, StepOk k J n) :
+    (hsteps : ∀ k, Placed code k → ∀ J : Job, J.rt = rt → J.S = S → Pre J → ∀ n < 57, StepOk k J n) :
     ProverAsm.Contract.Layout.FillJobJump.JumpBlockSpec rt S := by
   intro k hp T tbs off y a Fresh d0 σ lines t m0 hpre
   let J := job rt S T tbs off y a σ lines t m0
@@ -205,7 +117,7 @@ theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     ⟨⟨σ, BlockRtAt.of_pre hpre⟩, hpre.2.2.2.2.2.1, fun _ _ => rfl⟩
   have hA := c0_at hpre hS8 (k := k) (H := H0) hP
   refine Cfg.spec2 node (fun _ => H0) (fact J) (μ J) (Q := Q k J) (fun n g st hA => ?_) (j := 0) hA
-  by_cases hn : n < 56
+  by_cases hn : n < 57
   · exact hsteps k hp J rfl rfl ⟨Fresh, d0, hpre⟩ n hn g st hA
   · have h0 : ¬ n = 0 := by omega
     have h1 : ¬ n = 1 := by omega
@@ -214,10 +126,13 @@ theorem jumpBlock_spec_of {rt : Runtime} {S : Nat} (hS8 : 8 ≤ S)
     have h53' : ¬ n = 53 := by omega
     have h54 : ¬ n = 54 := by omega
     have h55 : ¬ n = 55 := by omega
-    have hE : node n = cE := by simp only [node, h0, h1, h8, h53, h53', h54, h55, ↓reduceIte]
-    have hF : fact J n = EAt J := by simp only [fact, h0, h1, h8, h53, h53', h54, h55, ↓reduceIte]
+    have h56 : ¬ n = 56 := by omega
+    have hE : node n = cE := by simp only [node, h0, h1, h8, h53, h53', h54, h55, h56, ↓reduceIte]
+    have hF : fact J n = EAt J := by simp only [fact, h0, h1, h8, h53, h53', h54, h55, h56, ↓reduceIte]
     rw [hE, hF] at hA
     exact Eventually.done _ (.inl (e_done hJ hS8 hA))
+
+end
 
 end
 

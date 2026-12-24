@@ -32,18 +32,18 @@ sym_walk w229n := run code (jumpTable code) (cutsFor 520) (c229 false).i (c229 f
 /-- `8 min(r, 4)`, the bytes of row `0`'s first half `memcpy` copies. -/
 def lenS : Sym := .bin .shl .W32 minR (.lit 3)
 
-theorem e229_1431s : edgeOkF 18 [] (c229 true) c1431 13 w229s.S0 frL = true := by heavy_decide
-theorem e229_193s : edgeOkF 18 σEnd (c229 true) c193 13 w229s.S0 frL = true := by heavy_decide
+theorem e229_1431s : edgeOkF 18 [] (c229 true) c1431 13 w229s.S0 frL = true := by decide +kernel
+theorem e229_193s : edgeOkF 18 σEnd (c229 true) c193 13 w229s.S0 frL = true := by decide +kernel
 theorem e229_L0s : callOk2 σ229 [] [] (c229 true) (cL true 0) 13 w229s.S4 frL bufL [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e229_269s : edgeOkF 18 (σ269 true) (c229 true) (c269 true) 13 w229s.S6 frL = true := by
-  heavy_decide
-theorem e229_1431n : edgeOkF 18 [] (c229 false) c1431 13 w229n.S0 frL = true := by heavy_decide
-theorem e229_193n : edgeOkF 18 σEnd (c229 false) c193 13 w229n.S0 frL = true := by heavy_decide
+  decide +kernel
+theorem e229_1431n : edgeOkF 18 [] (c229 false) c1431 13 w229n.S0 frL = true := by decide +kernel
+theorem e229_193n : edgeOkF 18 σEnd (c229 false) c193 13 w229n.S0 frL = true := by decide +kernel
 theorem e229_L0n : callOk2 σ229 [] [] (c229 false) (cL false 0) 13 w229n.S2 frL bufL [] = true := by
-  heavy_decide
+  decide +kernel
 theorem e229_269n : edgeOkF 18 (σ269 false) (c229 false) (c269 false) 13 w229n.S3 frL = true := by
-  heavy_decide
+  decide +kernel
 
 theorem v229_1431 (s : Bool) : ((c229 s).dirty ++ frL).all (covered [] [] (c229 s) c1431) = true := by
   cases s <;> decide
@@ -116,7 +116,7 @@ theorem tailG_229 (h : QuadPre S a m0) {s : Bool} {E : Env} {g : Nat → BitVec 
 
 set_option maxHeartbeats 1000000 in
 /-- **The tail's head**: the group's end, or the loads by `memcpy` (`r < 4`) or whole (`r ≥ 4`). -/
-theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 800 ≤ S)
+theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 800 ≤ S)
     (h : QuadPre S a m0) (hS : 800 ≤ S) {s : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) (c229 s) (P229 S a m0 s) g st) :
     Eventually (step1 Host.exe) (After229 k S a m0 s (μLane 5 a g)) st := by
@@ -259,19 +259,19 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     refine At2.walk hp hA (cuts := cutsFor 486) (jt := jumpTable code) w229s
       ⟨trivial, trivial, trivial, trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
-      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)),
-      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)),
+      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)),
+      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)),
       fun st' ⟨hm, hc, hpc⟩ => ?_,
-      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)),
+      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)),
       fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-    · have h0 := live [0] (by heavy_decide) hc
+    · have h0 := live [0] (by decide +kernel) hc
       exact to1431 hm hpc e229_1431s (by simpa using h0) ((he1 _ hc.1).mpr rfl)
-    · have h0 := live [0] (by heavy_decide) hc
+    · have h0 := live [0] (by decide +kernel) hc
       exact to193 hm hpc e229_193s (fun _ => k229s) (by simpa using h0)
         fun he => absurd ((he1 _ hc.1).mp he) (by decide)
     · exact toL0 hm hpc rfl e229_L0s rrsp rrdi rrsi rrdx z229s
-        (by unfold inRow; rw [hs]; exact h46) (live [1, 2, 3] (by heavy_decide) hc)
-    · have h4 := live [4, 5, 6, 7] (by heavy_decide) hc
+        (by unfold inRow; rw [hs]; exact h46) (live [1, 2, 3] (by decide +kernel) hc)
+    · have h4 := live [4, 5, 6, 7] (by decide +kernel) hc
       exact to269 hm hpc e229_269s (by simp at h4; omega)
   | false =>
     obtain ⟨rrsp, rrdi, rrsi, rrdx⟩ := r229n
@@ -279,19 +279,19 @@ theorem c229_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm :
     refine At2.walk hp hA (cuts := cutsFor 520) (jt := jumpTable code) w229n
       ⟨trivial, trivial, trivial, rfl, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩ ?_
     refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_,
-      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)), fun st' ⟨hm, hc, hpc⟩ => ?_,
-      fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)),
-      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)),
-      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by heavy_decide)),
+      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)), fun st' ⟨hm, hc, hpc⟩ => ?_,
+      fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)),
+      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)),
+      fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)), fun st' ⟨_, hc, _⟩ => absurd hc (dead (by decide +kernel)),
       trivial⟩
-    · have h0 := live [0] (by heavy_decide) hc
+    · have h0 := live [0] (by decide +kernel) hc
       exact to1431 hm hpc e229_1431n (by simpa using h0) ((he1 _ hc.1).mpr rfl)
-    · have h0 := live [0] (by heavy_decide) hc
+    · have h0 := live [0] (by decide +kernel) hc
       exact to193 hm hpc e229_193n (fun h => absurd h (by decide)) (by simpa using h0)
         fun he => absurd ((he1 _ hc.1).mp he) (by decide)
     · exact toL0 hm hpc rfl e229_L0n rrsp rrdi rrsi rrdx z229n
-        (by unfold inRow; rw [hs]; exact h42) (live [1, 2, 3] (by heavy_decide) hc)
-    · have h4 := live [4, 5, 6, 7] (by heavy_decide) hc
+        (by unfold inRow; rw [hs]; exact h42) (live [1, 2, 3] (by decide +kernel) hc)
+    · have h4 := live [4, 5, 6, 7] (by decide +kernel) hc
       exact to269 hm hpc e229_269n (by simp at h4; omega)
 
 end

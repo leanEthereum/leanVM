@@ -22,29 +22,10 @@ open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
 
 @[expose] public section
 
-/-- **The hole left alone since the entry**: no byte of the hole unmapped at the entry is data memory
-in `d` (`HoleKept` from the entry). -/
-def HoleIn (x : Ctx) (d : DataMem) : Prop := ∀ p, InHole p → Unm x.m0 p → (d.get? p).isNone
-
-/-- A write to bytes that are data memory, or were at the entry, keeps the hole unmapped. -/
-theorem HoleIn.frame {x : Ctx} {d d' : DataMem} (h : HoleIn x d) {W : BitVec 64 → Prop}
-    (hs : SameOutside d d' W) (hW : ∀ p, W p → Unm x.m0 p → (d.get? p).isSome) : HoleIn x d' :=
-  fun p hp hu ↦ by
-    by_cases hw : W p
-    · have := hW p hw hu
-      rw [Option.isNone_iff_eq_none.mp (h p hp hu)] at this
-      cases this
-    · rw [hs p hw]
-      exact h p hp hu
-
-/-- A call that leaves the hole alone keeps it unmapped. -/
-theorem HoleIn.of_kept {x : Ctx} {d d' : MachineData} (h : HoleIn x d.dmem) (hk : HoleKept d d') :
-    HoleIn x d'.dmem := fun p hp hu ↦ hk p hp (h p hp hu)
-
 /-- The runtime at some state `σ` in memory `d`, with the entry's live blocks, owning only what it
 owned at the entry or what was not data memory then; the hole left alone since the entry. -/
 def RtKept [Kraken.Labels] (x : Ctx) (d : DataMem) : Prop :=
-  ∃ σ, RtAt x.rt σ d ∧ σ.live = x.σ0.live ∧ (∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) ∧ HoleIn x d
+  ∃ σ, RtAt x.rt σ d ∧ σ.live = x.σ0.live ∧ (∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) ∧ x.scr.HoleIn d
 
 /-- At `c15`: RAX's ghost the dispatcher's block, ghost `20` the closure's address, the runtime with
 the entry's live blocks (`RtKept`), the direction flag clear. -/
@@ -54,17 +35,6 @@ def P15 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Pr
 end
 
 public section
-
-/-- The callee's stack below RSP is part of a larger one's. -/
-theorem scratchRet_mono {m : MachineData} {S S' : Nat} (hS : S ≤ (rspOf m).toNat) (hle : S' ≤ S)
-    {p : BitVec 64} (hp : scratchRet m S' p) : scratchRet m S p := by
-  unfold scratchRet InRange at *
-  have := p.isLt
-  have := (rspOf m).isLt
-  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat] at hp ⊢
-  rw [Nat.mod_eq_of_lt (show S' < 2 ^ 64 by omega)] at hp
-  rw [Nat.mod_eq_of_lt (show S < 2 ^ 64 by omega)]
-  omega
 
 /-- **The runtime's precondition for a smaller stack.** -/
 theorem RtPre.mono [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ : RtState} {m : MachineData}
@@ -173,7 +143,7 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
     · exact .inl h
     · exact h.elim
   · refine ⟨?_, ?_, ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hlive, fun p hp ↦ ?_,
-      HoleIn.of_kept (d := st1.data) (fun p _ hu ↦ ?_) hhk⟩, hdf2⟩
+      ScrCtx.HoleIn.of_kept (x := x.scr) (d := st1.data) (fun p _ hu ↦ ?_) hhk⟩, hdf2⟩
     · show gC _ [(.rax, 42)] [] env st2.data 42 = _
       simp only [gC, List.find?, beq_self_eq_true]
       rw [show st2.data.regs.get64 .rax = reg st2.data .rax from rfl, hrax, hrdi, hoff, htb]

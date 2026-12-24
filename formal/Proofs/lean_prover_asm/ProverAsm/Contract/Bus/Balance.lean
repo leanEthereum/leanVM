@@ -73,28 +73,28 @@ def CoordsAt (d : DataMem) : BitVec 64 → List Coord → Prop
 
 end
 
-/-- **The `Block` at `a`** is `b`. -/
+/-- **The `Block` at `a`** is `b`, its coordinates' `32 · len` bytes not wrapping. -/
 def BlockAt (d : DataMem) (a : BitVec 64) (b : Block) : Prop :=
-  (∃ p, VecAt d a p b.coords.length ∧ CoordsAt d p b.coords) ∧ UsizeAt d (off a 24) b.kappa ∧
-    UsizeAt d (off a 32) b.rows
+  (∃ p, VecAt d a p b.coords.length ∧ NoWrap p (32 * b.coords.length) ∧ CoordsAt d p b.coords) ∧
+    UsizeAt d (off a 24) b.kappa ∧ UsizeAt d (off a 32) b.rows
 
-/-- The `Block`s `bs` from `p`, 40 bytes each. -/
+/-- The `Block`s `bs` from `p`, 40 bytes each, not wrapping. -/
 def BlocksAt (d : DataMem) (p : BitVec 64) (bs : List Block) : Prop :=
-  ∀ i (h : i < bs.length), BlockAt d (off p (40 * i)) bs[i]
+  NoWrap p (40 * bs.length) ∧ ∀ i (h : i < bs.length), BlockAt d (off p (40 * i)) bs[i]
 
 /-- An `Option<(usize, usize)>` at `a`. -/
 def OptPairAt (d : DataMem) (a : BitVec 64) : Option (Nat × Nat) → Prop
   | none => UsizeAt d a 0
   | some (x, y) => UsizeAt d a 1 ∧ UsizeAt d (off a 8) x ∧ UsizeAt d (off a 16) y
 
-/-- The owners `os` (`[Vec<Option<(usize, usize)>>; 3]`) at `a`. -/
+/-- The owners `os` (`[Vec<Option<(usize, usize)>>; 3]`) at `a`, their 72 bytes not wrapping. -/
 def OwnersAt (d : DataMem) (a : BitVec 64) (os : List (List (Option (Nat × Nat)))) : Prop :=
-  os.length = 3 ∧ ∀ s (h : s < 3), ∃ p, VecAt d (off a (24 * s)) p (os.getD s []).length ∧
+  NoWrap a 72 ∧ os.length = 3 ∧ ∀ s (h : s < 3), ∃ p, VecAt d (off a (24 * s)) p (os.getD s []).length ∧
     ∀ b (hb : b < (os.getD s []).length), OptPairAt d (off p (24 * b)) (os.getD s [])[b]
 
-/-- The pairs `ps` (`(usize, usize)`s) from `a`, 16 bytes each. -/
+/-- The pairs `ps` (`(usize, usize)`s) from `a`, 16 bytes each, not wrapping. -/
 def PairsAt (d : DataMem) (a : BitVec 64) (ps : List (Nat × Nat)) : Prop :=
-  ∀ i (h : i < ps.length), UsizeAt d (off a (16 * i)) ps[i].1 ∧ UsizeAt d (off a (16 * i + 8)) ps[i].2
+  NoWrap a (16 * ps.length) ∧ ∀ i (h : i < ps.length), UsizeAt d (off a (16 * i)) ps[i].1 ∧ UsizeAt d (off a (16 * i + 8)) ps[i].2
 
 /-! ## The result in memory -/
 
@@ -148,32 +148,67 @@ def BalanceArgs.InputsAt (a : BalanceArgs) (m : MachineData) (d : DataMem) : Pro
   OwnersAt d (BitVec.ofNat 64 (stackArg m 6)) (ownersOfLayout a.L) ∧
   PairsAt d (BitVec.ofNat 64 (stackArg m 7)) tableSpans
 
+/-- At most this many table blocks on a side (`busBlocks` gives fewer: one per flush of a table). -/
+def maxSideBlocks : Nat := 64
+
+/-- The layout's sizes within the protocol's bounds: the memory's and the bytecode's log-sizes (`maxLogMem`,
+`maxLogBytecode`), each table block's log-height (`Whir.maxLogStack`), the table blocks on a side
+(`maxSideBlocks`). `leaf::layout` places a side's blocks in 64 bits: `kappas_bounded`. The push and pull sides pair
+block for block, so their layouts have the same `μ`, and the count side sums fewer messages than the push side, so its
+`μ` is at most the push side's (`check_bus_shape`). Each block's owner is a table, and a tuple's coordinates index its
+slots, the weights' (`check_bus_shape`, `count_weights`): a block has at most `2 ^ busBits` coordinates. -/
+def LayoutBounded (L : LeanVM.Protocol.Verifier.Layout) : Prop :=
+  L.logMemory ≤ maxLogMem ∧ L.logBytecode ≤ maxLogBytecode ∧
+    (∀ b ∈ L.push ++ L.pull ++ L.count, b.logRows ≤ Whir.maxLogStack) ∧
+    L.push.length ≤ maxSideBlocks ∧ L.pull.length ≤ maxSideBlocks ∧ L.count.length ≤ maxSideBlocks ∧
+    (layout (sidesOf L).2.1).mu = (layout (sidesOf L).1).mu ∧ (layout (sidesOf L).2.2).mu ≤ (layout (sidesOf L).1).mu ∧
+    (∀ b ∈ L.push ++ L.pull ++ L.count, b.owner < tableSpans.length) ∧
+    (∀ b ∈ L.push ++ L.pull ++ L.count, b.coordinates.length ≤ 2 ^ busBits)
+
+/-- The eight stack arguments' 64 bytes above the return address, which the code reads after its calls. -/
+def balanceArgs (m : MachineData) : List (BitVec 64 × Nat) := [(off (rspOf m) 8, 64)]
+
+/-- The sides' block slices, `push`, `pull` and `count` at RSI, RCX and R9, 40 bytes a block, which `leaf::layout` reads. -/
+def balanceBlocks (m : MachineData) (a : BalanceArgs) : List (BitVec 64 × Nat) :=
+  [(reg m .rsi, 40 * (sidesOf a.L).1.length), (reg m .rcx, 40 * (sidesOf a.L).2.1.length),
+    (reg m .r9, 40 * (sidesOf a.L).2.2.length)]
+
 /-- `prove_balance`'s entry state, with `S` bytes of stack: the runtime at `σ`, the pool set up with the workers'
 scratches `sc` (`PoolReady`), apart from the arguments (`ScratchPre`); the result's 120 bytes at RDI mapped; the inputs
-in memory, in the bytes `inputs`, apart from the scratches, which no write of the call may reach (the inputs' predicates
+in memory, in the bytes `inputs`, apart from the scratches and the pool's memory, which no write of the call may reach (the inputs' predicates
 read only them); the stacked bytecode sixteen slots of `2^logBytecode` words, the first three zero; at least the
 framework's five columns; the `ProverState` at the eighth stack word (`PsPre`); no thread panicked, and the counter
 apart from the regions, its constants, the round constants and the scratches (`PanicFree`); its
-constants in place (`RodataPre`); they, the counter and the round constants none of the runtime's or the pool's
+constants in place (`RodataPre`); the layout's sizes within the protocol's bounds (`LayoutBounded`); they, the counter and the round constants none of the runtime's or the pool's
 (`RodataSafe`); the vtables of the jobs it and its callees publish (`balanceVtables`, `gkrVtables`, `mleEvalVtables`,
-`fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions are apart, off the stack, none of the runtime's. -/
+`fillEqVtables`); the direction flag clear and RSP `8` modulo `16` (the System V ABI's entry, which `drain` needs). The regions, the
+stack arguments (`balanceArgs`, below the top of the address space), the sides' block slices (`balanceBlocks`), the tables
+`balanceRodata` and the round constants, which `duplex` reads, are pairwise apart, off the
+stack, none of the runtime's, and apart from the scratches; the pool's memory and the statics a dispatch keeps apart from the regions and the stack arguments
+(`SharedApart`). The
+inputs are a byte predicate, which `SharedApart`'s list of regions cannot take: they are apart from the pool's
+memory by their own clause (`¬ PoolMem`). -/
 def BalancePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64)
     (sc : Scratches) (a : BalanceArgs) (m : MachineData) : Prop :=
   let ps := BitVec.ofNat 64 (stackArg m 8)
   let rs := (reg m .rdi, 120) :: a.ps.regions ps
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧ Mapped m.dmem (reg m .rdi) 120 ∧
-    Mapped m.dmem (off (rspOf m) 8) 64 ∧
+    (rspOf m).toNat + 72 ≤ 2 ^ 64 ∧ Mapped m.dmem (off (rspOf m) 8) 64 ∧
     a.InputsAt m m.dmem ∧ (∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.InputsAt m d) ∧
-    a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
+    LayoutBounded a.L ∧ a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits ∧
     (∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0) ∧ 5 ≤ a.cols.length ∧
     PsPre σ ps a.ps m.dmem ∧ RodataPre S balanceRodata rs m ∧
     VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables) ∧
-    Regions σ m S rs ∧ ScratchPre T sc rs ∧
+    Regions σ m S (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ∧
+    ScratchPre T sc (balanceArgs m ++ rs ++ balanceBlocks m a ++ ProverAsm.Statement.tableRegions balanceRodata ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) ∧
+    SharedApart σ S pool wp T cell sc (balanceArgs m ++ rs) m ∧
     PanicFree S (rs ++ ProverAsm.Statement.tableRegions balanceRodata ++
       [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++ sc.regions T) m ∧
     ProverAsm.Statement.RodataSafe σ pool wp T m.dmem (ProverAsm.Statement.tableRegions balanceRodata ++ busShared) ∧
-    ∀ p, a.inputs p → ¬ InRegions rs p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
-      ¬ scratch m S p ∧ (m.dmem.get? p).isSome
+    ∀ p, a.inputs p → ¬ InRegions (balanceArgs m ++ rs) p ∧ ¬ σ.own p ∧ ¬ InRegions (sc.regions T) p ∧
+      ¬ PoolMem pool wp T m.dmem p ∧ ¬ scratchRet m S p ∧ (m.dmem.get? p).isSome
 
 /-- `prove_balance`'s return: the transcript ran the model's `proveBalance` on the layout's blocks with the
 specification's leaves, to the `BusProof` the result holds (its moves are `busFast`'s,

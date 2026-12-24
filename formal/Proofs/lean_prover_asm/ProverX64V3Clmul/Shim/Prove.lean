@@ -263,8 +263,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
   have hpre : CpuProvePre PR c.rt c.S σ x r.program r.bl x.rho s1.data := by
     refine ⟨rtpre_of he hn1 hk1 hrsp1, hdf1, ?_, hlive, ?_, ?_, fun j hj ↦ ?_, ?_, ?_⟩
     · rw [hrsi]
-      refine ⟨r.pbytes, hr.pbytes, fun i hi ↦ ?_, PR.progOf_frame hr.prog fun b hb i hi ↦
-        (ht1.2 b (by simp [hb])).2.2 i hi⟩
+      refine hr.programAt (fun i hi ↦ ?_) fun b hb i hi ↦ (ht1.2 b (by simp [hb])).2.2 i hi
       rw [addr_add, hkeep _ (by omega) (by rw [hr.pbytes] at hi; omega), ← addr_add]
       exact prog_at' hA0 hA hr hp.gw (fun w hw ↦ by simp [callProve, mk, hw]) i hi
     · rw [hrdx, hp.gw.wptr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr.wptrLt]

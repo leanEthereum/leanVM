@@ -9,9 +9,9 @@ public import ProverAsm.Model.End.WitnessFits
 The end theorems' hypotheses on the specification's replay of the execution `Exec.execute`
 returns, which `Proofs/prover_end` discharges from `lean_vm`: `ReplayKeccaks` (its `KECCAK` steps
 are the statement's loop's) and `ReplayFacts` (its boundary, steps and rows). They read the
-specification alone: a module importing them and `lean_vm` must load neither Kraken, whose
-root-level `Operation` clashes with Clean's, nor the executor's model, whose lemmas on `Exec.Mem`
-clash with `lean_vm`'s.
+specification alone: a module importing them and `lean_vm` must not load the executor's model,
+whose lemmas on `Exec.Mem` clash with `lean_vm`'s. Kraken imports beside `lean_vm`: its `Operation`
+is `Kraken.X64.Operation` (`ProverEnd.KrakenBeside`).
 -/
 
 namespace ProverAsm.Model.End

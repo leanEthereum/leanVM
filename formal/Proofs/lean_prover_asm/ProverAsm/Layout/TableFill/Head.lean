@@ -3,7 +3,7 @@ module
 public import ProverAsm.Layout.TableFill.Facts
 public import ProverAsm.Runtime.DispatchRt
 public import ProverX64V3Clmul.Runtime.DispKit.Pub
-public import ProverAsm.Layout.TableFill.DispRt
+public import ProverX64V3Clmul.Runtime.DispKit.Join
 
 /-!
 # `Table::fill`: the dispatch kit's context at the head
@@ -179,18 +179,13 @@ theorem keep_reg {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {r : BitVe
 omit he in
 /-- A byte the dispatch reads is one the pool reads. -/
 theorem dr_reads {q : BitVec 64} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) :
-    PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem q := by
-  rcases h with h | h | h | h | h
-  · exact .inl h
-  · exact .inr (.inl h)
-  · exact .inr (.inr (.inl h))
-  · exact .inr (.inr (.inr (.inl h)))
-  · exact .inr (.inr (.inr (.inr (.inl h))))
+    PoolReads c.pool c.wp c.T c.cell c.sc.tbs c.sc.off c.m0.dmem q :=
+  .inl h
 
 /-- A byte the dispatch reads is data memory at the entry. -/
 theorem dr_mapped {q : BitVec 64} (h : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q) :
     (c.m0.dmem.get? q).isSome :=
-  poolReady_reads_mapped he.ready (dr_reads h)
+  ProverAsm.Runtime.PoolReady.reads_mapped he.ready (dr_reads h)
 
 /-- A byte the dispatch reads is kept at the head. -/
 theorem keep_dr {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {q : BitVec 64}
@@ -213,7 +208,7 @@ theorem keep_cell {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {i : Nat}
   have hsc : InRegions (c.sc.regions c.T) q := ⟨_, cell_mem hi, h⟩
   exact hd.2.1 q (fun hs ↦ (sc_off he hsc).1 (Nat.lt_of_lt_of_le hs (Nat.le_add_right _ _)))
     (fun hf ↦ (sc_off he hsc).2 (filled_ws hf)) ((he.ready.2.2.2.1 i hi).2.2.2 q h).1
-    (poolReady_reads_mapped he.ready (.inr (.inr (.inr (.inr (.inr ⟨i, hi, h⟩))))))
+    (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inr ⟨i, hi, h⟩))
 
 /-- `IN_TASK`'s byte is kept at the head. -/
 theorem keep_it {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) {q : BitVec 64} (h : InRange c.it 1 q) :
@@ -227,12 +222,8 @@ theorem ready_head {σc : RtState} {d : DataMem} (hd : HeadMem c σc d) :
     PoolReady σc c.T c.pool c.wp c.cell c.sc d := by
   refine PoolReady.of_agree he.ready hd.1 (fun q hq _ ↦ ?_) (fun b h ↦ hd.2.2.2.1 ▸ h)
     (fun b h ↦ hd.2.2.2.1 ▸ h) hd.2.2.2.2
-  rcases hq with h | h | h | h | h | ⟨i, hi, h⟩
-  · exact keep_dr he hd (.inl h)
-  · exact keep_dr he hd (.inr (.inl h))
-  · exact keep_dr he hd (.inr (.inr (.inl h)))
-  · exact keep_dr he hd (.inr (.inr (.inr (.inl h))))
-  · exact keep_dr he hd (.inr (.inr (.inr (.inr h))))
+  rcases hq with h | ⟨i, hi, h⟩
+  · exact keep_dr he hd h
   · exact keep_cell he hd hi h
 
 omit he in
@@ -302,17 +293,17 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
   · refine ⟨hpr.1, he.inTask.of_agree fun i hi ↦ keep_it he hd (inRange_add _ hi),
       hw0.of_agree fun i hi ↦ keep_dr he hd (.inr (.inr (.inr (.inl (inRange_add _ hi))))), hlt,
       he.shared.2.1, he.shared.2.2.1, he.panic.1.1, fun h ↦ ?_, fun h ↦ ?_,
-      ownc _ (ws_own he (itR (inRange_self _))).1 (by
+      ownc _ (ws_own he (itR (ProverX64V3Clmul.DispKit.inRange_self _))).1 (by
         have := he.wsMapped _ it_ws_mem 0 Nat.one_pos
         rwa [show (c.it, 1).1 + 0#64 = c.it from BitVec.add_zero _] at this),
-      (ws_own he (itR (inRange_self _))).2⟩
+      (ws_own he (itR (ProverX64V3Clmul.DispKit.inRange_self _))).2⟩
     · have hd' : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem c.it := by
         rcases h with h | h | h
         · exact .inr (.inl h)
         · exact .inr (.inr (.inl h))
         · exact .inr (.inr (.inr (.inr h)))
-      exact (hdr hd').2.2.2.2 (itR (inRange_self _))
-    · exact (hdr (.inr (.inr (.inr (.inl h))))).2.2.2.2 (itR (inRange_self _))
+      exact (hdr hd').2.2.2.2 (itR (ProverX64V3Clmul.DispKit.inRange_self _))
+    · exact (hdr (.inr (.inr (.inr (.inl h))))).2.2.2.2 (itR (ProverX64V3Clmul.DispKit.inRange_self _))
   · intro _
     have := hpr.2.1
     rw [htb] at this
@@ -324,23 +315,13 @@ theorem headInv_of {O : Offs} {K : DispSite} (hO : FrameNums O c) (hK : K.fsz = 
       exact he.wsMapped _ it_ws_mem j hj
     · exact ⟨ownc q (line_facts he hi h).1 (line_facts he hi h).2.2.1, (line_facts he hi h).2.1⟩
   · rcases hsh q hs with h | h | ⟨i, hi, h⟩
-    · exact hd.1 _ (ProverAsm.Layout.TableFill.poolReady_reads_mapped he.ready (by
-        rcases h with h | h | h | h | h
-        · exact .inl h
-        · exact .inr (.inl h)
-        · exact .inr (.inr (.inl h))
-        · exact .inr (.inr (.inr (.inl h)))
-        · exact .inr (.inr (.inr (.inr (.inl h))))))
+    · exact hd.1 _ (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl h))
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
       exact hd.1 _ (he.wsMapped _ it_ws_mem j hj)
     · exact hd.1 _ (line_facts he hi h).2.2.1
   · have hsc : InRegions (c.sc.regions c.T) q := ⟨_, line_mem hi, hq⟩
     rcases hf with ⟨-, h⟩ | h | h
-    · have hm := (ProverX64V3Clmul.Runtime.poolMem_congr harr q).mp h
-      have hpos : 0 < (c.sc.lines i).2 := by
-        have : 0 < (lineBlock (c.sc.lines i)).2 := Nat.lt_of_le_of_lt (Nat.zero_le _) hq
-        exact Nat.pos_of_mul_pos_left this
-      exact he.ready.2.2.2.2 q hm _ ((he.ready.2.2.2.1 i hi).2.1 hpos) hq
+    · exact (hdr (.inl ((ProverX64V3Clmul.Runtime.poolMem_congr harr q).mp h))).2.2.2.1 hsc
     · exact (sc_off he hsc).2 (itR h)
     · rcases h with (h | h | h) | h | h
       · exact (hdr (.inr (.inl h))).2.2.2.1 hsc

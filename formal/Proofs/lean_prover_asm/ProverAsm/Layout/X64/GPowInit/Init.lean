@@ -325,13 +325,14 @@ theorem closure_pre (h : GPowInitPre rt (initStack Sc) σ m0) (a : AtCall m0 m) 
   · obtain ⟨hto, -⟩ := tab_off h ht hi
     rw [Sym.inRange_iff (by omega), hc32] at hin; omega
 
-/-- **The closure's return**, as `Once::call` needs it: it writes neither `Once::call`'s stack nor the word. -/
+/-- **The closure's return**, as `Once::call` needs it: it writes neither `Once::call`'s stack nor the word, and it
+leaves the hole alone (`GClosurePost`). -/
 theorem closure_ret (h : GPowInitPre rt (initStack Sc) σ m0) (a : AtCall m0 m) {m1 m2 : MachineData}
     (hcb : OnceCallback rt (Sc + gFrame) σ m m1)
     (hpost : GClosurePost rt Sc σ (off (stackBelow m0 48) 32) (addrOf gPowTablesLabel) m1 m2) :
     OnceReturn m m1 m2 := by
   obtain ⟨⟨j, hj, hrsp1⟩, -, -, -, hk1, -, -⟩ := hcb
-  obtain ⟨hdf2, σ', p1, cap1, p2, cap2, hrp, -⟩ := hpost
+  obtain ⟨hdf2, σ', p1, cap1, p2, cap2, hrp, -, -, -, -, -, -, -, -, hhk⟩ := hpost
   obtain ⟨hT, htop, hTnw, hToff, -⟩ := nums h
   have hB := base_toNat h
   have hof : onceFrame = 112 := rfl
@@ -345,7 +346,7 @@ theorem closure_ret (h : GPowInitPre rt (initStack Sc) σ m0) (a : AtCall m0 m) 
   have hsc : ∀ q, scratch m1 (Sc + gFrame) q →
       (rspOf m1).toNat - (Sc + gFrame) ≤ q.toNat ∧ q.toNat < (rspOf m1).toNat := fun q hq ↦ by
     rw [scratch_iff (by rw [hr1, hgf]; omega)] at hq; exact hq
-  refine ⟨hrp.1, hdf2, fun q hq0 ↦ ?_⟩
+  refine ⟨hrp.1, hdf2, fun q hq0 ↦ ?_, hhk⟩
   have hq : ((rspOf m0).toNat - 48 - j ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 48) ∨
       InRange (addrOf gPowTablesLabel + 48#64) 4 q := by
     rcases hq0 with hq | hq
@@ -380,7 +381,7 @@ section Back
 variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ : RtState} {m0 m : MachineData}
 
 /-- **From `Once::call`'s return**, the closure run and the word `0`: `b3` releases the locals and returns, `TABLES`
-built in the closure's two fresh blocks. -/
+built in the closure's two fresh blocks, the hole left alone since the entry (`hhk`). -/
 theorem back_step (hp : Placed code k) (hdk : DfKept) (h : GPowInitPre rt (initStack Sc) σ m0)
     (a : AtCall m0 m) {st3 : MachineState} (hpc3 : st3.pc = Host.addrOf (k + b3Offset))
     (hrsp3 : rspOf st3.data = rspOf m + 8#64) (hsv23 : Saved m st3.data) (hdf3 : st3.data.df = false)
@@ -388,11 +389,12 @@ theorem back_step (hp : Placed code k) (hdk : DfKept) (h : GPowInitPre rt (initS
     (hpost : GClosurePost rt Sc σ (off (stackBelow m0 48) 32) (addrOf gPowTablesLabel) m1 m2)
     (hk23 : Kept m2.dmem st3.data.dmem) (hw0 : WordAt st3.data.dmem (reg m .rdi) 4 0)
     (hs23 : SameOutside m2.dmem st3.data.dmem
-      (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (Sc + gFrame + onceFrame) p)) :
+      (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (Sc + gFrame + onceFrame) p))
+    (hhk : HoleKept m0 st3.data) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       GPowInitPost rt (initStack Sc) σ m0 st.data) ∨ AtStop st) st3 := by
   obtain ⟨⟨j, hj, hrsp1⟩, -, -, -, hk1, hs1, hrt1⟩ := hcb
-  obtain ⟨-, σ2, p1, cap1, p2, cap2, hrp, hng, hlive, hn1, hn2, hh1, hh2, hv1, hv2⟩ := hpost
+  obtain ⟨-, σ2, p1, cap1, p2, cap2, hrp, hng, hlive, hn1, hn2, hh1, hh2, hv1, hv2, -⟩ := hpost
   rw [a.rdi] at hw0 hs23 hs1
   obtain ⟨hT, htop, hTnw, hToff, -⟩ := nums h
   have hB := base_toNat h
@@ -523,7 +525,8 @@ theorem back_step (hp : Placed code k) (hdk : DfKept) (h : GPowInitPre rt (initS
   refine ⟨?_, ?_, σ2, by rw [hdf4, hdf3], Closure.rtPost_of (fun r hr ↦ (hsv34.1 r hr).trans ((hsv23.1 r hr).trans
       (a.saved.1 r hr))) f4 fun _ h ↦ h, fun b hb ↦ by rw [hlive]; exact .tail _ (.tail _ hb),
     ⟨fun b hb hn ↦ ?_, fun _ b hb ↦ ?_⟩, ⟨fun i hi ↦ ?_, fun i hi ↦ by rw [hd4]; exact hk03 _ (h.2.2.2.1.2.1 i hi),
-      h.2.2.2.1.2.2.1, h.2.2.2.1.2.2.2.1, .inr ⟨by rw [hd4]; exact hw0, fun k hk ↦ ?_⟩⟩, by rw [hd4]; exact hw0⟩
+      h.2.2.2.1.2.2.1, h.2.2.2.1.2.2.2.1, .inr ⟨by rw [hd4]; exact hw0, fun k hk ↦ ?_⟩⟩, by rw [hd4]; exact hw0,
+    fun q hq h0 ↦ by rw [hd4]; exact hhk q hq h0⟩
   · -- the return address
     rw [hpc4]
     refine load_ret (F := 48) (rest := []) (StackOk.mono h.1.1 (by rw [hS]; omega)) fun i hi ↦ ?_
@@ -665,7 +668,7 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
     refine ⟨?_, ?_, σ, by rw [hdf2, hdf1]; exact h.2.1,
       RtPost.of_frame hsv.1 ((Frame.refl (W := fun _ ↦ False) h.1).congr hd2) (fun _ h ↦ h.elim),
       fun _ h ↦ h, ⟨fun b hb hn ↦ absurd hb hn, fun hne ↦ absurd hw.2 hne⟩, by rw [hd2]; exact h.2.2.2.1,
-      by rw [hd2]; exact hw⟩
+      by rw [hd2]; exact hw, fun q _ h0 ↦ by rw [hd2]; exact h0⟩
     · rw [hpc2]
       exact load_ret (F := 48) (rest := [(addrOf gPowTablesLabel, 56)])
         (StackOk.mono h.1.1 (by rw [hS]; omega)) fun _ _ ↦ rfl
@@ -723,10 +726,10 @@ theorem gpow_init_spec (hp : Placed code k) (hdk : DfKept) (honce : OnceCallSpec
       (fun m ↦ m = st2.data)
       (fun _ m1 m2 ↦ GClosurePost rt Sc σ (off (stackBelow m0 48) 32) (addrOf gPowTablesLabel) m1 m2) hcb
       st2.data ⟨rfl, hpreO, a.df, h16, .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩) fun st3 h3 ↦ ?_)
-    rcases h3 with ⟨hpc3, hrsp3, hsv23, hdf3, hpost3, -⟩ | hstop
+    rcases h3 with ⟨hpc3, hrsp3, hsv23, hdf3, hpost3, -, hhk3⟩ | hstop
     · obtain ⟨m1, m2, hcb1, -, hpost, hk23, hw0, hs23⟩ := hpost3 hw3
       exact back_step hp hdk h a (by rw [hpc3, hpc2.2, Nat.add_assoc, b2_next]) hrsp3 hsv23 hdf3 hcb1 hpost hk23
-        hw0 hs23
+        hw0 hs23 ((FromIter.hole_walk hm2 hwf.toWFRo rfl).trans hhk3)
     · exact .done _ (.inr hstop)
 
 end Entry

@@ -49,13 +49,13 @@ def σNext : List (Nat × Sym) :=
       (j, .bin .add .W64 (.bin .mul .W64 nnS (.lit 8)) (.var j))
 
 theorem e302_367n : edgeOkF 18 σLn c302 (c367 false) 14 w302.S1 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e302_492n : edgeOkF 18 σLn c302 (c492 false) 14 w302.S2 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e302_492s : edgeOkF 18 σLs c302 (c492 true) 14 w302.S11 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e302_367s : edgeOkF 18 σLs c302 (c367 true) 14 w302.S12 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem c302_367n : (c302.dirty ++ [(4, 0, 1384)]).all (covered σLn [] c302 (c367 false)) = true := by
   decide
 theorem c302_492n : (c302.dirty ++ [(4, 0, 1384)]).all (covered σLn [] c302 (c492 false)) = true := by
@@ -66,13 +66,13 @@ theorem c302_367s : (c302.dirty ++ [(4, 0, 1384)]).all (covered σLs [] c302 (c3
   decide
 
 theorem e287n_2940 : edgeOkF 18 [] (c287 false) c2940 14 w287n.S0 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e287n_302 : edgeOkF 18 σNext (c287 false) c302 14 w287n.S0 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e287s_2940 : edgeOkF 18 [] (c287 true) c2940 14 w287s.S0 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem e287s_302 : edgeOkF 18 σNext (c287 true) c302 14 w287s.S0 [(4, 0, 1384)] = true := by
-  heavy_decide
+  decide +kernel
 theorem c287n_2940 : ((c287 false).dirty ++ [(4, 0, 1384)]).all (covered [] [] (c287 false) c2940) =
     true := by decide
 theorem c287n_302 : ((c287 false).dirty ++ [(4, 0, 1384)]).all (covered σNext [] (c287 false) c302) =

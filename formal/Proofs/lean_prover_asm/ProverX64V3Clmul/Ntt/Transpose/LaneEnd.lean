@@ -67,7 +67,7 @@ theorem next_lane (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDat
     exact hok.1.1.2
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hwi
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hcw : ∀ a, InRange (g 54) (8 * x.c.chunk) a → InRange (lineBlock l).1 (lineBlock l).2 a :=
     fun a h ↦ by rw [e54] at h; exact InRange.mono h (by unfold lineBlock lineBytes; dsimp only; omega)
@@ -86,7 +86,7 @@ theorem next_lane (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDat
   have e54' : g' 54 = l.1 := e54
   have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
   have hb14 : (c192.regions g')[14]? = some (g' 55, 8) := rfl
-  refine ⟨g', lane_edge hA hm hpc hok hcov rfl (fun a h ↦ (hR.linesOut hx.tlsT (hcw a (hW a h))).elim
+  refine ⟨g', lane_edge hA hm hpc hok hcov rfl (fun a h ↦ (hR.linesOut hx.scr (hcw a (hW a h))).elim
       .inl .inr) ?_ ?_ (fun q hq ↦ by simp [c192, base] at hq) ?_, e47n⟩
   · refine fresh_lane hx (B := c192) (g := g') rfl hHG hVG (g17_eq hA : g 17 = x.fb) (hA.fixed.regs .rdi : g 5 = _)
       e18 e19 hk' hIn' (le_refl _) (fun r h ↦ h) (fun r hr b n hb ↦ ?_) (fun r r2 b b2 hne' hr hr2 hb hb2 _ _ ↦ ?_)
@@ -141,12 +141,12 @@ theorem end_lane (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
     exact hok.1.1.2
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hwi
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hcw : ∀ a, InRange (g 54) (8 * x.c.chunk) a → InRange (lineBlock l).1 (lineBlock l).2 a :=
     fun a h ↦ by rw [e54] at h; exact InRange.mono h (by unfold lineBlock lineBytes; dsimp only; omega)
   obtain ⟨hTS', hIn'⟩ := lane_mem hx hTS hIn hk hs (fun a h ↦ hcw a (hW a h)) hm.df
-  exact ⟨gOf [] env, lane_edge hA hm hpc hok hcov rfl (fun a h ↦ (hR.linesOut hx.tlsT (hcw a (hW a h))).elim
+  exact ⟨gOf [] env, lane_edge hA hm hpc hok hcov rfl (fun a h ↦ (hR.linesOut hx.scr (hcw a (hW a h))).elim
       .inl .inr) (fresh2_none (by decide))
     (fun q hq ↦ aliasesV_eval (c := c306) hx rfl hHG hVG hTS'.2.2.2.2.2.1 q
       (by rw [show c306.aliases = aliasesV from rfl] at hq; exact hq))

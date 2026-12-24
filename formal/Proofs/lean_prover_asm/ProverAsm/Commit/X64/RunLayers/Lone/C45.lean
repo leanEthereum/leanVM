@@ -30,12 +30,12 @@ sym_walk w45 := run code (jumpTable code) cuts c45.i c45.S
 /-- The block, as `c45`'s leaves compute it from its first word (ghost `34`). -/
 def blk45S : Sym := .bin .add .W64 (.load 1 40 8) (.bin .mul .W64 (.var 34) (.lit 8))
 
-theorem e45_109 : edgeOkF 18 (σMul blk45S) c45 c109 13 w45.S5 [(4, 0, 296)] = true := by heavy_decide
-theorem e45_239 : edgeOkF 18 (σAdd blk45S) c45 c239 13 w45.S4 [(4, 0, 296)] = true := by heavy_decide
+theorem e45_109 : edgeOkF 18 (σMul blk45S) c45 c109 13 w45.S5 [(4, 0, 296)] = true := by decide +kernel
+theorem e45_239 : edgeOkF 18 (σAdd blk45S) c45 c239 13 w45.S4 [(4, 0, 296)] = true := by decide +kernel
 theorem c45_109 : (c45.dirty ++ [(4, 0, 296)]).all (covered (σMul blk45S) [] c45 c109) = true := by decide
 theorem c45_239 : (c45.dirty ++ [(4, 0, 296)]).all (covered (σAdd blk45S) [] c45 c239) = true := by decide
-theorem x45_2 : exitOk 48 c45.toCut w45.S2 (.var 16) [(4, 0, 296)] = true := by heavy_decide
-theorem x45_3 : exitOk 48 c45.toCut w45.S3 (.var 16) [(4, 0, 296)] = true := by heavy_decide
+theorem x45_2 : exitOk 48 c45.toCut w45.S2 (.var 16) [(4, 0, 296)] = true := by decide +kernel
+theorem x45_3 : exitOk 48 c45.toCut w45.S3 (.var 16) [(4, 0, 296)] = true := by decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}

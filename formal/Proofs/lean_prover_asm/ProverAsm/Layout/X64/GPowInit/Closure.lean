@@ -65,7 +65,8 @@ def VecAt (d : DataMem) (a buf : BitVec 64) (cap : Nat) (xs : List K) : Prop :=
 
 /-- The closure's return: the direction flag clear; the runtime from `σ` to `σ'`, given nothing, memory changed
 only in its memory, the scratch stack, `c`'s word and `T`'s 48 bytes; two blocks handed out during the call, newly
-live, their `Vec`s at `T` and `T + 24`: the powers `g^i` and `(g^(2^16))^i`, `i < 2^16`. -/
+live, their `Vec`s at `T` and `T + 24`: the powers `g^i` and `(g^(2^16))^i`, `i < 2^16`; the hole left alone
+(`HoleKept`, which `Once::call`'s `OnceReturn` needs). -/
 def GClosurePost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T : BitVec 64) (m m' : MachineData) :
     Prop :=
   m'.df = false ∧ ∃ σ' p1 cap1 p2 cap2,
@@ -74,7 +75,7 @@ def GClosurePost [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c T :
     Handed (Sc + gFrame) σ σ' (fun _ ↦ False) m m' p1 (8 * cap1) ∧
     Handed (Sc + gFrame) σ σ' (fun _ ↦ False) m m' p2 (8 * cap2) ∧
     VecAt m'.dmem T p1 cap1 (powersFrom 1 g (2 ^ 16)) ∧
-    VecAt m'.dmem (off T 24) p2 cap2 (powersFrom 1 (g ^ 2 ^ 16) (2 ^ 16))
+    VecAt m'.dmem (off T 24) p2 cap2 (powersFrom 1 (g ^ 2 ^ 16) (2 ^ 16)) ∧ HoleKept m m'
 
 /-- **The closure's contract.** -/
 def GClosureSpec [Host] (rt : Runtime) (Sc : Nat) : Prop :=
@@ -575,7 +576,7 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
   rcases h3 with ⟨hpc3, hrsp3, hpost1⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
-  obtain ⟨σ1, p1, cap1, hdf3, hrp1, hng1, hlive1, hle1, hc1, hp1, hl1, hfr1, hks1⟩ := hpost1
+  obtain ⟨σ1, p1, cap1, hdf3, hrp1, hng1, hlive1, hle1, hc1, hp1, hl1, hfr1, hks1, hhk1⟩ := hpost1
   simp only [erdi2] at hrp1 hc1 hp1 hl1
   -- the closure's writes up to the second call: its stack and `c`
   let V0 : BitVec 64 → Prop := fun q ↦ scratch m S q ∨ InRange c 8 q
@@ -739,7 +740,7 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
   rcases h5 with ⟨hpc5, hrsp5, hpost2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
-  obtain ⟨σ2, p2, cap2, hdf5, hrp2, hng2, hlive2, hle2, hc2, hp2, hl2, hfr2, hks2⟩ := hpost2
+  obtain ⟨σ2, p2, cap2, hdf5, hrp2, hng2, hlive2, hle2, hc2, hp2, hl2, hfr2, hks2, hhk2⟩ := hpost2
   simp only [erdi4] at hrp2 hc2 hp2 hl2
   have f5 : Frame rt σ σ2 V0 (fun _ ↦ False) m st5.data := frame_callStep f4 hrp2 hng2 (hcallW _ 96 ersp4 (by omega))
   -- bytes of the frame and of `T`: the closure's
@@ -880,7 +881,10 @@ theorem closure_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {Sc : Na
   have hc2N : cap2 < 2 ^ 64 := hc2.1
   refine ⟨?_, ?_, by rw [hdf6, hdf5], σ2, p1, cap1, p2, cap2, rtPost_of ?_ ffin ?_,
     fun q h ↦ (ffin.2.2.2.2.1 q h).imp_right fun h ↦ h.elim id False.elim, by rw [hlive2, hlive1], hfr1.2.2,
-    fun h ↦ hfr2.2.2 (by rw [hlive1]; exact List.mem_cons_of_mem _ h), ?_, ?_, ?_, ?_⟩
+    fun h ↦ hfr2.2.2 (by rw [hlive1]; exact List.mem_cons_of_mem _ h), ?_, ?_, ?_, ?_,
+    -- the hole: the walks write their regions, `spec_from_iter` keeps it
+    ((((FromIter.hole_walk hm2 hwf.toWFRo rfl).trans hhk1).trans (FromIter.hole_walk hm4 hwf3.toWFRo rfl)).trans
+      hhk2).trans (FromIter.hole_walk hm6 hwf5.toWFRo rfl)⟩
   · -- the return address
     rw [hpc6]
     refine load_ret (F := 128) (rest := [(T, 48)]) (StackOk.mono hst (by omega)) fun j hj ↦ ?_

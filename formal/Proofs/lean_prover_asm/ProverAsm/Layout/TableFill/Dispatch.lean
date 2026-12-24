@@ -13,8 +13,9 @@ proves for any site that gives its numbers (`DispSite`) and its walks' checks (`
 inline path that calls the trampoline).
 
 `FillDispatchSpec code K`: the fill's code fits the kit at the site `K`. Then `fill_dispatch`: the kit's
-`disp_specK` takes the machine from the head (`AtHeadK`) to a stop entry or the dispatch's end (`AtDoneK`), under
-`drain`'s and the trampoline's contracts. A separate proof gives each fill's `DispCode` and `InlCode` (its walks from
+`disp_specKIn` takes the machine from the head (`AtHeadK`) to the dispatch's end (`AtDoneK`) or a stop of `drain`'s or
+the trampoline's (`Stp`, their contracts' stops), under those contracts: the dispatch's own panic calls are dead. A
+separate proof gives each fill's `DispCode` and `InlCode` (its walks from
 the site's directives).
 -/
 
@@ -28,12 +29,12 @@ open NativeRustcX64 ProverX64V3Clmul.DispKit
 def FillDispatchSpec [Kraken.Labels] (code : List Directive) (K : DispSite) : Prop :=
   Nonempty (Σ' D : DispCode code K, InlCode code K D.rs)
 
-/-- **A fill's dispatch**, from the kit (`disp_specK`). -/
+/-- **A fill's dispatch**, from the kit (`disp_specKIn`): it stops only where its calls' contracts do (`Stp`). -/
 theorem fill_dispatch [Host] {code : List Directive} {K : DispSite} (h : FillDispatchSpec code K) :
-    ∃ (D : DispCode code K) (I : InlCode code K D.rs), ∀ k c n Sd Si Sw Bf Val PreD PreI,
-      DispSpecK D I k c n Sd Si Sw Bf Val PreD PreI :=
+    ∃ (D : DispCode code K) (I : InlCode code K D.rs), ∀ Stp k c n Sd Si Sw Bf Val PreD PreI,
+      DispSpecKIn Stp D I k c n Sd Si Sw Bf Val PreD PreI :=
   let ⟨⟨D, I⟩⟩ := h
-  ⟨D, I, fun k c n Sd Si Sw Bf Val PreD PreI => disp_specK D I k c n Sd Si Sw Bf Val PreD PreI⟩
+  ⟨D, I, fun Stp k c n Sd Si Sw Bf Val PreD PreI => disp_specKIn Stp D I k c n Sd Si Sw Bf Val PreD PreI⟩
 
 end
 
