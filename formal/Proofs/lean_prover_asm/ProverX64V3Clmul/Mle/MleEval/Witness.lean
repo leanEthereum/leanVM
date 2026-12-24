@@ -80,8 +80,8 @@ theorem flatMap_take_K : ∀ (xs : List K) (n : Nat),
       List.take_of_length_le (l := x.toBytes) (by rw [hl]; omega), hl, show 8 * (n + 1) - 8 = 8 * n by omega]
 
 theorem livePos_σ : LivePos σ := fun b hb ↦ by
-  obtain rfl : b = (0x61000, 8) := by simpa [σ] using hb
-  decide +kernel
+  simp only [σ, List.mem_cons, List.not_mem_nil, or_false] at hb
+  rcases hb with rfl | rfl | rfl <;> decide +kernel
 
 theorem mleRegions_w : mleRegions sW tbl.length [(0 : E), 0, 0].length =
     [(0x64000, 24), (0x12000, 64), (0x53000, 72)] := by
@@ -95,9 +95,14 @@ theorem stackOk_w : StackOk sW SW := by
 
 theorem rtPre_w : RtPre rt SW σ sW :=
   ⟨stackOk_w, trivial,
-    ⟨fun _ _ _ _ h ↦ h, List.pairwise_singleton _ _, fun b hb ↦ by
-      obtain rfl : b = (0x61000, 8) := by simpa [σ] using hb
-      exact ⟨mapped_of (hold 99 (by decide +kernel)) 8 (by decide +kernel), noWrap_of (by decide +kernel), by decide +kernel⟩⟩,
+    ⟨fun _ _ _ _ h ↦ h, by unfold LiveDisjoint Apart; decide +kernel, fun b hb ↦ by
+      simp only [σ, List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl | rfl
+      · exact ⟨mapped_of (hold 99 (by decide +kernel)) 8 (by decide +kernel), noWrap_of (by decide +kernel), by decide +kernel⟩
+      · exact ⟨mapped_of (hold 5 (by decide +kernel)) 640 (by decide +kernel), noWrap_of (by decide +kernel),
+          by decide +kernel⟩
+      · exact ⟨mapped_of (hold 6 (by decide +kernel)) 24 (by decide +kernel), noWrap_of (by decide +kernel),
+          by decide +kernel⟩⟩,
     fun _ _ h ↦ h, gotSlots_dm, by unfold GotOffStack scratchRet InRange; decide +kernel⟩
 
 theorem ksAt_w : KsAt dm 0x12000 tbl := by
