@@ -209,7 +209,7 @@ theorem regV_off (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV) {g : Nat → B
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
     · by_cases hj0 : j = 0
-      · subst hj0; exact (hts.2.2.2 _ hin).2 h
+      · subst hj0; exact (hts.2.2.2 _ hin).2.2 h
       · exact hts.2.2.1 j hj (Ne.symm hj0) _ (.inl hin) (.inr h)
   · obtain ⟨rfl, rfl⟩ := hb
     rw [e24]
