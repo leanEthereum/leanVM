@@ -33,10 +33,9 @@ paths, taken for a size below the alignment, and the dangling pointer of size `0
 here: the precondition asks the size to be at least the alignment (`FgPreAl`). The block is
 aligned as `malloc`'s (`MallocAligned`), so to `align` (`FgSpecAl`).
 
-`FgSpec` is the contract for the callers that ask at least `8` bytes, aligned to `8`, and a size
-of at most `2^63 - 8`: an alignment below `8` comes there with a size that is a multiple of `8`
-(`AlignOk`; `grow_one` doubles a capacity of elements whose size is a multiple of 4). It follows
-from `FgSpecAl` (`fgSpec_of_al`).
+`FgSpec` is the contract for the callers that ask at least `8` bytes, for an alignment from `1` to
+`8`: `FgSpecAl` for a new block of at least `8` bytes (`fgSpec_of_al`). A new block of `n` bytes
+then has `n + align ≤ 2^63`.
 
 The cuts: the entry (the frame of 80 bytes, `out`, the GOT slots of `malloc` and `realloc`), `mal`
 before the call of `malloc`, `postR` and `postM` after the calls. Its contract `FgSpec sym` is the
@@ -253,19 +252,14 @@ def old (size : Nat) (m : MachineData) : List Region := (hdr m).block size
 /-- The new block's byte count, `size · new_cap`. -/
 def nbOf (size : Nat) (m : MachineData) : Nat := size * (reg m .rcx).toNat
 
-/-- An alignment `align` for a new block of `n` bytes that `finish_grow`'s proof serves: positive,
-at most `8`, and `8` itself or the size a multiple of `8` (then a size of at most `2^63 - align`
-bytes is one of at most `2^63 - 8`). -/
-def AlignOk (align n : Nat) : Prop := 0 < align ∧ align ≤ 8 ∧ (align = 8 ∨ 8 ∣ n)
-
 /-- `finish_grow`'s precondition, for elements of `size` bytes, the runtime at `σ` and `S` bytes of
-stack: DF clear; an alignment (R8) that `AlignOk` admits, the size (R9), a new block of at least
+stack: DF clear; an alignment (R8) positive and at most `8`, the size (R9), a new block of at least
 `8` bytes; the old block live; `out`'s 24 bytes data memory, not wrapping, apart from the stack,
 not the runtime's and apart from its GOT slots; the old block apart from the stack and `out`. The
 GOT slots of `malloc` and `realloc` are `RtPre`'s (`GotSlots`, `GotOffStack`). -/
 def FgPre [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let out := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ AlignOk (reg m .r8).toNat (nbOf size m) ∧
+  m.df = false ∧ RtPre rt S σ m ∧ (0 < (reg m .r8).toNat ∧ (reg m .r8).toNat ≤ 8) ∧
     (reg m .r9).toNat = size ∧
     8 ≤ nbOf size m ∧ BlocksLive σ m.dmem (old size m) ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
     Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧
@@ -294,9 +288,9 @@ def FgPostAl [Kraken.Labels] (al : Nat) (rt : Runtime) (S size : Nat) (σ : RtSt
         σ'.live = (q, n) :: (old size m).foldl List.erase σ.live ∧ HoleKept m m'))
 
 /-- **`finish_grow`'s contract**, at the copy `sym`, for every runtime state: `FgPostAl` for the
-alignment `8`. -/
+alignment in R8 at the entry. -/
 def FgSpec [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! sym) (FgPre rt S size σ) (FgPostAl 8 rt S size σ)
+  ∀ σ, Spec (Kraken.label! sym) (FgPre rt S size σ) fun m ↦ FgPostAl (reg m .r8).toNat rt S size σ m
 
 /-- `finish_grow`'s precondition for every alignment its code serves: as `FgPre`, with an
 alignment (R8) positive, at most `8` and at most the new block's size (so `malloc` or `realloc`,
@@ -319,30 +313,15 @@ def FgSpecAl [Host] (sym : Label) (rt : Runtime) (S size : Nat) : Prop :=
 
 end
 
-/-- `FgPre` is `FgPreAl` for an alignment that `AlignOk` admits and at least `8` bytes. -/
+/-- `FgPre` is `FgPreAl` for a new block of at least `8` bytes. -/
 theorem FgPre.al [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState} {m : MachineData}
     (h : FgPre rt S size σ m) : FgPreAl rt S size σ m := by
-  obtain ⟨hdf, hrt, ⟨ha0, ha8, -⟩, h9, h8, hrest⟩ := h
-  exact ⟨hdf, hrt, ⟨ha0, ha8⟩, h9, by omega, hrest⟩
-
-/-- `FgPostAl` for the alignment in R8 is `FgPostAl` for `8` under `FgPre`: an alignment of at most
-`8` leaves a layout of `2^63 - 8` bytes valid, and a size that is a multiple of `8` and at most
-`2^63 - align` is at most `2^63 - 8`. -/
-theorem FgPostAl.eight [Kraken.Labels] {rt : Runtime} {S size : Nat} {σ : RtState}
-    {m m' : MachineData} (hpre : FgPre rt S size σ m)
-    (h : FgPostAl (reg m .r8).toNat rt S size σ m m') : FgPostAl 8 rt S size σ m m' := by
-  obtain ⟨-, -, ⟨ha0, ha8, ha⟩, -⟩ := hpre
-  obtain ⟨hdf, σ', hpost, hown, hcase⟩ := h
-  refine ⟨hdf, σ', hpost, hown, hcase.imp (fun ⟨h1, hl, he, hk⟩ => ⟨h1, hl, fun hb => he (by omega), hk⟩)
-    fun ⟨h0, hb, hrest⟩ => ⟨h0, ?_, hrest⟩⟩
-  rcases ha with ha | ⟨c, hc⟩
-  · omega
-  · omega
+  obtain ⟨hdf, hrt, ha, h9, h8, hrest⟩ := h
+  exact ⟨hdf, hrt, ha, h9, by omega, hrest⟩
 
 /-- **`FgSpec` from `FgSpecAl`.** -/
 theorem fgSpec_of_al [Host] {sym : Label} {rt : Runtime} {S size : Nat}
-    (h : FgSpecAl sym rt S size) : FgSpec sym rt S size := fun σ m hpre =>
-  (h σ m hpre.al).mono fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, FgPostAl.eight hpre h3⟩
+    (h : FgSpecAl sym rt S size) : FgSpec sym rt S size := fun σ m hpre => h σ m hpre.al
 
 /-! ## Arithmetic -/
 
