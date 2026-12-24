@@ -258,7 +258,7 @@ theorem P883.keep (h : P883 c g d) (hag : ∀ bl, MidRun c bl d → AgreeBl bl d
 
 omit [Kraken.Labels] in
 /-- A frame byte by its code offset, as an address. -/
-theorem ofNat_fr (c : Call) (o : Nat) :
+theorem ofNat_fr_keep (c : Call) (o : Nat) :
     BitVec.ofNat 64 (fr c o) = c.base + BitVec.ofNat 64 (o + 16) := toNat_ofNat_eq _
 
 /-! ## The run's blocks across a step -/
@@ -291,7 +291,7 @@ omit [Kraken.Labels] in
 theorem agree_mu {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) {n : Nat}
     (hW : ∀ i < n, ¬W (c.base + BitVec.ofNat 64 (1576 + i))) :
     AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) n := fun i hi ↦ by
-  rw [ofNat_fr, BitVec.add_assoc, ← BitVec.ofNat_add]
+  rw [ofNat_fr_keep, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hs _ (hW i hi)
 
 end
