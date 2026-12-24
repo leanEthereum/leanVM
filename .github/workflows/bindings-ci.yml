@@ -95,7 +95,7 @@ permissions:
 env:
   CHECKERS: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/.lake/build/bin
   # The compiled guest, which every job that builds `aggregation` downloads from the `guest-artifact` job.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/guest.compiled
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
 
 # A new push cancels a pull request's run. Each push to main has a group of its own, so it neither waits for nor

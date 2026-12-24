@@ -14,7 +14,7 @@ use std::sync::LazyLock;
 /// its own size: a `placeholders` line (the digest of the [`placeholder_lines`] it was compiled at), then the program in
 /// `isa`'s line format, source lines included, which a failure report names.
 /// `formal/Proofs/lean_vm/scripts/guest-artifact` writes it, and it is not committed: `build.rs` finds it and
-/// embeds the bytes that have the hash committed in `guests/lean_ethereum.digest`.
+/// embeds the bytes that have the hash committed in `guests/guest.digest`.
 pub(super) const ARTIFACT: &str = include_str!(env!("LEANVM_GUEST_ARTIFACT_PATH"));
 
 /// The aggregation bytecode: the one fixed program every node proves, and whose stacked bytecode every node's

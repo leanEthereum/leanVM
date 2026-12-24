@@ -17,14 +17,14 @@ Run from `formal/Proofs/lean_vm`.
 * `lake exe guest-artifact FILE` elaborates the guest (the program list
   `LeanVM.Guest.Program.program`, `Dsl.Program.assemble`, its constants read from the placeholders
   at `Placeholders.bytecodeLog`), compiles it with `Compiler.compileTraced` and writes `FILE`, the
-  repository's `guests/lean_ethereum.compiled`: a `placeholders` line, the digest of those it was
+  repository's `guests/guest.compiled`: a `placeholders` line, the digest of those it was
   compiled at (`Placeholders.digest`); then the program in the line format of
   `crates/isa/src/text.rs` (`Compiler.render`, each function named as the front end names it,
   `Cli.fnNames`), and the guest's file and line of each instruction
   (`P` and `L` lines, `Compiler.renderLines`, from the line pass `Compiler.Lines.compileLines`).
   `crates/aggregation/src/guest.rs` loads it.
 * `lake exe guest-artifact FILE --digest DIGEST SOURCES` also writes `DIGEST`, the repository's committed
-  `guests/lean_ethereum.digest`: a line `guest`, Keccak-256 of `FILE`'s bytes in hexadecimal, and a line `sources`,
+  `guests/guest.digest`: a line `guest`, Keccak-256 of `FILE`'s bytes in hexadecimal, and a line `sources`,
   `SOURCES`, the hash of what the guest is compiled from (`guest-export --sources`). `crates/aggregation/build.rs`
   embeds no other `FILE`, and compiles the guest again once its sources have another hash.
 * With `--check` it writes nothing and fails when `FILE` (or `DIGEST`) differs.

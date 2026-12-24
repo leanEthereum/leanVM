@@ -1,4 +1,4 @@
-//! What the compiled guest is compiled from, and its hash, which `guests/lean_ethereum.digest` pins beside the guest's.
+//! What the compiled guest is compiled from, and its hash, which `guests/guest.digest` pins beside the guest's.
 //! A module of `build.rs`, which compares the two, and of `guest-export`, whose `--sources` prints it for
 //! `formal/Proofs/lean_vm/scripts/guest-artifact` to write.
 

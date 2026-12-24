@@ -32,7 +32,7 @@ env:
   RUST_BACKTRACE: 1
   ROUNDS: 5
   # The compiled guest of the pull request's tree, from the `guest-artifact` job: `leanvm-bench` builds `aggregation`.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/guest.compiled
 
 jobs:
   # Whether a pull request can affect the bench (`.github/scripts/affected.py`). The job below runs unless the output

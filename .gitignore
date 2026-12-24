@@ -6,7 +6,7 @@ __pycache__/
 /*.pdf
 *.tex.tex
 # The guest the Lean back end compiles, which crates/aggregation/build.rs writes or downloads.
-/guests/lean_ethereum.compiled*
+/guests/guest.compiled*
 
 # formal/
 # Lake builds and dependencies, in every project

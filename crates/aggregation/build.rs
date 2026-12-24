@@ -1,6 +1,6 @@
-//! The guest the prover loads, `guests/lean_ethereum.compiled`, is the Lean back end's compilation of the Lean guest
+//! The guest the prover loads, `guests/guest.compiled`, is the Lean back end's compilation of the Lean guest
 //! (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`) at the fixed point on its own size, and it is not committed.
-//! `guests/lean_ethereum.digest` is: the hash of the compiled guest and that of the sources it is compiled from
+//! `guests/guest.digest` is: the hash of the compiled guest and that of the sources it is compiled from
 //! (`guest_sources.rs`). While the tree's sources have that hash, this script takes the file in `guests/` if it is the
 //! pinned one, else downloads it from the release CI publishes it to (`rust.yml`'s `publish-guest`), else compiles it.
 //! Once they differ, it compiles the guest and writes both hashes, to commit with the edit. Compiling is
@@ -23,7 +23,7 @@ const GUEST_ARTIFACT: &str = "formal/Proofs/lean_vm/scripts/guest-artifact";
 /// What that script downloads the first time, Mathlib's build.
 const LEAN_DEPENDENCIES: &str = "formal/Proofs/lean_vm/.lake/packages/mathlib/.lake/build";
 
-/// Where CI publishes each compiled guest, as `lean_ethereum-<digest>.compiled`.
+/// Where CI publishes each compiled guest, as `guest-<digest>.compiled`.
 const PUBLISHED: &str = "https://github.com/leanEthereum/leanVM/releases/download/guest-artifacts";
 
 /// The variables a build script inherits that would retarget the nested cargo build of `guest-export` (a wrapper such
@@ -43,7 +43,7 @@ const NESTED_CARGO_UNSET: &[&str] = &[
 fn main() {
     let started = SystemTime::now();
     let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../..");
-    let digest = root.join("guests/lean_ethereum.digest");
+    let digest = root.join("guests/guest.digest");
     println!("cargo:rerun-if-env-changed=LEANVM_GUEST_ARTIFACT");
     println!("cargo:rerun-if-changed={}", digest.display());
     // The compiled guest's own file is no input: whatever has the digest's hash holds the same bytes.
@@ -51,7 +51,7 @@ fn main() {
         Some(path) => named_artifact(path.into(), &digest),
         None => tree_artifact(&root, &digest, started),
     };
-    let embedded = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("lean_ethereum.compiled");
+    let embedded = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("guest.compiled");
     std::fs::write(&embedded, guest).unwrap_or_else(|e| panic!("{}: {e}", embedded.display()));
     println!("cargo:rustc-env=LEANVM_GUEST_ARTIFACT_PATH={}", embedded.display());
 }
@@ -76,7 +76,7 @@ fn named_artifact(path: PathBuf, digest: &Path) -> Vec<u8> {
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("LEANVM_GUEST_ARTIFACT: {shown}: {e}"));
     assert!(
         pin(&read_pins(digest), "guest") == Some(&hash(&bytes)),
-        "LEANVM_GUEST_ARTIFACT: {shown} is not the guest pinned by guests/lean_ethereum.digest; after a change to the \
+        "LEANVM_GUEST_ARTIFACT: {shown} is not the guest pinned by guests/guest.digest; after a change to the \
          guest, its compiler or its placeholders, run `{GUEST_ARTIFACT} --digest`, which writes both"
     );
     bytes
@@ -84,7 +84,7 @@ fn named_artifact(path: PathBuf, digest: &Path) -> Vec<u8> {
 
 /// Leaves in `guests/` the compiled guest of this tree, and gives its bytes.
 fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> Vec<u8> {
-    let path = root.join("guests/lean_ethereum.compiled");
+    let path = root.join("guests/guest.compiled");
     let pins = read_pins(digest);
     let has_lean_tree = root.join(GUEST_ARTIFACT).exists();
     let edited = has_lean_tree && {
@@ -99,14 +99,14 @@ fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> Vec<u8> {
             Ok(bytes) => return bytes,
             Err(e) => e,
         },
-        Some(_) => "its Lean sources changed (guests/lean_ethereum.digest pins others)".into(),
-        None => "guests/lean_ethereum.digest names no guest".into(),
+        Some(_) => "its Lean sources changed (guests/guest.digest pins others)".into(),
+        None => "guests/guest.digest names no guest".into(),
     };
     let Some(bin) = lean_bin().filter(|_| has_lean_tree) else {
         panic!(
             "the compiled guest: {failure}, and compiling it needs `formal/`, elan \
              (https://github.com/leanprover/elan) and python3, not on Windows. LEANVM_GUEST_ARTIFACT can name the \
-             absolute path of a guests/lean_ethereum.compiled written from this tree instead"
+             absolute path of a guests/guest.compiled written from this tree instead"
         )
     };
     let first = !root.join(LEAN_DEPENDENCIES).exists();
@@ -121,7 +121,7 @@ fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> Vec<u8> {
     write_artifact(root, bin);
     let written = read_pins(digest);
     if written != pins {
-        println!("cargo:warning=the compiled guest or its Lean sources changed: commit guests/lean_ethereum.digest");
+        println!("cargo:warning=the compiled guest or its Lean sources changed: commit guests/guest.digest");
     }
     date_before(digest, started);
     let bytes = pin(&written, "guest").and_then(|guest| pinned_bytes(&path, guest));
@@ -184,7 +184,7 @@ fn fetch_artifact(path: &Path, digest: &str) -> Result<Vec<u8>, String> {
         return Ok(bytes);
     }
     remove_partial_downloads(path);
-    let url = format!("{PUBLISHED}/lean_ethereum-{digest}.compiled");
+    let url = format!("{PUBLISHED}/guest-{digest}.compiled");
     let download = path.with_extension(format!("compiled.{}", std::process::id()));
     let curl = Command::new("curl")
         .args([
@@ -222,10 +222,7 @@ fn remove_partial_downloads(path: &Path) {
         return;
     };
     for file in files.flatten() {
-        let partial = file
-            .file_name()
-            .to_string_lossy()
-            .starts_with("lean_ethereum.compiled.");
+        let partial = file.file_name().to_string_lossy().starts_with("guest.compiled.");
         let modified = file.metadata().and_then(|m| m.modified()).ok();
         let age = modified.and_then(|m| m.elapsed().ok()).unwrap_or_default();
         if partial && age > Duration::from_secs(3600) {
@@ -252,6 +249,6 @@ fn write_artifact(root: &Path, bin: PathBuf) {
     assert!(
         status.success(),
         "{GUEST_ARTIFACT} failed ({status}): the guest does not compile, or its Lean build \
-         failed; LEANVM_GUEST_ARTIFACT can name a guests/lean_ethereum.compiled written from this tree instead"
+         failed; LEANVM_GUEST_ARTIFACT can name a guests/guest.compiled written from this tree instead"
     );
 }

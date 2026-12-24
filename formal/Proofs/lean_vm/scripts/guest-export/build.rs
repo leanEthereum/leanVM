@@ -94,7 +94,7 @@ fn main() {
     // The compiled guest, which `aggregation`'s own `build.rs` names: the one `scripts/guest-artifact` wrote, or,
     // before there is one, an empty file, so that `guest-export --placeholders` (which reads no compiled guest) builds
     // and `scripts/guest-artifact` can write the first one; any other export then fails on loading it.
-    let artifact = leanvm.join("guests/lean_ethereum.compiled");
+    let artifact = leanvm.join("guests/guest.compiled");
     println!("cargo:rerun-if-changed={}", artifact.display());
     let artifact = if artifact.is_file() {
         artifact.canonicalize().unwrap()

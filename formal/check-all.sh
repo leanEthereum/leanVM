@@ -124,9 +124,9 @@ cache_get() {
 cache_get_in() { (cd "$1" && lake exe cache get); }
 
 # Whether the guest's committed hashes, `$1` before the guest was compiled, were this tree's.
-hashes() { cat ../guests/lean_ethereum.digest; }
+hashes() { cat ../guests/guest.digest; }
 pinned() {
-  [ "$(hashes)" = "$1" ] || fail "guests/lean_ethereum.digest did not have the hashes of this tree's guest: commit it as it now is"
+  [ "$(hashes)" = "$1" ] || fail "guests/guest.digest did not have the hashes of this tree's guest: commit it as it now is"
 }
 
 # The files derived from the guest (the root `.gitignore`), once per run, before the first build that reads

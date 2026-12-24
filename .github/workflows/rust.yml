@@ -28,7 +28,7 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   # The compiled guest, which every job that builds `aggregation` downloads from the `guest-artifact` job.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/guest.compiled
   # Pin the ISA, overriding `target-cpu=native` from .cargo/config.toml, so a cached build runs on any runner.
   # Haswell has no VPCLMULQDQ or AVX-512: the test job reaches the arms that need them only through the CPU tiers its
   # runner has, the `test-x86-arms` job runs them under emulation, and the `isa` job compiles the others.
@@ -71,8 +71,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          file=guests/lean_ethereum-$(sed -n 's/^guest //p' guests/lean_ethereum.digest).compiled
-          mv guests/lean_ethereum.compiled "$file"
+          file=guests/guest-$(sed -n 's/^guest //p' guests/guest.digest).compiled
+          mv guests/guest.compiled "$file"
           # Again after a failure: another push's run can create the release or attach the same guest first.
           publish() {
             gh release view guest-artifacts > /dev/null ||

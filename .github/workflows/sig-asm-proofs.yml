@@ -44,7 +44,7 @@ env:
   RUSTFLAGS: -C target-cpu=haswell
   LEAN_ABORT_ON_PANIC: "1"
   COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/guest.compiled
 
 jobs:
   proofs:

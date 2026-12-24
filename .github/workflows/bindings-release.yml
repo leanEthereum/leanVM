@@ -27,7 +27,7 @@ env:
   CHECKERS: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/.lake/build/bin
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
   # The compiled guest, which every job that builds `aggregation` downloads from the `guest-artifact` job.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/guest.compiled
 
 permissions:
   contents: read
@@ -956,7 +956,7 @@ jobs:
         run: |
           if [ -n "$CONTAINER" ]; then
             docker run --rm -v "$GITHUB_WORKSPACE:/w" -w /w/bindings/node -e TARGET -e RELEASE_TAG \
-              -e LEANVM_GUEST_ARTIFACT=/w/guests/lean_ethereum.compiled "$CONTAINER" sh -euc '
+              -e LEANVM_GUEST_ARTIFACT=/w/guests/guest.compiled "$CONTAINER" sh -euc '
               apk add --no-cache bash build-base clang curl git
               curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --component llvm-tools
               . "$HOME/.cargo/env"
