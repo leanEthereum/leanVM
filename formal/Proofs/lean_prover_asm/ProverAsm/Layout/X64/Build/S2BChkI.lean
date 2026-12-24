@@ -9,7 +9,6 @@ Below `21` pairs `split_stack` sorts the pairs in place (`insertion_sort_shift_l
 stays when its key is not below pair `i - 1`'s, else it is saved at `1344(%rsp)` and the inner loop (`cI`, `cI2`,
 `c1418`) moves the larger pairs one place up and writes it at its place.
 
-- `noW`: a leaf writes none of a range of a region;
 - `insGeC`, `insEndO`, `insAt1`, `insLtC`, `insEndI`: the loops' tests;
 - `fO`, `fI`, `fI2`, `f1418`.
 -/
@@ -19,9 +18,6 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
-
-/-- The leaf writes none of the `n` bytes at `o` of region `r`. -/
-def noW (S : SState) (r o n : Nat) : Bool := (List.range n).all fun i => findWrite r (o + i) S.mem == none
 
 /-- Pair `i`'s key not below pair `i - 1`'s (`cO`'s region: the two pairs). -/
 def insGeC : SBool := .not (.cmp .ult .W64 (.load (rD + 2) 40 8) (.load (rD + 2) 16 8))

@@ -9,6 +9,7 @@ At `cSort` two pairs or more: `ipnsort` from `21` on (RDI the pairs, RSI their l
 outer head (`cO`, ghosts 190 to 192). At `c7873` on to the join.
 
 - `c21`: the test of `21` pairs or more;
+- `noW`: a leaf writes none of a range of a region;
 - `fSort`, `f7873`.
 -/
 
@@ -24,6 +25,9 @@ def c21 : SBool := .not (.cmp .ult .W64 (.var 168) (.lit 21))
 /-- The pairs' end, `rax + 24 rbp` as the sort computes it. -/
 def sortEndS : Sym :=
   .bin .add .W64 (.var 166) (.bin .mul .W64 (.bin .add .W64 (.var 168) (.bin .mul .W64 (.var 168) (.lit 2))) (.lit 8))
+
+/-- The leaf writes none of the `n` bytes at `o` of region `r`. -/
+def noW (S : SState) (r o n : Nat) : Bool := (List.range n).all fun i => findWrite r (o + i) S.mem == none
 
 /-- `cSort`: `ipnsort` of the pairs from `21` on, else the insertion sort's first pair. -/
 def fSort (lf : Leaf) : Bool :=

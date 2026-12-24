@@ -1,45 +1,28 @@
 module
 
-public import ProverAsm.Layout.X64.Build.S2BWalksV941_0
-public import ProverAsm.Layout.X64.Build.S2BWalksV941_1
-public import ProverAsm.Layout.X64.Build.S2BWalksV941_2
-public import ProverAsm.Layout.X64.Build.S2BWalksVW_0
-public import ProverAsm.Layout.X64.Build.S2BWalksVW_1
-public import ProverAsm.Layout.X64.Build.S2BWalksVW_2
+public import ProverAsm.Layout.X64.Build.S2BWalksV_0
+public import ProverAsm.Layout.X64.Build.S2BWalksV_1
+public import ProverAsm.Layout.X64.Build.S2BWalksV_2
+public import ProverAsm.Layout.X64.Build.S2BWalksV_3
 
 /-!
-# `split_stack` (S2), its placements: the windows' loops' and the placement loop's walk checks
+# `split_stack` (S2), the windows' vectorized loop: the walk checks of every turn
 
-`c941`'s walk sets all `210` windows to the empty slice (the vectorized loops, 942 to 988; the one instruction the
-executor does not run, `vbroadcasti128` at 940, is between `c940` and `c941`); `cW`'s places a pair's window. Each
-walk has three leaves, each checked by the kernel in its own module (`S2BWalksV941_j`, `S2BWalksVW_j`), which re-runs
-the walk; the checks here put them together (`walkOkBF_of_idx`).
+`wWinV_ok`: `wWinV0_ok` to `wWinV12_ok` (`S2BWalksV_0` to `S2BWalksV_3`).
 -/
 
 namespace ProverAsm.Layout.X64.Build
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverX64V3Clmul.Prove.CpuProveExecution
 
 @[expose] public section
 
-theorem w941_ok : walkOkB c941 tgt941 = true :=
-  walkOkB_of_F (walkOkBF_of_idx k941_0w fun i hi => by
-    have hi3 : i < 3 := hi
-    rcases i with _ | _ | _ | i
-    · exact k941_0 _ k941_0w
-    · exact k941_1 _ k941_0w
-    · exact k941_2 _ k941_0w
-    · omega)
-
-theorem wW_ok : walkOkB cW tgtW = true :=
-  walkOkB_of_F (walkOkBF_of_idx kW_0w fun i hi => by
-    have hi3 : i < 3 := hi
-    rcases i with _ | _ | _ | i
-    · exact kW_0 _ kW_0w
-    · exact kW_1 _ kW_0w
-    · exact kW_2 _ kW_0w
-    · omega)
+/-- **The windows' loop's walk checks**, every turn. -/
+theorem wWinV_ok : ∀ k ≤ 12, walkOkBG (cWinV k) (tgtWinV k) (fWinV k) = true := by
+  intro k hk
+  rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨
+    k = 12 by omega) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  exacts [wWinV0_ok, wWinV1_ok, wWinV2_ok, wWinV3_ok, wWinV4_ok, wWinV5_ok, wWinV6_ok, wWinV7_ok, wWinV8_ok, wWinV9_ok, wWinV10_ok, wWinV11_ok, wWinV12_ok]
 
 end
 

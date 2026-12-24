@@ -5,7 +5,7 @@ public import ProverAsm.Layout.X64.Build.S2BChkW
 /-!
 # `split_stack` (S2), a pair's window in the placement loop: the walk check with the leaves' checks
 
-`wWinG_ok` by the kernel (`walkOkBG`), one heavy walk check to a module.
+`wWinG_ok` by the kernel (`walkOkBG`): the column's window its own region, so the walk writes two words.
 -/
 
 namespace ProverAsm.Layout.X64.Build

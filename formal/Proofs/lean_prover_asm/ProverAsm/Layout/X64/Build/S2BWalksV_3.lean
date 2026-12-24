@@ -3,9 +3,9 @@ module
 public import ProverAsm.Layout.X64.Build.S2BChkW
 
 /-!
-# `split_stack` (S2), its windows set to the empty slice: the walk check with the leaves' checks
+# `split_stack` (S2), the windows' vectorized loop, turn 12: the walk checks with the leaves' checks
 
-`w941G_ok` by the kernel (`walkOkBG`), one heavy walk check to a module.
+`wWinV12_ok` by the kernel (`walkOkBG`), a few turns to a module.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -14,7 +14,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
-theorem w941G_ok : walkOkBG c941 tgt941 f941 = true := by
+theorem wWinV12_ok : walkOkBG (cWinV 12) (tgtWinV 12) (fWinV 12) = true := by
   decide +kernel
 
 end

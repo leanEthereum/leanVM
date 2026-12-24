@@ -87,9 +87,7 @@ theorem cL2_noPanic {env : Env} {lf : Leaf} (hc : CondsOk env lf.conds) (hf : fL
     (h8 : (Sym.load (rD + 4) 8 8).eval env = BitVec.ofNat 64 p.variableCount)
     (h16 : (Sym.load (rD + 4) 16 8).eval env = BitVec.ofNat 64 p.index)
     (h178 : env.vars 178 = BitVec.ofNat 64 placed) (h180 : env.vars 180 = BitVec.ofNat 64 (qLen - placed)) :
-    edgeTo cL2 tgtL2 lf 1016 [(175, .load (rD + 4) 0 8), (181, .bin .shl .W64 (.lit 1) (.load (rD + 4) 8 8)),
-        (176, .ptr (rD + 4) 0), (180, .bin .sub .W64 (.var 180) (.bin .shl .W64 (.lit 1) (.load (rD + 4) 8 8)))]
-        (rD + 4) = true := by
+    edgeTo cL2 tgtL2 lf 1016 sigL2W (rD + 3) = true := by
   obtain ⟨hidx, hfit, -⟩ := carve_step hcv
   have hpl : placed < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) hfit) hq
   have hql : qLen - placed < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.sub_le _ _) hq
@@ -119,8 +117,9 @@ theorem cL2_noPanic {env : Env} {lf : Leaf} (hc : CondsOk env lf.conds) (hf : fL
   have hin : ∀ {l : List (SBool × Bool)}, hasC lf.conds l = true → ∀ q ∈ l, q ∈ lf.conds := fun h q hq => by
     unfold hasC at h
     exact List.contains_iff_mem.mp (List.all_eq_true.mp h q hq)
-  unfold fL2 at hf
+  unfold fL2 fL2e at hf
   simp only [Bool.or_eq_true, Bool.and_eq_true] at hf
+  obtain ⟨-, hf⟩ := hf
   rcases hf with ((⟨-, h⟩ | ⟨-, h⟩) | ⟨-, h⟩) | ⟨h, -⟩
   · exact absurd (hno hidxF (hin h _ (List.mem_singleton_self _))) (by decide)
   · exact absurd (hno hroomF (hin h (plRoomC, true) (by simp))) (by decide)

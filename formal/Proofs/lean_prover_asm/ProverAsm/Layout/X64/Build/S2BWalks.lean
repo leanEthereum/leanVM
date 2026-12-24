@@ -6,7 +6,7 @@ public import ProverAsm.Layout.X64.Build.S2BChk
 # `split_stack` (S2), its placements: the single cuts' walk checks
 
 Each cut's walk ends, its every leaf an edge (`leafOkB`); the windows' loops' and the placement loop's are
-`S2BWalksV`'s.
+`S2BWalksV`'s, `S2BWalksW`'s and `S2BWalksWin`'s.
 
 Each walk is its own declaration (`sym_walk`), its leaves checked by the kernel in the fast form (`walkOkB_of_F`).
 -/
