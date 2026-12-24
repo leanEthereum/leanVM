@@ -236,6 +236,84 @@ theorem BytesAt.drop {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesA
   rw [List.length_drop] at hi
   rw [addr_add, h (o + i) (by omega), List.getElem_drop]
 
+/-- A `Vec`'s header is data memory. -/
+theorem VecHdrAt.mapped {d : DataMem} {a : BitVec 64} {hv : VecHdr} {len : Nat} (h : VecHdrAt d a hv len) :
+    Mapped d a vecSize := by
+  obtain ⟨⟨h0, -⟩, ⟨h8, -⟩, ⟨h16, -⟩, -⟩ := h
+  intro i hi
+  simp only [vecSize] at hi
+  by_cases i0 : i < 8
+  · exact h0 i i0
+  by_cases i1 : i < 16
+  · have := h8 (i - 8) (by omega)
+    rwa [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add, show 8 + (i - 8) = i by omega] at this
+  · have := h16 (i - 16) (by omega)
+    rwa [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add, show 16 + (i - 16) = i by omega] at this
+
+/-- **A `ProverState` is data memory**: the structure and its blocks. -/
+theorem ProverStateAt.mapped {σ : ProverAsm.Runtime.RtState} {d : DataMem} {a : BitVec 64} {sp : Sponge}
+    {proof : List UInt8} {openings : List (List UInt8)} {h : PsHeap}
+    (hP : ProverStateAt σ d a sp proof openings h) : ∀ r ∈ (a, psSize) :: h.blocks, Mapped d r.1 r.2 := by
+  obtain ⟨hfs, hpr, hoh, hol, hsl, hslots, -⟩ := hP
+  intro r hr
+  rcases List.mem_cons.mp hr with rfl | hr
+  · intro i hi
+    simp only [psSize] at hi
+    by_cases i0 : i < stateSize
+    · exact FsAt.mapped hfs i i0
+    by_cases i1 : i < proofOff + vecSize
+    · have := VecHdrAt.mapped hpr.1 (i - proofOff) (by simp only [stateSize, proofOff, vecSize] at *; omega)
+      rwa [addr_add, show proofOff + (i - proofOff) = i by simp only [stateSize, proofOff] at *; omega] at this
+    · have := VecHdrAt.mapped hoh (i - openingsOff) (by simp only [proofOff, openingsOff, vecSize] at *; omega)
+      rwa [addr_add, show openingsOff + (i - openingsOff) = i by
+        simp only [stateSize, proofOff, openingsOff, vecSize] at *; omega] at this
+  · unfold PsHeap.blocks at hr
+    rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact (hpr.2.1 r hr).2.1
+      · exact (hol r hr).2.1
+    · obtain ⟨v, hv, hr⟩ := List.mem_flatMap.mp hr
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+      exact ((hslots i (hsl ▸ hi) hi).2.1 r hr).2.1
+
+/-- **A `ProverState` across a step** that keeps the live blocks and memory and changes no byte of the
+state or of its blocks. -/
+theorem ProverStateAt.keep_regions {σ σ' : ProverAsm.Runtime.RtState} {d d' : DataMem} {R : BitVec 64 → Prop}
+    {a : BitVec 64} {sp : Sponge} {proof : List UInt8} {openings : List (List UInt8)} {h : PsHeap}
+    (hP : ProverStateAt σ d a sp proof openings h) (hl : ProverAsm.Runtime.KeepsLive σ σ') (hk : Kept d d')
+    (hs : SameOutside d d' R) (hR : ∀ p, InRegions ((a, psSize) :: h.blocks) p → ¬R p) :
+    ProverStateAt σ' d' a sp proof openings h := by
+  obtain ⟨hfs, hpr, hoh, hol, hsl, hslots, hdis⟩ := hP
+  have hps : ∀ i < psSize, ¬R (a + BitVec.ofNat 64 i) := fun i hi =>
+    hR _ ⟨_, List.mem_cons_self, inRange_add _ hi⟩
+  have hblk : ∀ b ∈ h.blocks, ∀ i < b.2, ¬R (b.1 + BitVec.ofNat 64 i) := fun b hb i hi =>
+    hR _ ⟨b, List.mem_cons_of_mem _ hb, inRange_add _ hi⟩
+  have hlive : ∀ {bs}, BlocksLive σ d bs → BlocksLive σ' d' bs := fun h =>
+    BlocksLive.keep (fun b hb => ⟨hl _ (h b hb).1, (h b hb).2⟩) hk
+  have hcap : ∀ {hv : VecHdr} {n i : Nat}, i < n → n ≤ hv.cap.toNat → hv.cap ≠ 0 := fun hi hn h0 => by
+    rw [h0] at hn
+    exact absurd (Nat.lt_of_lt_of_le hi hn) (Nat.not_lt_zero _)
+  have hvec : ∀ x hv bytes, BytesVecAt σ d x hv bytes → (∀ i < vecSize, ¬R (x + BitVec.ofNat 64 i)) →
+      hv.block 1 ⊆ h.blocks → BytesVecAt σ' d' x hv bytes := by
+    intro x hv bytes ⟨hh, hlv, hby⟩ hx hsub
+    refine ⟨VecHdrAt.keep hh hs hx, hlive hlv, BytesAt.keep hby hs fun i hi => ?_⟩
+    have hne := hcap hi hh.2.2.2
+    exact hblk (hv.ptr, 1 * hv.cap.toNat) (hsub (by simp [VecHdr.block]; exact hne)) i
+      (by have := hh.2.2.2; omega)
+  refine ⟨FsAt.keep hfs hs fun i hi => hps i (by simp only [stateSize, psSize] at hi ⊢; omega),
+    hvec _ _ _ hpr (fun i hi => by
+        rw [addr_add]; exact hps _ (by simp only [vecSize, proofOff, psSize] at hi ⊢; omega))
+      (fun b hb => List.mem_append_left _ (List.mem_append_left _ hb)),
+    VecHdrAt.keep hoh hs (fun i hi => by
+      rw [addr_add]; exact hps _ (by simp only [vecSize, openingsOff, psSize] at hi ⊢; omega)),
+    hlive hol, hsl, fun i hi hi' => hvec _ _ _ (hslots i hi hi') (fun j hj => ?_)
+      (fun b hb => List.mem_append_right _ (List.mem_flatMap.2 ⟨_, List.getElem_mem _, hb⟩)), hdis⟩
+  have hne := hcap hi hoh.2.2.2
+  rw [addr_add]
+  exact hblk (h.openings.ptr, vecSize * h.openings.cap.toNat)
+    (List.mem_append_left _ (List.mem_append_right _ (by simp [VecHdr.block]; exact hne)))
+    _ (by have := hoh.2.2.2; simp only [vecSize] at hj ⊢; omega)
+
 /-! ## Words -/
 
 /-- `Nat.ofBytes` of `n` bytes is their little-endian sum. -/

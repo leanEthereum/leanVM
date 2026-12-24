@@ -229,7 +229,7 @@ theorem sc_not_rs (h : DispParts rt S σ T pool wp cell sc rs ro m) {s r : BitVe
 theorem ro_not_pool (h : DispParts rt S σ T pool wp cell sc rs ro m) {r : BitVec 64 × Nat} (hr : r ∈ ro)
     {q : BitVec 64} (hq : InRange r.1 r.2 q) : ¬ PoolMem pool wp T m.dmem q := by
   rw [← eq_add_off (a := r.1) (q := q)]
-  exact (h.rodata r hr _ hq).2
+  exact ((h.rodata r hr).2 _ hq).2
 
 /-- A byte of a worker's scratch lines is none of the runtime's or a GOT slot's: the lines are a live block. -/
 theorem line_own (h : DispParts rt S σ T pool wp cell sc rs ro m) {i : Nat} (hi : i < T) {q : BitVec 64}
@@ -561,7 +561,7 @@ theorem fillConst_of_tables {m : MachineData} {S : Nat} (h : TablesAt m S oodTab
     WordAt m.dmem (addrOf fillConst) 32 fillConstWord ∧ (addrOf fillConst).toNat % 32 = 0 := by
   have ht := h (".LCPI759_0", layersShuffleBytes) (by simp [oodTables])
   have hal : tableAlign ".LCPI759_0" = 32 := by decide
-  exact ⟨wordAt_fillConst ht.1, hal ▸ ht.2.2⟩
+  exact ⟨wordAt_fillConst ht.1.1, hal ▸ ht.1.2⟩
 
 theorem constMem_tables :
     (addrOf fillConst, 32) ∈ tableRegions oodTables :=

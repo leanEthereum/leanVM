@@ -471,12 +471,14 @@ def slotEff (y : SlotView) (val : Nat → List E) (c : Claim) (d : DataMem) : Da
 
 /-- The slots' invariant: the words, the slots mapped, not wrapping around and each `8 + 24·k`
 bytes within its stride, the words not wrapping around and apart from the slots, the `tls_index` in
-place and apart from them. -/
+place and apart from them; `data`'s two words and `v`'s three not wrapping around, as the trampoline
+reads each pair off one pointer. -/
 def Inv [Kraken.Labels] (y : SlotView) (d : DataMem) : Prop :=
   (∀ w ∈ y.words, WordAt d w.1 8 w.2 ∧ w.1.toNat + 8 ≤ 2 ^ 64 ∧
       ∀ i < 8, ¬ y.Slots (w.1 + BitVec.ofNat 64 i)) ∧
     Mapped d y.slots (y.stride * y.T) ∧ y.slots.toNat + y.stride * y.T < 2 ^ 64 ∧ 8 + 24 * y.k ≤ y.stride ∧
-    TlsIndexAt d ∧ ∀ i < 16, ¬ y.Slots (addrOf tlsIndex + BitVec.ofNat 64 i)
+    TlsIndexAt d ∧ (∀ i < 16, ¬ y.Slots (addrOf tlsIndex + BitVec.ofNat 64 i)) ∧
+    NoWrap y.data 16 ∧ NoWrap y.v 24
 
 /-- The bytes the trampoline reads or writes: the words, the slots, the `tls_index`, the running
 thread's `WORKER_ID` at `cell`. -/
@@ -488,14 +490,16 @@ end SlotView
 /-- **A `drain_into_slots` job's contract**, trampoline `i`, `tasks` tasks on the `y.T` workers'
 slots: from the map closure's environment `P`, read from the bytes `inputs` apart from the slots, a
 claim writes each of its tasks' outputs (`out`, its bytes `W`, apart from the rest) and folds their
-values `val` into its worker's slot. Every byte of `inputs` and `W` is mapped: the closures' `TaskPre`
-needs their outputs mapped, and `__tls_get_addr`'s `RtPost` may change unmapped bytes. -/
+values `val` into its worker's slot. The outputs miss the slots: the trampoline writes its slot back
+after the tasks, the model reads the slot after their outputs. Every byte of `inputs` and `W` is
+mapped: the closures' `TaskPre` needs their outputs mapped, and `__tls_get_addr`'s `RtPost` may change
+unmapped bytes. -/
 def SlotJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fin 6) (y : SlotView)
     (vt : BitVec 64) (tasks : Nat) (P : DataMem → Prop) (inputs : BitVec 64 → Prop)
     (val : Nat → List E) (out : Nat → DataMem → DataMem) (W : BitVec 64 → Prop) : Prop :=
   ∀ tbs, JobSpec rt S y.T tbs dtp ⟨y.data, vt, tasks, Kraken.label! (trampoline i)⟩ cell
     (fun d ↦ y.Inv d ∧ RodataIn d ∧ Reads inputs P d ∧
-      (∀ p, inputs p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ W p) ∧
+      (∀ p, inputs p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ W p) ∧ (∀ p, W p → ¬ y.Slots p) ∧
       ∀ p, inputs p ∨ W p → (d.get? p).isSome)
     (fun p ↦ y.J cell p ∨ RodataBytes p ∨ inputs p ∨ W p) (fun _ _ ↦ True)
     (fun c d ↦ y.slotEff val c (loopEff out c d)) Eq (fun _ ↦ [])
@@ -584,11 +588,13 @@ def Dst (y : ChunksView) (p : BitVec 64) : Prop := InRange y.dst (24 * y.len) p
 def tasks (y : ChunksView) : Nat := (y.len + y.width - 1) / y.width
 
 /-- The invariant: the words in place, not wrapping around and apart from the destination; the
-destination mapped and not wrapping around; the width positive. -/
+destination mapped and not wrapping around; the width positive; `w0`'s two words and `v`'s three
+not wrapping around, as the trampoline reads each pair off one pointer. -/
 def Inv (y : ChunksView) (d : DataMem) : Prop :=
   (∀ w ∈ y.words, WordAt d w.1 8 w.2 ∧ w.1.toNat + 8 ≤ 2 ^ 64 ∧
       ∀ i < 8, ¬ y.Dst (w.1 + BitVec.ofNat 64 i)) ∧
-    Mapped d y.dst (24 * y.len) ∧ y.dst.toNat + 24 * y.len < 2 ^ 64 ∧ 0 < y.width
+    Mapped d y.dst (24 * y.len) ∧ y.dst.toNat + 24 * y.len < 2 ^ 64 ∧ 0 < y.width ∧
+    NoWrap y.w0 16 ∧ NoWrap y.v 24
 
 /-- The words and the destination. -/
 def J (y : ChunksView) (p : BitVec 64) : Prop := y.Dst p ∨ ∃ w ∈ y.words, InRange w.1 8 p
@@ -610,21 +616,25 @@ def ChunksJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) (i : Fi
 
 /-- **`fold_scalar`'s job** (trampoline `4`): windows of `R` rows, `4·R` scalars a chunk, the
 window's closure environment at `e`, reached by the chain `w0 → a`, `a → b`, `b → p`, `b + 8 → c`,
-`c → R`, `p → e`. -/
+`c → R`, `p → e`; `b`'s two words not wrapping around. -/
 def FoldScalarJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : ChunksView) vt (a b p c e : BitVec 64) R fullRows identity values r inputs,
     y.chain = [(y.w0, a.toNat), (a, b.toNat), (b, p.toNat), (off b 8, c.toNat), (c, R), (p, e.toNat)] →
+    NoWrap b 16 →
     y.width = 4 * R → y.len = 4 * fullRows → y.dst.toNat % 8 = 0 → Sorted identity → 0 < R →
     2 * fullRows ≤ values.size / 4 → 24 * values.size < 2 ^ 63 →
     ChunksJobSpec rt S dtp cell 4 y vt (fun d ↦ FoldWindowEnvAt inputs d e identity values r) inputs
       fun t ↦ (LayerState.foldedRows values r identity (t * R) (min R (fullRows - t * R))).toList
 
 /-- **`next_level`'s job** (trampoline `5`): chunks of `512` products, the level `cur` at `cp`,
-reached by the chain `w0 → a`, `a → h`, `h → cp`, `h + 8 → |cur|`; task `t`'s products those of the
-four-tuples of its chunk (`products_into` through a stage, then `memcpy` and streaming stores). -/
+reached by the chain `w0 → a`, `a → h`, `h → cp`, `h + 8 → |cur|` (`h`'s two words not wrapping
+around); task `t`'s products those of the four-tuples of its chunk (`products_into` through a
+stage, then `memcpy` and streaming stores). The inputs are none of the constants' bytes
+(`products_into` reads its constants apart from its input slice). -/
 def NextLevelJobSpec [Host] (rt : Runtime) (S dtp : Nat) (cell : BitVec 64) : Prop :=
   ∀ (y : ChunksView) vt (a h cp : BitVec 64) (cur : List E) inputs,
-    y.chain = [(y.w0, a.toNat), (a, h.toNat), (h, cp.toNat), (off h 8, cur.length)] →
+    y.chain = [(y.w0, a.toNat), (a, h.toNat), (h, cp.toNat), (off h 8, cur.length)] → NoWrap h 16 →
+    (∀ p, inputs p → ¬ RodataBytes p) →
     y.width = 512 → y.dst.toNat % 8 = 0 → 4 * y.len ≤ cur.length → 24 * cur.length < 2 ^ 63 →
     ChunksJobSpec rt S dtp cell 5 y vt (fun d ↦ EsAt d cp cur) inputs fun t ↦
       (LeanVM.Prover.mulPairsA (LeanVM.Prover.mulPairsA
