@@ -62,9 +62,8 @@ def exportAll (what : String) (programs : List (LeanVMTests.Programs.TestProgram
         if inputs then files := files.push (dir / s!"{t.name}.inputs", LeanVMTests.Programs.inputsText t)
         unless check do
           IO.println s!"{t.name}: {c.code.size} instructions, size {c.size}, main frame {c.mainFrame}"
-  let existing := if ← dir.isDir then
-    (← dir.readDir).toList.map (·.path) |>.filter fun p => p.extension == some "txt" || p.extension == some "inputs"
-  else []
+  let onDisk ← if ← dir.isDir then dir.readDir else pure #[]
+  let existing := (onDisk.toList.map (·.path)).filter fun p => p.extension == some "txt" || p.extension == some "inputs"
   let stale ← sync s!"lake exe guest-backend export {what} {dir}" check files.toList existing
   return if failed then 1 else stale
 

@@ -55,8 +55,12 @@ if [ -n "$size" ]; then
 else
   kbc=19
 fi
-# Mathlib's build, fetched rather than built, on a fresh checkout.
-[ -d .lake/packages/mathlib/.lake/build ] || lake exe cache get
+# Mathlib's build, fetched rather than built: once per pinned revision, and again if the last fetch did not end. It opens
+# more files at once than the default limit on a machine with many cores.
+if ! cmp -s lake-manifest.json .lake/mathlib-fetched; then
+  (ulimit -n "$(ulimit -Hn)" 2> /dev/null || true; lake exe cache get)
+  cp lake-manifest.json .lake/mathlib-fetched
+fi
 
 for _ in 1 2 3 4 5 6 7 8; do
   echo "==> the placeholders at 2^$kbc"
