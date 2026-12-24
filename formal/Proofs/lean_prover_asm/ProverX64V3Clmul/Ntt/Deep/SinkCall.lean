@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Deep.Sink
 public import ProverAsm.Bus.X64.Kit
+public import ProverX64V3Clmul.KeccakGkr.Blocks
 public meta import ProverX64V3Clmul.Ntt.Deep.Walks
 
 /-!
@@ -75,6 +76,22 @@ theorem callAtS {Stp : MachineState → Prop} (hA : At2 k m0 fsz Out H A P g st)
     (fun h ↦ .done _ (.inr h))
 
 end
+
+/-- **Two live blocks are apart.** -/
+theorem live_apart [Kraken.Labels] {rt : Runtime} {σ : RtState} {d : DataMem} (h : RtAt rt σ d)
+    {b b' : BitVec 64 × Nat} (hb : b ∈ σ.live) (hb' : b' ∈ σ.live) (hne : b ≠ b') {p : BitVec 64}
+    (hp : InRange b.1 b.2 p) : ¬ InRange b'.1 b'.2 p :=
+  ProverX64V3Clmul.KeccakGkr.not_inRange_of_apart' (h.2.1.2.2 _ hb).2.1 (h.2.1.2.2 _ hb').2.1
+    (ProverX64V3Clmul.KeccakGkr.apart_of_pairwise h.2.1.2.1 hb hb' hne) hp
+
+/-- A byte of a line's block: the line is not empty. -/
+theorem line_pos {l : BitVec 64 × Nat} {p : BitVec 64} (h : InRange (lineBlock l).1 (lineBlock l).2 p) :
+    0 < l.2 := by
+  rcases Nat.eq_zero_or_pos l.2 with h0 | h0
+  · exfalso
+    unfold InRange lineBlock at h
+    simp [h0] at h
+  · exact h0
 
 namespace DCtx
 
@@ -258,7 +275,7 @@ theorem Ok.run_sink (hx : x.Ok) {s : Sink × SinkJob} (hs : x.sink = some s) {t 
   refine ⟨acc', h.scr.of_sameOutside hk (R := fun p ↦ ¬ (Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p ∧ ¬ scratch d1 x.Ss p))
       (fun p hp ↦ hkeep p (not_not.mp hp).1 (not_not.mp hp).2) fun i hi _ hn ↦ hn ⟨hx.cell_safe hx.T_pos
         (inRange_add' hi), fun hsc ↦ (hx.offRt _ (.inr (hx.scratch_ret (hstk _ hsc)))).2.2 0 hx.T_pos (.inl (inRange_add' hi))⟩,
-    fun i hi ↦ ?_, (h.wr.trans hfr).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf⟩
+    fun i hi ↦ ?_, (h.wr.trans hfr).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf, fun b hb hn p hin hl ↦ ?_, fun hl ↦ ?_⟩
   · have hwin := win_mem (x := x) (inRange_add' hi)
     rw [hkeep _ (hx.jb_safe hwin) fun hsc ↦ hx.stackJ _ (hx.scratch_ret (hstk _ hsc)) (.inl hwin), h.win i hi,
       (hx.jkeep _ _ _ (inRange_add' hi) fun ⟨b, hb, hin⟩ ↦ hoff i hi b (hHW ▸ hb) hin).1]
@@ -279,6 +296,16 @@ theorem Ok.run_sink (hx : x.Ok) {s : Sink × SinkJob} (hs : x.sink = some s) {t 
     · rcases hf with hsc | ⟨hr, -⟩
       · exact .inl (.inl (hstk p hsc))
       · exact .inr (.inr (.inr (.inr (acc.rtMem_back hr))))
+  · -- a block the sink added to the heap is apart from worker `0`'s line, live across the call
+    rcases hpost.heapOld b hb with h1 | h1
+    · exact h.lineHeap b h1 hn p hin hl
+    · have hll : lineBlock l ∈ σ.live := by
+        have := acc.linesLive 0 hx.T_pos (by simpa using line_pos hl)
+        simpa using this
+      exact live_apart hpost.rtAt (hpost.heapLive b hb) (hpost.keeps _ hll) (fun e ↦ h1 (e ▸ hll)) hin hl
+  · by_cases h0 : lineBlock (x.lines 0) ∈ σ.live
+    · exact (h.lineOld h0).imp_right (hpost.heapMono _)
+    · exact .inr (hpost.newHeap _ hl h0)
 
 section
 variable {k : Nat}

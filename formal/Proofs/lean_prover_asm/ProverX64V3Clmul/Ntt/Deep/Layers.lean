@@ -323,6 +323,8 @@ theorem Ok.run_write {t : Nat} {G : BitVec 64 → Prop} {σ : RtState} {l : BitV
   have hwinB : ∀ p, InRange a n p → InRange x.w (8 * x.len) p ∧ x.TaskB t p := fun p hp ↦ hx.task_win htk hp
   have hsafe : ∀ p, InRange a n p → Safe x.σ0 x.T x.lines x.m0 x.Jx x.H p := fun p hp ↦
     hx.jb_safe (win_mem (hwinB p hp).1)
+  have hHm : x.H mid = x.H d1.dmem := (hx.heapReads d1.dmem mid fun p hp ↦ (hs1 p fun hr ↦ hp.elim (hsafe p hr).1
+    fun ⟨b, hb, hin⟩ ↦ h.acc.safe_not_heap (hsafe p hr) b hb hin).symm).symm
   have hgot : ∀ p, InRange a n p → GotApart p 1 := fun p hp ↦
     (hx.offRt p (.inl (.inl (win_mem (hwinB p hp).1)))).2.1
   have hWs := hx.W_same hmapE t
@@ -333,9 +335,11 @@ theorem Ok.run_write {t : Nat} {G : BitVec 64 → Prop} {σ : RtState} {l : BitV
     (fun p hp ⟨b, hb, hin⟩ ↦ by
       obtain ⟨e, hi⟩ := inRange_base (hwinB p hp).1
       exact hR.2.2.2.2 _ hi b hb (by rw [e]; exact hin)) hk1
-  obtain ⟨acc2, -⟩ := acc_stack acc1 hx.heapReads (fun p hp ↦ hx.stk_safe hp) (fun p hp ↦ hx.stk_got hp) hs2 hk2
+  obtain ⟨acc2, hH2⟩ := acc_stack acc1 hx.heapReads (fun p hp ↦ hx.stk_safe hp) (fun p hp ↦ hx.stk_got hp) hs2 hk2
   refine ⟨acc2, h.scr.of_sameOutside hk hs fun i hi _ hw ↦ ?_, fun i hi ↦ ?_,
-    (h.wr.trans hs).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf⟩
+    (h.wr.trans hs).mono fun p hp ↦ hp.elim id fun hw ↦ ?_, hdf,
+    fun b hb ↦ h.lineHeap b (by rw [← hHm, ← hH2]; exact hb),
+    fun hl ↦ (h.lineOld hl).imp_right fun hb ↦ by rw [hH2, hHm]; exact hb⟩
   · rcases hw with hw | hw
     · exact (hx.offRt _ (.inl (.inl (win_mem (hwinB _ hw).1)))).2.2 0 hx.T_pos (.inl (inRange_add' hi))
     · exact (hx.offRt _ (.inr (hx.scratch_ret (hstk _ hw)))).2.2 0 hx.T_pos (.inl (inRange_add' hi))

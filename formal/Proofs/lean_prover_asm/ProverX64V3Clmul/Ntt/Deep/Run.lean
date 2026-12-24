@@ -54,6 +54,12 @@ structure RunE (Em : DataMem) (G : BitVec 64 → Prop) (σ : RtState) (l : BitVe
   win : x.WinEq d.dmem Em
   wr : SameOutside x.m0.dmem d.dmem x.Wr
   df : d.df = false
+  /-- A block the claim's heap gained since the start is apart from worker `0`'s line. -/
+  lineHeap : ∀ b ∈ x.H d.dmem, b ∉ x.σ0.live → ∀ p, InRange b.1 b.2 p →
+    ¬ InRange (lineBlock l).1 (lineBlock l).2 p
+  /-- Worker `0`'s line at the start, if live, is its line now or a block of the claim's heap. -/
+  lineOld : lineBlock (x.lines 0) ∈ σ.live →
+    lineBlock (x.lines 0) = lineBlock l ∨ lineBlock (x.lines 0) ∈ x.H d.dmem
 
 /-- **The claim before task `t`**: the effects of the tasks before it. -/
 abbrev RunAt (t : Nat) (G : BitVec 64 → Prop) (σ : RtState) (l : BitVec 64 × Nat) (d : MachineData) : Prop :=
@@ -171,7 +177,8 @@ theorem Ok.jx_rtMem {p : BitVec 64} (hp : x.Jx p) : ¬ RtMem x.σ0 x.T x.lines x
 theorem Ok.run_start : x.RunAt x.c.start (fun _ ↦ False) x.σ0 (x.lines 0) x.m0 := by
   have hacc := acc_start (Stk := x.Stk) (J := x.Jx) hx.jrefl hx.rtAt (fun b hb ↦ (hx.heap.1 b hb).1)
     fun i hi hpos ↦ (hx.tls i hi).2.1 hpos
-  refine ⟨?_, (hx.tls 0 hx.T_pos).1, fun i _ ↦ by rw [E_start], SameOutside.refl _ _, hx.df⟩
+  refine ⟨?_, (hx.tls 0 hx.T_pos).1, fun i _ ↦ by rw [E_start], SameOutside.refl _ _, hx.df,
+    fun b hb hn ↦ absurd (hx.heap.1 b hb).1 hn, fun _ ↦ .inl rfl⟩
   rw [Function.update_eq_self, E_start]
   exact hacc
 
@@ -180,10 +187,11 @@ theorem Ok.run_stack {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState} {l :
     {d d' : MachineData} (h : x.RunE Em G σ l d) {W : BitVec 64 → Prop} (hW : ∀ p, W p → scratch x.m0 x.S p)
     (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false) :
     x.RunE Em (fun p ↦ G p ∨ x.Stk p) σ l d' := by
-  obtain ⟨acc, -⟩ := acc_stack h.acc hx.heapReads (fun p hp ↦ hx.stk_safe hp) (fun p hp ↦ hx.stk_got hp)
+  obtain ⟨acc, hH⟩ := acc_stack h.acc hx.heapReads (fun p hp ↦ hx.stk_safe hp) (fun p hp ↦ hx.stk_got hp)
     (hs.mono fun p hp ↦ .inl (hW p hp)) hk
   refine ⟨acc, h.scr.of_sameOutside hk hs fun i hi _ hw ↦ ?_, fun i hi ↦ ?_,
-    (h.wr.trans hs).mono fun p hp ↦ hp.elim id fun hw ↦ .inl (.inl (hW p hw)), hdf⟩
+    (h.wr.trans hs).mono fun p hp ↦ hp.elim id fun hw ↦ .inl (.inl (hW p hw)), hdf,
+    fun b hb ↦ h.lineHeap b (hH ▸ hb), fun hl ↦ (h.lineOld hl).imp_right fun hb ↦ hH ▸ hb⟩
   · exact (hx.offRt _ (.inr (hx.scratch_ret (hW _ hw)))).2.2 0 hx.T_pos (.inl (inRange_add' hi))
   · rw [hs _ fun hw ↦ hx.stackJ _ (hx.scratch_ret (hW _ hw)) (.inl (win_mem (inRange_add' hi)))]
     exact h.win i hi
@@ -217,7 +225,8 @@ theorem Ok.run_rt0 {Em : DataMem} {G : BitVec 64 → Prop} {σ σ' : RtState} {l
       fun ⟨b, hb, hin⟩ ↦ hWH p hw b hb hin).symm).symm
   refine ⟨acc_rt0 acc ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩ hlive (fun p ho ↦ ?_) hk hs hH (fun p hw ↦ ?_)
       hWJ hWH hhole,
-    h.scr.of_sameOutside hk hs fun i hi _ hw ↦ ?_, fun i hi ↦ ?_, (h.wr.trans hs).mono fun p hp ↦ ?_, hdf⟩
+    h.scr.of_sameOutside hk hs fun i hi _ hw ↦ ?_, fun i hi ↦ ?_, (h.wr.trans hs).mono fun p hp ↦ ?_, hdf,
+    fun b hb ↦ h.lineHeap b (hH ▸ hb), fun hl ↦ (h.lineOld (hlive ▸ hl)).imp_right fun hb ↦ hH ▸ hb⟩
   · rcases hpost.2.2.2.2.1 p ho with h1 | h1 | h1
     · exact .inl h1
     · exact .inr h1
