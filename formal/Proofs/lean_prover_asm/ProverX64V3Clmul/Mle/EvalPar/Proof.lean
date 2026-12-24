@@ -12,16 +12,15 @@ public import ProverX64V3Clmul.Mle.MleEval.Kit
 `PAR_THRESHOLD`), `packed_eq` (`packed_call`, `packed_mid`), `high` (`high_spec`), the slots
 (`slots_spec`), `IN_TASK` (`task_spec`), the inline path (`inline_path`) or the pool's path
 (`pool_path`), each ending in the combine and the tail; at the return the run's state gives
-`MleEvalParPost` (`Mid.post`, through `DispParts.post`).
-
-One input is a named hypothesis until the statement provides it: every live block of the entry has
-a byte (`LivePos`, as `mle_eval`'s contract takes it).
+`MleEvalParPost` (`Mid.post`, through `DispParts.post`). Every live block of the entry has a byte
+(`LivePos`), from `RtPre`'s `LiveMapped` (`livePos_of_liveMapped`).
 -/
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverX64V3Clmul.Mle.MleEval (LivePos livePos_of_liveMapped)
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Born Gf mleDisp DispParts FillTabSpec)
 open ProverX64V3Clmul.Mle.PackedEq (PackedEqSpec)
@@ -65,8 +64,7 @@ variable [Host] {k : Nat}
 /-- **`mle_eval_par`'s contract**, under the callees' contracts (`mle_eval`; `packed_eq` and
 `fill_eq_table` for every dispatch; `malloc`, `posix_memalign`, `free`, `__tls_get_addr` with `Sc`
 bytes of stack; the trampoline's `__tls_get_addr` with `St`; the pool's `drain` with `Sd`; the futex
-wake with `Sw`), the trampoline and the row evaluation placed, from a runtime state whose live blocks
-have a byte (`LivePos`). -/
+wake with `Sw`), the trampoline and the row evaluation placed. -/
 theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt)
     (hpE : Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kE) {rt : Runtime} {S Sc : Nat}
@@ -80,13 +78,14 @@ theorem mleEvalPar_spec (hp : Placed code k) {kt kE : Nat}
     (h24 : 24 ≤ St) (hSt : St + 152 ≤ Sd) (hd : DrainSpecRaceFree rt Sd cell off)
     (hSd : Sd + drainFrame ≤ Sc) (hwake : FutexWakeSpec Sw) (hSw : Sw ≤ Sc)
     (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) :
-    ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off → LivePos σ →
+    ∀ σ T pool wp (sc : Scratches) table point, sc.tbs 0 = tb → sc.off = off →
       SpecOrStop (Kraken.label! mleEvalParLabel) (MleEvalParPre rt S σ T pool wp cell sc table point)
         (MleEvalParPost rt S σ T pool wp cell sc table point) := by
-  intro σ T pool wp sc table point htb hoff hpos m hpre
+  intro σ T pool wp sc table point htb hoff m hpre
   subst htb hoff
   obtain ⟨w0, hw0, hlt⟩ := hpre.parts.worker
   have hb0 := hpre.base hS hw0 hlt
+  have hpos : LivePos σ := livePos_of_liveMapped hb0.rt.2.2.1.2.2
   have hS304 : 304 ≤ S := by unfold stackNeed at hS; omega
   -- The tail's end is the contract's.
   have hgoal : ∀ st, TailGoal rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m st →

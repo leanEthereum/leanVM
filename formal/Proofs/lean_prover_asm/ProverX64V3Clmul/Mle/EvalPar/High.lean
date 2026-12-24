@@ -208,7 +208,12 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
         rcases hw' with rfl | rfl <;> simp <;> omega)
   have hdf4 : st4.data.df = false := hm.df.trans h.df
   have hTc : Sc + 304 ≤ S := by omega
-  refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hb0 hrsp4' hTc, hdf4⟩)
+  -- `malloc`'s size `24 · 2^(n - low_vars)` is positive (`MallocSpec`'s `0 < RDI`).
+  have hpos4 : 0 < (reg st4.data .rdi).toNat := by
+    have : 24 * hOf pt < 2 ^ 64 := by omega
+    rw [hrdi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt this]
+    exact Nat.mul_pos (by decide) (Nat.two_pow_pos _)
+  refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hb0 hrsp4' hTc, hpos4, hdf4⟩)
     fun st5 ⟨hpc5, hrsp5, ⟨σ2, hal⟩, hdf5⟩ ↦ ?_
   have hla4 : LiveApart σc st4.data.dmem := hmid4.frame.2.2.1
   have hll : ∀ i < X.T, 0 < (linesc i).2 → lineBlock (linesc i) ∈ σ2.live := fun i hi hpos ↦ by

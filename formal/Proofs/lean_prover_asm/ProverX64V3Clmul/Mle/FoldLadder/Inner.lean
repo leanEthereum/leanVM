@@ -344,7 +344,6 @@ theorem inner_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
       regs.get64 .r13⟩ = ProverAsm.Mle.interp (cur (2 * i)) (cur (2 * i + 1)) p := by
     rw [← regs_get_low, hval, toE_add, ProverAsm.Mle.interp, ProverAsm.Mle.mulE_eq]
     simp only [lo, hiF, ProverAsm.Mle.F192.toE_ofE]
-    ring
   -- The step's effect, at either leaf.
   have step : ∀ st3 : MachineState, Match env' wPost.S0 st3.data →
       Base F buf pend len m1 st3.data ∧ reg st3.data .rax = ax ∧

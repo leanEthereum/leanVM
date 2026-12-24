@@ -243,6 +243,7 @@ theorem slots_spec (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc)
       by rw [hrdi1']; exact fun l hl i hi hin ↦ hb0.rt.2.2.2.2.2 l hl i hi (by
         obtain ⟨j, hj, he⟩ := eq_add_of_inRange hin
         rw [he]; exact houtS j hj),
+      by rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega,
       hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨σ2, hpost⟩, hdf2⟩ ↦ ?_
   have hrsp2' : rspOf st2.data = fb m0 + 8#64 := by rw [hrsp2, hrsp1']
   -- The walk after it, the frame's base.

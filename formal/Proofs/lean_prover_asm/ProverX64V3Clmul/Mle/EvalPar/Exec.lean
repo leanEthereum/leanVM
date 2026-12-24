@@ -157,6 +157,9 @@ public abbrev cuts : List Nat := [58, 62, 124, 153, 171, 182, 188, 193, 220, 259
   328, 333, 340, 358, 378, 398, 408, 415, 426, 431, 447, 454, 463, 467, 476, 481, 486, 492, 495, 501, 504,
   507, 514, 522, 533, 540, 547, 553, 564, 574, 584, 590]
 
+/-- The combine's cuts: `cuts` and its three `VPCMPGTQ`s (363, 370, 436), which `cmpgtAt` steps. -/
+public abbrev combCuts : List Nat := 363 :: 370 :: 436 :: cuts
+
 /-- The entry's cuts: `cuts` but the empty table's (62) and the epilogue's (467), so that the
 empty table's path runs to its `ret`. -/
 public abbrev entryCuts : List Nat := cuts.filter fun i ↦ i != 62 && i != 467
@@ -226,10 +229,10 @@ sym_walk wUnlock := run code (jumpTable code) cuts 280 unlockS
 sym_walk wInline := run code (jumpTable code) cuts 333 frS
 sym_walk wDone := run code (jumpTable code) cuts 340 doneS
 sym_walk wComb2 := run code (jumpTable code) cuts 378 comb2S
-sym_walk wBody := run code (jumpTable code) cuts 358 comb2bS
-sym_walk wBody2 := run code (jumpTable code) cuts 364 ((cmpgtAt code 363 wBody.S0).getD wBody.S0)
+sym_walk wBody := run code (jumpTable code) combCuts 358 comb2bS
+sym_walk wBody2 := run code (jumpTable code) combCuts 364 ((cmpgtAt code 363 wBody.S0).getD wBody.S0)
 sym_walk wBody3 := run code (jumpTable code) cuts 371 ((cmpgtAt code 370 wBody2.S0).getD wBody2.S0)
-sym_walk wComb1 := run code (jumpTable code) cuts 431 comb1S
+sym_walk wComb1 := run code (jumpTable code) combCuts 431 comb1S
 sym_walk wComb1b := run code (jumpTable code) cuts 437 ((cmpgtAt code 436 wComb1.S0).getD wComb1.S0)
 sym_walk wFree := run code (jumpTable code) cuts 447 freeS
 sym_walk wFree1 := run code (jumpTable code) cuts 453 free1S

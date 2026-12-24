@@ -148,7 +148,7 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.entJ
     wtOff := hwo
     outWt := fun i hi ↦ hout (r := (addrOf workerIdTlsIndexLabel, 16)) (by simp) hi
     cellE := hwt
-    cellNW := hpr.2.2.2.2.2
+    cellNW := hpr.2.2.2.2.2.1
     cellOff := fun j hj ↦ by
       have hq : DispatchReads pool wp T cell m.dmem (cell + BitVec.ofNat 64 j) :=
         .inr (.inr (.inr (.inl (FillTab.inRange_add_of_lt hj))))

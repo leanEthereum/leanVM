@@ -6,12 +6,12 @@ public import Elf.X64.Sym.Walk
 /-!
 # `VPCMPGTQ` against zero, one step (x86-64)
 
-The symbolic executor has no 64-bit signed compare of vectors (`vpcmpgt .W64`). `mle_eval_par`'s
-combine of the slots uses it only as `vpcmpgtq x, zero, dst`, the sign mask of `x`: lane `j` is all
-ones when `x`'s lane `j` has its top bit set, else zero. `cmpgt0F` computes those lanes when the
-first source's lanes are literal zeros, `cmpgtAt code i S` the state after directive `i` (such a
-`vpcmpgtq`), and `cmpgtAt_ok` steps the machine over it: a walk stuck at `i` goes on at `i + 1`
-from `cmpgtAt`'s state.
+`mle_eval_par`'s combine of the slots uses `vpcmpgtq` only as `vpcmpgtq x, zero, dst`, the sign
+mask of `x`: lane `j` is all ones when `x`'s lane `j` has its top bit set, else zero. `cmpgt0F`
+computes those lanes, in the form the combine's facts state (`maskS`), when the first source's lanes
+are literal zeros, `cmpgtAt code i S` the state after directive `i` (such a `vpcmpgtq`), and
+`cmpgtAt_ok` steps the machine over it: a walk cut at `i` (`combCuts`) goes on at `i + 1` from
+`cmpgtAt`'s state.
 -/
 
 namespace ProverX64V3Clmul.Mle.EvalPar
