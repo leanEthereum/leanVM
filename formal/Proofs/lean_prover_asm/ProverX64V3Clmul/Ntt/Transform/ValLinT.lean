@@ -45,6 +45,25 @@ theorem JobSpecInLive.weaken [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → Bi
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hrest⟩, hpost⟩
   exact ⟨hpc, hsp, σ', lines', ⟨⟨d, heq ▸ hs, hso⟩, hrest⟩, hpost⟩
 
+/-- **The trampoline's contract for an invariant and readiness that together imply the job's**: `JobSpecInLive.weaken`
+with part of the job's invariant carried in the readiness (the heap off the job's regions, which `InvFrameB` cannot
+frame and a run invariant can). -/
+theorem JobSpecInLive.weaken2 [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {job : Job} {cell : BitVec 64} {Inv Inv' : DataMem → Prop} {J : BitVec 64 → Prop}
+    {Ready Ready' : Claim → DataMem → Prop} {eff eff' : Claim → DataMem → DataMem}
+    {Same : DataMem → DataMem → Prop} {H : DataMem → List (BitVec 64 × Nat)} {Fresh : BitVec 64 → Prop}
+    {Live : LiveBound} (h : JobSpecInLive rt S T tbs off job cell Inv J Ready eff Same H Fresh Live)
+    (hIR : ∀ c d, Inv' d → Ready' c d → Inv d ∧ Ready c d)
+    (he : ∀ c d, ClaimOf T job.tasks c → Inv' d → Ready' c d → eff c d = eff' c d) :
+    JobSpecInLive rt S T tbs off job cell Inv' J Ready' eff' Same H Fresh Live := by
+  intro c hc σ lines m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, hinv, hrdy, hdf⟩, hhp, hrt, htls, hoff⟩, hfr⟩
+  have heq := he c m.dmem hc hinv hrdy
+  obtain ⟨hI, hR⟩ := hIR c m.dmem hinv hrdy
+  refine (h c hc σ lines m ⟨⟨⟨h1, h2, h3, h4, h5, h6, h7, hI, hR, hdf⟩, hhp, hrt, htls, hoff⟩, hfr⟩).mono
+    fun _ hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hrest⟩, hpost⟩
+  exact ⟨hpc, hsp, σ', lines', ⟨⟨d, heq ▸ hs, hso⟩, hrest⟩, hpost⟩
+
 /-- **The trampoline's contract with `Same` the job's `base`**, from one whose `Same` also lets bytes `C` change
 (`∃ d', SameOutside d d' C ∧ base d' e`, as `SameAfterCell` for a claim's `SCRATCH` cell): when, on every claim of
 the dispatch from memory with `Inv` and the claim's `Ready`, `base` to the claim's effect absorbs a change on `C`
