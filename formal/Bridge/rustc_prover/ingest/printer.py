@@ -8,7 +8,8 @@ Usage: printer.py NAMES > Print.lean   (then `lake env lean --run Print.lean OUT
 import sys
 
 rows = [l.split() for l in open(sys.argv[1], encoding="utf-8") if not l.startswith("#")]
-rows = [(sym, name, d) for sym, name, d, ok in rows if ok == "1"]
+# A fifth column (the label where a cut function's ingested prefix ends) does not change the print.
+rows = [(r[0], r[1], r[2]) for r in rows if r[3] == "1"]
 print("import Kraken.X64.PrintATT")
 for _, name, d in rows:
     print(f"import Bridge.ProverX64V3Clmul.Code.{d}.{name}")
