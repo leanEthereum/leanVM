@@ -278,8 +278,8 @@ variable [Kraken.Labels] {rt : Runtime} {S frameSize bufOff : Nat} {kind : Table
   {m0 m : MachineData}
 
 /-- **`FillBlockPost` at the end** `m`: memory changed only at `W`, in the frame region, at `Hp`, in `TABLES`' 56
-bytes, in the outer memory and in bytes unmapped at the start; the runtime at `σ'` (`BlockRtAt`); RSP and the
-direction flag; the buffer, the live slots and the registers. -/
+bytes, in the outer memory and in bytes unmapped at the start; the runtime at `σ'` (`BlockRtAt`, the hole left alone
+among it); RSP and the direction flag; the buffer, the live slots and the registers. -/
 theorem post_of (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y a Fresh d0 σ lines t m0) (hS8 : 8 ≤ S)
     {keep : List (Nat × Nat)} {regs : List Reg64} {W Hp : BitVec 64 → Prop}
     (hs : SameOutside m0.dmem m.dmem (fun q => W q ∨ Hp q ∨ OutB S frameSize σ T lines m0 q ∨ Unm m0 q))
@@ -294,7 +294,7 @@ theorem post_of (h : FillBlockPre rt S frameSize bufOff kind FrameAt T tbs off y
   have hnw : NoWrap (rspOf m0) frameSize := h.2.2.2.2.2.2.2.2.2.2.2.2.1
   refine ⟨hrsp, hdf, hk, hbuf, hkeep, hregs, σ', hrt.rtStep rfl rfl, hrt.heap,
     gPowTablesMem_mono hrt.tables.2 fun _ _ => trivial, hrt.newLive, hrt.keep, fun h0 b hb i hi => ?_,
-    fun q hq => ?_, hrt.kept56⟩
+    fun q hq => ?_, hrt.kept56, hrt.hole⟩
   · rcases hrt.blocks b hb with hb0 | hnew
     · rw [h0] at hb0
       cases hb0

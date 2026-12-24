@@ -81,7 +81,7 @@ theorem common_call (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 d2 : Ma
   obtain ⟨⟨σ1, hrt⟩, hdf1, hkg⟩ := hC
   refine ⟨⟨σ1, hrt.frame hk hso fun p hp => ?_⟩, hdf.trans hdf1, fun x hx => (hg x hx).trans (hkg x hx)⟩
   obtain ⟨hoff, hsome, hT, hbl⟩ := stack_byte hpre hJ.s8 (scratch_below hrsp1 hSc hS.1 hnw hp).1
-  exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hbl⟩
+  exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hbl, hsome⟩
 
 /-- **`clmul`'s call from a lookup's two tables' load cut** `lkCut i .T` to the cut after it, `lkCut i .M`: RAX and
 RDX the carry-less product of the two words, given the ghosts the call keeps (`R`, with `lkKeep`) and the lookups

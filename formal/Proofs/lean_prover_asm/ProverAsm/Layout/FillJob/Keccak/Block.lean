@@ -212,7 +212,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hspec : KeccakBlockSpec x.r
     rfl
   rw [est]
   refine hrun.mono fun st' h ↦ h.elim (fun ⟨hpc', hpost⟩ ↦ .inl ?_) .inr
-  obtain ⟨hrsp', hdf', hkept, hbuf', hkeep, hregs', σ', hst, hheap, htab, hnew, hbuilt, hfresh, hso, h56⟩ := hpost
+  obtain ⟨hrsp', hdf', hkept, hbuf', hkeep, hregs', σ', hst, hheap, htab, hnew, hbuilt, hfresh, hso, h56, hhk⟩ := hpost
   obtain ⟨⟨⟨fB, ft, ⟨σ0', -⟩, hdone, -⟩, hrows, -⟩, -⟩ := hA.p
   obtain ⟨f20, f21, f22, f23, f24, f25⟩ := fB
   have hft := hx.frTop
