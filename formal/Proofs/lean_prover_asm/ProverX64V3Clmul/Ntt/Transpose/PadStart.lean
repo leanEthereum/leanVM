@@ -74,7 +74,7 @@ theorem pad_start (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
       have cov := lane_cov
       simp only [Bool.and_eq_true] at cov
       exact cov.1.1.1.1.1.1.1.2) rfl
-    (fun a h ↦ (hR.linesOut hx.tlsT (hcw a (hW a h))).elim .inl .inr) ?_ ?_
+    (fun a h ↦ (hR.linesOut hx.scr (hcw a (hW a h))).elim .inl .inr) ?_ ?_
     (fun q hq ↦ by simp [c210, base] at hq) ⟨⟨hTS', h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn',
       hle, e54, hF'⟩, hpd, 1, le_refl _, htr2, e56, ?_, hR'⟩, rfl⟩
   · refine fresh_lane hx (B := c210) (g := g') rfl hHG hVG (g17_eq hA : g 17 = x.fb)

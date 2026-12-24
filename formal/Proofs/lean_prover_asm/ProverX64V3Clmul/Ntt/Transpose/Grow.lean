@@ -1,6 +1,7 @@
 module
 
-public import ProverX64V3Clmul.Ntt.Transpose.Regrow
+public import ProverX64V3Clmul.Ntt.Transpose.Lines
+public import ProverX64V3Clmul.Ntt.Scratch.Regrow
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -26,29 +27,17 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- The lines a tile needs: `⌈chunk / 8⌉`. -/
-def needOf (x : Ctx) : Nat := (x.c.chunk + 7) / 8
-
 /-- **In the lines' growth** (`c379`, `c117`, `c132`): the tile's facts, the old length (ghost `j`:
 `69`, then `73`), the tile longer than its words, the lines to add (ghost `70`), the scratch
 borrowed at lines `l` enough for the tile, its length the old one, its buffer as `B` has it. -/
 def PG [Kraken.Labels] (x : Ctx) (j : Nat) (B : BitVec 64 → Prop) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
-  TS x g d ∧ (g j).toNat * 8 < x.c.chunk ∧ g 70 = BitVec.ofNat 64 (needOf x - (g j).toNat) ∧
-    ∃ l, RtIn x d l (g j).toNat (2 ^ 64 - 1) ∧ needOf x ≤ l.2 ∧ B l.1
+  TS x g d ∧ (g j).toNat * 8 < x.c.chunk ∧ g 70 = BitVec.ofNat 64 (needOf x.c.chunk - (g j).toNat) ∧
+    ∃ l, RtIn x.scr d l (g j).toNat (2 ^ 64 - 1) ∧ needOf x.c.chunk ≤ l.2 ∧ B l.1
 
 end
 
 public section
-
-/-- The `RawVecInner` of lines `l`'s block: none without lines, else the lines'. -/
-theorem block_hdrOf {l : BitVec 64 × Nat} (hl : l.2 < 2 ^ 64) :
-    (hdrOf l).block 64 = if l.2 = 0 then [] else [lineBlock l] := by
-  have e : (BitVec.ofNat 64 l.2).toNat = l.2 := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hl]
-  by_cases h : l.2 = 0
-  · simp [VecHdr.block, hdrOf, h]
-  · have h' : ¬ BitVec.ofNat 64 l.2 = 0#64 := fun he ↦ h (by rw [← e, he]; rfl)
-    simp [VecHdr.block, hdrOf, h, e, lineBlock, lineBytes, h']
 
 /-- The lines to add, as the code computes them: `need - len`. -/
 theorem v70_toNat [Kraken.Labels] {env : Env} {len c : Nat} (hl : (Sym.load 8 24 8).eval env = BitVec.ofNat 64 len)
@@ -57,17 +46,6 @@ theorem v70_toNat [Kraken.Labels] {env : Env} {len c : Nat} (hl : (Sym.load 8 24
   have hn := needS_eval h43 hc
   show (needS.eval env - (Sym.load 8 24 8).eval env).toNat = _
   rw [hl, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, hn, len_toNat hlen]; omega), hn, len_toNat hlen]
-
-/-- The callee's stack below a smaller RSP-relative bound is the larger one's. -/
-theorem scratch_mono_le {m : MachineData} {S S' : Nat} (hS : S ≤ (rspOf m).toNat) (hle : S' ≤ S)
-    {p : BitVec 64} (hp : scratch m S' p) : scratch m S p := by
-  unfold scratch InRange at *
-  have := p.isLt
-  have := (rspOf m).isLt
-  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat] at hp ⊢
-  rw [Nat.mod_eq_of_lt (show S' < 2 ^ 64 by omega)] at hp
-  rw [Nat.mod_eq_of_lt (show S < 2 ^ 64 by omega)]
-  omega
 
 section
 variable [Kraken.Labels] {x : Ctx}
@@ -84,21 +62,11 @@ theorem Ok.calleeS (hx : Ok x) {d : MachineData} (hrsp : rspOf d = x.fb) {p : Bi
   have hfb := hx.fb_toNat
   have hS : x.S + 56 ≤ (rspOf d).toNat := by
     rw [hrsp, hfb]; simp only [Ctx.n, tlmStack, tlmFrame] at h1; omega
-  refine ⟨hx.calleeStack hrsp (scratch_mono_le hS (by omega) h), hx.calleeRet hrsp ?_⟩
+  refine ⟨hx.calleeStack hrsp (scratch_mono_le hS (by omega) h), hx.scr.calleeRet hrsp ?_⟩
   refine scratchRet_mono hS (S' := x.S) (by omega) ?_
   unfold scratch InRange at h
   unfold scratchRet InRange
   omega
-
-/-- A byte of the call's stack is none of the runtime's memory at the entry. -/
-theorem Ok.stackNotRtMem (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.n p) :
-    ¬ RtMem x.σ0 x.T x.lines x.m0.dmem p := fun h ↦ by
-  rcases h with h | h | ⟨i, hi, h⟩
-  · exact hx.stackNotOwn hp h
-  · have := hx.stackMapped hp
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
-  · exact hx.scratchOff i hi p (.inr h) hp
 
 omit [Kraken.Labels] in
 /-- The `RawVecInner`'s bytes, the cell's from `8` to `24`, are a range of region `8`. -/
@@ -119,7 +87,7 @@ variable [Host] {k : Nat} {x : Ctx}
 grown, or to a stop. -/
 theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st)
-    {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st.data l len 0) (hs : len * 8 < x.c.chunk)
+    {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x.scr st.data l len 0) (hs : len * 8 < x.c.chunk)
     {st1 : MachineState} (hm : Match (c98.envAt k g st.data) w98.S8 st1.data)
     (hpc : Stop.Ok (c98.envAt k g st.data) k st1 (.call reserveLbl 379)) :
     Eventually (step1 Host.exe)
@@ -159,24 +127,25 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
       show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero])
   have hrdi : reg st1.data .rdi = x.cell + 8#64 := (hm.regs .rdi _ w98_8_regs.2.1).trans hHG.2.2.2.2.2.1
   have hrsi : reg st1.data .rsi = BitVec.ofNat 64 len := (hm.regs .rsi _ w98_8_regs.2.2.1).trans hlen
-  have hrdx : (reg st1.data .rdx).toNat = needOf x - len := by
+  have hrdx : (reg st1.data .rdx).toNat = needOf x.c.chunk - len := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ w98_8_regs.2.2.2.1]
     exact v70_toNat hlen h43 hc7 hlen8 (by omega)
   have hrsiN : (reg st1.data .rsi).toNat = len := by rw [hrsi, len_toNat hlen8]
   have hbase : (c98.envAt k g st.data).regions.length = 14 := rfl
+  have hSS : x.scr.S = x.S := rfl
   -- The block of the old lines.
   have hblk := block_hdrOf hl64
   have hR0 := hR1.1 0 h0
-  rw [lines0_zero] at hR0
+  rw [(show x.scr.linesW _ 0 = _ from ScrCtx.linesW_self)] at hR0
   have hstack : ∀ p, InRange (rspOf st1.data - BitVec.ofNat 64 x.S) (x.S + 8) p → scratchRet x.m0 x.n p :=
     fun p hp ↦ by
       obtain ⟨h1, -, -⟩ := hx.n_toNat
       have hfb := hx.fb_toNat
-      exact hx.calleeRet hrsp1 (scratchRet_mono (by rw [hrsp1, hfb]; simp only [Ctx.n, tlmStack, tlmFrame] at h1; omega)
+      exact hx.scr.calleeRet hrsp1 (scratchRet_mono (by rw [hrsp1, hfb]; simp only [Ctx.n, tlmStack, tlmFrame] at h1; omega)
         (by omega) hp)
   have hcellb : ∀ p, InRange (x.cell + 8#64) 16 p → InRange x.cell scratchCellBytes p := fun p h ↦ cell8_sub hcnw h
   have hpre : ReservePreFor lineBytes lineBytes true x.rt x.S σ1 (hdrOf l) st1.data := by
-    refine ⟨hm.df.trans hdf, RtPre.mono (hx.rtPreCall hrt1 hR1.2.2.2.1 hk1 hrsp1) (by omega), ⟨?_, ?_⟩,
+    refine ⟨hm.df.trans hdf, RtPre.mono (hx.scr.rtPreCall hrt1 hR1.2.2.2.1 hk1 hrsp1) (Nat.le_add_right _ _), ⟨?_, ?_⟩,
       ?_, ?_, fun _ ↦ ⟨?_, ?_⟩, ?_, fun p hp ↦ ?_, fun s hs' i hi hin ↦ ?_⟩
     · rw [hrdi, show (hdrOf l).cap.toNat = l.2 from by
         show (BitVec.ofNat 64 l.2).toNat = l.2; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hl64]]
@@ -244,7 +213,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
         · rw [List.mem_singleton] at hr
           subst hr
           exact apart_of_ne (by omega) hlp fun i hi j hj he ↦
-            hx.stackNotRtMem (stk i hi) (he ▸ hR1.2.1 0 h0 _ (by rw [lines0_zero]; exact lin j hj))
+            hx.scr.stackNotRtMem (stk i hi) (he ▸ hR1.2.1 0 h0 _ (by rw [(show x.scr.linesW _ 0 = _ from ScrCtx.linesW_self)]; exact lin j hj))
     · rw [hrdi] at hp
       obtain ⟨b, hb, hp⟩ := hp
       rw [List.mem_singleton] at hb
@@ -263,7 +232,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     (Env.base_eq (env := env) (b := g 18) (n := 8) rfl).symm.trans (hA.m.labels _ 2 rfl)
   have e19 : g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := g 19) (n := 8) rfl).symm.trans (hA.m.labels _ 3 rfl)
-  have hneed : len < needOf x := by unfold needOf; omega
+  have hneed : len < needOf x.c.chunk := by unfold needOf; omega
   rw [reserveLbl_eq] at hpc
   refine Eventually.mono (At2.callS (H' := Hh x) (P' := PG x 69 fun _ ↦ True) hA hm hpc (hres σ1 (hdrOf l)) hpre rfl
     (σ := [(69, .load 8 24 8), (70, v70S)]) (res := []) (resM := []) (p := 14)
@@ -277,10 +246,10 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
   have e30 : g' 30 = g 30 := rfl
   have h69 : g' 69 = BitVec.ofNat 64 len := hlen
   have h69n : (g' 69).toNat = len := by rw [h69, len_toNat hlen8]
-  have h70 : (g' 70).toNat = needOf x - len := by
+  have h70 : (g' 70).toNat = needOf x.c.chunk - len := by
     rw [← hrdx, show reg st1.data .rdx = _ from hm.regs .rdx _ w98_8_regs.2.2.2.1]
     rfl
-  have hcapN : needOf x ≤ h'.cap.toNat := by omega
+  have hcapN : needOf x.c.chunk ≤ h'.cap.toNat := by omega
   have hown1 : ∀ p, σ1.own p → x.Out p ∨ Unm x.m0 p := hR1.2.2.2.2.2.1
   have hfoot : ∀ a, InLim env [(0, 0, 104), (8, 0, 8)] a ∨ (σ1.own a ∨ scratch st1.data x.S a ∨
       (InRange (x.cell + 8#64) 16 a ∨ InRegions ((hdrOf l).block lineBytes) a) ∨
@@ -290,7 +259,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     · exact (hown1 a h).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
     · exact .inl (hx.calleeS hrsp1 h).2
     · exact .inr (.inr (.inr ⟨0, h0, .inl (hcellb a h)⟩))
-    · exact (hR1.linesOut h0 (inRegions_hdrOf h)).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
+    · exact (hR1.linesOut hx.scr (inRegions_hdrOf h)).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
     · exact .inr (.inr (.inl (unm a h)))
   have hs2 := hW.trans hpost.2.2.2.1
   have hmo2 := hmo.trans hx hs2 hfoot
@@ -303,7 +272,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
       BitVec.eq_of_toNat_eq (by rw [h70, h69n, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]),
       (h'.ptr, h'.cap.toNat), by
         rw [h69n]
-        exact RtIn.of_reserve hx hrt1 hF1 hot1 hR1 hk1 (fun p h ↦ (hx.calleeS hrsp1 h).2) hpost hraw
+        exact RtIn.of_reserve hx.scr hrt1 hF1 hot1 hR1 hk1 (fun p h ↦ (hx.calleeS hrsp1 h).2) hpost hraw
           (by omega) (by omega) hal' hbl' hlive hmv hno, hcapN, trivial⟩⟩
   · rcases h with h | h | (h | h) | h
     · exact .inr (.inl (.inl h))
@@ -314,7 +283,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
   · rcases h with h | h | h | h
     · exact hown1 a h
     · exact .inl (.inl (hx.calleeS hrsp1 h).1)
-    · exact hR1.linesOut h0 h
+    · exact hR1.linesOut hx.scr h
     · exact .inr (unm a h)
   · have hr14 : r < 14 := by
       refine Nat.lt_of_not_le fun hc ↦ ?_
@@ -325,7 +294,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     rcases h with h | h | h | h
     · exact hoff i hi (hR1.2.2.2.1 _ h)
     · exact hA.outer r b n hr (by simp [c98, base]) i hi (.inl (hx.calleeS hrsp1 h).1)
-    · exact hoff i hi (hR1.2.1 0 h0 _ (by rw [lines0_zero]; exact h))
+    · exact hoff i hi (hR1.2.1 0 h0 _ (by rw [(show x.scr.linesW _ 0 = _ from ScrCtx.linesW_self)]; exact h))
     · exact hoff i hi (.inr (.inl (unm _ h)))
   · rcases covered_cov (gC_gok _ [] [] env st2.data) w98_8_cov (H' := Hh x g')
         (fun a h ↦ by unfold Hh at h ⊢; rwa [e30]) a h with h | h
