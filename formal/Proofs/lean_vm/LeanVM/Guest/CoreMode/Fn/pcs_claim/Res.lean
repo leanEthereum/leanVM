@@ -10,7 +10,6 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_claim.Fam
 public import LeanVM.Guest.CoreMode.HeapCSig
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_claim

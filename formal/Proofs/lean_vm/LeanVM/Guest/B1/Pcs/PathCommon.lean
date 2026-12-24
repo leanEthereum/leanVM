@@ -13,7 +13,6 @@ public import LeanVM.Guest.B1.Pcs.Walk
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
-import LeanVM.Guest.B1.Bits.QueryWindows
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.CoreLemmas

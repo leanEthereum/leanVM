@@ -13,7 +13,6 @@ public import LeanVM.Guest.CoreMode.Fam.CarryDefs
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.CoreMode.Fam.SemReg
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.ResF
 import LeanVM.Guest.CoreMode.Route

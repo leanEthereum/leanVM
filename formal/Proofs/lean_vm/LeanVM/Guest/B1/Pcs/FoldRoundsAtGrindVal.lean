@@ -9,7 +9,6 @@ module
 public import LeanVM.Guest.B1.Pcs.FoldRoundsComplete
 public import LeanVM.Guest.B1.KeccakGkr.WinTab
 public import LeanVM.Guest.Exact.Defs
-import LeanVM.Guest.B1.Whir.CLoop
 import LeanVM.Guest.B1.Bits.GrindRc
 import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.B1.Bits.GrindWin

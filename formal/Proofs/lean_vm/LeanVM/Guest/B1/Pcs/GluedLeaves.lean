@@ -22,7 +22,6 @@ public import LeanVM.Guest.B2C.RunsFit
 public import LeanVM.Guest.B2C.RunsConsec
 import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Common.NoWitMute
 import LeanVM.Guest.Lift.OsCallees
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits

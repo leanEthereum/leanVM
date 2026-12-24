@@ -17,7 +17,6 @@ import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.EndExecDefs
-import LeanVM.Guest.EndExecW
 import LeanVM.Guest.Value.Bits
 
 /-!

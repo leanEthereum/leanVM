@@ -26,7 +26,6 @@ import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Pcs.QueriesPre
 import LeanVM.Guest.B1.Pcs.PathFrames
-import LeanVM.Guest.EndExecW
 import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Bits

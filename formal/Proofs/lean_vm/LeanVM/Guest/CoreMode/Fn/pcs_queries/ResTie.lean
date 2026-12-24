@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.Fn.pcs_queries.FamDefs
 public import LeanVM.Guest.CoreMode.HeapCSig
 import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_queries__L_loop0

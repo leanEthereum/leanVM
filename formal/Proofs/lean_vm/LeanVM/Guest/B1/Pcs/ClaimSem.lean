@@ -12,9 +12,7 @@ public import LeanVM.Guest.B1.Pcs.ClaimWalk
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.Vc
-import LeanVM.Guest.CoreLemmas
 import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Tower
 
 /-!

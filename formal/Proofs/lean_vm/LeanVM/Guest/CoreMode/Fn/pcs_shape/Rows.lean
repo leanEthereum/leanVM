@@ -12,7 +12,6 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_shape.RowDefs
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeDefs
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.Site
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 

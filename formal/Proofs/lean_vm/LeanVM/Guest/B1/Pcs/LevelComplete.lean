@@ -10,8 +10,6 @@ module
 public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.B1.Pcs.LevelPartsC
 public import LeanVM.Guest.B1.Whir.SlowSpec
-import LeanVM.Guest.B1.Whir.IsZero
-import LeanVM.Guest.B1.Fs.SqueezePoint
 import LeanVM.Guest.B1.Tables.Perms
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc

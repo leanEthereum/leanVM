@@ -10,7 +10,6 @@ public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `pcs_glued`: the runs it reads at loaded counts

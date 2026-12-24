@@ -11,7 +11,6 @@ public import LeanVM.Guest.Exact.Defs
 import LeanVM.Guest.B1.Opening.QueriesLeaf
 import LeanVM.Guest.B1.Opening.QueriesComplete2
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
 import LeanVM.Guest.Value.Tower
 import Mathlib.Tactic.IntervalCases
 

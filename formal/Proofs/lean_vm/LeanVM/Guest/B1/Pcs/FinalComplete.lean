@@ -10,8 +10,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Final
 public import LeanVM.Guest.B1.Pcs.LevelPartsC
-import LeanVM.Guest.B1.Fs.MessageComplete
-import LeanVM.Guest.B1.Eq.FoldFinal
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.CoreLemmas

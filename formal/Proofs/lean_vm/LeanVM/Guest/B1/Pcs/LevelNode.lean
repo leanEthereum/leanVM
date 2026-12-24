@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Pcs.FlatGRBK
 public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.B1.Digest.PlacedPops
 public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrindChk
-import LeanVM.Guest.B1.KeccakGkr.FlatGI
 
 /-!
 # `pcs_level`'s node

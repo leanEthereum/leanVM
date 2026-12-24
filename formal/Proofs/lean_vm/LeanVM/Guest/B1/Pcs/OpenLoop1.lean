@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Pcs.OpenLeaves
 public import LeanVM.Guest.B1.Pcs.GluedAt
 public import LeanVM.Guest.B1.Common.DemandsO
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Common.NoWitMute
 import LeanVM.Guest.Exact.Ok
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits

@@ -18,7 +18,6 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_shape.Site
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.B1.Digest.Chain
-import LeanVM.Guest.CoreMode.Fn.pcs_open.Loop0Ret
 import LeanVM.Guest.CoreMode.Fn.pcs_path.Sem
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.HeapCRun

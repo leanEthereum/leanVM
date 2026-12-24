@@ -14,7 +14,6 @@ public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.Data.NameStrings
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorRet
-import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.Ring

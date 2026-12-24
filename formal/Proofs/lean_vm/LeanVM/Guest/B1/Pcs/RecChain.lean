@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.PathTies
 public import LeanVM.Guest.B1.Pcs.RecCells
-import LeanVM.Guest.Value.Bits
 
 /-!
 # The record chain of a leanPCS level

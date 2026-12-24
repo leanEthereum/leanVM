@@ -22,7 +22,6 @@ public import LeanVM.Guest.B1.Pcs.Shape
 import LeanVM.Guest.CoreMode.Fam.PcsLevelSem
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.Fn.pcs_path.Sem
-import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.Pcs.LevelParts
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.Value.Bits

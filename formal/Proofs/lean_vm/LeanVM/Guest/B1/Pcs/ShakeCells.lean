@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Pcs.Frames
 public import LeanVM.Guest.B1.Pcs.ShakeFrame
 public import LeanVM.Guest.Pcs.ShakeChain
 public import LeanVM.Guest.Value.KeccakChain
-import LeanVM.Guest.Value.KeccakEval
 import LeanVM.Guest.Value.Tower
 import Mathlib.Tactic.IntervalCases
 

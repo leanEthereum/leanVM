@@ -9,10 +9,7 @@ module
 public import LeanVM.Guest.B1.Pcs.PathMergeComplete2
 public import LeanVM.Guest.B1.Pcs.PathOwn
 public import LeanVM.Guest.B1.Pcs.PathReachComplete
-import LeanVM.Guest.B1.Pcs.PathMerge
-import LeanVM.Guest.B1.Pcs.ShakeBody
 import LeanVM.Guest.B1.Pcs.ShakeComplete
-import LeanVM.Guest.B1.Pcs.SameDigest
 import LeanVM.Guest.Value.Bits
 
 /-!

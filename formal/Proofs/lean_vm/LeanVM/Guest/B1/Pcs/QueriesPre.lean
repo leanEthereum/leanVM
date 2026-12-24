@@ -7,8 +7,6 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.QueriesSound
-import LeanVM.Guest.B1.Opening.QueriesMain
-import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.Ring

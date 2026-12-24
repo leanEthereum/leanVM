@@ -12,7 +12,6 @@ import Common.Lanes
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 

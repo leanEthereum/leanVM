@@ -11,7 +11,6 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeQ
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorDefs
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorBody
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.Rows
-import LeanVM.Guest.CoreMode.Fam.LoopCtr
 import LeanVM.Guest.CoreMode.Fam.ResT
 import LeanVM.Guest.Memory.LoopPath
 import LeanVM.Guest.EndExecW

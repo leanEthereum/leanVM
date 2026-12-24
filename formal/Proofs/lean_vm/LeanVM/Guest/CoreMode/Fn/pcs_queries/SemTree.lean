@@ -10,7 +10,6 @@ public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.PcsRecDefs
 public import LeanVM.Guest.B1.Pcs.Tree
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
-import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.Memory.Straight
 import LeanVM.Guest.StmtsAppend

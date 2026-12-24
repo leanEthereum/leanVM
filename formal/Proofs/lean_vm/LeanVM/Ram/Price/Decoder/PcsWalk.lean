@@ -5,7 +5,6 @@ public import LeanVM.Ram.Price.Decoder.PcsWalkSkel
 import LeanVM.Ram.Price.Decoder.PcsWalkOpen
 import LeanVM.Ram.Price.Decoder.LinkWalk
 import LeanVM.Ram.Price.Decoder.LinkConst
-import LeanVM.Ram.Price.Decoder.LinkKit
 
 /-!
 # The decoder compiled: a leanPCS opening's walk
