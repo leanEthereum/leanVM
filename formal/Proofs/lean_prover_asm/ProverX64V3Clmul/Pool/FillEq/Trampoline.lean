@@ -330,7 +330,12 @@ theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept
   have hv : VecSpecs k := ⟨const_spec hp hdk, row_spec hp hdk, group_spec hp hdk, vz_spec hp hdk⟩
   refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
-      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf⟩, ?_⟩
+      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf, ?_⟩, ?_⟩
+  -- The hole: memory changed only in the output and the stack, both mapped.
+  · refine ProverAsm.Runtime.HoleKept.of_sameOutside (R := fun p ↦ scratch m S p ∨ y.Out p)
+      (fun p hp ↦ ?_) fun p hp ↦ hp.elim (hst.isSome_of_scratch le_rfl) hinv.out_mapped.isSome_of_inRange
+    rw [hso p fun h ↦ hp (.inl h), get?_fillEff fieldMul hinv.ok,
+      ite_eq_right fun h ↦ hp (.inr h.out)]
   -- Memory changed only in the output and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ FillJ y p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by

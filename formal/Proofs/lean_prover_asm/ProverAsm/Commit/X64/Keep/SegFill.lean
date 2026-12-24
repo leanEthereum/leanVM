@@ -10,8 +10,9 @@ public import ProverAsm.Runtime.MerkleInst.Complete
 After a `lock xadd` that fills its unit the claim climbs on from the unit's first node. The boundary there
 relates memory that other claims change to the model's state. This module gives what the model says there:
 
-- `units_of_node`: in a run, a task about to climb a group above the cut stands at a unit its arrivals filled,
-  so the unit's count is the group's size (`Inv.count`, `Inv.rng`); no other claim arrives there;
+- `units_of_node`: in a run, a task about to climb a group of a stage after the first (with less than `64` fuel)
+  stands at a unit its arrivals filled, so the unit's count is the group's size (`Inv.count`, `Inv.rng`); no
+  other claim arrives there;
 - `sinkRep_own`: the representation (`sinkRep`) survives the claim's own steps on the builder, memory that
   holds the model's new nodes and counters, the job's other bytes unchanged.
 -/
@@ -29,15 +30,16 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Runtime.Merkle
 section
 variable {cx : Ctx} {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS}
 
-/-- **A task about to climb above the cut stands at a filled unit**: in a run, a task at `.node fuel L F n`
-with `L` above the cut holds a group of a stage after the first, which is available only once every group of
-its unit arrived (`Inv.rng`), so its unit `F / n` counts `n` (`Inv.count`). -/
+/-- **A task about to climb with less than the first stage's fuel stands at a filled unit**: in a run, a task
+at `.node fuel L F n`, `fuel < 64`, holds a group of a stage after the first (`held_of_node`: the fuel is `64`
+less the stage), which is available only once every group of its unit arrived (`Inv.rng`), so its unit `F / n`
+counts `n` (`Inv.count`). -/
 theorem units_of_node (hR : cx.Run x B0 C B φ) {t fuel L F n : Nat} (hx : x.2 t = .node fuel L F n)
-    (hL : cx.sh.c < L) : x.1.units L (F / n) = n := by
-  obtain ⟨s, g, hh, -, rfl, rfl, rfl⟩ := held_of_node hR hx
+    (hf : fuel < 64) : x.1.units L (F / n) = n := by
+  obtain ⟨s, g, hh, hfs, rfl, rfl, rfl⟩ := held_of_node hR hx
   have hI := hR.inv
   cases s with
-  | zero => exact absurd hL (by rw [Shape.L_zero]; omega)
+  | zero => omega
   | succ s =>
     obtain ⟨hs1, -, hav⟩ := hI.rng (s + 1) g (by rw [hh]; exact GS.noConfusion)
     have hav' : ∀ g' < cx.sh.R s, φ s (g * cx.sh.R s + g') = .arr := hav

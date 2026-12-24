@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.ReplicateFn.Model
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `replicate`'s job on the pool (x86-64)
@@ -192,7 +193,15 @@ theorem replJob_keepsLive {Smc : Nat} (hrepl : ReplSpec Smc) (rt : Runtime) (T :
     · rw [hTR.foldl_writes cl.start (cl.stop - cl.start) m.dmem p fun ⟨t, _, _, hr⟩ ↦ hreg ⟨t, hr⟩]
       refine hso p fun h ↦ h.elim (fun ⟨t', h1, h2, hs', hp'⟩ ↦ hreg ⟨t', ?_, hcopied t' p hs' hp'⟩) hp
       rw [hrdx'] at h2; show t' < (replJob env c).tasks; omega
-  refine ⟨⟨⟨_, rfl, fun p hp ↦ heff p fun h ↦ hp (.inl h)⟩, hsv, hdf'.trans hdf⟩, ?_, (fun _ h ↦ nomatch h),
+  -- The hole: memory changed only in the window and the stack, both mapped.
+  have hH : HoleKept m st.data := HoleKept.of_sameOutside
+    (R := fun p ↦ InRange c.dst c.winBytes p ∨ scratch m (replStack Smc) p)
+    (fun p hp ↦ hso p fun h ↦ hp (h.elim (fun ⟨t', h1, h2, hs', hp'⟩ ↦ by
+      rw [hrdx'] at h2
+      exact .inl (taskReg_win (show t' < (replJob env c).tasks by omega) hR hinv.winNw
+        (hcopied t' p hs' hp'))) .inr))
+    fun p hp ↦ hp.elim hinv.win.isSome_of_inRange (hst'.isSome_of_scratch le_rfl)
+  refine ⟨⟨⟨_, rfl, fun p hp ↦ heff p fun h ↦ hp (.inl h)⟩, hsv, hdf'.trans hdf, hH⟩, ?_, (fun _ h ↦ nomatch h),
     fun b hb h ↦ h.elim (fun hn ↦ absurd hb hn) fun hl ↦ .inr hl⟩
   -- The runtime untouched: memory changed only in the job's bytes and the stack.
   have hW : SameOutside m.dmem st.data.dmem (fun p ↦ replJ env c p ∨ scratchRet m (replStack Smc) p) := fun p hp ↦

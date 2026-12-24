@@ -106,7 +106,7 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
     ⟨hpre, by rw [hrdi]; exact fun i hi ↦ hk _ (htlsAt.1 i hi), by rw [hrdi]; exact htlsAt.2.1,
       hm.df.trans hx.1⟩ rfl (Rc := fun a ↦ x.σ0.own a ∨ scratch st1.data x.S a ∨
         (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone) wEntry_1
-    fun st2 ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩ ↦ ?_
+    fun st2 ⟨⟨σ', hpost, hlive, hrax, _⟩, hdf2⟩ ↦ ?_
   have hscr : ∀ a, scratch st1.data x.S a → InRange x.lo (x.n - 176) a := fun a h ↦ by
     unfold scratch at h
     unfold InRange at h ⊢

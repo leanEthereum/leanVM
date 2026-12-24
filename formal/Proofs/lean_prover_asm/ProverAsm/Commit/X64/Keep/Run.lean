@@ -246,7 +246,7 @@ theorem keep_spec (hp : Placed code k) {cell tb : BitVec 64} {off : Nat}
     fun pin ⟨σ, d, hps⟩ => ?_
   -- The flags' gap at `2^62`: the hole unmapped at the start (`CommitPre`), left alone to the pin's entry.
   have hg : FlagsGap cx.G0 d.dmem (BitVec.ofNat 64 (2 ^ 62)) :=
-    flagsGap_of_hole ((commit_holeUnmapped h).of_kept hps.2.2.2.2.2.2.2.2.2.2.2) (MerkleInst.G0_le cx)
+    flagsGap_of_hole ((commit_holeUnmapped h).of_kept hps.2.2.2.2.2.2.2.2.2.2) (MerkleInst.G0_le cx)
   obtain ⟨hm, hSR⟩ := hopen σ0 T pool wp sc msg m0 h pin σ d hps cx hcx _ hg
   have hL := layout_of_pin h hS hps
   have hI := inv_of_pin h hS hps

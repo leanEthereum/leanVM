@@ -62,7 +62,7 @@ theorem Call.topo_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64
       rw [hq] at h1 h2
       simp only [fsz] at aFT h1 h2
       omega
-    · unfold Call.heap at hx
+    · replace hx := Call.heap_src hx
       rw [inRange_iff hnS] at hx
       unfold Apart at aST
       omega
@@ -106,7 +106,7 @@ theorem baseF_140 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
     baseF c 140 g d :=
   ⟨by decide, h, fun _ => h22, fun _ => h23, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
-    fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega⟩
+    fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega⟩
 
 /-! ## `c106` to `c140` -/
 
@@ -127,7 +127,7 @@ theorem Call.s106 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       Eventually (step1 Host.exe)
         (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 140) c140 (fact c PM 140) g' s) s :=
     fun hm hpc hok hσ hv => .done _ (.inr ⟨_, Call.step hPM hA hm hpc hok
-      (fun q hq => .inl (List.mem_singleton.mp hq)) (by rw [hσ]; rfl) (by decide) (by simp [Call.EdgeOk])
+      (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) (by rw [hσ]; rfl) (by decide) (by simp [Call.EdgeOk])
       (baseF_140 (B0.next hB0 hm (by rw [hσ]; rfl) (by rw [hσ]; rfl))
         (by rw [gOf_none (by rw [hσ]; rfl)]; exact h22)
         (by simp only [gOf, sv, hσ, List.lookup]; exact hv))⟩)
@@ -176,7 +176,7 @@ theorem baseF_157 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
     (h26 : (g 26).toNat = c.plan.deepStart) : baseF c 157 g d :=
   ⟨by decide, h, fun _ => h22, fun _ => h23, fun _ => h24, fun _ => h25, fun _ => h26, fun h => by omega, fun h => by omega,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
-    fun h => by omega, fun h => by omega, fun h => by omega⟩
+    fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega⟩
 
 /-- **From `c140`**: to `c157` or a stop, with `L2 / num_ntts` (ghost `24`, the division at 156 up to
 `2^17` rows, else `0`) and `deep_start` (ghost `26`) the plan's. -/
@@ -233,7 +233,7 @@ theorem Call.s140 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
       Eventually (step1 Host.exe)
         (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 157) c157 (fact c PM 157) g' s) s :=
     fun hm hpc hok hσ hv => .done _ (.inr ⟨_, Call.step hPM hA1 hm hpc hok
-      (fun q hq => .inl (List.mem_singleton.mp hq)) (by rw [hσ]; rfl) (by decide) (by simp [Call.EdgeOk])
+      (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) (by rw [hσ]; rfl) (by decide) (by simp [Call.EdgeOk])
       (baseF_157 (B0.next hB1 hm (by rw [hσ]; rfl) (by rw [hσ]; rfl))
         (by rw [gOf_none (by rw [hσ]; rfl)]; show (g1 22).toNat = _; rw [elow 22 (by decide)]; exact h22)
         (by rw [gOf_none (by rw [hσ]; rfl)]; show (g1 23).toNat = _; rw [elow 23 (by decide)]; exact h23)
@@ -335,7 +335,8 @@ theorem baseF_mid {j : Nat} (hj : j = 180 ∨ j = 430) {g : Nat → BitVec 64} {
     (hrl : j = 180 → c.plan.readsLanes = false) : baseF c j g d :=
   ⟨by omega, h, fun _ => h22, fun _ => h23, fun h => by omega, fun _ => h25, fun _ => h26, fun _ => h27,
     fun h => .inl (h32 (by omega)), fun h _ => h32s (by omega), fun h => by omega, fun h => by omega,
-    fun h => by omega, fun h => by omega, fun h => by omega, fun _ h => hrl (by omega), fun h => by omega⟩
+    fun h => by omega, fun h => by omega, fun h => by omega, fun _ h => hrl (by omega), fun h => by omega,
+    fun h => by omega⟩
 
 /-- **From `c157`**: to `c180`, or to `c430` when the first gathered pass reads the lanes (`Plan::reads_lanes`),
 with `max_g` (ghost `27`) the plan's. -/
@@ -376,7 +377,7 @@ theorem Call.s157 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
         (fun s => AtStop s ∨ (∃ g', At2 k c.m0 fsz c.Out (c.heap 180) c180 (fact c PM 180) g' s) ∨
           ∃ g', At2 k c.m0 fsz c.Out (c.heap 430) c430 (fact c PM 430) g' s) s :=
     fun hm hpc hok hσ hrl => .done _ (.inr (.inl ⟨_, Call.step hPM hA hm hpc hok
-      (fun q hq => .inl (List.mem_singleton.mp hq)) (by rw [hσ]; rfl) (by decide)
+      (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) (by rw [hσ]; rfl) (by decide)
       (by show c.EdgeOk 157 180; simp [Call.EdgeOk])
       (baseF_mid (.inl rfl) (B0.next hB hm (by rw [hσ]; rfl) (by rw [hσ]; rfl))
         (by rw [gOf_none (by rw [hσ]; rfl)]; exact h22) (by rw [gOf_none (by rw [hσ]; rfl)]; exact h23)
@@ -443,7 +444,7 @@ theorem Call.s157 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
     simp only [gOf, sv, hσ, List.lookup]
     rfl
   refine .done _ (.inr (.inr ⟨_, Call.stepG (A := c157) (B := c430) hPM ⟨rfl, rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w157_2
-    (fun q hq => .inl (List.mem_singleton.mp hq)) (by rw [hσ]; rfl) (by decide) hEk
+    (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) (by rw [hσ]; rfl) (by decide) hEk
     (baseF_mid (.inr rfl) (B0.next hB hm (by rw [hσ]; rfl) (by rw [hσ]; rfl))
       (by rw [gOf_none (by rw [hσ]; rfl)]; exact h22) (by rw [gOf_none (by rw [hσ]; rfl)]; exact h23)
       (by rw [gOf_none (by rw [hσ]; rfl)]; exact h25) (by rw [gOf_none (by rw [hσ]; rfl)]; exact h26)
@@ -462,16 +463,17 @@ theorem lt32_of_or {L n : BitVec 64} (h : (L ||| n) >>> 32 = 0#64) : n.toNat < 2
   simp at this
   omega
 
-/-- The base part at `c196`: `c180`'s (the window's rows, ghost `28`, are the phase-memory part's), the plan not
-reading the lanes. -/
+/-- The base part at `c196`: `c180`'s, the plan not reading the lanes, the window's rows (ghost `28`) and words
+(`39`). -/
 theorem baseF_196 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
     (h22 : (g 22).toNat = deepFit c.a.N c.a.numNtts c.a.start) (h23 : (g 23).toNat = parLog c.T c.a.N)
     (h25 : (g 25).toNat = max (parLog c.T c.a.N) (c.a.N - deepFit c.a.N c.a.numNtts c.a.start))
     (h26 : (g 26).toNat = c.plan.deepStart) (h27 : (g 27).toNat = c.plan.maxG)
-    (hrl : c.plan.readsLanes = false) : baseF c 196 g d :=
+    (hrl : c.plan.readsLanes = false) (h28 : (g 28).toNat = c.a.windowRows)
+    (h39 : (g 39).toNat = c.a.windowRows * c.a.numNtts) : baseF c 196 g d :=
   ⟨by decide, h, fun _ => h22, fun _ => h23, fun h => by omega, fun _ => h25, fun _ => h26, fun _ => h27,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
-    fun h => by omega, fun h => by omega, fun _ _ => hrl, fun h => by omega⟩
+    fun h => by omega, fun h => by omega, fun _ _ => hrl, fun h => by omega, fun _ => ⟨h28, h39⟩⟩
 
 /-- **From `c180`**: to `c196`, the window's length divided by `num_ntts` (`divl` at 195 when both are below
 `2^32`, else `divq` at 190). -/
@@ -513,12 +515,20 @@ theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
   have eg : ∀ j, j < 52 → g1 j = g j := fun j hj => by
     simp only [g1]
     rw [setG_ne (by omega), setG_ne (by omega), setG_ne (by omega), setG_ne (by omega)]
+  -- the window's length, `windowRows · num_ntts` words
+  obtain ⟨ev, tb, -, -, hwin, -⟩ := hp.args
+  have hL : L = BitVec.ofNat 64 (c.a.windowRows * c.a.numNtts) :=
+    Call.win_load hp hA ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩ rfl (o := 8) (by decide) hwin.2.1
+  have hLlt : c.a.windowRows * c.a.numNtts < 2 ^ 64 := hwin.2.1.1
+  have hn29 : (g 29).toNat = c.a.numNtts := hB.num
+  have hrows : c.a.windowRows * c.a.numNtts / c.a.numNtts = c.a.windowRows := Nat.mul_div_cancel _ hn0
   have go : ∀ {S : SState} {s : MachineState} {q : Nat}, 52 ≤ q → Match E S s.data →
-      s.pc = Host.addrOf (k + c196.i) → edgeOk2 [(28, .var q)] c180 c196 7 S limF = true →
+      s.pc = Host.addrOf (k + c196.i) → edgeOk2 [(28, .var q), (39, .load 1 8 8)] c180 c196 7 S limF = true →
+      (E.vars q).toNat = c.a.windowRows →
       Eventually (step1 Host.exe)
         (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap 196) c196 (fact c PM 196) g' s) s :=
-    fun hq hm hpc hok => .done _ (.inr ⟨_, Call.stepG (A := c180) (B := c196) hPM ⟨rfl, rfl, rfl, rfl⟩
-      ⟨rfl, rfl, rfl, rfl⟩ hA1 hm hpc hok (fun q hq => .inl (List.mem_singleton.mp hq)) rfl (by decide)
+    fun hq hm hpc hok h28 => .done _ (.inr ⟨_, Call.stepG (A := c180) (B := c196) hPM ⟨rfl, rfl, rfl, rfl⟩
+      ⟨rfl, rfl, rfl, rfl⟩ hA1 hm hpc hok (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl (by decide)
       (by show c.EdgeOk 180 196; simp [Call.EdgeOk])
       (baseF_196 (B0.next hB1 hm rfl rfl)
         (by rw [gOf_none rfl]; show (g1 22).toNat = _; rw [eg 22 (by decide)]; exact h22)
@@ -526,7 +536,13 @@ theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
         (by rw [gOf_none rfl]; show (g1 25).toNat = _; rw [eg 25 (by decide)]; exact h25)
         (by rw [gOf_none rfl]; show (g1 26).toNat = _; rw [eg 26 (by decide)]; exact h26)
         (by rw [gOf_none rfl]; show (g1 27).toNat = _; rw [eg 27 (by decide)]; exact h27)
-        (hb.rl (by decide) (by decide)))⟩)
+        (hb.rl (by decide) (by decide))
+        (by simp only [gOf, sv, List.lookup, beq_self_eq_true, Option.getD_some]; exact h28)
+        (by
+          simp only [gOf, sv, List.lookup, show (39 == 28) = false from rfl, beq_self_eq_true, Option.getD_some]
+          rw [eE]
+          show L.toNat = _
+          rw [hL, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hLlt]))⟩)
   obtain ⟨-, -, -, -, r0, rax0, rdx0, rcx0, r1, rax1, rdx1, rcx1⟩ := w106_regs
   refine At2.walk (cuts := cuts) (jt := jt) hk hA1 w180 ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -555,7 +571,21 @@ theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
         simp at this
         omega)
       (by rw [hrax, hrcx]; rfl) (by rw [hrax, hrcx]; rfl)) fun s' ⟨hps, hms⟩ => ?_
-    exact go (q := 54) (by decide) hms (by rw [hps]; rfl) w180_0
+    have eL : E.load 1 8 8 = L := by
+      show (Sym.load 1 8 8).eval (c180.envAt k g1 st.data) = _
+      rw [eE]
+      rfl
+    have hL32 : c.a.windowRows * c.a.numNtts < 2 ^ 32 := by
+      have := lt32_of_or (L := E.vars 29) (n := E.load 1 8 8) (by rw [BitVec.or_comm]; exact h0')
+      rwa [eL, hL, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hLlt] at this
+    have hn32' : c.a.numNtts < 2 ^ 32 := by rw [← hn29]; exact hn32
+    exact go (q := 54) (by decide) hms (by rw [hps]; rfl) w180_0 (by
+      show (g1 54).toNat = _
+      simp only [g1]
+      rw [setG_ne (by decide), setG_eq, udivW, BitVec.toNat_ofNat, show Lt = UnOp.apply .trunc .W32 L from rfl,
+        UnOp.apply, low_ext, toNat_low, toNat_low, hL, BitVec.toNat_ofNat, hn29, show Width.W32.bits = 32 from rfl,
+        Nat.mod_eq_of_lt hLlt, Nat.mod_eq_of_lt hL32, Nat.mod_eq_of_lt hn32', hrows]
+      exact Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.le_mul_of_pos_right _ hn0) hLlt))
   · -- 190: `divq %rcx`
     obtain ⟨d, pc⟩ := s
     change pc = Host.addrOf (k + 190) at hpc
@@ -568,7 +598,12 @@ theorem Call.s180 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat �
           simp at this; omega)
       (by rw [hrax, hrcx]; rfl) (by rw [hrax, hrcx]; rfl)) fun s' ⟨hps, hms⟩ => ?_
     exact walk_then hk w191 hA1.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
-      ⟨fun s ⟨hm', _, hpc'⟩ => go (q := 52) (by decide) hm' hpc' w191_0, trivial⟩
+      ⟨fun s ⟨hm', _, hpc'⟩ => go (q := 52) (by decide) hm' hpc' w191_0 (by
+        show (g1 52).toNat = _
+        simp only [g1]
+        rw [setG_ne (by decide), setG_ne (by decide), setG_ne (by decide), setG_eq, udivW, low_W64, low_W64,
+          BitVec.toNat_ofNat, hL, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hLlt, hn29, hrows]
+        exact Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.le_mul_of_pos_right _ hn0) hLlt)), trivial⟩
 
 /-! ## Steps without arithmetic: `c427`, `c816`, `c1158` -/
 
@@ -585,7 +620,7 @@ theorem baseF_carry {i j : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} 
     (hrl : 291 < j) : baseF c j g' d' := by
   refine ⟨hj926, ⟨⟨hdf, ?_, ?_⟩, fun _ => ?_, fun _ => ?_, fun h' => absurd h' hj157, fun _ => ?_, fun _ => ?_,
     fun _ => ?_, t32, t32s, fun h' => absurd h' hjS, t816, t820, t842, g40, fun _ h' => absurd h' (by omega),
-    fun h' => absurd h' (by omega)⟩⟩
+    fun h' => absurd h' (by omega), fun h' => absurd h' (by omega)⟩⟩
   · rw [he 21 (by decide)]; exact h.b0.logd
   · rw [he 29 (by decide)]; exact h.b0.num
   · rw [he 22 (by decide)]; exact h.g22 (by omega)
@@ -614,7 +649,7 @@ theorem Call.s427 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
   have e32 : gOf [(32, .lit 1)] (c427.envAt k g st.data) 32 = 1#64 := by simp only [gOf, sv, List.lookup]; rfl
   refine At2.walk (cuts := cuts) (jt := jt) hk hA w427 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c427) (B := c430) hPM ⟨rfl, rfl, rfl, rfl⟩
-      ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w427_0 (fun q hq => by simpa [limS, limF] using hq) rfl (by decide)
+      ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w427_0 (fun q hq => by simpa [limS, limF] using hq) (by decide) rfl (by decide)
       (by show c.EdgeOk 427 430; simp [Call.EdgeOk])
       (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
         (hm.df.trans hb.b0.df) (fun _ => .inr e32) (fun _ h => by rw [e32] at h; cases h)
@@ -629,7 +664,7 @@ theorem Call.s816 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64}
   have e33 : gOf [] (c816.envAt k g st.data) 33 = 0#64 := hb.t816 rfl
   refine At2.walk (cuts := cuts) (jt := jt) hk hA w816 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c816) (B := c820) hPM ⟨rfl, rfl, rfl, rfl⟩
-      ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w816_0 (fun q hq => .inl (List.mem_singleton.mp hq)) rfl (by decide)
+      ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w816_0 (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl (by decide)
       (by show c.EdgeOk 816 820; simp [Call.EdgeOk])
       (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
         (hm.df.trans hb.b0.df) (fun h => by omega) (fun h => by omega) (fun h => by omega)
@@ -643,7 +678,7 @@ theorem Call.s1158 (hk : Placed code k) (hPM : PMOk c PM) {g : Nat → BitVec 64
   have hb := hA.p.1.2
   refine At2.walk (cuts := cuts) (jt := jt) hk hA w1158 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c1158) (B := c1160) hPM ⟨rfl, rfl, rfl, rfl⟩
-      ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w1158_0 (fun q hq => .inl (List.mem_singleton.mp hq)) rfl (by decide)
+      ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc w1158_0 (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl (by decide)
       (by show c.EdgeOk 1158 1160; simp [Call.EdgeOk])
       (baseF_carry (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
         (hm.df.trans hb.b0.df) (fun h => by omega) (fun h => by omega) (fun h => by omega)

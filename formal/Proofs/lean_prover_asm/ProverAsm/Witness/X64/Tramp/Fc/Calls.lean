@@ -146,7 +146,7 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
       P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
       At2 k x.m0 48 x.Out H' B P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
-  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt
+  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn, hhole⟩ := hrt
   have hk0 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hcell : ∀ i < x.T, ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p →
       ¬ scratch st1.data x.S' p := fun i hi p hp hs ↦
@@ -157,7 +157,7 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
   refine At2.call hA hm hpc (σ := σc) (hcal σ) ⟨hx.rtPre hrsp hk0 hrtσ hown, by rw [hrdi, hrsi]; decide, hdf⟩ rfl
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 ⟨hq, hdf2⟩ ↦ ?_
-  obtain ⟨σ', hpost, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk0 hcell hq
+  obtain ⟨σ', hpost, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk0 hhole hcell hq
   have hce := CallEff.of_rtpost (E := A.envAt k g st.data) (Out := x.Out) (B := B)
     (g' := gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) (p := 9) (clim := [])
     hpost hk0 (fun a h ↦ (hown a h).imp_left .inr) (fun a h ↦ .inl (.inl (hx.callee_out hrsp h).2))

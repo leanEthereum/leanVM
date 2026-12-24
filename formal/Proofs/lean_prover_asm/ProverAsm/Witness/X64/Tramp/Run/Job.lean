@@ -250,7 +250,7 @@ theorem run_jobSpec (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} (hcs : 
     hp.label (j := 0) rfl
   rw [hentry]
   refine (run_claim (x := x) hp hx hcs hfs hmc hls hlin).mono fun st' h ↦ h.imp (fun h ↦ ?_) id
-  obtain ⟨hpc, hsp, hsv, hdf, ⟨σ', hrtσ, htls, hlive, hown, -⟩, hcol, hso⟩ := h
+  obtain ⟨hpc, hsp, hsv, hdf, ⟨σ', hrtσ, htls, hlive, hown, -, hhole⟩, hcol, hso⟩ := h
   have hsize := colBuf_size he.hn
   have hok : RangesOk (bufsRanges e.bufs) := fun g r hr ↦ by
     obtain ⟨b, hb, hr⟩ := List.mem_flatMap.1 hr
@@ -265,7 +265,7 @@ theorem run_jobSpec (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} (hcs : 
     rcases hnew with h | ⟨i, hi, he'⟩
     · exact h hb
     · exact hnl i hi he'
-  refine ⟨hpc, hsp, σ', lines, ⟨⟨e.eff cl m.dmem, fun _ _ ↦ rfl, fun p hp ↦ ?_⟩, hsv, hdf⟩,
+  refine ⟨hpc, hsp, σ', lines, ⟨⟨e.eff cl m.dmem, fun _ _ ↦ rfl, fun p hp ↦ ?_⟩, hsv, hdf, hhole⟩,
     ⟨hrtσ, htls, fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun b hb _ ↦ by rw [hlive]; exact hb,
       fun p hp ↦ (hown p hp).elim .inl fun h ↦ .inr (.inl h),
       fun b hb hn ↦ absurd (by rw [hlive] at hb; exact hb) hn⟩, fun _ h ↦ by cases h⟩

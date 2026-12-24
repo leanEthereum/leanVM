@@ -694,7 +694,7 @@ theorem inv_of_pin (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
   have hpos := pin_pos hps
   have hreg := pin_regions hps
   have hfr := hps.2.2.1.2.1
-  refine merkleInv_keep h hS (inv0_of_pin h hS hps) hps.2.1 hps.2.2.2.2.2.2.2.2.2.1 hps.2.2.2.2.2.2.2.2.2.2.1
+  refine merkleInv_keep h hS (inv0_of_pin h hS hps) hps.2.1 hps.2.2.2.2.2.2.2.2.2.1 hps.2.2.2.2.2.2.2.2.2.2
     (fun q hp ha => hp.not_rtMem ha.1) (fun r hr => ?_) (fun r hr q hq hp => ?_)
   · simp only [hreg, List.tail_cons] at hr; exact hpos r hr
   · simp only [hreg, List.tail_cons] at hr

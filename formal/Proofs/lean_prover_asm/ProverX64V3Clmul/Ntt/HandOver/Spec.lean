@@ -241,7 +241,8 @@ theorem post_of_final (h : x.Ok) {m' : MachineData} (hf : Final x m') :
       LiveInHeap x.T x.H x.σ0 x.lines σ' lines' x.m0 m' := by
   obtain ⟨⟨G, σ', acc⟩, hsaved, hdf, hkeep⟩ := hf
   obtain ⟨hrel, hst, hheap, hold, hnl, hmono⟩ := (h.loop x.m0.dmem).exit_post (mm := m') acc hkeep
-  exact ⟨σ', x.lines, ⟨hrel, hsaved, hdf⟩, hst, hheap, fun b hb ↦ (hold b hb).imp_right .inl, hnl, hmono⟩
+  exact ⟨σ', x.lines, ⟨hrel, hsaved, hdf, acc.hole⟩, hst, hheap, fun b hb ↦ (hold b hb).imp_right .inl, hnl,
+    hmono⟩
 
 end
 

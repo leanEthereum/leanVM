@@ -351,6 +351,12 @@ theorem drainState :
     fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ ⟨by
       change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
       simp only [σ0, scratchCellBytes] at hp ⊢
+      bv_omega, fun l hl k hk hr ↦ by
+      have := (got_labels l hl).2
+      change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
+      rw [gotAddr_add hl] at hr
+      unfold InRange at hr
+      unfold scratchCellBytes at hp
       bv_omega, by simp [lineBlock, scratchEmpty, InRange, lineBytes]⟩⟩ <;>
     (simp only [scratchCell]; change WordAt poolMem _ _ _; unfold poolMem scratchMem; word_at)
 
@@ -474,6 +480,12 @@ theorem tlsScratch :
     fun h ↦ absurd h (by decide), fun j hj hij ↦ absurd (by omega) hij, fun p hp ↦ ⟨by
       change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
       simp only [σ0, scratchCellBytes] at hp ⊢
+      bv_omega, fun l hl k hk hr ↦ by
+      have := (got_labels l hl).2
+      change ((p - (0x1800#64 + BitVec.ofNat 64 0)).toNat < scratchCellBytes) at hp
+      rw [gotAddr_add hl] at hr
+      unfold InRange at hr
+      unfold scratchCellBytes at hp
       bv_omega, by simp [lineBlock, InRange, lineBytes]⟩⟩ <;>
     (simp only [scratchCell]; unfold tlsMem; word_at)
 

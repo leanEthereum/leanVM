@@ -612,6 +612,17 @@ theorem gotApart_at [Kraken.Labels] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAd
   simp only [InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat, hgl] at hr
   omega
 
+/-- With the runtime's GOT slots the 13 words from `g`, a byte of a `SCRATCH` cell at `c`, not
+wrapping around and apart from the 104 bytes, is none of them (`TlsScratch`'s last clause). -/
+theorem gotApart_cell [Kraken.Labels] {g : Nat}
+    (hg : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (g + 8 * runtimeSyms.idxOf l))
+    {c : BitVec 64} (hw : c.toNat + scratchCellBytes ≤ 2 ^ 64) (hgn : g + 104 ≤ 2 ^ 64)
+    (h : g + 104 ≤ c.toNat ∨ c.toNat + scratchCellBytes ≤ g) {p : BitVec 64}
+    (hp : InRange c scratchCellBytes p) : GotApart p 1 := by
+  unfold InRange scratchCellBytes at hp
+  unfold scratchCellBytes at hw h
+  exact gotApart_at hg (by have := p.isLt; omega) hgn (by bv_omega)
+
 /-- **The pool at a dispatch** on one worker: the `Pool` at `0x4000`, the worker at `0x5000` not started (its
 `Once` word not `0`), a runtime that owns nothing, `TOPOLOGY` at `0x2000`, `POOL` at `0x3000`, `WORKER_ID` at
 `0x6000`, `GLOBAL_PANIC_COUNT` and the GOT slots (the 13 words from `g`) below the pool or above the worker,
@@ -813,7 +824,9 @@ theorem tlsScratch : TlsScratch σ 1 scr.tbs scr.off scr.lines dm := by
   intro i hi
   obtain rfl : i = 0 := by omega
   exact ⟨scratchAt_dm, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
+    fun _ hp ↦ ⟨fun h ↦ h, gotApart_cell gotAddr_dm (c := sc) (by decide) (by decide) (.inl (by decide))
+      (by rwa [show scratchCell (scr.tbs 0) scr.off = sc by decide] at hp),
+      fun h ↦ absurd h (Nat.not_lt_zero _)⟩⟩
 
 /-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, worker `0`;
 `IN_TASK` at `sc + 0x100`, above the worker; `WORKER_ID` at `sc` plus its `@DTPOFF`. -/

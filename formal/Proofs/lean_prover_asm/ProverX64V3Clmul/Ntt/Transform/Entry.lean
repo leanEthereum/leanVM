@@ -95,7 +95,7 @@ theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
       (Reg64.rdi.idx, 48), (18, 20), (19, 8)] := rfl
   have e17 : gOf (σ66 q) env 17 = g1 c 17 := by simp only [gOf, sv, σ66, List.lookup]; rfl
   refine ⟨_, Call.next hA ⟨rfl, rfl, fun q hq => by simp [entry, Cut2.entry] at hq⟩ ⟨rfl, rfl, fun q hq => ?_⟩ rfl hm
-    hpc hok (fun q hq => .inl (List.mem_singleton.mp hq)) ?fr ?al (fun q hq => by simp [c66, base, baseT] at hq) ?P⟩
+    hpc hok (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) ?fr ?al (fun q hq => by simp [c66, base, baseT] at hq) ?P⟩
   · simp only [c66, base, baseT, List.mem_singleton] at hq
     exact hq
   case fr =>
