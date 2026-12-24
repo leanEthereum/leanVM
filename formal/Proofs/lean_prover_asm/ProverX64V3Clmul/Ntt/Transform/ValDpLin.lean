@@ -63,8 +63,8 @@ variable [Host] {x : DArgs}
 
 /-- **`DeepInPlaceSpec` at the job's arguments**, for the sink's bytes `J`, given its premises (the caller's
 discharges: the plan's bounds, the stacks, `SCRATCH`'s `@DTPOFF`, the destructor's link, the regions not wrapping
-and apart from the window, the window apart from `run_layers`' tables, the heap reading `J`, and with a sink its
-context). -/
+and apart from the window, the window apart from `run_layers`' tables, the heap reading `J` when there is a sink
+and its blocks alone when there is none, with no sink the heap empty, and with a sink its context). -/
 theorem jobSpec {rt : Runtime} {S Ss : Nat} {cell : BitVec 64} {tbs : Nat → BitVec 64} {off : Nat}
     (hdp : DeepInPlaceSpec rt S Ss cell tbs off) (T : Nat) (J : BitVec 64 → Prop)
     (h1 : 0 < x.p.numNtts) (h2 : x.p.deepStart ≤ x.p.logD) (h3 : x.p.logD - x.p.deepStart ≤ x.lt)
@@ -72,13 +72,14 @@ theorem jobSpec {rt : Runtime} {S Ss : Nat} {cell : BitVec 64} {tbs : Nat → Bi
     (h8 : x.firstRow + x.held ≤ 2 ^ x.p.logD) (h9 : Ss + 160 ≤ S) (h10 : ScratchDtpoff off)
     (h11 : CxaThreadAtexitLinked) (h12 : ∀ r ∈ x.rs ++ [x.win], NoWrap r.1 r.2)
     (h13 : ∀ q, InRegions x.rs q → ¬ InRange x.win.1 x.win.2 q)
-    (h14 : ApartTables x.w (8 * (x.held * x.p.numNtts)) runLayersTables) (h15 : HeapReads J x.H)
+    (h14 : ApartTables x.w (8 * (x.held * x.p.numNtts)) runLayersTables)
+    (h15 : HeapReads (fun q ↦ x.sink.isSome ∧ J q) x.H) (h15' : x.sink = none → ∀ d, x.H d = [])
     (h16 : ∀ s ∈ x.sink, SinkCallCtx rt Ss s.1 s.2 J x.H (x.rs ++ [x.win]) (InRange x.win.1 x.win.2) ∧
       s.2.SameWrite J x.H) :
     JobSpecInLive rt S T tbs off x.job cell x.Inv (x.bytes J) x.ready x.eff (SameAfterCell (tbs 0) off x.base) x.H
       x.fresh (LiveInHeap T x.H) :=
   hdp T x.p x.lt x.firstRow x.held x.defer x.env x.e x.clp x.cl x.view x.w x.ntt x.ev x.tb x.a0 x.a1 x.a2 x.a4
-    x.a5 x.a6 x.a7 x.a8 x.a9 x.sink J x.H h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16
+    x.a5 x.a6 x.a7 x.a8 x.a9 x.sink J x.H h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h15' h16
 
 /-- **The deep pass's contract on the linearizable route**, with the sink `(s, j)`: the invariant `E ∧ j.Inv`, the
 readiness `deepReady` with a guard `G` that puts the heap off the regions and the window (`hG`, route (i): the heap
