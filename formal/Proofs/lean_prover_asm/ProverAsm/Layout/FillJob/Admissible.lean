@@ -106,7 +106,7 @@ contract (`FillJobSpec`), on `T` workers with thread blocks `tbs`, the environme
 arguments `a`, in the dispatch from `d0`, with the windows of the height laid out apart (`FillLayout`, from
 `FillInv`'s `ColumnsOut`), apart from `TABLES`' 56 bytes and off the dispatcher's `WORKER_ID` word, and `TABLES`
 8-byte aligned: there are a renaming's blocks `B` and pointer words `P` and footprints `W` and `R` with every premise
-of `DrainSpecLinearizable` but the trampoline's `JobSpecInLive` (no `Free` memory, every claim ready), the claims'
+of `DrainSpecLinearizable` (no `Free` memory, every claim ready), the claims'
 steps `fillSteps` from the unit state, the aligned atomic words `fillWords`, linearizable from the invariant. -/
 theorem fillJob_admissible [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hspec : FillJobSpec rt S off cell) {v : TableVtable} {kind : TableKind} (hk : (v, kind) ∈ tableKinds)
@@ -121,14 +121,15 @@ theorem fillJob_admissible [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
     let Free : BitVec 64 → Prop := fun _ ↦ False
     ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop),
       UpToBlocks (fillEff kind a) Same B P ∧
-        JobSpec rt S T tbs off job cell Inv (FillJ kind y a) Ready (fillEff kind a) Same gPowBlocks ∧
+        JobSpecInLive rt S T tbs off job cell Inv (FillJ kind y a) Ready (fillEff kind a) Same gPowBlocks Fresh
+          (LiveInHeap T gPowBlocks) ∧
         HeapReads (FillJ kind y a) gPowBlocks ∧ Confined (fillEff kind a) W R cell ∧ InvFrame Inv W ∧
         ReadySteps Inv Inv (fun _ ↦ ()) Ready (fillSteps kind a) job.tasks ∧ InvSame Same Inv ∧
         ReadySame Same Ready ∧ FreeFrame (fillEff kind a) Inv Ready Free ∧ (∀ d, AlignedWords (fillWords d)) ∧
         Linearizable Inv Same (fillSteps kind a) (fun _ ↦ ()) (fillEff kind a) T := by
   intro job Inv Same Ready Free
   refine ⟨_, _, fillW kind a, fun _ _ ↦ False,
-    fillSame_upToBlocks hl hT56, hspec.jobSpec hk T tbs y vt a Fresh d0 Ready, fill_heapReads kind y a,
+    fillSame_upToBlocks hl hT56, hspec v kind hk T tbs y vt a Fresh d0 Ready, fill_heapReads kind y a,
     fill_confined hl hcell, fill_invFrame hT56,
     ⟨fun s ↦ Inv s.1, fun _ h ↦ h, fun _ h ↦ h, fun c _ f hf s hs ↦ ?_, fun _ _ _ _ _ _ _ _ _ _ ↦ trivial⟩,
     fill_invSame,

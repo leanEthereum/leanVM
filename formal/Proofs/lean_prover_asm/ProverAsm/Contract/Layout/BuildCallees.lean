@@ -356,7 +356,7 @@ the stack and apart from `ws`, the read-only data not wrapping around and apart 
 built, `gPowBlocks m` is empty, so the buffers' half is vacuous); `TABLES`' buffers apart from the fills' read-only data
 (`fillRodata`) and from `TABLES`' 56 bytes (vacuous before `TABLES` is built); the pool's memory and the statics a
 dispatch reads apart from what the call writes (`SharedApart`); `TABLES`' buffers hold no byte of the pool's memory
-(the build has it from `BuildPre`'s, which lane B's `prove_execution` discharges from `LiveApart`). -/
+(`BlocksOffPool`, the build's from `BuildPre`'s). -/
 def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (kind : TableKind) (a : FillArgs)
     (m : MachineData) : Prop :=
@@ -397,7 +397,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
           (addrOf gPowInitVtableLabel, 40), (gt, 56)] ++ gPowBlocks m.dmem) p →
       OffRt σ T sc.tbs sc.off sc.lines p ∧ ¬ scratchRet m S p ∧ ¬ InRegions ws p) ∧
     FillRodataPlaced ∧ RegionsApart (gPowBlocks m.dmem) (fillRodata ++ [(gt, 56)]) ∧
-    (∀ b ∈ gPowBlocks m.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem pool wp T m.dmem q) ∧
+    BlocksOffPool pool wp T m.dmem (gPowBlocks m.dmem) ∧
     SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
 
 /-- A byte the context determines is not `IN_TASK`'s: `IN_TASK`'s byte is among `TableFillPre`'s `ws`. -/
@@ -617,35 +617,17 @@ def FillInv [Kraken.Labels] (kind : TableKind) (y : FillEnv) (a : FillArgs) (Fre
     (∀ p, InRegions (fillColRegions kind a) p → ¬ FillReads kind y a p) ∧
     (kind = .keccak → 25 * a.height ≤ a.inputs.size)
 
-/-- **The fills' trampolines meet the pool's contract** with `S` bytes of stack, each table's (`tableKinds`): on
-every job of the fill's environment `y` and arguments `a`, in the dispatch from every `d0`, with the effect `fillEff`
-up to `FillSame`, the job's heap `TABLES`' buffers (`gPowBlocks`), once built (`JobSpec`'s pre and post); and the
-claim keeps no block it was handed but `TABLES`' buffers and the scratch lines: each block live after the claim that
-was not live before it or was a scratch line then is a buffer of `TABLES` after it or a scratch line after it (the
-statement's `NewLiveIn σ σ' T lines lines' (gPowBlocks m'.dmem)`); and the claim's heap only grows, a built
-`TABLES` keeping its buffers (`HeapMono gPowBlocks m m'`). Both inline until the join: JOIN: NewLiveIn, HeapMono
-(a-absorbsegs). The only call of a fill's claim that keeps a block is `OnceLock::initialize`'s build of `TABLES`. -/
+/-- **The fills' trampolines meet the pool's contract on the linearizable route** with `S` bytes of stack, each
+table's (`tableKinds`): on every job of the fill's environment `y` and arguments `a`, in the dispatch from every `d0`,
+with the effect `fillEff` up to `FillSame`, the job's heap `TABLES`' buffers (`gPowBlocks`), from claims whose runtime
+could hand out only `Fresh` (`JobSpecInLive` at `LiveInHeap`): the claim's heap gains only blocks that were not live
+(`HeapOld`), the claim keeps no block it was handed but `TABLES`' buffers and the scratch lines (`NewLiveIn` of the
+heap), and the heap only grows, a built `TABLES` keeping its buffers (`HeapMono`). The only call of a fill's claim
+that keeps a block is `OnceLock::initialize`'s build of `TABLES`. -/
 def FillJobSpec [Host] (rt : Runtime) (S off : Nat) (cell : BitVec 64) : Prop :=
-  ∀ v kind, (v, kind) ∈ tableKinds → ∀ T tbs y vt a Fresh d0 Ready c,
-    ClaimOf T (fillJob kind y.data vt a.height).tasks c → ∀ σ lines,
-    SpecOrStop (fillJob kind y.data vt a.height).entry
-      (fun m ↦ ClaimPre S (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0) (FillJ kind y a) Ready c m ∧
-        HeapPre S σ T tbs off lines gPowBlocks m ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        ∀ p, FillJ kind y a p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
-      (fun m m' ↦ ∃ σ' lines', ClaimPost S (fillEff kind a) (FillSame kind y a Fresh d0) σ σ' T lines lines' c m m' ∧
-        RtStep rt T tbs off σ lines σ' lines' m m' ∧ JobHeap σ' T tbs off lines' gPowBlocks m'.dmem ∧
-        (∀ b ∈ σ'.live, (b ∉ σ.live ∨ ∃ i < T, b = lineBlock (lines i)) →
-          b ∈ gPowBlocks m'.dmem ∨ ∃ i < T, b = lineBlock (lines' i)) ∧
-        ∀ b ∈ gPowBlocks m.dmem, b ∈ gPowBlocks m'.dmem)
-
-/-- `FillJobSpec` gives the pool's `JobSpec` of each fill's job. -/
-theorem FillJobSpec.jobSpec [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64} (h : FillJobSpec rt S off cell)
-    {v : TableVtable} {kind : TableKind} (hk : (v, kind) ∈ tableKinds) (T : Nat) (tbs : Nat → BitVec 64) (y : FillEnv)
-    (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem) (Ready : Claim → DataMem → Prop) :
-    JobSpec rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0) (FillJ kind y a) Ready
-      (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks := fun c hc σ lines m hm ↦
-  (h v kind hk T tbs y vt a Fresh d0 Ready c hc σ lines m hm).mono fun _ h' ↦
-    h'.imp_left fun ⟨hpc, hsp, σ', lines', h1, h2, h3, _, _⟩ ↦ ⟨hpc, hsp, σ', lines', h1, h2, h3⟩
+  ∀ v kind, (v, kind) ∈ tableKinds → ∀ T tbs y vt a Fresh d0 Ready,
+    JobSpecInLive rt S T tbs off (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0) (FillJ kind y a)
+      Ready (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks Fresh (LiveInHeap T gPowBlocks)
 
 /-! ## The fragment -/
 

@@ -284,7 +284,7 @@ sources, none of which a dispatch reads. -/
 theorem gpow_notPool (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (htk : ∀ x ∈ tk, x ∈ a.taken)
     (hr : RunD rt σs T pool wp cell sc m0 tk σ d)
     (hpm : ∀ q, PoolMem pool wp T d.dmem q → PoolMem pool wp T m0.dmem q) :
-    ∀ b ∈ gPowBlocks d.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem pool wp T d.dmem q := fun x hx q hin hq => by
+    BlocksOffPool pool wp T d.dmem (gPowBlocks d.dmem) := fun x hx q hin hq => by
   rcases hr.2.2.2 x hx with hx0 | hs
   · exact h.gbPool x hx0 q hin (hpm q hq)
   · exact src_reads h htk (hs _ hin) (.inl (hpm q hq))

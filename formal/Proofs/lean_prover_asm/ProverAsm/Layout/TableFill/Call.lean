@@ -127,7 +127,7 @@ structure Entry [Kraken.Labels] (c : Call) : Prop where
     OffRt c.σ c.T c.sc.tbs c.sc.off c.sc.lines p ∧ ¬ scratchRet c.m0 c.S p ∧ ¬ InRegions c.ws p
   rodNw : FillRodataPlaced
   gbRod : RegionsApart (gPowBlocks c.m0.dmem) (fillRodata ++ [(gtA, 56)])
-  gbPool : ∀ b ∈ gPowBlocks c.m0.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem c.pool c.wp c.T c.m0.dmem q
+  gbPool : BlocksOffPool c.pool c.wp c.T c.m0.dmem (gPowBlocks c.m0.dmem)
   shared : SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (c.ws ++ [(gtA, 56)] ++ vtR) c.m0
 
 /-- A byte's range holds a byte. -/

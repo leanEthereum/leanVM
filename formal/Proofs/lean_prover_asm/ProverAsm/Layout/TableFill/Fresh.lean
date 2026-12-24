@@ -54,6 +54,28 @@ theorem gPowBuiltFresh_of_rtMem {σ0 : RtState} {T : Nat} {tbs : Nat → BitVec 
     GPowBuiltFresh σ0 T lines0 m m' :=
   fun hnb b hb ↦ not_live_or_line_of_rtMem hla htls (hf hnb b hb)
 
+/-- **`TABLES`' buffers gain only blocks that were not live** (`HeapOld` of `gPowBlocks`), across a call from `m`
+(the runtime at `σ`, the scratches holding `lines`) to `m'` (`σ'`, the same `lines`) that keeps a built `TABLES`'
+buffers and builds one's from the runtime's memory: such a block, live at `σ`, is a scratch line there
+(`not_live_or_line_of_rtMem`), and the job's heap at `m'` is off the lines, so it was not live (`HeapOld`'s third
+case, a released old line, does not arise). Lane B's (b-trampfill3). -/
+theorem gPow_heapOld {σ σ' : RtState} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {lines : Nat → BitVec 64 × Nat} {m m' : DataMem} (hla : LiveApart σ m) (htls : TlsScratch σ T tbs off lines m)
+    (hheap : JobHeap σ' T tbs off lines gPowBlocks m')
+    (hbuilt : gPowBlocks m ≠ [] → gPowBlocks m' = gPowBlocks m)
+    (hnew : gPowBlocks m = [] → ∀ b ∈ gPowBlocks m', ∀ i < b.2, RtMem σ T lines m (b.1 + BitVec.ofNat 64 i)) :
+    ∀ b ∈ gPowBlocks m', b ∈ gPowBlocks m ∨ b ∉ σ.live ∨
+      ∃ i < T, b = lineBlock (lines i) ∧ ∀ k < T, b ≠ lineBlock (lines k) := by
+  intro b hb
+  by_cases h0 : gPowBlocks m = []
+  · refine .inr (.inl fun hl ↦ ?_)
+    rcases not_live_or_line_of_rtMem hla htls (hnew h0 b hb) with h | ⟨i, hi, rfl⟩
+    · exact h hl
+    · obtain ⟨-, -, -, -, hpos, -⟩ := hla.2.2 _ hl
+      exact ((hheap _ hb).2 _ (ProverAsm.Contract.Layout.inRange_off _ hpos)).2.2 i hi
+        (.inr (ProverAsm.Contract.Layout.inRange_off _ hpos))
+  · exact .inl (hbuilt h0 ▸ hb)
+
 omit [Kraken.Labels] in
 /-- **The blocks a call keeps, from their bytes**: when every byte of a block the call handed out and kept
 (`NewLive`) is in one of the blocks `H`, all live after the call, each block live after it that was not live before

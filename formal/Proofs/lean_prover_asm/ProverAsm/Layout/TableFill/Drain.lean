@@ -242,17 +242,12 @@ variable [Host] {kind : TableKind} {y : FillEnv} {a : FillArgs}
 
 /-- **`drain` on a fill's job**, in the kit's `DispPost` shape with `FillVal`.
 
-`hlive`, the fill's trampolines' contract on the linearizable route (`JobSpecInLive` at `LiveInHeap`), is
-TEMPORARY (decision 11): `FillJobSpec`'s post has no `HeapOld`. Owner: lane B's fill trampolines (b-trampfill).
 The precondition's `StepsRealized`, the trampoline's code realizing the claims' steps, is decision 10's open item,
 as the Merkle sink's `SinkStepsRealized` is. -/
 theorem fill_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hdrain : DrainSpecLinearizable rt S cell off)
     (hjob : FillJobSpec rt S off cell) {v : TableVtable} (hk : (v, kind) ∈ tableKinds)
     {T : Nat} {tbs : Nat → BitVec 64} {vt : BitVec 64} {w0 : Nat}
-    {Bf : BitVec 64 → Prop} {σ : RtState} {lines : Nat → BitVec 64 × Nat}
-    (hlive : ∀ (Fresh : BitVec 64 → Prop) (d0 : DataMem), JobSpecInLive rt S T tbs off
-      (fillJob kind y.data vt a.height) cell (FillInv kind y a Fresh d0) (FillJ kind y a) (fun _ _ ↦ True)
-      (fillEff kind a) (FillSame kind y a Fresh d0) gPowBlocks Fresh (LiveInHeap T gPowBlocks)) :
+    {Bf : BitVec 64 → Prop} {σ : RtState} {lines : Nat → BitVec 64 × Nat} :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (fillJob kind y.data vt a.height) cell 0 w0 m ∧
         FillDrainPre rt S T tbs off cell kind y a Bf σ lines m ∧
@@ -264,10 +259,10 @@ theorem fill_drain {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hdrain : Dra
         off lines (FillVal kind a T) m m') := by
   intro m ⟨hdp, ⟨hinv, hheap, hrt, htls, hoff, hnj, hT56, hcell, hal, hcnt, hBf⟩, hreal⟩
   have hl : FillLayout kind a := FillLayout.of_columnsOut hinv.2.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨B, P, W, R, hu, -, hhr, hcf, hif, hrs, his, hrsm, hff, hL, hlin⟩ :=
+  obtain ⟨B, P, W, R, hu, hjs, hhr, hcf, hif, hrs, his, hrsm, hff, hL, hlin⟩ :=
     fillJob_admissible hjob hk T tbs y vt a (RtMem σ T lines m.dmem) m.dmem hl hT56 hcell hal
   refine (hdrain T _ 0 w0 _ _ B P W R fillWords [] Unit (fillSteps kind a) (fun _ ↦ ()) _ _ _ _ _ σ tbs lines
-    gPowBlocks (RtMem σ T lines m.dmem) hu (hlive _ _) hhr hcf hif hrs his hrsm hff hL (fun _ h ↦ nomatch h) hlin m
+    gPowBlocks (RtMem σ T lines m.dmem) hu hjs hhr hcf hif hrs his hrsm hff hL (fun _ h ↦ nomatch h) hlin m
     ⟨hdp, hinv, hinv, allReady_true _ _ _ _, hheap, hrt, htls, hoff, hnj, fun p h hj ↦ hcnt p (.inl hj) h, hreal,
       fun _ h ↦ h⟩).mono ?_
   rintro st (⟨hpc, hsp, ⟨cs, π, d, σ', lines', ht, hp, hs, hso, hst, hjh, -, -⟩, hsv, hdf⟩ | hstop)
@@ -309,9 +304,9 @@ theorem fill_tramp {rt : Runtime} {S off : Nat} {cell : BitVec 64} (hjob : FillJ
   let cl : Claim := ⟨0, n, w0⟩
   have hc : ClaimOf T (fillJob kind y.data vt a.height).tasks cl := ⟨hn, show n ≤ (a.height + runRows - 1) / runRows by omega, hw0⟩
   refine (hjob v kind hk T tbs y vt a (RtMem σ T lines m.dmem) m.dmem (fun _ _ ↦ True) cl hc σ lines m
-    ⟨⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnl], hsk, hal, hnj, hcw, hinv,
-      trivial, hdf⟩, hheap, hrt, htls, hoff⟩).mono ?_
-  rintro st (⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf', -⟩, hst, hjh, hkeep, -⟩ | hstop)
+    ⟨⟨⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnl], hsk, hal, hnj, hcw, hinv,
+      trivial, hdf⟩, hheap, hrt, htls, hoff⟩, fun _ h ↦ h⟩).mono ?_
+  rintro st (⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf', -⟩, hst, hjh, -, hkeep, -⟩ | hstop)
   swap
   · exact .inr hstop
   have ht : Tiles T 0 ((a.height + runRows - 1) / runRows) [cl] :=

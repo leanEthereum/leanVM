@@ -476,6 +476,12 @@ def FillRodataPlaced [Kraken.Labels] : Prop :=
         (addrOf gPowInitVtableLabel, 40)],
     NoWrap r.1 r.2 ∧ ∀ i < r.2, ¬ InRange (addrOf gPowTablesLabel) 56 (r.1 + BitVec.ofNat 64 i)
 
+/-- The blocks `bl` hold no byte of the pool's memory (`PoolMem` of the pool at `pool`, its workers' array at `wp`,
+`T` workers, in `d`). Lane B's `prove_execution` discharges it for live blocks none of the pool's (the `Pool`, the
+workers' array, the started workers' thread blocks, which `PoolReady`'s `PoolLive` makes live) from `LiveApart`. -/
+def BlocksOffPool (pool wp : BitVec 64) (T : Nat) (d : DataMem) (bl : List (BitVec 64 × Nat)) : Prop :=
+  ∀ b ∈ bl, ∀ q, InRange b.1 b.2 q → ¬ PoolMem pool wp T d q
+
 /-- The fragment's entry state, with `S` bytes of stack, the direction flag clear and RSP `0` modulo `16`; the
 enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
 what the fragment writes: the frame's slots, the blocks it frees and `IN_TASK`, and from what it reads while it
@@ -518,9 +524,7 @@ sorted by index (`CarveOk`), so that its assertions hold; the counters' window i
 below `counts` (`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic; the fills'
 read-only data placed as `Table::fill` asks (`FillRodataPlaced`, a fact of the placed image); each table's trace rows
 at most its height (`RowsFitTaus`), so that its fill's `assert!(n_rows <= n)` does not panic; `TABLES`' buffers
-hold no byte of the pool's memory (lane B's `prove_execution` discharges it from `LiveApart`: each buffer is a live
-block that is none of the pool's blocks, the `Pool`, the workers' array and the started workers' thread blocks,
-which `PoolReady`'s `PoolLive` makes live); and the layout's
+and the trace's heap blocks hold no byte of the pool's memory (`BlocksOffPool`); and the layout's
 placements' buffer (the block of its `Vec` at `72`), which `split_stack` reads after the fragment has written its
 frame, is data memory that does not wrap around and holds inputs off the frame. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
@@ -567,7 +571,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: (rs ++ [(addrOf gPowTablesLabel, 56)])) ∧
     GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout ∧ CarveOk a.layout ∧
     BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧ FillRodataPlaced ∧ RowsFitTaus a ∧
-    (∀ b ∈ gPowBlocks m.dmem, ∀ q, InRange b.1 b.2 q → ¬ PoolMem pool wp T m.dmem q) ∧
+    BlocksOffPool pool wp T m.dmem (gPowBlocks m.dmem) ∧ BlocksOffPool pool wp T m.dmem tbs ∧
     Mapped m.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧ ∀ p, InRange pb.1 pb.2 p → a.inputs p ∧ ¬ InRange (rspOf m) loc.frameBytes p
 
 /-- The heap blocks of a `Witness` at `w` in `d`: the stack's buffer, the two `Vec<Vec<F64>>`s' buffers, and

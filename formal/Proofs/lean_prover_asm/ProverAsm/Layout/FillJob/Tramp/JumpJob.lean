@@ -53,13 +53,12 @@ theorem jump_jobSpec (hp : Placed ProverX64V3Clmul.Witness.Closure2Closure2.code
     {rt : Runtime} {S Sb Sm off : Nat} {cell : BitVec 64}
     (hspec : FillJobJump.JumpBlockSpec rt Sb) (hmc : MemcpySpec Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S) (T : Nat)
     (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
-    (Ready : Claim → DataMem → Prop)
-    -- ← FillJobSpec RtFreshAt (union-8 JOIN): `RtFreshAt Fresh σ T lines m.dmem` unfolded, the pre's at the claim
-    (hfr : ∀ σ lines (m : MachineData), ∀ q, RtMem σ T lines m.dmem q → Fresh q) :
-    JobSpec rt S T tbs off (fillJob .jump y.data vt a.height) cell (FillInv .jump y a Fresh d0) (FillJ .jump y a)
-      Ready (fillEff .jump a) (FillSame .jump y a Fresh d0) gPowBlocks :=
+    (Ready : Claim → DataMem → Prop) :
+    JobSpecInLive rt S T tbs off (fillJob .jump y.data vt a.height) cell (FillInv .jump y a Fresh d0)
+      (FillJ .jump y a) Ready (fillEff .jump a) (FillSame .jump y a Fresh d0) gPowBlocks Fresh
+      (LiveInHeap T gPowBlocks) :=
   tramp_jobSpec hp walks offsOk bufOk cutRegs rfl rfl (by decide) hS hmc pieceOk keepOk
-    (fun _ ↦ List.mem_cons_self ..) frameAt (hspec k hp) T tbs y vt a Fresh d0 Ready hfr
+    (fun _ ↦ List.mem_cons_self ..) frameAt (hspec k hp) T tbs y vt a Fresh d0 Ready
 
 end
 

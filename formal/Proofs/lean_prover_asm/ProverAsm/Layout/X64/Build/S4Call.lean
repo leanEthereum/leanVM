@@ -403,13 +403,13 @@ theorem args_rs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   -- a block live at the start
   have lv : ∀ {r}, r ∈ rsPre tb a m0 → r ∈ σs.live → InRange r.1 r.2 q →
       (∀ x ∈ tkB a, Apart r.1 r.2 x.1 x.2 ∨ Apart x.1 x.2 r.1 r.2) →
-      Apart (tb + addrOf inTaskDtpoffLabel) 1 r.1 r.2 → ∃ r ∈ rsPre tb a m0, InRange r.1 r.2 q ∧
+      Apart (tb + addrOf inTaskDtpoffLabel) 1 r.1 r.2 → ¬ PoolMem pool wp T m0.dmem q →
+      ∃ r ∈ rsPre tb a m0, InRange r.1 r.2 q ∧
       (m0.dmem.get? q).isSome ∧ (∀ x ∈ tkB a, ¬ InRange x.1 x.2 q) ∧ ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∧
       ¬ PoolMem pool wp T m0.dmem q :=
-    fun hr hl hq hxa hi => by
+    fun hr hl hq hxa hi hnp => by
       obtain ⟨j, hj, rfl⟩ := inRange_eq hq
-      refine ⟨_, hr, hq, (h.rtPre.2.2.1.2.2 _ hl).1 j hj, fun x hx hin => ?_, itR hr hq hi,
-        fun hp => h.2.2.2.2.1.2.2.2.2 _ hp _ hl hq⟩
+      refine ⟨_, hr, hq, (h.rtPre.2.2.1.2.2 _ hl).1 j hj, fun x hx hin => ?_, itR hr hq hi, hnp⟩
       rcases hxa x hx with hap | hap
       · exact apart_bytes hap (nw hr) (nw (rsTK (tkB_sub hx))) hq hin
       · exact apart_bytes hap (nw (rsTK (tkB_sub hx))) (nw hr) hin hq
@@ -421,13 +421,16 @@ theorem args_rs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 q ∧ ¬ PoolMem pool wp T m0.dmem q := @fun r hr hq => by
     have hrt : r ∈ a.taken := List.mem_append_left _ hr
     exact lv (rsTK hrt) (h.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ hrt)) hq
-      (fun x hx => .inl ((List.pairwise_append.mp htk).2.2 r hr x hx)) (hit r hrt)
+      (fun x hx => .inl ((List.pairwise_append.mp htk).2.2 r hr x hx)) (hit r hrt) fun hp =>
+        (h.frame.sharedApart.2.2.2 q (.inl hp)).2.2.2 ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _
+          (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+            (List.mem_append_left _ (List.mem_append_right _ hrt))))))), hq⟩
   obtain ⟨⟨hce, hcap, -, -, -, htr, -⟩, ⟨pb, hpv, -⟩, -⟩ := h.args
   rcases hq with hq | hq | hq | ⟨p, hp, hq⟩ | hq
   · exact br (r := (proveBuildLoc.exec m0, 296)) (by simp [buildReads]) hq
   · obtain ⟨x, hx, hin⟩ := hq
     exact lv (rsTB hx) (h.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_right _ hx)) hin
-      (fun y hy => .inr ((htb x hx).2 y (tkB_sub hy))) (htb x hx).1
+      (fun y hy => .inr ((htb x hx).2 y (tkB_sub hy))) (htb x hx).1 (h.tbPool x hx q hin)
   · obtain ⟨cap, h0, -, -, hle, -⟩ := hce.2.2.1
     have hc : cap = a.pagesCap := (wordOf_usizeAt h0).symm.trans (wordOf_usizeAt hcap)
     have hpos : a.pagesCap ≠ 0 := fun h0 => by
@@ -1126,7 +1129,8 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       obtain ⟨-, hmap, -⟩ := rod_rs (pool := pool) (wp := wp) (T := T) h hS8 (List.mem_append_right _ (selfTables_rod hr)) hq
       rw [hrk p ⟨r, List.mem_append_right _ (selfTables_rod hr), hq⟩ hmap]
       exact hmap
-  · exact hreads
+  · exact fun p hp => (hreads p hp).imp_right fun h => h.imp_right fun h => h.imp_right fun h => h.imp_right
+      fun h => h.imp_right fun h => ⟨h.1, not_inTask_of_ws (hreads p hp).2.2.1, h.2⟩
   · -- the windows' facts
     have hwr : ∀ r ∈ (fa4 a M t m0 g st1.data.dmem).regions, ∃ i < tableWidths.getD t 0,
         r = (winAddr st1.data.dmem (g 173) t i, 8 * (tableWin M.wins t i).len) := by
@@ -1335,11 +1339,35 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
   · refine ⟨OffStack.callee h.rtPre.1 hSl hrsp1 b27.1, fun p hp hq => ?_⟩
     obtain ⟨r, hr, hin⟩ := hp
     rw [List.mem_singleton.mp hr] at hin
-    refine (hSA.2.2.2 p (.inr (.inr (.inr (.inr hin))))).2.2.2 ?_
+    have hsa := (hSA.2.2.2 p (.inr (.inr (.inr (.inr hin))))).2.2.2
+    -- the read-only data `BuildPre`'s `PanicFree` keeps apart from the counter
+    have hb27 : ∀ {r'}, r' ∈ ProverAsm.Statement.tableRegions (buildTables ++ blockLanesTables ++ runRodata ++
+        ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables) ∨
+        r' = (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize) →
+        InRange r'.1 r'.2 p → False := fun hr' hin' => by
+      refine b27.2 p ⟨_, List.mem_singleton_self _, hin⟩ ⟨_, ?_, hin'⟩
+      rcases hr' with hr' | rfl
+      · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr'))
+      · exact List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
     obtain ⟨r', hr', hin'⟩ := hq
-    rcases List.mem_append.mp hr' with hr' | hr'
-    · exact ⟨r', List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hr')), hin'⟩
-    · exact ⟨r', List.mem_append_left _ hr', hin'⟩
+    rcases List.mem_append.mp hr' with hr' | hsc
+    · rcases List.mem_append.mp hr' with hws | hrd
+      · exact hsa ⟨r', List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hws)), hin'⟩
+      · rcases List.mem_append.mp hrd with hrd | hlast
+        · rcases List.mem_append.mp hrd with htab | hvt
+          · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp htab
+            refine hb27 (.inl (List.mem_map_of_mem ?_)) hin'
+            rcases List.mem_append.mp hx with hx | hx
+            · exact List.mem_append_left _ (List.mem_append_right _ hx)
+            · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+                (List.mem_append_left _ (by simp only [buildTables, List.mem_append]; exact .inr hx)))))
+          · exact hsa ⟨r', List.mem_append_right _ (List.mem_append_right _ hvt), hin'⟩
+        · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlast
+          rcases hlast with rfl | rfl
+          · exact hb27 (.inr rfl) hin'
+          · exact hsa ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _
+              List.mem_cons_self)), hin'⟩
+    · exact hsa ⟨r', List.mem_append_left _ hsc, hin'⟩
   · intro r hr
     have ts : ∀ x ∈ tableFillTables ++ unwrittenCellTables, x ∈ buildTables ++ blockLanesTables ++ runRodata ++
         ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables := fun x hx => by

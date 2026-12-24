@@ -52,14 +52,12 @@ theorem arith_jobSpec (hp : Placed ProverX64V3Clmul.Witness.Closure0Closure24.co
     (hspec : FillJobArith.ArithBlockSpec rt Sb) (hmc : MemcpySpec Sm) (hS : O.fsz + Sb + Sm + 16 ≤ S)
     (isXor : Bool) (T : Nat)
     (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
-    (Ready : Claim → DataMem → Prop)
-    -- ← FillJobSpec RtFreshAt (union-8 JOIN): `RtFreshAt Fresh σ T lines m.dmem` unfolded, the pre's at the claim
-    (hfr : ∀ σ lines (m : MachineData), ∀ q, RtMem σ T lines m.dmem q → Fresh q) :
-    JobSpec rt S T tbs off (fillJob (.arith isXor) y.data vt a.height) cell
+    (Ready : Claim → DataMem → Prop) :
+    JobSpecInLive rt S T tbs off (fillJob (.arith isXor) y.data vt a.height) cell
       (FillInv (.arith isXor) y a Fresh d0) (FillJ (.arith isXor) y a) Ready
-      (fillEff (.arith isXor) a) (FillSame (.arith isXor) y a Fresh d0) gPowBlocks :=
+      (fillEff (.arith isXor) a) (FillSame (.arith isXor) y a Fresh d0) gPowBlocks Fresh (LiveInHeap T gPowBlocks) :=
   tramp_jobSpec hp walks offsOk bufOk cutRegs rfl rfl (by decide) hS hmc pieceOk keepOk
-    (fun h ↦ absurd h (by decide)) (frameAt isXor) (hspec k hp isXor) T tbs y vt a Fresh d0 Ready hfr
+    (fun h ↦ absurd h (by decide)) (frameAt isXor) (hspec k hp isXor) T tbs y vt a Fresh d0 Ready
 
 end
 

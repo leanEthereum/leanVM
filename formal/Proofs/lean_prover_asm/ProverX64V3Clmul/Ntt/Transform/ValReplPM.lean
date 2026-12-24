@@ -104,7 +104,7 @@ theorem Pre.it_reads (h : Pre c) :
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, hSP, -, -, -, -, -, -, hSA, -⟩ := h.pre
   have mI : (c.itA, 1) ∈ c.rs ev tb := List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
-  have := h.rs_off hR hSP hSA mI (ProverAsm.Runtime.inRange_self Nat.one_pos)
+  have := h.rs_off hR hSP hSA mI (ProverX64V3Clmul.DispKit.inRange_self _)
   exact ⟨this.2.2.2.2, this.2.2.2.1⟩
 
 /-- **A byte off `transform`'s stack, the stack argument, the arguments' headers and `TOPOLOGY`** is in the outer
@@ -211,11 +211,14 @@ theorem repl_vt : (replicateVtableLabel, (transformVtables.lookup replicateVtabl
   List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
 
 /-- **`replicate`'s precondition** at its call from the frame's base after the dispatches so far, the read-only
-bytes as at the entry, RDI the window's words, RSI their count, RCX the message's, RDX `0`, with no gathered pass:
-for the runtime and the scratch lines of the dispatches so far, the window's rows held, the message's
-`2^(N - start)`. -/
+bytes as at the entry, `IN_TASK` clear, RDI the window's words, RSI their count, RCX the message's, RDX `0`, with
+no gathered pass: for the runtime and the scratch lines of the dispatches so far, the window's rows held, the
+message's `2^(N - start)`. Its regions (`replRegions`: the window's words, `IN_TASK`'s byte, its `tls_index`, and
+`replicate`'s vtable) are `TransformPre`'s, so the entry's `Regions`, `ScratchPre`, `PanicFree` and `SharedApart`
+give theirs, and the entry's `InlineDispatchPre` for `transform`'s vtables gives the one for `replicate`'s. -/
 theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c.DoneAt bs σc lines d)
-    (hro : c.RoAt d.dmem) (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) (hdi : reg d .rdi = c.a.w)
+    (hro : c.RoAt d.dmem) (hit : WordAt d.dmem c.itA 1 0) (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz)
+    (hdi : reg d .rdi = c.a.w)
     (hsi : (reg d .rsi).toNat = c.a.windowRows * c.a.numNtts)
     (hcx : (reg d .rcx).toNat = c.a.windowRows * c.a.numNtts / 2 ^ c.a.start) (hdx : reg d .rdx = 0)
     (hdf : d.df = false) :
@@ -223,7 +226,7 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
       c.a.windowRows (2 ^ (c.a.N - c.a.start)) [] d := by
   have ⟨_, hD, _, _, hK⟩ := hd
   obtain ⟨-, h16, hRt, -, -, -, -, -, -, hVts, ev, tb, -, -, -, -, -, hsN, -, -, -, -, -, -, -, -, -, -, -, hnl,
-    hnlle, -, -, -, -, -, -, hR, hSP, hPF, -, -, -, -, -, hSA, -⟩ := h.pre
+    hnlle, -, -, -, -, -, -, hR, hSP, hPF, -, hIDP, -, -, -, hSA, -⟩ := h.pre
   have hwf := h.win_full hno
   have hpos : 0 < c.a.numNtts := by omega
   have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.rs ev tb :=
@@ -231,11 +234,6 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
   have hwreg := hR.1 _ mW
   have hnw : NoWrap c.a.w (8 * (c.a.windowRows * c.a.numNtts)) := hwreg.1.1
-  have wsafe : ∀ p, InRegions [winRegion c.a.w c.a.numNtts c.a.windowRows] p → c.ArgSafe p := by
-    rintro p ⟨r, hr', hin⟩
-    rw [List.mem_singleton] at hr'
-    subst hr'
-    exact h.argSafe (.inl hin)
   -- a scratch's byte at the call: a scratch's at the entry, or one the runtime could change at the call
   have scr' : ∀ p, InRegions (Scratches.regions ⟨c.sc.tbs, c.sc.off, lines⟩ c.T) p →
       InRegions (c.sc.regions c.T) p ∨ RtMem σc c.T lines d.dmem p := by
@@ -258,47 +256,142 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
   have hvr0 : (addrOf replicateVtableLabel, vtableCall + 8) ∈ vtableRegions (dispatchVtables transformVtables) :=
     List.mem_map.mpr ⟨(replicateVtableLabel, vtableCall + 8), List.mem_map.mpr ⟨_, repl_vt, rfl⟩, rfl⟩
   have hvr : (addrOf replicateVtableLabel, vtableCall + 8) ∈ roRs := List.mem_append_left _ (List.mem_append_left _ hvr0)
+  have hT0 : (addrOf inTaskTlsIndexLabel, 16) ∈ roRs := List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
   have e2 : 2 ^ c.a.N = 2 ^ (c.a.N - c.a.start) * 2 ^ c.a.start := by
     rw [← Nat.pow_add, Nat.sub_add_cancel hsN]
-  simp only [ReplicateFnPre, hdi, hdx, ↓reduceIte]
+  -- `replicate`'s regions: the window's words, `IN_TASK`'s byte, its `tls_index`, the vtable
+  have hL : replRegions d c.a.numNtts c.a.windowRows [] (c.sc.tbs 0) ++
+      vtableRegions (dispatchVtables replicateVtables) =
+      [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)), (c.itA, 1), (addrOf inTaskTlsIndexLabel, 16),
+        (addrOf replicateVtableLabel, vtableCall + 8)] := by
+    unfold replRegions
+    rw [hdi, hdx, ite_eq_left rfl]
+    rfl
+  -- each one of `TransformPre`'s regions, data memory at the entry
+  have mI : (c.itA, 1) ∈ c.rs ev tb := List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
+  have mT : (addrOf inTaskTlsIndexLabel, 16) ∈ c.rs ev tb := List.mem_cons_of_mem _ (List.mem_append_right _ (mem_ro hT0))
+  have mV : (addrOf replicateVtableLabel, vtableCall + 8) ∈ c.rs ev tb :=
+    List.mem_cons_of_mem _ (List.mem_append_right _ (mem_ro hvr))
+  have memL : ∀ r ∈ [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)), (c.itA, 1), (addrOf inTaskTlsIndexLabel, 16),
+      (addrOf replicateVtableLabel, vtableCall + 8)], r ∈ c.rs ev tb ∧ Mapped c.m0.dmem r.1 r.2 := by
+    intro r hr'
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr'
+    rcases hr' with rfl | rfl | rfl | rfl
+    · exact ⟨mW, fun i hi ↦ (h.argSafe (.inl (ProverAsm.Commit.X64.inRange_add _ hi))).mapped⟩
+    · exact ⟨mI, fun i hi ↦ by
+        obtain rfl : i = 0 := by omega
+        exact hIDP.2.2.2.2.1 0 (by decide)⟩
+    · exact ⟨mT, hIDP.2.2.1⟩
+    · exact ⟨mV, (hIDP.1 _ (List.mem_append_left _ hvr0)).1⟩
+  -- a byte of them: none the runtime could change at the entry, no scratch's, none a dispatch reads, off the stack
+  have safeL : ∀ r ∈ [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)), (c.itA, 1), (addrOf inTaskTlsIndexLabel, 16),
+      (addrOf replicateVtableLabel, vtableCall + 8)], ∀ q, InRange r.1 r.2 q →
+      ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem q ∧ ¬ InRegions (c.sc.regions c.T) q ∧
+        ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∧ ¬ scratchRet c.m0 c.S q := by
+    intro r hr' q hq
+    obtain ⟨hst, hown, -, hscr, hrd⟩ := h.rs_off hR hSP hSA (memL r hr').1 hq
+    have hmap : (c.m0.dmem.get? q).isSome := by
+      obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
+      exact (memL r hr').2 j hj
+    refine ⟨?_, hscr, hrd, hst⟩
+    rintro (h1 | h1 | ⟨i, hi, h1⟩)
+    · exact hown h1
+    · exact not_isNone_of_isSome hmap h1
+    · exact hscr ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
+        List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩
+  -- what the runtime could change at the entry is off the stack
+  have rtStk : ∀ q, RtMem c.σ c.T c.sc.lines c.m0.dmem q → ¬ scratchRet c.m0 c.S q := by
+    rintro q (h1 | h1 | ⟨i, hi, h1⟩) hs
+    · exact hRt.2.2.2.1 q hs h1
+    · obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hs
+      exact not_isNone_of_isSome (hRt.1.2.2 j hj) h1
+    · exact hIDP.2.1 q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
+        List.mem_cons_of_mem _ List.mem_cons_self⟩, h1⟩ hs
+  -- what the dispatch `replicate` inlines needs: the entry's for `transform`'s vtables, at the call
+  have hIL : InlineDispatchPre (c.S - fsz) σc c.T c.pool c.wp ⟨c.sc.tbs, c.sc.off, lines⟩ replicateVtables d := by
+    have hro2 : vtableRegions (dispatchVtables replicateVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] =
+        [(addrOf replicateVtableLabel, vtableCall + 8), (addrOf inTaskTlsIndexLabel, 16)] := rfl
+    have key : ∀ r, r ∈ vtableRegions (dispatchVtables transformVtables) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel] →
+        r ∈ [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)), (c.itA, 1), (addrOf inTaskTlsIndexLabel, 16),
+          (addrOf replicateVtableLabel, vtableCall + 8)] →
+        Mapped d.dmem r.1 r.2 ∧ ∀ i < r.2, ¬ σc.own (r.1 + BitVec.ofNat 64 i) ∧
+          ¬ PoolMem c.pool c.wp c.T d.dmem (r.1 + BitVec.ofNat 64 i) := fun r hr0 hrL ↦
+      ⟨fun i hi ↦ hK _ ((hIDP.1 r hr0).1 i hi), fun i hi ↦
+        ⟨fun ho ↦ (safeL r hrL _ (ProverAsm.Commit.X64.inRange_add _ hi)).1 (hd.rtMem (.inl ho)),
+          fun hpm ↦ ((hIDP.1 r hr0).2 i hi).2 (hD.2.2.2.1 _ hpm)⟩⟩
+    refine ⟨?_, fun p hp hs ↦ ?_, fun i hi ↦ hK _ (hIDP.2.2.1 i hi), ?_, hit⟩
+    · rw [hro2]
+      intro r hr'
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr'
+      rcases hr' with rfl | rfl
+      · exact key _ (List.mem_append_left _ hvr0) (by simp)
+      · exact key _ (List.mem_append_right _ List.mem_cons_self) (by simp)
+    · have hs0 := h.below_frame hr hs
+      rcases scr' p hp with h1 | h1
+      · exact hIDP.2.1 p h1 hs0
+      · exact rtStk p (hd.rtMem h1) hs0
+    · refine hIDP.2.2.2.1.of_agree fun i hi ↦ ?_
+      refine hro _ ⟨_, hT0, ?_⟩
+      show ((addrOf inTaskTlsIndexLabel + 8#64 + BitVec.ofNat 64 i) - addrOf inTaskTlsIndexLabel).toNat < 16
+      rw [BitVec.add_assoc, BitVec.add_comm, BitVec.add_sub_cancel,
+        show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add, BitVec.toNat_ofNat]
+      omega
+  -- the regions: off the stack below the frame, none of the runtime's, apart from the GOT slots, pairwise apart
+  have hRL : Regions σc d (c.S - fsz) [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)), (c.itA, 1),
+      (addrOf inTaskTlsIndexLabel, 16), (addrOf replicateVtableLabel, vtableCall + 8)] := by
+    refine ⟨fun r hr' ↦ ⟨⟨(hR.1 r (memL r hr').1).1.1, ?_⟩, fun i hi ho ↦
+      (safeL r hr' _ (ProverAsm.Commit.X64.inRange_add _ hi)).1 (hd.rtMem (.inl ho)),
+      (hR.1 r (memL r hr').1).2.2⟩, ?_⟩
+    · have := (hR.1 r (memL r hr').1).1.2
+      have := h.stack
+      rw [hr, h.frame_base]
+      unfold Apart at *
+      omega
+    · have hAI := List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2
+      have hI := List.pairwise_cons.mp hAI.2.1
+      have hRo := List.pairwise_append.mp (List.pairwise_append.mp hI.2).1
+      have mWA : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈
+          c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables :=
+        List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      have hTV : Apart (addrOf replicateVtableLabel) (vtableCall + 8) (addrOf inTaskTlsIndexLabel) 16 :=
+        hRo.2.2 _ hvr0 _ List.mem_cons_self
+      simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
+        List.Pairwise.nil, and_true, IsEmpty.forall_iff, implies_true]
+      refine ⟨⟨hAI.2.2 _ mWA _ List.mem_cons_self, hAI.2.2 _ mWA _ (mem_ro hT0), hAI.2.2 _ mWA _ (mem_ro hvr)⟩,
+        ⟨hI.1 _ hT0, hI.1 _ hvr⟩, ?_⟩
+      unfold Apart at hTV ⊢
+      omega
+  unfold ReplicateFnPre
+  dsimp only
+  rw [hL, hdi]
   refine ⟨hdf, by rw [hr]; exact fbase_mod h16, hd.rtPre h hr, hD.2.2.1, hsi, ?_, hpos, Nat.two_pow_pos _,
     by rw [hwf]; exact Nat.pow_dvd_pow 2 (Nat.sub_le _ _),
     fun i hi ↦ hK _ (h.argSafe (.inl (ProverAsm.Commit.X64.inRange_add _ hi))).mapped, hnw,
-    fun h0 ↦ absurd rfl h0, ?_, ⟨fun r hr' ↦ ?_, List.pairwise_singleton _ _⟩, ?_, ⟨⟨hPF.1.1, ?_⟩, ?_⟩,
+    fun h0 ↦ absurd hdx h0, ?_, hIL, hRL, ?_, ⟨⟨hPF.1.1, ?_⟩, ?_⟩,
     ⟨fun q hq ↦ hSA.1 q (hD.2.2.2.1 q hq), hSA.2.1, hSA.2.2.1, fun q hq ↦ ?_⟩⟩
   · rw [hcx, hwf, e2, Nat.mul_assoc, Nat.mul_comm (2 ^ c.a.start), ← Nat.mul_assoc,
       Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
   · -- the vtable, as at the entry
     intro v hv
-    rw [List.mem_singleton] at hv
+    simp only [replicateVtables, List.mem_singleton] at hv
     subst hv
     have hvs := hVts _ repl_vt
     refine ⟨hvs.1.of_agree fun i hi ↦ hro _ ⟨_, hvr, ?_⟩, hvs.2⟩
     rw [add_add_ofNat]
     exact ProverAsm.Commit.X64.inRange_add _ (by unfold vtableCall; omega)
-  · -- the window's region: off the stack below the frame, none of the runtime's, apart from the GOT slots
-    rw [List.mem_singleton] at hr'
-    subst hr'
-    refine ⟨⟨hnw, ?_⟩, fun i hi ho ↦ (h.argSafe (.inl (ProverAsm.Commit.X64.inRange_add _ hi))).not_rtMem hd (.inl ho),
-      hwreg.2.2⟩
-    rw [hr, h.frame_base]
-    have := hwreg.1.2
-    have := h.stack
-    dsimp only [winRegion] at *
-    unfold Apart at *
-    omega
-  · -- the scratches apart from the window
-    intro p hp hw
-    have hs := wsafe p hw
+  · -- the scratches apart from the regions
+    rintro p hp ⟨r, hr', hin⟩
+    have hs := safeL r hr' p hin
     rcases scr' p hp with h1 | h1
-    · exact hs.scr h1
-    · exact hs.not_rtMem hd h1
+    · exact hs.2.1 h1
+    · exact hs.1 (hd.rtMem h1)
   · rw [hr, h.frame_base]
     have := hPF.1.2
     have := h.stack
     unfold Apart at *
     omega
-  · -- `GLOBAL_PANIC_COUNT` apart from the window and the scratches
+  · -- `GLOBAL_PANIC_COUNT` apart from the regions and the scratches
     intro p hp hq
     have hdr : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem p := by
       obtain ⟨r, hr', hin⟩ := hp
@@ -307,13 +400,12 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
       rw [ProverAsm.Runtime.panicCountAddr_eq] at hin
       exact .inr (.inr (.inr (.inr hin)))
     rcases List.mem_append.mp hq.choose_spec.1 with hr' | hr'
-    · exact hPF.2 p hp ⟨_, List.mem_append_left _ (by rw [List.mem_singleton] at hr'; rw [hr']; exact mW),
-        hq.choose_spec.2⟩
+    · exact hPF.2 p hp ⟨_, List.mem_append_left _ (memL _ hr').1, hq.choose_spec.2⟩
     · rcases scr' p ⟨_, hr', hq.choose_spec.2⟩ with h1 | h1
       · exact hPF.2 p hp (by obtain ⟨r, hr, hin⟩ := h1; exact ⟨r, List.mem_append_right _ hr, hin⟩)
       · exact drNot p hdr (hd.rtMem h1)
   · -- a byte a dispatch reads: off the stack below the frame, none of the runtime's, apart from the GOT slots,
-    -- the scratches and the window
+    -- the scratches and the regions
     have hq0 : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := hq.imp_left (hD.2.2.2.1 q)
     obtain ⟨hst, -, hgot, hn⟩ := hSA.2.2.2 q hq0
     refine ⟨fun hs ↦ hst (h.below_frame hr hs), fun ho ↦ drNot q hq0 (hd.rtMem (.inl ho)), hgot, ?_⟩
@@ -322,9 +414,7 @@ theorem Call.replPre (h : Pre c) (hno : ¬ c.a.start < c.plan.deepStart) (hd : c
     · rcases scr' q ⟨_, hr', hin⟩ with h1 | h1
       · exact hn (by obtain ⟨r, hr, hin⟩ := h1; exact ⟨r, List.mem_append_left _ hr, hin⟩)
       · exact drNot q hq0 (hd.rtMem h1)
-    · rw [List.mem_singleton] at hr'
-      subst hr'
-      exact hn ⟨_, List.mem_append_right _ mW, hin⟩
+    · exact hn ⟨_, List.mem_append_right _ (memL _ hr').1, hin⟩
 
 /-- **Across `replicate`**, called from the frame's base at `c820` with no gathered pass run, RDI the window's
 words, RSI their count, RCX the message's, RDX `0`: the phase-memory part gives `replicate`'s precondition for the
@@ -346,7 +436,7 @@ theorem Call.pm_repl_at {g : Nat → BitVec 64} (hP : c.pm 820 g d) (hno : ¬ c.
   obtain ⟨⟨pool, f, z, hT, σc, lines, hD, hH, hit, hw, hro⟩, -⟩ := hP2'
   rw [h17] at hr
   refine ⟨σc, lines, c.a.windowRows, 2 ^ (c.a.N - c.a.start),
-    c.replPre h hno hD hro hr hdi hsi hcx hdx hdf, fun g' d' hg hpost ↦ ?_⟩
+    c.replPre h hno hD hro hit hr hdi hsi hcx hdx hdf, fun g' d' hg hpost ↦ ?_⟩
   have hnw := h.win_noWrap
   have hwf := h.win_full hno
   have hpos : 0 < c.a.numNtts := by
