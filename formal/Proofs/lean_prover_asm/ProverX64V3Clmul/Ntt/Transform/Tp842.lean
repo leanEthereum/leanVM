@@ -241,14 +241,13 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
   have callLeaf : ∀ {S : SState} {s1 : MachineState},
       Match E S s1.data → Stop.Ok E k s1 (.call "__tls_get_addr@PLT" 1022) →
       callOk2 (σ1022 S) [(.rax, 30)] [] c842 c1022 7 S limS [] [] = true →
-      (c842.dirty ++ limS ++ []).all (covered (σ1022 S) (exOf [(.rax, 30)] []) c842 c1022) = true →
       S.reg .rdi = some (.label inTaskTlsIndexLabel) → S.reg .rsp = some (.ptr 0 0) → regV S .rbp = rbpS →
       Eventually (step1 Host.exe)
         (fun s => AtStop s ∨ c.Lands k PM c926 s ∨ c.Lands k PM c1022 s ∨ c.Lands k PM c1160 s) s1 := by
-    intro S s1 hm hpc hok hcov hrdi hrsp hrbp
+    intro S s1 hm hpc hok hrdi hrsp hrbp
     refine Eventually.mono (Call.tlsLeaf (A := c842) (B := c1022) (i := 842) (j := 1022) (g := g1) (st := st)
       (S := S) (σ := σ1022 S) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl
-      (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => by simpa [limS, limF] using hq) hok hcov rfl hrdi
+      (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => by simpa [limS, limF] using hq) (by decide) hok rfl hrdi
       hrsp ?_) fun _ h => h.imp_right fun h => .inr (.inl h)
     intro g' d glow g30 gσ hdf
     have glow2 : ∀ j, j < 30 → g' j = g j := fun j hj => (glow j hj).trans (eg j (by omega))
@@ -385,18 +384,18 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     ⟨fun s ⟨hm, hc, hpc⟩ => to1160 hm hpc hc.1, fun s ⟨_, hc, _⟩ => (sZ _ hC1' hc.1).elim,
       fun s ⟨hm, hc, hpc⟩ => hdivl rdx2 rax2 rcx2 eC1 hC1 q70 q71 hm hpc hc.1 fun s' hps hms =>
         walk_then hk w1010a hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1010a_0 w1010a_cov r1010a s1010a b1a, trivial⟩,
+          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1010a_0 r1010a s1010a b1a, trivial⟩,
       fun s ⟨hm, _, hpc⟩ => hdivq rdx2 rax2 rcx2 eC1 hC1 q72 q73 hm hpc fun s' hps hms =>
         walk_then hk w975a hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w975a_0 w975a_cov r975a s975a b2a, trivial⟩,
+          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w975a_0 r975a s975a b2a, trivial⟩,
       fun s ⟨_, hc, _⟩ => (s926 hc.1).elim, fun s ⟨_, hc, _⟩ => (s1538 hc.1).elim,
       fun s ⟨_, hc, _⟩ => (sZ _ (hC2' hc.2.2.2.1) hc.1).elim,
       fun s ⟨hm, hc, hpc⟩ => hdivl rdx6 rax6 rcx6 eC2 (hC2 hc.2.2.2.2.1) q74 q75 hm hpc hc.1 fun s' hps hms =>
         walk_then hk w1010b hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1010b_0 w1010b_cov r1010b s1010b b1b, trivial⟩,
+          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1010b_0 r1010b s1010b b1b, trivial⟩,
       fun s ⟨hm, hc, hpc⟩ => hdivq rdx6 rax6 rcx6 eC2 (hC2 hc.2.2.2.2.1) q76 q77 hm hpc fun s' hps hms =>
         walk_then hk w975b hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w975b_0 w975b_cov r975b s975b b2b, trivial⟩,
+          ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w975b_0 r975b s975b b2b, trivial⟩,
       fun s ⟨_, hc, _⟩ => (s926 hc.1).elim, trivial⟩
 
 end

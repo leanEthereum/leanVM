@@ -114,13 +114,6 @@ theorem w196_div : w196.S6.reg .rax = some (.bin .merge .W16 (.bin .shl .W64 (.l
     σ291 w273.S0 = σ291v (r14S (.var 60) (.var 61)) := by
   decide +kernel
 
-/-- The calls into `c291` keep the frame dirty, the frame their only write. -/
-theorem w279_cov : (c196.dirty ++ limF ++ []).all (covered (σ291 w279.S0) (exOf [(.rax, 30)] []) c196 c291) = true := by
-  decide +kernel
-
-theorem w273_cov : (c196.dirty ++ limF ++ []).all (covered (σ291 w273.S0) (exOf [(.rax, 30)] []) c196 c291) = true := by
-  decide +kernel
-
 /-- The divisions from `c196`: 233 (`divw %di`), 278 (`divl %r10d`), 272 (`divq %r10`). -/
 theorem code_div196 : code[233]? = some (divwDir .rdi) ∧ code[278]? = some (divDir .W32 .r10) ∧
     code[272]? = some (divDir .W64 .r10) := by
@@ -148,9 +141,6 @@ theorem w430_0 : edgeOk2 [(33, .var 32)] c430 c820 7 w430.S0 limF = true := by
   decide +kernel
 
 theorem w430_1 : callOk2 [] [(.rax, 30)] [] c430 c439 7 w430.S1 limF [] [] = true := by
-  decide +kernel
-
-theorem w430_cov : (c430.dirty ++ limF ++ []).all (covered [] (exOf [(.rax, 30)] []) c430 c439) = true := by
   decide +kernel
 
 /-- `w430`'s leaves' conditions: to `c820` when `max(par_log, log_d - deep)` (ghost `25`) is at most `start`, else
@@ -234,22 +224,6 @@ theorem w1010b_0 : callOk2 (σ1022 w1010b.S0) [(.rax, 30)] [] c842 c1022 7 w1010
   decide +kernel
 
 theorem w975b_0 : callOk2 (σ1022 w975b.S0) [(.rax, 30)] [] c842 c1022 7 w975b.S0 limS [] [] = true := by
-  decide +kernel
-
-theorem w1010a_cov : (c842.dirty ++ limS ++ []).all
-    (covered (σ1022 w1010a.S0) (exOf [(.rax, 30)] []) c842 c1022) = true := by
-  decide +kernel
-
-theorem w975a_cov : (c842.dirty ++ limS ++ []).all
-    (covered (σ1022 w975a.S0) (exOf [(.rax, 30)] []) c842 c1022) = true := by
-  decide +kernel
-
-theorem w1010b_cov : (c842.dirty ++ limS ++ []).all
-    (covered (σ1022 w1010b.S0) (exOf [(.rax, 30)] []) c842 c1022) = true := by
-  decide +kernel
-
-theorem w975b_cov : (c842.dirty ++ limS ++ []).all
-    (covered (σ1022 w975b.S0) (exOf [(.rax, 30)] []) c842 c1022) = true := by
   decide +kernel
 
 /-- `min(a, max_g)` (ghost `27`, `cmovae`). -/
@@ -344,14 +318,6 @@ theorem w1219_0 : callOk2 [(31, regV w1219.S0 .r14)] [(.rax, 30)] [] c1160 c1231
 
 theorem w1214_0 : callOk2 [(31, regV w1214.S0 .r14)] [(.rax, 30)] [] c1160 c1231 7 w1214.S0 limF [] [] =
     true := by
-  decide +kernel
-
-theorem w1219_cov : (c1160.dirty ++ limF ++ []).all
-    (covered [(31, regV w1219.S0 .r14)] (exOf [(.rax, 30)] []) c1160 c1231) = true := by
-  decide +kernel
-
-theorem w1214_cov : (c1160.dirty ++ limF ++ []).all
-    (covered [(31, regV w1214.S0 .r14)] (exOf [(.rax, 30)] []) c1160 c1231) = true := by
   decide +kernel
 
 sym_walk w1417 := run code jt cuts c1417.i c1417.S

@@ -194,13 +194,12 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
   have callLeaf : ∀ {S : SState} {s1 : MachineState},
       Match E S s1.data → Stop.Ok E k s1 (.call "__tls_get_addr@PLT" 1231) →
       callOk2 [(31, regV S .r14)] [(.rax, 30)] [] c1160 c1231 7 S limF [] [] = true →
-      (c1160.dirty ++ limF ++ []).all (covered [(31, regV S .r14)] (exOf [(.rax, 30)] []) c1160 c1231) = true →
       S.reg .rdi = some (.label inTaskTlsIndexLabel) → S.reg .rsp = some (.ptr 0 0) →
       Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Lands k PM c1231 s ∨ c.Ret1160 k PM s) s1 := by
-    intro S s1 hm hpc hok hcov hrdi hrsp
+    intro S s1 hm hpc hok hrdi hrsp
     refine Eventually.mono (Call.tlsLeaf (A := c1160) (B := c1231) (i := 1160) (j := 1231) (g := g1) (st := st)
       (S := S) (σ := [(31, regV S .r14)]) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl
-      (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => .inl (List.mem_singleton.mp hq)) hok hcov rfl hrdi hrsp
+      (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) hok rfl hrdi hrsp
       ?_) fun _ h => h.imp_right .inl
     intro g' d glow g30 gσ hdf
     have glow2 : ∀ j, j < 30 → g' j = g j := fun j hj => (glow j hj).trans (eg j (by omega))
@@ -248,7 +247,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
         rw [setG_ne (by decide), setG_ne (by decide), setG_eq])) fun s' ⟨hps, hms⟩ => ?_
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, r1219, s1219, -⟩ := tls_regs
     exact walk_then hk w1219 hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1219_0 w1219_cov r1219 s1219, trivial⟩
+      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1219_0 r1219 s1219, trivial⟩
   have hdivq : ∀ {s : MachineState}, Match E w1160.S2 s.data → s.pc = Host.addrOf (k + 1213) →
       Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Lands k PM c1231 s ∨ c.Ret1160 k PM s) s := by
     intro s hm hpc
@@ -272,7 +271,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
         rw [setG_eq])) fun s' ⟨hps, hms⟩ => ?_
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, r1214, s1214⟩ := tls_regs
     exact walk_then hk w1214 hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1214_0 w1214_cov r1214 s1214, trivial⟩
+      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1214_0 r1214 s1214, trivial⟩
   refine At2.walk (cuts := cuts) (jt := jt) hk hA1 w1160_leaves
     ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨_, hc, _⟩ => (s1569 hc.1).elim, fun s ⟨_, hc, _⟩ => (s1559 hc.1).elim,

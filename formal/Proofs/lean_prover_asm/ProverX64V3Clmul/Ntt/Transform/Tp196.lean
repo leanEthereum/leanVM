@@ -384,14 +384,13 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
   have callLeaf : ∀ {S : SState} {s1 : MachineState} {q r : Sym},
       Match (c196.envAt k g1 st.data) S s1.data → Stop.Ok (c196.envAt k g1 st.data) k s1 (.call "__tls_get_addr@PLT" 291) →
       callOk2 (σ291 S) [(.rax, 30)] [] c196 c291 7 S limF [] [] = true →
-      (c196.dirty ++ limF ++ []).all (covered (σ291 S) (exOf [(.rax, 30)] []) c196 c291) = true →
       σ291 S = σ291v (r14S q r) → S.reg .rdi = some (.label inTaskTlsIndexLabel) →
       S.reg .rsp = some (.ptr 0 0) → ((r14S q r).eval (c196.envAt k g1 st.data)).toNat = 2 ^ m / 2 ^ a →
       Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Lands k PM c291 s) s1 := by
-    intro S s1 q r hm hpc hok hcov hσ hrdi hrsp h31
+    intro S s1 q r hm hpc hok hσ hrdi hrsp h31
     refine Eventually.mono (Call.tlsLeaf (A := c196) (B := c291) (i := 196) (j := 291) (g := g1) (st := st) (S := S)
       (σ := σ291 S) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl (by decide) (fun _ _ _ h => h) hA1 hm
-      hpc (fun q hq => .inl (List.mem_singleton.mp hq)) hok hcov (by rw [hσ]; rfl) hrdi hrsp ?_) fun _ h => h
+      hpc (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) hok (by rw [hσ]; rfl) hrdi hrsp ?_) fun _ h => h
     intro g' d glow g30 gσ hdf
     have glow2 : ∀ j, j < 30 → g' j = g j := fun j hj => (glow j hj).trans (eg j (by omega))
     have gσ' : ∀ j, j ≠ 30 → g' j = (sv (σ291v (r14S q r)) j).eval (c196.envAt k g1 st.data) := fun j hj => by
@@ -520,7 +519,7 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     have hq32 : 2 ^ m / 2 ^ a < 2 ^ 32 :=
       lt_of_le_of_lt (le_trans (Nat.div_le_self _ _) (Nat.le_mul_of_pos_left (2 ^ m) hn0)) hR32
     refine walk_then hk w279 hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w279_0 w279_cov hσ279 tls_regs.1 tls_regs.2.1 ?_, trivial⟩
+      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w279_0 hσ279 tls_regs.1 tls_regs.2.1 ?_, trivial⟩
     show ((r14S (.un .trunc .W32 (.var 58)) (.var 59)).eval (c196.envAt k g1 st.data)).toNat = _
     simp only [r14S, Sym.eval, SBool.eval, v58, v59, hq58, hr59]
     have hq64 : 2 ^ m / 2 ^ a < 2 ^ 64 := lt_trans hq32 (by decide)
@@ -553,7 +552,7 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       unfold umodW
       rw [low_W64, low_W64, t_nm, t_D, hrem]
     refine walk_then hk w273 hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
-      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w273_0 w273_cov hσ273 tls_regs.2.2.1 tls_regs.2.2.2.1 ?_,
+      ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w273_0 hσ273 tls_regs.2.2.1 tls_regs.2.2.2.1 ?_,
         trivial⟩
     show ((r14S (.var 60) (.var 61)).eval (c196.envAt k g1 st.data)).toNat = _
     simp only [r14S, Sym.eval, SBool.eval, v60, v61, hq60, hr61]
