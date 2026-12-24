@@ -319,7 +319,7 @@ theorem l2_step (hp : Placed code k) (hres : ReserveSpecFor coreReserveSym 16 8 
         (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => h.elim (fun h => .inr (.inr (.inl ⟨_, h, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le hpos.2]⟩)))
         fun h => .inr (.inr (.inr h))
-    intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', hp8', hbl', hby, hlive, hmv, hno, _, -, hdf2⟩
+    intro st2 ⟨σ', h', hpost, hraw, hroom, hcap', hp8', hbl', hby, hlive, hmv, hno, _, _, hdf2⟩
     rw [hG] at hpost
     rw [hrdi] at hraw hno
     rw [hrsi, hrdx] at hroom
