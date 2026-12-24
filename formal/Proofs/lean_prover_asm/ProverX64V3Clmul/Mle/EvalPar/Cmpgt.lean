@@ -104,7 +104,7 @@ theorem cmpgtAt_ok (hp : Placed code k) {i : Nat} {S S' : SState} (h : cmpgtAt c
         (fun la lb r a b hF ha hb ↦ cmpgt0F_ok hF ha hb hlt) hwf hm hv
         ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩
       simp only [Directive.interp, Instr.interp, AvxOperation.interp, Kraken.Effects.All]
-      exact hA
+      exact hA.all
     · exact cont st hm1 hpc1
   · cases h
 
