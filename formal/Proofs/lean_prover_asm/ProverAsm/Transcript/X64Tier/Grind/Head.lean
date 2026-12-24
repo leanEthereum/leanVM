@@ -120,9 +120,9 @@ theorem getD_append_right' (a b : List UInt8) {i : Nat} (hi : a.length ≤ i) :
     (a ++ b).getD i 0 = b.getD (i - a.length) 0 := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_right hi]
 
-theorem zero_byte : ∀ t : Fin 8, byteOf (BitVec.ofNat 64 0) t = 0 := by decide
+theorem zero_byte : ∀ t : Fin 8, Sym.byteOf (BitVec.ofNat 64 0) t = 0 := by decide
 
-theorem tag_byte : ∀ t : Fin 8, byteOf (BitVec.ofNat 64 4) t = (wordBytes dsPowNonce.toUInt64).getD t 0 := by
+theorem tag_byte : ∀ t : Fin 8, Sym.byteOf (BitVec.ofNat 64 4) t = (wordBytes dsPowNonce.toUInt64).getD t 0 := by
   decide
 
 /-- **The template the walk wrote**scalars waiting, and the walk's writes at the template's 200 bytes at 424 `tmplW`: the template is
@@ -163,7 +163,7 @@ theorem tmpl_at [Kraken.Labels] {env : Env} {S : SState} {d : MachineData} (hm :
     · have h1' : ¬(32 * p ≤ j ∧ j < 32 * p + 32) := by omega
       simp only [h1, h2, h1', ↓reduceIte]
       refine congrArg some ?_
-      show byteOf (env.load 0 (216 + 8 * (j / 8)) 8) (j % 8) = _
+      show Sym.byteOf (env.load 0 (216 + 8 * (j / 8)) 8) (j % 8) = _
       rw [byteOf_load ht (by decide), hbase, show 216 + 8 * (j / 8) + j % 8 = 184 + (32 + j) by omega,
         ← addr_add, hat (32 + j) (by omega), Option.getD_some, List.getD_eq_getElem?_getD,
         List.getElem?_eq_getElem (by omega)]
@@ -236,25 +236,16 @@ theorem callee_frame {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat
   rw [hd, BitVec.toNat_sub, hq, hb] at h
   omega
 
-/-- The runtime's precondition at a call whose RSP is the frame's base, memory as at the entry but
-on the stack. -/
-theorem rtPre_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 672)
-    (hk : Kept c.m0.dmem d.dmem) (hs : StackOnly c d) : RtPre c.rt c.S c.σ d := by
+/-- A callee's stack, RSP at the frame's base, memory kept from the entry: `StackOk`. -/
+theorem stackOk_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 672)
+    (hk : Kept c.m0.dmem d.dmem) : StackOk d c.S := by
   have h1 := he.stack.1
   have h2 := he.stack.2.1
   have hB := base_toNat he
   have hst := stk_toNat he
   have hn := n_S c
-  have hown : ∀ q, scratch c.m0 c.n q → ¬c.σ.own q := fun q h =>
-    he.scrRet q (InRange.mono h (by omega))
-  have hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬scratch c.m0 c.n (gotAddr l + BitVec.ofNat 64 i) :=
-    fun l hl i hi h => he.gotOff l hl i hi (InRange.mono h (by omega))
-  have hrt := ProverX64V3Clmul.Runtime.RtAt.of_same (rt := c.rt) ⟨he.inv, he.liveApart, he.got⟩ hk hs
-    hown hgot
-  refine ⟨⟨by rw [hd, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega,
-    by rw [hd, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega, fun i hi => hk _ ?_⟩,
-    hrt.1, hrt.2.1, fun q h => he.scrRet q (callee_stk he hd h), hrt.2.2,
-    fun l hl i hi h => he.gotOff l hl i hi (callee_stk he hd h)⟩
+  refine ⟨by rw [hd, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega,
+    by rw [hd, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega, fun i hi => hk _ ?_⟩
   have := he.stack.2.2 (c.n - 672 - c.S + i) (by omega)
   have e : rspOf c.m0 - BitVec.ofNat 64 c.n + BitVec.ofNat 64 (c.n - 672 - c.S + i) =
       rspOf d - BitVec.ofNat 64 c.S + BitVec.ofNat 64 i := by
@@ -266,6 +257,20 @@ theorem rtPre_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 
     rw [hd, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega), hs', hb]
     omega
   rwa [e] at this
+
+/-- The runtime's precondition at a call whose RSP is the frame's base, memory as at the entry but
+on the stack. -/
+theorem rtPre_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 672)
+    (hk : Kept c.m0.dmem d.dmem) (hs : StackOnly c d) : RtPre c.rt c.S c.σ d := by
+  have hn := n_S c
+  have hown : ∀ q, scratch c.m0 c.n q → ¬c.σ.own q := fun q h =>
+    he.scrRet q (InRange.mono h (by omega))
+  have hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬scratch c.m0 c.n (gotAddr l + BitVec.ofNat 64 i) :=
+    fun l hl i hi h => he.gotOff l hl i hi (InRange.mono h (by omega))
+  have hrt := ProverX64V3Clmul.Runtime.RtAt.of_same (rt := c.rt) ⟨he.inv, he.liveApart, he.got⟩ hk hs
+    hown hgot
+  exact ⟨stackOk_at he hd hk, hrt.1, hrt.2.1, fun q h => he.scrRet q (callee_stk he hd h), hrt.2.2,
+    fun l hl i hi h => he.gotOff l hl i hi (callee_stk he hd h)⟩
 
 /-- Shared memory (`GrindShared`) is no byte of the stack and none of the runtime's. -/
 theorem shared_off {q : BitVec 64} (h : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q) :
@@ -279,7 +284,7 @@ theorem cell_off {q : BitVec 64} {i : Nat} (hi : i < c.T)
     ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q :=
   ⟨fun hs => he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
       ⟨_, List.mem_cons_self .., hs⟩,
-    (he.ready.2.2.2.1 i hi).2.2.2 q h⟩
+    ((he.ready.2.2.2.1 i hi).2.2.2 q h).1⟩
 
 end
 
@@ -291,7 +296,7 @@ the pool after a call that only read them. -/
 def Pt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   FsAt d.dmem (g 5) c.sponge ∧ d.df = false ∧
     BytesAt d.dmem (g 17 + BitVec.ofNat 64 424) (lanesBytes (tmplOf c.sponge)) ∧
-    (g 30).toNat = posOf c.sponge ∧ g 31 = c.tb ∧
+    (g 30).toNat = posOf c.sponge ∧ g 31 = c.tb ∧ OldAt c d ∧
     ∃ σ', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] c.sc.lines c.m0 d
 
 /-- The lane `4 p` the walk stores at the frame's offset 80. -/
@@ -464,7 +469,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
         exact absurd this (by decide)
     | r + 3, hr => simp at hr
   · -- The facts at `afterTls`.
-    refine ⟨?_, hdf2, ?_, ?_, ?_, σ', ?_⟩
+    refine ⟨?_, hdf2, ?_, ?_, ?_, fun q hq => ?_, σ', ?_⟩
     · rw [hg' 5 (by decide) (by decide), hg5]
       exact hps2
     · rw [hg' 17 (by decide) (by decide)]
@@ -490,10 +495,13 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     · show reg st2.data .rax = c.tb
       rw [hrax, hrdi1, htls1.2]
       exact BitVec.add_zero _
+    · obtain ⟨hs, -, -, ho, hmap⟩ := he.old_off hq
+      rw [keep2 q ho (fun h => hs (callee_stk he hrsp1 (InRange.mono h (Nat.le_add_right _ _))))
+        (by rw [off1 q hs]; exact hmap), off1 q hs]
     · refine DispatchRt.of_agree ⟨hinv', hlive', hgot'⟩ he.ready hk2 (fun q hq hq0 => ?_) hkl
         (fun q hq => ?_)
       · have hoff : ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q := by
-          rcases hq with h | h | h | h | h | ⟨i, hi, h⟩
+          rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
           · exact shared_off he (.inl (.inl h))
           · exact shared_off he (.inl (.inr (.inl (InRange.mono h (by decide)))))
           · exact shared_off he (.inl (.inr (.inr (.inl (InRange.mono h (by decide))))))
@@ -587,7 +595,7 @@ theorem it_off : ¬InRange c.stk.1 c.stk.2 c.it ∧ ¬c.σ.own c.it ∧ ¬Out c 
   rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
   · exact hstk (InRange.mono h (show c.n - 672 ≤ c.n + 8 by omega))
   · exact hown h
-  · exact (he.poolPre h.1).itApart h.2
+  · exact (he.poolPre h.1).itApart h.2.1
   · simp only [InScratch] at hs
     rcases hs with hs | hs
     · exact hreg ⟨_, List.mem_append_right _
@@ -604,30 +612,59 @@ theorem it_off : ¬InRange c.stk.1 c.stk.2 c.it ∧ ¬c.σ.own c.it ∧ ¬Out c 
       (List.mem_cons_of_mem _ (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb))))),
       h⟩
 
-/-- **A byte of the stack, after a call that only reads the pool**: none of the runtime's, none of
-the bytes `PoolReady` reads. -/
-theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState}
-    {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d)
-    (hmap : (c.m0.dmem.get? q).isSome) :
+/-- **A byte of the stack, the tables, the state or its blocks that is not the runtime's, after
+calls that dispatch** and may hand back the blocks `f` (none of its): none of the runtime's, none
+of the bytes `PoolReady` reads. -/
+theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c.σ.own q)
+    {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hmap : (c.m0.dmem.get? q).isSome) (hf : ¬InRegions f q) :
     ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q := by
+  have off : ∀ {q : BitVec 64}, InRegions (c.stk :: c.rest) q →
+      ¬GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q := fun hq h => by
+    obtain ⟨r, hr, hin⟩ := hq
+    exact (he.shared _ h).1 ⟨r, List.mem_append_left _ hr, hin⟩
   refine ⟨fun ho => ?_, fun hr => ?_⟩
   · rcases hrt.2.2.2.2.2.2 q ho with h | h | ⟨r, hr, h⟩
-    · exact he.scrRet q hq h
+    · exact hown h
     · rw [Option.isNone_iff_eq_none] at h
       rw [h] at hmap
       exact absurd hmap (by decide)
-    · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp (by simpa using hr :
-        r ∈ c.sc.blocks c.T)
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact hf ⟨r, hr, h⟩
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
       exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩,
-        h⟩ ⟨_, List.mem_cons_self .., hq⟩
-  · rcases hr with h | h | h | h | h | ⟨i, hi, h⟩
-    · exact (shared_off he (.inl (.inl (hrt.2.2.2.1 q h)))).1 hq
-    · exact (shared_off he (.inl (.inr (.inl (InRange.mono h (by decide)))))).1 hq
-    · exact (shared_off he (.inl (.inr (.inr (.inl (InRange.mono h (by decide))))))).1 hq
-    · exact (shared_off he (.inl (.inr (.inr (.inr h))))).1 hq
-    · exact (shared_off he (.inr (.inl h))).1 hq
-    · exact (cell_off he hi h).1 hq
+        h⟩ hq
+  · rcases hr with (h | h | h | h | h) | ⟨i, hi, h⟩
+    · exact off hq (.inl (.inl (hrt.2.2.2.1 q h)))
+    · exact off hq (.inl (.inr (.inl (InRange.mono h (by decide)))))
+    · exact off hq (.inl (.inr (.inr (.inl (InRange.mono h (by decide))))))
+    · exact off hq (.inl (.inr (.inr (.inr h))))
+    · exact off hq (.inr (.inl h))
+    · exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
+        hq
+
+/-- **A byte of the stack, after calls that dispatch** and may hand back some of the proof's old
+block: none of the runtime's, none of the bytes `PoolReady` reads. -/
+theorem stk_rt {q : BitVec 64} (hq : InRange c.stk.1 c.stk.2 q) {σ' : RtState} {f : List Region}
+    {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hmap : (c.m0.dmem.get? q).isSome) (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
+    ¬σ'.own q ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem q :=
+  rest_rt he ⟨_, List.mem_cons_self .., hq⟩ (he.scrRet q hq) hrt hmap
+    fun ⟨r, hr, h⟩ => (he.old_off ⟨r, hf r hr, h⟩).1 hq
+
+/-- **A byte of the state, after calls that dispatch** and may hand back some of the proof's old
+block: none of the runtime's, none of the bytes `PoolReady` reads. -/
+theorem ps_rt {i : Nat} (hi : i < psSize) {σ' : RtState} {f : List Region}
+    {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
+    (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
+    ¬σ'.own (c.ps + BitVec.ofNat 64 i) ∧
+      ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem (c.ps + BitVec.ofNat 64 i) :=
+  rest_rt he ⟨_, List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)),
+    inRange_add _ hi⟩ (he.psNO i hi) hrt (he.psMap i hi)
+    fun ⟨r, hr, h⟩ => (he.old_off ⟨r, hf r hr, h⟩).2.1 (inRange_add _ hi)
 
 end
 
@@ -641,7 +678,7 @@ def Pl [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : Machine
     (g 30).toNat = posOf c.sponge ∧ g 34 = c.it ∧ n < 1024 ∧ g 32 = BitVec.ofNat 64 (1024 - n) ∧ g 33 = BitVec.ofNat 64 (512 * n) ∧
     (∀ b < 512 * n,
       batchHits (tmplOf c.sponge) (posOf c.sponge) (grindMask Whir.queryGrindingBits) b = false) ∧
-    ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
+    OldAt c d ∧ ∃ σ' lines', DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc [] lines' c.m0 d
 
 /-- **At the window head** (`win`), `n` windows searched: `Pl`, `IN_TASK` clear. -/
 def Pw [Kraken.Labels] (c : Call) (n : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -662,7 +699,7 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
     (hA : At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st) {R : MachineState → Prop}
     (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
-  obtain ⟨hfs, hdf, htm, hpos, h31, σ', hrt⟩ := hA.p
+  obtain ⟨hfs, hdf, htm, hpos, h31, hold, σ', hrt⟩ := hA.p
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
   have hB := base_toNat he
@@ -750,7 +787,7 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
           rw [hg' 18 (by decide) (by decide) (by decide),
             (Env.base_eq (env := afterTls.envAt k g st.data) (r := 2) rfl).symm.trans
               (hA.m.labels topologyLabel 2 rfl)]
-          exact hnot (by decide) fun h => he.itReads (.inr (.inl h))
+          exact hnot (by decide) fun h => he.itReads (.inl (.inr (.inl h)))
         | 3, _ => exact absurd rfl hne
         | r2 + 4, hb2 => simp at hb2
       · obtain rfl : i = 0 := by omega
@@ -761,7 +798,9 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
     (by decide +kernel) hfr (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel)
       (h.elim id False.elim))) ⟨⟨?_, hm.df.trans hdf, ?_, ?_, h34, by decide, rfl, rfl,
-      fun b hb => absurd hb (by omega), σ', c.sc.lines, ?_⟩, ?_⟩)
+      fun b hb => absurd hb (by omega),
+      fun q hq => (hsame q fun h => (he.old_off hq).1 (hfr0 (hlim h))).trans (hold q hq),
+      σ', c.sc.lines, ?_⟩, ?_⟩)
   · rw [hg' 5 (by decide) (by decide) (by decide)]
     refine FsAt.keep hfs hsame fun i hj => ?_
     have := not_inLim hA.wf (r' := 1) (hi := 240) (lim := [(0, 64, 72)]) rfl (by decide)

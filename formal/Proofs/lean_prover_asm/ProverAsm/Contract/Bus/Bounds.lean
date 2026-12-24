@@ -7,8 +7,8 @@ public import Bridge.ProverAsm.Statement.Bus.X64
 
 A live heap block has fewer than `2 ^ 63` bytes (`LiveMapped`: glibc's allocators refuse a size above
 `PTRDIFF_MAX`), so a slice inside one does too (`lt_of_live`). `products_into`'s level, `cur`, is a slice of a
-`Vec<F192>` its caller holds in a live block: `productsInto_len` gives `24 · |cur| < 2 ^ 63`, which
-`ProductsIntoPre` does not state.
+`Vec<F192>` its caller holds in a live block: `productsInto_len` gives `24 · |cur| < 2 ^ 63`, the bound
+`ProductsIntoPre` takes.
 -/
 
 namespace ProverAsm.Contract.Bus.Bounds
@@ -24,9 +24,9 @@ theorem lt_of_live {σ : RtState} {d : DataMem} (hl : LiveMapped σ d) {b : BitV
   omega
 
 /-- **`products_into`'s level, inside a live block, has fewer than `2 ^ 63` bytes.** -/
-theorem productsInto_len [Kraken.Labels] {σ : RtState} {S : Nat} {cur : List E} {m : MachineData} (hl : LiveMapped σ m.dmem)
+theorem productsInto_len {σ : RtState} {cur : List E} {m : MachineData} (hl : LiveMapped σ m.dmem)
     {b : BitVec 64 × Nat} (hb : b ∈ σ.live) (hlo : b.1.toNat ≤ (reg m .rdi).toNat)
-    (hhi : (reg m .rdi).toNat + 24 * cur.length ≤ b.1.toNat + b.2) (_h : ProductsIntoPre S cur m) :
+    (hhi : (reg m .rdi).toNat + 24 * cur.length ≤ b.1.toNat + b.2) :
     24 * cur.length < 2 ^ 63 :=
   lt_of_live hl hb hlo hhi
 

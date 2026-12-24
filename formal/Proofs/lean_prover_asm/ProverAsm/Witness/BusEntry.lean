@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.Bus
 public import ProverAsm.Witness.TranscriptTier
 public import ProverAsm.Contract.Bus.Balance
+public import ProverAsm.Heavy
 
 /-!
 # The bus's entry points' preconditions hold together
@@ -65,12 +66,16 @@ def labelTab : List (Label × Int64) :=
 def vtE : List (Label × Label) :=
   gkrVtables ++ tableVtables ++ balanceVtables ++ mleEvalVtables ++ fillEqVtables
 
-/-- The labels of `labelTab`, the vtables `vtE` from `0x92000`, `64` bytes apart, `IN_TASK`'s `@DTPOFF` `0`, every
-other at `0x90000`; the GOT slot of the `j`-th of `runtimeSyms` at `0x91000 + 8 j`, holding `0x90000`. -/
+/-- The labels of `labelTab`, the vtables `vtE` from `0x92000`, `64` bytes apart, `IN_TASK`'s `tls_index` at
+`0x38000` and its `@DTPOFF` `0x2000`, `WORKER_ID`'s `@DTPOFF` `-0x31000` (the scratches' block `sc`, `0x37000`,
+plus it is `WORKER_ID`'s word at `0x6000`), every other at `0x90000`; the GOT slot of the `j`-th of `runtimeSyms`
+at `0x91000 + 8 j`, holding `0x90000`. -/
 instance (priority := high) labelsE : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x91000 + 8 * gotLabels.idxOf l)
     else if l ∈ vtE.map (·.1) then Int64.ofNat (0x92000 + 0x40 * (vtE.map (·.1)).idxOf l)
-    else if l = inTaskDtpoffLabel then 0
+    else if l = inTaskTlsIndexLabel then 0x38000
+    else if l = inTaskDtpoffLabel then 0x2000
+    else if l = workerIdDtpoffLabel then -0x31000
     else (labelTab.lookup l).getD 0x90000
 
 /-- The GOT's 13 words, each `0x90000`. -/
@@ -297,7 +302,9 @@ def entsE : List Ent := [
   (0x83440, 32, reduceNibbles ++ reduceNibbles), (0x83480, 32, reduceNibbles ++ reduceNibbles),
   (0x834C0, 16, reduceNibbles64), (0x83500, 16, reduceNibbles), (0x83540, 16, reduceNibbles),
   -- The runtime's 13 GOT slots.
-  (0x91000, 104, gotE)] ++
+  (0x91000, 104, gotE),
+  -- `IN_TASK`'s `tls_index` and the thread's `IN_TASK` (at the scratch's block plus `0x2000`), clear.
+  (0x38000, 16, z 16), (0x39000, 1, [0])] ++
   -- The vtables' `call` slots.
   vtEnts 0x92000 vtE ++
   -- `FROBENIUS`; `prove_balance`'s constants, stack, result, inputs.
@@ -401,8 +408,10 @@ theorem usizeAt_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Holds
 
 /-! ## The runtime, the pool, the scratch, the transcript -/
 
-/-- The runtime: it owns nothing; the trees' buffers are live. -/
-def σE : RtState := ⟨fun _ ↦ False, (List.finRange 3).flatMap fun t ↦ (lbufs t.val).blocks⟩
+/-- The runtime: it owns nothing; the `Pool` at `0x4000`, its workers' array at `0x5000` and the trees' buffers
+are live. -/
+def σE : RtState :=
+  ⟨fun _ ↦ False, (0x4000, 640) :: (0x5000, 24) :: (List.finRange 3).flatMap fun t ↦ (lbufs t.val).blocks⟩
 
 /-- A region's bytes are mapped. -/
 theorem mappedE {b : BitVec 64 × Nat} (h : b ∈ entsE.map fun e ↦ (e.1, e.2.1)) : Mapped dmE b.1 b.2 := by
@@ -478,12 +487,19 @@ theorem tlsScratchE : TlsScratch σE 1 scr.tbs scr.off scr.lines dmE := by
       · exact mapped_of (holdE 14 (by decide)) 8 (by decide),
     noWrap_of (by decide)⟩
 
-/-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`. -/
+/-- The pool: one started thread, at `0x4000`, its worker at `0x5000`; `WORKER_ID` at `0x6000`, `sc` plus its
+`@DTPOFF`. -/
 theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
-  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one (g := 0x91000) ?_ ?_ (fun _ h ↦ h) addrE_topology
+  have honce : ¬ WordAt dmE (onceAddr 0x5000 0) 4 0 := by
+    rintro ⟨-, hz⟩
+    exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
+  refine ⟨⟨1, 0, ?_, ?_, ?_, rfl, le_refl _⟩, poolPre_one (g := 0x91000) ?_ honce (fun _ h ↦ h) addrE_topology
     addrE_pool (by rw [show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]; decide)
     (by decide +kernel) (by decide) (by decide), ⟨0, ⟨mapped_of (holdE 7 (by decide)) 8 (by decide),
-    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratchE, ProverAsm.Witness.Commit.poolOffLive_one ?_ (by decide)⟩
+    (word0E 7 (by decide) 8 (by decide)).trans (by decide)⟩, Nat.one_pos⟩, tlsScratchE, by decide,
+    by unfold NoWrap; decide, List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self, fun i hi ho ↦ by
+      obtain rfl : i = 0 := by omega
+      exact absurd ho honce⟩
   · rw [addrE_topology]
     exact ⟨mapped_of (holdE 0 (by decide)) 8 (by decide), (word0E 0 (by decide) 8 (by decide)).trans (by decide)⟩
   · rw [addrE_topology]
@@ -511,10 +527,6 @@ theorem poolReadyE : PoolReady σE 1 0x4000 0x5000 0x6000 scr dmE := by
         exact absurd this (by decide)
     · rw [NoPanic, show addrOf globalPanicCountLabel = (0x3800 : BitVec 64) by decide]
       exact wordAtE 8 (by decide) rfl rfl (by decide)
-  · rintro ⟨-, hz⟩
-    exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
-  · rintro ⟨-, hz⟩
-    exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
 
 /-- The scratch is apart from the regions `rs`. -/
 theorem scratchPreE (rs : List (BitVec 64 × Nat))
@@ -545,6 +557,46 @@ theorem rodataSafeE (rs : List (BitVec 64 × Nat))
   · obtain rfl : j = 0 := by omega
     have := (wordE 6 (by decide) 8 4 (by decide)).symm.trans hz
     exact absurd this (by decide)
+
+/-- **The pool's memory and the statics are safe** at `m` (memory `dmE`, `S` bytes of stack) from the scratch
+and the regions `rs`: they are below `0x6500`, the runtime's GOT slots from `0x91000`, the stack and the
+regions above `0x6500`. -/
+theorem sharedApartE (S : Nat) (m : MachineData) (hd : m.dmem = dmE) (rs : List (BitVec 64 × Nat))
+    (hst : 0x6500 ≤ (rspOf m - BitVec.ofNat 64 S).toNat ∧
+      (rspOf m - BitVec.ofNat 64 S).toNat + (S + 8) ≤ 2 ^ 64)
+    (hrs : ∀ r ∈ scr.regions 1 ++ rs, r.2 = 0 ∨ (0x6500 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 2 ^ 64)) :
+    SharedApart σE S 0x4000 0x5000 1 0x6000 scr rs m := by
+  rw [SharedApart, hd]
+  have hpool : ∀ q, PoolMem 0x4000 0x5000 1 dmE q → InRange 0x4000 640 q ∨ InRange 0x5000 24 q := by
+    rintro q (hq | hq | ⟨j, hj, ⟨-, hz⟩, -⟩)
+    · exact .inl hq
+    · exact .inr hq
+    · obtain rfl : j = 0 := by omega
+      exact absurd ((wordE 6 (by decide) 8 4 (by decide)).symm.trans hz) (by decide)
+  have hpanic : addrOf globalPanicCountLabel = (0x3800 : BitVec 64) := by decide
+  have hlt : ∀ q, DispatchReads 0x4000 0x5000 1 0x6000 dmE q → q.toNat < 0x6500 := by
+    rintro q (hq | hq | hq | hq | hq)
+    · rcases hpool q hq with hq | hq <;> simp only [InRange] at hq <;> bv_omega
+    all_goals
+      simp only [addrE_topology, addrE_pool, hpanic, InRange, topoBytes, poolStaticBytes] at hq
+      bv_omega
+  refine ⟨fun q hq hs => ?_, by rw [addrE_topology]; unfold NoWrap topoBytes; decide,
+    by rw [addrE_pool]; unfold NoWrap poolStaticBytes; decide,
+    fun q hq => ⟨fun h => ?_, fun h => h, ?_, fun ⟨r, hr, hin⟩ => ?_⟩⟩
+  · simp only [addrE_topology, addrE_pool, hpanic] at hs
+    rcases hpool q hq with hq | hq <;> rcases hs with hs | hs | hs | hs <;>
+      simp only [InRange, topoBytes, poolStaticBytes] at hq hs <;> bv_omega
+  · have := hlt q hq
+    unfold scratchRet InRange at h
+    rw [BitVec.toNat_sub] at h
+    omega
+  · have := hlt q hq
+    exact gotApart_at (g := 0x91000) (by decide +kernel) (by omega) (by decide) (.inr (by omega))
+  · have := hlt q hq
+    unfold InRange at hin
+    rw [BitVec.toNat_sub] at hin
+    have := r.1.isLt
+    rcases hrs r hr with h | h <;> omega
 
 /-- The `ProverState` at `psA` and the round constants. -/
 theorem psPreE : PsPre σE psA psE dmE := by
@@ -637,13 +689,26 @@ theorem leavesAtE (t : Nat) (ht : t < 3) : LeavesAt dmE (off lvA (leavesBytes * 
 /-- **`prove_products_with`'s precondition holds**, on three trees of depth `4` and one thread. -/
 theorem products_pre : ProductsPre rt 0 σE 1 0x4000 0x5000 0x6000 scr aP sP := by
   have ht : TablesAt sP 0 productsRodata := tablesAtE _ rfl _ (by unfold Apart; decide)
+  have htl := holdM' (0x38000, 16, z 16) (by decide +kernel)
+  have hi := holdM' (0x39000, 1, [0]) (by decide +kernel)
+  have hta : addrOf inTaskTlsIndexLabel = (0x38000 : BitVec 64) := by decide
   refine ⟨rfl, by decide, rtPreE _ rfl (by unfold GotOffStack scratchRet InRange; decide) (stackOkE sP 39 (by decide) rfl rfl (by decide) (by decide)), poolReadyE,
     mapped_of (holdE 40 (by decide)) 96 (by decide), fun t ↦ ⟨leavesAtE t.val t.isLt, leavesOf_P16⟩,
-    fun _ h ↦ h, by decide, psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
+    fun _ h ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h), by decide, psPreE, ⟨ht, regionsApart_of _ _ (by decide)⟩,
     vtablesAtE_products,
     panicFreeE _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide)),
-    rodataSafeE _ (by decide) (mapped_regions_append (mapped_tables ht) mappedSharedE),
-    regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide)⟩
+    rodataSafeE _ (by decide) (mapped_regions_append (mapped_regions_append (mapped_tables ht) mappedSharedE)
+      (fun r hr ↦ by
+        simp only [tlsIndexRegions, List.map_cons, List.map_nil, List.mem_singleton] at hr
+        subst hr
+        rw [hta]
+        exact mapped_of htl 16 (by decide))),
+    regionsE _ _ (by decide) (by decide) (by decide), scratchPreE _ (by decide),
+    sharedApartE 0 sP rfl _ (by decide) (by decide), by rw [addrE_topology]; unfold NoWrap; decide,
+    by rw [addrE_pool]; unfold NoWrap; decide, by rw [hta]; exact mapped_of htl 16 (by decide),
+    by rw [hta]; exact ⟨mapped_at htl 8 8 (by decide), (wordOf_at htl 8 8 (by decide)).trans (by decide)⟩,
+    by rw [show scr.tbs 0 + addrOf inTaskDtpoffLabel = (0x39000 : BitVec 64) by decide]
+       exact ⟨mapped_of hi 1 (by decide), (wordOf_base hi 1 (by decide)).trans (by decide)⟩⟩
 
 /-! ## `table_sumcheck::prove` -/
 
@@ -959,5 +1024,7 @@ theorem balance_pre : BalancePre rt 0 σE 1 0x4000 0x5000 0x6000 scr aB sB := by
     · exact regionsApart_of (inEnts.map fun e ↦ (e.1, e.2.1)) _ (by decide) q ⟨_, hr, hq⟩
     · simp [scratch, InRange]
     · exact mapped_inRange (mapped_of (holdM e hm) e.2.1 (entsE_len e hm).ge) hq
+
+#guard_axioms poolReadyE
 
 end ProverAsm.Witness.BusEntry

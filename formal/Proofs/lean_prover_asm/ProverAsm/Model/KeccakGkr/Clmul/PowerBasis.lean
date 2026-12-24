@@ -2,7 +2,6 @@ module
 
 public import ProverAsm.Model.KeccakGkr.Clmul.Basis
 public import ProverAsm.FieldE.Equiv
-import ProverAsm.Heavy
 public meta import ProverAsm.Model.KeccakGkr.Clmul.Basis
 
 /-!
@@ -344,7 +343,7 @@ theorem inv_elim (s : F192) : ∀ n ≤ 192, ∀ cols,
 theorem byte_bits : ∀ b < 256, 0 < b → ctz b < 8 ∧ b &&& (b - 1) < b ∧
     (b &&& (b - 1)).testBit (ctz b) = false ∧
     ∀ t < 8, b.testBit t = ((b &&& (b - 1)).testBit t || decide (t = ctz b)) := by
-  heavy_decide
+  decide +kernel
 
 /-- **Table `k`'s entry `b`** sums, at `s`, the powers of the columns `8 k + t` at the set bits `t`
 of `b`. -/

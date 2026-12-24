@@ -364,27 +364,78 @@ theorem mem_of_lookup {α β : Type} [BEq α] [LawfulBEq α] {l : List (α × β
       exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (ih h)
 
+omit [Kraken.Labels] in
+theorem shiftCount_lit : ∀ (w : Width) (j : Nat), j < w.bits →
+    shiftCount w (BitVec.ofNat 64 j) = j := by
+  intro w
+  cases w <;> decide +kernel
+
+/-- A value is below its bound (`SState.boundOf`). -/
+theorem Match.boundOf (hm : Match env S m) {x : Sym} {B : Nat} (h : S.boundOf x = some B) :
+    (x.eval env).toNat < B := by
+  unfold SState.boundOf at h
+  cases hl : S.bounds.lookup x with
+  | some B' =>
+    rw [hl] at h
+    cases h
+    exact hm.bounds x _ (mem_of_lookup hl)
+  | none =>
+    rw [hl] at h
+    cases hM : x.symMax with
+    | none => rw [hM] at h; cases h
+    | some M =>
+      rw [hM] at h
+      cases h
+      have := symMax_le env hM
+      show _ < M + 1
+      omega
+
 theorem Match.idxMax (hm : Match env S m) {i : Sym} {M : Nat} (h : S.idxMax i = some M) :
     (i.eval env).toNat ≤ M := by
   unfold SState.idxMax at h
   split at h
   · rename_i x s
-    cases hl : S.bounds.lookup x with
+    cases hl : S.boundOf x with
     | none => rw [hl] at h; cases h
     | some B =>
       rw [hl] at h
       cases h
-      have hx := hm.bounds x B (mem_of_lookup hl)
+      have hx := hm.boundOf hl
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul, BitVec.toNat_ofNat]
       have : (x.eval env).toNat * (s % 2 ^ 64) ≤ (B - 1) * s :=
         Nat.mul_le_mul (by omega) (Nat.mod_le _ _)
       exact Nat.le_trans (Nat.mod_le _ _) this
-  · cases hl : S.bounds.lookup i with
+  · rename_i x j
+    split at h
+    · rename_i B hB
+      cases h
+      split at hB
+      · rename_i hj
+        have hx := hm.boundOf hB
+        have hc : shiftCount .W32 (BitVec.ofNat 64 j) = j := shiftCount_lit .W32 j hj
+        simp only [Sym.eval, BinOp.apply, hc, toNat_ext, BitVec.toNat_shiftLeft, toNat_low,
+          Nat.shiftLeft_eq, Width.bits]
+        have h1 := Nat.mod_lt ((x.eval env).toNat % 2 ^ 32 * 2 ^ j) (show 0 < 2 ^ 32 by decide)
+        have h2 := Nat.mod_le ((x.eval env).toNat % 2 ^ 32 * 2 ^ j) (2 ^ 32)
+        have h3 : (x.eval env).toNat % 2 ^ 32 * 2 ^ j ≤ (B - 1) * 2 ^ j :=
+          Nat.mul_le_mul_right _ (Nat.le_trans (Nat.mod_le _ _) (by omega))
+        exact Nat.le_min.mpr ⟨by omega, by omega⟩
+      · cases hB
+    · rename_i hB
+      cases hl : S.boundOf (.bin .shl .W32 x (.lit j)) with
+      | none => rw [hl] at h; cases h
+      | some B =>
+        rw [hl] at h
+        cases h
+        have := hm.boundOf hl
+        show _ ≤ B - 1
+        omega
+  · cases hl : S.boundOf i with
     | none => rw [hl] at h; cases h
     | some B =>
       rw [hl] at h
       cases h
-      have := hm.bounds i B (mem_of_lookup hl)
+      have := hm.boundOf hl
       show (i.eval env).toNat ≤ B - 1
       omega
 
@@ -508,8 +559,15 @@ theorem ofInt_index (x : BitVec 64) (n : Nat) :
 /-- Symbolic constants denote exactly Kraken's constants. -/
 theorem eval_constSym {c : ConstExpr} {x : Sym} (h : constSym c = some x)
     (p : Std.Rco Int64) : x.eval env = (c.interp! p).toBitVec := by
-  cases c <;> cases h
-  all_goals first | exact eval_lit_toNat env _ | rfl
+  induction c generalizing x with
+  | add a b iha ihb =>
+    simp only [constSym, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨xa, ha, xb, hb, rfl⟩ := h
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, ConstExpr.interp!, Int64.toBitVec_add,
+      iha ha, ihb hb]
+  | _ =>
+    cases h
+    all_goals first | exact eval_lit_toNat env _ | rfl
 
 /-- **An address operand is Kraken's** (64-bit addresses). -/
 theorem Match.addr (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a = some x)

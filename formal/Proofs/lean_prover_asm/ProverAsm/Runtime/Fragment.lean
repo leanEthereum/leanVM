@@ -109,11 +109,21 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.gotApart
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m) : GotApart (fragBase m) (size + 8) :=
   h.2.2.2.2.2.1
 
+/-- The workers' scratches are off the callees' stack below the frame and the return address. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.scratchOffStack
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) : ∀ r ∈ sc.regions T, OffStack m Sf r.1 r.2 :=
+  h.2.2.2.2.2.2.1
+
 /-- The callees' stack below the frame and the return address are in no worker's scratch. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackScratch
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m) (hst : StackOk m Sf) {p : BitVec 64}
     (hp : scratchRet m Sf p) : ¬ InRegions (sc.regions T) p := fun ⟨r, hr, hin⟩ ↦
-  not_scratchRet_of_offStack hst (h.2.2.2.2.2.2 r hr) hin hp
+  not_scratchRet_of_offStack hst (h.scratchOffStack r hr) hin hp
+
+/-- The frame with the return slot is off every live heap block. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.stackOffLive
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) : StackOffLive σ (fragBase m) (size + 8) :=
+  h.2.2.2.2.2.2.2
 
 /-- The pool's memory and a dispatch's statics are apart from the frame, the regions `rs`, the stack, the
 runtime's memory and its GOT slots. -/
@@ -121,6 +131,13 @@ theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.sharedApart
     (h : FragmentFrame σ pool wp cell T sc Sf size rs m) :
     SharedApart σ Sf pool wp T cell sc ((fragBase m, size + 8) :: rs) m :=
   h.2.2.2.2.1
+
+/-- **A byte a dispatch reads** (`DispatchReads`) is off the stack and the return address, none of the runtime's,
+none of a GOT slot's, in no worker's scratch, and apart from the frame and the regions `rs`. -/
+theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.reads
+    (h : FragmentFrame σ pool wp cell T sc Sf size rs m) {q : BitVec 64} (hq : DispatchReads pool wp T cell m.dmem q) :
+    ¬ scratchRet m Sf q ∧ ¬ σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (sc.regions T ++ (fragBase m, size + 8) :: rs) q :=
+  h.sharedApart.2.2.2 q hq
 
 /-- A frame byte by its address: from 8 below RSP to `size` above it. -/
 theorem _root_.ProverAsm.Statement.Commit.X64.FragmentFrame.inFrag_iff
@@ -258,12 +275,12 @@ theorem callee_scratchRet {S Sr : Nat} (hstk : StackOk m S) (hSr : Sr + 8 ≤ S)
   omega
 
 /-- **A callee's runtime precondition**, entered at the frame's base with `Sr + 8 ≤ S` bytes of stack, the
-start's memory kept, at a runtime state `σ` that owns of the start's stack only what `σ0` owned at the start or
+start's memory kept, at a runtime state `σ` that owns of the callee's stack only what `σ0` owned at the start or
 what was not data memory then. -/
-theorem callee_rtPre_of {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPre rt S σ0 m) (hSr : Sr + 8 ≤ S)
+theorem callee_rtPre_on {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPre rt S σ0 m) (hSr : Sr + 8 ≤ S)
     {d : MachineData} (hd : rspOf d = fragBase m) (hk : Kept m.dmem d.dmem) (hinv : rt.Inv σ d.dmem)
     (hla : LiveApart σ d.dmem) (hgot : GotSlots σ d.dmem)
-    (hown : ∀ a, σ.own a → scratchRet m S a → σ0.own a ∨ Unm m a) :
+    (hown : ∀ a, scratchRet d Sr a → σ.own a → σ0.own a ∨ Unm m a) :
     RtPre rt Sr σ d := by
   have hstk := hrt0.1
   have hS0 := hstk.1
@@ -287,20 +304,20 @@ theorem callee_rtPre_of {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : R
       rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
       exact hi
     exact hk _ (hmap _ ha)
-  · rcases hown a ho (callee_scratchRet hstk hSr hd ha) with h | h
+  · rcases hown a ha ho with h | h
     · exact hrt0.2.2.2.1 a (callee_scratchRet hstk hSr hd ha) h
     · have := hmap a ha
       unfold Unm at h
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
 
-/-- **A callee's runtime precondition** at a runtime `σ` that owns only what the start's owned or what was not data
-memory then. -/
+/-- **A callee's runtime precondition** at a runtime state `σ` that owns only what `σ0` owned at the start or what
+was not data memory then (`callee_rtPre_on`). -/
 theorem callee_rtPre {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} (hrt0 : RtPre rt S σ0 m) (hSr : Sr + 8 ≤ S)
     {d : MachineData} (hd : rspOf d = fragBase m) (hk : Kept m.dmem d.dmem) (hinv : rt.Inv σ d.dmem)
     (hla : LiveApart σ d.dmem) (hgot : GotSlots σ d.dmem) (hown : ∀ a, σ.own a → σ0.own a ∨ Unm m a) :
     RtPre rt Sr σ d :=
-  callee_rtPre_of hrt0 hSr hd hk hinv hla hgot fun a ha _ => hown a ha
+  callee_rtPre_on hrt0 hSr hd hk hinv hla hgot fun a _ h => hown a h
 
 omit [Kraken.Labels] in
 /-- **Off the start's stack is off a callee's**: a callee entered at the frame's base with `Sr + 8 ≤ S` bytes. -/

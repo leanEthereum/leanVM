@@ -85,30 +85,36 @@ def LH (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 def MF (g : Nat → BitVec 64) : Prop :=
   (g 31).toNat = 63 - kOf nl ∧ (g 32).toNat = kOf nl + 1 ∧ (g 33).toNat = 16 * (kOf nl + 1)
 
-/-- The outer box (ghost `30`): a block the run allocated. -/
+/-- The outer box (ghost `30`): a block the run allocated, apart from the nodes' buffer (ghost `25`). -/
 structure Box (σ : RtState) (g : Nat → BitVec 64) : Prop where
   ne : g 30 ≠ 0
   blk : Blk σ0 m0 σ (g 30) (16 * (kOf nl + 1))
+  nodes : Apart (g 30) (16 * (kOf nl + 1)) (g 25) (32 * lenOf nl)
 
 /-- Level `i`'s 16 bytes of the box at `box`: the counters' block `u` and the units; the block zero,
-apart from the box. -/
-structure SlotOk (σ : RtState) (d : MachineData) (box : BitVec 64) (i : Nat) (u : BitVec 64) : Prop where
+apart from the box and from the nodes' buffer at `np`. -/
+structure SlotOk (σ : RtState) (d : MachineData) (box np : BitVec 64) (i : Nat) (u : BitVec 64) : Prop where
   ptr : UsizeAt d.dmem (box + BitVec.ofNat 64 (16 * i)) u.toNat
   units : UsizeAt d.dmem (box + BitVec.ofNat 64 (16 * i + 8)) (unitsOf nl i)
   blk : Blk σ0 m0 σ u (8 * unitsOf nl i)
   zero : BytesAt d.dmem u (List.replicate (8 * unitsOf nl i) 0)
   apart : Apart u (8 * unitsOf nl i) box (16 * (kOf nl + 1))
+  nodes : Apart u (8 * unitsOf nl i) np (32 * lenOf nl)
 
-/-- The levels below `j` written in the box. -/
-def Slots (σ : RtState) (d : MachineData) (box : BitVec 64) (j : Nat) : Prop :=
-  ∃ u : Nat → BitVec 64, ∀ i < j, SlotOk σ0 m0 nl σ d box i (u i)
+/-- The levels below `j` written in the box, their counters' blocks pairwise apart. -/
+def Slots (σ : RtState) (d : MachineData) (box np : BitVec 64) (j : Nat) : Prop :=
+  ∃ u : Nat → BitVec 64, (∀ i < j, SlotOk σ0 m0 nl σ d box np i (u i)) ∧
+    ∀ i < j, ∀ i' < i, Apart (u i) (8 * unitsOf nl i) (u i') (8 * unitsOf nl i')
 
 /-- `calloc`'s block of level `j` (ghost `43`): zero, or a zero block the run allocated, apart from the
-box. -/
+box, the nodes' buffer and the counters' blocks of the levels below `j` (the words of the box). -/
 def Cal (σ : RtState) (g : Nat → BitVec 64) (d : MachineData) (j : Nat) : Prop :=
   g 43 = 0 ∨ (Blk σ0 m0 σ (g 43) (8 * unitsOf nl j) ∧
     BytesAt d.dmem (g 43) (List.replicate (8 * unitsOf nl j) 0) ∧
-    Apart (g 43) (8 * unitsOf nl j) (g 30) (16 * (kOf nl + 1)))
+    Apart (g 43) (8 * unitsOf nl j) (g 30) (16 * (kOf nl + 1)) ∧
+    Apart (g 43) (8 * unitsOf nl j) (g 25) (32 * lenOf nl) ∧
+    ∀ i < j, Apart (g 43) (8 * unitsOf nl j) (NativeRustcX64.word d.dmem (g 30 + BitVec.ofNat 64 (16 * i)))
+      (8 * unitsOf nl i))
 
 /-- The units of level `j` (`44`) and their bytes (`45`). -/
 def Un (g : Nat → BitVec 64) (j : Nat) : Prop :=
@@ -132,12 +138,12 @@ def fact : Nat → (Nat → BitVec 64) → MachineData → Prop
   | 3 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ MF nl g
   | 4 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ MF nl g ∧ (g 30 = 0 ∨ Box σ0 m0 nl σ g)
   | 5 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 41).toNat = kOf nl ∧
-      (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 40).toNat ∧ MF nl g
+      (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 25) (g 40).toNat ∧ MF nl g
   | 6 => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 41).toNat = kOf nl ∧
-      (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 40).toNat ∧ Un nl g (g 40).toNat ∧
+      (g 40).toNat < kOf nl ∧ SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 25) (g 40).toNat ∧ Un nl g (g 40).toNat ∧
       Cal σ0 m0 nl σ g d (g 40).toNat ∧ MF nl g
   | _ => fun g d => ∃ σ, Base rt σ0 m0 nl rw dw lw σ g d ∧ Box σ0 m0 nl σ g ∧ (g 40).toNat = kOf nl ∧
-      SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (kOf nl) ∧ Un nl g (kOf nl) ∧ Cal σ0 m0 nl σ g d (kOf nl) ∧ MF nl g
+      SlotG g ∧ Slots σ0 m0 nl σ d (g 30) (g 25) (kOf nl) ∧ Un nl g (kOf nl) ∧ Cal σ0 m0 nl σ g d (kOf nl) ∧ MF nl g
 
 end
 

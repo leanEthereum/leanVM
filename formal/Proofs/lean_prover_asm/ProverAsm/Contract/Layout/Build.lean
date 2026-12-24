@@ -436,7 +436,8 @@ round constants, `keccakFTables`, the tables' fills' and `KeccakTable::padding`'
 `keccakPaddingTables`), off the stack as `TablesAt` holds them, and `g_powers`' trampoline's constant); the vtables of the
 jobs it and the tables' fills publish, of the tables and of `TABLES`' initializer; `g_pow`'s `TABLES` built or not (`GPowTablesAt`), it
 and its buffers (`gPowBlocks`) off the stack and apart from the frame, `buildReads`, the blocks, the vtables and the `tls_index`,
-`TABLES` apart from the runtime's GOT slots, `TABLES` and its buffers apart from the workers' scratches; no thread has panicked (`PanicFree`), the read-only data, `TABLES` and
+`TABLES` apart from the runtime's GOT slots, `TABLES` and its buffers apart from the workers' scratches; no thread has panicked, and the counter is
+apart from the scratches, the read-only data and `TABLES` (`PanicFree`, `rd`: `ro` but the counter); the read-only data, `TABLES` and
 the counter none of the runtime's or the pool's (`RodataSafe`, the vtables and the `tls_index` among them); the layout has a placement
 for each of the `N_COLUMNS` columns (`nColumnsRs`, `crates/verifier/src/layout.rs`), as `layout_of`'s
 (`stackedPlacementsRs`) has, so that the windows `split_stack` hands out are `N_COLUMNS`; and no placement for
@@ -460,6 +461,9 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
   let rod := tableRegions ts ++
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
+  let rd := tableRegions ts ++ vt ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+    (addrOf gPowersConst, 16), (addrOf gPowTablesLabel, 56)]
   let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
   let rs := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs ++ (vt ++ rod)
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
@@ -482,7 +486,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     GPowInitVtableAt m.dmem ∧
     GPowTablesAt σ m.dmem ∧ OffStack m S (addrOf gPowTablesLabel) 56 ∧
     RegionsApart [(addrOf gPowTablesLabel, 56)] ((rspOf m, loc.frameBytes) :: rs) ∧
-    PanicFree S (sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
+    PanicFree S (rd ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
     a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧ RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: rs) ∧

@@ -21,7 +21,7 @@ by a task about to climb it, climbed by a task about to arrive with it, or arriv
   task holds a group or is done (`done`).
 
 A configuration with no holder (`Quiescent`) is fixed by `B`: its builder is the same for every such
-configuration (`Inv.builder_eq`). `Inv.begin` shows that a block's first step keeps the invariant.
+configuration (`Inv.builder_eq`). `Inv.begin` shows that a claimed block's step keeps the invariant.
 -/
 
 namespace ProverAsm.Runtime
@@ -137,10 +137,10 @@ structure Inv (x : Conf) (B : Nat → Bool) (φ : Nat → Nat → GS) (J : Nat �
   nodes : ∀ j i, x.1.Written j i ↔
     (∃ β, B β = true ∧ cx.inBlock β j i) ∨ ∃ s g, (φ s g).Climbed ∧ cx.inBand s g j i
 
-/-- A block's first step: task `β` begins absorbing block `β`. -/
+/-- A claimed block's step: task `β` begins absorbing block `β` (its leaves). -/
 def beginStep (β : Nat) (x : Conf) : Conf :=
-  ((absorbStep cx.π (.start (β * 2 ^ cx.sh.b) (cx.rows β)) x.1).1,
-    upd x.2 β (absorbStep cx.π (.start (β * 2 ^ cx.sh.b) (cx.rows β)) x.1).2)
+  ((absorbStep cx.π (.claimed (β * 2 ^ cx.sh.b) (cx.rows β)) x.1).1,
+    upd x.2 β (absorbStep cx.π (.claimed (β * 2 ^ cx.sh.b) (cx.rows β)) x.1).2)
 
 /-- A later step of task `t`. -/
 def advStep (t : Nat) (x : Conf) : Conf :=
@@ -251,9 +251,27 @@ theorem Inv.retarget {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J 
   count0 := hI.count0
   nodes := hI.nodes
 
-/-! ## A block's first step -/
+/-! ## The claim and a claimed block's step -/
 
-/-- **A block's first step keeps the invariant**: block `β` of the job, not begun, in the tree,
+/-- **A task not begun moves anywhere and keeps the invariant**: the claim's step, which changes only
+its task's place. -/
+theorem Inv.place {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
+    (hI : cx.Inv x B φ J) {t : Nat} (hB : B t = false) (pc : AbsorbPc) :
+    cx.Inv (x.1, upd x.2 t pc) B φ J := by
+  have hne : ∀ t', B t' = true → t' ≠ t := fun t' h e ↦ by rw [e, hB] at h; cases h
+  have hpc : ∀ t', B t' = true → upd x.2 t pc t' = x.2 t' := fun t' h ↦ by simp [upd, hne t' h]
+  exact { hI with
+    held := fun s g t' h ↦ by
+      rw [show (x.1, upd x.2 t pc).2 t' = x.2 t' from hpc t' (hI.task s g t' (by rw [h]; rfl)).1]
+      exact hI.held s g t' h
+    climbed := fun s g t' h ↦ by
+      rw [show (x.1, upd x.2 t pc).2 t' = x.2 t' from hpc t' (hI.task s g t' (by rw [h]; rfl)).1]
+      exact hI.climbed s g t' h
+    done := fun t' hJ hb ↦ by
+      rw [show (x.1, upd x.2 t pc).2 t' = x.2 t' from hpc t' hb]
+      exact hI.done t' hJ hb }
+
+/-- **A claimed block's step keeps the invariant**: block `β` of the job, not begun, in the tree,
 begins, and its group at stage `0` is held by its task. -/
 theorem Inv.begin {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
     (hI : cx.Inv x B φ J) {β : Nat} (hJ : J β = true) (hB : B β = false)
@@ -294,7 +312,7 @@ theorem Inv.begin {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : N
   have hcnt : ∀ s u, cx.cnt (setφ φ 0 β (.held β)) s u = cx.cnt φ s u := by
     intro s u; unfold cnt; congr 1; funext g'; rw [Bool.eq_iff_iff]; simp only [beq_iff_eq, harr]
   have hun : (cx.beginStep β x).1.units = x.1.units := by
-    show (absorbStep cx.π (.start (β * 2 ^ cx.sh.b) (cx.rows β)) x.1).1.units = _
+    show (absorbStep cx.π (.claimed (β * 2 ^ cx.sh.b) (cx.rows β)) x.1).1.units = _
     rw [hst]
   have hpcs : ∀ t, t ≠ β → (cx.beginStep β x).2 t = x.2 t := fun t ht ↦ by
     show upd x.2 β _ t = _; simp [upd, ht]
@@ -310,7 +328,7 @@ theorem Inv.begin {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : N
   · exact (congrArg Builder.cut hst).trans hI.cut
   · exact (congrArg Builder.leaves hst).trans hI.leaves
   · -- The block's nodes are the specification's.
-    show Good cx.π cx.word (absorbStep cx.π (.start (β * 2 ^ cx.sh.b) (cx.rows β)) x.1).1
+    show Good cx.π cx.word (absorbStep cx.π (.claimed (β * 2 ^ cx.sh.b) (cx.rows β)) x.1).1
     have hleaf : ∀ i < (cx.rows β).length, x.1.leaves.hash cx.π ((cx.rows β).getD i []) =
         specNode cx.π cx.word 0 (β * 2 ^ cx.sh.b + i) := by
       intro i hi; rw [hI.leaves]; exact cx.leaf β hβ i (cx.rows_len β ▸ hi)

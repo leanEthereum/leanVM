@@ -9,9 +9,8 @@ public import ProverAsm.Runtime.Bytes
 `wrt`: the runtime of the witness's C library. Its invariant (`HeapInv`) says that the bump word
 at `bumpAddr` holds `h`, a multiple of 16 in the heap; the runtime owns the bump word, every heap
 byte from `h` on (all of them mapped), the header of every live block (the 8 bytes below it,
-holding its size; each block lies below `h`), and the reserved bytes (`ExtInv`): the pool's area's
-flag (`flagW`), and while the flag is `0` the pool's area (`areaW`, the `Pool` and its one worker),
-all mapped. It reads memory only where the runtime owns it, so it survives every write elsewhere.
+holding its size; each block lies below `h`). It reads memory only where the runtime owns it, so it
+survives every write elsewhere.
 `TOPOLOGY` and `POOL` are the program's statics, not the runtime's.
 
 An allocation of `n` bytes at `h` hands out `q = h + 16`, its header at `h + 8`, and moves the
@@ -28,13 +27,9 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 /-- The bump word's address. -/
 abbrev bumpW : BitVec 64 := BitVec.ofNat 64 bumpAddr
 
-/-- `TOPOLOGY`'s, `POOL`'s and the pool's area's addresses in the witness host. -/
+/-- `TOPOLOGY`'s and `POOL`'s addresses in the witness host. -/
 abbrev topoW : BitVec 64 := 0x8000#64
 abbrev poolW : BitVec 64 := 0x8800#64
-abbrev areaW : BitVec 64 := 0x9000#64
-
-/-- The pool's area's flag: `0` while the area is unused. -/
-abbrev flagW : BitVec 64 := 0x9400#64
 
 /-- `GLOBAL_PANIC_COUNT`'s address in the witness host, outside the runtime's memory. -/
 abbrev panicW : BitVec 64 := 0x9800#64
@@ -42,47 +37,8 @@ abbrev panicW : BitVec 64 := 0x9800#64
 /-- The runtime's GOT slots' address in the witness host, outside the runtime's memory. -/
 abbrev gotW : BitVec 64 := 0xA000#64
 
-/-- The pool's area: the `Pool` (`poolBytes`) and its one worker (`workerBytes`). -/
-abbrev areaBytes : Nat := 664
-
-/-- The reserved bytes: the pool's area and its flag, all below the heap. -/
-def Rsv (p : BitVec 64) : Prop := 0x9000 ≤ p.toNat ∧ p.toNat < 0x9408
-
-/-- The runtime's bytes outside the heap. -/
-structure ExtInv (σ : RtState) (d : DataMem) : Prop where
-  flag : ∀ i < 8, σ.own (flagW + BitVec.ofNat 64 i) ∧ (d.get? (flagW + BitVec.ofNat 64 i)).isSome
-  area : WordAt d flagW 8 0 →
-    ∀ i < areaBytes, σ.own (areaW + BitVec.ofNat 64 i) ∧ (d.get? (areaW + BitVec.ofNat 64 i)).isSome
-
 theorem toNat_rsv {b : BitVec 64} {i : Nat} (hb : b.toNat + i < 2 ^ 64) :
     (b + BitVec.ofNat 64 i).toNat = b.toNat + i := toNat_add_ofNat _ _ hb
-
-theorem rsv_flag : ∀ i < 8, Rsv (flagW + BitVec.ofNat 64 i) := fun i hi => by
-  unfold Rsv; rw [toNat_rsv (by simp; omega)]; simp; omega
-
-theorem rsv_area : ∀ i < areaBytes, Rsv (areaW + BitVec.ofNat 64 i) := fun i hi => by
-  have hi' : i < 664 := hi
-  unfold Rsv; rw [toNat_rsv (by simp; omega)]; simp; omega
-
-/-- **The reserved bytes survive** a change that keeps the runtime owning them and their
-contents. -/
-theorem ExtInv.mono {σ σ' : RtState} {d d' : DataMem} (h : ExtInv σ d)
-    (hown : ∀ p, Rsv p → σ.own p → σ'.own p) (he : ∀ p, Rsv p → d'.get? p = d.get? p) :
-    ExtInv σ' d' := by
-  refine ⟨fun i hi => ?_, fun hu i hi => ?_⟩
-  · obtain ⟨h1, h2⟩ := h.flag i hi
-    exact ⟨hown _ (rsv_flag i hi) h1, by rw [he _ (rsv_flag i hi)]; exact h2⟩
-  · obtain ⟨h1, h2⟩ := h.area (hu.of_agree fun i hi => (he _ (rsv_flag i hi)).symm) i hi
-    exact ⟨hown _ (rsv_area i hi) h1, by rw [he _ (rsv_area i hi)]; exact h2⟩
-
-/-- The reserved bytes survive every write outside the runtime's memory. -/
-theorem ExtInv.frame {σ : RtState} {d d' : DataMem} (h : ExtInv σ d)
-    (he : ∀ p, σ.own p → d'.get? p = d.get? p) : ExtInv σ d' := by
-  refine ⟨fun i hi => ?_, fun hu i hi => ?_⟩
-  · obtain ⟨h1, h2⟩ := h.flag i hi
-    exact ⟨h1, by rw [he _ h1]; exact h2⟩
-  · obtain ⟨h1, h2⟩ := h.area (hu.of_agree fun i hi => (he _ (h.flag i hi).1).symm) i hi
-    exact ⟨h1, by rw [he _ h1]; exact h2⟩
 
 /-- The heap's state at bump value `h`. -/
 structure HeapInv (σ : RtState) (d : DataMem) (h : Nat) : Prop where
@@ -94,7 +50,6 @@ structure HeapInv (σ : RtState) (d : DataMem) (h : Nat) : Prop where
   free : ∀ p : BitVec 64, h ≤ p.toNat → p.toNat < heapEnd → σ.own p ∧ (d.get? p).isSome
   live : ∀ b ∈ σ.live, heapStart + 16 ≤ b.1.toNat ∧ b.1.toNat ≤ h ∧
     WordAt d (b.1 - 8#64) 8 b.2 ∧ ∀ i < 8, σ.own (b.1 - 8#64 + BitVec.ofNat 64 i)
-  ext : ExtInv σ d
 
 theorem HeapInv.frame {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ d h)
     (he : ∀ p, σ.own p → d'.get? p = d.get? p) : HeapInv σ d' h where
@@ -109,7 +64,6 @@ theorem HeapInv.frame {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv σ
   live b hb := by
     obtain ⟨h1, h2, h3, h4⟩ := hi.live b hb
     exact ⟨h1, h2, h3.of_agree fun i hi' => he _ (h4 i hi'), h4⟩
-  ext := hi.ext.frame he
 
 /-- **The witness's runtime.** -/
 def wrt : Runtime where

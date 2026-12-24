@@ -60,6 +60,16 @@ theorem kept_writeBytes (d : DataMem) (a : BitVec 64) (f : Nat → UInt8) :
     · rfl
     · rw [← Std.ExtHashMap.get?_eq_getElem?]; exact kept_writeBytes d a f n p h
 
+/-- `a + o + i` is `a + (o + i)`. -/
+theorem add_ofNat_add (a : BitVec 64) (o i : Nat) :
+    a + BitVec.ofNat 64 o + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (o + i) := by
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+
+/-- The offset of `a + x` from `a` is `x`. -/
+theorem toNat_add_ofNat_sub (a : BitVec 64) {x : Nat} (hx : x < 2 ^ 64) :
+    (a + BitVec.ofNat 64 x - a).toNat = x := by
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hx
+
 /-- The digits of `v` in base `256` sum back to `v` modulo `256 ^ n`. -/
 theorem digits_sum (v : Nat) : ∀ n,
     ((List.range n).map fun i ↦ v / 256 ^ i % 256 * 256 ^ i).sum = v % 256 ^ n
@@ -92,22 +102,29 @@ theorem wordAt_of_digits {d : DataMem} {a : BitVec 64} {v n : Nat} (hv : v < 256
   rw [List.map_congr_left (g := fun i ↦ v / 256 ^ i % 256 * 256 ^ i)
     (fun i hi ↦ by rw [h i (List.mem_range.mp hi)]; simp), digits_sum, Nat.mod_eq_of_lt hv]
 
+/-- A little-endian sum of `n` digits below `256` is below `256 ^ n`. -/
+theorem digits_lt (f : Nat → Nat) (hf : ∀ j, f j < 256) (n : Nat) :
+    ((List.range n).map fun j ↦ f j * 256 ^ j).sum < 256 ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton,
+      List.sum_singleton, Nat.pow_succ]
+    have h1 : f n * 256 ^ n ≤ 255 * 256 ^ n := Nat.mul_le_mul_right _ (by have := hf n; omega)
+    generalize 256 ^ n = X at *
+    generalize f n * X = Y at *
+    omega
+
+/-- The word of `n` bytes is below `256 ^ n`. -/
+theorem wordOf_lt_pow (d : DataMem) (a : BitVec 64) (n : Nat) : wordOf d a n < 256 ^ n :=
+  digits_lt _ (fun _ ↦ UInt8.toNat_lt _) n
+
 /-- Digit `i` of a little-endian sum of digits below `256`. -/
 theorem digit_sum (f : Nat → Nat) (hf : ∀ j, f j < 256) : ∀ n, ∀ i < n,
     ((List.range n).map fun j ↦ f j * 256 ^ j).sum / 256 ^ i % 256 = f i
   | 0, _, hi => absurd hi (Nat.not_lt_zero _)
   | n + 1, i, hi => by
-    have hlt : ∀ n, ((List.range n).map fun j ↦ f j * 256 ^ j).sum < 256 ^ n := by
-      intro n
-      induction n with
-      | zero => simp
-      | succ n ih =>
-        rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton,
-          List.sum_singleton, Nat.pow_succ]
-        have h1 : f n * 256 ^ n ≤ 255 * 256 ^ n := Nat.mul_le_mul_right _ (by have := hf n; omega)
-        generalize 256 ^ n = X at *
-        generalize f n * X = Y at *
-        omega
+    have hlt := digits_lt f hf
     rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
     by_cases hin : i = n
     · subst hin

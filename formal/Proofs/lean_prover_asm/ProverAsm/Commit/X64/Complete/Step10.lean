@@ -121,9 +121,9 @@ end
 section
 variable [Host] {k : Nat} {c : Call}
 
-namespace Pre
+namespace PreC
 
-variable (hp : Pre c)
+variable (hp : PreC c)
 include hp
 
 /-- The nodes' buffer is off the stack. -/
@@ -140,13 +140,14 @@ theorem ctr : ∀ a, c.Ctr a → ¬scratch c.m0 c.S a ∧ ¬InRange c.np (32 * c
     rw [Call.rs_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hr)
   exact not_inRange_of_apart' (hp.pw'.2.1 _ hr) (hp.np_facts.1) (hp.offStack hr').1 hin hc
 
-end Pre
+end PreC
 
 /-- **A level of the climb**: from the loop head `t` levels up, `hash_many_from_state_uninit` climbs level
 `level + t`, to `c10r`. -/
-theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
+theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
+    Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st := by
   obtain ⟨t, ⟨hdf, h42, fuel, stc, hG, h23, h24, htH, hM, hF⟩, ⟨h43, h25, h30, h26, h28⟩, h27, h29, h29p⟩ := hA.p
   obtain ⟨h, hN, hh, hcut, -⟩ := hp.shape
@@ -180,12 +181,13 @@ theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g 
   have hst : ∃ nodes units, stc.climb keccakF1600 L F n t = { c.st with nodes, units } := hM.1
   obtain ⟨hnw, -, -, -, -⟩ := hp.np_facts
   have hnb : 32 * c.len < 2 ^ 63 := hp.nodesBound
-  refine At2.walk hk hA (cuts := cuts) (jt := jumpTable code) w10 (by simp [AllOf, Stop.RetOk]; rfl)
+  refine At2.walkR hlift hk hA (hp.cut_in2 hA rfl (by decide)) (cuts := cuts) (jt := jumpTable code) w10
+    (by simp [AllOf, Stop.RetOk]; rfl)
     ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   -- The call's state.
   have hs := hp.frame_leaf hA rfl hm e10_ww
   have hM1 := hp.mem_tr hN hM hs
-  have hF1 := Pre.fr_tr hF hs
+  have hF1 := PreC.fr_tr hF hs
   have hk1 : Kept c.m0.dmem s.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hdf1 : s.data.df = false := (df_leaf hm).trans hdf
   obtain ⟨r1, r2, r3, r4, r5, r6, r7⟩ := w10_regs
@@ -228,17 +230,18 @@ theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g 
     rfl
   have hpre := hp.call_pre hN hst hF1 hk1 hdf1 hrsp (j := L + t) (by omega) hj1 hmev hm0 hfm' hrdi hrsi hrdx
     hrcx hr8 hr9
+  have hacc := hp.call_acc hN hrsp (j := L + t) (by omega) hj1 hmev hm0 hfm' hrdi hrsi hrcx hr8 hr9
   have hstk : ∀ a, InRange (stackOf s.data (hashManyStack c.S0)) (hashManyStack c.S0) a →
       InRange (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S - fsz) a := fun a h => callee_in hp.stackOk hp.stack hrsp h
   -- The parents' slots, in the buffer.
   have hOin : ∀ a, InRange (c.nodeAddr (L + t + 1) ((F >>> t) / 2)) (32 * ((n >>> t) / 2)) a →
       InRange c.np (32 * c.len) a := fun a ha =>
     hp.slots_in hN (by omega) (by omega) (by omega) (by omega) ha
-  refine Eventually.mono (At2.call (B := c10r) (H' := c.Hx) (P' := c.P10r) hA hm hpc hHM hpre rfl
+  refine Eventually.monoR (At2.callR (B := c10r) (H' := c.Hx) (P' := c.P10r) hA hm hpc hHM ⟨hpre, hacc⟩ rfl
     (σ := σ10) (res := []) (resM := []) (p := 2) (lim := limF) (clim := []) (cp := [])
     (Rc := fun a => InRange (c.nodeAddr (L + t + 1) ((F >>> t) / 2)) (32 * ((n >>> t) / 2)) a ∨
       InRange (stackOf s.data (hashManyStack c.S0)) (hashManyStack c.S0) a) e10_ok ?_)
-    fun s2 h => ⟨_, h, ⟨rfl, rfl, rfl⟩, rfl⟩
+    fun s2 h => ⟨_, h, ⟨rfl, rfl, rfl, rfl⟩, rfl⟩
   intro s2 ⟨hbytes, ⟨hso, hsv⟩, hdf2⟩
   have hso' : SameOutside s.data.dmem s2.data.dmem fun a =>
       InRange (c.nodeAddr (L + t + 1) ((F >>> t) / 2)) (32 * ((n >>> t) / 2)) a ∨
@@ -294,7 +297,7 @@ theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g 
         List.replicate 200 0 := by
       have hb : BytesAt s.data.dmem (Kraken.label! zeroStateTable.1).toBitVec (List.replicate 200 0) :=
         fun i hi => (hp.table_keep hst hN hF1 (t := zeroStateTable) List.mem_cons_self hi).trans
-          ((hp.tables _ List.mem_cons_self).1 i hi)
+          ((hp.tables _ List.mem_cons_self).1.1 i hi)
       have := bytesOf_of_bytesAt hb
       rwa [List.length_replicate] at this
     have hout : BytesAt s2.data.dmem (c.nodeAddr (L + t + 1) ((F >>> t) / 2))
@@ -342,6 +345,13 @@ theorem c10_step (hk : Placed code k) (hp : Pre c) (hHM : HashManySpec c.S0) {g 
       by rw [e21, e22, e20]; exact hMn, by rw [e21, e22, e20]; exact hFn'⟩,
       ⟨by rw [e43]; exact h43, by rw [e25]; exact h25, by rw [e30]; exact h30, by rw [e26, e21],
         by rw [e28, e20]⟩, by rw [e27, e22], by rw [e29, e23]; exact h29, by rw [e29]; exact h29p⟩
+
+/-- **A level of the climb** (`c10_stepR`). -/
+theorem c10_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
+    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
+      g' 29 = g 29) st :=
+  c10_stepR lift_step1 hk hp hHM.toR hA
 
 end
 

@@ -162,14 +162,17 @@ def NewPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (numLeaves ro
     (reg m .r8).toNat = leafWords ∧ 8 * rowWords < 2 ^ 64 ∧ 8 * dataWords < 2 ^ 64 ∧ 8 * leafWords < 2 ^ 64
 
 /-- `new`'s return: the builder of `Builder.new` at the result, its buffers fresh heap blocks; the direction
-flag clear; the result written, not given to the runtime (`NoGift`). -/
+flag clear; the result written, not given to the runtime (`NoGift`); every block live after the call that was
+not before it fresh (`Fresh`); the builder and its buffers pairwise apart; the hole left alone (`HoleKept`). -/
 def NewPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lanes numLeaves rowWords dataWords leafWords : Nat)
     (m m' : MachineData) : Prop :=
   let st := Builder.new numLeaves rowWords dataWords leafWords lanes
   ∃ σ' np up ups, RtPost rt S σ σ' (InRange (reg m .rdi) builderBytes) m m' ∧ NoGift σ σ' m ∧
-    KeepsLive σ σ' ∧ m'.df = false ∧
+    KeepsLive σ σ' ∧ (∀ b ∈ σ'.live, b ∉ σ.live → Fresh S σ σ' m m' b.1 b.2) ∧ m'.df = false ∧
     BuilderAt m'.dmem (reg m .rdi) lanes st np up ups none ∧
-    ∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2
+    (∀ r ∈ (builderRegions (reg m .rdi) np up ups none st).tail, 0 < r.2 → Fresh S σ σ' m m' r.1 r.2) ∧
+    (builderRegions (reg m .rdi) np up ups none st).Pairwise (fun r r' ↦ Apart r.1 r.2 r'.1 r'.2) ∧
+    HoleKept m m'
 
 /-- **`new`'s contract.** -/
 def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
@@ -271,14 +274,14 @@ def OnceInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat
 
 /-- `initialize`'s return: the `OnceLock` initialized, with flags `fp'`: if it was not, by the closure (`n`
 flags, all clear, in a fresh heap block), else the flags it held; memory changed only in the `OnceLock`, the
-runtime's memory and the stack; the runtime owns none of the `OnceLock`. -/
+runtime's memory and the stack; the runtime owns none of the `OnceLock`; the hole left alone (`HoleKept`). -/
 def OnceInitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
     (m m' : MachineData) : Prop :=
   ∃ σ' fp', RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ (∀ x, InRange (reg m .rdi) 24 x → ¬ σ'.own x) ∧
     KeepsLive σ σ' ∧ m'.df = false ∧
     OnceLockAt m'.dmem (reg m .rdi) (some fp') ∧
     (fp = none → fp'.2 = n ∧ (∀ g < n, m'.dmem.get? (off fp'.1 g) = some 0) ∧ Fresh S σ σ' m m' fp'.1 n) ∧
-    ∀ f, fp = some f → fp' = f
+    (∀ f, fp = some f → fp' = f) ∧ HoleKept m m'
 
 /-- **`initialize`'s contract**: from the word `3`, `Once::call` runs the closure (`calloc` of the flags) and
 completes the `Once`; from `0`, nothing. A hypothesis of `absorb`'s proof, derived from `OnceCallSpec`, `calloc`'s
@@ -348,8 +351,9 @@ def FinishPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     ∃ done, FlagsAt m.dmem st fp done
 
 /-- `finish`'s return: the model's `finish` gives a tree, and the result holds it, its nodes in a live heap
-block of at least their bytes; the builder's other blocks are taken back; the runtime owns none of the
-result. -/
+block of at least their bytes, handed out of the runtime's memory, unmapped memory or the builder's nodes'
+buffer (`Handed`: `realloc` may reuse it); the caller's other blocks that are not empty stay live, and no
+other block is new; the runtime owns none of the result. -/
 def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let rs := builderRegions (reg m .rsi) np up ups fp st
@@ -357,7 +361,9 @@ def FinishPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (st : Bui
     RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) cutTreeBytes p ∨ InRegions rs.tail p) m m' ∧
     ProverAsm.Statement.TranscriptTier.NotOwned σ' [(reg m .rdi, cutTreeBytes)] ∧
     CutTreeModelAt m'.dmem (reg m .rdi) np' t ∧
-    ∃ n, (np', n) ∈ σ'.live ∧ 32 * (cutTreeNodes t).length ≤ n ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
+    ∃ n, (np', n) ∈ σ'.live ∧ 32 * (cutTreeNodes t).length ≤ n ∧
+      Handed S σ σ' (InRange np (32 * ((2 * st.numLeaves) >>> st.cut - 1))) m m' np' n ∧
+      (∀ b ∈ σ.live, 0 < b.2 → b ∉ rs.tail → b ∈ σ'.live) ∧ ∀ b ∈ σ'.live, b ∈ σ.live ∨ b = (np', n)
 
 /-- **`finish`'s contract.** -/
 def FinishSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=

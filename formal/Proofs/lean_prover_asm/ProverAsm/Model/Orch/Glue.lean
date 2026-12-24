@@ -4,7 +4,6 @@ public import ProverAsm.Model.Orch.Model
 public import ProverAsm.Model.Orch.Phases
 public import Common.FieldLaws
 import Mathlib.Tactic.Ring
-import ProverAsm.Heavy
 public meta import Spec.Verifier.Layout
 
 /-!
@@ -155,9 +154,9 @@ theorem bindPiClaim_eq (l : Layout T) (layout : LeanVM.Protocol.Verifier.Layout)
 
 /-! ## `finish_claims`' loop over the tables -/
 
-theorem globalColumnBases_eq : globalColumnBases = [6, 21, 36, 44, 59, 73] := by heavy_decide
+theorem globalColumnBases_eq : globalColumnBases = [6, 21, 36, 44, 59, 73] := by decide +kernel
 
-theorem tableWidths_eq : tableWidths = [15, 15, 8, 15, 14, 137] := by heavy_decide
+theorem tableWidths_eq : tableWidths = [15, 15, 8, 15, 14, 137] := by decide +kernel
 
 theorem tables_length : tables.length = 6 := rfl
 

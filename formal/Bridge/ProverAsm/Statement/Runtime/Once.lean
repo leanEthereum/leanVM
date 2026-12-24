@@ -63,42 +63,61 @@ def OnceCallback [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m1 :
     RtPre rt S σ m1
 
 /-- The closure's return, from `m1` to `m2`, as `Once::call` needs it: the callee-saved registers
-kept, the direction flag clear, and neither `Once::call`'s stack (from the closure's return
-address to the entry's RSP) nor the `Once` word written. -/
+kept, the direction flag clear, neither `Once::call`'s stack (from the closure's return address to
+the entry's RSP) nor the `Once` word written, and the hole left alone (`HoleKept`: the closure is
+the prover's code, whose contract gives it). -/
 def OnceReturn (m m1 m2 : MachineData) : Prop :=
   Saved m1 m2 ∧ m2.df = false ∧
-    ∀ p, InRange (rspOf m1) (rspOf m - rspOf m1).toNat p ∨ InRange (reg m .rdi) 4 p →
-      m2.dmem.get? p = m1.dmem.get? p
+    (∀ p, InRange (rspOf m1) (rspOf m - rspOf m1).toNat p ∨ InRange (reg m .rdi) 4 p →
+      m2.dmem.get? p = m1.dmem.get? p) ∧ HoleKept m1 m2
 
-/-- **`Once::call`'s contract**, with the runtime at `σ` and `S` bytes of stack for the closure,
-for a closure at `f` that from each entry `m` meeting `P` returns as `OnceReturn` says, with
-`Q m`, or stops: from an entry `m` meeting `P`, RSP `8` modulo `16` (System V), with the `Once` word
-`3` or `0` (the sequential view, module doc), data memory the runtime does not own, apart from the
-stack and from the runtime's GOT slots, and the vtable's `call_mut` word `f`, not wrapping around, the call either stops or returns with the callee-saved
-registers kept and the direction flag clear, and:
+/-- **`Once::call`'s entry**, apart from its closure's, with the runtime at `σ`, `S` bytes of stack
+for the closure and the closure at `f`: RSP `8` modulo `16` (System V), the `Once` word `3` or `0`
+(the sequential view, module doc), data memory the runtime does not own, apart from the stack and
+from the runtime's GOT slots, and the vtable's `call_mut` word `f`, not wrapping around.
+`OnceCallSpec` and `OnceCallIn` (`Runtime/Pool.lean`) share it. -/
+def OncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Int64) (m : MachineData) :
+    Prop :=
+  RtPre rt (S + onceFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+    (WordAt m.dmem (reg m .rdi) 4 3 ∨ WordAt m.dmem (reg m .rdi) 4 0) ∧
+    NoWrap (reg m .rdi) 4 ∧
+    (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (S + onceFrame) p) ∧
+    GotApart (reg m .rdi) 4 ∧ WordAt m.dmem (reg m .rdx + 32#64) 8 f.toBitVec.toNat ∧
+    NoWrap (reg m .rdx + 32#64) 8
+
+/-- **`Once::call`'s return**, from its entry `m` to `m'`, with the runtime at `σ`, `S` bytes of
+stack for the closure and the closure's own post `Q`: the callee-saved registers kept, the direction
+flag clear, and:
 
 - from `3`: the closure's run in between (`OnceCallback`, `OnceReturn`, `Q`), then the word `0` and
   nothing else changed but the stack below the frame;
-- from `0`: nothing changed but the scratch stack. -/
+- from `0`: nothing changed but the scratch stack;
+- either way the hole is left alone (`HoleKept`). The one trusted fact this adds: `Once::call`'s own
+  code maps and unmaps no memory. Its waiting is futex wait and wake, so the hole is changed only by
+  the closure, whose contract keeps it (`OnceReturn`).
+
+`OnceCallSpec` and `OnceCallIn` (`Runtime/Pool.lean`) share it. -/
+def OncePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
+    (Q : MachineData → MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
+  Saved m m' ∧ m'.df = false ∧
+    (WordAt m.dmem (reg m .rdi) 4 3 → ∃ m1 m2, OnceCallback rt S σ m m1 ∧
+      OnceReturn m m1 m2 ∧ Q m m1 m2 ∧ Kept m2.dmem m'.dmem ∧
+      WordAt m'.dmem (reg m .rdi) 4 0 ∧
+      SameOutside m2.dmem m'.dmem
+        (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (S + onceFrame) p)) ∧
+    (WordAt m.dmem (reg m .rdi) 4 0 → Kept m.dmem m'.dmem ∧
+      SameOutside m.dmem m'.dmem (scratch m (S + onceFrame))) ∧ HoleKept m m'
+
+/-- **`Once::call`'s contract**, with the runtime at `σ` and `S` bytes of stack for the closure,
+for a closure at `f` that from each entry `m` meeting `P` returns as `OnceReturn` says, with
+`Q m`, or stops: from an entry `m` meeting `P` and `OncePre`, the call either stops or returns as
+`OncePost` says. -/
 def OnceCallSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ (σ : RtState) (f : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → MachineData → Prop),
     (∀ m, P m → SpecOrStop f (OnceCallback rt S σ m) (fun m1 m2 ↦ OnceReturn m m1 m2 ∧ Q m m1 m2)) →
     SpecOrStop (Kraken.label! onceCallLabel)
-      (fun m ↦ P m ∧ RtPre rt (S + onceFrame) σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
-        (WordAt m.dmem (reg m .rdi) 4 3 ∨ WordAt m.dmem (reg m .rdi) 4 0) ∧
-        NoWrap (reg m .rdi) 4 ∧
-        (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (S + onceFrame) p) ∧
-        GotApart (reg m .rdi) 4 ∧ WordAt m.dmem (reg m .rdx + 32#64) 8 f.toBitVec.toNat ∧
-        NoWrap (reg m .rdx + 32#64) 8)
-      (fun m m' ↦ Saved m m' ∧ m'.df = false ∧
-        (WordAt m.dmem (reg m .rdi) 4 3 → ∃ m1 m2, OnceCallback rt S σ m m1 ∧
-          OnceReturn m m1 m2 ∧ Q m m1 m2 ∧ Kept m2.dmem m'.dmem ∧
-          WordAt m'.dmem (reg m .rdi) 4 0 ∧
-          SameOutside m2.dmem m'.dmem
-            (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (S + onceFrame) p)) ∧
-        (WordAt m.dmem (reg m .rdi) 4 0 → Kept m.dmem m'.dmem ∧
-          SameOutside m.dmem m'.dmem (scratch m (S + onceFrame))))
+      (fun m ↦ P m ∧ OncePre rt S σ f m) (OncePost rt S σ Q)
 
 end
 

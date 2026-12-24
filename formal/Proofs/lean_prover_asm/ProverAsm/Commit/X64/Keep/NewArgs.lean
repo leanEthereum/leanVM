@@ -10,7 +10,7 @@ At `new`'s call (directive 3313) the walk from `c0` leaves its arguments as term
 `log_inv_rate` (ghost 22), the message's length (24) and `log_n` (25): `num_leaves` `1 << (logS & 63)`, `logS`
 the codeword's log `log_n - 6 + log_inv_rate`; `n_lanes` the length shifted right by `log_n - 6` (`lanesS`); and
 `row_words` `n_lanes` rounded up to a multiple of 8, at most 64 (`rowS`). Under `CommitPre`'s bounds
-(`6 < log_n`, `log_n - 6 + log_inv_rate ≤ 63`, the length `n_lanes · 2^(log_n - 6)`, `n_lanes ≤ 64`) they are
+(`6 < log_n`, `log_n - 6 + log_inv_rate ≤ 57`, the length `n_lanes · 2^(log_n - 6)`, `n_lanes ≤ 64`) they are
 `2^N`, `n_lanes` and `rowWordsOf n_lanes` (`leavesS_eval`, `lanesS_eval`, `rowS_eval`).
 -/
 

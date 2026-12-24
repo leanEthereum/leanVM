@@ -159,37 +159,6 @@ theorem elems_mapped {C : ScanElem α sz} {d : DataMem} {v : BitVec 64} {xs : Li
 
 /-! ## The code's arithmetic -/
 
-section
-variable [Kraken.Labels] {E : Env}
-
-theorem ev_ult (a b : Sym) :
-    (SBool.cmp .ult .W64 a b).eval E = decide ((a.eval E).toNat < (b.eval E).toNat) := by
-  show CmpOp.apply .ult .W64 (a.eval E) (b.eval E) = _
-  simp only [CmpOp.apply, low_W64, BitVec.ult]
-
-theorem ev_eq (a b : Sym) : (SBool.cmp .eq .W64 a b).eval E = decide (a.eval E = b.eval E) := by
-  show CmpOp.apply .eq .W64 (a.eval E) (b.eval E) = _
-  simp only [CmpOp.apply, low_W64]
-  by_cases h : a.eval E = b.eval E <;> simp [h]
-
-@[simp] theorem ev_not (b : SBool) : (SBool.not b).eval E = !b.eval E := rfl
-@[simp] theorem ev_load (r o n : Nat) : (Sym.load r o n).eval E = E.load r o n := rfl
-@[simp] theorem ev_var (j : Nat) : (Sym.var j).eval E = E.vars j := rfl
-@[simp] theorem ev_lit (n : Nat) : (Sym.lit n).eval E = BitVec.ofNat 64 n := rfl
-
-theorem ev_add (a b : Sym) : (Sym.bin .add .W64 a b).eval E = a.eval E + b.eval E := by
-  show BinOp.apply .add .W64 (a.eval E) (b.eval E) = _
-  simp only [BinOp.apply, low_W64, ext_W64]
-
-end
-
-theorem ofNat_inj {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    BitVec.ofNat 64 a = BitVec.ofNat 64 b ↔ a = b := by
-  constructor
-  · intro h
-    have := congrArg BitVec.toNat h
-    rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at this
-  · rintro rfl; rfl
 
 /-- The frame's dirty bytes, from a cut to the next, the frame's base kept. -/
 theorem frame_cov [Kraken.Labels] {F : Nat} {E E' : Env} {b : BitVec 64} {a : BitVec 64}
@@ -201,11 +170,6 @@ theorem frame_cov [Kraken.Labels] {F : Nat} {E E' : Env} {b : BitVec 64} {a : Bi
   rw [h0, Option.some.injEq, Prod.mk.injEq] at hb1
   obtain ⟨rfl, rfl⟩ := hb1
   exact ⟨_, List.mem_singleton_self _, _, _, h0', h1, h2⟩
-
-/-- No byte lies in ranges that are empty. -/
-theorem noLim [Kraken.Labels] {env : Env} {a : BitVec 64} {l : List (Nat × Nat × Nat)}
-    (hl : ∀ q ∈ l, q.2.2 ≤ q.2.1) : ¬InLim env l a := fun ⟨q, hq, _, _, _, h1, h2⟩ => by
-  have := hl q hq; omega
 
 theorem lim_small : ∀ j < 64, (BinOp.apply .xor .W32 (BinOp.apply .add .W32 (BitVec.ofNat 64 j) (BitVec.ofNat 64 j))
     (BitVec.ofNat 64 126)).toNat % 2 ^ 32 ≤ 127 := by decide

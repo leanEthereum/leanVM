@@ -36,7 +36,8 @@ opening's `.LCPI648_0`, `.LCPI648_1`, `.LCPI660_0` and `.LCPI660_1`, and the bus
 `.LCPI256_0` to `.LCPI256_7` at 32 and `.LCPI223_0`, `.LCPI227_0`, `.LCPI253_0`, `.LCPI254_0`, `.LCPI259_0` at 16;
 the transpose masks of `keccak_gkr`'s `block` closures (`.LCPI207_4`, `.LCPI209_4`, `.LCPI213_4`, `.LCPI214_4`) at 32
 and the witness build's `.LCPI325_0` at 16; the tables' fills' `.LCPI420_0`, `.LCPI420_1` and
-`KeccakTable::padding`'s `.LCPI418_0` to `.LCPI418_5` at 32, `.LCPI420_3` to `.LCPI420_5` and `.LCPI426_0` at 16;
+`KeccakTable::padding`'s `.LCPI418_0` to `.LCPI418_5` at 32, `clmul`'s `.LCPI1155_1` to `.LCPI1155_3`, `.LCPI420_3` to
+`.LCPI420_5` and `.LCPI426_0` at 16;
 `1` for the others (`open`'s `.LCPI263_1` to `.LCPI266_1`, single bytes in `.rodata` that `vpbroadcastb` reads,
 among them). -/
 def tableAlign (l : Label) : Nat :=
@@ -71,7 +72,7 @@ def tableAlign (l : Label) : Nat :=
       ".LCPI677_0", ".LCPI685_8", ".LCPI686_0", ".LCPI687_0", ".LCPI690_1", ".LCPI693_0", ".LCPI720_1",
       ".LCPI723_1", ".LCPI764_1",
       ".LCPI223_0", ".LCPI227_0", ".LCPI253_0", ".LCPI254_0", ".LCPI259_0", ".LCPI325_0",
-      ".LCPI420_3", ".LCPI420_4", ".LCPI420_5", ".LCPI426_0"] then 16 else 1
+      ".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI420_3", ".LCPI420_4", ".LCPI420_5", ".LCPI426_0"] then 16 else 1
 
 /-- The lowest address of the `n` bytes below RSP. -/
 def stackOf (m : MachineData) (n : Nat) : BitVec 64 := rspOf m - BitVec.ofNat 64 n
@@ -120,10 +121,16 @@ makes for a `…@TLSLD` operand (`leaq …IN_TASK…@TLSLD(%rip), %rdi`, the pin
 id (`R_X86_64_DTPMOD64`) and the offset `0`, written by the loader before the program runs, which
 `__tls_get_addr` reads (`TlsGetAddrSpec`). They are not function slots of the runtime's GOT (`GotSlots`). A
 contract whose code calls `__tls_get_addr` after a call that allocates or dispatches takes these regions as
-read-only data (`Regions`, `RodataSafe`), as it does its tables. The contracts take the address as a parameter
-(`tlsIndex`), which the end theorem sets to the label's. -/
+read-only data (`Regions`, `RodataSafe`), as it does its tables; `IN_TASK`'s is at `inTaskTlsIndexLabel`,
+`WORKER_ID`'s at `workerIdTlsIndexLabel` (`leaq …WORKER_ID…@TLSLD(%rip), %rdi`, line 313712 in `mle_eval_par`'s
+trampoline). -/
 def tlsIndexRegions (ts : List (BitVec 64)) : List (BitVec 64 × Nat) :=
   ts.map fun t ↦ (t, 16)
+
+/-- **A local-dynamic `tls_index` at `t`** in `d` (`tlsIndexRegions`): its 16 bytes data memory, not wrapping
+around, and its offset word (the second) `0`, so `__tls_get_addr` returns the thread's block itself. -/
+abbrev TlsIndexAt (d : DataMem) (t : BitVec 64) : Prop :=
+  Mapped d t 16 ∧ NoWrap t 16 ∧ WordAt d (t + 8#64) 8 0
 
 /-- The `len` bytes from `a`, written, are apart from each of the tables. -/
 def ApartTables (a : BitVec 64) (len : Nat) (ts : List (Label × List UInt8)) : Prop :=

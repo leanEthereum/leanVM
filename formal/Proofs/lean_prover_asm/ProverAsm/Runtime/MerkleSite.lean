@@ -37,7 +37,8 @@ which read it:
 the same outside `Arena` (the memory the allocator may hand out during the dispatch), `Free` (the
 workers' scratches) and the flags' pointer at `+288`; the builder's bytes are the same but for that
 pointer, which is mapped in both; and the flags' blocks correspond byte by byte when the `Once` is
-complete. It is an equivalence (`MerkleSame.refl`, `.symm`, `.trans`).
+complete, one in `Arena` exactly when the other is (`FlagsIn`). It is an equivalence
+(`MerkleSame.refl`, `.symm`, `.trans`).
 
 **The sink's job** (`merkleJob`): `Done d f` that block `f`'s flag is set, `Fits k f words d` the
 checks `absorb` makes before claiming (aligned, inside the tree, of the blocks' size, whole leaf groups
@@ -140,10 +141,6 @@ theorem eq_add_of_inRange {a q : BitVec 64} {n : Nat} (_ : InRange a n q) :
   simp only [BitVec.toNat_sub, BitVec.toNat_add]
   omega
 
-theorem add_ofNat_add (a : BitVec 64) (o i : Nat) :
-    a + BitVec.ofNat 64 o + BitVec.ofNat 64 i = a + BitVec.ofNat 64 (o + i) := by
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-
 /-- A word's bytes equal in two memories: the word reads the same. -/
 theorem wordAt_congr {a b : DataMem} {x : BitVec 64} {n v : Nat}
     (h : ∀ i < n, a.get? (x + BitVec.ofNat 64 i) = b.get? (x + BitVec.ofNat 64 i))
@@ -184,9 +181,15 @@ theorem ptrWord_hdr (p : BitVec 64) {i : Nat} (hi : i < mbBytes) :
 
 /-! ## The site's `Same` -/
 
+/-- The claim flags' block, of `flagsLen` bytes at `flagsPtr`, does not wrap around and lies in
+`Arena`: the allocator handed it out during the dispatch. -/
+def FlagsIn (p : BitVec 64) (Arena : BitVec 64 → Prop) (d : DataMem) : Prop :=
+  NoWrap (flagsPtr p d) (flagsLen p d) ∧ ∀ i < flagsLen p d, Arena (flagsPtr p d + BitVec.ofNat 64 i)
+
 /-- **The site's `Same`**: a renaming of the claim flags' block. The same bytes outside `Arena`,
 `Free` and the flags' pointer; the builder's bytes the same but for that pointer, which is mapped in
-both; the flags' blocks the same byte by byte once allocated. -/
+both; the flags' blocks the same byte by byte once allocated, one in `Arena` exactly when the other
+is (`FlagsIn`: the renaming moves the block within the memory the allocator hands out). -/
 structure MerkleSame (p : BitVec 64) (Arena Free : BitVec 64 → Prop) (a b : DataMem) : Prop where
   outside : ∀ q, ¬ Arena q → ¬ Free q → ¬ PtrWord p q → a.get? q = b.get? q
   header : ∀ i < mbBytes, ¬ (mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8) →
@@ -195,6 +198,7 @@ structure MerkleSame (p : BitVec 64) (Arena Free : BitVec 64 → Prop) (a b : Da
     (b.get? (p + BitVec.ofNat 64 (mbFlagsPtr + i))).isSome
   flags : OnceDone p a → ∀ i < flagsLen p a,
     a.get? (flagsPtr p a + BitVec.ofNat 64 i) = b.get? (flagsPtr p b + BitVec.ofNat 64 i)
+  flagsIn : OnceDone p a → (FlagsIn p Arena a ↔ FlagsIn p Arena b)
 
 variable {p : BitVec 64} {Arena Free : BitVec 64 → Prop}
 
@@ -216,20 +220,22 @@ theorem MerkleSame.len_eq {a b : DataMem} (h : MerkleSame p Arena Free a b) :
   h.word (o := mbFlagsLen) (n := 8) (by decide) (.inr (by decide))
 
 theorem MerkleSame.refl (d : DataMem) : MerkleSame p Arena Free d d :=
-  ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ ↦ rfl⟩
+  ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ ↦ Iff.rfl⟩
 
 theorem MerkleSame.symm {a b : DataMem} (h : MerkleSame p Arena Free a b) :
     MerkleSame p Arena Free b a :=
   ⟨fun q h1 h2 h3 ↦ (h.outside q h1 h2 h3).symm, fun i hi hp ↦ (h.header i hi hp).symm,
     fun i hi ↦ (h.ptrMapped i hi).symm, fun ho i hi ↦
-      (h.flags (h.once_iff.mpr ho) i (by rw [h.len_eq]; exact hi)).symm⟩
+      (h.flags (h.once_iff.mpr ho) i (by rw [h.len_eq]; exact hi)).symm,
+    fun ho ↦ (h.flagsIn (h.once_iff.mpr ho)).symm⟩
 
 theorem MerkleSame.trans {a b c : DataMem} (h : MerkleSame p Arena Free a b)
     (h' : MerkleSame p Arena Free b c) : MerkleSame p Arena Free a c :=
   ⟨fun q h1 h2 h3 ↦ (h.outside q h1 h2 h3).trans (h'.outside q h1 h2 h3),
     fun i hi hp ↦ (h.header i hi hp).trans (h'.header i hi hp),
     fun i hi ↦ (h.ptrMapped i hi).trans (h'.ptrMapped i hi), fun ho i hi ↦
-      (h.flags ho i hi).trans (h'.flags (h.once_iff.mp ho) i (by rw [← h.len_eq]; exact hi))⟩
+      (h.flags ho i hi).trans (h'.flags (h.once_iff.mp ho) i (by rw [← h.len_eq]; exact hi)),
+    fun ho ↦ (h.flagsIn ho).trans (h'.flagsIn (h.once_iff.mp ho))⟩
 
 /-! ## The sink's job -/
 
@@ -295,12 +301,13 @@ def MerkleInv (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat
     (merkleRegions p base units uptr N cut tabs).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
 
 /-- **The Merkle sink's job**, its effect `eff` the absorb's (the deep pass's machine proof gives
-it), its `Same` the renaming of the flags' block. -/
+it), its `Same` the renaming of the flags' block, `Pre` what a call needs beyond `Inv` (its block's
+rows, and memory that represents the dispatch's progress with the block not begun). -/
 def merkleJob (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (lh : LeafHasher)
     (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop)
-    (eff : Nat → List K → DataMem → DataMem) : SinkJob :=
+    (eff : Nat → List K → DataMem → DataMem) (Pre : Nat → List K → DataMem → Prop) : SinkJob :=
   ⟨MerkleInv p base units uptr N cut lh tabs Arena Free, MerkleDone p,
-    fun k f words d ↦ MerkleFits p k f words d, eff, MerkleSame p Arena Free⟩
+    fun k f words d ↦ MerkleFits p k f words d, eff, MerkleSame p Arena Free, Pre, Arena⟩
 
 theorem MerkleSame.leaves_eq {a b : DataMem} (h : MerkleSame p Arena Free a b) :
     mbLeaves p a = mbLeaves p b := h.word (by decide) (.inr (by decide))
@@ -331,15 +338,16 @@ theorem MerkleSame.fits_iff {a b : DataMem} (h : MerkleSame p Arena Free a b) (k
   simp only [MerkleFits, h.rows_eq, h.leaves_eq, h.cut_eq, h.len_eq, h.once_iff]
 
 /-- **The renaming keeps the readiness of the transform's claims** (`TransformArgs.claimReady`):
-each block of the claim not done and fitting. -/
+each block of the claim not done, fitting and, when the renaming keeps `Pre`, with its `Pre`. -/
 theorem merkle_readySame (base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat)
     (lh : LeafHasher) (tabs : List (BitVec 64 × List UInt8))
-    (eff : Nat → List K → DataMem → DataMem) (a : TransformArgs) (k : Nat) :
+    (eff : Nat → List K → DataMem → DataMem) {Pre : Nat → List K → DataMem → Prop}
+    (hPre : ∀ f xs a b, MerkleSame p Arena Free a b → Pre f xs a → Pre f xs b) (a : TransformArgs) (k : Nat) :
     ReadySame (MerkleSame p Arena Free)
-      (a.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free eff) k) := by
+      (a.claimReady (merkleJob p base units uptr N cut lh tabs Arena Free eff Pre) k) := by
   intro c d d' h hr i h1 h2
-  obtain ⟨hd, hf⟩ := hr i h1 h2
-  exact ⟨fun h' ↦ hd ((h.done_iff _).mpr h'), (h.fits_iff _ _ _).mp hf⟩
+  obtain ⟨hd, hf, hp⟩ := hr i h1 h2
+  exact ⟨fun h' ↦ hd ((h.done_iff _).mpr h'), (h.fits_iff _ _ _).mp hf, hPre _ _ _ _ h hp⟩
 
 /-! ### The invariant reads only `MerkleRead` -/
 
@@ -508,9 +516,11 @@ theorem RepMem.builder_eq {base : BitVec 64} {uptr : Nat → BitVec 64} {N cut :
 
 /-- Memory and the claims' states represent a configuration: memory its builder; every byte outside
 the builder, `Arena`, `Free` and the flags' pointer as `Out` of the tasks' places; the flags'
-pointer mapped; the flags' bytes, once allocated, as `OutFlags` of the places; the claims' states its
-tasks' places (`Loc`). -/
-def RepL {L : Type} (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (d0 : DataMem)
+pointer mapped; the flags, once allocated, a block of `Arena` that does not wrap around, their bytes
+`OutFlags` of the places; the claims' states its tasks' places (`Loc`); and the configuration one a
+run of the absorbs' steps reaches (`Ctx.Run`, which every step keeps): it fixes the builder's lanes,
+leaf hasher and written nodes, which memory alone does not. -/
+def RepL {L : Type} (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (d0 : DataMem)
     (Arena Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
     (OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8)
     (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop) (m : DataMem × (Claim → L)) (x : Conf) : Prop :=
@@ -518,18 +528,19 @@ def RepL {L : Type} (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat
     (∀ q, ¬ InBuilder base uptr N cut q → ¬ Arena q → ¬ Free q → ¬ PtrWord p q →
       m.1.get? q = Out x.2 q) ∧
     (∀ i < 8, (m.1.get? (p + BitVec.ofNat 64 (mbFlagsPtr + i))).isSome) ∧
-    (OnceDone p m.1 → ∀ i < flagsLen p m.1,
+    (OnceDone p m.1 → NoWrap (flagsPtr p m.1) (flagsLen p m.1) ∧
+      (∀ i < flagsLen p m.1, Arena (flagsPtr p m.1 + BitVec.ofNat 64 i)) ∧ ∀ i < flagsLen p m.1,
       m.1.get? (flagsPtr p m.1 + BitVec.ofNat 64 i) = OutFlags x.2 i) ∧
-    Loc m.2 x.2
+    Loc m.2 x.2 ∧ ∃ B0 C B φ, cx.Run x B0 C B φ
 
 /-- **Memories that represent one configuration are the same for the site**, the builder's header
 apart from `Arena` and `Free`. -/
-theorem merkleSame_of_rep {L : Type} {base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+theorem merkleSame_of_rep {L : Type} {cx : Ctx} {base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
     {d0 : DataMem} {Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8}
     {OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop}
     (hH : ∀ i < mbBytes, ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
     {a b : DataMem}
-    (h : Ctx.SameConfL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) a b) :
+    (h : Ctx.SameConfL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) a b) :
     MerkleSame p Arena Free a b := by
   obtain ⟨la, lb, x, ⟨ha1, ha2, ha3, ha4, -⟩, ⟨hb1, hb2, hb3, hb4, -⟩⟩ := h
   have hout : ∀ q, ¬ Arena q → ¬ Free q → ¬ PtrWord p q → a.get? q = b.get? q := by
@@ -545,11 +556,12 @@ theorem merkleSame_of_rep {L : Type} {base : BitVec 64} {uptr : Nat → BitVec 6
     fun o n ho hp ↦ wordOf_congr fun i hi ↦ by
       rw [add_ofNat_add]
       exact hhdr (o + i) (by omega) (by simp only [mbFlagsPtr] at hp ⊢; omega)
-  refine ⟨hout, hhdr, fun i hi ↦ by rw [ha3 i hi, hb3 i hi], fun ho i hi ↦ ?_⟩
-  have ho' : OnceDone p b := by
+  have hob : ∀ (ho : OnceDone p a), OnceDone p b := fun ho ↦ by
     simp only [OnceDone] at ho ⊢; rw [← hw mbOnce 4 (by decide) (.inr (by decide))]; exact ho
   have hl : flagsLen p a = flagsLen p b := hw mbFlagsLen 8 (by decide) (.inr (by decide))
-  rw [ha4 ho i hi, hb4 ho' i (by rw [← hl]; exact hi)]
+  refine ⟨hout, hhdr, fun i hi ↦ by rw [ha3 i hi, hb3 i hi], fun ho i hi ↦ ?_, fun ho ↦
+    ⟨fun _ ↦ ⟨(hb4 (hob ho)).1, (hb4 (hob ho)).2.1⟩, fun _ ↦ ⟨(ha4 ho).1, (ha4 ho).2.1⟩⟩⟩
+  rw [(ha4 ho).2.2 i hi, (hb4 (hob ho)).2.2 i (by rw [← hl]; exact hi)]
 
 /-! ## The site's view -/
 
@@ -619,11 +631,11 @@ theorem merkleView_same {a b : DataMem} (h : MerkleSame p Arena Free a b) :
   rw [h1, h2, h3, h4]
 
 /-- **The view sees only the represented configuration.** -/
-theorem merkleView_reads {L : Type} {base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
+theorem merkleView_reads {L : Type} {cx : Ctx} {base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
     {d0 : DataMem} {Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8}
     {OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop}
     (hH : ∀ i < mbBytes, ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i)) :
-    Ctx.ReadsConfL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) (merkleView p Arena Free) :=
+    Ctx.ReadsConfL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) (merkleView p Arena Free) :=
   fun _ _ la lb x hx hy ↦ merkleView_same (merkleSame_of_rep hH ⟨la, lb, x, hx, hy⟩)
 
 /-- **A claim holds only its own blocks, never one at its first step** (`held`, a claim's state
@@ -636,13 +648,13 @@ def MerkleHeldOk {L : Type} (first : Nat) (held : L → Nat → Prop)
 
 /-- A claim holds only its own blocks, in memory and claims' states that represent a
 configuration. -/
-theorem MerkleHeldOk.own {L : Type} {base : BitVec 64} {uptr : Nat → BitVec 64}
+theorem MerkleHeldOk.own {L : Type} {cx : Ctx} {base : BitVec 64} {uptr : Nat → BitVec 64}
     {N cut : Nat} {d0 : DataMem} {Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8}
     {OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop}
     {first : Nat} {held : L → Nat → Prop} (h : MerkleHeldOk first held Loc) :
-    ∀ d ls x, RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x →
+    ∀ d ls x, RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x →
       ∀ c t, held (ls c) t → t ∈ Ctx.claimBlocks first c :=
-  fun _ _ _ hR c t hh ↦ (h _ _ hR.2.2.2.2 c t hh).1
+  fun _ _ _ hR c t hh ↦ (h _ _ hR.2.2.2.2.1 c t hh).1
 
 /-- **What the C5 site's machine instance gives the pool's contract**, once each machine step of an
 absorb (with the deep task's other writes) on one of its claim's own blocks simulates the model's under
@@ -656,9 +668,9 @@ theorem merkle_obligations {L : Type} {cx : Ctx} {base : BitVec 64} {uptr : Nat 
     {OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8} {Loc : (Claim → L) → (Nat → AbsorbPc) → Prop}
     {cstep : Claim → Nat → DataMem × L → DataMem × L} {held : L → Nat → Prop} {first : Nat}
     (hH : ∀ i < mbBytes, ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
-    (hs : cx.SimulatesL (RepL p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
+    (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
     (hheld : MerkleHeldOk first held Loc) (l0 : Claim → L) (h0 : ∀ c t, ¬ held (l0 c) t) (T : Nat) :
-    let Rep := RepL p base uptr N cut d0 Arena Free Out OutFlags Loc
+    let Rep := RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc
     let eff := fun c d ↦ (runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1
     Linearizable (Ctx.MPreL cx Rep l0) (MerkleSame p Arena Free) (Ctx.mStepsL cstep first) l0
         eff T ∧
@@ -695,7 +707,7 @@ def MerkleFlagsOk {L : Type} (cx : Ctx) (p base : BitVec 64) (uptr : Nat → Bit
     (d0 : DataMem) (Arena Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
     (OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8) (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop)
     (n : Nat) : Prop :=
-  ∀ d ls st done, RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done) →
+  ∀ d ls st done, RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done) →
     (OnceDone p d → WordAt d (p + BitVec.ofNat 64 mbOnce) 4 0 ∧
       WordAt d (p + BitVec.ofNat 64 mbFlagsLen) 8 n ∧
       ∀ g < n, d.get? (flagsPtr p d + BitVec.ofNat 64 g) = some (if done g then 1 else 0)) ∧
@@ -708,7 +720,7 @@ def MerkleFlagsAt {L : Type} (cx : Ctx) (p base : BitVec 64) (uptr : Nat → Bit
     (d0 : DataMem) (Arena Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
     (OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8) (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop) :
     Prop :=
-  ∀ d ls st done, RepL p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done) →
+  ∀ d ls st done, RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) (st, cx.pcsOf done) →
     OnceDone p d → Mapped d (flagsPtr p d) (flagsLen p d) ∧ NoWrap (flagsPtr p d) (flagsLen p d) ∧
       ∀ i < flagsLen p d, Arena (flagsPtr p d + BitVec.ofNat 64 i)
 

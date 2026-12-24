@@ -20,7 +20,8 @@ import all ProverAsm.Contract.Bus.Lanes
 (`Contract/Bus/Callees.lean`) for any stack. Its six blocks run on Kraken's semantics in turn
 (`eventually_of_directives`): the loads (`l_spec`), the zeroing (`z_spec`), the scalars (`s_spec`, the bounds check
 never failing), the reductions (`r_spec`), the products and the stores (`h_spec`), the return (`t_spec`). The memory
-the contract states as bytes is read and written through `Flush.Mem`.
+the contract states as bytes is read and written through `Flush.Mem`. No block touches the direction flag, so the
+final state's is the entry's by `rfl`.
 -/
 
 namespace ProverAsm.Bus.X64.Flush
@@ -166,7 +167,7 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
     have := hhi (q + BitVec.ofNat 64 i) ⟨q, ⟨hvq, hesq⟩, by unfold InRange; rw [off_sub]; simp at hi ⊢; omega⟩
     unfold InRange at this
     omega
-  obtain ⟨hTb, ⟨-, hTnw, -⟩, hTal⟩ := htab _ (List.mem_singleton_self _)
+  obtain ⟨⟨hTb, hTal⟩, -, hTnw, -⟩ := htab _ (List.mem_singleton_self _)
   have hTap := hapt _ (List.mem_singleton_self _)
   have hTD : Mem.loadInt D (Kraken.label! ".LCPI404_0").toBitVec 32 = some ((gSpillTable .W256).toNat : Int) := by
     have := ProverAsm.Contract.Bus.Callees.loadInt_of_bytesAt (o := 0) (n := 32)
@@ -265,7 +266,7 @@ theorem flush_spec (hp : Placed code k) (S : Nat) : FlushSpec S := by
   refine block_then hk5 tProg_length (t_spec _ _ _ _ _ v hfin ?_)
   simp only [Kraken.Effects.All]
   obtain ⟨hM, hO, hK⟩ := post_fin (S := S) htot hblkU hVf
-  refine .done _ (.inl ⟨?_, rfl, hM, hO, fun r hr ↦ ?_, hK⟩)
+  refine .done _ (.inl ⟨?_, rfl, hM, hO, ⟨fun r hr ↦ ?_, hK⟩, rfl⟩)
   · show Int64.ofBitVec (BitVec.ofInt 64 v) = retOf m
     rw [retOf, hv]
     rfl

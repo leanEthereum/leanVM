@@ -37,25 +37,13 @@ theorem and63_apply {c : Nat} (hc : c ≤ 8) :
     (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c)) (BitVec.ofNat 64 63)).toNat = c := by
   interval_cases c <;> rfl
 
-/-- `PS` sees the ghosts up to `25`. -/
-theorem PS.of_eq [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X Y : BitVec 64 → Prop}
-    {st : Builder} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
-    {g g' : Nat → BitVec 64} {d : MachineData} (h : PS rt S σ0 m0 X Y st fp done first xs g d)
-    (he : ∀ j, j ≤ 25 → g' j = g j) : PS rt S σ0 m0 X Y st fp done first xs g' d := by
-  obtain ⟨hd, h24, hdf, hsh, hbl, ⟨σ, fp', a, b, c, e, f, hn, i⟩, hkx⟩ := h
-  refine ⟨by rw [he 25 le_rfl]; exact hd, fun f0 hf0 => by rw [he 24 (by omega)]; exact h24 f0 hf0, hdf,
-    hsh.of_eq fun j _ hj => he j (by omega),
-    hbl.of_eq (he 20 (by omega)) (he 24 (by omega)) (he 25 le_rfl), ⟨σ, fp', a, b, c, e, ?_, fun h0 => ?_, i⟩, hkx⟩
-  · rw [he 25 le_rfl]; exact f
-  · rw [he 24 (by omega)]; exact hn h0
-
 section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
 /-- **From `cS`**: to `cU` (an uncut tree's leaves), to `c28` (a cut tree's division), or a panic. -/
-theorem cS_step (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
+theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS

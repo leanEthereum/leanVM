@@ -16,7 +16,7 @@ length `n` in RSI, `out` at RDX with its length `2^n` in RCX. Below `2^16` entri
 dispatches `out[h·2^10 + l] = high[h]·low[l]` on the pool (`fillJob`), then frees both.
 
 The dispatch reads the thread's and the pool's shared memory (`Disp`, `DispAt`): `TOPOLOGY`
-(`num_threads()` is `T`), `IN_TASK` (at `tb` plus its `@DTPOFF` `dtp`, which the `tls_index` holds),
+(`num_threads()` is `T`), `IN_TASK` (at `tb` plus the `tls_index`'s offset word `dtp` plus its `@DTPOFF`),
 `WORKER_ID` (at `cell`, worker `w0`), with `T ≥ 2` the pool at `p` (`PoolPre`), the workers'
 scratches (`TlsScratch`), the closure's vtable and the trampoline's constant. It may write the
 pool's memory, `IN_TASK` and the workers' scratch lines (`dispW`), and hands them to the runtime
@@ -29,8 +29,9 @@ RSP, `240` per level of the recursion (the frame and its return address) and `Sc
 shared memory, and each other; `fill_eq_doubling`'s constants; `DispAt`.
 
 `FillTabPost`: `out[x] = eq(r, x)`; the callee-saved registers and mapped memory kept; the
-runtime's effect a `Frame` that writes the stack, `out` and `dispW`, and hands `dispW` to the
-runtime; the live blocks kept but the scratches' lines; `DispAt` again.
+runtime's effect a `Frame` that writes the stack, `out` and `dispW`, and hands the scratches' lines
+to the runtime; the live blocks of at least one byte kept but the scratches' lines; the scratches' new lines
+in the memory the runtime could change (`RtMem`); `DispAt` again, the workers' array kept.
 -/
 
 namespace ProverX64V3Clmul.Mle.FillTab
@@ -42,19 +43,17 @@ open ProverX64V3Clmul.KeccakGkr (Frame)
 
 @[expose] public section
 
-/-- The label of `fill_eq_table`. -/
-def entryLabel : Label := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear13fill_eq_table"
-
 /-- A level's stack: six pushes, `184` bytes of locals, the return address. -/
 def levelBytes : Nat := 240
 
 /-- The stack below the entry's RSP that `fill_eq_table` on `n` coordinates uses, its callees
-`Sc`: `240` per level of the recursion, then the callees' (`fill_eq_doubling`'s `160` among them). -/
-def stackFor (n Sc : Nat) : Nat := levelBytes * (n / 10) + Sc
+`Sc`: `240` per level (the frame is pushed before the size is tested), then the callees'
+(`fill_eq_doubling`'s `160` among them). -/
+def stackFor (n Sc : Nat) : Nat := levelBytes * (n / 10 + 1) + Sc
 
 /-- **The dispatch's parameters**, the same at every level: `T` threads, the pool at `p` with its
-workers at `wp`, the dispatching thread's block of thread-local storage `tb` with `IN_TASK` at
-`dtp` in it, `WORKER_ID` at `cell` holding `w0`, the workers' blocks `tbs` and `SCRATCH`'s
+workers at `wp`, the dispatching thread's block of thread-local storage `tb`, the `tls_index`'s offset word
+`dtp` (`IN_TASK` at `tb + dtp + @DTPOFF`), `WORKER_ID` at `cell` holding `w0`, the workers' blocks `tbs` and `SCRATCH`'s
 `@DTPOFF` `off`. -/
 structure Disp where
   T : Nat
@@ -69,10 +68,11 @@ structure Disp where
 
 namespace Disp
 
-/-- `IN_TASK`'s address. -/
-def it (X : Disp) : BitVec 64 := X.tb + BitVec.ofNat 64 X.dtp
-
 variable [Kraken.Labels]
+
+/-- `IN_TASK`'s address: `__tls_get_addr`'s result on the `tls_index` (the thread's block plus the
+index's offset word `dtp`), plus `IN_TASK`'s `@DTPOFF`. -/
+def it (X : Disp) : BitVec 64 := X.tb + BitVec.ofNat 64 X.dtp + addrOf inTaskDtpoffLabel
 
 /-- **The bytes the dispatch may write**: with `T ≥ 2` the pool's memory, `IN_TASK`, and the
 workers' scratch lines. -/
@@ -87,12 +87,20 @@ def Shared (X : Disp) (lines : Nat → BitVec 64 × Nat) (d : DataMem) (q : BitV
     (∃ i < X.T, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∨
     InRange (addrOf vtLabel) 48 q ∨ InRange (addrOf fillConst) 32 q
 
+/-- **The dispatch's shared bytes but the scratches' lines**: the pool's memory, `IN_TASK`, the
+statics, `WORKER_ID`, the `tls_index`, the workers' `SCRATCH` cells, the vtable and the constant. -/
+def Fixed (X : Disp) (d : DataMem) (q : BitVec 64) : Prop :=
+  (2 ≤ X.T ∧ PoolMem X.p X.wp X.T d q) ∨ InRange X.it 1 q ∨ PubBytes X.it X.cell q ∨
+    InRange (addrOf inTaskTlsIndexLabel) 16 q ∨
+    (∃ i < X.T, InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∨
+    InRange (addrOf vtLabel) 48 q ∨ InRange (addrOf fillConst) 32 q
+
 end Disp
 
 /-- **The dispatch's shared memory** in `d`, the runtime at `σ`, the workers' scratches holding
 `lines`: the thread's (`PubPre`), with two threads the pool's (`PoolPre`), the workers' scratches,
-`IN_TASK`'s `tls_index`, the vtable and the trampoline's constant, none of it the runtime's or a GOT
-slot's but the scratches' lines, which are live blocks. -/
+`IN_TASK`'s `tls_index`, the vtable and the trampoline's constant, all of it data memory, none of it
+the runtime's or a GOT slot's. -/
 structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
     (d : DataMem) : Prop where
   pub : PubPre X.T X.it X.cell X.w0 σ d
@@ -104,11 +112,18 @@ structure DispAt [Kraken.Labels] (X : Disp) (σ : RtState) (lines : Nat → BitV
   const : WordAt d (addrOf fillConst) 32 fillConstWord ∧ (addrOf fillConst).toNat % 32 = 0 ∧
     NoWrap (addrOf fillConst) 32
   own : ∀ q, X.Shared lines d q → ¬ σ.own q ∧ GotApart q 1
+  mapped : ∀ q, X.Shared lines d q → (d.get? q).isSome
   /-- The static bytes are apart from what the dispatch writes. -/
   apart : ∀ q, X.W lines d q → ¬ Statics q ∧ ¬ InRange X.cell 8 q ∧
     ¬ InRange (addrOf inTaskTlsIndexLabel) 16 q ∧
     (∀ i < X.T, ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes q) ∧
     ¬ InRange (addrOf vtLabel) 48 q ∧ ¬ InRange (addrOf fillConst) 32 q
+  /-- The scratches' lines (heap blocks) are apart from the rest of the shared bytes. -/
+  linesApart : ∀ i < X.T, ∀ q, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q →
+    ¬ X.Fixed d q
+  /-- The trampoline's constant is in no worker's `SCRATCH` cell. -/
+  constCell : ∀ i < X.T, ∀ j < 32,
+    ¬ InRange (scratchCell (X.tbs i) X.off) scratchCellBytes (addrOf fillConst + BitVec.ofNat 64 j)
 
 /-- `n` bytes at `a` the function reads or writes, from `m`'s call with `S` bytes of stack: data
 memory, not wrapping, apart from the stack and the return address, from the runtime's memory, its
@@ -155,14 +170,17 @@ def FillTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
     (∀ x < 2 ^ r.length, EAt m'.dmem (out + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) ∧
     ∃ (σ' : RtState) (lines' : Nat → BitVec 64 × Nat),
       Frame rt σ σ' (fun q ↦ scratch m S q ∨ InRange out (24 * 2 ^ r.length) q ∨ X.W lines m.dmem q)
-        (X.W lines m.dmem) m m' ∧
-      (∀ b ∈ σ.live, (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
-      DispAt X σ' lines' m'.dmem
+        (fun q ↦ ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) m m' ∧
+      (∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live) ∧
+      (∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
+        RtMem σ X.T lines m.dmem q) ∧
+      DispAt X σ' lines' m'.dmem ∧
+      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q)
 
 /-- **`fill_eq_table`'s contract**: for every runtime state, workers' scratches and `r`. -/
 def FillTabSpec [Host] (rt : Runtime) (Sc : Nat) (X : Disp) : Prop :=
-  ∀ S σ lines r, SpecOrStop (Kraken.label! entryLabel) (FillTabPre rt S Sc σ X lines r)
-    (FillTabPost rt S σ X lines r)
+  ∀ S σ lines r, SpecOrStop (Kraken.label! Field.MultilinearFillEqTable.entryLabel)
+    (FillTabPre rt S Sc σ X lines r) (FillTabPost rt S σ X lines r)
 
 end
 

@@ -14,9 +14,12 @@ absorbs and proves what the sink's lemmas ask of them:
   It reads the places only at those 12 bytes (`outOk`).
 - `OutFlags`: flag `g` is `0` while block `g` stands at its first step, else `1`.
 - `flagsOk`: `MerkleFlagsOk` with `G0` flags, the builder's header off the builder, `Arena` and `Free`;
-  `flagsOk_witness`: a memory that `RepL` relates to a dispatch's start with no block begun, the flags
-  not allocated and `G0 > 0` blocks at their first step, so `MerkleFlagsOk`'s second branch is not
-  vacuous.
+  `flagsOk_witness` (`MerkleInst/Witness.lean`): a memory that `RepL` relates to a dispatch's start
+  with no block begun, the flags not allocated and `G0 > 0` blocks at their first step, so
+  `MerkleFlagsOk`'s second branch is not vacuous.
+
+`MerkleInst/Step.lean` defines the claims' steps, `MerkleInst/Simulates.lean` proves they simulate the
+model.
 -/
 
 namespace ProverAsm.Runtime
@@ -68,11 +71,15 @@ theorem inRange_once_F {p q : BitVec 64} (h : InRange (p + BitVec.ofNat 64 mbOnc
   simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at h ⊢
   omega
 
-theorem outOk (cx : Ctx) (p : BitVec 64) (d0 : DataMem) : MerkleOutOk (F p) (Out cx p d0) := by
-  intro a b q hq
+/-- Off `F`, `Out` is `d0`. -/
+theorem out_off_F {cx : Ctx} {p : BitVec 64} {d0 : DataMem} {q : BitVec 64} (hq : ¬ F p q)
+    (a : Nat → AbsorbPc) : Out cx p d0 a q = d0.get? q := by
   have h1 : ¬ InRange (p + BitVec.ofNat 64 mbOnce) 4 q := fun h ↦ hq (inRange_once_F h)
   have h2 : ¬ InRange (p + BitVec.ofNat 64 mbFlagsLen) 8 q := fun h ↦ hq (inRange_mono h (by decide))
   simp only [Out, h1, h2, false_and, ↓reduceIte]
+
+theorem outOk (cx : Ctx) (p : BitVec 64) (d0 : DataMem) : MerkleOutOk (F p) (Out cx p d0) :=
+  fun a b _ hq ↦ by rw [out_off_F hq a, out_off_F hq b]
 
 /-! ## The flags are the blocks begun -/
 
@@ -105,7 +112,7 @@ theorem hdr_out
     (hH : ∀ i < mbBytes, ¬ InBuilder base uptr N cut (p + BitVec.ofNat 64 i) ∧
       ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
     {m : DataMem × (Claim → L)} {x : Conf}
-    (hR : RepL p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) {i : Nat}
+    (hR : RepL cx p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) {i : Nat}
     (hi : i < mbBytes) (hp : ¬ (mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8)) :
     m.1.get? (p + BitVec.ofNat 64 i) = Out cx p d0 x.2 (p + BitVec.ofNat 64 i) :=
   hR.2.1 _ (hH i hi).1 (hH i hi).2.1 (hH i hi).2.2 fun h ↦ hp ((ptrWord_hdr p hi).mp h)
@@ -115,7 +122,7 @@ theorem once_word
     (hH : ∀ i < mbBytes, ¬ InBuilder base uptr N cut (p + BitVec.ofNat 64 i) ∧
       ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
     {m : DataMem × (Claim → L)} {x : Conf}
-    (hR : RepL p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) :
+    (hR : RepL cx p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) :
     WordAt m.1 (p + BitVec.ofNat 64 mbOnce) 4 (if Begun cx x.2 then 0 else onceIncomplete) := by
   refine wordAt_of_digits (by split <;> decide) fun k hk ↦ ?_
   obtain ⟨hin, hoff⟩ := inRange_hdr p (o := mbOnce) hk (by decide)
@@ -129,7 +136,7 @@ theorem len_word
     (hH : ∀ i < mbBytes, ¬ InBuilder base uptr N cut (p + BitVec.ofNat 64 i) ∧
       ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
     {m : DataMem × (Claim → L)} {x : Conf}
-    (hR : RepL p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) (hb : Begun cx x.2) :
+    (hR : RepL cx p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) (hb : Begun cx x.2) :
     WordAt m.1 (p + BitVec.ofNat 64 mbFlagsLen) 8 cx.G0 := by
   have hG : cx.G0 < 256 ^ 8 := by
     show 2 ^ (cx.sh.h - cx.sh.b) < 256 ^ 8
@@ -147,7 +154,7 @@ theorem onceDone_iff
     (hH : ∀ i < mbBytes, ¬ InBuilder base uptr N cut (p + BitVec.ofNat 64 i) ∧
       ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
     {m : DataMem × (Claim → L)} {x : Conf}
-    (hR : RepL p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) :
+    (hR : RepL cx p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) :
     OnceDone p m.1 ↔ Begun cx x.2 := by
   have h := (once_word hH hR).2
   unfold OnceDone
@@ -175,7 +182,7 @@ theorem flagsOk
     have hl := len_word hH hR hb
     refine ⟨hw, hl, fun g hg ↦ ?_⟩
     have hlen : flagsLen p d = cx.G0 := hl.2
-    rw [(hR.2.2.2.1 ho) g (by rw [hlen]; exact hg)]
+    rw [(hR.2.2.2.1 ho).2.2 g (by rw [hlen]; exact hg)]
     simp only [OutFlags]
     have := atStart_pcsOf done hg
     cases hd : done g <;> simp_all
@@ -184,86 +191,11 @@ theorem flagsOk
     refine ⟨hw, fun g hg ↦ (atStart_pcsOf done hg).mp ?_⟩
     exact Classical.byContradiction fun h ↦ hb ⟨g, hg, h⟩
 
-/-! ## A witness: the flags not allocated, blocks at their first step -/
-
-/-- The witness's memory: the flags' pointer mapped (zero) and the `Once` word `INCOMPLETE`, at the
-builder `0`. -/
-def witnessMem : DataMem :=
-  writeBytes (writeBytes ∅ (BitVec.ofNat 64 mbFlagsPtr) (fun _ ↦ 0) 8) (BitVec.ofNat 64 mbOnce)
-    (fun k ↦ UInt8.ofNat (onceIncomplete / 256 ^ k)) 4
-
-/-- The witness's builder: no leaf, nothing written. -/
-def witnessBuilder (cx : Ctx) : Builder := ⟨0, 0, cx.lh, cx.sh.lanes, fun _ _ ↦ none, fun _ _ ↦ 0⟩
-
-theorem witness_get (q : BitVec 64) :
-    witnessMem.get? q =
-      if (q - BitVec.ofNat 64 mbOnce).toNat < 4 then
-        some (UInt8.ofNat (onceIncomplete / 256 ^ (q - BitVec.ofNat 64 mbOnce).toNat))
-      else if (q - BitVec.ofNat 64 mbFlagsPtr).toNat < 8 then some 0 else none := by
-  unfold witnessMem
-  rw [get?_writeBytes _ _ _ _ 4 (by decide), get?_writeBytes _ _ _ _ 8 (by decide)]
-  simp
-
-theorem zero_add_ofNat (i : Nat) : (0 : BitVec 64) + BitVec.ofNat 64 i = BitVec.ofNat 64 i :=
-  BitVec.zero_add _
-
-/-- **A memory that represents a dispatch's start with no block begun and the flags not allocated**:
-the builder at `0` with no leaf, nothing in `Arena` or `Free`; `G0 > 0` blocks at their first step.
-`MerkleFlagsOk`'s second branch holds of it (`flagsOk`), so it is not vacuous. -/
-theorem flagsOk_witness (cx : Ctx) :
-    let d0 := witnessMem
-    RepL (L := Unit) 0 0 (fun _ ↦ 0) 0 0 d0 (fun _ ↦ False) (fun _ ↦ False) (Out cx 0 d0) OutFlags
-        (fun _ _ ↦ True) (d0, fun _ ↦ ()) (witnessBuilder cx, cx.pcsOf fun _ ↦ false) ∧
-      (∀ i < mbBytes, ¬ InBuilder 0 (fun _ ↦ 0) 0 0 ((0 : BitVec 64) + BitVec.ofNat 64 i) ∧
-        ¬ False ∧ ¬ False) ∧
-      ¬ OnceDone 0 d0 ∧ 0 < cx.G0 ∧ ∀ t < cx.G0, AtStart (cx.pcsOf (fun _ ↦ false) t) := by
-  intro d0
-  have hnb : ∀ q, ¬ InBuilder 0 (fun _ ↦ 0) 0 0 q := by
-    rintro q (⟨j, i, ⟨-, -, hi⟩, -⟩ | ⟨j, u, ⟨-, hu⟩, -⟩)
-    · simp at hi
-    · simp [unitSize] at hu
-  have hstart : ∀ t < cx.G0, AtStart (cx.pcsOf (fun _ ↦ false) t) :=
-    fun t ht ↦ (atStart_pcsOf _ ht).mpr rfl
-  have hnbg : ¬ Begun cx (cx.pcsOf fun _ ↦ false) := fun ⟨t, ht, h⟩ ↦ h (hstart t ht)
-  have hH : ∀ i < mbBytes, ¬ InBuilder 0 (fun _ ↦ 0) 0 0 ((0 : BitVec 64) + BitVec.ofNat 64 i) ∧
-      ¬ False ∧ ¬ False := fun i _ ↦ ⟨hnb _, id, id⟩
-  have hnd : ¬ OnceDone 0 d0 := by
-    have hw : WordAt d0 ((0 : BitVec 64) + BitVec.ofNat 64 mbOnce) 4 onceIncomplete :=
-      wordAt_of_digits (by decide) fun k hk ↦ by
-        have h1 := (inRange_hdr (0 : BitVec 64) (o := mbOnce) hk (by decide)).2
-        simp only [zero_add_ofNat] at h1
-        show witnessMem.get? _ = _
-        rw [zero_add_ofNat, ← BitVec.ofNat_add, witness_get, h1]
-        simp [hk]
-    unfold OnceDone; rw [hw.2]; simp [onceIncomplete]
-  have hrep : RepL (L := Unit) 0 0 (fun _ ↦ 0) 0 0 d0 (fun _ ↦ False) (fun _ ↦ False) (Out cx 0 d0)
-      OutFlags (fun _ _ ↦ True) (d0, fun _ ↦ ()) (witnessBuilder cx, cx.pcsOf fun _ ↦ false) := by
-    have hrm : RepMem 0 (fun _ ↦ 0) 0 0 d0 d0 (witnessBuilder cx) :=
-      ⟨rfl, rfl, fun j i hin ↦ absurd hin.2.2 (by simp), fun j u hin ↦ absurd hin.2 (by simp [unitSize])⟩
-    refine ⟨hrm, fun q _ _ _ _ ↦ ?_, fun i hi ↦ ?_, fun ho ↦ absurd ho hnd, trivial⟩
-    · by_cases ho : InRange ((0 : BitVec 64) + BitVec.ofNat 64 mbOnce) 4 q
-      · simp only [Out, ho, hnbg, ↓reduceIte]
-        rw [zero_add_ofNat] at ho ⊢
-        show witnessMem.get? q = _
-        simp only [InRange] at ho
-        rw [witness_get]
-        simp only [ho, ↓reduceIte]
-      · simp only [Out, ho, hnbg, and_false, ↓reduceIte]
-    · show (witnessMem.get? _).isSome
-      have h1 := (inRange_hdr (0 : BitVec 64) (o := mbFlagsPtr) hi (by decide)).2
-      simp only [zero_add_ofNat] at h1 ⊢
-      have h2 : ¬ ((BitVec.ofNat 64 (mbFlagsPtr + i) - BitVec.ofNat 64 mbOnce).toNat < 4) := by
-        simp only [BitVec.toNat_sub, BitVec.toNat_ofNat, mbFlagsPtr, mbOnce]; omega
-      rw [witness_get]
-      simp only [h2, h1, hi, ↓reduceIte, Option.isSome_some]
-  exact ⟨hrep, hH, hnd, Nat.two_pow_pos _, hstart⟩
-
 end MerkleInst
 
 end
 
 #guard_axioms MerkleInst.outOk
 #guard_axioms MerkleInst.flagsOk
-#guard_axioms MerkleInst.flagsOk_witness
 
 end ProverAsm.Runtime
