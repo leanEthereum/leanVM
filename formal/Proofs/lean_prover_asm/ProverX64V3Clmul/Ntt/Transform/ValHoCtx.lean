@@ -99,14 +99,61 @@ theorem Call.ArgSafe.rsOff {q : BitVec 64} (hs : c.ArgSafe q) (hS : fsz + 8 ≤ 
   · exact nstk h'
   · exact hs.notShared hd w0 h'
 
+/-- The sink's `call` slot's address: the word at `vtableCall` in the sink's vtable. -/
+abbrev Call.slotA (c : Call) : BitVec 64 := c.a.sink.vtable + BitVec.ofNat 64 vtableCall
+
+/-- **The slot's facts of the held draft R1'(a) rev 4** (`docs/ai/prover-fv/drafts/sink-r1prime.diff`: the sink's
+`call` slot among `TransformPre`'s regions), the ones the proof uses: the slot and `IN_TASK`'s byte as `Regions`
+(a sublist of rev 4's list: the slot is its second entry, `IN_TASK`'s byte is in `inlineDispatchRegions`), the slot
+apart from the workers' scratches (rev 4's `ScratchPre`) and from the bytes a dispatch reads (rev 4's
+`SharedApart`). A named hypothesis until rev 4 is approved. -/
+structure Call.SlotR4 (c : Call) : Prop where
+  regions : Regions c.σ c.m0 c.S [(c.slotA, 8), (c.itA, 1)]
+  scratch : ScratchPre c.T c.sc [(c.slotA, 8)]
+  shared : ∀ q, DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q → ¬ InRange c.slotA 8 q
+
+/-- **The slot's bytes are safe** (`Call.ArgSafe`) under rev 4's facts: mapped by `TransformPre`'s `VtableSlotAt`,
+the rest by `Call.SlotR4`. -/
+theorem Call.SlotR4.argSafe (h : Pre c) (hs : c.SlotR4) {q : BitVec 64} (hq : InRange c.slotA 8 q) :
+    c.ArgSafe q := by
+  obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, hvt, -⟩ := h.pre
+  have hr := hs.regions.1 _ List.mem_cons_self
+  have hI := (hs.regions.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)).1
+  have hap := (List.pairwise_cons.mp hs.regions.2).1 _ List.mem_cons_self
+  obtain ⟨i, hi, rfl⟩ := inRange_off hq
+  refine ⟨hr.2.1 i hi, hvt.1.1 i hi, fun hsc ↦ hs.scratch _ hsc ⟨_, List.mem_cons_self, hq⟩,
+    fun hd ↦ hs.shared _ hd hq, fun hst ↦ not_both_of_apart hr.1.2 hr.1.1 ?_ hq hst, fun he ↦ ?_⟩
+  · have := hRt.1.2.1
+    have := hRt.1.1
+    have := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf c.m0) (n := c.S) hRt.1.1
+    unfold NoWrap
+    omega
+  · refine not_both_of_apart hap hr.1.1 hI.1 hq ?_
+    rw [he]
+    unfold InRange
+    simp
+
+/-- **Conditional negative test** of rev 4: a state of the OLD text (`Pre c`) whose slot's first byte is `IN_TASK`
+has a slot that is not safe, and rev 4's facts exclude it. CONDITIONAL until `Pre c` and the overlap are jointly
+witnessed: no clause of the old text relates the slot to `IN_TASK`; `IN_TASK`'s byte is `0` (`InlineDispatchPre`)
+and the slot's word holds the sink's entry, so a joint witness needs an entry whose low byte is `0`. -/
+theorem Call.slot_inTask_not_argSafe (_h : Pre c) (hov : c.slotA = c.itA) : ¬ c.ArgSafe c.slotA ∧ ¬ c.SlotR4 := by
+  refine ⟨fun hs ↦ hs.it hov, fun hs ↦ ?_⟩
+  have hr := (hs.regions.1 _ List.mem_cons_self).1
+  have hI := (hs.regions.1 _ (List.mem_cons_of_mem _ List.mem_cons_self)).1
+  have hap := (List.pairwise_cons.mp hs.regions.2).1 _ List.mem_cons_self
+  refine not_both_of_apart hap hr.1 hI.1 (q := c.slotA) (by unfold InRange; simp) ?_
+  rw [hov]
+  unfold InRange
+  simp
+
 /-- **The job's regions but the environment's word meet `HoJobAt.rsOff`** at the hand-over's head: the captures in
 `transform`'s frame (the kit's `96` to `368`, `HandOver.frame_rsOff`), the window's words (safe), and the sink's
-`call` slot for `hslot` (its bytes safe: a named hypothesis, not in `TransformPre` nor in the held draft R1'(a)
-rev 3). -/
+`call` slot by rev 4's facts (`Call.SlotR4.argSafe`, a named hypothesis: the held draft R1'(a) rev 4). -/
 theorem Call.ho_rsOff (h : Pre c) (hS : fsz + 8 ≤ c.S) {w0 : Nat} {bs : List Nat} {σc : RtState}
     {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd : c.DoneAt bs σc lines d)
-    (hI : ProverX64V3Clmul.DispKit.HeadInv hoK (c.kctx w0) σc lines d)
-    (hslot : ∀ p, InRange (c.a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 p → c.ArgSafe p) :
+    (hI : ProverX64V3Clmul.DispKit.HeadInv hoK (c.kctx w0) σc lines d) (hs4 : c.SlotR4) :
     ∀ q, InRegions c.hoArgs.rs.tail q →
       ¬ ProverX64V3Clmul.DispKit.DispW hoK (c.kctx w0) d q ∧ ¬ InRange (c.kctx w0).base 24 q := by
   have fr : ∀ {o n : Nat}, 88 ≤ o → o + n ≤ 360 → (o < 104 → o + n ≤ 104) → (104 ≤ o → 128 ≤ o) →
@@ -125,7 +172,7 @@ theorem Call.ho_rsOff (h : Pre c) (hS : fsz + 8 ≤ c.S) {w0 : Nat} {bs : List N
   · exact fr (o := 328) (n := 32) (by decide) (by decide) (by decide) (by decide) hin
   · exact fr (o := 128) (n := 8) (by decide) (by decide) (by decide) (by decide) hin
   · exact fr (o := 152) (n := 1) (by decide) (by decide) (by decide) (by decide) hin
-  · exact (hslot q hin).rsOff hS hd hI
+  · exact (hs4.argSafe h hin).rsOff hS hd hI
   · exact (h.argSafe (.inl hin)).rsOff hS hd hI
 
 omit [Host] in
