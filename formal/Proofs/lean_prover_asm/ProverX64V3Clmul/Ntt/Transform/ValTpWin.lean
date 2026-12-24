@@ -230,6 +230,7 @@ theorem Pre.nLanes (h : Pre c) : 0 < c.a.nLanes ∧ c.a.nLanes ≤ c.a.numNtts :
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h1, h2, -⟩ := h.pre
   exact ⟨h1, h2⟩
 
+omit [Kraken.Labels] in
 /-- **`transpose_lane_major`'s tile is at most `TILE_WORDS = 4096` words** for rows of at most `4096` words:
 `tileRows n rows ≤ 2^⌊log2(4096 / n)⌋ ≤ 4096 / n`. -/
 theorem tileRows_mul_le {n : Nat} (rows : Nat) (hn : n ≤ 4096) :

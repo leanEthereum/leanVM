@@ -108,7 +108,8 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
   have h8c := TS.chunk8 hx (g := g) (d := st.data) ⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩
   have hlen8 : len * 8 < 2 ^ 64 := by omega
   have hc7 : x.c.chunk + 7 < 2 ^ 64 := by omega
-  have hl64 : l.2 < 2 ^ 64 := by unfold needOf at hcap; omega
+  have hl64 : l.2 < 2 ^ 64 :=
+    Nat.lt_of_lt_of_le hcap (Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hc7))
   -- The walk's writes: the frame and the borrow flag.
   have hok := w98_8
   have hwi : writesWithin w98.S8 [(0, 0, 104), (8, 0, 8)] = true := by
