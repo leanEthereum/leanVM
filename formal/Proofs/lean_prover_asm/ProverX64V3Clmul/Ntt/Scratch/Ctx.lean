@@ -27,6 +27,7 @@ those facts need of a call of such a closure:
 namespace ProverX64V3Clmul.Ntt
 
 open NativeRustcX64 ProverAsm.Runtime
+open NativeRustcX64.Sym.Cfg (Unm)
 
 @[expose] public section
 
