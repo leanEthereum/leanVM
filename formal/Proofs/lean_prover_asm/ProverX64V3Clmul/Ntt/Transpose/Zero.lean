@@ -129,7 +129,7 @@ theorem fresh_line (hx : Ok x) {B : Cut2} (hc : B.rs.take 14 = rsV) (hlen : B.rs
     {l : BitVec 64 × Nat} {len f : Nat} (hIn : RtIn x d l len f) {i : Nat} (hi : i < l.2)
     (hb : (B.regions g)[14]? = some (l.1 + BitVec.ofNat 64 (64 * i), 64)) :
     Fresh2 x.m0 d x.Out B g 14 := by
-  obtain ⟨_, -, hF, -, hR⟩ := id hIn
+  obtain ⟨_, -, hF, -, hR, -⟩ := id hIn
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   have hmapL : Mapped d.dmem l.1 (64 * l.2) := hF.2.2.2.2.2.2.2.1
   have lin : ∀ j < 64, InRange (lineBlock l).1 (lineBlock l).2 (l.1 + BitVec.ofNat 64 (64 * i) + BitVec.ofNat 64 j) :=
@@ -347,7 +347,7 @@ theorem c117_c132 (hx : Ok x) (hset : MemsetSpec x.S) {g : Nat → BitVec 64} {s
     (hpc : Stop.Ok (c117.envAt k g st.data) k st1 (.call "memset" 132)) :
     Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c132 (P132 x) g' st2) st1 := by
   obtain ⟨⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, hlt, h70, l, hIn, hr, -⟩, h69⟩ := hA.p
-  obtain ⟨σ, hrt, hF, hot, hR⟩ := id hIn
+  obtain ⟨σ, hrt, hF, hot, hR, -⟩ := id hIn
   let env := c117.envAt k g st.data
   let len := (g 73).toNat
   have h0 := hx.tlsT
@@ -375,7 +375,7 @@ theorem c117_c132 (hx : Ok x) (hset : MemsetSpec x.S) {g : Nat → BitVec 64} {s
   have hWs : ∀ a, InLim env [(0, 0, 8)] a → scratchRet x.m0 x.n a := fun a h ↦
     (hx.frameLim (c := c117) rfl (g17_eq hA) (by decide) h).1
   have hIn1 : RtIn x st1.data l len (2 ^ 64 - 1) := hIn.frame hx hk hW fun a h ↦ .inl (hWs a h)
-  obtain ⟨σ1, hrt1, hF1, -, hR1⟩ := id hIn1
+  obtain ⟨σ1, hrt1, hF1, -, hR1, -⟩ := id hIn1
   have hrsp1 : rspOf st1.data = x.fb := (hm.regs .rsp _ w117_1_regs.1).trans (by
     show env.base 0 + BitVec.ofInt 64 0 = _
     rw [Env.base_eq (env := env) (b := g 17) (n := 184) rfl, g17_eq hA,
@@ -499,7 +499,7 @@ theorem c138_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     (hA : At2 k x.m0 176 x.Out (Hh x) c138 (P138 x) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st') st := by
   obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, l, len, hIn, hr, hlt, h46, h45⟩ := hA.p
-  obtain ⟨σ, hrt, hF, hot, hR⟩ := id hIn
+  obtain ⟨σ, hrt, hF, hot, hR, -⟩ := id hIn
   let env := c138.envAt k g st.data
   have h0 := hx.tlsT
   have hb8 : env.regions[8]? = some (x.cell, 40) := by

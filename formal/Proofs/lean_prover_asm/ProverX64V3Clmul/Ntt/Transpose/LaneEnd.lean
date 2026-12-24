@@ -67,7 +67,7 @@ theorem next_lane (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDat
     exact hok.1.1.2
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hwi
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hcw : ∀ a, InRange (g 54) (8 * x.c.chunk) a → InRange (lineBlock l).1 (lineBlock l).2 a :=
     fun a h ↦ by rw [e54] at h; exact InRange.mono h (by unfold lineBlock lineBytes; dsimp only; omega)
@@ -141,7 +141,7 @@ theorem end_lane (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData
     exact hok.1.1.2
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hwi
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hcw : ∀ a, InRange (g 54) (8 * x.c.chunk) a → InRange (lineBlock l).1 (lineBlock l).2 a :=
     fun a h ↦ by rw [e54] at h; exact InRange.mono h (by unfold lineBlock lineBytes; dsimp only; omega)

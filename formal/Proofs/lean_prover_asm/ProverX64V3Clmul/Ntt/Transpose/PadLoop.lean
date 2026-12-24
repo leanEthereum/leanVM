@@ -72,7 +72,7 @@ theorem pad_next (hx : Ok x) {P : (Nat → BitVec 64) → MachineData → Prop} 
     exact hok.1.1.2
   have hk := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf hwi
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   have hcw : ∀ a, InRange (g 54) (8 * x.c.chunk) a → InRange (lineBlock l).1 (lineBlock l).2 a :=
@@ -162,7 +162,7 @@ theorem c210_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
   have hTS0 := hTS
   obtain ⟨hHG, hVG, -, -, -, hmo, -⟩ := hTS0
   let env := c210.envAt k g st.data
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlenl : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   obtain ⟨hrwc, h8c, -⟩ := lane_bounds hx hTS

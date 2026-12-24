@@ -32,7 +32,7 @@ theorem c334_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
         blocksOf x g' - (g' 65).toNat < blocksOf x g - (g 65).toNat) st := by
   obtain ⟨h60, h61, h66, e62, e63, e64, q, hq, h65, e67, e68, hPC⟩ := hA.p
   obtain ⟨⟨hHG, hVG, hlo, hhi, -⟩, l, len, hIn, hcl, e54, -⟩ := id hPC
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   obtain ⟨hB, -, -, hle, hlt, h8, hsum, hb64, -⟩ := hPC.counts hx
   have h0 := hx.tlsT
   have hll : len ≤ l.2 := hF.2.2.2.1.2

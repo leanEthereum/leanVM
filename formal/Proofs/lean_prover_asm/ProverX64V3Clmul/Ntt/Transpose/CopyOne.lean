@@ -46,7 +46,7 @@ theorem tile_apart_lines (hx : Ok x) {t : Nat} (hlo : (reg x.m0 .rsi).toNat ≤ 
 theorem PC.chunk8 (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} {o : Nat} (h : PC x g d o) :
     8 * x.c.chunk < 2 ^ 64 := by
   obtain ⟨⟨-, -, hlo, hhi, -⟩, l, len, hIn, hle, -⟩ := h
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have hlen : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1
   have hc := hx.chunk_pos

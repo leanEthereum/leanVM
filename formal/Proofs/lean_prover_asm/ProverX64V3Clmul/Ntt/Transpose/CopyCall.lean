@@ -127,7 +127,7 @@ theorem PC.transOut (hx : Ok x) {g : Nat → BitVec 64} {d d' : MachineData} {o 
       some (tileByte x (g 30).toNat j))
     (hdf : d'.df = d.df) : PC x g d' o' := by
   obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf0⟩, l, len, hIn, hle, e54, hfill, hcop⟩ := h
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have h0 := hx.tlsT
   have hW' : ∀ a, W a → scratchRet x.m0 x.n a ∨ InRange (x.c.outAddr (g 30).toNat 0) (8 * x.c.chunk) a :=
     fun a ha ↦ (hW a ha).imp id fun ⟨j, _, hj, e⟩ ↦ e ▸ inRange_self hj
@@ -190,7 +190,7 @@ theorem copy_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A B : Cut2}
   set dst := x.c.outAddr (g 30).toNat 0 + BitVec.ofNat 64 o with hdst
   have hP1' := hP1
   obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, l, len, hIn, hle, e54, hfill, hcop⟩ := hP1'
-  obtain ⟨σr, hrt, hF, -, hR⟩ := id hIn
+  obtain ⟨σr, hrt, hF, -, hR, -⟩ := id hIn
   have h0 := hx.tlsT
   have hk : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   obtain ⟨hpad, htr, -, hch, -⟩ := hx.2.2.2.2.2.2.1

@@ -85,7 +85,7 @@ theorem fresh334 (hx : Ok x) {g : Nat → BitVec 64} (hHG : HG x g) (hVG : VG x 
     (e67 : g 67 = g 44 + BitVec.ofNat 64 o) (e68 : g 68 = g 54 + BitVec.ofNat 64 o) :
     Fresh2 x.m0 d x.Out c334 g 14 := by
   obtain ⟨⟨-, -, hlo, hhi, -⟩, l, len, hIn, hle, e54, -⟩ := hP
-  obtain ⟨_, _, hF, _, hR⟩ := id hIn
+  obtain ⟨_, _, hF, _, hR, -⟩ := id hIn
   have h0 := hx.tlsT
   have hlen : len ≤ l.2 := hF.2.2.2.1.2
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF.2.2.2.2.2.2.1

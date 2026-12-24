@@ -195,7 +195,7 @@ theorem lane_mem (hx : Ok x) {d d' : MachineData} {g : Nat → BitVec 64} (hTS :
     (hW : ∀ a, W a → InRange (lineBlock l).1 (lineBlock l).2 a) (hdf : d'.df = d.df) :
     TS x g d' ∧ RtIn x d' l len f := by
   obtain ⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf0⟩ := hTS
-  obtain ⟨_, _, _, _, hR⟩ := id hIn
+  obtain ⟨_, _, _, _, hR, -⟩ := id hIn
   have hfoot : ∀ a, W a → Foot x a := fun a h ↦
     (hR.linesOut hx.tlsT (hW a h)).elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inl h))
   exact ⟨⟨hHG, hVG, hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hs hfoot, hmo.trans hx hs hfoot,
