@@ -22,8 +22,9 @@ its block's `Pre` by `callPre_of_steps`), then carries `Same` from `e0` to the e
 namespace ProverX64V3Clmul.Ntt.Transform
 
 open NativeRustcX64 hiding rcAddr
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters ProverX64V3Clmul.DispKit
+open ProverAsm.Contract.Commit.TransformJobs LeanVM.Parameters ProverX64V3Clmul.DispKit ProverAsm.Model.Ntt
 
 @[expose] public section
 
@@ -207,6 +208,65 @@ theorem Call.ho_fact1417 (h1231 : fact c c.pm 1231 g d0) (hdf : d.df = false) (h
   exact hE
 
 end
+
+end
+
+
+/-! ## The hand-over's end -/
+
+section
+variable [Host] {c : Call}
+
+/-- **The window holds `Call.final`** if it holds the model's buffer after `transform` (`Call.s4`) on a pool of
+`transform`'s threads (`Call.winAt_final_of_transform`, its side conditions on the arguments and the plan). -/
+theorem Call.winAt_final_s4 (h : Pre c) (hn : 0 < c.a.numNtts) (hf : 2 ^ (c.a.N - c.a.start) ∣ c.a.firstRow)
+    (hh : 2 ^ (c.a.N - c.a.start) ∣ c.a.windowRows)
+    (hwin : ∀ pool : Pool, pool.threads = c.T → (c.a.firstRow = 0 ∧ c.a.windowRows = 2 ^ c.a.N) ∨
+      ∃ msg n, Source.lanes c.a.msg.toArray c.a.nLanes = .lanes msg n ∧
+        (Plan.new pool.threads c.a.N c.a.numNtts c.a.start).readsLanes = true)
+    (hlt : ∀ pool : Pool, pool.threads = c.T →
+      2 ^ (Plan.new pool.threads c.a.N c.a.numNtts c.a.start).logTask pool.threads ∣ c.a.firstRow ∧
+      2 ^ (Plan.new pool.threads c.a.N c.a.numNtts c.a.start).logTask pool.threads ∣ c.a.windowRows)
+    {pool : Pool} (hT : pool.threads = c.T) {f z : ProverAsm.Model.Ntt.Buf} {d : DataMem} (hw : c.WinAt (c.s4 pool f z) d) :
+    c.WinAt c.final d :=
+  c.winAt_final_of_transform h pool hT (f, z, []) hn hf hh (hwin pool hT) (hlt pool hT) hw
+
+/-- **The hand-over's segment's end** (`Call.seg_hoK`'s `hout`): from the fact at `c1231` and the kit's end, the
+fact at `c1417` (`Call.ho_fact1417`). `Call.Ends` there: the window kept from the head (`Call.ho_winAt`), where it
+holds the model's buffer after `transform` (`Call.Mid` at `c1231`), so `Call.final` (`hfin`); `IN_TASK` clear (the
+join's); the dispatches' facts with the window's blocks handed to the sink (`hDone`, the sink's part: named here,
+its model part is `Call.ho_model`). Named: `hpub` (the publication keeps the heap off the job's regions, from
+`Call.HoHead.pub`), `hDone`, `hfin`'s side conditions (`Call.winAt_final_s4`). -/
+theorem Call.ho_hout_of {k Sd : Nat} {x : HoLinW} (hS : fsz + 8 ≤ c.S) (hx : c.HoLinOk x)
+    (hJrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.J p) (hFrs : ∀ p, InRegions c.hoArgs.rs p → ¬ c.j.Fresh p)
+    (hseq : SinkSeq c.j c.J c.H (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts))))
+    (hfin : ∀ pool f z, pool.threads = c.T → ∀ d, c.WinAt (c.s4 pool f z) d → c.WinAt c.final d)
+    (hpub : ∀ w0 g st (m : MachineData), At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
+      SameOutside st.data.dmem m.dmem (PubSet hoK (c.kctx w0) st.data) → Kept st.data.dmem m.dmem →
+      c.hoArgs.HeapOff m.dmem)
+    (hDone : ∀ w0 σc lines σ' lines' (d0 : MachineData) (st : MachineState), c.HoHd (c.kctx w0) σc lines d0 →
+      AtDoneK hoK k (c.kctx w0) σc lines (c.hoBfD d0) c.hoValK d0 σ' lines' st →
+      ∃ bs, c.DoneAt bs σ' lines' st.data ∧ c.HeapAt σ' lines' st.data ∧
+        Blocks c.a.firstRow c.a.windowRows c.kL bs) :
+    ∀ g st d, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
+      KitDone hoK k c.Out (c.hoBfD st.data) c.hoValK (c.hoPreD Sd x) g (g 8) c.rt c.tpX
+        (fun kc σ l d1 ↦ c.HoHd kc σ l d1 ∧ d1 = st.data) d → fact c c.pm 1417 g d := by
+  intro g st d hA hKD
+  obtain ⟨kc, σc, lines, n, Sd', Sw, d0, σ', lines', hK, ⟨hHd, rfl⟩, hD⟩ := hKD
+  have hHd' := hHd
+  obtain ⟨h, ⟨w0, rfl⟩, -, hd, -, -, -⟩ := hHd
+  obtain ⟨bs, hDn, hHp, hBl⟩ := hDone w0 σc lines σ' lines' st.data _ hHd' hD
+  -- the window at the head: the model's buffer after `transform`
+  have hP := hA.p.2.2.2.2
+  rw [c.memAt_eq (i := 1231) (by decide)] at hP
+  have hnf : c.plan.fusesRows = false := (hA.p.1.2.seg.2.2.2.1 rfl).2.2.2.2.2.2.2.1
+  obtain ⟨pool, f, z, hT, -, -, -, -, -, hw, -⟩ := hP.2 hnf
+  have hkc : c.KitCtx (c.kctx w0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  have hStk : c.KitStk hoK (c.kctx w0) st.data :=
+    c.kitStkK h rfl (by decide) hK.inv hkc hd rfl (by show c.S - fsz + fsz ≤ c.S; omega)
+  have hwd := c.ho_winAt h hS hx hJrs hFrs hseq hd hK.inv hStk hD (hpub w0 g st · hA) hw
+  obtain ⟨m, m', -, -, hE⟩ := hD.eff
+  exact c.ho_fact1417 hA.p hD.df ⟨bs, σ', lines', hDn, hHp, hBl, hfin pool f z hT _ hwd, wordAt_one_of_get hE.it⟩
 
 end
 
