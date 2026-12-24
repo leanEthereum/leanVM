@@ -134,7 +134,7 @@ theorem ptr23 {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 64}
   refine ⟨?_, ?_⟩
   · rw [show (A.envAt c.k g d).base 2 = c.inp from base2 hrs hfx d _]
     simp
-  · rw [show (A.envAt c.k g d).base 3 = c.outp from base3 hrs hfx d _]
+  · rw [show (A.envAt c.k g d).base 3 = c.outp from base3A hrs hfx d _]
     simp
 
 omit [Host] in
