@@ -102,6 +102,15 @@ theorem runClaims_keep {σ : Type} {G : σ → Prop} {eff : Claim → σ → σ}
   | [], _, hd => hd
   | c :: cs, d, hd => runClaims_keep he cs _ (he c d hd)
 
+/-- **The window's write keeps every byte off the window** (the deep pass's write, unless deferred: the sink's
+header, its heap, the job's regions off the window keep their bytes). -/
+theorem writeWin_get_off {d : DataMem} {w : BitVec 64} {numNtts firstRow held : Nat} {f : ProverAsm.Model.Ntt.Buf}
+    (hnw : 8 * (held * numNtts) ≤ 2 ^ 64) {q : BitVec 64} (hq : ¬ InRange w (8 * (held * numNtts)) q) :
+    (writeWin d w numNtts firstRow held f).get? q = d.get? q := by
+  unfold writeWin
+  rw [get?_writeBytes _ _ _ _ _ hnw]
+  simp only [show ¬ ((q - w).toNat < 8 * (held * numNtts)) from hq, ↓reduceIte]
+
 section
 variable {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
 
