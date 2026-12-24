@@ -126,6 +126,15 @@ end Call
 section
 variable [Kraken.Labels] {c : Call}
 
+/-- A byte of a region apart from the GOT slots is apart from them. -/
+theorem gotApart_one {a p : BitVec 64} {n : Nat} (h : GotApart a n) (hp : InRange a n p) : GotApart p 1 := by
+  intro l hl i hi hin
+  have h0 : (gotAddr l + BitVec.ofNat 64 i - p).toNat = 0 := by unfold InRange at hin; omega
+  have he : gotAddr l + BitVec.ofNat 64 i = p := by
+    have := BitVec.eq_of_toNat_eq (x := gotAddr l + BitVec.ofNat 64 i - p) (y := 0#64) (by simpa using h0)
+    rw [← BitVec.sub_add_cancel (gotAddr l + BitVec.ofNat 64 i) p, this, BitVec.zero_add]
+  exact h l hl i hi (he ▸ hp)
+
 omit [Kraken.Labels] in
 theorem inRange_off {a q : BitVec 64} {n : Nat} (h : InRange a n q) : ∃ i < n, q = off a i :=
   ⟨(q - a).toNat, h, (ProverAsm.Runtime.eq_add_off).symm⟩

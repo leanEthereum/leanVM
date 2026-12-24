@@ -241,11 +241,11 @@ memory after it. -/
 theorem Call.PhN.tlsOk (h : Pre c) (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) :
     ∀ n, n ≤ 4 → c.PhN n d → c.TlsOk (c.PhN n) d
   | 0, _, ⟨⟨f, hm⟩, hg⟩ => (hm.tlsOk h hr).mono fun _ ⟨hm', hs⟩ ↦
-      ⟨⟨f, hm'⟩, hg.congr fun q hq ↦ hs q (h.argSafe (.inr hq))⟩
+      ⟨⟨f, hm'⟩, hg.congr (fun q hq ↦ hs q (h.argSafe (.inr hq))) fun q hq _ _ ↦ hs q hq⟩
   | 1, _, ⟨⟨f, hm⟩, hg⟩ => (hm.tlsOk h hr).mono fun _ ⟨hm', hs⟩ ↦
-      ⟨⟨f, hm'⟩, hg.congr fun q hq ↦ hs q (h.argSafe (.inr hq))⟩
+      ⟨⟨f, hm'⟩, hg.congr (fun q hq ↦ hs q (h.argSafe (.inr hq))) fun q hq _ _ ↦ hs q hq⟩
   | 2, _, ⟨⟨pool, f, z, hT, hm⟩, hg⟩ => (hm.tlsOk h hr).mono fun _ ⟨hm', hs⟩ ↦
-      ⟨⟨pool, f, z, hT, hm'⟩, hg.congr fun q hq ↦ hs q (h.argSafe (.inr hq))⟩
+      ⟨⟨pool, f, z, hT, hm'⟩, hg.congr (fun q hq ↦ hs q (h.argSafe (.inr hq))) fun q hq _ _ ↦ hs q hq⟩
   | 3, _, ⟨pool, f, z, hT, hm⟩ => (hm.tlsOk h hr).mono fun _ ⟨hm', _⟩ ↦ ⟨pool, f, z, hT, hm'⟩
   | 4, _, ⟨h1, h2⟩ => by
     cases hf : c.plan.fusesRows

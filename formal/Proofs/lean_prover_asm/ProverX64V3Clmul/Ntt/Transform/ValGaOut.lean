@@ -234,9 +234,10 @@ theorem Call.ga_out (h : Pre c) {L g : Nat} (hm : (L, g) ∈ c.plan.gathered) {p
   · obtain ⟨hs, hnw'⟩ := h.argSafe_ro hq
     rw [(kept q hs).1, offBf q hs hnw', (kept q hs).2]
     exact hro q hq
-  · refine hmsg.congr fun q hq ↦ ?_
-    have hs := msgSafe q hq
-    rw [(kept q hs).1, offBf q hs fun hw' ↦ h.msg_win hq hw', (kept q hs).2]
+  · refine hmsg.congr (fun q hq ↦ ?_) fun q hs hw _ ↦ ?_
+    · have hs := msgSafe q hq
+      rw [(kept q hs).1, offBf q hs fun hw' ↦ h.msg_win hq hw', (kept q hs).2]
+    · rw [(kept q hs).1, offBf q hs hw, (kept q hs).2]
 
 end
 

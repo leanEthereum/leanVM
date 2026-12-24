@@ -435,11 +435,6 @@ theorem Agree.vecAt {d d' : DataMem} {a p : BitVec 64} {n : Nat} (h : VecAt d a 
   exact ⟨cap, Agree.usizeAt h0 fun i hi ↦ ha i (by omega), (ha.sub (o := 8) (m := 8) (by omega)).usizeAt h8,
     (ha.sub (o := 16) (m := 8) (by omega)).usizeAt h16, r⟩
 
-theorem length_nttTables' (dim : Nat) : (nttTables dim).length = 768 * dim := by
-  simp only [nttTables, nttTable, List.length_flatMap, List.length_map, List.length_range,
-    List.map_const', List.sum_replicate, smul_eq_mul]
-  omega
-
 section
 variable [Kraken.Labels]
 

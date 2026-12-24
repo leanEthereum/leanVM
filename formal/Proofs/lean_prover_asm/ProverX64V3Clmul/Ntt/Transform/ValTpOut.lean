@@ -25,16 +25,6 @@ open ProverAsm.Statement ProverX64V3Clmul.DispKit
 section
 variable [Kraken.Labels] {c : Call}
 
-/-- **A byte of one of `transform`'s arguments' regions**: none of the runtime's at the entry, data memory then,
-in no worker's scratch, none a dispatch reads, off the stack, not `IN_TASK`. -/
-structure Call.ArgSafe (c : Call) (q : BitVec 64) : Prop where
-  own : ¬ c.σ.own q
-  mapped : (c.m0.dmem.get? q).isSome
-  scr : ¬ InRegions (c.sc.regions c.T) q
-  reads : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q
-  stk : ¬ scratchRet c.m0 c.S q
-  it : q ≠ c.itA
-
 /-- A byte of the window's words or the message's is safe. -/
 theorem Pre.argSafe (h : Pre c) {q : BitVec 64}
     (hq : InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨ InRange c.a.msgPtr (8 * c.a.msg.length) q) :
@@ -173,14 +163,16 @@ theorem Call.WinAt.congr {f : Nat → Nat → K} {d d' : DataMem} (hw : c.WinAt 
     rw [hag _ (win_byte (c := c) hr hl hi8)]
     exact hw r hr l hl i hi
 
-omit [Kraken.Labels] in
-/-- The message in memory that agrees on its words. -/
+/-- The message and the read-only regions in memory that agrees on the message's words and on the safe bytes off
+the window's words and the source. -/
 theorem Call.MsgAt.congr {d d' : DataMem} (hm : c.MsgAt d)
-    (hag : ∀ q, InRange c.a.msgPtr (8 * c.a.msg.length) q → d'.get? q = d.get? q) : c.MsgAt d' :=
-  ⟨hm.1, fun i hi ↦ by
+    (hag : ∀ q, InRange c.a.msgPtr (8 * c.a.msg.length) q → d'.get? q = d.get? q)
+    (hagT : ∀ q, c.ArgSafe q → ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ InRange c.a.src 32 q →
+      d'.get? q = d.get? q) : c.MsgAt d' :=
+  ⟨⟨hm.1.1, fun i hi ↦ by
     rw [hag _ (ProverAsm.Commit.X64.inRange_add _
       (by rwa [ProverAsm.Commit.X64.Twiddle.length_flatMap_toBytes] at hi))]
-    exact hm.2 i hi⟩
+    exact hm.1.2 i hi⟩, hm.2.congr hagT⟩
 
 end
 
@@ -268,7 +260,7 @@ theorem Call.tp_out (h : Pre c) (hrl : c.plan.readsLanes = false) {tc : TCapture
     fun q hq ↦ h.argSafe (.inr hq)
   -- the window and the message at the call's entry
   have hwm : c.WinAt f m.dmem := hw.congr fun q hq ↦ (kept q (winSafe q hq)).2
-  have hmm : c.MsgAt m.dmem := hm.congr fun q hq ↦ (kept q (msgSafe q hq)).2
+  have hmm : c.MsgAt m.dmem := hm.congr (fun q hq ↦ (kept q (msgSafe q hq)).2) fun q hs _ _ ↦ (kept q hs).2
   -- the output's bytes: the claims'
   have hout : ∀ q, InRange tc.out (8 * tc.outLen) q →
       stt.data.dmem.get? q = (runClaims (tlmEff tc) cs m.dmem).get? q := by
@@ -290,10 +282,11 @@ theorem Call.tp_out (h : Pre c) (hrl : c.plan.readsLanes = false) {tc : TCapture
   · obtain ⟨hs, hnw⟩ := h.argSafe_ro hq
     rw [(kept q hs).1, offBf q hs fun hb ↦ hb.elim (fun ho ↦ hnw (outWin q ho)) (notCell q hs), (kept q hs).2]
     exact hro q hq
-  · refine hm.congr fun q hq ↦ ?_
-    have hs := msgSafe q hq
-    rw [(kept q hs).1, offBf q hs fun hb ↦ hb.elim (fun ho ↦ h.msg_win hq (outWin q ho)) (notCell q hs),
-      (kept q hs).2]
+  · refine hm.congr (fun q hq ↦ ?_) fun q hs hw _ ↦ ?_
+    · have hs := msgSafe q hq
+      rw [(kept q hs).1, offBf q hs fun hb ↦ hb.elim (fun ho ↦ h.msg_win hq (outWin q ho)) (notCell q hs),
+        (kept q hs).2]
+    · rw [(kept q hs).1, offBf q hs fun hb ↦ hb.elim (fun ho ↦ hw (outWin q ho)) (notCell q hs), (kept q hs).2]
 
 end
 

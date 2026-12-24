@@ -359,7 +359,7 @@ theorem Call.winAt_transpose (h : Pre c) (hrl : c.plan.readsLanes = false) {tc :
     have hsum : r / tc.tileRows * tc.tileRows + r % tc.tileRows = r := by
       rw [Nat.mul_comm]; exact Nat.div_add_mod r tc.tileRows
     unfold tlmByte
-    rw [Nat.zero_add, ek1, ek2, ek3, tileBytes_eq (hc.msg ▸ hm) hc.msgLen g htl hil, hlane, hrow,
+    rw [Nat.zero_add, ek1, ek2, ek3, tileBytes_eq (hc.msg ▸ hm.1) hc.msgLen g htl hil, hlane, hrow,
       Nat.add_assoc, hsum, hc.pad, hc.rowWords, hc.rows]
     simp only [laneWord]
     have hx : ∀ x : K, some (x.toBytes.getD i 0) = x.toBytes[i]? := fun x ↦ by

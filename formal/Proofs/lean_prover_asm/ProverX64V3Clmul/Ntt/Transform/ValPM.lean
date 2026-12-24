@@ -78,12 +78,39 @@ def s3 (pool : Pool) (f z : Buf) : Source × Buf :=
 def s4 (pool : Pool) (f z : Buf) : Buf :=
   (transform pool c.a.N c.a.numNtts c.a.firstRow c.a.windowRows c.a.start c.msrc true true (f, z, [])).2.2.1
 
-/-- **The message's words** in memory, as at the entry. -/
-def MsgAt (d : DataMem) : Prop := KsAt d c.a.msgPtr c.a.msg
-
 /-- **The read-only bytes the dispatches read** as at the entry: the jobs' vtables and the `tls_index`es
 (`roRs`). -/
 def RoAt (d : DataMem) : Prop := ∀ q, InRegions roRs q → d.get? q = c.m0.dmem.get? q
+
+/-- **A byte of one of `transform`'s arguments' regions**: none of the runtime's at the entry, data memory then,
+in no worker's scratch, none a dispatch reads, off the stack, not `IN_TASK`. -/
+structure ArgSafe (q : BitVec 64) : Prop where
+  own : ¬ c.σ.own q
+  mapped : (c.m0.dmem.get? q).isSome
+  scr : ¬ InRegions (c.sc.regions c.T) q
+  reads : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q
+  stk : ¬ scratchRet c.m0 c.S q
+  it : q ≠ c.itA
+
+/-- **The regions no code of `transform`'s writes** that a gathered pass reads: the window's header, the NTT's
+table with its buffers at `ev` and `tb`, `transform`'s tables. -/
+abbrev tabRs (ev tb : BitVec 64) : List (BitVec 64 × Nat) :=
+  (c.a.win, windowHdrBytes) :: (nttRegions (reg c.m0 .rsi) ev tb c.a.N ++ tableRegions transformTables)
+
+/-- **`TransformPre`'s table**, its buffers at `ev` and `tb`: the table in memory at the entry, and each byte of the
+regions `tabRs` safe, apart from the GOT slots, off the window's words and the source. -/
+structure TabOk (ev tb : BitVec 64) : Prop where
+  ntt : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N
+  safe : ∀ q, InRegions (c.tabRs ev tb) q → c.ArgSafe q ∧ GotApart q 1 ∧
+    ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∧ ¬ InRange c.a.src 32 q
+
+/-- **The window's header and the tables as at the entry**: the bytes of `tabRs`, for `TransformPre`'s table's
+buffers. -/
+def TabAt (d : DataMem) : Prop :=
+  ∃ ev tb, c.TabOk ev tb ∧ ∀ q, InRegions (c.tabRs ev tb) q → d.get? q = c.m0.dmem.get? q
+
+/-- **The message's words** in memory, and the window's header and the tables as at the entry (`TabAt`). -/
+def MsgAt (d : DataMem) : Prop := KsAt d c.a.msgPtr c.a.msg ∧ c.TabAt d
 
 /-- **Between two dispatches, no sink called**: the dispatches' facts with no block handed to the sink, the job's
 heap, `IN_TASK` clear, the window holding `f`, the read-only bytes the dispatches read as at the entry. -/
@@ -134,6 +161,22 @@ def pm : PMem := fun i g d ↦
   Pre c ∧ g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz ∧ g 8 = reg c.m0 .r8 ∧ c.memAt i g d
 
 end Call
+
+/-- The read-only regions as at the entry in memory that agrees on the safe bytes off the window's words and the
+source. -/
+theorem Call.TabAt.congr [Kraken.Labels] {c : Call} {d d' : DataMem} (ht : c.TabAt d)
+    (hag : ∀ q, c.ArgSafe q → ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ InRange c.a.src 32 q →
+      d'.get? q = d.get? q) : c.TabAt d' :=
+  let ⟨ev, tb, hok, he⟩ := ht
+  ⟨ev, tb, hok, fun q hq ↦
+    let s := hok.safe q hq
+    (hag q s.1 s.2.2.1 s.2.2.2).trans (he q hq)⟩
+
+/-- The NTT table's `768` words a dimension. -/
+theorem length_nttTables' (dim : Nat) : (nttTables dim).length = 768 * dim := by
+  simp only [nttTables, nttTable, List.length_flatMap, List.length_map, List.length_range,
+    List.map_const', List.sum_replicate, smul_eq_mul]
+  omega
 
 /-- Off the gathered passes' loop the memory at a cut is its phase's. -/
 theorem Call.memAt_eq [Kraken.Labels] (c : Call) {i : Nat} (hi : i ∉ segCuts) (g : Nat → BitVec 64) (d : MachineData) :
@@ -281,6 +324,133 @@ theorem Pre.win_src (h : Pre c) {q : BitVec 64} (hq : InRange c.a.w (8 * (c.a.wi
   have hap := (List.pairwise_cons.mp h2).1 _ List.mem_cons_self
   exact fun hs ↦ not_both_of_apart hap hwr.1 hsrc.1 hq hs
 
+/-- **`TransformPre`'s table and its buffers**: the read-only regions `tabRs` are among `TransformPre`'s, mapped at
+the entry, apart from the window's words and the source (`TabOk`). -/
+theorem Pre.tabOk (h : Pre c) : ∃ ev tb, c.TabOk ev tb := by
+  obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, hntt, -, hwin, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, hR, hSP, -, hRS, -, -, -, -, hSA, -⟩ := h.pre
+  refine ⟨ev, tb, hntt, ?_⟩
+  have hnw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
+    have := hRt.1.2.1
+    have := hRt.1.1
+    have := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf c.m0) (n := c.S) hRt.1.1
+    unfold NoWrap
+    omega
+  have hAT := (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).1
+  have hX := (List.pairwise_append.mp hAT).2.2
+  have mem : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables,
+      r ∈ (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
+        tableRegions transformTables ++ trInl c.sc) := fun r hr ↦
+    List.mem_cons_of_mem _ (List.mem_append_left _ hr)
+  have mI : (c.itA, 1) ∈ trInl c.sc := List.mem_append_left _ List.mem_cons_self
+  have apI : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables,
+      Apart r.1 r.2 c.itA 1 := fun r hr ↦
+    (List.pairwise_append.mp (List.pairwise_cons.mp hR.2).2).2.2 _ hr _ mI
+  have mW : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
+      tableRegions transformTables := List.mem_append_left _ (by simp [TransformArgs.regions])
+  have mS : (c.a.src, 32) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables :=
+    List.mem_append_left _ (by simp [TransformArgs.regions])
+  have nwW := (hR.1 _ (mem _ mW)).1.1
+  have nwS := (hR.1 _ (mem _ mS)).1.1
+  have nwI := (hR.1 _ (List.mem_cons_of_mem _ (List.mem_append_right _ mI))).1.1
+  -- a byte of a region of `TransformPre`'s list, apart from the window's words and the source, mapped at the entry
+  have safe : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables,
+      (Apart r.1 r.2 c.a.w (8 * (c.a.windowRows * c.a.numNtts)) ∨
+        Apart c.a.w (8 * (c.a.windowRows * c.a.numNtts)) r.1 r.2) →
+      (Apart r.1 r.2 c.a.src 32 ∨ Apart c.a.src 32 r.1 r.2) → ∀ q, InRange r.1 r.2 q →
+      (c.m0.dmem.get? q).isSome → c.ArgSafe q ∧ GotApart q 1 ∧
+        ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∧ ¬ InRange c.a.src 32 q := by
+    intro r hr hrW hrS q hin hm
+    have hreg := hR.1 r (mem r hr)
+    have hq := hin
+    obtain ⟨i, hi, rfl⟩ := inRange_off hin
+    refine ⟨⟨hreg.2.1 i hi, hm, fun hs ↦ hSP _ hs ⟨r, mem r hr, hq⟩,
+      fun hd ↦ (hSA.2.2.2 _ hd).2.2.2 ⟨r, List.mem_append_right _ (mem r hr), hq⟩,
+      fun hs ↦ not_both_of_apart hreg.1.2 hreg.1.1 hnw hq hs, fun he ↦ ?_⟩,
+      gotApart_one hreg.2.2 hq, fun hw ↦ ?_, fun hs ↦ ?_⟩
+    · refine not_both_of_apart (apI r hr) hreg.1.1 nwI hq ?_
+      rw [he]
+      unfold InRange
+      simp
+    · rcases hrW with hrW | hrW
+      · exact not_both_of_apart hrW hreg.1.1 nwW hq hw
+      · exact not_both_of_apart hrW nwW hreg.1.1 hw hq
+    · rcases hrS with hrS | hrS
+      · exact not_both_of_apart hrS hreg.1.1 nwS hq hs
+      · exact not_both_of_apart hrS nwS hreg.1.1 hs hq
+  -- the arguments' regions, pairwise apart
+  have hA := (List.pairwise_append.mp hAT).1
+  simp only [TransformArgs.regions, nttRegions, List.cons_append, List.nil_append] at hA
+  obtain ⟨-, hA⟩ := List.pairwise_cons.mp hA
+  obtain ⟨p1, hA⟩ := List.pairwise_cons.mp hA
+  obtain ⟨p2, hA⟩ := List.pairwise_cons.mp hA
+  obtain ⟨p3, -⟩ := List.pairwise_cons.mp hA
+  have mA : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb,
+      r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables :=
+    fun r hr ↦ List.mem_append_left _ hr
+  have mapB : ∀ {a : BitVec 64} {bs : List UInt8} {i : Nat}, BytesAt c.m0.dmem a bs → i < bs.length →
+      (c.m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome := fun hb hi ↦ by rw [hb _ hi]; rfl
+  obtain ⟨⟨⟨cap, u0, u8, u16, -⟩, kev⟩, ⟨cap', u24, u32, u40, -⟩, ktb⟩ := hntt
+  intro q ⟨r, hr, hin⟩
+  simp only [List.mem_cons, List.mem_append, nttRegions, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | (rfl | rfl | rfl) | hr
+  · -- the window's header, in the window's region
+    obtain ⟨i, hi, rfl⟩ := inRange_off hin
+    refine safe _ (mA (c.a.win, windowBytes) (by simp [TransformArgs.regions]))
+      (.inl (p1 (c.a.w, _) (by simp))) (.inl (p1 (c.a.src, 32) (by simp))) _
+      (show InRange c.a.win windowBytes (off c.a.win i) by
+        unfold InRange at hin ⊢; simp only [windowBytes, windowHdrBytes] at hin ⊢; omega) ?_
+    obtain ⟨w0, w8, w16, w24, w32, -⟩ := hwin
+    simp only [windowHdrBytes] at hi
+    rcases Nat.lt_or_ge i 8 with h8 | h8
+    · exact usize_mapped w0 h8
+    rcases Nat.lt_or_ge i 16 with h16 | h16
+    · exact usize_mapped_off w8 h8 h16
+    rcases Nat.lt_or_ge i 24 with h24 | h24
+    · exact usize_mapped_off w16 h16 h24
+    rcases Nat.lt_or_ge i 32 with h32 | h32
+    · exact usize_mapped_off w24 h24 h32
+    · have := w32 0 (by simp only [windowHdrBytes]; omega)
+      rwa [show off c.a.win 32 + BitVec.ofNat 64 0 = c.a.win + BitVec.ofNat 64 i by
+        simp only [off]; rw [BitVec.add_zero, show i = 32 by omega]] at this
+  · -- the table's header
+    obtain ⟨i, hi, rfl⟩ := inRange_off hin
+    refine safe _ (mA _ (by simp [TransformArgs.regions, nttRegions])) (.inr (p2 (reg c.m0 .rsi, nttBytes) (by simp)))
+      (.inr (p3 (reg c.m0 .rsi, nttBytes) (by simp))) _ hin ?_
+    simp only [nttBytes] at hi
+    rcases Nat.lt_or_ge i 8 with h8 | h8
+    · exact usize_mapped u0 h8
+    rcases Nat.lt_or_ge i 16 with h16 | h16
+    · exact usize_mapped_off u8 h8 h16
+    rcases Nat.lt_or_ge i 24 with h24 | h24
+    · exact usize_mapped_off u16 h16 h24
+    have e8 : off (off (reg c.m0 .rsi) 24) 8 = off (reg c.m0 .rsi) 32 := by
+      simp only [off]; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    have e16 : off (off (reg c.m0 .rsi) 24) 16 = off (reg c.m0 .rsi) 40 := by
+      simp only [off]; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    rcases Nat.lt_or_ge i 32 with h32 | h32
+    · exact usize_mapped_off u24 h24 h32
+    rcases Nat.lt_or_ge i 40 with h40 | h40
+    · exact usize_mapped_off (e8 ▸ u32) h32 h40
+    · exact usize_mapped_off (e16 ▸ u40) h40 (by omega)
+  · -- the evaluations' buffer
+    obtain ⟨i, hi, rfl⟩ := inRange_off hin
+    exact safe _ (mA _ (by simp [TransformArgs.regions, nttRegions])) (.inr (p2 (ev, _) (by simp)))
+      (.inr (p3 (ev, _) (by simp))) _ hin
+      (mapB kev.2 (by rw [ProverAsm.Commit.X64.Twiddle.length_flatMap_toBytes]; exact hi))
+  · -- the tables' buffer
+    obtain ⟨i, hi, rfl⟩ := inRange_off hin
+    have hi' : i < 6144 * c.a.N := hi
+    exact safe _ (mA _ (by simp [TransformArgs.regions, nttRegions])) (.inr (p2 (tb, _) (by simp)))
+      (.inr (p3 (tb, _) (by simp))) _ hin
+      (mapB ktb.2 (by rw [ProverAsm.Commit.X64.Twiddle.length_flatMap_toBytes, length_nttTables']; omega))
+  · -- `transform`'s tables
+    obtain ⟨i, hi, rfl⟩ := inRange_off hin
+    exact safe r (List.mem_append_right _ hr)
+      (.inr (hX (c.a.w, _) (List.mem_append_left _ (by simp)) r hr))
+      (.inr (hX (c.a.src, 32) (List.mem_append_left _ (by simp)) r hr)) _ hin
+      ((hRS r (List.mem_append_left _ (List.mem_append_left _ hr))).1 i hi)
+
 omit [Host] in
 /-- A byte of word `l` of the window's row `r`. -/
 theorem win_byte {r l i : Nat} (hr : r < c.a.windowRows) (hl : l < c.a.numNtts) (hi : i < 8) :
@@ -387,14 +557,15 @@ theorem Pre.msg_apart (h : Pre c) {q : BitVec 64} (hq : InRange c.a.msgPtr (8 * 
   exact ⟨fun hs ↦ not_both_of_apart hms.2 hms.1 hnw hq (scratch_ret hs),
     fun hs ↦ not_both_of_apart hap hsrc.1 hms.1 hs hq⟩
 
-/-- The message survives a walk's writes. -/
+/-- The message and the read-only regions survive a walk's writes. -/
 theorem Call.MsgAt.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
     (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hm : c.MsgAt d.dmem) : c.MsgAt d'.dmem :=
-  ⟨hm.1, fun i hi ↦ by
+  ⟨⟨hm.1.1, fun i hi ↦ by
     have hin := ProverAsm.Commit.X64.inRange_add c.a.msgPtr
       (by rwa [ProverAsm.Commit.X64.Twiddle.length_flatMap_toBytes] at hi)
     rw [hs _ (Pre.not_walkW h17 h8 h (h.msg_apart hin).1 (h.msg_apart hin).2)]
-    exact hm.2 i hi⟩
+    exact hm.1.2 i hi⟩,
+    hm.2.congr fun q hq _ hsrc ↦ hs _ (Pre.not_walkW h17 h8 h (fun h1 ↦ hq.stk (scratch_ret h1)) hsrc)⟩
 
 /-- **Inside the loop**, the memory survives a walk's writes. -/
 theorem Call.GPh.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
@@ -448,19 +619,21 @@ theorem Pre.mid_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) (hk : Kept c
       exact hk _ (hwin.2.2.2.2.2.2.2 _ hin)
     rw [HandOver.byte_of_wordOf hm hi8, ← List.getElem?_eq_getElem hi, e]
 
-/-- The message's words at the entry. -/
+/-- The message's words and the read-only regions at the entry. -/
 theorem Pre.msgAt (h : Pre c) : c.MsgAt c.m0.dmem := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hk, -⟩ := h.pre
-  exact hk
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, _ev, _tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hk, -⟩ := h.pre
+  obtain ⟨ev, tb, ht⟩ := h.tabOk
+  exact ⟨hk, ev, tb, ht, fun _ _ ↦ rfl⟩
 
-/-- **At `c66`** the message is as at the entry. -/
+/-- **At `c66`** the message and the read-only regions are as at the entry. -/
 theorem Pre.msgAt_entry (h : Pre c) {d : MachineData} (hfr : c.Fr0 d) :
     c.MsgAt d.dmem :=
-  ⟨h.msgAt.1, fun i hi ↦ by
+  ⟨⟨h.msgAt.1.1, fun i hi ↦ by
     have hin := ProverAsm.Commit.X64.inRange_add c.a.msgPtr
       (by rwa [ProverAsm.Commit.X64.Twiddle.length_flatMap_toBytes] at hi)
     rw [hfr _ fun hq ↦ (h.msg_apart hin).1 (h.frame_scratch hq)]
-    exact h.msgAt.2 i hi⟩
+    exact h.msgAt.1.2 i hi⟩,
+    h.msgAt.2.congr fun q hq _ _ ↦ hfr _ fun h1 ↦ hq.stk (scratch_ret (h.frame_scratch h1))⟩
 
 /-- **The phase-memory part meets what the walks need of it.** -/
 theorem pm_ok : PMOk c c.pm where
