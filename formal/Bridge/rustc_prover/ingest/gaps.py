@@ -50,8 +50,9 @@ OUTSIDE = [
 # the program's construction (`isa::program::Program::new`, with `verifier::hash::keccak_hash`) and drop, the hint
 # map, and the standard library's code compiled for the shim (`RawVec::grow_one`, `RawVecInner::finish_grow`,
 # `from_utf8`, ...), not its panic paths (`rt:backtrace`); and `__rust_alloc_zeroed` and `__rust_realloc`, roots of
-# outside code the closure takes itself, which the components call and whose contracts (`RustAllocZeroedSpec`,
-# `RustReallocSpec`) are proved from their code.
+# outside code the closure takes itself, which the components call: `RustReallocSpec` is proved from its code;
+# `__rust_alloc_zeroed` is ingested, and its corrected contract (`RustAllocZeroedSpec`) and its proof are pending
+# (held 0469b9a6d2).
 # A closure takes no standard-library (`rt`) instance compiled for a tier crate (a symbol ending in `x86v3clmul`):
 # those are C15's.
 CLOSURES = [

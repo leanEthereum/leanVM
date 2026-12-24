@@ -256,13 +256,15 @@ def ExecuteCorrect (placed : ∀ [Host], Prop) (S Sw frames : Nat) : Prop :=
       (fun m ↦ ExecuteOutcome x (reg initState .rsi) buf cap m.dmem (status m))
 
 /-- **The end statements of the pinned prover**, with the runtime's contracts at the stack budget
-`S` (`drain`'s up to the workers' `Sw`) and `S + frames` bytes of stack for the entries. No premise ties `S` to `frames`, so no choice
-of them makes the statements vacuous, and a larger `frames` only asks more stack of the caller.
-The final instance must fix both: `S` at a value `TCB-runtime.md` justifies (the stack the C
-library's functions use under `ProverAsm.Runtime.Contracts`; `S = 0` would make `RuntimeOk`
-unsatisfiable by a real runtime), `Sw` at the stack a worker thread gives a job (`TCB-runtime.md`:
-the workers' stack size less the pool's frames), and `frames` from the proof that bounds the entries' frames (the
-entry's own, `912` bytes in `leanvm_prover_prove`, down the deepest call chain to a runtime call). -/
+`S` (`drain`'s up to the workers' `Sw`) and `S + frames` bytes of stack for the entries. These
+parameters can make the statements vacuous: `EntryPre`'s `StackOk` asks for `S + frames ≤ RSP`, so
+no entry state meets it when `S + frames` is above `2^64 - 8`, and `RuntimeOk` asks for the runtime's
+contracts at `S` and `Sw`, which no real runtime meets at too small a budget. The final instance
+must fix all three, with witnesses (owed): a concrete `S ≤ Sw` that `TCB-runtime.md` justifies (`S`
+the stack the C library's functions use under `ProverAsm.Runtime.Contracts`, `Sw` the stack a
+worker thread gives a job: the workers' stack size less the pool's frames), and a feasible
+`S + frames`, with `frames` from the proof that bounds the entries' frames (the entry's own, `912`
+bytes in `leanvm_prover_prove`, down the deepest call chain to a runtime call). -/
 structure Theorems (placed : ∀ [Host], Prop) (S Sw frames : Nat) : Prop where
   proveCorrect : ProveCorrect placed S Sw frames
   executeCorrect : ExecuteCorrect placed S Sw frames
