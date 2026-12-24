@@ -249,6 +249,34 @@ theorem Call.HoHead.heapOff_pub {Sd : Nat} {d : MachineData} (hH : c.HoHead Sd d
   unfold Call.hoPre at hp
   exact hp.2.2
 
+/-- **The hand-over's dispatch is a call that dispatches** (`Call.kit_dispatchRt`): its output's bytes are none
+the dispatch reads at the entry. The sink's bytes by `TransformPre`, the heap's blocks by `Call.HoHead`, the cells by
+`SharedApart`; a byte of `Fresh` in the output is none of the dispatch's shared bytes (the statics, `WORKER_ID`), and
+none of the pool's memory, which is mapped at the entry (`Call.FreshOff`). -/
+theorem Call.ho_dispatchRt (h : Pre c) (hF : c.FreshOff) {Sd w0 k : Nat} {σc σ' : RtState}
+    {lines lines' : Nat → BitVec 64 × Nat} {bs : List Nat} {d0 : MachineData} {st : MachineState}
+    {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData → Prop}
+    (hH : c.HoHead Sd d0) (hd : c.DoneAt bs σc lines d0) (hI : HeadInv hoK (c.kctx w0) σc lines d0)
+    (hStk : c.KitStk hoK (c.kctx w0) d0)
+    (hA : AtDoneK hoK k (c.kctx w0) σc lines (c.hoBf σc lines d0) Val d0 σ' lines' st) :
+    DispatchRt c.rt σc σ' c.pool c.wp c.cell c.T ⟨c.sc.tbs, c.sc.off, lines⟩ [] lines' d0 st.data :=
+  c.kit_dispatchRt h ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hd hI hA hStk fun q hr hb ↦ by
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+      -, -, -, -, -, -, -, -, -, -, -, -, -, hDRJ, -⟩ := h.pre
+    obtain ⟨-, -, -, hPR0, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+      -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
+    rcases hb with hJ | hheap | ⟨i, hi, hc⟩ | ⟨hfr, -, -, -, hsh⟩
+    · exact hDRJ q hr hJ
+    · exact (hH.heapOff q hheap).2.2 hr
+    · exact (hSA.2.2.2 q hr).2.2.2 ⟨_, List.mem_append_left _
+        (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩), hc⟩
+    · rcases hr with hpm | h1 | h1 | h1 | h1
+      · exact hF q (hPR0.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q hpm) (.inr (.inr (.inl (.inl hpm)))) hfr
+      · exact hsh (.inr (.inl (.inl h1)))
+      · exact hsh (.inr (.inl (.inr (.inl h1))))
+      · exact hsh (.inr (.inr (.inr h1)))
+      · exact hsh (.inr (.inl (.inr (.inr h1))))
+
 /-- **The hand-over's segment's end** (`Call.seg_hoK`'s `hout`): from the fact at `c1231` and the kit's end, the
 fact at `c1417` (`Call.ho_fact1417`). `Call.Ends` there: the window kept from the head (`Call.ho_winAt`), where it
 holds the model's buffer after `transform` (`Call.Mid` at `c1231`), so `Call.final` (`hfin`); `IN_TASK` clear (the
