@@ -47,9 +47,10 @@ def hoVal [Kraken.Labels] (a : HoArgs) (n : Nat) (σ : RtState) (lines : Nat →
 with the lines `lines`, `n` tasks, the output's bytes `Bf`: the job's runtime and workers `c`'s, its
 environment's word the frame's at `hoK.data`; `n` its task count; `HandOverSpec`'s hypotheses on the
 job (the sink's stack `Ss + 8 ≤ c.S` below the frame); the job's invariant and its tasks' readiness
-at `d`; the job's heap in place and its bytes off the runtime's state; the sink's bytes, its heap's
-blocks and the job's regions but the environment's word among `Bf`; the workers' `SCRATCH` cells
-none of the dispatch's writes. -/
+at `d`; the job's heap in place and its bytes off the runtime's state; the sink's bytes and its heap's
+blocks among `Bf`; the job's regions but the environment's word none of the dispatch's writes and off
+the kit's lowest `24` frame bytes (the captures lie in `transform`'s frame, so they cannot be among
+`Bf`, which is off the call's stack); the workers' `SCRATCH` cells none of the dispatch's writes. -/
 structure HoJobAt [Host] (a : HoArgs) (c : DispCtx) (σc : RtState) (lines : Nat → BitVec 64 × Nat)
     (n : Nat) (Bf : BitVec 64 → Prop) (d : MachineData) : Prop where
   rt : a.rt = c.rt
@@ -74,7 +75,8 @@ structure HoJobAt [Host] (a : HoArgs) (c : DispCtx) (σc : RtState) (lines : Nat
   heap : JobHeap σc a.T a.tbs a.off lines a.H d.dmem
   offRt : ∀ p, a.Jc p → OffRt σc a.T a.tbs a.off lines p
   fresh : ∀ p, RtMem σc a.T lines d.dmem p → a.j.Fresh p
-  bf : ∀ q, a.J q ∨ HeapAt a.H d.dmem q ∨ InRegions a.rs.tail q → Bf q
+  bf : ∀ q, a.J q ∨ HeapAt a.H d.dmem q → Bf q
+  rsOff : ∀ q, InRegions a.rs.tail q → ¬ DispW hoK c d q ∧ ¬ InRange c.base 24 q
   cells : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q →
     ¬ DispW hoK c d q
 
@@ -150,29 +152,44 @@ theorem env_not_dispW (hI : HeadInv hoK c σc lines d) {q : BitVec 64} (h : InRa
     simpa [hoK] using hs
   rcases hs' with rfl | rfl | rfl <;> exact offSlot_of hf (by show _ < 640; omega) (by decide) (by dsimp only; omega)
 
+/-- **A frame byte of the job's captures meets `HoJobAt.rsOff`**: a byte of the kit's frame from its `96` (in
+`transform`'s frame, where the hand-over's captures lie: `e` at the kit's `96` to `112`, `first_row`, `log_rows`,
+the view, the captures' word and the captures from its `136` to `368`), off the lock's slot (`112` to `120`), is
+none of the dispatch's writes and off the kit's lowest `24` bytes. These bytes are the call's stack (`hoK.Stk`), so
+`HoJobAt` cannot put them among the output's bytes. -/
+theorem frame_rsOff (hI : HeadInv hoK c σc lines d) {o : Nat} (h1 : 96 ≤ o) (h2 : o < 640)
+    (h3 : o < 112 ∨ 120 ≤ o) :
+    ¬ DispW hoK c d (c.base + BitVec.ofNat 64 o) ∧ ¬ InRange c.base 24 (c.base + BitVec.ofNat 64 o) := by
+  have hf := hI.fr
+  have := hf.top
+  have hfsz : hoK.fsz = 640 := rfl
+  refine ⟨notDispW_frame hI (by omega) (show o < 640 from h2) fun s hs ↦ ?_, fun hin ↦ ?_⟩
+  · have hs' : s = (16, 8, .it) ∨ s = (112, 8, .lock) ∨ s = (32, 4, .zero) := by
+      simpa [hoK] using hs
+    rcases hs' with rfl | rfl | rfl <;>
+      exact offSlot_of hf (by show _ < 640; omega) (by decide) (by dsimp only; omega)
+  · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega),
+      hf.base_add (show o < hoK.fsz by rw [hfsz]; exact h2)] at hin
+    omega
+
 section
 variable {a : HoArgs} {n : Nat} {Bf : BitVec 64 → Prop}
 
 /-- The job's regions are none of the dispatch's writes. -/
-theorem rs_not_dispW (hI : HeadInv hoK c σc lines d) (hj : HoJobAt a c σc lines n Bf d)
-    (hbf : ∀ q, Bf q → ¬ hoK.Stk c q ∧ ¬ c.X.Shared lines d.dmem q) {q : BitVec 64}
+theorem rs_not_dispW (hI : HeadInv hoK c σc lines d) (hj : HoJobAt a c σc lines n Bf d) {q : BitVec 64}
     (hq : InRegions a.rs q) : ¬ DispW hoK c d q := by
   obtain ⟨r, hr, hin⟩ := hq
   change r ∈ (a.env, 8) :: a.rs.tail at hr
   rcases List.mem_cons.mp hr with rfl | hr
   · rw [hj.env] at hin
     exact env_not_dispW hI hin
-  · intro hw
-    have := hbf q (hj.bf q (.inr (.inr ⟨r, hr, hin⟩)))
-    rcases dispW_stk hI hw with h | h
-    · exact this.1 h
-    · exact this.2 h
+  · exact (hj.rsOff q ⟨r, hr, hin⟩).1
 
 /-- The sink's bytes and its heap's blocks are none of the dispatch's writes. -/
 theorem jh_not_dispW (hI : HeadInv hoK c σc lines d) (hj : HoJobAt a c σc lines n Bf d)
     (hbf : ∀ q, Bf q → ¬ hoK.Stk c q ∧ ¬ c.X.Shared lines d.dmem q) {q : BitVec 64}
     (hq : a.J q ∨ HeapAt a.H d.dmem q) : ¬ DispW hoK c d q := fun hw ↦ by
-  have := hbf q (hj.bf q (hq.imp_right .inl))
+  have := hbf q (hj.bf q hq)
   rcases dispW_stk hI hw with h | h
   · exact this.1 h
   · exact this.2 h
@@ -195,7 +212,7 @@ theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat �
   have hag : ∀ p, a.Jc p ∨ HeapAt a.H sh.data.dmem p → m1.dmem.get? p = sh.data.dmem.get? p := fun p hp ↦
     hs1 p (by
       rcases hp with (hr | hJ) | hH
-      · exact rs_not_dispW hI hj hbf hr
+      · exact rs_not_dispW hI hj hr
       · exact jh_not_dispW hI hj hbf (.inl hJ)
       · exact jh_not_dispW hI hj hbf (.inr hH))
   have hH : a.H sh.data.dmem = a.H m1.dmem :=
@@ -208,7 +225,7 @@ theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat �
     intro q hq
     have hb : ¬ Bf q := fun hb ↦ (hbf q hb).1 hq
     refine ⟨fun hJ ↦ hb (hj.bf q (.inl hJ)), hI.stkOwn q hq, hk1 q (hI.stkMapped q hq),
-      fun b hb' hin ↦ hb (hj.bf q (.inr (.inl ⟨b, ?_, hin⟩))),
+      fun b hb' hin ↦ hb (hj.bf q (.inr ⟨b, ?_, hin⟩)),
       fun i hi hin ↦ hI.stackX q hq (.inl (.inr (.inr ⟨i, hi, hin⟩)))⟩
     rw [hH]; exact hb'
   have hframe : ∀ {i : Nat}, i < 632 → c.base + 8#64 + BitVec.ofNat 64 i = c.base + BitVec.ofNat 64 (8 + i) :=
@@ -250,24 +267,24 @@ theorem hoCtx_ok {k : Nat} {Out : BitVec 64 → Prop} {PreD : RtState → (Nat �
       · exact .inl h1
       · exact .inr (.inl (isNone_of_kept hk1 h1))
       · exact .inr (.inr h1)
-    fsz8 := (by decide : 8 ≤ 632)
-    frNw := show (c.base + 8#64).toNat + 632 ≤ 2 ^ 64 by omega
+    fsz8 := (by decide : 8 ≤ 16)
+    frNw := show (c.base + 8#64).toNat + 16 ≤ 2 ^ 64 by omega
     f16 := show (c.base + 8#64).toNat % 16 = 8 by omega
     ssF := show a.Ss ≤ (c.base + 8#64).toNat by omega
     frSafe := fun i hi ↦ by
-      have hi : i < 632 := hi
+      have hi : i < 16 := hi
       show Safe σc c.X.T lines m1 a.J a.H (c.base + 8#64 + BitVec.ofNat 64 i)
-      rw [hframe hi]
+      rw [hframe (by omega)]
       exact hsafe _ (hf.frame_stack (show 8 + i < hoK.fsz by rw [hfsz]; omega))
     frRs := fun i hi hr ↦ by
-      have hi : i < 632 := hi
-      have hst : hoK.Stk c (c.base + 8#64 + BitVec.ofNat 64 i) := by
-        rw [hframe hi]
-        exact hf.frame_stack (show 8 + i < hoK.fsz by rw [hfsz]; omega)
-      exact (hbf _ (hj.bf _ (.inr (.inr hr)))).1 hst
+      have hi : i < 16 := hi
+      refine (hj.rsOff _ hr).2 ?_
+      show InRange c.base 24 (c.base + 8#64 + BitVec.ofNat 64 i)
+      rw [hframe (by omega)]
+      exact inRange_add' (by omega)
     stkSafe := fun p hp ↦ hsafe p (hlow p hp)
     stkGot := fun p hp ↦ got_of_stk hI (.inl (hlow p hp))
-    stkRs := fun p hp hr ↦ rs_not_dispW hI hj hbf hr (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inr (.inr h))))
+    stkRs := fun p hp hr ↦ rs_not_dispW hI hj hr (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inr (.inr h))))
     stkCell := fun p hp i hi hin ↦ hj.cells i hi p hin
       (hp.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr (.inr (.inr h))))
     slotStk := fun i hi ↦ by
@@ -436,16 +453,37 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
     obtain ⟨⟨G, σ', acc⟩, hrsp2, hsv2, hfr2, hkeep2, hwr2, hdf2⟩ := hex
     obtain ⟨⟨dd, hdd, hso⟩, hst, hheap, hold, hnl, hmono⟩ := hok.exit_post acc hkeep2
     have hk2 : Kept s1.data.dmem s2.data.dmem := acc.kept
-    -- The frame from the kit's `16` is the loop head's.
+    have hH1 : a.H sh.data.dmem = a.H s1.data.dmem := hj.heapReads _ _ fun p hp ↦ by
+      rw [hd1]
+      refine (hi.keep.same p fun hx ↦ ?_).symm
+      have hnd : ¬ DispW hoK c sh.data p := jh_not_dispW hI hj hK.bf hp
+      rcases hx with hx | hx | hx | hx
+      · exact hnd (.inl hx)
+      · exact (hK.bf p (hj.bf p hp)).1 (hf.frame_stk hx)
+      · exact hnd (.inr (.inr (.inr (.inl hx))))
+      · exact hnd (.inr (.inr (.inr (.inr hx))))
+    -- The frame from the kit's `16` is the loop head's: none of the loop's writes (`Wr`), with the sink's calls.
     have frame2 : ∀ {o : Nat}, 16 ≤ o → o < 640 →
         s2.data.dmem.get? (c.base + BitVec.ofNat 64 o) = st.data.dmem.get? (c.base + BitVec.ofNat 64 o) :=
       fun {o} h16 ho ↦ by
-        have e : c.base + BitVec.ofNat 64 o = x.F + BitVec.ofNat 64 (o - 8) := by
-          show _ = c.base + 8#64 + _
-          rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat]
-          congr 2; omega
-        rw [e, hfr2 (o - 8) (by omega) (show o - 8 < 632 by omega), ← e, ← hd1]
-        rfl
+        have ho' : o < hoK.fsz := by rw [hfsz]; exact ho
+        have hst : hoK.Stk c (c.base + BitVec.ofNat 64 o) := hf.frame_stack ho'
+        have hb : ¬ Bf (c.base + BitVec.ofNat 64 o) := fun hb ↦ (hK.bf _ hb).1 hst
+        have hbo := hf.base_add ho'
+        rw [← hd1]
+        refine hwr2 _ fun hw ↦ ?_
+        rcases hw with h | h | ⟨b, hb', hin⟩ | h | h | ⟨i, hi', h⟩
+        · rcases h with h | h
+          · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hbo] at h
+            omega
+          · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hbo] at h
+            omega
+        · exact hb (hj.bf _ (.inl h))
+        · refine hb (hj.bf _ (.inr ⟨b, ?_, hin⟩))
+          rw [hH1]; exact hb'
+        · exact hI.stkOwn _ hst h
+        · exact not_isNone_of_isSome (hk1 _ (hI.stkMapped _ hst)) h
+        · exact hI.stackX _ hst (.inl (.inr (.inr ⟨i, hi', h⟩)))
     have hsl2 : ∀ s ∈ hoK.hslots, WordAt s2.data.dmem (c.base + BitVec.ofNat 64 s.1) s.2.1
         (s.2.2.eval c sh.data).toNat := fun s hs ↦ (hi.keep.slots s hs).of_agree fun i hi' ↦ by
       have := hsl8 s (hhs s hs)
@@ -470,15 +508,6 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
       show c.base + 8#64 + 8#64 = _
       rw [BitVec.add_assoc]; rfl
     have hkd2 : Kept sh.data.dmem s2.data.dmem := fun q hq ↦ hk2 q (hk1 q hq)
-    have hH1 : a.H sh.data.dmem = a.H s1.data.dmem := hj.heapReads _ _ fun p hp ↦ by
-      rw [hd1]
-      refine (hi.keep.same p fun hx ↦ ?_).symm
-      have hnd : ¬ DispW hoK c sh.data p := jh_not_dispW hI hj hK.bf hp
-      rcases hx with hx | hx | hx | hx
-      · exact hnd (.inl hx)
-      · exact (hK.bf p (hj.bf p (hp.imp_right .inl))).1 (hf.frame_stk hx)
-      · exact hnd (.inr (.inr (.inr (.inl hx))))
-      · exact hnd (.inr (.inr (.inr (.inr hx))))
     -- The loop keeps the shared bytes.
     have hshared : ∀ q, c.X.Fixed sh.data.dmem q → s2.data.dmem.get? q = s1.data.dmem.get? q :=
       fun q hqf ↦ hwr2 q fun hw ↦ by
@@ -488,7 +517,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
         · exact hS0 q (h.elim (fun h ↦ hf.frame_stk (low_frame hf h)) fun h ↦ (hf.out_stack h).1) hq
         · exact hb (hj.bf q (.inl h))
         · obtain ⟨b, hb', hin⟩ := h
-          refine hb (hj.bf q (.inr (.inl ⟨b, ?_, hin⟩)))
+          refine hb (hj.bf q (.inr ⟨b, ?_, hin⟩))
           rw [hH1]; exact hb'
         · exact (hI.own q hq).1 h
         · exact not_isNone_of_isSome (hk1 q (hI.mapped q hq)) h
@@ -538,7 +567,7 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
         · exact .inl ((hscr q).mpr h)
         · exact .inr (.inr (.inl (hj.bf q (.inl h))))
         · obtain ⟨b, hb', hin⟩ := h
-          refine .inr (.inr (.inl (hj.bf q (.inr (.inl ⟨b, ?_, hin⟩)))))
+          refine .inr (.inr (.inl (hj.bf q (.inr ⟨b, ?_, hin⟩))))
           rw [hH1]; exact hb'
         · exact .inr (.inr (.inr (.inl h)))
         · exact .inr (.inr (.inr (.inr (.inl h))))

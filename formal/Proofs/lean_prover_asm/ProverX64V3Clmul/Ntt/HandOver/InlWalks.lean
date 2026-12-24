@@ -20,8 +20,10 @@ loop's head (1362). The loop is `HoSite`'s (`inlSite`): the task R15, the claim'
 environment's words RBX, the task incremented after the sink's call (1411); the chunk `0`'s panic at
 1903; after the last task the clear (1414, `hiClr`, the kit's `clrS`) to the dispatch's end (1417).
 
-The loop's frame region is the kit's frame from its `8` (`632` bytes): the sink's call's return
-address at its `0`.
+The loop's frame region is the kit's frame from its `8`, `16` bytes: the sink's call's return address
+at its `0`, and the word the panic's block reads at RSP (1905, the kit's `16`). The loop (1362 to 1413)
+makes no RSP-relative access; the captures in `transform`'s frame (from the kit's `96`) are the job's
+regions, apart from this region.
 -/
 
 namespace ProverX64V3Clmul.Ntt.HandOver
@@ -43,7 +45,7 @@ def inlSite : HoSite where
   exit := 1414
   panic := 1903
   panicRet := 1907
-  fsz := 632
+  fsz := 16
   cR := .r15
   bR := .r14
   eR := .rbx
