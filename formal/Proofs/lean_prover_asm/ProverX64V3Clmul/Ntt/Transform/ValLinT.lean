@@ -45,6 +45,27 @@ theorem JobSpecInLive.weaken [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → Bi
   rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hrest⟩, hpost⟩
   exact ⟨hpc, hsp, σ', lines', ⟨⟨d, heq ▸ hs, hso⟩, hrest⟩, hpost⟩
 
+/-- **The trampoline's contract with `Same` the job's `base`**, from one whose `Same` also lets bytes `C` change
+(`∃ d', SameOutside d d' C ∧ base d' e`, as `SameAfterCell` for a claim's `SCRATCH` cell): when, on every claim of
+the dispatch from memory with `Inv` and the claim's `Ready`, `base` to the claim's effect absorbs a change on `C`
+(the conversion holds at the actual claims' results, not as a law of `base`). -/
+theorem JobSpecInLive.of_outside [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {job : Job} {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
+    {Ready : Claim → DataMem → Prop} {eff : Claim → DataMem → DataMem}
+    {base : DataMem → DataMem → Prop} {C : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    {Fresh : BitVec 64 → Prop} {Live : LiveBound}
+    (h : JobSpecInLive rt S T tbs off job cell Inv J Ready eff (fun d e ↦ ∃ d', SameOutside d d' C ∧ base d' e) H
+      Fresh Live)
+    (hconv : ∀ c d0, ClaimOf T job.tasks c → Inv d0 → Ready c d0 → ∀ d d', SameOutside d d' C →
+      base d' (eff c d0) → base d (eff c d0)) :
+    JobSpecInLive rt S T tbs off job cell Inv J Ready eff base H Fresh Live := by
+  intro c hc σ lines m hpre
+  have hinv := hpre.1.1.2.2.2.2.2.2.2.1
+  have hrdy := hpre.1.1.2.2.2.2.2.2.2.2.1
+  refine (h c hc σ lines m hpre).mono fun _ hpo ↦ hpo.imp_left ?_
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, ⟨d', hdd, hb⟩, hso⟩, hrest⟩, hpost⟩
+  exact ⟨hpc, hsp, σ', lines', ⟨⟨d, hconv c m.dmem hc hinv hrdy d d' hdd hb, hso⟩, hrest⟩, hpost⟩
+
 section
 variable {j : SinkJob} {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
 
