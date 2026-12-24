@@ -3,7 +3,6 @@ module
 public import ProverX64V3Clmul.Ntt.Deep.Task
 public import ProverX64V3Clmul.Ntt.Transpose.Contract
 public import ProverX64V3Clmul.Runtime.Register
-public import ProverAsm.Statement.RawVec
 
 /-!
 # `DeepPass::in_place`'s closure: its callees' contracts
@@ -16,7 +15,13 @@ the entry's, so a call from the frame (`__tls_get_addr`, `register`, `do_reserve
 below it. `register` keeps `56` bytes of frame inside its caller's budget (`RegisterPre`).
 
 `DeepCallees.of`: the bundle from its providers, `register` by its machine proof (`register_spec`) under
-`__cxa_thread_atexit_impl`'s contract.
+`__cxa_thread_atexit_impl`'s contract. `Budget.deep_budget` states the budgets at an instance.
+
+The thread-local access is the assembly host's interface: the pinned `.s` reaches `SCRATCH` by the unrelaxed
+local-dynamic `leaq …@TLSLD(%rip), %rdi; callq __tls_get_addr@PLT`, which the walk takes as the call leaf
+`__tls_get_addr@PLT` (`Prologue.to_c16`), discharged by `TlsGetAddrSpec.plt` from `PltJmp "__tls_get_addr"` and
+`TlsGetAddrSpec`. This says nothing about the linked ELF, whose linker relaxes the access; that host's thread-local
+accesses are a separate obligation (`TlsAccesses`), not stated here.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Deep

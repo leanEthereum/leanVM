@@ -24,6 +24,7 @@ open ProverX64V3Clmul.Ntt.HandOver (Acc Safe SinkSpecR SinkPost acc_call safe_ca
   sinkSpecR_of_sinkSpec live_not_rtMem)
 open ProverAsm.Witness.X64.Tramp.Run (apart_of_ne)
 open ProverAsm.Commit.X64.RunLayers (add64)
+open LeanVM.Parameters (K)
 
 set_option Elab.async false
 
@@ -66,9 +67,11 @@ theorem dmem_eq_of_same {d d' : DataMem} {env : Env} (h : SameOutside d d' (InLi
     rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
     exact h a fun ⟨_, hq, _⟩ ↦ by cases hq
 
+omit [Host] in
 /-- A deferred task writes no window: its effects' next state is the sink's effect alone. -/
 theorem W_defer (hdef : x.defer = true) (t : Nat) (d : DataMem) : x.W t d = d := by
-  rw [W_def, if_pos hdef]
+  rw [W_def, hdef]
+  rfl
 
 /-- **An edge that writes no memory** keeps the borrowed claim. -/
 theorem Ok.runF_edge (hx : x.Ok) {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat}
@@ -121,7 +124,6 @@ theorem c180_next (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = true) (hdat
     have e70 : gOf σ185 env 70 = x.a8 + 8#64 := by
       show BinOp.apply .add .W64 (g 68) (BitVec.ofNat 64 8) = _
       rw [g68, add64]
-      rfl
     have e44 : gOf σ185 env 44 = s.1.data := by
       show env.load 15 0 8 = _
       rw [hs] at ha8
@@ -221,7 +223,7 @@ theorem c185_c186 (hp : Placed code k) (hx : x.Ok) {t : Nat} {g : Nat → BitVec
 
 /-- **The sink's precondition at a deferred task's call**: as `sinkPre`, the task's rows in worker `0`'s line (RDX).
 -/
-theorem Ok.sinkPreD (hx : x.Ok) (hdef : x.defer = true) {s : Sink × SinkJob} (hs : x.sink = some s) {t : Nat}
+theorem Ok.sinkPreD (hx : x.Ok) (_hdef : x.defer = true) {s : Sink × SinkJob} (hs : x.sink = some s) {t : Nat}
     (hlo : x.c.start ≤ t) (hhi : t < x.c.stop) {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat}
     {f len : Nat} {d : MachineData} (h : x.RunF (x.E t) G σ l f len d) (hcl : x.chunk ≤ 8 * len)
     (hks : KsAt d.dmem l.1 (x.rows (x.E t) t)) (hrsp : rspOf d = rspOf x.m0 - BitVec.ofNat 64 160)
@@ -288,8 +290,8 @@ theorem Ok.sinkPreD (hx : x.Ok) (hdef : x.defer = true) {s : Sink × SinkJob} (h
       acc.rtAt.1, acc.rtAt.2.1, fun p hp ↦ acc.safe_not_own (hx.stack_safe (hstkR p hp)), acc.rtAt.2.2,
       fun l hl i hi hp ↦ (hx.offRt _ (.inr (hstkR _ hp))).2.1 l hl i hi (inRange_one.mpr rfl)⟩,
     hrdi, by rw [hrsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hfirst],
-    by rw [hrcx, hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)], by rw [hrdx]; exact hks,
-    htr2.1 hinv, htr2.2.2.2 _ _ (by rw [hr]; exact hp0), htr2.2.1 _ hd0,
+    by rw [hrcx, hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show x.chunk < 2 ^ 64 from (hx.runF_E h).1.2.2.2.2.2.1.1)], by rw [hrdx]; exact hks,
+    htr2.1 hinv, htr2.2.2.2 _ _ (by show s.2.Pre _ (x.rows (x.E t) t) _; rw [hr]; exact hp0), htr2.2.1 _ hd0,
     by rw [length_rows]; exact htr2.2.2.1 _ _ _ hf0, h.df, by rw [hrsp']; omega,
     fun p hp hj ↦ hx.stackJ p (hstkR p hp) (.inr ⟨hsome, hj⟩),
     fun p hj ↦ ⟨(acc.j_ok (fun q hq ↦ hx.jx_rtMem hq) (hjx p hj)).1, (hx.offRt p (.inl (jx_jb (hjx p hj)))).2.1⟩,
@@ -401,7 +403,7 @@ theorem c186_c192 (hp : Placed code k) (hx : x.Ok) (hdef : x.defer = true) {t : 
     Eventually (step1 Host.exe)
       (fun st' ↦ (∃ g', At2 k x.m0 208 x.Out NoH c192 (x.P22 t) g' st') ∨ AtStop st') st := by
   obtain ⟨⟨hpd, s, hs, g44, g69, g70, G, σ, l, len, hrun, hks, hcl, g52⟩, s', hs', g45, g46⟩ := hA.p
-  obtain rfl : s' = s := Option.some.inj (hs'.symm.trans hs)
+  obtain rfl : s = s' := Option.some.inj (hs.symm.trans hs')
   obtain ⟨hgh, g35, hlo, hhi, g37, g38, g39, g47, -, -, -, -, -, -, -⟩ := hpd
   have htk : t < x.held / 2 ^ x.lt := Nat.lt_of_lt_of_le hhi hx.stop_le
   have hE := hx.runF_E hrun
