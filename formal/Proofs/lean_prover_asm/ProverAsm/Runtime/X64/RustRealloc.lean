@@ -39,7 +39,7 @@ namespace ProverAsm.Runtime.X64.RustRealloc
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Isa.RustcRustRealloc
 open ProverAsm.Runtime.X64.FinishGrow (rsp_sub add_ofNat_sub inRange_nat toNat_off unm_of_kept
-  wfro_of setWidth_replaceLow)
+  wfro_of)
 
 set_option Elab.async false
 

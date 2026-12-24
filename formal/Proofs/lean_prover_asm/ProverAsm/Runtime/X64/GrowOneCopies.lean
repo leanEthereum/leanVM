@@ -298,7 +298,7 @@ theorem lanes_spec [Host] {k : Nat} (hp : Placed ProverX64V3Clmul.Std.RawVecGrow
     GrowOneSpecFor lanesGrowOneSym 200 8 rt S :=
   grow_one_fg hp rfl (lanesWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 200) 16]))
     (lanesWP.trans rfl) hfg hS
-    (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (by decide) (by decide) (by decide) (by decide)
 
 sym_walk f64WE := run Gf264F64GrowOne.code
     (jumpTable Gf264F64GrowOne.code) [] (GrowOne.entry 16).i

@@ -38,7 +38,7 @@ namespace ProverAsm.Runtime.X64.RustAllocZeroed
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Isa.RustcRustAllocZeroed
 open ProverAsm.Runtime.X64.FinishGrow (rsp_sub add_ofNat_sub inRange_nat toNat_off unm_of_kept
-  wfro_of setWidth_replaceLow)
+  wfro_of)
 open ProverAsm.Runtime.X64.RustAlloc (aligned_of_malloc palign word_of_wordAt alignS alignS_spec
   NoH)
 
