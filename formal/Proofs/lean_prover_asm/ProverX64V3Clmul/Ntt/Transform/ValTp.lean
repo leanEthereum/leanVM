@@ -302,7 +302,7 @@ theorem tlmW_disj (g : c.Geometry) (hnw : NoWrap c.out (8 * c.outLen)) {cl cl' :
 /-- A word a tile reads is the message's. -/
 theorem srcIdx_lt (g : c.Geometry) {t i j : Nat} (ht : t < c.tiles) (hi : i < c.chunk)
     (h : c.srcIdx t i = some j) : j < c.msgLen := by
-  obtain ⟨hp, -, -, hc, -, hml⟩ := g
+  obtain ⟨hp, -, -, hc, -, hml, -⟩ := g
   unfold TCapture.srcIdx at h
   simp only at h
   split at h

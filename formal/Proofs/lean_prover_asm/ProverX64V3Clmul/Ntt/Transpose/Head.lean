@@ -69,6 +69,9 @@ variable [Kraken.Labels] {x : Ctx}
 
 theorem Ok.geom (hx : Ok x) : x.c.Geometry := hx.2.2.2.2.2.2.1
 
+/-- The tile is at most `TILE_WORDS = 4096` words (`TCapture.Geometry`). -/
+theorem Ok.chunk_le (hx : Ok x) : x.c.chunk ≤ 4096 := hx.geom.chunk_le
+
 theorem Ok.tiles (hx : Ok x) : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat →
     (reg x.m0 .rdx).toNat ≤ x.c.tiles := hx.2.2.2.2.2.2.2.1
 
