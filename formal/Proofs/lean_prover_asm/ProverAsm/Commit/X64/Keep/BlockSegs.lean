@@ -9,9 +9,9 @@ The model side of the sink call's segments (`SinkCodeSteps.segs`, `Sink.ClosureS
 blocks', each `131` steps of the block's task (`mStepsL_blocks`), and a block's `131` steps are cut where the
 machine's call makes an atomic access (`blockSegs`, `blockSegs_flatten`):
 
-- the claim, ending with `absorb`'s `xchgb` on the block's flag (`cstep_claim`);
-- the start, the first climb and the first arrival, ending with `complete`'s first `lock xadd` (`cstep_start`,
-  `cstep_node`, `cstep_arrive`);
+- the claim, the start, the first climb and the first arrival, ending with `complete`'s first `lock xadd`
+  (`cstep_claim`, `cstep_start`, `cstep_node`, `cstep_arrive`). `absorb`'s `xchgb` on the block's flag ends no
+  segment: no other claim reads or writes that flag, so the swap is an access of the segment's own;
 - `63` rounds, each a climb and an arrival, ending with the next `lock xadd` (`round_absorbStep`);
 - the last climb, ending at the call's return.
 
@@ -28,10 +28,10 @@ open ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Contract.Commit.Me
 
 @[expose] public section
 
-/-- **A block's segments**: its `131` steps `f`, cut after the claim, after the start, first climb and first
-arrival, after each of `63` rounds of a climb and an arrival, and the last climb. -/
+/-- **A block's segments**: its `131` steps `f`, cut after the claim, start, first climb and first arrival,
+after each of `63` rounds of a climb and an arrival, and the last climb. -/
 def blockSegs {α : Type} (f : α → α) : List (List (α → α)) :=
-  [f] :: [f, f, f] :: (List.replicate 63 [f, f] ++ [[f]])
+  [f, f, f, f] :: (List.replicate 63 [f, f] ++ [[f]])
 
 /-- The segments, run one after the other, are the block's `131` steps. -/
 theorem blockSegs_flatten {α : Type} (f : α → α) : (blockSegs f).flatten = List.replicate 131 f := by
@@ -46,8 +46,8 @@ theorem blockSegs_flatten {α : Type} (f : α → α) : (blockSegs f).flatten = 
   simp only [blockSegs, List.flatten_cons, h]
   rfl
 
-/-- `66` segments. -/
-theorem blockSegs_length {α : Type} (f : α → α) : (blockSegs f).length = 66 := by
+/-- `65` segments. -/
+theorem blockSegs_length {α : Type} (f : α → α) : (blockSegs f).length = 65 := by
   simp [blockSegs]
 
 /-- **A claim's steps are its blocks'**, block `i`'s the `131` steps of task `first + i` (`SinkCodeSteps.split`). -/

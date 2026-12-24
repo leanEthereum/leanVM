@@ -385,7 +385,7 @@ tasks each, the caller's facts `X` kept by each window's absorbs (`hX`). -/
 theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {cx : Ctx} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher} {Arena Free : BitVec 64 → Prop}
     {Pre : Nat → List K → DataMem → Prop} {H : DataMem → List (BitVec 64 × Nat)} {lanes : Nat} {pin : JPins}
-    {X : Nat → Builder → (Nat → Bool) → Prop}
+    {X : Nat → Builder → (Nat → Bool) → Prop} {tabs : List (BitVec 64 × List UInt8)}
     (hL : MerkleInst.Layout (frameAt m0 1344) pin.np uptr N cut Arena Free)
     (hF : ∀ q, InBuilder pin.np uptr N cut q → ¬ Free q)
     {fa : BitVec 64} (hfa : NoWrap fa cx.G0 ∧ ∀ i < cx.G0, Arena (fa + BitVec.ofNat 64 i))
@@ -404,7 +404,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       X (2 ^ pin.b - w + 1) (Builder.absorbAll cx.π cx.sh.b cx.rows (bs.map (· / 2 ^ cx.sh.b)) st)
         (fun g ↦ done g || decide (g ∈ bs.map (· / 2 ^ cx.sh.b)))) :
     SinkStep rt Sr σ0 T pool wp cell sc m0 msg
-      (merkleJob (frameAt m0 1344) pin.np pin.up uptr N cut lh [] Arena Free
+      (merkleJob (frameAt m0 1344) pin.np pin.up uptr N cut lh tabs Arena Free
         (merkleEff cx (frameAt m0 1344) pin.np uptr N cut Arena fa) Pre) H
       (JInst σ0 T sc lanes m0 (merkleModelX cx (frameAt m0 1344) pin.np pin.up uptr N cut lh [] Arena Free
         (2 ^ (cx.sh.h - cx.sh.b - pin.b)) (2 ^ pin.b) X) pin) := by

@@ -147,6 +147,35 @@ theorem roKept_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro, -, -⟩ := id h
   exact fun r hr i hi => rodata_same h hS hf (.inr (.inl hr)) hi ((hro r (roK_ro hr)).1 i hi)
 
+omit [Host] in
+/-- **The sink's environment**: the word at `296(%rsp)`, which holds the builder's address `1344(%rsp)` from
+`standard` on (`builderW`). -/
+def envTab (m0 : MachineData) : BitVec 64 × List UInt8 :=
+  (frameAt m0 296, (List.range 8).map (byteOf (frameAt m0 1344)))
+
+omit [Host] in
+theorem envTab_length (m0 : MachineData) : (envTab m0).2.length = 8 := by simp [envTab]
+
+/-- **The sink's environment at a cut** whose words hold the builder's address at `296` (`builderW`). -/
+theorem envTab_cut (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8))
+    (hw : builderW ∈ A.words) : BytesAt st.data.dmem (envTab m0).1 (envTab m0).2 := by
+  intro i hi
+  have hi8 : i < 8 := by rwa [envTab_length] at hi
+  have hk := hA.m.known builderW hw i hi8
+  have hb := base0 hA hrs st.data
+  simp only [builderW, Sym.eval] at hk
+  rw [hb] at hk
+  have e1 : Fragment.fragBase m0 + BitVec.ofNat 64 (304 + i) = frameAt m0 296 + BitVec.ofNat 64 i := by
+    rw [Fragment.fragBase_add m0 (by omega), show 304 + i - 8 = 296 + i by omega, BitVec.ofNat_add,
+      ← BitVec.add_assoc]
+    rfl
+  have e2 : Fragment.fragBase m0 + BitVec.ofInt 64 (1352 : Int) = frameAt m0 1344 := by
+    rw [show BitVec.ofInt 64 (1352 : Int) = BitVec.ofNat 64 1352 from rfl, Fragment.fragBase_add m0 (by omega)]
+    rfl
+  rw [e1, e2] at hk
+  simp only [envTab, List.getElem_map, List.getElem_range]
+  exact hk
+
 /-- **A callee finds its tables** at a call from the fragment entered at the frame's base with `Sr + 8 ≤ S`
 bytes: tables of `commitTables`, with the bytes they had at the start. -/
 theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)

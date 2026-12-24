@@ -59,12 +59,11 @@ theorem to_xaddR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hHMi : HashManyR c (gi 21).toNat (gi 22).toNat (gi 20).toNat tr := by
     rw [hKi.1, hKi.2.1, hKi.2.2.2]; exact hHM
   refine (complete_stepR hlift hk hp i h5 gi hHMi sti { hA with p := hf }).monoR fun s h => ?_
-  rcases h with (⟨hi5, h⟩ | h) | ⟨j', g', h, hlt, hK4, h6⟩
+  rcases h with ⟨hi5, h⟩ | ⟨j', g', h, hlt, hK4, h6⟩
   · refine .inl (.inl ⟨?_, h⟩)
     rcases Nat.lt_or_ge j 5 with hj' | hj'
     · exact absurd (hj4 (by omega)) (by omega)
     · omega
-  · exact .inl (.inr (.inl h))
   · have hK : Keep g g' := by
       rcases Nat.lt_or_ge i 5 with hi | hi
       · exact keep_trans hKi (hK4 (by omega)).2

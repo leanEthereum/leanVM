@@ -57,23 +57,26 @@ accesses, `OnceLock::initialize` within its confined contract. -/
 theorem to_xchgIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
     (hWr : ∀ q, absorbWr σ0 S m0 st np first xs q → Wr q) (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sc : Nat}
-    (honce : OnceInit.OnceInitSpecIn rt Sc) (hSr : OnceInit.initStack Sc + fsz ≤ S) :
+    (honce : OnceInit.OnceInitSpecIn rt Sc) (hSr : OnceInit.initStack Sc + fsz ≤ S)
+    (hfit : ∃ kb, MerkleFits (reg m0 .rdi) kb first xs.length m0.dmem) :
     Eventually (SegStepIn Host.exe rt Rd Wr) (fun s => AtStop s ∨ ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
       (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s)
       ⟨m0, Host.addrOf k⟩ :=
-  to_xchgR (lift_segIn hRd hWr) hp h hS (onceR_segIn hRd hWr honce) hSr
+  to_xchgR (lift_segIn hRd hWr) hp h hS (onceR_segIn hRd hWr honce) hSr hfit
 
-/-- **After the swap, confined**: `cXs_step`, each step within `Rd` and `Wr`, which hold `absorb`'s accesses. -/
+/-- **After the swap, confined**: `cXs_step`, the block's flag clear at the entry, each step within `Rd` and `Wr`,
+which hold `absorb`'s accesses. -/
 theorem cXs_stepIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
     (hWr : ∀ q, absorbWr σ0 S m0 st np first xs q → Wr q) (hp : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {g : Nat → BitVec 64}
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
-      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (SegStepIn Host.exe rt Rd Wr) (fun s => AtStop s ∨
+      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
+    (hnd : done (first >>> (g 25).toNat) = false) :
+    Eventually (SegStepIn Host.exe rt Rd Wr) (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
         (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
-  cXs_stepR (lift_segIn hRd hWr) hp h hS hA
+  cXs_stepR (lift_segIn hRd hWr) hp h hS hA hnd
 
 /-- **From the claimed block to `complete`, confined**: `cS_into`, each step within `Rd` and `Wr`, which hold
 `absorb`'s accesses, `LeafHasher::hash` and `hash_many_from_state_uninit` within their confined contracts,
@@ -88,7 +91,8 @@ theorem cS_intoIn (hRd : ∀ q, absorbRd σ0 S m0 st np first xs q → Rd q)
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
     Eventually (SegStepIn Host.exe rt Rd Wr) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
+        (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 :=
   cS_intoR (lift_segIn hRd hWr) hp h hC hS (leafR_segIn hRd hWr hleaf) hSl (hhm.toAbsorbR hRd hWr) hSh
     (memcpyR_segIn hRd hWr) hSm hSc hA

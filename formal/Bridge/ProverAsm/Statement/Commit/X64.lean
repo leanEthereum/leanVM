@@ -895,8 +895,11 @@ call for block `i` from `m0` with the runtime at `σ` is cut into segments (`seg
   and the runtime in some state with the job's heap live that owns none of the call's stack, its rows
   or the job's bytes that it did not own before and could hand out only `Fresh` memory (`RtFresh`),
   every block the heap gained off the call's stack and rows;
-- `wrIn`: the call writes only the job's bytes, its stack and return slot (`scratchRet`), and the runtime's or
-  unmapped memory. The confined walks' write sets grant the call's frame region, return slot included, though
+- `wrIn`: the call writes only the job's bytes, its stack and return slot (`scratchRet`), and bytes of the
+  job's `Fresh` that are not in a block of its heap in the model's state (`HeapAt`): the memory the runtime gives
+  to the call. Three facts make this runtime part safe: `Fresh` holds no byte of `J`; `Fresh` is apart from the
+  blocks that are live at the dispatch, so no other caller has them; and the condition excludes the live heap
+  of the job, whose bytes `JobByte` holds. The confined walks' write sets grant the call's frame region, return slot included, though
   no walk stores there; absorb's edges write within `limF`. A walk whose write set is each edge's
   `writesWithin` limit, not its regions' writability, would narrow this to `scratch`;
 - `excl`, `keep`: no data race on the job's bytes: two calls of concurrent claims at boundaries of one
@@ -940,7 +943,7 @@ structure SinkCodeSteps [Kraken.Labels] (exe : Executable) (rt : Runtime) (S : N
         (b + 1 < (segs c i).length ∧ AtomicAt exe (L st₁.data.dmem) st₁ ∧ step1 exe st₁ (At c i σ m0 (b + 1) · s')) ∨
         At c i σ m0 (b + 1) st₁ s') st
   wrIn : ∀ c i σ m0 b s q, Wr c i σ m0 b s q →
-    JobByte J H s.1 q ∨ scratchRet m0 S q ∨ σ.own q ∨ (m0.dmem.get? q).isNone
+    JobByte J H s.1 q ∨ scratchRet m0 S q ∨ (j.Fresh q ∧ ¬ HeapAt H s.1 q)
   excl : ∀ c c' i i' σ σ' m0 m0' b b' st st' s q, Concurrent c c' →
     At c i σ m0 b st s → At c' i' σ' m0' b' st' s → Wr c i σ m0 b s q → JobByte J H s.1 q →
     ¬ InWords O q → ¬ Rd c' i' σ' m0' b' s q ∧ ¬ Wr c' i' σ' m0' b' s q

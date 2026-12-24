@@ -153,7 +153,8 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop}
     Eventually tr (fun s => AtStop s ∨ (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (kc + 1)) g' s) ∨
       IntoComplete Sc lanes (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
+        (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
@@ -236,12 +237,14 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop}
     have hW : ∀ a, BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a → Xn m0 st np up ups a :=
       fun a hw => builderWrites_xn h (by rw [hst]; exact hFN) (by rw [hst]; exact hFc) hw
     rw [← hst] at hgrow
-    refine .done _ (.inr (.inr ⟨hpc.1, _, _, _, _, _, _, _, _, hPc, fun s2 hpc2 hsp2 hq => ⟨_,
+    have hKw := backW_of_call hA hm hreg eCM_ok
+      (fun _ _ h => covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) eCM_cov h) hpc.2
+    refine .done _ (.inr (.inr ⟨hpc.1, ⟨_, _, _, _, _, _, _, _, hPc, fun s2 hpc2 hsp2 hq => ⟨_,
       At2.call_result hA hm (B := cC) rfl (σ := []) (res := []) (resM := []) (p := 3) (lim := limF) (clim := [])
       (cp := []) (H' := fun _ _ => False)
       (P' := PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)
       (Rc := fun a => scratch s1.data Sc a ∨ BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a)
-      eCM_ok (hpc2.trans hpc.2) hsp2 hq ?_⟩⟩))
+      eCM_ok (hpc2.trans hpc.2) hsp2 hq ?_⟩⟩, hKw⟩))
     rintro st2 ⟨hB2, hdf2, hfr, hsv⟩
     rw [hrdi, ← hst] at hB2 hfr
     refine ⟨⟨hfr.mono fun a ha => .inr (.inl ha), fun a ha => ha.elim
@@ -294,7 +297,8 @@ theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (kc + 1)) g' s) ∨
       IntoComplete Sc lanes (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s)
+        (BackW k m0 σ0 S (Xa m0 st np up ups fp)) s)
       s0 :=
   cM_nextR lift_step1 hp h hC hS hSc hA
 
