@@ -15,10 +15,10 @@ only. `pre_nonempty` shows that every clause of `VecVecDropSpec`'s precondition 
 `1`) owns the buffer `inW`. The drop frees `inW`, then `outW`, the blocks `blW`, and reads the inner
 `Vec`'s header in `outW`.
 
-The machine is the runtime witness's (`LibcWitness`: its host's labels, its memory `d0` with the
-GOT), with the value and the two blocks written at `0x50000000` and 64 bytes of stack below RSP. The
-runtime is one whose invariant always holds (`rtW`) and which owns nothing (`σW`): `GluePre` takes
-the runtime as a parameter, and the clauses checked here are the drop's own.
+The machine is the runtime witness's (`LibcWitness`: its host's labels, its memory `m0.dmem` with
+the GOT), with the value and the two blocks written at `0x50000000` and 64 bytes of stack below
+RSP. The runtime is one whose invariant always holds (`rtW`) and which owns nothing (`σW`):
+`GluePre` takes the runtime as a parameter, and the clauses checked here are the drop's own.
 -/
 
 namespace ProverX64V3Clmul.DropGlue.VecVec.Witness
@@ -48,7 +48,7 @@ def words : List Nat := [1, 0x50000020, 1, 0, 1, 0x50000040, 1, 0, 0]
 def objByte (i : Nat) : UInt8 := UInt8.ofNat (words.getD (i / 8) 0 / 256 ^ (i % 8))
 
 /-- The memory: the runtime witness's, with the stack and the value and its blocks. -/
-def dW : DataMem := writeBytes (writeBytes d0 stkW (fun _ ↦ 0) 72) objW objByte 72
+def dW : DataMem := writeBytes (writeBytes m0.dmem stkW (fun _ ↦ 0) 72) objW objByte 72
 
 /-- The blocks the drop frees, in order. -/
 def blW : List (BitVec 64 × Nat) := [(inW, 8), (outW, 24)]
@@ -72,7 +72,7 @@ theorem rsp_mW : rspOf mW = 0x40000000#64 := rfl
 
 theorem dW_get (p : BitVec 64) : dW.get? p =
     if (p - objW).toNat < 72 then some (objByte (p - objW).toNat)
-    else if (p - stkW).toNat < 72 then some 0 else d0.get? p := by
+    else if (p - stkW).toNat < 72 then some 0 else m0.dmem.get? p := by
   unfold dW
   rw [get?_writeBytes _ _ _ _ _ (by decide), get?_writeBytes _ _ _ _ _ (by decide)]
 
@@ -83,8 +83,8 @@ theorem dW_stk {p : BitVec 64} (h1 : ¬ (p - objW).toNat < 72) (h2 : (p - stkW).
     dW.get? p = some 0 := by
   rw [dW_get, ite_eq_right h1, ite_eq_left h2]
 
-theorem dW_d0 {p : BitVec 64} (h1 : ¬ (p - objW).toNat < 72) (h2 : ¬ (p - stkW).toNat < 72) :
-    dW.get? p = d0.get? p := by
+theorem dW_m0 {p : BitVec 64} (h1 : ¬ (p - objW).toNat < 72) (h2 : ¬ (p - stkW).toNat < 72) :
+    dW.get? p = m0.dmem.get? p := by
   rw [dW_get, ite_eq_right h1, ite_eq_right h2]
 
 /-- The bytes from `objW` are data memory. -/
@@ -147,12 +147,13 @@ theorem got_toNat {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
 
 /-- The GOT slots hold the runtime's functions in `dW`, apart from the blocks. -/
 theorem gotSlotsW : GotSlots σW dW := by
-  obtain ⟨⟨hw, -, hpw⟩, -⟩ := gotSlots0
+  obtain ⟨⟨hw, -, hpw⟩, -⟩ :=
+    gotSlotsOf rsvByte heapByte (σ := ⟨fun _ ↦ False, []⟩) (fun _ h ↦ h.elim) (fun _ h ↦ nomatch h)
   refine ⟨fun l hl ↦ ⟨(hw l hl).1.of_agree fun i hi ↦ ?_, (hw l hl).2.1, fun _ _ h ↦ h⟩,
     fun b hb l hl i hi h ↦ ?_, hpw⟩
   · obtain ⟨e, hlt⟩ := got_toNat hl hi
     generalize gotAddr l + BitVec.ofNat 64 i = p at e ⊢
-    exact dW_d0 (by bv_omega) (by bv_omega)
+    exact dW_m0 (by bv_omega) (by bv_omega)
   · obtain ⟨e, hlt⟩ := got_toNat hl hi
     unfold InRange at h
     generalize gotAddr l + BitVec.ofNat 64 i = p at e h
