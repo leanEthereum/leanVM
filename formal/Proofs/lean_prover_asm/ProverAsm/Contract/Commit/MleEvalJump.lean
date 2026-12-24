@@ -105,7 +105,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     fun hs _ ⟨r, hr, h⟩ ↦ ⟨r, hs.subset hr, h⟩
   refine ⟨by rw [hdf]; exact hdf0, by rw [hrsp]; exact hal, ?_, ?_, ?_, by rw [hrdx]; exact hlen, ?_,
     by rw [hr8]; exact hpl, hle, by rw [hrdi]; exact fun i hi ↦ hk _ (hmap i hi), ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    fun r hr ↦ by rw [hOS]; exact hss r hr, fun i hi ↦ hk _ (htm i hi), ?_, ?_⟩
+    fun p hp ↦ by rw [hSR]; exact hss p hp, fun i hi ↦ hk _ (htm i hi), ?_, ?_⟩
   · -- `RtPre`
     refine ⟨?_, rt.inv_frame σ _ _ hinv fun p ho ↦ ag p fun hs ↦ hno p hs ho,
       ⟨hla.1, hla.2.1, fun b hb ↦ ⟨fun i hi ↦ hk _ ((hla.2.2 b hb).1 i hi), (hla.2.2 b hb).2⟩⟩,
@@ -119,8 +119,7 @@ theorem mleEvalPre_of_par {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
     refine PoolReady.of_agree hpr hk (fun q hq _ ↦ ag q ?_) (fun _ hb ↦ hb) (fun _ hb ↦ hb) fun q hq ↦ .inl hq
     rcases hq with hq | ⟨i, hi, hq⟩
     · exact (hsa.2.2.2 q hq).1
-    · exact Fragment.not_scratchRet_of_offStack hstk
-        (hss _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩)) hq
+    · exact hss q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
   · -- The table.
     rw [hrsi]
     refine ⟨hks.1, fun i hi ↦

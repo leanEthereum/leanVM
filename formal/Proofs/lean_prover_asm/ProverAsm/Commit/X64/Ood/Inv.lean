@@ -249,7 +249,7 @@ theorem callee_rtPreL (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge 
   · have hs := Fragment.callee_scratchRet hstk hSr hd ha
     rcases hrt.2.2.2.1 a ho with (h1 | h1) | h1
     · exact hRt.2.2.2.1 a hs h1
-    · exact hF.stackScratch hstk hs (blocks_regions h1)
+    · exact hF.stackScratch hs (blocks_regions h1)
     · have := hmap a ha
       unfold Unm at h1
       rw [Option.isNone_iff_eq_none.mp h1] at this

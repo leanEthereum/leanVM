@@ -396,6 +396,45 @@ theorem same_of_free (hL : Layout p base uptr N cut Arena Free) (hAF : ∀ q, Ar
   rw [e2]
   exact (hs _ (hAF _ ((hfl ho).2 i hi))).symm
 
+/-! ## The job's bytes and heap -/
+
+/-- **The Merkle sink's job bytes** (`SinkSpec`'s `J`): the header words the claims write and the nodes and
+counters. -/
+abbrev merkleBytes (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (q : BitVec 64) : Prop :=
+  HdrW p q ∨ InBuilder base uptr N cut q
+
+/-- **The Merkle sink's heap** at the builder `p`: the flags' block once allocated. -/
+def merkleHeap (p : BitVec 64) (d : DataMem) : List (BitVec 64 × Nat) :=
+  if wordOf d (p + BitVec.ofNat 64 mbOnce) 4 = 0 then [(flagsPtr p d, flagsLen p d)] else []
+
+/-- The flags' block is in the heap once allocated. -/
+theorem mem_merkleHeap {d : DataMem} (h : OnceDone p d) : (flagsPtr p d, flagsLen p d) ∈ merkleHeap p d := by
+  unfold merkleHeap OnceDone at *
+  rw [ite_eq_left h]
+  exact List.mem_singleton_self _
+
+/-- **The heap reads only the header words** (`HeapReads`), for job's bytes `J` holding them. -/
+theorem merkleHeap_reads {J : BitVec 64 → Prop} (hJ : ∀ q, HdrW p q → J q) : HeapReads J (merkleHeap p) := by
+  intro d d' h
+  have hw : ∀ o n, (∀ i < n, HdrW p (p + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) →
+      wordOf d (p + BitVec.ofNat 64 o) n = wordOf d' (p + BitVec.ofNat 64 o) n :=
+    fun o n hH ↦ wordOf_congr fun i hi ↦ h _ (.inl (hJ _ (hH i hi)))
+  have e1 := hw mbOnce 4 fun i hi ↦ .inr (inRange_once_F (inRange_add hi))
+  have e2 := hw mbFlagsPtr 8 fun i hi ↦ .inl (inRange_add hi)
+  have e3 := hw mbFlagsLen 8 fun i hi ↦ .inr (inRange_add (by omega))
+  simp only [merkleHeap, flagsPtr, flagsLen, e1, e2, e3]
+
+/-- **The heap ignores bytes off the header words** (`HeapIgnores`). -/
+theorem merkleHeap_ignores {R : BitVec 64 → Prop} (hR : ∀ q, HdrW p q → ¬ R q) : HeapIgnores (merkleHeap p) R := by
+  intro d d' h
+  have hw : ∀ o n, (∀ i < n, HdrW p (p + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) →
+      wordOf d' (p + BitVec.ofNat 64 o) n = wordOf d (p + BitVec.ofNat 64 o) n :=
+    fun o n hH ↦ wordOf_congr fun i hi ↦ h _ (hR _ (hH i hi))
+  have e1 := hw mbOnce 4 fun i hi ↦ .inr (inRange_once_F (inRange_add hi))
+  have e2 := hw mbFlagsPtr 8 fun i hi ↦ .inl (inRange_add hi)
+  have e3 := hw mbFlagsLen 8 fun i hi ↦ .inr (inRange_add (by omega))
+  simp only [merkleHeap, flagsPtr, flagsLen, e1, e2, e3]
+
 /-! ## The sink's calls are admissible -/
 
 /-- **Decision 8's frame of the invariant**: `InvFrameB` of lane A's `a-drainB` (a176ca3f5a, which

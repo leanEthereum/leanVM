@@ -829,12 +829,20 @@ theorem writesB : proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1
   rw [ht, buildReads, exec_sB, blocks_sB, vt_B]
   decide
 
+theorem stackB : StackOk sB 8 := by
+  refine ⟨by decide, by decide, ?_⟩
+  show Mapped dmB (rsp - 8#64) (8 + 8)
+  refine mapped_append (mapped_of h_st 8 (by decide)) ?_
+  rw [show rsp - 8#64 + BitVec.ofNat 64 8 = rsp by decide]
+  exact mapped_of h_fr1 8 (by rw [length_ws]; decide)
+
 theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
     (proveBuildLoc.frame sB ++ argsB.taken ++ [(0x37000 + 0x2000, 1)] ++
       buildReads proveBuildLoc sB ++ vtableRegions buildVtables) sB := by
   refine ⟨by decide, noWrap_of (by decide), frameMapped, fun i hi ↦ ?_, ?_,
     gotApart_at gotAddr_B (by rw [rsp8]; decide) (by decide) (Or.inl (by rw [rsp8]; decide)),
-    by unfold OffStack NoWrap Apart; decide, fun b hb ↦ ?_⟩
+    fun p hs hin ↦ ProverAsm.Runtime.Fragment.not_scratchRet_of_offStacks stackB
+      (by unfold OffStack NoWrap Apart; decide) p hin hs, fun b hb ↦ ?_⟩
   · have hq : (off (rspOf sB - BitVec.ofNat 64 8) i).toNat = 0xFFFF8 + i := toNat_off rsp8 i (by omega)
     exact ⟨fun h ↦ h, notScB (by omega)⟩
   · rw [writesB]
@@ -847,13 +855,6 @@ theorem frameB : FragmentFrame σB 0x4000 0x5000 0x6000 1 scr 8 2888
     unfold Apart
     rw [rsp8]
     rcases hb with rfl | rfl | rfl <;> decide
-
-theorem stackB : StackOk sB 8 := by
-  refine ⟨by decide, by decide, ?_⟩
-  show Mapped dmB (rsp - 8#64) (8 + 8)
-  refine mapped_append (mapped_of h_st 8 (by decide)) ?_
-  rw [show rsp - 8#64 + BitVec.ofNat 64 8 = rsp by decide]
-  exact mapped_of h_fr1 8 (by rw [length_ws]; decide)
 
 theorem liveInB : proveBuildLoc.liveIn sB := by
   show wordOf dmB (off rsp 112) 8 = wordOf dmB (off pg 16) 8

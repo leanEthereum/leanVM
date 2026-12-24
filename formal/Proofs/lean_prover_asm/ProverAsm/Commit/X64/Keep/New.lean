@@ -126,13 +126,13 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hregs := hm.regs
   -- the round constants, as at the start and off the callee's stack
   have hrcR := roK_rs (m0 := m0) (msg := msg) (r := (ProverAsm.Statement.TranscriptTier.rcAddr,
-    ProverAsm.Statement.TranscriptTier.rcSize)) (List.mem_append_right _ (List.mem_singleton_self _))
-  have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ hrcR
+    ProverAsm.Statement.TranscriptTier.rcSize)) (List.mem_append_right _ List.mem_cons_self)
+  have hrcReg := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.1 _ (rsK0_mem hrcR)
   have hrcl : ProverAsm.Statement.Keccak.rcBytes.length = 192 := by
     rfl
   have hrc1 : BytesAt st1.data.dmem ProverAsm.Statement.TranscriptTier.rcAddr
       ProverAsm.Statement.Keccak.rcBytes := fun i hi => by
-    rw [hsame _ fun hl => slotW_not h hS8 (.inr (List.mem_append_right _ (List.mem_singleton_self _)))
+    rw [hsame _ fun hl => slotW_not h hS8 (.inr (.inl (List.mem_append_right _ List.mem_cons_self)))
       (Runtime.inRange_add (n := 192) (by omega))
       (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) hl)]
     exact h.2.2.2.2.2.2.2.2.2.1 i hi
@@ -158,7 +158,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
         (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.Keccak.rcBytes.length)]
       rw [hrcl]
       refine regions_slot h hSr (fun _ h => .inl h) hrsp (List.mem_map.mpr ⟨(1344, 328), by decide, rfl⟩)
-        (by decide) (by decide) (List.singleton_sublist.mpr (List.mem_append_right _ (List.mem_singleton_self _)))
+        (by decide) (by decide) (List.singleton_sublist.mpr (List.mem_append_right _ List.mem_cons_self))
         (fun r hr => ?_) fun r hr => by rw [List.mem_singleton.mp hr]; exact Nat.succ_pos _
       rw [List.mem_singleton.mp hr]
       exact fun i hi => by rw [h.2.2.2.2.2.2.2.2.2.1 i (by rw [hrcl]; exact hi)]; rfl

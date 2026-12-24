@@ -96,6 +96,57 @@ theorem aligned_apply {n f : BitVec 64} {k : Nat} (hn : n.toNat = 2 ^ k)
   rw [Nat.and_comm, Nat.and_two_pow_sub_one_eq_mod] at h
   rw [hn]; exact h
 
+/-! ## The checks pass on a block that fits -/
+
+/-- The set bits below `n` of `2^k`: one once `n` passes `k`. -/
+theorem cpopNatRec_twoPow {w k : Nat} (hk : k < w) :
+    ∀ n, (BitVec.twoPow w k).cpopNatRec n 0 = if k < n then 1 else 0
+  | 0 => by simp [BitVec.cpopNatRec]
+  | n + 1 => by
+    rw [cpopNatRec_succ0, cpopNatRec_twoPow hk n, BitVec.getLsbD_twoPow]
+    by_cases h : k = n
+    · subst h; simp [hk]
+    · by_cases h' : k < n
+      · simp [h, h', show k < n + 1 by omega]
+      · simp [h, h', show ¬ k < n + 1 by omega]
+
+/-- `popcnt (2^k) == 1`. -/
+theorem popcnt_pow {x : BitVec 64} {k : Nat} (hx : x.toNat = 2 ^ k) :
+    CmpOp.apply .eq .W32 (UnOp.apply .popcnt .W64 x) (BitVec.ofNat 64 1) = true := by
+  have hk : k < 64 := (Nat.pow_lt_pow_iff_right (by decide)).mp (hx ▸ x.isLt)
+  have e : x = BitVec.twoPow 64 k := BitVec.eq_of_toNat_eq (by
+    rw [hx, BitVec.toNat_twoPow, Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hk)])
+  have hc : x.cpop.toNat = 1 := by
+    rw [BitVec.toNat_cpop, e, cpopNatRec_twoPow hk, ite_eq_left hk]
+  simp only [CmpOp.apply, UnOp.apply, low_W64, ext_W64, beq_iff_eq]
+  apply BitVec.eq_of_toNat_eq
+  simp only [low, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
+  have hle := BitVec.toNat_cpop_le x
+  omega
+
+/-- `(n - 1) & f == 0` for `f` a multiple of `n = 2^k`. -/
+theorem aligned_of {n f : BitVec 64} {k : Nat} (hn : n.toNat = 2 ^ k) (hf : f.toNat % n.toNat = 0) :
+    CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .add .W64 n
+      (BitVec.ofNat 64 18446744073709551615)) f) (BitVec.ofNat 64 0) = true := by
+  have hk : 0 < 2 ^ k := Nat.two_pow_pos k
+  have hlt : 2 ^ k < 2 ^ 64 := by rw [← hn]; exact n.isLt
+  have hm : (n + BitVec.ofNat 64 18446744073709551615).toNat = 2 ^ k - 1 := by
+    rw [BitVec.toNat_add, hn, BitVec.toNat_ofNat]; omega
+  rw [eq_apply, decide_eq_true_iff]
+  simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and, hm, BitVec.toNat_ofNat, Nat.zero_mod]
+  rw [Nat.and_comm, Nat.and_two_pow_sub_one_eq_mod, ← hn]
+  exact hf
+
+/-- `a ≤ N`, unsigned, passes the check `a < N` or `a == N`. -/
+theorem le_of {a b : BitVec 64} (h : a.toNat ≤ b.toNat) :
+    (!CmpOp.apply .ult .W64 a b && !CmpOp.apply .eq .W64 a b) = false := by
+  rcases Nat.lt_or_eq_of_le h with h | h
+  · have : CmpOp.apply .ult .W64 a b = true := by
+      simp only [CmpOp.apply, low_W64]; exact BitVec.ult_iff_lt.mpr (BitVec.lt_def.mpr h)
+    simp [this]
+  · have : CmpOp.apply .eq .W64 a b = true := by rw [eq_apply, decide_eq_true_iff]; exact h
+    simp [this]
+
 /-- `a ≤ N`, unsigned (`a < N` or `a == N`). -/
 theorem le_apply {a b : BitVec 64}
     (h : (!CmpOp.apply .ult .W64 a b && !CmpOp.apply .eq .W64 a b) = false) : a.toNat ≤ b.toNat := by

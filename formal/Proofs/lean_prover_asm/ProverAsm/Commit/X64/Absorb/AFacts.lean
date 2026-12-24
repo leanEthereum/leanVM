@@ -57,16 +57,17 @@ theorem FlagsAt.weak {d : DataMem} {st : Builder} {fp : Option (BitVec 64 × Nat
   | none, h => exact h.1
   | some _, ⟨b, h1, h2, h3, h4, _⟩ => exact ⟨b, h1, h2, h3, h4⟩
 
-/-- **`AbsorbPre` but the counters' `Stage`** (`FlagsAtW` for `FlagsAt`): what `absorb`'s run to its call of
-`complete` needs, which holds also while other claims are mid-block. -/
+/-- **`AbsorbPre` but the counters' `Stage`** (`FlagsAtW` for `FlagsAt`), and of its buffers' liveness only the
+bound it gives the nodes' buffer (`NodesBound`): what `absorb`'s run to its call of `complete` needs, which holds
+also while other claims are mid-block, from memory that represents the model (no claim of the job's heap keeps the
+builder's buffers live). -/
 def AbsorbPreW [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
   let rs := (reg m .rdx, 8 * xs.length) :: builderRegions (reg m .rdi) np up ups fp st
   RtPre rt S σ m ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
     BuilderAt m.dmem (reg m .rdi) lanes st np up ups fp ∧ Mapped m.dmem (reg m .rdi) builderBytes ∧
-    FlagsAtW m.dmem st fp done ∧ LeafOk st.leaves ∧
-    (∀ r ∈ (builderRegions (reg m .rdi) np up ups fp st).tail, 0 < r.2 → r ∈ σ.live) ∧
+    FlagsAtW m.dmem st fp done ∧ LeafOk st.leaves ∧ NodesBound st ∧
     (reg m .rsi).toNat = first ∧ first ≤ st.numLeaves ∧ (reg m .rcx).toNat = xs.length ∧
     KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
@@ -76,8 +77,15 @@ def AbsorbPreW [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st
 theorem AbsorbPre.weak [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ : RtState} {st : Builder}
     {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
     {first : Nat} {xs : List K} {m : MachineData} (h : AbsorbPre rt S lanes σ st np up ups fp done first xs m) :
-    AbsorbPreW rt S lanes σ st np up ups fp done first xs m :=
-  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, FlagsAt.weak h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
+    AbsorbPreW rt S lanes σ st np up ups fp done first xs m := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, hlive, h9, h10, h11, h12, h13, h14, h15, h16, -⟩ := h
+  refine ⟨h1, h2, h3, h4, h5, FlagsAt.weak h6, h7, ?_, h9, h10, h11, h12, h13, h14, h15, h16⟩
+  -- the nodes' buffer is a live heap block, below `2^63` bytes (`LiveMapped`)
+  unfold NodesBound
+  rcases Nat.eq_zero_or_pos (32 * ((2 * st.numLeaves) >>> st.cut - 1)) with h0 | hpos
+  · rw [h0]; decide
+  · exact (h1.2.2.1.2.2 _ (hlive (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)) (by simp [builderRegions])
+      hpos)).2.2.2.1
 
 /-- The builder's buffers (its regions but itself), which `absorb`'s callees write. -/
 abbrev Xa (m : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
@@ -104,9 +112,6 @@ theorem apre_flags (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
     FlagsAtW m0.dmem st fp done := h.2.2.2.2.2.1
 theorem apre_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : LeafOk st.leaves :=
   h.2.2.2.2.2.2.1
-theorem apre_live (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
-    ∀ r ∈ (builderRegions (reg m0 .rdi) np up ups fp st).tail, 0 < r.2 → r ∈ σ0.live :=
-  h.2.2.2.2.2.2.2.1
 theorem apre_first (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     (reg m0 .rsi).toNat = first := h.2.2.2.2.2.2.2.2.1
 theorem apre_firstN (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
@@ -133,13 +138,88 @@ theorem apre_regions (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
     List.sublist_append_left _ _
   exact ⟨fun r hr => h1 r (hs.subset hr), h2.sublist hs⟩
 
-/-- The nodes' buffer is a live heap block, below `2^63` bytes (`LiveMapped`). -/
-theorem apre_nodes (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : NodesBound st := by
-  unfold NodesBound
-  rcases Nat.eq_zero_or_pos (32 * ((2 * st.numLeaves) >>> st.cut - 1)) with h0 | hpos
-  · rw [h0]; decide
-  · exact ((apre_rt h).2.2.1.2.2 _ (apre_live h (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1))
-      (by simp [builderRegions]) hpos)).2.2.2.1
+theorem apre_nodes (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) : NodesBound st :=
+  h.2.2.2.2.2.2.2.1
+
+/-- **A block that fits, on the builder `absorb` is handed** (`MerkleFits` read through `BuilderAt`): `2^k` whole
+rows, aligned, inside the tree, of the flags' blocks' size, whole leaf groups of a cut tree. -/
+theorem fits_facts (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {k : Nat}
+    (hfit : MerkleFits (reg m0 .rdi) k first xs.length m0.dmem) :
+    8 * xs.length = 2 ^ k * st.leaves.rowBytes ∧ 2 ^ k ∣ first ∧ first + 2 ^ k ≤ st.numLeaves ∧
+      (∀ f n, fp = some (f, n) → n = st.numLeaves / 2 ^ k) ∧ (st.cut ≠ 0 → st.cut ≤ k) := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hfit
+  obtain ⟨-, -, -, ⟨u8, -⟩, -, -, -, -, u312, u320, -, -, -, -, -, -, -, hfp⟩ := apre_b h
+  have w : ∀ {o v : Nat}, UsizeAt m0.dmem (off (reg m0 .rdi) o) v →
+      wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 o) 8 = v :=
+    fun hu => (ProverAsm.Bus.X64.wordAt_of_usizeAt hu).2
+  have eL : mbLeaves (reg m0 .rdi) m0.dmem = st.numLeaves := w u312
+  rw [show mbRows (reg m0 .rdi) m0.dmem = st.leaves.rowBytes from w u8] at h1
+  rw [eL] at h3 h4
+  rw [show mbCutW (reg m0 .rdi) m0.dmem = st.cut from w u320] at h5
+  refine ⟨h1, h2, h3, fun f n hf => ?_, h5⟩
+  subst hf
+  obtain ⟨hw304, -, u296, -⟩ := hfp
+  rw [← h4 hw304.2]
+  exact (w u296).symm
+
+/-- The block's rows `n = 8 · len / row` are `2^k` for a block that fits. -/
+theorem fits_rows (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {k : Nat}
+    (hfit : MerkleFits (reg m0 .rdi) k first xs.length m0.dmem) :
+    8 * xs.length / st.leaves.rowBytes = 2 ^ k := by
+  rw [(fits_facts h hfit).1, Nat.mul_div_cancel _ (apre_leaf h).1]
+
+omit [Kraken.Labels] in
+/-- `2^k` is whole chunks of `min(2^k, 256)`. -/
+theorem pow_mod_chunk (k : Nat) : 2 ^ k % min (2 ^ k) 256 = 0 := by
+  rcases Nat.lt_or_ge 8 k with hk | hk
+  · rw [Nat.min_eq_right (by calc 256 = 2 ^ 8 := rfl
+      _ ≤ 2 ^ k := Nat.pow_le_pow_right (by decide) hk.le)]
+    exact Nat.mod_eq_zero_of_dvd (show 2 ^ 8 ∣ 2 ^ k from Nat.pow_dvd_pow 2 hk.le)
+  · rw [Nat.min_eq_left (by calc 2 ^ k ≤ 2 ^ 8 := Nat.pow_le_pow_right (by decide) hk
+      _ = 256 := rfl), Nat.mod_self]
+
+/-- **A block not done is clear in the flags** `absorb` is handed: `MerkleDone` read through `BuilderAt` and
+`FlagsAtW`, for a block that fits (`fits_facts`). -/
+theorem done_of_fits (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {k : Nat}
+    (hfit : MerkleFits (reg m0 .rdi) k first xs.length m0.dmem)
+    (hnd : ¬ MerkleDone (reg m0 .rdi) m0.dmem first) : done (first >>> k) = false := by
+  obtain ⟨-, -, h3, h4, -⟩ := fits_facts h hfit
+  obtain ⟨-, hF⟩ := apre_flags h
+  obtain ⟨-, ⟨K, hK, -⟩, -, -, -, -, -, -, u312, -, -, -, -, -, -, -, -, hfp⟩ := apre_b h
+  rw [Nat.shiftRight_eq_div_pow]
+  match fp, hF, hfp, h4 with
+  | none, hF, _, _ => exact hF _
+  | some (f, n), ⟨_, _, _, hbytes, _⟩, ⟨hw304, u288, u296, _⟩, h4 =>
+    have hn : n = st.numLeaves / 2 ^ k := h4 f n rfl
+    have hkK : k ≤ K := by
+      by_contra hc
+      have : 2 ^ K < 2 ^ k := Nat.pow_lt_pow_right (by decide) (by omega)
+      omega
+    have hNk : st.numLeaves = 2 ^ (K - k) * 2 ^ k := by rw [hK, ← Nat.pow_add, Nat.sub_add_cancel hkK]
+    have hidx : first / 2 ^ k < n := by
+      rw [hn, hNk, Nat.mul_div_cancel _ (Nat.two_pow_pos k)]
+      exact (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos k)).mpr (by rw [← hNk]; have := Nat.two_pow_pos k; omega)
+    cases hd : done (first / 2 ^ k)
+    · rfl
+    · refine absurd ⟨hw304.2, ?_⟩ hnd
+      have eL : mbLeaves (reg m0 .rdi) m0.dmem = st.numLeaves := (ProverAsm.Bus.X64.wordAt_of_usizeAt u312).2
+      have eN : flagsLen (reg m0 .rdi) m0.dmem = n := (ProverAsm.Bus.X64.wordAt_of_usizeAt u296).2
+      have eF : flagsPtr (reg m0 .rdi) m0.dmem = f := by
+        have e : wordOf m0.dmem (reg m0 .rdi + BitVec.ofNat 64 mbFlagsPtr) 8 = f.toNat :=
+          (ProverAsm.Bus.X64.wordAt_of_usizeAt u288).2
+        unfold flagsPtr
+        rw [e, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      have eI : flagIndex (reg m0 .rdi) m0.dmem first = first / 2 ^ k := by
+        unfold flagIndex
+        rw [eL, eN, hn, hNk, Nat.mul_div_cancel _ (Nat.two_pow_pos k),
+          Nat.mul_div_cancel_left _ (Nat.two_pow_pos (K - k))]
+      rw [eI, eN, eF]
+      refine ⟨hidx, ?_⟩
+      have hb := hbytes _ hidx
+      rw [hd] at hb
+      simp only [off] at hb
+      rw [hb]
+      decide
 
 /-- The GOT slots of `absorbGot` (`gotAt_of_regions`). -/
 theorem apre_got (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
@@ -152,6 +232,13 @@ theorem apre_got (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0
   exact List.mem_filter.mpr ⟨List.mem_append_left _ ha, hpos⟩
 
 end
+
+/-- `absorb`'s contract's block: it fits and is not done (`AbsorbPre`'s last clause). -/
+theorem AbsorbPre.fits {rt : Runtime} {S lanes : Nat} {σ : RtState} {st : Builder} {np up : BitVec 64}
+    {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
+    {m : MachineData} [Kraken.Labels] (h : AbsorbPre rt S lanes σ st np up ups fp done first xs m) :
+    ∃ k, MerkleFits (reg m .rdi) k first xs.length m.dmem ∧ ¬ MerkleDone (reg m .rdi) m.dmem first :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The builder's buffers but its flags: its nodes and its counters, which `absorb` leaves as they were until
 it hashes the block. -/

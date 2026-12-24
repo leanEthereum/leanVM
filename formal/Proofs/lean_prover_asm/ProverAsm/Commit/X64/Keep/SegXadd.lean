@@ -17,8 +17,8 @@ of `complete` made by `absorb` (entered at `m0`), whose every return in its cont
 - `xadd_step`: the `lock xadd` (`Complete.cX`) is one machine step to right after it (`Complete.cXa`), in the
   call pinned to the builders the arrival leaves (`Call.arrivePin`), which returns as `c` does;
 - `cXa_next`: from right after a `lock xadd`, the machine reaches a stop, the next `lock xadd` (`xadd_round`)
-  of the unit's group, or `absorb`'s return in its contract (`cC_ret`: `complete`'s return, the epilogue
-  `Absorb.absorb_exit`).
+  of the unit's group, or `absorb`'s return (`cC_ret`: `complete`'s return, the epilogue
+  `Absorb.absorb_exit_w`, without the model: a concurrent call's return needs no flags).
 
 Against the model's claim (`absorbStep`), the boundary after a `lock xadd` is `XAt`: the call pinned to the
 model's builder after the claim's node and arrive steps, at `cXa`, and the claim's place then. A segment is a
@@ -50,23 +50,21 @@ variable [Host] {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder} {n
   {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {first : Nat} {xs : List K}
   {m0 : MachineData} {ka kq : Nat}
 
-/-- `absorb`'s return in its contract, from its entry `m0`. -/
-def AbsorbRet (rt : Runtime) (S lanes : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
-    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
-    (m0 : MachineData) (s : MachineState) : Prop :=
-  s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ AbsorbPost rt S lanes σ0 st np up ups fp done first xs m0 s.data
+/-- `absorb`'s return from its entry `m0`, without the model (`Absorb.AbsorbRetW`, from some epilogue state). -/
+def AbsorbRet (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64)
+    (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (m0 : MachineData) (s : MachineState) : Prop :=
+  ∃ s0, Absorb.AbsorbRetW rt S σ0 st np up ups fp m0 s0 s
 
 /-- **`complete`'s return to `absorb`'s**: from a return of the call `c` in its contract, which reaches
-`absorb`'s epilogue (`hdone`), the epilogue returns in `absorb`'s contract. -/
+`absorb`'s epilogue (`hdone`), the epilogue returns (`AbsorbRet`). -/
 theorem cC_ret (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hF : FlagsAt m0.dmem st fp done)
-    (hS : Absorb.fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {c : Call}
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : Absorb.fsz ≤ S) {c : Call}
     (hdone : ∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
       (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2)
     {s : MachineState} (hs : c.Done s) :
-    Eventually (step1 Host.exe) (AbsorbRet rt S lanes σ0 st np up ups fp done first xs m0) s :=
+    Eventually (step1 Host.exe) (AbsorbRet rt S σ0 st np up ups fp m0) s :=
   let ⟨_, hA⟩ := hdone s hs
-  Absorb.absorb_exit hpa h hF hS hl0 hl hA
+  (Absorb.absorb_exit_w hpa h hS hA).mono fun _ h => ⟨s, h⟩
 
 /-- **The `lock xadd`, as a sink call's atomic access**: one machine step to right after it, in the call
 pinned to the builders the arrival leaves, which returns as `c` does (`Done` does not read the pin). -/
@@ -77,23 +75,22 @@ theorem xadd_step (hpq : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.co
         ∀ j, j ≠ 44 → g' j = g j) :=
   step1_mono (cX_xadd hpq hp hA) fun _ ⟨g', hX, hg⟩ => ⟨_, rfl, hp.repin _, fun _ => Iff.rfl, g', hX, hg⟩
 
-/-- **From right after a `lock xadd`**: the machine reaches a stop, `absorb`'s return in its contract, or the
+/-- **From right after a `lock xadd`**: the machine reaches a stop, `absorb`'s return (`AbsorbRet`), or the
 next `lock xadd` of the unit's group (ghosts `20`, `21`, `22` the unit, `level + h` and the unit's first
 node). -/
 theorem cXa_next (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hF : FlagsAt m0.dmem st fp done)
-    (hS : Absorb.fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {c : Call} (hp : PreC c)
+    (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : Absorb.fsz ≤ S) {c : Call} (hp : PreC c)
     (hHM : HashManySpec c.S0)
     (hdone : ∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
       (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2)
     {g : Nat → BitVec 64} {s : MachineState} (hA : At2 kq c.m0 fsz c.Out c.Hx cXa c.PA g s) :
-    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ AbsorbRet rt S lanes σ0 st np up ups fp done first xs m0 s' ∨
+    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ AbsorbRet rt S σ0 st np up ups fp m0 s' ∨
       ∃ g', At2 kq c.m0 fsz c.Out c.Hx cX c.PX g' s' ∧
         g' 20 = g 31 ∧ g' 21 = g 24 ∧ g' 22 = BinOp.apply .sub .W64 (g 33) (g 41)) s :=
   (xadd_round hpq hp hHM hA).bind fun s' hs => by
     rcases hs with hs | hs | hs
-    · exact (cC_ret hpa h hF hS hl0 hl hdone hs).mono fun _ hs => .inr (.inl hs)
+    · exact (cC_ret hpa h hS hdone hs).mono fun _ hs => .inr (.inl hs)
     · exact .done _ (.inl hs)
     · exact .done _ (.inr (.inr hs))
 
@@ -270,35 +267,33 @@ theorem xat_repMem {c : Call} (hp : PreC c) {B : Builder} {pc : AbsorbPc} {s : M
   exact repMem_of_mem (c := pinned c stc) (hp.repin _) hbase hups hR hM hF hgrow
 
 /-- **`absorb`'s return is the sink closure's**: from the closure's entry `m`, whose tail jump enters `absorb` at
-`m1` (`Sink.Tail`), `absorb`'s return in its contract returns from the closure, its callee-saved registers and
+`m1` (`Sink.Tail`), `absorb`'s return (`AbsorbRet`) returns from the closure, its callee-saved registers and
 mapped memory kept. -/
 theorem absorbRet_tail {m m1 : MachineData} (ht : Sink.Tail m m1) {s : MachineState}
-    (h : AbsorbRet rt S lanes σ0 st np up ups fp done first xs m1 s) :
+    (h : AbsorbRet rt S σ0 st np up ups fp m1 s) :
     s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ Saved m s.data ∧ s.data.df = false ∧
-      AbsorbPost rt S lanes σ0 st np up ups fp done first xs m1 s.data := by
-  obtain ⟨hpc, hrsp, hpost⟩ := h
-  obtain ⟨σ', fp', ⟨⟨hsv, hkept⟩, -⟩, -, -, hdf, -⟩ := id hpost
-  refine ⟨hpc.trans (Sink.retOf_tail ht), hrsp.trans (by rw [Sink.rspOf_tail ht]), ⟨fun r hr => ?_, ?_⟩, hdf,
-    hpost⟩
+      AbsorbRet rt S σ0 st np up ups fp m1 s := by
+  obtain ⟨s0, hpc, hrsp, hdf, -, -, -, σ', fp', -, ⟨⟨hsv, hkept⟩, -⟩, -⟩ := id h
+  refine ⟨hpc.trans (Sink.retOf_tail ht), hrsp.trans (by rw [Sink.rspOf_tail ht]), ⟨fun r hr => ?_, ?_⟩, hdf, h⟩
   · rw [hsv r hr]
     exact ht.2.2.2 r (by rintro rfl; exact absurd hr (by decide))
   · rw [← ht.1]; exact hkept
 
 /-- **The claim's exit**: from `XAt` with the claim's place done, or at a group the whole level, in a call of
 `complete` made by `absorb` entered at `m1` after the sink closure's tail jump from `m` (`Sink.Tail`), whose every
-return reaches `absorb`'s epilogue (`hdone`), the machine reaches a stop or the closure's return in `absorb`'s
-contract (`absorbRet_tail`). -/
+return reaches `absorb`'s epilogue (`hdone`), the machine reaches a stop or the closure's return after
+`absorb`'s (`AbsorbRet`, `absorbRet_tail`). -/
 theorem xat_ret (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpq : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq) {m m1 : MachineData}
     (ht : Sink.Tail m m1) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m1)
-    (hF : FlagsAt m1.dmem st fp done) (hS : Absorb.fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {c : Call}
+    (hS : Absorb.fsz ≤ S) {c : Call}
     (hp : PreC c) (hHM : HashManySpec c.S0)
     (hdone : ∀ s2, c.Done s2 → ∃ g', AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cC
       (PC rt S lanes σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st np up ups fp done first xs) g' s2)
     {B : Builder} {pc : AbsorbPc} {s : MachineState} (hx : XAt kq c B pc s)
     (hpc : pc = .done ∨ ∃ fuel L F n, pc = .node fuel L F n ∧ n = B.width L) :
     Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ s'.pc = retOf m ∧ rspOf s'.data = rspOf m + 8#64 ∧
-      Saved m s'.data ∧ s'.data.df = false ∧ AbsorbPost rt S lanes σ0 st np up ups fp done first xs m1 s'.data) s := by
+      Saved m s'.data ∧ s'.data.df = false ∧ AbsorbRet rt S σ0 st np up ups fp m1 s') s := by
   have hc : Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ c.Done s') s := by
     rcases hpc with rfl | ⟨fuel, L, F, n, rfl, hw⟩
     · exact xat_exit hpq hp hx
@@ -306,7 +301,7 @@ theorem xat_ret (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k
   refine hc.bind fun s1 h1 => ?_
   rcases h1 with h1 | h1
   · exact .done _ (.inl h1)
-  · exact (cC_ret hpa h hF hS hl0 hl hdone h1).mono fun _ h2 => .inr (absorbRet_tail ht h2)
+  · exact (cC_ret hpa h hS hdone h1).mono fun _ h2 => .inr (absorbRet_tail ht h2)
 
 end
 

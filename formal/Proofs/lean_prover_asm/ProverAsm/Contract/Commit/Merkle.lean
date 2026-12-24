@@ -4,6 +4,7 @@ public import ProverAsm.Model.Merkle.Complete.Stage
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import Bridge.ProverAsm.Statement.TranscriptTier.Layout
+public import ProverAsm.Runtime.MerkleHeader
 
 /-!
 # The Merkle builder's machine-code contracts, on the model
@@ -181,13 +182,6 @@ def NewSpec [Host] (rt : Runtime) (S lanes : Nat) : Prop :=
 
 /-! ## `MerkleBuilder::absorb(&self, first_leaf, rows)` -/
 
-/-- `ZERO_STATE`, the zero Keccak state whose address `absorb` hands `hash_many_from_state_uninit` for the climb to
-the cut: 200 zero bytes. -/
-def zeroStateTable : Label × List UInt8 := (".Lanon.8452a034753561ef8dfe2924a1481160.226", List.replicate 200 0)
-
-/-- The read-only data `absorb` and its callees read: `hash_many_from_state_uninit`'s tables and `ZERO_STATE`. -/
-def absorbTables : List (Label × List UInt8) := zeroStateTable :: ProverAsm.Statement.Keccak.hashManyTables
-
 /-- The nodes' buffer of the builder `st` below `2^63` bytes, a `Vec`'s bound (`isize::MAX`): the uncut tree's
 leaves are hashed into it. A live heap block's bound (`LiveMapped`) for a caller that holds the runtime. -/
 def NodesBound (st : Builder) : Prop := 32 * ((2 * st.numLeaves) >>> st.cut - 1) < 2 ^ 63
@@ -200,7 +194,8 @@ leaf count (`absorb` checks `first_leaf + n ≤ num_leaves` with a wrapping add)
 RCX, below `2^63` bytes (a slice's bound, `isize::MAX`); the tables of `absorbTables` in place; the `call_mut`
 slot of the vtable `OnceLock::initialize` hands to `Once::call` holding its closure (`ClaimOnceVtableAt`). The
 builder's regions, the rows, the tables and the slot are apart, off the stack, none of the runtime's and apart
-from its GOT slots (`Regions`), which `memcpy` and `memset` are called through. -/
+from its GOT slots (`Regions`), which `memcpy` and `memset` are called through. The block fits and is not done
+(`MerkleFits`, `MerkleDone`, the sink job's `Fits` and `Done`): `absorb` panics otherwise. -/
 def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st : Builder) (np up : BitVec 64)
     (ups : List (BitVec 64)) (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (first : Nat) (xs : List K)
     (m : MachineData) : Prop :=
@@ -213,7 +208,8 @@ def AbsorbPre [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st 
     KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
     ProverAsm.Statement.TablesAt m S absorbTables ∧ ClaimOnceVtableAt m.dmem ∧
-    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot])
+    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) ∧
+    ∃ k, MerkleFits (reg m .rdi) k first xs.length m.dmem ∧ ¬ MerkleDone (reg m .rdi) m.dmem first
 
 /-- `absorb`'s return: the builder in the state of the model's `absorb` of the rows, its flags initialized in a
 fresh heap block if they were not, the block's flag set (its rows' count `n` the block size, it is block
@@ -273,14 +269,17 @@ def OnceInitPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat
 
 /-- `initialize`'s return: the `OnceLock` initialized, with flags `fp'`: if it was not, by the closure (`n`
 flags, all clear, in a fresh heap block), else the flags it held; memory changed only in the `OnceLock`, the
-runtime's memory and the stack; the runtime owns none of the `OnceLock`. -/
+runtime's memory and the stack, and in the `OnceLock` not its padding (bytes `20` to `24`, after the flags' box
+and the `Once` word); the runtime owns none of the `OnceLock`; the one block live after the call and not before
+it the fresh flags'. -/
 def OnceInitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (fp : Option (BitVec 64 × Nat))
     (m m' : MachineData) : Prop :=
   ∃ σ' fp', RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ (∀ x, InRange (reg m .rdi) 24 x → ¬ σ'.own x) ∧
     KeepsLive σ σ' ∧ m'.df = false ∧
     OnceLockAt m'.dmem (reg m .rdi) (some fp') ∧
     (fp = none → fp'.2 = n ∧ (∀ g < n, m'.dmem.get? (off fp'.1 g) = some 0) ∧ Fresh S σ σ' m m' fp'.1 n) ∧
-    ∀ f, fp = some f → fp' = f
+    (∀ f, fp = some f → fp' = f) ∧ (∀ b ∈ σ'.live, b ∈ σ.live ∨ (fp = none ∧ b = fp')) ∧
+    ∀ i, 20 ≤ i → i < 24 → m'.dmem.get? (off (reg m .rdi) i) = m.dmem.get? (off (reg m .rdi) i)
 
 /-- **`initialize`'s contract**: from the word `3`, `Once::call` runs the closure (`calloc` of the flags) and
 completes the `Once`; from `0`, nothing. A hypothesis of `absorb`'s proof, derived from `OnceCallSpec`, `calloc`'s
@@ -318,9 +317,10 @@ def CompletePost (S lanes : Nat) (st : Builder) (np up : BitVec 64) (ups : List 
     SameOutside m.dmem m'.dmem (fun p ↦ scratch m S p ∨
       BuilderWrites (reg m .rdi) np up ups (Builder.complete keccakF1600 64 st level first n) p) ∧ Saved m m'
 
-/-- **`complete`'s contract.** -/
+/-- **`complete`'s contract**: it returns, never stopping (it allocates nothing, and its panics are
+unreachable from its precondition). -/
 def CompleteSpec [Host] (S lanes : Nat) : Prop :=
-  ∀ st np up ups fp level first n, SpecOrStop (Kraken.label! completeLabel)
+  ∀ st np up ups fp level first n, Spec (Kraken.label! completeLabel)
     (CompletePre S lanes st np up ups fp level first n) (CompletePost S lanes st np up ups fp level first n)
 
 /-! ## `MerkleBuilder::finish(self) -> CutTree` -/

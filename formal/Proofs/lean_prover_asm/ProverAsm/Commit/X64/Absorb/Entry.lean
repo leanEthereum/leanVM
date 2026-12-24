@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Absorb.Div
 public import Elf.X64.Sym.Cfg.EdgeFast
+public import Elf.X64.Sym.Cfg.AccRo
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Absorb.Cuts
@@ -29,6 +30,16 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 sym_walk wD27 := run code (jumpTable code) cuts 28 (afterDiv 40 41 wEntry.S2)
 sym_walk wD33 := run code (jumpTable code) cuts 34 (afterDiv 40 41 wEntry.S1)
 sym_walk wEP := run code (jumpTable code) cuts 318 wEntry.S0
+
+/-- The walks re-run with the builder (region 1) read-only have the same leaves: they store to none of it. -/
+theorem wEntryRo : runRo code (jumpTable code) cuts entry.i entry.S [1, 2] = run code (jumpTable code) cuts entry.i entry.S := by
+  rw [wEntry]; decide +kernel
+theorem wD27Ro : runRo code (jumpTable code) cuts 28 (afterDiv 40 41 wEntry.S2) [1, 2] = run code (jumpTable code) cuts 28 (afterDiv 40 41 wEntry.S2) := by
+  rw [wD27]; decide +kernel
+theorem wD33Ro : runRo code (jumpTable code) cuts 34 (afterDiv 40 41 wEntry.S1) [1, 2] = run code (jumpTable code) cuts 34 (afterDiv 40 41 wEntry.S1) := by
+  rw [wD33]; decide +kernel
+theorem wEPRo : runRo code (jumpTable code) cuts 318 wEntry.S0 [1, 2] = run code (jumpTable code) cuts 318 wEntry.S0 := by
+  rw [wEP]; decide +kernel
 
 /-- The divisions' operands: the rows' bytes `8 · len` (RCX shifted) by the row's (the builder's word at `8`),
 RDX zero. -/

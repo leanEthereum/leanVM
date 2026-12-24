@@ -133,7 +133,7 @@ theorem notDM_arg (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proo
       hoff.2
   · exact hown ho
   · exact hnone hn
-  · exact (Fragment.poolReads_off hF hstk hready hsp (q := q) (.inl (.inl hp))).2.2 hrs
+  · exact (Fragment.poolReads_off hF hready hsp (q := q) (.inl (.inl hp))).2.2 hrs
   · exact hsp q (inScratch_regions hi hsc) hrs
   · exact hown ho
   · exact hnone hn
@@ -238,12 +238,34 @@ theorem kr_pos (hpos : 1 ≤ stack.length) {r : BitVec 64 × Nat} (hr : r ∈ KR
   · obtain ⟨t, -, rfl⟩ := List.mem_map.mp hr
     exact Nat.succ_pos 15
 
+/-- **`OodPre`'s read-only data** none of the runtime's or the pool's: the tables, the vtables, the counter, the
+round constants and the `tls_index`es (`OodPre`'s `RodataSafe`s and `InlineDispatchPre`'s). -/
+theorem ood_rodata (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) :
+    ProverAsm.Statement.RodataSafe σ0 pool wp T m0.dmem (ProverAsm.Statement.tableRegions oodTables ++
+      vtR ++ [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), rcR] ++
+      ProverAsm.Statement.tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro, ⟨hvt, -⟩, hroW,
+    -⟩ := id h
+  intro r hr
+  rcases List.mem_append.mp hr with hr | hr
+  · rcases List.mem_append.mp hr with hr | hr
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact hro r (List.mem_append_left _ hr)
+      · exact hvt r (List.mem_append_left _ hr)
+    · exact hro r (List.mem_append_right _ hr)
+  · simp only [ProverAsm.Statement.tlsIndexRegions, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
+      or_false] at hr
+    rcases hr with rfl | rfl
+    · exact hvt _ (List.mem_append_right _ List.mem_cons_self)
+    · exact hroW _ List.mem_cons_self
+
 /-- **The bytes of the regions the fragment keeps** are data memory at the start and none of the runtime's. -/
 theorem kr_mo (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0)
     {q : BitVec 64} (hq : InRegions (KR m0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) q) :
     (m0.dmem.get? q).isSome ∧ ¬ σ0.own q := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hks, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, -, -,
-    hro, -, -, -, hit, -⟩ := id h
+    -, ⟨-, -, -, -, hit⟩, -⟩ := id h
+  have hro := ood_rodata h
   obtain ⟨r, hr, hin⟩ := hq
   have hrA := kr_arg (buf := buf) (cap0 := cap0) hr
   obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hreg r hrA).1.1 hin
@@ -327,7 +349,8 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     (hzlen : z.length ≤ zcap) (hbytes : BytesAt d1.dmem (BitVec.ofNat 64 zp) (z.flatMap E.toBytes)) :
     MleEvalParPre rt Sr σ T pool wp cell sc stack z d1 := by
   obtain ⟨-, h16, hF, hRt, hready, -, htab, hvt, -, -, -, -, -, -, -, -, -, -, hks, -, hpos, -, -, -, -, ⟨hreg, hpw⟩,
-    -, hapF, hsp, hpf, hro, hscOff, htls, htls8, hit, htlsW⟩ := id h
+    -, hapF, hsp, hpf, -, ⟨-, -, htls, htls8, hit⟩, -, htlsW⟩ := id h
+  have hro := ood_rodata h
   have hstk : StackOk m0 S := hRt.1
   have hnwZ : NoWrap (BitVec.ofNat 64 zp) (24 * zcap) := (hrt.2.1.2.2 _ hzL).2.1
   have hnwC : NoWrap (BitVec.ofNat 64 zp) (24 * z.length) := by unfold NoWrap at hnwZ ⊢; omega
@@ -452,7 +475,7 @@ theorem mle_pre (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof 
     · exact List.mem_cons_of_mem _ (hX.subset hr)
   refine ⟨hdf, ?_, Fragment.callee_rtPre hRt hSr hrsp hk hrt.1 hrt.2.1 hrt.2.2.1 hrt.2.2.2.1, hD.2.2.1, ?_, hrdx,
     by rw [hrcx]; exact hbytes, hr8, hz63, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    fun r hr => (hscOff r hr).callee hstk hSr hrsp, fun i hi => hk _ (htls i hi), ?_, ?_,
+    fun p hp hs => hF.stackScratch (Fragment.callee_scratchRet hstk hSr hrsp hs) hp, fun i hi => hk _ (htls i hi), ?_, ?_,
     fun i hi => hk _ (htlsW.1 i hi), htlsW.2.1, ?_⟩
   · show (rspOf d1).toNat % 16 = 8
     rw [hrsp, Fragment.fragBase_toNat hF.1]

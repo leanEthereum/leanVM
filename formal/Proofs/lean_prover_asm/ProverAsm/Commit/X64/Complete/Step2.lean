@@ -9,7 +9,7 @@ public import ProverAsm.Commit.X64.Complete.W2
 The whole level `L` of `n = N >> L` nodes climbs `log2 n` levels to the root:
 
 - `c2_step`: from `c2`, no level to climb (the return, `Done`), or the loop (`c5`, no level climbed yet);
-  a zero `n` (never: the level is in the tree) is a panic;
+  the panic on a zero `n` is unreachable: the level is in the tree;
 - `c5_step`: `hash_many_from_state_uninit` on the `n >> t` nodes of level `L + t` from the first, which
   leaves the climb one level further in memory (`climb_mem`, `climb_succ`), at `c5r`;
 - `c5r_step`: one level fewer left: another level (`c5`) or the return.
@@ -47,11 +47,11 @@ theorem Call.whole_shape {stc : Builder} {L n h : Nat} (hN : c.N = 2 ^ h)
   rw [hlog] at hL
   exact ⟨hL, hn.trans (shiftRight_two_pow hN hL)⟩
 
-/-- **The whole level's climb**: no level, the return; else the loop; under any step relation that takes the
-steps within `complete`'s accesses. -/
+/-- **The whole level's climb**: no level, the return; else the loop (the panic on a zero `n` unreachable);
+under any step relation that takes the steps within `complete`'s accesses. -/
 theorem c2_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
     (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g st) :
-    Eventually tr (fun s => AtStop s ∨ c.Done s ∨
+    Eventually tr (fun s => c.Done s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g') st := by
   obtain ⟨hdf, h42, stc, hM, hF, hW⟩ := hA.p
   obtain ⟨h, hN, hh, hcut, -⟩ := hp.shape
@@ -79,9 +79,10 @@ theorem c2_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   obtain ⟨-, -, -, -, -, h248, -, h264, -⟩ := hp.b
   have hin := hp.cut_in2 hA rfl (by decide)
   refine At2.walkR hlift hk hA hin (cuts := cuts) (jt := jumpTable code) w2 ⟨trivial, trivial, trivial, trivial⟩
-    ⟨fun s ⟨hm, _, hpc⟩ => (panic_walkR hlift hk hA.wf w2_noRet w2P hpc hm (hin.rd _ _) (hin.wr _ _)).monoR
-      fun _ h => .inl ⟨_, by simp [stopEntries], h⟩, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_,
-      trivial⟩
+    ⟨fun s ⟨_, hc, _⟩ => absurd (show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (g 20) (g 20))
+        (BitVec.ofNat 64 0) = true from hc.1) (by
+        simpa [eq_toNat, BinOp.apply, low_W64, ext_W64] using fun h => hn0 (BitVec.eq_of_toNat_eq h)),
+      fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no level to climb: the return
     have hc1 : (!(CmpOp.apply .ult .W64 (g 21) (BinOp.apply .add .W64 (logSym.eval (c2.envAt k g st.data))
         (g 21)))) = true := hc.1
@@ -93,8 +94,8 @@ theorem c2_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     obtain ⟨hpc', hrsp, hsv, -⟩ := At2.exit hA hm hpc e2_exit
     obtain ⟨hres, -⟩ := hW
     rw [hlogn, h0] at hres
-    exact .done _ (.inr (.inl (hp.done (hp.mem_tr hN hM hs) (PreC.fr_tr hF hs) hres hpc' hrsp hsv
-      ((df_leaf hm).trans hdf))))
+    exact .done _ (.inl (hp.done (hp.mem_tr hN hM hs) (PreC.fr_tr hF hs) hres hpc' hrsp hsv
+      ((df_leaf hm).trans hdf)))
   · -- the loop
     have hc1 : (!(CmpOp.apply .ult .W64 (g 21) (BinOp.apply .add .W64 (logSym.eval (c2.envAt k g st.data))
         (g 21)))) = false := hc.1
@@ -108,10 +109,10 @@ theorem c2_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
       exact BitVec.eq_of_toNat_eq (by simp)
     have hc264 : (c2.envAt k g st.data).load 1 264 1 = BitVec.ofNat 64 c.cut := by
       rw [hp.load_b1 rfl hg5 hN hst hF (by decide) h264, Nat.mod_eq_of_lt (by omega)]
-    refine .done _ (.inr (.inr ⟨_, hA.nextF (B := c5) hm hpc (k0 := 18) (σ := σ2_5) (p := 2) (lim := limF)
+    refine .done _ (.inr ⟨_, hA.nextF (B := c5) hm hpc (k0 := 18) (σ := σ2_5) (p := 2) (lim := limF)
       e2_5_ok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e2_5_cov h)) .inr) ?_,
-      rfl, rfl, rfl, rfl⟩))
+      rfl, rfl, rfl, rfl⟩)
     refine ⟨0, ⟨(df_leaf hm).trans hdf, h42, stc, hW, Nat.zero_le _, hp.mem_tr hN hM hs, PreC.fr_tr hF hs⟩,
       ⟨hnp, aSym_eval h42 hNlt hc264 (by omega), twoNSym_eval h42 hNlt, (Nat.add_zero _).symm,
         Nat.shiftRight_zero.symm⟩, ?_, ?_⟩
@@ -123,14 +124,14 @@ theorem c2_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
 /-- **The whole level's climb** (`c2_stepR`). -/
 theorem c2_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g st) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Done s ∨
+    Eventually (step1 Host.exe) (fun s => c.Done s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g' s ∧ Keep g g') st :=
   c2_stepR lift_step1 hk hp hA
 
 /-- **A level of the whole level's climb**: `hash_many_from_state_uninit` climbs level `L + t`, to `c5r`, under
 any step relation that takes the steps within `complete`'s accesses. -/
 theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
+    (hp : PreC c) {g : Nat → BitVec 64} (hHM : HashManyR c (g 21).toNat (g 22).toNat (g 20).toNat tr)
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c5 c.P5 g st) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c5r c.P5r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st := by
@@ -138,7 +139,7 @@ theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   obtain ⟨h, hN, hh, hcut, -⟩ := hp.shape
   obtain ⟨hL, hn⟩ := Call.whole_shape hN hW
   have hW' := hW
-  obtain ⟨-, -, hcL, -, hwr, -⟩ := hW'
+  obtain ⟨-, hnN, hcL, -, hwr, -⟩ := hW'
   generalize hLd : (g 21).toNat = L at *
   generalize hnd : (g 20).toNat = n at *
   have hlogn : Nat.log2 n = h - L := by rw [hn, Nat.log2_two_pow]
@@ -204,7 +205,9 @@ theorem c5_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     rfl
   have hpre := hp.call_pre hN hst hF1 hk1 hdf1 hrsp (j := L + t) (f := 0) (by omega) hj1 hmev hm0 hfm'
     hrdi hrsi hrdx hrcx hr8 hr9
-  have hacc := hp.call_acc hN hrsp (j := L + t) (f := 0) (by omega) hj1 hmev hm0 hfm' hrdi hrsi hrcx hr8 hr9
+  have hcl : c.climbOf L (g 22).toNat n = (0, Nat.log2 n) := by simp [Call.climbOf, hnN]
+  have hacc := hp.call_acc hrsp (L := L) (F := (g 22).toNat) (n := n) (t := t) rfl
+    (by rw [hcl, Nat.zero_shiftRight]) rfl (by rw [hcl]; omega) hrdi hrsi hrcx hr8 hr9
   have hstk : ∀ a, InRange (stackOf s.data (hashManyStack c.S0)) (hashManyStack c.S0) a →
       InRange (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S - fsz) a := fun a h => callee_in hp.stackOk hp.stack hrsp h
   have hOin : ∀ a, InRange (c.nodeAddr (L + t + 1) (0 / 2)) (32 * ((n >>> t) / 2)) a →

@@ -118,7 +118,7 @@ theorem rtPre_dispatch {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} 
     · exfalso
       rw [List.nil_append] at hr
       obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
-      exact h.2.2.1.stackScratch h.2.2.2.1.1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd ha)
+      exact h.2.2.1.stackScratch (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd ha)
         ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩
 
 omit [Kraken.Labels] in

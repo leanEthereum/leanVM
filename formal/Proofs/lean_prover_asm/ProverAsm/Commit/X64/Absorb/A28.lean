@@ -7,7 +7,7 @@ public import ProverAsm.Commit.X64.Absorb.AU
 
 From `cS` (`cS_step`): an uncut tree hashes the rows into its leaves (`cU_leaf`, to `cU`); a cut tree divides
 the rows' bytes by the chunk's, 32-bit or 64-bit, to `c28` (`P28`: the cut, the chunk's bytes, the remainder);
-a zero chunk panics.
+a zero chunk would panic, but the chunk is positive.
 -/
 
 namespace ProverAsm.Commit.X64.Absorb
@@ -42,13 +42,16 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
   {first : Nat} {xs : List K} {m0 : MachineData}
 
-/-- **From `cS`**: to `cU` (an uncut tree's leaves), to `c28` (a cut tree's division), or a panic. -/
-theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl)
+/-- **From `cS`**: to `cU` (an uncut tree's leaves) or to `c28` (a cut tree's division), under any step relation
+that takes the steps within `absorb`'s accesses. The zero chunk's panic (`wSP313`) is unreachable: the chunk's
+bytes are the row's times `min(n, 256)`, both positive. -/
+theorem cS_stepR {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : Lift σ0 S m0 st np first xs tr) (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafR σ0 S m0 st np first xs tr Sl)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g',
+    Eventually tr (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
         (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s ∨
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
@@ -112,7 +115,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hnext : ∀ {Sy : SState} {s : MachineState}, Match (cS.envAt k g1 s0.data) Sy s.data →
       s.pc = Host.addrOf (k + c28.i) → edgeOkF 18 σ28 cS c28 3 Sy limF = true →
       writesWithin Sy limF = true → st.cut ≠ 0 →
-      Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g',
+      Eventually tr (fun s => ∃ g',
         AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
           (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s ∨
         AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
@@ -122,9 +125,9 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     have hPS : PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs g1 s.data :=
       ⟨hd, h24f, (df_leaf hm).trans hdf, hsh, hbl, hon.of_same hrt hso (hm.kept_ro hA.wf) (once_off h) rfl,
         fun a ha hm0 => (hso a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)⟩
-    refine .done _ (.inr ⟨_, .inr (hA.nextF (B := c28) hm hpc (k0 := 18) (σ := σ28) (p := 3) (lim := limF) hok
+    refine .done _ ⟨_, .inr (hA.nextF (B := c28) hm hpc (k0 := 18) (σ := σ28) (p := 3) (lim := limF) hok
       (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
-      (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e28_cov h)) .inr) ?_)⟩)
+      (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e28_cov h)) .inr) ?_)⟩
     have g31 : (gOf σ28 (cS.envAt k g1 s0.data) 31).toNat = C := by
       show (BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23)).toNat = C
       rw [vM, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -137,9 +140,17 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     · rw [g31, hσ28 23 (.inl (by omega)), elow 23 (by omega), ← hC]
     · rw [g31, hσ28 41 (.inr rfl), e41, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := Nat.mod_le R C; omega),
         ← hR]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wS ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
-  refine ⟨fun s ⟨hm, hc, hpc⟩ => (cU_leaf h hS hSl hspec hA hm hc.1 hpc).mono fun s ⟨g', h'⟩ => .inr ⟨g', .inl h'⟩,
-    fun s ⟨hm, _, hpc⟩ => (panic_walk hp hA.wf wS_noRet wSP313 hpc hm).mono fun _ h => .inl ⟨_, by simp [stopEntries], h⟩,
+  have hin := cut_in h hS hA rfl rfl rfl
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wS ⟨rfl, trivial, trivial, trivial, trivial⟩ ?_
+  refine ⟨fun s ⟨hm, hc, hpc⟩ => (cU_leafR h hS hSl hspec hA hm hc.1 hpc).monoR fun s ⟨g', h'⟩ => ⟨g', .inl h'⟩,
+    fun s ⟨_, hc, _⟩ => absurd hc.1 fun h0 => by
+      -- the zero chunk's panic: the chunk's bytes `C` are positive
+      simp only [SBool.eval, Sym.eval] at h0
+      change CmpOp.apply .eq .W64 (BinOp.apply .and .W64
+        (BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23))
+        (BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23))) (BitVec.ofNat 64 0) = true at h0
+      rw [vM, and_self_apply, eq_apply, decide_eq_true_iff, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at h0
+      omega,
     fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- the 32-bit `div`
     obtain ⟨d, pc⟩ := s
@@ -161,7 +172,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     rw [v21] at hrax
     change _ = BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23) at hr13
     rw [vM] at hr13
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code155) hm
+    refine Eventually.thenR hlift (step_divAcc (Or.inl rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code155) hm
       (by rw [hrdx]; rfl) (by rw [hr13]; exact low32_ne hC32 hC0)
       (by rw [hrax, hr13, hq32]; exact e40) (by rw [hrax, hr13, hr32]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
     exact hnext hms (hps.trans rfl) e155_ok e155_ww (hcutT _ hc.2.2.1 rfl)
@@ -178,11 +189,24 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     rw [v21] at hrax
     change _ = BinOp.apply .mul .W64 ((cS.envAt k g1 s0.data).load 1 8 8) (g1 23) at hr13
     rw [vM] at hr13
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code116) hm
+    refine Eventually.thenR hlift (step_divAcc (Or.inr rfl) (r := .r13) (i := 40) (j := 41) (placed_infix hp code116) hm
       (by rw [hrdx]; rfl) (by rw [hr13]; exact ofNat_ne (by omega) hC0)
       (by rw [hrax, hr13, hq.1]; exact e40) (by rw [hrax, hr13, hq.2]; exact e41)) fun s' ⟨hps, hms⟩ => ?_
-    refine walk_then hp wD116 hA.wf ⟨trivial, trivial⟩ (by rw [hps]) hms
+    refine walk_thenR hlift hp wD116 hA.wf ⟨trivial, trivial⟩ (hin.rd _ _) (hin.wr _ _) (by rw [hps]) hms
       ⟨fun s'' ⟨hm', _, hpc'⟩ => hnext hm' hpc' e116_ok e116_ww (hcutT _ hc.2.2.1 rfl), trivial⟩
+
+/-- **From `cS`** (`cS_stepR`). -/
+theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl)
+    {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
+      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+    Eventually (step1 Host.exe) (fun s => ∃ g',
+      AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
+        (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s ∨
+      AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
+        (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
+  cS_stepR lift_step1 hp h hS hSl hspec.toR hA0
 
 end
 
