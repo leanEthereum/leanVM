@@ -78,11 +78,12 @@ def σD : List (Nat × Sym) :=
 def σ223 : List (Nat × Sym) := (54, .un (.zext .W8) .W32 (.load 7 32 1)) :: σD
 
 /-- The sink's ghosts: `a8` and its region, the sink's environment. -/
-def σ215 : List (Nat × Sym) := [(69, .load 6 64 8), (70, .load 6 64 8), (44, .load 15 0 8)]
-def σ185 : List (Nat × Sym) := [(69, .var 68), (70, .var 68), (44, .load 15 0 8)]
+def σ215 : List (Nat × Sym) :=
+  [(69, .load 6 64 8), (70, .bin .add .W64 (.load 6 64 8) (.lit 8)), (44, .load 15 0 8)]
+def σ185 : List (Nat × Sym) := [(69, .var 68), (70, .bin .add .W64 (.var 68) (.lit 8)), (44, .load 15 0 8)]
 
 /-- The vtable and its `call` slot. -/
-def σ216 : List (Nat × Sym) := [(45, .load 17 8 8), (46, .bin .add .W64 (.load 17 8 8) (.lit 40))]
+def σ216 : List (Nat × Sym) := [(45, .load 17 0 8), (46, .bin .add .W64 (.load 17 0 8) (.lit 40))]
 
 /-- The loop's next task. -/
 def σ29 : List (Nat × Sym) := [(35, .bin .add .W64 (.var 35) (.lit 1))]

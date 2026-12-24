@@ -23,7 +23,7 @@ The regions from the head on (index, base ghost, bytes): `0` the frame; `1` the 
 `memset`'s GOT slot (`18`); `3` `e` (`20`, 16); `4` `clp` (`21`, 8); `5` the view (`22`, 24); `6` the captures
 (`23`, 80); `7` the cell (`24`, 40); `8` `a0` (`25`); `9` the defer byte (`26`, 1, `a1 + 80`); `10` `a2` (`27`);
 `11` to `14` `a4` to `a7` (`29` to `32`); `15` `a8`'s first word (`33`); `16` `log_task`'s byte (`34`, 1). With a
-sink, `17` `a8`'s two words (`70`, 16) and `18` the sink's `call` slot (`46`). A region's base ghost is fixed
+sink, `17` `a8`'s second word (`70`, 8, `a8 + 8`) and `18` the sink's `call` slot (`46`). A region's base ghost is fixed
 from the prologue on.
 
 A register or frame word holding an address the code loads again at each task is a ghost of its own with an
@@ -101,7 +101,7 @@ def rsH : List (Nat × Nat) :=
     (31, 8), (32, 8), (33, 8), (34, 1)]
 
 /-- And, with a sink, `a8`'s two words and the sink's `call` slot. -/
-def rsS : List (Nat × Nat) := rsH ++ [(70, 16), (46, 8)]
+def rsS : List (Nat × Nat) := rsH ++ [(70, 8), (46, 8)]
 
 /-- The read-only regions: all but the frame and the cell. -/
 def roH : List Nat := [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -125,8 +125,8 @@ def aliasesT : List (Sym × Nat × Int) := [(.var 61, 6, 0), (.var 62, 14, 0)]
 def aliasesD : List (Sym × Nat × Int) :=
   [(.var 62, 14, 0), (.var 63, 16, 0), (.var 64, 11, 0), (.var 66, 13, 0), (.var 67, 12, 0), (.var 68, 15, 0)]
 
-/-- A sink's: `a8`'s two words (region `17`, ghost `69`). -/
-def aliasesA : List (Sym × Nat × Int) := [(.var 69, 17, 0)]
+/-- A sink's: `a8` (ghost `69`), `8` bytes below its second word (region `17`). -/
+def aliasesA : List (Sym × Nat × Int) := [(.var 69, 17, -8)]
 
 /-- And the vtable's `call` slot (region `18`, `vtable + 40`). -/
 def aliasesS : List (Sym × Nat × Int) := aliasesA ++ [(.var 45, 18, -40)]
@@ -202,8 +202,8 @@ def c194 : Cut2 := base 194 (capRegs (.var 61)) (ret := 210) (al := aliasesT)
 /-- **After the non-deferred `run_layers`** (directive `210`): RSP at `run_layers`' arguments. -/
 def c210 : Cut2 := base 210 (capRegs (.var 61)) (rsp := 8) (al := aliasesT)
 
-/-- With a sink, `a8`'s two words a region (`17`). -/
-def rsA : List (Nat × Nat) := rsH ++ [(70, 16)]
+/-- With a sink, `a8`'s second word a region (`17`). -/
+def rsA : List (Nat × Nat) := rsH ++ [(70, 8)]
 
 /-- **The non-deferred sink** (directive `215`): RAX `a8` (ghost `69`), RDI the sink's environment. -/
 def c215 : Cut2 :=

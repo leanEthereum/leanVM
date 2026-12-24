@@ -137,6 +137,17 @@ def W (t : Nat) (d : DataMem) : DataMem :=
       (x.p.logD - x.p.deepStart)) t (winBuf d x.w x.p.numNtts x.firstRow))
 
 omit [Host] in
+theorem W_def (t : Nat) (d : DataMem) : x.W t d = if x.defer then d else writeWin d x.w x.p.numNtts x.firstRow x.held
+    (ownEff (deepOwn x.lt x.k0) (layers (AdditiveNtt.standard x.p.logD).twiddle x.p.logD x.p.deepStart
+      (x.p.logD - x.p.deepStart)) t (winBuf d x.w x.p.numNtts x.firstRow)) := by
+  unfold W; rfl
+
+omit [Host] in
+theorem taskB_def {t : Nat} {p : BitVec 64} :
+    x.TaskB t p ↔ ∃ b < 8 * x.len, b / 8 / x.chunk = t ∧ p = x.w + BitVec.ofNat 64 b := by
+  unfold TaskB; exact Iff.rfl
+
+omit [Host] in
 theorem body_W (t : Nat) (d : DataMem) : x.body t d = x.j.eff (x.first t) (x.rows d t) (x.W t d) := body_eq t d
 
 omit [Host] in

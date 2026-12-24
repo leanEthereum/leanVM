@@ -45,14 +45,19 @@ start, and the memory the runtime could change then (`RtMem`). -/
 def Wr (p : BitVec 64) : Prop :=
   x.Stk p ∨ InRange x.w (8 * x.len) p ∨ x.Jx p ∨ HeapAt x.H x.m0.dmem p ∨ RtMem x.σ0 x.T x.lines x.m0.dmem p
 
-/-- **The claim before task `t`**, the bytes `G` unstated, the runtime at `σ`, worker `0`'s line `l`. -/
-structure RunAt (t : Nat) (G : BitVec 64 → Prop) (σ : RtState) (l : BitVec 64 × Nat) (d : MachineData) :
+/-- **The claim with the effects `Em` so far**, the bytes `G` unstated, the runtime at `σ`, worker `0`'s line
+`l`. -/
+structure RunE (Em : DataMem) (G : BitVec 64 → Prop) (σ : RtState) (l : BitVec 64 × Nat) (d : MachineData) :
     Prop where
-  acc : Acc x.rt x.Stk x.σ0 x.T x.lines (Function.update x.lines 0 l) x.m0 x.j x.Jx x.H G σ d.dmem (x.E t)
+  acc : Acc x.rt x.Stk x.σ0 x.T x.lines (Function.update x.lines 0 l) x.m0 x.j x.Jx x.H G σ d.dmem Em
   scr : ScratchAt d.dmem x.cell0 l
-  win : x.WinEq d.dmem (x.E t)
+  win : x.WinEq d.dmem Em
   wr : SameOutside x.m0.dmem d.dmem x.Wr
   df : d.df = false
+
+/-- **The claim before task `t`**: the effects of the tasks before it. -/
+abbrev RunAt (t : Nat) (G : BitVec 64 → Prop) (σ : RtState) (l : BitVec 64 × Nat) (d : MachineData) : Prop :=
+  x.RunE (x.E t) G σ l d
 
 /-- The claim before task `t`. -/
 def Run (t : Nat) (d : MachineData) : Prop := ∃ G σ l, x.RunAt t G σ l d
@@ -171,10 +176,10 @@ theorem Ok.run_start : x.RunAt x.c.start (fun _ ↦ False) x.σ0 (x.lines 0) x.m
   exact hacc
 
 /-- **A step that writes only the claim's stack** keeps the claim, the stack now unstated. -/
-theorem Ok.run_stack {t : Nat} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat} {d d' : MachineData}
-    (h : x.RunAt t G σ l d) {W : BitVec 64 → Prop} (hW : ∀ p, W p → scratchRet x.m0 x.S p)
+theorem Ok.run_stack {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat}
+    {d d' : MachineData} (h : x.RunE Em G σ l d) {W : BitVec 64 → Prop} (hW : ∀ p, W p → scratchRet x.m0 x.S p)
     (hs : SameOutside d.dmem d'.dmem W) (hk : Kept d.dmem d'.dmem) (hdf : d'.df = false) :
-    x.RunAt t (fun p ↦ G p ∨ x.Stk p) σ l d' := by
+    x.RunE Em (fun p ↦ G p ∨ x.Stk p) σ l d' := by
   obtain ⟨acc, -⟩ := acc_stack h.acc hx.heapReads (fun p hp ↦ hx.stk_safe hp) (fun p hp ↦ hx.stk_got hp)
     (hs.mono fun p hp ↦ .inl (hW p hp)) hk
   refine ⟨acc, h.scr.of_sameOutside hk hs fun i hi _ hw ↦ ?_, fun i hi ↦ ?_,
@@ -185,11 +190,11 @@ theorem Ok.run_stack {t : Nat} {G : BitVec 64 → Prop} {σ : RtState} {l : BitV
 
 /-- **A call into the runtime** that takes no gift and keeps the live blocks, its scratch stack inside the claim's:
 the claim continues, the call's writes now unstated. -/
-theorem Ok.run_rt0 {t : Nat} {G : BitVec 64 → Prop} {σ σ' : RtState} {l : BitVec 64 × Nat} {d1 d2 : MachineData}
-    {Sc : Nat} (h : x.RunAt t G σ l d1) (hpost : RtPost x.rt Sc σ σ' (fun _ ↦ False) d1 d2)
+theorem Ok.run_rt0 {Em : DataMem} {G : BitVec 64 → Prop} {σ σ' : RtState} {l : BitVec 64 × Nat}
+    {d1 d2 : MachineData} {Sc : Nat} (h : x.RunE Em G σ l d1) (hpost : RtPost x.rt Sc σ σ' (fun _ ↦ False) d1 d2)
     (hlive : σ'.live = σ.live) (hhole : HoleKept d1 d2) (hstk : ∀ p, scratch d1 Sc p → scratchRet x.m0 x.S p)
     (hdf : d2.df = false) :
-    x.RunAt t (fun p ↦ G p ∨ (σ.own p ∨ scratch d1 Sc p ∨ False ∨ (d1.dmem.get? p).isNone)) σ' l d2 := by
+    x.RunE Em (fun p ↦ G p ∨ (σ.own p ∨ scratch d1 Sc p ∨ False ∨ (d1.dmem.get? p).isNone)) σ' l d2 := by
   have acc := h.acc
   have hs : SameOutside d1.dmem d2.dmem fun p ↦ σ.own p ∨ scratch d1 Sc p ∨ False ∨ (d1.dmem.get? p).isNone :=
     hpost.2.2.2.1
@@ -240,8 +245,8 @@ theorem Ok.run_rt0 {t : Nat} {G : BitVec 64 → Prop} {σ σ' : RtState} {l : Bi
     · exact .inr (.inr (.inr (.inr (.inr (.inl (isNone_of_kept acc.kept h1))))))
 
 /-- **The job's regions hold their entry bytes** along the claim. -/
-theorem Ok.run_rs {t : Nat} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat} {d : MachineData}
-    (h : x.RunAt t G σ l d) {p : BitVec 64} (hp : InRegions x.rs p) : d.dmem.get? p = x.m0.dmem.get? p := by
+theorem Ok.run_rs {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat} {d : MachineData}
+    (h : x.RunE Em G σ l d) {p : BitVec 64} (hp : InRegions x.rs p) : d.dmem.get? p = x.m0.dmem.get? p := by
   have hj : InRegions (x.rs ++ [x.win]) p := let ⟨r, hr, hin⟩ := hp; ⟨r, List.mem_append_left _ hr, hin⟩
   have hsf := hx.jb_safe hj
   refine h.wr p fun hw ↦ ?_
@@ -255,8 +260,8 @@ theorem Ok.run_rs {t : Nat} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 
   · exact hsf.not_rtMem h1
 
 /-- **The invariant's clauses on the job's regions** along the claim. -/
-theorem Ok.run_E {t : Nat} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat} {d : MachineData}
-    (h : x.RunAt t G σ l d) : x.toDArgs.E d.dmem :=
+theorem Ok.run_E {Em : DataMem} {G : BitVec 64 → Prop} {σ : RtState} {l : BitVec 64 × Nat} {d : MachineData}
+    (h : x.RunE Em G σ l d) : x.toDArgs.E d.dmem :=
   (DArgs.inv_iff.mp hx.inv).1.of_agree (fun _ hp ↦ hx.run_rs h hp)
     fun i hi ↦ h.acc.kept _ ((DArgs.inv_iff.mp hx.inv).1.2.2.2.2.2.1 i hi)
 
