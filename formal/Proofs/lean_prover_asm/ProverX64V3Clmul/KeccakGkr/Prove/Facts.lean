@@ -230,8 +230,12 @@ theorem obj_clean {q : BitVec 64 × Nat} (hq : q ∈ [(reg c.m0 .rsi, 88), (reg 
 
 theorem got_clean {l : Label} (hl : l ∈ runtimeSyms) : Clean c (gotAddr l) 8 := by
   obtain ⟨hw, hnw, hno⟩ := he.rt.2.2.2.2.1.1 l hl
-  exact ⟨hnw, hw.1, fun i hi ↦ he.notOut_of (he.rt.2.2.2.2.2 l hl i hi) (hno i hi) fun hs ↦
-    (he.disp.own _ hs).2 l hl i hi (by unfold InRange; rw [BitVec.sub_self]; decide)⟩
+  refine ⟨hnw, hw.1, fun i hi ↦ ?_⟩
+  -- Out's third part is what the dispatch writes (`X.W`), off the `SCRATCH` cells: no GOT slot.
+  rintro (h | h | h)
+  · exact hno i hi h
+  · exact he.rt.2.2.2.2.2 l hl i hi (he.out_stack h).1
+  · exact (he.disp.own_W h).2 l hl i hi (by unfold InRange; rw [BitVec.sub_self]; decide)
 
 end ProvePre
 

@@ -56,13 +56,16 @@ abbrev nMax : Nat := 192153584101141162
 structure P903 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   p : P883 c g d
   nle : nM c ≤ nMax
-  res : g 82 = 0 ∨ g 82 ≠ 0 ∧ ∃ tns, FoldsT c g tns d ∧ MidRun c (sumsBl c g :: blkF c g tns) d
+  res : g 82 = 0 ∨ g 82 ≠ 0 ∧ (g 82).toNat % 8 = 0 ∧
+    ∃ tns, FoldsT c g tns d ∧ MidRun c (sumsBl c g :: blkF c g tns) d
 
 /-- **The buffer allocated**: `P883`, the buffer a block of the run. -/
 structure PSum (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   p : P883 c g d
   nle : nM c ≤ nMax
   ne : g 82 ≠ 0
+  /-- The buffer aligned to `8`, as `malloc` returns it. -/
+  al : (g 82).toNat % 8 = 0
   run : ∃ tns, FoldsT c g tns d ∧ MidRun c (sumsBl c g :: blkF c g tns) d
 
 /-- **`PSum`, the buffer's first `k` bytes zero.** -/
@@ -168,7 +171,7 @@ theorem PSum.congr (h : PSum c g d) (e : ∀ i < 122, g' i = g i) : PSum c g' d 
   obtain ⟨tns, hf, hr⟩ := h.run
   have e82 := e 82 (by decide)
   have e'' : ∀ i < 122, i ≠ 82 → g' i = g i := fun i hi _ ↦ e i hi
-  exact ⟨h.p.congr e'', h.nle, by rw [e82]; exact h.ne,
+  exact ⟨h.p.congr e'', h.nle, by rw [e82]; exact h.ne, by rw [e82]; exact h.al,
     ⟨tns, hf.congr e'', by rw [sumsBl, blkF_congr e'', e82]; exact hr⟩⟩
 
 theorem PZ.congr {k : Call → Nat} (h : PZ k c g d) (e : ∀ i < 122, g' i = g i) : PZ k c g' d :=
@@ -236,11 +239,12 @@ theorem P883.keepF (h : P883 c g d) (hf : FoldsT c g tns d)
 /-- **`PSum` across a change of memory** that keeps the blocks of the run but the buffer and the
 first claim's `mu`, with the run at the new memory. -/
 theorem PSum.keepF (hp : P883 c g d) (hnle : nM c ≤ nMax) (hne : g 82 ≠ 0)
+    (hal : (g 82).toNat % 8 = 0)
     (hf : FoldsT c g tns d) (hag : AgreeBl (blkF c g tns) d.dmem d'.dmem)
     (hrun : MidRun c (sumsBl c g :: blkF c g tns) d')
     (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length))
     (hdf : d'.df = false) : PSum c g d' :=
-  ⟨hp.keepF hf hag (hrun.sublist (List.sublist_cons_self _ _)) hmu hdf, hnle, hne,
+  ⟨hp.keepF hf hag (hrun.sublist (List.sublist_cons_self _ _)) hmu hdf, hnle, hne, hal,
     ⟨tns, hf.keep hag, hrun⟩⟩
 
 /-- **`PZ` across the function's own writes** on the call's stack, missing `mu`. -/
@@ -249,9 +253,9 @@ theorem PZ.write {k : Call → Nat} (he : Entry c) (h : PZ k c g d) (hk48 : k c 
     (hW : ∀ p, W p → scratchRet c.m0 c.n p)
     (hmu : AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) (24 * (firstM c).mu.length))
     (hdf : d'.df = false) : PZ k c g d' := by
-  obtain ⟨⟨hp, hnle, hne, tns, hf, hr⟩, hz⟩ := h
+  obtain ⟨⟨hp, hnle, hne, hal, tns, hf, hr⟩, hz⟩ := h
   have hag := hr.agree_stack he hs hW
-  refine ⟨PSum.keepF hp hnle hne hf (hag.of_sub fun b hb ↦ List.mem_cons_of_mem _ hb)
+  refine ⟨PSum.keepF hp hnle hne hal hf (hag.of_sub fun b hb ↦ List.mem_cons_of_mem _ hb)
     (hr.write he hk hs hW) hmu hdf, fun i hi ↦ ?_⟩
   exact ((hag _ List.mem_cons_self) i (show i < 48 * nM c by omega)).trans (hz i hi)
 

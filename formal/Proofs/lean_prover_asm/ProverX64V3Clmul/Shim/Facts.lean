@@ -62,11 +62,15 @@ def elems (r : Run) (i : Nat) : List HeapBlock :=
 
 end Run
 
+/-- `start`'s result slot, `40(%rsp)`: the frame's offset `48`. -/
+def Ctx.res (c : Ctx) : BitVec 64 := c.base + BitVec.ofNat 64 48
+
 section
 variable {Trace Block : Type}
 
 /-- **The run is `start`'s**: the model's preconditions, `start` returning the program, the
-program's bytes and blocks, the witness's elements, their shape, the blocks fresh and distinct. -/
+program's bytes (in the slot) and blocks (its layout's), the witness's elements, their shape, the
+blocks fresh and distinct. -/
 structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Run) : Prop where
   encodes : Encodes x r.A
   mainFrame : x.adv.mainFrame < 2 ^ 32
@@ -81,6 +85,9 @@ structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Ru
   start : startRun (r.hd x) (ProverAsm.Model.Shim.Contents.ofAreas r.A) r.o = .ok r.program
   pbytes : r.pbytes.length = 216
   prog : PR.progOf r.dh r.pbytes r.program r.bl
+  pslot : BytesAt r.dh c.res r.pbytes
+  pok : ProgramOk r.dh c.res
+  pbl : r.bl = programBlocks r.dh c.res
   witness : SliceAt 48 8 PR.witnessElem r.dh r.wptr r.program.decoded.witness
   wlen : r.wlen = r.program.decoded.witness.length
   wcap : r.wlen ≤ r.wcap ∧ r.wcap < 2 ^ 63
@@ -88,6 +95,17 @@ structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Ru
   shape : WitnessShape r.dh r.wptr r.wlen
   fresh : ∀ b ∈ r.bl ++ wBlocks r.dh r.wptr r.wlen r.wcap, FreshB c b
   nodup : (r.bl ++ wBlocks r.dh r.wptr r.wlen r.wcap).Nodup
+
+/-- **The run's program at `a`**: its 216 bytes there, in memory that agrees with `start`'s on its
+blocks. -/
+theorem RunOk.programAt [Kraken.Labels] {PR : ProgramRepr} {c : Ctx} {x : Input} {r : Run}
+    (hr : RunOk PR c x r) {d : DataMem} {a : BitVec 64} (hb : BytesAt d a r.pbytes)
+    (hag : ∀ b ∈ r.bl, ∀ i < b.2,
+      d.get? (b.1 + BitVec.ofNat 64 i) = r.dh.get? (b.1 + BitVec.ofNat 64 i)) :
+    PR.programAt d a r.program r.bl :=
+  ProgramRepr.programAt_copy (a := c.res) ⟨⟨r.pbytes, hr.pbytes, hr.pslot, hr.prog⟩, hr.pok, hr.pbl⟩
+    (fun i hi ↦ by
+      rw [hb i (by rw [hr.pbytes]; exact hi), hr.pslot i (by rw [hr.pbytes]; exact hi)]) hag
 
 /-- **The writes the entry makes** past `start`'s success: the rate's check, the buffer's,
 `cpu::prove`'s result (`proveBytes` of the program). -/

@@ -137,7 +137,7 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1000 (PDiv2 c) g' st') ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1006 (PDivL2 c) g' st') st := by
   obtain ⟨⟨hPS, hz⟩, h126⟩ := hA.p
-  obtain ⟨hp883, hnle, hne, tns, hf, ⟨lines, σc, hr⟩, hpos, hdj⟩ := hPS
+  obtain ⟨hp883, hnle, hne, hal, tns, hf, ⟨lines, σc, hr⟩, hpos, hdj⟩ := hPS
   obtain ⟨wl1, wm1, wl2, wm2⟩ := w970_w
   obtain ⟨z1, z2⟩ := w970_last
   let env := c970.envAt k g st.data
@@ -195,7 +195,7 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       · obtain ⟨e, hlt'⟩ := mu_addr he hi
         rw [e] at h
         exact he.block_not_stack hr hbuf (hlast _ h) (he.frame_stack (by omega))
-    refine ⟨PSum.keepF hp883 hnle hne hf hagF ⟨⟨lines, σc, hr1⟩, hpos, hdj⟩ hmu (hm.df.trans hp883.k.df),
+    refine ⟨PSum.keepF hp883 hnle hne hal hf hagF ⟨⟨lines, σc, hr1⟩, hpos, hdj⟩ hmu (hm.df.trans hp883.k.df),
       fun i hi ↦ ?_⟩
     by_cases hi' : i < 48 * nM c - 48
     · -- written before: not by the walk
@@ -215,7 +215,7 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     rcases hq with rfl | rfl | rfl <;> simp <;> omega
   have hch : g' 122 = 512#64 := by
     show (if (SBool.cmp .ult .W64 nS (.lit 512)).eval env then nS.eval env else BitVec.ofNat 64 512) = _
-    rw [ult_cond hn (by omega) (by decide)]
+    rw [ult_lit hn (by omega) (by decide)]
     simp only [show ¬nM c < 512 by omega, decide_false]
     rfl
   have hq : g' 123 = BitVec.ofNat 64 (nM c / 512) := by

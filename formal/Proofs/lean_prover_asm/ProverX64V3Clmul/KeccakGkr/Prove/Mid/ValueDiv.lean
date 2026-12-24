@@ -53,7 +53,8 @@ theorem AtI.congr (h : AtI c g d) (e : ∀ i < 122, g' i = g i) : AtI c g' d := 
   have e84 := e 84 (by decide); have e85 := e 85 (by decide); have e86 := e 86 (by decide)
   have e87 := e 87 (by decide); have e88 := e 88 (by decide); have e89 := e 89 (by decide)
   exact ⟨by rw [e82]; exact h.sums, by rw [e83, e81]; exact h.sumsLen, by rw [e85]; exact h.cw,
-    by rw [e86, e84]; exact h.cwLen, by rw [e88]; exact h.bw, by rw [e89, e87]; exact h.bwLen⟩
+    by rw [e86, e84]; exact h.cwLen, by rw [e88]; exact h.bw, by rw [e89, e87]; exact h.bwLen,
+    by rw [e82]; exact h.sumsAl⟩
 
 omit [Kraken.Labels] in
 theorem blk1239_congr (e : ∀ i < 122, g' i = g i) : blk1239 c g' = blk1239 c g := by
@@ -79,8 +80,8 @@ theorem P1239.of_dmem (h : P1239 c g d) {d' : MachineData} (hd : d'.dmem = d.dme
   · obtain ⟨df, g30, g31, g56, seg, sl, sc, sc0, pt, pl, cl, wl, mu, eq, el, v⟩ := hk
     exact ⟨hdf.trans df, g30, g31, g56, by rw [hd]; exact seg, sl, sc, sc0, by rw [hd]; exact pt,
       pl, by rw [hd]; exact cl, wl, by rw [hd]; exact mu, by rw [hd]; exact eq, el, v⟩
-  · obtain ⟨s, sl, cw, cwl, bw, bwl⟩ := hai
-    exact ⟨by rw [hd]; exact s, sl, by rw [hd]; exact cw, cwl, by rw [hd]; exact bw, bwl⟩
+  · obtain ⟨s, sl, cw, cwl, bw, bwl, al⟩ := hai
+    exact ⟨by rw [hd]; exact s, sl, by rw [hd]; exact cw, cwl, by rw [hd]; exact bw, bwl, al⟩
 
 end
 

@@ -111,7 +111,7 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
   let env := c910.envAt k g st.data
   have hb0 := region0 hA (A := c910) rfl
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
-  obtain ⟨hp883, hnle, hne, tns, hf, hrun⟩ := hA.p
+  obtain ⟨hp883, hnle, hne, hal, tns, hf, hrun⟩ := hA.p
   have hlt := nM_lt he
   have hge := nM_ge he
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -222,7 +222,7 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
     show some (g 17, 2016) = _
     rw [hA.fixed.base_eq]
   · show PZ k919 c g st2.data
-    refine ⟨PSum.keepF hp883 hnle hne hf (hag1.of_sub (fun b hb ↦ List.mem_cons_of_mem _ hb)
+    refine ⟨PSum.keepF hp883 hnle hne hal hf (hag1.of_sub (fun b hb ↦ List.mem_cons_of_mem _ hb)
       |>.trans hagB) ⟨⟨lines, σc, hr2⟩, hpos, hdj⟩ hmu hdf2, fun i hi ↦ ?_⟩
     have := hset0 i hi (hdstC _ (inRange_of_lt _ hi))
     rw [this, hrsi]

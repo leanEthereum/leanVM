@@ -69,6 +69,8 @@ structure AtTask [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   lowCap : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 48) 8 1024
   highCap : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 80) 8 (2 ^ (r.length - 10))
   distinct : lo ≠ hi
+  /-- No block newly live but the tables' and the scratches' lines. -/
+  fresh : NewLiveIn σ σc X.T lines linesc (tableBlocks r lo hi)
 
 end
 
@@ -351,6 +353,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       high := htab h.high
       words := ?_
       distinct := h.distinct
+      fresh := (h.fresh.trans (.of_live_eq hlive)).weaken fun _ hb _ ↦ by rwa [List.append_nil] at hb
       lowCap := hw1 (by decide) (by decide) (hold (by decide) (by decide) h.lowCap)
       highCap := by
         have := hw1 (o := 80) (by decide) (by decide) (hfind (v := .reg .r14) (by decide) (by decide))

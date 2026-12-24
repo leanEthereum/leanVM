@@ -158,7 +158,7 @@ theorem c919_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hP1 : PZ k919 c g st1.data :=
     hA.p.write he (Nat.sub_le _ _) hk1 hs1 (fun p hp ↦ lim0_stack he hb0 hp)
       (agree_muWalk he hb0 (hm.sameOutside_within hA.wf wm)) (hm.df.trans hA.p.1.p.k.df)
-  obtain ⟨-, -, -, tns, -, ⟨lines, σc, hr⟩, -, -⟩ := hP1.1
+  obtain ⟨-, -, -, -, tns, -, ⟨lines, σc, hr⟩, -, -⟩ := hP1.1
   refine At2.nextF (B := c970) (H' := NoH) hA hm hpc e970 (fresh_last he hA hlow h126 hr
       List.mem_cons_self) (fun q hq ↦ ?_) (fun q hq ↦ ?_)
     (covered_cov (fun _ _ ↦ rfl) e970_cov fun a h ↦ h)

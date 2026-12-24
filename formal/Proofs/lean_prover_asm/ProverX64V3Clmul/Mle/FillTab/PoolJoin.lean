@@ -136,22 +136,15 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
         obtain ⟨h1', h2', h3'⟩ := hStat (.inl (Runtime.inRange_add (by decide) hi))
         exact hag1 _ h1' h2' h3'
     · rw [hrdi]
-      have hvt : ∀ (o : Nat) {v : Nat}, o + 8 ≤ 48 → WordAt dz (addrOf vtLabel + BitVec.ofNat 64 o) 8 v →
-          WordAt M1 (addrOf vtLabel + BitVec.ofNat 64 o) 8 v := fun o _ ho hwd ↦ hwd.of_agree fun j hj ↦ by
-        rw [FillDbl.addr_ofNat_add]
-        have hin : InRange (addrOf vtLabel) 48 (addrOf vtLabel + BitVec.ofNat 64 (o + j)) :=
-          Runtime.inRange_add (by decide) (by omega)
-        have hs : X.Shared linesc dz (addrOf vtLabel + BitVec.ofNat 64 (o + j)) :=
-          .inr (.inr (.inr (.inr (.inl hin))))
-        exact hag1 _ hs (fun hm ↦ (hdisp.apart _ (.inl ⟨hT, hm⟩)).2.2.2.2.1 hin)
-          fun he ↦ hitA.2.2.2.2.1 (he ▸ hin)
-      obtain ⟨⟨v0, v8, v16, v24, v32, v40⟩, hvnw⟩ := hdisp.vt
-      have hv0 := hvt 0 (by decide) (by rw [BitVec.add_zero]; exact v0)
-      rw [BitVec.add_zero] at hv0
-      refine fill_jobAt (fun h0 ↦ ?_) hM1.data hM1.vt hM1.tasks
-        ⟨hv0, hvt 8 (by decide) v8, hvt 16 (by decide) v16, hvt 24 (by decide) v24,
-          hvt 32 (by decide) v32, hvt 40 (by decide) v40⟩ hvnw
-      have := congrArg BitVec.toNat h0
+      have hvt : ∀ {v : Nat}, WordAt dz vtSlot 8 v → WordAt M1 vtSlot 8 v := fun hwd ↦
+        hwd.of_agree fun j hj ↦ by
+          have hin : InRange vtSlot 8 (vtSlot + BitVec.ofNat 64 j) := Runtime.inRange_add (by decide) hj
+          have hs : X.Shared linesc dz (vtSlot + BitVec.ofNat 64 j) := .inr (.inr (.inr (.inr (.inl hin))))
+          exact hag1 _ hs (fun hm ↦ (hdisp.apart _ (.inl ⟨hT, hm⟩)).2.2.2.2.1 hin)
+            fun he ↦ hitA.2.2.2.2.1 (he ▸ hin)
+      obtain ⟨v40, hvnw⟩ := hdisp.vt
+      refine ⟨fun h0 ↦ ?_, hM1.data, hM1.vt, hM1.tasks, hvt v40, hvnw⟩
+      have := congrArg BitVec.toNat (show y.data = 0 from h0)
       rw [show y.data = fb m0 + BitVec.ofNat 64 72 from rfl, fb_off hpre (by decide)] at this
       simp at this
     · refine hdisp.pub.cellW.of_agree fun i hi ↦ ?_
@@ -162,7 +155,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     hM1.agree q (fun he ↦ hq (.inr he)) fun hb ↦ hq (.inl hb)
   have hPBown : ∀ q, PB S m0 X dz q → ¬ σc.own q ∧ GotApart q 1 := fun q hq ↦ hq.elim
     (fun ⟨hsc, _⟩ ↦ ⟨(hmid.stack hpre (hsr hsc)).2.1, (hmid.stack hpre (hsr hsc)).2.2.2⟩)
-    fun hpo ↦ hdisp.own q (hPMs hpo.poolMem.2)
+    fun hpo ↦ hdisp.own_W (.inl ⟨hT, hpo.poolMem.2⟩)
   have hrt1 : RtAt rt σc M1 :=
     RtAt.of_same (d := dz) ⟨hmid.frame.2.1, hmid.frame.2.2.1, hmid.frame.2.2.2.2.2⟩ hkd1 hsoz
       (fun q hq ↦ hq.elim (fun hb ↦ (hPBown q hb).1) fun he ↦ he ▸ (hdisp.own _ hitS).1)
@@ -274,7 +267,11 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     (fun i h1' h2' ↦ hkDs _ (.inl ⟨hT, .inl (Runtime.inRange_add (by decide) h2')⟩)
       (hncnt i h2' (.inr (by unfold poolEntry at h1'; omega))))
     fun i hi ↦ hkDs _ (hgpcF i hi).1 (hgpcF i hi).2
-  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -⟩, -⟩ := hpost
+  -- The trampoline keeps the live blocks, so `drain` leaves none newly live but the lines.
+  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep⟩, -⟩ := hpost
+  have hnew : NewLiveIn σc σ' X.T linesc lines' [] :=
+    hkeep (ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live hpT hdk rt X.tbs X.off h24 y
+      (addrOf vtLabel) X.cell (fun _ _ ↦ True))
   -- The callee-saved registers.
   have hkm : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg m r = reg st1.data r :=
     fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hkeep1 hr
@@ -500,7 +497,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
   have hdf6 : st6.data.df = false :=
     hm6.df.trans (hm5.df.trans (hm4.df.trans hdf3))
   refine claims_tail hp hfree hpre h (B := PB S m0 X dz) (fun q hq ↦ hq) (d1 := m) (d2 := st3.data)
-    (fun q hqi hb ↦ hM1.agree q hqi hb) hkd1 (fun q hq ↦ ?_) hran hstep hsv3.2 (st2 := st6)
+    (fun q hqi hb ↦ hM1.agree q hqi hb) hkd1 (fun q hq ↦ ?_) hran hstep hnew hsv3.2 (st2 := st6)
     (fun q hqi hb ↦ h26o q fun hin ↦ hb (.inr ⟨hT, .inl hin⟩)) hk26 hpool6 hpc6 hrsp6 hdf6 hrbx6
   rcases hq with ((hsc | hc | hrm) | hf)
   · have hq0 := hscD (Trace.scratchRet_of_scratch hsc)

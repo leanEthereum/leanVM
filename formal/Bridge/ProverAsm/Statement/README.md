@@ -4,7 +4,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 
 ## End statements (`Prove.lean`)
 
-- `Theorems placed stackSize`: `ProveCorrect` and `ExecuteCorrect` together, for the hosts that place the pinned functions (`placed`) and the stack bound `stackSize`, both parameters until the ingested code lands.
+- `Theorems placed S Sw frames`: `ProveCorrect` and `ExecuteCorrect` together, for the hosts that place the pinned functions (`placed`), with the runtime's contracts at the stack budget `S` (`drain`'s up to the workers' `Sw`) and `S + frames` bytes of stack for the entries. `placed` and `frames` are parameters until the ingested code lands and a proof bounds the entries' frames; the final instance fixes `S` and `Sw` at values `TCB-runtime.md` justifies (`S = 0` would make `RuntimeOk` unsatisfiable).
 - `ProveCorrect`: `leanvm_prover_prove` on an input that spells a valid `x` with a rate below `2^32` returns a status that `ProveOutcome` allows, or stops at an allocation failure's entry.
 - `ExecuteCorrect`: `leanvm_prover_execute` on an input that spells a valid `x` and a buffer of fewer than `2^32` words returns a status that `ExecuteOutcome` allows, or stops at an allocation failure's entry.
 - `ProveOutcome`: the statuses `prove` may return and the output they come with: `OK` with `Input.proof`'s bytes, `BUFFER_TOO_SMALL` with their length, `ALLOC_FAILED`, `INVALID_RATE` exactly for a rate outside `1..4`, `UNCONSTRAINED_READS`, `WITNESS_OUT_OF_RANGE` or `GRIND_FAILED` as the statement's executor and prover fail, a `FAULT_*` as `Input.FaultsWith`; never `BAD_INPUT` or `BAD_PROGRAM`.
@@ -21,7 +21,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 - `EntryPre`: the entries' premises: the input at RDI spells `x` (`InputAt`), the output's struct at RSI names a buffer (`OutputAt`), the stack and the return address are in place, the runtime's contracts hold (`RuntimeOk`), and the input, output, buffer, stack and runtime's memory are apart, and the hole `[2^62, 2^63)` is unmapped (`HoleUnmapped`, user decision 11).
 - `Returns`: the run returns to the caller with the callee-saved registers and mapped memory kept, memory changed only in the output's written words, the buffer, the stack, the runtime's memory and memory unmapped at entry, and `post` holding; or it stops at an allocation failure's entry.
 - `OutRegion`: the output's words `2` and `3` and the buffer.
-- `RuntimeOk`: some runtime, stack budget, thread-local block, worker-id cell and `SCRATCH` `@DTPOFF` for which `ProverAsm.Runtime.Contracts` hold and the entry state meets `RtPre`.
+- `RuntimeOk S Sw`: at the stack budgets `S` and `Sw`, some runtime, thread-local block, worker-id cell and `SCRATCH` `@DTPOFF` for which `ProverAsm.Runtime.RuntimeContracts` hold and the entry state meets `RtPre`.
 - `allocFailureEntries`, `AtAllocFailure`: the allocation error handler's entries, and the machine at one.
 - `proveLabel`, `executeLabel`: the entries' labels.
 
@@ -43,6 +43,7 @@ This directory holds the trusted statements about the pinned prover (`formal/Bri
 ## Runtime (`Runtime.lean`, `Runtime/`)
 
 - `Contracts`: the runtime's contracts together: the C library's memory functions, the allocator, a futex wake, `__tls_get_addr`, `log10`, and the thread pool's setup and dispatch.
+- `RuntimeContracts`: `Contracts` at the budget `S`, `drain`'s at every budget from `S` to the workers' `Sw`, and `Once::call`'s at every budget: what `RuntimeOk` asks.
 - `RtState`, `Runtime`, `LiveApart`, `RtPre`, `RtPost`, `KeepsLive`: the runtime's ghost state, its invariant, and the frame of a call into it.
 - `InHole`, `HoleUnmapped`, `HoleKept`: the hole `[2^62, 2^63)`, no byte of it data memory, and a call that maps or takes none of its bytes, which every runtime contract that may write or take unmapped bytes states.
 - `wordOf`, `WordAt`, `scratch`, `UpToScratch`: words in memory and the scratch stack a callee may overwrite.

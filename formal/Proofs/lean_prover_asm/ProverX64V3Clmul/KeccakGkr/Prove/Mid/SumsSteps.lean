@@ -14,7 +14,7 @@ public import ProverAsm.Heavy
 - `c903_step`: a null buffer stops; `n < 2` is infeasible; else `memset`'s GOT slot joins the cut
   (`c910X0`, then `c910`).
 
-`sumsN_eval`, `n48S_eval`, `ult_cond`: the code's `n`, `48 n` and an unsigned comparison.
+`sumsN_eval`, `n48S_eval`, `ult_lit`: the code's `n`, `48 n` and an unsigned comparison.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -67,7 +67,7 @@ theorem n48S_eval (he : Entry c) {env : Env} (h31 : env.vars 31 = BitVec.ofNat 6
 
 omit [Kraken.Labels] in
 /-- The code's `x < b`, unsigned. -/
-theorem ult_cond [Kraken.Labels] {env : Env} {x : Sym} {a b : Nat}
+theorem ult_lit [Kraken.Labels] {env : Env} {x : Sym} {a b : Nat}
     (hx : x.eval env = BitVec.ofNat 64 a) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (SBool.cmp .ult .W64 x (.lit b)).eval env = decide (a < b) := by
   simp only [SBool.eval, CmpOp.apply, Sym.eval, hx, low_W64]
@@ -149,9 +149,9 @@ theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
       · exact hpv.midRun
       · exact hpv.midRun.sublist (List.sublist_cons_self _ _)
     refine ⟨(hP.keepF hf hag hrunF hmu hdf).congr e, hb, ?_⟩
-    rcases hres with ⟨h0, -⟩ | ⟨hne, -, hpv⟩
+    rcases hres with ⟨h0, -⟩ | ⟨hne, hal, hpv⟩
     · exact .inl h0
-    · refine .inr ⟨hne, tns, (hf.keep hag).congr e, ?_⟩
+    · refine .inr ⟨hne, hal, tns, (hf.keep hag).congr e, ?_⟩
       rw [blkF_congr e]
       exact hpv.midRun
   · -- the overflow: `handle_error`
@@ -182,7 +182,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   · -- `n < 2`: infeasible
     rintro st' ⟨-, hc, -⟩
     have h2 : (SBool.cmp .ult .W64 nS (.lit 2)).eval env = true := hc.1
-    rw [ult_cond hn (by omega) (by decide)] at h2
+    rw [ult_lit hn (by omega) (by decide)] at h2
     simp only [decide_eq_true_eq] at h2
     omega
   · rintro st1 ⟨hm, hc, hpc⟩
@@ -193,7 +193,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
         (by show g 82 = _; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]) (g 82).isLt] at h0
       simp only [decide_eq_false_iff_not] at h0
       exact fun h ↦ h0 (by rw [h]; rfl)
-    obtain ⟨-, tns, hf, hrun⟩ := hP.res.resolve_left hne
+    obtain ⟨-, hal, tns, hf, hrun⟩ := hP.res.resolve_left hne
     set g' := gOf σ910 env
     have hlow : ∀ i < 127, g' i = g i := fun i hi ↦ gOf_keep fun q hq ↦ by
       simp only [σ910, List.mem_singleton] at hq; subst hq; dsimp; omega
@@ -207,7 +207,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     have hmu := agree_muWalk he hb0 (hm.sameOutside_within hA.wf wm1)
     have hdf : st1.data.df = false := hm.df.trans hP.p.k.df
     have hPS : PSum c g st1.data :=
-      PSum.keepF hP.p hP.nle hne hf (hag.of_sub fun b hb ↦ List.mem_cons_of_mem _ hb) hrun1 hmu hdf
+      PSum.keepF hP.p hP.nle hne hal hf (hag.of_sub fun b hb ↦ List.mem_cons_of_mem _ hb) hrun1 hmu hdf
     -- `c903`'s regions are the entry's.
     have hlowR : c903.regions g' = entryC.regions (gE c) := by
       rw [← regions_onEntry hA ⟨rfl, rfl⟩]
@@ -229,7 +229,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       rw [Cut.regions_get]
       show some (g' 17, 2016) = _
       rw [hlow 17 (by decide), hA.fixed.base_eq]
-    obtain ⟨-, -, -, tns', -, ⟨lines, σc, hr⟩, -, -⟩ := h0.p
+    obtain ⟨-, -, -, -, tns', -, ⟨lines, σc, hr⟩, -, -⟩ := h0.p
     have hb8 : (c910X0.envAt k g' st1.data).base 8 = gotAddr "memset" := by
       rw [Env.base_eq (n := 8)]
       show (c910X0.regions g')[8]? = _

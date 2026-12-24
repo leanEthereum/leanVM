@@ -66,13 +66,6 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 @[expose] public section
 
-/-- The trampoline: the `call` of `chunks_mut`'s `for_each` closure for `step_sums`' sums. -/
-def sumsTramp : Label :=
-  "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutANtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192j2_Kj1_NCINvB4_10chunks_mutB13_NCINvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open9step_sumsKB25_Es0_0E0E0E0B2H_"
-
-/-- The closure's vtable (`1054`). -/
-def sumsVt : Label := ".Lanon.1c3fde9392cb6b7d548c96c127253740.18"
-
 /-- **The sums job's layout**: the environment's words, the buffer, the groups, the folds and
 `committed`. -/
 structure SumsLayout where

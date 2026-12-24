@@ -253,6 +253,9 @@ def rdxS : Sym := .bin .add .W64 r8S (.bin .mul .W64 r8S (.lit 2))
 /-- The row's eight scalars: `rows + 8 · rdx`. -/
 def rowAt : Sym := .bin .add .W64 (.var 114) (.bin .mul .W64 rdxS (.lit 8))
 
+/-- The row's address as the edge to `rw` gives it: the rows' buffer loaded from their `Vec`. -/
+def rowAtL : Sym := .bin .add .W64 (.load 10 8 8) (.bin .mul .W64 rdxS (.lit 8))
+
 /-- The row's loads (directive 166): its eight scalars (region 11, ghost 49). -/
 def rw : Cut2 where
   i := 166

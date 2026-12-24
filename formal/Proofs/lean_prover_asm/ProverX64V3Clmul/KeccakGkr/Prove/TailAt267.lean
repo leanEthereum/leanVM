@@ -104,6 +104,8 @@ structure P267 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
   /-- `block_weights`' length, `64 · 2^slot_log` (`ProvePre.bws`): `step_sums` and `to_vec` see a
   nonempty table. -/
   bws : c.output.blockWeights.size = 64 * 2 ^ (shM c).slotLog
+  /-- Every block has a positive size (`tailBl_pos`, `SwCall`): each is a real allocation. -/
+  blPos : ∀ b ∈ tailBl c g, 0 < b.2
 
 end
 

@@ -200,7 +200,8 @@ theorem movedAt_witness (c : Call) (hb : c.base.toNat < 2 ^ 61) {n ne nc nb : Na
   -- a `Vec<F192>` of `len` zeros from `B`, its header at frame byte `e`, in its block
   have vec : ∀ {R : BitVec 64 → Prop} (e B len : Nat), e % 8 = 0 → e + 24 ≤ 536 →
       wWord n ne nc nb (e / 8) = len → wWord n ne nc nb (e / 8 + 1) = B →
-      wWord n ne nc nb (e / 8 + 2) = len → len < 2 ^ 63 → 2 ^ 62 ≤ B → B % 8 = 0 → B + 24 * len ≤ 2 ^ 64 →
+      wWord n ne nc nb (e / 8 + 2) = len → len < 2 ^ 63 → 2 ^ 62 ≤ B → B % 8 = 0 →
+      B + 24 * len ≤ 2 ^ 64 →
       (∀ o < 24, R (fa c (e + o))) → (∀ t < 24 * len, R (BitVec.ofNat 64 (B + t))) →
       VecEAt R (fullMem (wByte c n ne nc nb)) (fa c e) (List.replicate len 0) := by
     intro R e B len h8 he h0 h1 h2 hlen hB hB8 hl hRf hRb

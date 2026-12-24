@@ -331,13 +331,14 @@ theorem DrainPost.ranInOrder [Kraken.Labels] {S T : Nat} {job : Job}
 /-- **The inline path**: with fewer than two tasks or threads the dispatcher calls the trampoline
 itself, on the tasks `[0, n)` as its worker `w0`. Under the trampoline's contract that call leaves
 the claims run in index order (`RanInOrder`, one claim), outside the scratch stack and the runtime's
-memory, the runtime stepped (`DrainRt`), the callee-saved registers and data memory kept, or reaches
+memory, the runtime stepped (`RtStep`) with no block newly live but the scratches' lines (the claim
+keeps the live blocks, `KeepsLiveJob`), the callee-saved registers and data memory kept, or reaches
 a stop entry. -/
 theorem inline_spec [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {job : Job} {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     {Ready : Claim → DataMem → Prop} {eff : Claim → DataMem → DataMem}
     {Same : DataMem → DataMem → Prop} {H : DataMem → List (BitVec 64 × Nat)}
-    (hjob : JobSpec rt S T tbs off job cell Inv J Ready eff Same H) {w0 : Nat} (hw0 : w0 < T)
+    (hjob : KeepsLiveJob rt S T tbs off job cell Inv J Ready eff Same H) {w0 : Nat} (hw0 : w0 < T)
     (hn : 0 < job.tasks) (σ : RtState) (lines : Nat → BitVec 64 × Nat) :
     SpecOrStop job.entry
       (fun m ↦ ClaimPre S job cell Inv J Ready ⟨0, job.tasks, w0⟩ m ∧
@@ -345,13 +346,14 @@ theorem inline_spec [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} 
         ∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p)
       (fun m m' ↦ RanInOrder T job.tasks eff Same m.dmem
           (fun q ↦ scratch m S q ∨ RtMem σ T lines m.dmem q) m'.dmem ∧
-        DrainRt rt T tbs off σ lines m m' ∧ Saved m m' ∧ m'.df = false) := by
+        (∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m' ∧ NewLiveIn σ σ' T lines lines' []) ∧
+        Saved m m' ∧ m'.df = false) := by
   intro m hP
   refine (hjob ⟨0, job.tasks, w0⟩ ⟨hn, Nat.le_refl _, hw0⟩ σ lines m hP).mono fun _ hpo ↦
     hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf, -⟩, hst, -⟩
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf, -⟩, hst, -, -, hnew⟩
   exact ⟨hpc, hsp, ⟨[⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩, hs,
-    fun q hq ↦ hso q fun h' ↦ hq (h'.imp_right And.left)⟩, ⟨σ', lines', hst⟩, hsv, hdf⟩
+    fun q hq ↦ hso q fun h' ↦ hq (h'.imp_right And.left)⟩, ⟨σ', lines', hst, hnew⟩, hsv, hdf⟩
 
 end
 

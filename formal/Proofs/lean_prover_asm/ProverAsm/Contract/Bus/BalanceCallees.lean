@@ -189,13 +189,20 @@ def TasksNextSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-! ## `prove_bytecode_share`'s fold -/
 
-/-- `from_iter(&mut iter)`'s entry state: the runtime at `σ`; the result's 24 bytes at RDI; at RSI the iterator: the
-pairs' start `ptr` and end, then the address of `r`; the scalars `v`, an even number, at `ptr`; `r` at `rp`; the
-four apart, off the stack, none of the runtime's. -/
+/-- The read-only data `from_iter` reads: the reduction's nibble table, which it loads with `vmovdqa`. -/
+def foldHalvesTables : List (Label × List UInt8) := [(".LCPI385_0", reduceNibbles)]
+
+/-- `from_iter(&mut iter)`'s entry state: the runtime at `σ`; its read-only data at its labels (`foldHalvesTables`),
+none of the runtime's, which its allocation may write, and apart from the result it writes; the result's 24 bytes at
+RDI; at RSI the iterator: the pairs' start `ptr` and end, then the address of `r`; the scalars `v`, an even number,
+at `ptr`; `r` at `rp`; the four apart, off the stack, none of the runtime's. -/
 def FoldHalvesPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : List E) (r : E) (ptr rp : BitVec 64)
     (m : MachineData) : Prop :=
   let it := reg m .rsi
-  RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem (reg m .rdi) 24 ∧ UsizeAt m.dmem it ptr.toNat ∧
+  RtPre rt S σ m ∧ m.df = false ∧ Statement.TablesAt m S foldHalvesTables ∧
+    (∀ t ∈ Statement.tableRegions foldHalvesTables, ∀ i < t.2, ¬ σ.own (t.1 + BitVec.ofNat 64 i)) ∧
+    Statement.ApartTables (reg m .rdi) 24 foldHalvesTables ∧ Mapped m.dmem (reg m .rdi) 24 ∧
+    UsizeAt m.dmem it ptr.toNat ∧
     UsizeAt m.dmem (off it 8) (ptr.toNat + 24 * v.length) ∧ UsizeAt m.dmem (off it 16) rp.toNat ∧
     v.length % 2 = 0 ∧ 24 * v.length < 2 ^ 63 ∧ EsAt m.dmem ptr v ∧ EsAt m.dmem rp [r] ∧
     Regions σ m S [(reg m .rdi, 24), (it, 24), (ptr, 24 * v.length), (rp, 24)]
@@ -282,6 +289,7 @@ pointers, `F192::ONE` and `products_into`'s constants. -/
 def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
   UsizeAt d y.data y.c.toNat ∧ UsizeAt d y.c y.tv.toNat ∧ UsizeAt d (off y.c 8) y.gv.toNat ∧
     UsizeAt d (off y.c 16) y.cv.toNat ∧ UsizeAt d (off y.c 24) y.pv.toNat ∧
+    NoWrap y.data 8 ∧ NoWrap y.c 32 ∧ NoWrap y.tv 24 ∧ NoWrap y.gv 24 ∧ NoWrap y.cv 24 ∧ NoWrap y.pv 72 ∧
     UsizeAt d (off y.tv 8) y.tp.toNat ∧ UsizeAt d (off y.tv 16) y.tasks.length ∧ NoWrap y.tp (24 * y.tasks.length) ∧
     (∀ i (h : i < y.tasks.length), UsizeAt d (off y.tp (24 * i)) y.tasks[i].1 ∧
       UsizeAt d (off y.tp (24 * i + 8)) y.tasks[i].2.1 ∧ UsizeAt d (off y.tp (24 * i + 16)) y.tasks[i].2.2) ∧

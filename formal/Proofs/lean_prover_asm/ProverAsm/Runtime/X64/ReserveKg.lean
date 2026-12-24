@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.X64.FinishGrowKg
 public meta import ProverAsm.Runtime.X64.Reserve
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal4
 public meta import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal4
+import ProverAsm.Heavy
 
 /-!
 # `do_reserve_and_handle` of `keccak_gkr`, by its cuts
@@ -489,4 +490,5 @@ theorem reserve_kg_spec [Host] {k kf : Nat} (hp : Placed code k)
 
 end
 
+#guard_axioms reserve_kg_spec
 end ProverAsm.Runtime.X64.ReserveKg

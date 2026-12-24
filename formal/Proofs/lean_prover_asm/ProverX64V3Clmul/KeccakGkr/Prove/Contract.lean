@@ -128,6 +128,34 @@ def ConstAt (Rd : BitVec 64 → Prop) (d : DataMem) (l : Label) (n v : Nat) : Pr
   ProverAsm.Runtime.WordAt d (ProverAsm.Runtime.addrOf l) n v ∧ NoWrap (ProverAsm.Runtime.addrOf l) n ∧
     ∀ i < n, Rd (ProverAsm.Runtime.addrOf l + BitVec.ofNat 64 i)
 
+/-- **A dispatch's vtable** at the label `l`: its `call` slot (offset `40`) the trampoline `tramp`,
+its `48` bytes read bytes (`Rd`, so no write of the run reaches them) that do not wrap around. -/
+def ProveVt (Rd : BitVec 64 → Prop) (d : DataMem) (l tramp : Label) : Prop :=
+  ProverAsm.Runtime.VtableSlotAt d (ProverAsm.Runtime.addrOf l) 40 (Kraken.label! tramp) ∧
+    NoWrap (ProverAsm.Runtime.addrOf l) 48 ∧
+    ∀ i < 48, Rd (ProverAsm.Runtime.addrOf l + BitVec.ofNat 64 i)
+
+/-- The trampoline: the `call` of `map_collect`'s `for_each` closure for `step_sums`' `BitFold`s. -/
+def foldsTramp : Label :=
+  "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_11map_collectNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul8bit_fold7BitFoldNCINvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open9step_sumsKj2_Es_0E0E0B1Y_"
+
+/-- The closure's vtable (`787`). -/
+def foldsVt : Label := ".Lanon.1c3fde9392cb6b7d548c96c127253740.16"
+
+/-- The trampoline: the `call` of `chunks_mut`'s `for_each` closure for `step_sums`' sums. -/
+def sumsTramp : Label :=
+  "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_19for_each_chunks_mutANtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x34F192j2_Kj1_NCINvB4_10chunks_mutB13_NCINvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open9step_sumsKB25_Es0_0E0E0E0B2H_"
+
+/-- The sums closure's vtable (`1054`). -/
+def sumsVt : Label := ".Lanon.1c3fde9392cb6b7d548c96c127253740.18"
+
+/-- `drain_into_slots`' claim closure for `AtInstance::value`: the vtable `.Lanon…12`'s `call`. -/
+def vTramp : Label :=
+  "_RNCINvCsbEINLP2WzYj_8parallel16drain_into_slotsTuNtNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field8gf2_64x313F192UnreducedENCINvB4_21map_reduce_with_stateuBL_NCINvB4_11fold_reduceBL_NCNvMs_NtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4openNtB31_10AtInstance5value0NCB2W_s_0NCB2W_s0_0E0RB2U_NCB2y_s_0B4h_E0Es_0B33_"
+
+/-- `AtInstance::value`'s closure's vtable. -/
+def vVt : Label := ".Lanon.1c3fde9392cb6b7d548c96c127253740.12"
+
 /-- **`Witness::prove`'s precondition**: the model's witness `w`, `committed`, `output`, the
 transcript's sponge `sp`, proof `pf` and openings `os` in the heap `h`; `Rd` holds the bytes the
 function only reads; the dispatch's parameters `X`, its workers' scratches `lines`, `Sc` bytes of
@@ -208,6 +236,12 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
   perm : ConstAt Rd m.dmem permLabel 512 permValue
   /-- `fold_group::<N>`'s nibble masks, the byte `15` each. -/
   masks : ∀ N ∈ FoldGroup.chunkCounts, ConstAt Rd m.dmem (FoldGroup.maskLabel N) 1 15
+  /-- The dispatches' vtables: the `BitFold`s' (`foldsVt`, its `call` slot `foldsTramp`), the
+  sums' (`sumsVt`, `sumsTramp`) and `AtInstance::value`'s (`vVt`, `vTramp`), read bytes.
+  Satisfiable, all in one memory: `proveVt_sat` (`Mid/DispKitSitesSat`). -/
+  vt : ProveVt Rd m.dmem foldsVt foldsTramp
+  vtS : ProveVt Rd m.dmem sumsVt sumsTramp
+  vtV : ProveVt Rd m.dmem vVt vTramp
 
 omit [Kraken.Labels] in
 /-- At the caller's depth `KECCAK_DEPTH = 12`, `slot_log` is `6`: `QKECCAK_SLOTS + QKECCAK_SPARE =
