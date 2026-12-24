@@ -237,14 +237,15 @@ theorem ret_step (h : x.Ok) (hp : Placed code k) {G G' : BitVec 64 → Prop} {σ
       (x.j.eff (x.first t) (x.rows (x.E t) t) mc.dmem))
     (hfr : SameOutside mc.dmem st2.data.dmem fun p ↦ x.J p ∨ HeapAt x.H mc.dmem p ∨
       HeapAt x.H st2.data.dmem p ∨ RtFrame x.Ss σ σ' 0 noLines noLines mc p)
-    (hsaved : Saved mc st2.data) (hdf2 : st2.data.df = false) (hpc2 : st2.pc = retOf mc)
+    (hsaved : Saved mc st2.data) (hdf2 : st2.data.df = false) (hhole : HoleKept mc st2.data)
+    (hpc2 : st2.pc = retOf mc)
     (hrsp2 : rspOf st2.data = rspOf mc + 8#64) (hret : retOf mc = Host.addrOf (k + 30)) :
     Eventually (step1 Host.exe) (Out x k t) st2 := by
   have hF := h.F_toNat; have hFn := h.F_nw
   have hss : ∀ p, scratch x.m0 x.S p → Safe x.σ0 x.m0 x.J x.H p := fun p hp' ↦ h.stack_safe (h.scratch_ret hp')
   have hJ : ∀ p, x.J p → ¬ x.σ0.own p ∧ (x.m0.dmem.get? p).isSome := fun p hp' ↦ h.j_ok hp'
   have acc2 := acc_call h.seq acc hpost hpre hrel hsaved.2
-    (fun p hp' ↦ ⟨h.sink_scratch ersp hp', hss _ (h.sink_scratch ersp hp')⟩) hJ
+    (fun p hp' ↦ ⟨h.sink_scratch ersp hp', hss _ (h.sink_scratch ersp hp')⟩) hJ hhole
   rw [show x.j.eff (x.first t) (x.rows (x.E t) t) (x.E t) = x.E (t + 1) from (E_succ hd.lo).symm] at acc2
   have hsafe2 : ∀ p, Safe x.σ0 x.m0 x.J x.H p → ¬ scratch mc x.Ss p →
       st2.data.dmem.get? p = mc.dmem.get? p := fun p hs hns ↦ safe_call acc hpost hfr hs hns
@@ -477,8 +478,8 @@ theorem call_step (h : x.Ok) (hp : Placed code k) {G : BitVec 64 → Prop} {σ :
     fun i hi ↦ acc.safe_not_own (h.rs_safe (hrow i hi)), hgot,
     fun i hi hj ↦ h.rsJ _ (hrow i hi) hj, fun p hp' ↦ h.fresh p (acc.rtMem_back hp')⟩
   refine (hpreS.bind fun st2 hst2 ↦ ?_)
-  rcases hst2 with ⟨hpc2, hrsp2, ⟨⟨σ', hrel, hpost, hfr⟩, hsaved, hdf2, -⟩⟩ | hstop
-  · exact ret_step h hp hd ersp ereg' er14 er15 hsame keepc acc hpost hPre hrel hfr hsaved hdf2 hpc2 hrsp2
+  rcases hst2 with ⟨hpc2, hrsp2, ⟨⟨σ', hrel, hpost, hfr⟩, hsaved, hdf2, hhole⟩⟩ | hstop
+  · exact ret_step h hp hd ersp ereg' er14 er15 hsame keepc acc hpost hPre hrel hfr hsaved hdf2 hhole hpc2 hrsp2
       hpc.2
   · exact .done _ (.inl hstop)
 

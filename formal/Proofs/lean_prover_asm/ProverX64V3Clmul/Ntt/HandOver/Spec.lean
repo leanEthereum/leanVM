@@ -102,7 +102,7 @@ theorem post_of_final (h : x.Ok) {m' : MachineData} (hf : Final x m') :
   obtain ⟨d, hd, ho⟩ := acc.rel
   have hk : Kept x.m0.dmem m'.dmem := acc.kept
   have hso : SameOutside x.m0.dmem m'.dmem (fun p ↦ ¬ x.Keep p) := fun p hp' ↦ hkeep p (not_not.mp hp')
-  refine ⟨σ', x.lines, ⟨⟨d, hd, fun p hp' ↦ ho p fun hg ↦ hp' (acc.sub p hg)⟩, hsaved, hdf⟩,
+  refine ⟨σ', x.lines, ⟨⟨d, hd, fun p hp' ↦ ho p fun hg ↦ hp' (acc.sub p hg)⟩, hsaved, hdf, acc.hole⟩,
     ⟨acc.rtAt, fun i hi ↦ ⟨?_, fun hpos ↦ acc.keeps _ ((h.tls i hi).2.1 hpos), (h.tls i hi).2.2.1,
       fun p hp' ↦ ⟨acc.safe_not_own (h.cell_safe hi hp'), ((h.tls i hi).2.2.2 p hp').2⟩⟩,
       fun i hi _ hp' ↦ .inr (.inr ⟨i, hi, hp'⟩), fun b hb _ ↦ acc.keeps b hb,

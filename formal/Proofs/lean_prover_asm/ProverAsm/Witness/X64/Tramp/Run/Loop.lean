@@ -91,7 +91,7 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
   have hu0 : BitVec.ofNat 64 (frameWord st.data 8) = g 38 := by
     rw [fw8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   -- the state and `u`, live blocks
-  obtain ⟨σ, hrtσ, -, hlive, -, -⟩ := id hrt
+  obtain ⟨⟨σ, hrtσ, -, hlive, -, -⟩, -⟩ := id hrt
   have hstL : (g 32, blockBytes) ∈ σ.live := by rw [hlive]; simp
   have huL : (g 38, blockBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hstM, hstW, -⟩ := hrtσ.2.1.2.2 _ hstL

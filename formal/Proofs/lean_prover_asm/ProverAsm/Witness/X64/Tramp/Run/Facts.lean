@@ -301,16 +301,16 @@ section
 variable [Kraken.Labels]
 
 /-- **The runtime now** of the claim (`Tramp.RtNow`): from the runtime at the entry, with the
-claim's live blocks `bs`. -/
+claim's live blocks `bs`, and the hole kept since the entry (`Tramp.RtNowH`). -/
 abbrev RtNow (x : Ctx) (bs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
-  Tramp.RtNow x.rt x.T x.tbs x.off x.lines x.σ0 x.m0 bs d
+  Tramp.RtNowH x.rt x.T x.tbs x.off x.lines x.σ0 x.m0 bs d
 
-/-- **The runtime survives a write off it** (`Tramp.RtNow.frame`). -/
+/-- **The runtime survives a write off it**, and so does the hole (`Tramp.RtNowH.frame`). -/
 theorem RtNow.frame {x : Ctx} {bs : List (BitVec 64 × Nat)} {d d' : DataMem} (h : RtNow x bs d)
     (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ p, W p → ¬ x.σ0.own p ∧ ¬ Unm x.m0 p ∧ OffRt x.σ0 x.T x.tbs x.off x.lines p) :
     RtNow x bs d' :=
-  Tramp.RtNow.frame h hk hs hW
+  Tramp.RtNowH.frame h hk hs hW
 
 /-- A byte between the claim's stack's bottom and its return address is on it. -/
 theorem Ok.stackOf {x : Ctx} (hx : Ok x) {a : BitVec 64} (h1 : x.lo.toNat ≤ a.toNat)
