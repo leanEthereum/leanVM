@@ -38,21 +38,21 @@ def σ294_294 : List (Nat × Sym) := [(72, .bin .add .W64 (.var 72) (.lit 32)),
 def σ294_311 : List (Nat × Sym) := [(72, top4S), (73, bot4S), (78, top4S), (79, bot4S),
   (80, .bin .sub .W64 (.var 31) (.var 41)), (81, .lit 0)]
 
-theorem e294_294 : edgeOkF 18 σ294_294 c294 c294 13 w294.S0 [(14, 0, 32)] = true := by heavy_decide
-theorem x294_1 : exitOk 48 c294.toCut w294.S1 (.var 16) [(14, 0, 32)] = true := by heavy_decide
-theorem e294_239 : edgeOkF 18 σNext c294 c239 13 w294.S2 [(14, 0, 32)] = true := by heavy_decide
-theorem e294_311 : edgeOkF 18 σ294_311 c294 c311 13 w294.S3 [(14, 0, 32)] = true := by heavy_decide
+theorem e294_294 : edgeOkF 18 σ294_294 c294 c294 13 w294.S0 [(14, 0, 32)] = true := by decide +kernel
+theorem x294_1 : exitOk 48 c294.toCut w294.S1 (.var 16) [(14, 0, 32)] = true := by decide +kernel
+theorem e294_239 : edgeOkF 18 σNext c294 c239 13 w294.S2 [(14, 0, 32)] = true := by decide +kernel
+theorem e294_311 : edgeOkF 18 σ294_311 c294 c311 13 w294.S3 [(14, 0, 32)] = true := by decide +kernel
 theorem c294_294 : [(0, 0, 48), (4, 0, 296)].all (covered σ294_294 [] c294 c294) = true := by decide
 theorem c294_239 : [(0, 0, 48), (4, 0, 296)].all (covered σNext [] c294 c239) = true := by decide
 theorem c294_311 : [(0, 0, 48), (4, 0, 296)].all (covered σ294_311 [] c294 c311) = true := by decide
 theorem w294_0 : ∀ t < 4, ∀ u < 8, findWrite 14 (8 * t + u) w294.S0.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem w294_1 : ∀ t < 4, ∀ u < 8, findWrite 14 (8 * t + u) w294.S1.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem w294_2 : ∀ t < 4, ∀ u < 8, findWrite 14 (8 * t + u) w294.S2.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 theorem w294_3 : ∀ t < 4, ∀ u < 8, findWrite 14 (8 * t + u) w294.S3.mem = some (xorS t, u) := by
-  heavy_decide
+  decide +kernel
 
 section
 variable [Host] {k S : Nat} {a : LoneArgs} {m0 : MachineData}

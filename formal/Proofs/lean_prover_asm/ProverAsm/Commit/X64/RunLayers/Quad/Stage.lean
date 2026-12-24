@@ -66,40 +66,40 @@ theorem stores_of {Sy : SState} {mul : Bool} (h : storesOk Sy mul = true) :
   have := h j hj (4 * w + t) (by omega) u hu
   rwa [show (4 * w + t) / 4 = w by omega, show (4 * w + t) % 4 = t by omega] at this
 
-theorem e405_432s : edgeOkF 18 σS2 (c405 true) (c432 true) 13 w405s.S0 [] = true := by heavy_decide
+theorem e405_432s : edgeOkF 18 σS2 (c405 true) (c432 true) 13 w405s.S0 [] = true := by decide +kernel
 theorem c405_432s : ((c405 true).dirty ++ []).all (covered σS2 [] (c405 true) (c432 true)) = true := by
   decide
 theorem e432_306ks : edgeOkF 18 σ306 (c432 true) (c306 true) 13 w432s.S0 chunks = true := by
-  heavy_decide
+  decide +kernel
 theorem e432_306ms : edgeOkF 18 σ306 (c432 true) (c306 true) 13 w432s.S1 chunks = true := by
-  heavy_decide
+  decide +kernel
 theorem c432_306s : [(0, 0, 48), (4, 0, 680)].all (covered σ306 [] (c432 true) (c306 true)) = true := by
   decide
 theorem e432_229ks : edgeOkF 18 σ306 (c432 true) (c229 true) 13 w432s.S0 chunks = true := by
-  heavy_decide
+  decide +kernel
 theorem e432_229ms : edgeOkF 18 σ306 (c432 true) (c229 true) 13 w432s.S1 chunks = true := by
-  heavy_decide
+  decide +kernel
 theorem c432_229s : [(0, 0, 48), (4, 0, 680)].all (covered σ306 [] (c432 true) (c229 true)) = true := by
   decide
-theorem e405_432n : edgeOkF 18 σS2 (c405 false) (c432 false) 13 w405n.S0 [] = true := by heavy_decide
+theorem e405_432n : edgeOkF 18 σS2 (c405 false) (c432 false) 13 w405n.S0 [] = true := by decide +kernel
 theorem c405_432n : ((c405 false).dirty ++ []).all (covered σS2 [] (c405 false) (c432 false)) = true := by
   decide
 theorem e432_306kn : edgeOkF 18 σ306 (c432 false) (c306 false) 13 w432n.S0 chunks = true := by
-  heavy_decide
+  decide +kernel
 theorem e432_306mn : edgeOkF 18 σ306 (c432 false) (c306 false) 13 w432n.S1 chunks = true := by
-  heavy_decide
+  decide +kernel
 theorem c432_306n : [(0, 0, 48), (4, 0, 680)].all (covered σ306 [] (c432 false) (c306 false)) = true := by
   decide
 theorem e432_229kn : edgeOkF 18 σ306 (c432 false) (c229 false) 13 w432n.S0 chunks = true := by
-  heavy_decide
+  decide +kernel
 theorem e432_229mn : edgeOkF 18 σ306 (c432 false) (c229 false) 13 w432n.S1 chunks = true := by
-  heavy_decide
+  decide +kernel
 theorem c432_229n : [(0, 0, 48), (4, 0, 680)].all (covered σ306 [] (c432 false) (c229 false)) = true := by
   decide
-theorem w432s_k : storesOk w432s.S0 false = true := by heavy_decide
-theorem w432s_m : storesOk w432s.S1 true = true := by heavy_decide
-theorem w432n_k : storesOk w432n.S0 false = true := by heavy_decide
-theorem w432n_m : storesOk w432n.S1 true = true := by heavy_decide
+theorem w432s_k : storesOk w432s.S0 false = true := by decide +kernel
+theorem w432s_m : storesOk w432s.S1 true = true := by decide +kernel
+theorem w432n_k : storesOk w432n.S0 false = true := by decide +kernel
+theorem w432n_m : storesOk w432n.S1 true = true := by decide +kernel
 
 
 /-! ## The second stage -/

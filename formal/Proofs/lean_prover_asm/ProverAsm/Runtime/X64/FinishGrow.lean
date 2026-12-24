@@ -3,6 +3,7 @@ module
 public import Elf.X64.Sym.Cfg.Got
 public import Elf.X64.Sym.Cfg.Rt
 public import Elf.X64.Sym.WalkCmd
+public import Elf.X64.Sym.ReplaceLow
 public import Elf.X64.Sym.Relabel
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
@@ -121,16 +122,6 @@ def cZero (x : Sym) : SBool := .cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)
 
 end
 
-theorem setWidth_replaceLow (v : BitVec 64) (y : BitVec 8) :
-    BitVec.setWidth 8 (v.replaceLow y) = y := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
-  have h := BitVec.getLsbD_append (x := v.drop 8) (y := y) (i := i)
-  simp only [hi, ite_true] at h
-  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
-  simp [hi, show i < 64 by omega]
-  exact h
 
 /-- **The size test passed**: the size `size · new_cap` does not overflow and is at most
 `2^63 - align`, for an alignment (ghost 8) of at most `8`. -/

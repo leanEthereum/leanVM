@@ -18,6 +18,9 @@ nonzero) and `c239`, both without a source, and the `memcpy` of the source's blo
 namespace ProverAsm.Commit.X64.RunLayers.Lone
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Statement.Commit ProverAsm.Model.Ntt
 open ProverX64V3Clmul.Ntt.RunLayersClosure4 LeanVM.Parameters
 
@@ -105,7 +108,7 @@ theorem shl_word {x s : Nat} (hx : 2 ^ s * x < 2 ^ 64) :
 theorem src_some [Host] {S : Nat} {a : LoneArgs} {m0 : MachineData} (h : LonePre S a m0)
     {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
     p ≠ 0 ∧ len = a.bufLen ∧ Mapped m0.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
-      OffStackL m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+      OffStack m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
       Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hm⟩ := h
   rw [hs] at hm
@@ -164,15 +167,15 @@ def σAdd (blk : Sym) : List (Nat × Sym) :=
 def σ45 : List (Nat × Sym) :=
   [(34, .bin .mul .W64 (.var 4) (.load 7 0 8)), (35, .load 1 48 8), (36, .load 1 24 8)]
 
-theorem e22_109 : edgeOkF 18 (σMul blkS) c22 c109 13 w22.S6 [(4, 0, 296)] = true := by heavy_decide
-theorem e22_239 : edgeOkF 18 (σAdd blkS) c22 c239 13 w22.S5 [(4, 0, 296)] = true := by heavy_decide
+theorem e22_109 : edgeOkF 18 (σMul blkS) c22 c109 13 w22.S6 [(4, 0, 296)] = true := by decide +kernel
+theorem e22_239 : edgeOkF 18 (σAdd blkS) c22 c239 13 w22.S5 [(4, 0, 296)] = true := by decide +kernel
 theorem c22_109 : (c22.dirty ++ [(4, 0, 296)]).all (covered (σMul blkS) [] c22 c109) = true := by decide
 theorem c22_239 : (c22.dirty ++ [(4, 0, 296)]).all (covered (σAdd blkS) [] c22 c239) = true := by decide
-theorem e22_45 : callOk2 σ45 [] [] c22 c45 13 w22.S10 [(4, 0, 8)] [] [] = true := by heavy_decide
+theorem e22_45 : callOk2 σ45 [] [] c22 c45 13 w22.S10 [(4, 0, 8)] [] [] = true := by decide +kernel
 theorem c22_45 : (c22.dirty ++ [(4, 0, 8)] ++ []).all (covered σ45 (exOf [] []) c22 c45) = true := by
   decide
-theorem x22_3 : exitOk 48 c22.toCut w22.S3 (.var 16) [(4, 0, 296)] = true := by heavy_decide
-theorem x22_4 : exitOk 48 c22.toCut w22.S4 (.var 16) [(4, 0, 296)] = true := by heavy_decide
+theorem x22_3 : exitOk 48 c22.toCut w22.S3 (.var 16) [(4, 0, 296)] = true := by decide +kernel
+theorem x22_4 : exitOk 48 c22.toCut w22.S4 (.var 16) [(4, 0, 296)] = true := by decide +kernel
 
 /-! ## The loops' numbers from a leaf -/
 
@@ -289,7 +292,7 @@ def After22 (k S : Nat) (a : LoneArgs) (m0 : MachineData) (st : MachineState) : 
 
 set_option maxHeartbeats 1000000 in
 /-- **From `c22`.** -/
-theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) c22 (P22B S a m0) g st) :
     Eventually (step1 Host.exe) (After22 k S a m0) st := by
@@ -420,7 +423,7 @@ theorem c22_step (hp : Placed code k) {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : 
     unfold Apart at hsap
     have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hb1 : LoneBase S a m0 st1.data := base_step (lim := [(4, 0, 8)]) hb0 rfl rfl hA.wf hm
-      (by heavy_decide) fun x hx => .inr (scr_of_inLim h hS
+      (by decide +kernel) fun x hx => .inr (scr_of_inLim h hS
         (by show (c22.regions g)[0]? = _; rw [hR]; rfl)
         (.inl (by show (c22.regions g)[4]? = _; rw [hR]; rfl)) (by decide) hx)
     have hrsp1 : rspOf st1.data = fBase 296 m0 := by

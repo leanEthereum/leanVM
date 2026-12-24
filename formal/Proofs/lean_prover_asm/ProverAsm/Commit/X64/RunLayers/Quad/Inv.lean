@@ -18,6 +18,9 @@ From the loop on, the block is outer memory and the heap (`OutB`, `HB`); the clo
 namespace ProverAsm.Commit.X64.RunLayers.Quad
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Statement.Commit.X64 (twiddleLabel TwiddlePre TwiddlePost TwiddleSpec OffStack nttRegions twiddleStack twiddleTables
+  layersShuffleBytes reduceShuffleBytes)
+open ProverAsm.Statement (TableAt TablesAt tableAlign)
 open ProverAsm.Runtime ProverAsm.Commit.X64.RunLayers ProverAsm.Model.Ntt ProverAsm.Statement.Commit
 open LeanVM.Parameters
 
@@ -34,7 +37,7 @@ variable [Host] {k S : Nat} {a : QuadArgs} {m0 : MachineData}
 theorem src_some (h : QuadPre S a m0) {p : BitVec 64} {len : Nat} (hs : a.src = some (p, len)) :
     p ≠ 0 ∧ NoWrap p (8 * len) ∧ len = a.bufLen ∧
       Mapped m0.dmem (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
-      OffStackL m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
+      OffStack m0 S (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) ∧
       Apart (p + BitVec.ofNat 64 (8 * a.start)) (8 * a.be) a.blk (8 * a.be) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hm⟩ := h
   rw [hs] at hm

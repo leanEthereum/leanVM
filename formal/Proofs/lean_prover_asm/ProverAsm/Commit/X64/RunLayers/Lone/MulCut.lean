@@ -175,7 +175,7 @@ theorem b_facts (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2} {Out' : BitVe
 cut whose first regions are `R13`'s: the leaf zeroes the buffer's 32 bytes, then `memcpy` copies
 `L ≤ 32` bytes of the block at `p` there. `B`'s facts given the block as before the call and the
 buffer: the block's bytes, then zeros. -/
-theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem buf_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2} {P Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
@@ -224,7 +224,7 @@ theorem buf_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
 /-- **A leaf's call of `memcpy` from the frame's buffer** at offset `72` into the block, to a
 row-tail cut `B`, from a cut with `R13`'s regions whose leaf writes only the frames: `memcpy` copies
 `L ≤ 32` bytes of the buffer to the block at `o`. `B`'s facts given the block after the call. -/
-theorem row_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem row_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {A B : Cut2} {P Q : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)
@@ -260,7 +260,7 @@ theorem row_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
 /-- **A leaf's call of the row tail's first `memcpy`** (to `c168`), from a cut whose first regions
 are `R13`'s: the leaf zeroes the frame's buffer at offset `72` and copies the top row's tail
 (`n mod 4` words at `src`) there. -/
-theorem tail_call {Sm : Nat} (hmc : MemcpySpecDf Sm) (hSm : Sm + 400 ≤ S)
+theorem tail_call {Sm : Nat} (hmc : MemcpySpec Sm) (hSm : Sm + 400 ≤ S)
     (h : LonePre S a m0) (hS : 400 ≤ S) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (OutB S a m0) (HB a) A P g st) (hb : LoneBase S a m0 st.data)

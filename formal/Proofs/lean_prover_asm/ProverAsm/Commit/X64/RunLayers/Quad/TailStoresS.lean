@@ -35,61 +35,61 @@ theorem k1181ns : ((run code (jumpTable code) (cutsFor (c1181 true false).ret) (
     (fun lf => retB (c1181 true false) lf.stop && (Dead true [1, 2, 3] lf.conds ||
       stLive true (c1181 true false) 0 σS len0 [] [] (List.range 8) lf)) = true := by
   rw [w1181ns]
-  heavy_decide
+  decide +kernel
 
 theorem k1181bs : ((run code (jumpTable code) (cutsFor (c1181 true true).ret) (c1181 true true).i (c1181 true true).S).getD []).all
     (fun lf => retB (c1181 true true) lf.stop && (Dead true [4, 5, 6, 7] lf.conds ||
       stLive true (c1181 true true) 1 σS (.var 78) [4] [0, 1, 2, 3] [5, 6, 7] lf)) = true := by
   rw [w1181bs]
-  heavy_decide
+  decide +kernel
 
 theorem kS0s : ((run code (jumpTable code) (cutsFor (cS true 0).ret) (cS true 0).i (cS true 0).S).getD []).all
     (fun lf => retB (cS true 0) lf.stop && (Dead true [1, 2, 3] lf.conds ||
       stLive true (cS true 0) 2 [] len2 [] [] (List.range 8) lf)) = true := by
   rw [wS0s]
-  heavy_decide
+  decide +kernel
 
 theorem kS1s : ((run code (jumpTable code) (cutsFor (cS true 1).ret) (cS true 1).i (cS true 1).S).getD []).all
     (fun lf => retB (cS true 1) lf.stop && (Dead true [5, 6, 7] lf.conds ||
       stLive true (cS true 1) 3 [] (.var 78) [] [] (List.range 8) lf)) = true := by
   rw [wS1s]
-  heavy_decide
+  decide +kernel
 
 theorem kS2s : ((run code (jumpTable code) (cutsFor (cS true 2).ret) (cS true 2).i (cS true 2).S).getD []).all
     (fun lf => retB (cS true 2) lf.stop && (Dead true [1, 2, 3] lf.conds ||
       stLive true (cS true 2) 4 [] len2 [] [] (List.range 8) lf)) = true := by
   rw [wS2s]
-  heavy_decide
+  decide +kernel
 
 theorem kS3s : ((run code (jumpTable code) (cutsFor (cS true 3).ret) (cS true 3).i (cS true 3).S).getD []).all
     (fun lf => retB (cS true 3) lf.stop && (Dead true [5, 6, 7] lf.conds ||
       stLive true (cS true 3) 5 [] (.var 78) [] [] (List.range 8) lf)) = true := by
   rw [wS3s]
-  heavy_decide
+  decide +kernel
 
 theorem kS4s : ((run code (jumpTable code) (cutsFor (cS true 4).ret) (cS true 4).i (cS true 4).S).getD []).all
     (fun lf => retB (cS true 4) lf.stop && (Dead true [1, 2, 3] lf.conds ||
       stLive true (cS true 4) 6 [] len4 [] [] (List.range 8) lf)) = true := by
   rw [wS4s]
-  heavy_decide
+  decide +kernel
 
 theorem kS5s : ((run code (jumpTable code) (cutsFor (cS true 5).ret) (cS true 5).i (cS true 5).S).getD []).all
     (fun lf => retB (cS true 5) lf.stop && (Dead true [5, 6, 7] lf.conds ||
       stLive true (cS true 5) 7 [] (.var 78) [] [] (List.range 8) lf)) = true := by
   rw [wS5s]
-  heavy_decide
+  decide +kernel
 
 theorem kS6s : ((run code (jumpTable code) (cutsFor (cS true 6).ret) (cS true 6).i (cS true 6).S).getD []).all
     (fun lf => retB (cS true 6) lf.stop && (Dead true [1, 2, 3] lf.conds ||
       stLive true (cS true 6) 8 [] len2 (List.range 8) [] [] lf)) = true := by
   rw [wS6s]
-  heavy_decide
+  decide +kernel
 
 theorem kS7s : ((run code (jumpTable code) (cutsFor (cS true 7).ret) (cS true 7).i (cS true 7).S).getD []).all
     (fun lf => retB (cS true 7) lf.stop && (Dead true [5, 6, 7] lf.conds ||
       stLive true (cS true 7) 8 [] (.var 78) (List.range 8) [] [] lf)) = true := by
   rw [wS7s]
-  heavy_decide
+  decide +kernel
 
 end
 
