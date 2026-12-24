@@ -23,27 +23,27 @@ open ProverX64V3Clmul.Prove.CpuProveExecution
 /-! ## The checks -/
 
 /-- The walk from `A` ends, every leaf an edge to `tgt` (a call's result ghost `res`), its writes in `A`'s dirty
-ranges. -/
+ranges but the `Pool`'s (`limS2`). -/
 def walkOkS (A : Cut2) (tgt : Nat → Option Cut2) (res : Nat) : Bool :=
   match run code jt cutsS2 A.i A.S with
-  | some lv => lv.all (leafOkS A tgt res A.dirty)
+  | some lv => lv.all (leafOkS A tgt res (limS2 A))
   | none => false
 
-/-- The walk from `A` ends, every leaf an edge to `tgt` or a stop call. -/
+/-- The walk from `A` ends, every leaf an edge to `tgt` or a stop call, its writes in `limS2 A`. -/
 def walkOkB (A : Cut2) (tgt : Nat → Option EdgeB) : Bool :=
   match run code jt cutsB A.i A.S with
-  | some lv => lv.all (leafOkB A tgt)
+  | some lv => lv.all (leafOkB A tgt (limS2 A))
   | none => false
 
-/-- **A leaf of a walk from `A`**, `leafOkB`'s, or a `div` of `divs2` by `65536` with RDX `0`, the walk going on
-from the state after it, its leaves `leafOkB`'s. -/
+/-- **A leaf of a walk from `A`**, `leafOkB`'s (writes in `A`'s dirty ranges, the `Pool` among them), or a `div` of
+`divs2` by `65536` with RDX `0`, the walk going on from the state after it, its leaves `leafOkB`'s. -/
 def leafOkD (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) : Bool :=
   match lf.stop with
   | .stuck i => divs2.contains i && lf.S.reg .rdx == some (.lit 0) && lf.S.reg .rcx == some (.lit 65536) &&
       match run code jt cutsD2 (i + 1) (afterDiv2 lf.S) with
-      | some lv => lv.all (leafOkB A tgt)
+      | some lv => lv.all (leafOkB A tgt A.dirty)
       | none => false
-  | _ => leafOkB A tgt lf
+  | _ => leafOkB A tgt A.dirty lf
 
 /-- The walk from `A` ends, every leaf an edge to `tgt` (`leafOkD`). -/
 def walkOkD (A : Cut2) (tgt : Nat → Option EdgeB) : Bool :=
@@ -115,7 +115,7 @@ theorem leafOkS_of_F {A : Cut2} {tgt : Nat → Option Cut2} {res : Nat} {lim : L
 /-- `walkOkS` with the leaves by `leafOkSF`. -/
 def walkOkSF (A : Cut2) (tgt : Nat → Option Cut2) (res : Nat) : Bool :=
   match run code jt cutsS2 A.i A.S with
-  | some lv => lv.all (leafOkSF A tgt res A.dirty)
+  | some lv => lv.all (leafOkSF A tgt res (limS2 A))
   | none => false
 
 theorem walkOkS_of_F {A : Cut2} {tgt : Nat → Option Cut2} {res : Nat} (h : walkOkSF A tgt res = true) :
@@ -128,7 +128,7 @@ theorem walkOkS_of_F {A : Cut2} {tgt : Nat → Option Cut2} {res : Nat} (h : wal
   · cases h
 
 /-- `leafOkB` with each edge by `edgeOkF 93` first. -/
-def leafOkBF (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) : Bool :=
+def leafOkBF (A : Cut2) (tgt : Nat → Option EdgeB) (lim : List (Nat × Nat × Nat)) (lf : Leaf) : Bool :=
   match lf.stop with
   | .at i =>
     if stopSites.contains i then lf.S.reg .rsp == some (.ptr 0 8) else
@@ -136,13 +136,13 @@ def leafOkBF (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) : Bool :=
     | some e =>
         let σ := σB e lf.S
         let p := pB σ [] A e.B
-        (edgeOkF 93 σ A e.B p lf.S A.dirty || edgeOk2 σ A e.B p lf.S A.dirty) &&
+        (edgeOkF 93 σ A e.B p lf.S lim || edgeOk2 σ A e.B p lf.S lim) &&
           (covL A p A.dirty).all (covered σ [] A e.B)
     | none => false
-  | _ => leafOkB A tgt lf
+  | _ => leafOkB A tgt lim lf
 
-theorem leafOkB_of_F {A : Cut2} {tgt : Nat → Option EdgeB} {lf : Leaf} (h : leafOkBF A tgt lf = true) :
-    leafOkB A tgt lf = true := by
+theorem leafOkB_of_F {A : Cut2} {tgt : Nat → Option EdgeB} {lim : List (Nat × Nat × Nat)} {lf : Leaf}
+    (h : leafOkBF A tgt lim lf = true) : leafOkB A tgt lim lf = true := by
   rcases lf with ⟨cs, S, stop⟩
   cases stop with
   | «at» i =>
@@ -165,12 +165,13 @@ theorem leafOkB_of_F {A : Cut2} {tgt : Nat → Option EdgeB} {lf : Leaf} (h : le
 /-- `walkOkB` with the leaves by `leafOkBF`. -/
 def walkOkBF (A : Cut2) (tgt : Nat → Option EdgeB) : Bool :=
   match run code jt cutsB A.i A.S with
-  | some lv => lv.all (leafOkBF A tgt)
+  | some lv => lv.all (leafOkBF A tgt (limS2 A))
   | none => false
 
 /-- **`walkOkBF` leaf by leaf**: each of the walk's leaves passes `leafOkBF`, one check an index. -/
 theorem walkOkBF_of_idx {A : Cut2} {tgt : Nat → Option EdgeB} {lv : List Leaf}
-    (hw : run code jt cutsB A.i A.S = some lv) (h : ∀ i < lv.length, (lv[i]?).all (leafOkBF A tgt) = true) :
+    (hw : run code jt cutsB A.i A.S = some lv)
+    (h : ∀ i < lv.length, (lv[i]?).all (leafOkBF A tgt (limS2 A)) = true) :
     walkOkBF A tgt = true := by
   unfold walkOkBF
   rw [hw]
@@ -189,9 +190,9 @@ def leafOkDF (A : Cut2) (tgt : Nat → Option EdgeB) (lf : Leaf) : Bool :=
   match lf.stop with
   | .stuck i => divs2.contains i && lf.S.reg .rdx == some (.lit 0) && lf.S.reg .rcx == some (.lit 65536) &&
       match run code jt cutsD2 (i + 1) (afterDiv2 lf.S) with
-      | some lv => lv.all (leafOkBF A tgt)
+      | some lv => lv.all (leafOkBF A tgt A.dirty)
       | none => false
-  | _ => leafOkBF A tgt lf
+  | _ => leafOkBF A tgt A.dirty lf
 
 theorem leafOkD_of_F {A : Cut2} {tgt : Nat → Option EdgeB} {lf : Leaf} (h : leafOkDF A tgt lf = true) :
     leafOkD A tgt lf = true := by

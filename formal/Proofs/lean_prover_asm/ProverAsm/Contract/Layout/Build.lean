@@ -383,6 +383,70 @@ def buildVtables : List (Label × Nat) :=
     [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel].map (·, 56) ++
     [(gPowInitVtableLabel, 40)]
 
+/-- **The layout's shifts fit in 64 bits**: Rust's `<<` on `usize` drops the bits shifted out and masks the count
+by `63` without a panic, so the model's powers of two are the machine's only where these hold. `split_stack`'s
+length `n_lanes << (mu - LOG_BATCH)` (`mu < 70`, the length below `2^64`), `build`'s steps
+`1 << taus[KECCAK]` (`cpu/layout.rs:224`) and each placed column's window `1 << p.variables`
+(`witness.rs:76`): their counts below `64`. -/
+def ShiftsFit (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
+  L.shape.mu < 70 ∧ L.shape.nLanes * 2 ^ (L.shape.mu - 6) < 2 ^ 64 ∧ L.taus.toList.getD opKeccak 0 < 64 ∧
+    ∀ c p, L.placements.getD c none = some p → p.variableCount < 64
+
+/-- **Each table's placed columns are over its height**: a placed column `i` of table `t` has `taus[t]` variables
+(`stacked_placements` at `column_kappas`), so `split_stack` hands it `2^{taus[t]}` slots, the height its fill
+asserts. -/
+def TableVars (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
+  ∀ t < 6, ∀ i < tableWidths.getD t 0, ∀ p, L.placements.getD (globalColumnBases.getD t 0 + i) none = some p →
+    p.variableCount = L.taus.toList.getD t 0
+
+/-- **`split_stack` carves the stack**: along the placed columns sorted by index (`placedOrder`) each placement's
+index is the slots placed before it and its `2^variables` slots fit in the committed length (`carve` succeeds), so
+`split_stack`'s `assert_eq!(p.index, placed)` and `split_at_mut` do not panic. -/
+def CarveOk (L : ProverAsm.Model.Layout.LayoutRs) : Prop :=
+  ∃ qLen r, ProverAsm.Model.Witness.Columns.committedLen L.shape.mu L.shape.nLanes = some qLen ∧
+    ProverAsm.Model.Witness.Columns.carve qLen (ProverAsm.Model.Witness.Columns.placedOrder L.placements)
+      (Array.replicate L.placements.length ProverAsm.Model.Witness.Columns.Win.empty) 0 = some r
+
+/-- **Each cell's count is below the powers `build` tabulates**: `values(page, i)` reads `gpow[cell.count]`
+(`g_powers(span)`, `span` at least the run's `counts`), a bounds-checked index that panics past the end. The run's
+cells are read at most `counts` times, which the trace model gives the caller. -/
+def CountsBelowSpan (a : BuildArgs) : Prop :=
+  ∀ i < a.mem.len, (a.mem.cell i).count < a.run.span
+
+/-- **Each bytecode counter is below the run's `counts`**: the counters' fill reads `gpow[tr.bytecode_count[i]]`
+(`g_powers(span)`, `span` at least `counts`), a bounds-checked index that panics past the end. `execute` sets `counts`
+past every counter (`crates/prover/lean_vm_core/src/cpu/execute.rs:918`), which the trace model gives the caller. -/
+def BytecodeCountsBelow (a : BuildArgs) : Prop :=
+  ∀ i (h : i < a.bytecodeCount.size), a.bytecodeCount[i] < a.counts
+
+/-- **The bytecode counters' window is within `bytecode_count`**: `split_stack` hands the column
+`BYTECODE_FINAL_COUNTERS` `2^variables` slots when placed (none when not), and the counters' fill reads
+`tr.bytecode_count[i]` for each slot `i`, a bounds-checked index that panics past the end. `layout_of` sizes the
+column by the bytecode (`Model.Layout.layoutOf`'s `bytecodeBlock logBytecode`), and `execute` keeps a counter per
+`pc` (`crates/prover/lean_vm_core/src/cpu/execute.rs:480`). -/
+def BytecodeWindowFits (a : BuildArgs) : Prop :=
+  ∀ p, a.layout.placements.getD bytecodeFinalCounters none = some p → 2 ^ p.variableCount ≤ a.bytecodeCount.size
+
+/-- A table's trace rows' count. -/
+def fillRows (kind : ProverAsm.Model.Witness.Tables.TableKind) (tr : ProverAsm.Model.Witness.Tables.Trace) : Nat :=
+  match kind with
+  | .arith isXor => (if isXor then tr.xor else tr.mul).size
+  | .set => tr.set.size
+  | .deref => tr.deref.size
+  | .jump => tr.jump.size
+  | .keccak => tr.keccak.size
+
+/-- **Each table's rows fit its height**: table `t`'s fill asserts its trace rows at most its height `2^{taus[t]}`
+(`assert!(n_rows <= n)`, `crates/prover/lean_vm_core/src/tables.rs:163`), which panics otherwise. `layout_of` sizes
+each table's height from its rows (`taus[t] = max (log2Ceil rows[t]) floor`), so the caller has it from the rows it
+passed. -/
+def RowsFitTaus (a : BuildArgs) : Prop :=
+  ∀ t < 6, fillRows (ProverAsm.Model.Witness.Tables.tables.getD t .set) a.trace ≤ 2 ^ a.layout.taus.toList.getD t 0
+
+/-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
+def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
+  (BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * wordOf d a 8)
+
 /-- **The block `b` is on no worker's scratch line** in `d`, read through each worker's cell (its line's capacity at
 `+8`, its buffer at `+16`), so with no name for the lines: what `T` workers with thread blocks `tbs` hold, `SCRATCH`
 at `@DTPOFF` `off`. -/
@@ -444,11 +508,18 @@ for each of the `N_COLUMNS` columns (`nColumnsRs`, `crates/verifier/src/layout.r
 the `KECCAK` input lanes (global columns `91` to `115`), which `q_keccak`'s states carry, so that `split_stack`
 hands them the empty window, as `layout_of`'s leaves them (`stacked_blocks` keeps no column on a slot of
 `q_keccak`, `crates/verifier/src/layout.rs:819`; `Model.Layout.layoutOf_keccakInputs_none`): the tables' fill
-writes no input lane, as `tableFill` says; and the stack's shape is no absurd one: `split_stack`'s length
-`n_lanes << (mu - LOG_BATCH)` is computed in 64 bits, and Rust's `<<` drops the bits shifted out without a panic, so
-the shift count is below `64` and the length below `2^64` (`mu < 70`, `n_lanes · 2^(mu - 6) < 2^64`), where the
-model's `committedLen` is the machine's; and the fills' read-only data placed as `Table::fill` asks
-(`FillRodataPlaced`, a fact of the placed image). -/
+writes no input lane, as `tableFill` says; the layout's shifts fit in 64 bits (`ShiftsFit`): `split_stack`'s
+length, `build`'s steps and each placed column's window are the model's powers of two (its `committedLen`,
+`2^taus[KECCAK]`, `2^variables`); each table's placed columns are over its height (`TableVars`), so that each
+window a table's fill gets is empty or of the table's height; `split_stack` carves the stack along the placed columns
+sorted by index (`CarveOk`), so that its assertions hold; the counters' window is within `bytecode_count`
+(`BytecodeWindowFits`), so that its index `bytecode_count[i]` does not panic; each cell's count is below `build`'s
+`span` (`CountsBelowSpan`), so that the memory image's `gpow[cell.count]` does not panic; each bytecode counter is
+below `counts` (`BytecodeCountsBelow`), so that the counters' `gpow[bytecode_count[i]]` does not panic; the fills'
+read-only data placed as `Table::fill` asks (`FillRodataPlaced`, a fact of the placed image); each table's trace rows
+at most its height (`RowsFitTaus`), so that its fill's `assert!(n_rows <= n)` does not panic; and the layout's
+placements' buffer (the block of its `Vec` at `72`), which `split_stack` reads after the fragment has written its
+frame, is data memory that does not wrap around and holds inputs off the frame. -/
 def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
     (m : MachineData) : Prop :=
@@ -465,6 +536,7 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
   let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
   let rs := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs ++ (vt ++ rod)
+  let pb := vecBlock m.dmem (off (loc.layout m) 72) 24
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
     FragmentFrame σ pool wp cell T sc S loc.frameBytes (loc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads loc m ++
       vt ++ [(addrOf gPowTablesLabel, 56)]) m ∧
@@ -490,13 +562,9 @@ def BuildPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
     (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
     RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: (rs ++ [(addrOf gPowTablesLabel, 56)])) ∧
-    GotApart (addrOf gPowTablesLabel) 56 ∧
-    a.layout.shape.mu < 70 ∧ a.layout.shape.nLanes * 2 ^ (a.layout.shape.mu - 6) < 2 ^ 64 ∧
-    FillRodataPlaced
-
-/-- The heap block of the `Vec` at `a` in `d`, `elem` bytes an entry: its buffer and its capacity's bytes. -/
-def vecBlock (d : DataMem) (a : BitVec 64) (elem : Nat) : BitVec 64 × Nat :=
-  (BitVec.ofNat 64 (wordOf d (off a 8) 8), elem * wordOf d a 8)
+    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout ∧ CarveOk a.layout ∧
+    BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧ FillRodataPlaced ∧ RowsFitTaus a ∧
+    Mapped m.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧ ∀ p, InRange pb.1 pb.2 p → a.inputs p ∧ ¬ InRange (rspOf m) loc.frameBytes p
 
 /-- The heap blocks of a `Witness` at `w` in `d`: the stack's buffer, the two `Vec<Vec<F64>>`s' buffers, and
 each of their `36` output words' and `27` input words' buffers. -/
@@ -507,7 +575,11 @@ def witnessBlocks (d : DataMem) (w : BitVec 64) : List (BitVec 64 × Nat) :=
     (List.range keccakOutputWords).map (fun k ↦ vecBlock d (off outs (24 * k)) 8) ++
     (List.range keccakInputWords).map (fun k ↦ vecBlock d (off ins (24 * k)) 8)
 
-/-- The build's result: the `Witness` at `loc.witness`, its buffers fresh heap blocks; for some chunk size of the
+/-- The build's result: the `Witness` at `loc.witness`, its buffers heap blocks handed out during the fragment and
+live at its end, each byte the runtime's or unmapped at the start or in one of the workers' scratch lines at the
+start (`sc.blocks T`, the lines `PoolReady`'s `TlsScratch` holds at the fragment's entry): a dispatch before the
+buffers' `malloc`s may regrow a worker's line and free the old one (`DispatchRt`), and `malloc` may then hand out
+its bytes, even as the same block; for some chunk size of the
 memory image's dispatch, if the model's `build` of the run at the layout with the tables' columns of `tableFill`
 is a witness `w` (it is none where the Rust's `assert!`s fail, which panic, and where a slot is left unwritten),
 the `Witness` holds it (`Stages.WitnessAt`: `w`'s stack and words, the
@@ -529,7 +601,8 @@ def BuildPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) 
     SameOutside m.dmem m'.dmem (fun p ↦ DispatchMem S σ pool wp T sc m p ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 p ∨
       InRegions (loc.frame m) p ∨ InRegions a.taken p ∨
         (¬ TablesBuilt m.dmem ∧ InRange (addrOf gPowTablesLabel) 56 p)) ∧
-    (∀ b ∈ witnessBlocks m'.dmem (loc.witness m), Fresh S σ σ' m m' b.1 b.2) ∧
+    (∀ b ∈ witnessBlocks m'.dmem (loc.witness m),
+      Handed S σ σ' (InRegions (sc.blocks T)) m m' b.1 b.2 ∧ b ∈ σ'.live) ∧
     TraceAt m'.dmem (loc.trace m) a.trace a.bytecodeCount a.counts ∧
     (∀ b ∈ traceBlocks m'.dmem (loc.trace m), b ∈ σ'.live) ∧
     Regions σ' m' S ((loc.trace m, 224) :: traceBlocks m'.dmem (loc.trace m)) ∧

@@ -58,15 +58,15 @@ section
 variable [Host] {k : Nat} {g : Nat → BitVec 64} {d : MachineData}
 
 /-- A call `callOkB` accepts returns to the cut's `ret`. -/
-theorem callOkB_ret {A : Cut2} {tgt : Nat → Option EdgeB} {l : Label} {r : Nat} {S : SState}
-    (h : callOkB A tgt l r S = true) : (A.envAt k g d).ret = (Host.addrOf (k + r)).toBitVec := by
+theorem callOkB_ret {A : Cut2} {tgt : Nat → Option EdgeB} {lim : List (Nat × Nat × Nat)} {l : Label} {r : Nat}
+    {S : SState} (h : callOkB A tgt lim l r S = true) : (A.envAt k g d).ret = (Host.addrOf (k + r)).toBitVec := by
   simp only [callOkB, Bool.and_eq_true, beq_iff_eq] at h
   rw [h.1]
   rfl
 
 /-- **A call leaf `leafOkB` accepts** returns to the cut's `ret`. -/
-theorem leafOkB_ret {A : Cut2} {tgt : Nat → Option EdgeB} {lf : Leaf} (h : leafOkB A tgt lf = true) :
-    lf.stop.RetOk (A.envAt k g d) k := by
+theorem leafOkB_ret {A : Cut2} {tgt : Nat → Option EdgeB} {lim : List (Nat × Nat × Nat)} {lf : Leaf}
+    (h : leafOkB A tgt lim lf = true) : lf.stop.RetOk (A.envAt k g d) k := by
   unfold leafOkB at h
   rcases lf with ⟨cs, S, stop⟩
   cases stop with
