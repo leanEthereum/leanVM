@@ -177,7 +177,7 @@ theorem Pre.cell_off (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.f
   have nreads : ¬ DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := fun hr ↦ by
     obtain ⟨r, hr', hin⟩ := hsc
     exact (hSA.2.2.2 q hr).2.2.2 ⟨r, List.mem_append_left _ hr', hin⟩
-  have nit : q ≠ c.itA := fun he ↦ hSP q hsc ⟨_, mI, by rw [he]; exact inRange_self _⟩
+  have nit : q ≠ c.itA := fun he ↦ hSP q hsc ⟨_, mI, by rw [he]; exact ProverX64V3Clmul.DispKit.inRange_self _⟩
   refine ⟨fun hst ↦ hIDP.2.1 q hsc ((Pre.kstk_iff hS hK w0).mp hst), ?_⟩
   rintro ((⟨-, hpm⟩ | hit | ⟨j, hj, hl⟩) | (hst | hit | hcl))
   · exact nreads (.inl (hD.2.2.2.1 q hpm))
@@ -249,7 +249,7 @@ theorem Pre.regs_arg (h : Pre c) {q : BitVec 64}
     intro r hr hrI hrW hin hm
     obtain ⟨h1, h2, -, h4, h5⟩ := h.rs_off hR hSP hSA hr hin
     have nwr := (hR.1 r hr).1.1
-    refine ⟨⟨h2, hm, h4, h5, h1, fun he ↦ not_both_of_apart hrI nwr nwI hin (he ▸ inRange_self _)⟩, fun hw ↦ ?_⟩
+    refine ⟨⟨h2, hm, h4, h5, h1, fun he ↦ not_both_of_apart hrI nwr nwI hin (he ▸ ProverX64V3Clmul.DispKit.inRange_self _)⟩, fun hw ↦ ?_⟩
     rcases hrW with hrW | hrW
     · exact not_both_of_apart hrW nwr nwW hin hw
     · exact not_both_of_apart hrW nwW nwr hw hin
@@ -314,7 +314,7 @@ theorem topo_notKitW (hI : HeadInv K c σc lines d) (hsl : ∀ s ∈ K.slots, s.
   · exact hI.pub.itStatics (by rw [← hx]; exact Or.inl hq)
   · exact nstk (hI.fr.frame_stk (base16_frame hI.fr hx))
   · exact nstk (hI.fr.frame_stk (slot_frame hI.fr (hsl s hs) hin))
-  · exact ((hI.pool hT).statics q hpm).1 (.inl (by unfold InRange at hq ⊢; unfold topoBytes at hq; omega))
+  · exact ((hI.pool hT).statics q hpm).1 (.inl hq)
   · exact nstk (hI.fr.out_stack hx).1
   · exact (hbf q hx).2 hsh
   · exact (hI.own q hsh).1 hx
