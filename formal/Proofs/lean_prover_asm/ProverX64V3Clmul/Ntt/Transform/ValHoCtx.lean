@@ -87,6 +87,47 @@ theorem Call.ho_rsJ (h : Pre c)
   · exact hslot p hin
   · exact h.win_off_J hin
 
+/-- **A safe byte meets `HoJobAt.rsOff`**: none of the dispatch's writes (the call's stack or a shared byte) and
+off the kit's lowest `24` frame bytes (the call's stack). -/
+theorem Call.ArgSafe.rsOff {q : BitVec 64} (hs : c.ArgSafe q) (hS : fsz + 8 ≤ c.S) {w0 : Nat} {bs : List Nat}
+    {σc : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd : c.DoneAt bs σc lines d)
+    (hI : ProverX64V3Clmul.DispKit.HeadInv hoK (c.kctx w0) σc lines d) :
+    ¬ ProverX64V3Clmul.DispKit.DispW hoK (c.kctx w0) d q ∧ ¬ InRange (c.kctx w0).base 24 q := by
+  have nstk := hs.notStk hS (K := hoK) rfl w0
+  refine ⟨fun hw ↦ ?_, fun hin ↦ nstk (hI.fr.frame_stk (by unfold InRange at hin ⊢; show _ < 640; omega))⟩
+  rcases HandOver.dispW_stk hI hw with h' | h'
+  · exact nstk h'
+  · exact hs.notShared hd w0 h'
+
+/-- **The job's regions but the environment's word meet `HoJobAt.rsOff`** at the hand-over's head: the captures in
+`transform`'s frame (the kit's `96` to `368`, `HandOver.frame_rsOff`), the window's words (safe), and the sink's
+`call` slot for `hslot` (its bytes safe: a named hypothesis, not in `TransformPre` nor in the held draft R1'(a)
+rev 3). -/
+theorem Call.ho_rsOff (h : Pre c) (hS : fsz + 8 ≤ c.S) {w0 : Nat} {bs : List Nat} {σc : RtState}
+    {lines : Nat → BitVec 64 × Nat} {d : MachineData} (hd : c.DoneAt bs σc lines d)
+    (hI : ProverX64V3Clmul.DispKit.HeadInv hoK (c.kctx w0) σc lines d)
+    (hslot : ∀ p, InRange (c.a.sink.vtable + BitVec.ofNat 64 vtableCall) 8 p → c.ArgSafe p) :
+    ∀ q, InRegions c.hoArgs.rs.tail q →
+      ¬ ProverX64V3Clmul.DispKit.DispW hoK (c.kctx w0) d q ∧ ¬ InRange (c.kctx w0).base 24 q := by
+  have fr : ∀ {o n : Nat}, 88 ≤ o → o + n ≤ 360 → (o < 104 → o + n ≤ 104) → (104 ≤ o → 128 ≤ o) →
+      ∀ {q}, InRange (c.tpB + BitVec.ofNat 64 o) n q →
+        ¬ ProverX64V3Clmul.DispKit.DispW hoK (c.kctx w0) d q ∧ ¬ InRange (c.kctx w0).base 24 q := by
+    intro o n h1 h2 h3 h4 q hq
+    obtain ⟨o', h5, h6, rfl⟩ := h.frameByte (by omega) hq
+    rw [← kbase_off (fun _ ↦ c.tpB) o']
+    exact HandOver.frame_rsOff hI (by omega) (by omega) (by omega)
+  rintro q ⟨r, hr, hin⟩
+  simp only [HandOver.HoArgs.rs, List.tail_cons, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact fr (o := 88) (n := 16) (by decide) (by decide) (by decide) (by decide) hin
+  · exact fr (o := 296) (n := 8) (by decide) (by decide) (by decide) (by decide) hin
+  · exact fr (o := 216) (n := 24) (by decide) (by decide) (by decide) (by decide) hin
+  · exact fr (o := 328) (n := 32) (by decide) (by decide) (by decide) (by decide) hin
+  · exact fr (o := 128) (n := 8) (by decide) (by decide) (by decide) (by decide) hin
+  · exact fr (o := 152) (n := 1) (by decide) (by decide) (by decide) (by decide) hin
+  · exact (hslot q hin).rsOff hS hd hI
+  · exact (h.argSafe (.inl hin)).rsOff hS hd hI
+
 omit [Host] in
 /-- **The job's environment is the site's** (`hoK.e`, the kit's `184`), the kit's frame at the cut's ghosts
 (`kbase g`) and region `0` at `transform`'s frame. -/
