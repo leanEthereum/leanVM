@@ -127,6 +127,23 @@ theorem heapOff_of_guard {d : DataMem} (hg : FlagsGuard p Arena d) {X : BitVec 6
   obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
   exact hX _ ((hg ho).2 i hi)
 
+/-- **The heap stays off bytes `X` that `Arena` misses, across the renaming** (`HoGuard.same`'s heap part for the
+Merkle sink, rev 7's (D) line 1): a flags' block in `Arena` is off `X`; one outside `Arena` is the same block
+in both memories (`MerkleSame.ptrKept`), so off `X` as it was. No guard that the flags are in `Arena`: a block an
+earlier transform allocated is covered. -/
+theorem MerkleSame.heapOff {d d' : DataMem} (h : MerkleSame p Arena Free d d') {X : BitVec 64 → Prop}
+    (hX : ∀ q, Arena q → ¬ X q) (hoff : ∀ q, HeapAt (merkleHeap p) d q → ¬ X q) :
+    ∀ q, HeapAt (merkleHeap p) d' q → ¬ X q := by
+  intro q hq
+  rw [heapAt_merkleHeap] at hq
+  obtain ⟨ho', hin⟩ := hq
+  have ho := h.once_iff.mpr ho'
+  by_cases hf : FlagsIn p Arena d'
+  · obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
+    exact hX _ (hf.2 i hi)
+  · obtain ⟨e, l⟩ := h.block_eq ho fun h1 ↦ hf ((h.flagsIn ho).mp h1)
+    exact hoff q (heapAt_merkleHeap.mpr ⟨ho, by rw [e, l]; exact hin⟩)
+
 /-- **`MerkleSame` keeps the guard.** -/
 theorem FlagsGuard.same {d d' : DataMem} (hg : FlagsGuard p Arena d) (h : MerkleSame p Arena Free d d') :
     FlagsGuard p Arena d' := fun ho' ↦
