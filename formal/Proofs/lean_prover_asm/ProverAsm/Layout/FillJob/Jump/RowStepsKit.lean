@@ -93,7 +93,7 @@ theorem reads_same (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitVe
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k J.m0 8 J.Out H0 c P g st)
     (h22 : g 22 = addrOf gPowTablesLabel) {p : BitVec 64} (hp : Rd J p) :
     st.data.dmem.get? p = J.m0.dmem.get? p :=
-  have ⟨_, hpre⟩ := hJ.pre
+  have ⟨_, _, hpre⟩ := hJ.pre
   reads_same_pre hpre hJ.s8 hA hc.r0 hc.r5 hc.dirty h22 hp.fillReads (hp.not_t56 hJ)
 
 /-- **A byte of a region but the frame and `TABLES`**, not born and data memory at the start: the start's. -/
@@ -219,7 +219,7 @@ theorem common_leaf (hJ : Start J) {c : Cut2} (hc : RowCut c) {P : (Nat → BitV
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 8, frameSize + 8)] = true)
     (hC : Common J g st.data) {g' : Nat → BitVec 64} (hkg : ∀ x ∈ keepG, g' x = g x) :
     Common J g' st'.data :=
-  have ⟨_, hpre⟩ := hJ.pre
+  have ⟨_, _, hpre⟩ := hJ.pre
   common_leaf_pre hpre hJ.s8 hA hc.r0 hC hm (writesWithin_widen hw (Nat.zero_le _) le_rfl) hkg
 
 /-! ## New regions -/
