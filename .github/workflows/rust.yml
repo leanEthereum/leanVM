@@ -28,7 +28,7 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   # The compiled guest, which every job that builds `aggregation` downloads from the `guest-artifact` job.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/guest.compiled
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guest/compiled.txt
   # Pin the ISA, overriding `target-cpu=native` from .cargo/config.toml, so a cached build runs on any runner.
   # Haswell has no VPCLMULQDQ or AVX-512: the test job reaches the arms that need them only through the CPU tiers its
   # runner has, the `test-x86-arms` job runs them under emulation, and the `isa` job compiles the others.
@@ -66,13 +66,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          file=guests/guest-$(sed -n 's/^guest //p' guests/guest.digest).compiled
-          mv guests/guest.compiled "$file"
+          file=guest/guest-$(sed -n 's/^compiled //p' guest/digests.txt).txt
+          mv guest/compiled.txt "$file"
           # Again after a failure: another push's run can create the release or attach the same guest first.
           publish() {
             gh release view guest-artifacts > /dev/null ||
@@ -83,7 +83,7 @@ jobs:
           }
           publish || { sleep 10; publish; }
 
-  # The runner has no Lean. Only main's guest is published: any other build finds the file in `guests/`.
+  # The runner has no Lean. Only main's guest is published: any other build finds the file in `guest/`.
   no-lean:
     name: Build without Lean (${{ matrix.os }})
     needs: [changes, guest-artifact, publish-guest]
@@ -102,7 +102,7 @@ jobs:
         if: github.ref != 'refs/heads/main' || github.repository != 'leanEthereum/leanVM'
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - uses: dtolnay/rust-toolchain@stable
       - name: Check
         shell: bash
@@ -121,7 +121,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
@@ -160,7 +160,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
@@ -245,7 +245,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -310,7 +310,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -351,7 +351,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -373,7 +373,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'

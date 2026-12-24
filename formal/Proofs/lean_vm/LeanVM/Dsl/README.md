@@ -9,7 +9,7 @@ Where things are:
 - test programs: `formal/Proofs/lean_vm/tests/LeanVMTests/Programs/` (`Basic.lean` the compiler's test programs with their public input and witness streams, `Vm.lean` the VM's and the prover's, `Chain.lean` the verifiers' fixture, `Snippets.lean` the aggregation tests' `main`s over guest functions), compiled by `lake exe guest-backend export programs|snippets` into `crates/prover/lean_vm_core/tests/compiled/` (`<name>.txt`, `<name>.inputs`) and `crates/aggregation/snippets/`;
 - what runs them: `crates/prover/lean_vm_core/tests/suite/`, which runs and proves the compiled test programs, and `isa::disassemble`, which `DBG_DISASM` prints the guest's bytecode with.
 
-After a change to the guest, `formal/Proofs/lean_vm/scripts/regen-guest.sh` writes the compiled guest (`guests/guest.compiled`, not committed), its hash and its sources' (`guests/guest.digest`, committed: the build embeds no other compiled guest) and every file derived from it (`formal/AGENTS.md`, "Changing the spec").
+After a change to the guest, `formal/Proofs/lean_vm/scripts/regen-guest.sh` writes the compiled guest (`guest/compiled.txt`, not committed), its hash and its sources' (`guest/digests.txt`, committed: the build embeds no other compiled guest) and every file derived from it (`formal/AGENTS.md`, "Changing the spec").
 
 ## The field, and indices in the exponent
 
@@ -111,7 +111,7 @@ A number in a product with a runtime value is read as an integer (`Ex.nat`): a p
 
 ### What a rewrite keeps
 
-The notation emits what the builder calls emit, and a rewrite must keep the bytecode. Only the compiled guest's source-line table (its `P` and `L` lines), and so `guests/guest.digest`, may change. So a rewrite keeps the order in which values are allocated and instructions emitted:
+The notation emits what the builder calls emit, and a rewrite must keep the bytecode. Only the compiled guest's source-line table (its `P` and `L` lines), and so `guest/digests.txt`, may change. So a rewrite keeps the order in which values are allocated and instructions emitted:
 
 - a value computed before a call or a branch stays computed before it (`let one ← val 1` before `mix.call digest[1] one`, where the call would otherwise lower `1` after allocating its return cells);
 - a pointer made once stays made once (`let q ← val (fib * i)`), and one made per access stays so;

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Writes the guest the Rust prover loads, `guests/guest.compiled`: the Lean back end's compilation
+# Writes the guest the Rust prover loads, `guest/compiled.txt`: the Lean back end's compilation
 # (`lake exe guest-artifact`, `cli/GuestArtifact.lean`) of the Lean guest (`LeanVM/Guest/Program/`) at the fixed point
 # on its own size.
 #
 #   scripts/guest-artifact               # write
-#   scripts/guest-artifact --digest      # also write `guests/guest.digest` (committed): the artifact's hash
+#   scripts/guest-artifact --digest      # also write `guest/digests.txt` (committed): the artifact's hash
 #                                        # and that of the sources it is compiled from
 #   scripts/guest-artifact --check       # write nothing, fail if the exported placeholders, the artifact or (with
 #                                        # --digest) the digest is stale
@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-artifact=../../../guests/guest.compiled
+artifact=../../../guest/compiled.txt
 # One at a time in a tree: a second waits. Not `regen-guest.sh`'s lock, which that script holds as it runs this one.
 mkdir -p .lake
 exec 7>>.lake/guest-artifact.lock
@@ -44,7 +44,7 @@ cargo build --release --manifest-path scripts/guest-export/Cargo.toml --target-d
 # compiles again.
 if [ ${#digest[@]} -gt 0 ]; then
   sources=$(scripts/target/release/guest-export . --sources)
-  digest+=(../../../guests/guest.digest "$sources")
+  digest+=(../../../guest/digests.txt "$sources")
 fi
 # The iteration starts at the artifact's size, or, without one (it is not committed), at the
 # guest's log size when this was written: any start reaches the fixed point.

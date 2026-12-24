@@ -111,7 +111,7 @@ class LeanTests(unittest.TestCase):
 
 class RustTests(unittest.TestCase):
     def test_the_rust_selects_its_readers(self):
-        for path in ("crates/aggregation/src/lib.rs", "crates/isa/src/lib.rs", "guests/guest.digest"):
+        for path in ("crates/aggregation/src/lib.rs", "crates/isa/src/lib.rs", "guest/digests.txt"):
             self.assertEqual(select(path), READERS, path)
         self.assertEqual(select("crates/keccak256/src/lib.rs"), READERS | {"sig_asm"})
         self.assertEqual(select("crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"), READERS | {"sig_asm"})

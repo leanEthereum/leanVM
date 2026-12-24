@@ -93,7 +93,7 @@ RULES = [
     # `lean_sig_asm`'s empirical check and `check-xmss-bytes-kat` run the proved verifiers and the byte model on them
     # (`lean_vm`'s `scheme-vectors` runs the statement's schemes on the known answers, as any crate file selects it).
     (r"crates/(?P<s>lean_sphincs|lean_xmss)/tests/(?P=s)/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
-    (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
+    (r"(crates|guest)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and the Lean jobs check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | LEAN, None),

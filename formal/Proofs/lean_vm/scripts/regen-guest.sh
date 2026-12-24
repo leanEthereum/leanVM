@@ -24,7 +24,7 @@
 # before the differential tests) and the WHIR levels' certificates (`scripts/whir-params/gen.py`, after a
 # change to the WHIR parameters).
 # The `export` step compiles the guest with the Lean back end at its fixed point (`scripts/guest-artifact`:
-# `guests/guest.compiled` and its committed digest `guests/guest.digest`), which guest-export then
+# `guest/compiled.txt` and its committed digest `guest/digests.txt`), which guest-export then
 # exports as the statement's program. The `programs` step writes the Lean back end's compilation of the test programs
 # (`tests/LeanVMTests/Programs/`) and the aggregation tests' snippets, which the Rust tests, the benchmark and the
 # fixtures load. The `deployed` step writes the Lean back end's tables of the guest, which the counts read
@@ -136,7 +136,7 @@ part_export() {
   fi
   # empty: the core this run writes is not yet compared with the baseline
   if [ ${#check[@]} -eq 0 ] && [ -d .lake/guest-before ]; then : > .lake/guest-before/pending; fi
-  # The Lean back end compiles the guest at its fixed point (`guests/guest.compiled`), which guest-export then
+  # The Lean back end compiles the guest at its fixed point (`guest/compiled.txt`), which guest-export then
   # reads as the statement's program: under the Lake lock, as its Lean build may meet `pre`'s.
   (lock9; scripts/guest-artifact --digest ${check[@]+"${check[@]}"} ${jobs[@]+"${jobs[@]}"}) 9>"$tmp/lake.lock"
   # guest-export embeds the compiled guest (`include_str!`): built again, so that it reads the one just written.

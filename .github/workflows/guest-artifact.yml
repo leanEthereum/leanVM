@@ -1,6 +1,6 @@
 name: Guest artifact
 
-# The guest the prover loads (`guests/guest.compiled`) is not committed: the Lean back end compiles it
+# The guest the prover loads (`guest/compiled.txt`) is not committed: the Lean back end compiles it
 # (`formal/Proofs/lean_vm/scripts/guest-artifact`). Every workflow whose jobs build `aggregation` calls this one first
 # and hands its upload `guest-artifact` to those jobs (`LEANVM_GUEST_ARTIFACT`), which then run no Lean. The artifact's
 # name is fixed: a run calls this workflow once.
@@ -47,9 +47,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: guest-artifact
-          path: guests/guest.compiled
+          path: guest/compiled.txt
           if-no-files-found: error
           retention-days: 3
       # After the upload, so that a caller's jobs that run after a failure have the guest.
       - name: The committed hashes are this guest's and its sources' (formal/Proofs/lean_vm/scripts/guest-artifact --digest writes them)
-        run: git diff --exit-code guests
+        run: git diff --exit-code guest

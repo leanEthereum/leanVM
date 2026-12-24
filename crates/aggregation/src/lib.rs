@@ -1,6 +1,6 @@
 //! Recursive aggregation of signature claims and LeanDA blobs, proved by [`dispatch::TieredProver`].
 //!
-//! One bytecode (`guests/guest.compiled`, compiled from `formal/Proofs/lean_vm/LeanVM/Guest/Program/`) serves
+//! One bytecode (`guest/compiled.txt`, compiled from `formal/Proofs/lean_vm/LeanVM/Guest/Program/`) serves
 //! every node of an aggregation tree.
 //!
 //! A node verifies `n_raw_lean_xmss` leanXMSS signatures, `n_raw_lean_sphincs` leanSPHINCS
@@ -26,9 +26,9 @@
 //! ([`unified_guest`]): the recursion placeholders depend on the inner bytecode
 //! size, and here the inner bytecode is this one. Its digest does not need a
 //! fixed point, riding the statement instead of the code. The compiled guest
-//! (`guests/guest.compiled`) is not committed: `build.rs` downloads it, or compiles it with
+//! (`guest/compiled.txt`) is not committed: `build.rs` downloads it, or compiles it with
 //! `formal/Proofs/lean_vm/scripts/guest-artifact` when its Lean sources changed, and embeds it only
-//! with the hash committed in `guests/guest.digest`.
+//! with the hash committed in `guest/digests.txt`.
 //!
 //! One fixed polynomial, the stacked bytecode, is too
 //! big to evaluate in-circuit, so each node exports one deferred claim on it

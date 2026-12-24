@@ -95,7 +95,7 @@ permissions:
 env:
   CHECKERS: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/.lake/build/bin
   # The compiled guest, which every job that builds `aggregation` downloads from the `guest-artifact` job.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/guest.compiled
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guest/compiled.txt
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
 
 # A new push cancels a pull request's run. Each push to main has a group of its own, so it neither waits for nor
@@ -186,7 +186,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -312,7 +312,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       # A Windows host cannot run the wrapper.
       - name: Use the CPU tiers' rustc wrapper
         if: runner.os != 'Windows'
@@ -373,7 +373,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -431,7 +431,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
 
       - uses: actions/setup-java@v5
         with:
@@ -464,7 +464,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -518,7 +518,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -551,7 +551,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -668,7 +668,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
 
       # llvm-tools strips the LLVM bitcode Go refuses from the archive.
       - uses: dtolnay/rust-toolchain@stable

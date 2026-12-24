@@ -34,10 +34,10 @@ git diff "$base" -- '*.rs' | grep -nE '^\+.*(pub (use|fn|unsafe fn|struct|enum|t
 
 ## 3. formal/: the statement, budgets and leftovers
 
-Skip this step if the diff does not touch `formal/` or `guests/`.
+Skip this step if the diff does not touch `formal/` or `guest/`.
 
 ```sh
-git diff --stat "$base" -- formal/Spec formal/Security formal/Bridge formal/LIMITATIONS.md guests
+git diff --stat "$base" -- formal/Spec formal/Security formal/Bridge formal/LIMITATIONS.md guest
 git diff "$base" -- formal | grep -nE '^\+.*(set_option (maxHeartbeats|maxRecDepth|synthInstance|linter)|@\[nolint|#(eval|print|check|reduce)\b|TODO|FIXME|no longer|used to|previously)'
 ```
 

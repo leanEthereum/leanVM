@@ -17,14 +17,14 @@ Run from `formal/Proofs/lean_vm`.
 * `lake exe guest-artifact FILE` elaborates the guest (the program list
   `LeanVM.Guest.Program.program`, `Dsl.Program.assemble`, its constants read from the placeholders
   at `Placeholders.bytecodeLog`), compiles it with `Compiler.compileTraced` and writes `FILE`, the
-  repository's `guests/guest.compiled`: a `placeholders` line, the digest of those it was
+  repository's `guest/compiled.txt`: a `placeholders` line, the digest of those it was
   compiled at (`Placeholders.digest`); then the program in the line format of
   `crates/isa/src/text.rs` (`Compiler.render`, each function named as the front end names it,
   `Cli.fnNames`), and the guest's file and line of each instruction
   (`P` and `L` lines, `Compiler.renderLines`, from the line pass `Compiler.Lines.compileLines`).
   `crates/aggregation/src/guest.rs` loads it.
 * `lake exe guest-artifact FILE --digest DIGEST SOURCES` also writes `DIGEST`, the repository's committed
-  `guests/guest.digest`: a line `guest`, Keccak-256 of `FILE`'s bytes in hexadecimal, and a line `sources`,
+  `guest/digests.txt`: a line `compiled`, Keccak-256 of `FILE`'s bytes in hexadecimal, and a line `sources`,
   `SOURCES`, the hash of what the guest is compiled from (`guest-export --sources`). `crates/aggregation/build.rs`
   embeds no other `FILE`, and compiles the guest again once its sources have another hash.
 * With `--check` it writes nothing and fails when `FILE` (or `DIGEST`) differs.
@@ -61,7 +61,7 @@ def run (file : String) (digest : Option (String × String)) (checkOnly : Bool) 
   let text := s!"placeholders {Placeholders.digest}\n" ++ render c (fnNames (fns.map (·.1))) ++ renderLines lines
   let outputs : List (System.FilePath × String) :=
     (file, text) :: digest.toList.map fun (digestFile, sources) =>
-      (digestFile, s!"guest {hex (KeccakHash.keccak256 text.toUTF8.toList)}\nsources {sources}\n")
+      (digestFile, s!"compiled {hex (KeccakHash.keccak256 text.toUTF8.toList)}\nsources {sources}\n")
   let stale ← sync "scripts/guest-artifact --digest" checkOnly outputs
   IO.println s!"{file}: {c.code.size} instructions in {c.fns.size} functions, size 2^{logSize}, \
     main frame {c.mainFrame}"

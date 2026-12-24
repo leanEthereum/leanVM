@@ -1,12 +1,12 @@
 #!/bin/sh
 # Complete a py-lean-pq source distribution built by `maturin sdist`:
 #
-# - guests/guest.compiled and guests/guest.digest: maturin packages each path
+# - guest/compiled.txt and guest/digests.txt: maturin packages each path
 #   dependency's crate directory, but the `aggregation` crate also compiles in the guest from the
 #   repository root. The compiled guest is the Lean back end's output, which `aggregation`'s build
 #   script takes as is in a tree without `formal/Proofs/lean_vm`, so pip builds the sdist without
 #   Lean. It is the file LEANVM_GUEST_ARTIFACT names, else the checkout's
-#   guests/guest.compiled, written from this tree by
+#   guest/compiled.txt, written from this tree by
 #   formal/Proofs/lean_vm/scripts/guest-artifact (a build of `aggregation` leaves it there).
 # - .cargo/config.toml, a copy of bindings/.cargo/config.toml: the portable x86_64 baseline with
 #   AVX2 and PCLMULQDQ, without which a wheel built from the sdist has neither and proves slowly.
@@ -31,7 +31,7 @@ fi
 
 sdist=$(CDPATH= cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)
-guest=${LEANVM_GUEST_ARTIFACT:-$repo_dir/guests/guest.compiled}
+guest=${LEANVM_GUEST_ARTIFACT:-$repo_dir/guest/compiled.txt}
 if [ ! -f "$guest" ]; then
     echo "$0: no compiled guest at $guest: build \`aggregation\` first, or set LEANVM_GUEST_ARTIFACT" >&2
     exit 1
@@ -44,9 +44,9 @@ tar -xzf "$sdist" -C "$work"
 test -f "$work/$name/PKG-INFO"
 test -f "$work/$name/crates/aggregation/src/guest.rs"
 test ! -e "$work/$name/formal/Proofs/lean_vm"
-mkdir -p "$work/$name/guests"
-cp "$guest" "$work/$name/guests/guest.compiled"
-cp "$repo_dir/guests/guest.digest" "$work/$name/guests/"
+mkdir -p "$work/$name/guest"
+cp "$guest" "$work/$name/guest/compiled.txt"
+cp "$repo_dir/guest/digests.txt" "$work/$name/guest/"
 mkdir -p "$work/$name/.cargo"
 cp "$repo_dir/bindings/.cargo/config.toml" "$work/$name/.cargo/"
 for file in $(cd "$repo_dir" && find crates/tiers -name Cargo.toml); do

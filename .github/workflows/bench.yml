@@ -32,7 +32,7 @@ env:
   RUST_BACKTRACE: 1
   ROUNDS: 5
   # The compiled guest of the pull request's tree, from the `guest-artifact` job: `leanvm-bench` builds `aggregation`.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/guest.compiled
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guest/compiled.txt
 
 jobs:
   # Whether a pull request can affect the bench (`.github/scripts/affected.py`). The job below runs unless the output
@@ -85,7 +85,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - uses: dtolnay/rust-toolchain@stable
       # The CPU the testbed's ISA is pinned for must have what it enables, or it dies of SIGILL.
       - name: CPU features
@@ -124,7 +124,7 @@ jobs:
           build head
           git checkout --quiet --detach HEAD^1
           # The base is built with the pull request's guest and its digest: neither benchmark loads the guest.
-          git checkout --quiet "$GITHUB_SHA" -- guests
+          git checkout --quiet "$GITHUB_SHA" -- guest
           if has; then
             build base
             echo "compare=true" >> "$GITHUB_OUTPUT"

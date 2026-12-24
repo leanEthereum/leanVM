@@ -27,7 +27,7 @@ env:
   CHECKERS: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/.lake/build/bin
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
   # The compiled guest, which every job that builds `aggregation` downloads from the `guest-artifact` job.
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/guest.compiled
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guest/compiled.txt
 
 permissions:
   contents: read
@@ -114,7 +114,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - name: Stage Python license notices
         shell: bash
         run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
@@ -198,7 +198,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - name: Stage Python license notices
         run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
       - name: Use the CPU tiers' rustc wrapper
@@ -255,7 +255,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       # Every package takes its version from the tag but the wheels and the sdist, which take
       # bindings/Cargo.toml's (maturin writes 1.2.3-beta.1 as 1.2.3b1).
       - name: Check bindings/Cargo.toml has the tag's version
@@ -505,7 +505,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       # llvm-tools strips the LLVM bitcode Go refuses from the archive.
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -922,7 +922,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
       - if: matrix.platform.container == ''
@@ -956,7 +956,7 @@ jobs:
         run: |
           if [ -n "$CONTAINER" ]; then
             docker run --rm -v "$GITHUB_WORKSPACE:/w" -w /w/bindings/node -e TARGET -e RELEASE_TAG \
-              -e LEANVM_GUEST_ARTIFACT=/w/guests/guest.compiled "$CONTAINER" sh -euc '
+              -e LEANVM_GUEST_ARTIFACT=/w/guest/compiled.txt "$CONTAINER" sh -euc '
               apk add --no-cache bash build-base clang curl git
               curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --component llvm-tools
               . "$HOME/.cargo/env"
@@ -1267,7 +1267,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: llvm-tools

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The proving cost of the compiled guest (`guests/guest.compiled`), on the benchmarks of the root AGENTS.md.
+"""The proving cost of the compiled guest (`guest/compiled.txt`), on the benchmarks of the root AGENTS.md.
 
     scripts/guest-cost [--repeat N] [--top N] [--json OUT] [--keep DIR]
 
@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-ARTIFACT = ROOT / "guests" / "guest.compiled"
+ARTIFACT = ROOT / "guest" / "compiled.txt"
 BENCHMARKS = [
     ("xmss", ["aggregate", "--xmss", "900", "--log-inv-rate", "1"]),
     ("sphincs", ["aggregate", "--sphincs", "220", "--log-inv-rate", "1"]),

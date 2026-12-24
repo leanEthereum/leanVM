@@ -1,13 +1,13 @@
-//! The guest the prover loads, `guests/guest.compiled`, is the Lean back end's compilation of the Lean guest
+//! The guest the prover loads, `guest/compiled.txt`, is the Lean back end's compilation of the Lean guest
 //! (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`) at the fixed point on its own size, and it is not committed.
-//! `guests/guest.digest` is: the hash of the compiled guest and that of the sources it is compiled from
-//! (`guest_sources.rs`). While the tree's sources have that hash, this script takes the file in `guests/` if it is the
+//! `guest/digests.txt` is: the hash of the compiled guest and that of the sources it is compiled from
+//! (`guest_sources.rs`). While the tree's sources have that hash, this script takes the file in `guest/` if it is the
 //! pinned one, else downloads it from the release CI publishes it to (`rust.yml`'s `publish-guest`), else compiles it.
 //! Once they differ, it compiles the guest and writes both hashes, to commit with the edit. Compiling is
 //! `formal/Proofs/lean_vm/scripts/guest-artifact`, which needs Lean.
 //!
 //! `LEANVM_GUEST_ARTIFACT` names a file to take instead, written by that script from the same tree. A package without
-//! the Lean tree (the Python sdist, `bindings/python/scripts/complete-sdist.sh`) ships the pinned file in `guests/`.
+//! the Lean tree (the Python sdist, `bindings/python/scripts/complete-sdist.sh`) ships the pinned file in `guest/`.
 //! Whichever it takes, the crate embeds a copy in `OUT_DIR` of the bytes that have the committed hash.
 
 mod guest_sources;
@@ -23,7 +23,7 @@ const GUEST_ARTIFACT: &str = "formal/Proofs/lean_vm/scripts/guest-artifact";
 /// What that script downloads the first time, Mathlib's build.
 const LEAN_DEPENDENCIES: &str = "formal/Proofs/lean_vm/.lake/packages/mathlib/.lake/build";
 
-/// Where CI publishes each compiled guest, as `guest-<digest>.compiled`.
+/// Where CI publishes each compiled guest, as `guest-<digest>.txt`.
 const PUBLISHED: &str = "https://github.com/leanEthereum/leanVM/releases/download/guest-artifacts";
 
 /// The variables a build script inherits that would retarget the nested cargo build of `guest-export` (a wrapper such
@@ -43,7 +43,7 @@ const NESTED_CARGO_UNSET: &[&str] = &[
 fn main() {
     let started = SystemTime::now();
     let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../..");
-    let digest = root.join("guests/guest.digest");
+    let digest = root.join("guest/digests.txt");
     println!("cargo:rerun-if-env-changed=LEANVM_GUEST_ARTIFACT");
     println!("cargo:rerun-if-changed={}", digest.display());
     // The compiled guest's own file is no input: whatever has the digest's hash holds the same bytes.
@@ -51,7 +51,7 @@ fn main() {
         Some(path) => named_artifact(path.into(), &digest),
         None => tree_artifact(&root, &digest, started),
     };
-    let embedded = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("guest.compiled");
+    let embedded = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("compiled.txt");
     std::fs::write(&embedded, guest).unwrap_or_else(|e| panic!("{}: {e}", embedded.display()));
     println!("cargo:rustc-env=LEANVM_GUEST_ARTIFACT_PATH={}", embedded.display());
 }
@@ -75,16 +75,16 @@ fn named_artifact(path: PathBuf, digest: &Path) -> Vec<u8> {
     );
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("LEANVM_GUEST_ARTIFACT: {shown}: {e}"));
     assert!(
-        pin(&read_pins(digest), "guest") == Some(&hash(&bytes)),
-        "LEANVM_GUEST_ARTIFACT: {shown} is not the guest pinned by guests/guest.digest; after a change to the \
+        pin(&read_pins(digest), "compiled") == Some(&hash(&bytes)),
+        "LEANVM_GUEST_ARTIFACT: {shown} is not the guest pinned by guest/digests.txt; after a change to the \
          guest, its compiler or its placeholders, run `{GUEST_ARTIFACT} --digest`, which writes both"
     );
     bytes
 }
 
-/// Leaves in `guests/` the compiled guest of this tree, and gives its bytes.
+/// Leaves in `guest/` the compiled guest of this tree, and gives its bytes.
 fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> Vec<u8> {
-    let path = root.join("guests/guest.compiled");
+    let path = root.join("guest/compiled.txt");
     let pins = read_pins(digest);
     let has_lean_tree = root.join(GUEST_ARTIFACT).exists();
     let edited = has_lean_tree && {
@@ -94,19 +94,19 @@ fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> Vec<u8> {
         }
         pin(&pins, "sources") != Some(&guest_sources::hash(root, &files))
     };
-    let failure = match pin(&pins, "guest") {
+    let failure = match pin(&pins, "compiled") {
         Some(guest) if !edited => match fetch_artifact(&path, guest) {
             Ok(bytes) => return bytes,
             Err(e) => e,
         },
-        Some(_) => "its Lean sources changed (guests/guest.digest pins others)".into(),
-        None => "guests/guest.digest names no guest".into(),
+        Some(_) => "its Lean sources changed (guest/digests.txt pins others)".into(),
+        None => "guest/digests.txt names no compiled guest".into(),
     };
     let Some(bin) = lean_bin().filter(|_| has_lean_tree) else {
         panic!(
             "the compiled guest: {failure}, and compiling it needs `formal/`, elan \
              (https://github.com/leanprover/elan) and python3, not on Windows. LEANVM_GUEST_ARTIFACT can name the \
-             absolute path of a guests/guest.compiled written from this tree instead"
+             absolute path of a guest/compiled.txt written from this tree instead"
         )
     };
     let first = !root.join(LEAN_DEPENDENCIES).exists();
@@ -121,10 +121,10 @@ fn tree_artifact(root: &Path, digest: &Path, started: SystemTime) -> Vec<u8> {
     write_artifact(root, bin);
     let written = read_pins(digest);
     if written != pins {
-        println!("cargo:warning=the compiled guest or its Lean sources changed: commit guests/guest.digest");
+        println!("cargo:warning=the compiled guest or its Lean sources changed: commit guest/digests.txt");
     }
     date_before(digest, started);
-    let bytes = pin(&written, "guest").and_then(|guest| pinned_bytes(&path, guest));
+    let bytes = pin(&written, "compiled").and_then(|guest| pinned_bytes(&path, guest));
     bytes.unwrap_or_else(|| panic!("{} changed since {GUEST_ARTIFACT} wrote it", path.display()))
 }
 
@@ -184,8 +184,8 @@ fn fetch_artifact(path: &Path, digest: &str) -> Result<Vec<u8>, String> {
         return Ok(bytes);
     }
     remove_partial_downloads(path);
-    let url = format!("{PUBLISHED}/guest-{digest}.compiled");
-    let download = path.with_extension(format!("compiled.{}", std::process::id()));
+    let url = format!("{PUBLISHED}/guest-{digest}.txt");
+    let download = path.with_extension(format!("txt.{}", std::process::id()));
     let curl = Command::new("curl")
         .args([
             "-fsSL",
@@ -222,7 +222,7 @@ fn remove_partial_downloads(path: &Path) {
         return;
     };
     for file in files.flatten() {
-        let partial = file.file_name().to_string_lossy().starts_with("guest.compiled.");
+        let partial = file.file_name().to_string_lossy().starts_with("compiled.txt.");
         let modified = file.metadata().and_then(|m| m.modified()).ok();
         let age = modified.and_then(|m| m.elapsed().ok()).unwrap_or_default();
         if partial && age > Duration::from_secs(3600) {
@@ -231,7 +231,7 @@ fn remove_partial_downloads(path: &Path) {
     }
 }
 
-/// Compiles the guest and writes it and its hashes into `guests/`, with `lake` in `bin`.
+/// Compiles the guest and writes it and its hashes into `guest/`, with `lake` in `bin`.
 fn write_artifact(root: &Path, bin: PathBuf) {
     let mut cmd = Command::new(root.join(GUEST_ARTIFACT));
     cmd.arg("--digest");
@@ -249,6 +249,6 @@ fn write_artifact(root: &Path, bin: PathBuf) {
     assert!(
         status.success(),
         "{GUEST_ARTIFACT} failed ({status}): the guest does not compile, or its Lean build \
-         failed; LEANVM_GUEST_ARTIFACT can name a guests/guest.compiled written from this tree instead"
+         failed; LEANVM_GUEST_ARTIFACT can name a guest/compiled.txt written from this tree instead"
     );
 }

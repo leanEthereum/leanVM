@@ -38,7 +38,7 @@ env:
   RUSTFLAGS: -C target-cpu=haswell
   LEAN_ABORT_ON_PANIC: "1"
   COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
-  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/guest.compiled
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guest/compiled.txt
 
 jobs:
   proofs:
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: guest-artifact
-          path: guests
+          path: guest
       # Lake starts a Lean process per worker thread, whatever its memory: one per core passes the runner's memory.
       - name: Bound the Lean processes
         if: runner.environment == 'self-hosted'
@@ -71,7 +71,7 @@ jobs:
         run: |
           key=$({
             echo empirical-v1
-            git ls-files -s -- formal/Bridge formal/Proofs formal/Spec formal/Security formal/tools crates guests \
+            git ls-files -s -- formal/Bridge formal/Proofs formal/Spec formal/Security formal/tools crates guest \
               Cargo.toml Cargo.lock .cargo/config.toml bindings/Cargo.toml bindings/Cargo.lock bindings/.cargo \
               bindings/native bindings/proved_build bindings/proved_sphincs bindings/proved_vm bindings/rust \
               bindings/README.md formal/lake-build.py .github/workflows/vm-asm-proofs.yml .github/scripts/apt-install.sh
