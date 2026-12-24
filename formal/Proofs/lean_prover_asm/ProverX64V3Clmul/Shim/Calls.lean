@@ -239,8 +239,8 @@ theorem todo_post (he : EntryHyp c x R) {σ σ' : RtState} {todo : List HeapBloc
     (hlive : ∀ b ∈ todo, b ∈ σ'.live)
     (hW : ∀ b ∈ todo, ∀ i < b.2, ¬ W (b.1 + BitVec.ofNat 64 i)) : TodoOk c σ' todo dh d2.dmem := by
   refine ⟨ht.1, fun b hb ↦ ?_⟩
-  obtain ⟨hl, hf, hd⟩ := ht.2 b hb
-  refine ⟨hlive b hb, hf, fun i hi ↦ ?_⟩
+  obtain ⟨hl, hf, hd, hpos⟩ := ht.2 b hb
+  refine ⟨hlive b hb, hf, fun i hi ↦ ?_, hpos⟩
   rw [← hd i hi]
   refine hso _ fun h ↦ ?_
   rcases h with h | h | h | h

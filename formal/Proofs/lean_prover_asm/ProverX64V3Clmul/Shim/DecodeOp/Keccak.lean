@@ -31,6 +31,18 @@ open ProverAsm.Model.Shim (decodeOp badInput decodeFlags)
 
 set_option Elab.async false
 
+/-! The walks this module's leaf checks read: a walk's states are its module's definitions, so
+the kernel's checks on them stay here. -/
+
+@[expose] public section
+
+sym_walk wKeccak := run code (jumpTable code) cuts (arm 102).i (arm 102).S
+sym_walk wFlags := run code (jumpTable code) cuts kFlags.i kFlags.S
+sym_walk wMid := run code (jumpTable code) cuts kMid.i kMid.S
+sym_walk wWords := run code (jumpTable code) cuts kWords.i kWords.S
+
+end
+
 public section
 
 /-- At `.LBB20_26`: R8's low byte whether the placed byte is nonzero, R9's low half the index of
@@ -250,6 +262,7 @@ theorem recon_of_ok {x : BitVec 64} (h : flagsOkBV x = true) : recon x = x := by
   revert h
   revert hn
   revert n
+  refine forall_lt_8192 ?_
   heavy_decide
 
 theorem cmpEq_of_ne {a b : BitVec 64} (h : a ≠ b) : CmpOp.apply .eq .W64 a b = false := by
@@ -485,6 +498,7 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       revert hf h1
       revert hn
       revert n
+      refine forall_lt_8192 ?_
       heavy_decide
     rw [h21] at hbad
     exact .done _ (exit_final h rfl rfl hA hm hpc (by heavy_decide)
@@ -502,6 +516,7 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
         revert h1
         revert hn
         revert n
+        refine forall_lt_8192 ?_
         heavy_decide
       · exfalso
         have hlt := recon_lt (g 21)
@@ -513,6 +528,7 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
         revert h1
         revert hn
         revert n
+        refine forall_lt_8192 ?_
         heavy_decide
     have hpc' : s1.pc = Host.addrOf (k + kWords.i) := hpc
     have hcv : (kMid.dirty ++ [(0, 0, frameSize)]).all

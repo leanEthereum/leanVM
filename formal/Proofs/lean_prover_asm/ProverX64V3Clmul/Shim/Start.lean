@@ -33,7 +33,7 @@ structure Hyps [Host] (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) 
     (x : Input) (R : BitVec 64 → Prop) : Prop where
   he : EntryHyp c x R
   hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k
-  hstart : StartSpec PR c.rt c.S
+  hstart : StartSpec PR c.rt c.S (fun _ ↦ False)
   hcpu : CpuProveSpec PR C c.rt c.S x
   hfree : FreeSpec c.rt c.S
   hdrop : ProgramDropSpec PR c.rt c.S

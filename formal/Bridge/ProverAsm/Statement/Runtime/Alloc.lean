@@ -30,7 +30,8 @@ the direction flag clear (`m.df = false`), as the System V ABI requires at a cal
 
 Rust's allocation entries have contracts in the shape of Rust's `GlobalAlloc` (`RustAllocSpec`,
 `RustAllocZeroedSpec`, `RustReallocSpec`). They are not assumed: they follow from the C library's
-contracts and the entries' code, and their proofs belong to the prover's proofs.
+contracts and the entries' code, and their proofs belong to the prover's proofs. Like the C
+library's, each takes and leaves the direction flag clear.
 -/
 
 namespace ProverAsm.Runtime
@@ -157,20 +158,21 @@ def rustReallocLabel : Label := "_RNvCs5fGHjzWXRav_7___rustc14___rust_realloc"
 def PowTwo (a : Nat) : Prop := ∃ k, a = 2 ^ k
 
 /-- `__rust_alloc(size, align)` (RDI, RSI), `GlobalAlloc::alloc` of a layout of nonzero size: a
-failure or a live block of `size` bytes aligned to `align`. -/
+failure or a live block of `size` bytes aligned to `align`. The direction flag is clear at the call
+and at the return, as the System V ABI requires and the C library's contracts take it. -/
 def RustAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustAllocLabel)
-    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat)
-    (fun m m' ↦ ∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
-      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0))
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
+    (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+      (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
 
 /-- `__rust_alloc_zeroed(size, align)` (RDI, RSI): as `__rust_alloc`, and the block holds zeros. -/
 def RustAllocZeroedSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustAllocZeroedLabel)
-    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat)
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
     (fun m m' ↦ let n := (reg m .rdi).toNat; let p := reg m' .rax
-      ∃ σ', Allocated rt S σ σ' m m' p n (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) ∧
-        (p ≠ 0 → BytesAt m'.dmem p (List.replicate n 0)))
+      (∃ σ', Allocated rt S σ σ' m m' p n (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) ∧
+        (p ≠ 0 → BytesAt m'.dmem p (List.replicate n 0))) ∧ m'.df = false)
 
 /-- `__rust_realloc(p, old, align, n)` (RDI, RSI, RDX, RCX), `GlobalAlloc::realloc` of the live
 block of `old` bytes at `p`, data memory that does not wrap around and apart from the scratch stack
@@ -181,13 +183,13 @@ def RustReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, (reg m .rsi).toNat) ∈ σ.live ∧
       Mapped m.dmem (reg m .rdi) (reg m .rsi).toNat ∧ NoWrap (reg m .rdi) (reg m .rsi).toNat ∧
       (∀ i < (reg m .rsi).toNat, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
-      0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat)
+      0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat ∧ m.df = false)
     (fun m m' ↦ let p := reg m .rdi; let n0 := (reg m .rsi).toNat; let n := (reg m .rcx).toNat
       let q := reg m' .rax
-      ∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
+      (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
         (q ≠ 0 ∧ RtPost rt S σ σ' (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
           q.toNat % (reg m .rdx).toNat = 0 ∧ BytesAt m'.dmem q (bytesOf m.dmem p (min n0 n)) ∧
-          σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m')
+          σ'.live = (q, n) :: σ.live.erase (p, n0))) ∧ HoleKept m m') ∧ m'.df = false)
 
 end
 
