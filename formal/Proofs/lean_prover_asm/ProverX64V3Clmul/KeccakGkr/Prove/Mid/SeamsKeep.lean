@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seams
 public import ProverX64V3Clmul.KeccakGkr.Prove.Copy
 public import ProverX64V3Clmul.KeccakGkr.Prove.Point
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mu
 
 /-!
 # `Witness::prove`'s seams: their facts across a change of memory (x86-64)
@@ -264,11 +265,6 @@ theorem P883.keep (h : P883 c g d) (hag : ∀ bl, MidRun c bl d → AgreeBl bl d
     fun b hb ↦ hAf b (List.mem_flatMap.mpr ⟨_, hmem, hb⟩)
   exact foldAt_keep (hfold i hi hi') (hbufA.sub (by omega))
     (hbl (tns[i].1, _) (by simp [foldBl])) (hbl (tns[i].2, _) (by simp [foldBl]))
-
-omit [Kraken.Labels] in
-/-- A frame byte by its code offset, as an address. -/
-theorem ofNat_fr (c : Call) (o : Nat) :
-    BitVec.ofNat 64 (fr c o) = c.base + BitVec.ofNat 64 (o + 16) := toNat_ofNat_eq _
 
 /-! ## The run's blocks across a step -/
 

@@ -5,7 +5,8 @@ Usage: wrappers.py USES REJECTED DEMANGLER OUT [PARTS]
 
 Writes, under OUT (Bridge's directory), `rustc_prover/ingest/prover-names.txt`: each component function's symbol (a
 function of `gaps.py`'s rules and closures; not the standard library or the runtime, and each function of `RUNTIME`),
-its Lean name, its directory and whether it is ingested (Kraken parses its every instruction). With PARTS
+its Lean name, its directory and whether it is ingested (Kraken parses its every instruction), and for a function of
+`CUT` also the label where its ingested prefix ends (`faithful.sh` compares that prefix). With PARTS
 (`Parts.lean`'s table of the functions whose ingestion splits into `Part<p>` modules), also the wrappers
 `ProverX64V3Clmul/Code/<Dir>/<Short>.lean` of the ingested functions: one module per function, or for a split function
 also `<Short>/Names.lean` and `<Short>/Part<p>.lean`, so that its parts build in parallel (a function of `CUT`, up to
@@ -208,9 +209,11 @@ def main() -> None:
                 write_wrappers(out, sym, name, d, dm, parts.get(sym, 1), lbl[(d, name)])
     with open(os.path.join(out, "rustc_prover", "ingest", "prover-names.txt"), "w", encoding="utf-8") as f:
         f.write("# Written by rustc_prover/ingest/wrappers.sh. SYMBOL NAME DIR INGESTED (1, or 0 if Kraken rejects an\n"
-                "# instruction of it).\n")
+                "# instruction of it).\n"
+                "# A function ingested up to a label (CUT in wrappers.py) has that label in a fifth column.\n")
         for sym, name, d, ok, _ in sorted(rows, key=lambda r: (r[2], r[1])):
-            f.write(f"{sym} {name} {d} {int(ok)}\n")
+            cut = f" {CUT[sym][2]}" if sym in CUT else ""
+            f.write(f"{sym} {name} {d} {int(ok)}{cut}\n")
     n = sum(1 for r in rows if r[3])
     print(f"{n} of {len(rows)} component functions ingested", file=sys.stderr)
     if parts_path is not None:
