@@ -230,15 +230,18 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (
   · -- `PostQ`
     refine ⟨hdf2, by rw [hg20]; exact hncap, ?_⟩
     rw [hg21, hg22, hg20]
-    rcases hres with hw | ⟨hw0, hb, hq, hal, hH, hby, hlv⟩
+    rcases hres with ⟨hw, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, hhk⟩
     · exact .inl hw
+    have hhk2 : HoleKept m0 st2.data :=
+      (HoleKept.of_sameOutside hso1 fun a hin => (stack_okG hpre (by have := (hfr a hin).1; omega)
+        (by have := (hfr a hin).2; omega)).1).trans hhk
     have hnb' : ProverAsm.Runtime.X64.FinishGrow.nbOf 24 st1.data = 24 * (ncapS.eval (entry.envAt k (g0R m0) m0)).toNat := by
       unfold ProverAsm.Runtime.X64.FinishGrow.nbOf; rw [hrcx1]
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq, hal,
-      ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hhk2, hb, hq,
+      hal 3 (by decide) hnb, ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1
       · exact .inr (.inl (unm_of_kept hk1 h1))
@@ -302,7 +305,7 @@ theorem post_step (hp : Placed code k) (hpre : GrowOnePreFor 24 rt S σ0 h m0)
     simp only [SBool.eval, Sym.eval, hv] at hc1
     revert hc1
     decide
-  obtain ⟨-, σ1, hrt, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left h21
+  obtain ⟨-, σ1, hrt, hhk, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left h21
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := [(1, 0, 16)]) (by decide +kernel)
   have hso := hm.sameOutside_within hA.wf (lim := [(1, 0, 16)]) (by decide +kernel)
   have hW : ∀ a, InLim (post.envAt k g st.data) [(1, 0, 16)] a → EntR σ0 S 24 h m0 a :=
@@ -330,7 +333,8 @@ theorem post_step (hp : Placed code k) (hpre : GrowOnePreFor 24 rt S σ0 h m0)
     (frame_factsG hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
   refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
     fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, hn,
-    by show 24 * (g 20).toNat < 2 ^ 63; omega, hal, ?_, ?_, ?_, ?_, ?_, ?_, hm.df.trans hdf⟩)
+    by show 24 * (g 20).toNat < 2 ^ 63; omega, hal, ?_, ?_, ?_, ?_, ?_, ?_,
+    hhk.trans (HoleKept.of_sameOutside hso fun a hin => hA.kept _ (hW a hin).1), hm.df.trans hdf⟩)
   · rcases ha with ha | ha | ha | ha
     · rcases inLim_outR hS0 hS48 hnwa hreg (by decide) ha with ha | ha
       · exact .inr (.inl ha)
