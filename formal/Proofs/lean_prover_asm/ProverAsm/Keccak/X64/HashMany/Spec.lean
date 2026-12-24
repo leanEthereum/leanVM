@@ -3,6 +3,7 @@ module
 public import ProverAsm.Keccak.X64.HashMany.RemDigest
 public import ProverAsm.Keccak.X64.HashMany.TailWords
 public import ProverAsm.Keccak.X64.Scalar
+public import ProverAsm.Keccak.X64.HashManyIn
 public import ProverAsm.Heavy
 
 /-!
@@ -23,7 +24,14 @@ table (`node`, `facts`, each with `NoNew`), each step strictly decreasing `μ`:
 The groups' counter is ghost 30, the group's blocks' 50; the remainder's input is ghost 70, its
 block's offset 72. The steps' conclusions say how each moves.
 
-`hash_many_spec_placed`: `keccak_f`'s contract is its proof's (`keccakF_correct`), with `keccak_f` placed.
+Each step runs under any `tr` the run goes under (`Run`: each instruction within `hashManyRd` and
+`hashManyWr`, the callees' contracts as calls of a run under `tr`); `hash_many_run` is the run.
+
+- `hash_many_spec`: `tr` the machine's step, the callees' contracts `HashManyCallees`;
+- `hash_many_spec_placed`: `keccak_f`'s contract is its proof's (`keccakF_correct`), with `keccak_f`
+  placed;
+- `hash_many_specIn`: `tr` the confined step (`step0In`), `keccak_f` placed and run confined
+  (`keccakF_specIn`), `memcpy` one `LeafCallIn` step (`HashManySpecIn`).
 -/
 
 namespace ProverAsm.Keccak.X64.HashMany
@@ -267,34 +275,34 @@ theorem join {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
   At2.and_fact h hn
 
 /-- **Each cut's step.** -/
-theorem cut_step (hp : Placed code k) (hpre : HashManyPre S m0) (hc : HashManyCallees S)
+theorem cut_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (node j) (fact m0 j) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done S m0 st' ∨ ∃ j' g',
+    Eventually tr (fun st' => Done S m0 st' ∨ ∃ j' g',
       At2 k m0 48 (Out S m0) (outH m0) (node j') (fact m0 j') g' st' ∧
         μ m0 j' g' st'.data < μ m0 j g st.data) st := by
-  obtain ⟨hkf, hcpy⟩ := hc
   obtain ⟨hA, hn⟩ := split hA
   match j, hA with
   | 0, hA =>
     have hG := (grp (by decide) hA.p).1
-    refine (group_spec hp hpre hA hn).mono fun st' h => .inr (h.elim
+    refine (group_spec hR hp hpre hA hn).monoR fun st' h => .inr (h.elim
       (fun ⟨g', h, hn', e⟩ => ⟨1, g', join h hn', ?_⟩) fun ⟨g', h, hn', e⟩ => ⟨4, g', join h hn', ?_⟩)
     · exact dec_grp (by decide) (by decide) e hG (by simp only [stage]; omega) (stage_grp (by decide) h.p)
     · exact dec_grp (by decide) (by decide) e hG (by simp only [stage]; omega) (stage_grp (by decide) h.p)
   | 1, hA =>
     have hG := (grp (by decide) hA.p).1
-    exact (block_spec hp hpre hA hn).mono fun st' ⟨h, hn'⟩ => .inr ⟨2, g, join h hn',
+    exact (block_spec hR hp hpre hA hn).monoR fun st' ⟨h, hn'⟩ => .inr ⟨2, g, join h hn',
       dec_grp (by decide) (by decide) rfl hG (by simp only [stage]; omega) (stage_grp (by decide) h.p)⟩
   | 2, hA =>
     have hG := (grp (by decide) hA.p).1
-    exact (full_back hp hpre hA hn).mono fun st' ⟨h, hn'⟩ => .inr ⟨3, g, join h hn',
+    exact (full_back hR hp hpre hA hn).monoR fun st' ⟨h, hn'⟩ => .inr ⟨3, g, join h hn',
       dec_grp (by decide) (by decide) rfl hG (by simp only [stage]; omega) (stage_grp (by decide) h.p)⟩
   | 3, hA =>
     have hG := (grp (by decide) hA.p).1
     have hb := (grp (by decide) hA.p).2 (by decide)
     have hL := lenN_lt m0
-    refine (back_spec hp hpre hA hn).mono fun st' h => .inr (h.elim
+    refine (back_spec hR hp hpre hA hn).monoR fun st' h => .inr (h.elim
       (fun ⟨g', h, hn', e, e50⟩ => ⟨1, g', join h hn', ?_⟩)
       fun ⟨g', h, hn', e⟩ => ⟨4, g', join h hn', ?_⟩)
     · have h50 : (g' 50).toNat = (g 50).toNat + 1 := by
@@ -305,75 +313,75 @@ theorem cut_step (hp : Placed code k) (hpre : HashManyPre S m0) (hc : HashManyCa
         (stage_grp (by decide) h.p)
   | 4, hA =>
     have hG := (grp (by decide) hA.p).1
-    exact (words_spec hp hpre hA hn).mono fun st' ⟨g', h, hn', e⟩ => .inr ⟨5, g', join h hn',
+    exact (words_spec hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e⟩ => .inr ⟨5, g', join h hn',
       dec_grp (by decide) (by decide) e hG (by simp only [stage]; omega) (stage_grp (by decide) h.p)⟩
   | 5, hA =>
     have hG := (grp (by decide) hA.p).1
-    exact (part_head hp hpre hA hn).mono fun st' ⟨g', h, hn', e⟩ => .inr ⟨6, g', join h hn',
+    exact (part_head hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e⟩ => .inr ⟨6, g', join h hn',
       dec_grp (by decide) (by decide) e hG (by simp only [stage]; omega) (stage_grp (by decide) h.p)⟩
   | 6, hA =>
     have hG := (grp (by decide) hA.p).1
-    refine (p1_step hp hpre hcpy hA hn).mono fun st' h => .inr (h.elim
+    refine (p1_step hR hp hpre hA hn).monoR fun st' h => .inr (h.elim
       (fun ⟨g', h, hn', e⟩ => ⟨11, g', join h hn', ?_⟩)
       fun ⟨g', h, hn', e⟩ => ⟨7, g', join h hn', ?_⟩)
     · exact dec_grp (by decide) (by decide) e hG (by simp only [stage]; omega) (stage_grp (by decide) h.p)
     · exact dec_grp (by decide) (by decide) e hG (by simp only [stage]; omega) (stage_grp (by decide) h.p)
   | 7, hA =>
     have hG := (grp (by decide) hA.p).1
-    exact (mc_step (j := 1) hp hpre hcpy (by decide) (by decide) hA hn).mono
+    exact (mc_step (j := 1) hR hp hpre (by decide) (by decide) hA hn).monoR
       fun st' ⟨g', h, hn', e⟩ => .inr ⟨8, g', join h hn', dec_grp (by decide) (by decide) e hG
         (by simp only [stage]; omega) (stage_grp (by decide) h.p)⟩
   | 8, hA =>
     have hG := (grp (by decide) hA.p).1
-    exact (mc_step (j := 2) hp hpre hcpy (by decide) (by decide) hA hn).mono
+    exact (mc_step (j := 2) hR hp hpre (by decide) (by decide) hA hn).monoR
       fun st' ⟨g', h, hn', e⟩ => .inr ⟨9, g', join h hn', dec_grp (by decide) (by decide) e hG
         (by simp only [stage]; omega) (stage_grp (by decide) h.p)⟩
   | 9, hA =>
     have hG := (grp (by decide) hA.p).1
-    exact (mc_step (j := 3) hp hpre hcpy (by decide) (by decide) hA hn).mono
+    exact (mc_step (j := 3) hR hp hpre (by decide) (by decide) hA hn).monoR
       fun st' ⟨g', h, hn', e⟩ => .inr ⟨10, g', join h hn', dec_grp (by decide) (by decide) e hG
         (by simp only [stage]; omega) (stage_grp (by decide) h.p)⟩
   | 10, hA =>
     have hG := (grp (by decide) hA.p).1
-    exact (mc4_step hp hpre hA hn).mono fun st' ⟨g', h, hn', e⟩ => .inr ⟨11, g', join h hn',
+    exact (mc4_step hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e⟩ => .inr ⟨11, g', join h hn',
       dec_grp (by decide) (by decide) e hG (by simp only [stage]; omega) (stage_grp (by decide) h.p)⟩
   | 11, hA =>
     have hG := (grp (by decide) hA.p).1
-    exact (pad_step hp hpre hA hn).mono fun st' ⟨g', h, hn', e⟩ => .inr ⟨12, g', join h hn',
+    exact (pad_step hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e⟩ => .inr ⟨12, g', join h hn',
       dec_grp (by decide) (by decide) e hG (by simp only [stage]; omega) (stage_grp (by decide) h.p)⟩
   | 12, hA =>
     have hG := (grp (by decide) hA.p).1
     have hO := outLenN_lt m0
-    refine (tl_next hp hpre hA hn).mono fun st' h => .inr (h.elim
+    refine (tl_next hR hp hpre hA hn).monoR fun st' h => .inr (h.elim
       (fun ⟨g', h, hn', e⟩ => ⟨0, g', join h hn', ?_⟩) fun ⟨g', h, hn'⟩ => ⟨13, g', join h hn', ?_⟩)
     · have hG' := (grp (j := 0) (by decide) h.p).1
       exact dec_group_next (by rw [e]; exact toNat_add_ofNat _ _ (by omega)) hG'
     · exact dec_group_rem hG
   | 13, hA =>
-    exact (rem_spec hp hpre hA hn).mono fun st' h => h.imp_right fun ⟨g', h, hn'⟩ =>
+    exact (rem_spec hR hp hpre hA hn).monoR fun st' h => h.imp_right fun ⟨g', h, hn'⟩ =>
       ⟨14, g', join h hn', dec_rem_in⟩
   | 14, hA =>
     have hI := (rem (by decide) hA.p).1.2
-    refine (in_spec hp hpre hA hn).mono fun st' h => .inr (h.elim
+    refine (in_spec hR hp hpre hA hn).monoR fun st' h => .inr (h.elim
       (fun ⟨g', h, hn', e⟩ => ⟨15, g', join h hn', ?_⟩)
       fun ⟨g', h, hn', e⟩ => ⟨18, g', join h hn', ?_⟩)
     · exact dec_rem (by decide) (by decide) e hI (by simp only [stage]; omega) (stage_rem (by decide) h.p)
     · exact dec_rem (by decide) (by decide) e hI (by simp only [stage]; omega) (stage_rem (by decide) h.p)
   | 15, hA =>
     have hI := (rem (by decide) hA.p).1.2
-    exact (bk_spec hp hpre hA hn).mono fun st' ⟨g', h, hn', e, e72⟩ => .inr ⟨16, g', join h hn',
+    exact (bk_spec hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e, e72⟩ => .inr ⟨16, g', join h hn',
       dec_rem (by decide) (by decide) e hI (by simp only [stage, e72]; omega)
         (stage_rem (by decide) h.p)⟩
   | 16, hA =>
     have hI := (rem (by decide) hA.p).1.2
-    exact (kp_spec hp hpre hkf hA hn).mono fun st' ⟨g', h, hn', e, e72⟩ => .inr ⟨17, g', join h hn',
+    exact (kp_spec hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e, e72⟩ => .inr ⟨17, g', join h hn',
       dec_rem (by decide) (by decide) e hI (by simp only [stage, e72]; omega)
         (stage_rem (by decide) h.p)⟩
   | 17, hA =>
     have hI := (rem (by decide) hA.p).1.2
     have hb := (rem (by decide) hA.p).2 (by decide)
     have hL := lenN_lt m0
-    refine (kc_spec hp hpre hA hn).mono fun st' h => .inr (h.elim
+    refine (kc_spec hR hp hpre hA hn).monoR fun st' h => .inr (h.elim
       (fun ⟨g', h, hn', e, e72⟩ => ⟨15, g', join h hn', ?_⟩)
       fun ⟨g', h, hn', e⟩ => ⟨18, g', join h hn', ?_⟩)
     · have h72 : (g' 72).toNat = (g 72).toNat + 136 := by
@@ -384,46 +392,53 @@ theorem cut_step (hp : Placed code k) (hpre : HashManyPre S m0) (hc : HashManyCa
         (stage_rem (by decide) h.p)
   | 18, hA =>
     have hI := (rem (by decide) hA.p).1.2
-    exact (tm_spec hp hpre hA hn).mono fun st' ⟨g', h, hn', e⟩ => .inr ⟨19, g', join h hn',
+    exact (tm_spec hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e⟩ => .inr ⟨19, g', join h hn',
       dec_rem (by decide) (by decide) e hI (by simp only [stage]; omega) (stage_rem (by decide) h.p)⟩
   | 19, hA =>
     have hI := (rem (by decide) hA.p).1.2
-    exact (cp_spec hp hpre hcpy hA hn).mono fun st' ⟨g', h, hn', e⟩ => .inr ⟨20, g', join h hn',
+    exact (cp_spec hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e⟩ => .inr ⟨20, g', join h hn',
       dec_rem (by decide) (by decide) e hI (by simp only [stage]; omega) (stage_rem (by decide) h.p)⟩
   | 20, hA =>
     have hI := (rem (by decide) hA.p).1.2
-    exact (mp_spec hp hpre hA hn).mono fun st' ⟨g', h, hn', e⟩ => .inr ⟨21, g', join h hn',
+    exact (mp_spec hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e⟩ => .inr ⟨21, g', join h hn',
       dec_rem (by decide) (by decide) e hI (by simp only [stage]; omega) (stage_rem (by decide) h.p)⟩
   | 21, hA =>
     have hI := (rem (by decide) hA.p).1.2
-    exact (pf_spec hp hpre hA hn).mono fun st' ⟨g', h, hn', e⟩ => .inr ⟨22, g', join h hn',
+    exact (pf_spec hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e⟩ => .inr ⟨22, g', join h hn',
       dec_rem (by decide) (by decide) e hI (by simp only [stage]; omega) (stage_rem (by decide) h.p)⟩
   | 22, hA =>
     have hI := (rem (by decide) hA.p).1.2
-    exact (fd_spec hp hpre hkf hA hn).mono fun st' ⟨g', h, hn', e⟩ => .inr ⟨23, g', join h hn',
+    exact (fd_spec hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e⟩ => .inr ⟨23, g', join h hn',
       dec_rem (by decide) (by decide) e hI (by simp only [stage]; omega) (stage_rem (by decide) h.p)⟩
   | 23, hA =>
     have hI := (rem (by decide) hA.p).1.2
-    exact (do_spec hp hpre hA hn).mono fun st' ⟨g', h, hn', e⟩ => .inr ⟨24, g', join h hn',
+    exact (do_spec hR hp hpre hA hn).monoR fun st' ⟨g', h, hn', e⟩ => .inr ⟨24, g', join h hn',
       dec_rem (by decide) (by decide) e hI (by simp only [stage]; omega) (stage_rem (by decide) h.p)⟩
   | j + 24, hA =>
     have hI := (rem (by omega) hA.p).1.2
     have hO := outLenN_lt m0
-    exact (oi_spec hp hpre hA hn).mono fun st' h => h.imp_right fun ⟨g', h, hn', e⟩ =>
+    exact (oi_spec hR hp hpre hA hn).monoR fun st' h => h.imp_right fun ⟨g', h, hn', e⟩ =>
       ⟨14, g', join h hn', dec_in_next (by omega)
         (by rw [e]; exact toNat_add_ofNat _ _ (by omega)) hI⟩
 
-/-- **`hash_many_from_state_uninit` meets its contract**, given `keccak_f`'s and `memcpy`'s. -/
-theorem hash_many_spec (hp : Placed code k) (hc : HashManyCallees S) : HashManySpec S := by
-  intro m0 hpre
+/-- **`hash_many_from_state_uninit`'s run under any `tr` it goes under** (`Run`): from its entry,
+in a state `HashManyPre` describes, the machine returns as `HashManyPost` says. -/
+theorem hash_many_run {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0) :
+    Eventually tr (Done S m0) ⟨m0, Kraken.label! hashManySym⟩ := by
   rw [show Kraken.label! hashManySym = Host.addrOf (k + 0) from hp.label (j := 0) rfl, Nat.add_zero]
-  refine (prologue_spec hp hpre).bind fun st ⟨g, hA, hn⟩ =>
-    (head_spec hp hpre hA hn).bind fun st' h => ?_
+  refine (prologue_spec hR hp hpre).bindR fun st ⟨g, hA, hn⟩ =>
+    (head_spec hR hp hpre hA hn).bindR fun st' h => ?_
   rcases h with ⟨g', h, hn'⟩ | ⟨g', h, hn'⟩
-  · exact Cfg.spec2 node (fun _ => outH m0) (fact m0) (μ m0)
-      (fun j g st hA => cut_step hp hpre hc j g st hA) (j := 0) (join h hn')
-  · exact Cfg.spec2 node (fun _ => outH m0) (fact m0) (μ m0)
-      (fun j g st hA => cut_step hp hpre hc j g st hA) (j := 13) (join h hn')
+  · exact Cfg.spec2R node (fun _ => outH m0) (fact m0) (μ m0)
+      (fun j g st hA => cut_step hR hp hpre j g st hA) (j := 0) (join h hn')
+  · exact Cfg.spec2R node (fun _ => outH m0) (fact m0) (μ m0)
+      (fun j g st hA => cut_step hR hp hpre j g st hA) (j := 13) (join h hn')
+
+/-- **`hash_many_from_state_uninit` meets its contract**, given `keccak_f`'s and `memcpy`'s. -/
+theorem hash_many_spec (hp : Placed code k) (hc : HashManyCallees S) : HashManySpec S :=
+  fun _ hpre => hash_many_run ⟨fun _ _ h => Kraken.Effects.AllAcc.all h,
+    fun m h => hc.1 m h.1, fun m h => hc.2 m ⟨h.1, h.2.1, h.2.2.1⟩⟩ hp hpre
 
 /-- **`hash_many_from_state_uninit`'s contract, `keccak_f` placed**: from `memcpy`'s contract. -/
 theorem hash_many_spec_placed (hp : Placed code k) {kf : Nat}
@@ -431,11 +446,22 @@ theorem hash_many_spec_placed (hp : Placed code k) {kf : Nat}
     HashManySpec S :=
   hash_many_spec hp ⟨Scalar.keccakF_correct hpf, hmc⟩
 
+/-- **`hash_many_from_state_uninit` meets its contract, its accesses confined**, `keccak_f` placed:
+each step within `hashManyRd` and `hashManyWr`, a call of `keccak_f` its confined run
+(`keccakF_specIn`), a call of `memcpy` one `LeafCallIn` step. -/
+theorem hash_many_specIn (hp : Placed code k) {kf : Nat}
+    (hpf : Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf) : HashManySpecIn S :=
+  fun _ _ hpre => hash_many_run ⟨fun _ _ h => .inl (step1Acc_iff.mp h),
+    fun m ⟨h, hRd, hWr⟩ => (Scalar.keccakF_specIn hpf m h).of_imp fun _ _ h' =>
+      .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr (step1Acc_iff.mpr h'))),
+    memcpy_specR⟩ hp hpre
+
 end
 
 end
 
 #guard_axioms hash_many_spec
 #guard_axioms hash_many_spec_placed
+#guard_axioms hash_many_specIn
 
 end ProverAsm.Keccak.X64.HashMany

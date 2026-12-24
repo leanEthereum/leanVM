@@ -69,8 +69,10 @@ theorem loopLabel_at [Host] {p : Nat} (hp : Placed code p) :
 head of iteration `k + 1` (after the loop at `k = 10`), two rounds further. -/
 theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : DataMem}
     {A : Vector (Vector UInt64 4) 25} {k : Nat} (hk : k < 11) {st : MachineState}
-    (h : LoopAt p env₀ d₀ A k st) : Eventually (step1 Host.exe) (LoopAt p env₀ d₀ A (k + 1)) st := by
+    (h : LoopAt p env₀ d₀ A k st) :
+    Eventually (step1Env env₀ Host.exe) (LoopAt p env₀ d₀ A (k + 1)) st := by
   obtain ⟨env, henv, hreg, hwf, hrc, hm, hpc, hL, hP, hkept, hso, hdf, hkr⟩ := h
+  have hro : env.roRegions = env₀.roRegions := by split at henv <;> subst henv <;> rfl
   obtain ⟨m, pc⟩ := st
   simp only [hk, ↓reduceIte] at hpc
   subst hpc
@@ -78,7 +80,7 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
   obtain ⟨hBA, hlocB, hpar, hregB, hldB, hwB, hrB⟩ := chainB k hk
   have hrc0 : env.load 1 (16 * k) 8 = (keccakRC.getD (2 * k) 0).toBitVec := by
     rw [show 16 * k = 8 * (2 * k) by omega]; exact hrc _ (by omega)
-  refine (specA hp hk hwf hm).bind fun s1 ⟨hm1, hpc1⟩ => ?_
+  refine eventually_trans _ _ _ _ ((specA hp hk hwf hm).envCongr hreg hro) fun s1 ⟨hm1, hpc1⟩ => ?_
   obtain ⟨d1, pc1⟩ := s1
   simp only [blkA_length] at hpc1
   subst hpc1
@@ -93,7 +95,7 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
     rfl
   have hrc1' : (envOf env d1).load 1 (16 * k + 8) 8 = (keccakRC.getD (2 * k + 1) 0).toBitVec := by
     rw [show 16 * k + 8 = 8 * (2 * k + 1) by omega]; exact hrc1 _ (by omega)
-  refine (specB hp hk hwf1 (rebase hm1 hwf hAB)).mono fun s2 ⟨hm2, hpc2⟩ => ?_
+  refine (((specB hp hk hwf1 (rebase hm1 hwf hAB)).envCongr hreg hro).monoR) fun s2 ⟨hm2, hpc2⟩ => ?_
   obtain ⟨hk2, hso2⟩ := frame_run (rebase hm1 hwf hAB) rfl hm2 hwf1 hwB
   have hB : roundBV (envOf env d1) (keccakRC.getD (2 * k + 1) 0) =
       round avx2Ops 5 (stepR (lanesV env inLoc) (keccakRC.getD (2 * k) 0))
@@ -150,9 +152,10 @@ theorem iter_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : D
 head and the end of the loop. -/
 theorem loop_spec [Host] {p : Nat} (hp : Placed code p) {env₀ : Env} {d₀ : DataMem}
     {A : Vector (Vector UInt64 4) 25} {st : MachineState} (h : LoopAt p env₀ d₀ A 0 st) :
-    ∀ k ≤ 11, Eventually (step1 Host.exe) (LoopAt p env₀ d₀ A k) st
+    ∀ k ≤ 11, Eventually (step1Env env₀ Host.exe) (LoopAt p env₀ d₀ A k) st
   | 0, _ => .done _ h
-  | k + 1, hk => (loop_spec hp h k (by omega)).bind fun _ h' => iter_spec hp (by omega) h'
+  | k + 1, hk => eventually_trans _ _ _ _ (loop_spec hp h k (by omega))
+      fun _ h' => iter_spec hp (by omega) h'
 
 /-- **The 4-way Keccak-f of `hash_many_from_state_uninit`**: from the loop's head, its input
 lanes at `inLoc` (lane `i` of state `j`, `proj j (lanesV env inLoc)` state `j`) and their column
@@ -164,7 +167,7 @@ mapped, only `postLim` (spill slots, the next group's slots and lanes, the outpu
 public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (hwf : env.WFRo)
     (hrc : RcOk 22 env) {m : MachineData} (hm : Match env (startA 0) m)
     (hpar : parV env parReg = parities avx2Ops (lanesV env inLoc)) :
-    Eventually (step1 Host.exe) (fun st => ∃ d : MachineData, (envOf env d).WFRo ∧
+    Eventually (step1Env env Host.exe) (fun st => ∃ d : MachineData, (envOf env d).WFRo ∧
       Match (envOf env d) outC st.data ∧
       PcOk (envOf env d) exitC (Host.addrOf (p + postOff + postBlk.length)) st ∧
       (∀ (j : Fin 4) (i : Nat) (hi : i < 4),
@@ -177,14 +180,14 @@ public theorem permute_spec [Host] {p : Nat} (hp : Placed code p) {env : Env} (h
   have h0 : LoopAt p env m.dmem (lanesV env inLoc) 0 ⟨m, Host.addrOf (p + loopOff)⟩ :=
     ⟨env, rfl, rfl, hwf, hrc, hm, rfl, rfl, hpar, Kept.refl _, SameOutside.refl _ _, hm.df,
       fun r hr => hm.regs r (.reg r) (startA_reg hr)⟩
-  refine (loop_spec hp h0 11 (Nat.le_refl 11)).bind
+  refine eventually_trans _ _ _ _ (loop_spec hp h0 11 (Nat.le_refl 11))
     fun s ⟨env', henv, hreg, hwf', _, hm', hpc, hL, hP, hk, hso, hdf, hkr⟩ => ?_
   obtain ⟨d, pc⟩ := s
   simp only [Nat.lt_irrefl, ↓reduceIte] at hpc
   subst hpc
   simp only [show (11 = 0) = False from by decide, ite_false] at henv
   subst henv
-  refine (specC hp hwf' hm').mono fun st ⟨hmC, hpcC⟩ => ⟨d, hwf', hmC, hpcC, ?_, ?_⟩
+  refine ((specC hp hwf' hm').envCongr rfl rfl).monoR fun st ⟨hmC, hpcC⟩ => ⟨d, hwf', hmC, hpcC, ?_, ?_⟩
   · intro j i hi
     obtain ⟨b, hb⟩ := hm'.regions 6 128 rfl
     have hbase : env.base 6 = b := Env.base_eq (hreg ▸ hb)

@@ -37,7 +37,8 @@ which read it:
 the same outside `Arena` (the memory the allocator may hand out during the dispatch), `Free` (the
 workers' scratches) and the flags' pointer at `+288`; the builder's bytes are the same but for that
 pointer, which is mapped in both; and the flags' blocks correspond byte by byte when the `Once` is
-complete. It is an equivalence (`MerkleSame.refl`, `.symm`, `.trans`).
+complete, one in `Arena` exactly when the other is (`FlagsIn`). It is an equivalence
+(`MerkleSame.refl`, `.symm`, `.trans`).
 
 **The sink's job** (`merkleJob`): `Done d f` that block `f`'s flag is set, `Fits k f words d` the
 checks `absorb` makes before claiming (aligned, inside the tree, of the blocks' size, whole leaf groups
@@ -180,9 +181,15 @@ theorem ptrWord_hdr (p : BitVec 64) {i : Nat} (hi : i < mbBytes) :
 
 /-! ## The site's `Same` -/
 
+/-- The claim flags' block, of `flagsLen` bytes at `flagsPtr`, does not wrap around and lies in
+`Arena`: the allocator handed it out during the dispatch. -/
+def FlagsIn (p : BitVec 64) (Arena : BitVec 64 → Prop) (d : DataMem) : Prop :=
+  NoWrap (flagsPtr p d) (flagsLen p d) ∧ ∀ i < flagsLen p d, Arena (flagsPtr p d + BitVec.ofNat 64 i)
+
 /-- **The site's `Same`**: a renaming of the claim flags' block. The same bytes outside `Arena`,
 `Free` and the flags' pointer; the builder's bytes the same but for that pointer, which is mapped in
-both; the flags' blocks the same byte by byte once allocated. -/
+both; the flags' blocks the same byte by byte once allocated, one in `Arena` exactly when the other
+is (`FlagsIn`: the renaming moves the block within the memory the allocator hands out). -/
 structure MerkleSame (p : BitVec 64) (Arena Free : BitVec 64 → Prop) (a b : DataMem) : Prop where
   outside : ∀ q, ¬ Arena q → ¬ Free q → ¬ PtrWord p q → a.get? q = b.get? q
   header : ∀ i < mbBytes, ¬ (mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8) →
@@ -191,6 +198,7 @@ structure MerkleSame (p : BitVec 64) (Arena Free : BitVec 64 → Prop) (a b : Da
     (b.get? (p + BitVec.ofNat 64 (mbFlagsPtr + i))).isSome
   flags : OnceDone p a → ∀ i < flagsLen p a,
     a.get? (flagsPtr p a + BitVec.ofNat 64 i) = b.get? (flagsPtr p b + BitVec.ofNat 64 i)
+  flagsIn : OnceDone p a → (FlagsIn p Arena a ↔ FlagsIn p Arena b)
 
 variable {p : BitVec 64} {Arena Free : BitVec 64 → Prop}
 
@@ -212,20 +220,22 @@ theorem MerkleSame.len_eq {a b : DataMem} (h : MerkleSame p Arena Free a b) :
   h.word (o := mbFlagsLen) (n := 8) (by decide) (.inr (by decide))
 
 theorem MerkleSame.refl (d : DataMem) : MerkleSame p Arena Free d d :=
-  ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ ↦ rfl⟩
+  ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ ↦ Iff.rfl⟩
 
 theorem MerkleSame.symm {a b : DataMem} (h : MerkleSame p Arena Free a b) :
     MerkleSame p Arena Free b a :=
   ⟨fun q h1 h2 h3 ↦ (h.outside q h1 h2 h3).symm, fun i hi hp ↦ (h.header i hi hp).symm,
     fun i hi ↦ (h.ptrMapped i hi).symm, fun ho i hi ↦
-      (h.flags (h.once_iff.mpr ho) i (by rw [h.len_eq]; exact hi)).symm⟩
+      (h.flags (h.once_iff.mpr ho) i (by rw [h.len_eq]; exact hi)).symm,
+    fun ho ↦ (h.flagsIn (h.once_iff.mpr ho)).symm⟩
 
 theorem MerkleSame.trans {a b c : DataMem} (h : MerkleSame p Arena Free a b)
     (h' : MerkleSame p Arena Free b c) : MerkleSame p Arena Free a c :=
   ⟨fun q h1 h2 h3 ↦ (h.outside q h1 h2 h3).trans (h'.outside q h1 h2 h3),
     fun i hi hp ↦ (h.header i hi hp).trans (h'.header i hi hp),
     fun i hi ↦ (h.ptrMapped i hi).trans (h'.ptrMapped i hi), fun ho i hi ↦
-      (h.flags ho i hi).trans (h'.flags (h.once_iff.mp ho) i (by rw [← h.len_eq]; exact hi))⟩
+      (h.flags ho i hi).trans (h'.flags (h.once_iff.mp ho) i (by rw [← h.len_eq]; exact hi)),
+    fun ho ↦ (h.flagsIn ho).trans (h'.flagsIn (h.once_iff.mp ho))⟩
 
 /-! ## The sink's job -/
 
@@ -297,7 +307,7 @@ def merkleJob (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat
     (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop)
     (eff : Nat → List K → DataMem → DataMem) (Pre : Nat → List K → DataMem → Prop) : SinkJob :=
   ⟨MerkleInv p base units uptr N cut lh tabs Arena Free, MerkleDone p,
-    fun k f words d ↦ MerkleFits p k f words d, eff, MerkleSame p Arena Free, Pre⟩
+    fun k f words d ↦ MerkleFits p k f words d, eff, MerkleSame p Arena Free, Pre, Arena⟩
 
 theorem MerkleSame.leaves_eq {a b : DataMem} (h : MerkleSame p Arena Free a b) :
     mbLeaves p a = mbLeaves p b := h.word (by decide) (.inr (by decide))
@@ -546,11 +556,12 @@ theorem merkleSame_of_rep {L : Type} {cx : Ctx} {base : BitVec 64} {uptr : Nat �
     fun o n ho hp ↦ wordOf_congr fun i hi ↦ by
       rw [add_ofNat_add]
       exact hhdr (o + i) (by omega) (by simp only [mbFlagsPtr] at hp ⊢; omega)
-  refine ⟨hout, hhdr, fun i hi ↦ by rw [ha3 i hi, hb3 i hi], fun ho i hi ↦ ?_⟩
-  have ho' : OnceDone p b := by
+  have hob : ∀ (ho : OnceDone p a), OnceDone p b := fun ho ↦ by
     simp only [OnceDone] at ho ⊢; rw [← hw mbOnce 4 (by decide) (.inr (by decide))]; exact ho
   have hl : flagsLen p a = flagsLen p b := hw mbFlagsLen 8 (by decide) (.inr (by decide))
-  rw [(ha4 ho).2.2 i hi, (hb4 ho').2.2 i (by rw [← hl]; exact hi)]
+  refine ⟨hout, hhdr, fun i hi ↦ by rw [ha3 i hi, hb3 i hi], fun ho i hi ↦ ?_, fun ho ↦
+    ⟨fun _ ↦ ⟨(hb4 (hob ho)).1, (hb4 (hob ho)).2.1⟩, fun _ ↦ ⟨(ha4 ho).1, (ha4 ho).2.1⟩⟩⟩
+  rw [(ha4 ho).2.2 i hi, (hb4 (hob ho)).2.2 i (by rw [← hl]; exact hi)]
 
 /-! ## The site's view -/
 

@@ -3,6 +3,8 @@ module
 public import Elf.Arm.Sym.Flags
 public import Elf.Arm.Sym.Slots
 
+open Kraken.AArch64 (Operation)
+
 /-!
 # Operands of instructions
 

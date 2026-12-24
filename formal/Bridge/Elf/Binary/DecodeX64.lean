@@ -3,6 +3,8 @@ module
 public import Kraken.X64.Syntax
 public import Bridge.Elf.Binary.Elf64
 
+open Kraken.X64 (Operation)
+
 /-!
 # Pure, total x86-64 variable-length instruction decoder for Kraken
 

@@ -202,9 +202,10 @@ theorem pad_word {A : Cut2} (hArs : A.rs = pwRs) (h40 : g 40 = alignedBase m0)
   rw [← key]
 
 /-- **To the last call**: the padded block XORed into the lanes. -/
-theorem pf_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem pf_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) pC (PCP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) fP (FPP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, hl, hbuf⟩ := hA.p
@@ -213,7 +214,8 @@ theorem pf_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     rw [← h40]; exact r9
   have r10' : (pC.envAt k g st.data).regions[10]? = some (alignedBase m0 - BitVec.ofNat 64 8, 8) := by
     rw [← h64]; exact r10
-  refine At2.walk hp hA wPF (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (in_slot hpre hA (X := []) rfl rfl (by decide) h40 h64
+    fun _ _ h => by simp at h) wPF (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
   have hg : ∀ j < 125, (j < 100 ∨ 117 ≤ j) → gOf σpf (pC.envAt k g st.data) j = g j :=
     fun j hj h => by simp only [gOf, sv_pf_ne j hj h]; rfl
@@ -239,9 +241,10 @@ theorem pf_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     exact hl q hq
 
 /-- **The last call**: `keccak_f` on the lanes. -/
-theorem fd_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.KeccakFSpec)
+theorem fd_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) fP (FPP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) dC (DCP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, hl⟩ := hA.p
@@ -249,13 +252,14 @@ theorem fd_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.Kec
   have r9' : (fP.envAt k g st.data).regions[9]? = some (alignedBase m0, 3136) := by
     rw [← h40]; exact r9
   obtain ⟨hnR, -, hb1, hb2⟩ := stack_nums hpre
-  refine At2.walk hp hA wFD (allOf_retIs (c := fP) (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (in_slot hpre hA (X := []) rfl rfl (by decide) h40 h64
+    fun _ _ h => by simp at h) wFD (allOf_retIs (c := fP) (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
-  refine (kf_call (B := dC) (P' := fun g' d => DCP m0 g' d ∧ g' 70 = g 70) hpre hkf hA rfl rfl
+  refine (kf_call (B := dC) (P' := fun g' d => DCP m0 g' d ∧ g' 70 = g 70) hR hpre hA rfl rfl
     rfl
     (fun q hq => hq) hdf h40 h64 rfl rfl rfl rfl rfl hm hpc fd_regs.1 fd_regs.2 fd_ok
     (lanes_bytes hA (fun w hw => List.mem_append_right _ hw) r9' hl)
-    (fun d2 hdf2 hlanes hsame => ?_) hn).mono fun _ ⟨g', h, hn'⟩ => ⟨g', h.of_and.1, hn', h.of_and.2⟩
+    (fun d2 hdf2 hlanes hsame => ?_) hn).monoR fun _ ⟨g', h, hn'⟩ => ⟨g', h.of_and.1, hn', h.of_and.2⟩
   have hgk : ∀ j < 100, gC [] [] resL (fP.envAt k g st.data) d2 j = g j :=
     fun j hj => gC_other (.inl hj)
   refine ⟨⟨i, ⟨hdf2, (hgk 40 (by decide)).trans h40, (hgk 64 (by decide)).trans h64,
@@ -268,9 +272,10 @@ theorem fd_spec (hp : Placed code k) (hpre : HashManyPre S m0) (hkf : Keccak.Kec
   omega
 
 /-- **To the digest's store**: the input's 32 bytes of `out` a new region. -/
-theorem do_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem do_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) dC (DCP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) oC (OCP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, hl⟩ := hA.p
@@ -280,7 +285,8 @@ theorem do_spec (hp : Placed code k) (hpre : HashManyPre S m0)
   have r10' : (dC.envAt k g st.data).regions[10]? = some (alignedBase m0 - BitVec.ofNat 64 8, 8) := by
     rw [← h64]; exact r10
   have hfg := frame_ghosts hA (pw_rsE rfl) rfl
-  refine At2.walk hp hA wDO (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA (in_slot hpre hA (X := []) rfl rfl (by decide) h40 h64
+    fun _ _ h => by simp at h) wDO (allOf_retOk (by decide +kernel)) ⟨fun st' hh => ?_, trivial⟩
   obtain ⟨hm, -, hpc⟩ := hh
   have hg : ∀ j < 125, j ≠ 74 → gOf σdo (dC.envAt k g st.data) j = g j :=
     fun j hj h => by simp only [gOf, sv_do_ne j hj h]; rfl
@@ -350,9 +356,10 @@ theorem do_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     exact hl q (by omega)
 
 /-- **After the store**: the next input's head while one is left, else the return. -/
-theorem oi_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem oi_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) oC (OCP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' => Done S m0 st' ∨
+    Eventually tr (fun st' => Done S m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) iC (IP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 70 = g 70 + 1#64) st := by
   obtain ⟨i, ⟨hdf, h40, h64, ⟨hi0, hi, h70, h71⟩, hout⟩, h74, hl⟩ := hA.p
@@ -409,7 +416,12 @@ theorem oi_spec (hp : Placed code k) (hpre : HashManyPre S m0)
       rw [hf j hj t ht]
       exact congrArg some (congrArg (byteOf · t) (hl j hj))
   have hwin := pw_window hpre hA hArs rfl h40 h64
-  refine At2.walk hp hA wOI (allOf_retOk (by decide +kernel)) ⟨?_, ?_, trivial⟩
+  have hin : oC.In (hashManyRd S m0) (hashManyWr S m0) g :=
+    in_slot hpre hA (X := [(74, 32)]) rfl rfl (by decide) h40 h64 fun j p hp => by
+      match j, hp with
+      | 0, hp => cases hp; exact ⟨32 * i, h74, by unfold outLenN at hi; omega⟩
+      | _ + 1, hp => simp at hp
+  refine At2.walkR hR.lift hp hA hin wOI (allOf_retOk (by decide +kernel)) ⟨?_, ?_, trivial⟩
   · -- The last input: the return.
     rintro st' ⟨hm, hc, hpc⟩
     have h1 : (!(CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (g 70) (BitVec.ofNat 64 1))

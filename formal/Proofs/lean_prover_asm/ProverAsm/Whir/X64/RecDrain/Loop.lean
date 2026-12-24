@@ -86,7 +86,7 @@ variable [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (P : 
 
 /-- **Every cut past the call**: the runtime at some `σ1` with the entry's live blocks, the bases. -/
 def Cm (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  d.df = false ∧ (∃ σ1, RtAt rt σ0 m0 σ1 d ∧ σ1.live = σ0.live) ∧ Bases P c g
+  d.df = false ∧ (∃ σ1, RtH rt σ0 m0 σ1 d ∧ σ1.live = σ0.live) ∧ Bases P c g
 
 /-- **The chunks' loop**, at chunk `t`: its multiples (30 to 34), the frame's words (39 to 44). -/
 def Lp (g : Nat → BitVec 64) (t : Nat) : Prop :=

@@ -160,15 +160,16 @@ theorem writes_of_call {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
   exact hww
 
 /-- **A call of the partial word**, its walk's checks: its leaves refuted or at the call. -/
-theorem pw_call_step (hp : Placed code k) (hpre : HashManyPre S m0)
-    (hcpy : ProverAsm.Runtime.MemcpySpec S) {A B : Cut2}
+theorem pw_call_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {j r : Nat} (hj : j < 4)
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat} (hb : PwBase m0 g st.data G)
     (hl : ∀ i < 4, g (94 + i) = g (200 + 4 * wordsN m0 + i))
     (hw : ∀ i < j, g (80 + i) = partW m0 G i)
     (hArs : A.rs = pwRs) (hAd : A.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)])
     (hbd : ∀ q ∈ frameC.bounds, q ∈ A.S.bounds) (hlab : A.labels = frameC.labels)
-    (hBrs : B.rs = pwRs) (hBd : B.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)])
+    (hAro : ∀ r ∈ roE, r ∈ A.ro) (hBrs : B.rs = pwRs)
+    (hBd : B.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)])
     (hBb : B.bounds = frameC.bounds) (hBal : B.aliases = [(.ptr 9 (-8), 10, 0)]) (hBi : B.i = r)
     {l : List Leaf} (hwk : pwWalk A = some l) (hret : l.all (fun lf => retIs A.ret lf.stop) = true)
     (hlv : l.all (pwLeaf l [.call "memcpy" r]) = true) {σ : List (Nat × Sym)}
@@ -178,10 +179,12 @@ theorem pw_call_step (hp : Placed code k) (hpre : HashManyPre S m0)
     (hσ : ∀ i, (i < 84 ∨ 87 < i) → sv σ i = .var i)
     (h4 : j = 3 → ∀ i < 3, (sv σ (84 + i)).eval (A.envAt k g st.data) = g (80 + i))
     (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually tr (fun st2 =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) B (McP (j + 1) m0) g' st2 ∧ NoNew m0 st2.data ∧
         g' 30 = g 30) st := by
-  refine At2.walk hp hA hwk (allOf_retIs hret) (allOf_of_forall fun lf hlf st' hh => ?_)
+  refine At2.walkR hR.lift hp hA (in_slot hpre hA (X := []) (by rw [hArs]; rfl) hlab hAro hb.2.1
+    hb.2.2.1 fun _ _ h => by simp at h) hwk (allOf_retIs hret)
+    (allOf_of_forall fun lf hlf st' hh => ?_)
   have hi := List.all_eq_true.mp hlv lf hlf
   simp only [pwLeaf, Bool.or_eq_true, List.any_cons, List.any_nil, Bool.or_false, Bool.and_eq_true,
     beq_iff_eq] at hi
@@ -190,14 +193,15 @@ theorem pw_call_step (hp : Placed code k) (hpre : HashManyPre S m0)
   · obtain ⟨hm, -, hpc⟩ := hh
     rw [hS] at hm
     rw [hs] at hpc
-    exact pw_call (B := B) (r := r) hpre hcpy hj hA hb hl hw hArs hAd hbd hlab hBrs hBd hBb hBal hBi hm hpc
+    exact pw_call (B := B) (r := r) hR hpre hj hA hb hl hw hArs hAd hbd hlab hBrs hBd hBb hBal hBi hm hpc
       (callOk2_of_callOkF hok) hargs hσ h4 hn
 
 /-- **After lane `w`'s load**: to the padding's head when the tail has no partial word, else
 through the first call. -/
-theorem p1_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S)
+theorem p1_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) p1C (P1P m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 30 = g 30) ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) (mcC 1) (McP 1 m0) g' st' ∧ NoNew m0 st'.data ∧
@@ -208,7 +212,8 @@ theorem p1_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
   obtain ⟨l, hwk, hok⟩ := p1_ok
   simp only [pwOk0, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨hret, hlv⟩, hz⟩, he⟩, hc⟩, hargs⟩ := hok
-  refine At2.walk hp hA hwk (allOf_retIs hret) (allOf_of_forall fun lf hlf st' hh => ?_)
+  refine At2.walkR hR.lift hp hA (in_slot hpre hA (X := []) rfl rfl (by decide) h40 h64
+    fun _ _ h => by simp at h) hwk (allOf_retIs hret) (allOf_of_forall fun lf hlf st' hh => ?_)
   have hi := List.all_eq_true.mp hlv lf hlf
   simp only [pwLeaf, Bool.or_eq_true, List.any_cons, List.any_nil, Bool.or_false, Bool.and_eq_true,
     beq_iff_eq] at hi
@@ -255,15 +260,17 @@ theorem p1_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
   · obtain ⟨hm, -, hpc⟩ := hh
     rw [hS] at hm
     rw [hs] at hpc
-    exact Eventually.mono (pw_call (j := 0) (B := mcC 1) (r := 308) hpre hcpy (by decide) hA hb hl (fun i hi => absurd hi
+    exact Eventually.monoR (pw_call (j := 0) (B := mcC 1) (r := 308) hR hpre (by decide)
+      hA hb hl (fun i hi => absurd hi
       (Nat.not_lt_zero _)) rfl rfl (fun q hq => hq) rfl rfl rfl rfl rfl rfl hm hpc
       (callOk2_of_callOkF hc) hargs (fun i _ => rfl) (fun h => absurd h (by decide)) hn) fun _ h => .inr h
 
 /-- **After call `j`** (1 to 3): to after call `j + 1`. -/
-theorem mc_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm.Runtime.MemcpySpec S)
+theorem mc_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     {j : Nat} (hj1 : 1 ≤ j) (hj : j < 4)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (mcC j) (McP j m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) (mcC (j + 1)) (McP (j + 1) m0) g' st' ∧
         NoNew m0 st'.data ∧ g' 30 = g 30) st := by
   obtain ⟨G, hb, hl, hw, -⟩ := hA.p
@@ -272,19 +279,22 @@ theorem mc_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
     obtain ⟨l, hwk, hok⟩ := mc1_ok
     simp only [pwOkC, Bool.and_eq_true] at hok
     obtain ⟨⟨⟨hret, hlv⟩, hc⟩, hargs⟩ := hok
-    exact pw_call_step (A := mcC 1) (B := mcC 2) (r := 321) hp hpre hcpy (by decide) hA hb hl hw rfl rfl (fun q hq => hq) rfl rfl rfl rfl
+    exact pw_call_step (A := mcC 1) (B := mcC 2) (r := 321) hR hp hpre (by decide)
+      hA hb hl hw rfl rfl (fun q hq => hq) rfl (by decide) rfl rfl rfl
       rfl rfl hwk hret hlv hc hargs (fun i _ => rfl) (fun h => absurd h (by decide)) hn
   | 2, _, _ =>
     obtain ⟨l, hwk, hok⟩ := mc2_ok
     simp only [pwOkC, Bool.and_eq_true] at hok
     obtain ⟨⟨⟨hret, hlv⟩, hc⟩, hargs⟩ := hok
-    exact pw_call_step (A := mcC 2) (B := mcC 3) (r := 335) hp hpre hcpy (by decide) hA hb hl hw rfl rfl (fun q hq => hq) rfl rfl rfl rfl
+    exact pw_call_step (A := mcC 2) (B := mcC 3) (r := 335) hR hp hpre (by decide)
+      hA hb hl hw rfl rfl (fun q hq => hq) rfl (by decide) rfl rfl rfl
       rfl rfl hwk hret hlv hc hargs (fun i _ => rfl) (fun h => absurd h (by decide)) hn
   | 3, _, _ =>
     obtain ⟨l, hwk, hok, h3⟩ := mc3_ok
     simp only [pwOkC, Bool.and_eq_true] at hok
     obtain ⟨⟨⟨hret, hlv⟩, hc⟩, hargs⟩ := hok
-    refine pw_call_step (A := mcC 3) (B := mcC 4) (r := 352) hp hpre hcpy (by decide) hA hb hl hw rfl rfl (fun q hq => hq) rfl rfl rfl rfl
+    refine pw_call_step (A := mcC 3) (B := mcC 4) (r := 352) hR hp hpre (by decide)
+      hA hb hl hw rfl rfl (fun q hq => hq) rfl (by decide) rfl rfl rfl
       rfl rfl hwk hret hlv hc hargs (fun i h => sv_σ4_ne _ h) (fun _ i hi => ?_) hn
     have := List.all_eq_true.mp h3 i (List.mem_range.mpr hi)
     rw [beq_iff_eq] at this
@@ -292,9 +302,10 @@ theorem mc_step (hp : Placed code k) (hpre : HashManyPre S m0) (hcpy : ProverAsm
     rfl
 
 /-- **After the last call**: to the padding's head, the partial words XORed into the lanes. -/
-theorem mc4_step (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem mc4_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (mcC 4) (McP 4 m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 30 = g 30) st := by
   obtain ⟨G, hb, hl, hw, h84⟩ := hA.p
@@ -303,7 +314,9 @@ theorem mc4_step (hp : Placed code k) (hpre : HashManyPre S m0)
   obtain ⟨l, hwk, hok⟩ := mc4_ok
   simp only [pwOk4, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨hret, hlv⟩, he⟩, hx⟩ := hok
-  refine At2.walk hp hA hwk (allOf_retIs hret) (allOf_of_forall fun lf hlf st' hh => ?_)
+  refine At2.walkR hR.lift hp hA (in_slot hpre hA (X := []) (by rw [mcC_rs]; rfl) (mcC_labels 4)
+    (by decide) h40 h64 fun _ _ h => by simp at h) hwk (allOf_retIs hret)
+    (allOf_of_forall fun lf hlf st' hh => ?_)
   have hi := List.all_eq_true.mp hlv lf hlf
   simp only [pwLeaf, Bool.or_eq_true, List.any_cons, List.any_nil, Bool.or_false, Bool.and_eq_true,
     beq_iff_eq] at hi

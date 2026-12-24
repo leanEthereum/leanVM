@@ -125,9 +125,9 @@ end
 state the executor computed, and goes on as `exitC`. -/
 public theorem specC [Host] {p : Nat} (hp : Placed code p) {env : Env} (hwf : env.WFRo)
     {m : MachineData} (hm : Match env (startA 11) m) :
-    Eventually (step1 Host.exe) (fun st => Match env outC st.data ∧
+    Eventually (step1Env env Host.exe) (fun st => Match env outC st.data ∧
       PcOk env exitC (Host.addrOf (p + postOff + postBlk.length)) st)
       ⟨m, Host.addrOf (p + postOff)⟩ :=
-  exec_sound_ro (postBlk_in_code.trans hp.1 (by decide)) runC hwf (fun _ h => nomatch h) hm
+  exec_soundE (postBlk_in_code.trans hp.1 (by decide)) runC hwf (fun _ h => nomatch h) hm
 
 end ProverAsm.Keccak.X64

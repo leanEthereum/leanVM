@@ -304,7 +304,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
     have hidx := hmid1.disp.tlsIdx
     refine Eventually.bind (Spec.apply (htls σc) (hpc.trans hplt)
       ⟨hmid1.rtPre hpre hrsp1 hT, by rw [hrdi']; exact hidx.2.1, by rw [hrdi']; exact hidx.2.2,
-        hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩⟩ ↦ ?_
+        hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax, _⟩, hdf2⟩⟩ ↦ ?_
     have hmid2 := hmid1.call hpre hrsp1 hpost (fun _ h ↦ h.elim)
       (fun b hb hpos hne ↦ by rw [hlive]; exact hmid1.live b hb hpos hne)
       (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos)

@@ -38,7 +38,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 
 /-- **A byte the run may have changed**, by the frame of a cut from the claim on: the runtime's, the stack's,
 the builder's `OnceLock`, one of the builder's buffers, or not data memory at the entry. -/
-theorem exit_cases (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
+theorem exit_cases (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c P g s) (hrs : c.rs = rs3) (hd : c.dirty = dirtyO)
     (hb1 : (c.envAt k g s.data).regions[1]? = some (reg m0 .rdi, 328)) {q : BitVec 64}
@@ -73,43 +73,31 @@ theorem exit_cases (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m
     · exact .inr (.inr (.inr (.inl hq)))
   · exact .inr (.inr (.inr (.inr hq)))
 
-/-- **The return**: from `cC`, the epilogue returns in `absorb`'s contract. -/
-theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {g : Nat → BitVec 64} {s0 : MachineState}
+/-- **`absorb`'s return, without the model** (`absorb_exit_w`), from its entry `m0` and its epilogue `s0`: at the
+return address, RSP `8` above, the callee-saved registers kept and the direction flag clear; memory as at `s0`
+but the stack, and as at `m0` but the runtime's memory, the stack, the builder's `OnceLock`, its buffers and
+what was not data memory; the flags `fl` at `s0`'s `OnceLock`, the entry's or fresh ones, and the runtime in
+`absorb`'s `RtPost`, given nothing, its live blocks kept. What a concurrent call's return uses: no `FlagsAt`,
+`Stage` or builder (`absorb_exit` adds them for a sequential call). -/
+def AbsorbRetW (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+    (fp : Option (BitVec 64 × Nat)) (m0 : MachineData) (s0 s : MachineState) : Prop :=
+  s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ s.data.df = false ∧
+    SameOutside s0.data.dmem s.data.dmem (scratchRet m0 S) ∧ Kept s0.data.dmem s.data.dmem ∧
+    SameOutside m0.dmem s.data.dmem (fun q => σ0.own q ∨ scratch m0 S q ∨ InRange (off (reg m0 .rdi) 288) 24 q ∨
+      Xa m0 st np up ups fp q ∨ (m0.dmem.get? q).isNone) ∧
+    ∃ σ fl, OnceLockAt s0.data.dmem (off (reg m0 .rdi) 288) (some fl) ∧
+      RtPost rt S σ0 σ (InRegions (builderRegions (reg m0 .rdi) np up ups fp st)) m0 s.data ∧ NoGift σ0 σ m0 ∧
+      KeepsLive σ0 σ ∧ (fp = none → Fresh S σ0 σ m0 s.data fl.1 fl.2) ∧ ∀ f, fp = some f → fl = f
+
+/-- **The return, without the model**: from `cC`, the epilogue returns (`AbsorbRetW`). -/
+theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
       (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
-    Eventually (step1 Host.exe) (fun s => s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
-      AbsorbPost rt S lanes σ0 st np up ups fp done first xs m0 s.data) s0 := by
+    Eventually (step1 Host.exe) (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 := by
   have hrt := apre_rt h
-  obtain ⟨hd, h24f, hdf, hsh, hbl, hon, hkx, hB⟩ := hA.p
-  obtain ⟨hpow, -, -, -, h24⟩ := id hbl
-  obtain ⟨hlanes, ⟨K, hK, hK62⟩, -⟩ := apre_b h
-  have hcutc := cut_le_block hsh hbl
-  generalize hc : (g 25).toNat = c at hpow hd hon h24 hcutc
-  obtain ⟨hcK, hfirst, hgK⟩ := block_facts hbl hK hc
-  have hlen : (rowsOf st.leaves.rowBytes xs).length = 2 ^ c := (rows_length hsh).trans hpow
-  have hblk : first / (rowsOf st.leaves.rowBytes xs).length = first >>> c := by
-    rw [hlen, Nat.shiftRight_eq_div_pow]
-  obtain ⟨σ, ⟨f, nf⟩, hσ0, hkl, hol0, -, hfl0, hnone, hsome⟩ := id hon
-  have hnf : nf = st.numLeaves >>> c := by
-    rw [← h24]
-    rcases hfp : fp with _ | f0
-    · exact (hnone hfp).1
-    · have := h24f f0 hfp
-      rw [← hsome f0 hfp] at this
-      exact this
-  have hblkN : first >>> c < nf := by
-    rw [hnf, hK, Nat.shiftRight_eq_div_pow (2 ^ K), Nat.pow_div hcK (by decide)]; exact hgK
-  obtain ⟨hf1, hf2, hf3, -⟩ := Builder.absorb_fields (π := keccakF1600) st first (rowsOf st.leaves.rowBytes xs)
-  -- the model's `Stage` with the block done
-  have hsafe : Builder.Grows st (absorbSt st first xs) ∧ Builder.Stage st.numLeaves st.lanes 64 st.cut
-      (2 ^ (c - st.cut)) (fun x => done x || x == first >>> c) (absorbSt st first xs) := by
-    have hS := stage_of_flags (apre_flags h) hK hK62 hcK hcutc (hlanes ▸ hl0) (hlanes ▸ hl)
-      fun f hf => by rw [h24f f hf, h24]
-    have := Builder.absorb_safe (π := keccakF1600) hK (hlanes ▸ hl0) (hlanes ▸ hl) rfl rfl rfl hcutc
-      (apre_flags h).1 hcK hlen hS hd hgK
-    rwa [← hfirst] at this
-  obtain ⟨hgrow, hS'⟩ := hsafe
+  obtain ⟨-, -, hdf, -, -, hon, -, -⟩ := hA.p
+  obtain ⟨σ, ⟨f, nf⟩, hσ0, hkl, hol0, -, -, hnone, hsome⟩ := id hon
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨hpc', hrsp', hsv, hfr⟩ := hA.exit hm hpc (lim := limF) eR_ok
@@ -120,11 +108,9 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
   have hσ : RtIn rt σ0 m0 (fun _ => False) σ s.data :=
     hσ0.frame hso hk1 (fun a ha ho => hσ0.not_stack hrt (fun _ h => h.elim) ha ho)
       fun l hl i hi hs => hrt.2.2.2.2.2 l hl i hi hs
-  refine ⟨hpc', hrsp', σ, (f, nf), ⟨hsv, hσ.1, hσ.2.1, hfr.mono fun q hq => ?_, fun q ho => ?_, hσ.2.2.1⟩,
-    fun q ho => ?_, hkl,
-    (df_leaf hm).trans hdf, ?_, ⟨by rw [hf3]; exact (apre_flags h).1, c, ?_, by rw [hf3]; exact hcutc, fun i hi => ?_,
-      fun i hi => ?_, ?_⟩, fun q hq => ?_, fun h0 => ?_, hsome,
-    show nf = _ by rw [hnf, hlen, Nat.shiftRight_eq_div_pow], hgrow⟩
+  refine ⟨hpc', hrsp', (df_leaf hm).trans hdf, hso, hk1, fun q hq => hfr q fun hq' => hq (exit_cases h hS hA rfl rfl hb1 hq'),
+    σ, (f, nf), hol0, ⟨hsv, hσ.1, hσ.2.1, hfr.mono fun q hq => ?_, fun q ho => ?_, hσ.2.2.1⟩,
+    fun q ho => ?_, hkl, fun h0 => ?_, hsome⟩
   · -- `RtPost`'s frame
     rcases exit_cases h hS hA rfl rfl hb1 hq with hq | hq | hq | hq | hq
     · exact .inl hq
@@ -144,6 +130,53 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
     · exact .inl h0
     · exact .inr h0
     · exact h0.elim
+  · obtain ⟨-, hfr0⟩ := hnone h0
+    exact ⟨⟨fun j hj => hk1 _ (hfr0.1.1 j hj), hfr0.1.2.1, hfr0.1.2.2⟩, hfr0.2⟩
+
+/-- **The return**: from `cC`, the epilogue returns in `absorb`'s contract: `absorb_exit_w`, with the builder
+of the model's `absorb` and, from the entry's flags (`hF`), the flags with the block's set. -/
+theorem absorb_exit (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
+    (hF : FlagsAt m0.dmem st fp done)
+    (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {g : Nat → BitVec 64} {s0 : MachineState}
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
+    Eventually (step1 Host.exe) (fun s => s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
+      AbsorbPost rt S lanes σ0 st np up ups fp done first xs m0 s.data) s0 := by
+  obtain ⟨hd, h24f, -, hsh, hbl, hon, hkx, hB⟩ := hA.p
+  obtain ⟨hpow, -, -, -, h24⟩ := id hbl
+  obtain ⟨hlanes, ⟨K, hK, hK62⟩, -⟩ := apre_b h
+  have hcutc := cut_le_block hsh hbl
+  generalize hc : (g 25).toNat = c at hpow hd hon h24 hcutc
+  obtain ⟨hcK, hfirst, hgK⟩ := block_facts hbl hK hc
+  have hlen : (rowsOf st.leaves.rowBytes xs).length = 2 ^ c := (rows_length hsh).trans hpow
+  have hblk : first / (rowsOf st.leaves.rowBytes xs).length = first >>> c := by
+    rw [hlen, Nat.shiftRight_eq_div_pow]
+  obtain ⟨_, ⟨f, nf⟩, _, _, hol0, _, hfl0, hnone, hsome⟩ := id hon
+  have hnf : nf = st.numLeaves >>> c := by
+    rw [← h24]
+    rcases hfp : fp with _ | f0
+    · exact (hnone hfp).1
+    · have := h24f f0 hfp
+      rw [← hsome f0 hfp] at this
+      exact this
+  have hblkN : first >>> c < nf := by
+    rw [hnf, hK, Nat.shiftRight_eq_div_pow (2 ^ K), Nat.pow_div hcK (by decide)]; exact hgK
+  obtain ⟨hf1, hf2, hf3, -⟩ := Builder.absorb_fields (π := keccakF1600) st first (rowsOf st.leaves.rowBytes xs)
+  -- the model's `Stage` with the block done
+  have hsafe : Builder.Grows st (absorbSt st first xs) ∧ Builder.Stage st.numLeaves st.lanes 64 st.cut
+      (2 ^ (c - st.cut)) (fun x => done x || x == first >>> c) (absorbSt st first xs) := by
+    have hS := stage_of_flags hF hK hK62 hcK hcutc (hlanes ▸ hl0) (hlanes ▸ hl)
+      fun f hf => by rw [h24f f hf, h24]
+    have := Builder.absorb_safe (π := keccakF1600) hK (hlanes ▸ hl0) (hlanes ▸ hl) rfl rfl rfl hcutc
+      hF.1 hcK hlen hS hd hgK
+    rwa [← hfirst] at this
+  obtain ⟨hgrow, hS'⟩ := hsafe
+  refine (absorb_exit_w hp h hS hA).mono fun s ⟨hpc', hrsp', hdf', hso, hk1, hfr, σ, fl, hol, hpost, hng, hkl,
+    hfresh, hsome'⟩ => ?_
+  obtain rfl : fl = (f, nf) := onceLockAt_some_unique hol hol0
+  refine ⟨hpc', hrsp', σ, (f, nf), hpost, hng, hkl, hdf', ?_,
+    ⟨by rw [hf3]; exact hF.1, c, ?_, by rw [hf3]; exact hcutc, fun i hi => ?_, fun i hi => ?_, ?_⟩,
+    fun q hq => ?_, hfresh, hsome', show nf = _ by rw [hnf, hlen, Nat.shiftRight_eq_div_pow], hgrow⟩
   · -- the builder
     exact builderAt_of_same h hf1 hf3 (hB _ hol0) hol0 hso hk1
   · -- the flags' count
@@ -153,7 +186,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
     rw [hso _ hns, hv, hblk]
   · -- no flag past the count
     have hdn : done i = false := by
-      obtain ⟨-, hF⟩ := apre_flags h
+      obtain ⟨-, hF⟩ := hF
       rcases hfp : fp with _ | ⟨f0, n0⟩
       · rw [hfp] at hF; exact hF.1 i
       · rw [hfp] at hF
@@ -188,7 +221,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
             rw [BitVec.add_comm, BitVec.sub_add_cancel]
           have hi : (q - f).toNat < nf := hin
           obtain ⟨-, -, hns, hv⟩ := hfl0 _ hi
-          obtain ⟨-, hF⟩ := apre_flags h
+          obtain ⟨-, hF⟩ := hF
           rw [hfp] at hF
           obtain ⟨-, -, -, hvals, -⟩ := hF
           rw [he, hso _ hns, hv, hvals _ hi]
@@ -196,15 +229,13 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPre rt S lanes σ0 st np up 
           · exact (hq (.inr (.inr (.inr (.inr (.inr ⟨f, nf, hfp, by rw [hblk, ← hib]; exact he⟩)))))).elim
           · have hfalse : ((q - f).toNat == first >>> c) = false := by simpa using hib
             simp only [hfalse, Bool.or_false]
-    · refine hfr q fun hq' => ?_
-      rcases exit_cases h hS hA rfl rfl hb1 hq' with h1 | h1 | h1 | h1 | h1
+    · refine hfr q fun h1 => ?_
+      rcases h1 with h1 | h1 | h1 | h1 | h1
       · exact hq (.inl h1)
       · exact hq (.inr (.inl h1))
       · exact hq (.inr (.inr (.inr (.inr (.inl h1)))))
       · exact hX h1
       · exact hq (.inr (.inr (.inl h1)))
-  · obtain ⟨-, hfr0⟩ := hnone h0
-    exact ⟨⟨fun j hj => hk1 _ (hfr0.1.1 j hj), hfr0.1.2.1, hfr0.1.2.2⟩, hfr0.2⟩
 
 end
 

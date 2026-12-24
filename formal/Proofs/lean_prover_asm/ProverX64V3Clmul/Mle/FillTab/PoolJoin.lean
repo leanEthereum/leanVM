@@ -188,10 +188,11 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
       ∀ p, scratchRet m (Sd + drainFrame) p → ¬ FillJ y p :=
     ⟨hDP, hinv1, allReady_true _ _ _ _, heapPre_nil, hrt1, htls1,
       fun q hq ↦ h.offRt hpre (hq.imp_right hscD), fun q hq ↦ h.stack_not_J hpre hrspm hTd hq⟩
-  have hspec := hd X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (upToBlocks_eq _) hjob
-    (fun _ _ _ ↦ rfl) (fill_confined fieldMul hok hcell) (fill_invFrame y) (readyFrame_true _)
+  have hspec := hd X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
+    (hjob.in _) (fun _ _ _ ↦ rfl) (fill_confined fieldMul hok hcell) (fill_invFrame y) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (fill_raceFree hok) (fun _ h ↦ h.elim)
-    he.upTo m hP
+    he.upTo m ⟨hP.1, hP.2.1, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2.1, hP.2.2.2.2.2.2.1,
+      hP.2.2.2.2.2.2.2, fun _ _ ↦ trivial⟩
   obtain ⟨dm, pcm⟩ := st2
   simp only at hpc2 hmd
   subst hpc2

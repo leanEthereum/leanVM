@@ -226,7 +226,7 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S) (hpre : DropFor
   intro st2 ⟨hpost, hdf2⟩
   obtain ⟨σ', hcase⟩ := hpost
   rw [hrdi] at hcase
-  obtain ⟨-, hrp, hlive⟩ := hcase.resolve_left fun h => hx0 (by rw [h.1]; rfl)
+  obtain ⟨-, hrp, hlive⟩ := hcase.1.resolve_left fun h => hx0 (by rw [h.1]; rfl)
   have hk2 : Kept m0.dmem st2.data.dmem := hk0.trans hrp.1.2
   have hgC : gC [] res [] (A.envAt k g st.data) st2.data = g := by
     funext j

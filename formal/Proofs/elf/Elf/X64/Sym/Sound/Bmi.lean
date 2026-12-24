@@ -3,6 +3,8 @@ module
 public import Elf.X64.Sym.Sound.Data
 public import Elf.X64.Sym.Sound.VecOps
 
+open Kraken.X64 (Operation)
+
 /-!
 # BMI instructions are sound
 
@@ -51,7 +53,7 @@ theorem shiftX_ok (op : BinOp) (F : w.type → Nat → w.type)
     (hwf : env.WFRo) (hm : Match env S m) (h : Step.shiftX op dst src cnt S = some (S', x))
     (p : Std.Rco Int64) :
     (src.interp m p (fun a s =>
-      Kraken.Effects.done ⟨s.setReg dst (F a ((s.regs.get cnt).toNat &&& shiftMask w)), p.upper⟩)).All
+      Kraken.Effects.done ⟨s.setReg dst (F a ((s.regs.get cnt).toNat &&& shiftMask w)), p.upper⟩)).AllEnv env
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
   simp only [Step.shiftX, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨a, ha, n, hn, h⟩ := h
@@ -95,7 +97,7 @@ theorem bitsX_ok (op : BinOp) (F : w.type → w.type → w.type)
     (hF : ∀ x y, op.apply w x y = ext w (F (low w x) (low w y))) {dst src : Reg w}
     {mask : RegOrMem w} {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo)
     (hm : Match env S m) (h : Step.bitsX op dst src mask S = some (S', x)) (p : Std.Rco Int64) :
-    (mask.interp m p (fun y s => Kraken.Effects.done ⟨s.setReg dst (F (s.regs.get src) y), p.upper⟩)).All
+    (mask.interp m p (fun y s => Kraken.Effects.done ⟨s.setReg dst (F (s.regs.get src) y), p.upper⟩)).AllEnv env
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
   simp only [Step.bitsX, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨y, hy, a, ha, h⟩ := h
@@ -224,7 +226,7 @@ theorem bsr_ok_32 {r : Reg64} {src : RegOrMem Width.W32}
     {S S' : SState} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m) (p : Std.Rco Int64)
     (h : Step.bsr (.low r Width.W32) src S = some (S', Exit.fall)) :
     (Operation.bsr (.low r Width.W32) src |>.interp p m (fun m' => .done ⟨m', p.upper⟩)
-      (fun a m' => .done ⟨m', a⟩)).All (fun st => Match env S' st.data ∧ PcOk env Exit.fall p.upper st) := by
+      (fun a m' => .done ⟨m', a⟩)).AllEnv env (fun st => Match env S' st.data ∧ PcOk env Exit.fall p.upper st) := by
   simp only [Step.bsr, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨a, ha, old, hold, S₁, hS1, hfall⟩ := h
   simp only [fall, Option.some.injEq, Prod.mk.injEq, and_true] at hfall
@@ -258,7 +260,7 @@ theorem bsr_ok_64 {r : Reg64} {src : RegOrMem Width.W64}
     {S S' : SState} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m) (p : Std.Rco Int64)
     (h : Step.bsr (.low r Width.W64) src S = some (S', Exit.fall)) :
     (Operation.bsr (.low r Width.W64) src |>.interp p m (fun m' => .done ⟨m', p.upper⟩)
-      (fun a m' => .done ⟨m', a⟩)).All (fun st => Match env S' st.data ∧ PcOk env Exit.fall p.upper st) := by
+      (fun a m' => .done ⟨m', a⟩)).AllEnv env (fun st => Match env S' st.data ∧ PcOk env Exit.fall p.upper st) := by
   simp only [Step.bsr, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨a, ha, old, hold, S₁, hS1, hfall⟩ := h
   simp only [fall, Option.some.injEq, Prod.mk.injEq, and_true] at hfall

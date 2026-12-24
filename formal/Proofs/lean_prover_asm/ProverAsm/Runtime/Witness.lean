@@ -4,6 +4,7 @@ public import Bridge.ProverAsm.Statement.Runtime
 public import ProverAsm.Runtime.Drain
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.GPowersSite
+public import ProverX64V3Clmul.Runtime.Common
 
 /-!
 # The contracts' hypotheses can hold, and their conclusions are not empty
@@ -530,13 +531,47 @@ theorem linearizableHyps :
       Confined (fun _ d ↦ d) (fun _ _ ↦ False) (fun _ _ ↦ False) 0x8000#64 ∧
       ReadySteps (L := Unit) (fun _ ↦ True) (fun _ ↦ True) (fun _ ↦ ()) (fun _ _ ↦ True) (fun _ ↦ [id]) 1 ∧
       InvSame Eq (fun _ ↦ True) ∧ ReadySame Eq (fun _ _ ↦ True) ∧
-      (∀ w ∈ [0x4080#64], w.toNat % 8 = 0) ∧
+      (∀ _ : DataMem, AlignedWords [(0x4080#64, 8)]) ∧
       Linearizable (σ := DataMem) (L := Unit) (fun _ ↦ True) Eq (fun _ ↦ [id]) (fun _ ↦ ())
         (fun _ d ↦ d) 1 :=
   ⟨upToBlocks_eq _, ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ ↦ ⟨id, id⟩⟩,
     readySteps_true _ _ _ _, invSame_eq _, readySame_eq _,
-    fun w hw ↦ by rw [List.mem_singleton.mp hw]; rfl,
+    fun _ a ha ↦ by rw [List.mem_singleton.mp ha]; decide,
     linearizable_one fun _ _ ↦ rfl⟩
+
+attribute [-instance] labels in
+/-- **A dispatch with no task realizes its steps** (`StepsRealized`, with `Same` equality and no heap),
+whatever the code, from `drain`'s entry with the runtime's state and the workers' scratches in place and
+`drain`'s stack and the pool's counter off them (`OffRt`): the representation is the entry's memory and
+first local states, up to the pool's own writes; no claim starts, so no boundary is ever reached. A
+job with claims needs its trampoline's code, as `JobSpec` does. The host's labels, not `labels`, are the
+contract's. -/
+theorem stepsRealized_noTasks [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {job : Job} (h0 : job.tasks = 0) {cell : BitVec 64} {L : DataMem → List (BitVec 64 × Nat)} {O : List (BitVec 64 × Nat)} {Loc : Type}
+    {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Inv : DataMem → Prop}
+    {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop} {Free : BitVec 64 → Prop} {σ : RtState}
+    {lines : Nat → BitVec 64 × Nat} {m : MachineData} (hrt : RtAt rt σ m.dmem)
+    (htls : TlsScratch σ T tbs off lines m.dmem)
+    (hoff : ∀ p, scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p)
+    (hctr : ∀ p, InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p → OffRt σ T tbs off lines p) :
+    StepsRealized rt S T tbs off job cell L O steps l0 Eq Inv J Ready Free σ lines (fun _ ↦ []) m := by
+  refine ⟨fun M s ↦ s = (m.dmem, l0) ∧ Kept m.dmem M ∧ SameOutside m.dmem M (fun q ↦
+      scratch m (S + drainFrame) q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q),
+    fun _ _ _ ↦ False, fun _ _ _ _ _ ↦ False, fun _ _ _ _ _ ↦ False, fun c ↦ [steps c],
+    fun _ _ _ _ _ ↦ False, ?_⟩
+  refine ⟨⟨rfl, fun _ h ↦ h, fun _ _ ↦ rfl⟩, fun M s ⟨hs, hk, hso⟩ ↦ ⟨m.dmem, σ, lines, by subst hs; rfl,
+      fun q hq ↦ hso q fun h ↦ hq (h.elim .inl (.inr ∘ .inl)),
+      ProverX64V3Clmul.Runtime.rtStep_of_offRt (m' := { m with dmem := M }) hrt htls hk hso
+        fun p hp ↦ hp.elim (fun h ↦ hoff p (by unfold scratch InRange at h; unfold scratchRet InRange; omega))
+          (hctr p),
+      jobHeap_nil⟩,
+    ⟨fun _ _ _ ⟨hs, hk, hso⟩ hk' hso' ↦ ⟨hs, fun p hp ↦ hk' p (hk p hp),
+      fun q hq ↦ (hso' q hq).trans (hso q hq)⟩, fun _ _ _ h ↦ h.elim⟩,
+    fun _ ↦ List.flatten_singleton, fun c _ _ hc ↦ absurd hc.2.1 (by have := hc.1; omega),
+    fun _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ h ↦ h.elim,
+    fun _ _ _ _ _ _ _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ _ _ h ↦ h.elim,
+    fun _ _ _ _ _ h ↦ h.elim (fun h ↦ h.elim) (fun h ↦ h.elim),
+    fun _ _ _ _ _ _ _ h ↦ h.elim, fun _ _ _ _ h ↦ h.elim⟩
 
 /-! ### A job that is not linearizable
 

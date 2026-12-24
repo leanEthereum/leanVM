@@ -10,7 +10,7 @@ public meta import ProverAsm.Runtime.X64.Reserve
 length and its overflow branch, in the same frame (two pushes, 24 bytes, the callee's return slot:
 48 bytes) and with `finish_grow`'s result at the same offset: the new capacity is twice the old one,
 at least 4 (`ncapS`). The lemmas of `Reserve.lean` on `ReservePreFor` are restated here on
-`GrowOnePreFor` (suffix `G`), with the same proofs, for every copy's proof (`GrowOneKg.lean`).
+`GrowOnePreFor` (suffix `G`), with the same proofs, for `GrowOneKg.lean` (lane A's `GrowOne.lean` proves every copy by `grow_one_gen`; dedupe later).
 -/
 
 namespace ProverAsm.Runtime.X64.GrowOneFrame

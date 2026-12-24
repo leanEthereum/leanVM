@@ -185,13 +185,15 @@ theorem group_tail (hpre : HashManyPre S m0)
 
 /-- **From a group's head**: to its first whole block, or to the tail's head when `len < 136`; the
 slice bounds checks hold (`pre_arith`). -/
-theorem group_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem group_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 30 = g 30) ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st' ∧ NoNew m0 st'.data ∧
           g' 30 = g 30) st := by
+  have hin := cut_in0 hpre hA rfl rfl (by decide) hA.p.2.1
   obtain ⟨-, -, -, G, hG, hGA, -⟩ := hA.p
   have ha := pre_arith hpre hG
   have h3 : (g 3).toNat = lenN m0 := by
@@ -210,7 +212,7 @@ theorem group_spec (hp : Placed code k) (hpre : HashManyPre S m0)
     simp only [BinOp.apply, low_W64, ext_W64, show shiftCount .W64 (BitVec.ofNat 64 2) = 2 from rfl,
       BitVec.toNat_shiftLeft, hm, Nat.shiftLeft_eq, e2, e1]
     exact Nat.mod_eq_of_lt (by omega)
-  refine At2.walk hp hA wGroup (allOf_retOk (by decide +kernel)) ⟨?_, ?_, ?_, ?_, trivial⟩
+  refine At2.walkR hR.lift hp hA hin wGroup (allOf_retOk (by decide +kernel)) ⟨?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨-, hc, -⟩
     exfalso
     have h1 : CmpOp.apply .ult .W64 (g 4)
@@ -255,14 +257,17 @@ theorem group_spec (hp : Placed code k) (hpre : HashManyPre S m0)
 
 /-- **From after the 4-way Keccak-f**: to the next whole block, or to the tail's head after the
 last. -/
-theorem back_spec (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem back_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st) (hn : NoNew m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st' ∧ NoNew m0 st'.data ∧
         g' 30 = g 30 ∧ g' 50 = g 50 + 1#64) ∨
         ∃ g', At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g' st' ∧ NoNew m0 st'.data ∧
           g' 30 = g 30) st := by
-  refine At2.walk hp hA wBack (allOf_retOk (by decide +kernel)) ⟨?_, ?_, trivial⟩
+  obtain ⟨-, h40, -, G, b, hG, -, -, hb, hBA, -⟩ := hA.p
+  refine At2.walkR hR.lift hp hA (block_in hpre hA rfl rfl rfl h40 hG hBA hb)
+    wBack (allOf_retOk (by decide +kernel)) ⟨?_, ?_, trivial⟩
   · rintro st' ⟨hm, hc, hpc⟩
     have h1 : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 50) (BitVec.ofNat 64 1))
         (BinOp.apply .shr .W64 (mhS.eval (backC.envAt k g st.data)) (BitVec.ofNat 64 7)))) = true :=

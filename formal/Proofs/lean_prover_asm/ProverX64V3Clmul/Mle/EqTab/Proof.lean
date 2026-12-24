@@ -305,7 +305,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     exact hc3
   have hN1 : (reg m1 .rdi).toNat = N := by
     rw [hrdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have hal2 := hal.2
+  have hal2 := hal.2.1
   rw [hN1] at hal2
   obtain ⟨-, hh, halign, hlive1⟩ := hal2.resolve_left fun h ↦ hbuf0 h.1
   have s23 : SameOutside m2.dmem m3.dmem (InRange F 8) := fun p hp ↦
