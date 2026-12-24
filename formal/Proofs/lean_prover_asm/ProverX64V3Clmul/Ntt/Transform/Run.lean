@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.Tp196
-public import ProverX64V3Clmul.Ntt.Transform.Tp430
+public import ProverX64V3Clmul.Ntt.Transform.Tp439
 public import ProverX64V3Clmul.Ntt.Transform.Tp820
 public import ProverX64V3Clmul.Ntt.Transform.ValTls
 public import ProverX64V3Clmul.Ntt.Transform.ValReplPM
@@ -10,11 +10,13 @@ public import ProverX64V3Clmul.Ntt.Transform.ValReplPM
 # `transform` meets its contract
 
 `transform_spec`: `TransformSpec`, from the entry's step (`Pre.entry_step`), the steps from cut to cut
-(`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`, `Call.s820` and `Call.s841` of `Tp820`, `Call.s842` of `Tp842`, `Call.s1160` of `Tp1160`, and the one still open,
-`Call.Steps`), the segments the walks do not cross (`Segments`), the returns (`Call.ret1160`, `Call.s1417`) and
-what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`, at the calls of `__tls_get_addr` `pm_tls`, at
-`replicate`'s `Call.pm_repl_at`). Outside the segments the cuts' graph has no loop
-(the gathered passes' loop is inside `Call.Steps.s439`), so the run is the steps one after another (`Spec`).
+(`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`,
+`Call.s439` and `Call.s457` of `Tp439`, `Call.s820` and `Call.s841` of `Tp820`, `Call.s842` of `Tp842`,
+`Call.s1160` of `Tp1160`, and the one still open, `Call.Steps`), the segments the walks do not cross (`Segments`),
+the returns (`Call.ret1160`, `Call.s1417`) and what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`, at
+the calls of `__tls_get_addr` `pm_tls`, at `replicate`'s `Call.pm_repl_at`, in the gathered passes' loop
+`pm_loop`). Outside the segments the cuts' graph has one loop, the gathered passes' (`c461 → c602 ⇒ c457 → c461`),
+whose layer (ghost `80`) grows each pass up to `deep_start`; the run is the steps one after another (`Spec`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -32,6 +34,7 @@ variable [Host] {k : Nat} {c : Call} {PM : PMem}
 
 /-- **`transform`'s run**, from the entry: a stop or the return in `TransformPost`. -/
 theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExit c PM) (hT : PMTls c PM)
+    (hL : PMLoop c PM)
     {Sr : Nat} (htls : TlsGetAddrSpec c.rt Sr (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr")
     (hSr : Sr ≤ c.S - fsz) (hR : PMRepl c PM)
     (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec c.rt (c.S - fsz) c.cell)
@@ -53,9 +56,28 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
       · exact f1160 s h
   have f820 : ∀ s, c.Lands k PM c820 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     Call.andThen (Call.s820 hk hp hPM hR hrep g s hA) fun s h ↦ h.elim (fun ⟨g, h⟩ ↦ Call.andThen (Call.s841 hk hPM g s h) f842) (f842 s)
+  have f816 : ∀ s, c.Lands k PM c816 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
+    Call.andThen (Call.s816 hk hPM hA) f820
+  -- the gathered passes' loop, by the layers left to `deep_start`
+  have f461 : ∀ n g s, c.AtF k PM c461 g s → c.plan.deepStart - (g 80).toNat ≤ n →
+      Eventually (step1 Host.exe) c.Fin s := by
+    intro n
+    induction n with
+    | zero =>
+      intro g s h hn
+      have := (h.p.1.2.seg.1 rfl).2.1
+      omega
+    | succ n ih =>
+      intro g s h hn
+      refine Call.andThen (hs.s461 g s h) fun s ⟨g', h', e80⟩ ↦ ?_
+      refine Call.andThen (hseg.gathered g' s h') fun s h457 ↦ ?_
+      refine Call.andThen (Call.s457 hk hp hL h457) fun s h ↦ h.elim (f816 s) fun ⟨g'', h'', hlt⟩ ↦ ih g'' s h'' ?_
+      have := (h''.p.1.2.seg.1 rfl).2.1
+      rw [e80] at hlt
+      omega
   have f430 : ∀ s, c.Lands k PM c430 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     Call.andThen (Call.s430 hk hp hPM hT htls hplt hSr g s hA) fun s h ↦ h.elim
-      (fun ⟨g, h⟩ ↦ Call.andThen (hs.s439 g s h) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s816 hk hPM h) f820) (f820 s)
+      (fun ⟨g, h⟩ ↦ Call.andThen (Call.s439 hk hp hL g s h) fun s ⟨g, h⟩ ↦ f461 _ g s h (Nat.le_refl _)) (f820 s)
   have f180 : ∀ s, c.Lands k PM c180 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     Call.andThen (Call.s180 hk hp hPM hA) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s196 hk hp hPM hT htls hplt hSr g s h) fun s ⟨g, h⟩ ↦
       Call.andThen (Call.seg hseg.transpose g s h) fun s ⟨g, h⟩ ↦ Call.andThen (Call.s427 hk hPM h) f430
@@ -97,7 +119,7 @@ theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat
   have hc : c.Of rt S Ss cell tb off := ⟨rfl, rfl, rfl, htb, hoff, hsink, hsteps, ⟨A, hcomp, hwA⟩, hfits⟩
   have hlab : Kraken.label! transformLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
-  exact Call.run hk hp pm_ok pm_exit pm_tls (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega)
+  exact Call.run hk hp pm_ok pm_exit pm_tls pm_loop (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega)
     ⟨fun _ _ hP hno hr hdi hsi hcx hdx hdf ↦ Call.pm_repl_at hP hno hr hdi hsi hcx hdx hdf⟩ hrep (hseg c hp hc)
     (hs c hp hc)
 

@@ -91,8 +91,8 @@ theorem BaseAt.tp_hop (h : BaseAt c 291 g d0) (hdf : d.df = false) : BaseAt c 42
     fun _ ↦ h.g27 (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
     fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
     fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
-    fun _ h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
-    SegAt.none (by decide)⟩
+    fun _ _ ↦ h.rl (by decide) (by decide), fun h' ↦ absurd h' (by decide), fun h' ↦ absurd h' (by decide),
+    SegAt.none (by decide), SrcF.none (by decide)⟩
 
 end
 

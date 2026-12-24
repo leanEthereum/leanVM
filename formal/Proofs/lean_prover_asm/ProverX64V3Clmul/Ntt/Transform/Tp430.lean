@@ -57,18 +57,26 @@ theorem Call.s430 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
         (by decide))⟩))
     rw [h33]
     rcases h32 with h | h
-    · exact absurd (h32s h) (by omega)
-    · exact .inr ⟨h, hno⟩
+    · exact absurd (h32s h.1) (by omega)
+    · exact .inr ⟨h.1, hno⟩
   · -- a gathered pass: `__tls_get_addr`'s call into `c439`
     obtain ⟨h0, -⟩ := hc
     change SBool.eval _ cond430 = false at h0
     rw [hcond, decide_eq_false_iff_not] at h0
     obtain ⟨hr430, hs430, -⟩ := tls_regs.2.2.2.2
+    have hAp : Plain c430 := ⟨rfl, rfl, fun q hq => List.mem_singleton.mp hq⟩
+    -- the source's words from `8`, kept by the walk, when the tag is `3`
+    have hsrc1 : g 32 = 3#64 → c.SrcAt s.data := fun h3 =>
+      (hb.src (.inl ⟨.inl rfl, h3⟩)).walk hp hA hAp hm (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide)
+        (by
+          have := w430_1
+          simp only [callOk2, Bool.and_eq_true] at this
+          exact this.1.1.1.1.2)
     refine Eventually.mono (Call.tlsLeaf (A := c430) (B := c439) (i := 430) (j := 439) (S := w430.S1) (σ := []) hp hPM hT htls hplt hSr
       ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl (by decide)
       (fun _ _ _ h => h) hA hm hpc (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) w430_1 rfl hr430 hs430
       ?_) fun s h => h.imp_right .inl
-    intro g' d glow g30 gσ hdf
+    intro g' d glow g30 gσ hdf hkeep
     refine ⟨by decide, ⟨⟨hdf, by rw [glow 21 (by decide)]; exact hb.b0.logd, by rw [glow 29 (by decide)]; exact hb.b0.num⟩,
       fun _ => by rw [glow 22 (by decide)]; exact hb.g22 (by decide),
       fun _ => by rw [glow 23 (by decide)]; exact hb.g23 (by decide), fun h => absurd h (by decide),
@@ -76,10 +84,17 @@ theorem Call.s430 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       fun _ => by rw [glow 27 (by decide)]; exact hb.g27 (by decide),
       fun _ => by rw [gσ 32 (by decide)]; exact h32,
       fun _ h => by rw [gσ 32 (by decide)] at h; rw [glow 2 (by decide), glow 25 (by decide)]; exact h32s h,
-      fun _ => by rw [glow 2 (by decide), glow 25 (by decide)]; omega,
+      fun _ => ⟨by rw [glow 2 (by decide), glow 25 (by decide)]; omega, g30⟩,
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun _ h => absurd h (by decide), fun h => absurd h (by decide),
-      fun h => absurd h (by decide), SegAt.none (by decide)⟩⟩
+      fun h => absurd h (by decide), SegAt.none (by decide), fun h i hi => ?_⟩⟩
+    -- the source's words from `8` at `c439`: the call kept them
+    have h3 : g 32 = 3#64 := by
+      rcases h with ⟨-, h⟩ | ⟨h, -⟩
+      · rwa [gσ 32 (by decide)] at h
+      · exact absurd h (by decide)
+    rw [hkeep _ (ProverAsm.Commit.X64.inRange_add _ (by omega))]
+    exact hsrc1 h3 i hi
 
 end
 

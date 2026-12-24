@@ -391,7 +391,7 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     refine Eventually.mono (Call.tlsLeaf (A := c196) (B := c291) (i := 196) (j := 291) (g := g1) (st := st) (S := S)
       (σ := σ291 S) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl (by decide) (fun _ _ _ h => h) hA1 hm
       hpc (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) hok (by rw [hσ]; rfl) hrdi hrsp ?_) fun _ h => h
-    intro g' d glow g30 gσ hdf
+    intro g' d glow g30 gσ hdf _
     have glow2 : ∀ j, j < 30 → g' j = g j := fun j hj => (glow j hj).trans (eg j (by omega))
     have gσ' : ∀ j, j ≠ 30 → g' j = (sv (σ291v (r14S q r)) j).eval (c196.envAt k g1 st.data) := fun j hj => by
       rw [gσ j hj, hσ]
@@ -406,7 +406,7 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun _ _ => hrl, fun _ => ?_, fun h => absurd h (by decide),
-      SegAt.none (by decide)⟩
+      SegAt.none (by decide), SrcF.none (by decide)⟩
     have hA4 : 2 ^ a ≤ 4096 := le_trans (Nat.le_mul_of_pos_right _ hn0) htrn
     have t_a : (BitVec.ofNat 64 (2 ^ a)).toNat = 2 ^ a := by
       rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)

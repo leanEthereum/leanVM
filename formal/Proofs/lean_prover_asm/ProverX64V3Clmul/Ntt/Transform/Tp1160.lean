@@ -201,7 +201,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
       (S := S) (σ := [(31, regV S .r14)]) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl
       (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) hok rfl hrdi hrsp
       ?_) fun _ h => h.imp_right .inl
-    intro g' d glow g30 gσ hdf
+    intro g' d glow g30 gσ hdf _
     have glow2 : ∀ j, j < 30 → g' j = g j := fun j hj => (glow j hj).trans (eg j (by omega))
     have g40 : g' 40 = g 40 := (gσ 40 (by decide)).trans (eg 40 (by decide))
     exact ⟨by decide, ⟨hdf, by rw [glow2 21 (by decide)]; exact hB.logd, by rw [glow2 29 (by decide)]; exact hB.num⟩,
@@ -214,7 +214,7 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun _ => by rw [g40]; exact hb.g40 (by decide), fun _ h => absurd h (by decide),
-      fun h => absurd h (by decide), fun h => absurd h (by decide), SegAt.none (by decide)⟩
+      fun h => absurd h (by decide), fun h => absurd h (by decide), SegAt.none (by decide), SrcF.none (by decide)⟩
   -- the divisions
   obtain ⟨rdx0, rax0, rcx0⟩ := w1160_div
   have hdivl : ∀ {s : MachineState}, Match E w1160.S2 s.data → s.pc = Host.addrOf (k + 1218) →

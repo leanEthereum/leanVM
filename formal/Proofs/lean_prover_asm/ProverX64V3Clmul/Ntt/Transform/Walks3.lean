@@ -35,9 +35,12 @@ def wordV (S : SState) (r off : Nat) : Sym :=
 
 sym_walk w439 := run code jt gCuts c439.i c439.S
 
-/-- R9 `start`, `IN_TASK`'s address at `(%rsp)` (440), the source's tag. -/
-theorem w439_0 : edgeOk2 [(80, regV w439.S0 .r9), (81, wordV w439.S0 0 8), (82, .var 32)] c439 c461 7
-    w439.S0 limF = true := by
+/-- The edge into the loop: R9 `start` (ghost `2`), `IN_TASK`'s address at `(%rsp)` (440, the block of thread-local
+storage, ghost `30`, plus `IN_TASK`'s offset), the source's tag. -/
+def σ461 : List (Nat × Sym) :=
+  [(80, .var 2), (81, .bin .add .W64 (.var 30) (.label ProverAsm.Runtime.inTaskDtpoffLabel)), (82, .var 32)]
+
+theorem w439_0 : edgeOk2 σ461 c439 c461 7 w439.S0 limF = true := by
   decide +kernel
 
 /-! ## A pass's setup (`c461`) to its dispatch's head (`c602`) -/
@@ -118,7 +121,10 @@ sym_walk w457 := run code jt gCuts c457.i c457.S
 
 theorem w457_0 : edgeOk2 [(33, .lit 0)] c457 c816 7 w457.S0 limF = true := by decide +kernel
 
-theorem w457_1 : edgeOk2 [(80, regV w457.S0 .r9), (82, .lit 0)] c457 c461 7 w457.S0 limF = true := by
+/-- The edge to the next pass: its first layer the pass's plus its layers (R9), the source's tag `0`. -/
+def σ457 : List (Nat × Sym) := [(80, .bin .add .W64 (.var 80) (.var 83)), (82, .lit 0)]
+
+theorem w457_1 : edgeOk2 σ457 c457 c461 7 w457.S0 limF = true := by
   decide +kernel
 
 end

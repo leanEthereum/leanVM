@@ -120,6 +120,43 @@ theorem Call.GPh.ph2 {d : MachineData} (h : c.GPh c.plan.deepStart d) : c.PhN 2 
 
 end
 
+section
+variable [Host] {c : Call}
+
+/-- **The phase-memory part meets what the gathered passes' loop needs of it**: the window holds the passes
+before the cut's layer, which the loop's edges carry over. -/
+theorem pm_loop : PMLoop c c.pm where
+  e439 := by
+    rintro g g' d d' hg h80 hs hk ⟨h, h17, h8, hP⟩
+    refine ⟨h, (hg 17 (by decide)).trans h17, (hg 8 (by decide)).trans h8, ?_⟩
+    rw [c.memAt_eq (i := 439) (by decide)] at hP
+    unfold Call.memAt
+    rw [ite_eq_left (.inl rfl)]
+    exact Call.GPh.of_ph1 (by omega) (Call.PhN.walk h h17 h8 hs hk 1 hP)
+  e461 := by
+    rintro g g' d d' hg h80 hs hk ⟨h, h17, h8, hP⟩
+    refine ⟨h, (hg 17 (by decide)).trans h17, (hg 8 (by decide)).trans h8, ?_⟩
+    unfold Call.memAt at hP ⊢
+    rw [ite_eq_left (.inl rfl)] at hP
+    rw [ite_eq_left (.inr rfl), h80]
+    exact Call.GPh.walk h h17 h8 hs hk hP
+  e457 := by
+    rintro g g' d d' hg h80 hs hk ⟨h, h17, h8, hP⟩
+    refine ⟨h, (hg 17 (by decide)).trans h17, (hg 8 (by decide)).trans h8, ?_⟩
+    unfold Call.memAt at hP ⊢
+    rw [ite_eq_right (by decide), ite_eq_left rfl] at hP
+    rw [ite_eq_left (.inl rfl), h80]
+    exact Call.GPh.walk h h17 h8 hs hk hP
+  e816 := by
+    rintro g g' d d' hg he hs hk ⟨h, h17, h8, hP⟩
+    refine ⟨h, (hg 17 (by decide)).trans h17, (hg 8 (by decide)).trans h8, ?_⟩
+    unfold Call.memAt at hP
+    rw [ite_eq_right (by decide), ite_eq_left rfl, he] at hP
+    rw [c.memAt_eq (i := 816) (by decide)]
+    exact (Call.GPh.walk h h17 h8 hs hk hP).ph2
+
+end
+
 end
 
 end ProverX64V3Clmul.Ntt.Transform

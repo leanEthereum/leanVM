@@ -90,7 +90,7 @@ theorem baseF_106 {g : Nat → BitVec 64} {d : MachineData} (h : B0 c g d)
   ⟨by decide, h, fun _ => h22, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
     fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega, fun h => by omega,
-    SegAt.none (by decide)⟩
+    SegAt.none (by decide), SrcF.none (by decide)⟩
 
 /-- `start`, ghost `2` (RCX at the entry). -/
 theorem g_start {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
@@ -281,6 +281,74 @@ theorem Call.src_load (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64)
   · unfold Call.heap at hx
     rw [ite_eq_left hi, inRange_iff (by unfold NoWrap at hnS; omega), hq] at hx
     omega
+
+/-- **The source's words from `8` at a cut up to the transpose's dispatch**: as at the entry (`Call.SrcAt`). -/
+theorem Pre.srcAt_le (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A)
+    (hi : i ≤ 291) : c.SrcAt st.data := by
+  intro j hj
+  obtain ⟨ev, tb, -, -, -, -, -, -, -, hr8, -, h8, h16, h24, -⟩ := hp.args
+  obtain ⟨hall, hpw⟩ := hp.entry_facts
+  simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
+    List.Pairwise.nil, and_true] at hpw hall
+  obtain ⟨⟨-, -, aFS, -, -⟩, -⟩ := hpw
+  obtain ⟨-, -, -, ⟨hnS, -⟩, -, -⟩ := hall
+  have hq : (reg c.m0 .r8 + BitVec.ofNat 64 (8 + j)).toNat = (reg c.m0 .r8).toNat + (8 + j) :=
+    toNat_add_ofNat _ _ (by unfold NoWrap at hnS; omega)
+  have key : ∀ {o v : Nat}, ProverAsm.Statement.Commit.UsizeAt c.m0.dmem (ProverAsm.Statement.Commit.off c.a.src o) v →
+      ∀ t < 8, (c.m0.dmem.get? (reg c.m0 .r8 + BitVec.ofNat 64 (o + t))).isSome := by
+    intro o v hw t ht
+    have hw' : ProverAsm.Statement.Commit.UsizeAt c.m0.dmem (reg c.m0 .r8 + BitVec.ofNat 64 o) v := by
+      rw [hr8]
+      exact hw
+    have hb := ProverAsm.Bus.X64.bytes_of_usizeAt hw' t ht
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add] at hb
+    rw [hb]
+    rfl
+  have hmap : (c.m0.dmem.get? (reg c.m0 .r8 + BitVec.ofNat 64 (8 + j))).isSome := by
+    rcases (by omega : j < 8 ∨ (8 ≤ j ∧ j < 16) ∨ 16 ≤ j) with h | h | h
+    · exact key h8 j h
+    · have := key h16 (j - 8) (by omega)
+      rwa [show 16 + (j - 8) = 8 + j by omega] at this
+    · have := key h24 (j - 16) (by omega)
+      rwa [show 24 + (j - 16) = 8 + j by omega] at this
+  refine Call.get_entry hA hAp ?_ (fun hx => ?_) ⟨(reg c.m0 .r8, 32), by simp [Call.regs],
+    ProverAsm.Commit.X64.inRange_add _ (by omega)⟩ hmap
+  · unfold Apart at aFS
+    rw [hq]
+    simp only [fsz] at aFS ⊢
+    omega
+  · unfold Call.heap at hx
+    rw [ite_eq_left hi, inRange_iff (by unfold NoWrap at hnS; omega), hq] at hx
+    omega
+
+/-- **A walk that writes only the frame** keeps the source's words from `8` (`Call.SrcAt`). -/
+theorem Call.SrcAt.walk (hp : Pre c) {A : Cut2} {i : Nat} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64} {st st' : MachineState} {S : SState} (h : c.SrcAt st.data)
+    (hA : At2 k c.m0 fsz c.Out (c.heap i) A P g st) (hAp : Plain A) (hm : Match (A.envAt k g st.data) S st'.data)
+    {lim : List (Nat × Nat × Nat)} (hlim : LimOk lim) (hn : (3, 0, 32) ∉ lim)
+    (hw : writesWithin S lim = true) : c.SrcAt st'.data := by
+  intro j hj
+  rw [← h j hj]
+  obtain ⟨hall, hpw⟩ := hp.entry_facts
+  simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
+    List.Pairwise.nil, and_true] at hpw hall
+  obtain ⟨⟨-, -, aFS, -, -⟩, -⟩ := hpw
+  obtain ⟨-, -, -, ⟨hnS, -⟩, -, -⟩ := hall
+  have hq : (reg c.m0 .r8 + BitVec.ofNat 64 (8 + j)).toNat = (reg c.m0 .r8).toNat + (8 + j) :=
+    toNat_add_ofNat _ _ (by unfold NoWrap at hnS; omega)
+  have h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
+    rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  refine (hm.sameOutside_within hA.wf hw) _ fun hx => ?_
+  obtain ⟨q, hq', b, sz, hb, h1, h2⟩ := hx
+  obtain rfl : q = (0, 0, 624) := (hlim q hq').resolve_right fun e => hn (e ▸ hq')
+  rw [regions_at hAp.r0, h17] at hb
+  cases hb
+  simp only at h1 h2
+  unfold Apart at aFS
+  rw [hq] at h1 h2
+  simp only [fsz] at aFS h1 h2
+  omega
 
 /-- **From `c66`**: to `c106` or a stop, with `deep` (ghost `22`) the plan's (`deepFit`). -/
 theorem Call.s66 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64}

@@ -249,7 +249,7 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       (S := S) (σ := σ1022 S) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl
       (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => by simpa [limS, limF] using hq) (by decide) hok rfl hrdi
       hrsp ?_) fun _ h => h.imp_right fun h => .inr (.inl h)
-    intro g' d glow g30 gσ hdf
+    intro g' d glow g30 gσ hdf _
     have glow2 : ∀ j, j < 30 → g' j = g j := fun j hj => (glow j hj).trans (eg j (by omega))
     have g40 : g' 40 = rbpS.eval E := by
       rw [gσ 40 (by decide), ← hrbp]
@@ -264,7 +264,7 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
       fun _ => by rw [g40]; exact hflag, fun _ h => absurd h (by decide),
-      fun h => absurd h (by decide), fun h => absurd h (by decide), SegAt.none (by decide)⟩
+      fun h => absurd h (by decide), fun h => absurd h (by decide), SegAt.none (by decide), SrcF.none (by decide)⟩
   -- the divisions
   obtain ⟨rdx2, rax2, rcx2, rdx6, rax6, rcx6⟩ := w842_div
   obtain ⟨-, -, -, -, -, -, r1010a, s1010a, r975a, s975a, r1010b, s1010b, r975b, s975b, -⟩ := tls_regs

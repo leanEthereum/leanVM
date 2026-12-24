@@ -10,7 +10,8 @@ public import ProverX64V3Clmul.Ntt.Transform.Segs
 `Call.From`, a step from a cut with its fact; `Call.Steps`, the steps not yet proved; `Call.andThen`, `Call.seg`.
 The run (`Run`) is the steps one after another:
 
-`entry → c66 → c106 → c140 → c157 → (c180 → c196 → c291 ⇒ c427 →) c430 → (c439 → c816 →) c820 → (c841 →) c842`,
+`entry → c66 → c106 → c140 → c157 → (c180 → c196 → c291 ⇒ c427 →) c430 → (c439 → c461 → c602 ⇒ c457 →
+(c461 → …) c816 →) c820 → (c841 →) c842`,
 then `c842 → c1160`, or through `c926 ⇒ c1158` or `c1022 ⇒ c1158` to `c1160`; from `c1160` the return, or
 `c1231 ⇒ c1417` and the return (`⇒` a segment).
 -/
@@ -32,10 +33,11 @@ variable [Host]
 def Call.From (k : Nat) (c : Call) (PM : PMem) (A : Cut2) (R : MachineState → Prop) : Prop :=
   ∀ g st, c.AtF k PM A g st → Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ R s) st
 
-/-- **The steps from cut to cut not yet proved**: the gathered passes' loop (`s439`, its dispatch's segment
-`Segments.gathered` among its hypotheses). -/
+/-- **The steps from cut to cut not yet proved**: a gathered pass's setup, from its head (`c461`) to its dispatch's
+head (`c602`) at the same layer (ghost `80`, the loop's measure). -/
 structure Call.Steps (k : Nat) (c : Call) (PM : PMem) : Prop where
-  s439 : c.From k PM c439 (c.Lands k PM c816)
+  s461 : ∀ g st, c.AtF k PM c461 g st →
+    Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ g', c.AtF k PM c602 g' s ∧ g' 80 = g 80) st
 
 /-- **`transform`'s run ends** at a stop or its return. -/
 def Call.Fin (c : Call) (s : MachineState) : Prop := c.Ret s ∨ AtStop s
@@ -66,7 +68,7 @@ theorem Pre.at66 (hp : Pre c) (hPM : PMOk c PM) {g : Nat → BitVec 64} {s : Mac
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
     fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide),
-    fun h ↦ absurd h (by decide), SegAt.none (by decide)⟩, hPM.entry hp g s.data h17 h8 hfr hA.kept⟩ }
+    fun h ↦ absurd h (by decide), SegAt.none (by decide), SrcF.none (by decide)⟩, hPM.entry hp g s.data h17 h8 hfr hA.kept⟩ }
 
 end
 

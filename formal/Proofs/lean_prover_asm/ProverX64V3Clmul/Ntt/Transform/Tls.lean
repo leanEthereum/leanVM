@@ -241,7 +241,8 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
     (hσ : σ.all (fun q => decide (30 ≤ q.1)) = true)
     (hrdi : S.reg .rdi = some (.label inTaskTlsIndexLabel)) (hrsp : S.reg .rsp = some (.ptr 0 0))
     (hbase : ∀ (g' : Nat → BitVec 64) (d : MachineData), (∀ n < 30, g' n = g n) → g' 30 = c.sc.tbs 0 →
-      (∀ n, n ≠ 30 → g' n = (sv σ n).eval (A.envAt k g st.data)) → d.df = false → baseF c j g' d) :
+      (∀ n, n ≠ 30 → g' n = (sv σ n).eval (A.envAt k g st.data)) → d.df = false →
+      (∀ p, InRange (reg c.m0 .r8) 32 p → d.dmem.get? p = st1.data.dmem.get? p) → baseF c j g' d) :
     Eventually (step1 Host.exe)
       (fun s => AtStop s ∨ ∃ g', At2 k c.m0 fsz c.Out (c.heap j) B (fact c PM j) g' s) st1 := by
   let E := A.envAt k g st.data
@@ -347,7 +348,24 @@ theorem Call.tlsLeaf (hp : Pre c) (hPM : PMOk c PM) (hT : PMTls c PM) {Sr : Nat}
     have hpost' : RtPost c.rt (c.S - fsz) σr σ' (fun _ ↦ False) st1.data st2.data :=
       ⟨hpost.1, hpost.2.1, hpost.2.2.1,
         hpost.2.2.2.1.mono fun p h => h.imp_right (Or.imp_left (scratch_mono hSS hSr)), hpost.2.2.2.2⟩
-    exact ⟨hbase _ _ glow g30 gσ hdf2, hcont _ σ' st2.data (fun n hn => glow n (by omega)) hpost' hlive⟩
+    -- the source's bytes: the runtime owns none, they are off its stack and data memory
+    have hsrc : ∀ p, InRange (reg c.m0 .r8) 32 p → st2.data.dmem.get? p = st1.data.dmem.get? p := fun p hin => by
+      have hreg : InRegions c.regs p := ⟨(reg c.m0 .r8, 32), by simp [Call.regs], hin⟩
+      obtain ⟨hown0, hscr0, hmap0⟩ := hp.regs_safe hreg
+      refine hpost.2.2.2.1 p fun h => ?_
+      rcases h with h | h | h | h
+      · rcases hown p h with h | h | h
+        · exact hown0 h
+        · unfold Unm at h
+          rw [Option.isNone_iff_eq_none.mp h] at hmap0
+          cases hmap0
+        · exact hscr0 (blocks_regions h)
+      · exact hscrOut p h hreg
+      · exact h
+      · have := hk0 p hmap0
+        rw [Option.isNone_iff_eq_none.mp h] at this
+        cases this
+    exact ⟨hbase _ _ glow g30 gσ hdf2 hsrc, hcont _ σ' st2.data (fun n hn => glow n (by omega)) hpost' hlive⟩
 
 end
 
