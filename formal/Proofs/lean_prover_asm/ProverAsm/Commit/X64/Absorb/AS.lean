@@ -94,7 +94,7 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s ∧ g' 25 = g 25) := by
   have hrt := apre_rt h
   obtain ⟨⟨hdf, hsh, hbl, hon, hkx⟩, h27, hlt, hu288, hu296, hlow⟩ := hA.p
-  obtain ⟨σ, ⟨f, nf⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := hon
+  obtain ⟨σ, ⟨f, nf⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome, hhk⟩ := hon
   obtain ⟨-, hu0, hu8, -⟩ := id hol
   have hf : f = g 26 := BitVec.eq_of_toNat_eq (usizeAt_unique hu0 hu288)
   have hnf : nf = (g 24).toNat := by
@@ -173,7 +173,7 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         (hR _ hx).elim (hrt.2.2.2.2.2 l hl i hi) (hne _ (got_mine h hl hi))),
       hkl.of_agree (fun i hi => hkeep _ (once_off h i hi) (hne _ ?_)),
       onceLockAt_of_agree hol (fun i hi => hkeep _ (once_off h i hi) (hne _ ?_)) hk, hnw,
-      fun i hi => ?_, fun h0 => ?_, hsome⟩
+      fun i hi => ?_, fun h0 => ?_, hsome, hhk.trans (holeKept_of_match hm hA.wf rfl)⟩
     · rcases hR a ha with h1 | rfl
       · exact hσ.not_stack hrt (fun _ h => h.elim) h1
       · exact hno

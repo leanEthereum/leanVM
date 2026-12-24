@@ -78,8 +78,8 @@ return address, RSP `8` above, the callee-saved registers kept and the direction
 but the stack, and as at `m0` but the runtime's memory, the stack, the builder's `OnceLock` but its padding (its
 first `20` bytes), its buffers and what was not data memory; the flags `fl` at `s0`'s `OnceLock`, the entry's or
 fresh ones, and the runtime in `absorb`'s `RtPost`, given nothing, its live blocks kept, its one new live block the
-fresh flags'. What a concurrent call's return uses: no `FlagsAt`, `Stage` or builder (`absorb_exit` adds them for
-a sequential call). -/
+fresh flags'; the hole left alone since `m0` (`HoleKept`). What a concurrent call's return uses: no `FlagsAt`,
+`Stage` or builder (`absorb_exit` adds them for a sequential call). -/
 def AbsorbRetW (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (fp : Option (BitVec 64 × Nat)) (m0 : MachineData) (s0 s : MachineState) : Prop :=
   s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ s.data.df = false ∧
@@ -89,7 +89,7 @@ def AbsorbRetW (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : 
     ∃ σ fl, OnceLockAt s0.data.dmem (off (reg m0 .rdi) 288) (some fl) ∧
       RtPost rt S σ0 σ (InRegions (builderRegions (reg m0 .rdi) np up ups fp st)) m0 s.data ∧ NoGift σ0 σ m0 ∧
       (KeepsLive σ0 σ ∧ ∀ b ∈ σ.live, b ∈ σ0.live ∨ (fp = none ∧ b = fl)) ∧
-      (fp = none → Fresh S σ0 σ m0 s.data fl.1 fl.2) ∧ ∀ f, fp = some f → fl = f
+      (fp = none → Fresh S σ0 σ m0 s.data fl.1 fl.2) ∧ (∀ f, fp = some f → fl = f) ∧ HoleKept m0 s.data
 
 /-- **The return, without the model**: from `cC`, the epilogue returns (`AbsorbRetW`); under any step relation that takes the steps within `absorb`'s accesses. -/
 theorem absorb_exit_wR {tr : MachineState → (MachineState → Prop) → Prop}
@@ -100,7 +100,7 @@ theorem absorb_exit_wR {tr : MachineState → (MachineState → Prop) → Prop}
     Eventually tr (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 := by
   have hrt := apre_rt h
   obtain ⟨-, -, hdf, -, -, hon, -, -⟩ := hA.p
-  obtain ⟨σ, ⟨f, nf⟩, hσ0, hkl, hol0, -, -, hnone, hsome⟩ := id hon
+  obtain ⟨σ, ⟨f, nf⟩, hσ0, hkl, hol0, -, -, hnone, hsome, hhk⟩ := id hon
   have hin := cut_in h hS hA rfl rfl rfl
   refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wC ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
@@ -114,7 +114,7 @@ theorem absorb_exit_wR {tr : MachineState → (MachineState → Prop) → Prop}
       fun l hl i hi hs => hrt.2.2.2.2.2 l hl i hi hs
   refine ⟨hpc', hrsp', (df_leaf hm).trans hdf, hso, hk1, fun q hq => ?_,
     σ, (f, nf), hol0, ⟨hsv, hσ.1, hσ.2.1, hfr.mono fun q hq => ?_, fun q ho => ?_, hσ.2.2.1⟩,
-    fun q ho => ?_, ⟨hkl.1, hkl.2.1⟩, fun h0 => ?_, hsome⟩
+    fun q ho => ?_, ⟨hkl.1, hkl.2.1⟩, fun h0 => ?_, hsome, hhk.trans (holeKept_of_match hm hA.wf rfl)⟩
   · -- the frame, the `OnceLock`'s padding as at the entry
     by_cases hpad : ∃ i, 308 ≤ i ∧ i < 312 ∧ q = reg m0 .rdi + BitVec.ofNat 64 i
     · obtain ⟨i, hi1, hi2, rfl⟩ := hpad
@@ -177,7 +177,7 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
   have hlen : (rowsOf st.leaves.rowBytes xs).length = 2 ^ c := (rows_length hsh).trans hpow
   have hblk : first / (rowsOf st.leaves.rowBytes xs).length = first >>> c := by
     rw [hlen, Nat.shiftRight_eq_div_pow]
-  obtain ⟨_, ⟨f, nf⟩, _, _, hol0, _, hfl0, hnone, hsome⟩ := id hon
+  obtain ⟨_, ⟨f, nf⟩, _, _, hol0, _, hfl0, hnone, hsome, -⟩ := id hon
   have hnf : nf = st.numLeaves >>> c := by
     rw [← h24]
     rcases hfp : fp with _ | f0
@@ -198,11 +198,11 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     rwa [← hfirst] at this
   obtain ⟨hgrow, hS'⟩ := hsafe
   refine (absorb_exit_w hp h hS hA).mono fun s ⟨hpc', hrsp', hdf', hso, hk1, hfr, σ, fl, hol, hpost, hng, hkl,
-    hfresh, hsome'⟩ => ?_
+    hfresh, hsome', hhk⟩ => ?_
   obtain rfl : fl = (f, nf) := onceLockAt_some_unique hol hol0
   refine ⟨hpc', hrsp', σ, (f, nf), hpost, hng, hkl.1, hdf', ?_,
     ⟨by rw [hf3]; exact hF.1, c, ?_, by rw [hf3]; exact hcutc, fun i hi => ?_, fun i hi => ?_, ?_⟩,
-    fun q hq => ?_, hfresh, hsome', show nf = _ by rw [hnf, hlen, Nat.shiftRight_eq_div_pow], hgrow⟩
+    fun q hq => ?_, hfresh, hsome', show nf = _ by rw [hnf, hlen, Nat.shiftRight_eq_div_pow], hgrow, hhk⟩
   · -- the builder
     exact builderAt_of_same h hf1 hf3 (hB _ hol0) hol0 hso hk1
   · -- the flags' count

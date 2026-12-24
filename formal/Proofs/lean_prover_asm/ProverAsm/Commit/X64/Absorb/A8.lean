@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Absorb.A4
 public import ProverAsm.Commit.X64.Absorb.C8
 public import ProverAsm.Commit.X64.Absorb.Bits
 public import ProverAsm.Runtime.Bytes
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `MerkleBuilder::absorb`: from `c8` to the claim
@@ -65,7 +66,8 @@ theorem OnceKeep.of_agree {σ0 σ : RtState} {fp : Option (BitVec 64 × Nat)} {f
 at the entry, its one new live block the flags if there were none (`OnceKeep`); the builder's `OnceLock`
 holding `fp'`'s flags, its padding as at the entry: each flag the runtime's at the entry, not data
 memory then or in `X` (the builder's buffers), none the runtime's now and none on the stack, flag `i` the
-byte `1` if block `i` is done; if there were no flags, `g 24` of them in a fresh heap block, else `fp`'s. -/
+byte `1` if block `i` is done; if there were no flags, `g 24` of them in a fresh heap block, else `fp`'s; the
+hole left alone since the entry (`HoleKept`). -/
 def OnceAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   ∃ σ fp', RtIn rt σ0 m0 (fun _ => False) σ d ∧ OnceKeep σ0 σ fp fp' m0 d ∧
@@ -73,7 +75,7 @@ def OnceAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : Machin
     (∀ i < fp'.2, (σ0.own (off fp'.1 i) ∨ Unm m0 (off fp'.1 i) ∨ X (off fp'.1 i)) ∧ ¬σ.own (off fp'.1 i) ∧
       ¬scratchRet m0 S (off fp'.1 i) ∧ d.dmem.get? (off fp'.1 i) = some (if done i then 1 else 0)) ∧
     (fp = none → fp'.2 = (g 24).toNat ∧ Fresh S σ0 σ m0 d fp'.1 fp'.2) ∧
-    ∀ f, fp = some f → fp' = f
+    (∀ f, fp = some f → fp' = f) ∧ HoleKept m0 d
 
 /-- At `cO` and `c13`: the shape, the block, the flags; the bytes `Y` (the nodes and the counters) as at the
 entry where they were data memory. -/
@@ -115,7 +117,8 @@ theorem onceLockAt_of_agree {d d' : DataMem} {q f : BitVec 64} {n : Nat} (h : On
   · simp only [off]; rw [addr_add]; exact he _ (by omega)
 
 /-- **The flags across a change of memory** off the stack and in bytes `R`, data memory at the entry and
-none of the runtime's, keeping what was data memory, with the `OnceLock`'s bytes and the flags outside. -/
+none of the runtime's, keeping what was data memory, with the `OnceLock`'s bytes and the flags outside. The
+hole stays alone: the stack and `R` are data memory at the entry. -/
 theorem OnceAt.of_sameR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData} {X : BitVec 64 → Prop}
     {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {g g' : Nat → BitVec 64} {d d' : MachineData}
     (hrt : RtPre rt S σ0 m0) (h : OnceAt rt S σ0 m0 X fp done g d) {R : BitVec 64 → Prop}
@@ -128,13 +131,13 @@ theorem OnceAt.of_sameR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState}
       (∀ f, fp = some f → fp' = f) → ∀ i < fp'.2, ¬R (off fp'.1 i))
     (h24 : g' 24 = g 24) :
     OnceAt rt S σ0 m0 X fp done g' d' := by
-  obtain ⟨σ, ⟨f, n⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := h
+  obtain ⟨σ, ⟨f, n⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome, hhk⟩ := h
   have hfR := hf σ (f, n) (fun h0 => (hnone h0).2) hsome
   refine ⟨σ, (f, n), hσ.frame hs hk (fun a ha ho => ?_)
       (fun l hl i hi hx => hx.elim (hrt.2.2.2.2.2 l hl i hi) (hRg l hl i hi)),
     hkl.of_agree (fun i hi => hs _ fun h' => h'.elim (hp i hi).1 (hp i hi).2),
     onceLockAt_of_agree hol (fun i hi => hs _ fun h' => h'.elim (hp i hi).1 (hp i hi).2) hk, hnw,
-    fun i hi => ?_, fun h0 => ?_, hsome⟩
+    fun i hi => ?_, fun h0 => ?_, hsome, fun p hph hn => ?_⟩
   · rcases ha with ha | ha
     · exact hσ.not_stack hrt (fun _ h => h.elim) ha ho
     · rcases hσ.2.2.2 a ho with h' | h' | h'
@@ -148,6 +151,12 @@ theorem OnceAt.of_sameR [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState}
     exact ⟨h1, h2, h3, (hs _ fun h' => h'.elim h3 (hfR i hi)).trans h4⟩
   · obtain ⟨hc, hfr⟩ := hnone h0
     exact ⟨by rw [h24]; exact hc, ⟨fun j hj => hk _ (hfr.1.1 j hj), hfr.1.2.1, hfr.1.2.2⟩, hfr.2⟩
+  · rw [hs p fun h' => ?_]
+    · exact hhk p hph hn
+    have hsm : (m0.dmem.get? p).isSome :=
+      h'.elim (fun h' => hrt.1.2.2.isSome_of_inRange h') fun h' => (hR p h').2
+    rw [Option.isNone_iff_eq_none.mp hn] at hsm
+    cases hsm
 
 /-- **The flags across a change of memory** off the stack, keeping what was data memory, with the
 `OnceLock`'s bytes off the stack. -/
@@ -237,7 +246,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
-  obtain ⟨⟨hdf, hσ, h22, h21, h20, hxk⟩, h23, hmul, hcut⟩ := hA.p
+  obtain ⟨⟨hdf, hσ, h22, h21, h20, hxk, hhk⟩, h23, hmul, hcut⟩ := hA.p
   have hshape : Shape st xs g := ⟨h22, h21, h20, h23, hmul, hcut⟩
   have hL := apre_lenB h
   have hb0 : 0 < st.leaves.rowBytes := (apre_leaf h).1
@@ -453,7 +462,7 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       (B := cO) (H' := fun _ _ => False) (P' := PO rt S σ0 m0 (Xa m0 st np up ups none) (Xn m0 st np up ups) st none done first xs)
       (Rc := fun a => σ0.own a ∨ scratch s1.data Sr a ∨ (s1.data.dmem.get? a).isNone) eO_ok ?_)
       fun s2 h => h.elim (fun h => .inr ⟨_, .inl h⟩) .inl
-    rintro s2 ⟨σ', fp', hpost, hno, hkl, hdf2, hol, hfresh, -, hlive, hpad⟩
+    rintro s2 ⟨σ', fp', hpost, hno, hkl, hdf2, hol, hfresh, -, hlive, hpad, hhk2⟩
     refine ⟨⟨hpost.2.2.2.1.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi hrc => ?_, hpost.1.2,
         hpost.1.1⟩,
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
@@ -487,7 +496,8 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       refine ⟨hdf2, hshape.of_eq fun j h1 h2 => (hg j).trans (gO_low h1 h2),
         hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩,
         ⟨hkl, hlive, fun i h1 h2 => ?_⟩,
-        by rw [← hrdi]; exact hol, hfe.1.2.1, fun i hi => ?_, fun _ => ⟨h2, hfe⟩, (fun f hf => by cases hf)⟩,
+        by rw [← hrdi]; exact hol, hfe.1.2.1, fun i hi => ?_, fun _ => ⟨h2, hfe⟩, (fun f hf => by cases hf),
+        hhk.trans ((holeKept_of_match hm hA.wf rfl).trans hhk2)⟩,
         fun a ha hm0 => ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with h' | h' | h'
         · exact .inl h'
@@ -548,7 +558,8 @@ theorem c8_stepR {tr : MachineState → (MachineState → Prop) → Prop}
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e13_cov h)) .inr)
       ⟨(df_leaf hm).trans hdf, hshape.of_eq fun j h1 h2 => gO_low h1 h2,
         hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 fun _ => rfl, ⟨σ0, (f, nf), ⟨hσ'.1, hσ'.2.1, hσ'.2.2.1, fun a ha => .inl ha⟩,
-        ⟨fun _ h => h, fun _ h => .inl h, fun i _ h2 => hpl i (by omega)⟩, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩,
+        ⟨fun _ h => h, fun _ h => .inl h, fun i _ h2 => hpl i (by omega)⟩, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf',
+        hhk.trans (holeKept_of_match hm hA.wf rfl)⟩,
         fun a ha _ => xa_leaf h hS hA rfl hm e13_ww hxk a (xn_xa ha)⟩)⟩)
     have hXf : Xa m0 st np up ups (some (f, nf)) (off f i) :=
       ⟨(f, nf), by simp [builderRegions], by

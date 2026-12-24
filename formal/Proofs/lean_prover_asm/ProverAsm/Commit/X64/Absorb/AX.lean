@@ -113,7 +113,7 @@ theorem c13_stepR {tr : MachineState → (MachineState → Prop) → Prop}
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
   obtain ⟨hdf, hsh, hbl, hon, hkx⟩ := hA.p
   have hk64 := hbl.2.1
-  obtain ⟨σ, ⟨f, nf⟩, -, -, ⟨-, hu0, hu8, hmapf⟩, hnw, hfl, hfn, hfs⟩ := id hon
+  obtain ⟨σ, ⟨f, nf⟩, -, -, ⟨-, hu0, hu8, hmapf⟩, hnw, hfl, hfn, hfs, -⟩ := id hon
   -- the block fits: its size `2^kb` (ghost 25 its log), the flags' count the blocks'
   have hff := fits_facts h hfit
   have h25 : (g 25).toNat = kb :=
