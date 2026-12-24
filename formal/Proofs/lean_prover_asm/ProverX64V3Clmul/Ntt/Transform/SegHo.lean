@@ -40,24 +40,25 @@ theorem _root_.ProverX64V3Clmul.DispKit.AtDoneK.mono {K : DispSite} {k : Nat} {c
 
 /-- **The hand-over's dispatch** as a segment of `transform`, for facts at `c1231` that give the
 kit's (`KitInP`), facts at `c1417` that follow from the kit's end (`KitDone`), the heap part kept,
-and the job's facts at the head (`HandOver.HoJobAt`) whose inline run's facts `hoVal` give `Val`. -/
+and the job's facts at the head (`HandOver.HoJobAt`) whose inline run's facts `hoVal` give `Val`.
+The output's bytes `Bf d` are a function of the head's data `d`: they name the job's heap there. -/
 theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
     {Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
-    (hp : Placed code k) {m0 : MachineData} {Out Bf : BitVec 64 → Prop}
+    (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop} {Bf : MachineData → BitVec 64 → Prop}
     {heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop}
     {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
     {Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hin : ∀ g st, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
-      KitInP hoK k Out Bf Val PreD g (g 8) rt X Hd st.data)
+      KitInP hoK k Out (Bf st.data) Val PreD g (g 8) rt X Hd st.data)
     (hout : ∀ g st d, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
-      KitDone hoK k Out Bf Val PreD g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
+      KitDone hoK k Out (Bf st.data) Val PreD g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
       fact 1417 g d)
     (hheap : ∀ g a, heap 1231 g a → heap 1417 g a) (hQ : ∀ st, AtStop st → Q st)
     (hjob : ∀ g st c σc lines n Sd Sw, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
-      KitAt hoK k Out Bf Val PreD g (g 8) rt X c σc lines n Sd Sw st.data → Hd c σc lines st.data →
-      ∃ a, HandOver.HoJobAt a c σc lines n Bf st.data ∧
+      KitAt hoK k Out (Bf st.data) Val PreD g (g 8) rt X c σc lines n Sd Sw st.data → Hd c σc lines st.data →
+      ∃ a, HandOver.HoJobAt a c σc lines n (Bf st.data) st.data ∧
         ∀ σ' lines' m m', HandOver.hoVal a n σc lines σ' lines' m m' → Val σc lines σ' lines' m m') :
     SegSpec k m0 Out heap fact Q c1231 c1417 := by
   intro g st hA
@@ -67,7 +68,7 @@ theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
   have hh : AtHeadK hoK k c σc lines n st :=
     ⟨hA.pc, by rw [show rspOf st.data = _ from hrsp, hK.base, kbase_16], hK.it, hK.cnt, hK.nLt,
       hK.inv, hK.df, fun r hr ↦ absurd hr List.not_mem_nil, .inl (List.mem_singleton_self _), .inl rfl, fun _ h ↦ by cases h⟩
-  have hend : ∀ st', (∃ σ' lines', AtDoneK hoK k c σc lines Bf Val st.data σ' lines' st') →
+  have hend : ∀ st', (∃ σ' lines', AtDoneK hoK k c σc lines (Bf st.data) Val st.data σ' lines' st') →
       Q st' ∨ ∃ g', At2 k m0 fsz Out (heap c1417.i) c1417 (fact c1417.i) g' st' := by
     rintro ⟨d', pc'⟩ ⟨σ', lines', hd⟩
     have hpc : pc' = Host.addrOf (k + hoK.done) := hd.pc
@@ -76,7 +77,7 @@ theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
       (hout g st d' hA ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩)⟩
     rw [List.mem_singleton.mp hp]
     exact (hd.regs (.rbp, .kept .rbp) (List.mem_singleton_self _)).trans hrbp
-  refine Eventually.bind (disp_spec_poolK hoD k c n Sd Sw Bf Val PreD hp hK.sd hK.sw hK.wake lines
+  refine Eventually.bind (disp_spec_poolK hoD k c n Sd Sw (Bf st.data) Val PreD hp hK.sd hK.sw hK.wake lines
     σc st hK.bf hK.drain hK.preD hh) fun st1 h1 ↦ ?_
   rcases h1 with hs | hd | hi
   · exact .done _ (.inl (hQ _ hs))

@@ -34,7 +34,8 @@ theorem segments_of {k : Nat} {rt : Runtime} {X : DispPool}
     {heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop}
     {fact : Nat → (Nat → BitVec 64) → MachineData → Prop} {Q : MachineState → Prop}
     (hQ : ∀ st, AtStop st → Q st)
-    {BfT BfD BfH : BitVec 64 → Prop} {BfG : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {BfT BfD : BitVec 64 → Prop} {BfH : MachineData → BitVec 64 → Prop}
+    {BfG : (Nat → BitVec 64) → BitVec 64 → Prop}
     {ValT ValD ValH : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
       MachineData → MachineData → Prop}
     {ValG : (Nat → BitVec 64) → RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
@@ -61,14 +62,14 @@ theorem segments_of {k : Nat} {rt : Runtime} {X : DispPool}
       fact 1158 g d)
     (hheapD : ∀ g a, heap 1022 g a → heap 1158 g a)
     (hinH : ∀ g st, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
-      KitInP hoK k Out BfH ValH PreDH g (g 8) rt X HdH st.data)
+      KitInP hoK k Out (BfH st.data) ValH PreDH g (g 8) rt X HdH st.data)
     (houtH : ∀ g st d, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
-      KitDone hoK k Out BfH ValH PreDH g (g 8) rt X (fun kc σ l d1 ↦ HdH kc σ l d1 ∧ d1 = st.data) d →
+      KitDone hoK k Out (BfH st.data) ValH PreDH g (g 8) rt X (fun kc σ l d1 ↦ HdH kc σ l d1 ∧ d1 = st.data) d →
       fact 1417 g d)
     (hheapH : ∀ g a, heap 1231 g a → heap 1417 g a)
     (hjobH : ∀ g st c σc lines n Sd Sw, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
-      KitAt hoK k Out BfH ValH PreDH g (g 8) rt X c σc lines n Sd Sw st.data → HdH c σc lines st.data →
-      ∃ a, HandOver.HoJobAt a c σc lines n BfH st.data ∧
+      KitAt hoK k Out (BfH st.data) ValH PreDH g (g 8) rt X c σc lines n Sd Sw st.data → HdH c σc lines st.data →
+      ∃ a, HandOver.HoJobAt a c σc lines n (BfH st.data) st.data ∧
         ∀ σ' lines' m m', HandOver.hoVal a n σc lines σ' lines' m m' → ValH σc lines σ' lines' m m')
     (h926 : ∀ g d, ¬ fact 926 g d) :
     Segments k m0 Out heap fact Q :=
