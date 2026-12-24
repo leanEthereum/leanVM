@@ -105,9 +105,9 @@ def σ146' : List (Nat × Sym) := [(57, .bin .add .W64 (.load 7 16 8) (.bin .shl
 sym_walk wEntry := run code jt cuts entry.i entry.S
 theorem wEntry_0 : exitOk 208 entry.toCut wEntry.S0 (.var 16) [(0, 152, 208)] = true := by
   decide +kernel
-theorem wEntry_1 : callOk2 [(20, .load 1 0 8)] [(.rax, 36)] [] entry c16 3 wEntry.S1 [(0, 48, 208)] [] [] = true := by
+theorem wEntry_1 : callOk2 [(20, .load 1 0 8)] [(.rax, 36)] [] entry c16 3 wEntry.S1 [(0, 48, 208)] [(0, 0, 48)] [] = true := by
   decide +kernel
-theorem wEntry_1_cov : (entry.dirty ++ [(0, 48, 208)] ++ []).all (covered [(20, .load 1 0 8)] (exOf [(.rax, 36)] []) entry c16) = true := by
+theorem wEntry_1_cov : (entry.dirty ++ [(0, 48, 208)] ++ [(0, 0, 48)]).all (covered [(20, .load 1 0 8)] (exOf [(.rax, 36)] []) entry c16) = true := by
   decide +kernel
 /-- At `__tls_get_addr`'s call: RSP the frame's offset `48`, RDI `SCRATCH`'s `tls_index`. -/
 theorem wEntry_1_regs : wEntry.S1.reg .rsp = some (.ptr 0 48) ∧
@@ -202,9 +202,9 @@ theorem w215_0 : edgeOk2 σ216 c215 c216 18 w215.S0 [] = true := by
 theorem w215_0_cov : (c215.dirty ++ []).all (covered σ216 [] c215 c216) = true := by
   decide +kernel
 sym_walk w216 := run code jt cuts c216.i c216.S
-theorem w216_0 : callOk2 [] [] [] c216 c222 17 w216.S0 [(0, 48, 56)] [] [] = true := by
+theorem w216_0 : callOk2 [] [] [] c216 c222 17 w216.S0 [(0, 48, 56)] [(0, 0, 48)] [] = true := by
   decide +kernel
-theorem w216_0_cov : (c216.dirty ++ [(0, 48, 56)] ++ []).all (covered [] (exOf [] []) c216 c222) = true := by
+theorem w216_0_cov : (c216.dirty ++ [(0, 48, 56)] ++ [(0, 0, 48)]).all (covered [] (exOf [] []) c216 c222) = true := by
   decide +kernel
 /-- At the non-deferred sink's call: its environment, the first row, the task's words and their count. -/
 theorem w216_0_regs : w216.S0.reg .rsp = some (.ptr 0 48) ∧ w216.S0.reg .rdi = some (.var 44) ∧
@@ -224,9 +224,9 @@ theorem w25_1 : edgeOk2 σ29 c25 c29 17 w25.S1 [] = true := by
 theorem w25_1_cov : (c25.dirty ++ []).all (covered σ29 [] c25 c29) = true := by
   decide +kernel
 sym_walk w223 := run code jt cuts c223.i c223.S
-theorem w223_1 : callOk2 [] [] [] c223 c229 17 w223.S1 [(0, 48, 56)] [] [] = true := by
+theorem w223_1 : callOk2 [] [] [] c223 c229 17 w223.S1 [(0, 48, 56)] [(0, 0, 48)] [] = true := by
   decide +kernel
-theorem w223_1_cov : (c223.dirty ++ [(0, 48, 56)] ++ []).all (covered [] (exOf [] []) c223 c229) = true := by
+theorem w223_1_cov : (c223.dirty ++ [(0, 48, 56)] ++ [(0, 0, 48)]).all (covered [] (exOf [] []) c223 c229) = true := by
   decide +kernel
 /-- At `register`'s call: RDI the cell. -/
 theorem w223_1_regs : w223.S1.reg .rsp = some (.ptr 0 48) ∧ w223.S1.reg .rdi = some (.var 24) := by
@@ -259,9 +259,9 @@ theorem w99_flag : (List.range 8).all (fun i ↦ findWrite 7 i w99.S0.mem == som
     findWrite 7 i w99.S2.mem == some (.lit m1, i)) = true := by
   decide +kernel
 sym_walk w233 := run code jt cuts c233.i c233.S
-theorem w233_0 : callOk2 [] [] [] c233 c240 17 w233.S0 [(0, 48, 72)] [(7, 8, 24)] [] = true := by
+theorem w233_0 : callOk2 [] [] [] c233 c240 17 w233.S0 [(0, 48, 72)] [(0, 0, 48), (7, 8, 24)] [] = true := by
   decide +kernel
-theorem w233_0_cov : (c233.dirty ++ [(0, 48, 72)] ++ [(7, 8, 24)]).all (covered [] (exOf [] []) c233 c240) = true := by
+theorem w233_0_cov : (c233.dirty ++ [(0, 48, 72)] ++ [(0, 0, 48), (7, 8, 24)]).all (covered [] (exOf [] []) c233 c240) = true := by
   decide +kernel
 /-- At `do_reserve_and_handle`'s call: RDI the cell's `RawVecInner`, RSI the length, RDX the lines to add,
 RCX and R8 a line's alignment and size. -/
@@ -279,9 +279,9 @@ theorem w122_0 : edgeOk2 σ146' c122 c146 17 w122.S0 [] = true := by
   decide +kernel
 theorem w122_0_cov : (c122.dirty ++ []).all (covered σ146' [] c122 c146) = true := by
   decide +kernel
-theorem w122_1 : callOk2 [(52, .load 7 16 8)] [] [] c122 c139 17 w122.S1 [(0, 48, 72)] [] [] = true := by
+theorem w122_1 : callOk2 [(52, .load 7 16 8)] [] [] c122 c139 17 w122.S1 [(0, 48, 72)] [(0, 0, 48)] [] = true := by
   decide +kernel
-theorem w122_1_cov : (c122.dirty ++ [(0, 48, 72)] ++ []).all (covered [(52, .load 7 16 8)] (exOf [] []) c122 c139) = true := by
+theorem w122_1_cov : (c122.dirty ++ [(0, 48, 72)] ++ [(0, 0, 48)]).all (covered [(52, .load 7 16 8)] (exOf [] []) c122 c139) = true := by
   decide +kernel
 /-- At `memset`'s call: RDI the first new line, RSI `0`, RDX the bytes of the new lines but the last. -/
 theorem w122_1_regs : w122.S1.reg .rsp = some (.ptr 0 48) ∧
@@ -341,9 +341,9 @@ theorem w185_0 : edgeOk2 σ216 c185 c186 18 w185.S0 [] = true := by
 theorem w185_0_cov : (c185.dirty ++ []).all (covered σ216 [] c185 c186) = true := by
   decide +kernel
 sym_walk w186 := run code jt cuts c186.i c186.S
-theorem w186_0 : callOk2 [] [] [] c186 c192 17 w186.S0 [(0, 48, 56)] [] [] = true := by
+theorem w186_0 : callOk2 [] [] [] c186 c192 17 w186.S0 [(0, 48, 56)] [(0, 0, 48)] [] = true := by
   decide +kernel
-theorem w186_0_cov : (c186.dirty ++ [(0, 48, 56)] ++ []).all (covered [] (exOf [] []) c186 c192) = true := by
+theorem w186_0_cov : (c186.dirty ++ [(0, 48, 56)] ++ [(0, 0, 48)]).all (covered [] (exOf [] []) c186 c192) = true := by
   decide +kernel
 /-- At the deferred sink's call: its environment, the first row, the lines' buffer, the task's words' count. -/
 theorem w186_0_regs : w186.S0.reg .rsp = some (.ptr 0 48) ∧ w186.S0.reg .rdi = some (.var 44) ∧
