@@ -12,9 +12,11 @@ import ProverAsm.Heavy
 `FillInv kind y a d0`, the bytes `FillJ`, every claim ready, the heap `TABLES`' buffers (`gPowBlocks`), no `Free`
 memory, and the aligned atomic word `TABLES`' `Once` word. A fill's walk applies `DrainSpecLinearizable` to it.
 
-The renaming's blocks are `TABLES`' 56 bytes and its buffers (`B`), no pointer word (`P`): `FillSame` relates two
+The claims' effect allocates no block (`B` empty, so `ConfinedB` and `InvFrameB` are `Confined` and `InvFrame`); the
+bytes where two memories that `Same` relates can differ are `TABLES`' 56 bytes and the memory the runtime could hand
+out at the dispatch's start, `Fresh`, where a claim that builds `TABLES` puts its buffers (`P`): `FillSame` relates two
 memories of the dispatch from `d0` (`FillRel`) with the same windows, so it is an equivalence that the claims respect
-(they write only the windows, apart from `TABLES` and its buffers), and two memories it relates agree but at `B`.
+(they write only the windows, apart from `TABLES` and its buffers), and two memories it relates agree but at `P`.
 Each claim is one step: the claims share no byte but `TABLES`, which they read only after its `Once` word reads
 complete, so every interleaving of whole claims is their run in some order (`linearizable_whole`).
 -/
@@ -40,12 +42,24 @@ theorem fillRel_eff (hl : FillLayout kind a) (hT56 : RegionsApart (fillWindows k
   · exact fun hw ↦ hT56 p hw ⟨_, List.mem_singleton_self _, hp⟩
   · exact (h.not_blocks hp).2
 
-/-- **`FillSame` is a renaming of `TABLES`' blocks** (`UpToBlocks`): `B` `TABLES`' 56 bytes and its buffers, no
-pointer word. -/
+/-- **A memory of the dispatch from `d0` holds `d0`'s bytes** but at `TABLES`' 56 bytes, the memory `Fresh` the
+runtime could hand out and the windows: with `TABLES` built in `d0`, all but the windows' are `d0`'s; else its
+buffers are in `Fresh`. -/
+theorem FillRel.get?_d0 {d : DataMem} (h : FillRel kind y a Fresh d0 d) {p : BitVec 64} (hT : ¬ T56 p)
+    (hF : ¬ Fresh p)
+    (hw : ¬ InRegions (fillColRegions kind a) p) : d.get? p = d0.get? p := by
+  by_cases hb : TablesBuilt d0
+  · exact h.2.2.1 hb p hw
+  · refine h.2.1 p hT (fun ⟨b, hb', hin⟩ ↦ hF ?_) hw
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hin
+    exact h.2.2.2 hb b hb' i hi
+
+/-- **`FillSame` is equality up to `TABLES`' build** (`UpToBlocks`): no block that the claims' effect allocates
+(`B` empty); `P` `TABLES`' 56 bytes and the memory `Fresh` that the runtime could hand out, where the build puts its
+buffers. -/
 theorem fillSame_upToBlocks (hl : FillLayout kind a)
     (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)]) :
-    UpToBlocks (fillEff kind a) (FillSame kind y a Fresh d0) (fun d p ↦ T56 p ∨ InRegions (gPowBlocks d) p)
-      (fun _ ↦ False) where
+    UpToBlocks (fillEff kind a) (FillSame kind y a Fresh d0) (fun _ _ ↦ False) (fun p ↦ T56 p ∨ Fresh p) where
   refl _ := .inl rfl
   symm _ _ h := h.elim (fun e ↦ .inl e.symm) fun ⟨r1, r2, hw⟩ ↦ .inr ⟨r2, r1, fun q hq ↦ (hw q hq).symm⟩
   trans _ _ _ h h' := by
@@ -61,13 +75,13 @@ theorem fillSame_upToBlocks (hl : FillLayout kind a)
     by_cases hW : fillW kind a c q
     · exact fillEff_get?_congr hl c (.inl hW)
     · exact fillEff_get?_congr hl c (.inr (hw q hq))
-  agree d d' h p hb hb' _ := by
+  agree d d' h p _ _ hP := by
     rcases h with rfl | ⟨r1, r2, hw⟩
     · rfl
     by_cases hwin : InRegions (fillColRegions kind a) p
     · exact hw p hwin
-    · rw [r1.2.1 p (fun h ↦ hb (.inl h)) (fun h ↦ hb (.inr h)) hwin,
-        r2.2.1 p (fun h ↦ hb' (.inl h)) (fun h ↦ hb' (.inr h)) hwin]
+    · rw [r1.get?_d0 (fun h ↦ hP (.inl h)) (fun h ↦ hP (.inr h)) hwin,
+        r2.get?_d0 (fun h ↦ hP (.inl h)) (fun h ↦ hP (.inr h)) hwin]
 
 /-- **The claims' writes keep the invariant** (`InvFrame`). -/
 theorem fill_invFrame (hT56 : RegionsApart (fillWindows kind a) [(addrOf gPowTablesLabel, 56)]) :
@@ -123,14 +137,15 @@ theorem fillJob_admissible [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
       UpToBlocks (fillEff kind a) Same B P ∧
         JobSpecInLive rt S T tbs off job cell Inv (FillJ kind y a) Ready (fillEff kind a) Same gPowBlocks Fresh
           (LiveInHeap T gPowBlocks) ∧
-        HeapReads (FillJ kind y a) gPowBlocks ∧ Confined (fillEff kind a) W R cell ∧ InvFrame Inv W ∧
+        HeapReads (FillJ kind y a) gPowBlocks ∧ ConfinedB (fillEff kind a) W R B cell ∧ InvFrameB Inv W B ∧
         ReadySteps Inv Inv (fun _ ↦ ()) Ready (fillSteps kind a) job.tasks ∧ InvSame Same Inv ∧
         ReadySame Same Ready ∧ FreeFrame (fillEff kind a) Inv Ready Free ∧ (∀ d, AlignedWords (fillWords d)) ∧
         Linearizable Inv Same (fillSteps kind a) (fun _ ↦ ()) (fillEff kind a) T := by
   intro job Inv Same Ready Free
   refine ⟨_, _, fillW kind a, fun _ _ ↦ False,
     fillSame_upToBlocks hl hT56, hspec v kind hk T tbs y vt a Fresh d0 Ready, fill_heapReads kind y a,
-    fill_confined hl hcell, fill_invFrame hT56,
+    (let ⟨h1, h2, h3⟩ := fill_confined hl hcell; ⟨fun c d p hp ↦ h1 c d p fun h ↦ hp (.inl h), h2, h3⟩),
+    fun d d' h hk hs ↦ fill_invFrame hT56 d d' h hk fun p hp ↦ hs p fun h ↦ hp (h.resolve_right id),
     ⟨fun s ↦ Inv s.1, fun _ h ↦ h, fun _ h ↦ h, fun c _ f hf s hs ↦ ?_, fun _ _ _ _ _ _ _ _ _ _ ↦ trivial⟩,
     fill_invSame,
     fun _ _ _ _ _ ↦ trivial, ⟨fun d d' h _ hs ↦ ?_, fun _ _ _ _ _ _ ↦ trivial, fun c d d' hs p _ ↦

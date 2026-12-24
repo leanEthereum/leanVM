@@ -1014,7 +1014,8 @@ tasks' claims in the states a run invariant covers (`ReadySteps`), its claims sy
 accesses to the aligned words `L` (and `Once` words `O`), and the sink's code realizing those steps call by
 call (`SinkStepsRealized`: in the laid out program `exe`, the sink `sink` of job `j`, with `Ss` bytes of
 stack, on block `i` handed the rows `blk (first + i * 2^k)`), from which the dispatching function's proof
-builds `drain`'s `StepsRealized`. The race-free route allocates no block (`B` empty): `drain`'s race-free
+builds `drain`'s `StepsRealized`, and `Inv` framed by the footprints and the blocks the claims allocate
+(`InvFrameB`). The race-free route allocates no block (`B` empty): `drain`'s race-free
 contract takes `Confined`. -/
 def SinkAdmissible [Kraken.Labels] (exe : Executable) (rt : Runtime) (Ss : Nat) (sink : Sink) (j : SinkJob)
     (first k : Nat)
@@ -1033,7 +1034,7 @@ def SinkAdmissible [Kraken.Labels] (exe : Executable) (rt : Runtime) (Ss : Nat) 
         ReadyFrame Ready W) ∨
       ∃ (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc)) (l0 : Claim → Loc)
         (L : DataMem → List (BitVec 64 × Nat)) (O : List (BitVec 64 × Nat)),
-        Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Pre Inv l0 Ready steps n ∧
+        Linearizable Pre Same steps l0 (claimEff be) T ∧ ReadySteps Pre Inv l0 Ready steps n ∧ InvFrameB Inv W B ∧
           (∀ d, AlignedWords (L d)) ∧ AlignedWords O ∧
           SinkStepsRealized exe rt Ss sink j J H T n first k blk L O steps l0 Pre Same)
 

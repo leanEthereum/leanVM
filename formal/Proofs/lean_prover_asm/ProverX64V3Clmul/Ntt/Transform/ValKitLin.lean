@@ -85,7 +85,7 @@ theorem kit_drain_lin {Sd : Nat} {L : DataMem → List (BitVec 64 × Nat)} {O : 
     {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc} {Pre : DataMem → Prop}
     (hd : DrainSpecLinearizable rt Sd cell off) (hu : UpToBlocks eff Same B P)
     (hjob : JobSpecInLive rt Sd T tbs off job cell Inv J Ready eff Same H Fresh (LiveInHeap T H))
-    (hHR : HeapReads J H) (hcf : Confined eff W R cell) (hif : InvFrame Inv W)
+    (hHR : HeapReads J H) (hcf : ConfinedB eff W R B cell) (hif : InvFrameB Inv W B)
     (hrs : ReadySteps Pre Inv l0 Ready steps job.tasks) (his : InvSame Same Inv) (hrsm : ReadySame Same Ready)
     (hff : FreeFrame eff Inv Ready Free) (hL : ∀ d, AlignedWords (L d)) (hO : AlignedWords O)
     (hlin : Linearizable Pre Same steps l0 eff T)
@@ -104,7 +104,9 @@ theorem kit_drain_lin {Sd : Nat} {L : DataMem → List (BitVec 64 × Nat)} {O : 
     ⟨cs, π, d, ht, hp, hs, fun q hb hF hR ↦ hso q ?_⟩, hjh, hnl⟩
   · obtain ⟨hW, hF, hB, hP'⟩ := hBf q fun h ↦ hq (.inr (.inr (.inl h)))
     rw [hso q fun h ↦ ?_, hu.agree _ _ hs q (hB _) (hB _) hP']
-    · exact ProverX64V3Clmul.Runtime.runClaims_get?_of hcf.1 hW π m.dmem
+    · exact ProverX64V3Clmul.Runtime.runClaims_get?_of (W := fun c p ↦ W c p ∨ ∃ d, B d p)
+        (fun c d p hp ↦ hcf.1 c d p fun h ↦ hp (h.imp_right fun h ↦ ⟨_, h⟩))
+        (fun c h ↦ h.elim (hW c) fun ⟨d, h⟩ ↦ hB d h) π m.dmem
     · rcases h with h | h | h | h
       · exact hq (.inl h)
       · exact hq (.inr (.inl h))

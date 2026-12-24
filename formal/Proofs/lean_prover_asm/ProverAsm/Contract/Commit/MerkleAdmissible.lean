@@ -437,11 +437,10 @@ theorem merkleHeap_ignores {R : BitVec 64 → Prop} (hR : ∀ q, HdrW p q → ¬
 
 /-! ## The sink's calls are admissible -/
 
-/-- **Decision 8's frame of the invariant**: `InvFrameB` of lane A's `a-drainB` (a176ca3f5a, which
-`DrainSpecLinearizable` and `SinkAdmissible`'s linearizable branch take there with `ConfinedB`), for the
-footprints and blocks of `merkle_sinkAdmissible`: the invariant survives a change of memory confined to the
-header words, the nodes and counters and the bytes of `Arena` in the flags' block of the memory after it.
-Stated out in full: the statement this branch builds on has no `InvFrameB`. -/
+/-- **Decision 8's frame of the invariant** (`InvFrameB`, which `DrainSpecLinearizable` and `SinkAdmissible`'s
+linearizable branch take with `ConfinedB`), for the footprints and blocks of `merkle_sinkAdmissible`, stated out in
+full: the invariant survives a change of memory confined to the header words, the nodes and counters and the bytes
+of `Arena` in the flags' block of the memory after it. -/
 theorem merkle_invFrameB {d d' : DataMem} (hi : MerkleInv p base units uptr N cut lh tabs Arena Free d)
     (hk : Kept d d')
     (hs : SameOutside d d' fun q ↦ (∃ _ : Claim, HdrW p q ∨ InBuilder base uptr N cut q) ∨
@@ -460,7 +459,7 @@ heap `H` holding the flags' block in `Arena`; the worker's cell off the header, 
 are the bytes of `Arena` in the flags' block; `P` is `Arena`, `Free` and the flags' pointer; the footprints are
 the header words and the nodes and counters, the reads all but the cell. The claims synchronize through the
 aligned words `L` and `O`, and the sink's code realizes the steps in `exe` (`hreal`, the machine side:
-`SinkCodeSteps`). `merkle_invFrameB` gives decision 8's extra clause for the same choice. -/
+`SinkCodeSteps`). `merkle_invFrameB` gives decision 8's frame of the invariant (`InvFrameB`). -/
 theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scratches) (cell : BitVec 64)
     (aT : TransformArgs) (k first0 wt : Nat) (blk blkR : Nat → List K) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (rs : List (BitVec 64 × Nat))
@@ -536,7 +535,7 @@ theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scr
     .inr ⟨MLoc, Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0, l0, L, O, hlin,
       ⟨MQ cx p base units uptr N cut lh tabs Arena Free first0 wt,
         fun d hd ↦ mq_of_window hL hfirst hwt hw0 hw hd, fun _ hs ↦ hs.1, fun c hc f hf s hs ↦ ?_,
-        fun c c' hc hc' hap f hf s hs hr ↦ ?_⟩, hLa, hOa, hreal⟩⟩
+        fun c c' hc hc' hap f hf s hs hr ↦ ?_⟩, fun _ _ hi hk hs ↦ merkle_invFrameB hi hk hs, hLa, hOa, hreal⟩⟩
   · -- `congr`
     rw [hEff, hEff]; exact eff_same hL hF hfa first0 c h
   · -- a claim writes its footprint and the flags' block of `Arena`
