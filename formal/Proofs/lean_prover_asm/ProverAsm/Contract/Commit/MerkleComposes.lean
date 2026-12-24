@@ -317,7 +317,8 @@ theorem merkle_step (hL : Layout p base uptr N cut Arena Free) (hF : ∀ q, InBu
     im.mpr ((hdE.flagsIn (om.mp ho)).mpr (hEF (hdE.once_iff.mp (om.mp ho))))
   have hPE : MerkleSame p Arena Free P
       (runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) (d, l0 c)).1 := by
-    refine ⟨fun q hA hFq hPtr ↦ ?_, fun i hi hp' ↦ ?_, fun i hi ↦ ?_, fun ho i hi ↦ ?_, fun ho ↦ ?_⟩
+    refine ⟨fun q hA hFq hPtr ↦ ?_, fun i hi hp' ↦ ?_, fun i hi ↦ ?_, fun ho i hi ↦ ?_, fun ho ↦ ?_,
+      fun ho hn ↦ absurd (iP.mpr (hm'F (oP.mp ho))) hn⟩
     · by_cases hx : X q
       · simp only [P]; rw [get?_patch, ite_eq_left (show X q from hx)]
       · rw [hPm' q hx]
@@ -463,7 +464,7 @@ theorem _root_.ProverAsm.Runtime.MerkleSame.writeOff {R : BitVec 64 → Prop} {d
     simp only [flagsLen]; rw [we (o := mbFlagsLen) (n := 8) (by decide)]
   have fin : ∀ {x : DataMem} {i : Nat}, i < flagsLen p x →
       InRange (flagsPtr p x) (flagsLen p x) (flagsPtr p x + BitVec.ofNat 64 i) := fun hi ↦ inRange_add hi
-  refine ⟨fun q h1 h2 h3 ↦ ?_, fun i hi hp ↦ ?_, fun i hi ↦ ?_, fun ho i hi ↦ ?_, fun ho ↦ ?_⟩
+  refine ⟨fun q h1 h2 h3 ↦ ?_, fun i hi hp ↦ ?_, fun i hi ↦ ?_, fun ho i hi ↦ ?_, fun ho ↦ ?_, fun ho hn ↦ ?_⟩
   · by_cases hR : R q
     · exact hag q hR
     · rw [hd q hR, he q hR]; exact h.outside q h1 h2 h3
@@ -478,6 +479,8 @@ theorem _root_.ProverAsm.Runtime.MerkleSame.writeOff {R : BitVec 64 → Prop} {d
     exact h.flags ho0 i hi
   · simp only [FlagsIn, pd, pe, ld, le]
     exact h.flagsIn (od.mp ho)
+  · rw [pd, pe]
+    exact h.ptrKept (od.mp ho) fun hin ↦ hn (by simpa only [FlagsIn, pd, ld] using hin)
 
 /-- **The Merkle sink's model composes** (`SinkJob.Composes`), for a builder laid out as the steps need
 (`Layout`), its nodes and counters off the scratch cells `Free`, the model's flags placed at `a`, `G0` bytes of

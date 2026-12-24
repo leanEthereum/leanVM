@@ -392,7 +392,8 @@ theorem same_of_free (hL : Layout p base uptr N cut Arena Free) (hAF : ∀ q, Ar
     fun i hi ↦ hs _ (hL.hdr i hi).2.2
   obtain ⟨-, e2, -, e4, -⟩ := hdr_words (cx := cx) (Arena := Arena) hh
   refine ⟨fun q _ h _ ↦ (hs q h).symm, fun i hi _ ↦ (hh i hi).symm,
-    fun i hi ↦ by rw [hh _ (by unfold mbFlagsPtr mbBytes; omega)], fun ho i hi ↦ ?_, fun _ ↦ e4.symm⟩
+    fun i hi ↦ by rw [hh _ (by unfold mbFlagsPtr mbBytes; omega)], fun ho i hi ↦ ?_, fun _ ↦ e4.symm,
+    fun _ _ ↦ e2.symm⟩
   rw [e2]
   exact (hs _ (hAF _ ((hfl ho).2 i hi))).symm
 

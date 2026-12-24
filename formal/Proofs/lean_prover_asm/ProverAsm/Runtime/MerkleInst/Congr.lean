@@ -86,7 +86,7 @@ theorem _root_.ProverAsm.Runtime.MerkleSame.write {d d' : DataMem} (h : MerkleSa
     rw [get?_writeBytes _ _ _ _ n hn]; exact ite_eq_right hq
   refine ⟨fun q h1 h2 h3 ↦ ?_, fun i hi hp ↦ by rw [hh i hi, hh' i hi]; exact h.header i hi hp,
     fun i hi ↦ by rw [hh _ (by unfold mbFlagsPtr mbBytes; omega), hh' _ (by unfold mbFlagsPtr mbBytes; omega)]
-                  exact h.ptrMapped i hi, fun ho i hi ↦ ?_, fun ho ↦ ?_⟩
+                  exact h.ptrMapped i hi, fun ho i hi ↦ ?_, fun ho ↦ ?_, fun ho hn ↦ ?_⟩
   · by_cases hq : InRange b n q
     · have hq' : (q - b).toNat < n := hq
       rw [get?_writeBytes _ _ _ _ n hn, get?_writeBytes _ _ _ _ n hn, ite_eq_left hq', ite_eq_left hq']
@@ -102,6 +102,8 @@ theorem _root_.ProverAsm.Runtime.MerkleSame.write {d d' : DataMem} (h : MerkleSa
   · rw [o1] at ho
     rw [(hdr_words (cx := cx) (Arena := Arena) hh).2.2.2.1, (hdr_words (cx := cx) (Arena := Arena) hh').2.2.2.1]
     exact h.flagsIn ho
+  · rw [o1] at ho
+    exact absurd ((hdr_words (cx := cx) (Arena := Arena) hh).2.2.2.1.mpr (hg ho).1) hn
 
 /-- `MerkleSame` memories, one `Good`, the other is. -/
 theorem _root_.ProverAsm.Runtime.MerkleSame.good {d d' : DataMem} (h : MerkleSame p Arena Free d d') (hg : Good cx p Arena d) :
@@ -206,7 +208,8 @@ theorem setFlag_same (hL : Layout p base uptr N cut Arena Free) {d d' : DataMem}
   have hG := G0_le cx
   refine ⟨⟨fun q h1 h2 h3 ↦ ?_, fun i hi hp ↦ by rw [hh i hi, hh' i hi]; exact h.header i hi hp,
     fun i hi ↦ by rw [hh _ (by unfold mbFlagsPtr mbBytes; omega), hh' _ (by unfold mbFlagsPtr mbBytes; omega)]
-                  exact h.ptrMapped i hi, fun _ i hi ↦ ?_, fun _ ↦ by rw [i1, i1']; exact h.flagsIn ho⟩,
+                  exact h.ptrMapped i hi, fun _ i hi ↦ ?_, fun _ ↦ by rw [i1, i1']; exact h.flagsIn ho,
+                  fun _ hn ↦ absurd (i1.mpr hg.1) hn⟩,
     g1.mpr fun _ ↦ hg⟩
   · have hne : ∀ e : DataMem, Arena (flagsPtr p e + BitVec.ofNat 64 t) →
         ¬ (q - (flagsPtr p e + BitVec.ofNat 64 t)).toNat < 1 := fun e he h' ↦ h1 (by rw [eq_of_sub_lt_one h']; exact he)
@@ -235,7 +238,8 @@ theorem initFlags_same (hL : Layout p base uptr N cut Arena Free)
   have hlen' := initFlags_len (cx := cx) (p := p) (fa := fun _ ↦ a) d'
   have hptr := initFlags_ptr (cx := cx) (p := p) (fa := fun _ ↦ a) d
   have hptr' := initFlags_ptr (cx := cx) (p := p) (fa := fun _ ↦ a) d'
-  refine ⟨fun q h1 h2 h3 ↦ ?_, fun i hi hp ↦ ?_, fun i hi ↦ ?_, fun _ i hi ↦ ?_, fun _ ↦ ?_⟩
+  refine ⟨fun q h1 h2 h3 ↦ ?_, fun i hi hp ↦ ?_, fun i hi ↦ ?_, fun _ i hi ↦ ?_, fun _ ↦ ?_,
+    fun _ _ ↦ hptr.trans hptr'.symm⟩
   · rw [initFlags_get, initFlags_get]
     split
     · rfl

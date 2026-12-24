@@ -38,8 +38,9 @@ which read it:
 the same outside `Arena` (the memory the allocator may hand out during the dispatch), `Free` (the
 workers' scratches) and the flags' pointer at `+288`; the builder's bytes are the same but for that
 pointer, which is mapped in both; and the flags' blocks correspond byte by byte when the `Once` is
-complete, one in `Arena` exactly when the other is (`FlagsIn`). It is an equivalence
-(`MerkleSame.refl`, `.symm`, `.trans`).
+complete, one in `Arena` exactly when the other is (`FlagsIn`), and a block outside `Arena` (allocated before the
+dispatch, by an earlier transform) at the same address in both (`ptrKept`: only a block the dispatch allocates may
+move). It is an equivalence (`MerkleSame.refl`, `.symm`, `.trans`).
 
 **The sink's job** (`merkleJob`): `Done d f` that block `f`'s flag is set, `Fits k f words d` the
 checks `absorb` makes before claiming (aligned, inside the tree, of the blocks' size, whole leaf groups
@@ -171,7 +172,10 @@ def FlagsIn (p : BitVec 64) (Arena : BitVec 64 → Prop) (d : DataMem) : Prop :=
 /-- **The site's `Same`**: a renaming of the claim flags' block. The same bytes outside `Arena`,
 `Free` and the flags' pointer; the builder's bytes the same but for that pointer, which is mapped in
 both; the flags' blocks the same byte by byte once allocated, one in `Arena` exactly when the other
-is (`FlagsIn`: the renaming moves the block within the memory the allocator hands out). -/
+is (`FlagsIn`: the renaming moves the block within the memory the allocator hands out); a block outside
+`Arena`, allocated before the dispatch (by an earlier transform, as the first half of `encode_lane_major`'s
+cosets), at the same address in both (`ptrKept`): the renaming never moves it, so neither can it move onto
+memory the caller keeps. -/
 structure MerkleSame (p : BitVec 64) (Arena Free : BitVec 64 → Prop) (a b : DataMem) : Prop where
   outside : ∀ q, ¬ Arena q → ¬ Free q → ¬ PtrWord p q → a.get? q = b.get? q
   header : ∀ i < mbBytes, ¬ (mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8) →
@@ -181,6 +185,7 @@ structure MerkleSame (p : BitVec 64) (Arena Free : BitVec 64 → Prop) (a b : Da
   flags : OnceDone p a → ∀ i < flagsLen p a,
     a.get? (flagsPtr p a + BitVec.ofNat 64 i) = b.get? (flagsPtr p b + BitVec.ofNat 64 i)
   flagsIn : OnceDone p a → (FlagsIn p Arena a ↔ FlagsIn p Arena b)
+  ptrKept : OnceDone p a → ¬ FlagsIn p Arena a → flagsPtr p a = flagsPtr p b
 
 variable {p : BitVec 64} {Arena Free : BitVec 64 → Prop}
 
@@ -202,14 +207,15 @@ theorem MerkleSame.len_eq {a b : DataMem} (h : MerkleSame p Arena Free a b) :
   h.word (o := mbFlagsLen) (n := 8) (by decide) (.inr (by decide))
 
 theorem MerkleSame.refl (d : DataMem) : MerkleSame p Arena Free d d :=
-  ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ ↦ Iff.rfl⟩
+  ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ ↦ Iff.rfl, fun _ _ ↦ rfl⟩
 
 theorem MerkleSame.symm {a b : DataMem} (h : MerkleSame p Arena Free a b) :
     MerkleSame p Arena Free b a :=
   ⟨fun q h1 h2 h3 ↦ (h.outside q h1 h2 h3).symm, fun i hi hp ↦ (h.header i hi hp).symm,
     fun i hi ↦ (h.ptrMapped i hi).symm, fun ho i hi ↦
       (h.flags (h.once_iff.mpr ho) i (by rw [h.len_eq]; exact hi)).symm,
-    fun ho ↦ (h.flagsIn (h.once_iff.mpr ho)).symm⟩
+    fun ho ↦ (h.flagsIn (h.once_iff.mpr ho)).symm,
+    fun ho hn ↦ (h.ptrKept (h.once_iff.mpr ho) fun hin ↦ hn ((h.flagsIn (h.once_iff.mpr ho)).mp hin)).symm⟩
 
 theorem MerkleSame.trans {a b c : DataMem} (h : MerkleSame p Arena Free a b)
     (h' : MerkleSame p Arena Free b c) : MerkleSame p Arena Free a c :=
@@ -217,7 +223,43 @@ theorem MerkleSame.trans {a b c : DataMem} (h : MerkleSame p Arena Free a b)
     fun i hi hp ↦ (h.header i hi hp).trans (h'.header i hi hp),
     fun i hi ↦ (h.ptrMapped i hi).trans (h'.ptrMapped i hi), fun ho i hi ↦
       (h.flags ho i hi).trans (h'.flags (h.once_iff.mp ho) i (by rw [← h.len_eq]; exact hi)),
-    fun ho ↦ (h.flagsIn ho).trans (h'.flagsIn (h.once_iff.mp ho))⟩
+    fun ho ↦ (h.flagsIn ho).trans (h'.flagsIn (h.once_iff.mp ho)),
+    fun ho hn ↦ (h.ptrKept ho hn).trans
+      (h'.ptrKept (h.once_iff.mp ho) fun hin ↦ hn ((h.flagsIn ho).mpr hin))⟩
+
+/-- **A renaming whose flags, once allocated, are in `Arena`** (the dispatch allocated them): `ptrKept` holds
+vacuously. -/
+theorem MerkleSame.of_flagsIn {a b : DataMem}
+    (outside : ∀ q, ¬ Arena q → ¬ Free q → ¬ PtrWord p q → a.get? q = b.get? q)
+    (header : ∀ i < mbBytes, ¬ (mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8) →
+      a.get? (p + BitVec.ofNat 64 i) = b.get? (p + BitVec.ofNat 64 i))
+    (ptrMapped : ∀ i < 8, (a.get? (p + BitVec.ofNat 64 (mbFlagsPtr + i))).isSome =
+      (b.get? (p + BitVec.ofNat 64 (mbFlagsPtr + i))).isSome)
+    (flags : OnceDone p a → ∀ i < flagsLen p a,
+      a.get? (flagsPtr p a + BitVec.ofNat 64 i) = b.get? (flagsPtr p b + BitVec.ofNat 64 i))
+    (flagsIn : OnceDone p a → (FlagsIn p Arena a ↔ FlagsIn p Arena b))
+    (hin : OnceDone p a → FlagsIn p Arena a) : MerkleSame p Arena Free a b :=
+  ⟨outside, header, ptrMapped, flags, flagsIn, fun ho hn ↦ absurd (hin ho) hn⟩
+
+/-- **A renaming that keeps the flags' pointer** (flags inherited from an earlier transform, which no claim
+reallocates): `ptrKept` holds. -/
+theorem MerkleSame.of_ptr_eq {a b : DataMem}
+    (outside : ∀ q, ¬ Arena q → ¬ Free q → ¬ PtrWord p q → a.get? q = b.get? q)
+    (header : ∀ i < mbBytes, ¬ (mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8) →
+      a.get? (p + BitVec.ofNat 64 i) = b.get? (p + BitVec.ofNat 64 i))
+    (ptrMapped : ∀ i < 8, (a.get? (p + BitVec.ofNat 64 (mbFlagsPtr + i))).isSome =
+      (b.get? (p + BitVec.ofNat 64 (mbFlagsPtr + i))).isSome)
+    (flags : OnceDone p a → ∀ i < flagsLen p a,
+      a.get? (flagsPtr p a + BitVec.ofNat 64 i) = b.get? (flagsPtr p b + BitVec.ofNat 64 i))
+    (flagsIn : OnceDone p a → (FlagsIn p Arena a ↔ FlagsIn p Arena b))
+    (hptr : OnceDone p a → flagsPtr p a = flagsPtr p b) : MerkleSame p Arena Free a b :=
+  ⟨outside, header, ptrMapped, flags, flagsIn, fun ho _ ↦ hptr ho⟩
+
+/-- **The flags' block outside `Arena` is the same block in renamed memories**: its address (`ptrKept`) and
+its length. -/
+theorem MerkleSame.block_eq {a b : DataMem} (h : MerkleSame p Arena Free a b) (ho : OnceDone p a)
+    (hn : ¬ FlagsIn p Arena a) : flagsPtr p a = flagsPtr p b ∧ flagsLen p a = flagsLen p b :=
+  ⟨h.ptrKept ho hn, h.len_eq⟩
 
 /-! ## The sink's job (its `Done` and `Fits`: `MerkleDone`, `MerkleFits`, `Runtime/MerkleHeader.lean`) -/
 
@@ -522,7 +564,8 @@ theorem merkleSame_of_rep {L : Type} {cx : Ctx} {base : BitVec 64} {uptr : Nat �
     simp only [OnceDone] at ho ⊢; rw [← hw mbOnce 4 (by decide) (.inr (by decide))]; exact ho
   have hl : flagsLen p a = flagsLen p b := hw mbFlagsLen 8 (by decide) (.inr (by decide))
   refine ⟨hout, hhdr, fun i hi ↦ by rw [ha3 i hi, hb3 i hi], fun ho i hi ↦ ?_, fun ho ↦
-    ⟨fun _ ↦ ⟨(hb4 (hob ho)).1, (hb4 (hob ho)).2.1⟩, fun _ ↦ ⟨(ha4 ho).1, (ha4 ho).2.1⟩⟩⟩
+    ⟨fun _ ↦ ⟨(hb4 (hob ho)).1, (hb4 (hob ho)).2.1⟩, fun _ ↦ ⟨(ha4 ho).1, (ha4 ho).2.1⟩⟩,
+    fun ho hn ↦ absurd ⟨(ha4 ho).1, (ha4 ho).2.1⟩ hn⟩
   rw [(ha4 ho).2.2 i hi, (hb4 (hob ho)).2.2 i (by rw [← hl]; exact hi)]
 
 /-! ## The site's view -/

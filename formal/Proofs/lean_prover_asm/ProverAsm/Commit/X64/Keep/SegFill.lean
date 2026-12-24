@@ -104,8 +104,8 @@ theorem sinkRep_own (hL : Layout p base uptr N cut Arena Free) (hJ : ∀ q, Hdr 
       (FlagsIn p Arena a ↔ FlagsIn p Arena b) := fun hab => by unfold FlagsIn; rw [eP hab, eL hab]
   -- the job's heap reads only the header, which `M1` keeps
   have hHM : H M1 = H M := hHr M M1 fun q hq => hout q (.inl (hJ q hq)) fun hb' => (builder_off hL hb').2 hq
-  refine ⟨hQ, P, ⟨fun q hA hF hPw => ?_, fun i hi hp => ?_, fun i hi => ?_, fun ho i hi => ?_, fun ho => ?_⟩,
-    fun q hq => ?_, fun q hq => ?_⟩
+  refine ⟨hQ, P, ⟨fun q hA hF hPw => ?_, fun i hi hp => ?_, fun i hi => ?_, fun ho i hi => ?_, fun ho => ?_,
+    fun ho hn => ?_⟩, fun q hq => ?_, fun q hq => ?_⟩
   · -- outside `Arena`, `Free` and the flags' pointer
     rw [hP]
     split
@@ -130,6 +130,10 @@ theorem sinkRep_own (hL : Layout p base uptr N cut Arena Free) (hJ : ∀ q, Hdr 
     exact hd.flags ho' i hi
   · rw [eI hhP, eI hhs]
     exact hd.flagsIn ((eO hhP).mp ho)
+  · -- the flags, once allocated, are in `Arena` (`s`'s, by the representation): `ptrKept` holds vacuously
+    have ho' : OnceDone p d := (eO hhP).mp ho
+    have hos : OnceDone p s.1 := hd.once_iff.mp ho'
+    exact absurd ((eI hhP).mpr ((hd.flagsIn ho').mpr ⟨(hfl hos).1, (hfl hos).2.1⟩)) hn
   · -- mapped memory
     rw [hP] at hq
     split at hq
