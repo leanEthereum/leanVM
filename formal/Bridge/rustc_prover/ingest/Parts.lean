@@ -20,6 +20,7 @@ def main (args : List String) : IO UInt32 := do
   -- Each distinct line parsed once: the functions share most of their lines.
   let mut parsed : Std.HashMap String (Kraken.Directive Instr ConstExpr) := {}
   for line in ← IO.FS.lines names do
+    -- A row of five columns is a function ingested up to a label (`ingest_x64_prover_cut`), which does not split.
     let [sym, short, _, "1"] := line.splitOn " " | continue
     let some f := byName[sym]? | throw <| IO.userError s!"{asm}: missing function {sym}"
     let lines ← IO.ofExcept (cleanLines arch f short)

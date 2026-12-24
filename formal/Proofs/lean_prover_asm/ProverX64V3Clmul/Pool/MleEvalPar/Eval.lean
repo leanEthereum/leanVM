@@ -164,7 +164,7 @@ theorem eval_spec (hp : Placed code k) (hS : 24 ≤ S) : EvalSpec S := by
       Nat.mod_eq_of_lt (hlt (by omega)), Nat.succ_mul]
     omega
   have hW8 : y.W8 < 2 ^ 64 := by omega
-  have hTL : y.tl < 2 ^ 61 := by omega
+  have hTL : y.tl ≤ 2 ^ 61 := by omega
   have hH : y.H < 2 ^ 64 := by omega
   have eW8 : w8S.eval E = BitVec.ofNat 64 y.W8 := lW8
   have eShr : (Sym.bin .shr .W64 lenS (.lit 3)).eval E = BitVec.ofNat 64 y.W8 := by

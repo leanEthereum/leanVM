@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Whir.X64.RecDrain.Kit
 public import ProverAsm.Whir.X64.FoldRows.Vars
 public import Elf.X64.Sym.WalkCmd

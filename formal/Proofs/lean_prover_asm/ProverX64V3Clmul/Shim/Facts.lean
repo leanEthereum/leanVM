@@ -82,7 +82,8 @@ structure RunOk [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (r : Ru
     ProverAsm.Model.Shim.AreaOk r.pS r.A.streams.length 8 ∧
     ProverAsm.Model.Shim.AreaOk r.pE r.A.entries.length 8 ∧
     ProverAsm.Model.Shim.AreaOk r.pV r.A.values.length 8
-  start : startRun (r.hd x) (ProverAsm.Model.Shim.Contents.ofAreas r.A) r.o = .ok r.program
+  start : ∃ q, startRun (r.hd x) (ProverAsm.Model.Shim.Contents.ofAreas r.A) r.o = .ok q ∧
+    HintPerm q r.program
   pbytes : r.pbytes.length = 216
   prog : PR.progOf r.dh r.pbytes r.program r.bl
   pslot : BytesAt r.dh c.res r.pbytes
@@ -140,10 +141,13 @@ theorem entryPost_of {PR : ProgramRepr} [Kraken.Labels] {C : Callees (EntryTypes
     (hb : ∀ bs, (r.W C c x).bytes = some bs → BytesAt m.dmem c.buf bs) :
     EntryPost C x c.outp c.buf c.cap m := by
   obtain ⟨hI, hH, hA, hNB, hNL, hS, hE, hV⟩ := hr.areas
-  refine ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o, hr.encodes, hr.mainFrame,
-    hI, hH, hA, hNB, hNL, hS, hE, hV, ?_⟩
-  have h := hr.start
+  obtain ⟨q, h, hq⟩ := hr.start
   simp only [Run.hd] at h
+  refine ⟨r.A, r.pI, r.pH, r.pA, r.pNB, r.pNL, r.pS, r.pE, r.pV, r.o, fun _ ↦ r.program,
+    fun q' hq' ↦ ?_, hr.encodes, hr.mainFrame, hI, hH, hA, hNB, hNL, hS, hE, hV, ?_⟩
+  · rw [h] at hq'
+    cases hq'
+    exact hq
   simp only [h]
   exact ⟨hs, ho, hb⟩
 
@@ -165,7 +169,8 @@ theorem entryPost_err {C : Callees (EntryTypes Trace Block)} {c : Ctx} {x : Inpu
     {m : MachineData} (hst : status m = s) (ho : OutputWritten m.dmem c.outp 0 0) :
     EntryPost C x c.outp c.buf c.cap m := by
   obtain ⟨hI, hH, hA, hNB, hNL, hS, hE, hV⟩ := hareas
-  refine ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, he, hmf, hI, hH, hA, hNB, hNL, hS, hE, hV, ?_⟩
+  refine ⟨A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, id, fun q _ ↦ HintPerm.refl q, he, hmf, hI, hH,
+    hA, hNB, hNL, hS, hE, hV, ?_⟩
   have hr : startRun (ProverAsm.Model.Shim.Header.ofInput x A pI pH pA pNB pNL pS pE pV)
       (ProverAsm.Model.Shim.Contents.ofAreas A) o = .error s := by
     simp [startRun, StateT.run', hs]

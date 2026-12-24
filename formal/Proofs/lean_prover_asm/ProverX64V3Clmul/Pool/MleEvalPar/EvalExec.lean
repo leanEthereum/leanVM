@@ -155,20 +155,20 @@ public section
 
 theorem c0_out : c0.exit = .cond (.not (.cmp .ult .W64 (.reg .rdx) (.load 2 8 8))) label_9 ∧
     c0.out.reg .rsp = some (.ptr 0 0) := by
-  heavy_decide
+  decide +kernel
 
-theorem c1_exit : c1.exit = .cond (.cmp .ult .W64 hiS loS) label_10 := by heavy_decide
+theorem c1_exit : c1.exit = .cond (.cmp .ult .W64 hiS loS) label_10 := by decide +kernel
 
 theorem c2_exit : c2.exit = .cond (.and (.not (.cmp .ult .W64 hiS (.load 1 24 8)))
     (.not (.cmp .eq .W64 hiS (.load 1 24 8)))) label_10 := by
-  heavy_decide
+  decide +kernel
 
 theorem c3_exit : c3.exit =
     .cond (.not (.cmp .eq .W64 lenS (.bin .mul .W64 w8S (.lit 8)))) label_11 := by
-  heavy_decide
+  decide +kernel
 
 theorem c4_exit : c4.exit = .cond (.cmp .eq .W64 (.bin .and .W64 r10S r10S) (.lit 0)) label_5 := by
-  heavy_decide
+  decide +kernel
 
 theorem c5_out : c5.exit = .fall ∧
     c5.out.reg .rax = some (.bin .add .W64 (.lit 32)
@@ -178,13 +178,13 @@ theorem c5_out : c5.exit = .fall ∧
     c5.out.reg .rsp = some (.ptr 0 0) ∧ keepsAll c5.out keptRegs = true ∧ c5.out.mem = entryMem ∧
     c5.out.vreg .mm0 = some highL ∧ c5.out.vreg .mm1 = some zeroL ∧ c5.out.vreg .mm2 = some zeroL ∧
     c5.out.vreg .mm3 = some zeroL := by
-  heavy_decide
+  decide +kernel
 
 theorem c8_out : c8.exit = .fall ∧ c8.out.reg .rcx = some (.load 5 16 8) ∧
     c8.out.reg .rsp = some (.ptr 0 0) ∧ keepsAll c8.out keptRegs = true ∧ c8.out.mem = entryMem ∧
     c8.out.vreg .mm0 = some highL ∧ c8.out.vreg .mm1 = some zeroL ∧ c8.out.vreg .mm2 = some zeroL ∧
     c8.out.vreg .mm3 = some zeroL := by
-  heavy_decide
+  decide +kernel
 
 theorem c6_out : c6.exit = .cond (.not (.cmp .eq .W64 (.bin .sub .W64 (.reg .r10) (.lit 1)) (.lit 0)))
       label_7 ∧
@@ -193,9 +193,9 @@ theorem c6_out : c6.exit = .cond (.not (.cmp .eq .W64 (.bin .sub .W64 (.reg .r10
     keepsAll c6.out (.rsp :: .rcx :: keptRegs) = true ∧ c6.out.mem = [] ∧
     c6.out.vreg .mm0 = some (mkLanes 8 (.vreg .mm0)) ∧ c6.out.vreg .mm1 = some acc2L ∧
     c6.out.vreg .mm2 = some acc1L ∧ c6.out.vreg .mm3 = some acc0L := by
-  heavy_decide
+  decide +kernel
 
-theorem c7_out : c7.exit = .jump label_8 ∧ c7.out = c6.out := by heavy_decide
+theorem c7_out : c7.exit = .jump label_8 ∧ c7.out = c6.out := by decide +kernel
 
 theorem d9a_out : d9a.exit = .fall ∧ keepsAll d9a.out (.rsp :: .rcx :: keptRegs) = true ∧
     d9a.out.mem = [] ∧ d9a.out.vreg .mm0 = some (mkLanes 8 (.vreg .mm0)) ∧
@@ -205,14 +205,14 @@ theorem d9a_out : d9a.exit = .fall ∧ keepsAll d9a.out (.rsp :: .rcx :: keptReg
       .bin .shr .W64 (xl .mm2 3 1) (.lit 60)] ∧
     d9a.out.vreg .mm4 = some [xl .mm1 2 0, xl .mm1 3 1] ∧
     d9a.out.vreg .mm5 = some [xl .mm3 2 0, xl .mm2 2 0] := by
-  heavy_decide
+  decide +kernel
 
 theorem d9c_out : d9c.exit = .ret (.load 0 24 8) ∧ d9c.out.reg .rsp = some (.ptr 0 32) ∧
     keepsAll d9c.out (List.take 6 keptRegs) = true ∧
     d9c.out.mem = [⟨1, 16, 8, .reg .rsi⟩, ⟨1, 8, 8, .vreg .mm2 1⟩, ⟨1, 0, 8, .vreg .mm2 0⟩] := by
-  heavy_decide
+  decide +kernel
 
-theorem b9_len : b9.length = 80 := by heavy_decide
+theorem b9_len : b9.length = 80 := by decide +kernel
 
 end
 

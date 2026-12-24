@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seams
 public import ProverX64V3Clmul.KeccakGkr.Prove.Copy
 public import ProverX64V3Clmul.KeccakGkr.Prove.Point
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mu
 
 /-!
 # `Witness::prove`'s seams: their facts across a change of memory (x86-64)
@@ -32,6 +33,9 @@ open ProverAsm.Statement.Commit (UsizeAt off)
 /-- `d'` agrees with `d` on the `n` bytes from `a`. -/
 def AgreeOn (d d' : DataMem) (a : BitVec 64) (n : Nat) : Prop :=
   ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)
+
+/-- `d'` agrees with `d` on the bytes of the blocks `bl`. -/
+def AgreeBl (bl : List Region) (d d' : DataMem) : Prop := ∀ b ∈ bl, AgreeOn d d' b.1 b.2
 
 end
 
@@ -72,8 +76,14 @@ theorem sliceE_keepB {R : BitVec 64 → Prop} {b : BitVec 64} {n : Nat} {xs : Li
     SliceAt 24 8 (F192At fun _ ↦ True) d' b.toNat xs :=
   sliceE_keep h (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; exact hag.mono (by omega))
 
-/-- `d'` agrees with `d` on the bytes of the blocks `bl`. -/
-def AgreeBl (bl : List Region) (d d' : DataMem) : Prop := ∀ b ∈ bl, AgreeOn d d' b.1 b.2
+/-- Agreement byte by byte. -/
+theorem AgreeOn.of_get {a : BitVec 64} {n : Nat}
+    (h : ∀ i < n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    AgreeOn d d' a n := h
+
+/-- Agreement on each block. -/
+theorem AgreeBl.of_forall {bl : List Region} (h : ∀ b ∈ bl, AgreeOn d d' b.1 b.2) :
+    AgreeBl bl d d' := h
 
 theorem AgreeBl.of_sub {bl bl' : List Region} (h : AgreeBl bl' d d') (hs : ∀ b ∈ bl, b ∈ bl') :
     AgreeBl bl d d' := fun b hb ↦ h b (hs b hb)
@@ -255,11 +265,6 @@ theorem P883.keep (h : P883 c g d) (hag : ∀ bl, MidRun c bl d → AgreeBl bl d
     fun b hb ↦ hAf b (List.mem_flatMap.mpr ⟨_, hmem, hb⟩)
   exact foldAt_keep (hfold i hi hi') (hbufA.sub (by omega))
     (hbl (tns[i].1, _) (by simp [foldBl])) (hbl (tns[i].2, _) (by simp [foldBl]))
-
-omit [Kraken.Labels] in
-/-- A frame byte by its code offset, as an address. -/
-theorem ofNat_fr (c : Call) (o : Nat) :
-    BitVec.ofNat 64 (fr c o) = c.base + BitVec.ofNat 64 (o + 16) := toNat_ofNat_eq _
 
 /-! ## The run's blocks across a step -/
 

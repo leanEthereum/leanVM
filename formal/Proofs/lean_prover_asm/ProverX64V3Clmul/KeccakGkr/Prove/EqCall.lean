@@ -87,20 +87,13 @@ theorem RunAt.rd_notShared (he : Entry c) (h : RunAt c lines bl sp σc d) {p : B
 
 /-- **Read bytes as a `FillTab.Area`** at a call from the frame. -/
 theorem rdArea (he : Entry c) (h : RunAt c lines bl sp σc d)
-    (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {a : BitVec 64} {n : Nat} (hn : 0 < n)
+    (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {a : BitVec 64} {n : Nat}
     (hnw : NoWrap a n)
     (hrd : ∀ i < n, c.Rd (a + BitVec.ofNat 64 i) ∧ (c.m0.dmem.get? (a + BitVec.ofNat 64 i)).isSome) :
     Mle.FillTab.Area c.S σc c.X lines d a n := by
   refine ⟨fun i hi ↦ (h.rdByte he (hrd i hi).1 (hrd i hi).2).1, hnw,
-    Apart.symm' (apart_of_bytes hn (by omega) fun i hi hin ↦ ?_), fun l hl i hi hin ↦ ?_,
+    fun i hi hs ↦ (he.rd _ (hrd i hi).1).2.1 (scratchRet_call he hr1 hs), fun l hl i hi hin ↦ ?_,
     fun i hi ↦ ⟨h.rd_notOwn he (hrd i hi).1 (hrd i hi).2, h.rd_notShared he (hrd i hi).1 (hrd i hi).2⟩⟩
-  · obtain ⟨j, hj, he'⟩ := eq_add_of_inRange hin
-    have hs : scratchRet c.m0 c.n (rspOf d - BitVec.ofNat 64 c.S + BitVec.ofNat 64 i) :=
-      scratchRet_call he hr1 (by
-        unfold scratchRet
-        exact inRange_of_lt _ hi)
-    rw [he'] at hs
-    exact (he.rd _ (hrd j hj).1).2.1 hs
   · obtain ⟨j, hj, he'⟩ := eq_add_of_inRange hin
     have := (he.rdX _ (hrd j hj).1).2 l hl i hi
     rw [← he'] at this
@@ -118,12 +111,13 @@ theorem frameArea (he : Entry c) (h : RunAt c lines bl sp σc d)
       rw [add_add_ofNat]
       exact ⟨(frameByte he h hr1 (by omega) (by omega)).1,
         (frameByte he h hr1 (by omega) (by omega)).2.2.2.1⟩⟩
-  · have hd : (rspOf d).toNat = (rspOf c.m0).toNat - 2000 := by
+  · -- region `0`'s bytes from `16` on lie above the callee's stack and return address
+    intro i hi hs
+    have hd : (rspOf d).toNat = (rspOf c.m0).toNat - 2000 := by
       rw [hr1, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
         BitVec.toNat_ofNat]
-    unfold Apart
-    rw [NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
-      BitVec.toNat_ofNat, hb]
+    rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by omega) (by omega), add_add_ofNat,
+      toNat_add_ofNat _ _ (by omega)] at hs
     omega
   · obtain ⟨j, hj, he'⟩ := eq_add_of_inRange hin
     rw [add_add_ofNat] at he'
@@ -316,11 +310,11 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have hpre : Mle.EqTab.EqTabPre c.rt c.S c.Sc σc c.X lines D c.output.instance st1.data := by
     have hrt := hrun1.rtPre he hr1
     refine ⟨hrt, hV1.pk.df, ?_, ?_, he.hSc, by rw [hil]; exact h59, hrdx, ?_, ?_, ?_, ?_,
-      constAt_run he hrun1 he.one, rdArea he hrun1 hr1 (by decide) he.one.2.1
+      constAt_run he hrun1 he.one, rdArea he hrun1 hr1 he.one.2.1
         (constAt_rd he.one), constAt_run he hrun1 he.s32.1, he.s32.2,
-      rdArea he hrun1 hr1 (by decide) he.s32.1.2.1 (constAt_rd he.s32.1),
+      rdArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1),
       constAt_run he hrun1 he.s16.1, he.s16.2,
-      rdArea he hrun1 hr1 (by decide) he.s16.1.2.1 (constAt_rd he.s16.1), hrun1.disp,
+      rdArea he hrun1 hr1 he.s16.1.2.1 (constAt_rd he.s16.1), hrun1.disp,
       fun q hq ↦ hrun1.stackX q (.inl (scratchRet_call he hr1 hq)), fun q hq ↦ hq⟩
     · have := he.rsp16
       rw [hr1, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
@@ -336,7 +330,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
       have := eAt_of_f192At (hinst.2.2.2 i hi)
       rwa [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
     · rw [hrsi]
-      exact rdArea he hrun1 hr1 (by rw [hil]; omega) hnwI hirb
+      exact rdArea he hrun1 hr1 hnwI hirb
     · rw [hrdi]
       exact frameArea he hrun1 hr1 (by decide) (by decide) (by decide)
     · left
@@ -349,7 +343,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (cp := []) (Rc := RcOf c env) e244 fun st2 hq ↦ ?_).mono
     fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
   obtain ⟨hsv, hdf2, σ2, buf, hf2, hw0, hw8, hw16, hval, hbne, hbal, hlive, hown, hkeep, l', hdisp,
-    hnew, hnb, harr⟩ := hq
+    hnew, hnb, harr, -⟩ := hq
   rw [hrdi] at hw0 hw8 hw16 hf2
   set N := 2 ^ c.output.instance.length with hN
   have hN59 : N < 2 ^ 59 := Nat.pow_lt_pow_right (by decide) (by rw [hil]; exact h59)

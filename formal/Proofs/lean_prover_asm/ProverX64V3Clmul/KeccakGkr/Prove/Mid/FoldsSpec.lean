@@ -61,13 +61,6 @@ open ProverAsm.Statement.TranscriptTier (Region)
 
 @[expose] public section
 
-/-- The trampoline: the `call` of `map_collect`'s `for_each` closure for `step_sums`' `BitFold`s. -/
-def foldsTramp : Label :=
-  "_RNCINvCsbEINLP2WzYj_8parallel8for_eachNCINvB4_11map_collectNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul8bit_fold7BitFoldNCINvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4open9step_sumsKj2_Es_0E0E0B1Y_"
-
-/-- The closure's vtable (`787`). -/
-def foldsVt : Label := ".Lanon.1c3fde9392cb6b7d548c96c127253740.16"
-
 /-- **The folds job's layout**: the environment's words, the groups and the weights. -/
 structure FoldsLayout where
   /-- The job's `data`: the word holding the `for_each` closure's address. -/
@@ -190,7 +183,7 @@ def FoldsMemPre (S : Nat) (rt : Runtime) (σ : RtState) (T : Nat) (tbs : Nat →
 
 end
 
-section
+@[expose] public section
 variable [Host]
 
 /-- **The trampoline on `[0, n)`**, called by the dispatching thread (`WORKER_ID` `w0 < T` at

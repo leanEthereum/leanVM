@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import Elf.X64.Frame
 public import Elf.X64.Got
 public import Elf.X64.Sym.Run
@@ -186,6 +187,12 @@ theorem rtStep_of_offRt [Kraken.Labels] {rt : Runtime} {T off : Nat} {tbs : Nat 
         simp only [scratchCellBytes] at hj ⊢
         omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
     fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp, fun _ hb hn ↦ absurd hb hn⟩
+
+/-- A byte in `n` mapped bytes from `a` is data memory. -/
+theorem Mapped.get_of_inRange {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a n)
+    (hp : InRange a n p) : (d.get? p).isSome := by
+  have := h (p - a).toNat hp
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
 /-- A part of a region apart from the runtime's GOT slots is apart from them. -/
 theorem GotApart.mono [Kraken.Labels] {a b : BitVec 64} {n k : Nat} (h : GotApart a n)

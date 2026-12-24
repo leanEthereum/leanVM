@@ -237,7 +237,7 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     rw [hso _ fun h ↦ (steady_buf' he hi').2.2.1 (hscr _ h), hcopy i (by simpa [NativeRustcX64.bytesOf] using hi)]
     simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range]
     have hpos : 0 < bs.length := by omega
-    obtain ⟨-, -, hd⟩ := ht1.2 _ (hsrc hpos)
+    obtain ⟨-, -, hd, -⟩ := ht1.2 _ (hsrc hpos)
     rw [hd i (by simp; omega), hbytes i hi]
     rfl
 

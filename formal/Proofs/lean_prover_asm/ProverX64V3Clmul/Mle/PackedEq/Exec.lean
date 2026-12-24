@@ -143,7 +143,7 @@ theorem entryMalloc : wEntry.S0.mem = entryWrites ∧ wEntry.S0.reg .rsp = some 
     wEntry.S0.reg .rdi = some sizeS ∧ wEntry.S0.reg .r12 = some (.reg .rdx) ∧
     wEntry.S0.reg .r13 = some (.reg .rsi) ∧ wEntry.S0.reg .r14 = some (.reg .rdi) ∧
     keepsAll wEntry.S0 [.rbp] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem allocFill : wAlloc.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wAlloc.S1.reg .rsp = some (.ptr 0 0) ∧
     wAlloc.S1.reg .rdi = some (.reg .r13) ∧ wAlloc.S1.reg .rsi = some (.reg .r12) ∧
@@ -152,33 +152,33 @@ theorem allocFill : wAlloc.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wAlloc.S1.reg 
     wAlloc.S1.reg .rbx = some (.reg .rax) ∧
     wAlloc.S1.reg .r15 = some (.bin .shl .W64 (.lit 1) (.reg .r12)) ∧
     keepsAll wAlloc.S1 [.rbp, .r12, .r13, .r14] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem allocErr : wAlloc.S0.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem fillNone : wFill.S0.mem = [] ∧ wFill.S0.reg .rsp = some (.ptr 0 8) ∧
     wFill.S0.reg .rax = some (.lit 64) ∧ wFill.S0.reg .r15 = some wS ∧
     keepsAll wFill.S0 [.rbx, .rbp, .r14] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem fillCall : wFill.S1.mem = fillWrites ∧ wFill.S1.reg .rsp = some (.ptr 0 0) ∧
     wFill.S1.reg .rdi = some (.ptr 0 16) ∧ wFill.S1.reg .rsi = some (.lit 64) ∧
     wFill.S1.reg .rdx = some bytesS ∧ wFill.S1.reg .r12 = some bytesS ∧
     wFill.S1.reg .r15 = some wS ∧ keepsAll wFill.S1 [.rbx, .rbp, .r14] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem postErr : wPost.S0.reg .rsp = some (.ptr 0 8) ∧ wPost.S1.reg .rsp = some (.ptr 0 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem postLoop : wPost.S2.mem = [] ∧ wPost.S2.reg .rsp = some (.ptr 0 8) ∧
     wPost.S2.reg .rax = some (.load 0 16 8) ∧ wPost.S2.reg .rcx = some (.lit 0) ∧
     keepsAll wPost.S2 [.rbx, .rbp, .r12, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem loopStep : wLoop.S0.mem = packWrites ∧
     wLoop.S0.reg .rcx = some rcxS ∧ keepsAll wLoop.S0 [.rax, .rbx, .rsp, .rbp, .r12, .r14, .r15] = true := by
-  heavy_decide
+  decide +kernel
 
 theorem packWrites_in : ∀ w ∈ packWrites, w.r = 1 ∧ w.off + w.n ≤ 192 := by decide
 
@@ -191,7 +191,7 @@ theorem packWrites_find : ∀ q < 8, ∀ t < 8,
 theorem exitFree : wExit.S0.mem = vecWrites ∧ wExit.S0.reg .rsp = some (.ptr 0 64) ∧
     wExit.S0.reg .rdi = some (.reg .rbx) ∧ keepsAll wExit.S0 [.rbp] = true ∧
     ∀ j < 5, wExit.S0.reg (pushedAt j) = some (.load 0 (24 + 8 * j) 8) := by
-  heavy_decide
+  decide +kernel
 
 theorem entryWrites_in : ∀ w ∈ entryWrites, w.r = 0 ∧ w.off + w.n ≤ 64 := by decide
 

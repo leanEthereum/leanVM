@@ -299,13 +299,13 @@ def FillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : Prover
 
 /-- `fill`'s return: the output slice in RAX, RDX (`out.assume_init_mut()`), its slots the model's `fill`; memory
 changed only in the output, the runtime's memory and the stack; the live blocks as they were (`fill_lanes` frees the
-coefficients' `Vec` it allocates); the runtime given nothing (`NoGift`). -/
+coefficients' `Vec` it allocates); the runtime given nothing (`NoGift`); the hole left alone (`HoleKept`). -/
 def FillPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (lb : ProverAsm.Model.Bus.Leaves.LeafBlock) (z0 : Nat)
     (out : Array (Option E)) (cols : List (List K)) (m m' : MachineData) : Prop :=
   ∃ σ', RtPost rt S σ σ' (InRange (reg m .rdx) (24 * out.size)) m m' ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
     reg m' .rax = reg m .rdx ∧ (reg m' .rdx).toNat = out.size ∧
     SlotsAt m'.dmem (reg m .rdx)
-      (ProverAsm.Model.Bus.Leaves.LeafBlock.fill lb z0 out (cols.map List.toArray).toArray)
+      (ProverAsm.Model.Bus.Leaves.LeafBlock.fill lb z0 out (cols.map List.toArray).toArray) ∧ HoleKept m m'
 
 /-- **`fill`'s contract.** -/
 def FillSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

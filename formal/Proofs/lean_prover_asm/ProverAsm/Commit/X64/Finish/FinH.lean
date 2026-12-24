@@ -266,7 +266,9 @@ theorem fh_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups 
       exact hm'.of_kept hk0
     have hXf : ∀ a, InRange np (32 * lenOf st) a → Xf st np a := fun _ h => h
     refine Eventually.mono (At2.call hA hm hpc (hreal σ0 (32 * lenOf st))
-      ⟨hPc, hrdi ▸ np_live h, hrdi ▸ hmapnp, hrdi ▸ hnw, by rw [hrsi]; omega, (df_leaf hm).trans hdf⟩ rfl
+      ⟨hPc, hrdi ▸ np_live h, hrdi ▸ hmapnp, hrdi ▸ hnw,
+        by rw [hrdi]; exact fun i hi hs => hX _ (xf_mem hi hnb) (callee_stack hrt hSr hrsp hs).1,
+        by rw [hrsi]; omega, (df_leaf hm).trans hdf⟩ rfl
       (σ := σfR) (res := [(.rax, 23)]) (resM := []) (p := 3) (lim := [(0, 0, 16)]) (clim := [])
       (cp := []) (B := fRv)
       (Rc := fun a => σ0.own a ∨ scratch s1.data Sr a ∨ InRange np (32 * lenOf st) a ∨

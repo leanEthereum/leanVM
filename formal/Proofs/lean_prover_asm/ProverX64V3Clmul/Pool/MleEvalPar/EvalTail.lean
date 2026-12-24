@@ -85,10 +85,10 @@ theorem get_xmm_of_vreg [Kraken.Labels] {env : Env} {S : SState} {d : MachineDat
   rw [get_xmm, hm.vregs X _ hv 0 (by decide), hm.vregs X _ hv 1 (by decide)]
   rfl
 
-theorem tail_eq : slice b9 11 18 = tailProg := by heavy_decide
+theorem tail_eq : slice b9 11 18 = tailProg := by decide +kernel
 
 theorem e313946_eq : slice b9 29 46 = ProverAsm.FieldLanes64.Sites.E_313946.e313946Prog := by
-  heavy_decide
+  decide +kernel
 
 /-- The constant's two words are `G_SPILL_256`'s. -/
 theorem pair_constWord :

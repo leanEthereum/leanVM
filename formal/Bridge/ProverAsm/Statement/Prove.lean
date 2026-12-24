@@ -37,9 +37,10 @@ decode, hints at pcs inside the program, one list a pc, of the shapes the compil
 streams of distinct names. An input spells it (`InputAt`) only if each of its fields fits its word.
 
 The runtime enters through its contracts (`RuntimeOk`: `ProverAsm.Runtime.Contracts` and
-`RtPre`). The placement of the pinned functions on the host (`placed`) and the stack the entries
-use (`stackSize`) are parameters of this draft, until the ingested code lands and a proof bounds
-the stack.
+`RtPre`, `RuntimeContracts`) at the stack budget `S`, `drain`'s up to the workers' `Sw`. The placement of the pinned functions on
+the host (`placed`) is a parameter of this draft, until the ingested code lands. The entries get
+`S + frames` bytes of stack: `frames` above the runtime's budget for their own frames, a parameter
+until a proof bounds them (`Theorems`).
 -/
 
 namespace ProverAsm.Statement
@@ -53,13 +54,14 @@ open LeanVM.Prover.Exec LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier Lean
 
 /-- A hint of a shape the compiler emits, on which the two executors agree: bit and digit counts of
 at most `64` where the deployed executor shifts by them unchecked, at most `192` bits where it
-checks them against a word, and one to three limbs. -/
+checks them against a word (for `windowsExp`, its windows' end), each window of `windowsExp` at most `64`
+bits wide (the deployed executor shifts by a window's bits unchecked), and one to three limbs. -/
 def Hint.Shaped : Hint → Prop
   | .log2Ceil _ _ nbits _ => nbits ≤ 64
   | .bitDecompose _ _ nbits => nbits ≤ 192
   | .bitDecomposeExp _ _ nbits => nbits ≤ 64
   | .digitDecomposeExp _ _ nbits _ digitBits _ _ => nbits ≤ 64 ∧ digitBits ≤ 64
-  | .windowsExp _ _ _ start width count => start + width * count ≤ 192
+  | .windowsExp _ _ _ start width count => width ≤ 64 ∧ start + width * count ≤ 192
   | .fieldLimbs _ _ len => 1 ≤ len ∧ len ≤ 3
   | _ => True
 
@@ -146,15 +148,16 @@ def ExecuteOutcome (x : Input) (outp buf : BitVec 64) (cap : Nat) (d : DataMem) 
 
 /-! ## The host and the runtime -/
 
-/-- What the end statements take from the runtime: on the host, for some runtime `rt`, callee
-stack budget `S`, thread-local block `tb`, worker-id cell `cell` and `@DTPOFF` `off` of the NTT's
-`SCRATCH` in every thread's block, the runtime's contracts hold (`ProverAsm.Runtime.Contracts`),
-the entry state `m` meets the runtime's precondition for a ghost state `σ` (`RtPre`), and the
-runtime owns the memory `own` (`σ.own`). -/
-def RuntimeOk [Host] (m : MachineData) (own : BitVec 64 → Prop) : Prop :=
-  ∃ (rt : ProverAsm.Runtime.Runtime) (σ : ProverAsm.Runtime.RtState) (S : Nat)
+/-- What the end statements take from the runtime, at the stack budget `S` its calls use and the
+stack `Sw` a worker thread gives a job: on the host, for some runtime `rt`, thread-local block `tb`,
+worker-id cell `cell` and `@DTPOFF` `off` of the NTT's `SCRATCH` in every thread's block, the
+runtime's contracts hold (`ProverAsm.Runtime.RuntimeContracts`), the entry state `m` meets the runtime's precondition for a ghost
+state `σ` (`RtPre` at `S`), and the runtime owns the memory `own` (`σ.own`). `S` and `Sw` are the end
+statements' parameters, not chosen here: the entries' stack must hold their own frames above `S`. -/
+def RuntimeOk [Host] (S Sw : Nat) (m : MachineData) (own : BitVec 64 → Prop) : Prop :=
+  ∃ (rt : ProverAsm.Runtime.Runtime) (σ : ProverAsm.Runtime.RtState)
     (tb cell : BitVec 64) (off : Nat),
-    ProverAsm.Runtime.Contracts rt S tb cell off ∧ ProverAsm.Runtime.RtPre rt S σ m ∧
+    ProverAsm.Runtime.RuntimeContracts rt S Sw tb cell off ∧ ProverAsm.Runtime.RtPre rt S σ m ∧
       own = σ.own
 
 /-- The entry points whose reach ends a run on an allocation failure: `handle_alloc_error`, the
@@ -187,11 +190,12 @@ def OutRegion (outp buf : BitVec 64) (cap unit : Nat) (p : BitVec 64) : Prop :=
 /-- The common premises of both entries at `initState`, entered with the input at RDI and the
 output's struct at RSI, `retAddr` at RSP: the input spells `x` in the region `R`; the output's
 struct names the buffer `buf` of `cap` units of `unit` bytes; the stack is `stackSize` bytes below
-RSP; the runtime's contracts hold, the runtime owning `own`; the input, the output's struct,
-the buffer, the stack and `own` are apart; and no byte of the hole `[2^62, 2^63)` is data memory
-(`HoleUnmapped`, user decision 11: the prover's Merkle sink keeps its model's flags there; true of
-every x86-64 process, as these addresses are non-canonical with four- and five-level paging). -/
-def EntryPre [Host] (stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Prop)
+RSP; the runtime's contracts hold at the stack budgets `S` and `Sw`, the runtime owning `own`; the
+input, the output's struct, the buffer, the stack and `own` are apart; and no byte of the hole
+`[2^62, 2^63)` is data memory (`HoleUnmapped`, user decision 11: the prover's Merkle sink keeps its
+model's flags there; true of every x86-64 process, as these addresses are non-canonical with four-
+and five-level paging). -/
+def EntryPre [Host] (S Sw stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Prop)
     (buf : BitVec 64) (cap : Nat) (initState : MachineData) (retAddr : Int64) : Prop :=
   let inp := reg initState .rdi
   let outp := reg initState .rsi
@@ -199,7 +203,7 @@ def EntryPre [Host] (stackSize unit : Nat) (x : Input) (R own : BitVec 64 → Pr
   InputAt R initState.dmem inp x ∧ OutputAt initState.dmem outp buf cap unit ∧
     StackOk initState stackSize ∧
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) ∧
-    RuntimeOk initState own ∧
+    RuntimeOk S Sw initState own ∧
     (∀ p, R p → ¬ InRange outp 32 p ∧ ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
     (∀ p, InRange outp 32 p → ¬ InRange buf (unit * cap) p ∧ ¬ stack p ∧ ¬ own p) ∧
     (∀ p, InRange buf (unit * cap) p → ¬ stack p ∧ ¬ own p) ∧
@@ -227,32 +231,43 @@ def Returns [Host] (entry : Label) (stackSize unit : Nat) (own : BitVec 64 → P
 /-! ## The end statements -/
 
 /-- **Functional correctness of `leanvm_prover_prove`**, on any host placing the pinned functions
-(`placed`) and under the runtime's contracts: called on an input that spells a valid `x` with a
-rate below `2^32`, it returns one of `ProveOutcome`'s statuses (never `BAD_INPUT` or
-`BAD_PROGRAM`), or it stops on an allocation failure. -/
-def ProveCorrect (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop :=
+(`placed`), with the runtime's contracts at the stack budgets `S` and `Sw` and `S + frames` bytes of
+stack:
+called on an input that spells a valid `x` with a rate below `2^32`, it returns one of
+`ProveOutcome`'s statuses (never `BAD_INPUT` or `BAD_PROGRAM`), or it stops on an allocation
+failure. -/
+def ProveCorrect (placed : ∀ [Host], Prop) (S Sw frames : Nat) : Prop :=
   ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x) (_hRate : x.rho < 2 ^ 32)
     (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (initState : MachineData)
-    (retAddr : Int64) (_hPre : EntryPre stackSize 1 x R own buf cap initState retAddr),
-    Returns proveLabel stackSize 1 own buf cap initState retAddr
+    (retAddr : Int64) (_hPre : EntryPre S Sw (S + frames) 1 x R own buf cap initState retAddr),
+    Returns proveLabel (S + frames) 1 own buf cap initState retAddr
       (fun m ↦ ProveOutcome x (reg initState .rsi) buf cap m.dmem (status m))
 
-/-- **Functional correctness of `leanvm_prover_execute`**, on the same hosts and runtime: called
-on an input that spells a valid `x` and a buffer of fewer than `2^32` words, it returns one of
-`ExecuteOutcome`'s statuses (never `BAD_INPUT` or `BAD_PROGRAM`), or it stops on an allocation
-failure. -/
-def ExecuteCorrect (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop :=
+/-- **Functional correctness of `leanvm_prover_execute`**, on the same hosts and runtime, with
+`S + frames` bytes of stack: called on an input that spells a valid `x` and a buffer of fewer than
+`2^32` words, it returns one of `ExecuteOutcome`'s statuses (never `BAD_INPUT` or `BAD_PROGRAM`),
+or it stops on an allocation failure. -/
+def ExecuteCorrect (placed : ∀ [Host], Prop) (S Sw frames : Nat) : Prop :=
   ∀ [Host] (_hPlaced : placed) (x : Input) (_hValid : ValidInput x)
     (R own : BitVec 64 → Prop) (buf : BitVec 64) (cap : Nat) (_hCap : cap < 2 ^ 32)
     (initState : MachineData) (retAddr : Int64)
-    (_hPre : EntryPre stackSize 8 x R own buf cap initState retAddr),
-    Returns executeLabel stackSize 8 own buf cap initState retAddr
+    (_hPre : EntryPre S Sw (S + frames) 8 x R own buf cap initState retAddr),
+    Returns executeLabel (S + frames) 8 own buf cap initState retAddr
       (fun m ↦ ExecuteOutcome x (reg initState .rsi) buf cap m.dmem (status m))
 
-/-- **The end statements of the pinned prover.** -/
-structure Theorems (placed : ∀ [Host], Prop) (stackSize : Nat) : Prop where
-  proveCorrect : ProveCorrect placed stackSize
-  executeCorrect : ExecuteCorrect placed stackSize
+/-- **The end statements of the pinned prover**, with the runtime's contracts at the stack budget
+`S` (`drain`'s up to the workers' `Sw`) and `S + frames` bytes of stack for the entries. These
+parameters can make the statements vacuous: `EntryPre`'s `StackOk` asks for `S + frames ≤ RSP`, so
+no entry state meets it when `S + frames` is above `2^64 - 8`, and `RuntimeOk` asks for the runtime's
+contracts at `S` and `Sw`, which no real runtime meets at too small a budget. The final instance
+must fix all three, with witnesses (owed): a concrete `S ≤ Sw` that `TCB-runtime.md` justifies (`S`
+the stack the C library's functions use under `ProverAsm.Runtime.Contracts`, `Sw` the stack a
+worker thread gives a job: the workers' stack size less the pool's frames), and a feasible
+`S + frames`, with `frames` from the proof that bounds the entries' frames (the entry's own, `912`
+bytes in `leanvm_prover_prove`, down the deepest call chain to a runtime call). -/
+structure Theorems (placed : ∀ [Host], Prop) (S Sw frames : Nat) : Prop where
+  proveCorrect : ProveCorrect placed S Sw frames
+  executeCorrect : ExecuteCorrect placed S Sw frames
 
 end
 

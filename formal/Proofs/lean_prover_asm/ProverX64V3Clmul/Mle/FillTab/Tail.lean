@@ -58,6 +58,8 @@ structure AtFree [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   low : Block σ m0 X σc linesc lo (24 * 1024)
   high : Block σ m0 X σc linesc hi (24 * 2 ^ (r.length - 10))
   distinct : lo ≠ hi
+  /-- No block newly live but the tables' and the scratches' lines. -/
+  fresh : NewLiveIn σ σc X.T lines linesc [(lo, 24 * 1024), (hi, 24 * 2 ^ (r.length - 10))]
 
 end
 
@@ -359,7 +361,24 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     fun j hj o ho ↦ by
       subst ho
       rw [Trace.eval_load (hmid4.saves.push j hj), Trace.ofNat_toNat']
-  refine .done _ (.inl ⟨?_, ?_, hmid5.post ⟨fun q hq ↦ ?_, hmid5.frame.1⟩ (hm5.df.trans hdf4) ?_⟩)
+  -- Both tables freed: no block newly live but the scratches' lines.
+  have hnew : NewLiveIn σ σ2 X.T lines linesc [] := by
+    have hsub : ∀ {σa σb : RtState} {b0 : BitVec 64 × Nat}, σb.live = σa.live.erase b0 →
+        NewLiveIn σa σb X.T linesc linesc [] := fun he ↦
+      .of_sub fun b hb ↦ by rw [he] at hb; exact .inl (List.mem_of_mem_erase hb)
+    have hlo : (lo, 24 * 1024) ∉ σ2.live := by
+      rw [hlive2]; exact not_mem_erase hmid3.frame.2.2.1.2.1 h.low.pos
+    have hhi : (hi, 24 * 2 ^ (r.length - 10)) ∉ σ2.live := fun hm ↦ by
+      rw [hlive2] at hm
+      have hm1 := List.mem_of_mem_erase hm
+      rw [hlive1] at hm1
+      exact not_mem_erase hmidz.frame.2.2.1.2.1 h.high.pos hm1
+    refine ((h.fresh.trans (hsub hlive1)).trans (hsub hlive2)).weaken fun b hb hb2 ↦ ?_
+    simp only [List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hb
+    rcases hb with rfl | rfl
+    · exact absurd hb2 hlo
+    · exact absurd hb2 hhi
+  refine .done _ (.inl ⟨?_, ?_, hmid5.post ⟨fun q hq ↦ ?_, hmid5.frame.1⟩ (hm5.df.trans hdf4) hnew ?_⟩)
   · rw [hpc5]
     exact load_ret (m := st4.data) (rest := []) hstk fun j hj ↦ hmid4.saves.ret j hj
   · show st5.data.regs.get64 .rsp = _

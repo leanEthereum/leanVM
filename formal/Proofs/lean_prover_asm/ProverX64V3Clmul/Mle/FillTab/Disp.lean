@@ -110,18 +110,9 @@ theorem DispAt.of_agree {X : Disp} {σ σ' : RtState} {lines : Nat → BitVec 64
     refine ⟨h1.of_agree fun j hj ↦ ?_, fun j hj ↦ hk _ (h2 j hj), h3⟩
     rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
     exact hag _ (hti _ (by omega))
-  · obtain ⟨⟨h0, h8, h16, h24, h32, h40⟩, hnw⟩ := h.vt
-    have hv : ∀ (o : Nat) {v : Nat}, o + 8 ≤ 48 →
-        WordAt d (addrOf vtLabel + BitVec.ofNat 64 o) 8 v →
-        WordAt d' (addrOf vtLabel + BitVec.ofNat 64 o) 8 v := fun o _ ho hwd ↦
-      hwd.of_agree fun j hj ↦ by
-        rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-        exact hag _ (.inr (.inr (.inr (.inr (.inl (inRange_add (by decide) (by omega)))))))
-    refine ⟨⟨?_, hv 8 (by decide) h8, hv 16 (by decide) h16, hv 24 (by decide) h24,
-      hv 32 (by decide) h32, hv 40 (by decide) h40⟩, hnw⟩
-    have := hv 0 (by decide) (show WordAt d (addrOf vtLabel + BitVec.ofNat 64 0) 8 0 by
-      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact h0)
-    rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  · obtain ⟨h40, hnw⟩ := h.vt
+    exact ⟨h40.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inl (inRange_add (by decide) hj)))))),
+      hnw⟩
   · obtain ⟨h1, h2, h3⟩ := h.const
     exact ⟨h1.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inr
       (inRange_add (by decide) hj)))))), h2, h3⟩
@@ -163,7 +154,7 @@ theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat �
   have hfix : ∀ q, X.Fixed d q → X.Shared lines d q := fun q hq ↦ Disp.shared_iff.mpr (.inl hq)
   -- The fixed bytes besides the pool's memory are none of it.
   have hap : ∀ q, (2 ≤ X.T ∧ PoolMem X.p X.wp X.T d q) → ¬ Statics q ∧ ¬ InRange X.cell 8 q ∧
-      ¬ InRange (addrOf inTaskTlsIndexLabel) 16 q ∧ ¬ InRange (addrOf vtLabel) 48 q ∧
+      ¬ InRange (addrOf inTaskTlsIndexLabel) 16 q ∧ ¬ InRange vtSlot 8 q ∧
       ¬ InRange (addrOf fillConst) 32 q := fun q hm ↦
     have ha := h.apart q (.inl hm)
     ⟨ha.1, ha.2.1, ha.2.2.1, ha.2.2.2.2.1, ha.2.2.2.2.2⟩
@@ -199,26 +190,16 @@ theorem DispAt.of_step_pool {X : Disp} {σ σ' : RtState} {lines lines' : Nat �
     rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
     exact hag _ (.inr (.inr (.inr (.inl (inRange_add (by decide) (by omega)))))) fun hm ↦
       (hap _ hm).2.2.1 (inRange_add (by decide) (by omega))
-  · obtain ⟨⟨h0, h8, h16, h24, h32, h40⟩, hnw⟩ := h.vt
-    have hv : ∀ (o : Nat) {v : Nat}, o + 8 ≤ 48 →
-        WordAt d (addrOf vtLabel + BitVec.ofNat 64 o) 8 v →
-        WordAt d' (addrOf vtLabel + BitVec.ofNat 64 o) 8 v := fun o _ ho hwd ↦
-      hwd.of_agree fun j hj ↦ by
-        rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-        exact hag _ (.inr (.inr (.inr (.inr (.inr (.inl (inRange_add (by decide) (by omega)))))))) fun hm ↦
-          (hap _ hm).2.2.2.1 (inRange_add (by decide) (by omega))
-    refine ⟨⟨?_, hv 8 (by decide) h8, hv 16 (by decide) h16, hv 24 (by decide) h24,
-      hv 32 (by decide) h32, hv 40 (by decide) h40⟩, hnw⟩
-    have := hv 0 (by decide) (show WordAt d (addrOf vtLabel + BitVec.ofNat 64 0) 8 0 by
-      rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; exact h0)
-    rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
+  · obtain ⟨h40, hnw⟩ := h.vt
+    exact ⟨h40.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inr (.inl (inRange_add (by decide) hj)))))))
+      fun hm ↦ (hap _ hm).2.2.2.1 (inRange_add (by decide) hj), hnw⟩
   · obtain ⟨h1, h2, h3⟩ := h.const
     exact ⟨h1.of_agree fun j hj ↦ hag _ (.inr (.inr (.inr (.inr (.inr (.inr
       (inRange_add (by decide) hj))))))) fun hm ↦ (hap _ hm).2.2.2.2 (inRange_add (by decide) hj), h2, h3⟩
   · rcases Disp.shared_iff.mp hq with hf | ⟨i, hi, hl⟩
     · rw [hfc] at hf
       exact ⟨hown q hf, (h.own q (hfix q hf)).2⟩
-    · exact ⟨(hlive i hi q hl).1, (hlive i hi q hl).2.1⟩
+    · exact ⟨(hlive i hi q hl).1, fun _ ↦ (hlive i hi q hl).2.1⟩
   · rcases Disp.shared_iff.mp hq with hf | ⟨i, hi, hl⟩
     · rw [hfc] at hf
       exact hk q (h.mapped q (hfix q hf))

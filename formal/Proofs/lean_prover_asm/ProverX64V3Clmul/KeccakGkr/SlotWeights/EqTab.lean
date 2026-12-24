@@ -82,10 +82,6 @@ theorem Area.fill_sub (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count 
   have hap := h.2.2.1
   unfold Apart at hap
   rw [stack_toNat hpre] at hap
-  have hsS : (rspOf m - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - (S + frameBytes) := by
-    rw [toNat_sub_of_le (by rw [h1]; unfold frameBytes at *; omega), h1]
-    unfold frameBytes
-    omega
   -- The bytes are the range's: `b + j + i` is `b + (j + i)`.
   have hidx : ∀ i, b + BitVec.ofNat 64 j + BitVec.ofNat 64 i = b + BitVec.ofNat 64 (j + i) :=
     fun i ↦ by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -100,10 +96,12 @@ theorem Area.fill_sub (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count 
   refine ⟨fun i hi ↦ by rw [hidx]; exact hc.kept _ (h.1 _ (by omega)), ?_, ?_, ?_, fun i hi ↦ ?_⟩
   · unfold NoWrap
     rcases hstart with hs0 | ⟨hs0, hk0⟩ <;> rw [hs0] <;> omega
-  · unfold Apart
-    rw [hsS]
+  · intro i hi hs
+    rw [scratchRet_iff (by rw [h1]; unfold frameBytes at *; omega)
+      (by rw [h1]; unfold frameBytes at *; omega), h1, hidx,
+      toNat_add_of_lt (by omega)] at hs
     unfold frameBytes at *
-    rcases hstart with hs0 | ⟨hs0, hk0⟩ <;> rw [hs0] <;> omega
+    omega
   · intro l hl i hi hin
     rcases hstart with hs0 | ⟨-, rfl⟩
     · rw [inRange_num hs0 (by omega)] at hin
@@ -158,8 +156,9 @@ theorem out_fill (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     fun l hl i hi hp ↦ hpre.rt.2.2.2.2.2 l hl i hi (hin _ hp), fun i hi ↦ ?_⟩
   · unfold NoWrap
     omega
-  · unfold Apart
-    rw [toNat_sub_of_le (by rw [h1]; unfold frameBytes at *; omega), h1, hb]
+  · intro i hi hs
+    rw [scratchRet_iff (by rw [h1]; unfold frameBytes at *; omega)
+      (by rw [h1]; unfold frameBytes at *; omega), h1, toNat_add_of_lt (by omega), hb] at hs
     unfold frameBytes at *
     omega
   · have hp := hin _ (hbyte i hi)

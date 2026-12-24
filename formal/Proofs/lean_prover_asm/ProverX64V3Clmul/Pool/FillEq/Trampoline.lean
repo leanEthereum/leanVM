@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.Pool.FillEq.Task
 public import ProverX64V3Clmul.Pool.FillEq.Ends
 public import ProverX64V3Clmul.Pool.GPowers.Trampoline
 public import ProverX64V3Clmul.Pool.FillEq.Group
+import ProverAsm.Heavy
+import ProverX64V3Clmul.Runtime.Live
 
 /-!
 # `fill_eq_table`'s trampoline (x86-64)
@@ -320,11 +322,12 @@ step keeps the direction flag, so that its vector code meets `VecSpecs` (`const_
 claim of the job its effect is the claim's tasks, the entries `fillByte fieldMul`
 (`fillEff fieldMul`). It needs no readiness of the claims: it holds for every `Ready`. It writes
 only the output and its stack, off the runtime's state (`OffRt`), so the runtime's state and the
-workers' scratches stay as they were (`RtStep` to `σ` and `lines`). -/
-theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept)
+workers' scratches stay as they were (`RtStep` to `σ` and `lines`); the live blocks are kept
+(`KeepsLiveJob`). -/
+theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k) (hdk : DfKept)
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
-    ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
+    ProverAsm.Runtime.KeepsLiveJob rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
       (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := by
   intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   have hv : VecSpecs k := ⟨const_spec hp hdk, row_spec hp hdk, group_spec hp hdk, vz_spec hp hdk⟩
@@ -343,8 +346,20 @@ theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept
       simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
       get?_fillEff fieldMul hinv.ok, ite_eq_right fun h ↦ hp (Or.inl (Or.inl h.out))]
   exact ⟨ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff,
-    fun _ h ↦ (nomatch h)⟩
+    fun _ h ↦ (nomatch h), rfl, .of_live_eq rfl⟩
+
+/-- **`fill_eq_table`'s trampoline meets the job's contract** (`JobSpec`): `fillTrampoline_live`
+without its live blocks' clause. -/
+theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept)
+    (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
+    (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
+    ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
+      (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := fun c hc σ lines m hm ↦
+  (fillTrampoline_live hp hdk rt tbs off hS y vt cell Ready c hc σ lines m hm).mono
+    fun _ h ↦ h.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5⟩
 
 end
+
+#guard_axioms ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live
 
 end ProverX64V3Clmul.Pool.FillEq

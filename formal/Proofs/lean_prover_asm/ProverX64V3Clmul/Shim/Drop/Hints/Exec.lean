@@ -198,6 +198,9 @@ theorem q13_mem : q13.out.mem = [] := by decide +kernel
 theorem q13_regs : q13.out.reg .rax = some jtTarget ∧ q13.out.reg .rsp = some (.ptr 0 8) ∧
     ∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], q13.out.reg r = rhS.reg r := by decide +kernel
 theorem b13_split : b13 = b13.dropLast ++ [⸨dir| jmp *%rax⸩] := by decide +kernel
+theorem q13_jmp : stepJmpVal ⸨dir| jmp *%rax⸩ q13.out = some jtTarget := by decide +kernel
+theorem b13_ne : b13.dropLast ≠ [] := by decide +kernel
+theorem b13_last : b13.drop b13.dropLast.length = [⸨dir| jmp *%rax⸩] := by decide +kernel
 
 theorem q14_exit : q14.exit = .cond (.not (.cmp .eq .W64 (.load 1 16 8) (.lit 0))) label_10 := by decide +kernel
 theorem q14_mem : q14.out.mem = [] := by decide +kernel

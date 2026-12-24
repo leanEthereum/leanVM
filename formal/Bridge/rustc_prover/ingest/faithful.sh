@@ -8,6 +8,9 @@
 # each function on its own. rustc's side keeps every alignment directive, so its bytes are the shipped ones; the
 # ingestion drops those that pad zero bytes, without which the assembler can encode a jump shorter than rustc's bytes
 # have it, so Kraken's print gives each direct jump the width it has there (`split.py`).
+# A function `prover-names.txt` gives a cut label (a fifth column, from `wrappers.py`'s `CUT`) is ingested up to that
+# label (`ingest_x64_prover_cut`): rustc's side of it is its text up to and including the label, and Kraken's print
+# of it must end at that label.
 #
 # The pin ingests the code of the panic entries it calls (`slice_index_fail`, `unwrap_failed`), where the signature
 # and leanVM programs put a trap: with `--no-panic-skip` (CI's and `check-all.sh`'s run) compare.py compares them too,

@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.X64.FinishGrowKg
 public meta import ProverAsm.Runtime.X64.GrowOneFrame
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecGrowOne5
+import ProverAsm.Heavy
 
 /-!
 # `RawVec<(usize, &[usize])>::grow_one` of `keccak_gkr` (x86-64)
@@ -415,4 +416,5 @@ theorem grow_one_kg_spec [Host] {k kf : Nat} (hp : Placed code k)
 
 end
 
+#guard_axioms grow_one_kg_spec
 end ProverAsm.Runtime.X64.GrowOneKg

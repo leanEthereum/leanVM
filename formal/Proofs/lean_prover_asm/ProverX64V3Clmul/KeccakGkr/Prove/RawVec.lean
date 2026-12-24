@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Callees
+import ProverAsm.Heavy
 
 /-!
 # `Witness::prove`'s `Vec` growth (x86-64)
@@ -28,4 +29,5 @@ theorem kg_rawVec_specs [Host] {k kr kf : Nat}
 
 end
 
+#guard_axioms kg_rawVec_specs
 end ProverX64V3Clmul.KeccakGkr.Prove

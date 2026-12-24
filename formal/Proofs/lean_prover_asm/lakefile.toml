@@ -11,6 +11,7 @@ defaultTargets = [
   "ProverAsmFast",
   "ProverAsmRuntime",
   "ProverAsmModelTranscript",
+  "ProverAsmTranscriptX64Tier",
   "ProverAsmModelKeccak",
   "ProverAsmKeccakX64",
   "ProverAsmTranscriptX64Tier",
@@ -32,6 +33,7 @@ defaultTargets = [
   "ProverAsmLayoutFillJob",
   "ProverAsmLayoutTableFill",
   "ProverAsmLayoutGPowInitX64",
+  "ProverAsmContractProve",
   "ProverAsmLanes",
   "ProverAsmField",
   "ProverAsmFieldLanes64",
@@ -58,6 +60,7 @@ defaultTargets = [
   "ProverAsmModelExecOrch",
   "ProverAsmModelOrchA",
   "ProverAsmModelShim",
+  "ProverAsmModelHashTable",
   "ProverX64V3ClmulPool",
   "ProverAsmCommitX64",
   "ProverX64V3ClmulField",
@@ -462,6 +465,11 @@ globs = ["ProverAsm.Layout.X64.Build.+"]
 name = "ProverAsmLayoutTablesX64"
 roots = []
 globs = ["ProverAsm.Layout.X64.Tables.+"]
+# `cpu::prove`'s callees: `execute_with` and `prove_execution` (`ProverAsm/Contract/Prove/`).
+[[lean_lib]]
+name = "ProverAsmContractProve"
+roots = []
+globs = ["ProverAsm.Contract.Prove.+"]
 
 # The fills' jobs (`Contract.Layout.FillJobSpec`): the five `FillCtx::runs` trampolines on the machine, and their
 # admissibility for the pool's linearizable route (`ProverAsm/Layout/FillJob/`).
@@ -504,7 +512,7 @@ globs = ["ProverAsm.Runtime.Order", "ProverAsm.Runtime.Reduce", "ProverAsm.Runti
 [[lean_lib]]
 name = "ProverAsmRuntime"
 roots = []
-globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.Word", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
+globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Runtime.Word", "ProverAsm.Runtime.Mono", "ProverAsm.Runtime.Ranges", "ProverAsm.Runtime.Drain", "ProverAsm.Runtime.Hole", "ProverAsm.Runtime.Fragment", "ProverAsm.Runtime.FragmentCall", "ProverAsm.Runtime.Footprint",
   "ProverAsm.Runtime.GPowersSite", "ProverAsm.Runtime.MerkleHeader", "ProverAsm.Runtime.MerkleSite", "ProverAsm.Runtime.MerkleSiteRepL", "ProverAsm.Runtime.MerkleInst",
   "ProverAsm.Runtime.MerkleInst.+",
   "ProverAsm.Runtime.Witness",
@@ -824,3 +832,11 @@ globs = ["ProverAsm.Bus.X64.VFold.+"]
 name = "ProverAsmBusScalarClosures"
 roots = []
 globs = ["ProverAsm.Bus.X64.FoldWindow.+", "ProverAsm.Bus.X64.Rms.+", "ProverAsm.Bus.X64.Fams.+"]
+
+# hashbrown's table on its values (`ProverAsm/Model/HashTable`): the probe sequence covers the table,
+# `find_insert_slot` and insert, `reserve_rehash`'s resize and in-place rehash; and SipHash-1-3, the hash of
+# `std`'s `RandomState` (`ProverAsm/Model/SipHash`).
+[[lean_lib]]
+name = "ProverAsmModelHashTable"
+roots = []
+globs = ["ProverAsm.Model.HashTable.+", "ProverAsm.Model.SipHash"]

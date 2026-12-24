@@ -29,7 +29,7 @@ fetch in `step` and the public input's writes in `execute`.
 
 Where it agrees with the deployed executor: on a program of fewer than `2^30` instructions
 (`logSize < 30`) whose instructions all decode, with hints of the shapes the compiler emits (bit
-and digit counts at most `64`, one to three limbs) at `pc`s inside the program, one hint list a `pc`
+and digit counts and `windowsExp`'s window width at most `64`, one to three limbs) at `pc`s inside the program, one hint list a `pc`
 at most, and streams of distinct names, both halt with the same execution or neither does, but for
 one difference: an instruction reading an unwritten cell fails here, where the deployed executor
 reads zero and records the read, an execution its prover refuses. The compiler's programs are such
@@ -46,6 +46,8 @@ programs, and the differential tests compare the two on them (`lake exe leanvm-e
   shifts wrap there for counts past `127`; between `65` and `128` the two can differ: its count
   of `boundedDlog`'s giant steps wraps for `nbits` from `81`, `2^(nbits - 81)` of them where this
   takes `2^(nbits - 17)`, and `digitDecomposeExp`'s mask wraps to `0` at `digitBits = 128`;
+* a `windowsExp` window wider than `64` bits: its bits' shifts wrap there (`j % 64`, a release build),
+  where this takes the window `% 2^width`;
 * hints at a `pc` outside the program are dropped here, where it panics, and two lists at one
   `pc`, which it cannot represent, keep the last here;
 * a program of `2^30` instructions makes its table of powers fail;
