@@ -68,7 +68,7 @@ theorem RunW.toD (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     rcases hp with hp | ⟨b, hb, hin⟩
     · exact (h.frame.sharedApart.2.2.2 p (.inl hw.mem)).2.2.2 ⟨_, List.mem_append_right _
         (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)), hp⟩
-    · exact h.2.2.2.2.1.2.2.2.2 p hw.mem b (gPowBlocks_live hgp.2 b hb) hin
+    · exact h.gbPool b hb p hin hw.mem
   have hgb : gPowBlocks d.dmem = gPowBlocks m0.dmem := gPowBlocks_agree fun p hp => hT p (.inl hp)
   refine ⟨⟨sc.lines, ⟨hr.1.1, hr.1.2.1, hr.1.2.2.1⟩, fun b hb _ _ => hr.2.1.1 b hb, hready,
     fun q hq => (hpm q).mp hq, fun i hi p hp => .inl (.inr (.inr ⟨i, hi, hp⟩)),

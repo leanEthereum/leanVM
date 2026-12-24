@@ -140,7 +140,7 @@ theorem common_leaf (hJ : Start J) {A : Cut2} {P : (Nat → BitVec 64) → Machi
   have hF : InFrameB J.m0 frameSize p := Fragment.inFrag_of_inLim hr0 hfnw (by decide) hp
   obtain ⟨hoff, hsome⟩ := hfr p hF
   refine ⟨hrt.offRt hoff hsome, fun hT => not_fillJ_of_frame hJ' hJ.s8 hF (fillJ_of_reads (.inr (.inr hT))),
-    hrt.not_blocks hoff hsome ?_⟩
+    hrt.not_blocks hoff hsome ?_, hsome⟩
   rintro ⟨b, hb, hin⟩
   obtain ⟨-, -, -, -, hstk, -, -, -, ⟨-, hheap⟩, -, -, -, hnw, -, hblk⟩ := hJ'
   rcases inFrameB_cases hJ.s8 hstk hnw hF with h | h
@@ -164,14 +164,14 @@ theorem common_call (hJ : Start J) {Sc : Nat} (hSc : Sc + 8 ≤ J.S) {d1 d2 : Ma
   · have hF : InFrameB J.m0 frameSize p := hW p hp
     obtain ⟨hoff, hsome⟩ := hfr p hF
     refine ⟨hrt.offRt hoff hsome, fun hT => not_fillJ_of_frame hpre hJ.s8 hF (fillJ_of_reads (.inr (.inr hT))),
-      hrt.not_blocks hoff hsome ?_⟩
+      hrt.not_blocks hoff hsome ?_, hsome⟩
     rintro ⟨b, hb, hin⟩
     obtain ⟨-, -, -, -, -, -, -, -, ⟨-, hheap⟩, -, -, -, -, -, hblk⟩ := hpre
     rcases inFrameB_cases hJ.s8 hS hnw hF with h | h
     · exact hheap b hb p hin (scratchRet_of_scratch h)
     · exact hblk b hb p hin h
   · obtain ⟨hoff, hsome, hT, hbl⟩ := stack_byte hpre hJ.s8 (scratch_below hrsp1 hSc hS.1 hnw hp).1
-    exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hbl⟩
+    exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hbl, hsome⟩
 
 /-- **A GOT slot's word** (`memset`'s or `memcpy`'s, region `r`, base ghost `v`) is the function's address at
 every cut whose dirty bytes are the frame's or `TABLES`'. -/

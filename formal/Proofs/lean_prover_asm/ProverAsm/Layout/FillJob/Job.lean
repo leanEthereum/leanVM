@@ -71,15 +71,14 @@ theorem fillJob_admissible_of (hpA : Placed ProverX64V3Clmul.Witness.Closure0Clo
     let Same := FillSame kind y a Fresh d0
     let Ready : Claim → DataMem → Prop := fun _ _ ↦ True
     let Free : BitVec 64 → Prop := fun _ ↦ False
-    ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop)
-      (L : List (BitVec 64)) (Loc : Type) (steps : Claim → List (DataMem × Loc → DataMem × Loc))
-      (l0 : Claim → Loc) (Pre : DataMem → Prop),
+    ∃ (B : DataMem → BitVec 64 → Prop) (P : BitVec 64 → Prop) (W R : Claim → BitVec 64 → Prop),
       UpToBlocks (fillEff kind a) Same B P ∧
-        JobSpec rt S T tbs off job cell Inv (FillJ kind y a) Ready (fillEff kind a) Same gPowBlocks ∧
+        JobSpecInLive rt S T tbs off job cell Inv (FillJ kind y a) Ready (fillEff kind a) Same gPowBlocks Fresh
+          (LiveInHeap T gPowBlocks) ∧
         HeapReads (FillJ kind y a) gPowBlocks ∧ Confined (fillEff kind a) W R cell ∧ InvFrame Inv W ∧
-        ReadySteps Pre Inv l0 Ready steps job.tasks ∧ InvSame Same Inv ∧ ReadySame Same Ready ∧
-        FreeFrame (fillEff kind a) Inv Ready Free ∧ (∀ w ∈ L, w.toNat % 8 = 0) ∧
-        Linearizable Pre Same steps l0 (fillEff kind a) T ∧ ∀ d, Pre d ↔ Inv d :=
+        ReadySteps Inv Inv (fun _ ↦ ()) Ready (fillSteps kind a) job.tasks ∧ InvSame Same Inv ∧
+        ReadySame Same Ready ∧ FreeFrame (fillEff kind a) Inv Ready Free ∧ (∀ d, AlignedWords (fillWords d)) ∧
+        Linearizable Inv Same (fillSteps kind a) (fun _ ↦ ()) (fillEff kind a) T :=
   fillJob_admissible (fillJobSpec_of hpA hpS hpD hpJ hpK hA hSt hD hJ hK hmc hS) hk T tbs y vt a Fresh d0 hl hT56 hcell
     halign
 

@@ -161,7 +161,7 @@ theorem com_leaf (hpre : B.Pre) (hS8 : 8 ≤ B.S) (hc : SetCut c = true)
   have hfr : (c.envAt k g st.data).regions[0]? = some (Fragment.fragBase B.m0, 2336) := frame_region hc hA _
   refine ⟨hm.df.trans hdf, ⟨σ, hrt.frame (hm.kept_ro hA.wf) hso fun p hp => ?_⟩, fun o ho i hi => ?_⟩
   · obtain ⟨hoff, hsome, hT, hb⟩ := frame_byte hpre hS8 (inLim_frame hc hA hp)
-    exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hb⟩
+    exact ⟨hrt.offRt hoff hsome, hT, hrt.not_blocks hoff hsome hb, hsome⟩
   · have ho8 : o.1 + 8 + o.2 ≤ 2336 := by
       simp only [FillJobSet.keep, List.mem_cons, List.not_mem_nil, or_false] at ho
       rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide

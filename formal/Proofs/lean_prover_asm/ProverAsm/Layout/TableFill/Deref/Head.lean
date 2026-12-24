@@ -45,8 +45,9 @@ structure DerefLike (K : DispSite) : Prop where
   cI : K.cI = .cmp .eq .W64 (.bin .and .W64 (.reg .r14) (.reg .r14)) (.lit 0)
   zR : K.zR = [(.r14, .reg .r14)]
   slots : K.slots = [(32, 8, .lock), (24, 4, .zero)]
+  nt : K.nt = none
 
-theorem derefK_like : DerefLike derefK := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+theorem derefK_like : DerefLike derefK := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- A table whose closure is `cols`' (`XOR`, `MUL`, `DEREF`): its claims, its bytes. -/
 theorem cols_closure {kind : TableKind} (hk : kind = .deref ∨ ∃ x, kind = .arith x) (d : DataMem) (y : FillEnv) :
@@ -209,7 +210,7 @@ theorem headCols (hO : FrameNums O c) (hfs : O.fsz = 8176) (hkind : c.kind = .de
     rw [hn]; exact h
   -- the kit's head
   · refine ⟨by rw [← hBi]; exact hA.pc, ?_, ?_, ?_, hlt, hI, hdf, ?_, .inr (.inr (.inr hitR)),
-      .inr fun env' hz => ?_, fun _ h ↦ by cases h⟩
+      .inr fun env' hz => ?_, fun _ h ↦ by rw [hK.nt] at h; cases h⟩
     · show st.data.regs.get64 .rsp = fb O c - 8#64 + BitVec.ofNat 64 (8 + 8)
       rw [fb_off, hreg .rsp _ hrsp]
       show (B.envAt k g st.data).base 0 + BitVec.ofInt 64 8 = _

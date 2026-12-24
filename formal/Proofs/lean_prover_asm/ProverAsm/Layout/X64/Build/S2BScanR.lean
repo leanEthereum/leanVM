@@ -593,7 +593,7 @@ theorem cB_reserve (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m
         · refine .inr (hf.keep ?_ (hk.trans hpost.1.2))
           rw [hlive']
           exact List.mem_cons_of_mem _ ((List.mem_erase_of_ne fun e => hne e.symm).mpr hf.1)
-    refine PR.move hA.p (fun j hj => he' j (by omega)) (hdf2.trans hB.1.symm) ⟨hR', ?_⟩ hbuf'
+    refine PR.move hA.p (fun j hj => he' j (by omega)) (hdf2.2.trans hB.1.symm) ⟨hR', ?_⟩ hbuf'
     have hLU : LU a g2 27 = LU a g 27 := LU_congr_lt fun i hi => he' i (by omega)
     refine ⟨X829.congr ⟨hx829.1, hx829.2.1, ⟨fun y hy hp => (hx829.2.2.1 y hy hp).keep hkb12 (hLUlive y hy hp)
         (hgp2.trans hgp1), hx829.2.2.2⟩⟩ he',

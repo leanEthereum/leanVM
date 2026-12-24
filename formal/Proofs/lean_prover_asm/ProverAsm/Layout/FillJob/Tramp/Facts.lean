@@ -269,7 +269,11 @@ theorem MemOk.frame (hx : Ok O x) {d d' : MachineData} (h : MemOk x d) (hk : Kep
     fun hne ↦ hg.trans (h.built hne), by rw [hg]; exact h.off, hdf,
     fun hne p hp ↦ (hs p fun hw ↦ hp.elim (fun h56 ↦ (hoff p hw).2.2 h56)
       fun hb ↦ hblk p hw (by rw [h.built hne]; exact hb)).trans (h.kept hne p hp),
-    fun h0 b hb ↦ h.freshB h0 b (hg ▸ hb)⟩
+    fun h0 b hb ↦ h.freshB h0 b (hg ▸ hb), fun p hp hn ↦ ?_⟩
+  -- the hole: a byte written was data memory at the entry
+  have h0 := h.hole p hp hn
+  rw [hs p fun hw ↦ by have := (hoff p hw).2.1; rw [Option.isNone_iff_eq_none.mp hn] at this; cases this]
+  exact h0
 
 omit [Kraken.Labels] in
 /-- **The windows survive a write off them.** -/

@@ -30,7 +30,7 @@ theorem self_off [Kraken.Labels] {c : Call} (he : Entry c) {x : Bool} (hk : c.ki
   have h := he.readsOff _ (he.selfReads x hk)
   ⟨h.1, h.2.1⟩
 
-theorem arithK_like : Deref.DerefLike arithK := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+theorem arithK_like : Deref.DerefLike arithK := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 section
 variable [Host] {k : Nat} {c : Call} (he : Entry c) {x : Bool} (hk : c.kind = .arith x)

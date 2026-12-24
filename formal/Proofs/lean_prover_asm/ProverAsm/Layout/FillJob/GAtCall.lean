@@ -13,14 +13,14 @@ A block closure (`Contract.Layout.FillBlockSpec`) calls the runtime only through
 is the runtime's state at a point of the block, from the runtime `σ0` with the workers' scratches holding `lines0` at
 the block's start memory `d0`, the runtime now at `σ` in memory `d`: what `FillBlockPost` asks of it at the end
 (`RtStep`, the job's heap, `TABLES` in place, the blocks newly live `TABLES`' buffers, a built `TABLES` kept), that
-each of `TABLES`' buffers is the start's or was the runtime's memory then, and that the start's buffers keep their
-bytes (the block's cuts take them as outer memory).
+each of `TABLES`' buffers is the start's or was the runtime's memory then, that the start's buffers keep their
+bytes (the block's cuts take them as outer memory), and that the hole is left alone since the start (`hole`).
 
 - `BlockRtAt.start`, `BlockRtAt.of_pre`: at the start, from `FillBlockPre`;
-- `BlockRtAt.frame`: a write off the runtime, `TABLES` and its buffers keeps it;
+- `BlockRtAt.frame`: a write off the runtime, `TABLES` and its buffers, on data memory at the start, keeps it;
 - `BlockRtAt.offRt`, `BlockRtAt.not_blocks`: a byte off the runtime at the start and data memory then is off it now,
   and in none of `TABLES`' buffers that the start's do not hold;
-- `BlockRtAt.init`: `OnceLock::initialize`, called on an unbuilt `TABLES`, keeps it;
+- `BlockRtAt.init`: `OnceLock::initialize`, called on an unbuilt `TABLES`, keeps it (its post's `HoleKept`);
 - `BlockRtAt.rtStep`: the runtime's step from the start, as `FillBlockPost` states it.
 
 `BlockRtAt.init` takes the initializer's `GPowNewBlocks`: the blocks it leaves newly live are `TABLES`' fresh
@@ -54,6 +54,7 @@ structure BlockRtAt (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Na
   keep : gPowBlocks d0 ≠ [] → gPowBlocks d = gPowBlocks d0
   same0 : ∀ p, InRegions (gPowBlocks d0) p → d.get? p = d0.get? p
   kept56 : gPowBlocks d0 ≠ [] → ∀ p, T56 p → d.get? p = d0.get? p
+  hole : ∀ p, InHole p → (d0.get? p).isNone → (d.get? p).isNone
 
 /-- The runtime at a point of the block, at some state. -/
 def BlockRt (rt : Runtime) (T : Nat) (tbs : Nat → BitVec 64) (off : Nat) (σ0 : RtState)
@@ -137,6 +138,7 @@ theorem BlockRtAt.start (hrt : RtAt rt σ0 d0) (htls : TlsScratch σ0 T tbs off 
   keep _ := rfl
   same0 _ _ := rfl
   kept56 _ _ _ := rfl
+  hole _ _ h := h
 
 /-- **At the start, from the block's precondition.** -/
 theorem BlockRtAt.of_pre {S frameSize bufOff : Nat} {kind : ProverAsm.Model.Witness.Tables.TableKind}
@@ -150,16 +152,17 @@ theorem BlockRtAt.of_pre {S frameSize bufOff : Nat} {kind : ProverAsm.Model.Witn
 
 /-! ## A write off the runtime -/
 
-/-- **A write off the runtime, `TABLES` and its buffers keeps it**, mapped memory kept mapped. -/
+/-- **A write off the runtime, `TABLES` and its buffers keeps it**, mapped memory kept mapped, its bytes data memory
+at the start. -/
 theorem BlockRtAt.frame (h : BlockRtAt rt T tbs off σ0 lines0 d0 σ d) {d' : DataMem} (hk : Kept d d')
     {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
-    (hW : ∀ p, W p → OffRt σ T tbs off lines0 p ∧ ¬ T56 p ∧ ¬ InRegions (gPowBlocks d) p) :
+    (hW : ∀ p, W p → OffRt σ T tbs off lines0 p ∧ ¬ T56 p ∧ ¬ InRegions (gPowBlocks d) p ∧ (d0.get? p).isSome) :
     BlockRtAt rt T tbs off σ0 lines0 d0 σ d' := by
   have hT : ∀ p, T56 p ∨ InRegions (gPowBlocks d) p → d'.get? p = d.get? p := fun p hp ↦
     hs p fun hw ↦ by
       rcases hp with hp | hp
       · exact (hW p hw).2.1 hp
-      · exact (hW p hw).2.2 hp
+      · exact (hW p hw).2.2.1 hp
   have hb : gPowBlocks d' = gPowBlocks d := gPowBlocks_agree fun p hp ↦ hT p (.inl hp)
   have hcell : ∀ i < T, ∀ j < scratchCellBytes, ¬ W (scratchCell (tbs i) off + BitVec.ofNat 64 j) :=
     fun i hi j hj hw ↦ (hW _ hw).1.2.2 i hi (.inl (inRange_off _ hj))
@@ -170,7 +173,7 @@ theorem BlockRtAt.frame (h : BlockRtAt rt T tbs off σ0 lines0 d0 σ d) {d' : Da
     fun i hi ↦ ⟨(h.tls i hi).1.of_sameOutside hk hs fun j hj _ ↦ hcell i hi j hj,
       (h.tls i hi).2.1, (h.tls i hi).2.2.1, (h.tls i hi).2.2.2⟩,
     h.live, h.own, h.newb, ?_, ⟨h.tables.1, gPowTablesMem_agree h.tables.2 hT⟩, ?_, ?_, ?_, ?_,
-    fun hne p hp ↦ (hT p (.inl hp)).trans (h.kept56 hne p hp)⟩
+    fun hne p hp ↦ (hT p (.inl hp)).trans (h.kept56 hne p hp), fun p hp hn ↦ ?_⟩
   · intro b hb'
     rw [hb] at hb'
     exact h.heap b hb'
@@ -187,9 +190,11 @@ theorem BlockRtAt.frame (h : BlockRtAt rt T tbs off σ0 lines0 d0 σ d) {d' : Da
     have hne : gPowBlocks d0 ≠ [] := by
       obtain ⟨b, hb0, -⟩ := hp
       exact List.ne_nil_of_mem hb0
-    refine (hs p fun hw ↦ (hW p hw).2.2 ?_).trans (h.same0 p hp)
+    refine (hs p fun hw ↦ (hW p hw).2.2.1 ?_).trans (h.same0 p hp)
     rw [h.keep hne]
     exact hp
+  · rw [hs p fun hw ↦ by have := (hW p hw).2.2.2; rw [Option.isNone_iff_eq_none.mp hn] at this; cases this]
+    exact h.hole p hp hn
 
 /-! ## `TABLES`' initializer -/
 
@@ -212,7 +217,7 @@ returning at `d2` (at `σ'`): its postcondition (`GPowNewBlocks` among it), the 
 workers' `SCRATCH` cells off the call's stack and `TABLES`' bytes in no worker's scratch. -/
 theorem BlockRtAt.init {S : Nat} {d1 d2 : MachineData} {σ' : RtState}
     (h : BlockRtAt rt T tbs off σ0 lines0 d0 σ d1.dmem) (hk0 : Kept d0 d1.dmem) (hun : ¬ TablesBuilt d1.dmem)
-    (hpost : RtPost rt S σ σ' T56 d1 d2) (hkl : KeepsLive σ σ') (htab : GPowTablesAt σ' d2.dmem)
+    (hpost : RtPost rt S σ σ' T56 d1 d2) (hkl : KeepsLive σ σ') (htab : GPowTablesAt σ' d2.dmem) (hh : HoleKept d1 d2)
     (hfr : ProverAsm.Contract.Layout.GPowInit.GPowNewBlocks S σ σ' d1 d2)
     (hcell : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off) scratchCellBytes p → ¬ scratch d1 S p)
     (hTs : ∀ i < T, ∀ p, T56 p → ¬ InScratch (scratchCell (tbs i) off) (lines0 i) p) :
@@ -248,7 +253,7 @@ theorem BlockRtAt.init {S : Nat} {d1 d2 : MachineData} {σ' : RtState}
     fun i hi p hp hT ↦ hTs i hi p hT (.inl hp)
   refine ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ⟨?_, fun hpos ↦ hkl _ ((h.tls i hi).2.1 hpos), (h.tls i hi).2.2.1,
     fun p hp ↦ ⟨fun ho ↦ ?_, ((h.tls i hi).2.2.2 p hp).2⟩⟩, fun b hb hnl ↦ hkl _ (h.live b hb hnl), fun p hp ↦ ?_, fun b hb hn0 p hp ↦ ?_, ?_, htab,
-    ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, fun p hp hn ↦ hh p hp (h.hole p hp hn)⟩
   · -- the scratch cell is kept
     refine (h.tls i hi).1.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_
     have hin := inRange_off (scratchCell (tbs i) off) hj

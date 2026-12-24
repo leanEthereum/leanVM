@@ -249,8 +249,7 @@ theorem fresh_off (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0
     · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
       have hreg : lineBlock (sc.lines i) ∈ sc.regions T :=
         List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩
-      obtain ⟨hnw, hap⟩ := h.frame.2.2.2.2.2.2 _ hreg
-      exact ⟨fun hb => Fragment.not_apart hnw hnwS hin (inRange_mono hb (by omega)) hap,
+      exact ⟨fun hb => h.frame.stackScratch (inRange_mono hb (by omega)) ⟨_, hreg, hin⟩,
         fun hfr => (h.frame.byte hfr).2 ⟨_, hreg, hin⟩⟩
     · have hx := htk r hr
       obtain ⟨⟨hnw, hap⟩, -, -⟩ := h.regions.1 r

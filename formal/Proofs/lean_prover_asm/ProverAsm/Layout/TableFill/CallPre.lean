@@ -121,7 +121,7 @@ theorem callPre_core {sl : List (Nat × Nat × DVal)} {m : MachineData}
   · rw [hgb] at hb
     exact (ro_facts he (.inr (.inr (.inr ⟨b, hb, hin⟩)))).1 (calleeStk hs)
   · exact ProverX64V3Clmul.Runtime.RtAt.of_same hI.rt hk.kept hk.same (fun q hq ↦ (pubSet_off hI hq).1)
-      fun l hl i hi hq ↦ (pubSet_off hI hq).2 l hl i hi (inRange_self _)
+      fun l hl i hi hq ↦ (pubSet_off hI hq).2 l hl i hi (ProverX64V3Clmul.DispKit.inRange_self _)
   · obtain ⟨h1, h2, h3, h4⟩ := hI.tls i hi
     refine ⟨h1.of_sameOutside hk.kept hk.same fun j hj _ hq ↦ ?_, h2, h3, h4⟩
     have hin : InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes
@@ -129,7 +129,7 @@ theorem callPre_core {sl : List (Nat × Nat × DVal)} {m : MachineData}
     have hsc : InRegions (c.sc.regions c.T) (scratchCell (c.sc.tbs i) c.sc.off + BitVec.ofNat 64 j) :=
       ⟨_, cell_mem hi, hin⟩
     rcases hq with h | h | ⟨-, h⟩ | h
-    · exact (sc_off he hsc).2 ⟨_, it_ws_mem, h ▸ inRange_self _⟩
+    · exact (sc_off he hsc).2 ⟨_, it_ws_mem, h ▸ ProverX64V3Clmul.DispKit.inRange_self _⟩
     · exact (sc_off he hsc).1 (hstk (hf.frame_stk h))
     · exact (he.shared.2.2.2 _ (.inl ((poolMem_head he hd _).mp h))).2.2.2 ⟨_, List.mem_append_left _ (cell_mem hi), hin⟩
     · exact (sc_off he hsc).1 (hstk (hf.out_stack h).1)
@@ -185,10 +185,9 @@ theorem drainPre_of {k n Sd : Nat} {st : MachineState} (hst : AtDrain K k (kctx 
     · rcases h with h | h | ⟨i, hi, hl⟩
       · rcases hd.2.2.2.2 p h with h | h
         · exact he.ready.2.1.own p hpm h
-        · exact not_isNone_of_isSome (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl hpm)) h
-      · exact not_isNone_of_isSome (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl hpm)) (isNone_of_kept hkm h)
-      · have hpos : 0 < (c.sc.lines i).2 := Nat.pos_of_mul_pos_left (pos_of_inRange hl)
-        exact he.ready.2.2.2.2 p hpm _ ((he.ready.2.2.2.1 i hi).2.1 hpos) hl
+        · exact not_isNone_of_isSome (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl (.inl hpm))) h
+      · exact not_isNone_of_isSome (ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl (.inl hpm))) (isNone_of_kept hkm h)
+      · exact (he.shared.2.2.2 _ (.inl hpm)).2.2.2 ⟨_, List.mem_append_left _ (line_mem hi), hl⟩
   refine ⟨hinv, hheap, hrt, htls, hoff, hnj, hT56, fun i hi hw ↦ ?_, he.gTables.2.2.2.1, fun p hp hc ↦ ?_, hBf⟩
   · obtain ⟨r, hr, hin⟩ := colWs _ hw
     exact (he.shared.2.2.2 _ (.inr (.inr (.inr (.inl (inRange_add _ hi)))))).2.2.2

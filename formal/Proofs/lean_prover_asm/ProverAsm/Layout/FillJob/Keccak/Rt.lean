@@ -36,7 +36,7 @@ variable [Kraken.Labels]
 def Ctx.Own (x : Ctx) (p : BitVec 64) : Prop :=
   scratchRet x.m0 x.S p ∨ InRegions (fillColRegions .keccak x.a) p
 
-/-- **The runtime and `TABLES` at memory `d`**, with the runtime at `σ`. -/
+/-- **The runtime and `TABLES` at memory `d`**, with the runtime at `σ`; the hole left alone since the entry. -/
 structure RtCur (x : Ctx) (σ : RtState) (d : DataMem) : Prop where
   rtAt : RtAt x.rt σ d
   tls : TlsScratch σ x.T x.tbs x.off x.lines d
@@ -54,6 +54,7 @@ structure RtCur (x : Ctx) (σ : RtState) (d : DataMem) : Prop where
     d.get? p = x.m0.dmem.get? p
   freshB : gPowBlocks x.m0.dmem = [] → ∀ b ∈ gPowBlocks d, ∀ i < b.2,
     RtMem x.σ0 x.T x.lines x.m0.dmem (b.1 + BitVec.ofNat 64 i)
+  hole : ∀ p, InHole p → (x.m0.dmem.get? p).isNone → (d.get? p).isNone
 
 variable {x : Ctx}
 
@@ -112,6 +113,7 @@ theorem rtCur_entry (hx : Ok x) : RtCur x x.σ0 x.m0.dmem where
     exact ⟨h1, h2, hx.heap.2 b hb _ (inRange_off _ ‹_›)⟩
   kept _ _ _ := rfl
   freshB h b hb := by rw [h] at hb; cases hb
+  hole _ _ h := h
 
 /-- `TABLES`' buffers read only `TABLES`' 56 bytes. -/
 theorem gPowBlocks_of_same {d d' : DataMem} {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
@@ -145,7 +147,10 @@ theorem RtCur.frame (hx : Ok x) {σ : RtState} {d d' : DataMem} (hc : RtCur x σ
     fun hne p hp ↦ (hs p fun h ↦ by
       obtain ⟨-, -, -, h4, h5⟩ := ho p h
       exact hp.elim h4 fun hb ↦ h5 (by rw [hc.built hne]; exact hb)).trans (hc.kept hne p hp),
-    fun h b hb ↦ hc.freshB h b (hG ▸ hb)⟩
+    fun h b hb ↦ hc.freshB h b (hG ▸ hb), fun p hp hn ↦ ?_⟩
+  -- the hole: a byte the trampoline writes was data memory at the entry
+  rw [hs p fun h ↦ (ho p h).2.1 (by unfold Unm; exact hn)]
+  exact hc.hole p hp hn
 
 /-- **The job's bytes and the claim's stack are none of the runtime's memory** along the claim. -/
 theorem Ok.notRtMem (hx : Ok x) {σ : RtState} {d : DataMem} (hc : RtCur x σ d)
@@ -191,13 +196,14 @@ theorem RtCur.block (hx : Ok x) {σ σ' : RtState} {m m' : MachineData} (hc : Rt
     (hfresh : gPowBlocks m.dmem = [] → ∀ b ∈ gPowBlocks m'.dmem, ∀ i < b.2,
       RtMem σ x.T x.lines m.dmem (b.1 + BitVec.ofNat 64 i))
     (hkeep : gPowBlocks m.dmem ≠ [] → ∀ p, T56 p ∨ InRegions (gPowBlocks m.dmem) p →
-      m'.dmem.get? p = m.dmem.get? p) : RtCur x σ' m'.dmem := by
+      m'.dmem.get? p = m.dmem.get? p) (hhk : HoleKept m m') : RtCur x σ' m'.dmem := by
   obtain ⟨hrt', htls', -, hlive', hown', hfresh'⟩ := hst
   refine ⟨hrt', htls', hheap, fun b hb hl ↦ hlive' b (hc.live b hb hl) hl, fun p hp ↦ ?_,
     fun p ⟨b, hb, hn, hl, hin⟩ ↦ ?_,
     fun b hb hb0 p hp ↦ (Classical.em (b ∈ σ.live)).elim (fun hbs ↦ hc.fresh b hbs hb0 p hp)
       fun hbs ↦ hc.rtMem_entry hk0 (hfresh' b hb hbs p hp),
-    htab, fun h ↦ ?_, fun b hb i hi ↦ ?_, fun hne p hp ↦ ?_, fun h0 b hb i hi ↦ ?_⟩
+    htab, fun h ↦ ?_, fun b hb i hi ↦ ?_, fun hne p hp ↦ ?_, fun h0 b hb i hi ↦ ?_,
+    fun p hp hn ↦ hhk p hp (hc.hole p hp hn)⟩
   · rcases hown' p hp with h | h | ⟨i, hi, h⟩
     · exact hc.own p h
     · refine .inr ?_

@@ -147,7 +147,7 @@ theorem initCall_eff (hA : At2 k m0 8 (OutB S frameSize σ0 T lines0 m0) H A P g
         (fun a ↦ σ.own a ∨ scratch d1 Sc a ∨ (d1.dmem.get? a).isNone) d1 d2 ∧
       BlockRtAt rt T tbs off σ0 lines0 m0.dmem σ' d2.dmem ∧ d2.df = false ∧
       WordAt d2.dmem (addrOf gPowTablesLabel + 48#64) 4 0 := by
-  obtain ⟨σ', hdf, hrp, hkl, hnew, htab, hw, -⟩ := hpost
+  obtain ⟨σ', hdf, hrp, hkl, hnew, htab, hw, hhk⟩ := hpost
   have hk0 : Kept m0.dmem d1.dmem := hA.kept.trans hk1
   -- a byte the runtime owns at the call is outer memory, never a frame byte
   have hown : ∀ a, σ.own a → OutB S frameSize σ0 T lines0 m0 a := fun a ho ↦ by
@@ -162,7 +162,7 @@ theorem initCall_eff (hA : At2 k m0 8 (OutB S frameSize σ0 T lines0 m0) H A P g
   refine ⟨σ', CallEff.of_rtpost_in hrp hk0 (fun a h ↦ .inl (hown a h))
       (fun a h ↦ .inl (scratch_outB hrsp hSc hS hnw h)) hT
       (fun r b n hr i hi ↦ hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h ↦ ?_),
-    hrt.init hk0 hun hrp hkl htab hnew
+    hrt.init hk0 hun hrp hkl htab hhk hnew
       (fun i hi q hq hs ↦ (hstkOff q (hscr q hs)).2.2 i hi (.inl hq))
       (fun i hi q hq ↦ (hTOff q hq).2.2 i hi), hdf, hw⟩
   have hout := hA.outer r b n hr (by rw [hborn]; exact List.not_mem_nil) i hi

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.FillJob.Keccak.Task
+public import ProverAsm.Layout.TableFill.Fresh
 public import ProverAsm.Heavy
 
 /-!
@@ -172,21 +173,16 @@ section
 variable [Host] {k : Nat}
 
 /-- **`KECCAK`'s fill's trampoline meets the pool's contract**, under the block closure's and
-`memcpy`'s contracts with `Sb` bytes of stack, `Sb + 51600 ≤ S`, and the memory the runtime could hand out
-at the claim's start among `Fresh` (`hfr`). -/
+`memcpy`'s contracts with `Sb` bytes of stack, `Sb + 51600 ≤ S`, on claims whose runtime could hand out only `Fresh`
+(`JobSpecInLive` at `LiveInHeap`). -/
 theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cell : BitVec 64}
     (hspec : KeccakBlockSpec rt Sb) (hmc : MemcpySpec Sb) (hS : Sb + 51600 ≤ S) (T : Nat)
     (tbs : Nat → BitVec 64) (y : FillEnv) (vt : BitVec 64) (a : FillArgs) (Fresh : BitVec 64 → Prop) (d0 : DataMem)
-    (Ready : Claim → DataMem → Prop)
-    -- ← FillJobSpec RtFreshAt (union-8 JOIN): `RtFreshAt Fresh σ T lines m.dmem` unfolded, the pre's at the claim
-    (hfr : ∀ σ lines (m : MachineData), ∀ q, RtMem σ T lines m.dmem q → Fresh q)
-    -- TEMPORARY (decision 11): discharged by FillJobHK. `keccak_claim` with the hole left alone (`HoleKept`).
-    (hHole : ∀ x : Ctx, Ok x → KeccakBlockSpec x.rt x.Sb → MemcpySpec x.Sb →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧
-        KPost x st.data ∧ HoleKept x.m0 st.data) ∨ AtStop st) ⟨x.m0, Host.addrOf k⟩) :
-    JobSpec rt S T tbs off (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a Fresh d0)
-      (FillJ .keccak y a) Ready (fillEff .keccak a) (FillSame .keccak y a Fresh d0) gPowBlocks := by
-  rintro cl hcl σ lines m ⟨hpre, hheap, hrt, hts, hoff⟩
+    (Ready : Claim → DataMem → Prop) :
+    JobSpecInLive rt S T tbs off (fillJob .keccak y.data vt a.height) cell (FillInv .keccak y a Fresh d0)
+      (FillJ .keccak y a) Ready (fillEff .keccak a) (FillSame .keccak y a Fresh d0) gPowBlocks Fresh
+      (LiveInHeap T gPowBlocks) := by
+  rintro cl hcl σ lines m ⟨⟨hpre, hheap, hrt, hts, hoff⟩, hF⟩
   obtain ⟨hrdi, hrsi, hrdx, hst, hal, hnoJ, -, hinv, -, hdf⟩ := hpre
   let x : Ctx := ⟨m, rt, S, Sb, T, tbs, off, σ, lines, cl, y, a, Fresh, d0⟩
   have hx : Ok x :=
@@ -194,14 +190,17 @@ theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cel
       big := hS, noJ := hnoJ, inv := hinv, rtAt := hrt, tls := hts, heap := hheap, offRt := hoff, df := hdf }
   have hentry : (fillJob .keccak y.data vt a.height).entry = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hentry]
-  refine (hHole x hx hspec hmc).mono fun st' h ↦ h.imp (fun h ↦ ?_) id
-  obtain ⟨hpc, hsp, ⟨hsv, hdf', ⟨σ', hc⟩, hdone, hso⟩, hhk⟩ := h
-  refine ⟨hpc, hsp, σ', lines, ?_, hc.rtStep, hc.heap⟩
+  refine (keccak_claim (x := x) hp hx hspec hmc).mono fun st' h ↦ h.imp (fun h ↦ ?_) id
+  obtain ⟨hpc, hsp, hsv, hdf', ⟨σ', hc⟩, hdone, hso⟩ := h
+  refine ⟨hpc, hsp, σ', lines, ?_, hc.rtStep, hc.heap,
+    ProverAsm.Layout.TableFill.gPow_heapOld hrt.2.1 hts hc.heap hc.built hc.freshB,
+    ProverAsm.Layout.TableFill.newLiveIn_of_bytes hc.rtAt.2.1 (fun b hb ↦ (hc.heap b hb).1) hc.newLive,
+    fun b hb ↦ by rw [hc.built (List.ne_nil_of_mem hb)]; exact hb⟩
   refine fill_claimPost hinv hx.layout hc.tables (fun b hb i hi ↦ ⟨(hc.apart b hb i hi).1, (hc.apart b hb i hi).2.1⟩)
     hc.built hc.kept (fun b hb ↦ ?_) (fun p ⟨kk, hk⟩ ↦ ?_) (fun p hw hn ↦ hso p (hx.winKept hw hn))
-    (fun p hK hR ↦ hso p ?_) hsv hdf' hhk
+    (fun p hK hR ↦ hso p ?_) hsv hdf' hc.hole
   · by_cases h0 : gPowBlocks m.dmem = []
-    · exact .inr fun i hi ↦ hfr σ lines m _ (hc.freshB h0 b hb i hi)
+    · exact .inr fun i hi ↦ hF _ (hc.freshB h0 b hb i hi)
     · exact .inl (hc.built h0 ▸ hb)
   · rw [hdone kk p hk, fillEff_eq, get?_wordsEff_of hx.layout.noWrap hx.layout.apart cl m.dmem hk]
   · rintro (h | (h | h | ⟨i, hi, h⟩ | h | h) | h)
