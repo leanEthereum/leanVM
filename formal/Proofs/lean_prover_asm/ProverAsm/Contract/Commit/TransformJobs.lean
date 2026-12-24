@@ -107,6 +107,23 @@ def vtEntry [Kraken.Labels] (v : Label) : Int64 := Kraken.label! ((transformVtab
 def WordsAt (d : DataMem) (a : BitVec 64) (ws : List (Nat × Nat)) : Prop :=
   ∀ w ∈ ws, UsizeAt d (off a w.1) w.2
 
+/-! ## A claim that uses its worker's scratch -/
+
+/-- A byte of worker `0`'s `SCRATCH` cell, at the dispatcher's block of thread-local storage `tb` (`@DTPOFF`
+`off`). -/
+abbrev ScratchCellByte (tb : BitVec 64) (off : Nat) (p : BitVec 64) : Prop :=
+  InRange (scratchCell tb off) scratchCellBytes p
+
+/-- Equal but on worker `0`'s `SCRATCH` cell. A claim that runs `with_scratch` writes the cell (the state byte
+on the thread's first use, the borrow flag, and the lines' `Vec` when it regrows them), and the pool's frame
+(`RtFrame`) does not cover the cell, which is none of the runtime's and none of the lines (`TlsScratch`). -/
+def CellSame (tb : BitVec 64) (off : Nat) (d e : DataMem) : Prop := SameOutside d e (ScratchCellByte tb off)
+
+/-- `CellSame`, then `base`: the `Same` of a job whose claims run `with_scratch` and whose effect is stated
+up to `base`. -/
+def SameAfterCell (tb : BitVec 64) (off : Nat) (base : DataMem → DataMem → Prop) (d e : DataMem) : Prop :=
+  ∃ d', CellSame tb off d d' ∧ base d' e
+
 /-! ## `GatheredPass::run` -/
 
 /-- The kind of a gathered pass's source, and its tag (`Source`'s discriminant): the window's own
@@ -186,9 +203,12 @@ scratches at `tbs` (`SCRATCH` at `@DTPOFF` `off`), the dispatcher's `WORKER_ID` 
 message at `msg`), its job (the environment `env`, the vtable `gatheredRunVtableLabel`, `step / batch`
 tasks) meets the pool's `JobSpec`, its claims handing out no block they keep but scratch lines
 (`KeepsLiveJob`: a claim may regrow its worker's line, `with_scratch`): memory holds the environment, the
-table and the message (`Inv`), its claims read and write the window's words, the environment, the pass, the
-table and the message (`J`), and a claim's effect is its tasks' layers on the window (`gatheredEff`), up to
-equality, with no heap. A pass from the message's lanes (`src.staged`, the first pass when it reads the lanes)
+table, the message and `SCRATCH`'s `tls_index` (`Inv`), its claims read and write the window's words, the
+environment, the pass, the table, the message and the `tls_index` (`J`), and a claim's effect is its tasks' layers
+on the window (`gatheredEff`), up to worker `0`'s `SCRATCH` cell (`CellSame`: `with_scratch` writes the cell, its
+state byte on the thread's first use and its lines' `Vec` when it regrows them), with no heap. Each claim calls
+`__tls_get_addr` on `SCRATCH`'s `tls_index` (its offset `0`, `TlsIndexAt`; `@DTPOFF` `off`, `ScratchDtpoff`) and,
+on the thread's first use, registers its destructor (`CxaThreadAtexitLinked`). A pass from the message's lanes (`src.staged`, the first pass when it reads the lanes)
 takes whole 8-lane batches (`8 ∣ num_ntts`) and at least 8 rows a step (`3 ≤ log_step`, `gatheredPass_eq`'s
 `hlanes`); every pass has `0 < num_ntts`, a step's words below `2^64`, and a streamed pass's
 window 64-byte aligned, as `drain`'s `vmovntdq` stores need. `stream` is the pass's flag (its byte at `192`), the
@@ -201,18 +221,19 @@ def GatheredRunSpec [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (tbs : Na
     Prop :=
   ∀ T (gp : Gathered) (src : GSrc) (stream : Bool) (msg : Array K) (env pass win ntt basep w ev tb : BitVec 64),
     gp.Ok → 0 < gp.numNtts → (src.staged → 8 ∣ gp.numNtts ∧ 3 ≤ gp.logStep) → gp.step * gp.numNtts < 2 ^ 64 →
-    (stream = true → 64 ∣ w.toNat) →
+    (stream = true → 64 ∣ w.toNat) → ScratchDtpoff off → CxaThreadAtexitLinked →
     let batch := if src.staged then 8 else 1
     let job : Job := ⟨env, addrOf gatheredRunVtableLabel, gp.step / batch, vtEntry gatheredRunVtableLabel⟩
     let rs : List (BitVec 64 × Nat) :=
       [(env, 32), (pass, 193), (win, windowHdrBytes), (basep, 8), winRegion w gp.numNtts gp.held] ++
-        nttRegions ntt ev tb gp.D ++ tableRegions transformTables ++
+        nttRegions ntt ev tb gp.D ++ tableRegions transformTables ++ tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
         (match src with | .lanes m len _ => [(m, 8 * len)] | _ => [])
     KeepsLiveJob rt S T tbs off job cell
       (fun d ↦ GEnvAt d env pass win ntt basep w gp src stream ∧ NttAt d ntt ev tb gp.D ∧
-        (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧
+        (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧ TlsIndexAt d (addrOf scratchTlsIndexLabel) ∧
         (match src with | .lanes m len _ => KsAt d m msg.toList ∧ msg.size = len | _ => True))
-      (fun p ↦ InRegions rs p) (fun _ _ ↦ True) (gatheredEff gp (src.model msg) batch w) Eq (fun _ ↦ [])
+      (fun p ↦ InRegions rs p) (fun _ _ ↦ True) (gatheredEff gp (src.model msg) batch w) (CellSame (tbs 0) off)
+      (fun _ ↦ [])
 
 /-! ## A claim that calls the sink -/
 
@@ -280,23 +301,6 @@ blocks in the regions. -/
 def SinkInv [Kraken.Labels] (s : Sink) (j : SinkJob) (H : DataMem → List (BitVec 64 × Nat))
     (rs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
   VtableSlotAt d s.vtable vtableCall s.entry ∧ j.Inv d ∧ ∀ b ∈ H d, ∀ i < b.2, ¬ InRegions rs (b.1 + BitVec.ofNat 64 i)
-
-/-! ## A claim that uses its worker's scratch -/
-
-/-- A byte of worker `0`'s `SCRATCH` cell, at the dispatcher's block of thread-local storage `tb` (`@DTPOFF`
-`off`). -/
-abbrev ScratchCellByte (tb : BitVec 64) (off : Nat) (p : BitVec 64) : Prop :=
-  InRange (scratchCell tb off) scratchCellBytes p
-
-/-- Equal but on worker `0`'s `SCRATCH` cell. A claim that runs `with_scratch` writes the cell (the state byte
-on the thread's first use, the borrow flag, and the lines' `Vec` when it regrows them), and the pool's frame
-(`RtFrame`) does not cover the cell, which is none of the runtime's and none of the lines (`TlsScratch`). -/
-def CellSame (tb : BitVec 64) (off : Nat) (d e : DataMem) : Prop := SameOutside d e (ScratchCellByte tb off)
-
-/-- `CellSame`, then `base`: the `Same` of a job whose claims run `with_scratch` and whose effect is stated
-up to `base`. -/
-def SameAfterCell (tb : BitVec 64) (off : Nat) (base : DataMem → DataMem → Prop) (d e : DataMem) : Prop :=
-  ∃ d', CellSame tb off d d' ∧ base d' e
 
 /-! ## `DeepPass::in_place` -/
 

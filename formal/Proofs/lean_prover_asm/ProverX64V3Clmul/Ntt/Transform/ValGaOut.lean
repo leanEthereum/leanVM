@@ -153,21 +153,27 @@ theorem Call.ga_out (h : Pre c) {L g : Nat} (hm : (L, g) ∈ c.plan.gathered) {p
     (hkc : c.KitCtx kc) (hd : c.DoneAt [] σc lines d0) (hJH : c.HeapAt σc lines d0)
     (hw : c.WinAt (c.gst pool L f z).2.1 d0.dmem) (hmsg : c.MsgAt d0.dmem) (hro : c.RoAt d0.dmem)
     (hI : HeadInv K kc σc lines d0)
-    (hA : AtDoneK K k kc σc lines (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)))
-      (JobVal c.T n (gaEff (c.gpOf L g) ((c.gsrc L).model c.a.msg.toArray) (gaBatch (c.gsrc L)) c.a.w) Eq
-        (InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts))) (fun _ ↦ False) c.sc.tbs c.sc.off H Keep)
+    (hA : AtDoneK K k kc σc lines
+      (fun q ↦ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨ ScratchCellByte (c.sc.tbs 0) c.sc.off q)
+      (JobVal c.T n (gaEff (c.gpOf L g) ((c.gsrc L).model c.a.msg.toArray) (gaBatch (c.gsrc L)) c.a.w)
+        (CellSame (c.sc.tbs 0) c.sc.off)
+        (fun q ↦ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨ ScratchCellByte (c.sc.tbs 0) c.sc.off q)
+        (fun _ ↦ False) c.sc.tbs c.sc.off H Keep)
       d0 σ' lines' stt)
     (hKeep : Keep) (hStk : c.KitStk K kc d0) :
     c.Mid (c.gst pool (L + g) f z).2.1 stt.data ∧ c.MsgAt stt.data.dmem := by
   have hok := h.gpOk hm
   have hnw := h.win_noWrap
   have hN : gaN (c.gpOf L g) ≤ 2 ^ 64 := by unfold NoWrap at hnw; show 8 * (c.a.windowRows * c.a.numNtts) ≤ _; omega
-  obtain ⟨hD', hH'⟩ := Call.DoneAt.kitJob h hkc hd hJH hI hA hKeep hStk fun q hq ↦ .inl (.inr (.inl hq))
+  obtain ⟨hD', hH'⟩ := Call.DoneAt.kitJob h hkc hd hJH hI hA hKeep hStk fun q hq ↦
+    hq.elim (fun hw ↦ .inl (.inr (.inl hw))) fun hc ↦ .inr ⟨0, h.T_pos, hc⟩
   obtain ⟨m, m', hv, -, hE⟩ := hA.eff
   obtain ⟨⟨cs, e, ht, hsame, hval⟩, -, -⟩ := hv
   have hTk : kc.X.T = c.T := hkc.2.1
   have kept : ∀ q, c.ArgSafe q → stt.data.dmem.get? q = m'.dmem.get? q ∧ m.dmem.get? q = d0.dmem.get? q :=
     fun q hs ↦ ⟨hE.s3 q (hs.kit hkc hd hI hStk hE.k1).1, hE.s1 q (hs.kit hkc hd hI hStk hE.k1).1⟩
+  have notCell : ∀ q, c.ArgSafe q → ¬ ScratchCellByte (c.sc.tbs 0) c.sc.off q := fun q hs hcl ↦
+    hs.scr ⟨_, List.mem_flatMap.mpr ⟨0, List.mem_range.mpr h.T_pos, List.mem_cons_self⟩, hcl⟩
   have offBf : ∀ q, c.ArgSafe q → ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q →
       m'.dmem.get? q = m.dmem.get? q := by
     intro q hs hb
@@ -176,7 +182,7 @@ theorem Call.ga_out (h : Pre c) {L g : Nat} (hm : (L, g) ∈ c.plan.gathered) {p
     · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inl h1)
     · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inl h1))
     · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inl h1)))
-    · exact hb h1
+    · exact h1.elim hb (notCell q hs)
     · exact (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inr h1)))
   have winSafe : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → c.ArgSafe q :=
     fun q hq ↦ h.argSafe (.inl hq)
@@ -200,8 +206,8 @@ theorem Call.ga_out (h : Pre c) {L g : Nat} (hm : (L, g) ∈ c.plan.gathered) {p
         (gaBatch (c.gsrc L)) c.a.w) cs m.dmem).get? q := by
     intro q hq
     have hs := winSafe q hq
-    rw [(kept q hs).1, hval q hq id (fun hr ↦ (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inr (hTk ▸ hr))))),
-      hsame, hrun]
+    rw [(kept q hs).1, hval q (.inl hq) id (fun hr ↦ (hs.kit hkc hd hI hStk hE.k1).2 (.inr (.inr (.inr
+      (hTk ▸ hr))))), ← hsame q (notCell q hs), hrun]
   -- the model's pass
   have hstep := c.gst_step hm pool f z
   have hsrc := c.gst_src hm pool f z
