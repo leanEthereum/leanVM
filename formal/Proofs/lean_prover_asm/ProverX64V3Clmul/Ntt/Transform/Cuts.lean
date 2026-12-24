@@ -291,9 +291,21 @@ def c1158 : Cut2 :=
 def c1160 : Cut2 :=
   { baseT (.var 36) 1160 [(.rdx, .var 26), (.rbp, .var 40), (.r13, .var 41)] planW with ret := 1231 }
 
-/-- **After the hand-over's `__tls_get_addr`** (directive `1231`, its dispatch's head). -/
+/-- **The hand-over's job in the frame** (`hand_over`'s `chunks_mut` job, built at directives 1187 to 1228, before
+`__tls_get_addr`'s call), region `0`'s offsets: the job's environment word at `176` (`168(%rsp)`), the address of
+the closure at `88`, whose two words are the captures' word (`296`) and the view (`216`); the captures at `328`: the
+sink's environment (ghost `143`) and vtable (`144`), the addresses of `first_row` (`128`) and `log_rows` (`152`); the
+values: the view's words (`140`), chunk (`141`) and length (`142`), `first_row` (`145`), `log_rows` (`146`). -/
+def hoEnvW : List Write :=
+  [⟨0, 88, 8, .ptr 0 296⟩, ⟨0, 96, 8, .ptr 0 216⟩, ⟨0, 176, 8, .ptr 0 88⟩, ⟨0, 296, 8, .ptr 0 328⟩,
+    ⟨0, 328, 8, .var 143⟩, ⟨0, 336, 8, .var 144⟩, ⟨0, 344, 8, .ptr 0 128⟩, ⟨0, 352, 8, .ptr 0 152⟩,
+    ⟨0, 128, 8, .var 145⟩, ⟨0, 152, 8, .var 146⟩, ⟨0, 216, 8, .var 140⟩, ⟨0, 224, 8, .var 141⟩,
+    ⟨0, 232, 8, .var 142⟩]
+
+/-- **After the hand-over's `__tls_get_addr`** (directive `1231`, its dispatch's head), the hand-over's job in the
+frame (`hoEnvW`). -/
 def c1231 : Cut2 :=
-  baseT (.var 36) 1231 [(.rax, .var 30), (.rbp, .var 40), (.r13, .var 41), (.r14, .var 31)] planW
+  baseT (.var 36) 1231 [(.rax, .var 30), (.rbp, .var 40), (.r13, .var 41), (.r14, .var 31)] (planW ++ hoEnvW)
 
 /-- The plan's words but the window's address at `16(%rsp)`, where the hand-over's dispatch keeps its
 panic flag (`hoK`'s slot). -/

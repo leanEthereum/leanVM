@@ -66,7 +66,7 @@ theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
     rintro ⟨d', pc'⟩ ⟨σ', lines', hd⟩
     have hpc : pc' = Host.addrOf (k + hoK.done) := hd.pc
     subst hpc
-    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ List.mem_of_mem_filter h) (by decide) (fun p hp ↦ ?_) (hheap g)
+    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ List.mem_append_left _ (List.mem_of_mem_filter h)) (by decide) (fun p hp ↦ ?_) (hheap g)
       (hout g st d' hA ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩)⟩
     rw [List.mem_singleton.mp hp]
     exact (hd.regs (.rbp, .kept .rbp) (List.mem_singleton_self _)).trans hrbp

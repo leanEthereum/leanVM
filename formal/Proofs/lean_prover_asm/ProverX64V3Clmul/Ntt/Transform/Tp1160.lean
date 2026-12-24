@@ -193,12 +193,12 @@ theorem Call.s1160 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMT
   -- `__tls_get_addr`'s call into `c1231`
   have callLeaf : ∀ {S : SState} {s1 : MachineState},
       Match E S s1.data → Stop.Ok E k s1 (.call "__tls_get_addr@PLT" 1231) →
-      callOk2 [(31, regV S .r14)] [(.rax, 30)] [] c1160 c1231 7 S limF [] [] = true →
+      callOk2 (hoσ S) [(.rax, 30)] [] c1160 c1231 7 S limF [] [] = true →
       S.reg .rdi = some (.label inTaskTlsIndexLabel) → S.reg .rsp = some (.ptr 0 0) →
       Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Lands k PM c1231 s ∨ c.Ret1160 k PM s) s1 := by
     intro S s1 hm hpc hok hrdi hrsp
     refine Eventually.mono (Call.tlsLeaf (A := c1160) (B := c1231) (i := 1160) (j := 1231) (g := g1) (st := st)
-      (S := S) (σ := [(31, regV S .r14)]) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl
+      (S := S) (σ := hoσ S) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl
       (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) hok rfl hrdi hrsp
       ?_) fun _ h => h.imp_right .inl
     intro g' d glow g30 gσ hdf _

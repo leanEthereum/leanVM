@@ -351,12 +351,16 @@ sym_walk w1219 := run code jt cuts 1219 (afterDiv 70 71 w1160.S2)
 
 sym_walk w1214 := run code jt cuts 1214 (afterDiv 72 73 w1160.S2)
 
-theorem w1219_0 : callOk2 [(31, regV w1219.S0 .r14)] [(.rax, 30)] [] c1160 c1231 7 w1219.S0 limF [] [] =
-    true := by
+/-- The ghosts bound at `__tls_get_addr`'s call into `c1231`: the task count (R14) and the hand-over's job's
+values in the frame (`hoEnvW`). -/
+def hoσ (S : SState) : List (Nat × Sym) :=
+  [(31, regV S .r14), (140, memV S 0 216), (141, memV S 0 224), (142, memV S 0 232), (143, memV S 0 328),
+    (144, memV S 0 336), (145, memV S 0 128), (146, memV S 0 152)]
+
+theorem w1219_0 : callOk2 (hoσ w1219.S0) [(.rax, 30)] [] c1160 c1231 7 w1219.S0 limF [] [] = true := by
   decide +kernel
 
-theorem w1214_0 : callOk2 [(31, regV w1214.S0 .r14)] [(.rax, 30)] [] c1160 c1231 7 w1214.S0 limF [] [] =
-    true := by
+theorem w1214_0 : callOk2 (hoσ w1214.S0) [(.rax, 30)] [] c1160 c1231 7 w1214.S0 limF [] [] = true := by
   decide +kernel
 
 sym_walk w1417 := run code jt cuts c1417.i c1417.S
