@@ -121,7 +121,7 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
       ¬ K.Stk (kctx O c w0) q ∧ ¬ fillBf c q := fun q hq ↦ by
       have hc : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q ∨
           ∃ i < c.T, InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q := by
-        rcases hq with h | h | h | h | h | h
+        rcases hq with (h | h | h | h | h) | h
         · exact .inl (.inl ((poolMem_head he hd q).mp h))
         · exact .inl (.inr (.inl h))
         · exact .inl (.inr (.inr (.inl h)))
@@ -143,13 +143,10 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
         · exact (sc_off he hsc).2 (win_ws (colWs q hb))
         · exact (rod_off he (.inr (.inl h56))).1.2.2 i hi (.inl h)
   have hrt2 := ProverX64V3Clmul.Ntt.Transform.atDone_dispatchRt hI h0 hA (fun q hq ↦ (hR q hq).1)
-    (fun q hq ↦ (hR q (by
-      rcases hq with h | h | h | h | h
-      exacts [.inl h, .inr (.inl h), .inr (.inr (.inl h)), .inr (.inr (.inr (.inl h))),
-        .inr (.inr (.inr (.inr (.inl h))))])).2)
+    (fun q hq ↦ (hR q (.inl hq)).2)
     (fun i hi q h ↦ by
       have hsc : InRegions (c.sc.regions c.T) q := ⟨_, cell_mem hi, h⟩
-      refine ⟨fun he' ↦ (sc_off he hsc).2 ⟨_, it_ws_mem, he' ▸ inRange_self _⟩, fun hpm ↦ ?_⟩
+      refine ⟨fun he' ↦ (sc_off he hsc).2 ⟨_, it_ws_mem, he' ▸ ProverX64V3Clmul.DispKit.inRange_self _⟩, fun hpm ↦ ?_⟩
       exact (he.shared.2.2.2 _ (.inl ((poolMem_head he hd q).mp hpm))).2.2.2
         ⟨_, List.mem_append_left _ (cell_mem hi), h⟩)
     (by show c.tb + _ = c.sc.tbs 0 + _; rw [htb])
@@ -157,7 +154,7 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
       ⟨_, List.mem_append_left _ (line_mem hi), h⟩)
   have hrt1 : DispatchRt c.rt c.σ σc c.pool c.wp c.cell c.T c.sc [] c.sc.lines c.m0 d0 :=
     DispatchRt.of_agree hI.rt he.ready hd.1 (fun q hq _ ↦ by
-      rcases hq with h | h | h | h | h | ⟨i, hi, h⟩
+      rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
       · exact keep_dr he hd (.inl h)
       · exact keep_dr he hd (.inr (.inl h))
       · exact keep_dr he hd (.inr (.inr (.inl h)))
@@ -292,7 +289,7 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
           rw [e] at h
           exact not_isNone_of_isSome (hmc u hu) h
         · by_cases hii : i = i'
-          · subst hii; exact h0.2 hl
+          · subst hii; exact h0.2.2 hl
           · exact (he.ready.2.2.2.1 i hi).2.2.1 i' hi' hii _ (.inl hc) (.inr hl)
   · -- `filled`
     refine usizeAt_agree hH.filled fun i hi ↦ hs0 _ ?_
@@ -301,7 +298,7 @@ theorem doneP_of (htb : c.sc.tbs 0 = c.tb) (hsl : ∀ s ∈ K.slots, s.1 + s.2.1
     obtain ⟨hoff, hm, hpm⟩ := win_facts he hws
     rintro (h | h | h)
     · rcases dispW _ h with h | h | h
-      · exact not_in_of_apart he filled_mem it_mem (filled_it he) hq (h ▸ inRange_self _)
+      · exact not_in_of_apart he filled_mem it_mem (filled_it he) hq (h ▸ ProverX64V3Clmul.DispKit.inRange_self _)
       · exact hpm h
       · exact ws_stk he hws (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
     · rcases h with h | ⟨-, h56⟩

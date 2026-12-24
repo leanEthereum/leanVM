@@ -424,7 +424,7 @@ theorem args_rs (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
       (fun x hx => .inl ((List.pairwise_append.mp htk).2.2 r hr x hx)) (hit r hrt) fun hp =>
         (h.frame.sharedApart.2.2.2 q (.inl hp)).2.2.2 ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _
           (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-            (List.mem_append_left _ (List.mem_append_right _ hrt))))))), hq⟩
+            (List.mem_append_right _ hrt))))), hq⟩
   obtain ⟨⟨hce, hcap, -, -, -, htr, -⟩, ⟨pb, hpv, -⟩, -⟩ := h.args
   rcases hq with hq | hq | hq | ⟨p, hp, hq⟩ | hq
   · exact br (r := (proveBuildLoc.exec m0, 296)) (by simp [buildReads]) hq
