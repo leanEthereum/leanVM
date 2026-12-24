@@ -169,6 +169,21 @@ theorem FlagsGuard.of_cstep (hL : Layout p base uptr N cut Arena Free)
         hpre.of_hdr cx fun i hi ↦ by rw [claimMem_eq]; exact setFlag_hdr hL har hi
       exact h1.of_hdr cx (memStep_hdr hL _ _)
 
+/-- **A claim's steps keep the guard.** -/
+theorem FlagsGuard.of_steps (hL : Layout p base uptr N cut Arena Free)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (c : Claim) :
+    ∀ (ts : List Nat) (s : DataMem × MLoc), FlagsGuard p Arena s.1 →
+      FlagsGuard p Arena (runSteps (ts.map (cstep cx p base uptr N cut Arena (fun _ ↦ a) c)) s).1
+  | [], _, hg => hg
+  | t :: ts, s, hg => FlagsGuard.of_steps hL hfa c ts _ (hg.of_cstep hL hfa c t s)
+
+/-- **The Merkle sink's call keeps the guard** (`merkleEff`, any rows): the flags of its result, once allocated,
+are in `Arena` when they were before (`hfe` of route (a′), from the claim's start). -/
+theorem FlagsGuard.of_merkleEff (hL : Layout p base uptr N cut Arena Free)
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) (f : Nat) (xs : List K) {d : DataMem}
+    (hg : FlagsGuard p Arena d) : FlagsGuard p Arena (merkleEff cx p base uptr N cut Arena a f xs d) :=
+  FlagsGuard.of_steps hL hfa _ _ _ hg
+
 /-- **Every step of a claim is a `cstep` of one of its tasks.** -/
 theorem mStepsL_cstep {first : Nat} {c : Claim} {f : DataMem × MLoc → DataMem × MLoc}
     (h : f ∈ Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first c) :
