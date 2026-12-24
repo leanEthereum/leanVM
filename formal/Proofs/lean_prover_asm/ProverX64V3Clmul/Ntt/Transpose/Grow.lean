@@ -240,7 +240,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
           rcases hr with rfl | rfl
           · exact ap12
           · exact apart_of_ne (Nat.succ_pos _) hlp fun i hi j hj he ↦
-              (hR0.2.2 _ (cel i hi)).2 (he ▸ lin j hj)
+              (hR0.2.2 _ (cel i hi)).2.2 (he ▸ lin j hj)
         · rw [List.mem_singleton] at hr
           subst hr
           exact apart_of_ne (by omega) hlp fun i hi j hj he ↦
