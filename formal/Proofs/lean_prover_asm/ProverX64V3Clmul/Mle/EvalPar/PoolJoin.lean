@@ -495,11 +495,13 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
       rw [FillDbl.addr_ofNat_add]
       have he' := fb_off hb0 (o := o + i) (by omega)
       exact hfrA _ (FillTab.inRange_add_of_lt (by omega)) (by rw [he']; omega)
-  have hP := drain_pre hb0 he hj hT h hSd hrspm hrdi (hm2.df.trans h1'.df) hM1
-  have hspec := hd X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (upToBlocks_eq _) hjob
+  obtain ⟨hP1, hP2, hP3, hP4, hP5, hP6, hP7, hP8⟩ :=
+    drain_pre hb0 he hj hT h hSd hrspm hrdi (hm2.df.trans h1'.df) hM1
+  have hspec := hd X.T _ 0 X.w0 _ Eq _ _ _ _ _ _ _ _ _ σc X.tbs linesc _ (fun _ ↦ True) (upToBlocks_eq _)
+    (hjob.in _)
     (fun _ _ _ ↦ rfl) (mle_confined (mleEv y) hev hcell hok) (mle_invFrame y) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _) (mle_raceFree hok) (fun _ h ↦ h.elim)
-    hcm.upTo m hP
+    hcm.upTo m ⟨hP1, hP2, hP3, hP4, hP5, hP6, hP7, hP8, fun _ _ ↦ trivial⟩
   obtain ⟨dm, pcm⟩ := st2
   simp only at hpc2 hmd
   subst hpc2
@@ -570,7 +572,7 @@ theorem pool_path (hp : Placed code k) {kt kE St : Nat}
       (hncnt i h2' (.inr (by unfold poolEntry at h1'; omega))))
     fun i hi ↦ hkDs _ (hgpcF i hi).1 (hgpcF i hi).2
   -- The trampoline keeps the live blocks, so `drain` leaves none newly live but the lines.
-  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep⟩, -⟩ := hpost
+  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep, -⟩, -⟩ := hpost
   have hnew : NewLiveIn σc σ' X.T linesc lines' [] :=
     hkeep (ProverX64V3Clmul.Pool.MleEvalPar.mle_jobSpec_live (S := Sd) (y := y) (vt := addrOf vtLabel)
       (tbs := X.tbs) (off := X.off) hpT htlsT hpltT hj.cellE hj.cellNW (fun i hi' ↦ (hcell i hi').1) hSt hpE
