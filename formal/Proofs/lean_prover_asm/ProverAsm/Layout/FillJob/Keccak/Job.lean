@@ -195,7 +195,7 @@ theorem keccak_jobSpec (hp : Placed code k) {rt : Runtime} {S Sb off : Nat} {cel
   refine ⟨hpc, hsp, σ', lines, ?_, hc.rtStep, hc.heap⟩
   refine fill_claimPost hinv hx.layout hc.tables (fun b hb i hi ↦ ⟨(hc.apart b hb i hi).1, (hc.apart b hb i hi).2.1⟩)
     hc.built hc.kept (fun b hb ↦ ?_) (fun p ⟨kk, hk⟩ ↦ ?_) (fun p hw hn ↦ hso p (hx.winKept hw hn))
-    (fun p hK hR ↦ hso p ?_) hsv hdf'
+    (fun p hK hR ↦ hso p ?_) hsv hdf' hc.hole
   · by_cases h0 : gPowBlocks m.dmem = []
     · exact .inr fun i hi ↦ hfr σ lines m _ (hc.freshB h0 b hb i hi)
     · exact .inl (hc.built h0 ▸ hb)

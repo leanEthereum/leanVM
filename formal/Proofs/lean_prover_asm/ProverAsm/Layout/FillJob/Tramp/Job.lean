@@ -77,6 +77,7 @@ theorem tramp_jobSpec {code : List Directive} (hp : Placed code k) (hw : WalksOk
   refine fill_claimPost hinv hx.layout (gPowTablesMem_mono hM.gp fun _ _ ↦ trivial)
     (fun b hb i hi ↦ gPowBlocks_live hM.gp b hb i hi) hM.built hM.kept (fun b hb ↦ ?_) (fun p hq ↦ heff p (fillW_windows hq))
     (fun p hq hn ↦ (heff p hq).trans (fillEff_get?_not hx.layout cl m.dmem hn)) (fun p hK hR ↦ hso p ?_) hsv hM.df
+    hM.hole
   · by_cases h0 : gPowBlocks m.dmem = []
     · exact .inr fun i hi ↦ hfr σ lines m _ (hM.freshB h0 b hb i hi)
     · exact .inl (hM.built h0 ▸ hb)
