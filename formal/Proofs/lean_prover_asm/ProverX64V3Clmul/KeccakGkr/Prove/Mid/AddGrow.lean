@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.AddSlotRoom
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.AddGrowRun
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanGrowG
+public import ProverX64V3Clmul.KeccakGkr.Prove.TailLayerPre
 public import Bridge.ProverAsm.Statement.TranscriptTier.Reserve
 
 /-!
@@ -43,14 +44,6 @@ theorem entry_not_prov (he : Entry c) {r : Nat} {b : BitVec 64} {n : Nat}
   · exact not_unm_of_isSome (hmap i hi) h
   · exact hno i hi (.inr (.inr (.inr (.inr h))))
   · exact entry_notProofB he hr hi h
-
-/-- A byte the run may hand out: outer memory once the proof grew, or unmapped at the entry. -/
-theorem prov_outT {p : BitVec 64} (hp : Prov c p) : OutT c p ∨ Unm c.m0 p := by
-  rcases hp with h | h | h | h
-  · exact .inl (.inl (.inl h))
-  · exact .inr h
-  · exact .inl (.inl (.inr (.inr (.inr (.inr h)))))
-  · exact .inl (.inr h)
 
 /-- The ghosts at `c2431`: the scalar's limbs, the others kept. -/
 theorem gCv_keep {S : SState} {env : Env} {j : Nat} (h64 : j ≠ 64) (h65 : j ≠ 65) (h66 : j ≠ 66) :
