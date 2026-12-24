@@ -19,7 +19,7 @@ pool of `transform`'s threads):
 | `c427` to `c439` | after it | the transposed buffer (`prepSource`, `Call.s1`) |
 | `c816`, `c820` | after the gathered passes | their buffer (`gatheredPasses`, `Call.s2`) |
 | `c841` to `c1022` | after `replicate` | its buffer (`replicateSource`, `Call.s3`) |
-| `c1158` to `c1231` | after the deep pass | deferred: the return's (`Call.Ends`); else the model's (`Call.s4`) |
+| `c1158` to `c1231` | after the deep pass | deferred: the return's (`Call.Ends`, the read-only bytes as at the entry); else the model's (`Call.s4`) |
 | `c1417` | after the hand-over | the return's (`Call.Ends`) |
 
 and, with it, no sink call yet, the dispatches' facts and the job's heap (`Call.Mid`) and `IN_TASK` clear.
@@ -102,7 +102,7 @@ def PhN : Nat → MachineData → Prop
   | 1, d => (∃ f, c.Mid (c.s1 f).2 d) ∧ c.MsgAt d.dmem
   | 2, d => (∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s2 pool f z).2.1 d) ∧ c.MsgAt d.dmem
   | 3, d => ∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s3 pool f z).2 d
-  | 4, d => (c.plan.fusesRows = true → c.Ends d) ∧
+  | 4, d => (c.plan.fusesRows = true → c.Ends d ∧ c.RoAt d.dmem) ∧
       (c.plan.fusesRows = false → ∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s4 pool f z) d)
   | _, d => c.Ends d
 
@@ -375,7 +375,7 @@ theorem Call.PhN.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz
   | 1, ⟨⟨f, hm⟩, hg⟩ => ⟨⟨f, hm.walk h h17 h8 hs hk⟩, Call.MsgAt.walk h h17 h8 hs hg⟩
   | 2, ⟨⟨pool, f, z, hT, hm⟩, hg⟩ => ⟨⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩, Call.MsgAt.walk h h17 h8 hs hg⟩
   | 3, ⟨pool, f, z, hT, hm⟩ => ⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩
-  | 4, ⟨h1, h2⟩ => ⟨fun hf ↦ (h1 hf).walk h h17 h8 hs hk, fun hf ↦
+  | 4, ⟨h1, h2⟩ => ⟨fun hf ↦ ⟨(h1 hf).1.walk h h17 h8 hs hk, (h1 hf).2.walk h h17 h8 hs⟩, fun hf ↦
       let ⟨pool, f, z, hT, hm⟩ := h2 hf
       ⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩⟩
   | _ + 5, he => Call.Ends.walk (c := c) h h17 h8 hs hk he
@@ -439,7 +439,7 @@ theorem pm_ok : PMOk c c.pm where
 
 /-- **The returns get `Call.Ends`** from the phase-memory part. -/
 theorem pm_exit : PMExit c c.pm where
-  e1160 := fun _ _ ⟨_, _, _, hP⟩ hf ↦ hP.1 hf
+  e1160 := fun _ _ ⟨_, _, _, hP⟩ hf ↦ (hP.1 hf).1
   e1417 := fun _ _ ⟨_, _, _, hP⟩ ↦ hP
 
 end
