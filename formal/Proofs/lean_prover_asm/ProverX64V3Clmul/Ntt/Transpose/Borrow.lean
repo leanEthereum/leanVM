@@ -53,10 +53,11 @@ def RtFacts [Kraken.Labels] (x : Ctx) (σ : RtState) (l : BitVec 64 × Nat) : Pr
     (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (lines0 x l) []
 
 /-- **The runtime while a tile borrows the scratch**: as `RtNow`, worker `0`'s scratch at lines `l`,
-length `len` and flag `f`. -/
+length `len` and flag `f`, the hole left alone (`HoleIn`). -/
 def RtIn [Kraken.Labels] (x : Ctx) (d : MachineData) (l : BitVec 64 × Nat) (len f : Nat) : Prop :=
   ∃ σ, RtAt x.rt σ d.dmem ∧ ScratchF d.dmem x.cell l f len ∧
-    (∀ i < x.T, 0 < i → ScratchAt d.dmem (scratchCell (x.tbs i) x.off) (x.lines i)) ∧ RtFacts x σ l
+    (∀ i < x.T, 0 < i → ScratchAt d.dmem (scratchCell (x.tbs i) x.off) (x.lines i)) ∧ RtFacts x σ l ∧
+    HoleIn x d.dmem
 
 end
 
@@ -104,14 +105,14 @@ theorem lines0_ne {l : BitVec 64 × Nat} {i : Nat} (h : i ≠ 0) : lines0 x l i 
 theorem rtNow_iff (hx : Ok x) {d : MachineData} :
     RtNow x d ↔ ∃ l len, RtIn x d l len 0 := by
   constructor
-  · rintro ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩
+  · rintro ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho, hnl, hh⟩
     obtain ⟨len, hf⟩ := ScratchF.of_scratchAt (hts 0 hx.tlsT).1
     refine ⟨l, len, σ, hrt, by rw [← lines0_zero (x := x) (l := l)]; exact hf, fun i hi hi0 ↦ ?_,
-      fun i hi ↦ (hts i hi).2, h3, h4, h5, h6, ho⟩
+      ⟨fun i hi ↦ (hts i hi).2, h3, h4, h5, h6, ho, hnl⟩, hh⟩
     have := (hts i hi).1
     rwa [show Function.update x.lines 0 l i = x.lines i from Function.update_of_ne (by omega) ..] at this
-  · rintro ⟨l, len, σ, hrt, hf, hot, ⟨hts, h3, h4, h5, h6, ho⟩⟩
-    refine ⟨σ, l, ⟨hrt, fun i hi ↦ ⟨?_, (hts i hi)⟩, h3, h4, h5, h6⟩, ho⟩
+  · rintro ⟨l, len, σ, hrt, hf, hot, ⟨hts, h3, h4, h5, h6, ho, hnl⟩, hh⟩
+    refine ⟨σ, l, ⟨hrt, fun i hi ↦ ⟨?_, (hts i hi)⟩, h3, h4, h5, h6⟩, ho, hnl, hh⟩
     by_cases hi0 : i = 0
     · subst hi0
       show ScratchAt _ _ (lines0 x l 0)
@@ -173,7 +174,7 @@ theorem RtIn.frame' (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len
     (hW : ∀ p, W p → scratchRet x.m0 x.n p ∨ InRange (lineBlock l).1 (lineBlock l).2 p ∨
       InRange x.cell scratchCellBytes p)
     (hf : ScratchF d'.dmem x.cell l f' len') : RtIn x d' l len' f' := by
-  obtain ⟨σ, hrt, -, hot, hF⟩ := h
+  obtain ⟨σ, hrt, hf0, hot, hF, hh⟩ := h
   have h0 := hx.tlsT
   have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp hown ↦ by
     rcases hW p hp with h | h | h
@@ -183,7 +184,8 @@ theorem RtIn.frame' (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len
   refine ⟨σ, ⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ notOwn p hw hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs fun s hs' i hi hw ↦ ?_⟩, hf,
-    fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_, hF⟩
+    fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_, hF,
+    hh.frame hs fun p hw hu ↦ ?_⟩
   · rcases hW _ hw with h | h | h
     · exact hx.gotOffStack hs' hi h
     · exact (RtIn.linesOff hrt hF h0 h).2.1 s hs' i hi (inRange_one.mpr rfl)
@@ -195,6 +197,13 @@ theorem RtIn.frame' (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len
     · have := (hF.1 0 h0).2.1 i hi (by omega) _ (.inl h)
       rw [lines0_ne (by omega)] at this
       exact this hin
+  · -- The hole: the stack was data memory at the entry, the lines and the cell are now.
+    rcases hW p hw with h | h | h
+    · have hs0 := hx.stackMapped h
+      rw [Option.isNone_iff_eq_none.mp (show (x.m0.dmem.get? p).isNone from hu)] at hs0
+      cases hs0
+    · exact hf0.2.2.2.2.2.2.2.1.isSome_of_inRange h
+    · exact hf0.2.2.2.2.2.2.2.2.1.isSome_of_inRange h
 
 /-- **A write on the call's stack or in the lines** keeps the runtime. -/
 theorem RtIn.frame (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len f : Nat}
@@ -202,9 +211,9 @@ theorem RtIn.frame (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len 
     (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet x.m0 x.n p ∨ InRange (lineBlock l).1 (lineBlock l).2 p) :
     RtIn x d' l len f := by
-  obtain ⟨σ, hrt, hf, hot, hF⟩ := h
+  obtain ⟨σ, hrt, hf, hot, hF, hh⟩ := h
   have h0 := hx.tlsT
-  refine RtIn.frame' hx ⟨σ, hrt, hf, hot, hF⟩ hk hs (fun p hp ↦ (hW p hp).elim .inl (.inr ∘ .inl))
+  refine RtIn.frame' hx ⟨σ, hrt, hf, hot, hF, hh⟩ hk hs (fun p hp ↦ (hW p hp).elim .inl (.inr ∘ .inl))
     (hf.of_sameOutside hk hs fun i hi hw ↦ ?_)
   have hin : InRange x.cell scratchCellBytes (x.cell + BitVec.ofNat 64 i) := inRange_self hi
   rcases hW _ hw with h | h

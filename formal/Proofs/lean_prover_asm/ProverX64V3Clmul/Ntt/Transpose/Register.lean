@@ -117,7 +117,8 @@ theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
     {S : Nat} (hst : RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d)
     (ho : ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p)
     (hnl : NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) []) (hk0 : Kept x.m0.dmem d.dmem)
-    (hpost : RtPost x.rt S σ σ' (fun _ ↦ False) d d') (hlive : σ'.live = σ.live)
+    (hh : HoleIn x d.dmem) (hpost : RtPost x.rt S σ σ' (fun _ ↦ False) d d') (hlive : σ'.live = σ.live)
+    (hhk : HoleKept d d')
     (hscr : ∀ p, scratch d S p → scratchRet x.m0 x.n p) : RtNow x d' := by
   obtain ⟨-, hts, h3, h4, h5, h6⟩ := hst
   obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
@@ -130,7 +131,7 @@ theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
       cases this
   refine ⟨σ', l, ⟨⟨hinv, hla, hgot⟩, fun i hi ↦ ?_, h3, fun b hb hn ↦ by rw [hlive]; exact h4 b hb hn,
     fun p hp ↦ ?_, fun b hb hn ↦ h6 b (by rw [← hlive]; exact hb) hn⟩, fun p hp ↦ ?_,
-    fun b hb ↦ hnl b (by rw [← hlive]; exact hb)⟩
+    fun b hb ↦ hnl b (by rw [← hlive]; exact hb), hh.of_kept hhk⟩
   · obtain ⟨hsc, hlv, hdis, hcell⟩ := hts i hi
     refine ⟨hsc.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_, fun h ↦ by rw [hlive]; exact hlv h,
       hdis, fun p hp ↦ ⟨fun ho' ↦ ?_, (hcell p hp).2⟩⟩
@@ -159,14 +160,15 @@ theorem RtNow.of_post (hx : Ok x) {σ σ' : RtState} {l : BitVec 64 × Nat} {d d
 theorem RtNow.setAlive (hx : Ok x) {d d' : MachineData} (h : RtNow x d) (hk : Kept d.dmem d'.dmem)
     (hs : SameOutside d.dmem d'.dmem (· = x.cell + 32#64))
     (hb : d'.dmem.get? (x.cell + 32#64) = some 0) : RtNow x d' := by
-  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩ := h
+  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho, hnl, hh⟩ := h
   have hin : InRange x.cell scratchCellBytes (x.cell + 32#64) := inRange_self (i := 32) (by decide)
   have hnot := ((hts 0 hx.tlsT).2.2.2 _ hin).1
   refine ⟨σ, l, ⟨⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun he ↦ hnot (he ▸ hp),
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
       fun l hl i hi he ↦ (hx.linesOff _ (.inl hin)).2 l hl i hi (inRange_one.mpr he)⟩,
-    fun i hi ↦ ⟨?_, (hts i hi).2.1, (hts i hi).2.2.1, (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho⟩
+    fun i hi ↦ ⟨?_, (hts i hi).2.1, (hts i hi).2.2.1, (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho, hnl,
+    hh.frame hs fun p he _ ↦ he ▸ ((hts 0 hx.tlsT).1).2.2.2.2.2.2.2.2.1.isSome_of_inRange hin⟩
   by_cases hi0 : i = 0
   · subst hi0
     exact ScratchAt.setAlive (hts 0 hi).1 hk hs hb
@@ -236,7 +238,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
     (Env.base_eq (env := env) (b := gD x g 18) (n := 8) rfl).symm.trans (hA'.m.labels _ 2 rfl)
   have e19 : gD x g 19 = gotAddr "memset" :=
     (Env.base_eq (env := env) (b := gD x g 19) (n := 8) rfl).symm.trans (hA'.m.labels _ 3 rfl)
-  obtain ⟨σ, l, hst1, ho1, hnl1⟩ := hrt.trans hx hk hW hWs
+  obtain ⟨σ, l, hst1, ho1, hnl1, hh1⟩ := hrt.trans hx hk hW hWs
   have hpre1 := hx.rtPreCall hst1.1 hst1.2.2.2.2.1 hk1 hrsp1
   have unm : ∀ p, (st1.data.dmem.get? p).isNone → Unm x.m0 p := fun p h ↦ by
     unfold Unm
@@ -272,7 +274,7 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data (x.S + 56) a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 h2 ↦ ?_)
     fun st2 h ↦ ⟨_, h⟩
-  obtain ⟨⟨σ', hpost, hlive⟩, hdf2⟩ := h2
+  obtain ⟨⟨σ', hpost, hlive, hhk2⟩, hdf2⟩ := h2
   let g' := gC σReg [] [] env st2.data
   have hHG' : HG x g' := hHG
   have e30 : g' 30 = gD x g 30 := rfl
@@ -294,7 +296,8 @@ theorem head_c365 (hx : Ok x) (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g
       (by rw [show c365.aliases = aliasesH from rfl] at hq; exact hq),
     fun q hq ↦ by simp [c365, base] at hq, fun a h ↦ ?_,
     ⟨⟨hHG', hlo, hhi, hdone.trans hx (Nat.le_of_lt hhi) hs2 hfoot, hmo2,
-      RtNow.of_post hx hst1 ho1 hnl1 hk1 hpost hlive fun p h ↦ outLow (hx.calleeStack hrsp1 h), hdf2⟩,
+      RtNow.of_post hx hst1 ho1 hnl1 hk1 hh1 hpost hlive hhk2 fun p h ↦ outLow (hx.calleeStack hrsp1 h),
+      hdf2⟩,
       head_VG hx hA'.p rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl⟩⟩
   rcases covered_cov (gC_gok σReg [] [] env st2.data) headReg_cov (H' := Hh x g')
       (fun a h ↦ by unfold Hh at h ⊢; rwa [e30]) a h with h | h

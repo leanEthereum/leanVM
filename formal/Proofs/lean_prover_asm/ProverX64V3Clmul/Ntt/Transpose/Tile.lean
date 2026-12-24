@@ -88,14 +88,14 @@ theorem Done.trans (hx : Ok x) {t : Nat} (ht : t ≤ (reg x.m0 .rdx).toNat) {d d
 theorem RtNow.trans (hx : Ok x) {d d' : MachineData} (h : RtNow x d) (hk : Kept d.dmem d'.dmem)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ a, W a → scratchRet x.m0 x.n a) : RtNow x d' := by
-  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩ := h
+  obtain ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho, hnl, hh⟩ := h
   refine ⟨σ, l, ⟨⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ ?_,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
       fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩,
     fun i hi ↦ ⟨(hts i hi).1.of_sameOutside hk hs fun j hj _ hw ↦
       hx.scratchOff i hi _ (.inl (inRange_self hj)) (hW _ hw), (hts i hi).2.1, (hts i hi).2.2.1,
-      (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho⟩
+      (hts i hi).2.2.2⟩, h3, h4, h5, h6⟩, ho, hnl, hh.stack hx hs hW⟩
   have hst := hW p hw
   rcases h5 p hp with h | h | ⟨i, hi, h⟩
   · exact hx.stackNotOwn hst h

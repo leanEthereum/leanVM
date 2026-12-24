@@ -184,7 +184,7 @@ theorem Pre.cell_off (h : Pre c) (hS : fsz + 8 ≤ c.S) {K : DispSite} (hK : K.f
   · exact nit (eq_of_inRange_one hit)
   · by_cases hij : i = j
     · subst hij
-      exact ((hTls i hi).2.2.2 q hq).2 hl
+      exact ((hTls i hi).2.2.2 q hq).2.2 hl
     · exact (hTls i hi).2.2.1 j hj hij q (.inl hq) (.inr hl)
   · rcases hst with h1 | h1 | h1
     · exact nreads (.inr (.inl h1))

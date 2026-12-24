@@ -47,10 +47,11 @@ def HG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 
 /-- The runtime and the scratches as the pool's `RtStep` has them from the entry, worker `0`'s
 holding some lines, the runtime owning only outer memory or what was not data memory at the
-entry, and no block newly live but the lines (`NewLiveIn`). -/
+entry, no block newly live but the lines (`NewLiveIn`), and the hole left alone (`HoleIn`). -/
 def RtNow [Kraken.Labels] (x : Ctx) (d : MachineData) : Prop :=
   ∃ σ l, RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d ∧
-    (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) []
+    (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ NewLiveIn x.σ0 σ x.T x.lines (Function.update x.lines 0 l) [] ∧
+    HoleIn x d.dmem
 
 /-- The tiles `[lo, t)` in the output. -/
 def Done [Kraken.Labels] (x : Ctx) (t : Nat) (d : DataMem) : Prop :=
@@ -179,15 +180,23 @@ theorem MemOk.word (hx : Ok x) {d : DataMem} (h : MemOk x d) {q : BitVec 64 × N
   have hi' : i < 8 := by simpa using hi
   exact h q hq _ (inRange_off hn (by omega)) (by rw [hw i hi]; rfl)
 
+/-- A write on the call's stack keeps the hole unmapped: the stack was data memory at the entry. -/
+theorem HoleIn.stack (hx : Ok x) {d d' : DataMem} (h : HoleIn x d) {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W) (hW : ∀ a, W a → scratchRet x.m0 x.n a) : HoleIn x d' :=
+  h.frame hs fun p hw hu ↦ by
+    have := hx.stackMapped (hW p hw)
+    rw [Option.isNone_iff_eq_none.mp (show (x.m0.dmem.get? p).isNone from hu)] at this
+    cases this
+
 /-- The runtime as at `c15`, under a change of memory on the call's stack. -/
 theorem RtKept.of_same (hx : Ok x) {d d' : DataMem} (h : RtKept x d) (hk : Kept d d')
     {W : BitVec 64 → Prop} (hs : SameOutside d d' W) (hW : ∀ a, W a → scratchRet x.m0 x.n a) :
     RtKept x d' := by
-  obtain ⟨σ, hrt, hl, ho⟩ := h
+  obtain ⟨σ, hrt, hl, ho, hh⟩ := h
   refine ⟨σ, ⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ ?_,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
-      fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩, hl, ho⟩
+      fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩, hl, ho, hh.stack hx hs hW⟩
   rcases ho p hp with h | h
   · exact hx.stackNotOwn (hW p hw) h
   · unfold Unm at h
@@ -199,9 +208,9 @@ theorem RtKept.of_same (hx : Ok x) {d d' : DataMem} (h : RtKept x d) (hk : Kept 
 theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     (hk : Kept x.m0.dmem d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside x.m0.dmem d.dmem R)
     (hR : ∀ a, R a → scratchRet x.m0 x.n a ∨ x.Out a ∨ Unm x.m0 a) : RtNow x d := by
-  obtain ⟨σ, hrt, hl, ho⟩ := hrk
+  obtain ⟨σ, hrt, hl, ho, hh⟩ := hrk
   refine ⟨σ, x.lines 0, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr,
-    by rw [Function.update_eq_self]; exact newLiveIn_of_live fun b hb ↦ by rw [← hl]; exact hb⟩
+    by rw [Function.update_eq_self]; exact newLiveIn_of_live fun b hb ↦ by rw [← hl]; exact hb, hh⟩
   rw [Function.update_eq_self]
   have hts := hx.tls
   have hcell : ∀ i < x.T, ∀ j < scratchCellBytes,

@@ -287,7 +287,7 @@ theorem cell_safe {i : Nat} (hi : i < x.T) {p : BitVec 64}
     rw [← e]
     exact (h.tls i hi).1.2.2.2.2.2.2.2.2.1 _ hi'
   · by_cases hij : i = j
-    · subst hij; exact ((h.tls i hi).2.2.2 p hp).2 hin
+    · subst hij; exact ((h.tls i hi).2.2.2 p hp).2.2 hin
     · exact (h.tls i hi).2.2.1 j hj hij p (.inl hp) (.inr hin)
 
 /-- **The kept bytes are `Safe`.** -/

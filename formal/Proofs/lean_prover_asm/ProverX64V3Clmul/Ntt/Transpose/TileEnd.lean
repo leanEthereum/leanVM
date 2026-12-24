@@ -105,8 +105,9 @@ theorem c30_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       exact hok.2
     obtain ⟨hD, -, hrt, hWc⟩ := release hx hA hm hwi fun i hi ↦ (hfl i hi).1
     obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
-    obtain ⟨σ, l, hst, -, hnl⟩ := hrt
-    refine ⟨h1, h2, by rw [← he]; exact hD, h4.mono fun a h ↦ ?_, ⟨σ, l, hst, hnl⟩, h3,
+    obtain ⟨σ, l, hst, -, hnl, hh⟩ := hrt
+    refine ⟨h1, h2, by rw [← he]; exact hD, h4.mono fun a h ↦ ?_, ⟨σ, l, hst, hnl⟩,
+      fun p hp hu ↦ hh p hp hu, h3,
       (hm.df.trans hdf).trans hx.1.symm⟩
     rcases h with h | h | h | h
     · obtain ⟨q, hq, rest⟩ := h

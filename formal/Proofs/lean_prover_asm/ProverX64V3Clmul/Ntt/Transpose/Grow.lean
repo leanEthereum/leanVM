@@ -125,7 +125,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     Eventually (step1 Host.exe)
       (fun st2 ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c379 (PG x 69 fun _ ↦ True) g' st2) ∨ AtStop st2) st1 := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, -, hdf⟩, hVG⟩ := hA.p
-  obtain ⟨σ, hrt0, hF0, hot0, hR⟩ := hIn
+  obtain ⟨σ, hrt0, hF0, hot0, hR, hh0⟩ := hIn
   let env := c98.envAt k g st.data
   have h0 := hx.tlsT
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
@@ -150,8 +150,8 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
   have hk := hm.kept_ro hA.wf
   have hW := hm.sameOutside_within hA.wf hwi
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans hk
-  obtain ⟨hIn1, hWf⟩ := c98_borrow hx hA (by decide) hm hwi w98_8_flag ⟨σ, hrt0, hF0, hot0, hR⟩
-  obtain ⟨σ1, hrt1, hF1, hot1, hR1⟩ := hIn1
+  obtain ⟨hIn1, hWf⟩ := c98_borrow hx hA (by decide) hm hwi w98_8_flag ⟨σ, hrt0, hF0, hot0, hR, hh0⟩
+  obtain ⟨σ1, hrt1, hF1, hot1, hR1, hh1⟩ := hIn1
   -- The registers at the call.
   have hrsp1 : rspOf st1.data = x.fb := (hm.regs .rsp _ w98_8_regs.1).trans (by
     show env.base 0 + BitVec.ofInt 64 0 = _
@@ -270,7 +270,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
     (lim := [(0, 0, 104), (8, 0, 8)]) (clim := [(8, 8, 24)]) (cp := [])
     (Rc := fun a ↦ σ1.own a ∨ scratch st1.data x.S a ∨ InRange (lineBlock l).1 (lineBlock l).2 a ∨
       (st1.data.dmem.get? a).isNone) hok ?_) fun st2 h ↦ h.imp (fun h ↦ ⟨_, h⟩) id
-  rintro st2 ⟨σ', h', hpost, hraw, hroom, -, hal', hbl', -, hlive, hmv, hno, -, -, hdf2⟩
+  rintro st2 ⟨σ', h', hpost, hraw, hroom, -, hal', hbl', -, hlive, hmv, hno, -, hhk, hdf2⟩
   rw [hrdi] at hpost hraw hno
   rw [hrsiN, hrdx] at hroom
   let g' := gC [(69, .load 8 24 8), (70, v70S)] [] [] env st2.data
@@ -303,8 +303,8 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
       BitVec.eq_of_toNat_eq (by rw [h70, h69n, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]),
       (h'.ptr, h'.cap.toNat), by
         rw [h69n]
-        exact RtIn.of_reserve hx hrt1 hF1 hot1 hR1 hk1 (fun p h ↦ (hx.calleeS hrsp1 h).2) hpost hraw
-          (by omega) (by omega) hal' hbl' hlive hmv hno, hcapN, trivial⟩⟩
+        exact RtIn.of_reserve hx hrt1 hF1 hot1 hR1 hk1 hh1 (fun p h ↦ (hx.calleeS hrsp1 h).2) hpost hraw
+          (by omega) (by omega) hal' hbl' hlive hmv hno hhk, hcapN, trivial⟩⟩
   · rcases h with h | h | (h | h) | h
     · exact .inr (.inl (.inl h))
     · exact .inr (.inl (.inr (.inl h)))

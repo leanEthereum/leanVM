@@ -210,7 +210,7 @@ stack below RSP, in worker `0`'s scratch, the runtime's memory and what was unma
 the scratches as the pool's `RtStep` has them, every worker's lines but worker `0`'s kept, and each
 block live after the call that was not live before it or was a scratch line before it a scratch line
 after it (`NewLiveIn` with no `extra`: the closure keeps no block it allocates but worker `0`'s lines);
-the callee-saved registers and the direction flag kept. -/
+the hole left alone (`HoleKept`); the callee-saved registers and the direction flag kept. -/
 def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (c : TCapture) (m m' : MachineData) : Prop :=
   let n := tlmStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
@@ -220,7 +220,7 @@ def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (t
       (m.dmem.get? p).isNone) ∧
     (∃ σ' l0, RtStep rt T tbs off σ lines σ' (Function.update lines 0 l0) m m' ∧
       NewLiveIn σ σ' T lines (Function.update lines 0 l0) []) ∧
-    Saved m m' ∧ m'.df = m.df
+    HoleKept m m' ∧ Saved m m' ∧ m'.df = m.df
 
 /-- The contracts the closure calls, each with `S` bytes of stack: `memcpy`, `memset`,
 `__tls_get_addr` on the thread's block `tb` and its PLT entry, `register`, and `pcs`'s

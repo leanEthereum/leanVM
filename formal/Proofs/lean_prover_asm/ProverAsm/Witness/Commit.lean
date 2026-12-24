@@ -1644,6 +1644,25 @@ theorem fragmentFrame_prove :
 
 def sC : MachineData := { regs := { rsp := UInt64.ofBitVec rspC }, dmem := dm }
 
+/-- `CommitPre`'s regions `rs` at `sC`: the message, the result's fields, the tables, the vtables, the round
+constants, the `call_mut` slot, `IN_TASK`'s byte and the `tls_index`es. -/
+def rsC : List (BitVec 64 × Nat) :=
+  (locC.msg sC, 8 * (zs 2).length) :: locC.results sC ++ tableRegions commitTables ++
+    vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize), claimOnceSlot] ++ [(scr.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf scratchTlsIndexLabel]
+
+/-! Each of `CommitPre`'s checks on the long region list `rsC` is its own declaration, so that each
+declaration's elaboration stays within the default heartbeats. -/
+
+theorem regionsC : Regions σ sC 0 rsC :=
+  regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+theorem scratchPreC : ScratchPre 1 scr (rsC ++ locC.frame sC) := scratchPre _ (by decide +kernel)
+
+theorem panicFreeC : PanicFree 0 (rsC ++ locC.frame sC ++ scr.regions 1) sC :=
+  panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide +kernel))
+
 /-- **`commit_keeping`'s preconditions hold**: one lane of two words, `log_n = 7`, the rate `1/2`. -/
 theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC := by
   have ht : TablesAt sC 0 commitTables :=
@@ -1663,11 +1682,11 @@ theorem commit_pre : CommitPre rt 0 σ 1 0x4000 0x5000 0x6000 scr locC (zs 2) sC
     inlineDispatchPre sC rfl _ mapped_vt_transform (by decide)
       (stackOk0 sC 49 (by decide) rfl rfl (by decide) (by decide)) (by unfold OffStack NoWrap Apart; decide),
     scratchTls_m, scratchDtpoff_scr, cxaLinked, stackOffLive_of (by decide), holeUnmapped_dm⟩
-  · exact regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · exact regionsC
   swap
-  · exact scratchPre _ (by decide +kernel)
+  · exact scratchPreC
   swap
-  · exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide) (regionsApart_of _ _ (by decide +kernel))
+  · exact panicFreeC
   intro r hr
   simp only [CommitLoc.results, locC, List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl | rfl

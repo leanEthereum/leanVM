@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.Hole
 public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
@@ -46,9 +47,9 @@ def RegisterPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : Mac
     (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
 
 /-- The postcondition: `__cxa_thread_atexit_impl`'s (`CxaThreadAtexitSpec`) with the frame's 56 bytes in
-the scratch stack: the live blocks unchanged. -/
+the scratch stack: the live blocks unchanged, the hole left alone (`HoleKept`). -/
 def RegisterPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
-  (∃ σ', RtPost rt (S + 56) σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∧ m'.df = false
+  (∃ σ', RtPost rt (S + 56) σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ HoleKept m m') ∧ m'.df = false
 
 /-- **`register`'s contract** (`register_spec` proves it), for every state of the runtime. -/
 def RegisterSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
@@ -245,10 +246,12 @@ theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
     unfold InRange at h
     bv_omega
   refine (Spec.apply (hcxa σ) hpc2 ⟨hpre, hdf2.trans (hdf1.trans hdf)⟩).mono
-    fun st3 ⟨h1, h2, ⟨σ', hpost, hlive, _⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive⟩, hdf3⟩
+    fun st3 ⟨h1, h2, ⟨σ', hpost, hlive, hhk⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive, ?_⟩, hdf3⟩
   · rw [h1, hret]
   · rw [h2, hrsp2]
   · exact RtPost.of_frame hpost hsv (by omega) hrsp2 hso
+  · -- The pushes wrote the stack, which is data memory.
+    exact (HoleKept.of_sameOutside hso fun q hq ↦ hst56.isSome_of_scratch le_rfl hq).trans hhk
 
 end
 

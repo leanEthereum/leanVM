@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.Prologue
 public import Elf.X64.Sym.Cfg.Rt
+public import ProverAsm.Runtime.Hole
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -21,10 +22,29 @@ open ProverX64V3Clmul.Ntt.TransposeLaneMajorClosure0Closure0
 
 @[expose] public section
 
+/-- **The hole left alone since the entry**: no byte of the hole unmapped at the entry is data memory
+in `d` (`HoleKept` from the entry). -/
+def HoleIn (x : Ctx) (d : DataMem) : Prop := ∀ p, InHole p → Unm x.m0 p → (d.get? p).isNone
+
+/-- A write to bytes that are data memory, or were at the entry, keeps the hole unmapped. -/
+theorem HoleIn.frame {x : Ctx} {d d' : DataMem} (h : HoleIn x d) {W : BitVec 64 → Prop}
+    (hs : SameOutside d d' W) (hW : ∀ p, W p → Unm x.m0 p → (d.get? p).isSome) : HoleIn x d' :=
+  fun p hp hu ↦ by
+    by_cases hw : W p
+    · have := hW p hw hu
+      rw [Option.isNone_iff_eq_none.mp (h p hp hu)] at this
+      cases this
+    · rw [hs p hw]
+      exact h p hp hu
+
+/-- A call that leaves the hole alone keeps it unmapped. -/
+theorem HoleIn.of_kept {x : Ctx} {d d' : MachineData} (h : HoleIn x d.dmem) (hk : HoleKept d d') :
+    HoleIn x d'.dmem := fun p hp hu ↦ hk p hp (h p hp hu)
+
 /-- The runtime at some state `σ` in memory `d`, with the entry's live blocks, owning only what it
-owned at the entry or what was not data memory then. -/
+owned at the entry or what was not data memory then; the hole left alone since the entry. -/
 def RtKept [Kraken.Labels] (x : Ctx) (d : DataMem) : Prop :=
-  ∃ σ, RtAt x.rt σ d ∧ σ.live = x.σ0.live ∧ ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p
+  ∃ σ, RtAt x.rt σ d ∧ σ.live = x.σ0.live ∧ (∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) ∧ HoleIn x d
 
 /-- At `c15`: RAX's ghost the dispatcher's block, ghost `20` the closure's address, the runtime with
 the entry's live blocks (`RtKept`), the direction flag clear. -/
@@ -106,7 +126,7 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
     ⟨hpre, by rw [hrdi]; exact fun i hi ↦ hk _ (htlsAt.1 i hi), by rw [hrdi]; exact htlsAt.2.1,
       hm.df.trans hx.1⟩ rfl (Rc := fun a ↦ x.σ0.own a ∨ scratch st1.data x.S a ∨
         (fun _ ↦ False) a ∨ (st1.data.dmem.get? a).isNone) wEntry_1
-    fun st2 ⟨⟨σ', hpost, hlive, hrax, _⟩, hdf2⟩ ↦ ?_
+    fun st2 ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩ ↦ ?_
   have hscr : ∀ a, scratch st1.data x.S a → InRange x.lo (x.n - 176) a := fun a h ↦ by
     unfold scratch at h
     unfold InRange at h ⊢
@@ -152,7 +172,8 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
       h | h
     · exact .inl h
     · exact h.elim
-  · refine ⟨?_, ?_, ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hlive, fun p hp ↦ ?_⟩, hdf2⟩
+  · refine ⟨?_, ?_, ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hlive, fun p hp ↦ ?_,
+      HoleIn.of_kept (d := st1.data) (fun p _ hu ↦ ?_) hhk⟩, hdf2⟩
     · show gC _ [(.rax, 42)] [] env st2.data 42 = _
       simp only [gC, List.find?, beq_self_eq_true]
       rw [show st2.data.regs.get64 .rax = reg st2.data .rax from rfl, hrax, hrdi, hoff, htb]
@@ -172,6 +193,12 @@ theorem to_c15 (hx : Ok x) {tb : BitVec 64} (htls : TlsGetAddrSpec x.rt x.S tb)
           rw [Option.isNone_iff_eq_none.mp h] at this
           cases this
       · exact h.elim
+    · -- The entry's walk wrote only its frame, data memory at the entry.
+      rw [hW p fun h ↦ by
+        have := hx.stack.2.2.isSome_of_inRange (hf p h).1
+        rw [Option.isNone_iff_eq_none.mp (show (x.m0.dmem.get? p).isNone from hu)] at this
+        cases this]
+      exact hu
 
 end
 

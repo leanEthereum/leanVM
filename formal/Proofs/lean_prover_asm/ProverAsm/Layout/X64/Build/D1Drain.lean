@@ -111,7 +111,7 @@ theorem kept_offLines (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc 
     exact (h.frame.sharedApart.2.2.2 q hq).2.2.2 ⟨r, List.mem_append_left _ hr, hin⟩
   · by_cases hij : j = i
     · subst hij
-      exact ((hts j hj).2.2.2 q hq).2 hl
+      exact ((hts j hj).2.2.2 q hq).2.2 hl
     · exact (hts j hj).2.2.1 i hi hij q (.inl hq) (.inr hl)
   · exact h.scratchPre q hreg ⟨_, List.mem_append_right _ (List.mem_append_left _ (List.mem_append_right _
       List.mem_cons_self)), hq⟩

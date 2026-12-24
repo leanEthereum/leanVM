@@ -142,7 +142,7 @@ nonempty and holding the length): worker `0`'s lines are the new block's. -/
 theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len f S : Nat}
     {σ σ' : RtState} (hrt : RtAt x.rt σ d.dmem) (hF : ScratchF d.dmem x.cell l f len)
     (hot : ∀ i < x.T, 0 < i → ScratchAt d.dmem (scratchCell (x.tbs i) x.off) (x.lines i))
-    (hR : RtFacts x σ l) (hk0 : Kept x.m0.dmem d.dmem)
+    (hR : RtFacts x σ l) (hk0 : Kept x.m0.dmem d.dmem) (hh : HoleIn x d.dmem)
     (hscr : ∀ p, scratch d S p → scratchRet x.m0 x.n p) {h' : VecHdr}
     (hpost : RtPost x.rt S σ σ'
       (fun p ↦ InRange (x.cell + 8#64) 16 p ∨ InRegions ((hdrOf l).block 64) p) d d')
@@ -150,7 +150,7 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
     (hal : h'.ptr.toNat % 64 = 0) (hbl : BlocksLive σ' d'.dmem (h'.block 64))
     (hlive : σ'.live = h'.block 64 ++ ((hdrOf l).block 64).foldl List.erase σ.live)
     (hmv : Moved S σ σ' d d' ((hdrOf l).block 64) (h'.block 64))
-    (hno : NotOwned σ' [(x.cell + 8#64, 16)]) :
+    (hno : NotOwned σ' [(x.cell + 8#64, 16)]) (hhk : HoleKept d d') :
     RtIn x d' (h'.ptr, h'.cap.toNat) len f := by
   have h0 := hx.tlsT
   have hk : Kept d.dmem d'.dmem := hpost.1.2
@@ -284,7 +284,7 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
     · exact hn hb
     · simp only [List.foldl_cons, List.foldl_nil] at hb
       exact ((List.Nodup.mem_erase_iff hnd).mp hb).1 rfl
-  refine ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, ?_, fun i hi hi0 ↦ ?_, ?_⟩
+  refine ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, ?_, fun i hi hi0 ↦ ?_, ?_, hh.of_kept hhk⟩
   · refine ScratchF.regrow hF hk hpost.2.2.2.1 (fun i hi hi' hRp ↦ ?_) hraw.1
       (by rw [show x.cell + 16#64 = x.cell + 8#64 + 8#64 by rw [BitVec.add_assoc]; rfl]; exact hraw.2)
       hlen hal hnw' hmap'
