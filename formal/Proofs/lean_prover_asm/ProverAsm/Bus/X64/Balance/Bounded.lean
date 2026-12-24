@@ -1,17 +1,23 @@
 module
 
 public import ProverAsm.Contract.Bus.Balance
+import ProverAsm.Model.Layout.LayoutOf
 
 /-!
 # `leaf::prove_balance`: the sides' sizes fit `stack_offsets`
 
 On a layout within the protocol's bounds (`LayoutBounded`) each side's blocks have log-sizes at most `30` and
 their sizes sum below `2^64` (`kappas_bounded`), as `leaf::layout`'s contract asks.
+
+`LayoutBounded`'s owners' and coordinates' clause holds of every layout the verifier builds (`buildLayout_shape`):
+a bus block's owner and tuple come from the fixed table schema, not from the row counts (`busBlocks_shape`), and each
+table's opcode is a table and each flush tuple at most `2^busBits` long (`tables_shape`, checked by the kernel).
 -/
 
 namespace ProverAsm.Bus.X64.Balance
 
 open LeanVM.Parameters ProverAsm.Model.Bus.Balance ProverAsm.Contract.Bus.Balance
+open LeanVM.Protocol.Verifier (busBits)
 
 @[expose] public section
 
@@ -70,6 +76,37 @@ theorem kappas_bounded {L : LeanVM.Protocol.Verifier.Layout} (h : LayoutBounded 
     rintro b (rfl | rfl | rfl) <;> simp only <;> omega
   · exact fits_of _ (table_kappa fun b hb' ↦ hr' b (by simp [hb']))
       (by show (L.count.map tableBlock).length ≤ 67; rw [List.length_map]; omega)
+
+
+/-- **The table schema**: each table's opcode is a table, each flush tuple at most `2^busBits` long. -/
+theorem tables_shape : ∀ t ∈ LeanVM.Protocol.Verifier.tables, t.opcode < tableSpans.length ∧
+    ∀ c ∈ t.flushes.push ++ t.flushes.pull, c.length ≤ 2 ^ busBits := by
+  decide +kernel
+
+/-- **A bus block's owner and tuple** come from the schema, for any heights and row counts. -/
+theorem busBlocks_shape (heights rows : List Nat) :
+    ∀ b ∈ (LeanVM.Protocol.Verifier.busBlocks heights rows).1 ++
+      (LeanVM.Protocol.Verifier.busBlocks heights rows).2.1 ++ (LeanVM.Protocol.Verifier.busBlocks heights rows).2.2,
+      b.owner < tableSpans.length ∧ b.coordinates.length ≤ 2 ^ busBits := by
+  intro b hb
+  simp only [LeanVM.Protocol.Verifier.busBlocks, List.mem_append, List.mem_flatMap, List.mem_map] at hb
+  rcases hb with (⟨⟨t, h, n⟩, ht, c, hc, rfl⟩ | ⟨⟨t, h, n⟩, ht, c, hc, rfl⟩) | ⟨⟨t, h, n⟩, ht, l, _, rfl⟩
+  · have hs := tables_shape t (List.of_mem_zip ht).1
+    exact ⟨hs.1, hs.2 c (List.mem_append_left _ hc)⟩
+  · have hs := tables_shape t (List.of_mem_zip ht).1
+    exact ⟨hs.1, hs.2 c (List.mem_append_right _ hc)⟩
+  · exact ⟨(tables_shape t (List.of_mem_zip ht).1).1, by simp [busBits]⟩
+
+/-- **`LayoutBounded`'s owners' and coordinates' clause holds of every layout the verifier builds.** -/
+theorem buildLayout_shape {bytecode : List K} {logMemory : Nat} {tableRows : List Nat}
+    {L : LeanVM.Protocol.Verifier.Layout}
+    (h : LeanVM.Protocol.Verifier.buildLayout bytecode logMemory tableRows = some L) :
+    (∀ b ∈ L.push ++ L.pull ++ L.count, b.owner < tableSpans.length) ∧
+      ∀ b ∈ L.push ++ L.pull ++ L.count, b.coordinates.length ≤ 2 ^ busBits := by
+  obtain ⟨-, -, -, hB, -⟩ := ProverAsm.Model.Layout.buildLayout_some h
+  have hs := busBlocks_shape L.tableLogHeights tableRows
+  rw [hB] at hs
+  exact ⟨fun b hb => (hs b hb).1, fun b hb => (hs b hb).2⟩
 
 end
 
