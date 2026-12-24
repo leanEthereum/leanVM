@@ -160,7 +160,7 @@ theorem Ok.stackOff (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.S p) :
 theorem Ok.stackKeep (hx : Ok x) {d d' : MachineData} (hs : SameOutside d.dmem d'.dmem (scratchRet x.m0 x.S))
     (hk : Kept d.dmem d'.dmem) (hrt : Rt x d) :
     Rt x d' ∧ ∀ q, x.y.Out q → d'.dmem.get? q = d.dmem.get? q :=
-  ⟨ProverAsm.Witness.X64.Tramp.RtNow.frame hrt hk hs fun _ h ↦ hx.stackOff h,
+  ⟨ProverAsm.Witness.X64.Tramp.RtNowH.frame hrt hk hs fun _ h ↦ hx.stackOff h,
     fun q hq ↦ hs q fun h ↦ hx.apart q h (.inr hq)⟩
 
 /-- **The frame's dirty range carries over** an edge or a call whose source's dirty ranges, the

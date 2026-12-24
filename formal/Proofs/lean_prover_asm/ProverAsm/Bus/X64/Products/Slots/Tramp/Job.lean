@@ -173,7 +173,7 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
   · exact hkeptT
   · -- The hole: the entry and `__tls_get_addr` leave it alone (`entry_run`); then the claim writes
     -- only its stack, its slot and its tasks' outputs, data memory.
-    have hH2 : HoleKept m st2.data := fun p hp hn ↦ by rw [hmem2]; exact hH1 p hp hn
+    have hH2 : HoleKept m st2.data := fun p hp hn ↦ by rw [← hdT, hmem2]; exact hH1 p hp hn
     refine hH2.trans (HoleKept.of_sameOutside (m := st2.data)
       (R := fun p ↦ Low m S p ∨ y.SlotB c.worker p ∨ ∃ j, c.start ≤ j ∧ j < c.stop ∧ InRegions (outs j) p)
       (fun p hp ↦ ?_) fun p h ↦ hT.kept p ?_)
