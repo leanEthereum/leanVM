@@ -46,7 +46,7 @@ def rlArgsD (d : DataMem) (a : BitVec 64) (t : Nat) : RunLayersArgs :=
 /-- **After the deferred `run_layers`** (`c180`): the line (ghost `52`) holds the task's rows. -/
 def P180 [Kraken.Labels] (t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   fun g d ↦ x.PD t g ∧ ∃ G σ l len, x.RunF (x.E t) G σ l (2 ^ 64 - 1) len d ∧
-    KsAt d.dmem l.1 (x.rows (x.E t) t) ∧ g 52 = l.1
+    KsAt d.dmem l.1 (x.rows (x.E t) t) ∧ x.chunk ≤ 8 * len ∧ g 52 = l.1
 
 end DCtx
 
@@ -484,7 +484,7 @@ theorem c157_c180 (hp : Placed code k) (hx : x.Ok) (hrl : RunLayersSpecD x.Sr)
   refine ⟨⟨hso'.mono fun a h ↦ .inr (.inl h), fun a h ↦ .inl (rcOut a h), fun r b n hr i hi hrc ↦ ?_, hsv.2, hsv.1⟩,
     fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by decide),
     aliasesD_ok (c := c180) (by decide) rfl hpd2 (hx.runF_E hrunW),
-    fun q hq ↦ by simp [c180, base] at hq, fun a h ↦ ?_, ⟨hpd2, _, σ, l, len, hrunW, hks, hl16⟩⟩
+    fun q hq ↦ by simp [c180, base] at hq, fun a h ↦ ?_, ⟨hpd2, _, σ, l, len, hrunW, hks, hcl, hl16⟩⟩
   · have hlt : r < 17 := lt_of_regions (c := c157) hr
     have hr' : x.rsJ[r]? = some (b, n) := (regions_rsH (c := c157) (by decide) hgh hlt).symm.trans hr
     exact rcOut _ hrc (cls_own ((hx.rsJ_cls hr').2.2 i hi))

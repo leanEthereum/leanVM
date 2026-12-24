@@ -118,24 +118,30 @@ theorem cell_vals [Kraken.Labels] {c : Cut2} (hc : c.rs.take 17 = rsH) {g : Nat 
     show BitVec.ofNat 64 (wordOf d.dmem (x.cell0 + 32#64) 1) = _
     rw [show wordOf d.dmem (x.cell0 + 32#64) 1 = s from hs1.2]
 
+/-- **An alias of `aliasesD`** (the frame's captures, `PD`'s) at a cut from the head on. -/
+theorem aliasD_ok {c : Cut2} (hc : c.rs.take 17 = rsH) {t : Nat} {g : Nat → BitVec 64}
+    {d : MachineData} (hpd : x.PD t g) {q : Sym × Nat × Int} (hq : q ∈ aliasesD) :
+    q.1.eval (c.envAt k g d) = (c.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
+  have hb' : ∀ r (hr : r < 17), (c.envAt k g d).base r = (x.rsJ[r]'(by simp [rsJ]; omega)).1 :=
+    fun r hr ↦ base_rsJ hc hpd.1 hr
+  obtain ⟨-, -, -, -, -, -, -, -, h62, h63, h64, -, h66, h67, h68⟩ := hpd
+  simp only [aliasesD, List.mem_cons, List.not_mem_nil, or_false] at hq
+  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
+  · show g 62 = _; rw [h62, hb' 14 (by decide)]; exact (BitVec.add_zero _).symm
+  · show g 63 = _; rw [h63, hb' 16 (by decide)]; exact (BitVec.add_zero _).symm
+  · show g 64 = _; rw [h64, hb' 11 (by decide)]; exact (BitVec.add_zero _).symm
+  · show g 66 = _; rw [h66, hb' 13 (by decide)]; exact (BitVec.add_zero _).symm
+  · show g 67 = _; rw [h67, hb' 12 (by decide)]; exact (BitVec.add_zero _).symm
+  · show g 68 = _; rw [h68, hb' 15 (by decide)]; exact (BitVec.add_zero _).symm
+
 /-- **The aliases of a deferred task's cut**: `aliasesD`'s (the frame's captures, `PD`'s) and the head's. -/
 theorem aliasesD_ok {c : Cut2} (hc : c.rs.take 17 = rsH) (hca : c.aliases = aliasesD ++ aliasesH) {t : Nat}
     {g : Nat → BitVec 64} {d : MachineData} (hpd : x.PD t g) (hE : x.toDArgs.E d.dmem) :
     ∀ q ∈ c.aliases, q.1.eval (c.envAt k g d) = (c.envAt k g d).base q.2.1 + BitVec.ofInt 64 q.2.2 := by
   intro q hq
-  have hb' : ∀ r (hr : r < 17), (c.envAt k g d).base r = (x.rsJ[r]'(by simp [rsJ]; omega)).1 :=
-    fun r hr ↦ base_rsJ hc hpd.1 hr
   rw [hca] at hq
   rcases List.mem_append.mp hq with hq | hq
-  · obtain ⟨-, -, -, -, -, -, -, -, h62, h63, h64, -, h66, h67, h68⟩ := hpd
-    simp only [aliasesD, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
-    · show g 62 = _; rw [h62, hb' 14 (by decide)]; exact (BitVec.add_zero _).symm
-    · show g 63 = _; rw [h63, hb' 16 (by decide)]; exact (BitVec.add_zero _).symm
-    · show g 64 = _; rw [h64, hb' 11 (by decide)]; exact (BitVec.add_zero _).symm
-    · show g 66 = _; rw [h66, hb' 13 (by decide)]; exact (BitVec.add_zero _).symm
-    · show g 67 = _; rw [h67, hb' 12 (by decide)]; exact (BitVec.add_zero _).symm
-    · show g 68 = _; rw [h68, hb' 15 (by decide)]; exact (BitVec.add_zero _).symm
+  · exact aliasD_ok hc hpd hq
   · exact aliasesH_ok hc hpd.1 hE q hq
 
 /-- **The task's view to a deferred task** (`defer = true`): the scratch's first use (state byte `1`) or the borrow
