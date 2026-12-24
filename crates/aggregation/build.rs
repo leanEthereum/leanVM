@@ -12,11 +12,15 @@
 
 mod guest_sources;
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The script that compiles the guest.
 const GUEST_ARTIFACT: &str = "formal/Proofs/lean_vm/scripts/guest-artifact";
+
+/// What that script downloads the first time, Mathlib's build.
+const LEAN_DEPENDENCIES: &str = "formal/Proofs/lean_vm/.lake/packages/mathlib/.lake/build";
 
 /// Where CI publishes each compiled guest, as `lean_ethereum-<digest>.compiled`.
 const PUBLISHED: &str = "https://github.com/leanEthereum/leanVM/releases/download/guest-artifacts";
@@ -86,7 +90,7 @@ fn tree_artifact(root: &Path, digest: &Path) -> PathBuf {
             Ok(()) => return path,
             Err(e) => e,
         },
-        _ => "guests/lean_ethereum.digest does not pin this tree's Lean sources".into(),
+        _ => "its Lean sources changed (guests/lean_ethereum.digest pins others)".into(),
     };
     let Some(bin) = lean_bin().filter(|_| has_lean_tree) else {
         panic!(
@@ -95,11 +99,29 @@ fn tree_artifact(root: &Path, digest: &Path) -> PathBuf {
              absolute path of a guests/lean_ethereum.compiled written from this tree instead"
         )
     };
+    let first = !root.join(LEAN_DEPENDENCIES).exists();
+    tell(&format!(
+        "leanVM: compiling the guest with Lean: {failure}.\n{}",
+        if first {
+            "The first time takes a few minutes and downloads over 1 GB."
+        } else {
+            "This can take a minute."
+        }
+    ));
     write_artifact(root, bin);
     if read_pins() != pins {
         println!("cargo:warning=the compiled guest or its Lean sources changed: commit guests/lean_ethereum.digest");
     }
     path
+}
+
+/// Shows `message` in the user's terminal, if there is one: cargo shows a build script's output, warnings included, only
+/// once the script ends.
+fn tell(message: &str) {
+    if let Ok(mut terminal) = std::fs::OpenOptions::new().write(true).open("/dev/tty") {
+        // From the start of cargo's progress line, erased.
+        let _ = write!(terminal, "\r\x1b[K{message}\n");
+    }
 }
 
 /// `lake`'s directory: on the `PATH`, else elan's default. None without python3, and on Windows: neither can run
