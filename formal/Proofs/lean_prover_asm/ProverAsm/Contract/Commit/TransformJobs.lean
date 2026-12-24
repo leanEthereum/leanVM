@@ -281,6 +281,23 @@ def SinkInv [Kraken.Labels] (s : Sink) (j : SinkJob) (H : DataMem → List (BitV
     (rs : List (BitVec 64 × Nat)) (d : DataMem) : Prop :=
   VtableSlotAt d s.vtable vtableCall s.entry ∧ j.Inv d ∧ ∀ b ∈ H d, ∀ i < b.2, ¬ InRegions rs (b.1 + BitVec.ofNat 64 i)
 
+/-! ## A claim that uses its worker's scratch -/
+
+/-- A byte of worker `0`'s `SCRATCH` cell, at the dispatcher's block of thread-local storage `tb` (`@DTPOFF`
+`off`). -/
+abbrev ScratchCellByte (tb : BitVec 64) (off : Nat) (p : BitVec 64) : Prop :=
+  InRange (scratchCell tb off) scratchCellBytes p
+
+/-- Equal but on worker `0`'s `SCRATCH` cell. A claim that runs `with_scratch` writes the cell (the state byte
+on the thread's first use, the borrow flag, and the lines' `Vec` when it regrows them), and the pool's frame
+(`RtFrame`) does not cover the cell, which is none of the runtime's and none of the lines (`TlsScratch`). -/
+def CellSame (tb : BitVec 64) (off : Nat) (d e : DataMem) : Prop := SameOutside d e (ScratchCellByte tb off)
+
+/-- `CellSame`, then `base`: the `Same` of a job whose claims run `with_scratch` and whose effect is stated
+up to `base`. -/
+def SameAfterCell (tb : BitVec 64) (off : Nat) (base : DataMem → DataMem → Prop) (d e : DataMem) : Prop :=
+  ∃ d', CellSame tb off d d' ∧ base d' e
+
 /-! ## `DeepPass::in_place` -/
 
 /-- **`DeepPass::in_place`'s captures** at `cl`, ten words (`transform`'s directives 929 to 963), the
@@ -345,14 +362,22 @@ context of a claim that calls it, `SinkCallCtx`, with the job `j`, its bytes `J`
 surviving the window's write, `SinkJob.SameWrite`) or none, the job (the environment `env`, the vtable
 `deepInPlaceVtableLabel`, `held / 2^lt` tasks) meets the pool's `JobSpec`, the blocks its claims hand out
 and keep in the heap (`JobSpecInLive` at `LiveInHeap`): memory holds the environment, the captures (their targets `a0` to `a9`
-named, as `HandOverSpec` names `pf` and `pl`), the table, `twiddle`'s tables, the window mapped and, with a
-sink, the sink's (`SinkInv`); its claims read and write the window's words, the environment, the captures and
-the bytes the closure reads through them (`rs`: `a1`'s words `8` and `72` and its byte `80`, the other
-targets' words), besides the sink's bytes `J`; a claim is ready when each of its tasks' blocks is
-(`deepReady`); its effect is its tasks' in order (`deepTaskEff`), up to the sink's `Same`, with the sink's
-heap. The regions do not wrap around, the window is apart from the others and from `run_layers`' tables, and
-the heap reads only `J` and its blocks (`HeapReads`, with or without a sink). The sink runs `160` bytes below
-the claim's stack pointer, its `Ss` bytes inside the claim's `S`. (pinned assembly: the closure
+named, as `HandOverSpec` names `pf` and `pl`), the table, `twiddle`'s tables, `SCRATCH`'s `tls_index`
+(`TlsIndexAt`), the window mapped and, with a sink, the sink's (`SinkInv`); its claims read and write the
+window's words, the environment, the captures, the bytes the closure reads through them (`rs`: `a1`'s words `8`
+and `72` and its byte `80`, the other targets' words) and the `tls_index`, besides the sink's bytes `J`; a claim
+is ready when each of its tasks' blocks is (`deepReady`); its effect is its tasks' in order (`deepTaskEff`), up
+to worker `0`'s `SCRATCH` cell and then the sink's `Same` (`SameAfterCell`), with the sink's heap. The regions
+do not wrap around, the window is apart from the others and from `run_layers`' tables, and the heap reads only
+`J` and its blocks (`HeapReads`, with or without a sink). The sink runs `160` bytes below the claim's stack
+pointer, its `Ss` bytes inside the claim's `S`.
+
+Each claim with a task calls `__tls_get_addr` on `SCRATCH`'s `tls_index`, whose offset is `0` (`TlsIndexAt`)
+and whose `@DTPOFF` is `off` (`ScratchDtpoff`). A deferred pass (`defer`) runs its layers in the worker's scratch
+(`with_scratch`): the first use registers the thread's destructor (`CxaThreadAtexitLinked`), and a short scratch
+is regrown. So the cell changes, and the effect is stated up to it. `run_layers` asks for `0 < num_ntts` (with
+`num_ntts = 0` the closure's `div` by the chunk panics) and for its first layer `deep_start ≤ log_d`.
+(pinned assembly: the closure
 `…for_each_chunks_mut…DeepPass8in_place0E0E0E0B2C_`, `transform`'s directives 903 to 1155, the closure's
 lines 250735 to 251078.)
 
@@ -369,9 +394,11 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
       [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), (a0, 8), (a1 + 8#64, 8), (a1 + 72#64, 8), (a1 + 80#64, 1),
         (a2, 8), (a4, 8), (a5, 8), (a6, 8), (a7, 8), (a8, 8), (a9, 8)] ++
         nttRegions ntt ev tb p.logD ++ tableRegions transformTables ++
+        tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
         (sink.map fun s ↦ (s.1.vtable + BitVec.ofNat 64 vtableCall, 8)).toList
+    0 < p.numNtts → p.deepStart ≤ p.logD →
     p.logD - p.deepStart ≤ lt → lt ≤ p.logD → p.logD ≤ 63 → 2 ^ lt ∣ firstRow → 2 ^ lt ∣ held →
-    firstRow + held ≤ 2 ^ p.logD → Ss + 160 ≤ S →
+    firstRow + held ≤ 2 ^ p.logD → Ss + 160 ≤ S → ScratchDtpoff off → CxaThreadAtexitLinked →
     (∀ r ∈ rs ++ [win], NoWrap r.1 r.2) → (∀ q, InRegions rs q → ¬ InRange win.1 win.2 q) →
     ApartTables w (8 * (held * p.numNtts)) runLayersTables → HeapReads J H →
     (∀ s ∈ sink, SinkCallCtx rt Ss s.1 s.2 J H (rs ++ [win]) (InRange win.1 win.2) ∧ s.2.SameWrite J H) →
@@ -380,11 +407,13 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
       (fun d ↦ ChunksEnvAt d env e clp cl view w (p.numNtts * 2 ^ lt) (held * p.numNtts) ∧
         DeepCapsAt d cl ntt a0 a1 a2 a4 a5 a6 a7 a8 a9 p lt firstRow (sink.map (·.1)) defer ∧
         NttAt d ntt ev tb p.logD ∧ (∀ t ∈ transformTables, BytesAt d (addrOf t.1) t.2) ∧
+        TlsIndexAt d (addrOf scratchTlsIndexLabel) ∧
         Mapped d w (8 * (held * p.numNtts)) ∧ ∀ s ∈ sink, SinkInv s.1 s.2 H (rs ++ [win]) d)
       (fun q ↦ InRegions (rs ++ [win]) q ∨ (sink.isSome ∧ J q))
       (deepReady p lt firstRow w (sink.map (·.2)))
       (loopEff (deepTaskEff p lt firstRow held w (sink.map (·.2)) defer))
-      (match sink with | some s => s.2.Same | none => Eq) H (fun q ↦ ∀ s ∈ sink, s.2.Fresh q)
+      (SameAfterCell (tbs 0) off (match sink with | some s => s.2.Same | none => Eq)) H
+      (fun q ↦ ∀ s ∈ sink, s.2.Fresh q)
       (LiveInHeap T H)
 
 /-! ## `hand_over` -/

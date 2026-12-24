@@ -19,6 +19,7 @@ namespace ProverX64V3Clmul.Ntt.Transform
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverX64V3Clmul.Ntt.Transpose ProverAsm.Model.Ntt
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.DispKit
+open ProverAsm.Contract.Commit.TransformJobs (ScratchCellByte CellSame)
 
 /-- `omega` with `2^64` an atom: `omega` on the literal reaches the maximum recursion depth here. -/
 local macro "omega64" : tactic => `(tactic| (generalize (2 : Nat) ^ 64 = M at *; omega))
@@ -69,7 +70,7 @@ abbrev tpBf : BitVec 64 → Prop := tlmBf c.tpc (c.sc.tbs 0) c.sc.off
 /-- **What the transpose's dispatch did**: its claims' bytes, no heap, no block new and kept but the lines. -/
 abbrev tpVal : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData →
     MachineData → Prop :=
-  JobVal c.T c.tpc.tiles (tlmEff c.tpc) (tlmSame (c.sc.tbs 0) c.sc.off) c.tpBf (fun _ ↦ False) c.sc.tbs c.sc.off
+  JobVal c.T c.tpc.tiles (tlmEff c.tpc) (CellSame (c.sc.tbs 0) c.sc.off) c.tpBf (fun _ ↦ False) c.sc.tbs c.sc.off
     (fun _ ↦ []) True
 
 /-- **The caller's facts at the transpose's head**: `transform`'s precondition, a plan that does not read the

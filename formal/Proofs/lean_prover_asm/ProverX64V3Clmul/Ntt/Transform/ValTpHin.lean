@@ -28,6 +28,7 @@ namespace ProverX64V3Clmul.Ntt.Transform
 open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverX64V3Clmul.Ntt.Transpose ProverAsm.Model.Ntt
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.DispKit
+open ProverAsm.Contract.Commit.TransformJobs (ScratchCellByte CellSame)
 
 /-- `omega` with `2^64` an atom. -/
 local macro "omega64" : tactic => `(tactic| (generalize (2 : Nat) ^ 64 = M at *; omega))
@@ -492,7 +493,7 @@ theorem Call.ArgSafe.offRt {q : BitVec 64} (hs : c.ArgSafe q) (hg : GotApart q 1
     fun h1 ↦ hs.not_rtMem hd (.inr (.inr ⟨i, hi, h1⟩))⟩
 
 /-- **The transpose's closure's address facts** at its head, for any stream byte. -/
-theorem Pre.tlmOk (h : Pre c) (hGot : ∀ p, tlmCell (c.sc.tbs 0) c.sc.off p → GotApart p 1) (s : BitVec 64) :
+theorem Pre.tlmOk (h : Pre c) (hGot : ∀ p, ScratchCellByte (c.sc.tbs 0) c.sc.off p → GotApart p 1) (s : BitVec 64) :
     TlmOk (c.sc.tbs 0) c.sc.off c.tpJob.data (c.tpCapS s) := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, hwin, -, -, -, -, -, -, -, -, -, -, -, -, hks, -, -, -, -,
     -, -, -, -, -, hR, hSP, -, -, hIDP, hTI, -, hCxa, hSA, -⟩ := h.pre
@@ -623,7 +624,7 @@ stacks within `transform`'s below its frame, and worker `0`'s `SCRATCH` cell apa
 theorem Call.tp_hin {k St Sw : Nat} (h : Pre c)
     (hd : DrainSpecRaceFree c.rt (tlmStack St) c.cell c.sc.off) (hs : TlmSpec c.rt St (c.sc.tbs 0) c.sc.off)
     (hw : FutexWakeSpec Sw) (hSd : tlmStack St + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S)
-    (hGot : ∀ p, tlmCell (c.sc.tbs 0) c.sc.off p → GotApart p 1)
+    (hGot : ∀ p, ScratchCellByte (c.sc.tbs 0) c.sc.off p → GotApart p 1)
     (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k c.m0 fsz c.Out (c.heap 291) c291 (fact c c.pm 291) g st) :
     KitIn tpK k c.Out c.tpBf c.tpVal (c.tpPreD St) (c.tpPreI St) g (g 8) c.rt c.tpX c.TpHd st.data := by
