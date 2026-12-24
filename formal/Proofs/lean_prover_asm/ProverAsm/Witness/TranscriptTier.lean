@@ -708,6 +708,17 @@ theorem poolAt {e : UInt64} (he : e.toNat ≤ 1) :
     · exact isSome_of_mapped (n := 4)
         (mapped_of (holdsAt_slice (holdsIdx (e := e) 44 rfl) threadParker 4 (by decide)) (by decide)) hq
 
+/-- `grind`'s vtable's 48 bytes are data memory. -/
+theorem vtable_mapped {e : UInt64} : Mapped (dmT e) (addrOf grindVtableLabel) 48 := fun i hi ↦ by
+  rw [vtable_eq]
+  rcases Nat.lt_or_ge i 40 with h | h
+  · exact mapped_of (holdsIdx (e := e) 7 rfl) (by simp) i h
+  · have := mapped_of (holdsIdx (e := e) 8 rfl) (n := 8) (by decide) (i - 40) (by omega)
+    rwa [show (0x1528#64 : BitVec 64) + BitVec.ofNat 64 (i - 40) = 0x1500#64 + BitVec.ofNat 64 i by
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+      omega] at this
+
 /-- The closure's vtable is none of the pool's memory. -/
 theorem vtable_off_pool {e : UInt64} (he : e.toNat ≤ 1) : ∀ i < 48,
     ¬ PoolMem (BitVec.ofNat 64 poolA) (BitVec.ofNat 64 wpA) (1 + e.toNat) (dmT e)

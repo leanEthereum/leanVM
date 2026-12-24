@@ -123,6 +123,17 @@ def Regions [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs : Lis
   (∀ r ∈ rs, OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2) ∧
     rs.Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
 
+/-- The regions `rs` off the stack, those of no byte aside: a region of `0` bytes (an empty slice or line, whose
+address is any) holds no byte the stack could share, while `OffStack` would constrain its address. -/
+def RegionsOffStack (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) : Prop :=
+  ∀ r ∈ rs, 0 < r.2 → OffStack m S r.1 r.2
+
+/-- **`Regions` of the regions of `rs` that hold a byte**: a region of `0` bytes (an empty slice, whose address is
+any) is dropped, as `RegionsOffStack` drops it. -/
+def RegionsNonempty [Kraken.Labels] (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 × Nat)) :
+    Prop :=
+  Regions σ m S (rs.filter (0 < ·.2))
+
 /-- The address `p` is in one of the regions `rs`. -/
 def InRegions (rs : List (BitVec 64 × Nat)) (p : BitVec 64) : Prop := ∃ r ∈ rs, InRange r.1 r.2 p
 

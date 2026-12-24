@@ -167,6 +167,109 @@ theorem buildWins_getD (ks : List Nat) (wins : Array Win) (h steps : Nat) (hstep
   · simp only [hc5, hw, hi, and_self, ↓reduceIte]
   simp only [hw, hi, hc5, ↓reduceIte, ne_eq, not_false_eq_true, and_true]
 
+/-! ## The windows pairwise apart -/
+
+/-- Two windows share no slot: other buffers, or slot ranges apart. -/
+def Win.Apart (w w' : Win) : Prop := w.buf ≠ w'.buf ∨ w.off + w.len ≤ w'.off ∨ w'.off + w'.len ≤ w.off
+
+/-- **The windows pairwise apart**, the empty ones aside: two columns' nonempty windows share no slot. -/
+def WinsApart (wins : Array Win) : Prop :=
+  ∀ c c', c ≠ c' → (wins.getD c Win.empty).len ≠ 0 → (wins.getD c' Win.empty).len ≠ 0 →
+    (wins.getD c Win.empty).Apart (wins.getD c' Win.empty)
+
+/-- Windows of one buffer whose ranges share no slot are apart. -/
+theorem Win.apart_of {w w' : Win} (hl : w.len ≠ 0) (hl' : w'.len ≠ 0)
+    (h : ∀ p, w.off ≤ p → p < w.off + w.len → w'.off ≤ p → p < w'.off + w'.len → False) : w.Apart w' := by
+  by_cases h1 : w.off + w.len ≤ w'.off
+  · exact .inr (.inl h1)
+  by_cases h2 : w'.off + w'.len ≤ w.off
+  · exact .inr (.inr h2)
+  by_cases ho : w.off ≤ w'.off
+  · exact (h w'.off ho (by omega) (Nat.le_refl _) (by omega)).elim
+  · exact (h w.off (Nat.le_refl _) (by omega) (by omega) (by omega)).elim
+
+variable {ks : List Nat} {h steps : Nat}
+
+/-- A nonempty window of the stack lies in a block `c₀`: its column's own, or `q_keccak`'s for a spare slot's
+column. -/
+theorem buildWinOf_stack (hsteps : steps = 2 ^ h) (hk5 : ks.getD qkeccak 0 = h + 6)
+    (h5mem : qkeccak ∈ blockColsOf ks) {c : Nat} (hl : (buildWinOf ks steps c).len ≠ 0)
+    (hb : (buildWinOf ks steps c).buf = .stack) :
+    ∃ c₀ ∈ blockColsOf ks, (c₀ = qkeccak ↔ 73 ≤ c ∧ c < 87) ∧ (¬ (73 ≤ c ∧ c < 87) → c₀ = c) ∧
+      offOf ks c₀ ≤ (buildWinOf ks steps c).off ∧
+      (buildWinOf ks steps c).off + (buildWinOf ks steps c).len ≤ offOf ks c₀ + 2 ^ ks.getD c₀ 0 := by
+  by_cases hs : 73 ≤ c ∧ c < 87
+  · rw [buildWinOf_spare hs.1 hs.2]
+    refine ⟨qkeccak, h5mem, ⟨fun _ => hs, fun _ => rfl⟩, fun h' => absurd hs h', by simp only; omega, ?_⟩
+    simp only
+    rw [hk5, qkeccakSlots_eq, Nat.pow_add, ← hsteps]
+    have : (c - 73) * steps + steps ≤ 14 * steps := by
+      rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by omega)
+    omega
+  · unfold buildWinOf at hl hb ⊢
+    simp only [hs, ↓reduceIte] at hl hb ⊢
+    by_cases hw : 116 ≤ c ∧ c < 152
+    · simp [hw] at hb
+    by_cases hi : 152 ≤ c ∧ c < 179
+    · simp [hw, hi] at hb
+    simp only [hw, hi, ↓reduceIte] at hl hb ⊢
+    by_cases hc : c ∈ blockColsOf ks ∧ c ≠ qkeccak
+    · simp only [hc, ne_eq, not_false_eq_true, and_self, ↓reduceIte]
+      exact ⟨c, hc.1, by simp_all, fun _ => rfl, Nat.le_refl _, Nat.le_refl _⟩
+    · simp [hc, Win.empty] at hl
+
+/-- **The windows `build`'s fills write through are pairwise apart** (`buildWinOf`): the blocks tile the stack
+(`blocks_tile`), the spare slots' windows are `q_keccak`'s block's, `steps` slots each, and each `KECCAK` word's
+window has a buffer of its own. -/
+theorem buildWinOf_apart (hsteps : steps = 2 ^ h) (hk5 : ks.getD qkeccak 0 = h + 6)
+    (h5mem : qkeccak ∈ blockColsOf ks) {c c' : Nat} (hne : c ≠ c') (hl : (buildWinOf ks steps c).len ≠ 0)
+    (hl' : (buildWinOf ks steps c').len ≠ 0) : (buildWinOf ks steps c).Apart (buildWinOf ks steps c') := by
+  refine (Classical.em ((buildWinOf ks steps c).buf = (buildWinOf ks steps c').buf)).elim (fun hb => ?_) .inl
+  cases hbc : (buildWinOf ks steps c).buf with
+  | word w =>
+    rw [hbc] at hb
+    have hw : ∀ {x}, (buildWinOf ks steps x).buf = .word w → x = 116 + w := fun {x} hx => by
+      unfold buildWinOf at hx
+      split_ifs at hx with h1 h2 h3 <;> simp only [Buf.word.injEq, reduceCtorEq, Win.empty] at hx
+      omega
+    exact absurd ((hw hbc).trans (hw hb.symm).symm) hne
+  | input v =>
+    rw [hbc] at hb
+    have hv : ∀ {x}, (buildWinOf ks steps x).buf = .input v → x = 152 + v := fun {x} hx => by
+      unfold buildWinOf at hx
+      split_ifs at hx with h1 h2 h3 <;> simp only [Buf.input.injEq, reduceCtorEq, Win.empty] at hx
+      omega
+    exact absurd ((hv hbc).trans (hv hb.symm).symm) hne
+  | stack =>
+    rw [hbc] at hb
+    obtain ⟨c₀, hc₀, hq, hn, hlo, hhi⟩ := buildWinOf_stack hsteps hk5 h5mem hl hbc
+    obtain ⟨c₀', hc₀', hq', hn', hlo', hhi'⟩ := buildWinOf_stack hsteps hk5 h5mem hl' hb.symm
+    refine Win.apart_of hl hl' fun p h1 h2 h3 h4 => ?_
+    have e : c₀ = c₀' := (blocks_tile ks).2.1 c₀ hc₀ c₀' hc₀' p ⟨by omega, by omega⟩ ⟨by omega, by omega⟩
+    subst e
+    by_cases hs : 73 ≤ c ∧ c < 87
+    · have hs' : 73 ≤ c' ∧ c' < 87 := hq'.mp (hq.mpr hs)
+      rw [buildWinOf_spare hs.1 hs.2] at h1 h2
+      rw [buildWinOf_spare hs'.1 hs'.2] at h3 h4
+      simp only at h1 h2 h3 h4
+      rcases Nat.lt_or_gt_of_ne (show c - 73 ≠ c' - 73 by omega) with hlt | hlt
+      · have : (c - 73) * steps + steps ≤ (c' - 73) * steps := by
+          rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hlt
+        omega
+      · have : (c' - 73) * steps + steps ≤ (c - 73) * steps := by
+          rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hlt
+        omega
+    · have hs' : ¬ (73 ≤ c' ∧ c' < 87) := fun h' => hs (hq.mp (hq'.mpr h'))
+      exact hne ((hn hs).symm.trans (hn' hs'))
+
+/-- **The windows of `build`'s fills** (`buildWins_getD`) are pairwise apart. -/
+theorem winsApart_of {wins : Array Win} (hw : ∀ c, wins.getD c Win.empty = buildWinOf ks steps c)
+    (hsteps : steps = 2 ^ h) (hk5 : ks.getD qkeccak 0 = h + 6) (h5mem : qkeccak ∈ blockColsOf ks) :
+    WinsApart wins := fun c c' hne hl hl' => by
+  rw [hw] at hl hl' ⊢
+  rw [hw]
+  exact buildWinOf_apart hsteps hk5 h5mem hne hl hl'
+
 end ProverAsm.Model.Witness.Columns
 
 end
