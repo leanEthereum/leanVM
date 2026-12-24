@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transform.Tp196
-public import ProverX64V3Clmul.Ntt.Transform.Tp439
+public import ProverX64V3Clmul.Ntt.Transform.Tp461
 public import ProverX64V3Clmul.Ntt.Transform.Tp820
 public import ProverX64V3Clmul.Ntt.Transform.ValTls
 public import ProverX64V3Clmul.Ntt.Transform.ValReplPM
@@ -11,8 +11,8 @@ public import ProverX64V3Clmul.Ntt.Transform.ValReplPM
 
 `transform_spec`: `TransformSpec`, from the entry's step (`Pre.entry_step`), the steps from cut to cut
 (`Call.s66` to `Call.s1158` of `Steps1` and `Steps2`, `Call.s196` of `Tp196`, `Call.s430` of `Tp430`,
-`Call.s439` and `Call.s457` of `Tp439`, `Call.s820` and `Call.s841` of `Tp820`, `Call.s842` of `Tp842`,
-`Call.s1160` of `Tp1160`, and the one still open, `Call.Steps`), the segments the walks do not cross (`Segments`),
+`Call.s439` and `Call.s457` of `Tp439`, `Call.s461` of `Tp461`, `Call.s820` and `Call.s841` of `Tp820`, `Call.s842`
+of `Tp842`, `Call.s1160` of `Tp1160`), the segments the walks do not cross (`Segments`),
 the returns (`Call.ret1160`, `Call.s1417`) and what the phase-memory part `Call.pm` gives (`pm_ok`, `pm_exit`, at
 the calls of `__tls_get_addr` `pm_tls`, at `replicate`'s `Call.pm_repl_at`, in the gathered passes' loop
 `pm_loop`). Outside the segments the cuts' graph has one loop, the gathered passes' (`c461 → c602 ⇒ c457 → c461`),
@@ -38,7 +38,7 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
     {Sr : Nat} (htls : TlsGetAddrSpec c.rt Sr (c.sc.tbs 0)) (hplt : PltJmp "__tls_get_addr")
     (hSr : Sr ≤ c.S - fsz) (hR : PMRepl c PM)
     (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec c.rt (c.S - fsz) c.cell (c.sc.tbs 0) c.sc.off)
-    (hseg : Segments k c.m0 c.Out c.heap (fact c PM) AtStop) (hs : c.Steps k PM) :
+    (hseg : Segments k c.m0 c.Out c.heap (fact c PM) AtStop) :
     Eventually (step1 Host.exe) c.Fin ⟨c.m0, Host.addrOf k⟩ := by
   have f1417 : ∀ s, c.Lands k PM c1417 s → Eventually (step1 Host.exe) c.Fin s := fun s ⟨g, hA⟩ ↦
     (Call.s1417 hk hp hX hA).mono fun _ h ↦ .inl h
@@ -69,7 +69,7 @@ theorem Call.run (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hX : PMExi
       omega
     | succ n ih =>
       intro g s h hn
-      refine Call.andThen (hs.s461 g s h) fun s ⟨g', h', e80⟩ ↦ ?_
+      refine Call.andThen (Call.s461 hk hp hPM hL h) fun s ⟨g', h', e80⟩ ↦ ?_
       refine Call.andThen (hseg.gathered g' s h') fun s h457 ↦ ?_
       refine Call.andThen (Call.s457 hk hp hL h457) fun s h ↦ h.elim (f816 s) fun ⟨g'', h'', hlt⟩ ↦ ih g'' s h'' ?_
       have := (h''.p.1.2.seg.1 rfl).2.1
@@ -104,13 +104,11 @@ structure Call.Of [Kraken.Labels] (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 
 
 /-- **`transform` meets its contract**, under `__tls_get_addr`'s (`TlsGetAddrSpec`, with `Sr` bytes of stack within
 `transform`'s below its frame) and `replicate`'s (`ReplicateFnSpec`), given for each call of the contract, with the
-phase-memory part of its facts `Call.pm` (`ValPM`), the segments the walks do not cross (`Segments`) and the steps
-not yet proved (`Call.Steps`). -/
+phase-memory part of its facts `Call.pm` (`ValPM`) and the segments the walks do not cross (`Segments`). -/
 theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 64}
     {off : Nat} {Sr : Nat} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
     (hrep : ProverAsm.Contract.Commit.TransformJobs.ReplicateFnSpec rt (S - fsz) cell tb off)
-    (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → Segments k c.m0 c.Out c.heap (fact c c.pm) AtStop)
-    (hs : ∀ c, Pre c → c.Of rt S Ss cell tb off → c.Steps k c.pm) :
+    (hseg : ∀ c, Pre c → c.Of rt S Ss cell tb off → Segments k c.m0 c.Out c.heap (fact c c.pm) AtStop) :
     TransformSpec rt S Ss cell tb off := by
   intro σ T pool wp sc a j J H htb hoff hsink hsteps hcomp hwF hfits m hpre
   let c : Call := ⟨rt, Host.exe, S, Ss, σ, T, pool, wp, cell, sc, a, j, J, H, m⟩
@@ -120,7 +118,6 @@ theorem transform_spec {k : Nat} (hk : Placed code k) {rt : Runtime} {S Ss : Nat
   rw [hlab, Nat.add_zero]
   exact Call.run hk hp pm_ok pm_exit pm_tls pm_loop (htb ▸ htls) hplt (by show Sr ≤ S - fsz; omega)
     ⟨fun _ _ hP hno hr hdi hsi hcx hdx hdf ↦ Call.pm_repl_at hP hno hr hdi hsi hcx hdx hdf⟩ (htb ▸ hoff ▸ hrep) (hseg c hp hc)
-    (hs c hp hc)
 
 end
 

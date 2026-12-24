@@ -7,7 +7,7 @@ public import ProverX64V3Clmul.Ntt.Transform.Segs
 /-!
 # `transform`'s run: the steps and how they compose
 
-`Call.From`, a step from a cut with its fact; `Call.Steps`, the steps not yet proved; `Call.andThen`, `Call.seg`.
+`Call.From`, a step from a cut with its fact; `Call.andThen`, `Call.seg`.
 The run (`Run`) is the steps one after another:
 
 `entry → c66 → c106 → c140 → c157 → (c180 → c196 → c291 ⇒ c427 →) c430 → (c439 → c461 → c602 ⇒ c457 →
@@ -32,12 +32,6 @@ variable [Host]
 /-- **From cut `A`** with its fact, the machine reaches a stop or `R`. -/
 def Call.From (k : Nat) (c : Call) (PM : PMem) (A : Cut2) (R : MachineState → Prop) : Prop :=
   ∀ g st, c.AtF k PM A g st → Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ R s) st
-
-/-- **The steps from cut to cut not yet proved**: a gathered pass's setup, from its head (`c461`) to its dispatch's
-head (`c602`) at the same layer (ghost `80`, the loop's measure). -/
-structure Call.Steps (k : Nat) (c : Call) (PM : PMem) : Prop where
-  s461 : ∀ g st, c.AtF k PM c461 g st →
-    Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ g', c.AtF k PM c602 g' s ∧ g' 80 = g 80) st
 
 /-- **`transform`'s run ends** at a stop or its return. -/
 def Call.Fin (c : Call) (s : MachineState) : Prop := c.Ret s ∨ AtStop s

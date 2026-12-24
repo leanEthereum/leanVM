@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Ntt.Transform.SegGa
 `start` (ghost `80`), `IN_TASK`'s address (ghost `81`), the source's tag the first pass's (ghost `82`).
 `Call.s457`: from a pass's end (`c457`), to the passes' end (`c816`) when the pass ends at `deep_start`, else to
 the next pass's head (`c461`), its layer past the pass's (the loop's measure). The pass's setup (`c461` to `c602`)
-is `Call.Steps.s461`, its dispatch `Segments.gathered`. The walks write the frame only; the phase-memory part is
+is `Call.s461` (`Tp461`), its dispatch `Segments.gathered`. The walks write the frame only; the phase-memory part is
 `PMLoop`'s.
 -/
 
@@ -26,12 +26,25 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-- **A cut laid out as `baseT`'s but for its bounds**: its regions, its dirty range and the stack argument's
+alias (`c461`'s bounds add a fact, not an alias). -/
+structure StkLike (A : Cut2) : Prop where
+  rs : A.rs = entry.rs ++ [stkR]
+  dirty : A.dirty = [(0, 0, 624)]
+  stkAlias : A.S.aliases.lookup (.ptr 0 632) = some (6, 0)
+
+theorem BaseLike.stk {A : Cut2} (h : BaseLike A) : StkLike A :=
+  ⟨h.rs, h.dirty, by unfold Cut2.S; rw [h.aliases, h.bounds]; rfl⟩
+
+theorem StkLike.plain {A : Cut2} (h : StkLike A) : Plain A :=
+  ⟨by rw [h.rs]; rfl, by rw [h.rs]; rfl, fun q hq => by rw [h.dirty] at hq; exact List.mem_singleton.mp hq⟩
+
 section
 variable [Host] {k : Nat} {c : Call} {PM : PMem}
 
 /-- **A leaf at a cut of the loop**: `Call.stepG` to a cut `B` laid out as `baseT`'s but for its bounds, the
 phase-memory part given along the edge. -/
-theorem Call.stepL {A B : Cut2} (hAl : BaseLike A) (hBr : B.rs = entry.rs ++ [stkR])
+theorem Call.stepL {A B : Cut2} (hAl : StkLike A) (hBr : B.rs = entry.rs ++ [stkR])
     (hBd : B.dirty = [(0, 0, 624)]) (hBa : B.aliases = stkA) {i j : Nat}
     {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
     (hA : At2 k c.m0 fsz c.Out (c.heap i) A (fact c PM i) g st)
@@ -56,7 +69,7 @@ theorem Call.stepL {A B : Cut2} (hAl : BaseLike A) (hBr : B.rs = entry.rs ++ [st
   rw [hBa] at hq
   simp only [stkA, List.mem_singleton] at hq
   subst hq
-  have hal := hA.m.aliases (.ptr 0 632) 6 0 (by unfold Cut2.S; rw [hAl.aliases, hAl.bounds]; rfl)
+  have hal := hA.m.aliases (.ptr 0 632) 6 0 hAl.stkAlias
   have e0 : ∀ (B : Cut2) (g' : Nat → BitVec 64) (d : MachineData), B.rs = entry.rs ++ [stkR] →
       (B.envAt k g' d).base 0 = g' 17 ∧ (B.envAt k g' d).base 6 = g' 19 := fun B g' d h => by
     refine ⟨Env.base_eq (n := fsz + 8) ?_, Env.base_eq (n := 8) ?_⟩ <;>
@@ -126,7 +139,7 @@ theorem Call.s439 (hk : Placed code k) (hp : Pre c) (hL : PMLoop c PM) :
     have := w439_0
     simp only [edgeOk2, Bool.and_eq_true] at this
     exact this.1.1.2
-  refine Call.stepL (A := c439) (B := c461) hAl rfl rfl rfl hA hm hpc w439_0
+  refine Call.stepL (A := c439) (B := c461) hAl.stk rfl rfl rfl hA hm hpc w439_0
     (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl
     (fun q hq => c461_bounds (by rw [gOf_low rfl E (by decide : 17 < 20)]; exact h16) q hq)
     (baseF_seg (by decide) (by decide) hb (gOf_lt30 rfl E) (hm.df.trans hb.b0.df)
@@ -147,7 +160,7 @@ theorem Call.s439 (hk : Placed code k) (hp : Pre c) (hL : PMLoop c PM) :
     · exact absurd h (by decide)
     · exact absurd h (by decide)
     · rw [e82] at h
-      exact (hb.src (.inl ⟨.inr rfl, h⟩)).walk hp hA hAl.plain hm (fun q hq => .inl (List.mem_singleton.mp hq))
+      exact (hb.src (.inl ⟨.inr rfl, h⟩)).walk hp hA hAl.stk.plain hm (fun q hq => .inl (List.mem_singleton.mp hq))
         (by decide) hw
 
 /-- **From a pass's end (`c457`)**: to the passes' end (`c816`) when the pass ends at `deep_start`, else to the
@@ -183,7 +196,7 @@ theorem Call.s457 (hk : Placed code k) (hp : Pre c) (hL : PMLoop c PM) {g : Nat 
     rw [hcond, Bool.not_eq_true', decide_eq_false_iff_not] at h0
     have heq : (g 80).toNat + (g 83).toNat = c.plan.deepStart := by omega
     have e33 : gOf [(33, .lit 0)] E 33 = 0#64 := rfl
-    refine .done _ (.inr (.inl ⟨_, Call.stepL (A := c457) (B := c816) hAl rfl rfl rfl hA hm hpc w457_0
+    refine .done _ (.inr (.inl ⟨_, Call.stepL (A := c457) (B := c816) hAl.stk rfl rfl rfl hA hm hpc w457_0
       (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl
       (fun q (hq : q ∈ c816.bounds) => absurd hq List.not_mem_nil)
       (baseF_carry (by decide) (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
@@ -197,7 +210,7 @@ theorem Call.s457 (hk : Placed code k) (hp : Pre c) (hL : PMLoop c PM) {g : Nat 
     have e80 : (gOf σ457 E 80).toNat = (g 80).toNat + (g 83).toNat := eadd
     have e81 : gOf σ457 E 81 = g 81 := rfl
     have e82 : gOf σ457 E 82 = 0#64 := rfl
-    refine .done _ (.inr (.inr ⟨_, Call.stepL (A := c457) (B := c461) hAl rfl rfl rfl hA hm hpc w457_1
+    refine .done _ (.inr (.inr ⟨_, Call.stepL (A := c457) (B := c461) hAl.stk rfl rfl rfl hA hm hpc w457_1
       (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl
       (fun q hq => c461_bounds (by rw [gOf_low rfl E (by decide : 17 < 20)]; exact h16) q hq)
       (baseF_seg (by decide) (by decide) hb (gOf_lt30 rfl E) (hm.df.trans hb.b0.df)
