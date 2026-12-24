@@ -170,17 +170,19 @@ variable [Host] {K : DispSite} {k : Nat} {c : DispCtx} {σc : RtState} {lines : 
 /-- **`drain`'s precondition beyond `DrainPre` at its entry for a linearizable job** (`DrainInLin`), from the
 head's facts (`HeadInv`): for a job whose `Pre`, invariant, readiness and heap (in place, its blocks off the call's
 stack) hold in every memory that keeps the head's bytes off the call's stack and the shared bytes and the frame's
-bytes the dispatch does not write (the publication keeps them); whose bytes `J` are off the call's stack, the shared
-bytes and the runtime's state; the workers' `SCRATCH` cells and the output's bytes off the call's stack and the shared
-bytes; the trampoline's code realizing the claims' steps at `drain`'s entry (`hSR`); and the memory the runtime
-could hand out at the head among `Fresh`. `drainIn_of_head` is the race-free job's, without a heap. -/
+bytes the dispatch does not write (the publication keeps them); whose bytes `J` are off the shared bytes, and off
+the call's stack and the runtime's state or in the frame from its `16` (the captures); the workers' `SCRATCH`
+cells and the output's bytes off the call's stack and the shared bytes; the trampoline's code realizing the claims'
+steps at `drain`'s entry (`hSR`); and the memory the runtime could hand out at the head among `Fresh`.
+`drainIn_of_head` is the race-free job's, without a heap. -/
 theorem drainInLin_of_head (hI : HeadInv K c σc lines d0) (hA : AtDrain K k c n Sd d0 st)
     (hSd : Sd + drainFrame + 8 ≤ c.S)
     (hInv : ∀ d, (∀ q, (¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q) ∨ (InRange c.base K.fsz q ∧ ¬ DispW K c d0 q) →
       d.get? q = d0.dmem.get? q) → Kept d0.dmem d →
       Pre d ∧ Inv d ∧ AllReady c.X.T job 0 Ready d ∧ JobHeap σc c.X.T c.X.tbs c.X.off lines H d ∧
         ∀ b ∈ H d, ∀ p, InRange b.1 b.2 p → ¬ K.Stk c p)
-    (hJ : ∀ p, J p → ¬ K.Stk c p ∧ ¬ c.X.Shared lines d0.dmem p ∧ OffRt σc c.X.T c.X.tbs c.X.off lines p)
+    (hJ : ∀ p, J p → ¬ c.X.Shared lines d0.dmem p ∧ ((¬ K.Stk c p ∧ OffRt σc c.X.T c.X.tbs c.X.off lines p) ∨
+      ∃ o, 16 ≤ o ∧ o < K.fsz ∧ p = c.base + BitVec.ofNat 64 o))
     (hcell : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q →
       ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q)
     (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q)
@@ -204,11 +206,16 @@ theorem drainInLin_of_head (hI : HeadInv K c σc lines d0) (hA : AtDrain K k c n
     hInv _ (fun q hq ↦ hq.elim (fun h ↦ hk.keepOff hI h.1 h.2) fun h ↦ hk.frame q h.2 h.1) hk.kept
   obtain ⟨hrt, htls⟩ := rt_tls_of_pubKeep hI hk hcell
   refine ⟨hP, hinv, hall, ⟨hjh, fun b hb p hp hs ↦ hHs b hb p hp (stk p hs)⟩, hrt, htls, fun p hp ↦ ?_,
-    fun p hp hj ↦ (hJ p hj).1 (stk p hp), fun p hp hj ↦ (hJ p hj).2.1 (cnt p hp), hSR, fun p hp ↦ hFr p ?_,
+    fun p hp hj ↦ ?_, fun p hp hj ↦ (hJ p hj).1 (cnt p hp), hSR, fun p hp ↦ hFr p ?_,
     fun q hq hb ↦ (hBf q hb).1 (stk q ?_), fun q hq hb ↦ (hBf q hb).2 (cnt q hq)⟩
   · rcases hp with hp | hp
-    · exact (hJ p hp).2.2
+    · rcases (hJ p hp).2 with h | ⟨o, -, ho, rfl⟩
+      · exact h.2
+      · exact offRt_of_stk hI hcell (hI.fr.frame_stack ho)
     · exact offRt_of_stk hI hcell (stk p hp)
+  · rcases (hJ p hj).2 with h | ⟨o, h16, ho, rfl⟩
+    · exact h.1 (stk p hp)
+    · exact scratchRet_frame hI.fr hA.rsp (by omega) h16 ho hp
   · rcases hp with h1 | h1 | h1
     · exact .inl h1
     · exact .inr (.inl (isNone_of_kept hk.kept h1))
