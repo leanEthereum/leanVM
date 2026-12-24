@@ -49,11 +49,15 @@ OUTSIDE = [
 # code the shim (`leanvm_prover_pin`, `leanvm_prover_execute`, `leanvm_prover_prove`) calls outside the components:
 # the program's construction (`isa::program::Program::new`, with `verifier::hash::keccak_hash`) and drop, the hint
 # map, and the standard library's code compiled for the shim (`RawVec::grow_one`, `RawVecInner::finish_grow`,
-# `from_utf8`, ...), not its panic paths (`rt:backtrace`). A closure takes no standard-library (`rt`) instance compiled
-# for a tier crate (a symbol ending in `x86v3clmul`): those are C15's.
+# `from_utf8`, ...), not its panic paths (`rt:backtrace`); and `__rust_alloc_zeroed` and `__rust_realloc`, roots of
+# outside code the closure takes itself, which the components call and whose contracts (`RustAllocZeroedSpec`,
+# `RustReallocSpec`) are proved from their code.
+# A closure takes no standard-library (`rt`) instance compiled for a tier crate (a symbol ending in `x86v3clmul`):
+# those are C15's.
 CLOSURES = [
     ("C13", 2, ["lean_vm_core_x86v3clmul::cpu::layout::layout_of"], ["rt:verifier"]),
-    ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove"], ["rt:isa", "rt:verifier", "rt"]),
+    ("C14", 2, ["leanvm_prover_pin::", "leanvm_prover_execute", "leanvm_prover_prove", "__rustc::__rust_alloc_zeroed",
+                "__rustc::__rust_realloc"], ["rt:isa", "rt:verifier", "rt"]),
 ]
 # C15: the standard library's generic code (`rt`: `alloc`, `core`, `hashbrown`, ...) instantiated in a component's crate
 # (`COMPONENT_CRATES`, the crate that ends its symbol: `instance_crate`) and reached from a component's function by
@@ -128,6 +132,9 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
         calls[caller].add(callee)
     for c, _, roots, outside in CLOSURES:
         todo = [s for s in syms if demangled[s].lstrip("<").startswith(tuple(roots))]
+        for s in todo:
+            if comp[s] in outside and not (comp[s] == "rt" and s.endswith("x86v3clmul")):
+                comp[s] = c
         while todo:
             for g in calls[todo.pop()]:
                 if comp.get(g) in outside and not (comp[g] == "rt" and g.endswith("x86v3clmul")):
