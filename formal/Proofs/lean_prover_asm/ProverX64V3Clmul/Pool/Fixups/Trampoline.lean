@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Pool.Fixups.Claim
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.Hole
 
 /-!
 # The fixups trampoline (x86-64)
@@ -150,8 +151,15 @@ theorem fixupsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime.Runti
   refine (trampoline_run hp hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono fun st h ↦ ?_
   rcases h with h | ⟨hpc, hrsp, hso, hsv, hdf'⟩
   · exact .inr h
+  -- The hole: memory changed only in the segments' words and the stack, both mapped.
+  have hH : ProverAsm.Runtime.HoleKept m st.data := ProverAsm.Runtime.HoleKept.of_sameOutside
+    (R := fun p ↦ scratch m S p ∨ ∃ e < F.L, ProverAsm.Runtime.segReg fx e p) (fun p hp ↦ by
+      rw [hso p fun h ↦ hp (.inl h)]
+      exact tasks_same fx F _ m.dmem p fun ⟨e, he, hr⟩ ↦ hp (.inr ⟨e, he, hr⟩))
+    fun p hp ↦ hp.elim (hst.isSome_of_scratch le_rfl) fun ⟨e, he, x, hx, hr⟩ ↦
+      (hinv.mapped e he x hx).isSome_of_inRange hr
   refine .inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv,
-    hdf'.trans hdf⟩, ?_⟩
+    hdf'.trans hdf, hH⟩, ?_⟩
   -- Memory changed only in the job's bytes and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ F.J fx p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by

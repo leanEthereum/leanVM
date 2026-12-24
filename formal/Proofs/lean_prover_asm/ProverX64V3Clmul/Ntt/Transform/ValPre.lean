@@ -11,7 +11,7 @@ public import ProverAsm.Runtime.Drain
 `drainIn_of_head` and `trampIn_of_head`: at `drain`'s entry (`AtDrain`) and at the trampoline's (`AtTramp`) the
 calls' preconditions beyond their registers (`DrainIn`, `TrampIn`, for a job without heap) hold, from the head's
 facts (`HeadInv`), for a job whose invariant and readiness read only bytes off the call's stack and the shared
-bytes (which the publication keeps), whose bytes `J` are off the call's stack and the runtime's state, and an
+bytes, or bytes of the frame the dispatch does not write (`DispW`), all of which the publication keeps, whose bytes `J` are off the call's stack and the runtime's state, and an
 output off the call's stack and the shared bytes (the kit's `KitAt.bf`), the workers' `SCRATCH` cells off both.
 -/
 
@@ -79,6 +79,21 @@ theorem offRt_of_stk (hI : HeadInv K c σc lines d0)
 
 end
 
+/-- **A frame byte from offset `16`** is none of a callee's stack at a call from region `0`'s `8` (`drain`'s and
+the trampoline's). -/
+theorem scratchRet_frame {K : DispSite} {c : DispCtx} (hf : FrameOk K c) {m : MachineData}
+    (hr : rspOf m = c.base + 8#64) {S : Nat} (hS : S + 8 ≤ c.S) {o : Nat} (h16 : 16 ≤ o) (ho : o < K.fsz) :
+    ¬ scratchRet m S (c.base + BitVec.ofNat 64 o) := by
+  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have hbase : (c.base + 8#64).toNat = c.base.toNat + 8 := NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)
+  have e1 : (c.base + 8#64 - BitVec.ofNat 64 S).toNat = c.base.toNat + 8 - S := by
+    rw [BitVec.toNat_sub_of_le (by
+        rw [BitVec.le_def, hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
+      hbase, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  unfold scratchRet
+  rw [hr, ProverX64V3Clmul.Runtime.inRange_iff (by rw [e1]; omega), e1, hf.base_add ho]
+  omega
+
 section
 variable [Host] {K : DispSite} {k : Nat} {c : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat}
   {d0 : MachineData} {n Sd Si : Nat} {st : MachineState} {job : Job} {Inv : DataMem → Prop}
@@ -87,9 +102,10 @@ variable [Host] {K : DispSite} {k : Nat} {c : DispCtx} {σc : RtState} {lines : 
 /-- **`drain`'s precondition beyond `DrainPre` at its entry**, from the head's facts. -/
 theorem drainIn_of_head (hI : HeadInv K c σc lines d0) (hA : AtDrain K k c n Sd d0 st)
     (hSd : Sd + drainFrame + 8 ≤ c.S)
-    (hInv : ∀ d, (∀ q, ¬ K.Stk c q → ¬ c.X.Shared lines d0.dmem q → d.get? q = d0.dmem.get? q) →
-      Kept d0.dmem d → Inv d ∧ AllReady c.X.T job 0 Ready d)
-    (hJ : ∀ p, J p → ¬ K.Stk c p ∧ OffRt σc c.X.T c.X.tbs c.X.off lines p)
+    (hInv : ∀ d, (∀ q, (¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q) ∨ (InRange c.base K.fsz q ∧ ¬ DispW K c d0 q) →
+      d.get? q = d0.dmem.get? q) → Kept d0.dmem d → Inv d ∧ AllReady c.X.T job 0 Ready d)
+    (hJ : ∀ p, J p → (¬ K.Stk c p ∧ OffRt σc c.X.T c.X.tbs c.X.off lines p) ∨
+      ∃ o, 16 ≤ o ∧ o < K.fsz ∧ p = c.base + BitVec.ofNat 64 o)
     (hcell : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q →
       ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q)
     (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q) :
@@ -97,13 +113,18 @@ theorem drainIn_of_head (hI : HeadInv K c σc lines d0) (hA : AtDrain K k c n Sd
   have hk := hA.keep
   have stk : ∀ q, scratchRet st.data (Sd + drainFrame) q → K.Stk c q := fun q hq ↦
     scratchRet_stk hI.fr hA.rsp hSd hq
-  obtain ⟨hinv, hall⟩ := hInv _ (fun q h1 h2 ↦ hk.keepOff hI h1 h2) hk.kept
+  obtain ⟨hinv, hall⟩ := hInv _ (fun q hq ↦ hq.elim (fun h ↦ hk.keepOff hI h.1 h.2) fun h ↦ hk.frame q h.2 h.1) hk.kept
   obtain ⟨hrt, htls⟩ := rt_tls_of_pubKeep hI hk hcell
   refine ⟨hinv, hall, ⟨jobHeap_nil, fun _ h ↦ nomatch h⟩, hrt, htls, fun p hp ↦ ?_,
-    fun p hp hj ↦ (hJ p hj).1 (stk p hp), fun q hq hb ↦ (hBf q hb).1 (stk q ?_), fun q hq hb ↦ ?_⟩
+    fun p hp hj ↦ ?_, fun q hq hb ↦ (hBf q hb).1 (stk q ?_), fun q hq hb ↦ ?_⟩
   · rcases hp with hp | hp
-    · exact (hJ p hp).2
+    · rcases hJ p hp with h | ⟨o, -, ho, rfl⟩
+      · exact h.2
+      · exact offRt_of_stk hI hcell (hI.fr.frame_stack ho)
     · exact offRt_of_stk hI hcell (stk p hp)
+  · rcases hJ p hj with h | ⟨o, h16, ho, rfl⟩
+    · exact h.1 (stk p hp)
+    · exact scratchRet_frame hI.fr hA.rsp (by omega) h16 ho hp
   · unfold scratch at hq
     unfold scratchRet InRange
     unfold InRange at hq
@@ -119,21 +140,27 @@ theorem drainIn_of_head (hI : HeadInv K c σc lines d0) (hA : AtDrain K k c n Sd
 /-- **The trampoline's precondition beyond its registers and stack at its entry**, from the head's facts, the
 job's readiness on its one claim from `WORKER_ID`'s word. -/
 theorem trampIn_of_head (hI : HeadInv K c σc lines d0) (hA : AtTramp K k c n d0 st) (hSi : Si + 8 ≤ c.S)
-    (hInv : ∀ d, (∀ q, ¬ K.Stk c q → ¬ c.X.Shared lines d0.dmem q → d.get? q = d0.dmem.get? q) →
-      Kept d0.dmem d → Inv d ∧ ∀ w, WordAt d c.X.cell 8 w → Ready ⟨0, job.tasks, w⟩ d)
-    (hJ : ∀ p, J p → ¬ K.Stk c p ∧ OffRt σc c.X.T c.X.tbs c.X.off lines p)
+    (hInv : ∀ d, (∀ q, (¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q) ∨ (InRange c.base K.fsz q ∧ ¬ DispW K c d0 q) →
+      d.get? q = d0.dmem.get? q) → Kept d0.dmem d → Inv d ∧ ∀ w, WordAt d c.X.cell 8 w → Ready ⟨0, job.tasks, w⟩ d)
+    (hJ : ∀ p, J p → (¬ K.Stk c p ∧ OffRt σc c.X.T c.X.tbs c.X.off lines p) ∨
+      ∃ o, 16 ≤ o ∧ o < K.fsz ∧ p = c.base + BitVec.ofNat 64 o)
     (hcell : ∀ i < c.X.T, ∀ q, InRange (scratchCell (c.X.tbs i) c.X.off) scratchCellBytes q →
       ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q)
     (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines d0.dmem q) :
     TrampIn c.rt Si c.X.T c.X.tbs c.X.off job c.X.cell Inv J Ready (fun _ ↦ []) Bf σc lines st.data := by
   have hk := hA.keep
   have stk : ∀ q, scratchRet st.data Si q → K.Stk c q := fun q hq ↦ scratchRet_stk hI.fr hA.rsp hSi hq
-  obtain ⟨hinv, hrdy⟩ := hInv _ (fun q h1 h2 ↦ hk.keepOff hI h1 h2) hk.kept
+  obtain ⟨hinv, hrdy⟩ := hInv _ (fun q hq ↦ hq.elim (fun h ↦ hk.keepOff hI h.1 h.2) fun h ↦ hk.frame q h.2 h.1) hk.kept
   obtain ⟨hrt, htls⟩ := rt_tls_of_pubKeep hI hk hcell
-  refine ⟨hinv, hrdy, fun p hp hj ↦ (hJ p hj).1 (stk p hp), ⟨jobHeap_nil, fun _ h ↦ nomatch h⟩, hrt, htls,
+  refine ⟨hinv, hrdy, fun p hp hj ↦ ?_, ⟨jobHeap_nil, fun _ h ↦ nomatch h⟩, hrt, htls,
     fun p hp ↦ ?_, fun q hq hb ↦ (hBf q hb).1 (stk q ?_)⟩
+  · rcases hJ p hj with h | ⟨o, h16, ho, rfl⟩
+    · exact h.1 (stk p hp)
+    · exact scratchRet_frame hI.fr hA.rsp hSi h16 ho hp
   · rcases hp with hp | hp
-    · exact (hJ p hp).2
+    · rcases hJ p hp with h | ⟨o, -, ho, rfl⟩
+      · exact h.2
+      · exact offRt_of_stk hI hcell (hI.fr.frame_stack ho)
     · exact offRt_of_stk hI hcell (stk p hp)
   · unfold scratch at hq
     unfold scratchRet InRange

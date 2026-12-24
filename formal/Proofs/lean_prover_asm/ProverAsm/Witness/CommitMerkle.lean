@@ -275,36 +275,6 @@ theorem mapped_free {q : BitVec 64} (hf : FreeM q) : (dm.get? q).isSome := by
     · exact mapped_of (hold 20 (by decide)) 8 (by decide)
   exact mapped_inRange hc (by rw [show scratchCell (scr.tbs 0) scr.off = sc by decide] at hq; exact hq)
 
-/-- Writing bytes elsewhere keeps a byte. -/
-theorem get?_storeBytes_out {d : DataMem} {base p : BitVec 64} {bs : List UInt8}
-    (h : ∀ i < bs.length, base + BitVec.ofNat 64 i ≠ p) : (storeBytes d base bs).get? p = d.get? p := by
-  have key : ∀ (l : List (UInt8 × Nat)) (m : DataMem), (∀ x ∈ l, base + BitVec.ofNat 64 x.2 ≠ p) →
-      (l.foldl (fun m (b, i) => m.insert (base + BitVec.ofNat 64 i) b) m).get? p = m.get? p := by
-    intro l
-    induction l with
-    | nil => intro _ _; rfl
-    | cons y ys ih =>
-      intro m hy
-      simp only [List.foldl_cons]
-      rw [ih _ fun x hx ↦ hy x (List.mem_cons_of_mem _ hx)]
-      simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_insert]
-      have hbf : (base + BitVec.ofNat 64 y.2 == p) = false := beq_false_of_ne (hy y List.mem_cons_self)
-      simp [hbf]
-  exact key _ _ fun x hx ↦ h x.2 (by
-    obtain ⟨b, i⟩ := x
-    have := List.mem_zipIdx hx
-    simp at this ⊢
-    omega)
-
-/-- Writing regions elsewhere keeps a byte. -/
-theorem get?_storeAll_out (p : BitVec 64) : ∀ (l : List Ent) (d : DataMem),
-    (∀ e ∈ l, ∀ i < e.2.2.length, e.1 + BitVec.ofNat 64 i ≠ p) → (storeAll d l).get? p = d.get? p
-  | [], _, _ => rfl
-  | e :: l, d, h => by
-    show (storeAll (storeBytes d e.1 e.2.2) l).get? p = d.get? p
-    rw [get?_storeAll_out p l _ fun e' he' ↦ h e' (List.mem_cons_of_mem _ he'),
-      get?_storeBytes_out (h e List.mem_cons_self)]
-
 /-- **The flags' gap is unmapped**: the `G0 = 2` bytes at `aM` are in no region of the memory. -/
 theorem gap_none {q : BitVec 64} (hq : InRange aM 2 q) : dm.get? q = none := by
   have hl : ∀ r ∈ lay, r.1.toNat + r.2 ≤ aM.toNat ∨ aM.toNat + 2 ≤ r.1.toNat := by decide +kernel

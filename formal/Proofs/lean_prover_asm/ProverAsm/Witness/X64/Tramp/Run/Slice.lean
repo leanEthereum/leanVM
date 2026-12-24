@@ -119,7 +119,7 @@ memory: not the claim's stack, not the column, not the frame. -/
 theorem Ok.blockByte (hx : Ok x) {bs : List (BitVec 64 × Nat)} {d : DataMem} (hrt : RtNow x bs d)
     {b : BitVec 64 × Nat} (hb : b ∈ bs) {p : BitVec 64} (hp : InRange b.1 b.2 p) :
     (x.σ0.own p ∨ Unm x.m0 p) ∧ ¬ scratchRet x.m0 x.S p ∧ ¬ InRange x.col (8 * (x.slots * x.n)) p := by
-  obtain ⟨σ, -, -, -, -, hborn⟩ := hrt
+  obtain ⟨σ, -, -, -, -, hborn, -⟩ := hrt
   obtain ⟨e, hj⟩ := eq_add_of_inRange hp
   have h := hborn b hb _ hj
   rw [← e] at h

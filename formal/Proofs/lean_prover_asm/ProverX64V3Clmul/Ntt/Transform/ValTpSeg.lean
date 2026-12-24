@@ -114,7 +114,7 @@ theorem Call.tp_kitStk (h : Pre c) {kc : DispCtx} {σc : RtState} {lines : Nat �
     (hbase : kc.base = rspOf c.m0 - BitVec.ofNat 64 fsz - 8#64) (hS : kc.S + fsz ≤ c.S) :
     c.KitStk tpK kc d0 := by
   obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, hR, -, -, -, -, -, -, hSA, -⟩ := h.pre
+    -, -, -, -, hR, -, -, -, -, -, -, -, hSA, -⟩ := h.pre
   have hf := hI.fr
   have hD := hd.choose_spec.1
   have hR0 := hRt.1.1

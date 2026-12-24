@@ -593,10 +593,19 @@ theorem commit_scratchDtpoff (h : CommitPre rt S σ0 T pool wp cell sc proveComm
     ScratchDtpoff sc.off :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-/-- `CommitPre`'s last clause: the stack off the live blocks. -/
+/-- `CommitPre`'s clause: `__cxa_thread_atexit_impl` linked. -/
+theorem commit_cxa (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) : CxaThreadAtexitLinked :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- `CommitPre`'s clause: the stack off the live blocks. -/
 theorem commit_stackOffLive (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
     StackOffLive σ0 (rspOf m0 - BitVec.ofNat 64 S) (S + 8) :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- `CommitPre`'s last clause: no byte of the hole is data memory. -/
+theorem commit_holeUnmapped (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) :
+    HoleUnmapped m0.dmem :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 omit [Kraken.Labels] in
 /-- `CommitPre`'s regions, split before the vtables: the message, the result's fields and the tables, then the
@@ -1137,7 +1146,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   rw [hrdi, hrsi]
   refine ⟨?c1, ?c2, ?c3, ?c4, ?c5, ?c6, ?c6w, ?c7, ?c8, ?c9, ev, tb, ?c10, ?c11, ⟨?w1, ?w2, ?w3, ?w4, ?w5, ?w6, ?w7, ?w8⟩,
     ?c13, ?c14, ?c15, ?c16, ?c17, ?c18, ?c19, ?c20, ?c21, ?c22, ?c23, ?c24, ?c25, ?c26, ?c27, ?c28, ?c29, ?c30,
-    ?c31, ?c32, ?c33, ?c34, ?c35, ?c36, ?c37, ?c38, ?c38i, ?c38t, ?c38d, ?c39, ?c40, ?c41, ?c42, ?c43⟩
+    ?c31, ?c32, ?c33, ?c34, ?c35, ?c36, ?c37, ?c38, ?c38i, ?c38t, ?c38d, ?c38x, ?c39, ?c40, ?c41, ?c42, ?c43⟩
   case c1 => exact hm.df.trans hdf
   case c2 => exact rsp_call h hrsp
   case c3 => exact rtPre_dispatch h hSr hrt1 hk1 hrsp
@@ -1179,6 +1188,7 @@ theorem transform_pre (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   case c38i => exact inline_leaf h hSr hrt1 hrsp hfs hk1
   case c38t => exact scratchTls_leaf h hS8 hfs hk1
   case c38d => exact commit_scratchDtpoff h
+  case c38x => exact commit_cxa h
   case c39 => rw [hstk]; exact hSA
   case c40 => exact fun p hp => sShared p (DispatchReads.panic_or_shared hp)
   case c41 => exact sAdm

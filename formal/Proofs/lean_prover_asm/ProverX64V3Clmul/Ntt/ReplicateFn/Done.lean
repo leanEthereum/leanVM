@@ -138,16 +138,11 @@ theorem RInv.post (h : X.Pre rt) {σ' : RtState} {lc : Nat → BitVec 64 × Nat}
     fun q hq ↦ (hpm q).mp hq, fun i hi' q hq ↦ .inl (hi.newLines i hi' q hq),
     fun b hb hnb q hq ↦ .inl (hi.newLive b hb hnb q hq), ?own⟩, hsv, hdf, ?same⟩, hi.newIn⟩
   case offLive =>
-    intro q hq b hb hin
-    have hq0 := (hpm q).mp hq
-    by_cases hbl : b ∈ X.σ.live
-    · exact h.ready.2.2.2.2 q hq0 b hbl hin
-    · obtain ⟨-, hown, -, hreg⟩ := h.reads (.inl hq0)
-      rcases hi.newLive b hb hbl q hin with ho | hu | ⟨i, hi', hl⟩
-      · exact hown ho
-      · have := h.poolAt.2.2.2.2.2.2.2.2.2.2.2.1 q hq0
-        rw [Option.isNone_iff_eq_none] at hu; rw [hu] at this; cases this
-      · exact hreg ⟨_, List.mem_append_left _ (RX.Pre.line_mem hi'), hl⟩
+    -- the pool's blocks stay live: a block holding a byte of the pool's memory is no scratch line
+    obtain ⟨⟨-, -, -, -, -, -, hT1⟩, -, -, -, hcl, hcnw, hPL⟩ := h.ready
+    refine ⟨hcl, hcnw, hPL.of_agree hT1 harr fun b hb ⟨q, hin, hq⟩ ↦ hi.live b hb fun hsc ↦ ?_⟩
+    obtain ⟨i, hi', rfl⟩ := List.mem_map.mp hsc
+    exact (h.reads (.inl hq)).2.2.2 ⟨_, List.mem_append_left _ (RX.Pre.line_mem (List.mem_range.mp hi')), hin⟩
   case own =>
     intro p hp
     rcases hi.own p hp with ho | hu | ⟨i, hi', hl⟩

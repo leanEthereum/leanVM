@@ -1,7 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Ntt.Transform.Spec
-public import ProverX64V3Clmul.Ntt.Transpose.TlsCall
+public import ProverX64V3Clmul.Ntt.Transform.Tls
 public import ProverAsm.Bus.X64.BalanceCallees.TasksNext.DivW
 
 /-!
@@ -112,69 +111,6 @@ theorem Pre.rows_full {c : Call} (h : Pre c) (hrl : c.plan.readsLanes = false) :
   rw [hrl] at h1
   cases h1
 
-/-- **A byte of the cuts' regions** is none of the runtime's at the entry and no worker's scratch, and is data
-memory at the entry. -/
-theorem Pre.regs_safe {c : Call} (h : Pre c) {q : BitVec 64} (hq : InRegions c.regs q) :
-    ¬ c.σ.own q ∧ ¬ InRegions (c.sc.regions c.T) q ∧ (c.m0.dmem.get? q).isSome := by
-  obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, hrdx, -, -, -, -, -, -, -, -, hr8, -, -, -, -, -, -, -, -, -,
-    -, hmap8, -, -, hmapres, hR, hSP, -, -, -, -, -, hSA, -⟩ := h.pre
-  obtain ⟨hall, -⟩ := h.entry_facts
-  let rs := (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-    tableRegions transformTables ++ trInl c.sc)
-  have mem : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ rs := fun r hr ↦
-    List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
-  -- a byte of one of `rs`, data memory at the entry
-  have ofRs : ∀ r ∈ rs, InRange r.1 r.2 q → (c.m0.dmem.get? q).isSome →
-      ¬ c.σ.own q ∧ ¬ InRegions (c.sc.regions c.T) q ∧ (c.m0.dmem.get? q).isSome := fun r hr hin hm ↦ by
-    obtain ⟨i, hi, rfl⟩ := inRange_off hin
-    exact ⟨(hR.1 r hr).2.1 i hi, fun hs ↦ hSP _ hs ⟨r, hr, hin⟩, hm⟩
-  -- the entry's regions' bytes are data memory
-  have hmap : ∀ x ∈ [(rspOf c.m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg c.m0 .rdx, 33),
-      (reg c.m0 .rsi, 48), (reg c.m0 .r8, 32), (reg c.m0 .rdi, 48), (addrOf topologyLabel, 20)],
-      InRange x.1 x.2 q → (c.m0.dmem.get? q).isSome := fun x hx hin ↦ by
-    obtain ⟨i, hi, rfl⟩ := inRange_off hin
-    exact (hall x hx).2 i hi
-  obtain ⟨r, hr, hin⟩ := hq
-  simp only [Call.regs, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
-  · -- the frame: the stack at the entry, or the stack argument above the return address
-    have hS0 := hRt.1.1
-    have hS := h.stack
-    have hr8 := hRt.1.2.1
-    have hnw := (hR.1 _ List.mem_cons_self).1.1
-    unfold NoWrap at hnw
-    simp only [off] at hnw hmap8
-    unfold InRange at hin
-    simp only [fsz] at hin hS
-    by_cases hlo : (q - (rspOf c.m0 - BitVec.ofNat 64 624)).toNat < 632
-    · have hsr : scratchRet c.m0 c.S q := by
-        unfold scratchRet InRange
-        have : c.S < 2 ^ 64 := by omega
-        bv_omega
-      have hs := h.safe_stack hsr
-      exact ⟨hs.own, hs.scr, hs.mapped⟩
-    · have hin' : InRange (off (rspOf c.m0) 8) 8 q := by
-        unfold InRange off
-        bv_omega
-      obtain ⟨i, hi, rfl⟩ := inRange_off hin'
-      exact ofRs _ List.mem_cons_self hin' (hmap8 i hi)
-  · -- the window's header, inside its `windowBytes`
-    refine ofRs (c.a.win, windowBytes) (mem _ (by simp [TransformArgs.regions])) ?_ (hmap (reg c.m0 .rdx, 33) (by simp) hin)
-    rw [← hrdx]
-    unfold InRange at hin ⊢
-    simp only [windowBytes] at hin ⊢
-    omega
-  · exact ofRs (reg c.m0 .rsi, nttBytes) (mem _ (by simp [TransformArgs.regions, nttRegions])) hin
-      (hmap (reg c.m0 .rsi, 48) (by simp) hin)
-  · exact ofRs (c.a.src, 32) (mem _ (by simp [TransformArgs.regions])) (by rw [← hr8]; exact hin)
-      (hmap (reg c.m0 .r8, 32) (by simp) hin)
-  · exact ofRs (reg c.m0 .rdi, 48) (mem _ (by simp [TransformArgs.regions])) hin
-      (hmap (reg c.m0 .rdi, 48) (by simp) hin)
-  · have hd : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := .inr (.inl hin)
-    obtain ⟨-, hown, -, hn⟩ := hSA.2.2.2 q hd
-    exact ⟨hown, fun ⟨r, hr, hin⟩ ↦ hn ⟨r, List.mem_append_left _ hr, hin⟩,
-      hmap (addrOf topologyLabel, 20) (by simp) hin⟩
-
 end
 
 /-! ## The tile -/
@@ -202,75 +138,10 @@ theorem low16_replaceLow (x : BitVec 64) (v : BitVec 16) : low .W16 (x.replaceLo
   rw [BitVec.getElem_append]
   simp [hi]
 
-/-- A worker's scratch line's block is among the scratches' bytes. -/
-theorem blocks_regions {sc : Scratches} {T : Nat} {p : BitVec 64} (h : InRegions (sc.blocks T) p) :
-    InRegions (sc.regions T) p := by
-  obtain ⟨r, hr, hin⟩ := h
-  simp only [Scratches.blocks, List.mem_map, List.mem_range] at hr
-  obtain ⟨i, hi, rfl⟩ := hr
-  exact ⟨_, List.mem_flatMap.2 ⟨i, List.mem_range.2 hi, by simp⟩, hin⟩
-
 /-! ## The step -/
 
 section
 variable [Host] {k : Nat} {c : Call} {PM : PMem}
-
-/-- A byte of the stack at the entry below the frame is in the outer memory. -/
-theorem Pre.stack_out (hp : Pre c) {a : BitVec 64} (hs : scratchRet c.m0 c.S a)
-    (hlo : a.toNat < (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat) : c.Out a := by
-  obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, hrdx, -, -, -, -, -, -, -, -, hr8, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, hR, -, -, -, -, -, -, hSA, -⟩ := hp.pre
-  have hS0 := hRt.1.1
-  have hnwS : NoWrap (rspOf c.m0 - BitVec.ofNat 64 c.S) (c.S + 8) := by
-    have := hRt.1.2.1
-    have := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf c.m0) (n := c.S) hS0
-    unfold NoWrap
-    omega
-  let rs := (off (rspOf c.m0) 8, 8) :: (c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++
-    tableRegions transformTables ++ trInl c.sc)
-  have mem : ∀ r ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb, r ∈ rs := fun r hr ↦
-    List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_append_left _ hr))
-  have ofRs : ∀ r ∈ rs, InRange r.1 r.2 a → False := fun r hr hin ↦
-    not_both_of_apart (hR.1 r hr).1.2 (hR.1 r hr).1.1 hnwS hin hs
-  rintro ⟨r, hr, hin⟩
-  simp only [Call.regs, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl
-  · -- the frame and the stack argument: the stack argument is a region apart from the stack
-    by_cases ha : InRange (off (rspOf c.m0) 8) 8 a
-    · exact ofRs _ List.mem_cons_self ha
-    have hS := hp.stack
-    have hS1 := hRt.1.2.1
-    unfold InRange at hin ha
-    simp only [off, fsz] at hin hlo hS ha
-    have := a.isLt
-    have := (rspOf c.m0).isLt
-    have e624 : (rspOf c.m0 - BitVec.ofNat 64 624).toNat = (rspOf c.m0).toNat - 624 :=
-      ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
-    rw [e624] at hlo
-    rw [BitVec.toNat_sub, e624] at hin
-    rw [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at ha
-    omega
-  · refine ofRs (c.a.win, windowBytes) (mem _ (by simp [TransformArgs.regions])) ?_
-    rw [← hrdx]
-    unfold InRange at hin ⊢
-    simp only [windowBytes] at hin ⊢
-    omega
-  · exact ofRs (reg c.m0 .rsi, nttBytes) (mem _ (by simp [TransformArgs.regions, nttRegions])) hin
-  · exact ofRs (c.a.src, 32) (mem _ (by simp [TransformArgs.regions])) (by rw [← hr8]; exact hin)
-  · exact ofRs (reg c.m0 .rdi, 48) (mem _ (by simp [TransformArgs.regions])) hin
-  · exact (hSA.2.2.2 a (.inr (.inl hin))).1 hs
-
-omit [Host] in
-/-- A smaller stack's bytes below RSP are a larger one's. -/
-theorem scratch_mono {m : MachineData} {S S' : Nat} (hS : S ≤ (rspOf m).toNat) (hle : S' ≤ S)
-    {p : BitVec 64} (hp : scratch m S' p) : scratch m S p := by
-  unfold scratch InRange at *
-  have := p.isLt
-  have := (rspOf m).isLt
-  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat] at hp ⊢
-  rw [Nat.mod_eq_of_lt (show S' < 2 ^ 64 by omega)] at hp
-  rw [Nat.mod_eq_of_lt (show S < 2 ^ 64 by omega)]
-  omega
 
 /-- **From `c196`**: `transpose_lane_major`'s setup, its asserts refuted, then `__tls_get_addr`'s call into
 `c291`. -/
@@ -518,193 +389,76 @@ theorem Call.s196 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       S.reg .rsp = some (.ptr 0 0) → ((r14S q r).eval (c196.envAt k g1 st.data)).toNat = 2 ^ m / 2 ^ a →
       Eventually (step1 Host.exe) (fun s => AtStop s ∨ c.Lands k PM c291 s) s1 := by
     intro S s1 q r hm hpc hok hcov hσ hrdi hrsp h31
-    have hk1 : Kept st.data.dmem s1.data.dmem := hm.kept_ro hA1.wf
-    have hk0 : Kept c.m0.dmem s1.data.dmem := fun p hp => hk1 p (hA1.kept p hp)
-    have hw : writesWithin S limF = true := by
-      have := hok
-      simp only [callOk2, Bool.and_eq_true] at this
-      exact this.1.1.1.1.2
-    have hW := hm.sameOutside_within hA1.wf hw
-    have h17 : g1 17 = rspOf c.m0 - BitVec.ofNat 64 fsz := by
-      rw [← hA1.fixed.base, BitVec.add_sub_cancel]
-    have hPM1 : PM 196 g1 s1.data := hPM.frame 196 196 g1 g1 st.data s1.data (.inl rfl) (fun _ _ => rfl)
-      (hW.mono fun a h => walkW_of_lim hA1 hAp (fun q hq => .inl (List.mem_singleton.mp hq)) h) hk1 hA1.p.2
-    have hb0 : (c196.envAt k g1 st.data).base 0 = g1 17 :=
-      Env.base_eq (n := fsz + 8) (by show (c196.regions g1)[0]? = _; rw [Cut.regions_get]; rfl)
-    have hrsp1 : rspOf s1.data = g1 17 := by
-      rw [show rspOf s1.data = _ from hm.regs .rsp _ hrsp]
-      show (c196.envAt k g1 st.data).base 0 + BitVec.ofInt 64 0 = _
-      rw [hb0, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    obtain ⟨σ, hpre, hown, hword, hcont⟩ := hT.tls 196 291 g1 s1.data (by decide) hPM1 hrsp1
-    have hrdi1 : reg s1.data .rdi = addrOf inTaskTlsIndexLabel := hm.regs .rdi _ hrdi
-    obtain ⟨-, -, hRt, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -, -, -, hIDP, -⟩ := hp.pre
-    have hnwIT : NoWrap (addrOf inTaskTlsIndexLabel) 16 :=
-      (hR.1 (addrOf inTaskTlsIndexLabel, 16) (by simp [inlineDispatchRegions, tlsIndexRegions])).1.1
-    have hS0 := hRt.1.1
-    have hS := hp.stack
-    have e1 : (rspOf c.m0 - BitVec.ofNat 64 fsz).toNat = (rspOf c.m0).toNat - fsz :=
-      ProverAsm.Commit.X64.toNat_sub_ofNat (by omega)
-    have hSS : c.S - fsz ≤ (rspOf s1.data).toNat := by rw [hrsp1, h17, e1]; omega
-    -- a byte below RSP for `__tls_get_addr` is in the outer memory
-    have hscrOut : ∀ p, scratch s1.data Sr p → c.Out p := fun p hp' => by
-      have e2 : (rspOf c.m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sr).toNat = (rspOf c.m0).toNat - fsz - Sr :=
-        by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), e1]
-      have e3 : (rspOf c.m0 - BitVec.ofNat 64 c.S).toNat = (rspOf c.m0).toNat - c.S :=
-        ProverAsm.Commit.X64.toNat_sub_ofNat hS0
-      unfold scratch InRange at hp'
-      rw [hrsp1, h17, BitVec.toNat_sub, e2] at hp'
-      have := p.isLt
-      have := hRt.1.2.1
-      refine hp.stack_out ?_ ?_
-      · unfold scratchRet InRange
-        rw [BitVec.toNat_sub, e3]
-        omega
-      · rw [e1]
-        omega
-    refine Eventually.mono (At2.call hA1 hm hpc (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ)
-        ⟨ProverX64V3Clmul.Ntt.Transpose.RtPre.mono hpre hSr, by rw [hrdi1]; exact fun i hi => hk0 _ (hIDP.2.2.1 i hi),
-          by rw [hrdi1]; exact hnwIT, hm.df.trans hB.df⟩ rfl
-        (Rc := fun a ↦ σ.own a ∨ scratch s1.data Sr a ∨ (fun _ ↦ False) a ∨ (s1.data.dmem.get? a).isNone)
-        hok ?_) fun s2 h => .inr ⟨_, h⟩
-    intro st2 ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩
-    -- the ghosts at `c291`
-    have glow : ∀ j, j < 30 → gC (σ291 S) [(.rax, 30)] [] (c196.envAt k g1 st.data) st2.data j = (c196.envAt k g1 st.data).vars j := fun j hj => by
-      have hl : (σ291 S).lookup j = none := by
-        rw [hσ]
-        have hall : (σ291v (r14S q r)).all (fun q => decide (30 ≤ q.1)) = true := rfl
-        cases hl : (σ291v (r14S q r)).lookup j with
-        | none => rfl
-        | some v =>
-          have := List.all_eq_true.mp hall _ (mem_of_lookup hl)
-          simp only [decide_eq_true_eq] at this
-          omega
-      unfold gC
-      simp only [List.find?, show ((30 : Nat) == j) = false from by simpa using (show (30 : Nat) ≠ j by omega)]
-      simp only [sv, hl, Option.getD_none]
-      rfl
-    have gσ : ∀ j, j ≠ 30 → gC (σ291 S) [(.rax, 30)] [] (c196.envAt k g1 st.data) st2.data j = (sv (σ291v (r14S q r)) j).eval (c196.envAt k g1 st.data) :=
-      fun j hj => by
-        unfold gC
-        simp only [List.find?, show ((30 : Nat) == j) = false from by simpa using (show (30 : Nat) ≠ j by omega)]
-        rw [hσ]
-    have glow2 : ∀ j, j < 30 → gC (σ291 S) [(.rax, 30)] [] (c196.envAt k g1 st.data) st2.data j = g j := fun j hj =>
-      (glow j hj).trans (eg j (by omega))
-    refine ⟨CallEff.of_rtpost hpost hk0 (fun a ha => ?_) (fun a ha => .inl (hscrOut a ha)) (fun _ h => h.elim)
-        (fun r b n hr i hi => hk1 _ (hA1.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
-      fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => ?_,
-      fun q hq => absurd hq List.not_mem_nil, fun a h => ?_, ?_⟩
-    · -- the runtime's new bytes are the outer memory's, or not data memory at the entry
-      rcases hown a ha with h | h | h
-      · exact .inl fun hr => (hp.regs_safe hr).1 h
-      · exact .inr h
-      · exact .inl fun hr => (hp.regs_safe hr).2.1 (blocks_regions h)
-    · -- the cut's regions are none of the runtime's and off `__tls_get_addr`'s stack
-      have hno := hA1.outer r b n hr (by simp [c196, base, baseT]) i hi
-      have hreg : InRegions c.regs (b + BitVec.ofNat 64 i) := Classical.not_not.mp hno
-      obtain ⟨hown0, hscr0, hmap0⟩ := hp.regs_safe hreg
-      rcases h with h | h | h
-      · rcases hown _ h with h | h | h
-        · exact hown0 h
-        · unfold Unm at h
-          rw [Option.isNone_iff_eq_none.mp h] at hmap0
-          cases hmap0
-        · exact hscr0 (blocks_regions h)
-      · exact hno (hscrOut _ h)
-      · exact h
-    · -- the stack argument's alias
-      have hBl : BaseLike c291 := baseT_like
-      rw [hBl.aliases] at hq
-      simp only [stkA, List.mem_singleton] at hq
-      subst hq
-      have hal := hA1.m.aliases (.ptr 0 632) 6 0 (by unfold Cut2.S; rfl)
-      have e0 : ∀ (B : Cut2) (g' : Nat → BitVec 64) (d : MachineData), B.rs = entry.rs ++ [stkR] →
-          (B.envAt k g' d).base 0 = g' 17 ∧ (B.envAt k g' d).base 6 = g' 19 := fun B g' d h => by
-        refine ⟨Env.base_eq (n := fsz + 8) ?_, Env.base_eq (n := 8) ?_⟩ <;>
-          · show (B.regions g')[_]? = _
-            rw [Cut.regions_get, h]
-            rfl
-      obtain ⟨a0, a6⟩ := e0 c196 g1 st.data rfl
-      obtain ⟨b0, b6⟩ := e0 c291 (gC (σ291 S) [(.rax, 30)] [] (c196.envAt k g1 st.data) st2.data) st2.data hBl.rs
-      show (c291.envAt k _ st2.data).base 0 + BitVec.ofInt 64 632 = _
-      rw [b0, b6, glow 17 (by decide), glow 19 (by decide)]
-      have : (c196.envAt k g1 st.data).base 0 + BitVec.ofInt 64 632 = (c196.envAt k g1 st.data).base 6 + BitVec.ofInt 64 0 := hal
-      rwa [a0, a6] at this
-    · -- the frame stays dirty, the source's tag the heap part
-      rcases covered_cov (H' := c.heap 291 (gC (σ291 S) [(.rax, 30)] [] (c196.envAt k g1 st.data) st2.data)) (gC_gok _ _ _ _ _) hcov
-        (fun _ h => h) a h with h | h
-      · exact .inl h
-      · exact .inr (.inl h)
-    · -- the fact at `c291`
-      have hpost' : RtPost c.rt (c.S - fsz) σ σ' (fun _ ↦ False) s1.data st2.data :=
-        ⟨hpost.1, hpost.2.1, hpost.2.2.1,
-          hpost.2.2.2.1.mono fun p h => h.imp_right (Or.imp_left (scratch_mono hSS hSr)), hpost.2.2.2.2⟩
-      refine ⟨⟨by decide, ⟨hdf2, by rw [glow2 21 (by decide)]; exact hB.logd,
-        by rw [glow2 29 (by decide)]; exact hB.num⟩,
-        fun _ => by rw [glow2 22 (by decide)]; exact hb.g22 (by decide),
-        fun _ => by rw [glow2 23 (by decide)]; exact hb.g23 (by decide),
-        fun h => absurd h (by decide),
-        fun _ => by rw [glow2 25 (by decide)]; exact hb.g25 (by decide),
-        fun _ => by rw [glow2 26 (by decide)]; exact hb.g26 (by decide),
-        fun _ => by rw [glow2 27 (by decide)]; exact hb.g27 (by decide),
-        fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
-        fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
-        fun h => absurd h (by decide), fun _ _ => hrl, fun _ => ?_, fun h => absurd h (by decide)⟩,
-        hcont _ σ' st2.data (fun j hj => glow j (by omega)) hpost' hlive⟩
-      have hA4 : 2 ^ a ≤ 4096 := le_trans (Nat.le_mul_of_pos_right _ hn0) htrn
-      have t_a : (BitVec.ofNat 64 (2 ^ a)).toNat = 2 ^ a := by
-        rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
-      have hite01 : ∀ b : SBool, (Sym.ite b (.lit 1) (.lit 0)).eval (c196.envAt k g1 st.data) = 0#64 ∨
-          (Sym.ite b (.lit 1) (.lit 0)).eval (c196.envAt k g1 st.data) = 1#64 := fun b => by
-        simp only [Sym.eval]
-        split
-        · exact .inr rfl
-        · exact .inl rfl
-      have l0 : (c196.envAt k g1 st.data).load 1 0 8 = BitVec.ofNat 64 c.a.w.toNat :=
-        Call.win_load hp hA1 hAp rfl (o := 0) (by decide)
-          (by rw [show ProverAsm.Statement.Commit.off c.a.win 0 = c.a.win from BitVec.add_zero _]; exact hwin.1)
-      have s8 : (c196.envAt k g1 st.data).load 3 8 8 = BitVec.ofNat 64 c.a.msgPtr.toNat :=
-        Call.src_load hp hA1 hAp (by decide) (o := 8) (by decide) (by decide) h8
-      simp only [hn, hmdef, htrd]
-      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-      · rw [gσ 62 (by decide)]
-        show (BinOp.apply .sub .W64 ((c196.envAt k g1 st.data).load 1 16 8) ((c196.envAt k g1 st.data).load 3 24 8)).toNat = _
-        rw [l16, s24, sub_nat hnlN (by omega), BitVec.toNat_ofNat]
-        exact Nat.mod_eq_of_lt (by omega)
-      · rw [gσ 63 (by decide)]
-        show (tileS.eval (c196.envAt k g1 st.data)).toNat = _
-        rw [hTile, t_a]
-      · rw [gσ 64 (by decide)]
-        exact hite01 _
-      · rw [gσ 65 (by decide)]
-        show (rowsS.eval (c196.envAt k g1 st.data)).toNat = _
-        simp only [rowsS, Sym.eval, hmS, a_rows]
-        exact t_rows
-      · rw [gσ 66 (by decide)]
-        show (c196.envAt k g1 st.data).load 1 0 8 = _
-        rw [l0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-      · rw [gσ 67 (by decide)]
-        show (BinOp.apply .mul .W64 (tileS.eval (c196.envAt k g1 st.data)) ((c196.envAt k g1 st.data).load 1 16 8)).toNat = _
-        rw [hTile, l16, mul_nat, BitVec.toNat_ofNat]
-        exact Nat.mod_eq_of_lt (by omega)
-      · rw [gσ 68 (by decide)]
-        show (BinOp.apply .shl .W64 ((c196.envAt k g1 st.data).load 1 16 8) (mS.eval (c196.envAt k g1 st.data))).toNat = _
-        rw [l16, hmS, a_nm]
-        exact t_nm
-      · rw [gσ 69 (by decide)]
-        show (c196.envAt k g1 st.data).load 3 8 8 = _
-        rw [s8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-      · rw [gσ 78 (by decide)]
-        show ((c196.envAt k g1 st.data).load 3 16 8).toNat = _
-        rw [s16, t_len]
-      · rw [gσ 79 (by decide)]
-        show ((c196.envAt k g1 st.data).load 1 16 8).toNat = _
-        rw [l16, t_n]
-      · show gC (σ291 S) [(.rax, 30)] [] (c196.envAt k g1 st.data) st2.data 30 = _
-        simp only [gC, List.find?, beq_self_eq_true]
-        rw [show st2.data.regs.get64 .rax = reg st2.data .rax from rfl, hrax, hrdi1, hword.2]
-        exact BitVec.add_zero _
-      · rw [gσ 31 (by decide)]
-        exact h31
+    refine Eventually.mono (Call.tlsLeaf (A := c196) (B := c291) (i := 196) (j := 291) (g := g1) (st := st) (S := S)
+      (σ := σ291 S) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl (by decide) (fun _ _ _ h => h) hA1 hm
+      hpc hok hcov (by rw [hσ]; rfl) hrdi hrsp ?_) fun _ h => h
+    intro g' d glow g30 gσ hdf
+    have glow2 : ∀ j, j < 30 → g' j = g j := fun j hj => (glow j hj).trans (eg j (by omega))
+    have gσ' : ∀ j, j ≠ 30 → g' j = (sv (σ291v (r14S q r)) j).eval (c196.envAt k g1 st.data) := fun j hj => by
+      rw [gσ j hj, hσ]
+    refine ⟨by decide, ⟨hdf, by rw [glow2 21 (by decide)]; exact hB.logd,
+      by rw [glow2 29 (by decide)]; exact hB.num⟩,
+      fun _ => by rw [glow2 22 (by decide)]; exact hb.g22 (by decide),
+      fun _ => by rw [glow2 23 (by decide)]; exact hb.g23 (by decide),
+      fun h => absurd h (by decide),
+      fun _ => by rw [glow2 25 (by decide)]; exact hb.g25 (by decide),
+      fun _ => by rw [glow2 26 (by decide)]; exact hb.g26 (by decide),
+      fun _ => by rw [glow2 27 (by decide)]; exact hb.g27 (by decide),
+      fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
+      fun h => absurd h (by decide), fun h => absurd h (by decide), fun h => absurd h (by decide),
+      fun h => absurd h (by decide), fun _ _ => hrl, fun _ => ?_, fun h => absurd h (by decide)⟩
+    have hA4 : 2 ^ a ≤ 4096 := le_trans (Nat.le_mul_of_pos_right _ hn0) htrn
+    have t_a : (BitVec.ofNat 64 (2 ^ a)).toNat = 2 ^ a := by
+      rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
+    have hite01 : ∀ b : SBool, (Sym.ite b (.lit 1) (.lit 0)).eval (c196.envAt k g1 st.data) = 0#64 ∨
+        (Sym.ite b (.lit 1) (.lit 0)).eval (c196.envAt k g1 st.data) = 1#64 := fun b => by
+      simp only [Sym.eval]
+      split
+      · exact .inr rfl
+      · exact .inl rfl
+    have l0 : (c196.envAt k g1 st.data).load 1 0 8 = BitVec.ofNat 64 c.a.w.toNat :=
+      Call.win_load hp hA1 hAp rfl (o := 0) (by decide)
+        (by rw [show ProverAsm.Statement.Commit.off c.a.win 0 = c.a.win from BitVec.add_zero _]; exact hwin.1)
+    have s8 : (c196.envAt k g1 st.data).load 3 8 8 = BitVec.ofNat 64 c.a.msgPtr.toNat :=
+      Call.src_load hp hA1 hAp (by decide) (o := 8) (by decide) (by decide) h8
+    simp only [hn, hmdef, htrd]
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [gσ' 62 (by decide)]
+      show (BinOp.apply .sub .W64 ((c196.envAt k g1 st.data).load 1 16 8) ((c196.envAt k g1 st.data).load 3 24 8)).toNat = _
+      rw [l16, s24, sub_nat hnlN (by omega), BitVec.toNat_ofNat]
+      exact Nat.mod_eq_of_lt (by omega)
+    · rw [gσ' 63 (by decide)]
+      show (tileS.eval (c196.envAt k g1 st.data)).toNat = _
+      rw [hTile, t_a]
+    · rw [gσ' 64 (by decide)]
+      exact hite01 _
+    · rw [gσ' 65 (by decide)]
+      show (rowsS.eval (c196.envAt k g1 st.data)).toNat = _
+      simp only [rowsS, Sym.eval, hmS, a_rows]
+      exact t_rows
+    · rw [gσ' 66 (by decide)]
+      show (c196.envAt k g1 st.data).load 1 0 8 = _
+      rw [l0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    · rw [gσ' 67 (by decide)]
+      show (BinOp.apply .mul .W64 (tileS.eval (c196.envAt k g1 st.data)) ((c196.envAt k g1 st.data).load 1 16 8)).toNat = _
+      rw [hTile, l16, mul_nat, BitVec.toNat_ofNat]
+      exact Nat.mod_eq_of_lt (by omega)
+    · rw [gσ' 68 (by decide)]
+      show (BinOp.apply .shl .W64 ((c196.envAt k g1 st.data).load 1 16 8) (mS.eval (c196.envAt k g1 st.data))).toNat = _
+      rw [l16, hmS, a_nm]
+      exact t_nm
+    · rw [gσ' 69 (by decide)]
+      show (c196.envAt k g1 st.data).load 3 8 8 = _
+      rw [s8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    · rw [gσ' 78 (by decide)]
+      show ((c196.envAt k g1 st.data).load 3 16 8).toNat = _
+      rw [s16, t_len]
+    · rw [gσ' 79 (by decide)]
+      show ((c196.envAt k g1 st.data).load 1 16 8).toNat = _
+      rw [l16, t_n]
+    · exact g30
+    · rw [gσ' 31 (by decide)]
+      exact h31
   refine walk_then hk w234 hA1.wf ⟨trivial, trivial, trivial, trivial⟩ (by rw [hps]) hms
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- 1608, `assert!(rows % tile_rows == 0)`: both powers of two

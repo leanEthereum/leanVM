@@ -386,7 +386,7 @@ theorem pool_drain (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 
   swap
   · exact .done _ (.inr hstop)
   have hran := DrainPost.ranInOrder (upToBlocks_eq _) he.upTo hpost
-  obtain ⟨⟨cs, π, dd, σ', lines', -, -, hdd, hso, hstep, -, hkeep⟩, hsv3, hdf3⟩ := hpost
+  obtain ⟨⟨cs, π, dd, σ', lines', -, -, hdd, hso, hstep, -, hkeep, -⟩, hsv3, hdf3⟩ := hpost
   set M2 := st3.data.dmem with hM2
   -- What `drain` keeps.
   have hkD : ∀ q, ¬ scratch m (Sd + drainFrame) q → ¬ InRange (X.pool + BitVec.ofNat 64 poolCounter) 8 q →

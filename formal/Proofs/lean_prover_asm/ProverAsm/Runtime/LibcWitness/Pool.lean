@@ -167,7 +167,8 @@ theorem topologyInit_spec (hp : Placed libc k) (htopo : addrOf topologyLabel = t
     hout _ fun hr => hstk _ hr (slot_scratchRet hpre.1 hi')
   refine Eventually.mono (ret1 hp (i := 21) rfl (by simp [topor]) e_topor rfl rfl rfl (by decide)
     hpc1 (stackOk_zero hpre.1) (Match.reg_eq hm hm1 rfl rfl) hslot)
-    fun st2 ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, σ, 1, ?_, fun _ h => .inl h, fun _ h => h, ?_⟩
+    fun st2 ⟨h1, h2, h3, _, h5⟩ => ⟨h1, h2, σ, 1, ?_, fun _ h => .inl h, fun _ h => h, ?_,
+      fun p _ hu => by rw [h3, hout p (not_inRange_of_unm hmap hu)]; exact hu⟩
   · refine ⟨(Match.saved hm hm1 hwf rfl (by decide)).trans h5,
       ⟨h, hi.ofKept (fun _ _ h => h) rfl fun p hp' => by
         rw [h3, hout p (not_inRange_heap (by decide) hp')]⟩,
@@ -569,7 +570,8 @@ theorem pool_liveApart {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv �
 the pool between two dispatches at `h + 16` with its worker's array at `h + 672`, both blocks live. -/
 theorem pool_post {dtpoff : Nat} {σ : RtState} {m m' : MachineData} {h : Nat} (hpre : RtPre wrt S σ m)
     (hi : HeapInv σ m.dmem h) (hroom : h ≤ 0x1ffffd40) (hnp : NoPanic m.dmem)
-    (hpanic : addrOf globalPanicCountLabel = panicW) (hpool : addrOf poolLabel = poolW) (hs : Saved m m')
+    (hpanic : addrOf globalPanicCountLabel = panicW) (hpool : addrOf poolLabel = poolW)
+    (hmapP : Mapped m.dmem poolW 16) (hs : Saved m m')
     (hk : Kept m.dmem m'.dmem)
     (hout : ∀ q, ¬ InRange poolW 16 q → ¬ InRange (BitVec.ofNat 64 h) 688 q → ¬ InRange bumpW 8 q →
       m'.dmem.get? q = m.dmem.get? q)
@@ -588,7 +590,7 @@ theorem pool_post {dtpoff : Nat} {σ : RtState} {m m' : MachineData} {h : Nat} (
     ∃ σ' p wp tbs, RtPost wrt S σ σ' (InRange (addrOf poolLabel) 16) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
       PoolAt p wp 1 m'.dmem ∧
       (∀ q, PoolMem p wp 1 m'.dmem q → (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
-      PoolLive σ' p wp 1 m'.dmem ∧ WorkersFresh S σ σ' p wp 1 tbs dtpoff m m' := by
+      PoolLive σ' p wp 1 m'.dmem ∧ WorkersFresh S σ σ' p wp 1 tbs dtpoff m m' ∧ HoleKept m m' := by
   have hlo : 0x10000010 ≤ h := hi.lo
   let hb : BitVec 64 := BitVec.ofNat 64 h
   have hhw : hb.toNat = h := by rw [BitVec.toNat_ofNat]; omega
@@ -637,7 +639,10 @@ theorem pool_post {dtpoff : Nat} {σ : RtState} {m m' : MachineData} {h : Nat} (
       fun q hq => ?_, fun _ h' => .inl h'.1, ?_⟩,
     fun _ h' => .inl h'.1, fun b hb' => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb'), ?_,
     fun q hq => ?_, ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self, fun i hi' ho => ?_⟩,
-    fun _ h1 h2 => absurd h2 (by omega)⟩
+    fun _ h1 h2 => absurd h2 (by omega), fun q _ hu => by
+      rw [hout q (not_inRange_of_unm hmapP hu) (not_inRange_of_unm (fun i hi' => (hfree i (by omega)).2) hu)
+        (not_inRange_of_unm hi.bump.1 hu)]
+      exact hu⟩
   · -- Memory changed only in the runtime's memory and `POOL`.
     refine hout q (fun hr => hq (.inr (.inr (.inl (by rw [hpool]; exact hr)))))
       (fun hr => hq (.inl (hheap q hr))) (fun hr => hq (.inl (hbown q hr)))
@@ -776,7 +781,8 @@ theorem poolInit_spec {dtpoff : Nat} (hp : Placed libc k) (htopo : addrOf topolo
     fun st3 ⟨h1, h2, h3, _, h5⟩ => .inl ⟨h1, h2, ?_⟩
   have hs3 : Saved m st3.data := hs1.trans ((Match.saved hm hm2 hwf rfl (by decide)).trans h5)
   rw [← h3] at wH1 wH2 w552 w560 w568 w592 w600 w680 wB wP wO hout hk2 hnotW
-  exact pool_post hpre hi hroom hnp hpanic hpool hs3 hk2 hout hnotW wH1 wH2 w552 w560 w568 w592 w600 w680 wB wP wO
+  exact pool_post hpre hi hroom hnp hpanic hpool hmapP hs3 hk2 hout hnotW wH1 wH2 w552 w560 w568 w592 w600
+    w680 wB wP wO
 
 end
 

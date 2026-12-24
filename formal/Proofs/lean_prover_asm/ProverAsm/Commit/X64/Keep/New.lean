@@ -120,7 +120,8 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     hm.sameOutside_within hA.wf hwr
   have hfr : ∀ a, InLim (c0.envAt k (startG m0) m0) limN a → Fragment.InFrag m0 2888 a := fun a ha =>
     Fragment.inFrag_of_inLim h0 hF.noWrap (by decide) ha
-  have hrt1 : RtK rt σ0 T pool wp cell sc m0 σ0 st1.data := (rtK_start h).frame hk1 hsame (fun a ha =>
+  have hrt1 : RtK rt σ0 T pool wp cell sc m0 σ0 st1.data := (rtK_start h).frame hk1 hsame
+    (HoleKept.of_sameOutside hsame fun a ha => inFrag_isSome h hS8 (hfr a ha)) (fun a ha =>
     ⟨(hF.byte (hfr a ha)).1, fun l hl i hi he => hgot l hl i hi (he ▸ hfr a ha)⟩) fun a ha _ =>
     not_poolReads h hS8 (rtK_start h) (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) ha)))
   have hregs := hm.regs
@@ -175,7 +176,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   refine At2.callS (σ := σN) (res := []) (resM := []) (p := 5) (lim := limN) (clim := [(0, 1352, 1680)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hA hm ⟨hpc, hret⟩ (hnew σ0 _ _ _ _) hpre rfl hok fun st2 hq => ?_
-  obtain ⟨σ', np, up, ups, hpost, hng, hkl, hnl, hdf2, hbuild, hfresh, hpw⟩ := hq
+  obtain ⟨σ', np, up, ups, hpost, hng, hkl, hnl, hdf2, hbuild, hfresh, hpw, hhk⟩ := hq
   rw [hrdi] at hbuild hfresh hpw
   refine ⟨CallEff.of_rtpost_in hpost hk1 hown
       (fun a ha => .inl (outK_below h hS8 (Fragment.callee_scratch hstk hSr hrsp ha).1))
@@ -183,7 +184,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cN] at hq,
     fun q hq => by simp [cN] at hq, fun a ha => .inl (covered_all (gC_gok σN [] [] _ st2.data) hcov
       (ha.resolve_right fun h => h)),
-    hdf2, ⟨fun j h1 h2 => ?_, ?_, ?_, ?_⟩, σ', hrt1.post hk1 hpost hng hkl
+    hdf2, ⟨fun j h1 h2 => ?_, ?_, ?_, ?_⟩, σ', hrt1.post hk1 hpost hng hkl hhk
       (call_notPool h hSr hrt1 hrsp fun a ha => slotW_frame (o := 1344) (n := 328) (by decide) (by rw [hrdi] at ha; exact ha))
       (new_of_fresh hnl), np, up, ups, hbuild,
     fun r hr hn => freshK_of_fresh h.2.2.2.1.2.2.1 hk1 (fun _ h => .inl h) (hfresh r hr hn) hn,

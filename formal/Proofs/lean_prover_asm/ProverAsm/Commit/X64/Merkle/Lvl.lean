@@ -250,9 +250,9 @@ theorem cal_of [Kraken.Labels] {σ σ' : RtState} {d1 d2 : MachineData} {p : Bit
       (p = 0 ∨ (Blk σ0 m0 σ' p n ∧ BytesAt d2.dmem p (List.replicate n 0) ∧
         ∀ b nb, (b, nb) ∈ σ.live → 0 < nb → NoWrap b nb → Apart p n b nb)) := by
   rcases hal.2 with ⟨h0, hlive⟩ | ⟨hne, hH, -, hlive⟩
-  · exact ⟨rtF_post hf hk hal.1 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive), keeps_eq hlive, .inl h0⟩
+  · exact ⟨rtF_post hf hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_eq hlive) (new_eq hlive), keeps_eq hlive, .inl h0⟩
   · have hblk := blk_alloc hf hk hH hn hlive
-    exact ⟨rtF_post hf hk hal.1 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk), keeps_cons hlive,
+    exact ⟨rtF_post hf hk hal.1 hal.2.2 (fun _ h => h.elim) (keeps_cons hlive) (new_cons hlive hblk), keeps_cons hlive,
       .inr ⟨hblk, (hz hne).2, fun _ _ hb hnb hw => apart_new hH (fun _ h => h) hn hf hb hnb hw⟩⟩
 
 omit [Host] in

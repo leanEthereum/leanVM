@@ -50,7 +50,8 @@ structure SinkPost [Kraken.Labels] (rt : Runtime) (H : DataMem → List (BitVec 
 
 /-- **`SinkSpec` with the facts of the sink's return** `SinkPost` (each new live block the runtime's
 or unmapped memory and in the heap, the heap's blocks old or new) and its writes (memory changed only
-on the sink's bytes, the heap's blocks before and after it and its frame) besides its own. -/
+on the sink's bytes, the heap's blocks before and after it and its frame) and the hole left alone
+(`HoleKept`) besides its own. -/
 def SinkSpecR [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) : Prop :=
   ∀ σ k first xs, SpecOrStop sink.entry
@@ -65,7 +66,7 @@ def SinkSpecR [Host] (rt : Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : B
     (fun m m' ↦ (∃ σ', SinkRel j (RtFrame S σ σ' 0 noLines noLines m) m'.dmem (j.eff first xs m.dmem) ∧
         SinkPost rt H σ σ' m.dmem m'.dmem ∧
         SameOutside m.dmem m'.dmem (fun p ↦ J p ∨ HeapAt H m.dmem p ∨ HeapAt H m'.dmem p ∨
-          RtFrame S σ σ' 0 noLines noLines m p)) ∧ Saved m m' ∧ m'.df = false)
+          RtFrame S σ σ' 0 noLines noLines m p)) ∧ Saved m m' ∧ m'.df = false ∧ HoleKept m m')
 
 /-- `SinkSpec` states `SinkPost`'s facts: each new live block's bytes are `RtMem` with no scratch lines,
 the runtime's or unmapped memory. -/
@@ -73,11 +74,11 @@ theorem sinkSpecR_of_sinkSpec [Host] {rt : Runtime} {S : Nat} {sink : Sink} {j :
     {J : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} (h : SinkSpec rt S sink j J H) :
     SinkSpecR rt S sink j J H := fun σ k first xs m hm ↦
   (h σ k first xs m hm).mono fun _ h' ↦ h'.imp_left fun ⟨hpc, hrsp, ⟨σ', hrel, hrt, hkeep, hlive, hown, hnew,
-      hold, hmono, hnh, hfr⟩, hsv, hdf⟩ ↦
+      hold, hmono, hnh, hfr⟩, hsv, hdf, hh⟩ ↦
     ⟨hpc, hrsp, ⟨σ', hrel, ⟨hrt, hkeep, hown, hlive, fun b hb hn p hp ↦ (hnew b hb hn p hp).elim .inl
       fun h ↦ h.elim .inr fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _), hnh,
       fun b hb ↦ (hold b hb).imp_right fun h ↦ h.resolve_right fun ⟨_, hi, _⟩ ↦ absurd hi (Nat.not_lt_zero _),
-      hmono⟩, hfr⟩, hsv, hdf⟩
+      hmono⟩, hfr⟩, hsv, hdf, hh⟩
 
 /-- **What a claim keeps from call to call**, the runtime from `σ0` at its start `m0` (`Stk` the
 bytes of its stack it and the sink may write, the workers' scratches holding `lines` then and `lines'`
@@ -87,7 +88,8 @@ the runtime could change at the start (`RtMem`) outside the blocks handed out si
 every live block but the old lines kept, the lines now live, owned and new memory the runtime's,
 unmapped or an old line at the start; the heap's blocks the start's, new, or an old line the claim
 freed (and the sink's allocator handed out again); each block new since the start in the heap or a line
-now, and the start's heap kept (`LiveInHeap` at the claim's return). -/
+now, and the start's heap kept (`LiveInHeap` at the claim's return); no byte of the hole unmapped at the
+start mapped (`HoleKept` at the claim's return). -/
 structure Acc [Kraken.Labels] (rt : Runtime) (Stk : BitVec 64 → Prop) (σ0 : RtState) (T : Nat)
     (lines lines' : Nat → BitVec 64 × Nat) (m0 : MachineData) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (G : BitVec 64 → Prop) (σ : RtState) (m E : DataMem) :
@@ -109,6 +111,7 @@ structure Acc [Kraken.Labels] (rt : Runtime) (Stk : BitVec 64 → Prop) (σ0 : R
   pos0 : ∀ b ∈ σ0.live, 0 < b.2
   newInH : ∀ b ∈ σ.live, b ∉ σ0.live → b ∈ H m ∨ ∃ i < T, b = lineBlock (lines' i)
   heapMono : ∀ b ∈ H m0.dmem, b ∈ H m
+  hole : ∀ p, InHole p → (m0.dmem.get? p).isNone → (m.get? p).isNone
 
 /-- A byte the claim may keep across the sink's calls: not the sink's, not the runtime's, data memory
 at the claim's start, in none of the heap's blocks and none of the workers' lines (`lines`) then. -/
@@ -181,6 +184,7 @@ theorem acc_start (hrefl : ∀ d, j.Same d d) (hrt : RtAt rt σ0 m0.dmem)
   pos0 b hb := (hrt.2.1.2.2 b hb).2.2.2.2.1
   newInH _ hb hn := absurd hb hn
   heapMono _ h := h
+  hole _ _ h := h
 
 omit [Kraken.Labels] in
 /-- `RtMem` at the start is none of `Safe`'s. -/
@@ -230,10 +234,14 @@ theorem acc_stack {G : BitVec 64 → Prop} {σ : RtState} {m m' E : DataMem}
     RtAt.frame h.rtAt hk hs (fun p hsc ↦ h.safe_not_own (hss p hsc)) hsg,
     h.keeps, h.linesLive, h.linesNew, h.own, h.newMem, by rw [hH]; exact h.heapLive,
     by rw [hH]; exact h.heapOld, h.pos0, fun b hb hn ↦ by rw [hH]; exact h.newInH b hb hn,
-    fun b hb ↦ by rw [hH]; exact h.heapMono b hb⟩, hH⟩
+    fun b hb ↦ by rw [hH]; exact h.heapMono b hb, fun p hh hn ↦ ?_⟩, hH⟩
   · rw [hs p fun hsc ↦ hp (.inr hsc), ho p fun hg ↦ hp (.inl hg)]
   · rw [hH] at hb
     exact hp.elim (h.offH p · b hb) fun hsc hin ↦ hsH b hb p hin hsc
+  · by_cases hsc : Stk p
+    · exact (some_none (hss p hsc).2.2.1 hn).elim
+    · rw [hs p hsc]
+      exact h.hole p hh hn
 
 omit [Kraken.Labels] in
 theorem isNone_of_kept {d d' : DataMem} (hk : Kept d d') {p : BitVec 64} (h : (d'.get? p).isNone) :
@@ -274,7 +282,8 @@ theorem acc_call {Out : BitVec 64 → Prop} (hseq : SinkSeq j J H Out) {G : BitV
     (hpre : j.Pre f xs mc.dmem)
     (hrel : SinkRel j (RtFrame Ss σ σ' 0 noLines noLines mc) m' (j.eff f xs mc.dmem))
     (hk : Kept mc.dmem m') (hstk : ∀ p, scratch mc Ss p → Stk p ∧ Safe σ0 T lines m0 J H p)
-    (hJ : ∀ p, J p → ¬ RtMem σ0 T lines m0.dmem p) :
+    (hJ : ∀ p, J p → ¬ RtMem σ0 T lines m0.dmem p)
+    (hhole : ∀ p, InHole p → (mc.dmem.get? p).isNone → (m'.get? p).isNone) :
     Acc rt Stk σ0 T lines lines' m0 j J H
       (fun p ↦ (G p ∧ ¬ NewHeap H mc.dmem m' p) ∨ RtFrame Ss σ σ' 0 noLines noLines mc p) σ' m'
       (j.eff f xs E) := by
@@ -309,7 +318,7 @@ theorem acc_call {Out : BitVec 64 → Prop} (hseq : SinkSeq j J H Out) {G : BitV
     (fun p hf ↦ ⟨hFJ p hf, fun ⟨b, hb, hin⟩ ↦ hFH p hf b hb hin⟩) h.rel hrel,
     ?_, ?_, ?_, fun p hp0 ↦ hk p (h.kept p hp0), hp.rtAt, fun b hb hne ↦ hp.keeps b (h.keeps b hb hne),
     fun i hi hpos ↦ hp.keeps _ (h.linesLive i hi hpos), h.linesNew, ?_, ?_, hp.heapLive, ?_, h.pos0, ?_,
-    fun b hb ↦ hp.heapMono b (h.heapMono b hb)⟩
+    fun b hb ↦ hp.heapMono b (h.heapMono b hb), fun p hh hn ↦ hhole p hh (h.hole p hh hn)⟩
   · -- sub
     rintro p (⟨hg, hnh⟩ | hsc | ⟨h1, h2⟩)
     · rcases h.sub p hg with hsc | ⟨hr, hn⟩
@@ -390,7 +399,8 @@ theorem acc_rt {G W : BitVec 64 → Prop} {σ σ' : RtState} {m m' E : DataMem} 
     (hnewl : ∀ p, InRange (lineBlock (lines'' w)).1 (lineBlock (lines'' w)).2 p → RtMem σ0 T lines m0.dmem p)
     (hown : ∀ p, σ'.own p → σ.own p ∨ (m.get? p).isNone ∨
       InRange (lineBlock (lines' w)).1 (lineBlock (lines' w)).2 p)
-    (hHl : ∀ b ∈ H m, b ≠ lineBlock (lines' w)) :
+    (hHl : ∀ b ∈ H m, b ≠ lineBlock (lines' w))
+    (hhole : ∀ p, InHole p → (m.get? p).isNone → (m'.get? p).isNone) :
     Acc rt Stk σ0 T lines lines'' m0 j J H (fun p ↦ G p ∨ W p) σ' m' E := by
   obtain ⟨d, hd, ho⟩ := h.rel
   -- The old line's bytes, and its block's, were the runtime's memory at the claim's start.
@@ -405,7 +415,7 @@ theorem acc_rt {G W : BitVec 64 → Prop} {σ σ' : RtState} {m m' E : DataMem} 
       exact .inr (.inr ⟨w, hwT, hp⟩)
     · exact h.newMem _ (h.linesLive w hwT hpos) h0 p hp
   refine ⟨⟨d, hd, fun p hp ↦ ?_⟩, ?_, ?_, ?_, fun p hp ↦ hk p (h.kept p hp), hrt, ?_, hll, ?_, ?_, ?_, ?_, ?_,
-    h.pos0, ?_, fun b hb ↦ by rw [hH]; exact h.heapMono b hb⟩
+    h.pos0, ?_, fun b hb ↦ by rw [hH]; exact h.heapMono b hb, fun p hh hn ↦ hhole p hh (h.hole p hh hn)⟩
   · rw [hs p fun hw ↦ hp (.inr hw), ho p fun hg ↦ hp (.inl hg)]
   · -- sub
     rintro p (hg | hw)

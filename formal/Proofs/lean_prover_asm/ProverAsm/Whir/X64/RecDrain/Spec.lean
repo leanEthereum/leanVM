@@ -91,7 +91,7 @@ theorem recDrainSpec (hp : Placed code k)
       .inl ⟨hpc, hrsp, σ1, lines, ?_, ?_, fun _ hb => nomatch hb⟩
   · have hNL : ∀ a, ¬NewLive σ σ1 T lines lines a := fun a ⟨b, hb, h1, h2, _⟩ =>
       h1.elim (fun h => h (hlive ▸ hb)) fun ⟨i, hi, he⟩ => h2 i hi he
-    refine ⟨⟨_, rfl, hso.mono fun a ha => ?_⟩, hsv, hdf⟩
+    refine ⟨⟨_, rfl, hso.mono fun a ha => ?_⟩, hsv, hdf, hrt.2⟩
     rcases ha with h | h | h
     · exact .inl h
     · exact .inr ⟨.inl h, hNL a⟩
@@ -101,10 +101,10 @@ theorem recDrainSpec (hp : Placed code k)
         (fun a => ∃ i < 32, a = P.slot c.worker + BitVec.ofNat 64 i) := fun a ha => by
       simp only [recDrainEff, hpre.2.2.2.2.2.2.2.2.2.2.2.1, ↓reduceIte]
       exact put_out fun i hi he => ha ⟨i, by rw [optBytes_length] at hi; exact hi, he.symm⟩
-    refine ⟨⟨hrt.1, hrt.2.1⟩, tls_keep hts (hse.trans hso) hk (fun i hi a ha hR => ?_) hlive
-        fun q hq => hrt.2.2 q hq,
+    refine ⟨⟨hrt.1.1, hrt.1.2.1⟩, tls_keep hts (hse.trans hso) hk (fun i hi a ha hR => ?_) hlive
+        fun q hq => hrt.1.2.2 q hq,
       fun i hi q hq => .inr (.inr ⟨i, hi, hq⟩), fun b hb _ => hlive ▸ hb,
-      fun q hq => (hrt.2.2 q hq).elim .inl fun h => .inr (.inl h),
+      fun q hq => (hrt.1.2.2 q hq).elim .inl fun h => .inr (.inl h),
       fun b hb hn => absurd (hlive ▸ hb) hn⟩
     have hin : InScratch (scratchCell (tbs i) off) (lines i) a := .inl ha
     rcases hR with ⟨j, hj, rfl⟩ | h | h | h

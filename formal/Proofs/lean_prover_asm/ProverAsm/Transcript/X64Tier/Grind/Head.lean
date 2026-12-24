@@ -369,7 +369,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     (σ := σLane) (res := [(.rax, 31)]) (resM := []) (p := 3) (lim := [(0, 0, 672)]) (clim := [])
     (cp := []) (Rc := fun a => c.σ.own a ∨ scratch st1.data c.S a ∨ Unm st1.data a) hok
     (fun st2 hq => ?_) |>.mono fun st2 h => ⟨_, h⟩
-  obtain ⟨⟨σ', ⟨hsv, hinv', hlive', hso, hown', hgot'⟩, hkl, hrax⟩, hdf2⟩ := hq
+  obtain ⟨⟨σ', ⟨hsv, hinv', hlive', hso, hown', hgot'⟩, hkl, hrax, -⟩, hdf2⟩ := hq
   have hk2 : Kept c.m0.dmem st2.data.dmem := fun q h => hsv.2 _ (hk1 q h)
   have unm1 : ∀ {a : BitVec 64}, Unm st1.data a → Unm c.m0 a := fun {a} h => by
     unfold Unm at h ⊢
