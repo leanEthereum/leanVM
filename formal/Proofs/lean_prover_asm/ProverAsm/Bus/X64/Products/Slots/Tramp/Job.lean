@@ -73,7 +73,7 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
   change Eventually _ _ ({ data := m, pc := Kraken.label! (trampoline i) } : MachineState)
   rw [hent]
   refine Eventually.bind (entry_run hp htls hplt hx hrt) fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121,
-    hrax1, hT1, hdf1, σ', hinv', hlive', hgot', hkl, hown'⟩ ↦ ?_
+    hrax1, hT1, hH1, hdf1, σ', hinv', hlive', hgot', hkl, hown'⟩ ↦ ?_
   refine Eventually.bind (b1_run hp hx hcellNW hcell hT1 hpc1 hsp1 hr121 hrax1)
     fun st2 ⟨hpc2, hmem2, hsp2, hr122, hrax2, hkeep2, hdf2⟩ ↦ ?_
   rw [← hmem2] at hinv' hlive' hgot'
@@ -123,7 +123,7 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
       · exact .inr hs
   refine Eventually.bind hepi fun stE hE ↦ hE.elim (fun h2 ↦ ?_) fun hs ↦ .done _ (.inr hs)
   refine (epi_run hp hx hok hT h2).mono fun st' ⟨hpc', hsp', hsv', hsl', hso', hk', hdf'⟩ ↦
-    .inl ⟨hpc', hsp', σ', lines, ⟨⟨_, rfl, ?_⟩, ⟨hsv', ?_⟩, hdf'⟩, ?_, fun _ h ↦ (nomatch h)⟩
+    .inl ⟨hpc', hsp', σ', lines, ⟨⟨_, rfl, ?_⟩, ⟨hsv', ?_⟩, hdf', ?_⟩, ?_, fun _ h ↦ (nomatch h)⟩
   all_goals
     have hmidE := h2.mid
     have hloc := hok.loc
@@ -171,6 +171,21 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
         rw [loopEff_same hloc c dT hnw, loopEff_same hloc c m.dmem hnw]
         exact hT.same p hns hno hmp
   · exact hkeptT
+  · -- The hole: the entry and `__tls_get_addr` leave it alone (`entry_run`); then the claim writes
+    -- only its stack, its slot and its tasks' outputs, data memory.
+    have hH2 : HoleKept m st2.data := fun p hp hn ↦ by rw [← hdT, hmem2]; exact hH1 p hp hn
+    refine hH2.trans (HoleKept.of_sameOutside (m := st2.data)
+      (R := fun p ↦ Low m S p ∨ y.SlotB c.worker p ∨ ∃ j, c.start ≤ j ∧ j < c.stop ∧ InRegions (outs j) p)
+      (fun p hp ↦ ?_) fun p h ↦ hT.kept p ?_)
+    · rw [hout p (fun h ↦ hp (.inr (.inl h))) (fun h ↦ hp (.inl h))]
+      exact eT_same hloc fun j h1 h2 hw ↦ hp (.inr (.inr ⟨j, h1, h2, hw⟩))
+    · rcases h with h | h | ⟨j, _, hj, hw⟩
+      · have := (low_iff hx).mp h
+        have hi := hst.2.2 (p - (rspOf m - BitVec.ofNat 64 S)).toNat (by
+          rw [BitVec.toNat_sub, BitVec.toNat_sub, BitVec.toNat_ofNat]; have := hst.1; omega)
+        rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hi
+      · exact hx.JS_mapped (hx.slotB_JS h)
+      · exact hx.JS_mapped (hWJS j hj p hw)
   · -- The runtime's state: `σ'` after `__tls_get_addr`, the scratches' lines unchanged.
     let C : BitVec 64 → Prop := fun p ↦ Low m S p ∨ y.SlotB c.worker p ∨
       ∃ j, c.start ≤ j ∧ j < c.stop ∧ InRegions (outs j) p

@@ -83,7 +83,7 @@ theorem nextLevelJob_spec {kpi kk : Nat} (hp : Placed code k)
   refine (claim_run hp hpi hmc hx).mono fun st hst' ↦ ?_
   rcases hst' with ⟨hpc, hrsp, hD, hsv, hdf'⟩ | hstop
   · exact .inl ⟨hpc, hrsp, ChunksView.Done.post (fits hx.len4) hx.inv.2.2.1 (J := JF y inputs)
-      (fun _ hp ↦ .inl (.inl hp)) hrt hts hoff hD hsv hdf'⟩
+      (fun _ hp ↦ .inl (.inl hp)) hx.inv.2.1 hst hrt hts hoff hD hsv hdf'⟩
   · exact .inr hstop
 
 end

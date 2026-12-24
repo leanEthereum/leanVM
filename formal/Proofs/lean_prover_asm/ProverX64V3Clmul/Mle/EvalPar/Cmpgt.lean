@@ -96,15 +96,16 @@ theorem cmpgtAt_ok (hp : Placed code k) {i : Nat} {S S' : SState} (h : cmpgtAt c
     obtain ⟨d, pc⟩ := st
     simp only at hpc
     subst hpc
-    refine Eventually.bind (Host.eventually_of_interp hk (post := fun st ↦ Match env S₁ st.data ∧
-      PcOk env .fall (Host.addrOf (k + i + 1)) st) ?_) fun st ⟨hm1, hpc1⟩ ↦ ?_
+    refine Eventually.bind (Eventually.step1 (Rd := env.Rd) (Wr := env.Wr)
+      (Host.eventually_of_interpE (env := env) hk (post := fun st ↦
+        Match env S₁ st.data ∧ PcOk env .fall (Host.addrOf (k + i + 1)) st) ?_)) fun st ⟨hm1, hpc1⟩ ↦ ?_
     · have hlt : Width.W64.toLaneWidth.bits < w.bits := by cases w <;> decide
       have hA := vex2_ok (fun a b ↦ BitVec.packedBinOp Width.W64.toLaneWidth
           (fun x y ↦ if y.slt x then BitVec.allOnes _ else 0) a b hlt)
         (fun la lb r a b hF ha hb ↦ cmpgt0F_ok hF ha hb hlt) hwf hm hv
         ⟨Host.addrOf (k + i), Host.addrOf (k + i + 1)⟩
-      simp only [Directive.interp, Instr.interp, AvxOperation.interp, Kraken.Effects.All]
-      exact hA.all
+      simp only [Directive.interp, Instr.interp, AvxOperation.interp]
+      exact hA
     · exact cont st hm1 hpc1
   · cases h
 

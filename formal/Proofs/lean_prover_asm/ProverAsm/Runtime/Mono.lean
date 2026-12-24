@@ -126,7 +126,7 @@ theorem Handed.up {G : BitVec 64 → Prop} {p : BitVec 64} {n : Nat} (hpre : RtP
 theorem Allocated.up {p : BitVec 64} {n : Nat} {al : BitVec 64 → Prop} (hpre : RtPre rt S' σ m)
     (hle : S ≤ S') (h : Allocated rt S σ σ' m m' p n al) : Allocated rt S' σ σ' m m' p n al :=
   ⟨RtPost.up hpre.1 hle h.1,
-    h.2.imp id fun ⟨a, b, c, d⟩ => ⟨a, Handed.up hpre (fun _ h => h.elim) b, c, d⟩⟩
+    h.2.1.imp id fun ⟨a, b, c, d⟩ => ⟨a, Handed.up hpre (fun _ h => h.elim) b, c, d⟩, h.2.2⟩
 
 end
 
@@ -190,12 +190,12 @@ theorem ReallocSpec.up (h : ReallocSpec rt S) (hle : S ≤ S') : ReallocSpec rt 
   Spec.weaken (h σ n0)
     (fun _ ⟨a, l, mp, nw, ns, ps, d⟩ =>
       ⟨RtPre.down hle a, l, mp, nw, fun i hi hs => ns i hi (scratch_mono a.1 hle hs), ps, d⟩)
-    fun m _ hm ⟨⟨σ', hc⟩, d⟩ =>
+    fun m _ hm ⟨⟨σ', hc, hk⟩, d⟩ =>
       ⟨⟨σ', hc.imp (fun ⟨a, b, c⟩ => ⟨a, RtPost.up hm.1.1 hle b, c⟩)
         fun ⟨a, b, c, e, f, g⟩ => ⟨a, RtPost.up hm.1.1 hle b,
           Handed.up hm.1 (fun q hq => by
             obtain ⟨i, hi, rfl⟩ := InRange.offset hq
-            exact hm.2.2.2.2.1 i hi) c, e, f, g⟩⟩, d⟩
+            exact hm.2.2.2.2.1 i hi) c, e, f, g⟩, hk⟩, d⟩
 
 theorem PosixMemalignSpec.up (h : PosixMemalignSpec rt S) (hle : S ≤ S') :
     PosixMemalignSpec rt S' := fun σ =>
@@ -203,16 +203,16 @@ theorem PosixMemalignSpec.up (h : PosixMemalignSpec rt S) (hle : S ≤ S') :
     (fun _ ⟨a, k, mp, nw, ns, ga, ps, d⟩ =>
       ⟨RtPre.down hle a, k, mp, nw,
         fun i hi => ⟨(ns i hi).1, fun hs => (ns i hi).2 (scratch_mono a.1 hle hs)⟩, ga, ps, d⟩)
-    fun _ _ hm ⟨⟨σ', hc⟩, d⟩ =>
+    fun _ _ hm ⟨⟨σ', hc, hk⟩, d⟩ =>
       ⟨⟨σ', hc.imp (fun ⟨e, q, a, b, c, hh, f, g⟩ =>
           ⟨e, q, RtPost.up hm.1.1 hle a, b, c, Handed.up hm.1 (fun _ h => h.elim) hh, f, g⟩)
-        fun ⟨e, a, b⟩ => ⟨e, RtPost.up hm.1.1 hle a, b⟩⟩, d⟩
+        fun ⟨e, a, b⟩ => ⟨e, RtPost.up hm.1.1 hle a, b⟩, hk⟩, d⟩
 
 theorem FreeSpec.up (h : FreeSpec rt S) (hle : S ≤ S') : FreeSpec rt S' := fun σ n =>
   Spec.weaken (h σ n) (fun _ ⟨⟨a, r⟩, d⟩ => ⟨⟨RtPre.down hle a, r⟩, d⟩)
-    fun _ _ hm ⟨⟨σ', hc⟩, d⟩ =>
+    fun _ _ hm ⟨⟨σ', hc, hk⟩, d⟩ =>
       ⟨⟨σ', hc.imp (fun ⟨a, b, c⟩ => ⟨a, RtPost.up hm.1.1.1 hle b, c⟩)
-        fun ⟨a, b, c⟩ => ⟨a, RtPost.up hm.1.1.1 hle b, c⟩⟩, d⟩
+        fun ⟨a, b, c⟩ => ⟨a, RtPost.up hm.1.1.1 hle b, c⟩, hk⟩, d⟩
 
 theorem TopologyInitSpec.up (h : TopologyInitSpec rt S) (hle : S ≤ S') :
     TopologyInitSpec rt S' := fun σ =>
@@ -226,12 +226,12 @@ theorem PoolInitSpec.up {off : Nat} (h : PoolInitSpec rt S off) (hle : S ≤ S')
   SpecOrStop.weaken (h σ T)
     (fun _ ⟨a, t, u, np, mp, nw, ns, ga⟩ =>
       ⟨RtPre.down hle a, t, u, np, mp, nw, fun p hp hs => ns p hp (scratch_mono a.1 hle hs), ga⟩)
-    fun _ _ hm ⟨σ', p, wp, tbs, a, b, c, d, e, f, g⟩ =>
+    fun _ _ hm ⟨σ', p, wp, tbs, a, b, c, d, e, f, g, hk⟩ =>
       ⟨σ', p, wp, tbs, RtPost.up hm.1.1 hle a, b, c, d,
         fun q hq => let ⟨x, y, _⟩ := e q hq; ⟨x, y, not_scratchRet_of_fresh hm.1 x⟩, f,
         fun i h1 h2 => let ⟨sa, hw⟩ := g i h1 h2
           ⟨sa, fun q hr => let ⟨x, y, _, z, w⟩ := hw q hr
-            ⟨x, y, not_scratchRet_of_fresh hm.1 x, z, w⟩⟩⟩
+            ⟨x, y, not_scratchRet_of_fresh hm.1 x, z, w⟩⟩, hk⟩
 
 /-- **The covariant contracts at a larger budget**: every contract of `Contracts` but `drain`'s and
 `Once::call`'s holds at each budget above `S` from its instance at `S`. -/

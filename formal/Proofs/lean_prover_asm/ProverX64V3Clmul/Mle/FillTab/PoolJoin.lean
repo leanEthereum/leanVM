@@ -268,7 +268,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
       (hncnt i h2' (.inr (by unfold poolEntry at h1'; omega))))
     fun i hi ↦ hkDs _ (hgpcF i hi).1 (hgpcF i hi).2
   -- The trampoline keeps the live blocks, so `drain` leaves none newly live but the lines.
-  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep⟩, -⟩ := hpost
+  obtain ⟨⟨-, -, -, σ', lines', -, -, -, -, hstep, -, hkeep, -⟩, -⟩ := hpost
   have hnew : NewLiveIn σc σ' X.T linesc lines' [] :=
     hkeep (ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live hpT hdk rt X.tbs X.off h24 y
       (addrOf vtLabel) X.cell (fun _ _ ↦ True))

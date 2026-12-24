@@ -402,7 +402,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
       beq_eq_false_iff_ne] at hc
     exact hc
   set buf := reg m3 .rax with hbufdef
-  obtain ⟨-, hh, -, hl3⟩ := hal3.2.resolve_left fun h ↦ hbuf0 h.1
+  obtain ⟨-, hh, -, hl3⟩ := hal3.2.1.resolve_left fun h ↦ hbuf0 h.1
   have hN : 0 < 24 * rOf n := by omega
   -- The frame's words, from the call of `malloc` on.
   have hstk : ∀ {q : BitVec 64}, Rs - 152 ≤ q.toNat → q.toNat < Rs + 8 → m4.dmem.get? q = mc.dmem.get? q :=

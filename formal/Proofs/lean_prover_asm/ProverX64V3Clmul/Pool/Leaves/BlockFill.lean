@@ -174,7 +174,7 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
   obtain ⟨⟨⟨⟨⟨⟨hrsp, hrdi⟩, hrsi⟩, hrdx⟩, hrcx⟩, hr8⟩, hr9⟩ := ha
   have hrs : rspOf st1.data = x.fb := by
     rw [rsp_leaf (o := 0) rfl hm hrsp, h17]; exact BitVec.add_zero _
-  obtain ⟨σ, hrtσ, htls, hlive, hown, -⟩ := hrt1
+  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, -⟩, hh1⟩ := hrt1
   obtain ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, f22, f23⟩, ⟨f24, f25, f82, f26, f83, f27, f86, f28, f29, hci⟩,
     hne, ⟨hgrp, f30, f33, f34⟩, ⟨hj, f31, f85, f32⟩⟩ := hC
   have hC' : BlockCtx x g ci j := ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, f22, f23⟩,
@@ -233,7 +233,7 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
       (σ := []) (res := [(.rax, 40), (.rdx, 41)]) (p := 12) (clim := [(0, 15552, 64704)])
       e_block_filled (by decide) rfl rfl fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ h.imp (fun h ↦ ⟨_, h, keep_gC (by simp) (by simp)⟩) id
-  obtain ⟨σ', hrp, hng, hlv, hrax, hrdx', hsl⟩ := hpost
+  obtain ⟨σ', hrp, hng, hlv, hrax, hrdx', hsl, hhk⟩ := hpost
   have hso : SameOutside st1.data.dmem st2.data.dmem (StepW x 15552 (15552 + 24 * (s1B x t ci j).size)) :=
     hrp.2.2.2.1.mono fun a h ↦ hx.rtW hown hrs hk1 hfr (by rw [e_rdx] at h; exact h)
   have hk2 : Kept st1.data.dmem st2.data.dmem := hrp.1.2
@@ -250,10 +250,11 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
   have e41 : g2 41 = BitVec.ofNat 64 (lenOf x.y t) := by
     show gC [] [(.rax, 40), (.rdx, 41)] [] env st2.data 41 = _
     rw [gC_res (r := .rdx) rfl, ← hout, ← hrdx', ofNat_toNat']
-  have hrt2 : Rt x st2.data := RtNow.noGift hx.tls htls hown hk1 hrp hng
+  have hrt2 : Rt x st2.data := ⟨RtNow.noGift hx.tls htls hown hk1 hrp hng
     (fun i hi p hp hG ↦ (hx.offRt p (.inr (by rw [e_rdx] at hG; exact (hx.frameIn hfr hG).1))).2.2 i hi (.inl hp))
     (fun i hi p hp hs ↦ (hx.offRt p (.inr (hx.calleeRet' hrs (scratch_ret hs)))).2.2 i hi (.inl hp))
-    (by rw [hlv, hlive]) (fun b hb ↦ absurd hb List.not_mem_nil)
+    (by rw [hlv, hlive]) (fun b hb ↦ absurd hb List.not_mem_nil),
+    ProverAsm.Witness.X64.Tramp.HoleNow.call hh1 hhk⟩
   refine ⟨hso.mono fun a h ↦ stepW_call rfl h17 (List.mem_singleton_self _)
       (stepW_mono h le_rfl (by rw [hout]; omega)),
     hk2, hrp.1.1, fresh2_none (by decide), fun q hq ↦ blockAl_ok rfl hC2 hr2 q hq,
