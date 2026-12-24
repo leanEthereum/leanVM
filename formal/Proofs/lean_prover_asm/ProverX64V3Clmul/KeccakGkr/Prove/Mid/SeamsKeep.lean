@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Seams
 public import ProverX64V3Clmul.KeccakGkr.Prove.Copy
 public import ProverX64V3Clmul.KeccakGkr.Prove.Point
+public import ProverX64V3Clmul.KeccakGkr.Prove.Mu
 
 /-!
 # `Witness::prove`'s seams: their facts across a change of memory (x86-64)
@@ -256,11 +257,6 @@ theorem P883.keep (h : P883 c g d) (hag : ∀ bl, MidRun c bl d → AgreeBl bl d
   exact foldAt_keep (hfold i hi hi') (hbufA.sub (by omega))
     (hbl (tns[i].1, _) (by simp [foldBl])) (hbl (tns[i].2, _) (by simp [foldBl]))
 
-omit [Kraken.Labels] in
-/-- A frame byte by its code offset, as an address. -/
-theorem ofNat_fr_keep (c : Call) (o : Nat) :
-    BitVec.ofNat 64 (fr c o) = c.base + BitVec.ofNat 64 (o + 16) := toNat_ofNat_eq _
-
 /-! ## The run's blocks across a step -/
 
 /-- **The run's blocks across a runtime call** whose `Frame` writes `W` and gives `G`, neither of
@@ -291,7 +287,7 @@ omit [Kraken.Labels] in
 theorem agree_mu {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) {n : Nat}
     (hW : ∀ i < n, ¬W (c.base + BitVec.ofNat 64 (1576 + i))) :
     AgreeOn d.dmem d'.dmem (BitVec.ofNat 64 (fr c 1560)) n := fun i hi ↦ by
-  rw [ofNat_fr_keep, BitVec.add_assoc, ← BitVec.ofNat_add]
+  rw [ofNat_fr, BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hs _ (hW i hi)
 
 end
