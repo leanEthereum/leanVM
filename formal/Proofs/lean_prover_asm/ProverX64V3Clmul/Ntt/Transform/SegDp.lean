@@ -53,7 +53,7 @@ theorem dp_seg {k : Nat} {rt : Runtime} {X : DispPool}
   · exact .inl (hQ _ hs)
   · have hpc : pc' = Host.addrOf (k + dpK.done) := hd.pc
     subst hpc
-    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ h) (by decide) (fun p hp ↦ ?_) (hheap g)
+    refine .inr ⟨g, kit_hop hA hK hd rfl (fun _ h ↦ List.mem_append_left _ h) (by decide) (fun p hp ↦ ?_) (hheap g)
       (hout g st d' hA ⟨c, σc, lines, n, Sd, Sw, st.data, σ', lines', hK, ⟨hHd, rfl⟩, hd⟩)⟩
     rcases List.mem_cons.mp hp with rfl | hp
     · exact (hd.regs (.rbp, .kept .rbp) (List.mem_cons_self ..)).trans hrbp

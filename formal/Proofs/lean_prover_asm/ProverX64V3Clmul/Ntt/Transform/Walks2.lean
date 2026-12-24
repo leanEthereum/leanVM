@@ -251,7 +251,10 @@ sym_walk w1010b := run code jt cuts 1010 (afterDiv 74 75 w842.S6)
 sym_walk w975b := run code jt cuts 975 (afterDiv 76 77 w842.S6)
 
 /-- `__tls_get_addr`'s call into `c1022`: R14 the task count. -/
-def σ1022 (S : SState) : List (Nat × Sym) := (31, regV S .r14) :: σ926 S
+def σ1022 (S : SState) : List (Nat × Sym) :=
+  (31, regV S .r14) :: (150, memV S 0 40) :: (151, memV S 0 48) :: (152, memV S 0 56) :: (153, memV S 0 208) ::
+    (154, memV S 0 568) :: (155, memV S 0 192) :: (156, memV S 0 200) :: (157, memV S 0 296) ::
+    (158, memV S 0 304) :: (159, memV S 0 408) :: σ926 S
 
 theorem w1010a_0 : callOk2 (σ1022 w1010a.S0) [(.rax, 30)] [] c842 c1022 7 w1010a.S0 limS [] [] = true := by
   decide +kernel

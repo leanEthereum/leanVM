@@ -279,9 +279,28 @@ R13 the sink's vtable (ghost `41`). -/
 def c926 : Cut2 :=
   baseT (.var 36) 926 [(.rbp, .var 40), (.r13, .var 41)] planW
 
-/-- **After the deep pass's `__tls_get_addr`** (directive `1022`, its dispatch's head). -/
+/-- **The deep pass's job in the frame** (`DeepPass::in_place`'s `chunks_mut` job, built at directives 903 to 1019,
+before `__tls_get_addr`'s call), region `0`'s offsets: the job's environment word at `128`, the closure at `176`,
+whose two words are the captures' word (`152`) and the view (`40`); the captures at `216`, ten words: the addresses
+of the first task (`208`), the plan's copy (`328`), the task's words (`568`), the table (region `2`), `log_d`
+(`544`), `num_ntts` (`552`), `deep_start` (`560`), `outer` (`192`), the sink's two words (`296`), `log_task`
+(`200`); the values: the view's words (ghost `150`), chunk (`151`) and length (`152`), the first task (`153`),
+the task's words (`154`), `outer` (`155`), `log_task` (`156`), the sink's environment (`157`) and vtable (`158`),
+the defer byte at the plan's copy's `80` (`159`); `log_d`, `num_ntts`, `deep_start` the plan's ghosts. -/
+def dpEnvW : List Write :=
+  [⟨0, 128, 8, .ptr 0 176⟩, ⟨0, 176, 8, .ptr 0 152⟩, ⟨0, 184, 8, .ptr 0 40⟩, ⟨0, 152, 8, .ptr 0 216⟩,
+    ⟨0, 216, 8, .ptr 0 208⟩, ⟨0, 224, 8, .ptr 0 328⟩, ⟨0, 232, 8, .ptr 0 568⟩, ⟨0, 240, 8, .ptr 2 0⟩,
+    ⟨0, 248, 8, .ptr 0 544⟩, ⟨0, 256, 8, .ptr 0 552⟩, ⟨0, 264, 8, .ptr 0 560⟩, ⟨0, 272, 8, .ptr 0 192⟩,
+    ⟨0, 280, 8, .ptr 0 296⟩, ⟨0, 288, 8, .ptr 0 200⟩,
+    ⟨0, 40, 8, .var 150⟩, ⟨0, 48, 8, .var 151⟩, ⟨0, 56, 8, .var 152⟩, ⟨0, 208, 8, .var 153⟩,
+    ⟨0, 568, 8, .var 154⟩, ⟨0, 544, 8, .var 21⟩, ⟨0, 552, 8, .var 29⟩, ⟨0, 560, 8, .var 26⟩,
+    ⟨0, 192, 8, .var 155⟩, ⟨0, 200, 8, .var 156⟩, ⟨0, 296, 8, .var 157⟩, ⟨0, 304, 8, .var 158⟩,
+    ⟨0, 408, 1, .var 159⟩]
+
+/-- **After the deep pass's `__tls_get_addr`** (directive `1022`, its dispatch's head), the deep pass's job in the
+frame (`dpEnvW`). -/
 def c1022 : Cut2 :=
-  baseT (.var 36) 1022 [(.rax, .var 30), (.rbp, .var 40), (.r13, .var 41), (.r14, .var 31)] planW
+  baseT (.var 36) 1022 [(.rax, .var 30), (.rbp, .var 40), (.r13, .var 41), (.r14, .var 31)] (planW ++ dpEnvW)
 
 /-- **The deep pass's end** (`.L…_189`, directive `1158`). -/
 def c1158 : Cut2 :=
