@@ -645,7 +645,7 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 32 
         InRange (reg st1.data .rdi) (1 * (reg m0 .rsi).toNat) a ∨
         (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => .inr (.inr ⟨_, h⟩)
-    intro st2 ⟨⟨σ1, hcase⟩, hdf2⟩
+    intro st2 ⟨⟨σ1, hcase, -⟩, hdf2⟩
     have hpost : RtPost rt Sr σ0 σ1 (InRange (reg st1.data .rdi) (1 * (reg m0 .rsi).toNat))
         st1.data st2.data := by
       rcases hcase with ⟨-, h, -⟩ | ⟨-, h, -⟩
@@ -735,7 +735,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 32 �
       · exact .inr (.inl (unm_of_kept hk1 h))
       · exact h.elim
     show (reg st2.data .rax = 0 ∧ _) ∨ _
-    rcases hal.2 with ⟨h0, hlv⟩ | ⟨h0, hH, -, hlv⟩
+    rcases hal.2.1 with ⟨h0, hlv⟩ | ⟨h0, hH, -, hlv⟩
     · exact .inl ⟨h0, hlv⟩
     · rw [hrdi] at hH hlv
       refine .inr ⟨h0, handed_up hpre (G := fun _ => False) (fun _ h => h.elim) hk1 hH,
