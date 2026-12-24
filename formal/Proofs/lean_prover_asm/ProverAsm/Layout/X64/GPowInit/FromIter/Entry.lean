@@ -254,7 +254,7 @@ theorem entry_step (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0
     refine .done _ ⟨_, hA.next (B := a) hm hpc (σ := σE) (p := 2) (lim := [(0, 0, 96)])
       (by decide +kernel) hfr (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨hm.df.trans hA.p, hrt, hlp, hlx, ?_⟩⟩
+      ⟨hole_walk hm hA.wf rfl, hm.df.trans hA.p, hrt, hlp, hlx, ?_⟩⟩
     show ((entry.envAt k (g0 m0) m0).load 2 24 8).toNat = n
     rw [hln, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn64]
 

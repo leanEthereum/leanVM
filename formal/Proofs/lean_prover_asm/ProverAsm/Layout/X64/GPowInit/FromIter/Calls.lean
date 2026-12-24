@@ -95,7 +95,7 @@ theorem tab_leaf (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S)
 
 /-- **A call of `clmul`** from cut `A` (its regions `RegsOk`, its dirty ranges and the leaf's writes on the frame or
 born regions, RSP the frame's base at the call) to the cut `B` after it: `B`'s facts from `clmul`'s contract, memory
-changed only on the scratch stack, RSP the frame's base. -/
+changed only on the scratch stack (so the hole kept), RSP the frame's base. -/
 theorem clmul_step (hc : ClmulSpec Sc) (hpre : FromIterPre rt S σ0 x s ps n m0) (hSc : Sc + 96 ≤ S)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) A P g st) (hd : DirtyOk A = true) (hreg : RegsOk σ0 S m0 A g)
     (hm : Match (A.envAt k g st.data) Sy st1.data) {i : Nat}
@@ -109,7 +109,7 @@ theorem clmul_step (hc : ClmulSpec Sc) (hpre : FromIterPre rt S σ0 x s ps n m0)
     (hcov : ∀ (d : MachineData) a, InLim (A.envAt k g st.data) (A.dirty ++ lim ++ []) a ∨ Hp σ0 m0 g a →
       InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) d) d) B.dirty a ∨
         Hp σ0 m0 (gC σ res [] (A.envAt k g st.data) d) a ∨ Out σ0 S m0 a ∨ Unm m0 a)
-    (hP : ∀ st2 : MachineState, ClmulPost Sc st1.data st2.data →
+    (hP : ∀ st2 : MachineState, ClmulPost Sc st1.data st2.data → HoleKept st1.data st2.data →
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe)
       (fun st2 => At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2) st1 := by
@@ -129,7 +129,8 @@ theorem clmul_step (hc : ClmulSpec Sc) (hpre : FromIterPre rt S σ0 x s ps n m0)
       fun r b nn hr j hj h => not_scratch hB hSc hrsp (hreg r b nn hr j hj) h, hq.1.2, hq.1.1⟩,
     fun c hc => absurd hc List.not_mem_nil, hfr st2 hq.1,
     (by rw [hal]; exact fun q hq => absurd hq List.not_mem_nil),
-    (by rw [hbd]; exact fun q hq => absurd hq List.not_mem_nil), hcov st2.data, hP st2 hq⟩
+    (by rw [hbd]; exact fun q hq => absurd hq List.not_mem_nil), hcov st2.data,
+    hP st2 hq (HoleKept.of_sameOutside hq.2.2.2.1 fun _ h => hPc.1.isSome_of_scratch le_rfl h)⟩
   have := ProverAsm.Bus.X64.Coarsen.callee_out hB hSc hrsp h
   exact (this.resolve_left fun ho => (ProverAsm.Bus.X64.Coarsen.stack_ok hB (scr_stack hB hSc hrsp h)).2 ho)
 
