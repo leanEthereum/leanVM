@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.KitHo
 public import ProverX64V3Clmul.Ntt.Transform.SegKit
+public import ProverX64V3Clmul.Ntt.HandOver.Inl
 
 /-!
 # `transform`'s hand-over's dispatch: the segment `c1231` to `c1417`
@@ -9,8 +10,8 @@ public import ProverX64V3Clmul.Ntt.Transform.SegKit
 The kit's `disp_spec_poolK` on the hand-over's site (`hoK`, its walks `hoD`), between the cuts `c1231`
 and `c1417` (`Segments.handOver`): from the head's facts (`KitInP`) to a stop entry, the dispatch's end
 (`KitDone`) or the inline path's head (`AtInl`, directive 1356), where the site calls the sink itself
-on each task (1356 to 1413) and clears `IN_TASK` (1414). `HoInlSpec` states that path from its head
-to a stop entry or the dispatch's end, as the kit's `inl_done` does for a trampoline's call.
+on each task (1356 to 1413) and clears `IN_TASK` (1414). That path is `HandOver.ho_inl_spec`'s, for the job's
+facts at the head (`HandOver.HoJobAt`), its site facts `hoVal` implying the dispatch's `Val`.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -23,21 +24,23 @@ open ProverX64V3Clmul.Ntt.AdditiveNttF64Transform (code)
 
 variable [Host]
 
-/-- **The hand-over's inline path**: from its head (`AtInl`), after a head with the kit's facts, the
-machine reaches a stop entry or the dispatch's end with the site's facts `Val`. -/
-def HoInlSpec (k : Nat) (rt : Runtime) (X : DispPool) (Out Bf : BitVec 64 → Prop)
-    (Val : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) →
-      MachineData → MachineData → Prop)
-    (PreD : RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop) : Prop :=
-  ∀ g c σc lines n Sd Sw (sh st : MachineState),
-    KitAt hoK k Out Bf Val PreD g (g 8) rt X c σc lines n Sd Sw sh.data → AtHeadK hoK k c σc lines n sh →
-    AtInl hoK k c hoRs sh.data st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ σ' lines', AtDoneK hoK k c σc lines Bf Val sh.data σ' lines' st') st
+/-- **The kit's end with weaker site facts**: `AtDoneK` for `Val` from `AtDoneK` for `Val'`, `Val'` implying `Val`
+on the dispatch's runtime and lines. -/
+theorem _root_.ProverX64V3Clmul.DispKit.AtDoneK.mono {K : DispSite} {k : Nat} {c : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat}
+    {Bf : BitVec 64 → Prop}
+    {Val Val' : RtState → (Nat → BitVec 64 × Nat) → RtState → (Nat → BitVec 64 × Nat) → MachineData → MachineData →
+      Prop}
+    {d0 : MachineData} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {st : MachineState}
+    (h : AtDoneK K k c σc lines Bf Val' d0 σ' lines' st)
+    (hV : ∀ m m', Val' σc lines σ' lines' m m' → Val σc lines σ' lines' m m') :
+    AtDoneK K k c σc lines Bf Val d0 σ' lines' st :=
+  ⟨h.pc, h.rsp, h.df, h.regs, h.slots, h.same,
+    let ⟨m, m', hv, hr⟩ := h.eff
+    ⟨m, m', hV m m' hv, hr⟩⟩
 
 /-- **The hand-over's dispatch** as a segment of `transform`, for facts at `c1231` that give the
 kit's (`KitInP`), facts at `c1417` that follow from the kit's end (`KitDone`), the heap part kept,
-and the inline path (`HoInlSpec`). -/
+and the job's facts at the head (`HandOver.HoJobAt`) whose inline run's facts `hoVal` give `Val`. -/
 theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
     {Hd : DispCtx → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop}
     (hp : Placed code k) {m0 : MachineData} {Out Bf : BitVec 64 → Prop}
@@ -52,7 +55,10 @@ theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
       KitDone hoK k Out Bf Val PreD g (g 8) rt X (fun kc σ l d1 ↦ Hd kc σ l d1 ∧ d1 = st.data) d →
       fact 1417 g d)
     (hheap : ∀ g a, heap 1231 g a → heap 1417 g a) (hQ : ∀ st, AtStop st → Q st)
-    (hinl : HoInlSpec k rt X Out Bf Val PreD) :
+    (hjob : ∀ g st c σc lines n Sd Sw, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
+      KitAt hoK k Out Bf Val PreD g (g 8) rt X c σc lines n Sd Sw st.data → Hd c σc lines st.data →
+      ∃ a, HandOver.HoJobAt a c σc lines n Bf st.data ∧
+        ∀ σ' lines' m m', HandOver.hoVal a n σc lines σ' lines' m m' → Val σc lines σ' lines' m m') :
     SegSpec k m0 Out heap fact Q c1231 c1417 := by
   intro g st hA
   obtain ⟨c, σc, lines, n, Sd, Sw, hK, hHd⟩ := hin g st hA
@@ -75,8 +81,9 @@ theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
   rcases h1 with hs | hd | hi
   · exact .done _ (.inl (hQ _ hs))
   · exact .done _ (hend _ hd)
-  · exact (hinl g c σc lines n Sd Sw st st1 hK hh hi).mono fun st' h ↦
-      h.elim (fun hs ↦ .inl (hQ _ hs)) (hend st')
+  · obtain ⟨a, hj, hV⟩ := hjob g st c σc lines n Sd Sw hA hK hHd
+    exact (HandOver.ho_inl_spec hp Val g c σc lines n Sd Sw st st1 hK hj hh hi).mono fun st' h ↦
+      h.elim (fun hs ↦ .inl (hQ _ hs)) fun ⟨σ', lines', hd⟩ ↦ hend st' ⟨σ', lines', hd.mono (hV σ' lines')⟩
 
 end
 

@@ -65,11 +65,15 @@ theorem segments_of {k : Nat} {rt : Runtime} {X : DispPool}
     (houtH : ∀ g st d, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
       KitDone hoK k Out BfH ValH PreDH g (g 8) rt X (fun kc σ l d1 ↦ HdH kc σ l d1 ∧ d1 = st.data) d →
       fact 1417 g d)
-    (hheapH : ∀ g a, heap 1231 g a → heap 1417 g a) (hinl : HoInlSpec k rt X Out BfH ValH PreDH)
+    (hheapH : ∀ g a, heap 1231 g a → heap 1417 g a)
+    (hjobH : ∀ g st c σc lines n Sd Sw, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
+      KitAt hoK k Out BfH ValH PreDH g (g 8) rt X c σc lines n Sd Sw st.data → HdH c σc lines st.data →
+      ∃ a, HandOver.HoJobAt a c σc lines n BfH st.data ∧
+        ∀ σ' lines' m m', HandOver.hoVal a n σc lines σ' lines' m m' → ValH σc lines σ' lines' m m')
     (h926 : ∀ g d, ¬ fact 926 g d) :
     Segments k m0 Out heap fact Q :=
   ⟨tp_seg hp hinT houtT hheapT hQ, ga_seg gaD gaI hp hinG htagG houtG hheapG hQ, seg_withMessage h926, dp_seg hp hinD houtD hheapD hQ,
-    ho_seg hp hinH houtH hheapH hQ hinl⟩
+    ho_seg hp hinH houtH hheapH hQ hjobH⟩
 
 end
 
