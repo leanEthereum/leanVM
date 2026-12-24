@@ -305,22 +305,18 @@ def SinkInv [Kraken.Labels] (s : Sink) (j : SinkJob) (H : DataMem → List (BitV
 /-! ## `DeepPass::in_place` -/
 
 /-- **`DeepPass::in_place`'s captures** at `cl`, ten words (`transform`'s directives 929 to 963), the
-addresses `a0` to `a9` (`a3` the table `ntt`): the addresses of the window's first task, the plan's copy (`p`:
-`log_d`, `num_ntts`, `start`, `deep_start`, `max_g`, `log_task`, the task's words, `outer`, the sink's
-environment or `0`, its vtable (stated with a sink), the defer byte at `80`), the task's words, the table,
-`log_d`, `num_ntts`, `deep_start`, `outer`, the sink's two words, `log_task`. -/
+addresses `a0` to `a9` (`a3` the table `ntt`): the addresses of the window's first task, the plan's copy (of which
+the closure reads only the defer byte at `80`), the task's words, the table, `log_d`, `num_ntts`, `deep_start`,
+`outer`, the sink's two words, `log_task`. -/
 def DeepCapsAt (d : DataMem) (cl ntt a0 a1 a2 a4 a5 a6 a7 a8 a9 : BitVec 64) (p : Plan) (lt firstRow : Nat)
     (sink : Option Sink) (defer : Bool) : Prop :=
     WordsAt d cl [(0, a0.toNat), (8, a1.toNat), (16, a2.toNat), (24, ntt.toNat), (32, a4.toNat), (40, a5.toNat),
       (48, a6.toNat), (56, a7.toNat), (64, a8.toNat), (72, a9.toNat)] ∧
-    UsizeAt d a0 (firstRow / 2 ^ lt) ∧
-    WordsAt d a1 [(0, p.logD), (8, p.numNtts), (16, p.start), (24, p.deepStart), (32, p.maxG), (40, lt),
-      (48, p.numNtts * 2 ^ lt), (56, p.logD - lt), (64, (sink.map (·.data.toNat)).getD 0)] ∧
-    BytesAt d (off a1 80) [if defer then 1 else 0] ∧
+    UsizeAt d a0 (firstRow / 2 ^ lt) ∧ BytesAt d (off a1 80) [if defer then 1 else 0] ∧
     UsizeAt d a2 (p.numNtts * 2 ^ lt) ∧ UsizeAt d a4 p.logD ∧ UsizeAt d a5 p.numNtts ∧
     UsizeAt d a6 p.deepStart ∧ UsizeAt d a7 (p.logD - lt) ∧
     UsizeAt d a8 ((sink.map (·.data.toNat)).getD 0) ∧ UsizeAt d a9 lt ∧
-    ∀ s ∈ sink, UsizeAt d (off a1 72) s.vtable.toNat ∧ UsizeAt d (off a8 8) s.vtable.toNat
+    ∀ s ∈ sink, UsizeAt d (off a8 8) s.vtable.toNat
 
 /-- **A `chunks_mut` job's environment** at `env`: a word holding the address `e` of two words, the
 closure's captures' address `cl` (through a word holding it, at `clp`) and the view at `view`: the
@@ -368,8 +364,9 @@ surviving the window's write, `SinkJob.SameWrite`) or none, the job (the environ
 and keep in the heap (`JobSpecInLive` at `LiveInHeap`): memory holds the environment, the captures (their targets `a0` to `a9`
 named, as `HandOverSpec` names `pf` and `pl`), the table, `twiddle`'s tables, `SCRATCH`'s `tls_index`
 (`TlsIndexAt`), the window mapped and, with a sink, the sink's (`SinkInv`); its claims read and write the
-window's words, the environment, the captures, the bytes the closure reads through them (`rs`: `a1`'s words `8`
-and `72` and its byte `80`, the other targets' words) and the `tls_index`, besides the sink's bytes `J`; a claim
+window's words, the environment, the captures, the bytes the closure reads through them (`rs`: `a1`'s byte `80`,
+the defer flag, the only byte of the plan's copy the closure reads (`cmpb $0, 80(%rcx)`, assembly line 250829;
+no other line of 250735 to 251078 reads through `a1`), and the other targets' words) and the `tls_index`, besides the sink's bytes `J`; a claim
 is ready when each of its tasks' blocks is (`deepReady`); its effect is its tasks' in order (`deepTaskEff`), up
 to worker `0`'s `SCRATCH` cell and then the sink's `Same` (`SameAfterCell`), with the sink's heap. The regions
 do not wrap around, the window is apart from the others and from `run_layers`' tables, and the heap reads only
@@ -395,7 +392,7 @@ def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs :
     (sink : Option (Sink × SinkJob)) (J : BitVec 64 → Prop) (H : DataMem → List (BitVec 64 × Nat)),
     let win := winRegion w p.numNtts held
     let rs : List (BitVec 64 × Nat) :=
-      [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), (a0, 8), (a1 + 8#64, 8), (a1 + 72#64, 8), (a1 + 80#64, 1),
+      [(env, 8), (e, 16), (clp, 8), (view, 24), (cl, 80), (a0, 8), (a1 + 80#64, 1),
         (a2, 8), (a4, 8), (a5, 8), (a6, 8), (a7, 8), (a8, 8), (a9, 8)] ++
         nttRegions ntt ev tb p.logD ++ tableRegions transformTables ++
         tlsIndexRegions [addrOf scratchTlsIndexLabel] ++
