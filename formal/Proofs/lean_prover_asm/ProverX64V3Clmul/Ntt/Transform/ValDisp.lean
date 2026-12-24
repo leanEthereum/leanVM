@@ -368,17 +368,18 @@ theorem Call.DoneAt.step (h : Pre c)
       · exact absurd h2 List.not_mem_nil
       · exact hnl' i hi he
   refine ⟨⟨e, hD', hSame, fun p hp ↦ ?_, fun p hp ↦ hk p (hK p hp)⟩, ?_⟩
-  · have hW : ¬ c.Wr p := fun h1 ↦ hp (.inr h1)
+  · have hW : ¬ c.Wr p := fun h1 ↦ hp (.inr (.inl h1))
     have hq : ¬ DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∨ NewLive c.σ σc c.T c.sc.lines lines p := by
       by_cases h1 : DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p
       · exact .inr (nlTrans p (Classical.byContradiction fun h2 ↦ hp (.inl ⟨h1, h2⟩)))
       · exact .inl h1
     rw [stOf p hW hq, hSO p ?_]
-    rintro (⟨h1, h2⟩ | h1)
+    rintro (⟨h1, h2⟩ | h1 | h1)
     · rcases hq with h3 | h3
       · exact h3 h1
       · exact h2 h3
     · exact hW h1
+    · exact hp (.inr (.inr h1))
   -- the job's heap: its bytes and its blocks' kept but for `transform`'s writes, which it ignores
   have jEq : ∀ q, c.J q → d1.dmem.get? q = d0.dmem.get? q := fun q hq ↦
     keep q (fun hs' ↦ hsJ q (scratch_ret hs') hq) (fun hpm ↦ hDRJ q (.inl (hD.2.2.2.1 q hpm)) hq)

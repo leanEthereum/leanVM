@@ -77,7 +77,8 @@ def DoneAt (bs : List Nat) (σ' : RtState) (lines' : Nat → BitVec 64 × Nat) (
   ∃ e, DispatchRt c.rt c.σ σ' c.pool c.wp c.cell c.T c.sc [] lines' c.m0 d ∧
     c.j.Same e (sinkRun c.j.eff c.a.N c.a.start c.a.numNtts c.kL c.a.lane bs c.m0.dmem) ∧
     SameOutside e d.dmem (fun p ↦ (DispatchMem c.S c.σ c.pool c.wp c.T c.sc c.m0 p ∧
-      ¬ NewLive c.σ σ' c.T c.sc.lines lines' p) ∨ c.Wr p) ∧ Kept c.m0.dmem d.dmem
+      ¬ NewLive c.σ σ' c.T c.sc.lines lines' p) ∨ c.Wr p ∨ p = c.sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧
+    Kept c.m0.dmem d.dmem
 
 /-- `DoneAt` for some runtime and lines. -/
 def Done (bs : List Nat) (d : MachineData) : Prop := ∃ σ' lines', c.DoneAt bs σ' lines' d
@@ -250,7 +251,7 @@ theorem Call.DoneAt.keep (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
   · refine absurd ?_ hp
     rcases hX p hx with h3 | h3
     · exact .inl ⟨.inl h3, nnl p (hsafe p hx)⟩
-    · exact .inr h3
+    · exact .inr (.inl h3)
   · rw [hs p hx]
     exact hSO p hp
 
@@ -392,7 +393,9 @@ theorem Call.DoneAt.post (h : Pre c) {bs : List Nat} {σ' : RtState} {lines' : N
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, hsN, -, -⟩ := h.pre
   obtain ⟨w0, w8, w16, w24, ⟨maxG, w32⟩, w40⟩ := hres
   refine ⟨σ', lines', c.plan.fusesRows, c.plan.deepStart, maxG, bs, e, hbs, hSame,
-    ⟨hD, hsv, hdf, hSO.mono fun q hq ↦ hq.imp_right fun h ↦ wr_tw h⟩, hit, hJH'.1,
+    ⟨hD, hsv, hdf, hSO.mono fun q hq ↦ hq.imp_right fun h ↦ h.elim wr_tw fun he ↦ ⟨_,
+      List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)),
+      by rw [he]; unfold InRange; simp⟩⟩, hit, hJH'.1,
     w0, w8, w16, w24, w32, ProverAsm.Model.Ntt.Plan.start_le_deepStart _ _ _ _,
     ProverAsm.Model.Ntt.Plan.deepStart_le _ _ _ _ hsN, w40, fun hf ↦ ?_, fun hlt ↦ h.fuses_of_half hlt,
     fun r hr l hl i hi ↦ ?_⟩
