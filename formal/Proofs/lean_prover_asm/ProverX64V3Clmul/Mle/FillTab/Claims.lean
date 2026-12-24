@@ -97,7 +97,8 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
     (hran : RanInOrder X.T (layout m0 lo hi R r).tasks (fillEff fieldMul (layout m0 lo hi R r)) Eq
       d1.dmem K d2.dmem)
     {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
-    (hstep : RtStep rt X.T X.tbs X.off σc linesc σ' lines' d1 d2) (hk12 : Kept d1.dmem d2.dmem)
+    (hstep : RtStep rt X.T X.tbs X.off σc linesc σ' lines' d1 d2)
+    (hnew : NewLiveIn σc σ' X.T linesc lines' []) (hk12 : Kept d1.dmem d2.dmem)
     {st2 : MachineState} (hag2 : ∀ q, q ≠ X.it → ¬ B q → st2.data.dmem.get? q = d2.dmem.get? q)
     (hk2 : Kept d2.dmem st2.data.dmem)
     (hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T st2.data.dmem)
@@ -265,13 +266,14 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
         rw [Runtime.inRange_iff hFnw]
         omega
       · exact hscW q hsc (by omega)
-      · exact ⟨hpoW q hpo, (hdisp.own q (hPS hpo)).2, (hdisp.own q (hPS hpo)).1, hnsave q (hPS hpo)⟩
+      · exact ⟨hpoW q hpo, (hdisp.own_W (.inl hpo.poolMem)).2, (hdisp.own q (hPS hpo)).1,
+          hnsave q (hPS hpo)⟩
     · rcases hB q hq with ⟨hsc, hlt⟩ | hpo
       · obtain ⟨h1, h2, h3, h4⟩ := hscW q hsc hlt
         obtain ⟨hmq, -, hsq, -⟩ := hmid.stack hpre (hsr hsc)
         exact ⟨h1, h2, hown' q hmq h3 fun hl ↦ hsq (Disp.shared_iff.mpr (.inr hl)), h4⟩
       · have hf := hPF hpo
-        exact ⟨hpoW q hpo, (hdisp.own q (hPS hpo)).2,
+        exact ⟨hpoW q hpo, (hdisp.own_W (.inl hpo.poolMem)).2,
           hown' q (hdisp.mapped q (hPS hpo)) (hdisp.own q (hPS hpo)).1
             (fun ⟨j, hj, hl⟩ ↦ hdisp.linesApart j hj q hl hf), hnsave q (hPS hpo)⟩
   -- The frame's words from offset `48`: as in `dz`.
@@ -358,7 +360,11 @@ theorem claims_tail (hp : Placed code k) (hfree : FreeSpec rt Sc)
     highPtr := hw2 (by decide) (by decide) hhighPtr
     low := hblock h.low (by rw [hlen]; rfl)
     high := hblock h.high (by rw [hdl])
-    distinct := h.distinct }
+    distinct := h.distinct
+    fresh := (h.fresh.trans hnew).weaken fun b hb _ ↦ by
+      unfold tableBlocks at hb
+      rw [hlen, hdl] at hb
+      simpa using hb }
 
 end
 

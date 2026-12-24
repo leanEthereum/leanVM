@@ -21,6 +21,14 @@ at `cell`; `off` is the `@DTPOFF` of the NTT's `SCRATCH` in every thread's block
 - the thread pool: its setup (`TOPOLOGY`, `POOL`) and its dispatch (`drain`);
 - std's `Once::call`, for a closure meeting its own contract (`OnceCallSpec`).
 
+`RuntimeContracts rt S Sw tb cell off` is what the end statements take: `Contracts` at the budget
+`S`, `drain`'s contract at every budget from `S` to `Sw`, the stack a worker thread gives a job,
+and `Once::call`'s at every budget. A dispatch's jobs run on the workers' own stacks, so `drain`'s
+contract holds only up to `Sw`; `Once::call` runs the closure on its caller's stack, whose
+`S + onceFrame` bytes its precondition asks for, so its contract holds at every budget. The other
+contracts hold at every budget above `S` from their instance at `S`: their preconditions ask more and
+their postconditions allow more as the budget grows.
+
 The panic and abort entries need no contract: the end theorem's runs may end at one
 (`SpecOrStop`), and such a run fails. So no thread is panicking in a run that returns (`NoPanic`,
 part of `PoolAt`), and `panic_count::is_zero_slow_path`, which a mutex guard calls only when a
@@ -40,6 +48,13 @@ def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
     FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S ∧
     CxaThreadAtexitSpec rt S ∧
     TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S
+
+/-- **The runtime's contracts at the end statements**: `Contracts` at the budget `S`, `drain`'s at
+every budget from `S` to the workers' `Sw`, and `Once::call`'s at every budget. -/
+def RuntimeContracts [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) :
+    Prop :=
+  Contracts rt S tb cell off ∧ (∀ S', S ≤ S' → S' ≤ Sw → DrainSpec rt S' cell off) ∧
+    ∀ S', OnceCallSpec rt S'
 
 end
 

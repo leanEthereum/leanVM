@@ -26,7 +26,8 @@ stack, `out` and `D`, and hands the runtime only the workers' scratches' lines; 
 block live and `64`-aligned, its bytes the runtime's, unmapped or a line at the entry (`fill_eq_table`
 may hand the lines back before `posix_memalign` runs); the live blocks other
 than the lines kept; the dispatch's shared memory again, its new lines apart from `p`'s block, the
-workers' array kept.
+workers' array kept; no block newly live but `p`'s and the scratches' new lines (`NewLiveIn`: `buf`
+is freed).
 -/
 
 namespace ProverX64V3Clmul.Mle.PackedEq
@@ -62,7 +63,8 @@ def PackedEqPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Di
         σ.own q ∨ (m.dmem.get? q).isNone ∨ D q) ∧
       (∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q →
         ¬ InRange p (192 * W) q) ∧
-      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q)
+      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q) ∧
+      NewLiveIn σ σ' X.T lines lines' [(p, 192 * W)]
 
 /-- **`packed_eq`'s contract** (`PackedEqSpec`): for every runtime state, workers' scratches, bytes
 `D` the dispatch may write, and `r`. -/

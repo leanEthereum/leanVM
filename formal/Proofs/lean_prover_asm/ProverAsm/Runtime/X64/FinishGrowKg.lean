@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrow
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow4
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow4
+import ProverAsm.Heavy
 
 /-!
 # `finish_grow` of `keccak_gkr`, by its cuts
@@ -429,6 +430,24 @@ theorem rtpre_callee (hpre : FgPreKg rt S size σ0 m0) (hS : Sr + 48 ≤ S) {d :
     rw [inRange_iff (by omega), h3] at ha
     exact (stack_ok hpre (a := a) (by omega) (by omega)).2 ho
 
+/-- **The old block is off a callee's stack**: entered with RSP 48 bytes below the entry's, the
+callee's `Sr` bytes and return address are in the function's stack, which the old block is apart
+from (as `FinishGrow.old_not_scratch`). -/
+theorem old_not_scratch (hpre : FgPreKg rt S size σ0 m0) (hS : Sr + 48 ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) {r : Region} (hr : r ∈ old size m0) :
+    ∀ i < r.2, ¬ scratchRet d Sr (r.1 + BitVec.ofNat 64 i) := by
+  intro i hi ha
+  have hS0 := hpre.2.1.1.1
+  have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
+  unfold scratchRet at ha
+  rw [hd] at ha
+  have h3 : (rspOf m0 - BitVec.ofNat 64 48 - BitVec.ofNat 64 Sr).toNat =
+      (rspOf m0).toNat - 48 - Sr := by rw [rsp_sub (by omega), h48]
+  rw [inRange_iff (by omega), h3] at ha
+  have hoff := toNat_off (old_noWrap hpre hr) hi
+  exact stack_not_old hpre (a := r.1 + BitVec.ofNat 64 i) (by omega) (by omega) r hr
+    (by rw [hoff]; omega)
+
 /-- A callee's scratch stack is the function's outer memory. -/
 theorem scratch_out (hpre : FgPreKg rt S size σ0 m0) (hS : Sr + 48 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) {a : BitVec 64} (ha : scratch d Sr a) :
@@ -762,7 +781,9 @@ theorem entry_step (hp : Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 
       ⟨_, by rw [hold]; exact List.mem_singleton_self _, by rw [← hrdi]; exact h⟩
     refine Eventually.mono (At2.call hA hm hpc (hre σ0 (size * (reg m0 .rsi).toNat))
       ⟨hPc, by rw [hrdi]; exact hl.1, by rw [hrdi]; exact fun i hi => hk1 _ (hl.2.1 i hi),
-        by rw [hrdi]; exact hl.2.2, by rw [hrsi]; omega, hm.df.trans hA.p⟩ rfl (σ := [])
+        by rw [hrdi]; exact hl.2.2,
+        by rw [hrdi]; exact old_not_scratch hpre hS hrsp (r := (reg m0 .rdx, _)) (by rw [hold]; simp),
+        by rw [hrsi]; omega, hm.df.trans hA.p⟩ rfl (σ := [])
       (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨
         InRange (reg st1.data .rdi) (size * (reg m0 .rsi).toNat) a ∨
@@ -962,4 +983,5 @@ theorem fg_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr size 
 
 end
 
+#guard_axioms fg_spec
 end ProverAsm.Runtime.X64.FinishGrowKg

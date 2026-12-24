@@ -175,14 +175,6 @@ def accM (c : Call) : ProverAsm.FieldE.F192Unreduced :=
   (List.range (valueSteps c)).foldl (fun u t ↦ u.xor (ProverAsm.FieldE.mulUnreduced
     (ofE ((eqM c).getD t 0)) (ofE ((atM c).sums.getD (2 * t) 0)))) ⟨0, 0, 0⟩
 
-/-- **A dispatch's vtable** at the label `l`: its `call` slot (offset `40`) the trampoline `tramp`,
-its `48` bytes read bytes (`Rd`, so no write of the run reaches them) that do not wrap around. The
-dispatches' segments take it as a hypothesis on the entry's memory; the composition turns each into
-a field of `ProvePre`. -/
-def ProveVt (Rd : BitVec 64 → Prop) (d : DataMem) (l tramp : Label) : Prop :=
-  VtableSlotAt d (addrOf l) 40 (Kraken.label! tramp) ∧ NoWrap (addrOf l) 48 ∧
-    ∀ i < 48, Rd (addrOf l + BitVec.ofNat 64 i)
-
 /-! ## Layouts -/
 
 /-- The `usize`s `xs` from `a`, 8 bytes each. -/
@@ -281,6 +273,8 @@ structure P702 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
     (g 60).toNat < 2 ^ 63
   bw : SliceAt 24 8 (F192At c.Rd) c.m0.dmem (g 54).toNat c.output.blockWeights.toList
   bwLen : g 55 = BitVec.ofNat 64 c.output.blockWeights.size
+  /-- `block_weights`' length (`P267.bws`). -/
+  bws : c.output.blockWeights.size = 64 * 2 ^ (shM c).slotLog
   /-- Table 0's slots (buffer `103`, capacity `104`) and table 1's (`105`, `106`). -/
   slots0 : UsizesAt d.dmem (g 103) (slotsM c 0) ∧ (slotsM c 0).length ≤ (g 104).toNat
   slots1 : UsizesAt d.dmem (g 105) (slotsM c 1) ∧ (slotsM c 1).length ≤ (g 106).toNat
@@ -297,6 +291,8 @@ structure P883 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
     (g 60).toNat < 2 ^ 63
   bw : SliceAt 24 8 (F192At c.Rd) c.m0.dmem (g 54).toNat c.output.blockWeights.toList
   bwLen : g 55 = BitVec.ofNat 64 c.output.blockWeights.size
+  /-- `block_weights`' length, `64 · 2^slot_log`: `to_vec`'s clone (`1210`–`1227`) allocates. -/
+  bws : c.output.blockWeights.size = 64 * 2 ^ (shM c).slotLog
   slots0 : UsizesAt d.dmem (g 103) (slotsM c 0) ∧ (slotsM c 0).length ≤ (g 104).toNat
   slots1 : UsizesAt d.dmem (g 105) (slotsM c 1) ∧ (slotsM c 1).length ≤ (g 106).toNat
   groups : GroupsAt d.dmem (g 101) (groupsM c) (slotsBuf g) fun k ↦ (slotsM c k).length
@@ -325,6 +321,8 @@ structure AtI (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where
     (g 84).toNat < 2 ^ 63
   bw : SliceAt 24 8 (F192At (fun _ ↦ True)) d.dmem (g 88).toNat c.output.blockWeights.toList
   bwLen : g 89 = BitVec.ofNat 64 c.output.blockWeights.size ∧ g 87 = g 89
+  /-- The sums' buffer aligned to `8` (`FK.sumsAl`). -/
+  sumsAl : (g 82).toNat % 8 = 0
 
 /-- **`P1239`**: the `AtInstance`, the run with its blocks; the dispatch's thread words. -/
 structure P1239 (c : Call) (g : Nat → BitVec 64) (d : MachineData) : Prop where

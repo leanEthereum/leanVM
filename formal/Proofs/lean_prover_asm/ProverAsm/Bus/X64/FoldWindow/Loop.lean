@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.FoldWindow.Inv
+public import ProverAsm.Bus.X64.FoldWindow.Entry
+public import ProverAsm.Bus.X64.ProductsInto.Kernel.Entry
 
 /-!
 # `fold_scalar`'s window: what the loops' steps share
@@ -61,9 +63,10 @@ theorem limS_frame {env : Env} {a : BitVec 64} (h : InLim env limS a) : InLim en
   refine ⟨(0, 0, 440), List.mem_singleton_self _, b, sz, ?_, ?_, ?_⟩ <;> rcases hq with rfl | rfl <;>
     simp_all <;> omega
 
-/-- **The rows done** keep their bytes when memory changes only on the frame but its stage. -/
+/-- **The rows done** keep their bytes when memory changes only on the frame. -/
 theorem done_keep (hI : Inp S identity values r base n m0) (hS : 440 ≤ S) {d d' : MachineData}
-    (hk : ∀ a, ¬FrameW m0 a → d'.dmem.get? a = d.dmem.get? a) {j : Nat} (hj : j ≤ n)
+    (hk : ∀ a, ¬((rspOf m0).toNat - 440 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) →
+      d'.dmem.get? a = d.dmem.get? a) {j : Nat} (hj : j ≤ n)
     (h : Done values r identity base m0 j d) : Done values r identity base m0 j d' := by
   refine esAt_keep h fun i hi => hk _ fun hw => ?_
   rw [rowsL_length] at hi
@@ -72,7 +75,6 @@ theorem done_keep (hI : Inp S identity values r base n m0) (hS : 440 ≤ S) {d d
   have := out_apart hI
   have := stack_facts hI
   have hon : outN n = 24 * (4 * n) := rfl
-  unfold FrameW at hw
   rw [toNat_add_ofNat _ _ (by omega)] at hw
   omega
 
@@ -87,6 +89,42 @@ theorem staged_keep (hI : Inp S identity values r base n m0) (hS : 440 ≤ S) {g
   unfold FrameW at hw
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega), h17] at hw
   omega
+
+/-- **A half's memory** through a change only on the frame but its stage. -/
+theorem QH.mem (hI : Inp S identity values r base n m0) (hS : 440 ≤ S) {k0 j fl : Nat} {g : Nat → BitVec 64}
+    {d d' : MachineData} (h : QH n identity values r base m0 k0 j fl g d) (hf : Fixed m0 440 g)
+    (hk : ∀ a, ¬FrameW m0 a → d'.dmem.get? a = d.dmem.get? a) :
+    Done values r identity base m0 k0 d' ∧ Staged values r identity g (base + k0) j d' := by
+  have hj : j ≤ 2 := by have := h.left; have := h.sl.sz; omega
+  exact ⟨done_keep hI hS (fun a ha => hk a fun h => ha (by unfold FrameW at h; omega)) h.sl.lt.le h.done,
+    staged_keep hI hS hf hk hj h.staged⟩
+
+/-- **The constants' alignment** at a cut whose label regions are the constants. -/
+theorem alignC_ok (hI : Inp S identity values r base n m0) {c : Cut2} (hc : c.rs.take rs0.length = rs0)
+    {g : Nat → BitVec 64} (hlb : ∀ j < 5, g (18 + j) = lab (labs.getD j default).1) {d : MachineData} :
+    ∀ q ∈ alignC, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
+  have h : ∀ j < 4, (c.envAt k g d).regions[3 + j]? = some (lab (cTabs.getD j default).1, 32) ∧
+      (lab (cTabs.getD j default).1).toNat % 32 = 0 := fun j hj => by
+    have ht : cTabs.getD j default ∈ cTabs := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [cTabs]; omega)]; exact List.getElem_mem _
+    have ha := (table_at hI ht).1.1.2
+    have e : tableAlign (cTabs.getD j default).1 = 32 := by
+      match j, hj with
+      | 0, _ | 1, _ | 2, _ | 3, _ => decide
+    rw [e] at ha
+    refine ⟨?_, ha⟩
+    rw [region_rs hc (by simp [rs0]; omega)]
+    match j, hj with
+    | 0, _ => show some (g 19, 32) = _; rw [hlb 1 (by decide)]; rfl
+    | 1, _ => show some (g 20, 32) = _; rw [hlb 2 (by decide)]; rfl
+    | 2, _ => show some (g 21, 32) = _; rw [hlb 3 (by decide)]; rfl
+    | 3, _ => show some (g 22, 32) = _; rw [hlb 4 (by decide)]; rfl
+  simp only [alignC, List.mem_cons, List.not_mem_nil, or_false]
+  rintro q (rfl | rfl | rfl | rfl)
+  · exact ProductsInto.Kernel.align_bound (h 0 (by decide)).1 (h 0 (by decide)).2
+  · exact ProductsInto.Kernel.align_bound (h 1 (by decide)).1 (h 1 (by decide)).2
+  · exact ProductsInto.Kernel.align_bound (h 2 (by decide)).1 (h 2 (by decide)).2
+  · exact ProductsInto.Kernel.align_bound (h 3 (by decide)).1 (h 3 (by decide)).2
 
 /-- **A leaf of the loops at the next cut**, its writes on the frame but its stage: `Bs` carried,
 the target's facts from the memory the walk kept. -/
@@ -158,7 +196,7 @@ theorem exit_post (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {c :
     rw [hk a hfw]
     exact hB.mem a fun h => h.elim hs fun h => ha (.inl ⟨_, List.mem_singleton_self _, h⟩)
   · rw [foldedRows_eq hI.sorted]
-    exact done_keep hI (by omega) hk le_rfl hdone
+    exact done_keep hI (by omega) (fun a ha => hk a fun h => ha (by unfold FrameW at h; omega)) le_rfl hdone
 
 end
 

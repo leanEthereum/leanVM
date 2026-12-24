@@ -51,7 +51,7 @@ structure FillDblPre [Kraken.Labels] (r : List E) (m : MachineData) : Prop where
   stack : StackOk m 152
   apOF : Apart (reg m .rdx) (24 * 2 ^ r.length) (stackBelow m 152) 160
   apOR : 0 < r.length → Apart (reg m .rdx) (24 * 2 ^ r.length) (reg m .rdi) (24 * r.length)
-  apFR : Apart (stackBelow m 152) 160 (reg m .rdi) (24 * r.length)
+  apFR : 0 < r.length → Apart (stackBelow m 152) 160 (reg m .rdi) (24 * r.length)
   apOOne : Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf oneConst) 16
   apOS32 : Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf spill32) 32
   apOS16 : Apart (reg m .rdx) (24 * 2 ^ r.length) (addrOf spill16) 16
