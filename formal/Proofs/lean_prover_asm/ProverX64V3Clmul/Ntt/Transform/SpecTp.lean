@@ -10,8 +10,9 @@ public import ProverX64V3Clmul.Ntt.Transform.ValTpHin
 (`Call.tp_hout`). `with_message`'s segment is unreachable (`seg_withMessage`). `transform_spec_tp`:
 `transform_spec` with those two segments discharged, under the transpose's closure's contract (`TlmSpec`), the
 pool's for race-free jobs (`DrainSpecRaceFree`), the futex wake's (`FutexWakeSpec`), their stacks within
-`transform`'s below its frame, and worker `0`'s `SCRATCH` cell apart from the GOT slots (`hGot`, a fact of
-`TlsScratch` still to come). The gathered passes', the deep pass's and the hand-over's segments stay hypotheses.
+`transform`'s below its frame. Worker `0`'s `SCRATCH` cell is apart from the GOT slots by `TransformPre`'s
+`TlsScratch` (`TlsScratch.gotApart`). The gathered passes', the deep pass's and the hand-over's segments stay
+hypotheses.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
@@ -28,10 +29,14 @@ variable [Host] {k : Nat} {c : Call}
 /-- **The transpose's segment**, from its head and its end. -/
 theorem Call.seg_tp {St Sw : Nat} (hk : Placed code k) (h : Pre c)
     (hd : DrainSpecRaceFree c.rt (tlmStack St) c.cell c.sc.off) (hs : TlmSpec c.rt St (c.sc.tbs 0) c.sc.off)
-    (hw : FutexWakeSpec Sw) (hSd : tlmStack St + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S)
-    (hGot : ∀ p, tlmCell (c.sc.tbs 0) c.sc.off p → GotApart p 1) :
-    SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c291 c427 :=
-  tp_seg hk (fun g st hA ↦ c.tp_hin h hd hs hw hSd hSw hGot g st hA) (fun g st d hA hK ↦ c.tp_hout g st d hA hK)
+    (hw : FutexWakeSpec Sw) (hSd : tlmStack St + drainFrame + 8 + fsz ≤ c.S) (hSw : Sw + 8 + fsz ≤ c.S) :
+    SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c291 c427 := by
+  -- Worker `0`'s `SCRATCH` cell is apart from the GOT slots (`PoolReady`'s `TlsScratch`).
+  have hGot : ∀ p, tlmCell (c.sc.tbs 0) c.sc.off p → GotApart p 1 := by
+    obtain ⟨-, -, -, ⟨-, -, ⟨w0, -, hw0⟩, hTls, -⟩, -⟩ := h.pre
+    exact fun p hp ↦ hTls.gotApart (Nat.lt_of_le_of_lt (Nat.zero_le _) hw0) hp
+  exact tp_seg hk (fun g st hA ↦ c.tp_hin h hd hs hw hSd hSw hGot g st hA)
+    (fun g st d hA hK ↦ c.tp_hout g st d hA hK)
     (fun _ _ h ↦ by
       unfold Call.heap at h ⊢
       rw [ite_eq_left (by decide)] at h
@@ -45,7 +50,6 @@ theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell
     {Sr St Sw : Nat} (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hSr : Sr + fsz ≤ S)
     (hd : DrainSpecRaceFree rt (tlmStack St) cell off) (hs : TlmSpec rt St tb off) (hw : FutexWakeSpec Sw)
     (hSd : tlmStack St + drainFrame + 8 + fsz ≤ S) (hSw : Sw + 8 + fsz ≤ S)
-    (hGot : ∀ p, tlmCell tb off p → GotApart p 1)
     (hT : ∀ c, Pre c → c.Of rt S Ss cell tb off → PMTls c c.pm)
     (hga : ∀ c, Pre c → c.Of rt S Ss cell tb off → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c602 c457)
     (hdp : ∀ c, Pre c → c.Of rt S Ss cell tb off → SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1022 c1158)
@@ -56,7 +60,7 @@ theorem transform_spec_tp (hk : Placed code k) {rt : Runtime} {S Ss : Nat} {cell
     seg_withMessage fun _ _ h ↦ baseF_926 h.1, hdp c hp hc, hho c hp hc⟩) hst
   obtain ⟨hrt, hS, hcell, htb, hoff, -⟩ := hc
   refine Call.seg_tp hk hp (by rw [hrt, hcell, hoff]; exact hd) (by rw [hrt, htb, hoff]; exact hs) hw
-    (by rw [hS]; exact hSd) (by rw [hS]; exact hSw) (by rw [htb, hoff]; exact hGot)
+    (by rw [hS]; exact hSd) (by rw [hS]; exact hSw)
 
 end
 
