@@ -114,6 +114,7 @@ inductive DVal where
   | lea (o : Nat)
   | addW (r : Reg64) (o : Nat)
   | sym (s : Sym)
+  | lit (v : Nat)
   deriving DecidableEq, Repr
 
 /-- **A dispatch site's numbers**: directive indices of the code (`k`-relative), the frame's size,
@@ -187,6 +188,11 @@ structure DispSite where
   callee-saved, with `(r, .lock)` among `callRegs`: `DispCode.okLR`). Empty: the release reads the
   lock's address from a frame word or computes it (`DispCode.lk`). -/
   lockRegs : List Reg64 := []
+  /-- The site's own test of fewer than two tasks, when the head's walk tests a value other than
+  the count `nS` (another register, or the count before a rounding that may wrap): its value at the
+  head is the site's to state (`AtHeadK.nt`), and the head's walk branches on it (`HeadCode.okNt`).
+  None: the head's walk tests the count itself (`HeadCode.cN_eval`). -/
+  nt : Option SBool := none
 
 /-- `x` is one of the registers `l`. -/
 def regIn (l : List Reg64) (x : Reg64) : Bool := l.any fun y ↦ decide (y = x)
@@ -219,6 +225,7 @@ def eval (v : DVal) (c : DispCtx) (d0 : MachineData) : BitVec 64 :=
   | .lea o => c.base + BitVec.ofNat 64 o
   | .addW r o => reg d0 r + BitVec.ofNat 64 (wordOf d0.dmem (c.base + BitVec.ofNat 64 o) 8)
   | .sym s => s.eval (env c d0)
+  | .lit v => BitVec.ofNat 64 v
 
 end DVal
 
@@ -353,6 +360,10 @@ structure AtHeadK (K : DispSite) (k : Nat) (c : DispCtx) (σc : RtState)
   zt : K.cI = .cmp .eq .W64 (.bin .and .W64 K.nC K.nC) (.lit 0) ∨
     ∀ env : Env, (∀ r ∈ K.zR, env.regs r.1 = r.2.eval (K.headEnv c st.data)) →
       K.cI.eval env = decide (n = 0)
+  /-- The site's test of fewer than two tasks (`DispSite.nt`), in the head's environment: true
+  exactly with fewer than two tasks. -/
+  nt : ∀ b, K.nt = some b → b.eval (K.headEnv c st.data) = decide (n < 2) := by
+    intro _ h; cases h
 
 /-- **The bytes a dispatch itself writes** from the head's `d0`: `IN_TASK`, the frame's lowest
 `16` bytes (the calls' return slot), the site's slots, the pool's memory (with two threads) and the
@@ -449,6 +460,7 @@ def headSym (K : DispSite) : DVal → Option Sym
   | .lea o => some (.ptr 0 o)
   | .addW _ _ => none
   | .sym _ => none
+  | .lit v => some (.lit v)
 
 end DVal
 
@@ -499,13 +511,17 @@ structure HeadCode (code : List Directive) (K : DispSite) (rs : List (Reg64 × S
      ⟨[(cN, true), (cTopo, false), (cIT, false)], s2, .at K.inl⟩,
      ⟨[(cT, true), (cN, false), (cTopo, false), (cIT, false)], s3, .at K.inl⟩,
      ⟨[(cT, false), (cN, false), (cTopo, false), (cIT, false)], s4, .at pool⟩]
-  cN_eval : ∀ (env : Env) (n : Nat), n < 2 ^ 64 → K.nS.eval env = BitVec.ofNat 64 n →
+  /-- With no site test (`DispSite.nt`), `cN` is the count's: true exactly with fewer than two
+  tasks. -/
+  cN_eval : K.nt = none → ∀ (env : Env) (n : Nat), n < 2 ^ 64 → K.nS.eval env = BitVec.ofNat 64 n →
     cN.eval env = decide (n < 2)
   cT_eval : ∀ (env : Env) (perf eff : Nat), env.load 2 0 8 = BitVec.ofNat 64 perf →
     env.load 2 8 8 = BitVec.ofNat 64 eff → cT.eval env = decide ((eff + perf) % 2 ^ 64 < 2)
   ok : leafOk K rs s2 = true ∧ leafOk K rs s3 = true ∧ leafOk K rs s4 = true
   /-- The job's environment register at `POOL`'s test (`DispSite.dataR`). -/
   okD : dataROk K s4 = true := by decide
+  /-- With a site test (`DispSite.nt`), the head's walk branches on it. -/
+  okNt : ∀ b, K.nt = some b → cN = b := by intro _ h; cases h
 
 end
 
@@ -628,6 +644,7 @@ theorem DVal.headSym_eval (hit : K.itS.eval (K.headEnv c d) = c.X.it) {v : DVal}
     rw [ProverX64V3Clmul.Trace.load_eq_wordOf']; rfl
   · show c.base + BitVec.ofInt 64 _ = c.base + BitVec.ofNat 64 _
     rw [BitVec.ofInt_natCast]
+  · rfl
 
 mutual
 
@@ -900,7 +917,10 @@ theorem head_step (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSta
     show (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (env.load 2 16 4) (env.load 2 16 4))
       (BitVec.ofNat 64 0)) = false
     rw [hL2]; decide
-  have c_n := H.cN_eval env n h.nLt h.cnt
+  have c_n : H.cN.eval env = decide (n < 2) := by
+    cases hK : K.nt with
+    | none => exact H.cN_eval hK env n h.nLt h.cnt
+    | some b => rw [H.okNt b hK]; exact h.nt b hK
   have c_T := H.cT_eval env perf eff hLp hLe
   obtain ⟨ok2, ok3, ok4⟩ := H.ok
   have hit := h.it
