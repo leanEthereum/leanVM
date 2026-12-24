@@ -161,7 +161,7 @@ theorem Call.s820 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hR : PMRe
       · exact absurd h' h1
     have e34 : gOf (σ842 w820.S1) (c820.envAt k g st.data) 34 = 0#64 := by
       show (sv (σ842 w820.S1) 34).eval (c820.envAt k g st.data) = _
-      simp only [sv, σ842, List.lookup, beq_self_eq_true, Option.getD_some]
+      simp only [sv, σ842, List.cons_append, List.lookup, beq_self_eq_true, Option.getD_some]
       rw [r1]
       exact h0
     exact .done _ (.inr (.inr ⟨_, Call.stepG (A := c820) (B := c842) hPM hAl ⟨rfl, rfl, rfl, rfl⟩ hA hm hpc
@@ -171,6 +171,40 @@ theorem Call.s820 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hR : PMRe
         (hm.df.trans hB.df) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
         (fun h => absurd h (by decide)) (fun h => absurd h (by decide)) (fun _ => e34)
         (fun h => absurd h (by decide)) (by decide))⟩))
+
+/-- **From `replicate`'s return (`c841`)**: to `c842`, the new tag `0`, XMM0 as the call left it (the ghosts
+`37`, `38` and `87` to `92`, from `c841v`'s lanes, the machine's). -/
+theorem Call.s841 (hk : Placed code k) (hPM : PMOk c PM) : c.From k PM c841 (c.Lands k PM c842) := by
+  intro g st hA
+  change At2 k c.m0 fsz c.Out (c.heap 841) c841 (fact c PM 841) g st at hA
+  have hb := hA.p.1.2
+  have hv : ∀ r ls, c841v.S.vreg r = some ls → VecOk (c841v.envAt k g st.data) ls (st.data.zmms.get512 r) := by
+    intro r ls h
+    change vlookup r [(.mm0, mm0V)] = some ls at h
+    unfold vlookup at h
+    split at h
+    · rename_i hr
+      cases h
+      subst hr
+      intro j hj
+      have h512 : AvxWidth.W512.bits = 512 := rfl
+      rw [h512] at hj
+      have hj8 : j < 8 := by omega
+      interval_cases j <;> rfl
+    · simp [vlookup] at h
+  have hAv : At2 k c.m0 fsz c.Out (c.heap 841) c841v (fact c PM 841) g st := { hA with m := { hA.m with vregs := hv } }
+  refine At2.walk (cuts := cuts) (jt := jt) hk hAv w841 ⟨trivial, trivial⟩
+    ⟨fun s ⟨hm, _, hpc⟩ => .done _ (.inr ⟨_, Call.stepG (A := c841v) (B := c842) hPM ⟨rfl, rfl, rfl, rfl⟩
+      ⟨rfl, rfl, rfl, rfl⟩ hAv hm hpc w841_0 (fun q hq => .inl (List.mem_singleton.mp hq)) (by decide) rfl
+      (by decide) (by show c.EdgeOk 841 842; simp [Call.EdgeOk])
+      (baseF_carry (by decide) (by decide) (by decide) (by decide) (by decide) hb (gOf_lt30 rfl _)
+        (hm.df.trans hb.b0.df) (fun h => absurd h (by decide)) (fun h => absurd h (by decide))
+        (fun h => absurd h (by decide)) (fun h => absurd h (by decide)) (fun _ => ?_)
+        (fun h => absurd h (by decide)) (by decide))⟩), trivial⟩
+  show (sv (σ841 w841.S0) 34).eval (c841v.envAt k g st.data) = _
+  simp only [sv, σ841, List.lookup, beq_self_eq_true, Option.getD_some]
+  rw [w841_r14]
+  rfl
 
 end
 
