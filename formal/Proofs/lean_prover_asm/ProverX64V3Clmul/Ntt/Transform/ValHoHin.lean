@@ -39,19 +39,23 @@ open ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Commit.TransformJobs Prov
 namespace Call
 variable [Host] (c : Call)
 
-/-- **What the hand-over's dispatch did** (the site's `Val`): `drain`'s facts for the output's bytes at some head,
-or the inline path's. -/
+/-- **What the hand-over's dispatch did** (the site's `Val`): `drain`'s facts (`JobValLin`, its own bytes in the kit's
+call's stack or the pool's counter) or the inline path's (`HandOver.hoVal`, the loop's stack the kit's frame's lowest
+`16` bytes and the callees'). The kit's context's stack does not depend on the dispatcher's worker. -/
 def hoValK (σ : RtState) (l : Nat → BitVec 64 × Nat) (σ' : RtState) (l' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
-  (∃ d0, JobValLin c.T c.hoN c.hoEff c.j.Same (c.hoBf σ l d0) c.cellsF c.sc.tbs c.sc.off c.H σ l σ' l' m m') ∨
-    HandOver.hoVal c.hoArgs c.hoN σ l σ' l' m m'
+  JobValLin c.T c.hoN c.hoEff c.j.Same
+      (fun _ q ↦ hoK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.cellsF c.sc.tbs c.sc.off
+      c.H σ l σ' l' m m' ∨
+    HandOver.hoVal c.hoArgs c.hoN (fun q ↦ InRange (c.kctx 0).base 16 q ∨ InRange (c.kctx 0).lo ((c.kctx 0).S - 8) q)
+      σ l σ' l' m m'
 
 /-- **`drain`'s precondition beyond `DrainPre`** for the hand-over's job, with `Sd` bytes of stack for the claims:
 `DrainInLin` with no output byte, `drain`'s stack within `transform`'s, RDI the pool, two threads at least. -/
 def hoPreD (Sd : Nat) (x : HoLinW) (σ : RtState) (l : Nat → BitVec 64 × Nat) (m : MachineData) : Prop :=
   DrainInLin c.rt Sd c.T c.sc.tbs c.sc.off c.hoJob c.cell x.L x.O x.steps x.l0 c.j.Same c.hoPre c.j.Inv
       c.hoArgs.Jc c.hoReady c.cellsF c.H c.j.Fresh (fun _ ↦ False) σ l m ∧
-    (∀ q, scratch m (Sd + drainFrame) q → scratchRet c.m0 c.S q) ∧ reg m .rdi = c.pool ∧ 2 ≤ c.T
+    (∀ q, scratch m (Sd + drainFrame) q → hoK.Stk (c.kctx 0) q) ∧ reg m .rdi = c.pool ∧ 2 ≤ c.T
 
 end Call
 
@@ -190,10 +194,11 @@ theorem Call.ho_hin {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {cel
   · -- `drain`'s contract
     rintro m ⟨hpre, ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, -, -⟩, hstk, hrdi, hT2⟩
     refine (c.ho_drain h hc hnf hdl hho hSs hslot hx hg hFrs hF hdn w0 m ⟨hpre, a1, a2, a3, a4, a5, a6, a7, a8,
-      a9, a10, a11, fun q hq hb ↦ (hbf q hb).1 ((Pre.kstk_iff hS rfl w0).mpr (hstk q hq)),
+      a9, a10, a11, fun q hq hb ↦ (hbf q hb).1 (hstk q hq),
       fun q hq hb ↦ (hbf q hb).2 (.inl (.inl ⟨hT2, .inl (cnt_pool (p := c.pool) (by rw [← hrdi]; exact hq))⟩))⟩).mono
       fun _ hpo ↦ hpo.imp_left fun ⟨h1, h2, hq⟩ ↦
-        ⟨h1, h2, dispPost_mono (fun _ _ _ _ hv ↦ Or.inl ⟨st.data, hv⟩) hq⟩
+        ⟨h1, h2, (let ⟨e1, e2, σ', l', e3, e4, e5⟩ := hq
+          ⟨e1, e2, σ', l', e3, e4, Or.inl (JobValLin.mono_stk e5 fun q h ↦ h.imp (hstk q) fun h ↦ hrdi ▸ h)⟩)⟩
   · -- `drain`'s precondition at its entry
     intro st' hA'
     refine ⟨drainInLin_of_head hI hA' hSd' (hH.pub w0) (c.ho_jobBytes h hS hs4 hdn hI) hcell (fun _ h ↦ h.elim)
@@ -201,7 +206,7 @@ theorem Call.ho_hin {k Sd Sw : Nat} (h : Pre c) {rt : Runtime} {S Ss : Nat} {cel
     · obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
         -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hFr, -⟩ := h.pre
       exact hFr p (hdn.rtMem hp)
-    · exact (Pre.kstk_iff hS rfl w0).mp (scratchRet_stk hI.fr hA'.rsp (by omega) (scratch_ret hq))
+    · exact scratchRet_stk hI.fr hA'.rsp (by omega) (scratch_ret hq)
 
 
 /-- **The hand-over's segment** with the kit's facts at the head discharged (`Call.ho_hin`): `Call.seg_ho` at the

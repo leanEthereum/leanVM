@@ -70,7 +70,8 @@ theorem segments_of {k : Nat} {rt : Runtime} {X : DispPool}
     (hjobH : ∀ g st c σc lines n Sd Sw, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
       KitAt hoK k Out (BfH st.data) ValH PreDH g (g 8) rt X c σc lines n Sd Sw st.data → HdH c σc lines st.data →
       ∃ a, HandOver.HoJobAt a c σc lines n (BfH st.data) st.data ∧
-        ∀ σ' lines' m m', HandOver.hoVal a n σc lines σ' lines' m m' → ValH σc lines σ' lines' m m')
+        ∀ σ' lines' m m', HandOver.hoVal a n (fun q ↦ InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q) σc lines σ' lines'
+          m m' → ValH σc lines σ' lines' m m')
     (h926 : ∀ g d, ¬ fact 926 g d) :
     Segments k m0 Out heap fact Q :=
   ⟨tp_seg hp hinT houtT hheapT hQ, ga_seg gaD gaI hp hinG htagG houtG hheapG hQ, seg_withMessage h926, dp_seg hp hinD houtD hheapD hQ,

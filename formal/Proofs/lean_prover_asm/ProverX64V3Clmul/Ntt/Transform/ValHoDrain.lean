@@ -141,7 +141,7 @@ theorem Call.ho_drain (h : Pre c) {rt : Runtime} {S Ss : Nat} {cell tb : BitVec 
           c.hoArgs.Jc c.hoReady c.cellsF c.H c.j.Fresh (c.hoBf σc lines d) σc lines m)
       (fun m m' ↦ DispPost (Sd + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
         (c.hoBf σc lines d) c.rt σc c.T c.sc.tbs c.sc.off lines
-        (JobValLin c.T c.hoJob.tasks c.hoEff c.j.Same (c.hoBf σc lines d) c.cellsF c.sc.tbs c.sc.off c.H) m m') :=
+        (JobValLin c.T c.hoJob.tasks c.hoEff c.j.Same (drainStk Sd) c.cellsF c.sc.tbs c.sc.off c.H) m m') :=
   kit_drain_lin hd hx.hu (c.ho_jobSpec h hc hnf hho hSd hslot)
     (fun d d' hag ↦ h.heapReads d d' fun p hp ↦ hag p (hp.imp_left .inr)) hx.hcf hx.hif
     (c.ho_readySteps hnf hx (Call.ho_rsJ h hslot) hFrs) hx.his

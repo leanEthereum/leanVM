@@ -65,7 +65,8 @@ theorem Call.seg_ho {k : Nat} (hk : Placed code k) (h : Pre c) {rt : Runtime} {S
     (hout : ∀ g st d, At2 k c.m0 fsz c.Out (c.heap 1231) c1231 (fact c c.pm 1231) g st →
       KitDone hoK k c.Out (c.hoBfD st.data) Val PreD g (g 8) c.rt c.tpX
         (fun kc σ l d1 ↦ c.HoHd kc σ l d1 ∧ d1 = st.data) d → fact c c.pm 1417 g d)
-    (hV : ∀ σ lines σ' lines' m m', HandOver.hoVal c.hoArgs (c.hoArgs.held / 2 ^ c.hoArgs.lr) σ lines σ' lines' m m' →
+    (hV : ∀ σ lines σ' lines' m m', HandOver.hoVal c.hoArgs (c.hoArgs.held / 2 ^ c.hoArgs.lr)
+      (fun q ↦ InRange (c.kctx 0).base 16 q ∨ InRange (c.kctx 0).lo ((c.kctx 0).S - 8) q) σ lines σ' lines' m m' →
       Val σ lines σ' lines' m m') :
     SegSpec k c.m0 c.Out c.heap (fact c c.pm) AtStop c1231 c1417 := by
   refine ho_seg (Bf := c.hoBfD) hk hin hout (fun _ _ h ↦ ?_) (fun _ h ↦ h) ?_

@@ -59,7 +59,8 @@ theorem ho_seg {k : Nat} {rt : Runtime} {X : DispPool}
     (hjob : ∀ g st c σc lines n Sd Sw, At2 k m0 fsz Out (heap 1231) c1231 (fact 1231) g st →
       KitAt hoK k Out (Bf st.data) Val PreD g (g 8) rt X c σc lines n Sd Sw st.data → Hd c σc lines st.data →
       ∃ a, HandOver.HoJobAt a c σc lines n (Bf st.data) st.data ∧
-        ∀ σ' lines' m m', HandOver.hoVal a n σc lines σ' lines' m m' → Val σc lines σ' lines' m m') :
+        ∀ σ' lines' m m', HandOver.hoVal a n (fun q ↦ InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q) σc lines σ' lines'
+          m m' → Val σc lines σ' lines' m m') :
     SegSpec k m0 Out heap fact Q c1231 c1417 := by
   intro g st hA
   obtain ⟨c, σc, lines, n, Sd, Sw, hK, hHd⟩ := hin g st hA

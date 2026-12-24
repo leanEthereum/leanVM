@@ -33,15 +33,16 @@ open ProverX64V3Clmul.Ntt.AdditiveNttF64Transform (code)
 @[expose] public section
 
 /-- **The hand-over's dispatch's facts** (`DispPost`'s `Val`) of a run of its `n` tasks from `m` to
-`m'`: memory on the job's bytes (`Jc`), the heap's blocks at `m` and the blocks new and kept (`NewLive`, whose
-contents are the tasks') the tasks' effects in order up to the sink's `Same`; the job's
+`m'`, the loop's stack `Stk`: memory the tasks' effects in order up to the sink's `Same`,
+but for that stack and the memory the runtime could change at `m` outside the blocks new and kept (`NewLive`, whose
+contents are the tasks'); the job's
 heap in place with the runtime at `σ'` and the workers' scratches holding `lines'`, gaining only
 blocks not live in `σ` or old lines given up (`HeapOld`, `JobSpecInLive`'s), each block newly live in the
 heap or a line and the heap dropping none (`LiveInHeap`, as a claim of `HandOverSpec`). -/
-def hoVal [Kraken.Labels] (a : HoArgs) (n : Nat) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState)
+def hoVal [Kraken.Labels] (a : HoArgs) (n : Nat) (Stk : BitVec 64 → Prop) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (σ' : RtState)
     (lines' : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∃ d, a.j.Same d (loopEff a.body ⟨0, n, 0⟩ m.dmem) ∧
-    ∀ q, a.Jc q ∨ HeapAt a.H m.dmem q ∨ NewLive σ σ' a.T lines lines' q → m'.dmem.get? q = d.get? q) ∧
+    SameOutside d m'.dmem (fun q ↦ Stk q ∨ (RtMem σ a.T lines m.dmem q ∧ ¬ NewLive σ σ' a.T lines lines' q))) ∧
     JobHeap σ' a.T a.tbs a.off lines' a.H m'.dmem ∧ HeapOld a.H σ a.T lines lines' m m' ∧
     LiveInHeap a.T a.H σ lines σ' lines' m m'
 
@@ -93,7 +94,8 @@ def HoInlSpec [Host] (k : Nat) (rt : Runtime) (X : DispPool) (Out Bf : BitVec 64
     KitAt hoK k Out Bf Val PreD g (g 8) rt X c σc lines n Sd Sw sh.data →
     HoJobAt a c σc lines n Bf sh.data → AtHeadK hoK k c σc lines n sh → AtInl hoK k c hoRs sh.data st →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ σ' lines', AtDoneK hoK k c σc lines Bf (hoVal a n) sh.data σ' lines' st') st
+      ∃ σ' lines', AtDoneK hoK k c σc lines Bf
+        (hoVal a n fun q ↦ InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q) sh.data σ' lines' st') st
 
 /-- **The loop's context** at its head `m1`: the job `a` with `c`'s runtime and workers, the tasks
 `[0, n)`, the frame from the kit's `8` (`632` bytes), the loop's writes the frame's lowest `16` bytes
@@ -313,8 +315,8 @@ variable [Host] {k : Nat}
 
 /-- The site's facts with no task: the head's memory, the job's heap there. -/
 theorem hoVal_zero {a : HoArgs} {c : DispCtx} {σc : RtState} {lines : Nat → BitVec 64 × Nat}
-    {Bf : BitVec 64 → Prop} {d : MachineData} (hj : HoJobAt a c σc lines 0 Bf d) :
-    hoVal a 0 σc lines σc lines d d := by
+    {Bf : BitVec 64 → Prop} {d : MachineData} (hj : HoJobAt a c σc lines 0 Bf d) {Stk : BitVec 64 → Prop} :
+    hoVal a 0 Stk σc lines σc lines d d := by
   exact ⟨⟨d.dmem, hj.seq.refl _, fun _ _ ↦ rfl⟩, hj.heap, fun _ hb ↦ .inl hb,
     fun b hb hn ↦ .inr (hn.resolve_left fun h ↦ h hb), fun _ hb ↦ hb⟩
 
@@ -543,46 +545,14 @@ theorem ho_inl_spec (hp : Placed code k) {Out Bf : BitVec 64 → Prop} {a : HoAr
           exact hi.pool q hT hq
         · rw [e6 q fun e ↦ hI.pub.itStatics (e ▸ hq), hshared q (.inr (.inr (.inl hq))), hd1]
           exact hstat hi.keep hT hq
-    have hval : hoVal a n σc lines σ' lines s1.data s2.data := by
-      refine ⟨⟨dd, hdd, fun q hq ↦ hso q fun h' ↦ ?_⟩, ?_⟩
-      · rcases hq with hq | ⟨b, hb, hin⟩ | hN
-        rotate_left
-        · -- a byte of the heap's blocks at the call: off the stack, none the runtime could change
-          rcases h' with h' | ⟨hrm, -⟩
-          · exact (hok.stkSafe q h').2.2.2.1 b hb hin
-          · obtain ⟨hlive, hoff⟩ := hok.heap b hb
-            rcases hrm with h1 | h1 | ⟨i, hi', h1⟩
-            · exact (hoff q hin).1 h1
-            · have hmap := (hok.rtAt.2.1.2.2 b hlive).1 _ hin
-              rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hmap
-              exact not_isNone_of_isSome hmap h1
-            · exact (hoff q hin).2.2 i hi' (.inr h1)
-        · -- a byte of a block new and kept: memory the runtime could change, off the stack
-          have hN' : NewLive x.σ0 σ' x.T x.lines x.lines q := by rw [hj.T] at hN; exact hN
-          rcases h' with h' | ⟨-, h'⟩
-          · obtain ⟨-, hown, hmap, -, hline⟩ := hok.stkSafe q h'
-            obtain ⟨b, hb, hnew, -, hin⟩ := hN'
-            rcases hnew with hn | ⟨i, hi', rfl⟩
-            · rcases hst.2.2.2.2.2 b hb hn q hin with h1 | h1 | ⟨i, hi', h1⟩
-              · exact hown h1
-              · exact not_isNone_of_isSome hmap h1
-              · exact hline i hi' h1
-            · exact hline i hi' hin
-          · exact h' hN'
-        rcases h' with h' | ⟨hrm, -⟩
-        · rcases hq with hr | hJ
-          · exact hok.stkRs q h' hr
-          · exact (hok.stkSafe q h').1 hJ
-        · have hoff := hj.offRt q hq
-          rw [hj.T, hj.tbs, hj.off] at hoff
-          rcases hrm with h1 | h1 | ⟨i, hi', hin⟩
-          · exact hoff.1 h1
-          · have hmap : (s1.data.dmem.get? q).isSome := by
-              rcases hq with hr | hJ
-              · exact Ctx.Ok.rs_mapped hok.inv hr
-              · exact hseq.mapped _ q hok.inv.2.2.2.2.2.2.1 hJ
-            exact not_isNone_of_isSome hmap h1
-          · exact hoff.2.2 i hi' (.inr hin)
+    have hval : hoVal a n (fun q ↦ InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q) σc lines σ' lines s1.data
+        s2.data := by
+      refine ⟨⟨dd, hdd, fun q hq ↦ hso q fun h' ↦ hq ?_⟩, ?_⟩
+      · rcases h' with h' | h'
+        · exact .inl h'
+        · right
+          rw [hj.T]
+          exact h'
       · rw [hj.T, hj.tbs, hj.off]
         exact ⟨hheap, fun b hb ↦ (hold b hb).imp_right .inl, hnl, hmono⟩
     exact done_of (m := s1.data) (m' := s2.data) (S := c.S + 8) (X := fun _ ↦ False) (Bf := Bf) (sh := sh)
