@@ -57,7 +57,7 @@ else
 fi
 # Mathlib's build, fetched rather than built: once per pinned revision, and again if the last fetch did not end. It opens
 # more files at once than the default limit on a machine with many cores.
-if ! cmp -s lake-manifest.json .lake/mathlib-fetched; then
+if [ ! -d .lake/packages/mathlib/.lake/build ] || ! cmp -s lake-manifest.json .lake/mathlib-fetched; then
   (ulimit -n "$(ulimit -Hn)" 2> /dev/null || true; lake exe cache get)
   cp lake-manifest.json .lake/mathlib-fetched
 fi
