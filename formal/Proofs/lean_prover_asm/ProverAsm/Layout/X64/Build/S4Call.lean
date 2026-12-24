@@ -1288,8 +1288,8 @@ theorem fillPre4 (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     have hi := List.mem_range.mp hi
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl
-    · exact OffStack.callee h.rtPre.1 hSl hrsp1
-        (h.frame.2.2.2.2.2.2 _ (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩))
+    · exact hoff _ _ (hready.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.2 hpos fun q hq hs => h.frame.stackScratch hs
+        ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hq⟩
     · have he := lines_eq hready.2.2.2.1 hD1.2.2.1.2.2.2.1
       refine hoff _ _ (hready.2.2.2.1 i hi).1.2.2.2.2.2.2.1 hpos fun q hq hs => (fixed_stack h hs).not_src htkB ?_
       rw [show lines i = lines0 i from he i hi] at hq

@@ -178,7 +178,7 @@ theorem Pre.it_rt (h : Pre c) : ¬ RtMem c.σ c.T c.sc.lines c.m0.dmem c.itA ∧
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, hSP, -, -, hIDP, -, -, -, hSA, -⟩ := h.pre
   have mI : (c.itA, 1) ∈ c.rs ev tb := List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
-  obtain ⟨hst, hown, -, hscr, -⟩ := h.rs_off hR hSP hSA mI (ProverAsm.Runtime.inRange_self _)
+  obtain ⟨hst, hown, -, hscr, -⟩ := h.rs_off hR hSP hSA mI (ProverAsm.Runtime.inRange_self Nat.one_pos)
   have hm : (c.m0.dmem.get? c.itA).isSome := by rw [get_of_wordAt_one hIDP.2.2.2.2]; rfl
   refine ⟨?_, hst⟩
   rintro (h1 | h1 | ⟨i, hi, h1⟩)

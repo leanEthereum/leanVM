@@ -152,7 +152,7 @@ theorem handed_of_freshB (h : BuildPre rt S σs T pool wp cell tb sc proveBuildL
       rw [← he, Option.isNone_iff_eq_none.mp hu] at this
       cases this
     · rw [List.append_nil] at hx
-      exact off_notScratch hstk (h.frame.2.2.2.2.2.2 x (line_reg hx)) hin
+      exact fun hs => h.frame.stackScratch hs ⟨x, line_reg hx, hin⟩
 
 /-- **The build's result at the stop**: `P8` at `c8` gives `BuildPost`. -/
 theorem atEnd (h : BuildPre rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
