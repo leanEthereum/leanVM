@@ -112,7 +112,7 @@ def roS : List Nat := roH ++ [17, 18]
 /-- The addresses of the head's regions from `3`, as the ghost and as the load that reads them. -/
 def aliasesH : List (Sym × Nat × Int) :=
   [(.var 20, 3, 0), (.var 21, 4, 0), (.var 22, 5, 0), (.var 23, 6, 0), (.var 24, 7, 0), (.var 41, 7, 8),
-    (.var 25, 8, 0), (.var 26, 9, -80), (.var 27, 10, 0), (.var 29, 11, 0), (.var 30, 12, 0), (.var 31, 13, 0),
+    (.var 25, 8, 0), (.var 26, 9, 0), (.var 27, 10, 0), (.var 29, 11, 0), (.var 30, 12, 0), (.var 31, 13, 0),
     (.var 32, 14, 0), (.var 33, 15, 0), (.var 34, 16, 0),
     (.load 1 0 8, 3, 0), (.load 3 0 8, 4, 0), (.load 3 8 8, 5, 0), (.load 4 0 8, 6, 0), (.load 6 0 8, 8, 0),
     (.load 6 8 8, 9, -80), (.load 6 16 8, 10, 0), (.load 6 32 8, 11, 0), (.load 6 40 8, 12, 0),
