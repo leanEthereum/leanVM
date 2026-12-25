@@ -186,7 +186,7 @@ theorem ppMerge_ties (hκ : κ ≤ 32) (hrd : rd = L.read) {d w cd : ℕ} (hw4 :
     hOa.atom (a := .mul (.n (ppOwner d + 2)) ppXi (.n (ppOwner d + 1))) (by simp)
   have orc := hOa.atom (a := .rangeCheck (.n (ppOwner d)) (.n (ppOwner d + 3))
     (.n (ppOwner d + 4)) (.n (ppOwner d + 5)) (.n (ppOwner d + 2))) (by simp)
-  obtain ⟨o, hoj, hown⟩ := rangeCheck_lt_ord hκ hrd hpre.lt orc
+  obtain ⟨o, hoj, hown⟩ := rangeCheck_lt hκ hrd hpre.lt orc
     (by rw [o2, o1, hpre.hxi, mul_oqGInv_mul_gen])
   have hol : o < ws.length := by rw [hpre.len]; exact hoj
   -- its record

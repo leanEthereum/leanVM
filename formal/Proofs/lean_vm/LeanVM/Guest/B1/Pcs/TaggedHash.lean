@@ -58,13 +58,6 @@ theorem limb2_byteCell (pos v : ℕ) : (byteCell pos v).limb 2 = 0 := by
 
 theorem limb2_endWord (odd : Bool) : (endWord odd).limb 2 = 0 := by cases odd <;> rfl
 
-theorem limb2_getD {cs : List E} (hc : ∀ c ∈ cs, c.limb 2 = 0) (i : ℕ) :
-    (cs.getD i 0).limb 2 = 0 := by
-  rw [List.getD_eq_getElem?_getD]
-  cases hx : cs[i]? with
-  | none => exact limb_zero 2
-  | some a => exact hc a (List.mem_of_getElem? hx)
-
 /-- **Cells and a pad with zero top limbs give a tail what it asks.** -/
 theorem tailTops_of {cs : List E} (hc : ∀ c ∈ cs, c.limb 2 = 0) {pad : E} (hp : pad.limb 2 = 0)
     (j : ℕ) (odd : Bool) : TailTops cs j odd pad := by

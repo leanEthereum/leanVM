@@ -326,7 +326,7 @@ theorem statementAt_cells {hl msg : E} {hashes : List Bytes} (h16 : hashes.lengt
 /-! ## The statement -/
 
 /-- The shape of a statement's hash, on its message's cells. -/
-private theorem statement_shape {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
+theorem statement_shape {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
     (h16 : hashes.length ≤ pcsMaxClaims) (h40 : ∀ x ∈ hashes, x.length = 40) :
     KeccakShapeOk (tag32 statementTag ++ hashes.flatten).length (statementWhole hashes.length / 2)
         (statementSel hashes.length) ∧

@@ -127,17 +127,17 @@ def takeSlotsAll {α : Type} [BEq α] (declared : List α) :
     let (slotLists, slotState) := takeSlotsAll declared slotState claimLists
     (slots :: slotLists, slotState)
 
-/-- One scheme's region of the coverage table. -/
+/-- One list's region of the coverage table. -/
 structure CoverageRegion (α : Type) where
   /-- The duplicate claims, in slot order. -/
   duplicates : List α
-  /-- The slot of each raw signature's claim. -/
+  /-- The slot of each raw signature's claim or raw leanPCS statement. -/
   directSlots : List Nat
   /-- The slots of each child's claims. -/
   childSlots : List (List Nat)
 
-/-- The region of the declared claims `declared`: the raw signatures' claims take their slots, then
-the children's. -/
+/-- The region of the declared claims `declared`: the raw signatures' claims or the raw leanPCS
+statements take their slots, then the children's. -/
 def coveragePlan {α : Type} [BEq α] (declared raw : List α) (children : List (List α)) :
     CoverageRegion α :=
   let (raw, slotState) := takeSlots declared (declared.map fun _ ↦ false, []) raw
@@ -689,7 +689,7 @@ def slotGaps : Nat → List Nat → List Nat
   | _, [] => []
   | next, o :: os => (o - next) :: slotGaps (o + 1) os
 
-/-- A child's slots in one scheme's region, if any: the split, then, strictly increasing, the
+/-- A child's slots in one list's region, if any: the split, then, strictly increasing, the
 flag `1` (`child_mono`) and the gaps (`child_claim_gap`), else the flag `0` and the slots
 (`child_claim_index`), counted in cells. -/
 def childSlotPushes (offsets : List Nat) : List (String × Entry) :=

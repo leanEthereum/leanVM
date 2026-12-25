@@ -21,7 +21,7 @@ import Mathlib.Tactic.Ring
 * `lp_weight_le`: the iterations of `main_loop5` from statement `j` (`LpFrom`) weigh at most its
   frame's weight and `verify_lean_pcs_statement`'s bound `V i` each; `lp_weight_le_lin`: with
   `V i = a + s · cnt i`, at most `(ω main_loop5 + a) · n + s · Σ cnt` over the `n` statements;
-* `lpB_le`: the loop's words `lpB` are at most its last call's phantom (`lpA0`), each statement's
+* `lpB_le`: the loop's words `lpB` are at most its last call's phantom (`rawPA0`), each statement's
   frame and `verify_lean_pcs_statement`'s bound `Bp j`;
 * `RawPData.opened_eq`: the claims of the first `n` raw statements together, `Σ cnt` for `cnt j` the
   claims of statement `j`, are the chain's exponent `opened n` less `opened 0`.
@@ -31,7 +31,7 @@ namespace LeanVM.Guest.Budget
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 open LeanVM.Guest.B1.Main
-    (LpFrom lpCallList lpTs lpEvs lp_walk lp_idx lp_calls lpB lpA0 loopChainB loopChain_le RawPData)
+    (LpFrom lpCallList lpTs lpEvs lp_walk lp_idx lp_calls lpB rawPA0 loopChainB loopChain_le RawPData)
 
 @[expose] public section
 
@@ -116,11 +116,11 @@ variable (fs : FnId → ℕ)
 /-- **The raw leanPCS statements' loop's words**: its last call's phantom, each statement's frame
 and `verify_lean_pcs_statement`'s bound `Bp j`. -/
 theorem lpB_le (Bp : ℕ → ℕ) {n : ℕ} (hn : n ≠ 0) :
-    lpB fs Bp n ≤ lpA0 fs + n * fs fn_idx% «main_loop5» + ∑ j ∈ Finset.range n, Bp j := by
+    lpB fs Bp n ≤ rawPA0 fs + n * fs fn_idx% «main_loop5» + ∑ j ∈ Finset.range n, Bp j := by
   have h := loopChain_le fs fn_idx% «main_loop5» Bp (n - 1) 0
   rw [show n - 1 + 1 = n by omega] at h
   simp only [Nat.zero_add] at h
-  unfold lpB lpA0
+  unfold lpB rawPA0
   omega
 
 end

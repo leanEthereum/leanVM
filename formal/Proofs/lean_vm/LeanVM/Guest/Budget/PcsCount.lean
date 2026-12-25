@@ -228,12 +228,6 @@ theorem pcsIterT_getD (op : Opcode) : pcsIterT.getD (LeanVM.Compiler.Complete.op
     Deployed.ωArm Deployed.xmssArmC op fn_idx% verify_lean_pcs_statement_loop0 := by
   rw [← ωArmFast_eq, ← pcsIterT_eq, getD_opcodes]
 
-theorem getD_le_lmax (l : List ℕ) (i : ℕ) : l.getD i 0 ≤ B1.lmax l := by
-  rw [List.getD_eq_getElem?_getD]
-  rcases h : l[i]? with _ | x
-  · exact Nat.zero_le _
-  · exact B1.le_lmax (List.mem_of_getElem? h)
-
 /-! ## A statement -/
 
 section Statement
@@ -290,7 +284,7 @@ theorem statement_weight_le (op : Opcode) {ns : List ℕ} (hns : ∀ n ∈ ns, 1
     openingShp_eval op (hns n hn).1 (hns n hn).2
   refine (Shp.weight_le (kv_checked op) _ he hs hv hb).trans (Nat.add_le_add_left ?_ _)
   rw [pcsClaimC_eq]
-  refine sum_le_mul fun n _ ↦ Nat.add_le_add ?_ (getD_le_lmax _ _)
+  refine sum_le_mul fun n _ ↦ Nat.add_le_add ?_ (B1.getD_le_lmax _ _)
   exact (pcsIterT_getD op).ge
 
 /-- **A raw statement's check's words**: the bound of the shape of a statement whose claims have
@@ -302,7 +296,7 @@ theorem statement_words_le {ns : List ℕ} (hns : ∀ n ∈ ns, 16 ≤ n ∧ n �
       openingShp_words (hns n hn).1 (hns n hn).2,
     Nat.add_le_add_left ?_ _⟩
   rw [← pcsClaimW_eq]
-  refine sum_le_mul fun n _ ↦ Nat.add_le_add ?_ (getD_le_lmax _ _)
+  refine sum_le_mul fun n _ ↦ Nat.add_le_add ?_ (B1.getD_le_lmax _ _)
   rw [← fsFast_eq, ← pcsIterW_eq]
 
 end

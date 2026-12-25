@@ -219,14 +219,14 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     · refine blk_holds k1 hv.pre (fun j hj => ?_) x hx
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · rw [hv.g0]; exact one_add_isInK _
-      · rw [hv.g1]; exact one_add_isInK _
-      · rw [hv.g2]; exact one_add_isInK _
-      · rw [hv.g3]; exact one_add_isInK _
-      · rw [hv.g4]; exact one_add_isInK _
-      · rw [hv.g5]; exact one_add_isInK _
+      · rw [hv.gDupX]; exact one_add_isInK _
+      · rw [hv.gDupS]; exact one_add_isInK _
+      · rw [hv.gDupP]; exact one_add_isInK _
+      · rw [hv.gRawX]; exact one_add_isInK _
+      · rw [hv.gRawS]; exact one_add_isInK _
+      · rw [hv.gRawP]; exact one_add_isInK _
       · rw [hv.gPcsPin]; exact one_add_isInK _
-      · rw [hv.g6]; exact one_add_isInK _
+      · rw [hv.gKidSt]; exact one_add_isInK _
     · show IsInK (σ (.n (val% «main» "s63#1")))
       rw [hv.gDa]
       exact isInK_add (gen_pow_isInK _) (by simpa using gen_pow_isInK 1)
@@ -238,7 +238,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     · refine blk_holds k3 hv.mid (fun j hj => ?_) x hx
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       subst hj
-      rw [hv.g6]; exact one_add_isInK _
+      rw [hv.gKidSt]; exact one_add_isInK _
     · show IsInK (σ (.n (val% «main» "s77#1")))
       rw [hv.gLeaf, add_comm]; exact one_add_isInK _
     · split at hx
@@ -373,10 +373,10 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     refine callsMatch_append _ _ _ _ _ _ (callsMatch_append _ _ _ _ _ _ (callsMatch_append _ _ _ _ _ _
       (callsMatch_append _ _ _ _ _ _ ?_ ?_) ?_) ?_) ?_
     · refine ⟨rfl, rfl, fun _ => ⟨?_, ?_⟩, rfl, rfl, fun _ => ⟨?_, ?_⟩, rfl, rfl, fun _ => ⟨?_, ?_⟩,
-        rfl, taken_eq (by omega) hv.g0, fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.g1,
-        fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.g2, fun _ => ⟨?_, ?_⟩,
-        rfl, taken_eq (by omega) hv.g3, fun _ => ⟨?_, ?_⟩, rfl,
-        taken_eq (by omega) hv.g4, fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.g5, fun _ => ⟨?_, ?_⟩,
+        rfl, taken_eq (by omega) hv.gDupX, fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.gDupS,
+        fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.gDupP, fun _ => ⟨?_, ?_⟩,
+        rfl, taken_eq (by omega) hv.gRawX, fun _ => ⟨?_, ?_⟩, rfl,
+        taken_eq (by omega) hv.gRawS, fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.gRawP, fun _ => ⟨?_, ?_⟩,
         rfl, taken_eq (by omega) hv.gPcsPin, fun _ => ⟨?_, ?_⟩, trivial⟩
       · show [σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "meta[0]"))] = _
         rw [hO (by decide), hO (by decide)]; rfl
@@ -391,22 +391,22 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       · rw [(q3 rfl).1]; show [σ (.n (val% «main» "pd_0")), σ (.n (val% «main» "pd_1"))] = _
         rw [hO (by decide), hO (by decide)]; rfl
       · show [σ (.n (val% «main» "s49#2")), σ (.n (val% «main» "meta[1]")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "meta[0]"))] = _
-        rw [hv.c0, hO (by decide), hO (by decide), hO (by decide)]; rfl
+        rw [hv.cDupX, hO (by decide), hO (by decide), hO (by decide)]; rfl
       · rw [(q4 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s50#2")), σ (.n (val% «main» "meta[4]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "meta[3]"))] = _
-        rw [hv.c1, hO (by decide), hO (by decide), hO (by decide)]; rfl
+        rw [hv.cDupS, hO (by decide), hO (by decide), hO (by decide)]; rfl
       · rw [(q5 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s51#2")), σ (.n (val% «main» "meta[7]")), σ (.n (val% «main» "pc_table")), σ (.n (val% «main» "meta[6]"))] = _
-        rw [hv.c2, hO (by decide), hO (by decide), hO (by decide)]; rfl
+        rw [hv.cDupP, hO (by decide), hO (by decide), hO (by decide)]; rfl
       · rw [(q6 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s56#2")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_last_g")), σ (.n (val% «main» "lx_table"))] = _
-        rw [hv.c3, hO (by decide), hv.xLast, hO (by decide)]; rfl
+        rw [hv.cRawX, hO (by decide), hv.xLast, hO (by decide)]; rfl
       · rw [(q7 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s57#2")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_last_g")), σ (.n (val% «main» "sp_marks")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "s57#4"))] = _
-        rw [hv.c4, hO (by decide), hv.sLast, hv.spMarks, hO (by decide), hv.tabs4]; rfl
+        rw [hv.cRawS, hO (by decide), hv.sLast, hv.spMarks, hO (by decide), hv.tabsRawS]; rfl
       · rw [(q8 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s59#2")), σ (.n (val% «main» "meta[8]")), σ (.n (val% «main» "pc_last_g")), σ (.n (val% «main» "pc_marks")), σ (.n (val% «main» "pc_table")), σ (.n (val% «main» "s59#4")), σ (.n (val% «main» "pcs_opened"))] = _
-        rw [hv.c5, hO (by decide), hv.pLast, hv.pcMarks, hO (by decide), hv.tabs5, hO (by decide)]
+        rw [hv.cRawP, hO (by decide), hv.pLast, hv.pcMarks, hO (by decide), hv.tabsRawP, hO (by decide)]
         rfl
       · rw [(q9 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "pin#2")), σ (.n (val% «main» "pc_slots_g")), σ (.n (val% «main» "pc_table"))] = _
@@ -436,17 +436,17 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         obtain rfl := List.eq_nil_of_length_eq_zero lB
         trivial
     · obtain ⟨r5, r6, -⟩ := hoC
-      refine ⟨rfl, taken_eq (by omega) hv.g6, fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.g6,
+      refine ⟨rfl, taken_eq (by omega) hv.gKidSt, fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.gKidSt,
         fun _ => ⟨?_, ?_⟩, trivial⟩
       · show [σ (.n (val% «main» "s69#2")), σ (.n (val% «main» "meta[9]")), σ (.n (val% «main» "written")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "pc_table")), σ (.n (val% «main» "pc_slots_g")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "da_digests")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "child_pi"))] = _
-        rw [hv.c6, hO (by decide), hO (by decide), hO (by decide), hv.xSlots,
+        rw [hv.cKidSt, hO (by decide), hO (by decide), hO (by decide), hv.xSlots,
           hO (by decide), hv.sSlots, hO (by decide), hv.pSlots, hO (by decide),
           hO (by decide), hO (by decide), hO (by decide), hO (by decide)]
         rfl
       · rw [(r5 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s71#2")), σ (.n (val% «main» "meta[9]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "g_squares")),
           σ (.n (val% «main» "child_fresh"))] = _
-        rw [hv.c7, hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide),
+        rw [hv.cKidPf, hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide),
           hO (by decide)]
         rfl
       · rw [(r6 (by assumption)).1]; rfl

@@ -60,7 +60,7 @@ def handFacts : List (String × String) := [
   ("exponent_tables", "`guestTab_xpost` (Eval/Misc), `ExpPost` (Guest)"),
   ("main_loop3", "`guestTab.pows` (`g^255`), its range checks' bound"),
   ("main_loop4", "`guestTab.pows` (`g^127`), its range checks' bound"),
-  ("main_loop7", "`guestTab`'s entry, the exponent table its argument `5`"),
+  ("main_loop8", "`guestTab`'s entry, the exponent table its argument `5`"),
   ("list_split", "`postIds` (Eval/Misc)"),
   ("log2_ceil_in_the_exponent__L0_L34", "`postIds` (Eval/Misc)")]
 

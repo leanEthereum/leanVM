@@ -26,10 +26,10 @@ use std::fmt::Write as _;
 /// A raw leanPCS statement as `aggregate` takes it: its claims in order, each with its opening.
 type Openings = Vec<(PcsClaim, Vec<u8>)>;
 
-/// A claim of a polynomial of `2^16` words, the smallest size leanPCS has, and its opening, distinct for each `seed`.
-fn opening(seed: u64) -> (PcsClaim, Vec<u8>) {
-    let words = (0..1u64 << 16).map(|i| F64(i ^ seed)).collect();
-    let point: Vec<verifier::E> = (0..16).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
+/// A claim of a polynomial of `2^n` words and its opening, distinct for each `seed`.
+fn opening(n: u64, seed: u64) -> (PcsClaim, Vec<u8>) {
+    let words = (0..1u64 << n).map(|i| F64(i ^ seed)).collect();
+    let point: Vec<verifier::E> = (0..n).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
     lean_pcs_prover::open(lean_pcs_prover::commit(words), &point)
 }
 
@@ -767,9 +767,13 @@ fn repeat() {
 /// the first also given a second time with a bad opening, which is not the one kept. Then a node over that leaf twice,
 /// publishing only one of its statements (`OutputClaims::Only`), so the children's carried statements are duplicates and
 /// one is dropped. Then the calls `aggregate` refuses for a raw statement or a statement list, over that leaf.
+///
+/// The claims are of `2^16` words, the smallest size, and of `2^22`, whose opening has what the smallest lacks: levels
+/// between the first and the last, a grind in a later level's rounds, paths of two windows, and cap nodes that no query
+/// reaches.
 fn pcs() {
     let xmss = get_signers(1);
-    let (a, b) = (opening(1), opening(2));
+    let (a, b) = (opening(16, 1), opening(22, 2));
     let one = vec![a.clone()];
     let several = vec![b.clone(), a.clone(), a.clone()];
     let mut bad = a.clone();

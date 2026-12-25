@@ -30,7 +30,6 @@ their cells.
   `pw = 192 / d` positions a squeeze, the squeezes' count the exponent of slot `4`: the first
   squeeze's positions (`slotRun 2 pw`), and a strand a residue for the others. `positionsRuns_set`:
   together they hold every position below `pw·s`.
-* `writtenS_run`: a cell of a callee's run is written after its call.
 * `pointPost_written`, `positionsPost_written`: the sets a level's contract names (`pointPost`,
   `positionsPost`, `Fam/PcsGluedDefs.lean`) are written after the call of a callee whose heap
   signature has the runs. `pointPost_written_cells`: the same for a callee whose heap signature
@@ -86,8 +85,7 @@ theorem strandRun_set {ws : List E} {b pw r h s i : ℕ} (hs : slotW ws h = gen 
     rw [hv]
     exact rep_of (lt_trans hs32 (by decide))
   · simp only [strandRun, CCell.valW, prodW, pow_one, mul_one]
-    rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
-        addressOfIndex, ← pow_add]
+    rw [B1.limb0_mul_addr_addr]
 
 /-- **`level_positions`' runs hold every position**: position `j < pw·s` behind `queries`, where
 `squeezes_g` (slot `4`) is `g^s`, is a cell of one of `positionsRuns pw`. -/
@@ -104,21 +102,6 @@ theorem positionsRuns_set {ws : List E} {pw s j : ℕ} (hpw : pw < capE) (hs : s
       (Nat.div_pos (Nat.le_of_not_lt hlt) hpos) (Nat.div_lt_of_lt_mul hj)
     rwa [Nat.mod_add_div] at h
 
-/-- **A cell of a callee's run is written after its call** (`WrittenS`), where the run is one of the
-callee's heap signature (`FnReg.semPosts`). -/
-theorem writtenS_run {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
-    {es : List Ev} {g : FnId} {args rets : List V} {q : CRun} {y : K}
-    (hmem : Ev.call g args rets ∈ es) (hq : q ∈ (sigOf g).postR)
-    (hset : q.Set (slotW ((args ++ rets).map σ)) y) : WrittenS sigOf H rd σ ws0 es y :=
-  .of_callR hmem hq hset
-
-/-- **A cell of a callee's guaranteed cells is written after its call** (`WrittenS`). -/
-theorem writtenS_cell {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
-    {es : List Ev} {g : FnId} {args rets : List V} {c : CCell} (hmem : Ev.call g args rets ∈ es)
-    (hc : c ∈ (sigOf g).post) :
-    WrittenS sigOf H rd σ ws0 es (c.addrW (slotW ((args ++ rets).map σ))) :=
-  .of_callC hmem hc
-
 /-- **The point a callee writes** (`pointPost 2 n`, at the call's words) is written after its call,
 where the callee's heap signature has the run of the `n` cells behind its slot `2`
 (`squeeze_point_from__L{n}`). -/
@@ -128,7 +111,7 @@ theorem pointPost_written {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ 
     (hy : pointPost 2 n rd ((args ++ rets).map σ) y) :
     WrittenS sigOf H rd σ ws0 es y := by
   obtain ⟨j, hj, rfl⟩ := hy
-  exact writtenS_run he hq (slotRun_set (lt_trans hn (by decide)) hj)
+  exact .of_callR he hq (slotRun_set (lt_trans hn (by decide)) hj)
 
 /-- **The point a callee writes, from its cells** (`pointPost slot n`, at the call's words) is
 written after its call, where the callee's heap signature has each of the `n` cells behind its slot
@@ -140,7 +123,7 @@ theorem pointPost_written_cells {sigOf : FnId → HSig} {H : HCert} {rd : Reader
     {y : K} (hy : pointPost slot n rd ((args ++ rets).map σ) y) :
     WrittenS sigOf H rd σ ws0 es y := by
   obtain ⟨j, hj, rfl⟩ := hy
-  have h := writtenS_cell (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) (ws0 := ws0) he (hc j hj)
+  have h := WrittenS.of_callC (sigOf := sigOf) (H := H) (rd := rd) (σ := σ) (ws0 := ws0) he (hc j hj)
   simp only [CCell.addrW, CCell.valW, prodW, pow_one, mul_one] at h
   rw [B1.limb0_mul_ofK] at h
   exact h
@@ -156,7 +139,7 @@ theorem positionsPost_written {sigOf : FnId → HSig} {H : HCert} {rd : Reader} 
   obtain ⟨s, hs32, hs, j, hj, rfl⟩ := hy
   obtain ⟨q, hqm, hset⟩ :=
       positionsRuns_set (ws := (args ++ rets).map σ) (lt_trans hpw (by decide)) hs hs32 hj
-  exact writtenS_run he (hq q hqm) hset
+  exact .of_callR he (hq q hqm) hset
 
 end
 

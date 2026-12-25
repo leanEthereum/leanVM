@@ -129,7 +129,7 @@ def ocRef (rev : FnId) (R : Reader → List E → List E → Prop) : Func OcName
 theorem padCells_ood (c0 c1 c2 c3 : E) :
     padCells [c0, c1, c2, c3] 54 =
       [c0, c1, c2, c3 + word (2 ^ 48) 0, 0, 0, 0, 0, word (2 ^ 63) 0] := by
-  simp [padCells, xorByte, padRead, rate, byteCell, List.modify, word]
+  simp [padCells, padCellsWith, xorByte, padRead, rate, byteCell, List.modify, word]
 
 /-- The window table's entry of `i < 32`, moved to a cell's byte `5`. -/
 theorem tabByte :

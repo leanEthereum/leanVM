@@ -19,9 +19,9 @@ Which levels a path hashed is its record's rest, a word of the memory: so these 
 static statement, and the semantic contracts of the core route name them here, off the memory.
 
 * `RecCells w rd rec`: those cells of the record at `rec`.
-* `ChainCells w rd links xi`: those of the records before the path of counter `xi`;
-  `chainCells_one`, `chainCells_succ`: none before the first path, and one record more a path
-  later.
+* `RecChain R links xi`: `R` of a record before the path of counter `xi`; `recChain_one`,
+  `recChain_succ`: none before the first path, and one record more a path later.
+* `ChainCells w rd links xi`: those cells of the records before the path of counter `xi`.
 -/
 
 @[expose] public section
@@ -45,23 +45,22 @@ def RecCells (w : ℕ) (rd : Reader) (rec : E) (y : K) : Prop :=
       ∃ (run : E) (j : ℕ), LoadHolds rd rec (l / qw) run ∧ j < 3 ∧
         y = run.limb 0 * Parameters.addressOfIndex (sibAt l + j))
 
-/-- **The cells of the records before the path of counter `xi`**: `xi = g^n`, the records of the
-paths `k < n` in `links`. -/
-def ChainCells (w : ℕ) (rd : Reader) (links xi : E) (y : K) : Prop :=
-  ∃ n k, n < 2 ^ 64 - 1 ∧ xi = gen ^ n ∧ k < n ∧ RecCells w rd (pathRecPtr links k) y
+/-- **`R` of a record before the path of counter `xi`**: `xi = g^n`, and `R` holds of the record of
+a path `k < n` in `links`. -/
+def RecChain (R : E → K → Prop) (links xi : E) (y : K) : Prop :=
+  ∃ n k, n < 2 ^ 64 - 1 ∧ xi = gen ^ n ∧ k < n ∧ R (pathRecPtr links k) y
 
-/-- The chain's cells before the first path: none. -/
-theorem chainCells_one {w : ℕ} {rd : Reader} {links : E} {y : K} :
-    ¬ ChainCells w rd links 1 y := by
+/-- No record before the first path. -/
+theorem recChain_one {R : E → K → Prop} {links : E} {y : K} : ¬ RecChain R links 1 y := by
   rintro ⟨n, k, hn, hx, hk, -⟩
   have h0 : n = 0 := gen_pow_inj (a := n) (b := 0) hn (by decide) (by rw [pow_zero]; exact hx.symm)
   omega
 
-/-- **The chain's cells a path later**: those before it, and its own record's, at
+/-- **The records before the path after `xi`'s**: those before `xi`'s, and its own, at
 `rec = links·(xi·g)^PCS_REC`. -/
-theorem chainCells_succ {w : ℕ} {rd : Reader} {links xi : E} {y : K}
-    (h : ChainCells w rd links (xi * gen) y) :
-    ChainCells w rd links xi y ∨ RecCells w rd (links * (xi * gen) ^ pcsRec) y := by
+theorem recChain_succ {R : E → K → Prop} {links xi : E} {y : K}
+    (h : RecChain R links (xi * gen) y) :
+    RecChain R links xi y ∨ R (links * (xi * gen) ^ pcsRec) y := by
   obtain ⟨n, k, hn, hx, hk, hy⟩ := h
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
   have hg : gen ≠ 0 := by simpa using gen_pow_ne_zero 1
@@ -74,6 +73,9 @@ theorem chainCells_succ {w : ℕ} {rd : Reader} {links xi : E} {y : K}
     have e : links * (xi * gen) ^ pcsRec = pathRecPtr links k := by
       rw [hx, ← pow_mul, pathRecPtr, Nat.mul_comm]
     exact .inr (by rw [e]; exact hy)
+
+/-- **The cells of the records before the path of counter `xi`** (`RecCells`). -/
+abbrev ChainCells (w : ℕ) (rd : Reader) : E → E → K → Prop := RecChain (RecCells w rd)
 
 end LeanVM.Guest.B1.Pcs
 

@@ -78,16 +78,8 @@ guest_fn shakeWindow (k : Nat) (node : Word) : Word := do
 /-- A path's part of a window: its first L levels, whose order bits are k's, for a = 2^L - 2 + k. Returns a pointer to its run. -/
 guest_fn shakePart (a : Nat) (node : Word) : Word := do
   let run ← B.stackBuf PCS_RUN
-  if a / 30 ≠ 0 then
-    shakeLevels run node (a - 30) 5
-  else if a / 14 ≠ 0 then
-    shakeLevels run node (a - 14) 4
-  else if a / 6 ≠ 0 then
-    shakeLevels run node (a - 6) 3
-  else if a / 2 ≠ 0 then
-    shakeLevels run node (a - 2) 2
-  else
-    shakeLevels run node a 1
+  let levels := (a + 2).log2
+  shakeLevels run node (a + 2 - 2 ^ levels) levels
   let p ← B.shifted (← B.addr run) 0
   return p
 

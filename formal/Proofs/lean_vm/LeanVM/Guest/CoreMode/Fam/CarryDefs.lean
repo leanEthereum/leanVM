@@ -27,21 +27,19 @@ through, range checked, or a product of such on the spine; the tables' base when
 caller's carried values or the return of a top-level call of `exponent_tables` (`scanCall`).
 
 `carryG fn`: every call site of `fn` passes each listed callee's carried facts (`siteC`), and each
-heap witness pointer of `fn` its spine does not pin (`Bridge.ptrOk`) is in `K` by `kOf`, written
-from offset `0` by this hint or by one in its scope's context (`Memory.allB`), on every path through
-it.
+heap witness pointer of `fn` its spine does not pin (`Bridge.ptrOk`) is in `K` by `kOf`, written from offset `0` by
+this hint or by one in its scope's context (`Memory.allB`), on every path through it.
 
 Nonzero values of `K` (powers of `g`, `g` generating `K^×`) are carried the same way, at the
 parameters `carriedNz` lists, checked in each statement's context (`Memory.allB`): `nzOf` pins a
 value nonzero in `K` when it is listed (a carried parameter or the loop counter, `kvNz`), a nonzero
 constant of `K`, an address a load, touch or range check reads, a word of a call its callee pins
 (`nzUp`: a parameter or return its own body pins), a product of such, a factor of such by one in
-`K` (`kIn`), a copy, or a read of a table its context fills with such values at an index range
-checked against a constant (`tabNz`); and the values of its own `ownNz` lists, which its body pins
-on every returning path: copies of nonzero constants in every arm of a `match` (`armNzB`), table
-reads at a `match`'s selector (`selTabB`). `carryNzG fn`: every call site of `fn` passes its
-callees' listed values (`siteNz`), every dynamic allocation's size is pinned (`nzStmt`), and every
-listed word of `fn` is pinned in its own body (`upChk`).
+`K` (`kIn`), a copy, or a read of a table its context fills with such values at an index range checked against a
+constant (`tabNz`); and the values of its own `ownNz` lists, which its body pins on every returning path: copies of
+nonzero constants in every arm of a `match` (`armNzB`), table reads at a `match`'s selector (`selTabB`). `carryNzG fn`: every call site of `fn` passes its callees' listed values
+(`siteNz`), every dynamic allocation's size is pinned (`nzStmt`), and every listed word of `fn` is
+pinned in its own body (`upChk`).
 -/
 
 namespace LeanVM.Guest.Res
@@ -105,8 +103,7 @@ abbrev kDepth : ℕ := 8
 noncomputable def pin (fn : Fn) : Kd → V → Bool
   | .inK, v => kOf (cvars fn .inK) (spine fn.body) kDepth v
   | .tab, v => (cvars fn .tab).contains v ||
-      scanCall
-          (fun f args rets => f == fn_idx% «exponent_tables» && args.isEmpty && rets == [v]) fn.body
+      scanCall (fun f args rets => f == fn_idx% «exponent_tables» && args.isEmpty && rets == [v]) fn.body
 
 /-- **A call site of `fn` passes the carried facts.** -/
 noncomputable def siteC (fn : Fn) (f : FnId) (args _rets : List V) : Bool :=
@@ -128,9 +125,8 @@ theorem hint0_spec {p : V} {e : Ev} (h : hint0 p e = true) :
     exact ⟨_, _ - 1, by rw [Nat.sub_add_cancel (Nat.succ_le_of_lt hl)]⟩
   · cases h
 
-/-- A heap witness pointer: pinned by the spine, or in `K` by `kOf` and written from offset `0`, by
-this hint or by one among the events of its context `ctx` (`Memory.allB`'s: on every path through
-it). -/
+/-- A heap witness pointer: pinned by the spine, or in `K` by `kOf` and written from offset `0`, by this hint or by
+one among the events of its context `ctx` (`Memory.allB`'s: on every path through it). -/
 noncomputable def witAtomC (fn : Fn) (sp : List Atom) (ctx : List Ev) : Atom → Bool
   | .hint (.witness _ (.heap p off len)) =>
       ptrOk sp (armSpines fn.body) p ||
@@ -173,8 +169,8 @@ def kIn1 (kv : List V) (sp : List Ev) (v : V) : Bool :=
     | .atom (.add d a b) => veq d v && kIn0 kv sp a && kIn0 kv sp b
     | _ => false
 
-/-- **`v` in `K`**: a listed value, put in `K` by an event of `sp`, a product of such, `n` deep, or
-a sum of values at `kIn1`. -/
+/-- **`v` in `K`**: a listed value, put in `K` by an event of `sp`, a product of such, `n` deep, or a sum of
+values at `kIn1`. -/
 def kIn (kv : List V) (sp : List Ev) : ℕ → V → Bool
   | 0, v => kv.any (veq · v) || sp.any (pinIn v)
   | n + 1, v => kv.any (veq · v) || sp.any (pinIn v) || sp.any fun
@@ -203,8 +199,8 @@ def pinNz (v : V) : Ev → Bool
 noncomputable def powOf (w : LeanVM.Parameters.E) : Option ℕ :=
   if w.limb 1 = 0 ∧ w.limb 2 = 0 then Data.powTree.find (w.limb 0).toBitVec.toNat else none
 
-/-- **A table read at `T·J·g^off`** (`tabAt`): `J` range checked against the constant `g^m`,
-`m < 2^28`, and the context storing at each `T·g^(t + off)`, `t ≤ m`, a value `nz` pins. -/
+/-- **A table read at `T·J·g^off`** (`tabAt`): `J` range checked against the constant `g^m`, `m < 2^28`, and the
+context storing at each `T·g^(t + off)`, `t ≤ m`, a value `nz` pins. -/
 noncomputable def tabAt (sp : List Ev) (nz : V → Bool) (T J : V) (off : ℕ) : Bool :=
   sp.any fun
     | .atom (.rangeCheck x _ _ _ k) => veq x J && sp.any fun
@@ -238,31 +234,30 @@ noncomputable def nzOf (kv : List V) (sp : List Ev) : ℕ → V → Bool
 /-- The depth `nzOf` searches. -/
 abbrev nzDepth : ℕ := 12
 
-/-- **`v` pinned nonzero in every arm of a top-level `match`** (`armNzB`), before any statement that
-may return, on the arm's own spine (`nzOf`, nothing listed). -/
+/-- **`v` pinned nonzero in every arm of a top-level `match`** (`armNzB`), before any statement that may return,
+on the arm's own spine (`nzOf`, nothing listed). -/
 noncomputable def armNzB (v : V) : List Stmt → Bool
   | [] => false
   | s :: ss => (match s with
       | .match_ _ (a :: as) => (a :: as).all fun b => nzOf [] (spineE b) nzDepth v
       | _ => false) || (Bridge.noRet [s] && armNzB v ss)
 
-/-- The selectors of the top-level `match`es before any statement that may return, with their
-numbers of arms. -/
+/-- The selectors of the top-level `match`es before any statement that may return, with their numbers of arms. -/
 noncomputable def topSelsC : List Stmt → List (V × ℕ)
   | [] => []
   | s :: ss => (match s with
       | .match_ x arms => [(x, arms.length)]
       | _ => []) ++ (bif Bridge.noRet [s] then topSelsC ss else [])
 
-/-- **A table read at `T·J·g^off`, `J` a selector** (`selTabAt`): of `m` arms (`sels`), the spine
-storing at each `T·g^(t + off)`, `t < m`, a value it pins nonzero. -/
+/-- **A table read at `T·J·g^off`, `J` a selector** (`selTabAt`): of `m` arms (`sels`), the spine storing at each
+`T·g^(t + off)`, `t < m`, a value it pins nonzero. -/
 noncomputable def selTabAt (sp : List Ev) (sels : List (V × ℕ)) (T J : V) (off : ℕ) : Bool :=
   sels.any fun c => veq c.1 J && (List.range c.2).all fun t => sp.any fun
     | .atom (.load w T' o) => veq T' T && o == t + off && nzOf [] sp nzDepth w
     | _ => false
 
-/-- **`v` read by a body's spine from a table at a selector** (`selTabB`): at `p·g^off`, `p = T·J`
-(either order), at `selTabAt`. -/
+/-- **`v` read by a body's spine from a table at a selector** (`selTabB`): at `p·g^off`, `p = T·J` (either order),
+at `selTabAt`. -/
 noncomputable def selTabB (body : List Stmt) (v : V) : Bool :=
   (spineE body).any fun
     | .atom (.load d p off) => veq d v && (spineE body).any (fun
@@ -271,12 +266,11 @@ noncomputable def selTabB (body : List Stmt) (v : V) : Bool :=
         | _ => false)
     | _ => false
 
-/-- **A listed value of `fn`'s own pinned by its body** (`ownNz`) on every returning path: `armNzB`
-or `selTabB`. -/
+/-- **A listed value of `fn`'s own pinned by its body** (`ownNz`) on every returning path: `armNzB` or `selTabB`. -/
 noncomputable def ownChk (fn : Fn) (v : V) : Bool := armNzB v fn.body || selTabB fn.body v
 
-/-- The values of `fn` carried nonzero in `K`: its listed parameters, its loop counter, and its
-listed own values (`ownNz`, checked by `ownChk`). -/
+/-- The values of `fn` carried nonzero in `K`: its listed parameters, its loop counter, and its listed own values
+(`ownNz`, checked by `ownChk`). -/
 def kvNz (fn : Fn) : List V :=
   (carriedNz.filterMap fun c => if c.1 == fn.id then fn.params[c.2]? else none) ++
     (if fn.loop then fn.params.take 1 else []) ++
@@ -313,8 +307,7 @@ noncomputable def upChk (fn : Fn) (i : ℕ) : Bool :=
 
 /-- **The nonzero facts' check of one function.** -/
 noncomputable def carryNzG (fn : Fn) : Bool :=
-  allB (nzStmt (kvNz fn)) fn.body (spineE fn.body) && nzUp.all
-      (fun c => c.1 != fn.id || upChk fn c.2) &&
+  allB (nzStmt (kvNz fn)) fn.body (spineE fn.body) && nzUp.all (fun c => c.1 != fn.id || upChk fn c.2) &&
     ownNz.all fun c => c.1 != fn.id || ownChk fn (V.n c.2)
 
 end

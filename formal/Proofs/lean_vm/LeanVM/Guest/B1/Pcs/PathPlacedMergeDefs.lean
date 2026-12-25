@@ -63,12 +63,6 @@ def MergeT : Reader → Tree → Prop := fun rd t ↦
   t.Every (ExactAt coreProgram rd) ∧
     (t.name = fn_idx% «pcs_same_digest» → t.pops coreProgram rd = [])
 
-theorem eq_nil_of_sameStreams {a : List Pop} (h : SameStreams a []) : a = [] := by
-  rcases a with _ | ⟨p, a⟩
-  · rfl
-  · have := h p.1
-    simp at this
-
 theorem shake_names_ne_same : (shakeWindowNames ++ shakePartNames).all
     (fun f ↦ f != fn_idx% «pcs_same_digest») = true := by decide
 
@@ -326,7 +320,7 @@ theorem mergeKid_dem (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigestPl
         ⟨hT.2, fun hc ↦ absurd (hn'.symm.trans hc) (shakePart_ne_same ha)⟩
     · rw [ite_eq_right h2, ite_eq_right h2]
       exact CompleteAtDem.monoN (CompleteAtDem.ofFBT (hsame node)) le_rfl
-        fun rd t rets _ _ hT ↦ ⟨hT.2, fun _ ↦ eq_nil_of_sameStreams hT.1⟩
+        fun rd t rets _ _ hT ↦ ⟨hT.2, fun _ ↦ hT.1.eq_nil⟩
 
 /-- The part's results: the pointer to its run, the run's words, no demand. -/
 theorem partKid_out {p : Walked} {leafE n a : ℕ} {pre : List ℕ} {fp : ℕ} {r : List E}

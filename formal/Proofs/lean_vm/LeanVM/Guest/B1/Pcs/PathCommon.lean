@@ -34,9 +34,7 @@ import LeanVM.Parameters.Generator
 * `pathOf_node`, `pathOf_ok`: the nodes of the walked path of the guest's cells, and its checks
   from its tie's;
 * `walk_wins`, `pwTop_load`: the walk loads the windows it hashes, and the node above them is read
-  through `pwTopV` at `pwTopOff`;
-* `rangeCheck_lt_ord`: a range check against a power of `g` below its order; `genLog`: the
-  exponent of a power of `g`.
+  through `pwTopV` at `pwTopOff`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -91,37 +89,6 @@ theorem mul_oqGInv_mul_gen (x : E) : x * oqGInv * gen = x := by
 theorem eq_gen_pow_of_mul {x : E} {a b : ℕ} (h : x * gen ^ a = gen ^ (a + b)) : x = gen ^ b := by
   rw [pow_add, mul_comm (gen ^ a)] at h
   exact mul_right_cancel₀ (gen_pow_ne_zero a) h
-
-/-- The exponent `e` below the order of `g` with `x = g^e`, if there is one. -/
-noncomputable def genLog (x : E) : ℕ := Classical.epsilon fun e ↦ e < ordG ∧ x = gen ^ e
-
-theorem genLog_gen_pow {e : ℕ} (he : e < ordG) : genLog (gen ^ e) = e := by
-  obtain ⟨h1, h2⟩ := Classical.epsilon_spec (p := fun e' ↦ e' < ordG ∧ gen ^ e = gen ^ e')
-    ⟨e, he, rfl⟩
-  exact (gen_pow_inj he h1 h2).symm
-
-/-- **A range check against `k` with `k·g = g^c`**, `c` below the order of `g`, puts its value
-below `g^c`, on a memory of at most `2^32` words. -/
-theorem rangeCheck_lt_ord (hκ : κ ≤ 32) (hrd : rd = L.read) {x y t1 t2 k : E} {c : ℕ}
-    (hc : c < ordG) (h : LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2)
-    (hk : k * gen = gen ^ c) : ∃ e < c, x = gen ^ e := by
-  rw [hrd] at h
-  have hc' : c < 2 ^ 64 - 1 := hc
-  have hκ64 : κ < 64 := by omega
-  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
-  obtain ⟨⟨hx, h1⟩, hxy, ⟨hy, h2⟩⟩ := h
-  rw [addressOfIndex, pow_zero, mul_one] at h1 h2
-  obtain ⟨i, hi, -⟩ := (read_some_iff hκ64 L _ _).mp h1
-  obtain ⟨j, hj, -⟩ := (read_some_iff hκ64 L _ _).mp h2
-  have ex : x = ofK (addressOfIndex i) := by rw [eq_ofK_limb hx, hi]
-  have ey : y = ofK (addressOfIndex j) := by rw [eq_ofK_limb hy, hj]
-  have hg : gen = ofK (addressOfIndex 1) := by rw [← gen_pow_eq_ofK, pow_one]
-  rw [gen_pow_eq_ofK] at hk
-  rw [hxy, ex, ey, hg, ← ofK_mul, ← ofK_mul, addressOfIndex, addressOfIndex,
-    addressOfIndex, addressOfIndex, ← pow_add, ← pow_add] at hk
-  have hij := gpow_injOn (by have := i.isLt; have := j.isLt; simp only [Set.mem_Iio]; omega)
-    (by simp only [Set.mem_Iio]; omega) (ofK_injective hk)
-  exact ⟨i, by omega, by rw [ex, gen_pow_eq_ofK]⟩
 
 /-! ## A position's windows -/
 

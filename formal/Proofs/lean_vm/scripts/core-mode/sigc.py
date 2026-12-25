@@ -78,6 +78,8 @@ def written():
     with open(FILE, encoding='utf-8') as f:
         for line in f:
             k, fields = line.rstrip('\n').split('\t')
+            if k in out:
+                raise SystemExit('sigc: contracts.tsv holds two contracts of ' + k)
             out[k] = expand(fields)
     return out
 

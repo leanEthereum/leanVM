@@ -172,6 +172,26 @@ fn a_replay_rejects_what_the_verifier_rejects() {
     );
 }
 
+/// A claim of another number of coordinates, one of leanPCS's sizes or not, verifies under no proof, and a proof of
+/// another length under no claim; the verifier, the replay and the decoder panic on none.
+#[test]
+fn malformed_openings_never_verify_nor_panic() {
+    let (claim, proof) = prove(16, 5);
+    let twice = proof.repeat(2);
+    for n in [0, 1, 15, 16, 17, 32, 33, 255, 256, 272] {
+        let mut other = claim.clone();
+        other.point.resize(n, E::ZERO);
+        for bytes in [&[][..], &proof[..1], &proof[..proof.len() - 1], &proof[..], &twice[..]] {
+            let honest = n == 16 && bytes.len() == proof.len();
+            let verdicts = (verify(&other, bytes), replay(&other, bytes).is_ok());
+            assert_eq!(verdicts, (honest, honest), "n = {n}, {} bytes", bytes.len());
+        }
+        // A claim of more than 255 coordinates encodes its count modulo 256, with another length.
+        let decodes = PcsClaim::decode(&other.encode()).is_some();
+        assert_eq!(decodes, (16..=MAX_VARIABLES).contains(&n), "n = {n}");
+    }
+}
+
 /// Levels that grind other bits than their shape's open and verify with those bits, and not with the shape's.
 #[test]
 fn an_opening_grinds_the_bits_of_its_levels() {

@@ -183,9 +183,10 @@ def mOrcIdx : List ℕ := (List.range 11).map ((val% «main» "meta[0]") + ·) +
   (val% «main» "root_0"), (val% «main» "root_1"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")]
 
 /-- **What holds of `main`'s honest valuation**: its blocks' atoms, the oracle's values, and the words the proofs
-read: each region's slots and its table's size, the loops' guards and first counters (`g0`, `c0` to `g5`, `c5` of
-`main_loop0` to `main_loop5`, `gPcsPin`, `cPcsPin` of the loop that pins the leanPCS table's padding, `g6`, `c6` and
-`c7` of the children's statements' and proofs' loops, which share a guard), the regions' last slots and first marks, the window table at each use, the buffers' sizes, the first running count, the
+read: each region's slots and its table's size, the loops' guards and first counters (`gDupX`, `cDupX` to `gRawP`,
+`cRawP` of `main_loop0` to `main_loop5`, `gPcsPin`, `cPcsPin` of the loop that pins the leanPCS table's padding,
+`gKidSt`, `cKidSt` and `cKidPf` of the children's statements' and proofs' loops, which share a guard), the regions' last
+slots and first marks, the window table at each use, the buffers' sizes, the first running count, the
 addresses of the last running count and of the last cell of the chain of the claims opened, the own and the
 published DA digests and the header. -/
 structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
@@ -205,25 +206,25 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   sSize : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (slotCells * (m.nls + m.nsd))
   pSize : σ (.n (val% «main» "pc_table_size")) = gen ^ (slotCells * (m.npc + m.npd))
   oSize : σ (.n (val% «main» "pcs_opened~1")) = gen ^ (m.nrp + 1)
-  g0 : σ (.n (val% «main» "s49#1")) = 1 + gen ^ m.nxd
-  c0 : σ (.n (val% «main» "s49#2")) = 1
-  g1 : σ (.n (val% «main» "s50#1")) = 1 + gen ^ m.nsd
-  c1 : σ (.n (val% «main» "s50#2")) = 1
-  g2 : σ (.n (val% «main» "s51#1")) = 1 + gen ^ m.npd
-  c2 : σ (.n (val% «main» "s51#2")) = 1
+  gDupX : σ (.n (val% «main» "s49#1")) = 1 + gen ^ m.nxd
+  cDupX : σ (.n (val% «main» "s49#2")) = 1
+  gDupS : σ (.n (val% «main» "s50#1")) = 1 + gen ^ m.nsd
+  cDupS : σ (.n (val% «main» "s50#2")) = 1
+  gDupP : σ (.n (val% «main» "s51#1")) = 1 + gen ^ m.npd
+  cDupP : σ (.n (val% «main» "s51#2")) = 1
   xLast : σ (.n (val% «main» "lx_last_g")) = lastG (m.nlx + m.nxd)
   sLast : σ (.n (val% «main» "lean_sphincs_last_g")) = lastG (m.nls + m.nsd)
   pLast : σ (.n (val% «main» "pc_last_g")) = lastG (m.npc + m.npd)
   spMarks : σ (.n (val% «main» "sp_marks")) = markE * gen ^ m.nrx
   pcMarks : σ (.n (val% «main» "pc_marks")) = markE * gen ^ (m.nrx + m.nrs)
-  g3 : σ (.n (val% «main» "s56#1")) = 1 + gen ^ m.nrx
-  c3 : σ (.n (val% «main» "s56#2")) = 1
-  g4 : σ (.n (val% «main» "s57#1")) = 1 + gen ^ m.nrs
-  c4 : σ (.n (val% «main» "s57#2")) = 1
-  tabs4 : σ (.n (val% «main» "s57#4")) = m.tabsW
-  g5 : σ (.n (val% «main» "s59#1")) = 1 + gen ^ m.nrp
-  c5 : σ (.n (val% «main» "s59#2")) = 1
-  tabs5 : σ (.n (val% «main» "s59#4")) = m.tabsW
+  gRawX : σ (.n (val% «main» "s56#1")) = 1 + gen ^ m.nrx
+  cRawX : σ (.n (val% «main» "s56#2")) = 1
+  gRawS : σ (.n (val% «main» "s57#1")) = 1 + gen ^ m.nrs
+  cRawS : σ (.n (val% «main» "s57#2")) = 1
+  tabsRawS : σ (.n (val% «main» "s57#4")) = m.tabsW
+  gRawP : σ (.n (val% «main» "s59#1")) = 1 + gen ^ m.nrp
+  cRawP : σ (.n (val% «main» "s59#2")) = 1
+  tabsRawP : σ (.n (val% «main» "s59#4")) = m.tabsW
   oN : σ (.n (val% «main» "s60#1")) = m.aOp * gen ^ m.nrp
   gPcsPin : σ (.n (val% «main» "pin#1")) = 1 + gen ^ (m.npc + m.npd)
   cPcsPin : σ (.n (val% «main» "pin#2")) = 1
@@ -236,10 +237,10 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   carriedSize : σ (.n (val% «main» "child_carried_size")) = gen ^ (24 * m.nc)
   wSize : σ (.n (val% «main» "written~1")) = gen ^ (m.nc + 1)
   w0 : σ (.n (val% «main» "s68#0")) = markE * gen ^ (m.nrx + m.nrs + m.nrp)
-  g6 : σ (.n (val% «main» "s69#1")) = 1 + gen ^ m.nc
-  c6 : σ (.n (val% «main» "s69#2")) = 1
+  gKidSt : σ (.n (val% «main» "s69#1")) = 1 + gen ^ m.nc
+  cKidSt : σ (.n (val% «main» "s69#2")) = 1
   wN : σ (.n (val% «main» "s70#0")) = m.a409 * gen ^ m.nc
-  c7 : σ (.n (val% «main» "s71#2")) = 1
+  cKidPf : σ (.n (val% «main» "s71#2")) = 1
   daPtr : σ (.n (val% «main» "da")) = m.aDa * gen ^ (2 * m.pick)
   gLeaf : σ (.n (val% «main» "s77#1")) = gen ^ m.nc + 1
   dap0 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1

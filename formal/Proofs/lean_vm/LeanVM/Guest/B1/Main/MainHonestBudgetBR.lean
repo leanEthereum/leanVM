@@ -110,14 +110,14 @@ theorem main_popsOf {m : MainIn} (hb : MainBounds (2 ^ 23) m) (hv : MVals rd σ 
   have := hb.rs
   have := hb.rp
   have := hb.nc
-  have e0 := taken_eq (a := m.nxd) (by omega) hv.g0
-  have e1 := taken_eq (a := m.nsd) (by omega) hv.g1
-  have ec := taken_eq (a := m.npd) (by omega) hv.g2
-  have e2 := taken_eq (a := m.nrx) (by omega) hv.g3
-  have e3 := taken_eq (a := m.nrs) (by omega) hv.g4
-  have er := taken_eq (a := m.nrp) (by omega) hv.g5
-  have e5 := taken_eq (a := m.nc) (by omega) hv.g6
-  have e6 := taken_eq (a := m.nc) (by omega) hv.g6
+  have e0 := taken_eq (a := m.nxd) (by omega) hv.gDupX
+  have e1 := taken_eq (a := m.nsd) (by omega) hv.gDupS
+  have ec := taken_eq (a := m.npd) (by omega) hv.gDupP
+  have e2 := taken_eq (a := m.nrx) (by omega) hv.gRawX
+  have e3 := taken_eq (a := m.nrs) (by omega) hv.gRawS
+  have er := taken_eq (a := m.nrp) (by omega) hv.gRawP
+  have e5 := taken_eq (a := m.nc) (by omega) hv.gKidSt
+  have e6 := taken_eq (a := m.nc) (by omega) hv.gKidSt
   unfold mCalls mTsR mainKidPopsR mainKidPops
   refine ⟨popOk_noWit exponent_tables_noWit, ?_⟩
   refine PopsOf.append (PopsOf.append (PopsOf.append (PopsOf.append ?_ ?_) ?_) ?_) ?_

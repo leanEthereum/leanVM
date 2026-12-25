@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Glued
 public import LeanVM.Guest.B1.Common.Layout
+public import LeanVM.ToMathlib.List
 public import LeanVM.Guest.Budget.Shape
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Budget.LiftB
@@ -101,11 +102,6 @@ theorem mem_bufL_tail {B s : ℕ} {ss : List ℕ} {c : List E} {cs : List (List 
     (h : q ∈ bufL (B + s) ss cs) : q ∈ bufL B (s :: ss) (c :: cs) := by
   simp only [bufL, bases, List.zip_cons_cons, List.mem_cons] at h ⊢
   exact Or.inr h
-
-theorem getD_map_range (f : ℕ → E) {n t : ℕ} (ht : t < n) :
-    ((List.range n).map f).getD t 0 = f t := by
-  rw [List.getD_eq_getElem _ _ (by rw [List.length_map, List.length_range]; exact ht),
-    List.getElem_map, List.getElem_range]
 
 theorem mem_getD {l : List FnId} {i : ℕ} (h : i < l.length) : l.getD i 0 ∈ l := by
   rw [List.getD_eq_getElem _ _ h]
@@ -241,7 +237,7 @@ theorem vanishInvs_placed {m : ℕ} (hm : m < 21) (κ : ℕ) {Lin : Layout} {b :
   (completeAt_of_rel_pureBat vanish_pure (mem_getD (l := vanishInvsNames) hm)
     (fun rd hL ↦ vanishInvs_complete hm fun t ht ↦
       load_of_memL hL hin (by rw [vanishW, List.length_map, List.length_range]; exact ht)
-        (getD_map_range _ ht)) κ
+        (List.getD_map_range _ ht)) κ
     fun rd t hn hv hb ↦ leaf_words_le hW hn hv hb fun q hq ↦ absurd hq List.not_mem_nil).toDTB
 
 /-! ## `pcs_basis_row` -/
@@ -335,9 +331,9 @@ theorem basisRow_placed {mu : ℕ} (hmu0 : 0 < mu) (hmu : mu < 2 ^ 32) (κ : ℕ
       ∀ j ≤ mu, LoadHolds rd (ofK (addressOfIndex (B + (mu + 1)))) j
         (scale * ∏ t ∈ Finset.range j, (X t * I t)) := fun B rd hB ↦
     ⟨fun j hj ↦ load_of_memL hB (mem_bufL_head _ _ _ _ _)
-        (by rw [acW, List.length_map, List.length_range]; omega) (getD_map_range _ (by omega)),
+        (by rw [acW, List.length_map, List.length_range]; omega) (List.getD_map_range _ (by omega)),
       fun j hj ↦ load_of_memL hB (mem_bufL_tail (mem_bufL_head _ _ _ _ _))
-        (by rw [scW, List.length_map, List.length_range]; omega) (getD_map_range _ (by omega))⟩
+        (by rw [scW, List.length_map, List.length_range]; omega) (List.getD_map_range _ (by omega))⟩
   have hloops : ∀ (B : ℕ) (rd : Reader),
       MemL rd (bufL B [mu + 1, mu + 1] [acW mu X, scW mu scale X I] ++ Lin) → _ :=
     fun B rd hL ↦

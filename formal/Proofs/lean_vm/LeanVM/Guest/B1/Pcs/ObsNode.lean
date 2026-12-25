@@ -160,14 +160,6 @@ theorem kidsT_mapImp {α : Type} {F G : α → Tree → Prop} (h : ∀ a t, F a 
   | _ :: _, [], _, _ => trivial
   | _ :: _, _ :: _, [], _ => trivial
 
-/-- Pops that agree with none stream by stream are none. -/
-theorem sameStreams_nil {a : List Pop} (h : SameStreams a []) : a = [] := by
-  cases a with
-  | nil => rfl
-  | cons p l =>
-    have := h p.1
-    simp at this
-
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- A callee's lemma that pops nothing, as a callee's predicate of `node_complete`. -/
@@ -176,7 +168,7 @@ theorem CompleteAtDTBR.ofPopsExactNil {κ : ℕ} {f : FnId} {Lin : Layout} {args
     (h : CompleteAtDTBR fs cert κ f Lin args Out (PopsExact []) B) :
     CompleteAtDTBR fs cert κ f Lin args Out (fun rd t ↦ (True ∧ t.pops coreProgram rd = []) ∧
       t.Every (ExactAt coreProgram rd)) B :=
-  h.mono le_rfl fun _ _ h ↦ ⟨⟨trivial, sameStreams_nil h.1⟩, h.2⟩
+  h.mono le_rfl fun _ _ h ↦ ⟨⟨trivial, h.1.eq_nil⟩, h.2⟩
 
 /-- A node's lemma as one that pops its entries and is exact. -/
 theorem CompleteAtDTBR.toPopsExact {κ : ℕ} {f : FnId} {Lin : Layout} {args : List E}

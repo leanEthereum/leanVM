@@ -86,7 +86,7 @@ STATIC = {'main_loop0': (2, 'loop', 'DupX'), 'main_loop1': (3, 'loop', 'DupS'), 
 COUNT_OM = {'main_loop7': ('VsCountData', 2), 'main_loop8': ('VsCountData', 5)}
 
 
-def l5_parts(C, k):
+def kid_parts(C, k):
     """At the opcode index `k`: `main_loop7`'s frame weight, `Budget.ccA` and `Budget.ccS` (its children's claim
     lists', `child_claim_list_digest`'s `cc_aff`), `main_loop8`'s frame weight and `vsCountT` (`verify_sub`'s
     `vs_counts`), from the `V` counts."""
@@ -144,18 +144,18 @@ def tail_words(W, stable):
 
 
 def deployed_value(W, name):
-    """The parts of the raw leanPCS statements' loop and of the children's loops (`B1.Main.lpA0`, `l5A0`, `l5A1`,
-    `l5A2`, `l6A0`): the untaken tails' words of `main_loop5`, `main_loop7` and `main_loop8`, per child
+    """The parts of the raw leanPCS statements' loop and of the children's loops (`B1.Main.rawPA0`, `kidStA0`, `kidStA1`,
+    `kidStA2`, `kidPfA0`): the untaken tails' words of `main_loop5`, `main_loop7` and `main_loop8`, per child
     `main_loop7`'s frame, three claim lists' constants and the statement's digest, and the claim lists' slope."""
-    if name == 'lpA0':
+    if name == 'rawPA0':
         return tail_words(W, 'main_loop5')
-    if name == 'l5A0':
+    if name == 'kidStA0':
         return tail_words(W, 'main_loop7')
-    if name == 'l6A0':
+    if name == 'kidPfA0':
         return tail_words(W, 'main_loop8')
-    if name == 'l5A1':
+    if name == 'kidStA1':
         return W.fs(W.L('main_loop7')) + 3 * W.v('ccC') + W.SB('statement_digest')
-    if name == 'l5A2':
+    if name == 'kidStA2':
         return W.v('ccS')
     return None
 
@@ -174,7 +174,7 @@ def _deployed(W):
     frame = [fs('main_loop%d' % i) for i in range(9)]
     # `main`'s frame and buffers (`28` words), the three claim lists' digests and each callee's frame and bound
     base = (fs('main') + 28 + fs('exponent_tables') + 3 * (v('clC') + fs('claim_list_digest'))
-            + sum(frame[:5]) + (v('lpA0') + frame[5]) + frame[6] + (v('l5A0') + frame[7]) + (v('l6A0') + frame[8])
+            + sum(frame[:5]) + (v('rawPA0') + frame[5]) + frame[6] + (v('kidStA0') + frame[7]) + (v('kidPfA0') + frame[8])
             + (v('agA0') + fs('aggregate_claims')) + SB('statement_digest') + fs('statement_digest'))
     # a slot's words
     slot = fnrules.guest_const('SLOT_CELLS')
@@ -182,7 +182,7 @@ def _deployed(W):
     # duplicates' loops, and a leanPCS slot the loop that pins its zero cells
     words = [base, v('clS'), slot + max(SKt(lp[0]), SKt(lp[1]), SKt(lp[2])) + SKt(lp[6]), SKt(lp[3]), SKt(lp[4]),
              '%d + Count.pcsStmtW' % (1 + frame[5]), 'Count.pcsClaimW', v('dvC') + fs('da_verify'), v('dvS'), v('dvP'),
-             53 + v('l5A1') + frame[8] + v('agA1'), v('l5A2')]
+             53 + v('kidStA1') + frame[8] + v('agA1'), v('kidStA2')]
     R = fnrules.MODS
     instrs = {}
     for lop, P, k in W.OPS:
@@ -194,16 +194,16 @@ def _deployed(W):
         jt = W.jt_sets if lop == 'setConstant' else 0
         clA, clS = R['claim_list_digest'].cl_aff(W.C, k)
         dvA, dvR, dvP = R['da_verify'].dv_aff(W.C, k)
-        om5, ccA, ccS, om6, vst = l5_parts(W.C, k)
+        omSt, ccA, ccS, omPf, vst = kid_parts(W.C, k)
         # `Budget.kidStC`: `main_loop7`'s frame, three claim lists' constants, the statement's digest.
-        l5C = om5 + 3 * ccA + st('statement_digest')
+        kidStC = omSt + 3 * ccA + st('statement_digest')
         # A coverage slot's instructions are the costliest of the three duplicates' loops', not their sum: a slot is
         # a claim or one loop's duplicate, so at most one of the three runs it (`Budget.mainCount_le`, by
         # `B1.Main.coverage_eq`). A leanPCS slot also runs the loop that pins its zero cells.
         instrs[lop] = ([W.g.pm[1][k] + st('exponent_tables') + st('statement_digest') + jt + 3 * clA, clS,
                         max(lpc(lp[0]), lpc(lp[1]), lpc(lp[2])) + lpc(lp[6]), lpc(lp[3]), lpc(lp[4]),
                         '%d + Count.pcsStmtC .%s' % (W.C.om[k][lp[5]], lop), 'Count.pcsClaimC .%s' % lop,
-                        dvA, dvR, dvP, l5C + aggC + aggD, ccS], om6, vst)
+                        dvA, dvR, dvP, kidStC + aggC + aggD, ccS], omPf, vst)
     return words, instrs
 
 
@@ -223,16 +223,16 @@ noncomputable def deployedWords (Bvf : ℕ → ℕ → ℕ) : End.Linear := %s
 noncomputable def deployedInstrs : Opcode → End.Linear
 ''' % (wlit, g.min_open_log())
     for lop, P, k in W.OPS:
-        f, om6, vst = instrs[lop]
+        f, omPf, vst = instrs[lop]
         body += '  | .%s => ⟨%s,\n    fun μ _ => %d + [%s].getD (μ - %d) 0⟩\n' % (
-            lop, ', '.join(str(x) for x in f), om6, ', '.join(str(x) for x in vst), g.min_open_log())
+            lop, ', '.join(str(x) for x in f), omPf, ', '.join(str(x) for x in vst), g.min_open_log())
     body += '''
 set_option maxRecDepth 100000 in
 /-- **`deployedBudget`'s words.** -/
 theorem deployedBudget_words (Bvf : ℕ → ℕ → ℕ) :
     (Budget.deployedBudget Bvf).words = deployedWords Bvf := by
   simp only [Budget.deployedBudget, Budget.mainBudget, B1.Main.mainWords, B1.Main.iterK, deployedWords]
-  rw [clC_eq, clS_eq, dvC_eq, dvS_eq, dvP_eq, lpA0_eq, l5A0_eq, l5A1_eq, l5A2_eq, l6A0_eq, agA0_eq, agA1_eq]
+  rw [clC_eq, clS_eq, dvC_eq, dvS_eq, dvP_eq, rawPA0_eq, kidStA0_eq, kidStA1_eq, kidStA2_eq, kidPfA0_eq, agA0_eq, agA1_eq]
   congr 1
 
 set_option maxRecDepth 100000 in
@@ -244,7 +244,7 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
 '''
 
     def out():
-        print('deployed: words', words, 'l5A1', W.v('l5A1'))
+        print('deployed: words', words, 'kidStA1', W.v('kidStA1'))
         for lop, _, _ in W.OPS: print('  ', lop, instrs[lop])
     tail = lambda d, f: ('theorem %s_eq : %s Deployed.fs = %d := by\n  unfold %s\n'
                          '  rw [Deployed.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'
@@ -253,9 +253,9 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
         dict(mod='DeployedC', key=2,
              head=(3, 'The words of the claim lists, of the raw leanPCS and children\'s loops and of `aggregate_claims`.',
                    'public import LeanVM.Guest.Count.Fast\npublic import LeanVM.Guest.B1.Main.WordsDefs\n'),
-             items=[tail('lpA0', 'main_loop5'), tail('l5A0', 'main_loop7'), tail('l6A0', 'main_loop8')]),
-        dict(mod='DeployedC', key=4, items=[W.thm('l5A1_eq', 'l5A1 Deployed.fs wSB', W.v('l5A1'))]),
-        dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 Deployed.fs', W.v('l5A2'))]),
+             items=[tail('rawPA0', 'main_loop5'), tail('kidStA0', 'main_loop7'), tail('kidPfA0', 'main_loop8')]),
+        dict(mod='DeployedC', key=4, items=[W.thm('kidStA1_eq', 'kidStA1 Deployed.fs wSB', W.v('kidStA1'))]),
+        dict(mod='DeployedC', key=5, items=[W.thm('kidStA2_eq', 'kidStA2 Deployed.fs', W.v('kidStA2'))]),
         dict(mod='Deployed', key=0, out=out,
              head=(4, 'The numbers of the deployed budget: `deployedBudget_words`, `deployedBudget_instrs`.',
                    'public import LeanVM.Guest.Budget.DeployedBudget\npublic import LeanVM.Guest.Count.DeployedB\n'

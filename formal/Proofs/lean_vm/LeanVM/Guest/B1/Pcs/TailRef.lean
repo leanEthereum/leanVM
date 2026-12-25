@@ -71,7 +71,7 @@ def lastCells (cs : List E) (j : ℕ) (odd : Bool) (pad : E) : List E :=
 theorem getD_lastCells (cs : List E) (j : ℕ) (odd : Bool) (pad : E) {i : ℕ} (hi : i < 9) :
     (lastCells cs j odd pad).getD i 0 = (if i ≤ j then cs.getD i 0 else 0) +
       (if i = j then pad else 0) + (if i = 8 then endWord odd else 0) :=
-  getD_range_map _ hi
+  List.getD_map_range _ hi
 
 /-- The state before the last block: after the whole block of the cells, if `odd`. -/
 def preState (S : KeccakState) (cells : List E) : Bool → KeccakState
@@ -316,7 +316,7 @@ theorem tail_pre {ρ : TlName → E} {j : ℕ} (hj : j ≤ 8) {odd : Bool} {S : 
         simpa [W, h8] using this
   obtain ⟨cells, hcl, hcg⟩ : ∃ cells : List E, cells.length = tailOff odd + j + 1 ∧
       ∀ i < tailOff odd + j + 1, cells.getD i 0 = W i :=
-    ⟨(List.range (tailOff odd + j + 1)).map W, by simp, fun i hi => getD_range_map W hi⟩
+    ⟨(List.range (tailOff odd + j + 1)).map W, by simp, fun i hi => List.getD_map_range W hi⟩
   have hrd : ReadsAt rd (ρ .blk) cells := fun i hi => by
     rw [← List.getD_eq_getElem _ 0, hcg i (hcl ▸ hi)]
     exact hW i (hcl ▸ hi)

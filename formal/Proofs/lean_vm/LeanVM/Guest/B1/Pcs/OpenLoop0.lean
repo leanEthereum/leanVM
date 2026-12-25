@@ -239,13 +239,19 @@ abbrev levelsHints (Hs : List LevelHonest) : List Pop :=
 /-! ## The body -/
 
 /-- The loop's tail call's words. -/
-abbrev loop0TailArgs : List V := [.n 26, .n 1, .n 2, .n 3, .n 4, .n 5]
+abbrev loop0TailArgs : List V :=
+  [.n (val% «pcs_open_loop0» "next"), .n (val% «pcs_open_loop0» "bound"),
+    .n (val% «pcs_open_loop0» "chain"), .n (val% «pcs_open_loop0» "levels"),
+    .n (val% «pcs_open_loop0» "pt"), .n (val% «pcs_open_loop0» "tabs")]
+
+/-- The loop's tail call, entered unless its condition is zero. -/
+abbrev loop0Tail : Stmt :=
+  .callIf (.n (val% «pcs_open_loop0» "cond")) fn_idx% «pcs_open_loop0» loop0TailArgs
 
 /-- **The loop's body before its tail call.** -/
 def openLoop0Pre : List Stmt := openLoop0Body.dropLast.dropLast
 
-theorem openLoop0Body_pre : openLoop0Body =
-    openLoop0Pre ++ [.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs, .ret []] := rfl
+theorem openLoop0Body_pre : openLoop0Body = openLoop0Pre ++ [loop0Tail, .ret []] := rfl
 
 theorem openLoop0Pre_flat : openLoop0Pre.all LeanVM.Core.Stmt.flat = true := rfl
 
@@ -255,14 +261,17 @@ theorem openLoop0Pre_noDisp : openLoop0Pre.all (dispIn []) = true := rfl
 
 /-- The one frame the body sets up before its tail call: `pcs_level`'s. -/
 theorem openLoop0Pre_calls (σ : Val) : flatCalls openLoop0Pre σ =
-    [⟨fn_idx% «pcs_level__L0_L5», [.n 10, .n 15, .n 21, .n 5], [], true⟩] := rfl
+    [⟨fn_idx% «pcs_level__L0_L5», [.n (val% «pcs_open_loop0» "lv"), .n (val% «pcs_open_loop0» "ls"),
+      .n (val% «pcs_open_loop0» "level_pt"), .n (val% «pcs_open_loop0» "tabs")], [], true⟩] := rfl
 
 /-- The two frames of the whole body: `pcs_level`'s, then the tail call's, entered unless its
 condition is zero. -/
 theorem openLoop0_walkCalls (σ : Val) :
-    flatCalls (openLoop0Pre ++ [.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs]) σ =
-      [⟨fn_idx% «pcs_level__L0_L5», [.n 10, .n 15, .n 21, .n 5], [], true⟩,
-        ⟨fn_idx% «pcs_open_loop0», loop0TailArgs, [], decide (σ (.n 24) ≠ 0)⟩] := rfl
+    flatCalls (openLoop0Pre ++ [loop0Tail]) σ =
+      [⟨fn_idx% «pcs_level__L0_L5», [.n (val% «pcs_open_loop0» "lv"),
+        .n (val% «pcs_open_loop0» "ls"), .n (val% «pcs_open_loop0» "level_pt"),
+        .n (val% «pcs_open_loop0» "tabs")], [], true⟩,
+        ⟨fn_idx% «pcs_open_loop0», loop0TailArgs, [], decide (σ (.n (val% «pcs_open_loop0» "cond")) ≠ 0)⟩] := rfl
 
 theorem openLoop0_isLoop : coreProgram.loop fn_idx% «pcs_open_loop0» = true := by decide +kernel
 
@@ -315,7 +324,8 @@ noncomputable abbrev loop0Args (n chainE levelsE ptE sqE i : ℕ) : List E :=
 /-- **The callee's words at the honest valuation**: level `i`'s record, shape and place in `pt`,
 and the tables. -/
 theorem loop0_args (i : ℕ) (last tabs : E) (chainE levelsE ptE : ℕ) :
-    [V.n 10, .n 15, .n 21, .n 5].map
+    [V.n (val% «pcs_open_loop0» "lv"), .n (val% «pcs_open_loop0» "ls"),
+      .n (val% «pcs_open_loop0» "level_pt"), .n (val% «pcs_open_loop0» "tabs")].map
         (loop0Val (gen ^ i) last (ptr chainE) (ptr levelsE) (ptr ptE) tabs) =
       [ptr (chainE + pcsLv * i), ptr (levelsE + pcsLs * i), ptr (ptE + (1 + pcsFold * i)),
         tabs] := by
@@ -362,8 +372,7 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
       (· ≤ Deployed.fs fn_idx% «pcs_open_loop0» + a + r) := by
   obtain ⟨fn, hf, hps, hb⟩ := openLoop0_body
   have hL : levelCount n ≤ 6 := by unfold levelCount; omega
-  have hbody : fn.body = openLoop0Pre ++
-      [.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs, .ret []] := by
+  have hbody : fn.body = openLoop0Pre ++ [loop0Tail, .ret []] := by
     rw [hb, openLoop0Body_pre]
   have hB : (Hs.length + 1) * Deployed.fs fn_idx% «pcs_open_loop0» +
       Deployed.fs (tailKey fn_idx% «pcs_open_loop0») =
@@ -425,7 +434,7 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
     (fun _ fps _ _ rest ↦ levelDem cert H n i (chainE + pcsLv * i) curE (fps.headD 0) ++
       if decide (0 < Hs.length) = true then rest.2 else [])
     (Loop0Out cert n chainE i curE (H :: Hs))
-    (fun _ _ _ σ ↦ σ (.n 24) = 0 → Hs = []) ?_) ?_
+    (fun _ _ _ σ ↦ σ (.n (val% «pcs_open_loop0» "cond")) = 0 → Hs = []) ?_) ?_
   · -- the iteration
     intro fp fps outs dems rest hlf hlo hld ho _ hrest
     obtain ⟨p, rfl⟩ : ∃ p, fps = [p] := List.length_eq_one_iff.mp hlf
@@ -537,21 +546,16 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
       exact List.eq_nil_of_length_eq_zero (by omega)
   · -- the node is placed
     rintro rd t rets hv ⟨fp, fps, σ, ks, hQ, rfl, hK⟩
-    have hflat : (openLoop0Pre ++ [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0»
-        loop0TailArgs]).all LeanVM.Core.Stmt.flat = true := rfl
-    have hw : walk σ fn.body = .ret ((openLoop0Pre ++ [Stmt.callIf (.n 24)
-        fn_idx% «pcs_open_loop0» loop0TailArgs]).flatMap (flEvs σ)) [] := by
-      rw [hbody, show openLoop0Pre ++ [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs,
-        .ret []] = openLoop0Pre ++ [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs] ++
-          [.ret []] by simp]
+    have hflat : (openLoop0Pre ++ [loop0Tail]).all LeanVM.Core.Stmt.flat = true := rfl
+    have hw : walk σ fn.body = .ret ((openLoop0Pre ++ [loop0Tail]).flatMap (flEvs σ)) [] := by
+      rw [hbody, show openLoop0Pre ++ [loop0Tail, .ret []] =
+        openLoop0Pre ++ [loop0Tail] ++ [.ret []] by simp]
       exact walk_flat σ [] _ hflat (dispOk_of_noDisp rfl)
     obtain ⟨hKT, -⟩ := hK _ _ hw
-    have hcalls : calls ((openLoop0Pre ++ [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0»
-        loop0TailArgs]).flatMap (flEvs σ)) = _ :=
+    have hcalls : calls ((openLoop0Pre ++ [loop0Tail]).flatMap (flEvs σ)) = _ :=
       ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop0_walkCalls σ)
     -- the two callees' trees, by their names
-    have hkv : Tree.KidsValid coreProgram rd σ (calls ((openLoop0Pre ++ [Stmt.callIf (.n 24)
-        fn_idx% «pcs_open_loop0» loop0TailArgs]).flatMap (flEvs σ))) ks := by
+    have hkv : Tree.KidsValid coreProgram rd σ (calls ((openLoop0Pre ++ [loop0Tail]).flatMap (flEvs σ))) ks := by
       obtain ⟨fn', hf', -, es, vs, hw'', -, -, hkv⟩ := id hv
       rw [hf, Option.some.injEq] at hf'
       subst hf'
@@ -571,8 +575,7 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
     refine placedT_node2 hf (by rw [hb]; exact openLoop0_pinned) hv hw hcalls (own := [])
       (fun qs ↦ ?_) ⟨fun h ↦ ?_, fun h ↦ ?_, trivial⟩ (fun h ↦ absurd h (by decide))
       (fun h ↦ ?_) 0
-    · rw [Digest.splice_flatND _ (by rfl), show (openLoop0Pre ++ [Stmt.callIf (.n 24)
-        fn_idx% «pcs_open_loop0» loop0TailArgs]).filterMap Digest.popSD = [none, none] from rfl]
+    · rw [Digest.splice_flatND _ (by rfl), show (openLoop0Pre ++ [loop0Tail]).filterMap Digest.popSD = [none, none] from rfl]
       simp [Main.spliceS]
     · rcases q0 h with ⟨-, hs⟩ | ⟨hn, -⟩
       · exact hs

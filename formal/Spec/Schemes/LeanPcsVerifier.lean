@@ -436,7 +436,8 @@ structure Commitment where
   ood : E
 
 /-- **A claim**: the multilinear extension of the `2^n` words committed in `commitment` takes
-`value` at `point`, which has `n` coordinates. -/
+`value` at `point`, which has `n` coordinates, coordinate `j` going with bit `j` of a word's index,
+bit `0` the least significant. -/
 structure PcsClaim where
   commitment : Commitment
   point : List E
@@ -531,18 +532,18 @@ section Statement
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-/-- **A `40`-byte hash with a tag** of at most `32` bytes, over `π`. With `tag32` the tag then zeros
-to `32` bytes: the Keccak-256 hash of `tag32`, `x` and the byte `0`, then the first `8` bytes of
-that of `tag32`, `x` and the byte `1`. -/
+/-- **A `40`-byte hash with a tag** of at most `32` bytes, over `π` (`doc/leanvm`,
+`sec:pcs-statements`). With `tag32` the tag then zeros to `32` bytes: the Keccak-256 hash of
+`tag32`, `x` and the byte `0`, then the first `8` bytes of that of `tag32`, `x` and the byte `1`. -/
 def h40With (tag x : Bytes) : M Bytes := do
   let tag32 := tag ++ List.replicate (32 - tag.length) 0
   let low ← keccak256With π (tag32 ++ x ++ [0])
   let high ← keccak256With π (tag32 ++ x ++ [1])
   pure (KeccakHash.digestBytes low ++ (KeccakHash.digestBytes high).take 8)
 
-/-- **The statement of a list of claims**, over `π`: the hash, tagged `leanPCS-statement`, of the
-`40`-byte hashes of the claims' bytes, tagged `leanPCS-claim`, in order and with duplicates. `none`
-unless there are `1` to `maxClaimsPerStatement` claims. -/
+/-- **The statement of a list of claims**, over `π` (`doc/leanvm`, `sec:pcs-statements`): the hash,
+tagged `leanPCS-statement`, of the `40`-byte hashes of the claims' bytes, tagged `leanPCS-claim`, in
+order and with duplicates. `none` unless there are `1` to `maxClaimsPerStatement` claims. -/
 def statementWith (claims : List Bytes) : M (Option Bytes) :=
   if 1 ≤ claims.length ∧ claims.length ≤ maxClaimsPerStatement then do
     let hashes ← claims.mapM (h40With π "leanPCS-claim".toUTF8.toList)

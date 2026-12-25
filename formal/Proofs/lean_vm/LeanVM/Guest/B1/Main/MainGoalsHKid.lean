@@ -83,7 +83,7 @@ end LeanVM.Guest.B1.Main
 `KidH`: a child's honest data (its three counts, its base `written[c]`, its three claim lists' digests, its
 DA digest, its deferred claim's cells), and what it determines: the statement's digest `pi`.
 `KidOkC`: what child `c` needs of the caller's words `Lin` (the running counts, the statement's
-digest in `child_pi_table`, the DA digest in `da_digests`, the deferred cells). `kidStPre_straight`, `kidStBody_split`, `kidSt_loop`: `main_loop7`'s body, a straight
+digest in `child_pi`, the DA digest in `da_digests`, the deferred cells). `kidStPre_straight`, `kidStBody_split`, `kidSt_loop`: `main_loop7`'s body, a straight
 iteration and its tail call.
 -/
 

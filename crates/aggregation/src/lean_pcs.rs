@@ -104,7 +104,7 @@ fn node_cells([d0, d1, d2, d3, d4]: [u64; 5]) -> [F192; 3] {
     [F192::new(0, d0, 0), F192::new(d1, d2, 0), F192::new(d3, d4, 0)]
 }
 
-/// A path's sibling as `shake_window` hints it: its cells `(d0, d1) (d2, d3) (d4, 0)`, the last before the second.
+/// A path's sibling as `shake_levels` pops it: its cells `(d0, d1) (d2, d3) (d4, 0)`, the last before the second.
 fn sibling_cells([d0, d1, d2, d3, d4]: [u64; 5]) -> [F192; 3] {
     [F192::new(d0, d1, 0), F192::new(d4, 0, 0), F192::new(d2, d3, 0)]
 }

@@ -1,9 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.ClaimParse
 
-  A claim read back from its eight cells: the key and the message where `packedClaimCells` puts
-  them, so that a claim's cells are the cells of the claim read from them. A leanPCS statement read
-  back from its five cells.
+  A claim read back from its five cells, so that a claim's cells are the cells of the claim read from
+  them. A leanPCS statement read back from its five cells.
 -/
 
 module

@@ -270,11 +270,11 @@ theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm
       ∀ j ≤ m + 6, LoadHolds rd (ofK (addressOfIndex (B + 27 + 27))) j
         (prefixProd d.lam d.oodPoint (x.map (1 + ·)) j) := fun B rd hB ↦
     ⟨fun t ht ↦ load_of_memL hB (mem_bufL_head _ _ _ _ _) (by rw [hlv']; exact ht)
-        (getD_map_range _ ht),
+        (List.getD_map_range _ ht),
       fun t ht ↦ load_of_memL hB (mem_bufL_tail (mem_bufL_head _ _ _ _ _))
-        (by rw [hlr']; exact ht) (getD_map_range _ ht),
+        (by rw [hlr']; exact ht) (List.getD_map_range _ ht),
       fun j hj ↦ load_of_memL hB (mem_bufL_tail (mem_bufL_tail (mem_bufL_head _ _ _ _ _)))
-        (by rw [hlo]; omega) (getD_map_range _ (by rw [hzl]; omega))⟩
+        (by rw [hlo]; omega) (List.getD_map_range _ (by rw [hzl]; omega))⟩
   -- the caller's words on a memory holding them
   have hpos : ∀ rd, MemL rd Lin → ∀ k < Q,
       LoadHolds rd (ofK (addressOfIndex queriesE)) k (eOfNat (d.queries.getD k 0)) :=

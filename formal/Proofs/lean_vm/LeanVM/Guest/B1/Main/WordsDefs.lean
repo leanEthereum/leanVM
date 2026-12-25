@@ -101,21 +101,21 @@ def ccS : ℕ :=
 
 /-- A child's constant words in the children's loop: the iteration's frame, its three claim lists'
 digests' constants, `statement_digest`. -/
-def l5A1 : ℕ := fs fn_idx% «main_loop7» + 3 * ccC fs SB + SB fn_idx% «statement_digest»
+def kidStA1 : ℕ := fs fn_idx% «main_loop7» + 3 * ccC fs SB + SB fn_idx% «statement_digest»
 
 /-- The children's loop's words per child's claim. -/
-def l5A2 : ℕ := ccS fs
+def kidStA2 : ℕ := ccS fs
 
 /-- The children's loop's constant words: its last call's phantom. -/
-def l5A0 : ℕ := fs (tailKey fn_idx% «main_loop7»)
+def kidStA0 : ℕ := fs (tailKey fn_idx% «main_loop7»)
 
 /-- The children's proofs' loop's constant words: its last call's phantom. -/
-def l6A0 : ℕ := fs (tailKey fn_idx% «main_loop8»)
+def kidPfA0 : ℕ := fs (tailKey fn_idx% «main_loop8»)
 
 /-! ## The raw leanPCS statements' loop -/
 
 /-- The raw leanPCS statements' loop's constant words: its last call's phantom. -/
-def lpA0 : ℕ := fs (tailKey fn_idx% «main_loop5»)
+def rawPA0 : ℕ := fs (tailKey fn_idx% «main_loop5»)
 
 /-! ## `aggregate_claims` -/
 

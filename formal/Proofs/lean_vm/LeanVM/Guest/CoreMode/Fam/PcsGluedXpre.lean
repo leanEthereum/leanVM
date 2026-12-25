@@ -60,13 +60,6 @@ end
 
 public section
 
-/-- The cell `a + b` behind a pointer, as a run names it. -/
-theorem limb_cell (p : E) (a b : ℕ) :
-    (p * ofK (addressOfIndex a) * ofK (addressOfIndex b)).limb 0 = p.limb 0 *
-        addressOfIndex (a + b) := by
-  rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
-      addressOfIndex, ← pow_add]
-
 /-- The exponent of a slot's word `g^n`. -/
 theorem rep_slot {ws : ℕ → E} {k n y : ℕ} (hn : n < 2 ^ 32) (hk : ws k = gen ^ n)
     (h : rep ((idxC (.val k)).valW ws) = some y) : y = n := by
@@ -97,7 +90,7 @@ theorem glued_xpre {rd : Reader} {ws : ℕ → E} {q ood : E} {n mu : ℕ}
     have hcell : (CCell.valW ws ⟨[(5, 1)], off⟩ * ofK (addressOfIndex (pcsResBatch * j))).limb 0 =
         q.limb 0 * addressOfIndex (off + pcsResBatch * j) := by
       simp only [CCell.valW, prodW, pow_one, mul_one]
-      rw [h5, limb_cell]
+      rw [h5, B1.limb0_mul_addr_addr]
     rw [hB] at hj hoff hcell
     refine .inl ⟨q, ood, n, mu, hq, hood, hn, hmu, hn32, hmu32, .inl ?_⟩
     rcases hoff with hoff | ⟨h1, h2⟩
@@ -127,7 +120,7 @@ theorem glued_xpre {rd : Reader} {ws : ℕ → E} {q ood : E} {n mu : ℕ}
     have hcell : ∀ b, (CCell.valW ws ⟨[(b, 1)], 0⟩ * ofK (addressOfIndex (1 * j))).limb 0 =
         (ws b).limb 0 * addressOfIndex j := fun b ↦ by
       simp only [CCell.valW, prodW, pow_one, mul_one, one_mul]
-      rw [limb_cell, Nat.zero_add]
+      rw [B1.limb0_mul_addr_addr, Nat.zero_add]
     rcases hb with (rfl | rfl) | rfl
     · exact .inl ⟨q, ood, n, yhi, hq, hood, hn, hmu, hn32, hmu32, .inr ⟨j, hj, by rw [hcell, h6]⟩⟩
     · exact .inr ⟨yhi, hmu32, hmu, .inl ⟨j, hj, hcell 2⟩⟩

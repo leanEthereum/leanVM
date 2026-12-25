@@ -117,6 +117,13 @@ theorem limb0_mul_ofK (p : E) (c : K) : (p * ofK c).limb 0 = p.limb 0 * c := by
   rw [eq_ofLimbs p, ofLimbs_mul_ofK]
   simp
 
+/-- The address of the cell `a + b` behind a pointer: `b` cells past the pointer moved `a` cells. -/
+theorem limb0_mul_addr_addr (p : E) (a b : ℕ) :
+    (p * ofK (Parameters.addressOfIndex a) * ofK (Parameters.addressOfIndex b)).limb 0 =
+      p.limb 0 * Parameters.addressOfIndex (a + b) := by
+  rw [limb0_mul_ofK, limb0_mul_ofK, mul_assoc, Parameters.addressOfIndex,
+    Parameters.addressOfIndex, Parameters.addressOfIndex, ← pow_add]
+
 /-! ## Memory runs -/
 
 /-- The words `xs` lie in memory from `p`: word `k` at `p·g^k`. -/

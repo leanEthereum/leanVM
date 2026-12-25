@@ -206,11 +206,15 @@ def xorByte (cs : List E) (pos v : ℕ) : List E := cs.modify (pos / 16) (· + b
 /-- The cells the last of the `len / 136 + 1` blocks reads up to (`read`). -/
 def padRead (len : ℕ) : ℕ := 17 * (len / rate) / 2 + 9
 
-/-- **The padded cells of a message of `len` bytes**: the cells zero-extended to
-`padRead len`, `0x01` XORed into byte `len` and `0x80` into the last block's last byte. -/
-def padCells (cells : List E) (len : ℕ) : List E :=
-  xorByte (xorByte (cells ++ List.replicate (padRead len - cells.length) 0) len 0x01)
+/-- **The cells a sponge absorbs for a message of `len` bytes followed by the byte `sfx`**: the
+cells zero-extended to `padRead len`, `sfx` XORed into byte `len` and `0x80` into the last block's
+last byte. -/
+def padCellsWith (sfx : ℕ) (cells : List E) (len : ℕ) : List E :=
+  xorByte (xorByte (cells ++ List.replicate (padRead len - cells.length) 0) len sfx)
     (rate * (len / rate + 1) - 1) 0x80
+
+/-- **The padded cells of a message of `len` bytes**, Keccak-256's: `padCellsWith` at `0x01`. -/
+def padCells (cells : List E) (len : ℕ) : List E := padCellsWith 0x01 cells len
 
 /-! ## Bytes of cells, one at a time -/
 
@@ -290,27 +294,24 @@ theorem getD_xorByte (cs : List E) {pos : ℕ} (v : ℕ) (hpos : pos / 16 < cs.l
   · simp only [Ne.symm h, h, ↓reduceIte, UInt8.xor_zero]
     rcases cs[j / 16]? <;> rfl
 
-/-- The pad bytes' cells hold their byte where `xor_byte` puts it (checked on the sixteen
-positions). -/
-theorem cellByte_byteCell_pad (v : ℕ) (hv : v = 1 ∨ v = 0x80) (p b : ℕ) (hp : p < 16)
-    (hb : b < 16) :
+/-- **A byte below `32`, or `0x80`, in a cell is where `byteCell` puts it**: the counter bytes, the
+paddings' `0x01`, `0x1F` and `0x80`, and an out-of-domain coordinate's index. -/
+theorem cellByte_byteCell {v : ℕ} (hv : v < 32 ∨ v = 0x80) {p b : ℕ} (hp : p < 16) (hb : b < 16) :
     cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by
-  have h1 : ∀ p, p < 16 → ∀ b, b < 16 → cellByte (byteCell p 1) b = if b = p then 1 else 0 := by
-    decide
-  have h2 : ∀ p, p < 16 → ∀ b, b < 16 →
-      cellByte (byteCell p 0x80) b = if b = p then 0x80 else 0 := by
-    decide
-  rcases hv with rfl | rfl
-  · exact h1 p hp b hb
-  · exact h2 p hp b hb
+  have h : ∀ v ∈ 0x80 :: List.range 32, ∀ p, p < 16 → ∀ b, b < 16 →
+      cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by decide +kernel
+  refine h v ?_ p hp b hb
+  rcases hv with hv | rfl
+  · exact List.mem_cons_of_mem _ (List.mem_range.mpr hv)
+  · exact List.mem_cons_self
 
-/-- `xor_byte` of a pad byte: byte `j` gains `v` exactly at `j = pos`. -/
-theorem getD_xorByte_pad (cs : List E) {pos v : ℕ} (hv : v = 1 ∨ v = 0x80)
+/-- `xorByte` of such a byte: byte `j` gains `v` exactly at `j = pos`. -/
+theorem getD_xorByte_byte (cs : List E) {pos v : ℕ} (hv : v < 32 ∨ v = 0x80)
     (hpos : pos / 16 < cs.length) (j : ℕ) :
     (cellsBytes (xorByte cs pos v)).getD j 0 =
       (cellsBytes cs).getD j 0 ^^^ if j = pos then v.toUInt8 else 0 := by
   rw [getD_xorByte cs v hpos, ← byteCell_mod,
-    cellByte_byteCell_pad v hv _ _ (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))]
+    cellByte_byteCell hv (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))]
   congr 1
   by_cases h : j = pos
   · simp [h]
@@ -348,14 +349,13 @@ theorem ext_getD {l l' : List UInt8} (hl : l.length = l'.length)
     (h : ∀ j < l.length, l.getD j 0 = l'.getD j 0) : l = l' :=
   List.ext_getD 0 hl h
 
-/-- **The compiler's padded cells hold the padded message**: for `len ≤ 16 · n` bytes of `n`
-cells whose bytes past `len` are zero (the compiler requires a cell wholly past `len` to be a
-literal `0`; the bytes past `len` in the last cell are the caller's), the first
-`136 (len / 136 + 1)` bytes of `padCells cells len` are `padBytes` of the message. -/
-theorem padCells_bytes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.length)
-    (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0) :
-    (cellsBytes (padCells cells len)).take (rate * (len / rate + 1)) =
-      padBytes ((cellsBytes cells).take len) := by
+/-- **The padded cells hold the padded message**: for `len ≤ 16 n` bytes of `n` cells whose bytes
+past `len` are zero, the first `136 (len / 136 + 1)` bytes of `padCellsWith sfx cells len` are
+`padBytesWith sfx` of the message. -/
+theorem padCellsWith_bytes {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (cells : List E) (len : ℕ)
+    (hlen : len ≤ 16 * cells.length) (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0) :
+    (cellsBytes (padCellsWith sfx cells len)).take (rate * (len / rate + 1)) =
+      padBytesWith sfx.toUInt8 ((cellsBytes cells).take len) := by
   set ext := cells ++ List.replicate (padRead len - cells.length) 0 with hext
   have hextl : ext.length = max cells.length (padRead len) := by
     simp [hext]; omega
@@ -378,19 +378,30 @@ theorem padCells_bytes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.l
     · rw [ite_eq_left hj, List.getD_eq_getElem?_getD]
     · rw [ite_eq_right hj, Option.getD_none, hz j (by omega)]
   apply ext_getD
-  · rw [length_padBytes, hdata, List.length_take, length_cellsBytes, padCells, length_xorByte,
-      length_xorByte, hextl]
+  · rw [length_padBytesWith, hdata, List.length_take, length_cellsBytes, padCellsWith,
+      length_xorByte, length_xorByte, hextl]
     simp only [rate] at *
     omega
   · intro j hj
     rw [List.length_take] at hj
     have hj : j < rate * (len / rate + 1) := lt_of_lt_of_le hj (min_le_left _ _)
     rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hj,
-      ← List.getD_eq_getElem?_getD, getD_padBytes _ (by rw [hdata]; exact hj), hdata, padCells,
-      getD_xorByte_pad _ (Or.inr rfl) (by rw [length_xorByte, hextl]; omega),
-      getD_xorByte_pad _ (Or.inl rfl) (by rw [hextl]; simp only [padRead, rate] at *; omega),
-      hextb]
+      ← List.getD_eq_getElem?_getD, getD_padBytesWith _ _ (by rw [hdata]; exact hj), hdata,
+      padCellsWith,
+      getD_xorByte_byte _ (Or.inr rfl) (by rw [length_xorByte, hextl]; omega),
+      getD_xorByte_byte _ (Or.inl (by rcases hs with rfl | rfl <;> decide))
+        (by rw [hextl]; simp only [padRead, rate] at *; omega), hextb]
     rfl
+
+/-- **The compiler's padded cells hold the padded message**: for `len ≤ 16 · n` bytes of `n`
+cells whose bytes past `len` are zero (the compiler requires a cell wholly past `len` to be a
+literal `0`; the bytes past `len` in the last cell are the caller's), the first
+`136 (len / 136 + 1)` bytes of `padCells cells len` are `padBytes` of the message. -/
+theorem padCells_bytes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.length)
+    (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0) :
+    (cellsBytes (padCells cells len)).take (rate * (len / rate + 1)) =
+      padBytes ((cellsBytes cells).take len) :=
+  padCellsWith_bytes (.inl rfl) cells len hlen hz
 
 /-! ## The hash computed by a chain -/
 

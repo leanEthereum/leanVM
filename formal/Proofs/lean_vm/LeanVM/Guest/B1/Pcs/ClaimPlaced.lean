@@ -295,10 +295,10 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
       claimLay b n claim B outE ++ Lin := List.mem_append_left _ (by simp [claimLay])
   have ck := CompleteAtDTBR.ofPlacedT (PlacedAt.at
     (claim_keccak_placed (cert := cert) h16 h32 claim hsz hw (B + 34) _ m4) hvk)
-    (fun a h ↦ sameStreams_nil h)
+    (fun a h ↦ h.eq_nil)
   have cs := CompleteAtDTBR.ofPlacedT (PlacedAt.at
     (claim_shake_placed (cert := cert) h16 h32 claim hsz hw (B + 34 + 2) _ m5) hvs)
-    (fun a h ↦ sameStreams_nil h)
+    (fun a h ↦ h.eq_nil)
   -- the points' loop
   have m6 : (B + 1, claim.point) ∈ claimLay b n claim B outE ++ Lin :=
     List.mem_append_left _ (by simp [claimLay])
@@ -307,7 +307,7 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
     claim.commitment.root claim.point _ _ _ _ sqE pointE B oodpE _ (by omega) h32 hsz hbytes htops
     hsq' m6
     (List.mem_append_right _ hpoint) (List.mem_append_right _ hoodp)) hv1)
-    (fun a h ↦ sameStreams_nil h)
+    (fun a h ↦ h.eq_nil)
   cases b with
   | false =>
     exact ⟨fun _ ↦ lane r0 (hlt r0 (by simp)), fun _ ↦ lane r1 (hlt r1 (by simp)),

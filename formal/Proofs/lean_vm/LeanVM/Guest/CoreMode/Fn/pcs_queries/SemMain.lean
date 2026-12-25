@@ -158,13 +158,13 @@ theorem pqMain_semF {rd : Reader} {w : ℕ} {loop : FnId} {Cf : CFun} {σ : Val}
         ChainPtr w rd (σ pqmLinks) (σ (.n (pqmT + 11))) y := hy
     rw [c11] at hy'
     rcases hy' with h | h | h
-    · exact absurd h chainCells_one
+    · exact absurd h recChain_one
     · refine .inr (.inl ⟨_, hsm, ?_⟩)
       show ∃ m, m < 2 ^ 32 ∧ (Cf.fn.params.map σ).getD 5 0 = gen ^ m ∧
         QWin w rd ((Cf.fn.params.map σ).getD 3 0) m y
       rw [hps]
       exact h
-    · exact absurd h chainPtr_one
+    · exact absurd h recChain_one
   · -- the return set: the loop's
     rw [hsm, Option.some.injEq] at hS
     subst hS

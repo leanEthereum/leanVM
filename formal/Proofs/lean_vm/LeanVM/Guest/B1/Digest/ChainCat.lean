@@ -152,7 +152,7 @@ theorem padCells_append (A C : List E) (l : ℕ) (hA : A.length % 17 = 0) :
   have i1 : (16 * A.length + l) / 16 = A.length + l / 16 := by omega
   have i2 : (rate * ((16 * A.length + l) / rate + 1) - 1) / 16 =
       A.length + (rate * (l / rate + 1) - 1) / 16 := by rw [h2]; omega
-  unfold padCells xorByte
+  unfold padCells padCellsWith xorByte
   rw [hr, List.append_assoc, i1, i2, modify_append_ge _ _ A (by omega),
     modify_append_ge _ _ A (by omega), h2, hb, hb, Nat.add_sub_cancel_left, Nat.add_sub_cancel_left]
 

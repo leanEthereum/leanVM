@@ -71,10 +71,6 @@ theorem setl_at {σ : Val} {b : ℕ} {l : List E} {c : ℕ} (hc : c < l.length) 
   rw [Nat.add_sub_cancel_left] at h
   exact h
 
-/-- A value below those `setl` sets. -/
-theorem setl_below {σ : Val} {b : ℕ} {l : List E} {i : ℕ} (h : i < b) :
-    setl σ b l (.n i) = σ (.n i) := set_n_lt h
-
 /-! ## One iteration -/
 
 /-- **The data of one path's iteration**: the slot of the query it opens, its tie's number, the
@@ -146,7 +142,7 @@ theorem pqIterVal_at {c : ℕ} (hc : c < 25) :
 theorem pqIterVal_arg {i : ℕ} (hi : i < 9) :
     pqIterVal rd w n links queries eqw tabs cap flags j d (.n i) =
       (pqLoopArgs n links queries eqw tabs cap flags j).getD i 0 :=
-  setl_below (by rw [pqT_eq]; exact hi)
+  set_n_lt (by rw [pqT_eq]; exact hi)
 
 theorem pqIterVal_xi : pqIterVal rd w n links queries eqw tabs cap flags j d pqXi = gen ^ j :=
   pqIterVal_arg (i := 0) (by decide)
@@ -536,7 +532,7 @@ theorem pqMainVal_at {c : ℕ} (hc : c < 13) :
 theorem pqMainVal_arg {i : ℕ} (hi : i < 6) :
     pqMainVal n cap flags eqw queries tabs links (.n i) =
       ([cap, flags, eqw, queries, tabs, gen ^ n] : List E).getD i 0 :=
-  setl_below (by rw [pqmT_eq]; exact hi)
+  set_n_lt (by rw [pqmT_eq]; exact hi)
 
 theorem pqMainVal_cap : pqMainVal n cap flags eqw queries tabs links pqmCap = cap :=
   pqMainVal_arg (i := 0) (by decide)

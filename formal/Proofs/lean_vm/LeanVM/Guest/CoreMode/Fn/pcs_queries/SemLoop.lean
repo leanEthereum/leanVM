@@ -304,7 +304,7 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
       rw [hnext] at hy
       exact hy
     rcases hy' with h | h | h
-    · rcases chainCells_succ h with h | h
+    · rcases recChain_succ h with h | h
       · exact .inr (.inl (hown (.inl h)))
       · obtain ⟨f, hf, he⟩ := dispatch_mem_walk hA' hdisp
         refine .inr (.inl (.inr ⟨f, _, _, pcsPathSem w, hpre _ he, hsp f hf, ?_⟩))
@@ -312,7 +312,7 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
         rw [hrec]
         exact h
     · exact .inr (.inl (hown (.inr (.inl h))))
-    · rcases chainPtr_succ h with h | h
+    · rcases recChain_succ h with h | h
       · exact .inr (.inl (hown (.inr (.inr h))))
       · rw [← hrec] at h
         have hle :=

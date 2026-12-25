@@ -48,6 +48,9 @@ const ROUNDING_BITS: f64 = 1e-9;
 /// The most grinding bits before a fold round's `alpha`.
 const MAX_FOLD_GRINDING_BITS: u32 = 16;
 
+// The prover's tries (`fiat_shamir_prover::GRIND_TRIES`) are sized for the queries' grind: no fold grinds more.
+const _: () = assert!(MAX_FOLD_GRINDING_BITS <= QUERY_GRINDING_BITS);
+
 /// The denominator of the bracket of `sqrt(rho)`, the Lean model's `sqrtDen`.
 const SQRT_DEN: u128 = 1 << 40;
 

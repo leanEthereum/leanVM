@@ -194,21 +194,6 @@ noncomputable def snKids (hashes : List Bytes) (hlE c : ℕ) : List Kid :=
         cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [0])) false 1,
         cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [1])) false 0]⟩]
 
-/-- The shape of a statement's hash, on its message's cells. -/
-theorem statement_shape' {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
-    (h16 : hashes.length ≤ pcsMaxClaims) (hb40 : ∀ x ∈ hashes, x.length = 40) :
-    KeccakShapeOk (tag32 statementTag ++ hashes.flatten).length (statementWhole hashes.length / 2)
-        (statementSel hashes.length) ∧
-      (statementCells hashes).length =
-        hashLast (statementWhole hashes.length / 2) (statementSel hashes.length) + 1 ∧
-      (tag32 statementTag ++ hashes.flatten).length = 32 + 40 * hashes.length := by
-  obtain ⟨hK, hKl, -⟩ := statementShape_ok h1 h16
-  have hD : (tag32 statementTag ++ hashes.flatten).length = 32 + 40 * hashes.length := by
-    rw [List.length_append, show (tag32 statementTag).length = 32 by decide +kernel,
-      ← hashLanes_bytes hb40, length_flatMap_wordBytes, length_hashLanes]
-    ring
-  exact ⟨by rw [hD]; exact hK, by rw [length_statementCells, hKl]; rfl, hD⟩
-
 /-- **`pcs_statement` is complete, placed**, by a tree that pops nothing and is exact: for `k`
 hashes of `40` bytes, `1 ≤ k ≤ PCS_MAX_CLAIMS`, their lanes at `g^hlE` and the statement's three
 cells at `g^slotE` among the caller's words. -/
@@ -226,7 +211,7 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
   have hk16 : k ≤ 16 := h16
   obtain ⟨hflat, hnd, haddrs, halloc, hcalls, hloads⟩ := snSel_parts (r := k - 1)
     (show k - 1 < pcsMaxClaims by simp only [pcsMaxClaims]; omega)
-  obtain ⟨hok, hlc, hD⟩ := statement_shape' h1 h16 hb40
+  obtain ⟨hok, hlc, hD⟩ := statement_shape h1 h16 hb40
   have hhalf : statementHalf k = 5 * k / 2 := rfl
   have hlenC : (statementCells hashes).length = 5 * k / 2 + 3 := length_statementCells hashes
   have hlanes : (hashLanes hashes).length = 5 * k := length_hashLanes hashes

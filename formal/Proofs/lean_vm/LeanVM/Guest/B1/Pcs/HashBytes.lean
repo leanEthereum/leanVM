@@ -19,9 +19,8 @@ import Mathlib.Tactic.Ring
 caller's `pad` at the message's last cell and `0x80` at the last block's last byte. This module
 reads the state they leave (`tailState`, `B1/Pcs/TailRef.lean`) as a sponge's.
 
-* `padCellsWith sfx cells len`: `padCells` (`Value/KeccakSponge.lean`) with any byte `sfx` after
-  the message, `0x1F` for SHAKE256; `padCellsWith_bytes`, `padCellsWith_getD`: its bytes are the
-  padded message (`padBytesWith`), and its cells the message's plus the padding's words.
+* `padCellsWith_getD`: the cells of `padCellsWith sfx cells len` (`Value/KeccakSponge.lean`, any
+  byte `sfx` after the message, `0x1F` for SHAKE256) are the message's plus the padding's words.
 * `absorbBlock_congr`: a block's permutation reads its cells where its layout holds lanes.
 * **`tailState_eq_absorbChunks`**: over cells that hold a message `M`, a tail with the pad
   `byteCell M.length sfx` leaves `absorbChunks` of the padded message.
@@ -39,83 +38,6 @@ open LeanVM.Protocol.Compile (Bytes)
 @[expose] public section
 
 /-! ## The padded cells, with any suffix -/
-
-/-- **The cells a sponge absorbs for a message of `len` bytes followed by the byte `sfx`**: the
-cells zero-extended to the last block's, `sfx` XORed into byte `len` and `0x80` into the last
-block's last byte. `padCells` is at `sfx = 1`. -/
-def padCellsWith (sfx : ℕ) (cells : List E) (len : ℕ) : List E :=
-  xorByte (xorByte (cells ++ List.replicate (padRead len - cells.length) 0) len sfx)
-    (rate * (len / rate + 1) - 1) 0x80
-
-/-- **A byte below `32`, or `0x80`, in a cell is where `byteCell` puts it**: the counter bytes, the
-paddings' `0x01`, `0x1F` and `0x80`, and an out-of-domain coordinate's index. -/
-theorem cellByte_byteCell {v : ℕ} (hv : v < 32 ∨ v = 0x80) {p b : ℕ} (hp : p < 16) (hb : b < 16) :
-    cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by
-  have h : ∀ v ∈ 0x80 :: List.range 32, ∀ p, p < 16 → ∀ b, b < 16 →
-      cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by decide +kernel
-  refine h v ?_ p hp b hb
-  rcases hv with hv | rfl
-  · exact List.mem_cons_of_mem _ (List.mem_range.mpr hv)
-  · exact List.mem_cons_self
-
-/-- `xorByte` of such a byte: byte `j` gains `v` exactly at `j = pos`. -/
-theorem getD_xorByte_byte (cs : List E) {pos v : ℕ} (hv : v < 32 ∨ v = 0x80)
-    (hpos : pos / 16 < cs.length) (j : ℕ) :
-    (cellsBytes (xorByte cs pos v)).getD j 0 =
-      (cellsBytes cs).getD j 0 ^^^ if j = pos then v.toUInt8 else 0 := by
-  rw [getD_xorByte cs v hpos, ← byteCell_mod,
-    cellByte_byteCell hv (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))]
-  congr 1
-  by_cases h : j = pos
-  · simp [h]
-  · have : ¬ (j / 16 = pos / 16 ∧ j % 16 = pos % 16) := fun ⟨h1, h2⟩ ↦ h (by omega)
-    by_cases h1 : j / 16 = pos / 16
-    · simp [h, h1, show ¬ j % 16 = pos % 16 from fun h2 ↦ this ⟨h1, h2⟩]
-    · simp [h, h1]
-
-/-- **The padded cells hold the padded message**: for `len ≤ 16 n` bytes of `n` cells whose bytes
-past `len` are zero, the first `136 (len / 136 + 1)` bytes of `padCellsWith sfx cells len` are
-`padBytesWith sfx` of the message. -/
-theorem padCellsWith_bytes {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (cells : List E) (len : ℕ)
-    (hlen : len ≤ 16 * cells.length) (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0) :
-    (cellsBytes (padCellsWith sfx cells len)).take (rate * (len / rate + 1)) =
-      padBytesWith sfx.toUInt8 ((cellsBytes cells).take len) := by
-  set ext := cells ++ List.replicate (padRead len - cells.length) 0 with hext
-  have hextl : ext.length = max cells.length (padRead len) := by
-    simp [hext]; omega
-  have hread : rate * (len / rate + 1) ≤ 16 * padRead len := by
-    simp only [padRead, rate]; omega
-  have hlast : (rate * (len / rate + 1) - 1) / 16 < padRead len := by
-    simp only [padRead, rate]; omega
-  have hdata : ((cellsBytes cells).take len).length = len := by simp; omega
-  have hextb : ∀ j, (cellsBytes ext).getD j 0 = ((cellsBytes cells).take len).getD j 0 := by
-    intro j
-    have h1 : (cellsBytes ext).getD j 0 = (cellsBytes cells).getD j 0 := by
-      rw [hext, cellsBytes_append, cellsBytes_replicate_zero]
-      by_cases hj' : j < 16 * cells.length
-      · exact getD_append_left' (by simpa using hj')
-      · rw [getD_append_right' (by simp; omega), getD_of_length_le (l := cellsBytes cells)
-          (by simp; omega), List.getD_eq_getElem?_getD, List.getElem?_replicate]
-        split <;> rfl
-    rw [h1, List.getD_eq_getElem?_getD (l := List.take _ _), List.getElem?_take]
-    by_cases hj : j < len
-    · rw [ite_eq_left hj, List.getD_eq_getElem?_getD]
-    · rw [ite_eq_right hj, Option.getD_none, hz j (by omega)]
-  apply ext_getD
-  · rw [length_padBytesWith, hdata, List.length_take, length_cellsBytes, padCellsWith,
-      length_xorByte, length_xorByte, hextl]
-    simp only [rate] at *
-    omega
-  · intro j hj
-    rw [List.length_take] at hj
-    have hj : j < rate * (len / rate + 1) := lt_of_lt_of_le hj (min_le_left _ _)
-    rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hj,
-      ← List.getD_eq_getElem?_getD, getD_padBytesWith _ _ (by rw [hdata]; exact hj), hdata,
-      padCellsWith,
-      getD_xorByte_byte _ (Or.inr rfl) (by rw [length_xorByte, hextl]; omega),
-      getD_xorByte_byte _ (Or.inl (by rcases hs with rfl | rfl <;> decide))
-        (by rw [hextl]; simp only [padRead, rate] at *; omega), hextb]
-    rfl
 
 /-- Cell `i` of the padded cells: the cell, plus the padding bytes it holds. -/
 theorem padCellsWith_getD (sfx : ℕ) (cells : List E) (len : ℕ) {i : ℕ} (hi : i < padRead len) :
@@ -208,10 +130,6 @@ theorem tailState_congr {S : KeccakState} {cs cs' : List E} {j : ℕ} {odd : Boo
     (congrArg (fun Q => absorbBlock Q
       (blockBytes odd (lastCells (cs'.drop (tailOff odd)) j odd pad'))) hpre)
 
-/-- Entry `c` of a list past its first `k`. -/
-theorem getD_drop' (l : List E) (k c : ℕ) : (l.drop k).getD c 0 = l.getD (k + c) 0 := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD]
-
 /-- **Over cells that hold a message `M`, a tail with the pad `byteCell M.length sfx` leaves the
 sponge's state**: `absorbChunks` of the message padded after the byte `sfx`. -/
 theorem tailState_eq_absorbChunks {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (S : KeccakState)
@@ -233,7 +151,7 @@ theorem tailState_eq_absorbChunks {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (S :
   -- The last block's nine cells are the padded cells'.
   have hlast : ∀ c < 9, (lastCells (cs.drop (tailOff odd)) j odd (byteCell M.length sfx)).getD c 0 =
       ((padCellsWith sfx cs M.length).drop (tailOff odd)).getD c 0 := fun c hc => by
-    rw [getD_lastCells _ _ _ _ hc, getD_drop', getD_drop', padCellsWith_getD _ _ _ (by omega), h16,
+    rw [getD_lastCells _ _ _ _ hc, List.getD_drop, List.getD_drop, padCellsWith_getD _ _ _ (by omega), h16,
       hB, byteCell_end]
     have e1 : (tailOff odd + c = tailOff odd + j) ↔ c = j := by omega
     have e2 :
@@ -305,7 +223,7 @@ theorem tailState_counter (S : KeccakState) {cs : List E} {j : ℕ} {odd : Bool}
               limb0_byteCell _ (by simp only [tailOff, ↓reduceIte] at hD h8; omega), add_zero]
           · rw [ite_neg' h8, limb_zero, add_zero])
       simpa only [preState] using h
-  · rw [getD_lastCells _ _ _ _ hi, getD_lastCells _ _ _ _ hi, getD_drop', getD_drop', hget]
+  · rw [getD_lastCells _ _ _ _ hi, getD_lastCells _ _ _ _ hi, List.getD_drop, List.getD_drop, hget]
     have e1 : (tailOff odd + i = tailOff odd + j) ↔ i = j := by omega
     simp only [e1]
     by_cases hij : i = j

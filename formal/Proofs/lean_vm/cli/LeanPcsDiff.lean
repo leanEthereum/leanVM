@@ -10,10 +10,10 @@ fast_copy_modules Spec.Schemes.LeanPcsVerifier
 `lake exe lean-pcs-diff <dir>` reads the openings the Rust makes (`scripts/export-lean-pcs-rust.sh`,
 which documents the files) and checks, for `2^n` words at each `n` of `sizes.txt`, that the claim is
 of `n` variables, and that on every case of `cases.txt`, the Rust's opening and changes to its claim
-and to its proof, `LeanPcs.verify` gives the Rust's verdict. The changes are another version, a
-number of variables outside the sizes, a claim or a proof of another length, a byte that the
-verifier reads from neither end, a root whose sixth word is not zero, and one byte changed at
-positions spread over the scalars and over the whole proof.
+and to its proof, at least one rejected, `LeanPcs.verify` gives the Rust's verdict. The changes are
+another version, a number of variables outside the sizes, a claim or a proof of another length, a
+byte that the verifier reads from neither end, a root whose sixth word is not zero, and one byte
+changed at positions spread over the scalars and over the whole proof.
 
 Then the statement (`statementWith`) of the claims of the first two sizes, or of the only one, is
 the Rust's (`statement.bin`).
@@ -79,8 +79,8 @@ def openings (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO (Nat × Nat) 
   let name := s!"n = {n}:"
   report failures s!"{name} the claim is of n variables" (claim[1]? == some n.toUInt8)
   let lines := ((← IO.FS.readFile (dir ++ "/cases.txt")).splitOn "\n").filter (· != "")
-  report failures s!"{name} cases.txt starts with the opening, accepted"
-    ((lines.head?.map (·.splitOn "\t")) == some ["1", "the opening"])
+  report failures s!"{name} cases.txt starts with the opening, accepted, and has a rejected case"
+    ((lines.head?.map (·.splitOn "\t")) == some ["1", "the opening"] && lines.any (·.startsWith "0\t"))
   -- consecutive cases of one name are one line of the report
   let mut differ := 0
   let mut group : Option (String × Nat × List String) := none

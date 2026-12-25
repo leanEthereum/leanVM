@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.RecRef
+public import LeanVM.ToMathlib.List
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 
@@ -148,12 +149,6 @@ theorem RecState.load_eq {rd : Reader} {p : E} {S : KeccakState} (h : RecState r
     (hi : i < 13) {w : E} (hw : LoadHolds rd p i w) : w = cellN S false i :=
   loadHolds_unique hw (h.load hi)
 
-/-- Entry `i` of a list given by a function of its index. -/
-theorem getD_range_map (F : ℕ → E) {n i : ℕ} (hi : i < n) :
-    ((List.range n).map F).getD i 0 = F i := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
-  rfl
-
 /-! ## One `KECCAK`, its rate and capacity words given -/
 
 /-- A `KECCAK`'s seventeen read words: nine rate words `f`, four capacity words `g`, zero slots. -/
@@ -167,13 +162,13 @@ theorem getD_blockWords_rate (f g : ℕ → E) {c : ℕ} (hc : c < 9) :
     (blockWords f g).getD c 0 = f c := by
   rw [blockWords, List.append_assoc, List.getD_eq_getElem?_getD,
     List.getElem?_append_left (by simpa using hc), ← List.getD_eq_getElem?_getD,
-        getD_range_map f hc]
+        List.getD_map_range f hc]
 
 theorem getD_blockWords_cap (f g : ℕ → E) {c : ℕ} (h9 : 9 ≤ c) (hc : c < 13) :
     (blockWords f g).getD c 0 = g (c - 9) := by
   rw [blockWords, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hc),
     List.getElem?_append_right (by simpa using h9), List.length_map, List.length_range,
-    ← List.getD_eq_getElem?_getD, getD_range_map g (by omega)]
+    ← List.getD_eq_getElem?_getD, List.getD_map_range g (by omega)]
 
 theorem getD_blockWords_slot (f g : ℕ → E) {c : ℕ} (hc : 13 ≤ c) :
     (blockWords f g).getD c 0 = 0 := by
@@ -225,9 +220,9 @@ theorem keccakWrites_range {flags : KeccakFlags} (hp : flags.place = none)
   constructor
   · intro h c hc
     have := h ⟨c, hc⟩ hc
-    rwa [getD_range_map F hc, ← cellN_fin] at this
+    rwa [List.getD_map_range F hc, ← cellN_fin] at this
   · intro h c hc
-    rw [getD_range_map F c.isLt, h c c.isLt, cellN_fin]
+    rw [List.getD_map_range F c.isLt, h c c.isLt, cellN_fin]
 
 end
 end LeanVM.Guest.B1.Digest

@@ -26,8 +26,8 @@ the other members' rows find in it.
 
 A cited name that is not found fails, naming the proofs that cite it, after every file is written with the names that
 are. `--name F NAME NUMBER` gives a cited name, new or lost, to value `NUMBER` of `F` (`guest-core --show`), or of every
-member of a family `f__L` or `f__L_loop0`, then does the rest. `--check` writes nothing and fails when a file differs.
-Run from `lean_vm`.
+member of a family `f__L` or `f__L_loop0`, then does the rest. `--check` writes nothing and fails when a file differs
+or one side alone finds a name. Run from `lean_vm`.
 """
 import collections, concurrent.futures, hashlib, os, re, subprocess, sys, tempfile
 
@@ -269,9 +269,11 @@ def main():
     sure = {f: {n for n, (v, both) in rs.items() if v is not None and (both or accept)} for f, rs in found.items()}
     new = {f: {n: fs[f].anchor(values[f][n]) if n in sure[f] else r for n, r in rs.items() if n in used.get(f, ())}
            for f, rs in old.items()}
+    alone = False
     for f, rs in sorted(new.items()):
         ns = [f"{n} ({values[f][n]})" for n in sorted(rs) if n in values[f] and n not in sure[f]]
         if ns: print(f"val-names: {f}: one side alone finds, check them, then --accept: {', '.join(ns)}")
+        alone = alone or bool(ns)
     files[TSV] = rows_text(new)
     # every cited function's file is written from the IR, its names that resolve; a stale citation is reported after,
     # failing the run (or, under `--keep-going`, listed), so the modules citing only current names still build
@@ -285,7 +287,7 @@ def main():
     for b in bad:
         genfiles.keep_going("val-names: " + b)
     genfiles.fail_if_stale(stale, check)
-    return 0
+    return int(check and alone)
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -50,8 +50,7 @@ namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Guest.B1 (qFold qWins)
-open LeanVM.Guest.B1.Pcs (pcsBlk pcsSib pcsRec RecCells ChainCells recWins recLeaf pathRecPtr)
-open LeanVM.Core.Value (gen_pow_inj gen_pow_ne_zero)
+open LeanVM.Guest.B1.Pcs (pcsBlk pcsSib pcsRec RecCells RecChain ChainCells recWins recLeaf)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -69,32 +68,7 @@ def RecPtr (w : ℕ) (rd : Reader) (rec : E) (y : K) : Prop :=
 
 /-- **The cells behind the pointers of the records before the path of counter `xi`**: `xi = g^n`,
 the records of the paths `k < n` in `links` (`RecPtr`). -/
-def ChainPtr (w : ℕ) (rd : Reader) (links xi : E) (y : K) : Prop :=
-  ∃ n k, n < 2 ^ 64 - 1 ∧ xi = gen ^ n ∧ k < n ∧ RecPtr w rd (pathRecPtr links k) y
-
-/-- No record before the first path. -/
-theorem chainPtr_one {w : ℕ} {rd : Reader} {links : E} {y : K} : ¬ ChainPtr w rd links 1 y := by
-  rintro ⟨n, k, hn, hx, hk, -⟩
-  have h0 : n = 0 := gen_pow_inj (a := n) (b := 0) hn (by decide) (by rw [pow_zero]; exact hx.symm)
-  omega
-
-/-- **The records before the path after `xi`'s**: those before `xi`'s, and its own, at
-`rec = links·(xi·g)^PCS_REC`. -/
-theorem chainPtr_succ {w : ℕ} {rd : Reader} {links xi : E} {y : K}
-    (h : ChainPtr w rd links (xi * gen) y) :
-    ChainPtr w rd links xi y ∨ RecPtr w rd (links * (xi * gen) ^ pcsRec) y := by
-  obtain ⟨n, k, hn, hx, hk, hy⟩ := h
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  have hg : gen ≠ 0 := by simpa using gen_pow_ne_zero 1
-  have hxi : xi = gen ^ m := by
-    rw [pow_succ] at hx
-    exact mul_right_cancel₀ hg hx
-  rcases Nat.lt_or_ge k m with hkm | hkm
-  · exact .inl ⟨m, k, by omega, hxi, hkm, hy⟩
-  · obtain rfl : k = m := by omega
-    have e : links * (xi * gen) ^ pcsRec = pathRecPtr links k := by
-      rw [hx, ← pow_mul, pathRecPtr, Nat.mul_comm]
-    exact .inr (by rw [e]; exact hy)
+abbrev ChainPtr (w : ℕ) (rd : Reader) : E → E → K → Prop := RecChain (RecPtr w rd)
 
 /-- **`shake_window`'s and `shake_part`'s contract**, of `levels` levels, over `node` and the
 returned run pointer: at return each level's hinted sibling, three cells from `PCS_BLK·r + PCS_SIB`

@@ -66,8 +66,7 @@ theorem offRun_set {ws : List E} {b off n j : ℕ} (hn : n < capE) (hj : j < n) 
   · simp only [offRun, idxC, CCell.valW, prodW, one_mul]
     exact rep_of hn
   · simp only [offRun, CCell.valW, prodW, pow_one, mul_one, one_mul]
-    rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
-        addressOfIndex, ← pow_add]
+    rw [B1.limb0_mul_addr_addr]
 
 /-- **`level_positions`' pointer runs hold every windows pointer**: that of the query `j < pw·s`,
 where `squeezes_g` (slot `4`) is `g^s`, is a cell of one of `windowsPtrRuns pw nw`, with the offsets

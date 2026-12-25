@@ -327,16 +327,16 @@ theorem claim_pairs : ∀ j < n / 2 + 1,
       ((claimElements claim).take (2 * (n / 2 + 1))).getD k 0 =
         (claimElements claim)[k] := fun k h1 hk ↦ by
     rw [List.getD_eq_getElem _ _ (by rw [List.length_take]; omega), List.getElem_take]
-  have e0 := getD_map_range (fun i ↦ cellAt (claimDigitsOf n claim) (2 + i))
-    (n := 3 * (n / 2 + 1)) (t := 3 * j) (by omega)
-  have e1 := getD_map_range (fun i ↦ cellAt (claimDigitsOf n claim) (2 + i))
-    (n := 3 * (n / 2 + 1)) (t := 3 * j + 1) (by omega)
-  have e2 := getD_map_range (fun i ↦ cellAt (claimDigitsOf n claim) (2 + i))
-    (n := 3 * (n / 2 + 1)) (t := 3 * j + 2) (by omega)
-  have c0 := getD_map_range (carryCell (claimDigitsOf n claim)) (n := n / 2 + 1 + 1)
-    (t := j) (by omega)
-  have c1 := getD_map_range (carryCell (claimDigitsOf n claim)) (n := n / 2 + 1 + 1)
-    (t := j + 1) (by omega)
+  have e0 := List.getD_map_range (fun i ↦ cellAt (claimDigitsOf n claim) (2 + i))
+    (n := 3 * (n / 2 + 1)) (i := 3 * j) (d := 0) (by omega)
+  have e1 := List.getD_map_range (fun i ↦ cellAt (claimDigitsOf n claim) (2 + i))
+    (n := 3 * (n / 2 + 1)) (i := 3 * j + 1) (d := 0) (by omega)
+  have e2 := List.getD_map_range (fun i ↦ cellAt (claimDigitsOf n claim) (2 + i))
+    (n := 3 * (n / 2 + 1)) (i := 3 * j + 2) (d := 0) (by omega)
+  have c0 := List.getD_map_range (carryCell (claimDigitsOf n claim)) (n := n / 2 + 1 + 1)
+    (i := j) (d := 0) (by omega)
+  have c1 := List.getD_map_range (carryCell (claimDigitsOf n claim)) (n := n / 2 + 1 + 1)
+    (i := j + 1) (d := 0) (by omega)
   rw [hw, hc, e0, e1, e2, c0, c1, hx (2 * j) (by omega) (by omega),
     hx (2 * j + 1) (by omega) (by omega), claimDigitsOf_eq claim hrs,
     show 2 + (3 * j + 1) = 3 + 3 * j by omega, show 2 + (3 * j + 2) = 4 + 3 * j by omega]

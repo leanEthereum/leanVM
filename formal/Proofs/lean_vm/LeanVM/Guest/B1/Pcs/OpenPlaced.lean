@@ -53,7 +53,7 @@ theorem openSizes_sum : openSizes.sum = openHeap := by decide
 /-- Where `pcs_open`'s words lie, the function entered at `fp`. -/
 def adrAt (cert : FnId → V → ℕ) (sqE crecE pointE oodpE fp : ℕ) : OpenAdr :=
   ⟨sqE, crecE, pointE, oodpE, fp + Deployed.fs fn_idx% «pcs_open»,
-    fp + cert fn_idx% «pcs_open» (.n 38)⟩
+    fp + cert fn_idx% «pcs_open» (.n (val% «pcs_open» "se"))⟩
 
 namespace OpenDat
 
@@ -97,20 +97,23 @@ theorem placed (hDR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n 
     rw [openShp, Shp.eval, hvk, Option.map_some, Bool.cond_true]
   refine ⟨_, hev, ?_⟩
   -- the frame run fits the frame
-  have hfit : cert fn_idx% «pcs_open» (.n 38) + 13 ≤ Deployed.fs fn_idx% «pcs_open» :=
-    hDR.fit _ fn hfind (.n 54) (.n 38) (vRun 39 12) (mem_blockAtoms (by
+  have hfit : cert fn_idx% «pcs_open» (.n (val% «pcs_open» "se")) + 13 ≤ Deployed.fs
+    fn_idx% «pcs_open» :=
+    hDR.fit _ fn hfind (.n (val% «pcs_open» "se.ptr")) (.n (val% «pcs_open» "se")) (vRun
+      (val% «pcs_open» "se" + 1) 12) (mem_blockAtoms (by
       rw [hbody]
       exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_append_right _
           (List.mem_append_right _ List.mem_cons_self)))))))
   have hfw : ∀ (fp : ℕ) (_ : List ℕ), Within (([] : Layout) ++
-      [(fp + cert fn_idx% «pcs_open» (.n 38), cellsList D.H0.S)]) fp
+      [(fp + cert fn_idx% «pcs_open» (.n (val% «pcs_open» "se")), cellsList D.H0.S)]) fp
       (Deployed.fs fn_idx% «pcs_open») := by
     intro fp _ q hq
     rw [List.nil_append, List.mem_singleton] at hq
     subst hq
     exact ⟨Nat.le_add_right _ _, by
-      show fp + cert fn_idx% «pcs_open» (.n 38) + 13 ≤ fp + Deployed.fs fn_idx% «pcs_open»
+      show fp + cert fn_idx% «pcs_open» (.n (val% «pcs_open» "se")) + 13 ≤ fp + Deployed.fs
+        fn_idx% «pcs_open»
       omega⟩
   -- the callees' words are the shape's kids'
   have hkB : ∀ fp, kidsOBound Deployed.fs (D.kidsO (adrAt cert sqE crecE pointE oodpE fp) n cert)
@@ -155,7 +158,8 @@ theorem placed (hDR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n 
   have hC := completeAt_flatDemO (fs := Deployed.fs) (cert := cert) hfind open_notLoop 16
     (fun _ ↦ Lin) (pcsOpenArgs n crecE pointE oodpE sqE) (pre := openPre) (vs := [])
     (hbody.trans openBody_pre) openPre_flat openPre_noLoadIte openSizes
-    (fun _ _ ↦ []) (fun fp _ ↦ [(fp + cert fn_idx% «pcs_open» (.n 38), cellsList D.H0.S)])
+    (fun _ _ ↦ []) (fun fp _ ↦ [(fp + cert fn_idx% «pcs_open» (.n (val% «pcs_open» "se")), cellsList
+      D.H0.S)])
     hfw (fun _ _ ↦ List.pairwise_singleton _ _)
     (fun fp ↦ D.kidsO (adrAt cert sqE crecE pointE oodpE fp) n cert)
     [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9] vk (OpenKidT n D.ops)

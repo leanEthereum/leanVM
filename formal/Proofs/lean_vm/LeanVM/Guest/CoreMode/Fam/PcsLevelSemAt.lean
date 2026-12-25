@@ -72,8 +72,7 @@ theorem countRun_set {ws : List E} {b off c m j : ℕ} (hc : slotW ws c = gen ^ 
     rw [hv]
     exact rep_of (lt_trans hm (by decide))
   · simp only [countRun, CCell.valW, prodW, pow_one, mul_one, one_mul]
-    rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
-        addressOfIndex, ← pow_add]
+    rw [B1.limb0_mul_addr_addr]
 
 variable {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
     {es : List Ev} {g : FnId}
@@ -87,7 +86,7 @@ theorem foldRoundsPost_written (hq : countRun 3 0 5 ∈ (sigOf g).postR)
   obtain ⟨r, hr, h5, j, hj, rfl⟩ := hy
   have h := countRun_set (ws := (args ++ rets).map σ) (b := 3) (off := 0) h5 hr hj
   rw [Nat.zero_add] at h
-  exact writtenS_run he hq h
+  exact .of_callR he hq h
 
 /-- **The folds a tree leaves** are written after its call, where its heap signature has the run of
 the fold cells of `queries` up to `n_g`'s exponent. -/
@@ -96,7 +95,7 @@ theorem treeFolds_written (hq : countRun 0 qFold 3 ∈ (sigOf g).postR)
     (hy : ∃ m < 2 ^ 32, ((args ++ rets).map σ).getD 3 0 = gen ^ m ∧
       Folds (((args ++ rets).map σ).getD 0 0) m y) : WrittenS sigOf H rd σ ws0 es y := by
   obtain ⟨m, hm, h3, j, hj, rfl⟩ := hy
-  exact writtenS_run he hq
+  exact .of_callR he hq
       (countRun_set (ws := (args ++ rets).map σ) (b := 0) (off := qFold) h3 hm hj)
 
 /-! ## A level before the final one -/

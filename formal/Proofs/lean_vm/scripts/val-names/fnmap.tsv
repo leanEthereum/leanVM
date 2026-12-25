@@ -341,9 +341,9 @@ LeanVM/Guest/B1/Place/SqAt.lean@sqLoopPre_loadsEq level_positions__L_loop0
 LeanVM/Guest/B1/Place/SqAt.lean@sqLoopPre_loads level_positions__L_loop0
 LeanVM/Guest/B1/Place/SqAt.lean@SqIterC level_positions__L_loop0
 LeanVM/Guest/B1/Place/SqAtE.lean@sqLoop_iterE level_positions__L_loop0
-LeanVM/Guest/B1/Main/HintsX.lean@dupPre main_loop0,main_loop1
-LeanVM/Guest/B1/Main/HintsX.lean@dupStep main_loop0,main_loop1
-LeanVM/Guest/B1/Main/HintsX.lean@dupLoopStep main_loop0,main_loop1
+LeanVM/Guest/B1/Main/HintsX.lean@dupPre main_loop0,main_loop1,main_loop2
+LeanVM/Guest/B1/Main/HintsX.lean@dupStep main_loop0,main_loop1,main_loop2
+LeanVM/Guest/B1/Main/HintsX.lean@dupLoopStep main_loop0,main_loop1,main_loop2
 LeanVM/Guest/B1/Da/Offsets.lean@offLoopA da_column_offsets_loop0,da_column_offsets_loop1,da_column_offsets_loop2,da_column_offsets_loop3,da_column_offsets_loop4,da_column_offsets_loop5,da_column_offsets_loop6
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glLRest gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glChk gkr_layer__L
@@ -388,5 +388,5 @@ LeanVM/Guest/B1/Da/LoopsComplete.lean@dv_loops_shape da_verify_blob_loop0
 LeanVM/Guest/B1/Place/ArmLay.lean@sqEb decode_query_windows__L
 LeanVM/Guest/B1/Place/ArmLay.lean@sqGroupRuns_mem decode_query_windows__L
 LeanVM/Guest/B1/Da/LevelsTab.lean@dlOk da_levels__L
-LeanVM/Guest/B1/Main/MainPopsSR.lean@mfA main_loop0,main_loop1
-LeanVM/Guest/B1/Main/MainPopsSR.lean@mf_pops main_loop0,main_loop1
+LeanVM/Guest/B1/Main/MainPopsSR.lean@mfA main_loop0,main_loop1,main_loop2
+LeanVM/Guest/B1/Main/MainPopsSR.lean@mf_pops main_loop0,main_loop1,main_loop2

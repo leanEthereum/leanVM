@@ -30,7 +30,7 @@ import LeanVM.Guest.B1.Main.KidStatements
 /-!
 # The children's statements' loop, its callees' predicates of the memory
 
-`kidSt_stepAtTBR`, `kidSt_completeAtTBR`: child `c` and the rest of the loop, and the loop from every counter, within `loopChainB`, the callees `CompleteAtDTBR`. `ChildListGoalsTBR`: each child's three claim lists' digests so; `mainGoalKidStTBR`: the loop from the counter `0` with them. `VerifySubGoalsTBR`: each child's `verify_sub` call so, for the children's proofs' loop (`MainGoalsL6`).
+`kidSt_stepAtTBR`, `kidSt_completeAtTBR`: child `c` and the rest of the loop, and the loop from every counter, within `loopChainB`, the callees `CompleteAtDTBR`. `ChildListGoalsTBR`: each child's three claim lists' digests so; `mainGoalKidStTBR`: the loop from the counter `0` with them. `VerifySubGoalsTBR`: each child's `verify_sub` call so, for the children's proofs' loop (`MainGoalsKidPf`).
 -/
 
 namespace LeanVM.Guest.B1.Main

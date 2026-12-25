@@ -284,7 +284,7 @@ variable (I : OpenIn)
 theorem openVal_params :
     (osParams 5).map (openVal I) = [I.nsel, I.crec, I.point, I.oodp, I.tabs] := rfl
 
-theorem openVal_sel : openVal I (.n 0) = I.nsel := rfl
+theorem openVal_sel : openVal I (.n (val% «pcs_open» "nsel")) = I.nsel := rfl
 
 /-- The condition of the loop over the levels after the first. -/
 theorem openVal_levelsCond :
@@ -292,12 +292,12 @@ theorem openVal_levelsCond :
 
 /-- The seed's permutation's run holds its state's cells. -/
 theorem openVal_run1 (k : ℕ) (hk : k < 13) :
-    openVal I (.n (25 + k)) = cellsOfState I.S1 false ⟨k, hk⟩ := by
+    openVal I (.n (val% «pcs_open» "sp" + k)) = cellsOfState I.S1 false ⟨k, hk⟩ := by
   interval_cases k <;> rfl
 
 /-- The first squeeze's run holds its state's cells. -/
 theorem openVal_run2 (k : ℕ) (hk : k < 13) :
-    openVal I (.n (38 + k)) = cellsOfState I.S2 false ⟨k, hk⟩ := by
+    openVal I (.n (val% «pcs_open» "se" + k)) = cellsOfState I.S2 false ⟨k, hk⟩ := by
   interval_cases k <;> rfl
 
 /-- The words the seed's permutation reads. -/
@@ -305,8 +305,9 @@ theorem openVal_seedIns : openSeedIns.map (openVal I) =
     [I.seed0, I.seed1, I.seed2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := rfl
 
 /-- **The batching challenge is the first squeeze's state's.** -/
-theorem openVal_eps : openVal I (.n 53) = challengeOf I.S2 :=
-  challengeT_value (σ := openVal I) (s0 := .n 38) (s1 := .n 39) (b := 51) ⟨rfl, rfl, rfl⟩ rfl rfl
+theorem openVal_eps : openVal I (.n (val% «pcs_open» "eps")) = challengeOf I.S2 :=
+  challengeT_value (σ := openVal I) (s0 := .n (val% «pcs_open» "se")) (s1 := .n 39) (b
+    := val% «pcs_open» "eps~2") ⟨rfl, rfl, rfl⟩ rfl rfl
 
 theorem OpenIn.eps_eq : I.eps = challengeOf I.S2 := openVal_eps I
 
@@ -566,14 +567,17 @@ private theorem isInK_word' (n : ℕ) : IsInK (word n 0) := ofK_isInK (K.ofBits 
 
 /-- A dispatch on the size's selector holds, whatever its callees are. -/
 private theorem open_disp (h : OpenSide rd I) {fs : List FnId} (hl : fs.length = pcsNSizes) :
-    ∃ j, ∃ (_ : j < fs.length), openVal I (.n 0) = ofK (addressOfIndex j) ∧ True := by
+    ∃ j, ∃ (_ : j < fs.length), openVal I (.n (val% «pcs_open» "nsel")) = ofK (addressOfIndex j) ∧
+      True := by
   obtain ⟨j, hj, hx⟩ := h.sel
   exact ⟨j, by rw [hl]; exact hj, by rw [openVal_sel, hx, gen_pow_eq_ofK], trivial⟩
 
 /-- The seed's permutation. -/
 private theorem open_perm1 (h : OpenSide rd I) :
-    (Atom.keccak (openSeedIns ++ zeroSlots 21) (vRun 25 13) fsFlags).Holds rd (openVal I) := by
-  refine (holds_keccak_permA rfl (length_vRun 25 13) ⟨rfl, rfl⟩).mpr ⟨fun k ↦ ?_, fun c ↦ ?_⟩
+    (Atom.keccak (openSeedIns ++ zeroSlots 21) (vRun (val% «pcs_open» "sp") 13) fsFlags).Holds rd
+      (openVal I) := by
+  refine (holds_keccak_permA rfl (length_vRun (val% «pcs_open» "sp") 13) ⟨rfl, rfl⟩).mpr ⟨fun k ↦
+    ?_, fun c ↦ ?_⟩
   · have e : ∀ j (hj : j < 13), (openVal I (openSeedIns[j]'hj)).limb 2 = 0 := by
       intro j hj
       interval_cases j <;> first | exact h.seedTop0 | exact h.seedTop1 | exact h.seedTop2 | rfl
@@ -583,14 +587,18 @@ private theorem open_perm1 (h : OpenSide rd I) :
 
 /-- The first squeeze's permutation. -/
 private theorem open_perm2 :
-    (Atom.keccak (([.n 21, .n 21, .n 21, .n 21, .n 21, .n 22, .n 23, .n 24] ++ vRun 33 5) ++
-      zeroSlots 21) (vRun 38 13) fsFlags).Holds rd (openVal I) :=
-  permA_holds_of (S := I.S1) (pend := []) rfl (length_vRun 38 13) ⟨rfl, rfl⟩
+    (Atom.keccak (([.n (val% «pcs_open» "zero"), .n (val% «pcs_open» "zero"),
+      .n (val% «pcs_open» "zero"), .n (val% «pcs_open» "zero"), .n (val% «pcs_open» "zero"),
+      .n (val% «pcs_open» "zero@2"), .n (val% «pcs_open» "zero@3"), .n (val% «pcs_open» "zero@4")]
+      ++ vRun (val% «pcs_open» "sp" + 8) 5) ++
+      zeroSlots 21) (vRun (val% «pcs_open» "se") 13) fsFlags).Holds rd (openVal I) :=
+  permA_holds_of (S := I.S1) (pend := []) rfl (length_vRun (val% «pcs_open» "se") 13) ⟨rfl, rfl⟩
     (by rw [VerifySub.rateOf_nil]; rfl) (runOf_of_cells fun k hk ↦ openVal_run2 I k hk)
 
 /-- The frame pointer to the first squeeze's run. -/
 private theorem open_addr (h : OpenSide rd I) :
-    (Atom.frameAddr (.n 54) (vRun 38 13)).Holds rd (openVal I) :=
+    (Atom.frameAddr (.n (val% «pcs_open» "se.ptr")) (vRun (val% «pcs_open» "se") 13)).Holds rd
+      (openVal I) :=
   addrT_holds_of (p := I.fs) rfl h.fsAt (runOf_of_cells fun k hk ↦ openVal_run2 I k hk)
 
 private theorem open_levelsCondK (h : OpenSide rd I) :
@@ -601,7 +609,8 @@ private theorem open_gluedCondK (h : OpenSide rd I) :
     IsInK (openVal I (.n (val% «pcs_open» "glued_cond"))) :=
   isInK_add (isInK_word' 1) (isInK_mul h.midInK (isInK_word' 2))
 
-private theorem open_fin (h : OpenSide rd I) : openVal I (.n 142) + openVal I (.n 143) = 0 := by
+private theorem open_fin (h : OpenSide rd I) : openVal I (.n (val% «pcs_open» "lhs")) + openVal I
+  (.n (val% «pcs_open» "rhs")) = 0 := by
   show (I.glued + I.pointEq + I.oodEq) * I.finalValue + I.lastClaim = 0
   rw [h.fin]
   exact e_add_self _

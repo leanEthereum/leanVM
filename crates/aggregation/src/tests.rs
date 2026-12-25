@@ -627,25 +627,37 @@ fn forged_lean_xmss_hints_are_rejected() {
     }
 }
 
-/// A covered claim sits on a slot of its table: a raw signature's, a raw statement's or a child's claim moved off its
+/// A covered entry sits on a slot of its table: a raw signature's, a raw statement's or a child's entry moved off its
 /// slot by less than a slot, or past the table's last, is refused, on the gap walk and by offsets.
 #[test]
 fn a_claim_off_its_slot_is_rejected() {
-    let signers = get_signers(4);
+    let (signers, sphincs) = (get_signers(4), get_lean_sphincs_signers(1));
     let moves = |stream: &'static str, at: usize, by: F192| -> Forgery {
         Box::new(move |hints: &mut Hints| hints.entry_mut(stream, at)[0] *= by)
     };
-    let statements = vec![statement_of_copies(1), statement_of_copies(2)];
+    let mut statements = [1, 2, 3].map(statement_of_copies);
+    statements.sort_by_key(|openings| statement_of(openings));
     for by in 1..=SLOT_CELLS {
         for (at, by) in [(0, count(by)), (1, count(by)), (1, count(by).inv())] {
             assert_forgery_rejected(moves("raw_index", at, by), &[], signers[..2].to_vec(), vec![], &[]);
             FORGE.with(|forge| *forge.borrow_mut() = Some(moves("pcs_raw_index", at, by)));
-            let result = aggregate_lists(&[], vec![], vec![], statements.clone(), OutputClaims::All);
+            let result = aggregate_lists(&[], vec![], vec![], statements[..2].to_vec(), OutputClaims::All);
             refusal(result, "a statement off its slot");
         }
     }
     let child = prove(&[], &signers[..2], &[]);
     let overlapping = prove(&[], &signers[1..3], &[]);
+    // Children of statements, over a leanSPHINCS table of one slot. The first child's slots are 0 and 1, the gap walk;
+    // the second's are the duplicate slot 3, then 2, by offsets.
+    let leaf = |raw: &[Vec<(PcsClaim, Vec<u8>)>]| {
+        aggregate_lists(&[], vec![], vec![], raw.to_vec(), OutputClaims::All).expect("a leaf")
+    };
+    let attesting = [leaf(&statements[..2]), leaf(&statements[1..])];
+    let statement_refusal = |forgery: Forgery| {
+        FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
+        let result = aggregate_lists(&attesting, vec![], sphincs.clone(), vec![], OutputClaims::All);
+        refusal(result, "a child's statement off its slot")
+    };
     for by in 1..=SLOT_CELLS {
         let gap = moves("child_claim_gap", 0, count(by));
         assert_forgery_rejected(gap, std::slice::from_ref(&child), signers[2..].to_vec(), vec![], &[]);
@@ -653,7 +665,21 @@ fn a_claim_off_its_slot_is_rejected() {
             let offset = moves("child_claim_index", 0, by);
             assert_forgery_rejected(offset, &[child.clone(), overlapping.clone()], vec![], vec![], &[]);
         }
+        for at in [0, 1] {
+            statement_refusal(moves("child_claim_gap", at, count(by)));
+            statement_refusal(moves("child_claim_index", at, count(by)));
+            statement_refusal(moves("child_claim_index", at, count(by).inv()));
+        }
     }
+    // A slot back from the leanPCS table's first: the leanSPHINCS table's.
+    let onto = statement_refusal(Box::new(|hints| {
+        hints.entry_mut("child_claim_index", 1)[0] = count(SLOT_CELLS).inv()
+    }));
+    assert_eq!(
+        refused_source(&onto),
+        ("childClaims", "assert log offHint ≤ log lastG"),
+        "{onto}"
+    );
 }
 
 /// A leanXMSS claim binds the key and the message: a signature hinted and declared as the claim of another message
@@ -2107,7 +2133,7 @@ fn aggregate_repeated_and_single_scheme_children() {
 }
 
 /// A node at the size budget passes it (the later coverage check refuses it) and one more claim does not, with the
-/// weights of `formal/`'s `nodeWeight`; a claim signed twice weighs once.
+/// weights of `formal/`'s `nodeWeight`; a claim signed twice, or a statement given twice, weighs once.
 #[test]
 fn size_budget_weighs_each_input() {
     /// `n` claims: the signer's key on `n` messages, under a signature that does not verify.
@@ -2122,24 +2148,24 @@ fn size_budget_weighs_each_input() {
     let (xmss, sphincs) = (get_signers(1).remove(0), get_lean_sphincs_signers(1).remove(0));
     let (x, s) = (|n| claims(&xmss, n), |n| claims(&sphincs, n));
     let absent = (xmss.0, [0xff; lean_xmss::MESSAGE_LEN]);
-    let refused = |children: &[Node], raw_xmss, raw_sphincs, n_blobs| {
+    let refused_with = |children: &[Node], raw_xmss, raw_sphincs, raw_pcs, n_blobs| {
         let matrix = matrix(&da_rows(n_blobs, 7));
         let request = AggregateClaims {
             lean_xmss: vec![absent],
             da_commitment: matrix.as_ref().map(lean_da::BlobMatrix::commitment),
             ..AggregateClaims::default()
         };
-        match aggregate(
-            children,
-            raw_xmss,
-            raw_sphincs,
-            matrix.as_ref(),
-            OutputClaims::Only(&request),
-        ) {
+        let (blobs, output) = (matrix.as_ref(), OutputClaims::Only(&request));
+        let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
+        TieredProver::init();
+        match super::aggregate(children, raw_xmss, raw_sphincs, raw_pcs, blobs, output, rate) {
             Err(AggregateError::InvalidInput("the node exceeds the size budget")) => true,
             Err(AggregateError::InvalidInput("a requested claim is not covered by the inputs")) => false,
             other => panic!("{:?}", other.err()),
         }
+    };
+    let refused = |children: &[Node], raw_xmss, raw_sphincs, n_blobs| {
+        refused_with(children, raw_xmss, raw_sphincs, vec![], n_blobs)
     };
     let one = prove(&[], std::slice::from_ref(&xmss), &[]);
     let two = prove(&[], std::slice::from_ref(&xmss), std::slice::from_ref(&sphincs));
@@ -2153,6 +2179,20 @@ fn size_budget_weighs_each_input() {
     assert!(!refused(&children, x(186), s(2), 0));
     children[0] = two;
     assert!(refused(&children, x(186), s(2), 0));
+    // A raw opening weighs 12500, here 15 in a statement given twice. None is verified before the refusal, so their
+    // proofs are left empty.
+    let (claim, _) = opening(16, 0);
+    let valued = |i| PcsClaim {
+        value: verifier::E::new(i, 0, 0),
+        ..claim.clone()
+    };
+    let fifteen: Vec<(PcsClaim, Vec<u8>)> = (0..15).map(|i| (valued(i), Vec::new())).collect();
+    let pcs = |n| refused_with(&[], x(n), vec![], vec![fifteen.clone(), fifteen.clone()], 0);
+    assert!(!pcs(781) && pcs(782));
+    // A statement a child attests weighs as its claims do.
+    let attesting = aggregate_lists(&[], vec![], vec![], vec![statement_of_copies(1)], OutputClaims::All).expect("a leaf");
+    children.fill(attesting);
+    assert!(!refused(&children, x(198), vec![], 0) && refused(&children, x(199), vec![], 0));
 }
 
 /// A proof's bytes truncated, extended, with a bit flipped or replaced by random bytes never verify, nor panic.
@@ -2531,43 +2571,6 @@ fn verify_refuses_repeated_or_unsorted_statements() {
     }
 }
 
-/// The largest number of raw openings within the size budget passes it (the later coverage check refuses the node) and
-/// one more does not; a statement given twice weighs once.
-#[test]
-fn size_budget_weighs_each_raw_opening() {
-    let (claim, _) = opening(16, 0);
-    // `n` openings in statements of 16 claims at most, all distinct. None is verified before the refusal, so their
-    // proofs are left empty.
-    let statements = |n: usize| -> Vec<Vec<(PcsClaim, Vec<u8>)>> {
-        let claims: Vec<_> = (0..n as u64)
-            .map(|i| {
-                let value = verifier::E::new(i, 0, 0);
-                (PcsClaim { value, ..claim.clone() }, Vec::new())
-            })
-            .collect();
-        claims
-            .chunks(lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT)
-            .map(<[_]>::to_vec)
-            .collect()
-    };
-    let request = AggregateClaims {
-        lean_pcs: vec![[0xff; 40]],
-        ..AggregateClaims::default()
-    };
-    let refused = |raw| aggregate_lists(&[], vec![], vec![], raw, OutputClaims::Only(&request)).err();
-    let over = Some(AggregateError::InvalidInput("the node exceeds the size budget"));
-    let within = Some(AggregateError::InvalidInput(
-        "a requested claim is not covered by the inputs",
-    ));
-    // `formal/`'s `nodeWeight`: `12500` an opening of a budget of `200000`.
-    let most = 16;
-    assert_eq!(refused(statements(most)), within);
-    assert_eq!(refused(statements(most + 1)), over);
-    let mut twice = statements(most);
-    twice.push(twice[0].clone());
-    assert_eq!(refused(twice), within);
-}
-
 /// A claim on `2^n` random words and its opening, the same for the same `n` and `seed`.
 fn opening(n: usize, seed: u64) -> (PcsClaim, Vec<u8>) {
     let mut rng = StdRng::seed_from_u64(seed << 8 | n as u64);
@@ -2690,28 +2693,37 @@ fn the_guest_refuses_too_many_raw_openings() {
     assert_refused_at(&refused, "main", "assert log pcsOpened[nRawPG] < PCS_MAX_OPENINGS + 1");
 }
 
-/// A statement a child attests enters the node's list from a table slot whose five cells are the witness's: the guest
-/// refuses one that holds anything past the statement's 40 bytes, beside its fifth lane or in a zero cell.
+/// A statement a child attests enters the node's table in a slot whose five cells are the witness's, a declared one or
+/// a duplicate: the guest refuses one that holds anything past the statement's 40 bytes, beside its fifth lane or in a
+/// zero cell.
 #[test]
 fn a_child_statement_with_padding_is_refused() {
     let child = aggregate_lists(&[], vec![], vec![], vec![statement_of_copies(1)], OutputClaims::All).expect("a leaf");
+    let xmss = get_signers(1);
+    // A node that publishes its one signature's claim alone leaves the child's statement in a duplicate slot.
+    let only = AggregateClaims {
+        lean_xmss: vec![(xmss[0].0, xmss[0].1)],
+        ..AggregateClaims::default()
+    };
+    let nodes = [
+        ("claims", vec![], OutputClaims::All),
+        ("dup_claims", xmss, OutputClaims::Only(&only)),
+    ];
     let cases = [
         (2, F192::new(0, 1, 0), "assert_in_k fifth fifth"),
         (3, F192::ONE, "slot[GEN ^ 3] := 0"),
         (4, F192::ONE, "slot[GEN ^ 4] := 0"),
     ];
-    for (cell, padding, check) in cases {
-        // The node's declared leanPCS list is the child's one statement, the one declared entry.
-        let forgery: Forgery = Box::new(move |hints| {
-            let entry = hints.stream_mut("claims").last_mut().expect("the declared statement");
-            entry[cell] += padding;
-        });
-        FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
-        let refused = refusal(
-            aggregate_lists(std::slice::from_ref(&child), vec![], vec![], vec![], OutputClaims::All),
-            "a statement with padding",
-        );
-        assert_refused_at(&refused, "main", check);
+    for (stream, raw, output) in nodes {
+        for (cell, padding, check) in cases {
+            // The child's statement is the last entry of the node's declared claims, or its one duplicate.
+            let forgery: Forgery = Box::new(move |hints| {
+                hints.stream_mut(stream).last_mut().expect("the statement")[cell] += padding;
+            });
+            FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
+            let result = aggregate_lists(std::slice::from_ref(&child), raw.clone(), vec![], vec![], output);
+            assert_refused_at(&refusal(result, "a statement with padding"), "main", check);
+        }
     }
 }
 
@@ -2729,40 +2741,71 @@ fn pcs_leaf_refusal((hints, public_input): &(Hints, [F192; 2]), forge: &dyn Fn(&
     run.err().map(|refused| refused.to_string())
 }
 
+/// A node of one raw statement, `k` copies of a claim on `2^n` words with its opening, aggregates and verifies.
+fn assert_statement_aggregates(k: usize, n: usize) {
+    let statement = vec![opening(n, 0); k];
+    let (claims, proof) =
+        aggregate_lists(&[], vec![], vec![], vec![statement.clone()], OutputClaims::All).expect("a node");
+    assert_eq!(claims.lean_pcs, vec![statement_of(&statement)]);
+    assert!(proof.verify(&claims), "{k} claims on 2^{n} words");
+}
+
 /// A leaf of one opening of every size aggregates.
 #[test]
 #[ignore = "proving the largest openings takes much memory and time"]
 fn pcs_open_accepts_every_size() {
     for n in lean_pcs_verifier::MIN_VARIABLES..=lean_pcs_verifier::MAX_VARIABLES {
-        let raw = vec![vec![opening(n, 0)]];
-        let (claims, proof) = aggregate_lists(&[], vec![], vec![], raw, OutputClaims::All).expect("a leaf");
-        assert!(proof.verify(&claims), "n = {n}");
+        assert_statement_aggregates(1, n);
     }
 }
 
-/// The guest refuses an opening under another claim. A claim's bytes are hinted, so a changed lane of the root, a
-/// changed out-of-domain value, coordinate of the point or value is another claim: its hash seeds another transcript,
-/// which fails a grind of the opening, before the statement is written. An opening of `2^16` words, whose level 0
+/// Shapes on a boundary aggregate: a statement of 6 claims, whose hash takes two whole blocks, and one of the most
+/// claims; an opening of `2^22` words, the smallest of four levels, and one of `2^23`, the claim whose hash leaves the
+/// least room in its last block.
+#[test]
+fn statements_and_sizes_on_block_boundaries_aggregate() {
+    for (k, n) in [(6, 16), (lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT, 16), (1, 22), (1, 23)] {
+        assert_statement_aggregates(k, n);
+    }
+}
+
+/// The guest refuses an opening under another claim. A claim's bytes are hinted, so a changed lane of the root, or a
+/// changed limb of the out-of-domain value, of a coordinate of the point or of the value, is another claim: its hash
+/// seeds another transcript, which fails a grind of the opening, before the statement is written. A root lane outside
+/// `K` is refused sooner, where the guest rebuilds the lane from its bytes. An opening of `2^16` words, whose level 0
 /// walks one window, and one of `2^19`, whose level 0 walks two.
 #[test]
 fn pcs_open_refuses_another_claim() {
+    let grind = "assert rebuilt * GEN ^ nbits == lane";
     for n in [16, 19] {
         let leaf = pcs_leaf(&opening(n, 0));
         assert_eq!(pcs_leaf_refusal(&leaf, &|_| {}), None, "n = {n}");
+        let assert_refuses = |stream: &str, entry: usize, cell: usize, by: F192, function: &str, check: &str| {
+            let refused = pcs_leaf_refusal(&leaf, &|hints| hints.entry_mut(stream, entry)[cell] += by);
+            let refused = refused.unwrap_or_else(|| panic!("n = {n}: {stream}[{entry}][{cell}] + {by:?}"));
+            assert_refused_at(&refused, function, check);
+        };
+        for lane in 0..5 {
+            assert_refuses("pcs_root", 0, lane, F192::ONE, "pcs_", grind);
+            for outside in [bit(64), bit(128)] {
+                let rebuilt = "let lane ← val (lo6 + top * GEN ^ 48)";
+                assert_refuses("pcs_root", 0, lane, outside, "pcs_lane", rebuilt);
+            }
+        }
         // `pcs_elem`'s entries are the out-of-domain value, the point's coordinates and the value.
-        let root = (0..5).map(|lane| ("pcs_root", 0, lane));
-        for (stream, entry, cell) in root.chain([0, 1, n, n + 1].map(|at| ("pcs_elem", at, 0))) {
-            let refused = pcs_leaf_refusal(&leaf, &|hints| hints.entry_mut(stream, entry)[cell] += F192::ONE);
-            let refused = refused.unwrap_or_else(|| panic!("n = {n}: {stream}[{entry}][{cell}]"));
-            assert_refused_at(&refused, "pcs_", "assert rebuilt * GEN ^ nbits == lane");
+        for at in [0, 1, 2, n, n + 1] {
+            for b in [0, 15, 16, 64, 127, 128, 144, 191] {
+                assert_refuses("pcs_elem", at, 0, bit(b), "pcs_", grind);
+            }
         }
     }
 }
 
 /// The guest refuses a changed opening of `2^n` words: every scalar of the transcript, cells of rows, siblings and cap
-/// nodes, the low limb of every cap node under a hashed one, the flags of the cap, a query's slot, every other tie of
-/// its path and other owners of the level it meets an earlier path at. From `2^19` words on, the forged ties and owners
-/// include merges above a path's first window.
+/// nodes, each limb of a level-0 row's cell where its leaf's hash pins it, the low limb of every cap node under a
+/// hashed one, the flags of the cap, a query's slot, every other tie of its path and other owners of the level it
+/// meets an earlier path at. From `2^19` words on, the forged ties and owners include merges above a path's first
+/// window.
 fn pcs_open_refuses_forgeries(n: usize) {
     use super::lean_pcs::{levels, stream_cap, stream_len};
     let mut rng = StdRng::seed_from_u64(0x9C5 + n as u64);
@@ -2796,6 +2839,20 @@ fn pcs_open_refuses_forgeries(n: usize) {
                     hints.entry_mut(stream, at)[cell] += delta;
                 });
             }
+        }
+    }
+    // Only its leaf's hash pins a cell of a level-0 row, here the first walked, each limb where the hash takes it: a
+    // lane where the leaf's node meets the tree, the top limb in the sponge. Cells 8 and 25 are in two blocks each.
+    for cell in [0, 7, 8, 9, 16, 17, 24, 25, 26, 31] {
+        for limb in 0..3 {
+            let refused = pcs_leaf_refusal(&leaf, &|hints| hints.entry_mut("pcs_rows", 0)[cell] += bit(64 * limb));
+            let refused = refused.unwrap_or_else(|| panic!("n = {n}: cell {cell}, limb {limb}"));
+            let at = refused_source(&refused);
+            let pinned = match limb {
+                2 => refused.contains("pcs_leaf0") && at.0 == "spongeBlocks" && at.1.starts_with("keccak_row "),
+                _ => at == ("pcsReach", "node[GEN ^ j] := top[GEN ^ j]"),
+            };
+            assert!(pinned, "n = {n}: cell {cell}, limb {limb}: {refused}");
         }
     }
     // A level's cap: every flag below the root's, and the cells of every node the queries need, the hashed
@@ -2920,15 +2977,10 @@ fn forged_large_pcs_opening_hints_are_rejected() {
 #[test]
 #[ignore = "the largest node of leanPCS openings"]
 fn a_statement_of_the_largest_openings_aggregates() {
-    let (n, k) = (
-        lean_pcs_verifier::MAX_VARIABLES,
+    assert_statement_aggregates(
         lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT,
+        lean_pcs_verifier::MAX_VARIABLES,
     );
-    let statement = vec![opening(n, 0); k];
-    let (claims, proof) =
-        aggregate_lists(&[], vec![], vec![], vec![statement.clone()], OutputClaims::All).expect("a node");
-    assert_eq!(claims.lean_pcs, vec![statement_of(&statement)]);
-    assert!(proof.verify(&claims));
 }
 
 /// Why the guest refuses a node of the raw statement of `claims` once `forgery` edits its hints: a failed check, not a

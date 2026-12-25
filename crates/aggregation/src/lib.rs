@@ -10,11 +10,12 @@
 //! of either scheme is a `(pubkey, message)` pair; a leanXMSS signature carries its own
 //! leaf index, which the statement does not record. Coverage is what carries the
 //! security claim: a write-once slot per declared claim, written once by each raw
-//! signature and each child claim, plus a final count, so every declared claim is
-//! backed by a real signature or a verified child.
+//! signature, each raw leanPCS statement (below) and each child claim, plus a final count,
+//! so every declared claim is backed by a real signature, a verified statement or a
+//! verified child.
 //!
-//! Those slots are one contiguous region per scheme, so the one range check a write
-//! already needs also keeps a signature off the other scheme's declared claims: that
+//! Those slots are one contiguous region per list, so the one range check a write
+//! already needs also keeps a writer off the other lists' declared claims: that
 //! is what makes the published split mean which scheme verified which claim, at
 //! every level of the tree.
 //!
@@ -25,10 +26,10 @@
 //! most 16 claims in all.
 //!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
-//! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A signature
-//! slot holds five cells, a claim's root, P and message, 80 bytes in all, which a signature's
-//! check writes from the key and message it verifies. A leanPCS slot holds five cells too,
-//! a statement's 40 bytes then 40 zero bytes.
+//! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A slot
+//! holds six cells: an entry's five, 80 bytes in all, then its coverage mark. A claim's are
+//! its root, P and message, which a signature's check writes from the key and message it
+//! verifies; a statement's are its 40 bytes then 40 zero bytes.
 //!
 //! The bytecode is compiled to a fixed point on its own size
 //! ([`unified_guest`]): the recursion placeholders depend on the inner bytecode

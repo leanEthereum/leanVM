@@ -21,17 +21,10 @@ open LeanVM.Protocol.Verifier (gen)
 
 public section
 
-/-- The address `b` cells past a pointer moved `a` cells. -/
-private theorem limb_two (x : E) (a b : ℕ) :
-    (x * ofK (addressOfIndex a) * ofK (addressOfIndex b)).limb 0 = x.limb 0 *
-        addressOfIndex (a + b) := by
-  rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
-      addressOfIndex, ← pow_add]
-
-/-- The same from the next cell, its pointer the base times `g`. -/
+/-- The address `b` cells past a pointer moved one cell, the base times `g`. -/
 private theorem limb_one (x : E) (b : ℕ) :
     (x * ofK Parameters.g * ofK (addressOfIndex b)).limb 0 = x.limb 0 * addressOfIndex (1 + b) := by
-  rw [show Parameters.g = addressOfIndex 1 from (pow_one _).symm, limb_two]
+  rw [show Parameters.g = addressOfIndex 1 from (pow_one _).symm, B1.limb0_mul_addr_addr]
 
 /-- **A residual of the family holds** at the size `n = 16 + r`: the selector `g^r`, the size's word
 `g^n`, the pairs' bound `g^(n / 2 + 1)`, the parity's guard `0` exactly where `n` is odd. For an
@@ -88,7 +81,7 @@ theorem claimFam_holds {σ : Val} {r : ℕ} (hr : r < 17)
         simp only [valueCell, valueRun, CCell.addrW, CCell.valW, prodW, pow_one, mul_one]
         rw [show vw σ (val% «pcs_claim» "nsel") = ofK (addressOfIndex r) from eNsel.trans
             (gen_pow_eq_ofK r),
-          mul_comm (ofK (addressOfIndex r)), limb_two, limb_one]
+          mul_comm (ofK (addressOfIndex r)), B1.limb0_mul_addr_addr, limb_one]
         congr 2
         omega
       | arm t c => simp at hc

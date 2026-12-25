@@ -56,7 +56,8 @@ impl Committed {
     }
 }
 
-/// Commits to `2^n` words at rate `1/2`, for `16 <= n <= 32`.
+/// Commits to `2^n` words at rate `1/2`, for `16 <= n <= 32`. The process's thread pool starts here, if nothing started
+/// it: set its thread count first (`lean_vm::setup`).
 ///
 /// # Panics
 ///

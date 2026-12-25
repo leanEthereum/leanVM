@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Main.RawAtSP
 
   `main_loop4` (leanSPHINCS) placed with its pops: each iteration its raw index, then its
-  signature's check's entries (`Sig.spSegPops`), its three calls of `sp_layer` placed with theirs.
+  signature's check's entries (`Sig.sphSegPops`), its three calls of `sp_layer` placed with theirs.
 -/
 
 module

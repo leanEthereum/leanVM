@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.opening_first.Sound
 
-  `opening_first`'s own routing facts and family, sound (`CoreMode/FnReg.lean`): its exponent facts,
-  carried down from its callers (`EndExec.expOk_of_carry`); its window family, the links starting
-  with `0` (`oqQ_all`); its semantic contract's obligations (`oqFirst_semAt`).
+  `opening_first`'s own routing facts and family, sound (`CoreMode/FnReg.lean`): its exponent facts, carried down from
+  its callers (`EndExec.expOk_of_carry`); its window family, the links starting with `0` (`oqQ_all`); its semantic
+  contract's obligations (`oqFirst_semAt`).
 -/
 
 module
@@ -25,8 +25,7 @@ import Clean.Circuit.Basic
 
 namespace LeanVM.Guest.CoreMode.Own.opening_first
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
-    LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Guest.B1
 open LeanVM.Guest.CoreMode.Own.opening_queries (winFam_holds runWins_zero)
 
@@ -48,12 +47,10 @@ theorem first_prev : ∀ p ∈ openingQueriesLoops, p.2.2.2.base = 1 →
   decide +kernel
 
 /-- **`opening_first` reads the run before from `links[0]`.** -/
-theorem first_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops)
-    (hb1 : p.2.2.2.base = 1) {rd : Reader} {C : CallRel} {fn : Fn}
-    (hf : coreProgram.find? p.2.2.1 = some fn) {σ : Val} {rets : List E}
+theorem first_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops) (hb1 : p.2.2.2.base = 1)
+    {rd : Reader} {C : CallRel} {fn : Fn} (hf : coreProgram.find? p.2.2.1 = some fn) {σ : Val} {rets : List E}
     (hb : Stmt.HoldsList C rd σ fn.body False (· = rets)) :
-    LoadHolds rd (σ (.n oqFLinks)) 0
-    (σ (.n (CoreMode.Own.opening_queries.prevOf vgLoops p.2.2.1))) := by
+    LoadHolds rd (σ (.n oqFLinks)) 0 (σ (.n (CoreMode.Own.opening_queries.prevOf vgLoops p.2.2.1))) := by
   obtain ⟨-, fl, -, -, -, -, -, htail⟩ := oqFns_all p hp
   unfold OqTail at htail
   rw [hb1] at htail
@@ -62,13 +59,11 @@ theorem first_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openin
   rw [hbf, oqFirstT_eq, holdsList_append, holdsList_flatC (oqFirstA_flatC _ _)] at hb
   rw [first_prev p hp hb1]
   have hw : Stmt.atom (.load (oqPv p.2.2.2.oq oqAf) (.n oqFLinks) 0) ∈
-      oqWalkT p.2.2.2.oq (.n 13) (.n oqFLinks) (oqPv p.2.2.2.oq oqAf) (.n 9) (.n oqFTabs)
-          (.n oqFCap) (.n oqFFlags)
+      oqWalkT p.2.2.2.oq (.n 13) (.n oqFLinks) (oqPv p.2.2.2.oq oqAf) (.n 9) (.n oqFTabs) (.n oqFCap) (.n oqFFlags)
         true 0 15 (oqBd p.2.2.2.oq oqAf + 4) oqAf true := oqWalkT_mem_prev
   exact hb.1.atom (by unfold oqFirstA; simp only [List.mem_append]; tauto)
 
-/-- **Its family**: its windows read through the run before, which is `0`, the links starting with
-`0`. -/
+/-- **Its family**: its windows read through the run before, which is `0`, the links starting with `0`. -/
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf x hx
   have hκ : r.κ ≤ 32 := le_trans (hr.log28) (by norm_num)
@@ -82,8 +77,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   obtain ⟨n, cd, ⟨hn1, hn11, -, -, hnl, -, hwin, -⟩, hl0⟩ :=
     (oqQ_all hr I hI _ σ bufs kids ht p hp).2.2 rfl hb1
   have h0 := loadHolds_unique (first_prev_load hp hb1 hf hb) hl0
-  exact winFam_holds hκ r.img rfl hw hh hnl (by omega) hwin
-      (by rw [h0]; exact runWins_zero (L := r.img) rfl _) hx
+  exact winFam_holds hκ r.img rfl hw hh hnl (by omega) hwin (by rw [h0]; exact runWins_zero (L := r.img) rfl _) hx
 
 /-! ## The semantic contract -/
 
@@ -92,8 +86,7 @@ theorem vg_first : ∀ p ∈ openingQueriesLoops, p.2.2.2.base = 1 →
     FnReg.vgLoops.lookup p.2.2.1 = some [oqWp p.2.2.2.oq oqAf + 2, 9] := by
   decide +kernel
 
-/-- **Its semantic contract's obligations** (`oqFirst_semAt`), with the level's marks at its
-instances (`oqM_all`). -/
+/-- **Its semantic contract's obligations** (`oqFirst_semAt`), with the level's marks at its instances (`oqM_all`). -/
 theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   obtain ⟨p, hp', rfl⟩ := List.mem_map.mp hc
@@ -103,8 +96,7 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   exact oqFirst_semAt hr (oqM_all hr I hI) hp hb1 hIt hfind
     (by rw [hsm]; exact CoreMode.Own.opening_queries.sems_first hp hb1)
     (fun f hf ↦ by rw [hsm]; exact CoreMode.Own.opening_queries.sems_rows.1 f hf)
-    (by rw [CoreMode.vgK, Program.id_of_find? hfind]; exact vg_first p hp hb1)
-        hxpre hxpost hfa hag hvg hB
+    (by rw [CoreMode.vgK, Program.id_of_find? hfind]; exact vg_first p hp hb1) hxpre hxpost hfa hag hvg hB
 
 end
 
