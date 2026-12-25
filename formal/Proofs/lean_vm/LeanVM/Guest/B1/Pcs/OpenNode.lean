@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Pcs.OpenBody
 public import LeanVM.Guest.B1.Pcs.PlacedNode
 public import LeanVM.Guest.B1.Common.Layout
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_open»
 import LeanVM.KernelRfl
 
 /-!
@@ -72,17 +74,23 @@ level `0`, the loop over the levels after it, entered unless its condition (the 
 zero, the final level, the closing point's `1 +`, the loop over the glued weights, entered unless
 its condition (the value `111`) is zero, and the four eq chains. -/
 noncomputable def openCalls (i : ℕ) (σ : Val) : List Call :=
-  [⟨shapeFns.getD i 0, [.n 5], [.n 16], true⟩,
-    ⟨fn_idx% «pcs_level__L1_L6», [.n 9, .n 81, .n 7, .n 4], [], true⟩,
-    ⟨fn_idx% «pcs_open_loop0», [.n 84, .n 75, .n 9, .n 86, .n 7, .n 4], [],
-      decide (σ (.n 83) ≠ 0)⟩,
-    ⟨fn_idx% «pcs_final», [.n 91, .n 98, .n 104, .n 4, .n 105], [.n 106, .n 107], true⟩,
-    ⟨plusOneArms.getD i 0, [.n 8, .n 7], [.n 108], true⟩,
-    ⟨fn_idx% «pcs_open_loop1», [.n 112, .n 75, .n 9, .n 114, .n 7, .n 8, .n 10], [],
-      decide (σ (.n 111) ≠ 0)⟩,
-    ⟨fn_idx% «eq_prefix_chain», [.n 11, .n 118, .n 2, .n 120, .n 117], [], true⟩,
+  [⟨shapeFns.getD i 0, [.n (val% «pcs_open» "shape")], [.n 16], true⟩,
+    ⟨fn_idx% «pcs_level__L1_L6»,
+      [.n (val% «pcs_open» "chain"), .n 81, .n (val% «pcs_open» "pt"), .n 4], [], true⟩,
+    ⟨fn_idx% «pcs_open_loop0»,
+      [.n 84, .n (val% «pcs_open» "final[0]"), .n (val% «pcs_open» "chain"), .n 86,
+        .n (val% «pcs_open» "pt"), .n 4], [], decide (σ (.n 83) ≠ 0)⟩,
+    ⟨fn_idx% «pcs_final», [.n 91, .n 98, .n 104, .n 4, .n (val% «pcs_open» "claim~20")],
+      [.n (val% «pcs_open» "claim"), .n (val% «pcs_open» "yr_at_tail")], true⟩,
+    ⟨plusOneArms.getD i 0, [.n 8, .n (val% «pcs_open» "pt")], [.n 108], true⟩,
+    ⟨fn_idx% «pcs_open_loop1»,
+      [.n 112, .n (val% «pcs_open» "final[0]"), .n (val% «pcs_open» "chain"), .n 114,
+        .n (val% «pcs_open» "pt"), .n 8, .n 10], [], decide (σ (.n 111) ≠ 0)⟩,
+    ⟨fn_idx% «eq_prefix_chain», [.n 11, .n 118, .n 2, .n 120, .n (val% «pcs_open» "rest")], [],
+      true⟩,
     ⟨fn_idx% «eq_prefix_chain», [.n 122, .n 124, .n 125, .n 8, .n 126], [], true⟩,
-    ⟨fn_idx% «eq_prefix_chain», [.n 128, .n 53, .n 3, .n 130, .n 117], [], true⟩,
+    ⟨fn_idx% «eq_prefix_chain», [.n 128, .n 53, .n 3, .n 130, .n (val% «pcs_open» "rest")], [],
+      true⟩,
     ⟨fn_idx% «eq_prefix_chain», [.n 132, .n 134, .n 135, .n 8, .n 136], [], true⟩]
 
 /-- The body's frames: the two dispatches' arms by the exponent of the size's selector. -/
@@ -90,14 +98,16 @@ theorem openPre_calls (σ : Val) : flatCalls openPre σ = openCalls (logG (σ (.
 
 /-- **The body's skeleton**: the shape record's frame, the scalars' entry, then nine frames. -/
 theorem openPre_pops : openPre.filterMap Digest.popSD =
-    [none, some ("pcs_stream", .heap (.n 6) 0 pcsStreamCap), none, none, none, none, none, none,
-      none, none, none] := rfl
+    [none, some ("pcs_stream", .heap (.n (val% «pcs_open» "stream")) 0 pcsStreamCap), none, none,
+      none, none, none, none, none, none, none] := rfl
 
 /-- The body's seven `HeapBuf`s: the shape record, the scalars, the closing point twice, the
 levels' records, the running claims and the four eq chains. -/
 theorem openPre_allocs : openPre.filterMap Main.Stmt.allocSz =
-    [(.n 5, .inl (pcsHead + pcsLs * pcsMaxLevels)), (.n 6, .inl pcsStreamCap),
-      (.n 7, .inl pcsMaxVars), (.n 8, .inl pcsMaxVars), (.n 9, .inl (pcsLv * (pcsMaxLevels + 1))),
+    [(.n (val% «pcs_open» "shape"), .inl (pcsHead + pcsLs * pcsMaxLevels)),
+      (.n (val% «pcs_open» "stream"), .inl pcsStreamCap),
+      (.n (val% «pcs_open» "pt"), .inl pcsMaxVars), (.n 8, .inl pcsMaxVars),
+      (.n (val% «pcs_open» "chain"), .inl (pcsLv * (pcsMaxLevels + 1))),
       (.n 10, .inl (2 * pcsMaxLevels)), (.n 11, .inl (4 * (pcsMaxVars + 1)))] := rfl
 
 /-- The buffers' sizes, at any valuation. -/
@@ -292,7 +302,7 @@ theorem openNode_placedT {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}
     (hv : (Memory.Tree.node fn_idx% «pcs_open» σ bufs ks).Valid coreProgram rd args rets)
     (hdo : ∀ s ∈ openPre, DispOk σ s) (h0 : logG (σ (.n 0)) = n - pcsMinVars)
-    (hws : Dest.words rd σ (.heap (.n 6) 0 pcsStreamCap) = ws)
+    (hws : Dest.words rd σ (.heap (.n (val% «pcs_open» "stream")) 0 pcsStreamCap) = ws)
     (hskip : σ (.n 83) = 0 → ops.length = 2)
     (hK : KidsT (flatCalls openPre σ) (List.replicate 10 (OpenKidT n ops rd)) ks) :
     PlacedT (openShp n) (("pcs_stream", ws) :: Prover.pcsMerkleHints true ops) rd

@@ -489,22 +489,19 @@ structure KidRec where
   /-- The leanPCS list is gap-walked. -/
   mp : Bool
 
-/-- **A child's list rebuilt in a region**: `n` entries of `nc` cells, entry `j` at slot `o j`
+/-- **A child's list rebuilt in a region**: `n` entries of `claimCells` cells, entry `j` at slot `o j`
 of the table at `table`, below the region's size `limit`, its coverage slot `region · g^(o j)`
 holding the list's first mark `base` along a gap walk (`mono`, the slots increasing), else
-`base · g^j`; the entries' cells `cells`, their digest `(d0, d1)`, their top limbs zero, and a
-leanPCS entry's padding lane zero (`EntryPadZero`). -/
-structure KidList (nc : ℕ) (rd : Reader) (table region base limit : E) (n : ℕ) (mono : Bool)
+`base · g^j`; the entries' cells `cells`, their digest `(d0, d1)`, their top limbs zero. -/
+structure KidList (rd : Reader) (table region base limit : E) (n : ℕ) (mono : Bool)
     (o : ℕ → ℕ) (cells : List E) (d0 d1 : E) : Prop where
-  len : cells.length = nc * n
+  len : cells.length = claimCells * n
   entry : ∀ j < n, SlotBelow limit (o j) ∧
     LoadHolds rd region (o j) (base * gen ^ (if mono then 0 else j)) ∧
-    ∀ i < nc, LoadHolds rd table (nc * o j + i) (cells.getD (nc * j + i) 0)
+    ∀ i < claimCells, LoadHolds rd table (claimCells * o j + i) (cells.getD (claimCells * j + i) 0)
   mono : mono = true → ∀ i j, i < j → j < n → o i < o j
   dig : [d0, d1] = digestCells (keccak256 (cellsBytes cells))
   tops : ∀ x ∈ cells, x.limb 2 = 0
-  /-- A leanPCS list's entries hold nothing past their fifth lane (`child_claims`' check). -/
-  pad : EntryPadZero nc n cells
 
 /-- **What child `c` establishes.** -/
 structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : Prop where
@@ -513,13 +510,13 @@ structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : 
     (k.base * (gen ^ k.ex * gen ^ k.es * gen ^ k.ep))
   bounds : k.ex < 2 ^ 32 ∧ k.es < 2 ^ 32 ∧ k.ep < 2 ^ 32
   /-- Its leanXMSS list, in the region `cover` below `lx_slots`. -/
-  xlist : KidList claimCells rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "cover"))) k.base
+  xlist : KidList rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "cover"))) k.base
     (σ (.n (val% «main» "lx_slots_g"))) k.ex k.mx k.ox k.cellsx k.cx0 k.cx1
   /-- Its leanSPHINCS list, in the region `sp_cover` below `lean_sphincs_slots`. -/
-  slist : KidList claimCells rd (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "sp_cover")))
+  slist : KidList rd (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "sp_cover")))
     (k.base * gen ^ k.ex) (σ (.n (val% «main» "lean_sphincs_slots_g"))) k.es k.ms k.os k.cellss k.cs0 k.cs1
   /-- Its leanPCS list, in the region `pc_cover` below `pc_slots`. -/
-  plist : KidList pcsCells rd (σ (.n (val% «main» "pc_table"))) (σ (.n (val% «main» "pc_cover")))
+  plist : KidList rd (σ (.n (val% «main» "pc_table"))) (σ (.n (val% «main» "pc_cover")))
     (k.base * gen ^ k.ex * gen ^ k.es) (σ (.n (val% «main» "pc_slots_g"))) k.ep k.mp k.op k.cellsp k.cp0 k.cp1
   da0 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * c) k.d0
   da1 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * c + 1) k.d1
@@ -541,12 +538,12 @@ theorem loadHolds_gen_pow_iff {rd : Reader} {p : E} {c k : ℕ} {w : E} :
   loadHolds_mul_gen_pow rd p c k w
 
 /-- A rebuilt list's records, from `child_claim_list_digest`'s meaning. -/
-theorem kidList_of_out {nc : ℕ} {rd : Reader} {table region base limit d0 d1 : E} {n : ℕ}
-    (h : ChildListOut nc rd table region base limit n [d0, d1]) :
+theorem kidList_of_out {rd : Reader} {table region base limit d0 d1 : E} {n : ℕ}
+    (h : ChildListOut rd table region base limit n [d0, d1]) :
     ∃ (mono : Bool) (o : ℕ → ℕ) (cells : List E),
-      KidList nc rd table region base limit n mono o cells d0 d1 := by
-  obtain ⟨mono, o, cells, hl, hmono, hrec, hdig, htop, hpad⟩ := h
-  exact ⟨mono, o, cells, hl, hrec, hmono, hdig, htop, hpad⟩
+      KidList rd table region base limit n mono o cells d0 d1 := by
+  obtain ⟨mono, o, cells, hl, hmono, hrec, hdig, htop⟩ := h
+  exact ⟨mono, o, cells, hl, hrec, hmono, hdig, htop⟩
 
 /-- **Each child's records**, given `child_claim_list_digest`'s statement. -/
 theorem kid_rec {rd : Reader} (hm : MemOk rd)
@@ -556,11 +553,11 @@ theorem kid_rec {rd : Reader} (hm : MemOk rd)
   obtain ⟨p0, p1, ⟨base, cx0, cx1, cs0, cs1, cp0, cp1, d0, d1, ex, es, ep, hb, hex, hes, hep, hcx,
     hcs, hcp, hd0, hd1, hsd, hp0, hp1, hnext⟩, hsub⟩ := MF.children c hc
   obtain ⟨mx, ox, cellsx, hX⟩ :=
-    kidList_of_out (hccl _ listFns5_mem rd hm _ _ hcx ex (by omega) rfl)
+    kidList_of_out (hccl rd hm _ _ hcx ex (by omega) rfl)
   obtain ⟨ms, os, cellss, hS⟩ :=
-    kidList_of_out (hccl _ listFns5_mem rd hm _ _ hcs es (by omega) rfl)
+    kidList_of_out (hccl rd hm _ _ hcs es (by omega) rfl)
   obtain ⟨mp, op, cellsp, hP⟩ :=
-    kidList_of_out (hccl _ listFns3_mem rd hm _ _ hcp ep (by omega) rfl)
+    kidList_of_out (hccl rd hm _ _ hcp ep (by omega) rfl)
   -- the statement's digest
   obtain ⟨defer, hdlen, hdefr, hpdig⟩ := (statement_digest_sound rd _ _ hsd)
   refine ⟨⟨base, cx0, cx1, cs0, cs1, cp0, cp1, d0, d1, p0, p1, ex, es, ep, ox, cellsx, os, cellss,

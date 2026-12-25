@@ -280,16 +280,6 @@ theorem kidStmt_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ
     hnx, hns, hX, hS, hP, List.map_map]
   rfl
 
-/-- **The slots of child `c`'s leanPCS list** are its records'. -/
-theorem kidPcsSlots_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c))
-    (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ K) (LXS σ) (LSS σ) (LPS σ) (slOf σ K rx rs rp)) {c : ℕ}
-    (hc : c < lg σ 9) : kidPcsSlots rd σ c = (List.range (K c).ep).map (K c).op := by
-  obtain ⟨⟨hnx, -⟩, ⟨hns, -⟩, hP⟩ := kid_slots MF hK hW hc
-  unfold kidPcsSlots
-  simp only [countOf_eq MF hK (show c ≤ lg σ 9 by omega),
-    countOf_eq MF hK (show c + 1 ≤ lg σ 9 by omega), lxSlots_eq MF, lsSlots_eq MF, pcSlots_eq MF,
-    hnx, hns, hP]
-
 end Kid
 
 end

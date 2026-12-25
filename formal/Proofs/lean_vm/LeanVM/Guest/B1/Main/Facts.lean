@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Main.Body
 public import LeanVM.Guest.B1.Main.LoopsC
+import LeanVM.Guest.B1.Main.PcsPin
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
@@ -28,7 +29,7 @@ and lies below `coreProgram.Rel`) gives
 `MainFacts`: the counts as powers of `g` (`lg σ v`, the exponent of `σ (.n v)`) with their
 bounds, the region sizes, the exponent tables, the declared lists' digests, the byte table, every
 raw signature's, every raw leanPCS statement's and every child's iteration, the chain `pcs_opened`'s
-first cell and its last cell's bound, the node's own DA digest slot (the direct DA check's
+first cell and its last cell's bound, the padding of the leanPCS table's slots, the node's own DA digest slot (the direct DA check's
 claim's root and `z`'s low and top limbs hashed, or zeros), the running counts, the picked DA slot (`da_pick`, the node's own with a
 direct DA check) and its two cells, the leaf's or the batching's deferred claim, and the
 statement's digest in the public input cells. The signature checks, the DA check, the child
@@ -83,9 +84,9 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   exp : ExpTables rd (σ (.n (val% «main» "g_squares")))
   win : ExpWinTab rd (σ (.n (val% «main» "g_squares")))
   split : ExpSplitTab rd (σ (.n (val% «main» "g_squares")))
-  xlist : ClaimListOut claimCells rd (σ (.n (val% «main» "lx_table"))) (lg σ 0) [σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1"))]
-  slist : ClaimListOut claimCells rd (σ (.n (val% «main» "lean_sphincs_table"))) (lg σ 3) [σ (.n (val% «main» "sd_0")), σ (.n (val% «main» "sd_1"))]
-  plist : ClaimListOut pcsCells rd (σ (.n (val% «main» "pc_table"))) (lg σ 6) [σ (.n (val% «main» "pd_0")), σ (.n (val% «main» "pd_1"))]
+  xlist : ClaimListOut rd (σ (.n (val% «main» "lx_table"))) (lg σ 0) [σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1"))]
+  slist : ClaimListOut rd (σ (.n (val% «main» "lean_sphincs_table"))) (lg σ 3) [σ (.n (val% «main» "sd_0")), σ (.n (val% «main» "sd_1"))]
+  plist : ClaimListOut rd (σ (.n (val% «main» "pc_table"))) (lg σ 6) [σ (.n (val% «main» "pd_0")), σ (.n (val% «main» "pd_1"))]
   bytes : Sig.ByteBits rd (tabsW σ)
   spcov : σ (.n (val% «main» "sp_cover")) = σ (.n (val% «main» "cover")) * σ (.n (val% «main» "lx_slots_g"))
   pccov : σ (.n (val% «main» "pc_cover")) = σ (.n (val% «main» "sp_cover")) * σ (.n (val% «main» "lean_sphincs_slots_g"))
@@ -101,6 +102,8 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   opened0 : LoadHolds rd (pcsOpened σ) 0 1
   /-- The chain's last cell is range-checked: at most `PCS_MAX_OPENINGS` claims opened. -/
   openedN : ∃ e ≤ pcsMaxOpenings, LoadHolds rd (pcsOpened σ) (lg σ 8) (gen ^ e)
+  /-- Every slot of the leanPCS table holds nothing past a statement's `40` bytes (`main_loop6`). -/
+  pcsPad : ∀ s < lg σ 6 + lg σ 7, PcsPadAt rd (σ (.n (val% «main» "pc_table"))) s
   own : σ (.n (val% «main» "own_da")) = σ (.n (val% «main» "da_digests")) * gen ^ (2 * lg σ 9)
   da : lg σ 10 = 1 →
     C fn_idx% «da_verify» [tabsW σ] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))] ∧
@@ -174,7 +177,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   simp only [leafOk, Bool.and_eq_true, and_assoc, List.all_eq_true, List.mem_range] at hL
   simp only [postOk, Bool.and_eq_true, and_assoc] at hQ
   obtain ⟨pflat, prc, prc9, prc10, prcT, pmx, pms, pmp, pmT0, pmT, pexp, pxl, psl, ppl, pmsc, pmpc,
-    pl3, pcw4, pmw4, pl4, pc1, pl1, pcw5, pmw5, pl5, pmo, plo, prco, pmod0, pmod, pa63, pc63⟩ := hP
+    pl3, pcw4, pmw4, pl4, pc1, pl1, pcw5, pmw5, pl5, pmo, plo, prco, plPin, pmod0, pmod, pa63, pc63⟩ := hP
   obtain ⟨dflat, dct, dmt, dver, -⟩ := hD
   obtain ⟨zflat, zc0, zl0, zc1, zl1⟩ := hZ
   obtain ⟨mflat, mm0, mm1, ml1, ml5, mmN, mlN, meq, ml6, mrc, map, mad, mc1, mmz, mc0, mae, mmd0,
@@ -246,20 +249,22 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     have hw := ((hexp rd _ _).mp (hle _ _ _ (call_of_flat hpre pexp))).2.1
     rw [tabsW, word_winTab, loadHolds_mul_gen_pow, word_eOfNat]
     exact hw v (lt_of_lt_of_le hv (by decide))
-  have hlist : ∀ {W : ListFns}, W ∈ listFnsAll → ∀ {tab : E} {k : ℕ} {d0 d1 : E}, k < 9 →
-      coreProgram.Rel rd W.digest [tab, σ (.n k)] [d0, d1] →
-      ClaimListOut W.cells rd tab (lg σ k) [d0, d1] := by
-    intro W hW tab k d0 d1 hk hrel
-    obtain ⟨n, hn, hng, hout⟩ := hcld W hW rd hm _ _ hrel
+  have hlist : ∀ {tab : E} {k : ℕ} {d0 d1 : E}, k < 9 →
+      coreProgram.Rel rd fn_idx% «claim_list_digest» [tab, σ (.n k)] [d0, d1] →
+      ClaimListOut rd tab (lg σ k) [d0, d1] := by
+    intro tab k d0 d1 hk hrel
+    obtain ⟨n, hn, hng, hout⟩ := hcld rd hm _ _ hrel
     rw [(hcl k hk).1] at hng
     have hn' : n < 136 * 2 ^ 32 := hn
     have hb := (hcl k hk).2
     rwa [gen_pow_inj (by omega) (by omega) hng]
   refine ⟨fun v hv => ?_, ⟨l9, by omega⟩, ⟨l10, by omega⟩, hlxs, hlss, hpcs, ⟨htot, by omega⟩, ?_, ?_, ?_,
-    ?_, hlist listFns5_mem (by omega) (hle _ _ _ (call_of_flat hpre pxl)),
-    hlist listFns5_mem (by omega) (hle _ _ _ (call_of_flat hpre psl)),
-    hlist listFns3_mem (by omega) (hle _ _ _ (call_of_flat hpre ppl)), hbytes, hspc, hpcc, ?_, ?_, ?_,
-    ?_, ?_, hown, ?_, ?_, ?_, ?_, ?_, ⟨lp, by omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, hlist (by omega) (hle _ _ _ (call_of_flat hpre pxl)),
+    hlist (by omega) (hle _ _ _ (call_of_flat hpre psl)),
+    hlist (by omega) (hle _ _ _ (call_of_flat hpre ppl)), hbytes, hspc, hpcc, ?_, ?_, ?_,
+    ?_, ?_,
+    pcsPin_sound hC (by unfold ordG; omega) hpcs (fun hne => by simpa using guard_soundC plPin hpre hne),
+    hown, ?_, ?_, ?_, ?_, ?_, ⟨lp, by omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hv
     rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact hcl _ (by omega)
   · intro v hv

@@ -152,6 +152,16 @@ theorem piece_join {t0 t1 : ℕ} (g0 : t0 < 256) (g1 : t1 < 256) (h0 : b0 < 256)
   simp only [leNat]
   omega
 
+/-- A tail of two bytes above a head of six, the word `pcs_reverse` returns. -/
+theorem tail_join {t0 t1 : ℕ} (g0 : t0 < 256) (g1 : t1 < 256) (h0 : b0 < 256) (h1 : b1 < 256)
+    (h2 : b2 < 256) (h3 : b3 < 256) (h4 : b4 < 256) (h5 : b5 < 256) :
+    word (leNat [t0, t1]) 0 * word 281474976710656 0 + word (leNat [b0, b1, b2, b3, b4, b5]) 0 =
+      word (leNat [b0, b1, b2, b3, b4, b5, t0, t1]) 0 := by
+  rw [word_shl_add 48 (by norm_num) (by simp only [leNat]; omega) (by simp only [leNat]; omega)]
+  congr 1
+  simp only [leNat]
+  omega
+
 end Sums
 
 /-! ## `pcs_lane` -/
@@ -223,14 +233,15 @@ theorem pcs_reverse_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : Wi
   · rintro ⟨b0, h0, b1, h1, b2, h2, b3, h3, b4, h4, b5, h5, b6, h6, b7, h7, hx, rfl⟩
     rw [horner8 h0 h1 h2 h3 h4 h5 h6 h7] at hx
     obtain rfl := (e_add_eq_zero_iff.mp hx).symm
-    rw [horner8 h7 h6 h5 h4 h3 h2 h1 h0, reverseK_word h0 h1 h2 h3 h4 h5 h6 h7]
+    rw [horner2 h1 h0, horner6 h7 h6 h5 h4 h3 h2, tail_join h1 h0 h7 h6 h5 h4 h3 h2,
+      reverseK_word h0 h1 h2 h3 h4 h5 h6 h7]
     exact ⟨isInK_word _, rfl⟩
   · rintro ⟨hk, rfl⟩
     obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, h0, h1, h2, h3, h4, h5, h6, h7, -, hn⟩ :=
       exists_digits8 (kToNat_lt (x.limb 0))
     refine ⟨b0, h0, b1, h1, b2, h2, b3, h3, b4, h4, b5, h5, b6, h6, b7, h7, ?_⟩
-    rw [horner8 h0 h1 h2 h3 h4 h5 h6 h7, horner8 h7 h6 h5 h4 h3 h2 h1 h0, e_add_eq_zero_iff,
-      ← hn, ← word_kToNat hk]
+    rw [horner8 h0 h1 h2 h3 h4 h5 h6 h7, horner2 h1 h0, horner6 h7 h6 h5 h4 h3 h2,
+      tail_join h1 h0 h7 h6 h5 h4 h3 h2, e_add_eq_zero_iff, ← hn, ← word_kToNat hk]
     refine ⟨rfl, ?_⟩
     conv_rhs => rw [word_kToNat hk, hn]
     rw [reverseK_word h0 h1 h2 h3 h4 h5 h6 h7]

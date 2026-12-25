@@ -76,17 +76,17 @@ theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation b
   have hsh := hr.child_shapes
   simp only [hOwn, mSizes, List.map_cons, List.map_nil, List.cons.injEq]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
-  · simp [hData]
   · rw [length_flatMap_const _ (fun c : LeanXmssClaim ↦ c.toClaim.toList) 5
       fun c _ => claimCells_length c.toClaim]
     simp [hData, MainData.X, Digest.claimCells]
   · rw [length_flatMap_const _ (fun c : LeanSphincsClaim ↦ c.toClaim.toList) 5
       fun c _ => claimCells_length c.toClaim]
     simp [hData, MainData.Y, Digest.claimCells]
-  · rw [length_flatMap_const _ LeanVM.Guest.Prover.pcsStatementCells Digest.pcsCells
+  · rw [length_flatMap_const _ LeanVM.Guest.Prover.pcsStatementCells Digest.claimCells
       fun c _ => pcsStatementCells_length c]
     simp [hData, MainData.P]
   · exact length_hCover
+  · simp [hData]
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
     simp [hData]
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
@@ -292,13 +292,13 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     rw [loadHolds_mul_gen_pow, Nat.add_zero]
     simp only [List.length_append] at this
     exact this
-  · have := hR 0 (by omega) 0 (by simp [hOwn])
-    simp only [hOwn, List.getD_cons_zero, List.getElem_map, List.getElem_range, hOpened_zero s w,
-      pow_zero] at this
+  · have := hR 4 (by omega) 0 (by simp [hOwn])
+    simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, List.getElem_map, List.getElem_range,
+      hOpened_zero s w, pow_zero] at this
     exact this
-  · have := hR 0 (by omega) (hRawP s w).length (by simp [hOwn])
-    simp only [hOwn, List.getD_cons_zero, List.getElem_map, List.getElem_range] at this
-    show LoadHolds rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 0 0) * gen ^ (hRawP s w).length) 0
+  · have := hR 4 (by omega) (hRawP s w).length (by simp [hOwn])
+    simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, List.getElem_map, List.getElem_range] at this
+    show LoadHolds rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 4 0) * gen ^ (hRawP s w).length) 0
       (gen ^ hOpened s w (hRawP s w).length)
     rw [loadHolds_mul_gen_pow, Nat.add_zero]
     exact this

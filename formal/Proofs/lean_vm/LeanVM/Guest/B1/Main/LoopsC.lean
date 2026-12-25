@@ -112,7 +112,7 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
   sphincs : ∀ args, C fn_idx% «main_loop4» args [] → RawSOut C rd args (wS args).1 (wS args).2
   /-- A raw leanPCS statement's check with the window table `bb0`, the tables at it
   (`Pcs.PcsPre`): it returns `Pcs.pcsRets` of the claims and openings `wP [slot, bb0] rets`, the
-  three cells at `slot` hold their statement and every opening is accepted
+  first three cells at `slot` hold their statement and every opening is accepted
   (`Pcs.PcsStatementOut`). -/
   pcs : ∀ slot rets, C fn_idx% «verify_lean_pcs_statement» [slot, bb0] rets →
     Pcs.PcsPre rd [slot, bb0] →
@@ -243,11 +243,11 @@ theorem rawS_stepC {rd : Reader} {C : CallRel}
 
 /-- **A raw leanPCS statement** at the counter `x` of `main_loop5`: a slot `s` below the region's
 bound holding the mark `n_raw_x · n_raw_s · x` (at `pc_cover · g^s`), its check's call (in `C`) at
-slot `s` of the table (`pcsCells` cells a slot) returning `nc`, and the chain's cells at
+slot `s` of the table (`claimCells` cells a slot) returning `nc`, and the chain's cells at
 `pcs_opened · x`: `base`, then `base · nc`. -/
 def RawPStepC (C : CallRel) (rd : Reader) (pcs pcc nrx nrs pct tabs opened x : E) : Prop :=
   ∃ (s : ℕ) (nc base : E), BelowLog pcs s ∧ LoadHolds rd (pcc * gen ^ s) 0 (nrx * nrs * x) ∧
-    C fn_idx% «verify_lean_pcs_statement» [pct * gen ^ (pcsCells * s), tabs] [nc] ∧
+    C fn_idx% «verify_lean_pcs_statement» [pct * gen ^ (claimCells * s), tabs] [nc] ∧
     LoadHolds rd (opened * x) 0 base ∧ LoadHolds rd (opened * x) 1 (base * nc)
 
 /-- `main_loop5`'s iteration at `x`: the raw leanPCS statement's facts and, while `x·g ≠ N`, the
@@ -278,7 +278,7 @@ theorem lp_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd)
     rwa [isMul_sound hmc hat, isMul_sound hmk hat, isMul_sound hmk0 hat, hs, hpcc, hnrx, hnrs, hx]
       at this
   · have := call_of_flat hall hcall
-    simpa [monoIs_sound hsl hat, hs, hpct, htabs, ← pow_mul, mul_comm s pcsCells] using this
+    simpa [monoIs_sound hsl hat, hs, hpct, htabs, ← pow_mul, mul_comm s claimCells] using this
   · have := load_sound hlo hat
     rwa [isMul_sound hmo hat, hopened, hx] at this
   · have := load_sound hln hat
@@ -293,9 +293,9 @@ def KidDigC (rd : Reader) (written lxt cover lxs lst spc lss pct pcc pcs carried
     p0 p1 : E) : Prop :=
   ∃ (base cx0 cx1 cs0 cs1 cp0 cp1 d0 d1 : E) (ex es ep : ℕ),
     LoadHolds rd (written * x) 0 base ∧ ex < 2 ^ 32 ∧ es < 2 ^ 32 ∧ ep < 2 ^ 32 ∧
-    coreProgram.Rel rd listFns5.childDigest [lxt, cover, base, lxs, gen ^ ex] [cx0, cx1] ∧
-    coreProgram.Rel rd listFns5.childDigest [lst, spc, base * gen ^ ex, lss, gen ^ es] [cs0, cs1] ∧
-    coreProgram.Rel rd listFns3.childDigest [pct, pcc, base * gen ^ ex * gen ^ es, pcs, gen ^ ep]
+    coreProgram.Rel rd fn_idx% «child_claim_list_digest» [lxt, cover, base, lxs, gen ^ ex] [cx0, cx1] ∧
+    coreProgram.Rel rd fn_idx% «child_claim_list_digest» [lst, spc, base * gen ^ ex, lss, gen ^ es] [cs0, cs1] ∧
+    coreProgram.Rel rd fn_idx% «child_claim_list_digest» [pct, pcc, base * gen ^ ex * gen ^ es, pcs, gen ^ ep]
       [cp0, cp1] ∧
     LoadHolds rd (dadig * x ^ 2) 0 d0 ∧ LoadHolds rd (dadig * x ^ 2) 1 d1 ∧
     coreProgram.Rel rd fn_idx% «statement_digest»

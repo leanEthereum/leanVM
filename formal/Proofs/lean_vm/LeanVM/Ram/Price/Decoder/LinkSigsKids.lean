@@ -234,7 +234,7 @@ theorem claims_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) 
 
 /-- **A leanPCS statement's price**, but its three words: its cells' address, their bytes built
 once, the first `40` taken. -/
-abbrev pcsAtM : ℕ := 135000
+abbrev pcsAtM : ℕ := 136000
 
 /-- **A child's leanPCS statement**: its slot found, its statement read. -/
 abbrev kidPcs : ℕ := pcsAtM + 19000
@@ -263,16 +263,16 @@ theorem pcsOfCells_le (cells : List E) (hl : cells.length ≤ 3) :
   link_norm
   omega
 
-/-- **A leanPCS table's statement** at slot `s < 2^40`: its three words read, its `40` bytes. -/
+/-- **A leanPCS table's statement** at slot `s < 2^40`: its first three words read, its `40` bytes. -/
 theorem pcsAt_le {cW cL : ℕ} {L : MemoryImage κ} (h : ReadOK d L dl₀ pdl₀ cW cL) (a : K) {s : ℕ}
     (hs : s < 2 ^ 40) : pcsAtR.c0.price d L a s ≤ 3 * cW + pcsAtM := by
-  have e3 : LeanVM.Guest.B1.Digest.pcsCells = 3 := rfl
-  have := cellPow_le (c := 3 * s) (k := 42) (by omega) (by omega)
-  have := wordsFromR_le h 3 (a * addressOfIndex (3 * s)) (by omega)
-  have := pcsOfCells_le (wordsFromR d L (a * addressOfIndex (3 * s)) 3)
+  have e5 : LeanVM.Guest.B1.Digest.claimCells = 5 := rfl
+  have := cellPow_le (c := 5 * s) (k := 43) (by omega) (by omega)
+  have := wordsFromR_le h 3 (a * addressOfIndex (5 * s)) (by omega)
+  have := pcsOfCells_le (wordsFromR d L (a * addressOfIndex (5 * s)) 3)
     (le_of_eq (length_wordsFromR d L _ 3))
   rw [pcsAtR.c0.price_eq]
-  simp only [e3]
+  simp only [e5]
   unfold pcsAtM
   bound_ops
   link_norm

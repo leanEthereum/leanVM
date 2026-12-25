@@ -90,6 +90,15 @@ theorem pcsStatementOfCells_written (s : LeanPcs.Statement) (rest : List E) :
     cellsBytes_cellsOfBytes48 (by simp), List.drop_zero, Nat.sub_zero, List.append_assoc,
     List.take_left' (by simp), bytesVector_toList]
 
+/-- **The leanPCS statement of cells reads their first three alone**: they hold its `40` bytes. -/
+theorem pcsStatementOfCells_firstThree (a b c : E) (rest : List E) :
+    pcsStatementOfCells (a :: b :: c :: rest) = pcsStatementOfCells [a, b, c] := by
+  have hk : ∀ x : K, (K.toBytes x).length = 8 := fun x ↦ by
+    simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+  rw [pcsStatementOfCells, pcsStatementOfCells, cellsBytesRange, cellsBytesRange,
+    show a :: b :: c :: rest = [a, b, c] ++ rest from rfl, List.flatMap_append, List.drop_zero, List.drop_zero,
+    List.take_append_of_le_length (by simp [hk])]
+
 /-- **A leanPCS statement read back from its cells** is the statement. -/
 theorem pcsStatementOfCells_cells (s : LeanPcs.Statement) :
     pcsStatementOfCells (LeanVM.Guest.Prover.pcsStatementCells s) = s := by

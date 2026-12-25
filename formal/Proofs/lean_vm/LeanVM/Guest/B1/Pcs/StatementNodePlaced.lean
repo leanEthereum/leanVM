@@ -32,7 +32,7 @@ import LeanVM.Core.StmtsAppend
 of the claims' hashes, runs its loop over the claims (`pcs_claim_opening` on `hl · xc^5` at the
 counter `xc`), hashes the hashes into the slot (`pcs_statement`) and returns `g^k` for its `k`
 claims. On claims whose openings the verifier accepts, its honest memory is a layout holding the
-exponent table and the statement's three cells; its own buffer holds the hashes' lanes
+exponent table and the three cells it writes (`pcsWritten`); its own buffer holds the hashes' lanes
 (`hlWords`).
 
 * `stmtLoopPre`, `stmtLoopTail`, `stmtLoopσ`: the loop's body and honest valuation;
@@ -109,19 +109,18 @@ theorem pcsStatementHints_eq (w : List (Bytes × Proof)) :
   exact congrArg₂ List.cons rfl
     (congrArg (fun f ↦ List.flatMap f w) (funext fun o ↦ by obtain ⟨b, p⟩ := o; rfl))
 
-/-- **The statement's three cells are the cells of the hash of the claims' hashes**, then eight
-zero bytes. -/
-theorem pcsStatementCells_eq {w : List (Bytes × Proof)} {st : LeanPcs.Statement}
+/-- **The three cells written for a statement are the cells of the hash of its claims' hashes**,
+then eight zero bytes. -/
+theorem pcsWritten_hashes {w : List (Bytes × Proof)} {st : LeanPcs.Statement}
     (hst : LeanPcs.statement (w.map (·.1)) = some st) :
-    LeanVM.Guest.Prover.pcsStatementCells st = LeanVM.Guest.Prover.cellsOfBytes
+    pcsWritten st = LeanVM.Guest.Prover.cellsOfBytes
       (h40 statementTag (claimHashes w).flatten ++ List.replicate 8 0) := by
   have hl := LeanPcs.length_of_statement_eq_some hst
   have hq := statement_eq hl.1 hl.2
   rw [hst] at hq
   obtain rfl := Option.some.inj hq
   have hx := length_h40 statementTag ((w.map (·.1)).map (h40 claimTag)).flatten
-  rw [LeanVM.Guest.Prover.pcsStatementCells, pcsStatementBytes, toList_bytesVector hx.ge,
-    List.take_of_length_le hx.le]
+  rw [pcsWritten_eq, toList_bytesVector hx.ge, List.take_of_length_le hx.le]
   rfl
 
 /-! ## The loop over the claims -/
@@ -402,8 +401,8 @@ noncomputable abbrev stmtKids (k slotE sqE b : ℕ) (Lk : Layout) : List Kid :=
     ⟨fn_idx% «pcs_statement», true, [ptr b, ptr slotE, gen ^ (k - 1)], Lk, Returns []⟩]
 
 /-- **`verify_lean_pcs_statement(slot, tabs)` is complete, placed, on the claims and openings of a
-statement, each opening accepted**: on a layout holding the exponent table and the statement's
-three cells at `slot`, it returns `g^k` for its `k` claims, by a tree of the shape `statementShp`
+statement, each opening accepted**: on a layout holding the exponent table and the three cells it
+writes at `slot`, it returns `g^k` for its `k` claims, by a tree of the shape `statementShp`
 of the claims' sizes, exact at every node, within that shape's words, which pops the statement's
 hints (`Prover.pcsStatementHints`). -/
 theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert)
@@ -411,7 +410,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
     (hst : LeanPcs.statement (w.map (·.1)) = some st)
     (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) (sqE slotE : ℕ) (Lin : Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin)
-    (hslot : (slotE, LeanVM.Guest.Prover.pcsStatementCells st) ∈ Lin) :
+    (hslot : (slotE, pcsWritten st) ∈ Lin) :
     PlacedAt cert fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
       (Returns (pcsRets w)) (statementShp (pcsSizes w))
       (LeanVM.Guest.Prover.pcsStatementHints w) := by
@@ -425,7 +424,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
   have hlh : (claimHashes w).length = w.length := by
     rw [claimHashes, List.length_map, List.length_map]
   have hlen := length_hlWords w
-  rw [pcsStatementCells_eq hst] at hslot
+  rw [pcsWritten_hashes hst] at hslot
   -- the shape's words: the frame, the buffer, the loop's and the hash's
   have hbounds := pcsSizes_bounds hv
   obtain ⟨vl, hvl⟩ : ∃ vl, (claimsShp (pcsSizes w)).eval true wcertOf Deployed.fs = some vl :=

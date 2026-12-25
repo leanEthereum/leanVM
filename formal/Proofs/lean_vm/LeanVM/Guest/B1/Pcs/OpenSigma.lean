@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Pcs.OpenHeld
 public import LeanVM.Guest.B1.Pcs.OpenVal
 public import LeanVM.Guest.B1.Pcs.OpenAt
 import LeanVM.Core.Memory.Straight
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_open»
 
 /-!
 # `pcs_open` at its honest valuation
@@ -85,8 +87,8 @@ def own (D : OpenDat) (A : OpenAdr) (dems : List Layout) : List (List E) :=
 /-- **The free words of `pcs_open`'s honest valuation**: the call's words, the buffers' pointers,
 the range checks' witnesses, the callees' results, and the words loaded from the claim's record
 `crec` and the buffers. -/
-def inp (D : OpenDat) (A : OpenAdr) (n : ℕ) (crec : List E) (y13 t14 t15 y77 t78 t79 : E) :
-    OpenIn where
+def inp (D : OpenDat) (A : OpenAdr) (n : ℕ) (crec : List E)
+    (selComp selWord selCompWord lastComp lastWord lastCompWord : E) : OpenIn where
   nsel := gen ^ (n - pcsMinVars)
   crec := ptr A.crecE
   point := ptr A.pointE
@@ -99,45 +101,45 @@ def inp (D : OpenDat) (A : OpenAdr) (n : ℕ) (crec : List E) (y13 t14 t15 y77 t
   chain := ptr A.chainE
   acc := ptr A.accE
   eqc := ptr A.eqcE
-  y13 := y13
-  t14 := t14
-  t15 := t15
-  r16 := 0
-  w17 := crec.getD 7 0
-  w18 := crec.getD 8 0
-  w19 := crec.getD 9 0
+  selComp := selComp
+  selWord := selWord
+  selCompWord := selCompWord
+  shapeRet := 0
+  seed0 := crec.getD 7 0
+  seed1 := crec.getD 8 0
+  seed2 := crec.getD 9 0
   fs := ptr A.fsE
-  w55 := crec.getD 6 0
-  w56 := crec.getD 5 0
-  w59 := crec.getD 0 0
-  w61 := crec.getD 1 0
-  w65 := crec.getD 2 0
-  w68 := crec.getD 3 0
-  w70 := crec.getD 4 0
-  w73 := gen ^ (levelCount n - 2)
-  y77 := y77
-  t78 := t78
-  t79 := t79
-  w105 := gen ^ (residualVars n - 1)
-  r106 := D.F.claimF
-  r107 := multilinearEval D.F.fold D.F.tail
-  r108 := 0
-  w117 := gen ^ (n - pcsFold0)
-  w124 := D.r0
-  w134 := D.r2
-  w137 := D.acc.getD (2 * D.levels.length) 0
-  w138 := D.eqc.getD (pcsMaxVars + 1 + pcsFold0) 0
-  w140 := D.eqc.getD (3 * (pcsMaxVars + 1) + pcsFold0) 0
-  w143 := D.acc.getD (2 * D.levels.length + 1) 0
+  value := crec.getD 6 0
+  oodValue := crec.getD 5 0
+  root0 := crec.getD 0 0
+  root1 := crec.getD 1 0
+  root2 := crec.getD 2 0
+  root3 := crec.getD 3 0
+  root4 := crec.getD 4 0
+  mid := gen ^ (levelCount n - 2)
+  lastComp := lastComp
+  lastWord := lastWord
+  lastCompWord := lastCompWord
+  yr := gen ^ (residualVars n - 1)
+  closing := D.F.claimF
+  finalValue := multilinearEval D.F.fold D.F.tail
+  plusOneRet := 0
+  rest := gen ^ (n - pcsFold0)
+  pointMid := D.r0
+  oodMid := D.r2
+  glued := D.acc.getD (2 * D.levels.length) 0
+  pointEq := D.eqc.getD (pcsMaxVars + 1 + pcsFold0) 0
+  oodEq := D.eqc.getD (3 * (pcsMaxVars + 1) + pcsFold0) 0
+  lastClaim := D.acc.getD (2 * D.levels.length + 1) 0
 
 /-- **What the claim's record gives**: its seed's three cells are `KECCAK` cells whose sponge
 squeezes the batching challenge and leaves level `0`'s sponge, and level `0`'s claim and root are
 the record's. -/
 structure Rec (D : OpenDat) (crec : List E) : Prop where
   len : 10 ≤ crec.length
-  t17 : (crec.getD 7 0).limb 2 = 0
-  t18 : (crec.getD 8 0).limb 2 = 0
-  t19 : (crec.getD 9 0).limb 2 = 0
+  seedTop0 : (crec.getD 7 0).limb 2 = 0
+  seedTop1 : (crec.getD 8 0).limb 2 = 0
+  seedTop2 : (crec.getD 9 0).limb 2 = 0
   sponge : (⟨permOf [crec.getD 7 0, crec.getD 8 0, crec.getD 9 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     []⟩ : Fs).squeeze = (D.eps, ⟨D.H0.S, []⟩)
   claim : D.H0.claim = crec.getD 6 0 + D.eps * crec.getD 5 0
@@ -235,7 +237,7 @@ selector, the hinted stream is the honest one, and the first loop is entered unl
 has two levels. -/
 def Keep (D : OpenDat) (n : ℕ) (rd : Reader) (σ : Val) : Prop :=
   (∀ s ∈ openPre, DispOk σ s) ∧ logG (σ (.n 0)) = n - pcsMinVars ∧
-    Dest.words rd σ (.heap (.n 6) 0 pcsStreamCap) = D.stream ∧
+    Dest.words rd σ (.heap (.n (val% «pcs_open» "stream")) 0 pcsStreamCap) = D.stream ∧
     (σ (.n 83) = 0 → D.ops.length = 2)
 
 /-- **`pcs_open`'s body at its honest valuation** (`completeAt_flatDemO`'s `hσ`): at a frame
@@ -482,11 +484,13 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
           obtain ⟨q, hq, -⟩ := h2
           exact absurd hq List.not_mem_nil
   -- the valuation
-  obtain ⟨y13, t14, t15, hr0a, hr0b, hr0c⟩ := low_rangeChecked hlow (e := n - pcsMinVars)
-    (K := pcsNSizes - 1) (by show n - 16 ≤ 16; omega) (by show 16 < 2 ^ 16; norm_num)
-  obtain ⟨y77, t78, t79, hr1a, hr1b, hr1c⟩ := low_rangeChecked hlow (e := levelCount n - 1)
-    (K := pcsMaxLevels - 1) (by show levelCount n - 1 ≤ 5; omega) (by show 5 < 2 ^ 16; norm_num)
-  let I : OpenIn := D.inp A n crec y13 t14 t15 y77 t78 t79
+  obtain ⟨selComp, selWord, selCompWord, hr0a, hr0b, hr0c⟩ :=
+    low_rangeChecked hlow (e := n - pcsMinVars) (K := pcsNSizes - 1)
+      (by show n - 16 ≤ 16; omega) (by show 16 < 2 ^ 16; norm_num)
+  obtain ⟨lastComp, lastWord, lastCompWord, hr1a, hr1b, hr1c⟩ :=
+    low_rangeChecked hlow (e := levelCount n - 1) (K := pcsMaxLevels - 1)
+      (by show levelCount n - 1 ≤ 5; omega) (by show 5 < 2 ^ 16; norm_num)
+  let I : OpenIn := D.inp A n crec selComp selWord selCompWord lastComp lastWord lastCompWord
   have hP : I.Ptrs A.b A.ptE A.pt1E A.chainE A.accE A.eqcE A.pointE A.oodpE (levelCount n)
       (n - pcsFold0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hLb.1, hLb.2⟩
   have hsq2 := OpenIn.squeeze I
@@ -509,78 +513,78 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
   have h5s : ∀ k, k < 5 → k < (D.start0 A).length := fun _ hk ↦ hk
   have hside : OpenSide rd I :=
     { sel := ⟨n - pcsMinVars, by show n - 16 < 17; omega, rfl⟩
-      rc0 := ⟨hr0a, by rw [rcBound_eq_gen_pow (by decide)]; exact hr0b, hr0c⟩
-      l17 := openLoad rCrec (hcr 7 (by omega))
-      l18 := openLoad rCrec (hcr 8 (by omega))
-      l19 := openLoad rCrec (hcr 9 (by omega))
-      t17 := hR.t17
-      t18 := hR.t18
-      t19 := hR.t19
-      a54 := by
+      selRange := ⟨hr0a, by rw [rcBound_eq_gen_pow (by decide)]; exact hr0b, hr0c⟩
+      seed0 := openLoad rCrec (hcr 7 (by omega))
+      seed1 := openLoad rCrec (hcr 8 (by omega))
+      seed2 := openLoad rCrec (hcr 9 (by omega))
+      seedTop0 := hR.seedTop0
+      seedTop1 := hR.seedTop1
+      seedTop2 := hR.seedTop2
+      fsAt := by
         rw [hS2]
         exact stateAt_of_readsAt rFs
-      s54 := rStart lvFs (h5s _ (by decide))
-      s6 := rStart lvCursor (h5s _ (by decide))
-      l55 := openLoad rCrec (hcr 6 (by omega))
-      l56 := openLoad rCrec (hcr 5 (by omega))
-      s58 := by
+      fsStored := rStart lvFs (h5s _ (by decide))
+      streamStored := rStart lvCursor (h5s _ (by decide))
+      value := openLoad rCrec (hcr 6 (by omega))
+      oodValue := openLoad rCrec (hcr 5 (by omega))
+      claimStored := by
         show LoadHolds rd (ptr A.chainE) lvClaim (crec.getD 6 0 + I.eps * crec.getD 5 0)
         rw [heps, ← hR.claim]
         exact rStart lvClaim (h5s _ (by decide))
-      l59 := openLoad rCrec (hcr 0 (by omega))
-      l61 := openLoad rCrec (hcr 1 (by omega))
-      l65 := openLoad rCrec (hcr 2 (by omega))
-      s67 := by
+      root0 := openLoad rCrec (hcr 0 (by omega))
+      root1 := openLoad rCrec (hcr 1 (by omega))
+      root2 := openLoad rCrec (hcr 2 (by omega))
+      rootLoStored := by
         show LoadHolds rd (ptr A.chainE) lvRootLo
           (crec.getD 0 0 + word 0 1 * crec.getD 1 0 + word 0 0 1 * crec.getD 2 0)
         rw [← hR.rootLo]
         exact rStart lvRootLo (h5s _ (by decide))
-      l68 := openLoad rCrec (hcr 3 (by omega))
-      l70 := openLoad rCrec (hcr 4 (by omega))
-      s72 := by
+      root3 := openLoad rCrec (hcr 3 (by omega))
+      root4 := openLoad rCrec (hcr 4 (by omega))
+      rootHiStored := by
         show LoadHolds rd (ptr A.chainE) lvRootHi (crec.getD 3 0 + word 0 1 * crec.getD 4 0)
         rw [← hR.rootHi]
         exact rStart lvRootHi (h5s _ (by decide))
-      l73 := by
+      mid := by
         have h := openLoad rSh (k := shMid) (by rw [hF.shape_len]; decide)
         rwa [hF.sh_mid] at h
-      l105 := by
+      yr := by
         have h := openLoad rSh (k := shYr) (by rw [hF.shape_len]; decide)
         rwa [hF.sh_yr] at h
-      l117 := by
+      rest := by
         have h := openLoad rSh (k := shRest) (by rw [hF.shape_len]; decide)
         rwa [hF.sh_rest] at h
-      k73 := gen_pow_isInK _
-      rc75 := by
+      midInK := gen_pow_isInK _
+      lastRange := by
         rw [hP.last, rcBound_eq_gen_pow (by decide)]
         exact ⟨hr1a, hr1b, hr1c⟩
-      s109 := by
+      accZero := by
         have h := openLoad rAcc (k := 0) (by rw [hF.acc_len]; omega)
         rwa [hF.acc0] at h
-      s106 := by
+      closingStored := by
         have h := openLoad rAcc (k := 1) (by rw [hF.acc_len]; omega)
         rwa [hF.acc1] at h
-      l124 := by
+      pointMid := by
         rw [hP.eqcRest]
         have h := openLoad rEqc (k := n - pcsFold0) (by rw [hF.eqc_len]; omega)
         rw [hF.eq_r0] at h
         exact VerifySub.loadHolds_ptr_add.mpr h
-      l134 := by
+      oodMid := by
         rw [hP.eqcRest]
         have h := openLoad rEqc (k := 2 * (pcsMaxVars + 1) + (n - pcsFold0))
           (by rw [hF.eqc_len]; omega)
         rw [hF.eq_r2, Nat.add_comm] at h
         exact VerifySub.loadHolds_ptr_add.mpr h
-      l137 := by
+      glued := by
         rw [hP.accEnd, hc]
         exact VerifySub.loadHolds_ptr_add.mpr
           (openLoad rAcc (k := 2 * D.levels.length) (by rw [hF.acc_len]; omega))
-      l143 := by
+      lastClaim := by
         rw [hP.accEnd, hc]
         exact VerifySub.loadHolds_ptr_add.mpr
           (openLoad rAcc (k := 2 * D.levels.length + 1) (by rw [hF.acc_len]; omega))
-      l138 := openLoad rEqc (by rw [hF.eqc_len]; omega)
-      l140 := openLoad rEqc (by rw [hF.eqc_len]; omega)
+      pointEq := openLoad rEqc (by rw [hF.eqc_len]; omega)
+      oodEq := openLoad rEqc (by rw [hF.eqc_len]; omega)
       fin := hF.terminal }
   have hdo : ∀ s ∈ openPre, DispOk (openVal I) s :=
     openPre_dispOk (i := n - pcsMinVars) (by show n - 16 < 17; omega) (openVal_sel I)
@@ -599,7 +603,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
         (I.chain, lvCursor), (I.crec, 6), (I.crec, 5), (I.chain, lvClaim), (I.crec, 0),
         (I.crec, 1), (I.crec, 2), (I.chain, lvRootLo), (I.crec, 3), (I.crec, 4),
         (I.chain, lvRootHi), (I.shape, shMid), (I.shape, shYr), (I.acc, 0), (I.acc, 1),
-        (I.shape, shRest), (I.eqc * I.w117, 0), (I.eqc * I.w117, 2 * (pcsMaxVars + 1)),
+        (I.shape, shRest), (I.eqc * I.rest, 0), (I.eqc * I.rest, 2 * (pcsMaxVars + 1)),
         (I.acc * (I.last * I.last), 0), (I.eqc, pcsMaxVars + 1 + pcsFold0),
         (I.eqc, 3 * (pcsMaxVars + 1) + pcsFold0), (I.acc * (I.last * I.last), 1)] →
       ∃ i, P.limb 0 * addressOfIndex j = addressOfIndex i ∧ Reg i := by
@@ -709,11 +713,11 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     have h := words_of_readsAt rSt
     rw [hF.stream_len] at h
     exact h
-  · intro h83
-    rw [openVal_83] at h83
+  · intro hcond
+    rw [openVal_levelsCond] at hcond
     have h2 : levelCount n = 2 := by
       by_contra hne
-      exact hP.cond83.mpr hne h83
+      exact hP.levelsCond.mpr hne hcond
     have h0' : D.Hs.length = 0 := by omega
     show (D.levels.map (·.openings) ++ [D.F.openings]).length = 2
     rw [List.length_append, List.length_map, hlv, h0']

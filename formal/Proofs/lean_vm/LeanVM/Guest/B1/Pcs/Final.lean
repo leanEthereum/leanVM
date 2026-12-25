@@ -11,13 +11,11 @@ public import LeanVM.Guest.B1.Pcs.FinalParts
 public import LeanVM.Guest.B1.Pcs.LevelParts
 public import LeanVM.Guest.B1.Pcs.Closing
 public import LeanVM.Guest.B1.Whir.Level
-public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.B1.Fs.Message
 public import LeanVM.Guest.B1.Main.Frames
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_final»
 import LeanVM.Guest.B1.Fs.MessageComplete
-import LeanVM.Guest.B1.Eq.FoldFinal
 import LeanVM.Guest.B1.Bits.Grind
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
@@ -33,15 +31,15 @@ import Mathlib.Tactic.IntervalCases
 
 `pcs_final(lv, ls, pt, tabs, yrsel)` (`LeanVM/Guest/Program/`) is the final level of leanPCS's
 opening: its fold rounds, the final polynomial and the query nonce (`opening_message`), the query
-grind, the positions, the polynomial scaled by its basis' normalizers, the tree, whose root is the
-record's, every query checked against the polynomial (`final_folds`), the closing sumcheck and the
-polynomial at its challenges. It dispatches on the grind's bits, on the pair of the tree's depth
-and its cap's, and five times on `yrsel = g^(yr - 1)`, `yr` the polynomial's variables.
+grind, the positions, the tree, whose root is the record's, every query checked against the
+polynomial (`pcs_final_folds`), the closing sumcheck and the polynomial at its challenges
+(`pcs_closing`). It dispatches on the grind's bits, on the pair of the tree's depth and its cap's,
+and three times on `yrsel = g^(yr - 1)`, `yr` the polynomial's variables.
 
 * `finalBody`: its body, a template in segments (`pcs_final_body`, the kernel's check): the loads
   of the record and the shape (`finalLoads`), the buffers and the range checks (`finalChecks`),
   the fold rounds and the message (`finalMessage`), the inline grind, the queries
-  (`finalQueries`) and, from the positions' pointer `q`, the closing (`finalClosing q`).
+  (`finalQueries`) and the closing (`finalClosing`).
 * `final_holds`: the template, soundly, at a valuation whose calls are the program's: the final
   level runs (`FinalRuns`), its phase the one the tree's call opens.
 
@@ -78,63 +76,59 @@ def finalLoads : List Stmt :=
     .atom (.load (.n 9) (.n 1) lsSqz), .atom (.load (.n 10) (.n 1) lsPair),
     .atom (.load (.n 11) (.n 1) lsQ), .atom (.load (.n 12) (.n 1) lsW)]
 
-/-- The final polynomial's buffer at `13`, its scaled copy's at `14`, the queries' at `15`, and
-the range checks of what the level dispatches on and of the counts it passes on. -/
+/-- The final polynomial's buffer at `13`, the queries' at `14`, and the range checks of what the
+level dispatches on and of the counts it passes on. -/
 def finalChecks : List Stmt :=
-  [.atom (.hint (.alloc (.n 13) (2 ^ pcsYrCap))), .atom (.hint (.alloc (.n 14) (2 ^ pcsYrCap))),
-    .atom (.hint (.alloc (.n 15) (4 * guest_const% LIG_POS_CAP)))] ⧺
-  rcT 8 16 pcsGrindArms ⧺ rcT 4 20 pcsYrCap ⧺ rcT 10 24 pcsPairs ⧺
-  rcT 9 28 (guest_const% PCS_SQZ_CAP - 2) ⧺ rcT 11 32 (2 ^ pcsQBits)
+  [.atom (.hint (.alloc (.n 13) (2 ^ pcsYrCap))),
+    .atom (.hint (.alloc (.n 14) (4 * guest_const% LIG_POS_CAP)))] ⧺
+  rcT 8 15 pcsGrindArms ⧺ rcT 4 19 pcsYrCap ⧺ rcT 10 23 pcsPairs ⧺
+  rcT 9 27 (guest_const% PCS_SQZ_CAP - 2) ⧺ rcT 11 31 (2 ^ pcsQBits)
 
 /-- **The fold rounds and the final polynomial's message**: after the rounds the sponge's pointer
-is `37`, the cursor `38`, the claim `39`; the message returns the nonce's challenge at `40`, its
-proof-of-work lane at `41`, its sponge's pointer at `42` and the cursor at `43`. -/
+is `36`, the cursor `37`, the claim `38`; the message returns the nonce's challenge at `39`, its
+proof-of-work lane at `40`, its sponge's pointer at `41` and the cursor at `42`. -/
 def finalMessage : List Stmt :=
-  [.atom (.const (.n 36) (word (2 ^ pcsFold) 0)),
-    .dispatch (.n 8) foldArms [.n 5, .n 6, .n 7, .n 2, .n 3, .n 36] [.n 37, .n 38, .n 39],
-    .dispatch (.n 4) messageArms [.n 37, .n 38, .n 13] [.n 40, .n 41, .n 42, .n 43]]
+  [.atom (.const (.n 35) (word (2 ^ pcsFold) 0)),
+    .dispatch (.n 8) foldArms [.n 5, .n 6, .n 7, .n 2, .n 3, .n 35] [.n 36, .n 37, .n 38],
+    .dispatch (.n 4) messageArms [.n 36, .n 37, .n 13] [.n 39, .n 40, .n 41, .n 42]]
 
-/-- **The queries**, from the value `q`: the squeezes, the stored count and two, at `q + 1`; the
-positions, their sponge's pointer at `q + 2`; the scaled polynomial; the tree's root at
-`q + 5 ..`, pinned to the record's; and every query checked against the polynomial. -/
-def finalQueries (q : ℕ) : List Stmt :=
-  [.atom (.const (.n q) (word (2 ^ 2) 0)), .atom (.mul (.n (q + 1)) (.n 9) (.n q)),
-    .dispatch (.n 10) positionsArms [.n 40, .n 42, .n 15, .n 3, .n (q + 1)] [.n (q + 2)],
-    .dispatch (.n 4) (scaledTable.map (·.2)) [.n 13, .n 14] [.n (q + 3)],
-    .atom (.load (.n (q + 4)) (.n 1) lsCap),
-    .call fn_idx% «pcs_tree__L0_L5» [.n 15, .n 2, .n 3, .n 11, .n (q + 4), .n 12]
-      [.n (q + 5), .n (q + 6), .n (q + 7)],
-    .atom (.load (.n (q + 8)) (.n 0) lvRootLo),
-    .atom (.const (.n (q + 9)) (word 1 0 1)),
-    .atom (.mul (.n (q + 10)) (.n (q + 5)) (.n (q + 9))),
-    .atom (.const (.n (q + 11)) (word 0 1)),
-    .atom (.mul (.n (q + 12)) (.n (q + 6)) (.n (q + 11))),
-    .atom (.add (.n (q + 13)) (.n (q + 10)) (.n (q + 12))),
-    .atom (.assertEq (.n (q + 8)) (.n (q + 13))),
-    .atom (.load (.n (q + 14)) (.n 0) lvRootHi),
-    .atom (.assertEq (.n (q + 14)) (.n (q + 7))),
-    .dispatch (.n 4) (finalFoldsTable.map (·.2.1)) [.n 15, .n 14, .n 11] [.n (q + 15)]]
+/-- **The queries**: the squeezes, the stored count and two, at `93`; the positions, their
+sponge's pointer at `94`; the tree's root at `96 .. 98`, pinned to the record's; and every query
+checked against the polynomial. -/
+def finalQueries : List Stmt :=
+  [.atom (.const (.n 92) (word (2 ^ 2) 0)), .atom (.mul (.n 93) (.n 9) (.n 92)),
+    .dispatch (.n 10) positionsArms [.n 39, .n 41, .n 14, .n 3, .n 93] [.n 94],
+    .atom (.load (.n 95) (.n 1) lsCap),
+    .call fn_idx% «pcs_tree__L0_L5» [.n 14, .n 2, .n 3, .n 11, .n 95, .n 12]
+      [.n 96, .n 97, .n 98],
+    .atom (.load (.n 99) (.n 0) lvRootLo),
+    .atom (.const (.n 100) (word 1 0 1)),
+    .atom (.mul (.n 101) (.n 96) (.n 100)),
+    .atom (.const (.n 102) (word 0 1)),
+    .atom (.mul (.n 103) (.n 97) (.n 102)),
+    .atom (.add (.n 104) (.n 101) (.n 103)),
+    .atom (.assertEq (.n 99) (.n 104)),
+    .atom (.load (.n 105) (.n 0) lvRootHi),
+    .atom (.assertEq (.n 105) (.n 98)),
+    .dispatch (.n 4) (finalFoldsTable.map (·.2.1)) [.n 14, .n 13, .n 11] [.n 106]]
 
-/-- **The closing**, from the positions' sponge's pointer `q`: the closing rounds, their
-challenges after the level's in `pt`, their claim at `q + 17`; the polynomial at them, at
-`q + 20`. -/
-def finalClosing (q : ℕ) : List Stmt :=
-  [.atom (.const (.n (q + 14)) (word (2 ^ pcsFold) 0)),
-    .atom (.mul (.n (q + 15)) (.n 2) (.n (q + 14))),
-    .dispatch (.n 4) (closingTable.map (·.2)) [.n q, .n 43, .n 39, .n (q + 15)]
-      [.n (q + 16), .n (q + 17)],
-    .atom (.const (.n (q + 18)) (word (2 ^ pcsFold) 0)),
-    .atom (.mul (.n (q + 19)) (.n 2) (.n (q + 18))),
-    .dispatch (.n 4) (foldFinalMsgNames.map (·.1)) [.n 13, .n (q + 19)] [.n (q + 20)],
-    .atom (.copy (.n (q + 21)) (.n (q + 17))), .atom (.copy (.n (q + 22)) (.n (q + 20)))]
+/-- **The closing**: the closing rounds from the positions' sponge, their challenges after the
+level's in `pt`, and the polynomial at them: the closing claim at `109` and the polynomial's value
+at `110`. -/
+def finalClosing : List Stmt :=
+  [.atom (.const (.n 107) (word (2 ^ pcsFold) 0)),
+    .atom (.mul (.n 108) (.n 2) (.n 107)),
+    .dispatch (.n 4) (closingTable.map (·.2)) [.n 94, .n 42, .n 38, .n 108, .n 13]
+      [.n 109, .n 110],
+    .atom (.copy (.n 111) (.n 109)), .atom (.copy (.n 112) (.n 110))]
 
 /-- `pcs_final`'s body but its return. -/
 def finalFlat : List Stmt :=
-  finalLoads ⧺ finalChecks ⧺ finalMessage ⧺ gcInlineT queryGrind 44 (.n 41) (.n 3) ⧺
-    finalQueries 93 ⧺ finalClosing 95
+  finalLoads ⧺ finalChecks ⧺ finalMessage ⧺ gcInlineT queryGrind 43 (.n 40) (.n 3) ⧺
+    finalQueries ⧺ finalClosing
 
 /-- **`pcs_final`'s body.** -/
-def finalBody : List Stmt := finalFlat ⧺ [.ret [.n 116, .n 117]]
+def finalBody : List Stmt := finalFlat ⧺ [.ret [.n 111, .n 112]]
 
 /-- **`pcs_final`'s core function is its template.** -/
 theorem pcs_final_body : FnIs fn_idx% «pcs_final» (osParams 5) finalBody :=
@@ -146,17 +140,11 @@ theorem finalFlat_flat : finalFlat.all Whir.Stmt.flat = true := by
 
 /-! ## The tables' arms -/
 
-theorem scaledTable_idx : ∀ j (hj : j < scaledTable.length), scaledTable[j].1 = j + 1 := by
-  decide
-
 theorem finalFoldsTable_idx :
     ∀ j (hj : j < finalFoldsTable.length), finalFoldsTable[j].1 = j + 1 := by decide
 
 theorem closingTable_idx : ∀ j (hj : j < closingTable.length), closingTable[j].1 = j + 1 := by
   decide
-
-theorem foldFinalMsgNames_idx :
-    ∀ j (hj : j < foldFinalMsgNames.length), foldFinalMsgNames[j].2 = j + 1 := by decide
 
 /-- A final polynomial's message is deployed. -/
 theorem message_deployed {yr : ℕ} (h1 : 1 ≤ yr) (h5 : yr ≤ 5) : (2 ^ yr, 1) ∈ omDeployed := by
@@ -184,10 +172,10 @@ theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C
     (hS : PtrOf rd st.fs S) (hshape : LevelShapeAt rd (σ (.n 1)) n (levelCount n - 1))
     (hyr : σ (.n 4) = gen ^ (residualVars n - 1)) (hwt : WinTabs rd (σ (.n 3)))
     (hsplit : SplitTabs rd (σ (.n 3))) (hok : AllOk C rd σ finalFlat) :
-    ∃ (d : FinalData), FinalRuns rd n (levelCount n - 1) (σ (.n 2)) S st d (σ (.n 116))
-        (σ (.n 117)) ∧
-      d.phase = ph (σ (.n 15) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n (levelCount n - 1))
-        [σ (.n 98), σ (.n 99), σ (.n 100)] := by
+    ∃ (d : FinalData), FinalRuns rd n (levelCount n - 1) (σ (.n 2)) S st d (σ (.n 111))
+        (σ (.n 112)) ∧
+      d.phase = ph (σ (.n 14) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n (levelCount n - 1))
+        [σ (.n 96), σ (.n 97), σ (.n 98)] := by
   -- the level's numbers
   obtain ⟨hc2, hc6⟩ := levelCount_bounds h16 h32
   set i := levelCount n - 1 with hid
@@ -227,26 +215,26 @@ theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C
   obtain ⟨⟨⟨⟨⟨hL, -⟩, hM⟩, hG⟩, hQ⟩, hC⟩ := hok
   -- the record's start and the shape's counts
   simp only [finalLoads, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds] at hL
-  obtain ⟨l5, l6, l7, l8, l9, l10, l11, l12⟩ := hL
+  obtain ⟨lFs, lCur, lClaim, lGrind, lSqz, lPair, lQ, lW⟩ := hL
   obtain ⟨tFs, tCur, tClaim, -, -⟩ := id hst
   obtain ⟨sQ, -, -, sSqz, sGrind, sPair, sW, sCap, -⟩ := hshape
-  have e5 : σ (.n 5) = st.fs := loadHolds_unique l5 tFs
-  have e6 : σ (.n 6) = st.cursor := loadHolds_unique l6 tCur
-  have e7 : σ (.n 7) = st.claim := loadHolds_unique l7 tClaim
-  have e8 : σ (.n 8) = gen ^ levelFoldGrind n i := loadHolds_unique l8 sGrind
-  have e9 : σ (.n 9) = gen ^ (levelSqueezes n i - 2) := loadHolds_unique l9 sSqz
-  have e10 : σ (.n 10) = gen ^ levelPair n i := loadHolds_unique l10 sPair
-  have e11 : σ (.n 11) = gen ^ levelQueries n i := loadHolds_unique l11 sQ
+  have eFs : σ (.n 5) = st.fs := loadHolds_unique lFs tFs
+  have eCur : σ (.n 6) = st.cursor := loadHolds_unique lCur tCur
+  have eClaim : σ (.n 7) = st.claim := loadHolds_unique lClaim tClaim
+  have eGrind : σ (.n 8) = gen ^ levelFoldGrind n i := loadHolds_unique lGrind sGrind
+  have eSqz : σ (.n 9) = gen ^ (levelSqueezes n i - 2) := loadHolds_unique lSqz sSqz
+  have ePair : σ (.n 10) = gen ^ levelPair n i := loadHolds_unique lPair sPair
+  have eQ : σ (.n 11) = gen ^ levelQueries n i := loadHolds_unique lQ sQ
   -- the fold rounds
   simp only [finalMessage, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds, List.map_cons,
     List.map_nil] at hM
-  obtain ⟨c36, hfd, hmd⟩ := hM
-  rw [c36, word_two_pow hpf] at hfd
+  obtain ⟨cFold, hfd, hmd⟩ := hM
+  rw [cFold, word_two_pow hpf] at hfd
   obtain ⟨rs, hrsl, hrsR, as, claim1, S1, hrun, hasR, p1, hp1, hrets1⟩ :=
-    foldDispatch_sound hle L hκ hκ11 hrd hfd e8 hGlt (lt_of_lt_of_le hpf (by decide))
-      (by rw [e5]; exact hS) hwt
+    foldDispatch_sound hle L hκ hκ11 hrd hfd eGrind hGlt (lt_of_lt_of_le hpf (by decide))
+      (by rw [eFs]; exact hS) hwt
   simp only [List.cons.injEq, and_true] at hrets1
-  obtain ⟨e37, e38, e39⟩ := hrets1
+  obtain ⟨eP1, eCur1, eClaim1⟩ := hrets1
   have hasl : as.length = pcsFold := by rw [length_foldRun hrun, hrsl]
   -- the final polynomial and the query nonce
   obtain ⟨hk1, hmc⟩ := dispatch_arm hmd hyr (by omega) (by simp [messageArms]; decide)
@@ -254,127 +242,111 @@ theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C
   rw [show Y - 1 + 1 = Y by omega] at hmc
   obtain ⟨fold, hfl, hfR, hfO, nn, hnn, p2, hp2, hrets2⟩ :=
     ((opening_message_holds _ (message_deployed hy1 hy5) rd _ _).mp (hle _ _ _ hmc)).sound
-      (by rw [e37]; exact hp1)
+      (by rw [eP1]; exact hp1)
   simp only [↓reduceIte, List.cons.injEq, and_true] at hrets2
-  obtain ⟨e40, e41, e42, e43⟩ := hrets2
+  obtain ⟨eW0, ePow, eP2, eCur2⟩ := hrets2
   set Q := ((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).nonceState nn with hQd
   have hp2' : StateAt rd p2 Q := hp2
   -- the query grind
-  have hgc := (gcInline_sound hκ hκ11 L hrd (b := queryGrind) (by decide) (w := .n 41)
+  have hgc := (gcInline_sound hκ hκ11 L hrd (b := queryGrind) (by decide) (w := .n 40)
     (tabs := .n 3) hwt (holdsList_of_allOk (gcInlineT_flat _ _ _ _) hG)).1
   have hgok : ((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).GrindOk Whir.queryGrindingBits nn :=
-    (grindOk_iff nn).mpr (by rw [e41] at hgc; exact hgc)
+    (grindOk_iff nn).mpr (by rw [ePow] at hgc; exact hgc)
   -- the positions
   simp only [finalQueries, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds, List.map_cons,
     List.map_nil] at hQ
-  obtain ⟨c93, m94, hpd, hsd, lcap, htc, lLo, c7, m8, c9, m10, a11, aeq, lHi, aeq2, hffd⟩ := hQ
-  have e94 : σ (.n 94) = gen ^ levelSqueezes n i := by
-    rw [m94, c93, word_two_pow (show 2 < 64 by decide), e9, ← pow_add,
+  obtain ⟨cTwo, mSq, hpd, lcap, htc, lLo, cYi, mLo, cY, mHi, aRoot, aeq, lHi, aeq2, hffd⟩ := hQ
+  have eSq : σ (.n 93) = gen ^ levelSqueezes n i := by
+    rw [mSq, cTwo, word_two_pow (show 2 < 64 by decide), eSqz, ← pow_add,
       Nat.sub_add_cancel (levelSqueezes_two h16 h32 hi)]
-  have hlp := positionsDispatch_sound hle L hκ hrd hpd e10 hPlt hS1 hSo hwt e94
+  have hlp := positionsDispatch_sound hle L hκ hrd hpd ePair hPlt hS1 hSo hwt eSq
   rw [show pairDepth (levelPair n i) = levelDepth n i from hPD,
     show pairCap (levelPair n i) = levelCapDepth n i from hPC] at hlp
-  obtain ⟨hdec, t3, ht3, e95⟩ := hlp.sound (by rw [e42]; exact hp2'.ptrOf)
-  simp only [List.cons.injEq, and_true] at e95
-  rw [e40] at hdec
+  obtain ⟨hdec, t3, ht3, eP3⟩ := hlp.sound (by rw [eP2]; exact hp2'.ptrOf)
+  simp only [List.cons.injEq, and_true] at eP3
+  rw [eW0] at hdec
   set qs := sqPositions (levelDepth n i) (sqSample (challengeOf Q) Q) (levelQueries n i) with hqs
   have hqsl : qs.length = levelQueries n i := by simp [qs, sqPositions]
   have hpos := sq_positions (rd := rd) (d := levelDepth n i) (cd := levelCapDepth n i)
     (po := 0) (S := levelSqueezes n i) (Q := levelQueries n i) (w := sqSample (challengeOf Q) Q)
-    (queries := σ (.n 15)) (tabs := σ (.n 3)) hP1 rfl
+    (queries := σ (.n 14)) (tabs := σ (.n 3)) hP1 rfl
     (fun j hj ↦ by rw [Nat.zero_add]; exact hdec j hj)
   simp only [pow_zero, mul_one] at hpos
-  have hposAt : ∀ j (hj : j < qs.length), LoadHolds rd (σ (.n 15)) j (eOfNat qs[j]) := fun j hj ↦ by
+  have hposAt : ∀ j (hj : j < qs.length), LoadHolds rd (σ (.n 14)) j (eOfNat qs[j]) := fun j hj ↦ by
     have := (hpos j (by rw [← hqsl]; exact hj)).1
     rwa [List.getD_eq_getElem _ _ hj] at this
-  -- the scaled polynomial
-  have hyl : Y - 1 < 5 := by omega
-  obtain ⟨hk2, hsc⟩ := dispatch_arm hsd hyr (by omega) (by decide)
-  simp only [List.getElem_map] at hsc
-  have hscM := pcs_final_scaled_sound _ (List.getElem_mem _) rd _ _ (hle _ _ _ hsc)
-  rw [scaledTable_idx, show Y - 1 + 1 = Y by omega] at hscM
   -- the tree, and its root
-  have hargsT : [σ (.n 11), σ (.n 97), σ (.n 12)] = treeShapeArgs n i := by
-    rw [treeShapeArgs, e11, loadHolds_unique lcap sCap, loadHolds_unique l12 sW]
-  set phase := ph (σ (.n 15) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n i)
-    [σ (.n 98), σ (.n 99), σ (.n 100)] with hphase
-  have htc' : C fn_idx% «pcs_tree__L0_L5» (σ (.n 15) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n i)
-      [σ (.n 98), σ (.n 99), σ (.n 100)] := by rw [← hargsT]; exact htc
+  have hargsT : [σ (.n 11), σ (.n 95), σ (.n 12)] = treeShapeArgs n i := by
+    rw [treeShapeArgs, eQ, loadHolds_unique lcap sCap, loadHolds_unique lW sW]
+  set phase := ph (σ (.n 14) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n i)
+    [σ (.n 96), σ (.n 97), σ (.n 98)] with hphase
+  have htc' : C fn_idx% «pcs_tree__L0_L5» (σ (.n 14) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n i)
+      [σ (.n 96), σ (.n 97), σ (.n 98)] := by rw [← hargsT]; exact htc
   obtain ⟨root, hroot, hopens⟩ := htree _ _ htc' rfl himg hwt hsplit as qs (hasl.trans hfold.symm)
     hasR hqsl fun j hj ↦ by
       have := hpos j (hqsl ▸ hj)
       rwa [List.getD_eq_getElem _ _ hj] at this
   obtain rfl : root = st.root :=
     root_pin hst hroot lLo
-      (by rw [← word_y_inv, ← word_y, ← c7, ← c9, ← m8, ← m10, ← a11]; exact aeq) lHi aeq2
+      (by rw [← word_y_inv, ← word_y, ← cYi, ← cY, ← mLo, ← mHi, ← aRoot]; exact aeq) lHi aeq2
   have hphl : phase.length = qs.length := by rw [← hopens.index, List.length_map]
   -- every query against the polynomial
   obtain ⟨hk3, hffc⟩ := dispatch_arm hffd hyr (by omega) (by decide)
   simp only [List.getElem_map] at hffc
   have hffM := pcs_final_folds_sound _ (List.getElem_mem _) rd _ _ (hle _ _ _ hffc)
-  rw [finalFoldsTable_idx, show Y - 1 + 1 = Y by omega] at hffM
-  obtain ⟨-, hff⟩ := hffM
-  rw [e11] at hff
+  rw [finalFoldsTable_idx, show Y - 1 + 1 = Y by omega, eQ] at hffM
   have hreq : ∀ k (_ : k < qs.length) (ho : k < phase.length),
       foldRow (specLanes i phase[k].leaf) as = novelEval fold (subspaceAt Y (K.ofBits qs[k])) := by
     intro k hk ho
-    have hv : LoadHolds rd (σ (.n 15)) (qFold + k)
+    have hv : LoadHolds rd (σ (.n 14)) (qFold + k)
         (foldRow (lanesOf (if i = 0 then 1 else 0) phase[k].leaf) as) := hopens.fold k ho
     rw [lanesOf_base i] at hv
-    exact final_check hy1 hy5 hscM hQ0 (lt_of_lt_of_le hQlt (by decide)) hff hfl hfO
+    exact final_check hy1 hy5 hQ0 (lt_of_lt_of_le hQlt (by decide)) hffM hfl hfO
       (by rw [← hqsl]; exact hk) (hposAt k hk) hv
   -- the closing rounds and the polynomial at their challenges
   simp only [finalClosing, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds, List.map_cons,
     List.map_nil] at hC
-  obtain ⟨c109, m110, hcd, c113, m114, hfmd, cp116, cp117⟩ := hC
+  obtain ⟨cTail, mTail, hcd, cpClaim, cpRes⟩ := hC
   set F3 : Fs := ((⟨Q, []⟩ : Fs).squeezeN (levelSqueezes n i - 1)).2 with hF3
   obtain ⟨hk4, hcc⟩ := dispatch_arm hcd hyr (by omega) (by decide)
   simp only [List.getElem_map] at hcc
   have hcM := pcs_closing_sound _ (List.getElem_mem _) rd (S := F3.state)
-    (by rw [e95]; exact ht3) (hle _ _ _ hcc)
+    (by rw [eP3]; exact ht3) (hle _ _ _ hcc)
   rw [closingTable_idx, show Y - 1 + 1 = Y by omega] at hcM
-  obtain ⟨crounds, hcl, hcR, tail, claimF, S2, hclose, htailR, p3, -, hrets3⟩ := hcM
+  obtain ⟨crounds, hcl, hcR, tail, claimF, S2, hclose, htailR, m, hml, hmR, hrets3⟩ := hcM
   simp only [List.cons.injEq, and_true] at hrets3
-  obtain ⟨-, e112⟩ := hrets3
+  obtain ⟨eClaimF, eRes⟩ := hrets3
   have htl : tail.length = Y := by rw [length_foldRun hclose, hcl]
-  have e110 : σ (.n 110) = σ (.n 2) * gen ^ as.length := by
-    rw [m110, c109, word_two_pow hpf, hasl]
-  obtain ⟨hk5, hfc⟩ := dispatch_arm hfmd hyr (by omega) (by decide)
-  simp only [List.getElem_map] at hfc
-  have hfM := (fold_final_msg_holds _ (List.getElem_mem _) rd _ _).mp (hle _ _ _ hfc)
-  rw [foldFinalMsgNames_idx, show Y - 1 + 1 = Y by omega] at hfM
-  obtain ⟨m, ps, hml, hpsl, hmR, hpsR, hret5⟩ := hfM
-  obtain rfl : m = fold := readsAt_unique hmR hfO (by rw [hml, hfl])
-  rw [m114, c113, word_two_pow hpf, ← hasl, ← e110] at hpsR
-  obtain rfl : ps = tail := readsAt_unique hpsR htailR (by rw [hpsl, htl])
-  simp only [List.cons.injEq, and_true] at hret5
+  have eTail : σ (.n 108) = σ (.n 2) * gen ^ as.length := by
+    rw [mTail, cTail, word_two_pow hpf, hasl]
+  obtain rfl : fold = m := readsAt_unique hfO hmR (by rw [hfl, hml])
   -- the run
-  rw [e39] at hclose
-  refine ⟨⟨foldWords (levelFoldGrind n i) rs ++ (m ++ [nn] ++ foldWords 0 crounds), as, ps,
+  rw [eClaim1] at hclose
+  refine ⟨⟨foldWords (levelFoldGrind n i) rs ++ (fold ++ [nn] ++ foldWords 0 crounds), as, tail,
     phase⟩, ⟨?_, ?_, hopens.agrees, ⟨by rw [hasl, hfold], htl⟩, ?_⟩, rfl⟩
   · -- the stream
-    have hcur1 : σ (.n 38) = st.cursor * gen ^ (foldWords (levelFoldGrind n i) rs).length := by
-      rw [e38, e6, length_foldWords, hrsl]
-    have hcur2 : σ (.n 43) = σ (.n 38) * gen ^ (m ++ [nn]).length := by
-      rw [e43, List.length_append, hfl]
+    have hcur1 : σ (.n 37) = st.cursor * gen ^ (foldWords (levelFoldGrind n i) rs).length := by
+      rw [eCur1, eCur, length_foldWords, hrsl]
+    have hcur2 : σ (.n 42) = σ (.n 37) * gen ^ (fold ++ [nn]).length := by
+      rw [eCur2, List.length_append, hfl]
       rfl
-    refine readsAt_append.mpr ⟨by rw [← e6]; exact hrsR, readsAt_append.mpr
+    refine readsAt_append.mpr ⟨by rw [← eCur]; exact hrsR, readsAt_append.mpr
       ⟨readsAt_append.mpr ⟨by rw [← hcur1]; exact hfR, ?_⟩, by rw [← hcur1, ← hcur2]; exact hcR⟩⟩
     rw [← hcur1, hfl]
     exact readsAt_one (hnn rfl)
   · -- the challenges
-    exact readsAt_append.mpr ⟨hasR, by rw [← e110]; exact htailR⟩
+    exact readsAt_append.mpr ⟨hasR, by rw [← eTail]; exact htailR⟩
   · -- the Spec's final level
     intro ws roots hlen hroots
     have hmu : Y = n - (ws.alphas ++ as).length := by
       rw [List.length_append, hasl, ← hfold]
       omega
     have hr := finalStep_runs n (levelFold 0) i (levelAt n i) ws (rounds := rs)
-      (by rw [hrsl]; exact hfold.symm) hrun roots hroots hmu m hfl nn hP1 hQ0 hgok qs rfl F3 rfl
+      (by rw [hrsl]; exact hfold.symm) hrun roots hroots hmu fold hfl nn hP1 hQ0 hgok qs rfl F3 rfl
       phase hphl hopens.openPhase hreq hcl hclose
-    refine ⟨_, _, hr, by rw [cp117, hret5], rfl, rfl, ?_⟩
-    show claimF + (ws.claim - σ (.n 7)) * as.prod * ps.prod - σ (.n 116) = _
-    rw [cp116, e112, e7, List.prod_append]
+    refine ⟨_, _, hr, by rw [cpRes, eRes], rfl, rfl, ?_⟩
+    show claimF + (ws.claim - σ (.n 7)) * as.prod * tail.prod - σ (.n 111) = _
+    rw [cpClaim, eClaimF, eClaim, List.prod_append]
     ring
 
 /-! ## The call -/

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.FinalLeaves
 
-  Four callees of `pcs_final`, placed, each a leaf of the final level's shape.
+  Two callees of `pcs_final`, placed, each a leaf of the final level's shape.
 -/
 
 module
@@ -14,18 +14,16 @@ public import LeanVM.Guest.B1.Place.FfAt
 public import LeanVM.Guest.B1.Place.ArmKids
 public import LeanVM.Guest.B1.Place.ArmPtrs
 public import LeanVM.Guest.B1.Place.LqAtOP
-public import LeanVM.Guest.B1.Eq.FoldFinal
 public import LeanVM.Guest.B1.Common.NoWitMute
 public import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
-import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Whir.CHonFields5
 import LeanVM.Guest.B1.Common.Find
 import Mathlib.Tactic.IntervalCases
 
 /-!
-# Four callees of `pcs_final`, placed
+# Two callees of `pcs_final`, placed
 
 At the final level of `2^n` words, `Y = residualVars n`, on the accepted level `H`
 (`FinalHonest`), each of these callees of `pcs_final` is complete, placed, at its leaf of
@@ -34,15 +32,11 @@ At the final level of `2^n` words, `Y = residualVars n`, on the accepted level `
 * `opening_message_placed`: `opening_message__L{2^Y}_L1` reads the final polynomial and the query
   nonce at the cursor, copies the polynomial and returns a pointer to the run of the state the
   positions are drawn from;
-* `pcs_final_scaled_placed`: `pcs_final_scaled__L{Y}` writes the polynomial's scaled copy;
-* `pcs_final_folds_placed`: `pcs_final_folds__L{Y}` checks each query's fold against the scaled
-  copy, a node of the `final_folds` it calls;
-* `fold_final_msg_placed`: `fold_final_msg__L{Y}` returns the polynomial at the closing
-  challenges.
+* `pcs_final_folds_placed`: `pcs_final_folds__L{Y}` writes the polynomial's scaled copy in its own
+  buffer and checks each query's fold against it, a node of the `final_folds` it calls.
 
-The two pure ones and `fold_final_msg` take their words from the leaf's bound. The message's
-frame and the checks' frames are compared with their leaves' bounds by the kernel
-(`finalLeavesOk_all`, `finalFoldsOk_all`).
+The message's frame, and the checks' frame, buffer and `final_folds`' frames, are compared with
+their leaves' bounds by the kernel (`messageOk_all`, `finalFoldsOk_all`).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -54,7 +48,7 @@ open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Protocol.Compile (dsObserve challengeOf)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.VerifySub (ptr)
+open LeanVM.Guest.B1.VerifySub (ptr ptr_limb)
 open LeanPcs
 
 @[expose] public section
@@ -62,16 +56,6 @@ open LeanPcs
 variable {cert : FnId → V → ℕ}
 
 /-! ## The arms -/
-
-/-- The scaled copy's arm of `Y` variables. -/
-theorem scaledArm_mem {Y : ℕ} (h1 : 1 ≤ Y) (h5 : Y ≤ 5) :
-    (Y, (scaledTable.map (·.2)).getD (Y - 1) 0) ∈ scaledTable := by
-  interval_cases Y <;> decide
-
-/-- The polynomial's evaluation's arm of `Y` variables. -/
-theorem foldMsgArm_mem {Y : ℕ} (h1 : 1 ≤ Y) (h5 : Y ≤ 5) :
-    ((foldFinalMsgNames.map (·.1)).getD (Y - 1) 0, Y) ∈ foldFinalMsgNames := by
-  interval_cases Y <;> decide
 
 /-- The message's arm of `Y` variables is `opening_message__L{2^Y}_L1`, a deployed message. -/
 theorem messageArm_eq {Y : ℕ} (h1 : 1 ≤ Y) (h5 : Y ≤ 5) :
@@ -91,26 +75,6 @@ theorem finalFoldsArm_mem {Y : ℕ} (h1 : 1 ≤ Y) (h5 : Y ≤ 5) :
   interval_cases Y <;> decide +kernel
 
 /-! ## No witness entry, exact at every node -/
-
-theorem scaled_noWit : ∀ e ∈ scaledTable, NoWitG e.2 := by
-  have h : (scaledTable.all fun e ↦ noWitCallee (idx% «pcs_final») e.2) = true := by
-    decide +kernel
-  exact fun e he ↦ noWitG_of_callee (List.all_eq_true.mp h e he)
-
-theorem scaled_exactOk : ∀ e ∈ scaledTable, ExactOk e.2 := by
-  have h : (scaledTable.all fun e ↦ exactCallee (idx% «pcs_final») e.2) = true := by
-    decide +kernel
-  exact fun e he ↦ .free (exactFreeG_of_callee (List.all_eq_true.mp h e he))
-
-theorem foldMsg_noWit : ∀ e ∈ foldFinalMsgNames, NoWitG e.1 := by
-  have h : (foldFinalMsgNames.all fun e ↦ noWitCallee (idx% «pcs_final») e.1) = true := by
-    decide +kernel
-  exact fun e he ↦ noWitG_of_callee (List.all_eq_true.mp h e he)
-
-theorem foldMsg_exactOk : ∀ e ∈ foldFinalMsgNames, ExactOk e.1 := by
-  have h : (foldFinalMsgNames.all fun e ↦ exactCallee (idx% «pcs_final») e.1) = true := by
-    decide +kernel
-  exact fun e he ↦ .free (exactFreeG_of_callee (List.all_eq_true.mp h e he))
 
 theorem message_noWit : ∀ g ∈ messageArms, NoWitG g := by
   have h : (messageArms.all fun g ↦ noWitCallee (idx% «pcs_final») g) = true := by
@@ -132,35 +96,26 @@ theorem finalFolds_exactOk : ∀ e ∈ finalFoldsTable, ExactOk e.2.1 := by
     decide +kernel
   exact fun e he ↦ .free (exactFreeG_of_callee (List.all_eq_true.mp h e he))
 
-theorem scaled_pure : coreProgram.PureIn (scaledTable.map (·.2)) :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
-
-theorem foldMsg_pure : coreProgram.PureIn (foldFinalMsgNames.map (·.1)) :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
-
 /-! ## The words -/
 
-/-- **The leaves at the selector `y` are counted**: the scaled copy and the evaluation have a
-words bound, and the message's frame is within its leaf's. -/
-def finalLeavesOkG (cert : FnId → Cert) (fs : FnId → ℕ) (y : ℕ) : Bool :=
-  ((armShp pcsScaledArms y []).eval true cert fs).isSome &&
-    ((armShp pcsFoldMsgArms y []).eval true cert fs).isSome &&
-    match (armShp pcsMessageArms y []).eval true cert fs with
-    | some v => Nat.ble (fs (pcsMessageArms.getD y 0)) v
-    | none => false
+/-- **The message at the selector `y` is counted**: its frame is within its leaf's bound. -/
+def messageOkG (cert : FnId → Cert) (fs : FnId → ℕ) (y : ℕ) : Bool :=
+  match (armShp pcsMessageArms y []).eval true cert fs with
+  | some v => Nat.ble (fs (pcsMessageArms.getD y 0)) v
+  | none => false
 
-/-- Every selector's leaves are counted, at the certificates and the frame sizes by index. -/
-theorem finalLeavesOk_all : (List.range 5).all (finalLeavesOkG wcertFast fsFast) = true := by
+/-- Every selector's message is counted, at the certificates and the frame sizes by index. -/
+theorem messageOk_all : (List.range 5).all (messageOkG wcertFast fsFast) = true := by
   decide +kernel
 
-theorem finalLeavesOk {y : ℕ} (hy : y < 5) : finalLeavesOkG wcertOf Deployed.fs y = true := by
-  have h := List.all_eq_true.mp finalLeavesOk_all y (List.mem_range.mpr hy)
+theorem messageOk {y : ℕ} (hy : y < 5) : messageOkG wcertOf Deployed.fs y = true := by
+  have h := List.all_eq_true.mp messageOk_all y (List.mem_range.mpr hy)
   rw [wcertFast_eq, fsFast_eq] at h
   exact h
 
 /-- **The checks of the final level of `2^n` words are counted**: its queries are among its
-squeezes' positions and below `2^20`, and the checks' frame with its `final_folds`' frames is
-within its leaf's bound. -/
+squeezes' positions and below `2^20`, and the checks' frame, the copy's buffer and its
+`final_folds`' frames are within its leaf's bound. -/
 def finalFoldsOkG (cert : FnId → Cert) (fs : FnId → ℕ) (n : ℕ) : Bool :=
   decide (levelQueries n (levelCount n - 1) ≤
       levelSqueezes n (levelCount n - 1) * (192 / levelDepth n (levelCount n - 1))) &&
@@ -168,6 +123,7 @@ def finalFoldsOkG (cert : FnId → Cert) (fs : FnId → ℕ) (n : ℕ) : Bool :=
     match (armShp pcsFinalFoldsArms (residualVars n - 1)
       [(2, levelQueries n (levelCount n - 1))]).eval true cert fs with
     | some v => Nat.ble (fs (pcsFinalFoldsArms.getD (residualVars n - 1) 0) +
+        2 ^ residualVars n +
         ffN fs (finalFoldsOf (residualVars n)) (ffLoopOf (finalFoldsOf (residualVars n)))
           (levelQueries n (levelCount n - 1))) v
     | none => false
@@ -181,58 +137,6 @@ theorem finalFoldsOk {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
   have h := List.all_eq_true.mp finalFoldsOk_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)
   rw [wcertFast_eq, fsFast_eq] at h
   exact h
-
-/-! ## The scaled copy -/
-
-/-- **`pcs_final_scaled__L{Y}`, placed**: on the final polynomial at `fmsgE` and its scaled copy
-at `hsE`, it returns `0`. -/
-theorem pcs_final_scaled_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest)
-    (hok : H.Ok n) {Lin : Layout} {fmsgE hsE : ℕ} (hmsg : (fmsgE, H.fold) ∈ Lin)
-    (hhs : (hsE, finalHsW H n) ∈ Lin) :
-    PlacedAt cert ((scaledTable.map (·.2)).getD (residualVars n - 1) 0) Lin [ptr fmsgE, ptr hsE]
-      (Returns [0]) (armShp pcsScaledArms (residualVars n - 1) []) [] := by
-  obtain ⟨-, hY1, hY5⟩ := levelVars_last h16 h32
-  have hmem := scaledArm_mem hY1 hY5
-  have hc := finalLeavesOk (y := residualVars n - 1) (by omega)
-  simp only [finalLeavesOkG, Bool.and_eq_true] at hc
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hc.1.1
-  rw [armShp, scaledArms_eq] at hv ⊢
-  refine placedAt_of_leaf hv le_rfl (fun _ h ↦ absurd h List.not_mem_nil)
-    (CompleteAtDTBR.static (scaled_noWit _ hmem) (scaled_exactOk _ hmem)
-      (CompleteAtDTB.toR (T := fun _ ↦ True) ?_))
-  exact (completeAt_of_rel_pureBat scaled_pure (List.mem_map.mpr ⟨_, hmem, rfl⟩)
-    (fun rd hL ↦ pcs_final_scaled_complete _ hmem rd (fun c ↦ H.fold.getD c 0) fun c hc ↦
-      ⟨load_of_memL hL hmsg (by rw [hok.fold]; exact hc) rfl,
-        load_of_memL hL hhs (by rw [finalHsW, List.length_map, List.length_range]; exact hc)
-          (getD_map_range _ hc)⟩) 16
-    fun rd t hn hv' hb ↦ Shp.leaf_total_le Deployed.fs_tailKey_le w_checked w_handOk hv hn hv' hb
-      fun _ h ↦ absurd h List.not_mem_nil).toDTB
-
-/-! ## The polynomial at the closing challenges -/
-
-/-- **`fold_final_msg__L{Y}`, placed**: on the final polynomial at `fmsgE` and the closing
-challenges at `tlE`, it returns the polynomial at them. -/
-theorem fold_final_msg_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest)
-    (hok : H.Ok n) {Lin : Layout} {fmsgE tlE : ℕ} (hmsg : (fmsgE, H.fold) ∈ Lin)
-    (htl : (tlE, H.tail) ∈ Lin) :
-    PlacedAt cert ((foldFinalMsgNames.map (·.1)).getD (residualVars n - 1) 0) Lin
-      [ptr fmsgE, ptr tlE] (Returns [multilinearEval H.fold H.tail])
-      (armShp pcsFoldMsgArms (residualVars n - 1) []) [] := by
-  obtain ⟨-, hY1, hY5⟩ := levelVars_last h16 h32
-  have hmem := foldMsgArm_mem hY1 hY5
-  have hc := finalLeavesOk (y := residualVars n - 1) (by omega)
-  simp only [finalLeavesOkG, Bool.and_eq_true] at hc
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hc.1.2
-  have htail : H.tail.length = residualVars n := (length_foldRun hok.close).trans hok.crounds
-  rw [armShp, foldMsgArms_eq] at hv ⊢
-  refine placedAt_of_leaf hv le_rfl (fun _ h ↦ absurd h List.not_mem_nil)
-    (CompleteAtDTBR.static (foldMsg_noWit _ hmem) (foldMsg_exactOk _ hmem)
-      (CompleteAtDTB.toR (T := fun _ ↦ True) ?_))
-  refine (completeAt_of_rel_pureBat foldMsg_pure (List.mem_map.mpr ⟨_, hmem, rfl⟩)
-    (fun rd hL ↦ (fold_final_msg_holds _ hmem rd _ _).mpr ?_) 16
-    fun rd t hn hv' hb ↦ Shp.leaf_total_le Deployed.fs_tailKey_le w_checked w_handOk hv hn hv' hb
-      fun _ h ↦ absurd h List.not_mem_nil).toDTB
-  exact ⟨H.fold, H.tail, hok.fold, htail, hL _ hmsg, hL _ htl, rfl⟩
 
 /-! ## The final polynomial's message -/
 
@@ -262,9 +166,8 @@ theorem opening_message_placed (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (
   obtain ⟨hname, hdep⟩ := messageArm_eq hY1 hY5
   have hg : messageArms.getD (residualVars n - 1) 0 ∈ messageArms :=
     mem_getD (by rw [show messageArms.length = 5 from rfl]; omega)
-  have hc := finalLeavesOk (y := residualVars n - 1) (by omega)
-  simp only [finalLeavesOkG, Bool.and_eq_true] at hc
-  obtain ⟨-, hc⟩ := hc
+  have hc := messageOk (y := residualVars n - 1) (by omega)
+  unfold messageOkG at hc
   rw [armShp, messageArms_eq] at hc ⊢
   split at hc
   swap
@@ -284,103 +187,188 @@ theorem opening_message_placed (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (
 
 /-! ## The queries' checks -/
 
-/-- `pcs_final_folds`' body before its `ret`. -/
-def finalFoldsPre (ff : FnId) : List Stmt :=
-  [.call ff [.n 0, .n 1, .n 2] [], .atom (.const (.n 3) (word 0 0))]
+section Static
 
-theorem finalFoldsBody_eq (ff : FnId) : finalFoldsBody ff = finalFoldsPre ff ⧺ [.ret [.n 3]] :=
+variable (yr : ℕ) (ff : FnId)
+
+theorem finalFoldsPre_cflat : (finalFoldsPre yr ff).all Core.Stmt.flat = true :=
+  List.all_eq_true.mpr fun s hs ↦ by
+    rcases mem_finalFoldsPre hs with rfl | rfl | ⟨x, j, -, rfl | rfl⟩ | ⟨x, w, rfl⟩ |
+      ⟨x, a, b, rfl⟩ <;> rfl
+
+theorem finalFoldsPre_noLoadIte : (finalFoldsPre yr ff).all noLoadIte = true :=
+  List.all_eq_true.mpr fun s hs ↦ by
+    rcases mem_finalFoldsPre hs with rfl | rfl | ⟨x, j, -, rfl | rfl⟩ | ⟨x, w, rfl⟩ |
+      ⟨x, a, b, rfl⟩ <;> rfl
+
+/-- The body takes no pointer to its frame. -/
+theorem finalFoldsPre_addrs : (finalFoldsPre yr ff).filterMap Main.Stmt.addrS = [] :=
+  List.filterMap_eq_nil_iff.mpr fun s hs ↦ by
+    rcases mem_finalFoldsPre hs with rfl | rfl | ⟨x, j, -, rfl | rfl⟩ | ⟨x, w, rfl⟩ |
+      ⟨x, a, b, rfl⟩ <;> rfl
+
+/-- The body has no dispatch. -/
+theorem finalFoldsPre_disp {σ : Val} : ∀ s ∈ finalFoldsPre yr ff, DispOk σ s := fun s hs ↦ by
+  rcases mem_finalFoldsPre hs with rfl | rfl | ⟨x, j, -, rfl | rfl⟩ | ⟨x, w, rfl⟩ |
+    ⟨x, a, b, rfl⟩ <;> trivial
+
+/-- A list of scaling steps holds no statement that `f` keeps, where `f` keeps no load, constant
+or product. -/
+theorem scaledSteps_filterMap {α : Type} {f : Stmt → Option α}
+    (hl : ∀ x p j, f (.atom (.load x p j)) = none) (hc : ∀ x w, f (.atom (.const x w)) = none)
+    (hm : ∀ x a b, f (.atom (.mul x a b)) = none) (vo n c k : ℕ) :
+    (scaledSteps vo yr n c k).filterMap f = [] :=
+  List.filterMap_eq_nil_iff.mpr fun s hs ↦ by
+    rcases mem_scaledSteps hs with ⟨x, j, -, -, rfl | rfl⟩ | ⟨x, w, rfl⟩ | ⟨x, a, b, rfl⟩
+    exacts [hl _ _ _, hl _ _ _, hc _ _, hm _ _ _]
+
+/-- The body's one `HeapBuf`: the scaled copy's. -/
+theorem finalFoldsPre_allocs :
+    (finalFoldsPre yr ff).filterMap Main.Stmt.allocSz = [(.n 3, .inl (2 ^ yr))] := by
+  rw [finalFoldsPre, List.filterMap_append,
+    List.filterMap_cons_some (f := Main.Stmt.allocSz) (b := (.n 3, .inl (2 ^ yr))) rfl,
+    scaledSteps_filterMap yr (fun _ _ _ ↦ rfl) (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl)]
   rfl
 
-/-- The frame `pcs_final_folds` sets up. -/
-theorem finalFoldsPre_calls (ff : FnId) (σ : Val) :
-    flatCalls (finalFoldsPre ff) σ = [⟨ff, [.n 0, .n 1, .n 2], [], true⟩] := rfl
+/-- The frame the body sets up: its `final_folds`' on the copy. -/
+theorem finalFoldsPre_calls (σ : Val) :
+    flatCalls (finalFoldsPre yr ff) σ = [⟨ff, [.n 0, .n 3, .n 2], [], true⟩] := by
+  rw [flatCalls, finalFoldsPre, List.filterMap_append,
+    List.filterMap_cons_none (f := Stmt.callSF σ) rfl,
+    scaledSteps_filterMap yr (fun _ _ _ ↦ rfl) (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl)]
+  rfl
+
+/-- The body's loads read the polynomial's coefficients and the copy's. -/
+theorem mem_finalFoldsPre_loads {q : V × ℕ}
+    (h : q ∈ (finalFoldsPre yr ff).filterMap Stmt.loadS) :
+    ∃ j < 2 ^ yr, q = (.n 1, j) ∨ q = (.n 3, j) := by
+  obtain ⟨s, hs, hq⟩ := List.mem_filterMap.mp h
+  rcases mem_finalFoldsPre hs with rfl | rfl | ⟨x, j, hj, rfl | rfl⟩ | ⟨x, w, rfl⟩ |
+    ⟨x, a, b, rfl⟩
+  · exact absurd (hq : (none : Option (V × ℕ)) = some q).symm (Option.some_ne_none q)
+  · exact absurd (hq : (none : Option (V × ℕ)) = some q).symm (Option.some_ne_none q)
+  · exact ⟨j, hj, Or.inl (Option.some.inj hq).symm⟩
+  · exact ⟨j, hj, Or.inr (Option.some.inj hq).symm⟩
+  · exact absurd (hq : (none : Option (V × ℕ)) = some q).symm (Option.some_ne_none q)
+  · exact absurd (hq : (none : Option (V × ℕ)) = some q).symm (Option.some_ne_none q)
+
+end Static
 
 private theorem finalFolds_notLoop :
     finalFoldsTable.all (fun e ↦ !coreProgram.loop e.2.1) = true := by decide +kernel
 
-/-- **`pcs_final_folds__L{Y}` is complete, placed, within its frame and its `final_folds`'
-frames**, at `Q` queries: on memories holding every query's position `Pos s` at `queriesE`, the
-scaled copy `hsv` at `hsE` and, in each query's fold cell, the polynomial at its position, by a
-tree that pops nothing and is exact at every node. -/
-theorem finalFolds_completeAt {Y Q : ℕ} (hY1 : 1 ≤ Y) (hY5 : Y ≤ 5) (hQ : Q < 2 ^ 34) {Lin : Layout}
-    {queriesE hsE : ℕ} {hsv : List E} {Pos : ℕ → E} (hlen : hsv.length = 2 ^ Y)
-    (hmem : ∀ rd, LowDef 16 rd → MemL rd Lin →
-      (∀ s < Q, LoadHolds rd (ofK (addressOfIndex queriesE)) s (Pos s)) ∧
-      (∀ s < Q, LoadHolds rd (ofK (addressOfIndex queriesE)) (qFold + s)
-        (ffVal Y hsv (Pos s))) ∧
-      ∀ c < 2 ^ Y, LoadHolds rd (ofK (addressOfIndex hsE)) c (hsv.getD c 0))
-    (hreg : FfReg (RegionL Lin) queriesE hsE Q Y) :
+/-- **`pcs_final_folds__L{Y}` is complete, placed, within its frame, the copy's buffer and its
+`final_folds`' frames**, at `Q` queries: on the caller's words holding the polynomial `fold` at
+`msgE`, every query's position at `queriesE` and, in each query's fold cell, the scaled
+polynomial's value at its position, by a tree that pops nothing and is exact at every node. -/
+theorem finalFolds_completeAt {Y Q : ℕ} (hY1 : 1 ≤ Y) (hY5 : Y ≤ 5) (hQ : Q < 2 ^ 34)
+    {Lin : Layout} {queriesE msgE : ℕ} {fold pos folds : List E} (hfl : fold.length = 2 ^ Y)
+    (hpl : pos.length = Q) (hfsl : folds.length = Q)
+    (hfv : ∀ s < Q, folds.getD s 0 = ffVal Y (scaledW Y fold) (pos.getD s 0))
+    (hpos : (queriesE, pos) ∈ Lin) (hfolds : (queriesE + qFold, folds) ∈ Lin)
+    (hmsg : (msgE, fold) ∈ Lin) :
     CompleteAtDTBR Deployed.fs cert 16 ((finalFoldsTable.map (·.2.1)).getD (Y - 1) 0) Lin
-      [ofK (addressOfIndex queriesE), ofK (addressOfIndex hsE), gen ^ Q] (Returns [0])
+      [ptr queriesE, ptr msgE, gen ^ Q] (Returns [0])
       (fun rd t ↦ t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd))
-      (Deployed.fs ((finalFoldsTable.map (·.2.1)).getD (Y - 1) 0) +
+      (Deployed.fs ((finalFoldsTable.map (·.2.1)).getD (Y - 1) 0) + 2 ^ Y +
         ffN Deployed.fs (finalFoldsOf Y) (ffLoopOf (finalFoldsOf Y)) Q) := by
   obtain ⟨hmem1, hmem2⟩ := finalFoldsArm_mem hY1 hY5
   obtain ⟨fn, hfind, hps, hbody⟩ := finalFoldsTable_ok _ hmem1
-  have hl : coreProgram.loop ((finalFoldsTable.map (·.2.1)).getD (Y - 1) 0) = false := by
+  generalize hfd : (finalFoldsTable.map (·.2.1)).getD (Y - 1) 0 = f at hmem1 hfind ⊢
+  have hl : coreProgram.loop f = false := by
     have := List.all_eq_true.mp finalFolds_notLoop _ hmem1
     simpa using this
-  -- the callee, within its frames
-  have hk := final_folds_completeAtEP Deployed.fs cert (κ := 16) (ffTable_ok _ hmem2).1
-    (ffTable_ok _ hmem2).2 hY1 hQ hlen hmem hreg
-  have hkid : CompleteAtDTBR Deployed.fs cert 16 (finalFoldsOf Y) Lin
-      [ofK (addressOfIndex queriesE), ofK (addressOfIndex hsE), gen ^ Q] (Returns [])
-      (fun _ _ ↦ True) (ffN Deployed.fs (finalFoldsOf Y) (ffLoopOf (finalFoldsOf Y)) Q) :=
-    ((hk.toOP (Bd := some _) fun B hB ↦ by cases hB; exact le_rfl).toDTBR).mono le_rfl
-      fun _ _ _ ↦ trivial
+  have hwl := length_scaledW Y fold
+  -- the callee on the copy, within its frames
+  have hkid : ∀ fp, CompleteAtDTBR Deployed.fs cert 16 (finalFoldsOf Y)
+      ((fp + Deployed.fs f, scaledW Y fold) :: Lin)
+      [ptr queriesE, ptr (fp + Deployed.fs f), gen ^ Q] (Returns [])
+      (fun _ _ ↦ True) (ffN Deployed.fs (finalFoldsOf Y) (ffLoopOf (finalFoldsOf Y)) Q) := fun fp ↦
+    (((final_folds_completeAtEP Deployed.fs cert (κ := 16) (mu := Y) (ffTable_ok _ hmem2).1
+      (ffTable_ok _ hmem2).2 hY1 hQ hwl (Pos := fun s ↦ pos.getD s 0)
+      (fun rd _ hL ↦ ⟨fun s hs ↦
+          load_of_memL hL (List.mem_cons_of_mem _ hpos) (by rw [hpl]; exact hs) rfl,
+        fun s hs ↦ load_of_memL_add hL (List.mem_cons_of_mem _ hfolds) (by rw [hfsl]; exact hs)
+          (hfv s hs),
+        fun c hc ↦ load_of_memL hL List.mem_cons_self (by rw [hwl]; exact hc) rfl⟩)
+      ⟨fun s hs ↦ ⟨regionL_of_mem (List.mem_cons_of_mem _ hpos) (Nat.le_add_right _ _)
+            (by rw [hpl]; omega),
+          regionL_of_mem (List.mem_cons_of_mem _ hfolds) (by omega) (by rw [hfsl]; omega)⟩,
+        fun c hc ↦ regionL_of_mem List.mem_cons_self (Nat.le_add_right _ _)
+          (by rw [hwl]; omega)⟩).toOP
+      (Bd := some _) fun B hB ↦ by cases hB; exact le_rfl).toDTBR).mono le_rfl fun _ _ _ ↦ trivial
   refine CompleteAtDTBR.static (finalFolds_noWit _ hmem1) (finalFolds_exactOk _ hmem1)
     ((Digest.completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) hfind hl 16 Lin
-      [ofK (addressOfIndex queriesE), ofK (addressOfIndex hsE), gen ^ Q] [0]
-      (pre := finalFoldsPre (finalFoldsOf Y)) (vs := [.n 3]) rfl rfl []
-      (fun _ ↦ []) (fun _ ↦ .nil)
-      (fun _ ↦ [⟨finalFoldsOf Y, true,
-        [ofK (addressOfIndex queriesE), ofK (addressOfIndex hsE), gen ^ Q], Lin, Returns []⟩])
+      [ptr queriesE, ptr msgE, gen ^ Q] [0]
+      (pre := finalFoldsPre Y (finalFoldsOf Y)) (vs := [.n (finalFoldsRet Y)])
+      (finalFoldsPre_cflat _ _) (finalFoldsPre_addrs _ _) [2 ^ Y] (fun _ ↦ [scaledW Y fold])
+      (fun _ ↦ .cons (le_of_eq hwl) .nil)
+      (fun fp ↦ [⟨finalFoldsOf Y, true,
+        [ptr queriesE, ptr (fp + Deployed.fs f), gen ^ Q],
+        (fp + Deployed.fs f, scaledW Y fold) :: Lin, Returns []⟩])
       (fun _ _ ↦ True) (fun _ ↦ [fun _ ↦ True])
       [ffN Deployed.fs (finalFoldsOf Y) (ffLoopOf (finalFoldsOf Y)) Q]
       (ffN Deployed.fs (finalFoldsOf Y) (ffLoopOf (finalFoldsOf Y)) Q)
-      (fun _ ↦ ⟨fun _ ↦ hkid, trivial⟩) (fun _ ↦ by simp [kidsBoundL])
+      (fun fp ↦ ⟨fun _ ↦ hkid fp, trivial⟩) (fun _ ↦ by simp [kidsBoundL])
       (fun _ _ ↦ le_rfl)
-      (fun _ k hk' _ i hi ↦ by
+      (fun fp k hk' _ i hi ↦ by
         rw [List.mem_singleton.mp hk'] at hi
-        exact Or.inl hi)
-      (fun _ rd _ hLin k hk' ↦ by
+        obtain ⟨q, hq, h⟩ := hi
+        rcases List.mem_cons.mp hq with rfl | hq
+        · exact Or.inr ⟨_, List.mem_cons_self, h⟩
+        · exact Or.inl ⟨q, hq, h⟩)
+      (fun fp rd hB hLin k hk' ↦ by
         rw [List.mem_singleton.mp hk']
-        exact hLin)
-      (fun fp outs ho rd _ _ hLin hKF ↦ ?_)).mono (by simp only [List.sum_nil]; omega)
-        fun _ _ h ↦ h)
+        intro q hq
+        rcases List.mem_cons.mp hq with rfl | hq
+        · exact hB _ List.mem_cons_self
+        · exact hLin q hq)
+      (fun fp outs ho rd _ hB hLin hKF ↦ ?_)).mono
+        (by simp only [List.sum_cons, List.sum_nil, Nat.add_zero]; exact le_rfl) fun _ _ h ↦ h)
   match outs, ho with
   | [o], ⟨h0, _⟩ =>
-  let σ : Val := Val.ofArgs
-    [ofK (addressOfIndex queriesE), ofK (addressOfIndex hsE), gen ^ Q, 0]
-  have hcm : CallsMatch σ (flatCalls (finalFoldsPre (finalFoldsOf Y)) σ)
-      [⟨finalFoldsOf Y, true,
-        [ofK (addressOfIndex queriesE), ofK (addressOfIndex hsE), gen ^ Q], Lin, Returns []⟩]
-      [o] := by
+  have hBm : (fp + Deployed.fs f, scaledW Y fold) ∈
+      bufL (fp + Deployed.fs f) [2 ^ Y] [scaledW Y fold] := List.mem_cons_self
+  let σ : Val := finalFoldsVal Y (ptr queriesE) (ptr msgE) (gen ^ Q) (ptr (fp + Deployed.fs f))
+    fun c ↦ fold.getD c 0
+  have hcm : CallsMatch σ (flatCalls (finalFoldsPre Y (finalFoldsOf Y)) σ)
+      [⟨finalFoldsOf Y, true, [ptr queriesE, ptr (fp + Deployed.fs f), gen ^ Q],
+        (fp + Deployed.fs f, scaledW Y fold) :: Lin, Returns []⟩] [o] := by
     rw [finalFoldsPre_calls]
     exact ⟨rfl, rfl, fun _ ↦ ⟨rfl, (h0 rfl).1.symm⟩, trivial⟩
   obtain ⟨R, Dacc, Dk, b', N', hkf⟩ := hKF σ hcm
-  have hrel := kidsFromInT_rel hkf ⟨finalFoldsOf Y, [.n 0, .n 1, .n 2], [], true⟩
+  have hrel := kidsFromInT_rel hkf ⟨finalFoldsOf Y, [.n 0, .n 3, .n 2], [], true⟩
     (by rw [finalFoldsPre_calls]; exact List.mem_cons_self) rfl
-  refine ⟨σ, by rw [hps]; rfl, ?_, ?_, rfl, rfl, hcm, fun q hq ↦ ?_, trivial⟩
-  · rw [hbody, finalFoldsBody_eq]
-    exact walk_flat _ _ _ rfl (dispOk_of_noDisp rfl)
-  · rw [hbody, finalFoldsBody_eq]
-    refine (holdsList_flat_ret (finalFoldsPre _) rfl _ _).mpr ⟨?_, rfl⟩
-    simp only [finalFoldsPre, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds, List.map_cons,
-      List.map_nil]
-    exact ⟨hrel, word_zero.symm⟩
-  · rw [flatMap_loadsEv _ _ rfl] at hq
-    exact absurd hq List.not_mem_nil
+  obtain ⟨hall, hret⟩ := finalFoldsPre_complete (C := coreProgram.Rel rd) (rd := rd) hY5
+    (ff := finalFoldsOf Y) (queries := ptr queriesE) (msg := ptr msgE) (ng := gen ^ Q)
+    (hs := ptr (fp + Deployed.fs f)) (fun c ↦ fold.getD c 0)
+    (fun c hc ↦ ⟨load_of_memL hLin hmsg (by rw [hfl]; exact hc) rfl,
+      load_of_memL hB hBm (by rw [hwl]; exact hc) (scaledW_getD Y fold hc)⟩) hrel
+  refine ⟨σ, by rw [hps]; rfl, ?_, ?_, ?_, ?_, hcm, fun q hq ↦ ?_, trivial⟩
+  · rw [hbody]
+    exact walk_flat _ _ _ (finalFoldsPre_cflat _ _) (finalFoldsPre_disp _ _)
+  · rw [hbody]
+    exact (holdsList_flat_ret _ (finalFoldsPre_flat _ _) _ _).mpr ⟨hall, congrArg (fun x : E ↦ [x]) hret⟩
+  · rw [finalFoldsPre_allocs]
+    rfl
+  · rw [finalFoldsPre_allocs]
+    rfl
+  · rw [flatMap_loadsEv _ _ (finalFoldsPre_noLoadIte _ _)] at hq
+    obtain ⟨j, hj, rfl | rfl⟩ := mem_finalFoldsPre_loads _ _ hq
+    · exact ⟨msgE + j, ptr_limb msgE j,
+        Or.inl ⟨(msgE, fold), hmsg, Nat.le_add_right _ _, by rw [hfl]; omega⟩⟩
+    · exact ⟨fp + Deployed.fs f + j, ptr_limb _ j,
+        Or.inr ⟨_, hBm, Nat.le_add_right _ _, by rw [hwl]; omega⟩⟩
 
 /-- **`pcs_final_folds__L{Y}`, placed**: on the queries' positions at `queriesE`, their folds in
-their fold cells and the final polynomial's scaled copy at `hsE`, it returns `0`. -/
+their fold cells and the final polynomial at `fmsgE`, it returns `0`. -/
 theorem pcs_final_folds_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest)
-    (hok : H.Ok n) {Lin : Layout} {queriesE hsE : ℕ}
+    (hok : H.Ok n) {Lin : Layout} {queriesE fmsgE : ℕ}
     (hq : (queriesE, (finalPosW H n).take (levelQueries n (levelCount n - 1))) ∈ Lin)
     (hf : (queriesE + qFold, H.folds (levelCount n - 1)) ∈ Lin)
-    (hhs : (hsE, finalHsW H n) ∈ Lin) :
+    (hmsg : (fmsgE, H.fold) ∈ Lin) :
     PlacedAt cert ((finalFoldsTable.map (·.2.1)).getD (residualVars n - 1) 0) Lin
-      [ptr queriesE, ptr hsE, gen ^ levelQueries n (levelCount n - 1)] (Returns [0])
+      [ptr queriesE, ptr fmsgE, gen ^ levelQueries n (levelCount n - 1)] (Returns [0])
       (armShp pcsFinalFoldsArms (residualVars n - 1) [(2, levelQueries n (levelCount n - 1))])
       [] := by
   obtain ⟨-, hY1, hY5⟩ := levelVars_last h16 h32
@@ -392,9 +380,6 @@ theorem pcs_final_folds_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : 
   swap
   · exact absurd hc Bool.false_ne_true
   next v hv =>
-  have hle := Nat.le_of_ble_eq_true hc
-  have hhsl : (finalHsW H n).length = 2 ^ residualVars n := by
-    rw [finalHsW, List.length_map, List.length_range]
   have hposl : ((finalPosW H n).take (levelQueries n (levelCount n - 1))).length =
       levelQueries n (levelCount n - 1) := by
     rw [List.length_take, finalPosW, List.length_map, List.length_range]
@@ -405,29 +390,27 @@ theorem pcs_final_folds_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : 
   have hvals : ∀ j < residualVars n, (osVals (lrVo (residualVars n)) (residualVars n)).getD j 0 =
       ofK ((subspaceRoots (residualVars n)).getD j 0) :=
     fun j hj ↦ by rw [osVals_getD hj, word0_ofK, vanish_val hvan j hj.le]
-  refine placedAt_of_leaf hv hle (fun q hq' ↦ ?_)
-    (finalFolds_completeAt hY1 hY5 (lt_trans hQ20 (by norm_num)) (hsv := finalHsW H n)
-      (Pos := fun s ↦ eOfNat (H.pos (levelDepth n (levelCount n - 1)) s)) hhsl
-      (fun rd _ hL ↦ ⟨fun s hs ↦ ?_, fun s hs ↦ ?_, fun c hc' ↦ ?_⟩) ⟨fun s hs ↦ ⟨?_, ?_⟩,
-        fun c hc' ↦ ?_⟩)
+  refine placedAt_of_leaf hv (Nat.le_of_ble_eq_true hc) (fun q hq' ↦ ?_)
+    (finalFolds_completeAt hY1 hY5 (lt_trans hQ20 (by norm_num)) hok.fold hposl hfl
+      (fun s hs ↦ ?_) hq hf hmsg)
   · rw [List.mem_singleton.mp hq']
     exact gen_pow_eq_ofK _
-  · refine load_of_memL hL hq (by rw [hposl]; exact hs) ?_
-    rw [List.getD_eq_getElem _ _ (by rw [hposl]; exact hs), List.getElem_take]
-    simp only [finalPosW, List.getElem_map, List.getElem_range]
-  · refine load_of_memL_add hL hf (by rw [hfl]; exact hs) ?_
-    have hso : s < H.openings.length := by rw [hok.queries]; exact hs
-    rw [FinalHonest.folds, List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hso),
+  · have hso : s < H.openings.length := by rw [hok.queries]; exact hs
+    have hsp : s < (finalPosW H n).length := by
+      rw [finalPosW, List.length_map, List.length_range]
+      exact lt_of_lt_of_le hs hQsq
+    have epos : ((finalPosW H n).take (levelQueries n (levelCount n - 1))).getD s 0 =
+        eOfNat (H.pos (levelDepth n (levelCount n - 1)) s) := by
+      rw [List.getD_eq_getElem _ _ (by rw [hposl]; exact hs), List.getElem_take]
+      simp only [finalPosW, List.getElem_map, List.getElem_range]
+    rw [epos, FinalHonest.folds, List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hso),
       List.getElem_map]
     have hch := hok.check s hs
     rw [List.getD_eq_getElem _ _ hso, ← lanesOf_base] at hch
     rw [show levelBase (levelCount n - 1) = (if levelCount n - 1 = 0 then 1 else 0) from rfl, hch]
-    exact (ffVal_eq_novelEval (by omega) _ H.fold (finalHsW H n) hvals hok.fold
-      (by rw [hhsl, hok.fold]) fun c hc' ↦ getD_map_range _ (by rw [← hok.fold]; exact hc')).symm
-  · exact load_of_memL hL hhs (by rw [hhsl]; exact hc') rfl
-  · exact regionL_of_mem hq (Nat.le_add_right _ _) (by rw [hposl]; omega)
-  · exact regionL_of_mem hf (by omega) (by rw [hfl]; omega)
-  · exact regionL_of_mem hhs (Nat.le_add_right _ _) (by rw [hhsl]; omega)
+    exact (ffVal_eq_novelEval (by omega) _ H.fold (scaledW (residualVars n) H.fold) hvals hok.fold
+      (by rw [length_scaledW, hok.fold]) fun c hc' ↦
+        scaledW_getD _ _ (by rw [← hok.fold]; exact hc')).symm
 
 end
 end LeanVM.Guest.B1.Pcs

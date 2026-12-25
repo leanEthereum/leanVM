@@ -266,7 +266,8 @@ theorem pcs_reverse_sem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : WinTa
   refine byteWin_low hl ht h5 ?_
   refine byteWin_low hl ht h6 ?_
   refine byteWin_low hl ht h7 ?_
-  rw [horner8 h0 h1 h2 h3 h4 h5 h6 h7, horner8 h7 h6 h5 h4 h3 h2 h1 h0, e_add_eq_zero_iff]
+  rw [horner8 h0 h1 h2 h3 h4 h5 h6 h7, horner2 h1 h0, horner6 h7 h6 h5 h4 h3 h2,
+    tail_join h1 h0 h7 h6 h5 h4 h3 h2, e_add_eq_zero_iff]
   subst hn
   exact ⟨rfl, by rw [reverseK_word h0 h1 h2 h3 h4 h5 h6 h7]⟩
 

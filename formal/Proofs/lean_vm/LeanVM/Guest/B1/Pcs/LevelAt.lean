@@ -221,6 +221,38 @@ theorem levelQueriesW_folds (pos wins marks folds : List E) (hp : pos.length ≤
   unfold levelQueriesW
   rw [List.getElem?_append_right (by rw [hAll]; omega), hAll, Nat.add_sub_cancel_left]
 
+/-- **The runs inside the buffer**, where each of its first three regions fits `qWins` words: the
+positions from `0`, the windows' pointers from `qWins`, the marks from `qMark` and the folds from
+`qFold`. -/
+theorem levelQueriesW_subs {pos wins marks folds : List E} (hp : pos.length ≤ qWins)
+    (hw : wins.length ≤ qWins) (hm : marks.length ≤ qWins) :
+    SubAt (levelQueriesW pos wins marks folds) 0 pos ∧
+    SubAt (levelQueriesW pos wins marks folds) qWins wins ∧
+    SubAt (levelQueriesW pos wins marks folds) qMark marks ∧
+    SubAt (levelQueriesW pos wins marks folds) qFold folds := by
+  have c1 : qWins + qWins ≤ qMark := by decide
+  have c2 : qMark + qWins ≤ qFold := by decide
+  have hw' : wins.length ≤ qMark - qWins := by omega
+  have hm' : marks.length ≤ qFold - qMark := by omega
+  refine ⟨fun j hj ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_, fun j hj ↦ ?_⟩
+  · rw [Nat.zero_add, levelQueriesW_pos _ _ _ _ hj]
+    exact List.getElem?_eq_getElem hj
+  · rw [levelQueriesW_wins _ _ _ _ hp hj]
+    exact List.getElem?_eq_getElem hj
+  · rw [levelQueriesW_marks _ _ _ _ hp hw' (by omega) hj]
+    exact List.getElem?_eq_getElem hj
+  · rw [levelQueriesW_folds _ _ _ _ hp hw' hm' (by omega) (by omega)]
+    exact List.getElem?_eq_getElem hj
+
+/-- The buffer's length, where each of its first three regions fits `qWins` words. -/
+theorem length_levelQueriesW {pos wins marks folds : List E} (hp : pos.length ≤ qWins)
+    (hw : wins.length ≤ qWins) (hm : marks.length ≤ qWins) :
+    (levelQueriesW pos wins marks folds).length = qFold + folds.length := by
+  have c1 : qWins + qWins ≤ qMark := by decide
+  have c2 : qMark + qWins ≤ qFold := by decide
+  simp only [levelQueriesW, List.length_append, List.length_replicate]
+  omega
+
 /-- The positions' cells of level `i` of `2^n` words: every squeeze's, as words. -/
 def levelPosW (H : LevelHonest) (n i : ℕ) : List E :=
   (List.range (levelSqueezes n i * (192 / levelDepth n i))).map fun k ↦

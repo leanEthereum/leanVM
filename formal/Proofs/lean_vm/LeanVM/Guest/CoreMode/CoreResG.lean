@@ -380,15 +380,14 @@ instance is the word at cell `ghostDs f [j]` of the frame its header names: at a
 caller's parameter `d - 2`, at a loop's tail call its own ghost `j`. -/
 noncomputable def ghostDs (f : FnId) : List ℕ :=
   match FnReg.cmLoops.lookup f with
-  | some p => p.2.2.2.2.2
+  | some p => p.2.2.2.2
   | none => match stLoops.lookup f with
     | some p => [p.1]
     | none => match FnReg.mlLoops.lookup f with
       | some _ => [2]
       | none => []
 
-theorem ghostDs_cm {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ} (h : cmK fn = some p) :
-    ghostDs fn.id = p.2.2.2.2.2 := by
+theorem ghostDs_cm {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (h : cmK fn = some p) : ghostDs fn.id = p.2.2.2.2 := by
   simp only [cmK] at h
   simp [ghostDs, h]
 
@@ -396,8 +395,8 @@ theorem ghostDs_st {fn : Fn} {p : ℕ × ℕ × ℕ} (hc : cmK fn = none) (h : s
   simp only [cmK, stK] at hc h
   simp [ghostDs, hc, h]
 
-theorem ghostDs_ml {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (hc : cmK fn = none)
-    (hs : stK fn = none) (h : mlK fn = some p) : ghostDs fn.id = [2] := by
+theorem ghostDs_ml {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (hc : cmK fn = none) (hs : stK fn = none)
+    (h : mlK fn = some p) : ghostDs fn.id = [2] := by
   simp only [cmK, stK, mlK] at hc hs h
   simp [ghostDs, hc, hs, h]
 

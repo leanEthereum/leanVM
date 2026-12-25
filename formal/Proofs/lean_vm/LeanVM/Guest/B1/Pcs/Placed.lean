@@ -144,7 +144,7 @@ theorem pcsCompleteW_of_placed
     (h : ∀ (st : LeanPcs.Statement) (w : List (Bytes × Proof)),
       LeanPcs.statement (w.map (·.1)) = some st → (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) →
       ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
-        (slotE, LeanVM.Guest.Prover.pcsStatementCells st) ∈ Lin →
+        (slotE, pcsWritten st) ∈ Lin →
         PlacedAt cert fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
           (Returns (pcsRets w)) (statementShp (pcsSizes w))
           (LeanVM.Guest.Prover.pcsStatementHints w)) :

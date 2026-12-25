@@ -122,7 +122,7 @@ theorem pcs_final_placed (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 
   exact pcs_final_placed_of_tree hR h16 h32 hok
     (levelTreeKid hR h16 h32 (by omega) hok.queries hok.at_pos
       (((length_foldRun hok.run).trans hok.rounds).trans (levelFold_last h16 h32).symm) hok.rows
-      hok.walk (hvk 4 (by omega))) hv
+      hok.walk (hvk 3 (by omega))) hv
 
 end
 end LeanVM.Guest.B1.Pcs

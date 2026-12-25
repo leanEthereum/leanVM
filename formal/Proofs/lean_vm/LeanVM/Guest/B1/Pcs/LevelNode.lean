@@ -12,7 +12,8 @@ public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.B1.Digest.PlacedPops
 public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrindChk
 public import LeanVM.Guest.B1.Pcs.PlacedNode
-import LeanVM.Guest.Exact.Free
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 
 /-!
 # `pcs_level`'s node
@@ -85,8 +86,10 @@ theorem levelPre_pops (folds : ℕ) (tree : FnId) :
 /-- The six frames' functions: the three dispatches' arms by their selectors' exponents. -/
 theorem levelPre_calls (folds : ℕ) (tree : FnId) (σ : Val) :
     (flatCalls (levelPre folds tree) σ).map (·.f) =
-      [foldArms.getD (logG (σ (.n 7))) 0, oodArms.getD (logG (σ (.n 9))) 0,
-        positionsArms.getD (logG (σ (.n 10))) 0, fn_idx% «is_zero», tree, fn_idx% «pcs_power»] :=
+      [foldArms.getD (logG (σ (.n (valf% «pcs_level» "grind_g")))) 0,
+        oodArms.getD (logG (σ (.n (valf% «pcs_level» "musel")))) 0,
+        positionsArms.getD (logG (σ (.n (valf% «pcs_level» "pair")))) 0, fn_idx% «is_zero», tree,
+        fn_idx% «pcs_power»] :=
   rfl
 
 /-- Every frame is entered. -/
@@ -219,8 +222,9 @@ theorem levelNode_placedT {n i : ℕ} (H : LevelHonest) (hnd : (levelKidNames n 
     (hv : (Memory.Tree.node (levelFn i) σ bufs ks).Valid coreProgram rd args rets)
     (hdo : ∀ s ∈ levelPre (levelFold i) (treeFn i), DispOk σ s)
     (hex : ∀ e ∈ (levelPre (levelFold i) (treeFn i)).flatMap (flEvs σ), e.Exact rd σ)
-    (h7 : logG (σ (.n 7)) = levelFoldGrind n i) (h9 : logG (σ (.n 9)) = levelVars n i - pcsMuMin)
-    (h10 : logG (σ (.n 10)) = levelPair n i)
+    (hgrind : logG (σ (.n (valf% «pcs_level» "grind_g"))) = levelFoldGrind n i)
+    (hmu : logG (σ (.n (valf% «pcs_level» "musel"))) = levelVars n i - pcsMuMin)
+    (hpair : logG (σ (.n (valf% «pcs_level» "pair"))) = levelPair n i)
     (hK : KidsT (flatCalls (levelPre (levelFold i) (treeFn i)) σ)
       (List.replicate 6 (LevelKidT H n i rd)) ks) :
     PlacedT (levelShp n i) (Prover.pcsLevelHints (decide (i = 0)) H.openings) rd
@@ -229,8 +233,6 @@ theorem levelNode_placedT {n i : ℕ} (H : LevelHonest) (hnd : (levelKidNames n 
   have hb : fn.body = levelPre (levelFold i) (treeFn i) ⧺ [.ret []] := by
     rw [hbody, levelBody_pre]
   have hflat := levelPre_flat (levelFold i) (treeFn i)
-  have hw : walk σ fn.body = .ret ((levelPre (levelFold i) (treeFn i)).flatMap (flEvs σ)) [] :=
-    hb ▸ walk_flat σ [] _ hflat hdo
   have hpops : Main.spliceS rd σ ((levelPre (levelFold i) (treeFn i)).filterMap Digest.popSD)
       (levelKidPops H i) = Prover.pcsLevelHints (decide (i = 0)) H.openings := by
     rw [levelPre_pops, Digest.spliceS_nones]
@@ -239,8 +241,9 @@ theorem levelNode_placedT {n i : ℕ} (H : LevelHonest) (hnd : (levelKidNames n 
       List.append_nil, List.nil_append]
   rw [← hpops]
   show PlacedT (.node (levelFn i) _ (levelKidShps n i)) _ _ _
-  exact placedT_flat hfind hb hflat (levelPre_flatND _ _) hv hdo (exactAt_of_walk hfind hw hex)
-    (kidsSame_of_nodup hnd _ _) (by rw [levelPre_calls, h7, h9, h10]; rfl) rfl hK
+  exact placedT_flat hfind hb hflat (levelPre_flatND _ _) hv hdo
+    (exactAt_flat hfind hb hflat hdo hex) (kidsSame_of_nodup hnd _ _)
+    (by rw [levelPre_calls, hgrind, hmu, hpair]; rfl) rfl hK
     (forall₂_taken (levelPre_taken _ _ σ)) _
 
 end

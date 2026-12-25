@@ -149,13 +149,13 @@ abbrev hP (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w
 DA digests, the statements' digests, the carried claims, the running counts. -/
 theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
     {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) :
-    ReadsAt rd (gen ^ hP fs fp iv s w 1)
+    ReadsAt rd (gen ^ hP fs fp iv s w 0)
       ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap (·.toClaim.toList)) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 2)
+    ReadsAt rd (gen ^ hP fs fp iv s w 1)
       ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap (·.toClaim.toList)) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 3)
+    ReadsAt rd (gen ^ hP fs fp iv s w 2)
       ((s.claims.pcs ++ (pPlan s w).duplicates).flatMap LeanVM.Guest.Prover.pcsStatementCells) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 4) (hCover s w) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 3) (hCover s w) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 5)
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 6)
@@ -163,8 +163,8 @@ theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeState
     ReadsAt rd (gen ^ hP fs fp iv s w 8) (w.children.flatMap fun c => c.statement.deferredClaim.toWords) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 9)
       ((List.range (w.children.length + 1)).map fun c => gen ^ hW s w c) :=
-  ⟨reads_hLmain fs fp iv s w hM (i := 1) (by omega), reads_hLmain fs fp iv s w hM (i := 2) (by omega),
-    reads_hLmain fs fp iv s w hM (i := 3) (by omega), reads_hLmain fs fp iv s w hM (i := 4) (by omega),
+  ⟨reads_hLmain fs fp iv s w hM (i := 0) (by omega), reads_hLmain fs fp iv s w hM (i := 1) (by omega),
+    reads_hLmain fs fp iv s w hM (i := 2) (by omega), reads_hLmain fs fp iv s w hM (i := 3) (by omega),
     reads_hLmain fs fp iv s w hM (i := 5) (by omega), reads_hLmain fs fp iv s w hM (i := 6) (by omega),
     reads_hLmain fs fp iv s w hM (i := 8) (by omega), reads_hLmain fs fp iv s w hM (i := 9) (by omega)⟩
 

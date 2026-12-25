@@ -95,7 +95,7 @@ def mHead (d w : ℕ) : List Stmt :=
 
 /-- The owner's checks after its hint. -/
 def mOwner (d w : ℕ) : List Stmt :=
-  ppOwnerA d ⧺ ppPartedT (.n (ppOwner d + 21)) (ppI w d) (ppAbove d) (ppB d) (ppOwner d + 22)
+  ppOwnerA d ⧺ ppPartedT (.n (ppOwins d)) (ppI w d) (ppAbove d) (ppB d) (ppOwins d + 1)
 
 /-- The loads between the part and `pcs_same_digest`'s call. -/
 def mMid (d w : ℕ) : List Stmt :=

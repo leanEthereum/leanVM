@@ -57,7 +57,9 @@ variable {C : CallRel} {rd : Reader}
 
 theorem ppOwner_eq (d : ℕ) : ppOwner d = ppF + 1 + 2 * ppAbove d + 6 := rfl
 
-theorem ppMergeK_eq (d : ℕ) : ppMergeK d = ppOwner d + 22 + 2 * ppAbove d + 6 := rfl
+theorem ppOwins_eq (d : ℕ) : ppOwins d = ppOwner d + 17 := rfl
+
+theorem ppMergeK_eq (d : ℕ) : ppMergeK d = ppOwner d + 18 + 2 * ppAbove d + 6 := rfl
 
 theorem ppMergeX_eq (d w : ℕ) : ppMergeX d w = ppMergeK d + pwLen (ppI w d) := pwEnd_eq _ _
 
@@ -151,11 +153,11 @@ noncomputable def val (rd : Reader) (k : ℕ) : E :=
   else if k = ppF then M.pwins
   else if k < ppOwner M.d then
     partedVal M.tabs M.q M.qp (ppI M.w M.d) (ppAbove M.d) (ppB M.d) M.w M.cd (k - (ppF + 1))
-  else if k < ppOwner M.d + 22 then
+  else if k ≤ ppOwins M.d then
     ownerVal rd M.links M.owins M.j M.o M.d M.rest (k - ppOwner M.d)
   else if k < ppMergeK M.d then
     partedVal M.tabs M.q M.qo (ppI M.w M.d) (ppAbove M.d) (ppB M.d) M.w M.cd
-      (k - (ppOwner M.d + 22))
+      (k - (ppOwins M.d + 1))
   else if k < ppMergeX M.d M.w then pwV rd M.q M.run (k - ppMergeK M.d)
   else if k < ppMergeY M.d M.w then
     (if k ≤ ppPartV (ppB M.d) (ppMergeX M.d M.w) then
@@ -180,16 +182,18 @@ theorem val_parted1 (rd : Reader) {o : ℕ} (ho : o < 2 * ppAbove M.d + 6) :
   rw [val, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
     Nat.add_sub_cancel_left]
 
-theorem val_owner (rd : Reader) {k : ℕ} (hk : k < 22) :
+theorem val_owner (rd : Reader) {k : ℕ} (hk : k < 18) :
     M.val rd (ppOwner M.d + k) = ownerVal rd M.links M.owins M.j M.o M.d M.rest k := by
   have hO := ppOwner_eq M.d
+  have hW := ppOwins_eq M.d
   rw [val, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
     ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 theorem val_parted2 (rd : Reader) {k : ℕ} (hk : k < 2 * ppAbove M.d + 6) :
-    M.val rd (ppOwner M.d + 22 + k) =
+    M.val rd (ppOwins M.d + 1 + k) =
       partedVal M.tabs M.q M.qo (ppI M.w M.d) (ppAbove M.d) (ppB M.d) M.w M.cd k := by
   have hO := ppOwner_eq M.d
+  have hW := ppOwins_eq M.d
   have hK := ppMergeK_eq M.d
   rw [val, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
     ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
@@ -197,6 +201,7 @@ theorem val_parted2 (rd : Reader) {k : ℕ} (hk : k < 2 * ppAbove M.d + 6) :
 theorem val_walk (rd : Reader) {o : ℕ} (ho : o < pwLen (ppI M.w M.d)) :
     M.val rd (ppMergeK M.d + o) = pwV rd M.q M.run o := by
   have hO := ppOwner_eq M.d
+  have hW := ppOwins_eq M.d
   have hK := ppMergeK_eq M.d
   have hX := ppMergeX_eq M.d M.w
   rw [val, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
@@ -206,6 +211,7 @@ theorem val_walk (rd : Reader) {o : ℕ} (ho : o < pwLen (ppI M.w M.d)) :
 theorem val_sel (rd : Reader) (hb : ppB M.d ≠ 0) {k : ℕ} (hk : k ≤ ppPartV (ppB M.d) 0) :
     M.val rd (ppMergeX M.d M.w + k) = selVal (ppB M.d) (pathWindow M.q (ppI M.w M.d)) k := by
   have hO := ppOwner_eq M.d
+  have hW := ppOwins_eq M.d
   have hK := ppMergeK_eq M.d
   have hX := ppMergeX_eq M.d M.w
   have hY := ppMergeY_part (w := M.w) hb
@@ -220,6 +226,7 @@ theorem val_partTail (rd : Reader) (hb : ppB M.d ≠ 0) {k : ℕ} (h1 : 1 ≤ k)
       partTailVal rd (partArmOf (ppB M.d) (pathWindow M.q (ppI M.w M.d))) (ppI M.w M.d) M.top
         M.prun k := by
   have hO := ppOwner_eq M.d
+  have hW := ppOwins_eq M.d
   have hK := ppMergeK_eq M.d
   have hX := ppMergeX_eq M.d M.w
   have hY := ppMergeY_part (w := M.w) hb
@@ -230,6 +237,7 @@ theorem val_partTail (rd : Reader) (hb : ppB M.d ≠ 0) {k : ℕ} (h1 : 1 ≤ k)
 
 theorem val_tail (rd : Reader) (k : ℕ) : M.val rd (ppMergeY M.d M.w + k) = M.tailVal k := by
   have hO := ppOwner_eq M.d
+  have hW := ppOwins_eq M.d
   have hK := ppMergeK_eq M.d
   have hX := ppMergeX_eq M.d M.w
   have hYX := ppMergeX_le_Y M.d M.w
@@ -438,6 +446,7 @@ theorem ppMerge_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {σ : Val} 
     (hsame : C fn_idx% «pcs_same_digest» (digestOdd M.node ++ digestEven M.node) []) :
     BlockIn C rd σ (ppMergeLoads M) (pcsPathA (3 + M.d) M.w) := by
   have hO := ppOwner_eq M.d
+  have hW := ppOwins_eq M.d
   have hK := ppMergeK_eq M.d
   have hX := ppMergeX_eq M.d M.w
   -- the arguments and the pointers

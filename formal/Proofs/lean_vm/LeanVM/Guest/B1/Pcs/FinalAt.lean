@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.FinalAt
 
-  `pcs_final`'s placed statement: the honest words of the final level, its three buffers, what
+  `pcs_final`'s placed statement: the honest words of the final level, its two buffers, what
   its caller lays out, and the statement from the node at its honest valuation.
 -/
 
@@ -16,21 +16,19 @@ public import LeanVM.Protocol.Pcs.AgreeOwnedHonest
 /-!
 # `pcs_final`, placed: the statement
 
-`pcs_final(lv, ls, pt, tabs, yi)` keeps three `HeapBuf`s, the final polynomial, its scaled copy and
-the query records, and returns two words and no buffer: the statement is `PlacedAt`.
+`pcs_final(lv, ls, pt, tabs, yi)` keeps two `HeapBuf`s, the final polynomial and the query
+records, and returns two words and no buffer: the statement is `PlacedAt`.
 
 * `FinalHonest`: what an accepted final level read and drew, as its call sees it;
   `FinalHonest.Ok`: the fold rounds run, the final polynomial has `2^Y` words, the query grind
   passes, the openings are at the sampled positions and agree with the polynomial, and the closing
   rounds run.
-* `finalPosW`, `finalHsW`: the positions' cells and the scaled copy.
+* `finalPosW`: the positions' cells.
 * `PcsFinalPlaced H n`: the placed statement, on the caller's words.
 * `completeAtDTBR_of_fbt`: a function complete at the frame pointer on words that do not depend on
   it, whose result is fixed, is complete placed returning that result and no buffer.
 * `CompleteAtDTBR.chooseRun`: a callee that returns a pointer to a run it wrote returns it at an
   address that is a function of its frame pointer.
-* `finalKid_of_placedAt`: a callee placed at callee `j`'s shape and pops is complete at the frame
-  pointer by trees of `FinalKidT`.
 * `FinalSel`: the level's three selectors at a valuation.
 * **`pcs_final_placed_of_node`**: `PcsFinalPlaced H n` from the node at a valuation whose
   dispatches are in range, at the level's selectors, its path's events exact and its callees'
@@ -138,11 +136,6 @@ def finalPosW (H : FinalHonest) (n : ℕ) : List E :=
     (192 / levelDepth n (levelCount n - 1)))).map fun k ↦
       eOfNat (H.pos (levelDepth n (levelCount n - 1)) k)
 
-/-- The final polynomial's scaled copy: each coefficient times its normalizer. -/
-def finalHsW (H : FinalHonest) (n : ℕ) : List E :=
-  (List.range (2 ^ residualVars n)).map fun c ↦
-    H.fold.getD c 0 * ofK (hsNorm (residualVars n) (residualVars n) c)
-
 /-! ## The statement -/
 
 /-- **`pcs_final` is complete, placed**, for `2^n` words on the accepted final level `H`. The
@@ -207,18 +200,6 @@ theorem CompleteAtDTBR.chooseRun {fs : FnId → ℕ} {cert : FnId → V → ℕ}
   exact ⟨q, fun fp ↦ ⟨n fp, Lown fp, rets fp, Lout fp, hn fp, ⟨hq1 fp, hq2 fp⟩, hw fp, hd fp,
     hr fp⟩⟩
 
-/-- **A placed callee is callee `j` of `pcs_final`**: complete at the frame pointer by trees of
-`FinalKidT`, from its placed lemma at callee `j`'s shape and pops. -/
-theorem finalKid_of_placedAt {openings : List LeanPcs.Opening} {n j : ℕ} {Lin : Layout}
-    {args : List E} {Out : List E → Layout → Prop}
-    (h : PlacedAt cert ((finalKidNames n).getD j 0) Lin args Out ((finalKidShps n).getD j (.skip 0))
-      ((finalKidPops n openings).getD j [])) :
-    ∃ v, ((finalKidShps n).getD j (.skip 0)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v ∧
-      CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 ((finalKidNames n).getD j 0)
-        (fun _ ↦ Lin) args (fun _ ↦ Out) (FinalKidT openings n) v := by
-  obtain ⟨v, hv, hc⟩ := h
-  exact ⟨v, hv, CompleteAtFBT.monoN (fun fp ↦ hc fp) fun _ _ _ hn _ hp ↦ ⟨j, hn, hp⟩⟩
-
 /-! ## The statement from the node -/
 
 /-- **The level's selectors at a valuation**: the grind's bits at the value `8`, the final
@@ -254,7 +235,7 @@ theorem pcs_final_placed_of_node {n : ℕ} (H : FinalHonest) (hnd : (finalKidNam
         (fun rd t ↦ ∃ σ ks bufs, t = .node fn_idx% «pcs_final» σ bufs ks ∧
           (∀ s ∈ finalFlat, DispOk σ s) ∧ (∀ e ∈ finalFlat.flatMap (flEvs σ), e.Exact rd σ) ∧
           FinalSel n σ ∧
-          KidsT (flatCalls finalFlat σ) (List.replicate 8 (FinalKidT H.openings n rd)) ks) v) :
+          KidsT (flatCalls finalFlat σ) (List.replicate 6 (FinalKidT H.openings n rd)) ks) v) :
     PcsFinalPlaced cert H n := by
   intro lvE lsE ptE sqE fsE curE Lin hsq hlv hfs hlsq hls hcur hpt
   refine ⟨v, hv, completeAtDTBR_of_fbt

@@ -62,11 +62,11 @@ theorem kidSt_stepAtTBR (SB : FnId → ℕ)
     (htail : c + 1 < nk → CompleteAtLR fs cert 23 fn_idx% «main_loop7» Lin
       [gen ^ (c + 1), gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, gen ^ Cr,
         gen ^ D, s0, s1, gen ^ Pi] (Returns []) Tt (· ≤ Bt))
-    (hXT : CompleteAtDTBR fs cert 23 listFns5.childDigest Lin [lxt, cover, k.base, lxs, gen ^ k.ex]
+    (hXT : CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin [lxt, cover, k.base, lxs, gen ^ k.ex]
       (Returns [k.cx.1, k.cx.2]) Px Bx)
-    (hST : CompleteAtDTBR fs cert 23 listFns5.childDigest Lin
+    (hST : CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin
       [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es] (Returns [k.cs.1, k.cs.2]) Ps Bs)
-    (hPT : CompleteAtDTBR fs cert 23 listFns3.childDigest Lin
+    (hPT : CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin
       [pct, pcc, k.base * gen ^ k.ex * gen ^ k.es, pcs, gen ^ k.ep] (Returns [k.cp.1, k.cp.2]) Pp Bp) :
     CompleteAtLR fs cert 23 fn_idx% «main_loop7» Lin
       [gen ^ c, gen ^ nk, gen ^ W, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, gen ^ Cr,
@@ -80,11 +80,11 @@ theorem kidSt_stepAtTBR (SB : FnId → ℕ)
   refine ⟨fs fn_idx% «main_loop7» + Bt', fun fp cur hcur => ?_⟩
   -- the callees
   let ks : List Kid :=
-    [⟨listFns5.childDigest, true, [lxt, cover, k.base, lxs, gen ^ k.ex], Lin,
+    [⟨fn_idx% «child_claim_list_digest», true, [lxt, cover, k.base, lxs, gen ^ k.ex], Lin,
         Returns [k.cx.1, k.cx.2]⟩,
-      ⟨listFns5.childDigest, true, [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es], Lin,
+      ⟨fn_idx% «child_claim_list_digest», true, [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es], Lin,
         Returns [k.cs.1, k.cs.2]⟩,
-      ⟨listFns3.childDigest, true, [pct, pcc, k.base * gen ^ k.ex * gen ^ k.es, pcs, gen ^ k.ep], Lin,
+      ⟨fn_idx% «child_claim_list_digest», true, [pct, pcc, k.base * gen ^ k.ex * gen ^ k.es, pcs, gen ^ k.ep], Lin,
         Returns [k.cp.1, k.cp.2]⟩,
       ⟨fn_idx% «statement_digest», true, [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.cp.1, k.cp.2, k.da.1, k.da.2,
         gen ^ Cr * gen ^ (24 * c)], Lin, Returns [(k.pi s0 s1).1, (k.pi s0 s1).2]⟩]
@@ -270,13 +270,13 @@ theorem kidSt_completeAtTBR (SB : FnId → ℕ)
     {lxt cover lxs lst spc lss pct pcc pcs s0 s1 : E} {kid : ℕ → KidH} {Pxs Pss Pps : Reader → ℕ → Tree → Prop}
     (hnk : nk < 2 ^ 34)
     (hk : ∀ c < nk, KidOkC Lin W D Pi Cr s0 s1 c (kid c))
-    (hXT : ∀ c < nk, CompleteAtDTBR fs cert 23 listFns5.childDigest Lin
+    (hXT : ∀ c < nk, CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin
       [lxt, cover, (kid c).base, lxs, gen ^ (kid c).ex] (Returns [(kid c).cx.1, (kid c).cx.2])
       (fun rd => Pxs rd c) (Bxs c))
-    (hST : ∀ c < nk, CompleteAtDTBR fs cert 23 listFns5.childDigest Lin
+    (hST : ∀ c < nk, CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin
       [lst, spc, (kid c).base * gen ^ (kid c).ex, lss, gen ^ (kid c).es]
       (Returns [(kid c).cs.1, (kid c).cs.2]) (fun rd => Pss rd c) (Bss c))
-    (hPT : ∀ c < nk, CompleteAtDTBR fs cert 23 listFns3.childDigest Lin
+    (hPT : ∀ c < nk, CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» Lin
       [pct, pcc, (kid c).base * gen ^ (kid c).ex * gen ^ (kid c).es, pcs, gen ^ (kid c).ep]
       (Returns [(kid c).cp.1, (kid c).cp.2]) (fun rd => Pps rd c) (Bps c)) :
     ∀ c < nk, CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» Lin
@@ -303,19 +303,19 @@ def VerifySubGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
       (digestHalves iv).1, (digestHalves iv).2, (hm fs fp iv s w).et,
       (hm fs fp iv s w).a400 * gen ^ (24 * c)] (Returns []) (fun rd => Pvs rd c) (Bv c)
 
-/-- **Each child's three claim lists' digests complete within `Bxs c`, `Bss c`, `Bps c` words, by trees satisfying `Pxs rd c`, `Pss rd c`, `Pps rd c` on the memory `rd`**: the leanXMSS and the leanSPHINCS lists at a signature claim's cells, the leanPCS list at a statement's. -/
+/-- **Each child's three claim lists' digests complete within `Bxs c`, `Bss c`, `Bps c` words, by trees satisfying `Pxs rd c`, `Pss rd c`, `Pps rd c` on the memory `rd`.** -/
 def ChildListGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256)
     (s : NodeStatement) (w : NodeWitness) (Pxs Pss Pps : Reader → ℕ → Tree → Prop) (Bxs Bss Bps : ℕ → ℕ) : Prop :=
   ∀ c, c < w.children.length →
-    CompleteAtDTBR fs cert 23 listFns5.childDigest (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a77, (hm fs fp iv s w).a117, (hKid s w c).base,
         gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), gen ^ (hKid s w c).ex]
       (Returns [(hKid s w c).cx.1, (hKid s w c).cx.2]) (fun rd => Pxs rd c) (Bxs c) ∧
-    CompleteAtDTBR fs cert 23 listFns5.childDigest (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a80, (hm fs fp iv s w).spCover, (hKid s w c).base * gen ^ (hKid s w c).ex,
         gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), gen ^ (hKid s w c).es]
       (Returns [(hKid s w c).cs.1, (hKid s w c).cs.2]) (fun rd => Pss rd c) (Bss c) ∧
-    CompleteAtDTBR fs cert 23 listFns3.childDigest (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).aPc, (hm fs fp iv s w).pcCover,
         (hKid s w c).base * gen ^ (hKid s w c).ex * gen ^ (hKid s w c).es,
         gen ^ ((hm fs fp iv s w).npc + (hm fs fp iv s w).npd), gen ^ (hKid s w c).ep]

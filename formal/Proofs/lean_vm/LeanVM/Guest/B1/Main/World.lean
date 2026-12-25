@@ -254,9 +254,9 @@ theorem kid_base (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c
 /-- **An entry of a child's list in its region**: the list's region starts `lo` slots into the
 table at `cover`, has `L` slots, and its first mark is `b`. Entry `j`'s slot lies below `L`, and
 its coverage slot holds the list's first mark along a gap walk, else `b + j`. -/
-theorem kidList_w {nc : ℕ} {cover table region base limit d0 d1 : E} {n : ℕ} {mono : Bool}
+theorem kidList_w {cover table region base limit d0 d1 : E} {n : ℕ} {mono : Bool}
     {o : ℕ → ℕ} {cells : List E}
-    (hl : KidList nc rd table region base limit n mono o cells d0 d1) {L lo b : ℕ}
+    (hl : KidList rd table region base limit n mono o cells d0 d1) {L lo b : ℕ}
     (hL : L < 2 ^ 34) (hlim : limit = gen ^ L) (hreg : region = cover * gen ^ lo)
     (hbase : base = gen ^ b) {j : ℕ} (hj : j < n) :
     o j < L ∧ LoadHolds rd cover (lo + o j) (gen ^ (if mono then b else b + j)) := by

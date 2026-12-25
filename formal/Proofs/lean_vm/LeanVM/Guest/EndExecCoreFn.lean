@@ -99,7 +99,7 @@ def StLoopOk (c : FnId × ℕ × ℕ × ℕ) : Prop :=
 
 /-- **A ghost family specialization's reads** (`CoreMode.mlK`) at every honest instance: its header names its caller's
 frame `a`, at whose cell `2` as its ghost word its reads (`CoreMode.mlSub`) hold. -/
-def MlLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) : Prop :=
+def MlLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) : Prop :=
   ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.mlK fn = some c.2 →
       ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 2 < maxCells ∧
@@ -107,11 +107,11 @@ def MlLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ ×
 
 /-- **A frame loop's reads** (`CoreMode.cmK`) at every honest instance: its header names its caller's frame `a`, at
 whose cells (the entry's) as its ghost words its reads (`CoreMode.cmSub`) hold. -/
-def CmLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ) : Prop :=
+def CmLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × List ℕ) : Prop :=
   ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.cmK fn = some c.2 →
-      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ (∀ d ∈ c.2.2.2.2.2.2, a + d < maxCells) ∧
-        ∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ (c.2.2.2.2.2.2.map fun d ↦ refMem r.img (a + d)))
+      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ (∀ d ∈ c.2.2.2.2.2, a + d < maxCells) ∧
+        ∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ (c.2.2.2.2.2.map fun d ↦ refMem r.img (a + d)))
 
 /-- **A listed parameter is nonzero** at every honest instance of its function. -/
 def NzOk (c : FnId × V) : Prop := NzVal c.1 c.2

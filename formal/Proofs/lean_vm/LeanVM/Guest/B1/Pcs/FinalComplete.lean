@@ -24,10 +24,11 @@ The converse of `Final.lean`, at the relation.
 
 * `FinalWords`: the words of a call, those its body loads, allocates and gets back from its
   callees; `finalVal rd W`: the body's honest valuation, in three runs: the head's values
-  (`finalHeadVals`, the values `0 .. 43`), the inline grind's own (`gcVals`, `44 .. 92`), the
-  tail's (`finalTailVals`, from the squeezes at `93`).
+  (`finalHeadVals`, the values `0 .. 42`), the inline grind's own (`gcVals`, `43 .. 91`), the
+  tail's (`finalTailVals`, from the squeezes' constant at `92`).
+* `FinalValAt σ W`, `finalVal_at`: the valuation's values, each named for what it holds.
 * **`final_body_complete`**: at that valuation the body holds, under any call relation that holds
-  of the eight calls at the words: the record's and the shape's cells loaded, the range checks on a
+  of the six calls at the words: the record's and the shape's cells loaded, the range checks on a
   memory defined below `2^κ`, `11 ≤ κ` (`LowDef`), the proof-of-work lane passing the query grind.
 -/
 
@@ -47,8 +48,9 @@ open LeanPcs
 /-- **The words of a `pcs_final` call**: its record `lv`, shape `ls`, point `pt` and the tables;
 the record's sponge, cursor and claim; the shape's counts, as exponents, the squeezes as the
 record stores them, less two, and its two selectors;
-the three buffers; what the fold rounds, the message, the positions, the tree, the closing rounds
-and the polynomial's evaluation return. -/
+the two buffers; what the fold rounds, the message, the positions, the tree and the closing return:
+pointers to sponges' runs (`p1`, `p2`, `p3`), cursors, claims, the positions' first word, the
+proof-of-work lane, the root's three cells, the closing claim and the polynomial's value. -/
 structure FinalWords where
   lv : E
   ls : E
@@ -65,7 +67,6 @@ structure FinalWords where
   wsel : E
   capsel : E
   fmsg : E
-  hs : E
   queries : E
   p1 : E
   cur1 : E
@@ -78,17 +79,16 @@ structure FinalWords where
   r0 : E
   r1 : E
   r2 : E
-  p4 : E
   claimF : E
   res : E
 
-/-- The honest values `0 .. 43` of the body: the parameters, the record's start and the shape's
+/-- The honest values `0 .. 42` of the body: the parameters, the record's start and the shape's
 counts, the buffers, the five range checks' words, `g^PCS_FOLD`, the fold rounds' and the
 message's returns. -/
 noncomputable def finalHeadVals (rd : Reader) (W : FinalWords) : List E :=
   [W.lv, W.ls, W.pt, W.tabs, gen ^ W.yi,
     W.fs0, W.cur, W.claim, gen ^ W.bits, gen ^ W.sq, gen ^ W.pair, gen ^ W.q,
-    W.wsel, W.fmsg, W.hs, W.queries,
+    W.wsel, W.fmsg, W.queries,
     rcBound pcsGrindArms, (rcLow rd W.bits pcsGrindArms).1, (rcLow rd W.bits pcsGrindArms).2.1,
     (rcLow rd W.bits pcsGrindArms).2.2,
     rcBound pcsYrCap, (rcLow rd W.yi pcsYrCap).1, (rcLow rd W.yi pcsYrCap).2.1,
@@ -103,53 +103,232 @@ noncomputable def finalHeadVals (rd : Reader) (W : FinalWords) : List E :=
     gen ^ pcsFold, W.p1, W.cur1, W.claim1, W.w0, W.pow0, W.p2, W.cur2]
 
 /-- The honest values of the body from the squeezes on: `g^2` and the squeezes, the positions'
-pointer, the scaled copy's return, the cap's selector, the tree's root and its pin's terms, the
-checks' return, the closing point's pointer, the closing rounds' returns, the polynomial's value,
-and the two returned words. -/
+pointer, the cap's selector, the tree's root and its pin's terms, the checks' return, the closing
+point's pointer, the closing's returns, and the two returned words. -/
 def finalTailVals (W : FinalWords) : List E :=
   [gen ^ 2, gen ^ (W.sq + 2),
-    W.p3, 0, W.capsel, W.r0, W.r1, W.r2, W.r0 * word 1 0 1 + W.r1 * word 0 1, word 1 0 1,
+    W.p3, W.capsel, W.r0, W.r1, W.r2, W.r0 * word 1 0 1 + W.r1 * word 0 1, word 1 0 1,
     W.r0 * word 1 0 1, word 0 1, W.r1 * word 0 1, W.r0 * word 1 0 1 + W.r1 * word 0 1, W.r2, 0,
-    gen ^ pcsFold, W.pt * gen ^ pcsFold, W.p4, W.claimF, gen ^ pcsFold, W.pt * gen ^ pcsFold,
-    W.res, W.claimF, W.res]
+    gen ^ pcsFold, W.pt * gen ^ pcsFold, W.claimF, W.res, W.claimF, W.res]
 
 /-- **The honest valuation of `pcs_final`'s body**: the head's values, the inline grind's own on
 the proof-of-work lane, then the tail's. -/
 noncomputable def finalVal (rd : Reader) (W : FinalWords) : Val :=
-  setl (setv (Val.ofArgs (finalHeadVals rd W)) 44 49
-    (fun i ↦ gcVals rd queryGrind W.pow0 W.tabs (i + 2))) 93 (finalTailVals W)
+  setl (setv (Val.ofArgs (finalHeadVals rd W)) 43 49
+    (fun i ↦ gcVals rd queryGrind W.pow0 W.tabs (i + 2))) 92 (finalTailVals W)
 
 section FinalVal
 
 variable {rd : Reader} {W : FinalWords}
 
-theorem finalVal_head {k : ℕ} (hk : k < 44) :
+theorem finalVal_head {k : ℕ} (hk : k < 43) :
     finalVal rd W (.n k) = (finalHeadVals rd W).getD k 0 := by
   unfold finalVal setl
   rw [set_n_lt (by omega), set_n_lt hk]
   rfl
 
 theorem finalVal_gc {k : ℕ} (h2 : 2 ≤ k) (hk : k < 51) :
-    finalVal rd W (.n (44 + k - 2)) = gcVals rd queryGrind W.pow0 W.tabs k := by
+    finalVal rd W (.n (43 + k - 2)) = gcVals rd queryGrind W.pow0 W.tabs k := by
   unfold finalVal setl
-  rw [set_n_lt (by omega), set_n_in (by omega) (by omega), show 44 + k - 2 - 44 + 2 = k by omega]
+  rw [set_n_lt (by omega), set_n_in (by omega) (by omega), show 43 + k - 2 - 43 + 2 = k by omega]
 
-theorem finalVal_tail {k : ℕ} (h1 : 93 ≤ k) (h2 : k < 118) :
-    finalVal rd W (.n k) = (finalTailVals W).getD (k - 93) 0 := by
-  have hlen : (finalTailVals W).length = 25 := rfl
+theorem finalVal_tail {k : ℕ} (h1 : 92 ≤ k) (h2 : k < 113) :
+    finalVal rd W (.n k) = (finalTailVals W).getD (k - 92) 0 := by
+  have hlen : (finalTailVals W).length = 21 := rfl
   unfold finalVal setl
   rw [set_n_in h1 (by rw [hlen]; omega)]
 
 end FinalVal
 
+/-- **The values of a valuation of the body**, each named for what it holds: the parameters, the
+record's start, the shape's counts, the buffers, `g^PCS_FOLD`, what the fold rounds and the message
+return, the squeezes, what the positions and the tree return, the root's pin, the checks' return,
+the closing point's pointer, what the closing returns and the two returned words. -/
+structure FinalValAt (σ : Val) (W : FinalWords) : Prop where
+  lv : σ (.n 0) = W.lv
+  ls : σ (.n 1) = W.ls
+  pt : σ (.n 2) = W.pt
+  tabs : σ (.n 3) = W.tabs
+  yrsel : σ (.n 4) = gen ^ W.yi
+  fs0 : σ (.n 5) = W.fs0
+  cur : σ (.n 6) = W.cur
+  claim : σ (.n 7) = W.claim
+  grind : σ (.n 8) = gen ^ W.bits
+  stored : σ (.n 9) = gen ^ W.sq
+  pair : σ (.n 10) = gen ^ W.pair
+  nq : σ (.n 11) = gen ^ W.q
+  wsel : σ (.n 12) = W.wsel
+  fmsg : σ (.n 13) = W.fmsg
+  queries : σ (.n 14) = W.queries
+  foldG : σ (.n 35) = gen ^ pcsFold
+  p1 : σ (.n 36) = W.p1
+  cur1 : σ (.n 37) = W.cur1
+  claim1 : σ (.n 38) = W.claim1
+  w0 : σ (.n 39) = W.w0
+  pow0 : σ (.n 40) = W.pow0
+  p2 : σ (.n 41) = W.p2
+  cur2 : σ (.n 42) = W.cur2
+  two : σ (.n 92) = gen ^ 2
+  squeezes : σ (.n 93) = gen ^ (W.sq + 2)
+  p3 : σ (.n 94) = W.p3
+  capsel : σ (.n 95) = W.capsel
+  r0 : σ (.n 96) = W.r0
+  r1 : σ (.n 97) = W.r1
+  r2 : σ (.n 98) = W.r2
+  rootLo : σ (.n 99) = W.r0 * word 1 0 1 + W.r1 * word 0 1
+  yInv : σ (.n 100) = word 1 0 1
+  r0y : σ (.n 101) = W.r0 * word 1 0 1
+  y : σ (.n 102) = word 0 1
+  r1y : σ (.n 103) = W.r1 * word 0 1
+  rootSum : σ (.n 104) = W.r0 * word 1 0 1 + W.r1 * word 0 1
+  rootHi : σ (.n 105) = W.r2
+  checked : σ (.n 106) = 0
+  tailG : σ (.n 107) = gen ^ pcsFold
+  tail : σ (.n 108) = W.pt * gen ^ pcsFold
+  claimF : σ (.n 109) = W.claimF
+  res : σ (.n 110) = W.res
+  retClaim : σ (.n 111) = W.claimF
+  retRes : σ (.n 112) = W.res
+
+/-- **The honest valuation's values.** -/
+theorem finalVal_at (rd : Reader) (W : FinalWords) : FinalValAt (finalVal rd W) W where
+  lv := finalVal_head (by omega)
+  ls := finalVal_head (by omega)
+  pt := finalVal_head (by omega)
+  tabs := finalVal_head (by omega)
+  yrsel := finalVal_head (by omega)
+  fs0 := finalVal_head (by omega)
+  cur := finalVal_head (by omega)
+  claim := finalVal_head (by omega)
+  grind := finalVal_head (by omega)
+  stored := finalVal_head (by omega)
+  pair := finalVal_head (by omega)
+  nq := finalVal_head (by omega)
+  wsel := finalVal_head (by omega)
+  fmsg := finalVal_head (by omega)
+  queries := finalVal_head (by omega)
+  foldG := finalVal_head (by omega)
+  p1 := finalVal_head (by omega)
+  cur1 := finalVal_head (by omega)
+  claim1 := finalVal_head (by omega)
+  w0 := finalVal_head (by omega)
+  pow0 := finalVal_head (by omega)
+  p2 := finalVal_head (by omega)
+  cur2 := finalVal_head (by omega)
+  two := finalVal_tail (by omega) (by omega)
+  squeezes := finalVal_tail (by omega) (by omega)
+  p3 := finalVal_tail (by omega) (by omega)
+  capsel := finalVal_tail (by omega) (by omega)
+  r0 := finalVal_tail (by omega) (by omega)
+  r1 := finalVal_tail (by omega) (by omega)
+  r2 := finalVal_tail (by omega) (by omega)
+  rootLo := finalVal_tail (by omega) (by omega)
+  yInv := finalVal_tail (by omega) (by omega)
+  r0y := finalVal_tail (by omega) (by omega)
+  y := finalVal_tail (by omega) (by omega)
+  r1y := finalVal_tail (by omega) (by omega)
+  rootSum := finalVal_tail (by omega) (by omega)
+  rootHi := finalVal_tail (by omega) (by omega)
+  checked := finalVal_tail (by omega) (by omega)
+  tailG := finalVal_tail (by omega) (by omega)
+  tail := finalVal_tail (by omega) (by omega)
+  claimF := finalVal_tail (by omega) (by omega)
+  res := finalVal_tail (by omega) (by omega)
+  retClaim := finalVal_tail (by omega) (by omega)
+  retRes := finalVal_tail (by omega) (by omega)
+
 /-! ## The body -/
+
+section Body
+
+variable {κ : ℕ} {rd : Reader} {C : CallRel} {W : FinalWords}
+
+/-- The five range checks hold: the grind's bits, the final polynomial's selector, the pair, the
+stored squeezes and the queries' count are within their bounds. -/
+theorem finalChecks_complete (hκ : 11 ≤ κ) (hlow : LowDef κ rd) (hbits : W.bits < pcsGrindArms)
+    (hyi : W.yi < pcsYrCap) (hpair : W.pair < pcsPairs)
+    (hsq : W.sq < guest_const% PCS_SQZ_CAP - 2) (hq : W.q < 2 ^ pcsQBits) :
+    AllOk C rd (finalVal rd W) finalChecks := by
+  have hV := finalVal_at rd W
+  have H : ∀ k, k < 43 → finalVal rd W (.n k) = (finalHeadVals rd W).getD k 0 :=
+    fun k hk ↦ finalVal_head hk
+  have h11 : (2 : ℕ) ^ 11 ≤ 2 ^ κ := Nat.pow_le_pow_right (by decide) hκ
+  simp only [finalChecks, allOk_append]
+  refine ⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
+  · simp only [allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
+  · exact rcT_complete hlow (le_trans (by decide) h11) (by decide) hbits hV.grind
+      (H 15 (by omega)) (H 16 (by omega)) (H 17 (by omega)) (H 18 (by omega))
+  · exact rcT_complete hlow (le_trans (by decide) h11) (by decide) hyi hV.yrsel
+      (H 19 (by omega)) (H 20 (by omega)) (H 21 (by omega)) (H 22 (by omega))
+  · exact rcT_complete hlow (le_trans (by decide) h11) (by decide) hpair hV.pair
+      (H 23 (by omega)) (H 24 (by omega)) (H 25 (by omega)) (H 26 (by omega))
+  · exact rcT_complete hlow (le_trans (by decide) h11) (by decide) hsq hV.stored
+      (H 27 (by omega)) (H 28 (by omega)) (H 29 (by omega)) (H 30 (by omega))
+  · exact rcT_complete hlow (le_trans (by decide) h11) (by decide) hq hV.nq
+      (H 31 (by omega)) (H 32 (by omega)) (H 33 (by omega)) (H 34 (by omega))
+
+/-- The queries' statements hold: the squeezes, the positions, the tree with its root pinned to the
+record's, and the checks. -/
+theorem finalQueries_complete (lLo : LoadHolds rd W.lv lvRootLo (W.r0 * y⁻¹ + W.r1 * y))
+    (lHi : LoadHolds rd W.lv lvRootHi W.r2) (lCap : LoadHolds rd W.ls lsCap W.capsel)
+    (hyi : W.yi < pcsYrCap) (hpair : W.pair < pcsPairs)
+    (hpos : C (positionsArms.getD W.pair 0) [W.w0, W.p2, W.queries, W.tabs, gen ^ (W.sq + 2)]
+      [W.p3])
+    (htree : C fn_idx% «pcs_tree__L0_L5»
+      [W.queries, W.pt, W.tabs, gen ^ W.q, W.capsel, W.wsel] [W.r0, W.r1, W.r2])
+    (hff : C ((finalFoldsTable.map (·.2.1)).getD W.yi 0) [W.queries, W.fmsg, gen ^ W.q] [0]) :
+    AllOk C rd (finalVal rd W) finalQueries := by
+  have hV := finalVal_at rd W
+  have hlf : W.yi < (finalFoldsTable.map (·.2.1)).length := hyi
+  simp only [finalQueries, allOk_cons, allOk_nil, and_true]
+  refine ⟨?_, ?_, dispatch_of (by rw [length_positionsArms]; exact hpair) hV.pair ?_,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, dispatch_of hlf hV.yrsel ?_⟩
+  · show finalVal rd W (.n 92) = word (2 ^ 2) 0
+    rw [hV.two, word_two_pow (show 2 < 64 by decide)]
+  · show finalVal rd W (.n 93) = finalVal rd W (.n 9) * finalVal rd W (.n 92)
+    rw [hV.squeezes, hV.stored, hV.two]
+    exact pow_add gen W.sq 2
+  · simp only [List.map_cons, List.map_nil]
+    rw [hV.w0, hV.p2, hV.queries, hV.tabs, hV.squeezes, hV.p3]
+    exact hpos
+  · show LoadHolds rd (finalVal rd W (.n 1)) lsCap (finalVal rd W (.n 95))
+    rw [hV.ls, hV.capsel]
+    exact lCap
+  · show C _ ([.n 14, .n 2, .n 3, .n 11, .n 95, .n 12].map (finalVal rd W))
+      ([.n 96, .n 97, .n 98].map (finalVal rd W))
+    simp only [List.map_cons, List.map_nil]
+    rw [hV.queries, hV.pt, hV.tabs, hV.nq, hV.capsel, hV.wsel, hV.r0, hV.r1, hV.r2]
+    exact htree
+  · show LoadHolds rd (finalVal rd W (.n 0)) lvRootLo (finalVal rd W (.n 99))
+    rw [hV.lv, hV.rootLo, word_y_inv, word_y]
+    exact lLo
+  · exact hV.yInv
+  · show finalVal rd W (.n 101) = finalVal rd W (.n 96) * finalVal rd W (.n 100)
+    rw [hV.r0y, hV.r0, hV.yInv]
+  · exact hV.y
+  · show finalVal rd W (.n 103) = finalVal rd W (.n 97) * finalVal rd W (.n 102)
+    rw [hV.r1y, hV.r1, hV.y]
+  · show finalVal rd W (.n 104) = finalVal rd W (.n 101) + finalVal rd W (.n 103)
+    rw [hV.rootSum, hV.r0y, hV.r1y]
+  · show finalVal rd W (.n 99) + finalVal rd W (.n 104) = 0
+    rw [hV.rootLo, hV.rootSum]
+    exact e_add_self _
+  · show LoadHolds rd (finalVal rd W (.n 0)) lvRootHi (finalVal rd W (.n 105))
+    rw [hV.lv, hV.rootHi]
+    exact lHi
+  · show finalVal rd W (.n 105) + finalVal rd W (.n 98) = 0
+    rw [hV.rootHi, hV.r2]
+    exact e_add_self _
+  · simp only [List.map_cons, List.map_nil]
+    rw [hV.queries, hV.fmsg, hV.nq, hV.checked]
+    exact hff
 
 /-- **`pcs_final`'s body holds at its honest valuation**, under a call relation that holds of its
 calls at the words `W`: on a memory defined below `2^κ`, `11 ≤ κ`, the record's and the shape's
 cells hold the words (the squeezes' the count less two), the counts are within their range
 checks, the window table is at `tabs`, and
 the proof-of-work lane is in `K` and passes the query grind. -/
-theorem final_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : LowDef κ rd) {C : CallRel}
+theorem final_body_complete (hκ : 11 ≤ κ) (hlow : LowDef κ rd)
     (W : FinalWords) (lFs : LoadHolds rd W.lv lvFs W.fs0) (lCur : LoadHolds rd W.lv lvCursor W.cur)
     (lClaim : LoadHolds rd W.lv lvClaim W.claim)
     (lLo : LoadHolds rd W.lv lvRootLo (W.r0 * y⁻¹ + W.r1 * y))
@@ -164,183 +343,64 @@ theorem final_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : L
       [W.p1, W.cur1, W.claim1])
     (hmsg : C (messageArms.getD W.yi 0) [W.p1, W.cur1, W.fmsg] [W.w0, W.pow0, W.p2, W.cur2])
     (hpos : C (positionsArms.getD W.pair 0) [W.w0, W.p2, W.queries, W.tabs, gen ^ (W.sq + 2)]
-      [W.p3]) (hscaled : C ((scaledTable.map (·.2)).getD W.yi 0) [W.fmsg, W.hs] [0])
+      [W.p3])
     (htree : C fn_idx% «pcs_tree__L0_L5»
       [W.queries, W.pt, W.tabs, gen ^ W.q, W.capsel, W.wsel] [W.r0, W.r1, W.r2])
-    (hff : C ((finalFoldsTable.map (·.2.1)).getD W.yi 0) [W.queries, W.hs, gen ^ W.q] [0])
+    (hff : C ((finalFoldsTable.map (·.2.1)).getD W.yi 0) [W.queries, W.fmsg, gen ^ W.q] [0])
     (hclose : C ((closingTable.map (·.2)).getD W.yi 0)
-      [W.p3, W.cur2, W.claim1, W.pt * gen ^ pcsFold] [W.p4, W.claimF])
-    (hffm : C ((foldFinalMsgNames.map (·.1)).getD W.yi 0) [W.fmsg, W.pt * gen ^ pcsFold] [W.res]) :
+      [W.p3, W.cur2, W.claim1, W.pt * gen ^ pcsFold, W.fmsg] [W.claimF, W.res]) :
     (osParams 5).map (finalVal rd W) = [W.lv, W.ls, W.pt, W.tabs, gen ^ W.yi] ∧
       AllOk C rd (finalVal rd W) finalFlat ∧
-      [finalVal rd W (.n 116), finalVal rd W (.n 117)] = [W.claimF, W.res] := by
-  have H : ∀ k, k < 44 → finalVal rd W (.n k) = (finalHeadVals rd W).getD k 0 :=
-    fun k hk ↦ finalVal_head hk
-  have T : ∀ k, 93 ≤ k → k < 118 → finalVal rd W (.n k) = (finalTailVals W).getD (k - 93) 0 :=
-    fun k h1 h2 ↦ finalVal_tail h1 h2
+      [finalVal rd W (.n 111), finalVal rd W (.n 112)] = [W.claimF, W.res] := by
+  have hV := finalVal_at rd W
   have hpf : pcsFold < 64 := by decide
-  have h11 : (2 : ℕ) ^ 11 ≤ 2 ^ κ := Nat.pow_le_pow_right (by decide) hκ
   have hlm : W.yi < messageArms.length := by
     simp only [messageArms, List.length_map, List.length_range]
     exact hyi
-  have hls : W.yi < (scaledTable.map (·.2)).length := hyi
-  have hlf : W.yi < (finalFoldsTable.map (·.2.1)).length := hyi
   have hlc : W.yi < (closingTable.map (·.2)).length := hyi
-  have hle : W.yi < (foldFinalMsgNames.map (·.1)).length := hyi
   refine ⟨?_, ?_, ?_⟩
   · show [finalVal rd W (.n 0), finalVal rd W (.n 1), finalVal rd W (.n 2), finalVal rd W (.n 3),
       finalVal rd W (.n 4)] = _
-    rw [H 0 (by omega), H 1 (by omega), H 2 (by omega), H 3 (by omega), H 4 (by omega)]
-    rfl
+    rw [hV.lv, hV.ls, hV.pt, hV.tabs, hV.yrsel]
   · simp only [finalFlat, allOk_append]
-    refine ⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
+    refine ⟨⟨⟨⟨⟨?_, finalChecks_complete hκ hlow hbits hyi hpair hsq hq⟩, ?_⟩, ?_⟩,
+      finalQueries_complete lLo lHi lCap hyi hpair hpos htree hff⟩, ?_⟩
     · -- the record's start and the shape's counts
       simp only [finalLoads, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
-      exact ⟨by rw [H 0 (by omega), H 5 (by omega)]; exact lFs,
-        by rw [H 0 (by omega), H 6 (by omega)]; exact lCur,
-        by rw [H 0 (by omega), H 7 (by omega)]; exact lClaim,
-        by rw [H 1 (by omega), H 8 (by omega)]; exact lGrind,
-        by rw [H 1 (by omega), H 9 (by omega)]; exact lSqz,
-        by rw [H 1 (by omega), H 10 (by omega)]; exact lPair,
-        by rw [H 1 (by omega), H 11 (by omega)]; exact lQ,
-        by rw [H 1 (by omega), H 12 (by omega)]; exact lW⟩
-    · -- the buffers and the range checks
-      simp only [finalChecks, allOk_append]
-      refine ⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
-      · simp only [allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
-      · exact rcT_complete hlow (le_trans (by decide) h11) (by decide) hbits
-          (by rw [H 8 (by omega)]; rfl) (by rw [H 16 (by omega)]; rfl)
-          (by rw [H 17 (by omega)]; rfl) (by rw [H 18 (by omega)]; rfl)
-          (by rw [H 19 (by omega)]; rfl)
-      · exact rcT_complete hlow (le_trans (by decide) h11) (by decide) hyi
-          (by rw [H 4 (by omega)]; rfl) (by rw [H 20 (by omega)]; rfl)
-          (by rw [H 21 (by omega)]; rfl) (by rw [H 22 (by omega)]; rfl)
-          (by rw [H 23 (by omega)]; rfl)
-      · exact rcT_complete hlow (le_trans (by decide) h11) (by decide) hpair
-          (by rw [H 10 (by omega)]; rfl) (by rw [H 24 (by omega)]; rfl)
-          (by rw [H 25 (by omega)]; rfl) (by rw [H 26 (by omega)]; rfl)
-          (by rw [H 27 (by omega)]; rfl)
-      · exact rcT_complete hlow (le_trans (by decide) h11) (by decide) hsq
-          (by rw [H 9 (by omega)]; rfl) (by rw [H 28 (by omega)]; rfl)
-          (by rw [H 29 (by omega)]; rfl) (by rw [H 30 (by omega)]; rfl)
-          (by rw [H 31 (by omega)]; rfl)
-      · exact rcT_complete hlow (le_trans (by decide) h11) (by decide) hq
-          (by rw [H 11 (by omega)]; rfl) (by rw [H 32 (by omega)]; rfl)
-          (by rw [H 33 (by omega)]; rfl) (by rw [H 34 (by omega)]; rfl)
-          (by rw [H 35 (by omega)]; rfl)
+      rw [hV.lv, hV.ls, hV.fs0, hV.cur, hV.claim, hV.grind, hV.stored, hV.pair, hV.nq, hV.wsel]
+      exact ⟨lFs, lCur, lClaim, lGrind, lSqz, lPair, lQ, lW⟩
     · -- the fold rounds and the message
       simp only [finalMessage, allOk_cons, allOk_nil, and_true]
-      refine ⟨?_, dispatch_of (by rw [length_foldArms]; exact hbits)
-        (by rw [H 8 (by omega)]; rfl) ?_,
-        dispatch_of hlm (by rw [H 4 (by omega)]; rfl) ?_⟩
-      · show finalVal rd W (.n 36) = word (2 ^ pcsFold) 0
-        rw [H 36 (by omega), word_two_pow hpf]
-        rfl
+      refine ⟨?_, dispatch_of (by rw [length_foldArms]; exact hbits) hV.grind ?_,
+        dispatch_of hlm hV.yrsel ?_⟩
+      · show finalVal rd W (.n 35) = word (2 ^ pcsFold) 0
+        rw [hV.foldG, word_two_pow hpf]
       · simp only [List.map_cons, List.map_nil]
-        rw [H 5 (by omega), H 6 (by omega), H 7 (by omega), H 2 (by omega), H 3 (by omega),
-          H 36 (by omega), H 37 (by omega), H 38 (by omega), H 39 (by omega)]
+        rw [hV.fs0, hV.cur, hV.claim, hV.pt, hV.tabs, hV.foldG, hV.p1, hV.cur1, hV.claim1]
         exact hfold
       · simp only [List.map_cons, List.map_nil]
-        rw [H 37 (by omega), H 38 (by omega), H 13 (by omega), H 40 (by omega), H 41 (by omega),
-          H 42 (by omega), H 43 (by omega)]
+        rw [hV.p1, hV.cur1, hV.fmsg, hV.w0, hV.pow0, hV.p2, hV.cur2]
         exact hmsg
     · -- the query grind
-      exact queryGrind_complete hκ hlow (pow := W.pow0) (tb := W.tabs)
-        (by rw [H 41 (by omega)]; rfl) (by rw [H 3 (by omega)]; rfl) hwt hpk hpow
+      exact queryGrind_complete hκ hlow hV.pow0 hV.tabs hwt hpk hpow
         fun k h2 hk ↦ finalVal_gc h2 hk
-    · -- the queries
-      simp only [finalQueries, allOk_cons, allOk_nil, and_true, Nat.reduceAdd]
-      refine ⟨?_, ?_, dispatch_of (by rw [length_positionsArms]; exact hpair)
-          (by rw [H 10 (by omega)]; rfl) ?_,
-        dispatch_of hls (by rw [H 4 (by omega)]; rfl) ?_,
-        ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-        dispatch_of hlf (by rw [H 4 (by omega)]; rfl) ?_⟩
-      · show finalVal rd W (.n 93) = word (2 ^ 2) 0
-        rw [T 93 (by omega) (by omega), word_two_pow (show 2 < 64 by decide)]
-        rfl
-      · show finalVal rd W (.n 94) = finalVal rd W (.n 9) * finalVal rd W (.n 93)
-        rw [T 94 (by omega) (by omega), H 9 (by omega), T 93 (by omega) (by omega)]
-        exact pow_add gen W.sq 2
-      · simp only [List.map_cons, List.map_nil]
-        rw [H 40 (by omega), H 42 (by omega), H 15 (by omega), H 3 (by omega),
-          T 94 (by omega) (by omega), T 95 (by omega) (by omega)]
-        exact hpos
-      · simp only [List.map_cons, List.map_nil]
-        rw [H 13 (by omega), H 14 (by omega), T 96 (by omega) (by omega)]
-        exact hscaled
-      · show LoadHolds rd (finalVal rd W (.n 1)) lsCap (finalVal rd W (.n 97))
-        rw [H 1 (by omega), T 97 (by omega) (by omega)]
-        exact lCap
-      · show C _ ([.n 15, .n 2, .n 3, .n 11, .n 97, .n 12].map (finalVal rd W))
-          ([.n 98, .n 99, .n 100].map (finalVal rd W))
-        simp only [List.map_cons, List.map_nil]
-        rw [H 15 (by omega), H 2 (by omega), H 3 (by omega), H 11 (by omega), H 12 (by omega),
-          T 97 (by omega) (by omega), T 98 (by omega) (by omega), T 99 (by omega) (by omega),
-          T 100 (by omega) (by omega)]
-        exact htree
-      · show LoadHolds rd (finalVal rd W (.n 0)) lvRootLo (finalVal rd W (.n 101))
-        rw [H 0 (by omega), T 101 (by omega) (by omega)]
-        show LoadHolds rd W.lv lvRootLo (W.r0 * word 1 0 1 + W.r1 * word 0 1)
-        rw [word_y_inv, word_y]
-        exact lLo
-      · show finalVal rd W (.n 102) = word 1 0 1
-        rw [T 102 (by omega) (by omega)]
-        rfl
-      · show finalVal rd W (.n 103) = finalVal rd W (.n 98) * finalVal rd W (.n 102)
-        rw [T 103 (by omega) (by omega), T 98 (by omega) (by omega), T 102 (by omega) (by omega)]
-        rfl
-      · show finalVal rd W (.n 104) = word 0 1
-        rw [T 104 (by omega) (by omega)]
-        rfl
-      · show finalVal rd W (.n 105) = finalVal rd W (.n 99) * finalVal rd W (.n 104)
-        rw [T 105 (by omega) (by omega), T 99 (by omega) (by omega), T 104 (by omega) (by omega)]
-        rfl
-      · show finalVal rd W (.n 106) = finalVal rd W (.n 103) + finalVal rd W (.n 105)
-        rw [T 106 (by omega) (by omega), T 103 (by omega) (by omega), T 105 (by omega) (by omega)]
-        rfl
-      · show finalVal rd W (.n 101) + finalVal rd W (.n 106) = 0
-        rw [T 101 (by omega) (by omega), T 106 (by omega) (by omega)]
-        exact e_add_self _
-      · show LoadHolds rd (finalVal rd W (.n 0)) lvRootHi (finalVal rd W (.n 107))
-        rw [H 0 (by omega), T 107 (by omega) (by omega)]
-        exact lHi
-      · show finalVal rd W (.n 107) + finalVal rd W (.n 100) = 0
-        rw [T 107 (by omega) (by omega), T 100 (by omega) (by omega)]
-        exact e_add_self _
-      · simp only [List.map_cons, List.map_nil]
-        rw [H 15 (by omega), H 14 (by omega), H 11 (by omega), T 108 (by omega) (by omega)]
-        exact hff
     · -- the closing rounds and the polynomial at their challenges
-      simp only [finalClosing, allOk_cons, allOk_nil, and_true, Nat.reduceAdd]
-      refine ⟨?_, ?_, dispatch_of hlc (by rw [H 4 (by omega)]; rfl) ?_, ?_, ?_,
-        dispatch_of hle (by rw [H 4 (by omega)]; rfl) ?_, ?_, ?_⟩
-      · show finalVal rd W (.n 109) = word (2 ^ pcsFold) 0
-        rw [T 109 (by omega) (by omega), word_two_pow hpf]
-        rfl
-      · show finalVal rd W (.n 110) = finalVal rd W (.n 2) * finalVal rd W (.n 109)
-        rw [T 110 (by omega) (by omega), H 2 (by omega), T 109 (by omega) (by omega)]
-        rfl
+      simp only [finalClosing, allOk_cons, allOk_nil, and_true]
+      refine ⟨?_, ?_, dispatch_of hlc hV.yrsel ?_, ?_, ?_⟩
+      · show finalVal rd W (.n 107) = word (2 ^ pcsFold) 0
+        rw [hV.tailG, word_two_pow hpf]
+      · show finalVal rd W (.n 108) = finalVal rd W (.n 2) * finalVal rd W (.n 107)
+        rw [hV.tail, hV.pt, hV.tailG]
       · simp only [List.map_cons, List.map_nil]
-        rw [T 95 (by omega) (by omega), H 43 (by omega), H 39 (by omega),
-          T 110 (by omega) (by omega), T 111 (by omega) (by omega), T 112 (by omega) (by omega)]
+        rw [hV.p3, hV.cur2, hV.claim1, hV.tail, hV.fmsg, hV.claimF, hV.res]
         exact hclose
-      · show finalVal rd W (.n 113) = word (2 ^ pcsFold) 0
-        rw [T 113 (by omega) (by omega), word_two_pow hpf]
-        rfl
-      · show finalVal rd W (.n 114) = finalVal rd W (.n 2) * finalVal rd W (.n 113)
-        rw [T 114 (by omega) (by omega), H 2 (by omega), T 113 (by omega) (by omega)]
-        rfl
-      · simp only [List.map_cons, List.map_nil]
-        rw [H 13 (by omega), T 114 (by omega) (by omega), T 115 (by omega) (by omega)]
-        exact hffm
-      · show finalVal rd W (.n 116) = finalVal rd W (.n 112)
-        rw [T 116 (by omega) (by omega), T 112 (by omega) (by omega)]
-        rfl
-      · show finalVal rd W (.n 117) = finalVal rd W (.n 115)
-        rw [T 117 (by omega) (by omega), T 115 (by omega) (by omega)]
-        rfl
-  · rw [T 116 (by omega) (by omega), T 117 (by omega) (by omega)]
-    rfl
+      · show finalVal rd W (.n 111) = finalVal rd W (.n 109)
+        rw [hV.retClaim, hV.claimF]
+      · show finalVal rd W (.n 112) = finalVal rd W (.n 110)
+        rw [hV.retRes, hV.res]
+  · rw [hV.retClaim, hV.retRes]
+
+end Body
 
 end
 end LeanVM.Guest.B1.Pcs

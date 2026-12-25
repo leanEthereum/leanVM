@@ -253,10 +253,10 @@ theorem partedLoads_held {wins owins tabs : E} {i above b w cd q q' : ℕ} (hia 
 
 /-! ## The owner's checks -/
 
-/-- **The honest values of the owner's checks**, value `ppOwner d + k`, `k < 22`, at the `j`-th
+/-- **The honest values of the owner's checks**, value `ppOwner d + k`, `k < 18`, at the `j`-th
 path, its owner the `o`-th, whose record holds the windows pointer `owins` and `g^rest`: the hinted
-`g^o` and its range check below `g^j`, the owner's record `links · (g^o · g)^PCS_REC`, its rest
-and the range check at most `d`, and its windows pointer. -/
+`g^o` and its range check below `g^j`, the owner's record `links · (g^o · g)^PCS_REC`, the bound
+`g^d`, its rest and the range check at most `d`, and its windows pointer. -/
 noncomputable def ownerVal (rd : Reader) (links owins : E) (j o d rest k : ℕ) : E :=
   match k with
   | 0 => gen ^ o
@@ -272,14 +272,10 @@ noncomputable def ownerVal (rd : Reader) (links owins : E) (j o d rest k : ℕ) 
   | 10 => gen ^ (pcsRec * (o + 1))
   | 11 => pathRecPtr links o
   | 12 => gen ^ d
-  | 13 => gen
-  | 14 => gen ^ (d + 1)
-  | 15 => oqGInv
-  | 16 => gen ^ d
-  | 17 => gen ^ rest
-  | 18 => (rcLow rd rest (d + 1)).1
-  | 19 => (rcLow rd rest (d + 1)).2.1
-  | 20 => (rcLow rd rest (d + 1)).2.2
+  | 13 => gen ^ rest
+  | 14 => (rcLow rd rest (d + 1)).1
+  | 15 => (rcLow rd rest (d + 1)).2.1
+  | 16 => (rcLow rd rest (d + 1)).2.2
   | _ => owins
 
 /-- **The words the owner's checks load** before `pcs_parted`: its record's rest and its windows
@@ -294,14 +290,14 @@ theorem ppOwner_in {κ : ℕ} (hκ : 5 ≤ κ) (hlow : LowDef κ rd) {d w cd j o
     {links tabs wins owins : E} (hd : d < qw * w) (hw4 : w ≤ 4) (hoj : o < j) (hj : j ≤ 2 ^ κ)
     (hrest : rest ≤ d) (hxi : σ ppXi = gen ^ j) (hlinks : σ ppLinks = links)
     (htabs : σ ppTabs = tabs) (hwins : σ ppWins = wins)
-    (hσ : ∀ k < 22, σ (.n (ppOwner d + k)) = ownerVal rd links owins j o d rest k)
-    (hσp : ∀ k < 2 * ppAbove d + 6, σ (.n (ppOwner d + 22 + k)) =
+    (hσ : ∀ k < 18, σ (.n (ppOwner d + k)) = ownerVal rd links owins j o d rest k)
+    (hσp : ∀ k < 2 * ppAbove d + 6, σ (.n (ppOwins d + 1 + k)) =
       partedVal tabs q qo (ppI w d) (ppAbove d) (ppB d) w cd k) :
     BlockIn C rd σ (ownerLoads links owins o rest ++
         partedLoads wins owins tabs q qo (ppI w d) (ppAbove d) (ppB d) w cd) (ppOwnerT d w) := by
   have hd24 : d < 24 := by rw [qw_eq] at hd; omega
   have h32 : (2 : ℕ) ^ 5 ≤ 2 ^ κ := Nat.pow_le_pow_right (by decide) hκ
-  have v : ∀ k, k < 22 → σ (.n (ppOwner d + k)) = ownerVal rd links owins j o d rest k := hσ
+  have v : ∀ k, k < 18 → σ (.n (ppOwner d + k)) = ownerVal rd links owins j o d rest k := hσ
   have v0 : σ (.n (ppOwner d)) = gen ^ o := v 0 (by decide)
   have v1 : σ (.n (ppOwner d + 1)) = oqGInv := v 1 (by decide)
   have v2 : σ (.n (ppOwner d + 2)) = gen ^ (j - 1) := v 2 (by decide)
@@ -312,19 +308,15 @@ theorem ppOwner_in {κ : ℕ} (hκ : 5 ≤ κ) (hlow : LowDef κ rd) {d w cd j o
   have v10 : σ (.n (ppOwner d + 10)) = gen ^ (pcsRec * (o + 1)) := v 10 (by decide)
   have v11 : σ (.n (ppOrec d)) = pathRecPtr links o := v 11 (by decide)
   have v12 : σ (.n (ppOwner d + 12)) = gen ^ d := v 12 (by decide)
-  have v13 : σ (.n (ppOwner d + 13)) = gen := v 13 (by decide)
-  have v14 : σ (.n (ppOwner d + 14)) = gen ^ (d + 1) := v 14 (by decide)
-  have v15 : σ (.n (ppOwner d + 15)) = oqGInv := v 15 (by decide)
-  have v16 : σ (.n (ppOwner d + 16)) = gen ^ d := v 16 (by decide)
-  have v17 : σ (.n (ppOwner d + 17)) = gen ^ rest := v 17 (by decide)
-  have v21 : σ (.n (ppOwner d + 21)) = owins := v 21 (by decide)
+  have v13 : σ (.n (ppOwner d + 13)) = gen ^ rest := v 13 (by decide)
+  have vwins : σ (.n (ppOwins d)) = owins := v 17 (by decide)
   unfold ppOwnerT ppOwnerHint ppOwnerA
   rw [blockIn_append]
-  refine ⟨fun s hs ↦ ?_, (ppParted_in hwins v21 htabs hσp).mono fun x hx ↦
+  refine ⟨fun s hs ↦ ?_, (ppParted_in hwins vwins htabs hσp).mono fun x hx ↦
     List.mem_append_right _ hx⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl
+    rfl
   · trivial
   · exact v1
   · show σ (.n (ppOwner d + 2)) = σ ppXi * σ (.n (ppOwner d + 1))
@@ -347,16 +339,10 @@ theorem ppOwner_in {κ : ℕ} (hκ : 5 ≤ κ) (hlow : LowDef κ rd) {d w cd j o
   · show σ (.n (ppOrec d)) = σ ppLinks * σ (.n (ppOwner d + 10))
     rw [v11, v10, hlinks, pathRecPtr]
   · exact v12.trans (word_two_pow (by omega)).symm
-  · exact v13.trans word_gen.symm
-  · show σ (.n (ppOwner d + 14)) = σ (.n (ppOwner d + 12)) * σ (.n (ppOwner d + 13))
-    rw [v14, v12, v13, pow_succ]
-  · exact v15
-  · show σ (.n (ppOwner d + 16)) = σ (.n (ppOwner d + 14)) * σ (.n (ppOwner d + 15))
-    rw [v16, v14, v15, gen_pow_mul_oqGInv (by omega), Nat.add_sub_cancel]
-  · exact stmtIn_load_of v11 v17 (List.mem_append_left _ (.head _))
-  · exact rangeCheck_holds hlow (n := d + 1) (by omega) (by omega) v17
-      (by rw [v16, Nat.add_sub_cancel]) (v 18 (by decide)) (v 19 (by decide)) (v 20 (by decide))
-  · exact stmtIn_load_of v11 v21 (List.mem_append_left _ (.tail _ (.head _)))
+  · exact stmtIn_load_of v11 v13 (List.mem_append_left _ (.head _))
+  · exact rangeCheck_holds hlow (n := d + 1) (by omega) (by omega) v13
+      (by rw [v12, Nat.add_sub_cancel]) (v 14 (by decide)) (v 15 (by decide)) (v 16 (by decide))
+  · exact stmtIn_load_of v11 vwins (List.mem_append_left _ (.tail _ (.head _)))
 
 /-! ## The part -/
 

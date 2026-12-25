@@ -50,6 +50,7 @@ theorem mainStaticsMain : B1.Main.MainStaticsMain Deployed.fs wSB wSK where
   dupP := iterK_totalLeOn (j := idx% main_loop2) (by decide +kernel)
   rawX := iterK_totalLeOn (j := idx% main_loop3) (by decide +kernel)
   rawS := iterK_totalLeOn (j := idx% main_loop4) (by decide +kernel)
+  pcsPin := iterK_totalLeOn (j := idx% main_loop6) (by decide +kernel)
   st := wSB_totalLe (j := wIdx fn_idx% «statement_digest») (by decide +kernel)
 
 /-- The tree over the blob roots, `da_levels__L32_L5`, checked. -/
@@ -130,22 +131,13 @@ theorem dvStatic : B1.Da.DvStaticB Deployed.fs wSB wSK where
   exp := exp_le
   ws := ws_le
 
-/-- **The claim lists' static callees' words**, at `Deployed.fs`: `list_split`, and at each entry size `claim_list_chain`'s
-two loops and its tail. -/
+/-- **The claim lists' static callees' words**, at `Deployed.fs`: `list_split`, `claim_list_chain`'s two loops and
+its tail. -/
 theorem clStatics : B1.Main.ClStatics Deployed.fs wSB wSK where
   ls := wSB_totalLe (j := wIdx fn_idx% «list_split») (by decide +kernel)
-  l0 := fun W hW => by
-    rcases B1.Digest.ListFns.eq_of_mem hW with rfl | rfl
-    · exact iterK_totalLeOn (j := idx% claim_list_chain__L5_loop0) (by decide +kernel)
-    · exact iterK_totalLeOn (j := idx% claim_list_chain__L3_loop0) (by decide +kernel)
-  l1 := fun W hW => by
-    rcases B1.Digest.ListFns.eq_of_mem hW with rfl | rfl
-    · exact iterK_totalLeOn (j := idx% claim_list_chain__L5_loop1) (by decide +kernel)
-    · exact iterK_totalLeOn (j := idx% claim_list_chain__L3_loop1) (by decide +kernel)
-  t := fun W hW => by
-    rcases B1.Digest.ListFns.eq_of_mem hW with rfl | rfl
-    · exact wSB_totalLe (j := wIdx fn_idx% «claim_list_tail__L5») (by decide +kernel)
-    · exact wSB_totalLe (j := wIdx fn_idx% «claim_list_tail__L3») (by decide +kernel)
+  l0 := iterK_totalLeOn (j := idx% claim_list_chain_loop0) (by decide +kernel)
+  l1 := iterK_totalLeOn (j := idx% claim_list_chain_loop1) (by decide +kernel)
+  t := wSB_totalLe (j := wIdx fn_idx% «claim_list_tail») (by decide +kernel)
 
 /-- **The words of the static callees of `main`'s non-static callees**, at `Deployed.fs`. -/
 theorem mainStatics : B1.Main.MainStatics Deployed.fs wSB wSK where

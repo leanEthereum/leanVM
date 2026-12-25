@@ -133,15 +133,14 @@ theorem claimsR_eq (d : Dict) (L : MemoryImage κ) (p : E) :
   | [] => rfl
   | s :: ss => by rw [claimsR, claimsR_eq d L p ss, List.map_cons, claimAt_eq]
 
-/-- The leanPCS statement of slot `s` of the table at `a` (`pcsAt`): its three cells. -/
+/-- The leanPCS statement of slot `s` of the table at `a` (`pcsAt`), off the first three of its five cells, which hold its `40` bytes. -/
 def pcsAtR (d : Dict) (L : MemoryImage κ) (a : K) (s : ℕ) : LeanPcs.Statement :=
-  pcsStatementOfCells
-    (wordsFromR d L (a * addressOfIndex (Digest.pcsCells * s)) Digest.pcsCells)
+  pcsStatementOfCells (wordsFromR d L (a * addressOfIndex (Digest.claimCells * s)) 3)
 
 theorem pcsAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (s : ℕ) :
     pcsAt (rdR d L) p s = pcsAtR d L (p.limb 0) s := by
-  rw [pcsAtR, wordsFromR_eq, wordsFrom_gpow, List.range'_eq_map_range, List.map_map]
-  rfl
+  rw [pcsAtR, wordsFromR_eq, wordsFrom_gpow]
+  exact pcsStatementOfCells_firstThree _ _ _ _
 
 /-- The statements of the slots `s, s + 1, …` of the leanPCS table at `a`, `n` of them. -/
 def pcsRunR (d : Dict) (L : MemoryImage κ) (a : K) : ℕ → ℕ → List LeanPcs.Statement
@@ -368,7 +367,7 @@ def rawPcsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option
   let op := (mw T d L (val% «main» "pcs_opened")).limb 0
   (pcsAtR d L (pc.limb 0) (slotIn tp.1 tp.2 (base + j)),
     pcsWitR T d L (frR d (fn_idx% «verify_lean_pcs_statement»)
-      [pc * gen ^ (Digest.pcsCells * slotIn tp.1 tp.2 (base + j)), tabsR T d L]
+      [pc * gen ^ (Digest.claimCells * slotIn tp.1 tp.2 (base + j)), tabsR T d L]
       [gen ^ (gLogR d dl₀ (wordR d L (op * addressOfIndex (j + 1))) -
         gLogR d dl₀ (wordR d L (op * addressOfIndex j)))]))
 

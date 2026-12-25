@@ -209,7 +209,7 @@ theorem level_scans : levelTable.all (fun e ↦
 
 /-- **What the kernel reads off `pcs_final`'s body** (`treeScan`). -/
 theorem final_scan :
-    treeScan finalBody fn_idx% «pcs_tree__L0_L5» 15 97 94 9 40 42 95 [98, 99, 100] = true := by
+    treeScan finalBody fn_idx% «pcs_tree__L0_L5» 14 95 93 9 39 41 94 [96, 97, 98] = true := by
   decide +kernel
 
 end

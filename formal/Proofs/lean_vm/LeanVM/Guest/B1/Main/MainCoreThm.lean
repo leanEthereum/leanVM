@@ -176,11 +176,12 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       gM (val% «main» "lean_sphincs_table_size~0") (val% «main» "lean_sphincs_slots_g") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl), v41,
       ← pow_add, ← pow_add, ← pow_add]
     exact congrArg (HPow.hPow gen) (by simp only [claimCells]; ring)
-  have vPs : σ (.n (val% «main» "pc_table_size")) = gen ^ (pcsCells * (m.npc + m.npd)) := by
-    rw [gM (val% «main» "pc_table_size") (val% «main» "pc_table_size~0") (val% «main» "pc_slots_g") (by norm_num) (by norm_num) (mD rfl),
+  have vPs : σ (.n (val% «main» "pc_table_size")) = gen ^ (claimCells * (m.npc + m.npd)) := by
+    rw [gM (val% «main» "pc_table_size") (val% «main» "pc_table_size~1") (val% «main» "pc_slots_g") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "pc_table_size~1") (val% «main» "pc_table_size~0") (val% «main» "pc_table_size~0") (by norm_num) (by norm_num) (mD rfl),
       gM (val% «main» "pc_table_size~0") (val% «main» "pc_slots_g") (val% «main» "pc_slots_g") (by norm_num) (by norm_num) (mD rfl), vP,
-      ← pow_add, ← pow_add]
-    exact congrArg (HPow.hPow gen) (by simp only [pcsCells]; ring)
+      ← pow_add, ← pow_add, ← pow_add]
+    exact congrArg (HPow.hPow gen) (by simp only [claimCells]; ring)
   have vOs : σ (.n (val% «main» "pcs_opened~1")) = gen ^ (m.nrp + 1) := by
     rw [gM (val% «main» "pcs_opened~1") (val% «main» "meta[8]") (val% «main» "pcs_opened~0") (by norm_num) (by norm_num) (mD rfl), v8,
       two (val% «main» "pcs_opened~0") (mD rfl), pow_succ]
@@ -535,7 +536,9 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     gd (val% «main» "s57#1") (val% «main» "s57#0") 5 _ (mD rfl) (mD rfl) v5, one (val% «main» "s57#2") (mD rfl),
     w44,
     gd (val% «main» "s59#1") (val% «main» "s59#0") 8 _ (mD rfl) (mD rfl) v8, one (val% «main» "s59#2") (mD rfl),
-    w59, vON, wDa,
+    w59, vON,
+    gd (val% «main» "pin#1") (val% «main» "pin#0") (val% «main» "pc_slots_g") _ (mD rfl) (mD rfl) vP, one (val% «main» "pin#2") (mD rfl),
+    wDa,
     v384, v387, v389, v415, v421, v427, v430, v432,
     gd (val% «main» "s69#1") (val% «main» "s69#0") 9 _ (mD rfl) (mD rfl) v9, one (val% «main» "s69#2") (mD rfl),
     v436,

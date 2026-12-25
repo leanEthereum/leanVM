@@ -35,7 +35,7 @@ windows of the record before (`prev[REC_WINS]`), and the leaf of the record befo
 def pathGhosts (c w : ℕ) : List ℕ :=
   if c = 0 then [ppWins.idx] else if c = 1 then [ppWins.idx, ppF + 1]
   else if c = 2 then [ppWins.idx, ppF, ppSameA w + 2]
-  else [ppOwner (c - 3), ppMergeY (c - 3) w, ppWins.idx, ppF, ppOwner (c - 3) + 21]
+  else [ppOwner (c - 3), ppMergeY (c - 3) w, ppWins.idx, ppF, ppOwins (c - 3)]
 
 /-- **The runs a specialisation may have exempt at entry**, one cell each, over its ghost words
 (`pathGhosts`, from slot `8`): the cells `0 .. w` behind its own windows pointer; behind the windows

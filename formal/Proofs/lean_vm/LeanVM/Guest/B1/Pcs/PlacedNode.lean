@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Digest.PlacedPops
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.Exact.Kids
+import LeanVM.Guest.Exact.Free
 import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.GetD
 
@@ -35,8 +36,8 @@ induction on the calls.
   tree of `KidT` is read by its name (`KidT.at`); `kidsSame_of_nodup`: distinct functions.
 * **`placedT_flat`**: `placedT_node` for a flat body `pre ⧺ [.ret vs]` whose callees' trees are of
   `KidT`: the node is placed at `.node f heap shps`, popping the body's skeleton with `pops`
-  spliced in. `forall₂_taken`: its condition on the calls not entered, where every call is
-  entered.
+  spliced in. `exactAt_flat`: the node is exact where its path's events are; `forall₂_taken`: the
+  condition on the calls not entered, where every call is entered.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -227,6 +228,14 @@ private theorem kidsT_zip {T : Tree → Prop} : ∀ {cs : List Call} {ks : List 
   | _ :: _, _ :: _, [], _, _, _, _, _, h, _, _ => (Nat.succ_ne_zero _ h.symm).elim
   | _ :: _, _ :: _, _ :: _, [], _, _, _, _, _, h, _ => (Nat.succ_ne_zero _ h.symm).elim
   | _ :: _, _ :: _, _ :: _, _ :: _, 0, _, _, h, _, _, _ => (Nat.not_succ_le_zero _ h).elim
+
+/-- A flat body's node at a valuation whose dispatches are in range is exact where its path's
+events are. -/
+theorem exactAt_flat {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {pre : List Stmt}
+    {vs : List V} (hb : fn.body = pre ⧺ [.ret vs]) (hflat : pre.all LeanVM.Core.Stmt.flat = true)
+    (hdo : ∀ s ∈ pre, DispOk σ s) (hex : ∀ e ∈ pre.flatMap (flEvs σ), e.Exact rd σ) :
+    ExactAt coreProgram rd f σ :=
+  exactAt_of_walk hf (hb ▸ walk_flat σ vs pre hflat hdo) hex
 
 /-- The condition on the calls not entered, where every call is entered. -/
 theorem forall₂_taken : ∀ {cs : List Call} {pops : List (List Pop)},

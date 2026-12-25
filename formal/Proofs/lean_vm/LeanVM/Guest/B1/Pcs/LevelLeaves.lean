@@ -341,6 +341,16 @@ theorem levelWinPtrs_get {n i : ℕ} {loop : FnId} {p s : ℕ}
   rw [List.getElem?_map, List.getElem?_range hs]
   exact congrArg some (ofK_addr_mul_gen_pow _ _)
 
+/-- The queries' windows' pointers are the first of the pointers the arm leaves. -/
+theorem levelWinPtrs_queries {n i : ℕ} (loop : FnId) (p : ℕ)
+    (hQ : levelQueries n i ≤ levelSqueezes n i * (192 / levelDepth n i)) :
+    SubAt (levelWinPtrs cert n i loop p) 0
+      ((List.range (levelQueries n i)).map fun s ↦ ptr (levelWinsE cert n i loop p s)) :=
+  fun j hj ↦ by
+    have hj' : j < levelQueries n i := by simpa using hj
+    rw [Nat.zero_add, levelWinPtrs_get (by omega)]
+    simp
+
 /-- **A position's windows are inside the run of its squeeze's decoder**, among the runs the
 positions' arm hands back, at any level: the squeezes `w` from the sponge `S0`. -/
 theorem levelWins_inRun {n i : ℕ} (loop : FnId) (p : ℕ) (S0 : KeccakState) (w : ℕ → E) {s : ℕ}

@@ -167,29 +167,12 @@ theorem levelBuf_reads {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < l
       ((List.range (levelQueries n i)).map fun s ↦ ptr (levelWinsE cert n i loop p s)) ∧
     ReadsAt rd (ptr (bufE + qMark)) H.marks ∧ ReadsAt rd (ptr (bufE + qFold)) (H.folds i) := by
   obtain ⟨lP, lW, lM, -, hQ, hfit, -⟩ := levelBuf_nums (cert := cert) h16 h32 hi hok loop p
-  obtain ⟨c1, c2, -⟩ := levelBuf_consts
-  have hp : (levelPosW H n i).length ≤ qWins := by omega
-  have hw : (levelWinPtrs cert n i loop p).length ≤ qMark - qWins := by omega
-  have hm : H.marks.length ≤ qFold - qMark := by omega
-  have hqm : qWins ≤ qMark := by omega
-  have hmf : qMark ≤ qFold := by omega
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · refine readsAt_run (k := 0) hb fun j hj ↦ ?_
-    rw [Nat.zero_add, levelQueriesW_pos _ _ _ _ hj]
-    exact List.getElem?_eq_getElem hj
-  · refine readsAt_run hb fun j hj ↦ ?_
-    rw [levelQueriesW_wins _ _ _ _ hp hj]
-    exact List.getElem?_eq_getElem hj
-  · refine readsAt_run hb fun j hj ↦ ?_
-    have hj' : j < levelQueries n i := by simpa using hj
-    rw [levelQueriesW_wins _ _ _ _ hp (by omega), levelWinPtrs_get (by omega)]
-    simp
-  · refine readsAt_run hb fun j hj ↦ ?_
-    rw [levelQueriesW_marks _ _ _ _ hp hw hqm hj]
-    exact List.getElem?_eq_getElem hj
-  · refine readsAt_run hb fun j hj ↦ ?_
-    rw [levelQueriesW_folds _ _ _ _ hp hw hm hqm hmf]
-    exact List.getElem?_eq_getElem hj
+  obtain ⟨sP, sW, sM, sF⟩ := levelQueriesW_subs (pos := levelPosW H n i)
+    (wins := levelWinPtrs cert n i loop p) (marks := H.marks) (folds := H.folds i) (by omega)
+    (by omega) (by omega)
+  exact ⟨readsAt_run (k := 0) hb sP, readsAt_run hb sW,
+    readsAt_run hb (sW.trans (levelWinPtrs_queries loop p hQ)), readsAt_run hb sM,
+    readsAt_run hb sF⟩
 
 /-! ## The body's static facts -/
 

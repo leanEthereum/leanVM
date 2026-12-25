@@ -102,12 +102,12 @@ theorem mainGoalRawSRE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w
   have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
   have hr : (hRawS s w).length < 2 ^ 34 := by omega
-  have e : ([gen ^ 0, gen ^ (hRawS s w).length, gen ^ rY s w, gen ^ (hPos iv s w fs fp 4 + rX s w),
-      gen ^ (hRawX s w).length, gen ^ hPos iv s w fs fp 2, gen ^ hTab fs fp iv s w] : List E) =
+  have e : ([gen ^ 0, gen ^ (hRawS s w).length, gen ^ rY s w, gen ^ (hPos iv s w fs fp 3 + rX s w),
+      gen ^ (hRawX s w).length, gen ^ hPos iv s w fs fp 1, gen ^ hTab fs fp iv s w] : List E) =
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] := by
-    rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 4), hm_tabsW]
+    rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 3), hm_tabsW]
     rfl
   rw [← e]
   refine B1.completeAtDTBR_of_relAtInT_on (T := fun rd t => t.pops coreProgram rd =
@@ -171,9 +171,9 @@ theorem mainGoalsRE_rawP {T : List (Bytes × Proof) → Tree → Prop} {B : List
     exact h
   have h := rawP_completeAtTBR fs cert (rawPD fs fp hn (hRawP s w)[0]) (by omega) (by omega) hG h0
   have e : (hm fs fp iv s w).lpArgs 1 = [1, gen ^ (hRawP s w).length, gen ^ rP s w,
-      gen ^ (hPos iv s w fs fp 4 + (rX s w + rY s w)), gen ^ (hRawX s w).length, gen ^ (hRawS s w).length,
-      gen ^ hPos iv s w fs fp 3, gen ^ etB fs (mK0 (hData iv s w) fs fp) * gen ^ winTabAt,
-      gen ^ hPos iv s w fs fp 0] := by
+      gen ^ (hPos iv s w fs fp 3 + (rX s w + rY s w)), gen ^ (hRawX s w).length, gen ^ (hRawS s w).length,
+      gen ^ hPos iv s w fs fp 2, gen ^ etB fs (mK0 (hData iv s w) fs fp) * gen ^ winTabAt,
+      gen ^ hPos iv s w fs fp 4] := by
     rw [MainIn.lpArgs, hm_pcCover, hm_tabsW, hTab, pow_add (a := gen) (etB fs (mK0 (hData iv s w) fs fp))]
     rfl
   rw [e]

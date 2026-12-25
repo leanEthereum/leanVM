@@ -410,25 +410,14 @@ theorem owner_chain {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 
   -- its rest is at most `d`
   have o12 : σ (.n (ppOwner d + 12)) = word (2 ^ d) 0 :=
     hOa.atom (a := .const (.n (ppOwner d + 12)) (word (2 ^ d) 0)) (by simp)
-  have o13 : σ (.n (ppOwner d + 13)) = word 2 0 :=
-    hOa.atom (a := .const (.n (ppOwner d + 13)) (word 2 0)) (by simp)
-  have o14 : σ (.n (ppOwner d + 14)) = σ (.n (ppOwner d + 12)) * σ (.n (ppOwner d + 13)) :=
-    hOa.atom (a := .mul (.n (ppOwner d + 14)) (.n (ppOwner d + 12)) (.n (ppOwner d + 13)))
-      (by simp)
-  have o15 : σ (.n (ppOwner d + 15)) = oqGInv :=
-    hOa.atom (a := .const (.n (ppOwner d + 15)) oqGInv) (by simp)
-  have o16 : σ (.n (ppOwner d + 16)) = σ (.n (ppOwner d + 14)) * σ (.n (ppOwner d + 15)) :=
-    hOa.atom (a := .mul (.n (ppOwner d + 16)) (.n (ppOwner d + 14)) (.n (ppOwner d + 15)))
-      (by simp)
-  have o17 : LoadHolds rd (σ (.n (ppOrec d))) recRest (σ (.n (ppOwner d + 17))) :=
-    hOa.atom (a := .load (.n (ppOwner d + 17)) (.n (ppOrec d)) recRest) (by simp)
-  have orc2 := hOa.atom (a := .rangeCheck (.n (ppOwner d + 17)) (.n (ppOwner d + 18))
-    (.n (ppOwner d + 19)) (.n (ppOwner d + 20)) (.n (ppOwner d + 16))) (by simp)
+  have orest : LoadHolds rd (σ (.n (ppOrec d))) recRest (σ (.n (ppOwner d + 13))) :=
+    hOa.atom (a := .load (.n (ppOwner d + 13)) (.n (ppOrec d)) recRest) (by simp)
+  have orc2 := hOa.atom (a := .rangeCheck (.n (ppOwner d + 13)) (.n (ppOwner d + 14))
+    (.n (ppOwner d + 15)) (.n (ppOwner d + 16)) (.n (ppOwner d + 12))) (by simp)
   obtain ⟨e, he, hre⟩ := rangeCheck_lt hκ hrd (c := d + 1) (by omega) orc2
-    (by rw [o16, o15, o14, o13, o12, word_gen, word_two_pow (by omega), mul_oqGInv_mul_gen,
-      pow_succ])
-  rw [hre] at o17
-  exact ⟨o + j + 1, o, e, by omega, hxi, by omega, hown, horec, o17, by omega⟩
+    (by rw [o12, word_two_pow (by omega), pow_succ])
+  rw [hre] at orest
+  exact ⟨o + j + 1, o, e, by omega, hxi, by omega, hown, horec, orest, by omega⟩
 
 /-- **A merged path's exempt runs are cells of the chain**: over the words `ws` of its slots,
 `links` the slot `3`, the hinted owner the slot `8` and the owner's run of the parting window the
@@ -617,7 +606,7 @@ theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.re
     rw [ite_eq_right h3c] at hr
     rw [ite_eq_right (show ¬ c < 2 by omega), ite_eq_right (show ¬ c = 2 by omega)] at hB
     have hgl : pathGhosts c w =
-        [ppOwner (c - 3), ppMergeY (c - 3) w, ppWins.idx, ppF, ppOwner (c - 3) + 21] := by
+        [ppOwner (c - 3), ppMergeY (c - 3) w, ppWins.idx, ppF, ppOwins (c - 3)] := by
       unfold pathGhosts
       rw [ite_eq_right (show ¬ c = 0 by omega), ite_eq_right (show ¬ c = 1 by omega),
         ite_eq_right (show ¬ c = 2 by omega)]
@@ -626,7 +615,7 @@ theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.re
     have g9 : sw 9 = σ (.n (ppMergeY (c - 3) w)) := hg 1 _ rfl
     have g10 : sw 10 = σ ppWins := hg 2 _ rfl
     have g11 : sw 11 = σ (.n ppF) := hg 3 _ rfl
-    have g12 : sw 12 = σ (.n (ppOwner (c - 3) + 21)) := hg 4 _ rfl
+    have g12 : sw 12 = σ (.n (ppOwins (c - 3))) := hg 4 _ rfl
     have hd : c - 3 < qw * w := by
       rw [qw_eq]
       omega
@@ -650,13 +639,13 @@ theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.re
       unfold ppOwnerT ppOwnerHint ppOwnerA at hO
       rw [blockOkC_append] at hO
       obtain ⟨hOa, -⟩ := hO
-      have o21 : LoadHolds rd (σ (.n (ppOrec (c - 3)))) recWins (σ (.n (ppOwner (c - 3) + 21))) :=
-        hOa.atom (a := .load (.n (ppOwner (c - 3) + 21)) (.n (ppOrec (c - 3))) recWins) (by simp)
+      have owins : LoadHolds rd (σ (.n (ppOrec (c - 3)))) recWins (σ (.n (ppOwins (c - 3)))) :=
+        hOa.atom (a := .load (.n (ppOwins (c - 3))) (.n (ppOrec (c - 3))) recWins) (by simp)
       obtain ⟨off, -, ho, rfl⟩ := ptr_xpre hr hy
       rw [g12]
       refine .inr (.inr ⟨n, o, by omega, hxi, hon, ?_⟩)
       rw [← horec]
-      exact .inl ⟨_, o21, off, ho, rfl⟩
+      exact .inl ⟨_, owins, off, ho, rfl⟩
 
 /-! ## The obligations -/
 

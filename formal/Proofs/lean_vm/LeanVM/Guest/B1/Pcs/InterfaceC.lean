@@ -21,7 +21,8 @@ import LeanVM.Guest.Data.NameStrings
 `PcsCompleteW fs cert hints T B`, in the form of `verify_sub`'s `Main.vs_completeRE`
 (`B1/Main/VsDeployedE.lean`). For the claims and openings `w` of the statement `st`
 (`LeanPcs.statement` of the claims' bytes), each opening accepted by `LeanPcs.verify`, on a memory
-whose layout holds the exponent table at `sqE` and the statement's three cells at `slotE`, the call
+whose layout holds the exponent table at `sqE` and the three cells the call writes at `slotE`
+(`pcsWritten st`), the call
 `verify_lean_pcs_statement(ptr slotE, ptr sqE · g^WIN_TAB_AT)` is complete at every frame pointer,
 within `B w` words, returning `pcsRets w`, by a tree that
 
@@ -59,7 +60,7 @@ def PcsCompleteW (fs : FnId → ℕ) (cert : FnId → V → ℕ)
   ∀ (st : LeanPcs.Statement) (w : List (Bytes × Proof)),
     LeanPcs.statement (w.map (·.1)) = some st → (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) →
     ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
-      (slotE, LeanVM.Guest.Prover.pcsStatementCells st) ∈ Lin →
+      (slotE, pcsWritten st) ∈ Lin →
       CompleteAtDTBR fs cert 16 fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
         (Returns (pcsRets w))
         (fun rd t ↦ (T w t ∧ SameStreams (t.pops coreProgram rd) (hints w)) ∧

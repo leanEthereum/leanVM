@@ -57,8 +57,8 @@ function's own code whose soundness at its honest instances is proved once, in `
 
 These name no ghost value (`CRes.vals`, below `GB`), so they hold at an honest valuation whatever its
 ghost words (`CRes.holds_congr`). One family names a ghost:
-* `ml` (`mlSub`): a ghost family specialization's read of entry `jj`'s cell `[ent]·Π[gap_i]^C·g^(C jj+d)`, `C` the
-  cells of an entry, lies in its caller's table, the run `[ghost₀]·g^(C j+d)` below the exponent of its parameter
+* `ml` (`mlSub`): a ghost family specialization's read of claim `jj`'s entry `[ent]·Π[gap_i]^C·g^(C jj+d)`,
+  `C = claimStride`, lies in its caller's table, the run `[ghost₀]·g^(C j+d)` below the exponent of its parameter
   `limit` (its ghost the caller's cell `2`), its shape and its soundness its function's own (`FnReg.mlLoops`,
   `EndExec.MlLoopOk`).
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
@@ -390,18 +390,20 @@ theorem CRes.holds_congr {σ σ' : Val} : ∀ {r : CRes}, (∀ k ∈ r.vals, σ'
 
 /-! ## The ghost family -/
 
-/-- A ghost family specialization's `(k, C, ent, gap, stride, limit, links)`, `C` the cells of an entry of its
-caller's table (`FnReg.mlLoops`). -/
-def mlK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) := FnReg.mlLoops.lookup fn.id
+/-- `CLAIM_CELLS`: a claim's cells in a table, the stride of a gap walk's reads. -/
+abbrev claimStride : ℕ := guest_const% CLAIM_CELLS
 
-/-- **A ghost family specialization's read of entry `jj`'s cells in its caller's table** (`ml`): the cell
-`[ent]·Π_{i ≤ jj}[gap + stride·i]^C·g^(C jj+d)`, `jj < k`, a cell of the run `[ghost₀]·g^(C j+d)`, `j` below the
-exponent of the parameter `limit`. -/
+/-- A ghost family specialization's `(k, ent, gap, stride, limit, links)` (`FnReg.mlLoops`). -/
+def mlK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) := FnReg.mlLoops.lookup fn.id
+
+/-- **A ghost family specialization's read of claim `jj`'s entry in its caller's table** (`ml`): the cell
+`[ent]·Π_{i ≤ jj}[gap + stride·i]^C·g^(C jj+d)`, `jj < k`, `C = claimStride`, a cell of the run `[ghost₀]·g^(C j+d)`,
+`j` below the exponent of the parameter `limit`. -/
 def mlSub (fn : Fn) : CRes → Bool
-  | .sub c q => (mlK fn).any fun p ↦ Nat.blt (c.off / p.2.1) p.1 &&
-      decide (q = ⟨⟨[(GB, 1)], c.off % p.2.1⟩, p.2.1, .num 0, .val p.2.2.2.2.2.1⟩) &&
-      decide (c.bases = (p.2.2.1, 1) ::
-        (List.range (c.off / p.2.1 + 1)).map fun i ↦ (p.2.2.2.1 + p.2.2.2.2.1 * i, p.2.1))
+  | .sub c q => (mlK fn).any fun p ↦ Nat.blt (c.off / claimStride) p.1 &&
+      decide (q = ⟨⟨[(GB, 1)], c.off % claimStride⟩, claimStride, .num 0, .val p.2.2.2.2.1⟩) &&
+      decide (c.bases = (p.2.1, 1) ::
+        (List.range (c.off / claimStride + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, claimStride))
   | _ => false
 
 /-! ## The proof stream's cursor loops -/
@@ -440,18 +442,18 @@ def lkSrcK (fn : Fn) : Option ℕ := FnReg.lkSrc.lookup fn.id
 
 /-! ## The gap walk's frame loops -/
 
-/-- **The frame loops over a caller's table** (`cm`): their `(m, C, ent, gap, stride, cells)`, `m` entries a frame,
-`C` the cells of an entry, the caller's cells linked (`FnReg.cmLoops`). -/
-def cmK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ) := FnReg.cmLoops.lookup fn.id
+/-- **The frame loops over a caller's table** (`cm`): their `(m, ent, gap, stride, cells)`, `m` claims a frame, the
+caller's cells linked (`FnReg.cmLoops`). -/
+def cmK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × List ℕ) := FnReg.cmLoops.lookup fn.id
 
-/-- **A frame loop's read of entry `jj`'s cells in its caller's table** (`cm`): the cell
-`[ent]·Π_{i ≤ jj}[gap + stride·i]^C·g^(C jj+d)`, `jj < m`, a cell of the run `[ghost₀]·g^(C j+d)`, `j` below the
-exponent of `ghost₁` (its caller's `limit`); and that exponent's existence. -/
+/-- **A frame loop's read of claim `jj`'s entry in its caller's table** (`cm`): the cell
+`[ent]·Π_{i ≤ jj}[gap + stride·i]^C·g^(C jj+d)`, `jj < m`, `C = claimStride`, a cell of the run `[ghost₀]·g^(C j+d)`,
+`j` below the exponent of `ghost₁` (its caller's `limit`); and that exponent's existence. -/
 def cmSub (fn : Fn) : CRes → Bool
-  | .sub c q => (cmK fn).any fun p ↦ Nat.blt (c.off / p.2.1) p.1 &&
-      decide (q = ⟨⟨[(GB, 1)], c.off % p.2.1⟩, p.2.1, .num 0, .val (GB + 1)⟩) &&
-      decide (c.bases = (p.2.2.1, 1) ::
-        (List.range (c.off / p.2.1 + 1)).map fun i ↦ (p.2.2.2.1 + p.2.2.2.2.1 * i, p.2.1))
+  | .sub c q => (cmK fn).any fun p ↦ Nat.blt (c.off / claimStride) p.1 &&
+      decide (q = ⟨⟨[(GB, 1)], c.off % claimStride⟩, claimStride, .num 0, .val (GB + 1)⟩) &&
+      decide (c.bases = (p.2.1, 1) ::
+        (List.range (c.off / claimStride + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, claimStride))
   | .lt a b => (cmK fn).isSome && decide (a = .num 0) && decide (b = .val (GB + 1))
   | _ => false
 

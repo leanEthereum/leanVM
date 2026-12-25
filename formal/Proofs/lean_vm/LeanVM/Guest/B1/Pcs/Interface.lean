@@ -79,6 +79,10 @@ theorem pcsWritten_eq (st : LeanPcs.Statement) :
   simp only [LeanVM.Guest.Prover.cellOfBytes, LeanVM.Protocol.KeccakHash.littleEndianLane,
     List.getD_eq_getElem?_getD, List.getElem?_drop, getD_append_zeros]
 
+theorem length_pcsWritten (st : LeanPcs.Statement) : (pcsWritten st).length = 3 := by
+  rw [pcsWritten_eq, LeanVM.Guest.Prover.cellsOfBytes, List.length_map, List.length_range,
+    List.length_append, Vector.length_toList, List.length_replicate]
+
 /-- **What a `verify_lean_pcs_statement(slot, tabs)` call establishes for the claims `w`**, each its
 bytes with its opening: the three cells at `slot` are the first three cells of the statement of the
 claims' bytes, in order, and every opening is accepted. -/

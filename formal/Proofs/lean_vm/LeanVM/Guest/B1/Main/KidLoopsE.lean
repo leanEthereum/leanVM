@@ -20,7 +20,7 @@ import LeanVM.Guest.B1.Main.KidStatements
 /-!
 # The children's loops, every node exact
 
-`main_loop7`'s body has no computed hint (`kidSt_pinned`); its claim lists' digests are exact for free at each entry size (`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of `KidStFrom` is exact (`kidStFrom_every`), and `mainGoalsRR_kidStE` gives `MainGoalsRR.kidSt` with every node of the loop's tree exact, `q` popping `kidStPopsH`.
+`main_loop7`'s body has no computed hint (`kidSt_pinned`); its claim lists' digests are exact for free (`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of `KidStFrom` is exact (`kidStFrom_every`), and `mainGoalsRR_kidStE` gives `MainGoalsRR.kidSt` with every node of the loop's tree exact, `q` popping `kidStPopsH`.
 
 `main_loop8`'s body has none either (`kidPf_pinned`), so a valid tree of `KidPfFrom` whose `verify_sub` trees are exact is exact (`kidPfFrom_every`), and `mainGoalsRR_kidPfE` gives `MainGoalsRR.kidPf` with every node exact, `q` popping `kidPfPopsH`, given `verify_sub`'s trees exact.
 -/
@@ -31,10 +31,8 @@ open LeanVM.Core.Memory LeanVM.Core
 
 @[expose] public section
 
-/-- `child_claim_list_digest` passes `exactFree` at each entry size. -/
-theorem child_claim_list_digest_exactFree : ∀ W ∈ B1.Digest.listFnsAll, ExactFreeG W.childDigest :=
-  B1.Digest.forall_listFnsAll (exactFreeG_of (j := idx% «child_claim_list_digest__L5») (by decide +kernel))
-    (exactFreeG_of (j := idx% «child_claim_list_digest__L3») (by decide +kernel))
+theorem child_claim_list_digest_exactFree : ExactFreeG fn_idx% «child_claim_list_digest» :=
+  exactFreeG_of (j := idx% «child_claim_list_digest») (by decide +kernel)
 
 end
 end LeanVM.Guest.Memory
@@ -83,9 +81,9 @@ theorem kidStFrom_every {rd : Reader} {ex es ep : ℕ → ℕ} {Pxs Pss Pps : �
     simp only [kidStCallList, kidStCallsB, kidStTs, kidStTsB, List.cons_append, List.nil_append, List.zip_cons_cons,
       List.zip_nil_right, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
     rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact every_exact_of_free (child_claim_list_digest_exactFree _ B1.Digest.listFns5_mem) htv hn rd
-    · exact every_exact_of_free (child_claim_list_digest_exactFree _ B1.Digest.listFns5_mem) htv hn rd
-    · exact every_exact_of_free (child_claim_list_digest_exactFree _ B1.Digest.listFns3_mem) htv hn rd
+    · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
+    · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
+    · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
     · exact every_exact_of_free statement_digest_exactFree htv hn rd
     · exact ih (c + 1) t _ _ htv hT
 
@@ -124,12 +122,12 @@ theorem mainGoalsRR_kidStE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation b
     (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops}
     (hS : MainStatics fs SB SK) {px ps pp : ℕ → List Pop}
     (hX : ChildListGoalsTBR fs cert fp iv s w
-      (fun rd c t => ccHonest B1.Digest.listFns5 (hKid s w c).ex (hMonoX s w c) t ∧ t.pops coreProgram rd = px c)
-      (fun rd c t => ccHonest B1.Digest.listFns5 (hKid s w c).es (hMonoS s w c) t ∧ t.pops coreProgram rd = ps c)
-      (fun rd c t => ccHonest B1.Digest.listFns3 (hKid s w c).ep (hMonoP s w c) t ∧ t.pops coreProgram rd = pp c)
-      (fun c => B1.Digest.ccBM B1.Digest.listFns5 fs SB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => B1.Digest.ccBM B1.Digest.listFns5 fs SB (hMonoS s w c) (hKid s w c).es)
-      (fun c => B1.Digest.ccBM B1.Digest.listFns3 fs SB (hMonoP s w c) (hKid s w c).ep))
+      (fun rd c t => ccHonest (hKid s w c).ex (hMonoX s w c) t ∧ t.pops coreProgram rd = px c)
+      (fun rd c t => ccHonest (hKid s w c).es (hMonoS s w c) t ∧ t.pops coreProgram rd = ps c)
+      (fun rd c t => ccHonest (hKid s w c).ep (hMonoP s w c) t ∧ t.pops coreProgram rd = pp c)
+      (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
+      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es)
+      (fun c => B1.Digest.ccBM fs SB (hMonoP s w c) (hKid s w c).ep))
     (hq : ∀ rd, q.p5 rd = kidStPopsH px ps pp s w) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).kidStArgs 1) (Returns [])

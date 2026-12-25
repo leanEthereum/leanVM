@@ -48,7 +48,7 @@ def rawPcsConst : ℕ :=
 
 omit [Guest.Compiled.Cpl.GuestChecks] in
 /-- The bound's value. -/
-theorem rawPcsConst_eq : rawPcsConst = 18880352616 := by decide
+theorem rawPcsConst_eq : rawPcsConst = 18880368616 := by decide
 
 /-- **A node's raw leanPCS statements and their claims are at most `PCS_MAX_OPENINGS`**, on a
 valid execution. -/

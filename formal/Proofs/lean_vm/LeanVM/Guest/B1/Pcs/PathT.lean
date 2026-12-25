@@ -161,8 +161,11 @@ def ppOwner (d : ℕ) : ℕ := ppF + 1 + 2 * ppAbove d + 6
 /-- The owner's record. -/
 def ppOrec (d : ℕ) : ℕ := ppOwner d + 11
 
+/-- The owner's windows pointer, `orec[REC_WINS]`. -/
+def ppOwins (d : ℕ) : ℕ := ppOwner d + 17
+
 /-- Where `pcs_merge`'s walk starts. -/
-def ppMergeK (d : ℕ) : ℕ := ppOwner d + 22 + 2 * ppAbove d + 6
+def ppMergeK (d : ℕ) : ℕ := ppOwins d + 1 + 2 * ppAbove d + 6
 
 /-- The owner's hint: `g^(its place in the walk)`. -/
 def ppOwnerHint (d : ℕ) : Stmt := .atom (.hint (.witness "pcs_owners" (.stack [.n (ppOwner d)])))
@@ -182,20 +185,16 @@ def ppOwnerA (d : ℕ) : List Stmt :=
     .atom (.mul (.n (ppOwner d + 10)) (.n (ppOwner d + 9)) (.n (ppOwner d + 9))),
     .atom (.mul (.n (ppOrec d)) ppLinks (.n (ppOwner d + 10))),
     .atom (.const (.n (ppOwner d + 12)) (word (2 ^ d) 0)),
-    .atom (.const (.n (ppOwner d + 13)) (word 2 0)),
-    .atom (.mul (.n (ppOwner d + 14)) (.n (ppOwner d + 12)) (.n (ppOwner d + 13))),
-    .atom (.const (.n (ppOwner d + 15)) oqGInv),
-    .atom (.mul (.n (ppOwner d + 16)) (.n (ppOwner d + 14)) (.n (ppOwner d + 15))),
-    .atom (.load (.n (ppOwner d + 17)) (.n (ppOrec d)) recRest),
-    .atom (.rangeCheck (.n (ppOwner d + 17)) (.n (ppOwner d + 18)) (.n (ppOwner d + 19))
-      (.n (ppOwner d + 20)) (.n (ppOwner d + 16))),
-    .atom (.load (.n (ppOwner d + 21)) (.n (ppOrec d)) recWins)]
+    .atom (.load (.n (ppOwner d + 13)) (.n (ppOrec d)) recRest),
+    .atom (.rangeCheck (.n (ppOwner d + 13)) (.n (ppOwner d + 14)) (.n (ppOwner d + 15))
+      (.n (ppOwner d + 16)) (.n (ppOwner d + 12))),
+    .atom (.load (.n (ppOwins d)) (.n (ppOrec d)) recWins)]
 
 /-- The owner's hint and checks, values from `m = ppOwner d`: `ppOwnerA`, and its position parts
 from this one's at the same bit. -/
 def ppOwnerT (d w : ℕ) : List Stmt :=
   (ppOwnerHint d :: ppOwnerA d) ⧺
-  ppPartedT (.n (ppOwner d + 21)) (ppI w d) (ppAbove d) (ppB d) (ppOwner d + 22)
+  ppPartedT (.n (ppOwins d)) (ppI w d) (ppAbove d) (ppB d) (ppOwins d + 1)
 
 /-- The first value after `pcs_merge`'s walk. -/
 def ppMergeX (d w : ℕ) : ℕ := pwEnd (ppMergeK d) (ppI w d)

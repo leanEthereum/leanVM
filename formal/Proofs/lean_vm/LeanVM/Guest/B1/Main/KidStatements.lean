@@ -18,9 +18,7 @@ import LeanVM.Guest.Data.ValNames.main_loop7
 # `main_loop7`: the children's statements
 
 Child `c`, its three counts addresses of the memory (`assert_gpow`), its DA digest hinted at
-`da_digests · c^2`, its three lists rebuilt (`child_claim_list_digest`, a leanPCS statement three cells an
-entry), its statement's digest stored at `child_pi · c^2`: `kidStOk`, by evaluation. `main_loop8` checks its proof (`Loop5`). `kidStPre`,
-`kidStTail`, `kidSt_body`: its body.
+`da_digests · c^2`, its three lists rebuilt (`child_claim_list_digest`), its statement's digest stored at `child_pi · c^2`: `kidStOk`, by evaluation. `main_loop8` checks its proof (`KidProofs`). `kidStPre`, `kidStTail`, `kidSt_body`: its body.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -43,12 +41,12 @@ def kidStOk (fn : Fn) : Bool :=
   isTouch A (.n (val% «main_loop7» "s8#0")) (.n (val% «main_loop7» "child_meta[2]")) &&
   isMul A (.n (val% «main_loop7» "nsub_g~0")) (.n (val% «main_loop7» "child_meta[0]")) (.n (val% «main_loop7» "child_meta[1]")) &&
   isMul A (.n (val% «main_loop7» "nsub_g")) (.n (val% «main_loop7» "nsub_g~0")) (.n (val% «main_loop7» "child_meta[2]")) &&
-  hasCall P listFns5.childDigest [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")] [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")] &&
+  hasCall P fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")] [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")] &&
   isMul A (.n (val% «main_loop7» "cs_0~2")) (.n (val% «main_loop7» "base")) (.n (val% «main_loop7» "child_meta[0]")) &&
-  hasCall P listFns5.childDigest [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")] [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")] &&
+  hasCall P fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")] [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")] &&
   isMul A (.n (val% «main_loop7» "cp_0~2")) (.n (val% «main_loop7» "base")) (.n (val% «main_loop7» "child_meta[0]")) &&
   isMul A (.n (val% «main_loop7» "cp_0~3")) (.n (val% «main_loop7» "cp_0~2")) (.n (val% «main_loop7» "child_meta[1]")) &&
-  hasCall P listFns3.childDigest [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")] [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")] &&
+  hasCall P fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")] [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")] &&
   monoIs A (.n (val% «main_loop7» "carried")) (.n (val% «main_loop7» "child_carried")) (.n (val% «main_loop7» "xc")) 24 &&
   monoIs A (.n (val% «main_loop7» "child_da")) (.n (val% «main_loop7» "da_digests")) (.n (val% «main_loop7» "xc")) 2 &&
   isLoad A (.n (val% «main_loop7» "pi_0~2")) (.n (val% «main_loop7» "child_da")) 0 &&
@@ -78,12 +76,12 @@ def kidStPre : List Stmt := [
     .atom (.touch (.n (val% «main_loop7» "s8#0")) (.n (val% «main_loop7» "child_meta[2]"))),
     .atom (.mul (.n (val% «main_loop7» "nsub_g~0")) (.n (val% «main_loop7» "child_meta[0]")) (.n (val% «main_loop7» "child_meta[1]"))),
     .atom (.mul (.n (val% «main_loop7» "nsub_g")) (.n (val% «main_loop7» "nsub_g~0")) (.n (val% «main_loop7» "child_meta[2]"))),
-    .call listFns5.childDigest [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")] [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")],
+    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")] [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")],
     .atom (.mul (.n (val% «main_loop7» "cs_0~2")) (.n (val% «main_loop7» "base")) (.n (val% «main_loop7» "child_meta[0]"))),
-    .call listFns5.childDigest [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")] [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")],
+    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")] [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")],
     .atom (.mul (.n (val% «main_loop7» "cp_0~2")) (.n (val% «main_loop7» "base")) (.n (val% «main_loop7» "child_meta[0]"))),
     .atom (.mul (.n (val% «main_loop7» "cp_0~3")) (.n (val% «main_loop7» "cp_0~2")) (.n (val% «main_loop7» "child_meta[1]"))),
-    .call listFns3.childDigest [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")] [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")],
+    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")] [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")],
     .atom (.mul (.n (val% «main_loop7» "carried~0")) (.n (val% «main_loop7» "xc")) (.n (val% «main_loop7» "xc"))),
     .atom (.mul (.n (val% «main_loop7» "carried~1")) (.n (val% «main_loop7» "carried~0")) (.n (val% «main_loop7» "xc"))),
     .atom (.mul (.n (val% «main_loop7» "carried~2")) (.n (val% «main_loop7» "carried~1")) (.n (val% «main_loop7» "carried~1"))),

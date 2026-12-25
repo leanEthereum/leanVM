@@ -275,14 +275,6 @@ noncomputable def kidStmt (rd : Reader) (σ : Val) (c : ℕ) : NodeStatement :=
     daDigestAt rd σ c⟩,
    deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)⟩
 
-/-- The slots of child `c`'s leanPCS list, as `kidStmt` reads them off the coverage table. -/
-noncomputable def kidPcsSlots (rd : Reader) (σ : Val) (c : ℕ) : List ℕ :=
-  let a := countOf rd σ c
-  let b := countOf rd σ (c + 1)
-  let nx := segCount rd σ 0 (lxSlots σ) a b
-  let ns := segCount rd σ (lxSlots σ) (lsSlots σ) (a + nx) b
-  kidSlots rd σ (lxSlots σ + lsSlots σ) (pcSlots σ) (a + nx + ns) b
-
 /-- **Slot `s` of the leanPCS table at `p` holds nothing past a statement's `40` bytes**: the
 second lane of its third cell is zero, and so are its fourth and fifth cells, the `40` zero bytes
 of the `80` its list hashes. -/

@@ -44,9 +44,9 @@ def kidStTailArgs : List V :=
 
 /-- **`main_loop7`'s calls**, in order, each with its guard: the three claim lists' digests, the statement's digest, the tail call. -/
 def kidStCallsS : List (Option V × FnId × List V × List V) :=
-  [(none, listFns5.childDigest, [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")], [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")]),
-    (none, listFns5.childDigest, [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")], [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")]),
-    (none, listFns3.childDigest, [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")], [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")]),
+  [(none, fn_idx% «child_claim_list_digest», [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")], [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")]),
+    (none, fn_idx% «child_claim_list_digest», [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")], [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")]),
+    (none, fn_idx% «child_claim_list_digest», [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")], [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")]),
     (none, fn_idx% «statement_digest», [.n (val% «main_loop7» "iv_0"), .n (val% «main_loop7» "iv_1"), .n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1"), .n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1"), .n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1"), .n (val% «main_loop7» "pi_0~2"), .n (val% «main_loop7» "pi_0~3"), .n (val% «main_loop7» "carried")],
       [.n (val% «main_loop7» "pi_0"), .n (val% «main_loop7» "pi_1")]),
     (some (.n (val% «main_loop7» "s23#2")), fn_idx% «main_loop7», kidStTailArgs, [])]
@@ -55,9 +55,9 @@ theorem kidSt_callS : (kidStPre ++ [kidStTail]).filterMap Main.Stmt.callS = kidS
 
 /-- **The block's calls**, in order: the three claim lists' digests and the statement's digest. -/
 def kidStCallsB : List Call :=
-  [⟨listFns5.childDigest, [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")], [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")], true⟩,
-    ⟨listFns5.childDigest, [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")], [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")], true⟩,
-    ⟨listFns3.childDigest, [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")], [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")], true⟩,
+  [⟨fn_idx% «child_claim_list_digest», [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")], [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")], true⟩,
+    ⟨fn_idx% «child_claim_list_digest», [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")], [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")], true⟩,
+    ⟨fn_idx% «child_claim_list_digest», [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")], [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")], true⟩,
     ⟨fn_idx% «statement_digest», [.n (val% «main_loop7» "iv_0"), .n (val% «main_loop7» "iv_1"), .n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1"), .n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1"), .n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1"), .n (val% «main_loop7» "pi_0~2"), .n (val% «main_loop7» "pi_0~3"), .n (val% «main_loop7» "carried")],
       [.n (val% «main_loop7» "pi_0"), .n (val% «main_loop7» "pi_1")], true⟩]
 

@@ -374,8 +374,7 @@ theorem pcsSoundW_of
     have hx := length_h40 statementTag ((w.map (·.1)).map (h40 claimTag)).flatten
     generalize h40 statementTag ((w.map (·.1)).map (h40 claimTag)).flatten = x at hr hstq hx
     refine ⟨bytesVector 40 x, hstq, ?_, fun o ho ↦ ?_⟩
-    · rw [LeanVM.Guest.Prover.pcsStatementCells, pcsStatementBytes, toList_bytesVector hx.ge,
-        List.take_of_length_le hx.le]
+    · rw [pcsWritten_eq, toList_bytesVector hx.ge, List.take_of_length_le hx.le]
       exact hr
     · obtain ⟨c, hcw, rfl⟩ := List.getElem_of_mem ho
       exact (hclaims c hcw).2

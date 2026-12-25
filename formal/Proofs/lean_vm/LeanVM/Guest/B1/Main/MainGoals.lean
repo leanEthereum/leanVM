@@ -31,11 +31,11 @@ For a statement `s` held by a witness `w` under the IV `iv`:
   the raw leanPCS statements, then child by child; `hCover_x`, `hCover_s`, `hCover_p` read it at a slot of
   each region (`rX`, `rY`, `rP` slots);
 * the tables hold the declared claims then the duplicates, a claim its five cells
-  (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`), a leanPCS statement its three (`pcsStatementCells`), `da_digests` the children's DA digests
+  (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`), a leanPCS statement its five (`pcsStatementCells`), `da_digests` the children's DA digests
   then the own one (`hOwnDa`), the children's buffers their statements' digests, fresh claims and
   deferred claims;
 * a claim list's digest is its cells' (`xmssList_cells`, `sphincsList_cells`, `pcsList_cells`); a leanPCS
-  statement's three cells have zero top limbs and a zero padding lane (`pCells_top`, `pCells_pad`).
+  statement's five cells have zero top limbs (`pCells_top`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -209,11 +209,11 @@ def hData : MainData where
 
 /-- **`main`'s honest buffers' words**, in allocation order. -/
 def hOwn : List (List E) :=
-  [(List.range ((hRawP s w).length + 1)).map (fun j => gen ^ hOpened s w j),
-    (s.claims.xmss ++ (xPlan s w).duplicates).flatMap (·.toClaim.toList),
+  [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap (·.toClaim.toList),
     (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap (·.toClaim.toList),
     (s.claims.pcs ++ (pPlan s w).duplicates).flatMap LeanVM.Guest.Prover.pcsStatementCells,
     hCover s w,
+    (List.range ((hRawP s w).length + 1)).map (fun j => gen ^ hOpened s w j),
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
     w.children.flatMap (fun c => BytecodeClaim.toWords c.freshClaim),
@@ -277,9 +277,9 @@ theorem sphincsList_cells (l : List LeanSphincsClaim) :
 
 /-! ## A leanPCS statement's cells -/
 
-/-- **A leanPCS statement's three cells hold its `48` bytes.** -/
+/-- **A leanPCS statement's five cells hold its `80` bytes.** -/
 theorem pCells_bytes (c : LeanPcs.Statement) : cellsBytes (pCells c) = pcsStatementBytes c :=
-  cellsBytes_cellsOfBytes48 (length_pcsStatementBytes c)
+  cellsBytes_cellsOfBytes80 (length_pcsStatementBytes c)
 
 /-- **The leanPCS list's digest is its cells'.** -/
 theorem pcsList_cells (l : List LeanPcs.Statement) :
@@ -293,10 +293,6 @@ theorem pCells_top (l : List LeanPcs.Statement) :
   obtain ⟨c, -, hx⟩ := List.mem_flatMap.mp hx
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
   simp [LeanVM.Guest.Prover.cellOfBytes, limb_ofLimbs]
-
-/-- **The padding lane of a leanPCS statement's cells is zero**: the second lane of its last cell. -/
-theorem pCells_pad (c : LeanPcs.Statement) : ((pCells c).getD 2 0).limb 1 = 0 :=
-  pcsStatementCells_pad c
 
 end
 end LeanVM.Guest.B1.Main

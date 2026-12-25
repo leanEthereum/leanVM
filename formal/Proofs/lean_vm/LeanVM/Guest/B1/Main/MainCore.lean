@@ -184,8 +184,9 @@ def mOrcIdx : List ℕ := (List.range 11).map ((val% «main» "meta[0]") + ·) +
   (val% «main» "root_0"), (val% «main» "root_1"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")]
 
 /-- **What holds of `main`'s honest valuation**: its blocks' atoms, the oracle's values, and the words the proofs
-read: each region's slots and its table's size, the loops' guards (`g0` to `g7`, by loop) and first counters (`c0`
-to `c7`), the coverage regions, the window table at each use, the buffers' sizes, the first running count, the
+read: each region's slots and its table's size, the loops' guards and first counters (`g0`, `c0` to `g5`, `c5` of
+`main_loop0` to `main_loop5`, `gPcsPin`, `cPcsPin` of the loop that pins the leanPCS table's padding, `g6`, `c6` and `g7`,
+`c7` of the children's statements' and proofs' loops), the coverage regions, the window table at each use, the buffers' sizes, the first running count, the
 addresses of the last running count and of the last cell of the chain of the claims opened, the own and the
 published DA digests and the header. -/
 structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
@@ -203,7 +204,7 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   total : σ (.n (val% «main» "n_total_g")) = gen ^ m.total
   xSize : σ (.n (val% «main» "lx_table_size")) = gen ^ (claimCells * (m.nlx + m.nxd))
   sSize : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (claimCells * (m.nls + m.nsd))
-  pSize : σ (.n (val% «main» "pc_table_size")) = gen ^ (pcsCells * (m.npc + m.npd))
+  pSize : σ (.n (val% «main» "pc_table_size")) = gen ^ (claimCells * (m.npc + m.npd))
   oSize : σ (.n (val% «main» "pcs_opened~1")) = gen ^ (m.nrp + 1)
   g0 : σ (.n (val% «main» "s49#1")) = 1 + gen ^ m.nxd
   c0 : σ (.n (val% «main» "s49#2")) = 1
@@ -222,6 +223,8 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   c5 : σ (.n (val% «main» "s59#2")) = 1
   tabs5 : σ (.n (val% «main» "s59#4")) = m.tabsW
   oN : σ (.n (val% «main» "s60#1")) = m.aOp * gen ^ m.nrp
+  gPcsPin : σ (.n (val% «main» "pin#1")) = 1 + gen ^ (m.npc + m.npd)
+  cPcsPin : σ (.n (val% «main» "pin#2")) = 1
   tabsDa : σ (.n (val% «main» "root_0~4")) = m.tabsW
   daSize : σ (.n (val% «main» "da_digests_size")) = gen ^ (2 * (m.nc + 1))
   ownDa : σ (.n (val% «main» "own_da")) = m.aDa * gen ^ (2 * m.nc)

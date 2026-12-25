@@ -212,30 +212,19 @@ theorem ppMerge_ties (hκ : κ ≤ 32) (hrd : rd = L.read) {d w cd : ℕ} (hw4 :
   -- it hashes the parting level: its rest is at most `d`
   have o12 : σ (.n (ppOwner d + 12)) = word (2 ^ d) 0 :=
     hOa.atom (a := .const (.n (ppOwner d + 12)) (word (2 ^ d) 0)) (by simp)
-  have o13 : σ (.n (ppOwner d + 13)) = word 2 0 :=
-    hOa.atom (a := .const (.n (ppOwner d + 13)) (word 2 0)) (by simp)
-  have o14 : σ (.n (ppOwner d + 14)) = σ (.n (ppOwner d + 12)) * σ (.n (ppOwner d + 13)) :=
-    hOa.atom (a := .mul (.n (ppOwner d + 14)) (.n (ppOwner d + 12)) (.n (ppOwner d + 13)))
-      (by simp)
-  have o15 : σ (.n (ppOwner d + 15)) = oqGInv :=
-    hOa.atom (a := .const (.n (ppOwner d + 15)) oqGInv) (by simp)
-  have o16 : σ (.n (ppOwner d + 16)) = σ (.n (ppOwner d + 14)) * σ (.n (ppOwner d + 15)) :=
-    hOa.atom (a := .mul (.n (ppOwner d + 16)) (.n (ppOwner d + 14)) (.n (ppOwner d + 15)))
-      (by simp)
-  have o17 : LoadHolds rd (σ (.n (ppOrec d))) recRest (σ (.n (ppOwner d + 17))) :=
-    hOa.atom (a := .load (.n (ppOwner d + 17)) (.n (ppOrec d)) recRest) (by simp)
-  have orc2 := hOa.atom (a := .rangeCheck (.n (ppOwner d + 17)) (.n (ppOwner d + 18))
-    (.n (ppOwner d + 19)) (.n (ppOwner d + 20)) (.n (ppOwner d + 16))) (by simp)
+  have orest : LoadHolds rd (σ (.n (ppOrec d))) recRest (σ (.n (ppOwner d + 13))) :=
+    hOa.atom (a := .load (.n (ppOwner d + 13)) (.n (ppOrec d)) recRest) (by simp)
+  have orc2 := hOa.atom (a := .rangeCheck (.n (ppOwner d + 13)) (.n (ppOwner d + 14))
+    (.n (ppOwner d + 15)) (.n (ppOwner d + 16)) (.n (ppOwner d + 12))) (by simp)
   obtain ⟨e, he, hre⟩ := rangeCheck_lt hκ hrd (c := d + 1) (by omega) orc2
-    (by rw [o16, o15, o14, o13, o12, word_gen, word_two_pow (by omega), mul_oqGInv_mul_gen,
-      pow_succ])
-  rw [hprecO.rest_eq o17] at hre
+    (by rw [o12, word_two_pow (by omega), pow_succ])
+  rw [hprecO.rest_eq orest] at hre
   have hrest := gen_pow_inj (by omega) (by omega) hre
   -- the position parts from its position
-  have o21 : LoadHolds rd (σ (.n (ppOrec d))) recWins (σ (.n (ppOwner d + 21))) :=
-    hOa.atom (a := .load (.n (ppOwner d + 21)) (.n (ppOrec d)) recWins) (by simp)
+  have owins : LoadHolds rd (σ (.n (ppOrec d))) recWins (σ (.n (ppOwins d))) :=
+    hOa.atom (a := .load (.n (ppOwins d)) (.n (ppOrec d)) recWins) (by simp)
   obtain ⟨hpartsO, -, -⟩ := ppParted_sound hia ha hbq hcd8 hOp hpre.split hpre.pos
-    (hpre.inTree _ (List.getElem_mem hol)) hW (hprecO.winsRun o21)
+    (hpre.inTree _ (List.getElem_mem hol)) hW (hprecO.winsRun owins)
   rw [hlev] at hpartsO
   exact ⟨o, hW, ⟨k, ws[k], hj, List.getElem?_eq_getElem hk, hparts⟩, hup, hbit, hoj, hown,
     ⟨ws[o], List.getElem?_eq_getElem hol, hprecO, by omega, hpartsO⟩⟩

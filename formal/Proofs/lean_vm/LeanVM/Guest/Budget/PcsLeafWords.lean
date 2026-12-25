@@ -26,8 +26,7 @@ exponent (`Budget.LeafWords`). The kernel compares the list with the certificate
 adds its entry to the list and reads that.
 
 The entries: `pcs_fold_rounds__L{bits}` (`foldEntry`, with `foldRounds_words_le` in the form of
-its frames), `pcs_closing__L{yr}` (`closingEntry`, `closing_words_le`), `pcs_power`
-(`power_words_le`).
+its frames), `pcs_power` (`power_words_le`).
 -/
 
 namespace LeanVM.Guest.Count
@@ -49,20 +48,13 @@ noncomputable def foldEntry (fs : FnId → ℕ) (b : ℕ) : LeafWords :=
     pairSlots + fs (pcsFoldLoops.getD b 0) +
       bif Nat.beq b 0 then fs fn_idx% «plain_round» else 0⟩
 
-/-- **The closing rounds of `i + 1` variables**, the arm `i` of `pcsClosingArms`: its frame and
-`plain_round`'s a round. -/
-noncomputable def closingEntry (fs : FnId → ℕ) (i : ℕ) : LeafWords :=
-  ⟨pcsClosingArms.getD i 0, none, 0,
-    fs (pcsClosingArms.getD i 0) + (i + 1) * fs fn_idx% «plain_round», 0⟩
-
 /-- **`pcs_power`**: its frame. -/
 noncomputable def powerEntry (fs : FnId → ℕ) : LeafWords :=
   ⟨fn_idx% «pcs_power», none, 0, fs fn_idx% «pcs_power», 0⟩
 
 /-- **The leaves' exact words** over the frame sizes `fs`. -/
 noncomputable def leafWordsOf (fs : FnId → ℕ) : List LeafWords :=
-  (List.range 17).map (foldEntry fs) ++ ((List.range 5).map (closingEntry fs) ++
-    [powerEntry fs])
+  (List.range 17).map (foldEntry fs) ++ [powerEntry fs]
 
 /-- Every entry's constant and slope are at most its words certificate's. -/
 theorem leafWords_ok : (leafWordsOf fsFast).all (LeafWords.ok wcertFast) = true := by
@@ -99,21 +91,12 @@ theorem foldRounds_words_le {b n : ℕ} (hb : b < 17) (h1 : 1 ≤ n) (hn : n < 2
   rw [Nat.mul_add n fl pr, Nat.mul_comm n fl, Nat.mul_comm n pr]
   omega
 
-/-- **The closing rounds' exact words within their leaf's bound**, at `i + 1` variables. -/
-theorem closing_words_le {i : ℕ} (hi : i < 5) :
-    ∃ v, (Shp.leaf (pcsClosingArms.getD i 0) []).eval true wcertOf Deployed.fs = some v ∧
-      Deployed.fs (pcsClosingArms.getD i 0) + (i + 1) * Deployed.fs fn_idx% «plain_round» ≤ v := by
-  obtain ⟨v, hv, hle⟩ := leafWords_le (e := closingEntry Deployed.fs i)
-    (List.mem_append_right _ (List.mem_append_left _
-      (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))) (n := 0) (Nat.le_refl _) (by decide)
-  exact ⟨v, hv, by simpa only [closingEntry, Nat.zero_mul, Nat.add_zero] using hle⟩
-
 /-- **`pcs_power`'s frame within its leaf's bound.** -/
 theorem power_words_le :
     ∃ v, (Shp.leaf fn_idx% «pcs_power» []).eval true wcertOf Deployed.fs = some v ∧
       Deployed.fs fn_idx% «pcs_power» ≤ v := by
   obtain ⟨v, hv, hle⟩ := leafWords_le (e := powerEntry Deployed.fs)
-    (List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)) (n := 0)
+    (List.mem_append_right _ List.mem_cons_self) (n := 0)
     (Nat.le_refl _) (by decide)
   exact ⟨v, hv, by simpa only [powerEntry, Nat.zero_mul, Nat.add_zero] using hle⟩
 

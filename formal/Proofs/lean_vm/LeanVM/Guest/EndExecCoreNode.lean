@@ -144,14 +144,12 @@ theorem withGhosts_last (σ : Val) (l : List E) (M : E) : withGhosts σ (l ++ [M
 
 /-! ## The per-function checks -/
 
-/-- **The listed nonzero values**: the registry's (`FnReg.nzs`) and the parameter `region`, its parameter `1`, of each
-specialization of the last claims' ghost family (`ListFns.monoLast`, of every entry size). -/
-noncomputable def nzList : List (FnId × V) :=
-  CoreMode.FnReg.nzs ++ (B1.Digest.listFnsAll.flatMap (·.monoLast)).map fun n ↦ (n, .n 1)
+/-- **The listed nonzero values**: the registry's (`FnReg.nzs`) and each `mlNames` specialization's parameter
+`region`, its parameter `1`. -/
+noncomputable def nzList : List (FnId × V) := CoreMode.FnReg.nzs ++ B1.Digest.mlNames.map fun n ↦ (n, .n 1)
 
-/-- Each `monoLast` specialization's parameter `1` is the value `1`. -/
-theorem monoLast_p1 : ∀ n ∈ B1.Digest.listFnsAll.flatMap (·.monoLast),
-    ((coreProgram.find? n).bind fun fn ↦ fn.params[1]?) = some (.n 1) := by
+/-- Each `mlNames` specialization's parameter `1` is the value `1`. -/
+theorem mlNames_p1 : ∀ n ∈ B1.Digest.mlNames, ((coreProgram.find? n).bind fun fn ↦ fn.params[1]?) = some (.n 1) := by
   decide +kernel
 
 /-- The listed nonzero values of a function. -/
@@ -164,9 +162,8 @@ theorem nzList_ok : ∀ p ∈ nzList, NzVal p.1 p.2 := by
   · obtain ⟨n, hn, rfl⟩ := List.mem_map.mp h
     intro r hr I hI σ bufs kids ht
     obtain ⟨args, rets, fn, hf, -⟩ := inst_valid' hr hI ht
-    have hv : fn.params[1]? = some (.n 1) := by simpa [hf] using monoLast_p1 n hn
-    obtain ⟨W, hW, hnW⟩ := List.mem_flatMap.mp hn
-    exact nzVal_ml_of hW (mono_ok W hW) hf hnW hv r hr I hI σ bufs kids ht
+    have hv : fn.params[1]? = some (.n 1) := by simpa [hf] using mlNames_p1 n hn
+    exact nzVal_ml_of mono_ok hf hn hv r hr I hI σ bufs kids ht
 
 theorem nzOf_ok {f : FnId} {v : V} (h : v ∈ nzOf f) : NzVal f v := by
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h
@@ -797,8 +794,8 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ} {pows : E
     | some p =>
       obtain ⟨a, ha, hd, hsub⟩ := CoreMode.FnReg.cmLoops_ok (fn.id, p) (CoreMode.lookup_memL hcm) hr I hI σ
         bufs kids (by rw [hname]; exact ht) fn (by rw [hname]; exact hf) hcm
-      have hds : ghostDs f = p.2.2.2.2.2 := by rw [← hname]; exact CoreMode.ghostDs_cm hcm
-      have hg : (ghostDs f).map (hdrW r.img I.hdr.2) = p.2.2.2.2.2.map fun d ↦ refMem r.img (a + d) := by
+      have hds : ghostDs f = p.2.2.2.2 := by rw [← hname]; exact CoreMode.ghostDs_cm hcm
+      have hg : (ghostDs f).map (hdrW r.img I.hdr.2) = p.2.2.2.2.map fun d ↦ refMem r.img (a + d) := by
         rw [hds, ha]
         exact List.map_congr_left fun d hdm ↦ hdrW_ref hκ r.img (hd d hdm)
       rw [hg]

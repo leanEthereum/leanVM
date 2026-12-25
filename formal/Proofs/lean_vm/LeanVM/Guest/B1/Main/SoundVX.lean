@@ -311,7 +311,7 @@ theorem main_sound_C {bytecode : List K}
       NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) := by
   obtain ⟨MF, Kr, rx, rs, rp, hK, hW⟩ := main_world hm hCu hle hcld hccl
     (fun _ h => ⟨_, _, cw.xmss _ h⟩) (fun _ h => ⟨_, _, cw.sphincs _ h⟩) (σ := σ) hb
-  have hpad := pcsPadZero MF hK hW cw
+  have hpad := pcsPadZero MF
   have hown := own_digest MF hpad
   -- the statement's digest
   have hdig : statementDigest (decIv σ) (decStmt σ rd) = D := by

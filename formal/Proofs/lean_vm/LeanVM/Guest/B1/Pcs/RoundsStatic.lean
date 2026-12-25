@@ -23,8 +23,8 @@ A valid tree of a function pops no witness stream when neither it nor a callee h
 (`ExactOk`). Both are checks of the bodies, decided by the kernel through a caller's callee table.
 
 * `foldRounds_noWit`, `closing_noWit`, `pcs_power_noWit`: none of the functions pops.
-* `closing_exactOk`, `foldRounds0_exactOk`: `pcs_closing` and the fold rounds without a grind hint
-  only the limbs `plain_round` pins.
+* `closing_exactOk`, `closingMsg_exactOk`, `foldRounds0_exactOk`: `pcs_closing`, the evaluation it
+  calls and the fold rounds without a grind hint only the limbs `plain_round` pins.
 * `pcs_power_exactOk`: its hinted bits are Boolean and rebuild `n_g`, so they are its exponent's.
 
 The fold rounds that grind hint the windows of a lane, which the window table pins on a memory
@@ -61,6 +61,13 @@ theorem pcs_power_noWit : NoWitG fn_idx% «pcs_power» :=
 /-- **`pcs_closing` is exact on every valid tree.** -/
 theorem closing_exactOk : ∀ e ∈ closingTable, ExactOk e.2 := by
   have h : (closingTable.all fun e ↦ exactCallee (idx% «pcs_final») e.2) = true := by
+    decide +kernel
+  exact fun e he ↦ .free (exactFreeG_of_callee (List.all_eq_true.mp h e he))
+
+/-- **The evaluation `pcs_closing` calls is exact on every valid tree**, at every
+specialization. -/
+theorem closingMsg_exactOk : ∀ e ∈ closingTable, ExactOk (closingMsgFn e.1) := by
+  have h : (closingTable.all fun e ↦ exactCallee (e.2 - 1) (closingMsgFn e.1)) = true := by
     decide +kernel
   exact fun e he ↦ .free (exactFreeG_of_callee (List.all_eq_true.mp h e he))
 

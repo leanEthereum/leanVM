@@ -16,7 +16,6 @@ import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Digest.Interface
-public import LeanVM.Guest.B1.Digest.ListFns
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Tower
@@ -27,7 +26,8 @@ import LeanVM.Core.Value.Tower
 `fn% «main»`'s body is a flat block (`mPre`: the counts, the coverage table's size and their
 checks (`assert_gpow`, a load through each; range checks for the children and the direct DA check), the exponent
 tables, the three lists' digests, the window table's address, the raw signatures' loops, the raw leanPCS statements'
-loop between the first cell of the chain `pcs_opened` and the range check of its last, `da_digests`), the
+loop between the first cell of the chain `pcs_opened` and the range check of its last, the loop that pins the leanPCS
+table's padding cells, `da_digests`), the
 direct DA check behind `n_direct_da == g` (`mDa`: `da_verify`, `top_limb(z)` (`mTop`), then the claim's digest
 of `[root_0, root_1, z_low, z_top]` stored at `own_da`) or the zero digest stored there (`mDaZ`), a flat block (`mMid`: the children's
 statements' loop, the final count, the children's proofs' loop, `da_pick` and its two checks), the leaf's deferred claim or the batching behind
@@ -106,9 +106,9 @@ noncomputable def preOk : Bool :=
   isMul A (.n (val% «main» "n_total_g~0")) (.n (val% «main» "lx_slots_g")) (.n (val% «main» "lean_sphincs_slots_g")) &&
   isMul A (.n (val% «main» "n_total_g")) (.n (val% «main» "n_total_g~0")) (.n (val% «main» "pc_slots_g")) &&
   hasCall P fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")] &&
-  hasCall P listFns5.digest [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")] &&
-  hasCall P listFns5.digest [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")] [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")] &&
-  hasCall P listFns3.digest [.n (val% «main» "pc_table"), .n (val% «main» "meta[6]")] [.n (val% «main» "pd_0"), .n (val% «main» "pd_1")] &&
+  hasCall P fn_idx% «claim_list_digest» [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")] &&
+  hasCall P fn_idx% «claim_list_digest» [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")] [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")] &&
+  hasCall P fn_idx% «claim_list_digest» [.n (val% «main» "pc_table"), .n (val% «main» "meta[6]")] [.n (val% «main» "pd_0"), .n (val% «main» "pd_1")] &&
   isMul A (.n (val% «main» "sp_cover")) (.n (val% «main» "cover")) (.n (val% «main» "lx_slots_g")) &&
   isMul A (.n (val% «main» "pc_cover")) (.n (val% «main» "sp_cover")) (.n (val% «main» "lean_sphincs_slots_g")) &&
   guardOk P (.n (val% «main» "s56#1")) fn_idx% «main_loop3» (.n (val% «main» "s56#2")) (.n (val% «main» "meta[2]"))
@@ -126,6 +126,8 @@ noncomputable def preOk : Bool :=
   isMul A (.n (val% «main» "s60#1")) (.n (val% «main» "pcs_opened")) (.n (val% «main» "meta[8]")) &&
   isLoad A (.n (val% «main» "s60#2")) (.n (val% «main» "s60#1")) 0 &&
   rcConstOk A (.n (val% «main» "s60#2")) (2 ^ (guest_const% PCS_MAX_OPENINGS)) &&
+  guardOk P (.n (val% «main» "pin#1")) fn_idx% «main_loop6» (.n (val% «main» "pin#2")) (.n (val% «main» "pc_slots_g"))
+    [.n (val% «main» "pc_table")] &&
   isMul A (.n (val% «main» "own_da~0")) (.n (val% «main» "meta[9]")) (.n (val% «main» "meta[9]")) &&
   isMul A (.n (val% «main» "own_da")) (.n (val% «main» "da_digests")) (.n (val% «main» "own_da~0")) &&
   A.any (isAddAt (.n (val% «main» "s63#1")) (.n (val% «main» "meta[10]")) (.n (val% «main» "s63#0"))) &&

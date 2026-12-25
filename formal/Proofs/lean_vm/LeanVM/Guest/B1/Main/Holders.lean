@@ -22,12 +22,12 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # Decoded digests
 
-* `SlotsHold`, `claimAt_slots`: slots holding cells, `nc` a slot, are the cells (`claimAt` at
-  `claimCells`);
+* `SlotsHold`, `claimAt_slots`: slots holding cells, `claimCells` a slot, are the cells
+  (`claimAt`);
 * `claim_digest`, `xmss_digest`, `sphincs_digest`: a list of claims read at slots whose cells are
   `cells`, whose top limbs are zero, hashes as `cells` (`bytes_ofClaim`);
-* `pcs_digest`: a list of leanPCS statements read at slots whose cells are `cells`, the slots'
-  padding lanes zero (`PcsPadAt`), hashes as `cells`;
+* `pcs_digest`: a list of leanPCS statements read at slots whose cells are `cells`, the slots
+  holding nothing past a statement's `40` bytes (`PcsPadAt`), hashes as `cells`;
 * `daDigestAt_of_loads`: a DA digest slot of `da_digests` of two loads, its bytes theirs;
 * `deferOfCells_cells`, `fixedOfCells_cells`, `readCells_of_readsAt`: the deferred claims of
   `24` cells.
@@ -47,28 +47,33 @@ variable {rd : Reader}
 
 /-! ## Slots -/
 
-/-- The slots `o j`, `j < n`, of the table at `p` hold `cells`, `nc` cells a slot. -/
-def SlotsHold (nc : ℕ) (rd : Reader) (p : E) (o : ℕ → ℕ) (n : ℕ) (cells : List E) : Prop :=
-  cells.length = nc * n ∧ ∀ j < n, ∀ i < nc,
-    LoadHolds rd p (nc * o j + i) (cells.getD (nc * j + i) 0)
+/-- The slots `o j`, `j < n`, of the table at `p` hold `cells`, `claimCells` a slot. -/
+def SlotsHold (rd : Reader) (p : E) (o : ℕ → ℕ) (n : ℕ) (cells : List E) : Prop :=
+  cells.length = claimCells * n ∧ ∀ j < n, ∀ i < claimCells,
+    LoadHolds rd p (claimCells * o j + i) (cells.getD (claimCells * j + i) 0)
 
-theorem slotsHold_of_readsAt {nc : ℕ} {p : E} {n : ℕ} {cells : List E} (h : ReadsAt rd p cells)
-    (hl : cells.length = nc * n) : SlotsHold nc rd p id n cells := by
+private theorem claimCells_lt {j n i : ℕ} (hj : j < n) (hi : i < claimCells) :
+    claimCells * j + i < claimCells * n := by
+  have e : claimCells = 5 := rfl
+  rw [e] at hi ⊢; omega
+
+theorem slotsHold_of_readsAt {p : E} {n : ℕ} {cells : List E} (h : ReadsAt rd p cells)
+    (hl : cells.length = claimCells * n) : SlotsHold rd p id n cells := by
   refine ⟨hl, fun j hj i hi => ?_⟩
-  have := h (nc * j + i) (by rw [hl]; exact cell_lt hj hi)
-  rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hl]; exact cell_lt hj hi),
+  have := h (claimCells * j + i) (by rw [hl]; exact claimCells_lt hj hi)
+  rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hl]; exact claimCells_lt hj hi),
     Option.getD_some]
 
 /-- A child's list's slots hold its cells. -/
-theorem KidList.slotsHold {nc : ℕ} {table region base limit d0 d1 : E} {n : ℕ} {mono : Bool}
+theorem KidList.slotsHold {table region base limit d0 d1 : E} {n : ℕ} {mono : Bool}
     {o : ℕ → ℕ} {cells : List E}
-    (h : KidList nc rd table region base limit n mono o cells d0 d1) :
-    SlotsHold nc rd table o n cells :=
+    (h : KidList rd table region base limit n mono o cells d0 d1) :
+    SlotsHold rd table o n cells :=
   ⟨h.len, fun j hj i hi => (h.entry j hj).2.2 i hi⟩
 
 /-- A slot's five cells. -/
 theorem claimAt_slots {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E}
-    (h : SlotsHold claimCells rd p o n cells)
+    (h : SlotsHold rd p o n cells)
     {j : ℕ} (hj : j < n) :
     claimAt rd p (o j) = Vector.ofFn fun i : Fin 5 ↦ cells.getD (5 * j + i) 0 := by
   unfold claimAt
@@ -86,7 +91,7 @@ claim is canonical, for a reading `ofClaim` whose canonical claims' bytes are th
 theorem claim_digest {α : Type} {ofClaim : Claim → α} {bytes : α → List UInt8}
     (hb : ∀ c, Canonical c → bytes (ofClaim c) = Node.cellBytes c) {p : E} {o : ℕ → ℕ} {n : ℕ}
     {cells : List E}
-    (h : SlotsHold claimCells rd p o n cells) (ht : ∀ x ∈ cells, x.limb 2 = 0) :
+    (h : SlotsHold rd p o n cells) (ht : ∀ x ∈ cells, x.limb 2 = 0) :
     claimListDigest bytes ((List.range n).map fun j => ofClaim (claimAt rd p (o j))) =
       keccak256 (cellsBytes cells) := by
   unfold claimListDigest claimListPreimage
@@ -96,70 +101,57 @@ theorem claim_digest {α : Type} {ofClaim : Claim → α} {bytes : α → List U
   exact hb _ (canonical_slot ht)
 
 theorem xmss_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E}
-    (h : SlotsHold claimCells rd p o n cells)
+    (h : SlotsHold rd p o n cells)
     (ht : ∀ x ∈ cells, x.limb 2 = 0) :
     claimListDigest LeanXmssClaim.bytes ((List.range n).map fun j => xmssAt rd p (o j)) =
       keccak256 (cellsBytes cells) :=
   claim_digest (ofClaim := LeanXmssClaim.ofClaim) (fun _ hc => LeanXmssClaim.bytes_ofClaim hc) h ht
 
 theorem sphincs_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E}
-    (h : SlotsHold claimCells rd p o n cells)
+    (h : SlotsHold rd p o n cells)
     (ht : ∀ x ∈ cells, x.limb 2 = 0) :
     claimListDigest LeanSphincsClaim.bytes ((List.range n).map fun j => sphincsAt rd p (o j)) =
       keccak256 (cellsBytes cells) :=
   claim_digest (ofClaim := LeanSphincsClaim.ofClaim) (fun _ hc => LeanSphincsClaim.bytes_ofClaim hc) h ht
 
 theorem xmss_digest_id {p : E} {n : ℕ} {cells : List E}
-    (h : SlotsHold claimCells rd p id n cells)
+    (h : SlotsHold rd p id n cells)
     (ht : ∀ x ∈ cells, x.limb 2 = 0) :
     claimListDigest LeanXmssClaim.bytes ((List.range n).map (xmssAt rd p)) = keccak256 (cellsBytes cells) :=
   xmss_digest h ht
 
 theorem sphincs_digest_id {p : E} {n : ℕ} {cells : List E}
-    (h : SlotsHold claimCells rd p id n cells)
+    (h : SlotsHold rd p id n cells)
     (ht : ∀ x ∈ cells, x.limb 2 = 0) :
     claimListDigest LeanSphincsClaim.bytes ((List.range n).map (sphincsAt rd p)) =
       keccak256 (cellsBytes cells) :=
   sphincs_digest h ht
 
 /-- **A list of leanPCS statements read at the slots `o j` of a table hashes as the slots' cells**
-when every slot's padding lane is zero (`PcsPadAt`): a slot is read as its first `40` bytes, and
-its statement's `48` bytes in the list end with `8` zeros. -/
+when every slot holds nothing past a statement's `40` bytes (`PcsPadAt`): a slot is read as its
+first `40` bytes, and its statement's `80` bytes in the list end with `40` zeros. -/
 theorem pcs_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E}
-    (h : SlotsHold pcsCells rd p o n cells) (hpad : ∀ j < n, PcsPadAt rd p (o j)) :
+    (h : SlotsHold rd p o n cells) (hpad : ∀ j < n, PcsPadAt rd p (o j)) :
     claimListDigest pcsStatementBytes ((List.range n).map fun j => pcsAt rd p (o j)) =
       keccak256 (cellsBytes cells) := by
-  have hcells : ∀ j < n, pcsAt rd p (o j) =
-      pcsStatementOfCells ((List.range 3).map fun i ↦ cells.getD (3 * j + i) 0) := by
-    intro j hj
-    unfold pcsAt
-    refine congrArg pcsStatementOfCells (List.map_congr_left fun i hi => ?_)
-    rw [cellAt_eq_memAt, memAt_of_load (h.2 j hj i (List.mem_range.mp hi))]
-  have hp : ∀ j < n, (cells.getD (3 * j + 2) 0).limb 1 = 0 := by
+  have hp : ∀ j < n, (cells.getD (5 * j + 2) 0).limb 1 = 0 ∧ cells.getD (5 * j + 3) 0 = 0 ∧
+      cells.getD (5 * j + 4) 0 = 0 := by
     intro j hj
     have := hpad j hj
     unfold PcsPadAt at this
-    rwa [cellAt_eq_memAt, memAt_of_load (h.2 j hj 2 (by decide))] at this
+    rwa [cellAt_eq_memAt, memAt_of_load (h.2 j hj 2 (by decide)),
+      memAt_of_load (h.2 j hj 3 (by decide)), memAt_of_load (h.2 j hj 4 (by decide))] at this
   unfold claimListDigest claimListPreimage
   rw [← pcs_bytes cells n h.1 hp]
   refine congrArg (fun l : List LeanPcs.Statement => keccak256 (l.flatMap pcsStatementBytes))
-    (List.map_congr_left fun j hj => hcells j (List.mem_range.mp hj))
+    (List.map_congr_left fun j hj => ?_)
+  rw [pcsAt, claimAt_slots h (List.mem_range.mp hj)]
 
-theorem pcs_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold pcsCells rd p id n cells)
+theorem pcs_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells)
     (hpad : ∀ j < n, PcsPadAt rd p j) :
     claimListDigest pcsStatementBytes ((List.range n).map (pcsAt rd p)) =
       keccak256 (cellsBytes cells) :=
   pcs_digest h hpad
-
-/-- **The slots of a child's leanPCS list have zero padding lanes**: the list's cells do
-(`KidList.pad`), and the slots hold them. -/
-theorem KidList.padAt {table region base limit d0 d1 : E} {n : ℕ} {mono : Bool} {o : ℕ → ℕ}
-    {cells : List E} (h : KidList pcsCells rd table region base limit n mono o cells d0 d1) :
-    ∀ j < n, PcsPadAt rd table (o j) := by
-  intro j hj
-  unfold PcsPadAt
-  rw [cellAt_eq_memAt, memAt_of_load ((h.entry j hj).2.2 2 (by decide))]
-  exact h.pad.limb1 j hj
 
 /-! ## DA digests -/
 
@@ -282,8 +274,8 @@ variable {rd : Reader} {σ : Val} {K : ℕ → KidRec}
 
 /-! ## A child's statement's digest -/
 
-/-- **Child `c`'s statement's digest** is the one its `statement_digest` call computes, its leanPCS
-list's slots' padding lanes zero (`PcsPadZero`). -/
+/-- **Child `c`'s statement's digest** is the one its `statement_digest` call computes, the leanPCS
+table's slots holding nothing past a statement's `40` bytes (`PcsPadZero`). -/
 theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c))
     {rx rs rp : ℕ → ℕ}
     (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ K) (LXS σ) (LSS σ) (LPS σ)
@@ -301,9 +293,7 @@ theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ
       cellsBytes [(K c).cs0, (K c).cs1] := by
     rw [sphincs_digest k.slist.slotsHold k.slist.tops]; exact digestBytes_of_cells k.slist.dig
   have hpp : ∀ j < (K c).ep, PcsPadAt rd (σ (.n (val% «main» "pc_table"))) ((K c).op j) :=
-    fun j hj => hpad _ (Or.inr ⟨c, by rw [nKids_eq]; exact hc, by
-      rw [kidPcsSlots_eq MF hK hW hc]
-      exact List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩⟩)
+    fun j hj => hpad _ (by rw [pcSlots_eq MF]; exact (kid_wp MF hK hc hj).1)
   have hpd : digestBytes (claimListDigest pcsStatementBytes
       ((List.range (K c).ep).map fun j => pcsAt rd (σ (.n (val% «main» "pc_table"))) ((K c).op j))) =
       cellsBytes [(K c).cp0, (K c).cp1] := by
@@ -353,10 +343,9 @@ hold the statement of its claims and every opening is accepted (`pcs_raw_out`, `
 The chain's cell `j` holds `g^(the claims opened before statement j)` (`opened_eq`), so the node's
 raw openings are at most `PCS_MAX_OPENINGS` (`raw_pcs_capped`).
 A slot of the third region has its writer, a raw statement or an entry of a child's list
-(`pcs_writer`, `pcs_covered`). A list's hash absorbs a slot's `48` bytes, so the digests are the
-decoded statements' on zero padding lanes (`PcsPadZero`, which `own_digest` and `kid_digest`
-take): a slot of a child's list has one by `child_claim_list_digest`'s check, a slot a raw check
-wrote has one, and every declared slot is one or the other (`pcsPadZero`).
+(`pcs_writer`, `pcs_covered`). A list's hash absorbs a slot's `80` bytes, so the digests are the
+decoded statements' on slots holding nothing past a statement's `40` bytes (`PcsPadZero`, which
+`own_digest` and `kid_digest` take): `main_loop6` checks every slot of the table (`pcsPadZero`).
 
 `da_rel`: the DA digest at the slot `da_pick` is, with the direct DA check, the
 node's own slot, the digest of the claim `da_verify` returns (`CalleesWC.da` opens it); without it,
@@ -619,13 +608,13 @@ theorem rawPcsSlot_eq {j s : ℕ} (hj : j < lg σ 8) (hs : s < LPS σ)
   omega
 
 /-- **A raw leanPCS statement's call, at the word it returned**, given the chain's cell before it:
-the three cells at its slot hold the statement of the claims `wP` names at the call's words, every
+the first three cells of its slot hold the statement of the claims `wP` names at the call's words, every
 opening accepted (`CalleesWC.pcs`), the returned word is `g^(their number)`, and the chain's next
 cell is the cell before times it. -/
 theorem pcs_raw_call (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) {j A : ℕ}
     (hj : j < lg σ 8) (hA : LoadHolds rd (pcsOpened σ) j (gen ^ A)) :
     ∃ nc : E, Pcs.PcsStatementOut rd
-        (σ (.n (val% «main» "pc_table")) * gen ^ (pcsCells * rawPcsSlot rd σ j))
+        (σ (.n (val% «main» "pc_table")) * gen ^ (claimCells * rawPcsSlot rd σ j))
         (wP (pcsArgs rd σ j) [nc]) ∧
       nc = gen ^ (wP (pcsArgs rd σ j) [nc]).length ∧
       LoadHolds rd (pcsOpened σ) (j + 1) (gen ^ A * nc) := by
@@ -637,7 +626,7 @@ theorem pcs_raw_call (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA)
   rw [loadHolds_gen_pow_iff, Nat.add_zero] at hb0
   rw [loadHolds_gen_pow_iff] at hb1
   rw [loadHolds_unique hb0 hA] at hb1
-  have hpre : Pcs.PcsPre rd [σ (.n (val% «main» "pc_table")) * gen ^ (pcsCells * s), tabsW σ] := by
+  have hpre : Pcs.PcsPre rd [σ (.n (val% «main» "pc_table")) * gen ^ (claimCells * s), tabsW σ] := by
     rw [tabsW, word_winTab]; exact Pcs.pcsPre_of_exp MF.win MF.split
   obtain ⟨hr, hout⟩ := cw.pcs _ _ hcall hpre
   unfold Pcs.pcsRets at hr
@@ -689,15 +678,15 @@ theorem opened_le (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
     have := ih (j + 1) (by omega) _ (by rw [Nat.mul_succ]; omega) hnext
     omega
 
-/-- **A raw leanPCS statement's check, given the chain's cell before it**: the three cells at its
-slot hold the statement of its claims, every opening accepted (`Pcs.PcsStatementOut`, from
+/-- **A raw leanPCS statement's check, given the chain's cell before it**: the first three cells of
+its slot hold the statement of its claims, every opening accepted (`Pcs.PcsStatementOut`, from
 `CalleesWC.pcs` at the words `rawPcs` reads: the call's returned word is `g` to the difference of
 the exponents of the chain's cells), and the chain's next cell counts its claims in. -/
 theorem pcs_raw_step (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) {j A : ℕ}
     (hj : j < lg σ 8) (hAle : A ≤ LeanPcs.maxClaimsPerStatement * j)
     (hA : LoadHolds rd (pcsOpened σ) j (gen ^ A)) :
     Pcs.PcsStatementOut rd
-        (σ (.n (val% «main» "pc_table")) * gen ^ (pcsCells * rawPcsSlot rd σ j))
+        (σ (.n (val% «main» "pc_table")) * gen ^ (claimCells * rawPcsSlot rd σ j))
         (rawPcs rd σ wP j).2 ∧
       LoadHolds rd (pcsOpened σ) (j + 1) (gen ^ (A + (rawPcs rd σ wP j).2.length)) := by
   obtain ⟨nc, hout, hnc, hnext⟩ := pcs_raw_call MF hW cw hj hA
@@ -753,7 +742,7 @@ claims, every opening accepted. -/
 theorem pcs_raw_out (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) {j : ℕ}
     (hj : j < lg σ 8) :
     Pcs.PcsStatementOut rd
-      (σ (.n (val% «main» "pc_table")) * gen ^ (pcsCells * rawPcsSlot rd σ j))
+      (σ (.n (val% «main» "pc_table")) * gen ^ (claimCells * rawPcsSlot rd σ j))
       (rawPcs rd σ wP j).2 :=
   (pcs_raw_step MF hW cw hj (opened_eq MF hW cw j (by omega)).1
     (opened_eq MF hW cw j (by omega)).2).1
@@ -787,7 +776,7 @@ include hK
 omit hK hW in
 /-- **The decoded statement's digest** is the one `statement_digest` computes: the hashed cells'
 top limbs are zero, so each declared claim's bytes are its slot's cells', and each declared leanPCS
-statement's are its slot's cells' on a zero padding lane (`PcsPadZero`). -/
+statement's are its slot's cells' when the slot holds nothing past them (`PcsPadZero`). -/
 theorem own_digest (hpad : PcsPadZero rd σ) :
     [σ (.n (val% «main» "own_0")), σ (.n (val% «main» "own_1"))] =
       digestCells (statementDigest (decIv σ) (decStmt σ rd)) := by
@@ -798,7 +787,7 @@ theorem own_digest (hpad : PcsPadZero rd σ) :
   have hx := xmss_digest_id (slotsHold_of_readsAt hrx hlx) htx
   have hs := sphincs_digest_id (slotsHold_of_readsAt hrs hls) hts
   have hp := pcs_digest_id (slotsHold_of_readsAt hrp hlp)
-    fun j hj => hpad j (Or.inl (by rw [gLog_lg]; exact hj))
+    fun j hj => hpad j (by have := pcSlots_eq MF; have := (regions_eq σ).2.2; omega)
   obtain ⟨p0, p1⟩ := pick_cells MF
   have eXd : (decStmt σ rd).claims.xmss =
       (List.range (lg σ 0)).map (xmssAt rd (σ (.n (val% «main» "lx_table")))) := by
@@ -947,40 +936,11 @@ theorem pcs_held (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
     PcsStatementsHeld (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) :=
   ⟨pcs_raw_verify MF hW cw, pcs_covered MF hK hW⟩
 
-/-- **The leanPCS entries the lists hash have zero padding lanes** (`PcsPadZero`). A slot of a
-child's list has one by `child_claim_list_digest`'s check of each entry's last cell
-(`KidList.padAt`). A declared slot's writer (`pcs_writer`) is a raw statement's check, which wrote
-the statement's cells there (`Pcs.PcsStatementOut`, `pcsStatementCells_pad`), or an entry of a
-child's list. -/
-theorem pcsPadZero (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
-    PcsPadZero rd σ := by
-  have hkids : ∀ c < nKids σ, ∀ s ∈ kidPcsSlots rd σ c,
-      PcsPadAt rd (σ (.n (val% «main» "pc_table"))) s := by
-    intro c hc s hs
-    rw [nKids_eq] at hc
-    rw [kidPcsSlots_eq MF hK hW hc] at hs
-    obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hs
-    exact (hK c hc).plist.padAt j (List.mem_range.mp hj)
-  have hcl : ∀ st : LeanPcs.Statement, (LeanVM.Guest.Prover.pcsStatementCells st).length = 3 :=
-    fun st => by
-      simp [LeanVM.Guest.Prover.pcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes,
-        length_pcsStatementBytes]
-  rintro s (hs | ⟨c, hc, hs⟩)
-  · rw [gLog_lg] at hs
-    rcases pcs_writer MF hW (k := s) (show s < lg σ 6 + lg σ 7 by omega) with
-      ⟨j, hj, rfl⟩ | ⟨c, hc, j, hj, rfl⟩
-    · obtain ⟨st, -, hr, -⟩ := pcs_raw_out MF hW cw hj
-      have hl := hr 2 (by rw [hcl]; decide)
-      rw [loadHolds_gen_pow_iff] at hl
-      unfold PcsPadAt
-      rw [cellAt_eq_memAt, memAt_of_load hl]
-      have := pcsStatementCells_pad st
-      rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hcl]; decide),
-        Option.getD_some] at this
-    · refine hkids c (by rw [nKids_eq]; exact hc) _ ?_
-      rw [kidPcsSlots_eq MF hK hW hc]
-      exact List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
-  · exact hkids c hc s hs
+omit hK hW in
+/-- **Every slot of the leanPCS table holds nothing past a statement's `40` bytes** (`PcsPadZero`):
+`main_loop6` checks each one (`MainFacts.pcsPad`). -/
+theorem pcsPadZero : PcsPadZero rd σ :=
+  fun s hs => MF.pcsPad s (by have := pcSlots_eq MF; have := (regions_eq σ).2.2; omega)
 
 omit hK hW in
 /-- **The DA digest**: with the direct DA check, the digest of the claim it returns, which the

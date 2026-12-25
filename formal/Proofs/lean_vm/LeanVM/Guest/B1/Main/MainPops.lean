@@ -73,7 +73,7 @@ theorem splice_mEvs (ks : List (List Pop)) :
 
 /-- **`main`'s blocks' skeletons.** -/
 theorem mBlocks_popS : mPre.filterMap Stmt.popS = [some ("meta", .stack ((List.range 11).map V.n)),
-      some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none, none, none, none] ∧
+      some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none, none, none, none, none] ∧
     mDa.filterMap Stmt.popS = [none] ∧ mDaZ.filterMap Stmt.popS = [] ∧
     mMid.filterMap Stmt.popS = [none, none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ∧
     mLeaf.filterMap Stmt.popS = [some ("leaf_defer", .stack [.n (val% «main» "leaf_value")])] ∧
@@ -87,14 +87,15 @@ def mainOwnPops (m : MainIn) (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : Li
       (p5 ++ (p6 ++ (("da_pick", [gen ^ m.pick]) :: ((if m.nc = 0 then [("leaf_defer", [m.leaf])] else pa) ++
         pst)))))))))))))))
 
-/-- `main`'s callees' entries in call order, the conditional ones where they run. -/
+/-- `main`'s callees' entries in call order, the conditional ones where they run. The loop that pins the leanPCS
+table's padding, after the raw leanPCS statements' loop, reads no witness: its entries are `[]`. -/
 def mainKidPops (m : MainIn) (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : List Pop) : List (List Pop) :=
-  [pe, px, ps, pp, p0, p1, pc, p2, p3, pr] ++ (if m.nd = 1 then [pd] else []) ++ [p5, p6] ++
+  [pe, px, ps, pp, p0, p1, pc, p2, p3, pr, []] ++ (if m.nd = 1 then [pd] else []) ++ [p5, p6] ++
     (if m.nc = 0 then [] else [pa]) ++ [pst]
 
 theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 32) (hv : MVals rd σ m) :
     (mPath σ).filterMap Stmt.popS = [some ("meta", .stack ((List.range 11).map V.n)),
-      some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none, none, none, none] ++
+      some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none, none, none, none, none] ++
       (if m.nd = 1 then [none] else []) ++ [none, none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ++
       (if m.nc = 0 then [some ("leaf_defer", .stack [.n (val% «main» "leaf_value")])] else [none]) ++ [none] := by
   have h368 : σ (.n (val% «main» "s63#1")) = 0 ↔ m.nd = 1 := by

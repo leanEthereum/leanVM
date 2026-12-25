@@ -98,13 +98,6 @@ def mfσ1 (x N a b : E) : Val :=
   B1.Val.ofArgs [x, N, a, b, d, d * d, d * d * (d * d), d * d * (d * d) * d, a * (d * d * (d * d) * d),
     word 2 0, x * word 2 0, x * word 2 0 + N, word 2 0, x * word 2 0]
 
-/-- `main_loop2`'s valuation at the counter `x`, the end `N`, the table `a` and the declared count's `b`: the
-slot is `pcsCells` cells, at `a · (b · x)^3`. -/
-def mfσp (x N a b : E) : Val :=
-  let d := b * x
-  B1.Val.ofArgs [x, N, a, b, d, d * d, d * d * d, a * (d * d * d),
-    word 2 0, x * word 2 0, x * word 2 0 + N, word 2 0, x * word 2 0]
-
 theorem mfDupX_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     coreProgram.Rel rd fn_idx% «main_loop0» [1, gen ^ m, a, b] [] := by
   refine mfLoop_rel mfDupX_idx mfDupX_shape (fun x N => mfσ1 x N a b) (fun x N => ⟨rfl, ?_⟩) hm
@@ -127,12 +120,12 @@ theorem mfDupS_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
 
 theorem mfDupP_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     coreProgram.Rel rd fn_idx% «main_loop2» [1, gen ^ m, a, b] [] := by
-  refine mfLoop_rel mfDupP_idx mfDupP_shape (fun x N => mfσp x N a b) (fun x N => ⟨rfl, ?_⟩) hm
-  rw [show loopPre fn% «main_loop2» = (core% «main_loop2» body).take 10 from rfl]
+  refine mfLoop_rel mfDupP_idx mfDupP_shape (fun x N => mfσ1 x N a b) (fun x N => ⟨rfl, ?_⟩) hm
+  rw [show loopPre fn% «main_loop2» = (core% «main_loop2» body).take 11 from rfl]
   intro t ht
   simp only [core_eq% «main_loop2» body, List.take_succ_cons, List.take_zero, List.mem_cons,
     List.not_mem_nil, or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | exact And.intro rfl trivial | exact And.intro trivial trivial
 
 /-! ## Lengths -/

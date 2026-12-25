@@ -38,9 +38,9 @@ import Std.Tactic.BVDecide.Normalize.BitVec
 /-!
 # The duplicate claims' loops, their pops
 
-* `mfPop nc rd β a j`: iteration `j`'s entry, the `nc` words of slot `a + j` of the table at `g^β`;
-* `dupLoop_pops`: a valid tree of a loop of atoms and a guarded self-call, from the counter `g^j`, pops iterations `j ..< n`' entries; `mf_pops`: so for a duplicate slots' loop of `main`, at either slot width (`DupPtr`, `dupTail`);
-* `mfDupX_pops`, `mfDupS_pops`, `mfDupP_pops`: on a memory holding `main`'s words, every valid tree of `main_loop0` (`main_loop1`, `main_loop2`) at `main`'s arguments pops the duplicate leanXMSS claims' (leanSPHINCS claims', leanPCS statements') cells (`mfLoop_pops`).
+* `mfPop rd a b j`: iteration `j`'s entry, the `CLAIM_CELLS` words at `a · (b·g^j)^5`;
+* `mf_pops`: a valid tree of a function of `main_loop0`'s body from the counter `g^j` pops iterations `j ..< n`' entries;
+* `mfDupX_pops`, `mfDupS_pops`, `mfDupP_pops`: on a memory holding `main`'s words, every valid tree of `main_loop0` (`main_loop1`, `main_loop2`) at `main`'s arguments pops the duplicate leanXMSS claims' (leanSPHINCS claims', leanPCS statements') cells.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -53,51 +53,30 @@ open LeanVM.Guest.B1.Digest (claimCells)
 
 @[expose] public section
 
-/-- A duplicate slots' loop's atoms after its pointer (`dupTail` but its self-call). -/
-def dupTailA (nc dup s : ℕ) : List Stmt := (dupTail 0 nc dup s).take 6
+/-- The duplicate slots' loops' atoms (`dupPre` but its self-call). -/
+def mfA : List Stmt := (dupPre 0).take 11
 
-theorem dupTail_split (f : FnId) (nc dup s : ℕ) : dupTail f nc dup s = dupTailA nc dup s ⧺
-    [.callIf (.n (s + 2)) f [.n (s + 4), .n (val% «main_loop0» «main_loop1» «main_loop2» "bound"), .n 2, .n 3]] := rfl
+/-- The body of `main_loop0` (`f` its name) before its return. -/
+theorem dupPre_split (f : FnId) : dupPre f = mfA ⧺ [.callIf (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#2")) f
+    [.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#4"), .n (val% «main_loop0» «main_loop1» «main_loop2» "bound"), .n 2, .n 3]] := rfl
 
-/-- **Iteration `j`'s entry**: the `nc` words of slot `a + j` of the table at `g^β`. -/
-def mfPop (nc : ℕ) (rd : Reader) (β a j : ℕ) : Pop :=
-  ("dup_claims", (List.range nc).map fun k =>
-    (rd ((gen ^ (β + nc * (a + j)) : E).limb 0 * addressOfIndex (0 + k))).getD 0)
+/-- **Iteration `j`'s entry**: the `CLAIM_CELLS` words at `a · (b·g^j)^5`. -/
+def mfPop (rd : Reader) (a b : E) (j : ℕ) : Pop :=
+  ("dup_claims", (List.range claimCells).map fun k =>
+    (rd ((a * (b * gen ^ j * (b * gen ^ j) * (b * gen ^ j * (b * gen ^ j)) * (b * gen ^ j))).limb 0 *
+      addressOfIndex (0 + k))).getD 0)
 
-/-- A block of atoms is straight and calls nothing. -/
-theorem atomsOnly_parts : ∀ {A : List Stmt}, Sig.atomsOnly A = true →
-    A.all Main.Stmt.straight = true ∧ A.filterMap Main.Stmt.callS = []
-  | [], _ => ⟨rfl, rfl⟩
-  | .atom a :: ss, h => by
-    have ih := atomsOnly_parts (A := ss) (by simpa [Sig.atomsOnly] using h)
-    exact ⟨by simp [Main.Stmt.straight, ih.1], (List.filterMap_cons_none rfl).trans ih.2⟩
-  | .ite .. :: _, h | .match_ .. :: _, h | .call .. :: _, h | .callIf .. :: _, h
-  | .dispatch .. :: _, h | .ret _ :: _, h => by simp [Sig.atomsOnly] at h
+theorem dupPre_straight (f : FnId) : (dupPre f).all Main.Stmt.straight = true := rfl
+theorem mfA_atoms : Sig.atomsOnly mfA = true := rfl
 
-theorem atomsOnly_append : ∀ {xs ys : List Stmt}, Sig.atomsOnly xs = true → Sig.atomsOnly ys = true →
-    Sig.atomsOnly (xs ++ ys) = true
-  | [], _, _, h => h
-  | .atom a :: xs, ys, h, h' => by
-    simp only [List.cons_append, Sig.atomsOnly] at h ⊢
-    exact atomsOnly_append h h'
-  | .ite .. :: _, _, h, _ | .match_ .. :: _, _, h, _ | .call .. :: _, _, h, _ | .callIf .. :: _, _, h, _
-  | .dispatch .. :: _, _, h, _ | .ret _ :: _, _, h, _ => by simp [Sig.atomsOnly] at h
-
-/-- **A valid tree of a duplicate slots' loop**, from the counter `g^j` below `n`, pops iterations `j ..< n`' entries.
-The loop's body is its atoms `A`, then its self-call under the guard `vg` with the next counter `vc`. `hstep` is
-what the atoms give at iteration `j`: the entry `pop j`, the guard and the next counter. -/
-theorem dupLoop_pops {f : FnId} {fn : Fn} {A : List Stmt} {vx vb vg vc : V} {pop : ℕ → Pop}
-    (hf : coreProgram.find? f = some fn) (hp : fn.params = [vx, vb, .n 2, .n 3])
-    (hb : fn.body = (A ⧺ [.callIf vg f [vc, vb, .n 2, .n 3]]) ⧺ [.ret []]) (hA : Sig.atomsOnly A = true)
-    {n : ℕ} (hn : n < 2 ^ 34) (rd : Reader) (a b : E)
-    (hstep : ∀ (σ : Val) (j : ℕ), (∀ e ∈ A.flatMap (Main.slEvs σ), e.Holds rd σ) → σ vx = gen ^ j → σ vb = gen ^ n →
-      σ (.n 2) = a → σ (.n 3) = b →
-        Sig.atomsPops rd σ A = [pop j] ∧ σ vg = gen ^ j * word 2 0 + gen ^ n ∧ σ vc = gen ^ (j + 1)) :
+/-- **A valid tree of a function of `main_loop0`'s body**, from the counter `g^j` below `n`, pops iterations
+`j ..< n`' entries. -/
+theorem mf_pops {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+    (hp : fn.params = [.n (val% «main_loop0» «main_loop1» «main_loop2» "xd"), .n (val% «main_loop0» «main_loop1» «main_loop2» "bound"), .n 2, .n 3])
+    (hb : fn.body = dupPre f ⧺ [.ret []]) {n : ℕ} (hn : n < 2 ^ 34)
+    (rd : Reader) (a b : E) :
     ∀ m j, j + m = n → 0 < m → ∀ (t : Tree) rets, t.name = f → t.Valid coreProgram rd [gen ^ j, gen ^ n, a, b] rets →
-      t.pops coreProgram rd = (List.range' j m).map pop := by
-  have hs : (A ⧺ [.callIf vg f [vc, vb, .n 2, .n 3]]).all Main.Stmt.straight = true := by
-    rw [List.all_append, (atomsOnly_parts hA).1]
-    rfl
+      t.pops coreProgram rd = (List.range' j m).map (mfPop rd a b) := by
   intro m
   induction m with
   | zero => intro j _ h; exact absurd h (Nat.lt_irrefl 0)
@@ -115,29 +94,49 @@ theorem dupLoop_pops {f : FnId} {fn : Fn} {A : List Stmt} {vx vb vg vc : V} {pop
     rw [hp] at hpar
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
     obtain ⟨h0, h1, h2, h3⟩ := hpar
-    have hws := Main.walk_straight σ [] _ hs
+    have hws := Main.walk_straight σ [] (dupPre f) (dupPre_straight f)
     rw [← hb, hw] at hws
     obtain ⟨rfl, -⟩ := Out.ret.inj hws
-    obtain ⟨hpop, hg, hc⟩ := hstep σ j
-      (fun e he => hev e (by rw [List.flatMap_append]; exact List.mem_append_left _ he)) h0 h1 h2 h3
-    have hcalls : calls ((A ⧺ [.callIf vg f [vc, vb, .n 2, .n 3]]).flatMap (Main.slEvs σ)) =
-        [⟨f, [vc, vb, .n 2, .n 3], [], decide (σ vg ≠ 0)⟩] := by
-      rw [(Main.straight_parts σ _ hs).2.2.2, List.filterMap_append, (atomsOnly_parts hA).2]
+    have hA : ∀ x, Stmt.atom x ∈ mfA → x.Holds rd σ := fun x hx =>
+      hev (.atom x) (List.mem_flatMap.mpr ⟨.atom x, by rw [dupPre_split]; exact List.mem_append_left _ hx,
+        List.mem_singleton_self _⟩)
+    have h4 : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~0")) = σ (.n 3) * σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "xd")) := hA (.mul (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~0")) (.n 3) (.n (val% «main_loop0» «main_loop1» «main_loop2» "xd"))) (by simp [mfA, dupPre])
+    have h5 : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~1")) = σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~0")) * σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~0")) := hA (.mul (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~1")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~0")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~0"))) (by simp [mfA, dupPre])
+    have h6 : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~2")) = σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~1")) * σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~1")) := hA (.mul (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~2")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~1")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~1"))) (by simp [mfA, dupPre])
+    have h6' : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~3")) = σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~2")) * σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~0")) := hA (.mul (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~3")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~2")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~0"))) (by simp [mfA, dupPre])
+    have h7 : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup")) = σ (.n 2) * σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~3")) := hA (.mul (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup")) (.n 2) (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup~3"))) (by simp [mfA, dupPre])
+    have h8 : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#0")) = word 2 0 := hA (.const (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#0")) (word 2 0)) (by simp [mfA, dupPre])
+    have h9 : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#1")) = σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "xd")) * σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#0")) := hA (.mul (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#1")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "xd")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#0"))) (by simp [mfA, dupPre])
+    have h10 : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#2")) = σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#1")) + σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "bound")) := hA (.add (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#2")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#1")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "bound"))) (by simp [mfA, dupPre])
+    have h11 : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#3")) = word 2 0 := hA (.const (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#3")) (word 2 0)) (by simp [mfA, dupPre])
+    have h12 : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#4")) = σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "xd")) * σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#3")) := hA (.mul (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#4")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "xd")) (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#3"))) (by simp [mfA, dupPre])
+    have hcalls : calls ((dupPre f).flatMap (slEvs σ)) =
+        [⟨f, [.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#4"), .n (val% «main_loop0» «main_loop1» «main_loop2» "bound"), .n 2, .n 3], [], decide (σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#2")) ≠ 0)⟩] := by
+      rw [(Main.straight_parts σ _ (dupPre_straight f)).2.2.2]
       rfl
     rw [hcalls] at hkv
     obtain ⟨k, rfl⟩ : ∃ k, kids = [k] := by
       match kids, hkv with
       | [k], _ => exact ⟨k, rfl⟩
     obtain ⟨hkn, hk, -⟩ := hkv
-    have hsp : SplicePops rd σ (A ⧺ [.callIf vg f [vc, vb, .n 2, .n 3]]) [k.pops coreProgram rd]
-        (Sig.atomsPops rd σ A ++ k.pops coreProgram rd) :=
-      (SplicePops.of_fallPops (Sig.fallPops_atoms σ hA)).append (splicePops_callIf _ _ _ _)
+    have hsp : SplicePops rd σ (dupPre f) [k.pops coreProgram rd]
+        (Sig.atomsPops rd σ mfA ++ k.pops coreProgram rd) := by
+      rw [dupPre_split]
+      exact (SplicePops.of_fallPops (Sig.fallPops_atoms σ mfA_atoms)).append (splicePops_callIf _ _ _ _)
     have e := Tree.pops_of_prefix (ks' := []) hv hf hb hsp rfl (by rw [Tree.popsKids, Tree.popsKids]; rfl)
     rw [List.flatten_nil, List.append_nil] at e
-    rw [e, List.range'_succ, List.map_cons, hpop, List.singleton_append]
-    refine congrArg (pop j :: ·) ?_
-    have htk : decide (σ vg ≠ 0) = decide (j + 1 ≠ n) := by
-      rw [hg]
+    rw [e, List.range'_succ, List.map_cons]
+    have hσ7 : σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup")) =
+        a * (b * gen ^ j * (b * gen ^ j) * (b * gen ^ j * (b * gen ^ j)) * (b * gen ^ j)) := by
+      rw [h7, h6', h6, h5, h4, h0, h2, h3]
+    have hpop : Sig.atomsPops rd σ mfA = [mfPop rd a b j] := by
+      show [("dup_claims", (List.range claimCells).map fun k => (rd ((σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "dup"))).limb 0 * addressOfIndex (0 + k))).getD 0)] = _
+      rw [hσ7]
+      rfl
+    rw [hpop, List.singleton_append]
+    refine congrArg (mfPop rd a b j :: ·) ?_
+    have htk : decide (σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#2")) ≠ 0) = decide (j + 1 ≠ n) := by
+      rw [h10, h9, h8, h0, h1]
       exact guard_taken hn (by omega)
     rw [htk] at hk
     rcases m with _ | m
@@ -148,64 +147,42 @@ theorem dupLoop_pops {f : FnId} {fn : Fn} {A : List Stmt} {vx vb vg vc : V} {pop
       rfl
     · have hn' : j + 1 ≠ n := by omega
       simp only [hn', ne_eq, not_false_eq_true, decide_true, ↓reduceIte] at hk
-      have ha : ([vc, vb, .n 2, .n 3] : List V).map σ = [gen ^ (j + 1), gen ^ n, a, b] := by
-        simp only [List.map_cons, List.map_nil, hc, h1, h2, h3]
+      have ha : ([.n (val% «main_loop0» «main_loop1» «main_loop2» "s3#4"), .n (val% «main_loop0» «main_loop1» «main_loop2» "bound"), .n 2, .n 3] : List V).map σ = [gen ^ (j + 1), gen ^ n, a, b] := by
+        simp only [List.map_cons, List.map_nil, h12, h11, h0, h1, h2, h3, word_gen, gen_pow_mul_gen]
       rw [ha] at hk
       exact ih (j + 1) (by omega) (by omega) k _ hkn hk
 
-/-- **A valid tree of a duplicate slots' loop of `main`** (its pointer's products `pre`, then `dupTail`), from the
-counter `g^j` below `n`, pops iterations `j ..< n`' entries. -/
-theorem mf_pops {nc dup s : ℕ} {pre : List Stmt} (hD : DupPtr nc pre dup) (hpa : Sig.atomsOnly pre = true)
-    (hpp : ∀ (rd : Reader) (σ : Val), Sig.atomsPops rd σ pre = []) {f : FnId} {fn : Fn}
-    (hf : coreProgram.find? f = some fn) (hp : fn.params = [.n (val% «main_loop0» «main_loop1» «main_loop2» "xd"), .n (val% «main_loop0» «main_loop1» «main_loop2» "bound"), .n 2, .n 3])
-    (hb : fn.body = (pre ++ dupTail f nc dup s) ⧺ [.ret []]) {n : ℕ} (hn : n < 2 ^ 34)
-    (rd : Reader) (β a : ℕ) :
-    ∀ m j, j + m = n → 0 < m → ∀ (t : Tree) rets, t.name = f →
-      t.Valid coreProgram rd [gen ^ j, gen ^ n, gen ^ β, gen ^ a] rets →
-      t.pops coreProgram rd = (List.range' j m).map (mfPop nc rd β a) := by
-  refine dupLoop_pops (A := pre ++ dupTailA nc dup s) hf hp (by rw [hb, dupTail_split, ← List.append_assoc])
-    (atomsOnly_append hpa rfl) hn rd _ _ fun σ j hA h0 h1 h2 h3 => ?_
-  have hT : ∀ x, Stmt.atom x ∈ dupTailA nc dup s → x.Holds rd σ := fun x hx =>
-    hA (.atom x) (Memory.atom_mem_slEvs (List.mem_append_right _ hx))
-  have h8 : σ (.n s) = word 2 0 := hT (.const (.n s) (word 2 0)) (by simp [dupTailA, dupTail])
-  have h9 : σ (.n (s + 1)) = σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "xd")) * σ (.n s) :=
-    hT (.mul (.n (s + 1)) (.n (val% «main_loop0» «main_loop1» «main_loop2» "xd")) (.n s)) (by simp [dupTailA, dupTail])
-  have h10 : σ (.n (s + 2)) = σ (.n (s + 1)) + σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "bound")) :=
-    hT (.add (.n (s + 2)) (.n (s + 1)) (.n (val% «main_loop0» «main_loop1» «main_loop2» "bound"))) (by simp [dupTailA, dupTail])
-  have h11 : σ (.n (s + 3)) = word 2 0 := hT (.const (.n (s + 3)) (word 2 0)) (by simp [dupTailA, dupTail])
-  have h12 : σ (.n (s + 4)) = σ (.n (val% «main_loop0» «main_loop1» «main_loop2» "xd")) * σ (.n (s + 3)) :=
-    hT (.mul (.n (s + 4)) (.n (val% «main_loop0» «main_loop1» «main_loop2» "xd")) (.n (s + 3))) (by simp [dupTailA, dupTail])
-  have hd : σ (.n dup) = gen ^ (β + nc * (a + j)) :=
-    hD.ptr rd σ j β a (fun e he => hA e (by rw [List.flatMap_append]; exact List.mem_append_left _ he)) h0 h2 h3
-  refine ⟨?_, by rw [h10, h9, h8, h0, h1], by rw [h12, h11, h0, word_gen, gen_pow_mul_gen]⟩
-  have e : Sig.atomsPops rd σ (pre ++ dupTailA nc dup s) =
-      Sig.atomsPops rd σ pre ++ Sig.atomsPops rd σ (dupTailA nc dup s) := List.flatMap_append
-  rw [e, hpp, List.nil_append]
-  show [("dup_claims", (List.range nc).map fun k => (rd ((σ (.n dup)).limb 0 * addressOfIndex (0 + k))).getD 0)] = _
-  rw [hd]
-  rfl
-
 /-! ## Against the claim tables -/
 
-/-- **The entries read off a claim table**: the table at `g^P` holding the cells of `L ++ D`, `nc` an entry,
-iterations `0 ..< |D|` from the declared count `|L|` read `D`'s cells. -/
-theorem mfPops_table {nc : ℕ} {α : Type} {cells : α → List E} (hc : ∀ x, (cells x).length = nc) {L D : List α}
+theorem length_flatMap_cells {α : Type} {cells : α → List E} (hc : ∀ x, (cells x).length = claimCells) :
+    ∀ l : List α, (l.flatMap cells).length = claimCells * l.length
+  | [] => rfl
+  | x :: l => by
+    rw [List.flatMap_cons, List.length_append, hc, length_flatMap_cells hc l, List.length_cons]; ring
+
+/-- **The entries read off a claim table**: the table at `g^P` holding the cells of `L ++ D`, iterations `0 ..< |D|`
+from `b = g^|L|` read `D`'s cells. -/
+theorem mfPops_table {α : Type} {cells : α → List E} (hc : ∀ x, (cells x).length = claimCells) {L D : List α}
     {rd : Reader} {P : ℕ} (hR : ReadsAt rd (gen ^ P) ((L ++ D).flatMap cells)) :
-    (List.range' 0 D.length).map (mfPop nc rd P L.length) = D.map fun c => ("dup_claims", cells c) := by
+    (List.range' 0 D.length).map (mfPop rd (gen ^ P) (gen ^ L.length)) = D.map fun c => ("dup_claims", cells c) := by
   refine List.ext_getElem (by simp) fun j h1 h2 => ?_
   simp only [List.length_map, List.length_range'] at h1
   rw [List.getElem_map, List.getElem_range', List.getElem_map, mfPop, Nat.one_mul, Nat.zero_add]
   refine congrArg (Prod.mk "dup_claims") (List.ext_getElem (by simp [hc]) fun k k1 k2 => ?_)
   simp only [List.length_map, List.length_range] at k1
   rw [List.getElem_map, List.getElem_range]
-  have hidx : nc * (L.length + j) + k < ((L ++ D).flatMap cells).length := by
-    rw [mf_length_flatMap cells hc, List.length_append]
-    calc nc * (L.length + j) + k < nc * (L.length + j + 1) := by rw [Nat.mul_succ]; omega
-      _ ≤ nc * (L.length + D.length) := Nat.mul_le_mul_left _ (by omega)
+  have hidx : claimCells * (L.length + j) + k < ((L ++ D).flatMap cells).length := by
+    have e5 : claimCells = 5 := rfl
+    rw [e5] at k1
+    rw [length_flatMap_cells hc, List.length_append, e5]
+    omega
   have hld := (hR _ hidx).2
   rw [limb0_gen_pow_mul] at hld
-  rw [limb0_gen_pow_mul, Nat.zero_add, Nat.add_assoc, hld, Option.getD_some]
-  have hu := getD_flatMap_uniform (f := cells) (w := nc) (L ++ D) (fun a _ => hc a) (L.length + j)
+  rw [← pow_add, show gen ^ (L.length + j) * gen ^ (L.length + j) * (gen ^ (L.length + j) * gen ^ (L.length + j)) *
+      gen ^ (L.length + j) = gen ^ (claimCells * (L.length + j)) by
+      simp only [← pow_add]; congr 1; simp only [claimCells]; ring,
+    ← pow_add, limb0_gen_pow_mul, Nat.zero_add, Nat.add_assoc, hld, Option.getD_some]
+  have hu := getD_flatMap_uniform (f := cells) (w := claimCells) (L ++ D) (fun a _ => hc a) (L.length + j)
     (by rw [List.length_append]; omega) k k1
   rw [List.getD_eq_getElem _ _ hidx, List.getD_eq_getElem _ _ (by rw [hc]; exact k1)] at hu
   rw [hu]
@@ -215,25 +192,6 @@ theorem mfPops_table {nc : ℕ} {α : Type} {cells : α → List E} (hc : ∀ x,
 
 variable {fs : FnId → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
 
-/-- **A duplicate slots' loop of `main` pops the duplicate entries' cells** on a memory holding `main`'s words: the
-table is buffer `i`, holding the cells of the declared entries `L` then of the duplicates `D`. -/
-theorem mfLoop_pops {nc dup s0 : ℕ} {pre : List Stmt} (hD : DupPtr nc pre dup) (hpa : Sig.atomsOnly pre = true)
-    (hpp : ∀ (rd : Reader) (σ : Val), Sig.atomsPops rd σ pre = []) {f : FnId} {fn : Fn}
-    (hfn : coreProgram.find? f = some fn ∧ fn.params = [.n (val% «main_loop0» «main_loop1» «main_loop2» "xd"), .n (val% «main_loop0» «main_loop1» «main_loop2» "bound"), .n 2, .n 3] ∧
-      fn.body = (pre ++ dupTail f nc dup s0) ⧺ [.ret []])
-    {α : Type} {cells : α → List E} (hc : ∀ x, (cells x).length = nc) {L D : List α} {i : ℕ} (hi : i < 11)
-    (he : (hOwn iv s w).getD i [] = (L ++ D).flatMap cells) (hD0 : D.length ≠ 0) (hDn : D.length < 2 ^ 34)
-    {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) (t : Tree) (rets : List E) (htn : t.name = f)
-    (hv : t.Valid coreProgram rd [1, gen ^ D.length, gen ^ mfB fs fp iv s w i, gen ^ L.length] rets) :
-    t.pops coreProgram rd = D.map fun c => ("dup_claims", cells c) := by
-  have hv' : t.Valid coreProgram rd [gen ^ 0, gen ^ D.length, gen ^ mfB fs fp iv s w i, gen ^ L.length] rets := by
-    rw [pow_zero]; exact hv
-  rw [mf_pops hD hpa hpp hfn.1 hfn.2.1 hfn.2.2 hDn rd (mfB fs fp iv s w i) L.length D.length 0 (by omega)
-    (by omega) t rets htn hv']
-  have hR := mf_reads fs fp iv s w hL hi
-  rw [he] at hR
-  exact mfPops_table hc hR
-
 /-- **`main_loop0` pops the duplicate leanXMSS claims' cells** on a memory holding `main`'s words. -/
 theorem mfDupX_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nxd ≠ 0) {rd : Reader}
     (hL : MemL rd (hLmain fs fp iv s w)) (t : Tree) (rets : List E) (htn : t.name = fn_idx% «main_loop0»)
@@ -242,10 +200,19 @@ theorem mfDupX_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nxd ≠ 0) {r
     t.pops coreProgram rd =
       (xPlan s w).duplicates.map fun c ↦ ("dup_claims", xCells c) := by
   have hb := regions_lt hl
+  have ed : (hm fs fp iv s w).nxd = (xPlan s w).duplicates.length := rfl
   have hX : rX s w = s.claims.xmss.length + (xPlan s w).duplicates.length := rfl
+  have hv' : t.Valid coreProgram rd [gen ^ 0, gen ^ (xPlan s w).duplicates.length, gen ^ mfB fs fp iv s w 0,
+      gen ^ s.claims.xmss.length] rets := by
+    rw [pow_zero]; exact hv
+  rw [mf_pops dupX_found.1 dupX_found.2.1 dupX_found.2.2 (n := (xPlan s w).duplicates.length) (by omega) rd
+    (gen ^ mfB fs fp iv s w 0) (gen ^ s.claims.xmss.length) (xPlan s w).duplicates.length 0 (by omega) (by omega) t rets
+    htn hv']
+  have hR := mf_reads fs fp iv s w hL (i := 0) (by omega)
+  unfold hOwn at hR
+  rw [List.getD_cons_zero] at hR
   rw [xCells_toClaim]
-  exact mfLoop_pops dupPtr5 rfl (fun _ _ => rfl) dupX_found (cells := fun c : LeanXmssClaim ↦ c.toClaim.toList)
-    (fun c ↦ claimCells_length c.toClaim) (i := 1) (by omega) rfl hn (by omega) hL t rets htn hv
+  exact mfPops_table (cells := fun c : LeanXmssClaim ↦ c.toClaim.toList) (fun c ↦ claimCells_length c.toClaim) hR
 
 /-- **`main_loop1` pops the duplicate leanSPHINCS claims' cells** on a memory holding `main`'s words. -/
 theorem mfDupS_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {rd : Reader}
@@ -255,10 +222,20 @@ theorem mfDupS_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {r
     t.pops coreProgram rd =
       (sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c) := by
   have hb := regions_lt hl
+  have ed : (hm fs fp iv s w).nsd = (sPlan s w).duplicates.length := rfl
   have hY : rY s w = s.claims.sphincs.length + (sPlan s w).duplicates.length := rfl
+  have hv' : t.Valid coreProgram rd [gen ^ 0, gen ^ (sPlan s w).duplicates.length, gen ^ mfB fs fp iv s w 1,
+      gen ^ s.claims.sphincs.length] rets := by
+    rw [pow_zero]; exact hv
+  rw [mf_pops dupS_found.1 dupS_found.2.1 dupS_found.2.2 (n := (sPlan s w).duplicates.length) (by omega) rd
+    (gen ^ mfB fs fp iv s w 1) (gen ^ s.claims.sphincs.length) (sPlan s w).duplicates.length 0 (by omega) (by omega) t rets
+    htn hv']
+  have hR := mf_reads fs fp iv s w hL (i := 1) (by omega)
+  unfold hOwn at hR
+  rw [List.getD_cons_succ, List.getD_cons_zero] at hR
   rw [sCells_toClaim]
-  exact mfLoop_pops dupPtr5 rfl (fun _ _ => rfl) dupS_found (cells := fun c : LeanSphincsClaim ↦ c.toClaim.toList)
-    (fun c ↦ claimCells_length c.toClaim) (i := 2) (by omega) rfl hn (by omega) hL t rets htn hv
+  exact mfPops_table (cells := fun c : LeanSphincsClaim ↦ c.toClaim.toList) (fun c ↦ claimCells_length c.toClaim)
+    hR
 
 /-- **`main_loop2` pops the duplicate leanPCS statements' cells** on a memory holding `main`'s words. -/
 theorem mfDupP_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).npd ≠ 0) {rd : Reader}
@@ -268,9 +245,18 @@ theorem mfDupP_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).npd ≠ 0) {r
     t.pops coreProgram rd =
       (pPlan s w).duplicates.map fun c ↦ ("dup_claims", pCells c) := by
   have hb := regions_lt hl
+  have ed : (hm fs fp iv s w).npd = (pPlan s w).duplicates.length := rfl
   have hP : rP s w = s.claims.pcs.length + (pPlan s w).duplicates.length := rfl
-  exact mfLoop_pops dupPtr3 rfl (fun _ _ => rfl) dupP_found (cells := pCells) pcsStatementCells_length (i := 3) (by omega) rfl
-    hn (by omega) hL t rets htn hv
+  have hv' : t.Valid coreProgram rd [gen ^ 0, gen ^ (pPlan s w).duplicates.length, gen ^ mfB fs fp iv s w 2,
+      gen ^ s.claims.pcs.length] rets := by
+    rw [pow_zero]; exact hv
+  rw [mf_pops dupP_found.1 dupP_found.2.1 dupP_found.2.2 (n := (pPlan s w).duplicates.length) (by omega) rd
+    (gen ^ mfB fs fp iv s w 2) (gen ^ s.claims.pcs.length) (pPlan s w).duplicates.length 0 (by omega) (by omega) t rets
+    htn hv']
+  have hR := mf_reads fs fp iv s w hL (i := 2) (by omega)
+  unfold hOwn at hR
+  rw [List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_zero] at hR
+  exact mfPops_table (cells := pCells) pcsStatementCells_length hR
 
 end
 end LeanVM.Guest.B1.Main
@@ -303,7 +289,7 @@ theorem mainGoalRawXR (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
   have hX : s.claims.xmss.length ≤ rX s w := Nat.le_add_right _ _
   have hX' : rX s w ≤ 2 ^ 23 := by omega
   have hr : (hRawX s w).length < 2 ^ 34 := by omega
-  have e : rawXArgsAt 0 (hRawX s w).length (rX s w) (hPos iv s w fs fp 4) (hPos iv s w fs fp 1) =
+  have e : rawXArgsAt 0 (hRawX s w).length (rX s w) (hPos iv s w fs fp 3) (hPos iv s w fs fp 0) =
       [1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hm fs fp iv s w).a117, (hm fs fp iv s w).a77] := by
     rw [rawXArgsAt, pow_zero]
@@ -473,12 +459,12 @@ theorem mainGoalRawSR (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
   have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
   have hr : (hRawS s w).length < 2 ^ 34 := by omega
-  have e : ([gen ^ 0, gen ^ (hRawS s w).length, gen ^ rY s w, gen ^ (hPos iv s w fs fp 4 + rX s w),
-      gen ^ (hRawX s w).length, gen ^ hPos iv s w fs fp 2, gen ^ hTab fs fp iv s w] : List E) =
+  have e : ([gen ^ 0, gen ^ (hRawS s w).length, gen ^ rY s w, gen ^ (hPos iv s w fs fp 3 + rX s w),
+      gen ^ (hRawX s w).length, gen ^ hPos iv s w fs fp 1, gen ^ hTab fs fp iv s w] : List E) =
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] := by
-    rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 4), hm_tabsW]
+    rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 3), hm_tabsW]
     rfl
   rw [← e]
   refine completeAtDTBR_of_relAtInP_on (fun fp' => ⟨_, fun rd hlow hL =>

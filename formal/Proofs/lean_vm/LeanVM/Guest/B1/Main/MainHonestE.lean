@@ -22,7 +22,7 @@ import LeanVM.Guest.B1.Main.RelAtInE
 `main`'s own computed hints pass `pinsAll` (`main_pinned`), `exponent_tables` is exact for free.
 
 `MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop4`), of the children's two loops' (`main_loop7`, exact for free, and `main_loop8`, exact where its `verify_sub` trees are: `KidLoopsE`), of the raw leanPCS statements' loop's (`main_loop5`, exact where its `verify_lean_pcs_statement` trees are) and of `main_loop3`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
-(`main_loop0`, `main_loop1`, `main_loop2`, `statement_digest` for free).
+(`main_loop0`, `main_loop1`, `main_loop2`, `main_loop6`, `statement_digest` for free).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -30,7 +30,6 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns everyAll_exact)
-open LeanVM.Guest.B1.Digest (listFns5_mem listFns3_mem)
 
 @[expose] public section
 
@@ -47,6 +46,7 @@ def MainPredsR.withExact (p : MainPredsR) : MainPredsR where
   P2 := fun rd t => p.P2 rd t ∧ t.Every (ExactAt coreProgram rd)
   P3 := fun rd t => p.P3 rd t ∧ t.Every (ExactAt coreProgram rd)
   Pr := fun rd t => p.Pr rd t ∧ t.Every (ExactAt coreProgram rd)
+  PcsPin := fun rd t => p.PcsPin rd t ∧ t.Every (ExactAt coreProgram rd)
   Pd := fun rd t => p.Pd rd t ∧ t.Every (ExactAt coreProgram rd)
   P5 := fun rd t => p.P5 rd t ∧ t.Every (ExactAt coreProgram rd)
   P6 := fun rd t => p.P6 rd t ∧ t.Every (ExactAt coreProgram rd)
@@ -139,9 +139,9 @@ theorem MainGoalsRR.withExact {SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
           (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns []) p.withExact.Pa b.Ba) :
     MainGoalsRR fs cert fp iv s w SK p.withExact b where
-  clx := h.clx.andEvery (everyAll_exact (claim_list_digest_exactFree _ listFns5_mem)).everyOn
-  cls := h.cls.andEvery (everyAll_exact (claim_list_digest_exactFree _ listFns5_mem)).everyOn
-  clp := h.clp.andEvery (everyAll_exact (claim_list_digest_exactFree _ listFns3_mem)).everyOn
+  clx := h.clx.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn
+  cls := h.cls.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn
+  clp := h.clp.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn
   rawX := hE.rawX
   rawS := hE.rawS
   rawP := hE.rawP
@@ -178,6 +178,8 @@ theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pws Pvs : ℕ → Tree → 
     rawX := hR.rawX
     rawS := hR.rawS
     rawP := hR.rawP
+    pcsPin := fun hn => ((hg.pcsPin hn).toR.andEvery (everyAll_exact pcsPin_exactFree).everyOn).mono le_rfl
+      fun _ _ h => ⟨trivial, h.2⟩
     dv := hR.dv
     kidSt := hR.kidSt
     kidPf := hR.kidPf

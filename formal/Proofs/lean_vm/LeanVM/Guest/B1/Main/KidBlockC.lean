@@ -51,9 +51,9 @@ def kidStS : List Atom :=
 
 /-- The calls of the block. -/
 def kidStCalls : List Stmt :=
-  [.call listFns5.childDigest [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")] [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")],
-    .call listFns5.childDigest [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")] [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")],
-    .call listFns3.childDigest [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")] [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")],
+  [.call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")] [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")],
+    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")] [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")],
+    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")] [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")],
     .call fn_idx% «statement_digest» [.n (val% «main_loop7» "iv_0"), .n (val% «main_loop7» "iv_1"), .n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1"), .n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1"), .n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1"), .n (val% «main_loop7» "pi_0~2"), .n (val% «main_loop7» "pi_0~3"), .n (val% «main_loop7» "carried")]
       [.n (val% «main_loop7» "pi_0"), .n (val% «main_loop7» "pi_1")]]
 
