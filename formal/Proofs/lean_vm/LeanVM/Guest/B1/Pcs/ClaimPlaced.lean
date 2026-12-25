@@ -266,7 +266,7 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
       claimLay b commitment claim B outE ++ Lin := List.mem_append_left _ (by simp [claimLay])
   have m3 : (B + 34 + 56, claimCarries n commitment claim) ∈
       claimLay b commitment claim B outE ++ Lin := List.mem_append_left _ (by simp [claimLay])
-  have c0 := CompleteAtDTBR.ofPlacedT (PlacedAt.at (claimLoop0_placed (n / 2 + 1) _ _ _ sqE B
+  have c0 := CompleteAtDTBR.ofPlacedT (PlacedAt.at (claimLoop0_placed (cert := cert) (n / 2 + 1) _ _ _ sqE B
     (B + 34 + 2) (B + 34 + 56) _ (by omega) (by omega) (by rw [List.length_take]; omega)
     (by rw [List.length_take, List.length_drop, length_claimCells]; omega)
     (length_claimCarries commitment claim) (claim_pairs commitment claim hrs) hsq' m1 m2 m3) hv0)
@@ -296,16 +296,16 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
   have m5 : (B + 34 + 2, claimCells n commitment claim) ∈
       claimLay b commitment claim B outE ++ Lin := List.mem_append_left _ (by simp [claimLay])
   have ck := CompleteAtDTBR.ofPlacedT (PlacedAt.at
-    (claim_keccak_placed h16 h32 commitment claim hw (B + 34) _ m4) hvk)
+    (claim_keccak_placed (cert := cert) h16 h32 commitment claim hw (B + 34) _ m4) hvk)
     (fun a h ↦ sameStreams_nil h)
   have cs := CompleteAtDTBR.ofPlacedT (PlacedAt.at
-    (claim_shake_placed h16 h32 commitment claim hw (B + 34 + 2) _ m5) hvs)
+    (claim_shake_placed (cert := cert) h16 h32 commitment claim hw (B + 34 + 2) _ m5) hvs)
     (fun a h ↦ sameStreams_nil h)
   -- the points' loop
   have m6 : (B + 1, claim.point.toList) ∈ claimLay b commitment claim B outE ++ Lin :=
     List.mem_append_left _ (by simp [claimLay])
   obtain ⟨hbytes, htops⟩ := claim_ood_input (n := n) (by omega) commitment.root hrs
-  have c1 := CompleteAtDTBR.ofPlacedT (PlacedAt.at (claimLoop1_placed n commitment.root
+  have c1 := CompleteAtDTBR.ofPlacedT (PlacedAt.at (claimLoop1_placed (cert := cert) n commitment.root
     claim.point.toList _ _ _ _ sqE pointE B oodpE _ (by omega) h32 (by simp) hbytes htops hsq' m6
     (List.mem_append_right _ hpoint) (List.mem_append_right _ hoodp)) hv1)
     (fun a h ↦ sameStreams_nil h)

@@ -236,7 +236,8 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
           { A with linksE := fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) } n 0,
       fun _ ↦ L ++
           [(fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0)],
-      fun ps ↦ LoopOut { A with linksE := fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) }
+      fun ps ↦ LoopOut { A with linksE := fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w)
+          }
           n 0 (ps.getLastD 0)⟩])
     [Wl] Wl (PopsExact (X.popsFrom 0))
     (fun fp ↦ ⟨fun _ ps ↦ by
@@ -255,7 +256,8 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
     (fun _ rets Lout Ldem ↦ (rets = [0] ∧ Lout = []) ∧ Ldem = [])
     (fun _ _ _ σ ↦ σ (.n (pqmT + 10)) ≠ 0) ?_
   · have h2 := CompleteAtDem.toFBT (CompleteAtDem.monoN
-      (B' := LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + pcsRec * (n + 1) + Wl) hD (by simp)
+      (B' := LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + pcsRec * (n + 1) + Wl) hD (by
+          simp)
       fun rd t rets _ hv
       ⟨fp, fps, σ, ks, ht, hQ, hK⟩ ↦ by
         subst ht
@@ -299,9 +301,11 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
     rw [List.take_of_length_le (by rw [hWl'])]
     exact List.mem_singleton_self _
   have sZero :
-      SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w)) (List.replicate pcsRec 0) :=
+      SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w))
+          (List.replicate pcsRec 0) :=
     ⟨_, hBm, 0, rfl, List.prefix_append _ _⟩
-  have sFirst : SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + recWins) [0] :=
+  have sFirst : SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + recWins) [0]
+      :=
     sZero.sub (k := recWins) ⟨List.replicate 3 0, rfl⟩
   have sW : SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + pcsRec) W :=
     ⟨_, hBm, pcsRec, rfl, by rw [List.drop_left' (List.length_replicate ..)]⟩
@@ -309,7 +313,8 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
       (e := fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w)) (off := recWins) rfl
   refine ⟨?_, ⟨fun _ i hi ↦ ?_, trivial⟩,
     pqMainVal n (ptr A.capE) (ptr A.flagsE) (ptr A.eqwE) (ptr A.queriesE)
-      (ptr A.sqE * gen ^ winTabAt) (ptr (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w))),
+      (ptr A.sqE * gen ^ winTabAt) (ptr (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i)
+          X.w))),
     by rw [hpm]; exact pqMainVal_params, dispOk_of_noDisp (pqMainPre_noDisp _) _,
     by
       rw [hbm]

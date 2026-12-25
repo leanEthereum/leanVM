@@ -46,7 +46,8 @@ def mRunE (cert : FnId → V → ℕ) (q n a : ℕ) (fps : List ℕ) (v : ℕ) :
   if v < n then winRunE cert q v (fps.getD v 0) else partRunE cert a (fps.getD v 0)
 
 /-- The honest call of path `j` at a tie `3 + d`, its callees' frames at `fps`. -/
-def mergeMf (cert : FnId → V → ℕ) (X : Lvl) (A : Adr) (P : Pos) (j d : ℕ) (tabs : E) (a : ℕ) (fps : List ℕ) : MergeV :=
+def mergeMf (cert : FnId → V → ℕ) (X : Lvl) (A : Adr) (P : Pos) (j d : ℕ) (tabs : E) (a : ℕ)
+    (fps : List ℕ) : MergeV :=
   mergeM X A P j (j - 1) d tabs (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps)
 
 /-- The predicate of an entered callee's tree, call by call. -/
@@ -79,8 +80,8 @@ guest's checks, parting `d` levels below the cap's leaves. On a layout that hold
 reads, the call returns `0` and its windows' and its part's runs, demands the record's cells that
 hold their addresses, pops its owner and its siblings and is exact, within its frame and its
 callees' frames. -/
-theorem ppMerge_placed (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigestPlacedHyp cert) (hw1 : 1 ≤ X.w) (hw4 :
-    X.w ≤ 4)
+theorem ppMerge_placed (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigestPlacedHyp cert)
+    (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop}
     (hwalk : WalkOk treeHash capf flag (qw * X.w) (qw * X.w + X.cd) X.ws) {j : ℕ}
     (hj : j < X.ws.length) (hj16 : j ≤ 2 ^ 16) {d : ℕ} (htie : (X.path j).tie = .level d)

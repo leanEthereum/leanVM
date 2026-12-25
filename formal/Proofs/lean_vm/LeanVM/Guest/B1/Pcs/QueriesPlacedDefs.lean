@@ -119,7 +119,8 @@ def iterLoads (X : Lvl) (A : Adr) (P : Pos) (j : ℕ) : Loads :=
 the query's fold cell, which it writes, `pcs_leaf` returns the address `fp + off` of the run of its
 frame that holds the leaf's node, `leafRun row`, by a tree that pops the row's cells and is exact,
 within its frame. -/
-def LeafPlacedHyp (cert : FnId → V → ℕ) (X : Lvl) (ews : List E) (leafRun : List K → List E) (off : ℕ) : Prop :=
+def LeafPlacedHyp (cert : FnId → V → ℕ) (X : Lvl) (ews : List E) (leafRun : List K → List E)
+    (off : ℕ) : Prop :=
   ∀ (j : ℕ) (eqwE queryE : ℕ) (Lin : Main.Layout), j < X.ws.length → (eqwE, ews) ∈ Lin →
     (queryE + qFold, [X.folds.getD j 0]) ∈ Lin →
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 (leafFn X.i) (fun _ ↦ Lin)

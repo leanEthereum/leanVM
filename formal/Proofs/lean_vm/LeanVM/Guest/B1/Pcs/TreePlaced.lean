@@ -707,7 +707,8 @@ theorem pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
     (fun _ ↦ .cons hlenT.le .nil)
     (fun fp ↦ treeKids n i openings alphas queries tabs Lq
       (fp + LeanVM.Guest.Deployed.fs (treeFn i) + (2 ^ levelFolds i - 2)))
-    (treeNames n i) [LeanVM.Guest.Deployed.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
+    (treeNames n i)
+      [LeanVM.Guest.Deployed.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
       8 * 2 ^ levelCapDepth n i + y, z] (treePs n i openings)
     (fun _ σ ↦ ∀ s ∈ ptPre (levelBase i) (levelFolds i), DispOk σ s)
     (fun _ ↦ .cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) .nil))

@@ -253,7 +253,8 @@ theorem ppReachLoads_in {c j : ℕ} (hw1 : 1 ≤ X.w) (hc : c < 2)
 guest's checks, hashed whole. On a layout that holds what the path reads, the call returns `0` and
 its windows' runs, demands the record's cells that hold their addresses, pops the path's siblings
 and is exact, within its frame and its windows' calls' frames. -/
-theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
+theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
+    (hcd : X.cd ≤ 8)
     {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop}
     (hwalk : WalkOk treeHash capf flag (qw * X.w) (qw * X.w + X.cd) X.ws) {j : ℕ}
     (hj : j < X.ws.length) {c : ℕ} (hc : c < 2) (htie : (X.path j).tie = Tie.ofCode c)
@@ -320,7 +321,8 @@ theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (
       ppReachVal rd c X.w (X.path j).leafIndex (capIdx X.w (X.path j).leafIndex) (ptr (P.leafE j))
         (ptr (A.recE j)) (ptr (A.linksE + pcsRec * j)) (ptr A.linksE) (gen ^ j)
         (ptr A.sqE * gen ^ winTabAt) (ptr A.capE) (ptr A.flagsE) (ptr (A.winsE j)) pwins px
-        (winRunP cert (X.path j).leafIndex fps) ((X.path j).nodes.getD (qw * X.w) default) := ⟨_, rfl⟩
+        (winRunP cert (X.path j).leafIndex fps) ((X.path j).nodes.getD (qw * X.w) default) :=
+          ⟨_, rfl⟩
   have hat : ∀ rd fps, PpReachAt rd (val rd fps) c X.w (X.path j).leafIndex
       (capIdx X.w (X.path j).leafIndex) (ptr (P.leafE j)) (ptr (A.recE j))
       (ptr (A.linksE + pcsRec * j)) (gen ^ j) (ptr A.capE) (ptr A.flagsE) (ptr (A.winsE j)) pwins
@@ -343,7 +345,8 @@ theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (
         ds)
     (fun _ ↦ le_of_eq (kidsOBound_map _ _ _ fun _ _ ↦ rfl))
     (fun _ _ _ _ ↦ []) (fun _ _ _ _ ↦ List.Forall₂.nil) (fun _ _ _ _ ↦ [0])
-    (fun _ fps _ _ ↦ [(A.recE j, (List.range X.w).map fun v ↦ winRunP cert (X.path j).leafIndex fps v)])
+    (fun _ fps _ _ ↦ [(A.recE j, (List.range X.w).map fun v ↦
+      winRunP cert (X.path j).leafIndex fps v)])
     (PathOut X A j)
     (fun _ fps rd σ ↦ σ = val rd fps ∧
       ∀ v < X.w, ReadsAt rd (winRunP cert (X.path j).leafIndex fps v) (winRunW (X.path j) v)) ?_
@@ -415,7 +418,8 @@ theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (
     obtain ⟨a, b, c'⟩ :=
         winKid_out (outsOk_atR (winKid cert (X.path j) (P.leafE j)) h4 h5 h6 hok' hv rfl)
     exact ⟨Prod.ext a b, c'⟩
-  have hto : takenOuts (atAllO [] [] [] ((List.range X.w).map (winKid cert (X.path j) (P.leafE j))) fps
+  have hto : takenOuts (atAllO [] [] [] ((List.range X.w).map (winKid cert (X.path j)
+      (P.leafE j))) fps
       outs dems) outs = (List.range X.w).map fun v ↦
         (winRunE cert (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v) := by
     rw [takenOuts_at _ h4 h5 h6, ← flatMap_single]
@@ -423,7 +427,8 @@ theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (
       rw [(hout v (List.mem_range.mp hv)).1]
       rfl
   have hRes : PathOut X A j fp [0]
-      (takenOuts (atAllO [] [] [] ((List.range X.w).map (winKid cert (X.path j) (P.leafE j))) fps outs
+      (takenOuts (atAllO [] [] [] ((List.range X.w).map (winKid cert (X.path j)
+          (P.leafE j))) fps outs
         dems) outs)
       [(A.recE j, (List.range X.w).map fun v ↦ winRunP cert (X.path j).leafIndex fps v)] := by
     refine ⟨rfl, fun v ↦ winRunE cert (X.path j).leafIndex v (fps.getD v 0), ?_, ?_⟩

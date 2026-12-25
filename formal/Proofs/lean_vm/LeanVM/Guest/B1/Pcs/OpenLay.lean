@@ -553,7 +553,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
         (hmem _ (by unfold linGlued; lmem)) (hmem _ (by unfold linGlued; lmem)) hacc
     exact openKid_of 5 (by omega) (fun _ ↦ h) h5
   · -- the claim's point's first eq chain
-    have h := eqChain_kid (b := A.eqcE) (s := 1) (pE := A.pointE) (qE := A.pt1E) (i := 0)
+    have h := eqChain_kid (cert := cert) (b := A.eqcE) (s := 1) (pE := A.pointE) (qE := A.pt1E) (i := 0)
       (j := pcsFold0) (m := n - pcsFold0) (p := D.point) (q := D.pt1) (Lin := D.linEq0 A n)
       (by omega) (by rw [hF.point_len]; omega) (by rw [hp1]; omega) rfl
       (List.take_of_length_le (by rw [List.length_drop, hp1]))
@@ -561,7 +561,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
     exact openKid_of 6 (by omega) (fun _ ↦ h) h6
   · -- its second
-    have h := eqChain_kid (b := A.eqcE + (pcsMaxVars + 1)) (s := D.r0) (pE := A.pointE)
+    have h := eqChain_kid (cert := cert) (b := A.eqcE + (pcsMaxVars + 1)) (s := D.r0) (pE := A.pointE)
       (qE := A.pt1E) (i := n - pcsFold0) (j := 0) (m := pcsFold0) (p := D.point) (q := D.pt1)
       (Lin := D.linEq1 A n) (by omega) (by rw [hF.point_len]; omega) (by rw [hp1]; omega)
       (List.take_of_length_le (by rw [List.length_drop, hF.point_len]; omega)) rfl
@@ -569,7 +569,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
     exact openKid_of 7 (by omega) (fun _ ↦ h) h7
   · -- the out-of-domain point's first eq chain
-    have h := eqChain_kid (b := A.eqcE + 2 * (pcsMaxVars + 1)) (s := D.eps) (pE := A.oodpE)
+    have h := eqChain_kid (cert := cert) (b := A.eqcE + 2 * (pcsMaxVars + 1)) (s := D.eps) (pE := A.oodpE)
       (qE := A.pt1E) (i := 0) (j := pcsFold0) (m := n - pcsFold0) (p := D.oodp) (q := D.pt1)
       (Lin := D.linEq2 A n) (by omega) (by rw [hF.oodp_len]; omega) (by rw [hp1]; omega) rfl
       (List.take_of_length_le (by rw [List.length_drop, hp1]))
@@ -577,7 +577,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
     exact openKid_of 8 (by omega) (fun _ ↦ h) h8
   · -- its second
-    have h := eqChain_kid (b := A.eqcE + 3 * (pcsMaxVars + 1)) (s := D.r2) (pE := A.oodpE)
+    have h := eqChain_kid (cert := cert) (b := A.eqcE + 3 * (pcsMaxVars + 1)) (s := D.r2) (pE := A.oodpE)
       (qE := A.pt1E) (i := n - pcsFold0) (j := 0) (m := pcsFold0) (p := D.oodp) (q := D.pt1)
       (Lin := D.linEq3 A n) (by omega) (by rw [hF.oodp_len]; omega) (by rw [hp1]; omega)
       (List.take_of_length_le (by rw [List.length_drop, hF.oodp_len]; omega)) rfl

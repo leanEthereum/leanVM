@@ -74,7 +74,8 @@ theorem leaf1_shape : LeafShape pcsLeaf1A ((List.range 48).map fun j ↦ .n (2 +
 that holds its arguments, the address `p` at `P` and at the returned value, the run's words `run`
 from `O` and the words `pops` in the hinted cells, whose atoms hold where the table's words, the
 fold and the run are in memory, and whose atoms are exact. -/
-theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : Fn}
+    (hf : coreProgram.find? f = some fn)
     (hpar : fn.params = pcsLeafParams) {A : List Stmt} {hint : List V} {P O N : ℕ}
     (hb : fn.body = A ⧺ [.ret [.n (P + 1)]]) (hA : AllAtoms A) (S : LeafShape A hint P O N)
     {ws run pops : List E} {fold : E} (hws : ws.length = N) (hrun : run.length = 13)
@@ -184,7 +185,8 @@ theorem pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {row : 
   have hrun : (leafRunW i row).length = 13 := by simp [leafRunW]
   rcases i with _ | i
   · obtain ⟨fn, hf, hp, hb⟩ := pcs_leaf_fn (i := 0) (by decide)
-    exact leaf_placedF_of hR (f := leafFn 0) hf hp (A := pcsLeaf0A) (by rw [hb]; rfl) pcsLeaf0A_atoms
+    exact leaf_placedF_of hR (f := leafFn 0) hf hp (A := pcsLeaf0A)
+        (by rw [hb]; rfl) pcsLeaf0A_atoms
       leaf0_shape (hws.trans (by decide)) hrun eqwE queryE Lin heqw hq
       (fun e q p ↦ leafVal 0 e q p row ws) (fun _ _ _ ↦ leafVal_eqw) (fun _ _ _ ↦ leafVal_query)
       (fun _ _ _ ↦ leafVal_addr) (fun _ _ _ ↦ leafVal_ret) (fun _ _ _ _ hc ↦ leafVal_run hc)

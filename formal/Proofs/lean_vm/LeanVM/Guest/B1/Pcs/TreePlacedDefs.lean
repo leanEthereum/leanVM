@@ -42,7 +42,8 @@ reads and writes of the level's memory, and the cap's leaves at `capE`, their fl
 the eq table's last row at `eqwE`, the call on those three runs, the query records `queries`, the
 tables `tabs` and the level's count of queries is complete, placed, by a tree of the leaf of its
 arm at that count that pops the queries' pushes and is exact at every node. -/
-def QueriesPlacedW (cert : FnId → V → ℕ) (n i : ℕ) (openings : List Opening) (alphas : List E) (queries tabs : E)
+def QueriesPlacedW (cert : FnId → V → ℕ) (n i : ℕ) (openings : List Opening) (alphas : List E)
+    (queries tabs : E)
     (Lq : Main.Layout) : Prop :=
   ∀ (capE flagsE eqwE : ℕ) (Lin : Main.Layout), (∀ e ∈ Lq, e ∈ Lin) →
     (capE, capLeafCells (levelDepth n i) (levelCapDepth n i)
@@ -62,7 +63,8 @@ what `pcs_queries` reads and writes of the level's memory, and the challenges at
 the query records `queries`, the challenges, the tables `tabs` and the level's counts
 (`treeShapeArgs`) is complete, placed, returning the root's cells, by a tree of the level's tree's
 shape that pops the level's pushes and is exact at every node. -/
-def TreePlacedW (cert : FnId → V → ℕ) (n i : ℕ) (openings : List Opening) (alphas : List E) (root : Digest320)
+def TreePlacedW (cert : FnId → V → ℕ) (n i : ℕ) (openings : List Opening) (alphas : List E)
+    (root : Digest320)
     (queries tabs : E) (Lq : Main.Layout) : Prop :=
   ∀ (ptE : ℕ) (Lin : Main.Layout), (∀ e ∈ Lq, e ∈ Lin) → (ptE, alphas) ∈ Lin →
     PlacedAt cert (treeFn i) Lin ([queries, ptr ptE, tabs] ++ treeShapeArgs n i)

@@ -83,7 +83,8 @@ theorem pcs_cap_placed_all {cd height : ℕ} {root : Digest320} {ops : List Open
   obtain ⟨n, Lown, rets, Lout, ho, hwi, hd, hn, hr⟩ :=
     completeAt_of_rel_pureBat (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
       pcs_cap_pure List.mem_cons_self hrel 16
-      (fun rd t hn hv hb ↦ Shp.leaf_total_le LeanVM.Guest.Deployed.fs_tailKey_le w_checked w_handOk hev
+      (fun rd t hn hv hb ↦ Shp.leaf_total_le LeanVM.Guest.Deployed.fs_tailKey_le w_checked w_handOk
+          hev
         hn hv hb hargs) fp
   refine ⟨n, Lown, rets, Lout, hn, ho, hwi, hd, fun rd hl hm ↦ ?_⟩
   obtain ⟨t, ht⟩ := hr rd hl hm

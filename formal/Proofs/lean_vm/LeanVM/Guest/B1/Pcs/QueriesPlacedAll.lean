@@ -117,7 +117,8 @@ theorem mergeWords_le {q n nr a b : ℕ} (hnr : nr = if b = 0 then n else n + 1)
     have e : Nat.beq b 0 = false := Bool.eq_false_iff.mpr fun h ↦ hb (Nat.eq_of_beq_eq_true h)
     have e2 : mergeB q n (n + 1) a n = LeanVM.Guest.Deployed.fs (shakePartNames.getD a 0) := by
       rw [mergeB, ite_eq_right (lt_irrefl _), ite_eq_left (Nat.lt_succ_self _)]
-    have e3 : mergeB q n (n + 1) a (n + 1) = LeanVM.Guest.Deployed.fs fn_idx% «pcs_same_digest» := by
+    have e3 : mergeB q n (n + 1) a (n + 1) = LeanVM.Guest.Deployed.fs fn_idx% «pcs_same_digest» :=
+        by
       rw [mergeB, ite_eq_right (show ¬ n + 1 < n by omega), ite_eq_right (lt_irrefl _)]
     have hpart := le_maxOver LeanVM.Guest.Deployed.fs (shakePart_mem (ha hb))
     rw [e, List.range_succ, List.range_succ, List.map_append, List.map_append, List.sum_append,
@@ -147,7 +148,8 @@ most `2^16` paths, where a path at the position of the path before has its fold.
 holds what path `j` reads, the call at the path's tie returns `0` and its shake calls' runs,
 demands the record's run pointers, pops the path's entries and is exact, within its tie's
 words. -/
-theorem pcsPath_placed (hR : B1.VerifySub.DeployedRuns cert) {X : Lvl} (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
+theorem pcsPath_placed (hR : B1.VerifySub.DeployedRuns cert) {X : Lvl} (hw1 : 1 ≤ X.w)
+    (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
     {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop}
     (hwalk : WalkOk treeHash capf flag (qw * X.w) (qw * X.w + X.cd) X.ws)
     (hlen : X.ws.length ≤ 2 ^ 16)
@@ -235,8 +237,8 @@ theorem lvlOf_fold_same {root : Digest320}
 (`QueriesPlacedW`): at level `i` of `2^n` words, on a phase of the level's count of openings whose
 rows have the level's width and whose openings, sorted by position, are in the order of the walk,
 on the eq table of the level's challenges, with the level's words `queriesLq`. -/
-theorem queriesPlacedAll (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
-    levelCount n)
+theorem queriesPlacedAll (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) (hi : i < levelCount n)
     {openings : List Opening} {alphas : List E} {root : Digest320}
     (hlen : openings.length = levelQueries n i) (hal : alphas.length = levelFold i)
     (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBase i) (levelFolds i))

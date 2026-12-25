@@ -440,8 +440,8 @@ theorem levelFolds_eq_fold (i : ℕ) : levelFolds i = levelFold i := by
 and whose openings, sorted by position, are in the order of the walk, on the eq table of the
 level's challenges, with the level's words `queriesLq`. It takes `pcs_path`'s placed lemma at the
 honest walk, within the most words of a path. -/
-theorem queriesPlacedW (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
-    levelCount n)
+theorem queriesPlacedW (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) (hi : i < levelCount n)
     {openings : List Opening} {alphas : List E} {root : Digest320}
     (hlen : openings.length = levelQueries n i) (hal : alphas.length = levelFold i)
     (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBase i) (levelFolds i))

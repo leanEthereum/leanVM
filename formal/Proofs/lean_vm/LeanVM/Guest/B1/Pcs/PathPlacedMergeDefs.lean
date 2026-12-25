@@ -332,7 +332,8 @@ def sameKid (node : Digest320) : KidO :=
 
 /-- **The merge's calls**: the `n` whole windows', the part's up to call `nr`, then
 `pcs_same_digest`'s. -/
-def mergeKid (cert : FnId → V → ℕ) (p : Walked) (leafE n nr a : ℕ) (node : Digest320) (v : ℕ) : KidO :=
+def mergeKid (cert : FnId → V → ℕ) (p : Walked) (leafE n nr a : ℕ) (node : Digest320)
+    (v : ℕ) : KidO :=
   if v < n then winKid cert p leafE v else if v < nr then partKid cert p leafE n a else sameKid node
 
 /-- The words of the merge's calls' frames. -/
@@ -350,9 +351,9 @@ theorem mergeKid_taken (p : Walked) (leafE n nr a : ℕ) (node : Digest320) (v :
   split_ifs <;> rfl
 
 /-- **The merge's calls are complete**, each within its frame, by a tree of `MergeT`. -/
-theorem mergeKid_dem (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigestPlacedHyp cert) (p : Walked) (leafE : ℕ)
-    {n nr a : ℕ}
-    (node : Digest320)
+theorem mergeKid_dem (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigestPlacedHyp cert)
+    (p : Walked) (leafE : ℕ)
+    {n nr a : ℕ} (node : Digest320)
     (hwin : ∀ v < n, ((p.siblings.drop (qw * v)).take qw).length = qw)
     (hpart : n < nr → a < 62 ∧ (p.siblings.drop (qw * n)).length = partLevels a) (v : ℕ)
     (ps : List ℕ) (os : List (List E × Main.Layout)) (ds : List Main.Layout) :

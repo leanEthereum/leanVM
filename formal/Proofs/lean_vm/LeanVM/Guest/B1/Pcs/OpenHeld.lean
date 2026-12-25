@@ -154,7 +154,7 @@ theorem lo_get (n : ℕ) {Hs : List LevelHonest} {fps : List ℕ} {winss : List 
       (levelsOutL cert n 0 Hs fps winss)[3 * j + 2]? =
         some (levelFsAt cert j (fps.getD j 0),
           cellsList (Hs[j].S6 (levelVars n j) (levelSqueezes n j))) := by
-  have h := levelsOutL_drop n j 0 Hs fps winss hj hf hw
+  have h := levelsOutL_drop (cert := cert) n j 0 Hs fps winss hj hf hw
   rw [Nat.zero_add] at h
   have e : ∀ r, (levelsOutL cert n 0 Hs fps winss)[3 * j + r]? =
       ((levelsOutL cert n 0 Hs fps winss).drop (3 * j))[r]? := fun r ↦ List.getElem?_drop.symm
@@ -183,7 +183,7 @@ theorem ld_get (n chainE curE : ℕ) {Hs : List LevelHonest} {fps : List ℕ}
           ptr (curE + openCur n j + levelWordsLen n j),
           Hs[j].claim1 + Hs[j].lam (levelVars n j) (levelSqueezes n j) * Hs[j].y0,
           Hs[j].x0, Hs[j].x1]) := by
-  have h := levelsDem_drop n chainE j 0 curE Hs fps hj hf
+  have h := levelsDem_drop (cert := cert) n chainE j 0 curE Hs fps hj hf
   rw [Nat.zero_add] at h
   have e : ∀ r, (levelsDem cert n chainE 0 curE Hs fps)[2 * j + r]? =
       ((levelsDem cert n chainE 0 curE Hs fps).drop (2 * j))[r]? := fun r ↦ List.getElem?_drop.symm
@@ -257,7 +257,7 @@ theorem held_levelsDem (n chainE : ℕ) {L : Layout} {W : List E} (hW : (chainE,
       have e : pcsLv * i + lvQueries +
           ((levelDem cert H n i (chainE + pcsLv * i) curE p).flatMap (·.2)).length =
           pcsLv * (i + 1) + lvQueries := by
-        rw [show ((levelDem H n i (chainE + pcsLv * i) curE p).flatMap (·.2)).length = 10 from rfl,
+        rw [show ((levelDem cert H n i (chainE + pcsLv * i) curE p).flatMap (·.2)).length = 10 from rfl,
           h10]
         omega
       rwa [e] at this

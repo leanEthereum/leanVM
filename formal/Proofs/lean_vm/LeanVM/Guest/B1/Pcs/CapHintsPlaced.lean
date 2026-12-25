@@ -300,7 +300,8 @@ theorem pcs_cap_hints_placed {p : FnId × ℕ} (hp : p ∈ capHintsNames) {heigh
     fun _ _ h ↦ h
   have h := completeAt_flatOutDTBR (fs := LeanVM.Guest.Deployed.fs) (cert := cert) hf
     hloop 16 Lin []
-    (fun fp ↦ [ptr (fp + LeanVM.Guest.Deployed.fs f), ptr (fp + LeanVM.Guest.Deployed.fs f + 3 * 2 ^ d),
+    (fun fp ↦ [ptr (fp + LeanVM.Guest.Deployed.fs f),
+      ptr (fp + LeanVM.Guest.Deployed.fs f + 3 * 2 ^ d),
       ptr (fp + LeanVM.Guest.Deployed.fs f + 3 * 2 ^ (d + 1) + 2 ^ d)])
     (CapOut height d ops) (pre := chPre d) (vs := chRets) hbody rfl rfl sizes (fun _ ↦ own)
     (fun _ ↦ .cons (length_capBuf height d ops).le (.cons (length_flagsBuf height d ops).le .nil))
