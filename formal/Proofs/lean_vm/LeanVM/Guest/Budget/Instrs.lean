@@ -54,9 +54,9 @@ loops' at `kidStLin c5 s5` and `kidPfLin v5`. -/
 def mainInstrs (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (jt : ℕ) : Linear where
   base := ω fn_idx% «main» + H.kExp + H.kSd + jt + 3 * H.clA
   declared := H.clS
-  coverage := max H.kL1 (max H.kL2 H.kLp)
-  rawXmss := H.kL3
-  rawSphincs := H.kL4
+  coverage := max H.kDupX (max H.kDupS H.kDupP) + H.kPcsPin
+  rawXmss := H.kRawX
+  rawSphincs := H.kRawS
   rawPcs := ω fn_idx% main_loop5 + H.pcsA
   rawPcsOpenings := H.pcsS
   rawDa := H.dvA
@@ -86,28 +86,35 @@ theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → 
   have e1 : (hm fs 0 iv s w).nxd = (xPlan s w).duplicates.length := rfl
   have e2 : (hm fs 0 iv s w).nsd = (sPlan s w).duplicates.length := rfl
   have e2p : (hm fs 0 iv s w).npd = (pPlan s w).duplicates.length := rfl
+  have e2c : (hm fs 0 iv s w).npc = s.claims.pcs.length := rfl
   have e3 : (hm fs 0 iv s w).nrx = (work s w).rawXmss := rfl
   have e4 : (hm fs 0 iv s w).nrs = (work s w).rawSphincs := rfl
   have e5 : (hm fs 0 iv s w).nc = (work s w).children := rfl
   have e6 : (hm fs 0 iv s w).nd = (work s w).rawDa := rfl
   -- the duplicates: each takes a coverage slot of its own
-  have cD : (hm fs 0 iv s w).nxd * H.kL1 + (hm fs 0 iv s w).nsd * H.kL2 + (hm fs 0 iv s w).npd * H.kLp ≤
-      max H.kL1 (max H.kL2 H.kLp) * (work s w).coverage := by
-    have h1 : H.kL1 ≤ max H.kL1 (max H.kL2 H.kLp) := le_max_left _ _
-    have h2 : H.kL2 ≤ max H.kL1 (max H.kL2 H.kLp) := le_trans (le_max_left _ _) (le_max_right _ _)
-    have h3 : H.kLp ≤ max H.kL1 (max H.kL2 H.kLp) := le_trans (le_max_right _ _) (le_max_right _ _)
+  have cD : (hm fs 0 iv s w).nxd * H.kDupX + (hm fs 0 iv s w).nsd * H.kDupS + (hm fs 0 iv s w).npd * H.kDupP ≤
+      max H.kDupX (max H.kDupS H.kDupP) * (work s w).coverage := by
+    have h1 : H.kDupX ≤ max H.kDupX (max H.kDupS H.kDupP) := le_max_left _ _
+    have h2 : H.kDupS ≤ max H.kDupX (max H.kDupS H.kDupP) := le_trans (le_max_left _ _) (le_max_right _ _)
+    have h3 : H.kDupP ≤ max H.kDupX (max H.kDupS H.kDupP) := le_trans (le_max_right _ _) (le_max_right _ _)
     refine le_trans (Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left _ h1) (Nat.mul_le_mul_left _ h2))
       (Nat.mul_le_mul_left _ h3)) ?_
     rw [← Nat.add_mul, ← Nat.add_mul, Nat.mul_comm (_ + _)]
     exact Nat.mul_le_mul_left _ (by rw [e1, e2, e2p]; omega)
+  -- the pin: once a slot of the leanPCS table, a coverage slot each
+  have cP : ((hm fs 0 iv s w).npc + (hm fs 0 iv s w).npd) * H.kPcsPin ≤ H.kPcsPin * (work s w).coverage := by
+    rw [Nat.mul_comm]
+    exact Nat.mul_le_mul_left _ (by rw [e2p, e2c]; omega)
   have cX : H.clS * s.claims.xmss.length + H.clS * s.claims.sphincs.length + H.clS * s.claims.pcs.length ≤
       H.clS * (work s w).declared := by
     rw [← Nat.mul_add, ← Nat.mul_add]; exact Nat.mul_le_mul_left _ hdecl
   unfold mainCount
   simp only [Linear.eval, mainInstrs]
   rw [e3, e4]
-  have r3 : (work s w).rawXmss * H.kL3 = H.kL3 * (work s w).rawXmss := Nat.mul_comm _ _
-  have r4 : (work s w).rawSphincs * H.kL4 = H.kL4 * (work s w).rawSphincs := Nat.mul_comm _ _
+  have r3 : (work s w).rawXmss * H.kRawX = H.kRawX * (work s w).rawXmss := Nat.mul_comm _ _
+  have r4 : (work s w).rawSphincs * H.kRawS = H.kRawS * (work s w).rawSphincs := Nat.mul_comm _ _
+  have eC : (max H.kDupX (max H.kDupS H.kDupP) + H.kPcsPin) * (work s w).coverage =
+      max H.kDupX (max H.kDupS H.kDupP) * (work s w).coverage + H.kPcsPin * (work s w).coverage := Nat.add_mul _ _ _
   -- the raw leanPCS statements
   have hRaw : (if (hm fs 0 iv s w).nrp = 0 then 0 else
       (ω fn_idx% main_loop5 + H.pcsA) * (work s w).rawPcs + H.pcsS * (work s w).rawPcsOpenings) ≤

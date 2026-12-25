@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Pcs.LevelAt
 public import LeanVM.Guest.B1.Place.ArmLay
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Place.ArmKidsMem
-import LeanVM.Guest.B1.Whir.QRecs
 import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Set
 
@@ -38,7 +37,7 @@ open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Protocol.Compile (dsObserve dsPowNonce challengeOf)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr cellsList_length)
-open LeanVM.Guest.B1.Whir (osParams zeroOf queryGrind FnIs dqwName sqCount le_sqCount_mul)
+open LeanVM.Guest.B1.Whir (osParams zeroOf queryGrind FnIs dqwName)
 open LeanPcs
 
 @[expose] public noncomputable section
@@ -132,27 +131,14 @@ theorem levelBuf_nums {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < le
     levelSqueezes n i * (192 / levelDepth n i) ≤ qWins ∧
     (levelQueriesW (levelPosW H n i) (levelWinPtrs cert n i loop p) H.marks (H.folds i)).length =
       qFold + levelQueries n i := by
-  have hrow := levelTables h16 h32 hi
-  have hPlt := hrow.pair_lt
-  have hPD := hrow.pairDepth_eq
-  have hper : 1 ≤ 192 / levelDepth n i := hPD ▸ pairDepth_pos hPlt
-  have hSqe : levelSqueezes n i = sqCount (192 / levelDepth n i) (levelQueries n i) := rfl
-  have hfit := levelPos_fit h16 h32 hi
-  obtain ⟨c1, c2, -⟩ := levelBuf_consts
   have lP : (levelPosW H n i).length = levelSqueezes n i * (192 / levelDepth n i) := by
     simp [levelPosW]
-  have lW : (levelWinPtrs cert n i loop p).length = levelSqueezes n i * (192 / levelDepth n i) := by
-    simp [levelWinPtrs]
   have lM : H.marks.length = levelQueries n i := by
     simp [LevelHonest.marks, hok.queries]
   have lF : (H.folds i).length = levelQueries n i := by
     simp [LevelHonest.folds, hok.queries]
-  have hQ : levelQueries n i ≤ levelSqueezes n i * (192 / levelDepth n i) := by
-    rw [hSqe]
-    exact le_sqCount_mul hper _
-  refine ⟨lP, lW, lM, lF, hQ, hfit, ?_⟩
-  simp only [levelQueriesW, List.length_append, List.length_replicate, lP, lW, lM, lF]
-  omega
+  obtain ⟨hQ, -, -, -, lQW⟩ := levelBuf_fits (cert := cert) h16 h32 hi lP lM lF loop p
+  exact ⟨lP, by simp [levelWinPtrs], lM, lF, hQ, levelPos_fit h16 h32 hi, lQW⟩
 
 /-- **The runs inside the buffer**: a memory that holds the query records' buffer at `bufE` holds
 the positions, the pointers to the windows, and, for the tree, the queries' windows' pointers, the

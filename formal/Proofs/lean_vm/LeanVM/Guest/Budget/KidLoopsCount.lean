@@ -24,7 +24,7 @@ import LeanVM.Guest.B1.Main.KidStatements
 /-!
 # The children's loops' instructions
 
-`ccW op i n mono`: a child's claim list's digest's instructions at the entry size of index `i` (`Budget/CcCount`). `kidStB op X S P MX MS MP c`: iteration `c` of `main_loop7`: its frame's weight, the three claim lists' digests (`X c`, `S c` claims, `P c` leanPCS statements) and `statement_digest`. `kidSt_weight_le`: the iterations from `c` (`KidStFrom`) weigh at most the sum of their `kidStB`. `kidStB_le`: `kidStB` is at most a constant `kidStC op` and `ccS op` per entry (`ccW_le`). `kidPf_weight_le`: the iterations of `main_loop8` from `c` (`KidPfFrom`) weigh at most its frame's weight and `verify_sub`'s bound `V c` each.
+`ccW op n mono`: a child's claim list's digest's instructions (`Budget/CcCount`). `kidStB op X S P MX MS MP c`: iteration `c` of `main_loop7`: its frame's weight, the three claim lists' digests (`X c`, `S c` claims, `P c` leanPCS statements) and `statement_digest`. `kidSt_weight_le`: the iterations from `c` (`KidStFrom`) weigh at most the sum of their `kidStB`. `kidStB_le`: `kidStB` is at most a constant `kidStC op` and `ccS op` per entry (`ccW_le`). `kidPf_weight_le`: the iterations of `main_loop8` from `c` (`KidPfFrom`) weigh at most its frame's weight and `verify_sub`'s bound `V c` each.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -37,13 +37,12 @@ open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Main (ccHonest KidStFrom kidStCallList kidStCallsB kidStTs kidStTsB kidStEvs kidStPre kidStTail kidStBody
   kidStBody_split kidStPre_straight kidSt_body kidSt_idx kidSt_calls KidPfFrom kidPfCallList kidPfTs kidPfEvs kidPf_walk kidPf_idx kidPf_calls)
-open LeanVM.Guest.B1.Digest (listFns5 listFns3)
 
 @[expose] public section
 
 /-- **Iteration `c` of `main_loop7`**: its frame, the claim lists' digests on `X c` and `S c` claims and `P c` leanPCS statements, the statement's digest. -/
 def kidStB (op : Opcode) (X S P : ℕ → ℕ) (MX MS MP : ℕ → Bool) (c : ℕ) : ℕ :=
-  (omT op).getD 2 0 + ccW op 0 (X c) (MX c) + ccW op 0 (S c) (MS c) + ccW op 1 (P c) (MP c) + kcSd op
+  (omT op).getD 2 0 + ccW op (X c) (MX c) + ccW op (S c) (MS c) + ccW op (P c) (MP c) + kcSd op
 
 theorem kidSt_walk {σ : Val} {fn : Fn} {es : List Ev} {vs : List V}
     (hf : coreProgram.find? (fn_idx% main_loop7) = some fn) (hw : walk σ fn.body = .ret es vs) :
@@ -61,8 +60,8 @@ set_option maxRecDepth 10000 in
 theorem kidSt_weight_le (op : Opcode) {ex es ep X S P : ℕ → ℕ} {MX MS MP : ℕ → Bool}
     (hX : ∀ c, X c / 17 < 2 ^ 64 - 1) (hS : ∀ c, S c / 17 < 2 ^ 64 - 1) (hP : ∀ c, P c / 17 < 2 ^ 64 - 1) :
     ∀ m c (rd : Reader) (t : Tree) (args rets : List E),
-      KidStFrom ex es ep (fun c => ccHonest listFns5 (X c) (MX c)) (fun c => ccHonest listFns5 (S c) (MS c))
-        (fun c => ccHonest listFns3 (P c) (MP c)) m c t →
+      KidStFrom ex es ep (fun c => ccHonest (X c) (MX c)) (fun c => ccHonest (S c) (MS c))
+        (fun c => ccHonest (P c) (MP c)) m c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
         t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ iterSum (kidStB op X S P MX MS MP) c m
   | 0, _, _, _, _, _, h, _, _ => h.elim
@@ -74,10 +73,10 @@ theorem kidSt_weight_le (op : Opcode) {ex es ep X S P : ℕ → ℕ} {MX MS MP :
     subst he
     rw [kidSt_calls σ] at hk
     have hk' := kids_weight_leL (Deployed.ωArm Deployed.xmssArmC op) (kidStCallList σ)
-      (kidStTs (ccHonest listFns5 (X c) (MX c)) (ccHonest listFns5 (S c) (MS c)) (ccHonest listFns3 (P c) (MP c))
-        (KidStFrom ex es ep (fun c => ccHonest listFns5 (X c) (MX c)) (fun c => ccHonest listFns5 (S c) (MS c))
-          (fun c => ccHonest listFns3 (P c) (MP c)) m (c + 1)))
-      [ccW op 0 (X c) (MX c), ccW op 0 (S c) (MS c), ccW op 1 (P c) (MP c), kcSd op,
+      (kidStTs (ccHonest (X c) (MX c)) (ccHonest (S c) (MS c)) (ccHonest (P c) (MP c))
+        (KidStFrom ex es ep (fun c => ccHonest (X c) (MX c)) (fun c => ccHonest (S c) (MS c))
+          (fun c => ccHonest (P c) (MP c)) m (c + 1)))
+      [ccW op (X c) (MX c), ccW op (S c) (MS c), ccW op (P c) (MP c), kcSd op,
         iterSum (kidStB op X S P MX MS MP) (c + 1) m]
       ks hk hb.2 hKT
       (by simp [kidStCallList, kidStCallsB, kidStTs, kidStTsB]) (by simp [kidStCallList, kidStCallsB])
@@ -86,9 +85,9 @@ theorem kidSt_weight_le (op : Opcode) {ex es ep X S P : ℕ → ℕ} {MX MS MP :
         interval_cases i <;>
           simp only [kidStCallList, kidStCallsB, kidStTs, kidStTsB, List.cons_append, List.nil_append,
             List.getElem_cons_zero, List.getElem_cons_succ] at ht hn hv'' hT' ⊢
-        · exact ccl_weight_le op (i := 0) rfl (hX c) hT' hv'' hb''
-        · exact ccl_weight_le op (i := 0) rfl (hS c) hT' hv'' hb''
-        · exact ccl_weight_le op (i := 1) rfl (hP c) hT' hv'' hb''
+        · exact ccl_weight_le op (hX c) hT' hv'' hb''
+        · exact ccl_weight_le op (hS c) hT' hv'' hb''
+        · exact ccl_weight_le op (hP c) hT' hv'' hb''
         · exact kcSd_weightLe op rd t' _ rets' hn hv'' hb''
         · exact kidSt_weight_le op hX hS hP m (c + 1) rd t' _ rets' hT' hv'' hb'')
     have hom := om_eq op (i := 2) (by norm_num)
@@ -96,7 +95,7 @@ theorem kidSt_weight_le (op : Opcode) {ex es ep X S P : ℕ → ℕ} {MX MS MP :
     rw [Tree.weight, iterSum_succ, hom]
     simp only [List.sum_cons, List.sum_nil] at hk'
     have hl5 : kidStB op X S P MX MS MP c =
-        (omT op).getD 2 0 + ccW op 0 (X c) (MX c) + ccW op 0 (S c) (MS c) + ccW op 1 (P c) (MP c) + kcSd op := rfl
+        (omT op).getD 2 0 + ccW op (X c) (MX c) + ccW op (S c) (MS c) + ccW op (P c) (MP c) + kcSd op := rfl
     omega
 
 /-- **An iteration's constant**: all but the entries' slope. -/
@@ -104,9 +103,9 @@ def kidStC (op : Opcode) : ℕ := (omT op).getD 2 0 + 3 * ccA op + kcSd op
 
 theorem kidStB_le (op : Opcode) (X S P : ℕ → ℕ) (MX MS MP : ℕ → Bool) (c : ℕ) :
     kidStB op X S P MX MS MP c ≤ kidStC op + ccS op * (X c + S c + P c) := by
-  have h1 := ccW_le op (i := 0) (by decide) (X c) (MX c)
-  have h2 := ccW_le op (i := 0) (by decide) (S c) (MS c)
-  have h3 := ccW_le op (i := 1) (by decide) (P c) (MP c)
+  have h1 := ccW_le op (X c) (MX c)
+  have h2 := ccW_le op (S c) (MS c)
+  have h3 := ccW_le op (P c) (MP c)
   unfold kidStB kidStC
   have : ccS op * (X c + S c + P c) = X c * ccS op + S c * ccS op + P c * ccS op := by ring
   omega

@@ -348,7 +348,8 @@ theorem finalFolds_completeAt {Y Q : ℕ} (hY1 : 1 ≤ Y) (hY5 : Y ≤ 5) (hQ : 
   · rw [hbody]
     exact walk_flat _ _ _ (finalFoldsPre_cflat _ _) (finalFoldsPre_disp _ _)
   · rw [hbody]
-    exact (holdsList_flat_ret _ (finalFoldsPre_flat _ _) _ _).mpr ⟨hall, congrArg (fun x : E ↦ [x]) hret⟩
+    exact (holdsList_flat_ret _ (finalFoldsPre_flat _ _) _ _).mpr
+      ⟨hall, congrArg (fun x : E ↦ [x]) hret⟩
   · rw [finalFoldsPre_allocs]
     rfl
   · rw [finalFoldsPre_allocs]

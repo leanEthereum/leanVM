@@ -19,6 +19,7 @@ public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrind
 public import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
+import LeanVM.Guest.B1.Whir.QRecs
 import LeanVM.Guest.B1.Whir.TableKeysLp
 import LeanVM.Guest.B1.Whir.IsZero
 import LeanVM.Guest.Lift.OsCallees
@@ -350,6 +351,32 @@ theorem levelWinPtrs_queries {n i : ℕ} (loop : FnId) (p : ℕ)
     have hj' : j < levelQueries n i := by simpa using hj
     rw [Nat.zero_add, levelWinPtrs_get (by omega)]
     simp
+
+/-- **The query records' buffer's regions fit**, at level `i` of `2^n` words: the queries are among
+the squeezes' positions; and where the positions' cells `pos` are every squeeze's and the marks and
+the folds a query's each, the positions, the windows' pointers and the marks fit `qWins` words
+each, and the buffer ends with the folds. -/
+theorem levelBuf_fits {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
+    {pos marks folds : List E} (hP : pos.length = levelSqueezes n i * (192 / levelDepth n i))
+    (hM : marks.length = levelQueries n i) (hF : folds.length = levelQueries n i) (loop : FnId)
+    (p : ℕ) :
+    levelQueries n i ≤ levelSqueezes n i * (192 / levelDepth n i) ∧
+      pos.length ≤ qWins ∧ (levelWinPtrs cert n i loop p).length ≤ qWins ∧
+      marks.length ≤ qWins ∧
+      (levelQueriesW pos (levelWinPtrs cert n i loop p) marks folds).length =
+        qFold + levelQueries n i := by
+  have hrow := levelTables h16 h32 hi
+  have hper : 1 ≤ 192 / levelDepth n i := hrow.pairDepth_eq ▸ pairDepth_pos hrow.pair_lt
+  have hSqe : levelSqueezes n i =
+      Whir.sqCount (192 / levelDepth n i) (levelQueries n i) := rfl
+  have hQ : levelQueries n i ≤ levelSqueezes n i * (192 / levelDepth n i) := by
+    rw [hSqe]
+    exact Whir.le_sqCount_mul hper _
+  have hfit := levelPos_fit h16 h32 hi
+  have lW : (levelWinPtrs cert n i loop p).length =
+      levelSqueezes n i * (192 / levelDepth n i) := by simp [levelWinPtrs]
+  refine ⟨hQ, by omega, by omega, by omega, ?_⟩
+  rw [length_levelQueriesW (by omega) (by omega) (by omega), hF]
 
 /-- **A position's windows are inside the run of its squeeze's decoder**, among the runs the
 positions' arm hands back, at any level: the squeezes `w` from the sponge `S0`. -/

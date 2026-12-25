@@ -383,8 +383,8 @@ theorem kidsBoundL_mKids (htk : ∀ f, fs (tailKey f) ≤ fs f) (m : MainIn) (L 
   have tq := htk fn_idx% «main_loop6»
   have t4 := htk fn_idx% «main_loop7»
   have t5 := htk fn_idx% «main_loop8»
-  -- each loop's term, taken or not, within its bound (`linarith`, not `omega`, whose elimination doubles the
-  -- goal for each term bounded from above)
+  -- each loop's term, taken or not, within its bound; `linarith` closes the sums below, where `omega` runs past
+  -- the heartbeat limit
   have i0 := ite_le_add (c := decide ¬m.nxd = 0) (a := m.nxd * iterK fs SK fn_idx% «main_loop0») t0
   have i1 := ite_le_add (c := decide ¬m.nsd = 0) (a := m.nsd * iterK fs SK fn_idx% «main_loop1») t1
   have ip := ite_le_add (c := decide ¬m.npd = 0) (a := m.npd * iterK fs SK fn_idx% «main_loop2») tp

@@ -174,15 +174,15 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
       cnt t op ≤ t.weight (ω op) + jt op)
     (Kx Ks Kp Kd Kr K5 K6 : Opcode → NodeStatement → NodeWitness → ℕ)
     (hx : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest__L5» →
+      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
       (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).Px t → t.weight (ω op) ≤ Kx op s w)
     (hs : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest__L5» →
+      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
       (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).Ps t → t.weight (ω op) ≤ Ks op s w)
     (hp : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest__L3» →
+      (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
       (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).Pp t → t.weight (ω op) ≤ Kp op s w)
     (hd : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → (hm fs 0 iv s w).nd = 1 →
@@ -289,13 +289,13 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
       (H op).pcsS * (work s w).rawPcsOpenings)
     (fun op s w => kidStLin (c5 op) (s5 op) (work s w)) (fun op s w => kidPfLin (v5 op) (work s w))
     (fun _ s _ _ hl op rd t args rets hn hv hb hT =>
-      clHonest_weight (H op) (i := 0) (W := B1.Digest.listFns5) rfl (n := s.claims.xmss.length) (claims_lt hl).1
+      clHonest_weight (H op) (n := s.claims.xmss.length) (claims_lt hl).1
         rd t args rets hn hv hb hT)
     (fun _ s _ _ hl op rd t args rets hn hv hb hT =>
-      clHonest_weight (H op) (i := 0) (W := B1.Digest.listFns5) rfl (n := s.claims.sphincs.length)
+      clHonest_weight (H op) (n := s.claims.sphincs.length)
         (claims_lt hl).2.1 rd t args rets hn hv hb hT)
     (fun _ s _ _ hl op rd t args rets hn hv hb hT =>
-      clHonest_weight (H op) (i := 1) (W := B1.Digest.listFns3) rfl (n := s.claims.pcs.length)
+      clHonest_weight (H op) (n := s.claims.pcs.length)
         (claims_lt hl).2.2 rd t args rets hn hv hb hT)
     (fun _ _ _ hr _ hnd op rd t args rets hn hv hb hT =>
       dvNH_weight (H op) hr hnd rd t args rets hn hv hb hT)

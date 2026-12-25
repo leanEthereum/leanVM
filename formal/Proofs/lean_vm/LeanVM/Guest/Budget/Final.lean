@@ -55,13 +55,11 @@ theorem claims_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
   have hc := hl.coverageSlotsBelow2Pow23
   omega
 
-/-- **`main`'s claim lists' instructions** on their honest trees, at a compiled entry size: `clA + clS · n` on `n`
-entries. -/
-theorem clHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {i : ℕ} {W : B1.Digest.ListFns}
-    (hW : B1.Digest.listFnsAll[i]? = some W) {n : ℕ} (hn : n < 2 ^ 23) (rd : Reader) (t : Tree)
-    (args rets : List E) (hnm : t.name = W.digest) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (hT : B1.Main.clHonest W n t) : t.weight ω ≤ H.clA + H.clS * n :=
-  H.cl i W hW rd t args rets n hnm hv hb hT (by omega)
+/-- **`main`'s claim lists' instructions** on their honest trees: `clA + clS · n` on `n` entries. -/
+theorem clHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {n : ℕ} (hn : n < 2 ^ 23) (rd : Reader) (t : Tree)
+    (args rets : List E) (hnm : t.name = fn_idx% «claim_list_digest») (hv : t.Valid coreProgram rd args rets)
+    (hb : t.BufsOk coreProgram) (hT : B1.Main.clHonest n t) : t.weight ω ≤ H.clA + H.clS * n :=
+  H.cl rd t args rets n hnm hv hb hT (by omega)
 
 /-- A tree of a statement's shape is `verify_lean_pcs_statement`'s. -/
 theorem statementShp_name {ns : List ℕ} {t : Tree} (h : (statementShp ns).Holds coreProgram t) :

@@ -59,7 +59,8 @@ theorem mem_closingPre {yr : ℕ} {s : Stmt} (h : s ∈ closingPre yr) :
           [.n (closingIn j), .n (closingIn j + 1), .n (closingIn j + 2)]
           [.n (4 * j + 5), .n (4 * j + 6), .n (4 * j + 7), .n (4 * j + 8)] ∨
         s = .atom (.load (.n (4 * j + 8)) (.n 3) j)) ∨
-      s = .call (closingMsgFn yr) [.n 4, .n 3] [.n (4 * yr + 5)] ∨ ∃ d x, s = .atom (.copy d x) := by
+      s = .call (closingMsgFn yr) [.n 4, .n 3] [.n (4 * yr + 5)] ∨
+      ∃ d x, s = .atom (.copy d x) := by
   rw [closingPre, List.mem_append, List.mem_flatten] at h
   rcases h with ⟨l, hl, hs⟩ | h
   · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hl

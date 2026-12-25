@@ -85,8 +85,8 @@ CONTRACTS['main_loop8'] = _proofs()
 # ---- its counts (`scripts/count`)
 
 # its loops `Count/Static.lean` bounds per iteration: order, kind, Lean name (`gen.py static`)
-STATIC = {'main_loop0': (2, 'loop', 'L1'), 'main_loop1': (3, 'loop', 'L2'), 'main_loop2': (4, 'loop', 'Lp'),
-          'main_loop3': (5, 'loop', 'L3'), 'main_loop4': (6, 'loop', 'L4'), 'main_loop6': (7, 'loop', 'Lpin')}
+STATIC = {'main_loop0': (2, 'loop', 'DupX'), 'main_loop1': (3, 'loop', 'DupS'), 'main_loop2': (4, 'loop', 'DupP'),
+          'main_loop3': (5, 'loop', 'RawX'), 'main_loop4': (6, 'loop', 'RawS'), 'main_loop6': (7, 'loop', 'PcsPin')}
 # the children's loops' frame weights in `VsCountData`: module, order (`vscount.om_names`)
 COUNT_OM = {'main_loop7': ('VsCountData', 2), 'main_loop8': ('VsCountData', 5)}
 
@@ -247,7 +247,7 @@ set_option maxRecDepth 100000 in
 theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
     (Budget.deployedBudget Bvf).instrs op = deployedInstrs op := by
   simp only [Budget.deployedBudget, Budget.mainBudget, Budget.mainInstrs]
-  cases op <;> simp only [deployedInstrs, mainCounts, kcExp, kcSd, kcL1, kcL2, kcLp, kcL3, kcL4, kcLpin, kcAggC, kcAggD, kcClA, kcClS, kcDvA, kcDvR, kcDvP, Deployed.jtSets] <;> congr 1
+  cases op <;> simp only [deployedInstrs, mainCounts, kcExp, kcSd, kcDupX, kcDupS, kcDupP, kcRawX, kcRawS, kcPcsPin, kcAggC, kcAggD, kcClA, kcClS, kcDvA, kcDvR, kcDvP, Deployed.jtSets] <;> congr 1
 '''
 
     def out():

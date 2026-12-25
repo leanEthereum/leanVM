@@ -28,7 +28,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Gu
 @[expose] public section
 
 /-- **The weights of `main`'s callees at `op`'s instructions**: the static ones' certificates,
-the claim lists at every entry size and `da_verify` by their trees' shapes (`Budget.clW_le`, `Budget.dvW_le`),
+the claim lists and `da_verify` by their trees' shapes (`Budget.clW_le`, `Budget.dvW_le`),
 a raw leanPCS statement by its shape (`statement_weight_le`). -/
 noncomputable def mainCounts (op : Opcode) :
     Budget.MainCounts (Deployed.ωArm Deployed.xmssArmC op) Deployed.fs where
@@ -36,23 +36,24 @@ noncomputable def mainCounts (op : Opcode) :
   exp := kcExp_weightLe op
   kSd := kcSd op
   sd := kcSd_weightLe op
-  kL1 := kcL1 op
-  l1 := kcL1_loop op
-  kL2 := kcL2 op
-  l2 := kcL2_loop op
-  kLp := kcLp op
-  lp := kcLp_loop op
-  kL3 := kcL3 op
-  l3 := kcL3_loop op
-  kL4 := kcL4 op
-  l4 := kcL4_loop op
+  kDupX := kcDupX op
+  dupX := kcDupX_loop op
+  kDupS := kcDupS op
+  dupS := kcDupS_loop op
+  kDupP := kcDupP op
+  dupP := kcDupP_loop op
+  kRawX := kcRawX op
+  rawX := kcRawX_loop op
+  kRawS := kcRawS op
+  rawS := kcRawS_loop op
+  kPcsPin := kcPcsPin op
+  pcsPin := kcPcsPin_loop op
   aggC := kcAggC op
   aggD := kcAggD op
   agg := kcAgg_le op
   clA := kcClA op
   clS := kcClS op
-  cl := fun _ _ hW _ _ _ _ n _ hv hb hT hn =>
-    (Budget.cl_weight_le op hW hn hT hv hb).trans (Budget.clW_le op (Budget.sizeAt_lt hW) n)
+  cl := fun _ _ _ _ n _ hv hb hT hn => (Budget.cl_weight_le op hn hT hv hb).trans (Budget.clW_le op n)
   dvA := kcDvA op
   dvR := kcDvR op
   dvP := kcDvP op
