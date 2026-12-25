@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transform.ValDpDefs
 public import ProverX64V3Clmul.Ntt.Transform.ValDpPre
+public import ProverX64V3Clmul.Ntt.Transform.ValDpLin
 public import ProverX64V3Clmul.Ntt.Transform.ValHoCtx
 public import ProverX64V3Clmul.Ntt.Transform.ValHead
 public import ProverX64V3Clmul.Ntt.Transform.ValTpOut
@@ -98,36 +99,42 @@ theorem Pre.dp_rows (h : Pre c) :
 
 /-! ## The sink and the heap by the plan -/
 
+omit [Host] in
 /-- With the plan fusing rows, the deep job's sink is `transform`'s. -/
-theorem Call.dpSink_of_fuses (hf : c.plan.fusesRows = true) : c.dpSink = some (c.a.sink, c.j) := if_pos hf
+theorem Call.dpSink_of_fuses (hf : c.plan.fusesRows = true) : c.dpSink = some (c.a.sink, c.j) := ite_eq_left hf
 
+omit [Host] in
 /-- Not fusing rows, the deep job has no sink. -/
-theorem Call.dpSink_of_not (hf : c.plan.fusesRows = false) : c.dpSink = none := if_neg (by simp [hf])
+theorem Call.dpSink_of_not (hf : c.plan.fusesRows = false) : c.dpSink = none := ite_eq_right (by simp [hf])
 
+omit [Host] in
 /-- With the plan fusing rows, the deep job's heap is `transform`'s. -/
-theorem Call.dpH_of_fuses (hf : c.plan.fusesRows = true) : c.dpH = c.H := if_pos hf
+theorem Call.dpH_of_fuses (hf : c.plan.fusesRows = true) : c.dpH = c.H := ite_eq_left hf
 
+omit [Host] in
 /-- Not fusing rows, the deep job's heap is empty. -/
-theorem Call.dpH_of_not (hf : c.plan.fusesRows = false) : c.dpH = fun _ ↦ [] := if_neg (by simp [hf])
+theorem Call.dpH_of_not (hf : c.plan.fusesRows = false) : c.dpH = fun _ ↦ [] := ite_eq_right (by simp [hf])
 
+omit [Host] in
 /-- **The deep job's sink, if any, is `transform`'s**, and then the plan fuses rows. -/
 theorem Call.dpSink_mem {s : Sink × SinkJob} (hs : s ∈ c.dpSink) :
     c.plan.fusesRows = true ∧ s = (c.a.sink, c.j) := by
   unfold Call.dpSink at hs
   by_cases hf : c.plan.fusesRows = true
-  · rw [if_pos hf] at hs
+  · rw [ite_eq_left hf] at hs
     exact ⟨hf, (Option.some_inj.mp (Option.mem_def.mp hs)).symm⟩
-  · rw [if_neg hf] at hs
+  · rw [ite_eq_right hf] at hs
     simp at hs
 
+omit [Host] in
 /-- A region the sink gives the job's list (`Option.toList`): the plan fuses rows, and it is the sink's. -/
 theorem Call.dpSink_toList {β : Type} {f : Sink × SinkJob → β} {r : β} (h : r ∈ (c.dpSink.map f).toList) :
     c.plan.fusesRows = true ∧ r = f (c.a.sink, c.j) := by
   unfold Call.dpSink at h
   by_cases hf : c.plan.fusesRows = true
-  · rw [if_pos hf] at h
+  · rw [ite_eq_left hf] at h
     exact ⟨hf, by simpa using h⟩
-  · rw [if_neg hf] at h
+  · rw [ite_eq_right hf] at h
     simp at h
 
 /-! ## The job's regions -/
@@ -326,12 +333,12 @@ theorem Call.dp_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
          rw [eo]; exact gv (o := 48) (j := 151) (by decide) (by decide) (by rw [w151, w156]),
       by show UsizeAt d (off (c.tpB + BitVec.ofNat 64 40) 16) _
          rw [eo]; exact gv (o := 56) (j := 152) (by decide) (by decide) w152⟩,
-    ?_, gv (o := 208) (j := 153) (by decide) (by decide) (by rw [w153, w156] <;> rfl), ?_,
-    gv (o := 568) (j := 154) (by decide) (by decide) (by rw [w154, w151, w156] <;> rfl),
+    ?_, gv (o := 208) (j := 153) (by decide) (by decide) (by rw [w153, w156]), ?_,
+    gv (o := 568) (j := 154) (by decide) (by decide) (by rw [w154, w151, w156]; rfl),
     gv (o := 544) (j := 21) (by decide) (by decide) hb.b0.logd,
     gv (o := 552) (j := 29) (by decide) (by decide) hb.b0.num,
     gv (o := 560) (j := 26) (by decide) (by decide) (hb.g26 (by decide)),
-    gv (o := 192) (j := 155) (by decide) (by decide) (by rw [w155, w156] <;> rfl),
+    gv (o := 192) (j := 155) (by decide) (by decide) (by rw [w155, w156]; rfl),
     u157, gv (o := 200) (j := 156) (by decide) (by decide) w156, ?_⟩
   · -- the ten captures
     intro x hx
@@ -361,7 +368,7 @@ theorem Call.dp_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
     congr 1
     show UInt8.ofNat ((g 159).toNat / 2 ^ (8 * 0)) = _
     rw [show 8 * 0 = 0 from rfl, Nat.pow_zero, Nat.div_one, w159]
-    cases c.plan.fusesRows <;> first | rfl | decide
+    cases c.plan.fusesRows <;> rfl
   · -- the sink's vtable, `a8`'s second word (region `0`'s `304`)
     intro s hs
     obtain ⟨s', hs', rfl⟩ := Option.mem_map.mp hs
@@ -390,6 +397,7 @@ theorem Call.dp_inv {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
   exact ⟨hE, hC, htabs.1, htabs.2, h.dp_tlsIndexAt hro,
     fun i hi ↦ hK0 _ (h.entry_win_mapped (ProverAsm.Commit.X64.inRange_add _ hi)), hsk⟩
 
+omit [Host] in
 /-- **With no sink every claim is ready** (`deepReady` quantifies over the sink's job). -/
 theorem Call.dp_ready_noSink (hnf : c.plan.fusesRows = false) (ev tb : BitVec 64) :
     ∀ cl d, (c.dpArgs ev tb).ready cl d := by

@@ -207,10 +207,10 @@ theorem Call.dp_jobSpec_noSink (h : Pre c) (hnf : c.plan.fusesRows = false) {rt 
   have eH : c.dpH = fun _ ↦ [] := c.dpH_of_not hnf
   have eB : c.dpBase = Eq := by
     unfold Call.dpBase
-    rw [c.dpSink_of_not hnf] <;> rfl
+    rw [c.dpSink_of_not hnf]
   have eE : c.dpEff = loopEff (deepTaskEff c.plan c.dpL c.a.firstRow c.a.windowRows c.a.w none false) := by
     unfold Call.dpEff
-    rw [c.dpSink_of_not hnf, hnf] <;> rfl
+    rw [c.dpSink_of_not hnf, hnf]; rfl
   have hN : c.dpNB ≤ 2 ^ 64 := Nat.le_trans (Nat.le_add_left _ _) h.win_noWrap
   obtain ⟨-, hfr, hheld, -⟩ := h.dp_rows
   have hF : ∀ p, (c.dpArgs ev tb).fresh p := fun p s hs ↦ by
