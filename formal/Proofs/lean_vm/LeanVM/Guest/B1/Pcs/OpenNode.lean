@@ -116,8 +116,8 @@ theorem openPre_addrs : openPre.filterMap Main.Stmt.addrS = [(oSePtr, oSe)] := r
 theorem openPre_loads : openPre.filterMap Stmt.loadS =
     [(oCrec, 7), (oCrec, 8), (oCrec, 9), (oChain, lvFs), (oChain, lvCursor), (oCrec, 6), (oCrec, 5),
       (oChain, lvClaim), (oCrec, 0), (oCrec, 1), (oCrec, 2), (oChain, lvRootLo), (oCrec, 3),
-      (oCrec, 4), (oChain, lvRootHi), (oShape, shMid), (oShape, shYr), (oAcc, 0), (oAcc, 1), (oShape, shRest),
-      (oEqcRestPtr, 0), (oEq2RestPtr, 2 * (pcsMaxVars + 1)), (oTotal, 0),
+      (oCrec, 4), (oChain, lvRootHi), (oShape, shMid), (oShape, shYr), (oAcc, 0), (oAcc, 1),
+      (oShape, shRest), (oEqcRestPtr, 0), (oEq2RestPtr, 2 * (pcsMaxVars + 1)), (oTotal, 0),
       (oEqc, pcsMaxVars + 1 + pcsFold0), (oEqc, 3 * (pcsMaxVars + 1) + pcsFold0),
       (oTotal, 1)] := rfl
 

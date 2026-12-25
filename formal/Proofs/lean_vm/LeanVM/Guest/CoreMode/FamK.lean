@@ -49,7 +49,7 @@ theorem semBK_eq (hc : FnId → HCert) (xpre xpost : List CRun) (f : FnId) (fn :
     semBK hc xpre xpost f fn = semB hc xpre xpost f fn := by
   unfold semBK
   cases h : semFnsBits.testBit f
-  · simp only [cond_false, semB, semFns_lookup_none h, calleesNoSemB, CoreMode.semOf_isNone]
+  · simp only [Bool.cond_false, semB, semFns_lookup_none h, calleesNoSemB, CoreMode.semOf_isNone]
   · rfl
 
 /-- `semB` from its kernel form. -/

@@ -10,9 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Final
 public import LeanVM.Guest.B1.Pcs.LevelPartsC
-import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
-import LeanVM.Core.StmtsAppend
 import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
