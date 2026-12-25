@@ -10,7 +10,7 @@ module
 public import LeanVM.Core.Value.KeccakLayout
 public import Spec.Verifier.Transcript
 public import LeanVM.Core.Word
-import LeanVM.Protocol.KeccakPad
+public import LeanVM.Protocol.KeccakPad
 import LeanVM.ToMathlib.List
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.Ring

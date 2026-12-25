@@ -18,7 +18,6 @@ import LeanVM.Guest.Pcs.Ties
 import LeanVM.Guest.B1.Common.Run
 import LeanVM.Protocol.Compile.Prog
 import Mathlib.Tactic.Ring
-import Mathlib.Tactic.LinearCombination
 
 /-!
 # The levels of an accepted opening

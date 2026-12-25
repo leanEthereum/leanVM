@@ -239,8 +239,7 @@ theorem claimOut_of_walk {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : Win
     (length_cellsOfDigits _ _) (readsAt_claimTag.mpr ⟨hm0, hm1⟩) hcells hcb
     (kp := (claimShape n).getD 3 0) (ks := (claimShape n).getD 4 0)
     (sp := (claimShape n).getD 5 0) (ss := (claimShape n).getD 6 0)
-    (pad0 := (claimShape n).getD 7 0) (pad1 := (claimShape n).getD 8 0)
-    (spad := (claimShape n).getD 9 0) rfl hk hs
+    (pad := (claimShape n).getD 7 0) rfl hk hs
   have hrec := claimOutCells_eq _ hmean
   rw [hroot] at hrec
   refine ⟨hsz, ?_, ?_, ?_⟩

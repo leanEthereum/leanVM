@@ -146,16 +146,16 @@ def openShp (n : ℕ) : Shp :=
 /-! ## A claim -/
 
 /-- **One claim's bytes read and hashed** (`pcs_claim`): the root's five lanes, the elements by
-pairs, the value alone at an odd size, the two Keccak-256 hashes and SHAKE256 over their block
-pairs, and the out-of-domain point's `n` coordinates. Its `HeapBuf`s: the elements, the message
-and the carries. -/
+pairs, the value alone at an odd size, the claim's hash and its seed's (`pcs_shake` twice) over
+their block pairs, and the out-of-domain point's `n` coordinates. Its `HeapBuf`s: the elements, the
+message and the carries. -/
 def claimShp (n : ℕ) : Shp :=
   .node fn_idx% «pcs_claim»
     (guest_const% PCS_ELEMS_CAP + guest_const% PCS_MSG_CELLS + guest_const% PCS_PAIRS_CAP + 1)
     (List.replicate 5 (.leaf fn_idx% «pcs_lane» []) ++
       [.loop fn_idx% pcs_claim_loop0 0 (n / 2 + 1)] ++
       (if n % 2 = 1 then [.leaf fn_idx% «pcs_odd_value» []] else []) ++
-      [.leaf fn_idx% «pcs_keccak» [(param% pcs_keccak "pairs_g", (122 + 24 * n) / 136 / 2)],
+      [.leaf fn_idx% «pcs_shake» [(param% pcs_shake "pairs_g", (122 + 24 * n) / 136 / 2)],
         .leaf fn_idx% «pcs_shake» [(param% pcs_shake "pairs_g", (90 + 24 * n) / 136 / 2)],
         .loop fn_idx% pcs_claim_loop1 0 n])
 

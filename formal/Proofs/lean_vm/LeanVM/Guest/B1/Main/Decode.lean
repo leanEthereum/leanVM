@@ -158,14 +158,13 @@ theorem kid_writer (hW : MainWriters rd σ K rx rs rp) {c r s : ℕ} (hc : c < l
   have hend := regionLo_end (X := LXS σ) (Y := LSS σ) (Z := LPS σ) hr
   obtain ⟨m, hm, hsm⟩ := hW.onto (regionLo (LXS σ) (LSS σ) r + s) (by omega)
   rw [← hsm, markAt_sl hW hm] at h1 h2
-  -- the writer is in the child's segment, of the slot's region
-  obtain ⟨hm1, hm2⟩ := (segsOf σ K).wmark_seg (by rw [hW.total]; exact hm) hc h1 h2
-  obtain ⟨j, hj, hmj⟩ := (segsOf σ K).seg_entry hc hm1 hm2
-  have hreg : (segsOf σ K).region m = r :=
-    (hW.reg m hm).unique ⟨by omega, by omega⟩ (region_le _ _) hr
-  rw [hreg] at hj hmj
-  subst hmj
-  have := slOf_kid (σ := σ) (K := K) (rx := rx) (rs := rs) (rp := rp) hc hr hj
+  -- the writer is an entry of the child's, of the slot's region
+  obtain ⟨r', hr', j, hj, rfl⟩ := (segsOf σ K).entry_of_wmark (by rw [hW.total]; exact hm) hc h1 h2
+  have hreg : r' = r := by
+    have := (hW.reg _ hm).unique ⟨by omega, by omega⟩ (region_le _ _) hr
+    rwa [((segsOf σ K).entry hc hr' hj).2] at this
+  subst hreg
+  have := slOf_kid (σ := σ) (K := K) (rx := rx) (rs := rs) (rp := rp) hc hr' hj
   exact ⟨j, hj, by omega⟩
 
 /-- **Child `c`'s list of region `r`, read off the region's marks**: the region's count of the list's marks
@@ -183,11 +182,11 @@ theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ 
     (fun hm _ _ hij hj => ((hK c hc).list r hr).slot_mono hm hij hj) hlo2 (fun s hs h1 h2 => ?_)
   · -- entry `j`'s slot holds its mark
     refine ⟨(kid_w MF hK hc hr hj).slot_lt, ?_⟩
-    rw [hmk, ← slOf_kid (rx := rx) (rs := rs) (rp := rp) hc hr hj, markAt_sl hW (entry_lt MF hK hc hr hj),
+    rw [hmk, ← slOf_kid (rx := rx) (rs := rs) (rp := rp) hc hr hj, markAt_sl hW (kid_lt MF hK hc hr hj),
       (segsOf σ K).wmark_entry hc hr hj, segsOf_mono]
     split <;> simp
   · -- no two entries share a slot
-    have := hW.inj _ (entry_lt MF hK hc hr hi) _ (entry_lt MF hK hc hr hj)
+    have := hW.inj _ (kid_lt MF hK hc hr hi) _ (kid_lt MF hK hc hr hj)
       (by rw [slOf_kid hc hr hi, slOf_kid hc hr hj, h])
     omega
   · -- a slot of the region with a mark of the list is an entry's

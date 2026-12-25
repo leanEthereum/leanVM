@@ -230,6 +230,33 @@ def Val.ofArgs (args : List E) : Val := fun v => args.getD v.idx 0
 /-- `σ` with the values from `.n b` on set to the words `l`. -/
 abbrev setl (σ : Val) (b : ℕ) (l : List E) : Val := setv σ b l.length (fun k => l.getD k 0)
 
+/-- A value below those `setl` sets. -/
+theorem setl_lt {σ : Val} {b : ℕ} {l : List E} {i : ℕ} (h : i < b) :
+    setl σ b l (.n i) = σ (.n i) := set_n_lt h
+
+/-- A value `setl` sets. -/
+theorem setl_in {σ : Val} {b : ℕ} {l : List E} {i : ℕ} (h1 : b ≤ i) (h2 : i < b + l.length) :
+    setl σ b l (.n i) = l.getD (i - b) 0 := set_n_in h1 h2
+
+/-- A value `setl` sets, by its place in the list. -/
+theorem setl_at {σ : Val} {b : ℕ} {l : List E} {c : ℕ} (hc : c < l.length) :
+    setl σ b l (.n (b + c)) = l.getD c 0 := by
+  rw [setl_in (Nat.le_add_right b c) (Nat.add_lt_add_left hc b), Nat.add_sub_cancel_left]
+
+/-- A value past those `setl` sets. -/
+theorem setl_ge {σ : Val} {b : ℕ} {l : List E} {i : ℕ} (h : b + l.length ≤ i) :
+    setl σ b l (.n i) = σ (.n i) := by
+  unfold setl setv
+  split
+  · rename_i h'
+    exact absurd h'.2.2.2 (by simp only; omega)
+  · rfl
+
+theorem setl_nil (σ : Val) (b : ℕ) : setl σ b [] = σ := by
+  funext v
+  show (if v.path = [] ∧ v.tag = 0 ∧ b ≤ v.idx ∧ v.idx < b + 0 then _ else σ v) = σ v
+  rw [ite_eq_right fun h ↦ by have := h.2.2.1; have := h.2.2.2; omega]
+
 theorem ofArgs_n (args : List E) (k : ℕ) : Val.ofArgs args (.n k) = args.getD k 0 := rfl
 
 /-- Evaluate a lookup in a valuation built by `setv`/`setl` on `Val.ofArgs`, the side conditions

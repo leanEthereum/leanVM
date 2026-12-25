@@ -157,31 +157,26 @@ theorem mem_of_addrRuns {p : V} {outs : List V} :
 grind's and `λ`'s. -/
 theorem levelBody_addrRuns (folds : ℕ) (tree : FnId) :
     addrRuns (levelBody folds tree) =
-      [(.n LevelV.q1, vRun LevelV.sz 13),
-        (.n LevelV.q2, vRun LevelV.sq 13),
+      [(.n LevelV.q1, vRun LevelV.sz 13), (.n LevelV.q2, vRun LevelV.sq 13),
         (.n LevelV.q3, vRun LevelV.sl 13)] := rfl
 
 /-- The pointer the body takes to the run from the value `r`, one of its three. -/
 def levelRunPtr (r : ℕ) : V :=
-  .n (if r = LevelV.sz then LevelV.q1
-    else if r = LevelV.sq then LevelV.q2
-    else LevelV.q3)
+  .n (if r = LevelV.sz then LevelV.q1 else if r = LevelV.sq then LevelV.q2 else LevelV.q3)
 
 /-- Each of the three runs is a frame run of `pcs_level`'s body. -/
 theorem levelRun_mem (i : ℕ) {fn : Fn} (hb : fn.body = levelBody (levelFold i) (treeFn i))
-    {r : ℕ} (hr : r ∈ [LevelV.sz, LevelV.sq,
-      LevelV.sl]) :
+    {r : ℕ} (hr : r ∈ [LevelV.sz, LevelV.sq, LevelV.sl]) :
     Atom.frameAddr (levelRunPtr r) (.n r :: vRun (r + 1) 12) ∈ blockAtoms fn.body := by
   rw [hb, ← vRun_13]
   refine mem_blockAtoms (mem_of_addrRuns ?_)
   rw [levelBody_addrRuns]
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl <;> simp [levelRunPtr]
+  rcases hr with rfl | rfl | rfl <;> decide
 
 /-- **The three permutations' runs lie in `pcs_level`'s frame**, thirteen cells each. -/
 theorem levelRuns_fit (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) :
-    ∀ r ∈ [LevelV.sz, LevelV.sq,
-      LevelV.sl],
+    ∀ r ∈ [LevelV.sz, LevelV.sq, LevelV.sl],
       cert (levelFn i) (.n r) + 13 ≤ LeanVM.Guest.Deployed.fs (levelFn i) := by
   intro r hr
   obtain ⟨fn, hf, -, hb⟩ := levelFn_is i
@@ -191,10 +186,7 @@ theorem levelRuns_fit (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) :
 
 /-- **The three permutations' runs are apart in `pcs_level`'s frame.** -/
 theorem levelRuns_apart (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) :
-    ∀ r ∈ [LevelV.sz, LevelV.sq,
-      LevelV.sl],
-    ∀ r' ∈ [LevelV.sz, LevelV.sq,
-      LevelV.sl], r ≠ r' →
+    ∀ r ∈ [LevelV.sz, LevelV.sq, LevelV.sl], ∀ r' ∈ [LevelV.sz, LevelV.sq, LevelV.sl], r ≠ r' →
       cert (levelFn i) (.n r) + 13 ≤ cert (levelFn i) (.n r') ∨
         cert (levelFn i) (.n r') + 13 ≤ cert (levelFn i) (.n r) := by
   intro r hr r' hr' hne
@@ -212,7 +204,8 @@ theorem levelRuns_apart (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) :
     exact congrArg V.idx h
   have hfar : r + 13 ≤ r' ∨ r' + 13 ≤ r := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr hr'
-    rcases hr with rfl | rfl | rfl <;> rcases hr' with rfl | rfl | rfl <;> omega
+    rcases hr with rfl | rfl | rfl <;> rcases hr' with rfl | rfl | rfl <;>
+      first | exact absurd rfl hne | decide
   by_contra hcon
   rw [not_or, Nat.not_le, Nat.not_le] at hcon
   obtain ⟨h1, h2⟩ := hcon
@@ -247,12 +240,9 @@ theorem levelRuns_disj (hR : B1.VerifySub.DeployedRuns cert) (i fp : ℕ) {c1 c2
     (h1 : c1.length = 13) (h2 : c2.length = 13) (h3 : c3.length = 13) :
     DisjL ([(levelFsAt cert i fp, c3)] ++
       [(levelRootRunAt cert i fp, c1), (levelQueryRunAt cert i fp, c2)]) := by
-  have a1 := levelRuns_apart hR i LevelV.sl (by simp) LevelV.sz
-    (by simp) (by decide)
-  have a2 := levelRuns_apart hR i LevelV.sl (by simp) LevelV.sq
-    (by simp) (by decide)
-  have a3 := levelRuns_apart hR i LevelV.sz (by simp) LevelV.sq
-    (by simp) (by decide)
+  have a1 := levelRuns_apart hR i LevelV.sl (by simp) LevelV.sz (by simp) (by decide)
+  have a2 := levelRuns_apart hR i LevelV.sl (by simp) LevelV.sq (by simp) (by decide)
+  have a3 := levelRuns_apart hR i LevelV.sz (by simp) LevelV.sq (by simp) (by decide)
   simp only [DisjL, List.cons_append, List.nil_append, List.pairwise_cons, List.mem_cons,
     List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true,
     IsEmpty.forall_iff, implies_true, levelFsAt, levelRootRunAt, levelQueryRunAt, h1, h2, h3]

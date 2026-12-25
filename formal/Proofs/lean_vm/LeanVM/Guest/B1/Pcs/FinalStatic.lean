@@ -40,7 +40,8 @@ open LeanPcs
 /-- The body's two `HeapBuf`s: the final polynomial's and the query records'. -/
 theorem finalFlat_allocs :
     finalFlat.filterMap Main.Stmt.allocSz =
-      [(.n 13, .inl (2 ^ pcsYrCap)), (.n 14, .inl (4 * guest_const% LIG_POS_CAP))] := rfl
+      [(.n FinalV.fmsg, .inl (2 ^ pcsYrCap)),
+        (.n FinalV.queries, .inl (4 * guest_const% LIG_POS_CAP))] := rfl
 
 /-- The body takes no pointer to its frame. -/
 theorem finalFlat_addrs : finalFlat.filterMap Main.Stmt.addrS = [] := rfl

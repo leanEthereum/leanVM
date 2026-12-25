@@ -1,7 +1,6 @@
 //! The statement of a list of claims, the 40-byte value an aggregate proof attests.
 
 use crate::PcsClaim;
-use verifier::keccak_hash;
 
 /// The most claims in a statement.
 pub const MAX_CLAIMS_PER_STATEMENT: usize = 16;
@@ -15,8 +14,8 @@ pub const CLAIM_TAG: &[u8] = b"leanPCS-claim";
 /// The tag of a statement's hash.
 pub const STATEMENT_TAG: &[u8] = b"leanPCS-statement";
 
-/// `keccak256(tag32 || x || 0x00)` followed by the first 8 bytes of `keccak256(tag32 || x || 0x01)`, where `tag32` is
-/// the tag then zeros to 32 bytes, so that `x` starts on a word of the hash.
+/// SHAKE256-320 ([`crate::shake256_320`]) of `tag32 || x`, where `tag32` is the tag then zeros to 32 bytes, so that
+/// `x` starts on a word of the hash.
 ///
 /// # Panics
 ///
@@ -24,11 +23,7 @@ pub const STATEMENT_TAG: &[u8] = b"leanPCS-statement";
 pub fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
     let mut tag32 = [0; 32];
     tag32[..tag.len()].copy_from_slice(tag);
-    let hash = |counter: u8| keccak_hash(&[&tag32, x, &[counter]].concat()).0;
-    let mut out = [0; 40];
-    out[..32].copy_from_slice(&hash(0));
-    out[32..].copy_from_slice(&hash(1)[..8]);
-    out
+    crate::shake256_320(&[&tag32, x].concat()).0
 }
 
 /// The statement of `claims`, in order and with duplicates: `h40("leanPCS-statement", c_1 || ... || c_k)`, where
@@ -67,39 +62,39 @@ mod tests {
         [claim(0), claim(1)]
     }
 
-    // Computed by an independent Keccak-256.
+    // Computed by an independent SHAKE256 (Python's `hashlib.shake_256`).
     #[test]
     fn known_answers() {
         let [first, second] = claims();
         assert_eq!(
             hex(&h40(b"leanPCS-claim", &first.encode())),
-            "e492ca525574599df56ba2ddab42882716d52b8b2b78f252811a161be3214effebf6f003d733d13a"
+            "5eb39581ed6702bfe0351b3a7b7ffa019b8ac2850af80928bdb61ed3857875914fc0b6a7120ecc13"
         );
         assert_eq!(
             hex(&h40(b"leanPCS-claim", &second.encode())),
-            "17c42bbb9ef3c50d2fe850a2a1c5e0b0139c00362adff0e7e1fe2534706725ff3a2509ca80f2a645"
+            "5fbcf7e1f601d6677db864eb513a1e1fab67fd6565ce603514b6ed97e458b269132473a2c3794962"
         );
         assert_eq!(
             hex(&statement(&[first.clone(), second.clone()]).unwrap()),
-            "49fe0bede534054fd55b8e441715107e6fe215c2cd3a406e14a2d3cb8d32a1e8ca1bce959d40f626"
+            "b4a4995367b8ffab710c28234ca532157bda24910274943bf071cd588e95d41445ac227832496996"
         );
         assert_eq!(
             hex(&statement(&[second, first]).unwrap()),
-            "f7ae4cbd9da1b9f93ba9b48e3d6738880b1d5f4addf78b290b1367a4934d89b9b19114b20c92ecfa"
+            "766f98c7d192c0a835d9c265ee1e59868fddd60a63f49492327987fc0d2131ac62c15a9240378502"
         );
         // Claims of 7, 24 and 32 variables, zero but for the version and the number of variables.
         for (n, hash) in [
             (
                 7,
-                "fe4117485213d8154f80f78e11ed35da59b99ec230cc7c66820eebf084201282d2b63a9ec8974bea",
+                "7ca0f26bd7ccf703f167cffd56360deb89c7810bd81691514e2a7154f946e395b0d567ca0af56cbb",
             ),
             (
                 24,
-                "1ffda4e41aed05b5e22559919af35e7ea396ef013a0ed2138f060ce758f5ba47dd1649a9daf61202",
+                "f5dc098d1f63f3ec811c2fec5269c12d62f68a895bab0a66ca1023e33f31a1c03b452f86e515abbf",
             ),
             (
                 32,
-                "4992e6b78a21fe6db7a75187a46c2ba26832b767a921af6dab5faa0fa49d87f409316bc7cb52970e",
+                "66aaeb2da7f6a42a76641de0d552bab7572eb602cb84dbb4d6808bbe1f5675d4c0fa5de1465e8b16",
             ),
         ] {
             let mut bytes = vec![0; 90 + 24 * n];

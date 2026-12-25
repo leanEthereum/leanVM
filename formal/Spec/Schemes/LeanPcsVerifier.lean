@@ -151,7 +151,7 @@ def ladder (n : Nat) : Option (List Level) :=
 /-! ## The hash
 
 leanPCS hashes with SHAKE256 (FIPS 202) read to 320 bits: the leaves and the nodes of its Merkle
-trees and the seed of the transcript. The digest length is chosen for the target `securityBits`:
+trees, the seed of the transcript, and a statement and its claims (`h40With`). The digest length is chosen for the target `securityBits`:
 `2 * securityBits` bits, for a generic collision search to cost `2^securityBits` hashes, which the
 sponge's capacity of 512 bits does not lower. No statement bounds a collision
 (`formal/LIMITATIONS.md`, the leanPCS item). -/
@@ -523,7 +523,7 @@ end Verify
 /-! ## The statement of a list of claims
 
 A statement is the `40` bytes that stand for an ordered list of claims, each given by its complete
-bytes (`PcsClaim.encode`). Both hashes are Keccak-256. -/
+bytes (`PcsClaim.encode`). Both hashes are SHAKE256-320 (`shake256_320With`). -/
 
 /-- The most claims in a statement. -/
 def maxClaimsPerStatement : Nat := 16
@@ -533,13 +533,10 @@ section Statement
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
 /-- **A `40`-byte hash with a tag** of at most `32` bytes, over `π` (`doc/leanvm`,
-`sec:pcs-statements`). With `tag32` the tag then zeros to `32` bytes: the Keccak-256 hash of
-`tag32`, `x` and the byte `0`, then the first `8` bytes of that of `tag32`, `x` and the byte `1`. -/
+`sec:pcs-statements`): the SHAKE256-320 hash (`shake256_320With`) of the tag, zeros to `32` bytes,
+then `x`. -/
 def h40With (tag x : Bytes) : M Bytes := do
-  let tag32 := tag ++ List.replicate (32 - tag.length) 0
-  let low ← keccak256With π (tag32 ++ x ++ [0])
-  let high ← keccak256With π (tag32 ++ x ++ [1])
-  pure (KeccakHash.digestBytes low ++ (KeccakHash.digestBytes high).take 8)
+  pure (digestBytes (← shake256_320With π (tag ++ List.replicate (32 - tag.length) 0 ++ x)))
 
 /-- **The statement of a list of claims**, over `π` (`doc/leanvm`, `sec:pcs-statements`): the hash,
 tagged `leanPCS-statement`, of the `40`-byte hashes of the claims' bytes, tagged `leanPCS-claim`, in

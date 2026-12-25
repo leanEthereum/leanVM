@@ -156,17 +156,6 @@ theorem length_shPrepW (k r : ℕ) (dr sr : Digest320) :
     rw [show k / 2 ^ r % 2 = 1 by omega]
     rfl
 
-theorem setl_nil (σ : Val) (b : ℕ) : setl σ b [] = σ := by
-  funext v
-  show (if v.path = [] ∧ v.tag = 0 ∧ b ≤ v.idx ∧ v.idx < b + 0 then _ else σ v) = σ v
-  rw [ite_eq_right fun h ↦ by have := h.2.2.1; have := h.2.2.2; omega]
-
-theorem setl_lt {σ : Val} {b : ℕ} {l : List E} {i : ℕ} (h : i < b) :
-    setl σ b l (.n i) = σ (.n i) := set_n_lt h
-
-theorem setl_in {σ : Val} {b : ℕ} {l : List E} {i : ℕ} (h1 : b ≤ i) (h2 : i < b + l.length) :
-    setl σ b l (.n i) = l.getD (i - b) 0 := set_n_in h1 h2
-
 theorem stateCell_of_lt (S : KeccakState) {c : ℕ} (h : c < 13) :
     stateCell S c = cellsOfState S true ⟨c, h⟩ := by
   simp [stateCell, h]

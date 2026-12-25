@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Pcs.OpenData
+  LeanVM.Guest.B1.Pcs.OpenWords
 
   The honest words of `pcs_open`'s buffers on an accepted opening, and the facts its callees'
   placed statements ask of them.

@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.HashBytes
 
-  The state a tail leaves is the sponge's: Keccak-256 of the message and a counter byte, and
-  SHAKE256-320 of the message.
+  The state a tail leaves is the sponge's: SHAKE256's of the message.
 -/
 
 module
@@ -24,9 +23,9 @@ reads the state they leave (`tailState`, `B1/Pcs/TailRef.lean`) as a sponge's.
 * `absorbBlock_congr`: a block's permutation reads its cells where its layout holds lanes.
 * **`tailState_eq_absorbChunks`**: over cells that hold a message `M`, a tail with the pad
   `byteCell M.length sfx` leaves `absorbChunks` of the padded message.
-* `tailState_counter`: a counter byte in the pad is a byte of the message.
-* **`tail_keccak`**, **`tail_shake`**: after the pairs, a tail leaves the state of Keccak-256 of the
-  cells' message and a counter byte `0` or `1`, or of SHAKE256 of the message (`spongeState`).
+* **`tail_shake`**: after the pairs, a tail leaves the state of SHAKE256 of the cells' message
+  (`spongeState`).
+* `cellsBytes_xorByte`: cells that hold a message, with a byte after it.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -119,17 +118,6 @@ theorem absorbChunks_two (S : KeccakState) (bs : List UInt8) :
     absorbChunks 2 S bs = absorbBlock (absorbBlock S bs) (bs.drop rate) := by
   simp only [absorbChunks, absorbBlock_take]
 
-/-- A tail's state from the state before its last block and the last block's nine cells. -/
-theorem tailState_congr {S : KeccakState} {cs cs' : List E} {j : ℕ} {odd : Bool} {pad pad' : E}
-    (hpre : preState S cs odd = preState S cs' odd)
-    (hlast : ∀ i < 9, (lastCells (cs.drop (tailOff odd)) j odd pad).getD i 0 =
-      (lastCells (cs'.drop (tailOff odd)) j odd pad').getD i 0) :
-    tailState S cs j odd pad = tailState S cs' j odd pad' := by
-  unfold tailState
-  exact (absorbBlock_congr_cells (preState S cs odd) odd hlast).trans
-    (congrArg (fun Q => absorbBlock Q
-      (blockBytes odd (lastCells (cs'.drop (tailOff odd)) j odd pad'))) hpre)
-
 /-- **Over cells that hold a message `M`, a tail with the pad `byteCell M.length sfx` leaves the
 sponge's state**: `absorbChunks` of the message padded after the byte `sfx`. -/
 theorem tailState_eq_absorbChunks {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (S : KeccakState)
@@ -189,48 +177,6 @@ theorem tailState_eq_absorbChunks {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (S :
       simp only [blockBytes, tailOff, ↓reduceIte, cellsBytes_drop, List.drop_drop]
       rfl
     rw [hB', hpre, hb, absorbChunks_two]
-
-/-- **A counter byte in the pad is a byte of the message**: a tail with the pad
-`byteCell D c + byteCell (D + 1) 1` leaves what it leaves over the cells with `c` at byte `D`, with
-the pad `byteCell (D + 1) 1`. -/
-theorem tailState_counter (S : KeccakState) {cs : List E} {j : ℕ} {odd : Bool} (c D : ℕ)
-    (hl : cs.length = tailOff odd + j + 1) (hD : D / 16 = tailOff odd + j)
-    (hodd : odd = true → 136 ≤ D) :
-    tailState S cs j odd (byteCell D c + byteCell (D + 1) 1) =
-      tailState S (xorByte cs D c) j odd (byteCell (D + 1) 1) := by
-  have hget : ∀ i, (xorByte cs D c).getD i 0 =
-      cs.getD i 0 + if i = tailOff odd + j then byteCell D c else 0 := fun i => by
-    rw [xorByte, hD]
-    by_cases hi : i < cs.length
-    · rw [getD_modify' _ _ _ _ _ hi]
-      by_cases h : tailOff odd + j = i
-      · rw [ite_pos' h, ite_pos' h.symm]
-      · rw [ite_neg' h, ite_neg' (Ne.symm h), add_zero]
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simpa using hi),
-        List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega),
-        ite_neg' (by omega)]
-      rfl
-  refine tailState_congr ?_ fun i hi => ?_
-  · cases odd with
-    | false => simp only [preState]
-    | true =>
-      have h := absorbBlock_congr_even S (blk := cs) (blk' := xorByte cs D c) (fun i hi => by
-          rw [hget, ite_neg' (by simp only [tailOff, ↓reduceIte]; omega), add_zero]) (by
-          rw [hget, limb_add]
-          by_cases h8 : 8 = tailOff true + j
-          · have := hodd rfl
-            rw [ite_pos' h8,
-              limb0_byteCell _ (by simp only [tailOff, ↓reduceIte] at hD h8; omega), add_zero]
-          · rw [ite_neg' h8, limb_zero, add_zero])
-      simpa only [preState] using h
-  · rw [getD_lastCells _ _ _ _ hi, getD_lastCells _ _ _ _ hi, List.getD_drop, List.getD_drop, hget]
-    have e1 : (tailOff odd + i = tailOff odd + j) ↔ i = j := by omega
-    simp only [e1]
-    by_cases hij : i = j
-    · subst hij
-      simp only [le_refl, ↓reduceIte]
-      ring
-    · simp only [hij, ↓reduceIte, add_zero]
 
 /-! ## After the pairs -/
 
@@ -312,58 +258,6 @@ theorem cellsBytes_drop_pairs {cells : List E} {data : Bytes} {p : ℕ}
   congr 2
   simp only [rate] at *
   omega
-
-/-- **A tail's Keccak-256.** After `p` pairs, over cells that hold the message `data` then zeros,
-a tail whose pad is the counter byte `c`, `0` or `1`, after the message and `0x01` after it leaves
-the state of Keccak-256 of `data` and the byte `c`: where the counter is not the last byte of a
-block, and it and the `0x01` are in the message's last cell. -/
-theorem tail_keccak {cells : List E} {data : Bytes} {p j : ℕ} {odd : Bool} {c : ℕ}
-    (hc : c = 0 ∨ c = 1) (hj : j ≤ 8) (hl : cells.length = 17 * p + tailOff odd + j + 1)
-    (hdata : cellsBytes cells = data ++ List.replicate (16 * cells.length - data.length) 0)
-    (hlo : 16 * (17 * p + tailOff odd + j) ≤ data.length)
-    (h16 : (data.length + 1) / 16 = 17 * p + tailOff odd + j)
-    (hB : data.length / rate = 2 * p + if odd then 1 else 0)
-    (hB1 : (data.length + 1) / rate = 2 * p + if odd then 1 else 0) :
-    tailState (absorbChunks (2 * p) zeroState (cellsBytes (cells.take (17 * p))))
-      (cells.drop (17 * p)) j odd (byteCell data.length c + byteCell (data.length + 1) 1) =
-        spongeState 0x01 (data ++ [c.toUInt8]) := by
-  have hq : rate * (2 * p) ≤ data.length := by
-    simp only [rate] at *
-    omega
-  have hD16 : data.length < 16 * cells.length := by omega
-  obtain ⟨hpre, hcs⟩ := cellsBytes_drop_pairs hdata hq hD16.le
-  set cs := cells.drop (17 * p) with hcsd
-  set M0 := data.drop (rate * (2 * p)) with hM0
-  have hcl : cs.length = tailOff odd + j + 1 := by rw [hcsd, List.length_drop, hl]; omega
-  have hM0l : M0.length = data.length - rate * (2 * p) := by rw [hM0, List.length_drop]
-  have hr : rate * (2 * p) = 16 * (17 * p) := by simp only [rate]; ring
-  have hoddv : (if odd then 1 else 0) ≤ 1 := by cases odd <;> simp
-  have hM16 : M0.length / 16 = tailOff odd + j := by
-    rw [hM0l, hr]
-    omega
-  have hprel : (data.take (rate * (2 * p))).length = rate * (2 * p) := by
-    rw [List.length_take]; exact min_eq_left hq
-  have hodd : odd = true → 136 ≤ M0.length := fun ho => by
-    rw [ho] at hB
-    simp only [rate, ↓reduceIte] at *
-    omega
-  rw [byteCell_congr c (show data.length % 16 = M0.length % 16 by rw [hM0l, hr]; omega),
-    byteCell_congr 1 (show (data.length + 1) % 16 = (M0.length + 1) % 16 by rw [hM0l, hr]; omega),
-    tailState_counter _ c M0.length hcl hM16 hodd, hpre]
-  have hx := cellsBytes_xorByte (c := c) (by rcases hc with rfl | rfl <;> decide) hcs
-    (by rw [hcl]; omega)
-  have hml : (M0 ++ [c.toUInt8]).length = M0.length + 1 := by simp
-  rw [← length_xorByte cs M0.length c] at hx hcl
-  have hBm : (M0 ++ [c.toUInt8]).length / rate = if odd then 1 else 0 := by
-    rw [hml, hM0l]
-    simp only [rate] at *
-    omega
-  have hm16 : (M0 ++ [c.toUInt8]).length / 16 = tailOff odd + j := by
-    rw [hml, hM0l, hr]
-    omega
-  rw [← hml, tail_absorb (Or.inl rfl) hj hprel hcl hx hm16 hBm, ← List.append_assoc,
-    List.take_append_drop]
-  rfl
 
 /-- **A tail's SHAKE256-320.** After `p` pairs, over cells that hold the message `data` then zeros,
 a tail whose pad is `0x1F` after the message leaves the state of SHAKE256 of `data`. -/

@@ -12,7 +12,6 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_claim.Fam
 public import LeanVM.Guest.EndExecCoreFn
 import LeanVM.Guest.CoreMode.Fn.pcs_claim.Sem
 import LeanVM.Guest.CoreMode.Fn.pcs_claim.Res
-import LeanVM.Guest.CoreMode.Fn.pcs_keccak.Sound
 import LeanVM.Guest.CoreMode.Fn.pcs_shake.Sound
 import LeanVM.Guest.CoreMode.Fam.SemReg
 import LeanVM.Guest.CoreMode.Fam.RefAll
@@ -36,7 +35,7 @@ theorem sems_none :
   decide +kernel
 
 /-- **Its semantic contracts' obligations hold**, the hashes' entry sets the registry's
-(`sem_keccak`, `sem_shake`). -/
+(`sem_shake`). -/
 theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   obtain ⟨helem, hlane, hood, hclaim⟩ := sems_none
@@ -60,7 +59,7 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
       (fun q hq ↦ beq_iff_eq.mp (hxpre q hq)) (none_of hxpost)
   · exact claim_semF hfind (by rw [hsm, hid]; exact hclaim) (by rw [hsm]; exact hlane)
       (by rw [hsm]; exact sems_at (by simp [sems])) (by rw [hsm]; exact sems_at (by simp [sems]))
-      (by rw [hsm]; exact pcs_keccak.sem_keccak) (by rw [hsm]; exact pcs_shake.sem_shake)
+      (by rw [hsm]; exact pcs_shake.sem_shake)
       (by rw [hsm]; exact sems_at (by simp [sems])) (none_of hxpre) (none_of hxpost) hB.holds
 
 /-- **Its family holds** at every honest instance (`claimFam_holds`): the instance's path has the

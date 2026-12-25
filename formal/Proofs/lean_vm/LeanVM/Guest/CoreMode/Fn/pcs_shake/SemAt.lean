@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.pcs_keccak.SemAt
+  LeanVM.Guest.CoreMode.Fn.pcs_shake.SemAt
 
   The semantic contracts' obligations of a leanPCS hash and of a tail at the honest instances, from
   the kernel's check of their bodies.
@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.pcs_keccak.Sem
+public import LeanVM.Guest.CoreMode.Fn.pcs_shake.Sem
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.Fam.CarryDefs
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
@@ -39,7 +39,7 @@ which `pcs_absorb`'s relation gives at the call the honest instance made.
 * `hash_expOk`: a hash's exponent fact.
 -/
 
-namespace LeanVM.Guest.CoreMode.Own.pcs_keccak
+namespace LeanVM.Guest.CoreMode.Own.pcs_shake
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
@@ -224,4 +224,4 @@ theorem hash_semFns_ok {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
 
 end
 
-end LeanVM.Guest.CoreMode.Own.pcs_keccak
+end LeanVM.Guest.CoreMode.Own.pcs_shake

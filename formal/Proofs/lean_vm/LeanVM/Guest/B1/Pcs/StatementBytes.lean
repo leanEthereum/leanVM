@@ -183,20 +183,20 @@ theorem cellsOfBytes_lanes (w0 w1 w2 w3 w4 w5 : UInt64) :
   rfl
 
 /-- **The three cells of a statement**, the tagged hash of `x` and `8` zero bytes, from the cells
-of Keccak-256's states of the padded tag, `x` and each counter byte: the first's cells `0` and `1`,
-and the low limb of the second's cell `0`. -/
+of SHAKE256's state of the padded tag and `x`: its cells `0` and `1`, and the low limb of its
+cell `2`. -/
 theorem slotCells_eq (tag x : Bytes) :
     LeanVM.Guest.Prover.cellsOfBytes (h40 tag x ++ List.replicate 8 0) =
-      [cellN (spongeState 0x01 (tag32 tag ++ x ++ [0])) false 0,
-        cellN (spongeState 0x01 (tag32 tag ++ x ++ [0])) false 1,
-        ofK ((cellN (spongeState 0x01 (tag32 tag ++ x ++ [1])) false 0).limb 0)] := by
-  rw [LeanPcs.h40_eq, keccak256_eq_spongeState, keccak256_eq_spongeState,
-    LeanPcs.digestBytes_digestOf, LeanPcs.digestBytes_digestOf, LeanPcs.take_flatMap_wordBytes]
-  generalize spongeState 0x01 (tag32 tag ++ x ++ [0]) = A
-  generalize spongeState 0x01 (tag32 tag ++ x ++ [1]) = B
-  have e : [Keccak.lane A 0, Keccak.lane A 1, Keccak.lane A 2, Keccak.lane A 3].flatMap wordBytes ++
-      wordBytes (Keccak.lane B 0) ++ List.replicate 8 0 = [Keccak.lane A 0, Keccak.lane A 1,
-        Keccak.lane A 2, Keccak.lane A 3, Keccak.lane B 0, 0].flatMap wordBytes := by
+      [cellN (spongeState 0x1F (tag32 tag ++ x)) false 0,
+        cellN (spongeState 0x1F (tag32 tag ++ x)) false 1,
+        ofK ((cellN (spongeState 0x1F (tag32 tag ++ x)) false 2).limb 0)] := by
+  rw [LeanPcs.h40_eq, shake256_320_eq_spongeState]
+  generalize spongeState 0x1F (tag32 tag ++ x) = A
+  have e : LeanPcs.digestBytes (LeanPcs.digest320Of A) ++ List.replicate 8 0 =
+      [Keccak.lane A 0, Keccak.lane A 1, Keccak.lane A 2, Keccak.lane A 3, Keccak.lane A 4,
+        0].flatMap wordBytes := by
+    rw [show LeanPcs.digestBytes (LeanPcs.digest320Of A) = [Keccak.lane A 0, Keccak.lane A 1,
+      Keccak.lane A 2, Keccak.lane A 3, Keccak.lane A 4].flatMap wordBytes from rfl]
     simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
     rfl
   rw [e, cellsOfBytes_lanes, ofK_eq_ofLimbs]

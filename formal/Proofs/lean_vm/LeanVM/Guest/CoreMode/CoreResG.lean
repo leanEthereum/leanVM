@@ -268,11 +268,13 @@ The families look values up among a function's top-level atoms, one scan a looku
 atoms a chain of lookups from the residuals' values can reach. The families hold of any atoms on the path, so nothing
 is asked of the choice but that they are the function's (`slimA_sub`). -/
 
-/-- Whether bit `i` of `m` is set. -/
-def hasV (m i : ℕ) : Bool := Nat.beq (Nat.land (Nat.shiftRight m i) 1) 1
+/-- Whether the value `i` is in the set `m`: its bit `64 + i`. The low 64 bits count the values added, so that two
+sets met in one evaluation differ there, where the kernel hashes a number. -/
+def hasV (m i : ℕ) : Bool := Nat.beq (Nat.land (Nat.shiftRight m (Nat.add i 64)) 1) 1
 
-/-- `m` with bit `i`, a ghost's left out. -/
-def addV (m i : ℕ) : ℕ := bif Nat.blt i GB then Nat.lor m (Nat.shiftLeft 1 i) else m
+/-- `m` with the value `i`, a ghost's left out. -/
+def addV (m i : ℕ) : ℕ :=
+  bif Nat.blt i GB && !hasV m i then Nat.succ (Nat.lor m (Nat.shiftLeft 1 (Nat.add i 64))) else m
 
 /-- `m` with the values `l`. -/
 def addVs (l : List ℕ) (m : ℕ) : ℕ := l.foldl addV m

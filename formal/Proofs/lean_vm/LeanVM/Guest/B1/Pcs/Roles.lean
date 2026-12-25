@@ -30,7 +30,7 @@ From the statement down:
 * **The statement's hash** (`pcs_statement`), and **one claim of a statement**
   (`pcs_claim_opening`, `ClaimOpeningOut`).
 * **Claim bytes** (`pcs_lane`, `pcs_reverse`, `pcs_element`, `pcs_pair`), **claim hashes**
-  (`pcs_keccak`, `pcs_shake`: `MeaningClaimHashes`), the out-of-domain point
+  (`pcs_shake`: `MeaningClaimHashes`), the out-of-domain point
   (`pcs_ood_coordinate`), together **the claim** (`pcs_claim`: `ClaimOut`).
 * **One opening** (`pcs_open`, an `OpenRun`): **`claimOpeningOut_of_open`** gives `ClaimOpeningOut`
   from the claim and its opening's run.
@@ -82,9 +82,7 @@ def ClaimOpeningOut (rd : Reader) (hl : E) (o : Bytes × Proof) : Prop :=
 
 /-- A tagged hash has `40` bytes. -/
 theorem length_h40 (tag x : Bytes) : (h40 tag x).length = 40 := by
-  rw [h40_eq, List.length_append, List.length_take, KeccakHash.digestBytes_length,
-    KeccakHash.digestBytes_length]
-  rfl
+  rw [h40_eq, LeanPcs.digestBytes_length]
 
 /-- **The statement of a list of claims**, as the `40` bytes of the hash of their hashes. -/
 theorem statement_eq {claims : List Bytes} (h1 : 1 ≤ claims.length)
@@ -110,10 +108,10 @@ def elementPieces (x : E) : List E :=
   [bytePiece ([0, 0] ++ (elementBytes x).take 6), bytePiece (((elementBytes x).drop 6).take 8),
     bytePiece (((elementBytes x).drop 14).take 8), bytePiece ((elementBytes x).drop 22)]
 
-/-- **Claim hashes** (`pcs_shake`'s three words, then `pcs_keccak`'s), of the bytes `b` the claim's
-cells hold: the first two cells of the SHAKE256-320 hash of `b` in the even layout and its fifth
-word in the third's low limb, and the `40`-byte hash of `b` tagged `leanPCS-claim` as the limbs of
-the last three, four words then one. -/
+/-- **Claim hashes** (`pcs_shake`'s three words of the claim, then its three of the tag and the
+claim), of the bytes `b` the claim's cells hold: the first two cells of the SHAKE256-320 hash of
+`b` in the even layout and its fifth word in the third's low limb, and the `40`-byte hash of `b`
+tagged `leanPCS-claim` as the limbs of the last three, four words then one. -/
 def MeaningClaimHashes (b : Bytes) : List E → Prop
   | [s01, s23, s45, h01, h23, h45] =>
       [s01, s23] = (digestEven (shake256_320 b)).take 2 ∧

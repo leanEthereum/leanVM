@@ -338,10 +338,10 @@ theorem lvlOf_leafHyp (hR : B1.VerifySub.DeployedRuns cert) (hal : alphas.length
   have hj' : j < openings.length := lt_of_lt_of_eq hj lvlOf_length
   have hrow := lvlOf_row (w := w) (cd := cd) (alphas := alphas) hrows hj'
   have hfold : (lvlOf i w cd openings alphas).folds.getD j 0 =
-      leafFoldW i ((lvlOf i w cd openings alphas).path j).leaf (foldTabW (levelBase i) alphas) := by
-    rw [leafFoldW_eqw hrow hal, lvlOf_fold hj', lvlOf_leaf_eq hj']
+      foldRow (lanesOf (levelBase i) ((lvlOf i w cd openings alphas).path j).leaf) alphas := by
+    rw [lvlOf_fold hj', lvlOf_leaf_eq hj']
   rw [hfold] at hq
-  exact pcs_leaf_placedF hR i hrow (length_foldTabW levelFolds_of_base hal) eqwE queryE Lin heqw hq
+  exact pcs_leaf_placedF hR i hrow hal eqwE queryE Lin heqw hq
 
 /-- **A layout that holds the level's words and the cap's leaves holds what the honest walk reads
 of `pcs_queries`' caller.** -/

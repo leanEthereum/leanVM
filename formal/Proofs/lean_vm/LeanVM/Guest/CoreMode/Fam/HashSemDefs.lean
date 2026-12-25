@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Fam.HashSemDefs
 
-  The sets the semantic contracts of the leanPCS hashes name: the cells of a hashed message, and
+  The sets the semantic contracts of the leanPCS hash name: the cells of a hashed message, and
   those a tail reads.
 -/
 
@@ -11,18 +11,17 @@ public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.B1.Pcs.HashShape
 
 /-!
-# The leanPCS hashes' contracts
+# The leanPCS hash's contracts
 
-`pcs_keccak` and `pcs_shake` hash the message cells at `msg`: `pcs_absorb` reads the `17 p` cells of
-the `p` pairs of blocks, `pairs_g = g^p`, and the tail the dispatch on `sel = g^s` picks reads the
-cells after them up to the message's last (`B1.Pcs.hashLast p s`). How many cells that is depends on
-`sel`'s value, so no static signature of a caller states them.
+`pcs_shake` hashes the message cells at `msg`: `pcs_absorb` reads the `17 p` cells of the `p` pairs
+of blocks, `pairs_g = g^p`, and the tail the dispatch on `sel = g^s` picks reads the cells after
+them up to the message's last (`B1.Pcs.hashLast p s`). How many cells that is depends on `sel`'s
+value, so no static signature of a caller states them.
 
 * `hashMsg msg pairs sel`: the message's cells, `0` to `hashLast p s` at `msg`;
-* `pcsKeccakSem`, `pcsShakeSem`: `pcs_keccak` and `pcs_shake` need them at entry;
+* `pcsShakeSem`: `pcs_shake` needs them at entry;
 * `tailMsg s blk`: the cells the tail `s` reads at `blk`, the cells after the pairs;
-* `keccakTailSem s`, `shakeTailSem s`: `pcs_keccak_tail__L{s}` and `pcs_shake_tail__L{s}` need them
-  at entry;
+* `shakeTailSem s`: `pcs_shake_tail__L{s}` needs them at entry;
 * `hashXpre`, `tailXpre s`: their runs exempt at entry, the pairs' cells `pcs_absorb` reads and a
   tail's cells.
 
@@ -50,11 +49,6 @@ def hashMsg (msg pairs sel : E) (y : K) : Prop :=
   ∃ p s i, p < 2 ^ 62 ∧ s < pcsTails ∧ pairs = gen ^ p ∧ sel = gen ^ s ∧ i ≤ hashLast p s ∧
     y = msg.limb 0 * addressOfIndex i
 
-/-- **`pcs_keccak`'s contract**, over `msg, pairs_g, sel, pad0, pad1` and its three returned words:
-at entry the message's cells. -/
-def pcsKeccakSem : SemC :=
-  ⟨5, 3, fun _ ws ↦ hashMsg (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0), fun _ _ _ ↦ False⟩
-
 /-- **`pcs_shake`'s contract**, over `msg, pairs_g, sel, pad` and its three returned words: at entry
 the message's cells. -/
 def pcsShakeSem : SemC :=
@@ -66,11 +60,6 @@ def tailCells (s : ℕ) : ℕ := tailOff (tailOdd s) + tailJ s + 1
 
 /-- **The cells the tail `s` reads** at `blk`. -/
 def tailMsg (s : ℕ) (blk : E) (y : K) : Prop := ∃ i < tailCells s, y = blk.limb 0 * addressOfIndex i
-
-/-- **`pcs_keccak_tail__L{s}`'s contract**, over `st, blk, pad0, pad1` and its three returned words:
-at entry the message's cells after the pairs. -/
-def keccakTailSem (s : ℕ) :
-    SemC := ⟨4, 3, fun _ ws ↦ tailMsg s (ws.getD 1 0), fun _ _ _ ↦ False⟩
 
 /-- **`pcs_shake_tail__L{s}`'s contract**, over `st, blk, pad` and its three returned words: at
 entry the message's cells after the pairs. -/

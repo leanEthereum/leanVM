@@ -14,7 +14,7 @@ public import LeanVM.Guest.Program.StatementsAndClaimLists
 
 A claim's bytes c are VERSION, n, the root (40 bytes), then n + 2 elements of E (ood, the point, the value), an element 24 bytes big-endian: c2, c1, c0. c is L = 90 + 24 n bytes, 16 a cell, its lane i the bytes 8 i to 8 i + 8. Element j starts at byte 42 + 24 j, byte 2 of lane 5 + 3 j, so it is four pieces: P, its bytes 0..6, at bytes 2..8 of that lane; Q and R, its bytes 6..14 and 14..22, the next two lanes; S, its bytes 22..24, at bytes 0..2 of the fourth. The last lane, 11 + 3 n, holds the value's S: what a hash appends goes at its byte 2. Every byte is a hinted window in the exponent, range checked and read through the window table (`byte_value`), and each hinted word is asserted equal to what its bytes rebuild. GEN ^ 8 is x^8: it moves a K value one byte up inside its limb.
 
-A claim's hash and a statement's hash absorb their whole blocks in a run-time chain, a pair of blocks a loop frame (`pcs_absorb`), and then what is left in a tail: one whole block if their count is odd, then the last block. The tail is specialized on `sel` = j + 9 odd, `odd` the parity of the count of whole blocks and j the last cell of the message within the last block. Cells are read up to cell j only, and the padding is data the guest writes.
+A claim's hash, its seed and a statement's hash are SHAKE256 read to 40 bytes (`pcs_shake`). Each absorbs its whole blocks in a run-time chain, a pair of blocks a loop frame (`pcs_absorb`), and then what is left in a tail: one whole block if their count is odd, then the last block. The tail is specialized on `sel` = j + 9 odd, `odd` the parity of the count of whole blocks and j the last cell of the message within the last block. Cells are read up to cell j only, and the padding is data the guest writes.
 -/
 
 namespace LeanVM.Guest.Program
@@ -80,20 +80,7 @@ inline_fn pcsTailStart (odd : Nat) (st blk : Word) : Sponge × Cells × Shifted 
     keccak_row [st[GEN ^ 0] + blk[GEN ^ 0], st[GEN] + blk[GEN], st[GEN ^ 2] + blk[GEN ^ 2], st[GEN ^ 3] + blk[GEN ^ 3], st[GEN ^ 4] + blk[GEN ^ 4], st[GEN ^ 5] + blk[GEN ^ 5], st[GEN ^ 6] + blk[GEN ^ 6], st[GEN ^ 7] + blk[GEN ^ 7], st[GEN ^ 8] + blk[GEN ^ 8]] prev (cap := st[9:13]) (out_odd := 1) (state := 1)
     return (.state prev, prev[9:13], ⟨blk, 8⟩)
 
-/-- The digests of the two Keccak-256 hashes whose whole block pairs are absorbed in the state at `st`, with `blk` the message cells after them: `pad0` and `pad1` are what each adds to the message's last cell, the counter byte and 0x01. Returns the first's two cells and the second's first. -/
-guest_fn pcsKeccakTail (sel : Nat) (st blk pad0 pad1 : Word) : Word × Word × Word := do
-  let j := sel % 9
-  let odd := sel / 9
-  let d0 ← B.stackBuf 2
-  let d1 ← B.stackBuf 2
-  let (sponge, cap, last) ← pcsTailStart odd st blk
-  let x0 ← pcsLastBlock sponge last j pad0
-  let x1 ← pcsLastBlock sponge last j pad1
-  keccak_row x0 d0 (cap := cap) (odd := odd) (two := 1)
-  keccak_row x1 d1 (cap := cap) (odd := odd) (two := 1)
-  return (d0[0], d0[1], d1[0])
-
-/-- SHAKE256 of the message whose whole block pairs are absorbed in the state at `st`, with `blk` the message cells after them and `pad` the padding's first byte, added to the message's last cell. Returns the first three cells of its state. -/
+/-- SHAKE256 of the message whose whole block pairs are absorbed in the state at `st`, with `blk` the message cells after them and `pad` the padding's first byte, 0x1F, added to the cell after the message's last byte: one byte 0x9F with the last block's 0x80 when the message ends one byte short of a block, and a block of padding alone, j = 0, when it ends on one. Returns the first three cells of its state. -/
 guest_fn pcsShakeTail (sel : Nat) (st blk pad : Word) : Word × Word × Word := do
   let j := sel % 9
   let odd := sel / 9
@@ -103,14 +90,7 @@ guest_fn pcsShakeTail (sel : Nat) (st blk pad : Word) : Word × Word × Word := 
   keccak_row x out (cap := cap) (odd := odd) (state := 1)
   return (out[0], out[1], out[2])
 
-/-- The two Keccak-256 hashes (`pcs_keccak_tail`) of the message cells at `msg`, whose whole blocks are 2 log(pairs_g) and the parity in `sel`. Returns the first's two cells and the second's first. -/
-guest_fn pcsKeccak (msg pairsG sel pad0 pad1 : Word) : Word × Word × Word := do
-  let (st, blk) ← pcsAbsorb.call msg pairsG
-  assert log sel < PCS_TAILS
-  let (d0, d1, d2) ← vm_dispatch log sel with s < PCS_TAILS => pcsKeccakTail s (st, blk, pad0, pad1)
-  return (d0, d1, d2)
-
-/-- SHAKE256 (`pcs_shake_tail`) of the message cells at `msg`, as `pcs_keccak`. Returns the first three cells of its state. -/
+/-- SHAKE256 (`pcs_shake_tail`) of the message cells at `msg`, whose whole blocks are 2 log(pairs_g) and the parity in `sel`. Returns the first three cells of its state: the five lanes of its first 40 bytes, lanes 0 to 3 two a cell and lane 4 with lane 5. -/
 guest_fn pcsShake (msg pairsG sel pad : Word) : Word × Word × Word := do
   let (st, blk) ← pcsAbsorb.call msg pairsG
   assert log sel < PCS_TAILS
@@ -171,8 +151,8 @@ guest_fn pcsPair (tabs el cells carry : Word) : Unit := do
   cells[GEN ^ 4] := s + pNext + Y_TOWER * qNext
   carry[GEN] := rNext + Y_TOWER * sNext
 
-/-- What the hashes of a claim of n variables need: the elements' pairs, n's parity, g to the last claim cell, the block pairs and tail of the Keccak-256 hashes and of SHAKE256, and what each adds to the last claim cell. The claim is (11 + 3 n) / 2 + 1 cells, and the Keccak-256 input has the tag's two cells before them. Returns them in that order. -/
-inline_fn pcsClaimShape (n : Nat) : Ex × Nat × Ex × Ex × Ex × Ex × Ex × Nat × Nat × Nat := do
+/-- What the hashes of a claim of n variables need: the elements' pairs, n's parity, g to the last claim cell, the block pairs and tail of the claim hash's SHAKE256 (of the tag and the claim) and of the seed's (of the claim), and what both add to the last claim cell, SHAKE256's padding byte. The claim is (11 + 3 n) / 2 + 1 cells, and the claim hash's input has the tag's two cells before them. Returns them in that order. -/
+inline_fn pcsClaimShape (n : Nat) : Ex × Nat × Ex × Ex × Ex × Ex × Ex × Nat := do
   let last := (11 + 3 * n) / 2
   let whole := (122 + 24 * n) / 136  -- the whole blocks of the tag and the claim
   let shake := (90 + 24 * n) / 136  -- those of the claim
@@ -180,7 +160,7 @@ inline_fn pcsClaimShape (n : Nat) : Ex × Nat × Ex × Ex × Ex × Ex × Ex × N
   let off := 10 - 8 * (n % 2)
   let j := 2 + last - 17 * whole / 2
   let shakeJ := last - 17 * shake / 2
-  return (GEN ^ (n / 2 + 1), n % 2, GEN ^ last, GEN ^ (whole / 2), GEN ^ (j + 9 * (whole % 2)), GEN ^ (shake / 2), GEN ^ (shakeJ + 9 * (shake % 2)), 2 ^ (8 * off + 8), 2 ^ (8 * off) + 2 ^ (8 * off + 8), 31 * 2 ^ (8 * off))
+  return (GEN ^ (n / 2 + 1), n % 2, GEN ^ last, GEN ^ (whole / 2), GEN ^ (j + 9 * (whole % 2)), GEN ^ (shake / 2), GEN ^ (shakeJ + 9 * (shake % 2)), 31 * 2 ^ (8 * off))
 
 /-- For odd n, the value is the element after the pairs: hinted into el_value[0], the record's value cell, it completes the claim's last three cells, at at[0], at[1] and at[2], from the carry the pairs left. Returns nothing. -/
 guest_fn pcsOddValue (tabs elValue carry at_ : Word) : Unit := do
@@ -231,12 +211,10 @@ guest_fn pcsClaim (nsel tabs point oodp out : Word) : Unit := do
   carry[GEN ^ 0] := hi2[3] + lo6[4] * GEN ^ 16 + Y_TOWER * hi2[4]
   -- Arms that are all inlined calls: the Keccak constants are set above them. An arm writes the constants into their cells, then makes each g-power and copies it into its cell.
   B.keccakConsts true
-  vm_match log nsel into sh = [_, _, _, _, _, _, _, _, _, _] for i < PCS_N_SIZES =>
-    let (pairsG, odd, endG, kpairsG, ksel, spairsG, ssel, pad0, pad1, shakePad) ← pcsClaimShape (i + PCS_MIN_VARIABLES)
+  vm_match log nsel into sh = [_, _, _, _, _, _, _, _] for i < PCS_N_SIZES =>
+    let (pairsG, odd, endG, kpairsG, ksel, spairsG, ssel, shakePad) ← pcsClaimShape (i + PCS_MIN_VARIABLES)
     sh[1] := odd
-    sh[7] := pad0
-    sh[8] := pad1
-    sh[9] := shakePad
+    sh[7] := shakePad
     sh[0] := Ex.act (val pairsG)
     sh[2] := Ex.act (val endG)
     sh[3] := Ex.act (val kpairsG)
@@ -250,9 +228,7 @@ guest_fn pcsClaim (nsel tabs point oodp out : Word) : Unit := do
   let ksel := sh[4]
   let spairsG := sh[5]
   let ssel := sh[6]
-  let pad0 := sh[7]
-  let pad1 := sh[8]
-  let shakePad := sh[9]
+  let shakePad := sh[7]
   assert log pairsG < PCS_PAIRS_CAP + 1
   for m in mul_range 1 pairsG carrying tabs, el, cells, carry do
     let m2 ← val (m * m)
@@ -265,7 +241,7 @@ guest_fn pcsClaim (nsel tabs point oodp out : Word) : Unit := do
   else
     at_[GEN ^ 2] := lastCarry[GEN ^ 0]
     out[GEN ^ CR_VALUE] := el[ng * GEN]
-  let (h01, h23, h45) ← pcsKeccak.call msg kpairsG ksel pad0 pad1
+  let (h01, h23, h45) ← pcsShake.call msg kpairsG ksel shakePad
   let (s01, s23, s45) ← pcsShake.call cells spairsG ssel shakePad
   out[GEN ^ CR_OOD] := el[GEN ^ 0]
   let (s4, _s5) ← splitLimbs s45
@@ -296,24 +272,23 @@ guest_fn pcsPack (lanes cells nG : Word) : Unit := do
     let packed ← val (lanes[(i * i : Ex)] + Y_TOWER * lanes[(i * i * GEN : Ex)])
     cells[i] := packed
 
-/-- What the hashes of a statement of k claims need: g to its whole cells of hashes, k's parity, g to the last lane, the block pairs and tail of its two Keccak-256 hashes, and what each adds to the cell after the whole cells: the counter byte and 0x01, at byte 8 when the last lane is alone in that cell. Returns them in that order. -/
-inline_fn pcsStatementShape (k : Nat) : Ex × Nat × Ex × Ex × Ex × Nat × Nat := do
+/-- What the hash of a statement of k claims needs: g to its whole cells of hashes, k's parity, g to the last lane, the block pairs and tail of its SHAKE256, and what it adds to the cell after the whole cells: SHAKE256's padding byte, at byte 8 when the last lane is alone in that cell. At k = 6 the input is two whole blocks, and the tail one block of padding alone. Returns them in that order. -/
+inline_fn pcsStatementShape (k : Nat) : Ex × Nat × Ex × Ex × Ex × Nat := do
   let half := 5 * k / 2
   let whole := (32 + 40 * k) / 136
   let off := 8 * (k % 2)
   let j := 2 + half - 17 * whole / 2
-  return (GEN ^ half, k % 2, GEN ^ (5 * k - 1), GEN ^ (whole / 2), GEN ^ (j + 9 * (whole % 2)), 2 ^ (8 * off + 8), 2 ^ (8 * off) + 2 ^ (8 * off + 8))
+  return (GEN ^ half, k % 2, GEN ^ (5 * k - 1), GEN ^ (whole / 2), GEN ^ (j + 9 * (whole % 2)), 31 * 2 ^ (8 * off))
 
-/-- The statement of k claims, ksel = g^(k - 1), from `hl`, the five lanes of each claim hash in order (K values): the two Keccak-256 hashes of the statement tag, the 40 k bytes and a counter byte, its five lanes written to slot[0..3] two a cell. Returns nothing. -/
+/-- The statement of k claims, ksel = g^(k - 1), from `hl`, the five lanes of each claim hash in order (K values): the first 40 bytes of SHAKE256 of the statement tag and the 40 k bytes, its five lanes written to slot[0..3] two a cell. Returns nothing. -/
 guest_fn pcsStatement (hl slot ksel : Word) : Unit := do
   assert log ksel < PCS_MAX_CLAIMS
   -- Arms that are all inlined calls, as in `pcs_claim`.
   B.keccakConsts true
-  vm_match log ksel into sh = [_, _, _, _, _, _, _] for i < PCS_MAX_CLAIMS =>
-    let (halfG, odd, laneG, pairsG, sel, pad0, pad1) ← pcsStatementShape (i + 1)
+  vm_match log ksel into sh = [_, _, _, _, _, _] for i < PCS_MAX_CLAIMS =>
+    let (halfG, odd, laneG, pairsG, sel, pad) ← pcsStatementShape (i + 1)
     sh[1] := odd
-    sh[5] := pad0
-    sh[6] := pad1
+    sh[5] := pad
     sh[0] := Ex.act (val halfG)
     sh[2] := Ex.act (val laneG)
     sh[3] := Ex.act (val pairsG)
@@ -323,8 +298,7 @@ guest_fn pcsStatement (hl slot ksel : Word) : Unit := do
   let laneG := sh[2]
   let pairsG := sh[3]
   let sel := sh[4]
-  let pad0 := sh[5]
-  let pad1 := sh[6]
+  let pad := sh[5]
   -- The tag, the whole cells of the hashes, then the last lane, alone in its cell when k is odd, else a zero cell.
   let msg ← B.heapBuf (PCS_STMT_CELLS + 3)
   msg[GEN ^ 0] := PCS_STATEMENT_TAG_0
@@ -336,7 +310,7 @@ guest_fn pcsStatement (hl slot ksel : Word) : Unit := do
     tail[GEN ^ 2] := hl[laneG]
   else
     tail[GEN ^ 2] := 0
-  let (d01, d23, d45) ← pcsKeccak.call msg pairsG sel pad0 pad1
+  let (d01, d23, d45) ← pcsShake.call msg pairsG sel pad
   let (l4, _l5) ← splitLimbs d45
   slot[GEN ^ 0] := d01
   slot[GEN] := d23

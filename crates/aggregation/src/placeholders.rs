@@ -1089,17 +1089,14 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     let mut head = [0; 16];
     head[..tag.len()].copy_from_slice(tag);
     head[tag.len()] = pcs::VERSION;
-    // The guest hashes the whole blocks of `tag32 || x` once and then one last block for each counter: the counter
-    // and Keccak's two padding bytes fit the last block with what is left of `x`, a claim or a statement's claim
-    // hashes.
-    let lengths = (pcs::MIN_VARIABLES..=pcs::MAX_VARIABLES)
-        .map(|n| 2 + pcs::DIGEST_BYTES + pcs::EXT_BYTES * (n + 2))
-        .chain((1..=pcs::MAX_CLAIMS_PER_STATEMENT).map(|k| pcs::STATEMENT_BYTES * k));
-    for length in lengths {
-        assert!(
-            (32 + length) % verifier::RATE + 2 <= verifier::RATE,
-            "an input of {length} bytes"
-        );
+    // The guest hashes `tag32 || x`, `x` a claim or a statement's claim hashes, by SHAKE256: its whole blocks in a
+    // chain, then a last block holding what is left of `x` and the padding, 0x1F after `x` and 0x80 at the block's
+    // last byte (one byte 0x9F when `x` ends one byte short of a block, and a block of padding alone when it ends on
+    // one, as a statement of six claims does). The 0x1F goes in the claim's last cell, at byte 10 - 8 (n % 2): a claim
+    // never ends on a cell.
+    for n in pcs::MIN_VARIABLES..=pcs::MAX_VARIABLES {
+        let length = 2 + pcs::DIGEST_BYTES + pcs::EXT_BYTES * (n + 2);
+        assert!(length % 16 == 10 - 8 * (n % 2), "a claim of {n} variables");
     }
     ph.set("PCS_OOD_HEAD", pack_16_bytes(&head));
     ph.set("PCS_OOD_LEN", tag.len() + 2 + pcs::DIGEST_BYTES + 1);

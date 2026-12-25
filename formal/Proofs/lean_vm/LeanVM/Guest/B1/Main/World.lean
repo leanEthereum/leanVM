@@ -361,7 +361,8 @@ theorem windows (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c 
   have htot : (segsOf σ K).a (segsOf σ K).NC = LXS σ + LSS σ + LPS σ := a_total MF hK
   refine ⟨fun m hm => ?_, fun m₁ m₂ h12 hm₂ heq => ?_, htot, by omega⟩
   · -- each writer's window, in its region's table
-    rcases (segsOf σ K).cases (by rw [htot]; exact hm) with ⟨r, hr, j, hj, rfl⟩ | ⟨c, hc, r, hr, j, hj, rfl⟩
+    rcases (segsOf σ K).raw_or_entry (by rw [htot]; exact hm) with
+      ⟨r, hr, j, hj, rfl⟩ | ⟨c, hc, r, hr, j, hj, rfl⟩
     · rw [((segsOf σ K).raw hr hj).2, pOf_raw hr hj, (segsOf σ K).wmark_raw ((segsOf σ K).raw hr hj).1]
       exact hR.win hr hj
     · rw [((segsOf σ K).entry hc hr hj).2, pOf_kid hc hr hj]
@@ -396,7 +397,7 @@ theorem raw_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (
   lt_of_lt_of_le ((segsOf σ K).raw hr hj).1 (raws_le MF hK)
 
 /-- Entry `j` of child `c`'s list of region `r` is a writer. -/
-theorem entry_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {c r j : ℕ}
+theorem kid_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {c r j : ℕ}
     (hc : c < lg σ 9) (hr : r ≤ 2) (hj : j < (K c).len r) :
     (segsOf σ K).lo c r + j < LXS σ + LSS σ + LPS σ := by
   have h2 := ((segsOf σ K).lo_le c hr).2
@@ -409,7 +410,7 @@ theorem entry_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c
 theorem kid_off (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
     (hR : RawSlots rd σ wX wS wP rx rs rp) {c r j : ℕ} (hc : c < lg σ 9) (hr : r ≤ 2)
     (hj : j < (K c).len r) : slotCells * (K c).slot r j = (K c).off r j := by
-  have := (windows MF hK hR).dvd (entry_lt MF hK hc hr hj)
+  have := (windows MF hK hR).dvd (kid_lt MF hK hc hr hj)
   rwa [pOf_kid hc hr hj] at this
 
 /-- **A raw check's offset is its window's slot's.** -/

@@ -17,7 +17,6 @@ import LeanVM.Guest.Data.ValNames.«pcs_leaf0»
 import LeanVM.Guest.Data.ValNames.«pcs_leaf1»
 import LeanVM.Guest.B1.Opening.Level0
 import LeanVM.Guest.B1.Opening.QueriesLeaf
-import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
 
 /-!
@@ -298,9 +297,9 @@ theorem pcsLeaf0H_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf0H → a.Holds rd σ
       ∀ j < 32, (σ (.n (2 + j))).limb 2 = 0 := by
   have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf0H) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
     fun t ht a ha ↦ hA a (ht _ ha)
-  have hpadA := oqPad_values (rd := rd) (σ := σ) (pr := 36)
+  have hpadA := oqPad_values (rd := rd) (σ := σ) (pr := val% «pcs_leaf0» "pad_run")
     (sub _ (fun s hs ↦ by simp only [pcsLeaf0H, List.mem_append]; tauto))
-  have hsp := sub (spongeT pl0Pk 36 41 4)
+  have hsp := sub (spongeT pl0Pk (val% «pcs_leaf0» "pad_run") (val% «pcs_leaf0» "sponge") 4)
     (fun s hs ↦ by simp only [pcsLeaf0H, List.mem_append]; tauto)
   have cPadLo : σ (.n (val% «pcs_leaf0» "pad_lo")) = word 31 0 :=
     hA (.const _ _) (by simp [pcsLeaf0H])
@@ -328,9 +327,8 @@ theorem pcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Holds rd σ
       leafNodeOf 0 σ = leafDigest (leafRow 0 σ) := by
   have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf0R) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
     fun t ht a ha ↦ hA a (List.mem_append_left _ (ht _ ha))
-  have hload := sub (l0LoadT (.n 0) 120 eqw0)
-    (fun s hs ↦ by simp only [pcsLeaf0R, List.mem_append]; tauto)
-  have hfold := sub (l0FoldT 0 120 2 144)
+  have hload := sub pl0Load (fun s hs ↦ by simp only [pcsLeaf0R, List.mem_append]; tauto)
+  have hfold := sub pl0Fold
     (fun s hs ↦ by simp only [pcsLeaf0R, List.mem_append]; tauto)
   have hst : LoadHolds rd (σ (.n (val% «pcs_leaf0» "query"))) qFold
       (σ (.n (val% «pcs_leaf0» "fold"))) :=
@@ -350,9 +348,10 @@ theorem pcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Holds rd σ
   unfold LeafIf
   rw [hdig]
   refine ⟨⟨hlen, nodeIf_of_frameAddr hF hS, fun alphas hal hE ↦ ?_⟩, nodeOfCells_state hS⟩
-  have := l0Fold_sound (z := 0) (w := 120) (b := 2) (D := 144) (by decide) hfold l0Prep_zero
-    (fun c hc ↦ htop c hc) hal (l0Load_sound hload hal hE)
-  rw [show l0Val 0 144 = 292 from rfl, ← leafRow_zero] at this
+  have := l0Fold_sound (by decide) hfold l0Prep_zero (fun c hc ↦ htop c hc) hal
+    (l0Load_sound hload hal hE)
+  rw [show l0Val 0 (val% «pcs_leaf0» "dot") = val% «pcs_leaf0» "fold" from rfl,
+    ← leafRow_zero] at this
   rw [← this]
   exact hst
 
@@ -396,9 +395,9 @@ theorem pcsLeaf1H_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf1H → a.Holds rd σ
       ∀ j < 48, (σ (.n (2 + j))).limb 2 = 0 := by
   have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf1H) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
     fun t ht a ha ↦ hA a (ht _ ha)
-  have hpadA := oqPad_values (rd := rd) (σ := σ) (pr := 53)
+  have hpadA := oqPad_values (rd := rd) (σ := σ) (pr := val% «pcs_leaf1» "pad_run")
     (sub _ (fun s hs ↦ by simp only [pcsLeaf1H, List.mem_append]; tauto))
-  have hsp := sub (spongeT pl1Pk 53 58 6)
+  have hsp := sub (spongeT pl1Pk (val% «pcs_leaf1» "pad_run") (val% «pcs_leaf1» "sponge") 6)
     (fun s hs ↦ by simp only [pcsLeaf1H, List.mem_append]; tauto)
   have cPadLo : σ (.n (val% «pcs_leaf1» "pad_lo")) = word 31 0 :=
     hA (.const _ _) (by simp [pcsLeaf1H])
@@ -429,10 +428,8 @@ theorem pcsLeaf1A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf1A → a.Holds rd σ
       leafNodeOf 1 σ = leafDigest (leafRow 1 σ) := by
   have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf1R) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
     fun t ht a ha ↦ hA a (List.mem_append_left _ (ht _ ha))
-  have hsplit := sub (oqSplitsT pl1Oq 2 181)
-    (fun s hs ↦ by simp only [pcsLeaf1R, List.mem_append]; tauto)
-  have hdot := sub (dotT (.n 0) 341 (oqLane 181) 32)
-    (fun s hs ↦ by simp only [pcsLeaf1R, List.mem_append]; tauto)
+  have hsplit := sub pl1Splits (fun s hs ↦ by simp only [pcsLeaf1R, List.mem_append]; tauto)
+  have hdot := sub pl1Dot (fun s hs ↦ by simp only [pcsLeaf1R, List.mem_append]; tauto)
   have hst : LoadHolds rd (σ (.n (val% «pcs_leaf1» "query"))) qFold
       (σ (.n (val% «pcs_leaf1» "fold"))) :=
     hA (.load _ _ _) (by simp [pcsLeaf1A, pcsLeaf1R])
@@ -452,11 +449,11 @@ theorem pcsLeaf1A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf1A → a.Holds rd σ
   unfold LeafIf
   rw [hdig]
   refine ⟨⟨hlen, nodeIf_of_frameAddr hF hS, fun alphas hal hE ↦ ?_⟩, nodeOfCells_state hS⟩
-  have := oqFold_sound (s := pl1Oq) (b := 2) (S := 181) (D := 341) (eqw := .n 0) (by decide)
-    (by decide) hsplit hdot (fun j hj ↦ htop j (by
-      have : pl1Oq.ncells = 48 := rfl
-      omega)) hal hE
-  rw [show dotAcc 341 (pl1Oq.I - 1) = 435 from rfl, ← hrow] at this
+  have := oqFold_sound (s := pl1Oq) (by decide) (by decide) hsplit hdot (fun j hj ↦ htop j (by
+    have : pl1Oq.ncells = 48 := rfl
+    omega)) hal hE
+  rw [show dotAcc (val% «pcs_leaf1» "dot") (pl1Oq.I - 1) = val% «pcs_leaf1» "fold" from rfl,
+    ← hrow] at this
   rw [← this]
   exact hst
 

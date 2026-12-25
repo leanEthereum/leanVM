@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.OpenSigma
-public import LeanVM.Guest.B1.Pcs.OpenData
+public import LeanVM.Guest.B1.Pcs.OpenWords
 import LeanVM.Guest.B1.Pcs.OpenSound
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Common.Find

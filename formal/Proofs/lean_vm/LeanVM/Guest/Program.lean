@@ -34,7 +34,6 @@ def program : List (String × List GFn) := [
   ("plain_round", [plainRound]),
   ("pcs_absorb_pair", [pcsAbsorbPair]),
   ("pcs_absorb", [pcsAbsorb]),
-  ("pcs_keccak", [pcsKeccak] ++ (List.range 18).map pcsKeccakTail),
   ("pcs_shake", [pcsShake] ++ (List.range 18).map pcsShakeTail),
   ("pcs_lane", [pcsLane]),
   ("pcs_reverse", [pcsReverse]),

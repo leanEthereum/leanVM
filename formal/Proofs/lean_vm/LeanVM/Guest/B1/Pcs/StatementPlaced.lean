@@ -26,7 +26,7 @@ import Mathlib.Tactic.Ring
 
 `pcs_statement` writes its message in its own `HeapBuf`: the tag's two cells, the claims' hashes'
 lanes two a cell (`pcs_pack`), then the last lane alone or a zero cell (`statementCells`). It
-hashes the message with `pcs_keccak` and writes the statement's three cells at `slot`.
+hashes the message with `pcs_shake` and writes the statement's three cells at `slot`.
 
 Its body is a `match` on `ksel` of constants, then a flat run with a branch on the count's parity.
 At the honest valuation the selector's word is `g^(k - 1)`, so the body walks the flat run at that
@@ -130,9 +130,9 @@ noncomputable def snSelOk (r : ℕ) : Prop :=
     (snSel r).filterMap Main.Stmt.callS =
       [(none, fn_idx% «pcs_pack», [.n (val% «pcs_statement» "hl"),
           .n (val% «pcs_statement» "s6#1"), .n (val% «pcs_statement» "half_g")], []),
-        (none, fn_idx% «pcs_keccak», [.n (val% «pcs_statement» "msg"),
+        (none, fn_idx% «pcs_shake», [.n (val% «pcs_statement» "msg"),
           .n (val% «pcs_statement» "pairs_g"), .n (val% «pcs_statement» "sel"),
-          .n (val% «pcs_statement» "pad0"), .n (val% «pcs_statement» "pad1")],
+          .n (val% «pcs_statement» "pad")],
           [.n (val% «pcs_statement» "d01"), .n (val% «pcs_statement» "d23"),
             .n (val% «pcs_statement» "d45")])] ∧
     ((snSel r).flatMap loadsAll).all (fun q ↦ snLoads.contains q) = true
@@ -154,8 +154,7 @@ theorem snσ (ρ : SnName → E) :
     snMap.sig ρ (.n (val% «pcs_statement» "s6#1")) = ρ .msg * word 4 0 ∧
     snMap.sig ρ (.n (val% «pcs_statement» "pairs_g")) = ρ .pairs ∧
     snMap.sig ρ (.n (val% «pcs_statement» "sel")) = ρ .sel ∧
-    snMap.sig ρ (.n (val% «pcs_statement» "pad0")) = ρ .pad0 ∧
-    snMap.sig ρ (.n (val% «pcs_statement» "pad1")) = ρ .pad1 ∧
+    snMap.sig ρ (.n (val% «pcs_statement» "pad")) = ρ .pad ∧
     snMap.sig ρ (.n (val% «pcs_statement» "d01")) = ρ .d0 ∧
     snMap.sig ρ (.n (val% «pcs_statement» "d23")) = ρ .d1 ∧
     snMap.sig ρ (.n (val% «pcs_statement» "d45")) = ρ .d2 ∧
@@ -163,7 +162,7 @@ theorem snσ (ρ : SnName → E) :
     snMap.sig ρ (.n (val% «pcs_statement» "tail")) = ρ .msg * ρ .half :=
   ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
-    by kernel_rfl, by kernel_rfl, by kernel_rfl⟩
+    by kernel_rfl, by kernel_rfl⟩
 
 /-- `pcs_statement` pops nothing and is exact on every valid tree. -/
 theorem sn_static : NoWitG fn_idx% «pcs_statement» ∧ ExactOk fn_idx% «pcs_statement» :=
@@ -176,23 +175,22 @@ theorem sn_static : NoWitG fn_idx% «pcs_statement» ∧ ExactOk fn_idx% «pcs_s
 noncomputable def statementB (k : ℕ) : ℕ :=
   Deployed.fs fn_idx% «pcs_statement» + pcsStmtMsg +
     (packC + packS * statementHalf k +
-      (hashC fn_idx% «pcs_keccak» ktailFns + absorbIter * (statementWhole k / 2)))
+      (hashC fn_idx% «pcs_shake» stailFns + absorbIter * (statementWhole k / 2)))
 
-/-- `pcs_statement`'s callees at `k` hashes: `pcs_pack` on the lanes and the message, `pcs_keccak`
+/-- `pcs_statement`'s callees at `k` hashes: `pcs_pack` on the lanes and the message, `pcs_shake`
 on the message, at the buffer `g^c`. -/
 noncomputable def snKids (hashes : List Bytes) (hlE c : ℕ) : List Kid :=
   [⟨fn_idx% «pcs_pack», true,
       [gen ^ hlE, gen ^ (c + 2), gen ^ statementHalf hashes.length],
       [(hlE, (hashLanes hashes).map fun w ↦ ofK (K.ofLane w)), (c, statementCells hashes)],
       Returns []⟩,
-    ⟨fn_idx% «pcs_keccak», true,
+    ⟨fn_idx% «pcs_shake», true,
       [gen ^ c, gen ^ (statementWhole hashes.length / 2), gen ^ statementSel hashes.length,
-        counterPad (tag32 statementTag ++ hashes.flatten).length 0,
-        counterPad (tag32 statementTag ++ hashes.flatten).length 1],
+        byteCell (tag32 statementTag ++ hashes.flatten).length 0x1F],
       [(c, statementCells hashes)],
-      Returns [cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [0])) false 0,
-        cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [0])) false 1,
-        cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [1])) false 0]⟩]
+      Returns [cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 0,
+        cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 1,
+        cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 2]⟩]
 
 /-- **`pcs_statement` is complete, placed**, by a tree that pops nothing and is exact: for `k`
 hashes of `40` bytes, `1 ≤ k ≤ PCS_MAX_CLAIMS`, their lanes at `g^hlE` and the statement's three
@@ -219,9 +217,9 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     simp only [statementWhole, pcsMaxBlockPairs]; omega
   rw [← hashLanes_words] at hhl
   rw [slotCells_eq] at hslot
-  set d0 := cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [0])) false 0
-  set d1 := cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [0])) false 1
-  set d2 := cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [1])) false 0
+  set d0 := cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 0
+  set d1 := cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 1
+  set d2 := cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 2
   have key := completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) (find% «pcs_statement»)
     sn_not_loop 16 Lin [gen ^ hlE, gen ^ slotE, gen ^ (k - 1)] [] (pre := snSel (k - 1)) (vs := [])
     hflat haddrs [pcsStmtMsg] (fun _ ↦ [statementCells hashes])
@@ -229,9 +227,9 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     (fun fp ↦ snKids hashes hlE (fp + Deployed.fs fn_idx% «pcs_statement»)) (fun _ _ ↦ True)
     (fun _ ↦ [fun _ ↦ True, fun _ ↦ True])
     [packC + packS * statementHalf k,
-      hashC fn_idx% «pcs_keccak» ktailFns + absorbIter * (statementWhole k / 2)]
+      hashC fn_idx% «pcs_shake» stailFns + absorbIter * (statementWhole k / 2)]
     (packC + packS * statementHalf k +
-      (hashC fn_idx% «pcs_keccak» ktailFns + absorbIter * (statementWhole k / 2)))
+      (hashC fn_idx% «pcs_shake» stailFns + absorbIter * (statementWhole k / 2)))
     (fun fp ↦ ⟨fun _ ↦ ?_, fun _ ↦ ?_, trivial⟩)
     (fun fp ↦ by simp [snKids, kidsBoundL])
     (fun _ _ ↦ le_rfl) (fun fp kd hkd _ i hi ↦ ?_) (fun fp rd hB hLin kd hkd ↦ ?_) ?_
@@ -245,8 +243,8 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     refine ⟨Da.reads_of_memL hL List.mem_cons_self, fun j hj ↦ ?_⟩
     rw [pow_add]
     exact ((statementCells_reads hashes _).mp hm).2.1 j hj
-  · -- `pcs_keccak`
-    have h := pcs_keccak_counter_completeAt (cert := cert) hok hpm hlc (statementCells_tops hashes)
+  · -- `pcs_shake`
+    have h := pcs_shake_sponge_completeAt (cert := cert) hok hpm hlc (statementCells_tops hashes)
       (statement_holdsBytes hb40)
       (msgE := fp + Deployed.fs fn_idx% «pcs_statement»)
       (Lin := [(fp + Deployed.fs fn_idx% «pcs_statement», statementCells hashes)])
@@ -306,20 +304,19 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
   obtain ⟨y', t1', t2', hr'⟩ := range_of_lowDef hlow (k := statementHalf k) (K := pcsStmtCells)
     (by rw [hhalf]; simp only [pcsStmtCells]; omega) (by decide)
   set ρ := snVal (gen ^ hlE) (gen ^ slotE) (gen ^ (k - 1)) y t1 t2 (word (k % 2) 0)
-    (counterPad (32 + 40 * k) 0) (counterPad (32 + 40 * k) 1) (gen ^ statementHalf k)
-    (gen ^ (5 * k - 1)) (gen ^ (statementWhole k / 2)) (gen ^ statementSel k) (gen ^ c) y' t1' t2'
-    last d0 d1 d2 with hρ
-  obtain ⟨sKsel, sMsg, sHl, sSlot, sHalf, sCells, sPairs, sSel, sPad0, sPad1, sD0, sD1, sD2,
-    sLane, sTail⟩ := snσ ρ
+    (byteCell (32 + 40 * k) 0x1F) (gen ^ statementHalf k) (gen ^ (5 * k - 1))
+    (gen ^ (statementWhole k / 2)) (gen ^ statementSel k) (gen ^ c) y' t1' t2' last d0 d1 d2 with hρ
+  obtain ⟨sKsel, sMsg, sHl, sSlot, sHalf, sCells, sPairs, sSel, sPad, sD0, sD1, sD2, sLane,
+    sTail⟩ := snσ ρ
   simp only [hρ, snVal] at sKsel sMsg sHl sSlot sHalf sCells sPairs sSel
-  simp only [hρ, snVal] at sPad0 sPad1 sD0 sD1 sD2 sLane sTail
+  simp only [hρ, snVal] at sPad sD0 sD1 sD2 sLane sTail
   set σ := snMap.sig ρ with hσ
   have hfc : flatCalls (snSel (k - 1)) σ =
       [⟨fn_idx% «pcs_pack», [.n (val% «pcs_statement» "hl"), .n (val% «pcs_statement» "s6#1"),
           .n (val% «pcs_statement» "half_g")], [], true⟩,
-        ⟨fn_idx% «pcs_keccak», [.n (val% «pcs_statement» "msg"),
+        ⟨fn_idx% «pcs_shake», [.n (val% «pcs_statement» "msg"),
           .n (val% «pcs_statement» "pairs_g"), .n (val% «pcs_statement» "sel"),
-          .n (val% «pcs_statement» "pad0"), .n (val% «pcs_statement» "pad1")],
+          .n (val% «pcs_statement» "pad")],
           [.n (val% «pcs_statement» "d01"), .n (val% «pcs_statement» "d23"),
             .n (val% «pcs_statement» "d45")], true⟩] := by
     unfold flatCalls
@@ -331,25 +328,24 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     refine ⟨rfl, rfl, fun _ ↦ ⟨?_, (ho1 rfl).1.symm⟩, rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, trivial⟩
     · simp only [List.map_cons, List.map_nil, sHl, sCells, sHalf, e4, ← pow_add]
       rfl
-    · simp only [List.map_cons, List.map_nil, sMsg, sPairs, sSel, sPad0, sPad1, hD]
+    · simp only [List.map_cons, List.map_nil, sMsg, sPairs, sSel, sPad, hD]
       rfl
     · rw [(ho2 rfl).1]
       simp only [List.map_cons, List.map_nil, sD0, sD1, sD2]
-  -- `pcs_keccak`'s relation, from its placed tree
-  have hkRel : coreProgram.Rel rd fn_idx% «pcs_keccak»
-      [gen ^ c, gen ^ (statementWhole k / 2), gen ^ statementSel k, counterPad (32 + 40 * k) 0,
-        counterPad (32 + 40 * k) 1] [d0, d1, d2] := by
+  -- `pcs_shake`'s relation, from its placed tree
+  have hkRel : coreProgram.Rel rd fn_idx% «pcs_shake»
+      [gen ^ c, gen ^ (statementWhole k / 2), gen ^ statementSel k,
+        byteCell (32 + 40 * k) 0x1F] [d0, d1, d2] := by
     obtain ⟨R, Dacc, Dk, b', N', hkf⟩ := hKF σ hcm
     rw [hfc] at hkf
     obtain ⟨m1, n1, Rk1, Dk1, -, -, -, m2, n2, Rk2, Dk2, -, -, h2, -⟩ := hkf
     obtain ⟨t, ⟨htn, hv, -⟩, -⟩ := h2
     have := Tree.Valid.rel t hv
-    simp only [List.map_cons, List.map_nil, sMsg, sPairs, sSel, sPad0, sPad1, sD0, sD1, sD2,
-      htn] at this
+    simp only [List.map_cons, List.map_nil, sMsg, sPairs, sSel, sPad, sD0, sD1, sD2, htn] at this
     exact this
-  have hsat := snRef_sat (rd := rd) fn_idx% «pcs_pack» fn_idx% «pcs_keccak»
+  have hsat := snRef_sat (rd := rd) fn_idx% «pcs_pack» fn_idx% «pcs_shake»
     (fun rd ↦ coreProgram.Rel rd fn_idx% «pcs_pack»)
-    (fun rd ↦ coreProgram.Rel rd fn_idx% «pcs_keccak») (last := last) h1 h16 hr htag hr' hpack hite
+    (fun rd ↦ coreProgram.Rel rd fn_idx% «pcs_shake») (last := last) h1 h16 hr htag hr' hpack hite
     hkRel (limb2_cellN _ _ _) hsl
   obtain ⟨hp', -, hh⟩ := Map.checkC_bwd_at (m := snMap) (pos := []) (kret := fun r ↦ r = [])
     sn_linked rfl hsat rfl (sn_callsOk rd)

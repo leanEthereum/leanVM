@@ -48,22 +48,6 @@ open LeanPcs
 
 @[expose] public section
 
-/-- A level's values the return set names, in each specialisation: its parameters, the words it
-loads from its shape and its record, `g^folds`, and the squeezes' count `vSqzG`. -/
-abbrev vLv : V := .n LevelV.lv
-abbrev vLs : V := .n LevelV.ls
-abbrev vPt : V := .n LevelV.pt
-abbrev vTabs : V := .n LevelV.tabs
-abbrev vStored : V := .n LevelV.stored
-abbrev vMusel : V := .n LevelV.musel
-abbrev vPair : V := .n LevelV.pair
-abbrev vNg : V := .n LevelV.nq
-abbrev vOod : V := .n LevelV.ood
-abbrev vQueries : V := .n LevelV.queries
-abbrev vFoldsG : V := .n LevelV.foldG
-abbrev vSqzG0 : V := .n LevelV.sqzTwo
-abbrev vSqzG : V := .n LevelV.sqzG
-
 /-- A statement of a flat block with calls: an atom, a call, a dispatch, or a `match` of atom arms.
 -/
 def flatCb : Stmt → Bool
@@ -172,27 +156,32 @@ theorem mem_head {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelHead fol
   simp only [levelBody, List.mem_append]
   tauto
 
-theorem mem_mid {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelMid) :
+theorem mem_midA {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelMidA) :
     s ∈ levelBody folds tree := by
-  simp only [levelBody, List.mem_append]
+  simp only [levelBody, levelMid, List.mem_append]
   tauto
 
-theorem mem_tail {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelTail tree 185) :
+theorem mem_midB {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelMidB) :
+    s ∈ levelBody folds tree := by
+  simp only [levelBody, levelMid, List.mem_append]
+  tauto
+
+theorem mem_tail {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelTail tree) :
     s ∈ levelBody folds tree := by
   simp only [levelBody, List.mem_append]
   tauto
 
 /-- **A level's return set**, on a returning path of `levelBody folds tree` whose events hold, at a
 level's shape before the final one: where a call event of a fold arm gives `foldRoundsPost` in `G`,
-one of the out-of-domain point's arm `m` gives `pointPost 2 (m + PCS_LEVEL_MU_MIN)`, one of the positions'
-arm `p` gives `positionsPost (192 / pairDepth p)`, and one of the tree gives the folds of as many
-queries as its fourth word says. `A` is the body but its return. -/
+one of the out-of-domain point's arm `m` gives `pointPost 2 (m + PCS_LEVEL_MU_MIN)`, one of the
+positions' arm `p` gives `positionsPost (192 / pairDepth p)`, and one of the tree gives the folds
+of as many queries as its fourth word says. `A` is the body but its return. -/
 theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A : List Stmt}
     (hsplit : levelBody folds tree = A ++ [.ret []]) (hF : FlatC A) (hf64 : folds < 64)
     {es : List Ev} {vs : List V} (hw : walk σ (levelBody folds tree) = .ret es vs)
     (hholds : ∀ e ∈ es, e.Holds rd σ)
     {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l + 1 < levelCount n)
-    (hsh : LevelShapeAt rd (σ vLs) n l)
+    (hsh : LevelShapeAt rd (σ (.n LevelV.ls)) n l)
     (hfold : ∀ f ∈ foldArms, ∀ args rets, Ev.call f args rets ∈ es → ∀ y,
       foldRoundsPost rd ((args ++ rets).map σ) y → G y)
     (hood : ∀ m < pcsMus, ∀ args rets, Ev.call (spfName (m + pcsMuMin)) args rets ∈ es → ∀ y,
@@ -216,23 +205,25 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
   have hat : ∀ a : Atom, Stmt.atom a ∈ levelBody folds tree → a.Holds rd σ := fun a ha ↦
     hholds _ (atom_mem_walk hA (mem ha nofun))
   -- the body's atoms
-  have lStored : LoadHolds rd (σ vLs) lsSqz (σ vStored) :=
-    hat (.load vStored vLs lsSqz) (mem_head (by simp [levelHead]))
-  have lMusel : LoadHolds rd (σ vLs) lsMusel (σ vMusel) :=
-    hat (.load vMusel vLs lsMusel) (mem_head (by simp [levelHead]))
-  have lPair : LoadHolds rd (σ vLs) lsPair (σ vPair) :=
-    hat (.load vPair vLs lsPair) (mem_head (by simp [levelHead]))
-  have lNg : LoadHolds rd (σ vLs) lsQ (σ vNg) :=
-    hat (.load vNg vLs lsQ) (mem_head (by simp [levelHead]))
-  have cFoldsG : σ vFoldsG = word (2 ^ folds) 0 :=
-    hat (.const vFoldsG (word (2 ^ folds) 0)) (mem_head (by simp [levelHead]))
-  have cSqzG0 : σ vSqzG0 = word 4 0 := hat (.const vSqzG0 (word 4 0)) (mem_mid (by simp [levelMid]))
-  have mSqzG : σ vSqzG = σ vStored * σ vSqzG0 :=
-    hat (.mul vSqzG vStored vSqzG0) (mem_mid (by simp [levelMid]))
-  have stQueries : LoadHolds rd (σ vLv) lvQueries (σ vQueries) :=
-    hat (.load vQueries vLv lvQueries) (mem_tail (by simp [levelTail]))
-  have stOod : LoadHolds rd (σ vLv) lvOod (σ vOod) :=
-    hat (.load vOod vLv lvOod) (mem_tail (by simp [levelTail]))
+  have lStored : LoadHolds rd (σ (.n LevelV.ls)) lsSqz (σ (.n LevelV.stored)) :=
+    hat (.load (.n LevelV.stored) (.n LevelV.ls) lsSqz) (mem_head (by simp [levelHead]))
+  have lMusel : LoadHolds rd (σ (.n LevelV.ls)) lsMusel (σ (.n LevelV.musel)) :=
+    hat (.load (.n LevelV.musel) (.n LevelV.ls) lsMusel) (mem_head (by simp [levelHead]))
+  have lPair : LoadHolds rd (σ (.n LevelV.ls)) lsPair (σ (.n LevelV.pair)) :=
+    hat (.load (.n LevelV.pair) (.n LevelV.ls) lsPair) (mem_head (by simp [levelHead]))
+  have lNg : LoadHolds rd (σ (.n LevelV.ls)) lsQ (σ (.n LevelV.nq)) :=
+    hat (.load (.n LevelV.nq) (.n LevelV.ls) lsQ) (mem_head (by simp [levelHead]))
+  have cFoldsG : σ (.n LevelV.foldG) = word (2 ^ folds) 0 :=
+    hat (.const (.n LevelV.foldG) (word (2 ^ folds) 0)) (mem_head (by simp [levelHead]))
+  have cSqzTwo : σ (.n LevelV.sqzTwo) = word 4 0 :=
+    hat (.const (.n LevelV.sqzTwo) (word 4 0)) (mem_midB (by simp [levelMidB]))
+  have mSqzG : σ (.n LevelV.sqzG) = σ (.n LevelV.stored) * σ (.n LevelV.sqzTwo) :=
+    hat (.mul (.n LevelV.sqzG) (.n LevelV.stored) (.n LevelV.sqzTwo))
+      (mem_midB (by simp [levelMidB]))
+  have stQueries : LoadHolds rd (σ (.n LevelV.lv)) lvQueries (σ (.n LevelV.queries)) :=
+    hat (.load (.n LevelV.queries) (.n LevelV.lv) lvQueries) (mem_tail (by simp [levelTail]))
+  have stOod : LoadHolds rd (σ (.n LevelV.lv)) lvOod (σ (.n LevelV.ood)) :=
+    hat (.load (.n LevelV.ood) (.n LevelV.lv) lvOod) (mem_tail (by simp [levelTail]))
   -- the level's numbers
   have hin : l < levelCount n := by omega
   have hrow := levelTables h16 h32 hin
@@ -244,33 +235,33 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
   have hQ9 : levelQueries n l < 2 ^ 9 := hQlt
   obtain ⟨sQ, -, -, sSqz, -, sPair, -, -, sMuAll⟩ := hsh
   obtain ⟨sMusel, sMu⟩ := sMuAll hl
-  have eStored : σ vStored = gen ^ (levelSqueezes n l - 2) := loadHolds_unique lStored sSqz
+  have eStored : σ (.n LevelV.stored) = gen ^ (levelSqueezes n l - 2) :=
+    loadHolds_unique lStored sSqz
   have hSq2 := levelSqueezes_two h16 h32 hin
-  have eSq : σ vSqzG = gen ^ levelSqueezes n l := by
-    rw [mSqzG, cSqzG0, eStored, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide), ← pow_add,
+  have eSq : σ (.n LevelV.sqzG) = gen ^ levelSqueezes n l := by
+    rw [mSqzG, cSqzTwo, eStored, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide), ← pow_add,
       Nat.sub_add_cancel hSq2]
-  have eMusel : σ vMusel = gen ^ (levelVars n l - pcsMuMin) := loadHolds_unique lMusel sMusel
-  have ePair : σ vPair = gen ^ levelPair n l := loadHolds_unique lPair sPair
-  have eFoldsG : σ vFoldsG = gen ^ folds := by rw [cFoldsG, word_two_pow hf64]
+  have eMusel : σ (.n LevelV.musel) = gen ^ (levelVars n l - pcsMuMin) :=
+    loadHolds_unique lMusel sMusel
+  have ePair : σ (.n LevelV.pair) = gen ^ levelPair n l := loadHolds_unique lPair sPair
+  have eFoldsG : σ (.n LevelV.foldG) = gen ^ folds := by rw [cFoldsG, word_two_pow hf64]
   rw [levelPost, getD_params σ 4 _ 0 (by decide), getD_params σ 4 _ 1 (by decide),
     getD_params σ 4 _ 2 (by decide)] at hy
   rcases hy with ⟨q, ood, nq, mu, hq, hod, hnq, hmu', hnq32, hmu32, hc⟩ | ⟨j, hj, rfl⟩
   · -- the record's cells
     obtain rfl := loadHolds_unique hq stQueries
     obtain rfl := loadHolds_unique hod stOod
-    have eNg : σ vNg = gen ^ nq := loadHolds_unique lNg hnq
+    have eNg : σ (.n LevelV.nq) = gen ^ nq := loadHolds_unique lNg hnq
     have hnqQ : nq = levelQueries n l :=
       exp_inj hnq32 (by omega) (eNg.symm.trans (loadHolds_unique lNg sQ))
     have hmuE : mu = levelVars n l :=
       exp_inj hmu32 (by unfold pcsMuMin pcsMus at hmuMax; omega) (loadHolds_unique hmu' sMu)
     rcases hc with (⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩
     · -- a position: `level_positions`', at the pair's arm
-      obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA (mem (mem_mid
-        (show Stmt.dispatch vPair positionsArms
-            [.n LevelV.word0, .n LevelV.q2, vQueries, vTabs,
-              vSqzG]
-            [.n LevelV.p3] ∈ levelMid by
-          simp [levelMid])) nofun)
+      obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA (mem (mem_midB
+        (show Stmt.dispatch (.n LevelV.pair) positionsArms
+            [.n LevelV.word0, .n LevelV.q2, .n LevelV.queries, .n LevelV.tabs, .n LevelV.sqzG]
+            [.n LevelV.p3] ∈ levelMidB by simp [levelMidB])) nofun)
       have ha' : a < pcsPairs := by simpa [positionsArms] using ha
       have hfa : positionsArms[a] = specId levelPositionsS [pairDepth a, pairCap a] := by
         simp [positionsArms]
@@ -297,18 +288,16 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
     · -- a fold: the tree's
       exact htree _ _ (callS_mem_walk hA (mem (mem_tail
         (show Stmt.call tree
-            [vQueries, vPt, vTabs, vNg, .n LevelV.capsel,
+            [.n LevelV.queries, .n LevelV.pt, .n LevelV.tabs, .n LevelV.nq, .n LevelV.capsel,
               .n LevelV.wsel]
-            [.n LevelV.r0, .n LevelV.r1,
-              .n LevelV.r2] ∈
-            levelTail tree 185 by simp [levelTail])) nofun)) _
+            [.n LevelV.r0, .n LevelV.r1, .n LevelV.r2] ∈ levelTail tree by
+          simp [levelTail])) nofun)) _
         ⟨nq, hnq32, eNg, Exists.intro j ⟨hj, rfl⟩⟩
     · -- a word of the out-of-domain point: `squeeze_point_from`'s, at the `musel` arm
-      obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA (mem (mem_mid
-        (show Stmt.dispatch vMusel oodArms
-            [.n LevelV.q1, .n LevelV.zFirst, vOod]
-            [.n LevelV.p2] ∈
-            levelMid by simp [levelMid])) nofun)
+      obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA (mem (mem_midA
+        (show Stmt.dispatch (.n LevelV.musel) oodArms
+            [.n LevelV.q1, .n LevelV.zFirst, .n LevelV.ood] [.n LevelV.p2] ∈ levelMidA by
+          simp [levelMidA])) nofun)
       have ha' : a < pcsMus := by simpa [oodArms] using ha
       have hfa : oodArms[a] = spfName (a + pcsMuMin) := by simp [oodArms]
       have hev' := call_congr hfa hev
@@ -318,13 +307,12 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
       refine hood a ha' _ _ hev' _ (pointPost_intro ?_)
       omega
   · -- a challenge of the level: the fold rounds'
-    obtain ⟨a, ha, -, hev⟩ := dispatch_idx_walk hA (mem (mem_mid
+    obtain ⟨a, ha, -, hev⟩ := dispatch_idx_walk hA (mem (mem_midA
       (show Stmt.dispatch (.n LevelV.grind) foldArms
-          [.n LevelV.fs0, .n LevelV.cur,
-            .n LevelV.claim, vPt, vTabs, vFoldsG]
-          [.n LevelV.p1, .n LevelV.cur1,
-            .n LevelV.claim1] ∈ levelMid by
-        simp [levelMid])) nofun)
+          [.n LevelV.fs0, .n LevelV.cur, .n LevelV.claim, .n LevelV.pt, .n LevelV.tabs,
+            .n LevelV.foldG]
+          [.n LevelV.p1, .n LevelV.cur1, .n LevelV.claim1] ∈ levelMidA by
+        simp [levelMidA])) nofun)
     exact hfold _ (List.getElem_mem ha) _ _ hev _ (foldRoundsPost_intro (by omega) eFoldsG hj)
 
 end

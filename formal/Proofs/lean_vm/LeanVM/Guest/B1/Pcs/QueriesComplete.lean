@@ -63,14 +63,6 @@ theorem pqT_eq : pqT = 9 := rfl
 
 theorem pqmT_eq : pqmT = 6 := rfl
 
-/-- A value set by `setl`, by its place in the list. -/
-theorem setl_at {σ : Val} {b : ℕ} {l : List E} {c : ℕ} (hc : c < l.length) :
-    setl σ b l (.n (b + c)) = l.getD c 0 := by
-  have h := set_n_in (σ := σ) (f := fun k ↦ l.getD k 0) (Nat.le_add_right b c)
-    (Nat.add_lt_add_left hc b)
-  rw [Nat.add_sub_cancel_left] at h
-  exact h
-
 /-! ## One iteration -/
 
 /-- **The data of one path's iteration**: the slot of the query it opens, its tie's number, the
@@ -142,7 +134,7 @@ theorem pqIterVal_at {c : ℕ} (hc : c < 25) :
 theorem pqIterVal_arg {i : ℕ} (hi : i < 9) :
     pqIterVal rd w n links queries eqw tabs cap flags j d (.n i) =
       (pqLoopArgs n links queries eqw tabs cap flags j).getD i 0 :=
-  set_n_lt (by rw [pqT_eq]; exact hi)
+  setl_lt (by rw [pqT_eq]; exact hi)
 
 theorem pqIterVal_xi : pqIterVal rd w n links queries eqw tabs cap flags j d pqXi = gen ^ j :=
   pqIterVal_arg (i := 0) (by decide)
@@ -532,7 +524,7 @@ theorem pqMainVal_at {c : ℕ} (hc : c < 13) :
 theorem pqMainVal_arg {i : ℕ} (hi : i < 6) :
     pqMainVal n cap flags eqw queries tabs links (.n i) =
       ([cap, flags, eqw, queries, tabs, gen ^ n] : List E).getD i 0 :=
-  set_n_lt (by rw [pqmT_eq]; exact hi)
+  setl_lt (by rw [pqmT_eq]; exact hi)
 
 theorem pqMainVal_cap : pqMainVal n cap flags eqw queries tabs links pqmCap = cap :=
   pqMainVal_arg (i := 0) (by decide)

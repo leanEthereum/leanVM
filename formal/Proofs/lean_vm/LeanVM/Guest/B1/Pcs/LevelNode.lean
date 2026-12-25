@@ -103,17 +103,15 @@ theorem levelPre_allocs (folds : ℕ) (tree : FnId) :
 grind's and `λ`'s. -/
 theorem levelPre_addrs (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).filterMap Main.Stmt.addrS =
-      [(.n LevelV.q1, .n LevelV.sz),
-        (.n LevelV.q2, .n LevelV.sq),
-        (.n LevelV.q3, .n LevelV.sl)] := rfl
+      [(.n LevelV.q1, .n LevelV.sz), (.n LevelV.q2, .n LevelV.sq), (.n LevelV.q3, .n LevelV.sl)] :=
+  rfl
 
 -- An `rfl` over the template at any `folds` and `tree`: its length passes the default depth.
 set_option maxRecDepth 100000 in
 /-- The body's frame runs, thirteen cells each. -/
 theorem levelPre_runs (folds : ℕ) (tree : FnId) (σ : Val) :
     runs ((levelPre folds tree).flatMap (flEvs σ)) =
-      [(.n LevelV.sz, 13), (.n LevelV.sq, 13),
-        (.n LevelV.sl, 13)] := rfl
+      [(.n LevelV.sz, 13), (.n LevelV.sq, 13), (.n LevelV.sl, 13)] := rfl
 
 /-- **The body's computed hints but the inline grind's window hints are pinned**, at both
 specializations, one kernel check. -/

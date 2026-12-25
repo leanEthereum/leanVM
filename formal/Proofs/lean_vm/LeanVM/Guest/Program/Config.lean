@@ -773,7 +773,7 @@ def PCS_STMT_CELLS : Nat := 5 * PCS_MAX_CLAIMS / 2
 
 def PCS_MSG_CELLS : Nat := PCS_CELLS_CAP + 3
 
-/-! The most block pairs of a claim's hashes and of a statement's, whose inputs are 122 + 24 n and 32 + 40 k bytes before the counter byte, the state records of their chain, and the tails. -/
+/-! The most block pairs of a claim's hashes and of a statement's, whose inputs are 122 + 24 n and 32 + 40 k bytes, the state records of their chain, and the tails. -/
 
 def PCS_MAX_BLOCK_PAIRS : Nat := max (122 + 24 * PCS_MAX_VARIABLES) (32 + 40 * PCS_MAX_CLAIMS) / 272
 def PCS_CHAIN_CELLS : Nat := KECCAK_STATE * (PCS_MAX_BLOCK_PAIRS + 1)

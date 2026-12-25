@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_statement.Data
 
-  `pcs_statement`'s own routing data (`CoreMode/FnReg.lean`): it calls `pcs_pack` and `pcs_keccak`,
+  `pcs_statement`'s own routing data (`CoreMode/FnReg.lean`): it calls `pcs_pack` and `pcs_shake`,
   which have semantic contracts, so its obligations are proved by hand; they take its own strands of
   the lanes as written at entry and `pcs_pack`'s run as written.
 -/

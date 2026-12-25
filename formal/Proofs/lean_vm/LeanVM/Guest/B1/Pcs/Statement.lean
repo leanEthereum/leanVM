@@ -154,9 +154,9 @@ noncomputable def snMap : Map SnName := sn_map%
 
 /-- **`pcs_statement`'s core function is linked to `snRef`**, its calls included. -/
 theorem sn_linked : snMap.checkC Fn.«pcs_statement».core
-    (snRef fn_idx% «pcs_pack» fn_idx% «pcs_keccak»
+    (snRef fn_idx% «pcs_pack» fn_idx% «pcs_shake»
       (fun rd => coreProgram.Rel rd fn_idx% «pcs_pack»)
-      fun rd => coreProgram.Rel rd fn_idx% «pcs_keccak») = true := by
+      fun rd => coreProgram.Rel rd fn_idx% «pcs_shake») = true := by
   decide +kernel
 
 /-! ## `pcs_pack` -/
@@ -183,9 +183,9 @@ theorem pcs_pack_iff (rd : Reader) (lanes cells ng : E) (rets : List E) :
 
 /-- `snRef`'s calls name their callees' relations. -/
 theorem sn_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd
-    (snRef fn_idx% «pcs_pack» fn_idx% «pcs_keccak»
+    (snRef fn_idx% «pcs_pack» fn_idx% «pcs_shake»
       (fun rd => coreProgram.Rel rd fn_idx% «pcs_pack»)
-      fun rd => coreProgram.Rel rd fn_idx% «pcs_keccak»).body := by
+      fun rd => coreProgram.Rel rd fn_idx% «pcs_shake»).body := by
   refine ⟨trivial, ?_, trivial, trivial, trivial, fun _ _ => Iff.rfl, ⟨⟨trivial, trivial, trivial⟩,
     trivial, trivial⟩, fun _ _ => Iff.rfl, trivial, trivial, trivial, trivial, trivial⟩
   exact Cmd.callsOkArms_of_noCallsArms _ (by decide +kernel)
@@ -197,7 +197,7 @@ theorem pcs_statement_iff (rd : Reader) (hl slot ksel : E) (rets : List E) :
     coreProgram.Rel rd fn_idx% «pcs_statement» [hl, slot, ksel] rets ↔
       rets = [] ∧ KselRange rd ksel ∧ ∃ k, 1 ≤ k ∧ k ≤ pcsMaxClaims ∧ ksel = gen ^ (k - 1) ∧
         ∃ msg, StatementAt (coreProgram.Rel rd fn_idx% «pcs_pack»)
-          (coreProgram.Rel rd fn_idx% «pcs_keccak») rd hl slot k msg :=
+          (coreProgram.Rel rd fn_idx% «pcs_shake») rd hl slot k msg :=
   ((rel_iff_sem find% «pcs_statement» _ _).trans
     (Map.checkC_sem_iff sn_linked _ _ (sn_callsOk rd))).trans (snRef_sem _ _ _ _ _ _ _ _)
 
@@ -328,7 +328,7 @@ theorem statementAt_cells {hl msg : E} {hashes : List Bytes} (h16 : hashes.lengt
 /-- The shape of a statement's hash, on its message's cells. -/
 theorem statement_shape {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
     (h16 : hashes.length ≤ pcsMaxClaims) (h40 : ∀ x ∈ hashes, x.length = 40) :
-    KeccakShapeOk (tag32 statementTag ++ hashes.flatten).length (statementWhole hashes.length / 2)
+    ShakeShapeOk (tag32 statementTag ++ hashes.flatten).length (statementWhole hashes.length / 2)
         (statementSel hashes.length) ∧
       (statementCells hashes).length =
         hashLast (statementWhole hashes.length / 2) (statementSel hashes.length) + 1 ∧
@@ -363,7 +363,7 @@ theorem pcs_statement_sound {rd : Reader} {hl slot ksel : E} {rets : List E}
   have hcells := (statementAt_cells h16 hLs htag).mp ⟨hpack, hlast⟩
   obtain ⟨hok, hlc, hD⟩ := statement_shape h1 h16 h40
   rw [← hD] at hk
-  have hkr := pcs_keccak_counter hok hlc hcells (statement_holdsBytes h40) hk
+  have hkr := pcs_shake_sponge hok hlc hcells (statement_holdsBytes h40) hk
   simp only [List.cons.injEq, and_true] at hkr
   obtain ⟨rfl, rfl, rfl⟩ := hkr
   rw [slotCells_eq]

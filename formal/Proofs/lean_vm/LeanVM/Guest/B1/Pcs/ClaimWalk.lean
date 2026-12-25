@@ -21,10 +21,10 @@ import LeanVM.Core.Value.FieldBits
 `pcs_claim(nsel, tabs, point, oodp, out)` (`LeanVM/Guest/Program/`) reads a claim of `2^n`
 words, `nsel = g^(n - 16)`: it hints the root's five lanes and the `n + 2` elements, lays the
 claim's bytes out in the cells of a message buffer after the claim tag's two, hashes them
-(`pcs_keccak`, `pcs_shake`), writes the claim's record, the point and the out-of-domain point.
+(`pcs_shake`, twice), writes the claim's record, the point and the out-of-domain point.
 
 The body's condition (`vc`) is its start, then a `match` on `nsel` of seventeen arms, each
-followed by the rest of the body. An arm and what follows it is one statement at the arm's ten
+followed by the rest of the body. An arm and what follows it is one statement at the arm's eight
 words (`ClaimArm`, `ClaimTail`), the arms' words one table (`claimRows`, `pcs_claim_shape`'s by
 `claimRows_eq`), so the seventeen arms are met by unfolding, once (`pcs_claim_raw`).
 
@@ -44,44 +44,44 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 /-! ## The arms of the `match` on the size -/
 
-/-- **The rows of `pcs_claim`'s `match` on `nsel`**: arm `i` sets these ten words, in the order of
-`claimShape`. -/
+/-- **The rows of `pcs_claim`'s `match` on `nsel`**: arm `i` sets these eight words, in the order
+of `claimShape`. -/
 def claimRows : List (List E) :=
   [
     [word 512 0, word 0 0, word 536870912 0, word 2 0, word 32768 0,
-      word 2 0, word 8192 0, word 0 16777216, word 0 16842752, word 0 2031616],
+      word 2 0, word 8192 0, word 0 2031616],
     [word 512 0, word 1 0, word 2147483648 0, word 2 0, word 131072 0,
-      word 2 0, word 32768 0, word 16777216 0, word 16842752 0, word 2031616 0],
+      word 2 0, word 32768 0, word 2031616 0],
     [word 1024 0, word 0 0, word 4294967296 0, word 4 0, word 1 0,
-      word 2 0, word 65536 0, word 0 16777216, word 0 16842752, word 0 2031616],
+      word 2 0, word 65536 0, word 0 2031616],
     [word 1024 0, word 1 0, word 17179869184 0, word 4 0, word 4 0,
-      word 4 0, word 1 0, word 16777216 0, word 16842752 0, word 2031616 0],
+      word 4 0, word 1 0, word 2031616 0],
     [word 2048 0, word 0 0, word 34359738368 0, word 4 0, word 8 0,
-      word 4 0, word 2 0, word 0 16777216, word 0 16842752, word 0 2031616],
+      word 4 0, word 2 0, word 0 2031616],
     [word 2048 0, word 1 0, word 137438953472 0, word 4 0, word 32 0,
-      word 4 0, word 8 0, word 16777216 0, word 16842752 0, word 2031616 0],
+      word 4 0, word 8 0, word 2031616 0],
     [word 4096 0, word 0 0, word 274877906944 0, word 4 0, word 64 0,
-      word 4 0, word 16 0, word 0 16777216, word 0 16842752, word 0 2031616],
+      word 4 0, word 16 0, word 0 2031616],
     [word 4096 0, word 1 0, word 1099511627776 0, word 4 0, word 256 0,
-      word 4 0, word 64 0, word 16777216 0, word 16842752 0, word 2031616 0],
+      word 4 0, word 64 0, word 2031616 0],
     [word 8192 0, word 0 0, word 2199023255552 0, word 4 0, word 1024 0,
-      word 4 0, word 128 0, word 0 16777216, word 0 16842752, word 0 2031616],
+      word 4 0, word 128 0, word 0 2031616],
     [word 8192 0, word 1 0, word 8796093022208 0, word 4 0, word 4096 0,
-      word 4 0, word 1024 0, word 16777216 0, word 16842752 0, word 2031616 0],
+      word 4 0, word 1024 0, word 2031616 0],
     [word 16384 0, word 0 0, word 17592186044416 0, word 4 0, word 8192 0,
-      word 4 0, word 2048 0, word 0 16777216, word 0 16842752, word 0 2031616],
+      word 4 0, word 2048 0, word 0 2031616],
     [word 16384 0, word 1 0, word 70368744177664 0, word 4 0, word 32768 0,
-      word 4 0, word 8192 0, word 16777216 0, word 16842752 0, word 2031616 0],
+      word 4 0, word 8192 0, word 2031616 0],
     [word 32768 0, word 0 0, word 140737488355328 0, word 4 0, word 65536 0,
-      word 4 0, word 16384 0, word 0 16777216, word 0 16842752, word 0 2031616],
+      word 4 0, word 16384 0, word 0 2031616],
     [word 32768 0, word 1 0, word 562949953421312 0, word 8 0, word 1 0,
-      word 4 0, word 65536 0, word 16777216 0, word 16842752 0, word 2031616 0],
+      word 4 0, word 65536 0, word 2031616 0],
     [word 65536 0, word 0 0, word 1125899906842624 0, word 8 0, word 2 0,
-      word 4 0, word 131072 0, word 0 16777216, word 0 16842752, word 0 2031616],
+      word 4 0, word 131072 0, word 0 2031616],
     [word 65536 0, word 1 0, word 4503599627370496 0, word 8 0, word 8 0,
-      word 8 0, word 2 0, word 16777216 0, word 16842752 0, word 2031616 0],
+      word 8 0, word 2 0, word 2031616 0],
     [word 131072 0, word 0 0, word 9007199254740992 0, word 8 0, word 16 0,
-      word 8 0, word 4 0, word 0 16777216, word 0 16842752, word 0 2031616]]
+      word 8 0, word 4 0, word 0 2031616]]
 
 /-- **The arms' rows are `pcs_claim_shape`'s words** at the sizes from `16`. -/
 theorem claimRows_eq : claimRows = (List.range 17).map fun i ↦ claimShape (16 + i) := by
@@ -117,11 +117,10 @@ theorem disjFrom_zero_iff (P : ℕ → Prop) (k : ℕ) : disjFrom P 0 k ↔ ∃ 
 
 /-- **`pcs_claim` after its last cell**: the two hashes, the record's cells from the fifth but the
 value's, and the loop of the point and the out-of-domain point. -/
-def ClaimTail (rd : Reader) (tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss
-    spad : E) (rets : List E) : Prop :=
-  ∃ h01 h23 h45, coreProgram.Rel rd fn_idx% «pcs_keccak» [msg, kp, ks, pad0, pad1]
-      [h01, h23, h45] ∧
-    ∃ s01 s23 s45, coreProgram.Rel rd fn_idx% «pcs_shake» [msg * word 4 0, sp, ss, spad]
+def ClaimTail (rd : Reader) (tabs point oodp out msg el ng c0 c1 c2 c3 kp ks sp ss pad : E)
+    (rets : List E) : Prop :=
+  ∃ h01 h23 h45, coreProgram.Rel rd fn_idx% «pcs_shake» [msg, kp, ks, pad] [h01, h23, h45] ∧
+    ∃ s01 s23 s45, coreProgram.Rel rd fn_idx% «pcs_shake» [msg * word 4 0, sp, ss, pad]
         [s01, s23, s45] ∧
       ∃ x0, LoadHolds rd el 0 x0 ∧ LoadHolds rd out 5 x0 ∧
         ∃ s4, IsInK s4 ∧ IsInK ((s45 + s4) * word 1 0 1) ∧ LoadHolds rd out 7 s01 ∧
@@ -136,12 +135,12 @@ def ClaimTail (rd : Reader) (tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad
                           [word 1 0, ng, point, el, oodp, tabs, c0, c1, c2, c3] []) ∧
                           [] = rets
 
-/-- **An arm of `pcs_claim` and what follows it**, at the arm's ten words: the range check of the
+/-- **An arm of `pcs_claim` and what follows it**, at the arm's eight words: the range check of the
 pairs' count, the loop of the pairs, the last cells and the record's value by parity (at an odd
 size `pcs_odd_value` writes the value to the record, at an even one it is copied from the
 elements), then the tail. -/
 def ClaimArm (rd : Reader) (tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss
-    pad0 pad1 spad : E) (rets : List E) : Prop :=
+    pad : E) (rets : List E) : Prop :=
   ∃ y t1, LoadHolds rd pairs 0 t1 ∧ word 131072 0 = pairs * y ∧
     ∃ t2, LoadHolds rd y 0 t2 ∧ IsInK (word 1 0 + pairs) ∧
       ∃ el, (word 1 0 + pairs ≠ 0 → coreProgram.Rel rd fn_idx% «pcs_claim_loop0»
@@ -149,19 +148,17 @@ def ClaimArm (rd : Reader) (tabs point oodp out msg carry ng c0 c1 c2 c3 pairs o
         IsInK (odd + word 1 0) ∧
           (odd + word 1 0 = 0 → coreProgram.Rel rd fn_idx% «pcs_odd_value»
               [tabs, out * word 64 0, carry * pairs, msg * endg] [] ∧
-            ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad
-              rets) ∧
+            ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks sp ss pad rets) ∧
           (odd + word 1 0 ≠ 0 → ∃ v, LoadHolds rd (carry * pairs) 0 v ∧
             LoadHolds rd (msg * endg) 2 v ∧
               ∃ xv, LoadHolds rd (el * ng) 1 xv ∧ LoadHolds rd out 6 xv ∧
-                ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad
-                  rets)
+                ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks sp ss pad rets)
 
 /-- Arm `i`, at its row. -/
 def ClaimArmRow (rd : Reader) (tabs point oodp out msg carry ng c0 c1 c2 c3 : E) (rets : List E)
     (i : ℕ) : Prop :=
   ClaimArm rd tabs point oodp out msg carry ng c0 c1 c2 c3 (rowAt i 0) (rowAt i 1) (rowAt i 2)
-    (rowAt i 3) (rowAt i 4) (rowAt i 5) (rowAt i 6) (rowAt i 7) (rowAt i 8) (rowAt i 9) rets
+    (rowAt i 3) (rowAt i 4) (rowAt i 5) (rowAt i 6) (rowAt i 7) rets
 
 /-- **`pcs_claim`'s body before its `match`**, then `K` of what the rest reads of it: the tag's
 cells at `msg`, the range check of `nsel`, the root's five lanes with their pieces, `n`'s byte,
@@ -245,8 +242,8 @@ theorem pcs_claim_raw (rd : Reader) (nsel tabs point oodp out : E) (rets : List 
 
 /-- Arm `i`'s words are `pcs_claim_shape`'s at `16 + i`. -/
 theorem rowAt_shape {i : ℕ} (hi : i ≤ 16) :
-    [rowAt i 0, rowAt i 1, rowAt i 2, rowAt i 3, rowAt i 4, rowAt i 5, rowAt i 6, rowAt i 7,
-      rowAt i 8, rowAt i 9] = claimShape (16 + i) := by
+    [rowAt i 0, rowAt i 1, rowAt i 2, rowAt i 3, rowAt i 4, rowAt i 5, rowAt i 6, rowAt i 7] =
+      claimShape (16 + i) := by
   have hrow : claimRows.getD i [] = claimShape (16 + i) := by
     rw [claimRows_eq, List.getD_eq_getElem _ _ (by rw [List.length_map, List.length_range]; omega),
       List.getElem_map, List.getElem_range]
@@ -407,13 +404,12 @@ def TailOut (rd : Reader) (out el : E) (h01 h23 h45 s01 s23 s45 : E) : Prop :=
 /-- **The tail of `pcs_claim`**, at `ng = g^n`: the two hashes' relations, their words' top limbs
 zero, the record's cells, and the body of the points' loop at every coordinate. -/
 theorem claimTail_iff {rd : Reader}
-    {tabs point oodp out msg el c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad : E} {rets : List E} {n : ℕ}
+    {tabs point oodp out msg el c0 c1 c2 c3 kp ks sp ss pad : E} {rets : List E} {n : ℕ}
     (hn : n < ordG) :
-    ClaimTail rd tabs point oodp out msg el (gen ^ n) c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad
-        rets ↔
+    ClaimTail rd tabs point oodp out msg el (gen ^ n) c0 c1 c2 c3 kp ks sp ss pad rets ↔
       rets = [] ∧ ∃ h01 h23 h45 s01 s23 s45,
-        coreProgram.Rel rd fn_idx% «pcs_keccak» [msg, kp, ks, pad0, pad1] [h01, h23, h45] ∧
-        coreProgram.Rel rd fn_idx% «pcs_shake» [msg * word 4 0, sp, ss, spad] [s01, s23, s45] ∧
+        coreProgram.Rel rd fn_idx% «pcs_shake» [msg, kp, ks, pad] [h01, h23, h45] ∧
+        coreProgram.Rel rd fn_idx% «pcs_shake» [msg * word 4 0, sp, ss, pad] [s01, s23, s45] ∧
         (h01.limb 2 = 0 ∧ h23.limb 2 = 0 ∧ h45.limb 2 = 0 ∧ s45.limb 2 = 0) ∧
         TailOut rd out el h01 h23 h45 s01 s23 s45 ∧
         ∀ b < n, OodBody rd point el oodp tabs c0 c1 c2 c3 (gen ^ b) := by
@@ -452,8 +448,8 @@ theorem claimTail_iff {rd : Reader}
 
 /-- The tail returns nothing. -/
 theorem claimTail_rets {rd : Reader}
-    {tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad : E} {rets : List E}
-    (h : ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad rets) :
+    {tabs point oodp out msg el ng c0 c1 c2 c3 kp ks sp ss pad : E} {rets : List E}
+    (h : ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks sp ss pad rets) :
     rets = [] := by
   obtain ⟨h01, h23, h45, -, s01, s23, s45, -, x0, -, -, s4, -, -, -, -, -, h0, -, -, h2,
     -, -, h4, -, -, -, -, -, -, -, -, -, rfl⟩ := h
@@ -483,7 +479,7 @@ theorem claimArm_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
           LoadHolds rd msg ((11 + 3 * (16 + i)) / 2 + 2) v ∧
           ∃ xv, LoadHolds rd el (16 + i + 1) xv ∧ LoadHolds rd out 6 xv) ∧
         ClaimTail rd tabs point oodp out msg el (gen ^ (16 + i)) c0 c1 c2 c3 (rowAt i 3)
-          (rowAt i 4) (rowAt i 7) (rowAt i 8) (rowAt i 5) (rowAt i 6) (rowAt i 9) rets := by
+          (rowAt i 4) (rowAt i 5) (rowAt i 6) (rowAt i 7) rets := by
   obtain ⟨e0, e1, e2⟩ := rowAt_head hi
   have hn32 : 16 + i ≤ 32 := by omega
   generalize 16 + i = n at e0 e1 e2 hn32 ⊢
@@ -526,10 +522,10 @@ theorem claimArm_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
 
 /-- An arm and what follows it return nothing. -/
 theorem claimArm_rets {rd : Reader}
-    {tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss pad0 pad1 spad : E}
+    {tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss pad : E}
     {rets : List E}
-    (h : ClaimArm rd tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss pad0
-      pad1 spad rets) : rets = [] := by
+    (h : ClaimArm rd tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss pad
+      rets) : rets = [] := by
   obtain ⟨y, t1, -, -, t2, -, -, el, -, -, ho, he⟩ := h
   by_cases hz : odd + word 1 0 = 0
   · exact claimTail_rets (ho hz).2
@@ -829,11 +825,11 @@ structure ClaimWalk (rd : Reader) (n : ℕ) (tabs point oodp out : E) (rs : List
     (cellsOfDigits (claimDigits n rs xs) ((11 + 3 * n) / 2 + 1))
   work : ∃ el carry, ReadsAt rd el (xs.take (2 * (n / 2 + 1))) ∧
     ReadsAt rd carry (carryCells (claimDigits n rs xs) (n / 2 + 1))
-  keccak : coreProgram.Rel rd fn_idx% «pcs_keccak»
-    [msg, (claimShape n).getD 3 0, (claimShape n).getD 4 0, (claimShape n).getD 7 0,
-      (claimShape n).getD 8 0] [h01, h23, h45]
-  shake : coreProgram.Rel rd fn_idx% «pcs_shake»
-    [msg * gen ^ 2, (claimShape n).getD 5 0, (claimShape n).getD 6 0, (claimShape n).getD 9 0]
+  hash : coreProgram.Rel rd fn_idx% «pcs_shake»
+    [msg, (claimShape n).getD 3 0, (claimShape n).getD 4 0, (claimShape n).getD 7 0]
+    [h01, h23, h45]
+  seed : coreProgram.Rel rd fn_idx% «pcs_shake»
+    [msg * gen ^ 2, (claimShape n).getD 5 0, (claimShape n).getD 6 0, (claimShape n).getD 7 0]
     [s01, s23, s45]
   top : h01.limb 2 = 0 ∧ h23.limb 2 = 0 ∧ h45.limb 2 = 0 ∧ s45.limb 2 = 0
   out : ReadsAt rd out
@@ -929,7 +925,7 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
     obtain ⟨rfl, h01, h23, h45, s01, s23, s45, hk, hs, htop,
         ⟨x0, hx0, o5, o7, o8, o9, o10, o11, o12, o13, o14⟩, hood⟩ :=
       (claimTail_iff (n := 16 + i) (by unfold ordG; omega)).mp htail
-    rw [rowAt_eq hi, rowAt_eq hi, rowAt_eq hi, rowAt_eq hi] at hk
+    rw [rowAt_eq hi, rowAt_eq hi, rowAt_eq hi] at hk
     rw [h4, rowAt_eq hi, rowAt_eq hi, rowAt_eq hi] at hs
     have hn32 : 16 + i ≤ 32 := by omega
     have hn16 : 16 ≤ 16 + i := by omega
@@ -1037,10 +1033,10 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
       (c1 := c1) (c2 := c2) (c3 := c3) (rets := [])
     have htail := fun el c0 c1 c2 c3 ↦ claimTail_iff (rd := rd) (tabs := tabs) (point := point)
       (oodp := oodp) (out := out) (msg := msg) (el := el) (c0 := c0) (c1 := c1) (c2 := c2)
-      (c3 := c3) (kp := rowAt i 3) (ks := rowAt i 4) (pad0 := rowAt i 7) (pad1 := rowAt i 8)
-      (sp := rowAt i 5) (ss := rowAt i 6) (spad := rowAt i 9) (rets := []) (n := 16 + i)
+      (c3 := c3) (kp := rowAt i 3) (ks := rowAt i 4) (sp := rowAt i 5) (ss := rowAt i 6)
+      (pad := rowAt i 7) (rets := []) (n := 16 + i)
       (by unfold ordG; omega)
-    rw [← rowAt_eq hi, ← rowAt_eq hi, ← rowAt_eq hi, ← rowAt_eq hi] at hk
+    rw [← rowAt_eq hi, ← rowAt_eq hi, ← rowAt_eq hi] at hk
     rw [← h4, ← rowAt_eq hi, ← rowAt_eq hi, ← rowAt_eq hi] at hs
     have hn32 : 16 + i ≤ 32 := by omega
     have hn16 : 16 ≤ 16 + i := by omega

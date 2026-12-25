@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_statement.Data
 public import LeanVM.Guest.CoreMode.Fn.pcs_statement.Fam
 public import LeanVM.Guest.EndExecCoreFn
 import LeanVM.Guest.CoreMode.Fn.pcs_statement.Sem
-import LeanVM.Guest.CoreMode.Fn.pcs_keccak.Sound
+import LeanVM.Guest.CoreMode.Fn.pcs_shake.Sound
 import LeanVM.Guest.CoreMode.Fn.pcs_pack.Sem
 import LeanVM.Guest.CoreMode.Fam.SemReg
 import LeanVM.Guest.CoreMode.Fam.RefAll
@@ -24,7 +24,7 @@ import Clean.Circuit.Explicit
 # `pcs_statement`'s registry entries, sound
 
 `statement_semF` at an honest instance: `ksel` is a power of `g` below `PCS_MAX_CLAIMS` by its
-top-level range check (`sn_rc`); `pcs_keccak`'s and `pcs_pack`'s contracts are the registry's,
+top-level range check (`sn_rc`); `pcs_shake`'s and `pcs_pack`'s contracts are the registry's,
 `pcs_statement` has none (`noSem`); its strands are its heap signature's and `pcs_pack`'s run is its
 static contract's, which the registry's `semReqs` and `semPosts` entries have the kernel check.
 `fams_ok`: the read of the last lane at an honest instance (`lane_holds`).
@@ -66,7 +66,7 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   have hksel : ∃ r' < pcsMaxClaims, σ' vKsel = LeanVM.Protocol.Verifier.gen ^ r' :=
     rcBound_sound hκ r.img (fun a ha ↦ hB.holds _ _ hw0 _
       (EndExec.topAtoms_on_path (by rw [hfn] at hw0; exact hw0) ha)) sn_rc
-  exact statement_semF hfn (by rw [hsm]; exact pcs_keccak.sem_keccak)
+  exact statement_semF hfn (by rw [hsm]; exact pcs_shake.sem_shake)
       (by rw [hsm]; exact pcs_pack.sem_pack)
     (by rw [hsm, hid]; exact noSem)
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq))

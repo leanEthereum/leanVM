@@ -202,11 +202,12 @@ theorem CompleteAtDTBR.chooseRun {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## The statement from the node -/
 
-/-- **The level's selectors at a valuation**: the grind's bits at the value `8`, the final
-polynomial's selector at `4` and the pair at `10`, each in the exponent. -/
+/-- **The level's selectors at a valuation**: the grind's bits, the final polynomial's selector
+and the pair, each in the exponent. -/
 def FinalSel (n : ℕ) (σ : Val) : Prop :=
-  logG (σ (.n 8)) = levelFoldGrind n (levelCount n - 1) ∧
-    logG (σ (.n 4)) = residualVars n - 1 ∧ logG (σ (.n 10)) = levelPair n (levelCount n - 1)
+  logG (σ (.n FinalV.grind)) = levelFoldGrind n (levelCount n - 1) ∧
+    logG (σ (.n FinalV.yrsel)) = residualVars n - 1 ∧
+    logG (σ (.n FinalV.pair)) = levelPair n (levelCount n - 1)
 
 /-- **`pcs_final` is complete, placed, from its node**: for `2^n` words, where its callees'
 functions are distinct and `v` is the words of `finalShp`, if on the caller's words the function

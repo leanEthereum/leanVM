@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Pcs.Hashes
 
-  leanPCS's hashes beside its tree's, over Keccak-f[1600]: the 40-byte tagged hash, whose two
-  Keccak-256 hashes share every block but the last, the out-of-domain point and the seed.
+  leanPCS's hashes beside its tree's, over Keccak-f[1600]: the 40-byte tagged hash, the
+  out-of-domain point and the seed.
 -/
 
 module
@@ -14,8 +14,7 @@ import LeanVM.Protocol.KeccakHash
 /-!
 # The tagged hash of a claim and of a statement
 
-`h40With` hashes the tag padded to `32` bytes, the data and a counter byte `0`, then the same with
-the counter `1`, and keeps `40` bytes.
+`h40With` is the SHAKE256-320 hash of the tag padded to `32` bytes, then the data.
 
 * `statementWith_keccakF1600`: the statement of a list of claims is `h40` of their `h40`s;
 * `oodPointWith_keccakF1600`, `claimSeedWith_keccakF1600`: an opening's out-of-domain point, one
@@ -37,22 +36,12 @@ def tag32 (tag : Bytes) : Bytes := tag ++ List.replicate (32 - tag.length) 0
 /-- **The `40`-byte hash with a tag** over Keccak-f[1600]. -/
 def h40 (tag x : Bytes) : Bytes := h40With (M := Id) keccakF1600 tag x
 
-theorem h40_eq (tag x : Bytes) :
-    h40 tag x = KeccakHash.digestBytes (keccak256 (tag32 tag ++ x ++ [0])) ++
-      (KeccakHash.digestBytes (keccak256 (tag32 tag ++ x ++ [1]))).take 8 := rfl
+theorem h40_eq (tag x : Bytes) : h40 tag x = digestBytes (shake256_320 (tag32 tag ++ x)) := rfl
 
-/-- A Keccak-256 digest's bytes are its state's first four lanes'. -/
-theorem digestBytes_digestOf (state : KeccakState) :
-    KeccakHash.digestBytes (digestOf state) =
-      [Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2,
-        Keccak.lane state 3].flatMap wordBytes := rfl
-
-/-- The first eight bytes of words' bytes are the first word's. -/
-theorem take_flatMap_wordBytes (w : UInt64) (ws : List UInt64) :
-    ((w :: ws).flatMap wordBytes).take 8 = wordBytes w := by
-  rw [List.flatMap_cons, List.take_left' (wordBytes_length w)]
-
-/-! ## A tag and data of whole words, by lanes -/
+/-- **The five words of a tagged hash** are SHAKE256-320's of the padded tag and the data. -/
+theorem digestOfBytes_h40 (tag x : Bytes) :
+    digestOfBytes (h40 tag x) = shake256_320 (tag32 tag ++ x) := by
+  rw [h40_eq, digestOfBytes_digestBytes]
 
 /-- Keccak-256 over Keccak-f[1600] in `Id` is the deployed Keccak-256. -/
 theorem keccak256With_keccakF1600 : keccak256With (m := Id) keccakF1600 = keccak256 := rfl

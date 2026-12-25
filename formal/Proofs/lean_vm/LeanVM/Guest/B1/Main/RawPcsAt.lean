@@ -422,7 +422,7 @@ theorem rawP_completeAtTBR {Bp : ℕ → ℕ} {nrp P nrx nrs tb op sq : ℕ} {Li
       D.chain rd hM j (by omega), by
         rw [← D.opened_succ j hj]; exact D.chain rd hM (j + 1) (by omega)⟩)
     (fun j hj => ⟨D.regSlot j hj, D.regChain j (by omega), D.regChain (j + 1) (by omega)⟩)
-    (fun j hj => (hG j hj).lowMono (by norm_num)) 0 (by omega)
+    (fun j hj => (hG j hj).lowMono (by omega)) 0 (by omega)
   rw [lpArgsAt, pow_zero, Nat.sub_zero] at h
   exact h
 

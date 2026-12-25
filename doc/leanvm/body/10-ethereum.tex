@@ -17,7 +17,7 @@ leanPCS is a polynomial commitment on the WHIR of Annex~\ref{annex:pcs}, with it
 
 The bytes of a claim are the version, one byte of value $1$, then $n$, one byte, then the root, $40$ bytes, then $n+2$ elements of $\E$: the out-of-domain value, the point's coordinates and the value. An element $c_0+c_1y+c_2y^2$ is the $24$ bytes of the integer $c_0+2^{64}c_1+2^{128}c_2$, big-endian, so a claim is $90+24n$ bytes. Coordinate $b$ of the out-of-domain point is the element of the last $24$ bytes of the Keccak-256 hash of the tag \texttt{leanPCS-ood}, the version byte, the byte $n$, the root and the byte $b$.
 
-Let $H$ denote the hash (Keccak-256), and let $\hforty(t,x)$ be the $32$ bytes $H(t\Vert x\Vert\mathtt{0x00})$ followed by the first $8$ bytes of $H(t\Vert x\Vert\mathtt{0x01})$, the tag $t$ being padded with zeros to $32$ bytes. The statement of an ordered list of claims $\pcsclaim{1},\ldots,\pcsclaim{\npcs}$, with $1\le\npcs\le16$, is
+Let $\hforty(t,x)$ be the first $40$ bytes of SHAKE256 of $t\Vert x$, the tag $t$ being padded with zeros to $32$ bytes. The statement of an ordered list of claims $\pcsclaim{1},\ldots,\pcsclaim{\npcs}$, with $1\le\npcs\le16$, is
 \[
   \pcsstmt=\hforty(\texttt{leanPCS-statement},\pcshash{1}\Vert\cdots\Vert\pcshash{\npcs}),
   \qquad
@@ -29,7 +29,7 @@ An opening is Protocol~\ref{fig:protocol}'s on two claims, the claim's and the c
 
 \subsubsection{The public input}\label{sec:rec-stmt}
 
-Digests bind the three variable-length lists into a fixed-size statement. The VM's public input is the hash (Keccak-256, \S\ref{sec:prog-hashing}) of the following fields, in order:
+Digests bind the three variable-length lists into a fixed-size statement. The VM's public input is the hash $H$ (Keccak-256, \S\ref{sec:prog-hashing}) of the following fields, in order:
 \begin{center}
 \begin{tabular}{@{}rl@{}}
 \hline

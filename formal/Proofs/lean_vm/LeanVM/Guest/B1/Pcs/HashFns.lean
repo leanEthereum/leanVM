@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Pcs.HashFns
 
-  B1 for `pcs_keccak` and `pcs_shake`: the two Keccak-256 hashes and the SHAKE256 state of message
-  cells, by the pairs of whole blocks and a tail.
+  B1 for `pcs_shake`: the SHAKE256 state of message cells, by the pairs of whole blocks and a
+  tail.
 -/
 
 module
@@ -18,17 +18,15 @@ meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Pcs.HashFnsRef
 
 /-!
-# `pcs_keccak` and `pcs_shake`, linked
+# `pcs_shake`, linked
 
-`kh_linked` and `sh_linked` are one kernel evaluation each of the link check, calls included, of
-`pcs_keccak` against `khRef` and of `pcs_shake` against `shRef`, on maps computed when this module
-is elaborated.
+`sh_linked` is one kernel evaluation of the link check, calls included, of `pcs_shake` against
+`shRef`, on a map computed when this module is elaborated.
 
-* `pcs_keccak_iff`, `pcs_shake_iff`: their core relations are `HashM` on their callees' core
-  relations.
-* **`pcs_keccak_out`**, **`pcs_shake_out`**: at `pairs_g = g^p` and `sel = g^s`, the cells read at
-  `msg`, `17 p` in the pairs and up to the tail's last, and the returned words, cells of
-  `tailState` from the state after the pairs.
+* `pcs_shake_iff`: its core relation is `HashM` on its callees' core relations.
+* **`pcs_shake_out`**: at `pairs_g = g^p` and `sel = g^s`, the cells read at `msg`, `17 p` in the
+  pairs and up to the tail's last, and the returned words, cells of `tailState` from the state
+  after the pairs.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -37,18 +35,10 @@ open LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 
-deriving instance Lean.ToExpr for KhName
-
-/-- `kh_map%`: the map of `pcs_keccak`'s core function and `khRef`, as a literal. -/
-syntax (name := khMapStx) "kh_map%" : term
+deriving instance Lean.ToExpr for ShName
 
 /-- `sh_map%`: the map of `pcs_shake`'s core function and `shRef`, as a literal. -/
 syntax (name := shMapStx) "sh_map%" : term
-
-open Lean Elab Term in
-def elabKhMap : TermElab := fun _ _ => do
-  let f ← Ref.Elab.decFn (Name.str (Name.str `LeanVM.Guest.Fn "pcs_keccak") "core")
-  return Ref.Elab.mapE (infer f (khRef 0 (List.replicate pcsTails 0) fun _ _ _ _ => True))
 
 open Lean Elab Term in
 def elabShMap : TermElab := fun _ _ => do
@@ -57,7 +47,6 @@ def elabShMap : TermElab := fun _ _ => do
 
 end
 
-attribute [local term_elab khMapStx] elabKhMap
 attribute [local term_elab shMapStx] elabShMap
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Core.Value
@@ -69,35 +58,20 @@ open LeanVM.Protocol.Verifier (gen)
 /-- The callees' core relations. -/
 abbrev coreR : FnId → Reader → List E → List E → Prop := fun f rd => coreProgram.Rel rd f
 
-/-- `pcs_keccak`'s map, computed at elaboration. -/
-noncomputable def khMap : Map KhName := kh_map%
-
-/-- **`pcs_keccak`'s core function is linked to `khRef`**, calls included. -/
-theorem kh_linked : khMap.checkC Fn.«pcs_keccak».core
-    (khRef fn_idx% «pcs_absorb» ktailFns coreR) = true := by
-  decide +kernel
-
 /-- `pcs_shake`'s map, computed at elaboration. -/
-noncomputable def shMap : Map KhName := sh_map%
+noncomputable def shMap : Map ShName := sh_map%
 
 /-- **`pcs_shake`'s core function is linked to `shRef`**, calls included. -/
 theorem sh_linked : shMap.checkC Fn.«pcs_shake».core
     (shRef fn_idx% «pcs_absorb» stailFns coreR) = true := by
   decide +kernel
 
-/-- **`pcs_keccak`'s core IR is its meaning**, on its callees' core relations. -/
-theorem pcs_keccak_iff (rd : Reader) (msg pg sel pad0 pad1 : E) (rets : List E) :
-    coreProgram.Rel rd fn_idx% «pcs_keccak» [msg, pg, sel, pad0, pad1] rets ↔
-      HashM fn_idx% «pcs_absorb» ktailFns (coreProgram.Rel rd) rd msg pg sel [pad0, pad1] rets :=
-  ((rel_iff_sem find% «pcs_keccak» _ _).trans (Map.checkC_sem_iff kh_linked _ _
-    (hash_callsOk (R := coreR) (fun _ _ _ => Iff.rfl) _ _ _))).trans (khRef_sem _ _ _ _ _ _ _ _ _)
-
 /-- **`pcs_shake`'s core IR is its meaning**, on its callees' core relations. -/
 theorem pcs_shake_iff (rd : Reader) (msg pg sel pad : E) (rets : List E) :
     coreProgram.Rel rd fn_idx% «pcs_shake» [msg, pg, sel, pad] rets ↔
-      HashM fn_idx% «pcs_absorb» stailFns (coreProgram.Rel rd) rd msg pg sel [pad] rets :=
+      HashM fn_idx% «pcs_absorb» stailFns (coreProgram.Rel rd) rd msg pg sel pad rets :=
   ((rel_iff_sem find% «pcs_shake» _ _).trans (Map.checkC_sem_iff sh_linked _ _
-    (hash_callsOk (R := coreR) (fun _ _ _ => Iff.rfl) _ _ _))).trans (shRef_sem _ _ _ _ _ _ _ _)
+    (hash_callsOk (R := coreR) (fun _ _ _ => Iff.rfl) _ _))).trans (shRef_sem _ _ _ _ _ _ _ _)
 
 /-! ## The cells read and the state left -/
 
@@ -132,26 +106,6 @@ private theorem hashCells_of {rd : Reader} {msg : E} {p s : ℕ} {c1 c2 : List E
   have e2 : (c1 ++ c2).drop (pairCells * p) = c2 := by rw [← hl1, List.drop_left]
   refine ⟨⟨by rw [List.length_append, hl1, hl2]; omega,
     readsAt_append.mpr ⟨hr1, by rw [hl1]; exact hr2⟩, by rw [e1]; exact ht1⟩, e1, e2⟩
-
-/-- **`pcs_keccak` at `pairs_g = g^p` and `sel = g^s`**: the cells it reads, the tail's top limbs
-zero with each pad, and the first two cells of the state it leaves with `pad0`, then the first of
-the state it leaves with `pad1`. -/
-theorem pcs_keccak_out {rd : Reader} {msg pad0 pad1 : E} {p s : ℕ} {rets : List E}
-    (hp : p < ordG) (hs : s < pcsTails)
-    (h : coreProgram.Rel rd fn_idx% «pcs_keccak» [msg, gen ^ p, gen ^ s, pad0, pad1] rets) :
-    ∃ cells : List E, HashCells rd msg p s cells ∧ HashTops cells p s pad0 ∧
-      HashTops cells p s pad1 ∧
-      rets = [cellN (hashState cells p s pad0) false 0, cellN (hashState cells p s pad0) false 1,
-        cellN (hashState cells p s pad1) false 0] := by
-  obtain ⟨-, st, blk, hab, -, s', hs', hsel, ht⟩ := (pcs_keccak_iff rd _ _ _ _ _ _).mp h
-  obtain rfl : s = s' := sel_eq hs (by simpa [ktailFns] using hs') hsel
-  obtain ⟨st', he, c1, hl1, hr1, ht1, hS⟩ := ((pcs_absorb_iff rd _ _).mp hab).out hp
-  obtain ⟨rfl, rfl⟩ : st = st' ∧ blk = msg * gen ^ (pairCells * p) := by simpa using he
-  rw [← List.getD_eq_getElem _ 0] at ht
-  obtain ⟨c2, hl2, hr2, htop0, htop1, rfl⟩ := (pcs_keccak_tail_iff hs hS _).mp ht
-  obtain ⟨hc, e1, e2⟩ := hashCells_of (s := s) hl1 hr1 ht1 hl2 hr2
-  exact ⟨c1 ++ c2, hc, by rw [HashTops, e2]; exact htop0, by rw [HashTops, e2]; exact htop1,
-    by simp only [hashState, e1, e2]⟩
 
 /-- **`pcs_shake` at `pairs_g = g^p` and `sel = g^s`**: the cells it reads, the tail's top limbs
 zero, and the first three cells of the state it leaves. -/

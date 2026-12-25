@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.TaggedHash
 
-  `pcs_keccak` and `pcs_shake` on cells that hold a message: the Keccak-256 hashes of the message
-  and a counter byte, and the SHAKE256 state of the message.
+  `pcs_shake` on cells that hold a message: the SHAKE256 state of the message.
 -/
 
 module
@@ -11,21 +10,17 @@ public import LeanVM.Guest.B1.Pcs.HashFns
 public import LeanVM.Guest.B1.Pcs.HashShape
 public import LeanVM.Guest.Pcs.Hashes
 import Mathlib.Data.List.GetD
-import Mathlib.Tactic.IntervalCases
 
 /-!
-# The hashes of cells that hold a message
+# The hash of cells that hold a message
 
-`pcs_keccak` and `pcs_shake` hash whatever cells they are given, with whatever pads. On cells that
-hold a message then zeros, at a shape of the message's length (`KeccakShapeOk`, `ShakeShapeOk`) and
-with the pads of that length:
+`pcs_shake` hashes whatever cells it is given, with whatever pad. On cells that hold a message then
+zeros, at a shape of the message's length (`ShakeShapeOk`) and with the pad of that length:
 
-* **`pcs_keccak_counter`**: `pcs_keccak` returns the first two cells of
-  the state of Keccak-256 of the message and the byte `0`, and the first of that of the message and
-  the byte `1`;
-* **`pcs_shake_sponge`**: `pcs_shake` returns the first three cells of
-  SHAKE256's state of the message.
-* `digestOfBytes_h40`: the five words of a tagged hash from those cells.
+* **`pcs_shake_sponge`**: `pcs_shake` returns the first three cells of SHAKE256's state of the
+  message.
+* `shake256_320_cells`: the digest's five words in those cells, as a claim's seed, its hash and a
+  statement's read them.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -77,45 +72,6 @@ theorem tailTops_of {cs : List E} (hc : ∀ c ∈ cs, c.limb 2 = 0) {pad : E} (h
     · exact limb_zero 2
   rw [h1, h2, h3, add_zero, add_zero]
 
-/-! ## Keccak-256 of a message and a counter byte -/
-
-/-- The pad of a counter byte `c` after a message of `D` bytes: the byte, then `0x01`. -/
-def counterPad (D c : ℕ) : E := byteCell D c + byteCell (D + 1) 1
-
-theorem limb2_counterPad (D c : ℕ) : (counterPad D c).limb 2 = 0 := by
-  rw [counterPad, limb_add, limb2_byteCell, limb2_byteCell, add_zero]
-
-/-- The state `pcs_keccak` leaves with the counter byte `c`, as Keccak-256's. -/
-theorem hashState_counter {cells : List E} {data : Bytes} {p s : ℕ}
-    (hok : KeccakShapeOk data.length p s) (hl : cells.length = hashLast p s + 1)
-    (hdata : HoldsBytes cells data) {c : ℕ} (hc : c = 0 ∨ c = 1) :
-    hashState cells p s (counterPad data.length c) = spongeState 0x01 (data ++ [c.toUInt8]) :=
-  tail_keccak hc (Nat.le_of_lt_succ (Nat.mod_lt _ (by decide))) hl hdata hok.2.2.1 hok.2.2.2.1
-    hok.2.2.2.2.1 hok.2.2.2.2.2
-
-theorem list3_congr {X0 X1 Y0 Y1 : KeccakState} (h0 : X0 = Y0) (h1 : X1 = Y1) :
-    [cellN X0 false 0, cellN X0 false 1, cellN X1 false 0] =
-      [cellN Y0 false 0, cellN Y0 false 1, cellN Y1 false 0] := by
-  subst h0 h1
-  rfl
-
-/-- **`pcs_keccak` on cells that hold a message**, at a shape of its length and with the two
-counter pads: it returns the first two cells of the state of Keccak-256 of the message and the byte
-`0`, and the first of that of the message and the byte `1`. -/
-theorem pcs_keccak_counter {rd : Reader} {msg : E} {cells : List E} {data : Bytes} {p s : ℕ}
-    (hok : KeccakShapeOk data.length p s) (hl : cells.length = hashLast p s + 1)
-    (hrd : ReadsAt rd msg cells) (hdata : HoldsBytes cells data) {rets : List E}
-    (h : coreProgram.Rel rd fn_idx% «pcs_keccak»
-      [msg, gen ^ p, gen ^ s, counterPad data.length 0, counterPad data.length 1] rets) :
-    rets = [cellN (spongeState 0x01 (data ++ [0])) false 0,
-      cellN (spongeState 0x01 (data ++ [0])) false 1,
-      cellN (spongeState 0x01 (data ++ [1])) false 0] := by
-  obtain ⟨cells', ⟨hl', hrd', -⟩, -, -, rfl⟩ := pcs_keccak_out
-    (lt_of_lt_of_le hok.2.1 (by decide)) hok.1 h
-  obtain rfl : cells' = cells := readsAt_unique hrd' hrd (hl'.trans hl.symm)
-  exact list3_congr (hashState_counter hok hl hdata (Or.inl rfl))
-    (hashState_counter hok hl hdata (Or.inr rfl))
-
 /-! ## SHAKE256 of a message -/
 
 /-- The state `pcs_shake` leaves, as SHAKE256's. -/
@@ -139,37 +95,20 @@ theorem pcs_shake_sponge {rd : Reader} {msg : E} {cells : List E} {data : Bytes}
   obtain rfl : cells' = cells := readsAt_unique hrd' hrd (hl'.trans hl.symm)
   rw [hashState_shake hok hl hdata]
 
-/-! ## Digests in a state's cells -/
+/-! ## The digest in the state's cells -/
 
-/-- **A tagged hash's five words** from the cells of the two states: the two limbs of the first's
-cells `0` and `1`, and the low limb of the second's cell `0`. -/
-theorem digestOfBytes_states (A B : KeccakState) :
-    LeanPcs.digestOfBytes (KeccakHash.digestBytes (digestOf A) ++
-        (KeccakHash.digestBytes (digestOf B)).take 8) =
-      #v[((cellN A false 0).limb 0).lane, ((cellN A false 0).limb 1).lane,
-        ((cellN A false 1).limb 0).lane, ((cellN A false 1).limb 1).lane,
-        ((cellN B false 0).limb 0).lane] := by
-  rw [LeanPcs.digestBytes_digestOf, LeanPcs.digestBytes_digestOf, LeanPcs.take_flatMap_wordBytes]
-  have e : [Keccak.lane A 0, Keccak.lane A 1, Keccak.lane A 2, Keccak.lane A 3].flatMap wordBytes ++
-      wordBytes (Keccak.lane B 0) = [Keccak.lane A 0, Keccak.lane A 1, Keccak.lane A 2,
-        Keccak.lane A 3, Keccak.lane B 0].flatMap wordBytes := by
-    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
-  rw [e, LeanPcs.digestOfBytes]
-  apply Vector.ext
-  intro i hi
-  rw [Vector.getElem_ofFn, littleEndianLane_flatMap_wordBytes]
-  interval_cases i <;> rfl
-
-/-- **The five words of the tagged hash of `x`**, from the cells of Keccak-256's states of the
-padded tag, `x` and each counter byte. -/
-theorem digestOfBytes_h40 (tag x : Bytes) :
-    LeanPcs.digestOfBytes (LeanPcs.h40 tag x) =
-      #v[((cellN (spongeState 0x01 (LeanPcs.tag32 tag ++ x ++ [0])) false 0).limb 0).lane,
-        ((cellN (spongeState 0x01 (LeanPcs.tag32 tag ++ x ++ [0])) false 0).limb 1).lane,
-        ((cellN (spongeState 0x01 (LeanPcs.tag32 tag ++ x ++ [0])) false 1).limb 0).lane,
-        ((cellN (spongeState 0x01 (LeanPcs.tag32 tag ++ x ++ [0])) false 1).limb 1).lane,
-        ((cellN (spongeState 0x01 (LeanPcs.tag32 tag ++ x ++ [1])) false 0).limb 0).lane] := by
-  rw [LeanPcs.h40_eq, keccak256_eq_spongeState, keccak256_eq_spongeState, digestOfBytes_states]
+/-- **SHAKE256-320's five words** from the three cells `pcs_shake` returns: the two limbs of its
+state's cells `0` and `1`, and the low limb of its cell `2`. -/
+theorem shake256_320_cells (data : Bytes) :
+    LeanPcs.shake256_320 data =
+      #v[((cellN (spongeState 0x1F data) false 0).limb 0).lane,
+        ((cellN (spongeState 0x1F data) false 0).limb 1).lane,
+        ((cellN (spongeState 0x1F data) false 1).limb 0).lane,
+        ((cellN (spongeState 0x1F data) false 1).limb 1).lane,
+        ((cellN (spongeState 0x1F data) false 2).limb 0).lane] := by
+  rw [shake256_320_eq_spongeState]
+  generalize spongeState 0x1F data = S
+  rfl
 
 end
 end LeanVM.Guest.B1.Pcs

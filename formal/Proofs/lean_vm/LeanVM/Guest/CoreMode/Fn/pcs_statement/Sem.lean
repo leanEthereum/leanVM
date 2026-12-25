@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.Fn.pcs_statement.Sem
 
   `pcs_statement`'s semantic obligations (`CoreMode.SemF`): the lanes `pcs_pack` reads are its own
-  strands' cells, and the message it hashes is written before `pcs_keccak`'s call. Its read of the
+  strands' cells, and the message it hashes is written before `pcs_shake`'s call. Its read of the
   last lane is a cell of its last strand.
 -/
 
@@ -35,7 +35,7 @@ It calls `pcs_pack`, whose contract needs the lanes `0` to `2 h - 1` at entry (`
 branch it reads the last lane, `5 k - 1`, at `hl·lane_g`: cell `k - 1` of the last strand
 (`laneSub`).
 
-It calls `pcs_keccak`, whose contract needs the message's cells at entry (`hashMsg`): cells `0` to
+It calls `pcs_shake`, whose contract needs the message's cells at entry (`hashMsg`): cells `0` to
 `statementHalf k + 2` of its own buffer `msg`. They are written before the call: the two tag cells
 by its own stores, the cells `2` to `statementHalf k + 1` by `pcs_pack`, which its static contract
 guarantees as a run (`packRun`, cited through the registry's `semPosts`), and the last cell by the
@@ -43,7 +43,7 @@ store of either side of the branch on `k`'s parity.
 
 The body is a `match` on `ksel` of constants, then a flat run with that branch. Where `ksel = g^r`,
 the path is the flat run at arm `r` (`B1.Pcs.snSel r`, `walk_sel_ret`), and the kernel checks each
-arm's run before its call of `pcs_keccak` (`snArmB`): the stores, `pcs_pack`'s call, the branch, and
+arm's run before its call of `pcs_shake` (`snArmB`): the stores, `pcs_pack`'s call, the branch, and
 the constants that are the arm's shape.
 
 * `snSemB`, `snArmB`, `snArm_all`: the check and its decision at the sixteen arms.
@@ -118,7 +118,7 @@ def mulIs (atoms : List Atom) (x a b : V) : Bool := atoms.any fun
   | .mul d a' b' => vBeq d x && vBeq a' a && vBeq b' b
   | _ => false
 
-/-- **The check of the statements `A` before `pcs_keccak`'s call**, at the shape `half_g = g^h`,
+/-- **The check of the statements `A` before `pcs_shake`'s call**, at the shape `half_g = g^h`,
 `pairs_g = g^p`, `sel = g^s`: the stores of the two tag cells, `pack`'s call on the lanes, the cells
 from `msg·g^2` and `half_g`, a branch storing at `tail·g^2` on either side, `tail = msg·half_g`, and
 the shape's constants. -/
@@ -135,13 +135,13 @@ noncomputable def snSemB (pack : FnId) (A : List Stmt) (h p s : ℕ) : Bool :=
         (A.filterMap atomS) vSel s
 
 /-- **The check of the run at arm `r`**, `k = r + 1` claims: its first statement that may enter
-`pcs_keccak` is a call of it, the statements before it are the message's (`snSemB`, at the
+`pcs_shake` is a call of it, the statements before it are the message's (`snSemB`, at the
 statement's shape), and `lane_g` is the constant `g^(5 k - 1)`. -/
 noncomputable def snArmB (r : ℕ) : Bool :=
-  (match (snSel r).dropWhile (callFree fn_idx% «pcs_keccak») with
-    | .call g _ _ :: _ => Nat.beq g fn_idx% «pcs_keccak»
+  (match (snSel r).dropWhile (callFree fn_idx% «pcs_shake») with
+    | .call g _ _ :: _ => Nat.beq g fn_idx% «pcs_shake»
     | _ => false) &&
-    snSemB fn_idx% «pcs_pack» ((snSel r).takeWhile (callFree fn_idx% «pcs_keccak»))
+    snSemB fn_idx% «pcs_pack» ((snSel r).takeWhile (callFree fn_idx% «pcs_shake»))
         (statementHalf (r + 1))
       (statementWhole (r + 1) / 2) (statementSel (r + 1)) &&
     powMIs ((snSel r).filterMap atomS) vLane (5 * (r + 1) - 1)
@@ -259,7 +259,7 @@ theorem atoms_of_evs {A : List Stmt} (hev : ∀ e ∈ A.flatMap (flEvs σ), e.Ho
       ⟨_, hst, show Ev.atom a' ∈ [Ev.atom a'] from List.mem_singleton.mpr rfl⟩)
   | _ => cases hsa
 
-/-- `half_g` at the shape the statements before `pcs_keccak`'s call are checked at. -/
+/-- `half_g` at the shape the statements before `pcs_shake`'s call are checked at. -/
 theorem snSem_half {pack : FnId} {A : List Stmt} {h p s : ℕ} (hchk : snSemB pack A h p s = true)
     (hev : ∀ e ∈ A.flatMap (flEvs σ), e.Holds rd σ) : σ vHalf = gen ^ h := by
   simp only [snSemB, Bool.and_eq_true] at hchk
@@ -314,7 +314,7 @@ theorem load_mem_atomsOf {l : List Stmt} {p : V} {off : ℕ} (h : l.any (isLoadS
     | _ => cases hp
   | _ => cases hp
 
-/-- **The message's cells are written before `pcs_keccak`'s call**: where the statements `A` of a
+/-- **The message's cells are written before `pcs_shake`'s call**: where the statements `A` of a
 run pass the check at the shape `(h, p, s)` with `hashLast p s = h + 2`, their events are among
 `pre` and hold, and `pack`'s static contract guarantees its run, an address of the message `hashMsg`
 names is written by an event of `pre`. -/
@@ -426,12 +426,12 @@ theorem walk_sel_ret {x r n : ℕ} (hx : σ (V.n x) = ofK (addressOfIndex r)) (h
   · rw [e] at hw
     cases hw
 
-/-- **`pcs_statement`'s obligations**: for core data of the deployed function, `pcs_keccak`'s
-contract `pcsKeccakSem`, `pcs_pack`'s `pcsPackSem`, itself with none, no run exempt, its heap
+/-- **`pcs_statement`'s obligations**: for core data of the deployed function, `pcs_shake`'s
+contract `pcsShakeSem`, `pcs_pack`'s `pcsPackSem`, itself with none, no run exempt, its heap
 signature with the five strands of the lanes, `pcs_pack`'s static contract guaranteeing its run; at
 a valuation where `ksel` is `g^r`, `r < PCS_MAX_CLAIMS`, on a path whose events hold. -/
 theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «pcs_statement»)
-    (hsmK : Cf.sm fn_idx% «pcs_keccak» = some pcsKeccakSem)
+    (hsmK : Cf.sm fn_idx% «pcs_shake» = some pcsShakeSem)
     (hsmP : Cf.sm fn_idx% «pcs_pack» = some pcsPackSem)
     (hown : Cf.sm Cf.fn.id = none) (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
     (hreq : ∀ d < 5, stmtStrand d ∈ Cf.H.sig.preR)
@@ -455,31 +455,31 @@ theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «pcs_statement»)
   rw [hfn, sn_body] at hwk
   have hes : pre ++ Ev.call g args rets :: es = (snSel r).flatMap (flEvs σ) :=
     walk_sel_ret (by rw [hkr, gen_pow_eq_ofK]) hr (by decide) sn_arms hflat (dispOk_of hnd) hwk
-  -- the run splits at its call of `pcs_keccak`
+  -- the run splits at its call of `pcs_shake`
   unfold snArmB at harm
   rw [Bool.and_eq_true, Bool.and_eq_true] at harm
   obtain ⟨⟨hhead, hchk⟩, -⟩ := harm
-  have hsplit := List.takeWhile_append_dropWhile (p := callFree fn_idx% «pcs_keccak») (l := snSel r)
-  generalize hA : (snSel r).takeWhile (callFree fn_idx% «pcs_keccak») = A at hchk hsplit
-  have hAfree : ∀ st ∈ A, callFree fn_idx% «pcs_keccak» st = true := fun st hst ↦ by
+  have hsplit := List.takeWhile_append_dropWhile (p := callFree fn_idx% «pcs_shake») (l := snSel r)
+  generalize hA : (snSel r).takeWhile (callFree fn_idx% «pcs_shake») = A at hchk hsplit
+  have hAfree : ∀ st ∈ A, callFree fn_idx% «pcs_shake» st = true := fun st hst ↦ by
     rw [← hA] at hst
     exact List.mem_takeWhile_imp hst
-  generalize (snSel r).dropWhile (callFree fn_idx% «pcs_keccak») = D at hhead hsplit
+  generalize (snSel r).dropWhile (callFree fn_idx% «pcs_shake») = D at hhead hsplit
   cases D with
   | nil => cases hhead
   | cons d B =>
     cases d with
     | call f kargs krets =>
-      obtain rfl : f = fn_idx% «pcs_keccak» := Nat.eq_of_beq_eq_true hhead
-      -- the events before the call hold and are before any call of `pcs_keccak`
+      obtain rfl : f = fn_idx% «pcs_shake» := Nat.eq_of_beq_eq_true hhead
+      -- the events before the call hold and are before any call of `pcs_shake`
       have hevs : pre ++ Ev.call g args rets :: es =
           A.flatMap (flEvs σ) ++
-              (Ev.call fn_idx% «pcs_keccak» kargs krets :: B.flatMap (flEvs σ)) := by
+              (Ev.call fn_idx% «pcs_shake» kargs krets :: B.flatMap (flEvs σ)) := by
         rw [hes, ← hsplit, List.flatMap_append, List.flatMap_cons]
         rfl
       have hAev : ∀ e ∈ A.flatMap (flEvs σ), e.Holds rd σ := fun e he ↦
         hall e (by rw [hevs]; exact List.mem_append_left _ he)
-      -- the callee: `pcs_pack` or `pcs_keccak`
+      -- the callee: `pcs_pack` or `pcs_shake`
       have hg : (none, g, args, rets) ∈ (snSel r).filterMap Stmt.callS := by
         have hm : Ev.call g args rets ∈ (snSel r).flatMap (flEvs σ) := by
           rw [← hes]
@@ -527,7 +527,7 @@ theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «pcs_statement»)
       · rw [hsmK, Option.some.injEq] at hS
         subst hS
         refine ⟨rfl, rfl, fun y hy ↦ .inl ?_⟩
-        have hnot : ∀ a' r', Ev.call fn_idx% «pcs_keccak» a' r' ∉ A.flatMap (flEvs σ) :=
+        have hnot : ∀ a' r', Ev.call fn_idx% «pcs_shake» a' r' ∉ A.flatMap (flEvs σ) :=
             fun a' r' hm ↦ by
           obtain ⟨st, hst, hse⟩ := List.mem_flatMap.mp hm
           exact callFree_evs (hAfree st hst) _ _ hse

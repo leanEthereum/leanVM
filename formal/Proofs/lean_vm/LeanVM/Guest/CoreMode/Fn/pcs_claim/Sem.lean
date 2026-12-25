@@ -13,6 +13,7 @@ public import LeanVM.Guest.CoreMode.Fam.HashSemDefs
 public import LeanVM.Guest.B1.Pcs.HashShape
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.Fam.FoldDefs
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_pair»
@@ -126,11 +127,11 @@ abbrev vValue : V := .n (val% «pcs_claim» "value")
 abbrev vCells2G : V := .n (val% «pcs_claim» "cells@2~0")
 abbrev vCells2 : V := .n (val% «pcs_claim» "cells@2")
 
-/-- The places in `pcs_claim`'s body of its `match` on the size, of its Keccak-256 hashes and of its
-SHAKE256. -/
+/-- The places in `pcs_claim`'s body of its `match` on the size, of the claim's hash and of its
+seed's. -/
 abbrev sizeAt : ℕ := pos% «pcs_claim» "odd"
-abbrev keccakAt : ℕ := pos% «pcs_claim» "h01"
-abbrev shakeAt : ℕ := pos% «pcs_claim» "s01"
+abbrev hashAt : ℕ := pos% «pcs_claim» "h01"
+abbrev seedAt : ℕ := pos% «pcs_claim» "s01"
 
 end
 
@@ -597,8 +598,7 @@ copied to the record's cell `out[6]`. -/
     laneCall (val% «pcs_claim» "root[4]") (val% «pcs_claim» "lane@5"),
     (fn_idx% «pcs_claim_loop0», [vM, vPairs, vTabs, vEl, vCells, vCarry], []),
     (fn_idx% «pcs_odd_value», [vTabs, vOutValue, vLastCarry, vAt], []),
-    (fn_idx% «pcs_keccak»,
-      [vMsg, vKpairs, vKsel, .n (val% «pcs_claim» "pad0"), .n (val% «pcs_claim» "pad1")],
+    (fn_idx% «pcs_shake», [vMsg, vKpairs, vKsel, .n (val% «pcs_claim» "shake_pad")],
       [.n (val% «pcs_claim» "h01"), .n (val% «pcs_claim» "h23"), .n (val% «pcs_claim» "h45")]),
     (fn_idx% «pcs_shake», [vCells2, vSpairs, vSsel, .n (val% «pcs_claim» "shake_pad")],
       [.n (val% «pcs_claim» "s01"), .n (val% «pcs_claim» "s23"), .n (val% «pcs_claim» "s45")]),
@@ -625,8 +625,8 @@ copied to the record's cell `out[6]`. -/
 /-- What `claim_semF` reads of `pcs_claim`'s body before its `ret`. -/
 @[expose] def claimB (f : Fn) : Bool :=
   endsB f.body && matchB f.body.dropLast && (callsL f.body.dropLast == claimCalls) &&
-    claimPre.all (hasB (f.body.dropLast.take keccakAt)) &&
-    claimMid.all (hasB (f.body.dropLast.take shakeAt))
+    claimPre.all (hasB (f.body.dropLast.take hashAt)) &&
+    claimMid.all (hasB (f.body.dropLast.take seedAt))
 
 theorem claim_facts : (coreProgram.find? (fn_idx% «pcs_claim»)).any claimB = true := by
   decide +kernel
@@ -636,10 +636,8 @@ theorem claim_facts : (coreProgram.find? (fn_idx% «pcs_claim»)).any claimB = t
     Bool := (callsL (l.take k)).all fun c ↦ c.1 != g
 
 theorem claim_fresh : (coreProgram.find? (fn_idx% «pcs_claim»)).any (fun f ↦
-    freshB f.body.dropLast keccakAt (fn_idx% «pcs_keccak») &&
-      freshB f.body.dropLast keccakAt (fn_idx% «pcs_shake») &&
-      freshB f.body.dropLast shakeAt (fn_idx% «pcs_shake») &&
-      freshB f.body.dropLast keccakAt (fn_idx% «pcs_claim_loop1»)) = true := by decide +kernel
+    freshB f.body.dropLast hashAt (fn_idx% «pcs_shake») &&
+      freshB f.body.dropLast hashAt (fn_idx% «pcs_claim_loop1»)) = true := by decide +kernel
 
 /-- **The events of the first `k` statements come before a later call.** -/
 theorem before_call {l : List Stmt} {k : ℕ} {g : FnId} (hf : freshB l k g = true) {pre es : List Ev}
@@ -649,12 +647,6 @@ theorem before_call {l : List Stmt} {k : ℕ} {g : FnId} (hf : freshB l k g = tr
   refine ⟨eA, hA, (CoreMode.Own.opening_queries.prefix_of_mem h fun hm ↦ ?_).1⟩
   have := List.all_eq_true.mp hf _ (walk_calls _ hA hm)
   simp at this
-
-/-- A cell past a moved pointer. -/
-theorem limb_gen_mul (x : E) (a b : ℕ) :
-    (x * gen ^ a).limb 0 * addressOfIndex b = x.limb 0 * addressOfIndex (a + b) := by
-  rw [gen_pow_eq_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
-      addressOfIndex, ← pow_add]
 
 /-- **The arm of the size**: a path through the `match` walks the arm `r` its selector's word names,
 and has the arm's constants. -/
@@ -692,7 +684,7 @@ theorem claim_arm {rd : Reader} {l : List Stmt} (hm : matchB l = true) {eA : Lis
 size's word `g^n`, the pairs' bound `g^(n / 2 + 1)`, and the parity's guard is `0` exactly where `n`
 is odd. -/
 theorem claim_size {rd : Reader} {f : Fn} (hb : claimB f = true) {eC : List Ev}
-    (hC : walk σ (f.body.dropLast.take keccakAt) = .fall eC) (hhC : ∀ e ∈ eC, e.Holds rd σ) :
+    (hC : walk σ (f.body.dropLast.take hashAt) = .fall eC) (hhC : ∀ e ∈ eC, e.Holds rd σ) :
     ∃ r < 17, σ vNsel = gen ^ r ∧ σ vNg = gen ^ (16 + r) ∧ σ vPairs = gen ^ ((16 + r) / 2 + 1) ∧
       (σ vOddTest = 0 ↔ (16 + r) % 2 = 1) ∧
       σ vEnd = (B1.Pcs.claimShape (16 + r)).getD 2 0 ∧
@@ -732,7 +724,6 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
     (hlane : Cf.sm (fn_idx% «pcs_lane») = none)
     (h0 : Cf.sm (fn_idx% «pcs_claim_loop0») = some loop0Sem)
     (hodd : Cf.sm (fn_idx% «pcs_odd_value») = some oddSem)
-    (hk : Cf.sm (fn_idx% «pcs_keccak») = some pcsKeccakSem)
     (hs : Cf.sm (fn_idx% «pcs_shake») = some pcsShakeSem)
     (h1 : Cf.sm (fn_idx% «pcs_claim_loop1») = some loop1Sem) (hxpre : Cf.xpre = [])
     (hxpost : Cf.xpost = [])
@@ -740,11 +731,11 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
   have hb : claimB Cf.fn = true := by simpa [hfind] using claim_facts
   have hfr := claim_fresh
   simp only [hfind, Option.any_some, Bool.and_eq_true] at hfr
-  obtain ⟨⟨⟨frk, frs⟩, frs'⟩, fr1⟩ := hfr
+  obtain ⟨frs, fr1⟩ := hfr
   have hb0 := hb
   simp only [claimB, Bool.and_eq_true, beq_iff_eq] at hb
   obtain ⟨⟨⟨⟨he, -⟩, hc⟩, hatPre⟩, hatMid⟩ := hb
-  have hPre : ∀ {s : Stmt}, s ∈ claimPre → hasB (Cf.fn.body.dropLast.take keccakAt) s = true :=
+  have hPre : ∀ {s : Stmt}, s ∈ claimPre → hasB (Cf.fn.body.dropLast.take hashAt) s = true :=
     fun h ↦ List.all_eq_true.mp hatPre _ h
   have hid : Cf.fn.id = fn_idx% «pcs_claim» := Program.id_of_find? hfind
   refine
@@ -759,7 +750,7 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
   have hmemc : (g, args, rets) ∈ claimCalls :=
     hc ▸ walk_calls _ hf (List.mem_append_right _ List.mem_cons_self)
   -- the three calls with an entry set
-  have main : ∀ {k : ℕ}, keccakAt ≤ k → freshB Cf.fn.body.dropLast k g = true →
+  have main : ∀ {k : ℕ}, hashAt ≤ k → freshB Cf.fn.body.dropLast k g = true →
       ∃ r < 17, (∀ t < 2 * ((16 + r) / 2 + 1),
           SemW Cf rd σ pre ((σ vEl).limb 0 * addressOfIndex t)) ∧
         (∀ t ≤ (11 + 3 * (16 + r)) / 2 + 2, WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre
@@ -772,14 +763,14 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
     intro k hkPre hfresh
     obtain ⟨eA, hA, hsub⟩ := before_call hfresh hf
     have hh : ∀ e ∈ eA, e.Holds rd σ := fun e he ↦ hev e (List.mem_append_left _ (hsub e he))
-    have hPre' : ∀ {eC : List Ev}, walk σ (Cf.fn.body.dropLast.take keccakAt) = .fall eC →
+    have hPre' : ∀ {eC : List Ev}, walk σ (Cf.fn.body.dropLast.take hashAt) = .fall eC →
         ∀ e ∈ eC, e ∈ eA := by
       intro eC hC e he
-      obtain ⟨eC', eD, hC', h⟩ := walk_take hA keccakAt
+      obtain ⟨eC', eD, hC', h⟩ := walk_take hA hashAt
       rw [List.take_take, Nat.min_eq_left hkPre, hC, Out.fall.injEq] at hC'
       rw [h, ← hC']
       exact List.mem_append_left _ he
-    obtain ⟨eC, eD, hC, -⟩ := walk_take hA keccakAt
+    obtain ⟨eC, eD, hC, -⟩ := walk_take hA hashAt
     rw [List.take_take, Nat.min_eq_left hkPre] at hC
     have hsubC := hPre' hC
     have hhC : ∀ e ∈ eC, e.Holds rd σ := fun e he ↦ hh e (hsubC e he)
@@ -824,7 +815,7 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
       rw [eM, word_one, pow_zero]
     refine ⟨r, hr, fun t ht ↦ ?_, fun t ht ↦ ?_, eNg, eKpairs, eKsel, eSpairs, eSsel⟩
     · refine loop0 _ ⟨t / 2, by omega, .inl ⟨t % 2, Nat.mod_lt _ (by decide), ?_⟩⟩
-      rw [limb_gen_mul, Nat.div_add_mod]
+      rw [limb_mul_gen_pow, Nat.div_add_mod]
     · have store : ∀ {d p : V} {off : ℕ}, Ev.atom (.load d p off) ∈ eC →
           WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre (cellAt σ p off) :=
               fun h ↦ stored (inpre _ h)
@@ -837,11 +828,11 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
       by_cases tp : t < 3 * (n / 2 + 1) + 4
       · refine .inr
           (loop0 _ ⟨(t - 4) / 3, by omega, .inr ⟨(t - 4) % 3, Nat.mod_lt _ (by decide), ?_⟩⟩)
-        rw [eCells, eCellsG, hg4, mul_assoc, ← pow_add, limb_gen_mul]
+        rw [eCells, eCellsG, hg4, mul_assoc, ← pow_add, limb_mul_gen_pow]
         congr 2
         omega
       -- the last cells, by the parity
-      have hmemI : Stmt.ite vOddTest claimOdd claimEven ∈ Cf.fn.body.dropLast.take keccakAt :=
+      have hmemI : Stmt.ite vOddTest claimOdd claimEven ∈ Cf.fn.body.dropLast.take hashAt :=
         hasB_mem (hPre (by simp [claimPre]))
       obtain ⟨es1, hw1, hsub1⟩ := stmt_mem_walk hC hmemI
       rw [walk1] at hw1
@@ -863,7 +854,7 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
         have := stored (sigOf := Cf.sigOf) (H := Cf.H) (rd := rd)
             (ws0 := Cf.fn.params.map σ) (σ := σ)
           (inpre _ (hsub1 _ hl))
-        rw [cellAt, eAt, hEnd, limb_gen_mul] at this
+        rw [cellAt, eAt, hEnd, limb_mul_gen_pow] at this
         exact .inl (ht2 ▸ this)
       · rw [ite_eq_left (hTest.mpr hpar)] at hw1
         have hl :
@@ -881,7 +872,7 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
               .inr ⟨t - (11 + 3 * n) / 2, by omega, ?_⟩⟩)
         change (σ vMsg).limb 0 * addressOfIndex t =
           (σ vAt).limb 0 * addressOfIndex (t - (11 + 3 * n) / 2)
-        rw [eAt, hEnd, limb_gen_mul]
+        rw [eAt, hEnd, limb_mul_gen_pow]
         congr 2
         omega
   simp only [claimCalls, laneCall, List.mem_cons, Prod.mk.injEq, List.not_mem_nil,
@@ -899,14 +890,14 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
   · rw [hodd, Option.some.injEq] at hS
     subst hS
     exact ⟨rfl, rfl, fun y hy ↦ hy.elim⟩
-  · -- Keccak-256's message
-    rw [hk, Option.some.injEq] at hS
+  · -- the claim hash's message
+    rw [hs, Option.some.injEq] at hS
     subst hS
     refine ⟨rfl, rfl, fun y hy ↦ ?_⟩
     obtain ⟨p, s, i, hp, hst, hpv, hsv, hi, rfl⟩ := hy
     change σ vKpairs = gen ^ p at hpv
     change σ vKsel = gen ^ s at hsv
-    obtain ⟨r, hr, -, msg, -, eKpairs, eKsel, -, -⟩ := main (le_refl _) frk
+    obtain ⟨r, hr, -, msg, -, eKpairs, eKsel, -, -⟩ := main (le_refl _) frs
     have ok := B1.Pcs.claimShape_ok (n := 16 + r) (by omega) (by omega)
     obtain ⟨⟨-, hp64, -⟩, hlast, -, -, -, -, -, hsel, -⟩ := ok
     have ep : p = B1.Pcs.claimWhole (16 + r) / 2 := by
@@ -921,7 +912,7 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
     refine msg i (le_trans hi ?_)
     unfold B1.Pcs.claimLast
     omega
-  · -- SHAKE256's message, two cells past
+  · -- the seed's message, two cells past
     rw [hs, Option.some.injEq] at hS
     subst hS
     refine ⟨rfl, rfl, fun y hy ↦ ?_⟩
@@ -931,20 +922,20 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
     obtain ⟨r, hr, -, msg, -, -, -, eSpairs, eSsel⟩ := main (le_refl _) frs
     obtain ⟨-, -, ⟨-, hp64, -⟩, hlast, -, -, -, -, hsel⟩ :=
         B1.Pcs.claimShape_ok (n := 16 + r) (by omega) (by omega)
-    obtain ⟨eA, hA, hsub⟩ := before_call frs' hf
+    obtain ⟨eA, eB, hA, hAB⟩ := walk_take hf seedAt
+    have hevA : ∀ e ∈ eA, e.Holds rd σ := fun e he ↦
+      hev e (by rw [hAB]; exact List.mem_append_left _ he)
     have eCells2G : σ vCells2G = word 4 0 :=
-      hev _ (List.mem_append_left _
-          (hsub _ (atom_ev (List.all_eq_true.mp hatMid (.atom (.const vCells2G (word 4 0)))
-        (by simp [claimMid])) hA)))
+      hevA _ (atom_ev (List.all_eq_true.mp hatMid (.atom (.const vCells2G (word 4 0)))
+        (by simp [claimMid])) hA)
     have eCells2 : σ vCells2 = σ vMsg * σ vCells2G :=
-      hev _ (List.mem_append_left _
-          (hsub _ (atom_ev (List.all_eq_true.mp hatMid (.atom (.mul vCells2 vMsg vCells2G))
-        (by simp [claimMid])) hA)))
-    have ep : p = B1.Pcs.claimShakeWhole (16 + r) / 2 := by
+      hevA _ (atom_ev (List.all_eq_true.mp hatMid (.atom (.mul vCells2 vMsg vCells2G))
+        (by simp [claimMid])) hA)
+    have ep : p = B1.Pcs.seedWhole (16 + r) / 2 := by
       refine gen_pow_inj (lt_trans hp (by decide)) (lt_trans hp64 (by decide)) (hpv.symm.trans ?_)
       rw [eSpairs]
       exact word_two_pow hp64
-    have es' : s = B1.Pcs.claimShakeSel (16 + r) := by
+    have es' : s = B1.Pcs.seedSel (16 + r) := by
       refine gen_pow_inj (lt_trans hst (by decide)) (lt_trans hsel (by decide)) (hsv.symm.trans ?_)
       rw [eSsel]
       exact word_two_pow hsel
@@ -953,7 +944,7 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
         ((σ vCells2).limb 0 * addressOfIndex i) ∨
       SemW Cf rd σ pre ((σ vCells2).limb 0 * addressOfIndex i)
     rw [eCells2, eCells2G, show word 4 0 = gen ^ 2 from word_two_pow (a := 2) (by omega),
-        limb_gen_mul]
+        limb_mul_gen_pow]
     refine msg (2 + i) ?_
     unfold B1.Pcs.claimLast at hi
     omega

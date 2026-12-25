@@ -20,9 +20,9 @@ import LeanVM.Guest.B1.Common.Find
 /-!
 # `pcs_final`, placed
 
-`completeAt_flatGRBK` composes `pcs_final` from its six callees at its honest valuation
-`finalVal rd (finalW …)`: its two buffers hold the final polynomial and the query records, and a
-callee reads the caller's words, the buffers and the runs earlier callees returned.
+`completeAt_flatGRBK` composes `pcs_final` from its six callees at a valuation with the honest
+values of `finalW` (`final_body_holds`): its two buffers hold the final polynomial and the query
+records, and a callee reads the caller's words, the buffers and the runs earlier callees returned.
 
 * `finalLoadOk`, `finalFlat_loads`, `final_loadsAt`: every load of the body is through the record,
   the shape or the inlined grind's table reads, and lies in the caller's words.
@@ -63,9 +63,10 @@ variable {cert : FnId → V → ℕ}
 start, the shape (the queries' count, the five cells from the squeezes'), or a table read of the
 inlined grind. -/
 def finalLoadOk (q : V × ℕ) : Bool :=
-  (decide (q.1 = .n 0) && decide (q.2 < 5)) ||
-  (decide (q.1 = .n 1) && (decide (q.2 = lsQ) || decide (lsSqz ≤ q.2 ∧ q.2 < lsSqz + 5))) ||
-  gcLoadOk queryGrind 43 q
+  (decide (q.1 = .n FinalV.lv) && decide (q.2 < 5)) ||
+  (decide (q.1 = .n FinalV.ls) &&
+    (decide (q.2 = lsQ) || decide (lsSqz ≤ q.2 ∧ q.2 < lsSqz + 5))) ||
+  gcLoadOk queryGrind FinalV.grind0 q
 
 /-- Every load of the body is one of `finalLoadOk`. -/
 theorem finalFlat_loads : (finalFlat.filterMap Stmt.loadS).all finalLoadOk = true := rfl
@@ -75,22 +76,23 @@ ones: the record's start, the shape's two entries or the exponent table. -/
 theorem final_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE : ℕ} {w : E} {L : Layout}
     {wlv w1 w5 : List E} (hlv : (lvE, wlv) ∈ L) (hlvl : wlv.length = 5) (hlsq : (lsE + lsQ, w1) ∈ L)
     (h1l : w1.length = 1) (hls : (lsE + lsSqz, w5) ∈ L) (h5l : w5.length = 5)
-    (hsq : (sqE, expTabAllWords) ∈ L) (s0 : σ (.n 0) = ptr lvE) (s1 : σ (.n 1) = ptr lsE)
+    (hsq : (sqE, expTabAllWords) ∈ L) (s0 : σ (.n FinalV.lv) = ptr lvE)
+    (s1 : σ (.n FinalV.ls) = ptr lsE)
     (G : ∀ j, 2 ≤ j → j < gcLen queryGrind →
-      σ (.n (43 + j - 2)) = gcVals rd queryGrind w (ptr sqE * gen ^ winTabAt) j) {q : V × ℕ}
-    (hq : finalLoadOk q = true) :
+      σ (.n (FinalV.grind0 + j - 2)) = gcVals rd queryGrind w (ptr sqE * gen ^ winTabAt) j)
+    {q : V × ℕ} (hq : finalLoadOk q = true) :
     ∃ j, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex j ∧ RegionL L j := by
   obtain ⟨v, off⟩ := q
   simp only [finalLoadOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hq
   rcases hq with (⟨rfl, h⟩ | ⟨rfl, h⟩) | h
   · exact ⟨lvE + off, by
-      show (σ (.n 0)).limb 0 * addressOfIndex off = _
+      show (σ (.n FinalV.lv)).limb 0 * addressOfIndex off = _
       rw [s0]
       exact ptr_limb _ off, ⟨_, hlv, Nat.le_add_right _ _, by
         show lvE + off < lvE + wlv.length
         omega⟩⟩
   · refine ⟨lsE + off, by
-      show (σ (.n 1)).limb 0 * addressOfIndex off = _
+      show (σ (.n FinalV.ls)).limb 0 * addressOfIndex off = _
       rw [s1]
       exact ptr_limb _ off, ?_⟩
     rcases h with rfl | h
@@ -114,7 +116,8 @@ def finalPreB : List Stmt := finalQueries ⧺ finalClosing
 
 /-- The body before its `ret` around its inlined grind. -/
 theorem finalFlat_split :
-    finalFlat = finalPreA ++ (gcInlineT queryGrind 43 (.n 40) (.n 3) ++ finalPreB) := rfl
+    finalFlat = finalPreA ++
+      (gcInlineT queryGrind FinalV.grind0 (.n FinalV.pow0) (.n FinalV.tabs) ++ finalPreB) := rfl
 
 theorem finalPreA_noWin : finalPreA.all noWinS = true := rfl
 
@@ -125,35 +128,44 @@ grind's honest values on its own. -/
 theorem final_exact {C : CallRel} {rd rd0 : Reader} {σ : Val} (hdo : ∀ s ∈ finalFlat, DispOk σ s)
     {kret : List E → Prop} (hh : Stmt.HoldsList C rd σ finalBody False kret)
     (hv : ∀ k, 2 ≤ k → k < gcLen queryGrind →
-      σ (.n (43 + k - 2)) = gcVals rd0 queryGrind (σ (.n 40)) (σ (.n 3)) k) :
+      σ (.n (FinalV.grind0 + k - 2)) =
+        gcVals rd0 queryGrind (σ (.n FinalV.pow0)) (σ (.n FinalV.tabs)) k) :
     ∀ e ∈ finalFlat.flatMap (flEvs σ), e.Exact rd σ := by
   obtain ⟨fn, hfind, -, hbody⟩ := pcs_final_body
-  exact flat_exact_gc hfind (show fn.body = finalFlat ⧺ [.ret [.n 121, .n 122]] from hbody)
-    finalFlat_cflat (by rw [hbody]; exact finalBody_pins) (by decide) finalFlat_split
+  exact flat_exact_gc hfind hbody finalFlat_cflat (by rw [hbody]; exact finalBody_pins) (by decide)
+    finalFlat_split
     finalPreA_noWin finalPreB_noWin hdo (by rw [hbody]; exact hh) hv
 
 /-! ## The dispatches -/
 
 /-- The body dispatches on the grind's bits, the final polynomial's selector and the pair. -/
 theorem finalFlat_disp :
-    finalFlat.all (dispIn [(.n 8, pcsGrindArms), (.n 4, pcsYrCap), (.n 10, pcsPairs)]) = true :=
+    finalFlat.all (dispIn [(.n FinalV.grind, pcsGrindArms), (.n FinalV.yrsel, pcsYrCap),
+      (.n FinalV.pair, pcsPairs)]) = true :=
   rfl
 
 /-- The six frames the body sets up. -/
 theorem finalFlat_callsAt (σ : Val) :
     flatCalls finalFlat σ =
-      [⟨foldArms.getD (logG (σ (.n 8))) 0, [.n 5, .n 6, .n 7, .n 2, .n 3, .n 35],
-          [.n 36, .n 37, .n 38], true⟩,
-        ⟨messageArms.getD (logG (σ (.n 4))) 0, [.n 36, .n 37, .n 13],
-          [.n 39, .n 40, .n 41, .n 42], true⟩,
-        ⟨positionsArms.getD (logG (σ (.n 10))) 0, [.n 39, .n 41, .n 14, .n 3, .n 103], [.n 104],
-          true⟩,
-        ⟨fn_idx% «pcs_tree__L0_L5», [.n 14, .n 2, .n 3, .n 11, .n 105, .n 12],
-          [.n 106, .n 107, .n 108], true⟩,
-        ⟨(finalFoldsTable.map (·.2.1)).getD (logG (σ (.n 4))) 0, [.n 14, .n 13, .n 11],
-          [.n 116], true⟩,
-        ⟨(closingTable.map (·.2)).getD (logG (σ (.n 4))) 0,
-          [.n 104, .n 42, .n 38, .n 118, .n 13], [.n 119, .n 120], true⟩] :=
+      [⟨foldArms.getD (logG (σ (.n FinalV.grind))) 0,
+          [.n FinalV.fs0, .n FinalV.cur, .n FinalV.claim, .n FinalV.pt, .n FinalV.tabs,
+            .n FinalV.foldG],
+          [.n FinalV.p1, .n FinalV.cur1, .n FinalV.claim1], true⟩,
+        ⟨messageArms.getD (logG (σ (.n FinalV.yrsel))) 0,
+          [.n FinalV.p1, .n FinalV.cur1, .n FinalV.fmsg],
+          [.n FinalV.word0, .n FinalV.pow0, .n FinalV.p2, .n FinalV.cur2], true⟩,
+        ⟨positionsArms.getD (logG (σ (.n FinalV.pair))) 0,
+          [.n FinalV.word0, .n FinalV.p2, .n FinalV.queries, .n FinalV.tabs, .n FinalV.sqzG],
+          [.n FinalV.p3], true⟩,
+        ⟨fn_idx% «pcs_tree__L0_L5»,
+          [.n FinalV.queries, .n FinalV.pt, .n FinalV.tabs, .n FinalV.nq, .n FinalV.capsel,
+            .n FinalV.wsel],
+          [.n FinalV.r0, .n FinalV.r1, .n FinalV.r2], true⟩,
+        ⟨(finalFoldsTable.map (·.2.1)).getD (logG (σ (.n FinalV.yrsel))) 0,
+          [.n FinalV.queries, .n FinalV.fmsg, .n FinalV.nq], [.n FinalV.checked], true⟩,
+        ⟨(closingTable.map (·.2)).getD (logG (σ (.n FinalV.yrsel))) 0,
+          [.n FinalV.p3, .n FinalV.cur2, .n FinalV.claim1, .n FinalV.tail, .n FinalV.fmsg],
+          [.n FinalV.claimF, .n FinalV.res], true⟩] :=
   rfl
 
 /-- `pcs_final` is not a loop. -/
@@ -655,8 +667,8 @@ theorem finalKids_calls (hSq2 : 2 ≤ levelSqueezes n (levelCount n - 1))
       (i5 p t0, cellsList (H.S5 (levelSqueezes n (levelCount n - 1)))) ∈
         finalPosRuns cert H n loop p)
     (ho : OutsOk (finalKidsAt cert H n loop q0 q1 i5 ptE sqE fsE curE fp p0 p1 p2 p3 p4 p5)
-      [o0, o1, o2, o3, o4, o5]) {σ : Val}
-    (hV : FinalValAt σ (finalW H n lvE lsE ptE sqE fsE curE (ptr (finalMsgAt fp))
+      [o0, o1, o2, o3, o4, o5]) {rd : Reader} {σ : Val}
+    (hV : FinalValAt rd σ (finalW H n lvE lsE ptE sqE fsE curE (ptr (finalMsgAt fp))
       (ptr (finalQueriesAt fp)) (ptr (q0 p0)) (ptr (q1 (q0 p0) (finalMsgAt fp) p1))
       (ptr (i5 p2 (ptr (q1 (q0 p0) (finalMsgAt fp) p1))))))
     (hsel : FinalSel n σ) :
@@ -665,11 +677,11 @@ theorem finalKids_calls (hSq2 : 2 ≤ levelSqueezes n (levelCount n - 1))
       [o0, o1, o2, o3, o4, o5] := by
   obtain ⟨⟨hr0, -⟩, ⟨hr1, -⟩, ⟨hr2, -⟩, ⟨hr3, -⟩, ⟨hr4, -⟩, ⟨hr5, -⟩⟩ := finalOuts ho
   obtain ⟨h8, h4, h10⟩ := hsel
-  have eSq : σ (.n 103) = gen ^ levelSqueezes n (levelCount n - 1) := by
-    rw [hV.squeezes]
+  have eSq : σ (.n FinalV.sqzG) = gen ^ levelSqueezes n (levelCount n - 1) := by
+    rw [hV.sqzG]
     show gen ^ (levelSqueezes n (levelCount n - 1) - 2 + 2) = _
     rw [Nat.sub_add_cancel hSq2]
-  have eTail : σ (.n 118) = ptr (ptE + pcsFold) := hV.tail.trans (ptr_add _ _).symm
+  have eTail : σ (.n FinalV.tail) = ptr (ptE + pcsFold) := hV.tail.trans (ptr_add _ _).symm
   rw [finalFlat_callsAt, h8, h4, h10]
   refine ⟨rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, rfl, rfl,
     fun _ ↦ ⟨?_, ?_⟩, rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, rfl, rfl,
@@ -682,9 +694,9 @@ theorem finalKids_calls (hSq2 : 2 ≤ levelSqueezes n (levelCount n - 1))
   · simp only [List.map_cons, List.map_nil, hV.p1, hV.cur1, hV.fmsg]
     rfl
   · rw [hr1]
-    simp only [List.map_cons, List.map_nil, hV.w0, hV.pow0, hV.p2, hV.cur2]
+    simp only [List.map_cons, List.map_nil, hV.word0, hV.pow0, hV.p2, hV.cur2]
     rfl
-  · simp only [List.map_cons, List.map_nil, hV.w0, hV.p2, hV.queries, hV.tabs, eSq]
+  · simp only [List.map_cons, List.map_nil, hV.word0, hV.p2, hV.queries, hV.tabs, eSq]
     rfl
   · rw [hr2, (h5 _ _).1]
     simp only [List.map_cons, List.map_nil, hV.p3]
@@ -706,32 +718,6 @@ theorem finalKids_calls (hSq2 : 2 ≤ levelSqueezes n (levelCount n - 1))
     rfl
 
 end Node
-
-/-! ## The honest valuation, as the composition reads it -/
-
-/-- **The honest valuation**: the body holds at it, with its values and the inlined grind's. -/
-theorem final_sigma {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest) (hok : H.Ok n)
-    {rd : Reader} (hlow : LowDef 16 rd) {lvE lsE ptE sqE fsE curE : ℕ} {Lin : Layout}
-    (hLin : MemL rd Lin) (hsq : (sqE, expTabAllWords) ∈ Lin)
-    (hlv : (lvE, [ptr fsE, ptr curE, H.claim, (rootScalars H.root).1,
-      (rootScalars H.root).2]) ∈ Lin)
-    (hlsq : (lsE + lsQ, [gen ^ levelQueries n (levelCount n - 1)]) ∈ Lin)
-    (hls : (lsE + lsSqz, [gen ^ (levelSqueezes n (levelCount n - 1) - 2),
-      gen ^ levelFoldGrind n (levelCount n - 1), gen ^ levelPair n (levelCount n - 1),
-      gen ^ (levelCapDepth n (levelCount n - 1) - pcsCapMin),
-      gen ^ (levelWindows n (levelCount n - 1) - 1)]) ∈ Lin) (fmsg queries p1 p2 p3 : E) :
-    ∃ σ : Val,
-      (osParams 5).map σ =
-        [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ (residualVars n - 1)] ∧
-      Stmt.HoldsList (fun _ _ _ ↦ True) rd σ finalBody False
-        (fun r ↦ r = [H.claimF, multilinearEval H.fold H.tail]) ∧
-      FinalValAt σ (finalW H n lvE lsE ptE sqE fsE curE fmsg queries p1 p2 p3) ∧
-      ∀ k, 2 ≤ k → k < gcLen queryGrind →
-        σ (.n (43 + k - 2)) = gcVals rd queryGrind (powLane H.Q) (ptr sqE * gen ^ winTabAt) k := by
-  obtain ⟨hargs, hh⟩ := final_body_holds h16 h32 H hok hlow hLin hsq hlv hlsq hls fmsg queries
-    p1 p2 p3
-  exact ⟨_, hargs, hh, finalVal_at rd _,
-    fun _ ↦ finalVal_gc⟩
 
 /-! ## The node -/
 
@@ -786,8 +772,7 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
     (completeAt_flatGRBK (fs := LeanVM.Guest.Deployed.fs) (cert := cert) hfind
       final_not_loop 16 (fun _ ↦ Lin)
       [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ (residualVars n - 1)]
-      (show fn.body = finalFlat ⧺ [.ret [.n 121, .n 122]] from hbody) finalFlat_cflat
-      finalFlat_noLoadIte [2 ^ pcsYrCap, 4 * guest_const% LIG_POS_CAP]
+      hbody finalFlat_cflat finalFlat_noLoadIte [2 ^ pcsYrCap, 4 * guest_const% LIG_POS_CAP]
       (fun _ fps ↦ [H.fold, finalBufW cert H n loop (fps.getD 2 0)])
       (fun _ fps ↦ .cons hfoldle
         (.cons (finalBuf_nums (cert := cert) h16 h32 hok loop _).2.2.2.2 .nil))
@@ -811,29 +796,26 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
         RegionL (finalBufL cert H n loop fp p2) i)
       h16 h32 hok hsq hfs hcur hpt h5 ho hLin hB' hto (fun _ h ↦ Or.inl h)
       (fun _ h ↦ Or.inr (Or.inr h))
-    obtain ⟨σ, hargs, hh, hV, hG⟩ := final_sigma h16 h32 H hok hlow hLin hsq hlv hlsq hls
+    obtain ⟨σ, hargs, hh, hV⟩ := final_body_holds h16 h32 H hok hlow hLin hsq hlv hlsq hls
       (ptr (finalMsgAt fp)) (ptr (finalQueriesAt fp)) (ptr (q0 p0))
       (ptr (q1 (q0 p0) (finalMsgAt fp) p1)) (ptr (i5 p2 (ptr (q1 (q0 p0) (finalMsgAt fp) p1))))
-    have e8 : σ (.n 8) = gen ^ levelFoldGrind n (levelCount n - 1) := hV.grind
-    have e4 : σ (.n 4) = gen ^ (residualVars n - 1) := hV.yrsel
-    have e10 : σ (.n 10) = gen ^ levelPair n (levelCount n - 1) := hV.pair
     have hsel : FinalSel n σ :=
-      ⟨by rw [e8]; exact logG_gen_pow (lt_of_lt_of_le hGlt (by decide)),
-        by rw [e4]; exact logG_gen_pow (lt_of_lt_of_le hyi (by decide)),
-        by rw [e10]; exact logG_gen_pow (lt_of_lt_of_le hPlt (by decide))⟩
+      ⟨by rw [hV.grind]; exact logG_gen_pow (lt_of_lt_of_le hGlt (by decide)),
+        by rw [hV.yrsel]; exact logG_gen_pow (lt_of_lt_of_le hyi (by decide)),
+        by rw [hV.pair]; exact logG_gen_pow (lt_of_lt_of_le hPlt (by decide))⟩
     have hdo : ∀ s ∈ finalFlat, DispOk σ s := dispOk_of_dispIn (fun p hp ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl
-      · exact ⟨_, hGlt, lt_of_lt_of_le hGlt (by decide), e8⟩
-      · exact ⟨_, hyi, lt_of_lt_of_le hyi (by decide), e4⟩
-      · exact ⟨_, hPlt, lt_of_lt_of_le hPlt (by decide), e10⟩) finalFlat_disp
+      · exact ⟨_, hGlt, lt_of_lt_of_le hGlt (by decide), hV.grind⟩
+      · exact ⟨_, hyi, lt_of_lt_of_le hyi (by decide), hV.yrsel⟩
+      · exact ⟨_, hPlt, lt_of_lt_of_le hPlt (by decide), hV.pair⟩) finalFlat_disp
     refine ⟨hlins, hreg, σ, by rw [hps]; exact hargs, hdo, by rw [hbody]; exact hh, ?_, ?_, ?_,
       ?_, finalKids_calls hSq2 h5 ho hV hsel, ?_,
-      final_exact hdo hh fun k h2 hk ↦ by rw [hV.pow0, hV.tabs]; exact hG k h2 hk, hsel⟩
+      final_exact hdo hh fun k h2 hk ↦ by rw [hV.pow0, hV.tabs]; exact hV.gc h2 hk, hsel⟩
     · rw [finalFlat_allocs]
       rfl
     · rw [finalFlat_allocs]
-      show [σ (.n 13), σ (.n 14)] = _
+      show [σ (.n FinalV.fmsg), σ (.n FinalV.queries)] = _
       rw [hV.fmsg, hV.queries]
       rfl
     · rw [finalFlat_addrs]
@@ -842,7 +824,7 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
       exact absurd hq List.not_mem_nil
     · -- the loads
       intro q hq
-      obtain ⟨j, e, hr⟩ := final_loadsAt hlv rfl hlsq rfl hls rfl hsq hV.lv hV.ls hG
+      obtain ⟨j, e, hr⟩ := final_loadsAt hlv rfl hlsq rfl hls rfl hsq hV.lv hV.ls (fun _ ↦ hV.gc)
         (List.all_eq_true.mp finalFlat_loads q hq)
       exact ⟨j, e, Or.inl hr⟩
   · -- the words

@@ -16,9 +16,9 @@ Per pack (the pack holding the function's core, `coreir.pack_of`), in `CoreMode/
   `Res.mulNzB`) in one pass of its named values (`Res.namePassB`, its hints `namepass.py`'s);
 * `Cert.lean`: `Fn.«f».certOk : HeapModed.CertOk (powsOf n) hcertOf semD (csigsOf n) n Fn.«f».core` (`n` its index);
 * `Fam.lean`: `Fn.«f».famOk : EndExec.famB hcertOf (xcOf n) (xpreOf n, xpostOf n) n Fn.«f».core = true`: the back-solved
-  products' check from `names_ok`, the others one kernel evaluation, or, for a body of more than `HEAVY` atoms, one
-  each; a certificate of more than `RES_RUN` residuals has its residuals' check in runs (`Fn.«f».res_r{i}`,
-  `Fn.«f».res_ok`).
+  products' check from `names_ok`, the others one kernel evaluation of their kernel form (`EndExec.famRestK`), or, for a
+  body of more than `HEAVY` atoms, one each; a certificate of more than `RES_RUN` residuals has its residuals' check in
+  runs (`Fn.«f».res_r{i}`, `Fn.«f».res_ok`).
 
 `Gen/Hc.lean`: `CoreMode.hcertOf`, `powsOf`, `csigsOf`, `xcOf`, `xpreOf`, `xpostOf` (a trie keyed by the
 function's index, `HeapAll.idLook`), the semantic data `semD`, each function's `ent_eq`/`hc_eq`/`xpre_eq`/`xpost_eq`.
@@ -46,6 +46,8 @@ NS = 'LeanVM.Guest.CoreMode.Gen'
 DK = '(by decide +kernel)'
 # `heapOkC` decided on its kernel copy (`CoreMode/HeapLocFast.lean`)
 DKH = '(by rw [← CoreMode.heapOkC.kc_eq]; decide +kernel)'
+# `EndExec.semB`, decided on its kernel form (`CoreMode/FamK.lean`)
+SEMK = '(EndExec.semB_of_K (by decide +kernel))'
 # the estimated kernel work (thousands of heartbeats, `heapwin.fn_cost`) of the one-piece heap checks one `Ok` module
 # holds at most, and its functions at most
 OK_COST, OK_FNS = 200000, 40
@@ -454,13 +456,13 @@ def files_of(R):
         fam = ''.join(res_runs(k) +
                       f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf {names[k]}) (xpreOf {names[k]}, xpostOf {names[k]}) '
                       f'{names[k]} Fn.«{k}».core = true :=\n  EndExec.famB_of ' +
-                      (f'(EndExec.famRest_of Fn.«{k}».res_ok{" (by decide +kernel)" * 6})' if res_runs(k) else
-                       f'(EndExec.famRest_of{" (by decide +kernel)" * 7})' if hints[k][0] > HEAVY else
-                       '(by decide +kernel)') +
+                      (f'(EndExec.famRest_of Fn.«{k}».res_ok{" (by decide +kernel)" * 5} {SEMK})' if res_runs(k) else
+                       f'(EndExec.famRest_of{" (by decide +kernel)" * 6} {SEMK})' if hints[k][0] > HEAVY else
+                       '(EndExec.famRest_of_K (by decide +kernel))') +
                       f'\n    (Res.namePassB_mulNz Fn.«{k}».names_ok (by decide +kernel))\n' for k in ks)
         files[os.path.join(GEN, pack, 'Fam.lean')] = (
             head(f'{NS}.«{pack}».Fam', f'The family checks of `{ks[0]}` and {len(ks) - 1} more (`EndExec.famB`).') +
-            f'public import {NS}.Hc\npublic import LeanVM.Guest.EndExecCoreNode\n' +
+            f'public import {NS}.Hc\npublic import LeanVM.Guest.CoreMode.FamK\n' +
             f'public import {NS}.«{pack}».Names\n' + cores +
             # the longest bodies' checks pass the default heartbeats
             '\nset_option maxRecDepth 100000\nset_option maxHeartbeats 0\nset_option linter.all false\n\n'

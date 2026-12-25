@@ -22,7 +22,7 @@ import LeanVM.Protocol.Pcs.OpenPruned
 # The parts of a claim's honest memory
 
 * `claimHints_eq`: a claim's hints are its root's lanes, then its elements;
-* `rowAt_tail`, `claim_keccak_placed`, `claim_shake_placed`: the two hashes of a claim, placed, at
+* `rowAt_tail`, `claim_hash_placed`, `claim_seed_placed`: the two hashes of a claim, placed, at
   the words of the size's row;
 * `claim_ptrs`, `claim_conds`, `claim_ood_words`, `claim_ood_input`: the words of `pcs_claim`'s
   observed values, as pointers, powers and the cells of the out-of-domain input;
@@ -113,16 +113,13 @@ theorem claimHints_eq {n : ℕ} (claim : PcsClaim) (hsz : claim.point.length = n
 
 private theorem tag32_len : (tag32 claimTag).length = 32 := by decide +kernel
 
-/-- **The last seven words of a size's row**: the block pairs and tails of the two hashes, and
-their pads. -/
+/-- **The last five words of a size's row**: the block pairs and tails of the two hashes, and
+their pad. -/
 theorem rowAt_tail {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {b : Bytes}
     (hb : b.length = 90 + 24 * n) :
     rowAt (n - 16) 3 = gen ^ (claimWhole n / 2) ∧ rowAt (n - 16) 4 = gen ^ claimSel n ∧
-      rowAt (n - 16) 5 = gen ^ (claimShakeWhole n / 2) ∧
-      rowAt (n - 16) 6 = gen ^ claimShakeSel n ∧
-      rowAt (n - 16) 7 = counterPad (tag32 claimTag ++ b).length 0 ∧
-      rowAt (n - 16) 8 = counterPad (tag32 claimTag ++ b).length 1 ∧
-      rowAt (n - 16) 9 = byteCell b.length 0x1F := by
+      rowAt (n - 16) 5 = gen ^ (seedWhole n / 2) ∧ rowAt (n - 16) 6 = gen ^ seedSel n ∧
+      rowAt (n - 16) 7 = byteCell b.length 0x1F := by
   obtain ⟨i, rfl⟩ : ∃ i, n = 16 + i := ⟨n - 16, by omega⟩
   have h := claimShape_words h16 h32 hb
   rw [← rowAt_shape (i := i) (by omega)] at h
@@ -143,25 +140,25 @@ theorem length_claimCarries (n : ℕ) (claim : PcsClaim) :
     (claimCarries n claim).length = n / 2 + 1 + 1 := by
   rw [claimCarries, length_carryCells]
 
-/-- **A claim's Keccak-256 hashes, placed**, at the words of the size's row, the tag's cells then
-the claim's an entry of the caller's words. -/
-theorem claim_keccak_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (claim : PcsClaim)
+/-- **A claim's hash, placed**, at the words of the size's row, the tag's cells then the claim's
+an entry of the caller's words. -/
+theorem claim_hash_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (claim : PcsClaim)
     (hsz : claim.point.length = n) {s0 s1 s2 k0 k1 k2 : E}
     (hw : claimHashWords claim.encode = [s0, s1, s2, k0, k1, k2])
     (msgE : ℕ) (L : Layout) (hmsg : (msgE, claimTagCells ++ claimCells n claim) ∈ L) :
-    PlacedAt cert fn_idx% «pcs_keccak» L
-      [ptr msgE, rowAt (n - 16) 3, rowAt (n - 16) 4, rowAt (n - 16) 7, rowAt (n - 16) 8]
-      (Returns [k0, k1, k2]) (.leaf fn_idx% «pcs_keccak» [(1, (122 + 24 * n) / 136 / 2)]) [] := by
+    PlacedAt cert fn_idx% «pcs_shake» L
+      [ptr msgE, rowAt (n - 16) 3, rowAt (n - 16) 4, rowAt (n - 16) 7]
+      (Returns [k0, k1, k2]) (.leaf fn_idx% «pcs_shake» [(1, (122 + 24 * n) / 136 / 2)]) [] := by
   have hb : claim.encode.length = 90 + 24 * n := claim.encode_length hsz
-  obtain ⟨e3, e4, -, -, e7, e8, -⟩ := rowAt_tail h16 h32 hb
+  obtain ⟨e3, e4, -, -, e7⟩ := rowAt_tail h16 h32 hb
   obtain ⟨hK, hKl, -⟩ := claimShape_ok h16 h32
   have hD : (tag32 claimTag ++ claim.encode).length = 122 + 24 * n := by
     rw [List.length_append, tag32_len, hb]
     omega
   simp only [claimHashWords, List.cons.injEq, and_true] at hw
   obtain ⟨-, -, -, rfl, rfl, rfl⟩ := hw
-  rw [e3, e4, e7, e8]
-  exact pcs_keccak_counter_placed (by rw [hD]; exact hK)
+  rw [e3, e4, e7, ← claimPad_eq]
+  exact pcs_shake_sponge_placed (by rw [hD]; exact hK)
     (by simp only [claimWhole, pcsMaxBlockPairs]; omega)
     (by
       rw [List.length_append, length_cellsOfDigits, hKl]
@@ -172,23 +169,23 @@ theorem claim_keccak_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (claim :
       (by rw [hb, length_cellsOfDigits]; omega))
     msgE L hmsg
 
-/-- **A claim's SHAKE256 hash, placed**, at the words of the size's row, the claim's cells an
-entry of the caller's words. -/
-theorem claim_shake_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (claim : PcsClaim)
+/-- **A claim's seed, placed**, at the words of the size's row, the claim's cells an entry of the
+caller's words. -/
+theorem claim_seed_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (claim : PcsClaim)
     (hsz : claim.point.length = n) {s0 s1 s2 k0 k1 k2 : E}
     (hw : claimHashWords claim.encode = [s0, s1, s2, k0, k1, k2])
     (cellsE : ℕ) (L : Layout) (hmsg : (cellsE, claimCells n claim) ∈ L) :
     PlacedAt cert fn_idx% «pcs_shake» L
-      [ptr cellsE, rowAt (n - 16) 5, rowAt (n - 16) 6, rowAt (n - 16) 9]
+      [ptr cellsE, rowAt (n - 16) 5, rowAt (n - 16) 6, rowAt (n - 16) 7]
       (Returns [s0, s1, s2]) (.leaf fn_idx% «pcs_shake» [(1, (90 + 24 * n) / 136 / 2)]) [] := by
   have hb : claim.encode.length = 90 + 24 * n := claim.encode_length hsz
-  obtain ⟨-, -, e5, e6, -, -, e9⟩ := rowAt_tail h16 h32 hb
+  obtain ⟨-, -, e5, e6, e7⟩ := rowAt_tail h16 h32 hb
   obtain ⟨-, -, hS, hSl, -⟩ := claimShape_ok h16 h32
   simp only [claimHashWords, List.cons.injEq, and_true] at hw
   obtain ⟨rfl, rfl, rfl, -, -, -⟩ := hw
-  rw [e5, e6, e9]
+  rw [e5, e6, e7]
   exact pcs_shake_sponge_placed (by rw [hb]; exact hS)
-    (by simp only [claimShakeWhole, pcsMaxBlockPairs]; omega)
+    (by simp only [seedWhole, pcsMaxBlockPairs]; omega)
     (by rw [length_cellsOfDigits, hSl]; rfl)
     (cellsOfDigits_limb2 _ _) (claimCells_holdsBytes (by omega) claim hsz) cellsE L hmsg
 
@@ -245,13 +242,13 @@ values, are the cells of its bytes. -/
 theorem claim_ood_words {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64)
     (h2 : r2 < 2 ^ 64) (h3 : r3 < 2 ^ 64) (h4 : r4 < 2 ^ 64) {n : ℕ} (hn : n < 256)
     (tabs out el msg carry : E) :
-    (claimObsW n tabs out el msg carry r0 r1 r2 r3 r4).getD 31 0 =
+    (claimObsW n tabs out el msg carry r0 r1 r2 r3 r4).getD 29 0 =
         cellAt (oodDigits n [r0, r1, r2, r3, r4]) 0 ∧
-      (claimObsW n tabs out el msg carry r0 r1 r2 r3 r4).getD 32 0 =
+      (claimObsW n tabs out el msg carry r0 r1 r2 r3 r4).getD 30 0 =
         cellAt (oodDigits n [r0, r1, r2, r3, r4]) 1 ∧
-      (claimObsW n tabs out el msg carry r0 r1 r2 r3 r4).getD 33 0 =
+      (claimObsW n tabs out el msg carry r0 r1 r2 r3 r4).getD 31 0 =
         cellAt (oodDigits n [r0, r1, r2, r3, r4]) 2 ∧
-      (claimObsW n tabs out el msg carry r0 r1 r2 r3 r4).getD 34 0 =
+      (claimObsW n tabs out el msg carry r0 r1 r2 r3 r4).getD 32 0 =
         cellAt (oodDigits n [r0, r1, r2, r3, r4]) 3 := by
   have h := ood_cells h0 h1 h2 h3 h4 hn
   rw [show cellsOfDigits (oodDigits n [r0, r1, r2, r3, r4]) 4 =

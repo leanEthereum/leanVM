@@ -9,8 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Final
 public import LeanVM.Guest.B1.Pcs.PlacedNode
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_final»
 
 /-!
 # `pcs_final`'s node
@@ -56,11 +54,11 @@ theorem finalFlat_pops : finalFlat.filterMap Digest.popSD = List.replicate 6 non
 /-- The six frames' functions: the dispatches' arms by their selectors' exponents. -/
 theorem finalFlat_calls (σ : Val) :
     (flatCalls finalFlat σ).map (·.f) =
-      [foldArms.getD (logG (σ (.n (val% «pcs_final» "grind_g")))) 0,
-        messageArms.getD (logG (σ (.n 4))) 0,
-        positionsArms.getD (logG (σ (.n (val% «pcs_final» "pair")))) 0, fn_idx% «pcs_tree__L0_L5»,
-        (finalFoldsTable.map (·.2.1)).getD (logG (σ (.n 4))) 0,
-        (closingTable.map (·.2)).getD (logG (σ (.n 4))) 0] :=
+      [foldArms.getD (logG (σ (.n FinalV.grind))) 0,
+        messageArms.getD (logG (σ (.n FinalV.yrsel))) 0,
+        positionsArms.getD (logG (σ (.n FinalV.pair))) 0, fn_idx% «pcs_tree__L0_L5»,
+        (finalFoldsTable.map (·.2.1)).getD (logG (σ (.n FinalV.yrsel))) 0,
+        (closingTable.map (·.2)).getD (logG (σ (.n FinalV.yrsel))) 0] :=
   rfl
 
 /-- Every frame is entered. -/
@@ -108,9 +106,9 @@ theorem finalNode_placedT {n : ℕ} (openings : List LeanPcs.Opening)
     (hv : (Memory.Tree.node fn_idx% «pcs_final» σ bufs ks).Valid coreProgram rd args rets)
     (hdo : ∀ s ∈ finalFlat, DispOk σ s)
     (hex : ∀ e ∈ finalFlat.flatMap (flEvs σ), e.Exact rd σ)
-    (hgrind : logG (σ (.n (val% «pcs_final» "grind_g"))) = levelFoldGrind n (levelCount n - 1))
-    (hyr : logG (σ (.n 4)) = residualVars n - 1)
-    (hpair : logG (σ (.n (val% «pcs_final» "pair"))) = levelPair n (levelCount n - 1))
+    (hgrind : logG (σ (.n FinalV.grind)) = levelFoldGrind n (levelCount n - 1))
+    (hyr : logG (σ (.n FinalV.yrsel)) = residualVars n - 1)
+    (hpair : logG (σ (.n FinalV.pair)) = levelPair n (levelCount n - 1))
     (hK : KidsT (flatCalls finalFlat σ) (List.replicate 6 (FinalKidT openings n rd)) ks) :
     PlacedT (finalShp n (levelCount n - 1))
       (Prover.pcsLevelHints openings) rd

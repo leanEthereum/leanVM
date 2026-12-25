@@ -133,7 +133,7 @@ theorem claim_split : Fn.body fn% «pcs_claim» = claimPre ⧺ [.ret claimRet] :
 
 theorem claim_params : Fn.params fn% «pcs_claim» = [.n 0, .n 1, .n 2, .n 3, .n 4] := rfl
 
-theorem claim_obs_len : (fnObs fn% «pcs_claim»).length = 35 := by decide +kernel
+theorem claim_obs_len : (fnObs fn% «pcs_claim»).length = 33 := by decide +kernel
 
 /-- `pcs_claim`'s observed value `k`. -/
 noncomputable def co (k : ℕ) : V := (fnObs fn% «pcs_claim»).getD k default
@@ -143,9 +143,9 @@ noncomputable def claimPath (r : ℕ) (b : Bool) : List Stmt := brPath b (Memory
 
 theorem claim_arm : Memory.armLeL 0 17 claimPre = true := by decide +kernel
 
-/-- At every arm, the body is branch-flat and its one branch is on the observed value `22`. -/
+/-- At every arm, the body is branch-flat and its one branch is on the observed value `20`. -/
 theorem claim_br : ((List.range 17).all fun r ↦ Digest.brFlatL (Memory.selL 0 r claimPre) &&
-    (Memory.selL 0 r claimPre).all (iteOkB (co 22))) = true := by
+    (Memory.selL 0 r claimPre).all (iteOkB (co 20))) = true := by
   decide +kernel
 
 /-- The flat list is flat, without a dispatch, a load in a branch or a `frameAddr`. -/
@@ -168,7 +168,7 @@ element and the record's cells. -/
 noncomputable def claimLoadsL (b : Bool) : List (V × ℕ) :=
   [(co 1, 0), (co 1, 1), (.n 4, 0), (.n 4, 1), (.n 4, 2), (.n 4, 3), (.n 4, 4), (co 8, 0),
     (co 1, 2), (co 1, 3), (co 2, 0)] ++
-  ((bif b then [] else [(co 24, 0), (co 25, 2), (co 26, 1), (.n 4, 6)]) ++
+  ((bif b then [] else [(co 22, 0), (co 23, 2), (co 24, 1), (.n 4, 6)]) ++
   [(co 0, 0), (.n 4, 5), (.n 4, 7), (.n 4, 8), (.n 4, 9), (.n 4, 10),
     (.n 4, 11), (.n 4, 12), (.n 4, 13), (.n 4, 14)])
 
@@ -182,12 +182,12 @@ noncomputable def claimCallsL (b : Bool) : List (Option V × FnId × List V) :=
   [(none, fn_idx% «pcs_lane», [.n 1, co 3]), (none, fn_idx% «pcs_lane», [.n 1, co 4]),
     (none, fn_idx% «pcs_lane», [.n 1, co 5]), (none, fn_idx% «pcs_lane», [.n 1, co 6]),
     (none, fn_idx% «pcs_lane», [.n 1, co 7]),
-    (some (co 19), fn_idx% pcs_claim_loop0, [co 20, co 13, .n 1, co 0, co 21, co 2])] ++
-  ((bif b then [(none, fn_idx% «pcs_odd_value», [.n 1, co 23, co 24, co 25])] else []) ++
-  [(none, fn_idx% «pcs_keccak», [co 1, co 15, co 16, co 10, co 11]),
-    (none, fn_idx% «pcs_shake», [co 27, co 17, co 18, co 12]),
-    (some (co 28), fn_idx% pcs_claim_loop1,
-      [co 29, co 30, .n 2, co 0, .n 3, .n 1, co 31, co 32, co 33, co 34])])
+    (some (co 17), fn_idx% pcs_claim_loop0, [co 18, co 11, .n 1, co 0, co 19, co 2])] ++
+  ((bif b then [(none, fn_idx% «pcs_odd_value», [.n 1, co 21, co 22, co 23])] else []) ++
+  [(none, fn_idx% «pcs_shake», [co 1, co 13, co 14, co 10]),
+    (none, fn_idx% «pcs_shake», [co 25, co 15, co 16, co 10]),
+    (some (co 26), fn_idx% pcs_claim_loop1,
+      [co 27, co 28, .n 2, co 0, .n 3, .n 1, co 29, co 30, co 31, co 32])])
 
 theorem claim_calls : ((List.range 17).all fun r ↦ [true, false].all fun b ↦
     decide (((claimPath r b).filterMap Main.Stmt.callS).map (fun c ↦ (c.1, c.2.1, c.2.2.1)) =
@@ -210,7 +210,7 @@ theorem claim_pin : Stmt.blockPinOk isComputed pinsAll [] (Fn.body fn% «pcs_cla
 /-- **`pcs_claim`'s walk at its honest arm and branch**: its selector's word `g^r`, `r < 17`, its
 branch condition zero exactly when `b`. -/
 theorem claim_walk {σ : Val} {C : CallRel} {rd : Reader} {r : ℕ} (hr : r < 17) {b : Bool}
-    (hx : σ (.n 0) = ofK (addressOfIndex r)) (hc : σ (co 22) = 0 ↔ b = true) {kret : List E → Prop}
+    (hx : σ (.n 0) = ofK (addressOfIndex r)) (hc : σ (co 20) = 0 ↔ b = true) {kret : List E → Prop}
     (hh : Stmt.HoldsList C rd σ (Fn.body fn% «pcs_claim») False kret) :
     walk σ (Fn.body fn% «pcs_claim») = .ret ((claimPath r b).flatMap (flEvs σ)) claimRet := by
   have hbr := List.all_eq_true.mp claim_br r (List.mem_range.mpr hr)

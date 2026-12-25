@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.pcs_shake.Data
 public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fn.pcs_keccak.SemAt
+public import LeanVM.Guest.CoreMode.Fn.pcs_shake.SemAt
 import LeanVM.Guest.CoreMode.Fam.SemReg
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
@@ -30,7 +30,6 @@ namespace LeanVM.Guest.CoreMode.Own.pcs_shake
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
-open LeanVM.Guest.CoreMode.Own.pcs_keccak (hashBodyB tailBodyB hash_semFns_ok hash_expOk)
 
 public section
 

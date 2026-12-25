@@ -163,35 +163,25 @@ theorem levelBuf_reads {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < l
 /-- The body's three dispatches. -/
 theorem levelPre_dispS (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).filterMap dispS =
-      [(.n LevelV.grind, foldArms), (.n LevelV.musel, oodArms),
-        (.n LevelV.pair, positionsArms)] := rfl
+      [(.n LevelV.grind, foldArms), (.n LevelV.musel, oodArms), (.n LevelV.pair, positionsArms)] :=
+  rfl
 
 /-- **The six frames the body sets up.** -/
 theorem levelPre_callsFull (folds : ℕ) (tree : FnId) (σ : Val) :
     flatCalls (levelPre folds tree) σ =
       [⟨foldArms.getD (logG (σ (.n LevelV.grind))) 0,
-          [.n LevelV.fs0, .n LevelV.cur,
-            .n LevelV.claim, .n LevelV.pt,
-            .n LevelV.tabs, .n LevelV.foldG],
-          [.n LevelV.p1, .n LevelV.cur1,
-            .n LevelV.claim1], true⟩,
+          [.n LevelV.fs0, .n LevelV.cur, .n LevelV.claim, .n LevelV.pt, .n LevelV.tabs,
+            .n LevelV.foldG], [.n LevelV.p1, .n LevelV.cur1, .n LevelV.claim1], true⟩,
         ⟨oodArms.getD (logG (σ (.n LevelV.musel))) 0,
-          [.n LevelV.q1, .n LevelV.zFirst,
-            .n LevelV.ood], [.n LevelV.p2], true⟩,
+          [.n LevelV.q1, .n LevelV.zFirst, .n LevelV.ood], [.n LevelV.p2], true⟩,
         ⟨positionsArms.getD (logG (σ (.n LevelV.pair))) 0,
-          [.n LevelV.word0, .n LevelV.q2,
-            .n LevelV.queries, .n LevelV.tabs,
-            .n LevelV.sqzG], [.n LevelV.p3], true⟩,
-        ⟨fn_idx% «is_zero», [.n LevelV.lam],
-          [.n LevelV.lamZero], true⟩,
+          [.n LevelV.word0, .n LevelV.q2, .n LevelV.queries, .n LevelV.tabs, .n LevelV.sqzG],
+          [.n LevelV.p3], true⟩,
+        ⟨fn_idx% «is_zero», [.n LevelV.lam], [.n LevelV.lamZero], true⟩,
         ⟨tree,
-          [.n LevelV.queries, .n LevelV.pt,
-            .n LevelV.tabs, .n LevelV.nq,
-            .n LevelV.capsel, .n LevelV.wsel],
-          [.n LevelV.r0, .n LevelV.r1,
-            .n LevelV.r2], true⟩,
-        ⟨fn_idx% «pcs_power», [.n LevelV.lam, .n LevelV.nq],
-          [.n LevelV.lamPow], true⟩] := rfl
+          [.n LevelV.queries, .n LevelV.pt, .n LevelV.tabs, .n LevelV.nq, .n LevelV.capsel,
+            .n LevelV.wsel], [.n LevelV.r0, .n LevelV.r1, .n LevelV.r2], true⟩,
+        ⟨fn_idx% «pcs_power», [.n LevelV.lam, .n LevelV.nq], [.n LevelV.lamPow], true⟩] := rfl
 
 theorem levelFn_notLoop (i : ℕ) : coreProgram.loop (levelFn i) = false := by
   unfold levelFn
@@ -367,7 +357,7 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
   have sFold : σ (.n LevelV.foldG) = gen ^ levelFold i :=
     hval.foldG.trans (word_two_pow (levelFold_lt i))
   have sSqz : σ (.n LevelV.sqzG) = gen ^ levelSqueezes n i := by
-    rw [hval.squeezes]
+    rw [hval.sqzG]
     show gen ^ (levelSqueezes n i - 2 + 2) = _
     rw [Nat.sub_add_cancel hSq2]
   have hGrind : logG (σ (.n LevelV.grind)) = levelFoldGrind n i := by
@@ -381,7 +371,7 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
     exact logG_gen_pow hP64
   have G : ∀ j, 2 ≤ j → j < gcLen queryGrind →
       σ (.n (LevelV.grind0 + j - 2)) =
-        gcVals rd queryGrind (powLane W.Q) (ptr sqE * gen ^ winTabAt) j := fun _ ↦ levelVal_gc
+        gcVals rd queryGrind (powLane W.Q) (ptr sqE * gen ^ winTabAt) j := fun _ ↦ hval.gc
   have hdo : ∀ s ∈ levelPre (levelFold i) (treeFn i), DispOk σ s := by
     refine dispOk_of_dispS fun q hq ↦ ?_
     rw [levelPre_dispS] at hq
@@ -398,7 +388,7 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
   refine ⟨?_, ?_, σ, by rw [hps]; exact hb.1, hdo, by rw [hbody]; exact hb.2, ?_, ?_, ?_, ?_, ?_,
     ?_, level_exact i hdo hb.2 fun k h2 hk ↦ by
       rw [hval.pow0, hval.tabs]
-      exact levelVal_gc h2 hk, hGrind, hMu, hPair⟩
+      exact hval.gc h2 hk, hGrind, hMu, hPair⟩
   · -- the callees' words are in memory
     show MemL rd (levelFoldL H n i ptE sqE fsE curE ++ (levelOodL cert H n i fp ++
       (levelPosL cert H n i loop sqE fp f2 ++ ([] ++ (levelTreeL cert H n i loop ptE sqE fp f2 ++
@@ -522,26 +512,22 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
     · exact ⟨(.n LevelV.sq, 13), by simp, h1, h2⟩
   · -- the frames match the callees
     rw [levelPre_callsFull, hGrind, hMu, hPair]
-    have a0 : [σ (.n LevelV.fs0), σ (.n LevelV.cur),
-        σ (.n LevelV.claim), σ (.n LevelV.pt),
+    have a0 : [σ (.n LevelV.fs0), σ (.n LevelV.cur), σ (.n LevelV.claim), σ (.n LevelV.pt),
         σ (.n LevelV.tabs), σ (.n LevelV.foldG)] =
         [ptr fsE, ptr curE, H.claim, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ levelFold i] := by
       rw [hval.fs0, hval.cur, hval.claim, hval.pt, hval.tabs, sFold]
       rfl
-    have r0 : [σ (.n LevelV.p1), σ (.n LevelV.cur1),
-        σ (.n LevelV.claim1)] = o0.1 := by
+    have r0 : [σ (.n LevelV.p1), σ (.n LevelV.cur1), σ (.n LevelV.claim1)] = o0.1 := by
       rw [hr0, hval.p1, hval.cur1, hval.claim1]
       rfl
-    have a1 : [σ (.n LevelV.q1), σ (.n LevelV.zFirst),
-        σ (.n LevelV.ood)] =
+    have a1 : [σ (.n LevelV.q1), σ (.n LevelV.zFirst), σ (.n LevelV.ood)] =
         [ptr (levelRootRunAt cert i fp), challengeOf H.S2, ptr (levelOodAt i fp)] := by
       rw [hval.q1, hval.zFirst, hval.ood]
       rfl
     have r1 : [σ (.n LevelV.p2)] = o1.1 := by
       rw [hr1, hval.p2]
       rfl
-    have a2 : [σ (.n LevelV.word0), σ (.n LevelV.q2),
-        σ (.n LevelV.queries), σ (.n LevelV.tabs),
+    have a2 : [σ (.n LevelV.word0), σ (.n LevelV.q2), σ (.n LevelV.queries), σ (.n LevelV.tabs),
         σ (.n LevelV.sqzG)] =
         [challengeOf (H.Q (levelVars n i)), ptr (levelQueryRunAt cert i fp),
           ptr (levelQueriesAt i fp), ptr sqE * gen ^ winTabAt, gen ^ levelSqueezes n i] := by
@@ -550,17 +536,15 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
     have r2 : [σ (.n LevelV.p3)] = o2.1 := by
       rw [hr2, hval.p3]
       exact congrArg (fun x ↦ [x]) ea3.symm
-    have a3' : [σ (.n LevelV.lam)] =
-        [H.lam (levelVars n i) (levelSqueezes n i)] := by rw [hval.lam]; rfl
+    have a3' : [σ (.n LevelV.lam)] = [H.lam (levelVars n i) (levelSqueezes n i)] := by
+      rw [hval.lam]; rfl
     have r3 : [σ (.n LevelV.lamZero)] = o3.1 := by rw [hr3, hval.lamZero]; rfl
-    have a4 : [σ (.n LevelV.queries), σ (.n LevelV.pt),
-        σ (.n LevelV.tabs), σ (.n LevelV.nq),
+    have a4 : [σ (.n LevelV.queries), σ (.n LevelV.pt), σ (.n LevelV.tabs), σ (.n LevelV.nq),
         σ (.n LevelV.capsel), σ (.n LevelV.wsel)] =
         [ptr (levelQueriesAt i fp), ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n i := by
       rw [hval.queries, hval.pt, hval.tabs, hval.nq, hval.capsel, hval.wsel]
       rfl
-    have r4 : [σ (.n LevelV.r0), σ (.n LevelV.r1),
-        σ (.n LevelV.r2)] = o4.1 := by
+    have r4 : [σ (.n LevelV.r0), σ (.n LevelV.r1), σ (.n LevelV.r2)] = o4.1 := by
       rw [hr4, hval.r0, hval.r1, hval.r2]
       rfl
     have a5 : [σ (.n LevelV.lam), σ (.n LevelV.nq)] =

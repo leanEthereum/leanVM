@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Pcs.HashPlaced
 
-  `pcs_keccak` and `pcs_shake` complete, placed, with their tails: a claim's and a statement's
-  hashes on the message's cells.
+  `pcs_shake` complete, placed, with its tails: a claim's and a statement's hashes on the
+  message's cells.
 -/
 
 module
@@ -16,29 +16,26 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.StmtsAppend
 import LeanVM.Core.Lemmas
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_keccak»
 import LeanVM.Guest.Data.ValNames.«pcs_shake»
 import LeanVM.KernelRfl
 import Mathlib.Data.List.GetD
 
 /-!
-# `pcs_keccak` and `pcs_shake`, placed
+# `pcs_shake`, placed
 
-A hash calls `pcs_absorb`, range checks its selector and dispatches on it to a tail. The tail reads
+`pcs_shake` calls `pcs_absorb`, range checks its selector and dispatches on it to a tail. The tail reads
 the record `pcs_absorb` returns, in `pcs_absorb`'s own chain, and the message's cells after the
 pairs. So the tail's words are the caller's and the chain that `pcs_absorb` returns as its output
 layout (`pcs_absorb_completeAt`), at `pcs_absorb`'s frame pointer.
 
-The tails place nothing: they are complete placed from their relations
-(`pcs_keccak_tail_completeAt`, `pcs_shake_tail_completeAt`), one statement for the eighteen
-specializations of each.
+The tails place nothing: they are complete placed from their relation
+(`pcs_shake_tail_completeAt`), one statement for the eighteen specializations.
 
-* `HashBody`, `hash_completeAt`: a body of the form of `pcs_keccak`'s and `pcs_shake`'s, and its
-  placed completeness from its honest valuation and its tail's.
-* **`pcs_keccak_counter_placed`**, **`pcs_shake_sponge_placed`**: the two hashes as leaves of the
-  shapes (`PlacedAt`), on the cells at `g^msgE` that hold a message, with the pads after it, read
-  on every memory holding the caller's words, returning the cells of Keccak-256's and SHAKE256's
-  states.
+* `HashBody`, `hash_completeAt`: a body of the form of `pcs_shake`'s, and its placed completeness
+  from its honest valuation and its tail's.
+* **`pcs_shake_sponge_placed`**: the hash as a leaf of the shapes (`PlacedAt`), on the cells at
+  `g^msgE` that hold a message, with the pad after it, read on every memory holding the caller's
+  words, returning the cells of SHAKE256's state.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -59,50 +56,19 @@ variable {rd : Reader}
 /-! ## The tails -/
 
 /-- The tails place nothing. -/
-theorem ktail_pure : coreProgram.PureIn ktailFns := Tables.pureIn_of_pureInB (by decide +kernel)
-
-@[inherit_doc ktail_pure]
 theorem stail_pure : coreProgram.PureIn stailFns := Tables.pureIn_of_pureInB (by decide +kernel)
 
 /-- The tails are exact on every valid tree. -/
-theorem tails_exactOk : ∀ g ∈ ktailFns ++ stailFns, ExactOk g := by
-  have h : ((ktailFns.all fun g ↦ exactCallee (idx% «pcs_keccak») g) &&
-      stailFns.all fun g ↦ exactCallee (idx% «pcs_shake») g) = true := by decide +kernel
-  simp only [Bool.and_eq_true, List.all_eq_true] at h
-  intro g hg
-  rcases List.mem_append.mp hg with hg | hg
-  · exact .free (exactFreeG_of_callee (h.1 g hg))
-  · exact .free (exactFreeG_of_callee (h.2 g hg))
-
-theorem ktail_mem {s : ℕ} (hs : s < pcsTails) : ktailFns.getD s 0 ∈ ktailFns := by
-  rw [List.getD_eq_getElem _ _ (show s < ktailFns.length from hs)]
-  exact List.getElem_mem _
+theorem tails_exactOk : ∀ g ∈ stailFns, ExactOk g := by
+  have h : (stailFns.all fun g ↦ exactCallee (idx% «pcs_shake») g) = true := by decide +kernel
+  exact fun g hg ↦ .free (exactFreeG_of_callee (List.all_eq_true.mp h g hg))
 
 theorem stail_mem {s : ℕ} (hs : s < pcsTails) : stailFns.getD s 0 ∈ stailFns := by
   rw [List.getD_eq_getElem _ _ (show s < stailFns.length from hs)]
   exact List.getElem_mem _
 
-/-- **`pcs_keccak_tail` is complete, placed**, at every specialization: a record holding `S` at
+/-- **`pcs_shake_tail` is complete, placed**, at every specialization: a record holding `S` at
 `g^stE` and the cells after the pairs at `g^blkE` among the caller's words. -/
-theorem pcs_keccak_tail_completeAt (κ : ℕ) {s : ℕ} (hs : s < pcsTails) {Lin : Layout}
-    {stE blkE : ℕ} {S : KeccakState} {cells : List E} {pad0 pad1 : E}
-    (hl : cells.length = tailOff (tailOdd s) + tailJ s + 1)
-    (ht0 : TailTops cells (tailJ s) (tailOdd s) pad0)
-    (ht1 : TailTops cells (tailJ s) (tailOdd s) pad1)
-    (hmem : ∀ rd, MemL rd Lin → RecState rd (gen ^ stE) S ∧ ReadsAt rd (gen ^ blkE) cells) :
-    CompleteAtFBT Deployed.fs cert κ (ktailFns.getD s 0) (fun _ ↦ Lin)
-      [gen ^ stE, gen ^ blkE, pad0, pad1]
-      (fun _ ↦ Returns [cellN (tailState S cells (tailJ s) (tailOdd s) pad0) false 0,
-        cellN (tailState S cells (tailJ s) (tailOdd s) pad0) false 1,
-        cellN (tailState S cells (tailJ s) (tailOdd s) pad1) false 0])
-      exT (tailWords ktailFns) :=
-  CompleteAtDTB.toFBTE (tails_exactOk _ (List.mem_append_left _ (ktail_mem hs)))
-    (completeAt_of_rel_pureBat ktail_pure (ktail_mem hs) (fun rd hL ↦
-      (pcs_keccak_tail_iff hs (hmem rd hL).1 _).mpr ⟨cells, hl, (hmem rd hL).2, ht0, ht1, rfl⟩) κ
-      fun _ _ hn hv hb ↦ tail_total_le (fun _ hg ↦ List.mem_append_left _ hg)
-        (show s < ktailFns.length from hs) hn hv hb).toDTB
-
-/-- **`pcs_shake_tail` is complete, placed**, at every specialization. -/
 theorem pcs_shake_tail_completeAt (κ : ℕ) {s : ℕ} (hs : s < pcsTails) {Lin : Layout}
     {stE blkE : ℕ} {S : KeccakState} {cells : List E} {pad : E}
     (hl : cells.length = tailOff (tailOdd s) + tailJ s + 1)
@@ -113,11 +79,10 @@ theorem pcs_shake_tail_completeAt (κ : ℕ) {s : ℕ} (hs : s < pcsTails) {Lin 
         cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 1,
         cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 2])
       exT (tailWords stailFns) :=
-  CompleteAtDTB.toFBTE (tails_exactOk _ (List.mem_append_right _ (stail_mem hs)))
+  CompleteAtDTB.toFBTE (tails_exactOk _ (stail_mem hs))
     (completeAt_of_rel_pureBat stail_pure (stail_mem hs) (fun rd hL ↦
       (pcs_shake_tail_iff hs (hmem rd hL).1 _).mpr ⟨cells, hl, (hmem rd hL).2, ht, rfl⟩) κ
-      fun _ _ hn hv hb ↦ tail_total_le (fun _ hg ↦ List.mem_append_right _ hg)
-        (show s < stailFns.length from hs) hn hv hb).toDTB
+      fun _ _ hn hv hb ↦ tail_total_le (show s < stailFns.length from hs) hn hv hb).toDTB
 
 /-! ## A hash's body -/
 
@@ -177,10 +142,6 @@ private theorem list2_eq {a b a' b' : E} (h1 : a = a') (h2 : b = b') : [a, b] = 
 private theorem list3_eq {a b c a' b' c' : E} (h1 : a = a') (h2 : b = b') (h3 : c = c') :
     [a, b, c] = [a', b', c'] := by
   rw [h1, h2, h3]
-
-private theorem list4_eq {a b c d a' b' c' d' : E} (h1 : a = a') (h2 : b = b') (h3 : c = c')
-    (h4 : d = d') : [a, b, c, d] = [a', b', c', d'] := by
-  rw [h1, h2, h3, h4]
 
 /-- **The frames a run with one dispatch sets up**: its calls before the dispatch, the dispatch's
 callee at its selector's exponent, its calls after. -/
@@ -316,103 +277,6 @@ theorem hash_completeAt {f : FnId} {fn : Fn} {tails : List FnId} {pre : List Stm
       fun _ ↦ ⟨sT, sD.trans (ho2 rfl).1.symm⟩, trivial⟩
   · rw [H.loads]; exact fun q hq ↦ absurd hq List.not_mem_nil
 
-/-! ## `pcs_keccak` -/
-
-/-- `pcs_keccak`'s statements before its `ret`. -/
-noncomputable def khPre : List Stmt := (fn% «pcs_keccak»).body.dropLast
-
-/-- **`pcs_keccak`'s body is a hash's.** -/
-noncomputable def kh_body : HashBody fn_idx% «pcs_keccak» (fn% «pcs_keccak») ktailFns khPre
-    [.n (val% «pcs_keccak» "s3#0"), .n (val% «pcs_keccak» "s3#0[1]"),
-      .n (val% «pcs_keccak» "s3#0[2]")] where
-  find := find% «pcs_keccak»
-  notLoop := by decide +kernel
-  body := by kernel_rfl
-  flat := by decide +kernel
-  noLoadIte := by decide +kernel
-  addrs := by decide +kernel
-  alloc := by decide +kernel
-  loads := by decide +kernel
-  pin := by decide +kernel
-  A := khPre.take 3
-  B := khPre.drop 4
-  vsel := .n (val% «pcs_keccak» "sel")
-  vmsg := .n (val% «pcs_keccak» "msg")
-  vpg := .n (val% «pcs_keccak» "pairs_g")
-  vst := .n (val% «pcs_keccak» "st")
-  vblk := .n (val% «pcs_keccak» "blk")
-  targs := [.n (val% «pcs_keccak» "st"), .n (val% «pcs_keccak» "blk"),
-    .n (val% «pcs_keccak» "pad0"), .n (val% «pcs_keccak» "pad1")]
-  trets := [.n (val% «pcs_keccak» "d0"), .n (val% «pcs_keccak» "d1"),
-    .n (val% «pcs_keccak» "d2")]
-  split := by kernel_rfl
-  ndA := by decide +kernel
-  ndB := by decide +kernel
-  callsA := by decide +kernel
-  callsB := by decide +kernel
-
-/-- **The core values at a valuation of `khRef`'s names.** -/
-theorem khσ (ρ : KhName → E) :
-    khMap.sig ρ (.n (val% «pcs_keccak» "sel")) = ρ .sel ∧
-    khMap.sig ρ (.n (val% «pcs_keccak» "msg")) = ρ .msg ∧
-    khMap.sig ρ (.n (val% «pcs_keccak» "pairs_g")) = ρ .pg ∧
-    khMap.sig ρ (.n (val% «pcs_keccak» "st")) = ρ .st ∧
-    khMap.sig ρ (.n (val% «pcs_keccak» "blk")) = ρ .blk ∧
-    khMap.sig ρ (.n (val% «pcs_keccak» "pad0")) = ρ .pad0 ∧
-    khMap.sig ρ (.n (val% «pcs_keccak» "pad1")) = ρ .pad1 ∧
-    khMap.sig ρ (.n (val% «pcs_keccak» "d0")) = ρ .d0 ∧
-    khMap.sig ρ (.n (val% «pcs_keccak» "d1")) = ρ .d1 ∧
-    khMap.sig ρ (.n (val% «pcs_keccak» "d2")) = ρ .d2 :=
-  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
-    by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl⟩
-
-/-- **`pcs_keccak` is complete, placed**, by a tree that pops nothing and is exact: at `p` pairs
-and the tail `s`, on the message's cells at `g^msgE`, read on every memory holding the caller's
-words. -/
-theorem pcs_keccak_completeAt {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s < pcsTails)
-    {cells : List E} (hl : cells.length = pairCells * p + tailOff (tailOdd s) + tailJ s + 1)
-    (htop : ∀ c ∈ cells.take (pairCells * p), c.limb 2 = 0) {pad0 pad1 : E}
-    (ht0 : HashTops cells p s pad0) (ht1 : HashTops cells p s pad1) {msgE : ℕ} {Lin : Layout}
-    (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
-    CompleteAtFBT Deployed.fs cert 16 fn_idx% «pcs_keccak» (fun _ ↦ Lin)
-      [gen ^ msgE, gen ^ p, gen ^ s, pad0, pad1]
-      (fun _ ↦ Returns [cellN (hashState cells p s pad0) false 0,
-        cellN (hashState cells p s pad0) false 1, cellN (hashState cells p s pad1) false 0])
-      exT (Deployed.fs fn_idx% «pcs_keccak» + (absorbB p + tailWords ktailFns)) := by
-  have hl2 : (cells.drop (pairCells * p)).length = tailOff (tailOdd s) + tailJ s + 1 := by
-    rw [List.length_drop, hl]; omega
-  have hl1 : (cells.take (pairCells * p)).length = pairCells * p := by
-    rw [List.length_take, hl]; omega
-  refine hash_completeAt kh_body rfl hp hs hl htop hmsg [pad0, pad1] _
-    (fun Lin' c hmem ↦ pcs_keccak_tail_completeAt 16 hs hl2 ht0 ht1 hmem) fun rd c hlow hrd hz ↦ ?_
-  have hsplit : ReadsAt rd (gen ^ msgE)
-      (cells.take (pairCells * p) ++ cells.drop (pairCells * p)) := by
-    rwa [List.take_append_drop]
-  obtain ⟨hr1, hr2⟩ := readsAt_append.mp hsplit
-  rw [hl1, ← pow_add] at hr2
-  have hS : RecState rd (gen ^ (c + keccakState * p))
-      (absorbChunks (2 * p) zeroState (cellsBytes (cells.take (pairCells * p)))) := by
-    have := absorbChain_rec (q := p) hz (by omega)
-    rwa [← pow_add] at this
-  obtain ⟨y, t1, t2, h1, h2, h3⟩ := range_of_lowDef hlow (Nat.le_of_lt_succ hs) (by decide)
-  set d0 := cellN (hashState cells p s pad0) false 0
-  set d1 := cellN (hashState cells p s pad0) false 1
-  set d2 := cellN (hashState cells p s pad1) false 0
-  set ρ := khVal (gen ^ msgE) (gen ^ p) (gen ^ s) pad0 pad1 (gen ^ (c + keccakState * p))
-    (gen ^ (msgE + pairCells * p)) y t1 t2 d0 d1 d2 with hρ
-  have hsat : Cmd.SatList rd ρ (khRef fn_idx% «pcs_absorb» ktailFns coreR).body := by
-    rw [khRef, Cmd.satList_append, hashHead_iff, Cmd.satList_cons, Cmd.Sat, tailArms_iff]
-    refine ⟨⟨absorb_rel_of_chain hlow hp hl1 hr1 htop hz, h1, h2, h3⟩,
-      ⟨s, hs, rfl, ?_⟩, trivial⟩
-    rw [show ktailFns[s]'hs = ktailFns.getD s 0 from (List.getD_eq_getElem ktailFns 0 hs).symm]
-    exact (pcs_keccak_tail_iff hs hS _).mpr ⟨_, hl2, hr2, ht0, ht1, rfl⟩
-  obtain ⟨hp', -, hh⟩ := Map.checkC_bwd_at (m := khMap) (pos := [])
-    (kret := fun r ↦ r = [d0, d1, d2]) kh_linked rfl hsat rfl
-    (hash_callsOk (R := coreR) (fun _ _ _ ↦ Iff.rfl) _ _ _)
-  obtain ⟨s0, s1, s2, s3, s4, s5, s6, s7, s8, s9⟩ := khσ ρ
-  exact ⟨khMap.sig ρ, hp', hh, s0, list2_eq s1 s2, list2_eq s3 s4, list4_eq s3 s4 s5 s6,
-    list3_eq s7 s8 s9⟩
-
 /-! ## `pcs_shake` -/
 
 /-- `pcs_shake`'s statements before its `ret`. -/
@@ -447,21 +311,22 @@ noncomputable def sh_body : HashBody fn_idx% «pcs_shake» (fn% «pcs_shake») s
   callsB := by decide +kernel
 
 /-- **The core values at a valuation of `shRef`'s names.** -/
-theorem shσ (ρ : KhName → E) :
+theorem shσ (ρ : ShName → E) :
     shMap.sig ρ (.n (val% «pcs_shake» "sel")) = ρ .sel ∧
     shMap.sig ρ (.n (val% «pcs_shake» "msg")) = ρ .msg ∧
     shMap.sig ρ (.n (val% «pcs_shake» "pairs_g")) = ρ .pg ∧
     shMap.sig ρ (.n (val% «pcs_shake» "st")) = ρ .st ∧
     shMap.sig ρ (.n (val% «pcs_shake» "blk")) = ρ .blk ∧
-    shMap.sig ρ (.n (val% «pcs_shake» "pad")) = ρ .pad0 ∧
+    shMap.sig ρ (.n (val% «pcs_shake» "pad")) = ρ .pad ∧
     shMap.sig ρ (.n (val% «pcs_shake» "s0")) = ρ .d0 ∧
     shMap.sig ρ (.n (val% «pcs_shake» "s1")) = ρ .d1 ∧
     shMap.sig ρ (.n (val% «pcs_shake» "s2")) = ρ .d2 :=
   ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl, by kernel_rfl, by kernel_rfl⟩
 
-/-- **`pcs_shake` is complete, placed**, by a tree that pops nothing and is exact: as
-`pcs_keccak_completeAt`, with one pad. -/
+/-- **`pcs_shake` is complete, placed**, by a tree that pops nothing and is exact: at `p` pairs
+and the tail `s`, on the message's cells at `g^msgE`, read on every memory holding the caller's
+words. -/
 theorem pcs_shake_completeAt {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s < pcsTails)
     {cells : List E} (hl : cells.length = pairCells * p + tailOff (tailOdd s) + tailJ s + 1)
     (htop : ∀ c ∈ cells.take (pairCells * p), c.limb 2 = 0) {pad : E}
@@ -491,7 +356,7 @@ theorem pcs_shake_completeAt {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s <
   set d0 := cellN (hashState cells p s pad) false 0
   set d1 := cellN (hashState cells p s pad) false 1
   set d2 := cellN (hashState cells p s pad) false 2
-  set ρ := khVal (gen ^ msgE) (gen ^ p) (gen ^ s) pad 0 (gen ^ (c + keccakState * p))
+  set ρ := shVal (gen ^ msgE) (gen ^ p) (gen ^ s) pad (gen ^ (c + keccakState * p))
     (gen ^ (msgE + pairCells * p)) y t1 t2 d0 d1 d2 with hρ
   have hsat : Cmd.SatList rd ρ (shRef fn_idx% «pcs_absorb» stailFns coreR).body := by
     rw [shRef, Cmd.satList_append, hashHead_iff, Cmd.satList_cons, Cmd.Sat, tailArms_iff]
@@ -501,17 +366,16 @@ theorem pcs_shake_completeAt {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s <
     exact (pcs_shake_tail_iff hs hS _).mpr ⟨_, hl2, hr2, ht, rfl⟩
   obtain ⟨hp', -, hh⟩ := Map.checkC_bwd_at (m := shMap) (pos := [])
     (kret := fun r ↦ r = [d0, d1, d2]) sh_linked rfl hsat rfl
-    (hash_callsOk (R := coreR) (fun _ _ _ ↦ Iff.rfl) _ _ _)
+    (hash_callsOk (R := coreR) (fun _ _ _ ↦ Iff.rfl) _ _)
   obtain ⟨s0, s1, s2, s3, s4, s5, s7, s8, s9⟩ := shσ ρ
   exact ⟨shMap.sig ρ, hp', hh, s0, list2_eq s1 s2, list2_eq s3 s4, list3_eq s3 s4 s5,
     list3_eq s7 s8 s9⟩
 
 /-! ## The leaves -/
 
-/-- The hashes pop nothing. -/
-theorem hash_noWit : NoWitG fn_idx% «pcs_keccak» ∧ NoWitG fn_idx% «pcs_shake» :=
-  ⟨noWitG_of_callee (j := idx% «pcs_claim») (by decide +kernel),
-    noWitG_of_callee (j := idx% «pcs_claim») (by decide +kernel)⟩
+/-- `pcs_shake` pops nothing. -/
+theorem hash_noWit : NoWitG fn_idx% «pcs_shake» :=
+  noWitG_of_callee (j := idx% «pcs_claim») (by decide +kernel)
 
 theorem hash_bound (f : FnId) (tails : List FnId) (p : ℕ) :
     Deployed.fs f + (absorbB p + tailWords tails) = hashC f tails + absorbIter * p := by
@@ -519,28 +383,6 @@ theorem hash_bound (f : FnId) (tails : List FnId) (p : ℕ) :
   omega
 
 /-! ## On cells that hold a message -/
-
-/-- **`pcs_keccak` on cells that hold a message, complete and placed**, by an exact tree: with the
-two counter pads after the message, it returns the first two cells of the state of Keccak-256 of
-the message and the byte `0`, and the first of that of the message and the byte `1`. -/
-theorem pcs_keccak_counter_completeAt {cells : List E} {data : LeanVM.Protocol.Compile.Bytes}
-    {p s : ℕ} (hok : KeccakShapeOk data.length p s) (hp : p ≤ pcsMaxBlockPairs)
-    (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
-    (hdata : HoldsBytes cells data) {msgE : ℕ} {Lin : Layout}
-    (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
-    CompleteAtFBT Deployed.fs cert 16 fn_idx% «pcs_keccak» (fun _ ↦ Lin)
-      [gen ^ msgE, gen ^ p, gen ^ s, counterPad data.length 0, counterPad data.length 1]
-      (fun _ ↦ Returns [cellN (spongeState 0x01 (data ++ [0])) false 0,
-        cellN (spongeState 0x01 (data ++ [0])) false 1,
-        cellN (spongeState 0x01 (data ++ [1])) false 0])
-      exT (Deployed.fs fn_idx% «pcs_keccak» + (absorbB p + tailWords ktailFns)) := by
-  have hd : ∀ c ∈ cells.drop (pairCells * p), c.limb 2 = 0 := fun c hm ↦
-    htop c (List.mem_of_mem_drop hm)
-  have h := pcs_keccak_completeAt (cert := cert) (pad0 := counterPad data.length 0)
-    (pad1 := counterPad data.length 1) hp hok.1 hl (fun c hm ↦ htop c (List.mem_of_mem_take hm))
-    (tailTops_of hd (limb2_counterPad _ _) _ _) (tailTops_of hd (limb2_counterPad _ _) _ _) hmsg
-  rwa [list3_congr (hashState_counter hok hl hdata (Or.inl rfl))
-    (hashState_counter hok hl hdata (Or.inr rfl))] at h
 
 /-- **`pcs_shake` on cells that hold a message, complete and placed**, by an exact tree: with the
 pad `0x1F` after the message, it returns the first three cells of SHAKE256's state of the
@@ -560,27 +402,8 @@ theorem pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protocol.Com
     (tailTops_of (fun c hm ↦ htop c (List.mem_of_mem_drop hm)) (limb2_byteCell _ _) _ _) hmsg
   rwa [hashState_shake hok hl hdata] at h
 
-/-- **`pcs_keccak`, placed, on cells that hold a message**, an entry of the caller's words: the
-leaf a claim's and a statement's Keccak-256 hashes are. -/
-theorem pcs_keccak_counter_placed {cells : List E} {data : LeanVM.Protocol.Compile.Bytes} {p s : ℕ}
-    (hok : KeccakShapeOk data.length p s) (hp : p ≤ pcsMaxBlockPairs)
-    (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
-    (hdata : HoldsBytes cells data) (msgE : ℕ) (Lin : Layout) (hmsg : (msgE, cells) ∈ Lin) :
-    PlacedAt cert fn_idx% «pcs_keccak» Lin
-      [VerifySub.ptr msgE, gen ^ p, gen ^ s, counterPad data.length 0, counterPad data.length 1]
-      (Returns [cellN (spongeState 0x01 (data ++ [0])) false 0,
-        cellN (spongeState 0x01 (data ++ [0])) false 1,
-        cellN (spongeState 0x01 (data ++ [1])) false 0])
-      (.leaf fn_idx% «pcs_keccak» [(1, p)]) [] := by
-  obtain ⟨v, hv, hle⟩ := keccak_words_le (p := p) (lt_of_le_of_lt hp (by decide))
-  rw [show VerifySub.ptr msgE = gen ^ msgE from (gen_pow_eq_ofK msgE).symm]
-  refine placedAt_of_leaf hv ((hash_bound _ _ p).le.trans hle) (fun q hq ↦ ?_)
-    (CompleteAtFBT.noPops hash_noWit.1 (pcs_keccak_counter_completeAt hok hp hl htop hdata
-      fun _ h ↦ Da.reads_of_memL h hmsg))
-  rw [List.mem_singleton.mp hq]
-  exact gen_pow_eq_ofK p
-
-/-- **`pcs_shake`, placed, on cells that hold a message**, an entry of the caller's words. -/
+/-- **`pcs_shake`, placed, on cells that hold a message**, an entry of the caller's words: the
+leaf a claim's hash, its seed and a statement's hash are. -/
 theorem pcs_shake_sponge_placed {cells : List E} {data : LeanVM.Protocol.Compile.Bytes} {p s : ℕ}
     (hok : ShakeShapeOk data.length p s) (hp : p ≤ pcsMaxBlockPairs)
     (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
@@ -593,7 +416,7 @@ theorem pcs_shake_sponge_placed {cells : List E} {data : LeanVM.Protocol.Compile
   obtain ⟨v, hv, hle⟩ := shake_words_le (p := p) (lt_of_le_of_lt hp (by decide))
   rw [show VerifySub.ptr msgE = gen ^ msgE from (gen_pow_eq_ofK msgE).symm]
   refine placedAt_of_leaf hv ((hash_bound _ _ p).le.trans hle) (fun q hq ↦ ?_)
-    (CompleteAtFBT.noPops hash_noWit.2 (pcs_shake_sponge_completeAt hok hp hl htop hdata
+    (CompleteAtFBT.noPops hash_noWit (pcs_shake_sponge_completeAt hok hp hl htop hdata
       fun _ h ↦ Da.reads_of_memL h hmsg))
   rw [List.mem_singleton.mp hq]
   exact gen_pow_eq_ofK p

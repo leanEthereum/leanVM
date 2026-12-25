@@ -1,8 +1,7 @@
 /-
-  LeanVM.Guest.CoreMode.Fn.pcs_keccak.Sem
+  LeanVM.Guest.CoreMode.Fn.pcs_shake.Sem
 
-  The semantic contracts' obligations (`CoreMode.SemF`) of `pcs_keccak`, `pcs_shake` and their
-  tails.
+  The semantic contracts' obligations (`CoreMode.SemF`) of `pcs_shake` and its tails.
 -/
 
 module
@@ -17,10 +16,10 @@ import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
-# The leanPCS hashes: the message's cells
+# The leanPCS hash: the message's cells
 
-A hash (`pcs_keccak`, `pcs_shake`) calls `pcs_absorb` on the message and the pairs' count, range
-checks `sel` and dispatches on it over its tails, on the record and the cells `pcs_absorb` returned.
+A hash (`pcs_shake`) calls `pcs_absorb` on the message and the pairs' count, range checks `sel` and
+dispatches on it over its tails, on the record and the cells `pcs_absorb` returned.
 Its contract needs the message's cells at entry (`hashMsg`); a tail's needs the cells it reads after
 the pairs (`tailMsg`).
 
@@ -31,7 +30,7 @@ the pairs (`tailMsg`).
 * `tail_semF`: a tail's obligations. It calls nothing, and its run exempt at entry is its entry set.
 -/
 
-namespace LeanVM.Guest.CoreMode.Own.pcs_keccak
+namespace LeanVM.Guest.CoreMode.Own.pcs_shake
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Pcs (hashLast pcsTails pairCells tailOff tailOdd tailJ)
@@ -240,4 +239,4 @@ theorem tail_semF {rd : Reader} {Cf : CFun} {s : ℕ} {S : SemC}
 
 end
 
-end LeanVM.Guest.CoreMode.Own.pcs_keccak
+end LeanVM.Guest.CoreMode.Own.pcs_shake

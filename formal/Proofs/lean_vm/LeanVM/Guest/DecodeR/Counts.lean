@@ -113,8 +113,6 @@ theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestPr
     choose! Kr hK using kid_rec (memOk_valid hv) hD.childClaimList MF
     exact ⟨Kr, hK⟩
   generalize End.mainValWith t.memory.read = σ at MF hT h22 h2 h5 h8 hR hK ⊢
-  have hW := writers MF hK hR
-  have hRT := raws_le MF hK
   unfold LXS LSS LPS at hT
   have hx : gLog (σ (.n (val% «main» "lx_slots_g"))) = LXS σ := by
     rw [MF.lxs, gLog_gen_pow (by omega)]
@@ -130,22 +128,13 @@ theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestPr
     le_of_injOn_range (fun j ↦ rp j / slotCells) (fun i hi ↦ ?_) fun i hi j hj h ↦ ?_⟩
   · have := (hR.x i hi).1.fits
     simp only [slotCells] at *; omega
-  · exact hW.inj i (by omega) j (by omega) (by rw [slOf_rx hi, slOf_rx hj]; exact h)
+  · exact raw_inj MF hK hR (r := 0) (by omega) hi hj h
   · have := (hR.s i hi).1.fits
     simp only [slotCells] at *; omega
-  · have := hW.inj (lg σ 2 + i) (by omega) (lg σ 2 + j) (by omega) (by
-      rw [slOf_rs (by omega) (by omega), slOf_rs (by omega) (by omega), Nat.add_sub_cancel_left,
-        Nat.add_sub_cancel_left]
-      exact congrArg (LXS σ + ·) h)
-    omega
+  · exact raw_inj MF hK hR (r := 1) (by omega) hi hj h
   · have := (hR.p i hi).1.fits
     simp only [slotCells] at *; omega
-  · have := hW.inj (lg σ 2 + lg σ 5 + i) (by omega) (lg σ 2 + lg σ 5 + j) (by omega) (by
-      rw [slOf_rp (by omega) (by omega), slOf_rp (by omega) (by omega),
-        show lg σ 2 + lg σ 5 + i - lg σ 2 - lg σ 5 = i by omega,
-        show lg σ 2 + lg σ 5 + j - lg σ 2 - lg σ 5 = j by omega]
-      exact congrArg (LXS σ + LSS σ + ·) h)
-    omega
+  · exact raw_inj MF hK hR (r := 2) (by omega) hi hj h
 
 /-- **`main`'s running counts rise**: on a valid execution, the claims before child `c + 1`
 (`written[c + 1]`'s exponent) are at least those before child `c` (`written_eq`). -/

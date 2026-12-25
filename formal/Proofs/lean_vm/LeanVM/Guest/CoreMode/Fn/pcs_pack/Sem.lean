@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Fn.pcs_pack.Data
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.SiteX
-import LeanVM.Guest.CoreMode.Fn.pcs_keccak.Sem
+import LeanVM.Guest.CoreMode.Fn.pcs_shake.Sem
 import LeanVM.Guest.CoreMode.Fam.SemReg
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.Common.Find
@@ -36,7 +36,7 @@ namespace LeanVM.Guest.CoreMode.Own.pcs_pack
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
-open LeanVM.Guest.CoreMode.Own.pcs_keccak (runSet_slot)
+open LeanVM.Guest.CoreMode.Own.pcs_shake (runSet_slot)
 open LeanVM.Core.Value (gen_pow_eq_ofK)
 
 @[expose] public section

@@ -9,6 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Opening.Level0T
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_leaf0»
+import LeanVM.Guest.Data.ValNames.«pcs_leaf1»
 
 /-!
 # The templates of `pcs_leaf0` and `pcs_leaf1`
@@ -22,14 +25,17 @@ in the odd one, where its first three cells are the digest.
 
 `pcs_leaf0(eqw, query)` (`pcsLeaf0T`): its hash (`pcsLeaf0H`: the row's `32` cells hinted, the
 padding's two cells, the zero/padding run, the sponge's four blocks), the level's weights loaded
-through `eqw` (`l0LoadT`), the fold of the cells by them (`l0FoldT`), stored at the query's cell
+through `eqw` (`pl0Load`), the fold of the cells by them (`pl0Fold`), stored at the query's cell
 `qFold` (`pcsLeaf0R`, a leaf run), and the address of the last state, copied and returned
 (`leafEnd`).
 
 `pcs_leaf1(eqw, query)` (`pcsLeaf1T`): its hash (`pcsLeaf1H`: the row's `48` cells hinted, the
 padding's three cells, the run, the sponge's six blocks), the lanes rebuilt three cells for every
-two (`oqSplitsT`), their dot product with the eq table (`dotT`), the store (`pcsLeaf1R`) and the
+two (`pl1Splits`), their dot product with the eq table (`pl1Dot`), the store (`pcsLeaf1R`) and the
 address likewise.
+
+A value's number is its name's (`val%`): the parameters are the values `0` and `1`, and the hinted
+cells start at the value `2`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -114,20 +120,28 @@ def leafEnd (P O : ℕ) : List Stmt :=
 /-- `pcs_leaf0`'s hash: the row's cells hinted, the padding and the sponge. -/
 def pcsLeaf0H : List Stmt :=
   [.atom (.hint (.witness "pcs_rows" (.stack ((List.range 32).map fun j ↦ .n (2 + j))))),
-      .atom (.const (.n 34) (word 31 0)), .atom (.const (.n 35) (word 0 (2 ^ 63)))] ⧺
-    oqPadT 36 ⧺ spongeT pl0Pk 36 41 4
+      .atom (.const (.n (val% «pcs_leaf0» "pad_lo")) (word 31 0)),
+      .atom (.const (.n (val% «pcs_leaf0» "pad_lo" + 1)) (word 0 (2 ^ 63)))] ⧺
+    oqPadT (val% «pcs_leaf0» "pad_run") ⧺
+    spongeT pl0Pk (val% «pcs_leaf0» "pad_run") (val% «pcs_leaf0» "sponge") 4
+
+/-- `pcs_leaf0`'s weights: the level's `24` words, loaded through `eqw`. -/
+def pl0Load : List Stmt := l0LoadT (.n 0) (val% «pcs_leaf0» "weights") eqw0
+
+/-- `pcs_leaf0`'s fold of the row's cells by the weights. -/
+def pl0Fold : List Stmt := l0FoldT 0 (val% «pcs_leaf0» "weights") 2 (val% «pcs_leaf0» "dot")
 
 /-- `pcs_leaf0`'s run: its hash, the weights loaded, and the fold, stored at the query's fold
 cell. -/
 def pcsLeaf0R : List Stmt :=
-  pcsLeaf0H ⧺ l0LoadT (.n 0) 120 eqw0 ⧺ l0FoldT 0 120 2 144 ⧺
-    [.atom (.load (.n 292) (.n 1) qFold)]
+  pcsLeaf0H ⧺ pl0Load ⧺ pl0Fold ⧺ [.atom (.load (.n (val% «pcs_leaf0» "fold")) (.n 1) qFold)]
 
 /-- `pcs_leaf0`'s atoms. -/
-def pcsLeaf0A : List Stmt := pcsLeaf0R ⧺ leafEnd 293 107
+def pcsLeaf0A : List Stmt :=
+  pcsLeaf0R ⧺ leafEnd (val% «pcs_leaf0» "node") (val% «pcs_leaf0» "digest")
 
 /-- **`pcs_leaf0`'s body.** -/
-def pcsLeaf0T : List Stmt := pcsLeaf0A ⧺ [.ret [.n 294]]
+def pcsLeaf0T : List Stmt := pcsLeaf0A ⧺ [.ret [.n (val% «pcs_leaf0» "node" + 1)]]
 
 /-! ## `pcs_leaf1` -/
 
@@ -140,21 +154,30 @@ def pl1Pk (c : ℕ) : ℕ := 2 + c
 /-- `pcs_leaf1`'s hash: the row's cells hinted, the padding and the sponge. -/
 def pcsLeaf1H : List Stmt :=
   [.atom (.hint (.witness "pcs_rows" (.stack ((List.range 48).map fun j ↦ .n (2 + j))))),
-      .atom (.const (.n 50) (word 31 0)), .atom (.const (.n 51) (word 0 0)),
-      .atom (.const (.n 52) (word 0 (2 ^ 63)))] ⧺
-    oqPadT 53 ⧺ spongeT pl1Pk 53 58 6
+      .atom (.const (.n (val% «pcs_leaf1» "pad_lo")) (word 31 0)),
+      .atom (.const (.n (val% «pcs_leaf1» "pad_lo" + 1)) (word 0 0)),
+      .atom (.const (.n (val% «pcs_leaf1» "pad_lo" + 2)) (word 0 (2 ^ 63)))] ⧺
+    oqPadT (val% «pcs_leaf1» "pad_run") ⧺
+    spongeT pl1Pk (val% «pcs_leaf1» "pad_run") (val% «pcs_leaf1» "sponge") 6
+
+/-- `pcs_leaf1`'s lanes, rebuilt from the row's cells. -/
+def pl1Splits : List Stmt := oqSplitsT pl1Oq 2 (val% «pcs_leaf1» "lanes")
+
+/-- `pcs_leaf1`'s dot product of the lanes with the eq table at `eqw`. -/
+def pl1Dot : List Stmt :=
+  dotT (.n 0) (val% «pcs_leaf1» "dot") (oqLane (val% «pcs_leaf1» "lanes")) 32
 
 /-- `pcs_leaf1`'s run: its hash, the lanes, and their dot product with the eq table, stored at
 the query's fold cell. -/
 def pcsLeaf1R : List Stmt :=
-  pcsLeaf1H ⧺ oqSplitsT pl1Oq 2 181 ⧺ dotT (.n 0) 341 (oqLane 181) 32 ⧺
-    [.atom (.load (.n 435) (.n 1) qFold)]
+  pcsLeaf1H ⧺ pl1Splits ⧺ pl1Dot ⧺ [.atom (.load (.n (val% «pcs_leaf1» "fold")) (.n 1) qFold)]
 
 /-- `pcs_leaf1`'s atoms. -/
-def pcsLeaf1A : List Stmt := pcsLeaf1R ⧺ leafEnd 436 168
+def pcsLeaf1A : List Stmt :=
+  pcsLeaf1R ⧺ leafEnd (val% «pcs_leaf1» "node") (val% «pcs_leaf1» "digest")
 
 /-- **`pcs_leaf1`'s body.** -/
-def pcsLeaf1T : List Stmt := pcsLeaf1A ⧺ [.ret [.n 437]]
+def pcsLeaf1T : List Stmt := pcsLeaf1A ⧺ [.ret [.n (val% «pcs_leaf1» "node" + 1)]]
 
 /-- `pcs_leaf0` and `pcs_leaf1`: `pcs_leaf0` at place `0`. -/
 def pcsLeafNames : List FnId := [fn_idx% «pcs_leaf0», fn_idx% «pcs_leaf1»]

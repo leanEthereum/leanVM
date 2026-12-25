@@ -19,11 +19,12 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_open
+import LeanVM.Guest.Data.ValNames.pcs_open_loop0
 import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 import LeanVM.Guest.Data.ValNames.pcs_final
 import LeanVM.Guest.Data.Consts
 import LeanVM.Core.Value.Bits
-import LeanVM.Parameters.Generator
+import LeanVM.Guest.Program.LeanPcsOpenings
 
 /-!
 # The stream cursor along the chain
@@ -82,6 +83,15 @@ abbrev openStream : V := .n (val% «pcs_open» "stream")
 abbrev openChain : V := .n (val% «pcs_open» "chain")
 abbrev openLast : V := .n (val% «pcs_open» "last")
 
+/-- `pcs_open_loop0`'s parameters: its counter, its bound, the chain, the levels, the point and
+the tables. -/
+abbrev loopXl : V := .n (val% «pcs_open_loop0» "xl")
+abbrev loopBound : V := .n (val% «pcs_open_loop0» "bound")
+abbrev loopChain : V := .n (val% «pcs_open_loop0» "chain")
+abbrev loopLevels : V := .n (val% «pcs_open_loop0» "levels")
+abbrev loopPt : V := .n (val% «pcs_open_loop0» "pt")
+abbrev loopTabs : V := .n (val% «pcs_open_loop0» "tabs")
+
 /-- `pcs_open` passes its chain to level `0` and to the levels' loop, and the chain's last record to
 the final level. -/
 noncomputable def openChainB (f : FnId) (args : List V) : Bool :=
@@ -104,7 +114,7 @@ noncomputable def openGuardB (c : V) (f : FnId) : Bool :=
 /-- The levels' loop passes its level the record `chain · xl^PCS_LV`. -/
 noncomputable def loopChainB (args : List V) : Bool :=
   match args[param% pcs_level "lv"]? with
-  | some a => prodIs (Res.topAtoms (fn% «pcs_open_loop0»).body) a (.n 2) (.n 0) pcsLv 0
+  | some a => prodIs (Res.topAtoms (fn% «pcs_open_loop0»).body) a loopChain loopXl pcsLv 0
   | none => false
 
 end
@@ -225,13 +235,13 @@ theorem loop_iter {l m : ℕ} (hm32 : m < 2 ^ 32) {t : Tree} {args rets : List E
     obtain rfl : fn = fn% «pcs_open_loop0» :=
         Option.some.inj (hf.symm.trans (find% «pcs_open_loop0»))
     obtain ⟨⟨hl0, he0, hp0, -⟩, -⟩ := open_loops
-    have e0 : σ (.n 0) = gen ^ l :=
+    have e0 : σ loopXl = gen ^ l :=
         Option.some.inj ((param_word hp (k := 0) (by rw [hp0]; rfl)).symm.trans h0)
-    have e1 : σ (.n 1) = gen ^ m :=
+    have e1 : σ loopBound = gen ^ m :=
         Option.some.inj ((param_word hp (k := 1) (by rw [hp0]; rfl)).symm.trans h1)
-    have e2 : σ (.n 2) = chain :=
+    have e2 : σ loopChain = chain :=
         Option.some.inj ((param_word hp (k := 2) (by rw [hp0]; rfl)).symm.trans h2)
-    have e3 : σ (.n 3) = levels :=
+    have e3 : σ loopLevels = levels :=
         Option.some.inj ((param_word hp (k := 3) (by rw [hp0]; rfl)).symm.trans h3)
     have hat := atoms_hold hw hh
     refine ⟨?_, fun hlm ↦ ?_⟩
@@ -271,7 +281,7 @@ theorem loop_iter {l m : ℕ} (hm32 : m < 2 ^ 32) {t : Tree} {args rets : List E
       obtain ⟨p0, prest, c, i', es1, hps, -, hes, hi', hc⟩ := Res.loop_path hs hw hh
       rw [hp0] at hps
       obtain ⟨rfl, rfl⟩ := List.cons.inj hps
-      have hend : Res.endVal σ (fn% «pcs_open_loop0») none = σ (.n 1) := by
+      have hend : Res.endVal σ (fn% «pcs_open_loop0») none = σ loopBound := by
         simp only [Res.endVal, hp0]
       rw [hend, e0, e1, ← gen_pow_eq_ofK, pow_one, ← pow_succ] at hc
       rw [e0, ← gen_pow_eq_ofK, pow_one, ← pow_succ] at hi'
@@ -281,19 +291,20 @@ theorem loop_iter {l m : ℕ} (hm32 : m < 2 ^ 32) {t : Tree} {args rets : List E
         have := gen_pow_inj (by omega) (by omega) (Res.char2_eq hz)
         omega
       have hev :
-          Ev.call (fn% «pcs_open_loop0»).id (i' :: [.n 1, .n 2, .n 3, .n 4, .n 5]) [] ∈ es := by
+          Ev.call (fn% «pcs_open_loop0»).id
+            (i' :: [loopBound, loopChain, loopLevels, loopPt, loopTabs]) [] ∈ es := by
         rw [hes]
         exact List.mem_append_right _ (by simp [hne])
       obtain ⟨k, -, hkn, hkv⟩ := kids_valid σ kids (calls es) hk _ (mem_calls_of_call hev) rfl
       refine ⟨k, _, _, hkn.trans (Program.id_of_find? (find% «pcs_open_loop0»)), hkv,
           ?_, ?_, ?_, ?_⟩
-      · show (List.map σ (i' :: [.n 1, .n 2, .n 3, .n 4, .n 5]))[0]? = _
+      · show (List.map σ (i' :: [loopBound, loopChain, loopLevels, loopPt, loopTabs]))[0]? = _
         rw [List.map_cons, List.getElem?_cons_zero, hi']
-      · show (List.map σ (i' :: [.n 1, .n 2, .n 3, .n 4, .n 5]))[1]? = _
+      · show (List.map σ (i' :: [loopBound, loopChain, loopLevels, loopPt, loopTabs]))[1]? = _
         simp [e1]
-      · show (List.map σ (i' :: [.n 1, .n 2, .n 3, .n 4, .n 5]))[2]? = _
+      · show (List.map σ (i' :: [loopBound, loopChain, loopLevels, loopPt, loopTabs]))[2]? = _
         simp [e2]
-      · show (List.map σ (i' :: [.n 1, .n 2, .n 3, .n 4, .n 5]))[3]? = _
+      · show (List.map σ (i' :: [loopBound, loopChain, loopLevels, loopPt, loopTabs]))[3]? = _
         simp [e3]
 
 /-- **The levels' loop moves every record's cursor on**, from its counter `g^l` to below its bound

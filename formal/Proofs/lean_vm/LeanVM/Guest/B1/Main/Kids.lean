@@ -26,7 +26,7 @@ leanSPHINCS ones (`RX ≤ m < RX + RS`), the raw leanPCS statements (`RX + RS �
 `c`'s entries, from its base `a c`: its leanXMSS claims, then its leanSPHINCS ones, then its leanPCS statements
 (`Segs`). What the three tables share is stated once, over a region `r ≤ 2` (`byRegion`, `regionLo`): a raw
 check of region `r` (`Segs.raw`), an entry of a child's list of region `r` (`Segs.entry`), and every writer is
-one of the two (`Segs.cases`). Writer `m` stores the mark `MARK · g^(wmark m)`: its index, except along a
+one of the two (`Segs.raw_or_entry`). Writer `m` stores the mark `MARK · g^(wmark m)`: its index, except along a
 gap-walked child list (`child_claim_list_mono`, `mono c r`), whose entries all store the list's first index.
 
 A writer chooses an offset in cells into its region's table: a window of `SLOT_CELLS` cells, a
@@ -159,22 +159,22 @@ theorem regionLo_next {X Y Z r r' : ℕ} (h : r < r') (hr' : r' ≤ 2) :
     obtain rfl | rfl | rfl := region_cases (show r ≤ 2 by omega) <;>
     simp only [regionLo_eq, byRegion_eq] <;> omega
 
-/-- The block of place `i` among consecutive blocks of `X`, `Y` and more places. -/
-def blockOf (X Y i : ℕ) : ℕ := if i < X then 0 else if i < X + Y then 1 else 2
+/-- The region of place `i` among consecutive blocks of `X`, `Y` and more places. -/
+def regionAt (X Y i : ℕ) : ℕ := if i < X then 0 else if i < X + Y then 1 else 2
 
-/-- **A place of three consecutive blocks is in its block.** -/
-theorem blockOf_spec {X Y Z i : ℕ} (hi : i < X + Y + Z) :
-    blockOf X Y i ≤ 2 ∧ regionLo X Y (blockOf X Y i) ≤ i ∧
-      i < regionLo X Y (blockOf X Y i) + byRegion X Y Z (blockOf X Y i) := by
-  unfold blockOf
+/-- **A place of three consecutive blocks is in its region.** -/
+theorem regionAt_spec {X Y Z i : ℕ} (hi : i < X + Y + Z) :
+    regionAt X Y i ≤ 2 ∧ regionLo X Y (regionAt X Y i) ≤ i ∧
+      i < regionLo X Y (regionAt X Y i) + byRegion X Y Z (regionAt X Y i) := by
+  unfold regionAt
   split_ifs <;> simp only [regionLo_eq, byRegion_eq] <;> omega
 
-/-- **Place `j` of block `r`** is in block `r`. -/
-theorem blockOf_lo {X Y Z r j : ℕ} (hr : r ≤ 2) (hj : j < byRegion X Y Z r) :
-    blockOf X Y (regionLo X Y r + j) = r := by
-  have h := blockOf_spec (X := X) (Y := Y) (Z := Z) (i := regionLo X Y r + j)
+/-- **Place `j` of region `r`** is in region `r`. -/
+theorem regionAt_lo {X Y Z r j : ℕ} (hr : r ≤ 2) (hj : j < byRegion X Y Z r) :
+    regionAt X Y (regionLo X Y r + j) = r := by
+  have h := regionAt_spec (X := X) (Y := Y) (Z := Z) (i := regionLo X Y r + j)
     (lt_of_lt_of_le (Nat.add_lt_add_left hj _) (regionLo_end hr))
-  rcases Nat.lt_trichotomy (blockOf X Y (regionLo X Y r + j)) r with hlt | he | hgt
+  rcases Nat.lt_trichotomy (regionAt X Y (regionLo X Y r + j)) r with hlt | he | hgt
   · have := regionLo_next (X := X) (Y := Y) (Z := Z) hlt hr; omega
   · exact he
   · have := regionLo_next (X := X) (Y := Y) (Z := Z) hgt h.1; omega
@@ -219,8 +219,8 @@ noncomputable def kid (m : ℕ) : ℕ := ((List.range S.NC).find? fun c => decid
 
 /-- The region of the writer `m`: `0` leanXMSS, `1` leanSPHINCS, `2` leanPCS. -/
 noncomputable def region (m : ℕ) : ℕ :=
-  if m < S.raws then blockOf (S.R 0) (S.R 1) m
-  else blockOf (S.e (S.kid m) 0) (S.e (S.kid m) 1) (m - S.a (S.kid m))
+  if m < S.raws then regionAt (S.R 0) (S.R 1) m
+  else regionAt (S.e (S.kid m) 0) (S.e (S.kid m) 1) (m - S.a (S.kid m))
 
 /-- **The mark writer `m` stores**, as a log: its index, but a gap-walked list's first index along
 the list (`child_claim_list_mono` marks every claim with the list's base). -/
@@ -278,7 +278,7 @@ theorem raw {r j : ℕ} (hr : r ≤ 2) (hj : j < S.R r) :
   refine ⟨hlt, ?_⟩
   unfold region
   rw [ite_pos' hlt]
-  exact blockOf_lo (Z := S.R 2) hr (by rwa [byRegion_apply S.R hr])
+  exact regionAt_lo (Z := S.R 2) hr (by rwa [byRegion_apply S.R hr])
 
 /-- **Entry `j` of child `c`'s list of region `r`** is a writer of the child's segment, of region `r`. -/
 theorem entry {c r j : ℕ} (hc : c < S.NC) (hr : r ≤ 2) (hj : j < S.e c r) :
@@ -290,7 +290,7 @@ theorem entry {c r j : ℕ} (hc : c < S.NC) (hr : r ≤ 2) (hj : j < S.e c r) :
   unfold region
   rw [ite_neg' (by omega), hk, show S.lo c r + j - S.a c = regionLo (S.e c 0) (S.e c 1) r + j by
     unfold lo; omega]
-  exact blockOf_lo (Z := S.e c 2) hr (by rwa [byRegion_apply (S.e c) hr])
+  exact regionAt_lo (Z := S.e c 2) hr (by rwa [byRegion_apply (S.e c) hr])
 
 /-- **The mark of entry `j` of child `c`'s list of region `r`**: the list's first writer along a gap walk,
 else its own. -/
@@ -303,71 +303,61 @@ theorem wmark_entry {c r j : ℕ} (hc : c < S.NC) (hr : r ≤ 2) (hj : j < S.e c
   rw [ite_neg' (by omega), hk, hreg]
 
 /-- **Every writer** is a raw check of a region or an entry of a child's list of a region. -/
-theorem cases {m : ℕ} (hm : m < S.a S.NC) :
+theorem raw_or_entry {m : ℕ} (hm : m < S.a S.NC) :
     (∃ r ≤ 2, ∃ j < S.R r, m = S.rawLo r + j) ∨
       ∃ c < S.NC, ∃ r ≤ 2, ∃ j < S.e c r, m = S.lo c r + j := by
   by_cases hr : m < S.raws
-  · obtain ⟨hb, hlo, hlt⟩ := blockOf_spec hr
-    generalize blockOf (S.R 0) (S.R 1) m = b at hb hlo hlt
+  · obtain ⟨hb, hlo, hlt⟩ := regionAt_spec hr
+    generalize regionAt (S.R 0) (S.R 1) m = b at hb hlo hlt
     rw [byRegion_apply S.R hb] at hlt
     exact Or.inl ⟨b, hb, m - S.rawLo b, by unfold rawLo; omega, by unfold rawLo; omega⟩
   · obtain ⟨hc, h1, h2⟩ := S.kid_spec (m := m) (by rw [Segs.a.eq_1]; omega) hm
     rw [S.a_succ] at h2
-    obtain ⟨hb, hlo, hlt⟩ := blockOf_spec (X := S.e (S.kid m) 0) (Y := S.e (S.kid m) 1)
+    obtain ⟨hb, hlo, hlt⟩ := regionAt_spec (X := S.e (S.kid m) 0) (Y := S.e (S.kid m) 1)
       (Z := S.e (S.kid m) 2) (i := m - S.a (S.kid m)) (by omega)
-    generalize blockOf (S.e (S.kid m) 0) (S.e (S.kid m) 1) (m - S.a (S.kid m)) = b at hb hlo hlt
+    generalize regionAt (S.e (S.kid m) 0) (S.e (S.kid m) 1) (m - S.a (S.kid m)) = b at hb hlo hlt
     rw [byRegion_apply (S.e (S.kid m)) hb] at hlt
     exact Or.inr ⟨_, hc, b, hb, m - S.lo (S.kid m) b, by unfold lo; omega, by unfold lo; omega⟩
 
 /-- **A writer's mark is at most its index.** -/
 theorem wmark_le {m : ℕ} (hm : m < S.a S.NC) : S.wmark m ≤ m := by
-  rcases S.cases hm with ⟨r, hr, j, hj, rfl⟩ | ⟨c, hc, r, hr, j, hj, rfl⟩
+  rcases S.raw_or_entry hm with ⟨r, hr, j, hj, rfl⟩ | ⟨c, hc, r, hr, j, hj, rfl⟩
   · exact le_of_eq (S.wmark_raw (S.raw hr hj).1)
   · rw [S.wmark_entry hc hr hj]; split_ifs <;> omega
 
-/-- **The writer of a mark in child `c`'s segment** lies in that segment. -/
-theorem wmark_seg {c m : ℕ} (hm : m < S.a S.NC) (hc : c < S.NC) (h1 : S.a c ≤ S.wmark m)
-    (h2 : S.wmark m < S.a (c + 1)) : S.a c ≤ m ∧ m < S.a (c + 1) := by
+/-- **The writer of a mark in child `c`'s segment** is an entry of one of the child's lists. -/
+theorem entry_of_wmark {c m : ℕ} (hm : m < S.a S.NC) (hc : c < S.NC) (h1 : S.a c ≤ S.wmark m)
+    (h2 : S.wmark m < S.a (c + 1)) : ∃ r ≤ 2, ∃ j < S.e c r, m = S.lo c r + j := by
   have h0 := S.a0_le c
-  rcases S.cases hm with ⟨r, hr, j, hj, rfl⟩ | ⟨k, hk, r, hr, j, hj, rfl⟩
+  rcases S.raw_or_entry hm with ⟨r, hr, j, hj, rfl⟩ | ⟨k, hk, r, hr, j, hj, rfl⟩
   · have hlt := (S.raw hr hj).1
     rw [S.wmark_raw hlt] at h1
-    omega
-  · obtain ⟨l1, l2⟩ := S.lo_le k hr
+    exact absurd h1 (by omega)
+  · -- an entry of child `k`, whose mark is in its segment: `k` is `c`
+    obtain ⟨l1, l2⟩ := S.lo_le k hr
     rw [S.wmark_entry hk hr hj] at h1 h2
     rcases Nat.lt_trichotomy k c with h | h | h
-    · have := S.a_mono (show k + 1 ≤ c by omega); split_ifs at h1 <;> omega
-    · subst h; omega
-    · have := S.a_mono (show c + 1 ≤ k by omega); split_ifs at h2 <;> omega
+    · have := S.a_mono (show k + 1 ≤ c by omega)
+      exact absurd h1 (by split_ifs <;> omega)
+    · subst h; exact ⟨r, hr, j, hj, rfl⟩
+    · have := S.a_mono (show c + 1 ≤ k by omega)
+      exact absurd h2 (by split_ifs <;> omega)
 
 /-- A writer whose mark is a raw writer's index is that raw writer. -/
 theorem wmark_raw_eq {m : ℕ} (hm : m < S.a S.NC) (h : S.wmark m < S.raws) : S.wmark m = m := by
-  rcases S.cases hm with ⟨r, hr, j, hj, rfl⟩ | ⟨c, hc, r, hr, j, hj, rfl⟩
+  rcases S.raw_or_entry hm with ⟨r, hr, j, hj, rfl⟩ | ⟨c, hc, r, hr, j, hj, rfl⟩
   · exact S.wmark_raw (S.raw hr hj).1
   · have h0 := S.a0_le c
     have h1 := (S.lo_le c hr).1
     rw [S.wmark_entry hc hr hj] at h
     split_ifs at h <;> omega
 
-/-- **A writer of child `c`'s segment** is an entry of the child's list of the writer's region. -/
-theorem seg_entry {c m : ℕ} (hc : c < S.NC) (h1 : S.a c ≤ m) (h2 : m < S.a (c + 1)) :
-    ∃ j < S.e c (S.region m), m = S.lo c (S.region m) + j := by
-  have hk := S.kid_eq hc h1 h2
-  have h0 := S.a0_le c
-  rcases S.cases (lt_of_lt_of_le h2 (S.a_mono (Nat.succ_le_of_lt hc))) with ⟨r, hr, j, hj, rfl⟩ | ⟨k, hk', r, hr, j, hj, rfl⟩
-  · exact absurd (S.raw hr hj).1 (by omega)
-  · obtain ⟨e1, e2⟩ := S.entry hk' hr hj
-    rw [hk] at e1
-    subst e1
-    rw [e2]
-    exact ⟨j, hj, rfl⟩
-
 /-- **Two writers of one mark are entries of one gap-walked list**, the earlier first. -/
 theorem of_wmark_eq {m₁ m₂ : ℕ} (h12 : m₁ < m₂) (hm : m₂ < S.a S.NC) (he : S.wmark m₁ = S.wmark m₂) :
     ∃ c < S.NC, ∃ r ≤ 2, ∃ i j, i < j ∧ j < S.e c r ∧ S.mono c r = true ∧ m₁ = S.lo c r + i ∧
       m₂ = S.lo c r + j := by
   have hle := S.wmark_le (m := m₁) (by omega)
-  rcases S.cases hm with ⟨r, hr, j, hj, rfl⟩ | ⟨c, hc, r, hr, j, hj, rfl⟩
+  rcases S.raw_or_entry hm with ⟨r, hr, j, hj, rfl⟩ | ⟨c, hc, r, hr, j, hj, rfl⟩
   · rw [S.wmark_raw (S.raw hr hj).1] at he; exact absurd he (by omega)
   · rw [S.wmark_entry hc hr hj] at he
     split_ifs at he with hmono
@@ -377,7 +367,7 @@ theorem of_wmark_eq {m₁ m₂ : ℕ} (h12 : m₁ < m₂) (hm : m₂ < S.a S.NC)
 end Segs
 
 theorem region_le (S : Segs) (m : ℕ) : S.region m ≤ 2 := by
-  unfold Segs.region blockOf; split_ifs <;> omega
+  unfold Segs.region regionAt; split_ifs <;> omega
 
 /-! ## The regions on the tables' line -/
 
@@ -712,8 +702,8 @@ structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : 
   deflen : k.defer.length = 24
   defreads : ReadsAt rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) k.defer
   pdig : [k.p0, k.p1] = digestCells (keccak256
-    (stmtBytes [σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), k.c0 0, k.c1 0,
-      k.c0 1, k.c1 1, k.c0 2, k.c1 2, k.d0, k.d1] k.defer))
+    (stmtBytes [σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")),
+      k.c0 0, k.c1 0, k.c0 1, k.c1 1, k.c0 2, k.c1 2, k.d0, k.d1] k.defer))
   pi0 : LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c) k.p0
   pi1 : LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1) k.p1
   sub : C fn_idx% «verify_sub»
@@ -747,7 +737,7 @@ theorem kid_rec {rd : Reader} (hm : MemOk rd)
   obtain ⟨ms, ps, cellss, hS⟩ := kidList_of_out (base' := base * gen ^ regionLo ex es 1)
     (hccl rd hm _ _ hcs es (by omega) rfl) rfl
   obtain ⟨mp, pp, cellsp, hP⟩ := kidList_of_out (base' := base * gen ^ regionLo ex es 2)
-    (hccl rd hm _ _ hcp ep (by omega) rfl) (by rw [(regionLo_eq ex es).2.2, pow_add])
+    (hccl rd hm _ _ hcp ep (by omega) rfl) (by rw [(regionLo_eq ex es).2.2, pow_add, ← mul_assoc])
   -- the statement's digest
   obtain ⟨defer, hdlen, hdefr, hpdig⟩ := (statement_digest_sound rd _ _ hsd)
   refine ⟨⟨base, byRegion cx0 cs0 cp0, byRegion cx1 cs1 cp1, d0, d1, p0, p1, byRegion ex es ep,

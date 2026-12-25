@@ -90,8 +90,6 @@ def levelW (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) (lvE lsE pt
   r2 := (digestOdd H.root).getD 2 0
   q3 := ptr (levelFsAt cert i fp)
 
-/-! ## The inlined grind's values -/
-
 /-! ## The body -/
 
 private theorem load_of_memL {rd : Reader} {L : Layout} (h : MemL rd L) {b : ℕ} {ws : List E}
@@ -188,32 +186,49 @@ theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
     have h := (grindOk_iff H.nn).mp hok.grind
     rw [hns] at h
     exact h
-  exact level_body_complete (κ := 16) (by norm_num) hlow (C := fun _ _ _ ↦ True)
-    (levelW cert H n i lvE lsE ptE sqE fsE curE fp p1 p2 p3) (treeFn i) (levelFold_lt i)
-    (load_of_memL hL hlv (k := 0) (by simp) rfl)
-    (load_of_memL hL hlv (k := 1) (by simp) rfl)
-    (load_of_memL hL hlv (k := 2) (by simp) rfl) lLo lHi
-    (load_of_memL_add hL hglue (k := 0) (by simp) rfl)
-    (load_of_memL_add hL hglue (k := 1) (by simp) rfl)
-    (load_of_memL_add hL hglue (k := 2) (by simp) rfl)
-    (load_of_memL_add hL hglue (k := 3) (by simp) rfl)
-    (load_of_memL_add hL hglue (k := 4) (by simp) rfl)
-    (load_of_memL_add hL hnext (k := 0) (by simp) rfl) nCur
-    (load_of_memL_add hL hnext (k := 2) (by simp) rfl)
-    (load_of_memL_add hL hnext (k := 3) (by simp) rfl)
-    (load_of_memL_add hL hnext (k := 4) (by simp) rfl)
-    (load_of_memL_add hL hls (k := 1) (by simp) rfl)
-    (load_of_memL_add hL hls (k := 0) (by simp) rfl)
-    (load_of_memL_add hL hlsm (k := 0) (by simp) rfl)
-    (load_of_memL_add hL hls (k := 2) (by simp) rfl)
-    (load_of_memL_add hL hlsq (k := 0) (by simp) rfl)
-    (load_of_memL_add hL hls (k := 4) (by simp) rfl)
-    (load_of_memL_add hL hls (k := 3) (by simp) rfl)
-    hGlt hmm hPlt (levelSqueezes_lt h16 h32 hin) hQlt
-    (stream_at hL hcur hfw (j := 0) (by simp) rfl) (stream_at hL hcur hfw (j := 1) (by simp) rfl)
-    (stream_at hL hcur hfw (j := 2) (by simp) rfl) (stream_at hL hcur hfw (j := 3) (by simp) rfl)
-    hok.x1 hp1 hq1 hp2 hq2 hp3 hq3 hwt hpow (inv_mul_cancel₀ hne).symm
-    trivial trivial trivial trivial trivial trivial
+  exact level_body_complete hlow (W := levelW cert H n i lvE lsE ptE sqE fsE curE fp p1 p2 p3)
+    { folds := levelFold_lt i
+      bits := hGlt
+      mm := hmm
+      pair := hPlt
+      sq := levelSqueezes_lt h16 h32 hin
+      q := hQlt
+      x1 := hok.x1
+      pow := hpow
+      inv := (inv_mul_cancel₀ hne).symm }
+    { fs := load_of_memL hL hlv (k := 0) (by simp) rfl
+      cur := load_of_memL hL hlv (k := 1) (by simp) rfl
+      claim := load_of_memL hL hlv (k := 2) (by simp) rfl
+      rootLo := lLo
+      rootHi := lHi
+      queries := load_of_memL_add hL hglue (k := 0) (by simp) rfl
+      lam := load_of_memL_add hL hglue (k := 1) (by simp) rfl
+      lamInv := load_of_memL_add hL hglue (k := 2) (by simp) rfl
+      scale := load_of_memL_add hL hglue (k := 3) (by simp) rfl
+      ood := load_of_memL_add hL hglue (k := 4) (by simp) rfl
+      nextFs := load_of_memL_add hL hnext (k := 0) (by simp) rfl
+      nextCur := nCur
+      nextClaim := load_of_memL_add hL hnext (k := 2) (by simp) rfl
+      nextLo := load_of_memL_add hL hnext (k := 3) (by simp) rfl
+      nextHi := load_of_memL_add hL hnext (k := 4) (by simp) rfl
+      grind := load_of_memL_add hL hls (k := 1) (by simp) rfl
+      sqz := load_of_memL_add hL hls (k := 0) (by simp) rfl
+      musel := load_of_memL_add hL hlsm (k := 0) (by simp) rfl
+      pair := load_of_memL_add hL hls (k := 2) (by simp) rfl
+      nq := load_of_memL_add hL hlsq (k := 0) (by simp) rfl
+      wsel := load_of_memL_add hL hls (k := 4) (by simp) rfl
+      capsel := load_of_memL_add hL hls (k := 3) (by simp) rfl
+      x0 := stream_at hL hcur hfw (j := 0) (by simp) rfl
+      x1 := stream_at hL hcur hfw (j := 1) (by simp) rfl
+      y0 := stream_at hL hcur hfw (j := 2) (by simp) rfl
+      nn := stream_at hL hcur hfw (j := 3) (by simp) rfl
+      tabs := hwt
+      p1 := hp1
+      q1 := hq1
+      p2 := hp2
+      q2 := hq2
+      p3 := hp3
+      q3 := hq3 } (treeFn i)
 
 /-! ## The loads -/
 
@@ -311,31 +326,16 @@ theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : �
 /-! ## Exactness -/
 
 /-- The body before the inlined grind. -/
-def levelPreA (folds : ℕ) : List Stmt :=
-  levelHead folds ⧺
-  ([.dispatch (.n 7) foldArms [.n 4, .n 5, .n 6, .n 2, .n 3, .n 35] [.n 36, .n 37, .n 38]] ⧺
-  fsNextT (.n 37) 0 39 ⧺ fsNextCellT (.n 37) 1 48 ⧺ stLoadT (.n 36) 51 ⧺ padRunT 56 ⧺
-  [permA ([.n 45, .n 47, .n 49, .n 50, .n 57, .n 58, .n 59, .n 60] ++ vRun 51 5) (vRun 61 13) 57] ⧺
-  challengeT (.n 61) (.n 62) 74 ⧺
-  [addrT 77 (vRun 61 13), .dispatch (.n 9) oodArms [.n 77, .n 76, .n 13] [.n 78]] ⧺
-  fsNextT (.n 37) 2 79 ⧺ fsNonceT (.n 37) 3 88 ⧺ stLoadT (.n 78) 97 ⧺
-  [permA ([.n 85, .n 87, .n 94, .n 96, .n 57, .n 58, .n 59, .n 60] ++ vRun 97 5) (vRun 102 13)
-    57] ⧺
-  challengeLanesT (.n 102) (.n 103) 115)
+def levelPreA (folds : ℕ) : List Stmt := levelHead folds ⧺ levelMidA
 
 /-- The body after the inlined grind, before its `ret`. -/
-def levelPreB (tree : FnId) : List Stmt :=
-  ([addrT 181 (vRun 102 13), .atom (.const (.n 182) (word 4 0)),
-    .atom (.mul (.n 183) (.n 8) (.n 182)),
-    .dispatch (.n 10) positionsArms [.n 121, .n 181, .n 14, .n 3, .n 183] [.n 184]] : List Stmt) ⧺
-  levelTailPre tree 185
+def levelPreB (tree : FnId) : List Stmt := levelMidB ⧺ levelTailPre tree
 
--- An `rfl` over the template at any `folds` and `tree`: its length passes the default depth.
-set_option maxRecDepth 100000 in
 /-- The body before its `ret` around its inlined grind. -/
 theorem levelPre_split (folds : ℕ) (tree : FnId) :
-    levelPre folds tree =
-      levelPreA folds ++ (gcInlineT queryGrind 122 (.n 118) (.n 3) ++ levelPreB tree) := rfl
+    levelPre folds tree = levelPreA folds ++
+      (gcInlineT queryGrind LevelV.grind0 (.n LevelV.pow0) (.n LevelV.tabs) ++ levelPreB tree) := by
+  simp only [levelPre, levelMid, levelPreA, levelPreB, List.append_assoc]
 
 theorem levelPreA_noWin (folds : ℕ) : (levelPreA folds).all noWinS = true := rfl
 

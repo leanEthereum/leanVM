@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.B1.Bits.Grind
 import LeanVM.Core.Pow
 import LeanVM.Core.Value.Bits
+import LeanVM.ToMathlib.List
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 
@@ -72,23 +73,6 @@ theorem RunIs.map_vRun {b : ℕ} {l : List E} (h : RunIs σ b l) : (vRun b l.len
   refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
   rw [List.getElem_map, getElem_vRun, h i h2, List.getD_eq_getElem _ 0 h2]
 
-/-- A run given by its words' function. -/
-theorem getD_tab {n i : ℕ} (hi : i < n) (f : ℕ → E) : ((List.range n).map f).getD i 0 = f i := by
-  rw [List.getD_eq_getElem _ 0 (by simpa using hi)]
-  simp
-
-theorem setl_in {b i : ℕ} {l : List E} (hi : i < l.length) :
-    setl σ b l (.n (b + i)) = l.getD i 0 := by
-  unfold setl
-  rw [set_n_in (Nat.le_add_right _ _) (Nat.add_lt_add_left hi _), Nat.add_sub_cancel_left]
-
-theorem setl_ge {b k : ℕ} {l : List E} (h : b + l.length ≤ k) : setl σ b l (.n k) = σ (.n k) := by
-  unfold setl setv
-  split
-  · rename_i h'
-    exact absurd h'.2.2.2 (by simp only; omega)
-  · rfl
-
 /-- **The valuation of a list of runs**: each run's words from its first value on, `0`
 elsewhere. -/
 def valOfRuns : List (ℕ × List E) → Val
@@ -123,7 +107,7 @@ theorem runOf_start :
     rw [runOf] at h
     by_cases hb : r.1 = b
     · exact ⟨r, List.mem_cons_self, hb⟩
-    · rw [if_neg hb] at h
+    · rw [ite_eq_right hb] at h
       obtain ⟨r', hm, hb'⟩ := runOf_start h
       exact ⟨r', List.mem_cons_of_mem _ hm, hb'⟩
 
@@ -136,11 +120,11 @@ theorem valOfRuns_run {lo : ℕ} {rs : List (ℕ × List E)} (h : runsFrom lo rs
     simp only [runsFrom, Bool.and_eq_true] at h
     rw [runOf]
     by_cases hb : r.1 = b
-    · rw [if_pos hb, ← hb]
+    · rw [ite_eq_left hb, ← hb]
       intro i hi
       show setl (valOfRuns rs) r.1 r.2 (.n (r.1 + i)) = _
-      exact setl_in hi
-    · rw [if_neg hb]
+      exact setl_at hi
+    · rw [ite_eq_right hb]
       intro i hi
       obtain ⟨r', hm, rfl⟩ := runOf_start hi
       have hle := runsFrom_le h.2 r' hm
@@ -218,7 +202,7 @@ theorem gcVals_of_run {o : ℕ} {pow tabs : E} (h : RunIs σ o (gcRun rd pow tab
   have hi : k - 2 < gcLen queryGrind - 2 := by omega
   have hr := h (k - 2) (by rw [gcRun, List.length_map, List.length_range]; exact hi)
   rw [show o + (k - 2) = o + k - 2 by omega] at hr
-  rw [hr, gcRun, getD_tab hi, Nat.sub_add_cancel h2]
+  rw [hr, gcRun, List.getD_map_range _ hi, Nat.sub_add_cancel h2]
 
 /-- **The inline query grind holds** on a memory defined below `2^κ`, `8 ≤ κ`, holding the window
 table: at a lane of `K` whose low `QUERY_GRIND_BITS` bits are zero, on a valuation holding the
@@ -326,7 +310,7 @@ theorem fsPackOk_of_run {b t : ℕ} {x : E} (h : RunIs σ b (packRun x t)) :
   have hr := h (i + 1) (by
     rw [packRun, List.length_cons, List.length_map, List.length_range]; omega)
   rw [Nat.add_assoc, Nat.add_comm 1 i, hr, hx, packRun, List.getD_cons_succ]
-  exact getD_tab hi _
+  exact List.getD_map_range _ hi
 
 /-- The two rate cells of a packed word. -/
 theorem packRun_cells {b t : ℕ} {x : E} (h : RunIs σ b (packRun x t)) :
@@ -382,7 +366,7 @@ theorem challengeLanesOk_of_run {o b : ℕ} {S : KeccakState} (ho : RunIs σ o (
   have h1 : σ (.n (o + 1)) = cellsOfState S false 1 := ho.get 1 rfl
   refine challengeLanesOk_of_vals (by rw [h1]; rfl) fun i hi ↦ ?_
   rw [h i (by rw [lanesRun, List.length_map, List.length_range]; exact hi), h0, h1, lanesRun]
-  exact getD_tab hi _
+  exact List.getD_map_range _ hi
 
 /-! ## The squeezes -/
 

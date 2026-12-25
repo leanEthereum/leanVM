@@ -144,8 +144,9 @@ theorem mark_gpow_valid (hD : End.DecoderObligations) (hv : ValidExecution guest
       (lxSlots (End.mainValWith t.memory.read)) (lsSlots (End.mainValWith t.memory.read)) s = markE * gen ^ k := by
   have MF := mainFacts_valid hD hv
   have hT := total_lt hv.1.2.1 (L := t.memory) rfl MF
-  rw [lxSlots_eq MF, lsSlots_eq MF, pcSlots_eq MF] at hs
-  rw [lxSlots_eq MF, lsSlots_eq MF]
+  obtain ⟨eX, eS, eP⟩ := slots_eq MF
+  rw [eX, eS, eP] at hs
+  rw [eX, eS]
   obtain ⟨k, hk, h⟩ := mark_gpow (memOk_valid hv) hD.childClaimList MF (rawXOut_valid hv) (rawSOut_valid hD hv)
     (wP := pcsWitV t) (pcsOut_valid hD hv _) hs
   exact ⟨k, by omega, h⟩

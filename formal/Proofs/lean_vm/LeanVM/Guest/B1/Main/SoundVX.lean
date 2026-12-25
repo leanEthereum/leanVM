@@ -89,8 +89,7 @@ theorem log2_bytecode {bytecode : List K} (h : bytecode.length = 2 ^ bytecodeVar
 variable {rd : Reader} {σ : Val} {Kr : ℕ → KidRec}
 
 instance : Nonempty KidRec :=
-  ⟨⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, fun _ => 0, [], fun _ => 0, [], fun _ => 0, [], [], false,
-    false, false⟩⟩
+  ⟨⟨0, fun _ => 0, fun _ => 0, 0, 0, 0, 0, fun _ => 0, fun _ _ => 0, fun _ => [], [], fun _ => false⟩⟩
 
 /-- **A child's proof**: its fresh claim at `child_fresh · g^(24c)`, and the deferring verifier
 accepts its proof for the decoded child's statement under the decoded IV. -/

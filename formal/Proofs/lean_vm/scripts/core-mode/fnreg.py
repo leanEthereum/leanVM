@@ -1,7 +1,10 @@
 """Writes `LeanVM/Guest/CoreMode/Gen/FnData.lean`, `FnFams.lean` and `FnSound.lean`: the registries of each function's
 own routing facts and families, from its own modules `CoreMode/Fn/<f>/Data.lean`, `Fam.lean`, `Sound.lean` (namespace
 `LeanVM.Guest.CoreMode.Own.<f>`). A kind is a list each function's module may define; its registry is their
-concatenation, and its soundness (`<kind>_ok` in the function's `Sound.lean`, of each entry the kind's predicate) theirs.
+concatenation, nested to the right (`a ++ (b ++ …)`, so that the kernel reaches an entry through one `++`, not one per
+list after it). A registry of data is that list evaluated (`kernel_lit`, with `<kind>_eq`): the per-function checks
+look functions up in it at every call site, and the kernel shares no evaluation between them. One whose entries hold
+functions (`CLOSURES`, the families) stays the concatenation. Its soundness (`<kind>_ok` in the function's `Sound.lean`, of each entry the kind's predicate) theirs.
 The shared checks and theorems read the registries only, so no shared file names a function, and a guest edit to one
 function changes that function's own modules at most. The registries are keyed by
 function index (`FnId`, `fn_idx%`). `Gen/Own/<f>.lean` holds a function's own generated data, from its rule file's `own_gen`. It also
@@ -72,6 +75,10 @@ KINDS = {
                'the residual families of the functions with a passed stream, over the ghost of the given value number '
                '(`CoreMode.lkFam`)'),
 }
+
+
+# the kinds of `Data` whose entries hold functions: no literal
+CLOSURES = {'sems', 'semFns'}
 
 
 def own_files():
@@ -150,20 +157,22 @@ def render():
                 continue
             terms = ['Own.%s.%s' % (f, k) for f, got in fns.items() if k in got.get(part, ())]
             title, ref = what.split(' (`')
-            t.append('/-- **%s**, each function\'s own (`%s). -/\n%sdef %s : %s :=\n  %s\n\n' % (
-                title[0].upper() + title[1:], ref, 'noncomputable ' if part == 'Fam' else '', k, ty,
-                ' ++\n  '.join(terms + ['[]'])))
+            lit = part == 'Data' and k not in CLOSURES
+            t.append('/-- **%s**, each function\'s own (`%s. -/\n%s %s : %s :=\n  %s[]%s\n\n' % (
+                title[0].upper() + title[1:], ref,
+                'kernel_lit compiled' if lit else 'noncomputable def' if part == 'Fam' else 'def', k, ty,
+                ''.join(x + ' ++\n  ' for x in [' ++\n  ('.join(terms)] if x), ')' * max(len(terms) - 1, 0)))
             for f, got in fns.items():
                 if k in got.get(part, ()):
-                    t.append('theorem %s_of_%s : ∀ x ∈ Own.%s.%s, x ∈ %s := by\n  intro x hx\n  simp [%s, hx]\n\n' % (
-                        k, f, f, k, k, k))
+                    t.append('theorem %s_of_%s : ∀ x ∈ Own.%s.%s, x ∈ %s := by\n  intro x hx\n  %s\n\n' % (
+                        k, f, f, k, k, 'rw [← %s_eq]\n  simp [hx]' % k if lit else 'simp [%s, hx]' % k))
         return t
     # the data
     m = 'LeanVM.Guest.CoreMode.Gen.FnData'
     t = [header(m, 'Each function\'s own routing data, by kind.')]
     t += ['public import %s\n' % mod(f, 'Data') for f, got in fns.items() if 'Data' in got]
-    t.append('public import LeanVM.Guest.CoreMode.FnReg\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
-             'open LeanVM.Core LeanVM.Guest\n\n@[expose] public section\n\n')
+    t.append('public import LeanVM.Guest.CoreMode.FnReg\npublic meta import LeanVM.Guest.KernelLit\n\n'
+             'namespace LeanVM.Guest.CoreMode.FnReg\n\nopen LeanVM.Core LeanVM.Guest\n\n@[expose] public section\n\n')
     t += reg('Data')
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnData.lean')] = ''.join(t)
@@ -187,15 +196,13 @@ def render():
         if pred is None:
             continue
         terms = ['Own.%s.%s_ok' % (f, k) for f, got in fns.items() if k in got.get(part, ())]
-        # the registry `a ++ b ++ … ++ []`, left-nested
+        # the registry `a ++ (b ++ (… ++ []))`
         proof = 'all_nil'
-        if terms:
-            proof = terms[0]
-            for x in terms[1:]:
-                proof = '(all_append %s\n    %s)' % (proof, x)
-            proof = 'all_append %s all_nil' % proof
-        t.append('/-- **%s**: each holds (`%s`). -/\ntheorem %s_ok : ∀ c ∈ %s, %s c :=\n  %s\n\n' % (
-            what[0].upper() + what[1:].split(' (`')[0], pred, k, k, pred, proof))
+        for x in reversed(terms):
+            proof = 'all_append %s\n    %s' % (x, proof if proof == 'all_nil' else '(%s)' % proof)
+        t.append('/-- **%s**: each holds (`%s`). -/\ntheorem %s_ok : ∀ c ∈ %s, %s c :=%s %s\n\n' % (
+            what[0].upper() + what[1:].split(' (`')[0], pred, k, k, pred,
+            ' by\n  rw [← %s_eq]\n  exact' % k if part == 'Data' and k not in CLOSURES else '\n ', proof))
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnSound.lean')] = ''.join(t)
     sys.path.insert(0, HERE)
