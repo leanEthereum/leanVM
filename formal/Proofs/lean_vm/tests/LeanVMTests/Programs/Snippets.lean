@@ -44,22 +44,23 @@ def childWalk : TestProgram := snippet "child_walk" do
   let d ← callN (childClaimListDigest CLAIM_CELLS) [table, cover, g3, g2, n] 2
   assertPublic d[0]! d[1]!
 
-/-- `claim_list_digest` of a hinted count over a table of `slots` claims, the table filled by the list's hints. -/
-def claimListOwn (slots : Nat) : TestProgram := snippet "claim_list_own" do
+/-- `claim_list_digest` of a hinted count over a table of `slots` entries of `cells` cells, the table filled by the
+list's hints. -/
+def claimListOwn (name : String) (cells slots : Nat) : TestProgram := snippet name do
   let n ← hint_witness "n"
-  let table ← B.heapBuf (CLAIM_CELLS * slots)
-  let d ← claimListDigest.call CLAIM_CELLS table n
+  let table ← B.heapBuf (cells * slots)
+  let d ← claimListDigest.call cells table n
   assertPublic d.1 d.2
 
-/-- `child_claim_list_digest` of a hinted count over a hinted table of `slots` claims, its marks from `g^3`, its walk
-bounded by the count. -/
-def childList (name : String) (slots : Nat) : TestProgram := snippet name do
+/-- `child_claim_list_digest` of a hinted count over a hinted table of `slots` entries of `cells` cells, its marks from
+`g^3`, its walk bounded by the count. -/
+def childList (name : String) (cells slots : Nat) : TestProgram := snippet name do
   let n ← hint_witness "n"
-  let table ← B.heapBuf (CLAIM_CELLS * slots)
-  hint_witness table[0:CLAIM_CELLS * slots] "claims"
+  let table ← B.heapBuf (cells * slots)
+  hint_witness table[0:cells * slots] "claims"
   let cover ← B.heapBuf slots
   let g3 ← val (GEN ^ 3)
-  let d ← callN (childClaimListDigest CLAIM_CELLS) [table, cover, g3, n, n] 2
+  let d ← callN (childClaimListDigest cells) [table, cover, g3, n, n] 2
   assertPublic d[0]! d[1]!
 
 /-- `column_selector` at a hinted column log, over the selector tables of a hinted point, its nibbles past the stack zero. -/
@@ -225,10 +226,120 @@ def finalQuery (folds depth n yr cap : Nat) : TestProgram := snippet "final_quer
     hs[GEN ^ c] := lane[GEN ^ c] * sc
   discard <| levelQueries.call n 0 folds (3 * 2 ^ folds / 2) depth cap yr 1 0 alphas hs queries 1 tabs
 
+/-- `pcs_glued` on a level whose queries, challenges, weights and record are hinted, against the hinted new weight and
+claim. -/
+def gluedLevel : TestProgram := snippet "pcs_glued" do
+  let batchesG ← hint_witness "batches"
+  let restG ← hint_witness "rest"
+  let muG ← hint_witness "mu"
+  let pts ← B.heapBuf PCS_MU_CAP
+  hint_witness pts[0:PCS_MU_CAP] "pts"
+  let ood ← B.heapBuf PCS_MU_CAP
+  hint_witness ood[0:PCS_MU_CAP] "ood"
+  let pts1 ← B.heapBuf PCS_MU_CAP
+  for t in [0:PCS_MU_CAP] do
+    pts1[GEN ^ t] := 1 + pts[GEN ^ t]
+  let queries ← B.heapBuf (Q_FOLD + 64)
+  for xq in mul_range 1 (← val (batchesG ^ RES_BATCH * restG)) carrying queries do
+    let x ← hint_witness "position"
+    let f ← hint_witness "fold"
+    queries[xq] := x
+    queries[GEN ^ Q_FOLD * xq] := f
+  let lv ← B.heapBuf PCS_LV
+  lv[GEN ^ LV_QUERIES] := queries
+  let lam ← hint_witness "lam"
+  lv[GEN ^ LV_LAM] := lam
+  lv[GEN ^ LV_LAM_INV] := 1 / lam
+  let scale ← hint_witness "scale"
+  lv[GEN ^ LV_SCALE] := scale
+  lv[GEN ^ LV_OOD] := ood
+  let ls ← B.heapBuf PCS_LS
+  let musel ← hint_witness "musel"
+  ls[GEN ^ LS_MUSEL] := musel
+  ls[GEN ^ LS_MU] := muG
+  ls[GEN ^ LS_QB] := batchesG
+  ls[GEN ^ LS_QR] := restG
+  let acc ← B.heapBuf 4
+  let weight ← hint_witness "weight"
+  let claim ← hint_witness "claim"
+  acc[GEN ^ 0] := weight
+  acc[GEN ^ 1] := claim
+  pcsGlued.call lv ls pts pts1 acc
+  let wantWeight ← hint_witness "want_weight"
+  let wantClaim ← hint_witness "want_claim"
+  assert acc[GEN ^ 2] == wantWeight
+  assert acc[GEN ^ 3] == wantClaim
+
+/-- `pcs_open` of a hinted size, claim record, point and out-of-domain point. -/
+def openingAlone : TestProgram := snippet "pcs_open" do
+  let tabs ← windowTable
+  let nsel ← hint_witness "t_n"
+  assert log nsel < PCS_N_SIZES
+  let crec ← B.heapBuf 10
+  hint_witness crec[0:10] "t_claim"
+  let point ← B.heapBuf PCS_MAX_VARIABLES
+  hint_witness point[0:PCS_MAX_VARIABLES] "t_point"
+  let oodp ← B.heapBuf PCS_MAX_VARIABLES
+  hint_witness oodp[0:PCS_MAX_VARIABLES] "t_oodp"
+  pcsOpen.call nsel crec point oodp tabs
+
+/-- `pcs_claim` of a hinted size, each word it writes against a hinted one. -/
+def claimBytes : TestProgram := snippet "pcs_claim" do
+  let nsel ← hint_witness "nsel"
+  assert log nsel < PCS_N_SIZES
+  let tabs ← windowTable
+  let point ← B.heapBuf PCS_MAX_VARIABLES
+  let oodp ← B.heapBuf PCS_MAX_VARIABLES
+  let out ← B.heapBuf PCS_CLAIM_REC
+  pcsClaim.call nsel tabs point oodp out
+  for i in [0:PCS_CLAIM_REC] do
+    let want ← hint_witness "want"
+    assert out[GEN ^ i] == want
+  for b in mul_range 1 (← val (nsel * GEN ^ PCS_MIN_VARIABLES)) carrying point, oodp do
+    let wantPoint ← hint_witness "want_point"
+    assert point[b] == wantPoint
+    let wantOod ← hint_witness "want_ood"
+    assert oodp[b] == wantOod
+
+/-- `pcs_statement` of a hinted count of claims over hinted hash lanes, against the hinted slot. -/
+def statementHash : TestProgram := snippet "pcs_statement" do
+  let kG ← hint_witness "k"
+  assert log kG < PCS_MAX_CLAIMS
+  let hl ← B.heapBuf (5 * PCS_MAX_CLAIMS)
+  for i in mul_range 1 (← val (kG ^ 5 * GEN ^ 5)) carrying hl do
+    let lane ← hint_witness "lane"
+    hl[i] := lane
+  let slot ← B.heapBuf 3
+  pcsStatement.call hl slot kG
+  for i in [0:3] do
+    let want ← hint_witness "want"
+    assert slot[GEN ^ i] == want
+
+/-- `pcs_lane` of a hinted word. -/
+def bytesOfLane : TestProgram := snippet "pcs_bytes_lane" do
+  let tabs ← windowTable
+  let x ← hint_witness "x"
+  discard <| pcsLane.call tabs x
+
+/-- `pcs_reverse` of a hinted word. -/
+def bytesReversed : TestProgram := snippet "pcs_bytes_reverse" do
+  let tabs ← windowTable
+  let x ← hint_witness "x"
+  discard <| pcsReverse.call tabs x
+
+/-- `pcs_element` of a hinted word. -/
+def bytesOfElement : TestProgram := snippet "pcs_bytes_element" do
+  let tabs ← windowTable
+  let x ← hint_witness "x"
+  discard <| pcsElement.call tabs x
+
 /-- The snippets. -/
 def all : List TestProgram :=
-  [childWalk, claimListOwn 320, childList "claim_list_child" 320, childList "child_top_limbs" (CLAIM_GROUP + 3),
+  [childWalk, claimListOwn "claim_list_own" CLAIM_CELLS 320, childList "claim_list_child" CLAIM_CELLS 320,
+    claimListOwn "claim_list_own_pcs" PCS_CELLS 320, childList "claim_list_child_pcs" PCS_CELLS 320,
+    childList "child_top_limbs" CLAIM_CELLS (CLAIM_GROUP + 3),
     columnSelectors, daMembership, grindCheck, listSplit, residualSums, levelZeroRows,
-    walkTie 1, walkTie 2, walkTie 3, walkTie 4, openTwo, finalQuery 4 12 22 2 6]
+    walkTie 1, walkTie 2, walkTie 3, walkTie 4, openTwo, finalQuery 4 12 22 2 6, gluedLevel, openingAlone,
+    claimBytes, statementHash, bytesOfLane, bytesReversed, bytesOfElement]
 
 end LeanVMTests.Programs.Snippets

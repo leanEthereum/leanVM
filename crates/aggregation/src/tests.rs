@@ -250,7 +250,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (17, "28511f6b10896dab160ac505429f92a2ba368a40cb60137c4627705d6390b39b"),
+        (17, "282a035e139ea30bb3254397b1b8e879e992a2a6adfa457a053c99cfdecd5981"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -2922,7 +2922,7 @@ fn lists_hash_as_the_host<const CELLS: usize>(own: &str, child: &str) {
 /// walks, at each cell, for a claim of a whole group or of the last one.
 #[test]
 fn a_child_claims_top_limbs_are_checked() {
-    // The slots of the snippet's table (`childList "child_top_limbs" (CLAIM_GROUP + 3)`).
+    // The slots of the snippet's table (`childList "child_top_limbs"`).
     let n = CLAIM_GROUP + 3;
     let guest = guest_snippet("child_top_limbs");
     let honest: Vec<_> = (0..n).map(test_entry::<CLAIM_CELLS>).collect();
@@ -3166,9 +3166,9 @@ fn aggregate_mixed_lists() {
 #[test]
 fn raw_indices_stay_in_their_region() {
     let (xmss, sphincs) = (get_signers(1), get_lean_sphincs_signers(1));
-    let lx = "assert log(idx) < log(lx_slots_g)";
-    let sp = "assert log(off_hint) < log(lean_sphincs_slots_g)";
-    let pcs = "assert log(off_hint) < log(pc_slots_g)";
+    let lx = "assert log idx < log lxSlotsG";
+    let sp = "assert log offHint < log leanSphincsSlotsG";
+    let pcs = "assert log offHint < log pcSlotsG";
     // One slot a region, in order leanXMSS, leanSPHINCS, leanPCS. An offset is from the writer's own region, so a
     // statement's offset into a signature region is a negative one.
     let cases = [
@@ -3209,7 +3209,7 @@ fn a_declared_statement_without_a_writer_is_refused() {
     assert_refused_at(
         &refusal(result, "a slot without a writer"),
         "main",
-        "assert written[n_children_g] == n_total_g",
+        "assert written[nChildrenG] == nTotalG",
     );
 }
 
@@ -3870,8 +3870,9 @@ fn forged_pcs_claim_hints_are_rejected() {
             for outside in [F192::new(0, 1, 0), F192::new(0, 0, 1)] {
                 let mut hints = pcs_claim_run(&claim, &claim);
                 hints.entry_mut("pcs_root", 0)[lane] += outside;
-                let refused = run(hints).err().expect("a root lane outside K").to_string();
-                assert_refused_at(&refused, "pcs_lane", "assert lane == x");
+                let refused = run(hints).err().expect("a root lane outside K");
+                assert_eq!(refused.site, "pcs_lane", "{refused}");
+                assert!(matches!(refused.fault, Fault::Conflict { .. }), "{refused}");
             }
         }
     }
@@ -4040,16 +4041,11 @@ fn forged_pcs_byte_windows_are_rejected() {
     // Bytes 0 and 255 included, the two ends of `byte_value`'s range.
     let lanes = [0x00FF_4567_89AB_CD01_u64, 0xFF00_8040_2010_0804, 0xF1E2_D3C4_B5A6_9788];
     let cases = [
-        ("pcs_bytes_lane", "pcs_lane", 1, "assert lane == x"),
-        ("pcs_bytes_reverse", "pcs_reverse", 1, "assert forward == x"),
-        (
-            "pcs_bytes_element",
-            "pcs_element",
-            3,
-            "assert limb0 + Y_TOWER * limb1 + Y_SQ * limb2 == x",
-        ),
+        ("pcs_bytes_lane", "pcs_lane", 1),
+        ("pcs_bytes_reverse", "pcs_reverse", 1),
+        ("pcs_bytes_element", "pcs_element", 3),
     ];
-    for (name, function, limbs, rebuild) in cases {
+    for (name, function, limbs) in cases {
         let guest = pcs_forgeable_bytes(name, function, limbs);
         let mut x = [0; 3];
         x[..limbs].copy_from_slice(&lanes[..limbs]);
@@ -4068,22 +4064,27 @@ fn forged_pcs_byte_windows_are_rejected() {
         };
         let honest = run(x, None).unwrap_or_else(|refused| panic!("{function}: {refused}"));
         assert!(honest.unconstrained_reads.is_empty(), "{function}");
-        let refused_by = |x: F192, forged, function: &str, check: &str| {
-            let refused = run(x, forged).err().expect("refused").to_string();
-            assert_refused_at(&refused, function, check);
+        // A snippet holds no source lines: the fault tells the failed rebuild, a write-once conflict, from the failed
+        // range check, an address past memory. `byte_value` is inlined, so its refusal is in the caller.
+        let refused_in = |x: F192, forged| {
+            let refused = run(x, forged).err().expect("refused");
+            assert_eq!(refused.site, function, "{refused}");
+            refused.fault
         };
         for (limb, lane) in lanes[..limbs].iter().enumerate() {
             for (i, byte) in lane.to_le_bytes().into_iter().enumerate() {
                 let changed = Some((limb, i, count(usize::from(byte ^ 1))));
-                refused_by(x, changed, function, rebuild);
+                assert!(matches!(refused_in(x, changed), Fault::Conflict { .. }), "{function}");
                 let past = Some((limb, i, count(256)));
-                // `byte_value` is inlined, so its refusal is in the caller.
-                refused_by(x, past, function, "assert log e < BYTE_VALUES");
+                assert!(matches!(refused_in(x, past), Fault::WildPointer { .. }), "{function}");
             }
         }
         if limbs == 1 {
             for outside in [F192::new(0, 1, 0), F192::new(0, 0, 1)] {
-                refused_by(x + outside, None, function, rebuild);
+                assert!(
+                    matches!(refused_in(x + outside, None), Fault::Conflict { .. }),
+                    "{function}"
+                );
             }
         }
     }
