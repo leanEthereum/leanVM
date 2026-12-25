@@ -22,7 +22,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkHead
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Protocol.Keccak.Multilinear
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
@@ -39,7 +39,7 @@ The body is `vkT` (`vk_body`); its sections (`vkHeadT_holds`, `vkFirstT_holds`, 
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open Finset
 

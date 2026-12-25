@@ -449,14 +449,6 @@ theorem rows_eq (bus : BusResult) (hf : bus.forms.length = 6) (pt : List E) :
   interval_cases i <;>
     simp [List.getD_eq_getElem?_getD, hw, hf, ht, tableLogs]
 
-/-- `dot` against zeros is zero. -/
-theorem dot_eq_zero_of_forall : ∀ (c l : List E), (∀ x ∈ l, x = 0) → dot c l = 0
-  | [], _, _ => by simp
-  | _ :: _, [], _ => by simp
-  | a :: c, x :: l, h => by
-    rw [dot_cons, h x (by simp), dot_eq_zero_of_forall c l fun y hy ↦ h y (by simp [hy])]
-    ring
-
 /-- `powersFrom` has as many entries as asked. -/
 theorem length_powersFrom (acc base : E) : ∀ n, (powersFrom acc base n).length = n
   | 0 => rfl

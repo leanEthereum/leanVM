@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.Pcs.OpenLoop1
 public import LeanVM.Guest.B1.Pcs.OpenChainC
 public import LeanVM.Guest.B1.Pcs.OpeningPlaced
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -40,8 +40,8 @@ a callee with a demand, and the loop returns its levels' layouts.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
@@ -245,7 +245,7 @@ def openLoop0Pre : List Stmt := openLoop0Body.dropLast.dropLast
 theorem openLoop0Body_pre : openLoop0Body =
     openLoop0Pre ++ [.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs, .ret []] := rfl
 
-theorem openLoop0Pre_flat : openLoop0Pre.all LeanVM.Guest.Core.Stmt.flat = true := rfl
+theorem openLoop0Pre_flat : openLoop0Pre.all LeanVM.Core.Stmt.flat = true := rfl
 
 theorem openLoop0Pre_noLoadIte : openLoop0Pre.all noLoadIte = true := rfl
 
@@ -536,7 +536,7 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
   · -- the node is placed
     rintro rd t rets hv ⟨fp, fps, σ, ks, hQ, rfl, hK⟩
     have hflat : (openLoop0Pre ++ [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0»
-        loop0TailArgs]).all LeanVM.Guest.Core.Stmt.flat = true := rfl
+        loop0TailArgs]).all LeanVM.Core.Stmt.flat = true := rfl
     have hw : walk σ fn.body = .ret ((openLoop0Pre ++ [Stmt.callIf (.n 24)
         fn_idx% «pcs_open_loop0» loop0TailArgs]).flatMap (flEvs σ)) [] := by
       rw [hbody, show openLoop0Pre ++ [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs,

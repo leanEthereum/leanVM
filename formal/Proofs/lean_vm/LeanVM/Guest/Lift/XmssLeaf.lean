@@ -29,7 +29,7 @@ module of its own: it imports only the data and the check (`Sig.xSeg` names thes
 
 namespace LeanVM.Guest.Lift
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

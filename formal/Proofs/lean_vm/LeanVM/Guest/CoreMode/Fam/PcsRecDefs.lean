@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
 public import LeanVM.Guest.B1.Pcs.RecCells
 public import LeanVM.Guest.B1.Pcs.ShakeT
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Generator
 import Mathlib.Tactic.Linarith
 
@@ -48,10 +48,10 @@ that opens it, picked by a hinted slot.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Guest.B1 (qFold qWins)
 open LeanVM.Guest.B1.Pcs (pcsBlk pcsSib pcsRec RecCells ChainCells recWins recLeaf pathRecPtr)
-open LeanVM.Guest.Value (gen_pow_inj gen_pow_ne_zero)
+open LeanVM.Core.Value (gen_pow_inj gen_pow_ne_zero)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

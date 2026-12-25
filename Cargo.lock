@@ -22,7 +22,6 @@ dependencies = [
  "rand",
  "tracing",
  "verifier",
- "zkdsl_compiler",
 ]
 
 [[package]]
@@ -586,6 +585,7 @@ version = "0.1.0"
 dependencies = [
  "fiat_shamir_prover",
  "isa",
+ "keccak256",
  "keccak_gkr",
  "parallel",
  "pcs",
@@ -593,7 +593,6 @@ dependencies = [
  "rand",
  "tracing",
  "verifier",
- "zkdsl_compiler",
 ]
 
 [[package]]
@@ -730,7 +729,6 @@ dependencies = [
  "rand",
  "tracing",
  "verifier",
- "zkdsl_compiler",
 ]
 
 [[package]]
@@ -1308,17 +1306,4 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
-]
-
-[[package]]
-name = "zkdsl_compiler"
-version = "0.1.0"
-dependencies = [
- "fiat_shamir_prover",
- "isa",
- "keccak256",
- "lean_vm_core",
- "parallel",
- "primitives",
- "verifier",
 ]

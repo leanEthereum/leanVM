@@ -12,8 +12,8 @@ public import LeanVM.Guest.B1.Pcs.GluedAt
 public import LeanVM.Guest.B1.Common.DemandsO
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Exact.Ok
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -35,8 +35,8 @@ callee's five pointers.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
@@ -73,7 +73,7 @@ def openLoop1Pre : List Stmt := openLoop1Body.dropLast.dropLast
 theorem openLoop1Body_pre : openLoop1Body =
     openLoop1Pre ++ [.callIf (.n 28) fn_idx% «pcs_open_loop1» loop1TailArgs, .ret []] := rfl
 
-theorem openLoop1Pre_flat : openLoop1Pre.all LeanVM.Guest.Core.Stmt.flat = true := rfl
+theorem openLoop1Pre_flat : openLoop1Pre.all LeanVM.Core.Stmt.flat = true := rfl
 
 theorem openLoop1Pre_noLoadIte : openLoop1Pre.all noLoadIte = true := rfl
 
@@ -338,7 +338,7 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
     subst hf'
     obtain ⟨hKT, -⟩ := hK es vs hw
     have hflat : (openLoop1Pre ++ [Stmt.callIf (.n 28) fn_idx% «pcs_open_loop1»
-        loop1TailArgs]).all LeanVM.Guest.Core.Stmt.flat = true := rfl
+        loop1TailArgs]).all LeanVM.Core.Stmt.flat = true := rfl
     have hw' : walk σ fn.body = .ret ((openLoop1Pre ++ [Stmt.callIf (.n 28) fn_idx% «pcs_open_loop1»
         loop1TailArgs]).flatMap (flEvs σ)) [] := by
       rw [hbody, show openLoop1Pre ++ [Stmt.callIf (.n 28) fn_idx% «pcs_open_loop1» loop1TailArgs,

@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Core.Value.KeccakLayout
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Digest.Chain
 public import Security.GuestSoundness
@@ -22,7 +22,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The digests: meanings
 
-For each function of the guest (`guests/lean_ethereum.py`, G
+For each function of the guest (`LeanVM/Guest/Program/`, G
 below) its meaning `Meaning…` on its argument and return words, and two
 statements on its core IR relation (`coreProgram.Rel`): `…_sound_Spec`, the relation gives the
 meaning, and `…_complete_Spec`, the meaning (with what memory an honest run holds) gives the
@@ -44,7 +44,7 @@ execution's is), it says `x = g^e` with `e` below the bound's log (`BelowLog`).
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section

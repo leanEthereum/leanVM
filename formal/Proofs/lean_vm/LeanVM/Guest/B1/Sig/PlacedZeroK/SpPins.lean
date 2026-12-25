@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Sig.PlacedZeroDefs
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- `sp_layer` pins its argument `4`, the slot its first hash reads as a `KECCAK` value slot. -/

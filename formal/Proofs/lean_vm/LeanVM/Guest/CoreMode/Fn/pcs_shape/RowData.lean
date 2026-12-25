@@ -29,7 +29,7 @@ A listed value is a value number of the function with the code of the row's fiel
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.Memory.LiftPure
 
-  Pure functions complete in the uniform placed form (`CompleteAtD`) from their relation on every
-  memory defined below `2^κ` and holding the caller's words, by trees loading those words; and leaf
-  bodies (no call), whose loads a predicate on atoms bounds.
+  Pure functions complete in the uniform placed form from their relation on every memory defined
+  below `2^κ` and holding the caller's words, by trees loading those words; and leaf bodies (no
+  call), whose loads a predicate on atoms bounds.
 -/
 
 module
@@ -11,7 +11,8 @@ module
 public import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Memory.GuestFresh
-import LeanVM.Guest.Memory.Retemp
+import LeanVM.Core.Memory.Retemp
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # Pure functions, placed
@@ -29,8 +30,8 @@ loads from `R` when the walks' loads do (`relIn_of_leaf`, on the walks that hold
 
 namespace LeanVM.Guest.Lift
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1 (LowDef Within CompleteAtD Returns disj_nil relAtIn_dmono)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.B1 (LowDef Within Returns disj_nil relAtIn_dmono)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -216,39 +217,12 @@ theorem relIn_of_leaf {lok : Atom → Bool} {g : FnId} {fn : Fn} {rd : Reader} {
 
 /-! ## Frame runs fitting their frames -/
 
-mutual
-/-- The atoms of a statement, its branches' and arms' included. -/
-def stmtAtoms : Stmt → List Atom
-  | .atom a => [a]
-  | .ite _ z n => blockAtoms z ++ blockAtoms n
-  | .match_ _ arms => armsAtoms arms
-  | _ => []
-
-/-- The atoms of a block. -/
-def blockAtoms : List Stmt → List Atom
-  | [] => []
-  | s :: ss => stmtAtoms s ++ blockAtoms ss
-
-/-- The atoms of arms. -/
-def armsAtoms : List (List Stmt) → List Atom
-  | [] => []
-  | a :: as => blockAtoms a ++ armsAtoms as
-end
-
 /-- **Every frame run fits its frame**: a `frameAddr` run of a function's body has its cells, from
-the certificate's cell of its first value on, within the function's frame. The certificates'
-fact, discharged for the deployed instance from the checker's (`B2C.FnStatic`). -/
+the certificate's cell of its first value on, within the function's frame. A checked
+fact of the placed guest (`runsFitW0`). -/
 def RunsFit (fs : FnId → ℕ) (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs, Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
     cert f r + (rs.length + 1) ≤ fs f
-
-/-- An atom statement of a block is among the atoms `Lift.blockAtoms` collects. -/
-theorem mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => absurd h (by simp)
-  | s :: ss, h => by
-    rcases List.mem_cons.mp h with rfl | h
-    · simp [Lift.blockAtoms, Lift.stmtAtoms]
-    · simp [Lift.blockAtoms, mem_blockAtoms h]
 
 end
 end LeanVM.Guest.Lift

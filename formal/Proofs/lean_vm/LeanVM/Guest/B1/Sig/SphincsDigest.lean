@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.SphincsRef
 public import LeanVM.Guest.B1.Sig.SphincsSig
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Guest.B1.Sig.KBlock
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
 import LeanVM.Parameters.Field
 import Mathlib.Data.List.GetD
@@ -35,8 +35,8 @@ They are in `K` (`spInK`) and the 32-bit ones, with `R`'s last four bytes `rnd[1
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -114,11 +114,6 @@ theorem spRangeRow_facts {a0 a1 b0 b1 c2 : Tm SphName} {outs : List (Tm SphName)
       ((c2.eval ρ).limb 1).lane >>> 16 = 0 := by
   obtain ⟨t1, t2, s, z1, z2, -⟩ := rangeRow_sat h
   exact ⟨t1, t2, z1, z2, s⟩
-
-theorem wnum_lt32 {x : E} (hx : SlotTail x) (h2 : x.limb 2 = 0) : wnum x < 2 ^ 32 := by
-  obtain ⟨n, hn, e⟩ := slotTail_word hx h2
-  rw [e, wnum_word (by omega)]
-  exact hn
 
 theorem wnum_word32 {x : E} (hx : SlotTail x) (h2 : x.limb 2 = 0) : x = word (wnum x) 0 ∧ wnum x < 2 ^ 32 := by
   obtain ⟨n, hn, e⟩ := slotTail_word hx h2

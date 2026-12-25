@@ -24,7 +24,7 @@ def render():
     t = [header(mod, 'The gap walk\'s checks.')]
     t.append(''.join('public import %s\n' % m for m in resgen.down_mods()))
     t.append('public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResMR\n\n'
-             'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Guest LeanVM.Guest.Res LeanVM.Guest.Memory\n\n'
+             'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Guest.Res LeanVM.Core.Memory LeanVM.Guest.Memory\n\n'
              'public section\n\n')
     app = 'monoCallers_0'
     for a, m in ranges[1:]: app = '(%s.append monoCallers_%d)' % (app, a)
@@ -37,7 +37,7 @@ def render():
     for cc in sizes:
         t.append('/-- **The gap walk\'s checks** at `%d` cells an entry. -/\n'
                  'theorem mono_ok%d : MonoOk B1.Digest.listFns%d where\n'
-                 '  idx := by decide +kernel\n  origin := by decide +kernel\n  loop0 := by decide +kernel\n'
+                 '  origin := by decide +kernel\n  loop0 := by decide +kernel\n'
                  '  loop1 := by decide +kernel\n  ml := by decide +kernel\n  digest := by decide +kernel\n'
                  '  callers := rangeOk_all monoCallers_all\n\n' % (cc, cc, cc))
     t.append('/-- **The gap walk\'s checks**, at every entry size. -/\n'

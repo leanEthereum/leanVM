@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Pcs.RunLeaf
 public import LeanVM.Guest.B1.Pcs.LeafComplete
 import LeanVM.Guest.B2C.RunsFit
 import LeanVM.Guest.Memory.LowDef
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 
 /-!
 # A row's leaf, placed
@@ -34,8 +34,8 @@ Its callers read the node, so the state's thirteen words are the call's output l
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest
-open LeanVM.Guest.Memory LeanVM.Guest.B1 LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest
+open LeanVM.Core.Memory LeanVM.Guest.B1 LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanPcs
 

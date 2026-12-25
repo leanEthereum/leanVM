@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Records
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The cells of the record chain
@@ -30,7 +30,7 @@ static statement, and the semantic contracts of the core route name them here, o
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier (gen)
 
 /-- **Where level `l`'s sibling lies in its window's run**: block `l % QW`, from `PCS_SIB`. Level

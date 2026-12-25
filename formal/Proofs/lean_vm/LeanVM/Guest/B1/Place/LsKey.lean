@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Place.LrProof
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Whir.SlowSound
 import LeanVM.Guest.B1.Whir.SlowComplete
 public import LeanVM.Guest.B1.Place.LrLoops
@@ -46,8 +46,8 @@ steps `acc ← acc + pw·w`, `pw ← pw·λ` (`lrsStep`), `w` the query weight `
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol.Verifier LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -217,7 +217,7 @@ end LeanVM.Guest.B1.Whir
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier (gen)

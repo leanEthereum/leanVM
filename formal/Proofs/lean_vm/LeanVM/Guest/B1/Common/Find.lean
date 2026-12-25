@@ -24,7 +24,7 @@ stable names, uses `coreRunB` (`Common/Family.lean`).
 
 namespace LeanVM.Guest
 
-open Core
+open LeanVM.Core Core
 
 @[expose] public section
 

@@ -435,9 +435,10 @@ def loOk(F, E, Q, R):
 
 
 def hiOk(F, E, Q, R):
-    return eqV(E, Q[3], R[3]) or hasF(F, Q[3], R[3]) or (0 < Q[3][1] and hasF(F, (Q[3][0], Q[3][1] - 1), R[3])) or \
+    return Q[3] == R[3] or hasF(F, Q[3], R[3]) or (0 < Q[3][1] and hasF(F, (Q[3][0], Q[3][1] - 1), R[3])) or \
         (not Q[3][0] and not R[3][0] and Q[3][1] <= R[3][1] < CAPE) or \
-        (not Q[3][0] and Q[3][1] < CAPE and hasFC(F, tsub(Q[3][1], 1), R[3])) or hasF(F, Q[3], cshift(R[3], 1))
+        (not Q[3][0] and Q[3][1] < CAPE and hasFC(F, tsub(Q[3][1], 1), R[3])) or hasF(F, Q[3], cshift(R[3], 1)) or \
+        eqV(E, Q[3], R[3])
 
 
 def runRun(F, E, Q, R):
@@ -1028,6 +1029,14 @@ def far_st(X, st, d):
     return st, list(range(n0, st.n))
 
 
+def readOk(X, st, stF, c, d, w):
+    """`readOk`: `fa`, the cell among the read's frame run cells (`farCells`, whatever its serial: a key read in several
+    arms); else `ptOkD` with them pushed (`stF`, `far_st`)."""
+    if w[0] == 'fa':
+        return c in farCells(st.env, getattr(X.H, 'far', ()), d)
+    return ptOkD(X, stF, c, w)
+
+
 def reqG(X, st, ma, g, args, ws, i):
     ga = gargsOf(X.H.gargs, g, args)
     if len(ga) != X.sigOf(g).ghosts:
@@ -1196,7 +1205,7 @@ class Pass:
             else:
                 w = X.H.reads.get(key)
             if w is not None and w[0] != 'fail':
-                if not ptOkD(X, stF, c, w):
+                if not readOk(X, st, stF, c, d, w):
                     self.fail('read-check', key, c, w)
                 elif w[0] == 'ev' and d in X.hv:
                     p2 = st.sv.get(w[1])
@@ -1866,7 +1875,7 @@ def fa_past_ok(body, kp, i):
 
 
 def fa_in(body, fas):
-    """`CoreMode.faIn`: each `(kp, i)` of `fas` below the length of every `frameAddr kp run` of the body."""
+    """Each `(kp, i)` of `fas` below the length of every `frameAddr kp run` of the body."""
     return all(i < len(s[1][2]) for s in stmts(body) if s[0] == 'a' and s[1][0] == 'frameAddr'
                for kp, i in fas if s[1][1] == kp)
 

@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Pcs.ShakePlaced
 import LeanVM.Guest.B1.Pcs.ShakeBody
 import LeanVM.Guest.B1.Pcs.ShakeComplete
 import LeanVM.Guest.B1.Pcs.Walk
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The runs of a path's own call
@@ -31,7 +31,7 @@ window through the run, to start the next window from, and the node above its la
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

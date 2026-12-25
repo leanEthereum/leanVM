@@ -21,8 +21,8 @@ import LeanVM.Guest.B1.Eq.FoldFinal
 import LeanVM.Guest.B1.Bits.Grind
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Lemmas
+import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
@@ -31,7 +31,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `pcs_final`
 
-`pcs_final(lv, ls, pt, tabs, yrsel)` (`guests/lean_ethereum.py`) is the final level of leanPCS's
+`pcs_final(lv, ls, pt, tabs, yrsel)` (`LeanVM/Guest/Program/`) is the final level of leanPCS's
 opening: its fold rounds, the final polynomial and the query nonce (`opening_message`), the query
 grind, the positions, the polynomial scaled by its basis' normalizers, the tree, whose root is the
 record's, every query checked against the polynomial (`final_folds`), the closing sumcheck and the
@@ -54,8 +54,8 @@ The tree's call is assumed to open a given phase (`MeaningPcsTreeAt`), which is 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (dsObserve challengeOf)
 open LeanVM.Guest.B1.Whir (FnIs osParams queryGrind AllOk StmtOk allOk_append allOk_cons
   allOk_nil holdsList_flat_ret holdsList_of_allOk gcInlineT_flat MeaningFinalFolds

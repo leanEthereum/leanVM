@@ -18,24 +18,22 @@ a function too large for one module has modules of its own. The generators impor
 /-!
 # Per-function cones
 
-An edit of one function of `guests/lean_ethereum.py` should rebuild that function's generated data,
+An edit of one function of `LeanVM/Guest/Program/` should rebuild that function's generated data,
 certificates and proofs plus a small glue layer, not the whole guest. `tools/deps.py` and
 `tools/firewall-canary.py` implement the firewall rule below.
 
 ## Why an edit rebuilds much
 
-1. **Data at the root.** A check stated over a global index (`WinOk j i` unfolds `glob`, `fnOf j`,
-   `coreOf j`, `certOf j`; the Memory families walk ranges of `coreProgram`) imports the aggregated
-   data through `Glob`, and B1 through `CoreData`.
+1. **Data at the root.** A check stated over a global index (the Memory families walk
+   ranges of `coreProgram`) imports the aggregated data, as B1 does through `CoreData`.
 2. **Generic modules carry data.** `Exec` imports `Guest.Bytecode`, and
    `Spec/Guest/Node.lean` holds both the generic node statement and `guestProgram`, so
    whatever needs a claim or a child imports the bytecode.
 3. **Absolute positions.** Branch and call targets are `SET`s of `g^pc` (decoded through
-   `Data.powTree`, which lists every pc), return addresses `DEREF .pc`, the jump table holds pcs,
-   `Sig.entry` is compared with call targets. A length change moves every later function, so import
+   `Data.powTree`, which lists every pc), return addresses `DEREF .pc`, the jump table holds pcs.
+   A length change moves every later function, so import
    isolation alone leaves most of the cone of a typical edit.
-4. **Unstable keys.** The generated data names functions by global index (`Data.core{j}`, `certOf
-   j`, `Cert.callees`). The compiler names loops per function (`__loop{k}_{caller}`), and the proofs
+4. **Unstable keys.** The generated data names functions by global index (`Data.core{j}`). The compiler names loops per function (`__loop{k}_{caller}`), and the proofs
    cite stable names (`{caller}_loop{k}`, `Guest/CoreRef.lean`), so a loop added elsewhere renames
    none.
 5. **Totals in certificates.** Count and Memory certificates hold call-tree totals, so a cheaper
@@ -56,8 +54,7 @@ this rule, and `tools/firewall-canary.py` (run by `check-all.sh` and CI) checks 
 Global by nature: the bytecode and its layout (`Spec/Data/`), facts about the bytecode as a
 whole (`deployedIv`, the decoder tables), the jump table, `main`'s entry, the halting pc, and the
 table of `g^pc` for the pcs used. Only late glue modules import them; every per-function and generic
-module is data-free (checked in the build: `GenericFirewall.lean`, `ViewFirewall.lean`,
-`B2C/CertFirewall.lean`), and the glue imports per-function modules privately. Everything importing
+module is data-free (checked in the build: `GenericFirewall.lean`), and the glue imports per-function modules privately. Everything importing
 `guestProgram` rebuilds on every edit; moving it and its import of `Spec.Data.Bytecode` out of
 `Spec/Guest/Node.lean` is a statement change. The checks that read
 absolute positions rebuild on an edit that moves later functions, which only relative code
@@ -70,28 +67,20 @@ absolute positions rebuild on an edit that moves later functions, which only rel
 `Pack/P{k}/` with `k = packOf packCount key` (this module, FNV-1a of the key, so an added or removed
 function moves no other one), or, when it is too large for one module, in `Pack/<key>/`. Each
 function's definitions live in its namespace `LeanVM.Guest.Fn.«key»`. A pack holds the core IR
-(`Core.lean`, a long function's `Core{n}.lean`), the function's code, certificate, completeness and
-sharing data (`Bundle.lean`), what a caller reads (`Sig.lean`: its own module, so that a body edit
-keeping the interface rebuilds no caller), and the kernel checks over these and the callees' `Sig`
-(`Core*`, `Cells*`, `Emit*`).
+(`Core.lean`, a long function's `Core{n}.lean`).
 
 **Glue**, late: the aggregates as lists of references to the packs (`Data/Core.lean`'s
-`coreFunctions`, each `Fn.«key».core`, so a link is `rfl`), link modules importing the packs
-privately and stating `WinOk j i`, `CplOk j`, the specs about `coreProgram`, the assemblies
-(`Checked.all_ok`, `CplAll`, `RangeOk`), and what is about the whole program (`SoundFacts`, `Sound`,
-`End*`, `Budget`, the decoder tables).
+`coreFunctions`, each `Fn.«key».core`, so a link is `rfl`), the instance of `GuestChecks`
+(`Compiled/Placed/Checks.lean`), and what is about the whole program (`End*`, the budget, the
+decoder tables).
 
-**Projection rule.** A check reads `Glob` only through `calleeAt`, the call and tail-call cases and
-`armsOk`/`tableCallsOk`, so a pack's check runs over a per-function view (its callees, its
-jump-table view) as a closed `decide +kernel`. Completeness and sharing are the emitter's one walk
-of each function over its own data (`Emit.emitOkK2CLS`); the completeness walk finds a callee among
-the function's callees, the context restricted to them (`Glob.restrict`). Still global:
-`main_loop3`'s chained `match`es (`B2C/Chained/`) and its emitter check in windows (`Emit/Win*`),
-the Memory and Count families' call-tree totals.
+**Projection rule.** A check of a placed function reads its own data and, of the rest of the
+program, only the tables of the loop helpers, of the signatures and of the shared jump tables
+(`Compiled/Cpl/Fields.lean`). Still global: the Memory and Count families' call-tree totals.
 
 **Risks.** More, smaller modules add startup to a cold build, so tiny groups are merged, as the
 packs do. The firewall rests on Lake's rule and on every guest file being a `module`; the canary
-fails the gate if either breaks. A changed `Sig` or summary rebuilds the callers' checks.
+fails the gate if either breaks. A changed signature rebuilds every check that reads the table of signatures.
 -/
 
 namespace LeanVM.Guest

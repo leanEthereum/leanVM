@@ -7,20 +7,19 @@
 
 module
 
-import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.B1.Main.KidBlockC
 import LeanVM.Guest.B1.Main.KidCoverAt
 import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop6
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.B1.Main.MainGoals
 public import LeanVM.Guest.B1.Main.Interface
 import LeanVM.Guest.B1.Main.Loop4
 import LeanVM.Guest.B1.Main.Basic
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Main.KidsT
 
@@ -34,7 +33,7 @@ there. `kid_shapes`: under `NodeRelation`, every child's two claims on the bytec
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1 (bufL)
 
@@ -90,15 +89,14 @@ iteration and its tail call.
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul exists_of_length_succ)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtL completeAtL_tail Returns Kid OutsOk CallsMatch
-  RegionsOk outRegion DisjL Within disj_append disj_nil kidsFromIn_of_kidsD regionsOk_of within_append
-  LowDef)
+open LeanVM.Guest.B1 (CompleteAtL completeAtL_tail Returns Kid OutsOk CallsMatch RegionsOk
+  outRegion DisjL Within disj_append disj_nil regionsOk_of within_append LowDef)
 
 @[expose] public section
 
@@ -178,11 +176,11 @@ child `c`'s `KidH`, whose statement digest (`hKid_pi`) is the child's statement'
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
-open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
+open LeanVM.Guest.B1 (Returns bufL)
 
 @[expose] public section
 

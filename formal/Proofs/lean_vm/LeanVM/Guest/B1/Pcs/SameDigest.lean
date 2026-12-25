@@ -10,8 +10,8 @@ public import LeanVM.Guest.B1.Pcs.PathTies
 public import LeanVM.Guest.B1.Common.Family
 public import LeanVM.Guest.B1.Opening.QueriesT
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # `pcs_same_digest`
@@ -29,7 +29,7 @@ cells into their limbs (`split_limbs`: the low limb hinted, the high one `(s + l
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

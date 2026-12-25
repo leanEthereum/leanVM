@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Pcs.Closing
 public import LeanVM.Guest.B1.Pcs.Power
 public import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.B1.Common.NoWitMute
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -33,7 +33,7 @@ holding it. Their exactness is their honest valuation's, with their placement.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

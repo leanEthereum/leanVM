@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.Lift.OsCallees
 
-  `open_stacked`'s callees complete in the uniform placed form, on the regions they load:
-  `CompleteRelRegD`, from each callee's `Rel`-level meaning and a kernel check of its body.
+  The regions `open_stacked`'s leaf callees load, by a kernel check of each body (`Lift/RegD.lean`).
 -/
 
 module
@@ -18,22 +17,20 @@ public import LeanVM.Guest.B1.Eq.MeaningP
 import LeanVM.Guest.B1.Common.Find
 
 /-!
-# `open_stacked`'s callees, placed on their regions
+# `open_stacked`'s callees' loads
 
-The form `CompleteRelRegD` is in `Lift/RegD.lean`.
-
-**The leaves** (`OsCalleesRegD`): `verify_merkle_cap__L{D}`,
-`fold_final_msg__L{n}` and `is_zero`, with their meanings (B1's `*_holds`) and the loads a kernel
-check of each body bounds (`*Spec`). The Fiat-Shamir callees (`opening_message__L{n}_L{nonce}`,
-`squeeze_point_from__L{n}`, `plain_round`) return their own frame's state run, so they are
-complete in the pointer form (`B1/Fs/SqueezePointC.lean`, `B1/Fs/PlainRoundC.lean`). The query grind
-is inline in `open_stacked`'s body. `decode_query_windows`, which writes its own
-frame run, has its own form (`QwDecodeAtDE`, `B1/Bits/QueryWindowsAt.lean`).
+**The leaves**: `verify_merkle_cap__L{D}`, `fold_final_msg__L{n}` and `is_zero`, with the loads a kernel check of each
+body bounds (`*Spec`). The Fiat-Shamir callees
+(`opening_message__L{n}_L{nonce}`, `squeeze_point_from__L{n}`, `plain_round`) return their own
+frame's state run, so they are complete in the pointer form (`B1/Fs/SqueezePointC.lean`,
+`B1/Fs/PlainRoundC.lean`). The query grind is inline in `open_stacked`'s body.
+`decode_query_windows`, which writes its own frame run, has its own form (`QwDecodeAtDE`,
+`B1/Bits/QueryWindowsAt.lean`).
 -/
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.Lift (anyAtom)
 
@@ -49,14 +46,6 @@ def merkleCapSpec (D : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ (D + 2)), (1, 2 ^ (D
 
 /-- `fold_final_msg__L{n}`'s: the `2^n` message words (0), the `n` coordinates (1). -/
 def foldFinalSpec (n : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ n), (1, n)]
-
-/-- **`open_stacked`'s leaf callees, placed on their regions.** -/
-structure OsCalleesRegD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) : Prop where
-  merkleCap : ∀ p ∈ merkleCapNames, CompleteRelRegD fs cert k p.1 (MeaningVerifyMerkleCap p.2)
-    (RegPtrs (merkleCapSpec p.2))
-  foldFinal : ∀ p ∈ foldFinalMsgNames, CompleteRelRegD fs cert k p.1 (MeaningFoldFinalMsg p.2)
-    (RegPtrs (foldFinalSpec p.2))
-  iz : CompleteRelRegD fs cert k fn_idx% «is_zero» (fun _ ↦ MeaningIsZero) (RegPtrs [])
 
 /-! ### The kernel's checks -/
 

@@ -27,7 +27,7 @@ terms, by the kernel-checked tie of the flushes and the baked terms (`vtTie00` t
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Core LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC)
 
 @[expose] public section
@@ -53,7 +53,7 @@ end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (refSide refSide_eq refSideC FormC canon termsEval blockVal
   evaluate_eq_sum)
@@ -214,7 +214,7 @@ guest's `vtPadSum` (`vt_padSum_push`, `vt_padSum_pull`, `vt_padSum_count`).
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (refSide refSide_eq refSideC FormC termsEval blockVal padSum
   evaluate_eq_sum termsEval_cons termsEval_nil)
@@ -484,7 +484,7 @@ and the count side's `S c`:
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (refSide refSide_eq refSideC sideSizes sideSels blockSel
   blockVal padSum accFold accFold_spec accumulateSide_fst accumulateSide_snd)

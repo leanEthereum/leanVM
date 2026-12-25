@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
-import LeanVM.Guest.Memory.Eval
+import LeanVM.Core.Memory.Eval
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
 
 /-!
@@ -26,7 +26,7 @@ on the deployed body), and a statement of a block that falls through has its eve
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_open
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.CoreMode.Own.opening_queries (callIf_mem)
 
 @[expose] public section

@@ -168,23 +168,6 @@ namespace Follows
 
 variable {α β γ δ : Type}
 
-/-- A weaker result relation. -/
-theorem mono {R R' : Commits → α → β → Prop} (hR : ∀ cs a b, R cs a b → R' cs a b) :
-    ∀ (H : Script α) (P : VerifierProgram β) (cs : Commits), Follows R H P cs → Follows R' H P
-        cs := by
-  intro H
-  induction H with
-  | ret a => intro P cs h; cases P <;> simp_all [Follows]
-  | send x k ih => intro P cs h; cases P <;> simp_all [Follows]
-  | sample k ih => intro P cs h; cases P <;> simp_all [Follows]
-  | grind k ih => intro P cs h; cases P <;> simp_all [Follows]
-  | commit W k ih => intro P cs h; cases P <;> simp_all [Follows]
-  | query k ih =>
-    intro P cs h
-    cases P <;> simp only [Follows] at h ⊢
-    obtain ⟨rows, h1, hr, h2⟩ := h
-    exact ⟨rows, h1, hr, ih _ _ _ h2⟩
-
 /-- **Simulations compose along `bind`.** -/
 theorem bind {R' : Commits → α → β → Prop} {R : Commits → γ → δ → Prop}
     {F : α → Script γ} {G : β → VerifierProgram δ}

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
 
-  The checks behind the gap walk's table reads, at each entry size: `child_claim_list_mono`'s cells
-  and call sites, its callees' callers, and the residual a read of the walk leaves.
+  The checks behind the gap walk's table reads, at each entry size: `child_claim_list_mono`'s
+  parameters and call sites, its callees' callers, and the residual a read of the walk leaves.
 -/
 
 module
@@ -17,9 +17,9 @@ public import LeanVM.Guest.Data.NameStrings
 # The gap walk's table reads
 
 The guest compiles the gap walk at each entry size (`W : ListFns`, `B1.Digest.listFnsAll`), the
-bodies of `child_claim_list_mono` alike but for their callees. `W.mono` (index `o`) holds `entries`,
-`region`, `limit` in cells `2`, `3`, `5`, and calls its frame loops and its last claims at fixed
-arguments, each a site of its plumbing (`monoOriginB`): the big frames' loop (`W.monoLoop0`) on
+bodies of `child_claim_list_mono` alike but for their callees. `W.mono` holds `entries`, `region`,
+`limit` in its parameters `0`, `1`, `3` (its frame's cells `2`, `3`, `5`), and calls its frame loops
+and its last claims at fixed arguments (`monoOriginB`): the big frames' loop (`W.monoLoop0`) on
 `chain`, the groups' (`W.monoLoop1`) on `mid`, and the last claims (`W.monoLast`) on `last`
 (`monoMlArgs`). Its callees are called only by it or, a loop, by itself, and it only by
 `W.childDigest` (`monoCallersOf`, the callers' check `callersG` of `monoCallers`, every size's).
@@ -27,8 +27,7 @@ arguments, each a site of its plumbing (`monoOriginB`): the big frames' loop (`W
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (cellJ fsN)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Digest (ListFns listFnsAll)
 
 @[expose] public section
@@ -54,32 +53,24 @@ noncomputable def monoMlArgs : List V :=
   [.n (valf% «child_claim_list_mono» "last"), .n (valf% «child_claim_list_mono» "region"),
     .n (valf% «child_claim_list_mono» "base"), .n (valf% «child_claim_list_mono» "limit_g")]
 
-/-- A call site of `W.mono`'s callees: the frame loops and the last claims at their arguments, each
-a site of its plumbing. -/
-noncomputable def monoSiteB (W : ListFns) (o : ℕ) (f : FnId) (args rets : List V) : Bool :=
+/-- A call site of `W.mono`'s callees: the frame loops and the last claims at their arguments. -/
+noncomputable def monoSiteB (W : ListFns) (f : FnId) (args _rets : List V) : Bool :=
   (f != W.monoLoop0 ||
-    (args == [.n (valf% «child_claim_list_mono» "s4#2"), .n (valf% «child_claim_list_mono» "bigs"),
-      .n (valf% «child_claim_list_mono» "chain"), .n (valf% «child_claim_list_mono» "base")] &&
-          siteB o args rets)) &&
+    args == [.n (valf% «child_claim_list_mono» "s4#2"), .n (valf% «child_claim_list_mono» "bigs"),
+      .n (valf% «child_claim_list_mono» "chain"), .n (valf% «child_claim_list_mono» "base")]) &&
   (f != W.monoLoop1 ||
-    (args ==
-        [.n (valf% «child_claim_list_mono» "s6#2"), .n (valf% «child_claim_list_mono» "groups"),
-      .n (valf% «child_claim_list_mono» "mid"), .n (valf% «child_claim_list_mono» "base")] && siteB
-          o args rets)) &&
-  (!W.monoLast.contains f || (args == monoMlArgs && siteB o args rets))
+    args == [.n (valf% «child_claim_list_mono» "s6#2"), .n (valf% «child_claim_list_mono» "groups"),
+      .n (valf% «child_claim_list_mono» "mid"), .n (valf% «child_claim_list_mono» "base")]) &&
+  (!W.monoLast.contains f || args == monoMlArgs)
 
-/-- **`W.mono`'s check**: its cells `2`, `3`, `5` and its call sites. -/
+/-- **`W.mono`'s check**: no loop, its parameters, its call sites. -/
 noncomputable def monoOriginB (W : ListFns) : Bool :=
-  let o := W.mono
-  (coreOf o).id == W.mono && !(coreOf o).loop &&
-  decide ((coreOf o).params = [.n (valf% «child_claim_list_mono» "entries_ptr"),
+  !(coreOf W.mono).loop &&
+  decide ((coreOf W.mono).params = [.n (valf% «child_claim_list_mono» "entries_ptr"),
     .n (valf% «child_claim_list_mono» "region"), .n (valf% «child_claim_list_mono» "base"),
     .n (valf% «child_claim_list_mono» "limit_g"), .n (valf% «child_claim_list_mono» "bigs"),
     .n (valf% «child_claim_list_mono» "groups"), .n (valf% «child_claim_list_mono» "rest")]) &&
-  cellJ o (.n (valf% «child_claim_list_mono» "entries_ptr")) == 2 &&
-  cellJ o (.n (valf% «child_claim_list_mono» "region")) == 3 &&
-  cellJ o (.n (valf% «child_claim_list_mono» "limit_g")) == 5 && Nat.blt 5 (fsN o) &&
-  sitesB (monoSiteB W o) (coreOf o).body
+  sitesB (monoSiteB W) (coreOf W.mono).body
 
 /-- A frame loop's check: no call of itself before its tail. -/
 noncomputable def monoLoopB (f : FnId) : Bool :=

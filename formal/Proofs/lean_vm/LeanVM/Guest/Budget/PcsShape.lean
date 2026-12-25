@@ -40,7 +40,7 @@ order, `claimSizes w` those of the claims `w`. A node's `heap` is the words of i
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 open LeanVM.Guest.Count LeanVM.Guest.B1.Pcs LeanPcs
 
 @[expose] public section

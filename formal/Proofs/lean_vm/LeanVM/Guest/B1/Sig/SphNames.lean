@@ -23,6 +23,8 @@ A run of cells `buf[k]` is the name `buf k`; a value is the two cells of its slo
 
 namespace LeanVM.Guest.B1.Sig
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- The names of `verify_lean_sphincs(signer, tabs)`. -/

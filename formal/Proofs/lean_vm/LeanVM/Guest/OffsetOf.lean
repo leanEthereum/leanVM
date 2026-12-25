@@ -61,7 +61,7 @@ operands' and limbs' terms. -/
 def toOffset (e : Expr) : Except String Expr := do
   let e := e.consumeMData
   let isa := `LeanVM.Semantics.LeanIsaInstruction
-  let off (c : Name) (xs : Array Expr) := mkAppN (mkConst (`LeanVM.Guest.OffsetInstruction ++ c)) xs
+  let off (c : Name) (xs : Array Expr) := mkAppN (mkConst (`LeanVM.Core.OffsetInstruction ++ c)) xs
   let .const n _ := e.getAppFn | throw s!"not an instruction of the guest's code: {e}"
   if n == isa ++ `xor || n == isa ++ `mulNative || n == isa ++ `jump then
     let c := if n == isa ++ `xor then `xor else if n == isa ++ `mulNative then `mul else `jump
@@ -90,7 +90,7 @@ partial def unlet (e : Expr) : Expr := match e.consumeMData with
 
 /-- The offset form of a block: a list literal of instruction terms. -/
 def blockOf (e : Expr) : Except String Expr := do
-  let ty := mkConst `LeanVM.Guest.OffsetInstruction
+  let ty := mkConst `LeanVM.Core.OffsetInstruction
   let mut xs := #[]
   let mut e := unlet e
   while e.isAppOfArity ``List.cons 3 do
@@ -104,7 +104,7 @@ def blockOf (e : Expr) : Except String Expr := do
 syntax (name := offsetBlocks) "offset_blocks " ident+ : command
 
 @[command_elab offsetBlocks] def elabOffsetBlocks : CommandElab := fun stx => do
-  let ty := mkApp (mkConst ``List [0]) (mkConst `LeanVM.Guest.OffsetInstruction)
+  let ty := mkApp (mkConst ``List [0]) (mkConst `LeanVM.Core.OffsetInstruction)
   for b in stx[1].getArgs do
     let src := `LeanVM.Guest.Data ++ b.getId
     let some (.defnInfo d) := (← getEnv).find? src

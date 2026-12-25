@@ -13,10 +13,10 @@ public import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.B1.KeccakGkr.WinTab
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Vc
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.Exact.Ok
 import LeanVM.Guest.LitRef
@@ -25,7 +25,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # The claim's byte functions, placed
 
-`pcs_lane`, `pcs_reverse` and `pcs_element` (`guests/lean_ethereum.py`) hint a word's bytes in the
+`pcs_lane`, `pcs_reverse` and `pcs_element` (`LeanVM/Guest/Program/`) hint a word's bytes in the
 exponent (`hint_windows_exponent`), range check each below `256` and read its word in the window
 table. Their bodies are atoms and a `ret`. Each is complete placed within its frame, on a memory
 defined below `2^16` that holds the exponent table, by a tree that pops nothing and is exact at
@@ -43,7 +43,7 @@ its loads' pointers as parameters (`Obs.lean`): the hinted cells are `g^b` for t
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.Budget
 open LeanVM.Protocol.Verifier (gen kToNat)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

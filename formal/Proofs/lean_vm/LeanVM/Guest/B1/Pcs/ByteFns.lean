@@ -9,19 +9,19 @@ module
 public import LeanVM.Guest.B1.Pcs.ByteNat
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.CoreFind
+public import LeanVM.Core.Find
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Vc
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # `pcs_lane`, `pcs_reverse`, `pcs_element`
 
-Each (`guests/lean_ethereum.py`) hints the eight bytes of a word of `K` in the exponent, range
+Each (`LeanVM/Guest/Program/`) hints the eight bytes of a word of `K` in the exponent, range
 checks each below `256`, reads its word in the window table, and asserts the hinted word equal to
 what the bytes rebuild. On a memory image and the window table, a hinted byte with its range check
 and its read is a number below `256` and its word (`byteWin_iff`, eight at a time `limbWin_iff`),
@@ -36,7 +36,7 @@ so each function's relation is its meaning, both ways:
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

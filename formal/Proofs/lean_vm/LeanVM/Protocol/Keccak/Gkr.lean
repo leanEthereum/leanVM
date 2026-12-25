@@ -7,7 +7,7 @@ import LeanVM.Protocol.Keccak.Words
 import LeanVM.ToMathlib.Finset
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # `verifyKeccak` as a specification
@@ -101,9 +101,6 @@ theorem firstClaim_drop {P : ℕ} {inst : List E} (hi : inst.length = P + 4) (se
   rw [firstClaim_point, List.drop_append_of_le_length (by simp [hi]), List.drop_drop,
     List.drop_eq_nil_of_le (by omega), List.nil_append]
 
-theorem getD_take_lt (l : List E) {k i : ℕ} (hi : i < k) : (l.take k).getD i 0 = l.getD i 0 := by
-  simp [List.getD_eq_getElem?_getD, hi]
-
 variable (h : ℕ)
 
 /-- The weighted sum of the states' bits under the bit weights `W`, at `inst` over the steps. -/
@@ -179,10 +176,10 @@ theorem claims_of_zeroOn (col : ℕ → K) (inst : List E) (output : List E × E
   refine ⟨?_, ?_⟩
   · have := hz 1 (by norm_num)
     rw [startDelta, ite_eq_right (by norm_num)] at this
-    exact Guest.Value.e_add_eq_zero_iff.1 this
+    exact Core.Value.e_add_eq_zero_iff.1 this
   · have := hz 0 (by norm_num)
     rw [startDelta, ite_eq_left rfl] at this
-    exact Guest.Value.e_add_eq_zero_iff.1 this
+    exact Core.Value.e_add_eq_zero_iff.1 this
 
 /-- **After `committed`**: a true share and a true first claim leave the mismatch table's
 extension zero at the segment challenge. -/
@@ -325,7 +322,6 @@ theorem col_split {h : ℕ} {a s : List E} (ha : a.length = h) (F : ℕ → E) :
   ring
 
 end
-
 
 /-!
 ## The opening

@@ -10,15 +10,15 @@ public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.PcsRecDefs
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
 public import LeanVM.Guest.B1.Pcs.QueriesT
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.Pcs.PathCommon
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `pcs_queries`: every query's fold
@@ -32,9 +32,9 @@ loop's return set at `xi = 1` (`oqTop 1`), the loop called since `n ≥ 1`. The 
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
-open LeanVM.Guest.B1.Pcs LeanVM.Guest.Value LeanVM.Guest.CoreMode.Own.opening_queries
+open LeanVM.Guest.B1.Pcs LeanVM.Core.Value LeanVM.Guest.CoreMode.Own.opening_queries
 open LeanVM.Protocol.Verifier (gen)
 
 public section

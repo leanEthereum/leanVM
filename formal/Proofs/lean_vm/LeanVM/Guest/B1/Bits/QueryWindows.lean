@@ -10,11 +10,11 @@ module
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.Data.ValNames.decode_query_windows__L
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.B1.Common.Atoms
-public import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Generator
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
@@ -32,7 +32,7 @@ import Mathlib.Tactic.Linarith
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -224,7 +224,7 @@ end
 end LeanVM.Guest.B1
 
 /-!
-# `decode_query_windows` (`guests/lean_ethereum.py`)
+# `decode_query_windows` (`LeanVM/Guest/Program/`)
 
 `decode_query_windows(word, queries, tabs, d, cd)` (template `qwBody d cd`) hints the squeezed
 word's bits in windows, each `g^n` range checked below `2^w` and read back through `tabs`, and
@@ -244,7 +244,7 @@ the positions and the rest windows (`tS`), so each digit is the word's (`tS_get`
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -626,9 +626,6 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
       refine ⟨hlo ▸ l, ?_⟩
       simp only [qwOpt]
       rw [e2, e1, e0, hlo, cbWord_eq', coordBasis_mul_eOfNat hb1 hm]
-
-theorem gw_eq {n : ℕ} (h : n < 2 ^ 64) : E.ofLimbs (gpowK n) 0 0 = gen ^ n := by
-  rw [gpowK_eq (by unfold u128Bound; omega), ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
 
 theorem qwPtr_sound {rd : Reader} {σ : Val} {j k n : ℕ} {run : List V} (hn : n ≤ run.length)
     (h : qwAH rd σ (qwPtr j k run).1) :

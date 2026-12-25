@@ -19,10 +19,10 @@ import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.CoreMode.Fam.FoldDefs
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_statement»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.TakeWhile
 
 /-!
@@ -57,14 +57,14 @@ the constants that are the arm's shape.
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_statement
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1 (flEvs atomsOf DispOk walk_flat)
 open LeanVM.Guest.B1.Digest (notDisp dispOk_of)
 open LeanVM.Guest.B1.Pcs (hashLast pcsTails pcsMaxClaims statementHalf statementWhole statementSel
   statementShape_ok snPre snSel snSelOk snSel_parts sn_body sn_arms word_gpowM)
 open LeanVM.Guest.EndExec (constIs constIs_sound)
 open LeanVM.Guest.CoreMode.Own.opening_queries (prefix_of_mem)
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

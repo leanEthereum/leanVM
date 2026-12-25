@@ -13,7 +13,7 @@ a leaf costs `0`, a constructor of `n` fields `Price.ctor n`, a field `Price.fie
 `Price.call n`, a closure applied `Price.apply n` and its captured values through `RunsApp`. Each
 follows from the core rules (`Ram/Rules/Core*.lean`).
 
-A rule that binds (`let`, a match, `if`) is stated over `RunsS` first (`letInS`, `caseListS`, …):
+A rule that binds (`let`, a match, `if`) is stated over `RunsS` first (`caseListS`, …):
 the dictionary threaded from the scrutinee into the branches, each ending with its own, as a
 function taking a dictionary compiles. Its form over `Runs` follows at every dictionary.
 -/
@@ -37,20 +37,6 @@ theorem rawVar {i : ℕ} {v : MachineValue} (h : env[i]? = some v) : Runs P env 
   Runs.var h
 
 theorem natLit (n : ℕ) : Runs P env (.literal (.nat n)) (encodeValue n) 0 := Runs.val _
-
-/-! ## `let` -/
-
-theorem letInS {d₀ d₁ d₂ : Dict} {t b : Term} {v : α} {f : α → β} {c : ℕ} {e : α → ℕ}
-    (h : RunsS P env d₀ t (encodeValue v) d₁ c)
-    (hb : ∀ x, x = v → RunsS P (encodeValue x :: env) d₁ b (encodeValue (f x)) d₂ (e x)) :
-    RunsS P env d₀ (.letIn t b) (encodeValue (f v)) d₂ (c + e v + Price.letIn) :=
-  RunsS.letIn h (hb v rfl)
-
-theorem letIn {t b : Term} {v : α} {f : α → β} {c : ℕ} {d : α → ℕ}
-    (h : Runs P env t (encodeValue v) c)
-    (hb : ∀ x, x = v → Runs P (encodeValue x :: env) b (encodeValue (f x)) (d x)) :
-    Runs P env (.letIn t b) (encodeValue (f v)) (c + d v + Price.letIn) :=
-  fun d₀ ↦ letInS (h d₀) fun x hx ↦ hb x hx d₀
 
 /-! ## Constructors and fields -/
 
@@ -272,11 +258,6 @@ theorem boolNot {t : Term} {a : Bool} {c : ℕ} (h : Runs P env t (encodeValue a
   · exact (Runs.case (k := 1) (fs := []) h rfl rfl (Runs.tag 0)).of_eq rfl
 
 /-! ## Calls and closures -/
-
-/-- A closure of function `j` with the values of `ts`. -/
-theorem closure {j : ℕ} {ts : List Term} {vs : List MachineValue} {c : ℕ}
-    (h : RunsList P env ts vs c) :
-    Runs P env (.closure j ts) (.closure j vs) (c + Price.closure ts.length) := Runs.closure h
 
 /-- A call of a function on the encodings of its arguments. -/
 theorem call {f : ℕ} {ts : List Term} {vs : List MachineValue} {w : MachineValue} {c e : ℕ}

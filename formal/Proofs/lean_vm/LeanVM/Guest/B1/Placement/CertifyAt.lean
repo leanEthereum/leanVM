@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Placement.CertifyAt
 
-  `certify_placement` is complete in the uniform placed form (`CompleteAtD`): its five buffers
-  at the bump allocator's positions, the offsets' returned.
+  `certify_placement` is complete in the uniform placed form: its five buffers at the bump
+  allocator's positions, the offsets' returned.
 -/
 
 module
@@ -15,7 +15,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.B1.Tables.FlatAt
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum
 
@@ -33,7 +33,7 @@ total and the offsets' pointer, and its returned layout is `cpOwn` there (`cpOut
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier hiding Layout gpow
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 

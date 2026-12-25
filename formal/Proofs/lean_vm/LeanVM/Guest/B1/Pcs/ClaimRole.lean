@@ -9,8 +9,8 @@ module
 public import LeanVM.Guest.B1.Pcs.ClaimWalk
 public import LeanVM.Guest.B1.Pcs.ClaimHashes
 public import LeanVM.Guest.B1.Pcs.Ood
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.Bits
 
 /-!
 # The claim `pcs_claim` reads
@@ -29,8 +29,8 @@ give the record and the out-of-domain point:
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes)
 open LeanPcs
 

@@ -1,6 +1,6 @@
 """`child_claim_list_any`'s rules: its contract and its loops', the helper of `child_claim_list_last`'s; the callees
-reading its entries table are linked to it (`anylink.py`, `Res.anyLinks`). The guest specializes it on an entry's cells:
-`child_claim_list_any__L{cells}`, each an origin of its own link, and so its contracts are a function of `cells`."""
+reading its entries table are linked to it (`anylink.py`). The guest specializes it on an entry's cells:
+`child_claim_list_any__L{cells}`, each an origin of its own links, and so its contracts are a function of `cells`."""
 
 from sigseed import cell, num, ex, run, sig
 from fnrules import guest_const, shapes
@@ -45,7 +45,7 @@ for _k, _cc in CELLS.items():
 
 # the callers the links start from, one an entry size (`anylink.py`)
 ANY_ORIGIN = set(CELLS)
-# its entries parameter and its bound parameter, `limit = w·g` (`Res.Link`'s `uE`, `uL`)
+# its entries parameter and its bound parameter, `limit = w·g`
 ANY_PARAMS = {k: ('entries_ptr', 'limit_g') for k in CELLS}
 
 
@@ -60,6 +60,4 @@ COUNT_OM = __import__('fnrules').rule('child_claim_list_digest').om('child_claim
 # it alone may change, by hand
 OWN = [
     'LeanVM/Guest/CoreMode/Fam/ResA.lean',
-    'LeanVM/Guest/CoreMode/Fam/LinkDefs.lean',
-    'LeanVM/Guest/EndExecCoreLink.lean',
 ]

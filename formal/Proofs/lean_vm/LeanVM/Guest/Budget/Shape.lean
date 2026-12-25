@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Budget.FlatShape
 public import LeanVM.Guest.Budget.Weighs
-public import LeanVM.Guest.Memory.StaticWords
+public import LeanVM.Core.Memory.StaticWords
 
 /-!
 # Counting a tree by its shape
@@ -43,7 +43,7 @@ The module is about any program and reads no data.
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

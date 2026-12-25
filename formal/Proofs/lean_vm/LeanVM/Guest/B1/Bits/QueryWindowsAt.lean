@@ -15,15 +15,15 @@ import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.Data.ValNames.decode_query_windows__L
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Spec.Verifier.Layout
-import LeanVM.Guest.Source
+public import LeanVM.Core.Memory.Atoms
 
 /-!
-# `decode_query_windows`, placed (`guests/lean_ethereum.py`)
+# `decode_query_windows`, placed (`LeanVM/Guest/Program/`)
 
 **The form**: at every frame pointer `fp`, for arguments whose loads lie in a region `R`
 (`QwRegs`: `queries` at the positions below `192 / d` and at their pointers from `qWins`, the
@@ -45,7 +45,7 @@ the memory, its windows the executor's of the word (`QwEnv.Ok`'s hint case).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier hiding Layout
 
@@ -87,11 +87,11 @@ def QwDecodeAtDE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (d cd
           (RegionL (qwRunL cert name fp d cd w)) fp (fs name) name [w, queries, tabs] [] []
 
 /-- **Every frame run's cells are consecutive**: value `k` of a `frameAddr` run of a function's
-body sits `k` cells past the run's first. The certificates' fact (`B2C.FnStatic.run`), as
-`Lift.RunsFit` is. -/
+body sits `k` cells past the run's first. A checked fact of the placed
+guest (`runsConsecW0`), as `Lift.RunsFit` is. -/
 def RunsConsec (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs,
-    Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
+    Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
     ∀ (k : ℕ) (hk : k < (r :: rs).length), cert f (r :: rs)[k] = cert f r + k
 
 /-! ## The walk -/
@@ -141,8 +141,8 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
   have hM : 192 / d * qwN d cd ≤ lit% qwCap := hs.2.2.1
   obtain ⟨rs0, hrs0, hlen0⟩ := qwRun0_cons hs
   have hrunA : Atom.frameAddr (.n (qwKp0 d cd)) (.n (valf% «decode_query_windows» "wins[0]") :: rs0) ∈
-      Lift.blockAtoms fn.body := by
-    rw [hbody, ← hrs0]; exact Lift.mem_blockAtoms (by rw [qwBody_eq]; exact List.mem_append_left _ (qwRun0_memPre d cd))
+      blockAtoms fn.body := by
+    rw [hbody, ← hrs0]; exact mem_blockAtoms (by rw [qwBody_eq]; exact List.mem_append_left _ (qwRun0_memPre d cd))
   have hc5 : cert name (.n (valf% «decode_query_windows» "wins[0]")) + lit% qwCap ≤ fs name := by
     have h := hfit name fn hfind _ _ _ hrunA
     rwa [hlen0] at h

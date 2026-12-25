@@ -23,7 +23,7 @@ import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqCallers
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
 open LeanVM.Guest.B1.Pcs
 open LeanVM.Protocol.Verifier (gen)

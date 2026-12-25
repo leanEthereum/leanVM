@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Guest.Memory
+public import LeanVM.Core.Memory
 import Common.FieldLaws
 
 /-!
@@ -30,7 +30,7 @@ completeness reads.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -62,12 +62,12 @@ def Covers {κ : ℕ} (L : MemoryImage κ) : Prop :=
 
 variable {P fs H C hdr T} {rd : Reader} {args rets : List E} {X : List Write}
 
-theorem Honest.consistentW (h : Honest P fs H C hdr T rd args rets) :
+theorem _root_.LeanVM.Core.Memory.Honest.consistentW (h : Honest P fs H C hdr T rd args rets) :
     Consistent (honestWrites P fs H C hdr T) :=
   h.consistent
 
 /-- **The honest memory covers itself.** -/
-theorem Honest.covers (h : Honest P fs H C hdr T rd args rets) : Covers P fs H C hdr T (honest P fs H C hdr T) :=
+theorem _root_.LeanVM.Core.Memory.Honest.covers (h : Honest P fs H C hdr T rd args rets) : Covers P fs H C hdr T (honest P fs H C hdr T) :=
   fun _ hq ha => image_read h.lt_64 h.consistent hq ha
 
 theorem HonestX.consistent (h : HonestX P fs H C hdr T rd args rets X) :
@@ -120,28 +120,10 @@ theorem Covers.valid (h : Honest P fs H C hdr T rd args rets) {κ : ℕ} {L : Me
     (hL : Covers P fs H C hdr T L) : T.Valid P L.read args rets :=
   h.valid.transfer T fun _ hq => hL.read_eqn h hq
 
-/-- **The public boundary of the extension**: `main`'s header in words `0`, `1`. -/
-theorem HonestX.publicBoundary {input : PublicInput} {prog : Semantics.LeanIsaProgram}
-    (h : HonestX P fs H C (input.word0, input.word1) T rd args rets X) :
-    HoldsPublicInput input
-      (⟨logMem (T.total fs), honestX P fs H C (input.word0, input.word1) T X, 0⟩ : Execution prog) := by
-  obtain ⟨I, hI, -, hfp, hh⟩ := root_inst (P := P) (fs := fs) (H := H)
-    (hdr := (input.word0, input.word1)) (T := T)
-  obtain ⟨h0, h1⟩ := h.covers.read_hdr h.toHonest hI
-  rw [hfp, hh, addressOfIndex, pow_zero, one_mul] at h0 h1
-  exact ⟨minLogMem_le_logMem _, h.logMem_le, h0, h1⟩
-
 /-! ## Writes read off a reader -/
 
 /-- The words of a reader at the addresses `A`. -/
 def readerWrites (rd : Reader) (A : List K) : List Write := A.map fun a => (a, (rd a).getD 0)
-
-theorem readerWrites_consistent (rd : Reader) (A : List K) : Consistent (readerWrites rd A) := by
-  intro a ha b hb hab
-  obtain ⟨c, -, rfl⟩ := List.mem_map.mp ha
-  obtain ⟨d, -, rfl⟩ := List.mem_map.mp hb
-  simp only at hab ⊢
-  rw [hab]
 
 end
 end LeanVM.Guest.Memory

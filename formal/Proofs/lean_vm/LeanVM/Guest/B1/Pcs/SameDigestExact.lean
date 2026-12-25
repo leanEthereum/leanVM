@@ -24,7 +24,7 @@ pops nothing.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
 
 @[expose] public section
 

@@ -18,7 +18,7 @@ import LeanVM.Guest.CoreMode.Fn.pcs_shape.StreamLk
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.EndExec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.EndExec
 
 public section
 

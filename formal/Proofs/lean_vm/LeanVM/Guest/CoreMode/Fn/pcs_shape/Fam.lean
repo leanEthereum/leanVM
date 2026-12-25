@@ -14,7 +14,7 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorData
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

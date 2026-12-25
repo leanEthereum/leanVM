@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Pcs.Frames
 public import LeanVM.Guest.B1.Pcs.ShakeFrame
 public import LeanVM.Guest.Pcs.ShakeChain
 public import LeanVM.Guest.Value.KeccakChain
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -36,9 +36,9 @@ the node's digest in its first three cells (`digestOdd`), every cell's top limb 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Core.Value.Keccak
 open LeanPcs
 
 /-! ## The padding's cells -/

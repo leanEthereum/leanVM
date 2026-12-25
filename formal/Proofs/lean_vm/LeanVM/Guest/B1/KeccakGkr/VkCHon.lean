@@ -28,7 +28,7 @@ it; the layers (`vi_layers`); and `verifyKeccak` (`vi_vk`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Tables
 
@@ -45,9 +45,6 @@ theorem runsTo_toT {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E
   obtain ⟨s'', hr, hT⟩ := runT_of_runId p ⟨s, none, xs, [], []⟩ _ ⟨rfl, rfl, rfl⟩ a _ he
   rw [hc'.2.2] at hr hT
   exact ⟨s'', ⟨hT.1.symm.trans hc'.1, hT.2.1.symm.trans hc'.2.1⟩, hr⟩
-
-theorem vi_ret {α : Type} {a b : α} {st st' : TSt}
-    (h : runT (VerifierProgram.ret a) st = some (b, st')) : b = a ∧ st' = st := Tables.runT_pure_some h
 
 theorem vi_sampleE' {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)}
     {st' : TSt} {x : E} (h : runT VerifierProgram.sampleChallenge ⟨s, none, zs, os, R⟩ = some (x, st')) :
@@ -335,7 +332,7 @@ the layers' words `Ts`, the opening's rounds, the slices). From them:
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Tables
 
@@ -444,7 +441,7 @@ starts where it ends (`layer_succ`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

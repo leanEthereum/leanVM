@@ -30,7 +30,7 @@ leaf's index. Its heap signature states them as pointer runs.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1 (qWins)
 open LeanVM.Protocol.Verifier (gen)
 

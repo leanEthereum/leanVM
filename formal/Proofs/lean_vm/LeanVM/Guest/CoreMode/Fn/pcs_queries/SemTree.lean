@@ -11,9 +11,9 @@ public import LeanVM.Guest.CoreMode.Fam.PcsRecDefs
 public import LeanVM.Guest.B1.Pcs.Tree
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
-import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Memory.Straight
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.Bits
 
 /-!
 # `pcs_tree`, a caller of `pcs_queries`
@@ -28,7 +28,7 @@ windows asks those cells (`pqSem w`), and the one entered is at the selector's i
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.CoreMode.Own.opening_queries
 open LeanVM.Protocol.Verifier (gen)

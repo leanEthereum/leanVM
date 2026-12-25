@@ -27,7 +27,7 @@ mirror reads (`fn/pcs_shape.py`'s `cur_fam`).
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

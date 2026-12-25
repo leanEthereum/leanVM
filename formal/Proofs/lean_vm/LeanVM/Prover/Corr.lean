@@ -92,12 +92,6 @@ theorem bind {R : α → β → Prop} {S : γ → δ → Prop} {f : α → Scrip
   | .query _, .ret _, h | .query _, .send _ _, h | .query _, .sample _, h
   | .query _, .grind _, h | .query _, .commit _ _, h => h.elim
 
-/-- `bind` in `do` notation. -/
-theorem bind' {R : α → β → Prop} {S : γ → δ → Prop} {f : α → Script γ} {g : β → Script δ}
-    {H₁ : Script α} {H₂ : Script β} (h : Corr R H₁ H₂)
-    (hk : ∀ a b, R a b → Corr S (f a) (g b)) : Corr S (H₁ >>= f) (H₂ >>= g) :=
-  bind hk H₁ H₂ h
-
 /-- The same moves, then a script related to the second's continuation. -/
 theorem bind_same {S : γ → δ → Prop} {f : α → Script γ} {g : α → Script δ} (H : Script α)
     (hk : ∀ a, Corr S (f a) (g a)) : Corr S (H.bind f) (H.bind g) :=
@@ -106,10 +100,6 @@ theorem bind_same {S : γ → δ → Prop} {f : α → Script γ} {g : α → Sc
 /-- Two results related. -/
 theorem ret_ret {R : α → β → Prop} {a : α} {b : β} (h : R a b) :
     Corr R (Script.ret a) (Script.ret b) := h
-
-/-- Equal sends. -/
-theorem sendList (xs : List E) : Corr (fun _ _ ↦ True) (Script.sendList xs) (Script.sendList xs) :=
-  mono (fun _ _ _ ↦ trivial) _ _ (refl _)
 
 end Corr
 

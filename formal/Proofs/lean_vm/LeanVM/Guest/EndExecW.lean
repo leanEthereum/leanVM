@@ -1,24 +1,21 @@
 /-
   LeanVM.Guest.EndExecW
 
-  Facts carried down the honest tree at listed parameters (`Res.carried`): the heap witness
-  pointers no spine pins, powers below `maxCells` (`WitPtrRes`).
+  Facts carried down the honest tree at listed parameters (`Res.carried`): values in `K`, and the
+  exponent tables' base; the heap witness pointers no spine pins, in `K`.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecYPtr
+public import LeanVM.Guest.CoreMode.Fam.RefAll
+public import LeanVM.Guest.CoreMode.Fam.CarryDefs
+public import LeanVM.Guest.CoreMode.Fam.ResT
 import LeanVM.Guest.CoreMode.Gen.CarryOk
 import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreMode.Fam.CarryDefs
-import LeanVM.Guest.CoreMode.Fam.ResT
-import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.Bridge.Pair
-import LeanVM.Guest.B2C.CellsHold
-import LeanVM.Guest.Memory.GuestFresh
+public import LeanVM.Guest.ExpTables
 import LeanVM.Guest.Memory.Scope
-import Clean.Circuit.Explicit
+import LeanVM.Guest.Bridge.Pair
 
 /-!
 # Facts carried at listed parameters
@@ -35,26 +32,25 @@ frame address holding on the reference), or a product of such; the tables' base 
 caller's carried values or the return of a call of `exponent_tables` on the path
 (`exponent_tables_holds`). `main` is listed nowhere.
 
-`witPtrRes_guest : WitPtrRes`: a heap witness pointer its spine does not pin is a carried heap pointer,
-or in `K` by the carried values (`carryG`) with its hint writing the memory from offset `0`; either way
-a power below `maxCells`.
+`witPtr_unpinned`: a heap witness pointer its spine does not pin is in `K` by the carried values
+(`carryG`), and a hint on the path, this one or one of its context, writes through it from offset `0`.
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Res (Kd carried cvars pinK kOf scanCall pin siteC witAtomC carryG carry_all)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
 /-- A carried fact of a value, on the reference memory. -/
-def KH (r : Ref) : Kd → E → Prop
+def KH (r : PRef) : Kd → E → Prop
   | .inK, x => IsInK x
   | .tab, x => B1.ExpTables r.img.read x ∧ B1.ExpWinTab r.img.read x ∧ B1.ExpSplitTab r.img.read x
 
 /-- **The carried facts at an instance.** -/
-def CarryQ (r : Ref) (J : Inst) : Prop :=
+def CarryQ (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn → ∀ c ∈ carried,
     c.1 = f → ∀ v, fn.params[c.2.1]? = some v → KH r c.2.2 (σ v)
 
@@ -130,24 +126,15 @@ theorem cvars_mem {fn : Fn} {kd : Kd} {u : V} (h : u ∈ cvars fn kd) :
 
 section
 
-variable {r : Ref}
-
-theorem inst_valid' (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
-    ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
-  obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hv := Covers.valid hH.toHonest hXh.covers
-  rcases insts_good r.T _ r.hdr hv I hI with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
-  · rw [ht] at hval; exact ⟨args, rets, hval⟩
-  · rw [ht] at hph; cases hph
+variable {r : PRef}
 
 /-- A loop helper's counter at an honest instance is a power of `g`. -/
-theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hn : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hl : fn.loop = true) :
     ∃ p0 prest e', fn.params = p0 :: prest ∧ σ p0 = ofK (addressOfIndex e') := by
-  obtain ⟨rd, hH, -⟩ := hr.honest
-  have hroot : Res.CtrOk coreProgram B2C.fs (r.T.total B2C.fs + 1) r.T := by
+  obtain ⟨rd, hH⟩ := hr.honest
+  have hroot : Res.CtrOk coreProgram r.fs (r.T.total r.fs + 1) r.T := by
     intro f' σ' _ _ fn' hT' hg hl'
     have := (progOk_guest.loop f' fn' hg hl').1
     have hn' := hr.name
@@ -155,13 +142,13 @@ theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
     simp only [Tree.name] at hn'
     subst hn'
     exact absurd this (by decide)
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs := hr.fs_pos
   obtain ⟨p0, prest, e1, hps, hσ0, -⟩ := Res.insts_ctr hfs progOk_guest r.T _ r.hdr hH.valid le_rfl hroot I hI
     f σ bufs kids fn hn hf hl
   exact ⟨p0, prest, e1, hps, hσ0⟩
 
 /-- **An atom on an honest instance's path pins in `K`.** -/
-theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids)
     {es : List Ev} (hev : I.t.events coreProgram = es) (hh : ∀ e ∈ es, e.Holds r.img.read σ)
     {a : Atom} (ha : Ev.atom a ∈ es) {v : V} (hp : pinK v a = true) : IsInK (σ v) := by
@@ -170,11 +157,9 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
   | hint h =>
     have hal : Bridge.allocOf (.hint h) = some v := by
       cases h <;> simp_all [pinK, Bridge.allocOf]
-    obtain ⟨t, ν, hv, -, hpl, -, -, -, hTt⟩ := hr.tree
-    have hTp : r.T.Placed coreProgram B2C.fs B2C.cert (0, r.T.block B2C.fs coreProgram.loop) := by
-      rw [hTt, block_retemp]
-      exact placed_retemp coreProgram_fresh t _ hv hpl
-    have hI' : I ∈ r.T.insts B2C.fs coreProgram.loop B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr := hI
+    obtain ⟨rd, hH⟩ := hr.honest
+    have hTp : r.T.Placed coreProgram r.fs r.cert (0, r.T.block r.fs coreProgram.loop) := hH.placed
+    have hI' : I ∈ r.T.insts r.fs coreProgram.loop r.H (0, r.T.block r.fs coreProgram.loop) r.hdr := hI
     have h1 := (Inst.nodeAt (insts_placedAt r.T _ r.hdr hTp I hI') (insts_placed r.T _ r.hdr (by omega) I hI') hIt).1
     have h2 : σ v ∈ (allocDsts (I.t.events coreProgram)).map σ :=
       List.mem_map.mpr ⟨v, by rw [hev]; exact Bridge.allocDsts_of_mem ha hal, rfl⟩
@@ -202,7 +187,7 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
   | _ => simp [pinK] at hp
 
 /-- **A pinned value holds its fact** at an honest instance with its carried facts. -/
-theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     (hh : ∀ e ∈ es, e.Holds r.img.read σ) (hQ : CarryQ r I) {kd : Kd} {a : V} (hp : pin fn kd a = true) :
@@ -243,7 +228,7 @@ theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C
 
 /-- **The carried facts pass down a call.** -/
 theorem carryQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CarryQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (CarryQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt fn hfn cc hcc hcf v hv
   have hct : c.taken = true := by
@@ -272,7 +257,7 @@ theorem carryQ_step (hr : r.Ok) :
   exact pin_sound hr hI hIt hfI hw hh hQI hs'
 
 /-- **The carried facts at every honest instance.** -/
-theorem carryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CarryQ r J := by
+theorem carryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, CarryQ r J := by
   refine insts_all hr (carryQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt fn _ c hc hcf
   have hn := hm _ _ _ _ hJt
@@ -284,16 +269,19 @@ end
 
 /-! ## The heap witness pointers -/
 
-/-- **The heap witness pointers the spine does not pin** are powers below `maxCells`. -/
-theorem witPtrRes_guest : WitPtrRes := by
-  intro r hr I hI f σ bufs kids hIt fn hfn S p off len hatom hpk
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+/-- **A heap witness pointer its spine does not pin** is in `K` by the carried values (`Res.witAtomC`), and a
+hint on the path, this one or one of its context, writes through it from offset `0`, at an honest instance. -/
+theorem witPtr_unpinned {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
+    (hfn : coreProgram.find? f = some fn) {S} {p : V} {off len : ℕ}
+    (hatom : Ev.atom (.hint (.witness S (.heap p off len))) ∈ I.t.events coreProgram)
+    (hpk : Bridge.ptrOk (Bridge.spine fn.body) (Bridge.armSpines fn.body) p = false) :
+    IsInK (σ p) ∧ ∃ S' len', Ev.atom (.hint (.witness S' (.heap p 0 (len' + 1)))) ∈ I.t.events coreProgram := by
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  have hv' := hv
-  obtain ⟨fn', hf', -, es, vs, hw, -, hh, -⟩ := hv'
+  obtain ⟨fn', hf', -, es, vs, hw, -, hh, -⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
   have hev : I.t.events coreProgram = es := by rw [hIt]; exact events_node hfn hw
-  rw [hev] at hatom
+  rw [hev] at hatom ⊢
   have hG := carry_all fn (List.mem_of_find?_eq_some hfn)
   simp only [carryG, Bool.and_eq_true] at hG
   obtain ⟨ctx, s, hs, hem, hctx⟩ := allB_body hG.2 hw _ hatom
@@ -307,27 +295,11 @@ theorem witPtrRes_guest : WitPtrRes := by
   simp only [witAtomC, hpk, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     Nat.blt_eq, List.any_eq_true] at hs'
   obtain ⟨⟨hk, hlen⟩, hoff⟩ := hs'
-  -- in `K`, by the carried values
-  have hK : IsInK (σ p) := by
-    have := pin_sound hr hI hIt hfn hw hh (carryQ_all hr I hI) (kd := .inK) (a := p) hk
-    exact this
-  -- a hint writing through `p` from offset `0` on the path: this one, or one of its context
-  obtain ⟨S', len', hat0⟩ : ∃ S' len', Ev.atom (.hint (.witness S' (.heap p 0 (len' + 1)))) ∈ es := by
-    rcases hoff with rfl | ⟨e, he, h0⟩
-    · exact ⟨S, len - 1, by rw [show len - 1 + 1 = len by omega]; exact hatom⟩
-    · obtain ⟨S', l, rfl⟩ := Res.hint0_spec h0
-      exact ⟨S', l, hctx _ he⟩
-  -- a word of the memory, by that hint's first
-  have hA' : (σ p).limb 0 * addressOfIndex (0 + 0) ∈ hintWords coreProgram B2C.fs B2C.H r.hdr r.T := by
-    refine List.mem_flatMap.mpr ⟨I, hI, ?_⟩
-    simp only [Inst.hintAddrs, hIt]
-    refine List.mem_flatMap.mpr ⟨.atom (.hint (.witness S' (.heap p 0 (len' + 1)))), by rw [← hIt, hev]; exact hat0, ?_⟩
-    simp only [Ev.hintAddrs]
-    exact List.mem_map.mpr ⟨0, List.mem_range.mpr (Nat.succ_pos _), rfl⟩
-  obtain ⟨w, -, hrd⟩ := hr.hintWords _ hA'
-  rw [show addressOfIndex (0 + 0) = 1 by simp [addressOfIndex], mul_one] at hrd
-  obtain ⟨b, hb, he⟩ := read_pow hrd hκ
-  exact ⟨b, hb, by rw [Core.eq_ofK_limb hK, he]⟩
+  refine ⟨pin_sound hr hI hIt hfn hw hh (carryQ_all hr I hI) (kd := .inK) (a := p) hk, ?_⟩
+  rcases hoff with rfl | ⟨e, he, h0⟩
+  · exact ⟨S, len - 1, by rw [show len - 1 + 1 = len by omega]; exact hatom⟩
+  · obtain ⟨S', l, rfl⟩ := Res.hint0_spec h0
+    exact ⟨S', l, hctx _ he⟩
 
 end
 

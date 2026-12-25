@@ -16,13 +16,13 @@ import LeanVM.Guest.B1.Main.DigestCells
 public import LeanVM.Guest.B1.Main.RawAt
 public import LeanVM.Guest.B1.Main.RawAtSP
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.LoopPre
+public import LeanVM.Core.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.B1.Main.MainAt
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.Size
 import LeanVM.Guest.B1.Main.KidCoverAt
 import LeanVM.Guest.B1.Main.Basic
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.Batch.Node
 import LeanVM.Guest.B1.Da.Witness
 
@@ -40,12 +40,12 @@ a call site charges it once, `iterK fs SK g` words per iteration and `fs g` for 
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Da (relAtIn_atoms RunIn SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns DisjL Within disj_append within_append LowDef
-  completeAt_of_rel_pureD completeAt_of_rel_pureBat completeAtDTB_of_relIn)
+open LeanVM.Guest.B1 (CompleteAtDTB Returns DisjL Within disj_append within_append LowDef
+  completeAt_of_rel_pureBat completeAtDTB_of_relIn)
 
 @[expose] public section
 
@@ -78,13 +78,13 @@ bounds (`SB`, `SK`, the loops' counts); `mainGoalL1B` … `mainGoalStB` prove th
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Value.Keccak LeanVM.Guest.Value.Keccak
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.Hints (cellsOfBytes cellOfBytes)
 open LeanVM.Guest.Coverage (coveragePlan)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns bufL completeAt_of_rel_pureBat)
+open LeanVM.Guest.B1 (CompleteAtDTB Returns bufL completeAt_of_rel_pureBat)
 open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 
 @[expose] public section
@@ -227,10 +227,9 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB Returns
-  kidsBoundL)
+open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtDTB KidsDTB Returns kidsBoundL)
 
 @[expose] public section
 

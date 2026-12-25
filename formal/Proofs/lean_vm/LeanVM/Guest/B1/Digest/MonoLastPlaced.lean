@@ -18,7 +18,7 @@ public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
 import LeanVM.Guest.B1.Digest.CompleteSmall
 import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -33,8 +33,8 @@ gap hints' owners) is complete, placed, within its frame, by a tree popping `gap
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

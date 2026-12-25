@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Count.VsOsLq
 
-  `level_queries`' words within `wSBos` at the deployed frame sizes (`B1.OsLqBounds B2C.fs wSBos`),
+  `level_queries`' words within `wSBos` at the deployed frame sizes (`B1.OsLqBounds Deployed.fs wSBos`),
   by the kernel through the lookups by index.
 -/
 
@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Place.LqWords
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Whir
+open LeanVM.Core LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
@@ -23,7 +23,7 @@ theorem lqBounds_ok : (lqTable.all fun e ↦ Nat.ble
   decide +kernel
 
 /-- **`level_queries`' words within `wSBos`**, at any count of zero lanes. -/
-theorem osLqBounds : B1.OsLqBounds B2C.fs wSBos := fun e he ↦ by
+theorem osLqBounds : B1.OsLqBounds Deployed.fs wSBos := fun e he ↦ by
   have h := List.all_eq_true.mp lqBounds_ok e he
   rw [fsFast_eq] at h
   exact Nat.le_of_ble_eq_true h

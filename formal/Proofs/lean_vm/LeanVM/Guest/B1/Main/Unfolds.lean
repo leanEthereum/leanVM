@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.B1.Main.LoopsShared
 public import LeanVM.Guest.B1.Digest.Steps
 import LeanVM.Guest.B1.Digest.Loops
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # Loops under a call relation that unfolds
@@ -23,7 +23,7 @@ body at a frame map's valuation (`UnfoldsV`).
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
 

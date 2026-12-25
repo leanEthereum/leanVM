@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Common.Atoms
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.Tables.Perms
@@ -29,7 +29,7 @@ import LeanVM.Guest.B1.Tables.Perms
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -47,10 +47,6 @@ theorem rateCell_fst (ps : List (E × ℕ)) (k : ℕ) (hk : k < ps.length) :
 theorem rateCell_snd (ps : List (E × ℕ)) (k : ℕ) (hk : k < ps.length) :
     Keccak.rateCell ps (2 * k + 1) = (Keccak.scalarCells ps[k].1 ps[k].2).2 :=
   congrArg Prod.snd (Keccak.rateCell_scalar ps k hk)
-
-theorem rateOf_nil : rateOf [] = [0, 0, 0, 0, 0, 0, 0, 0] := by
-  simp only [rateOf, range8, List.map_cons, List.map_nil,
-    Keccak.rateCell_past [] (Nat.zero_le _)]
 
 theorem rateOf_two (a b : E × ℕ) :
     rateOf [a, b] = [(Keccak.scalarCells a.1 a.2).1, (Keccak.scalarCells a.1 a.2).2,
@@ -87,29 +83,6 @@ theorem rateOf_three (a b c : E × ℕ) :
     rateCell_snd [a, b, c] 2 (by simp)
   have h6 : Keccak.rateCell [a, b, c] 6 = 0 := Keccak.rateCell_past [a, b, c] (by simp)
   have h7 : Keccak.rateCell [a, b, c] 7 = 0 := Keccak.rateCell_past [a, b, c] (by simp)
-  simp only [rateOf, range8, List.map_cons, List.map_nil, h0, h1, h2, h3, h4, h5, h6, h7]
-
-theorem rateOf_four (a b c d : E × ℕ) :
-    rateOf [a, b, c, d] = [(Keccak.scalarCells a.1 a.2).1, (Keccak.scalarCells a.1 a.2).2,
-      (Keccak.scalarCells b.1 b.2).1, (Keccak.scalarCells b.1 b.2).2,
-      (Keccak.scalarCells c.1 c.2).1, (Keccak.scalarCells c.1 c.2).2,
-      (Keccak.scalarCells d.1 d.2).1, (Keccak.scalarCells d.1 d.2).2] := by
-  have h0 : Keccak.rateCell [a, b, c, d] 0 = (Keccak.scalarCells a.1 a.2).1 :=
-    rateCell_fst [a, b, c, d] 0 (by simp)
-  have h1 : Keccak.rateCell [a, b, c, d] 1 = (Keccak.scalarCells a.1 a.2).2 :=
-    rateCell_snd [a, b, c, d] 0 (by simp)
-  have h2 : Keccak.rateCell [a, b, c, d] 2 = (Keccak.scalarCells b.1 b.2).1 :=
-    rateCell_fst [a, b, c, d] 1 (by simp)
-  have h3 : Keccak.rateCell [a, b, c, d] 3 = (Keccak.scalarCells b.1 b.2).2 :=
-    rateCell_snd [a, b, c, d] 1 (by simp)
-  have h4 : Keccak.rateCell [a, b, c, d] 4 = (Keccak.scalarCells c.1 c.2).1 :=
-    rateCell_fst [a, b, c, d] 2 (by simp)
-  have h5 : Keccak.rateCell [a, b, c, d] 5 = (Keccak.scalarCells c.1 c.2).2 :=
-    rateCell_snd [a, b, c, d] 2 (by simp)
-  have h6 : Keccak.rateCell [a, b, c, d] 6 = (Keccak.scalarCells d.1 d.2).1 :=
-    rateCell_fst [a, b, c, d] 3 (by simp)
-  have h7 : Keccak.rateCell [a, b, c, d] 7 = (Keccak.scalarCells d.1 d.2).2 :=
-    rateCell_snd [a, b, c, d] 3 (by simp)
   simp only [rateOf, range8, List.map_cons, List.map_nil, h0, h1, h2, h3, h4, h5, h6, h7]
 
 /-! ## Records and runs -/

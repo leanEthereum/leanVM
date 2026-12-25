@@ -17,9 +17,9 @@ import LeanVM.Guest.B1.Terminal.EqMath
 import LeanVM.Guest.B1.Tables.Perms
 import LeanVM.Guest.B1.VerifySub.Front
 import LeanVM.Guest.B1.KeccakGkr.Lib
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_open»
 import Mathlib.Tactic.Ring
@@ -45,8 +45,8 @@ that unfolds at a frame map, the whole opening runs (`OpenRun`):
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Guest.B1.Whir (FnIs osParams)
 open LeanPcs

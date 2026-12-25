@@ -16,8 +16,8 @@ import LeanVM.Guest.B1.Pcs.PathWitness
 import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.LoopFrames
 import LeanVM.Guest.B1.Opening.WalkTie
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_queries__L
 import LeanVM.Guest.Data.ValNames.pcs_queries__L_loop0
@@ -53,7 +53,7 @@ leaves' (`leafSound`).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.Fast (logGT)
 open LeanPcs

@@ -10,12 +10,12 @@ public import LeanVM.Guest.B1.VerifySub.RhoLoop
 public import LeanVM.Guest.Budget.Bounded
 import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Memory.Straight
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Memory.SizeTotal
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Vc
+import LeanVM.Core.Memory.Straight
+public import LeanVM.Core.Memory.LoopPre
+public import LeanVM.Core.Memory.SizeTotal
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.Tower
 
 /-!
 # `rho[x] = chi[x]`, complete
@@ -27,8 +27,8 @@ every coordinate `i ∈ [j, n)` of `rho` is that of `chi`. `rho_completeAt`: on 
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol.Verifier LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Protocol.Verifier LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL)
 
 @[expose] public section

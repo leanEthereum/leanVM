@@ -16,11 +16,11 @@ public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.WalkTie
-import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Memory.Straight
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # `pcs_queries`, conversely
@@ -45,8 +45,8 @@ load, and **`pqMainT_holds`** its body there, for any call relation holding the 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

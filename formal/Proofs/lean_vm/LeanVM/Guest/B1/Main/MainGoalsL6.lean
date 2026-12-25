@@ -12,12 +12,12 @@ public import LeanVM.Guest.B1.Main.Loop5
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop7
 import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Main.KidsT
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Budget.BoundedR
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Digest.LoopComplete
 import LeanVM.Guest.B1.Main.RawAt
@@ -37,7 +37,7 @@ import Mathlib.Tactic.Ring
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest (GuestLimits)

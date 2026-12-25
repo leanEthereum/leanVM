@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.pcs_queries__L_loop0
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 open LeanVM.Guest.B1.Pcs
 
 @[expose] public section

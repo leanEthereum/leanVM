@@ -24,9 +24,8 @@ site as the cells and runs at the slots' words.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
-open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
+open LeanVM.Guest.Exec (PowTree natSeq natSeq_eq)
 
 @[expose] public section
 
@@ -379,8 +378,8 @@ theorem runRun_ok {F : List (CCell × CCell)} (hF : FOk w F) {E : List (CCell ×
   have hi : ∃ rh, rep (R.hi.valW w) = some rh ∧ qh ≤ rh := by
     unfold hiOk at hhi
     simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hhi
-    rcases hhi with (((((h | h) | ⟨h0, h⟩) | ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩) | ⟨⟨h1, h2⟩, h3⟩) | h)
-    · exact ⟨qh, by rw [← eqV_ok hE h]; exact hqh, le_rfl⟩
+    rcases hhi with ((((((h | h) | ⟨h0, h⟩) | ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩) | ⟨⟨h1, h2⟩, h3⟩) | h) | h)
+    · exact ⟨qh, by rw [← CCell.beq_eq h]; exact hqh, le_rfl⟩
     · obtain ⟨ya, yb, ha, hb', hab⟩ := hasF_ok hF h
       rw [hqh, Option.some.injEq] at ha
       exact ⟨yb, hb', by omega⟩
@@ -398,6 +397,7 @@ theorem runRun_ok {F : List (CCell × CCell)} (hF : FOk w F) {E : List (CCell ×
     · obtain ⟨ya, yb, ha, hb', hab⟩ := hasF_ok hF h
       rw [hqh, Option.some.injEq] at ha
       exact ⟨yb - 1, rep_of_shift hb' (by omega), by omega⟩
+    · exact ⟨qh, by rw [← eqV_ok hE h]; exact hqh, le_rfl⟩
   obtain ⟨rl, hrl, hl⟩ := lo
   obtain ⟨rh, hrh, hh⟩ := hi
   rw [hb, hS] at hx
@@ -838,6 +838,39 @@ theorem slotW_map_of {σ : Val} {rets : List V} {j : ℕ} {r : V} (h : rets[j]? 
   simp [slotW, List.getD_eq_getElem?_getD, h]
 
 end Inst
+
+/-! ## Runs as sets -/
+
+theorem runSet_iff {w : ℕ → E} {q : CRun} {x : K} :
+    q.Set w x ↔ ∃ ylo yhi j, rep ((idxC q.lo).valW w) = some ylo ∧ rep ((idxC q.hi).valW w) = some yhi ∧
+      ylo ≤ j ∧ j < yhi ∧ x = (q.base.valW w * ofK (addressOfIndex (q.stride * j))).limb 0 := Iff.rfl
+
+theorem runSet_const {w : ℕ → E} {q : CRun} {a b : ℕ} (hlo : q.lo = .num a) (hhi : q.hi = .num b)
+    (ha : a < 2 ^ 62) (hb : b < 2 ^ 62) {x : K} :
+    q.Set w x ↔ ∃ j, a ≤ j ∧ j < b ∧ x = (q.base.valW w * ofK (addressOfIndex (q.stride * j))).limb 0 := by
+  have ha' : a < capE := by rw [capE_eq]; exact ha
+  have hb' : b < capE := by rw [capE_eq]; exact hb
+  unfold CRun.Set RunSet
+  rw [hlo, hhi]
+  simp only [idxC, rep_const ha', rep_const hb', Option.some.injEq]
+  constructor
+  · rintro ⟨ylo, yhi, j, rfl, rfl, h1, h2, h3⟩
+    exact ⟨j, h1, h2, h3⟩
+  · rintro ⟨j, h1, h2, h3⟩
+    exact ⟨a, b, j, rfl, rfl, h1, h2, h3⟩
+
+theorem lookup_memL {α β : Type} [BEq α] [LawfulBEq α] {a : α} {b : β} :
+    ∀ {l : List (α × β)}, l.lookup a = some b → (a, b) ∈ l
+  | [], h => by simp at h
+  | (a', b') :: l, h => by
+    simp only [List.lookup] at h
+    split at h
+    · rename_i hab
+      cases h
+      rw [beq_iff_eq] at hab
+      subst hab
+      exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (lookup_memL h)
 
 end
 

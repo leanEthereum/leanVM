@@ -29,7 +29,7 @@ reads its hinted limb in a sum before the `assert_in_k` that names it).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 
@@ -47,8 +47,8 @@ end
 
 attribute [local term_elab ocMapStx] elabOcMap
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak LeanVM.Protocol
 open LeanVM.Protocol.Verifier (gen)
 open LeanPcs (Digest320)
 

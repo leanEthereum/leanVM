@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.SharedSph
 public import LeanVM.Guest.B1.Sig.SphincsRef
 import LeanVM.Guest.B1.Sig.Addr
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -28,9 +28,9 @@ four bytes big-endian, carries a number into the address (`adrNum_eq`), and is a
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.Value
-  LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
+  LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
@@ -256,9 +256,6 @@ structure IdxHx (ρ : SphName → E) (l0 l1 top : ℕ) : Prop where
   lo : ∀ w < 3, ρ (.hx (5 + 4 * w)) = eOfNat192 (topPart top w / 2 ^ 8 % 256 + topPart top w % 256 * 2 ^ 8)
 
 variable {ρ : SphName → E}
-
-theorem topPart_lt {top : ℕ} (w : ℕ) (hw : w < 3) : topPart top w < 2 ^ 21 := by
-  interval_cases w <;> unfold topPart <;> omega
 
 /-- **The bottom tree's number**: the windows' parts and the middle leaf make `32 top + l1`. -/
 theorem tree_xor {top l1 : ℕ} (ht : top < 2 ^ 20) (hl : l1 < 32) :

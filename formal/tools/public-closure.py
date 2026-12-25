@@ -4,12 +4,12 @@
   python3 -I tools/public-closure.py [--formal DIR] --forbid PREFIX... (--firewalls FILE... | --bases MODULE...)
 
 The bases are the modules given, or those each firewall file imports
-(`Proofs/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean` and the others). A firewall is no `module` file, so
+(`Proofs/lean_vm/LeanVM/Guest/GenericFirewall.lean` and the others). A firewall is no `module` file, so
 it sees its bases' private imports too, and allows the fields' bridge (`Common.FieldBridgeK`), which
 imports CompPoly privately. What a base reaches publicly, every module importing it loads and is
 rebuilt by: this reads the bases' public closure by Lake's rule (`tools/deps.py`): a `module`
 file's `public import`s, everything below a `public meta import`, and a file outside the module
-system's every import, transitively, through the eight projects and the packages in
+system's every import, transitively, through the projects and the packages in
 `Proofs/lean_vm/.lake/packages`. Headers are read by `tools/import-scan.py`'s reader. A module of the
 toolchain (`Init`, `Lean`, `Std`, `Lake`) ends a path. It fails, printing a path from a base, on a
 module of the closure that starts with a `--forbid` prefix (an entry ending in `.` is a prefix, any

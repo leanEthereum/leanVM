@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.CoreRes
 
   The residuals the core route takes, by family: a heap certificate's statements on core names that
-  its honest instances make true (`HonF.res`, discharged in `EndExecCoreRes`).
+  its honest instances make true (`resFam_inst`, in `EndExecCoreRes`).
 -/
 
 module
@@ -10,14 +10,13 @@ module
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.CoreMode.CoreGhost
-public import LeanVM.Guest.CoreMode.LoopLink
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Gen.FnData
 public import LeanVM.Guest.CoreMode.Fam.PathDefs
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.CoreMode.HeapCRun
+public import LeanVM.Guest.CoreMode.HeapCRun
 
 /-!
 # Residual families on core names
@@ -60,24 +59,22 @@ These name no ghost value (`CRes.vals`, below `GB`), so they hold at an honest v
 ghost words (`CRes.holds_congr`). One family names a ghost:
 * `ml` (`mlSub`): a ghost family specialization's read of entry `jj`'s cell `[ent]·Π[gap_i]^C·g^(C jj+d)`, `C` the
   cells of an entry, lies in its caller's table, the run `[ghost₀]·g^(C j+d)` below the exponent of its parameter
-  `limit` (its ghost the caller's cell `2`, `glOk`), its shape and its soundness its function's own (`FnReg.mlLoops`,
+  `limit` (its ghost the caller's cell `2`), its shape and its soundness its function's own (`FnReg.mlLoops`,
   `EndExec.MlLoopOk`).
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
-  `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame, `stGl`)
+  `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame)
   (`EndExecCoreSt`).
 * `lk` (`lkSub`, `CoreResG.lean`): a function with a linked stream (`lkK`, `Core.lean`'s "Linked streams"): its
   residuals over its last ghost, the word its link names, are its family's (`FnReg.lkFams`), whose soundness is its
   function's own (`EndExec.LkFnOk`, `EndExecCoreLk`).
 
 Each function's own families, read off its own data, are in its own modules (`CoreMode/Fn/<f>/Fam.lean`, registered in
-`FnReg.fams`, `FnReg.gwFams`, `CoreMode/FnReg.lean`); `resOk Cf` (`CoreResG.lean`): every residual of `Cf`'s heap
-certificate of a family (`resFamG`). `CfOk` asks it, so the core route's honest valuations (`HonF.res`) make the
-residuals true.
+`FnReg.fams`, `FnReg.gwFams`, `CoreMode/FnReg.lean`).
 -/
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
@@ -171,9 +168,9 @@ noncomputable def expM (as : List Atom) : ℕ → V → Option ℕ
 def expFuel : ℕ := 6
 
 /-- **An exponent bound of a product `Π xᵢ^aᵢ`** from the top-level atoms: `Σ aᵢ·Mᵢ` (`expM`). -/
-noncomputable def topProd (fn : Fn) : List (ℕ × ℕ) → Option ℕ
+noncomputable def topProd (as : List Atom) : List (ℕ × ℕ) → Option ℕ
   | [] => some 0
-  | (x, a) :: bs => (expM (Res.topAtoms fn.body) expFuel (V.n x)).bind fun M ↦ (topProd fn bs).map (a * M + ·)
+  | (x, a) :: bs => (expM as expFuel (V.n x)).bind fun M ↦ (topProd as bs).map (a * M + ·)
 
 /-- The top-level atoms of the arm taken when `c` is nonzero (an `ite`'s second) of each top-level branch on `c`
 that does not return, before the first statement that may return. -/
@@ -201,7 +198,7 @@ noncomputable def condAtoms (fn : Fn) (cs : List CCond) : List Atom :=
 (`condAtoms`), `o` the constant `1` (so `x ≠ 1` where `k ≠ 0`), `x` among the bases, `j ≤ off`, the product's bound
 `topProd` with `off` below `2^62`. -/
 noncomputable def nzLo (fn : Fn) (k j : ℕ) (cs : List CCond) (c : CCell) : Bool :=
-  decide (j ≤ c.off) && (topProd fn c.bases).any (fun M ↦ decide (M + c.off < capE)) &&
+  decide (j ≤ c.off) && (topProd (Res.topAtoms fn.body) c.bases).any (fun M ↦ decide (M + c.off < capE)) &&
   (condAtoms fn cs).any fun
     | .add d x o => decide (d = V.n k) && decide (Res.constOf (condAtoms fn cs) o = some 1) &&
         c.bases.any fun p ↦ decide (V.n p.1 = x) && decide (0 < p.2)
@@ -280,29 +277,29 @@ def pathRc (fn : Fn) (cs : List CCond) : CRes → Bool
       | none => false
   | _ => false
 
-/-- **A residual of a family**, read off the function's code and the frame cells `xc` known to hold powers of `g` (`CFun.xc`), of `np`
-parameters: an exponent bound of a value range checked (`rc`) or a selector (`sel`, also of its word times a
-constant power of `g`) on every
-returning path, of a parameter an entry run bounds and the quotient of two addresses the path
-dereferences (`exp`, a bound `≥ 2^28`), or such a residual under branch conditions. -/
-noncomputable def resFam (fn : Fn) (xc : List ℕ) : CRes → Bool
+/-- **A residual of a family**, read off the function's code and the frame cells `xc` known to hold powers of
+`g`, of `np` parameters: an exponent bound of a value range checked (`rc`) or a selector (`sel`, also of its
+word times a constant power of `g`) on every returning path, of a parameter an entry run bounds and the
+quotient of two addresses the path dereferences (`exp`, a bound `≥ 2^28`), or such a residual under branch
+conditions. -/
+noncomputable def resFam (fn : Fn) (as : List Atom) (xc : List ℕ) : CRes → Bool
   | .lt (.val x) (.num n) => decide (n < capE) &&
-      ((match Res.rcBound (Res.topAtoms fn.body) (V.n x) with
+      ((match Res.rcBound as (V.n x) with
         | some N => decide (N ≤ n)
         | none => false) ||
         ((Res.topSels fn.body).any fun p ↦ decide (p.1 = V.n x) && decide (p.2 ≤ n)) ||
         (decide (2 ^ 28 ≤ n) && decide (x < fn.params.length) && xc.contains (2 + x) &&
-          expDiff (Res.topAtoms fn.body) (V.n x)) ||
-        (expM (Res.topAtoms fn.body) expFuel (V.n x)).any (· < n))
+          expDiff as (V.n x)) ||
+        (expM as expFuel (V.n x)).any (· < n))
   | .lt (.val x) (.mono c) => match c.bases, c.off with
-    | [(p, 1)], 1 => (Res.topAtoms fn.body).any fun
+    | [(p, 1)], 1 => as.any fun
         | .rangeCheck x' _ _ _ k => decide (x' = V.n x) && decide (k = V.n p)
         | _ => false
     | _, _ => false
-  | .lt (.val x) (.val p) => (Res.topAtoms fn.body).any fun
-      | .rangeCheck x' _ _ _ k => decide (x' = V.n x) && (Res.topAtoms fn.body).any fun
+  | .lt (.val x) (.val p) => as.any fun
+      | .rangeCheck x' _ _ _ k => decide (x' = V.n x) && as.any fun
           | .mul k' p' w => decide (k' = k) && decide (p' = V.n p) &&
-              (match Res.constOf (Res.topAtoms fn.body) w with
+              (match Res.constOf as w with
               | some w' => invG w'
               | none => false)
           | _ => false
@@ -310,16 +307,16 @@ noncomputable def resFam (fn : Fn) (xc : List ℕ) : CRes → Bool
   | .lt (.mono c) (.num n) => (match c.bases with
     | [(x, 1)] => decide (n < capE) &&
         ((Res.topSels fn.body).any (fun p ↦ decide (p.1 = V.n x) && decide (p.2 + c.off ≤ n)) ||
-          match Res.rcBound (Res.topAtoms fn.body) (V.n x) with
+          match Res.rcBound as (V.n x) with
           | some N => decide (N + c.off ≤ n)
           | none => false)
-    | _ => false) || (decide (n < capE) && (topProd fn c.bases).any (· + c.off < n))
+    | _ => false) || (decide (n < capE) && (topProd as c.bases).any (· + c.off < n))
   | .lt (.num j) (.mono c) => match c.bases with
     | [(x, 1)] => decide (j < c.off) &&
         (Res.topSels fn.body).any fun p ↦ decide (p.1 = V.n x) && decide (p.2 + c.off < capE)
     | _ => false
   | .subR q r => subRC q r || subRCm q r
-  | .under cs r => resFam fn xc r || negFam fn cs r || pathRc fn cs r
+  | .under cs r => resFam fn as xc r || negFam fn cs r || pathRc fn cs r
   | _ => false
 
 /-! ## The values a residual names -/
@@ -424,12 +421,6 @@ def stSub (fn : Fn) : CRes → Bool
       decide (q = ⟨⟨[(GB, 1)], 0⟩, 1, .num 0, .num 8192⟩)
   | _ => false
 
-/-- **A stream-cursor loop's links**: its caller's cell `D` to its first ghost slot, the caller's frame address to its
-second (`loopGl`); it names no ghost value. -/
-noncomputable def stGl (Cf : CFun) : Bool :=
-  (stK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length [p.1])) && Nat.beq Cf.H.sig.ghosts 2 &&
-    ngB Cf.fn
-
 /-! ## Linked streams -/
 
 /-- **The functions with a linked stream** (`lk`): `(f, L)`, the run `[0, L)` at the word its link names (`SemC.lk`,
@@ -453,12 +444,6 @@ def cmSub (fn : Fn) : CRes → Bool
   | .lt a b => (cmK fn).isSome && decide (a = .num 0) && decide (b = .val (GB + 1))
   | _ => false
 
-/-- **A frame loop's links**: its caller's cells (`cmK`: the entries, `limit`) to its first two ghost slots, the
-caller's frame address to its third (`loopGl`); it names no ghost value. -/
-noncomputable def cmGl (Cf : CFun) : Bool :=
-  (cmK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length p.2.2.2.2.2)) && Nat.beq Cf.H.sig.ghosts 3 &&
-    ngB Cf.fn
-
 theorem cmSub_none {fn : Fn} (h : cmK fn = none) (x : CRes) : cmSub fn x = false := by
   unfold cmSub
   split <;> simp [h]
@@ -478,11 +463,11 @@ def loadAt (as : List Atom) (x p : V) (k : ℕ) : Bool :=
 
 /-- **The exponent fact of a value** (`Res.expFacts`): `x` a listed parameter of `fn` (offset `none`), or the word a
 top-level `load` reads at a listed parameter's `[p]·g^k` (offset `some k`); the fact's bound. -/
-noncomputable def expQ1 (fn : Fn) (x : V) : Option ℕ :=
+noncomputable def expQ1 (fn : Fn) (as : List Atom) (x : V) : Option ℕ :=
   Res.expFacts.findSome? fun c ↦ if c.1 == fn.id then
     match fn.params[c.2.1]?, c.2.2.1 with
     | some p, none => if p = x then some c.2.2.2 else none
-    | some p, some k => if loadAt (Res.topAtoms fn.body) x p k then some c.2.2.2 else none
+    | some p, some k => if loadAt as x p k then some c.2.2.2 else none
     | none, _ => none
   else none
 
@@ -491,53 +476,53 @@ def expVal (fn : Fn) (x : V) : Option ℕ :=
   FnReg.expVals.findSome? fun c ↦ bif c.1 == fn.id && decide (x = V.n c.2.1) then some c.2.2 else none
 
 /-- **The exponent fact of a value**: `expQ1`, or a listed value's (`expVal`). -/
-noncomputable def expQ0 (fn : Fn) (x : V) : Option ℕ :=
-  match expQ1 fn x with
+noncomputable def expQ0 (fn : Fn) (as : List Atom) (x : V) : Option ℕ :=
+  match expQ1 fn as x with
   | some b => some b
   | none => expVal fn x
 
 /-- **The exponent fact of a value, of a top-level product** `x = a·w` of a value `a` of one (`expQ0`) and a
 constant `g^c` (the bound, plus `c`), or of a top-level copy of such a value. -/
-noncomputable def expQB (fn : Fn) (x : V) : Option ℕ :=
-  match expQ0 fn x with
+noncomputable def expQB (fn : Fn) (as : List Atom) (x : V) : Option ℕ :=
+  match expQ0 fn as x with
   | some b => some b
-  | none => (Res.topAtoms fn.body).findSome? fun
+  | none => as.findSome? fun
     | .mul d a w => if d = x then
-        match expQ0 fn a, (Res.constOf (Res.topAtoms fn.body) w).bind Res.powOf with
+        match expQ0 fn as a, (Res.constOf as w).bind Res.powOf with
         | some b, some c => some (b + c)
         | _, _ => none
       else none
-    | .copy d a => if d = x then expQ0 fn a else none
+    | .copy d a => if d = x then expQ0 fn as a else none
     | _ => none
 
 /-- **A dimension fact's pair** (`Res.dimFacts`): `x` the word a top-level `load` reads at the base parameter's
 `[kb]·g^j`, `p` the bound parameter, `(j, c)` one of the pairs, `t < c + u`, `u < 2^33`. -/
-noncomputable def dimLt (fn : Fn) (x : V) (t : ℕ) (p : V) (u : ℕ) : Bool :=
+noncomputable def dimLt (fn : Fn) (as : List Atom) (x : V) (t : ℕ) (p : V) (u : ℕ) : Bool :=
   decide (u < 2 ^ 33) && Res.dimFacts.any fun c ↦ c.1 == fn.id &&
     match fn.params[c.2.1]?, fn.params[c.2.2.1]? with
     | some kb, some gb => decide (gb = p) &&
-        c.2.2.2.any fun q ↦ loadAt (Res.topAtoms fn.body) x kb q.1 && decide (t < q.2 + u)
+        c.2.2.2.any fun q ↦ loadAt as x kb q.1 && decide (t < q.2 + u)
     | _, _ => false
 
 /-- **The residuals of the instance's exponent and dimension facts** (`expQ`, `dim`; `Res.expFacts`,
 `Res.dimFacts`): a value of an exponent fact (`expQB`), times `g^c`, below
 a constant, or a constant `g^k`, `k < c`, below it times `g^c`; a word of a dimension fact times `g^t` below its
 bound parameter times `g^u` (`dimLt`); either under branch conditions. -/
-noncomputable def resQ (fn : Fn) : CRes → Bool
-  | .lt (.val x) (.num n) => decide (n < capE) && (expQB fn (V.n x)).any (· ≤ n)
+noncomputable def resQ (fn : Fn) (as : List Atom) : CRes → Bool
+  | .lt (.val x) (.num n) => decide (n < capE) && (expQB fn as (V.n x)).any (· ≤ n)
   | .lt (.mono c) (.num n) => match c.bases with
-    | [(x, 1)] => decide (n < capE) && (expQB fn (V.n x)).any (· + c.off ≤ n)
+    | [(x, 1)] => decide (n < capE) && (expQB fn as (V.n x)).any (· + c.off ≤ n)
     | _ => false
   | .lt (.num k) (.mono c) => match c.bases with
-    | [(x, 1)] => decide (k < c.off) && (expQB fn (V.n x)).any (· + c.off < capE)
+    | [(x, 1)] => decide (k < c.off) && (expQB fn as (V.n x)).any (· + c.off < capE)
     | _ => false
   | .lt (.val x) (.mono c) => match c.bases with
-    | [(p, 1)] => dimLt fn (V.n x) 0 (V.n p) c.off
+    | [(p, 1)] => dimLt fn as (V.n x) 0 (V.n p) c.off
     | _ => false
   | .lt (.mono a) (.mono c) => match a.bases, c.bases with
-    | [(x, 1)], [(p, 1)] => dimLt fn (V.n x) a.off (V.n p) c.off
+    | [(x, 1)], [(p, 1)] => dimLt fn as (V.n x) a.off (V.n p) c.off
     | _, _ => false
-  | .under _ r => resQ fn r
+  | .under _ r => resQ fn as r
   | _ => false
 
 /-! ## Split `g`-powers -/
@@ -576,15 +561,15 @@ def splitRes (sp : SplitC) (cs : List CCond) : CRes → Bool
 
 /-- **`[B]·[J]·g^o` one of the points `[B]·g^(o + t)`, `t < N`**, `J` range checked below `g^N` at the top level
 (`Res.rcBound`, `N ≤ 64`). -/
-noncomputable def rcPtsAt (fn : Fn) (B J o : ℕ) (cs : List CCell) : Bool :=
-  match Res.rcBound (Res.topAtoms fn.body) (V.n J) with
+noncomputable def rcPtsAt (as : List Atom) (B J o : ℕ) (cs : List CCell) : Bool :=
+  match Res.rcBound as (V.n J) with
   | some N => decide (N ≤ 64) && (List.range N).all fun t ↦ cs.contains ⟨[(B, 1)], o + t⟩
   | none => false
 
 /-- **A cell at a range-checked index among the points it can be** (`rcPtsAt`, either base the index). -/
-noncomputable def rcPts (fn : Fn) : CRes → Bool
+noncomputable def rcPts (as : List Atom) : CRes → Bool
   | .subP c cs => match c.bases with
-    | [(a, 1), (b, 1)] => rcPtsAt fn a b c.off cs || rcPtsAt fn b a c.off cs
+    | [(a, 1), (b, 1)] => rcPtsAt as a b c.off cs || rcPtsAt as b a c.off cs
     | _ => false
   | _ => false
 
@@ -611,13 +596,11 @@ def stAt (as : List Atom) (T t : ℕ) : Option ℕ := as.findSome? fun
 
 /-- **A table read** (`rcTab`): `x` loaded at offset `0` through a top-level product `T·J`, `J` range checked below
 `g^N`: `(T, J, N)`. -/
-noncomputable def tabOf (fn : Fn) (x : ℕ) : Option (ℕ × ℕ × ℕ) :=
-  let as := Res.topAtoms fn.body
+noncomputable def tabOf (as : List Atom) (x : ℕ) : Option (ℕ × ℕ × ℕ) :=
   (ldAt as x).bind fun p ↦ (mulAt as p).bind fun tj ↦ (Res.rcBound as (V.n tj.2)).map fun N ↦ (tj.1, tj.2, N)
 
 /-- **A table's row `t`**: the exponent `k` of the top-level constant `g^k` a top-level `load` stores at `T·g^t`. -/
-noncomputable def tabK (fn : Fn) (T t : ℕ) : Option ℕ :=
-  let as := Res.topAtoms fn.body
+noncomputable def tabK (as : List Atom) (T t : ℕ) : Option ℕ :=
   (stAt as T t).bind fun c ↦ (Res.constOf as (V.n c)).bind Res.powOf1
 
 /-- An index's exponent, each value's exponent `ev` gives, constants as they are. -/
@@ -628,22 +611,22 @@ def tabEv (ev : ℕ → Option ℕ) : CIdx → Option ℕ
 
 /-- **The exponents at a table's row `t`** over the index `J`: `J`'s is `t`, a table read over `J` (`tabOf`) the
 row's entry of its table (`tabK`). -/
-noncomputable def tabRowEv (fn : Fn) (J t v : ℕ) : Option ℕ :=
-  bif Nat.beq v J then some t else match tabOf fn v with
-    | some (T, J', _) => bif Nat.beq J' J then tabK fn T t else none
+noncomputable def tabRowEv (as : List Atom) (J t v : ℕ) : Option ℕ :=
+  bif Nat.beq v J then some t else match tabOf as v with
+    | some (T, J', _) => bif Nat.beq J' J then tabK as T t else none
     | none => none
 
 /-- **A range-checked table read's order** (`rcTab`): an order over table reads of one index (`tabOf`), the index and
 constants, at every row of the first read's table (`tabRowEv`), either under branch conditions
 (`EndExec.rcTab_inst`). -/
-noncomputable def rcTab (fn : Fn) : CRes → Bool
-  | .lt a b => (a.vals ++ b.vals).any fun x ↦ match tabOf fn x with
+noncomputable def rcTab (as : List Atom) : CRes → Bool
+  | .lt a b => (a.vals ++ b.vals).any fun x ↦ match tabOf as x with
     | some (_, J, N) => (List.range N).all fun t ↦
-      match tabEv (tabRowEv fn J t) a, tabEv (tabRowEv fn J t) b with
+      match tabEv (tabRowEv as J t) a, tabEv (tabRowEv as J t) b with
       | some u, some v => decide (u < v) && decide (v < capE)
       | _, _ => false
     | none => false
-  | .under _ r => rcTab fn r
+  | .under _ r => rcTab as r
   | _ => false
 
 end

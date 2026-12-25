@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.VerifySub.KnownAll
 
-  `VsKnown`: the first `vsKbAt` statements of `verify_sub` put `kappa_base`'s entries among `g^e`,
-  `e < kbBound i`; `VsDimsKnown`: the first `vsDimsAt` put `dims_g[g^0]` below `g^34`.
+  `vsKnown_holds`: the first `vsKbAt` statements of `verify_sub` put `kappa_base`'s entries among `g^e`,
+  `e < kbBound i`; `vsDimsKnown0_holds`: the first `vsDimsAt` put `dims_g[g^0]` below `g^34`.
 -/
 
 module
@@ -33,7 +33,7 @@ inside `verify_tables`, so no such bound holds of them before its call.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -46,7 +46,7 @@ theorem vsT_front : vsT = (vsHeadT ++ vsReadsT ++ vsSizesT) ++ (vsPushT ++ vsRoo
     vsTailT) := by
   simp only [vsT, List.append_assoc]
 
-/-- **`VsKnown`**: `kappa_base`'s entries below `kbBound`. -/
+/-- **`kappa_base`'s entries are below `kbBound`.** -/
 theorem vsKnown_holds {κ : ℕ} (L : MemoryImage κ) (h16 : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem)
     {rd : Reader} (hrd : rd = L.read) (σ : Val) (hexp : ExpTables L.read (σ (.n 4)))
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ ((Fn.body fn% «verify_sub»).take End.vsKbAt)

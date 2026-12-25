@@ -9,9 +9,9 @@ module
 public import LeanVM.Guest.B1.Pcs.Paths
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.KeccakLayout
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.KeccakLayout
 import LeanVM.Guest.Pcs.ShakeChain
 
 /-!
@@ -30,9 +30,9 @@ SHAKE256 after eighty bytes. Its output's first three cells, in the odd layout, 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Core.Value.Keccak
 open LeanPcs
 
 @[expose] public section

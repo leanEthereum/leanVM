@@ -1,102 +1,32 @@
 /-
   LeanVM.Guest.Bridge.Pair
 
-  The hint bridge's pairing at a pc: a flow hint the executor runs at a frame of the tree track compiles a hint atom on the frame's path; and what the computed hints' data check gives on a path.
+  What the checks on a body's spine (`PairDefs`) give on each path through it.
 -/
 
 module
 
 public import LeanVM.Guest.Bridge.PairDefs
-public import LeanVM.Guest.Bridge.StepRule
-public import LeanVM.Guest.B2C.ShareFacts
+public import LeanVM.Guest.Bridge.Track
+public import LeanVM.Guest.B2C.KernelList
 import LeanVM.ToMathlib.List
 
 /-!
-# The pairing at a pc
+# A body's spine, on its paths
 
-`pair_flow`: a frame of the tree track at pc `pc` (`AtPc`) is at an offset of its function's code; each flow hint of the function's advice at `pc` compiles (`compiles`, under the alignment's cell map) a hint atom on the frame's whole path. The alignment at that offset (`AlignSpec.step`) puts the hints' atoms at the head of the frame's position, which its path walks first.
-
-`pairChk_sound`: on a path of a body passing `pairChk`, each computed hint atom's frame values are at their certificate cells in the frame, and each buffer it names is allocated on the path and written whole by a heap hint on it.
+Every path that returns, or falls through, runs the spine's atoms (`spine_on_path`, `spine_on_fall`), so the pointers
+the checks pin on it are pinned on the path (`pins_sound`, `ptrOk_sound`).
 -/
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B2C
 
 public section
 
 variable {σ : Val}
 
-/-- **Atoms heading a position are on its path.** -/
-theorem atoms_on_path {bs : List Atom} {ps : List Stmt} {es : List Ev} {vs : List V}
-    (h : walk σ (bs.map Stmt.atom ++ ps) = .ret es vs) : ∀ a ∈ bs, Ev.atom a ∈ es := by
-  rw [walk_atoms_pre] at h
-  obtain ⟨es', -, rfl⟩ := pre_eq_ret h
-  intro a ha
-  exact List.mem_append_left _ (List.mem_map.mpr ⟨a, ha, rfl⟩)
-
-/-- **The pairing at a pc**: a frame of the tree track at pc `pc` is at an offset `off` of its
-function's code, and each flow hint of its advice at `pc` compiles a hint atom on its path. -/
-theorem pair_flow {prog : LeanIsaProgram} {P : Core.Program} {A : FnId → FnAl} (hP : ProgAl prog P A)
-    {Is : List Inst} {e : Ent} (hE : EntOk P Is e) {pc : ℕ} (hat : AtPc (entOf A) (alOf A) e pc) :
-    ∃ off, pc = (A e.I.t.name).X.entry + off ∧ off < (A e.I.t.name).code.length ∧
-      ∀ h ∈ (((A e.I.t.name).d.2.2.lookup pc).getD []), isaFlowHint h = true →
-        ∃ hc, Ev.atom (.hint hc) ∈ e.pre ++ e.es ∧ compiles (A e.I.t.name).X.locAt hc h = true := by
-  obtain ⟨off, hpc, p, hal, as0, -, hpos⟩ := hat
-  obtain ⟨ins, as, q, hins, hp, hF2, -⟩ := (hP.spec hE.find).step hal
-  refine ⟨off, hpc, (List.getElem?_eq_some_iff.mp hins).1, fun h hh hfl ↦ ?_⟩
-  rw [hpc] at hh
-  obtain ⟨a, ha, hc, rfl, hcomp⟩ := List.forall₂_mem_right hF2 h (List.mem_filter.mpr ⟨hh, hfl⟩)
-  obtain ⟨vs, -, hw⟩ := hE.path
-  rw [hpos, hp, ← List.append_assoc, ← List.map_append] at hw
-  exact ⟨hc, List.mem_append_right _ (atoms_on_path hw _ (List.mem_append_right _ (List.mem_filter.mp ha).1)),
-    hcomp⟩
-
 /-! ## The data check on a path -/
-
-mutual
-theorem stmtAll_sound (p : Atom → Bool) : ∀ (s : Stmt), blockAll p [s] = true → ∀ a ∈ sAtoms s, p a = true
-  | .atom a, h, b, hb => by
-    simp only [sAtoms, List.mem_singleton] at hb
-    subst hb
-    have : (p b && true) = true := h
-    simpa using this
-  | .ite c z n, h, b, hb => by
-    have h' : ((blockAll p z && blockAll p n) && true) = true := h
-    simp only [Bool.and_true, Bool.and_eq_true] at h'
-    simp only [sAtoms, List.mem_append] at hb
-    rcases hb with hb | hb
-    · exact blockAll_sound p z h'.1 b hb
-    · exact blockAll_sound p n h'.2 b hb
-  | .match_ x arms, h, b, hb => by
-    have h' : (armsAll p arms && true) = true := h
-    simp only [Bool.and_true] at h'
-    exact armsAll_sound p arms h' b hb
-  | .call .., _, b, hb => by simp [sAtoms] at hb
-  | .callIf .., _, b, hb => by simp [sAtoms] at hb
-  | .dispatch .., _, b, hb => by simp [sAtoms] at hb
-  | .ret _, _, b, hb => by simp [sAtoms] at hb
-
-theorem blockAll_sound (p : Atom → Bool) : ∀ (ss : List Stmt), blockAll p ss = true → ∀ a ∈ lAtoms ss, p a = true
-  | [], _, b, hb => by simp [lAtoms] at hb
-  | s :: ss, h, b, hb => by
-    rw [Bridge.blockAll_cons, Bool.and_eq_true] at h
-    simp only [lAtoms, List.mem_append] at hb
-    rcases hb with hb | hb
-    · exact stmtAll_sound p s h.1 b hb
-    · exact blockAll_sound p ss h.2 b hb
-
-theorem armsAll_sound (p : Atom → Bool) : ∀ (arms : List (List Stmt)), armsAll p arms = true →
-    ∀ a ∈ aAtoms arms, p a = true
-  | [], _, b, hb => by simp [aAtoms] at hb
-  | a :: as, h, b, hb => by
-    have h' : (blockAll p a && armsAll p as) = true := h
-    rw [Bool.and_eq_true] at h'
-    simp only [aAtoms, List.mem_append] at hb
-    rcases hb with hb | hb
-    · exact blockAll_sound p a h'.1 b hb
-    · exact armsAll_sound p as h'.2 b hb
-end
 
 theorem pick_ne_ret {x : V} {args rets : List V} {es : List Ev} {vs : List V} :
     ∀ (fs : List FnId) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
@@ -317,40 +247,54 @@ theorem allocDsts_of_mem {es : List Ev} {a : Atom} {p : V} (ha : Ev.atom a ∈ e
   | hint h => cases h <;> simp_all [allocOf, Ev.allocDst?]
   | _ => simp [allocOf] at hp
 
-/-- **What the data check gives of a computed hint on a path**: its frame values at their
-certificate cells in the frame or at hint-only cells in it, its buffer from offset `0`, of length in `(0, 2^30)`, its pointer at
-its certificate cell or a hint-only cell, allocated on the path and written whole by a heap hint on
-it. -/
-theorem pairChk_sound {extra : List (ℕ × ℕ)} {locs : List ℕ} {n : ℕ} {body : List Stmt}
-    (hc : pairChk extra locs n body = true) {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs)
-    {h : Core.Hint} (hh : Ev.atom (.hint h) ∈ es) (hcomp : compHint h = true) :
-    (∀ v ∈ hintFrame h, (extra.lookup v.idx = none ∧ v.idx < 2 ^ 30 ∧ 2 ≤ locs.getD v.idx 0 ∧ locs.getD v.idx 0 < n) ∨
-      ∃ c, extra.lookup v.idx = some c ∧ 2 ≤ c ∧ c < n) ∧
-    ∀ p off len, hintBuf h = some (p, off, len) → off = 0 ∧ 0 < len ∧ len < 2 ^ 30 ∧
-      ((extra.lookup p.idx = none ∧ p.idx < 2 ^ 30 ∧ 2 ≤ locs.getD p.idx 0 ∧ locs.getD p.idx 0 < n) ∨
-        (extra.lookup p.idx).isSome) ∧
-      p ∈ allocDsts es ∧ ∃ a, Ev.atom a ∈ es ∧ atomHeapDest? a = some (p, off, len) := by
-  have hcell : ∀ v, cellOk extra (locs.getD · 0) n v = true →
-      extra.lookup v.idx = none ∧ v.idx < 2 ^ 30 ∧ 2 ≤ locs.getD v.idx 0 ∧ locs.getD v.idx 0 < n := fun v hv ↦ by
-    simp only [cellOk, Bool.and_eq_true, Option.isNone_iff_eq_none, Nat.ble_eq, Nat.blt_eq] at hv
-    exact ⟨hv.1.1.1, hv.1.1.2, hv.1.2, hv.2⟩
-  have hok := blockAll_sound _ body hc _ (walk_atoms body (by rw [hw]; exact hh))
-  simp only [pairAtomOk, hcomp, Bool.not_true, Bool.false_or, Bool.and_eq_true, List.all_eq_true] at hok
-  have hextra : ∀ v, hintOnlyOk extra n v = true → ∃ c, extra.lookup v.idx = some c ∧ 2 ≤ c ∧ c < n := fun v hv ↦ by
-    unfold hintOnlyOk at hv
-    split at hv
-    · rename_i c hc
-      simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hv
-      exact ⟨c, hc, hv⟩
-    · cases hv
-  refine ⟨fun v hv ↦ (Bool.or_eq_true_iff.mp (hok.1 v hv)).imp (hcell v) (hextra v), fun p off len hb ↦ ?_⟩
-  have h2 := hok.2
-  rw [hb] at h2
-  simp only [bufOk, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq, Bool.or_eq_true, List.any_eq_true,
-    beq_iff_eq] at h2
-  obtain ⟨⟨⟨⟨⟨h0, hl1⟩, hl2⟩, hcl⟩, ⟨a1, ha1, hal⟩⟩, ⟨a2, ha2, had⟩⟩ := h2
-  exact ⟨h0, hl1, hl2, hcl.imp (hcell p) id,
-    allocDsts_of_mem (spine_on_path body hw a1 ha1) hal, a2, spine_on_path body hw a2 ha2, had⟩
+/-- An atom `pins` names is on every returning path. -/
+theorem pins_sound {body : List Stmt} {t : Atom → Bool} (h : pins (spine body) (armSpines body) t = true)
+    {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs) : ∃ a, t a = true ∧ Ev.atom a ∈ es := by
+  simp only [pins, Bool.or_eq_true, List.any_eq_true, List.all_eq_true] at h
+  rcases h with ⟨a, ha, ht⟩ | ⟨g, hg, hall⟩
+  · exact ⟨a, ht, spine_on_path body hw a ha⟩
+  · obtain ⟨arm, harm, hin⟩ := armSpines_on_path body hw g hg
+    obtain ⟨a, ha, ht⟩ := hall arm harm
+    exact ⟨a, ht, hin a ha⟩
+
+/-- **A pinned heap pointer on a path**: allocated on it or loaded through by it, and loaded
+through at offset `0` or written through from offset `0` by a heap hint on it. -/
+theorem ptrOk_sound {body : List Stmt} {p : V} (hp : ptrOk (spine body) (armSpines body) p = true) {es : List Ev}
+    {vs : List V} (hw : walk σ body = .ret es vs) :
+    (p ∈ allocDsts es ∨ ∃ d off, Ev.atom (.load d p off) ∈ es) ∧
+      ((∃ d, Ev.atom (.load d p 0) ∈ es) ∨ ∃ a len, Ev.atom a ∈ es ∧ atomHeapDest? a = some (p, 0, len + 1)) := by
+  simp only [ptrOk, Bool.and_eq_true, Bool.or_eq_true] at hp
+  obtain ⟨h1, h2⟩ := hp
+  refine ⟨?_, ?_⟩
+  · rcases h1 with h | h
+    · obtain ⟨a, ha, hal⟩ := List.any_eq_true.mp h
+      exact Or.inl (allocDsts_of_mem (spine_on_path body hw a ha) (beq_iff_eq.mp hal))
+    · obtain ⟨a, hl, ha⟩ := pins_sound h hw
+      cases a with
+      | load d q off =>
+        simp only [loadPtr, beq_iff_eq, Option.some.injEq] at hl
+        subst hl
+        exact Or.inr ⟨d, off, ha⟩
+      | _ => simp [loadPtr] at hl
+  · rcases h2 with h | h
+    · obtain ⟨a, hl, ha⟩ := pins_sound h hw
+      cases a with
+      | load d q off =>
+        cases off with
+        | zero =>
+          simp only [loadPtr0, beq_iff_eq, Option.some.injEq] at hl
+          subst hl
+          exact Or.inl ⟨d, ha⟩
+        | succ _ => simp [loadPtr0] at hl
+      | _ => simp [loadPtr0] at hl
+    · obtain ⟨a, ha, hh⟩ := List.any_eq_true.mp h
+      rw [beq_iff_eq] at hh
+      unfold heapPtr0 at hh
+      split at hh
+      · rename_i q len hq
+        cases hh
+        exact Or.inr ⟨a, len, spine_on_path body hw a ha, hq⟩
+      · cases hh
 
 end
 

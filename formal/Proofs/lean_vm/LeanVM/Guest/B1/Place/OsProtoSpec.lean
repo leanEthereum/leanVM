@@ -80,7 +80,7 @@ configuration `c`:
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
@@ -682,12 +682,6 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
           osCVA c args b cur tabs own z e1 e2 (Sp.withP P) lcl tcl res ∧
         OsLoadsIn c b own cur tabs xs (Sp.withP P) σ' ∧ WinEx (osBodyA c) σ' ∧
         OsNamedA c b own cur xs (Sp.withP P) σ' ∧ OsAddrA c (Sp.withP P) σ')
-
-/-- Level `l`'s helpers' data of the honest data at the pointers `P`. -/
-abbrev OsHonestA.D {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E}
-    {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (P : OsPtrs) (l : ℕ) :
-    OsLvData :=
-  osLvDA c (H.Sp.withP P) l
 
 /-- The state after round `j + 1` is round `j`'s, run through pair `j`. -/
 theorem osRndStA_succ {pairs : List (E × E)} {S : KeccakState} {j : ℕ} (hj : j < pairs.length) :

@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Whir.HelperT
 public import LeanVM.Guest.B1.Whir.Loops
 public import LeanVM.Guest.B1.Main.FramesP
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Whir.DataSpecP
 public import LeanVM.Guest.B1.Opening.Interface
 import LeanVM.Protocol.Verifier.EqKernel
@@ -35,7 +35,7 @@ import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

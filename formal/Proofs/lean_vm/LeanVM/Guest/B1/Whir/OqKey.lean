@@ -19,7 +19,7 @@ an index (`oqEntry`) is the entry of its numbers (`oqEntry_oqName`, by `find_nam
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Guest.B1
+open LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 

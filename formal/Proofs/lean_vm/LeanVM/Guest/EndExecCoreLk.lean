@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.CoreResG
 public import LeanVM.Guest.CoreMode.CoreGhost
 import LeanVM.Guest.CoreMode.CoreJump
 import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.Memory.Fresh
+import LeanVM.Core.Memory.Fresh
 
 /-!
 # Linked streams, sound
@@ -33,7 +33,7 @@ families, its semantic obligations and its family's soundness.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.CoreMode
     (CFun CRes CRun GB vw ownG slotW lkK lkB lkRun lkGl lkFam LkAt LkF SemW SigSet WrittenS)
 open LeanVM.Prover.Exec

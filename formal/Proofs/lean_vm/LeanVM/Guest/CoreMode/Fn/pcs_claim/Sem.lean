@@ -13,7 +13,7 @@ public import LeanVM.Guest.CoreMode.Fam.HashSemDefs
 public import LeanVM.Guest.B1.Pcs.HashShape
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -30,9 +30,9 @@ Each states what it reads of the body as a Bool check, run by the kernel on the 
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_claim
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
-open LeanVM.Guest.Value
+open LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 
 public section

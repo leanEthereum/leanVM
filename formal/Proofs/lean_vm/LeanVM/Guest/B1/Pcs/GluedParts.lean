@@ -18,17 +18,17 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Lemmas
+import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
 
 /-!
 # The helpers of `pcs_glued`
 
-`pcs_glued` (`guests/lean_ethereum.py`) dispatches on a level's count `mu` of message variables,
+`pcs_glued` (`LeanVM/Guest/Program/`) dispatches on a level's count `mu` of message variables,
 from `PCS_MU_MIN`, to three families, one specialization a count, and calls `pcs_basis_row`:
 
 * `pcs_vanish_invs__L{mu}` writes the `mu` inverses of the subspace-vanishing values of `mu`
@@ -49,8 +49,8 @@ Converses on a memory holding the honest words: `vanishInvs_complete`, `brLoop0_
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir
 
 @[expose] public section

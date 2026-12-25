@@ -50,7 +50,7 @@ pub struct Execution {
     /// Cells an instruction read before anything wrote them, so the value it read was
     /// ZERO here and prover-chosen in a proof: memory is a committed array and the bus
     /// only forces accesses to one address to *agree*, never that the address was
-    /// written. `zkDSL.md` says don't; this is what says whether the
+    /// written. The guest language's guide (`LeanVM/Dsl/README.md`) says don't; this is what says whether the
     /// emitted code did. A non-empty list means a live value came from outside the
     /// constraint system, so an `assert` on it is vacuous and a published value is
     /// free: the source read a cell nothing stores, or the lowering dropped or

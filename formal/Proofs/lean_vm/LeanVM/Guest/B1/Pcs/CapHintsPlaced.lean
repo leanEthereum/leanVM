@@ -13,8 +13,8 @@ public import LeanVM.Guest.B1.Common.MutePops
 public import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.Bridge.Prefix
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Pow
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Pow
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `pcs_cap_hints`, placed
@@ -40,8 +40,8 @@ their flags.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

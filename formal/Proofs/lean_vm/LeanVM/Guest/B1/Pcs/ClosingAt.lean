@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Pcs.PowerAt
 public import LeanVM.Guest.B1.Pcs.PlainRoundAt
 public import LeanVM.Guest.B1.Common.DemandsO
 public import LeanVM.Guest.B1.Fs.LeafPlaced
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `pcs_closing`, placed
@@ -36,7 +36,7 @@ frame pointers before it (`KidO`, `completeAt_flatDemO`).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (dsObserve)
 open LeanVM.Guest.B1.Main (MemL RegionL)

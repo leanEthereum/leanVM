@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
 import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `pcs_glued`: the runs it reads at loaded counts
@@ -29,8 +29,8 @@ positions and folds by strands of `RES_BATCH` below `qb`'s exponent and one more
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1
-open LeanVM.Guest.B1.Pcs LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.B1
+open LeanVM.Guest.B1.Pcs LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

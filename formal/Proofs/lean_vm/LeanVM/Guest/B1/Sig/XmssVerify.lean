@@ -20,7 +20,7 @@ import Mathlib.Tactic.Ring
 Over Keccak-f[1600] in `Id` every routine of the verifier is a function. `verifyWithKeccak` of the
 fields' key and signature holds exactly when the message digest `D` is a codeword
 (`LeanXmss.Codeword.Valid`) and the tree fold of the leaf of the chains recovered at `D`'s digits
-reaches the key's root (`xmss_verify_iff`). The guest checks those conditions in this order.
+reaches the key's root. The guest checks those conditions in this order.
 
 The guest dispatches the digest a byte at a time: chain `i`'s digit is digit `i mod 4`, most
 significant first, of byte `i / 4` (`digestDigits_val`), and the codeword's digit sum is the sum of
@@ -154,15 +154,6 @@ theorem xmss_verifyFields_iff (pk : PublicKeyFields) (msg : Message) (σ : Signa
     simp only [Id.run_bind, Id.run_pure, hd, Bool.false_eq_true, false_iff, not_and]
     exact fun h ↦ absurd h hv
 
-/-- **leanXMSS verification with Keccak-256**, of the fields' key and signature. -/
-theorem xmss_verify_iff (pk : PublicKeyFields) (msg : Message) (σ : SignatureFields) :
-    verifyWithKeccak pk.toPublicKey msg σ.toSignature = true ↔
-      Codeword.Valid (xmssDigest pk.parameter pk.root σ.leafIndex σ msg) ∧
-        xmssRoot pk.parameter σ.leafIndex σ (xmssDigest pk.parameter pk.root σ.leafIndex σ msg) =
-          pk.root := by
-  rw [verifyWithKeccak, verify_toPublicKey, SignatureFields.toSignature_fields]
-  exact xmss_verifyFields_iff pk msg σ
-
 /-- **leanXMSS verification with Keccak-256** of a key and the fields' signature. -/
 theorem xmss_verify_fields_iff (pk : PublicKey) (msg : Message) (σ : SignatureFields) :
     verifyWithKeccak pk msg σ.toSignature = true ↔
@@ -171,15 +162,6 @@ theorem xmss_verify_fields_iff (pk : PublicKey) (msg : Message) (σ : SignatureF
           (xmssDigest pk.fields.parameter pk.fields.root σ.leafIndex σ msg) = pk.fields.root := by
   rw [verifyWithKeccak, Fields.verify, SignatureFields.toSignature_fields]
   exact xmss_verifyFields_iff pk.fields msg σ
-
-/-- **leanXMSS verification with Keccak-256**, of any key and signature: through their fields. -/
-theorem xmss_verify_iff_fields (pk : PublicKey) (msg : Message) (σ : Signature) :
-    verifyWithKeccak pk msg σ = true ↔
-      Codeword.Valid (xmssDigest pk.fields.parameter pk.fields.root σ.fields.leafIndex σ.fields msg) ∧
-        xmssRoot pk.fields.parameter σ.fields.leafIndex σ.fields
-          (xmssDigest pk.fields.parameter pk.fields.root σ.fields.leafIndex σ.fields msg) =
-            pk.fields.root := by
-  rw [← xmss_verify_fields_iff pk msg σ.fields, σ.fields_toSignature]
 
 end
 end LeanVM.Guest.B1.Sig

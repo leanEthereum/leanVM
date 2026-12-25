@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Sig.WotsRef
 public import LeanVM.Guest.B1.Sig.KeyStream
-public import LeanVM.Guest.B1.Sig.ByteValue
 public import LeanVM.Guest.B1.Sig.SphNames
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -18,7 +17,7 @@ import LeanVM.Guest.Data.Consts
 # `sp_layer`, from its source
 
 `spLayerRef` is `sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w)` of
-`guests/lean_ethereum.py`, a function the leanSPHINCS check calls once a layer, with its `@inline`
+`LeanVM/Guest/Program/`, a function the leanSPHINCS check calls once a layer, with its `inline_fn`
 helpers (`byte_value`, `sp_digit`, `wots_chain`, `stream_hash`) expanded, as commands on named words
 (`LeanVM.Guest.Ref.Lang`): one WOTS+C key on the slot `(signed0, signed1)` the hash below wrote.
 
@@ -47,9 +46,12 @@ to them.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 @[expose] public section
+
+/-- `g^255`, the bound of a range check below `256`. -/
+def bound256W : E := word 9223372036854810629 0
 
 /-! ## Constants -/
 

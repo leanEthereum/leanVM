@@ -5,7 +5,7 @@ public import NativeVm.Model.Gkr
 /-!
 # Phase 3: the bus
 
-Models `verifyBusBalance` (`Statement/Verifier/Bus.lean`, `Statement/Verifier/Lib.lean`, `bus.rs`),
+Models `verifyBusBalance` (`Spec/Verifier/Bus.lean`, `Spec/Verifier/Lib.lean`, `bus.rs`),
 with `busLayout`, `fingerprints`, `blockForm` and `accumulateSide`.
 
 **Takes** the layout. **Reads** the slot point, whose `eqKernel` weighs the tuple slots, and `β`,

@@ -8,13 +8,13 @@
 
 module
 
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.Word
-public import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Renumber
+public import LeanVM.Core.Word
+public import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Parameters.Field
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.Generator
 
 /-!
@@ -46,7 +46,7 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -189,9 +189,6 @@ words: `x` and `k / x` are readable addresses (`rangeCheck_iff` makes it `x = g^
 memory image of at most `2^32` words). -/
 def RangeChecked (rd : K → Option E) (x k : E) : Prop :=
   ∃ y t1 t2 : E, LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2
-
-theorem WinTabs.lt {rd : K → Option E} {tabs : E} (h : WinTabs rd tabs) {n : ℕ} (hn : n < 2 ^ 11) :
-    LoadHolds rd tabs n (eOfNat n) := h n hn
 
 /-! ## Building valuations -/
 
@@ -457,7 +454,6 @@ theorem holds_ite_noRet {C : CallRel} {rd : Reader} {σ : Val} (c : V) (z n : Li
   rw [holds_noRet (.ite c z n) (by simp [Stmt.noRet, hz, hn]) next kret]
   rfl
 
-
 /-- **Function `f` of `P` has parameters `ps` and body `b`**, the body compared by `stmtsEqb`: the
 check that ties a function to its template, decided by the kernel. -/
 def fnIs (P : Program) (f : FnId) (ps : List V) (b : List Stmt) : Bool :=
@@ -476,4 +472,3 @@ theorem fnIs_sound {P : Program} {f : FnId} {ps : List V} {b : List Stmt} (h : f
 
 end
 end LeanVM.Guest.B1
-

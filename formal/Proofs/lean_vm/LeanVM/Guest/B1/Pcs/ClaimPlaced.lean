@@ -38,8 +38,8 @@ caller's words and its three buffers (`claimOwnBufs`), and the call is complete 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Memory LeanVM.Guest.B1 LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Memory LeanVM.Guest.B1 LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen kToNat)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL spliceS)

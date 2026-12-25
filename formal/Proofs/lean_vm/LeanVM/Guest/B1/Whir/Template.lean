@@ -11,23 +11,23 @@ module
 
 public import LeanVM.Guest.B1.Whir.Config
 public import LeanVM.Guest.B1.Whir.Split
-public import LeanVM.Guest.Word
-public import LeanVM.Guest.Pow
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Word
+public import LeanVM.Guest.PowTree
+public import LeanVM.Core.Renumber
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.QueryRecord
 public import LeanVM.Guest.B1.Bits.GrindT
 public import LeanVM.Guest.B1.Fs.Templates
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import Mathlib.Data.Nat.Bits
 
 /-!
 # The template of `open_stacked`
 
-`osBody c` is the body of `open_stacked__L{c.m}` (`lean_ethereum.py`, `open_stacked`, G below) at
+`osBody c` is the body of `open_stacked__L{c.m}` (`Guest/Program`, `open_stacked`, G below) at
 the configuration `c = osCfg m`, value by value as the expansion numbers it: every block takes the
 state `OsSt` (the first free value `k`, the sponge's pointer, the cursor as a base value and
 a word offset, the running claim, the padding run once set, the shifted pointers materialized so
@@ -46,7 +46,7 @@ into a helper specialized on that rate's row (`level_positions`, `level_queries`
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Protocol
 
 @[expose] public section
 
@@ -80,7 +80,7 @@ cells `xs`, the padding run's zeros from `z` past them (`rateIns`), then the sta
 def osPerm (k : ℕ) (xs : List ℕ) (z cap out : ℕ) : Stmt :=
   permA (rateIns k (xs.map V.n) z ++ osRun cap 5) (osRun out 13) z
 
-/-- The padding run a frame's first permutation that reads a zero sets (`keccak_pad_run`), at its
+/-- The padding run a frame's first permutation that reads a zero sets, at its
 first use: the statements, its first cell (its zeros follow) and the next free value. -/
 def osPad (pad : Option ℕ) (k : ℕ) : List Stmt × ℕ × ℕ :=
   match pad with
@@ -100,7 +100,7 @@ def hsScale (v bits c init : ℕ) : ℕ :=
 
 /-! ## Materialized pointers -/
 
-/-- A shifted pointer the body materialized (`Mat`, `Guest/Expand.lean`): `out = base·g^exp`,
+/-- A shifted pointer the body materialized: `out = base·g^exp`,
 made as `src·g^dist`. -/
 structure OsMat where
   base : ℕ
@@ -501,7 +501,7 @@ def osPositionsName (lv : OsLv) : FnId := specId levelPositionsS [lv.depth, lv.c
 abbrev resBatch : ℕ := guest_const% RES_BATCH
 
 /-- A level's `level_rate` values: the padding run where the level sets it and the closing lane of a
-two-to-one hash (`0x80` at byte `7`), which a match of `@inline` arms sets above it, the match on the
+two-to-one hash (`0x80` at byte `7`), which a match of `inline_fn` arms sets above it, the match on the
 rate, arm `r` setting `g^posOff`, `g^squeezes`, `g^(n / resBatch)`, `g^(n % resBatch)` of its row
 (the first arm's constants then the four targets interleaved, the other arms' constants after
 them), then the level's queries' cells `queries·g^posOff`. -/

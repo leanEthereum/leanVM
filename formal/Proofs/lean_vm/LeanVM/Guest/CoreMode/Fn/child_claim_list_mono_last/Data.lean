@@ -9,7 +9,7 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 public import LeanVM.Guest.B1.Digest.ListFns
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
@@ -22,7 +22,7 @@ import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L16_L3»
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.B1.Digest (listFns5 listFns3)
 
 @[expose] public section
@@ -54,7 +54,7 @@ def mlStride3 : ℕ := val% «child_claim_list_mono_last__L16_L3» "gap@2" - mlG
 /-- The gaps' stride at `nc` cells an entry, a compiled size. -/
 def mlStride (nc : ℕ) : ℕ := bif nc == guest_const% PCS_CELLS then mlStride3 else mlStride5
 
-/-- Its links (`CoreMode.mlGl`): its caller's cell `2` (the entries) its one ghost slot, after its
+/-- Its links: its caller's cell `2` (the entries) its one ghost slot, after its
 four parameters, cell `5` its parameter `limit_g`. -/
 def mlLinks : List (ℕ × ℕ × ℕ) := [(2, 4, 0), (5, valf% «child_claim_list_mono_last» "limit_g", 0)]
 

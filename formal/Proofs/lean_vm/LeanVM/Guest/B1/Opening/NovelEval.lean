@@ -17,11 +17,9 @@ import LeanVM.Protocol.Whir.SubspaceAt
 /-!
 # `novel_eval` against the verifier's `novelEval`
 
-The verifier evaluates coefficients `cs` at `x` as `novelEval cs (subspaceAt μ x)`, the
-normalized `Ŵ_i(x) = W_i(x)/W_i(β_i)`. The guest folds them over the unnormalized chain
-`W_0 = x`, `W_(i+1) = W_i (W_i + W_i(β_i))` (`residualChain` in `final_folds` and
-`residual_query`; `wsChain` is the same chain over values in `K`), coefficient `c` scaled by `Π_(i < bits, c_i = 1) W_i(β_i)⁻¹` (`hsNorm`, from
-`VANISH_INVS_BY_COLS`, `open_stacked`'s `hs`), possibly times one more scalar `s`:
+The verifier evaluates coefficients `cs` at `x` as `novelEval cs (subspaceAt μ x)`, the normalized `Ŵ_i(x) =
+W_i(x)/W_i(β_i)`. The guest folds them over the unnormalized chain `W_0 = x`, `W_(i+1) = W_i (W_i + W_i(β_i))`
+(`residualChain` in `final_folds` and `residual_query`;
 
 * `chain_vanishing`: a chain by the roots of `subspaceRoots μ` is `W_i(x)`, `i ≤ μ`
   (`residualChain_vanishing`);

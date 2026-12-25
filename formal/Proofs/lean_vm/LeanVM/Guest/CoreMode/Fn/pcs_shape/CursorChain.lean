@@ -21,7 +21,7 @@ import LeanVM.Guest.Data.ValNames.pcs_open
 import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 import LeanVM.Guest.Data.ValNames.pcs_final
 import LeanVM.Guest.Data.Source
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -44,10 +44,10 @@ in the next record.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Guest.B1 (loadHolds_unique loadHolds_mul_gen_pow)
-open LeanVM.Guest.Value (gen_pow_inj gen_pow_eq_ofK)
+open LeanVM.Core.Value (gen_pow_inj gen_pow_eq_ofK)
 open LeanVM.Guest.CoreMode.Own.pcs_shape
     (field readsOf curOff curCheck curCheck_ok roundReads foldsOf tailOf)
 open LeanVM.Guest.Res (scanCall)

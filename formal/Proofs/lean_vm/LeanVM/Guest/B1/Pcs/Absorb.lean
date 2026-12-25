@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Eq.RsEqRun
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.KernelRfl
 meta import LeanVM.Guest.Ref.Elab
@@ -33,7 +33,7 @@ against a map computed when this module is elaborated).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 

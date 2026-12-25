@@ -34,7 +34,7 @@ functions that write the cells, of those that pass them on and of `pcs_glued` st
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Guest.B1.Pcs
 open LeanVM.Protocol.Verifier (gen)
 

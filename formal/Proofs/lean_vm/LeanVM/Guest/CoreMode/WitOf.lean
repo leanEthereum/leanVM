@@ -11,6 +11,8 @@ public import LeanVM.Guest.CoreMode.Defs
 
 namespace LeanVM.Guest.CoreMode
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- The write events `a`, `a + 1`, …, `n` of them. -/

@@ -15,7 +15,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import LeanVM.KernelRfl
 import Mathlib.Data.List.GetD
 
@@ -23,7 +23,7 @@ import Mathlib.Data.List.GetD
 # `pcs_final_scaled`, `pcs_final_folds`
 
 The final level of leanPCS's opening checks every query's row against the final polynomial, of
-`yr` variables, `1 ≤ yr ≤ PCS_YR_CAP` (`guests/lean_ethereum.py`):
+`yr` variables, `1 ≤ yr ≤ PCS_YR_CAP` (`LeanVM/Guest/Program/`):
 
 * `pcs_final_scaled(msg, hs, yr)` writes at `hs` the polynomial's `2^yr` coefficients, coefficient
   `c` times the normalizers of the basis elements whose bits `c` has (`hsNorm`), a product of the
@@ -39,8 +39,8 @@ The final level of leanPCS's opening checks every query's row against the final 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (FnIs osParams hsScale lrVo ffTable ffTable_ok ffBody ffLoopBody
   MeaningFinalFolds ff_sound ffVal ffVal_eq_novelEval osVals osVals_getD vanish_cols vanish_val
   ofBits_hsScale_norm)

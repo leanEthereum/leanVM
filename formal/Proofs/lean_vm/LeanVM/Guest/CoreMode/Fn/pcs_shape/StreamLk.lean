@@ -17,7 +17,7 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorQ
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeDefs
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorFam
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorOpen
-import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.B1.Common.Find
 
 /-!
@@ -40,7 +40,7 @@ call of a function with a link, that function's run written.
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
 open LeanVM.Guest.B1.Pcs
 open LeanVM.Prover.Exec (maxCells)

@@ -47,7 +47,6 @@ theorem nodeCellBytes_le (c : Node.Claim) : Auto.LeanVM.Node.cellBytes.c0.price 
   link_norm
   omega
 
-
 /-! ## A statement's claim of its five cells -/
 
 /-- **A statement's claim read off its five cells**: their bytes, then the key's and the message's

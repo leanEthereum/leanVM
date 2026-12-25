@@ -15,8 +15,8 @@ pub(super) enum ClaimSite {
     MemoryLimb { column: usize },
 }
 
-/// The guest's `COORD_KIND_*` code for a coordinate (`guests/lean_ethereum.py`),
-/// shared by its `COORD_TYPE` and `TERM_TYPE` arrays.
+/// The guest's `COORD_KIND_*` code for a coordinate
+/// (`formal/Proofs/lean_vm/LeanVM/Guest/Program/Config.lean`), shared by its `COORD_TYPE` and `TERM_TYPE` arrays.
 pub(super) fn coord_kind(c: &Coord) -> usize {
     match c {
         Coord::Const(_) => 0,

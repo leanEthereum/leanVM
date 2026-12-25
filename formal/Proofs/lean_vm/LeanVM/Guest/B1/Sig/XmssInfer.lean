@@ -22,7 +22,7 @@ wrong entry can only make a check fail.
 
 namespace LeanVM.Guest.Ref
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 public section
 

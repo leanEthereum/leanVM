@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.AbsorbRef
 public import LeanVM.Guest.B1.Pcs.TailRef
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -25,8 +25,8 @@ the cells `pcs_absorb` returned, by a `match` of calls.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.B1.Digest LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Guest.B1.Digest LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

@@ -5,6 +5,8 @@ __pycache__/
 # Never committed: papers and previews kept beside the repo, LaTeX scratch.
 /*.pdf
 *.tex.tex
+# The guest the Lean back end compiles, which crates/aggregation/build.rs writes or downloads.
+/guest/compiled.txt*
 
 # formal/
 # Lake builds and dependencies, in every project
@@ -23,25 +25,20 @@ __pycache__/
 
 # What `Proofs/lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
 /formal/Spec/Data/
-/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestPlaces.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestPlaces/
+/formal/Proofs/lean_vm/LeanVM/Guest/Deployed/Data.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Piece/
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Placed/
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Trace/
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Traced.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Obl/Eval/
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Obl/GuestXTab.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Data/
 /formal/Proofs/lean_vm/LeanVM/Guest/Pack/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked/
-/formal/Proofs/lean_vm/LeanVM/Guest/Checked.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/Emit/Glue/
-/formal/Proofs/lean_vm/LeanVM/Guest/Emit/All.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/VsAt.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/WalkKnownAll.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/WalkLqAll.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/WalkLqOk[0-9]*.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/WalkOqAll.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/WalkOqOk[0-9]*.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/WalkOsAll.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/WalkOsOk[0-9]*.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/WalkPcsAll.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/WalkPcsOk.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Bits/QueryWindowsData.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Opening/Level0Body[0-9]*.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Opening/QueriesBody[0-9]*.lean
@@ -59,7 +56,6 @@ __pycache__/
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/APull.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/BGlueGen.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/SGrpT.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/SShT.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/Stores.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/Data[0-9]*.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/DataAll.lean
@@ -68,10 +64,6 @@ __pycache__/
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/HelperFind[0-9]*.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/HelperTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/MatPlan.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/B2C/Chained/
-/formal/Proofs/lean_vm/LeanVM/Guest/B2C/Chained.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/B2C/Shared/
-/formal/Proofs/lean_vm/LeanVM/Guest/B2C/Shared.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Count/Deployed*.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Count/Fast.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Count/MvCount*.lean
@@ -106,41 +98,28 @@ __pycache__/
 /formal/Proofs/lean_vm/tests/fixtures/lean_pcs/
 # What `Proofs/lean_vm/scripts/b1c-vt` writes
 /formal/Proofs/lean_vm/scripts/b1c-vt/**/vt_ir.txt
-# What the core route's, the hint bridge's and the count step's generators write (`regen-guest.sh`'s `core`, `vt`,
-# `bridge`, `core-mode`, `decoder` steps): never committed either. Not the core route's contracts
-# (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
+# What the core route's and the count step's generators write (`regen-guest.sh`'s `core`, `vt`, `core-mode`, `decoder`
+# steps): never committed either.
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestLanes.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Fast/XmssTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Fast/SphincsTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Sites/Cells.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/Align/
-/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/AlignCtx/
-/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/AllocChk/
-/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/Chk/
-/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/JumpCells/
-/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/PairChk/
-/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/ProgAl/
-/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/WitChk/
-/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/ProgAlData.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/IdxData.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/AlignOk/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenCert/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenDataC/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenDataLC/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenOk/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenPair/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenSig/
+# By name: `regen-guest.sh` removes a generated module here that no rule names (`scripts/genfiles.py --orphans`).
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/*/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/All.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/Carry*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/CertAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/Down*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/ExpCarry*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/Fn*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/GlCallers.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/Hc.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/LoopCheck*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/MonoWalkOk.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/TermCallers.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenHL/
 /formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenW/
 /formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenWL/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GlueA/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GlueC/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GlueE/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GlueP/
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GlueG.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Pack/
 /formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Pows/
 
 

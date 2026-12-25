@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Pcs.Records
 public import LeanVM.Guest.B1.Common.Family
 public import LeanVM.Guest.B1.Opening.QueriesT
 public import LeanVM.Guest.ExpTables
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_path__L
 
@@ -37,7 +37,7 @@ tie `c` and its window count `w`: `c < 3 + QW · w`, `1 ≤ w ≤ 4`. Its helper
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 
 @[expose] public section
 

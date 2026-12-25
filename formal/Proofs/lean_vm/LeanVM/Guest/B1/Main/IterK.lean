@@ -6,9 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 namespace LeanVM.Guest.B1.Main
+
+open LeanVM.Core
 
 @[expose] public section
 

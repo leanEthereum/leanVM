@@ -14,10 +14,12 @@ public import LeanVM.Guest.B1.Tables.VtC.Calls
 public import LeanVM.Guest.B1.Tables.VtC.Flat
 public import LeanVM.Guest.B1.Tables.Kids.Loop10C
 public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.Common.RunsInj
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `verify_tables`, placed with demands
@@ -38,7 +40,7 @@ loop's records name the runs of its frames.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr loopOut)
@@ -107,12 +109,21 @@ private theorem vt_runRet : stmtsEqb [.atom (.frameAddr (.n vtPtr) (.n vtLastOut
     ((val% «verify_tables» "nxt[1]@53") + i)))]
     ((vtPre.drop vtPtrAt).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
+private theorem vt_runAtom {p r : V} {rs : List V} {n : ℕ}
+    (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :
+    Atom.frameAddr p (r :: rs) ∈ blockAtoms (fn% «verify_tables»).body := by
+  rw [vt_body]
+  exact mem_blockAtoms (List.mem_append_left _ (vt_mem_pos h))
+
 private theorem vt_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :
     cert fn_idx% «verify_tables» r + (rs.length + 1) ≤ fs fn_idx% «verify_tables» :=
-  hfit _ _ vt_find p r rs (by
-    rw [vt_body]
-    exact Lift.mem_blockAtoms (List.mem_append_left _ (vt_mem_pos h)))
+  hfit _ _ vt_find p r rs (vt_runAtom h)
+
+/-- **Cells holding one value each place `verify_tables`' two runs apart**: their values are disjoint. -/
+theorem vtRunsApart_of_inj (h : RunsInj cert) : VtRunsApart cert := by
+  have hl : ∀ k k', (V.n k :: (List.range 12).map fun i ↦ V.n (k' + i)).length = 13 := by simp
+  exact h.apart vt_find (vt_runAtom vt_runZcState) (vt_runAtom vt_runRet) (hl _ _) (hl _ _) (by decide) (by decide)
 
 private theorem vt_run_mem (σ : Val) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :

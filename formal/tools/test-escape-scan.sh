@@ -141,6 +141,22 @@ elab "go" : command => do
   | .ok stx => elabCommand stx
   | .error e => throwError e
 LEAN
+# A generated file (one git ignores) sets only the options its generators set, and defines no syntax.
+printf '/gen/\n' > "$work/.gitignore"
+at gen/Clean.lean 0 <<'LEAN'
+import Foo
+set_option Elab.async false
+set_option maxRecDepth 100000 in
+@[expose] public section
+theorem t : True := trivial
+LEAN
+for text in '@[command_elab Lean.Parser.Command.open] def f := g' '@[expose, tactic Lean.Parser.Tactic.skip] def f := g' \
+    'attribute [init] f' 'dsimproc_decl f (x) := g' 'macro "a" : command => `(theorem x : True := trivial)' 'elab "a" : command => pure ()' \
+    'syntax "a" : command' 'initialize pure ()' 'set_option linter.unusedVariables false' \
+    'set_option $(Lean.mkIdent n) true in' 'set_option /- -/ maxRecDepth 1'; do
+  at gen/Word.lean 1 <<<"$text"
+done
+at hand.lean 0 <<<'@[simp] theorem t : True := trivial'
 # Each restricted word alone, so that a word dropped from `RESTRICTED` fails its case.
 for word in addDecl addAndCompile addPreDefinitions withOptions modifyEnv setEnv elabCommand runParserCategory \
     evalTactic run_cmd run_elab run_meta evalExpr evalConst modifyScope setBool setOption \

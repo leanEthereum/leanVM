@@ -6,7 +6,6 @@
 
 module
 
-import LeanVM.Guest.TrieFacts
 public import LeanVM.Guest.CoreMode.HeapCInv
 
 /-!
@@ -17,22 +16,15 @@ facts, words stored, values' monomials, sums, loads' sources, equations, runs at
 A local certificate names them one by one: a read cites a few, each justified once where it is established, and the
 order, residual and path facts its witness uses (pairs of cells, not in the state). `HFact` is one fact,
 `HFact.Holds rd W σ` what it says at a valuation `σ`, memory `rd` and written set `W` (its clause of `StOk`,
-`HeapCInv.lean`, or of `FOk`, `CRes.Holds`, `CCond.Holds`), `CSt.HasAt n` that a state holds it at the key `n`.
+`HeapCInv.lean`, or of `FOk`, `CRes.Holds`, `CCond.Holds`).
 
 * `HFact.Holds.mono`: a fact holding for `W` holds for any larger written set, so a fact established at a position
   holds at every later position of the path.
-* `StOk.fact`: a fact a valid state has holds.
-* `viewAt st0 l`: the state `st0` with the facts of `l` put at their keys (`CSt.putAt`), and `StOk.viewAt`: it is
-  valid where each fact holds. So `heapOkC`'s witness checks (`ptOk`, `rnOk`, `runOk`) and their soundness
-  (`ptOk_ok`, `rnOk_ok`, `runOk_ok`) apply to the few facts a witness reads, wherever each holds. `viewOf` puts a list
-  at keys `0, 1, …`.
 -/
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Exec (Trie)
-open LeanVM.Guest.Check (getF setF)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -102,88 +94,9 @@ def HFact.Holds : HFact → Prop
 
 end
 
-/-- **The state has the fact at the key `n`**: a write event, run, pointer fact, pointer run or stored word at serial
-`n`; a value's monomial, sum or source at its own number (`n` unused); an equation, run at a word or guarantee
-under a selector in its list (`n` unused). An order, residual or path fact is not in the state. -/
-def CSt.HasAt (st : CSt) (n : ℕ) : HFact → Prop
-  | .w c => getF st.sc n = some c
-  | .run R => getF st.rs n = some R
-  | .ptr c offs => getF st.pf n = some (c, offs)
-  | .ptrRun R offs => getF st.pr n = some (R, offs)
-  | .sv c m => getF st.sv n = some (c, m)
-  | .env k c => getF st.env k = some c
-  | .sum k a b => getF st.ad k = some (a, b)
-  | .src k c => getF st.src k = some c
-  | .eq a b => (a, b) ∈ st.eqs
-  | .dq c R => (c, R) ∈ st.dq
-  | .cd e => e ∈ st.cd
-  | .lt .. | .sub .. | .subR .. | .cond _ | .wv .. | .ex _ | .imp .. => False
-
-/-- **The state has the fact**, at some key. -/
-def CSt.Has (st : CSt) (f : HFact) : Prop := ∃ n, st.HasAt n f
-
-/-- The facts that are entries of the state. -/
-def HFact.state : HFact → Bool
-  | .lt .. | .sub .. | .subR .. | .cond _ | .wv .. | .ex _ | .imp .. => false
-  | _ => true
-
-/-- **The trie and key a fact takes** in the state at the key `n`, if one: two facts with the same slot overwrite each
-other. -/
-def HFact.slot (n : ℕ) : HFact → Option (ℕ × ℕ)
-  | .w _ => some (0, n)
-  | .run _ => some (1, n)
-  | .ptr .. => some (2, n)
-  | .ptrRun .. => some (3, n)
-  | .sv .. => some (4, n)
-  | .env k _ => some (5, k)
-  | .sum k .. => some (6, k)
-  | .src k _ => some (7, k)
-  | _ => none
-
-/-- The key a fact's trie is read at, below the tries' size. -/
-def HFact.KeyOk (n : ℕ) : HFact → Prop
-  | .env k _ | .sum k .. | .src k _ => k + 1 < 2 ^ Exec.indexDepth
-  | _ => n + 1 < 2 ^ Exec.indexDepth
-
-/-- **The state with the fact put at the key `n`.** -/
-noncomputable def CSt.putAt (st : CSt) (n : ℕ) : HFact → CSt
-  | .w c => { st with sc := setF c Exec.indexDepth st.sc n }
-  | .run R => { st with rs := setF R Exec.indexDepth st.rs n }
-  | .ptr c offs => { st with pf := setF (c, offs) Exec.indexDepth st.pf n }
-  | .ptrRun R offs => { st with pr := setF (R, offs) Exec.indexDepth st.pr n }
-  | .sv c m => { st with sv := setF (c, m) Exec.indexDepth st.sv n }
-  | .env k c => { st with env := setF c Exec.indexDepth st.env k }
-  | .sum k a b => { st with ad := setF (a, b) Exec.indexDepth st.ad k }
-  | .src k c => { st with src := setF c Exec.indexDepth st.src k }
-  | .eq a b => { st with eqs := (a, b) :: st.eqs }
-  | .dq c R => { st with dq := (c, R) :: st.dq }
-  | .cd e => { st with cd := e :: st.cd }
-  | .lt .. | .sub .. | .subR .. | .cond _ | .wv .. | .ex _ | .imp .. => st
-
-/-- The state with nothing, at the serials `n`, `nr`, `nc`, `nt`. -/
-def CSt.blank (n nr nc nt : ℕ) : CSt := ⟨.nil, .nil, .nil, .nil, .nil, .nil, .nil, .nil, n, nr, nc, nt, [], [], []⟩
-
-/-- **The state `st0` with the facts `l` put at their keys**, in order. -/
-noncomputable def viewAt (st0 : CSt) (l : List (ℕ × HFact)) : CSt := l.foldl (fun st p ↦ st.putAt p.1 p.2) st0
-
-/-- The facts at the keys `k, k + 1, …`. -/
-def numFrom : ℕ → List HFact → List (ℕ × HFact)
-  | _, [] => []
-  | k, f :: fs => (k, f) :: numFrom (k + 1) fs
-
-/-- **The state of a list of facts**, at the keys `0, 1, …`, over `st0`. -/
-noncomputable def viewOf (st0 : CSt) (fs : List HFact) : CSt := viewAt st0 (numFrom 0 fs)
-
-theorem viewAt_cons (st0 : CSt) (p : ℕ × HFact) (l : List (ℕ × HFact)) :
-    viewAt st0 (p :: l) = viewAt (st0.putAt p.1 p.2) l := rfl
-
 section
 
 variable {rd : Reader} {W W' : K → Prop} {σ : Val}
-
-theorem getF_setF_or {α : Type} {a b : α} {t : Trie α} {n m : ℕ} (h : getF (setF a Exec.indexDepth t n) m = some b) :
-    getF t m = some b ∨ b = a :=
-  (Check.getF_setF h).elim (fun h ↦ .inr h.2) .inl
 
 /-- **A fact holds in any larger written set.** -/
 theorem HFact.Holds.mono (hw : ∀ x, W x → W' x) : ∀ {f : HFact}, f.Holds rd W σ → f.Holds rd W' σ
@@ -198,99 +111,6 @@ theorem HFact.Holds.mono (hw : ∀ x, W x → W' x) : ∀ {f : HFact}, f.Holds r
   | .lt .., h | .sub .., h | .subR .., h | .cond _, h | .ex _, h => h
   | .wv .., h => ⟨hw _ h.1, h.2⟩
   | .imp .., h => fun hc ↦ HFact.Holds.mono hw (h hc)
-
-/-- **A fact a valid state has holds.** -/
-theorem StOk.factAt {st : CSt} (h : StOk rd W σ st) {n : ℕ} : ∀ {f : HFact}, st.HasAt n f → f.Holds rd W σ
-  | .w c, hf => h.sc n c hf
-  | .run R, hf => h.rs n R hf
-  | .ptr c offs, hf => h.pf n (c, offs) hf
-  | .ptrRun R offs, hf => h.pr n (R, offs) hf
-  | .sv c m, hf => h.sv n (c, m) hf
-  | .env k c, hf => h.env k c hf
-  | .sum k a b, hf => h.ad k (a, b) hf
-  | .src k c, hf => h.src k c hf
-  | .eq a b, hf => h.eqs (a, b) hf
-  | .dq c R, hf => h.dq (c, R) hf
-  | .cd e, hf => h.cd e hf
-  | .lt .., hf | .sub .., hf | .subR .., hf | .cond _, hf | .wv .., hf | .ex _, hf | .imp .., hf => hf.elim
-
-theorem StOk.fact {st : CSt} (h : StOk rd W σ st) {f : HFact} (hf : st.Has f) : f.Holds rd W σ :=
-  let ⟨_, hn⟩ := hf; h.factAt hn
-
-/-- **A valid state's every fact.** -/
-theorem StOk.blank (n nr nc nt : ℕ) : StOk rd W σ (CSt.blank n nr nc nt) where
-  env _ _ h := by change getF Trie.nil _ = _ at h; rw [getF_nil] at h; cases h
-  sc _ _ h := by change getF Trie.nil _ = _ at h; rw [getF_nil] at h; cases h
-  rs _ _ h := by change getF Trie.nil _ = _ at h; rw [getF_nil] at h; cases h
-  ad _ _ h := by change getF Trie.nil _ = _ at h; rw [getF_nil] at h; cases h
-  sv _ _ h := by change getF Trie.nil _ = _ at h; rw [getF_nil] at h; cases h
-  src _ _ h := by change getF Trie.nil _ = _ at h; rw [getF_nil] at h; cases h
-  pf _ _ h := by change getF Trie.nil _ = _ at h; rw [getF_nil] at h; cases h
-  pr _ _ h := by change getF Trie.nil _ = _ at h; rw [getF_nil] at h; cases h
-  cd _ h := by cases h
-  eqs _ h := by cases h
-  dq _ h := by cases h
-
-/-- **Putting a fact that holds keeps the state valid.** -/
-theorem StOk.putAt {st : CSt} (h : StOk rd W σ st) (n : ℕ) : ∀ {f : HFact}, f.Holds rd W σ → StOk rd W σ (st.putAt n f)
-  | .w c, hf => ⟨h.env, fun n' c' hn ↦ by
-      change getF (setF c Exec.indexDepth st.sc n) n' = some c' at hn
-      rcases Check.getF_setF hn with ⟨-, rfl⟩ | hn
-      exacts [hf, h.sc n' c' hn], h.rs, h.ad, h.sv, h.src, h.pf, h.pr, h.cd, h.eqs, h.dq⟩
-  | .run R, hf => ⟨h.env, h.sc, fun n' R' hn ↦ by
-      change getF (setF R Exec.indexDepth st.rs n) n' = some R' at hn
-      rcases Check.getF_setF hn with ⟨-, rfl⟩ | hn
-      exacts [hf, h.rs n' R' hn], h.ad, h.sv, h.src, h.pf, h.pr, h.cd, h.eqs, h.dq⟩
-  | .ptr c offs, hf => ⟨h.env, h.sc, h.rs, h.ad, h.sv, h.src, fun n' p hn ↦ by
-      change getF (setF (c, offs) Exec.indexDepth st.pf n) n' = some p at hn
-      rcases Check.getF_setF hn with ⟨-, rfl⟩ | hn
-      exacts [hf, h.pf n' p hn], h.pr, h.cd, h.eqs, h.dq⟩
-  | .ptrRun R offs, hf => ⟨h.env, h.sc, h.rs, h.ad, h.sv, h.src, h.pf, fun n' p hn ↦ by
-      change getF (setF (R, offs) Exec.indexDepth st.pr n) n' = some p at hn
-      rcases Check.getF_setF hn with ⟨-, rfl⟩ | hn
-      exacts [hf, h.pr n' p hn], h.cd, h.eqs, h.dq⟩
-  | .sv c m, hf => ⟨h.env, h.sc, h.rs, h.ad, fun n' p hn ↦ by
-      change getF (setF (c, m) Exec.indexDepth st.sv n) n' = some p at hn
-      rcases Check.getF_setF hn with ⟨-, rfl⟩ | hn
-      exacts [hf, h.sv n' p hn], h.src, h.pf, h.pr, h.cd, h.eqs, h.dq⟩
-  | .env k c, hf => ⟨fun k' c' hk ↦ by
-      change getF (setF c Exec.indexDepth st.env k) k' = some c' at hk
-      rcases Check.getF_setF hk with ⟨rfl, rfl⟩ | hk
-      exacts [hf, h.env k' c' hk], h.sc, h.rs, h.ad, h.sv, h.src, h.pf, h.pr, h.cd, h.eqs, h.dq⟩
-  | .sum k a b, hf => ⟨h.env, h.sc, h.rs, fun k' p hk ↦ by
-      change getF (setF (a, b) Exec.indexDepth st.ad k) k' = some p at hk
-      rcases Check.getF_setF hk with ⟨rfl, rfl⟩ | hk
-      exacts [hf, h.ad k' p hk], h.sv, h.src, h.pf, h.pr, h.cd, h.eqs, h.dq⟩
-  | .src k c, hf => ⟨h.env, h.sc, h.rs, h.ad, h.sv, fun k' c' hk ↦ by
-      change getF (setF c Exec.indexDepth st.src k) k' = some c' at hk
-      rcases Check.getF_setF hk with ⟨rfl, rfl⟩ | hk
-      exacts [hf, h.src k' c' hk], h.pf, h.pr, h.cd, h.eqs, h.dq⟩
-  | .eq a b, hf => ⟨h.env, h.sc, h.rs, h.ad, h.sv, h.src, h.pf, h.pr, h.cd,
-      fun p hp ↦ (List.mem_cons.mp hp).elim (fun e ↦ e ▸ hf) (h.eqs p), h.dq⟩
-  | .dq c R, hf => ⟨h.env, h.sc, h.rs, h.ad, h.sv, h.src, h.pf, h.pr, h.cd, h.eqs,
-      fun p hp ↦ (List.mem_cons.mp hp).elim (fun e ↦ e ▸ hf) (h.dq p)⟩
-  | .cd e, hf => ⟨h.env, h.sc, h.rs, h.ad, h.sv, h.src, h.pf, h.pr,
-      fun e' he ↦ (List.mem_cons.mp he).elim (fun h' ↦ h' ▸ hf) (h.cd e'), h.eqs, h.dq⟩
-  | .lt .., _ | .sub .., _ | .subR .., _ | .cond _, _ | .wv .., _ | .ex _, _ | .imp .., _ => h
-
-/-- **The state of facts that hold is valid.** -/
-theorem StOk.viewAt : ∀ {l : List (ℕ × HFact)} {st0 : CSt}, StOk rd W σ st0 → (∀ p ∈ l, p.2.Holds rd W σ) →
-    StOk rd W σ (viewAt st0 l)
-  | [], _, h, _ => h
-  | p :: l, _, h, hl => by
-    rw [viewAt_cons]
-    exact StOk.viewAt (h.putAt p.1 (hl p List.mem_cons_self)) fun q hq ↦ hl q (List.mem_cons_of_mem _ hq)
-
-theorem mem_numFrom : ∀ {k : ℕ} {fs : List HFact} {p : ℕ × HFact}, p ∈ numFrom k fs → p.2 ∈ fs
-  | _, [], _, h => by simp [numFrom] at h
-  | k, f :: fs, p, h => by
-    rcases List.mem_cons.mp h with rfl | h
-    · exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (mem_numFrom h)
-
-theorem StOk.viewOf {st0 : CSt} (h : StOk rd W σ st0) {fs : List HFact} (hf : ∀ f ∈ fs, f.Holds rd W σ) :
-    StOk rd W σ (viewOf st0 fs) :=
-  h.viewAt fun p hp ↦ hf p.2 (mem_numFrom hp)
 
 end
 

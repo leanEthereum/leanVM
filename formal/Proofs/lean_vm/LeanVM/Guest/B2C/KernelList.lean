@@ -85,3 +85,38 @@ theorem getD_dropR (l : List α) (a c : Nat) (d : α) : (dropR l a).getD c d = l
 
 end
 end LeanVM.Guest.B2C
+
+namespace LeanVM.Guest.Bridge
+
+@[expose] public section
+
+universe u
+
+/-- `l.drop n`, by the recursor on the count (`dropC_eq`): `dropC l (n + 1)` is the tail of `dropC l n`, a term the
+kernel's cache shares between the counts a check reads (a window's pending arms of one `match`). -/
+noncomputable def dropC {α : Type u} (l : List α) (n : Nat) : List α :=
+  Nat.rec (motive := fun _ ↦ List α) l (fun _ r ↦ List.rec (motive := fun _ ↦ List α) [] (fun _ t _ ↦ t) r) n
+
+/-- `l.getD n d`, by the recursors (`getR_eq`), through `dropC`. -/
+noncomputable def getR {α : Type u} (l : List α) (n : Nat) (d : α) : α :=
+  List.rec (motive := fun _ ↦ α) d (fun a _ _ ↦ a) (dropC l n)
+
+theorem dropC_eq {α : Type u} (l : List α) : ∀ n, dropC l n = l.drop n
+  | 0 => rfl
+  | n + 1 => by
+    show List.rec (motive := fun _ ↦ List α) [] (fun _ t _ ↦ t) (dropC l n) = _
+    rw [dropC_eq l n, ← List.tail_drop]
+    cases l.drop n <;> rfl
+
+theorem getR_eq {α : Type u} (l : List α) (n : Nat) (d : α) : getR l n d = l.getD n d := by
+  show List.rec (motive := fun _ ↦ α) d (fun a _ _ ↦ a) (dropC l n) = _
+  rw [dropC_eq, List.getD_eq_getElem?_getD, ← List.head?_drop]
+  cases l.drop n <;> rfl
+
+/-- Compiled code reads by `List.getD`. -/
+@[csimp] theorem getR_eq_getD : @getR.{u} = @List.getD.{u} := by
+  funext α l n d; exact getR_eq l n d
+
+end
+
+end LeanVM.Guest.Bridge

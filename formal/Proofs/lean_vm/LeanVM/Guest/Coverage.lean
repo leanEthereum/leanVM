@@ -15,7 +15,7 @@ import Batteries.Data.List.Perm
 /-!
 # The coverage plan
 
-The guest program (`guests/lean_ethereum.py`) writes every claim a node makes, its raw signatures'
+The guest program (`LeanVM/Guest/Program/`) writes every claim a node makes, its raw signatures'
 then its children's, into a slot of its scheme's region of the coverage table: the declared
 claims' slots, then duplicate slots. The leanPCS statements have a third region, written likewise:
 the raw statements', then the entries of the children's lists. An honest run takes, for each claim

@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Sig.PlacedZeroK.LPass
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
+open LeanVM.Core
+
 @[expose] public section
 
 theorem l_chunk_0 : lChunk 0 := by decide +kernel

@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.SelArm
+public import LeanVM.Core.Memory.SelArm
 public import LeanVM.Guest.B1.Tables.FlatAt
 
 /-!
@@ -22,7 +22,7 @@ It is `B1/Place/OsPlaceR.lean`'s `walk_selRet` for a body with branches of atoms
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1
 
 @[expose] public section

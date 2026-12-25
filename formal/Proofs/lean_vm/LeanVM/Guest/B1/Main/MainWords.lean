@@ -28,7 +28,7 @@ Component bounds: `dvB_le` (`da_verify`, linear in its blobs and padded blobs), 
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1 (Kid kidsBoundL)
 open LeanVM.Guest.B1.Digest (ListFns listFnsAll listFns5 listFns3 listFns5_mem listFns3_mem)

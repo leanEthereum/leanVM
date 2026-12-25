@@ -14,11 +14,11 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.aggregate_claims
 import LeanVM.Guest.Value.KeccakConst
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.B1.Common.MemSize
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.KernelRfl
 import Mathlib.Tactic.FinCases
 
@@ -26,7 +26,7 @@ import Mathlib.Tactic.FinCases
 # `aggregate_claims`' body
 
 `aggregate_claims(n_children_g, child_pi, child_fresh, child_carried, defer_stmt)`
-(`guests/lean_ethereum.py`). `aggFn` is the function with its two hints' cells, the buffer
+(`LeanVM/Guest/Program/`). `aggFn` is the function with its two hints' cells, the buffer
 `bc_sumcheck_msgs` and `bc_star_hint`, as two more parameters, so that its condition names them:
 `agg_iff` (`vc`, then the kernel compares the computed condition with `AggV`):
 
@@ -46,7 +46,7 @@ import Mathlib.Tactic.FinCases
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
 

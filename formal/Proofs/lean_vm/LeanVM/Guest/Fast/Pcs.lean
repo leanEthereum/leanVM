@@ -20,7 +20,7 @@ decoder's frame map, keyed by index, gives it.
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs
 open LeanVM.Protocol.Verifier LeanPcs
 
 @[expose] public section

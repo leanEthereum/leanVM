@@ -13,6 +13,8 @@ import LeanVM.Guest.B1.Place.ArmK
 
 namespace LeanVM.Guest.B1.Arm
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- Group 4's two checks in one kernel evaluation, which shares each function's callees' check (`idxdCallees`). -/

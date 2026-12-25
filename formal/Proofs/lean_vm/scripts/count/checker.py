@@ -218,16 +218,6 @@ def atomB(cx, rho, s):
     return acc0(), rho
 
 
-def block_env(cx, rho, ss):
-    """The constants and bounds after a block's top-level atoms (`blockEnv`)."""
-    for s in ss:
-        if s[0] == 'atom':
-            r = atomB(cx, rho, s)
-            if r is None: return rho
-            rho = r[1]
-    return rho
-
-
 def blockB(cx, rho, ss):
     # each statement's bound in turn (`rho` changing at an atom only), then added from the last: `add(first, add(second, ..))`
     parts = []

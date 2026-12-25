@@ -16,10 +16,10 @@ public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.B1.Gkr.GlsWords
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Lemmas
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -43,8 +43,8 @@ demand, and the function lays the chain out after it.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr ptr_add ptr_limb ptr_mul_gen_limb)
 open LeanVM.Guest.B1.Whir (FnIs osParams)
@@ -163,7 +163,7 @@ theorem foldRoundsBody_eq (bits : ℕ) (loop : FnId) :
 branch, the chain's `HeapBuf` of the size at the value `8`, no frame run, the guarded call of the
 loop, and the loads of the chain's first and last pairs. -/
 theorem foldRoundsPre_chk (bits : ℕ) (loop : FnId) :
-    (foldRoundsPre bits loop).all LeanVM.Guest.Core.Stmt.flat = true ∧
+    (foldRoundsPre bits loop).all LeanVM.Core.Stmt.flat = true ∧
       (foldRoundsPre bits loop).all noLoadIte = true ∧
       (foldRoundsPre bits loop).all Tables.gwNoDisp = true ∧
       (foldRoundsPre bits loop).filterMap Main.Stmt.allocSz = [(.n 9, .inr (.n 8))] ∧

@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Pcs.RoundsStatic
 public import LeanVM.Guest.B1.Digest.PlacedLib
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.NoWitness
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.Size
 
 /-!
 # `pcs_power`, placed
@@ -27,7 +27,7 @@ words (`TotalLe`, which the words' static certificate gives).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Digest (noLoad loads_none)

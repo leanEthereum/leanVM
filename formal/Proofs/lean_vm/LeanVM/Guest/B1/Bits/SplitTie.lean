@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The split tables' tie
@@ -21,7 +21,7 @@ reads no function's core.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

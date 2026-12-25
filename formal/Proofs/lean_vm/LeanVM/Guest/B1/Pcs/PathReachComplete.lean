@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.PathHonest
 import LeanVM.Guest.B1.Opening.WalkTie
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
@@ -33,8 +33,8 @@ A path at the position of the path before: its `w + 1` windows `win`, its fold a
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

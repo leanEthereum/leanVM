@@ -30,7 +30,7 @@ queries. The kernel compares that count with the words certificate once (`querie
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 open LeanVM.Guest.Budget LeanVM.Guest.Count
 
 @[expose] public section

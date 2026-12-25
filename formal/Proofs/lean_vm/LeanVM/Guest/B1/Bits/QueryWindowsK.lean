@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Bits.QueryWindowsK
 
-  `decode_query_windows`'s template copied with the fast forms of the library functions it calls
-  (`Sig.XmssSegK`), for the bodies' checks.
+  `decode_query_windows`'s template copied with the fast forms of the library functions it calls, for the bodies'
+  checks.
 -/
 
 module
@@ -16,11 +16,12 @@ public import LeanVM.Guest.FormsK
 /-!
 # `decode_query_windows`'s template on fast forms
 
-`kernel_copy verbatim` copies `qwBody` (`QueryWindowsT`) as `Sig/XmssSegK.lean` does `main_loop3`'s
-templates, for `kernel_rfl … on_copies`.
+`kernel_copy verbatim` copies `qwBody` (`QueryWindowsT`), for `kernel_rfl … on_copies`.
 -/
 
 namespace LeanVM.Guest.B1
+
+open LeanVM.Core
 
 kernel_copy verbatim qwBody within LeanVM.Guest.B1
   replace ListK.appendK_eq ListK.rangeK_eq B2C.mapR_eq_map FormsK.ite_eq FormsK.gpow_eq

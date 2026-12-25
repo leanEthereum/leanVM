@@ -11,15 +11,15 @@ public import LeanVM.Guest.Ref.Link
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 
 /-!
 # A statement's hash, from its source
 
-`pcs_statement(hl, slot, ksel)` (`guests/lean_ethereum.py`) reads `k` claim hashes' lanes at `hl`,
+`pcs_statement(hl, slot, ksel)` (`LeanVM/Guest/Program/`) reads `k` claim hashes' lanes at `hl`,
 `ksel = g^(k - 1)`: it range checks `ksel`, sets the shape of `k` by a `match`
 (`pcs_statement_shape`), writes the tag's two cells to a heap buffer `msg`, packs the lanes two a
 cell after them (`pcs_pack`), writes the cell after the whole cells (the last lane when `k` is odd,
@@ -35,9 +35,9 @@ of the second's first to `slot`.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.B1.Digest LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Guest.B1.Digest LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (Bytes)
 open LeanVM.Protocol.Verifier (gen)
 

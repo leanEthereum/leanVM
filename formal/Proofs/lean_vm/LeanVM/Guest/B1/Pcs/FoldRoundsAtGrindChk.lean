@@ -31,8 +31,8 @@ over the specializations for the pinned hints.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -48,7 +48,7 @@ def grindLoadOk (bits : ℕ) (q : V × ℕ) : Bool :=
 /-- The block at `bits` is flat atoms without a `HeapBuf`, its one frame run is the state left at
 the value `54`, pointed to by the value after the claim's, and its loads are `grindLoadOk`. -/
 def grindLoopChk (bits : ℕ) : Bool :=
-  (grindLoopA bits).all LeanVM.Guest.Core.Stmt.flat && (grindLoopA bits).all noLoadIte &&
+  (grindLoopA bits).all LeanVM.Core.Stmt.flat && (grindLoopA bits).all noLoadIte &&
     (grindLoopA bits).all Tables.gwNoDisp &&
     ((grindLoopA bits).filterMap Main.Stmt.allocSz).isEmpty &&
     decide ((grindLoopA bits).filterMap Main.Stmt.addrS = [(.n (grindEnd bits + 6), .n 54)]) &&

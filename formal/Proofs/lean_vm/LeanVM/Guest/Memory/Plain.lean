@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 /-!
 # Plain atoms
@@ -16,7 +16,7 @@ its instance's buffers and runs. A module of its own, read by the flat bodies' p
 (`B1/Tables/FlatAt.lean`) and by the opening's walk (`B1/Opening/WalkMatch.lean`).
 -/
 
-namespace LeanVM.Guest.Core
+namespace LeanVM.Core
 
 @[expose] public section
 
@@ -28,4 +28,4 @@ def Atom.plain : Atom → Bool
   | _ => true
 
 end
-end LeanVM.Guest.Core
+end LeanVM.Core

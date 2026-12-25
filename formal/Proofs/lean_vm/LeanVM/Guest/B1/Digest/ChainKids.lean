@@ -11,15 +11,15 @@ public import LeanVM.Guest.B1.Digest.ChainLoop
 public import LeanVM.Guest.B1.Digest.ClaimTail
 public import LeanVM.Guest.B1.Digest.ListHonest
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.LoopPre
+public import LeanVM.Core.Memory.Size
 public import LeanVM.Guest.B1.Main.IterK
 import LeanVM.Guest.B1.Digest.PlacedLib
 import LeanVM.Guest.B1.Digest.CompleteSmall
 import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Memory.Straight
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -35,8 +35,8 @@ route.
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (CompleteAtDTB Returns completeAt_of_rel_pureBat completeAtDTB_of_relIn LowDef
   CompleteAtB.toDTB)

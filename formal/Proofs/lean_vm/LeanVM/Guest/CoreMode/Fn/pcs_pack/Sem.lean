@@ -16,7 +16,7 @@ import LeanVM.Guest.CoreMode.CoreFacts
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.CoreMode.Route
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Clean.Circuit.Explicit
 
 /-!
@@ -36,10 +36,10 @@ contract reads.
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_pack
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
 open LeanVM.Guest.CoreMode.Own.pcs_keccak (runSet_slot)
-open LeanVM.Guest.Value (gen_pow_eq_ofK)
+open LeanVM.Core.Value (gen_pow_eq_ofK)
 
 @[expose] public section
 

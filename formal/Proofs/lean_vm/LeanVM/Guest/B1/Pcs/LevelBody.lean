@@ -12,13 +12,13 @@ public import LeanVM.Guest.B1.Whir.Commit
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 
 /-!
 # `pcs_level`'s body
 
-`pcs_level(lv, ls, pt, tabs, base, folds)` (`guests/lean_ethereum.py`) is a level of leanPCS's
+`pcs_level(lv, ls, pt, tabs, base, folds)` (`LeanVM/Guest/Program/`) is a level of leanPCS's
 opening before the final one. Its two specializations, level `0`'s (`base = 1`, `PCS_FOLD_0`
 rounds) and a later level's (`base = 0`, `PCS_FOLD` rounds), differ in the constant `g^folds` and
 in the tree they call, so one template over the two serves both:
@@ -39,8 +39,8 @@ template.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (FnIs osParams queryGrind)
 
 @[expose] public section

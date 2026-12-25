@@ -10,15 +10,15 @@ public import LeanVM.Guest.B1.Pcs.PairFns
 public import LeanVM.Guest.B1.Pcs.HashShape
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Vc
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # `pcs_claim`
 
-`pcs_claim(nsel, tabs, point, oodp, out)` (`guests/lean_ethereum.py`) reads a claim of `2^n`
+`pcs_claim(nsel, tabs, point, oodp, out)` (`LeanVM/Guest/Program/`) reads a claim of `2^n`
 words, `nsel = g^(n - 16)`: it hints the root's five lanes and the `n + 2` elements, lays the
 claim's bytes out in the cells of a message buffer after the claim tag's two, hashes them
 (`pcs_keccak`, `pcs_shake`), writes the claim's record, the point and the out-of-domain point.
@@ -37,7 +37,7 @@ words (`ClaimArm`, `ClaimTail`), the arms' words one table (`claimRows`, `pcs_cl
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

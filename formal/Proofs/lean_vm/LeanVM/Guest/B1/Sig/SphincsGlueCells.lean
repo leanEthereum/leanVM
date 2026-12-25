@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Sig.SphincsDigest
 public import LeanVM.Guest.B1.Sig.SharedSpl
 public import LeanVM.Guest.B1.Sig.SharedSpp
 public import LeanVM.Guest.B1.Sig.SphincsFors
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -28,8 +28,8 @@ windows spell (`spIndexOf`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

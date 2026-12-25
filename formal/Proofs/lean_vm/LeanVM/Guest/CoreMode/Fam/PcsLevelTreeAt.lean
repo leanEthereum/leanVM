@@ -34,7 +34,7 @@ guarantees it: the hypothesis `hwin` names the pointer runs in the signature of 
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_level
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.EndExec
 open LeanVM.Guest.B1.Whir (osParams)

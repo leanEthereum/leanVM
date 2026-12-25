@@ -307,19 +307,6 @@ def raw_scoped(ss, ctx):
                 yield from raw_scoped(x, ctx + raw_spine(x))
 
 
-def raw_atoms(body):
-    """Every atom of a raw body, at any depth."""
-    for s in body:
-        if s[0] == 'a':
-            yield s[1]
-        elif s[0] == 'ite':
-            yield from raw_atoms(s[2])
-            yield from raw_atoms(s[3])
-        elif s[0] == 'match':
-            for x in s[2]:
-                yield from raw_atoms(x)
-
-
 # ---- the hints -----------------------------------------------------------------------------------------------------
 
 def carry_hints(F, carried, up, own, kc):

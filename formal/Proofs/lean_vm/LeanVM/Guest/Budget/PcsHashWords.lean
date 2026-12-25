@@ -34,7 +34,7 @@ their `HeapBuf`s and their callees' words, a callee that places nothing by its o
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 open LeanVM.Guest.Data LeanVM.Guest.Budget LeanVM.Guest.B1.Pcs
 
 @[expose] public section

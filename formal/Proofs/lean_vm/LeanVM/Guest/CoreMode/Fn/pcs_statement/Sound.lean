@@ -33,7 +33,7 @@ static contract's, which the registry's `semReqs` and `semPosts` entries have th
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_statement
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
 open LeanVM.Guest.B1.Pcs (pcsMaxClaims)
 

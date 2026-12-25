@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.Pcs.Shake
-public import LeanVM.Guest.Value.KeccakSponge
+public import LeanVM.Core.Value.KeccakSponge
 
 /-!
 # SHAKE256-320 as a chain of `KECCAK`s
@@ -28,7 +28,7 @@ namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (Bytes)
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Core.Value.Keccak
 
 /-- **SHAKE256-320** over Keccak-f[1600]. -/
 def shake256_320 (data : Bytes) : Digest320 := shake256_320With (M := Id) keccakF1600 data

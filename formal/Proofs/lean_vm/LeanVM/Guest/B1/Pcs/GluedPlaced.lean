@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.Pcs.GluedLeaves
 public import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Whir.Vanish
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 
 /-!
@@ -36,8 +36,8 @@ The folds are a function `fo` of the positions: `level_residual`'s completeness 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Guest.Budget
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget
 open LeanVM.Protocol
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Whir

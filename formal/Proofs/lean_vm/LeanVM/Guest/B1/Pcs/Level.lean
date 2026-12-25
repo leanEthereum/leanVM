@@ -20,9 +20,9 @@ import LeanVM.Guest.B1.Bits.Grind
 import LeanVM.Guest.B1.Tables.Perms
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.LinearCombination
 
@@ -48,8 +48,8 @@ The tree's call is assumed to open a given phase (`MeaningPcsTreeAt`), which is 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (dsObserve dsPowNonce challengeOf rateScalars)
 open LeanVM.Guest.B1.Whir (FnIs osParams queryGrind MeaningLevelPositions oodPt oodQ sqPositions
   sqSample sqCount sq_positions squeezeN_length squeezeN_pend fs_of_pend zeroOf zeroOf_of_meaning

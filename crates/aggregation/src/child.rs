@@ -71,10 +71,10 @@ fn group_runs(groups: impl Iterator<Item = usize>) -> Vec<F192> {
     runs.into_iter().map(count).collect()
 }
 
-/// The guest's witness for verifying one child (`guests/lean_ethereum.py`), built from the layout of an execution of
-/// the `2^kbc`-instruction inner program at the sizes the `summary` the `verifier` crate read out of the child's proof
-/// announces, and from what its replay read: the scalars and each query's whole Merkle path. Nothing here says the
-/// child verifies: the guest's run does.
+/// The guest's witness for verifying one child (`verify_sub`, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`), built
+/// from the layout of an execution of the `2^kbc`-instruction inner program at the sizes the `summary` the `verifier`
+/// crate read out of the child's proof announces, and from what its replay read: the scalars and each query's whole
+/// Merkle path. Nothing here says the child verifies: the guest's run does.
 pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubHints, AggregateError> {
     let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
     let layout = layout_of(kbc, summary.log_memory, rows);

@@ -9,8 +9,8 @@ module
 public import LeanVM.Guest.B1.Pcs.TaggedHash
 public import LeanVM.Guest.B1.Pcs.ByteNat
 public import LeanVM.Guest.Ref.Link
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.Bits
 import LeanVM.Protocol.Pcs.OpenPruned
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
@@ -18,7 +18,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # A coordinate of the out-of-domain point, from its source
 
-`pcs_ood_coordinate(tabs, c0, c1, c2, root_end, b)` (`guests/lean_ethereum.py`) hashes the `54`
+`pcs_ood_coordinate(tabs, c0, c1, c2, root_end, b)` (`LeanVM/Guest/Program/`) hashes the `54`
 bytes of the out-of-domain input in one `KECCAK`: three cells `c0, c1, c2`, the root's last bytes
 `root_end` with the byte `log b` read from the window table (`tabs[b]`) at its byte `5`, the
 padding's `0x01` at its byte `6` and `0x80` at the block's last byte. It splits the digest's two
@@ -34,9 +34,9 @@ returns them as an element of `E`, the last lane first.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.B1.Digest LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Guest.B1.Digest LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (Bytes)
 open LeanVM.Protocol.Verifier (gen)
 open LeanPcs (Digest320 elementOfBytes)

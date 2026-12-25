@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Pcs.LevelBuf
 public import LeanVM.Guest.B1.Place.ArmLay
 import LeanVM.Guest.B1.Place.ArmKidsMem
 import LeanVM.Guest.B1.Whir.QRecs
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Set
 
 /-!
@@ -32,8 +32,8 @@ frame. `completeAt_flatGRBK` composes its callees at the honest valuation.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Protocol.Compile (dsObserve dsPowNonce challengeOf)

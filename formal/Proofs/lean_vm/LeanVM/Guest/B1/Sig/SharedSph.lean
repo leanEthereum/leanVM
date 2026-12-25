@@ -11,9 +11,9 @@ module
 public import LeanVM.Guest.B1.Sig.KeyStream
 public import LeanVM.Guest.B1.Sig.SpToNat
 public import Spec.Guest.Prover
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -32,8 +32,8 @@ import Mathlib.Tactic.Ring
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
@@ -68,15 +68,6 @@ theorem lane_leNat (b : List UInt8) : littleEndianLane b 0 = UInt64.ofNat (leNat
     show 2 ^ (8 * k) = 256 ^ k by rw [pow_mul]; norm_num, leNat_div_mod,
     show (b.take 8).getD k 0 = b.getD k 0 by
       simp [List.getD_eq_getElem?_getD, hk]]
-
-theorem lane_toNat (b : List UInt8) : (littleEndianLane b 0).toNat = leNat (b.take 8) := by
-  have hl : leNat (b.take 8) < 2 ^ 64 := by
-    have := leNat_lt (b.take 8)
-    have h8 : (b.take 8).length ≤ 8 := by simp
-    calc _ < 256 ^ (b.take 8).length := this
-      _ ≤ 256 ^ 8 := Nat.pow_le_pow_right (by norm_num) h8
-      _ = 2 ^ 64 := by norm_num
-  rw [lane_leNat, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hl]
 
 /-- A hint's `K` word of up to eight bytes is the word of their number. -/
 theorem sph_lowBytesWord_eq (b : List UInt8) : Prover.lowBytesWord b = word (leNat (b.take 8)) 0 := by

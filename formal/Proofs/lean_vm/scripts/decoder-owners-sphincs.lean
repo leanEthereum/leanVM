@@ -23,7 +23,7 @@ meta import LeanVM.Guest.B1.Sig.SpLayerRef
 meta import LeanVM.Guest.B1.Sig.SpNameToExpr
 meta import LeanVM.Guest.Fast.Sphincs
 
-open Lean Meta LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
+open Lean Meta LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
 
 /-- The owners of a map's names, by their codes. -/
 meta def ownersOf {X : Type} [Coded X] (m : Map X) : Std.HashMap ℕ ℕ := Id.run do

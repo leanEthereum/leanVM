@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Core.Value.KeccakLayout
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -21,7 +21,7 @@ bytes before and after the value are the prior words' (`KeccakPlacedOk`'s two eq
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

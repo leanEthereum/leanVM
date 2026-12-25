@@ -16,7 +16,7 @@ import LeanVM.Guest.B1.Da.VerifyChk
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.da_weights
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.FlatGB
 import LeanVM.Guest.B1.Da.FlatOut
 public import LeanVM.Guest.B1.Da.VecCChk
@@ -25,7 +25,7 @@ public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.B1.Da.VerifyDefs
 public import LeanVM.Guest.B1.Da.Expand
 import LeanVM.Guest.B1.Da.FacAt
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -54,7 +54,7 @@ words depend on the callees' frame pointers), and returns its buffer and theirs 
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -134,7 +134,7 @@ end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen eOfNat)
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

@@ -8,10 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.KeccakGkr.Lib
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.LinearCombination
@@ -33,7 +33,7 @@ in characteristic two (`localRoundT`). Round `0` from `a₀`, its run from `c₀
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

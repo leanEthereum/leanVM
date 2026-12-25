@@ -11,9 +11,9 @@ public import LeanVM.Guest.B1.Pcs.OpenNode
 public import LeanVM.Guest.B1.Pcs.LevelPartsC
 import LeanVM.Guest.B1.Pcs.OpenSound
 import LeanVM.Guest.B1.KeccakGkr.Lib
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -42,8 +42,8 @@ runs are the cells of the seed's state and of the first squeeze's.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Protocol.Compile (challengeOf)

@@ -23,9 +23,9 @@ public import LeanVM.Guest.B2C.RunsConsec
 import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Lift.OsCallees
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 
 /-!
@@ -51,8 +51,8 @@ tree of `pcs_glued` is exact at every node: `is_zero`'s limbs hint is pinned by 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Guest.Budget
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget
 open LeanVM.Protocol
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Whir

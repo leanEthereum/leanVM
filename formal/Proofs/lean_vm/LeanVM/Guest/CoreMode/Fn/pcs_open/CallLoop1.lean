@@ -21,8 +21,8 @@ public import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.CoreMode.Fn.pcs_path.Sem
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -49,7 +49,7 @@ The counts are the shape record's (`SizeAt`), whose levels and variables add up 
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_open
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.EndExec LeanPcs
 open LeanVM.Guest.B1.Whir (FnIs osParams)

@@ -22,7 +22,7 @@ aggregations.
 
 namespace LeanVMTests.Guest.Hints
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.Hints LeanVM.Guest.Coverage
 
 /-- `n`'s 20 bytes, little-endian. -/

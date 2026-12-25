@@ -10,7 +10,7 @@ public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.CoreMode.HeapCSpec
 import LeanVM.Guest.CoreMode.WalkS
 import LeanVM.Guest.Bridge.Track
-import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Core.Memory.StaticSound
 
 /-!
 # A certificate split at a selector
@@ -24,8 +24,7 @@ word picks walks as the body, and where the path reads the selector (`selRuns`) 
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Exec (Trie)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 
 public section
 

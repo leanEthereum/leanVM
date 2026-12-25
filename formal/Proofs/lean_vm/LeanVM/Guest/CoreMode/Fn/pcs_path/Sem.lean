@@ -19,9 +19,9 @@ import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Guest.B1.Pcs.PathCommon
 import LeanVM.Guest.B1.Pcs.Walk
 import LeanVM.Guest.B1.Opening.WalkPath
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
@@ -55,9 +55,9 @@ windows.
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_path
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.B1.Pcs
+open LeanVM.Core.Value LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.CoreMode.Own.opening_queries
 open LeanVM.Protocol.Verifier (gen)
 open LeanPcs (Walked)

@@ -1,0 +1,55 @@
+name: Compile the guest
+
+# The guest the prover loads (`guest/compiled.txt`) is not committed: the Lean back end compiles it
+# (`formal/Proofs/lean_vm/scripts/compile-guest`). Every workflow whose jobs build `aggregation` calls this one first
+# and hands its upload `compiled-guest` to those jobs (`LEANVM_COMPILED_GUEST`), which then run no Lean. The upload's
+# name is fixed: a run calls this workflow once.
+on:
+  workflow_call:
+    inputs:
+      cold:
+        description: Build from nothing (no cargo build restored), as the nightly runs do
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Pin the ISA, overriding `target-cpu=native` from the cargo configs, so a cached build (its proc macros included) runs
+# on any runner.
+env:
+  RUSTFLAGS: -C target-cpu=haswell
+  # As in lean.yml: a Lean `panic!` aborts the process, so a panic while compiling the guest fails the job.
+  LEAN_ABORT_ON_PANIC: "1"
+  COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
+
+jobs:
+  compile-guest:
+    name: The compiled guest (Lean)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: dtolnay/rust-toolchain@stable
+      # guest-export (`--placeholders`), in the Rust helpers' workspace.
+      - uses: Swatinem/rust-cache@v2
+        if: env.COLD != 'true'
+        with:
+          workspaces: formal/Proofs/lean_vm/scripts
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # From nothing but Mathlib's cache, which the script fetches (`lake exe cache get`).
+      - name: Compile the guest
+        run: formal/Proofs/lean_vm/scripts/compile-guest --digest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest/compiled.txt
+          if-no-files-found: error
+          retention-days: 3
+      # After the upload, so that a caller's jobs that run after a failure have the guest.
+      - name: The committed hashes are this guest's and its sources' (formal/Proofs/lean_vm/scripts/compile-guest --digest writes them)
+        run: git diff --exit-code guest

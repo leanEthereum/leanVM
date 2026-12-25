@@ -23,10 +23,10 @@ def select(*paths):
 class LeanTests(unittest.TestCase):
     def test_a_project_selects_the_projects_that_require_it(self):
         cases = {
-            "formal/Spec/LeanIsa.lean": LEAN,
+            "formal/Spec/LeanIsa.lean": LEAN | RUST,
             "formal/Security/Theorems.lean": LEAN - {"sig_asm"},
             "formal/Proofs/common/Common.lean": {"common", "lean_vm", "vm_asm"},
-            "formal/Proofs/fast/Fast/Keccak.lean": LEAN - {"statement"},
+            "formal/Proofs/fast/Fast/Keccak.lean": LEAN | RUST,
             "formal/Proofs/lean_vm/LeanVM/Cli/GuestCase.lean": {"lean_vm", "vm_asm"},
             "formal/Proofs/elf/Elf.lean": {"sig_asm", "vm_asm"},
             "formal/Bridge/SphincsAsm/Statement/X64.lean": {"sig_asm", "vm_asm"} | SCANS,
@@ -47,13 +47,44 @@ class LeanTests(unittest.TestCase):
         self.assertEqual(select("formal/Proofs/common/lakefile.toml"), {"common", "lean_vm"} | SCANS)
         self.assertEqual(select("formal/Proofs/common/lake-manifest.json"), {"common", "lean_vm"} | SCANS)
         self.assertEqual(select("formal/Proofs/lean_vm/LeanVM/Arithmetization/Statement.lean"), {"lean_vm"} | SCANS)
-        self.assertEqual(select("formal/Proofs/lean_vm/lakefile.lean"), {"lean_vm"} | SCANS)
+        self.assertEqual(select("formal/Proofs/lean_vm/lakefile.lean"), READERS | SCANS)
 
     def test_the_rust_reads_these_lean_files(self):
         self.assertEqual(select("formal/Spec/Verifier/Parameters.lean"), LEAN | RUST)
         self.assertEqual(select("formal/Spec/Schemes/LeanPcsVerifier.lean"), LEAN | RUST)
         self.assertEqual(select("formal/Spec/Prover/Run.lean"), LEAN | RUST)
-        self.assertEqual(select("formal/Proofs/lean_vm/scripts/guest-export/src/main.rs"), {"lean_vm", "statement", "vm_asm"})
+        self.assertEqual(select("formal/Proofs/lean_vm/scripts/guest-export/src/main.rs"), READERS)
+
+    def test_what_the_compiled_guest_is_compiled_from_selects_its_readers(self):
+        for path in ("formal/Proofs/lean_vm/LeanVM/Compiler/Text.lean", "formal/Proofs/lean_vm/LeanVM/Dsl/Builder.lean",
+                     "formal/Proofs/lean_vm/LeanVM/Guest/Program/LeanXmss.lean",
+                     "formal/Proofs/lean_vm/cli/CompileGuest.lean", "formal/Proofs/lean_vm/scripts/compile-guest",
+                     "formal/Proofs/fast/Fast/Keccak.lean", "formal/Spec/Keccak.lean"):
+            self.assertLessEqual(READERS, select(path), path)
+        self.assertEqual(select("formal/Proofs/lean_vm/lakefile.toml"), READERS | SCANS)
+        self.assertEqual(select("formal/Proofs/lean_vm/LeanVM/Guest/Memory.lean"), {"lean_vm", "vm_asm"})
+
+    def test_every_input_of_the_compiled_guest_selects_its_readers(self):
+        # `crates/aggregation/build.rs` compiles the guest again when one of these changes; CI compiles it in the
+        # Rust jobs' `compile-guest` job.
+        with open(os.path.join(ROOT, "crates/aggregation/guest_sources.rs"), encoding="utf-8") as f:
+            inputs = re.search(r"const INPUTS: &\[&str\] = &\[(.*?)\];", f.read(), re.S)[1]
+        for path in re.findall(r'"([^"]+)"', inputs):
+            self.assertLessEqual(READERS, select(path), path)
+        # and the Lean modules it is compiled by (`add_module`)
+        todo, seen = ["formal/Proofs/lean_vm/cli/CompileGuest.lean"], set()
+        while todo:
+            path = todo.pop()
+            if path in seen or not os.path.isfile(os.path.join(ROOT, path)):
+                continue
+            seen.add(path)
+            if "/Guest/Data/" not in path:  # written by `compile-guest`, never committed
+                self.assertLessEqual(READERS, select(path), path)
+            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+                for module in re.findall(r"^(?:public )?(?:meta )?import (?:all )?(\S+)", f.read(), re.M):
+                    todo += [f"formal/{package}{module.replace('.', '/')}.lean"
+                             for package in ("", "Proofs/fast/", "Proofs/common/", "Proofs/lean_vm/")]
+        self.assertGreater(len(seen), 50)
 
     def test_every_lean_file_that_the_rust_names_selects_rust(self):
         lean = re.compile(r'"((?:formal/)?[\w./-]+\.lean)"')
@@ -81,7 +112,7 @@ class LeanTests(unittest.TestCase):
 
 class RustTests(unittest.TestCase):
     def test_the_rust_selects_its_readers(self):
-        for path in ("crates/aggregation/src/lib.rs", "crates/zkdsl_compiler/zkDSL.md", "guests/lean_ethereum.py"):
+        for path in ("crates/aggregation/src/lib.rs", "crates/isa/src/lib.rs", "guest/digests.txt"):
             self.assertEqual(select(path), READERS, path)
         self.assertEqual(select("crates/keccak256/src/lib.rs"), READERS | {"sig_asm"})
         self.assertEqual(select("crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"), READERS | {"sig_asm"})

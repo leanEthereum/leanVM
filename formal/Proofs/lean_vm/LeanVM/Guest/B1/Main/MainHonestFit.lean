@@ -15,7 +15,7 @@ import LeanVM.Guest.Batch.Node
 import LeanVM.Guest.Budget.PcsCap
 import LeanVM.Facts.NodeRelation
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `main`'s honest run fits
@@ -30,11 +30,11 @@ holding its honest buffers.
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Prover (daPick)
 open LeanVM.Guest.Coverage (coveragePlan planSlots)
-open LeanVM.Guest.Value.Keccak (cellsBytes)
+open LeanVM.Core.Value.Keccak (cellsBytes)
 
 @[expose] public section
 

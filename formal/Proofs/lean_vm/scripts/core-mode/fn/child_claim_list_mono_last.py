@@ -19,7 +19,7 @@ def _last(k, cc):
 CONTRACTS = {n: _last(k, cc) for n, (k, cc) in SHAPES.items()}
 
 
-# its reads' shape (`CoreMode.mlSub`) and its links (`CoreMode.mlGl`) by the entry's cells, as its Lean data says: an
+# its reads' shape (`CoreMode.mlSub`) and its links by the entry's cells, as its Lean data says: an
 # entry's cells, the walk's entry, first gap, the gaps' stride, the bound parameter, the caller's cells linked
 # `(d, slot, k)`
 ML_SHAPES = {e[0]: e for e in lean_def('child_claim_list_mono_last', 'Data', 'mlShapes')}
@@ -50,7 +50,7 @@ def ghost(k, r):
 
 
 def gl(k, np):
-    """`CFun.gl` (`CoreMode.mlGl`): its caller's cells linked, `{d: (slot, k)}`, or None."""
+    """Its caller's cells linked, `{d: (slot, k)}`, or None."""
     e = ml_k(k)
     return {d: (b, c) for d, b, c in e[1][5]} if e is not None else None
 

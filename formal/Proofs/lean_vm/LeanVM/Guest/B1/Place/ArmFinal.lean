@@ -31,7 +31,8 @@ import LeanVM.Guest.B1.Merkle.CapLinksAll
 import LeanVM.Guest.B1.Whir.DataAll
 import LeanVM.Guest.B1.Whir.IsZero
 import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `open_stacked`, placed, every arm
@@ -53,7 +54,7 @@ every entry of `lqTable`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -99,7 +100,7 @@ end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout
@@ -107,20 +108,20 @@ open LeanVM.Protocol.Verifier hiding Layout
 @[expose] public section
 
 theorem blockAtoms_append (a b : List Stmt) :
-    Lift.blockAtoms (a ++ b) = Lift.blockAtoms a ++ Lift.blockAtoms b := by
+    blockAtoms (a ++ b) = blockAtoms a ++ blockAtoms b := by
   induction a with
   | nil => rfl
-  | cons s a ih => simp only [List.cons_append, Lift.blockAtoms, ih, List.append_assoc]
+  | cons s a ih => simp only [List.cons_append, blockAtoms, ih, List.append_assoc]
 
 /-- **`level_positions`' squeeze loop's state run fits its frame.** -/
 theorem lpLoop_fit {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hfit : Lift.RunsFit fs cert)
     {e : FnId × FnId × ℕ × ℕ} (he : e ∈ lpTable) : cert e.2.1 (.n 17) + 13 ≤ fs e.2.1 := by
   obtain ⟨fn, hf, -, hb⟩ := (lpTable_ok e he).2
   have hr : osRun 17 13 = .n 17 :: (osRun 17 13).tail := rfl
-  have hm : Atom.frameAddr (.n 33) (.n 17 :: (osRun 17 13).tail) ∈ Lift.blockAtoms fn.body := by
+  have hm : Atom.frameAddr (.n 33) (.n 17 :: (osRun 17 13).tail) ∈ blockAtoms fn.body := by
     rw [hb, ← hr]
     simp only [lpLoopBody, sqLoopBody, blockAtoms_append, List.mem_append]
-    exact Or.inr (Or.inr (Or.inr (Or.inl (by simp [addrT, Lift.blockAtoms, Lift.stmtAtoms]))))
+    exact Or.inr (Or.inr (Or.inr (Or.inl (by simp [addrT, blockAtoms, stmtAtoms]))))
   have h := hfit _ fn hf _ _ _ hm
   rwa [show (osRun 17 13).tail.length + 1 = 13 by simp [osRun]] at h
 
@@ -155,7 +156,7 @@ placed on its meaning and regions within `B`, by `completeRelRegDB_of_iff`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir (AllOk StmtOk)
@@ -198,7 +199,7 @@ end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Lift (anyAtom walk_leafOk calls_nil_of_leafOk)
 
 @[expose] public section
@@ -285,7 +286,7 @@ others' for free (`armExactS_kind`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -325,7 +326,7 @@ end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout

@@ -12,7 +12,7 @@ import all LeanVM.Guest.Data.Functions
 import all Spec.Data.Bytecode
 import LeanVM.Guest.B2C.KernelList
 meta import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.Code
+public import LeanVM.Core.Code
 import LeanVM.Guest.FunctionTable
 public import Security.GuestSoundness
 
@@ -29,13 +29,13 @@ the functions' chunks in layout order, mapped by `toLeanIsaInstruction` (`blocks
 function at pc `0`, which falls through into `main`.
 
 The layout and the chunking are decided once here, over the function table only (`consecutive`,
-`chunked`); `guest_fetch` then gives the instruction at pc `entry + i` of any function by
+`chunked`); `guest_fetch_nat` then gives the instruction at pc `entry + i` of any function by
 evaluating that one instruction, never the program.
 -/
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -96,18 +96,11 @@ theorem guestProgram_eq : guestProgram = assemble Data.functions 19 (by decide) 
 
 theorem codeLen_lt : Data.codeLen < 2 ^ 19 - 1 := by decide
 
-theorem CompiledFunction.wellChunked_of_mem {f : CompiledFunction} (hf : f ∈ Data.functions) :
+theorem _root_.LeanVM.Core.CompiledFunction.wellChunked_of_mem {f : CompiledFunction} (hf : f ∈ Data.functions) :
     f.WellChunked :=
   List.all_eq_true.mp functions_wellChunked f hf
 
-/-- **The fetch lemma**: pc `entry + i` of a guest function holds its instruction `i`. -/
-theorem guest_fetch {f : CompiledFunction} (hf : f ∈ Data.functions) {i : ℕ} (hi : i <
-    f.instructionCount) :
-    guestProgram.fetch (addressOfIndex (f.entryPc + i)) = some (f.instructionAt
-        i).toLeanIsaInstruction :=
-  guestProgram_eq ▸ assemble_fetch functions_consecutive (by have := codeLen_lt; omega) hf hi
-
-/-- `guest_fetch` at a pc and an instruction given as literals: each side condition is one
+/-- The fetch at a pc and an instruction given as literals: each side condition is one
 small evaluation (`decide +kernel`). -/
 theorem guest_fetch_of {f : CompiledFunction} (hf : f ∈ Data.functions) {i pc : ℕ} {ins :
     OffsetInstruction}
@@ -119,12 +112,6 @@ theorem guest_fetch_of {f : CompiledFunction} (hf : f ∈ Data.functions) {i pc 
 theorem mem_functions {j : ℕ} {f : CompiledFunction} (h : Data.functions[j]? = some f) :
     f ∈ Data.functions :=
   List.mem_of_getElem? h
-
-/-- Every pc of a guest function is before the last slot. -/
-theorem guest_pc_lt {f : CompiledFunction} (hf : f ∈ Data.functions) {i : ℕ} (hi : i <
-    f.instructionCount) :
-    f.entryPc + i < 2 ^ guestProgram.logSize - 1 :=
-  Nat.lt_of_lt_of_le (lookup_of_mem functions_consecutive hf hi).2.2 (Nat.le_of_lt codeLen_lt)
 
 /-- Past the functions, the guest holds the padding. -/
 theorem guest_fetch_pad {pc : ℕ} (hpc : Data.codeLen ≤ pc) (hpc' : pc < 2 ^ 19) :

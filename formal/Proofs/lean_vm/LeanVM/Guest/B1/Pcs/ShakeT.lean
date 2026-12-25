@@ -10,12 +10,12 @@ module
 public import LeanVM.Guest.B1.Pcs.Records
 public import LeanVM.Guest.B1.Opening.QueriesT
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 
 /-!
 # The templates of `shake_window` and `shake_part`
 
-`shake_window(node, k)` and `shake_part(node, a)` (`guests/lean_ethereum.py`, with `shake_levels`
+`shake_window(node, k)` and `shake_part(node, a)` (`LeanVM/Guest/Program/`, with `shake_levels`
 inline) are the first `levels` levels of a window whose order bits are `k`'s: six for a window, and
 for a part `partLevels a` levels of bits `partBits a`. `shakeLevelsT k levels` is their body:
 
@@ -34,7 +34,7 @@ for a part `partLevels a` levels of bits `partBits a`. `shakeLevelsT k levels` i
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 
 @[expose] public section
 

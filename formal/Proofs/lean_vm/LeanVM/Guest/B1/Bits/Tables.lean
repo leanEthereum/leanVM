@@ -9,25 +9,25 @@ module
 public import LeanVM.Guest.B1.Bits.Meaning
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.GuestConst
-import LeanVM.Guest.Pow
+import LeanVM.Guest.PowTree
 import LeanVM.Parameters.MulN
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.ValNames.exponent_tables
 meta import LeanVM.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Bridge.AlignDefs
-import LeanVM.Guest.Bridge.AlignRun
-import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.StmtsAppend
+public import LeanVM.Guest.B2C.KernelList
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # `exponent_tables`
 
-`exponent_tables()` (`lean_ethereum.py`) fills a fresh `HeapBuf` of `expTabN` words with constants
+`exponent_tables()` (`Guest/Program`) fills a fresh `HeapBuf` of `expTabN` words with constants
 the compiler folds: `expTabN` pairs `const`, `load`, the squares `0 .. 33` first, then the rank
 keys and the groups' sides `178 .. 235`, then the nibble shares `34 .. 177`, then the bit windows
 `236 + n`, then the split tables, a word of the first then a word of the second (`etOff`). The
@@ -46,14 +46,14 @@ first `236` words (`etWordsN`, by offset) are the honest values in `K`, decided 
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-! ## Runs of products -/
 
-/-- `n` successive squares from `x`: `x, x², x⁴, …`, as `sq_run *= sq_run` computes them. -/
+/-- `n` successive squares from `x`: `x, x², x⁴, …`. -/
 def squares {R : Type} [Mul R] : ℕ → R → List R
   | 0, _ => []
   | n + 1, x => x :: squares n (x * x)
@@ -126,8 +126,6 @@ theorem getElem_nibRuns {R : Type} [Monoid R] (b : R) (J j u : ℕ) (hj : j < J)
       ring
 
 /-! ## The table's words -/
-
-private theorem sideGroupStart_eq : sideGroupStart = Data.arr_SIDE_GROUP_START.map (·.1) := by decide +kernel
 
 /-- A bus block group's side (`SIDE_GROUP_START`, `[0, 9, 18, 24]`). -/
 def groupSide (gi : ℕ) : ℕ := if gi < 9 then 0 else if gi < 18 then 1 else 2

@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Pcs.ShakeT
 /-!
 # The template of `pcs_walk`
 
-`pcs_walk(leaf, wins, rec, w)` (`guests/lean_ethereum.py`) is inline: its statements are part of
+`pcs_walk(leaf, wins, rec, w)` (`LeanVM/Guest/Program/`) is inline: its statements are part of
 every `pcs_path` that walks. `pcsWalkT leaf wins rec w c` is its expansion from the first free value
 `c`, a window `v < w` at `pwAt c v` (`pwWinT`):
 
@@ -28,7 +28,7 @@ the compiler folds into the offsets of the loads that read it.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

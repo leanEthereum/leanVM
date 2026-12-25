@@ -18,7 +18,7 @@ symbols' cells `dvSymCells` built once), the powers `g^i`, `g^h` stepped. **`dvW
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Da LeanVM.Protocol.Verifier LeanVM.Guest.Located
 
 @[expose] public section

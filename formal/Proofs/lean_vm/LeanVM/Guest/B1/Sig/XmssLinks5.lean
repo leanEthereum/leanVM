@@ -12,7 +12,7 @@ public import LeanVM.Guest.Pack.main_loop3.Core
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest.Ref
 
 public section
 

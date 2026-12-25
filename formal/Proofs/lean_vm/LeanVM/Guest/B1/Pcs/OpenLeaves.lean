@@ -32,7 +32,7 @@ out-of-domain point against the closing point. Both are pure and load their call
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash

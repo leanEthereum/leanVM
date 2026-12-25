@@ -29,7 +29,7 @@ namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (Bytes mapM_id)
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Core.Value.Keccak
 
 /-- A tag then zeros to `32` bytes. -/
 def tag32 (tag : Bytes) : Bytes := tag ++ List.replicate (32 - tag.length) 0

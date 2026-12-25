@@ -7,17 +7,17 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Records
-public import LeanVM.Guest.Pow
+public import LeanVM.Core.Pow
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Family
-import LeanVM.Guest.Value.Bits
-public import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Value.Bits
+public import LeanVM.Core.StmtsAppend
 
 /-!
 # `pcs_shape`
 
-`pcs_shape__L{i}(shape)` (`guests/lean_ethereum.py`) writes the shape record of the opening of
+`pcs_shape__L{i}(shape)` (`LeanVM/Guest/Program/`) writes the shape record of the opening of
 `2^(PCS_MIN_VARIABLES + i)` words and returns `0`. Its body is one constant `g^e` and one store a
 cell, the cells read from the `PCS_*` tables:
 
@@ -34,8 +34,8 @@ cell, the cells read from the `PCS_*` tables:
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanPcs
 
 @[expose] public section

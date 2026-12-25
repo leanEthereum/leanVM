@@ -15,7 +15,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_statement
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

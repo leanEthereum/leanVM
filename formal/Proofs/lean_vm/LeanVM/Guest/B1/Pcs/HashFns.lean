@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Pcs.Absorb
 public import LeanVM.Guest.B1.Pcs.Tail
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.KernelRfl
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Pcs.HashFnsRef
@@ -33,7 +33,7 @@ is elaborated.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 
@@ -60,8 +60,8 @@ end
 attribute [local term_elab khMapStx] elabKhMap
 attribute [local term_elab shMapStx] elabShMap
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak LeanVM.Protocol
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

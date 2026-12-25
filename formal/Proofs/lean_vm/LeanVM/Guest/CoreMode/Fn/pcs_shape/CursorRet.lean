@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Pcs.FoldRounds
 public import LeanVM.Guest.B1.Fs.MessageComplete
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import Mathlib.Tactic.Ring
 
 /-!
@@ -29,8 +29,8 @@ return is read off their relations, with no hypothesis on the memory:
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (FnIs osParams)
 
 public section

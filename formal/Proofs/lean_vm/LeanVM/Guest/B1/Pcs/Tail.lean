@@ -32,7 +32,7 @@ elaborated).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 

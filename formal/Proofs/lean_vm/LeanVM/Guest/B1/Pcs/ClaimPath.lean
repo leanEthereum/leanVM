@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Pcs.ObsNode
 public import LeanVM.Guest.B1.Pcs.SelWalk
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.CoreFind
+public import LeanVM.Core.Find
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Memory.GuestWf
@@ -37,7 +37,7 @@ the `match` replaced by its arm `r` (`Memory.selL`), the branch by its condition
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier (gen)
 

@@ -20,7 +20,7 @@ public import LeanVM.Guest.CoreData
 
 namespace LeanVM.Guest.CoreMode.Own.level_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 (merkleCapName)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Guest.CoreMode.Own.opening_queries (oqSem)

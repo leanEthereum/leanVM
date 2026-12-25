@@ -33,9 +33,8 @@ time. Both rest on facts about the encodings of `LeanVM.Protocol.Compile.run`, c
   The seed's input has the zero capacity and carries the IV in lanes `0..4` (`laneDigest`).
 * **Uniformity.** The challenge of a uniform state is uniform on `E` (`sum_challengeOf_div`); the
   capacity of a uniform state takes a given value with probability `2^-576 ≤ 2^-256`
-  (`sum_capOf_div_le`); the proof-of-work predicate on the challenge of a uniform state holds
-  with probability at most `2^-min(b, 64)` (`sum_powOk_div_le`), and exactly `2^-b` for
-  `b ≤ 64` (`sum_powOk_div_eq`).
+  (`sum_capOf_div_le`); the proof-of-work predicate on the challenge of a uniform state holds with
+  probability at most `2^-min(b, 64)` (`sum_powOk_div_le`), and exactly `2^-b` for `b ≤ 64`.
 -/
 
 namespace LeanVM.Protocol.Compile.Rom
@@ -304,9 +303,6 @@ def uint64FinEquiv : UInt64 ≃ Fin (2 ^ 64) where
 theorem card_uint64 : Fintype.card UInt64 = 2 ^ 64 := by
   rw [Fintype.card_congr uint64FinEquiv, Fintype.card_fin]
 
-theorem card_K : Fintype.card K = 2 ^ 64 := by
-  rw [← Fintype.card_congr LeanVM.Protocol.finEquivK, Fintype.card_fin]
-
 /-- A vector of words as a function. -/
 def vecEquiv (n : ℕ) : Vector UInt64 n ≃ (Fin n → UInt64) where
   toFun v i := v[i]
@@ -545,16 +541,6 @@ theorem sum_powOk_div_le (b : ℕ) :
   simp only [mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at h
   rwa [ENNReal.div_self (by exact_mod_cast Fintype.card_ne_zero) (ENNReal.natCast_ne_top _),
     mul_one] at h
-
-/-- **The proof of work on a uniform state succeeds with probability exactly `2^-b`**, for
-`b ≤ 64`. -/
-theorem sum_powOk_div_eq {b : ℕ} (hb : b ≤ 64) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 3) = true)) / Fintype.card KeccakState =
-      2⁻¹ ^ b := by
-  have h := sum_powOk_mul_challengeOf_div b fun _ ↦ 1
-  simp only [mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at h
-  rwa [ENNReal.div_self (by exact_mod_cast Fintype.card_ne_zero) (ENNReal.natCast_ne_top _),
-    mul_one, sum_powOk_lane_div_eq hb] at h
 
 end
 

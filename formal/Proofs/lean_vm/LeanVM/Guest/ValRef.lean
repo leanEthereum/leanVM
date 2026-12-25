@@ -2,7 +2,7 @@
   LeanVM.Guest.ValRef
 
   `val% f "name"` and `pos% f "name"`: a core value's number, and a top-level statement's position,
-  by the value's source name or expansion path, elaborated to the numeral.
+  by the value's name in `scripts/val-names/names.tsv`, elaborated to the numeral.
 -/
 
 module
@@ -13,16 +13,7 @@ public meta import Lean.Elab.Term
 # Core values by name
 
 The core IR numbers a function's values densely (`Fn.renumber`): value `n` is `V.n n`, and a
-compiler change renumbers them. A proof names a value instead:
-
-* by its source name, the zkDSL variable it is first bound to (`Expand.rebind`): `acc` when no
-  other value of the function is named `acc` first, else `g.acc` through `g`, the innermost function
-  inlined there, when that is unique, else `acc@2`, the second value named `acc` (cells of a buffer
-  `buf[3]`, parameters by their names);
-* else by its expansion path, the position of its statement in the source
-  (`s3.i3:verify_lean_xmss.s8#0`: statement 3, inlined `verify_lean_xmss`, its statement 8).
-
-`lake exe guest-core --names` lists both.
+compiler change renumbers them. A proof names a value instead, by a name `scripts/val-names/names.tsv` gives it: by convention the variable it is bound to (`acc`, `buf[3]`, `g.acc` in the inlined function `g`, `acc@2` the second value so named) or its statement's path (`s3.i3:g.s8#0`), but any name does. The file finds the value by the statements around it, so a guest edit loses the names of the statements it changes and keeps the others (`scripts/val-names/gen.py`, whose `--name f "acc" 17` names a value).
 
 * `val% f "name"`: the number of the value `name` of the function of stable name `f`;
   `val% f g … "name"`, of the functions `f`, `g`, … that one template is tied to, their common
@@ -35,9 +26,9 @@ compiler change renumbers them. A proof names a value instead:
   no new value); `span% f "a" "b"`, the number of statements from `a`'s to `b`'s.
 
 All four elaborate to the numeral the generated `Data/ValNames/«f».lean` gives them
-(`scripts/val-names/gen.py`, which writes the names the proofs cite, from `guest-core --names`), so
-a proof reads as one that spelled the numeral, and a renumbering changes no proof. A module that
-cites them imports `LeanVM.Guest.Data.ValNames.«f»`, privately: only its importers rebuild when
+(`scripts/val-names/gen.py`, which writes the names the proofs cite), so a proof
+reads as one that spelled the numeral, and a renumbering changes no proof. A module that cites
+them imports `LeanVM.Guest.Data.ValNames.«f»`, privately: only its importers rebuild when
 `f` is renumbered.
 -/
 

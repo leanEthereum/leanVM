@@ -2,8 +2,9 @@ name: Bindings CI
 
 # A pull request or a push to main runs it only when it changes the bindings, their build settings, the crates'
 # dependencies (a manifest or the lockfile, which `bindings/Cargo.lock` follows), the proved assembly they link or the
-# checkers of it, or this workflow. The rest that they build from (the crates' sources, the guest) reaches them in the
-# nightly run, which runs every job; while its latest run failed, `nightly-status.yml` fails on every push to main.
+# checkers of it, or this workflow. The rest that they build from (the crates' sources, the guest and its Lean
+# compilation) reaches them in the nightly run, which runs every job; while its latest run failed, `nightly-status.yml`
+# fails on every push to main.
 # Every update of the release pull request runs it too, and `release-gate.yml` waits for that run.
 on:
   push:
@@ -13,6 +14,8 @@ on:
       - Cargo.toml
       - Cargo.lock
       - crates/**/Cargo.toml
+      - crates/aggregation/build.rs
+      - crates/aggregation/guest_sources.rs
       - .cargo/config.toml
       - .gitignore
       - scripts/tier-rustc
@@ -37,12 +40,15 @@ on:
       - .github/actions/download-linked-elf-checkers/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
+      - .github/workflows/compile-guest.yml
   pull_request:
     paths:
       - bindings/**
       - Cargo.toml
       - Cargo.lock
       - crates/**/Cargo.toml
+      - crates/aggregation/build.rs
+      - crates/aggregation/guest_sources.rs
       - .cargo/config.toml
       - .gitignore
       - scripts/tier-rustc
@@ -67,6 +73,7 @@ on:
       - .github/actions/download-linked-elf-checkers/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
+      - .github/workflows/compile-guest.yml
   schedule:
     - cron: "0 3 * * *"
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
@@ -87,6 +94,8 @@ permissions:
 # The same jobs check leanVM's verifier and confirm its entry on an aggregate proof.
 env:
   CHECKERS: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/.lake/build/bin
+  # The compiled guest, which every job that builds `aggregation` downloads from the `compile-guest` job.
+  LEANVM_COMPILED_GUEST: ${{ github.workspace }}/guest/compiled.txt
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
 
 # A new push cancels a pull request's run. Each push to main has a group of its own, so it neither waits for nor
@@ -98,6 +107,11 @@ concurrency:
 # Only `main` saves the cargo and Zig caches (`save-if`, `use-cache`): a pull request's cache serves only that pull
 # request, and evicts main's. `setup-zig` restores only if it also saves, so a pull request runs without the Zig cache.
 jobs:
+  # The compiled guest (compile-guest.yml), written once from this tree and handed to every job that builds the
+  # bindings with `aggregation` (`LEANVM_COMPILED_GUEST`), which then run no Lean.
+  compile-guest:
+    uses: ./.github/workflows/compile-guest.yml
+
   elf-verifier:
     name: Build Lean ELF verifiers
     # On EF DevOps' self-hosted runners, as `sig-asm-proofs.yml`'s proofs: every Linux language job waits for this one.
@@ -165,10 +179,14 @@ jobs:
 
   rust:
     name: Rust
-    needs: elf-verifier
+    needs: [elf-verifier, compile-guest]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -265,7 +283,7 @@ jobs:
 
   test:
     name: ${{ matrix.os }} / py${{ matrix.python }}
-    needs: elf-verifier
+    needs: [elf-verifier, compile-guest]
     strategy:
       fail-fast: false
       matrix:
@@ -291,6 +309,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
       # A Windows host cannot run the wrapper.
       - name: Use the CPU tiers' rustc wrapper
         if: runner.os != 'Windows'
@@ -344,10 +366,14 @@ jobs:
 
   java:
     name: Java 25
-    needs: elf-verifier
+    needs: [elf-verifier, compile-guest]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -394,6 +420,7 @@ jobs:
   # then loaded from the jar through the per-user cache by a fresh modular consumer.
   java-windows:
     name: Java 25 / Windows
+    needs: compile-guest
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
     defaults:
@@ -401,6 +428,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
 
       - uses: actions/setup-java@v5
         with:
@@ -426,10 +457,14 @@ jobs:
 
   dotnet:
     name: .NET 10
-    needs: elf-verifier
+    needs: [elf-verifier, compile-guest]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -472,6 +507,7 @@ jobs:
   # build from the package: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships.
   dotnet-windows:
     name: .NET 10 / Windows
+    needs: compile-guest
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
     defaults:
@@ -479,6 +515,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -504,10 +544,14 @@ jobs:
 
   node:
     name: Node.js
-    needs: elf-verifier
+    needs: [elf-verifier, compile-guest]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -589,6 +633,7 @@ jobs:
   # Go jobs.
   native:
     name: Native / ${{ matrix.platform.bundle_dir }}
+    needs: compile-guest
     strategy:
       fail-fast: false
       matrix:
@@ -620,6 +665,10 @@ jobs:
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
 
       # llvm-tools strips the LLVM bitcode Go refuses from the archive.
       - uses: dtolnay/rust-toolchain@stable

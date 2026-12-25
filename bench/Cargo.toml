@@ -21,7 +21,6 @@ lean_da.workspace = true
 lean_pcs_prover.workspace = true
 lean_pcs_verifier.workspace = true
 primitives.workspace = true
-zkdsl_compiler.workspace = true
 lean_xmss.workspace = true
 lean_sphincs.workspace = true
 lean_vm_core.workspace = true

@@ -102,19 +102,18 @@ forwards:
   queries catch it.
 * **Batching `λ_0`, OOD points.** Unchanged.
 
-So, on an accepted proof outside the escape events, `C := Back(P^fin)` is a member of level 0's list
-satisfying every input claim of the opening, the commitment's OOD claim among them, so `C` is the
-one candidate the commitment's OOD answer leaves (`oodCands`). The front phases' doom is "`C*` is
-valid, or `C*` violates the current claims", which holds at the root unconditionally and escapes
-exactly when the phase's doom does (a case split: validity of `C*` is fixed once the OOD point is
-drawn). With it, `C` is a valid execution, and **the certificate's per-message errors are the
-opening's**. `romSound_log` applies unchanged to the verifier program that returns `verdict &&
-!Good(history)`, `Good` the noncomputable statement "`Back(P^fin)` read off the history is valid",
-with these doom predicates, which hold at the root.
+So, on an accepted proof outside the escape events, `C := Back(P^fin)` is a member of level 0's list satisfying every
+input claim of the opening, the commitment's OOD claim among them, so `C` is the one candidate the commitment's OOD
+answer leaves (`oodCands`). The front phases' doom is "`C*` is valid, or `C*` violates the current claims", which
+holds at the root unconditionally and escapes exactly when the phase's doom does (a case split: validity of `C*` is
+fixed once the OOD point is drawn). With it, `C` is a valid execution, and **the certificate's per-message errors are
+the opening's**. The soundness of a program with such dooms applies unchanged to the verifier program that returns
+`verdict && !Good(history)`, `Good` the noncomputable statement "`Back(P^fin)` read off the history is valid", with
+these doom predicates, which hold at the root.
 
 ## Availability
 
-The extractor reads only the adversary's queries; `romSound_log`'s extracted history reads the final
+The extractor reads only the adversary's queries; the extracted history of the soundness proof reads the final
 cache, the verifier's queries included. The extractor needs every level's word and every fold
 challenge:
 
@@ -162,11 +161,10 @@ the end statement's bound (`soundnessRpmAS_le_statement`, `LeanVMSoundAS.lean`).
   agrees with it on the known rounds (`replayUpToS_cut`), and the bounds above. The lift is
   `Whir.Sound.Lift`.
 * **The error terms** (`EndToEnd/Sound/`): targets the log determines and their fresh hits
-  (`Targets`: `prEvent_logged2_targetsOn_le`, `prEvent_logged2_grindTargetsOn_le`,
-  `prEvent_logged2_grindChain_le`), the targets at a skeleton's challenges (`SkelTargets`:
-  `skTarget`, `hitPast_of_skTarget`), the bad rounds of a trace (`RoundBad`: `card_roundBadA_le`,
-  `card_roundBadB_le`) and the lifted rounds (`NoBadProb`: `prEvent_logged2_noBadOK_le`), with the
-  rounds' lists per shape (`Whir.Params.Slack`: `roundListSum_le`).
+  (`Targets`: `prEvent_logged2_targetsOn_le`, `prEvent_logged2_grindTargetsOn_le`), the targets at a
+  skeleton's challenges (`SkelTargets`: `skTarget`, `hitPast_of_skTarget`), the bad rounds of a trace
+  (`RoundBad`: `card_roundBadA_le`, `card_roundBadB_le`) and the lifted rounds (`NoBadProb`:
+  `prEvent_logged2_noBadOK_le`), with the rounds' lists per shape (`Whir.Params.Slack`: `roundListSum_le`).
 * **The extractor and its knowledge soundness**: over any near-tuple decoder
   (`EndToEnd.Sound.AgreementExtractor`: `extractAS`, `extractAS_valid`), in the random-oracle model
   (`LeanVMSoundAS`: `knowledgeSoundnessRomAS`) and the random-permutation model (`Rpm.ExtractF`,

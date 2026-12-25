@@ -29,7 +29,7 @@ import Mathlib.Tactic.Ring
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 open LeanVM.Guest.B1.Main
     (LpFrom lpCallList lpTs lpEvs lp_walk lp_idx lp_calls lpB lpA0 loopChainB loopChain_le RawPData)
 

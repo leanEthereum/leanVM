@@ -30,8 +30,8 @@ its end: in the key's `vals` slot for the first two chains, else in the key's gr
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
-open LeanVM.Guest.Value.Keccak (cellBytes)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
+open LeanVM.Core.Value.Keccak (cellBytes)
 
 @[expose] public section
 

@@ -98,8 +98,6 @@ def gInstr : ℕ := 2 ^ 8
 def gSlots : ℕ := 2 ^ 14
 /-- `versionTag`. -/
 def gVersion : ℕ := 2 ^ 15
-/-- `lvC μ R i`, the fold table's literal rebuilt (`lvC_price_le`). -/
-def gLvC : ℕ := 2 ^ 19
 /-- `layout.placement c`. -/
 def gPlacement : ℕ := 2 ^ 17
 /-- `boundaryOfStack`. -/

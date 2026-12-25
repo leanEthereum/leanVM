@@ -14,6 +14,8 @@ public import LeanVM.Guest.Fast.WhirCalls
 
 namespace LeanVM.Guest.Fast
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- **Every configuration's dispatches are the table's.** -/

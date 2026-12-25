@@ -16,9 +16,8 @@ The definitions `heapOkC` (`HeapC.lean`) checks against: a signature's slots as 
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Exec (Trie PowTree natSeq)
-open LeanVM.Guest.Check (getF setF)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
+open LeanVM.Guest.Exec (PowTree natSeq)
 
 @[expose] public section
 
@@ -167,8 +166,7 @@ def derKs (ms : List CCell) : List ℕ :=
 def callDers (H : HCert) (g : FnId) (args : List V) : List ℕ := derKs (gargsOf H.gargs g args)
 
 /-- **A frame run's cell at a read**: a `load (V.n d) p off` reading cell `k` of the `frameAddr (V.n kp) run`,
-`(d, kp, k)` among the certificate's frame run cells at reads `far` (a store of `V.n d` too). The frame walk's state at the
-`load`'s `DEREF` has it written (`faCallOk`), and so does every later state. -/
+`(d, kp, k)` among the certificate's frame run cells at reads `far` (a store of `V.n d` too). -/
 def FaR (σ : Val) (far : List (ℕ × ℕ × ℕ)) : Atom → K → Prop
   | .load d _ _, x => ∃ kp k, (d.idx, kp, k) ∈ far ∧ x = cellAt σ (V.n kp) k
   | _, _ => False
@@ -227,8 +225,7 @@ theorem gwOk_nil {G : HSig} (h : G.gw = []) (rd : Reader) (σ : Val) : GwOk G rd
   rw [h] at hc; cases hc
 
 /-- **A frame run's cell at a call** on `args`: cell `k` of the `frameAddr (V.n kp) run`, `(ks, kp, k)` among the
-certificate's frame run cells at calls `fac`, `ks` the arguments' numbers. The frame walk's state at the call's `JUMP`
-has it written (`faCallOk`). -/
+certificate's frame run cells at calls `fac`, `ks` the arguments' numbers. -/
 def FaC (σ : Val) (fac : List (List ℕ × ℕ × ℕ)) (args : List V) (x : K) : Prop :=
   ∃ kp k, (args.map V.idx, kp, k) ∈ fac ∧ x = cellAt σ (V.n kp) k
 
@@ -267,8 +264,8 @@ def atomDst : Atom → List V
 
 /-- **A frame run's cell at return**: the cell `p·g^i` of a `frameAddr p run` on the path, whose value
 `run[i]` an atom on the path defines (the frame cell holding it, written by then); or, past the run, a cell `(kp, i)`
-of the certificate's frame run cells `fas` (`i` at least the run's length), which the frame walk has written at the
-returns (`faRetOk`). -/
+of the certificate's frame run cells `fas` (`i` at least the run's length), which the function has written at
+its returns. -/
 def FAW (σ : Val) (fas : List (ℕ × ℕ)) (es : List Ev) (x : K) : Prop :=
   (∃ p run i v, Ev.atom (.frameAddr p run) ∈ es ∧ run[i]? = some v ∧ (∃ a, Ev.atom a ∈ es ∧ v ∈ atomDst a) ∧
     x = cellAt σ p i) ∨
@@ -318,12 +315,6 @@ def ReadsOkP (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 :
   ∀ es1 e es2, es = es1 ++ e :: es2 → (∀ e' ∈ es1, EvM sigOf rd σ e') →
     ReqOk sigOf H rd σ (WrittenC sigOf H rd σ ws0 es1) e
 
-/-- **The needs of the events `es` after `pre` are written before each**, once the calls before it among `es`
-have their callees' returned words. -/
-def ReadsAt (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (pre es : List Ev) : Prop :=
-  ∀ es1 e es2, es = es1 ++ e :: es2 → (∀ e' ∈ es1, EvM sigOf rd σ e') →
-    ReqOk sigOf H rd σ (WrittenC sigOf H rd σ ws0 (pre ++ es1)) e
-
 section ReadsAt
 
 variable {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
@@ -332,71 +323,7 @@ theorem readsOkC_of_P {es : List Ev} (h : ReadsOkP sigOf H rd σ ws0 es) (hM : �
     ReadsOkC sigOf H rd σ ws0 es := fun es1 e es2 he ↦
   h es1 e es2 he fun e' he' ↦ hM e' (by rw [he]; exact List.mem_append_left _ he')
 
-/-- The events after `pre`, the calls of `pre` having their callees' returned words. -/
-theorem readsAt_of_P {pre es : List Ev} (h : ReadsOkP sigOf H rd σ ws0 (pre ++ es))
-    (hm : ∀ e ∈ pre, EvM sigOf rd σ e) : ReadsAt sigOf H rd σ ws0 pre es := fun es1 e es2 he hm1 ↦
-  h (pre ++ es1) e es2 (by rw [he, List.append_assoc]) fun e' he' ↦ by
-    rcases List.mem_append.mp he' with h' | h'
-    · exact hm e' h'
-    · exact hm1 e' h'
-
-/-- The events after `pre`, every call's returned words given. -/
-theorem readsAt_of_C {pre es : List Ev} (h : ReadsOkC sigOf H rd σ ws0 (pre ++ es)) :
-    ReadsAt sigOf H rd σ ws0 pre es := fun es1 e es2 he _ ↦
-  h (pre ++ es1) e es2 (by rw [he, List.append_assoc])
-
-theorem ReadsAt.shift {pre X es : List Ev} (h : ReadsAt sigOf H rd σ ws0 pre (X ++ es))
-    (hX : ∀ e ∈ X, EvM sigOf rd σ e) : ReadsAt sigOf H rd σ ws0 (pre ++ X) es := fun es1 e es2 he hm ↦ by
-  have := h (X ++ es1) e es2 (by rw [he, List.append_assoc]) fun e' he' ↦ by
-    rcases List.mem_append.mp he' with h' | h'
-    · exact hX e' h'
-    · exact hm e' h'
-  rwa [← List.append_assoc] at this
-
-theorem ReadsAt.head {pre es : List Ev} {e : Ev} (h : ReadsAt sigOf H rd σ ws0 pre (e :: es)) :
-    ReqOk sigOf H rd σ (WrittenC sigOf H rd σ ws0 pre) e := by
-  have := h [] e es rfl (by simp)
-  rwa [List.append_nil] at this
-
-/-- Atoms give nothing beyond their writes. -/
-theorem evM_atoms (as : List Atom) : ∀ e ∈ as.map Ev.atom, EvM sigOf rd σ e := fun e he ↦ by
-  obtain ⟨a, -, rfl⟩ := List.mem_map.mp he
-  trivial
-
-theorem evM_app {a b : List Ev} (ha : ∀ e ∈ a, EvM sigOf rd σ e) (hb : ∀ e ∈ b, EvM sigOf rd σ e) :
-    ∀ e ∈ a ++ b, EvM sigOf rd σ e := fun e he ↦ by
-  rcases List.mem_append.mp he with h | h
-  · exact ha e h
-  · exact hb e h
-
 end ReadsAt
-
-/-- **An event that is no call entered**: an atom, a condition, a call skipped. -/
-def Quiet : Ev → Prop
-  | .call .. => False
-  | _ => True
-
-theorem quiet_atoms (as : List Atom) : ∀ e ∈ as.map Ev.atom, Quiet e := fun e he ↦ by
-  obtain ⟨a, -, rfl⟩ := List.mem_map.mp he
-  trivial
-
-theorem quiet_app {a b : List Ev} (ha : ∀ e ∈ a, Quiet e) (hb : ∀ e ∈ b, Quiet e) : ∀ e ∈ a ++ b, Quiet e :=
-  fun e he ↦ (List.mem_append.mp he).elim (ha e) (hb e)
-
-theorem quiet_inK_cons {c : V} {l : List Ev} (h : ∀ e ∈ l, Quiet e) : ∀ e ∈ Ev.inK c :: l, Quiet e :=
-  List.forall_mem_cons.mpr ⟨trivial, h⟩
-
-theorem quiet_skip_cons {f : FnId} {args : List V} {l : List Ev} (h : ∀ e ∈ l, Quiet e) :
-    ∀ e ∈ Ev.skip f args :: l, Quiet e :=
-  List.forall_mem_cons.mpr ⟨trivial, h⟩
-
-theorem quiet_nil : ∀ e ∈ ([] : List Ev), Quiet e := fun _ h ↦ by cases h
-
-/-- A quiet event gives nothing beyond its writes. -/
-theorem evM_of_quiet {sigOf : FnId → HSig} {rd : Reader} {σ : Val} {l : List Ev} (h : ∀ e ∈ l, Quiet e) :
-    ∀ e ∈ l, EvM sigOf rd σ e := fun e he ↦ by
-  have := h e he
-  cases e <;> trivial
 
 /-- **What an instance is given at entry**: its termination facts. -/
 def EntryF (H : HCert) (ws0 : List E) : Prop := ∀ p ∈ H.sig.term, LtF (slotW ws0) (idxC p.1) (idxC p.2)
@@ -498,7 +425,7 @@ noncomputable def monos (env : Trie CCell) : List V → Option (List CCell)
 /-- A fact's index: a constant, a value's monomial, or a monomial as it is. -/
 noncomputable def idxF (env : Trie CCell) : CIdx → CCell
   | .num n => ⟨[], n⟩
-  | .val k => (getF env k).getD (baseC k)
+  | .val k => (Trie.get env k).getD (baseC k)
   | .mono c => c
 
 /-! ## Coverage -/
@@ -570,13 +497,13 @@ def loOk (F : List (CCell × CCell)) (E : List (CCell × CCell)) (Q R : PRun) : 
   (Q.lo.bases.isEmpty && R.lo.bases.isEmpty && Nat.ble R.lo.off Q.lo.off && Nat.blt Q.lo.off capE) ||
   (Q.lo.beq (R.lo.shift 1) && hasF F R.lo R.hi)
 
-/-- The upper bound of `Q` at or below that of `R`, its exponent existing. -/
+/-- The upper bound of `Q` at or below that of `R`, its exponent existing; the equations, which can be many, last. -/
 def hiOk (F : List (CCell × CCell)) (E : List (CCell × CCell)) (Q R : PRun) : Bool :=
-  eqV E Q.hi R.hi || hasF F Q.hi R.hi ||
+  Q.hi.beq R.hi || hasF F Q.hi R.hi ||
   (Nat.blt 0 Q.hi.off && hasF F ⟨Q.hi.bases, Q.hi.off - 1⟩ R.hi) ||
   (Q.hi.bases.isEmpty && R.hi.bases.isEmpty && Nat.ble Q.hi.off R.hi.off && Nat.blt R.hi.off capE) ||
   (Q.hi.bases.isEmpty && Nat.blt Q.hi.off capE && hasFC F (Q.hi.off - 1) R.hi) ||
-  hasF F Q.hi (R.hi.shift 1)
+  hasF F Q.hi (R.hi.shift 1) || eqV E Q.hi R.hi
 
 /-- **A run inside a run in scope.** -/
 def runRun (F : List (CCell × CCell)) (E : List (CCell × CCell)) (Q R : PRun) : Bool :=

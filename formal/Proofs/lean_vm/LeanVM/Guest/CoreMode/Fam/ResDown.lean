@@ -14,18 +14,17 @@ public import LeanVM.Guest.CoreMode.Fam.LinkDefs
 /-!
 # The facts carried to callees, from their walk
 
-The searches of `CarryDefs.lean` (`kOf`, `kIn`, `nzOf`, `tabNz`, `selTabB`, `ptrOk`) and `constExpS`
-are monotone in the events they scan and the values they are given (`*_mono`), so a search that
-succeeds over a sub-spine succeeds over the spine, and over every statement's context, which extends
-the body's spine (`allB_ctx`). A site check at the hints gives its family's (`siteC_of`,
-`siteNz_of`, `siteExp_of`, `siteG_of`, `siteM_of`, through `tab_all`), and the walk every site's and
-atom's (`allB_sites`): `downH_carryG`, `downH_carryNz`, `downH_carryExp`, `downH_term`, `downH_gl`,
-`downH_mono`, `downH_links`.
+The searches of `CarryDefs.lean` (`kOf`, `kIn`, `nzOf`, `tabNz`, `selTabB`, `ptrOk`) and `constExpS` are monotone in the
+events they scan and the values they are given (`*_mono`), so a search that succeeds over a sub-spine succeeds over the
+spine, and over every statement's context, which extends the body's spine (`allB_ctx`). A site check at the hints gives
+its family's (`siteC_of`, `siteNz_of`, `siteExp_of`, `siteG_of`, `siteM_of`, through `tab_all`), and the
+walk every site's and atom's (`allB_sites`): `downH_carryG`, `downH_carryNz`, `downH_carryExp`,
+`downH_term`, `downH_gl`, `downH_mono`.
 -/
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (spine blockAll pins ptrOk allocOf loadPtr loadPtr0 heapPtr0)
 open LeanVM.Guest.Exec (natSeq_eq)
 
@@ -354,8 +353,7 @@ theorem siteM_of {R : List (FnId × List FnId)} {T : NTab (List ℕ)} (hT : tabI
     (h : siteMH T fn fn.id f f = true) :
     (R.all fun p ↦ p.1 != f || p.2.contains fn.id || (fn.id == f && fn.loop)) = true := by
   simpa only [Bool.or_assoc] using
-    tab_all hT (φ := id) (P := fun cs : List FnId ↦ cs.contains fn.id || (fn.id == f && fn.loop))
-        (fun _ ↦ id) h
+    tab_all hT (φ := id) (P := fun cs : List FnId ↦ cs.contains fn.id || (fn.id == f && fn.loop)) (fun _ ↦ id) h
 
 end
 
@@ -414,8 +412,7 @@ theorem downH_of_wins {ns : List ℕ} (h : downWins D fn w fn.body ns = true) :
 private theorem siteD_parts {spA : List Atom} {kv : List V} {spN spX : List Ev} {k : ℕ} {f : FnId}
     {args : List V} {c : ℕ} (h : siteD D fn spA kv spN spX k f args c = true) :
     siteCH D.carried fn spA c args = true ∧ siteNzH D.cnz kv spN c args = true ∧
-      siteExpH D.exp fn spX c args = true ∧ siteGH D.term fn k f c = true ∧
-          siteMH D.gl fn k f c = true ∧
+      siteExpH D.exp fn spX c args = true ∧ siteGH D.term fn k f c = true ∧ siteMH D.gl fn k f c = true ∧
       siteGH D.mono fn k f c = true := by
   unfold siteD at h
   simp only [Bool.and_eq_true] at h
@@ -520,27 +517,6 @@ theorem downH_mono {R : List (FnId × FnId)} (hT : tabIn R D.mono id = true)
     callersG R fn = true := by
   unfold callersG
   exact sites_of (fun _ _ _ hd ↦ siteG_of hT (siteD_parts hd).2.2.2.2.2) h
-
-/-- The callers' check of links whose `(callee, caller)` pairs the table of `callersG`'s lists
-holds. -/
-theorem downH_links {Ls : List Link} (hT : ∀ L ∈ Ls, tabIn L.callerPairs D.mono id = true)
-    (h : downH D fn w = true) : callersL Ls fn = true := by
-  unfold callersL
-  rw [List.all_eq_true]
-  intro L hL
-  unfold callersB
-  refine sites_of (fun f _ _ hd ↦ ?_) h
-  have hp := siteG_of (hT L hL) (siteD_parts hd).2.2.2.2.2
-  simp only [Link.callerPairs, List.all_map, List.all_eq_true, Function.comp_apply,
-      Bool.or_eq_true, bne_iff_ne,
-    ne_eq, Bool.not_eq_true', Bool.eq_false_iff, List.any_eq_true, not_exists, not_and] at hp ⊢
-  by_cases hf : ∃ F ∈ L.fams, F.1 = f
-  · obtain ⟨F, hF, hFf⟩ := hf
-    rcases hp F hF with (h1 | h1) | h1
-    · exact absurd hFf h1
-    · exact .inl (.inr h1)
-    · exact .inr h1
-  · exact .inl (.inl fun F hF hFf ↦ hf ⟨F, hF, beq_iff_eq.mp hFf⟩)
 
 end
 

@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.B1.Sig.XmssHonestPre
 public import LeanVM.Guest.B1.Sig.XmssHonestEnc
 public import Security.GuestSoundness
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import Mathlib.Tactic.IntervalCases
@@ -25,8 +25,8 @@ import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Prover
-  LeanVM.Guest.Ref LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
+  LeanVM.Guest.Ref LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
   LeanVM.Protocol.Verifier
 open HashSig LeanXmss
 

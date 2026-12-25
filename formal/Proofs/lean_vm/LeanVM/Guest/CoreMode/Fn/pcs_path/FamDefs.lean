@@ -34,7 +34,7 @@ fewer levels, `2^b - 3 < e(part)`.
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_path
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 open LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.CoreMode.Own.opening_queries (veq winOf)
 

@@ -7,26 +7,25 @@
 
 module
 
-public import LeanVM.Guest.Memory.Regions
+public import LeanVM.Core.Memory.Regions
 public import LeanVM.Guest.Memory.Uniform
 
 /-!
 # Callees' trees with predicates
 
-`RelAtInT … T`, `RelAtInCT … T`: `RelAtIn`, `RelAtInC` by a tree satisfying `T`. `KidsFromInT …
-Ts`: `KidsFromIn`, the `j`-th entered callee by a tree satisfying `Ts[j]` (no constraint past
-`Ts`). `KidsT cs Ts ks`: the entered callees' trees satisfy their predicates.
-`relAtInWT_of_walk`: `relAtIn_of_walk` (same proof), its tree the node at the walk's valuation
-with children satisfying `KidsT`; `relAtInWT_of_walk_loop` likewise for a loop iteration,
-its tail call's tree satisfying `Tt`.
-`CompleteAtDT … T`: `CompleteAtD` by a tree satisfying `T`. `CompleteAtL … T Bd`: a loop helper
-from an iteration on, its frames at any `fp` and the rest at any `c` past them, its words satisfying
-`Bd`; `completeAtL_tail` the next iteration's or the last phantom.
+`RelAtInT … T`, `RelAtInCT … T`: `RelAtIn`, `RelAtInC` by a tree satisfying `T`. `KidsFromInT … Ts`:
+`KidsFromIn`, the `j`-th entered callee by a tree satisfying `Ts[j]` (no constraint past `Ts`).
+`KidsT cs Ts ks`: the entered callees' trees satisfy their predicates. `relAtInWT_of_walk`:
+`relAtIn_of_walk` (same proof), its tree the node at the walk's valuation with children satisfying
+`KidsT`; `relAtInWT_of_walk_loop` likewise for a loop iteration, its tail call's tree satisfying
+`Tt`. `CompleteAtL … T Bd`: a loop helper from an iteration on, its frames at any `fp` and the rest
+at any `c` past them, its words satisfying `Bd`; `completeAtL_tail` the next iteration's or the last
+phantom.
 -/
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -71,7 +70,7 @@ theorem RelAtInT.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : Fn
   let ⟨t, ht, _⟩ := h
   ⟨t, ht⟩
 
-theorem RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
+theorem _root_.LeanVM.Core.Memory.RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn P fs cert rd R D fp n f args rets) :
     RelAtInT P fs cert rd R D fp n f args rets fun _ => True :=
   let ⟨t, ht⟩ := h
@@ -364,18 +363,10 @@ end LeanVM.Guest.Memory
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
-
-/-- **`CompleteAtD` by a tree satisfying `T`.** -/
-def CompleteAtDT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
-    (args : List E) (Out : List E → Layout → Prop) (T : Tree → Prop) : Prop :=
-  ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
-    Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
-      MemL rd (Lout ++ Lown ++ Lin) →
-      RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets T
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
@@ -420,12 +411,6 @@ theorem completeAtL_tail {k : ℕ} {f g : FnId} {Lin : Layout} {args : List E} {
       fun rd hlw hm => ?_⟩
     simp only [hl, not_false_eq_true, decide_true, ↓reduceIte]
     exact hR rd hlw (by simpa using hm)
-
-/-- The entered callees are complete by trees satisfying their predicates. -/
-def KidsDT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : List Kid → List (Tree → Prop) → Prop
-  | k :: ks, Ts => (k.taken = true → CompleteAtDT fs cert κ k.f k.Lin k.args k.Out
-      (Ts.headD fun _ => True)) ∧ KidsDT fs cert κ ks Ts.tail
-  | [], _ => True
 
 theorem kidsFromInT_dend {rd : Reader} {σ : Val} {R : ℕ → Prop} :
     ∀ (cs : List Call) (Ts : List (Tree → Prop)) (Dacc : ℕ → Prop) (b n : ℕ) {D D' : ℕ → Prop},

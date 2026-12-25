@@ -16,7 +16,7 @@ import LeanVM.Guest.CoreMode.Fn.pcs_path.Sem
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.Pcs.PathCommon
 import LeanVM.Guest.B1.Pcs.PathMerge
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A window through a record's windows pointer
@@ -44,8 +44,8 @@ The module imports none of the soundness base: `veq_eq` and `winOf_lt` restate t
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_path
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs LeanVM.Guest.Value
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 open LeanVM.Guest.CoreMode.Own.opening_queries (veq winOf)

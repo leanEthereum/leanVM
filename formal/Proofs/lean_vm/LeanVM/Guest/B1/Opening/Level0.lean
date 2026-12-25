@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Opening.Interface
 public import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Guest.B1.Opening.QueriesRow
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum
 
@@ -35,7 +35,7 @@ out. `l0Row z b σ` is the row hinted from `b`: `z` zeros, then the hinted words
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-- A list literal of atoms. -/

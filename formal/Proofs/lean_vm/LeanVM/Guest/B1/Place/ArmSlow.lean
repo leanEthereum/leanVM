@@ -20,7 +20,7 @@ challenges within `fold_challenges` and its `level_residual_slow` neither `armEx
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Guest.B1.Whir
+open LeanVM.Core LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

@@ -9,24 +9,24 @@ module
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.rs_eq_run
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.ToMathlib.List
 meta import LeanVM.KernelRfl
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Eq.RsRows
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.B1.Eq.MeaningP
-public import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Bits.GPowerP
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.Guest.B1.Common.Find
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
 /-!
-# `rs_eq_run` (lean_ethereum.py)
+# `rs_eq_run` (Guest/Program)
 
 `rs_eq_run(z_vals, point1, count_g)` hints the six bits of `count` (`count_g = g^count`),
 pins them by booleanity and `q_g^8 · r_g = count_g` (`r_g` from bits `0 .. 2`, `q_g` from bits
@@ -40,7 +40,7 @@ The rows from the chunks and back: `rows_of_chunks`, `chunks_of_rows` (chunk `t`
 -/
 
 /-!
-# `rs_eq_run_loop0` (`rs_eq_run`'s `mul_range` loop, lean_ethereum.py at leanVM
+# `rs_eq_run_loop0` (`rs_eq_run`'s `mul_range` loop, Guest/Program at leanVM
 `40f877dc`)
 
 At `xq = g^t` the body calls `rs_eq_rows__L8` on the row `chain·g^(64 t)` and the coordinates
@@ -55,7 +55,7 @@ relation itself (`rel_iff`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -13,11 +13,11 @@ public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Source
 import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_absorb
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

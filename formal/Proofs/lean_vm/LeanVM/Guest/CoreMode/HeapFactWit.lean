@@ -24,17 +24,12 @@ of a lean check, in the order of `HeapLoc.lean`'s item kinds:
 * a run inside a run: its bounds compared by `LoLe` and `HiLe`, each from one of the checker's
   cases (`loLe_eq`, `loLe_const`, `loLe_succ`; `hiLe_eq`, `hiLe_const`, `hiLe_lt`, `hiLe_pred`, `hiLe_next`,
   `hiLe_constFact`); `run_of_subR` (a residual `subR`);
-* a value's monomial: `env_base`, `env_const`;
-* a callee's signature at a site: a post cell or run instantiated
-  (`instC`, `instR`) written where its slot form is (`w_of_inst`, `run_of_inst`) and conversely (`inst_of_w`,
-  `inst_of_run`).
+* a value's monomial: `env_base`, `env_const`.
 -/
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Exec (Trie)
-open LeanVM.Guest.Check (getF setF)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -201,30 +196,6 @@ theorem HFact.env_base (k : ℕ) : (HFact.env k (baseC k)).Holds rd W σ := HFac
 /-- **A constant** `g^n` (`HLoc` kind `const`). -/
 theorem HFact.env_const {k n : ℕ} (h : σ (V.n k) = ofK (addressOfIndex n)) : (HFact.env k ⟨[], n⟩).Holds rd W σ :=
   HFact.env_of_valW (by rw [valW_const]; exact h)
-
-/-! ## A callee's signature at a site -/
-
-/-- **A signature cell written at the slots' words gives its instance written** (a callee's `post`). -/
-theorem HFact.w_of_inst {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {c c' : CCell}
-    (hi : instC ms c = some c') (hw : W (c.addrW (slotW ws))) : (HFact.w c').Holds rd W σ := by
-  show W (c'.addr σ)
-  rwa [addr_eq, CCell.addrW, instC_ok hms hi]
-
-/-- **An instance written gives the signature cell written at the slots' words** (a callee's `pre`). -/
-theorem HFact.inst_of_w {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {c c' : CCell}
-    (hi : instC ms c = some c') (hw : (HFact.w c').Holds rd W σ) : W (c.addrW (slotW ws)) := by
-  have hw' : W (c'.addr σ) := hw
-  rwa [addr_eq, CCell.addrW, instC_ok hms hi] at hw'
-
-/-- **A signature run written at the slots' words gives its instance written.** -/
-theorem HFact.run_of_inst {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {r : CRun} {q : PRun}
-    (hi : instR ms r = some q) (hw : r.F W (slotW ws)) : (HFact.run q).Holds rd W σ :=
-  (instR_runF hms hi).mpr hw
-
-/-- **An instance run written gives the signature run written at the slots' words.** -/
-theorem HFact.inst_of_run {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {r : CRun} {q : PRun}
-    (hi : instR ms r = some q) (hw : (HFact.run q).Holds rd W σ) : r.F W (slotW ws) :=
-  (instR_runF hms hi).mp hw
 
 end
 

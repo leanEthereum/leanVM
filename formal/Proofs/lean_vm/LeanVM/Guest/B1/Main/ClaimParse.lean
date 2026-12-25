@@ -20,10 +20,7 @@ A claim's five cells (`cellsOfBytes c.bytes`, either scheme) hold the claim's `8
 cell, their two low limbs'.
 
 * `LeanXmssClaim.ofCells`, `LeanSphincsClaim.ofCells`: the claim read from cells;
-* `LeanXmssClaim.ofCells_cells`, `LeanSphincsClaim.ofCells_cells`: a claim's cells read back give
-  the claim;
-* `LeanXmssClaim.cells_ofCells`, `LeanSphincsClaim.cells_ofCells`: a claim's cells are the cells of
-  the claim read from them;
+* `LeanSphincsClaim.ofCells_cells`: a claim's cells read back give the claim;
 * `pcsStatementOfCells`, `pcsStatementOfCells_cells`: a leanPCS statement is the first `40` bytes of
   its three cells (`pcsStatementCells`), so its cells read back give the statement;
 * `pcsStatementCells_pad`, `pcsStatementBytes_ofCells`: the padding lane of a statement's cells is
@@ -54,28 +51,11 @@ theorem cellsBytesRange_cellsOfBytes {b : List UInt8} (h : b.length = 80) :
   rw [← toList_claimOfBytes h, cellsBytesRange, ← cellBytes, cellBytes_claimOfBytes h]
   simp [h]
 
-/-- **A leanXMSS claim read back from its cells** is the claim. -/
-theorem LeanXmssClaim.ofCells_cells (c : LeanXmssClaim) :
-    LeanXmssClaim.ofCells (LeanVM.Guest.Prover.cellsOfBytes c.bytes) = c := by
-  rw [LeanXmssClaim.ofCells, cellsBytesRange_cellsOfBytes c.length_bytes, LeanXmssClaim.ofBytes_bytes]
-
 /-- **A leanSPHINCS claim read back from its cells** is the claim. -/
 theorem LeanSphincsClaim.ofCells_cells (c : LeanSphincsClaim) :
     LeanSphincsClaim.ofCells (LeanVM.Guest.Prover.cellsOfBytes c.bytes) = c := by
   rw [LeanSphincsClaim.ofCells, cellsBytesRange_cellsOfBytes c.length_bytes,
     LeanSphincsClaim.ofBytes_bytes]
-
-/-- A leanXMSS claim's cells are the cells of the claim read from them. -/
-theorem LeanXmssClaim.cells_ofCells {cells : List E}
-    (h : ∃ c : LeanXmssClaim, LeanVM.Guest.Prover.cellsOfBytes c.bytes = cells) :
-    LeanVM.Guest.Prover.cellsOfBytes (LeanXmssClaim.ofCells cells).bytes = cells := by
-  obtain ⟨c, rfl⟩ := h; rw [LeanXmssClaim.ofCells_cells]
-
-/-- A leanSPHINCS claim's cells are the cells of the claim read from them. -/
-theorem LeanSphincsClaim.cells_ofCells {cells : List E}
-    (h : ∃ c : LeanSphincsClaim, LeanVM.Guest.Prover.cellsOfBytes c.bytes = cells) :
-    LeanVM.Guest.Prover.cellsOfBytes (LeanSphincsClaim.ofCells cells).bytes = cells := by
-  obtain ⟨c, rfl⟩ := h; rw [LeanSphincsClaim.ofCells_cells]
 
 /-! ## leanPCS statements -/
 

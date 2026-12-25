@@ -9,8 +9,8 @@ module
 public import LeanVM.Guest.B1.Pcs.Roles
 public import LeanVM.Guest.B1.Opening.Marks
 public import LeanVM.Guest.B1.Opening.Nodes
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.Bits
 
 /-!
 # The paths of a leanPCS level's queries
@@ -34,7 +34,7 @@ cap's leaves.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

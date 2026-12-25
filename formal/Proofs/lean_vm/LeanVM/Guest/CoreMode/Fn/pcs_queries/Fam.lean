@@ -13,7 +13,7 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_queries.Data
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1.Pcs
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.B1.Pcs
 
 @[expose] public section
 

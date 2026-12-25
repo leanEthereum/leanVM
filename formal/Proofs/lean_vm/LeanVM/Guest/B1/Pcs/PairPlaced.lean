@@ -12,10 +12,10 @@ public import LeanVM.Guest.B1.Pcs.BytePlaced
 public import LeanVM.Guest.B1.Pcs.PairFns
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Vc
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.Memory.GuestWf
 
@@ -35,7 +35,7 @@ reads and writes, by a tree that pops its elements, in order, and is exact at ev
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.Budget
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL spliceS)

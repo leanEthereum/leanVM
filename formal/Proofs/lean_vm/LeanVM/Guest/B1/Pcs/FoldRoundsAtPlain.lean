@@ -11,10 +11,10 @@ public import LeanVM.Guest.B1.Pcs.FoldRoundsAtFn
 public import LeanVM.Guest.B1.Pcs.PlainRoundAt
 public import LeanVM.Guest.B1.Gkr.GlsWords
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Lemmas
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -34,8 +34,8 @@ names the pair as its demand, before the pairs of the iterations after it.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (dsObserve)
 open LeanVM.Guest.B1.Main (MemL RegionL)
@@ -50,7 +50,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 a load in a branch, no `HeapBuf`, no frame run, the call of `plain_round`, and the loads of the
 chain's two pairs and of the challenge's cell. -/
 theorem plainLoopA_chk :
-    plainLoopA.all LeanVM.Guest.Core.Stmt.flat = true ∧ plainLoopA.all noLoadIte = true ∧
+    plainLoopA.all LeanVM.Core.Stmt.flat = true ∧ plainLoopA.all noLoadIte = true ∧
       plainLoopA.all Tables.gwNoDisp = true ∧ plainLoopA.filterMap Main.Stmt.allocSz = [] ∧
       plainLoopA.filterMap Main.Stmt.addrS = [] ∧
       plainLoopA.filterMap Stmt.loadS =

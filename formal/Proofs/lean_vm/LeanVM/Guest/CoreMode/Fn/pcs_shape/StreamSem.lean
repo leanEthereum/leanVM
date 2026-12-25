@@ -48,7 +48,7 @@ the windows' cells behind the queries' pointers, written by `level_positions` be
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.EndExec
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs
 
 @[expose] public section

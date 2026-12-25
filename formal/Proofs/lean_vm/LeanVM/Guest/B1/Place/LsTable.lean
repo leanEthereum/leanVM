@@ -20,6 +20,8 @@ public import LeanVM.Guest.B1.Common.Spec
 
 namespace LeanVM.Guest.B1.Whir
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- An `lrsTable` entry's numbers: prefix, tail rounds, vanishing offset. -/

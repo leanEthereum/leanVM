@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.B1.Digest.ListFns
@@ -25,7 +25,7 @@ Per raw statement `j < nrp`: its slot below `P`; its statement `st j`, the state
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Guest.B1.Digest (pcsCells)

@@ -28,8 +28,8 @@ them in the order of `xmssHints`.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Prover
-  LeanVM.Guest.Ref LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
+  LeanVM.Guest.Ref LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Core.Memory LeanVM.Guest.Memory
 open HashSig LeanXmss
 
 @[expose] public section

@@ -16,14 +16,14 @@ public import LeanVM.Guest.B1.Whir.HelperTables
 import LeanVM.Guest.B1.Whir.TableKeysLp
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Bits.QueryWindowsAll
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Tower
 
 /-!
 # The parts a level and the final level share
 
-`pcs_level` and `pcs_final` (`guests/lean_ethereum.py`) both dispatch the fold rounds on the
+`pcs_level` and `pcs_final` (`LeanVM/Guest/Program/`) both dispatch the fold rounds on the
 grind's bits and the positions on the pair of the tree's depth and its cap's, and both pin the
 root their tree returns to the one in the level's record.
 
@@ -41,8 +41,8 @@ root their tree returns to the one in the level's record.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (FnIs osParams lpTable lpTable_ok lp_names lpKey lp_sound
   MeaningLevelPositions dqwName digitsVal osPowDigits sq_positions)
 open LeanPcs

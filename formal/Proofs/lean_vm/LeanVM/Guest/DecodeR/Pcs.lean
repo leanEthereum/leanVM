@@ -38,7 +38,7 @@ frame map's frame.
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.Located LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (Bytes Proof)

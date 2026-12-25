@@ -21,7 +21,7 @@ public import LeanVM.Guest.B1.Tables.Vt.SelBlock
 public import LeanVM.Guest.B1.Tables.VtC.Hon
 public import LeanVM.Guest.B1.Placement.CompleteBase
 import LeanVM.Guest.B1.Tables.Vt.Shared
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum
@@ -41,7 +41,7 @@ point, its copy is it, its running sum grows by it. `vtc_fwblock`: the same for 
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

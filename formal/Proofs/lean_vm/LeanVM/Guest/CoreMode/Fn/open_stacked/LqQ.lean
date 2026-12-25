@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQDefs
 public import LeanVM.Guest.CoreMode.Fn.open_stacked.Data
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
+import LeanVM.Guest.CoreIds
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.RefAll
@@ -24,8 +25,6 @@ public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.CoreMode.Fam.LoopFast
 public import LeanVM.Guest.Memory.GuestLoops.Data
 public import LeanVM.Guest.B1.VerifySub.Template
-import LeanVM.Guest.EndExecDefs
-import LeanVM.Guest.B2C.FrameAll
 import LeanVM.Guest.B1.Whir.DataAll
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.VerifySub.Body
@@ -47,14 +46,14 @@ records the level's positions decoded (`B1.Arm.arm_lq_recs`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.CoreMode.Own.open_stacked (arms)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
 /-- **What `verify_sub` hands an arm of `open_stacked`**: a rate's selector, the window and split tables. -/
-def OsQ (r : Ref) (J : Inst) : Prop :=
+def OsQ (r : PRef) (J : Inst) : Prop :=
   ∀ m < 11, ∀ σ bufs kids, J.t = .node (openStackedName m) σ bufs kids →
     (∃ ri < 4, σ (.n Whir.osRate) = ofK (addressOfIndex ri)) ∧ WinTabs r.img.read (σ (.n Whir.osTabs)) ∧
       SplitTabs r.img.read (σ (.n Whir.osTabs))
@@ -86,11 +85,11 @@ theorem lq_ne_main : ∀ e ∈ Whir.lqTable, e.1 ≠ fn_idx% «main» := by deci
 /-- **A function's loop facts are its entry of `Data.loopsJ`**, read by its index. -/
 theorem loopsJ_find {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) :
     Data.loopsJ (f - 1) = Res.loopFacts fn := by
-  obtain ⟨j, hj⟩ := B2C.idxOf_of_find hf
-  obtain ⟨i, hji, hi, -, hfind, -⟩ := B2C.fn_of_idx hj
-  obtain rfl : fn = coreProgram[i] := Option.some.inj (hf.symm.trans hfind)
-  obtain ⟨hjf, -, -⟩ := B2C.idxOf_eq_some hj
-  rw [show f - 1 = i by omega, Res.loopsJ_of (List.getElem?_eq_getElem hi)]
+  have h' : List.find? (fun g ↦ g.id == f) coreProgram = some fn := hf
+  have hid : fn.id = f := by simpa using List.find?_some h'
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp (List.mem_of_find?_eq_some h')
+  rw [coreProgram_getElem_id hi] at hid
+  rw [← hid, Nat.add_sub_cancel, Res.loopsJ_of (List.getElem?_eq_getElem hi)]
 
 /-- **A function's loop flag is its entry of `Data.loopsJ`**, read by its index. -/
 theorem loop_eq_loopsJ {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) :
@@ -131,13 +130,13 @@ theorem vs_tabs {C : CallRel} {rd : Reader} {σ : Val} {rets : List E}
   obtain ⟨-, c, m, -⟩ := h
   rw [m, c, VerifySub.vsWinWord_eq]
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-! ## Down from `verify_sub` -/
 
 /-- **The rate and the tables pass down from `verify_sub`.** -/
 theorem osQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (OsQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (OsQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     m hm σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -166,10 +165,10 @@ theorem osQ_step (hr : r.Ok) :
     simp only [hps, Whir.osParams, List.getElem?_map, hv, Option.map_some, List.getElem?_range hk] at this
     exact Option.some.inj this
   -- its body: the rate by the sizes, the tabs
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
   rw [VerifySub.vs_body] at hb
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨-, hwin, hsplit⟩ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab)
     (by decide) rfl (.n (val% «verify_sub» "g_squares")) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨lir, hl1, hl4, h50⟩ : ∃ lir, 1 ≤ lir ∧ lir ≤ 4 ∧
@@ -191,7 +190,7 @@ theorem osQ_step (hr : r.Ok) :
   · rw [ht]; exact splitTabs_of_expSplitTab (rd := r.img.read) hsplit
 
 /-- **The rate and the tables at every honest instance of an arm.** -/
-theorem osQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, OsQ r J := by
+theorem osQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, OsQ r J := by
   refine insts_all hr (osQ_step hr) fun J hroot m hm σ bufs kids hJt ↦ ?_
   exact absurd (hroot _ _ _ _ hJt) (os_ne_main m hm)
 
@@ -199,7 +198,7 @@ theorem osQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.h
 
 /-- **`LqQ` and `LqW` pass down from an arm of `open_stacked`.** -/
 theorem lq_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T)
       (fun J ↦ LqQ r J ∧ LqW r J) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
   suffices H : ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ e ∈ Whir.lqTable, e.1 = f →
@@ -220,9 +219,9 @@ theorem lq_step (hr : r.Ok) :
   obtain ⟨m, hm, rfl⟩ := mem_arms h
   -- its rate, its tables, its body
   obtain ⟨⟨ri, hri, hR⟩, hwt, hst⟩ := osQ_all hr I hI m hm σI bufsI kidsI hIt
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
+  have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨hrec, hwin, h5⟩ := Arm.arm_lq_recs (by omega) r.img rfl
     (fun _ _ _ h ↦ Res.KidRel.rel h) hm hri hfI hR hwt hb
     hw hc he hcf
@@ -237,17 +236,17 @@ theorem lq_step (hr : r.Ok) :
   exact ⟨⟨hrec, hst⟩, hwin⟩
 
 theorem lq_all (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LqQ r J ∧ LqW r J := by
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, LqQ r J ∧ LqW r J := by
   refine insts_all hr (lq_step hr) fun J hroot ↦ ⟨fun f σ bufs kids hJt e he hef ↦ ?_,
     fun f σ bufs kids hJt e he hef ↦ ?_⟩ <;>
   exact absurd (hef.trans (hroot _ _ _ _ hJt)) (lq_ne_main e he)
 
 /-- **`LqQ` at every honest instance.** -/
-theorem lqQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LqQ r J :=
+theorem lqQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, LqQ r J :=
   fun J hJ ↦ (lq_all hr J hJ).1
 
 /-- **`LqW` at every honest instance.** -/
-theorem lqW_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LqW r J :=
+theorem lqW_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, LqW r J :=
   fun J hJ ↦ (lq_all hr J hJ).2
 
 end

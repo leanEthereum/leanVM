@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Pops
-public import LeanVM.Guest.CoreLemmas
+public import LeanVM.Core.Lemmas
 
 /-!
 # The templates' pops
@@ -19,7 +19,7 @@ public import LeanVM.Guest.CoreLemmas
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -48,19 +48,6 @@ theorem fallPops_atoms (σ : Val) : ∀ {ss : List Stmt}, atomsOnly ss = true �
 
 theorem FallPops.congr_pops {σ : Val} {ss : List Stmt} {p q : List Pop} (h : FallPops rd σ ss p) (e : p = q) :
     FallPops rd σ ss q := e ▸ h
-
-/-! ## Blocks without witness hints -/
-
-/-- An atom that pops nothing: no witness hint. -/
-def atomQuiet : Atom → Bool
-  | .hint (.witness ..) => false
-  | _ => true
-
-/-- All statements are atoms, none a witness hint. -/
-def quiet : List Stmt → Bool
-  | [] => true
-  | .atom a :: ss => atomQuiet a && quiet ss
-  | _ :: _ => false
 
 end
 end LeanVM.Guest.B1.Sig

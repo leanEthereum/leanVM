@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Sig.PlacedZeroDefs
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

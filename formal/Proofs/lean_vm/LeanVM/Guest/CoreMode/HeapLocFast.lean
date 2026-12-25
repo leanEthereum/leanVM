@@ -26,6 +26,8 @@ as their recursors, the results beta-reduced. Each check's copy is equal to it (
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
+open LeanVM.Core
+
 @[expose] public section
 
 kernel_copy itemsK pieceOkK walkOkK preBodyF preLoopE splitPreF heapOkC heapOkC1 chkC endsRet

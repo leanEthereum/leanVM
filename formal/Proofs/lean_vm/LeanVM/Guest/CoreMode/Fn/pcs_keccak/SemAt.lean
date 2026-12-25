@@ -40,7 +40,7 @@ which `pcs_absorb`'s relation gives at the call the honest instance made.
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
 open LeanVM.Guest.B1 (rangeCheck_lt word_two_pow)
 open LeanVM.Guest.Res (scanCall)

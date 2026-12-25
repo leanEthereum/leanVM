@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Terminal.KidsDepBP
 public import LeanVM.Guest.B1.Exact.FlatShape
 public import LeanVM.Guest.B1.Common.MutePops
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Protocol.Verifier.EqKernel
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
@@ -40,8 +40,8 @@ returned. Its placed lemma composes theirs (`completeAt_flatDepRBPR`).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)

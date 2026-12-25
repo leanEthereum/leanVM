@@ -8,13 +8,13 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.Interface
-public import LeanVM.Guest.CoreFind
+public import LeanVM.Core.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Pack.P2.Core
 public import LeanVM.Guest.Pack.P12.Core
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 public import LeanVM.Guest.B1.Fs.Steps
 import LeanVM.KernelRfl
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -33,7 +33,7 @@ the kernel compares with the computed one (`kernel_rfl`), and `plRounds_some_iff
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

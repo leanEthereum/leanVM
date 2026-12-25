@@ -51,7 +51,40 @@ theorem clean : True := trivial
 theorem cleanPropext : (True ∧ True) = True := propext ⟨fun _ => True.intro, fun h => ⟨h, h⟩⟩
 LEAN
 
-for module in AxiomControlSource AxiomControlTargets AxiomControlChanged AxiomControlHidden AxiomControlClean; do
+# Theorems on a class of facts that one module proves (`--closed`): conditional ones, the same with the instance, and
+# modules that give the facts a second time, by an instance, under another name, or from another class.
+cat > ClosedFacts.lean <<'LEAN'
+class Facts : Prop where
+  holds : 1 + 1 = 2
+def Hidden : Prop := Facts → 1 + 1 = 2
+theorem conditional [Facts] : 1 + 1 = 2 := Facts.holds
+theorem conditionalHidden : Hidden := fun h => h.holds
+LEAN
+cat > ClosedInstance.lean <<'LEAN'
+import ClosedFacts
+instance theFacts : Facts := ⟨rfl⟩
+theorem closed : 1 + 1 = 2 := conditional
+LEAN
+cat > ClosedSecond.lean <<'LEAN'
+import ClosedInstance
+private instance second : Facts := ⟨rfl⟩
+LEAN
+cat > ClosedAlias.lean <<'LEAN'
+import ClosedInstance
+abbrev Other := Facts
+theorem renamed : Other := ⟨rfl⟩
+LEAN
+cat > ClosedParent.lean <<'LEAN'
+import ClosedInstance
+class More : Prop extends Facts
+LEAN
+cat > ClosedArgument.lean <<'LEAN'
+import ClosedFacts
+instance theFacts [Nonempty Nat] : Facts := ⟨rfl⟩
+LEAN
+
+for module in AxiomControlSource AxiomControlTargets AxiomControlChanged AxiomControlHidden AxiomControlClean \
+    ClosedFacts ClosedInstance ClosedSecond ClosedAlias ClosedParent ClosedArgument; do
   lean -o "$module.olean" "$module.lean"
 done
 
@@ -89,6 +122,28 @@ grep -Fx "'clean' does not depend on any axioms" check.out
 grep -E "hidden depends on more axioms: .*hidden" check.out
 expect_status 1 AxiomControlClean 'Missing.*'
 grep -F "no loaded module under 'Missing'" check.out
+
+# `--closed`: no named declaration conditional on the class, and one source of it.
+expect_status 0 ClosedInstance --closed Facts theFacts closed
+grep -Fx "'closed' does not depend on any axioms" check.out
+expect_status 0 ClosedInstance conditional
+expect_status 1 ClosedInstance --closed Facts theFacts closed conditional conditionalHidden
+grep -F "conditional is conditional: its type mentions 'Facts'" check.out
+grep -F "conditionalHidden is conditional: its type mentions 'Facts', through 'Hidden'" check.out
+if grep -F "closed is conditional" check.out; then exit 1; fi
+expect_status 1 ClosedSecond --closed Facts theFacts closed
+grep -E "second' also gives 'Facts': only 'theFacts' may" check.out
+expect_status 1 ClosedAlias --closed Facts theFacts closed
+grep -F "'renamed' also gives 'Facts'" check.out
+expect_status 1 ClosedParent --closed Facts theFacts closed
+grep -F "'More.toFacts' also gives 'Facts'" check.out
+expect_status 1 ClosedArgument --closed Facts theFacts conditionalHidden
+grep -F "'theFacts' is not a closed proof of 'Facts'" check.out
+expect_status 1 ClosedFacts --closed Facts theFacts conditional
+grep -F "unknown instance 'theFacts'" check.out
+expect_status 1 ClosedInstance --closed Missing theFacts closed
+grep -F "unknown class 'Missing'" check.out
+expect_status 2 ClosedInstance --closed Facts
 
 expect_status 2 AxiomControlTargets
 grep -F 'usage: axiom-footprint.sh' check.out

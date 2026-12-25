@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Fs.Templates
 /-!
 # Messages and challenge runs (`opening_message`, `squeeze_point_from`)
 
-The functions of `guests/lean_ethereum.py` (G below) that WHIR's levels and
+The functions of `LeanVM/Guest/Program/` (G below) that WHIR's levels and
 the level-0 OOD sample call:
 
 | function | meaning |
@@ -36,7 +36,7 @@ grind leaves the challenge ground (`RunsToG`), which the next sample returns
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorChain
 public import LeanVM.Guest.CoreMode.Defs
 import LeanVM.Guest.CoreMode.HeapSound
-import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_open
@@ -30,7 +30,7 @@ entry (their linked stream). What their callers owe:
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Pcs
 
 @[expose] public section

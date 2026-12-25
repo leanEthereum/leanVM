@@ -1,17 +1,21 @@
-//! The leanVM instruction set, shared by the zkDSL compiler, which emits it, and the prover, which executes and proves
-//! it: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
+//! The leanVM instruction set, which the guest's compiler, written in Lean, emits and the prover executes and
+//! proves: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
 //! compiler hands it over ([`CompiledProgram`]) and as the prover proves it ([`Program`]). Machine words are the
 //! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. A proof returns its
 //! [`Stats`].
-//! [`pretty_integer`] and [`pretty_f64`] format the counts the compiler, prover and benchmarks print.
+//! [`disassemble`] renders bytecode.
+//! [`pretty_integer`] and [`pretty_f64`] format the counts the prover and the benchmarks print.
 //! [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on memory words, which the executor runs.
 
+mod disassemble;
 mod export_hints;
 mod keccak;
 mod pretty;
 mod program;
 mod stats;
+mod text;
 
+pub use disassemble::disassemble;
 pub use keccak::{
     KECCAK_OPERAND_OUT, KeccakOp, Limbs, cells_of_state, keccak_cell, keccak_input, place_value, state_of_cells,
 };
@@ -42,8 +46,11 @@ pub struct CompiledProgram {
     pub main_frame: u32,
     /// Function pc-ranges `(name, entry, len)`, for profiles and failure reports.
     pub fn_ranges: Vec<(String, u32, u32)>,
-    /// Source line of the statement that emitted each pc, shorter than `prog`, which is padded.
-    pub src_lines: Vec<u32>,
+    /// Source position of the statement that emitted each pc, `(line, file)`, shorter than `prog`, which is padded:
+    /// `file` is `k` for `src_files[k - 1]`, `0` for none, and `line` is `0` for none.
+    pub src_lines: Vec<(u32, u32)>,
+    /// The source files `src_lines` names.
+    pub src_files: Vec<String>,
 }
 
 impl CompiledProgram {
@@ -56,12 +63,19 @@ impl CompiledProgram {
         }
     }
 
-    /// Where `pc` came from: `"verify_sub (line 2204)"` when the compiler left a line for it, the function name alone
-    /// otherwise (a hand-assembled program, or padding). A run-time failure reports it.
+    /// Where `pc` came from: `"verify_sub (formal/Proofs/lean_vm/LeanVM/Guest/Program/LeanXmss.lean:42)"` when the
+    /// compiler left a file and line for it, `"main (line 5)"` for a line in no file, the function name alone otherwise
+    /// (a hand-assembled program, or padding). A run-time failure reports it.
     pub fn site_at(&self, pc: u32) -> String {
+        let name = self.fn_at(pc);
         match self.src_lines.get(pc as usize) {
-            Some(&line) if line != 0 => format!("{} (line {line})", self.fn_at(pc)),
-            _ => self.fn_at(pc).to_string(),
+            Some(&(line, file)) if line != 0 => {
+                match file.checked_sub(1).and_then(|k| self.src_files.get(k as usize)) {
+                    Some(path) => format!("{name} ({path}:{line})"),
+                    None => format!("{name} (line {line})"),
+                }
+            }
+            _ => name.to_string(),
         }
     }
 
@@ -280,9 +294,8 @@ pub enum RHint {
     FieldLimbs { value: Off, base: Off, len: u32 },
     /// Write `m[fp+value]⁻¹` to `m[fp+dst]`, or `0` when the value is zero.
     /// Untrusted: `assert a != b` multiplies the two back together and asserts
-    /// `1`, which a zero value cannot satisfy (`FnLower::lower_assert_ne`).
+    /// `1`, which a zero value cannot satisfy.
     Inverse { value: Off, dst: Off },
-    /// Prover-side debug print (`print(...)` in the zkDSL): display the value
-    /// of `m[fp+cell]` at this program point. Witness generation only.
+    /// Prover-side debug print: display the value of `m[fp+cell]` at this program point. Witness generation only.
     Print { label: String, cell: Off },
 }

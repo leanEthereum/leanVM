@@ -17,15 +17,15 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Whir.Commit
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Lemmas
+import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
 
 /-!
 # `pcs_fold_rounds`
 
-`pcs_fold_rounds(fs0, cursor, claim, alphas, tabs, rounds_g, nbits)` (`guests/lean_ethereum.py`)
+`pcs_fold_rounds(fs0, cursor, claim, alphas, tabs, rounds_g, nbits)` (`LeanVM/Guest/Program/`)
 runs a level's `rounds_g = g^rounds` fold rounds: a run-time loop over `x = g^j`, the sponge's
 pointer and the claim carried in a heap chain of two cells a round (`chain·x²`), the round's words
 read at the cursor (`cursor·x²`, or `cursor·x³` when the level grinds), its challenge stored at
@@ -47,8 +47,8 @@ PCS_GRIND_ARMS`, each with its loop helper.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (dsObserve dsPowNonce challengeOf)
 open LeanVM.Guest.B1.Whir (FnIs osParams AllOk loop_sound_flat loop_guarded holdsList_of_allOk
   gcInlineT_flat)

@@ -8,15 +8,15 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
 public import LeanVM.Guest.B1.Pcs.LevelBody
-public import LeanVM.Guest.Memory.Eval
+public import LeanVM.Core.Memory.Eval
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.Fn.pcs_path.Sem
 import LeanVM.Guest.B1.Pcs.LevelParts
 import LeanVM.Guest.B1.Pcs.Shape
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `pcs_level`: the cells it leaves written
@@ -37,9 +37,9 @@ callee's static run or by its semantic contract.
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_level
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.B1.Pcs
+open LeanVM.Core.Value LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.B1.Whir (osParams sqCount queryGrind)
 open LeanVM.Guest.CoreMode.Own.opening_queries (walk_flatC_ret atom_mem_walk)
 open LeanVM.Guest.CoreMode.Own.pcs_path (dispatch_idx_walk)

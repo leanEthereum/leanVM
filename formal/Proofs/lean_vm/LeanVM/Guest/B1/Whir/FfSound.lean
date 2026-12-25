@@ -8,8 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Whir.LrSound
 public import LeanVM.Guest.B1.Opening.NovelEval
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -31,8 +31,8 @@ walks the chain `W_0 = x`, `W_(i+1) = W_i·(W_i + VALS[vo + i])` up to `W_(mu-1)
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

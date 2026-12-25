@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Protocol.Pcs.Ladder
 public import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Compiled
+public import LeanVM.Core.Compiled
 public import LeanVM.Guest.GuestConst
 
 /-!

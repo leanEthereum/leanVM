@@ -9,12 +9,12 @@ module
 
 public import LeanVM.Guest.B1.Pcs.RunLeaf
 public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.Memory.Tree
+public import LeanVM.Core.Memory.Tree
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.B1.Pcs.ByteNat
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
 import LeanVM.Guest.Memory.GuestWf
 
@@ -43,7 +43,7 @@ needs no template of the body and no number of a value.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.Budget
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Prover.Exec (wordNat)

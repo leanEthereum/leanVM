@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Whir.HelperTables
 
 namespace LeanVM.Guest.B1.Whir
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- An `lpTable` entry's numbers: depth, cap depth. -/

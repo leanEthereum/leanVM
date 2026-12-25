@@ -28,7 +28,7 @@ import LeanVM.Guest.Bridge.JumpCellsSound
 import LeanVM.Guest.B1.Pcs.ShakeBody
 import LeanVM.Guest.B1.Pcs.PathSound
 import LeanVM.Guest.B1.Pcs.PathMerge
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import Clean.Circuit.Explicit
 
 /-!
@@ -49,7 +49,7 @@ Both rest on one hypothesis, the level at the honest instances (`PqQAll`).
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_path
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.CoreMode.Own.opening_queries (blockOkC_of_walk)

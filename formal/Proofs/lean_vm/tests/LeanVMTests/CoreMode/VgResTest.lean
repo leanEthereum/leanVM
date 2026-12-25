@@ -10,7 +10,7 @@ kernel must reject sits beside the accepted one.
 
 namespace LeanVM.Guest.CoreMode.Test
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 /-- The ghosts' values: ghost `2` is the body value `11`. -/
 def vgVs : List ℕ := [5, 9, 11, 12, 13]

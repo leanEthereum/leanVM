@@ -24,9 +24,9 @@ the layers' calls.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.Value
-  LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
+  LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
@@ -75,9 +75,6 @@ theorem shLeafL_lt {l : ℕ} (hl : l < 3) : shLeafL pk m σ l < 2 ^ 20 := by
   · rw [shLeafL_zero]; omega
   · rw [shLeafL_one]; omega
   · rw [shLeafL_two]; omega
-
-theorem shWin_zero : shWin pk m σ 0 = shL0 pk m σ := rfl
-theorem shWin_one : shWin pk m σ 1 = shL1 pk m σ := rfl
 
 theorem shWin_low {l : ℕ} (hl : l < 2) : shWin pk m σ l = shLeafL pk m σ l := by
   interval_cases l

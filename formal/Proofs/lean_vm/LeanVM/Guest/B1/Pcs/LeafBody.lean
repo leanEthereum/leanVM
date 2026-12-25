@@ -20,7 +20,7 @@ and its body (`pcsLeaf0T`, `pcsLeaf1T`), by one kernel evaluation (`coreRunB`).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 
 @[expose] public section
 

@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_shape.RowSound
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeQ
 public import LeanVM.Guest.EndExecCoreFn
 import LeanVM.Guest.EndExecW
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The rows at an honest instance
@@ -26,7 +26,7 @@ import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Guest.CoreMode.Own.pcs_shape (field rowsOf levelsAt rowFam rowFam_sound)
 open LeanVM.Protocol.Verifier (gen)

@@ -13,7 +13,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The templates of `pcs_leaf0` and `pcs_leaf1`
 
-`sponge_blocks(msg, blocks, last = 1)` (`guests/lean_ethereum.py`, inline) is `B` chained `KECCAK`s
+`sponge_blocks(msg, blocks, last = 1)` (`LeanVM/Guest/Program/`, inline) is `B` chained `KECCAK`s
 over message cells that hold SHAKE256's padding as data (`spongeT`): block `0` reads the first nine
 cells over the zero capacity; a later block `k` (`spSumsT`) adds the nine cells from `17k / 2` to
 the state the block before wrote, the tail's four cells first, then reads the sums and that state's
@@ -32,8 +32,8 @@ product with the eq table (`dotT`), the store and the address likewise.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value
 
 @[expose] public section
 

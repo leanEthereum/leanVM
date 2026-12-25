@@ -25,7 +25,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_level__L
 import LeanVM.Guest.Data.ValNames.pcs_final
 import LeanVM.Guest.Data.Source
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The level's records at `pcs_queries`
@@ -50,10 +50,10 @@ step passing the same word.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanPcs
-open LeanVM.Guest.Value (gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_inj)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

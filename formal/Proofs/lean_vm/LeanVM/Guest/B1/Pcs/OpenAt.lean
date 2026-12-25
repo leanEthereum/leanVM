@@ -29,8 +29,8 @@ Definitions only: the module that proves it imports the levels' placed lemmas.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Memory LeanVM.Guest.B1 LeanVM.Guest.Budget
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Memory LeanVM.Guest.B1 LeanVM.Guest.Budget
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.Compile (Bytes Proof)

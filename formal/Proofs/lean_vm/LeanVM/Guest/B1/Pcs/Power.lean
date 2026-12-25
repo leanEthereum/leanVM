@@ -9,20 +9,20 @@ module
 public import LeanVM.Guest.B1.Pcs.Shape
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.CoreFind
+public import LeanVM.Core.Find
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
-public import LeanVM.Guest.Pow
-public import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Vc
+public import LeanVM.Core.Pow
+public import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # `pcs_power`
 
-`pcs_power(x, n_g)` (`guests/lean_ethereum.py`) hints the `PCS_Q_BITS` bits of the exponent of
+`pcs_power(x, n_g)` (`LeanVM/Guest/Program/`) hints the `PCS_Q_BITS` bits of the exponent of
 `n_g`, pins each by booleanity (`b = b·b`), rebuilds `Π (1 + b_k·(1 + g^(2^k)))`, which it asserts
 is `n_g`, and returns `Π (1 + b_k·(1 + x^(2^k)))`, the squares of `x` computed in turn. So
 `n_g = g^n` with `n < 2^PCS_Q_BITS`, and the function returns `x^n` (`pcs_power_holds`, from the
@@ -32,7 +32,7 @@ queries.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

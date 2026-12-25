@@ -29,9 +29,9 @@ import LeanVM.Guest.B1.Main.Loop4
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Guest.Completeness
+open LeanVM.Core LeanVM.Guest.Completeness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest
 open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -64,7 +64,7 @@ theorem l5_weight_le (op : Opcode) {ex es ep X S P : ℕ → ℕ} {MX MS MP : �
       L5From ex es ep (fun c => ccHonest listFns5 (X c) (MX c)) (fun c => ccHonest listFns5 (S c) (MS c))
         (fun c => ccHonest listFns3 (P c) (MP c)) m c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ iterSum (l5B op X S P MX MS MP) c m
+        t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ iterSum (l5B op X S P MX MS MP) c m
   | 0, _, _, _, _, _, h, _, _ => h.elim
   | m + 1, c, rd, t, args, rets, h, hv, hb => by
     obtain ⟨σ, bufs, ks, rfl, -, -, -, hKT⟩ := h
@@ -73,7 +73,7 @@ theorem l5_weight_le (op : Opcode) {ex es ep X S P : ℕ → ℕ} {MX MS MP : �
     have he := l5_walk hf hw
     subst he
     rw [l5_calls σ] at hk
-    have hk' := kids_weight_leL (B2C.ωArm B2C.xmssArmC op) (l5CallList σ)
+    have hk' := kids_weight_leL (Deployed.ωArm Deployed.xmssArmC op) (l5CallList σ)
       (l5Ts (ccHonest listFns5 (X c) (MX c)) (ccHonest listFns5 (S c) (MS c)) (ccHonest listFns3 (P c) (MP c))
         (L5From ex es ep (fun c => ccHonest listFns5 (X c) (MX c)) (fun c => ccHonest listFns5 (S c) (MS c))
           (fun c => ccHonest listFns3 (P c) (MP c)) m (c + 1)))
@@ -128,10 +128,10 @@ theorem iterSum_l5B_le (op : Opcode) (X S P : ℕ → ℕ) (MX MS MP : ℕ → B
 theorem l6_weight_le (op : Opcode) {Pvs : ℕ → Tree → Prop} (V : ℕ → ℕ) (N : ℕ)
     (hV : ∀ c, c < N → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pvs c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ V c) :
+        t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ V c) :
     ∀ m c (rd : Reader) (t : Tree) (args rets : List E), c + m ≤ N → L6From Pvs m c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ iterSum (fun c => (omT op).getD 5 0 + V c) c m
+        t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ iterSum (fun c => (omT op).getD 5 0 + V c) c m
   | 0, _, _, _, _, _, _, h, _, _ => h.elim
   | m + 1, c, rd, t, args, rets, hN, h, hv, hb => by
     obtain ⟨σ, bufs, ks, rfl, hKT⟩ := h
@@ -144,7 +144,7 @@ theorem l6_weight_le (op : Opcode) {Pvs : ℕ → Tree → Prop} (V : ℕ → �
     injection hw with he
     subst he
     rw [l6_calls σ] at hk
-    have hk' := kids_weight_leL (B2C.ωArm B2C.xmssArmC op) (l6CallList σ)
+    have hk' := kids_weight_leL (Deployed.ωArm Deployed.xmssArmC op) (l6CallList σ)
       (l6Ts (Pvs c) (L6From Pvs m (c + 1)))
       [V c, iterSum (fun c => (omT op).getD 5 0 + V c) (c + 1) m]
       ks hk hb.2 hKT (by simp [l6CallList, l6Ts]) (by simp [l6CallList])
@@ -171,9 +171,9 @@ def vsCnt (op : Opcode) (μ _r : ℕ) : ℕ := (vsCountT op).getD (μ - 20) 0
 theorem vs_weight_le_deployed (op : Opcode) {μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
     {rd : Reader} {t : Tree} {args rets : List E}
     (h : FlatShape coreProgram fn_idx% «verify_sub»
-      (B1.VerifySub.vsTs B2C.fs Count.vsWordsOs B1.VerifySub.vkBound μ r) t)
+      (B1.VerifySub.vsTs Deployed.fs Count.vsWordsOs B1.VerifySub.vkBound μ r) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ vsCnt op μ r :=
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ vsCnt op μ r :=
   vs_weight_le_vsTs op hμ1 hμ2 (vbgMax_eq.trans_le (by decide))
     (by rw [Count.vs_frames.2.2.2.2.2.2]; decide) (vkBound_eq.trans_le (by decide))
     h hv hb
@@ -230,7 +230,7 @@ theorem l5_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement} {
     {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop} (hl : GuestLimits s w)
     {rd : Reader} {t : Tree} {args rets : List E} (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs).T5 t) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ l5Lin (l5C op) (ccS op) (End.work s w) := by
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ l5Lin (l5C op) (ccS op) (End.work s w) := by
   have h1 := l5_weight_le op (X := fun c => (B1.Main.hKid s w c).ex)
     (S := fun c => (B1.Main.hKid s w c).es) (P := fun c => (B1.Main.hKid s w c).ep) (MX := B1.Main.hMonoX s w)
     (MS := B1.Main.hMonoS s w) (MP := B1.Main.hMonoP s w)
@@ -274,17 +274,17 @@ theorem l6_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement} {
     {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop}
     (hPv : ∀ c (hc : c < w.children.length) (rd : Reader) (t : Tree) (args rets : List E),
       Pvs c t → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤
+        t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤
           vsCnt op (childShape End.bytecode w.children[c]).1 (childShape End.bytecode w.children[c]).2)
     {rd : Reader} {t : Tree} {args rets : List E} (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs).T6 t) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ l6Lin (l6V op) (End.work s w) := by
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ l6Lin (l6V op) (End.work s w) := by
   let L : List ℕ := w.children.map fun ch =>
     vsCnt op (childShape End.bytecode ch).1 (childShape End.bytecode ch).2
   let V : ℕ → ℕ := fun c => L.getD c 0
   have hV : ∀ c, c < w.children.length → ∀ (rd : Reader) (t : Tree) (args rets : List E),
       Pvs c t → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ V c := by
+        t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ V c := by
     intro c hc rd t args rets hP hv hb
     have := hPv c hc rd t args rets hP hv hb
     simp only [V, L]

@@ -25,7 +25,7 @@ exempt at entry as given, none exempt at return.
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

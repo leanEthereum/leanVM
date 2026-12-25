@@ -29,7 +29,7 @@ Words fixed by the run alone (`vsStreamW`, `vsDimsW`, `vsKbW`): the stream padde
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -43,7 +43,7 @@ def vsSizes : List ℕ :=
   [212, 8192, 6, 7, 8, 34, 30, 4, 30, 34, 34, 39, 64, 35, 63, 16, 64]
 
 /-- **The allocations, by the kernel**: their values and sizes. -/
-theorem vs_allocs : vsCPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz =
+theorem vs_allocs : vsCPre.filterMap LeanVM.Core.Memory.Stmt.allocSz =
     (vsAllocVars.zip (vsSizes.map .inl)).map (fun x ↦ (V.n x.1, x.2)) := by decide +kernel
 
 /-- The stream buffer's words: the stream, padded to `childStreamCap` (`Hints.childHints`' `"stream"`). -/

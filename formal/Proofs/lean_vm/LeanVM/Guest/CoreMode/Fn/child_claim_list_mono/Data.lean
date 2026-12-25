@@ -16,11 +16,11 @@ import LeanVM.Guest.Data.ValNames.«child_claim_list_mono__L5_loop0»
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono__L5_loop1»
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono__L3_loop0»
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono__L3_loop1»
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
@@ -48,7 +48,7 @@ def cmStride (nc : ℕ) : ℕ := bif nc == guest_const% PCS_CELLS then cmStride3
 /-- **Its frame loops** (`CoreMode.cmK`): at each entry size, the big frames' loop (`CLAIM_BIG`
 entries a frame) and the groups' (`CLAIM_GROUP`), with the entry's cells `C`; entry `jj`'s cells
 from `[cmEnt]·Π_{i ≤ jj}[cmGap + stride·i]^C`; its frame's cells `2` (the entries) and `5` (`limit`)
-their first two ghost slots (`CoreMode.cmGl`). -/
+their first two ghost slots. -/
 def cmLoops : List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ) :=
   [(fn_idx% «child_claim_list_mono__L5_loop0», guest_const% CLAIM_BIG,
       guest_const% CLAIM_CELLS, cmEnt, cmGap,

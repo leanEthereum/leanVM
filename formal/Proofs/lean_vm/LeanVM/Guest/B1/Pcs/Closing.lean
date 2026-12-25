@@ -12,15 +12,15 @@ public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Lemmas
+import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
 
 /-!
 # `pcs_closing`
 
-`pcs_closing(fs0, cursor, claim, tail, yr)` (`guests/lean_ethereum.py`) runs the closing sumcheck
+`pcs_closing(fs0, cursor, claim, tail, yr)` (`LeanVM/Guest/Program/`) runs the closing sumcheck
 over the final polynomial's `yr` variables: `yr` calls of `plain_round`, each on the sponge, the
 cursor and the claim the one before returned, its challenge stored at `tail·g^j`; it returns the
 last sponge and claim. One specialization a `yr`, `1 ≤ yr ≤ PCS_YR_CAP`.
@@ -37,8 +37,8 @@ last sponge and claim. One specialization a `yr`, `1 ≤ yr ≤ PCS_YR_CAP`.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (dsObserve)
 open LeanVM.Guest.B1.Whir (FnIs osParams)
 

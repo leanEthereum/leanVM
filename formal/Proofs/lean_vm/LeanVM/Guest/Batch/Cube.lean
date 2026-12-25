@@ -164,13 +164,6 @@ theorem quadraticIn_mul {n : ℕ} {u v : List E → E} (hu : Multilinear n u) (h
   simp only [hu pre post hlen x, hv pre post hlen x]
   ring
 
-theorem QuadraticIn.add {n : ℕ} {f g : List E → E} (hf : QuadraticIn n f) (hg : QuadraticIn n g) :
-    QuadraticIn n fun y ↦ f y + g y := by
-  intro pre post hlen
-  obtain ⟨a, b, c, h⟩ := hf pre post hlen
-  obtain ⟨a', b', c', h'⟩ := hg pre post hlen
-  exact ⟨a + a', b + b', c + c', fun x ↦ by simp only [h, h']; ring⟩
-
 /-- A sum of quadratics is quadratic. -/
 theorem quadratic_sum {ι : Type} (s : Finset ι) {g : ι → E → E} (hg : ∀ i ∈ s, Quadratic (g i)) :
     Quadratic fun x ↦ ∑ i ∈ s, g i x := by

@@ -20,7 +20,7 @@ accepted level's rows and walk.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanPcs

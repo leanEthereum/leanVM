@@ -9,17 +9,17 @@ module
 
 public import LeanVM.Guest.B1.Pcs.HashBytes
 public import LeanVM.Guest.B1.Pcs.AbsorbRef
-public import LeanVM.Guest.Pow
+public import LeanVM.Core.Pow
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # The hashes' shapes, by size
 
-`pcs_claim_shape(n)` and `pcs_statement_shape(k)` (`guests/lean_ethereum.py`) give the constants a
+`pcs_claim_shape(n)` and `pcs_statement_shape(k)` (`LeanVM/Guest/Program/`) give the constants a
 claim's and a statement's hashes need: the pairs of whole blocks and the tail of each hash, and
 the words each adds to the message's last cell.
 
@@ -32,8 +32,8 @@ the words each adds to the message's last cell.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Digest LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1.Digest LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

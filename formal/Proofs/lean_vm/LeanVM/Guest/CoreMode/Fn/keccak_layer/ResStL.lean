@@ -9,11 +9,11 @@ module
 import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.keccak_layer__L
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.EndExecW
@@ -41,7 +41,7 @@ import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.VerifySub
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -56,7 +56,7 @@ def LayQ (J : Inst) : Prop :=
 
 /-- **`LayQ` at every honest instance**, of every reference that holds. -/
 def LayQAll : Prop :=
-  ∀ r : Ref, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LayQ J
+  ∀ r : PRef, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, LayQ J
 
 /-- A layer's statements before its pack rounds' setup. -/
 def layA (first : ℕ) : List Stmt :=

@@ -18,7 +18,6 @@ pending list is full or not, and a match its dearer branch.
   `2^22.1`); a whole block is read off the data, not cut off it (`walkD`);
 * **`seedM_le`**: the seed of a program of `2^ℓ` instructions costs `2^19` per instruction
   (about a block of `136` bytes) and `2^19.4`;
-* **`bytecodeWordsM_le`**: `2^14.6` per instruction and `2^14.9`;
 * the replay: `skelOpM`, about `2^17.3`, an operation; a commitment `commitOpM 64` and an opening
   `queryOpM` besides, `dropByteM` a byte of an opening passed over (`sponge_eq`).
 -/
@@ -114,11 +113,6 @@ def seedM (ℓ : ℕ) : ℕ :=
   call 3 + gVersion + loop (16 * 2 ^ ℓ) (toBytesM + nth 8) + nth 9 + call 2 +
     keccak256M (seedLen ℓ) + opt + call 2 + seedInputM + call 2 + gFwd + body
 
-/-- `bytecodeWordsF prog`: the slots of each instruction, the indices, `16` maps and appends. -/
-def bytecodeWordsM (ℓ : ℕ) : ℕ :=
-  call 1 + ofFn (2 ^ ℓ) (gInstr + call 1 + gSlots) + letIn + loop (2 ^ ℓ) (ctor 2) + letIn +
-    loop 16 (loop (2 ^ ℓ) (2 * get) + nth (2 ^ ℓ)) + loop 16 0 + body
-
 /-! ## The skeleton's replay -/
 
 /-- A scalar off the proof's bytes: three words of eight bytes, each walked and folded. -/
@@ -200,14 +194,6 @@ def bcPerM : ℕ :=
 def bcBaseM : ℕ :=
   call 1 + stop + (10 * A + 4) + letIn + stop + letIn + 16 * (2 * stop + 2 * step) + stop +
     loop 16 0 + body
-
-/-- **The bytecode's words.** -/
-theorem bytecodeWordsM_le (ℓ : ℕ) : bytecodeWordsM ℓ ≤ 2 ^ ℓ * bcPerM + bcBaseM := by
-  unfold bytecodeWordsM bcPerM bcBaseM
-  simp only [ofFn, loop, nth_eq, arrOfList]
-  generalize 2 ^ ℓ = x
-  ring_nf
-  omega
 
 /-- The models at `A = 3`: a duplex about `2^16`, a block `2^17.5`, the seed `2^19` per
 instruction, a replay operation `2^17.3`, a commitment `2^17.7` more. -/

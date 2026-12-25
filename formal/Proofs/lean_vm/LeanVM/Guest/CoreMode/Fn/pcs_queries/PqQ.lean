@@ -27,8 +27,8 @@ import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Pcs.QueriesPre
 import LeanVM.Guest.B1.Pcs.PathFrames
 import LeanVM.Guest.EndExecDefs
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Bits
 
 /-!
 # A leanPCS level at its paths' instances
@@ -51,10 +51,10 @@ carried down the tree in four kinds of step (`pqQ_step`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs
-open LeanVM.Guest.Value
+open LeanVM.Core.Value
 open LeanVM.Guest.CoreMode.Own.opening_queries (walk_flatC_ret)
 open LeanVM.Protocol.Verifier (gen)
 open LeanPcs (Walked)

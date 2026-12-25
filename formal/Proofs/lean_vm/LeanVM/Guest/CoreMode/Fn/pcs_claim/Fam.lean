@@ -28,7 +28,7 @@ The value numbers are those of the body that `claim_facts` checks (`Sem.lean`).
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_claim
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

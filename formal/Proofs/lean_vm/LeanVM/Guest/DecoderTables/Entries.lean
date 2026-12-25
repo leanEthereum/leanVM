@@ -1,6 +1,5 @@
 module
 
-public import LeanVM.Guest.DecoderTables.GuestTablesCheck
 public import LeanVM.Guest.Located.ReplayFast
 
 /-!
@@ -14,13 +13,12 @@ literals of the decoder program):
 * `entryKeyT`: a state's key under a function entered at its pc, the argument and return counts
   from `guestArgCounts` and `guestRetCounts`.
 
-At the guest's tables (`GuestTablesCheck.lean`) they are the deployed ones (`pcTableT_eq`,
-`entryKeyT_eq`).
+They are the replay's own (`pcTableT_eq`, `entryKeyT_eq`), which reads the same tables.
 -/
 
 namespace LeanVM.Guest.DecoderTables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Located
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Located
 open LeanVM.Extraction.Fast
 
 attribute [local instance] lexOrd
@@ -40,14 +38,10 @@ def entryKeyT (rd : Reader) (r : Registers K) (j : ℕ) : CallKey :=
     (wordsWith rd r.fp (2 + guestArgCounts.getD j 0) (guestRetCounts.getD j 0))
 
 /-- **The table of entries is the guest's.** -/
-theorem pcTableT_eq : pcTableT = pcTable := by
-  unfold pcTableT pcTable
-  refine List.foldl_ext _ _ _ fun m j hj ↦ ?_
-  rw [addEntry, guestEntries_eq j (List.mem_range.mp hj)]
+theorem pcTableT_eq : pcTableT = pcTable := rfl
 
-theorem entryKeyT_eq (rd : Reader) (r : Registers K) {j : ℕ} (hj : j < nFns) :
-    entryKeyT rd r j = entryKey rd r j := by
-  rw [entryKeyT, entryKey, guestArgCounts_eq j hj, guestRetCounts_eq j hj]
+theorem entryKeyT_eq (rd : Reader) (r : Registers K) {j : ℕ} (_ : j < nFns) :
+    entryKeyT rd r j = entryKey rd r j := rfl
 
 end
 

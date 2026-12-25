@@ -21,7 +21,7 @@ the shape record's (`pqPre_honest`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Pcs
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Pcs
 
 public section
 

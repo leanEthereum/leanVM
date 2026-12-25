@@ -15,8 +15,6 @@ The models (`AsmKit.lean`) of `AS/Fast/Words.lean` and the byte decoders it call
   lookup and decoding, and its share of the internal nodes' (`nodeM`);
 * **`leafUnitM_le`**: `2^20.9` per leaf and `2^15.1` per word: the lookup walks its path's
   ancestors, each read once, its block's bytes off the packed states (`pathBytesM`);
-* **`wordsM_le`**: linear in the roots' leaves, leaf words, columns and column words
-  (`leafCount`, `leafWords`, `colCount`, `colWords`).
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -96,31 +94,6 @@ theorem leavesGoM_le (w : ℕ) : ∀ h, leavesGoM w h + nodeM w ≤ 2 ^ h * leaf
       ring_nf at ih hn hA hB ⊢
       omega
 
-/-! ## A root's word -/
-
-/-- `leavesD d x`: the leaves, as an array. -/
-def leavesM (w h : ℕ) : ℕ := call 2 + 3 * field + leavesGoM w h + arrOfList (2 ^ h) + body
-
-/-- `leafAt lv h w v`: the zero leaf, the index, the entry. -/
-def leafAtM (w : ℕ) : ℕ := call 4 + loop w 0 + pow2 + num + get + body
-
-/-- `lanesOf i row`: reversed and lifted, or regrouped. -/
-def lanesOfM (w : ℕ) : ℕ := call 2 + num + case + 2 * loop w (ctor 2 + case + word) + body
-
-/-- `laneRow i lv h w v`: a column's lanes. -/
-def colM (w : ℕ) : ℕ := call 5 + leafAtM w + call 2 + lanesOfM w + arrOfList w + body
-
-/-- `wordArrD d μ R i x` of a root of shape `(n, w, h)`: its level's size, the leaves, the
-columns. -/
-def wordArrM (n w h : ℕ) : ℕ :=
-  call 5 + 2 * gLvC + 2 * field + num + pow2 + call 5 + ofFn n (call 5 + colM w) + body +
-    call 2 + leavesM w h + 2 * field + body
-
-/-- `wordsGoD d μ R i roots`, the roots' shapes `(n, w, h)`. -/
-def wordsM : List (ℕ × ℕ × ℕ) → ℕ
-  | [] => opt + body
-  | x :: xs => opt + wordArrM x.1 x.2.1 x.2.2 + num + call 5 + wordsM xs + ctor 2 + body
-
 /-! ## Closed forms -/
 
 /-- The constants a leaf's unit and a column read. -/
@@ -140,67 +113,6 @@ theorem leafUnitM_le (w : ℕ) : leafUnitM w ≤ w * 35587 + 1895211 := by
     bytesLanesM_eq, loop, nth_eq, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15,
     h16, h17, h18, h19, h20, h21, h22, h23]
   omega
-
-/-- **A column of `w` words.** -/
-theorem colM_le (w : ℕ) : colM w ≤ w * 1518 + 1258 := by
-  obtain ⟨-, -, h2, -, h4, h5, h6, -, h8, -, h10, h11, h12, h13, -, -, -, -, h18, -, h20, -, -, -,
-    h24, h25⟩ := words_atoms
-  simp only [colM, leafAtM, lanesOfM, loop, arrOfList, h2, h4, h5, h6, h8, h10, h11, h12, h13,
-    h18, h20, h24, h25]
-  omega
-
-/-- The roots' leaves, `Σ 2^h`. -/
-def leafCount : List (ℕ × ℕ × ℕ) → ℕ
-  | [] => 0
-  | x :: xs => 2 ^ x.2.2 + leafCount xs
-
-/-- The roots' leaves' words, `Σ 2^h·w`. -/
-def leafWords : List (ℕ × ℕ × ℕ) → ℕ
-  | [] => 0
-  | x :: xs => 2 ^ x.2.2 * x.2.1 + leafWords xs
-
-/-- The roots' columns, `Σ n`. -/
-def colCount : List (ℕ × ℕ × ℕ) → ℕ
-  | [] => 0
-  | x :: xs => x.1 + colCount xs
-
-/-- The roots' columns' words, `Σ n·w`. -/
-def colWords : List (ℕ × ℕ × ℕ) → ℕ
-  | [] => 0
-  | x :: xs => x.1 * x.2.1 + colWords xs
-
-/-- A root's price but its leaves' and columns'. -/
-def rootM : ℕ :=
-  opt + num + call 5 + ctor 2 + body + call 5 + 2 * gLvC + 2 * field + num + pow2 + call 5 +
-    stop + (10 * A + 4) + body + call 2 + call 2 + 3 * field + (10 * A + 4) + body + 2 * field +
-    body
-
-theorem wordArrM_le (n w h : ℕ) :
-    opt + wordArrM n w h + num + call 5 + ctor 2 + body ≤
-      2 ^ h * (w * 35587 + 1895236) + n * (w * 1518 + 1803) + rootM := by
-  have hl := (leavesGoM_le w h).trans' (Nat.le_add_right _ (nodeM w))
-  have hu := Nat.mul_le_mul_left (2 ^ h) (leafUnitM_le w)
-  have hc := Nat.mul_le_mul_left n (colM_le w)
-  obtain ⟨-, -, -, -, -, h5, -, -, -, -, -, h11, -, -, -, -, -, -, -, -, -, -, -, -, -, h25⟩ :=
-    words_atoms
-  unfold wordArrM leavesM rootM
-  simp only [ofFn, loop, arrOfList, h5, h11, h25] at hc ⊢
-  generalize 2 ^ h = x at hl hu ⊢
-  ring_nf at hl hu hc ⊢
-  omega
-
-/-- **The words**: per leaf `2^20.9` and `2^15.1` a word, per column `2^10.8` and `2^10.6` a
-word, per root `rootM`. -/
-theorem wordsM_le : ∀ rs : List (ℕ × ℕ × ℕ),
-    wordsM rs ≤ 35587 * leafWords rs + 1895236 * leafCount rs + 1518 * colWords rs +
-      1803 * colCount rs + rs.length * rootM + (opt + body)
-  | [] => le_rfl
-  | x :: xs => by
-    have := wordsM_le xs
-    have := wordArrM_le x.1 x.2.1 x.2.2
-    simp only [wordsM, leafWords, leafCount, colWords, colCount, List.length_cons]
-    ring_nf at *
-    omega
 
 end
 

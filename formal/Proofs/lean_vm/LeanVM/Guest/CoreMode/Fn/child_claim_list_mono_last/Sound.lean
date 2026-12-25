@@ -11,14 +11,13 @@ public import LeanVM.Guest.EndExecCoreFn
 import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
 import LeanVM.Guest.CoreMode.Gen.MonoWalkOk
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
-import LeanVM.Guest.EndExecCoreLink
 import LeanVM.Guest.B1.Common.Find
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
     LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest (listFns5_mem listFns3_mem)
@@ -34,12 +33,11 @@ theorem nzs_ok : ∀ c ∈ nzs, NzOk c := by
     nzVal_ml_of listFns3_mem (mono_ok _ listFns3_mem)
       find% «child_claim_list_mono_last__L0_L3» (by decide) (by decide +kernel)⟩
 
-/-- **Its ghost family's reads and links** (the gap walk, `mono_ok`). -/
+/-- **Its ghost family's reads** (the gap walk, `mono_ok`). -/
 theorem mlLoops_ok : ∀ c ∈ mlLoops, MlLoopOk c := by
-  intro c _ r hr I hI σ bufs kids ht fn hf hk hdr
-  obtain ⟨hpar4, a, ha, h5, hm5, hsub⟩ := ml_inst hr mono_ok hI ht hf hk
-  exact ⟨_, hsub,
-      fun Cf hCf hgl hgh ↦ by subst hCf; exact mlGlF hk hgl hgh hpar4 (rd_hdr hdr ha) h5 hm5⟩
+  intro c _ r hr I hI σ bufs kids ht fn hf hk
+  obtain ⟨-, a, ha, h5, -, hsub⟩ := ml_inst hr mono_ok hI ht hf hk
+  exact ⟨a, ha, by omega, hsub⟩
 
 end
 

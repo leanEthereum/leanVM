@@ -9,8 +9,8 @@ module
 public import LeanVM.Guest.B1.Digest.MonoBodyRef
 import LeanVM.Guest.B1.Digest.MonoBody
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 
@@ -35,8 +35,8 @@ claims walked from `0` to `O`, their digest, every record `1 ≤ q ≤ a + b` at
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 

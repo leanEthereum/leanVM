@@ -14,7 +14,6 @@ ignored = ["keccak256"]
 [dependencies]
 isa = { path = "../../../../../crates/isa" }
 lean_vm_core = { path = "../../../../../crates/prover/lean_vm_core" }
-zkdsl_compiler = { path = "../../../../../crates/zkdsl_compiler" }
 primitives = { path = "../../../../../crates/prover/primitives" }
 verifier = { path = "../../../../../crates/verifier" }
 # keccak256's `std`, which guest-export's `lean_xmss` turns on: without it, the crates over keccak256 that the two share

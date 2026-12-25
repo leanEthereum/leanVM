@@ -13,7 +13,7 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_path.Data
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_path
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

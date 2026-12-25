@@ -12,7 +12,7 @@ import LeanVM.Guest.CoreMode.Fn.pcs_shape.Sound
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 public section
 

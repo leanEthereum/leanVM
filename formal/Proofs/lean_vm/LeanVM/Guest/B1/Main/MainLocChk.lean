@@ -13,7 +13,7 @@ import LeanVM.Guest.Data.ValNames.«main»
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
@@ -52,7 +52,7 @@ theorem mStoreB_eq : (fun a => decide (a ∈ mStoresL)) = mStoreB := by
     rwa [atomEqb_sound he]
 
 /-- `mStoreB`, reading the bucket of the load's value in the index of `mStoresL`. -/
-noncomputable def mStoreBK (T : Exec.Trie (List Atom)) : Atom → Bool
+noncomputable def mStoreBK (T : Trie (List Atom)) : Atom → Bool
   | .load d p o => (bucket T d).any (atomEqb (.load d p o))
   | _ => false
 

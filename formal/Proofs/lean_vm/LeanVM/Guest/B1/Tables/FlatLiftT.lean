@@ -14,7 +14,7 @@ public import LeanVM.Guest.Memory.PlacedIn
 import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.Memory.GuestFresh
-import LeanVM.Guest.Memory.Retemp
+import LeanVM.Core.Memory.Retemp
 
 /-!
 # A flat function's callees, placed
@@ -24,7 +24,7 @@ import LeanVM.Guest.Memory.Retemp
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)
@@ -41,18 +41,6 @@ theorem flatCalls_length (pre : List Stmt) (σ : Val) :
     cases s <;> simp [List.filterMap_cons, List.filter_cons, Stmt.callSF, Main.Stmt.callS, callB, ih]
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-/-- The callees' words, call by call: an entered call's bound, another's tail. -/
-def callsBound (fs : FnId → ℕ) : List Call → List ℕ → ℕ
-  | c :: cs, Bs => (if c.taken then Bs.headD 0 else fs (tailKey c.f)) + callsBound fs cs Bs.tail
-  | [], _ => 0
-
-theorem kidsBoundL_map {σS : Val} {L : Layout} :
-    ∀ (cs : List Call) (Bs : List ℕ), kidsBoundL fs (cs.map (kidOf σS L)) Bs = callsBound fs cs Bs
-  | [], _ => rfl
-  | c :: cs, Bs => by
-    simp only [List.map_cons, kidsBoundL, callsBound, kidsBoundL_map cs Bs.tail]
-    rfl
 
 /-- The tails of a body's conditional calls (the only calls a walk may skip). -/
 def ifFrames (fs : FnId → ℕ) (pre : List Stmt) : ℕ :=

@@ -14,9 +14,10 @@ public import LeanVM.Guest.B1.Gkr.GlLayP
 public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # A radix-four layer, placed with demands
@@ -37,8 +38,8 @@ the run `tN` of the step's last state, which it returns as its layout.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr ptr_add loopOut cellsList_length)
@@ -164,7 +165,7 @@ theorem gla_calls {p o : ℕ} (hp : p < 4) (ho : o < 2) (σ : Val) :
   rfl
 
 theorem gla_flat {p o : ℕ} (hp : p < 4) (ho : o < 2) :
-    (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).all LeanVM.Guest.Core.Stmt.flat = true := by
+    (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).all LeanVM.Core.Stmt.flat = true := by
   refine List.all_eq_true.mpr fun s hs ↦ ?_
   simp only [List.mem_append, List.mem_singleton] at hs
   rcases hs with (hs | rfl) | hs
@@ -251,8 +252,8 @@ theorem gla_tvals {rd : Reader} {σ : Val} {p m : ℕ} (hp : p < 4) {hE rowE : �
 loop's phantom frame. -/
 theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
-      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
-      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k']) (κ : ℕ) {o j : ℕ} (ho : o < 2) (hj : j < 64)
     {s : Fs} {st : GkrState} {D : GkStepD} (hok : D.Ok s st 2) (hpend : s.pend = [])
@@ -291,9 +292,9 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
       have := glNeed_mem hp ho ha
       simp only [List.mem_append, List.mem_singleton] at this ⊢
       tauto
-  have inBody : ∀ {a : Atom}, a ∈ glNeed p o → a ∈ Lift.blockAtoms (glLayerFn p o).body := fun ha ↦ by
+  have inBody : ∀ {a : Atom}, a ∈ glNeed p o → a ∈ blockAtoms (glLayerFn p o).body := fun ha ↦ by
     rw [glLayer_body hp ho]
-    exact Lift.mem_blockAtoms (List.mem_append_left _ (memP ha))
+    exact mem_blockAtoms (List.mem_append_left _ (memP ha))
   have bH := inBody mHr
   have bN := inBody mNr
   rw [vRun_13] at bH bN

@@ -13,14 +13,9 @@ names = [c for _, c in pairs]
 fns = {c: j for j, c in enumerate(names)}   # name -> core index
 stable = {c: s for s, c in pairs}
 bodies = {}  # coreN -> namespace text
-for t in coredata.legacy_texts(D):
+for t in coredata.indexed_texts(D):
     for m in re.finditer(r'^namespace (core\d+)\n(.*?)^end \1$', t, re.M | re.S):
         bodies[m.group(1)] = m.group(2)
-
-def dispatch_names(stmt):
-    """The callees' names of a `dispatch` statement's text (the core IR lists them by `FnId`)."""
-    m = re.match(r'\s*\.dispatch \(\.n \d+\) (\[[\d, ]*\]|\((?:\d+ :: \s*)+\[\]\))', stmt)
-    return [names[int(f) - 1] for f in re.findall(r'\d+', m.group(1))] if m else []
 
 
 def key_of(name):
@@ -95,7 +90,7 @@ def oq_specs():
     out.sort(key=lambda d: d['idx'])
     return out
 
-L0_FOLDS, L0_ZEROS = 6, 32   # level 0's fold rounds and `ZERO_LANES_CAP` (`guests/lean_ethereum.py`)
+L0_FOLDS, L0_ZEROS = 6, 32   # level 0's fold rounds and `ZERO_LANES_CAP` (`LeanVM/Guest/Program/Config.lean`)
 
 
 def l0_specs(fam):

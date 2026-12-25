@@ -17,10 +17,10 @@ import Mathlib.Tactic.FinCases
 /-!
 # The sponge, as commands
 
-`keccak_cells(cells, out)` and `keccak(a, b, out)` (`crates/zkdsl_compiler/zkDSL.md`) hash the
+`keccak_cells cells out` and `keccak a b out` (`formal/Proofs/lean_vm/LeanVM/Dsl/README.md`) hash the
 bytes of their message cells with Keccak-256 and write the digest's first one or two cells. The
-compiler lowers them to a chain of `KECCAK` instructions (`emit_keccak_message`, as
-`LeanVM.Guest.Value.KeccakSponge` transcribes it): the message's `16 m` bytes padded
+builder emits a chain of `KECCAK` instructions for them (`B.keccakCells`, as
+`LeanVM.Core.Value.KeccakSponge` transcribes it): the message's `16 m` bytes padded
 (`padCells`), block `b` reading its nine message cells from cell `17b / 2` in the layout of `b`'s
 parity, the first over the zero capacity, each later one added to the thirteen-cell state the
 block before it wrote (a message cell the constant zero reads the state's cell itself) and reading
@@ -35,8 +35,8 @@ last the output cells.
 
 namespace LeanVM.Guest.Ref
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -74,7 +74,7 @@ def spongeFlags (B b : Nat) : KeccakFlags :=
      state := decide (b + 1 ≠ B), two := decide (b + 1 = B) },
     by by_cases h : b + 1 = B <;> simp [KeccakFlagBits.valid, h]⟩
 
-/-- **`keccak_cells(msg, out)`**, `msg` of `m` cells, `out` two cells: one `KECCAK` a block, the last into `out`,
+/-- **`keccak_cells msg out`**, `msg` of `m` cells, `out` two cells: one `KECCAK` a block, the last into `out`,
 the others into their states' cells `tk`. The padding is a function of `m` alone, so the kernel
 evaluates it once per length. -/
 def sponge (tk : Nat → Tm X) (msg : List (Tm X)) (m : Nat) (out : List (Tm X)) : List (Cmd X) :=
@@ -272,14 +272,14 @@ theorem padCells_pair (a0 a1 b0 b1 : E) :
     padCells [a0, a1, b0, b1] 64 = hash2Msgs a0 a1 b0 b1 := by
   simp [padCells, xorByte, padRead, rate, byteCell, hash2Msgs, List.modify, word]
 
-/-- The thirteen state cells `keccak(l, r, out)` reads are a block's over the zero state. -/
+/-- The thirteen state cells `keccak l r out` reads are a block's over the zero state. -/
 private theorem hash2_cells (l0 l1 r0 r1 : E) (c : Fin 13) :
     cells13 (hash2Ins l0 l1 r0 r1) c =
       cellsOfState zeroState false c + if c.val < 9 then (padCells [l0, l1, r0, r1] 64).getD c 0 else 0 := by
   rw [cellsOfState_zero, zero_add, padCells_pair]
   fin_cases c <;> rfl
 
-/-- The state `keccak(l, r, out)` outputs: the 64 bytes padded, absorbed into the zero state. -/
+/-- The state `keccak l r out` outputs: the 64 bytes padded, absorbed into the zero state. -/
 private theorem hash2_digest (l0 l1 r0 r1 : E) :
     digestOf (absorbBlock zeroState (blockBytes false (padCells [l0, l1, r0, r1] 64))) =
       keccak256 (cellsBytes [l0, l1, r0, r1]) := by
@@ -308,7 +308,7 @@ theorem hash2_iff {l0 l1 r0 r1 o0 o1 : E} (h0 : l0.limb 2 = 0) (h1 : l1.limb 2 =
     KeccakWords (hash2Ins l0 l1 r0 r1) [o0, o1] hash2Flags ↔ HashesPair l0 l1 r0 r1 o0 o1 := by
   refine ⟨hash2_pair, fun h ↦ ⟨rfl, rfl, KeccakHolds.of_block rfl (fun c ↦ ?_)
     (fun k ↦ by fin_cases k <;> rfl) (hash2_cells l0 l1 r0 r1) ?_⟩⟩
-  · fin_cases c <;> simp [cellsOf, hash2Ins, hash2Msgs, LeanVM.Guest.word, K.ofBits_zero, limb_zero, h0, h1,
+  · fin_cases c <;> simp [cellsOf, hash2Ins, hash2Msgs, LeanVM.Core.word, K.ofBits_zero, limb_zero, h0, h1,
       h2, h3]
   rw [HashesPair, ← hash2_digest, digestHalves_digestOf, Prod.mk.injEq] at h
   exact (keccakWrites_two rfl rfl).mpr h

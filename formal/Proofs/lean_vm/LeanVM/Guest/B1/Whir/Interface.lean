@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Common.Sponge
 # `open_stacked`: the interface
 
 `open_stacked(m_idx, rate_sel, fs0..fs4, target, commit_root_0, commit_root_1, cursor, tabs)`
-(`guests/lean_ethereum.py`, `open_stacked`) runs
+(`LeanVM/Guest/Program/`, `open_stacked`) runs
 the stacked WHIR opening of one child's proof, `verifyWhir` (`Spec/Verifier/Whir.lean`;
 `crates/verifier/src/whir.rs`) from `verifyStackedOpening`, up to its terminal: the
 fold rounds (each level's `sumcheck`), each non-final level's commitment, out-of-domain point and value, query
@@ -53,7 +53,7 @@ soundness proof, its memory predicate named by the body's buffers.
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

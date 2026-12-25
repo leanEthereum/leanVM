@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Guest.Memory.HintsIn
-import LeanVM.Guest.Value.FieldBits
-public import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Core.Value.FieldBits
+public import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.FinCases
 
@@ -29,7 +29,7 @@ the valid, placed trees of a closed set of functions passing the check (`HintsCl
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 
@@ -570,16 +570,16 @@ def NodeHints (Q : ℕ → Prop) (p : ℕ × ℕ) (f : FnId) (σ : Val) (bufs : 
 
 mutual
 /-- **Every node of `t` placed from `p` is `NodeHints Q`.** -/
-def Tree.HintsQ (Q : ℕ → Prop) : ℕ × ℕ → Tree → Prop
+def _root_.LeanVM.Core.Memory.Tree.HintsQ (Q : ℕ → Prop) : ℕ × ℕ → Tree → Prop
   | p, t@(.node f σ bufs kids) => NodeHints cert Q p f σ bufs (t.events P) ∧
-      Tree.HintsQKids Q (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids
+      LeanVM.Core.Memory.Tree.HintsQKids Q (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids
   | _, .phantom .. => True
 
-/-- `Tree.HintsQ` of the callees `ks` at `ps`. -/
-def Tree.HintsQKids (Q : ℕ → Prop) : List (ℕ × ℕ) → List Tree → Prop
+/-- `LeanVM.Core.Memory.Tree.HintsQ` of the callees `ks` at `ps`. -/
+def _root_.LeanVM.Core.Memory.Tree.HintsQKids (Q : ℕ → Prop) : List (ℕ × ℕ) → List Tree → Prop
   | _, [] => True
   | [], _ :: _ => True
-  | p :: ps, k :: ks => k.HintsQ Q p ∧ Tree.HintsQKids Q ps ks
+  | p :: ps, k :: ks => k.HintsQ Q p ∧ LeanVM.Core.Memory.Tree.HintsQKids Q ps ks
 end
 
 /-- **A set of functions passing the check, closed under calls.** -/

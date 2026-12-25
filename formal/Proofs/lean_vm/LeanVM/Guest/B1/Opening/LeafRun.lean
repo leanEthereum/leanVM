@@ -7,11 +7,11 @@
 module
 
 public import LeanVM.Guest.B1.Sig.Frame
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.ListK
-public import LeanVM.Guest.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Tower
+public import LeanVM.Core.Vc
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 
 /-!
@@ -40,7 +40,7 @@ statement, by the recursors, the next free number evaluated at each step
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Sig
 
 /-- `c && t` by the recursor, `t` evaluated only at `c`. -/
@@ -95,7 +95,7 @@ def isStore (sts : List (ℕ × ℕ)) : Atom → Bool
   | _ => false
 
 /-- The values an atom of a leaf run defines, a store none. -/
-def _root_.LeanVM.Guest.Core.Atom.defs (sts : List (ℕ × ℕ)) : Atom → List V
+def _root_.LeanVM.Core.Atom.defs (sts : List (ℕ × ℕ)) : Atom → List V
   | .const d _ | .add d _ _ | .mul d _ _ | .copy d _ => [d]
   | .load d p off => bif storeAt sts p off then [] else [d]
   | .keccak _ outs _ => outs
@@ -244,7 +244,7 @@ theorem keccak_holds_plain {rd : Reader} {σ : Val} {ins outs : List V} {f : Kec
     show Fin.ofNat 13 c.val = c from Fin.ext (Nat.mod_eq_of_lt c.isLt)]
 
 /-- The word an atom's run gives a value it defines, a hinted one `h`'s. -/
-noncomputable def _root_.LeanVM.Guest.Core.Atom.outV (rd : Reader) (h σ : Val) : Atom → V → E
+noncomputable def _root_.LeanVM.Core.Atom.outV (rd : Reader) (h σ : Val) : Atom → V → E
   | .const _ c, _ => c
   | .add _ a b, _ => σ a + σ b
   | .mul _ a b, _ => σ a * σ b
@@ -256,14 +256,14 @@ noncomputable def _root_.LeanVM.Guest.Core.Atom.outV (rd : Reader) (h σ : Val) 
   | _, v => h v
 
 /-- An atom run on `σ`: the values it defines set. -/
-noncomputable def _root_.LeanVM.Guest.Core.Atom.run (sts : List (ℕ × ℕ)) (rd : Reader)
+noncomputable def _root_.LeanVM.Core.Atom.run (sts : List (ℕ × ℕ)) (rd : Reader)
     (h σ : Val) (a : Atom) : Val :=
   fun v ↦ if v ∈ a.defs sts then a.outV rd h σ v else σ v
 
 variable {rd : Reader} {h σ : Val} {spec : List (ℕ × ℕ × ℕ)} {sts hs : List (ℕ × ℕ)}
   {zs : List ℕ} {ts : List (ℕ × ℕ)} {k : ℕ}
 
-theorem _root_.LeanVM.Guest.Core.Atom.run_of_mem {a : Atom} {v : V} (hv : v ∈ a.defs sts) :
+theorem _root_.LeanVM.Core.Atom.run_of_mem {a : Atom} {v : V} (hv : v ∈ a.defs sts) :
     a.run sts rd h σ v = a.outV rd h σ v :=
   ite_eq_left hv
 
@@ -303,7 +303,7 @@ theorem atomOk_defs {a : Atom} (hok : atomOk spec sts k hs zs ts a = true) {v : 
   | _ => simp [atomOk] at hok
 
 /-- **A run keeps the values below `k`.** -/
-theorem _root_.LeanVM.Guest.Core.Atom.run_below {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
+theorem _root_.LeanVM.Core.Atom.run_below {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
     {j : ℕ} (hj : j < k) : a.run sts rd h σ (.n j) = σ (.n j) := by
   refine ite_eq_right fun hm ↦ ?_
   obtain ⟨i, hi, -, e⟩ := atomOk_defs hok hm
@@ -311,7 +311,7 @@ theorem _root_.LeanVM.Guest.Core.Atom.run_below {a : Atom} (hok : atomOk spec st
   omega
 
 /-- A run keeps a value numbered below `k`. -/
-theorem _root_.LeanVM.Guest.Core.Atom.run_of_below {a : Atom}
+theorem _root_.LeanVM.Core.Atom.run_of_below {a : Atom}
     (hok : atomOk spec sts k hs zs ts a = true) {v : V} (hv : below k v = true) :
     a.run sts rd h σ v = σ v := by
   obtain ⟨j, hj, rfl⟩ := below_eq hv
@@ -442,7 +442,7 @@ theorem topOk_limb2 (hI : RunInv rd spec sts hs zs ts k σ) {v : V} (hv : topOk 
 
 /-- **A run keeps `RunInv`'s top limbs**: the values below `k` keep theirs, and a new one has a
 zero top limb when `leafTopsOf` adds it. -/
-theorem _root_.LeanVM.Guest.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
+theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
     (hI : RunInv rd spec sts hs zs ts k σ) {r : ℕ × ℕ}
     (hr : r ∈ leafTopsOf k hs ts a) :
     r.2 ≤ k + (a.defs sts).length ∧
@@ -505,7 +505,7 @@ theorem _root_.LeanVM.Guest.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts
   | _ => exact old hr
 
 /-- **A run keeps `RunInv`**, the hinted words in `K`. -/
-theorem _root_.LeanVM.Guest.Core.Atom.run_inv {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
+theorem _root_.LeanVM.Core.Atom.run_inv {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
     (hK : ∀ v, IsInK (h v)) (hI : RunInv rd spec sts hs zs ts k σ) :
     RunInv rd spec sts (hintsOf k hs a) (zerosOf k zs a) (leafTopsOf k hs ts a) (k + (a.defs sts).length)
       (a.run sts rd h σ) := by
@@ -541,7 +541,7 @@ theorem _root_.LeanVM.Guest.Core.Atom.run_inv {a : Atom} (hok : atomOk spec sts 
     | _ => exact old hj
 
 /-- **An atom that is no store holds after its run.** -/
-theorem _root_.LeanVM.Guest.Core.Atom.run_holds {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
+theorem _root_.LeanVM.Core.Atom.run_holds {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
     (hI : RunInv rd spec sts hs zs ts k σ) (hns : isStore sts a = false) :
     a.Holds rd (a.run sts rd h σ) := by
   have hok' := hok

@@ -3,7 +3,7 @@ own routing facts and families, from its own modules `CoreMode/Fn/<f>/Data.lean`
 `LeanVM.Guest.CoreMode.Own.<f>`). A kind is a list each function's module may define; its registry is their
 concatenation, and its soundness (`<kind>_ok` in the function's `Sound.lean`, of each entry the kind's predicate) theirs.
 The shared checks and theorems read the registries only, so no shared file names a function, and a guest edit to one
-function changes that function's own modules at most (`LeanVM/Guest/CoreMode/Assemble.lean`). The registries are keyed by
+function changes that function's own modules at most. The registries are keyed by
 function index (`FnId`, `fn_idx%`). `Gen/Own/<f>.lean` holds a function's own generated data, from its rule file's `own_gen`. It also
 checks each rule file's `OWN` (`own_files`): the hand files a change to that function alone may change.
 `--check` writes nothing and fails when a file differs.
@@ -162,7 +162,7 @@ def render():
     t = [header(m, 'Each function\'s own routing data, by kind.')]
     t += ['public import %s\n' % mod(f, 'Data') for f, got in fns.items() if 'Data' in got]
     t.append('public import LeanVM.Guest.CoreMode.FnReg\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
-             'open LeanVM.Guest LeanVM.Guest.Core\n\n@[expose] public section\n\n')
+             'open LeanVM.Core LeanVM.Guest\n\n@[expose] public section\n\n')
     t += reg('Data')
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnData.lean')] = ''.join(t)
@@ -171,7 +171,7 @@ def render():
     t = [header(m, 'Each function\'s own residual families.')]
     t += ['public import %s\n' % mod(f, 'Fam') for f, got in fns.items() if 'Fam' in got]
     t.append('public import LeanVM.Guest.CoreMode.CoreRes\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
-             'open LeanVM.Guest LeanVM.Guest.Core\n\n@[expose] public section\n\n')
+             'open LeanVM.Core LeanVM.Guest\n\n@[expose] public section\n\n')
     t += reg('Fam')
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnFams.lean')] = ''.join(t)
@@ -181,7 +181,7 @@ def render():
     t += ['public import %s\n' % mod(f, 'Sound') for f, got in fns.items() if 'Sound' in got]
     t.append('public import LeanVM.Guest.CoreMode.Gen.FnData\npublic import LeanVM.Guest.CoreMode.Gen.FnFams\n'
              'public import LeanVM.Guest.EndExecCoreFn\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
-             'open LeanVM.Guest LeanVM.Guest.Core\n\npublic section\n\n')
+             'open LeanVM.Core LeanVM.Guest\n\npublic section\n\n')
     for k, (part, _, pred, what) in KINDS.items():
         if pred is None:
             continue

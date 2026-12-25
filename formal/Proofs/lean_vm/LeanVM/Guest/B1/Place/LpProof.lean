@@ -10,14 +10,14 @@ public import LeanVM.Guest.B1.Place.Lp
 import LeanVM.Guest.Memory.PopsNil
 import LeanVM.Guest.B1.Whir.Commit
 public import LeanVM.Guest.B1.Whir.DataSpec
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Place.SqAtE
 public import LeanVM.Guest.B1.Whir.HelperTables
 import LeanVM.Guest.B1.Whir.CSqLoop
 public import LeanVM.Guest.B1.Whir.LpSound
 import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
 import Mathlib.Tactic.Ring
@@ -36,7 +36,7 @@ loading from the caller's words they read (`lpCellsV`); `lp_placedE` at `ExactAt
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout

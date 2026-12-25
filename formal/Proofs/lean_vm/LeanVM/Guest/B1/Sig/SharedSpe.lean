@@ -30,8 +30,8 @@ Each is the premise of one step of `Sphincs.OverPermutation.verifyBytes` (`SpVer
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics Sphincs Sphincs.OverPermutation
-open LeanVM.Guest.Value.Keccak (cellBytes)
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics Sphincs Sphincs.OverPermutation
+open LeanVM.Core.Value.Keccak (cellBytes)
 open HashSig (valueBytes)
 
 @[expose] public section

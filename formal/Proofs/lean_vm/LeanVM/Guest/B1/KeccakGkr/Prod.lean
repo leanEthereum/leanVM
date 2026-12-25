@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.Keccak.Rmfe
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.KeccakGkr.Lib
@@ -33,7 +33,7 @@ through the positions (its capacity values and its waiting cells, `SpOk`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr
 

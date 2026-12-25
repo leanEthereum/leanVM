@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Terminal.KidsDep
 
-  Callees whose words depend on the earlier callees' results, placed: `kidsFromIn_of_kidsD` for a list of
-  callees each a function of the results before it.
+  Callees whose words depend on the earlier callees' results, placed: a list of callees each a function of the
+  results before it.
 -/
 
 module
@@ -12,18 +12,17 @@ public import LeanVM.Guest.B1.Tables.FlatAt
 /-!
 # Dependent callees, placed
 
-A flat body's callees are placed one after another (`kidsFromIn_of_kidsD`), each `CompleteAtD` on
-words fixed beforehand. When a callee reads what an earlier callee returns (`column_selector`
-the tables `selector_tables` returns, the terminal the buffers `certify_placement` returns), its
-arguments and words depend on the earlier results. `KidD`: a callee as a function of the results
-before it; `kidsAt ks prev outs`: the callees on the results `outs`.
-`kidsAt`, `outsL` and their lemmas place them, each callee reading the caller's words, its buffers, and the
-buffers the earlier callees return (`RegionsOk`).
+A flat body's callees are placed one after another, each on words fixed beforehand. When a
+callee reads what an earlier callee returns (`column_selector` the tables `selector_tables` returns, the
+terminal the buffers `certify_placement` returns), its arguments and words depend on the earlier results.
+`KidD`: a callee as a function of the results before it; `kidsAt ks prev outs`: the callees on the results
+`outs`. `kidsAt`, `outsL` and their lemmas place them, each callee reading the caller's words, its buffers,
+and the buffers the earlier callees return (`RegionsOk`).
 -/
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

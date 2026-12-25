@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQDefs
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

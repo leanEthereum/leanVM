@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Pcs.PathMergeComplete2
 public import LeanVM.Guest.B1.Pcs.PathOwn
 public import LeanVM.Guest.B1.Pcs.PathReachComplete
 import LeanVM.Guest.B1.Pcs.ShakeComplete
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The run of a merged path's part
@@ -20,7 +20,7 @@ import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

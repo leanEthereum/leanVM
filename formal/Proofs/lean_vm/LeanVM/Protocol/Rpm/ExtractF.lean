@@ -307,10 +307,6 @@ random-permutation model reads its permutation there, so it runs on the inputs o
 of the random-oracle model, which reads the cache.
 -/
 
-/-- The answer of the first forward query of a transcript at `x`. -/
-def firstForward (T : PermutationTranscript) (x : KeccakState) : Option KeccakState :=
-  (T.find? fun e ↦ decide (e.1 = .forward x)).map (·.2)
-
 /-! ### The transcript's `F` answers -/
 
 /-- **Whether the simulator answers a forward query at `x` with `F`**, in the replay `σ`: no edge

@@ -37,7 +37,7 @@ whole-program check `Res.expCarry_all`), `expCarryQ_all`, and the exponent facts
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 public section
 
@@ -251,15 +251,13 @@ end
 
 section
 
-variable {r : Ref}
+variable {r : PRef}
 
-/-- **`ExpCQ` passes down a call**: the caller's call site carries the bound (`carryExpB`), its
-argument pinned on its returning path (`valExpRB_sound`) or a parameter of the caller's, bounded by
-the caller's `ExpCQ`, the callee's parameter that argument's word. -/
-theorem expCQ_step (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)}
-    (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    (ExpCQ L) := by
+/-- **`ExpCQ` passes down a call**: the caller's call site carries the bound (`carryExpB`), its argument pinned on its
+returning path (`valExpRB_sound`) or a parameter of the caller's, bounded by the caller's `ExpCQ`, the callee's parameter
+that argument's word. -/
+theorem expCQ_step (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (ExpCQ L) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQ
     cc hcc σ bufs kids hJt fn hf v hv
   have hct : c.taken = true := by
@@ -287,7 +285,7 @@ theorem expCQ_step (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)}
     rw [ha] at hs2 hpv
     simp only [Option.map_some, Option.some.injEq] at hpv
     rcases Bool.or_eq_true_iff.mp hs2 with hs2 | hs2
-    · have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+    · have hκ : r.κ ≤ 28 := hr.log28
       obtain ⟨e, h1, h2, h3⟩ := valExpRB_sound (by omega) r.img hw hh hs2
       exact ⟨e, h1, h2, by rw [hpv, h3]⟩
     · -- the caller's own parameter, its bound carried to it
@@ -302,17 +300,15 @@ theorem expCQ_step (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)}
 /-- **`ExpCQ` at every honest instance**, every function's call sites carrying the listed bounds and
 no listed callee `main`. -/
 theorem expCQ_all (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)}
-    (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true)
-    (hmain : ∀ c ∈ L, c.1 ≠ fn_idx% «main») :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ExpCQ L J := by
+    (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) (hmain : ∀ c ∈ L, c.1 ≠ fn_idx% «main») :
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ExpCQ L J := by
   refine insts_all hr (expCQ_step hr hall) fun J hm ↦ ?_
   intro cc hcc σ bufs kids hJt
   exact absurd (hm _ _ _ _ hJt) (hmain cc hcc)
 
 set_option maxRecDepth 4000 in
 /-- **The registry's carried bounds at every honest instance.** -/
-theorem expCarryQ_all (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ExpCQ CoreMode.FnReg.expCarry J :=
+theorem expCarryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ExpCQ CoreMode.FnReg.expCarry J :=
   expCQ_all hr Res.expCarry_all (by decide)
 
 end

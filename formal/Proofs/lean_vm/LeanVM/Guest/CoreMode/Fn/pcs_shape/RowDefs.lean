@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Defs
 public import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Compiled
+public import LeanVM.Core.Compiled
 import LeanVM.Guest.GuestConst
 
 /-!
@@ -38,7 +38,7 @@ files' `fam` hooks call: the solver states a residual only when it accepts it.
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

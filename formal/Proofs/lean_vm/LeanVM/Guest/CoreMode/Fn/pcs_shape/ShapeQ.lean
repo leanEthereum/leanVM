@@ -19,7 +19,7 @@ import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_open
 import LeanVM.Guest.Data.Source
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -41,10 +41,10 @@ of the caller's body the kernel decides (`open_sites`, `loop0_sites`, `loop1_sit
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Guest.B1 (loadHolds_unique)
-open LeanVM.Guest.Value (gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_inj)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

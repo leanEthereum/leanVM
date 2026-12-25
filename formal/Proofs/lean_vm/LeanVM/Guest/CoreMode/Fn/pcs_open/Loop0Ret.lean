@@ -17,7 +17,7 @@ public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.B1.Pcs.OpenBody
 public import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -37,7 +37,7 @@ as named.
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_open
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.EndExec
 open LeanVM.Guest.B1.Whir (FnIs osParams)

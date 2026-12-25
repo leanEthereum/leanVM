@@ -26,7 +26,7 @@ argument `fn` pins so (`valExpRB`), or a parameter of its own whose bound it car
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

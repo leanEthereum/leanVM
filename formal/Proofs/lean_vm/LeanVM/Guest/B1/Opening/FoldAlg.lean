@@ -20,8 +20,7 @@ public import Common.FieldLaws
 the row's dot product with the eq table `eqKernel alphas` (`foldRow_eq_sum`), the sum the guest
 runs (`opening_query`, `level0_fold`): `dotRun_eq` reads its running sum.
 
-`novel_eval` folds the coefficients the lowest bit first (`nvPair`, `nvTree`, `novelSum`); the
-unnormalized subspace chain is `wsChain`.
+`novel_eval` folds the coefficients the lowest bit first (`nvPair`, `nvTree`, `novelSum`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -71,12 +70,6 @@ def nvTree (ws : ℕ → E) : ℕ → ℕ → List E → List E
 `n ≤ 2^nbits`. -/
 def novelSum (hs : List E) (ws : ℕ → E) (n nbits : ℕ) : E :=
   (nvTree ws nbits 0 (hs.take n)).headD 0
-
-/-- The guest's unnormalized subspace chain at `x` (`opening_query`'s `ws`): `W_0 = x`,
-`W_(i+1) = W_i·(W_i + vs_i)`. -/
-def wsChain (vs : List K) (x : E) : ℕ → E
-  | 0 => x
-  | i + 1 => wsChain vs x i * (wsChain vs x i + ofK (vs.getD i 0))
 
 end
 end LeanVM.Guest.B1

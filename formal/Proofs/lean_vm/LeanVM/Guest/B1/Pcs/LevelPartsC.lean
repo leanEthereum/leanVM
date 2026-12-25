@@ -15,8 +15,8 @@ import LeanVM.Guest.B1.Whir.Commit
 import LeanVM.Guest.B1.Bits.GrindRc
 import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.B1.Bits.Grind
-import LeanVM.Guest.Pow
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Pow
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -40,8 +40,8 @@ check what they dispatch on, dispatch on words `g^k`, and inline the query grind
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (queryGrind AllOk StmtOk allOk_cons allOk_nil holdsList_flat
   gcInlineT_flat)
 open LeanPcs

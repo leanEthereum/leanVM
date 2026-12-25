@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Terminal.Template
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Bridge.AlignRun
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
 public import Spec.Schemes.LeanDa
 import Mathlib.Tactic.Ring
@@ -26,7 +25,7 @@ power.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section

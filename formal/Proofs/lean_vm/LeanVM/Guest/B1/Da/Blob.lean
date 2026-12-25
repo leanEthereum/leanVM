@@ -22,7 +22,7 @@ public import LeanVM.Guest.B1.Da.BlobDefs
 public import LeanVM.Guest.B1.Da.VectorMath
 public import LeanVM.Guest.B1.Da.Tree
 public import LeanVM.Guest.B1.Main.Frames
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -40,7 +40,7 @@ orthogonal to the dual codeword, and the returned cells are the root of their di
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 
@@ -74,7 +74,7 @@ end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 

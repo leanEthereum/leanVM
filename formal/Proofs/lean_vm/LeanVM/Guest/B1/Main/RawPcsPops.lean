@@ -16,7 +16,7 @@ import LeanVM.Guest.B1.Main.RawAt
 import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Common.MutePops
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -30,7 +30,7 @@ import Mathlib.Data.List.GetD
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Guest.B1.Digest (valid_holds genMulOk genMul_sound isAddAt add_sound atomsIn atoms_of_flat

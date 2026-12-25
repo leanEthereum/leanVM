@@ -38,7 +38,7 @@ the lanes of its claims' hashes as strands of five, so its static signature does
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Guest.B1.Pcs (hashLast pcsTails pairCells tailOff tailOdd tailJ)
 open LeanVM.Protocol.Verifier (gen)
 

@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Pcs.Shake
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 public import LeanVM.Guest.Fast.LogG
 import LeanVM.Guest.B1.Bits.QueryWindows
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # A path's windows (`pcs_walk`)
@@ -28,7 +28,7 @@ import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest
 open LeanVM.Guest.B1 LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.Fast (logGT logG_eq_logGT)
 open LeanPcs

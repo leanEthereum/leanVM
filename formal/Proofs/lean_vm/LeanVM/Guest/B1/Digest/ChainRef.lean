@@ -13,7 +13,7 @@ import Mathlib.Data.List.GetD
 # A continued chain, as commands
 
 `keccak_cells(cells, out, state=st)` and `keccak_cells(cells, out, final=0)` lower as
-`LeanVM.Guest.Ref.sponge` lowers a fresh hash (`emit_keccak_message`), but the first block
+`LeanVM.Guest.Ref.sponge` lowers a fresh hash, but the first block
 continues the thirteen cells `st` (`state=`), each of its nine rate cells added to its message
 cell, and a chain without padding writes its state's thirteen cells. `chainC st tk P B final out`
 is that chain of `B` blocks over the padded cells `P` (`st` empty: fresh): block `b`'s read cells
@@ -26,7 +26,7 @@ writing `out`.
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
 
 @[expose] public section
 

@@ -11,15 +11,15 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Digest.Interface
 public import LeanVM.Guest.B1.Digest.ListFns
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Tower
 
 /-!
 # `main`'s body
@@ -38,7 +38,7 @@ every fact the proof reads, by evaluation.
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
 

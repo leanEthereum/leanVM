@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Pcs.Placed
 public import LeanVM.Guest.B1.Main.RelAtInE
 public import LeanVM.Guest.B1.Common.Atoms
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.B1.Digest.ValidPops
 import LeanVM.Guest.B1.Sig.PopsKit
@@ -40,7 +40,7 @@ at an address the callee's frame pointer names.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.Budget
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 

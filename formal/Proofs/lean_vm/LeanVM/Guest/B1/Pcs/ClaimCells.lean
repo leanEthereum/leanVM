@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.ClaimDigits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
 
@@ -29,7 +29,7 @@ first cell starts from. Each such sum is a cell of the claim's digits (`cellAt`)
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

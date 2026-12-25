@@ -12,9 +12,9 @@ public import LeanVM.Guest.B1.Pcs.RecChain
 import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Guest.B1.Pcs.Walk
 import LeanVM.Guest.B1.Opening.WalkTie
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Lemmas
 
 /-!
 # The parts of `pcs_merge`, conversely
@@ -35,7 +35,7 @@ of the part reads a word of the list and every other statement holds (`BlockIn`)
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

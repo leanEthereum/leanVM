@@ -61,18 +61,31 @@ RULES = [
     # `pr_comment.py`, which `bench-comment.yml` runs from the default branch.
     (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
     (r"\.github/.*", NONE, None),
-    # Read by `crates/verifier`'s test `whir_table`, and by `crates/lean_pcs/verifier`'s.
-    (r"formal/(?P<project>Spec)/(Verifier/Parameters|Schemes/LeanPcsVerifier)\.lean", RUST, "project"),
-    # Read by `fiat_shamir_prover`'s test `grind_tries_is_the_specifications`.
-    (r"formal/(?P<project>Spec)/Prover/Run\.lean", RUST, "project"),
     # `sig_asm` checks the stack budget's copy in it (`formal/Proofs/lean_sig_asm/run/check-stack-budget.py`).
     (r"formal/Proofs/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
     (r"formal/Proofs/lean_vm_asm/TCB\.md", {"vm_asm"}, None),
     (r"formal/.*\.md", NONE, None),
+    # What the compiled guest the Rust loads is compiled from (`crates/aggregation/guest_sources.rs`): the Lean
+    # guest, its language, the Lean back end, `cli/CompileGuest.lean` and what they import, and `compile-guest`. The
+    # statement's bytecode is exported from it, and `Spec/Verifier/Parameters.lean` is read by `crates/verifier`'s test
+    # `whir_table` too.
+    (r"formal/(?P<project>Proofs/lean_vm)/(cli/CompileGuest\.lean|scripts/compile-guest"
+     r"|LeanVM/(Guest/Program|Dsl|Compiler|Core|Parameters)(/.*|\.lean)|LeanVM/Semantics/Lemmas\.lean"
+     r"|LeanVM/(Cli/(Generate|Names)|Generated|GetElemDecide)\.lean)",
+     RUST_READERS, "project"),
+    (r"formal/(?P<project>Proofs/common)/Common/(FieldBridgeK|FieldLaws|FieldModulus|KBits)\.lean", RUST_READERS,
+     "project"),
+    (r"formal/(?P<project>Proofs/lean_vm)/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)",
+     RUST_READERS | SCANS, "project"),
+    # `Prover/Run.lean` is read by `fiat_shamir_prover`'s test `grind_tries_is_the_specifications`, and
+    # `Schemes/LeanPcsVerifier.lean` by `crates/lean_pcs/verifier`'s test `whir_table`.
+    (r"formal/(?P<project>Spec)/((Field|Keccak|LeanIsa)\.lean|Verifier/.*|Prover/Run\.lean|Schemes/LeanPcsVerifier\.lean)",
+     RUST_READERS, "project"),
+    (r"formal/(?P<project>Proofs/fast)/Fast/.*", RUST_READERS, "project"),
     (r"formal/(tools/.*|check-all\.sh|lake-build\.py|lakefile\.lean|lake-manifest\.json|lean-toolchain)",
      LEAN, None),
-    # `guest-export`, which the `statement` job runs.
-    (r"formal/(?P<project>Proofs/lean_vm)/scripts/(Cargo\.(toml|lock)|guest-export/.*)", {"statement"}, "project"),
+    # `guest-export`, which the `statement` job runs, and whose `--placeholders` the compiled guest is compiled from.
+    (r"formal/(?P<project>Proofs/lean_vm)/scripts/(Cargo\.(toml|lock)|guest-export/.*)", RUST_READERS, "project"),
     # A `lakefile.lean` too, which Lake can read instead of a `lakefile.toml`.
     (rf"formal/{PROJECT}/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "project"),
     (rf"formal/{PROJECT}/(.+/)?Statement(/.*|\.lean)", SCANS, "project"),
@@ -82,7 +95,7 @@ RULES = [
     # `lean_sig_asm`'s empirical check and `check-xmss-bytes-kat` run the proved verifiers and the byte model on them
     # (`lean_vm`'s `scheme-vectors` runs the statement's schemes on the known answers, as any crate file selects it).
     (r"crates/(?P<s>lean_sphincs|lean_xmss)/tests/(?P=s)/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
-    (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
+    (r"(crates|guest)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and the Lean jobs check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | LEAN, None),
@@ -92,7 +105,7 @@ RULES = [
      {"sig_asm", "vm_asm"}, None),
     (r"bindings/go/.*|bindings/(nim|zig)/include/.*", {"sig_asm"}, None),
     (r"bindings/.*|docs?/.*|\.agents/.*|\.claude/.*|.*\.md|LICENSE-[A-Z]+|\.release-please-manifest\.json"
-     r"|release-please-config\.json|pyrightconfig\.json", NONE, None),
+     r"|release-please-config\.json", NONE, None),
 ]
 RULES = [(re.compile(pattern), frozenset(groups), name) for pattern, groups, name in RULES]
 

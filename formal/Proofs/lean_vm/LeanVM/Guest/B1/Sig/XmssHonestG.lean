@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Sig.XmssHonestPre
 public import LeanVM.Guest.B1.Sig.XmssHonestData
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Parameters.Generator
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
@@ -26,8 +26,8 @@ import Mathlib.Tactic.Ring
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Prover
-  LeanVM.Guest.Ref LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
+  LeanVM.Guest.Ref LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
   LeanVM.Protocol.Verifier
 open HashSig LeanXmss
 
@@ -152,8 +152,6 @@ theorem xh_encTerm {g : ℕ} (hg : g < 20) :
 
 /-- The address term of chain `i`'s step `j` (`wots_chain`'s). -/
 abbrev xaTm (i j : ℕ) : Tm XName := chainStepAddr xKp i j
-
-theorem wordN_zero' : wordN 0 = (0 : E) := rfl
 
 theorem limb2_wordN (n : ℕ) : (wordN n).limb 2 = 0 := rfl
 

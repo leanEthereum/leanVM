@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # Static runs a semantic obligation cites
@@ -39,7 +39,7 @@ their cells.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

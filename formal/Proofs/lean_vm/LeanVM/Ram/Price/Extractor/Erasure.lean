@@ -160,15 +160,6 @@ theorem erasureDecB_mono {N m z s s' : ℕ} (hs : s ≤ s') :
   unfold erasureDecB
   gcongr
 
-/-! ## The models under the functions' names, for the link `f.price ≤ f.priceModel` -/
-
-abbrev _root_.LeanVM.Protocol.Whir.Fast.scaledVals.priceModel := @scaledValsM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.limbInterp.priceModel := @limbInterpM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.locVals.priceModel := @locValsM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.erasureInterp.priceModel := @erasureInterpM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.windowDec.priceModel := @windowDecM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.erasureDecWith.priceModel := @erasureDecWithM
-
 end
 
 end LeanVM.Ram.Price.Ext

@@ -15,7 +15,7 @@ import Mathlib.Tactic.Ring
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 
 public section
 

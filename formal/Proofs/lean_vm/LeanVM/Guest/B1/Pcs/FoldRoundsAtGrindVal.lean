@@ -14,8 +14,8 @@ import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.B1.Bits.GrindWin
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Lemmas
+import LeanVM.Core.StmtsAppend
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
@@ -37,8 +37,8 @@ return.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (dsObserve dsPowNonce challengeOf)
 open LeanVM.Guest.B1.VerifySub (ptr)
 open LeanVM.Guest.B1.Whir (osParams)

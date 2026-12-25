@@ -8,18 +8,20 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResM
+import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.Data
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
 public import LeanVM.Guest.B1.Digest.MonoLoop
 public import LeanVM.Guest.B1.Digest.MonoLast
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.ResT
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.LoopTree
 import LeanVM.Guest.CoreMode.Fam.ResA
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Common.Find
@@ -40,10 +42,10 @@ caller's `limit`.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Ref
 open LeanVM.Prover.Exec
-open LeanVM.Guest.Value (gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_inj)
 open LeanVM.Guest.B1 (loadHolds_unique loadHolds_mul_gen_pow word_two_pow)
 open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.Res (monoLoops)
@@ -112,8 +114,8 @@ variable {W : ListFns}
 /-- **The frame loops' reads at an honest instance**, `G` the loop's entries a frame: entry `jj`'s
 cells from `[cmEnt] · Π_{i ≤ jj} [cmGap + cmStride·i]^C · g^(C jj)`, `C` the entry's cells, lie
 `C o` cells into the caller's table, `o < L`, the exponent of the caller's `limit`. -/
-theorem cm_reads (hW : W ∈ listFnsAll) {r : Ref} (hr : r.Ok) (hO : MonoOk W) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
+theorem cm_reads (hW : W ∈ listFnsAll) {r : PRef} (hr : r.Ok) (hO : MonoOk W) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {G : ℕ}
     (hG : (f, G) = (W.monoLoop0, claimBig) ∨ (f, G) = (W.monoLoop1, claimGroup)) :
@@ -132,7 +134,7 @@ theorem cm_reads (hW : W ∈ listFnsAll) {r : Ref} (hr : r.Ok) (hO : MonoOk W) {
   refine ⟨aP, L, hh2, ha5, hm5, hL, hG0, ?_⟩
   have hm := ref_memOk hr
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hf
   have hb' :=
       holdsList_mono (C' := coreProgram.Rel r.img.read) (fun _ _ _ h => Res.KidRel.rel h) fn.body id
     (fun _ h => h) hb
@@ -246,8 +248,8 @@ theorem ml_link : ∀ W ∈ listFnsAll, ∀ k, 1 ≤ k → k < 17 → ∃ (m : M
 /-- **The last claims' reads at an honest instance**: entry `jj`'s cells from
 `[mlEnt] · Π_{i ≤ jj} [mlGap + mlStride·i]^C · g^(C jj)`, `C` the entry's cells, lie `C o` cells
 into the caller's table, `o < L`, `limit_g = g^L`. -/
-theorem ml_read (hW : W ∈ listFnsAll) {r : Ref} (hr : r.Ok) (hO : MonoOk W) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
+theorem ml_read (hW : W ∈ listFnsAll) {r : PRef} (hr : r.Ok) (hO : MonoOk W) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {k : ℕ} (hk1 : 1 ≤ k) (hk : k < 17)
     (ht : I.t = .node (W.monoLast.getD k 0) σ bufs kids) :
     ∃ aP L, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 5 < maxCells ∧
@@ -275,7 +277,7 @@ theorem ml_read (hW : W ∈ listFnsAll) {r : Ref} (hr : r.Ok) (hO : MonoOk W) {I
   refine ⟨aP, L, hh2, ha5, hm5, hlim, hL, ?_⟩
   have hm := ref_memOk hr
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hf
   obtain ⟨hp, hown, hsat, -⟩ := Map.check_fwd_at hlink hpos hb
   set ρ := m.rho σ
   rw [hpar] at hp

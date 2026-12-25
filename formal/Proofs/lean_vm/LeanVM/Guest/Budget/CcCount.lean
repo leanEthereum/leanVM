@@ -32,7 +32,7 @@ instructions of `op`, their frame's weight, `walkW` at their loops' (`ccLpNames`
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest
 open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest (ListFns listFnsAll bigsOf groupsOf lastIdx)
@@ -88,7 +88,7 @@ def monoW (i n : ℕ) : ℕ :=
 theorem any_weight_le {i : ℕ} {W : ListFns} (hW : listFnsAll[i]? = some W) {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1)
     {rd : Reader} {t : Tree} {args rets : List E} (h : B1.Digest.anyHonest W n t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ anyW op i n := by
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ anyW op i n := by
   obtain ⟨hcl, -, hn0, hn1, -, -, -, hom, -, -, hlt, -⟩ := ccNames_at hW
   obtain ⟨h10, -, hne, -⟩ := cc_ne hW
   have hi := sizeAt_lt hW
@@ -106,7 +106,7 @@ theorem any_weight_le {i : ℕ} {W : ListFns} (hW : listFnsAll[i]? = some W) {n 
     if c.f = W.anyLoop0 then bigsOf n * kcCcLp op (4 * i)
     else if c.f = W.anyLoop1 then groupsOf n * kcCcLp op (4 * i + 1)
     else (kcCclT op).getD (17 * i + lastIdx n) 0
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => Wt) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (Deployed.ωArm Deployed.xmssArmC op) (fun _ => Wt) h hv hb
     (by
       intro σ hQ c T hmem ht t' rets' hn' hv' hb' _
       obtain ⟨hB, hG, -, -, hS0, hS1⟩ := hQ
@@ -135,7 +135,7 @@ theorem any_weight_le {i : ℕ} {W : ListFns} (hW : listFnsAll[i]? = some W) {n 
 theorem mono_weight_le {i : ℕ} {W : ListFns} (hW : listFnsAll[i]? = some W) {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1)
     {rd : Reader} {t : Tree} {args rets : List E} (h : B1.Digest.monoHonest W n t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ monoW op i n := by
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ monoW op i n := by
   obtain ⟨-, hcm, -, -, hn0, hn1, -, -, hom, -, -, hlt⟩ := ccNames_at hW
   obtain ⟨-, h10, -, hne, -⟩ := cc_ne hW
   have hi := sizeAt_lt hW
@@ -153,7 +153,7 @@ theorem mono_weight_le {i : ℕ} {W : ListFns} (hW : listFnsAll[i]? = some W) {n
     if c.f = W.monoLoop0 then bigsOf n * kcCcLp op (4 * i + 2)
     else if c.f = W.monoLoop1 then groupsOf n * kcCcLp op (4 * i + 3)
     else (kcCcmT op).getD (17 * i + lastIdx n) 0
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => Wt) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (Deployed.ωArm Deployed.xmssArmC op) (fun _ => Wt) h hv hb
     (by
       intro σ hQ c T hmem ht t' rets' hn' hv' hb' _
       obtain ⟨hB, hG, -, -, hS0, hS1⟩ := hQ
@@ -190,12 +190,12 @@ theorem ccl_weight_le {i : ℕ} {W : ListFns} (hW : listFnsAll[i]? = some W) {n 
     {mono : Bool} {h : E} {rd : Reader} {t : Tree} {args rets : List E}
     (hT : B1.Digest.ccHonestH W n mono h t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ ccW op i n mono := by
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ ccW op i n mono := by
   obtain ⟨-, -, -, -, -, -, hom, -, -, hlt, -, -⟩ := ccNames_at hW
   obtain ⟨-, -, -, -, hals, hmls⟩ := cc_ne hW
   let Wt : Call → ℕ := fun c => if c.f = fn_idx% «list_split» then kcLs op else
     if mono then monoW op i n else anyW op i n
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => Wt) hT hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (Deployed.ωArm Deployed.xmssArmC op) (fun _ => Wt) hT hv hb
     (by
       intro σ _ c T hmem _ t' rets' hn' hv' hb' hT'
       by_cases h0 : n = 0

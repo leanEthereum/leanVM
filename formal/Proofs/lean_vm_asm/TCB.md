@@ -44,7 +44,7 @@ The escape and Lake file scans reject known ways to bypass the kernel as written
 ## Assumptions outside the model
 
 - **Preparation and bytecode validation.** The program's Fiat-Shamir initial value, bytecode count and encoded blocks are inputs. The theorem assumes the caller supplies the output of the Lean `prepare`. It does not prove that the caller's Rust preparation or cache produces those words, or that the bytecode has a valid leanISA encoding.
-- **Aggregation.** This is a verifier verdict for proof bytes, one bytecode and a public input. It does not prove that a wrapper decoded the aggregate, chose the intended guest and public input, bound the claims, or checked the root's deferred bytecode claim. The machine proof does not discharge the protocol assumptions in [`formal/LIMITATIONS.md`](../LIMITATIONS.md).
+- **Aggregation.** This is a verifier verdict for proof bytes, one bytecode and a public input. It does not prove that a wrapper decoded the aggregate, chose the intended guest and public input, bound the claims, or checked the root's deferred bytecode claim. The machine proof does not discharge the protocol assumptions in [`formal/LIMITATIONS.md`](../../LIMITATIONS.md).
 - **Memory and the operating system.** The caller must supply real readable memory and writable working area and stack. Model mapping is not a hardware permission check. The model has no signals or concurrent modifications of the caller's memory.
 - **Artifact and call selection.** The default checker requires a call or jump from outside the proved code to the verifier and rejects duplicate copies of the entry that it detects. This does not show that an exported binding calls that entry at run time, or that any call meets the premises of `VerifyCorrect`.
 

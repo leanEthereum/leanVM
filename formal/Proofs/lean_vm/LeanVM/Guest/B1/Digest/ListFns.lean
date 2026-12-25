@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -26,7 +26,7 @@ functions takes a `ListFns`, and a fact about compiled functions is stated for a
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 

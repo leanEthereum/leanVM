@@ -14,9 +14,9 @@ public import LeanVM.Guest.B1.Digest.Range
 public import LeanVM.Guest.B1.Main.Frames
 import LeanVM.Guest.B1.Common.MemSize
 import LeanVM.Guest.B1.Pcs.Walk
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_lean_pcs_statement»
 import LeanVM.Guest.Data.ValNames.«pcs_claim_opening»
@@ -42,8 +42,8 @@ a call relation `C` that unfolds at a frame map `V`:
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Node
 open LeanVM.Guest.B1.Whir (FnIs osParams)

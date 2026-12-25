@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrind
 import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.B1.Bits.GrindWin
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # Flat bodies with one inlined grind
@@ -34,8 +34,8 @@ values are the honest ones and every other computed hint is pinned.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr ptr_limb ptr_mul_gen_limb)
 

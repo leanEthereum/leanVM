@@ -14,7 +14,7 @@ import LeanVM.Guest.CoreMode.CoreFacts
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.CoreMode.Fam.FoldDefs
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -34,10 +34,10 @@ the pairs (`tailMsg`).
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Pcs (hashLast pcsTails pairCells tailOff tailOdd tailJ)
 open LeanVM.Guest.EndExec (sitesXB AtSite calls_sitesX)
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

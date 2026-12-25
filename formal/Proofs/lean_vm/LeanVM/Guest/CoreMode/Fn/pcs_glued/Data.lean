@@ -14,7 +14,7 @@ public import LeanVM.Guest.CoreMode.Fam.PcsGluedXpre
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_glued
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.CoreMode
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.CoreMode
 
 @[expose] public section
 

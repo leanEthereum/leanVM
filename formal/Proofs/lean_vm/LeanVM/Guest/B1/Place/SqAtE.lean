@@ -13,10 +13,10 @@ import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.Memory.PopsNil
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.level_positions__L_loop0
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Exact.Atoms
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
@@ -32,7 +32,7 @@ iteration's exact node satisfies given its row `X`, its squeeze's second cell (`
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

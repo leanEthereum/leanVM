@@ -565,8 +565,8 @@ end LeanVMTests.Protocol.Compile.RomSound
 ## Specification calculus tests
 
 A small verifier program: read a scalar `x`, sample `c`, check a three-bit proof of work, sample
-`d`, and accept iff `c = x` or `d = x`. Its specification is assembled from the leaves and
-`Spec.bind` alone: doom is "`c ≠ x`", then "`c ≠ x ∧ d ≠ x`"; the first group escapes with
+`d`, and accept iff `c = x` or `d = x`. Its specification is assembled from the leaves
+and their composition alone: doom is "`c ≠ x`", then "`c ≠ x ∧ d ≠ x`"; the first group escapes with
 probability `|E|⁻¹`, the second too, discounted by the proof of work. The doom certificate it
 gives has every discounted escape bound at most `|E|⁻¹ = 2^-192`, and its doom holds at the
 start and after the prover's scalar.
@@ -575,10 +575,10 @@ Then the load-bearing checks:
 
 * the follower's allowance is charged where a sub-program returns in doom (`retDoom`): a proof of
   work followed by a lead of `1` admits no specification with `εmax = 0`;
-* the counterexample to the earlier rule, which charged the follower's lead on every return
-  within a group: `p` reads a scalar and returns a challenge `x` (`Post`: `x ≠ 0`), `f x` accepts
-  iff `x = 0` (`Q`: never), with the follower's lead `1`. The earlier `bind` rule had no
-  composite with `εmax = |E|⁻¹`; `Spec.bind` gives one.
+* the counterexample to the earlier rule, which charged the follower's lead on every return within a
+  group: `p` reads a scalar and returns a challenge `x` (`Post`: `x ≠ 0`), `f x` accepts iff `x = 0`
+  (`Q`: never), with the follower's lead `1`. The earlier `bind` rule had no composite with `εmax =
+  |E|⁻¹`.
 -/
 
 namespace LeanVMTests.Protocol.Compile.Spec

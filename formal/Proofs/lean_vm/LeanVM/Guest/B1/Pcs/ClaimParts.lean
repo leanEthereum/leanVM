@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Pcs.GluedLeaves
 public import LeanVM.Guest.B1.VerifySub.H.SubOf
 public import LeanVM.Protocol.Pcs.Claim
 import LeanVM.Facts.Lanes
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Protocol.Pcs.Shake
 import LeanVM.Protocol.Pcs.OpenPruned
 
@@ -35,9 +35,9 @@ import LeanVM.Protocol.Pcs.OpenPruned
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Memory LeanVM.Guest.B1 LeanVM.Guest.Budget LeanVM.Guest.Count
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Memory LeanVM.Guest.B1 LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (Bytes)
 open LeanVM.Protocol.Verifier (gen kToNat)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

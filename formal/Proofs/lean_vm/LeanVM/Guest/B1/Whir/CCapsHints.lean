@@ -13,7 +13,7 @@ import LeanVM.ToMathlib.List
 public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Guest.Hints
 import LeanVM.Guest.B1.Merkle.Climb
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.Ring
 import Mathlib.Data.Nat.Bitwise
 import Mathlib.Tactic.Positivity
@@ -31,7 +31,7 @@ import Mathlib.Tactic.Positivity
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

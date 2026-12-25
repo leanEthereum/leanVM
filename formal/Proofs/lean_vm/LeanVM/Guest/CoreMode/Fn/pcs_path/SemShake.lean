@@ -29,7 +29,7 @@ destination of level `r`'s `pcs_siblings` hint: frame run cells guaranteed at re
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_path
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1 (AllAtoms)
 open LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.CoreMode.Own.opening_queries (atom_of_mem_flatMap)

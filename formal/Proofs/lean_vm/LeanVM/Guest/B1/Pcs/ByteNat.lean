@@ -9,8 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Roles
 public import LeanVM.Guest.B1.Sig.ClaimHint
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
 
@@ -37,7 +37,7 @@ list of them, lowest first, of number `leNat`.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes)
 open LeanVM.Guest.B1.Sig (leBytes)

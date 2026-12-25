@@ -9,11 +9,11 @@ module
 public import LeanVM.Guest.B1.Pcs.StatementRef
 public import LeanVM.Guest.B1.Pcs.HashFns
 import LeanVM.Guest.B1.Eq.RsEqRun
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.KernelRfl
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Digest.RefSeed
@@ -36,7 +36,7 @@ included, on maps computed when this module is elaborated; `pcs_statement`'s by 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 
@@ -121,8 +121,8 @@ attribute [local term_elab pkMapStx] elabPkMap
 attribute [local term_elab ppMapStx] elabPpMap
 attribute [local term_elab snMapStx] elabSnMap
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (Bytes)
 open LeanVM.Protocol.Verifier (gen)
 open LeanPcs (h40 tag32 digestOfBytes)

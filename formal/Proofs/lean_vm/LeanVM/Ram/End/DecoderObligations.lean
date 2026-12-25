@@ -19,7 +19,7 @@ off the frames (`B1.Pcs.pcsSoundW`).
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 /-- **`sp_layer`'s located calls are in its relation** on every valid execution. -/
 theorem layer_obligation_proved : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →

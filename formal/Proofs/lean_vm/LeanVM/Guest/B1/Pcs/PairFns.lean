@@ -12,14 +12,14 @@ public import LeanVM.Guest.B1.Pcs.ClaimCells
 public import LeanVM.Guest.B1.Eq.RsEqRun
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # `pcs_pair`, `pcs_odd_value`, `pcs_pack`
 
-`pcs_pair(tabs, el, cells, carry)` (`guests/lean_ethereum.py`) hints two elements of a claim into
+`pcs_pair(tabs, el, cells, carry)` (`LeanVM/Guest/Program/`) hints two elements of a claim into
 `el[0]`, `el[1]`, takes their pieces (`pcs_element`) and writes three of the claim's cells and the
 carry of the next pair. `pcs_odd_value(tabs, el_value, carry, at)` does the same for the last
 element of a claim of an odd number of variables. `pcs_pack(lanes, cells, n_g)` writes each cell
@@ -30,7 +30,7 @@ pieces (`pNat`, `qNat`, `rNat`, `sNat`).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.MutePops
-public import LeanVM.Guest.CoreLemmas
+public import LeanVM.Core.Lemmas
 import Mathlib.Tactic.SplitIfs
 
 /-!
@@ -23,25 +23,25 @@ import Mathlib.Tactic.SplitIfs
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
 /-- An outcome that is no return. -/
-def Out.NotRet (o : Out) : Prop := ∀ es vs, o ≠ .ret es vs
+def _root_.LeanVM.Core.Memory.Out.NotRet (o : Out) : Prop := ∀ es vs, o ≠ .ret es vs
 
 section Walk
 
 variable {σ : Val}
 
-theorem Out.notRet_pre {o : Out} (es : List Ev) (h : o.NotRet) : (o.pre es).NotRet := by
+theorem _root_.LeanVM.Core.Memory.Out.notRet_pre {o : Out} (es : List Ev) (h : o.NotRet) : (o.pre es).NotRet := by
   intro es' vs
   cases o with
   | fall _ => simp [Out.pre]
   | ret e v => exact absurd rfl (h e v)
   | stuck => simp [Out.pre]
 
-theorem Out.notRet_seq {o k : Out} (ho : o.NotRet) (hk : k.NotRet) : (o.seq k).NotRet := by
+theorem _root_.LeanVM.Core.Memory.Out.notRet_seq {o k : Out} (ho : o.NotRet) (hk : k.NotRet) : (o.seq k).NotRet := by
   cases o with
   | fall es => exact Out.notRet_pre es hk
   | ret e v => exact absurd rfl (ho e v)
@@ -89,24 +89,11 @@ theorem walkArms_notRet (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ), Stmt.
       · exact walkArms_notRet x as (j + 1) h.2
 end
 
-theorem Out.seq_assoc' : ∀ (o k l : Out), (o.seq k).seq l = o.seq (k.seq l)
-  | .fall es, .fall es', l => by cases l <;> simp [Out.seq, Out.pre, List.append_assoc]
-  | .fall es, .ret es' vs, l => by simp [Out.seq, Out.pre]
-  | .fall es, .stuck, l => by simp [Out.seq, Out.pre]
-  | .ret es vs, k, l => by simp [Out.seq]
-  | .stuck, k, l => by simp [Out.seq]
-
-theorem walk_append_seq : ∀ (l l' : List Stmt), walk σ (l ++ l') = (walk σ l).seq (walk σ l')
-  | [], l' => by
-      rw [List.nil_append, walk]
-      cases walk σ l' <;> simp [Out.seq, Out.pre]
-  | s :: l, l' => by rw [List.cons_append, walk, walk, walk_append_seq l l', Out.seq_assoc']
-
 /-- **A block that cannot return falls through before the rest of a returning body.** -/
 theorem walk_append_ret {xs ys : List Stmt} {es : List Ev} {vs : List V} (hx : Stmt.noRetList xs = true)
     (h : walk σ (xs ++ ys) = .ret es vs) :
     ∃ e1 e2, walk σ xs = .fall e1 ∧ walk σ ys = .ret e2 vs ∧ es = e1 ++ e2 := by
-  rw [walk_append_seq] at h
+  rw [walk_append] at h
   have hn := walk_notRet (σ := σ) xs hx
   cases hw : walk σ xs with
   | fall e1 =>
@@ -147,7 +134,7 @@ def RetKids (P : Core.Program) (rd : Reader) (σ : Val) (xs : List Stmt) (ks : L
     splice rd σ es (Tree.popsKids P rd ks) = ps
 
 /-- **A valid node's body** returns with its callees, popping the node's entries. -/
-theorem Tree.retKids {f : FnId} {bufs : List ℕ} {kids : List Tree} {fn : Fn} {args rets : List E}
+theorem _root_.LeanVM.Core.Memory.Tree.retKids {f : FnId} {bufs : List ℕ} {kids : List Tree} {fn : Fn} {args rets : List E}
     (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn) :
     RetKids P rd σ fn.body kids ((Tree.node f σ bufs kids).pops P rd) := by
   obtain ⟨fn', hf', -, es, vs, hw, -, -, hk⟩ := hv

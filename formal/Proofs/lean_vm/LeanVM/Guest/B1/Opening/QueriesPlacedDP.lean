@@ -10,13 +10,14 @@ module
 import LeanVM.Guest.B1.Opening.QueriesPlacedP3
 import LeanVM.Guest.B1.Bits.QueryWindowsAt
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Opening.QueriesPlaced1
 public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
 import LeanVM.Guest.B1.Opening.QueriesPlaced5
 import LeanVM.Guest.B1.Opening.QueriesPlaced2
 import LeanVM.Guest.B1.Main.CompleteP
 import LeanVM.Guest.B1.Opening.WalkPath
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `opening_queries`, `CompleteAtEP`
@@ -35,7 +36,7 @@ The runs lie in the frames that walk them: an iteration's of the loop, or `openi
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
@@ -239,7 +240,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 private theorem oqRun_fit (hfit : Lift.RunsFit fs cert) {f : FnId} {fn : Fn}
     (hf : coreProgram.find? f = some fn) {A d : ℕ}
     (h : Atom.frameAddr (.n A) (.n d :: (.n (d + 1) ::
-      (List.range (4 * s.pd + oqNpw s + 2)).map fun k ↦ V.n (A + 1 + k))) ∈ Lift.blockAtoms fn.body) :
+      (List.range (4 * s.pd + oqNpw s + 2)).map fun k ↦ V.n (A + 1 + k))) ∈ blockAtoms fn.body) :
     cert f (.n d) + oqL s ≤ fs f := by
   have := hfit f fn hf _ _ _ h
   simp only [List.length_cons, List.length_map, List.length_range] at this
@@ -251,8 +252,8 @@ private theorem oqLoop1_runA {loop : FnId} {fl : Fn} {rows : List FnId}
     (hbl : fl.body = oqLoop1T s rows loop) :
     Atom.frameAddr (.n oqAa) (.n 27 :: (.n 28 ::
       (List.range (4 * s.pd + oqNpw s + 2)).map fun k ↦ V.n (oqAa + 1 + k))) ∈
-      Lift.blockAtoms fl.body := by
-  refine Lift.mem_blockAtoms ?_
+      blockAtoms fl.body := by
+  refine mem_blockAtoms ?_
   rw [hbl, oqLoop1T, oqLoop1A_eq]
   exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
     List.mem_cons_self))
@@ -262,8 +263,8 @@ private theorem oqLoop1_runB {loop : FnId} {fl : Fn} {rows : List FnId}
     (hbl : fl.body = oqLoop1T s rows loop) :
     Atom.frameAddr (.n (oqAb s)) (.n 29 :: (.n 30 ::
       (List.range (4 * s.pd + oqNpw s + 2)).map fun k ↦ V.n (oqAb s + 1 + k))) ∈
-      Lift.blockAtoms fl.body := by
-  refine Lift.mem_blockAtoms ?_
+      blockAtoms fl.body := by
+  refine mem_blockAtoms ?_
   rw [hbl, oqLoop1T, oqLoop1A_eq]
   exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self))))
@@ -299,7 +300,7 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   set ra : ℕ → ℕ := fun j ↦ lb + (N + 2) + j * fs loop + c0 with hra
   set W := oqQW qs rows sibs with hW
   have hfitL : c0 + oqL s ≤ fs loop := oqRun_fit hfit hfl (A := oqA0 s) (by
-    refine Lift.mem_blockAtoms ?_
+    refine mem_blockAtoms ?_
     rw [hbl, oqLoop0T, oqLoop0A_eq]
     exact List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
   have hmulj : ∀ j < N, (j + 1) * fs loop ≤ N * fs loop := fun j hj ↦
@@ -459,7 +460,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   have hL : oqL s = 4 * s.pd + oqNpw s + 4 := rfl
   -- the runs fit their frames and are apart
   have hfitF : cF + oqL s ≤ fs first := oqRun_fit hfit hff (A := oqAf) (by
-    refine Lift.mem_blockAtoms ?_
+    refine mem_blockAtoms ?_
     rw [hbf, oqFirstT_eq, oqFirstA_eq]
     exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
       List.mem_cons_self)))

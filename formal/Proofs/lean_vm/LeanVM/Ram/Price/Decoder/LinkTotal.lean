@@ -246,7 +246,7 @@ flattened (`600` a number, `flatDecodingC_le`).
 namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Extraction.Fast
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Extraction.Fast
 
 @[expose] public section
 
@@ -254,6 +254,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM
 statements', the program's `KECCAK` instructions read, the rest. -/
 def decConst : ℕ :=
   2 ^ 33 + readersConst + rawPcsConst + 112 * dlB + 25000 * 140000 + 388000000
+
+set_option linter.concreteInstances false
+
+variable [LeanVM.Guest.Compiled.Cpl.GuestChecks]
 
 /-- **The decoder's price** on a valid execution of the guest, its obligations holding. -/
 theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
@@ -274,9 +278,7 @@ theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
   have c2 := discreteLogTablesC_le
   have c3 := genPows_c0_le
   have c4 := tablesRC_le (d := Dict.empty) (fresh_empty tagEntries) hm
-  have c5 := replayR_c0_le guestProgram (by omega) (by omega) t.memory
-    (discreteLogWith discreteLogTables)
-    (pdl₀ := fun x ↦ decoderFlatDC.lam0.price discreteLogTables x + capture 1) Fast.genPows
+  have c5 := replayR_c0_le guestProgram (by omega) (by omega) t.memory Fast.genPows
     t.stepCount Registers.initial hS
     (replayOK_tablesR (fresh_empty tagLanes) (fresh_empty tagEntries) hm)
   have c6 := cellTabs_c0_le
@@ -304,7 +306,7 @@ theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
   have hosC : Fast.osCallsTab.length = 44 := rfl
   have hdl : dlB = 1402481 := rfl
   have hnF : LeanVM.Guest.nFns = fn_count% := by decide
-  unfold replayDict dlFallback at c7 c8 c9
+  simp only [replayDict, dlFallback] at c7 c8 c9
   rw [LeanVM.Ram.End.decoderPrice, decoderFlatDC.price_eq,
     LeanVM.Ram.Lang.Flat.readDecoderInput_encode]
   simp only []

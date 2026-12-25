@@ -30,8 +30,8 @@ exactness.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
@@ -42,7 +42,7 @@ open LeanPcs
 
 /-! ## The body before its `ret` -/
 
-theorem finalFlat_cflat : finalFlat.all LeanVM.Guest.Core.Stmt.flat = true := rfl
+theorem finalFlat_cflat : finalFlat.all LeanVM.Core.Stmt.flat = true := rfl
 
 theorem finalFlat_flatND : finalFlat.all Digest.flatND = true := rfl
 

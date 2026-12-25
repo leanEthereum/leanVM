@@ -560,9 +560,6 @@ theorem RunsS.case {d₀ d₁ d₂ : Dict} {t b : Term} {alts : List Term} {ars 
 theorem Runs.toS {d : Dict} {t : Term} {v : MachineValue} {c : ℕ} (h : Runs P env t v c) :
     RunsS P env d t v d c := h d
 
-theorem RunsList.toS {d : Dict} {ts : List Term} {vs : List MachineValue} {c : ℕ}
-    (h : RunsList P env ts vs c) : RunsListS P env d ts vs d c := h d
-
 theorem Runs.var {i : ℕ} {v : MachineValue} (h : env[i]? = some v) :
     Runs P env (.position i) v 0 := fun _ ↦ RunsS.var h
 

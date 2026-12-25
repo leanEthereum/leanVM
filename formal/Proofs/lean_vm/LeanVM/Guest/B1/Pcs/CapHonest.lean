@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Cap
 public import LeanVM.Guest.Pcs.Ties
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The honest cap passes `pcs_cap`
@@ -27,7 +27,7 @@ where a path passes through it. `CapMem` says that a cap `capK`, `flagK`, by lev
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

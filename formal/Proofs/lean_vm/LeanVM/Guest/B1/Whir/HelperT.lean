@@ -9,13 +9,13 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Template
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The templates of `open_stacked`'s helpers
 
 Each is the body of a specialization at its compile-time constants, value by value as the
-expansion numbers it (`lean_ethereum.py`):
+expansion numbers it (`Guest/Program`):
 
 * `lpBody d cd loop`: `level_positions(word0, fs0, queries, tabs, squeezes_g)`
   of a level of tree depth `d` and cap depth `cd`, the squeezes runtime: the first word decoded,
@@ -38,7 +38,7 @@ expansion numbers it (`lean_ethereum.py`):
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 

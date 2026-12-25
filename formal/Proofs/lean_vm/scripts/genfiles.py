@@ -1,5 +1,4 @@
-"""Writing a generator's files, or checking them: shared by the generators of `scripts/core-mode/` and
-`scripts/bridge-cert/`.
+"""Writing a generator's files, or checking them: shared by the generators of `scripts/`.
 
 `sync(files, existing, check)`: `files` maps each path to its text; `existing` lists the paths the generator owns
 that are on disk (a glob of what it writes). Marks each Lean module generated (`mark`), writes each file whose text
@@ -10,7 +9,7 @@ to `root`, and exits 1 under `check` when there is one. `header(script)` gives t
 `scripts/<script>` writes, `header(script)(mod, what)`. `merge(files, groups, head)` makes several of `files`' modules
 one, each module's own import and fixed cost paid once. `pack_module(fam, pack)` names the module holding a pack's
 part of a family written by groups of packs, and `group_packs` writes them. `write(path, text)` writes one file, a Lean module marked. `unmarked()` lists
-the generated Lean modules not marked (`--unmarked`, which `regen-guest.sh --check` runs). `orphans()` lists the marked
+the generated Lean modules not marked (`--unmarked`, which `regen-guest.sh --check` runs). `orphans()` lists the generated
 modules git neither tracks nor ignores (`--orphans`, which `regen-guest.sh` removes, or reports under `--check`).
 `keep_going(msg)` stops a generator with `msg`, or under `regen-guest.sh --keep-going` reports it and goes on.
 `nat_array(name, doc, xs)` writes an array of numbers as Lean.
@@ -64,11 +63,7 @@ def nat_array(name, doc, xs, nat='ℕ'):
     return head + f'/-- {doc} -/\nabbrev {name} : Array {nat} := {name}List.toArray\n'
 
 
-GROUPS = 2  # and `cli/GuestCert.lean`'s `packGroup`
-# A family whose groups' modules are heavy is written by more groups, a multiple of `GROUPS`, so that they build side by
-# side: a pack's group there is within its group of the other families, whose imports stay the same. The contracts
-# (`CoreMode/Sig/`) are tracked files: by four groups each stays under the repository's limit on a file's size.
-FAMILY_GROUPS = {'CoreMode.GenPair': 8, 'CoreMode.Sig': 4}
+GROUPS = 2
 
 IMPORT = re.compile(r'^(?:public )?(?:meta )?import (?:all )?(\S+)$')
 
@@ -138,19 +133,14 @@ def merge(files, groups, head):
     return out
 
 
-def pack_group(pack, fam=None):
-    """Pack `pack`'s group in family `fam` (`FAMILY_GROUPS`)."""
-    return 'G%d' % (packs.fnv1a32(pack) % FAMILY_GROUPS.get(fam, GROUPS))
+def pack_group(pack):
+    """Pack `pack`'s group."""
+    return 'G%d' % (packs.fnv1a32(pack) % GROUPS)
 
 
 def pack_module(fam, pack):
     """The module holding pack `pack`'s part of family `fam` (`CoreMode.Pows`)."""
-    return f'LeanVM.Guest.{fam}.«{pack_group(pack, fam)}»'
-
-
-def pack_path(out, pack):
-    """The file of the module holding pack `pack`'s part of the family written in directory `out`."""
-    return os.path.join(out, pack_group(pack) + '.lean')
+    return f'LeanVM.Guest.{fam}.«{pack_group(pack)}»'
 
 
 def group_packs(files, out, fam, head, what, skip=()):
@@ -160,7 +150,7 @@ def group_packs(files, out, fam, head, what, skip=()):
     for p in sorted(files):
         name = os.path.basename(p)[:-len('.lean')]
         if os.path.dirname(p) == out and name not in skip:
-            g = pack_group(name, fam)
+            g = pack_group(name)
             groups.setdefault(os.path.join(out, g + '.lean'), (f'LeanVM.Guest.{fam}.«{g}»', what, []))[2].append(p)
     return merge(files, groups, head)
 
@@ -216,8 +206,8 @@ def fail_if_stale(stale, check, root=None, limit=None):
 
 def unmarked(root='.'):
     """The generated Lean modules under `root` (lean_vm: `LeanVM/`, `tests/`; those git ignores) that are not marked
-    (`mark`), but the export's, which `guest-export` writes; a file outside the module system (no `module` line, as
-    `Guest/DecoderTables/Firewall.lean`) cannot be."""
+    (`mark`), but the export's, which `guest-export` writes; a file outside the module system (no `module` line) cannot
+    be."""
     import subprocess
     out = subprocess.run(['git', 'ls-files', '-z', '-o', '-i', '--exclude-standard', '--', 'LeanVM', 'tests'],
                          cwd=root, capture_output=True, text=True, check=True).stdout.split('\0')
@@ -233,13 +223,18 @@ def unmarked(root='.'):
 
 
 def orphans(root='.'):
-    """The marked Lean modules under `root` (lean_vm: `LeanVM/`, `tests/`) that git neither tracks nor ignores. Every
-    generator's output is ignored, so such a module is no generator's, and the `LeanVM.*` glob would build it."""
+    """The generated Lean modules under `root` (lean_vm: `LeanVM/`, `tests/`), marked or headed as a
+    `lake exe guest-*`'s (its name, a blank line and the generator's line, from the file's first line on), that git
+    neither tracks nor ignores. Every generator's output is ignored, so such a module is no generator's, and the
+    `LeanVM.*` glob would build it."""
     import subprocess
     out = subprocess.run(['git', 'ls-files', '-z', '-o', '--exclude-standard', '--', 'LeanVM', 'tests'],
                          cwd=root, capture_output=True, text=True, check=True).stdout.split('\0')
-    return sorted(rel for rel in out
-                  if rel.endswith('.lean') and 'generated_module' in (read(os.path.join(root, rel)) or '').split('\n'))
+
+    def generated(text):
+        return 'generated_module' in text.split('\n') or \
+            re.match(r'/-\n  LeanVM\S*\n\n  Generated by `lake exe guest-[a-z-]+` \(\S+\.lean\); do not edit\.\n', text)
+    return sorted(rel for rel in out if rel.endswith('.lean') and generated(read(os.path.join(root, rel)) or ''))
 
 
 if __name__ == '__main__':

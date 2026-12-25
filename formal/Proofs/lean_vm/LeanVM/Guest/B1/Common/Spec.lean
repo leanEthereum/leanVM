@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B2C.KernelList
@@ -25,7 +25,7 @@ a lookup by numbers.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 open LeanVM.Guest.B2C (natsBeq natsBeq_iff)
 
 @[expose] public section

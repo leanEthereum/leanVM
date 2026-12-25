@@ -17,7 +17,7 @@ import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.EndExecDefs
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The leanPCS paths at their honest instances
@@ -33,11 +33,11 @@ import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.EndExec
-open LeanVM.Guest.Value
+open LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 
 public section

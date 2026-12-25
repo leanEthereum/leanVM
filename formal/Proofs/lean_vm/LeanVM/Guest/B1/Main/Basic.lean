@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.B1.Main.DigestCells
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 
 /-!
 # `main`: claims, digests and cells
@@ -23,15 +23,11 @@ import LeanVM.Guest.Value.Tower
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Node
 
 @[expose] public section
-
-/-! ## Bytes of cells -/
-
-theorem length_kBytes (a : K) : (K.toBytes a).length = 8 := by simp [K.toBytes, wordBytes]
 
 /-! ## Memory reads -/
 
@@ -60,7 +56,7 @@ theorem claims_bytes : ∀ (cells : List E) (n : ℕ), cells.length = 5 * n →
         List.getD_cons_succ]
     rw [List.range_succ_eq_map, List.map_cons, List.flatMap_cons, List.map_map, hs,
       ih rest (by simp at h; omega)]
-    simp [Node.cellBytes, cellsBytes, LeanVM.Guest.Value.Keccak.cellBytes, List.ofFn_succ, Vector.toList_ofFn]
+    simp [Node.cellBytes, cellsBytes, LeanVM.Core.Value.Keccak.cellBytes, List.ofFn_succ, Vector.toList_ofFn]
 
 /-- **The statements of `3n` cells**, three a statement, hash as the cells' bytes when every
 statement's padding lane, the second lane of its last cell, is zero. -/

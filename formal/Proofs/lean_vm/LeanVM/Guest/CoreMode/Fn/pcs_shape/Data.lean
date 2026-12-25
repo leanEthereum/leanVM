@@ -11,7 +11,7 @@ module
 public meta import LeanVM.Guest.CoreRef
 public meta import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.B2C.Defs
 public import LeanVM.Guest.GuestConst
@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.pcs_open
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.CoreMode LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Guest LeanVM.Core LeanVM.Guest.CoreMode LeanVM.Guest.B1
     LeanVM.Guest.B1.Pcs
 
 @[expose] public section

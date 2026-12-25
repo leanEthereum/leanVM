@@ -26,7 +26,7 @@ atoms, decided by the kernel on its body).
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_absorb
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
 
 public section

@@ -14,18 +14,17 @@ public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
 /-!
 # The facts carried to callees, in one walk
 
-The families' checks (the carried and nonzero facts `Res.carryG`, `Res.carryNzG`, the exponent
-bounds `CoreMode.carryExpB`, the callers' `Res.callersG`, `Res.callersM`) each walk a whole body and
-search its whole spine. `downH` walks it once (`allB`), at the generator's hints (`DownHints`,
-`Fam/TabDefs.lean`): each search over the sub-spine the hints name, each list of functions read
-through its table (`DownT`, each table pinned to its list by `tabOk`). At an atom it checks the
-carried facts' heap witness and a dynamic allocation's size, at a call site each family's site check
-(`siteD`), the callee's index read once.
+The families' checks (the carried and nonzero facts `Res.carryG`, `Res.carryNzG`, the exponent bounds
+`CoreMode.carryExpB`, the callers' `Res.callersG`, `Res.callersM`) each walk a whole body and search
+its whole spine. `downH` walks it once (`allB`), at the generator's hints (`DownHints`, `Fam/TabDefs.lean`): each
+search over the sub-spine the hints name, each list of functions read through its table (`DownT`, each table pinned to its
+list by `tabOk`). At an atom it checks the carried facts' heap witness and a dynamic allocation's size, at a call site
+each family's site check (`siteD`), the callee's index read once.
 -/
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (spine)
 open LeanVM.Guest.Exec (natSeq)
 
@@ -240,17 +239,14 @@ noncomputable def siteExpHA (A : List (List (List Ev))) (T : NTab (ℕ × ℕ ×
     | none => false
 
 /-- `siteD` with the top-level arms' spines `A` and calls `C` listed. -/
-noncomputable def siteDA (A : List (List (List Ev))) (C : List (FnId × List V × List V)) (D : DownT)
-    (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (f : FnId) (args : List V)
-    (c : ℕ) : Bool :=
-  siteCHA C D.carried fn spA c args && siteNzH D.cnz kv spN c args && siteExpHA A D.exp
-      fn spX c args &&
+noncomputable def siteDA (A : List (List (List Ev))) (C : List (FnId × List V × List V)) (D : DownT) (fn : Fn)
+    (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (f : FnId) (args : List V) (c : ℕ) : Bool :=
+  siteCHA C D.carried fn spA c args && siteNzH D.cnz kv spN c args && siteExpHA A D.exp fn spX c args &&
     siteGH D.term fn k f c && siteMH D.gl fn k f c && siteGH D.mono fn k f c
 
-theorem siteDA_eq (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ)
-    (f : FnId) (args : List V) :
-    siteDA (topArmsE fn.body) (topCalls fn.body) D fn spA kv spN spX k f args =
-        siteD D fn spA kv spN spX k f args := by
+theorem siteDA_eq (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (f : FnId)
+    (args : List V) :
+    siteDA (topArmsE fn.body) (topCalls fn.body) D fn spA kv spN spX k f args = siteD D fn spA kv spN spX k f args := by
   funext c
   simp only [siteDA, siteD, siteCHA, siteCH, siteExpHA, siteExpH, pinHA_eq, armExpB_eqA]
 

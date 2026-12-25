@@ -15,8 +15,8 @@ import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Whir.Vanish
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.Memory.LowDef
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.LinearCombination
@@ -24,7 +24,7 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # `pcs_glued`
 
-`pcs_glued(lv, ls, pts, pts1, acc)` (`guests/lean_ethereum.py`) adds a level's two glued claims'
+`pcs_glued(lv, ls, pts, pts1, acc)` (`LeanVM/Guest/Program/`) adds a level's two glued claims'
 weights at the closing point to the running weight, and the level's query batch to the running
 claim. It reads the level's glued part from its record and its counts from its shape, and
 dispatches on the count `mu` of variables the level leaves:
@@ -42,8 +42,8 @@ level before the final one of every size.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir
 open LeanPcs
 

@@ -36,7 +36,7 @@ namespace LeanVM.Guest.B1.Pcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (VerifierProgram dsObserve powOk challengeOf)
-open LeanVM.Guest.Core (Reader)
+open LeanVM.Core (Reader)
 
 /-- A fold round's words: `c0`, `c2`, then its nonce when the level grinds. -/
 def roundWords (bits : ℕ) (r : E × E × E) : List E :=

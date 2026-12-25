@@ -10,7 +10,7 @@ module
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Bits
 
 /-!
 # The claim's cells, as semantic contracts
@@ -28,7 +28,7 @@ proof by hand cannot read a callee's static guarantees, so each writer guarantee
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_claim
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

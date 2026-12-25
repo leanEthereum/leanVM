@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Pcs.PathCommon
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Bits.SplitTie
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # A path that parts below the cap
@@ -35,7 +35,7 @@ A path of tie `3 + d` parts from the path before `d` levels below the cap's leav
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

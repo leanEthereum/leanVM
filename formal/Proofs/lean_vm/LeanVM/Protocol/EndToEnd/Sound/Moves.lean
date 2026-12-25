@@ -477,17 +477,6 @@ theorem moves_ringSwitch (point s : List E) :
 
 /-! ### The WHIR opening -/
 
-/-- A level's fold rounds append one challenge each. -/
-theorem moves_sumcheck_len (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
-    Moves g False (fun r ↦ r.1.length = eqs.length) (fun _ ↦ False) (sumcheck claim count eqs)
-  | _, [] => Moves.pure rfl
-  | claim, e :: es =>
-    Moves.seq' (moves_sumcheckRoundPoly count claim e) fun _ _ ↦
-      Moves.seq' Moves.sampleE fun _ _ ↦
-        Moves.seq' (moves_sumcheck_len count _ es) fun r hr ↦ by
-          obtain ⟨point, final⟩ := r
-          exact Moves.pure (by simp only [List.length_cons] at hr ⊢; omega)
-
 theorem moves_sampleQueriesAux (depth : ℕ) : ∀ (fuel remaining : ℕ),
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (sampleQueriesAux depth fuel remaining)
   | 0, _ => Moves.pure trivial
@@ -620,13 +609,6 @@ theorem moves_leanVmProgram_le (hB : grindCap ≤ B) (bytecode : List K) (public
       (leanVmVerifierProgram bytecode publicInput) :=
   Moves.seq' (moves_verifyExecution_le hB moves_computedBytecodeValue bytecode publicInput)
     fun _ _ ↦ Moves.pure trivial
-
-/-! ## At `64` bits -/
-
-/-- The phases that commit nothing, as moves of the whole program. -/
-theorem Moves.lift {p : VerifierProgram α} {Q : α → Prop}
-    (h : Moves G64 False Q (fun _ ↦ False) p) : Moves G64 True Q (fun _ ↦ False) p :=
-  h.liftTrue
 
 end Phases
 

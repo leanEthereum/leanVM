@@ -28,7 +28,7 @@ import Clean.Circuit.Explicit
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shake
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
 open LeanVM.Guest.CoreMode.Own.pcs_keccak (hashBodyB tailBodyB hash_semAt tail_semAt hash_expOk)
 

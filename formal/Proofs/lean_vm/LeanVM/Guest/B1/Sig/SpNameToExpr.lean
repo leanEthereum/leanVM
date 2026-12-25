@@ -28,7 +28,7 @@ product every arm writes, then the other arms' slot cells. A chain's start is `s
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest.Ref
 
 @[expose] public section
 

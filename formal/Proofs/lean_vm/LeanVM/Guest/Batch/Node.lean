@@ -90,12 +90,6 @@ theorem _root_.LeanVM.Node.NodeRelation.hasBytecodeShape {bytecode : List K} {iv
     s.deferredClaim.HasBytecodeShape bytecode :=
   h.deferredClaimBatched.hasBytecodeShape
 
-/-- A deferred claim that holds of the bytecode has its shape. -/
-theorem _root_.LeanVM.Protocol.Verifier.BytecodeClaim.Holds.hasBytecodeShape
-    {bytecode : List K} {claim : BytecodeClaim} (h : claim.Holds bytecode) :
-    claim.HasBytecodeShape bytecode := by
-  rw [BytecodeClaim.HasBytecodeShape, ← h.1, Nat.log2_two_pow]
-
 /-- **`NodeRelation` is `NodeRelB`**, its conditions reordered. -/
 theorem _root_.LeanVM.Node.nodeRel_iff {bytecode : List K} {iv : Digest256} {s : NodeStatement}
     {w : NodeWitness} : NodeRelation bytecode iv s w ↔ NodeRelB bytecode iv s w := by

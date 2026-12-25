@@ -26,8 +26,8 @@ The converse of `verifyBytes_of`, at the honest values of `SphincsHonestWords`:
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Protocol.Verifier LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -183,27 +183,6 @@ theorem verifyLayer_eq {M : List UInt8} {l : ℕ} (hl : l < 3) :
   · have : Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)
         (shLeafL pk m σ l) M ((shPart σ l).take (4 + Sphincs.chainCount * HashSig.valueBytes))) = some pk' := hw
     simp [this, shPath_chunks hl, climb_climbAt]
-
-/-- A layer that reaches a root: its WOTS+C signature reaches its key, and the root is the next
-slot. -/
-theorem layer_step {l : ℕ} (hl : l < 3) {M' : List UInt8}
-    (h : Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600 (shP pk) (shIndex pk m σ) l (shSigned pk m σ l)
-      (shPart σ l)) = some M') :
-    shWots pk m σ l (shSigned pk m σ l) = some (shKey pk m σ l) ∧ M' = shSigned pk m σ (l + 1) := by
-  rw [verifyLayer_eq hl] at h
-  rcases hw : shWots pk m σ l (shSigned pk m σ l) with _ | pk'
-  · rw [hw] at h
-    simp at h
-  · rw [hw] at h
-    simp only [Option.map_some, Option.some.injEq] at h
-    have hk : shKey pk m σ l = pk' := by
-      show shKeyOf pk m σ l (shSigned pk m σ l) = _
-      unfold shKeyOf
-      exact congrArg (fun o => o.getD []) hw
-    refine ⟨by rw [hk], ?_⟩
-    rw [← h]
-    show _ = climbAt _ (shKey pk m σ l) _ _ _
-    rw [hk]
 
 /-- The slot above a layer whose signature reaches `pk'`: the climb from it. -/
 theorem shSigned_succ {l : ℕ} {pk' : List UInt8} (hw : shWots pk m σ l (shSigned pk m σ l) = some pk') :

@@ -11,9 +11,9 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
 public import LeanVM.Guest.B1.Pcs.OpenBody
-public import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Core.Memory.Straight
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -31,9 +31,9 @@ arguments is the loop's at `k = l` (`call`), and the next iteration's entry set 
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
-open LeanVM.Guest.B1.Pcs LeanVM.Guest.Value
+open LeanVM.Guest.B1.Pcs LeanVM.Core.Value
 open LeanVM.Guest.B1.Whir (osParams)
 open LeanVM.Protocol.Verifier (gen)
 

@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Da.LevelsTab
 
 namespace LeanVM.Guest.B1.Da
 
+open LeanVM.Core
+
 @[expose] public section
 
 theorem dl_ok7 : dlEntryOk 7 = true := by decide +kernel

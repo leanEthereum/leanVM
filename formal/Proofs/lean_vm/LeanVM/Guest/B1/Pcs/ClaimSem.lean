@@ -11,9 +11,9 @@ public import LeanVM.Guest.B1.Pcs.ObsNode
 public import LeanVM.Guest.B1.Pcs.ClaimWalk
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.Tower
 
 /-!
 # `pcs_claim`, at its honest valuation
@@ -37,7 +37,7 @@ that every equation of the forward condition on an observed value holds by defin
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier (gen kToNat)
 

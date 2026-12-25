@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.Template
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreFind
+public import LeanVM.Core.Find
 
 /-!
 # A function's core IR, as a template
@@ -17,14 +17,14 @@ public import LeanVM.Guest.CoreFind
 `FnIsP P name ps body`: the program `P` holds the function `name` with the parameters `ps` and
 the body `body`; `OsDataP P m`: it holds `open_stacked__L{m}` as the template at size `m`.
 `Whir/Data{m}.lean` (a definitional equality the kernel checks) and `Whir/HelperData*.lean` (by
-kernel evaluation) prove them from the functions' own modules (`Guest/Fn/<key>/Core.lean`), for
+kernel evaluation) prove them from the functions' own modules (`Guest/Pack/<key>/Core.lean`), for
 every `P` that finds them (`Finds`); `Whir/DataSpec.lean` states them for the guest.
 `scripts/whir-data` writes the data.
 -/
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

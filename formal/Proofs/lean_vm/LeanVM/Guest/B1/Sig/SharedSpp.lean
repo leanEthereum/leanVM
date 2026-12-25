@@ -32,7 +32,7 @@ add up to the node's word (`wordN_add_wordN`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest
 
 @[expose] public section
 
@@ -51,11 +51,6 @@ structure SpTCell (c0 t : E) (P : List UInt8) (layer tree : ℕ) : Prop where
   c0 : cellBytes c0 = P.take 16
   t : cellBytes t = P.drop 16 ++ HashSig.bigEndian 1 layer ++ HashSig.bigEndian 8 tree ++
     HashSig.bigEndian 1 Sphincs.OverPermutation.AddressType.tree ++ [0, 0]
-
-/-- The number a word of a number below `2^128` holds. -/
-theorem cellNat_wordN {n : ℕ} (h : n < 2 ^ 128) : cellNat (wordN n) = n := by
-  simp only [cellNat, wordN, word, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits]
-  omega
 
 /-- A word's first ten bytes: its low limb and the first two bytes of its high limb. -/
 theorem lane_take {n : ℕ} (h : n < 2 ^ 128) :

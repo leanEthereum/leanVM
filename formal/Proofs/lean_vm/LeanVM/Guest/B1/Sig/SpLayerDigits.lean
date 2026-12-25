@@ -10,8 +10,8 @@ public import LeanVM.Guest.B1.Sig.SharedSpl
 public import LeanVM.Guest.B1.Sig.SpRows
 import LeanVM.Parameters.Field
 import LeanVM.Parameters.Generator
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Lemmas
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FinCases
@@ -33,8 +33,8 @@ nibbles, the encoding's, are the digits leanSPHINCS derives (`sl_digits_sound`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

@@ -12,14 +12,14 @@ public import LeanVM.Guest.B1.Gkr.GlLayerS
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Memory.RelQ
+public import LeanVM.Guest.Exact.Every
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Data.ValNames.gkr_last_layers__L
 import LeanVM.Guest.Data.ValNames.gkr_layers__L
 import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
@@ -31,15 +31,14 @@ call of `gkr_layer__L{p}_L{o}` at `x_j = x_m^4·g^p`) and dispatches on `rem_g =
 `gkr_last_layers__L{r}_L{o}`, which calls the layers `4n .. 4n + r - 1`. Both chains of calls are
 one template (`glcChain`: `x_j` computed `g` times the previous one).
 
-* `GlLay`: layer `j`'s relation, what the caller supplies; `GlLayQ`, with `Q` at every call
-  (`Program.RelQ`).
+* `GlLay`: layer `j`'s relation, what the caller supplies.
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1 LeanVM.Guest.Memory
+open LeanVM.Guest.B1 LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -202,21 +201,6 @@ end Sem
 def GlLay (rd : Reader) (o : ℕ) (layers rounds pts start stream : E) (j : ℕ) : Prop :=
   coreProgram.Rel rd (glLayerName (j % 4) o) [layers, rounds, pts, gen ^ (j / 4), gen ^ j, start,
     stream] []
-
-/-- **Layer `j`'s relation, `Q` at every call.** -/
-def GlLayQ (rd : Reader) (Q : FnId → Val → Prop) (o : ℕ) (layers rounds pts start stream : E)
-    (j : ℕ) : Prop :=
-  coreProgram.RelQ rd Q (glLayerName (j % 4) o) [layers, rounds, pts, gen ^ (j / 4), gen ^ j, start,
-    stream] []
-
-/-- **`Q` holds at every function but the radix-four layers**, of every valuation. -/
-def GlcQ (Q : FnId → Val → Prop) : Prop := ∀ g σ, (∀ p < 4, ∀ o < 2, g ≠ glLayerName p o) → Q g σ
-
-/-- The dispatch, its loop and its last layers are no radix-four layer. -/
-theorem glc_not_layer : ∀ o < 2, (∀ p < 4, ∀ o' < 2, glcLsN o ≠ glLayerName p o') ∧
-    (∀ p < 4, ∀ o' < 2, glcLsLN o ≠ glLayerName p o') ∧
-    ∀ r < 4, ∀ p < 4, ∀ o' < 2, glcLastN r o ≠ glLayerName p o' := by
-  decide
 
 theorem glc_pow4 (m : ℕ) : gen ^ m * gen ^ m * (gen ^ m * gen ^ m) = gen ^ (4 * m) := by ring
 

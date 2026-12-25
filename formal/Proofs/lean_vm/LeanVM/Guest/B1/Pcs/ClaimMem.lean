@@ -10,8 +10,8 @@ public import LeanVM.Guest.B1.Pcs.ClaimSem
 public import LeanVM.Guest.B1.Pcs.ClaimRole
 public import LeanVM.Guest.B1.Pcs.BytePlaced
 import LeanVM.Guest.Memory.LowDef
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.Tower
 
 /-!
 # `pcs_claim`'s loads, from the honest memory
@@ -28,7 +28,7 @@ cells by the claim's layout (`layout_iff`, `claimOutCells_eq`).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen kToNat)

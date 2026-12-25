@@ -18,7 +18,7 @@ import Mathlib.Tactic.Ring
 /-!
 # A statement's message cells
 
-`pcs_statement` (`guests/lean_ethereum.py`) hashes the statement tag's two cells, then the `k`
+`pcs_statement` (`LeanVM/Guest/Program/`) hashes the statement tag's two cells, then the `k`
 claim hashes' `5 k` lanes, two a cell (`pcs_pack`), the last lane alone in its cell when `k` is
 odd and a zero cell after them when `k` is even.
 
@@ -33,8 +33,8 @@ odd and a zero cell after them when `k` is even.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (Bytes)
 open LeanPcs (h40 tag32 digestOfBytes)
 

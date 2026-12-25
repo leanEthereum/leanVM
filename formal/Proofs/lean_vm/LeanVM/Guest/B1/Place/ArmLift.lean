@@ -22,7 +22,7 @@ import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Whir.Flatness
 import LeanVM.Guest.B1.Whir.FinishSplit
 import LeanVM.Guest.B1.Whir.CVal
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.GetD
 
 /-!
@@ -47,7 +47,7 @@ valuation at them (`OsHonestA.body`).
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

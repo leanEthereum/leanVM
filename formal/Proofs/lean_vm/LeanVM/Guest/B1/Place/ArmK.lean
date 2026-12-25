@@ -24,11 +24,11 @@ public import LeanVM.Guest.FormsK
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1.Whir
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.B1.Whir
 
 -- `calleeIdx` kept: `Memory.CountFast` copies it, and a module may import both copies
 kernel_copy armGrpOk exLocR exRootS nwLocR lqRootS bodyOkB
-  within LeanVM.Guest.B1 LeanVM.Guest.Memory keep LeanVM.Guest.Memory.calleeIdx
+  within LeanVM.Guest.B1 LeanVM.Guest.Memory LeanVM.Core.Memory keep LeanVM.Guest.Memory.calleeIdx
   replace ListK.allK_eq ListK.anyK_eq ListK.foldlK_eq ListK.findK_eq FormsK.ite_eq
 
 @[expose] public section

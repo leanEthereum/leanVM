@@ -15,7 +15,7 @@ import LeanVM.Guest.Data.ValNames.da_pad
 import LeanVM.Guest.Data.ValNames.da_verify
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Da.VerifyDefs
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # `da_verify`'s honest shape
@@ -26,7 +26,7 @@ import LeanVM.Guest.Value.FieldBits
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (flatCalls)
 open LeanVM.Guest.Budget (NodeHonest)

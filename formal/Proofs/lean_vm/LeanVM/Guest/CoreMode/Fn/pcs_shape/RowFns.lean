@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_shape.RowsAt
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.Data.Source
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The rows families, sound
@@ -26,7 +26,7 @@ times a constant (`loadsB`, `prodsB`); `pcs_tree`'s are its parameters. `own_of_
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Guest.CoreMode.Own.pcs_shape
 open LeanVM.Protocol.Verifier (gen)

@@ -9,6 +9,8 @@
 module
 
 import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Core.Value.Bits
+public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoReplay
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
 import LeanVM.Guest.ValRef
@@ -21,10 +23,9 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.ResS
 import LeanVM.Guest.CoreMode.Fam.ResT
 import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.B2C.FrameAll
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.B1.Common.Find
 
 /-!
@@ -42,19 +43,17 @@ the walk at an offset `O ≤ L`; an instance of `W.mono` has counts not all `g^0
 
 `monoQ_all`: at every honest instance (`MonoOk W`, the checks), by `Res.insts_down`: called by
 `W.mono`, its own valuation's replay (`Res.mono_replay`) gives the arguments, the header the
-call site's (`H_eq_kidHdr`), the cells the frame's; a frame loop's tail call keeps the header and
+call site's, the cells the frame's; a frame loop's tail call keeps the header and
 the records and steps the counter; called by `W.childDigest` past its empty list's branch, `W.mono`
 gets `list_split`'s counts of a nonzero count.
 
-`nzVal_ml0`: the empty rest's last claims' region is nonzero at every honest instance (`NzVal`).
+`nzVal_ml_of`: the last claims' region is nonzero at every honest instance (`NzVal`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core
-    LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ namedOf kidHdr siteOf)
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj e_add_eq_zero_iff)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj e_add_eq_zero_iff)
 open LeanVM.Guest.B1.Digest (ListFns listFnsAll monoRecAt RecOk)
 open LeanVM.Guest.Res (pathAtoms pathEnd onlyPath Taken monoLoops)
 open LeanVM.Protocol.Verifier (gen)
@@ -107,10 +106,8 @@ theorem isListSplitHead_spec {l : List Stmt} (h : isListSplitHead l = true) :
 /-- The nonempty list's branch of `child_claim_list_digest`. -/
 abbrev pDigest : List (V × Bool) := [(.n (valf% «child_claim_list_digest» "s1#1"), true)]
 
-/-- `W.childDigest`, which is in the program and no loop, calls `W.mono` at its arguments, only on
-its nonempty list's branch, which starts with `list_split`, its condition `n_g + 1`. -/
+/-- `W.childDigest` calls `W.mono` at its arguments, only on its nonempty list's branch, which starts with `list_split`, its condition `n_g + 1`. -/
 noncomputable def monoDigestB (W : ListFns) : Bool :=
-  idxOf W.childDigest == some W.childDigest &&
   Res.sitesB (fun f args _ => f != W.mono ||
       args == [.n (valf% «child_claim_list_digest» "entries_ptr"),
           .n (valf% «child_claim_list_digest» "region"),
@@ -128,7 +125,6 @@ noncomputable def monoDigestB (W : ListFns) : Bool :=
 
 /-- **The gap walk's checks**, at one entry size. -/
 structure MonoOk (W : ListFns) : Prop where
-  idx : idxOf W.mono = some W.mono
   origin : Res.monoOriginB W = true
   loop0 : Res.monoLoopB W.monoLoop0 = true
   loop1 : Res.monoLoopB W.monoLoop1 = true
@@ -138,38 +134,18 @@ structure MonoOk (W : ListFns) : Prop where
 
 section
 
-variable {r : Ref} {W : ListFns}
+variable {r : PRef} {W : ListFns}
 
-/-- Every honest instance's subtree within `2^28` words. -/
-theorem inst_total (hr : r.Ok) :
-    ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, I.t.total B2C.fs ≤ 2 ^ 28 := by
-  obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hv := Covers.valid hH.toHonest hXh.covers
-  have hle := le_two_pow_logMem (r.T.total B2C.fs)
-  have h28 : 2 ^ logMem (r.T.total B2C.fs) ≤ 2 ^ 28 :=
-    Nat.pow_le_pow_right (by decide) (logMemorySize_le_28 (e := r.exec) hr.size)
-  refine Res.insts_down (Res.insts_total Res.fs_pos _ _) r.T _ r.hdr hv (fun J h ↦ h)
-      (fun J rest he ↦ ?_)
-  obtain ⟨J', rest', he', ht, -⟩ :=
-      head_insts (fs := B2C.fs) (lp := coreProgram.loop) (H := B2C.H) r.T
-    (0, r.T.block B2C.fs coreProgram.loop) r.hdr
-  rw [he'] at he
-  obtain ⟨rfl, -⟩ := List.cons.inj he
-  rw [ht]
-  omega
-
-/-- `W.childDigest` is in the program, by its check. -/
-theorem monoDigest_find (hO : MonoOk W) :
-    coreProgram.find? W.childDigest = some (coreOf W.childDigest) := by
-  have hD := hO.digest
-  simp only [monoDigestB, Bool.and_eq_true, beq_iff_eq] at hD
-  obtain ⟨i, -, hi, -, hf', hc', -⟩ := fn_of_idx hD.1.1.1.1.1
-  rw [hc']; exact hf'
+/-- `W.childDigest` is in the program. -/
+theorem monoDigest_find :
+    ∀ W ∈ listFnsAll, coreProgram.find? W.childDigest = some (coreOf W.childDigest) :=
+  B1.Digest.forall_listFnsAll (Res.find_coreOf find% «child_claim_list_digest__L5»)
+    (Res.find_coreOf find% «child_claim_list_digest__L3»)
 
 /-- **`W.childDigest`'s call of `W.mono`**: on its nonempty list's branch, its
 arguments the digest's and `list_split`'s counts, not all `g^0`. -/
-theorem monoDigest_of (hO : MonoOk W) (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem monoDigest_of (hW : W ∈ listFnsAll) (hO : MonoOk W) (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {σI : Core.Val} {bufsI : List ℕ} {kidsI : List Tree}
     (hIt : I.t = .node W.childDigest σI bufsI kidsI) {es : List Ev} {vs : List V}
     (hw : walk σI (coreOf W.childDigest).body = .ret es vs) (hh : ∀ e ∈ es, e.Holds r.img.read σI)
@@ -178,7 +154,7 @@ theorem monoDigest_of (hO : MonoOk W) (hr : r.Ok) {I : Inst}
     (b ≠ 1 ∨ g ≠ 1 ∨ rr ≠ 1) := by
   have hD := hO.digest
   simp only [monoDigestB, Bool.and_eq_true] at hD
-  obtain ⟨⟨⟨⟨⟨-, hDs⟩, hDp⟩, hDl⟩, hDa1⟩, hDa2⟩ := hD
+  obtain ⟨⟨⟨⟨hDs, hDp⟩, hDl⟩, hDa1⟩, hDa2⟩ := hD
   have hs := Res.calls_sites hDs hw c hc
   simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, beq_iff_eq, hcf, not_true_eq_false, false_or] at hs
   have hcw : c ∈ calls (walk σI (coreOf W.childDigest).body).evs := by rw [hw]; exact hc
@@ -206,13 +182,13 @@ theorem monoDigest_of (hO : MonoOk W) (hr : r.Ok) {I : Inst}
   rw [hw] at hev
   obtain ⟨args, rets, hvI⟩ := inst_valid' hr hI hIt
   obtain ⟨fn', hf', -, es', vs', hw', -, -, hk⟩ := hvI
-  obtain rfl : fn' = coreOf W.childDigest := Option.some.inj (hf'.symm.trans (monoDigest_find hO))
+  obtain rfl : fn' = coreOf W.childDigest := Option.some.inj (hf'.symm.trans (monoDigest_find W hW))
   rw [hw] at hw'
   obtain ⟨rfl, -⟩ := Out.ret.inj hw'
   have hT :
-      ∀ k ∈ kidsI, k.total B2C.fs < (Memory.Tree.node W.childDigest σI bufsI kidsI).total B2C.fs :=
+      ∀ k ∈ kidsI, k.total r.fs < (Memory.Tree.node W.childDigest σI bufsI kidsI).total r.fs :=
     fun k hk' ↦ by
-      have := Res.kid_total_lt (σ := σI) (bufs := bufsI) (f := W.childDigest) Res.fs_pos hk'
+      have := Res.kid_total_lt (σ := σI) (bufs := bufsI) hr.fs_pos hf' hk'
       omega
   have hls := (Res.kidsValid_kidRel σI kidsI (calls es) hk hT _ (mem_calls_of_call hev) rfl).rel
   obtain ⟨a, ha, b, hb, c', hc', hn, hrets⟩ :=
@@ -224,12 +200,12 @@ theorem monoDigest_of (hO : MonoOk W) (hr : r.Ok) {I : Inst}
   by_contra hall
   simp only [ne_eq, not_or, not_not] at hall
   obtain ⟨h1, h2, h3⟩ := hall
-  have ha0 : a = 0 := (LeanVM.Guest.Value.gen_pow_eq_one_iff (by omega)).mp (h13.symm.trans h1)
+  have ha0 : a = 0 := (LeanVM.Core.Value.gen_pow_eq_one_iff (by omega)).mp (h13.symm.trans h1)
   have hb0 : b = 0 :=
-      (LeanVM.Guest.Value.gen_pow_eq_one_iff (by simp only [B1.Digest.bigGroups] at hb; omega)).mp
+      (LeanVM.Core.Value.gen_pow_eq_one_iff (by simp only [B1.Digest.bigGroups] at hb; omega)).mp
     (h14.symm.trans h2)
   have hc0 : c' = 0 :=
-      (LeanVM.Guest.Value.gen_pow_eq_one_iff (by simp only [B1.Digest.claimGroup] at hc'; omega)).mp
+      (LeanVM.Core.Value.gen_pow_eq_one_iff (by simp only [B1.Digest.claimGroup] at hc'; omega)).mp
     (h15.symm.trans h3)
   apply hne
   rw [hn, ha0, hb0, hc0]
@@ -238,7 +214,7 @@ theorem monoDigest_of (hO : MonoOk W) (hr : r.Ok) {I : Inst}
 
 /-- **The gap walk passes down a call.** -/
 theorem monoQ_step (hW : W ∈ listFnsAll) (hO : MonoOk W) (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T)
       (MonoQ W (refMem r.img) r.img.read) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     f σ bufs kids hJt fn hfn
@@ -271,6 +247,7 @@ theorem monoQ_step (hW : W ∈ listFnsAll) (hO : MonoOk W) (hr : r.Ok) :
   have hcaller : f ∈ monoLoops W ++ W.monoLast → fI = W.mono ∨ (fI = f ∧ fnI.loop = true) :=
     fun hm ↦ hcallp (f, W.mono) (List.mem_append_left _ (List.mem_map.mpr ⟨f, hm, rfl⟩)) rfl
   have hfm : coreProgram.find? W.mono = some (coreOf W.mono) := hF.find
+  have hHk := hr.kidHdr I hI fI σI bufsI kidsI hIt fnI hfI es vs hw i c hci
   -- called by `W.mono`: its replay, the header, the cells
   have hP : fI = W.mono → f ∈ monoLoops W ++ W.monoLast →
       ∃ ch a bb L, MonoHdr (refMem r.img) J I.fp L ∧
@@ -298,44 +275,20 @@ theorem monoQ_step (hW : W ∈ listFnsAll) (hO : MonoOk W) (hr : r.Ok) :
     subst hfI'
     obtain rfl : fnI = coreOf W.mono := Option.some.inj (hfI.symm.trans hfm)
     have hO' := hO.origin
-    simp only [Res.monoOriginB, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_true_eq,
-      Nat.blt_eq] at hO'
-    obtain ⟨⟨⟨⟨⟨⟨⟨-, hloop⟩, hps⟩, hc0⟩, hc1⟩, hc3⟩, h5⟩, hsites⟩ := hO'
-    have hs := Res.calls_sites hsites hw c hc
+    simp only [Res.monoOriginB, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hO'
+    obtain ⟨⟨hloop, hps⟩, hsites⟩ := hO'
     obtain ⟨args, rets, hvI⟩ := inst_valid' hr hI hIt
-    have hT := inst_total hr I hI
-    rw [hIt] at hT
     obtain ⟨es', vs', ch, a, bb, L, hw', -, -, ha, hbb, hL', hL, hrec, hreg, hcalls⟩ :=
-      Res.mono_replay hW (ref_memOk hr) hvI hT hsites
+      Res.mono_replay hW hr.fs_pos (ref_memOk hr) (ref_load28 hr) hvI hsites
     rw [hw] at hw'
     obtain ⟨rfl, -⟩ := Out.ret.inj hw'
     -- the header
-    obtain ⟨s, hs'⟩ : ∃ s, siteOf W.mono c = some s :=
-      Option.isSome_iff_exists.mp ((Res.monoSite_of hs).2.2.2 (by rw [hcf]; exact hm))
-    have hH := B2C.H_eq_kidHdr hIt hO.idx hw i
-    unfold kidHdr at hH
-    rw [hci] at hH
-    dsimp only at hH
-    rw [ite_eq_right (by rw [hloop]; simp), hs'] at hH
-    -- the cells
-    have hfb := inst_fb hr hI hIt hO.idx
-    have hF0 := inst_frame hr hI hIt hO.idx hw
-    have hval' : ∀ u ∈ (coreOf W.mono).params, 2 ≤ cellJ W.mono u →
-        cellJ W.mono u < fsN W.mono →
-        I.fp + cellJ W.mono u < maxCells ∧
-          refMem r.img (I.fp + cellJ W.mono u) = σI u := fun u hu h2 hlt ↦
-      ref_read hr (by omega) (hF0.val u (List.mem_append_left _ (List.mem_append_left _ hu)) h2 hlt)
-    obtain ⟨-, hm0⟩ :=
-        hval' (.n (valf% «child_claim_list_mono» "entries_ptr")) (by rw [hps]; simp) (by omega)
-      (by omega)
-    obtain ⟨-, hm1⟩ := hval' (.n (valf% «child_claim_list_mono» "region")) (by rw [hps]; simp)
-        (by omega) (by omega)
-    obtain ⟨hlt5, hm3⟩ :=
-        hval' (.n (valf% «child_claim_list_mono» "limit_g")) (by rw [hps]; simp) (by omega)
-      (by omega)
-    rw [hc0] at hm0
-    rw [hc1] at hm1
-    rw [hc3] at hm3 hlt5
+    have hH := hHk.2 (by rw [hloop]; simp)
+    -- the cells: the parameters `0`, `1`, `3`
+    obtain ⟨-, hm0⟩ := param_mem hr hI hIt hfI (k := 0) (by rw [hps]; simp)
+    obtain ⟨-, hm1⟩ := param_mem hr hI hIt hfI (k := 1) (by rw [hps]; simp)
+    obtain ⟨hlt5, hm3⟩ := param_mem hr hI hIt hfI (k := 3) (by rw [hps]; simp)
+    simp only [hps, List.getElem_cons_zero, List.getElem_cons_succ] at hm0 hm1 hm3
     exact ⟨ch, a, bb, L, ⟨by rw [hhdr, hH], hlt5, by rw [hm3, hL], hL'⟩, hm1, hm0, hL, ha,
         hbb, hrec, hreg,
       hcalls c hc hct⟩
@@ -389,15 +342,7 @@ theorem monoQ_step (hW : W ∈ listFnsAll) (hO : MonoOk W) (hr : r.Ok) :
       rw [List.getElem?_append_right le_rfl, Nat.sub_self] at hci
       simp only [List.getElem?_singleton, ↓reduceIte, Option.some.injEq] at hci
       subst hci
-      obtain ⟨j, hj⟩ := B2C.idxOf_of_find hfn
-      obtain ⟨i2, -, hi2, -, hf', hc', -⟩ := fn_of_idx hj
-      have hcj : coreOf j = fn := by rw [hc']; exact Option.some.inj (hf'.symm.trans hfn)
-      have hH := B2C.H_eq_kidHdr hIt hj (by rw [hcj]; exact hw) (calls es1).length
-      unfold kidHdr at hH
-      rw [Res.loop_calls, hnI, List.getElem?_append_right le_rfl, Nat.sub_self] at hH
-      simp only [List.getElem?_singleton, ↓reduceIte] at hH
-      rw [ite_eq_left (show (coreOf j).loop = true ∧
-          _ from ⟨by rw [hcj]; exact hl', by simp⟩)] at hH
+      have hH := hHk.1 ⟨hl', by rw [Res.loop_calls]; simp⟩
       obtain ⟨a, L, n, q, ch, mk, ⟨hh2, ha5, hm5, hL⟩, hpI, hqn, hn, hrec⟩ :=
           (hQI fI σI bufsI kidsI hIt fn hfn).1 hfl
       rw [hps] at hpI hpar
@@ -447,14 +392,14 @@ theorem monoQ_step (hW : W ∈ listFnsAll) (hO : MonoOk W) (hr : r.Ok) :
       rfl with hfd | ⟨hfe, hl'⟩
     · subst hfd
       obtain rfl : fnI = coreOf W.childDigest :=
-          Option.some.inj (hfI.symm.trans (monoDigest_find hO))
-      obtain ⟨e, reg, base, lim, b, g, rr, hargs, hne⟩ := monoDigest_of hO hr hI hIt hw hh hc hcf
+          Option.some.inj (hfI.symm.trans (monoDigest_find W hW))
+      obtain ⟨e, reg, base, lim, b, g, rr, hargs, hne⟩ := monoDigest_of hW hO hr hI hIt hw hh hc hcf
       exact ⟨e, reg, base, lim, b, g, rr, by rw [hpar, hargs], hne⟩
     · subst hfe
       obtain rfl : fnI = coreOf W.mono := Option.some.inj (hfI.symm.trans hfm)
       have hO' := hO.origin
       simp only [Res.monoOriginB, Bool.and_eq_true, Bool.not_eq_true'] at hO'
-      rw [hO'.1.1.1.1.1.1.2] at hl'
+      rw [hO'.1.1] at hl'
       cases hl'
 
 /-- A function of none of the walk's names carries nothing. -/
@@ -468,7 +413,7 @@ private theorem monoQ_other (hW : W ∈ listFnsAll) {M : ℕ → E} {rd : Reader
 
 /-- **The gap walk at every honest instance.** -/
 theorem monoQ_all (hW : W ∈ listFnsAll) (hO : MonoOk W) (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, MonoQ W (refMem r.img) r.img.read J :=
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, MonoQ W (refMem r.img) r.img.read J :=
   insts_all hr (monoQ_step hW hO hr) fun _ hm ↦ monoQ_other hW hm
 
 /-- **The last claims' region at every honest instance**: their parameter `1`, nonzero. -/

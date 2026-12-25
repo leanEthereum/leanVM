@@ -17,18 +17,12 @@ import Mathlib.Logic.Equiv.PartialEquiv
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
-
-/-- A level's residual's static facts. -/
-structure ResStatic (lv : OsLv) : Prop where
-  cols : 1 ≤ lv.logCols
-  nbu : lv.queries / resBatch < u128Bound
-  nb64 : 2 * (lv.queries / resBatch + 1) < 2 ^ 64 - 1
 
 /-- A level's sums into the inner chain, from the chains `h`, `hh` and the slow sum `sl`, at
 `a`. -/

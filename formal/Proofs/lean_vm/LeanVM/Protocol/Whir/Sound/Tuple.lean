@@ -129,13 +129,6 @@ def TViol {m : ℕ} (κ : ℕ) (dom : Fin n ↪ E) (Q : (Fin m → Bool) → Fin
     (σ : E) (a d : ℕ) (B : ((Fin m → Bool) → E[X]) → Prop) : Prop :=
   ∀ U : (Fin m → Bool) → E[X], DegLE d U → a ≤ (agreeT dom U Q).card → B U → tclaim κ Φ U ≠ σ
 
-/-- A higher threshold, a lower degree and a stronger predicate keep the invariant. -/
-theorem TViol.mono {m κ : ℕ} {dom : Fin n ↪ E} {Q : (Fin m → Bool) → Fin n → E} {Φ : List E → E}
-    {σ : E} {a a' d d' : ℕ} {B B' : ((Fin m → Bool) → E[X]) → Prop}
-    (h : TViol κ dom Q Φ σ a d B) (ha : a ≤ a') (hd : d' ≤ d) (hB : ∀ U, B' U → B U) :
-    TViol κ dom Q Φ σ a' d' B' :=
-  fun U hU hag hb ↦ h U (fun r ↦ (hU r).trans hd) (ha.trans hag) (hB U hb)
-
 /-! ## The fold -/
 
 /-- **The fold** of a word on `m + 1` lane variables: lane `u` of the fold is

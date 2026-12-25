@@ -14,9 +14,9 @@ public import LeanVM.Guest.Exact.Pins
 public import LeanVM.Guest.B1.Common.NoWitMute
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Lemmas
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_ood_coordinate»
 import LeanVM.KernelRfl
@@ -37,9 +37,9 @@ out-of-domain point, by a tree that pops nothing and is exact.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Guest.Budget
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

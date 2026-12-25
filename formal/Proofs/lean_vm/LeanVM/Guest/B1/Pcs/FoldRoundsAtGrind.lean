@@ -16,11 +16,11 @@ import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrindVal
 import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Lemmas
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.LitRef
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -47,8 +47,8 @@ computed hint is pinned by the atoms around it (`grindLoop_pins`).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (challengeOf)
 open LeanVM.Guest.B1.Main (MemL RegionL)
@@ -127,7 +127,7 @@ theorem grindNode_exact {bits : ℕ} {loop : FnId} {fn : Fn}
     (hf : coreProgram.find? loop = some fn) (hbody : fn.body = grindLoopBody bits loop)
     (hpin : Stmt.blockPinOk (fun a ↦ isComputed a && !isWin a) pinsAll []
       (grindLoopBody bits loop) = true)
-    (hF : (grindLoopA bits).all LeanVM.Guest.Core.Stmt.flat = true)
+    (hF : (grindLoopA bits).all LeanVM.Core.Stmt.flat = true)
     (hD : (grindLoopA bits).all Tables.gwNoDisp = true) {rd : Reader} {σ : Val}
     {ks : List Memory.Tree} {args rets : List E}
     (hv : (Memory.Tree.node loop σ [] ks).Valid coreProgram rd args rets)
@@ -142,7 +142,7 @@ theorem grindNode_exact {bits : ℕ} {loop : FnId} {fn : Fn}
   obtain ⟨hKT, hlen⟩ := hK es vs hw
   have hst' : (grindLoopA bits ++ [Stmt.callIf (.n (grindEnd bits + 10)) loop
       [.n (grindEnd bits + 12), .n 1, .n 2, .n 3, .n 4, .n 5]]).all
-      LeanVM.Guest.Core.Stmt.flat = true := by
+      LeanVM.Core.Stmt.flat = true := by
     rw [List.all_append, hF]
     rfl
   have hwf : walk σ fn.body = .ret ((grindLoopA bits ++ [Stmt.callIf (.n (grindEnd bits + 10))

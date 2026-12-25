@@ -511,12 +511,6 @@ theorem blankFrom_append : ∀ (l m : List Ev), blankFrom l.length (l ++ m) = l 
   | e :: l, m => by
     rw [List.length_cons, List.cons_append, blankFrom, blankFrom_append l m, List.cons_append]
 
-theorem blankFrom_of_le : ∀ {k : ℕ} {h : List Ev}, h.length ≤ k → blankFrom k h = h
-  | _, [], _ => rfl
-  | 0, e :: h, hk => by simp at hk
-  | k + 1, e :: h, hk => by
-    rw [blankFrom, blankFrom_of_le (by simpa using hk)]
-
 theorem blankFrom_take : ∀ (k m : ℕ) (h : List Ev),
     (blankFrom k h).take m = blankFrom k (h.take m)
   | _, 0, h => by cases h <;> cases ‹ℕ› <;> rfl

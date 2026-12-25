@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.B1.Opening.QueriesLeaf
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 
 /-!
 # A window's levels (`shake_window`, `shake_part`)
@@ -32,7 +32,7 @@ The siblings and the nodes a frame holds are `ShakeFrame.lean`'s `shakeSibs k le
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest
 open LeanVM.Guest.B1 LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

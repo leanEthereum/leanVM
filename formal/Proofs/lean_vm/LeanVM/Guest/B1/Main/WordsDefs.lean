@@ -11,7 +11,7 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Main.IterK
-public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Core.Memory.Alloc
 public import LeanVM.Guest.B1.Da.VerifyDefs
 public import LeanVM.Guest.B1.Digest.ListFns
 public import LeanVM.Guest.GuestConst
@@ -24,7 +24,7 @@ import Mathlib.Algebra.Order.Group.Nat
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Digest (ListFns listFnsAll)
 
 @[expose] public section

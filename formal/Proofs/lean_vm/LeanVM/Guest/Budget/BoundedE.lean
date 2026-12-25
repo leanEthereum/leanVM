@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Budget.BoundedE
 
-  The tree-predicate forms (`CompleteAtDT`, `CompleteAtL`, `CompleteAtDTB`, `CompleteAtDTBR`, `CompleteAtLR`) gain
+  The tree-predicate forms (`CompleteAtL`, `CompleteAtDTB`, `CompleteAtDTBR`, `CompleteAtLR`) gain
   `Tree.Every` for a callee all of whose valid trees satisfy it, such as one exact for free.
 -/
 
@@ -24,7 +24,7 @@ for the others. `everyAll_exact`: a function passing `exactFree` is exact on eve
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

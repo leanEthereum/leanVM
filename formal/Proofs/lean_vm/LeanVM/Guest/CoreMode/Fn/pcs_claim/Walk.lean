@@ -6,10 +6,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.Eval
+public import LeanVM.Core.Memory.Eval
 public import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
-public import LeanVM.Guest.Memory.StaticSound
+public import LeanVM.Core.Memory.StaticSound
 
 /-!
 # A block's path, statement by statement
@@ -23,7 +23,7 @@ public import LeanVM.Guest.Memory.StaticSound
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_claim
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
 open LeanVM.Guest.CoreMode.Own.opening_queries (walk_append_seq)
 
 public section

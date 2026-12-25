@@ -17,7 +17,7 @@ import Mathlib.Data.List.GetD
 /-!
 # A claim's hashes
 
-`pcs_claim` (`guests/lean_ethereum.py`) writes the claim tag's two cells, then the claim's cells,
+`pcs_claim` (`LeanVM/Guest/Program/`) writes the claim tag's two cells, then the claim's cells,
 and hashes them: `pcs_keccak` over the tag and the claim, for the claim hash's two Keccak-256
 hashes, and `pcs_shake` over the claim, for the transcript seed, each at the constants of the
 claim's size (`claimShape`, `B1/Pcs/HashShape.lean`).
@@ -32,8 +32,8 @@ claim's size (`claimShape`, `B1/Pcs/HashShape.lean`).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (Bytes)
 open LeanVM.Protocol.Verifier (gen)
 open LeanPcs (h40 tag32 shake256_320)

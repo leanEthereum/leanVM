@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.XmssHonestG
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
@@ -31,8 +31,8 @@ writes it.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Prover
-  LeanVM.Guest.Ref LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
+  LeanVM.Guest.Ref LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
   LeanVM.Protocol.Verifier
 open HashSig LeanXmss
 
@@ -264,8 +264,6 @@ theorem xh_dg23 (hw : h.Words (fun i ↦ ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok
     rw [e34, show ρ (.h 6) = word h.l0 0 from hw.l0, ← y_word, pack_y]
   · simp only [xDg3, xh, Tm.eval]
     rw [hf, h5, show ρ (.h 7) = word h.l1 0 from hw.l1, ← y_word, pack_y]
-
-theorem xh_cellOf_limb2 (a b : ℕ) : (cellOf a b).limb 2 = 0 := rfl
 
 /-- **The root**: the placed write at byte `8` of `dg[2]`, `dg[3]` holds the claim's root. -/
 theorem xh_root (hw : h.Words (fun i ↦ ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) :

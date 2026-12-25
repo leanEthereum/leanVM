@@ -15,7 +15,7 @@ public import LeanVM.Guest.Data.NameStrings
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorRet
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -40,10 +40,10 @@ valid:
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.B1 (loadHolds_unique loadHolds_mul_gen_pow omName omDeployed)
-open LeanVM.Guest.Value (gen_pow_inj gen_pow_eq_ofK)
+open LeanVM.Core.Value (gen_pow_inj gen_pow_eq_ofK)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

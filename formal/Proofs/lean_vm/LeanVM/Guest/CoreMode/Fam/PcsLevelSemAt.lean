@@ -16,7 +16,7 @@ import LeanVM.Guest.CoreMode.Fam.PcsLevelSem
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeQ
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Protocol.Pcs.Ladder
 
 /-!
@@ -38,7 +38,7 @@ guarantees it: the hypotheses name those cells and runs in the callees' signatur
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_level
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.EndExec
 open LeanVM.Guest.B1.Whir (osParams)

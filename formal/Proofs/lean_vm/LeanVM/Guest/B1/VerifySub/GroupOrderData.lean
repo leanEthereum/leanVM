@@ -13,7 +13,7 @@ public import LeanVM.Guest.ExpTables
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
+open LeanVM.Core LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
 
 @[expose] public section
 
@@ -22,8 +22,6 @@ abbrev nColGroups : ℕ := colGroupStart.length - 1
 
 /-- The committed columns' groups `colGroupOrder` numbers. -/
 def colGroupsH : List ℕ := Hints.runGroups 0 none ((committedCols nGlobalCols).map Hints.colKey)
-
-theorem cpC0_lt : ∀ j < nColGroups, cpC0 j < cpC0 (j + 1) := by decide +kernel
 
 theorem colGroupsH_eq : ∀ j < nColGroups, ∀ x < nCommittedCols, cpC0 j ≤ x → x < cpC0 (j + 1) →
     colGroupsH.getD x 0 = j := by

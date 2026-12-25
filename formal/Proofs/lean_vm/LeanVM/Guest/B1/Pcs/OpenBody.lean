@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 
 /-!
@@ -34,8 +34,8 @@ compiler's numbering, equal to its core IR by a kernel check (`FnIs`):
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (FnIs osParams)
 
 @[expose] public section

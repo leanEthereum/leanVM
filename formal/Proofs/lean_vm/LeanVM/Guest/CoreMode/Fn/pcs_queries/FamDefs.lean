@@ -29,7 +29,7 @@ the count is `n_last`: the loop's queries, up to `n_last·g`, are among the func
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_queries
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1.Pcs
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.B1.Pcs
 
 @[expose] public section
 

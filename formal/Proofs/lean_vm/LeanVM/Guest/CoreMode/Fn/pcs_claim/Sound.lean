@@ -19,7 +19,7 @@ import LeanVM.Guest.CoreMode.Fam.RefAll
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_claim
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
     LeanVM.Guest.EndExec
 
 public section

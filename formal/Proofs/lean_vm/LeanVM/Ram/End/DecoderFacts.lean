@@ -16,7 +16,7 @@ runs from the input array to the decoding's encoding (`decoderProgram_spec`, by
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Guest LeanVM.Guest.End
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Core LeanVM.Guest LeanVM.Guest.End
 open LeanVM.Ram.Decoder
 open LeanVM.Ram.Lang (encodeValue)
 
@@ -32,6 +32,10 @@ theorem decoderProgram_spec {input : PublicInput} {t : Execution guestProgram}
       (decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray) := by
   rw [← decoderFlatD_encode hv]
   exact decoderProgram_runs _
+
+set_option linter.concreteInstances false
+
+variable [Guest.Compiled.Cpl.GuestChecks]
 
 /-- **The decoder's price within the components'**: the input's, the core's, the output's, the
 decoder's obligations holding. -/
@@ -73,8 +77,9 @@ statement's machine. -/
 @[expose] public def guestWitnessDecoderProgram : Program :=
   Ram.compile Ram.End.decoderProgram
 
+set_option linter.concreteInstances false in
 /-- **Knowledge soundness of the guest decoder's program**, its obligations holding. -/
-public theorem guestWitnessDecoderProgram_sound (hD : Guest.End.DecoderObligations) :
+public theorem guestWitnessDecoderProgram_sound [Guest.Compiled.Cpl.GuestChecks] (hD : Guest.End.DecoderObligations) :
     Node.GuestKnowledgeSoundness guestWitnessDecoderProgram :=
   Ram.End.guestKnowledge_of_decode hD (Ram.End.decoderFacts hD)
 

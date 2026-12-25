@@ -148,7 +148,6 @@ dependencies = [
  "lean_vm_core",
  "primitives",
  "verifier",
- "zkdsl_compiler",
 ]
 
 [[package]]
@@ -172,7 +171,6 @@ dependencies = [
  "rand",
  "tracing",
  "verifier",
- "zkdsl_compiler",
 ]
 
 [[package]]
@@ -362,13 +360,4 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
-]
-
-[[package]]
-name = "zkdsl_compiler"
-version = "0.1.0"
-dependencies = [
- "isa",
- "keccak256",
- "verifier",
 ]

@@ -13,7 +13,7 @@ leanXMSS's reader reads in the link's map `xMap`, by kernel evaluation of the de
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Guest.B1.Sig
+open LeanVM.Core LeanVM.Guest.B1.Sig
 
 public section
 

@@ -10,9 +10,9 @@ public import LeanVM.Guest.B1.Pcs.Cap
 public import LeanVM.Guest.B1.Pcs.PathSlots
 public import LeanVM.Guest.B1.Eq.EqTree
 public import LeanVM.Guest.B1.Main.FramesP
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_tree__L»
@@ -50,7 +50,7 @@ three cells.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 

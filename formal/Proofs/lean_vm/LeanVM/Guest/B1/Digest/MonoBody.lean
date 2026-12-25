@@ -13,7 +13,7 @@ import LeanVM.KernelRfl
 import LeanVM.Guest.B1.Common.Vc
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Digest.RefSeed
-meta import LeanVM.Guest.Renumber
+meta import LeanVM.Core.Renumber
 meta import LeanVM.Guest.B1.Digest.MonoBodyRef
 
 /-!
@@ -28,7 +28,7 @@ read as the program's (`child_claim_list_mono_fwd`).
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 meta section
 

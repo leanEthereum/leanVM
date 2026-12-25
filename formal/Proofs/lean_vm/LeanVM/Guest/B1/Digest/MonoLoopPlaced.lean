@@ -14,10 +14,10 @@ public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.Data
 import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.B1.Digest.ChainKids
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Lemmas
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
 
@@ -35,8 +35,8 @@ import Mathlib.Tactic.Linarith
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL spliceS)

@@ -13,7 +13,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.B1.Selectors.InterfaceP
 import Mathlib.Tactic.IntervalCases
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # Leaf callees, loading from a region
@@ -32,7 +32,7 @@ Each family's specializations pass `dloadCheck` with its per-parameter bounds (t
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -45,9 +45,6 @@ theorem por_dload : ∀ n < 34, dloadCheck (plusOneRunNames.getD n 0) [n, n] = t
 theorem im_dload : ∀ n < 34, dloadCheck (lName indexMleS n) [n] = true := by decide +kernel
 
 theorem bs_dload : ∀ n < 34, dloadCheck (lName blockSelectorS n) [n, n, n] = true := by
-  decide +kernel
-
-theorem epr_dload : ∀ n < 41, dloadCheck (eqPrefixRunNames.getD n 0) [n + 1, 0, n, n] = true := by
   decide +kernel
 
 /-- `sel_partial_nibble__L{w}`'s runs: the eq levels and the `g` table, padded to `8w` and `4w`, the
@@ -97,18 +94,6 @@ theorem block_selector_relIn {n : ℕ} (hn : n < 34) {sb z1 ic : E} {rets : List
     · exact fun _ ↦ hsb
     · exact fun _ ↦ hz1
     · exact fun _ ↦ hic) h
-
-theorem eq_prefix_run_relIn {n : ℕ} (hn : n ≤ 40) {chain seed a b1 : E} {rets : List E}
-    (hc : PtrIn R chain (n + 1)) (ha : PtrIn R a n) (hb : PtrIn R b1 n)
-    (h : coreProgram.Rel rd (eqPrefixRunNames.getD n 0) [chain, seed, a, b1] rets) :
-    coreProgram.RelIn rd R (eqPrefixRunNames.getD n 0) [chain, seed, a, b1] rets :=
-  relIn_of_dload (epr_dload n (by omega)) (fun p hp ↦ by
-    simp only [List.length_cons, List.length_nil] at hp
-    interval_cases p
-    · exact fun _ ↦ hc
-    · exact fun h ↦ absurd h (by simp)
-    · exact fun _ ↦ ha
-    · exact fun _ ↦ hb) h
 
 theorem sel_partial_nibble_relIn {w : ℕ} (hw : w < 4) {eqo go z z1 gs : E} {rets : List E}
     (he : PtrIn R eqo (8 * w)) (hg : 0 < w → PtrIn R go (4 * w)) (hz : PtrIn R z w)

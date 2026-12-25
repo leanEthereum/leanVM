@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.Place.OsPlace
-public import LeanVM.Guest.Memory.SelArm
-public import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.Memory.SelArm
+public import LeanVM.Core.Memory.Straight
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.Memory.GuestWf
 import Mathlib.Data.List.GetD
 
@@ -36,7 +36,7 @@ caller's words, its frame runs, the buffers or the callees' data, its callees `K
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -427,7 +427,7 @@ theorem os_completeAt_placeR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = so
   set pre := selL x r body with hpre
   have hst : pre.all Stmt.flat = true := selL_flat hsel
   have hBlen : B.length = sizes.length := by
-    simp only [hB, bufL, List.length_zip, Memory.bases_length, hown.length_eq, Nat.min_self]
+    simp only [hB, bufL, List.length_zip, Memory.length_bases, hown.length_eq, Nat.min_self]
   have hLo : osLoutJ (fp + fs f) sizes own js = js.map (fun j => B.getD j default) := by
     unfold osLoutJ
     refine List.map_congr_left fun j hj => ?_

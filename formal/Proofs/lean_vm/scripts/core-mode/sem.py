@@ -1,4 +1,4 @@
-"""The semantic contracts' exemptions of the static signatures (`CFun.xpost`, `CFun.xpre`, `LeanVM/Guest/CoreMode/Assemble.lean`),
+"""The semantic contracts' exemptions of the static signatures (`CFun.xpost`, `CFun.xpre`, `LeanVM/Guest/CoreMode/Core.lean`),
 from the rule files, which name the functions:
 
 * `SEM_XPOST` `{k: [mode run]}`: the runs of `k`'s contract's `postR` (`sigseed.run` literals) that its own heap

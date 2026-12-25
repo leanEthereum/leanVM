@@ -13,8 +13,8 @@ public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.B1.Sig.IfaceBase
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Semantics.KeccakBytes
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Lemmas
 import LeanVM.Parameters.Field
 import LeanVM.Parameters.Generator
 import Mathlib.Data.List.GetD
@@ -36,9 +36,9 @@ the windows' (`sp_md_cells`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.Keccak (cellBytes)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Core.Value.Keccak (cellBytes)
 
 @[expose] public section
 

@@ -14,7 +14,7 @@ import LeanVM.Ram.Price.Extractor.LinkTransforms
 # Compiled prices within the models: the candidate run
 
 The compiled run (`candidateDC`, `Ram/Extractor/CompiledRunner.lean`) within the model's closed
-form (`candidateM_le`, `AsmRunner.lean`): `runStepM` per step, `memPerM` per memory word,
+form (`AsmRunner.lean`): `runStepM` per step, `memPerM` per memory word,
 `codePerM` per instruction, `candBaseM` (**`candidateD_price_le`**), hence `2665000·2^μ` with
 the layout's bounds (`RunShape`, from the sizes' check: **`runShape_of_decSizesL`**).
 
@@ -911,7 +911,7 @@ theorem stepCap_price_le {lay : LayoutLite} (hs : RunShape lay) :
   simp only [loop] at *
   kit_omega [run_atoms]
 
-/-- **The run within the model's closed form** (`candidateM_le`): `runStepM` per step of the cap,
+/-- **The run within the model's closed form**: `runStepM` per step of the cap,
 `memPerM` per memory word, `codePerM` per instruction, `candBaseM`, from empty address tables. -/
 theorem candidateD_price_le {lay : LayoutLite} (hs : RunShape lay) {d : Dict}
     (hm : Fresh d tagMem) (hc : Fresh d tagCode) (prog : LeanIsaProgram)

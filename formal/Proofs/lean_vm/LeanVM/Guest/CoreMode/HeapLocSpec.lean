@@ -12,16 +12,16 @@ public import LeanVM.Guest.CoreMode.HeapLocDec
 /-!
 # `okBody` and `okLoop` toward `HeapCSpec`
 
-`okBody_parts`, `okLoop_parts`, `preBody_parts`, `entryOk_parts`, `tabsOk_parts`: what `HLoc.okBody`, `HLoc.okLoop`
+`okBody_parts`, `okLoop_parts`, `entryOk_parts`, `tabsOk_parts`: what `HLoc.okBody`, `HLoc.okLoop`
 and a dispatch arm (`HLoc.okArm`) check, one conjunct each (`items_mem`, `item_wit`, `item_def` split the item check
 by kind); `walk_spec`: the walk's states. `okBody_params` and `okBody_loop` are `HeapCSpec`'s first two fields,
-`okLoop_params` the first for `okLoop`; `okBody_spec`, `okSel_spec` (`HeapLocSound.lean`) and `okLoop_spec`
+`okLoop_params` the first for `okLoop`; `okBody_spec` (`HeapLocSound.lean`) and `okLoop_spec`
 (`HeapLocLoop.lean`) give the whole.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.CoreMode
 open LeanVM.Guest.Exec (natSeq natSeq_eq PowTree)
 
 @[expose] public noncomputable section
