@@ -303,8 +303,9 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
   have m6 : (B + 1, claim.point) ∈ claimLay b n claim B outE ++ Lin :=
     List.mem_append_left _ (by simp [claimLay])
   obtain ⟨hbytes, htops⟩ := claim_ood_input (n := n) (by omega) claim.commitment.root hrs
-  have c1 := CompleteAtDTBR.ofPlacedT (PlacedAt.at (claimLoop1_placed (cert := cert) n claim.commitment.root
-    claim.point _ _ _ _ sqE pointE B oodpE _ (by omega) h32 hsz hbytes htops hsq' m6
+  have c1 := CompleteAtDTBR.ofPlacedT (PlacedAt.at (claimLoop1_placed (cert := cert) n
+    claim.commitment.root claim.point _ _ _ _ sqE pointE B oodpE _ (by omega) h32 hsz hbytes htops
+    hsq' m6
     (List.mem_append_right _ hpoint) (List.mem_append_right _ hoodp)) hv1)
     (fun a h ↦ sameStreams_nil h)
   cases b with

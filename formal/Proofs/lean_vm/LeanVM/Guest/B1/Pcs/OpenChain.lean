@@ -417,11 +417,12 @@ theorem runsWith_ret {α : Type} (a : α) (s : Fs) (roots : List (Digest320 × �
     RunsWith (VerifierProgram.ret a) s [] [] roots a s roots :=
   fun sp h _ _ ↦ ⟨sp, h, rfl⟩
 
-/-- **A run of the whole opening from its levels**, of the claim `claim`, of `2^n` words: from the sponge after the seed's first challenge `ε` and the claim `value + ε · oodValue`,
-on the commitment's root, the levels before the final one run in a chain, the final level runs, and
-the terminal's equation holds of the guest's words: the chain's glued weights and the two batched
-claims' weight, times the final polynomial's value, is the final level's claim and the chain's
-query batches. Then the opening runs on the levels' scalars and phases (`OpenRun`). -/
+/-- **A run of the whole opening from its levels**, of the claim `claim`, of `2^n` words: from the
+sponge after the seed's first challenge `ε` and the claim `value + ε · oodValue`, on the
+commitment's root, the levels before the final one run in a chain, the final level runs, and the
+terminal's equation holds of the guest's words: the chain's glued weights and the two batched
+claims' weight, times the final polynomial's value, is the final level's claim and the chain's query
+batches. Then the opening runs on the levels' scalars and phases (`OpenRun`). -/
 theorem openRun_of_levels {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     {claim : PcsClaim} (hsz : claim.point.length = n) {chain pt : E}
     {ph : ℕ → List LeanPcs.Opening} {st0 st' : LevelStart} {S' : KeccakState}

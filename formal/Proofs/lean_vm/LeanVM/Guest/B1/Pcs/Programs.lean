@@ -128,10 +128,11 @@ theorem RunsWith.bind {α β : Type} {p : VerifierProgram α} {f : α → Verifi
 
 /-! ## A whole opening -/
 
-/-- **A run of a whole opening**, of the claim `claim`, of `2^n` words at the rate exponent `1`, on the scalars `xs` and the phases of openings `os`: from the claim's seed and the
-commitment's root, the opening up to its terminal (`whirOpen` on `levelsOf n`) reads exactly `xs`
-and `os`, what it returns passes the terminal's check at the weight of the two batched claims, and
-every phase's openings agree. -/
+/-- **A run of a whole opening**, of the claim `claim`, of `2^n` words at the rate exponent `1`, on
+the scalars `xs` and the phases of openings `os`: from the claim's seed and the commitment's root,
+the opening up to its terminal (`whirOpen` on `levelsOf n`) reads exactly `xs` and `os`, what it
+returns passes the terminal's check at the weight of the two batched claims, and every phase's
+openings agree. -/
 structure OpenRun (n : ℕ) (claim : PcsClaim) (xs : List E)
     (os : List (List LeanPcs.Opening)) : Prop where
   h16 : 16 ≤ n

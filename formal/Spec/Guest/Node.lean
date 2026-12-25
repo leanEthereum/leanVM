@@ -14,10 +14,9 @@ A node of the aggregation has claims (`NodeStatement`: leanXMSS and leanSPHINCS 
 statements, a DA digest, and a claim it defers on the guest program's bytecode) and witnesses
 (`NodeWitness`: raw signatures, raw leanPCS statements with their openings, a blob matrix, children
 carrying proofs, the batching's hints). Its public input is its statement's digest under an IV
-(`statementDigest`). The batching (`batch`) is
-`Batching.lean`'s, and the deployed guest program is `guestProgram`. What a valid
-execution of the guest program establishes, `NodeRelation`, and what a proof of it names, are
-`Security/GuestSoundness.lean`'s.
+(`statementDigest`). The batching (`batch`) is `Batching.lean`'s, and the deployed guest program is
+`guestProgram`. What a valid execution of the guest program establishes, `NodeRelation`, and what a
+proof of it names, are `Security/GuestSoundness.lean`'s.
 
 The guest program is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, cited by its items' names. The signature schemes
 are `Spec/Schemes/LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
@@ -164,7 +163,7 @@ structure NodeWitness where
   xmssSignatures : List (LeanXmssClaim × LeanXmss.Signature)
   sphincsSignatures : List (LeanSphincsClaim × Sphincs.Signature)
   /-- The raw leanPCS statements, each with its claims in order, each claim as its bytes
-  (`LeanPcs.claimBytes`) with its opening. -/
+  (`LeanPcs.PcsClaim.encode`) with its opening. -/
   pcsStatements : List (LeanPcs.Statement × List (Bytes × Proof))
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)

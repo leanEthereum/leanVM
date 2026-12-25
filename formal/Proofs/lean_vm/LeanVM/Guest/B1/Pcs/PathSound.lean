@@ -6,7 +6,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Pcs.PathSpec
 public import LeanVM.Guest.B1.Pcs.PathCommon
 import LeanVM.Guest.B1.Pcs.PathMerge
 

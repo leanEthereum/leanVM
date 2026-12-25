@@ -24,7 +24,7 @@ import Mathlib.Tactic.Ring
 opening (`ChainC`, `OpenChainC.lean`) this module gives the words of each but the chain, with no
 memory and no guest code, and where each callee's words sit in them:
 
-* `SubAt W k ys`: the words `ys` sit in `W` from the offset `k`; `padW`: a list zero padded;
+* `padW`: a list zero padded, which keeps its slices (`SubAt.pad`);
 * `ChainC.at_level` and its corollaries: a chain's level `k`, its acceptance, and the sponge, the
   claim and the root the next level starts from;
 * `streamW`, `curOff`: the scalars, zero padded to `PCS_STREAM_CAP`, and each level's cursor;

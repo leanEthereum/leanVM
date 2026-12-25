@@ -24,7 +24,6 @@ import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Digest.LoopComplete
 import LeanVM.Guest.ClaimCells
 import LeanVM.Core.StmtsAppend
-import LeanVM.KernelRfl
 
 /-!
 # `verify_lean_pcs_statement`, placed

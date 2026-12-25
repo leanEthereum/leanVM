@@ -21,7 +21,6 @@ import LeanVM.Core.Value.Bits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_queries__L
 import LeanVM.Guest.Data.ValNames.pcs_queries__L_loop0
-import LeanVM.Guest.Data.ValNames.«pcs_tree__L»
 import Mathlib.Tactic.Ring
 
 /-!
