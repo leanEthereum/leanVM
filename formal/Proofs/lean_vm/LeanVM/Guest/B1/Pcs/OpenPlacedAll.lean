@@ -26,7 +26,7 @@ are kids of `openShp`'s.
 namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanPcs
 
 public section

@@ -32,7 +32,7 @@ the words each adds to the message's last cell.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1.Digest LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1.Digest LeanVM.Core.Value LeanVM.Guest.Memory
 open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 

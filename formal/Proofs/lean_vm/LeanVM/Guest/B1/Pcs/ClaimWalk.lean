@@ -37,7 +37,7 @@ words (`ClaimArm`, `ClaimTail`), the arms' words one table (`claimRows`, `pcs_cl
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

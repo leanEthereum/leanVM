@@ -34,7 +34,7 @@ given `pcs_shape`'s meaning (`ShapeSound`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Protocol.Verifier (gen)
 

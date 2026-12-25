@@ -44,7 +44,7 @@ same with the caller's words and the output read at the callee's frame pointer.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
@@ -63,8 +63,8 @@ def PlacedT (S : Shp) (ps : List Pop) (rd : Reader) (t : Tree) : Prop :=
 
 /-- **`f` is complete placed at `args`**, reading `Lin`, by a tree of the shape `S` popping `ps`,
 exact at every node, within the shape's words. -/
-def PlacedAt (cert : FnId → V → ℕ) (f : FnId) (Lin : Layout) (args : List E) (Out : List E → Layout → Prop) (S : Shp)
-    (ps : List Pop) : Prop :=
+def PlacedAt (cert : FnId → V → ℕ) (f : FnId) (Lin : Layout) (args : List E) (Out : List E → Layout → Prop)
+    (S : Shp) (ps : List Pop) : Prop :=
   ∃ v, S.eval true wcertOf LeanVM.Guest.Deployed.fs = some v ∧
     CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 f Lin args Out (PlacedT S ps) v
 
@@ -73,8 +73,8 @@ def PlacedAt (cert : FnId → V → ℕ) (f : FnId) (Lin : Layout) (args : List 
 (`pcs_level`, whose record holds its sponge's, its queries' and its out-of-domain point's). `Lin fp`
 is what the call reads and writes of the caller's memory when its frame is at `fp`, `Out fp` what it
 returns then. -/
-def PlacedAtF (cert : FnId → V → ℕ) (f : FnId) (Lin : ℕ → Layout) (args : List E) (Out : ℕ → List E → Layout → Prop)
-    (S : Shp) (ps : List Pop) : Prop :=
+def PlacedAtF (cert : FnId → V → ℕ) (f : FnId) (Lin : ℕ → Layout) (args : List E)
+    (Out : ℕ → List E → Layout → Prop) (S : Shp) (ps : List Pop) : Prop :=
   ∃ v, S.eval true wcertOf LeanVM.Guest.Deployed.fs = some v ∧
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 f Lin args Out (PlacedT S ps) v
 

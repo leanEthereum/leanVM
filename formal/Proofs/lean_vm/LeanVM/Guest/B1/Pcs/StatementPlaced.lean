@@ -40,7 +40,7 @@ arm (`walk_selFlat`), the same calls, buffer and loads at every arm (`snSel_part
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref LeanVM.Guest.Memory
 open LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (Bytes)

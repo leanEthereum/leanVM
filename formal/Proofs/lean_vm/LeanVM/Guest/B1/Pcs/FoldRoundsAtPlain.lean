@@ -34,7 +34,7 @@ names the pair as its demand, before the pairs of the iterations after it.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Memory
 open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile (dsObserve)

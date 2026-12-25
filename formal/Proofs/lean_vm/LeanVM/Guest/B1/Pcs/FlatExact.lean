@@ -35,7 +35,7 @@ values are the honest ones and every other computed hint is pinned.
 namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr ptr_limb ptr_mul_gen_limb)
 

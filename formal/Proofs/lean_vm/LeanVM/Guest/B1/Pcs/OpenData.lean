@@ -44,7 +44,7 @@ memory and no guest code, and where each callee's words sit in them:
 namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
-open LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (challengeOf)
 open LeanVM.Guest.B1.Whir (zeroOf zeroOf_eq_zero squeezeN_length)

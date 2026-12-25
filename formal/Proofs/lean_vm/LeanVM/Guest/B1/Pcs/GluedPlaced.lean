@@ -38,7 +38,7 @@ The folds are a function `fo` of the positions: `level_residual`'s completeness 
 namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Budget
 open LeanVM.Protocol
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Whir

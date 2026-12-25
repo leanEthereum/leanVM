@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Opening.QueriesFlatC
 public import LeanVM.Guest.CoreMode.HeapCSig
 import LeanVM.Guest.CoreMode.Fn.pcs_path.Sem
 import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.Exec
 import LeanVM.Guest.B1.Pcs.PathCommon
 import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Core.StmtsAppend

@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.FlatGRBE
+public import LeanVM.Guest.B1.Main.KidsT
 import LeanVM.Guest.B1.KeccakGkr.FlatGI
 
 /-!
@@ -23,7 +24,7 @@ caller reads the node's shape and pops off it.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

@@ -35,7 +35,7 @@ output layout.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest LeanVM.Guest.Memory
 open LeanVM.Core.Memory LeanVM.Guest.B1 LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)

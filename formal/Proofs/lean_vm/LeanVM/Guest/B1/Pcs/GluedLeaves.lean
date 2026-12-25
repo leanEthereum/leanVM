@@ -51,7 +51,7 @@ tree of `pcs_glued` is exact at every node: `is_zero`'s limbs hint is pinned by 
 namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Budget
 open LeanVM.Protocol
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Whir

@@ -27,7 +27,7 @@ times a constant (`loadsB`, `prodsB`); `pcs_tree`'s are its parameters. `own_of_
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Guest.CoreMode.Own.pcs_shape
 open LeanVM.Protocol.Verifier (gen)

@@ -44,7 +44,7 @@ returned.
 namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Protocol.Compile (challengeOf)
@@ -546,7 +546,7 @@ theorem fBuf_posQ {n : ℕ} {H : FinalHonest} (loop : FnId) (fp p2 : ℕ) :
 theorem fBuf_wins {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
     (loop : FnId) (fp p2 : ℕ) :
     InRun (fBufL cert H n loop fp p2) (fQE fp + qWins, finalWinPtrs cert n loop p2) := by
-  obtain ⟨hp, -⟩ := fBuf_fit h16 h32 hok loop p2
+  obtain ⟨hp, -⟩ := fBuf_fit (cert := cert) h16 h32 hok loop p2
   exact ⟨_, _, qWins, m2, rfl, fun j hj ↦
     (levelQueriesW_wins _ _ _ _ hp hj).trans (List.getElem?_eq_getElem hj)⟩
 
@@ -555,7 +555,7 @@ theorem fBuf_winsQ {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
     InRun (fBufL cert H n loop fp p2)
       (fQE fp + qWins, (List.range (levelQueries n (levelCount n - 1))).map fun s ↦
         ptr (finalWinsE cert n loop p2 s)) := by
-  obtain ⟨hp, -, -, -, -, -, -, hqw, -⟩ := fBuf_fit h16 h32 hok loop p2
+  obtain ⟨hp, -, -, -, -, -, -, hqw, -⟩ := fBuf_fit (cert := cert) h16 h32 hok loop p2
   refine ⟨_, _, qWins, m2, rfl, fun j hj ↦ ?_⟩
   have hjq : j < levelQueries n (levelCount n - 1) := by simpa using hj
   have hjw : j < (finalWinPtrs cert n loop p2).length := by omega
@@ -569,14 +569,14 @@ theorem fBuf_winsQ {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
 
 theorem fBuf_marks {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
     (loop : FnId) (fp p2 : ℕ) : InRun (fBufL cert H n loop fp p2) (fQE fp + qMark, H.marks) := by
-  obtain ⟨hp, hw, -, hqm, -⟩ := fBuf_fit h16 h32 hok loop p2
+  obtain ⟨hp, hw, -, hqm, -⟩ := fBuf_fit (cert := cert) h16 h32 hok loop p2
   exact ⟨_, _, qMark, m2, rfl, fun j hj ↦
     (levelQueriesW_marks _ _ _ _ hp hw hqm hj).trans (List.getElem?_eq_getElem hj)⟩
 
 theorem fBuf_folds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
     (loop : FnId) (fp p2 : ℕ) :
     InRun (fBufL cert H n loop fp p2) (fQE fp + qFold, H.folds (levelCount n - 1)) := by
-  obtain ⟨hp, hw, hm, hqm, hmf, -⟩ := fBuf_fit h16 h32 hok loop p2
+  obtain ⟨hp, hw, hm, hqm, hmf, -⟩ := fBuf_fit (cert := cert) h16 h32 hok loop p2
   exact ⟨_, _, qFold, m2, rfl, fun j hj ↦
     (levelQueriesW_folds _ _ _ _ hp hw hm hqm hmf j).trans (List.getElem?_eq_getElem hj)⟩
 
@@ -980,7 +980,7 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
       finalFlat_noLoadIte [2 ^ pcsYrCap, 2 ^ pcsYrCap, 4 * guest_const% LIG_POS_CAP]
       (fun _ fps ↦ [H.fold, finalHsW H n, fBufW cert H n loop (fps.getD 2 0)])
       (fun _ fps ↦ .cons hfoldle (.cons hhsle
-        (.cons (fBuf_fit h16 h32 hok loop _).2.2.2.2.2.1 .nil)))
+        (.cons (fBuf_fit (cert := cert) h16 h32 hok loop _).2.2.2.2.2.1 .nil)))
       (fun _ _ ↦ []) (fun _ _ ↦ []) (fun _ _ q hq ↦ absurd hq List.not_mem_nil)
       (fun _ _ ↦ List.Pairwise.nil) (fun _ _ ↦ [H.claimF, multilinearEval H.fold H.tail])
       (fun _ rets _ ↦ rets = [H.claimF, multilinearEval H.fold H.tail]) (fun _ _ ↦ rfl)
@@ -1062,14 +1062,14 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
       hcur hpt hsq
     have S1 := fL1_sub (B := fBufL cert H n loop fp p2) (C := [(q0 p0, cellsList H.S1)]) hok hcur
       (a0 := q0 p0) (fmsgE := fMsgE fp) m0 m0
-    have S2 := fL2_sub (C := [(q1 (q0 p0) (fMsgE fp) p1, cellsList H.Q)]) h16 h32 hok loop fp p2
+    have S2 := fL2_sub (cert := cert) (C := [(q1 (q0 p0) (fMsgE fp) p1, cellsList H.Q)]) h16 h32 hok loop fp p2
       hsq (a1 := q1 (q0 p0) (fMsgE fp) p1) m0
-    have S3 := fL3_sub (n := n) (H := H) (Lin := Lin) (C := ([] : Layout)) loop fp p2
-    have S4 := fL4_sub h16 h32 hok loop fp p2 hsq hpt
-    have S5 := fL5_sub (Lin := Lin) (C := ([] : Layout)) h16 h32 hok loop fp p2
+    have S3 := fL3_sub (cert := cert) (n := n) (H := H) (Lin := Lin) (C := ([] : Layout)) loop fp p2
+    have S4 := fL4_sub (cert := cert) h16 h32 hok loop fp p2 hsq hpt
+    have S5 := fL5_sub (cert := cert) (Lin := Lin) (C := ([] : Layout)) h16 h32 hok loop fp p2
     have S6 := fL6_sub (B := fBufL cert H n loop fp p2) hok hcur hpt
       (h5b p2 (ptr (q1 (q0 p0) (fMsgE fp) p1)))
-    have S7 := fL7_sub (C := ([] : Layout)) hok hpt loop fp p2
+    have S7 := fL7_sub (cert := cert) (C := ([] : Layout)) hok hpt loop fp p2
     refine ⟨?_, ?_, ?_⟩
     · -- the callees' words are held
       intro q hq

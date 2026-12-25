@@ -33,7 +33,7 @@ frame. `completeAt_flatGRBK` composes its callees at the honest valuation.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Memory
 open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
@@ -231,7 +231,7 @@ theorem levelBuf_reads {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < l
     ReadsAt rd (ptr (bufE + qWins))
       ((List.range (levelQueries n i)).map fun s ↦ ptr (levelWinsE cert n i loop p s)) ∧
     ReadsAt rd (ptr (bufE + qMark)) H.marks ∧ ReadsAt rd (ptr (bufE + qFold)) (H.folds i) := by
-  obtain ⟨lP, lW, lM, -, hQ, hfit, -⟩ := levelBuf_nums h16 h32 hi hok loop p
+  obtain ⟨lP, lW, lM, -, hQ, hfit, -⟩ := levelBuf_nums (cert := cert) h16 h32 hi hok loop p
   obtain ⟨c1, c2, -⟩ := levelBuf_consts
   have hp : (levelPosW H n i).length ≤ qWins := by omega
   have hw : (levelWinPtrs cert n i loop p).length ≤ qMark - qWins := by omega
@@ -313,7 +313,7 @@ theorem pcs_level_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 
   obtain ⟨hmuMin, hmuMax⟩ := hmu hi
   have hmm : levelVars n i - pcsMuMin < pcsMus := by omega
   have hSq2 := levelSqueezes_two h16 h32 hin
-  have hnums := fun p ↦ levelBuf_nums h16 h32 hin hok loop p
+  have hnums := fun p ↦ levelBuf_nums (cert := cert) h16 h32 hin hok loop p
   obtain ⟨c1, c2, c3⟩ := levelBuf_consts
   have hfw : (foldWords (levelFoldGrind n i) H.rounds).length =
       roundLen (levelFoldGrind n i) * levelFold i := by

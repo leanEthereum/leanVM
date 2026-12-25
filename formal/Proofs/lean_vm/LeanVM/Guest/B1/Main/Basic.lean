@@ -88,7 +88,7 @@ theorem pcs_bytes : ∀ (cells : List E) (n : ℕ), cells.length = 3 * n →
     show pcsStatementBytes (pcsStatementOfCells [a, b, c]) ++ cellsBytes rest =
       cellsBytes (a :: b :: c :: rest)
     rw [pcsStatementBytes_ofCells hc]
-    simp [cellsBytes, LeanVM.Guest.Value.Keccak.cellBytes]
+    simp [cellsBytes, LeanVM.Core.Value.Keccak.cellBytes]
 
 end
 end LeanVM.Guest.B1.Main

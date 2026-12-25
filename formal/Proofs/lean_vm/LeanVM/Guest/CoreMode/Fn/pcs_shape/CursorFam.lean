@@ -37,7 +37,7 @@ is `M` (`curFam_sound`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Guest.B1 (loadHolds_unique)
 open LeanVM.Core.Value (gen_pow_inj gen_pow_eq_ofK)

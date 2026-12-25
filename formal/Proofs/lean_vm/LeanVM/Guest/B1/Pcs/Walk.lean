@@ -65,7 +65,8 @@ theorem climbNode_window (d : Digest320) (q : ℕ) (s1 s2 : List Digest320) {m :
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
-theorem pcsTopW_eq : pcsTopW = gen ^ pcsTop := gw_eq (by decide)
+theorem pcsTopW_eq : pcsTopW = gen ^ pcsTop := by
+  rw [pcsTopW, gpowK_eq (by decide), ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
 
 theorem mem_pcsWalkT {leaf wins rec : V} {w c v : ℕ} (hv : v < w) {s : Stmt}
     (h : s ∈ pwWinT leaf wins rec c v) : s ∈ pcsWalkT leaf wins rec w c :=

@@ -30,7 +30,7 @@ down to it as its stream (`LkW`): its family's residuals hold at a valuation who
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_shape
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
     LeanVM.Guest.EndExec
 open LeanVM.Guest.B1.Pcs
 

@@ -47,7 +47,7 @@ end
 
 attribute [local term_elab ocMapStx] elabOcMap
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Core.Value LeanVM.Guest.Memory
 open LeanVM.Core.Value.Keccak LeanVM.Protocol
 open LeanVM.Protocol.Verifier (gen)
 open LeanPcs (Digest320)

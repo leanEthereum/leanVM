@@ -28,7 +28,7 @@ and opens nothing (`SpongeOnly`) reads the stream and moves the sponge alike in 
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes VerifierProgram Sponge dsObserve dsPowNonce powOk)
 open LeanPcs (Digest320)

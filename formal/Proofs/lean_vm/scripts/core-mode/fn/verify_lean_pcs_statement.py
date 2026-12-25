@@ -99,11 +99,11 @@ _HDR = '''/-
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 
