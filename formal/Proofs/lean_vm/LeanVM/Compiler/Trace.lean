@@ -68,8 +68,9 @@ inductive Kind where
   /-- The Keccak padding run, whose first cells are also the pooled `0x01` and `0`. -/
   | padRun
   /-- Cells shared with values already placed: the cells of the values the next statements,
-  reached through atoms only, equate with it (a copy either way round, an `assert ==`), when they
-  are consecutive; else the next free ones (`markJoinedLines`). -/
+  reached through atoms and calls only, equate with it (a copy either way round, an `assert ==`), or
+  every arm of the next `match` copies into it, when they are consecutive; else the next free ones
+  (`markJoinedLines`). -/
   | joined
   deriving DecidableEq, Repr, Inhabited
 

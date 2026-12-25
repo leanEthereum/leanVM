@@ -1,13 +1,11 @@
-size 16
+size 8
 main_frame 7
-F main 0 9
+F main 0 7
 S 3 7 0 0
 D 2 2 3 0
 S 4 6 0 0
 D 2 5 4 0
-S 3 7 0 0
-S 4 6 0 0
 S 5 1 0 0
-S 6 32768 0 0
+S 6 128 0 0
 J 5 6 5
 H 0 alloc 2 8

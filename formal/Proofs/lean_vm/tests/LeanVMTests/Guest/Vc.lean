@@ -236,32 +236,32 @@ noncomputable abbrev stmtDigest : CompiledFunction :=
 
 theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
 
-example : stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 177 := by
+example : stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 176 := by
   decide +kernel
 
-/-- Its first instruction, `DEREF *(fp[10]·g^0) = fp[49]`. -/
-example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 10 0 49
+/-- Its first instruction, `DEREF *(fp[10]·g^0) = fp[53]`. -/
+example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 10 0 53
     .cell).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[153] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 176)) = some (OffsetInstruction.jump 153 0
+/-- Its last, the return `JUMP if fp[152] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 175)) = some (OffsetInstruction.jump 152 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 176) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 175) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
-slots at `fp[149]`, writing its state from `fp[154]` in the odd layout (`state`, `outOdd`). -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 129)) =
-    some (OffsetInstruction.keccak 2 3 4 5 6 13 149 154 149 149
+slots at `fp[13]`, writing its state from `fp[153]` in the odd layout (`state`, `outOdd`). -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 128)) =
+    some (OffsetInstruction.keccak 2 3 4 5 6 17 13 153 13 13
         (.mk { outOdd := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 129) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 128) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
-`fp[251]`, writing the digest's two cells from `fp[11]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 175)) =
-    some (OffsetInstruction.keccak 255 256 257 245 246 259 251 11 149 149
+`fp[250]`, writing the digest's two cells from `fp[11]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 174)) =
+    some (OffsetInstruction.keccak 254 255 256 244 245 258 250 11 13 13
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 175) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 174) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
 example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.deref 2 0 10
@@ -270,11 +270,11 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
     (by decide +kernel)
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
-(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[89]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 125)) =
-    some (OffsetInstruction.keccak 77 78 88 82 91 96 92 89 92 92
+(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[93]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 124)) =
+    some (OffsetInstruction.keccak 77 78 92 87 80 95 81 93 81 81
         (.mk { two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 125) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 124) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The last slot is padding. -/
@@ -283,7 +283,7 @@ example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some
   guest_fetch_pad (by decide) (by decide)
 
 /-- The code list agrees with `instructionAt`. -/
-example : stmtDigest.code[176]? = some (OffsetInstruction.jump 153 0 1) := by
+example : stmtDigest.code[175]? = some (OffsetInstruction.jump 152 0 1) := by
   rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem stmtDigest_mem)
       (by decide +kernel)]
   decide +kernel

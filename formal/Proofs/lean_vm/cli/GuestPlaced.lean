@@ -324,7 +324,12 @@ def main (args : List String) : IO UInt32 := do
   unless ← dir.parent.getD "." |>.isDir do
     IO.eprintln "run from lean_vm"
     return 2
-  let (fs, mods) ← IO.ofExcept (files (← input) one)
+  let (fs, mods) ← match files (← input) one with
+    | .ok r => pure r
+    | .error e => do
+      -- Exits at once: the end of `main` would wait for the tasks left before it prints the error.
+      IO.eprintln e
+      IO.Process.exit 1
   if args == ["--index"] then
     for (m, k) in mods.zipIdx do
       for f in m.ends do IO.println s!"{f.j} Data{k} {f.size} {f.name}"

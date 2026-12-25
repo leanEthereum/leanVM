@@ -112,7 +112,7 @@ def inBlockL (m : L (Array LTree)) : L (List PStmt × List LTree) := do
   expectL isEnter "a block"
   let st ← getThe St
   let (out, scope) := (st.out, st.scope)
-  modifyThe St fun s => { s with out := {} }
+  modifyThe St fun s => { s with out := {}, scope.padCells := [] }
   let acc ← m
   let acc ← flushL [] acc
   let atLeave ← lineHere
@@ -160,7 +160,7 @@ def placeStmtL : Stmt → List Stmt → Array LTree → L (Array LTree)
           push (.ite hints lc bdest sfp zeroBlk false 0 0 [])
           return acc.push (.ite head zt els [])
   | .match_ x arms, rest, acc => do
-      let acc ← flushL [] acc
+      let acc ← flushL (.match_ x arms :: rest) acc
       let st ← getThe St
       modifyThe St fun s => { s with chainIn := none, chain := false }
       let (entered, chained) := (st.chainIn, st.chain)
