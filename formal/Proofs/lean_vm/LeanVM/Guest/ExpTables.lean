@@ -19,9 +19,8 @@ import LeanVM.Guest.Data.Consts
 Defined here, apart from B1's proofs, so that the check context, and with it the kernel-checked
 certificates of the compiled functions (`B2C`), do not import them.
 
-`exponent_tables()` (`Guest/Program`) fills one read-only
-`HeapBuf(WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN)`, `236 + 256 + 768` words, indexed by
-g-powers, in six sections:
+`exponent_tables()` (`Guest/Program`) fills one read-only run of its
+frame, `WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN = 236 + 256 + 768` words, indexed by g-powers, in six sections:
 
 | offsets | words | readers |
 | --- | --- | --- |

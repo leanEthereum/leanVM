@@ -149,12 +149,10 @@ def _deployed(W):
     import fnrules
     L, fs, SB, SKt, v = W.L, W.fs, W.SB, W.SKt, W.v
     lp = [L('main_loop%d' % i) for i in range(6)]
-    # `main`'s frame and buffers (`27` words), `exponent_tables`' (its table's size its own, `B1.expTabN`) and each
-    # callee's frame and bound
-    base = (fs('main') + 27 + fs('exponent_tables') + fnrules.lean_def_at('B1/Bits/Tables.lean', 'expTabN')
-            + 2 * (v('clC') + fs('claim_list_digest')) + fs(lp[0]) + fs(lp[1]) + fs(lp[2]) + fs(lp[3])
-            + (v('l5A0') + fs(lp[4])) + (v('l6A0') + fs(lp[5])) + (v('agA0') + fs('aggregate_claims'))
-            + SB('statement_digest') + fs('statement_digest'))
+    # `main`'s frame and buffers (`27` words), and each callee's frame and bound
+    base = (fs('main') + 27 + fs('exponent_tables') + 2 * (v('clC') + fs('claim_list_digest'))
+            + fs(lp[0]) + fs(lp[1]) + fs(lp[2]) + fs(lp[3]) + (v('l5A0') + fs(lp[4])) + (v('l6A0') + fs(lp[5]))
+            + (v('agA0') + fs('aggregate_claims')) + SB('statement_digest') + fs('statement_digest'))
     # a coverage slot's words: its claim's cells and its coverage mark
     slot = fnrules.guest_const('CLAIM_CELLS') + 1
     # its own loops at `B1.Main.iterK`, their runs' phantoms in the base

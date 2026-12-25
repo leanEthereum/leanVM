@@ -8,13 +8,13 @@ module
 
 public import LeanVM.Guest.B1.Bits.Meaning
 import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Digest.Basic
 public import LeanVM.Guest.GuestConst
-import LeanVM.Guest.PowTree
+public import LeanVM.Guest.PowTree
+import LeanVM.Parameters.Generator
 import LeanVM.Parameters.MulN
-import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Data.ValNames.exponent_tables
 meta import LeanVM.KernelRfl
 import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
@@ -27,11 +27,10 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `exponent_tables`
 
-`exponent_tables()` (`Guest/Program`) fills a fresh `HeapBuf` of `expTabN` words with constants
-the compiler folds: `expTabN` pairs `const`, `load`, the squares `0 .. 33` first, then the rank
-keys and the groups' sides `178 .. 235`, then the nibble shares `34 .. 177`, then the bit windows
-`236 + n`, then the split tables, a word of the first then a word of the second (`etOff`). The
-first `236` words (`etWordsN`, by offset) are the honest values in `K`, decided by the kernel over
+`exponent_tables()` (`Guest/Program`) fills a run of `expTabN` cells of its frame with constants
+the compiler folds, in the order of their offsets, and returns the run's address, through which it
+reads the run's two ends: a frame's address says nothing of a cell that is not memory, and between two
+cells of memory every cell is (`run_present`). The first `236` words (`etWordsN`, by offset) are the honest values in `K`, decided by the kernel over
 `etListK`, which computes them as the source does, one product a word: `squares`, `nibRuns`
 (`powRun` sixteen at a time), `powRun (g^rankStride)`; window `n`'s word is `n`; a split table's word is
 `0`, a power of two or `g^64` (`splitN`).
@@ -48,6 +47,7 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Digest (holdsList_atoms_ret)
 
 @[expose] public section
 
@@ -450,101 +450,157 @@ theorem expTabAll_iff (rd : Reader) (q : E) :
 
 /-! ## The function -/
 
-/-- Body position `t`'s offset: the squares, then the rank keys and sides, then the shares, then
-the windows, then the split tables, a word of the first then a word of the second. -/
-def etOff (t : ℕ) : ℕ :=
-  if t < 34 then t else if t < 92 then t + 144 else if t < 236 then t - 58
-  else if t < 492 then t else 492 + ((t - 492) / 2 + (t - 492) % 2 * 384)
-
-/-- The word body position `t` writes, folded. -/
+/-- The word at offset `t`, folded. -/
 def etWord (t : ℕ) : ℕ :=
-  if t < 236 then Bridge.getR etWordsN (etOff t) 0
-  else if t < 492 then t - 236 else splitN ((t - 492) / 2 + (t - 492) % 2 * 384)
+  if t < 236 then Bridge.getR etWordsN t 0 else if t < 492 then t - 236 else splitN (t - 492)
 
-/-- `g_squares[g^o] = w`, folded: the word at offset `etOff t`. -/
-def etBlk (t : ℕ) : List Stmt :=
-  [.atom (.const (.n (t + 1)) (word (etWord t) 0)), .atom (.load (.n (t + 1)) (.n (val% «exponent_tables» "g_squares")) (etOff t))]
+/-- The run of the frame that holds the table: values `0 ..< expTabN`. -/
+def etRun : List V := .n 0 :: (List.range (lit% expTabN - 1)).map fun t => .n (t + 1)
 
-/-- The expansion of `exponent_tables`. -/
-def etBody : List Stmt :=
-  [.atom (.hint (.alloc (.n (val% «exponent_tables» "g_squares")) lit% expTabN))] ⧺ ((List.range lit% expTabN).map etBlk).flatten ⧺
-  [.atom (.copy (.n (val% «exponent_tables» "s9#0")) (.n (val% «exponent_tables» "g_squares"))), .ret [.n (val% «exponent_tables» "s9#0")]]
+/-- The atoms of `exponent_tables`: the table's words, a run of the frame; its address; the reads of the run's two ends
+through it; the address returned. -/
+def etAs : List Atom :=
+  (List.range lit% expTabN).map (fun t => .const (.n t) (word (etWord t) 0)) ++
+    [.frameAddr (.n lit% expTabN) etRun,
+      .touch (.n (lit% expTabN + 1)) (.n lit% expTabN),
+      .const (.n (lit% expTabN + 2)) (word (Pow.gpowM (lit% expTabN - 1)) 0),
+      .mul (.n (lit% expTabN + 3)) (.n lit% expTabN) (.n (lit% expTabN + 2)),
+      .touch (.n (lit% expTabN + 4)) (.n (lit% expTabN + 3)),
+      .copy (.n (lit% expTabN + 5)) (.n lit% expTabN)]
 
-theorem exponent_tables_body : Fn.body fn% «exponent_tables» = etBody := by
+theorem exponent_tables_body :
+    Fn.body fn% «exponent_tables» = etAs.map Stmt.atom ⧺ [.ret [.n (lit% expTabN + 5)]] := by
   kernel_rfl
 
 theorem find_exponent_tables : coreProgram.find? fn_idx% «exponent_tables» = some fn% «exponent_tables» :=
   coreProgram_find?_at (j := idx% «exponent_tables») rfl
 
-theorem etOff_lt {t : ℕ} (ht : t < lit% expTabN) : etOff t < lit% expTabN := by
-  simp only [etOff]; split_ifs <;> omega
-
-/-- The word body position `t` writes is the honest word at its offset. -/
-theorem word_etWord (t : ℕ) : word (etWord t) 0 = expTabWord (etOff t) := by
+/-- The word the body writes at offset `t` is the honest one. -/
+theorem word_etWord (t : ℕ) : word (etWord t) 0 = expTabWord t := by
   rw [word_eOfNat, etWord, Bridge.getR_eq, expTabWord]
   by_cases a : t < 236
-  · have e : etOff t < 236 := by simp only [etOff]; split_ifs <;> omega
-    rw [ite_pos' a, ite_pos' e, expTableWords, List.getD_eq_getElem?_getD,
+  · rw [ite_pos' a, ite_pos' a, expTableWords, List.getD_eq_getElem?_getD,
       List.getD_eq_getElem?_getD, List.getElem?_map]
-    cases etWordsN[etOff t]? <;> simp [eOfNat_zero]
+    cases etWordsN[t]? <;> simp [eOfNat_zero]
   · by_cases c : t < 492
-    · have e : etOff t = t := by simp only [etOff]; split_ifs <;> omega
-      rw [ite_neg' a, ite_pos' c, e, ite_neg' a, ite_pos' c]
-    · have e : etOff t = 492 + ((t - 492) / 2 + (t - 492) % 2 * 384) := by
-        simp only [etOff]; split_ifs <;> omega
-      have h1 : ¬etOff t < 236 := by rw [e]; omega
-      have h2 : ¬etOff t < 492 := by rw [e]; omega
-      rw [ite_neg' a, ite_neg' c, ite_neg' h1, ite_neg' h2, e, Nat.add_sub_cancel_left]
+    · rw [ite_neg' a, ite_pos' c, ite_neg' a, ite_pos' c]
+    · rw [ite_neg' a, ite_neg' c, ite_neg' a, ite_neg' c]
 
-/-- The offsets the body writes are every offset below `expTabN`, once. -/
-theorem etOff_iff (rd : Reader) (q : E) :
-    (∀ t < lit% expTabN, LoadHolds rd q (etOff t) (expTabWord (etOff t))) ↔
-      ∀ o < lit% expTabN, LoadHolds rd q o (expTabWord o) := by
-  constructor
-  · intro h o ho
-    obtain ⟨t, ht, rfl⟩ : ∃ t < lit% expTabN, etOff t = o := by
-      by_cases a : o < 34
-      · exact ⟨o, by omega, by simp [etOff, a]⟩
-      by_cases b : o < 178
-      · exact ⟨o + 58, by omega, by simp only [etOff]; split_ifs <;> omega⟩
-      by_cases c : o < 236
-      · exact ⟨o - 144, by omega, by simp only [etOff]; split_ifs <;> omega⟩
-      by_cases d : o < 492
-      · exact ⟨o, ho, by simp only [etOff]; split_ifs <;> omega⟩
-      by_cases e : o < 876
-      · exact ⟨492 + 2 * (o - 492), by omega, by simp only [etOff]; split_ifs <;> omega⟩
-      · exact ⟨492 + 2 * (o - 876) + 1, by omega, by simp only [etOff]; split_ifs <;> omega⟩
-    exact h t ht
-  · intro h t ht
-    exact h _ (etOff_lt ht)
+theorem length_etRun : etRun.length = lit% expTabN := by simp [etRun]
 
-/-- **`exponent_tables`' core IR is its meaning.** -/
+theorem etRun_get {k : ℕ} (hk : k < etRun.length) : etRun[k] = .n k := by
+  cases k with
+  | zero => rfl
+  | succ k => simp [etRun]
+
+theorem etLast_eq : word (Pow.gpowM (lit% expTabN - 1)) 0 = gen ^ (lit% expTabN - 1) := by
+  rw [word_eOfNat, eOfNat, Pow.ofBits_gpowM (by decide), ← gen_pow_eq_ofK]
+
+/-- **A run whose two ends are read through its pointer is memory**, every word of it. -/
+theorem run_present {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {q a b : E} {m : ℕ} (hm : m < 2 ^ 32)
+    (h0 : LoadHolds L.read q 0 a) (h1 : LoadHolds L.read q m b) : ∀ o ≤ m, ∃ v, LoadHolds L.read q o v := by
+  have hκ64 : κ < 64 := by omega
+  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
+  obtain ⟨i, hi, -⟩ := (read_some_iff hκ64 L _ _).mp h0.2
+  obtain ⟨j, hj, -⟩ := (read_some_iff hκ64 L _ _).mp h1.2
+  rw [addressOfIndex, pow_zero, mul_one] at hi
+  have hij : (i : ℕ) + m = j := by
+    rw [hi, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add] at hj
+    exact gpow_injOn (by have := i.isLt; simp only [Set.mem_Iio]; omega)
+      (by have := j.isLt; simp only [Set.mem_Iio]; omega) hj
+  intro o ho
+  refine ⟨_, h0.1, (read_some_iff hκ64 L _ _).mpr ⟨⟨i + o, by have := j.isLt; omega⟩, ?_, rfl⟩⟩
+  rw [hi, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
+
+/-- The honest valuation at the table `q`. -/
+def etσ (q : E) : Val := fun v =>
+  if v.idx < lit% expTabN then expTabWord v.idx
+  else if v.idx = lit% expTabN + 1 then expTabWord 0
+  else if v.idx = lit% expTabN + 2 then gen ^ (lit% expTabN - 1)
+  else if v.idx = lit% expTabN + 3 then q * gen ^ (lit% expTabN - 1)
+  else if v.idx = lit% expTabN + 4 then expTabWord (lit% expTabN - 1)
+  else q
+
+theorem etσ_lt (q : E) {t : ℕ} (ht : t < lit% expTabN) : etσ q (.n t) = expTabWord t := ite_pos' ht
+
+private theorem etσ_past (q : E) : etσ q (.n lit% expTabN) = q ∧ etσ q (.n (lit% expTabN + 1)) = expTabWord 0 ∧
+    etσ q (.n (lit% expTabN + 2)) = gen ^ (lit% expTabN - 1) ∧
+    etσ q (.n (lit% expTabN + 3)) = q * gen ^ (lit% expTabN - 1) ∧
+    etσ q (.n (lit% expTabN + 4)) = expTabWord (lit% expTabN - 1) ∧ etσ q (.n (lit% expTabN + 5)) = q := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [etσ]
+
+theorem etσ_ptr (q : E) : etσ q (.n lit% expTabN) = q := (etσ_past q).1
+
+theorem etσ_ret (q : E) : [V.n (lit% expTabN + 5)].map (etσ q) = [q] :=
+  congrArg (fun x => [x]) (etσ_past q).2.2.2.2.2
+
+/-- Every atom holds at the honest valuation where the table is. -/
+theorem etAs_hold {rd : Reader} {q : E} (hl : ∀ o < lit% expTabN, LoadHolds rd q o (expTabWord o)) :
+    ∀ a ∈ etAs, a.Holds rd (etσ q) := by
+  obtain ⟨e0, e1, e2, e3, e4, e5⟩ := etσ_past q
+  intro a ha
+  simp only [etAs, List.mem_append, List.mem_map, List.mem_range, List.mem_cons, List.not_mem_nil, or_false] at ha
+  rcases ha with ⟨t, h, rfl⟩ | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact (etσ_lt q h).trans (word_etWord t).symm
+  · refine ⟨e0 ▸ (hl 0 (by decide)).1, fun k hk w hw => ?_⟩
+    have hk' : k < lit% expTabN := by rwa [length_etRun] at hk
+    rw [e0] at hw
+    rw [etRun_get, etσ_lt q hk']
+    exact Option.some.inj (hw.symm.trans (hl k hk').2)
+  · show LoadHolds rd (etσ q (.n lit% expTabN)) 0 (etσ q (.n (lit% expTabN + 1)))
+    rw [e0, e1]
+    exact hl 0 (by decide)
+  · exact e2.trans etLast_eq.symm
+  · show etσ q (.n (lit% expTabN + 3)) = etσ q (.n lit% expTabN) * etσ q (.n (lit% expTabN + 2))
+    rw [e3, e0, e2]
+  · show LoadHolds rd (etσ q (.n (lit% expTabN + 3))) 0 (etσ q (.n (lit% expTabN + 4)))
+    rw [e3, e4, loadHolds_mul_gen_pow]
+    exact hl _ (by decide)
+  · exact e5.trans e0.symm
+
+theorem etRel {rd : Reader} {q : E} (hl : ∀ o < lit% expTabN, LoadHolds rd q o (expTabWord o)) :
+    coreProgram.Rel rd fn_idx% «exponent_tables» [] [q] := by
+  refine (rel_iff_sem find_exponent_tables _ _).mpr ⟨etσ q, rfl, ?_⟩
+  rw [exponent_tables_body, holdsList_atoms_ret]
+  exact ⟨etAs_hold hl, etσ_ret q⟩
+
+/-- **`exponent_tables`' core IR gives its meaning**, on a memory image, and holds where the table does. -/
 theorem exponent_tables_holds : exponent_tables_Spec := by
-  intro rd args rets
-  rw [rel_iff_sem find_exponent_tables, exponent_tables_body,
-      show Fn.params fn% «exponent_tables» = [] from rfl, etBody]
-  simp only [holdsList_append, Stmt.HoldsList]
-  simp only [holdsList_range_flatten lit% expTabN etBlk (fun _ => rfl), etBlk]
-  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, true_and,
-    and_true]
-  simp only [word_etWord]
   constructor
-  · rintro ⟨σ, hp, ht, hcopy, hret⟩
-    subst hp hret
-    rw [hcopy]
-    exact (expTabAll_iff rd _).2 ((etOff_iff rd _).1 fun t h ↦ by
-      obtain ⟨c, l⟩ := ht t h
-      rwa [c] at l)
-  · intro hm
+  · intro κ hκ L args rets h
+    obtain ⟨σ, hp, hb⟩ := (rel_iff_sem find_exponent_tables _ _).mp h
+    rw [exponent_tables_body, holdsList_atoms_ret] at hb
+    obtain ⟨hat, hret⟩ := hb
+    obtain rfl : args = [] := hp.symm
+    have hc : ∀ t < lit% expTabN, σ (.n t) = expTabWord t := fun t ht => by
+      rw [← word_etWord]
+      exact hat (.const (.n t) (word (etWord t) 0))
+        (List.mem_append_left _ (List.mem_map_of_mem (List.mem_range.mpr ht)))
+    have hA : (Atom.frameAddr (.n lit% expTabN) etRun).Holds L.read σ := hat _ (by simp [etAs])
+    have hT0 : LoadHolds L.read (σ (.n lit% expTabN)) 0 (σ (.n (lit% expTabN + 1))) :=
+      hat (.touch (.n (lit% expTabN + 1)) (.n lit% expTabN)) (by simp [etAs])
+    have hC : σ (.n (lit% expTabN + 2)) = word (Pow.gpowM (lit% expTabN - 1)) 0 :=
+      hat (.const (.n (lit% expTabN + 2)) (word (Pow.gpowM (lit% expTabN - 1)) 0)) (by simp [etAs])
+    have hM : σ (.n (lit% expTabN + 3)) = σ (.n lit% expTabN) * σ (.n (lit% expTabN + 2)) :=
+      hat (.mul (.n (lit% expTabN + 3)) (.n lit% expTabN) (.n (lit% expTabN + 2))) (by simp [etAs])
+    have hT1 : LoadHolds L.read (σ (.n (lit% expTabN + 3))) 0 (σ (.n (lit% expTabN + 4))) :=
+      hat (.touch (.n (lit% expTabN + 4)) (.n (lit% expTabN + 3))) (by simp [etAs])
+    have hR : σ (.n (lit% expTabN + 5)) = σ (.n lit% expTabN) :=
+      hat (.copy (.n (lit% expTabN + 5)) (.n lit% expTabN)) (by simp [etAs])
+    rw [hM, hC, etLast_eq, loadHolds_mul_gen_pow, Nat.add_zero] at hT1
+    subst hret
+    rw [List.map_cons, List.map_nil, hR]
+    refine (expTabAll_iff L.read _).2 fun o ho => ?_
+    obtain ⟨v, hv⟩ := run_present hκ L (by decide) hT0 hT1 o (by omega)
+    have e := hA.2 o (by rw [length_etRun]; exact ho) v hv.2
+    rw [etRun_get, hc o ho] at e
+    exact e ▸ hv
+  · intro rd args rets hm
     obtain ⟨rfl, q, rfl, ht⟩ :
         args = [] ∧ ∃ q, rets = [q] ∧ ExpTables rd q ∧ ExpWinTab rd q ∧ ExpSplitTab rd q := by
       match args, rets, hm with
       | [], [q], h => exact ⟨rfl, q, rfl, h⟩
-    have hl := (etOff_iff rd q).2 ((expTabAll_iff rd q).1 ht)
-    refine ⟨setl (setv (setl (Val.ofArgs []) 0 [q]) 1 lit% expTabN fun t ↦ expTabWord (etOff t))
-      (val% «exponent_tables» "s9#0") [q], rfl, fun t ht ↦ ?_, ?_, ?_⟩
-    all_goals b1_look
-    · exact ⟨by rw [Nat.add_sub_cancel], hl t ht⟩
+    exact etRel (expTabAll_iff rd q |>.1 ht)
 
 end
 end LeanVM.Guest.B1

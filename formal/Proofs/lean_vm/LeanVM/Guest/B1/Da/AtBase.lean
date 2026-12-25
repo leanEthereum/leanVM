@@ -8,6 +8,7 @@
 
 module
 
+public import LeanVM.Core.Memory.Atoms
 public import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Core.StmtsAppend
@@ -41,6 +42,14 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## A leaf of atoms -/
+
+/-- The atoms of a body of atoms and a return. -/
+theorem blockAtoms_atoms : ∀ (as : List Atom) (vs : List V),
+    blockAtoms (as.map Stmt.atom ⧺ [.ret vs]) = as
+  | [], _ => rfl
+  | a :: as, vs => by
+    rw [List.map_cons, List.cons_append, blockAtoms, blockAtoms_atoms as vs]
+    rfl
 
 /-- The words of the runs of the atoms `as` of `f` in its frame at `fp`. -/
 def RunIn (cert : FnId → V → ℕ) (fp : ℕ) (f : FnId) (as : List Atom) (i : ℕ) : Prop :=

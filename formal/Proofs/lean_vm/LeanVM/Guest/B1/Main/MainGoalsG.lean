@@ -215,13 +215,13 @@ theorem tableS_region {t k : ℕ} (ht : t < rY s w) (hk : k < claimCells) :
 
 /-- The window table's first word: `exponent_tables`' table at `WIN_TAB_AT`. -/
 abbrev hTab (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) : ℕ :=
-  etB fs (mK0 (hData iv s w) fs fp) + winTabAt
+  etB (mK0 (hData iv s w) fs fp) + winTabAt
 
 /-- `main`'s window table pointer `tabsW` is `g^hTab`. -/
 theorem hm_tabsW : (hm fs fp iv s w).tabsW = gen ^ hTab fs fp iv s w := by
   rw [MainIn.tabsW, word_winTab, hTab, pow_add]; rfl
 
-theorem et_mem : (etB fs (mK0 (hData iv s w) fs fp), expTabAllWords) ∈ hLmain fs fp iv s w :=
+theorem et_mem : (etB (mK0 (hData iv s w) fs fp), expTabAllWords) ∈ hLmain fs fp iv s w :=
   List.mem_append_right _ List.mem_cons_self
 
 /-- **The window table's first `256` words** are their indices. -/

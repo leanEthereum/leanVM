@@ -160,6 +160,7 @@ theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop
 satisfying `(mainPredsHP …).withExact`. -/
 theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
+    (het : EtPlaced fs cert)
     (hS : MainStatics fs SB SK) (hPS : MainPopsS fs fp iv s w q)
     (hR : MainGoalsRR fs cert fp iv s w SK (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact
       (mainBsH fs SB SK Bv s w)) :
@@ -174,7 +175,7 @@ theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Pro
             KidsT (mCalls σ (hm fs fp iv s w))
               ((fun _ => True) :: mTsR (hm fs fp iv s w) (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact rd) ks ∧
             calls (mEvs σ) = mCalls σ (hm fs fp iv s w) ∧ bufs = mSizes (hData iv s w)) :=
-  main_honest_relAtInTBR hbl hr hl (mainGoalsTBR_honestE hbl hr hl hS hPS hR)
+  main_honest_relAtInTBR hbl hr hl het (mainGoalsTBR_honestE hbl hr hl hS hPS hR)
 
 end
 end LeanVM.Guest.B1.Main

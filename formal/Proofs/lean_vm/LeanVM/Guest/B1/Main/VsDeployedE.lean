@@ -80,7 +80,7 @@ theorem verifySubGoalsTBR_deployedX {iv : Digest256} {s : NodeStatement} {w : No
       (childBv (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound) w) := by
   intro c hc
   have hmem := List.getElem_mem hc
-  set e := etB LeanVM.Guest.Deployed.fs (mK0 (hData iv s w) LeanVM.Guest.Deployed.fs 0) with he
+  set e := etB (mK0 (hData iv s w) LeanVM.Guest.Deployed.fs 0) with he
   set outE := hP LeanVM.Guest.Deployed.fs 0 iv s w 5 + 24 * c with hout
   have h := hV w.children[c] e outE
     (vsExpLin e ++ [(outE, BytecodeClaim.toWords w.children[c].freshClaim)])

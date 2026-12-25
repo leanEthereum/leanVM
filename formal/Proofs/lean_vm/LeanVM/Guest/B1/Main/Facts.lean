@@ -149,6 +149,9 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop3Out C rd args cl sig)
     {σ : Val} (h : Stmt.HoldsList C rd σ (Fn.body fn% «main») False (fun rs => rs = [])) :
     MainFacts C rd σ := by
+  have hexp' : ∀ a r, coreProgram.Rel rd fn_idx% «exponent_tables» a r → MeaningExponentTables rd a r := by
+    obtain ⟨κ, -, hκ, L, rfl⟩ := hm
+    exact hexp.1 hκ L
   rw [main_shape] at h
   simp only [List.append_assoc, holdsList_append] at h
   have hP := pre_ok
@@ -222,7 +225,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     rw [isMul_sound pm44 atP, const_sound pc44 atP]; rfl
   have hbytes : Sig.ByteBits rd (tabsW σ) := by
     intro v hv
-    have hw := ((hexp rd _ _).mp (hle _ _ _ (call_of_flat hpre pexp))).2.1
+    have hw := (hexp' _ _ (hle _ _ _ (call_of_flat hpre pexp))).2.1
     rw [tabsW, word_winTab, loadHolds_mul_gen_pow, word_eOfNat]
     exact hw v (lt_of_lt_of_le hv (by decide))
   refine ⟨fun v hv => ?_, ⟨l6, by omega⟩, ⟨l7, by omega⟩, h40, h41, ⟨h42', by omega⟩, ?_, ?_, ?_, ?_, ?_,
@@ -237,11 +240,11 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
       | exact ⟨_, touch_sound (prc _ (by omega)) atP⟩
   · -- the exponent tables
     have := hle _ _ _ (call_of_flat hpre pexp)
-    exact ((hexp rd _ _).mp this).1
+    exact (hexp' _ _ this).1
   · have := hle _ _ _ (call_of_flat hpre pexp)
-    exact ((hexp rd _ _).mp this).2.1
+    exact (hexp' _ _ this).2.1
   · have := hle _ _ _ (call_of_flat hpre pexp)
-    exact ((hexp rd _ _).mp this).2.2
+    exact (hexp' _ _ this).2.2
   · obtain ⟨n, hn, hng, hout⟩ :=
       hcld rd hm _ _ (hle _ _ _ (call_of_flat hpre pxl))
     rw [c0] at hng

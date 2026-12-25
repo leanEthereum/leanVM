@@ -176,9 +176,19 @@ theorem runsInjW0 : B1.RunsInj W0.cellB := by
     (mem_runVals ha' (List.getElem_mem hk'))
     (c + k) (hrun k hk) (by rw [hrun' k' hk', hc])
 
+/-- **`exponent_tables`' run is where `main`'s placement reads it** at `W0`'s cells. -/
+theorem etPlacedW0 : B1.Main.EtPlaced Deployed.fs W0.cellB := by
+  refine B1.Main.etPlaced_of runsFitW0 ?_
+  obtain ⟨i, hi, -, hn, -⟩ := idx_of_find B1.find_exponent_tables
+  have h : i + 1 = fn_idx% «exponent_tables» := (coreProgram_getElem_id hi).symm.trans hn
+  obtain rfl : i = idx% «exponent_tables» := Nat.succ.inj h
+  have hc : Complete.cellP (placedG idx% «exponent_tables»).locs (.n 0) = some B1.Main.etAt := by decide +kernel
+  rw [← hn, cellB_eq hi, hc]
+  rfl
+
 /-- **The back end's placement is as the deployed instance reads it**, at `W0`'s cells. -/
 theorem deployedRunsW0 : B1.VerifySub.DeployedRuns W0.cellB :=
-  ⟨runsFitW0, runsConsecW0, runsInjW0⟩
+  ⟨runsFitW0, runsConsecW0, runsInjW0, etPlacedW0⟩
 
 /-- **`W0`'s layout agrees with the deployed frame sizes** on every function, its phantom's frame
 included. -/

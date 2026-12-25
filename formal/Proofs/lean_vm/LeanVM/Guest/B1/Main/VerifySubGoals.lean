@@ -48,7 +48,7 @@ def VsChildOk (bytecode : List K) (iv : Digest256) (c : Child) : Prop :=
 
 /-- `exponent_tables`' tables are `vsExpLin`'s. -/
 theorem etL_eq (fs : FnId → ℕ) (fp : ℕ) (d : MainData) :
-    vsExpLin (etB fs (mK0 d fs fp)) = etL d fs fp := rfl
+    vsExpLin (etB (mK0 d fs fp)) = etL d fs fp := rfl
 
 /-- **Every child's announced stack log is in `[20, 30]` and its rate in `[1, 4]`** (`child_segments`). -/
 theorem childShape_bounds (hbl : bytecode.length = 2 ^ 23) (hok : ChildrenOk bytecode iv w) {ch : Child}

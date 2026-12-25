@@ -18,35 +18,41 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 @[expose] public section
 
-/-- A read-only lookup table over the exponent domain, indexed at runtime g-powers (so it must be heap, not stack): g_squares[g^j] = g^(2^j) turns integer sums of powers of two into field products. It spans SIZE_BITS because `log2_ceil_in_the_exponent` bounds its result there and indexes it at g^L. Past them, the opening selector's nibble shares: g^(u 2^(4j)) at SIZE_BITS + 16j + u. Takes nothing; returns the table's pointer. -/
+/-- A read-only lookup table over the exponent domain, read at runtime g-powers through the pointer it returns: a run of this function's frame, so an entry is one `SET`. gSquares[g^j] = g^(2^j) turns integer sums of powers of two into field products. It spans SIZE_BITS because `log2_ceil_in_the_exponent` bounds its result there and indexes it at g^L. Past them, the opening selector's nibble shares: g^(u 2^(4j)) at SIZE_BITS + 16j + u. Takes nothing; returns the table's pointer. -/
 guest_fn exponentTables : Word := do
-  let gSquares ← B.heapBuf (WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN)
+  let gSquares ← B.stackBuf (WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN)
   for j in [0:SIZE_BITS] do
-    gSquares[GEN ^ j] := GEN ^ (2 ^ j)
+    gSquares[j] := GEN ^ (2 ^ j)
+  for j in [0:SEL_TAB_NIBBLES] do
+    for u in [0:16] do
+      gSquares[SIZE_BITS + 16 * j + u] := GEN ^ (u * 2 ^ (4 * j))
   -- Then the rank keys g^(kappa RANK_STRIDE) of the placement orders.
   for k in [0:SIZE_BITS] do
-    gSquares[GEN ^ (RANK_KEYS_AT + k)] := GEN ^ (k * RANK_STRIDE)
+    gSquares[RANK_KEYS_AT + k] := GEN ^ (k * RANK_STRIDE)
   -- Then each bus block group's side.
   for s in [0:N_GKR_SIDES] do
     for gi in [arrInt SIDE_GROUP_START s:arrInt SIDE_GROUP_START (s + 1)] do
-      gSquares[GEN ^ (SIDE_TAB_AT + gi)] := s
-  for j in [0:SEL_TAB_NIBBLES] do
-    for u in [0:16] do
-      gSquares[GEN ^ (SIZE_BITS + 16 * j + u)] := GEN ^ (u * 2 ^ (4 * j))
+      gSquares[SIDE_TAB_AT + gi] := s
   -- Then a bit window's pattern by its g-power, for `query_window`.
   for n in [0:WIN_TAB_LEN] do
-    gSquares[GEN ^ (WIN_TAB_AT + n)] := n
-  -- Last, a path window's shift past a bit, by the bit's value, for `walk_link`.
-  for b in [0:QW] do
-    for n in [0:2 ^ QW] do
-      let at_ := WIN_TAB_AT + SPLIT_TAB + 2 ^ QW * b + n
-      if (n / 2 ^ b) % 2 = 0 then
-        gSquares[GEN ^ at_] := GEN ^ (n / 2 ^ (b + 1))
-        gSquares[GEN ^ (at_ + SPLIT_TAB_LEN)] := GEN ^ (2 ^ QW)
-      else
-        gSquares[GEN ^ at_] := 0
-        gSquares[GEN ^ (at_ + SPLIT_TAB_LEN)] := GEN ^ (n / 2 ^ (b + 1))
-  return gSquares
+    gSquares[WIN_TAB_AT + n] := n
+  -- Last, a path window's shift past a bit, for `walk_link`: a table for the windows whose bit is 0, then one for those whose bit is 1.
+  for half in [0:2] do
+    for b in [0:QW] do
+      for n in [0:2 ^ QW] do
+        let at_ := WIN_TAB_AT + SPLIT_TAB + SPLIT_TAB_LEN * half + 2 ^ QW * b + n
+        if (n / 2 ^ b) % 2 = half then
+          gSquares[at_] := GEN ^ (n / 2 ^ (b + 1))
+        else if half = 0 then
+          gSquares[at_] := 0
+        else
+          gSquares[at_] := GEN ^ (2 ^ QW)
+  let table ← B.shifted (← B.addr gSquares) 0
+  -- The run's ends are read through its pointer, so the whole run is memory.
+  assert_gpow table
+  let last ← val (table * GEN ^ (WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN - 1))
+  assert_gpow last
+  return table
 
 /-- g^value for a concrete integer `value` < 2^LOG_WORD_BITS: advice-decompose its bits, tie them back to the word, and assemble Π g^(bit_j·2^j). Returns g^value. -/
 guest_fn gPowerOfWord (value : Word) : Ex := do

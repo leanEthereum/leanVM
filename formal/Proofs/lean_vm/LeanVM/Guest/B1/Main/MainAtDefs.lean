@@ -71,7 +71,7 @@ def mK0 (fs : FnId → ℕ) (fp : ℕ) : ℕ := fp + fs fn_idx% «main» + (mSiz
 /-- **`main`'s oracle at `fp`.** -/
 def MainData.toIn (fs : FnId → ℕ) (fp : ℕ) : MainIn :=
   let p := mPos d (fp + fs fn_idx% «main»)
-  let e := etB fs (mK0 d fs fp)
+  let e := etB (mK0 d fs fp)
   { nlx := d.nlx, nxd := d.nxd, nrx := d.nrx, nls := d.nls, nsd := d.nsd, nrs := d.nrs, nc := d.nc,
     nd := d.nd, pick := d.pick, iv := d.iv, et := gen ^ e,
     a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0, a117 := gen ^ p.getD 2 0,
@@ -80,7 +80,7 @@ def MainData.toIn (fs : FnId → ℕ) (fp : ℕ) : MainIn :=
     sdg := d.sdg, daR := d.daR, dap := d.dap, leaf := d.leaf }
 
 /-- `exponent_tables`' table, placed. -/
-def etL (fs : FnId → ℕ) (fp : ℕ) : B1.Main.Layout := [(etB fs (mK0 d fs fp), expTabAllWords)]
+def etL (fs : FnId → ℕ) (fp : ℕ) : B1.Main.Layout := [(etB (mK0 d fs fp), expTabAllWords)]
 
 /-- **`main`'s callees after `exponent_tables`**, in call order, reading `Lin`. -/
 def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=

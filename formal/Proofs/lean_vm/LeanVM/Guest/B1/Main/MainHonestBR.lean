@@ -31,7 +31,7 @@ open LeanVM.Guest.B1 (KidsDTBR kidsFromInT_of_kidsDTBR DisjL Within LowDef bufL)
 /-- **`main` at `fp` within its words, its callees' trees satisfying `Ts rd` on each memory `rd`.** -/
 theorem main_relAtInTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (d : MainData)
     (own : List (List E)) (hfit : List.Forall₂ (fun c s => c.length ≤ s) own (mSizes d))
-    (hb : MainBounds (2 ^ 23) (d.toIn fs fp))
+    (hb : MainBounds (2 ^ 23) (d.toIn fs fp)) (het : EtPlaced fs cert)
     (Ts : Reader → List (Tree → Prop)) (Bs : List ℕ)
     (hok : KidsDTBR fs cert 23 (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp)) Ts Bs)
     (hmm : ∀ rd, B1.Main.MemL rd (bufL (fp + fs fn_idx% «main») (mSizes d) own) →
@@ -47,8 +47,8 @@ theorem main_relAtInTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : �
             KidsT (mCalls σ (d.toIn fs fp)) ((fun _ => True) :: Ts rd) ks ∧
             calls (mEvs σ) = mCalls σ (d.toIn fs fp) ∧ bufs = mSizes d) := by
   obtain ⟨Nk, Lk, outs, hNk, hoo, hW, hD, -, hKids⟩ :=
-    kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) 23 _ Ts Bs hok (etB fs (mK0 d fs fp) + lit% B1.expTabN)
-  obtain ⟨L, h⟩ := main_relAtInT_core fs cert fp d own hfit hb Ts Nk Lk outs hoo hW hD hKids hmm
+    kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) 23 _ Ts Bs hok (mK0 d fs fp + fs fn_idx% «exponent_tables»)
+  obtain ⟨L, h⟩ := main_relAtInT_core fs cert fp d own hfit hb het Ts Nk Lk outs hoo hW hD hKids hmm
   exact ⟨_, L, by unfold mainB; omega, h⟩
 
 end
@@ -204,7 +204,7 @@ variable {bytecode : List K}
 memory. -/
 theorem main_honest_relAtInTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hT : MainGoalsTBR fs cert fp iv s w SB SK p b) :
+    (het : EtPlaced fs cert) (hT : MainGoalsTBR fs cert fp iv s w SB SK p b) :
     ∃ (n : ℕ) (L : B1.Main.Layout),
       n ≤ mainBH fs SB SK (hData iv s w) (hm fs fp iv s w) (hLmain fs fp iv s w) b ∧
       Within L fp n ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧ DisjL L ∧
@@ -217,7 +217,7 @@ theorem main_honest_relAtInTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : Main
             KidsT (mCalls σ (hm fs fp iv s w)) ((fun _ => True) :: mTsR (hm fs fp iv s w) p rd) ks ∧
             calls (mEvs σ) = mCalls σ (hm fs fp iv s w) ∧ bufs = mSizes (hData iv s w)) :=
   main_relAtInTBR fs cert fp (hData iv s w) (hOwn iv s w)
-    (hOwn_fit (log2_of_length hbl) hr (freshShaped_of hbl hr)) (hData_bounds hl fs fp) _ _
+    (hOwn_fit (log2_of_length hbl) hr (freshShaped_of hbl hr)) (hData_bounds hl fs fp) het _ _
     (mainKidsDTBR hT)
     (fun rd hM h0 h1 => hMainMem (log2_of_length hbl) hr (freshShaped_of hbl hr) hl fs fp rd hM h0 h1)
 

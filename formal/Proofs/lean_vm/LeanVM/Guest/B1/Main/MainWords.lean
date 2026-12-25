@@ -313,7 +313,7 @@ theorem sum_childBv (Bvf : ℕ → ℕ → ℕ) (s : NodeStatement) (w : NodeWit
 and each callee's frame and bound, child `c`'s `verify_sub` within `Bvf` at its announced stack log
 and rate. -/
 def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
-  base := fs fn_idx% «main» + 27 + fs fn_idx% «exponent_tables» + lit% B1.expTabN + 2 * (clC fs SB + fs fn_idx% «claim_list_digest») +
+  base := fs fn_idx% «main» + 27 + fs fn_idx% «exponent_tables» + 2 * (clC fs SB + fs fn_idx% «claim_list_digest») +
     fs fn_idx% «main_loop0» + fs fn_idx% «main_loop1» +
     fs fn_idx% «main_loop2» + fs fn_idx% «main_loop3» + (l5A0 fs + fs fn_idx% «main_loop4») +
     (l6A0 fs + fs fn_idx% «main_loop5») + (agA0 fs SB + fs
@@ -393,7 +393,7 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
   have hK := kidsBoundL_mKids fs SB SK htk (hm fs 0 iv s w) (hLmain fs 0 iv s w)
     (mainBsH fs SB SK (childBv Bvf w) s w)
   have hB : Bmain fs SB SK (childBv Bvf w) 0 iv s w = fs fn_idx% «main» + (mSizes (hData iv s w)).sum +
-      (fs fn_idx% «exponent_tables» + lit% B1.expTabN + kidsBoundL fs (mKids (hm fs 0 iv s w) (hLmain fs 0 iv s w))
+      (fs fn_idx% «exponent_tables» + kidsBoundL fs (mKids (hm fs 0 iv s w) (hLmain fs 0 iv s w))
         (mBs fs SB SK (hm fs 0 iv s w) (mainBsH fs SB SK (childBv Bvf w) s w))) := rfl
   generalize kidsBoundL fs (mKids (hm fs 0 iv s w) (hLmain fs 0 iv s w))
     (mBs fs SB SK (hm fs 0 iv s w) (mainBsH fs SB SK (childBv Bvf w) s w)) = KB at hK hB
