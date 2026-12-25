@@ -141,7 +141,7 @@ theorem claim_list_digest_sound : claim_list_digest_sound_Spec := by
   obtain ⟨-, hz, hnz, -⟩ := (claim_list_digest_iff rd _ _).mp h
   by_cases h1 : ng + 1 = 0
   · refine ⟨0, by simp [claimBig], by rw [pow_zero]; exact (e_add_eq_zero_iff.mp h1), [], rfl,
-      readsAt_nil _ _, HashR.sound2 (hz h1), by simp⟩
+      slotsAt_nil _ _, HashR.sound2 (hz h1), by simp⟩
   · obtain ⟨b, g, r, hls, hch⟩ := hnz h1
     obtain ⟨a', ha', b', hb', c', -, -, hsplit⟩ := list_split_sound rd hm _ _ hls
     simp only [List.cons.injEq, and_true] at hsplit

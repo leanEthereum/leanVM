@@ -20,7 +20,7 @@ import Mathlib.Tactic.Ring
 The frames of `child_claim_list_any` are `claim_list_chain`'s, on the same records (`recT`), each
 claim read at a hinted offset instead of in a run: `ChildAnyM.frames` gives the loops' frames as
 `AnyFrameAt`, the last claims as `AnyTailAt`; `hash_frames` makes their cells one
-hash; each claim, on a memory image, sits at a slot below the region's size (`claim_global`), its
+hash; each claim, on a memory image, sits at an offset inside the region (`claim_global`), its
 mark `base · g^J` for its position `J` in the list. `ChildAnyM.out` is `ChildListOut`.
 -/
 
@@ -36,20 +36,21 @@ variable {rd : Reader}
 
 /-! ## One claim, on a memory image -/
 
-/-- **A claim at a hinted offset**, on a memory image: the offset is `g^oe` for a slot `oe` below
-the region's size `last_g · g`, the slot marked, the claim's cells at `entries · g^(CLAIM_CELLS oe)`. -/
-theorem claim_global (hm : MemOk rd) {ent reg base lastg lim off : E} {S j : ℕ} {F G : List E}
-    (hlim : lim = lastg * gen) (h : ChildClaimAt rd ent reg (base * gen ^ S) lastg j off F)
+/-- **A claim at a hinted offset**, on a memory image: the offset is `g^oe`, `oe` at most
+the region's last slot's, `last_g`, the claim's cells at `entries · g^oe`, its mark after them. -/
+theorem claim_global (hm : MemOk rd) {ent base lastg lim off : E} {S j : ℕ} {F G : List E}
+    (hlim : lim ^ slotCells = lastg * gen ^ slotCells) (h : ChildClaimAt rd ent (base * gen ^ S) lastg j off F)
     (hF : ∀ c < claimCells, G.getD (claimCells * (S + j) + c) 0 = F.getD (claimCells * j + c) 0) :
-    ∃ oe, SlotBelow lim oe ∧ LoadHolds rd reg oe (base * gen ^ (S + j)) ∧
-      ∀ c < claimCells, LoadHolds rd ent (claimCells * oe + c) (G.getD (claimCells * (S + j) + c) 0) := by
+    ∃ oe, SlotFits lim oe ∧ LoadHolds rd ent (oe + claimCells) (base * gen ^ (S + j)) ∧
+      ∀ c < claimCells, LoadHolds rd ent (oe + c) (G.getD (claimCells * (S + j) + c) 0) := by
   obtain ⟨⟨y, t1, t2, hrc⟩, hmark, hcells⟩ := h
   obtain ⟨e, e', he, he', rfl, hk⟩ := rc_sound hm hrc
-  refine ⟨e, ⟨e + e' + 1, by omega, by rw [hlim, hk, pow_succ], by omega⟩, ?_, fun c hc => ?_⟩
-  · rw [loadHolds_mul_gen_pow, Nat.add_zero, mul_assoc, ← pow_add] at hmark
+  refine ⟨e, ⟨e + e' + slotCells, by simp only [slotCells]; omega, by rw [hlim, hk, ← pow_add], by omega⟩, ?_,
+    fun c hc => ?_⟩
+  · rw [loadHolds_mul_gen_pow, mul_assoc, ← pow_add] at hmark
     exact hmark
   · have := hcells c hc
-    rw [← pow_mul, Nat.mul_comm e, loadHolds_mul_gen_pow] at this
+    rw [loadHolds_mul_gen_pow] at this
     rw [hF c hc]
     exact this
 
@@ -82,21 +83,21 @@ theorem flat_getD {w : ℕ} {F : ℕ → List E} :
 /-- **A frame of the list by hinted indices**, at record `R`: `G` claims at offsets `offs`
 (`ChildClaimAt`, marks from `marks`), their cells hashed in `nb` whole blocks from `recT R` into
 record `R + 1`'s state. -/
-def AnyFrameAt (rd : Reader) (chain : E) (R G nb : ℕ) (ent reg marks lastg : E) : Prop :=
+def AnyFrameAt (rd : Reader) (chain : E) (R G nb : ℕ) (ent marks lastg : E) : Prop :=
   ∃ offs F : List E, offs.length = G ∧ F.length = claimCells * G ∧
-    (∀ j < G, ChildClaimAt rd ent reg marks lastg j (offs.getD j 0) F) ∧
+    (∀ j < G, ChildClaimAt rd ent marks lastg j (offs.getD j 0) F) ∧
     ChainR (recT rd chain R) F nb false (recT rd chain (R + 1))
 
 /-- **The last claims**, at record `R`: `r = g^k`, `k < CLAIM_GROUP`, `k` claims at offsets
 (marks from `marks`), their cells hashed, padded, from `recT R` into the digest. -/
-def AnyTailAt (rd : Reader) (chain : E) (R : ℕ) (ent reg marks lastg r d0 d1 : E) : Prop :=
+def AnyTailAt (rd : Reader) (chain : E) (R : ℕ) (ent marks lastg r d0 d1 : E) : Prop :=
   ∃ k < claimGroup, r = gen ^ k ∧ ∃ offs cs : List E, offs.length = k ∧ cs.length = claimCells * k ∧
-    (∀ j < k, ChildClaimAt rd ent reg marks lastg j (offs.getD j 0) cs) ∧
+    (∀ j < k, ChildClaimAt rd ent marks lastg j (offs.getD j 0) cs) ∧
     ChainR (recT rd chain R) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) true [d0, d1]
 
-private theorem any_loop {G nb : ℕ} {chain ent reg base lastg : E} {R0 j : ℕ}
-    (h : CaFrameM G nb rd (chain * gen ^ (keccakState * R0)) ent reg base lastg (gen ^ j)) :
-    AnyFrameAt rd chain (R0 + j) G nb ent reg (base * gen ^ (G * j)) lastg := by
+private theorem any_loop {G nb : ℕ} {chain ent base lastg : E} {R0 j : ℕ}
+    (h : CaFrameM G nb rd (chain * gen ^ (keccakState * R0)) ent base lastg (gen ^ j)) :
+    AnyFrameAt rd chain (R0 + j) G nb ent (base * gen ^ (G * j)) lastg := by
   obtain ⟨offs, F, hlo, hl, hcl, init, hinit, out, hch, hs⟩ := h
   have hst : chain * gen ^ (keccakState * R0) * (gen ^ j) ^ keccakState =
       chain * gen ^ (keccakState * (R0 + j)) := by
@@ -106,43 +107,43 @@ private theorem any_loop {G nb : ℕ} {chain ent reg base lastg : E} {R0 j : ℕ
   refine ⟨offs, F, hlo, hl, hcl, ?_⟩
   rw [recT_eq hinit, recT_next hs]; exact hch
 
-private theorem any_tail {chain ent reg mk lastg r d0 d1 : E} {R : ℕ}
-    (h : AnyTailM rd (chain * gen ^ (keccakState * R)) ent reg mk lastg r d0 d1) :
-    AnyTailAt rd chain R ent reg mk lastg r d0 d1 := by
+private theorem any_tail {chain ent mk lastg r d0 d1 : E} {R : ℕ}
+    (h : AnyTailM rd (chain * gen ^ (keccakState * R)) ent mk lastg r d0 d1) :
+    AnyTailAt rd chain R ent mk lastg r d0 d1 := by
   obtain ⟨k, hk, hr, init, hst, offs, cs, hlo, hl, hcl, hch⟩ := h
   refine ⟨k, hk, by rw [gen_pow_eq_ofK]; exact hr, offs, cs, hlo, hl, hcl, ?_⟩
   rw [recT_eq hst, hl]
   exact hch
 
-/-- **`child_claim_list_any`'s frames**: `limit_g = last_g · g`, `bigs = g^a`, `groups = g^bb`
+/-- **`child_claim_list_any`'s frames**: `limit_g^SLOT_CELLS = last_g · g^SLOT_CELLS`, `bigs = g^a`, `groups = g^bb`
 (each its least exponent), record `0` the zero state, the `a` big frames at records `0..a` marking
 from `base · g^(CLAIM_BIG j)`, the `bb` groups after them, and the last claims at record `a + bb`. -/
-theorem ChildAnyM.frames {e reg base lim b g r d0 d1 : E}
-    (h : ChildAnyM rd [e, reg, base, lim, b, g, r] [d0, d1]) :
-    ∃ chain lastg a bb, lim = lastg * gen ∧ b = gen ^ a ∧ g = gen ^ bb ∧
+theorem ChildAnyM.frames {e base lim b g r d0 d1 : E}
+    (h : ChildAnyM rd [e, base, lim, b, g, r] [d0, d1]) :
+    ∃ chain lastg a bb, lim ^ slotCells = lastg * gen ^ slotCells ∧ b = gen ^ a ∧ g = gen ^ bb ∧
       (∀ e', b = gen ^ e' → e' < ordG → a ≤ e') ∧ (∀ e', g = gen ^ e' → e' < ordG → bb ≤ e') ∧
       recT rd chain 0 = zeroRec ∧
-      (∀ j < a, AnyFrameAt rd chain j claimBig bigBlocks e reg (base * gen ^ (claimBig * j)) lastg) ∧
-      (∀ j < bb, AnyFrameAt rd chain (a + j) claimGroup groupBlocks e reg
+      (∀ j < a, AnyFrameAt rd chain j claimBig bigBlocks e (base * gen ^ (claimBig * j)) lastg) ∧
+      (∀ j < bb, AnyFrameAt rd chain (a + j) claimGroup groupBlocks e
         (base * gen ^ (claimBig * a) * gen ^ (claimGroup * j)) lastg) ∧
-      AnyTailAt rd chain (a + bb) e reg (base * gen ^ (claimBig * a) * gen ^ (claimGroup * bb)) lastg
+      AnyTailAt rd chain (a + bb) e (base * gen ^ (claimBig * a) * gen ^ (claimGroup * bb)) lastg
         r d0 d1 := by
-  obtain ⟨lastg, chain, hlim, hz, hl0, hl1, ht, -, -⟩ := h
+  obtain ⟨prev, chain, hlim, hz, hl0, hl1, ht, -, -⟩ := h
   have pw : ∀ (x : E) (a w : ℕ), x = gen ^ a → x ^ w = gen ^ (w * a) := fun x a w hx => by
     rw [hx, ← pow_mul, Nat.mul_comm]
   have hlast : ∀ A M, chain * gen ^ (keccakState * A) * gen ^ (keccakState * M) =
       chain * gen ^ (keccakState * (A + M)) := fun A M => by rw [mul_assoc, ← pow_add, Nat.mul_add]
   have hz0 : chain * gen ^ (keccakState * 0) = chain := by rw [Nat.mul_zero, pow_zero, mul_one]
-  obtain ⟨A, hbA, hamin, hallB⟩ := count_from_one (P := CaFrameM claimBig bigBlocks rd chain e reg base lastg)
-    (fun hr => (child_claim_list_any_loop0_iff rd 0 b e reg base lastg chain).mp
+  obtain ⟨A, hbA, hamin, hallB⟩ := count_from_one (P := CaFrameM claimBig bigBlocks rd chain e base (prev ^ slotCells))
+    (fun hr => (child_claim_list_any_loop0_iff rd 0 b e base (prev ^ slotCells) chain).mp
       (by rw [pow_zero]; exact hr)) hl0
   rw [pw b A _ hbA, pw b A _ hbA] at hl1
   obtain ⟨M, hgM, hmin, hallG⟩ := count_from_one
-    (P := CaFrameM claimGroup groupBlocks rd (chain * gen ^ (keccakState * A)) e reg
-      (base * gen ^ (claimBig * A)) lastg)
-    (fun hr => (child_claim_list_any_loop1_iff rd 0 g _ _ _ _ _).mp (by rw [pow_zero]; exact hr)) hl1
+    (P := CaFrameM claimGroup groupBlocks rd (chain * gen ^ (keccakState * A)) e
+      (base * gen ^ (claimBig * A)) (prev ^ slotCells))
+    (fun hr => (child_claim_list_any_loop1_iff rd 0 g _ _ _ _).mp (by rw [pow_zero]; exact hr)) hl1
   rw [pw b A _ hbA, pw g M _ hgM, pw b A _ hbA, pw g M _ hgM, hlast] at ht
-  refine ⟨chain, lastg, A, M, hlim, hbA, hgM, hamin, hmin, recT_zero hz, fun j hj => ?_,
+  refine ⟨chain, prev ^ slotCells, A, M, by rw [hlim, mul_pow], hbA, hgM, hamin, hmin, recT_zero hz, fun j hj => ?_,
     fun j hj => any_loop (hallG j hj), any_tail ht⟩
   have := any_loop (R0 := 0) (j := j) (by rw [hz0]; exact hallB j hj)
   rwa [Nat.zero_add] at this
@@ -150,13 +151,13 @@ theorem ChildAnyM.frames {e reg base lim b g r d0 d1 : E}
 /-! ## The list -/
 
 /-- **`child_claim_list_any`'s meaning is a child's list**: `bigs = g^a`, `groups = g^bb`, `rest = g^c`,
-and the `n = CLAIM_BIG a + CLAIM_GROUP bb + c` claims at hinted slots below the region's size, claim
+and the `n = CLAIM_BIG a + CLAIM_GROUP bb + c` claims at hinted offsets inside the region, claim
 `J` marked `base · g^J`, hashed into the digest (`ChildListOut`). -/
-theorem ChildAnyM.out (hm : MemOk rd) {e reg base lim b g r d0 d1 : E}
-    (h : ChildAnyM rd [e, reg, base, lim, b, g, r] [d0, d1]) :
+theorem ChildAnyM.out (hm : MemOk rd) {e base lim b g r d0 d1 : E}
+    (h : ChildAnyM rd [e, base, lim, b, g, r] [d0, d1]) :
     ∃ a bb c, c < claimGroup ∧ b = gen ^ a ∧ g = gen ^ bb ∧ r = gen ^ c ∧
       (∀ e', b = gen ^ e' → e' < ordG → a ≤ e') ∧ (∀ e', g = gen ^ e' → e' < ordG → bb ≤ e') ∧
-      ChildListOut rd e reg base lim (claimBig * a + claimGroup * bb + c) [d0, d1] := by
+      ChildListOut rd e base lim (claimBig * a + claimGroup * bb + c) [d0, d1] := by
   obtain ⟨chain, lastg, a, bb, hlim, rfl, rfl, hamin, hbmin, h0, hB, hG, k, hk, rfl, offT, cs, hloT, hcl,
     hclT, hct⟩ := ChildAnyM.frames h
   choose oB FB hFB using fun j (hj : j < a) => hB j hj
@@ -172,9 +173,9 @@ theorem ChildAnyM.out (hm : MemOk rd) {e reg base lim b g r d0 d1 : E}
   have hAB : (A ++ B).length = claimCells * claimBig * a + claimCells * claimGroup * bb := by
     rw [List.length_append, hlB, hlG]
   -- each claim, at its place `J` in the list
-  have hcl : ∀ J < claimBig * a + claimGroup * bb + k, ∃ oe, SlotBelow lim oe ∧
-      LoadHolds rd reg oe (base * gen ^ J) ∧ ∀ c < claimCells,
-        LoadHolds rd e (claimCells * oe + c) ((A ++ B ++ cs).getD (claimCells * J + c) 0) := by
+  have hcl : ∀ J < claimBig * a + claimGroup * bb + k, ∃ oe, SlotFits lim oe ∧
+      LoadHolds rd e (oe + claimCells) (base * gen ^ J) ∧ ∀ c < claimCells,
+        LoadHolds rd e (oe + c) ((A ++ B ++ cs).getD (claimCells * J + c) 0) := by
     intro J hJ
     have hcc : (1 : ℕ) ≤ claimCells := by decide
     rcases Nat.lt_or_ge J (claimBig * a) with h1 | h1

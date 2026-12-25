@@ -53,7 +53,7 @@ theorem claimRunR_le : ∀ (n : ℕ) (a : K), n < 2 ^ 64 →
     link_omega
   | n + 1, a, hn => by
     have ih := claimRunR_le n
-      (a * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g) (by omega)
+      (a * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g) (by omega)
     have h1 := claimFromR_le h a
     rw [Auto.LeanVM.Guest.DecodeR.claimRunR.c0.price_eq]
     simp only [show n < n + 1 by omega, ↓reduceIte]
@@ -491,13 +491,13 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
       omega
   generalize (nx + ns).log2 + 1 = B at *
   have p1 := Nat.mul_le_mul_left (nx + ns)
-    (show 1086 + 306 + 1800 * B + 8100 ≤ 63492 by omega)
+    (show 1086 + 306 + 1800 * B + 9700 ≤ 65092 by omega)
   have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl) hs6
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
   have p4 := Nat.mul_le_mul_left (5 * 1086 + 4000 + claimParse + 600) (show n03 ≤ M by omega)
   have p6 := Nat.mul_le_mul_right 4900000 hraw.1
   have p7 := Nat.mul_le_mul_right 5785000 hraw.2
-  have p8 := Nat.mul_le_mul_left (63492 + kidClaim + 5785000) (show nx + ns ≤ M by omega)
+  have p8 := Nat.mul_le_mul_left (65092 + kidClaim + 5785000) (show nx + ns ≤ M by omega)
   rw [Nat.mul_comm n03] at e2
   unfold readersConst readersWord kidOutM kidClaim claimParse at *
   omega

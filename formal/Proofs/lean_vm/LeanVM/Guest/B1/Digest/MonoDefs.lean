@@ -12,7 +12,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `child_claim_list_mono_last`'s specializations
 
-`child_claim_list_mono_last(rec, region, mark, limit_g, k)` is specialized on the claims left
+`child_claim_list_mono_last(rec, entries, mark, limit_g, k)` is specialized on the claims left
 `k < CLAIM_GROUP`: `child_claim_list_mono_last__L{k}`, listed at `k` (`mlNames`).
 -/
 

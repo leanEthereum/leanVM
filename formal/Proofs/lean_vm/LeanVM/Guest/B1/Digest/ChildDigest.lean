@@ -19,13 +19,13 @@ meta import LeanVM.Guest.B1.Digest.RefSeed
 meta import LeanVM.Guest.B1.Digest.ChildDigestRef
 
 /-!
-# `child_claim_list_digest(entries, region, base, limit_g, n_g)`, linked
+# `child_claim_list_digest(entries, base, limit_g, n_g)`, linked
 
 `ccdRef` is `child_claim_list_digest` of `LeanVM/Guest/Program/`: at `n_g = 1` one `KECCAK` of the
 empty message; else `list_split`, the hint `child_mono`, and at `child_mono = g` the gap walk
 (`child_claim_list_mono`), else the walk by hinted indices (`child_claim_list_any`), the digest the
 walk's. Its calls are the program's relations (`ccd_linked`). On a memory image either walk gives
-`ChildListOut` (`ChildAnyM.out`; `monoBody_walk`, `monoSlots`): `child_claim_list_digest_sound`.
+`ChildListOut` (`ChildAnyM.out`; `monoBody_walk`, `monoFits`): `child_claim_list_digest_sound`.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -68,15 +68,15 @@ noncomputable def ccdMap : Map CcdName := ccd_map%
 theorem ccd_linked : ccdMap.checkC Fn.«child_claim_list_digest».core ccdRef = true := by
   decide +kernel
 
-/-- The gap walk gives `ChildListOut` (every mark `base`, the slots strictly increasing). -/
-private theorem out_of_mono {rd : Reader} (hm : MemOk rd) {e reg base lim b g r d0 d1 : E}
+/-- The gap walk gives `ChildListOut` (every mark `base`, each offset at least a slot past the one before). -/
+private theorem out_of_mono {rd : Reader} (hm : MemOk rd) {e base lim b g r d0 d1 : E}
     {a' b' c' : ℕ} (ha' : a' < 2 ^ 32) (hb' : b' < 8) (hc' : c' < 17) (hb : b = gen ^ a')
     (hg : g = gen ^ b') (hr : r = gen ^ c') (hn : claimBig * a' + claimGroup * b' + c' < 2 ^ 32)
-    (h : coreProgram.Rel rd fn_idx% «child_claim_list_mono» [e, reg, base, lim, b, g, r] [d0, d1]) :
-    ChildListOut rd e reg base lim (claimBig * a' + claimGroup * b' + c') [d0, d1] := by
-  obtain ⟨e, reg, base, lim, b, g, r, d0, d1, chain, hargs, hrets, hb0⟩ := child_claim_list_mono_walk h
+    (h : coreProgram.Rel rd fn_idx% «child_claim_list_mono» [e, base, lim, b, g, r] [d0, d1]) :
+    ChildListOut rd e base lim (claimBig * a' + claimGroup * b' + c') [d0, d1] := by
+  obtain ⟨e, base, lim, b, g, r, d0, d1, chain, hargs, hrets, hb0⟩ := child_claim_list_mono_walk h
   simp only [List.cons.injEq, and_true] at hargs hrets
-  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hargs
+  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hargs
   obtain ⟨rfl, rfl⟩ := hrets
   obtain ⟨a, bb, c, ha, hba, hbb, hgb, hc, hrc, os, cells, O, hlen, hw, hat, htp, hd, -, q, hq, hrq⟩ :=
     monoBody_walk hm (fun _ _ _ h => h) hb0
@@ -85,13 +85,12 @@ private theorem out_of_mono {rd : Reader} (hm : MemOk rd) {e reg base lim b g r 
   have e3 : c = c' := gen_pow_inj' (by simp only [claimGroup] at hc; omega) (by omega)
     (hrc.symm.trans hr)
   subst e1 e2 e3
-  have hO := MonoWalk.lt_order hw (by omega)
-  have hs := monoSlots hm hw hat hO hq hrq
-  refine ⟨true, fun j => os.getD j 0, cells, by rw [hat.1, hlen], fun _ i j hij hj => hw.1 i j hij (by omega),
+  have hs := monoFits hm hw hat hq hrq
+  refine ⟨true, fun j => os.getD j 0, cells, by rw [hat.1, hlen], fun _ i j hij hj => hw.step hij (by omega),
     fun j hj => ⟨hs j (by omega), ?_, (hat.2 j (by omega)).2⟩, hd, htp⟩
   simpa using (hat.2 j (by omega)).1
 
-/-- **`child_claim_list_digest` rebuilds a child's claim list at hinted slots, by either walk,
+/-- **`child_claim_list_digest` rebuilds a child's claim list at hinted offsets, by either walk,
 and computes its digest.** -/
 theorem child_claim_list_digest_sound : child_claim_list_digest_sound_Spec := by
   intro rd hm args rets h

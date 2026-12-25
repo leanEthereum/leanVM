@@ -257,42 +257,33 @@ theorem spliceS_nones {rd : Reader} {σ : Val} : ∀ (r : ℕ) (ks : List (List 
 
 variable {X : Type} [DecidableEq X]
 
-/-- `q`, a load of claim `j < k`: its coverage slot `reg · off j` at `0`, or its cells at
-`ent · (off j)^CLAIM_CELLS`. -/
-noncomputable def claimLoadB (m : Map X) (reg ent : X) (off : ℕ → X) (k : ℕ) (q : V × ℕ) : Bool :=
+/-- `q`, a load of claim `j < k`: a cell of its slot, `ent · off j`. -/
+noncomputable def claimLoadB (m : Map X) (ent : X) (off : ℕ → X) (k : ℕ) (q : V × ℕ) : Bool :=
   (List.range k).any fun j =>
-    (Tm.eqb (m.h q.1) (.mul (.v reg) (.v (off j))) && q.2 == 0) ||
-      (Tm.eqb (m.h q.1) (.mul (.v ent) ((Tm.v (off j)).powC claimCells)) && decide (q.2 < claimCells))
+    Tm.eqb (m.h q.1) (.mul (.v ent) (.v (off j))) && decide (q.2 < slotCells)
 
 /-- **Loads of `k` claims or at given bases**: each a claim's (`claimLoadB`) or one of `bs`, a term
 and an offset. -/
-noncomputable def loadsB (m : Map X) (reg ent : X) (off : ℕ → X) (k : ℕ) (bs : List (Tm X × ℕ))
+noncomputable def loadsB (m : Map X) (ent : X) (off : ℕ → X) (k : ℕ) (bs : List (Tm X × ℕ))
     (ls : List (V × ℕ)) : Bool :=
-  ls.all fun q => claimLoadB m reg ent off k q || bs.any fun b => Tm.eqb (m.h q.1) b.1 && q.2 == b.2
+  ls.all fun q => claimLoadB m ent off k q || bs.any fun b => Tm.eqb (m.h q.1) b.1 && q.2 == b.2
 
-/-- **The loads' addresses** at a valuation of the names: claim `j`'s slot `g^(rg + o (s + j))`, its
-cells from `g^(eP + CLAIM_CELLS · o (s + j))`, or a base's. -/
-theorem loadsB_sound {m : Map X} {reg ent : X} {off : ℕ → X} {k : ℕ} {bs : List (Tm X × ℕ)}
-    {ls : List (V × ℕ)} (h : loadsB m reg ent off k bs ls = true) {ρ : X → E} {rg eP s : ℕ}
-    {o : ℕ → ℕ} (hreg : ρ reg = gen ^ rg) (hent : ρ ent = gen ^ eP)
-    (hoff : ∀ j < k, ρ (off j) = gen ^ o (s + j)) {q : V × ℕ} (hq : q ∈ ls) :
-    (∃ j < k, (m.sig ρ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rg + o (s + j))) ∨
-      (∃ j < k, ∃ c < claimCells, (m.sig ρ q.1).limb 0 * addressOfIndex q.2 =
-        addressOfIndex (eP + claimCells * o (s + j) + c)) ∨
+/-- **The loads' addresses** at a valuation of the names: claim `j`'s slot's cells,
+from `g^(eP + SLOT_CELLS · o (s + j))`, or a base's. -/
+theorem loadsB_sound {m : Map X} {ent : X} {off : ℕ → X} {k : ℕ} {bs : List (Tm X × ℕ)}
+    {ls : List (V × ℕ)} (h : loadsB m ent off k bs ls = true) {ρ : X → E} {eP s : ℕ}
+    {o : ℕ → ℕ} (hent : ρ ent = gen ^ eP)
+    (hoff : ∀ j < k, ρ (off j) = gen ^ (slotCells * o (s + j))) {q : V × ℕ} (hq : q ∈ ls) :
+    (∃ j < k, ∃ c < slotCells, (m.sig ρ q.1).limb 0 * addressOfIndex q.2 =
+        addressOfIndex (eP + slotCells * o (s + j) + c)) ∨
       ∃ b ∈ bs, m.sig ρ q.1 = b.1.eval ρ ∧ q.2 = b.2 := by
   have hq' := List.all_eq_true.mp h q hq
   simp only [claimLoadB, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq, List.mem_range] at hq'
-  rcases hq' with ⟨j, hj, ⟨he, h0⟩ | ⟨he, hc⟩⟩ | ⟨b, hb, he, h2⟩
-  · refine Or.inl ⟨j, hj, ?_⟩
-    rw [Map.sig, Tm.eqb_sound he, Tm.eval, Tm.eval, Tm.eval, hreg, hoff j hj, ← pow_add, h0,
-      Da.limb0_gen_pow_mul, Nat.add_zero]
-  · refine Or.inr (Or.inl ⟨j, hj, q.2, hc, ?_⟩)
-    rw [Map.sig, Tm.eqb_sound he, Tm.eval, Tm.powC_eval ρ _ (by decide), Tm.eval, Tm.eval, hent, hoff j hj,
-      ← pow_mul, ← pow_add, Da.limb0_gen_pow_mul]
-    congr 1
-    ring
-  · exact Or.inr (Or.inr ⟨b, hb, by rw [Map.sig, Tm.eqb_sound he], h2⟩)
+  rcases hq' with ⟨j, hj, he, hc⟩ | ⟨b, hb, he, h2⟩
+  · refine Or.inl ⟨j, hj, q.2, hc, ?_⟩
+    rw [Map.sig, Tm.eqb_sound he, Tm.eval, Tm.eval, Tm.eval, hent, hoff j hj, ← pow_add, Da.limb0_gen_pow_mul]
+  · exact Or.inr ⟨b, hb, by rw [Map.sig, Tm.eqb_sound he], h2⟩
 
 /-- An index hint of the name `x`: `child_claim_index` into one value the map names `x`. -/
 noncomputable def idxHintB (m : Map X) (x : X) : Option (String × Dest) → Bool

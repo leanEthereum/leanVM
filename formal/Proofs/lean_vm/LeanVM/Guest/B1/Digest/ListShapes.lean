@@ -128,7 +128,7 @@ def anyQ (n : ℕ) (σ : Val) : Prop :=
 /-- `child_claim_list_any`'s last digest's call. -/
 def anyLast (n : ℕ) : Call :=
   ⟨cclNames[lastIdx n]!, [.n (val% «child_claim_list_any» "last"), .n (val% «child_claim_list_any» "entries_ptr"),
-    .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "s8#6"),
+    .n (val% «child_claim_list_any» "s8#6"),
     .n (val% «child_claim_list_any» "last_g")], [.n (val% «child_claim_list_any» "d0"),
     .n (val% «child_claim_list_any» "d1")], true⟩
 
@@ -137,12 +137,12 @@ last digest `cclNames[lastIdx n]`. -/
 def anyCalls (n : ℕ) (_ : Val) : List Call :=
   [⟨fn_idx% «child_claim_list_any_loop0», [.n (val% «child_claim_list_any» "s3#2"),
       .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "entries_ptr"),
-      .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "base"),
+      .n (val% «child_claim_list_any» "base"),
       .n (val% «child_claim_list_any» "last_g"), .n (val% «child_claim_list_any» "chain")], [],
       decide (bigsOf n ≠ 0)⟩,
     ⟨fn_idx% «child_claim_list_any_loop1», [.n (val% «child_claim_list_any» "s6#2"),
       .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "entries_ptr"),
-      .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "mid_base"),
+      .n (val% «child_claim_list_any» "mid_base"),
       .n (val% «child_claim_list_any» "last_g"), .n (val% «child_claim_list_any» "mid")], [],
       decide (groupsOf n ≠ 0)⟩,
     anyLast n]
@@ -170,7 +170,7 @@ def monoQ (n : ℕ) (σ : Val) : Prop :=
 
 /-- `child_claim_list_mono`'s last digest's call, on the last record. -/
 def monoLast (n : ℕ) : Call :=
-  ⟨mlNames[lastIdx n]!, [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"),
+  ⟨mlNames[lastIdx n]!, [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "entries_ptr"),
     .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")],
     [.n (val% «child_claim_list_mono» "d0"), .n (val% «child_claim_list_mono» "d1")], true⟩
 
@@ -213,12 +213,12 @@ def ccQH (n : ℕ) (h : E) (σ : Val) : Prop :=
 /-- The walk's call: `child_claim_list_mono` or `child_claim_list_any`. -/
 def ccWalkCall (mono : Bool) : Call :=
   if mono then ⟨fn_idx% «child_claim_list_mono», [.n (val% «child_claim_list_digest» "entries_ptr"),
-      .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"),
+      .n (val% «child_claim_list_digest» "base"),
       .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"),
       .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")],
       [.n (val% «child_claim_list_digest» "d0@1"), .n (val% «child_claim_list_digest» "d1@1")], true⟩
   else ⟨fn_idx% «child_claim_list_any», [.n (val% «child_claim_list_digest» "entries_ptr"),
-      .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"),
+      .n (val% «child_claim_list_digest» "base"),
       .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"),
       .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")],
       [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")], true⟩

@@ -12,7 +12,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `child_claim_list_last`'s specializations
 
-`child_claim_list_last(state, entries, region, marks, last_g, k)` is specialized on the claims left
+`child_claim_list_last(state, entries, marks, last_g, k)` is specialized on the claims left
 `k < CLAIM_GROUP`: `child_claim_list_last__L{k}`, listed at `k` (`cclNames`).
 -/
 

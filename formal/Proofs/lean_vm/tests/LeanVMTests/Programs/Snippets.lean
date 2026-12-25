@@ -31,34 +31,37 @@ def windowTable : B Word := do
   let t ← call1 exponentTables []
   val (t * GEN ^ WIN_TAB_AT)
 
-/-- `child_claim_list_digest` over a hinted table of two claims, its marks from `g^3`, its walk bounded by `g^2`, and
-a hinted count. -/
+/-- A table of `slots` claims, a hint each. -/
+def claimTable (slots : Nat) : B Word := do
+  let table ← B.heapBuf (SLOT_CELLS * slots)
+  for i in [0:slots] do
+    hint_witness table[SLOT_CELLS * i:SLOT_CELLS * i + CLAIM_CELLS] "claims"
+  pure table
+
+/-- `child_claim_list_digest` over a hinted table of two claims, its marks from `MARK g^3`, and a hinted count. -/
 def childWalk : TestProgram := snippet "child_walk" do
   let n ← hint_witness "n"
-  let table ← B.heapBuf 16
-  hint_witness table[0:2 * CLAIM_CELLS] "claims"
-  let cover ← B.heapBuf 2
-  let g3 ← val (GEN ^ 3)
-  let g2 ← val (GEN ^ 2)
-  let d ← callN childClaimListDigest [table, cover, g3, g2, n] 2
+  let table ← claimTable 2
+  let mark ← val (MARK * GEN ^ 3)
+  let size ← val (GEN ^ (2 * SLOT_CELLS))
+  let d ← callN childClaimListDigest [table, mark, size, n] 2
   assertPublic d[0]! d[1]!
 
 /-- `claim_list_digest` of a hinted count over a table of `slots` claims, the table filled by the list's hints. -/
 def claimListOwn (slots : Nat) : TestProgram := snippet "claim_list_own" do
   let n ← hint_witness "n"
-  let table ← B.heapBuf (CLAIM_CELLS * slots)
+  let table ← B.heapBuf (SLOT_CELLS * slots)
   let d ← claimListDigest.call table n
   assertPublic d.1 d.2
 
-/-- `child_claim_list_digest` of a hinted count over a hinted table of `slots` claims, its marks from `g^3`, its walk
-bounded by the count. -/
+/-- `child_claim_list_digest` of a hinted count over a hinted table of `slots` claims, its marks from `MARK g^3`, its
+walk bounded by the count. -/
 def childList (name : String) (slots : Nat) : TestProgram := snippet name do
   let n ← hint_witness "n"
-  let table ← B.heapBuf (CLAIM_CELLS * slots)
-  hint_witness table[0:CLAIM_CELLS * slots] "claims"
-  let cover ← B.heapBuf slots
-  let g3 ← val (GEN ^ 3)
-  let d ← callN childClaimListDigest [table, cover, g3, n, n] 2
+  let table ← claimTable slots
+  let mark ← val (MARK * GEN ^ 3)
+  let size ← val (n ^ SLOT_CELLS)
+  let d ← callN childClaimListDigest [table, mark, size, n] 2
   assertPublic d[0]! d[1]!
 
 /-- `column_selector` at a hinted column log, over the selector tables of a hinted point, its nibbles past the stack zero. -/

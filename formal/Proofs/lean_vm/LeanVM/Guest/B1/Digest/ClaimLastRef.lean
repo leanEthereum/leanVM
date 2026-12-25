@@ -11,11 +11,11 @@ import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Digest.ChildLastRef
 
 /-!
-# `claim_list_last(state, blk, k)`, from its source
+# `claim_list_last(state, slots, k)`, from its source
 
 `clRef k` is `claim_list_last` of `LeanVM/Guest/Program/` read line by line
 (`LeanVM.Guest.Ref.Lang`) at the count `k`: for `k = 0` the record `state` read (`recLoads`) and
-the padding block continuing its state; else the `CLAIM_CELLS · k` cells read at `blk`, the record,
+the padding block continuing its state; else the `k` claims' cells read in the slots from `slots`, the record,
 and their hash continuing the record's state. `clRef_sem` is its meaning `ClaimLastM`.
 -/
 
@@ -29,7 +29,7 @@ open LeanVM.Core.Value.Keccak
 /-- The names of `claim_list_last`. -/
 inductive ClName where
   | st | blk
-  /-- Cell `i` of the claims at `blk`. -/
+  /-- Cell `i` of the claims at `slots`. -/
   | cell (i : ℕ)
   /-- Cell `c` of the record `state`. -/
   | rc (c : ℕ)
@@ -51,25 +51,25 @@ instance : Coded ClName where
 /-- The `n` claim cells. -/
 def clMsg (n : ℕ) : List (Tm ClName) := (List.range n).map fun i => .v (.cell i)
 
-/-- **`claim_list_last(state, blk, k)`.** -/
+/-- **`claim_list_last(state, slots, k)`.** -/
 def clRef (k : ℕ) : Func ClName where
   params := [.st, .blk]
   body := if k = 0 then
       recLoads .rc (.v .st) 0 ++ chainC (recTms .rc) (fun j => .v (.run j)) ((padCells [0] 0).map Tm.const) 1
         true [.v (.out 0), .v (.out 1)]
     else
-      unroll 0 (claimCells * k) (fun i => [.load (.v (.cell i)) (.v .blk) i]) ++ recLoads .rc (.v .st) 0 ++
+      unroll 0 (claimCells * k) (fun i => [.load (.v (.cell i)) (.v .blk) (slotAt i)]) ++ recLoads .rc (.v .st) 0 ++
         chainC (recTms .rc) (fun j => .v (.run j)) (appR (clMsg (claimCells * k))
           ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k)) true
           [.v (.out 0), .v (.out 1)]
   rets := [.v (.out 0), .v (.out 1)]
 
-/-- **`claim_list_last(state, blk, k)`'s meaning**: the state `init` of the record `state`, and the
-`CLAIM_CELLS · k` cells at `blk` hashed from it, padded, into the digest's cells (for `k = 0` the
+/-- **`claim_list_last(state, slots, k)`'s meaning**: the state `init` of the record `state`, and the
+`CLAIM_CELLS · k` cells of the claims in the slots from `slots` hashed from it, padded, into the digest's cells (for `k = 0` the
 padding block alone). -/
 def ClaimLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [st, blk], [d0, d1] => ∃ init, RecAt rd st init ∧ ∃ cells : List E,
-      cells.length = claimCells * k ∧ ReadsAt rd blk cells ∧
+      cells.length = claimCells * k ∧ SlotsAt rd blk cells ∧
       ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true [d0, d1]
   | _, _ => False
 
@@ -89,8 +89,8 @@ private theorem const_eval (ρ : ClName → E) (l : List E) : (l.map Tm.const).m
   simp [Function.comp_def, Tm.eval]
 
 private theorem reads_iff (ρ : ClName → E) (n : ℕ) :
-    Cmd.SatList rd ρ (unroll 0 n (fun i => [.load (.v (.cell i)) (.v .blk) i])) ↔
-      ReadsAt rd (ρ .blk) ((List.range n).map fun i => ρ (.cell i)) := by
+    Cmd.SatList rd ρ (unroll 0 n (fun i => [.load (.v (.cell i)) (.v .blk) (slotAt i)])) ↔
+      SlotsAt rd (ρ .blk) ((List.range n).map fun i => ρ (.cell i)) := by
   rw [Cmd.satList_unroll]
   constructor
   · intro h i hi
@@ -114,7 +114,7 @@ theorem clRef_sem (k : ℕ) (rd : Reader) (args rets : List E) :
     · rename_i hk
       subst hk
       rw [Cmd.satList_append, rec_iff] at hb
-      refine ⟨_, hb.1, [], rfl, readsAt_nil _ _, ?_⟩
+      refine ⟨_, hb.1, [], rfl, slotsAt_nil _ _, ?_⟩
       have := chainC_chainR hb.2
       rw [const_eval] at this
       exact chain_zero.mp this

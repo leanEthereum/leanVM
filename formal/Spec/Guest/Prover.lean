@@ -52,6 +52,9 @@ def claimGroup : Nat := 17
 /-- The guest's `CLAIM_BIG`: the claims the main list loop absorbs per frame, `8` groups. -/
 def claimBig : Nat := claimGroup * 8
 
+/-- The guest's `SLOT_CELLS`: a claim table's cells a slot, a claim's five, then its coverage mark. -/
+def slotCells : Nat := 6
+
 /-- The guest's `DIGIT_GROUP`: the codeword digits leanXMSS's chain walk dispatches on at a time,
 a byte of the digest. -/
 def digitGroup : Nat := 4
@@ -504,13 +507,13 @@ def slotGaps : Nat → List Nat → List Nat
 
 /-- A child's slots in one scheme's region, if any: the split, then, strictly increasing, the
 flag `1` (`child_mono`) and the gaps (`child_claim_gap`), else the flag `0` and the slots
-(`child_claim_index`). -/
+(`child_claim_index`), counted in cells. -/
 def childSlotPushes (offsets : List Nat) : List (String × Entry) :=
   if offsets = [] then [] else
     ("signers_split", listSplit offsets.length) ::
       if increasing offsets then
-        ("child_mono", [count 1]) :: (slotGaps 0 offsets).map fun d ↦ ("child_claim_gap", [count d])
-      else ("child_mono", [count 0]) :: offsets.map fun o ↦ ("child_claim_index", [count o])
+        ("child_mono", [count 1]) :: (slotGaps 0 offsets).map fun d ↦ ("child_claim_gap", [count (slotCells * d)])
+      else ("child_mono", [count 0]) :: offsets.map fun o ↦ ("child_claim_index", [count (slotCells * o)])
 
 /-- The batching's hints: each round's `(g(1), g(∞))` (`bc_sumcheck_msgs`), and the bytecode's
 value at the end (`bc_star_hint`). -/
@@ -549,9 +552,9 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   listPushes "claims" (s.claims.sphincs.map sCells) ++
   (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
   (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
-    ("raw_index", [count slot]) :: xmssHints c.1.1 c.1.2 c.2) ++
+    ("raw_index", [count (slotCells * slot)]) :: xmssHints c.1.1 c.1.2 c.2) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
-    ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
+    ("sp_raw_index", [count (slotCells * slot)]) :: sphincsHints c.1.1 c.1.2 c.2) ++
   ((w.children.zip xr.childSlots).zip sr.childSlots).flatMap (fun ((c, xs), ss) ↦
     ("child_meta",
         [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::

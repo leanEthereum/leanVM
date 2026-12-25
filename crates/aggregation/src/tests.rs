@@ -9,8 +9,9 @@ use super::hints::{
 };
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
-    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, claim_list_digest, frame_parts, lean_sphincs_claim_cells,
-    lean_sphincs_claim_hint, lean_xmss_claim_cells, lean_xmss_claim_hint, list_split, statement_digest,
+    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, SLOT_CELLS, claim_list_digest, frame_parts,
+    lean_sphincs_claim_cells, lean_sphincs_claim_hint, lean_xmss_claim_cells, lean_xmss_claim_hint, list_split,
+    statement_digest,
 };
 use super::*;
 use dispatch::TieredProver;
@@ -243,7 +244,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (17, "777e1bed2bb1c975412e2a8bf6a3682a7c0295b1235069390081dc05dd1f78b4"),
+        (17, "47565113e5796abd7328627914c3beb59d3280773d9fe0e477bd0a5e6484913e"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -643,6 +644,31 @@ fn forged_lean_xmss_hints_are_rejected() {
     }
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], signers.clone(), vec![], &[]);
+    }
+}
+
+/// A covered claim sits on a slot of its table: a raw signature's or a child's claim moved off its slot by less than a
+/// slot, or past the table's last, is refused, on the gap walk and by offsets.
+#[test]
+fn a_claim_off_its_slot_is_rejected() {
+    let signers = get_signers(4);
+    let moves = |stream: &'static str, at: usize, by: F192| -> Forgery {
+        Box::new(move |hints: &mut Hints| hints.entry_mut(stream, at)[0] *= by)
+    };
+    for by in 1..=SLOT_CELLS {
+        for (at, by) in [(0, count(by)), (1, count(by)), (1, count(by).inv())] {
+            assert_forgery_rejected(moves("raw_index", at, by), &[], signers[..2].to_vec(), vec![], &[]);
+        }
+    }
+    let child = prove(&[], &signers[..2], &[]);
+    let overlapping = prove(&[], &signers[1..3], &[]);
+    for by in 1..=SLOT_CELLS {
+        let gap = moves("child_claim_gap", 0, count(by));
+        assert_forgery_rejected(gap, std::slice::from_ref(&child), signers[2..].to_vec(), vec![], &[]);
+        for by in [count(by), count(by).inv()] {
+            let offset = moves("child_claim_index", 0, by);
+            assert_forgery_rejected(offset, &[child.clone(), overlapping.clone()], vec![], vec![], &[]);
+        }
     }
 }
 
@@ -2769,18 +2795,19 @@ fn test_claim(i: usize) -> [F192; CLAIM_CELLS] {
 }
 
 /// A child list walked by gaps (`child_claim_list_mono`) moves strictly forward. A
-/// child may declare a claim twice, and a gap of `g^-1` would walk the copy back onto
+/// child may declare a claim twice, and a gap of a slot back would walk the copy back onto
 /// the slot it just covered, with the same coverage mark, so write-once memory alone
 /// would not see it: only the gap's `assert_gpow` does.
 #[test]
 fn a_child_walk_cannot_step_back() {
     let guest = guest_snippet("child_walk");
     let claim = test_claim;
-    let table: Vec<F192> = [claim(0), claim(1)].concat();
     let walk = |child: &[[F192; CLAIM_CELLS]], gaps: &[F192]| {
         let mut hints = Hints::default();
         hints.push("n", vec![count(child.len())]);
-        hints.push("claims", table.clone());
+        for i in 0..2 {
+            hints.push("claims", claim(i).to_vec());
+        }
         hints.push("signers_split", list_split(child.len()));
         hints.push("child_mono", vec![count(1)]);
         for &gap in gaps {
@@ -2789,7 +2816,7 @@ fn a_child_walk_cannot_step_back() {
         execute(&guest, &hints.0, claim_list_digest(child.iter().copied()))
     };
     assert!(walk(&[claim(0), claim(1)], &[count(0), count(0)]).is_ok());
-    let back = count(1).inv();
+    let back = count(SLOT_CELLS).inv();
     assert!(
         walk(&[claim(0), claim(0)], &[count(0), back]).is_err(),
         "a walk revisited a slot"
@@ -2820,7 +2847,9 @@ fn claim_lists_hash_as_the_host_at_every_split() {
         for mono in [false, true] {
             let mut hints = Hints::default();
             hints.push("n", vec![count(n)]);
-            hints.push("claims", (0..SLOTS).flat_map(claim).collect());
+            for i in 0..SLOTS {
+                hints.push("claims", claim(i).to_vec());
+            }
             if n > 0 {
                 hints.push("signers_split", list_split(n));
                 hints.push("child_mono", vec![count(usize::from(mono))]);
@@ -2829,7 +2858,7 @@ fn claim_lists_hash_as_the_host_at_every_split() {
                 let (stream, entry) = if mono {
                     ("child_claim_gap", 0)
                 } else {
-                    ("child_claim_index", i)
+                    ("child_claim_index", SLOT_CELLS * i)
                 };
                 hints.push(stream, vec![count(entry)]);
             }
@@ -2853,14 +2882,16 @@ fn a_child_claims_top_limbs_are_checked() {
     let run = |claims: &[[F192; CLAIM_CELLS]], mono: bool| {
         let mut hints = Hints::default();
         hints.push("n", vec![count(n)]);
-        hints.push("claims", claims.as_flattened().to_vec());
+        for claim in claims {
+            hints.push("claims", claim.to_vec());
+        }
         hints.push("signers_split", list_split(n));
         hints.push("child_mono", vec![count(usize::from(mono))]);
         for i in 0..n {
             let (stream, entry) = if mono {
                 ("child_claim_gap", 0)
             } else {
-                ("child_claim_index", i)
+                ("child_claim_index", SLOT_CELLS * i)
             };
             hints.push(stream, vec![count(entry)]);
         }

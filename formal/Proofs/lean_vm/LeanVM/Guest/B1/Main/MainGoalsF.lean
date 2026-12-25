@@ -83,7 +83,7 @@ open LeanVM.Guest.B1 (Returns bufL)
 the declared count's `b`. -/
 def mfσ1 (x N a b : E) : Val :=
   let d := b * x
-  B1.Val.ofArgs [x, N, a, b, d, d * d, d * d * (d * d), d * d * (d * d) * d, a * (d * d * (d * d) * d),
+  B1.Val.ofArgs [x, N, a, b, d, d * d, d * d * d, d * d * d * (d * d * d), a * (d * d * d * (d * d * d)),
     word 2 0, x * word 2 0, x * word 2 0 + N, word 2 0, x * word 2 0]
 
 theorem mfL1_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
@@ -149,14 +149,14 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest
 /-- `main`'s buffer `i`'s first word. -/
 abbrev mfB (i : ℕ) : ℕ := (Memory.bases (fp + fs fn_idx% «main») (mSizes (hData iv s w))).getD i 0
 
-theorem mf_mem {i : ℕ} (hi : i < 9) :
+theorem mf_mem {i : ℕ} (hi : i < 8) :
     (mfB fs fp iv s w i, (hOwn iv s w).getD i []) ∈ bufL (fp + fs fn_idx% «main») (mSizes (hData iv s w))
       (hOwn iv s w) :=
   mf_mem_bufL _ _ _ i (by simp only [mSizes, List.length_cons, List.length_nil]; omega)
     (by simp only [hOwn, List.length_cons, List.length_nil]; omega)
 
 /-- **Buffer `i` holds `main`'s honest words.** -/
-theorem mf_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 9) :
+theorem mf_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 8) :
     ReadsAt rd (gen ^ mfB fs fp iv s w i) ((hOwn iv s w).getD i []) :=
   Da.reads_of_memL (memL_append.mp h).1 (mf_mem fs fp iv s w hi)
 

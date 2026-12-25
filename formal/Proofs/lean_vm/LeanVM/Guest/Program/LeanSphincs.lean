@@ -194,7 +194,7 @@ inline_fn spTopWindow (c0 t : Word) (nodeTail cur sib q hx dg : List V) (acc : F
   dsts[0] := acc + Ex.act (B.const (natWord (topFold b lo n)))
 
 set_option maxHeartbeats 4000000 in
-/-- `signer` is one entry of the leanSPHINCS coverage table, written from the claim's hint (`claim_cells`); `tabs` is the window table. The run fails unless the signature verifies. -/
+/-- `signer` is the claim cells of one slot of the leanSPHINCS claim table, written from the claim's hint (`claim_cells`); `tabs` is the window table. The run fails unless the signature verifies. -/
 inline_fn verifyLeanSphincs (signer tabs : Word) : Unit := do
   let h ← B.stackBuf CLAIM_HINT
   hint_witness h "sp_claim"

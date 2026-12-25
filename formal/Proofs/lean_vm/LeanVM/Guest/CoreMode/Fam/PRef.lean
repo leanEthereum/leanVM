@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Memory.HonestX
 public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.CoreMode.Fam.SlotPops
 public meta import LeanVM.Guest.CoreRef
 import Mathlib.Tactic.NormNum
 
@@ -22,7 +23,7 @@ on some reader (`HonestAt`: valid, placed, its frames' cells consistent), every 
 its two header words, and `img`, of at most `2^28` words, covers the honest writes (`Covers`), so `T`
 is valid on it (`Covers.valid`) and every frame cell reads back there; a node's parameters are its
 frame's cells from `2`, and a callee's header names its caller's frame, or keeps the caller's at a
-loop helper's last call.
+loop helper's last call; and the offsets into claim tables its nodes pop are whole slots (`SlotQ`).
 
 The families' soundness is stated at the honest instances of such a run (`honestInsts`), so that it
 holds at any placement that provides these facts: the back end's (the compiler's own checks give
@@ -71,6 +72,8 @@ structure PRef.Ok (r : PRef) : Prop where
     ∀ fn, coreProgram.find? f = some fn → ∀ es vs, walk σ fn.body = .ret es vs → ∀ i c, (calls es)[i]? = some c →
       (fn.loop = true ∧ i + 1 = (calls es).length → r.H I i = I.hdr) ∧
       (¬ (fn.loop = true ∧ i + 1 = (calls es).length) → (r.H I i).2 = ofK (addressOfIndex I.fp))
+  /-- The slots' offsets and gaps the nodes pop are whole slots, as an honest run hints them. -/
+  slots : r.T.Every SlotQ
 
 namespace PRef.Ok
 
@@ -108,6 +111,10 @@ theorem frame_le {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r
 theorem frame_le28 {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) : I.fp + r.fs f ≤ 2 ^ 28 :=
   le_trans (hr.frame_le hI ht) (Nat.pow_le_pow_right (by norm_num) hr.log28)
+
+/-- **An honest instance's hinted offsets into claim tables are whole slots.** -/
+theorem slotQ {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) : I.t.Every SlotQ :=
+  every_insts r.T _ r.hdr hr.slots I hI
 
 end PRef.Ok
 

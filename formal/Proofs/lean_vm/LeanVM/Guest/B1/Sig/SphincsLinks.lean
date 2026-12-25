@@ -75,7 +75,7 @@ def sphFq0M : List Nat :=
 
 /-- The values the segment's names start from (`sphPre`). -/
 def sphPreM : List V :=
-  [.n (val% «main_loop3» "s3#3"), .n (val% «main_loop3» "tabs")] ++
+  [.n (val% «main_loop3» "slot"), .n (val% «main_loop3» "tabs")] ++
     (List.range 14).map (fun j => .n (val% «main_loop3» "hx[0]" + j)) ++
     (List.range 21).map (fun k => .n (val% «main_loop3» "q[0]" + k)) ++
     ((List.range 17).flatMap fun ch => (List.range 6).map fun z => .n (sphFq0M.getD ch 0 + z))
@@ -145,7 +145,7 @@ attribute [local term_elab sphincsKsStx] elabSphincsKs
 @[expose] public section
 
 /-- Where the check starts: the claim's hint, after `main_loop3`'s eleven statements of prelude. -/
-def sphPP : ℕ := 11
+def sphPP : ℕ := 5
 
 /-- Where it ends: the counter's step. -/
 def sphEndPos : ℕ := pos% «main_loop3» "s5#0"
@@ -153,14 +153,14 @@ def sphEndPos : ℕ := pos% «main_loop3» "s5#0"
 /-- **`verify_lean_sphincs`'s statements in `main_loop3`.** -/
 noncomputable def sphSeg : List Stmt := ((Fn.«main_loop3».core).body.drop sphPP).take (sphEndPos - sphPP)
 
-/-- The claim's pointer, an entry of the coverage table. -/
-abbrev sphSigner : V := .n (val% «main_loop3» "s3#3")
+/-- The claim's pointer, a slot of the claim table. -/
+abbrev sphSigner : V := .n (val% «main_loop3» "slot")
 
 /-- The window table `tabs`, `main`'s. -/
 abbrev sphBb : V := .n (val% «main_loop3» "tabs")
 
 /-- The map, computed at elaboration. -/
-noncomputable def sphMap : Map SphName := sphincs_map% 11 434
+noncomputable def sphMap : Map SphName := sphincs_map% 5 428
 
 /-- The statements' pieces: the prologue with the first FORS tree, three trees a piece, the FORS key
 with the bottom layer, the middle layer, the top layer's call with its first window, its second
@@ -174,7 +174,7 @@ def sphRefCuts : List ℕ := 61 :: List.replicate 5 6 ++ [4, 3, 2, 2, 2, 1, 1]
 abbrev sphN : ℕ := 14
 
 /-- The values known before each piece and after the last, computed at elaboration. -/
-def sphKs : List ℕ := sphincs_ks% 11 434
+def sphKs : List ℕ := sphincs_ks% 5 428
 
 /-- Each FORS tree's first `fq` value. -/
 def sphFq0 : List ℕ :=

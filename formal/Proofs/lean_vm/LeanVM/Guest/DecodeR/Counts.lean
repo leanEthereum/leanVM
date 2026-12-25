@@ -6,6 +6,7 @@ import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.EndFinal
 import LeanVM.Guest.B1.Main.Decode
+import LeanVM.Guest.B1.Main.Holders
 import LeanVM.Core.Value.Bits
 
 /-!
@@ -89,8 +90,8 @@ theorem le_of_injOn_range {n m : ℕ} (f : ℕ → ℕ) (hf : ∀ i < n, f i < m
     (by intro i hi j hj h; exact hinj i (by simpa using hi) j (by simpa using hj) h)
   simpa using this
 
-/-- **Each raw signature owns a slot of its region** (`raw_slots`: the slot holds its mark, so
-distinct signatures own distinct slots): each scheme's raw signatures are at most its slots. -/
+/-- **Each raw signature owns a slot of its region** (`writers`: no two writers
+share a slot): each scheme's raw signatures are at most its slots. -/
 theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
     gLog (End.mainValWith t.memory.read (.n 2)) ≤ gLog (End.mainValWith t.memory.read (.n (val% «main» "lx_slots_g"))) ∧
       gLog (End.mainValWith t.memory.read (.n 5)) ≤
@@ -100,9 +101,15 @@ theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestPr
   have hpow : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hT := total_lt hκ (L := t.memory) rfl MF
   obtain ⟨-, h22, h2, h5, -⟩ := counts_valid hD hv
-  generalize End.mainValWith t.memory.read = σ at MF hT h22 h2 h5 ⊢
+  obtain ⟨wX, wS, rx, rs, hR⟩ := raw_slots_of (memOk_valid hv) MF (loop2Out_valid hv) (loop3Out_valid hD hv)
+  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg (End.mainValWith t.memory.read) 6,
+      KidOk (Located.RLg t.memory) t.memory.read (End.mainValWith t.memory.read) c (Kr c) := by
+    choose! Kr hK using kid_rec (memOk_valid hv) hD.childClaimList MF
+    exact ⟨Kr, hK⟩
+  generalize End.mainValWith t.memory.read = σ at MF hT h22 h2 h5 hR hK ⊢
+  have hW := writers MF hK hR
+  have hRT := raw_le_total hW
   unfold LXS LSS at hT
-  obtain ⟨rx, rs, hrx, hrs⟩ := raw_slots MF
   have hx : gLog (σ (.n (val% «main» "lx_slots_g"))) = LXS σ := by
     rw [MF.lxs, gLog_gen_pow (by omega)]
   have hs : gLog (σ (.n (val% «main» "lean_sphincs_slots_g"))) = LSS σ := by
@@ -111,12 +118,17 @@ theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestPr
   rw [← lg_eq_gLog] at h2 h5
   rw [← lg_eq_gLog σ 2, ← lg_eq_gLog σ 5, hx, hs]
   rw [hx, hs] at h22
-  refine ⟨le_of_injOn_range rx (fun i hi ↦ (hrx i hi).1) fun i hi j hj h ↦ ?_,
-    le_of_injOn_range rs (fun i hi ↦ (hrs i hi).1) fun i hi j hj h ↦ ?_⟩
-  · have := loadHolds_unique (hrx i hi).2 (h ▸ (hrx j hj).2)
-    exact gen_pow_inj (by omega) (by omega) this
-  · have := loadHolds_unique (hrs i hi).2 (h ▸ (hrs j hj).2)
-    have := gen_pow_inj (by omega) (by omega) this
+  refine ⟨le_of_injOn_range (fun i ↦ rx i / slotCells) (fun i hi ↦ ?_) fun i hi j hj h ↦ ?_,
+    le_of_injOn_range (fun j ↦ rs j / slotCells) (fun i hi ↦ ?_) fun i hi j hj h ↦ ?_⟩
+  · have := (hR.x i hi).1
+    simp only [slotCells] at *; omega
+  · exact hW.inj i (by omega) j (by omega) (by rw [slOf_rx hi, slOf_rx hj]; exact h)
+  · have := (hR.s i hi).1
+    simp only [slotCells] at *; omega
+  · have := hW.inj (lg σ 2 + i) (by omega) (lg σ 2 + j) (by omega) (by
+      rw [slOf_rs (by omega) (by omega), slOf_rs (by omega) (by omega), Nat.add_sub_cancel_left,
+        Nat.add_sub_cancel_left]
+      exact congrArg (LXS σ + ·) h)
     omega
 
 /-- **`main`'s running counts rise**: on a valid execution, the claims before child `c + 1`
@@ -138,8 +150,8 @@ theorem written_mono (hD : End.DecoderObligations) (hv : ValidExecution guestPro
   have a1 := a_lt MF hK (c := c) (by omega)
   have a2 := a_lt MF hK (c := c + 1) (by omega)
   rw [memAt_of_load (written_eq MF hK c (by omega)),
-    memAt_of_load (written_eq MF hK (c + 1) (by omega)), gLog_gen_pow (by omega),
-    gLog_gen_pow (by omega), Segs.a_succ]
+    memAt_of_load (written_eq MF hK (c + 1) (by omega)), gLog_mark (by omega),
+    gLog_mark (by omega), Segs.a_succ]
   omega
 
 omit [Compiled.Cpl.GuestChecks] in

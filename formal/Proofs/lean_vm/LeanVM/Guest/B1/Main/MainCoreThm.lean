@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.B1.Da.VerifyDefs
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.Tower
 import LeanVM.Guest.B1.Fs.Templates
 import Mathlib.Tactic.Ring
@@ -151,21 +152,35 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     rw [gM (val% «main» "lean_sphincs_slots_g") (val% «main» "meta[3]") (val% «main» "meta[4]") (by norm_num) (by norm_num) (mD rfl), v3, v4, pow_add]
   have v42 : σ (.n (val% «main» "n_total_g")) = gen ^ m.total := by
     rw [gM (val% «main» "n_total_g") (val% «main» "lx_slots_g") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl), v40, v41, ← pow_add]; rfl
-  have v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (claimCells * (m.nlx + m.nxd)) := by
-    rw [gM (val% «main» "lx_table_size") (val% «main» "lx_table_size~1") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl),
-      gM (val% «main» "lx_table_size~1") (val% «main» "lx_table_size~0") (val% «main» "lx_table_size~0") (by norm_num) (by norm_num) (mD rfl),
+  have v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (slotCells * (m.nlx + m.nxd)) := by
+    rw [gM (val% «main» "lx_table_size") (val% «main» "lx_table_size~1") (val% «main» "lx_table_size~1") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "lx_table_size~1") (val% «main» "lx_table_size~0") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl),
       gM (val% «main» "lx_table_size~0") (val% «main» "lx_slots_g") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl), v40,
       ← pow_add, ← pow_add, ← pow_add]
-    exact congrArg (HPow.hPow gen) (by simp only [claimCells]; ring)
-  have v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (claimCells * (m.nls + m.nsd)) := by
-    rw [gM (val% «main» "lean_sphincs_table_size") (val% «main» "lean_sphincs_table_size~1") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl),
-      gM (val% «main» "lean_sphincs_table_size~1") (val% «main» "lean_sphincs_table_size~0") (val% «main» "lean_sphincs_table_size~0") (by norm_num) (by norm_num) (mD rfl),
+    exact congrArg (HPow.hPow gen) (by simp only [slotCells]; ring)
+  have v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (slotCells * (m.nls + m.nsd)) := by
+    rw [gM (val% «main» "lean_sphincs_table_size") (val% «main» "lean_sphincs_table_size~1") (val% «main» "lean_sphincs_table_size~1") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "lean_sphincs_table_size~1") (val% «main» "lean_sphincs_table_size~0") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl),
       gM (val% «main» "lean_sphincs_table_size~0") (val% «main» "lean_sphincs_slots_g") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl), v41,
       ← pow_add, ← pow_add, ← pow_add]
-    exact congrArg (HPow.hPow gen) (by simp only [claimCells]; ring)
-  have v67 : σ (.n (val% «main» "sp_cover")) = m.a117 * gen ^ (m.nlx + m.nxd) := by
-    rw [gM (val% «main» "sp_cover") (val% «main» "cover") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl), v40, hO (by decide)]
-    simp [mOrc]
+    exact congrArg (HPow.hPow gen) (by simp only [slotCells]; ring)
+  have g6 : ∀ d, Atom.const (.n d) (word 64 0) ∈ mDefAtoms → σ (.n d) = gen ^ slotCells := fun d h => by
+    rw [gC d _ h]; exact word_two_pow (a := 6) (by decide)
+  have mk1 : ∀ d, Atom.const (.n d) (word 1 0 1) ∈ mDefAtoms → σ (.n d) = markE := fun d h => gC d _ h
+  have vdiv : ∀ d x y, ¬(x < d ∧ y < d) → Atom.mul (.n d) (.n x) (.n y) ∈ atomsIn mFlat →
+      σ (.n x) = σ (.n d) * (σ (.n y))⁻¹ := fun d x y h ha => by
+    have := hgA _ ha
+    simp only [Good] at this
+    rwa [ite_neg' h] at this
+  have v41c := g6 (val% «main» "s41#0") (mD rfl)
+  have v42c := g6 (val% «main» "s42#0") (mD rfl)
+  have vLx : σ (.n (val% «main» "lx_last_g")) = lastG (m.nlx + m.nxd) := by
+    rw [vdiv _ _ _ (by decide) mLast_mem.1, v51, v41c]; rfl
+  have vLs : σ (.n (val% «main» "lean_sphincs_last_g")) = lastG (m.nls + m.nsd) := by
+    rw [vdiv _ _ _ (by decide) mLast_mem.2, v54, v42c]; rfl
+  have vMk : σ (.n (val% «main» "sp_marks")) = markE * gen ^ m.nrx := by
+    rw [gM (val% «main» "sp_marks") (val% «main» "sp_marks~0") (val% «main» "meta[2]") (by norm_num) (by norm_num) (mD rfl),
+      mk1 (val% «main» "sp_marks~0") (mD rfl), v2]
   have vDa : σ (.n (val% «main» "da_digests")) = m.aDa := by rw [hO (by decide)]; simp [mOrc]
   have v409 : σ (.n (val% «main» "written")) = m.a409 := by rw [hO (by decide)]; simp [mOrc]
   have vpick : σ (.n (val% «main» "da_pick")) = gen ^ m.pick := by rw [hO (by decide)]; simp [mOrc]
@@ -200,8 +215,11 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have v430 : σ (.n (val% «main» "written~1")) = gen ^ (m.nc + 1) := by
     rw [gM (val% «main» "written~1") 6 (val% «main» "written~0") (by norm_num) (by norm_num) (mD rfl), v6,
       two (val% «main» "written~0") (mD rfl), pow_succ]
-  have v432 : σ (.n (val% «main» "s52#0")) = gen ^ (m.nrx + m.nrs) := by
-    rw [gM (val% «main» "s52#0") 2 5 (by norm_num) (by norm_num) (mD rfl), v2, v5, pow_add]
+  have v432 : σ (.n (val% «main» "s52#0")) = markE * gen ^ (m.nrx + m.nrs) := by
+    rw [gM (val% «main» "s52#0") (val% «main» "sp_marks") 5 (by norm_num) (by norm_num) (mD rfl), vMk, v5, mul_assoc, pow_add]
+  have vTot : σ (.n (val% «main» "s54#3")) = markE * gen ^ m.total := by
+    rw [gM (val% «main» "s54#3") (val% «main» "s54#2") (val% «main» "n_total_g") (by norm_num) (by norm_num) (mD rfl),
+      mk1 (val% «main» "s54#2") (mD rfl), v42]
   have v436 : σ (.n (val% «main» "s54#0")) = m.a409 * gen ^ m.nc := by
     rw [gM (val% «main» "s54#0") (val% «main» "written") 6 (by norm_num) (by norm_num) (mD rfl), v409, v6]
   have v445 : σ (.n (val% «main» "s58#3")) = (gen ^ m.pick + gen ^ m.nc) * (gen ^ m.nd + 1) := by
@@ -223,7 +241,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     rcases (hD _ h : Good rd mStores (mOrc m) σ (.load _ _ _)) with h | h
     · exact absurd (by rw [mStores_eq] at h; exact h) hn
     · rw [h, Digest.rdAt_of_load hv]
-  have r437 : σ (.n (val% «main» "s54#1")) = gen ^ m.total :=
+  have r437 : σ (.n (val% «main» "s54#1")) = markE * gen ^ m.total :=
     rdL (val% «main» "s54#1") (val% «main» "s54#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v436]; exact hm.wN)
   have r476 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1 :=
     rdL (val% «main» "own_0~2") (val% «main» "da") 0 _ (mD rfl) (by simp [mStoresL]) (by
@@ -325,6 +343,13 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
           simp only [mStoresL, List.mem_append, List.mem_map, List.mem_range]
           exact Or.inl (Or.inr ⟨o, e3, rfl⟩)
         · rw [e1, e2]; simp [mStoresL]
+    | mul d x y =>
+      simp only [mSideOk, decide_eq_true_eq, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hok
+      simp only [Side]
+      split_ifs
+      rcases hok with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
+      · rw [v41c]; exact pow_ne_zero _ gen_ne_zero
+      · rw [v42c]; exact pow_ne_zero _ gen_ne_zero
     | touch t p =>
       simp only [mSideOk, Bool.and_eq_true, decide_eq_true_eq, List.mem_cons, Prod.mk.injEq,
         List.not_mem_nil, or_false] at hok
@@ -345,7 +370,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       simp only [Side]
       rw [e_add_eq_zero_iff]
       rcases hok with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · rw [r437, v42]
+      · rw [r437, vTot]
       · rw [v445, gC (val% «main» "s58#4") (word 0 0) (mD rfl), word_zero]
         rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb.nd with h | h
         · rw [h, pow_zero, show (1 : E) + 1 = 0 from e_add_eq_zero_iff.mpr rfl, mul_zero]
@@ -484,7 +509,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     hDa, hDaZ, hLeaf, hAgg, horc, v40, v41, v42, v51, v54,
     gd (val% «main» "s38#1") (val% «main» "s38#0") 1 _ (mD rfl) (mD rfl) v1, one (val% «main» "s38#2") (mD rfl),
     gd (val% «main» "s39#1") (val% «main» "s39#0") 4 _ (mD rfl) (mD rfl) v4, one (val% «main» "s39#2") (mD rfl),
-    v67,
+    vLx, vLs, vMk,
     gd (val% «main» "s43#1") (val% «main» "s43#0") 2 _ (mD rfl) (mD rfl) v2, one (val% «main» "s43#2") (mD rfl),
     gd (val% «main» "s44#1") (val% «main» "s44#0") 5 _ (mD rfl) (mD rfl) v5, one (val% «main» "s44#2") (mD rfl),
     w44, wDa,

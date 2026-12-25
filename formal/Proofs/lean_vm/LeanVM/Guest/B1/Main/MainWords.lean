@@ -320,7 +320,7 @@ def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
         fn_idx% «aggregate_claims») + SB fn_idx% «statement_digest» +
     fs fn_idx% «statement_digest»
   declared := clS fs SK
-  coverage := B1.Digest.claimCells + 1 + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1»
+  coverage := B1.Digest.slotCells + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1»
   rawXmss := iterK fs SK fn_idx% «main_loop2»
   rawSphincs := iterK fs SK fn_idx% «main_loop3»
   rawDa := dvC fs SB + fs fn_idx% «da_verify»
@@ -332,9 +332,9 @@ def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
 
 theorem mSizes_sum (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     (mSizes (hData iv s w)).sum =
-      (B1.Digest.claimCells + 1) * Coverage.planSlots s w + 53 * w.children.length + 27 := by
+      B1.Digest.slotCells * Coverage.planSlots s w + 53 * w.children.length + 27 := by
   rw [coverage_eq]
-  simp only [mSizes, MainData.T, MainData.X, MainData.Y, hData, List.sum_cons,
+  simp only [mSizes, MainData.X, MainData.Y, hData, List.sum_cons,
     List.sum_nil, List.length_append]
   ring
 
@@ -424,9 +424,9 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
   have r1 : clS fs SK * (End.work s w).declared = (End.work s w).declared * clS fs SK := Nat.mul_comm _ _
   have r2 : (s.claims.xmss.length + s.claims.sphincs.length) * clS fs SK =
       s.claims.xmss.length * clS fs SK + s.claims.sphincs.length * clS fs SK := Nat.add_mul _ _ _
-  have r3 : (B1.Digest.claimCells + 1 + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1») *
+  have r3 : (B1.Digest.slotCells + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1») *
       (End.work s w).coverage =
-      (B1.Digest.claimCells + 1) * (End.work s w).coverage +
+      B1.Digest.slotCells * (End.work s w).coverage +
         (End.work s w).coverage * iterK fs SK fn_idx% «main_loop0» +
         (End.work s w).coverage * iterK fs SK fn_idx% «main_loop1» := by ring
   have r4 : iterK fs SK fn_idx% «main_loop2» * (End.work s w).rawXmss = (End.work s w).rawXmss *

@@ -451,9 +451,17 @@ def BIG_GROUPS : Nat := LeanVM.Guest.Placeholders.BIG_GROUPS
 def CLAIM_CELLS : Nat := LeanVM.Guest.Placeholders.CLAIM_CELLS
 def CLAIM_BIG : Nat := CLAIM_GROUP * BIG_GROUPS
 
-/-! A child list's walk record: the sponge state, then a coverage slot and a table entry. -/
+/-! A slot of a claim table: a claim's cells, whose top limbs are zero (a `KECCAK` reads them), then its coverage mark, whose top limb is not. -/
 
-def MONO_REC : Nat := KECCAK_STATE + 2
+def SLOT_CELLS : Nat := CLAIM_CELLS + 1
+
+/-! A coverage mark is a power of g times MARK = 1 + Y^2: its low limb is the power, its top limb is not zero. -/
+
+def MARK : Nat := 1 + Y_SQ
+
+/-! A child list's walk record: the sponge state, then a table slot. -/
+
+def MONO_REC : Nat := KECCAK_STATE + 1
 
 /-! ## Hashes over values -/
 

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Budget.Fits
 
-  The deployed limits keep the deployed budget's size within `2^30` and the coverage table
-  below `2^23`.
+  The deployed limits keep the deployed budget's size within `2^30` and the coverage slots
+  below `2^20`.
 -/
 
 module
@@ -22,11 +22,11 @@ import Clean.Circuit.Basic
 
 The deployed budget (`deployedBudget deployedBvAt`: `Count.deployedWords`, `Count.deployedInstrs`) is linear in the
 counts of `work`, each child charged at most at the largest opening arm, `μ = 30` (`deployedBvAt_le`,
-`childShape_le_childMax`). `DeployedLimits` bounds the node's weight (`nodeWeight`); the coverage table is
+`childShape_le_childMax`). `DeployedLimits` bounds the node's weight (`nodeWeight`); the coverage slots are
 `coverageSlots` (`B1.Main.planSlots_eq`), and the declared claims are at most it (`declared_le`, the sub-multisets of
 `SignatureClaimsHeld`). Within the limits, the words are at most `2^25` (so the memory is `2^25` words) and each
 opcode's instructions at most `2^instrLog op` (`words_le`, `instrs_le`), so the size is at most `2^30` (`size_le`), the
-instructions within the executor's step limit, and the coverage table below `2^23` (`GuestLimits.of_limits`), what the
+instructions within the executor's step limit, and the coverage slots below `2^20` (`GuestLimits.of_limits`), what the
 executor's completeness on the guest needs (`EndExec.guestExecution_complete_holds`).
 -/
 
@@ -144,7 +144,7 @@ theorem size_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
   simp only [End.sizeOf, Memory.logMem, instrLog, guest_logSize, Nat.clog_pow 2 _ (by norm_num)]
   norm_num
 
-/-- **A node within the deployed limits has its coverage table below `2^23`.** -/
+/-- **A node within the deployed limits has its coverage slots below `2^20`.** -/
 theorem _root_.LeanVM.Guest.GuestLimits.of_limits (hlim : DeployedLimitsB s w)
     (held : SignatureClaimsHeld s w) : GuestLimits s w :=
   ⟨hlim, held, by

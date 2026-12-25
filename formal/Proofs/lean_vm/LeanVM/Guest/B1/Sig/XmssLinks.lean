@@ -54,7 +54,7 @@ def xCutsM : List Nat := [125, 68] ++ List.replicate 16 1 ++ [2, 1, 1, 5, 122, 7
 /-- The values the segment's names start from (`xPre`): the pointer, the index's hints and the
 windows' `q` cells. -/
 def xPreM : List V :=
-  [.n (val% «main_loop2» "s3#3")] ++
+  [.n (val% «main_loop2» "slot")] ++
     (List.range 4).map (fun w => .n (val% «main_loop2» "his[0]" + w)) ++
     (List.range 48).map (fun k => .n (val% «main_loop2» "q[0]" + k))
 
@@ -118,11 +118,11 @@ def xEndPos : ℕ := pos% «main_loop2» "s5#0"
 /-- **`verify_lean_xmss`'s statements in `main_loop2`.** -/
 noncomputable def xSeg : List Stmt := ((Fn.«main_loop2».core).body.drop xPP).take (xEndPos - xPP)
 
-/-- The claim's pointer, an entry of the coverage table. -/
-abbrev xSigner : V := .n (val% «main_loop2» "s3#3")
+/-- The claim's pointer, a slot of the claim table. -/
+abbrev xSigner : V := .n (val% «main_loop2» "slot")
 
 /-- The map, computed at elaboration. -/
-noncomputable def xMap : Map XName := xmss_map% 10 368
+noncomputable def xMap : Map XName := xmss_map% 6 364
 
 /-- The statements' pieces: the claim's prologue, the digest with the groups' range checks, each
 digit group's dispatch (the seventeenth with the constant before it, the last with the pins of the
@@ -133,7 +133,7 @@ def xCuts : List ℕ := [125, 68] ++ List.replicate 16 1 ++ [2, 1, 1, 5, 122, 7,
 def xRefCuts : List ℕ := [15, 20] ++ List.replicate 16 1 ++ [1, 1, 1, 4, 13, 2, 2, 2]
 
 /-- The values known before each piece and after the last, computed at elaboration. -/
-def xKs : List ℕ := xmss_ks% 10 368
+def xKs : List ℕ := xmss_ks% 6 364
 
 /-- The values the check starts from: the pointer, and the hints a definition reads before any
 command names them, the index's (the T cells and the digest's cell `7`) and the windows' `q` cells
