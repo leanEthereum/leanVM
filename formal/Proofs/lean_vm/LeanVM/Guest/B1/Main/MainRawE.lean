@@ -166,8 +166,8 @@ theorem mainGoalsRE_rawP {T : List (Bytes × Proof) → Tree → Prop} {B : List
     beta_reduce at h ⊢
     rw [hwj j hj] at h ⊢
     exact h
-  have h := rawP_completeAtTBR fs cert (rawPD fs fp hn (hRawP s w)[0]) (by simp only [B1.Digest.slotCells]; omega)
-    (by omega) hG h0
+  have h := rawP_completeAtTBR fs cert (rawPD fs fp hn (hRawP s w)[0]) (by omega)
+    (by simp only [B1.Digest.slotCells]; omega) hG h0
   have hP1 : 1 ≤ rP s w := by omega
   have e : (hm fs fp iv s w).lpArgs 1 = [1, gen ^ (hRawP s w).length, gen ^ (B1.Digest.slotCells * (rP s w - 1)),
       B1.Digest.markE * gen ^ ((hRawX s w).length + (hRawS s w).length),

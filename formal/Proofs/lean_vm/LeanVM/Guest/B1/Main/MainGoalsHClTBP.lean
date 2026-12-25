@@ -32,7 +32,7 @@ import Mathlib.Tactic.NormNum
 * `increasing_mStart`, `mStart_le_of`: a list's slots that strictly increase are what the gap walk asks;
 * `slotGaps_eq`: the gaps between slots, by index; `ccPops_mono_eq`, `ccPops_any_eq`: a list's entries on either walk are its slots' pushes;
 * `ChildDigestAnyX`, `ChildDigestMonoX`: `ChildDigestAny`, `ChildDigestMono`, the digest's tree also satisfying `X`;
-* `kidListTBPX`: a list of `n` entries at the slots `os` of a table is complete on the walk its slots choose, by a tree of honest shape popping the slots' pushes; `kidPlanTBPX`: the same for child `c`'s list of a coverage plan, its region's table and coverage words on the memory;
+* `kidListTBPX`: a list of `n` entries at the slots `os` of a table is complete on the walk its slots choose, by a tree of honest shape popping the slots' pushes; `kidPlanTBPX`: the same for child `c`'s list of a coverage plan, its region's table on the memory;
 * `kidTB_hXPX`, `kidTB_hSPX`, `kidTB_hPPX`: child `c`'s three claim lists' digests on `main`'s honest words, the leanPCS list at a statement's cells; `kidTB_hXP`, `kidTB_hSP`, `kidTB_hPP` without `X`;
 * `childListGoalsTBR_honest`: `ChildListGoalsTBR` with those predicates and bounds.
 -/

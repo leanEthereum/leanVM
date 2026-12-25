@@ -551,6 +551,7 @@ theorem sphincs_raw_claim (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ} (hj 
     (by omega)
   rw [Nat.add_sub_cancel_left] at hs
   have hlt := hw.slot_lt
+  generalize rs j / slotCells = t at hs hlt
   rw [nRawX_eq, lxSlots_eq MF, lsSlots_eq MF, slotOf_raw MF hW (by omega) (by omega) (by omega) (by omega),
     slot_claimAt (c := (rawSphincs σ wS j).1.toClaim)]
   rw [hq]; exact claimAt_of_sphincsOut hout
@@ -600,6 +601,7 @@ theorem rawPcsSlot_eq (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ} (hj : j 
     (by omega) (by omega)
   rw [show lg σ 2 + lg σ 5 + j - lg σ 2 - lg σ 5 = j by omega] at hs
   have hlt := (hR.p j hj).1.slot_lt
+  generalize rp j / slotCells = t at hs hlt
   unfold rawPcsSlot
   rw [nRawX_eq, nRawS_eq, lxSlots_eq MF, lsSlots_eq MF, pcSlots_eq MF,
     slotOf_raw MF hW (by omega) (by omega) (by omega) le_rfl]

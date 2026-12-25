@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.MainHonestT
 
-  The children of `main`'s honest run at `main`'s words: a child's slots, marks and coverage words, and what
+  The children of `main`'s honest run at `main`'s words: a child's slots and marks, and what
   `main_loop7` and `main_loop8` need of it (`kidOk`).
 -/
 
@@ -122,7 +122,7 @@ abbrev hP (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w
     ℕ :=
   (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0
 
-/-- **`main`'s honest buffers**, as the children loop reads them: the three claim tables, the coverage table, the
+/-- **`main`'s honest buffers**, as the children loop reads them: the three claim tables, the
 DA digests, the statements' digests, the carried claims, the running counts. -/
 theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
     {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) :
@@ -207,7 +207,7 @@ theorem kidOk {bytecode : List K}
     · have := loadHolds_getD r8 (k := c) (by simp; omega)
       rwa [List.getD_map_range _ (by omega)] at this
     · have := loadHolds_getD r8 (k := c + 1) (by simp; omega)
-      rw [List.getD_map_range _ (by omega), hW1, pow_add, pow_add, pow_add, ← mul_assoc, ← mul_assoc] at this
+      rw [List.getD_map_range _ (by omega), hW1, pow_add, pow_add, pow_add, ← mul_assoc] at this
       exact this
     · have := p4 0 (by simp [digestCells])
       rw [loadHolds_mul_gen_pow, Nat.add_zero] at this

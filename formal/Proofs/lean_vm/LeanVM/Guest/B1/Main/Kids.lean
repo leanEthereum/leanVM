@@ -591,19 +591,6 @@ theorem onto (W : Writers rd lxt lst lpt S LXS LSS LPS sl) :
     (slot := sl) (mark := sl) (mem := id) (fun m hm => W.lt hm) W.inj (fun _ _ => rfl) le_rfl s hs
   exact ⟨m, hm, hms⟩
 
-/-- The writer of a raw writer's mark is that raw writer: a slot holding the mark `m`,
-`m < RX + RS + RP`, is writer `m`'s. -/
-theorem uniq_raw (W : Writers rd lxt lst lpt S LXS LSS LPS sl) {s m : ℕ} (hs : s < LXS + LSS + LPS)
-    (hm : m < S.raws) (hl : MarkHolds rd lxt lst lpt LXS LSS s (markE * gen ^ m)) : s = sl m := by
-  have hsm := W.small
-  have hT := W.total
-  have ha := S.a0_le S.NC
-  obtain ⟨m', hm', rfl⟩ := W.onto s hs
-  have hmk : S.wmark m' = m :=
-    markE_inj (by have := W.wmark_lt hm'; omega) (by omega) ((W.wr m' hm').unique hl)
-  have := S.wmark_raw_eq (by rw [hT]; exact hm') (by omega)
-  rw [← hmk, this]
-
 end Writers
 
 /-- The mark in slot `s` of the tables' line, as a log. -/

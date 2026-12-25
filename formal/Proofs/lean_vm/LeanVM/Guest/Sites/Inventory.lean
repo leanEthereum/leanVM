@@ -303,9 +303,9 @@ def pcsLevelVals : List ℕ :=
 def pcsLevelWords : Site := .rows 2 4 fun i ↦ ⟨levelFn i, 0, pcsLevelVals⟩
 
 /-- `pcs_tree`'s words at level `i`'s specialization (`pcsWalkOf`, `pcsPhaseOf`): its cap, the
-pointers to the cap's leaves and to their flags, and its eq table. -/
+pointers to the cap's leaves and to their flags, and the table its rows fold by. -/
 def pcsTreeVals (i : ℕ) : List ℕ :=
-  [treeCapVal i, treeLeavesVal i, treeReachedVal i, valf% «pcs_tree» "eqs"]
+  [treeCapVal i, treeLeavesVal i, treeReachedVal i, treeTabVal i]
 
 /-- Row `i < 2`, read `t < 4`: word `t` of `pcs_tree`'s specialization of level `i`
 (`pcsTreeVals`). -/

@@ -246,16 +246,25 @@ level `i`'s specialization: the third word its `pcs_cap_hints` call returns. -/
 def treeReachedVal (i : ℕ) : ℕ :=
   if i = 0 then val% «pcs_tree__L1_L6» "reached" else val% «pcs_tree__L0_L5» "reached"
 
+/-- The value of `pcs_tree`'s frame that holds the table its rows fold by, at level `i`'s
+specialization: level `0`'s weights, a later level's eq table. -/
+def treeTabVal (i : ℕ) : ℕ :=
+  if i = 0 then val% «pcs_tree__L1_L6» "weights" else val% «pcs_tree__L0_L5» "eqs"
+
+/-- The pointer `pcs_queries` takes to the table at `x` its rows fold by: level `0`'s weights, a
+later level's eq table's last row. -/
+def treeEqw (i : ℕ) (x : E) : E := if i = 0 then x else x * gen ^ (2 ^ levelFolds i - 2)
+
 /-- **The paths `pcs_queries` walked at level `i` of `2^n` words**, in the order of the walk, off
 `pcs_tree`'s frame `σt`, its queries at `queries`: the `pcs_queries` call on the cap's leaves and
-their flags and the eq table's last row, then its loop's iterations (`walkedAt`). -/
+their flags and the table its rows fold by (`treeEqw`), then its loop's iterations (`walkedAt`). -/
 noncomputable def pcsWalkOf (rd : Reader) (V : FrameMap) (n i : ℕ) (σt : Val) (queries tabs : E) :
     List Walked :=
   let w := levelWindows n i
   let nG : E := gen ^ levelQueries n i
   let leaves := σt (.n (treeLeavesVal i))
   let reached := σt (.n (treeReachedVal i))
-  let eqw := σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2)
+  let eqw := treeEqw i (σt (.n (treeTabVal i)))
   let σq := V (queriesFn i w) [leaves, reached, eqw, queries, tabs, nG] [0]
   let links := σq (.n (valf% «pcs_queries» "links"))
   (List.range (levelQueries n i)).map

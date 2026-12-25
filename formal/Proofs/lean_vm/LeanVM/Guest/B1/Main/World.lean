@@ -405,8 +405,8 @@ theorem kid_ws (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (
       (markE * gen ^ (segsOf σ K).wmark ((segsOf σ K).a c + (K c).ex + j)) := by
   have hT := total_lt MF
   obtain ⟨eX, eS, eP⟩ := regions_eq σ
-  have h := kidList_w (hK c hc).slist (show LSS σ < 2 ^ 33 by omega) MF.lss
-    (by rw [kid_base MF hK hc, pow_add, mul_assoc]) hj
+  have h := kidList_w (b := (segsOf σ K).a c + (K c).ex) (hK c hc).slist (show LSS σ < 2 ^ 33 by omega)
+    MF.lss (by rw [kid_base MF hK hc, pow_add, mul_assoc]) hj
   rw [(segsOf σ K).wmark_s (by rw [segsOf_NC]; exact hc) (by rw [segsOf_ex]; omega)
     (by rw [segsOf_ex, segsOf_es]; omega), segsOf_ms, segsOf_ex]
   exact h
@@ -418,7 +418,8 @@ theorem kid_wp (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (
       (markE * gen ^ (segsOf σ K).wmark ((segsOf σ K).a c + (K c).ex + (K c).es + j)) := by
   have hT := total_lt MF
   obtain ⟨eX, eS, eP⟩ := regions_eq σ
-  have h := kidList_w (hK c hc).plist (show LPS σ < 2 ^ 33 by omega) MF.pcs
+  have h := kidList_w (b := (segsOf σ K).a c + (K c).ex + (K c).es) (hK c hc).plist
+    (show LPS σ < 2 ^ 33 by omega) MF.pcs
     (by rw [kid_base MF hK hc, pow_add, pow_add]; simp only [mul_assoc]) hj
   rw [(segsOf σ K).wmark_p (by rw [segsOf_NC]; exact hc) (by rw [segsOf_ex, segsOf_es]; omega)
     (by rw [Segs.a_succ, segsOf_ex, segsOf_es, segsOf_ep]; omega), segsOf_mp, segsOf_ex, segsOf_es]

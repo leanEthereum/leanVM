@@ -245,11 +245,12 @@ theorem markWordsR_eq (d : Dict) (L : MemoryImage κ) (nx ns np : ℕ) :
     List.range_add, List.map_append, List.map_map]
   refine congrArg₂ _ (List.map_congr_left fun s hs ↦ ?_) (congrArg₂ _ (List.map_congr_left fun s hs ↦ ?_)
     (List.map_congr_left fun s _ ↦ ?_))
-  · rw [markCell, lineAt, if_pos (List.mem_range.1 hs)]
+  · rw [markCell, lineAt, ite_eq_left (List.mem_range.1 hs)]
   · have := List.mem_range.1 hs
-    rw [Function.comp_apply, markCell, lineAt, if_neg (by omega), if_pos (by omega), Nat.add_sub_cancel_left]
-  · rw [Function.comp_apply, Function.comp_apply, markCell, lineAt, if_neg (by omega), if_neg (by omega),
-      show nx + (ns + s) - (nx + ns) = s by omega]
+    rw [Function.comp_apply, markCell, lineAt, ite_eq_right (by omega), ite_eq_left (by omega),
+      Nat.add_sub_cancel_left]
+  · rw [Function.comp_apply, Function.comp_apply, markCell, lineAt, ite_eq_right (by omega),
+      ite_eq_right (by omega), show nx + (ns + s) - (nx + ns) = s by omega]
 
 /-- The marks of the leanXMSS region's `nx` slots, then of the leanSPHINCS region's `ns`, then of the leanPCS
 region's `np`, each read once (`markOf`). -/

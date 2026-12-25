@@ -244,8 +244,7 @@ theorem pcsWalkR_le (h : ReadOK d L dl₀ pdl₀ cW cL)
     rw [← hF5]
     exact fr_le h _ _ _ (by rfl) (by omega)
   bound_ops
-  link_norm
-  link_omega
+  split_ifs <;> (link_norm; link_omega)
 
 /-! ## A level's phase -/
 

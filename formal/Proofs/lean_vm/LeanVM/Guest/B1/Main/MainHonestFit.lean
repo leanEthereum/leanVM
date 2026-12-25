@@ -72,8 +72,8 @@ theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation b
   have hsh := hr.child_shapes
   simp only [hOwn, mSizes, List.map_cons, List.map_nil, List.cons.injEq]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
-  · rw [length_slotRows fun c ↦ claimCells_length c.toClaim]; simp [hData, MainData.X]
-  · rw [length_slotRows fun c ↦ claimCells_length c.toClaim]; simp [hData, MainData.Y]
+  · rw [length_slotRows fun c : LeanXmssClaim ↦ claimCells_length c.toClaim]; simp [hData, MainData.X]
+  · rw [length_slotRows fun c : LeanSphincsClaim ↦ claimCells_length c.toClaim]; simp [hData, MainData.Y]
   · rw [length_slotRows pcsStatementCells_length]; simp [hData, MainData.P]
   · simp [hData]
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]

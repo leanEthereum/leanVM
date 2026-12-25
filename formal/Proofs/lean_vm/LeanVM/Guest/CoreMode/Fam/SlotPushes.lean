@@ -159,7 +159,8 @@ private theorem pcsStatementHints_name {openings : List (Bytes × Proof)} :
   unfold Hints.pcsStatementHints at hp
   rcases List.mem_cons.mp hp with rfl | hp
   · exact slotPop_of_name (by simp)
-  obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
+  obtain ⟨⟨bytes, proof⟩, -, hp⟩ := List.mem_flatMap.mp hp
+  dsimp only at hp
   unfold Hints.pcsOpeningHints at hp
   split at hp
   · rcases List.mem_cons.mp hp with rfl | hp
@@ -246,7 +247,7 @@ theorem honestPushes_slotPop {bytecode : List K} {iv : Digest256} (hl : GuestLim
     have h1 := List.of_mem_zip h0.1
     have h2 := List.of_mem_zip h1.1
     dsimp only at hp
-    simp only [List.cons_append, List.append_assoc] at hp
+    simp only [List.cons_append] at hp
     rcases List.mem_cons.mp hp with rfl | hp
     · exact slotPop_of_name (by simp)
     rcases List.mem_append.mp hp with hp | hp

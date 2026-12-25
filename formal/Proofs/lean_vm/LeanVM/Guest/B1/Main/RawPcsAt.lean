@@ -20,6 +20,7 @@ import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Main.KidsT
 import LeanVM.Guest.B1.Main.RawAt
+import LeanVM.Guest.B1.Main.ClaimParse
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.B1.Digest.Range
@@ -60,32 +61,32 @@ def lpPre : List Stmt := [
     .atom (.rangeCheck (.n (val% «main_loop5» "off_hint")) (.n (val% «main_loop5» "s1#0"))
       (.n (val% «main_loop5» "s1#1")) (.n (val% «main_loop5» "s1#2")) (.n (val% «main_loop5» "pc_last_g"))),
     .atom (.mul (.n (val% «main_loop5» "slot")) (.n (val% «main_loop5» "pc_table")) (.n (val% «main_loop5» "off_hint"))),
-    .atom (.const (.n (val% «main_loop5» "s3#0")) (word 0 0)),
-    .atom (.load (.n (val% «main_loop5» "s3#0")) (.n (val% «main_loop5» "slot")) 3),
-    .atom (.const (.n (val% «main_loop5» "s4#0")) (word 0 0)),
-    .atom (.load (.n (val% «main_loop5» "s4#0")) (.n (val% «main_loop5» "slot")) 4),
+    .atom (.const (.n (val% «main_loop5» "pad3")) (word 0 0)),
+    .atom (.load (.n (val% «main_loop5» "pad3")) (.n (val% «main_loop5» "slot")) 3),
+    .atom (.const (.n (val% «main_loop5» "pad4")) (word 0 0)),
+    .atom (.load (.n (val% «main_loop5» "pad4")) (.n (val% «main_loop5» "slot")) 4),
     .atom (.mul (.n (val% «main_loop5» "mark")) (.n (val% «main_loop5» "pc_marks")) (.n (val% «main_loop5» "xp"))),
     .atom (.load (.n (val% «main_loop5» "mark")) (.n (val% «main_loop5» "slot")) claimCells),
     .call fn_idx% «verify_lean_pcs_statement» [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")]
       [.n (val% «main_loop5» "n_claims")],
-    .atom (.mul (.n (val% «main_loop5» "s7#0")) (.n (val% «main_loop5» "pcs_opened")) (.n (val% «main_loop5» "xp"))),
-    .atom (.load (.n (val% «main_loop5» "s7#1")) (.n (val% «main_loop5» "s7#0")) 0),
-    .atom (.mul (.n (val% «main_loop5» "s7#2")) (.n (val% «main_loop5» "s7#1")) (.n (val% «main_loop5» "n_claims"))),
-    .atom (.mul (.n (val% «main_loop5» "s7#3")) (.n (val% «main_loop5» "pcs_opened")) (.n (val% «main_loop5» "xp"))),
-    .atom (.load (.n (val% «main_loop5» "s7#2")) (.n (val% «main_loop5» "s7#3")) 1),
-    .atom (.const (.n (val% «main_loop5» "s9#0")) (word 2 0)),
-    .atom (.mul (.n (val% «main_loop5» "s9#1")) (.n (val% «main_loop5» "xp")) (.n (val% «main_loop5» "s9#0"))),
-    .atom (.add (.n (val% «main_loop5» "s9#2")) (.n (val% «main_loop5» "s9#1")) (.n (val% «main_loop5» "bound"))),
-    .atom (.const (.n (val% «main_loop5» "s9#3")) (word 2 0)),
-    .atom (.mul (.n (val% «main_loop5» "s9#4")) (.n (val% «main_loop5» "xp")) (.n (val% «main_loop5» "s9#3")))]
+    .atom (.mul (.n (val% «main_loop5» "s4#0")) (.n (val% «main_loop5» "pcs_opened")) (.n (val% «main_loop5» "xp"))),
+    .atom (.load (.n (val% «main_loop5» "s4#1")) (.n (val% «main_loop5» "s4#0")) 0),
+    .atom (.mul (.n (val% «main_loop5» "s4#2")) (.n (val% «main_loop5» "s4#1")) (.n (val% «main_loop5» "n_claims"))),
+    .atom (.mul (.n (val% «main_loop5» "s4#3")) (.n (val% «main_loop5» "pcs_opened")) (.n (val% «main_loop5» "xp"))),
+    .atom (.load (.n (val% «main_loop5» "s4#2")) (.n (val% «main_loop5» "s4#3")) 1),
+    .atom (.const (.n (val% «main_loop5» "s6#0")) (word 2 0)),
+    .atom (.mul (.n (val% «main_loop5» "s6#1")) (.n (val% «main_loop5» "xp")) (.n (val% «main_loop5» "s6#0"))),
+    .atom (.add (.n (val% «main_loop5» "s6#2")) (.n (val% «main_loop5» "s6#1")) (.n (val% «main_loop5» "bound"))),
+    .atom (.const (.n (val% «main_loop5» "s6#3")) (word 2 0)),
+    .atom (.mul (.n (val% «main_loop5» "s6#4")) (.n (val% «main_loop5» "xp")) (.n (val% «main_loop5» "s6#3")))]
 
 /-- The arguments of `main_loop5`'s tail call. -/
 def lpTailArgs : List V :=
-  [.n (val% «main_loop5» "s9#4"), .n (val% «main_loop5» "bound"), .n (val% «main_loop5» "pc_last_g"), .n (val% «main_loop5» "pc_marks"),
+  [.n (val% «main_loop5» "s6#4"), .n (val% «main_loop5» "bound"), .n (val% «main_loop5» "pc_last_g"), .n (val% «main_loop5» "pc_marks"),
     .n (val% «main_loop5» "pc_table"), .n (val% «main_loop5» "tabs"), .n (val% «main_loop5» "pcs_opened")]
 
 /-- `main_loop5`'s tail call. -/
-def lpTail : Stmt := .callIf (.n (val% «main_loop5» "s9#2")) fn_idx% «main_loop5» lpTailArgs
+def lpTail : Stmt := .callIf (.n (val% «main_loop5» "s6#2")) fn_idx% «main_loop5» lpTailArgs
 
 kernel_rfl lp_body :
     Fn.body fn% «main_loop5» = lpPre ++ [lpTail, .ret []]
@@ -113,14 +114,14 @@ noncomputable def lpEvs (σ : Val) : List Ev := (lpPre ++ [lpTail]).flatMap (Mai
 noncomputable def lpCallList (σ : Val) : List Call :=
   [⟨fn_idx% «verify_lean_pcs_statement», [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")],
       [.n (val% «main_loop5» "n_claims")], true⟩,
-    ⟨fn_idx% «main_loop5», lpTailArgs, [], decide (σ (.n (val% «main_loop5» "s9#2")) ≠ 0)⟩]
+    ⟨fn_idx% «main_loop5», lpTailArgs, [], decide (σ (.n (val% «main_loop5» "s6#2")) ≠ 0)⟩]
 
 theorem lp_calls (σ : Val) : calls (lpEvs σ) = lpCallList σ := by
   obtain ⟨-, -, -, hpc⟩ := Main.straight_parts σ _ lpPre_straight
   rw [lpEvs, hpc, show (lpPre ++ [lpTail]).filterMap Main.Stmt.callS =
     [(none, fn_idx% «verify_lean_pcs_statement», [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")],
         [.n (val% «main_loop5» "n_claims")]),
-      (some (.n (val% «main_loop5» "s9#2")), fn_idx% «main_loop5», lpTailArgs, [])] from rfl]
+      (some (.n (val% «main_loop5» "s6#2")), fn_idx% «main_loop5», lpTailArgs, [])] from rfl]
   rfl
 
 /-- The predicates on `main_loop5`'s calls' trees: `Pp` on `verify_lean_pcs_statement`'s, `Tt` on the tail call's. -/
@@ -175,12 +176,12 @@ theorem lp_off : lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
 
 /-- The next counter. -/
-theorem lp_next : lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s9#4")) = gen ^ (j + 1) := by
+theorem lp_next : lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s6#4")) = gen ^ (j + 1) := by
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
   rw [word_gen, pow_succ]
 
 /-- The tail call's guard. -/
-theorem lp_guard : lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s9#2")) =
+theorem lp_guard : lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s6#2")) =
     gen ^ j * word 2 0 + gen ^ nrp := by
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
 
@@ -208,8 +209,8 @@ theorem lp_callRets : [V.n (val% «main_loop5» "n_claims")].map
 
 /-- The pointers of the chain's two loads. -/
 theorem lp_ptrs :
-    lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s7#0")) = gen ^ (op + j) ∧
-    lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s7#3")) = gen ^ (op + j) := by
+    lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s4#0")) = gen ^ (op + j) ∧
+    lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s4#3")) = gen ^ (op + j) := by
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero, ← pow_add, and_self]
 
 /-- **`main_loop5`'s block holds at its honest values**: the offset at most the region's last on a memory defined below `2^23`, the slot's fourth and fifth cells zero, its mark and the chain's two cells as the memory holds them. -/
@@ -313,7 +314,7 @@ theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb op s oj k 
   obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ lpPre_straight
   have hal : allocs σ ((lpPre ++ [lpTail]).flatMap (Main.slEvs σ)) = [] := by
     rw [hpa, show (lpPre ++ [lpTail]).filterMap Main.Stmt.allocSz = [] from rfl]; rfl
-  have hg : decide (σ (.n (val% «main_loop5» "s9#2")) ≠ 0) = decide (j + 1 ≠ nrp) := by
+  have hg : decide (σ (.n (val% «main_loop5» "s6#2")) ≠ 0) = decide (j + 1 ≠ nrp) := by
     rw [hσ, lp_guard]; exact guard_taken hnrp hj
   have hcalls : calls ((lpPre ++ [lpTail]).flatMap (Main.slEvs σ)) =
       [⟨fn_idx% «verify_lean_pcs_statement», [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")],
@@ -358,8 +359,8 @@ theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb op s oj k 
     rw [B1.loadAddrs_straight σ _ lpPre_straight,
       show (lpPre ++ [lpTail]).filterMap B1.Stmt.loadS =
         [(.n (val% «main_loop5» "slot"), 3), (.n (val% «main_loop5» "slot"), 4),
-          (.n (val% «main_loop5» "slot"), claimCells), (.n (val% «main_loop5» "s7#0"), 0),
-          (.n (val% «main_loop5» "s7#3"), 1)] from rfl] at hA
+          (.n (val% «main_loop5» "slot"), claimCells), (.n (val% «main_loop5» "s4#0"), 0),
+          (.n (val% «main_loop5» "s4#3"), 1)] from rfl] at hA
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hA
     rw [hal]
     rcases hA with rfl | rfl | rfl | rfl | rfl

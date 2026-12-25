@@ -209,14 +209,14 @@ def queryMarksR (d : Dict) (L : MemoryImage κ) (full : Array LeanPcs.Opening)
       queryMarksR d L full queries n (q + 1)
 
 /-- **The paths `pcs_queries` walked at level `i` of `2^n` words** (`pcsWalkOf`), off `pcs_tree`'s
-words `tw`: its cap, the pointers to the cap's leaves and to their flags, and its eq table. -/
+words `tw`: its cap, the pointers to the cap's leaves and to their flags, and the table its rows fold by. -/
 def pcsWalkR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n i : ℕ)
     (tw : Array E) (queries tabs : E) : List Walked :=
   let w := levelWindows n i
   let nG : E := gen ^ levelQueries n i
   let leaves := tw.getD 1 0
   let reached := tw.getD 2 0
-  let eqw := tw.getD 3 0 * gen ^ (2 ^ levelFolds i - 2)
+  let eqw := if i = 0 then tw.getD 3 0 else tw.getD 3 0 * gen ^ (2 ^ levelFolds i - 2)
   let qws := siteWords d L (frR d (queriesFn i w) [leaves, reached, eqw, queries, tabs, nG] [0])
     T.pcsQueriesWords ((lvKind i * 4 + (w - 1)) * 2) 2
   walkedsR T d L i w (qws.getD 0 0) eqw tabs leaves reached
@@ -653,7 +653,7 @@ theorem lvKind_lt (i : ℕ) : lvKind i < 2 := by unfold lvKind; split <;> omega
 
 /-- `pcs_tree`'s words depend on the level's kind alone. -/
 theorem pcsTreeVals_lvKind (i : ℕ) : pcsTreeVals (lvKind i) = pcsTreeVals i := by
-  unfold pcsTreeVals treeCapVal treeLeavesVal treeReachedVal lvKind
+  unfold pcsTreeVals treeCapVal treeLeavesVal treeReachedVal treeTabVal lvKind
   split <;> simp_all
 
 include hls hdl in
@@ -733,13 +733,14 @@ theorem pcsWalkR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : levelWindo
         0 = σt (.n ((pcsTreeVals i).getD t 0)) :=
     fun t ht ↦ siteWords_getD d L hσ
       (fun t ht ↦ by rw [pcsTreeWords_at (lvKind_lt i) ht, hfn, pcsTreeVals_lvKind]) ht
-  unfold pcsWalkR pcsWalkOf
+  unfold pcsWalkR pcsWalkOf treeEqw
   dsimp only
   rw [htw 1 (by omega), htw 2 (by omega), htw 3 (by omega)]
   simp only [pcsTreeVals, List.getD_cons_zero, List.getD_cons_succ]
   generalize σt (.n (treeLeavesVal i)) = leaves
   generalize σt (.n (treeReachedVal i)) = reached
-  generalize σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2) = eqw
+  generalize (if i = 0 then σt (.n (treeTabVal i))
+    else σt (.n (treeTabVal i)) * gen ^ (2 ^ levelFolds i - 2)) = eqw
   generalize hσq' : framesR d L (queriesFn i (levelWindows n i))
     [leaves, reached, eqw, queries, tabs, gen ^ levelQueries n i] [0] = σq
   have hσq : ∀ v, σq (.n v) = fwR d L (frR d (queriesFn i (levelWindows n i))

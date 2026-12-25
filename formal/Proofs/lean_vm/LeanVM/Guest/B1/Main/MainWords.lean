@@ -339,7 +339,7 @@ def mainWords (Bvf : ℕ → ℕ → ℕ) (pcsW pcsWS : ℕ) : End.Linear where
   childClaims := l5A2 fs
   childShape := Bvf
 
-/-- `main`'s buffers' words: an entry's cells and its coverage word per slot, `53` per child, a cell of the chain
+/-- `main`'s buffers' words: an entry's cells and its mark per slot, `53` per child, a cell of the chain
 `pcs_opened` per raw leanPCS statement, and `28`: the deferred claim's `24`, the own DA digest's `2`, the last
 running count's and the chain's first cell. -/
 theorem mSizes_sum (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :

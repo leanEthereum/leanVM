@@ -68,7 +68,7 @@ theorem mStoreB_eqK : mStoreB = mStoreBK (atomIdx mStoresL) := by
 theorem mStoresIn :
     (atomsIn (mPre ++ mMid ++ mPost)).filter (fun a => decide (a ∈ mStoresL)) =
       [.load (.n (val% «main» "s58#0")) (.n (val% «main» "pcs_opened")) 0,
-        .load (.n (val% «main» "s68#1")) (.n (val% «main» "written")) 0] ∧
+        .load (.n (val% «main» "s68#0")) (.n (val% «main» "written")) 0] ∧
     (atomsIn mDa).filter (fun a => decide (a ∈ mStoresL)) =
       [.load (.n (val% «main» "s63.t.s3#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s63.t.s3#0[1]")) (.n (val% «main» "own_da")) 1] ∧
     (atomsIn mDaZ).filter (fun a => decide (a ∈ mStoresL)) =

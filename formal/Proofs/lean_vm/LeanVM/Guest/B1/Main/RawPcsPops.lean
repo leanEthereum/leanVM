@@ -40,9 +40,9 @@ open LeanVM.Guest.B1.Digest (valid_holds genMulOk genMul_sound isAddAt add_sound
 
 /-- `main_loop5`'s counter, its successor and its guard, checked by evaluation. -/
 theorem lp_chk : lpPre.all Digest.Stmt.flat = true ∧
-    genMulOk (atomsIn lpPre) (.n (val% «main_loop5» "s9#4")) (.n (val% «main_loop5» "xp")) = true ∧
-    genMulOk (atomsIn lpPre) (.n (val% «main_loop5» "s9#1")) (.n (val% «main_loop5» "xp")) = true ∧
-    (atomsIn lpPre).any (isAddAt (.n (val% «main_loop5» "s9#2")) (.n (val% «main_loop5» "s9#1"))
+    genMulOk (atomsIn lpPre) (.n (val% «main_loop5» "s6#4")) (.n (val% «main_loop5» "xp")) = true ∧
+    genMulOk (atomsIn lpPre) (.n (val% «main_loop5» "s6#1")) (.n (val% «main_loop5» "xp")) = true ∧
+    (atomsIn lpPre).any (isAddAt (.n (val% «main_loop5» "s6#2")) (.n (val% «main_loop5» "s6#1"))
       (.n (val% «main_loop5» "bound"))) = true := by
   decide +kernel
 
@@ -88,8 +88,8 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
   obtain ⟨hflat, hg4, hg1, ha2⟩ := lp_chk
   obtain ⟨hall, -⟩ := holdsList_flat _ hflat _ _ hb
   have hat := atoms_of_flat hall
-  have hnext : σ (.n (val% «main_loop5» "s9#4")) = gen ^ (j + 1) := by rw [genMul_sound hg4 hat, h0, pow_succ]
-  have hguard : σ (.n (val% «main_loop5» "s9#2")) = gen ^ (j + 1) + gen ^ nrp := by
+  have hnext : σ (.n (val% «main_loop5» "s6#4")) = gen ^ (j + 1) := by rw [genMul_sound hg4 hat, h0, pow_succ]
+  have hguard : σ (.n (val% «main_loop5» "s6#2")) = gen ^ (j + 1) + gen ^ nrp := by
     rw [add_sound ha2 hat, genMul_sound hg1 hat, h0, h1, pow_succ]
   -- the callees
   obtain ⟨kv, kt, rfl⟩ : ∃ kv kt, ks = [kv, kt] := by
@@ -102,18 +102,18 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
   have pv' := hpp j (by omega) kv (hTv rfl)
   have pt : SameStreams (kt.pops coreProgram rd)
       ((List.range' (j + 1) m).flatMap fun i => ("pcs_raw_index", [gen ^ (B1.Digest.slotCells * slot i)]) :: pp i) := by
-    by_cases h0' : σ (.n (val% «main_loop5» "s9#2")) = 0
+    by_cases h0' : σ (.n (val% «main_loop5» "s6#2")) = 0
     · have hjm' : j + 1 = nrp := by
         rw [hguard] at h0'
         exact Digest.gen_pow_inj' (by omega) h34 (e_add_eq_zero_iff.mp h0')
       rw [show m = 0 by omega, List.range'_zero, List.flatMap_nil]
-      have : (decide (σ (.n (val% «main_loop5» "s9#2")) ≠ 0)) = false := by simpa using h0'
+      have : (decide (σ (.n (val% «main_loop5» "s6#2")) ≠ 0)) = false := by simpa using h0'
       simp only [this, Bool.false_eq_true, ↓reduceIte] at hvt
       obtain ⟨⟨g, σ', rfl⟩, -⟩ := hvt
       exact SameStreams.refl _
-    · have ht : (decide (σ (.n (val% «main_loop5» "s9#2")) ≠ 0)) = true := by simpa using h0'
+    · have ht : (decide (σ (.n (val% «main_loop5» "s6#2")) ≠ 0)) = true := by simpa using h0'
       simp only [ht, ↓reduceIte] at hvt
-      rw [show lpTailArgs.map σ = σ (.n (val% «main_loop5» "s9#4")) :: ((List.range 7).map V.n).tail.map σ from rfl,
+      rw [show lpTailArgs.map σ = σ (.n (val% «main_loop5» "s6#4")) :: ((List.range 7).map V.n).tail.map σ from rfl,
         hnext, hrest] at hvt
       exact ih (j + 1) kt [] (by omega) hvt (hTt ht)
   rw [Tree.pops_node lp_idx hw', lpEvs, splice_straight _ lpPre_straight, lp_popS]

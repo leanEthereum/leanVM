@@ -136,7 +136,8 @@ theorem tableX_region {t k : ℕ} (ht : t < rX s w) (hk : k < slotCells) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 0 + slotCells * t + k) := by
   rw [Nat.add_assoc]
   refine hOwn_region (i := 0) (by omega) ?_
-  show slotCells * t + k < (slotRows _ _ _).length
+  show slotCells * t + k < (slotRows (fun c : LeanXmssClaim ↦ c.toClaim.toList) (hSlotX s w)
+    (s.claims.xmss ++ (xPlan s w).duplicates)).length
   rw [length_slotRows fun c : LeanXmssClaim ↦ claimCells_length c.toClaim, List.length_append]
   simp only [rX] at ht
   simp only [slotCells] at hk ⊢
@@ -166,7 +167,8 @@ theorem tableS_region {t k : ℕ} (ht : t < rY s w) (hk : k < slotCells) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 1 + slotCells * t + k) := by
   rw [Nat.add_assoc]
   refine hOwn_region (i := 1) (by omega) ?_
-  show slotCells * t + k < (slotRows _ _ _).length
+  show slotCells * t + k < (slotRows (fun c : LeanSphincsClaim ↦ c.toClaim.toList) (hSlotS s w)
+    (s.claims.sphincs ++ (sPlan s w).duplicates)).length
   rw [length_slotRows fun c : LeanSphincsClaim ↦ claimCells_length c.toClaim, List.length_append]
   simp only [rY] at ht
   simp only [slotCells] at hk ⊢
