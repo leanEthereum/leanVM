@@ -26,12 +26,10 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
 * The words: `outWord` (a state's `36` output words, `outputWords`: the lanes, the piece, the
   value windows), `inWord` (a row's `27` input words, `inputWords`, over the slots of `q_keccak`);
   `sum_outputWeights`: the first claim's bit weights read the output words.
-* The statements: `outClaimsTrue` (the table's output-word claims at `inst`, against
-  `keccakF1600` of the inputs), `outClaimsTrueMid` (against the second segment from the committed
-  middle state), `midAgree` (the first segment's output and the committed middle state agree at
-  `inst`, word by word), `inClaimsTrue` (the input-word claims at `inst`), `RegionValid` (the
-  committed middle state is twelve rounds of the input at every step); `colTrue`, `slicesTrue`:
-  claims on `q_keccak`.
+* The statements: `outClaimsTrueMid` (the table's output-word claims at `inst`, against the second segment from the
+  committed middle state), `midAgree` (the first segment's output and the committed middle state agree at `inst`, word
+  by word), `inClaimsTrue` (the input-word claims at `inst`), `RegionValid` (the committed middle state is twelve
+  rounds of the input at every step); `slicesTrue`: claims on `q_keccak`.
 * `ZeroOn δ acc n`: the multilinear extension of the table `δ` on `n` bits, with its first
   `|acc|` coordinates bound to `acc`, is identically zero; `zeroOn_escape`: a coordinate drawn
   uniformly makes a nonzero partial extension zero with probability at most `1/|E|`. This is the
@@ -80,9 +78,6 @@ theorem claimTrue_round (col : ℕ → K) {d : ℕ} (hd : d < 12) (P : ℕ) (c :
 /-- The multilinear extension over the steps of a `K`-valued function, at `pt`. -/
 def stepMle (pt : List E) (f : ℕ → K) : E := ∑ x ∈ range (2 ^ h), eqAt pt x * ofK (f x)
 
-/-- Lane `l` of a state as a word. -/
-def laneWord (a : KeccakState) (l : ℕ) : K := K.ofLane (Keccak.lane a l)
-
 /-- A state's output word `w` (`outputWords`): lane `w` for `w < 25`, the piece, then the value
 windows. -/
 def outWord (a : KeccakState) (w : ℕ) : K := K.ofLane (wordOf (outputWordWindows w) (Keccak.lane a))
@@ -97,12 +92,6 @@ theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
 `partASlot`). -/
 def inWord (col : ℕ → K) (x v : ℕ) : K :=
   K.ofLane (wordOf (inputWordWindows v) fun s ↦ K.lane (col (x + 2 ^ h * s)))
-
-/-- **The table's output-word claims** at `inst`: word `w` of `keccakF1600` of each step's
-input. -/
-def outClaimsTrue (col : ℕ → K) (inst output : List E) : Prop :=
-  ∀ w < keccakOutputWords,
-    stepMle h inst (fun x ↦ outWord (keccakF1600 (inState h col 0 x)) w) = output.getD w 0
 
 /-- The output-word claims against the second segment, from the committed middle state. -/
 def outClaimsTrueMid (col : ℕ → K) (inst output : List E) : Prop :=
@@ -121,12 +110,6 @@ def inClaimsTrue (col : ℕ → K) (inst input : List E) : Prop :=
 /-- **The committed middle state is twelve rounds of the input**, at every step. -/
 def RegionValid (col : ℕ → K) : Prop :=
   ∀ x < 2 ^ h, inState h col 1 x = roundsFrom 0 12 (inState h col 0 x)
-
-/-- A column claim on `q_keccak` holds: the column's multilinear extension (step bits low, the
-six slot bits high) at the claim's point. -/
-def colTrue (col : ℕ → K) (c : ColumnClaim) : Prop :=
-  c.column = qkeccak ∧ c.point.length = h + 6 ∧
-    c.value = ∑ n ∈ range (2 ^ (h + 6)), eqAt c.point n * ofK (col n)
 
 /-- The `64` bit-slice claims hold: slice `i`'s multilinear extension at `point` is
 `slices[i]`. -/

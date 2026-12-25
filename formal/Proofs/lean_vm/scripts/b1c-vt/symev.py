@@ -38,21 +38,8 @@ def wtxt(c):
     """A constant `(lo, hi)`, `hi = c1 + 2^64 c2`, as the core IR writes it: `word c0 c1`, the top limb only when nonzero."""
     lo,hi=c
     return f'word {lo} {hi}' if hi>>64==0 else f'word {lo} {hi & (2**64-1)} {hi>>64}'
-def slice_text(lo,hi):
-    return ',\n      '.join(IR[p] for p in range(lo,hi+1))
 def pattern(lo,hi):
     return ', '.join(f'a{p}' for p in range(lo,hi+1))
-def defs_in(ranges):
-    d={}
-    for lo,hi in ranges:
-        for p in range(lo,hi+1):
-            a=parse_atom(IR[p])
-            if a is None: continue
-            op,args=a
-            if op in ('add','mul','copy'): d.setdefault(args[0],(p,op,args[1:]))
-            elif op=='const': d.setdefault(args[0],(p,'const',args[1]))
-            elif op=='load': d.setdefault(args[0],(p,'load',args[1:]))
-    return d
 def expr(v,d,leafmap,used,top=True):
     if v in leafmap: return leafmap[v]
     if v not in d: return f'σ (.n {v})'

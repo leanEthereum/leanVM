@@ -27,8 +27,8 @@ evaluated (`completenessError_eq`):
 
   `completenessError fuel = (12747 + 50975 · (2^29 + 2·fuel + 2)) · (1 - 2^-17)^fuel`,
 
-below `2^-257` at `grindTries = 2^25` nonces per proof of work (`statement_completenessError_le`).
-`completeness_holds` is `LeanVM.CompletenessRom`, with the honest prover `honestProverRom`.
+below `2^-257` at `grindTries = 2^25` nonces per proof of work. `completeness_holds` is
+`LeanVM.CompletenessRom`, with the honest prover `honestProverRom`.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Complete
@@ -92,12 +92,6 @@ theorem completeness_le {prog : LeanIsaProgram} {input : PublicInput} {t : Execu
   unfold honestProverRom
   rw [romExperiment_map, prEvent_map]
   exact h
-
-/-- **The numbers**: at `grindTries = 2^25` nonces per proof of work, the statement's completeness
-error is below `2^-257`. -/
-theorem statement_completenessError_le :
-    LeanVM.completenessError (2 ^ 25) ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 :=
-  completenessError_two_pow_25_le
 
 /-- **Completeness holds**, with the honest prover `honestComp` (which always makes a proof). -/
 theorem completeness_holds : LeanVM.CompletenessRom :=

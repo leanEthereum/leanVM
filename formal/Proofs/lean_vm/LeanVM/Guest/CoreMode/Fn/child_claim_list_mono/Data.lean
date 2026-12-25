@@ -13,11 +13,11 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop0
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop1
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ def cmStride : ℕ := val% «child_claim_list_mono_loop0» «child_claim_list_mo
 
 /-- **Its frame loops** (`CoreMode.cmK`): the big frames' loop (`CLAIM_BIG` claims a frame) and the groups'
 (`CLAIM_GROUP`); claim `jj`'s entry `[cmEnt]·Π_{i ≤ jj}[cmGap + cmStride·i]^CLAIM_CELLS`;
-its frame's cells `2` (the entries) and `5` (`limit`) their first two ghost slots (`CoreMode.cmGl`). -/
+its frame's cells `2` (the entries) and `5` (`limit`) their first two ghost slots. -/
 def cmLoops : List (FnId × ℕ × ℕ × ℕ × ℕ × List ℕ) :=
   [(fn_idx% «child_claim_list_mono_loop0», guest_const% CLAIM_BIG, cmEnt, cmGap, cmStride, [2, 5]),
     (fn_idx% «child_claim_list_mono_loop1», guest_const% CLAIM_GROUP, cmEnt, cmGap, cmStride, [2, 5])]

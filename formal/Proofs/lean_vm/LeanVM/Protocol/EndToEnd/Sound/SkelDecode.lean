@@ -262,9 +262,6 @@ theorem read {k : E → VerifierProgram α} {sk : List Op} (hk : ∀ x, Skel (k 
 theorem sample {k : E → VerifierProgram α} {sk : List Op} (hk : ∀ x, Skel (k x) sk) :
     Skel (.sample k) (.sample :: sk) := fun _ ↦ SkelAt.sample fun x ↦ hk x _
 
-theorem grind {bits : ℕ} {k : VerifierProgram α} {sk : List Op} (hk : Skel k sk) :
-    Skel (.grind bits k) (.grind bits :: sk) := fun _ ↦ SkelAt.grind (hk [])
-
 theorem commit {height width row : ℕ} {k : VerifierProgram α} {sk : List Op} (hk : Skel k sk) :
     Skel (.commit height width row k) (.commit height width row :: sk) :=
   fun _ ↦ SkelAt.commit (hk [])
@@ -566,10 +563,6 @@ theorem read {k : E → VerifierProgram α} {sk : List Op} {Q : α → Prop}
 theorem sample {k : E → VerifierProgram α} {sk : List Op} {Q : α → Prop}
     (hk : ∀ x, SkelP (k x) sk Q) : SkelP (.sample k) (.sample :: sk) Q :=
   ⟨Skel.sample fun x ↦ (hk x).1, fun b hb ↦ by cases hb with | sample x h => exact (hk x).2 b h⟩
-
-theorem grind {bits : ℕ} {k : VerifierProgram α} {sk : List Op} {Q : α → Prop}
-    (hk : SkelP k sk Q) : SkelP (.grind bits k) (.grind bits :: sk) Q :=
-  ⟨Skel.grind hk.1, fun b hb ↦ by cases hb with | grind _ h => exact hk.2 b h⟩
 
 theorem commit {height width row : ℕ} {k : VerifierProgram α} {sk : List Op} {Q : α → Prop}
     (hk : SkelP k sk Q) :

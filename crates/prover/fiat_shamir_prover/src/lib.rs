@@ -122,8 +122,8 @@ impl FiatShamirState {
     /// Prover-side PoW grind: find the smallest nonce below [`GRIND_TRIES`] whose permutation, the one drawing the
     /// next challenge, leaves the low `bits` bits of its output's fourth lane zero; bind it, and keep that challenge
     /// for the next [`Self::sample`]. `bits = 0` is no grind at all (`Ok(None)`). A CONTIGUOUS low-bit window, so a
-    /// recursive verifier re-checks it with one bit decomposition (`grind_check` in `guests/lean_ethereum.py`). A
-    /// long search runs on the pool.
+    /// recursive verifier re-checks it with one bit decomposition (`grindCheck`, in the guest's
+    /// `formal/Proofs/lean_vm/LeanVM/Guest/Program/BitsLogsAndTheExponent.lean`). A long search runs on the pool.
     ///
     /// # Errors
     ///

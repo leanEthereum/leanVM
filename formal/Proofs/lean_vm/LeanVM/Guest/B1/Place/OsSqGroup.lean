@@ -11,33 +11,18 @@ public import LeanVM.Guest.B1.Place.SqAt
 public import LeanVM.Guest.Memory.PlacedIn
 public import LeanVM.Guest.B1.Place.SqAtE
 import LeanVM.Guest.B1.Place.OsKids
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # Callees in sequence, per level a placed group
 
-`OsLvKP`: a level's frames, the calls before the group, the group, the calls after it.
 -/
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
-@[expose] public section
-
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-/-- A level's frames: the calls before the group, the group, the calls after it. -/
-structure OsLvKP where
-  A : List Call
-  P : List Call
-  B : List Call
-
-/-- A level's frames in order. -/
-def OsLvKP.calls (k : OsLvKP) : List Call := k.A ++ (k.P ++ k.B)
-
-end
 end LeanVM.Guest.B1
 
 /-!
@@ -59,7 +44,7 @@ iterations at their second cells and the decoders' exact trees satisfy (`os_sq_l
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

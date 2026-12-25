@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.XmssRef
 public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
@@ -28,9 +28,9 @@ cells hold the `kHash` of that input.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.Verifier
-open LeanVM.Guest.Core LeanVM.Guest.Ref HashSig
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.Verifier
+open LeanVM.Core LeanVM.Guest.Ref HashSig
 
 @[expose] public section
 

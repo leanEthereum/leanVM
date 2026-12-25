@@ -12,9 +12,9 @@ price (`ram_compile`'s `f.price`, by its recurrence `f.price_eq`) by its model
 (`Price/Extractor/*.lean`), following the code. What they share:
 
 * **numbers by their limbs**: a primitive on numbers below `2^64` costs at most `word`
-  (`op_le_word`, a shift by its result: `op_shl_le_word`), below `2^128` at most `num`
-  (`op_le_num`), on numbers of `k` limbs a few limb operations (`op_le_lin`, `op_eq_le`,
-  `op_lt_le`, `op_mul_le`, `op_mul_le_limbs`);
+  (`op_le_word`, a shift by its result: `op_shl_le_word`), below `2^128` at most `num`, on numbers
+  of `k` limbs a few limb operations (`op_le_lin`, `op_eq_le`, `op_lt_le`, `op_mul_le`,
+  `op_mul_le_limbs`);
 * **the library's loops**, compiled once (`List.map`, `foldl`, `Array.ofFn`'s `ofFnFrom`, …): a
   loop of `n` rounds whose element costs at most `c` beyond its closure's captured values costs
   at most `loop n c` (`map_le`, `foldl_le`, …). The transforms' models read the sharper forms
@@ -107,40 +107,6 @@ theorem op_lt_le_word_left {a b : ℕ} (ha : a < 2 ^ 64) : op .lessThan a b ≤ 
 /-- `x = 0`: one limb compared. -/
 theorem op_eq0_le_word {a : ℕ} (ha : a < 2 ^ 64) : op .equal a 0 ≤ word :=
   op_le_word ha (by decide)
-
-/-- A primitive on numbers below `2^128` with such results, but `%`: at most six limb
-operations. -/
-theorem op_le_num {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128)
-    (hr : ∀ p : Op, p.eval a b < 2 ^ 128) (hor : (a ^^^ b) ^^^ (a &&& b) < 2 ^ 128)
-    (ho : o ≠ .modulo := by decide) : op o a b ≤ num := by
-  have h2 {x y : ℕ} (hx : x < 2 ^ 128) (hy : y < 2 ^ 128) (p : Op) (hp : p.eval x y < 2 ^ 128) :
-      p.price x y ≤ 4 ∧ (p ≠ .mul → p ≠ .div → p ≠ .carrylessMultiply → p.price x y ≤ 2) := by
-    have := limbs_le_two hx
-    have := limbs_le_two hy
-    have := limbs_le_two hp
-    refine ⟨opPrice_le_four hx hy hp, fun h1 h2 h3 ↦ ?_⟩
-    cases p <;> simp only [Op.price] at * <;> first | omega | exact absurd rfl ‹_›
-  have hx : a ^^^ b < 2 ^ 128 := hr .xor
-  have hn : a &&& b < 2 ^ 128 := hr .and
-  unfold op num
-  cases o <;> simp only [opBody]
-  all_goals first
-    | omega
-    | exact absurd rfl ho
-    | (have := (h2 ha hb .add (hr _)).2 nofun nofun nofun; omega)
-    | (have := (h2 ha hb .sub (hr _)).2 nofun nofun nofun; omega)
-    | (have := (h2 ha hb .and (hr _)).2 nofun nofun nofun; omega)
-    | (have := (h2 ha hb .xor (hr _)).2 nofun nofun nofun; omega)
-    | (have := (h2 ha hb .shiftLeft (hr _)).2 nofun nofun nofun; omega)
-    | (have := (h2 ha hb .shiftRight (hr _)).2 nofun nofun nofun; omega)
-    | (have := (h2 ha hb .lessThan (hr _)).2 nofun nofun nofun; omega)
-    | (have := (h2 ha hb .mul (hr _)).1; omega)
-    | (have := (h2 ha hb .div (hr _)).1; omega)
-    | (have := (h2 ha hb .carrylessMultiply (hr _)).1; omega)
-    | (have := (h2 ha hb .xor (hr _)).2 nofun nofun nofun
-       have := (h2 ha hb .and (hr _)).2 nofun nofun nofun
-       have := (h2 hx hn .xor hor).2 nofun nofun nofun
-       omega)
 
 /-- `+`, `-`, `&&&`, `^^^` and the shifts on numbers below `2^(64·k)`, with such a result: at
 most `k` limb operations. -/
@@ -435,11 +401,6 @@ theorem rangeLoop_le {n : ℕ} (hn : n < 2 ^ 64) (acc : List ℕ) :
     simp only [Price.apply, Price.capture, Price.fields, Price.call, Price.letIn, Price.leaf,
       Price.fetch, Price.put] at *
     omega
-
-/-- `List.get?Internal l i`: a walk of at most `i + 1` cells. -/
-theorem getInternal_le {α : Type} (l : List α) (i : ℕ) (hi : i < 2 ^ 64) :
-    List.get?Internal.c0.price l i ≤ 300 * i + 300 :=
-  (Closed.getInternal_le l i hi).trans (by omega)
 
 /-- `l.getD i d`: a walk of at most `i + 1` cells. -/
 theorem getD_le {α : Type} (l : List α) {i : ℕ} (hi : i < 2 ^ 64) (d : α) :

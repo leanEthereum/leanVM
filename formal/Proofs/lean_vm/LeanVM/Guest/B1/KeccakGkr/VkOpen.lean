@@ -15,7 +15,7 @@ import LeanVM.Guest.B1.KeccakGkr.Plain
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.KeccakGkr.PackLoop
 import LeanVM.Guest.B1.KeccakGkr.PackChain
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
@@ -35,7 +35,7 @@ over the slot. Its point is at `z_vals`; the loop's last record `opened` (`718`)
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -82,11 +82,6 @@ theorem eqLowT_holds {C : CallRel} {b : ℕ} {rs zs : List E} (hrs : 4 ≤ rs.le
     match zs, hzs with
     | [a, b, c, d], _ => exact ⟨a, b, c, d, rfl⟩
   simp [eqEval]
-
-theorem foldl_mul_one (l : List E) (a : E) : l.foldl (· * ·) a = a * l.foldl (· * ·) 1 := by
-  induction l generalizing a with
-  | nil => simp
-  | cons x l ih => simp only [List.foldl_cons]; rw [ih, ih (1 * x)]; ring
 
 /-- **The opening up to the slices**, from the pointer `651` naming `S2` (the layers' end), the
 padding run at `62`, the last claim `c` at `claims·g^264`: `gamma` (`673`) squeezed from the five

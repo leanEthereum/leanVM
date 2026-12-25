@@ -29,7 +29,7 @@ dispatch's arm, so a static bound of the body covers every rate.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 

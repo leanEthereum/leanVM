@@ -14,17 +14,18 @@ public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.aggregate_claims_loop0
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.KernelRfl
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Memory.Restrict
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Memory.Restrict
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.Exact.Pins
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.Exact.Free
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `aggregate_claims_loop0`, placed
@@ -50,7 +51,7 @@ the pointer tables, `Lc`), returning the last iteration's run.
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (gen BytecodeClaim)
 open LeanVM.Guest.B1.Digest LeanVM.Node
@@ -389,7 +390,7 @@ theorem l0P_addrs : l0P.filterMap Stmt.addrS =
 theorem l0P_calls : l0P.filterMap Stmt.callS = [] := by decide +kernel
 
 theorem l0_run :
-    Atom.frameAddr (l0V 8) l0Cells ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims_loop0»).body := by
+    Atom.frameAddr (l0V 8) l0Cells ∈ blockAtoms (fn% «aggregate_claims_loop0»).body := by
   decide +kernel
 
 theorem l0P_run : l0P[550]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl

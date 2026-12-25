@@ -77,7 +77,7 @@ elab:max "fn_count%" : term => do
   succLit d.value
 
 /-- `fn_idx% s`: the compiled index of the function of stable name `s`, one past its index in
-`coreProgram` (`coreOf`, `certOf`, `CutsKnown`), a numeral. -/
+`coreProgram` (`coreOf`, `certOf`), a numeral. -/
 elab:max "fn_idx% " s:ident : term => do succLit (← valueOf `I s)
 
 /-- `core% s m`: the member `m` of the generated function of stable name `s`. -/

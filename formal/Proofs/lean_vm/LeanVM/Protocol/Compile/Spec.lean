@@ -38,15 +38,15 @@ A specification `Spec p Pre Post εmax L T` carries
 the start conditions hold for every `h₀`: a specification sets `V := 1` where its assumptions
 fail.
 
-Composition (`Spec.bind`): from `Spec p Pre Post εmax Lp Lf` and `Spec (f a) (Post a) Q εmax Lf T`
-for every `a`, `Spec (p.bind f) Pre Q εmax Lp T`: inside `p` the potential is `p`'s, at a return
-of `p` in doom it is `f`'s start (at most `Lf`, hence at most `p`'s by `retDoom`), and after it
-`f`'s. An earlier formulation charged the follower's lead through a return probability in
-`bound`; it double-counted returns outside doom and its `bind` rule was false (a checked
-counterexample is recorded in the branch's notes). The leaves: `ret`, `fail`, a read, a sample
-(with its bad-challenge count), a proof of work (whose boundary discounts the follower's lead), a
-commitment, an opening, and a joint bound for a sub-program with no prover move
-(`Spec.ofNoMove`), which is how the query positions of a WHIR level get their product bound.
+Composition: from `Spec p Pre Post εmax Lp Lf` and `Spec (f a) (Post a) Q εmax Lf T` for every `a`,
+`Spec (p.bind f) Pre Q εmax Lp T`: inside `p` the potential is `p`'s, at a return of `p` in doom it
+is `f`'s start (at most `Lf`, hence at most `p`'s by `retDoom`), and after it `f`'s. An earlier
+formulation charged the follower's lead through a return probability in `bound`; it double-counted
+returns outside doom and its `bind` rule was false (a checked counterexample is recorded in the
+branch's notes). The leaves: `ret`, `fail`, a read, a sample (with its bad-challenge count), a proof
+of work (whose boundary discounts the follower's lead), a commitment, an opening, and a joint bound
+for a sub-program with no prover move (`Spec.ofNoMove`), which is how the query positions of a WHIR
+level get their product bound.
 -/
 
 namespace LeanVM.Protocol.Compile

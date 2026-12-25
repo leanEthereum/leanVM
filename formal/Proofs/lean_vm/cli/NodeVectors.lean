@@ -25,7 +25,7 @@ The other vectors are `#guard`s of `LeanVMTests.Spec.Node`, a section of
 passes.
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Guest LeanVMTests
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Core LeanVM.Guest LeanVMTests
 
 /-- The guest's IV, evaluated once: `deployedIv guestProgram` unfolded, so that its bytecode words
 compile as `LeanVM.Cli.FastBytecode` restates them. -/

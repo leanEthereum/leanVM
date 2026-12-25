@@ -69,20 +69,6 @@ theorem agreeOn_iff_subset_agreeSet [Fintype ι] [Fintype ρ] [DecidableEq F] (O
   · intro h r x hx
     exact (mem_agreeSet O U x).mp (h hx) r
 
-/-- Agreement is symmetric. -/
-theorem AgreeOn.symm {O U : ρ → ι → F} {S : Finset ι} (h : AgreeOn O U S) : AgreeOn U O S :=
-  fun r x hx ↦ (h r x hx).symm
-
-/-- Agreement on `S` is agreement on every subset. -/
-theorem AgreeOn.mono {O U : ρ → ι → F} {S T : Finset ι} (h : AgreeOn O U S) (hTS : T ⊆ S) :
-    AgreeOn O U T :=
-  fun r x hx ↦ h r x (hTS hx)
-
-/-- Agreement is transitive on a common set. -/
-theorem AgreeOn.trans {O U V : ρ → ι → F} {S : Finset ι} (h₁ : AgreeOn O U S)
-    (h₂ : AgreeOn U V S) : AgreeOn O V S :=
-  fun r x hx ↦ (h₁ r x hx).trans (h₂ r x hx)
-
 /-! ## Interleaved codewords and lists -/
 
 section Code
@@ -107,12 +93,6 @@ theorem isClose_iff_le_card_agreeSet [Fintype ι] [Fintype ρ] [DecidableEq F] (
     exact hS.trans (card_le_card ((agreeOn_iff_subset_agreeSet O U S).mp hagree))
   · intro h
     exact ⟨agreeSet O U, h, (agreeOn_iff_subset_agreeSet O U _).mpr subset_rfl⟩
-
-/-- A larger threshold is a stronger closeness. -/
-theorem IsClose.mono {A A' : ℕ} {O U : ρ → ι → F} (h : IsClose A O U) (hA : A' ≤ A) :
-    IsClose A' O U :=
-  let ⟨S, hS, hagree⟩ := h
-  ⟨S, hA.trans hS, hagree⟩
 
 section List
 

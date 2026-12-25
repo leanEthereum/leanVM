@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.SphincsGlueCells
 public import LeanVM.Guest.B1.Sig.SphincsGlueRange
 public import LeanVM.Guest.B1.Sig.SharedSpe
 public import LeanVM.Guest.B1.Sig.SpLayerMeaning
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -27,8 +27,8 @@ window table (`SlBytes`, from the commands' `range`s and `load`s), the edges are
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

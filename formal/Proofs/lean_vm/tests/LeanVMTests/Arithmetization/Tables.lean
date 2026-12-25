@@ -11,7 +11,7 @@ import LeanVM.Arithmetization.Tables.Jump
 import LeanVM.Arithmetization.Tables.Keccak
 import Clean.Circuit.WitnessGeneration
 import LeanVM.Parameters.MulN
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.GetElemDecide
 import LeanVM.Parameters.Field
 

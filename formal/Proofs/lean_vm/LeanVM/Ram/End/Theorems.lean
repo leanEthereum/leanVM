@@ -4,11 +4,10 @@ public import LeanVM.Ram.End.Extractor
 public import LeanVM.Ram.End.Decoder
 public import LeanVM.Guest.Batch.Vcv
 public import Security.Theorems
-public import LeanVM.Guest.EndExecGaps
 import LeanVM.Ram.End.DecoderObligations
 import LeanVM.Protocol.EndToEnd.Complete.Rpm
 import LeanVM.Guest.Binding
-import LeanVM.Guest.EndExecFinal
+import LeanVM.Guest.ExecBackendGuest
 import LeanVM.Guest.Batch.End
 import LeanVM.Protocol.ExperimentRpm
 
@@ -20,13 +19,19 @@ import LeanVM.Protocol.ExperimentRpm
 hold: `decoderObligations_hold`) and the stack's
 (`StackFacts`), the end statements of the random-permutation model from their VCVio forms
 (`Protocol/ExperimentRpm.lean`, `Guest/Batch/End.lean`).
-`LeanVM.theorems_hold` is this at the compiled programs. `LeanVM.theorems_iff_vcv`:
+The checks of the guest's placed functions
+(`GuestChecks`) are an instance argument here, so that no module below `LeanVM/Checked.lean` imports the generated ones.
+`LeanVM.theorems_hold` is this at the compiled programs and at the checks' instance. `LeanVM.theorems_iff_vcv`:
 `Security.Theorems` is equivalent to the end statements in VCVio's model.
 -/
 
 namespace LeanVM.Ram.End
 
 open LeanVM.Ram.Lang (MachineProgram)
+
+set_option linter.concreteInstances false
+
+variable [Guest.Compiled.Cpl.GuestChecks]
 
 /-- **Every end theorem** at the compiled extractor `PE` and decoder `PD`, from their facts. -/
 public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE)

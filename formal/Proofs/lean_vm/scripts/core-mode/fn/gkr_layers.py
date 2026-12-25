@@ -4,8 +4,9 @@ import fnrules
 from fnrules import lean_def
 
 
-# a loop's runs where it is not entered (`join`), its own guarantees over its dispatch's selector (`armsub`)
-FEATURES = {'gkr_layers__L%d' % o: [{'join', 'armsub'}] for o in range(2)}
+# its own guarantees over its dispatch's selector (`armsub`), without reads at any index of a run (`idx`) or residual
+# rules (`rules`): their residuals (`e(n_four^48) < 1`) take its last record's cells for its first's
+FEATURES = {'gkr_layers__L%d' % o: [{'join', 'armsub', '-idx', '-rules'}] for o in range(2)}
 
 # `n_four`'s and `rem_g`'s exponents below `4` (`Res.expFacts`, `EndExec.GlsQ`), as its Lean data says
 EXP_FACTS = lean_def('gkr_layers', 'Data', 'expFacts')

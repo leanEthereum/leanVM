@@ -16,11 +16,11 @@ import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.ValNames.certify_placement
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Placement.Kappas
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
@@ -51,7 +51,7 @@ ranks and a tie has `c₀` increase: `stackOffsets`'s order, group by group. `tb
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -23,7 +23,7 @@ meta import LeanVM.Guest.B1.Merkle.CapRef
 # `verify_merkle_cap__L2 .. L8`, linked
 
 `capSpecs_linked` is one kernel evaluation of the link check (`LeanVM.Guest.Ref.Link`) per
-deployed depth, against the map `capMap` (`CapMaps.lean`); with `capVerified` it gives
+deployed depth, against the map `capMap` (below); with `capVerified` it gives
 `verify_merkle_cap_SpecP` in every program that finds the functions.
 -/
 
@@ -37,7 +37,7 @@ deployed depth, against the map `capMap` (`CapMaps.lean`); with `capVerified` it
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 
@@ -75,7 +75,7 @@ end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
 
 @[expose] public section
 

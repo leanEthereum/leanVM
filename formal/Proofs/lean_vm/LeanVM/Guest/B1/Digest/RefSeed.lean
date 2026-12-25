@@ -22,7 +22,7 @@ names a hinted value no command reads.
 
 namespace LeanVM.Guest.Ref
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 

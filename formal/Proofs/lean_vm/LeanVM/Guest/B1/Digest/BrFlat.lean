@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.FlatAtT
-import LeanVM.Guest.Memory.SelArm
+import LeanVM.Core.Memory.SelArm
 import LeanVM.Guest.Memory.GuestWf
 
 /-!
@@ -25,7 +25,7 @@ a flat list `pre` (`selL σ` of its body, the branches fixed by the arguments), 
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 (flEvs DispOk flatCalls loadsEv bufL kidsFromInT_mono LowDef CompleteAtDTBR KidsDTB
   kidsBoundL Kid OutsOk CallsMatch Returns)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.B1.Tables.Vt.Fresh
 public import LeanVM.Guest.B1.Tables.InterfaceP
 import LeanVM.Guest.B1.Tables.Perms
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -34,7 +34,7 @@ them); `vt_pi`: from the table sumcheck's sponge pointer naming `S`, the public 
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -176,7 +176,7 @@ words on, `g^n`, the bytecode value and `rm`.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

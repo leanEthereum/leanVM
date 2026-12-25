@@ -14,20 +14,16 @@ public import LeanVM.Protocol.ToArkLib.Typed.Front
 # Front components
 
 A `Typed.Def O StmtIn WitIn StmtOut WitOut σ` is a reduction at the slot `σ` (a typed interaction
-tree with its roles, oracle interfaces and challenge samplers) whose
-verifier is front (`frontVerifier`): it samples its challenges with the component's samplers,
-reads the prover's moves, and returns a verdict of the branch path, an `Option` (`none`
-rejects). The oracles `O` are the input oracles: the honest prover receives their contents with
-the witness, the verifier would reach them only through queries, which a front verifier does not
-make, and they are handed on unchanged. `Def.reduction` is the component as an ArkLib
-`Interaction.Oracle.Reduction`.
+tree with its roles, oracle interfaces and challenge samplers) whose verifier is front: it samples
+its challenges with the component's samplers, reads the prover's moves, and returns a verdict of the
+branch path, an `Option` (`none` rejects). The oracles `O` are the input oracles: the honest prover
+receives their contents with the witness, the verifier would reach them only through queries, which
+a front verifier does not make, and they are handed on unchanged.
 
-* `Complete D relIn relOut`: from the input relation, every honest run (`Runs`: the paths the
-  honest prover reaches against fresh challenges, with its output) is accepted with the prover's
-  statement, keeps the oracles, and is in the output relation. `Complete.execute` reads it on
-  ArkLib's execution: every outcome of the honest execution, for any input oracle interface and
-  handler, is so. The executions are probabilistic computations with no failure, so this is
-  perfect completeness.
+* `Complete D relIn relOut`: from the input relation, every honest run (`Runs`: the paths the honest
+  prover reaches against fresh challenges, with its output) is accepted with the prover's statement,
+  keeps the oracles, and is in the output relation. The executions are probabilistic computations
+  with no failure, so this is perfect completeness.
 * `Security D relIn relOut err`: round-by-round knowledge soundness in the worst case over
   prefixes at the errors `err`, for a named extractor. For each input statement and oracles it
   gives backward witness maps (`RoundExtractor`) from the input relation, that prover moves cannot
@@ -109,30 +105,9 @@ abbrev Def.tree (_ : Def O StmtIn WitIn StmtOut WitOut σ) : Oracle.TypeTree.{0}
 /-- The component's roles. -/
 abbrev Def.roles (_ : Def O StmtIn WitIn StmtOut WitOut σ) : σ.tree.RoleDecoration := σ.roles
 
-/-- The component's oracle interfaces. -/
-abbrev Def.oracles (_ : Def O StmtIn WitIn StmtOut WitOut σ) : σ.tree.OracleDecoration :=
-  σ.oracles
-
 /-- The component's samplers. -/
 abbrev Def.samplers (_ : Def O StmtIn WitIn StmtOut WitOut σ) : Samplers σ.tree σ.roles :=
   σ.samplers
-
-/-- The component's protocol. -/
-abbrev Def.protocol (D : Def O StmtIn WitIn StmtOut WitOut σ) : Oracle.Protocol.{0} :=
-  ⟨D.tree, D.roles, D.oracles⟩
-
-/-- The component's verifier at a statement, for an input oracle interface. -/
-def Def.verifier (D : Def O StmtIn WitIn StmtOut WitOut σ) (initial : PFunctor) (s : StmtIn) :
-    Verifier.Strategy unifSpec D.tree D.roles D.oracles initial fun _ ↦ Option StmtOut :=
-  frontVerifier D.tree D.roles D.oracles initial D.samplers (D.verdict s)
-
-/-- The component as an ArkLib oracle reduction: the statement is public, the oracles' contents
-are the prover's with the witness, and the verifier reaches the oracles through `initial`. -/
-def Def.reduction (D : Def O StmtIn WitIn StmtOut WitOut σ) (initial : PFunctor) :
-    Oracle.Reduction unifSpec D.protocol initial StmtIn ((∀ i, O i) × WitIn)
-      (fun _ ↦ (StmtOut × ∀ i, O i) × WitOut) (fun _ ↦ Option StmtOut) where
-  prover s w := pure (D.prover (s, w.1) w.2)
-  verifier s := D.verifier initial s
 
 /-- **Completeness**: from the input relation, every honest run of the prover against fresh
 challenges from the samplers is accepted with the prover's statement, keeps the oracles, and is
@@ -142,23 +117,6 @@ def Complete (D : Def O StmtIn WitIn StmtOut WitOut σ) (relIn : Set ((StmtIn ×
   ∀ s o w, ((s, o), w) ∈ relIn → ∀ path a,
     Runs D.tree D.roles D.samplers (D.prover (s, o) w) path a →
       D.verdict s path.toBranchPath = some a.1.1 ∧ a.1.2 = o ∧ a ∈ relOut
-
-/-- **Perfect completeness of the execution**: from the input relation, every outcome of the
-honest execution, for any input oracle interface and handler, is accepted with the prover's
-statement, keeps the oracles, and is in the output relation. -/
-theorem Complete.execute {D : Def O StmtIn WitIn StmtOut WitOut σ}
-    {relIn : Set ((StmtIn × ∀ i, O i) × WitIn)} {relOut : Set ((StmtOut × ∀ i, O i) × WitOut)}
-    (C : Complete D relIn relOut) (initial : PFunctor)
-    (impl : QueryImpl (OracleSpec.ofPFunctor initial) Id) (s : StmtIn) (o : ∀ i, O i)
-    (w : WitIn) (hin : ((s, o), w) ∈ relIn) :
-    ∀ x ∈ support ((D.reduction initial).execute impl s (o, w)),
-      x.2.2 = some x.2.1.1.1 ∧ x.2.1.1.2 = o ∧ x.2.1 ∈ relOut := by
-  intro x hx
-  simp only [Oracle.Reduction.execute, Def.reduction, pure_bind] at hx
-  obtain ⟨hruns, hverdict⟩ := runs_of_mem_support D.tree D.roles D.oracles initial impl
-    D.samplers _ (D.verdict s) x hx
-  rw [hverdict]
-  exact C s o w hin x.1 x.2.1 hruns
 
 /-- **Round-by-round knowledge soundness** at the errors `err`, worst case over prefixes, for a
 named extractor: for each input statement and oracles, backward witness maps from the input
@@ -212,7 +170,6 @@ def Security.mono {D : Def O StmtIn WitIn StmtOut WitOut σ}
   local_bound s o := isLocallyBounded_mono D.tree D.roles D.samplers err err' h _
     (S.local_bound s o)
   terminal := S.terminal
-
 
 /-! ## No security below error one -/
 

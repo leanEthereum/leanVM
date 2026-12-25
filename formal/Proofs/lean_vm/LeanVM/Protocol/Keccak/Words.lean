@@ -71,11 +71,6 @@ theorem ofK_ofLane (w : UInt64) :
   refine Finset.sum_congr rfl fun z _ ↦ ?_
   cases w.toBitVec.getLsbD z <;> simp [eOfNat, bitE]
 
-theorem eOfNat_one : eOfNat 1 = 1 := by
-  rw [eOfNat, show K.ofBits 1 = 1 from rfl, show ofK = algebraMap K E from rfl, map_one]
-
-theorem ofLane_lane (a : K) : K.ofLane (K.lane a) = a := rfl
-
 /-! ## Words of windows -/
 
 /-- A window reads and writes inside one 64-bit word. -/
@@ -232,7 +227,6 @@ theorem sum_run_fold (b : ℕ → E) {N : ℕ} (acc : Array E) (hs : acc.size = 
 theorem sum_toList_getD (arr : Array E) (N : ℕ) (b : ℕ → E) :
     ∑ j ∈ range N, arr.toList.getD j 0 * b j = ∑ j ∈ range N, arr.getD j 0 * b j := by
   simp [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?]
-
 
 end
 end LeanVM.Protocol.KeccakGkr

@@ -9,17 +9,17 @@ module
 public import LeanVM.Guest.B1.Gkr.VbgCpl
 public import LeanVM.Guest.B1.Gkr.VbgBound
 public import LeanVM.Guest.Budget.BoundedWalk
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.LoopPre
+public import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.B1.Fwd.PureIn
-import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.Memory.SelArm
+import LeanVM.Core.Memory.Straight
+import LeanVM.Core.Memory.SelArm
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_bus_gkr
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
 import LeanVM.Guest.B1.Tables.Basic
 import Mathlib.Tactic.Ring
@@ -48,7 +48,7 @@ them; the round records' words `rw` its layers' demands).
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1 (CompleteAtDTB retEvs bufL LowDef)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
@@ -372,9 +372,6 @@ theorem vpv_val {σ : Val} {p : VbgPins} (h : vbgPinVs.map σ = p.vals) (i : ℕ
 theorem vprm_val {σ : Val} {args : List E} (h : (fn% «verify_bus_gkr»).params.map σ = args) (i : ℕ)
     (hi : i < (fn% «verify_bus_gkr»).params.length) : σ (vprm i) = args.getD i 0 := by
   rw [← h, List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_map, vprm, List.getD_eq_getElem _ _ hi]
-
-private theorem regionL_of_mem' {L : Main.Layout} {b : ℕ} {xs : List E} (hq : (b, xs) ∈ L) {k : ℕ}
-    (hk : k < xs.length) : RegionL L (b + k) := ⟨(b, xs), hq, by simp, by simp; omega⟩
 
 /-- `g^k` as the word of its number. -/
 private theorem word_gpowK {k : ℕ} (hk : k < u128Bound) : word (gpowK k).toBitVec.toNat 0 = gen ^ k := by

@@ -26,7 +26,7 @@ trees satisfying their predicates (`OsPlaceR.lean` proves it). `Stmt.quietS`: th
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -34,7 +34,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- A quiet atom statement. -/
-def _root_.LeanVM.Guest.Core.Stmt.quietS : Stmt → Bool
+def _root_.LeanVM.Core.Stmt.quietS : Stmt → Bool
   | .atom a => a.quiet
   | _ => false
 
@@ -74,7 +74,7 @@ theorem os_bases_getD : ∀ (b : ℕ) (sizes : List ℕ) (j : ℕ), j < sizes.le
 theorem os_bufL_getD {b : ℕ} {sizes : List ℕ} {own : List (List E)} {j : ℕ}
     (hown : List.Forall₂ (fun c s => c.length ≤ s) own sizes) (hj : j < sizes.length) :
     (bufL b sizes own).getD j default = ((bases b sizes).getD j 0, own.getD j []) := by
-  have hl1 : (bases b sizes).length = sizes.length := Memory.bases_length b sizes
+  have hl1 : (bases b sizes).length = sizes.length := Memory.length_bases
   have hl2 : own.length = sizes.length := hown.length_eq
   simp only [bufL, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (hl1 ▸ hj),
     List.getElem?_eq_getElem (hl2 ▸ hj), Option.getD_some]

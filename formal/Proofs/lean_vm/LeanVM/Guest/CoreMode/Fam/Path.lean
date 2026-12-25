@@ -6,12 +6,13 @@
 
 module
 
-public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.Memory.Static
+public import LeanVM.Core.Memory.SizeTotal
+public import LeanVM.Core.Memory.Static
 public import LeanVM.Guest.CoreMode.Fam.PathDefs
 public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.CoreMode.Fam.Down
-import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Core.Memory.StaticSound
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # Paths down branches
@@ -27,7 +28,7 @@ path.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -67,14 +68,6 @@ theorem pathFind_spec {ss : List Stmt} {x : V} {pre z n post : List Stmt}
         rw [List.drop_eq_getElem_cons hlt, he]
       · rw [ite_eq_right hn] at h; cases h
     | _ => cases h
-
-theorem walk_append : ∀ (a b : List Stmt), walk σ (a ++ b) = (walk σ a).seq (walk σ b)
-  | [], b => by
-    rw [List.nil_append, walk]
-    cases walk σ b <;> simp [Out.seq, Out.pre]
-  | s :: a, b => by
-    rw [List.cons_append, walk, walk, walk_append a b]
-    cases walk1 σ s <;> cases walk σ a <;> cases walk σ b <;> simp [Out.seq, Out.pre]
 
 theorem atoms_fall : ∀ {ss : List Stmt} {es : List Ev}, walk σ ss = .fall es →
     ∀ a ∈ blockAtoms ss, Ev.atom a ∈ es
@@ -301,7 +294,7 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 public section
 

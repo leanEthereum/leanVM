@@ -10,12 +10,12 @@ module
 public import LeanVM.Guest.B1.Da.Factors
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.da_factors__L
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.B1.Fwd.Eval
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

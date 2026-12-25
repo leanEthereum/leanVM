@@ -19,7 +19,7 @@ statement's (`decoderBudget_le_statement`).
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Guest LeanVM.Guest.End
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Core LeanVM.Guest LeanVM.Guest.End
 open LeanVM.Ram.Lang (MachineProgram encodeValue)
 
 @[expose] public section
@@ -55,6 +55,10 @@ theorem guestKnowledge_of_facts {P : MachineProgram} {decoder : Execution guestP
   refine ⟨decoder t, output_of_runsBody F.supported hrun F.size_le ?_
     (hc.trans (decoderBudget_le_statement t)), hx input t hv⟩
   exact decoder_heap_le F.layout hv.1.2.1 hv.stepCount_lt hn (Nat.le_of_add_right_le hc)
+
+set_option linter.concreteInstances false
+
+variable [Guest.Compiled.Cpl.GuestChecks]
 
 /-- **`GuestKnowledgeSoundness` of a compiled program computing `decode`**, the decoder's
 obligations holding. -/

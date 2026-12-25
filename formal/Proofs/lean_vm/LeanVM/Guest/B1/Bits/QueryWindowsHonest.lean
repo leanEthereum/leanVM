@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Bits.QueryWindows
 import Mathlib.Tactic.Positivity
 
 /-!
-# `decode_query_windows`' honest values (`guests/lean_ethereum.py`)
+# `decode_query_windows`' honest values (`LeanVM/Guest/Program/`)
 
 On a word `w`, the honest run hints each window as `g^n`, `n` the window's bits of the word
 (`WindowsExp`, Interp's `execHint`: `n = Σ_{j<width} 2^j·bit(start + j)`, the word's integer
@@ -27,7 +27,7 @@ shifted and cut). So:
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section

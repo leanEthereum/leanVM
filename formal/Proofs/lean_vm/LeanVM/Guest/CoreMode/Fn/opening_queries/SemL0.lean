@@ -10,7 +10,7 @@ public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
 import LeanVM.Guest.B1.Opening.Level0Fns
 import LeanVM.Guest.B1.Opening.Level0
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.B1.Opening.Level0T
 public import LeanVM.Guest.B1.Opening.QueriesLoops
 public import LeanVM.Guest.B1.Common.Atoms
@@ -31,7 +31,7 @@ The bodies are atoms then `ret` (`B1.l0RowT z`, `B1.l0RowsT z`), so they have no
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 (qFold l0RowT l0RowsT l0RowA l0RowE l0RowsA l0RowsE l0RowParams l0RowsParams l0Val l0F1 l0F2
   l0F3 l0DEnd l0Dig l0K1 l0B1 l0RowA_atoms l0RowsA_atoms level0RowFns level0RowsFns AllAtoms allAtoms_append)
 

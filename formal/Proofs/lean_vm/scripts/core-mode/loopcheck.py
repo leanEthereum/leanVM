@@ -1,8 +1,8 @@
 """Writes `Guest/CoreMode/Gen/LoopCheck*.lean`: the kernel's check of `Res.termChk` (`Guest/CoreMode/Fam/LoopDefs.lean`,
 evaluated as `termChkT`, the loop facts read by index (`Res.loopsAt`) and its walk by the recursor) over the guest's core IR, by ranges of functions (`Memory.RangeOk`),
-each range at most `BUDGET` bytes of core IR, a function with a pack of its own alone; a function the memory check splits by ranges of its statements
+each range at most `BUDGET` bytes of core IR; a function the memory check splits by ranges of its statements
 (`Memory/GuestMem/Fn{j}.lean`) is checked by the same ranges (`Res.entL_drop`). Function `j` of `coreProgram` has
-index `j + 1` (`FnId`, `data.fn_name`), its size its `Pack/*/Core*.lean` text.
+index `j + 1` (`FnId`, `coretext.fn_name`), its size its `Pack/*/Core*.lean` text.
 `--check` writes nothing and fails when a file differs.
 Usage: python3 -I scripts/core-mode/loopcheck.py [--check]"""
 import sys, os, re, glob
@@ -50,14 +50,6 @@ def sizes():
     return sz
 
 
-def alone():
-    """The functions with a pack of their own (the heavy ones), each checked as a range of its own."""
-    BD = C.BD
-    blocks = BD.bundle_blocks()
-    # a pack of its own holding its bundle too
-    return {BD.code_of(blocks[key][1])[0] for key in BD.own_packs() if key in blocks and blocks[key][0] == key}
-
-
 def splits():
     """Each function the memory check splits: its statement ranges `(a, n)` and the end."""
     out = {}
@@ -80,16 +72,13 @@ def rangeThm(a, n):
 
 
 def render():
-    nm = names(); sz = sizes(); sp = splits(); al = alone(); N = len(nm)
+    nm = names(); sz = sizes(); sp = splits(); N = len(nm)
     ranges = []; cur = None
     for j in range(N):
         if j in sp:
             if cur: ranges.append(cur); cur = None
             ranges.append(('fn', j)); continue
         w = sz.get(nm[j], 0)
-        if nm[j] in al:
-            if cur: ranges.append(cur); cur = None
-            ranges.append(['rng', j, 1, w]); continue
         if cur and (cur[3] + w > BUDGET or cur[2] >= MAXN): ranges.append(cur); cur = None
         if not cur: cur = ['rng', j, 0, 0]
         cur[2] += 1; cur[3] += w
@@ -100,7 +89,7 @@ def render():
         mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheck%d' % (k // PERMOD)
         t = [header(mod, 'Kernel checks of `Res.termChk` on ranges of the guest\'s functions.')]
         t.append('public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n\nnamespace LeanVM.Guest.Res\n\n'
-                 'open LeanVM.Guest.Core LeanVM.Guest.Memory\n\n@[expose] public section\n\n')
+                 'open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory\n\n@[expose] public section\n\n')
         for r in plain[k:k + PERMOD]: t.append(rangeThm(r[1], r[2]))
         t.append('end\n\nend LeanVM.Guest.Res\n')
         files[mod] = ''.join(t); mods.append(mod)
@@ -110,7 +99,7 @@ def render():
             mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheckBig%d_%d' % (j, m // 8)
             t = [header(mod, 'Kernel checks of `Res.entL` on ranges of function %d\'s statements.' % j)]
             t.append('public import LeanVM.Guest.CoreMode.Fam.LoopIdx\npublic import LeanVM.Guest.Memory.GuestMem.Data\n\n'
-                     'namespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\n'
+                     'namespace LeanVM.Guest.Res\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory\n\n'
                      '@[expose] public section\n\n')
             for a, n in rs[m:m + 8]:
                 t.append(('set_option maxRecDepth 100000 in\ntheorem term%d_%d : entL Data.core%d.loop [] '
@@ -123,7 +112,7 @@ def render():
         mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheckFn%d' % j
         t = [header(mod, '`Res.termChk` of function %d, by ranges of its statements.' % j)]
         t.append(''.join('public import %s\n' % p for p in parts))
-        t.append('\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\n'
+        t.append('\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory\n\n'
                  '@[expose] public section\n\nset_option maxRecDepth 100000 in\n'
                  'theorem termRange_%d : RangeOk (fun _ fn => termChk fn) %d 1 := by\n' % (j, j))
         t.append('  have h%d : entL Data.core%d.loop [] ((bodyOf Data.core%d).drop %d) = true :=\n'
@@ -142,7 +131,7 @@ def render():
     mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheck'
     t = [header(mod, 'Every function of the guest passes `Res.termChk` (`termAll`).')]
     t.append(''.join('public import %s\n' % m for m in sorted(mods)))
-    t.append('\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\n'
+    t.append('\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory\n\n'
              '@[expose] public section\n\nset_option maxRecDepth 100000 in\n'
              '/-- **Every function of the guest passes `termChk`.** -/\n'
              'theorem termAll : RangeOk (fun _ fn => termChk fn) 0 coreProgram.length := by\n')

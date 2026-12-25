@@ -26,9 +26,9 @@ words as powers.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Node LeanVM.Guest.Memory
+open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -64,7 +64,7 @@ end ChildSegs
 theorem vs_own_mem {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (b : ℕ) {i : ℕ} (hi : i < 17) :
     ((bases b (vsSizes)).getD i 0, S.ownW.getD i []) ∈ bufL b (vsSizes) S.ownW := by
-  have hl : (bases b (vsSizes)).length = 17 := by rw [Memory.bases_length]; rfl
+  have hl : (bases b (vsSizes)).length = 17 := by rw [Memory.length_bases]; rfl
   rw [bufL, List.mem_iff_getElem]
   refine ⟨i, by simp [hl, S.ownW_length, hi], ?_⟩
   rw [List.getElem_zip, List.getD_eq_getElem _ _ (by omega),
@@ -83,9 +83,9 @@ each segment the callees read at its cursor is a slice of the own buffers (`sub_
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Node LeanVM.Guest.Memory
+open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

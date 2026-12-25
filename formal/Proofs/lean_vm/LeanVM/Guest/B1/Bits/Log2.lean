@@ -12,13 +12,13 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.assert_small_g_power
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 meta import LeanVM.KernelRfl
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import Spec.Verifier.Multilinear
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Bits
 
 /-!
 ## B1 for `assert_small_g_power`: a g-power with an exponent below `2^36`, by nine hinted nibbles.
@@ -42,7 +42,7 @@ the running product `asgAcc j`), the check, and its honest valuation (`asg_holds
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -311,7 +311,7 @@ end
 end LeanVM.Guest.B1
 
 /-!
-# `log2_ceil_in_the_exponent` (lean_ethereum.py)
+# `log2_ceil_in_the_exponent` (Guest/Program)
 
 `log2_ceil_in_the_exponent(g_N, g_squares, floor, 34)` hints `N`'s bits into a run of its frame
 (only the hint reads them) and the log `g^L`, range checks `L < 34` and `L - floor < 34`, and asserts
@@ -327,7 +327,7 @@ Each specialization (`__L0_L34`, `__L16_L34`) is its forward condition `LcCond f
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

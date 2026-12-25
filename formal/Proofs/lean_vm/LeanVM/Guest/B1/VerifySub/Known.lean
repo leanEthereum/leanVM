@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.VerifySub.Known
 
-  `kappa_base` is in range after `verify_sub`'s placement and the stack's log check
- : the facts of `VsKnown`.
+  `kappa_base` is in range after `verify_sub`'s placement and the stack's log check.
 -/
 
 module
@@ -37,7 +36,7 @@ what `check_opening_terminal`'s dispatches on `kb[i]`, `kb[0]·g^19` and `kb[7]�
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -224,8 +223,8 @@ theorem vsT_pre : vsT = (vsHeadT ++ vsReadsT ++ vsSizesT ++ vsPushT ++ vsRootsT 
     (vsOodT ++ vsDepthT ++ vsFpwT ++ vsCallsT ++ vsMapsT ++ vsCtabT ++ vsLamT ++ vsTailT) := by
   simp only [vsT, List.append_assoc]
 
-/-- **`VsKnown`** from `certify_placement`'s specification, on a reader of the memory:
-`kappa_base`'s entries below `kbBound`, from the body's first `vsKbAt` statements. -/
+/-- **From `certify_placement`'s specification**, on a reader of the memory: `kappa_base`'s entries below `kbBound`,
+from the body's first `vsKbAt` statements. -/
 theorem vsKnown_of {κ : ℕ} (L : MemoryImage κ) (_hmin : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem)
     (hrd : rd = L.read) (hcp : Tables.certify_placement_Spec rd)
     (σ : Val) (hexp : ExpTables rd (σ (.n (val% «verify_sub» "g_squares"))))

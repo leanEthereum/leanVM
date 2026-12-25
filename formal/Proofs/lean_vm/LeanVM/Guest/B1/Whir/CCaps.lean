@@ -14,7 +14,7 @@ import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Guest.B1.Merkle.Meaning
 public import LeanVM.Protocol.KeccakHash
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 
 /-!
@@ -38,9 +38,9 @@ At a phase accepted at the positions `ps`: `capCellH`, `capFlH`.
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

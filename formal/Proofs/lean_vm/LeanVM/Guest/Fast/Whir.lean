@@ -9,7 +9,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.ToMathlib.List
 public import LeanVM.Guest.Fast.WhirCalls
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `verify_sub`'s child proof reader, computable
@@ -43,7 +43,7 @@ selected candidate and its `open_stacked` frame once (`vsPiOfM`, `vsPiOfAt`); `v
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 open LeanVM.Guest.B1.VerifySub LeanVM.Guest.B1.Sig LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -223,7 +223,7 @@ theorem gLog7_eq_logGT (x : E) : gLog7 x = logGT x 128 := by
   unfold gLog7 logG
   congr 2
   funext n
-  rw [LeanVM.Guest.Value.gen_pow_eq_ofK]
+  rw [LeanVM.Core.Value.gen_pow_eq_ofK]
   simp only [eq_comm]
 
 /-- A level-0 iteration's two positions, its zero lanes `z` and its rows' frame `fr` given. -/

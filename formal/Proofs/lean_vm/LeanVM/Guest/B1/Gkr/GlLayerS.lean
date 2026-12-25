@@ -12,8 +12,8 @@ public import LeanVM.Guest.B1.Gkr.Layer
 import LeanVM.Guest.B1.Gkr.Spec
 import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
@@ -30,7 +30,7 @@ three blocks of four absorbed, then two squeezes (`kids_eq`).
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

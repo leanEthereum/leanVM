@@ -9,15 +9,15 @@ module
 
 public import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # The inline Fiat-Shamir helpers
 
-The helpers of the guest's sponge (`guests/lean_ethereum.py`, G below, its Fiat-Shamir section)
-are `@inline`: their atoms sit in their callers' core IR, numbered by the caller. Their expansions
-are uniform (`Expand.lean`, the compiler's `builtins.rs`), so each is a template over its operands
+The helpers of the guest's sponge (`LeanVM/Guest/Program/`, G below, its Fiat-Shamir section)
+are `inline_fn`s: their atoms sit in their callers' core IR, numbered by the caller. Their expansions
+are uniform (`Expand.lean`), so each is a template over its operands
 and its first value `b`; a caller's body is checked equal to its composition of templates by
 kernel evaluation (`stmtsEqb_sound`).
 
@@ -29,10 +29,9 @@ kernel evaluation (`stmtsEqb_sound`).
   and `b + 1 = y·t`; `fsPackCellT_cells`.
 * `fsNextT cur off b` (`fs_next`): the word at `cur·g^off` into `b`, then `fsPackT (.n b) (b + 1)
   dsObserve`: its cells `b + 6`, `b + 8`. `fsNextCellT` (`fs_next_cell`): the same with
-  `fsPackCellT`, its cells `b + 1`, `b + 2`. `fsNonceT cur off b` (`fs_absorb_nonce`'s
-  `fs_pack`): `fsNextT` with the tag `dsPowNonce`.
-* `padRunT b`: the constant run `[0x01, 0, 0, 0, 0]` a scope's first `KECCAK` sets
-  (`keccak_pad_run`), whose zeros every permutation's missing rate cells and value slots read;
+  `fsPackCellT`, its cells `b + 1`, `b + 2`.
+* `padRunT b`: the constant run `[0x01, 0, 0, 0, 0]` a scope's first `KECCAK` sets, whose zeros every permutation's
+  missing rate cells and value slots read;
   `rateIns k rate z` (`fs_perm(sp, rate, k)`): the eight rate values its `KECCAK` reads, `z` the
   run's first zero, or at three scalars the tail run `tail3T` sets.
 * `stLoadT p b` (`state=sp` with `sp` a pointer): the five loads of the state's cells `8..12`
@@ -53,7 +52,7 @@ kernel evaluation (`stmtsEqb_sound`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -200,14 +199,9 @@ theorem holds_fsNextCellT (cur : V) (off b : ℕ) (next : Prop) (kret : List E �
       (LoadHolds rd (σ cur) off (σ (.n b)) ∧ FsPackCellOk σ (.n b) (b + 1) dsObserve) ∧ next := by
   rw [fsNextCellT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, holds_fsPackCellT, and_assoc]
 
-/-- `fs_absorb_nonce`'s `fs_pack` of the nonce `cursor[GEN ** 0]`, from the value `b`: the
-nonce loaded into `b`, its cells `b + 6`, `b + 8` with the tag `DS_POW_NONCE = 4`. -/
-def fsNonceT (cur : V) (off b : ℕ) : List Stmt :=
-  .atom (.load (.n b) cur off) :: fsPackT (.n b) (b + 1) dsPowNonce
-
 /-! ## The padding run and the rate -/
 
-/-- The constant run a scope's first `KECCAK` sets (`keccak_pad_run`): the padding byte at `b`,
+/-- The constant run a scope's first `KECCAK` sets: the padding byte at `b`,
 then the zeros `b + 1 … b + 4` that every permutation's missing rate cells read. -/
 def padRunT (b : ℕ) : List Stmt :=
   [.atom (.const (.n b) keccakPadValue), .atom (.const (.n (b + 1)) 0),
@@ -343,8 +337,7 @@ theorem stLoadT_capOf {p : V} {b : ℕ} {S : KeccakState} (h : StLoadOk rd σ p 
 
 /-! ## One permutation -/
 
-/-- The value slots of a `KECCAK` without `val`: both at the scope's zero run `z`, `z + 1`
-(`keccak_pad_run() + 1`). -/
+/-- The value slots of a `KECCAK` without `val`: both at the scope's zero run `z`, `z + 1`. -/
 def zeroSlots (z : ℕ) : List V := [.n z, .n (z + 1), .n z, .n (z + 1)]
 
 /-- `fs_perm`'s `KECCAK` atom: the thirteen values `ins` it reads, the eight rate values then the

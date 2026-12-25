@@ -9,9 +9,9 @@
 module
 
 import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.Memory.Tree
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.Fresh
+public import LeanVM.Core.Memory.Tree
+public import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.CoreIds
 public import LeanVM.Guest.Data.NameStrings
 meta import LeanVM.Guest.KernelCopy
@@ -25,15 +25,15 @@ public import LeanVM.Guest.Memory.Family
 callee `nm`, and every `match` and dispatch has at most `2^64 - 1` arms (`memB_spec`). Function
 `j`'s check `memF tt j` runs it with `p` avoiding the function's temporaries (`tmpsR`, by index),
 `tk` reading the callee's arity off `tt` through `calleeIdx`, and `nm` excluding `main`; besides,
-the temporaries are distinct and no parameter, and a function `tt` gives an arity takes it. A
-check of every function (`RangeOk (memF tt)`) gives `Program.Fresh` (`memAll_fresh`),
-`Program.Wf` (`memAll_wf`) and no call of `main` (`memAll_callees`). A body too large for one
-kernel check is checked by ranges of its statements (`memB_drop`, `memF_of`).
+the temporaries are distinct and no parameter, and a function `tt` gives an arity takes it. A check
+of every function (`RangeOk (memF tt)`) gives `Program.Fresh` (`memAll_fresh`), `Program.Wf`
+(`memAll_wf`) and no call of `main`. A body too large for one kernel check is checked by ranges of
+its statements (`memB_drop`, `memF_of`).
 -/
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core.Memory LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
@@ -355,7 +355,7 @@ theorem memF_of {tt : NTree ℕ} {j : ℕ} {fn : Fn} {ts : List ℕ} (h : tmpsR 
 The generated checks (`GuestMem/`, `lake exe guest-memory`) decide `memF`, `memHead`, `memBody` and `tmpsR` on their
 copies (`kernel_copy`), `&&` and the matchers as recursors; `calleeIdx`, which `CountFast` copies, kept. -/
 
-kernel_copy memF within LeanVM.Guest.Memory keep calleeIdx
+kernel_copy memF within LeanVM.Guest.Memory LeanVM.Core.Memory keep calleeIdx
   unfold Option.getD List.isEmpty HAdd.hAdd instHAdd Add.add instAddNat HMul.hMul instHMul Mul.mul instMulNat
 
 /-! ## Soundness -/
@@ -413,14 +413,6 @@ theorem memAll_wf : coreProgram.Wf := by
   have hm := memAll_get hall hj
   simp only [memF, memBody, Bool.and_eq_true] at hm
   exact (memB_spec _ _ _ _ hm.2).2.2 coreProgram fun _ _ h => takesJ_sound hall h
-
-/-- **No function calls `main`.** -/
-theorem memAll_callees {j : ℕ} (hj : j < coreProgram.length) :
-    ∀ g ∈ Stmt.blockCallees coreProgram[j].body, g ≠ fn_idx% «main» := by
-  have hm := memAll_get hall hj
-  simp only [memF, memBody, Bool.and_eq_true] at hm
-  intro g hg
-  simpa [notMain] using (memB_spec _ _ _ _ hm.2).2.1 g hg
 
 end Program
 

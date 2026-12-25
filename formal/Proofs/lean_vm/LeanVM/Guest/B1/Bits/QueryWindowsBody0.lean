@@ -22,7 +22,7 @@ generated_module
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Guest
 
 @[expose] public section
 

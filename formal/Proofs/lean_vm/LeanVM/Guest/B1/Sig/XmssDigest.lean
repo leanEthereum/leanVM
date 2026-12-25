@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Sig.ClaimHint
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Semantics.KeccakBytes
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.FinCases
@@ -32,8 +32,8 @@ guest's cells: the row holds exactly when the output holds `messageDigest`'s 20 
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Core
 
 @[expose] public section
 

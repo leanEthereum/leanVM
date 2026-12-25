@@ -9,15 +9,15 @@ module
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Program.InnerProofVerification
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak
 import LeanVM.Guest.Data.ValNames.verify_keccak_loop0
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 namespace LeanVM.Guest.CoreMode.Own.verify_keccak
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

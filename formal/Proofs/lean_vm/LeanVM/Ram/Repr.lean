@@ -7,8 +7,7 @@ public import LeanVM.Ram.Defs
 
 A representation over the frozen cells survives every step that extends them (`ValRep.mono`,
 `EnvOK.mono`): a write to a fresh cell (`Extends.update_fresh`) or to a register
-(`Extends.update_reg`). A list of numbers' cons records, as the epilogue walks them
-(`valRep_ofList_nil`, `valRep_ofList_cons`).
+(`Extends.update_reg`). A list of numbers' cons records, as the epilogue walks them.
 
 The invariants under the writes the simulation makes: `Inv` and `FrameInv` read only a few cells
 (`Inv.congr`, `FrameInv.congr`), a cell below the heap pointer may be frozen (`Inv.extend`,
@@ -177,22 +176,6 @@ theorem DestHolds.mono {L : Layout} {D D' : ℕ → Prop} {m m' : ℕ → ℕ} {
   | slot off => exact ⟨(he _ h.1).1, by rw [(he _ h.1).2]; exact h.2.mono he⟩
   | res => show ValRep L D' m' (m' rRes) v; rw [hres rfl]; exact ValRep.mono h he
 
-/-! ## Lists of numbers -/
-
-/-- The empty list's record: tag `0`. -/
-theorem valRep_ofList_nil {L : Layout} {D : ℕ → Prop} {m : ℕ → ℕ} {w : ℕ}
-    (h : ValRep L D m w (encodeValue ([] : List ℕ))) : m w = 0 :=
-  (ValRep.ctor_inv (k := 0) (fs := []) h).2.1
-
-/-- A cons record: tag `1`, the head, the pointer to the rest. -/
-theorem valRep_ofList_cons {L : Layout} {D : ℕ → Prop} {m : ℕ → ℕ} {w x : ℕ} {xs : List ℕ}
-    (h : ValRep L D m w (encodeValue (x :: xs))) :
-    m w = 1 ∧ m (w + 1) = x ∧ ValRep L D m (m (w + 2)) (encodeValue xs) := by
-  obtain ⟨-, hk, hf⟩ := ValRep.ctor_inv (k := 1) (fs := [.nat x, encodeValue xs]) h
-  obtain ⟨-, hx, hf⟩ := hf.cons_inv
-  obtain ⟨-, hr, -⟩ := hf.cons_inv
-  exact ⟨hk, hx.nat_inv, hr⟩
-
 /-! ## The invariants -/
 
 /-- The cells `Inv` reads: `rZero`, `rOne`, `rHP` and the frozen cells. -/
@@ -355,14 +338,6 @@ theorem Footprint.res_of_slot {o : ℕ} (hf : Footprint D₁ D₂ fp lo hi (.slo
   · exact .inl hr
   · cases hd; exact .inl ⟨by omega, by omega⟩
   · exact .inr (.inr hh)
-
-/-- Freezing one allowed cell. -/
-theorem Footprint.freeze {x : ℕ}
-    (hx : (fp + lo ≤ x ∧ x < fp + hi) ∨ (∃ o, dest = .slot o ∧ x = fp + o) ∨ h ≤ x) :
-    Footprint D (fun y ↦ D y ∨ y = x) fp lo hi dest h := by
-  rintro y (hy | rfl) hy'
-  · exact absurd hy hy'
-  · exact hx
 
 end Footprint
 

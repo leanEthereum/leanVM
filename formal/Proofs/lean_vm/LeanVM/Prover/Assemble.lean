@@ -2267,21 +2267,6 @@ open OracleComp
 
 /-! ### Scripts: associativity, results -/
 
-namespace Script
-
-variable {α β γ : Type}
-
-theorem AllRet.mono {P Q : α → Prop} (hPQ : ∀ a, P a → Q a) :
-    ∀ H : Script α, Script.AllRet P H → Script.AllRet Q H
-  | .ret a, h => hPQ a h
-  | .send _ k, h => AllRet.mono hPQ k h
-  | .sample k, h => fun c ↦ AllRet.mono hPQ (k c) (h c)
-  | .grind k, h => AllRet.mono hPQ k h
-  | .commit _ k, h => AllRet.mono hPQ k h
-  | .query k, h => fun rows ↦ AllRet.mono hPQ (k rows) (h rows)
-
-end Script
-
 /-- A script with no opening. -/
 def Script.NoQuery {α : Type} : Script α → Prop
   | .ret _ => True

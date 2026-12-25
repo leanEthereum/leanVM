@@ -16,7 +16,7 @@ import LeanVM.Guest.B1.Digest.Lists
 public import LeanVM.Guest.B1.Main.LoopsShared
 public import Spec.Verifier.Multilinear
 import LeanVM.Guest.B1.Common.Atoms
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
 import Mathlib.Tactic.LinearCombination
@@ -38,18 +38,13 @@ import Mathlib.Tactic.LinearCombination
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
 variable {rd : Reader} {σ : Val} {atoms : List Atom}
-
-/-! ## Templates as atoms -/
-
-/-- Every atom of `as` is in the list. -/
-def allIn (atoms as : List Atom) : Bool := as.all fun a => atoms.any (atomEqb a)
 
 /-! ## `aggregate_claims_loop1`: the powers of `λ` and the running claim -/
 

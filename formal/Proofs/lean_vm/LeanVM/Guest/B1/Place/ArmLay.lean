@@ -36,7 +36,7 @@ group at `p`, for every `p`: query `k`'s window pointer is decoder `k / per`'s r
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
@@ -111,7 +111,7 @@ end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
@@ -161,10 +161,10 @@ theorem bufL_set_mem {b : ℕ} {sizes : List ℕ} {own : List (List E)} (hl : ow
     {j : ℕ} (hj : j < sizes.length) (q : List E) :
     ((bases b sizes).getD j 0, q) ∈ bufL b sizes (own.set j q) := by
   have hjl : j < (bufL b sizes (own.set j q)).length := by
-    rw [bufL, List.length_zip, Memory.bases_length, List.length_set, hl, Nat.min_self]; exact hj
+    rw [bufL, List.length_zip, Memory.length_bases, List.length_set, hl, Nat.min_self]; exact hj
   have e : (bufL b sizes (own.set j q))[j]'hjl = ((bases b sizes).getD j 0, q) := by
     simp only [bufL, List.getElem_zip, List.getElem_set_self]
-    rw [List.getD_eq_getElem _ _ (by rw [Memory.bases_length]; exact hj)]
+    rw [List.getD_eq_getElem _ _ (by rw [Memory.length_bases]; exact hj)]
   rw [← e]
   exact List.getElem_mem hjl
 
@@ -179,11 +179,11 @@ theorem lkA_mem {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout}
     (hl : own.length = (osSizesL c).length) {j : ℕ} (hj : j < (osSizesL c).length)
     (hne : j ≠ osIxQposA) : (baseA c b j, own.getD j []) ∈ osLkA c b own Lin := by
   have hjl : j < (bufL b (osSizesL c) own).length := by
-    rw [bufL, List.length_zip, Memory.bases_length, hl, Nat.min_self]; exact hj
+    rw [bufL, List.length_zip, Memory.length_bases, hl, Nat.min_self]; exact hj
   refine List.mem_append_left _ (List.mem_append_left _
     (List.mem_eraseIdx_iff_getElem.mpr ⟨j, hjl, hne, ?_⟩))
   simp only [bufL, List.getElem_zip, baseA]
-  rw [List.getD_eq_getElem _ _ (by rw [Memory.bases_length]; exact hj),
+  rw [List.getD_eq_getElem _ _ (by rw [Memory.length_bases]; exact hj),
     List.getD_eq_getElem _ _ (by rw [hl]; exact hj)]
 
 theorem lkA_mem_lo {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout} :
@@ -431,16 +431,6 @@ theorem memL_qbp_slice {rd : Reader} {c : OsCfg} {ws : ℕ → List E} {e : ℕ}
     simp [hL, List.getElem?_eq_getElem hk]
   rw [hv, hoff] at h
   exact (loadHolds_ofK_iff (by ring)).mp h
-
-/-! ## The named callees -/
-
-/-- `σ'` agrees with `σ` on every call statement's condition, selector, arguments and returns. -/
-def CallAg (pre : List Stmt) (σ' σ : Val) : Prop :=
-  ∀ s ∈ pre, ∀ vs, Stmt.callVarsS s = some vs → vs.map σ' = vs.map σ
-
-theorem callAg_v {pre : List Stmt} {σ' σ : Val} (h : CallAg pre σ' σ) {s : Stmt} (hs : s ∈ pre) {vs : List V}
-    (hv : Stmt.callVarsS s = some vs) {v : V} (hvv : v ∈ vs) : σ' v = σ v :=
-  List.map_inj_left.mp (h s hs vs hv) v hvv
 
 end
 end LeanVM.Guest.B1.Arm

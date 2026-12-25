@@ -20,9 +20,8 @@ append, its samplers and errors the two side by side (`Samplers.append`, `Errors
 honest prover `D₁`'s followed by `D₂`'s on `D₁`'s output (`proverAppend`), and its verdict `D₁`'s
 verdict followed by `D₂`'s on it, a rejection of either rejecting.
 
-* `Complete.append`: completeness composes, through the honest runs of a front component
-  (`Runs`): every outcome of the honest execution is an honest run with the verdict at its path
-  (`runs_of_mem_support`).
+* `Complete.append`: completeness composes, through the honest runs of a front component (`Runs`):
+  every outcome of the honest execution is an honest run with the verdict at its path.
 * `Security.append`: security composes at the errors side by side. The backward witness maps are
   ArkLib's `RoundExtractor.append`, the second component's maps entered at the first's terminal
   state through its terminal relation (`RoundExtractor.changeInputState`) where the first accepts,

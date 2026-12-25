@@ -146,16 +146,6 @@ theorem foldlM_cellAt_lt {fp out : ℕ} {v : ℕ → E} :
     · exact hlt
     · exact foldlM_cellAt_lt l m1 m' e j hj
 
-/-- The two writes of a placed write, as a fold. -/
-theorem foldlM_pair (m : Mem) (a b : ℕ × E) :
-    [a, b].foldlM (fun m x ↦ m.put x.1 x.2) m = (do (← m.put a.1 a.2).put b.1 b.2) := by
-  simp only [List.foldlM_cons, List.foldlM_nil]
-  cases m.put a.1 a.2 with
-  | error => rfl
-  | ok m1 =>
-    show (m1.put b.1 b.2 >>= pure) = m1.put b.1 b.2
-    cases m1.put b.1 b.2 <;> rfl
-
 /-- The executor's memory step of a `KECCAK` (`runOp`'s), its writes' cells below `maxCells`: the
 writes `kWrites`, then the read cells covered. -/
 theorem keccakMem_eq {s : St} {out base : ℕ} {f : KeccakFlags} {output : KeccakState}

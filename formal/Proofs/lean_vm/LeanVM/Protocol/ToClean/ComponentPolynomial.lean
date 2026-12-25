@@ -51,8 +51,7 @@ translation is CompPoly's, proved equal to Clean's.
   the sides and the counted channels are explicit data, so the map from Clean's channels to the
   bus is stated, not inferred.
 * `flushPolys_eval`: on a row, an interaction's flush evaluates to the sixteen-slot tuple
-  `flushTuple sep` of the interaction Clean evaluates on the row; `constraintFlushes_eval`: the
-  constraint flushes evaluate to the push of the `assert` expressions' values and the pull of zeros.
+  `flushTuple sep` of the interaction Clean evaluates on the row.
 * `constraintsHold_of_slotTuple`: a constraint push equal to the pull of zeros gives Clean's
   constraints on the row, for a component without lookups whose `assert` expressions fit in a
   tuple (Clean's `ConstraintsHold` is its `assert` expressions and its lookups).
@@ -325,19 +324,6 @@ omit [DecidableEq F] in
 theorem eval_eq_zero_of_constraintsHold {env : Environment F}
     (h : c.operations.ConstraintsHold env) : ∀ e ∈ c.rowOperations.constraints, e.eval env = 0 :=
   ((Component.constraintsHold_iff env).mp h).1
-
-/-- On a row of `c.width` cells, the constraint flushes evaluate to the push of the `assert`
-expressions' values and the pull of zeros, under `consSep`, when the component has any. -/
-theorem constraintFlushes_eval (row : Fin c.width → F) (data : ProverData F) :
-    (c.constraintFlushes consSep push pull).map (fun f ↦ (f.1, f.2.map (·.eval row))) =
-      if c.rowOperations.constraints.isEmpty then []
-      else [(push, slotTuple consSep (c.rowOperations.constraints.map
-          (·.eval (Environment.fromArray (Array.ofFn row) data)))),
-        (pull, slotTuple consSep [])] := by
-  unfold Component.constraintFlushes
-  split_ifs
-  · rfl
-  · simp only [List.map_cons, List.map_nil, slotPolys_eval _ row data]
 
 omit [DecidableEq F] in
 /-- **The constraints.** For a component without lookups whose `assert` expressions fit in a tuple,

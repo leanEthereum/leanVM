@@ -196,22 +196,6 @@ theorem romSound_logG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Pro
         _ ≤ (QA + QV : ℕ) * εmax :=
           mul_le_mul' (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hQ) hlt
 
-/-- **The random-oracle theorem for an event of the log that implies doom** on accepted proofs
-without failure: `romSound_logG` with no acceptance predicate. -/
-theorem romSound_log {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
-    (hroot : ∀ x, RootOk P (σ.root x)) (hfit : RowsFit P) (εmax : ℝ≥0∞)
-    (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
-    (A : OracleComp KeccakCalls (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
-    (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV)
-    (bad : X × Proof → Log → Prop)
-    (hbad : ∀ z ℓ, ¬ Fail σ ℓ →
-      verify (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1)) z.2 = some true →
-        bad z ℓ → Doomed C σ z (cacheOf ℓ)) :
-    Pr{let z ← logExperiment A (verifierFam σ P)}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
-      (QA + QV : ℕ) * εmax + failBound σ (QA + QV) :=
-  romSound_logG P C σ hroot hfit εmax hε A QA hA QV hV bad fun z ℓ hf hv hb ↦
-    ⟨hbad z ℓ hf hv hb, not_false⟩
-
 /-- **The random-oracle theorem for an event that implies doom, with an acceptance predicate**:
 for a certificate `C : CertG P G`, if, for every statement and proof the statement's seeded
 verifier accepts with the queries answered by the cache, the event `bad` gives a doomed boundary

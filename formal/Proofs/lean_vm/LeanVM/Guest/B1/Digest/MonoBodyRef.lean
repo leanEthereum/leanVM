@@ -13,7 +13,7 @@ import Mathlib.Data.List.GetD
 /-!
 # `child_claim_list_mono(entries, region, base, limit_g, bigs, groups, rest)`, from its source
 
-`mbRef` is `child_claim_list_mono` of `guests/lean_ethereum.py` read line by line
+`mbRef` is `child_claim_list_mono` of `LeanVM/Guest/Program/` read line by line
 (`LeanVM.Guest.Ref.Lang`). Its record chain `chain` is a heap buffer (a hint): its first record is
 the zero state (`zero_state`), then the walk's slot `region` and entry `entries`; `mid = chain ·
 bigs^MONO_REC` and `last = mid · groups^MONO_REC`. The big frames' loop from `1` on `chain`, the
@@ -24,7 +24,7 @@ groups' loop from `1` on `mid`, and the last claims (`child_claim_list_mono_last
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

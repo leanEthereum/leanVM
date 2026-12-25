@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sumcheck.Gkr
 public import LeanVM.Guest.B1.Fs.Steps
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.Guest.ValRef
 import LeanVM.KernelRfl
 
@@ -19,7 +19,7 @@ import LeanVM.KernelRfl
 # A radix-four layer's condition
 
 `gkr_layer(layers, rounds, gkr_pts, x_m, x_j, start_g, stream)` at `par = p`,
-`odd = o` (`guests/lean_ethereum.py`): the layer's slot `layers·(x_j^2·start_g)^6` (a pointer to
+`odd = o` (`LeanVM/Guest/Program/`): the layer's slot `layers·(x_j^2·start_g)^6` (a pointer to
 the sponge's state, cursor, three values, round position), the combiner squeezed from the five
 words loaded through the pointer (`PermFrom` over zeros), the claim `v0 + λ (v1 + λ v2)`; `2p`
 rounds (`GkLoopV`, eq factors at the point row `gkr_pts·(x_j·g)^40`, challenges `42` cells on), a
@@ -34,7 +34,7 @@ to the last state, the cursor, the three trees' values at `(y0, y1)` and the pos
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

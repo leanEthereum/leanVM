@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.FlatG
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Memory.UniformF
 public import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.B1.Tables.FlatAt
@@ -30,7 +30,7 @@ public import LeanVM.Guest.B1.Tables.FlatAt
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -61,13 +61,6 @@ theorem CompleteAtFBT.mono_bound {k : ℕ} {f : FnId} {Lin : ℕ → Layout} {ar
     {Out : ℕ → List E → Layout → Prop} {T : Reader → Tree → Prop} {B B' : ℕ}
     (h : CompleteAtFBT fs cert k f Lin args Out T B) (hB : B ≤ B') : CompleteAtFBT fs cert k f Lin args Out T B' :=
   fun fp => let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp; ⟨n, Lown, rets, Lout, hn.trans hB, ho, hw, hd, hr⟩
-
-/-- **`CompleteAtFBT` without its trees' predicate.** -/
-theorem CompleteAtFBT.toFB {k : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
-    {Out : ℕ → List E → Layout → Prop} {T : Reader → Tree → Prop} {B : ℕ}
-    (h : CompleteAtFBT fs cert k f Lin args Out T B) : CompleteAtFB fs cert k f Lin args Out B :=
-  fun fp => let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
-    ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm => (hr rd hl hm).relAtIn⟩
 
 /-- `CompleteAtFB` by trees of the trivial predicate. -/
 theorem CompleteAtFB.toFBT {k : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}

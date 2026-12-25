@@ -10,15 +10,13 @@ module
 public import Spec.Guest.Prover
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.AcceptableChild
-import LeanVM.Protocol.Verifier.Load
 import LeanVM.Facts.Lanes
 
 /-!
 # The statement's witness generation is the proofs' hint generator
 
 `LeanVM.Guest.Hints` re-exports most of `Spec/Guest/Prover.lean`'s definitions. What it
-writes again agrees function by function (`honestPushes_eq`); `EndExecFinal.lean` takes the
-statement's advice to `honestAdvice` (`EndExec.prover_guestAdvice_eq`). The differences are of form:
+writes again agrees function by function (`honestPushes_eq`). The differences are of form:
 the deferring verifier's run as `Coverage.childRead` states it (`childRead_eq`), a level's Merkle
 hints split into their parts, and the coverage plan's own structure (`coveragePlan_eq`).
 `cellOfBytes_eq` reads a cell of 16 bytes or more by `kOfBytes`, its top limb zero.
@@ -26,24 +24,10 @@ hints split into their parts, and the coverage plan's own structure (`coveragePl
 
 namespace LeanVM.Guest.ProverGuest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 public section
-
-/-! ## Cells -/
-
-theorem lane_eq {b : List UInt8} (h : 8 ≤ b.length) : littleEndianLane b 0 = laneOfBytes b := by
-  have hb : b = wordBytes (laneOfBytes b) ++ b.drop 8 := by
-    rw [wordBytes_laneOfBytes h, List.take_append_drop]
-  conv_lhs => rw [hb]
-  exact littleEndianLane_wordBytes_append _ _
-
-/-- A cell of 16 bytes or more, its low limbs read by `kOfBytes`, its top limb zero. -/
-theorem cellOfBytes_eq {b : List UInt8} (h : 16 ≤ b.length) :
-    Prover.cellOfBytes b = E.ofLimbs (kOfBytes b) (kOfBytes (b.drop 8)) 0 := by
-  rw [Prover.cellOfBytes, kOfBytes, kOfBytes, lane_eq (by omega),
-    littleEndianLane_eq_drop b 1, Nat.mul_one, lane_eq (by simp; omega)]
 
 /-! ## Coverage -/
 

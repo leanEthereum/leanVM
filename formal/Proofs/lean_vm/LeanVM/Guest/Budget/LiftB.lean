@@ -9,11 +9,11 @@ module
 
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Lift.RegD
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.Size
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -29,7 +29,7 @@ def TotalAt (fs : FnId → ℕ) (f : FnId) (args : List E) (B : ℕ) : Prop :=
 theorem TotalLe.at {f : FnId} {B : List E → ℕ} (h : TotalLe coreProgram fs f B) (args : List E) :
     TotalAt fs f args (B args) := fun rd t rets hn hv hb => h rd t args rets hn hv hb
 
-/-- `CompleteRelRegD` within the words bound `B args`. -/
+/-- Complete, placed, from the callee's relation on its region, within the words bound `B args`. -/
 def CompleteRelRegDB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Pre : Reader → List E → List E → Prop) (Reg : List E → (ℕ → Prop) → Prop) (B : List E → ℕ) :
     Prop :=

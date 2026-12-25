@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Main.Body
 public import LeanVM.Guest.B1.Fwd.Canon
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -26,7 +26,7 @@ check, without `val` or a placed write, on its listed words (`mDaIns`, `mSideOk`
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

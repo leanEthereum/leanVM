@@ -1,7 +1,7 @@
 import os, sys
 # usage: python3 -I genpull.py  writes Tables/Vt/PullSels.lean (the pull side's selectors are the push side's:
 # on the window `VtP` and as `VtPullSelsH`) and Tables/VtC/APull.lean (`VtPullSelsH` on the honest valuation).
-# First run: python3 -I dump.py ../../LeanVM/Guest/Data/Core00.lean vt_ir.txt (from this directory).
+# First run: python3 -I dump.py ../../LeanVM/Guest/Data vt_ir.txt (from this directory).
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
 from mk import write

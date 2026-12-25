@@ -6,8 +6,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Static
+public import LeanVM.Core.Memory.Static
 public import LeanVM.Guest.CoreMode.Defs
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # Paths down branches
@@ -20,7 +21,7 @@ those before the first statement that may return (each an event on a path taking
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -67,7 +68,7 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 

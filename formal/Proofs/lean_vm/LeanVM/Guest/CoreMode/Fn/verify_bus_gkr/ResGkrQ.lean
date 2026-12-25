@@ -9,6 +9,7 @@
 module
 
 import LeanVM.Guest.CoreMode.Fam.LoopCtr
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Gen.TermCallers
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
@@ -26,15 +27,13 @@ import LeanVM.Guest.Data.ValNames.gkr_layers__L
 import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
 import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Guest.B1.VerifySub.Template
 import LeanVM.Guest.EndExecW
-import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.VerifySub.Body
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Bool
-import LeanVM.Guest.B2C.CplSpec
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.Gkr.VbgPin
 
@@ -63,10 +62,9 @@ The callers come from `Res.glCallers_all`.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.Tables
-open LeanVM.Guest.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
-open LeanVM.Guest.B2C (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
+open LeanVM.Core.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -83,20 +81,20 @@ def vbgArgsV : List V := [val% «verify_sub» "fs0@2~4", val% «verify_sub» "fs
 
 /-- **`gkr_layers__L{o}`'s depth and root slot**: `n_four = g^n`, `rem_g = g^r`, `start_g = g^(2 - o)`,
 the root-most slot's cursor `q ≤ 28` words into the stream. -/
-def GlsQ (r : Ref) (J : Inst) : Prop :=
+def GlsQ (r : PRef) (J : Inst) : Prop :=
   ∀ o < 2, ∀ σ bufs kids, J.t = .node (glcLsN o) σ bufs kids →
     ∃ n rr q, σ (.n (valf% «gkr_layers» "n_four")) = gen ^ n ∧ n < 4 ∧ σ (.n (valf% «gkr_layers» "rem_g")) = gen ^ rr ∧ rr < 4 ∧ σ (.n (valf% «gkr_layers» "start_g")) = gen ^ (2 - o) ∧
       LoadHolds r.img.read (σ (.n (valf% «gkr_layers» "layers"))) (6 * (2 - o) + 1) (σ (.n (valf% «gkr_layers» "stream")) * gen ^ q) ∧ q ≤ 28
 
 /-- **`gkr_layers__L{o}`'s loop at `x_m = g^m`**: the slot of radix-four layer `4m`. -/
-def GlsLQ (r : Ref) (J : Inst) : Prop :=
+def GlsLQ (r : PRef) (J : Inst) : Prop :=
   ∀ o < 2, ∀ σ bufs kids, J.t = .node (glcLsLN o) σ bufs kids →
     ∃ m n q, σ (.n (valf% «gkr_layers» «_loop0» "x_m")) = gen ^ m ∧ σ (.n (valf% «gkr_layers» «_loop0» "bound")) = gen ^ n ∧ m < n ∧ n < 4 ∧ σ (.n (valf% «gkr_layers» «_loop0» "start_g")) = gen ^ (2 - o) ∧
       LoadHolds r.img.read (σ (.n (valf% «gkr_layers» «_loop0» "layers"))) (6 * (2 * (4 * m) + 2 - o) + 1) (σ (.n (valf% «gkr_layers» «_loop0» "stream")) * gen ^ q) ∧
       q ≤ 28 + 560 * m
 
 /-- **`gkr_last_layers__L{r}_L{o}`**: the slot of radix-four layer `4n`. -/
-def GlastQ (r : Ref) (J : Inst) : Prop :=
+def GlastQ (r : PRef) (J : Inst) : Prop :=
   ∀ rr < 4, ∀ o < 2, ∀ σ bufs kids, J.t = .node (glcLastN rr o) σ bufs kids →
     ∃ n q, σ (.n (valf% «gkr_last_layers» "n_four")) = gen ^ n ∧ n < 4 ∧ σ (.n (valf% «gkr_last_layers» "m4")) = gen ^ (4 * n) ∧ σ (.n (valf% «gkr_last_layers» "start_g")) = gen ^ (2 - o) ∧
       LoadHolds r.img.read (σ (.n (valf% «gkr_last_layers» "layers"))) (6 * (2 * (4 * n) + 2 - o) + 1) (σ (.n (valf% «gkr_last_layers» "stream")) * gen ^ q) ∧
@@ -104,7 +102,7 @@ def GlastQ (r : Ref) (J : Inst) : Prop :=
 
 /-- **`gkr_layer__L{p}_L{o}`'s slot**: at `x_m = g^m`, `x_j = g^(4m + p)`, the slot of
 `L = 2(4m + p) + 2 - o` holds `stream·g^q` with room for the layer's `4L + 12` words. -/
-def GlQ (r : Ref) (J : Inst) : Prop :=
+def GlQ (r : PRef) (J : Inst) : Prop :=
   ∀ p < 4, ∀ o < 2, ∀ σ bufs kids, J.t = .node (glName p o) σ bufs kids →
     ∃ m q, σ (.n (valf% «gkr_layer» "x_m")) = gen ^ m ∧ m < 4 ∧ σ (.n (valf% «gkr_layer» "x_j")) = gen ^ (4 * m + p) ∧ σ (.n (valf% «gkr_layer» "start_g")) = gen ^ (2 - o) ∧
       LoadHolds r.img.read (σ (.n (valf% «gkr_layer» "layers"))) (6 * (2 * (4 * m + p) + 2 - o) + 1) (σ (.n (valf% «gkr_layer» "stream")) * gen ^ q) ∧
@@ -158,11 +156,11 @@ theorem vs_vbgCur {C : CallRel} {rd : Reader} {σ : Val}
 
 /-! ## Down from `verify_sub` -/
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **`verify_bus_gkr`'s cursor passes down from `verify_sub`.** -/
 theorem vbgQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) VbgQ := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) VbgQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -196,20 +194,20 @@ theorem vbgQ_step (hr : r.Ok) :
   obtain ⟨-, e1, -, -, e4, -⟩ := hpar
   -- its front
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
   rw [VerifySub.vs_body] at hb
   rw [e1, e4]
   exact vs_vbgCur hb
 
 /-- **`verify_bus_gkr`'s cursor at every honest instance.** -/
-theorem vbgQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VbgQ J :=
+theorem vbgQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, VbgQ J :=
   insts_all hr (vbgQ_step hr) fun _ hroot _ _ _ hJt ↦ absurd (hroot _ _ _ _ hJt) (by decide)
 
 /-! ## Down from `verify_bus_gkr` -/
 
 /-- **`gkr_layers__L{o}`'s depth and root slot pass down from `verify_bus_gkr`.** -/
 theorem glsQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlsQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (GlsQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     o ho σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -236,9 +234,9 @@ theorem glsQ_step (hr : r.Ok) :
     have hso := glcLs_sel ho hsel
     -- the body
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-    obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+    obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
     rw [vbg_body, holdsList_append, holdsList_noRet _ vbgPre_noRet] at hb
-    have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+    have hκ : r.κ ≤ 28 := hr.log28
     obtain ⟨d, hd, e167, e400, e402, e169, hroot⟩ := vbg_ls (by omega) r.img rfl hb.1
     rw [e167, ← gen_pow_eq_ofK] at hx
     have hsd : d % 2 = sel := gen_pow_inj (by omega) (by omega) hx
@@ -254,7 +252,7 @@ theorem glsQ_step (hr : r.Ok) :
     cases hl
 
 /-- **`gkr_layers__L{o}`'s depth and root slot at every honest instance.** -/
-theorem glsQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, GlsQ r J := by
+theorem glsQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, GlsQ r J := by
   refine insts_all hr (glsQ_step hr) fun J hroot ↦ ?_
   intro o ho σ bufs kids hJt
   have := hroot _ _ _ _ hJt
@@ -266,7 +264,7 @@ theorem gls_q_step {q q1 m : ℕ} (h1 : q1 ≤ q + 140 * 4) (h : q ≤ 28 + 560 
 
 /-- **The loop's slot passes down from `gkr_layers__L{o}`, and from one iteration to the next.** -/
 theorem glsLQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlsLQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (GlsLQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     o ho σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -275,7 +273,7 @@ theorem glsLQ_step (hr : r.Ok) :
   obtain ⟨fn', hf', hp', hb'⟩ := glcFnCheck_sound (glc_layers_check o ho).2.1
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
   obtain ⟨hlp, hend, hnc⟩ := loop_of (gl_loopsB.1 o ho).2.1 hf'
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   -- the counter below the bound, at the callee
   suffices H : ∃ m n q, σ (.n (valf% «gkr_layers» «_loop0» "x_m")) = gen ^ m ∧ σ (.n (valf% «gkr_layers» «_loop0» "bound")) = gen ^ n ∧ m ≤ n ∧ n < 4 ∧ σ (.n (valf% «gkr_layers» «_loop0» "start_g")) = gen ^ (2 - o) ∧
       LoadHolds r.img.read (σ (.n (valf% «gkr_layers» «_loop0» "layers"))) (6 * (2 * (4 * m) + 2 - o) + 1) (σ (.n (valf% «gkr_layers» «_loop0» "stream")) * gen ^ q) ∧
@@ -285,7 +283,7 @@ theorem glsLQ_step (hr : r.Ok) :
     obtain rfl : m = m' := gen_pow_inj (by omega) (by omega) (h0.symm.trans h0')
     exact ⟨m, n, q, h0, h1, hm', hn, h5, hsl, hq⟩
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
   rw [hp', glcPar7_eq] at hpar
   rcases gl_caller hfI hw hc (gl_callers_mem.1 o ho).2.1 hcf with h | ⟨h, hl⟩
   · -- `gkr_layers__L{o}`'s call
@@ -327,7 +325,7 @@ theorem glsLQ_step (hr : r.Ok) :
       exact h1
 
 /-- **The loop's slot at every honest instance.** -/
-theorem glsLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, GlsLQ r J := by
+theorem glsLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, GlsLQ r J := by
   refine insts_all hr (glsLQ_step hr) fun J hroot ↦ ?_
   intro o ho σ bufs kids hJt
   have := hroot _ _ _ _ hJt
@@ -335,7 +333,7 @@ theorem glsLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r
 
 /-- **`gkr_last_layers`' slot passes down from `gkr_layers__L{o}`**, past the loop's run. -/
 theorem glastQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlastQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (GlastQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     rr hrr o ho σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -357,7 +355,7 @@ theorem glastQ_step (hr : r.Ok) :
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, -, -, p3, p4, p5, p8, -⟩ := hpar
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-    obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+    obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
     rw [hbL] at hb
     obtain ⟨c11, a10, hloop, m13⟩ := gls_holds hb
     obtain ⟨n, rr0, q, h3, hn, -, -, h5, hsl, hq⟩ := glsQ_all hr I hI o ho σI bufsI kidsI hIt
@@ -384,7 +382,7 @@ theorem glastQ_step (hr : r.Ok) :
     cases hl
 
 /-- **`gkr_last_layers`' slot at every honest instance.** -/
-theorem glastQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, GlastQ r J := by
+theorem glastQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, GlastQ r J := by
   refine insts_all hr (glastQ_step hr) fun J hroot ↦ ?_
   intro rr hrr o ho σ bufs kids hJt
   have := hroot _ _ _ _ hJt
@@ -393,7 +391,7 @@ theorem glastQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H 
 /-- **A layer's slot passes down from `gkr_layers__L{o}`'s loop or from `gkr_last_layers`**, past its
 siblings before it. -/
 theorem glQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (GlQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     p hp o ho σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -408,7 +406,7 @@ theorem glQ_step (hr : r.Ok) :
     obtain ⟨m, q, h3, hm, h4, h5, hsl, hq⟩ := H
     exact ⟨m, q, h3, hm, h4, h5, hsl, by omega⟩
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
   have site : ∀ {A : ℕ → List V} {body : List Stmt}, fnI.body = body →
       Res.sitesB (fun f args _ ↦ (List.range 4).all fun p ↦ f != glName p o || args == A p) body = true →
       c.args = A p := fun {A body} hbd hsb ↦ by
@@ -457,7 +455,7 @@ theorem glQ_step (hr : r.Ok) :
     cases hl
 
 /-- **A layer's slot at every honest instance.** -/
-theorem glQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, GlQ r J := by
+theorem glQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, GlQ r J := by
   refine insts_all hr (glQ_step hr) fun J hroot ↦ ?_
   intro p hp o ho σ bufs kids hJt
   have := hroot _ _ _ _ hJt

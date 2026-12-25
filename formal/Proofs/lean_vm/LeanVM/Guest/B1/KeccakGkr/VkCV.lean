@@ -14,11 +14,12 @@ import LeanVM.Guest.B1.KeccakGkr.VkCU
 import LeanVM.Guest.B1.KeccakGkr.VkCR
 import LeanVM.Guest.B1.KeccakGkr.VkBody
 import LeanVM.Guest.B1.KeccakGkr.VkHoldsOf
-import LeanVM.Guest.Memory.Straight
+import LeanVM.Core.Memory.Straight
 import LeanVM.Guest.B1.KeccakGkr.VkCE
 import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 import LeanVM.Guest.B1.Exact.VkExact
 import Mathlib.Data.List.GetD
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `verify_keccak` on the honest data
@@ -32,8 +33,8 @@ slices' last permutation (with its callees' returned layouts) and the cursor pas
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -75,8 +76,8 @@ theorem w_eq {fp : ℕ} {outs : List (List E × Main.Layout)} :
 valuation whose callees' trees are exact. -/
 theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
-      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
-      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     {κ : ℕ} {KP KR : ℕ} (hKP : ∀ first < 2, fs (packLoopName first) ≤ KP)

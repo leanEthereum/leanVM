@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Da.DvShape
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
 public import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.B1.Main.MainAt
@@ -26,7 +26,7 @@ import LeanVM.Guest.B1.Main.Interface
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (mEvs mCalls MainIn walk_main find_main)
 
 @[expose] public section
@@ -69,7 +69,7 @@ end LeanVM.Guest.Budget
 # `main`'s instruction counts
 
 `MainCounts ω fs`: per callee of `main`, a bound on every valid tree's weight at `ω` (an opcode's
-instructions per frame, `B2C.ωArm`):
+instructions per frame, `Deployed.ωArm`):
 * `exponent_tables`, `statement_digest`: constants (`WeightLe`);
 * the loops `main_loop0` .. `main_loop3`: per iteration (`LoopW`), run from `1` to `g^n` at `main`'s
   counts;
@@ -86,7 +86,7 @@ the weight is at most `mainCount`.
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Main (MainIn MVals MainBounds mCalls mTs mEvs MainPreds MainBs mOrc)
 

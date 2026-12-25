@@ -18,7 +18,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The Keccak GKR reduction: the interface
 
-`verify_keccak` (`guests/lean_ethereum.py`, G below) runs the specification's `verifyKeccak` at
+`verify_keccak` (`LeanVM/Guest/Program/`, G below) runs the specification's `verifyKeccak` at
 the `KECCAK` table's point and claims (`keccakClaims`, `keccak_claims`) and permutes the last four
 slices waiting, which the specification permutes at its next absorb.
 Its callees:
@@ -65,7 +65,7 @@ Statements (`…_SpecP`):
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

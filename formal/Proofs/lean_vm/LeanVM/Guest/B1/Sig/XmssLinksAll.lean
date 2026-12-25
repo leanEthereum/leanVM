@@ -14,7 +14,7 @@ import LeanVM.Guest.B1.Sig.XmssLinks3
 import LeanVM.Guest.B1.Sig.XmssLinks4
 import LeanVM.Guest.B1.Sig.XmssLinks5
 public import LeanVM.Guest.B1.Sig.XmssLinks
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -27,7 +27,7 @@ rest holds, and the names' words (`Map.rho σ` of `xMap`, each name its owner's 
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 public section
 

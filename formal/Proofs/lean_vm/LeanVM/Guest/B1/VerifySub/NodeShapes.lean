@@ -46,7 +46,7 @@ one passes `noWitJ` (`nwBits_sound`, by `Arm.goodFold`). `noWitBlockG j G l` rea
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -78,7 +78,7 @@ end LeanVM.Guest.B1.Arm
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 
 @[expose] public section
 

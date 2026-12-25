@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Eval
+public import LeanVM.Core.Memory.Eval
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
 
@@ -20,9 +20,9 @@ The order is the path's (`walk`), so a block pops its atoms' entries in event or
 `SameStreams` compares pops with pushes stream by stream, as the streams are grouped by name. `FallPops rd σ ss ps`, the block-level form for templates (`ss` falls through, calls nothing and pops `ps`), composes by `append`, across a `match` arm taken, and into a node's pops.
 -/
 
-namespace LeanVM.Guest.Core
+namespace LeanVM.Core
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core LeanVM.Guest LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -46,16 +46,16 @@ def Atom.pops (rd : Reader) (σ : Val) : Atom → List Pop
   | _ => []
 
 end
-end LeanVM.Guest.Core
+end LeanVM.Core
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
 /-- The entries an event pops itself (a call's are its callee's). -/
-def Ev.pops (rd : Reader) (σ : Val) : Ev → List Pop
+def _root_.LeanVM.Core.Memory.Ev.pops (rd : Reader) (σ : Val) : Ev → List Pop
   | .atom a => a.pops rd σ
   | _ => []
 
@@ -72,14 +72,14 @@ def splice (rd : Reader) (σ : Val) : List Ev → List (List Pop) → List Pop
 
 mutual
 /-- **The entries a call instance pops**, its callees' spliced in at their calls; a phantom pops nothing. -/
-noncomputable def Tree.pops (P : Core.Program) (rd : Reader) : Tree → List Pop
-  | t@(.node _ σ _ kids) => splice rd σ (t.events P) (Tree.popsKids P rd kids)
+noncomputable def _root_.LeanVM.Core.Memory.Tree.pops (P : Core.Program) (rd : Reader) : Tree → List Pop
+  | t@(.node _ σ _ kids) => splice rd σ (t.events P) (LeanVM.Core.Memory.Tree.popsKids P rd kids)
   | .phantom .. => []
 
-/-- `Tree.pops` of each callee. -/
-noncomputable def Tree.popsKids (P : Core.Program) (rd : Reader) : List Tree → List (List Pop)
+/-- `LeanVM.Core.Memory.Tree.pops` of each callee. -/
+noncomputable def _root_.LeanVM.Core.Memory.Tree.popsKids (P : Core.Program) (rd : Reader) : List Tree → List (List Pop)
   | [] => []
-  | k :: ks => k.pops P rd :: Tree.popsKids P rd ks
+  | k :: ks => k.pops P rd :: LeanVM.Core.Memory.Tree.popsKids P rd ks
 end
 
 /-- **A block falls through popping `ps`**: its path under `σ` falls through, sets up no call and pops `ps`. -/
@@ -235,7 +235,7 @@ section Tree
 variable {P : Core.Program} {rd : Reader}
 
 /-- A node's entries: its path's, its callees' spliced in. -/
-theorem Tree.pops_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem _root_.LeanVM.Core.Memory.Tree.pops_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {es : List Ev} {vs : List V} (hf : P.find? f = some fn) (hw : walk σ fn.body = .ret es vs) :
     (Tree.node f σ bufs kids).pops P rd = splice rd σ es (Tree.popsKids P rd kids) := by
   have : (Tree.node f σ bufs kids).events P = es := by

@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.VcTactic
+public import LeanVM.Core.VcTactic
 public import LeanVM.Guest.B1.Common.Sponge
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 
 /-!
 # Proofs by `vc`
@@ -23,7 +23,7 @@ its top limb hinted honestly (`top_pin_iff` binds it).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

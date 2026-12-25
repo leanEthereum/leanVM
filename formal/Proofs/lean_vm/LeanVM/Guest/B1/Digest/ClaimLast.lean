@@ -25,7 +25,7 @@ relation is `ClaimLastM k` (`claim_list_last{k}_iff`; `cl_iff` by its index in `
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 meta section
 

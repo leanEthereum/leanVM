@@ -5,7 +5,7 @@ public import NativeVm.Model.KeccakGkr
 /-!
 # The embedding's tables as literals
 
-`rmfeEmbed` and `rmfeProject` (`Statement/Verifier/Keccak.lean`, `rmfe`) are the statement's
+`rmfeEmbed` and `rmfeProject` (`Spec/Verifier/Keccak.lean`, `rmfe`) are the statement's
 literal tables. `rmfeEmbed_eq` and `rmfeProject_eq` identify them with their decimal forms.
 The model's words (`rmfeEmbedW`, `rmfeProjectW`) are then the literal word tables the native
 code holds (`rmfeEmbedW_eq`, `rmfeProjectW_eq`), and a word's bit is the number's

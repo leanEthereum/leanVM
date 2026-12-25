@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Guest.B1.Sig.Bytes
 public import Spec.Guest.Prover
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
@@ -27,8 +27,8 @@ top limb.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Prover
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -78,24 +78,13 @@ theorem cellBytes_lowBytesWord (c : List UInt8) :
 
 theorem cellOfBytes_limb2 (c : List UInt8) : (cellOfBytes c).limb 2 = 0 := rfl
 
-theorem lowBytesWord_limb2 (c : List UInt8) : (lowBytesWord c).limb 2 = 0 := rfl
-
 /-! ## A value's two cells -/
-
-theorem bytesCells_getD_zero (v : List UInt8) : (bytesCells v).getD 0 0 = cellOfBytes (v.take 16) := rfl
-
-theorem bytesCells_getD_one (v : List UInt8) :
-    (bytesCells v).getD 1 0 = lowBytesWord ((v.drop 16).take 4) := rfl
 
 theorem bytesCells_limb2' (v : List UInt8) (j : ℕ) : ((bytesCells v).getD j 0).limb 2 = 0 := by
   rcases j with _ | _ | j
   · rfl
   · rfl
   · simp [bytesCells, List.getD_eq_getElem?_getD, limb_zero]
-
-theorem take_append_take_drop (v : List UInt8) (a b : ℕ) :
-    v.take a ++ (v.drop a).take b = v.take (a + b) := by
-  rw [List.take_add]
 
 /-- **A value's cells hold it** at byte `0`. -/
 theorem placedBytes_bytesCells {v : List UInt8} (hv : v.length = 20) :

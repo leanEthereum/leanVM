@@ -33,8 +33,8 @@ running state's invariants between blocks.
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -264,12 +264,6 @@ theorem OsSt.Ok.agree {c : OsCfg} {σ σ' : Val} {st : OsSt} (h : st.Ok c σ)
     (ha : AgreeBelow st.k σ σ') : st.Ok c σ' :=
   ⟨h.sf, matsOk_agree h.mats h.sf.below.mats fun i hi ↦ ha i hi,
     OsSt.padOk_agree h.sf.below ha h.pad⟩
-
-/-- The cursor and claim on a valuation agreeing below the next free value. -/
-theorem OsSt.Sf.vals {c : OsCfg} {σ σ' : Val} {st : OsSt} (h : st.Sf c) (ha : AgreeBelow st.k σ σ') :
-    st.cur σ' = st.cur σ ∧ σ' (.n st.claim) = σ (.n st.claim) := by
-  obtain ⟨-, e3, e4⟩ := OsSt.agree h.below ha
-  exact ⟨e4, e3⟩
 
 end
 end LeanVM.Guest.B1.Whir

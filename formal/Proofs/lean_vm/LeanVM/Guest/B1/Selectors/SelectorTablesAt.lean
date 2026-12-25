@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Selectors.SelectorTablesAt
 
-  `selector_tables` is complete in the uniform placed form (`CompleteAtD`): its buffer at the bump
-  allocator's position, returned.
+  `selector_tables` is complete in the uniform placed form: its buffer at the bump allocator's
+  position, returned.
 -/
 
 module
@@ -27,7 +27,7 @@ on the honest valuation `stVal` (`st_sholds`), every load in the point's runs or
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 

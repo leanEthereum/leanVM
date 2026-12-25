@@ -14,7 +14,7 @@ import Mathlib.Tactic.Ring
 /-!
 # `plain_round`
 
-`plain_round(fs0, cursor, claim)` (`guests/lean_ethereum.py`) reads `c0`, `c2` at the cursor,
+`plain_round(fs0, cursor, claim)` (`LeanVM/Guest/Program/`) reads `c0`, `c2` at the cursor,
 absorbs them (`fs_next`), and squeezes `r`; `h(0) + h(1) = claim` fixes the linear coefficient,
 so it returns a pointer to the next sponge, the cursor two words on, `h(r) = c0 + r (claim +
 (1 + r) c2)` and `r`. That is one round of `sumcheck _ 3` (`plain_eval`). The WHIR levels' fold
@@ -27,7 +27,7 @@ the meaning is rewritten to.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

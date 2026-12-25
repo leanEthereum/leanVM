@@ -10,7 +10,7 @@ module
 import LeanVM.Guest.B1.Fwd.PureIn
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Memory.Placed
+public import LeanVM.Core.Memory.Placed
 
 /-!
 # `verify_tables`' callees
@@ -20,12 +20,12 @@ writing a permutation's output run in its frame (`frameAddr`). `vtPureKidS`: the
 (`padding_weight`, `plus_one_run`, `shared_selector_tables`, `sel_partial_nibble`, `block_selector(_tab)`,
 `index_mle`, `shared_selector_tables_loop0`, `eq_prefix_chain_rev`, `eq_prefix_run_rev`, their specializations).
 `vt_kids_pure`: no `HeapBuf` hint or `frameAddr` in their bodies, every callee in the set (`pureInB`, checked by
-the kernel), so each is placed anywhere from its relation (`completeAt_of_rel_pureD`).
+the kernel), so each is placed anywhere from its relation.
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

@@ -28,7 +28,7 @@ of a top-level `match` (`topArms`), of the nonzero branch of a top-level `ite` (
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

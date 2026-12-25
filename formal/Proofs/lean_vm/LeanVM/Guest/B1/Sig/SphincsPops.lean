@@ -11,9 +11,9 @@ public import LeanVM.Guest.B1.Sig.TopPops
 public import LeanVM.Guest.B1.Sig.SpLayerLinks
 public import LeanVM.Guest.B1.Sig.SphincsLinks
 public import LeanVM.Guest.B1.Sig.SharedSpo
-public import LeanVM.Guest.Memory.Tree
+public import LeanVM.Core.Memory.Tree
 import LeanVM.Guest.B1.Sig.SpLayerLinks3
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 public import Spec.Verifier.Multilinear
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop3
@@ -43,8 +43,8 @@ dispatch, the top layer's `Q` cells before its last two windows' (`sphEx`, `sphi
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Memory LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol.Verifier
 
 @[expose] public section
 

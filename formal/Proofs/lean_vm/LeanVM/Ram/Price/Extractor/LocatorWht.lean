@@ -136,21 +136,6 @@ theorem locWhtM_le (N z : ℕ) :
   ring_nf at *
   omega
 
-/-! ## The models under the functions' names, for the link `f.price ≤ f.priceModel` -/
-
-abbrev _root_.LeanVM.Protocol.Whir.Fast.indList.priceModel := @indListM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.cntStage.priceModel := @cntStageM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.cntWht.priceModel := @cntWhtM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.mulStage.priceModel := @mulStageM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.mulWht.priceModel := @mulWhtM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.rootRow.priceModel := @rootRowM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.domPairs.priceModel := @domPairsM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.cntIn.priceModel := @cntInM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.powPair.priceModel := @powPairM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.powIn.priceModel := @powInM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.quotients.priceModel := @quotientsM
-abbrev _root_.LeanVM.Protocol.Whir.Fast.locWht.priceModel := @locWhtM
-
 end
 
 end LeanVM.Ram.Price.Ext

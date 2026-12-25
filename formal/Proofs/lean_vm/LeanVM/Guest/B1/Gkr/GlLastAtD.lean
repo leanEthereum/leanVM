@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Gkr.GlsAtD
 public import LeanVM.Guest.B1.Gkr.GlsWords
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Memory.GuestWf
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The last layers, placed
@@ -25,8 +26,8 @@ layers' (`GOut`).
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -74,7 +75,7 @@ theorem gkKids_rets {S : KeccakState} {xs : List E} {o : ℕ} (ho : o < 2) (eL e
 `gkrPhase depth`, the first's sponge's run at `et`, it returns `0`, its layout and demand the
 layers' (`GOut`). -/
 theorem gll_completeAtDem (hfit : Lift.RunsFit fs cert)
-    (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
+    (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (κ : ℕ) {depth : ℕ} (hd : depth ≤ 32)
     {S : KeccakState} {xs : List E} {rr : E × List E × List E} {sF : Fs}
     (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) {r n : ℕ} (hr : r < 4)

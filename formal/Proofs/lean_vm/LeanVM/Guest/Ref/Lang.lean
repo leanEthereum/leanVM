@@ -1,48 +1,46 @@
 /-
   LeanVM.Guest.Ref.Lang
 
-  The runtime stage of the zkDSL: constraints on named words and branches on a word, and the
+  The runtime stage of a guest function: constraints on named words and branches on a word, and the
   relation a function of them denotes.
 -/
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import LeanVM.Guest.B2C.KernelList
 public import LeanVM.Guest.B1.Common.HashPair
 public import LeanVM.Guest.Ref.Attr
-public import LeanVM.Guest.Word
+public import LeanVM.Core.Word
 
 /-!
 # Reference functions
 
-The zkDSL (`crates/zkdsl_compiler/zkDSL.md`) has two stages. Its compile-time stage (`Const`
-parameters, `unroll`, `if const`, a folded `if`, integer arithmetic, the rebinding of names) is
-evaluated by the compiler; its runtime stage is what is left: reads and stores of memory words,
-write-once frame cells, the Keccak builtins and branches on a word.
+The guest language (`formal/Proofs/lean_vm/LeanVM/Dsl/README.md`) has two stages. Its compile-time stage (`Nat`
+parameters, Lean's `for` and `if`, integer arithmetic) is evaluated by Lean; its runtime stage is what is left: reads
+and stores of memory words, write-once frame cells, the Keccak builtins and branches on a word.
 
 A source function's *reference function* is the source read stage by stage: a Lean function of
-its `Const` arguments (the compile-time stage is Lean's own evaluation: `unroll` is `unroll`
-below, `if const` an `if`) that returns its runtime stage as a `Func`, a list of commands on
-words named as in the source (`X`: a parameter, a `StackBuf` cell, the word a read binds).
+its compile-time arguments (an unrolled `for` is `unroll` below) that returns its runtime stage as a `Func`, a list of
+commands on words named as in the source (`X`: a parameter, a `StackBuf` cell, the word a read binds).
 
 **Semantics** (`Func.Sem`). A function relates the memory reader, its argument words and its
 return words: some valuation of its names satisfies every command. A name is a logic variable:
 nothing is assumed of a frame cell before the command that writes it, so a store into a cell and
 a `keccak` whose output lands on it are assertions about one word.
 
-* `x[GEN ** k]` read into `d`, and `x[GEN ** k] = d`: `Cmd.load d x k`, one relation.
-* `keccak(l, r, out)` on two-cell runs: `Cmd.hash2`, one fresh `KECCAK` of the 64 bytes and their
+* `x[GEN ^ k]` read into `d`, and `x[GEN ^ k] := d`: `Cmd.load d x k`, one relation.
+* `keccak l r out` on two-cell runs: `Cmd.hash2`, one fresh `KECCAK` of the 64 bytes and their
   padding, whose output cells are the digest of the input cells' bytes (`hash2_pair`,
   `LeanVM.Guest.Ref.Keccak`).
-* `if c != 0: N else: Z` on a word: `Cmd.ifNz c Z N`; `c` is in `K`, as the branch instruction
+* `vm_if c != 0 then N else Z` on a word: `Cmd.ifNz c Z N`; `c` is in `K`, as the branch instruction
   asks.
 * `assert a == b`, and a store into a cell written in every arm of a `match`: `Cmd.eq a b`.
 * `assert log x < n`: `Cmd.range` against `k = g^(n-1)`, its complement and the two words it
   reads named.
-* `match log c`: `Cmd.match_ c arms`, arm `j` at `c = g^j`.
-* A call `f(args)` of a function whose relation is `R` (its meaning, proved): `Cmd.call f R args
-  rets`, `R` on the argument and return words. A loop's conditional call `if c != 0: f(args)` is
+* `vm_match log c`: `Cmd.match_ c arms`, arm `j` at `c = g^j`.
+* A call of a function `f` whose relation is `R` (its meaning, proved): `Cmd.call f R args
+  rets`, `R` on the argument and return words. A loop's conditional call of `f` at `c ≠ 0` is
   `Cmd.ifNz c [] [Cmd.call f R args []]`, a `match` of calls a `Cmd.match_` of one call per arm.
   A reference function with calls means its core function when every call's `R` is its callee's
   relation (`Cmd.CallsOk`).
@@ -58,7 +56,7 @@ function with its meaning.
 
 namespace LeanVM.Guest.Ref
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 
@@ -94,16 +92,16 @@ def Tm.powC (t : Tm X) (k : Nat) : Tm X := t.powF k k
 def KeccakWords (ins outs : List E) (flags : KeccakFlags) : Prop :=
   ins.length = 17 ∧ outs.length = keccakOutCount flags ∧ KeccakHolds flags ins outs
 
-/-- The message words of `keccak(l, r, out)` on two-cell runs, the 64 bytes then their padding:
+/-- The message words of `keccak l r out` on two-cell runs, the 64 bytes then their padding:
 the `0x01`, zeros, and the last rate byte's `0x80`. -/
 def hash2Msgs (l0 l1 r0 r1 : E) : List E :=
-  [l0, l1, r0, r1, LeanVM.Guest.word 1 0, 0, 0, 0, LeanVM.Guest.word 9223372036854775808 0]
+  [l0, l1, r0, r1, LeanVM.Core.word 1 0, 0, 0, 0, LeanVM.Core.word 9223372036854775808 0]
 
-/-- The seventeen words `keccak(l, r, out)` on two-cell runs reads: its message words, the zero
+/-- The seventeen words `keccak l r out` on two-cell runs reads: its message words, the zero
 capacity, then the zero slots. -/
 def hash2Ins (l0 l1 r0 r1 : E) : List E := hash2Msgs l0 l1 r0 r1 ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]
 
-/-- The flags of `keccak(l, r, out)`: a fresh block in the even layout, the digest's two cells
+/-- The flags of `keccak l r out`: a fresh block in the even layout, the digest's two cells
 written. -/
 def hash2Flags : KeccakFlags := { two := true }
 
@@ -111,7 +109,7 @@ def hash2Flags : KeccakFlags := { two := true }
 inductive Cmd (X : Type) where
   /-- The memory word at `p·g^off` is `d`: a read into `d`, or a store of `d`. -/
   | load (d p : Tm X) (off : Nat)
-  /-- `keccak(l, r, out)` on two-cell runs. -/
+  /-- `keccak l r out` on two-cell runs. -/
   | hash2 (l0 l1 r0 r1 o0 o1 : Tm X)
   /-- A branch on the word `c`: `zero` at `c = 0`, else `nonzero`. -/
   | ifNz (c : Tm X) (zero nonzero : List (Cmd X))

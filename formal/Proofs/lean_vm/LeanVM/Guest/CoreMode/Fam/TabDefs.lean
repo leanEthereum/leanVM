@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Static
+public import LeanVM.Core.Memory.Static
 public import LeanVM.Guest.ExecCore
 
 /-!
@@ -24,7 +24,7 @@ call site's callee with every entry of a list of functions. At the generator's h
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 open LeanVM.Guest.Exec (natSeq)
 
 @[expose] public section

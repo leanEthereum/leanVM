@@ -12,10 +12,10 @@ public import LeanVM.Guest.B1.KeccakGkr.EqFrame
 public import LeanVM.Guest.B1.KeccakGkr.Algebra
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.keccak_layer__L
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
 public import LeanVM.Guest.B1.KeccakGkr.PackLoop
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `keccak_layer` as a template
@@ -48,7 +48,7 @@ and the first layer's weight section. From the squeeze of `s` on, `__L0`'s value
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

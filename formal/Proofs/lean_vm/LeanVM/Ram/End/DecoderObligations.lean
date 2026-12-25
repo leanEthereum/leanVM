@@ -17,7 +17,7 @@ in `sp_layer`'s relation, `sp_layer_sem_iff`), the claim lists' statements (`B1.
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 /-- **`sp_layer`'s located calls are in its relation** on every valid execution. -/
 theorem layer_obligation_proved : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →

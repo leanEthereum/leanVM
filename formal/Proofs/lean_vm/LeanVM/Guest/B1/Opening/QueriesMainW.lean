@@ -7,12 +7,12 @@
 module
 
 import LeanVM.Guest.B1.Opening.QueriesMain
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Opening.QueriesSound
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 import LeanVM.Guest.B1.Opening.LoopFrames
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
@@ -34,7 +34,7 @@ function's branch decides.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

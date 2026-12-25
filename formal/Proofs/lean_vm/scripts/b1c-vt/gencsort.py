@@ -142,7 +142,7 @@ of `g`), the exponent tables' rank key `g^(STRIDE κ)` and square `g^(2^κ)` at 
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 

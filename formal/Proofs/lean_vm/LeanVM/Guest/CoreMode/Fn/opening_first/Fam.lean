@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Opening.QueriesLoops
 
 namespace LeanVM.Guest.CoreMode.Own.opening_first
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Guest.CoreMode.Own.opening_queries (winFam prevOf)
 
 @[expose] public section

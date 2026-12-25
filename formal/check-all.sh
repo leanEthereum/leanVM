@@ -21,8 +21,7 @@
 # The order, when the run writes the files derived from the guest (`regen`): the guest's export first;
 # then, at once, the rest of the regeneration, the checks against the Rust (their Rust parts), and the early
 # build (every module and executable of the build to come that imports none of the files the regeneration
-# writes, `tools/early.py`): the regeneration builds it between its own Lean builds (`--early`), and `early`,
-# once the regeneration builds with Lake no more, builds what is left of it; the checks run their compiled
+# writes, `tools/early.py`), once the regeneration builds with Lake no more (`early`); the checks run their compiled
 # executables as soon as `early` has them (`exes`); then the build of the rest; then the checks that read it.
 # Two Lake builds never run at once in a workspace: the regeneration's builds end before `early` starts,
 # which ends before the next build starts.
@@ -124,8 +123,15 @@ cache_get() {
 }
 cache_get_in() { (cd "$1" && lake exe cache get); }
 
+# Whether the guest's committed hashes, `$1` before the guest was compiled, were this tree's.
+hashes() { cat ../guest/digests.txt; }
+pinned() {
+  [ "$(hashes)" = "$1" ] || fail "guest/digests.txt did not have the hashes of this tree's guest: commit it as it now is"
+}
+
 # The files derived from the guest (the root `.gitignore`), once per run, before the first build that reads
-# them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`). The
+# them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`, from the compiled
+# guest `compile-guest` writes, which builds the Lean back end and the Lean guest). The
 # projects they are written into are scanned for escapes again, the written files included.
 # Once the regeneration builds with Lake no more, the early build starts (`early`).
 regen() {
@@ -136,7 +142,8 @@ regen() {
   # The regenerated files of an earlier run with the same inputs (`regen-cache.py`): CI sets
   # `REGEN_CACHE_DIR` and `REGEN_CACHE` (`restore` or `save`); locally neither is set, so the
   # regeneration always runs. The key is computed first, so that `save` files the outputs under the inputs.
-  local key=""
+  local key="" committed
+  committed=$(hashes)
   if [ -n "${REGEN_CACHE_DIR:-}" ] && [ -d "$REGEN_CACHE_DIR" ]; then
     key=$(python3 -I Proofs/lean_vm/scripts/regen-cache.py key) || key=""
   fi
@@ -146,10 +153,10 @@ regen() {
     touch "$log/regen-lean.ok"
   else
     step "lean_vm: every file derived from the guest (regen-guest.sh)"
-    # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
-    Proofs/lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
+    Proofs/lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" &
     local pid=$!
     until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
+    pinned "$committed"
     if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
       step "early: what the build reads of none of the regenerated files, during the regeneration (tools/early.py)"
       : > "$log/early.out"
@@ -165,8 +172,13 @@ regen() {
 export_guest() {
   once export || return 0
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
-  step "the guest's bytecode (guest-export)"
-  cargo build --release --manifest-path Proofs/lean_vm/scripts/guest-export/Cargo.toml
+  step "the guest's bytecode (compile-guest, then guest-export)"
+  local committed
+  committed=$(hashes)
+  Proofs/lean_vm/scripts/compile-guest --digest
+  pinned "$committed"
+  cargo build --release --manifest-path Proofs/lean_vm/scripts/guest-export/Cargo.toml \
+    --target-dir Proofs/lean_vm/scripts/target
   capped Proofs/lean_vm/scripts/target/release/guest-export Proofs/lean_vm
   rescan Spec
 }
@@ -179,7 +191,7 @@ rescan() {
 }
 
 # The early build: the modules and executables of `early_of`'s targets that import none of the files the
-# regeneration writes after the export (`tools/early.py`), from lean_vm, below the regeneration's
+# regeneration writes after its first generators (`FIRST` in `tools/early.py`), from lean_vm, below the regeneration's
 # priority. With them, the executables the checks run (`exes`), if they are early.
 early_of=()
 early() {
@@ -473,7 +485,7 @@ lean_vm_asm() {
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
+EXES=(node-vectors guest-core guest-pows guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
   leanvm-execute guest-run aggregate-diff test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run aggregate-diff)
 
@@ -533,7 +545,9 @@ lean_vm() {
   # The end theorems, and the lean_vm theorems `Proofs/lean_vm/axiom-pins.txt` lists.
   local pins
   pins=$(grep -v '^#' Proofs/lean_vm/axiom-pins.txt)
-  axioms Proofs/lean_vm LeanVM $pins
+  # None may take the checks of the guest's placed functions, and only the generated instance may give them.
+  axioms Proofs/lean_vm LeanVM --closed LeanVM.Guest.Compiled.Cpl.GuestChecks \
+    LeanVM.Guest.Compiled.GuestPlaced.guestChecks $pins
   executables
   fast_check Proofs/lean_vm tests
   # `CHECK_ALL_BUILT`: a file touched once lean_vm's build is complete, for CI's cache, which keeps it whatever the
@@ -555,8 +569,7 @@ public_closure() {
   python3 -I tools/public-closure.py --forbid CompPoly. ArkLib. VCVio. Mathlib.Algebra.Polynomial. \
     Mathlib.RingTheory. Mathlib.LinearAlgebra. Mathlib.Analysis. Mathlib.Topology. \
     Mathlib.MeasureTheory. Mathlib.Probability. --firewalls \
-    Proofs/lean_vm/LeanVM/Guest/{B2C/CertFirewall,B2C/CertFirewallVerifier}.lean \
-    Proofs/lean_vm/LeanVM/Guest/{Bridge/Firewall,Mode/Firewall,ViewFirewall,GenericFirewall}.lean
+    Proofs/lean_vm/LeanVM/Guest/GenericFirewall.lean
   python3 -I tools/public-closure.py --forbid ArkLib. VCVio. --bases LeanVM.Protocol.Whir.NovelBasis \
     LeanVM.Protocol.Field LeanVM.Parameters.MulN LeanVM.Guest.KeccakBytes
 }
@@ -590,29 +603,39 @@ vectors() {
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }
 guest_diff() {
-  local gd f name pids=() outs=() i rc=0 prove
+  local gd f name gb slots out rc=0 refused=()
   gd=$(mktemp -d)
+  mkdir "$gd/out"
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
-  (cd Proofs/lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
+  (cd Proofs/lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml --target-dir scripts/target &&
     LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
-  # each case's witness check, each case's run and the leaf's proof are independent processes
-  [ -e "$gd/diff/leaf.txt" ] || fail "guest-diff: no leaf case to prove"
-  for f in "$gd"/diff/*.txt; do
-    name=$(basename "$f" .txt)
-    in_lean_vm .lake/build/bin/guest-diff "$f" > "$gd/guest-diff.$name.out" 2>&1 &
-    pids+=($!) outs+=("$gd/guest-diff.$name.out")
-    prove=()
-    [ "$name" != leaf ] || prove=(--prove-case leaf)
-    in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" ${prove[@]+"${prove[@]}"} "$f" > "$gd/guest-run.$name.out" 2>&1 &
-    pids+=($!) outs+=("$gd/guest-run.$name.out")
-  done
-  in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/ > "$gd/leanvm-execute.out" 2>&1 &
-  pids+=($!) outs+=("$gd/leanvm-execute.out")
-  in_lean_vm .lake/build/bin/aggregate-diff --prove-case leaf "$gd"/diff/api/*.txt > "$gd/aggregate-diff.out" 2>&1 &
-  pids+=($!) outs+=("$gd/aggregate-diff.out")
-  for i in "${!pids[@]}"; do wait "${pids[$i]}" || rc=1; cat "${outs[$i]}"; done
+  # the calls the Rust refused, which have no other case
+  for f in "$gd"/diff/api/*.txt; do [ -e "$gd/diff/$(basename "$f")" ] || refused+=("$f"); done
+  # Each case's API call, witness check and run are independent processes, listed the longest first. The leaf is proved
+  # at two rates: the call's `2^-1`, where the proof is the Rust's, and `guest-run`'s `2^-2`.
+  process() { printf '%s' "$gd/out/$1"; shift; printf ' %s' "$@"; echo; }
+  {
+    process api.leaf aggregate-diff --prove-case leaf "$gd/diff/api/leaf.txt"
+    process run.leaf guest-run --rust "$gd/exec" --prove-case leaf "$gd/diff/leaf.txt"
+    for f in $(ls -S "$gd"/diff/*.txt); do
+      name=$(basename "$f" .txt)
+      [ "$name" = leaf ] || process "api.$name" aggregate-diff "$gd/diff/api/$name.txt"
+    done
+    process api.refused aggregate-diff ${refused[@]+"${refused[@]}"}
+    for f in $(ls -S "$gd"/diff/*.txt); do process "diff.$(basename "$f")" guest-diff "$f"; done
+    for f in $(ls -S "$gd"/diff/*.txt); do
+      [ "$(basename "$f")" = leaf.txt ] || process "run.$(basename "$f")" guest-run --rust "$gd/exec" "$f"
+    done
+    process execute leanvm-execute "$gd"/exec/*/
+  } > "$gd/processes"
+  # One holds up to 4 GB, and a build runs beside them: one per 8 GB of memory, the cores at most.
+  gb=$(python3 -I -c 'import runpy; print(runpy.run_path("lake-build.py")["total_memory"]() >> 30)')
+  slots=$((gb / 8 < cores ? gb / 8 : cores))
+  in_lean_vm xargs -P "$((slots > 1 ? slots : 1))" -L 1 \
+    sh -c 'out=$1 exe=$2; shift 2; ".lake/build/bin/$exe" "$@" > "$out" 2>&1' _ < "$gd/processes" || rc=1
+  while read -r out _; do [ ! -e "$out" ] || cat "$out"; done < "$gd/processes"
   rm -rf "$gd"
   return "$rc"
 }

@@ -14,7 +14,7 @@ public import LeanVM.Guest.Budget.Bounded
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.B1.KeccakGkr.FlatGI
 import LeanVM.Guest.B1.Tables.FlatAtT
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.Memory.GuestWf
 import Mathlib.Data.List.GetD
 
@@ -27,7 +27,7 @@ of `exT`, is of `exT`, by `exactAt_of_walk` and `everyKids_of_kidsT`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -36,12 +36,6 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 abbrev exT (rd : Reader) (t : Tree) : Prop := t.Every (ExactAt coreProgram rd)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-theorem kidsBoundL_map (bd : Kid → ℕ) : ∀ ks : List Kid, kidsBoundL fs ks (ks.map bd) = kidsBound fs bd ks
-  | [] => rfl
-  | k :: ks => by
-    simp only [kidsBoundL, List.map_cons, List.headD_cons, List.tail_cons, kidsBoundL_map bd ks, kidsBound,
-      List.sum_cons]
 
 /-- A node whose path is exact, its callees' trees of `exT`, is of `exT`. -/
 theorem every_node_of_exact {rd : Reader} {f : FnId} {fn : Fn} {σ : Val} {es : List Ev} {vs : List V}

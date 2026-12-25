@@ -18,7 +18,7 @@ loop. Its own module, as `Res.glCallers_all` imports the carried facts' checks.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 public section
 

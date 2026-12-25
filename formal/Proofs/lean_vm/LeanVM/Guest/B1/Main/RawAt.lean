@@ -23,10 +23,10 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Digest.LoopComplete
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import Mathlib.Tactic.Ring
 
 /-!
@@ -47,7 +47,7 @@ leanXMSS check `Sig.xSeg` a leaf); on such a memory it runs by a tree loading fr
 the count, with the arguments `main` passes (`l2ArgsAt`).
 
 An iteration (`rawX_step`) starts from `l2σ`, every value outside the check (parameters, prelude
-`l2PreT`, epilogue `l2PostT`: `lean_ethereum.py`); the check's completeness
+`l2PreT`, epilogue `l2PostT`: `Guest/Program`); the check's completeness
 (`Sig.verify_lean_xmss_complete`) changes only its own values, `xLo ..< xHi`, so the prelude and
 the epilogue still hold (`offSeg`); its loads are the cover word and the claim's words
 (`l2_loads`, by `Lift.loop2Seg_leafOk` for the check),
@@ -56,7 +56,7 @@ its one call the next iteration (`l2_relIn_of_body`).
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (LowDef)
@@ -111,19 +111,6 @@ theorem guard_taken {i n : ℕ} (hn : n < 2 ^ 34) (hi : i + 1 ≤ n) :
   refine decide_eq_decide.mpr ⟨fun h he => h (by rw [he]; exact e_add_eq_zero_iff.mpr rfl),
     fun h he => h ?_⟩
   exact gen_pow_inj' (by omega) (by omega) (e_add_eq_zero_iff.mp he)
-
-theorem out_seq_assoc' : ∀ (o k l : Out), (o.seq k).seq l = o.seq (k.seq l)
-  | .fall es, .fall es', l => by cases l <;> simp [Out.seq, Out.pre, List.append_assoc]
-  | .fall es, .ret es' vs, l => by simp [Out.seq, Out.pre]
-  | .fall es, .stuck, l => by simp [Out.seq, Out.pre]
-  | .ret es vs, k, l => by simp [Out.seq]
-  | .stuck, k, l => by simp [Out.seq]
-
-theorem walk_append' (σ : Val) : ∀ (l l' : List Stmt), walk σ (l ++ l') = (walk σ l).seq (walk σ l')
-  | [], l' => by
-      rw [List.nil_append, walk]
-      cases walk σ l' <;> simp [Out.seq, Out.pre]
-  | s :: l, l' => by rw [List.cons_append, walk, walk, walk_append' σ l l', out_seq_assoc']
 
 /-! ## `main_loop2` -/
 
@@ -228,7 +215,7 @@ theorem l2_loads {Lin : Layout} {σ : Val} {c p : ℕ} {fn : Fn} {S : List Stmt}
     (hsg : σ Sig.xSigner = gen ^ p) (hc : RegionL Lin c) (hp : ∀ k < claimCells, RegionL Lin (p + k)) :
     (walk σ fn.body).All fun e => ∀ A, e.loadAddr? σ = some A →
       ∃ k, A = addressOfIndex k ∧ RegionL Lin k := by
-  rw [hb, walk_append', walk_append']
+  rw [hb, walk_append, walk_append]
   refine Out.all_seq (Out.all_seq ?_ ?_) ?_
   · simp only [l2PostT, walk, walk1, Out.seq, Out.pre]
     split_ifs <;> simp [Out.All, Ev.loadAddr?]

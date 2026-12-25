@@ -16,17 +16,17 @@ public import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.assert_small_g_power
 import LeanVM.Guest.Data.ValNames.log2_ceil_in_the_exponent__L
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 meta import LeanVM.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Exact.Atoms
 public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.Size
 import LeanVM.Guest.B1.Main.RelAtInE
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.NormNum
 
@@ -50,7 +50,7 @@ import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 

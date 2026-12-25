@@ -9,13 +9,13 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesComplete3
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.B1.Opening.WalkMatch
 import LeanVM.Guest.B1.Merkle.Climb
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.IntervalCases
@@ -41,8 +41,8 @@ valuation holding an honest walk (`WV.At`):
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

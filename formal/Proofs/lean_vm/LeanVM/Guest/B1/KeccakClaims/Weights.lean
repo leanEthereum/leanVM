@@ -14,7 +14,7 @@ import Mathlib.Data.List.GetD
 /-!
 # `keccak_claims`' weights
 
-`keccak_claims(fs0, words, weights)` (`guests/lean_ethereum.py`) squeezes one challenge `rWord`; place
+`keccak_claims(fs0, words, weights)` (`LeanVM/Guest/Program/`) squeezes one challenge `rWord`; place
 `p` of `words` and `weights` holds word `p`, the output words then the input words. The guest
 writes `kcPw rWord p` at place `p`, each power the one before times `rWord`, and sums the output words and
 the input words under them (`kcOut`, `kcIn`).

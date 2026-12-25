@@ -26,7 +26,7 @@ witness generation and prover (`Spec/Guest/Prover.lean`) on the guest program,
   and `trace.txt` (`LEANVM_GUEST_EXEC=DIR` on the exporter writes them): the memory's size, every
   cell and the step count;
 * with `--prove`, on every case, or with `--prove-case NAME` on the case `NAME` (the option repeated
-  for several), runs the guest's prover end to end (`LeanVM.Guest.guestProve`, at inverse rate `2`,
+  for several), runs the guest's prover end to end (`LeanVM.Guest.guestProve`, at the rate `2^-2`,
   its `prove` compiled as `leanvm-prove` runs it) and verifies the proof with the deployed verifier
   (`Verifier.verify`) on the guest's bytecode and the statement's digest.
 
@@ -37,7 +37,7 @@ checked (`guestProve_eq`), so one run on every case, the cases to prove named, d
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest LeanVM.Cli.GuestCase
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Core LeanVM.Guest LeanVM.Cli.GuestCase
 
 namespace GuestRun
 

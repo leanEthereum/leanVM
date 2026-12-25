@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 public import LeanVM.Protocol.Keccak.Multilinear
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 import LeanVM.Guest.B1.Common.Basic
 import Mathlib.Tactic.IntervalCases
 
@@ -27,7 +27,7 @@ level `t ≥ 1` from its base `B` is `r_t`, `1`, `1 + r_t`, then per parent `i` 
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr
 

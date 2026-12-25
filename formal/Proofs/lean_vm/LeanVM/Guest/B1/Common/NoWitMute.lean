@@ -9,12 +9,12 @@ module
 public import LeanVM.Guest.B1.Common.MutePops
 public import LeanVM.Guest.Memory.NoWitness
 public import LeanVM.Guest.Memory.StaticRun
-public import LeanVM.Guest.CoreLemmas
+public import LeanVM.Core.Lemmas
 import LeanVM.Guest.Memory.CalleeIdx
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core.Memory LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Fwd.Eval
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 
 /-!
 # Holding an evaluated body
@@ -21,7 +21,7 @@ public import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Fwd
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

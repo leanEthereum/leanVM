@@ -8,17 +8,17 @@
 
 module
 
-public import LeanVM.Guest.Value.KeccakSponge
+public import LeanVM.Core.Value.KeccakSponge
 public import LeanVM.Guest.QueryRecord
 public import LeanVM.Guest.ExpTables
-public import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.StmtsAppend
+public import LeanVM.Core.Renumber
 
 /-!
 # The templates of `opening_queries`
 
 `opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros)`
-(`guests/lean_ethereum.py`) has a specialization per level shape (`Oq`), the cap and flags offset
+(`LeanVM/Guest/Program/`) has a specialization per level shape (`Oq`), the cap and flags offset
 by the caller to the cap's leaves. It allocates `links`, the paths' runs in position order after
 `0`, and loops over the queries, each opened; at level 0 (`base = 1`) an odd count's first query is
 `opening_first`'s, a function of its own.
@@ -52,7 +52,7 @@ against the data by kernel evaluation.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -107,7 +107,7 @@ def oqK1 (s : Oq) (b : ℕ) : ℕ := b + s.ncells
 
 /-! ## The padding run and the leaf hash -/
 
-/-- The zero/padding run (`keccak_pad_run`): `0x01`, then four zeros. -/
+/-- The zero/padding run: `0x01`, then four zeros. -/
 def oqPadT (pr : ℕ) : List Stmt :=
   [.atom (.const (.n pr) (word 1 0)), .atom (.const (.n (pr + 1)) (word 0 0)),
     .atom (.const (.n (pr + 2)) (word 0 0)), .atom (.const (.n (pr + 3)) (word 0 0)),

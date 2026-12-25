@@ -6,7 +6,7 @@ public import Spec.Verifier.RingSwitch
 /-!
 # Phase 7a: ring switching
 
-Models `ringSwitch` and `ringSwitchClaim` (`Statement/Verifier/RingSwitch.lean`, `Statement/Verifier/Lib.lean`, `ring_switch.rs`),
+Models `ringSwitch` and `ringSwitchClaim` (`Spec/Verifier/RingSwitch.lean`, `Spec/Verifier/Lib.lean`, `ring_switch.rs`),
 with `frobenius8`, `ringPsi`, `ringTarget` and `ringCoefficients`.
 
 **Takes** `q_keccak`'s 64 slices from phase 6. **Samples** the map's 16 challenges, `f` then `g`.

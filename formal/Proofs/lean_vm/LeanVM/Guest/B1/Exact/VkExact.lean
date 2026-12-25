@@ -11,9 +11,9 @@ public import LeanVM.Guest.B1.KeccakGkr.VkT
 import LeanVM.Guest.B1.KeccakGkr.VkBody
 public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.FieldBits
-public import LeanVM.Guest.Value.Bits
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.FieldBits
+public import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.KeccakGkr.VkHead
 
@@ -28,7 +28,7 @@ is flat but its return (`vkT_pre`), so a path walks every statement of `vkPre`.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen eOfNat)
 
 @[expose] public section

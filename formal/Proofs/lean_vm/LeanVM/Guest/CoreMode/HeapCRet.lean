@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.CoreMode.HeapCStmt
-import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Core.Memory.StaticSound
 
 /-!
 # Frame run cells at return, continuations in each branch
@@ -22,9 +22,7 @@ branch walks as the body.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Exec (Trie)
-open LeanVM.Guest.Check (getF)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 
 public section
 
@@ -166,13 +164,13 @@ theorem faOk_spec {as : List Atom} {fas : List (ℕ × ℕ)} (h : faOk as (dstKe
     | none => rw [hvn] at hv; cases hv
     | some k' =>
       rw [hvn] at hv
-      rcases getF_keysT _ _ hv with hm | hm
+      rcases get_keysT _ _ hv with hm | hm
       · obtain ⟨v', hv', hv'n⟩ := List.mem_filterMap.mp hm
         obtain ⟨a', ha', hva'⟩ := List.mem_flatMap.mp hv'
         refine ⟨run, v, ha, hri, a', ha', ?_⟩
         rw [vnum_eq hvn, ← vnum_eq hv'n]
         exact hva'
-      · simp [getF_nil] at hm
+      · simp [Trie.get_nil] at hm
   · exact Or.inr ⟨run, ha, hne, hle⟩
 
 /-- No frame run cell guaranteed (`HCert.fas` empty), none among them. -/

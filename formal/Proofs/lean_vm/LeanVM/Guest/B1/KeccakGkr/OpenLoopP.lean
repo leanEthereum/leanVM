@@ -16,10 +16,11 @@ public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.B1.Fs.LeafPlaced
 import LeanVM.Guest.B1.KeccakGkr.VkSpec
 import LeanVM.Guest.Exact.FreeVk
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.KeccakGkr.LoopRuns
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The opening loop, placed
@@ -39,8 +40,8 @@ is exact for free.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 
@@ -200,7 +201,7 @@ theorem olA_loadS : olA.filterMap Stmt.loadS =
       (.n 9, 8), (.n 9, 4), (.n 73, 0), (.n 9, 9)] := by decide +kernel
 
 theorem ol_frame : Atom.frameAddr (.n 59) (vRun 40 13) ∈
-    Lift.blockAtoms (fn% «verify_keccak_loop0»).body := by
+    blockAtoms (fn% «verify_keccak_loop0»).body := by
   rw [openLoop_body]
   exact List.mem_of_getElem? (i := 44) (by rfl)
 

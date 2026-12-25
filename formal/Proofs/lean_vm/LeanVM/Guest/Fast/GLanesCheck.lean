@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Guest.Fast.GLanes
-public import LeanVM.Guest.Word
+public import LeanVM.Core.Word
 import LeanVM.Parameters.MulN
 import LeanVM.Parameters.Field
 
@@ -11,12 +11,12 @@ import LeanVM.Parameters.Field
 `gLanes_eq`: `gLanes[k]` is the lane of `g^k` (`gpowK`), and `gHiLanes_eq`: `gHiLanes[j]` the lane
 of `g^(256·j)`, by kernel evaluation of the successive powers (`lanesFrom`), a product each, the
 products taken on the words as numbers (`lanesFromN`, `ofBits_mulN`).
-This module imports the table and `Guest/Word.lean` alone (`Fast/Firewall.lean`).
+This module imports the table and `Core/Word.lean` alone (`Fast/Firewall.lean`).
 -/
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters
+open LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 

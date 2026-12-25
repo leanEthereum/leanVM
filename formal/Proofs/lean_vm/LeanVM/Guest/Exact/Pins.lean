@@ -9,10 +9,10 @@
 module
 
 public import LeanVM.Guest.Exact.Atoms
-public import LeanVM.Guest.Word
-import LeanVM.Guest.Value.Tower
+public import LeanVM.Core.Word
+import LeanVM.Core.Value.Tower
 public import LeanVM.Parameters.Field
-public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Core.Value.KeccakLayout
 
 /-!
 # Pinned in context
@@ -40,9 +40,9 @@ the guest does with it:
 exact (`exact_of_pinned`, `exact_of_pinned_except`, `exact_of_sites` with the context).
 -/
 
-namespace LeanVM.Guest.Core
+namespace LeanVM.Core
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core LeanVM.Guest LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -214,11 +214,11 @@ def pinsAll (pre : List Atom) (a : Atom) (post : List Stmt) : Bool :=
     | _ => false) || pinsTop pre a post || pinsLane a post || pinsPairTop pre a post || pinsPairLow a post
 
 end
-end LeanVM.Guest.Core
+end LeanVM.Core
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 

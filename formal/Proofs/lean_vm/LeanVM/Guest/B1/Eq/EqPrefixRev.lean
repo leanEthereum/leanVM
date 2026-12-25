@@ -12,14 +12,14 @@ import LeanVM.Guest.Data.ValNames.eq_prefix_chain_rev
 import LeanVM.Guest.Data.ValNames.eq_prefix_run_rev__L
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Family
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.CoreData
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -36,7 +36,7 @@ folds: its block has no product.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

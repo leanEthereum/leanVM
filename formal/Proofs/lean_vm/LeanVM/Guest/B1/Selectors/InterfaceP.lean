@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Bits
 public import Mathlib.Order.Interval.Finset.Nat
 
 /-!
@@ -55,7 +55,7 @@ Statements (`…_Spec`, proved as `…_holds`):
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -195,12 +195,6 @@ def BlockSelTabOut (n : ℕ) (rd : Reader) : List E → List E → Prop
           RunTables rd eqt gt n zs zs1 gs → eq = bitsEq bs zs zs1 ∧ rb = bitsPow bs gs
   | _, _ => False
 
-/-- **`block_selector_tab`** (its digits' range checks `assert_digit`) is sound, on a memory of at most `2^32` words (the range checks). -/
-def block_selector_tab_SpecP (P : Program) : Prop :=
-  ∀ n < 34, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) (rd : Reader), rd = Lm.read → ∀ args rets,
-    P.Rel rd (lName blockSelectorTabS n) args rets →
-      BlockSelTabOut n rd args rets
-
 /-- The converse, for completeness: the `g`-power digits of `n` bits at `digits`, every digit's
 range check passing (the memory defined below `2^4`), and the nibble tables of a run of `n` coordinates, complements and
 shares at `eq_tab`, `g_tab` give the relation, returning the bits' eq weight and `g`-power
@@ -222,11 +216,6 @@ def BlockSelOut (n : ℕ) (rd : Reader) : List E → List E → Prop
         eq = ((List.zip bs zs1).map fun p ↦ bitE p.1 + p.2).prod ∧
         rb = ((List.zip bs cs).map fun p ↦ 1 + bitE p.1 * p.2).prod
   | _, _ => False
-
-/-- **`block_selector`** computes its selector: soundness. -/
-def block_selector_SpecP (P : Program) : Prop :=
-  ∀ n < 34, ∀ rd args rets,
-    P.Rel rd (lName blockSelectorS n) args rets → BlockSelOut n rd args rets
 
 /-- The converse, for completeness: every outcome is a relation's. -/
 def block_selector_complete_SpecP (P : Program) : Prop :=

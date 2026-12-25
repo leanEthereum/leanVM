@@ -1,17 +1,15 @@
 /-
   LeanVM.Guest.Memory.Uniform
 
-  Layouts of buffers in memory, and the uniform placed form of a function's completeness
-  (`CompleteAt`, `CompleteAtD`, `CompleteAtB`), its composition along a caller's calls, and its
-  lift from the `Rel`-level completeness of pure functions. Ported from leanVM `3f7dc219`'s
-  `B1/Main/Restrict.lean` and `B1/Uniform.lean`.
+  Layouts of buffers in memory, and the uniform placed form of a function's completeness (`CompleteAtB`), its
+  composition along a caller's calls, and its lift from the `Rel`-level completeness of pure functions.
 -/
 
 module
 
-public import LeanVM.Guest.Memory.Restrict
-public import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.Memory.Retemp
+public import LeanVM.Core.Memory.Restrict
+public import LeanVM.Core.Memory.Straight
+import LeanVM.Core.Memory.Retemp
 import LeanVM.Guest.Memory.GuestFresh
 import LeanVM.Guest.Memory.GuestWf
 public import LeanVM.Guest.B1.Common.Basic
@@ -28,20 +26,15 @@ import Mathlib.Tactic.Ring
 addresses (`RegionL`); the restricted readers and the pure-function lemmas are
 `Memory/Restrict.lean`'s, exported into `LeanVM.Guest.B1.Main` under their names.
 
-**Uniform placed completeness.** `CompleteAt fs cert f Lin args Out`: at every frame pointer `fp`,
-one size `n`, one layout `Lown` of `f`'s own words and one result (`rets` and the layout `Lout` of
-the buffers `f` returns, satisfying `Out`) serve every memory holding `Lout ++ Lown` and the
-caller's words `Lin`: `f` holds of `args` and `rets` by a tree placed at `fp` (`RelAtIn`), of `n`
-words, loading from its own data or from `Lin`, its data containing `Lout`. Both layouts lie in
+**Uniform placed completeness.** `CompleteAtB fs cert k f Lin args Out B`: at every frame pointer `fp`, one size `n ≤
+B`, so that a caller's size is bounded by its callees' bounds, one layout `Lown` of `f`'s own words and one result
+(`rets` and the layout `Lout` of the buffers `f` returns, satisfying `Out`) serve every memory defined below `2^k` and
+holding `Lout ++ Lown` and the caller's words `Lin`: `f` holds of `args` and `rets` by a tree placed at `fp`
+(`RelAtIn`), of `n` words, loading from its own data or from `Lin`, its data containing `Lout`. Both layouts lie in
 `[fp, fp + n)` (`Within`), so a caller's honest memory can hold them with its own.
 
-* `kidsFromIn_of_kidsD`: the callees of a caller (`Kid`: callee, taken or not,
-  arguments, the words it reads, what it returns), each `CompleteAt` and placed at the running
-  offsets from `b`, give `KidsFromIn` on every memory holding their layouts;
-* `completeAt_of_rel_pureD`, `completeAt_of_rel_pureB`, `completeAt_of_rel_pureBat`: a function of a pure set whose relation holds on
-  every memory holding `Lin` is `CompleteAt` with fixed returns and no buffers;
-* `CompleteAtD`: on pairwise disjoint layouts (`DisjL`); `CompleteAtB`: by a tree of at most `B`
-  words.
+* `completeAt_of_rel_pureB`, `completeAt_of_rel_pureBat`: a function of a pure set whose relation holds on
+  every memory holding `Lin` is complete, placed, with fixed returns and no buffers.
 
 This is the form in which the completeness of a function that allocates is consumed: a
 `Rel`-level statement does not fix where its buffers are, and `Memory.HonestAt` needs the bump
@@ -50,16 +43,15 @@ allocator's.
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-export LeanVM.Guest.Memory (restrict restrict_supp restrict_of loadHolds_restrict loads_of_supp
-  loadsR_of_supp loadsRKids_of_supp relIn_of_rel_supp restrict_supp' atomEqns_read_pure eqns_read_pure
-  eqnsKids_read_pure relAtIn_uniform_of_supp)
+export LeanVM.Core.Memory (restrict restrict_supp restrict_of loadHolds_restrict loads_of_supp
+  loadsR_of_supp loadsRKids_of_supp relIn_of_rel_supp restrict_supp')
 
-export LeanVM.Guest.Memory (Stmt.straight slEvs walk1_straight walk_straight Stmt.allocSz Stmt.addrS
+export LeanVM.Core.Memory (Stmt.straight slEvs walk1_straight walk_straight Stmt.allocSz Stmt.addrS
   Stmt.callS mkCall slEvs_atom_alloc straight_parts)
 
 /-! ## Layouts -/
@@ -113,20 +105,13 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
 /-- The layout lies in `[b, b + n)`. -/
 def Within (L : Layout) (b n : ℕ) : Prop := ∀ q ∈ L, b ≤ q.1 ∧ q.1 + q.2.length ≤ b + n
-
-/-- **`f` is complete at every frame pointer, uniformly in the memory.** -/
-def CompleteAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
-    (args : List E) (Out : List E → Layout → Prop) : Prop :=
-  ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
-    Within (Lout ++ Lown) fp n ∧ ∀ rd, LowDef k rd → MemL rd (Lout ++ Lown ++ Lin) →
-      RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
 
 /-- What a function returning `rets` and no buffer returns. -/
 def Returns (rets : List E) : List E → Layout → Prop := fun r L => r = rets ∧ L = []
@@ -171,20 +156,6 @@ def OutsOk : List Kid → List (List E × Layout) → Prop
   | _, _ => False
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-theorem CompleteAt.mono {k k' : ℕ} {f : FnId} {Lin : Layout} {args : List E}
-    {Out : List E → Layout → Prop} (h : CompleteAt fs cert k' f Lin args Out) (hk : k' ≤ k) :
-    CompleteAt fs cert k f Lin args Out := fun fp =>
-  let ⟨n, Lown, rets, Lout, ho, hw, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, fun rd hl hm => hr rd (hl.mono hk) hm⟩
-
-theorem kidsFromIn_dend {rd : Reader} {σ : Val} {R : ℕ → Prop} :
-    ∀ (cs : List Call) (Dacc : ℕ → Prop) (b n : ℕ) {D D' : ℕ → Prop}, (∀ i, D' i → D i) →
-      KidsFromIn coreProgram fs cert rd σ R Dacc cs b n D →
-      KidsFromIn coreProgram fs cert rd σ R Dacc cs b n D'
-  | [], _, _, _, _, _, hD, ⟨hn, h⟩ => ⟨hn, fun i hi => h i (hD i hi)⟩
-  | _ :: cs, _, _, _, _, _, hD, ⟨m, n', Rk, Dk, hn, hR, hc, hk⟩ =>
-      ⟨m, n', Rk, Dk, hn, hR, hc, kidsFromIn_dend cs _ _ _ hD hk⟩
 
 theorem within_append {L L' : Layout} {b n : ℕ} :
     Within (L ++ L') b n ↔ Within L b n ∧ Within L' b n := by
@@ -322,25 +293,11 @@ theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List FnId) (
       have e : j - i = (j - (i + 1)) + 1 := by omega
       simp only [e, List.getElem_cons_succ]
 
-/-! ## Callees in batches -/
-
-/-! ## Completeness with disjoint layouts
-
-`CompleteAtD` is `CompleteAt` with its layouts pairwise disjoint (`DisjL`), so that a memory
-holding them exists; bump allocation gives it everywhere. The generic lemmas in the `D` form:
-`kidsFromIn_of_kidsD`, `completeAt_of_rel_pureD`. -/
+/-! ## Disjoint layouts -/
 
 /-- The layout's entries are pairwise disjoint, so some memory holds it. -/
 def DisjL (L : Layout) : Prop :=
   L.Pairwise fun q q' => q.1 + q.2.length ≤ q'.1 ∨ q'.1 + q'.2.length ≤ q.1
-
-/-- **`f` is complete at every frame pointer, uniformly in the memory, on disjoint layouts.** -/
-def CompleteAtD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
-    (args : List E) (Out : List E → Layout → Prop) : Prop :=
-  ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
-    Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
-      MemL rd (Lout ++ Lown ++ Lin) →
-      RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
 
 theorem disj_nil : DisjL [] := List.Pairwise.nil
 
@@ -362,102 +319,7 @@ theorem bufL_disj : ∀ (b : ℕ) (sizes : List ℕ) (cs : List (List E)),
       have := bufL_within (b + s) sizes cs h q hq; show b + c.length ≤ q.1; omega),
       bufL_disj (b + s) sizes cs h⟩
 
-theorem kidsFromIn_of_kidsD (κ : ℕ) : ∀ (ks : List Kid),
-    (∀ k ∈ ks, k.taken = true → CompleteAtD fs cert κ k.f k.Lin k.args k.Out) → ∀ b : ℕ,
-    ∃ (N : ℕ) (L : Layout) (outs : List (List E × Layout)), OutsOk ks outs ∧ Within L b N ∧
-      DisjL L ∧ OutsIn ks outs L ∧
-      ∀ (rd : Reader) (σ : Val) (cs : List Call) (R Dacc : ℕ → Prop), CallsMatch σ cs ks outs →
-        LowDef κ rd → MemL rd L → MemL rd (Kid.lins ks) → RegionsOk R Dacc ks outs →
-        KidsFromIn coreProgram fs cert rd σ R Dacc cs b N (fun i => Dacc i ∨ outRegion ks outs i)
-  | [], _, b => ⟨0, [], [], trivial, fun _ h => by simp at h, disj_nil, trivial,
-      fun rd σ cs R Dacc hc _ _ _ _ => by
-      match cs, hc with
-      | [], _ => exact ⟨rfl, fun i hi => hi.elim id fun h => h.elim⟩⟩
-  | k :: ks, hok, b => by
-    by_cases ht : k.taken = true
-    · obtain ⟨n, Lown, rets, Lout, hout, hw, hd, hrel⟩ := hok k (by simp) ht b
-      obtain ⟨N, L, outs, ho, hW, hD, hI, hK⟩ := kidsFromIn_of_kidsD κ ks
-        (fun k' hk' => hok k' (by simp [hk'])) (b + n)
-      refine ⟨n + N, Lout ++ Lown ++ L, (rets, Lout) :: outs, ⟨fun _ => hout, ho⟩, ?_,
-        disj_append hd hD hw hW le_rfl,
-        ⟨fun _ q hq => by simp [hq], hI.mono fun q hq => by simp [hq]⟩, ?_⟩
-      · rw [within_append]
-        exact ⟨hw.mono le_rfl (by omega), hW.mono (by omega) (by omega)⟩
-      · intro rd σ cs R Dacc hc hlow hL hLin hRg
-        match cs, hc with
-        | c :: cs, ⟨hf, hct, hcar, hc⟩ =>
-          obtain ⟨hL1, hL2⟩ := Main.memL_append.mp hL
-          simp only [Kid.lins, List.flatMap_cons] at hLin
-          obtain ⟨hLk, hLs⟩ := Main.memL_append.mp hLin
-          obtain ⟨hR1, hR2⟩ := hRg
-          obtain ⟨ha, hr⟩ := hcar ht
-          refine ⟨n, N, RegionL k.Lin, RegionL Lout, rfl, hR1 ht, ?_, ?_⟩
-          · rw [hct]
-            simp only [ht, ↓reduceIte]
-            rw [hf, ha, hr]
-            exact hrel rd hlow (Main.memL_append.mpr ⟨hL1, hLk⟩)
-          · refine kidsFromIn_dend cs _ _ _ ?_ (hK rd σ cs R _ hc hlow hL2 hLs ?_)
-            · intro i hi
-              rcases hi with hi | ⟨_, hi⟩ | hi
-              · exact Or.inl (Or.inl hi)
-              · exact Or.inl (Or.inr ⟨by rw [hct]; exact ht, hi⟩)
-              · exact Or.inr hi
-            · simpa [hct] using hR2
-    · obtain ⟨N, L, outs, ho, hW, hD, hI, hK⟩ := kidsFromIn_of_kidsD κ ks
-        (fun k' hk' => hok k' (by simp [hk'])) (b + fs (tailKey k.f))
-      refine ⟨fs (tailKey k.f) + N, L, ([], []) :: outs, ⟨fun h => absurd h ht, ho⟩,
-        hW.mono (by omega) (by omega), hD, ⟨fun h => absurd h ht, hI⟩, ?_⟩
-      intro rd σ cs R Dacc hc hlow hL hLin hRg
-      match cs, hc with
-      | c :: cs, ⟨hf, hct, _, hc⟩ =>
-        simp only [Kid.lins, List.flatMap_cons] at hLin
-        refine ⟨fs (tailKey k.f), N, fun _ => False, fun _ => False, rfl, fun _ h => h.elim, ?_, ?_⟩
-        · have ht' : k.taken = false := by simpa using ht
-          rw [hct, ht']
-          simp only [Bool.false_eq_true, ↓reduceIte]
-          rw [hf]
-        · refine kidsFromIn_dend cs _ _ _ ?_ (hK rd σ cs R _ hc hlow hL (Main.memL_append.mp hLin).2 ?_)
-          · intro i hi
-            rcases hi with hi | ⟨h, _⟩ | hi
-            · exact Or.inl (Or.inl hi)
-            · exact absurd h ht
-            · exact Or.inr hi
-          · have := hRg.2
-            simp only [hct, ht, Bool.false_eq_true, false_and, or_false] at this ⊢
-            exact this
-
-/-- A function of a pure set whose relation holds on every memory holding `Lin` is `CompleteAtD`,
-with fixed returns and no buffer. -/
-theorem completeAt_of_rel_pureD {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
-    (hg : g ∈ S) {Lin : Layout} {args rets : List E}
-    (h : ∀ rd, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) :
-    CompleteAtD fs cert k g Lin args (Returns rets) := by
-  intro fp
-  classical
-  by_cases hex : ∃ rd1, MemL rd1 Lin
-  swap
-  · exact ⟨0, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil,
-      fun rd _ hL => absurd ⟨rd, by simpa using hL⟩ hex⟩
-  obtain ⟨rd1, h1⟩ := hex
-  set rd0 := Main.restrict rd1 (RegionL Lin)
-  have h0 : MemL rd0 Lin := Main.memL_restrict h1 fun i hi => hi
-  have hsupp := Main.restrict_supp' rd1 (RegionL Lin)
-  obtain ⟨n, hn⟩ := relAtIn_uniform_pure (fs := fs) (cert := cert) coreProgram_fresh hS hg
-    (Main.relIn_of_rel_supp coreProgram_wf hsupp (h rd0 h0))
-  refine ⟨n, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil, fun rd _ hL => ?_⟩
-  have hL' : MemL rd Lin := by simpa using hL
-  refine relAtIn_dmono (hn fp rd (fun i hi => ?_) (fun A hA => ?_)) (fun i hi => ?_)
-  · rw [Main.memL_agree hL' h1 i hi, Main.restrict_of ⟨i, rfl, hi⟩]
-  · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
-    obtain ⟨i, rfl, hi⟩ := hsupp _ _ hv
-    rw [Main.memL_agree hL' h1 i hi, ← Main.restrict_of (rd := rd1) (S := RegionL Lin) ⟨i, rfl, hi⟩, hv]
-    rfl
-  · obtain ⟨q, hq, _⟩ := hi; simp at hq
-
-/-! ## Completeness with bounded trees
-
-`CompleteAtB … B` is `CompleteAtD` with the tree's size at most `B`, so that a caller's size is
-bounded by its callees' bounds: `completeAt_of_rel_pureB`. -/
+/-! ## Completeness with bounded trees -/
 
 /-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree of at most `B`
 words.** -/
@@ -468,24 +330,14 @@ def CompleteAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : F
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
 
-theorem CompleteAtD.mono {k k' : ℕ} {f : FnId} {Lin : Layout} {args : List E}
-    {Out : List E → Layout → Prop} (h : CompleteAtD fs cert k' f Lin args Out) (hk : k' ≤ k) :
-    CompleteAtD fs cert k f Lin args Out := fun fp =>
-  let ⟨n, Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, hd, fun rd hl hm => hr rd (hl.mono hk) hm⟩
-
 theorem CompleteAtB.mono {k k' : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {B B' : ℕ} (h : CompleteAtB fs cert k' f Lin args Out B)
     (hk : k' ≤ k) (hB : B ≤ B') : CompleteAtB fs cert k f Lin args Out B' := fun fp =>
   let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, ho, hw, hd, le_trans hn hB, fun rd hl hm => hr rd (hl.mono hk) hm⟩
 
-/-- The callees' bound: an entered one's `bd`, a skipped one's tail. -/
-def kidsBound (fs : FnId → ℕ) (bd : Kid → ℕ) (ks : List Kid) : ℕ :=
-  (ks.map fun k => if k.taken = true then bd k else fs (tailKey k.f)).sum
-
-/-- `completeAt_of_rel_pureD` by a bounded tree: the bound on the valid trees of `g` at the call's
-arguments. -/
+/-- **A function of a pure set is complete, placed**, by a bounded tree: the bound on the valid trees of `g` at the
+call's arguments. -/
 theorem completeAt_of_rel_pureBat {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {Lin : Layout} {args rets : List E}
     (h : ∀ rd, MemL rd Lin → coreProgram.Rel rd g args rets) (k : ℕ) {B : ℕ}

@@ -184,7 +184,7 @@ def keyStream (values : List UInt8) : Entry × Entry :=
 
 /-! ## A raw signature's claim -/
 
-/-- **A raw signature's claim hint**, either scheme's (`claim_cells`, `lean_ethereum.py`), from its
+/-- **A raw signature's claim hint**, either scheme's (`claim_cells`, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`), from its
 key's root and `P` and its message, each in a cell's low limb: `P`'s five 32-bit words, the root's
 bytes `16` to `19`, its first two 8-byte limbs, then the message's five 8-byte limbs. -/
 def claimHint (root P message : List UInt8) : Entry :=

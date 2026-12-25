@@ -15,8 +15,8 @@ import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.B1.Digest.Steps
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
 
@@ -32,8 +32,8 @@ popping the claims' indices in order.
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL spliceS)

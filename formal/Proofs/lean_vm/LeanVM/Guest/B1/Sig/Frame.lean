@@ -7,8 +7,8 @@
 
 module
 
-import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Renumber
+import LeanVM.Core.Lemmas
+public import LeanVM.Core.Renumber
 public import Mathlib.Logic.Function.Basic
 
 /-!
@@ -22,7 +22,7 @@ block of the guest names first form a range `lo ..< hi`, and every value it name
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 
@@ -37,49 +37,12 @@ def AgreeBelow (hi : Nat) (σ σ' : Val) : Prop := ∀ k < hi, σ (.n k) = σ' (
 /-- `σ'` changes `σ` only on the values numbered `lo ..< hi`. -/
 def Ext (lo hi : Nat) (σ σ' : Val) : Prop := ∀ v, (∀ k, lo ≤ k → k < hi → v ≠ .n k) → σ' v = σ v
 
-theorem Ext.refl (lo hi : Nat) (σ : Val) : Ext lo hi σ σ := fun _ _ => rfl
-
-theorem Ext.trans {lo m hi : Nat} {σ σ' σ'' : Val} (h1 : Ext lo m σ σ') (h2 : Ext m hi σ' σ'')
-    (hlo : lo ≤ m) (hhi : m ≤ hi) : Ext lo hi σ σ'' := fun v hv =>
-  (h2 v fun k hk1 hk2 => hv k (by omega) (by omega)).trans
-    (h1 v fun k hk1 hk2 => hv k (by omega) (by omega))
-
-theorem Ext.comp {lo hi : Nat} {σ σ' σ'' : Val} (h1 : Ext lo hi σ σ') (h2 : Ext lo hi σ' σ'') :
-    Ext lo hi σ σ'' := fun v hv => (h2 v hv).trans (h1 v hv)
-
 theorem Ext.mono {lo hi lo' hi' : Nat} {σ σ' : Val} (h : Ext lo hi σ σ') (hlo : lo' ≤ lo)
     (hhi : hi ≤ hi') : Ext lo' hi' σ σ' := fun v hv => h v fun k h1 h2 => hv k (by omega) (by omega)
-
-theorem Ext.agree {lo hi : Nat} {σ σ' : Val} (h : Ext lo hi σ σ') : AgreeBelow lo σ σ' :=
-  fun k hk => (h (.n k) fun j hj _ e => by simp only [V.mk.injEq] at e; omega).symm
 
 theorem Ext.apply {lo hi k : Nat} {σ σ' : Val} (h : Ext lo hi σ σ') (hk : k < lo ∨ hi ≤ k) :
     σ' (.n k) = σ (.n k) :=
   h (.n k) fun j hj1 hj2 e => by simp only [V.mk.injEq] at e; omega
-
-theorem AgreeBelow.apply {hi : Nat} {σ σ' : Val} (h : AgreeBelow hi σ σ') {v : V} (hv : ∃ k < hi, v = .n k) :
-    σ' v = σ v := by
-  obtain ⟨k, hk, rfl⟩ := hv; exact (h k hk).symm
-
-theorem AgreeBelow.mono {hi hi' : Nat} {σ σ' : Val} (h : AgreeBelow hi σ σ') (hle : hi' ≤ hi) :
-    AgreeBelow hi' σ σ' := fun k hk => h k (by omega)
-
-theorem NumBelow.mono {hi hi' : Nat} {vs : List V} (h : NumBelow hi vs) (hle : hi ≤ hi') :
-    NumBelow hi' vs := fun v hv => let ⟨k, hk, e⟩ := h v hv; ⟨k, by omega, e⟩
-
-theorem NumBelow.append {hi : Nat} {vs ws : List V} (h1 : NumBelow hi vs) (h2 : NumBelow hi ws) :
-    NumBelow hi (vs ++ ws) := fun v hv => by
-  rcases List.mem_append.mp hv with h | h
-  · exact h1 v h
-  · exact h2 v h
-
-theorem NumBelow.nil (hi : Nat) : NumBelow hi [] := fun _ h => absurd h (by simp)
-
-theorem NumBelow.cons {hi : Nat} {v : V} {vs : List V} (h1 : ∃ k < hi, v = .n k)
-    (h2 : NumBelow hi vs) : NumBelow hi (v :: vs) := fun w hw => by
-  rcases List.mem_cons.mp hw with h | h
-  · exact h ▸ h1
-  · exact h2 w h
 
 /-! ## The frame lemma -/
 
@@ -151,14 +114,6 @@ theorem holdsArms_congr {σ σ' : Val} (x : V) : ∀ (arms : List (List Stmt)),
       rw [hx, holdsList_congr a (fun v hv => h v (Or.inl hv)) next kret,
         holdsArms_congr x as hx (fun v hv => h v (Or.inr hv)) (j + 1) next kret]
 end
-
-/-- **The frame lemma**: a block whose values are numbered below `hi` holds of two valuations
-agreeing below `hi` alike. -/
-theorem holdsList_frame {hi : Nat} {σ σ' : Val} {ss : List Stmt}
-    (hb : NumBelow hi (Stmt.valsList ss)) (hσ : AgreeBelow hi σ σ') (next : Prop)
-    (kret : List E → Prop) :
-    Stmt.HoldsList C rd σ ss next kret ↔ Stmt.HoldsList C rd σ' ss next kret :=
-  holdsList_congr ss (fun v hv => let ⟨k, hk, e⟩ := hb v hv; e ▸ hσ k hk) next kret
 
 /-! ## Values of blocks -/
 
@@ -266,29 +221,10 @@ def Completes (C : CallRel) (rd : Reader) (lo hi : Nat) (ss : List Stmt) (σ : V
   ∃ σ', Ext lo hi σ σ' ∧ Post σ' ∧
     ∀ (next : Prop) (kret : List E → Prop), next → Stmt.HoldsList C rd σ' ss next kret
 
-/-- Completeness in sequence: a first block completing on `lo ..< m`, then, from any valuation it
-reaches, a second on `m ..< hi`, the first numbered below `m`. -/
-theorem Completes.append {lo m hi : Nat} {xs ys : List Stmt} {σ : Val} {P Q : Val → Prop}
-    (hlo : lo ≤ m) (hhi : m ≤ hi) (hxs : NumBelow m (Stmt.valsList xs))
-    (h1 : Completes C rd lo m xs σ P) (h2 : ∀ σ', Ext lo m σ σ' → P σ' → Completes C rd m hi ys σ' Q) :
-    Completes C rd lo hi (xs ++ ys) σ Q := by
-  obtain ⟨σ1, he1, hp1, hh1⟩ := h1
-  obtain ⟨σ2, he2, hq2, hh2⟩ := h2 σ1 he1 hp1
-  refine ⟨σ2, he1.trans he2 hlo hhi, hq2, fun next kret hn => ?_⟩
-  rw [holdsList_append]
-  exact (holdsList_frame hxs he2.agree _ _).mp (hh1 _ kret (hh2 next kret hn))
-
 theorem Completes.mono {lo hi lo' hi' : Nat} {ss : List Stmt} {σ : Val} {P Q : Val → Prop}
     (h : Completes C rd lo hi ss σ P) (hlo : lo' ≤ lo) (hhi : hi ≤ hi') (hPQ : ∀ σ', P σ' → Q σ') :
     Completes C rd lo' hi' ss σ Q :=
   let ⟨σ', he, hp, hh⟩ := h; ⟨σ', he.mono hlo hhi, hPQ σ' hp, hh⟩
-
-/-! ## Valuations updated at numbered values -/
-
-/-- `σ` updated at the numbered values of the list, the first entry of a number winning. -/
-def upds (σ : Val) : List (Nat × E) → Val
-  | [] => σ
-  | (k, e) :: l => Function.update (upds σ l) (.n k) e
 
 end
 end LeanVM.Guest.B1.Sig

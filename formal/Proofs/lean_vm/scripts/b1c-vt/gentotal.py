@@ -152,7 +152,7 @@ public import %(imp)s
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -232,7 +232,6 @@ def def_pos(v, op=None):
     raise KeyError(v)
 
 SEL0_POS = def_pos(sel0, 'copy'); SEL0_SRC = parse_atom(IR[SEL0_POS])[1][1]
-SEL1_POS = def_pos(sel1, 'copy'); SEL1_SRC = parse_atom(IR[SEL1_POS])[1][1]
 SEL2_POS = def_pos(sel2, 'copy'); SEL2_SRC = parse_atom(IR[SEL2_POS])[1][1]
 
 if __name__ == '__main__':

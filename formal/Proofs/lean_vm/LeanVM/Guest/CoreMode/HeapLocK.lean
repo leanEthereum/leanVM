@@ -26,7 +26,7 @@ the `K` forms (`pieceOk_of_K`, `walkOk_of_K`, `items_of_K`) and every proof read
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (natSeq PowTree)
 
 @[expose] public noncomputable section
@@ -787,8 +787,8 @@ A check of a function with several pieces reads its residuals and frame run cell
 (`gOfL`), so that no piece's check builds the tries again. -/
 
 section
-variable {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {RT : Exec.Trie CRes}
-  {FT : Exec.Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT) (hF : trieFrom H.fas 0 .nil = FT)
+variable {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {RT : Trie CRes}
+  {FT : Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT) (hF : trieFrom H.fas 0 .nil = FT)
 include hR hF
 
 theorem pieceOk_of_L {exit : ℕ} {ss : List Stmt} {p : ℕ} {st : WS} {es : List ℕ} {p' : ℕ} {st' : WS}

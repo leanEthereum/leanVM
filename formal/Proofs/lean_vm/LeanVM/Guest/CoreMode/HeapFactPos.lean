@@ -28,16 +28,13 @@ what a path has written before each position it runs. Here:
 * `readsOkP_of_pos`: the needs of every event of a path (`ReadsOkP`, `HeapCSpec`'s) written, from each run
   statement's needs written at its position; `wAt_ret`: what is written at a `ret`'s position is written by the path's
   events (its guarantees, `PostOkC`).
-* Branches: `HFact.eq_of_zero` (`zeroEq`'s equation).
-* At a `ret` (`retC1_ok`'s parts): `HFact.post_at_ret` (an own guarantee's instance
-  written at the `ret`'s position is written by the path's events), `retEq_of_eq`, `retV_of_sv`, `retM_of_env`.
 * The facts a statement establishes (`HeapCStmt.lean`'s steps, restated): a call's guarantees at its words
   (`wAt_call`), at `q + 1`.
 -/
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Local
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Local
 
 @[expose] public section
 
@@ -511,14 +508,6 @@ theorem readsOkP_of_pos (c : Ctx)
   obtain ⟨q, s, c', hat, hr, hev, hb⟩ := walk_split c p ss hes
   exact ReqOk.mono (fun x hx ↦ writtenC_mono hb hx) (h q s c' hat hr e hev fun e' he' ↦ hM e' (hb e' he'))
 
-/-! ## Branches and joins -/
-
-/-- **The equation an `ite`'s zero branch keeps** (`zeroEq`): the guard `a + b` being `0`, `a = b` (characteristic
-2). -/
-theorem HFact.eq_of_zero {W : K → Prop} {k : ℕ} {a b : CCell} (hs : (HFact.sum k a b).Holds rd W σ)
-    (h0 : (HFact.cond (.zero k)).Holds rd W σ) : (HFact.eq a b).Holds rd W σ :=
-  CoreMode.char2_eq (by rw [← (hs : σ (V.n k) = _)]; exact h0)
-
 /-! ## The facts a statement establishes -/
 
 /-- **A call's guarantees at its words are written after it** (`callC`'s pushes). -/
@@ -526,35 +515,6 @@ theorem wAt_call {c : Ctx} {q : ℕ} {f : FnId} {args rets : List V} {c' : Ctx}
     (hat : AtL c p ss q (.call f args rets) c') (hr : RunsL σ p ss q) (hs : walk σ ss ≠ .stuck) {x : K}
     (hx : PostSet rd (sigOf f) ((args ++ rets).map σ) x) : WAt sigOf H rd σ ws0 p ss (q + 1) x :=
   wAt_after hat hr hs (e := .call f args rets) rfl hx
-
-/-! ## The own guarantees at a `ret` -/
-
-/-- **An own `post` cell at a `ret`**: its instance at the slot monomials `ms` (the parameters' and the returned
-words') written at the `ret`'s position gives it written by the path's events (`PostOkC`'s cells). -/
-theorem HFact.post_at_ret {es : List Ev} {vs : List V} (hw : walk σ ss = .ret es vs) {q : ℕ} {ms : List CCell}
-    {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {c c' : CCell} (hi : instC ms c = some c')
-    (hf : (HFact.w c').Holds rd (WAt sigOf H rd σ ws0 p ss q) σ) : WrittenC sigOf H rd σ ws0 es (c.addrW (slotW ws)) :=
-  wAt_ret hw q (HFact.inst_of_w hms hi hf)
-
-/-- **An own equation at return** (`RetEqOk`'s): its instance an equation that holds. -/
-theorem HFact.retEq_of_eq {W : K → Prop} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))
-    {a b a' b' : CCell} (ha : instC ms a = some a') (hb : instC ms b = some b') (h : (HFact.eq a' b').Holds rd W σ) :
-    a.valW (slotW ws) = b.valW (slotW ws) := by
-  rw [← instC_ok hms ha, ← instC_ok hms hb]; exact h
-
-/-- **An own word at return** (`RetVOk`'s): its instance a stored word. -/
-theorem HFact.retV_of_sv {W : K → Prop} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))
-    {c m c' m' : CCell} (hc : instC ms c = some c') (hm : instC ms m = some m') (h : (HFact.sv c' m').Holds rd W σ) :
-    rd (c.addrW (slotW ws)) = some (m.valW (slotW ws)) := by
-  have h' : rd (c'.addr σ) = some (m'.valW (vw σ)) := h
-  rwa [addr_eq, CCell.addrW, instC_ok hms hc, instC_ok hms hm, ← CCell.addrW] at h'
-
-/-- **An own returned word's monomial** (`RetMOk`'s): the returned value's environment row, its monomial the
-instance at the parameters' monomials `ms`. -/
-theorem HFact.retM_of_env {W : K → Prop} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {k : ℕ}
-    {m c c' : CCell} (h : (HFact.env k m).Holds rd W σ) (hc : instC ms c = some c')
-    (he : m.valW (vw σ) = c'.valW (vw σ)) : σ (V.n k) = c.valW (slotW ws) := by
-  rw [← instC_ok hms hc, ← he]; exact HFact.env_valW h
 
 end
 

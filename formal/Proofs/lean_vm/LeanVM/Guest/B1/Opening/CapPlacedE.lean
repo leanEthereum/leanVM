@@ -11,7 +11,7 @@ import LeanVM.Guest.B1.Merkle.CapLinksAll
 public import LeanVM.Guest.Lift.OsCallees
 public import LeanVM.Guest.B1.Place.OsMean
 import LeanVM.Guest.Memory.GuestFresh
-import LeanVM.Guest.Memory.Retemp
+import LeanVM.Core.Memory.Retemp
 import Spec.Schemes.LeanDa
 
 /-!
@@ -28,7 +28,7 @@ at a cap depth `osKindOf` names.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

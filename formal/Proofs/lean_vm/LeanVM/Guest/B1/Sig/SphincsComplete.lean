@@ -10,10 +10,10 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsPops
 public import LeanVM.Guest.B1.Sig.SphincsHints
 public import LeanVM.Guest.B1.Sig.Frame
-public import LeanVM.Guest.Memory.Regions
+public import LeanVM.Core.Memory.Regions
 import LeanVM.Guest.B1.Sig.SphincsLinksAll
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop3
 -- Read by the decided facts; they also keep `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
@@ -40,8 +40,8 @@ only the window table, at its counter's bytes (`sl_atoms_ok`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Memory LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol.Verifier
 
 @[expose] public section
 

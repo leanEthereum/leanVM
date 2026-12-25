@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Fs.PlainRound
 public import LeanVM.Guest.B1.Fs.LeafPlaced
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `plain_round`, placed
@@ -21,7 +22,7 @@ run satisfies, so `Tables.completeAtFBT_of_runLeaf` places it.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
@@ -42,7 +43,7 @@ theorem pr_addrs : addrs (prAtoms.map Ev.atom) = [(.n 47, .n 31)] := rfl
 theorem pr_copy : prAtoms[35]? = some (.copy (.n 48) (.n 47)) := rfl
 
 theorem pr_frame : Atom.frameAddr (.n 47) [.n 31, .n 32, .n 33, .n 34, .n 35, .n 36, .n 37, .n 38, .n 39,
-    .n 40, .n 41, .n 42, .n 43] ∈ Lift.blockAtoms (fn% «plain_round»).body :=
+    .n 40, .n 41, .n 42, .n 43] ∈ blockAtoms (fn% «plain_round»).body :=
   List.mem_of_getElem? (i := 34) (by rfl)
 
 theorem pr_loads (σ : Val) : loadAddrs σ (prAtoms.map Ev.atom) =

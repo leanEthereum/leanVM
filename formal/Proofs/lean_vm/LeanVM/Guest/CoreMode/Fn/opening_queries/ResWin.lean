@@ -10,10 +10,11 @@ public import LeanVM.Guest.CoreMode.Fn.opening_queries.FamDefs
 import LeanVM.Guest.CoreMode.Fam.ResExp
 import LeanVM.Guest.B1.Opening.WalkPath
 import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.Memory.StaticSound
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Memory.StaticSound
+import LeanVM.Core.Value.FieldBits
 import Clean.Circuit.Basic
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.Exec
 
 /-!
 # The opening families on a path
@@ -30,7 +31,7 @@ in a top-level `match` (`topArms_on`) and those of the nonzero branch of a top-l
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 public section

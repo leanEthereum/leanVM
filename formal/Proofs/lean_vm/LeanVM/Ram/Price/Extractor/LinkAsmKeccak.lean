@@ -7,9 +7,8 @@ public import LeanVM.Ram.Price.Extractor.AsmKeccak
 /-!
 # Compiled prices within the models: Keccak-f
 
-The compiled Keccak-f (`keccakFDC`, `Ram/Extractor/CompiledDecode.lean`) within its model
-(`keccakFDM`, `AsmKeccak.lean`): a rotation, θ, ρπ and χι each within a numeral, a round within
-the model's round (**`keccakFD_price_le`**). The rotations are read from an array of entries below
+The compiled Keccak-f (`keccakFDC`, `Ram/Extractor/CompiledDecode.lean`): a rotation, θ, ρπ and χι each within a
+numeral, a round within the model's round. The rotations are read from an array of entries below
 `2^64` (`RotsBelow`).
 -/
 
@@ -175,23 +174,6 @@ theorem rhoTable_price_le : rhoTable.c0.price ≤ 324760 := by
 
 /-! ## Keccak-f -/
 
-/-- **Keccak-f's rounds within the model**. -/
-theorem keccakFD_price_le_of (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) :
-    ∀ (rcs : List UInt64) (a : KeccakState), keccakFDC.price pi rho rcs a ≤ keccakFDM rcs.length
-  | [], a => by
-    rw [keccakFDC.price_eq, List.length_nil, keccakFDM]
-    simp only [opt]
-    kit_omega
-  | rc :: rcs, a => by
-    have ih := keccakFD_price_le_of pi hr rcs (keccakRoundD pi rho a rc)
-    have := theta_price_le a
-    have := rhoPi_price_le pi hr (thetaD a)
-    have := chiIota_price_le (rhoPiD pi rho (thetaD a)) rc
-    have hm := keccak_eq.2.2.1
-    rw [keccakFDC.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, keccakFDM, opt] at *
-    kit_omega
-
 /-- Keccak-f's rounds, `80380` each. -/
 theorem keccakFD_price_le_rounds (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) :
     ∀ (rcs : List UInt64) (a : KeccakState),
@@ -210,11 +192,6 @@ theorem keccakFD_price_le_rounds (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBe
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte] at *
     rw [Nat.succ_mul]
     kit_omega
-
-/-- **Keccak-f within its model** (`keccakFM`, about `2^21.1`). -/
-theorem keccakFD_price_le (a : KeccakState) :
-    keccakFDC.price piTable rhoTable LeanVM.Parameters.keccakRC a ≤ keccakFM :=
-  keccakFD_price_le_of piTable rotsBelow_rhoTable LeanVM.Parameters.keccakRC a
 
 end
 

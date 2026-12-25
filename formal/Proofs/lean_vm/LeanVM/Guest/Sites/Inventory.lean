@@ -42,7 +42,7 @@ forms. `all` lists the sites in order: `scripts/decoder-table-chunks` names thei
 
 namespace LeanVM.Guest.Sites
 
-open LeanVM.Guest.Exec LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Exec LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

@@ -7,12 +7,11 @@
 module
 
 public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Bits.GrindFwd
 import LeanVM.Guest.B1.Bits.GrindWin
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.Memory.PopsNil
 public import LeanVM.Guest.Exact.Defs
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # Forced loads, placed
@@ -23,7 +22,7 @@ is one of theirs.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen kToNat)
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
@@ -59,12 +58,6 @@ theorem forced_load_region {κ : ℕ} {Lin : Main.Layout} {p : E} {off : ℕ} {v
   have h1 := (h rd hlow hL).2
   simp only [rd, ↓reduceIte, Option.some.injEq] at h1
   exact one_ne_zero (add_eq_left.mp h1)
-
-/-! ## The body -/
-
-/-! ## Exact -/
-
-/-! ## Inlined, evaluated: exact -/
 
 end
 end LeanVM.Guest.B1

@@ -20,7 +20,7 @@ specializations checked against a template, at positions by stable names, uses `
 
 namespace LeanVM.Guest
 
-open Core
+open LeanVM.Core Core
 
 @[expose] public section
 

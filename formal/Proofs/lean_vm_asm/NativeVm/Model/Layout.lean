@@ -6,8 +6,8 @@ public import Spec.Verifier.Layout
 /-!
 # Phase 1: the announced sizes and the layout
 
-Models `readAnnouncedSizes` and `buildLayout` (`Statement/Verifier/Lib.lean`,
-`Statement/Verifier/Layout.lean`, `layout.rs`).
+Models `readAnnouncedSizes` and `buildLayout` (`Spec/Verifier/Lib.lean`,
+`Spec/Verifier/Layout.lean`, `layout.rs`).
 
 **Takes** the bytecode's word count and the transcript at the proof's start. **Reads** `2 + nTables`
 scalars. **Returns** `(LayoutW, logInverseRate)`: the memory's and the bytecode's log-sizes, the

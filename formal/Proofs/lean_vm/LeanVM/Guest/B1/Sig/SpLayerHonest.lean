@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Guest.B1.Sig.RowHonest
 public import LeanVM.Guest.B1.Sig.KeyStreamComplete
 public import LeanVM.Guest.B1.Sig.XmssHonestCells
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.Tower
 import Std.Tactic.BVDecide
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
@@ -45,8 +45,8 @@ The grid's value `i` is chain `i`'s end (`slh_gridValue`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Protocol.Verifier LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

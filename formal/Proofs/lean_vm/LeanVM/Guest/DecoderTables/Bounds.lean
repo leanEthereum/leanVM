@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Guest.DecoderTables.Entries
+public import LeanVM.Guest.DecoderTables.GuestPlaces
 import all LeanVM.Protocol.Extraction.Fast.SortedMap
 import Clean.Circuit.Explicit
 
@@ -8,15 +9,15 @@ import Clean.Circuit.Explicit
 # The guest's tables, their largest entries, by evaluation
 
 The largest entry pc (below `2^19`), argument count (at most `24`) and return count (at most `8`)
-of the guest's tables (`GuestTables.lean`, literals of the decoder program), and how often an entry
-pc repeats (never: they increase, a linear check); the frame cells' bound is
-`guestLocsList_lt` (`Locs.lean`). From them, read at any index: `entry_lt`, `argCount_le`,
-`retCount_le`. And the pc table's functions at a pc code (`pcFold_getD`, `pcCode`).
+of the guest's tables (`GuestTables.lean`, literals of the decoder program), the loop-registration
+flags (`0` or `1`, `GuestPlaces.lean`), and how often an entry pc repeats (never: they increase, a
+linear check). From them, read at any index: `entry_lt`, `argCount_le`, `retCount_le`,
+`registered_le`. And the pc table's functions at a pc code (`pcFold_getD`, `pcCode`).
 -/
 
 namespace LeanVM.Guest.DecoderTables
 
-open LeanVM.Guest LeanVM.Guest.Located LeanVM.Extraction.Fast
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Located LeanVM.Extraction.Fast
 open LeanVM.Parameters
 
 public section
@@ -29,6 +30,9 @@ theorem guestArgCountsList_le : guestArgCountsList.all (· ≤ 24) = true := by 
 
 /-- Every return count is at most `8`. -/
 theorem guestRetCountsList_le : guestRetCountsList.all (· ≤ 8) = true := by decide +kernel
+
+/-- Every function's loop-registration flag is `0` or `1`. -/
+theorem guestRegisteredList_le : guestRegisteredList.all (· ≤ 1) = true := by decide +kernel
 
 /-- The entry pcs increase, a linear check. -/
 theorem guestEntriesList_chain : guestEntriesList.IsChain (· < ·) := by decide +kernel
@@ -50,6 +54,9 @@ theorem argCount_le (j : ℕ) : guestArgCounts.getD j 0 ≤ 24 :=
 
 theorem retCount_le (j : ℕ) : guestRetCounts.getD j 0 ≤ 8 :=
   toArray_getD_le_of_all guestRetCountsList_le j
+
+theorem registered_le (j : ℕ) : guestRegistered.getD j 0 ≤ 1 :=
+  toArray_getD_le_of_all guestRegisteredList_le j
 
 theorem entry_lt (j : ℕ) : guestEntries.getD j 0 < 2 ^ 19 := by
   have h := guestEntriesList_lt
@@ -94,15 +101,6 @@ theorem pcFold_getD : ∀ (l : List ℕ) (m : SortedMap ℕ (List ℕ)) (k : ℕ
     · subst h
       simp
     · simp [h]
-
-/-! ## The preconditions' known words -/
-
-open LeanVM.Guest.Exec LeanVM.Guest.Fast in
-/-- The exponent of a known word (`Sym`): `0` for `zero`. -/
-@[expose] def symExp : Sym → ℕ
-  | .zero => 0
-  | .gp e => e
-  | .fpg e => e
 
 end
 

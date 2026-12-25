@@ -11,14 +11,14 @@ module
 public import LeanVM.Guest.B1.Main.KidsT
 import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.Memory.GuestFresh
-import LeanVM.Guest.Memory.Retemp
+import LeanVM.Core.Memory.Retemp
 
 /-!
 # Bounded placed completeness
 
 `main`'s words must be bounded before any memory exists (the honest memory is built from them),
 so each callee's size `n` must be bounded in its existential, before the memory: `CompleteAtDTB …
-T B` is `CompleteAtDT … T` with `n ≤ B` (mumbai's `CompleteAtB`, with a tree predicate); `CompleteAtDTBR` takes a predicate of the memory, for what a tree reads through it (its pops).
+T B` is `CompleteAtDT … T` with `n ≤ B` (`T` a tree predicate); `CompleteAtDTBR` takes a predicate of the memory, for what a tree reads through it (its pops).
 
 * `kidsFromInT_of_kidsDTBR`: callees with bounds `Bs` (`KidsDTBR`, their tree predicates `Ts rd`
   functions of the memory) give a total `N` at most `kidsBoundL`: each entered call's bound, each
@@ -29,13 +29,13 @@ T B` is `CompleteAtDT … T` with `n ≤ B` (mumbai's `CompleteAtB`, with a tree
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-/-- **`CompleteAtDT` within `B` words**: at every frame pointer, a size at most `B`, before the
-memory. -/
+/-- **Complete, placed, by a tree satisfying `T` within `B` words**: at every frame pointer, a size at most
+`B`, before the memory. -/
 def CompleteAtDTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (T : Tree → Prop) (B : ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), n ≤ B ∧ Out rets Lout ∧

@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
 public import LeanVM.Guest.Data.Consts
 import LeanVM.ToMathlib.Finset
 public import LeanVM.Protocol.Keccak.Multilinear
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Protocol.Keccak.Bits
 import LeanVM.Protocol.Keccak.Candidate
 import VCVio.EvalDist.ProbabilityNotation
@@ -36,7 +36,7 @@ coordinates, `b` the five lane coordinates):
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
 

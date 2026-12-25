@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Digest.ListShapes
 public import LeanVM.Guest.B1.Main.IterK
-public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Core.Memory.Alloc
 public import LeanVM.Guest.B1.Digest.ChildListDefs
 public import LeanVM.Guest.B1.Digest.MonoDefs
 public import LeanVM.Guest.GuestConst
@@ -32,7 +32,7 @@ for a walk's loops (leaves); a loop not taken adds its untaken call's frame (`ta
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (iterK)
 
 @[expose] public section

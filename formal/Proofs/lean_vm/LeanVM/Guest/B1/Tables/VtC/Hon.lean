@@ -30,7 +30,7 @@ statement of which is straight (`iteOk`, checked of `vtPre` by the kernel: `vt_i
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
@@ -42,7 +42,7 @@ end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Core LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
@@ -78,7 +78,7 @@ words the memory holds stays inside it (one kernel check), a read reads the buff
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
@@ -207,11 +207,6 @@ theorem vt_goodAt (hl : args.length = 16) (n : ℕ) (s : Stmt)
     (heq : stmtsEqb [s] ((vtAt n).take 1) = true) :
     GoodS rd vtSL w (vtσ rd w args) (fixNe s) :=
   (vt_goodL (rd := rd) (w := w) hl n [s] (vtPre_drop n ▸ heq)).1
-
-theorem vt_copyAt (hl : args.length = 16) (n : ℕ) {d x : V}
-    (heq : stmtsEqb [.atom (.copy d x)] ((vtAt n).take 1) = true) :
-    vtσ rd w args d = vtσ rd w args x :=
-  vt_goodAt (rd := rd) (w := w) hl n _ heq
 
 theorem vt_constAt (hl : args.length = 16) (n : ℕ) {d : V} {e : E}
     (heq : stmtsEqb [.atom (.const d e)] ((vtAt n).take 1) = true) : vtσ rd w args d = e :=

@@ -23,9 +23,8 @@ a constant of `as`, `g^(N - 1)`, bounds `v`'s exponent below `N`.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (PowTree)
-open LeanVM.Guest.B2C (cellJ fsN)
 
 @[expose] public section
 
@@ -64,12 +63,6 @@ noncomputable def topSels : List Stmt → List (V × ℕ)
   | s :: ss => (match selOf s with
       | some p => [p]
       | none => []) ++ (if Memory.noRetR s then topSels ss else [])
-
-/-- **A family's witness**: atoms and selectors of a function's own code it reads, each on every
-returning path, so a family's check scans them, not the whole body. -/
-structure Wit where
-  as : List Atom
-  ss : List (V × ℕ)
 
 end
 

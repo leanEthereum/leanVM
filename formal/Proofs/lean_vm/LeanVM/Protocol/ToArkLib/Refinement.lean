@@ -35,17 +35,6 @@ namespace Refinement
 
 variable {Stmt : Type} {W₁ W₂ W₃ : Type _}
 
-/-- The identity refinement. -/
-def id (R : Set (Stmt × W₁)) : Refinement R R where
-  map := fun _ w ↦ w
-  map_valid := fun _ _ h ↦ h
-
-/-- `g.comp f` is `g` after `f`. -/
-def comp {R : Set (Stmt × W₁)} {S : Set (Stmt × W₂)} {T : Set (Stmt × W₃)}
-    (g : Refinement S T) (f : Refinement R S) : Refinement R T where
-  map := fun x w ↦ g.map x (f.map x w)
-  map_valid := fun x w h ↦ g.map_valid x _ (f.map_valid x w h)
-
 /-- On an extractor's output slot: if every witness the slot may hold is valid for `R`, every
 witness the mapped slot may hold is valid for `S`. -/
 theorem map_option_valid {R : Set (Stmt × W₁)} {S : Set (Stmt × W₂)} (f : Refinement R S)

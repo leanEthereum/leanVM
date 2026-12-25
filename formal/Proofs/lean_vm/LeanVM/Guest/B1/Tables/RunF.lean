@@ -28,7 +28,7 @@ carries is a run of `p` on a prefix of the words, to a sponge carried with a gro
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -605,14 +605,6 @@ theorem RunsG.toRunsTo {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : Li
 /-- The sponge after a run from a carried one is carried. -/
 theorem RunsTo.carries {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
     (h : RunsTo p s xs a s') (hc : ∃ sp, s.Carries sp) : ∃ sp, s'.Carries sp := by
-  obtain ⟨sp, hsp⟩ := hc
-  obtain ⟨sp', hc', -⟩ := h sp hsp [] [] []
-  exact ⟨sp', hc'⟩
-
-/-- The sponge after a run between grounds is carried. -/
-theorem RunsG.carries {α : Type} {p : VerifierProgram α} {s s' : Fs} {g g' : Option E}
-    {xs : List E} {a : α} (h : RunsG p s g xs a s' g') (hc : ∃ sp, TCar s g sp) :
-    ∃ sp, TCar s' g' sp := by
   obtain ⟨sp, hsp⟩ := hc
   obtain ⟨sp', hc', -⟩ := h sp hsp [] [] []
   exact ⟨sp', hc'⟩

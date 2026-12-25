@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.QueryRecord
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The folds of a level's queries
@@ -16,8 +16,7 @@ import LeanVM.Guest.Value.Bits
 A level of `n` queries keeps query `j`'s mark at `Q·g^(qMark + j)` and its row's fold at `Q·g^(qFold + j)`
 (`Guest/QueryRecord.lean`). No static signature says that `opening_queries` writes every query's fold: each of its
 paths writes its own query's, the one it marks with its mark `oqMark` (`B1/Opening/Marks.lean`). These sets are
-what the semantic contracts of `opening_queries` and its loop state (`CoreMode/Assemble.lean`, "Semantic
-contracts").
+what the semantic contracts of `opening_queries` and its loop state (`SemC`, `CoreMode/Core.lean`).
 
 * `Folds Q n`: the fold cells of the level's `n` queries;
 * `FoldsAt`: the same at a frame's slot words, the level's size read off its last query's word `g^(n-1)`.
@@ -25,7 +24,7 @@ contracts").
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.B1 (qMark qFold)
 open LeanVM.Protocol.Verifier (gen)
 

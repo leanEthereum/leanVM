@@ -1,6 +1,6 @@
-"""Heap certificates of the core IR for every function (`LeanVM/Guest/CoreMode/Assemble.lean`): the
+"""Heap certificates of the core IR for every function (`LeanVM/Guest/CoreMode/HeapModed.lean`): the
 former bytecode walk's inference ported to core names. A measurement and the certificates'
-source, not a proof: `heapOk` (`LeanVM/Guest/CoreMode/Heap.lean`) checks what is emitted.
+source, not a proof: `heapOkC` (`LeanVM/Guest/CoreMode/HeapC.lean`) checks what is emitted.
 
 Bottom-up over the call graph, each function's body is walked in statement order (`Pass`), its signature (`Sig`)
 re-inferred until stable. The pass's state (`St`):
@@ -103,7 +103,7 @@ WRAP = [True]
 # `arm_blocks` reads the arms' runs too (set by `callc.py` only, so `emitc.py`'s certificates do not move)
 ARMRUN = [False]
 # the functions whose loads through their own frame run's address, of a cell their frame has written, are stores (the
-# rule files' `FA_STORES`; the frame walk takes such a `DEREF` as a load, `CoreMode/Frame.lean`): set by `callc.py`
+# rule files' `FA_STORES`; the frame walk takes such a `DEREF` as a load): set by `callc.py`
 FA_STORES = set()
 
 
@@ -289,6 +289,11 @@ class Sig:
         G.retIn, G.narrow = dict(self.retIn), dict(self.narrow)
         G.retP = dict(self.retP)
         G.noptr = set(self.noptr)
+        # the heap signature's fields `callc.own_sig` sets besides (own parameter words, guarantees over the body's
+        # values)
+        for f in ('gw', 'nv', 'postN', 'postRN'):
+            if hasattr(self, f):
+                setattr(G, f, list(getattr(self, f)))
         return G
 
     def size(self):
@@ -1212,8 +1217,8 @@ class Pass:
         return None
 
     def argword(self, st, args, a):
-        """The word at cell `d` past argument `q - 2`'s word: the value a top-level `load` names there
-        (`CoreMode.hpValS`), as its monomial."""
+        """The word at cell `d` past argument `q - 2`'s word: the value a top-level `load` names there, as its
+        monomial."""
         import callc
         n = callc.hp_val_s(self.body, args[a[1] - 2], a[2])
         return self.mono(st, n) if n is not None else None
@@ -1223,12 +1228,19 @@ class Pass:
         ws = []
         site = ('call', f)
         self.ginst = None
-        if G is not None and G.ghosts and all(a[0] in ('hp1', 'hpw') for a in G.ghosts):
-            # a callee's caller cells, the caller's own parameters' words; the words at its arguments' cells, the values
-            # a top-level `load` names (`CoreMode.hpArgOk`)
-            self.ginst = [mk(((a[1] - 2, 1),), 0) if a[0] == 'hp1' else self.argword(st, args, a) for a in G.ghosts]
+        if G is not None and G.ghosts and all(a[0] in ('hp1', 'hpw', 'link', 'gw') for a in G.ghosts):
+            # a callee's caller cells (`hp1`; a loop's or a ghost family's linked cells, `link`), the caller's own
+            # parameters' words; the words at its arguments' cells (`hpw`; the callee's own parameter words, `gw`,
+            # `HSig.gw`), the values a top-level `load` names
+            self.ginst = [mk(((a[1] - 2, 1),), 0) if a[0] in ('hp1', 'link') else
+                          self.argword(st, args, ('hpw', a[1][0] + 2, a[1][1]) if a[0] == 'gw' else a)
+                          for a in G.ghosts]
             if None in self.ginst:
                 self.ginst = None
+        elif G is not None and G.ghosts and all(a[0] == 'vg' for a in G.ghosts):
+            # a callee whose ghost words are values of its own body (`CoreMode.vgK`): its callers' view of its
+            # preconditions names none (`EndExec.kindB`, `HeapModed.PreFree`), any word stands for them
+            self.ginst = [mk((), 0) for _ in G.ghosts]
         elif G is not None and G.ghosts and 'obj' in F:
             import objs
             self.ginst = self.gforce.get(f) if f in self.gforce else objs.inst(self, st, G, args, conds)
@@ -1443,8 +1455,8 @@ class Pass:
             import objs
             self.ginst = objs.inst(self, st, G, args, None, tail=True)
         elif G.ghosts and all(a[0] in ('link', 'fp', 'vg') for a in G.ghosts):
-            # a loop's caller's cells and frame (`CoreMode.loopGl`), or its body values (`CoreMode.vgK`): its tail call
-            # names its own ghosts (`tailG`)
+            # a loop's caller's cells and frame, or its body values (`CoreMode.vgK`): its tail call
+            # names its own ghosts
             self.ginst = [mk(((GB + j, 1),), 0) for j in range(len(G.ghosts))]
         for c in G.pre:
             t = self.tr(st, c, args, None)
@@ -2353,20 +2365,3 @@ def main():
         print('  retM', G.retM)
         print('  unc', len(P.unc), cut(P.unc, 1500))
         print('  res', len(P.res), cut(P.res))
-
-
-# ---- the route by name
-
-def route_names():
-    """The functions on the core route, by name, and the route keyed by name too: a loop helper `__loopN_f`, which the
-    compiler names apart from its stable name, by the latter's entry."""
-    import route
-    import frame_data as FD
-    R, D = route.route_sub(), FD.load()
-    names = []
-    for n, g in D['fns'].items():
-        rt = R.get(n) or R.get(g['ns'])
-        if rt:
-            R[n] = rt
-            names.append(n)
-    return sorted(names), R

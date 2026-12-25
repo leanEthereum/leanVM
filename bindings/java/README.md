@@ -96,7 +96,7 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 10);
 
 ## Build and test
 
-Needs JDK 25, Gradle 9.1 or newer and Rust. From the repository root:
+Needs JDK 25, Gradle 9.1 or newer and Rust (and `curl`, or the Lean toolchain: see [Build and test](../README.md#build-and-test)). From the repository root:
 
 ```sh
 gradle -p bindings/java test

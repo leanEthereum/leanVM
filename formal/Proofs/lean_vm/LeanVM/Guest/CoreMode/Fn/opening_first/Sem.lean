@@ -8,7 +8,7 @@
 module
 
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
 public import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
@@ -27,8 +27,8 @@ run, which it stores at `links[1]`: cells of its frame run guaranteed at return 
 
 namespace LeanVM.Guest.CoreMode.Own.opening_first
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Core.Value
 open LeanVM.Guest.CoreMode.Own.opening_queries
 open LeanVM.Protocol.Verifier (gen)
 

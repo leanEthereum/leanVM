@@ -23,12 +23,13 @@ import LeanVM.Guest.B1.KeccakGkr.StoreFacts
 import LeanVM.Guest.B1.KeccakGkr.PackChain
 import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.GetD
 import LeanVM.Protocol.Keccak.Rmfe
 import Mathlib.Tactic.IntervalCases
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `keccak_layer`, complete and placed
@@ -49,8 +50,8 @@ body (`layer_body_complete`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
@@ -307,8 +308,8 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     (CL : ClaimLay) (spE bcur bout : ℕ) {p0 p1 iota st : E} {KP KR : ℕ}
     (hrf : Lift.RunsFit fs cert)
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
-      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
-      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (hKP : fs (packLoopName first) ≤ KP) (hKR : fs (remLoopName first) ≤ KR)
@@ -348,14 +349,14 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     by_contra hc
     rcases le_total (cert (layerName first) (.n (layOff first + 813))) (cert (layerName first) (.n (tW first + 9)))
       with h | h
-    · have e := hri _ _ hfind _ _ _ _ _ _ (Lift.mem_blockAtoms mS) (Lift.mem_blockAtoms mB)
+    · have e := hri _ _ hfind _ _ _ _ _ _ (mem_blockAtoms mS) (mem_blockAtoms mB)
         (cert (layerName first) (.n (tW first + 9)) - cert (layerName first) (.n (layOff first + 813)))
         (by simp; omega) 0 (by simp) (by omega)
       rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
       have := congrArg V.idx e
       simp only at this
       omega
-    · have e := hri _ _ hfind _ _ _ _ _ _ (Lift.mem_blockAtoms mB) (Lift.mem_blockAtoms mS)
+    · have e := hri _ _ hfind _ _ _ _ _ _ (mem_blockAtoms mB) (mem_blockAtoms mS)
         (cert (layerName first) (.n (layOff first + 813)) - cert (layerName first) (.n (tW first + 9)))
         (by simp; omega) 0 (by simp) (by omega)
       rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e

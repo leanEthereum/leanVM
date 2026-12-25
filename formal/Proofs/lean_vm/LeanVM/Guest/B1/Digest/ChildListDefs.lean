@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -18,7 +18,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 

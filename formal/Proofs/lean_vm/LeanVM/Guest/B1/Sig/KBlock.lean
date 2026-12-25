@@ -8,10 +8,10 @@
 module
 
 public import Common.LeanXmss.Fields
-public import LeanVM.Guest.Value.KeccakSponge
+public import LeanVM.Core.Value.KeccakSponge
 public import LeanVM.Semantics.KeccakBytes
 import LeanVM.Facts.Lanes
-import LeanVM.Guest.Value.KeccakEval
+import LeanVM.Core.Value.KeccakEval
 import LeanVM.Parameters.Field
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
@@ -30,8 +30,8 @@ Keccak-256 of a message shorter than a block is the first four lanes of one perm
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

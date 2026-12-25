@@ -34,7 +34,7 @@ import LeanVM.Guest.Data.ValNames.verify_sub
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
@@ -177,14 +177,6 @@ theorem slotFree_spf (μ : ℕ) : slotFree (spfName μ) = true := by
   rcases specId_cases squeezePointFromS [μ] with h | ⟨e, he, h⟩
   · rw [spfName, h]; decide +kernel
   · rw [spfName, h]; exact hS e he
-
-theorem getD_mem_or {α : Type} (l : List α) (i : ℕ) (d : α) : l.getD i d = d ∨ l.getD i d ∈ l := by
-  rw [List.getD_eq_getElem?_getD]
-  cases h : l[i]? with
-  | none => exact .inl rfl
-  | some x =>
-    obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.1 h
-    exact .inr (List.getElem_mem hi)
 
 theorem openName_ne (μ : ℕ) :
     Whir.openName μ ≠ fn_idx% «certify_placement» ∧ Whir.openName μ ≠ fn_idx% «verify_tables» := by

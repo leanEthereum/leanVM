@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonestFors
-import LeanVM.Guest.Value.KeccakSponge
+import LeanVM.Core.Value.KeccakSponge
 import LeanVM.Guest.B1.Sig.SpVerifyParts
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -26,9 +26,9 @@ message's bytes in their layouts.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.Value
-  LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
+  LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
@@ -94,9 +94,6 @@ theorem keyQ_getD_pad {j : ℕ} (h1 : 383 ≤ j) (h2 : j < 407) : (keyQ pk m σ)
 theorem keyQ_getD_407 : (keyQ pk m σ).getD 407 0 = 128 := by
   rw [keyQ_eq, getD_append_right' (by rw [length_shKeyInput]; omega), length_shKeyInput]
   rfl
-
-theorem keyQ_getD_late {j : ℕ} (h : 408 ≤ j) : (keyQ pk m σ).getD j 0 = 0 :=
-  getD_of_length_le (by rw [length_keyQ]; exact h)
 
 /-! ## The stream's cells -/
 

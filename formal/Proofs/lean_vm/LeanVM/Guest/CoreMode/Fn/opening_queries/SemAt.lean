@@ -8,11 +8,11 @@
 module
 
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemMain
+import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
 public import LeanVM.Guest.CoreMode.CoreRes
-import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.EndExecW
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQDefs
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
 import LeanVM.Guest.CoreMode.Fam.MonoChain
@@ -32,9 +32,9 @@ import Clean.Circuit.Explicit
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.EndExec
-open LeanVM.Guest.Value
+open LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen eOfNat)
 
 public section
@@ -42,8 +42,8 @@ public section
 /-- **A loop's honest instance**: `n_last = g^(n-1)`, and at `x = g^i` a query marked `g^k`, `c·i ≤ k`, has
 `c·(i + 1) ≤ k` or is the iteration's own: its first record's (cell `16` deeper, `18` at level 0) or, at level 0, its
 second's (cell `24`). -/
-theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem loop_at {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     (hM : OqM r I) {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node p.2.1 σ bufs kids) :
     ∃ n, n ≤ 2 ^ 32 ∧ 1 ≤ n ∧ σ (.n oqNLast) = gen ^ (n - 1) ∧
@@ -52,13 +52,13 @@ theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst}
         oqC p.2.2.2.base * (i + 1) ≤ k ∨
           σ (.n (if p.2.2.2.base = 1 then 18 else 16)) = σ (.n oqQueries) * gen ^ j ∨
           (p.2.2.2.base = 1 ∧ σ (.n 24) = σ (.n oqQueries) * gen ^ j) := by
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨n, hn1, hn11, hnl, hinj⟩ := (hM _ σ bufs kids hIt p hp).2.1 rfl
   obtain ⟨-, hb01, -, -, -⟩ := oqSide_all p hp
   -- the instance's body: a flat block, its statements holding
   obtain ⟨fm, fl, -, -, -, hfl, hpl, htail⟩ := oqFns_all p hp
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfl
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfl
   refine ⟨n, by omega, hn1, hnl, fun i hx j hj k hik hmk ↦ ?_⟩
   by_cases hk : oqC p.2.2.2.base * (i + 1) ≤ k
   · exact .inl hk
@@ -115,8 +115,8 @@ theorem oq_rows : ∀ p ∈ openingQueriesLoops, p.2.1 ≠ p.1 ∧ p.2.2.1 ≠ p
 
 /-- **The loop's obligations at an honest instance**, for core data of the deployed loop with the registry's
 contracts, its exempt runs those its entry allows, its ghost words the run before's pointer and the tie. -/
-theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem oqLoop_semAt {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     (hM : OqM r I) {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node p.2.1 σ bufs kids) {Cf : CFun}
     (hfind : coreProgram.find? p.2.1 = some Cf.fn) (hsm : Cf.sm p.2.1 = some (oqLoopSem p.2.2.2.base p.2.2.2.pd))
@@ -125,7 +125,7 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
     {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
     (hvg : ∀ vs, vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
       ∀ j v, vs[j]? = some v → σ' (.n (GB + j)) = σ (.n v))
-    (hB : HonB r.img Cf I.fp σ') : SemF Cf r.img.read σ' := by
+    (hB : HonP r.img Cf σ') : SemF Cf r.img.read σ' := by
   obtain ⟨n, hn, hn1, hnl, hR⟩ := loop_at hr hI hM hp hIt
   obtain ⟨-, hb01, -, -, hpd24⟩ := oqSide_all p hp
   obtain ⟨-, -, -, hvb, -⟩ := oq_rows p hp
@@ -178,13 +178,13 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
 /-- **`opening_queries`' obligations at an honest instance**, for core data of the deployed specialization with the
 registry's contracts (its own, its loop's, at level 0 `opening_first`'s), its run exempt at return every query's fold
 (`oqXpost`). -/
-theorem oqMain_semAt {r : Ref} {I : Inst} (hM : OqM r I) {p : FnId × FnId × FnId × OqShape}
+theorem oqMain_semAt {r : PRef} {I : Inst} (hM : OqM r I) {p : FnId × FnId × FnId × OqShape}
     (hp : p ∈ openingQueriesLoops) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (hIt : I.t = .node p.1 σ bufs kids) {Cf : CFun} (hfind : coreProgram.find? p.1 = some Cf.fn)
     (hsm : Cf.sm p.1 = some oqSem) (hsml : Cf.sm p.2.1 = some (oqLoopSem p.2.2.2.base p.2.2.2.pd))
     (hsmf : p.2.2.2.base = 1 → Cf.sm p.2.2.1 = some (oqFirstSem p.2.2.2.pd))
     (hxpre : ∀ q ∈ Cf.xpre, false = true) (hxpost : ∀ q ∈ Cf.xpost, (q == oqXpost) = true)
-    {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonB r.img Cf I.fp σ') :
+    {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ') :
     SemF Cf r.img.read σ' := by
   obtain ⟨n, N, odd, hn1, hn11, hnl, hNv, hodd, hoddv, hnN, -, hcov⟩ := (hM _ σ bufs kids hIt p hp).1 rfl
   obtain ⟨-, hb01, -, -, -⟩ := oqSide_all p hp

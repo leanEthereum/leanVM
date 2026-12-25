@@ -6,7 +6,7 @@ public import NativeVm.Model.Bus
 # Phase 4: the table sumcheck
 
 Models `tablePhase`, `tableSumcheck`, `tableWeights`, `tableTerms` and `tableColumnClaims`
-(`Statement/Verifier/Bus.lean`, `Statement/Verifier/Lib.lean`, `tables.rs`).
+(`Spec/Verifier/Bus.lean`, `Spec/Verifier/Lib.lean`, `tables.rs`).
 
 **Takes** the layout and the bus's result. **Reads** `ξ`, whose `nTrees` powers batch the bus
 trees, a plain sumcheck of degree

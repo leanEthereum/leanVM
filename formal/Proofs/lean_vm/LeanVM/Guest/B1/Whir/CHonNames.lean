@@ -20,7 +20,7 @@ squeeze; the helpers it dispatches into (`level_positions`, `level_queries`, `le
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Guest.B1
+open LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 

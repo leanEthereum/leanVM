@@ -24,7 +24,7 @@ A run of cells `buf[k]` is the name `buf k`; a value is the two cells of its slo
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
 @[expose] public section
 
@@ -108,8 +108,8 @@ theorem length_placedBytes (c : Fin 8) (cs : List E) (h : placedCells c ≤ cs.l
     omega
   simp only [placedBytes, List.length_take, List.length_drop, keccakValueBytes]
   have : (cs.flatMap fun x => K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)).length = 16 * cs.length := by
-    simpa [LeanVM.Guest.Value.Keccak.cellsBytes, LeanVM.Guest.Value.Keccak.cellBytes] using
-      LeanVM.Guest.Value.Keccak.length_cellsBytes cs
+    simpa [LeanVM.Core.Value.Keccak.cellsBytes, LeanVM.Core.Value.Keccak.cellBytes] using
+      LeanVM.Core.Value.Keccak.length_cellsBytes cs
   omega
 
 @[simp] theorem length_slotValue (a b : E) : (slotValue a b).length = 20 :=

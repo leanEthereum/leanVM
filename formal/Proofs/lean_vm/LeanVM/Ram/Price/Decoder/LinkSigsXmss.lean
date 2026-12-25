@@ -30,36 +30,6 @@ open LeanVM.CostMachine (Op limbs)
 
 /-! ## Primitives on three limbs -/
 
-/-- A product of a word and a number, below `2^192`: `21`. -/
-theorem op_mul_le_192 {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 192) (hm : a * b < 2 ^ 192) :
-    op .multiply a b ≤ 21 := by
-  have h1 := limbs_eq_one ha
-  have h2 := limbs_le_three' hb
-  have h3 := limbs_le_three' hm
-  simp only [op, opBody, Op.price, Op.eval, fetch, put, A, h1, Nat.one_mul]
-  omega
-
-/-- A sum of a word and a number, below `2^192`: `21`. -/
-theorem op_add_le_192 {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 192) (hs : a + b < 2 ^ 192) :
-    op .add a b ≤ 21 := by
-  have h1 := limbs_eq_one ha
-  have h2 := limbs_le_three' hb
-  have h3 := limbs_le_three' hs
-  simp only [op, opBody, Op.price, Op.eval, fetch, put, A, h1]
-  omega
-
-/-- A remainder of numbers below `2^192`: `39`. -/
-theorem op_mod_le_192 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) : op .modulo a b ≤ 39 := by
-  have h1 := limbs_le_three' ha
-  have h2 := limbs_le_three' hb
-  have h3 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.div_le_self a b) ha)
-  have h4 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.mul_div_le a b) ha)
-  have h5 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.sub_le a (b * (a / b))) ha)
-  have h6 := Nat.mul_le_mul h1 h2
-  have h7 := Nat.mul_le_mul h2 h3
-  simp only [op, opBody, Op.price, Op.eval, fetch, put, A]
-  omega
-
 theorem limbs_le_four {x : ℕ} (h : x < 2 ^ 256) : limbs x ≤ 4 :=
   (LeanVM.Ram.Lang.limbs_le_iff (L := 4) (by omega)).2 h
 
@@ -162,8 +132,8 @@ theorem powSqN_le : ∀ (k n a : ℕ), k ≤ 64 → n < 2 ^ k → a ^ 2 ^ k < 2 
 
 /-- **A cell's number** (`B1.Sig.cellNat`): its two limbs, `2^64` and its product, the sum. -/
 theorem cellNat_le (x : E) : Auto.LeanVM.Guest.B1.Sig.cellNat.c0.price x ≤ 127 := by
-  have h0 := Guest.Value.kToNat_lt (x.limb 0)
-  have h1 := Guest.Value.kToNat_lt (x.limb 1)
+  have h0 := Core.Value.kToNat_lt (x.limb 0)
+  have h1 := Core.Value.kToNat_lt (x.limb 1)
   have := op_shl_le_128 (a := 1) (b := 64) (by norm_num) (by norm_num) (by norm_num)
   have := op_mul_le_128 (a := 2 ^ 64) (b := Protocol.Verifier.kToNat (x.limb 1)) (by norm_num)
     (by omega) (by omega)
@@ -179,13 +149,6 @@ theorem getD_toArray_lt {l : List ℕ} {b : ℕ} (hb : 0 < b) (h : ∀ x ∈ l, 
   split
   · exact h _ (List.getElem_mem (l := l) (by simpa using ‹_›))
   · exact hb
-
-theorem logGTList_lt (d : Dict) {b : ℕ} (hb : 0 < b) (l : List E) (i : ℕ) :
-    (logGTList d b l).toArray.getD i 0 < b := by
-  refine getD_toArray_lt hb (fun x hx ↦ ?_) i
-  rw [logGTList_eq] at hx
-  obtain ⟨y, -, rfl⟩ := List.mem_map.1 hx
-  exact logGTR_lt d y hb
 
 /-! ## The frame's words -/
 
@@ -477,11 +440,10 @@ theorem xSibsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sm
     rw [Nat.succ_mul n]
     omega
 
-
 /-- A `K` word's `k` low bytes: `300` each. -/
 theorem bytesOnto_kToNat_le (k : ℕ) (x : K) (hk : k < 2 ^ 64) (tl : List UInt8) :
     bytesOntoC.price k (kToNat x) tl ≤ 300 * k + 100 :=
-  bytesOnto_le k _ tl (lt_of_lt_of_le (Guest.Value.kToNat_lt x) (by norm_num)) hk
+  bytesOnto_le k _ tl (lt_of_lt_of_le (Core.Value.kToNat_lt x) (by norm_num)) hk
 
 /-- **The key's bytes** (`xKeyBytesR`): eight frame words, `40` bytes. -/
 theorem xKeyBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
@@ -534,7 +496,7 @@ theorem xmssBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
   have hb4 : ∀ (x : K) (tl : List UInt8), bytesOntoC.price 4 (kToNat x) tl ≤ 1300 :=
     fun x tl ↦ bytesOnto_kToNat_le 4 x (by norm_num) tl
   have hbe : ∀ (x : K) (tl : List UInt8), Auto.LeanVM.Ram.Decoder.beOnto.c0.price 4 (kToNat x) tl ≤ 1300 :=
-    fun x tl ↦ beOnto_le 4 _ tl (lt_of_lt_of_le (Guest.Value.kToNat_lt x) (by norm_num)) (by norm_num)
+    fun x tl ↦ beOnto_le 4 _ tl (lt_of_lt_of_le (Core.Value.kToNat_lt x) (by norm_num)) (by norm_num)
   have hch : ∀ tl, xChainsOnto.c0.price T d L fo (xDigestR T d L fo) 80 0 tl ≤
       80 * (4 * cW + 36500) + 100 := fun tl ↦
     xChainsOnto_le h hT fo (xDigestR_lt T d L fo) 80 0 tl (by norm_num)

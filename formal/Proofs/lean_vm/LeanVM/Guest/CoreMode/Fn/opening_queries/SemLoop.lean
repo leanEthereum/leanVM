@@ -12,11 +12,11 @@ import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.B1.Opening.QueriesSound
 public import LeanVM.Guest.B1.Opening.QueriesMain
-public import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Core.Memory.Straight
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.FieldBits
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 import Mathlib.Order.SuccPred.Nat
 import Mathlib.Tactic.IntervalCases
@@ -36,8 +36,8 @@ such a query with `k < i + 1` is the iteration's own (`hR`, from the level's mar
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 
 public section

@@ -12,13 +12,13 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.Facts
-import LeanVM.Guest.Value.Pigeonhole
+import LeanVM.Core.Value.Pigeonhole
 import LeanVM.Guest.B1.Digest.Range
 
 /-!
 # The coverage table
 
-The writers of `main`'s coverage table (lean_ethereum.py at 40f877dc) are indexed by
+The writers of `main`'s coverage table (Guest/Program at 40f877dc) are indexed by
 `m < T`: the raw leanXMSS signatures (`m < RX`), the raw leanSPHINCS ones
 (`RX â‰¤ m < RX + RS`), and child `c`'s claims, from its base `a c`: its leanXMSS claims, then its
 leanSPHINCS ones (`Segs`). Writer `m` stores the mark `g^(wmark m)`: its index, except along a
@@ -38,7 +38,7 @@ holding a mark), `filter_perm` (a segment's slots in a region).
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Node
 
@@ -374,7 +374,7 @@ cell's top limb zero, its lists' digests, its DA digest's cells at `da_digests Â
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Node
 

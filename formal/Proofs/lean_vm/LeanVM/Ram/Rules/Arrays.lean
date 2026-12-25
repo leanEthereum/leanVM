@@ -124,22 +124,6 @@ theorem literalNats (l : List ℕ) :
     simp
   rw [h]; exact Runs.val _
 
-/-- An array of arrays of numbers given by a list of lists, as a literal of the program. -/
-theorem literalNatArrays (l : List (List ℕ)) :
-    Runs P env (.literal (.array (l.map fun r ↦ MachineValue.array (r.map
-        encodeValue).toArray).toArray))
-      (encodeValue (l.map List.toArray).toArray) 0 := by
-  have h : encodeValue (l.map List.toArray).toArray =
-      MachineValue.array (l.map fun r ↦ .array (r.map encodeValue).toArray).toArray := by
-    show MachineValue.array ((l.map List.toArray).toArray.map encodeValue) = _
-    simp only [List.map_toArray, List.map_map]
-    congr 2
-    apply List.map_congr_left
-    intro r _
-    show MachineValue.array (r.toArray.map encodeValue) = _
-    simp
-  rw [h]; exact Runs.val _
-
 /-! ## Functions of `Fin n`, vectors -/
 
 /-- A function of a finite domain at `i`: entry `i` of its array. -/

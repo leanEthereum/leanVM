@@ -120,18 +120,6 @@ theorem duplexVm_iff_duplexP (X : OracleComp KeccakCalls α) (h : List KeccakSta
     · exact forall_congr' fun u ↦ ih u h
     · exact and_congr Iff.rfl (forall_congr' fun y ↦ ih y _)
 
-/-- A weaker postcondition. -/
-theorem DuplexP.mono {X : OracleComp KeccakCalls α} {h : List KeccakState}
-    {Q R : α → List KeccakState → Prop} (hX : DuplexP X h Q) (hQR : ∀ a h', Q a h' → R a h') :
-    DuplexP X h R := by
-  induction X using OracleComp.inductionOn generalizing h with
-  | pure a => exact hQR a h hX
-  | query_bind t k ih =>
-    rw [duplexP_query_bind] at hX ⊢
-    rcases t with x | x
-    · exact fun u ↦ ih u (hX u)
-    · exact ⟨hX.1, fun y ↦ ih y (hX.2 y)⟩
-
 /-- **The answers only grow**: an outcome's answers contain the answers at the start. -/
 theorem DuplexP.grow {X : OracleComp KeccakCalls α} {h : List KeccakState}
     {Q : α → List KeccakState → Prop} (hX : DuplexP X h Q) :

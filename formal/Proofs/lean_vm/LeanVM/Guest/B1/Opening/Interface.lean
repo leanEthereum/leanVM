@@ -18,7 +18,7 @@ public import LeanVM.Facts.MerkleLeaf
 # A level's opened queries: the interface
 
 `opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros)` with the
-compile-time `(base, folds, leaf_cells, path_depth)` (`guests/lean_ethereum.py`) opens the queries
+compile-time `(base, folds, leaf_cells, path_depth)` (`LeanVM/Guest/Program/`) opens the queries
 a level of the stacked WHIR opening samples, in the order of their positions, a query at the
 position of the one before it again: the native verifier reads a pruned opening of the distinct
 positions (`openWith`, `Spec/Verifier/Transcript.lean`). Its counts: `n_iters_g = g^N`
@@ -48,7 +48,7 @@ two at one position are one path with one fold (`B1/Opening/Level.lean`, with th
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

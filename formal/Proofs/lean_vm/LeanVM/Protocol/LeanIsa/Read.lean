@@ -36,10 +36,6 @@ variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 theorem IsSpare.not_isDerived {c : Col} (h : IsSpare c) : ¬ IsDerived c := fun ho ↦ by
   have := ho.2.1; have := h.2; omega
 
-/-- An input lane is not derived. -/
-theorem IsLane.not_isDerived {c : Col} (h : IsLane c) : ¬ IsDerived c := fun ho ↦ by
-  have := ho.2.1; have := h.2.2; omega
-
 /-- Only the derived columns are derived. -/
 theorem derived_eq_none {c : Col} (h : ¬ IsDerived c) : derived prog s c = none := by
   simp [derived, h]

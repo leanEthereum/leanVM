@@ -14,7 +14,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # Sumcheck rounds: meanings
 
-For each function of the guest (`lean_ethereum.py`, G below) its meaning on its argument and
+For each function of the guest (`Guest/Program`, G below) its meaning on its argument and
 return words, the Fiat-Shamir sponge as the guest carries it (`Fs`, `B1/Common/Sponge.lean`), and
 `…_SpecP P`, the statement that its relation in the program `P` is that meaning (`…_Spec` at
 `coreProgram`, `Meaning.lean`, proved as `…_holds`).
@@ -38,7 +38,7 @@ sponge `S` (`PtrOf`), the Spec's sponge run from `⟨S, []⟩` (`gkrRun`, `bsRun
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

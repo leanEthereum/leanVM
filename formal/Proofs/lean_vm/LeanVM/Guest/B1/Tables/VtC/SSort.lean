@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Tables.VtC.SGrpT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Tables.Vt.Sort
-public import LeanVM.Guest.Value.Pigeonhole
+public import LeanVM.Core.Value.Pigeonhole
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum
@@ -34,7 +34,7 @@ offset is its side's `stackOffsets` offset.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 open Finset (range)

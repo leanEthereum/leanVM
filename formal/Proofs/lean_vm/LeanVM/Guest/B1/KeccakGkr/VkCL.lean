@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCJ
 public import LeanVM.Guest.B1.KeccakGkr.VkCHon
 public import LeanVM.Guest.B1.KeccakGkr.VkCW
 public import LeanVM.Guest.B1.Common.DemandsO
-public import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Bits
 
 /-!
 # The layout
@@ -37,8 +37,8 @@ frame pointers `fps`, results `outs` and demands `dems`:
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public noncomputable section

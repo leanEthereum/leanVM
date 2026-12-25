@@ -93,11 +93,6 @@ theorem MemoryImage.read_eq_some_iff {κ : ℕ} (hκ : κ < 64) (L : MemoryImage
     L.read a = some v ↔ ∃ i : Fin (2 ^ κ), a = addressOfIndex i ∧ L i = v := by
   simp only [MemoryImage.read, Option.map_eq_some_iff, gLog?_spec hκ]
 
-/-- A read fails exactly at the addresses that are no power below `2 ^ κ`. -/
-theorem MemoryImage.read_eq_none_iff {κ : ℕ} (L : MemoryImage κ) {a : K} :
-    L.read a = none ↔ ∀ i : Fin (2 ^ κ), a ≠ addressOfIndex i := by
-  rw [MemoryImage.read, Option.map_eq_none_iff, gLog?_eq_none_iff]
-
 /-- Address `0` reads nothing. -/
 theorem MemoryImage.read_zero {κ : ℕ} (L : MemoryImage κ) : L.read 0 = none := by
   rw [MemoryImage.read, gLog?_zero, Option.map_none]

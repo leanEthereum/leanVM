@@ -8,14 +8,14 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.level_queries.Data
 import LeanVM.Guest.CoreMode.Fn.level_queries.SemAt
-import LeanVM.Guest.CoreMode.Fam.SemReg
+public import LeanVM.Guest.CoreMode.Fam.SemReg
 public import LeanVM.Guest.EndExecCoreFn
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.level_queries
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.EndExec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.EndExec
 open LeanVM.Guest.B1 (merkleCapName)
 open LeanVM.Guest.B1.Whir
 

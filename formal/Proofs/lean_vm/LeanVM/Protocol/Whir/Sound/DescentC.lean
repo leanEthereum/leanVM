@@ -103,9 +103,6 @@ open LeanVM.Protocol.Whir.Params Newton
 
 @[expose] public section
 
-/-- The domain point `x_x`. -/
-def ptE (x : ℕ) : E := ofK (K.ofBits x)
-
 /-- A level's shape `(κ, R, ℓ, A)`. -/
 def lvC (μ R i : ℕ) : ℕ × ℕ × ℕ × ℕ :=
   ((codesOf μ R i).κ, (codesOf μ R i).R, (codesOf μ R i).ℓ, (codesOf μ R i).A)

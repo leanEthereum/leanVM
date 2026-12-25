@@ -13,13 +13,12 @@ import Mathlib.Data.List.GetD
 # The bounds after the prefix
 
 `vtBsW_tail`: `vtBsW`'s entries `123` and `124` are the rounds loop's run and `Kf` of
-`eq_prefix_chain_rev` (`vt_tags`, by the kernel). `fs_le_total`: a valid tree takes at least its
-function's frame.
+`eq_prefix_chain_rev` (`vt_tags`, by the kernel).
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr)
@@ -76,17 +75,6 @@ theorem vtBsW_tail (W : VtWords fs) (n : ℕ) :
     rw [vtBsW_getD, hs, Option.map_some, Option.getD_some, callBnd_of_tag2 ht]
   · obtain ⟨s, hs, ht⟩ := vt_tag_at (k := 1) (by omega)
     rw [vtBsW_getD, hs, Option.map_some, Option.getD_some, callBnd_of_tag0 ht (by decide)]
-
-/-- A valid tree of `g` takes at least `g`'s frame. -/
-theorem fs_le_total {rd : Reader} {g : FnId} {t : Tree} {args rets : List E} (hn : t.name = g)
-    (hv : t.Valid coreProgram rd args rets) : fs g ≤ t.total fs := by
-  cases t with
-  | node f σ bufs ks =>
-    simp only [Tree.name] at hn
-    subst hn
-    simp only [Tree.total]
-    omega
-  | phantom f σ => exact hv.elim
 
 end
 end LeanVM.Guest.B1.Tables

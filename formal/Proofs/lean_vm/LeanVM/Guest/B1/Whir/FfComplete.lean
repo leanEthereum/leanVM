@@ -9,8 +9,8 @@ module
 public import LeanVM.Guest.B1.Whir.FfSound
 import LeanVM.Guest.B1.Whir.CFinR
 import LeanVM.Guest.B1.Whir.CResLoop
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.FieldBits
 public import LeanVM.Guest.B1.Whir.CFinEval
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.Memory.Uniform
@@ -27,8 +27,8 @@ position `Pos s` at `queries[s]` and the lane's value there (`ffVal`) in its fol
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 

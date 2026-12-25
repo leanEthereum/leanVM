@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.HeapLocWit
 public import LeanVM.Guest.CoreMode.HeapLocRows
 import LeanVM.Guest.CoreMode.HeapLocDef
-import LeanVM.Guest.TrieFacts
 
 /-!
 # Reads and returned words
@@ -23,7 +22,7 @@ values are written (`steps_postN`), its equation items (kind 22, `hv = 1`) give 
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.CoreMode
 open LeanVM.Guest.Local
 open LeanVM.Guest.Exec (natSeq_eq)
 
@@ -93,7 +92,7 @@ theorem notRead_none {H : HCert} (hK : g.T.nK = H.reads.length) (hk : keysGo g.T
     | none => rfl
     | some p =>
       dsimp only
-      cases hg : Check.getF H.readT n with
+      cases hg : Trie.get H.readT n with
       | none => rfl
       | some l' =>
         dsimp only

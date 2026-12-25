@@ -132,12 +132,6 @@ theorem outputWordK_lane (S : KeccakState) {w : ℕ} (hw : w < 25) : outputWordK
   rw [outputWordK_eq S (by simp [keccakOutputWords]; omega)]
   simp [outputWordWindows, hw, wordOf, laneK]
 
-/-- An output's word `25` is its piece, lane `2`'s low `32` bits. -/
-theorem outputWordK_piece (S : KeccakState) :
-    outputWordK S 25 = K.ofLane (Keccak.lane S 2 &&& 4294967295) := by
-  rw [outputWordK_eq S (by decide)]
-  simp [outputWordWindows, wordOf, keccakValueBytes]
-
 /-- The value windows at the offsets the table reads. -/
 theorem valueWindows_table :
     valueWindows (-6) = [⟨0, 0, 16, 48⟩] ∧
@@ -339,10 +333,6 @@ theorem rowCells_natAdd (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) (
     (k : Fin 4) :
     rowCells f L W fill (Fin.natAdd 13 k) = if f.val then slotValue W k else 0 := by
   simp [rowCells]
-
-private theorem ite_lane (c : Prop) [Decidable c] (a b : K) :
-    (if c then a else b).lane = if c then a.lane else b.lane := by
-  split <;> rfl
 
 /-- **The state a row's state cells hold, lane by lane**: the input lane plus what `val` adds to
 its limb. -/

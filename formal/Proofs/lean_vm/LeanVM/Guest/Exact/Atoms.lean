@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Exact.Defs
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 public import LeanVM.Guest.B2C.KernelList
 
 /-!
@@ -18,7 +18,7 @@ public import LeanVM.Guest.B2C.KernelList
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Core
 
 @[expose] public section
 
@@ -33,7 +33,9 @@ def isComputed : Atom → Bool
 end
 end LeanVM.Guest.Memory
 
-namespace LeanVM.Guest.Core
+namespace LeanVM.Core
+
+open LeanVM.Guest
 
 @[expose] public section
 
@@ -63,11 +65,11 @@ end
 variable {p : Atom → Bool} {q : Atom → Atom → Bool}
 
 end
-end LeanVM.Guest.Core
+end LeanVM.Core
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Core
 
 @[expose] public section
 

@@ -13,7 +13,6 @@ public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Main.DigestCells
 public import LeanVM.Guest.ClaimCells
-import LeanVM.Protocol.Verifier.Load
 
 /-!
 # `main`'s honest run
@@ -37,11 +36,10 @@ For a statement `s` held by a witness `w` under the IV `iv`:
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Prover (daPick)
-open LeanVM.Guest.Value.Keccak (cellsBytes)
-
+open LeanVM.Core.Value.Keccak (cellsBytes)
 
 @[expose] public section
 
@@ -102,7 +100,7 @@ def hCover : List E :=
 /-! ## The oracle and the buffers -/
 
 /-- A DA claim's four cells: its root's, then its challenge's rate cells with the tag `0`
-(`fs_pack(z_cells, 0, z, 0)`, `lean_ethereum.py`). -/
+(`fs_pack(z_cells, 0, z, 0)`, `Guest/Program`). -/
 def daCells (c : DaClaim) : List E := digestCells c.daRoot ++ [c.membershipChallenge]
 
 /-- The own DA digest: the checked claim's, or zeros. -/
@@ -198,9 +196,9 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
+open LeanVM.Guest.B1 (Returns bufL)
 
 @[expose] public section
 

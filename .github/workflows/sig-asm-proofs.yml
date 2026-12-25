@@ -8,7 +8,9 @@ name: Signature assembly proofs (leanSPHINCS)
 # `formal/Proofs/elf` and `formal/Proofs/lean_sig_asm`, and every Kraken module that their imports reach, again through
 # the kernel.
 # `lean.yml` calls it (job `lean-sig-asm-formalization`); a release workflow can call it too, so that it builds only on
-# proofs that pass and checks its links with the checkers built here.
+# proofs that pass and checks its links with the checkers built here. The empirical suite builds the bindings, so
+# `aggregation`, with the compiled guest that the caller's `compile-guest` job (compile-guest.yml) uploaded, which
+# this workflow's job downloads (`LEANVM_COMPILED_GUEST`).
 on:
   workflow_call:
     inputs:
@@ -42,6 +44,7 @@ env:
   RUSTFLAGS: -C target-cpu=haswell
   LEAN_ABORT_ON_PANIC: "1"
   COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
+  LEANVM_COMPILED_GUEST: ${{ github.workspace }}/guest/compiled.txt
 
 jobs:
   proofs:
@@ -52,6 +55,10 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
       # Lake starts a Lean process per worker thread, whatever its memory: one per core passes the runner's memory.
       - name: Bound the Lean processes
         if: runner.environment == 'self-hosted'
@@ -79,7 +86,7 @@ jobs:
           key=$({
             echo empirical-v1
             git ls-files -s -- formal/Bridge formal/Proofs/elf formal/Proofs/lean_sig_asm formal/Proofs/fast \
-              formal/Spec formal/Security formal/tools crates guests Cargo.toml .cargo/config.toml \
+              formal/Spec formal/Security formal/tools crates guest Cargo.toml .cargo/config.toml \
               bindings/Cargo.toml bindings/Cargo.lock bindings/.cargo bindings/README.md bindings/native \
               bindings/proved_sphincs bindings/rust bindings/go bindings/nim/include bindings/zig/include \
               .github/workflows/sig-asm-proofs.yml .github/actions/proved-assembly .github/scripts/apt-install.sh

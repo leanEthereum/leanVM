@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Place.LrProof
 import LeanVM.Guest.B1.Place.LpBound
 public import LeanVM.Guest.B1.Whir.DataSpec
 import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -21,14 +21,14 @@ import Mathlib.Data.List.GetD
 
 `lr_size_le`: placed after a fresh copy of its words (the positions and their folds, the basis row, all zero),
 `level_residual` holds on a fresh memory, so a words bound of its trees is at least its frame and
-buffers. `level_residual_completeAtB`: each entry is `LrAtO` at `some B`: on an instance whose
+buffers. `level_residual_completeAtB`: each entry is complete, placed, within `B`: on an instance whose
 buffers and caller's words some memory holds, the placed tree's words are at most `B`
 (`relAtIn_leOn`); on any other, its frame and buffers alone, the relation vacuous.
 -/
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout
@@ -164,7 +164,7 @@ the flag `1` (`ls_size_le`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout
@@ -299,7 +299,7 @@ their trees (`Arm.HelperBounds`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 

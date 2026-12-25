@@ -14,12 +14,12 @@ public import LeanVM.Guest.B1.Sig.SphincsHonestLayer
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Lift.Loop3Loads
 public import LeanVM.Guest.Budget.BoundedR
-public import LeanVM.Guest.Memory.LoopPre
+public import LeanVM.Core.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop3
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Digest.CoverComplete
 import LeanVM.Guest.B1.Digest.LoopComplete
 import LeanVM.Guest.Memory.GuestWf
@@ -27,7 +27,7 @@ import LeanVM.Guest.B1.Main.CompleteP
 import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
 import Mathlib.Data.List.GetD
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `main_loop3`, placed with its pops
@@ -49,7 +49,7 @@ honest words (`Sig.sph_seg_calls`), each popping its layer's `Sig.spLayerPops`.
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef CompleteAtDTB CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_on)
 open LeanVM.Guest.B1.Digest

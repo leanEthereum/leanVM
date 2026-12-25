@@ -6,18 +6,18 @@
 
 module
 
-public import LeanVM.Guest.Value.Pigeonhole
+public import LeanVM.Core.Value.Pigeonhole
 import Spec.Schemes.LeanDa
 public import LeanVM.Guest.B1.Common.Basic
 public import Spec.Verifier.Layout
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Generator
 import Mathlib.Data.List.GetD
 
 /-!
 # Range checks, exponents and stack offsets
 
-Ported from the BLAKE2s-era `B1/Tables/Common` (branch `mumbai`), prefixed `tb`:
+The lemmas, prefixed `tb`:
 
 * `tb_rc_sound'`: `assert log(x) < K` on a memory image of `2^μ`
   words, `μ ≤ 32` (`rangeCheck_iff`), with a choice of the gadget's auxiliary words for an honest
@@ -32,7 +32,7 @@ Ported from the BLAKE2s-era `B1/Tables/Common` (branch `mumbai`), prefixed `tb`:
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

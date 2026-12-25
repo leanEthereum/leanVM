@@ -206,9 +206,6 @@ theorem eqEval_bitsL {n : ℕ} (z : List E) (hz : z.length = n) (p : Fin n → B
 def tableOf {n : ℕ} (G : (Fin n → Bool) → E) : CMlPolynomialEval E n :=
   Vector.ofFn fun j ↦ G ((bitsEquiv n).symm j)
 
-/-- A point as a vector. -/
-def vecOf (z : List E) : Vector E z.length := ⟨z.toArray, by simp⟩
-
 /-! ### The rotated opening weight -/
 
 /-- `p[j:] ++ p[:j]`, the verifier's rotation of the terminal point. -/

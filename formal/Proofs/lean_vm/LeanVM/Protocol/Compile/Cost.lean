@@ -90,8 +90,6 @@ namespace Costs
 
 variable {height : ℕ}
 
-theorem ret' {a : α} {n : ℕ} {Q : α → Prop} (h : Q a) : Costs height (ret a) n Q := h
-
 /-- Monotonicity in the budget and the postcondition. -/
 theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs height p n Q) (hnm
     : n ≤ m)
@@ -104,18 +102,6 @@ theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs
   | grind b k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
   | commit ht w r k ih => exact ⟨h.1, h.2.1, by have := h.2.2.1; omega, ih h.2.2.2 (by omega)⟩
   | query i ps k ih => exact ⟨by have := h.1; omega, fun r ↦ ih r (h.2 r) (by omega)⟩
-
-/-- Two postconditions at one budget. -/
-theorem and {p : VerifierProgram α} {n : ℕ} {Q R : α → Prop} (hQ : Costs height p n Q)
-    (hR : Costs height p n R) : Costs height p n fun a ↦ Q a ∧ R a := by
-  induction p generalizing n with
-  | ret a => exact ⟨hQ, hR⟩
-  | fail => trivial
-  | read k ih => exact ⟨hQ.1, fun x ↦ ih x (hQ.2 x) (hR.2 x)⟩
-  | sample k ih => exact ⟨hQ.1, fun x ↦ ih x (hQ.2 x) (hR.2 x)⟩
-  | grind b k ih => exact ⟨hQ.1, ih hQ.2 hR.2⟩
-  | commit ht w r k ih => exact ⟨hQ.1, hQ.2.1, hQ.2.2.1, ih hQ.2.2.2 hR.2.2.2⟩
-  | query i ps k ih => exact ⟨hQ.1, fun r ↦ ih r (hQ.2 r) (hR.2 r)⟩
 
 /-- **Sequencing**: the costs add, the continuation charged only at the values the first part
 returns. -/
@@ -147,12 +133,6 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ
     have := ih r (hp.2 r)
     rwa [show n - openCost height ps.length + m = n + m - openCost height ps.length by
       have := hp.1; omega] at this
-
-/-- Sequencing in `do` notation. -/
-theorem bind' {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ} {Q : α → Prop} {R : β
-    → Prop}
-    (hp : Costs height p n Q) (hf : ∀ a, Q a → Costs height (f a) m R) :
-    Costs height (p >>= f) (n + m) R := bind hp hf
 
 /-- Sequencing against a fixed budget: the first part spends `a` of `n`, the continuation the
 rest. -/
@@ -222,32 +202,6 @@ theorem require (c : Prop) [Decidable c] {n : ℕ} :
   · trivial
 
 end Costs
-
-namespace CostLE
-
-variable {height : ℕ}
-
-theorem ret' (a : α) (n : ℕ) : CostLE height (ret a) n := trivial
-
-theorem read {k : E → VerifierProgram α} {n : ℕ} (h : ∀ x, CostLE height (k x) n) :
-    CostLE height (VerifierProgram.read k) (n + 1) :=
-  ⟨by omega, fun x ↦ by rw [Nat.add_sub_cancel]; exact h x⟩
-
-theorem sample {k : E → VerifierProgram α} {n : ℕ} (h : ∀ c, CostLE height (k c) n) :
-    CostLE height (VerifierProgram.sample k) (n + 4) :=
-  ⟨by omega, fun x ↦ by rw [Nat.add_sub_cancel]; exact h x⟩
-
-theorem commit {ht r : ℕ} (w : ℕ) {k : VerifierProgram α} {n : ℕ} (hht : ht ≤ height)
-    (hr : r ≤ 64) (h : CostLE height k n) :
-    CostLE height (VerifierProgram.commit ht w r k) (n + 2) :=
-  ⟨hht, hr, by omega, by rw [Nat.add_sub_cancel]; exact h⟩
-
-theorem query (i : ℕ) (ps : List ℕ) {k : List (List K) → VerifierProgram α} {n : ℕ}
-    (h : ∀ rows, CostLE height (k rows) n) :
-    CostLE height (VerifierProgram.query i ps k) (n + openCost height ps.length) :=
-  ⟨by omega, fun r ↦ by rw [Nat.add_sub_cancel]; exact h r⟩
-
-end CostLE
 
 end VerifierProgram
 

@@ -31,7 +31,7 @@ Here the decoding (`dec`) and what each packed test says of it:
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.CoreMode
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 @[expose] public noncomputable section

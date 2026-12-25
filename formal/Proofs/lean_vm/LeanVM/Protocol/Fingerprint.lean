@@ -35,10 +35,9 @@ coefficients in `K`; `sideProduct` is its value at `(a, β)` (`sideProduct_eq_ev
   included: the `eq(A, ι)` are linearly independent, so distinct tuples give distinct, monic,
   degree-one factors in `X`, and unique factorization recovers `P`.
 * Theorem 5.1 (`card_sideProduct_collision_le`): for `P ≠ Q` of at most `N` tuples each, at most
-  `4·N·|E|^4` of the `|E|^5` challenges give equal products, a `4·N / |E|` fraction
-  (`sideProduct_collision_ratio_le`): each factor `β − π(t)` has total degree at most four in
-  `(a, β)`, `π` being multilinear in the four coordinates of `a`. The multisets are fixed before
-  the challenge is drawn.
+  `4·N·|E|^4` of the `|E|^5` challenges give equal products, a `4·N / |E|` fraction: each factor
+  `β − π(t)` has total degree at most four in `(a, β)`, `π` being multilinear in the four
+  coordinates of `a`. The multisets are fixed before the challenge is drawn.
 * Proposition `prop:pad` (`card_paddedSideProduct_collision_le`): a padding row of a flush block
   holding the tuple `t` while the public padding row `p` flushes `t(p)` has the leaf
   `(β − π_α(t)) + 1 − (β − π_α(t(p))) = 1 − π_α(t − t(p))` (`padLeaf_eq`), independent of `β`.
@@ -198,27 +197,6 @@ theorem card_sideProduct_collision_le {P Q : Multiset (Vector K 16)} (hne : P �
   have h := card_paddedSideProduct_collision_le (D := 0) (D' := 0) hne (by simp) (by simp)
     (by simpa using hP) (by simpa using hQ)
   simpa [padProduct] using h
-
-/-- **Theorem 5.1**: two different multisets of at most `N` tuples each have equal products at
-a `4·N / |E|` fraction of the challenges `(a, β)` at most. -/
-theorem sideProduct_collision_ratio_le {P Q : Multiset (Vector K 16)} (hne : P ≠ Q) {N : ℕ}
-    (hP : P.card ≤ N) (hQ : Q.card ≤ N) :
-    (Nat.card {ab : (Fin 4 → E) × E //
-        sideProduct (eqWeights ab.1) ab.2 P = sideProduct (eqWeights ab.1) ab.2 Q} : ℝ≥0∞) /
-      (Nat.card ((Fin 4 → E) × E) : ℝ≥0∞) ≤ (4 * N : ℕ) / (Nat.card E : ℝ≥0∞) := by
-  have hc : Nat.card ((Fin 4 → E) × E) = Nat.card E * Nat.card E ^ 4 := by
-    simp only [Nat.card_prod, Nat.card_fun, Nat.card_fin]
-    ring
-  have hpos : Nat.card E ≠ 0 := Nat.card_pos.ne'
-  have hE' : (Nat.card E : ℝ≥0∞) ^ 4 ≠ 0 := pow_ne_zero _ (Nat.cast_ne_zero.mpr hpos)
-  have hT : (Nat.card E : ℝ≥0∞) ^ 4 ≠ ⊤ := ENNReal.pow_ne_top (ENNReal.natCast_ne_top _)
-  rw [hc, Nat.cast_mul, Nat.cast_pow]
-  calc _ ≤ ((4 * N * Nat.card E ^ 4 : ℕ) : ℝ≥0∞) /
-        ((Nat.card E : ℝ≥0∞) * (Nat.card E : ℝ≥0∞) ^ 4) := by
-        gcongr
-        exact_mod_cast card_sideProduct_collision_le hne hP hQ
-    _ = (4 * N : ℕ) / (Nat.card E : ℝ≥0∞) := by
-        rw [Nat.cast_mul (4 * N), Nat.cast_pow, ENNReal.mul_div_mul_right _ _ hE' hT]
 
 end
 end LeanVM.Protocol

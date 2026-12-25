@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Memory.Placed
+public import LeanVM.Core.Memory.Placed
 
 /-!
 # `main_loop3`'s set
@@ -20,7 +20,7 @@ inline in it, and `sp_layer`, which it calls, place nothing.
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

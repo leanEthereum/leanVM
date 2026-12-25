@@ -21,8 +21,8 @@ cells are the honest ones.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.Keccak LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core.Value.Keccak LeanVM.Core LeanVM.Guest.Ref
 
 @[expose] public section
 

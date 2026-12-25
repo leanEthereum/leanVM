@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.KeccakClaims.InterfaceP
 public import LeanVM.Guest.B1.KeccakClaims.Body
 import LeanVM.Guest.B1.Common.Run
-import LeanVM.Guest.Value.KeccakDuplex
+import LeanVM.Core.Value.KeccakDuplex
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 import Mathlib.Data.List.GetD
@@ -25,7 +25,7 @@ after the squeeze.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -34,8 +34,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 challenge, and the sponge it leaves. -/
 theorem squeeze_fst (S : KeccakState) : (⟨S, []⟩ : Fs).squeeze.1 = kcCh (⟨S, []⟩ : Fs).perm :=
   Keccak.challengeOf_cells _
-
-theorem squeeze_snd (S : KeccakState) : (⟨S, []⟩ : Fs).squeeze.2 = ⟨(⟨S, []⟩ : Fs).perm, []⟩ := rfl
 
 theorem squeezeN_length (n : ℕ) (s : Fs) : (s.squeezeN n).1.length = n := by
   induction n generalizing s with

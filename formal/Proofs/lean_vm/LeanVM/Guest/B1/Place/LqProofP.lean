@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Place.LqWords
 import LeanVM.Guest.B1.Opening.CapPlacedE
 public import LeanVM.Guest.B1.Opening.LeafPops
 import LeanVM.Guest.B1.Common.NoWitMute
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Whir.HelperT
 public import LeanVM.Guest.B1.Place.OsMean
 public import LeanVM.Guest.Memory.NoWitness
@@ -22,7 +22,7 @@ public import LeanVM.Guest.B1.Place.HelperAtPE
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Whir.HelperAll
 public import LeanVM.Guest.B1.Whir.LqSound
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import LeanVM.Protocol.Verifier.EqKernel
 
@@ -43,7 +43,7 @@ import LeanVM.Protocol.Verifier.EqKernel
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash

@@ -12,7 +12,7 @@ import LeanVM.Guest.B1.Digest.Lists
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Guest.B1.Digest
 
 @[expose] public section

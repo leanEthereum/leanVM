@@ -10,14 +10,14 @@ module
 public import LeanVM.Guest.B1.Main.AggL0
 public import LeanVM.Guest.B1.Main.AggLoops
 public import LeanVM.Guest.Budget.BoundedWalk
-public import LeanVM.Guest.Memory.LoopPre
+public import LeanVM.Core.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.B1.Main.BatchPops
 public import LeanVM.Guest.B1.Fs.LeafPlaced
 public import LeanVM.Guest.B1.Common.RunsInj
-import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.aggregate_claims
 import LeanVM.Guest.Exact.Kids
@@ -25,9 +25,10 @@ import LeanVM.Guest.Exact.Pins
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Memory.LowDef
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # `aggregate_claims`, placed and bounded
@@ -54,7 +55,7 @@ its computed hints pass `pinsAll` (`agg_pinned`). `aggregate_claims_loop0`'s tre
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (BytecodeClaim)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (gen)
@@ -173,10 +174,6 @@ theorem limb0_genPow (b k : ℕ) : (gen ^ b).limb 0 * addressOfIndex k = address
 /-- A layout within another: its memory and its region. -/
 theorem memL_sub {rd : Reader} {L L' : Layout} (h : MemL rd L') (hs : ∀ q ∈ L, q ∈ L') : MemL rd L :=
   fun q hq => h q (hs q hq)
-
-theorem regionL_sub {L L' : Layout} (hs : ∀ q ∈ L, q ∈ L') {i : ℕ} (h : RegionL L i) : RegionL L' i := by
-  obtain ⟨q, hq, h1, h2⟩ := h
-  exact ⟨q, hs q hq, h1, h2⟩
 
 /-! ## The callees, placed -/
 
@@ -378,10 +375,10 @@ theorem run13_get (a k : ℕ) (hk : k < (run13 a).length) : (run13 a)[k] = .n (a
 
 theorem aggP_addrs : aggP.filterMap Stmt.addrS = [(pv 27, .n 16), (pv 10, .n 71)] := by decide +kernel
 
-theorem agg_run16 : Atom.frameAddr (pv 27) (run13 16) ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims»).body := by
+theorem agg_run16 : Atom.frameAddr (pv 27) (run13 16) ∈ blockAtoms (fn% «aggregate_claims»).body := by
   decide +kernel
 
-theorem agg_run71 : Atom.frameAddr (pv 10) (run13 71) ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims»).body := by
+theorem agg_run71 : Atom.frameAddr (pv 10) (run13 71) ∈ blockAtoms (fn% «aggregate_claims»).body := by
   decide +kernel
 
 theorem aggP_run16 : aggP[28]? = some (.atom (.frameAddr (pv 27) (run13 16))) := by kernel_rfl

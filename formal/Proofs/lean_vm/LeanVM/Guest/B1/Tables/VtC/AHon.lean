@@ -39,7 +39,7 @@ claims) is read off the parts in between (`RunsG.unbind`, `RunsG.require_inv`, `
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (termsPure)
 
@@ -233,14 +233,6 @@ theorem vt_xs5_split {xs5 : List E} (h : xs5.length = 5) :
     xs5 = xs5.take 3 ++ [xs5.getD 3 0, xs5.getD 4 0] := by
   match xs5, h with
   | [a, b, c, d, e], _ => rfl
-
-/-- The sponge after the five framework words, read as three, one and one. -/
-theorem vt_s1_eq {H : VtHonest} (hx5 : H.xs5.length = 5) :
-    ((H.s0.absorbAll (H.xs5.take 3) dsObserve).absorb (H.xs5.getD 3 0) dsObserve).absorb
-      (H.xs5.getD 4 0) dsObserve = H.s1 := by
-  unfold VtHonest.s1
-  conv_rhs => rw [vt_xs5_split hx5]
-  simp [Fs.absorbAll, List.foldl_append]
 
 /-- The sponge after the five framework words and the bytecode's value. -/
 theorem vt_sB_eq {H : VtHonest} (hx5 : H.xs5.length = 5) :

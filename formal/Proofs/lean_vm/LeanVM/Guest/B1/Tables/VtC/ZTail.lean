@@ -17,7 +17,7 @@ import LeanVM.Guest.B1.Tables.Vt.Pi
 public import LeanVM.Guest.B1.Tables.InterfaceP
 import LeanVM.Guest.B1.Bits.Templates
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
@@ -35,7 +35,7 @@ cursor `N_COL_EVALS` words past the rounds', `g^n`, the bytecode value, `rm` and
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 

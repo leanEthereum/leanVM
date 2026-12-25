@@ -21,9 +21,9 @@ of the key's input (`shSigned pk m σ 0`), so every row holds (`forsKey_sat`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.Value
-  LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
+  LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
@@ -96,14 +96,6 @@ noncomputable abbrev keyCells (rd : Reader) (bb p : E) (pk : Sphincs.PublicKey) 
     (σ : Sphincs.Signature) : List E :=
   streamCells (sphHonest pk m σ rd bb p) spC0 spTr (spKp 0) (fun j => (sv (.rv j) : Tm SphName)) spRgTm
     spRootsLast 3
-
-theorem forsRv_slot (j : ℕ) (hj : j < 4) :
-    SlotTail ((sv (.rv j) : Tm SphName).eval (sphHonest pk m σ rd bb p)) ∨ j % 2 = 0 := by
-  rcases Nat.even_or_odd' j with ⟨t, rfl | rfl⟩
-  · exact Or.inr (by omega)
-  · refine Or.inl ?_
-    rw [rv_eval, show (2 * t + 1) % 2 = 1 by omega]
-    exact (slot_facts (length_forsAt 10)).2.1
 
 /-- **The key's stream's bytes are the padded message's.** -/
 theorem keyCells_take : (cellsBytes (keyCells rd bb p pk m σ)).take 408 = keyQ pk m σ := by

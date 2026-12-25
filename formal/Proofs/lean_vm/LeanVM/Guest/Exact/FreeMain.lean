@@ -21,7 +21,7 @@ read by a `KECCAK` (`pinsPairTop`, `pinsPairLow`). `main`'s own computed hints p
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Core
 
 @[expose] public section
 

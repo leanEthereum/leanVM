@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Memory.StaticRun
-public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Core.Memory.Alloc
 
 /-!
 # The loops' checks
@@ -24,7 +24,7 @@ the core IR by ranges (`RangeOk`, `CoreMode/Gen/LoopCheck*.lean`).
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

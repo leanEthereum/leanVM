@@ -64,24 +64,6 @@ open scoped ENNReal
 
 /-! ## The error arithmetic -/
 
-/-- **A message of error `N/|E|`, `N ≤ 2^(b+64)`, ground by `b` bits, is at most `2^-128`.** -/
-theorem discount_le (b N : ℕ) (hN : N ≤ 2 ^ (b + 64)) :
-    (2 : ℝ≥0∞)⁻¹ ^ b * ((N : ℝ≥0∞) / Fintype.card E) ≤ εmsg := by
-  have hN' : (N : ℝ≥0∞) ≤ 2 ^ (b + 64) := by exact_mod_cast hN
-  rw [Protocol.card_E, εmsg, securityBits, Nat.cast_pow, Nat.cast_ofNat]
-  have h2 : (2 : ℝ≥0∞)⁻¹ ^ b * 2 ^ b = 1 := by
-    rw [← mul_pow, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), one_pow]
-  calc (2 : ℝ≥0∞)⁻¹ ^ b * ((N : ℝ≥0∞) / 2 ^ 192)
-      ≤ (2 : ℝ≥0∞)⁻¹ ^ b * (2 ^ (b + 64) / 2 ^ 192) := by gcongr
-    _ = (2 : ℝ≥0∞)⁻¹ ^ b * 2 ^ b * (2 ^ 64 / 2 ^ 192) := by
-        rw [pow_add, mul_div_assoc, mul_assoc]
-    _ = 2 ^ 64 / 2 ^ 192 := by rw [h2, one_mul]
-    _ = (2 : ℝ≥0∞)⁻¹ ^ 128 := by
-        rw [show (2 : ℝ≥0∞) ^ 192 = 2 ^ 64 * 2 ^ 128 by rw [← pow_add],
-          ENNReal.div_eq_inv_mul, ENNReal.mul_inv (by simp) (by simp),
-          mul_comm ((2 : ℝ≥0∞) ^ 64)⁻¹, mul_assoc, ENNReal.inv_mul_cancel (by simp) (by simp),
-          mul_one, ENNReal.inv_pow]
-
 /-- An error `N/|E|` with `N ≤ 2^191` is below `1`. -/
 theorem div_card_lt_one {N : ℕ} (hN : N ≤ 2 ^ 191) : (N : ℝ≥0∞) / Fintype.card E < 1 := by
   rw [Protocol.card_E, ENNReal.div_lt_iff (by simp) (by simp), one_mul]

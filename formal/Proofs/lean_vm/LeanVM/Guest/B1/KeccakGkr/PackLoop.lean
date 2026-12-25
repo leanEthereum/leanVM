@@ -11,7 +11,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.Lib
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Common.Find
@@ -40,7 +40,7 @@ rounds, prev_point, point]`) runs one round an iteration on `rounds·g^⌊y/8⌋
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

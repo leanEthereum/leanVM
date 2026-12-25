@@ -16,10 +16,13 @@ public import LeanVM.Guest.Budget.ClosedPE
 
 namespace LeanVM.Guest.Budget
 
+open LeanVM.Core
+
 @[expose] public section
 
-/-- **`main`'s families still open, every node exact**: `MainExactHyp`, with no hypothesis. -/
-theorem mainExactHyp : MainExactHyp := mainExactHyp_of_vs vsExactHyp
+/-- **`main`'s families still open, every node exact**: `MainExactHyp`, at any cells the instance reads as placed (`DeployedRuns`). -/
+theorem mainExactHyp {cert : FnId → V → ℕ} (hR : B1.VerifySub.DeployedRuns cert) : MainExactHyp cert :=
+  mainExactHyp_of_vs (vsExactHyp hR)
 
 end
 end LeanVM.Guest.Budget

@@ -15,8 +15,8 @@ public import LeanVM.Guest.B1.Sig.ThRow
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
@@ -36,8 +36,8 @@ shares with the windows below, and `his[w] = his[w + 1] x^8 + b`.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.Verifier
 
 @[expose] public section
 

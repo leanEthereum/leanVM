@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The windows a walk dispatches on (`walk_path`)
@@ -21,7 +21,7 @@ function: the checker of the certificates takes it as an obligation on the recor
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -279,14 +279,6 @@ theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
     rw [Nat.succ_mul]
     omega
 
-@[simp] theorem length_rawXmssR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (la : List E) : ∀ n x, (rawXmssR T d L la n x).length = n
-  | 0, _ => rfl
-  | n + 1, _ => congrArg (· + 1) (length_rawXmssR T L la n _)
-
-@[simp] theorem length_rawSphincsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (la : List E) : ∀ n x, (rawSphincsR T d L la n x).length = n
-  | 0, _ => rfl
-  | n + 1, _ => congrArg (· + 1) (length_rawSphincsR T L la n _)
-
 /-! ## The direct DA check, the hints -/
 
 /-- `main`'s window table (`tabsR`): a word of `main`'s frame times a constant. -/

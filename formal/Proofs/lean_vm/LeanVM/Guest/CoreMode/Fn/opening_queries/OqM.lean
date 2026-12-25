@@ -7,6 +7,7 @@
 module
 
 import LeanVM.Guest.B1.Opening.Marks
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.B1.Whir.LqSound
 import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQ
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
@@ -21,7 +22,6 @@ import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.Opening.QueriesMainW
 import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.Level0Fns
@@ -30,7 +30,7 @@ import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Whir.LqSound
 import LeanVM.Guest.B1.Opening.QueriesAllW
 import LeanVM.Guest.B1.Place.LqProof
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Bool
 
@@ -47,8 +47,8 @@ import Std.Tactic.BVDecide.Normalize.Bool
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Core.Value
 open LeanVM.Guest.CoreMode (oqC)
 open LeanVM.Protocol.Verifier (gen eOfNat)
 
@@ -86,7 +86,7 @@ theorem marks_of_meaning {sh : OqShape} {cd n N odd : ℕ} {ws : List QW} {rd : 
   · obtain ⟨k, hk, rfl⟩ := hcov j hj
     exact ⟨k, hk, (hs k hk).2⟩
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- A level's queries: `lqOdd` alone, then `lqIters` iterations of `c` each. -/
 theorem lq_count (q base : ℕ) : q = Whir.lqOdd q base + oqC base * Whir.lqIters q base := by
@@ -96,11 +96,11 @@ theorem lq_count (q base : ℕ) : q = Whir.lqOdd q base + oqC base * Whir.lqIter
 /-- **The level's marks pass down**: from `level_queries` to `opening_queries`, from it to its loop and to
 `opening_first`, and from one iteration to the next. -/
 theorem oqM_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (OqM r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (OqM r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt p hp
   have hc : c ∈ calls es := List.mem_of_getElem? hci
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
+  have hκ : r.κ ≤ 32 := le_trans (hr.log28) (by norm_num)
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
   have hcf : c.f = f := by rw [← hname, hJt]; rfl
   obtain ⟨hcal1, hcal2, hcal3⟩ := oq_callers p hp
@@ -108,8 +108,8 @@ theorem oqM_step (hr : r.Ok) :
   obtain ⟨fm, fl, hfm, hpm, hbm, hfl, hpl, htail⟩ := oqFns_all p hp
   obtain ⟨-, hb01, -, -, -⟩ := oqSide_all p hp
   -- the caller's body, in the program's relation
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
-  obtain ⟨-, hbK⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  obtain ⟨-, hbK⟩ := Res.holds_of_valid hr.fs_pos hv hfI
   have hbI : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σI fnI.body False (· = rets) :=
     holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) fnI.body id (fun _ h ↦ h) hbK
   refine ⟨fun hf1 ↦ ?_, fun hf2 ↦ ?_, fun hf3 hb1 ↦ ?_⟩
@@ -141,8 +141,8 @@ theorem oqM_step (hr : r.Ok) :
     -- the callee's records, and its meaning at its own frame
     obtain ⟨n, cd, hn1, hn11, hcd2, hcd8, hnl, hrecs, -, hT⟩ := (oqQ_all hr J hJS p.1 σ bufs kids hJt p hp).1 rfl
     obtain rfl : n = e.2.1 := n_eq hn1 hn11 hnl hq1 hq11 (by rw [p7, hlast])
-    obtain ⟨argsJ, retsJ, hvJ⟩ := hr.instValid hJS hJt
-    obtain ⟨hpJ, hbKJ⟩ := Res.holds_of_valid Res.fs_pos hvJ hfm
+    obtain ⟨argsJ, retsJ, hvJ⟩ := inst_valid' hr hJS hJt
+    obtain ⟨hpJ, hbKJ⟩ := Res.holds_of_valid hr.fs_pos hvJ hfm
     have hbJ : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σ fm.body False (· = retsJ) :=
       holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) fm.body id (fun _ h ↦ h) hbKJ
     obtain ⟨V, hU, -⟩ := Whir.frameMap_at hfm hpJ hbJ
@@ -244,7 +244,7 @@ theorem oqM_step (hr : r.Ok) :
 
 /-- **The level's marks at every honest instance of an opening function.** -/
 theorem oqM_all (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, OqM r J := by
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, OqM r J := by
   refine insts_all hr (oqM_step hr) fun J hroot f σ bufs kids hJt p hp ↦ ?_
   have hm := hroot _ _ _ _ hJt
   obtain ⟨h1, h2, h3⟩ := oq_ne_main p hp

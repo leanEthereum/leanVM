@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Regions
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Regions
+public import LeanVM.Core.Memory.Straight
 import LeanVM.Guest.B1.Sig.PopsKit
 public import LeanVM.Guest.Memory.Plain
 import Mathlib.Data.List.GetD
@@ -34,12 +34,12 @@ each holds, where each load reads and the entries popped.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
 /-- An atom that neither loads, allocates nor places a run. -/
-def _root_.LeanVM.Guest.Core.Atom.quiet : Atom → Bool
+def _root_.LeanVM.Core.Atom.quiet : Atom → Bool
   | .load .. => false
   | a => a.plain
 

@@ -19,7 +19,7 @@ public import LeanVM.Guest.B1.Sig.PopsKit
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -62,10 +62,6 @@ theorem KidsPopsOk.snoc {c : Call} {p : List Pop} (hp : c.taken = false → p = 
     ∀ {cs : List Call} {pss : List (List Pop)}, KidsPopsOk cs pss → KidsPopsOk (cs ++ [c]) (pss ++ [p])
   | _ :: _, _ :: _, h => ⟨h.1, h.2.snoc hp⟩
   | [], [], _ => ⟨hp, trivial⟩
-
-theorem RelAtInP.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
-    {ps : List Pop} (h : RelAtInP P fs cert rd R D fp n f args rets ps) : RelAtIn P fs cert rd R D fp n f args rets :=
-  RelAtInT.relAtIn h
 
 /-- **A loop entered fresh**, with its pops. -/
 theorem RelAtInCP.relAtInP {rd : Reader} {R D : ℕ → Prop} {fp B n : ℕ} {f : FnId} {args rets : List E}

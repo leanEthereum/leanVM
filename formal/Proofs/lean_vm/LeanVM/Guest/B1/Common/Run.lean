@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.Sponge
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.FinCases
@@ -33,7 +33,7 @@ import LeanVM.KernelRfl
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -240,12 +240,6 @@ theorem Fs.Sim.nonceState {s t : Fs} (h : s.Sim t) (n : E) : s.nonceState n = t.
 /-- **The words loaded through a pointer naming `S`** are a sponge `Sim` to `S`'s. -/
 theorem sim_ofWords (S : KeccakState) : (Fs.ofWords (capOf S)).Sim ⟨S, []⟩ :=
   ⟨capOf_ofCap_capOf S, rfl⟩
-
-/-- A pointer names a sponge through its capacity alone. -/
-theorem PtrOf.congr {rd : Reader} {p : E} {S S' : KeccakState} (h : PtrOf rd p S)
-    (hc : capOf S = capOf S') : PtrOf rd p S' := by
-  rw [PtrOf, ← hc]
-  exact h
 
 /-! ## Composing runs -/
 

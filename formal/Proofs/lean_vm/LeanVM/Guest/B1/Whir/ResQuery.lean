@@ -30,7 +30,7 @@ and multiplies `d_t + chain_t` over `t < ncols` (the row's words `d_t` at `bd·g
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

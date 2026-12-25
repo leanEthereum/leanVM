@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.Kids.Direct
 public import LeanVM.Guest.B1.Tables.FlatAt
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.Memory.GuestWf
 
 /-!
@@ -24,7 +24,7 @@ calling itself, `relIn_of_flat` at `C = relN rd n` gives the induction on the de
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

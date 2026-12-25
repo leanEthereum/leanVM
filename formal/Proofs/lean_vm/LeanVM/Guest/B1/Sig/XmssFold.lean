@@ -14,8 +14,8 @@ public import LeanVM.Guest.B1.Sig.XmssVerify
 
 Over Keccak-f[1600] in `Id`, a chain's walk one step further hashes the value it reached at the
 chain's address of that step (`chainWalk_succ`), and the path's fold one level further hashes the
-node it reached with the sibling at that level, ordered by the index's bit (`treeFold_succ`). A
-path window `w` of 8 bits holds the index's bit `8 w + j` at its bit `j` (`windowBit`).
+node it reached with the sibling at that level, ordered by the index's bit (`treeFold_succ`). A path
+window `w` of 8 bits holds the index's bit `8 w + j` at its bit `j`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -44,15 +44,6 @@ theorem treeFold_succ (P : PublicParameter) (key : LeafIndex) (path : Fin logLif
         else nodePayload (Id.run (treeFold (m := Id) keccakF1600 P key path z leaf)) (path ⟨z, hz⟩))) := by
   simp only [treeFold, foldPath, hz, ↓reduceDIte]
   rfl
-
-/-- **Bit `j` of a window** of 8 bits is the index's bit `8 w + j`. -/
-theorem windowBit {n w j : Nat} (hj : j < 8) :
-    n / 2 ^ (8 * w) % 256 / 2 ^ j % 2 = 0 ↔ n.testBit (8 * w + j) = false := by
-  have e : (n / 2 ^ (8 * w) % 256).testBit j = n.testBit (8 * w + j) := by
-    rw [show (256 : Nat) = 2 ^ 8 from rfl, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
-    simp [hj, Nat.add_comm]
-  rw [← e, Nat.testBit_eq_decide_div_mod_eq]
-  rcases Nat.mod_two_eq_zero_or_one (n / 2 ^ (8 * w) % 256 / 2 ^ j) with h | h <;> simp [h]
 
 end
 end LeanVM.Guest.B1.Sig

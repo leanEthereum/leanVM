@@ -20,7 +20,7 @@ dictionary whose forward table holds packed states (`FwdOK`) and a sponge the re
   partial replay calls (`LinkAsmUpTo.lean`);
 * **`skelReplayD_roots`**, `skelReplayD_spOK`: a replay appends its skeleton's commitments' shapes
   (`commitShapes`) and keeps the sponge reachable;
-* **`bytecodeWordsF_price_le`**: within `bytecodeWordsM_le`'s bound;
+* **`bytecodeWordsF_price_le`**: within the model;
 * Keccak-256's parts the hash on its own table reads (`LinkAsmHash.lean`): `blockLanes`,
   `blockInput`, `padBlock`, `seedInput`, the seed's bytes' loops.
 -/
@@ -464,7 +464,7 @@ theorem instructionSlots_price_le (i : LeanIsaInstruction) :
   have := busEntry_price_le i
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price_eq]; price_omega
 
-/-- **The bytecode's words**: within the model (`bytecodeWordsM_le`'s bound). -/
+/-- **The bytecode's words**: within the model. -/
 theorem bytecodeWordsF_price_le (prog : LeanIsaProgram) :
     bytecodeWordsFC.price prog ≤ 2 ^ prog.logSize * bcPerM + bcBaseM := by
   have hℓ := prog.logSize_le

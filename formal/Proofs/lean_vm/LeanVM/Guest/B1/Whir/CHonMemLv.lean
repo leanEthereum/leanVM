@@ -25,7 +25,7 @@ buffers' sizes (`HonStatic`) and words (`ownW_*`) at the indices the body reads:
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -87,8 +87,6 @@ theorem pos : ∀ l < c.levels.length, (c.levels.getD l default).posOff +
     (if l + 1 < c.levels.length then (c.levels.getD (l + 1) default).posOff
       else osPosTotal c) := hS.2.2.2.1
 
-theorem per {l : ℕ} (hl : l < c.levels.length) : 1 ≤ sqPer (c.levels.getD l default) := hS.2.2.2.2.1 l hl
-
 theorem mid {l : ℕ} (hl : l < c.yrLevel) : (c.levels.getD l default).logCols ≤ ligColsCap :=
   hS.2.2.2.2.2.1 l hl
 
@@ -147,7 +145,7 @@ On a memory holding the honest buffers at `b` (`OsMemA rd c b h.own`), the confi
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

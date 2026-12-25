@@ -27,6 +27,10 @@ and strings included, so that no lexer's reading of a file can hide one (a user 
   from a name built from pieces. Each restricted word also counts as the start of a longer name
   (`elabCommandTopLevel`).
 
+A file git ignores is a generated one (`.gitignore`), and holds data and proofs only: it also fails on the words that
+define syntax, a tactic or code run at elaboration (`GENERATED_PATTERN`: `macro`, `elab`, `syntax`, `initialize`, ...),
+which could build an option's name from pieces, on every attribute but `@[expose]`, which could register one, and on `set_option` of any other option than those the generators set.
+
 A word glued after a digit (`1unsafe`) still counts: Lean reads the digit as a literal of its own.
 
 Outside comments, where `#print axioms` and the axiom footprint also catch them, fails on `sorry`,
@@ -90,6 +94,15 @@ RAW_PATTERN = re.compile(
 # Searched outside comments: the axiom footprint reports them wherever they hide.
 CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«`'])" + START + r"axiom\b(?!['?!])")
 
+# Searched in the raw text of a generated file besides.
+GENERATED_PATTERN = re.compile(
+    START + r"(?:macro|macro_rules|elab|elab_rules|by_elab|syntax|declare_syntax_cat|initialize|builtin_initialize|"
+    r"d?simproc|d?simproc_decl|run_tac)\b"
+    r"|@\[(?!expose\])"
+    r"|\battribute\b"
+    r"|\$\("
+    r"|\bset_option\b(?! (?:Elab\.async|maxRecDepth|maxHeartbeats|linter\.all|compiler\.extract_closed) )")
+
 # The benign uses of the restricted words, by file (its path in the repository) and word, with the reason. None of
 # these files sets an option but `Elab.async`, so every `addDecl` here runs under the options of the
 # command that called it, which the searches above see; and none elaborates text or syntax it did not
@@ -99,7 +112,7 @@ ALLOWED = {
     ("formal/Proofs/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
         "`kernel_rfl` sets `Elab.async` to false, so that `mkAuxLemma` adds its lemma, checked by the "
         "kernel, before the tactic returns",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/VcTactic.lean", "withOptions"):
+    ("formal/Proofs/lean_vm/LeanVM/Core/VcTactic.lean", "withOptions"):
         "`vc` sets `Elab.async` to false, so that the kernel checks each cut's auxiliary theorems at once "
         "and a rejection fails the tactic",
     ("formal/Proofs/lean_vm/LeanVM/Guest/OffsetOf.lean", "addDecl"):
@@ -153,8 +166,6 @@ ALLOWED = {
         "a test's tactic runs `subst_vars; exact Iff.rfl` from its own quotation",
     ("formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "run_meta"):
         "a test that walks the constants a definition reaches and logs them; it adds nothing",
-    ("formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "#eval"):
-        "prints compiled programs",
     ("formal/Proofs/lean_vm/scripts/decoder-tables-entries.lean", "#eval"):
         "a script that prints the decoder tables' entries",
     ("formal/Proofs/lean_vm/scripts/decoder-tables-inputs.lean", "#eval"):
@@ -165,21 +176,9 @@ ALLOWED = {
         "a script that prints the values owning leanSPHINCS's reader's names; it adds nothing",
     ("formal/Proofs/lean_vm/LeanVM/Guest/B1/FnFirewall.lean", "#eval"):
         "a firewall: reads the imported modules' headers and fails the build when one reaches a forbidden module",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/B2C/CertFirewallVerifier.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/Bridge/Firewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/lean_vm/LeanVM/Guest/Fast/Firewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/lean_vm/LeanVM/Guest/GenericFirewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/Mode/Firewall.lean", "#eval"):
-        "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/ViewFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
@@ -304,8 +303,9 @@ def read_lean(path: str, reader: str = "Lean") -> tuple[str, list[str]]:
     return text, hits
 
 
-def scan(path: str, top: str = "") -> list[str]:
-    """The escapes in `path`; `top` is the repository's root, which `ALLOWED`'s paths start from."""
+def scan(path: str, top: str = "", generated: bool = False) -> list[str]:
+    """The escapes in `path`; `top` is the repository's root, which `ALLOWED`'s paths start from; `generated` files are
+    also searched for `GENERATED_PATTERN`."""
     text, hits = read_lean(path)
     original = text.split("\n")
     rel = os.path.relpath(os.path.realpath(path), top).replace(os.sep, "/") if top else ""
@@ -317,7 +317,10 @@ def scan(path: str, top: str = "") -> list[str]:
     # it, which both lookbehinds, the lookahead and `\b` accept. So a text with no raw match has none
     # once stripped.
     stripped = strip_comments(text) if CODE_PATTERN.search(text) else ""
-    for pattern, source in ((RAW_PATTERN, text), (CODE_PATTERN, stripped)):
+    searches = [(RAW_PATTERN, text), (CODE_PATTERN, stripped)]
+    if generated:
+        searches.append((GENERATED_PATTERN, text))
+    for pattern, source in searches:
         for m in pattern.finditer(source):
             k = text.count("\n", 0, m.start())
             if m.group(0) not in allowed and k not in seen:
@@ -359,6 +362,13 @@ def tracked_hits(path: str) -> list[str]:
     return hits
 
 
+def ignored(path: str) -> set[str]:
+    """The real paths of the files git ignores at or under `path`, those in an ignored directory included."""
+    base, spec = (path, ".") if os.path.isdir(path) else (os.path.dirname(path) or ".", os.path.basename(path))
+    files = git(path, "ls-files", "-o", "-i", "--exclude-standard", "-z", "--", spec, ":(exclude,glob)**/.lake/**")
+    return {os.path.realpath(os.path.join(base, f)) for f in files.split("\0") if f}
+
+
 def main(dirs: list[str]) -> int:
     if not dirs:
         print(__doc__, file=sys.stderr)
@@ -368,8 +378,9 @@ def main(dirs: list[str]) -> int:
         hits += tracked_hits(d)
         top = git(d, "rev-parse", "--show-toplevel").strip()
         top = os.path.realpath(top)
+        generated = ignored(d)
         if os.path.isfile(d):
-            hits += scan(d, top)
+            hits += scan(d, top, os.path.realpath(d) in generated)
             continue
         paths = []
         for root, subdirs, files in os.walk(d):
@@ -377,11 +388,12 @@ def main(dirs: list[str]) -> int:
             for name in sorted(files):
                 if name.endswith(".lean"):
                     paths.append(os.path.join(root, name))
+        kinds = [os.path.realpath(p) in generated for p in paths]
         if len(paths) < 64:
-            results = [scan(p, top) for p in paths]
+            results = [scan(p, top, g) for p, g in zip(paths, kinds)]
         else:
             with concurrent.futures.ProcessPoolExecutor() as pool:
-                results = list(pool.map(scan, paths, itertools.repeat(top), chunksize=16))
+                results = list(pool.map(scan, paths, itertools.repeat(top), kinds, chunksize=16))
         for r in results:
             hits += r
     for h in hits:

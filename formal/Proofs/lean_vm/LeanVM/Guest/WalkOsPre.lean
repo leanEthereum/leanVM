@@ -7,12 +7,15 @@
 
 module
 
-public import LeanVM.Guest.WalkOsDefs
+public import LeanVM.Guest.B1.Whir.Loops
+public import LeanVM.Guest.B1.Bits.QueryWindowsT
+public import LeanVM.Guest.B1.Whir.HelperTables
+public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Whir.LpSound
 import LeanVM.Guest.B1.Opening.QueriesWalk
 import LeanVM.Guest.B1.Bits.QueryWindowsAll
 import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `level_positions`' records
@@ -26,8 +29,8 @@ import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.B1.Whir LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Guest.B1.Whir LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -54,24 +57,6 @@ theorem qWins_of_lp {S d cd n : ℕ} (hd : 1 ≤ 192 / d) (hq : n + 1 ≤ S * (1
   rw [loadHolds_mul_gen_pow, he] at hptr
   rw [loadHolds_unique hw hptr]
   exact winsP_of_run hrun
-
-/-- **A call of `level_positions`** of `lpTable` at `[w0, t0, queries, tabs, g^S]`, the table at
-`tabs`: the records below `g^n` at `queries` hold pointers to path windows, `n + 1` queries its
-`S` squeezes cover. -/
-theorem lp_walk {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read)
-    {e : FnId × FnId × ℕ × ℕ}
-    (he : e ∈ lpTable) {S n : ℕ} (hn : n < 992) (hcov : lpCovers S n e.2.2.1 e.2.2.2 = true)
-    {args rets : List E} (hwt : WinTabs rd (args.getD 3 0)) (hSg : args.getD 4 0 = gen ^ S)
-    (hrel : coreProgram.Rel rd e.1 args rets) :
-    QWins rd (e.2.2.1 - e.2.2.2) (args.getD 2 0) (gen ^ n) := by
-  obtain ⟨hf, hl⟩ := lpTable_ok e he
-  simp only [lpCovers, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq, beq_iff_eq,
-    List.contains_iff_mem] at hcov
-  obtain ⟨⟨⟨⟨⟨hq, hper⟩, hpw⟩, hs0⟩, hso⟩, hshape⟩ := hcov
-  have hm := Whir.lp_sound hf hl hpw hs0 hso
-    (fun a r ha hc ↦ hrd ▸ decode_query_windows_all_holds _ hshape hκ L rd hrd a r (hrd ▸ ha) hc)
-    hwt hSg hrel
-  exact qWins_of_lp hper hq hn hm
 
 end
 end LeanVM.Guest.End

@@ -9,11 +9,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.Bridge.WitDefs
+public import LeanVM.Guest.Bridge.PairDefs
 public import LeanVM.Guest.Memory.ScopeDefs
 public import LeanVM.Guest.CoreMode.Gen.CarryNzList
 public import LeanVM.Guest.Data.Pows
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 
@@ -44,7 +44,7 @@ pinned in its own body (`upChk`).
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (spine armSpines allocOf loadPtr ptrOk blockAll)
 
 @[expose] public section

@@ -88,7 +88,7 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
     rwa [length_siteRun] at this
   have hsr : ∀ k n, k + n < 2 ^ 63 →
       Auto.LeanVM.Guest.DecodeR.siteRun.c0.price T.l0Row k n ≤ n * 1200 + 1000 :=
-    fun k n hk ↦ siteRun_le hT.l0Row hk
+    fun k n hk ↦ siteRun_le hT.l0Row.s hk
   have hrow : ∀ fr z k n, z < 2 ^ 64 → n ≤ 64 →
       Auto.LeanVM.Guest.DecodeR.l0RowR.c0.price d L fr z (siteRun T.l0Row k n) ≤
         64 * (cW + 2100) + z * 900 + 2000 := fun fr z k n hz hn ↦ by
@@ -103,9 +103,9 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
   have hgd : ∀ (l : List ℕ) i, i < 128 → List.getD.c0.price l i 1 ≤ 300 * i + 420 :=
     fun l i hi ↦ Sharp.getD_le l (by omega) 1
   have e0 := level0RowFns_le
-  have e1 := siteRun_le hT.oqFnOdd (k := sh * 5) (n := 5) (by omega)
+  have e1 := siteRun_le hT.oqFnOdd.s (k := sh * 5) (n := 5) (by omega)
   have e2 := fwList_siteRun_le h ff hT.oqFnOdd (sh * 5) 5
-  have e3 := siteRun_le hT.oqFnSibs (k := sh * Guest.Sites.oqSibMax) (n := 2 * s.pd)
+  have e3 := siteRun_le hT.oqFnSibs.s (k := sh * Guest.Sites.oqSibMax) (n := 2 * s.pd)
     (by unfold Guest.Sites.oqSibMax; omega)
   have hz := Guest.DecodeR.logGTR_lt d
     ((fwList d L ff (siteRun T.oqFnOdd (sh * 5) 5)).toArray.getD 0 0) (b := 128) (by omega)
@@ -217,7 +217,7 @@ theorem openedR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tabs
   unfold openedM
   with_reducible generalize Guest.B1.Whir.oqShapeAt c.sh = S at *
   with_reducible generalize S.oq = s at *
-  bound_with [siteRun_le hT.oqFnArgs, siteRun_le hT.oqFnFirst,
+  bound_with [siteRun_le hT.oqFnArgs.s, siteRun_le hT.oqFnFirst.s,
     fwList_siteRun_le h (ha := hT.oqFnArgs), fwList_siteRun_le h (ha := hT.oqFnFirst),
     frR_le8 h, oqOddR_le h hT s hsh hD, oqItersR_args_le h hT c s hb hf hsh hD, appendOdd_le]
   bound_ops
@@ -282,7 +282,7 @@ theorem levelR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
   gen_apps LeanVM.Guest.DecodeR.frR
   unfold levelM
   simp only [List.size_toArray, length_fwList, length_siteRun]
-  bound_with [siteRun_le hT.osCallWords, siteRun_le hT.lqWords,
+  bound_with [siteRun_le hT.osCallWords.s, siteRun_le hT.lqWords.s,
     fwList_siteRun_le h (ha := hT.osCallWords), fwList_siteRun_le h (ha := hT.lqWords),
     frR_le9 h, frR_le9' h, lqOdd_le (q := c.queries) (base := c.base) (by omega) (by omega),
     lqIters_le (q := c.queries) (base := c.base) (by omega) (by omega),

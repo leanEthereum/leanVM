@@ -29,8 +29,8 @@ and the honest data's equalities, with the level's calls' values (`cvMid`, `cvFi
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 @[expose] public section
@@ -144,12 +144,6 @@ theorem allocsAt_one {σ : Val} {ss : List Stmt} {a1 s1 : ℕ}
 theorem allocsAt_nil {σ : Val} {ss : List Stmt} (hf : ss.filterMap Stmt.allocSz = []) :
     AllocsAt σ ss = [] := by
   simp [AllocsAt, hf]
-
-/-! ## The sponge's memory -/
-
-/-- The parameter pointer names the state entering level `0`. -/
-theorem OsSpMemA.fs0 {rd : Reader} {c : OsCfg} {Sp : OsSpD} (h : OsSpMemA rd c Sp) :
-    PtrAt rd Sp.fs0 Sp.S0 := h.1
 
 /-! ## A non-final level -/
 

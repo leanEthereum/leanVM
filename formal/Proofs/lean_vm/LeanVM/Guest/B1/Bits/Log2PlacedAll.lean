@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Bits.Log2PlacedAll
 
-  The deployed specializations of `log2_ceil_in_the_exponent` (floors `0` and `16`), placed and
-  bounded, and their `CompleteAtD` / `CompleteAtDTB` forms.
+  The deployed specializations of `log2_ceil_in_the_exponent` (floors `0` and `16`), placed and bounded, and
+  their `CompleteAtDTB` forms.
 -/
 
 module
@@ -22,7 +22,7 @@ For `6 ≤ κ`, `N < 2^34` and `L = max fl (log2Ceil N) < 34`: on `g^N` and the 
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

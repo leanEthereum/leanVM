@@ -3,13 +3,13 @@
 `fn/<f>.py` holds what the core route knows of the source function `f` alone: its specializations' and loops' rules
 (`src(k)` maps a core name to its source function, and a rule file names only its own), as module-level tables and
 hooks. The generators read them through this module, merged; none of them names a function, but for the exceptions
-`LeanVM/Guest/CoreMode/Assemble.lean` lists (the root `main`, `monocall.py`'s claim list, the whole-program checks' ranges). A
+(the root `main`, `monocall.py`'s claim list, the whole-program checks' ranges). A
 guest edit to one function changes that function's rule file at most (but for those exceptions); an edit to an
 inlined helper is an edit to every function that inlines it, and a positional name (an expansion path, `@k`, `~k`)
 can shift on an insertion before it, which the Lean side then reports.
 
 Tables (each a dict by core name, or a list of entries whose first field is a core name):
-  FEATURES     inference feature sets tried after the generic ones (`callcres.py`), a list of extra sets
+  FEATURES     inference feature sets tried after the generic ones (`callcres.py`), a list of extra sets (`-f` removes `f`)
   EXP_FACTS    `(k, parameter, offset, bound)` (`Res.expFacts`); DIM_FACTS `(k, base, bound, pairs)` (`Res.dimFacts`)
   EXP_VALS     `(k, value, bound)`: a value `g^e`, `e < bound` (`CoreMode.expVal`)
   ST_LOOPS     stream-cursor loops `(D, v, S)` (`CoreMode.stLoops`)
@@ -20,7 +20,6 @@ Tables (each a dict by core name, or a list of entries whose first field is a co
   SEM_XPOST, SEM_XPRE: the semantic contracts' exemptions of the static signatures (`sem.py`, `CFun.xpost`, `xpre`)
   FA_STORES    functions whose loads through their own frame runs' addresses, of cells their frame has written, are
                stores (`infer.FA_STORES`)
-  CORE_WIN, PAIR_WIN, FRAME_WIN: functions checked in windows of their own sizes, and the sizes (`windows.py`)
   The counts (`scripts/count`, by stable name; `gen.py`, `vscount.py` name no function):
   STATIC       the entry's statically bounded callees `Count/Static.lean` bounds: `(order, kind, Lean name)`, kind
                `const`, `loop` or one its `count_static` writes
@@ -40,7 +39,7 @@ Hooks (functions; each answers for its own core names only, else `None`/`False`)
                    parameter as a selector
   res_filter(k, r) whether the solver may state residual `r` (`emitc.RES_FILTER`); fact(EM, base): the solver's
                    exponent facts of the function's family
-  gl(k, np)        the caller's cells linked to a ghost family's or a frame loop's slots (`CoreMode.mlGl`, `cmGl`),
+  gl(k, np)        the caller's cells linked to a ghost family's or a frame loop's slots,
                    `{d: (slot, k)}`, `np` its parameters' count
   split(k)         `(x, n)`: its heap certificate split at the top-level selector `x` of `n` arms (`HCert.arms`)
   own_gen()        its own generated data: `{f: (what, text)}`, the module `CoreMode/Gen/Own/<f>.lean` (`fnreg.py`)
@@ -57,7 +56,6 @@ Count hooks (`scripts/count`; a function's may name its callees, as its counts a
 import copy, os, re, sys, glob, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 FN = os.path.join(HERE, 'fn')
-SOURCE = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Source.lean')
 CONSTS = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Consts.lean')
 VALNAMES = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'ValNames')
 
@@ -206,23 +204,13 @@ def some(name, *args):
     return any(h(*args) for h in hooks(name))
 
 
-_PARAMS = {}
-
-
 def param(f, p):
-    """`param% f "p"`: the position of source function `f`'s parameter `p` (`Data/Source.lean`), every one up to it a
-    runtime scalar."""
-    if not _PARAMS:
-        t = open(SOURCE, encoding='utf-8').read()
-        for name, ps in re.findall(r'def fn_(\w+) : Func :=\s*data% ⟨"[^"]*", \[(.*?)\], \[', t, re.S):
-            _PARAMS[name] = re.findall(r'⟨"([^"]+)", \(([^)]*)\)⟩', ps)
-    ps = _PARAMS[f]
-    for i, (n, kind) in enumerate(ps):
-        if kind != '.runtime .scalar':
-            break
-        if n == p:
-            return i
-    raise SystemExit('fnrules: %s has no runtime scalar parameter %s up front' % (f, p))
+    """`param% f "p"`: the cell of guest function `f`'s one-cell parameter `p` (`coredata.params`)."""
+    from coredata import params
+    ps = params(f)
+    if p not in ps:
+        raise SystemExit('fnrules: %s has no one-cell parameter %s at a numeral cell' % (f, p))
+    return ps[p]
 
 
 def fn_ids(names):

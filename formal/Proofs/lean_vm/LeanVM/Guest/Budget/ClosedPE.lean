@@ -4,7 +4,7 @@
   `main` within the deployed budget with its tree's pops and every node exact (`MainCompletePE`), given the E forms
   of the families still open.
 
-  `MainCompleteP` with every node of `main`'s tree exact on the memory.
+  `main` within the deployed budget, its tree's pops the honest pushes and every node of it exact on the memory.
 -/
 
 module
@@ -14,14 +14,13 @@ import LeanVM.Guest.B1.Main.MainLoop3E
 import LeanVM.Guest.Exact.MainLoop2
 import LeanVM.Guest.B1.Main.L5E
 import LeanVM.Guest.B1.Main.VsDeployedE
-import LeanVM.Guest.B2C.RunsInj
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Budget.DeployedBudget
 public import LeanVM.Guest.Budget.ClosedDefs
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
 import LeanVM.Guest.B1.Main.MainGoalsClR
 import LeanVM.Guest.Count.Instances
-import LeanVM.Guest.B2C.RunsFit
 import LeanVM.Guest.Budget.BoundedE
 import LeanVM.Guest.Start
 public import LeanVM.Guest.Budget.FinalP
@@ -32,20 +31,20 @@ import Clean.Circuit.Basic
 /-!
 # `main` within the budget, with its pops, every node exact
 
-`MainCompletePE`: `MainCompleteP`, the tree also `Every (ExactAt …)` on the memory; `MainCompletePE.toP`.
-`mainComplete_of_boundsPE`: `MainCompletePE` from `main`'s completeness within a words bound, its tree's counts, pops
-and exactness. `mainComplete_of_mainPE`: from `main_honest_budgetBRE` (route S `MainPopsS`, route R `MainGoalsRR`, the
-callees with computed hints also in their E forms, `MainGoalsRE` and `aggregate_claims`'), the callees' entries
-against their segments (`MainSegs`), `main`'s node exact by `main_every`. `mainComplete_budgetPE`: within
-`mainBudget`.
+`MainCompletePE`: `main` complete within the budget by a tree popping `Hints.honestPushes`, stream by stream
+(`SameStreams`), and `Every (ExactAt …)` on the memory. `mainComplete_of_boundsPE`: `MainCompletePE` from
+`main`'s completeness within a words bound, its tree's counts, pops and exactness. `mainComplete_of_mainPE`:
+from `main_honest_budgetBRE` (route S `MainPopsS`, route R `MainGoalsRR`, the callees with computed hints also
+in their E forms, `MainGoalsRE` and `aggregate_claims`'), the callees' entries against their segments
+(`MainSegs`), `main`'s node exact by `main_every`. `mainComplete_budgetPE`: within `mainBudget`.
 -/
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Guest.Completeness
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest.Completeness
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode bytecode_length words_le_of_size)
+open LeanVM.Guest.End (Budget work hdrOf bytecode bytecode_length words_le_of_size)
 open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTBR)
 open LeanVM.Guest.B1.Main (Bmain mainBsH hm hData mainPredsH hDvNH MainStatics hData_bounds childBv
   MainPops MainPopsS MainGoalsRR MainGoalsRE mainPredsHP main_honest_budgetBRE main_tree_popsR kidsT_imp mTsR_imp mTsR
@@ -54,7 +53,8 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- **`MainCompleteP`, every node exact**: the tree also exact at every node on the memory. -/
+/-- **`main` complete within the budget**: by a tree that pops the honest pushes, stream by stream, and is
+exact at every node on the memory. -/
 def MainCompletePE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ) (b : Budget) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     b.size (work s w) ≤ 2 ^ 30 →
@@ -69,13 +69,6 @@ def MainCompletePE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree �
             SameStreams (t.pops coreProgram rd)
               (Hints.honestPushes bytecode iv s w) ∧
             t.Every (ExactAt coreProgram rd)
-
-theorem MainCompletePE.toP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {cnt : Tree → Opcode → ℕ}
-    {b : Budget} (h : MainCompletePE fs cert cnt b) : MainCompleteP fs cert cnt b := fun iv s w h1 h2 h3 h4 =>
-  let ⟨N, L, a1, a2, a3, a4, hr⟩ := h iv s w h1 h2 h3 h4
-  ⟨N, L, a1, a2, a3, a4, fun rd hl hL h0 h1 =>
-    let ⟨t, b1, b2, b3, b4, b5, b6, b7, b8, _⟩ := hr rd hl hL h0 h1
-    ⟨t, b1, b2, b3, b4, b5, b6, b7, b8⟩⟩
 
 theorem loadHolds_one {rd : Reader} {x : E} (h : rd 1 = some x) : LoadHolds rd 1 0 x := by
   rw [one_eq_ofK]
@@ -298,7 +291,7 @@ other callees exact for free, the children's loops' route R forms their E forms'
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.End (bytecode bytecode_length)
@@ -310,10 +303,11 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 /-- **`main` is complete within the deployed budget with its pops, every node exact**, given the E forms of
 `main_loop2`, `main_loop3` and the children's loops (`MainExactHyp`). -/
-theorem mainCompletePE_deployed (hE : MainExactHyp) :
-    MainCompletePE B2C.fs B2C.cert B2C.cnt (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)) :=
-  mainComplete_budgetPE B2C.fs B2C.cert B2C.cnt (Pvs := deployedVsT) (Q := mainPopsD)
-    (B2C.ωArm B2C.xmssArmC) B2C.jtSets Count.mainCounts (B2C.two_le_fs _)
+theorem mainCompletePE_deployed {cert : FnId → V → ℕ} (hR : B1.VerifySub.DeployedRuns cert)
+    (hE : MainExactHyp cert) :
+    MainCompletePE Deployed.fs cert Deployed.cnt (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)) :=
+  mainComplete_budgetPE Deployed.fs cert Deployed.cnt (Pvs := deployedVsT) (Q := mainPopsD)
+    (Deployed.ωArm Deployed.xmssArmC) Deployed.jtSets Count.mainCounts (Deployed.two_le_fs _)
     Count.mainStatics
     (fun _ _ _ _ hl _ => ⟨B1.Main.mainPopsS_l1 hl fun _ => rfl, B1.Main.mainPopsS_l2 hl fun _ => rfl⟩)
     (fun _ _ _ hr hl hok =>
@@ -321,18 +315,18 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
         cls := B1.Main.mainGoalClSR hl Count.mainStatics fun _ => rfl
         l3 := B1.Main.mainGoalsRR_l3 hr hl Count.mainStatics.main fun _ => rfl
         l4 := B1.Main.mainGoalsRR_l4 hr hl Count.mainStatics.main fun _ => rfl
-        dv := B1.Main.mainGoalsRR_dv B2C.fs B2C.cert 0 hr B2C.runsFit Count.mainStatics fun _ => rfl
+        dv := B1.Main.mainGoalsRR_dv Deployed.fs cert 0 hr hR.fit Count.mainStatics fun _ => rfl
         l5 := fun h0 => ((hE _ _ _ hr hl hok).l5 h0).mono le_rfl fun _ _ h => h.1
         l6 := fun h0 => ((hE _ _ _ hr hl hok).l6 h0).mono le_rfl fun _ _ h => h.1
-        ag := B1.Main.mainGoalsRR_ag B2C.fs B2C.cert 0 bytecode_length hr hl B2C.runsFit B2C.runsInj Count.mainStatics fun _ => rfl })
-    hE (fun _ _ _ hr hl => B1.Main.mainGoalsRR_agE B2C.fs B2C.cert 0 bytecode_length hr hl B2C.runsFit B2C.runsInj Count.mainStatics fun _ => rfl)
+        ag := B1.Main.mainGoalsRR_ag Deployed.fs cert 0 bytecode_length hr hl hR.fit hR.inj Count.mainStatics fun _ => rfl })
+    hE (fun _ _ _ hr hl => B1.Main.mainGoalsRR_agE Deployed.fs cert 0 bytecode_length hr hl hR.fit hR.inj Count.mainStatics fun _ => rfl)
     (fun _ _ _ hr hl rd =>
       ⟨B1.Main.mainSegs_cx (fun _ => rfl) rd, B1.Main.mainSegs_cs (fun _ => rfl) rd,
         B1.Main.mainSegs_d0 (fun _ => rfl) rd, B1.Main.mainSegs_d1 (fun _ => rfl) rd,
         B1.Main.mainSegs_r2 hr (fun _ => rfl) rd, B1.Main.mainSegs_r3 hr (fun _ => rfl) rd,
         B1.Main.mainSegs_da hr (fun _ => rfl) rd, B1.Main.mainSegs_kids hl (fun _ => rfl) (fun _ => rfl) rd,
         B1.Main.mainSegs_agg (fun _ => rfl) rd⟩)
-    (B2C.cnt_le_weight_arm B2C.xmssArmC B2C.xmssArmC_spec) l5C ccS l6V
+    (Deployed.cnt_le_weight_arm Deployed.xmssArmC Deployed.xmssArmC_spec) l5C ccS l6V
     (fun _ _ _ _ hl op _ _ _ _ _ hv hb hT => l5_honest_weight_le op hl hv hb hT)
     fun _ _ _ _ _ op _ _ _ _ _ hv hb hT =>
       l6_honest_weight_le op (fun _ hc _ _ _ _ hP hv hb => by
@@ -341,25 +335,25 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
 
 /-- **Each child's `verify_sub` call at the deployed instance, every node exact**: `verifySubGoalsTBR_deployedE`'s trees
 also exact on the memory. -/
-def VsExactHyp : Prop :=
+def VsExactHyp (cert : FnId → V → ℕ) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → ChildrenOk bytecode iv w →
-    VerifySubGoalsTBR B2C.fs B2C.cert 0 iv s w
+    VerifySubGoalsTBR Deployed.fs cert 0 iv s w
       (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode iv w c)) ∧
         t.Every (ExactAt coreProgram rd))
       (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
 
 /-- **`MainExactHyp` given each child's `verify_sub` call's trees exact**: `main_loop2` exact for free, `main_loop3` by
 `mainGoalsRE_l4`, the children's statements' loop by `mainGoalsRR_l5E`, their proofs' loop by `mainGoalsRR_l6E`. -/
-theorem mainExactHyp_of_vs (h : VsExactHyp) : MainExactHyp := fun iv s w hr hl hok =>
+theorem mainExactHyp_of_vs {cert : FnId → V → ℕ} (h : VsExactHyp cert) : MainExactHyp cert := fun iv s w hr hl hok =>
   { l3 := fun h0 => (B1.Main.mainGoalsRR_l3 hr hl Count.mainStatics.main (fun _ => rfl) h0).andEvery
       (B1.everyOn_exact main_loop2_exactFree)
     l4 := B1.Main.mainGoalsRE_l4 hr hl Count.mainStatics.main fun _ => rfl
-    l5 := B1.Main.mainGoalsRR_l5E bytecode_length hr hl Count.mainStatics (childListPopsHyp _ _ _ hr hl) fun _ => rfl
+    l5 := B1.Main.mainGoalsRR_l5E bytecode_length hr hl Count.mainStatics (childListPopsHyp cert _ _ _ hr hl) fun _ => rfl
     l6 := B1.Main.mainGoalsRR_l6E bytecode_length hr hl (h iv s w hr hok) fun _ => rfl }
 
 /-- **Each child's `verify_sub` call at the deployed instance, every node exact.** -/
-theorem vsExactHyp : VsExactHyp :=
-  fun _ _ _ hr hok => B1.Main.verifySubGoalsTBR_deployedE hr hok
+theorem vsExactHyp {cert : FnId → V → ℕ} (hR : B1.VerifySub.DeployedRuns cert) : VsExactHyp cert :=
+  fun _ _ _ hr hok => B1.Main.verifySubGoalsTBR_deployedE hR hr hok
 
 end
 end LeanVM.Guest.Budget

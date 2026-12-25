@@ -29,7 +29,7 @@ reads the frame through that function's certificate.
 ## The replayed frame map, keyed by index
 
 `Located.frameVFast` (`Located/ReplayFast.lean`) looks a call up in the entry table at its
-callee's index and reads the frame through that function's certificate.
+callee's index and reads the frame through that function's place codes.
 
 * `frameVFastN pre states rd j`: the same lookup at `canonIndex j`; `frameVFastN_eq`: it is
   `frameVFast` at `canonIndex j`, for every `j`.
@@ -40,7 +40,7 @@ Apart from `Fast/Decode.lean` (the deployed decoder through it), so that the com
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1 LeanVM.Node
 open LeanVM.Guest.Located LeanVM.Extraction.Fast
 
 attribute [local instance] lexOrd
@@ -48,12 +48,12 @@ attribute [local instance] lexOrd
 @[expose] public section
 
 /-- **The replayed frame map, keyed by index** (`frameVFast`): the call of function
-`canonIndex j` looked up in the entry table, its frame read through `certOf`. -/
-noncomputable def frameVFastN (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
+`canonIndex j` looked up in the entry table, its frame read through its place codes. -/
+def frameVFastN (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
     NFrames :=
   let table := entryTable pre states rd
   fun j args rets ↦ match table.get? (callKey (canonIndex j) args rets) with
-    | some fp => fun v ↦ wordWith rd fp ((certOf (canonIndex j)).locs.getD v.idx 0)
+    | some fp => fun v ↦ placeWith rd fp ((DecoderTables.guestPlaces.getD (canonIndex j) #[]).getD v.idx 0)
     | none => fun _ ↦ 0
 
 /-- **Through `canonIndex`, the replayed frame map is `frameVFast`.** -/
@@ -66,7 +66,7 @@ end LeanVM.Guest.Fast
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Node
 open LeanVM.Guest.Located LeanVM.Extraction.Fast
 
 attribute [local instance] lexOrd
@@ -110,7 +110,7 @@ theorem decode_eq_numbered {dl : K → Option ℕ} (hdl : DiscreteLogSpec dl) {�
       let rdr := readTable memT L
       let states := statesTable memT (Extraction.Fast.powTable guestProgram.logSize) guestProgram L
         replayFuel ⟨addressOfIndex 0, 1⟩
-      let Vn := frameVFastN (preTest rdr) states rdr
+      let Vn := frameVFastN (selfTest rdr) states rdr
       let σ := End.mainValWith rdr
       ⟨B1.Main.decIv σ, B1.Main.decStmt σ rdr, decWitN End.bytecode σ rdr Vn (cursorLenWith dl)⟩ := by
   have hV (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :

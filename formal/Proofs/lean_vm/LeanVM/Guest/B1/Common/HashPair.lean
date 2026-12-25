@@ -6,11 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Core.Value.KeccakLayout
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

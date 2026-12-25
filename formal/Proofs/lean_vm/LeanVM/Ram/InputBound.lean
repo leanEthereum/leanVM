@@ -28,7 +28,7 @@ stack size and the number of permutation queries. Where the verifier accepts, th
   (`proof_length_of_accepts`).
 
 The bound holds for the verifier over any permutation in any monad whose support is exact
-(`extractorInput_length_le`), so in the experiment (`extractorInput_length_le_of_mem_support`).
+(`extractorInput_length_le`), so in the experiment.
 -/
 
 namespace LeanVM.Ram
@@ -423,27 +423,6 @@ theorem extractorInput_length_le_of_accepts {program : LeanIsaProgram} {input : 
     (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv program input transcript proof).length ≤
       inputBound (permutationQueriesVcv transcript).length :=
   extractorInput_length_le Common.queryPermutation transcript h
-
-/-- **The extractor's input is short on every accepted outcome** of the knowledge-soundness
-experiment. -/
-theorem extractorInput_length_le_of_mem_support {adversary : RandomPermutationAdversaryVcv}
-    {outcome : ExperimentOutcomeVcv}
-    (ho : outcome ∈ support (knowledgeSoundnessExperimentVcv adversary))
-    (hacc : outcome.accepted = true) :
-    (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv outcome.program outcome.input
-        outcome.transcript outcome.proof).length ≤
-      inputBound (permutationQueriesVcv outcome.transcript).length := by
-  refine extractorInput_length_le Common.queryPermutation _ ?_
-  unfold knowledgeSoundnessExperimentVcv Common.runWithRandomPermutation at ho
-  have ho := OracleComp.support_simulateQ_run'_subset _ _ _ ho
-  rw [mem_support_bind_iff] at ho
-  obtain ⟨⟨⟨⟨program, input⟩, proof⟩, transcript⟩, -, ho⟩ := ho
-  rw [mem_support_bind_iff] at ho
-  obtain ⟨accepted, hv, ho⟩ := ho
-  rw [mem_support_pure_iff] at ho
-  subst ho
-  subst hacc
-  exact hv
 
 end
 

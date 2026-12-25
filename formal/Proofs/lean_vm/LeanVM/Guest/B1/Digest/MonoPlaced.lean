@@ -18,8 +18,8 @@ import LeanVM.Guest.B1.Digest.ChainKids
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono
@@ -37,8 +37,8 @@ valuation of it runs the straight body, its callees the loops (`MonoLoopPlaced`)
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.Ref LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Guest.Ref LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (flEvs LowDef Kid KidsDTBR kidsBoundL CompleteAtDTBR Returns flatCalls bufL OutsOk CallsMatch)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append spliceS)

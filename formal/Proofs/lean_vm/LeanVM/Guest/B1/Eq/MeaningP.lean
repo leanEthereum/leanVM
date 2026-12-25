@@ -14,7 +14,7 @@ public import Spec.Verifier.Multilinear
 /-!
 # Multilinear primitives: meanings
 
-For each function of the guest (`lean_ethereum.py`, G below) its meaning
+For each function of the guest (`Guest/Program`, G below) its meaning
 on its argument and return words, and `…_Spec`, the statement that its core IR relation is that
 meaning (proved as `…_holds`). The inline helpers `eqtree`, `eqtree_frame`
  have no core function of their own; their expansions are templates (`eqtreeT` in
@@ -34,7 +34,7 @@ With `b1_k = 1 + b_k`, `a_k + b1_k` is the factor `1 + a_k + b_k` of `eqEval`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section

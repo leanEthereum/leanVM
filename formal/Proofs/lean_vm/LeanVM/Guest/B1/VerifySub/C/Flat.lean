@@ -7,7 +7,7 @@
 module
 
 import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Fwd.FlatIte
 public import LeanVM.Guest.B1.Tables.FlatAt
@@ -25,7 +25,7 @@ of frame runs (`vs_caddrs`), and `verify_sub` is no loop. `vsEvL`: the evaluatio
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 
 @[expose] public section

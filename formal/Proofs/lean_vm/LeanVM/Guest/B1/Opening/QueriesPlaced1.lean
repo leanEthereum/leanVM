@@ -9,13 +9,13 @@ module
 
 public import LeanVM.Guest.B1.Opening.WalkComplete
 public import LeanVM.Guest.Memory.LowDef
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Opening.QueriesHonest
 import LeanVM.Guest.B1.Opening.QueriesComplete2
 import LeanVM.Guest.B1.Opening.QueriesComplete1
 import LeanVM.Guest.B1.Opening.WalkPath
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.IntervalCases
 
@@ -36,7 +36,7 @@ import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

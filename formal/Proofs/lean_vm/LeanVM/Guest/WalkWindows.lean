@@ -2,12 +2,12 @@
   LeanVM.Guest.WalkWindows
 
   The windows the opening's Merkle walks dispatch on, for the checker's semantic relations
-  (`Glob.sem`, `WalkTags.lean`): definitions only, apart from B1's proofs.
+  (`Glob.sem`): definitions only, apart from B1's proofs.
 -/
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import LeanVM.Guest.QueryRecord
 public import Spec.Field
 
@@ -16,23 +16,21 @@ public import Spec.Field
 
 A position of shape `(d, cd)` is hinted in `qwN d cd` windows (`qwWin`: offset and width; the
 path's six bits at a time, then the cap leaf's index), written by `decode_query_windows`
-(`lean_ethereum.py`), which stores the pointer to query `j`'s run of windows in the query's
+(`Guest/Program`), which stores the pointer to query `j`'s run of windows in the query's
 record, at `queries[g^(qWins + j)]`.
 
 A walk (`walk_path`, inline in `opening_first` and in `opening_queries`' loops) opens the query a
 hinted, range-checked slot names and dispatches on its path windows, `pwN pd` of them at path
 depth `pd = d - cd`, each read through the record's pointer. `QWins` is what those dispatches
-need of the records: the functions on the way from `open_stacked` assume it of their `queries`
-and `n_last` (`qwTag`, `lqTag`).
+need of the records: the functions on the way from `open_stacked` assume it of their `queries` and `n_last`.
 
-They are defined here so that the check context (`Glob`), and with it the kernel-checked
-certificates and the decoder's table checks, do not import B1 (`B1/Bits/QueryWindowsT.lean`
-re-exports them).
+They are defined here so that the check context, and with it the kernel-checked certificates and the
+decoder's table checks, do not import B1 (`B1/Bits/QueryWindowsT.lean` re-exports them).
 -/
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 

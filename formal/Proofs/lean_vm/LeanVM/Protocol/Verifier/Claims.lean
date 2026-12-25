@@ -182,15 +182,6 @@ local macro "allret_chain" : tactic =>
     | refine AllRet.bind (fun _ _ ↦ ?_) _ (allRet_true _)
     | split))
 
-theorem allRet_mapM {α β : Type} (f : α → VerifierProgram β) :
-    ∀ l : List α, AllRet (l.mapM f) fun r ↦ r.length = l.length
-  | [] => by rw [List.mapM_nil]; exact .ret rfl
-  | a :: l => by
-    rw [List.mapM_cons]
-    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-    exact AllRet.bind (fun _ _ ↦ AllRet.bind (fun r hr ↦ .ret (by simp [hr])) _
-      (allRet_mapM f l)) _ (allRet_true _)
-
 theorem allRet_readN : ∀ n : ℕ, AllRet (VerifierProgram.readScalars n) fun xs ↦ xs.length = n
   | 0 => .ret rfl
   | n + 1 => .read fun x ↦

@@ -11,13 +11,13 @@ public import LeanVM.Guest.B1.Fs.SqueezePoint
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.KernelRfl
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Tower
 
 /-!
 # `opening_message`
 
-`opening_message__L{n}_L1(fs0, cursor, out)` (`guests/lean_ethereum.py`) reads the `n` stream
+`opening_message__L{n}_L1(fs0, cursor, out)` (`LeanVM/Guest/Program/`) reads the `n` stream
 words at the cursor, stores each at `out`, absorbs them (`fs_next`, each word's top limb hinted),
 permuting each full block of four before the next word (`fs_perm(sp, rate, 4)`), then absorbs the
 nonce after them with its own tag, a full block permuted first, and returns the last permutation's
@@ -37,7 +37,7 @@ condition as its meaning (`omState`), by induction on `rem`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

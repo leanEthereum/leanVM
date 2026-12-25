@@ -38,10 +38,6 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 /-- `E(0, 1, 0)`, the generator `y` of `E` over `K`, `y^3 = y + 1`. -/
 def yE : E := E.ofLimbs 0 1 0
 
-/-- `PACK_BITS` (`crates/verifier/src/keccak.rs`): a pack is `2 ^ PACK_BITS` consecutive
-steps. -/
-def packBits : ℕ := 4
-
 /-- The steps of a pack, `2 ^ PACK_BITS = 16`. -/
 def pack : ℕ := 16
 

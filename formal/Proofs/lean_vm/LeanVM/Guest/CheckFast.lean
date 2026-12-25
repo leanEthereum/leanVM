@@ -1,6 +1,6 @@
 /-
   LeanVM.Guest.CheckFast
-  `Check.setF` as the kernel evaluates it in fewer steps (`kernel_copy`), equal to it.
+  `Trie.setD` as the kernel evaluates it in fewer steps (`kernel_copy`), equal to it.
 -/
 
 module
@@ -9,19 +9,19 @@ public import LeanVM.Guest.Check
 meta import LeanVM.Guest.KernelCopy
 
 /-!
-# `setF`, for the kernel
+# `Trie.setD`, for the kernel
 
-One copy of `Check.setF` (`setF.kc`, `setF.kc_eq`), which the emitter's and the frame walk's copies take as theirs:
-a definition is copied once, so that the modules holding copies can be imported together.
+One copy of `Trie.setD` (`Trie.setD.kc`, `Trie.setD.kc_eq`), which the checks' copies take as
+theirs: a definition is copied once, so that the modules holding copies can be imported together.
 -/
 
-namespace LeanVM.Guest.Check
+namespace LeanVM.Core
 
 @[expose] public section
 
-kernel_copy setF within LeanVM.Guest.Check.setF
-  unfold Exec.Trie.seq
+kernel_copy Trie.setD within LeanVM.Core.Trie.setD
+  unfold Trie.seq
 
 end
 
-end LeanVM.Guest.Check
+end LeanVM.Core

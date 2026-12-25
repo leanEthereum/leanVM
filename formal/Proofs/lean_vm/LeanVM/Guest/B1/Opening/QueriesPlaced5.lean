@@ -9,10 +9,10 @@ module
 
 import LeanVM.Guest.B1.Opening.QueriesPlaced2
 public import LeanVM.Guest.B1.Opening.QueriesMain
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Opening.QueriesPlaced1
 public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -31,7 +31,7 @@ own values (`WV.at_pad`); the iteration's second walk reads the first's.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

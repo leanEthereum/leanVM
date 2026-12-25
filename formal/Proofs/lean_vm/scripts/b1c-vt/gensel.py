@@ -119,7 +119,7 @@ statement, the digits' buffer, table and the previous running sum.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -39,12 +39,6 @@ def readK (a : Array ℕ) (i : ℕ) : Option (K × ℕ) :=
   | some n => some (K.ofLane (UInt64.ofNat n), i + 1)
   | none => none
 
-/-- A `Bool`: `0` is `false`. -/
-def readBool (a : Array ℕ) (i : ℕ) : Option (Bool × ℕ) :=
-  match a[i]? with
-  | some n => some (!(n == 0), i + 1)
-  | none => none
-
 /-- An `E` word: its three limbs. -/
 def readE (a : Array ℕ) (i : ℕ) : Option (E × ℕ) :=
   match readK a i with

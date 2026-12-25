@@ -21,7 +21,7 @@ is `Res.loopFactsF` with the loop's tail found over the body's defining atoms, l
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core.Memory LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ theorem loopFactsK_eq : @loopFactsK = @Res.loopFactsF := by
   funext fn
   simp only [loopFactsK, Res.loopFactsF, endOfFnK, Res.endOfFnF, Res.loopTailK_eq, Res.loopTailB_eq]
 
-kernel_copy loopFactsK within LeanVM.Guest.Memory LeanVM.Guest.Res keep constOk
+kernel_copy loopFactsK within LeanVM.Guest.Memory LeanVM.Core.Memory LeanVM.Guest.Res keep constOk
   unfold Option.getD List.isEmpty HAdd.hAdd instHAdd Add.add instAddNat HMul.hMul instHMul Mul.mul instMulNat
 
 /-- **Ranges of loop facts** against the table `L`, from `loopFactsK`. -/

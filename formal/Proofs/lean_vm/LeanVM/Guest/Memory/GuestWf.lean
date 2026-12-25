@@ -8,7 +8,7 @@ module
 
 import LeanVM.Guest.Memory.GuestMem
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Memory.Tree
+public import LeanVM.Core.Memory.Tree
 
 /-!
 # The guest is well formed
@@ -20,7 +20,7 @@ evaluation (`Program.Rel.tree`).
 
 namespace LeanVM.Guest
 
-open Core Memory
+open LeanVM.Core Core Memory
 
 @[expose] public section
 

@@ -373,17 +373,6 @@ theorem glueLevel_eq (s : WhirState) (lam : E) (mu : ℕ) (z : List E) (y : E)
           ⟨lam * lam, s.alphas.length, Verifier.inducedWeight mu queries queryWeights⟩] } :=
   rfl
 
-/-- Glued claims at the current fold add their weights. -/
-theorem runW_glue (w : List E → E) (ℓ₀ : ℕ) (s : WhirState) (new : List GluedClaim) (c : E)
-    (hnew : ∀ g ∈ new, g.foldStart = s.alphas.length) (x : List E) :
-    runW w ℓ₀ { s with claim := c, glued := s.glued ++ new } x =
-      runW w ℓ₀ s x + (new.map fun g ↦ g.scalar * g.weightAt x).sum := by
-  rw [runW_eq, runW_eq]
-  dsimp only
-  rw [List.map_append, List.sum_append, add_assoc]
-  refine congrArg (_ + ·) (congrArg (_ + ·) (congrArg List.sum (List.map_congr_left fun g hg ↦ ?_)))
-  rw [hnew g hg, List.drop_length, List.nil_append]
-
 /-! ### Lane oracles of committed words -/
 
 /-- The word of commitment `i` (the empty word if there is none). -/

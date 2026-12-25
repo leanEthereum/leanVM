@@ -13,7 +13,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `keccak_claims`: the interface
 
-`keccak_claims(fs0, words, weights)` (`guests/lean_ethereum.py`) is the specification's
+`keccak_claims(fs0, words, weights)` (`LeanVM/Guest/Program/`) is the specification's
 `keccakClaims`: it squeezes one challenge `rWord` (no grind), whose powers weigh the output words from
 `rWord^0` and the input words from `rWord^keccakOutputWords`; it writes the output words' weights at
 `weights`, the input words' after them, and returns a pointer to its sponge and the two weighted
@@ -25,7 +25,7 @@ word weights.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

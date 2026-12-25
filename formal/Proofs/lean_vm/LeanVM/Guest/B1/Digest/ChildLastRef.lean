@@ -12,7 +12,7 @@ import Mathlib.Data.List.GetD
 /-!
 # `child_claim_list_last(state, entries, region, marks, last_g, k)`, from its source
 
-`cclRef k` is `child_claim_list_last` of `guests/lean_ethereum.py` read line by line
+`cclRef k` is `child_claim_list_last` of `LeanVM/Guest/Program/` read line by line
 (`LeanVM.Guest.Ref.Lang`) at the count `k`. For `k = 0` it is `claim_list_last`'s: the padding block
 continuing the state of the record `state` (`recLoads`). Else `child_claims` reads `k` claims:
 claim `j` at the hinted offset `off j`, range checked against `last_g`, its coverage slot `region ·
@@ -22,8 +22,8 @@ then the cells are hashed continuing the record's state. `cclRef_sem` is its mea
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

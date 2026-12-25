@@ -10,10 +10,11 @@ public import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 public import LeanVM.Guest.B1.KeccakGkr.LayerCG
 public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.Exact.FreeVk
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
+public import LeanVM.Core.Memory.Atoms
 
 /-!
 # The pack loops, placed
@@ -35,8 +36,8 @@ its rounds in a run of its frame (value `340`, resp. `38`) and stores its addres
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
@@ -229,7 +230,7 @@ end LayerData
 theorem runFit {f : FnId} {fn : Fn} (hrf : Lift.RunsFit fs cert) (hf : coreProgram.find? f = some fn)
     {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ fn.body) : cert f (.n r) + 13 ≤ fs f := by
   rw [vRun_13] at h
-  have := hrf f fn hf _ _ _ (Lift.mem_blockAtoms h)
+  have := hrf f fn hf _ _ _ (mem_blockAtoms h)
   simpa using this
 
 theorem packLoop_loop {first : ℕ} (hf : first < 2) : coreProgram.loop (packLoopName first) = true := by
