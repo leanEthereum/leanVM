@@ -117,7 +117,7 @@ variable {κ₀ : ℕ} {W : World κ₀}
 theorem slotWordB_of {k : KVal} {w : E} (hw : SlotWord W.layout k = some w) : W.slotWordB k = w := by
   cases k <;> simp_all [SlotWord, World.slotWordB, resolveK]
 
-theorem mem_tableB_all {s : ℕ} {k : KVal} (hs : W.slots[s]? = some k) :
+theorem mem_tableB_all {s : ℕ} {k : KVal} (hs : W.slots.vals[s]? = some k) :
     (W.layout.tablesBase + s, W.slotWordB k) ∈ W.tableB := by
   unfold World.tableB
   refine List.mem_map.mpr ⟨(k, s), ?_, rfl⟩
@@ -125,14 +125,14 @@ theorem mem_tableB_all {s : ℕ} {k : KVal} (hs : W.slots[s]? = some k) :
   refine List.mem_iff_getElem.mpr ⟨s, by simpa using hlt, ?_⟩
   simp [hk]
 
-theorem mem_tableB {s : ℕ} {k : KVal} {w : E} (hs : W.slots[s]? = some k)
+theorem mem_tableB {s : ℕ} {k : KVal} {w : E} (hs : W.slots.vals[s]? = some k)
     (hw : SlotWord W.layout k = some w) : (W.layout.tablesBase + s, w) ∈ W.tableB := by
   rw [← slotWordB_of hw]
   exact mem_tableB_all hs
 
 theorem tableB_off {q : ℕ × E} (hq : q ∈ W.tableB) :
     ∃ s < W.slots.size, q.1 = W.layout.tablesBase + s ∧ ∀ q' ∈ W.tableB, q'.1 = q.1 → q' = q := by
-  have key : ∀ {q : ℕ × E}, q ∈ W.tableB → ∃ s k, W.slots[s]? = some k ∧
+  have key : ∀ {q : ℕ × E}, q ∈ W.tableB → ∃ s k, W.slots.vals[s]? = some k ∧
       W.slotWordB k = q.2 ∧ q.1 = W.layout.tablesBase + s := by
     intro q hq
     unfold World.tableB at hq
@@ -140,7 +140,7 @@ theorem tableB_off {q : ℕ × E} (hq : q ∈ W.tableB) :
     obtain ⟨i, hi, hie⟩ := List.mem_iff_getElem.mp hm
     simp only [List.getElem_zipIdx, Array.getElem_toList, Prod.mk.injEq] at hie
     obtain ⟨rfl, rfl⟩ := hie
-    exact ⟨i, W.slots[i]'(by simpa using hi), by simp, rfl, by simp⟩
+    exact ⟨i, W.slots.vals[i]'(by simpa using hi), by simp, rfl, by simp⟩
   obtain ⟨s, k, hs, hw, he⟩ := key hq
   refine ⟨s, (Array.getElem?_eq_some_iff.mp hs).1, he, fun q' hq' he' => ?_⟩
   obtain ⟨s', k', hs', hw', he''⟩ := key hq'
@@ -151,7 +151,7 @@ theorem tableB_off {q : ℕ × E} (hq : q ∈ W.tableB) :
 /-- **The jump tables are written** on any memory covering the honest writes of a run of `main`. -/
 theorem jt_covers (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = 1)
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
-    (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L) : JTHolds L W.layout W.slots := by
+    (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L) : JTHolds L W.layout W.slots.vals := by
   intro s k w hs hw
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := W.core) (fs := W.fsB) (H := W.hdrB) (hdr := hdr) (T := T)
   have hv := hH.toHonest.valid
@@ -169,7 +169,7 @@ theorem jt_covers (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT 
   rw [hnm] at hfo
   obtain ⟨hbase, hfs⟩ := fsB_main hW hpa hnm
   have hsz := (placed_size hW htf hpa).1
-  have hslt := (Array.getElem?_eq_some_iff.mp hs).1
+  have hslt : s < W.slots.size := (Array.getElem?_eq_some_iff.mp hs).1
   have hq := mem_tableB hs hw
   have hc : (W.layout.tablesBase + s, w) ∈ W.cellsB I := by
     have he : (if 1 = 1 then W.tableB else ([] : List (ℕ × E))) = W.tableB := by simp
@@ -191,7 +191,7 @@ its table cell. -/
 theorem jt_covers_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = 1)
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L) :
-    ∀ s k, W.slots[s]? = some k →
+    ∀ s k, W.slots.vals[s]? = some k →
       L.read (addressOfIndex (W.layout.tablesBase + s)) = some (W.slotWordB k) ∧
         W.layout.tablesBase + s < 2 ^ 30 := by
   intro s k hs
@@ -211,7 +211,7 @@ theorem jt_covers_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} 
   rw [hnm] at hfo
   obtain ⟨hbase, hfs⟩ := fsB_main hW hpa hnm
   have hsz := (placed_size hW htf hpa).1
-  have hslt := (Array.getElem?_eq_some_iff.mp hs).1
+  have hslt : s < W.slots.size := (Array.getElem?_eq_some_iff.mp hs).1
   have hq := mem_tableB_all hs
   have hc : (W.layout.tablesBase + s, W.slotWordB k) ∈ W.cellsB I := by
     have he : (if 1 = 1 then W.tableB else ([] : List (ℕ × E))) = W.tableB := by simp

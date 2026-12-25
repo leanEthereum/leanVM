@@ -131,6 +131,7 @@ theorem DefOK.mono {I : Inst} {Φ Φ1 : PF} (hl : Le Φ Φ1) {n : ℕ} : ∀ {x 
 
 /-- The environment of the walk is the instance. -/
 structure EnvOK (e : Env) (I : Inst) : Prop where
+  tabs : ∀ s k, e.tabs[s]? = some k → ((∃ f i, k = .at f i) ∨ ∃ f, k = .entry f) → I.tab (I.size + s) k
   P : ∀ v l, e.P.places v = some l → I.locs[v]? = some l
   size : e.size = I.size
   two : 2 ≤ I.size

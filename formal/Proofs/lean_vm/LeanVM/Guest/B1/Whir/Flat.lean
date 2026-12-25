@@ -60,6 +60,7 @@ def StmtOk (C : CallRel) (rd : Reader) (σ : Val) : Stmt → Prop
   | .dispatch x fs args rets =>
       ∃ (j : ℕ) (h : j < fs.length), σ x = ofK (addressOfIndex j) ∧ C fs[j] (args.map σ) (rets.map σ)
   | .match_ x arms => ∃ (j : ℕ) (h : j < arms.length), σ x = ofK (addressOfIndex j) ∧ AtomsOk rd σ arms[j]
+  | .ite c _ _ => IsInK (σ c)
   | _ => True
 
 /-- Every statement of a block holds. -/

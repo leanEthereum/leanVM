@@ -71,7 +71,7 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   total : σ (.n (val% «main» "n_total_g")) = gen ^ (lg σ 0 + lg σ 1 + (lg σ 3 + lg σ 4)) ∧
     lg σ 0 + lg σ 1 + (lg σ 3 + lg σ 4) < 2 ^ 32
   /-- The counts and the coverage table's size are addresses of the memory (`assert_gpow`). -/
-  addr : ∀ v ∈ [0, 1, 2, 3, 4, 5, 24], ∃ t, LoadHolds rd (σ (.n v)) 0 t
+  addr : ∀ v ∈ [0, 1, 2, 3, 4, 5, (val% «main» "n_total_g")], ∃ t, LoadHolds rd (σ (.n v)) 0 t
   exp : ExpTables rd (σ (.n (val% «main» "g_squares")))
   win : ExpWinTab rd (σ (.n (val% «main» "g_squares")))
   split : ExpSplitTab rd (σ (.n (val% «main» "g_squares")))
@@ -183,6 +183,8 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   rw [holds_ite_noRet _ _ _ noRet_mLeaf noRet_mAgg] at h
   obtain ⟨⟨-, hlz, hln⟩, h⟩ := h
   obtain ⟨hpost, -⟩ := holdsList_flat mPost qflat _ _ h
+  have hpm : ∀ s ∈ mPre ++ mMid, Stmt.Holds C rd σ s True (fun rs => rs = []) := fun s hs =>
+    (List.mem_append.mp hs).elim (hpre s) (hmid s)
   have atP := atoms_of_flat hpre
   have atM := atoms_of_flat hmid
   have atQ := atoms_of_flat hpost
@@ -312,13 +314,13 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
         σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "da_digests")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "child_pi"))])
       (N := σ (.n (val% «main» "meta[6]"))) (by unfold ordG; omega) l6
       (fun x hx => ⟨(l5_stepC hC hle hm hx).1 _ _ _ _ _ _ _ _ _ _ _ _ _ rfl, (l5_stepC hC hle hm hx).2⟩)
-      (fun hne => by simpa using guard_soundC ml5 hmid hne)
+      (fun hne => by simpa using guard_soundC ml5 hpm hne)
     have hsub := loop_soundC (f := fn_idx% «main_loop5»)
       (ps := [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "g_squares")),
         σ (.n (val% «main» "child_fresh"))])
       (N := σ (.n (val% «main» "meta[6]"))) (by unfold ordG; omega) l6
       (fun x hx => ⟨(l6_stepC hC hx).1 _ _ _ _ _ _ rfl, (l6_stepC hC hx).2⟩)
-      (fun hne => by simpa using guard_soundC ml6 hmid hne)
+      (fun hne => by simpa using guard_soundC ml6 hpm hne)
     intro c hc
     obtain ⟨p0, p1, hd⟩ := hdig c hc
     obtain ⟨q0, q1, hs⟩ := hsub c hc

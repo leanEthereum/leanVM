@@ -49,7 +49,7 @@ theorem cover_gpow {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd)
 /-- The table's size is below the memory's: `n_total_g` is an address of it. -/
 theorem total_lt {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ} {rd : Reader}
     (hrd : rd = L.read) {σ : Val} (MF : MainFacts C rd σ) : LXS σ + LSS σ < 2 ^ κ := by
-  obtain ⟨w, hx, hr⟩ := MF.addr 24 (by simp)
+  obtain ⟨w, hx, hr⟩ := MF.addr (val% «main» "n_total_g") (by simp)
   rw [Parameters.addressOfIndex, pow_zero, mul_one] at hr
   rw [hrd] at hr
   obtain ⟨i, hi, -⟩ := (read_some_iff (by omega) L _ _).mp hr

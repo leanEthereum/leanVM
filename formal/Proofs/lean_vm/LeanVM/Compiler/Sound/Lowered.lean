@@ -34,12 +34,12 @@ def Assembled.program (a : Assembled) (logSize : ℕ) (hl : logSize ≤ maxLogBy
   Core.assemble a.toFunctions logSize hl
 
 /-- A function of the laid out program on a memory, with the contracts of its callees. -/
-def siteOf {κ : ℕ} (L : MemoryImage κ) (fns : List Lowered) (slots : Array KVal)
+def siteOf {κ : ℕ} (L : MemoryImage κ) (fns : List Lowered) (slots : Slots)
     (pre : List Lowered) (f : Lowered) (Pre Post : FnId → K → Prop) : Site κ :=
   ⟨L, layoutOf fns slots, totalSize pre, f.frameSize, Pre, Post⟩
 
 /-- The assembled program holds each function's code at its entry. -/
-theorem loaded_of_assemble {κ : ℕ} (L : MemoryImage κ) {fns : List Lowered} {slots : Array KVal}
+theorem loaded_of_assemble {κ : ℕ} (L : MemoryImage κ) {fns : List Lowered} {slots : Slots}
     {pre post : List Lowered} {f : Lowered}
     (hnd : ((withTables fns slots).1.map (·.id)).Nodup)
     (hsplit : (withTables fns slots).1 = pre ++ f :: post) {logSize : ℕ}
@@ -55,7 +55,7 @@ theorem loaded_of_assemble {κ : ℕ} (L : MemoryImage κ) {fns : List Lowered} 
 
 /-- **Emission and assembly are sound**: a halting run of the assembled program from a
 function's entry has the meaning of the function's placed body. -/
-theorem lowered_sound {κ : ℕ} (L : MemoryImage κ) {fns : List Lowered} {slots : Array KVal}
+theorem lowered_sound {κ : ℕ} (L : MemoryImage κ) {fns : List Lowered} {slots : Slots}
     {pre post : List Lowered} {f : Lowered} {body : List PStmt}
     (hnd : ((withTables fns slots).1.map (·.id)).Nodup)
     (hsplit : (withTables fns slots).1 = pre ++ f :: post)

@@ -263,18 +263,18 @@ example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 174)) =
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 174) (by decide +kernel) rfl (by decide +kernel)
 
-/-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
-example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.deref 2 0 10
-    .cell).toLeanIsaInstruction :=
+/-- `main`'s first instruction, `fp[10] = 1`. -/
+example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.set 10 1 0
+    0).toLeanIsaInstruction :=
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 0) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
-(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[93]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 124)) =
-    some (OffsetInstruction.keccak 77 78 92 87 80 95 81 93 81 81
+(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[100]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 11928)) =
+    some (OffsetInstruction.keccak 84 85 99 94 87 102 88 100 88 88
         (.mk { two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 124) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 11928) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The last slot is padding. -/

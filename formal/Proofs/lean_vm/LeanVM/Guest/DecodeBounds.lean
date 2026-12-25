@@ -377,7 +377,8 @@ open LeanVM.Core.Value LeanVM.Guest.Value in
 theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ} {σ : Val}
     (MF : MainFacts C L.read σ) : ValidCounts σ (2 ^ κ) := by
   have hpow : 2 ^ κ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
-  have hlt : ∀ v ∈ [0, 1, 2, 3, 4, 5, 24], ∀ e, e < 2 ^ 32 → σ (.n v) = gen ^ e → e < 2 ^ κ := by
+  have hlt : ∀ v ∈ [0, 1, 2, 3, 4, 5, (val% «main» "n_total_g")], ∀ e, e < 2 ^ 32 → σ (.n v) = gen ^ e →
+      e < 2 ^ κ := by
     intro v hv e he hve
     obtain ⟨w, hw⟩ := MF.addr v hv
     obtain ⟨e', he', h'⟩ := DecodeR.load_gpow_lt hκ L hw
@@ -390,7 +391,7 @@ theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryIma
     omega
   have hk : gLog (σ (.n (val% «main» "meta[6]"))) ≤ 32 := by rw [← lg_eq_gLog]; exact MF.kids.2
   have ht := MF.total.2
-  have ht' := hlt 24 (by simp) _ ht MF.total.1
+  have ht' := hlt (val% «main» "n_total_g") (by simp) _ ht MF.total.1
   have hx : gLog (σ (.n (val% «main» "lx_slots_g"))) = lg σ 0 + lg σ 1 := by
     rw [MF.lxs, gLog_gen_pow (by
       have := (MF.counts 0 (by simp)).2; have := (MF.counts 1 (by simp)).2; omega)]

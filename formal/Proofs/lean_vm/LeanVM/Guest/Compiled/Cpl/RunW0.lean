@@ -266,6 +266,10 @@ omit [GuestChecks] in
 /-- The guest's jump tables have `Deployed.Data.jtSlots` slots. -/
 theorem slots_size : W0.slots.size = Deployed.Data.jtSlots := slotsG_size_jt
 
+omit [GuestChecks] in
+/-- `__jump_tables` writes `Deployed.Data.jtEarly` slots. -/
+theorem slots_early : W0.slots.early = Deployed.Data.jtEarly := slotsG_early_jt
+
 /-! ## The run -/
 
 /-- **The guest's honest core run at `W0`** (`Budget.guest_run_hyps`). -/
@@ -286,7 +290,7 @@ theorem guest_run_hyps_W0 :
 /-- **`W0`'s budget of the re-chosen run is the deployed count of the run.** -/
 theorem progCost_reT_W0 (T : Tree) (ν : ℕ → FnId → Val → V → E) (op : Opcode) :
     W0.progCost keyedG (Complete.reT W0 T ν) op + Complete.prologueOps W0 op = Deployed.cnt T op :=
-  Budget.progCost_reT W0_core fnCost_eq slots_size T ν op
+  Budget.progCost_reT W0_core fnCost_eq slots_early T ν op
 
 /-- **`W0`'s budget of the re-chosen run is within `maxSteps`**, within a committed size of `2^30`. -/
 theorem steps_le_maxSteps_W0 {b : End.Budget} {u : End.Work} {T : Tree} (hb : b.size u ≤ 2 ^ 30)
@@ -294,8 +298,8 @@ theorem steps_le_maxSteps_W0 {b : End.Budget} {u : End.Work} {T : Tree} (hb : b.
     W0.progCost keyedG (Complete.reT W0 T ν) .xor + W0.progCost keyedG (Complete.reT W0 T ν) .mulNative +
       W0.progCost keyedG (Complete.reT W0 T ν) .setConstant +
       W0.progCost keyedG (Complete.reT W0 T ν) .deref + W0.progCost keyedG (Complete.reT W0 T ν) .jump +
-      W0.progCost keyedG (Complete.reT W0 T ν) .keccak + W0.slots.size ≤ LeanVM.Prover.Exec.maxSteps :=
-  Budget.steps_le_maxSteps W0_core fnCost_eq slots_size hb hc ν
+      W0.progCost keyedG (Complete.reT W0 T ν) .keccak + W0.slots.early ≤ LeanVM.Prover.Exec.maxSteps :=
+  Budget.steps_le_maxSteps W0_core fnCost_eq slots_early hb hc ν
 
 end
 end LeanVM.Guest.Compiled.Cpl

@@ -15,6 +15,8 @@ public import LeanVM.Ram.End.Decoder
 public import LeanVM.Ram.End.DecoderFacts
 public import LeanVM.Ram.End.DecoderObligations
 public import LeanVM.Ram.Price.Decoder.LinkTotal
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main
 
 /-!
 # The guest's theorems, without the checks as an argument
@@ -83,7 +85,8 @@ theorem decoderPrice_le :
 /-- `Guest.DecodeR.counts_valid`: the counts the decoder's readers read are within the memory. -/
 theorem counts_valid :
     gLog (mainValWith t.memory.read (.n 0)) + gLog (mainValWith t.memory.read (.n 3)) < 2 ^ t.logMemorySize ∧
-      gLog (mainValWith t.memory.read (.n 22)) + gLog (mainValWith t.memory.read (.n 23)) < 2 ^ t.logMemorySize ∧
+      gLog (mainValWith t.memory.read (.n (val% «main» "lx_slots_g"))) +
+        gLog (mainValWith t.memory.read (.n (val% «main» "lean_sphincs_slots_g"))) < 2 ^ t.logMemorySize ∧
       gLog (mainValWith t.memory.read (.n 2)) < 2 ^ t.logMemorySize ∧
       gLog (mainValWith t.memory.read (.n 5)) < 2 ^ t.logMemorySize ∧
       gLog (mainValWith t.memory.read (.n 6)) ≤ 32 :=

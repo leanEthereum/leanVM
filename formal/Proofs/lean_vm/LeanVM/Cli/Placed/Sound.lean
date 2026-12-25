@@ -342,7 +342,7 @@ def soundChunks (loops : Loops) (sigs : FMap (Nat × Nat)) (shd : List (List FnI
     fin := fin ++ s!"theorem sd{j}_mem : ∀ p ∈ {sd}, p ∈ (tablesEnd outsG).shared := by decide +kernel\n\n"
   let mem := if sh.isEmpty then "(fun _ h => nomatch h)" else s!"sd{j}_mem"
   fin := fin ++ s!"/-- **Entry {j}'s placement is sound.** -/\ntheorem sound{j} : SoundE ⟨{j}, tf{j}, pf{j}⟩ :=\n  \
-    SoundE.of (shared := {sd}) {mem} (by kernel_rfl) (by kernel_rfl) body{j}_eq soundFn{j}\n\n"
+    SoundE.of (shared := {sd}) {mem} (by kernel_rfl) (by kernel_rfl) (by kernel_rfl) body{j}_eq soundFn{j}\n\n"
   out := out.push ⟨j, 0, stg ++ fin, true⟩
   return out.toList
 

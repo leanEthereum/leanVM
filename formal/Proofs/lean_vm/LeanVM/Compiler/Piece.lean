@@ -15,8 +15,7 @@ public import LeanVM.Compiler.Place
 `FnOut` records what placement and emission give of one function: the jump tables' length after it, the shared tables it
 makes, the jump table slots it fills, its frame and code sizes. From the records of a program's functions, `tablesEnd`
 is the jump tables after them, `layoutInfo` of `infoOfOuts` their layout, `slotsOfOuts` the jump tables' slots, and
-`slotsOk`, `progChecks`, `jtHead` and `jtPartOk` are the checks of the slots, of the names and of `__jump_tables`'
-bytecode. `Sound/Assembled.lean` proves what they say.
+`slotsOk`, `seenOk` and `progChecks` are the checks of the slots and of the names. `Sound/Assembled.lean` proves what they say.
 -/
 
 namespace LeanVM.Compiler
@@ -52,11 +51,6 @@ def layoutInfo (info : List (FnId × Nat × Nat)) (tablesBase : Nat) : Layout :=
     fun (entry, frame, pc) (n, size, fs) => (entry.insert n pc, frame.insert n fs, pc + size)
   { entry, frame, tablesBase, sentinel := nextPow2 (total + 1) - 1, gpow := #[] }
 
-/-- `__jump_tables`, `main`'s frame from `base` (`withTables`). -/
-def jtOf (base : Nat) (slots : Array KVal) : Lowered :=
-  ⟨0, slots.zipIdx.map fun (k, j) => (⟨.set (base + j) k, []⟩ : LInstr),
-    base + slots.size⟩
-
 /-- The jump table slots a function gives `o` fills, as `lowerProgram` lists them. -/
 def fillsOfOut (tf : TracedFn) (o : FnOut) : List Fill :=
   o.fills.map fun x => (x.1, KVal.at tf.core.id x.2)
@@ -76,10 +70,10 @@ def framesOf (n : Nat) : List FnOut → List Nat
 def baseOf (os : List FnOut) : Nat := (os.head?.map (·.frame)).getD 0
 
 /-- What the layout reads of each function, `__jump_tables` first, when the functions `p` give
-`os`. -/
-def infoOfOuts (p : List TracedFn) (os : List FnOut) : List (FnId × Nat × Nat) :=
+`os` and `__jump_tables` writes `early` slots. -/
+def infoOfOuts (p : List TracedFn) (os : List FnOut) (early : Nat) : List (FnId × Nat × Nat) :=
   let n := (tablesEnd os).len
-  (0, n, baseOf os + n) ::
+  (0, early, baseOf os + n) ::
     ((p.zip (framesOf n os)).zip os).map fun x => (x.1.1.core.id, x.2.size, x.1.2)
 
 /-- The jump table slots the functions `p` fill when they give `os`. -/
@@ -130,34 +124,15 @@ def progChecks (p : List TracedFn) (loops : Loops) : Bool :=
 /-- No compiled function. -/
 def noFunction : CompiledFunction := ⟨"", 0, 0, []⟩
 
-/-- Chunk `k` of `__jump_tables`, `main`'s frame from `base`, resolved at the layout `l`: one `SET`
-a slot. -/
-def jtChunk (l : Layout) (base : Nat) (slots : Array KVal) (k : Nat) : List OffsetInstruction :=
-  (((slots.toList.drop (k * chunkSize)).take chunkSize).zipIdx (k * chunkSize)).map fun x =>
-    resolveOp l 0 (base + slots.size) (.set (base + x.2) x.1)
+/-- The program's function `f` finds the slots `o` fills written. -/
+def fillsSeen (S : Slots) (f : FnId) (o : FnOut) : Bool := o.fills.all fun x => S.sees (S.keys.fn f) x.1
 
-/-- The instructions of a chunk of `__jump_tables` compared at once. -/
-def jtPartSize : Nat := 512
+/-- Every function of the program finds the slots it fills written, and `__jump_tables` writes no slot past the last. -/
+def seenOk (S : Slots) (p : List TracedFn) (os : List FnOut) : Bool :=
+  Nat.ble S.early (tablesEnd os).len && (p.zip os).all fun x => fillsSeen S x.1.core.id x.2
 
-/-- The parts of a chunk. -/
-def jtParts : Nat := 4
-
-/-- Instructions `a` to `a + n - 1` of chunk `k` of `__jump_tables`. -/
-def jtPart (l : Layout) (base : Nat) (slots : Array KVal) (k a n : Nat) : List OffsetInstruction :=
-  (((slots.toList.drop (k * chunkSize + a)).take n).zipIdx (k * chunkSize + a)).map fun x =>
-    resolveOp l 0 (base + slots.size) (.set (base + x.2) x.1)
-
-/-- Part `q` of chunk `k` of `__jump_tables` is the compiled function's. -/
-def jtPartOk (l : Layout) (base : Nat) (slots : Array KVal) (cf : CompiledFunction) (k q : Nat) :
-    Bool :=
-  decide (jtPart l base slots k (q * jtPartSize) jtPartSize =
-    ((cf.chunks.getD k []).drop (q * jtPartSize)).take jtPartSize)
-
-/-- Whether a compiled function is `__jump_tables` of `slots` at pc `0` but for its code. -/
-def jtHead (slots : Array KVal) (cf : CompiledFunction) : Bool :=
-  cf.name == "" && cf.entryPc == 0 && cf.instructionCount == slots.size &&
-    cf.chunks.length == (slots.size + chunkSize - 1) / chunkSize &&
-    cf.chunks.all (·.length ≤ chunkSize)
+/-- The function `f` finds the shared table `t` written. -/
+def Slots.seesTable (S : Slots) (f : FnId) (t : List FnId × Nat) : Bool := S.seesRun (S.keys.fn f) t.2 t.1.length
 
 end
 end LeanVM.Compiler

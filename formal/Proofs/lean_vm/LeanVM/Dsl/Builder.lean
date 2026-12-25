@@ -101,6 +101,8 @@ structure St where
   loopCtr : Nat := 0
   /-- The Keccak padding run set in this scope. -/
   keccakPad : Option (List V) := none
+  /-- The conditions `1 + n` of the loops up to `g^n` made ahead of them (`B.guardLoops`), by `n`. -/
+  guards : List (V × V) := []
   /-- The constants set in this scope (`B.poolConst`). -/
   consts : List E := []
   /-- The constants a `keccak_row` tail cell has taken (`Keccak.rowCell`): the first use of a constant there sets the
@@ -460,6 +462,17 @@ def loopConstF (lo hi : Nat) (ncaps : Nat) (caps : B (List V))
   let cs ← caps
   emit (.call (fnCode name) (x0.v :: cs) [])
 
+/-- The condition of the runtime loops from `g^0` up to the bound `n`, `1 + n`, made here, which they then test, and a
+branch on it with nothing in it: where `main` tests it, the back end writes there the jump tables that only the calls on
+this condition lead to (`Compiler.groupSlots`), so a run on which no such loop is entered does not write them. `n` must
+be in `K`, as the loops ask. -/
+def guardLoops {τ : Ty} (n : Var τ) : B Unit := do
+  let c ← add (← const (gpowE 0)) n
+  let (_, z) ← block (pure ())
+  let (_, nz) ← block (pure ())
+  emit (.ite c.v z nz)
+  modify fun st => { st with guards := (n.v, c.v) :: st.guards }
+
 /-- A loop of its counter from `g^lo` up to the runtime bound `hi`, excluded: a helper's loop,
 the stepped counter made by `stepOf` and the captures an action lowered after the entry test, at the call. -/
 def loopRtF {τ : Ty} (lo : Nat) (hi : B (Var τ)) (ncaps : Nat) (caps : B (List V))
@@ -475,7 +488,10 @@ def loopRtF {τ : Ty} (lo : Nat) (hi : B (Var τ)) (ncaps : Nat) (caps : B (List
     emit (.callIf c.v (fnCode name) (nx2.v :: bnd.v :: ps.drop 2))) none
   let x0 ← const (gpowE lo)
   let h0 ← hi
-  let c ← add x0 h0
+  let st ← get
+  let c ← match if lo = 0 then st.guards.lookup h0.v else none with
+    | some c => pure ⟨c⟩
+    | none => add x0 h0
   let x1 ← const (gpowE lo)
   let h1 ← hi
   let cs ← caps

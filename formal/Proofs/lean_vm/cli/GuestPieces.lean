@@ -3,7 +3,8 @@ import LeanVM.Cli.Generate
 import LeanVM.Generated
 import LeanVM.Guest.Compiled.Input
 import LeanVM.Compiler.Piece
-import LeanVM.Compiler.Place
+import LeanVM.Compiler.Groups
+import LeanVM.Compiler.Moded
 import LeanVM.Compiler.Consts
 
 /-!
@@ -15,7 +16,7 @@ Run from `formal/Proofs/lean_vm`.
 
 * `Outs.lean`: what placement and emission give of each function (`FnOut`: the jump tables' length after it, the shared tables it made, the slots it fills, its frame and code sizes), as flat lists, `outsG`;
 * `Tables.lean`, `Layout.lean`: the loop and signature tables of the program, the layout of its functions and the jump tables' slots, each computed once by the kernel (`kernel_rfl`);
-* `Jt{c}.lean`: chunk `c` of `__jump_tables`, in `jtParts` parts; `Checks.lean` and `Names.lean`: the checks on numbers and names;
+* `Checks.lean` and `Names.lean`: the checks on numbers and names, and that `__jump_tables` is the statement's;
 * `Consts{k}.lean`: the check that the loop helpers' constant parameters are right of the core program (`ConstsOk`), `constsIn … a b = true` for a range of functions of at most `maxConsts` instructions a module, and `Consts.lean`, their composition, `guest_consts`.
 
 `lake exe guest-pieces --check` writes nothing and fails when a file is stale. Both evaluate every check natively first.
@@ -81,24 +82,23 @@ def header (mod what : String) : String :=
 
 /-! ## The functions' outputs -/
 
-/-- What placement and emission give of each function of `P`, in order. -/
-def outsOf (P : List TracedFn) : Except String (List FnOut) := do
-  let loops := loopTable P
-  let sigs := sigTable P
-  let mut t : Tables := {}
+/-- What placement and emission give of each function of `P`, in order, and the jump tables' slots. A shared table is
+the first function's that reads it. -/
+def outsOf (P : List TracedFn) : Except String (List FnOut × Slots) := do
+  let (pfs, tables, slots) ← placeGrouped P
+  let mut left := tables.shared
   let mut outs : Array FnOut := #[]
-  for tf in P do
-    let (pf, t') ← placeFn loops sigs t tf
+  for (tf, pf) in P.zip pfs do
     let e := emitFn pf.fn
-    let fresh := t'.shared.length - t.shared.length
-    unless t'.shared.drop fresh == t.shared do
-      throw s!"{tf.name}: the shared tables are not extended at the front"
+    let read := (tablesOf pf.fn.body).map (·.1)
+    let (mine, rest) := left.partition fun t => read.contains t.2
+    left := rest
     let fills ← e.2.toList.mapM fun (s, k) => match k with
       | .at f i => if f == tf.core.id then pure (s, i) else throw s!"{tf.name}: a fill of function {f}"
       | _ => throw s!"{tf.name}: a fill that is no instruction of it"
-    outs := outs.push ⟨t'.len, t'.shared.take fresh, fills, pf.fn.frameSize, e.1.code.size⟩
-    t := t'
-  return outs.toList
+    outs := outs.push ⟨tables.len, mine, fills, pf.fn.frameSize, e.1.code.size⟩
+  unless (tablesEnd outs.toList).shared == tables.shared do throw "the shared tables are not in the functions' order"
+  return (outs.toList, slots)
 
 /-- Ranges `[a, b)` covering every function, each of at most `maxConsts` instructions or one
 function: the modules of the constant parameters' check. -/
@@ -149,7 +149,7 @@ def tablesFile (loops : Loops) (sigs : FMap (Nat × Nat)) : String :=
   "kernel_rfl sigsG_eq : sigTable guestTraced = sigsG\n\n" ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
 
-def layoutFile (l : Layout) (slots : Array KVal) : String :=
+def layoutFile (l : Layout) (slots : Slots) : String :=
   header "LeanVM.Guest.Compiled.Piece.Layout"
     "The guest's layout and jump table slots, and the kernel's checks of them." ++
   "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Outs\npublic import LeanVM.Guest.Compiled.Piece.Tables\n" ++
@@ -157,20 +157,13 @@ def layoutFile (l : Layout) (slots : Array KVal) : String :=
   "set_option maxRecDepth 100000\nset_option linter.all false\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   s!"/-- The layout of the guest's functions, `__jump_tables` first. -/\nnoncomputable def layG : Layout := data%\n  {pLayout l}\n\n" ++
-  chunkedDefs "The guest's jump table slots, as a list." "slotsL" "KVal" (slots.toList.map (pKVal · "KVal")) ++
-  "/-- The guest's jump table slots. -/\nnoncomputable def slotsG : Array KVal := slotsL.toArray\n\n" ++
-  "kernel_rfl layG_eq : layoutInfo (infoOfOuts guestTraced outsG) (baseOf outsG) = layG\n\n" ++
-  "kernel_rfl slotsOfOuts_eq : slotsOfOuts guestTraced outsG = slotsG\n\n" ++
-  "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
-
-def jtFile (c : Nat) : String :=
-  header s!"LeanVM.Guest.Compiled.Piece.Jt{c}" s!"The kernel's checks of chunk {c} of `__jump_tables`." ++
-  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\n" ++ functionsImport ++ "\n" ++
-  "set_option Elab.async false\nset_option maxRecDepth 100000\n\n" ++
-  "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
-  String.join ((List.range jtParts).map fun q =>
-    s!"/-- Part {q} of chunk {c} of `__jump_tables` is the statement's. -/\n" ++
-    s!"theorem jt_{c}_{q} : jtPartOk layG (baseOf outsG) slotsG Data.f0 {c} {q} = true := by\n  decide +kernel\n\n") ++
+  chunkedDefs "The guest's jump table slots, as a list." "slotsL" "KVal" (slots.vals.toList.map (pKVal · "KVal")) ++
+  "/-- Which functions read which slots, and `main`'s guards of the slots its branches write. -/\n" ++
+  s!"def keysG : Keys :=\n  ⟨{slots.keys.fns},\n    {pLong (slots.keys.groups.map fun (c, a, b) => s!"({c}, {a}, {b})")}⟩\n\n" ++
+  s!"/-- The guest's jump table slots, `__jump_tables` writing the first {slots.early}. -/\n" ++
+  s!"noncomputable def slotsG : Slots := ⟨slotsL.toArray, {slots.early}, keysG⟩\n\n" ++
+  "kernel_rfl layG_eq : layoutInfo (infoOfOuts guestTraced outsG slotsG.early) (baseOf outsG) = layG\n\n" ++
+  "kernel_rfl slotsOfOuts_eq : slotsOfOuts guestTraced outsG = slotsG.vals\n\n" ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
 
 def constsFile (k a b : Nat) : String :=
@@ -222,38 +215,42 @@ def checksFile (count logSize : Nat) : String :=
   "theorem cfs_length : Data.functions.tail.length = guestTraced.length := by decide +kernel\n\n" ++
   "theorem slots_ok : slotsOk outsG = true := by decide +kernel\n\n" ++
   "theorem slots_ne : (tablesEnd outsG).len ≠ 0 := by decide +kernel\n\n" ++
-  s!"theorem size_ok : nextPow2 ((tablesEnd outsG).len + (outsG.map (·.size)).sum + 1) = 2 ^ {logSize} := by\n  decide +kernel\n\n" ++
-  "theorem jt_head : jtHead slotsG Data.f0 = true := by decide +kernel\n\n" ++
+  "theorem slots_lt : slotsG.size < 2 ^ 30 := by decide +kernel\n\n" ++
+  "theorem seen_ok : seenOk slotsG guestTraced outsG = true := by decide +kernel\n\n" ++
+  s!"theorem size_ok : nextPow2 (slotsG.early + (outsG.map (·.size)).sum + 1) = 2 ^ {logSize} := by\n  decide +kernel\n\n" ++
+  "/-- `__jump_tables` is the statement's. -/\n" ++
+  "kernel_rfl jt : Data.f0 = ⟨\"\", 0, slotsG.early, chunked (resolvedFn layG 0 (jtOf (baseOf outsG) slotsG))⟩\n\n" ++
   "kernel_rfl functions_eq : Data.functions = Data.f0 :: Data.functions.tail\n\n" ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
 
 /-! ## Native checks -/
 
-/-- Every check the kernel makes, natively: `__jump_tables`' chunks, the program's checks, the slots and the size. -/
-def nativeCheck (P : List TracedFn) (outs : List FnOut) : IO Bool := do
+/-- Every check the kernel makes, natively: `__jump_tables`, the program's checks, the slots and the size. -/
+def nativeCheck (P : List TracedFn) (outs : List FnOut) (slots : Slots) : IO Bool := do
   let loops := loopTable P
-  let l := layoutInfo (infoOfOuts P outs) (baseOf outs)
+  let l := layoutInfo (infoOfOuts P outs slots.early) (baseOf outs)
   let mut ok := true
-  let slots := slotsOfOuts P outs
   let f0 := guestFunctions.headD noFunction
-  unless jtHead slots f0 && (List.range f0.chunks.length).all fun c =>
-      (List.range jtParts).all (jtPartOk l (baseOf outs) slots f0 c) do
-    IO.eprintln "a chunk of __jump_tables differs"
+  unless f0.entryPc == 0 && f0.instructionCount == slots.early &&
+      f0.chunks == chunked (resolvedFn l 0 (jtOf (baseOf outs) slots)) do
+    IO.eprintln "__jump_tables differs"
+    ok := false
+  unless slotsOfOuts P outs == slots.vals && seenOk slots P outs do
+    IO.eprintln "a slot holds another entry, or a function does not find one it fills"
     ok := false
   unless progChecks P loops && ConstsOk (constsOf loops) (P.map (·.core)) && slotsOk outs &&
       (tablesEnd outs).len != 0 && outs.length == P.length &&
-      nextPow2 ((tablesEnd outs).len + (outs.map (·.size)).sum + 1) == 2 ^ Data.logSize do
+      nextPow2 (slots.early + (outs.map (·.size)).sum + 1) == 2 ^ Data.logSize do
     IO.eprintln "a check of the program, its constant parameters, its slots or its size fails"
     ok := false
   return ok
 
 /-- Every file, by its path. -/
-def files (P : List TracedFn) (outs : List FnOut) : List (System.FilePath × String) :=
+def files (P : List TracedFn) (outs : List FnOut) (slots : Slots) : List (System.FilePath × String) :=
   let crs := constsRanges (outs.map (·.size))
   let all : List (String × String) := [("Outs", outsFile outs), ("Tables", tablesFile (loopTable P) (sigTable P)),
-    ("Layout", layoutFile (layoutInfo (infoOfOuts P outs) (baseOf outs)) (slotsOfOuts P outs)),
+    ("Layout", layoutFile (layoutInfo (infoOfOuts P outs slots.early) (baseOf outs)) slots),
     ("Checks", checksFile P.length Data.logSize), ("Names", namesFile), ("Consts", constsAllFile crs)] ++
-    (List.range (guestFunctions.headD noFunction).chunks.length).map (fun c => (s!"Jt{c}", jtFile c)) ++
     crs.zipIdx.map (fun ((a, b), k) => (s!"Consts{k}", constsFile k a b))
   all.map fun (n, text) => (pieceDir / s!"{n}.lean", LeanVM.Generated.mark text)
 
@@ -271,9 +268,9 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln "run from lean_vm"
     return 2
   let P ← input
-  let outs ← IO.ofExcept (outsOf P)
-  unless ← nativeCheck P outs do return 1
-  let fs := files P outs
+  let (outs, slots) ← IO.ofExcept (outsOf P)
+  unless ← nativeCheck P outs slots do return 1
+  let fs := files P outs slots
   let stale ← sync "lake exe guest-pieces" check fs (← leanFiles pieceDir)
   unless check do IO.println s!"{fs.length} files"
   return stale

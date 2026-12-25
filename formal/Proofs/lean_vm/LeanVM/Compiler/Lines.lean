@@ -269,19 +269,15 @@ def stagesLines : List (List (List PStmt)) → List (List (List LTree)) → Arra
   | s :: ss, [], acc => stagesLines ss [] (armsLines s [] acc)
 end
 
-/-- The functions placed in order, each with the lines of its instructions (`placeFns`). -/
+/-- The functions placed in order, each with the lines of its statements (`placeFns`). -/
 def placeFnsL (loops : Loops) (sigs : FMap (Nat × Nat)) :
     List (TracedFn × Array (Nat × SrcLine)) → Tables →
-    Except String (List (Placed × Array SrcLine) × Tables)
+    Except String (List (Placed × List LTree) × Tables)
   | [], tables => .ok ([], tables)
   | (tf, marks) :: rest, tables => do
       let (fn, trees, tables) ← placeFnL loops sigs tables tf marks
-      let lines := blockLines fn.body trees #[]
-      let code := (emitFn fn).1.code
-      if lines.size != code.size then
-        throw s!"in {fn.id}: {lines.size} lines for {code.size} instructions"
       let (pfs, tables) ← placeFnsL loops sigs rest tables
-      return ((⟨fn, {}⟩, lines) :: pfs, tables)
+      return ((⟨fn, {}⟩, trees) :: pfs, tables)
 
 /-- The program `compileTraced` compiles from the traced functions `fns`, each with its source lines
 (`(trace position, line)`, as the front end records them), and the source line of each of its
@@ -293,12 +289,16 @@ def compileLines (fns : List (TracedFn × Array (Nat × SrcLine))) :
   let c ← compileTraced traced
   let loops := loopTable (withConstTable traced)
   let (placed, tables) ← placeFnsL loops (sigTable traced) fns {}
-  let pfs := placed.map (·.1)
-  let slots := tableSlots tables.len (fillsOf pfs).toArray tables.entries
+  let (pfs, _, slots) := groupSlots (placed.map (·.1)) tables
   let ours := assemble (← hoistFns (sigTable traced) (pfs.map (·.fn))) slots
   if render ours toString != render c toString then
     throw "the line pass placed the program otherwise than the back end"
-  let byName : FMap (Array SrcLine) := placed.foldl (init := {}) fun m (pf, ls) => m.insert pf.fn.id ls
+  let byName ← (pfs.zip (placed.map (·.2))).foldlM (init := ({} : FMap (Array SrcLine))) fun m (pf, trees) => do
+    let lines := blockLines pf.fn.body trees #[]
+    let code := (emitFn pf.fn).1.code
+    if lines.size != code.size then
+      throw s!"in {pf.fn.id}: {lines.size} lines for {code.size} instructions"
+    pure (m.insert pf.fn.id lines)
   let lines := c.fns.foldl (init := #[]) fun acc (name, _, len) =>
     acc ++ (byName[name]?).getD (Array.replicate len {})
   return (c, lines)

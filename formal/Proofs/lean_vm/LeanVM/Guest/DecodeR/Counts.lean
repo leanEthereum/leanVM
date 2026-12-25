@@ -45,8 +45,8 @@ below the memory's size, each scheme's raw signatures too, at most `32` children
 theorem counts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
     gLog (End.mainValWith t.memory.read (.n 0)) + gLog (End.mainValWith t.memory.read (.n 3)) <
         2 ^ t.logMemorySize ∧
-      gLog (End.mainValWith t.memory.read (.n 22)) +
-        gLog (End.mainValWith t.memory.read (.n 23)) < 2 ^ t.logMemorySize ∧
+      gLog (End.mainValWith t.memory.read (.n (val% «main» "lx_slots_g"))) +
+        gLog (End.mainValWith t.memory.read (.n (val% «main» "lean_sphincs_slots_g"))) < 2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 2)) < 2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 5)) < 2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 6)) ≤ 32 := by
@@ -67,10 +67,10 @@ theorem counts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestPro
   have h1 := (hc 1 (by simp)).2
   have h3 := (hc 3 (by simp)).2
   have h4 := (hc 4 (by simp)).2
-  have hx : gLog (σ (.n 22)) = lg σ 0 + lg σ 1 := by
-    rw [show (22 : ℕ) = val% «main» "lx_slots_g" from rfl, MF.lxs, gLog_gen_pow (by omega)]
-  have hs : gLog (σ (.n 23)) = lg σ 3 + lg σ 4 := by
-    rw [show (23 : ℕ) = val% «main» "lean_sphincs_slots_g" from rfl, MF.lss,
+  have hx : gLog (σ (.n (val% «main» "lx_slots_g"))) = lg σ 0 + lg σ 1 := by
+    rw [MF.lxs, gLog_gen_pow (by omega)]
+  have hs : gLog (σ (.n (val% «main» "lean_sphincs_slots_g"))) = lg σ 3 + lg σ 4 := by
+    rw [MF.lss,
       gLog_gen_pow (by omega)]
   have h2 := hlt 2 (by simp)
   have h5 := hlt 5 (by simp)
@@ -92,9 +92,9 @@ theorem le_of_injOn_range {n m : ℕ} (f : ℕ → ℕ) (hf : ∀ i < n, f i < m
 /-- **Each raw signature owns a slot of its region** (`raw_slots`: the slot holds its mark, so
 distinct signatures own distinct slots): each scheme's raw signatures are at most its slots. -/
 theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
-    gLog (End.mainValWith t.memory.read (.n 2)) ≤ gLog (End.mainValWith t.memory.read (.n 22)) ∧
+    gLog (End.mainValWith t.memory.read (.n 2)) ≤ gLog (End.mainValWith t.memory.read (.n (val% «main» "lx_slots_g"))) ∧
       gLog (End.mainValWith t.memory.read (.n 5)) ≤
-        gLog (End.mainValWith t.memory.read (.n 23)) := by
+        gLog (End.mainValWith t.memory.read (.n (val% «main» "lean_sphincs_slots_g"))) := by
   have MF := mainFacts_valid hD hv
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
   have hpow : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
@@ -103,10 +103,10 @@ theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestPr
   generalize End.mainValWith t.memory.read = σ at MF hT h22 h2 h5 ⊢
   unfold LXS LSS at hT
   obtain ⟨rx, rs, hrx, hrs⟩ := raw_slots MF
-  have hx : gLog (σ (.n 22)) = LXS σ := by
-    rw [show (22 : ℕ) = val% «main» "lx_slots_g" from rfl, MF.lxs, gLog_gen_pow (by omega)]
-  have hs : gLog (σ (.n 23)) = LSS σ := by
-    rw [show (23 : ℕ) = val% «main» "lean_sphincs_slots_g" from rfl, MF.lss,
+  have hx : gLog (σ (.n (val% «main» "lx_slots_g"))) = LXS σ := by
+    rw [MF.lxs, gLog_gen_pow (by omega)]
+  have hs : gLog (σ (.n (val% «main» "lean_sphincs_slots_g"))) = LSS σ := by
+    rw [MF.lss,
       gLog_gen_pow (by omega)]
   rw [← lg_eq_gLog] at h2 h5
   rw [← lg_eq_gLog σ 2, ← lg_eq_gLog σ 5, hx, hs]

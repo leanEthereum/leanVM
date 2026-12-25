@@ -512,43 +512,43 @@ theorem marksR_getD_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K
     exact (gLogR_lt _ _ y).trans (by norm_num)
 
 /-- **The two regions' tables**: `N = nx + ns` marks read (`nx`, `ns` the `gLogR`s of `main`'s
-words `22` and `23`), each mark's logarithm within `cM`, each region sorted in `O(len·B)`,
+words `lx_slots_g` and `lean_sphincs_slots_g`), each mark's logarithm within `cM`, each region sorted in `O(len·B)`,
 `B = log₂ N + 1`. -/
 theorem regionsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.main) {cM : ℕ}
     (hM : ∀ x ∈ wordsFromR d L ((mw T d L (val% «main» "cover")).limb 0)
-        (gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)),
+        (gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) + gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g"))),
       dlRC.price d dl₀ pdl₀ (x.limb 0) ≤ cM) :
     regionsRC.price T d L dl₀ pdl₀ ≤
-      (gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)) *
-          (cW + cM + 1800 * ((gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)).log2 + 1) +
+      (gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) + gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g"))) *
+          (cW + cM + 1800 * ((gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) + gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g"))).log2 + 1) +
             8100) +
         3 * cW + 2 * cL +
-        2000 * ((gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)).log2 + 1) + 60000 := by
-  have hx := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 22)
-  have hs := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 23)
-  have e1 := mw_le h hT (k := 22) (by omega)
-  have e2 := mw_le h hT (k := 23) (by omega)
-  have e3 := gLogR_le h (mw T d L 22)
-  have e4 := gLogR_le h (mw T d L 23)
-  have e5 := marksR_le h hT (n := gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23))
+        2000 * ((gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) + gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g"))).log2 + 1) + 60000 := by
+  have hx := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L (val% «main» "lx_slots_g"))
+  have hs := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L (val% «main» "lean_sphincs_slots_g"))
+  have e1 := mw_le h hT (k := val% «main» "lx_slots_g") (by omega)
+  have e2 := mw_le h hT (k := val% «main» "lean_sphincs_slots_g") (by omega)
+  have e3 := gLogR_le h (mw T d L (val% «main» "lx_slots_g"))
+  have e4 := gLogR_le h (mw T d L (val% «main» "lean_sphincs_slots_g"))
+  have e5 := marksR_le h hT (n := gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) + gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g")))
     (by omega) hM
-  have hN := Nat.lt_log2_self (n := gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23))
-  have hB : (gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)).log2 + 1 ≤ 62 := by
-    by_cases hz : gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23) = 0
+  have hN := Nat.lt_log2_self (n := gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) + gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g")))
+  have hB : (gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) + gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g"))).log2 + 1 ≤ 62 := by
+    by_cases hz : gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) + gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g")) = 0
     · rw [hz]; simp
     · have := (Nat.log2_lt hz (k := 35)).2 (by omega)
       omega
-  have hms := marksR_getD_lt T d L dl₀ (gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23))
-  have r1 := regionR_le _ hB hms (lo := 0) (len := gLogR d dl₀ (mw T d L 22)) (by omega)
+  have hms := marksR_getD_lt T d L dl₀ (gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) + gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g")))
+  have r1 := regionR_le _ hB hms (lo := 0) (len := gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g"))) (by omega)
     (by omega)
-  have r2 := regionR_le _ hB hms (lo := gLogR d dl₀ (mw T d L 22))
-    (len := gLogR d dl₀ (mw T d L 23)) (by omega) (by omega)
-  have o1 := Ext.op_le_word (o := .add) (a := gLogR d dl₀ (mw T d L 22))
-    (b := gLogR d dl₀ (mw T d L 23)) (by omega) (by omega)
+  have r2 := regionR_le _ hB hms (lo := gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")))
+    (len := gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g"))) (by omega) (by omega)
+  have o1 := Ext.op_le_word (o := .add) (a := gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")))
+    (b := gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g"))) (by omega) (by omega)
   rw [regionsRC.price_eq]
-  generalize (gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)).log2 + 1 = B at *
-  generalize gLogR d dl₀ (mw T d L 22) = nx at *
-  generalize gLogR d dl₀ (mw T d L 23) = ns at *
+  generalize (gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) + gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g"))).log2 + 1 = B at *
+  generalize gLogR d dl₀ (mw T d L (val% «main» "lx_slots_g")) = nx at *
+  generalize gLogR d dl₀ (mw T d L (val% «main» "lean_sphincs_slots_g")) = ns at *
   have f1 : (nx + ns) * (cW + cM + 1800 * B + 8100) =
       (nx + ns) * (cW + cM + 1200) + nx * (1800 * B + 6900) + ns * (1800 * B + 6900) := by ring
   link_norm

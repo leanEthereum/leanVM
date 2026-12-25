@@ -490,7 +490,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     w44, wDa,
     v384, v387, v389, v415, v421, v427, v430, v432,
     gd (val% «main» "s53#1") (val% «main» "s53#0") 6 _ (mD rfl) (mD rfl) v6, one (val% «main» "s53#2") (mD rfl),
-    gd (val% «main» "s55#1") (val% «main» "s55#0") 6 _ (mD rfl) (mD rfl) v6, one (val% «main» "s55#2") (mD rfl),
+    one (val% «main» "s55#2") (mD rfl),
     v436, v448, v451, r476, r477, v480, v484⟩
 
 end

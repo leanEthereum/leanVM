@@ -111,7 +111,7 @@ theorem main_popsOf {m : MainIn} (hb : MainBounds (2 ^ 23) m) (hv : MVals rd σ 
   have e2 := taken_eq (a := m.nrx) (by omega) hv.g377
   have e3 := taken_eq (a := m.nrs) (by omega) hv.g380
   have e5 := taken_eq (a := m.nc) (by omega) hv.g434
-  have e6 := taken_eq (a := m.nc) (by omega) hv.g106
+  have e6 := taken_eq (a := m.nc) (by omega) hv.g434
   unfold mCalls mTsR mainKidPopsR mainKidPops
   refine ⟨popOk_noWit exponent_tables_noWit, ?_⟩
   refine PopsOf.append (PopsOf.append (PopsOf.append (PopsOf.append ?_ ?_) ?_) ?_) ?_

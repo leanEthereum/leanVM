@@ -23,7 +23,7 @@ place them: it moves some `HeapBuf` reservations before a callee's frame. So the
 (`hintedAt_ops`, `hintedAt_hintsAt`).
 
 **The advice.** `assembleAt` lists each instruction's hints, resolved at the layout with the function's frame size, at
-its pc (`Complete.insHints`). Entry `j` starts at `pcOf j`, past the jump tables and the entries before it, with frame size
+its pc (`Complete.insHints`). Entry `j` starts at `pcOf j`, past `__jump_tables` and the entries before it, with frame size
 `frameOf j` (`main`'s holds the jump tables), at the pieces' layout `layG`. `HintsOk j pf H`: the hints `H` so
 listed are those of function `j + 1` of the statement's advice (`Data.adviceFns`).
 
@@ -87,8 +87,8 @@ theorem hintEqB_eq {a b : EHint} (h : hintEqB a b = true) : a = b := by
 def advOf (hs : List (ℕ × List RHint)) : List (ℕ × List EHint) :=
   hs.map fun q => (q.1, q.2.map Complete.execHint)
 
-/-- Where entry `j` starts: past the jump tables and the entries before it. -/
-noncomputable def pcOf (j : ℕ) : ℕ := (tablesEnd outsG).len + ((outsG.take j).map (·.size)).sum
+/-- Where entry `j` starts: past `__jump_tables` and the entries before it. -/
+noncomputable def pcOf (j : ℕ) : ℕ := slotsG.early + ((outsG.take j).map (·.size)).sum
 
 /-- The frame size entry `j` is resolved with (`main`'s holds the jump tables). -/
 noncomputable def frameOf (j : ℕ) : ℕ := (framesOf (tablesEnd outsG).len outsG).getD j 0

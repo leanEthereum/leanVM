@@ -33,15 +33,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Pr
 
 /-- **The jump tables' prologue**: on any memory covering the honest writes of a run,
 `__jump_tables`' `SET`s run from the initial registers to `main`'s entry at frame `g^0`, counted,
-and, with no hint at them, as a tracked segment writing the tables' cells from any track. -/
+and, with no hint at them, as a tracked segment writing the cells of the first `early` slots from any track. -/
 def PrologueStmt : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → ∀ (hdr : E × E) (rd : Reader) (T : Tree),
     T.name = 1 → HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
     ∀ {κ : ℕ} (L : MemoryImage κ), LeanVM.Guest.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr T L →
     Core.RunC W.prog L Registers.initial ⟨addressOfIndex (W.ent 1), 1⟩ (prologueOps W) ∧
     ∀ (adv : Advice) (C : LeanVM.Prover.Exec.Ctx), LeanVM.Prover.Exec.Ctx.of W.prog adv = .ok C →
-      (∀ i < W.slots.size, C.hints[i]? = some []) → ∀ a : Track,
-      TSeg W.prog L C W.slots.size 0 0 a (W.ent 1) 0 (a.addRun W.layout.tablesBase W.slots.size)
+      (∀ i < W.slots.early, C.hints[i]? = some []) → ∀ a : Track,
+      TSeg W.prog L C W.slots.early 0 0 a (W.ent 1) 0 (a.addRun W.layout.tablesBase W.slots.early)
 
 section Lemmas
 
@@ -168,7 +168,7 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
         (by rw [reT, name_retemp]; exact hR.main) hH hL hκ (by rw [htot]; exact hR.total28) hm (hE.placed ν) hx hst
         (by rw [htot]; exact hhr) hdy (by rw [hP']; exact hCtx) _ I hI (Nat.lt_succ_self _) 1 σ bufs
         kids hIt' [] [] []
-      have hpre : InstPre W (reT W T ν) L C I [] [] (a0.addRun W.layout.tablesBase W.slots.size) := by
+      have hpre : InstPre W (reT W T ν) L C I [] [] (a0.addRun W.layout.tablesBase W.slots.early) := by
         refine ⟨?_, fun _ => rfl, ?_, ?_, ?_, fun hn => absurd (by rw [hIt']; rfl) hn⟩
         · show a.mainFrame = I.cur
           rw [hIcur, hmf]
@@ -180,7 +180,9 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
             · simpa using h2
             · simp [MSt.has, NMap.contains] at h
           exact Or.inl (by rw [hIfp, Nat.zero_add]; exact hc')
-        · intro s' hs'
+        · intro s' _ hs'
+          rw [show I.t.name = 1 by rw [hIt']; rfl, hWc.main_key] at hs'
+          have := Slots.sees_zero.mp hs'
           exact Or.inr ⟨by omega, by omega⟩
         · intro x b hx hx' hb
           have hb2 : b < 2 := by

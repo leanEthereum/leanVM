@@ -161,6 +161,8 @@ structure Env where
   shared : List (List FnId × Nat)
   /-- Constant parameters of the function, by position, as limbs. -/
   kcs : List (Nat × Nat × Nat × Nat)
+  /-- The jump tables' slots past the function's frame, if it is `main`. -/
+  tabs : List KVal
 
 /-- How a block leaves: by a return on every path, or falling through with these placed statements left. -/
 inductive Res where

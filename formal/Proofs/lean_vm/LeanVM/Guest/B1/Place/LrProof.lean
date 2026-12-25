@@ -127,11 +127,12 @@ theorem lrVal_n (args : List E) (i : ℕ) : lrVal args (.n i) = args.getD i 0 :=
 /-- The size of a residual's buffer at `q` queries: the batches' states, then the rest's. -/
 def resSizes (q : ℕ) : List ℕ := [2 * (q / resBatch + q % resBatch + 1)]
 
-/-- What a straight statement's events need: an atom holds, a conditional call's condition is in
-`K`. -/
+/-- What a straight statement's events need: an atom holds, a conditional call's or an empty branch's
+condition is in `K`. -/
 def LrSlOk (rd : Reader) (σ : Val) : Stmt → Prop
   | .atom a => a.Holds rd σ
   | .callIf c _ _ => IsInK (σ c)
+  | .ite c _ _ => IsInK (σ c)
   | _ => True
 
 theorem lr_slEvs_holds {rd : Reader} {σ : Val} {pre : List Stmt} (h : ∀ s ∈ pre, LrSlOk rd σ s) :
@@ -151,6 +152,9 @@ theorem lr_slEvs_holds {rd : Reader} {σ : Val} {pre : List Stmt} (h : ∀ s ∈
     rcases he with rfl | rfl
     · exact hs'
     · split <;> trivial
+  | .ite c [] [], hs', he =>
+    simp only [Main.slEvs, List.mem_singleton] at he
+    subst he; exact hs'
 
 theorem lr_slOk_of_allOk {C : CallRel} {rd : Reader} {σ : Val} {pre : List Stmt}
     (h : Whir.AllOk C rd σ pre) : ∀ s ∈ pre, LrSlOk rd σ s := by
@@ -160,7 +164,7 @@ theorem lr_slOk_of_allOk {C : CallRel} {rd : Reader} {σ : Val} {pre : List Stmt
   | .atom _, hs' => exact hs'
   | .callIf .., hs' => exact hs'.1
   | .call .., _ => trivial
-  | .ite .., _ => trivial
+  | .ite .., hs' => exact hs'
   | .match_ .., _ => trivial
   | .dispatch .., _ => trivial
   | .ret _, _ => trivial

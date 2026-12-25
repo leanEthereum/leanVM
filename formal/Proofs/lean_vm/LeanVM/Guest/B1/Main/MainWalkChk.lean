@@ -17,7 +17,7 @@ import LeanVM.Core.StmtsAppend
 /-!
 # `main`'s path, checked
 
-Every block of `main`'s body is straight (atoms, calls, conditional calls); the conditional calls
+Every block of `main`'s body is straight (atoms, calls, conditional calls, the empty branches of the jump tables' groups); the conditional calls
 are the guarded loops; the blocks' `HeapBuf` hints, frames and loads are the listed ones. Its path is `mEvs σ`
 (`walk_main`).
 -/
@@ -28,11 +28,12 @@ open LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-/-- A statement of `main`'s blocks: an atom, a call, or a guarded loop on one of `cs`. -/
+/-- A statement of `main`'s blocks: an atom, a call, or a guarded loop or an empty branch on one of `cs`. -/
 def mKind (cs : List ℕ) : Stmt → Bool
   | .atom _ => true
   | .call .. => true
   | .callIf c _ _ => decide (c = .n c.idx) && decide (c.idx ∈ cs)
+  | .ite c [] [] => decide (c = .n c.idx) && decide (c.idx ∈ cs)
   | _ => false
 
 theorem mBlocks_straight : mPre.all Main.Stmt.straight = true ∧ mDa.all Main.Stmt.straight = true ∧
@@ -40,8 +41,8 @@ theorem mBlocks_straight : mPre.all Main.Stmt.straight = true ∧ mDa.all Main.S
     mLeaf.all Main.Stmt.straight = true ∧ mAgg.all Main.Stmt.straight = true ∧
     mPost.all Main.Stmt.straight = true := by decide +kernel
 
-theorem mBlocks_kind : mPre.all (mKind [(val% «main» "s38#1"), (val% «main» "s39#1"), (val% «main» "s43#1"), (val% «main» "s44#1")]) = true ∧ mDa.all (mKind []) = true ∧
-    mDaZ.all (mKind []) = true ∧ mMid.all (mKind [(val% «main» "s53#1"), (val% «main» "s55#1")]) = true ∧ mLeaf.all (mKind []) = true ∧
+theorem mBlocks_kind : mPre.all (mKind [(val% «main» "s38#1"), (val% «main» "s39#1"), (val% «main» "s43#1"), (val% «main» "s44#1"), (val% «main» "s53#1")]) = true ∧ mDa.all (mKind []) = true ∧
+    mDaZ.all (mKind []) = true ∧ mMid.all (mKind [(val% «main» "s53#1")]) = true ∧ mLeaf.all (mKind []) = true ∧
     mAgg.all (mKind []) = true ∧ mPost.all (mKind []) = true := by decide +kernel
 
 theorem mBlocks_allocs : mPre.filterMap Main.Stmt.allocSz = [(.n (val% «main» "lx_table"), .inr (.n (val% «main» "lx_table_size"))),
@@ -79,7 +80,7 @@ theorem mMid_calls : mMid.filterMap Main.Stmt.callS =
     [(some (.n (val% «main» "s53#1")), fn_idx% «main_loop4», [.n (val% «main» "s53#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"),
         .n (val% «main» "lean_sphincs_slots_g"),
       .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], []),
-      (some (.n (val% «main» "s55#1")), fn_idx% «main_loop5», [.n (val% «main» "s55#2"), .n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"),
+      (some (.n (val% «main» "s53#1")), fn_idx% «main_loop5», [.n (val% «main» "s55#2"), .n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"),
         .n (val% «main» "child_fresh")], [])] := by decide +kernel
 
 theorem mLeaf_calls : mLeaf.filterMap Main.Stmt.callS = [] := by decide +kernel

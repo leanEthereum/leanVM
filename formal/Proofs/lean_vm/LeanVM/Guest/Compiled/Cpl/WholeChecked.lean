@@ -33,7 +33,8 @@ variable [checks : GuestChecks]
 theorem guest_mOk {tf : TracedFn} (htf : tf ∈ W0.p) {pf : Placed}
     (hp : World.PlacedAs W0 tf pf) :
     Complete.loopFnB GuestPiece.loopsG tf = true ∧
-      Complete.loopB GuestPiece.loopsG tf pf = true ∧ tablesB GuestPiece.slotsG pf.fn.body = true := by
+      Complete.loopB GuestPiece.loopsG tf pf = true ∧ 
+        tablesB GuestPiece.slotsG tf.core.id pf.fn.body = true := by
   rw [W0_p] at htf
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp htf
   have hi' : i < core_count% := GuestPiece.guestTraced_length ▸ hi
@@ -57,7 +58,8 @@ theorem guest_loop : ∀ tf ∈ W0.p, ∀ pf, World.PlacedAs W0 tf pf →
   rw [W0_loops]
   exact (guest_mOk htf hp).2.1
 
-theorem guest_tables : ∀ tf ∈ W0.p, ∀ pf, World.PlacedAs W0 tf pf → tablesB W0.slots pf.fn.body = true :=
+theorem guest_tables : ∀ tf ∈ W0.p, ∀ pf, World.PlacedAs W0 tf pf →
+    tablesB W0.slots tf.core.id pf.fn.body = true :=
   fun _ htf _ hp => (guest_mOk htf hp).2.2
 
 /-- **The guest passes every check of a compiled program.** -/

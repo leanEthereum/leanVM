@@ -36,6 +36,11 @@ theorem SharedIn.shared {slots : Array KVal} {tables : Tables} (h : SharedIn slo
     {shared : List (List FnId × ℕ)} (hs : ∀ p ∈ shared, p ∈ tables.shared) : SharedSlots slots shared :=
   fun p hp => h p (hs p hp)
 
+/-- Shared tables that a function finds written are in the slots it finds. -/
+theorem SharedSlots.forFn {S : Slots} {f : FnId} {shared : List (List FnId × ℕ)} (h : SharedSlots S.vals shared)
+    (hs : ∀ p ∈ shared, S.seesTable f p = true) : SharedSlots (S.forFn f) shared := fun p hp j hj => by
+  exact (Slots.forGroup_of_sees (Slots.sees_of_run (hs p hp) hj)).trans (h p hp j hj)
+
 /-- **A function the check accepts is sound.** -/
 theorem PlacedSound.of_soundFn {loops : Loops} {sigs : FMap (ℕ × ℕ)} {shared : List (List FnId × ℕ)}
     {slots : Array KVal} {tf : TracedFn} {pf : Placed}
@@ -122,12 +127,13 @@ theorem index (h : PlacedProgram W.p W.placed tables W.slots cfs W.logSize) {tf 
   obtain rfl := (h.nodup.getElem_inj_iff).mp e
   exact ⟨i, List.getElem?_eq_getElem hj, List.getElem?_eq_getElem hi⟩
 
-/-- **A placed program whose functions are `PlacedOk` is compiled.** -/
+/-- **A placed program whose functions are `PlacedOk` and whose jump tables' groups check is compiled.** -/
 theorem compiled (h : PlacedProgram W.p W.placed tables W.slots cfs W.logSize)
     (hco : ConstsOk (constsOf (loopTable W.p)) (W.p.map (·.core)) = true)
     (hfn : ∀ (i : ℕ) (tf : TracedFn) (pf : Placed), W.p[i]? = some tf → W.placed[i]? = some pf →
-      PlacedOk (loopTable W.p) (sigTable W.p) W.slots tf pf) : W.Compiled :=
-  ⟨h.main, h.noJt, h.nodup, h.loop, h.ids, h.fills, hco, h.size, fun _ htf _ hpa =>
+      PlacedOk (loopTable W.p) (sigTable W.p) (W.slots.forFn tf.core.id) tf pf)
+    (hkeys : keysB W.slots W.placed = true) (hlt : W.slots.size < 2 ^ 30) : W.Compiled :=
+  ⟨h.main, h.noJt, h.nodup, h.loop, h.ids, h.fills, hkeys, hlt, hco, h.size, fun _ htf _ hpa =>
     let ⟨i, h1, h2⟩ := h.index htf hpa
     hfn i _ _ h1 h2⟩
 

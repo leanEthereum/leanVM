@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Compiler.Place
+public import LeanVM.Compiler.Slots
 public import LeanVM.Compiler.HintFor
 public import LeanVM.Compiler.Hoist
 public import LeanVM.Core.Memory.Moded
@@ -623,12 +624,12 @@ def tablesArms : List (List PStmt) → List (Nat × List (Option FnId))
   | a :: as => tablesOf a ++ tablesArms as
 end
 
-/-- **Every jump table a placed body reads is within the slots**, a dispatch's slots its callees'
-entries. -/
-def tablesB (slots : Array KVal) (body : List PStmt) : Bool :=
-  (tablesOf body).all fun t => decide (t.1 + t.2.length ≤ slots.size) &&
+/-- **Every jump table the placed body of `f` reads is within the slots `f` finds written**, a dispatch's slots its
+callees' entries. -/
+def tablesB (S : Slots) (f : FnId) (body : List PStmt) : Bool :=
+  (tablesOf body).all fun t => decide (t.1 + t.2.length ≤ S.size) && S.seesRun (S.keys.fn f) t.1 t.2.length &&
     t.2.zipIdx.all fun q => match q.1 with
-      | some f => slots[t.1 + q.2]? == some (.entry f)
+      | some f => S.vals[t.1 + q.2]? == some (.entry f)
       | none => true
 
 mutual

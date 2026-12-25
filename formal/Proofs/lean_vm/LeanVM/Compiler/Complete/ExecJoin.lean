@@ -49,7 +49,7 @@ theorem WInv.cong {en : List Ev} {nb nxt : ℕ} {st st' : MSt} {a a' : Track}
   cur s := by rw [hc]; exact hI.cur s
   bufs := by have := hI.bufs; omega
   hq := hhq
-  tables s hs := hg _ (hI.tables s hs)
+  tables s hs ht := hg _ (hI.tables s hs ht)
   pfx := hI.pfx
   last c h := hI.last c (hcur ▸ h)
 

@@ -1,7 +1,7 @@
 /-
   LeanVM.Core.Memory.Straight
 
-  The path of a straight-line body (atoms, calls, conditional calls, then a return), and of one
+  The path of a straight-line body (atoms, calls, conditional calls, empty branches, then a return), and of one
   with a fused dispatch between straight runs: its events, `HeapBuf` hints, `frameAddr`s, runs,
   frames and loads, read off the statements.
 -/
@@ -15,7 +15,7 @@ public import LeanVM.Core.StmtsAppend
 /-!
 # Straight-line bodies
 
-A body with no branch, `match` or dispatch walks every statement in turn
+A body with no branch but empty ones, no `match` and no dispatch walks every statement in turn
 (`walk_straight`), so the `HeapBuf` hints, `frameAddr`s and frames of its path are those of its
 statements (`straight_parts`), each a `filterMap` over the statements that the kernel evaluates on
 a concrete body; only a conditional call's `taken` and a dynamic size's exponent depend on the
@@ -31,11 +31,12 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- A statement of a straight-line body. -/
+/-- A statement of a straight-line body: an atom, a call, a conditional call, or a branch with nothing on either way. -/
 def Stmt.straight : Stmt → Bool
   | .atom _ => true
   | .call .. => true
   | .callIf .. => true
+  | .ite _ [] [] => true
   | _ => false
 
 /-- The events of a straight-line statement. -/
@@ -43,13 +44,15 @@ noncomputable def slEvs (σ : Val) : Stmt → List Ev
   | .atom a => [.atom a]
   | .call f args rets => [.call f args rets]
   | .callIf c f args => [.inK c, if σ c = 0 then .skip f args else .call f args []]
+  | .ite c [] [] => [.inK c]
   | _ => []
 
 theorem walk1_straight (σ : Val) : ∀ s : Stmt, Stmt.straight s = true → walk1 σ s = .fall (slEvs σ s)
   | .atom _, _ => rfl
   | .call .., _ => rfl
   | .callIf .., _ => rfl
-  | .ite .., h => by simp [Stmt.straight] at h
+  | .ite c [] [], _ => by rw [walk1, ite_self]; rfl
+  | .ite _ (_ :: _) _, h | .ite _ [] (_ :: _), h => by simp [Stmt.straight] at h
   | .match_ .., h => by simp [Stmt.straight] at h
   | .dispatch .., h => by simp [Stmt.straight] at h
   | .ret _, h => by simp [Stmt.straight] at h
@@ -124,6 +127,9 @@ theorem straight_parts (σ : Val) : ∀ pre : List Stmt, pre.all Stmt.straight =
     | .call f args rets, _ =>
       simp [slEvs, List.filterMap_cons, Ev.allocDst?, Ev.alloc?, Ev.addr?, Ev.call?, Stmt.allocSz,
         Stmt.addrS, Stmt.callS, mkCall]
+    | .ite c [] [], _ =>
+      simp [slEvs, List.filterMap_cons, Ev.allocDst?, Ev.alloc?, Ev.addr?, Ev.call?, Stmt.allocSz, Stmt.addrS,
+        Stmt.callS]
     | .callIf c f args, _ =>
       by_cases hc : σ c = 0 <;>
         simp [slEvs, hc, List.filterMap_cons, Ev.allocDst?, Ev.alloc?, Ev.addr?, Ev.call?,

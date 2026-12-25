@@ -169,13 +169,32 @@ theorem At.add {en : List Ev} {nb nc : ℕ} {st : MSt} {a : Track} (hA : X.At en
 theorem PathK.nil_eq {en : List Ev} {K : List Ev} (h : X.PathK en [] K) : en ++ K = X.es := by
   unfold PathK at h; rw [walk] at h; simpa using h
 
+/-- The invariant with other slots written. -/
+theorem WInv.tabTo {t : ℕ → Prop} {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Track} (hI : X.WInv en nb nxt st a)
+    (ht : ∀ s, t s → X.tab s) : (X.withTab t).WInv en nb nxt st a :=
+  ⟨hI.minv, hI.names, hI.written, hI.next, hI.cur, hI.bufs, hI.hq, fun s hs h => hI.tables s hs (ht s h), hI.pfx,
+    hI.last⟩
+
+/-- A `JUMP` goes by the reference's word of its condition cell. -/
+theorem jumpAt_cond (hX : X.Ok) {oc od of : ℕ} (hoc : oc < 2 ^ 28) {fall : Prop} {taken : E → E → Prop}
+    (h : JumpAt X.Γ (addressOfIndex X.fp) oc od of fall taken) :
+    JumpAt X.Γ (addressOfIndex X.fp) oc od of (X.M (X.fp + oc) = 0 ∧ fall)
+      (fun d f => X.M (X.fp + oc) ≠ 0 ∧ taken d f) := by
+  obtain ⟨c, d, f, hc, hd, hf, hcK, hdK, hfK, hfall, htaken⟩ := h
+  have e := (hX.readF hoc hc).2
+  exact ⟨c, d, f, hc, hd, hf, hcK, hdK, hfK, fun h0 => ⟨e.trans h0, hfall h0⟩,
+    fun h0 => ⟨fun h => h0 (e.symm.trans h), htaken h0⟩⟩
+
 /-! ## The branch -/
 
-theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (Opcode → ℕ)}
+/-- **A branch runs tracked**, given its blocks: past it the slots `t` are written, if they are past the block run. -/
+theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (Opcode → ℕ)}
     {kret khalt : Prop} {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool}
-    {edest one : Cell} {nonzero : List PStmt} (hz : X.TL ck X.Fin kret khalt zero)
-    (hn : X.TL ck X.Fin kret khalt nonzero) :
-    X.TS ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero) := by
+    {edest one : Cell} {nonzero : List PStmt} {t : ℕ → Prop}
+    (hz : X.M (X.fp + c) = 0 → X.TLTo (X.withTab t).Mid ck X.Fin kret khalt zero)
+    (hn : X.M (X.fp + c) ≠ 0 → X.TLTo (X.withTab t).Mid ck X.Fin kret khalt nonzero)
+    (hne : hasElse = false → ∀ s, t s → X.tab s) :
+    X.TSTo (X.withTab t).Mid ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1
     hF2 hex hsl hsk
   have hall := codeAt_le hat (by simp [stmtOps])
@@ -309,16 +328,20 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
     (joinAll_q _ _).2.2.2
   -- the walk's state at the join from that at the end of a way
   have hjoin : ∀ (w : MSt) (en' : List Ev) (nb' nc' : ℕ) (a' : Track), w ∈ [stZ', stN] →
-      sameBufs X.cx (st2.add bdest) w = true → w.cur = none → X.At en' nb' nc' w a' →
+      sameBufs X.cx (st2.add bdest) w = true → w.cur = none → (X.withTab t).At en' nb' nc' w a' →
       LeanVM.Compiler.Grows (a2.add (· = X.fp + bdest)) a' →
-      X.At en' nb' nc' (joinAll (st2.add bdest) [stZ', stN]) a' := fun w en' nb' nc' a' hw hs hwc hAw hg =>
+      (X.withTab t).At en' nb' nc' (joinAll (st2.add bdest) [stZ', stN]) a' := fun w en' nb' nc' a' hw hs hwc hAw hg =>
     hAw.join (hI3.minv.mono hg) hw hs (by rw [hwc]; exact hcur2.symm) hhq2
-  rcases jump_tracked X hX (pos + 1) c bdest sfp h1 _ _ hjmp
-      (fun d fv ⟨_, hd, hf, _⟩ => ⟨X.pc0 + elseAt pos zero hasElse, X.fp,
+  have hoff : c < 2 ^ 28 := by
+    obtain ⟨op, -, hof, hsm⟩ := hX.op h1
+    cases hof
+    exact hsm.1
+  rcases jump_tracked X hX (pos + 1) c bdest sfp h1 _ _ (jumpAt_cond hX hoff hjmp)
+      (fun d fv ⟨_, _, hd, hf, _⟩ => ⟨X.pc0 + elseAt pos zero hasElse, X.fp,
         by rw [hd, tgt_limb]; rfl, by rw [hf, limb_ofK],
         hX.end_lt h0 (by omega), hX.fp_lt⟩)
       _ _ hnoh1 (hW3 _ hcnd'.1) (Or.inr rfl) (hW3 _ hcnd'.2.1) with
-    ⟨⟨hcv, hcz⟩, T1⟩ | ⟨d, fv, pc', fp', ⟨hcv, hd, hf, hk⟩, e1, e2, T1⟩
+    ⟨⟨hM0, hcv, hcz⟩, T1⟩ | ⟨d, fv, pc', fp', ⟨hM0, hcv, hd, hf, hk⟩, e1, e2, T1⟩
   · -- the zero way
     rw [show X.pc0 + (pos + 1) + 1 = X.pc0 + (pos + 2) by omega,
       show X.pc0 + (pos + 1) = X.pc0 + pos + 1 by omega] at T1
@@ -333,7 +356,7 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
     have hpbS : pbS X.cx X.σ (.ite h c bdest sfp zero hasElse edest one nonzero)
         (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) pos = bufsAt X.cx pos ++ pbL X.cx X.σ zero z (pos + 2) := by
       simp only [pbS, hcsk, hcv, ↓reduceIte]
-    have TZ := hz (pos + 2) 0 z z ((st2.add bdest).fresh) stZ _ (fun _ _ _ => False)
+    have TZ := hz hM0 (pos + 2) 0 z z ((st2.add bdest).fresh) stZ _ (fun _ _ _ => False)
       (en ++ as.map .atom ++ [.inK cv]) (nb + (IW.bufsOf (hintsAt X.cx pos)).length) nc
       (a2.add (· = X.fp + bdest)) Kb Fpost hzat hZ hcz (fun _ _ _ h => h.elim) ⟨[], rfl⟩ hA5 hpb
       (by rw [hpbS, List.append_assoc] at hpr; exact hpr.drop)
@@ -418,9 +441,9 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
         simp only [pbS, hcsk, hcv, ↓reduceIte, Bool.false_eq_true]
       have hpn := hpb.nil_eq
       have hrest : X.PathK (en ++ as.map .atom ++ [.inK cv]) rest K := hcont [] (by rw [walk]) _ hpn
-      have hAj : X.At (en ++ as.map .atom ++ [.inK cv]) (nb + (IW.bufsOf (hintsAt X.cx pos)).length) nc
+      have hAj : (X.withTab t).At (en ++ as.map .atom ++ [.inK cv]) (nb + (IW.bufsOf (hintsAt X.cx pos)).length) nc
           (joinAll (st2.add bdest) [stZ', (st2.add bdest).fresh]) (a2.add (· = X.fp + bdest)) :=
-        ⟨hA5.inv.cong (by rw [hjc]; exact hcur2.symm) (by rw [hjq.1, hjq.2]; rfl) hhq2
+        ⟨(hA5.inv.tabTo (t := t) (hne rfl)).cong (by rw [hjc]; exact hcur2.symm) (by rw [hjq.1, hjq.2]; rfl) hhq2
           (grows_refl _) rfl rfl (joinAll_sound hI3.minv (by simp) hA5.inv.minv), hA5.calls,
           fun hh => hjres _ (by simp) (hA5.res hh), hA5.lastU⟩
       refine TOut.cast_e (e := elseAt pos zero false) ?_
@@ -446,7 +469,7 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
             bufsAt X.cx pos ++ pbL X.cx X.σ nonzero n (elseAt pos zero true) := by
         simp only [pbS, hcsk, hcv, ↓reduceIte]
       have hel : elseAt pos zero true = pos + 2 + blockSize zero + 2 := by simp [elseAt]
-      have TN := hn (elseAt pos zero true) 0 n n ((st2.add bdest).fresh) stN _ (fun _ _ _ => False)
+      have TN := hn hM0 (elseAt pos zero true) 0 n n ((st2.add bdest).fresh) stN _ (fun _ _ _ => False)
         (en ++ as.map .atom ++ [.inK cv]) (nb + (IW.bufsOf (hintsAt X.cx pos)).length) nc
         (a2.add (· = X.fp + bdest)) Kb Fpost hnzat (by rw [hel]; exact hN) hk
         (fun _ _ _ h => h.elim) ⟨[], rfl⟩ hA5 hpb
@@ -474,6 +497,13 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
         ⟨by rw [hopsS]; exact hon, ⟨[], by rw [hopsS']; rfl⟩, enN, ncN,
           hjoin stN _ _ _ _ (by simp) (hsN rfl) (chkL_cur _ _ _ _ _ _ hN) hAN hga1, hrest,
           by rw [hopsS']; exact hnext⟩).cast_e (by simp [elseAt, stmtSize]; omega)
+
+theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (Opcode → ℕ)}
+    {kret khalt : Prop} {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool}
+    {edest one : Cell} {nonzero : List PStmt} (hz : X.TL ck X.Fin kret khalt zero)
+    (hn : X.TL ck X.Fin kret khalt nonzero) :
+    X.TS ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero) :=
+  ts_iteTo hX hH hEn (t := X.tab) (fun _ => hz) (fun _ => hn) fun _ _ h => h
 
 end IW
 

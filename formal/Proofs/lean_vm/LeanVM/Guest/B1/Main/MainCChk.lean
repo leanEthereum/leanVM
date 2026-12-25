@@ -56,7 +56,7 @@ def mLoadOk (d p o : ℕ) : Bool :=
 
 /-- The range checks: the checked value and the bound's constant. -/
 def rcPairs : List (ℕ × ℕ) :=
-  [(6, 14), (7, 18), ((val% «main» "da_pick"), 6)]
+  [(6, 20), (7, 24), ((val% «main» "da_pick"), 6)]
 
 /-- The words the direct DA check's `KECCAK` reads: the root's two cells, `z`'s low limbs and its top
 limb, the padding's constants, then zero constants in its slots. -/
@@ -74,7 +74,7 @@ def mSideOk : Atom → Bool
       decide (k = .n k.idx) && decide (k.idx < y.idx)
   | .load d p o => decide (d = .n d.idx) && decide (p = .n p.idx) && mLoadOk d.idx p.idx o
   | .touch t p => decide (t = .n t.idx) && decide (p = .n p.idx) &&
-      decide ((t.idx, p.idx) ∈ [(8, 0), (9, 1), (10, 2), (11, 3), (12, 4), (13, 5), (25, 24)])
+      decide ((t.idx, p.idx) ∈ [(14, 0), (15, 1), (16, 2), (17, 3), (18, 4), (19, 5), (31, 30)])
   | .assertEq x y => decide ((x, y) ∈ [(V.n (val% «main» "s54#1"), V.n (val% «main» "n_total_g")), (.n (val% «main» "s58#3"), .n (val% «main» "s58#4")), (.n (val% «main» "s64#1"), .n (val% «main» "own_0")),
       (.n (val% «main» "s65#1"), .n (val% «main» "own_1"))])
   | .assertInK x y => decide (x = .n (val% «main» "top[0]")) && decide (y = .n (val% «main» "top[0]"))
@@ -143,7 +143,6 @@ def mDefAtoms : List Atom :=
     .mul (.n (val% «main» "child_carried_size")) (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~3")), .const (.n (val% «main» "written~0")) (word 2 0), .mul (.n (val% «main» "written~1")) (.n (val% «main» "meta[6]")) (.n (val% «main» "written~0")),
     .mul (.n (val% «main» "s52#0")) (.n (val% «main» "meta[2]")) (.n (val% «main» "meta[5]")), .const (.n (val% «main» "s53#0")) (word 1 0), .add (.n (val% «main» "s53#1")) (.n (val% «main» "s53#0")) (.n (val% «main» "meta[6]")),
     .const (.n (val% «main» "s53#2")) (word 1 0), .mul (.n (val% «main» "s54#0")) (.n (val% «main» "written")) (.n (val% «main» "meta[6]")),
-    .const (.n (val% «main» "s55#0")) (word 1 0), .add (.n (val% «main» "s55#1")) (.n (val% «main» "s55#0")) (.n (val% «main» "meta[6]")),
     .const (.n (val% «main» "s55#2")) (word 1 0),
     .add (.n (val% «main» "s58#0")) (.n (val% «main» "da_pick")) (.n (val% «main» "meta[6]")), .const (.n (val% «main» "s58#1")) (word 1 0), .add (.n (val% «main» "s58#2")) (.n (val% «main» "meta[7]")) (.n (val% «main» "s58#1")),
     .mul (.n (val% «main» "s58#3")) (.n (val% «main» "s58#0")) (.n (val% «main» "s58#2")), .const (.n (val% «main» "s58#4")) (word 0 0),

@@ -497,8 +497,8 @@ theorem callTail_length (c : CallSite) :
 
 /-- **A call, tracked.** -/
 theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterStmt) {kret khalt : Prop}
-    {h : List LHint} {c : CallSite} (hcs : c ∈ callSites X.pf.fn.body) :
-    X.TS ck X.Fin kret khalt (.call h c) := by
+    {h : List LHint} {c : CallSite} (hcs : c ∈ callSites X.pf.fn.body)
+    (hct : X.CallTab (some c.oc) c.callee) : X.TS ck X.Fin kret khalt (.call h c) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
     hex hsl _
   obtain ⟨moved, st1, s, st2, st3, st4, hnh, hm, h1, htl, h2, hsS, h3, hcell, h4, hoc, rfl⟩ := call_parse hc
@@ -795,7 +795,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
         exact ⟨X.W.ent c.callee, J.fp, by rw [hd, limb_ofK]; rfl, by rw [hf, limb_ofK], hentg,
           by omega⟩)
       a4 a4 hnoJ hWoc hW4e hW4n with
-    ⟨⟨hnt, hsegR, hnext⟩, TJ⟩ | ⟨d, fv, pc', fp', ⟨⟨htk', hd, hf, r, hkr, hr⟩, -, -⟩, e1, e2, TJ⟩
+    ⟨⟨hnt, hsegR, hnext⟩, TJ⟩ | ⟨d, fv, pc', fp', ⟨⟨htk', hd, hf, r, hkr, hr⟩, -, -, vc, hvc, hvc0⟩, e1, e2, TJ⟩
   · -- not entered: a phantom
     have htF : cl.taken = false := by
       cases ht : cl.taken
@@ -886,7 +886,10 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
           rw [hpl]
           exact hWst (argBase + c.args.length) c.nfp .cell (by simp [callTail, hls])
             (hsto _ (Or.inr (Or.inr (Or.inl ⟨hls, rfl⟩))))
-      tables := hI4.tables
+      tables := fun s hs h => hI4.tables s hs (hct (fun c' hc' => by
+        cases hc'
+        rw [(hX.readF hsmJ.1 hvc).2]
+        exact hvc0) s (hJn ▸ h))
       written := hpre'
       ret := fun _ => ⟨X.pc0 + (pos + (callPre c).length + 1), X.fp,
         by rw [show retRegs X.L (addressOfIndex J.fp) = some r from hkr.1, hrr]; rfl,

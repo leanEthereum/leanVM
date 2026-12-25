@@ -139,33 +139,32 @@ theorem chainOut_of_emitted {l : Layout} : ∀ (xs : List Emitted) (tfs : List T
 
 /-- **A program assembled from placed functions**: `placed` are functions of the program `p`, in order; their labelled
 code with the jump tables' slots `slots` assembles to the functions `cfs`, padded to `2 ^ k` slots; and the slots hold
-what the functions' `match`es fill and the shared tables of `tables`. -/
-structure PlacedProgram (p : List TracedFn) (placed : List Placed) (tables : Tables) (slots : Array KVal)
+what the functions' `match`es fill, each function finding its own written, and the shared tables of `tables`. -/
+structure PlacedProgram (p : List TracedFn) (placed : List Placed) (tables : Tables) (slots : Slots)
     (cfs : List CompiledFunction) (k : ℕ) : Prop where
   ids : placed.map (·.fn.id) = p.map (·.core.id)
   main : (p.map (·.core.id)).head? = some 1
   noJt : 0 ∉ p.map (·.core.id)
   nodup : (p.map (·.core.id)).Nodup
   loop : ((loopTable p)[(1 : FnId)]?).any (·.registered) = false
-  fills : FillsIn slots (fillsOf placed)
-  shared : SharedIn slots tables
+  fills : ∀ pf ∈ placed, FillsIn (slots.forFn pf.fn.id) (emitFn pf.fn).2.toList
+  shared : SharedIn slots.vals tables
   functions : (assemble (placed.map fun pf => (emitFn pf.fn).1) slots).toFunctions = cfs
   size : (assemble (placed.map fun pf => (emitFn pf.fn).1) slots).size = 2 ^ k
 
 /-- The functions of placed functions whose emissions are the compiled functions `cfs` (`ChainOut`). -/
 theorem placedProgram_of_chainOut {p : List TracedFn} {placed : List Placed} {os : List FnOut}
-    {cfJt : CompiledFunction} {cfs : List CompiledFunction} {loops : Loops} {l : Layout} {k : ℕ}
-    (hout : ChainOut l (tablesEnd os).len placed p os (framesOf (tablesEnd os).len os) cfs)
+    {cfJt : CompiledFunction} {cfs : List CompiledFunction} {loops : Loops} {l : Layout} {slots : Slots} {k : ℕ}
+    (hout : ChainOut l slots.early placed p os (framesOf (tablesEnd os).len os) cfs)
     (hloops : loopTable p = loops)
-    (hl : layoutInfo (infoOfOuts p os) (baseOf os) = l) (hchecks : progChecks p loops = true)
+    (hl : layoutInfo (infoOfOuts p os slots.early) (baseOf os) = l) (hchecks : progChecks p loops = true)
     (hos : os.length = p.length) (hcfs : cfs.length = p.length)
-    (hslots : slotsOk os = true) (hne : (tablesEnd os).len ≠ 0)
-    (hjt : cfJt = ⟨"", 0, (slotsOfOuts p os).size,
-      chunked (resolvedFn l 0 (jtOf (baseOf os) (slotsOfOuts p os)))⟩)
-    (hsize : nextPow2 ((tablesEnd os).len + (os.map (·.size)).sum + 1) = 2 ^ k) (hk : k ≤ 128) :
-    PlacedProgram p placed (tablesEnd os) (slotsOfOuts p os) (cfJt :: cfs) k := by
+    (hslots : slotsOk os = true) (hvals : slotsOfOuts p os = slots.vals) (hseen : seenOk slots p os = true)
+    (hne : (tablesEnd os).len ≠ 0)
+    (hjt : cfJt = ⟨"", 0, slots.early, chunked (resolvedFn l 0 (jtOf (baseOf os) slots))⟩)
+    (hsize : nextPow2 (slots.early + (os.map (·.size)).sum + 1) = 2 ^ k) (hk : k ≤ 128) :
+    PlacedProgram p placed (tablesEnd os) slots (cfJt :: cfs) k := by
   set n := (tablesEnd os).len with hn
-  set slots := slotsOfOuts p os with hslotsDef
   simp only [progChecks, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not, Bool.not_true] at hchecks
   obtain ⟨⟨⟨hmain, hjtn⟩, hdist⟩, hloopm⟩ := hchecks
   have hids : placed.map (·.fn.id) = p.map (·.core.id) := chainOut_names _ _ _ _ _ _ hout
@@ -176,16 +175,19 @@ theorem placedProgram_of_chainOut {p : List TracedFn} {placed : List Placed} {os
       slotKeys os := by
     rw [fillsOfOuts_keys p os hos, entriesL_keys]
     rfl
-  have hhold : slotsHold slots (fillsOf placed) (tablesEnd os).shared = true := by
+  have hhold : slotsHold slots.vals (fillsOf placed) (tablesEnd os).shared = true := by
     have := slotsHold_of_keys (t := tablesEnd os) (len := (tablesEnd os).len)
       (hkeys ▸ natsDistinct_nodup hnd) (hkeys ▸ hlt)
     rw [entries_eq, tableSlots_eq] at this
-    rw [hfills]
+    rw [hfills, ← hvals]
     exact this
+  simp only [seenOk, Bool.and_eq_true, Nat.ble_eq] at hseen
+  have hseen' := seen_of_chainOut _ _ _ _ _ _ hout hseen.2
   suffices h : (assemble (placed.map fun pf => (emitFn pf.fn).1) slots).toFunctions = cfJt :: cfs ∧
       (assemble (placed.map fun pf => (emitFn pf.fn).1) slots).size = 2 ^ k from
     ⟨hids, hmain, by simpa using hjtn, namesDistinct_nodup hdist, by rw [hloops]; exact hloopm,
-      (slotsHold_spec hhold).1, (slotsHold_spec hhold).2, h.1, h.2⟩
+      fun pf hpf => FillsIn.forGroup (fun x hx => (slotsHold_spec hhold).1 x (List.mem_flatMap.mpr ⟨pf, hpf, hx⟩))
+        (hseen' pf hpf), (slotsHold_spec hhold).2, h.1, h.2⟩
   -- the program's first function is `main`
   have hlenp := chainOut_length _ _ _ _ _ _ hout
   obtain ⟨pf0, pfs, rfl⟩ : ∃ pf0 pfs, placed = pf0 :: pfs := by
@@ -207,9 +209,12 @@ theorem placedProgram_of_chainOut {p : List TracedFn} {placed : List Placed} {os
     cases cfs with
     | nil => simp at hcfs
     | cons cf0 cfs' => exact ⟨cf0, cfs', rfl⟩
-  have hsz : slots.size = n := by simp [hslotsDef, slotsOfOuts, slotsFrom, hn]
+  have hsz : slots.size = n := by
+    rw [Slots.size, ← hvals]
+    simp [slotsOfOuts, slotsFrom, hn]
   have hsne : slots.isEmpty = false := by
-    rw [Array.isEmpty_eq_false_iff, ← Array.size_pos_iff, hsz]
+    rw [Slots.isEmpty, Array.isEmpty_eq_false_iff, ← Array.size_pos_iff]
+    rw [Slots.size] at hsz
     omega
   have hout' := hout
   obtain ⟨⟨_, _, h3, _⟩, hrest⟩ := hout
@@ -218,7 +223,7 @@ theorem placedProgram_of_chainOut {p : List TracedFn} {placed : List Placed} {os
         List.zipWith (fun pf fr => { (emitFn pf.fn).1 with frameSize := fr }) (pf0 :: pfs)
           (framesOf n (o0 :: os')), baseOf (o0 :: os')) := by
     simp only [List.map_cons, withTables, hsne, Bool.false_eq_true, ↓reduceIte, framesOf,
-      List.zipWith_cons_cons, baseOf, List.head?_cons, Option.map_some, Option.getD_some, h3, jtOf]
+      List.zipWith_cons_cons, baseOf, List.head?_cons, Option.map_some, Option.getD_some, h3]
     rw [chainOut_frames pfs p' os' _ cfs' _ hrest rfl, hsz]
   have hfr := chainOut_frames pfs p' os' _ cfs' _ hrest rfl
   have hnames : ((withTables (List.map (fun pf => (emitFn pf.fn).1) (pf0 :: pfs)) slots).1.map
@@ -233,9 +238,10 @@ theorem placedProgram_of_chainOut {p : List TracedFn} {placed : List Placed} {os
       (·.id)).Nodup := by
     rw [hnames, List.nodup_cons]
     exact ⟨by simpa using hjtn, namesDistinct_nodup hdist⟩
-  have hjsz : (jtOf (baseOf (o0 :: os')) slots).code.size = n := by simp [jtOf, hsz]
+  have hjsz : (jtOf (baseOf (o0 :: os')) slots).code.size = slots.early := by
+    exact jtOf_size (hsz ▸ hseen.1)
   have htot : totalSize (withTables (List.map (fun pf => (emitFn pf.fn).1) (pf0 :: pfs)) slots).1 =
-      n + ((o0 :: os').map (·.size)).sum := by
+      slots.early + ((o0 :: os').map (·.size)).sum := by
     rw [hwt, totalSize_cons, chainOut_sizes _ _ _ _ _ _ hout', hjsz]
   have hsize' : (assemble (List.map (fun pf => (emitFn pf.fn).1) (pf0 :: pfs)) slots).size = 2 ^ k := by
     rw [assemble_def, assembleAt_size, layout_size, htot, hsize]
@@ -243,40 +249,40 @@ theorem placedProgram_of_chainOut {p : List TracedFn} {placed : List Placed} {os
   rw [assemble_toFunctions _ _ hnd' (by rw [hsize']; exact Nat.pow_le_pow_right (by norm_num) hk)]
   have hinfo : (jtOf (baseOf (o0 :: os')) slots :: List.zipWith
       (fun pf fr => { (emitFn pf.fn).1 with frameSize := fr }) (pf0 :: pfs)
-        (framesOf n (o0 :: os'))).map infoOf = infoOfOuts (tf0 :: p') (o0 :: os') := by
-    rw [List.map_cons, chainOut_infoAt _ _ _ _ _ _ hout', infoOfOuts]
-    simp only [infoOf, jtOf, hsz, ← hn, Array.size_map, Array.size_zipIdx]
+        (framesOf n (o0 :: os'))).map infoOf = infoOfOuts (tf0 :: p') (o0 :: os') slots.early := by
+    rw [List.map_cons, chainOut_infoAt _ _ _ _ _ _ hout', infoOfOuts, infoOf, hjsz]
+    simp only [jtOf, hsz, ← hn]
   rw [hwt]
   simp only
   rw [hinfo, hl]
   simp only [fnsFrom, Nat.zero_add, hjsz]
-  rw [fnsFrom_of_chainOut _ _ _ _ _ _ hout', hjt, hsz]
+  rw [fnsFrom_of_chainOut _ _ _ _ _ _ hout', hjt]
 
 /-- **A program assembled from placed functions given as data**, each function's emission checked (`Emitted.Ok`). -/
 theorem placed_assembles {p : List TracedFn} {xs : List Emitted} {os : List FnOut} {cfJt : CompiledFunction}
-    {cfs : List CompiledFunction} {loops : Loops} {l : Layout} {k : ℕ}
+    {cfs : List CompiledFunction} {loops : Loops} {l : Layout} {slots : Slots} {k : ℕ}
     (hok : ∀ x ∈ xs, x.Ok l) (hcfs : xs.map (·.cf) = cfs) (hfills : xs.map (·.fills) = os.map (·.fills))
-    (hheads : headsOk (tablesEnd os).len (p.map (·.core.id)) os (framesOf (tablesEnd os).len os) xs = true)
+    (hheads : headsOk slots.early (p.map (·.core.id)) os (framesOf (tablesEnd os).len os) xs = true)
     (hchunked : ∀ cf ∈ cfs, Core.chunked chunkSize cf.chunks cf.instructionCount = true)
     (hpos : ∀ cf ∈ cfs, 0 < cf.instructionCount)
-    (hloops : loopTable p = loops) (hl : layoutInfo (infoOfOuts p os) (baseOf os) = l)
+    (hloops : loopTable p = loops) (hl : layoutInfo (infoOfOuts p os slots.early) (baseOf os) = l)
     (hchecks : progChecks p loops = true) (hos : os.length = p.length) (hlen : cfs.length = p.length)
-    (hslots : slotsOk os = true) (hne : (tablesEnd os).len ≠ 0)
-    (hjt : cfJt = ⟨"", 0, (slotsOfOuts p os).size,
-      chunked (resolvedFn l 0 (jtOf (baseOf os) (slotsOfOuts p os)))⟩)
-    (hsize : nextPow2 ((tablesEnd os).len + (os.map (·.size)).sum + 1) = 2 ^ k) (hk : k ≤ 128) :
-    PlacedProgram p (xs.map (·.pf)) (tablesEnd os) (slotsOfOuts p os) (cfJt :: cfs) k := by
+    (hslots : slotsOk os = true) (hvals : slotsOfOuts p os = slots.vals) (hseen : seenOk slots p os = true)
+    (hne : (tablesEnd os).len ≠ 0)
+    (hjt : cfJt = ⟨"", 0, slots.early, chunked (resolvedFn l 0 (jtOf (baseOf os) slots))⟩)
+    (hsize : nextPow2 (slots.early + (os.map (·.size)).sum + 1) = 2 ^ k) (hk : k ≤ 128) :
+    PlacedProgram p (xs.map (·.pf)) (tablesEnd os) slots (cfJt :: cfs) k := by
   subst hcfs
   exact placedProgram_of_chainOut (chainOut_of_emitted xs p os _ _ hheads hfills hok
     (fun x hx => hchunked _ (List.mem_map_of_mem hx)) fun x hx => hpos _ (List.mem_map_of_mem hx))
-    hloops hl hchecks hos hlen hslots hne hjt hsize hk
+    hloops hl hchecks hos hlen hslots hvals hseen hne hjt hsize hk
 
 
 /-! ## What a proof about a run reads of it -/
 
 namespace PlacedProgram
 
-variable {p : List TracedFn} {placed : List Placed} {tables : Tables} {slots : Array KVal}
+variable {p : List TracedFn} {placed : List Placed} {tables : Tables} {slots : Slots}
   {cfs : List CompiledFunction} {k : ℕ}
 
 theorem length_eq (h : PlacedProgram p placed tables slots cfs k) : placed.length = p.length := by

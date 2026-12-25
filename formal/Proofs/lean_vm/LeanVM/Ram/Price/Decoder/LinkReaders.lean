@@ -419,12 +419,13 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
   have hc := counts_valid hD hv
   have hM : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hraw := raws_le_slots hD hv
-  rw [← gLogR_replayDict hv 0, ← gLogR_replayDict hv 3, ← gLogR_replayDict hv 22,
-    ← gLogR_replayDict hv 23, ← gLogR_replayDict hv 2, ← gLogR_replayDict hv 5,
-    ← gLogR_replayDict hv 6] at hc
-  rw [← gLogR_replayDict hv 22, ← gLogR_replayDict hv 23, ← gLogR_replayDict hv 2,
+  rw [← gLogR_replayDict hv 0, ← gLogR_replayDict hv 3, ← gLogR_replayDict hv (val% «main» "lx_slots_g"),
+    ← gLogR_replayDict hv (val% «main» "lean_sphincs_slots_g"), ← gLogR_replayDict hv 2,
+    ← gLogR_replayDict hv 5, ← gLogR_replayDict hv 6] at hc
+  rw [← gLogR_replayDict hv (val% «main» "lx_slots_g"),
+    ← gLogR_replayDict hv (val% «main» "lean_sphincs_slots_g"), ← gLogR_replayDict hv 2,
     ← gLogR_replayDict hv 5] at hraw
-  obtain ⟨hs03, hs2223, hs2, hs5, hs6⟩ := hc
+  obtain ⟨hs03, hslots, hs2, hs5, hs6⟩ := hc
   -- the IV, the statement
   have e1 := decIvR_le (hR t.memory) hT.main
   have e2 := decStmtR_le (hR t.memory) hT.main
@@ -463,10 +464,10 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
         rw [gLogR_cell_replayDict hv, gLogR_cell_replayDict hv]
         exact written_mono hD hv (by rw [← gLogR_replayDict hv 6]; omega)
   have hz1 : (regionsR cellTabs (replayDict t) t.memory dlFallback).1.1.size =
-      gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 22) := by
+      gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory (val% «main» "lx_slots_g")) := by
     simp only [regionsR, size_regionR]
   have hz2 : (regionsR cellTabs (replayDict t) t.memory dlFallback).2.1.size =
-      gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 23) := by
+      gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory (val% «main» "lean_sphincs_slots_g")) := by
     simp only [regionsR, size_regionR]
   rw [hz1, hz2] at hk
   simp only [decWitR, hlen] at e3
@@ -476,8 +477,8 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
     (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
       (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0) 0) = kc at *
   generalize 2 ^ t.logMemorySize = M at *
-  generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 22) = nx at *
-  generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 23) = ns at *
+  generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory (val% «main» "lx_slots_g")) = nx at *
+  generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory (val% «main» "lean_sphincs_slots_g")) = ns at *
   generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6) = nk at *
   generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 2) = n2 at *
   generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 5) = n5 at *

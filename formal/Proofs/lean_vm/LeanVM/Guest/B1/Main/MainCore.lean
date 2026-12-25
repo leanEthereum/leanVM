@@ -97,7 +97,8 @@ noncomputable def MainIn.ownDa (m : MainIn) : List E :=
 /-- **`main`'s oracle**: hints, `HeapBuf`s, calls' returns. -/
 noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
   if j < 8 then gen ^ m.cnt.getD j 0
-  else if j = 26 then (digestHalves m.iv).1 else if j = 27 then (digestHalves m.iv).2
+  else if j = (val% «main» "fiat_shamir_iv[0]") then (digestHalves m.iv).1
+  else if j = (val% «main» "fiat_shamir_iv[1]") then (digestHalves m.iv).2
   else if j = (val% «main» "g_squares") then m.et
   else if j = (val% «main» "lx_table") then m.a77 else if j = (val% «main» "lean_sphincs_table") then m.a80
   else if j = (val% «main» "xd_0") then (digestHalves m.xd).1 else if j = (val% «main» "xd_1") then (digestHalves m.xd).2
@@ -184,7 +185,6 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   v432 : σ (.n (val% «main» "s52#0")) = gen ^ (m.nrx + m.nrs)
   g434 : σ (.n (val% «main» "s53#1")) = 1 + gen ^ m.nc
   g435 : σ (.n (val% «main» "s53#2")) = 1
-  g106 : σ (.n (val% «main» "s55#1")) = 1 + gen ^ m.nc
   g107 : σ (.n (val% «main» "s55#2")) = 1
   v436 : σ (.n (val% «main» "s54#0")) = m.a409 * gen ^ m.nc
   v448 : σ (.n (val% «main» "da")) = m.aDa * gen ^ (2 * m.pick)

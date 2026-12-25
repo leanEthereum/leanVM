@@ -85,7 +85,11 @@ theorem blk_holds {rd : Reader} {σ : Val} {P : List Stmt} {cs : List ℕ}
     simp only [mKind, Bool.and_eq_true, decide_eq_true_eq] at h
     show IsInK (σ c)
     rw [h.1]; exact hc _ h.2
-  | .ite .., h => simp [mKind] at h
+  | .ite c [] [], h =>
+    simp only [mKind, Bool.and_eq_true, decide_eq_true_eq] at h
+    show IsInK (σ c)
+    rw [h.1]; exact hc _ h.2
+  | .ite _ (_ :: _) _, h | .ite _ [] (_ :: _), h => simp [mKind] at h
   | .match_ .., h => simp [mKind] at h
   | .dispatch .., h => simp [mKind] at h
   | .ret _, h => simp [mKind] at h
@@ -130,7 +134,7 @@ def mCalls (σ : Val) (m : MainIn) : List Call :=
     [(⟨fn_idx% «main_loop4», [.n (val% «main» "s53#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"),
       .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [], decide (σ (.n (val% «main» "s53#1")) ≠ 0)⟩ : Call),
       ⟨fn_idx% «main_loop5», [.n (val% «main» "s55#2"), .n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"),
-        .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s55#1")) ≠ 0)⟩] ++
+        .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s53#1")) ≠ 0)⟩] ++
     (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt")], [],
       true⟩ : Call)]) ++
     [(⟨fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
@@ -236,11 +240,12 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     rcases hx with hx | (rfl | hx) | hx | (rfl | hx) | hx
     · refine blk_holds k1 hv.pre (fun j hj => ?_) x hx
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-      rcases hj with rfl | rfl | rfl | rfl
+      rcases hj with rfl | rfl | rfl | rfl | rfl
       · rw [hv.g61]; exact one_add_isInK _
       · rw [hv.g64]; exact one_add_isInK _
       · rw [hv.g377]; exact one_add_isInK _
       · rw [hv.g380]; exact one_add_isInK _
+      · rw [hv.g434]; exact one_add_isInK _
     · show IsInK (σ (.n (val% «main» "s47#1")))
       rw [hv.v389]
       exact isInK_add (gen_pow_isInK _) (by simpa using gen_pow_isInK 1)
@@ -251,9 +256,8 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         exact blk_holds k2' (hv.daZ h1) (fun j hj => by simp at hj) x hx
     · refine blk_holds k3 hv.mid (fun j hj => ?_) x hx
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-      rcases hj with rfl | rfl
-      · rw [hv.g434]; exact one_add_isInK _
-      · rw [hv.g106]; exact one_add_isInK _
+      subst hj
+      rw [hv.g434]; exact one_add_isInK _
     · show IsInK (σ (.n (val% «main» "s61#1")))
       rw [hv.v451, add_comm]; exact one_add_isInK _
     · split at hx
@@ -386,7 +390,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
             .n (val% «main» "child_carried"),
           .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [], decide (σ (.n (val% «main» "s53#1")) ≠ 0)⟩ : Call),
       ⟨fn_idx% «main_loop5», [.n (val% «main» "s55#2"), .n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"),
-        .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s55#1")) ≠ 0)⟩] ++
+        .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s53#1")) ≠ 0)⟩] ++
         (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt")], [],
           true⟩ : Call)]) ++
         [(⟨fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
@@ -443,7 +447,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         obtain rfl := List.eq_nil_of_length_eq_zero lB
         trivial
     · obtain ⟨r5, r6, -⟩ := hoC
-      refine ⟨rfl, taken_eq (by omega) hv.g434, fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.g106,
+      refine ⟨rfl, taken_eq (by omega) hv.g434, fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.g434,
         fun _ => ⟨?_, ?_⟩, trivial⟩
       · show [σ (.n (val% «main» "s53#2")), σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "written")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "sp_cover")),
           σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "da_digests")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "child_pi"))] = _

@@ -133,6 +133,10 @@ guest_fn main : Unit := do
   let nRawSG := meta_[5]
   let nChildrenG := meta_[6]
   let nDirectDaG := meta_[7]
+  -- A run writes a scheme's jump tables, or those for children, only if it has raw signatures of the scheme, or children.
+  B.guardLoops nRawXG
+  B.guardLoops nRawSG
+  B.guardLoops nChildrenG
   assert_gpow nLxG
   assert_gpow nXdupG
   assert_gpow nRawXG

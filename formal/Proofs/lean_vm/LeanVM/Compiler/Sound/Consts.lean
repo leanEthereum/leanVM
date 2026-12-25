@@ -224,8 +224,8 @@ theorem program_sound {κ : ℕ} {W : World κ} (hW : W.Compiled) (hκ : κ < 64
     {k : ℕ} (hs : Safe W.prog W.L k ⟨addressOfIndex 0, 1⟩) : W.MainHolds := by
   have hT := hW.consts
   obtain ⟨tf, htf, hn, hp, hb⟩ := program_sound_of (W := W.withConsts (constsOf (loopTable W.p)))
-    ⟨hW.main, hW.noTables, hW.nodup, hW.mainNoLoop, hW.names, hW.fills, hW.consts, hW.size, hW.fn⟩ hκ
-    World.constsIn_withConsts
+    ⟨hW.main, hW.noTables, hW.nodup, hW.mainNoLoop, hW.names, hW.fills, hW.keys, hW.slotsLt, hW.consts,
+      hW.size, hW.fn⟩ hκ World.constsIn_withConsts
     (fun tf htf => World.obligations_withConsts hW hT htf (hobl tf htf))
     (fun tf htf hn => ⟨hU tf htf hn, by rw [ConstsOk.main hT]; intro x hx; cases hx⟩) hs
   exact ⟨tf, htf, hn, hp, holdsList_mono World.c_withConsts _ id (fun _ h => h) hb⟩

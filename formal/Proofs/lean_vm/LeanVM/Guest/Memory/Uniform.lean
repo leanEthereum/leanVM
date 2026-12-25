@@ -253,7 +253,7 @@ theorem loadAddrs_straight (σ : Val) : ∀ pre : List Stmt, pre.all Main.Stmt.s
     match s, h.1 with
     | .atom a, _ =>
       cases a <;> simp [Main.slEvs, Ev.loadAddr?, Stmt.loadS, List.filterMap_cons]
-    | .call .., _ => simp [Main.slEvs, Ev.loadAddr?, Stmt.loadS, List.filterMap_cons]
+    | .call .., _ | .ite _ [] [], _ => simp [Main.slEvs, Ev.loadAddr?, Stmt.loadS, List.filterMap_cons]
     | .callIf c _ _, _ =>
       by_cases hc : σ c = 0 <;> simp [Main.slEvs, hc, Ev.loadAddr?, Stmt.loadS, List.filterMap_cons]
 

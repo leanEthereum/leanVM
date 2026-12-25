@@ -220,7 +220,8 @@ theorem Walks.closing {c : V} {f : FnId} {args : List V} (hc : closingC c f args
         have hfp : Φ4 nfp = some (ofK (addressOfIndex (I.fp + I.size))) := by
           rw [l24 _ _ e2, hS.hI.ksize hlh, Inst.fpw, ofK_gpow_add]
         have hOps : Ops I Φ4 (.op h1 (.set k .frameSize) :: .op h2 (.mul a b nfp) :: ops) := by
-          refine Ops.cons (fun Ψ hΨ => i4.fw (l14 _ _ e1) hΨ) (Ops.cons (fun Ψ hΨ => ?_) (o3.mono l4))
+          refine Ops.cons (fun Ψ hΨ => .inl ⟨(i4.dom _ _ (l14 _ _ e1)).2.2.1, i4.fw (l14 _ _ e1) hΨ⟩)
+            (Ops.cons (fun Ψ hΨ => ?_) (o3.mono l4))
           show Complete.fw I Ψ nfp = _
           rw [i4.fw (l24 _ _ e2) hΨ]
           rcases hab with ⟨ha, rfl⟩ | ⟨hb, rfl⟩

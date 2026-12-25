@@ -190,42 +190,33 @@ def listFile (mods : List Nat) (fs : List FnData) : System.FilePath × String :=
     s!"/-- **The guest's placed functions**, entry `j` that of `guestTraced`'s. -/\n\
       noncomputable def placedG : List Placed :=\n  {pList (fs.map fun f => s!"pf{f.j}")}\n\n"
 
-def allFile (mods : List Nat) (jts : Nat) : System.FilePath × String :=
+def allFile (mods : List Nat) : System.FilePath × String :=
   let glue := mods.foldr (fun k t => s!"forall_mem_flatR_cons xs{k}_ok ({t})") "fun _ h => nomatch h"
   file "All" "The guest's placed functions assemble to the statement's bytecode."
     (mods.map (fun k => imp s!"Emission{k}") ++ [imp "List"] ++
       ["public import LeanVM.Guest.Compiled.Piece.Checks", "public import LeanVM.Guest.Compiled.Piece.Names",
         "public import LeanVM.Guest.FunctionTable", "public import LeanVM.Guest.Bytecode"] ++
-      (List.range jts).map (fun c => s!"public import LeanVM.Guest.Compiled.Piece.Jt{c}") ++
-      ["public import LeanVM.Guest.Data.Functions", "import all LeanVM.Guest.Data.Functions", kernelLit]) checkOpens <|
+      ["public import LeanVM.Compiler.Keys", "public import LeanVM.Guest.Data.Functions", "import all LeanVM.Guest.Data.Functions", kernelLit]) checkOpens <|
     s!"/-- Every function with what its emission is checked against. -/\nnoncomputable def xsG : List Emitted :=\n  \
       flatR {pList (mods.map fun k => s!"xs{k}")}\n\n" ++
     s!"theorem xsG_ok : ∀ x ∈ xsG, x.Ok layG :=\n  {glue}\n\n" ++
     "kernel_rfl xsG_pf : xsG.map (·.pf) = placedG\n\n" ++
     "kernel_rfl xsG_cf : xsG.map (·.cf) = Data.functions.tail\n\n" ++
     "kernel_rfl xsG_fills : xsG.map (·.fills) = outsG.map (·.fills)\n\n" ++
-    "kernel_rfl xsG_heads : headsOk (tablesEnd outsG).len (guestTraced.map (·.core.id)) outsG\n    \
+    "kernel_rfl xsG_heads : headsOk slotsG.early (guestTraced.map (·.core.id)) outsG\n    \
       (framesOf (tablesEnd outsG).len outsG) xsG = true\n\n" ++
     "kernel_rfl functions_pos : Data.functions.tail.all (fun cf => Nat.blt 0 cf.instructionCount) = true\n\n" ++
-    "theorem jt : Data.f0 = ⟨\"\", 0, (slotsOfOuts guestTraced outsG).size,\n" ++
-    "      Compiler.chunked (resolvedFn layG 0 (jtOf (baseOf outsG) (slotsOfOuts guestTraced outsG)))⟩ := by\n" ++
-    "  rw [slotsOfOuts_eq]\n  refine jt_of_chunks jt_head fun c hc q hq => ?_\n" ++
-    s!"  have hn : Data.f0.chunks.length = {jts} := rfl\n  rw [hn] at hc\n" ++
-    (let pat (n : Nat) := " | ".intercalate ((List.range n).map fun _ => "_") ++ " | c"
-     s!"  rcases c with {pat jts}\n" ++ String.join ((List.range jts).map fun c =>
-      s!"  · rcases q with {pat jtParts}\n    \
-        exacts [{", ".intercalate ((List.range jtParts).map fun q => s!"jt_{c}_{q}")}, \
-        absurd hq (by rw [show jtParts = {jtParts} from rfl]; omega)]\n") ++
-      "  · exact absurd hc (by omega)\n\n") ++
+    "/-- `main` writes the slots of every group, each where its guard is not zero. -/\n\
+      kernel_rfl keys_main : keysMainB slotsG placedG = true\n\n" ++
     "/-- **The guest's placed functions assemble to the statement's bytecode**, and its jump tables hold every slot \
       their\n`match`es fill and every shared table. -/\n" ++
     "theorem guest_placed : PlacedProgram guestTraced placedG (tablesEnd outsG) slotsG Data.functions 19 := by\n" ++
     "  have hw := List.all_eq_true.mp functions_wellChunked\n" ++
-    "  rw [functions_eq] at hw ⊢\n  rw [← xsG_pf, ← slotsOfOuts_eq]\n" ++
+    "  rw [functions_eq] at hw ⊢\n  rw [← xsG_pf]\n" ++
     "  exact placed_assembles xsG_ok xsG_cf xsG_fills xsG_heads (fun cf h => hw cf (List.mem_cons_of_mem _ h))\n" ++
     "    (fun cf h => Nat.le_of_ble_eq_true (List.all_eq_true.mp functions_pos cf h)) loopsG_eq layG_eq checks_ok \
       outs_length\n" ++
-    "    cfs_length slots_ok slots_ne jt size_ok (by norm_num)\n\n"
+    "    cfs_length slots_ok slotsOfOuts_eq seen_ok slots_ne jt size_ok (by norm_num)\n\n"
 
 /-- The rows of functions. -/
 def rowsFile (data : Nat → Nat) (k : Nat) (fs : List FnData) : System.FilePath × String :=
@@ -258,8 +249,7 @@ def files (P : List TracedFn) (one : Option Nat := none) :
   let loops := loopTable P
   let sigs := sigTable P
   let cfs := guestFunctions
-  let jtLen := (cfs.headD noFunction).instructionCount
-  let (pfs, tables) ← placeFns loops sigs P {}
+  let (pfs, tables, slots) ← placeGrouped P
   let mut fs : Array FnData := #[]
   let mut flags : List (String × KeccakFlags) := []
   for ((tf, pf), j) in (P.zip pfs).zipIdx do
@@ -267,7 +257,7 @@ def files (P : List TracedFn) (one : Option Nat := none) :
     let size := blockSize pf.fn.body
     unless cf.instructionCount == size do throw s!"{tf.name}: {size} instructions, \
       the statement's has {cf.instructionCount}"
-    let frame := pf.fn.frameSize + if j == 0 then jtLen else 0
+    let frame := pf.fn.frameSize + if j == 0 then slots.size else 0
     flags := flagsB flags pf.fn.body
     let row := LeanVM.Guest.DecoderTables.guestPlacesList.getD (j + 1) []
     let tab ← tableOf tf.name pf.locs row
@@ -285,7 +275,7 @@ def files (P : List TracedFn) (one : Option Nat := none) :
   let rows := (packBy maxRows (·.values) fs.toList).zipIdx
   out := out ++ rows.map fun (l, k) => rowsFile dataOf k l
   let rowOf := importOf (rows.map fun (l, k) => (s!"Rows{k}", l.map (·.j)))
-  let fields := [soundField loops sigs tables.shared, completeField loops tables.shared one.isNone,
+  let fields := [soundField loops sigs tables.shared, completeField loops slots.vals.toList tables.shared one.isNone,
     layoutField, modedField]
   out := out.push (offsetsFile fs.toList)
   let ap := apartFiles fs.toList dataOf
@@ -307,7 +297,7 @@ def files (P : List TracedFn) (one : Option Nat := none) :
       ns := ns.push (F, l.length)
     out := out.push (checksFile ns.toList fs.toList)
   out := out.push (listFile whole fs.toList)
-  out := out.push (allFile whole (cfs.headD noFunction).chunks.length)
+  out := out.push (allFile whole)
   return (out.toList, mods)
 
 end GuestPlaced

@@ -27,16 +27,16 @@ open LeanVM.Compiler.CheckC (Checked Given GivenOk Tabs checkC)
 @[expose] public section
 
 /-- **The completeness checks of a placed function**: its temporaries' cells apart, and the walk, rightly given. -/
-def CplChecked (loops : Loops) (tables : Tables) (tf : TracedFn) (pf : Placed) : Prop :=
-  tmpsApartB tf pf = true ∧ ∃ G, GivenOk loops tables tf pf G ∧ Checked G tf.core pf.fn
+def CplChecked (loops : Loops) (slots : Array KVal) (tables : Tables) (tf : TracedFn) (pf : Placed) : Prop :=
+  tmpsApartB tf pf = true ∧ ∃ G, GivenOk loops slots tables tf pf G ∧ Checked G tf.core pf.fn
 
 variable {κ₀ : ℕ} {W : World κ₀} {tables : Tables}
 
 /-- **A checked function of a compiled program satisfies `FnConds`**, if it is a loop helper exactly when named one and
 its index is below the tail keys'. -/
-theorem fnConds_of_check (hW : W.Compiled) (hsh : SharedIn W.slots tables) {tf : TracedFn} (htf : tf ∈ W.p)
+theorem fnConds_of_check (hW : W.Compiled) (hsh : SharedIn W.slots.vals tables) {tf : TracedFn} (htf : tf ∈ W.p)
     (hl : isLoopName tf.name = tf.core.loop) (hs : tf.core.id < 2048)
-    (hc : ∀ pf, World.PlacedAs W tf pf → CplChecked (loopTable W.p) tables tf pf) : FnConds W tf where
+    (hc : ∀ pf, World.PlacedAs W tf pf → CplChecked (loopTable W.p) W.slots.vals tables tf pf) : FnConds W tf where
   loopNamed := hl
   short := hs
   tmps := fun pf hpa => (hc pf hpa).1
@@ -60,23 +60,29 @@ theorem fnConds_of_check (hW : W.Compiled) (hsh : SharedIn W.slots tables) {tf :
 
 /-- What the check is given of the function `g`: its places `t`, its defining instructions `tb`, and all that the
 program's loop table and jump tables say of it. -/
-def givenOf (loops : Loops) (tables : Tables) (g : FnId) (t : PlaceTable) (tb : Tabs) : Given where
+def givenOf (loops : Loops) (slots : Array KVal) (tables : Tables) (g : FnId) (t : PlaceTable) (tb : Tabs) : Given where
   P := t
   tb := tb
   reg f := (loops[f]?).any (·.registered)
   shared := tables.shared
   kcs := (constsOf loops g).map fun y => (y.1, limbsOf y.2)
+  tabs := bif Nat.beq g 1 then slots.toList else []
 
-variable {loops : Loops} {tf : TracedFn} {pf : Placed} {t : PlaceTable} {tb : Tabs}
+variable {loops : Loops} {slots : Array KVal} {tf : TracedFn} {pf : Placed} {t : PlaceTable} {tb : Tabs}
 
 /-- **The completeness checks of a function whose places are the table `t`.** -/
 theorem cplChecked_of (hta : tmpsApartB tf pf = true) (hl : pf.locs = t.locs)
-    (h : Checked (givenOf loops tables tf.core.id t tb) tf.core pf.fn) : CplChecked loops tables tf pf :=
-  ⟨hta, _, ⟨fun v l h => by rw [hl, t.locs_get]; exact h, fun _ h => h, fun h => h, fun _ h => h, fun _ h => h⟩, h⟩
+    (h : Checked (givenOf loops slots tables tf.core.id t tb) tf.core pf.fn) : CplChecked loops slots tables tf pf :=
+  ⟨hta, _, ⟨fun v l h => by rw [hl, t.locs_get]; exact h, fun _ h => h, fun h => h, fun _ h => h, fun _ h => h,
+    fun s k h => by
+      simp only [givenOf] at h
+      cases hm : Nat.beq tf.core.id 1 with
+      | true => rw [hm] at h; exact ⟨Nat.eq_of_beq_eq_true hm, by simpa using h⟩
+      | false => rw [hm] at h; simp at h⟩, h⟩
 
 /-- The same, by one evaluation. -/
 theorem cplChecked_of_check (hta : tmpsApartB tf pf = true) (hl : pf.locs = t.locs)
-    (h : checkC (givenOf loops tables tf.core.id t tb) tf.core pf.fn = true) : CplChecked loops tables tf pf :=
+    (h : checkC (givenOf loops slots tables tf.core.id t tb) tf.core pf.fn = true) : CplChecked loops slots tables tf pf :=
   cplChecked_of hta hl (CheckC.checked_of_check h)
 
 end

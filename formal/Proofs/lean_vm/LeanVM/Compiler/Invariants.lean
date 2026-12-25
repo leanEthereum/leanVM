@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Compiler.Groups
 public import LeanVM.Compiler.Compile
 
 /-!
@@ -114,12 +115,12 @@ def Assembled.laidOut (a : Assembled) : Bool :=
 
 /-- The checks of a program's back end run, each with its name. -/
 def invariants (p : List TracedFn) : Except String (List (String × Bool)) := do
-  let (placed, tables) ← placeProgram p
+  let (placed, tables, slots) ← placeGrouped p
   let pfns := placed.map (·.fn)
   let lowered := pfns.map fun pf => (emitFn pf).1
   let fills := pfns.foldl (init := #[]) fun fills pf => fills ++ (emitFn pf).2
-  let a := assemble lowered (tableSlots tables.len fills tables.entries)
-  let (withTabs, _) := withTables lowered (tableSlots tables.len fills tables.entries)
+  let a := assemble lowered slots
+  let (withTabs, _) := withTables lowered slots
   return [
     ("a function's code has its placed body's size", pfns.all sizesAgree),
     ("every local jump target exists", lowered.all Lowered.targetsExist),

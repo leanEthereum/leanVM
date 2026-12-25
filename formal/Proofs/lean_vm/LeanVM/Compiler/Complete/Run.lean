@@ -396,13 +396,13 @@ theorem ite_runs (hL : Loaded prog Γ code) {h : List LHint} {c bdest sfp : Cell
         omega
   all_goals simp [cplS, hcs] at hc
 
-/-- A `JUMP` that cannot fall through reads its target words from its cells. -/
+/-- A taken `JUMP` reads its target words and a condition that is not zero from its cells. -/
 theorem jumpAt_reads {oc od of : ℕ} {fall : Prop} {taken : E → E → Prop}
     (h : JumpAt Γ fp oc od of fall taken) :
     JumpAt Γ fp oc od of fall (fun d f => taken d f ∧ Γ.L.read (fp * addressOfIndex od) = some d ∧
-      Γ.L.read (fp * addressOfIndex of) = some f) := by
+      Γ.L.read (fp * addressOfIndex of) = some f ∧ ∃ c, Γ.L.read (fp * addressOfIndex oc) = some c ∧ c ≠ 0) := by
   obtain ⟨c, d, f, hc, hd, hf, hcK, hdK, hfK, hfall, htaken⟩ := h
-  exact ⟨c, d, f, hc, hd, hf, hcK, hdK, hfK, hfall, fun h0 => ⟨htaken h0, hd, hf⟩⟩
+  exact ⟨c, d, f, hc, hd, hf, hcK, hdK, hfK, hfall, fun h0 => ⟨htaken h0, hd, hf, c, hc, h0⟩⟩
 
 /-- **The return.** -/
 theorem ret_runs (hL : Loaded prog Γ code) (h : List LHint) (one : Cell) :
@@ -411,7 +411,7 @@ theorem ret_runs (hL : Loaded prog Γ code) (h : List LHint) (one : Cell) :
   have h0 : code[pos]? = some (LOp.jump one 0 1) := (codeAt_cons.mp hat).1
   simp only [cplS] at hc
   simp only [opsS]
-  rcases jump_runC hL h0 (jumpAt_reads hc) with ⟨hfalse, -⟩ | ⟨d, f, ⟨hk, hd, hf⟩, r⟩
+  rcases jump_runC hL h0 (jumpAt_reads hc) with ⟨hfalse, -⟩ | ⟨d, f, ⟨hk, hd, hf, -⟩, r⟩
   · exact hfalse.elim
   · refine ⟨jumpCnt, ks, fun _ => le_rfl, Or.inr (Or.inr (Or.inl ⟨_, r, ?_, hk⟩))⟩
     simp only [retRegs, hd, hf, Option.bind_some, Option.map_some]
