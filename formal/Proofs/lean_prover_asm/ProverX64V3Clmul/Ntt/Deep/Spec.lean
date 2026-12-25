@@ -20,8 +20,9 @@ public import ProverX64V3Clmul.Ntt.Deep.Exit
     deep pass's window from the `Window` at RDX (pinned assembly lines 244828, 244928, 245771, 245774, 245800),
     but `TransformPre` does not carry `a.w ≠ 0` to the deep site.
 
-Still open besides: `DeepCallees`'s `ReserveSpecFor pcsReserveSym lineBytes lineBytes true` (the 64-byte-line
-reserve), and the stack budget at the instance (`Budget.deep_budget`'s `hSw`, `hres`, `hpath`, the path `Fpath`).
+`DeepCallees`'s `ReserveSpecFor pcsReserveSym lineBytes lineBytes true` (the 64-byte-line reserve) comes from the
+allocator's contracts (`DeepCallees.ofAlloc`, used by `DArgs.jobSpec`). Still open besides: the stack budget at the
+instance (`Budget.deep_budget`'s `hSw`, `hres`, `hpath`, the path `Fpath`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Deep
