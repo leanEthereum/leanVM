@@ -75,7 +75,7 @@ variable [Host] {c : Call} {K : DispSite} {k : Nat} {kc : DispCtx} {σc σ' : Rt
 `replicate`'s window (`Call.s3`) and the read-only bytes as at the entry, to the end of a dispatch of the job whose
 claims are the deep pass's with no sink, not deferred (`JobVal` of `Call.dpEffS`, its output the window's words and
 the cells): between two dispatches, the window holding the model's `transform` (`Call.s4`). -/
-theorem Call.dp_outNF (h : Pre c) (hnf : c.plan.fusesRows = false) {pool : Pool} {f z : Buf}
+theorem Call.dp_outNF (h : Pre c) (hnf : c.plan.fusesRows = false) {pool : Pool} {f z : ProverAsm.Model.Ntt.Buf}
     (hT : pool.threads = c.T) {stt : MachineState} (hkc : c.KitCtx kc) (hd : c.DoneAt [] σc lines d0)
     (hJH : c.HeapAt σc lines d0) (hw : c.WinAt (c.s3 pool f z).2 d0.dmem) (hro : c.RoAt d0.dmem)
     (hI : HeadInv K kc σc lines d0)
@@ -165,7 +165,7 @@ theorem Call.dpValK_f (hfr : c.plan.fusesRows = true) :
       c.sc.off c.H := by
   funext σ l σ' l' m m'
   unfold Call.dpValK
-  rw [if_pos hfr]
+  rw [ite_eq_left hfr]
 
 /-- **The deferred deep dispatch keeps the window's words** (the deep `Call.ho_winKept`). The byte is safe, so the
 publication and the join leave it. The call's memory is the claims' up to the job's `Same` off its own bytes, the
