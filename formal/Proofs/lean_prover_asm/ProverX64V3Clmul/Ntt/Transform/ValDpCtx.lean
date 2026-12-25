@@ -86,6 +86,16 @@ theorem Pre.dp_rows (h : Pre c) :
       exact Nat.pow_dvd_pow 2 (Nat.le_sub_one_of_lt (logTask_lt_of_rebuilds hr))
   exact ⟨hN63, Nat.dvd_trans hdw (Nat.dvd_of_mod_eq_zero hfm), hdw, hfl⟩
 
+/-- **The task count at the head** (`Call.DpAt`'s ghost `31`, R14): the job's, `held / 2^log_task`. -/
+theorem Call.DpAt.cnt {g : Nat → BitVec 64} (hdp : c.DpAt g) : (g 31).toNat = c.dpN := by
+  obtain ⟨-, -, -, -, -, -, w156, -, -, -, w31, -⟩ := hdp
+  rw [w31, w156]
+
+/-- **RAX at the head** (`Call.DpAt`'s ghost `30`): the dispatcher's block of thread-local storage. -/
+theorem Call.DpAt.tls {g : Nat → BitVec 64} (hdp : c.DpAt g) : g 30 = c.sc.tbs 0 := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, w30⟩ := hdp
+  exact w30
+
 /-! ## The sink and the heap by the plan -/
 
 omit [Host] in
