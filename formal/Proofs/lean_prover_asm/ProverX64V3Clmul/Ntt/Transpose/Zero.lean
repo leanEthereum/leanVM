@@ -599,9 +599,9 @@ theorem c98_lane (hp : Placed code k) (hx : Ok x)
         (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st') ∨ AtStop st') st' :=
     fun h ↦ Eventually.bind (c117_step hp hx hset h) fun _ ⟨_, h⟩ ↦
       (c138_step hp hx h).mono fun _ h ↦ .inl h
-  refine c98_step hp hx hA (fun _ _ h ↦ .done _ (.inl ⟨_, h⟩)) (fun l len {_} hIn hs _ hm hpc ↦ ?_)
+  refine c98_step hp hx hA (fun _ _ h ↦ .done _ (.inl ⟨_, h⟩)) (fun l len {_} hIn hs hcap hm hpc ↦ ?_)
     (fun l len {_} hIn hs hr hm hpc ↦ from117 (c98_c117 hx hA hIn hs hr hm hpc).choose_spec)
-  exact Eventually.bind (c98_c379 hx hres hA hIn hs hm hpc) fun _ h ↦ h.elim
+  exact Eventually.bind (c98_c379 hx hres hA hIn hs hcap hm hpc) fun _ h ↦ h.elim
     (fun ⟨_, h⟩ ↦ Eventually.bind (c379_c117 hp hx h) fun _ ⟨_, h⟩ ↦ from117 h) fun h ↦ .done _ (.inr h)
 
 end
