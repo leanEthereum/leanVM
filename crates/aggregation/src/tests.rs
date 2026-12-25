@@ -9,7 +9,6 @@ use super::hints::{
 };
 use super::lean_pcs::lean_pcs_claim_hints;
 use super::node::RAW_PCS_WEIGHT;
-use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
     BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, PCS_CELLS, claim_list_digest, frame_parts, lean_pcs_cells,
@@ -146,24 +145,27 @@ fn guest_sources() -> &'static [(String, String)] {
     &SOURCES
 }
 
-/// The guest's source position of the line that is `check`, trimmed, as a failure report writes it: `path:line`.
-fn guest_line(check: &str) -> String {
-    let mut sites = guest_sources().iter().flat_map(|(path, text)| {
-        let lines = text.lines().enumerate();
-        lines
-            .filter(|(_, line)| line.trim() == check)
-            .map(move |(index, _)| format!("{path}:{}", index + 1))
-    });
-    let site = sites.next().expect("the check");
-    assert!(sites.next().is_none(), "one line is `{check}`");
-    site
+/// The guest's source positions of the lines that are `check`, trimmed and without a trailing comment, as a failure
+/// report writes them: `path:line`.
+fn guest_lines(check: &str) -> Vec<String> {
+    let sites: Vec<String> = guest_sources()
+        .iter()
+        .flat_map(|(path, text)| {
+            let lines = text.lines().enumerate();
+            lines
+                .filter(|(_, line)| line.split("  -- ").next().unwrap_or_default().trim() == check)
+                .map(move |(index, _)| format!("{path}:{}", index + 1))
+        })
+        .collect();
+    assert!(!sites.is_empty(), "no line is `{check}`");
+    sites
 }
 
-/// Whether the guest's run failed at `check`, in the compiled function `function` or a specialization of it: the
-/// refusal ends `(in function (path:line))`.
+/// Whether the guest's run failed at a line that is `check`, in the compiled function `function` or a specialization of
+/// it: the refusal ends `(in function (path:line))`.
 fn refused_at(refused: &str, function: &str, check: &str) -> bool {
     let at = refused.split(" (in ").last().unwrap_or_default();
-    at.contains(function) && at.contains(&format!("({})", guest_line(check)))
+    at.contains(function) && guest_lines(check).iter().any(|site| at.contains(&format!("({site})")))
 }
 
 fn assert_refused_at(refused: &str, function: &str, check: &str) {
@@ -248,7 +250,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (16, "28511f6b10896dab160ac505429f92a2ba368a40cb60137c4627705d6390b39b"),
+        (17, "28511f6b10896dab160ac505429f92a2ba368a40cb60137c4627705d6390b39b"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -2069,51 +2071,7 @@ fn level_residual_slow_is_the_factored_sum() {
 /// times prod_t c_t times query q's row fold. `What_t` is the native verifier's [`verifier::Subspace`].
 #[test]
 fn pcs_glued_takes_a_zero_challenge() {
-    let guest = guest_snippet(
-        r#"    batches_g = hint_witness("batches")
-    rest_g = hint_witness("rest")
-    mu_g = hint_witness("mu")
-    pts = HeapBuf(PCS_MU_CAP)
-    hint_witness(pts[0:PCS_MU_CAP], "pts")
-    ood = HeapBuf(PCS_MU_CAP)
-    hint_witness(ood[0:PCS_MU_CAP], "ood")
-    pts1 = HeapBuf(PCS_MU_CAP)
-    for t in unroll(0, PCS_MU_CAP):
-        pts1[GEN ** t] = 1 + pts[GEN ** t]
-    queries = HeapBuf(GEN ** (Q_FOLD + 64))
-    for xq in mul_range(1, batches_g ** RES_BATCH * rest_g):
-        x = hint_witness("position")
-        f = hint_witness("fold")
-        queries[xq] = x
-        queries[GEN ** Q_FOLD * xq] = f
-    lv = HeapBuf(PCS_LV)
-    lv[GEN ** LV_QUERIES] = queries
-    lam = hint_witness("lam")
-    lv[GEN ** LV_LAM] = lam
-    lv[GEN ** LV_LAM_INV] = 1 / lam
-    scale = hint_witness("scale")
-    lv[GEN ** LV_SCALE] = scale
-    lv[GEN ** LV_OOD] = ood
-    ls = HeapBuf(PCS_LS)
-    musel = hint_witness("musel")
-    ls[GEN ** LS_MUSEL] = musel
-    ls[GEN ** LS_MU] = mu_g
-    ls[GEN ** LS_QB] = batches_g
-    ls[GEN ** LS_QR] = rest_g
-    acc = HeapBuf(4)
-    weight = hint_witness("weight")
-    claim = hint_witness("claim")
-    acc[GEN ** 0] = weight
-    acc[GEN ** 1] = claim
-    pcs_glued(lv, ls, pts, pts1, acc)
-    want_weight = hint_witness("want_weight")
-    want_claim = hint_witness("want_claim")
-    assert acc[GEN ** 2] == want_weight
-    assert acc[GEN ** 3] == want_claim
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("pcs_glued");
     // The message variables of the levels before the final one.
     let mus: Vec<usize> = super::lean_pcs::sizes()
         .map(super::lean_pcs::levels)
@@ -2883,7 +2841,7 @@ fn aggregate_two_messages() {
 #[test]
 fn a_child_walk_cannot_step_back() {
     let guest = guest_snippet("child_walk");
-    let claim = test_claim;
+    let claim = test_entry::<CLAIM_CELLS>;
     let table: Vec<F192> = [claim(0), claim(1)].concat();
     let walk = |child: &[[F192; CLAIM_CELLS]], gaps: &[F192]| {
         let mut hints = Hints::default();
@@ -2908,10 +2866,21 @@ fn a_child_walk_cannot_step_back() {
 /// and every size of the last group. A node's own list, and a child's on both walks.
 #[test]
 fn claim_lists_hash_as_the_host_at_every_split() {
-    // The slots of the snippets' tables (`claimListOwn 320`, `childList "claim_list_child" 320`).
+    lists_hash_as_the_host::<CLAIM_CELLS>("claim_list_own", "claim_list_child");
+    lists_hash_as_the_host::<PCS_CELLS>("claim_list_own_pcs", "claim_list_child_pcs");
+}
+
+/// Entry `i` of a made-up list of `CELLS`-cell entries: distinct cells, each one's top limb zero, as a claim's.
+fn test_entry<const CELLS: usize>(i: usize) -> [F192; CELLS] {
+    std::array::from_fn(|k| F192::new(i as u64 * 7919 + k as u64 + 1, (k as u64 + 1) % CELLS as u64, 0))
+}
+
+/// [`claim_lists_hash_as_the_host_at_every_split`] for lists of `CELLS`-cell entries, on the snippets that hash one.
+fn lists_hash_as_the_host<const CELLS: usize>(own: &str, child: &str) {
+    // The slots of the snippets' tables.
     const SLOTS: usize = 320;
-    let (own, child) = (guest_snippet("claim_list_own"), guest_snippet("claim_list_child"));
-    let claim = test_claim;
+    let (own, child) = (guest_snippet(own), guest_snippet(child));
+    let claim = test_entry::<CELLS>;
     let big = CLAIM_GROUP * BIG_GROUPS;
     let shapes = [big, big + CLAIM_GROUP + 1, 2 * big + 2 * CLAIM_GROUP + 5];
     for n in (0..=2 * CLAIM_GROUP + 1).chain(shapes) {
@@ -2956,7 +2925,7 @@ fn a_child_claims_top_limbs_are_checked() {
     // The slots of the snippet's table (`childList "child_top_limbs" (CLAIM_GROUP + 3)`).
     let n = CLAIM_GROUP + 3;
     let guest = guest_snippet("child_top_limbs");
-    let honest: Vec<_> = (0..n).map(test_claim).collect();
+    let honest: Vec<_> = (0..n).map(test_entry::<CLAIM_CELLS>).collect();
     let digest = claim_list_digest(honest.iter().copied());
     let run = |claims: &[[F192; CLAIM_CELLS]], mono: bool| {
         let mut hints = Hints::default();
@@ -3465,11 +3434,7 @@ fn the_guest_refuses_too_many_raw_openings() {
         aggregate_lists(&[], vec![], vec![], statements, OutputClaims::All),
         "17 raw openings",
     );
-    assert_refused_at(
-        &refused,
-        "main",
-        "assert log(pcs_opened[n_raw_p_g]) < PCS_MAX_OPENINGS + 1",
-    );
+    assert_refused_at(&refused, "main", "assert log pcsOpened[nRawPG] < PCS_MAX_OPENINGS + 1");
 }
 
 /// A statement a child attests enters the node's list from a table slot whose three cells are the witness's: the
@@ -3493,8 +3458,8 @@ fn a_child_statement_with_padding_is_refused() {
         "a statement with padding",
     );
     assert!(
-        refused_at(&refused, "child_claim", "assert_in_k(padded, padded)")
-            || refused_at(&refused, "child_claim", "assert_in_k(fifth, fifth)"),
+        refused_at(&refused, "child_claim", "assert_in_k padded padded")
+            || refused_at(&refused, "child_claim", "assert_in_k fifth fifth"),
         "refused where the entry is read: {refused}"
     );
 }
@@ -3504,22 +3469,7 @@ fn a_child_statement_with_padding_is_refused() {
 /// `pcs_open` under a `main` that takes the claim's record, its point and its out-of-domain point as hints, which
 /// `pcs_claim` pins in the guest proper.
 fn pcs_open_guest() -> Program {
-    guest_snippet(
-        r#"    g_squares = exponent_tables()
-    tabs = g_squares * GEN ** WIN_TAB_AT
-    nsel = hint_witness("t_n")
-    assert log(nsel) < PCS_N_SIZES
-    crec = HeapBuf(10)
-    hint_witness(crec[0:10], "t_claim")
-    point = HeapBuf(PCS_MAX_VARIABLES)
-    hint_witness(point[0:PCS_MAX_VARIABLES], "t_point")
-    oodp = HeapBuf(PCS_MAX_VARIABLES)
-    hint_witness(oodp[0:PCS_MAX_VARIABLES], "t_oodp")
-    pcs_open(nsel, crec, point, oodp, tabs)
-    return
-"#,
-        20,
-    )
+    guest_snippet("pcs_open")
 }
 
 /// The hints of [`pcs_open_guest`] for an opening: the claim's values as `pcs_claim` leaves them, then the opening's
@@ -3848,26 +3798,8 @@ fn pcs_claim_expected(claim: &PcsClaim) -> (Vec<F192>, Vec<F192>, Vec<F192>) {
     (record, point, ood_point.into_iter().map(from_scalar).collect())
 }
 
-/// A `main` running `pcs_claim` on the hinted claim and asserting each word it writes.
-const PCS_CLAIM_MAIN: &str = r#"    nsel = hint_witness("nsel")
-    assert log(nsel) < PCS_N_SIZES
-    tabs = exponent_tables() * GEN ** WIN_TAB_AT
-    point = HeapBuf(PCS_MAX_VARIABLES)
-    oodp = HeapBuf(PCS_MAX_VARIABLES)
-    out = HeapBuf(PCS_CLAIM_REC)
-    pcs_claim(nsel, tabs, point, oodp, out)
-    for i in unroll(0, PCS_CLAIM_REC):
-        want = hint_witness("want")
-        assert out[GEN ** i] == want
-    for b in mul_range(1, nsel * GEN ** PCS_MIN_VARIABLES):
-        want_point = hint_witness("want_point")
-        assert point[b] == want_point
-        want_ood = hint_witness("want_ood")
-        assert oodp[b] == want_ood
-    return
-"#;
-
-/// The hints of [`PCS_CLAIM_MAIN`]: `hinted`'s claim, checked against what `lean_pcs_verifier` gives for `checked`.
+/// The hints of the `pcs_claim` snippet, a `main` running `pcs_claim` on the hinted claim and asserting each word it
+/// writes: `hinted`'s claim, checked against what `lean_pcs_verifier` gives for `checked`.
 fn pcs_claim_run(hinted: &PcsClaim, checked: &PcsClaim) -> Hints {
     let mut hints = Hints::default();
     hints.push("nsel", vec![count(hinted.n() - lean_pcs_verifier::MIN_VARIABLES)]);
@@ -3883,7 +3815,7 @@ fn pcs_claim_run(hinted: &PcsClaim, checked: &PcsClaim) -> Hints {
 
 #[test]
 fn pcs_claim_reads_and_hashes_the_claim() {
-    let guest = guest_snippet(PCS_CLAIM_MAIN, 20);
+    let guest = guest_snippet("pcs_claim");
     let mut rng = StdRng::seed_from_u64(20);
     for n in lean_pcs_verifier::MIN_VARIABLES..=lean_pcs_verifier::MAX_VARIABLES {
         let claim = random_pcs_claim(&mut rng, n);
@@ -3902,7 +3834,7 @@ fn pcs_claim_reads_and_hashes_the_claim() {
 /// outside K is refused.
 #[test]
 fn forged_pcs_claim_hints_are_rejected() {
-    let guest = guest_snippet(PCS_CLAIM_MAIN, 20);
+    let guest = guest_snippet("pcs_claim");
     let mut rng = StdRng::seed_from_u64(21);
     let run = |hints: Hints| execute(&guest, &hints.0, [F192::ZERO, F192::ZERO]);
     for n in [16, 17] {
@@ -3947,22 +3879,7 @@ fn forged_pcs_claim_hints_are_rejected() {
 
 #[test]
 fn pcs_statement_is_the_native_statement() {
-    let guest = guest_snippet(
-        r#"    k_g = hint_witness("k")
-    assert log(k_g) < PCS_MAX_CLAIMS
-    hl = HeapBuf(5 * PCS_MAX_CLAIMS)
-    for i in mul_range(1, k_g * k_g * k_g * k_g * k_g * GEN ** 5):
-        lane = hint_witness("lane")
-        hl[i] = lane
-    slot = HeapBuf(3)
-    pcs_statement(hl, slot, k_g)
-    for i in unroll(0, 3):
-        want = hint_witness("want")
-        assert slot[GEN ** i] == want
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("pcs_statement");
     let mut rng = StdRng::seed_from_u64(22);
     for k in 1..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT {
         let claims: Vec<PcsClaim> = (0..k).map(|_| random_pcs_claim(&mut rng, 16)).collect();
@@ -4028,22 +3945,24 @@ fn forged_lean_pcs_sizes_are_rejected() {
     let forge =
         |claim: usize, size: F192| -> Forgery { Box::new(move |hints| hints.entry_mut("pcs_n", claim)[0] = size) };
     // The range check of the hinted size, the line after its hint: `pcs_open` repeats it.
-    let lines: Vec<&str> = GUEST_SOURCE.lines().map(str::trim).collect();
-    let hint = lines.iter().position(|&line| line == r#"nsel = hint_witness("pcs_n")"#);
-    let check = hint.expect("the size's hint") + 1;
-    assert_eq!(lines[check], "assert log(nsel) < PCS_N_SIZES");
+    let hint = guest_lines(r#"let nsel ← hint_witness "pcs_n""#);
+    let [hint] = &hint[..] else { panic!("one size hint") };
+    let (path, line) = hint.rsplit_once(':').expect("a source position");
+    let check = format!("({path}:{})", line.parse::<usize>().expect("a line") + 1);
     // Past the sizes, zero and a word outside K, which are no powers of the generator.
     for size in [count(17), count(18), count(1000), F192::ZERO, F192::new(0, 1, 0)] {
         let refused = pcs_forgery_refusal(&claims, &format!("the size {size:?}"), forge(0, size));
-        let site = format!("(in pcs_claim_opening (line {}))", check + 1);
-        assert!(refused.ends_with(&site), "{size:?}: {refused}");
+        assert!(
+            refused.contains("(in pcs_claim_opening") && refused.ends_with(&format!("{check})")),
+            "{size:?}: {refused}"
+        );
     }
     // The first claim read as larger, with the second's entries behind its own, and the second read as smaller.
     for (claim, n) in [(0, 17), (0, 18), (1, 16)] {
         let size = count(n - lean_pcs_verifier::MIN_VARIABLES);
         let refused = pcs_forgery_refusal(&claims, &format!("claim {claim} read as 2^{n}"), forge(claim, size));
         // The transcript of another claim fails its first grind.
-        assert_refused_at(&refused, "pcs_fold_rounds", "assert rebuilt * GEN ** nbits == lane");
+        assert_refused_at(&refused, "pcs_fold_rounds", "assert rebuilt * GEN ^ nbits == lane");
     }
 }
 
@@ -4059,11 +3978,11 @@ fn forged_lean_pcs_counts_are_rejected() {
         assert_refused_at(
             &refused,
             "verify_lean_pcs_statement",
-            "assert log(last) < PCS_MAX_CLAIMS",
+            "assert log last < PCS_MAX_CLAIMS",
         );
     }
     // Another count writes another statement than the one the node publishes.
-    let published = "slot[GEN ** 0] = d01";
+    let published = "slot[GEN ^ 0] := d01";
     let refused = pcs_forgery_refusal(&claims, "one claim fewer", forge(count(0)));
     assert_refused_at(&refused, "pcs_statement", published);
     // A third claim's witness, so that no stream runs out.
@@ -4081,36 +4000,37 @@ fn forged_lean_pcs_counts_are_rejected() {
 
 // ============================ leanPCS: the byte decompositions ============================
 
-/// The guest's helpers under `main`, with the byte windows `function` takes as computed advice read from the witness
-/// instead, from the stream `bytes<start>` for those of the bits from `start`.
-fn pcs_forgeable_bytes(function: &str, main: &str, limbs: usize) -> Program {
-    let (helpers, _) = GUEST_SOURCE.split_once("\ndef main():").unwrap();
-    let source = format!("{helpers}\ndef main():\n{main}");
-    let mut compiled = compile(&parse_with_replacements(&source, &placeholder_map(20)).unwrap());
+/// The snippet `name`, a `main` over one of the guest's byte splits, with the byte windows `function` takes as computed
+/// advice read from the witness instead, from the stream `bytes<start>` for those of the bits from `start`.
+fn pcs_forgeable_bytes(name: &str, function: &str, limbs: usize) -> Program {
+    let text = guest_snippet(name).__to_text();
+    let mut ranges = text.lines().filter_map(|line| {
+        let mut words = line.strip_prefix("F ")?.split(' ');
+        let named = words.next()? == function;
+        let entry: usize = words.next()?.parse().ok()?;
+        let len: usize = words.next()?.parse().ok()?;
+        named.then_some(entry..entry + len)
+    });
+    let range = ranges.next().expect("the function");
+    assert!(ranges.next().is_none(), "one `{function}`");
     let mut replaced = 0;
-    let ranges = compiled.fn_ranges.iter().filter(|(name, ..)| name == function);
-    for pc in ranges.flat_map(|&(_, entry, len)| entry..entry + len) {
-        for hint in compiled.hints.get_mut(&pc).into_iter().flatten() {
-            if let &mut isa::RHint::WindowsExp {
-                dest: isa::BitsDest::Stack(base),
-                at,
-                start,
-                width: 8,
-                count: 8,
-                ..
-            } = hint
+    let forgeable: String = text
+        .lines()
+        .map(|line| {
+            let words: Vec<&str> = line.split(' ').collect();
+            if let ["H", pc, "windows", _, "stack", base, at, start, "8", "8"] = words[..]
+                && range.contains(&pc.parse().expect("a pc"))
             {
-                *hint = isa::RHint::WitnessStack {
-                    name: format!("bytes{start}"),
-                    base: base + at,
-                    len: 8,
-                };
+                let cell = base.parse::<usize>().expect("a cell") + at.parse::<usize>().expect("a cell");
                 replaced += 1;
+                format!("H {pc} wstack bytes{start} {cell} 8\n")
+            } else {
+                format!("{line}\n")
             }
-        }
-    }
+        })
+        .collect();
     assert_eq!(replaced, limbs, "one window hint a limb");
-    Program::from(compiled)
+    Program::__from_text(&forgeable).expect("a program")
 }
 
 /// The guest refuses forged bytes of a value it splits: a changed byte no longer rebuilds the value, and a window past a
@@ -4120,25 +4040,17 @@ fn forged_pcs_byte_windows_are_rejected() {
     // Bytes 0 and 255 included, the two ends of `byte_value`'s range.
     let lanes = [0x00FF_4567_89AB_CD01_u64, 0xFF00_8040_2010_0804, 0xF1E2_D3C4_B5A6_9788];
     let cases = [
+        ("pcs_bytes_lane", "pcs_lane", 1, "assert lane == x"),
+        ("pcs_bytes_reverse", "pcs_reverse", 1, "assert forward == x"),
         (
-            "pcs_lane",
-            "lane, a, b, c, d = pcs_lane(tabs, x)",
-            1,
-            "assert lane == x",
-        ),
-        ("pcs_reverse", "back = pcs_reverse(tabs, x)", 1, "assert forward == x"),
-        (
+            "pcs_bytes_element",
             "pcs_element",
-            "p, q, r, s = pcs_element(tabs, x)",
             3,
             "assert limb0 + Y_TOWER * limb1 + Y_SQ * limb2 == x",
         ),
     ];
-    for (function, call, limbs, rebuild) in cases {
-        let main = format!(
-            "    tabs = exponent_tables() * GEN ** WIN_TAB_AT\n    x = hint_witness(\"x\")\n    {call}\n    return\n"
-        );
-        let guest = pcs_forgeable_bytes(function, &main, limbs);
+    for (name, function, limbs, rebuild) in cases {
+        let guest = pcs_forgeable_bytes(name, function, limbs);
         let mut x = [0; 3];
         x[..limbs].copy_from_slice(&lanes[..limbs]);
         let x = F192::new(x[0], x[1], x[2]);
@@ -4166,7 +4078,7 @@ fn forged_pcs_byte_windows_are_rejected() {
                 refused_by(x, changed, function, rebuild);
                 let past = Some((limb, i, count(256)));
                 // `byte_value` is inlined, so its refusal is in the caller.
-                refused_by(x, past, function, "assert log(e) < BYTE_VALUES");
+                refused_by(x, past, function, "assert log e < BYTE_VALUES");
             }
         }
         if limbs == 1 {

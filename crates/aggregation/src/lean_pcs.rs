@@ -1,5 +1,5 @@
-//! The guest's shapes and witness for a raw leanPCS statement (`verify_lean_pcs_statement` in
-//! `guests/lean_ethereum.py`) and each of its openings (`pcs_open`).
+//! The guest's shapes and witness for a raw leanPCS statement (`verify_lean_pcs_statement` in the Lean guest,
+//! `formal/Proofs/lean_vm/LeanVM/Guest/Program/`) and each of its openings (`pcs_open`).
 
 use super::cells::count;
 use super::child::QUERY_WINDOW_BITS;
