@@ -16,9 +16,9 @@ import Mathlib.Tactic.Ring
 /-!
 # The final level's run
 
-* `finalStep_eq`: the final level is its fold rounds, then the stock final level's rest
+* `finalStep_eq`: the final level is its fold rounds, then the rest of leanVM's final level
   (`Whir.levelLast`).
-* `levelLast_runs`: the stock rest runs in leanPCS's tree: the final polynomial `fold` read, the
+* `levelLast_runs`: that rest runs in leanPCS's tree: the final polynomial `fold` read, the
   query nonce read and its grind passing, the positions sampled from its challenge, one phase of
   openings the tree's check accepts at the positions, each row's fold the polynomial's novel
   evaluation at its position, and a run of the closing rounds (`foldRun 0`).
@@ -48,7 +48,7 @@ theorem runsW_require {c : Prop} [Decidable c] (hc : c) (P : Sponge → Prop)
 
 /-! ## The final level, split -/
 
-/-- **The final level is its fold rounds, then the stock final level's rest.** -/
+/-- **The final level is its fold rounds, then the rest of leanVM's final level.** -/
 theorem finalStep_eq (logN laneFolds index : ℕ) (level : Level) (s : WhirState) :
     finalStep logN laneFolds index level s =
       (foldRounds level.foldGrindingBits level.whir.fold s.claim).bind fun r ↦
@@ -59,7 +59,7 @@ theorem finalStep_eq (logN laneFolds index : ℕ) (level : Level) (s : WhirState
   simp only [levelLast, specLanes, VerifierProgram.bind_eq]
   rfl
 
-/-- **The stock final level's rest runs in leanPCS's tree** (`Whir.levelLast`): the final
+/-- **The rest of leanVM's final level runs in leanPCS's tree** (`Whir.levelLast`): the final
 polynomial `fold` and the query nonce `nn` read, the query grind passing, the positions sampled
 from its challenge, one phase of openings the tree's check accepts at the positions against
 commitment `index`, each row's fold the polynomial's novel evaluation at its position, then the

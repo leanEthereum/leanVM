@@ -31,7 +31,7 @@ open LeanVM.Core LeanVM.Guest
 
 /-- The loop helpers writing into `main`'s buffers through a computed pointer. -/
 def hintsX : List FnId :=
-  [fn_idx% «main_loop0», fn_idx% «main_loop1», fn_idx% «main_loop2», fn_idx% «main_loop6»]
+  [fn_idx% «main_loop0», fn_idx% «main_loop1», fn_idx% «main_loop2», fn_idx% «main_loop7»]
 
 /-- What `chkH` asks of a callee of `fn`. -/
 def calleeOk (fn : Fn) (g : FnId) : Bool :=

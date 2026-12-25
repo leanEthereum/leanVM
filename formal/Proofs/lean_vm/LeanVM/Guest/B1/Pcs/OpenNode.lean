@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Pcs.OpeningPlaced
+public import LeanVM.Guest.B1.Pcs.OpenBody
+public import LeanVM.Guest.B1.Pcs.PlacedNode
+public import LeanVM.Guest.B1.Common.Layout
 import LeanVM.KernelRfl
 
 /-!
@@ -16,7 +18,7 @@ import LeanVM.KernelRfl
 A completeness lemma for a flat function gives `pcs_open`'s tree as the node at its honest
 valuation, every callee's tree of one predicate. Here that node is read: its callees are the ten
 of `openShp`, in call order, so a predicate that names each callee's function gives the node's
-shape, its pops and its exactness.
+shape, its pops and its exactness (`placedT_flat`).
 
 * `openPre`: the body before its `ret`; `openBody_pre`, `openPre_flat`, `openPre_flatND`,
   `openPre_noLoadIte`: it is flat.
@@ -28,7 +30,8 @@ shape, its pops and its exactness.
 * `openKidNames`, `openKidShps`, `openKidPops`: the callees' functions, shapes and pops;
   `OpenKidT`: a tree named as callee `j` is placed at callee `j`'s shape and pops. The four
   `eq_prefix_chain` share a name, a shape and their pops, and the other six names are distinct
-  (`openNames_nodup`), so a callee's tree is read by its name (`OpenKidT.at`).
+  (`openNames_nodup`), so calls of one function have one shape and one list of pops
+  (`openKids_same`).
 * `pcsMerkleHints_split`: an opening's Merkle hints are level `0`'s, the middle levels' and the
   final level's.
 * **`openNode_placedT`**: a valid node at a valuation whose dispatches are in range, at the
@@ -196,8 +199,7 @@ def openKidPops (ops : List (List LeanPcs.Opening)) : List (List Pop) :=
 /-- **The callees' predicate**: a tree named as callee `j` is placed at callee `j`'s shape and
 pops. -/
 def OpenKidT (n : ℕ) (ops : List (List LeanPcs.Opening)) (rd : Reader) (t : Tree) : Prop :=
-  ∃ j < 10, t.name = (openKidNames n).getD j 0 ∧
-    PlacedT ((openKidShps n).getD j (.skip 0)) ((openKidPops ops).getD j []) rd t
+  KidT (openKidNames n) (openKidShps n) (openKidPops ops) rd t
 
 /-- The callee of a call, up to the four eq chains, which are one. -/
 def openKidCls (j : ℕ) : ℕ := [0, 1, 2, 3, 4, 5, 6, 6, 6, 6].getD j 0
@@ -211,10 +213,12 @@ theorem openNames_nodup : ((List.range pcsNSizes).all fun i ↦
   decide +kernel
 
 /-- **Two calls of one function have one shape and one list of pops.** -/
-theorem openKids_same {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {j j' : ℕ} (hj : j < 10)
-    (hj' : j' < 10) (h : (openKidNames n).getD j 0 = (openKidNames n).getD j' 0) :
-    (openKidShps n).getD j (.skip 0) = (openKidShps n).getD j' (.skip 0) ∧
-      ∀ ops, (openKidPops ops).getD j [] = (openKidPops ops).getD j' [] := by
+theorem openKids_same {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    (ops : List (List LeanPcs.Opening)) :
+    KidsSame (openKidNames n) (openKidShps n) (openKidPops ops) := by
+  intro j hj j' hj' h
+  have hj : j < 10 := hj
+  have hj' : j' < 10 := hj'
   have hi : n - pcsMinVars < pcsNSizes := by
     have e1 : pcsNSizes = 17 := rfl
     have e2 : pcsMinVars = 16 := rfl
@@ -228,8 +232,8 @@ theorem openKids_same {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {j j' : ℕ} (
   have hS : ∀ k < 10, (openKidShps n).getD k (.skip 0) =
       (openKidShps n).getD (openKidCls k) (.skip 0) := fun k hk ↦ by
     interval_cases k <;> rfl
-  have hP : ∀ ops, ∀ k < 10, (openKidPops ops).getD k [] =
-      (openKidPops ops).getD (openKidCls k) [] := fun ops k hk ↦ by
+  have hP : ∀ k < 10, (openKidPops ops).getD k [] =
+      (openKidPops ops).getD (openKidCls k) [] := fun k hk ↦ by
     interval_cases k <;> rfl
   have hc : ∀ k < 10, openKidCls k < 7 := fun k hk ↦ by
     interval_cases k <;> decide
@@ -238,17 +242,7 @@ theorem openKids_same {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {j j' : ℕ} (
     rw [hN j hj, hN j' hj', List.getD_eq_getElem _ _ (by rw [hl]; exact hc j hj),
       List.getD_eq_getElem _ _ (by rw [hl]; exact hc j' hj')] at h
     exact (List.Nodup.getElem_inj_iff hnd).mp h
-  exact ⟨by rw [hS j hj, hS j' hj', e], fun ops ↦ by rw [hP ops j hj, hP ops j' hj', e]⟩
-
-/-- Callee `j`'s tree, by its name. -/
-theorem OpenKidT.at {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {ops : List (List LeanPcs.Opening)}
-    {rd : Reader} {t : Tree} (h : OpenKidT n ops rd t) {j : ℕ} (hj : j < 10)
-    (hn : t.name = (openKidNames n).getD j 0) :
-    PlacedT ((openKidShps n).getD j (.skip 0)) ((openKidPops ops).getD j []) rd t := by
-  obtain ⟨j', hj', hn', hp⟩ := h
-  obtain ⟨es, ep⟩ := openKids_same h16 h32 hj' hj (hn'.symm.trans hn)
-  rw [← es, ← ep ops]
-  exact hp
+  exact ⟨by rw [hS j hj, hS j' hj', e], by rw [hP j hj, hP j' hj', e]⟩
 
 /-! ## The Merkle hints, by level -/
 
@@ -304,96 +298,21 @@ theorem openNode_placedT {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     PlacedT (openShp n) (("pcs_stream", ws) :: Prover.pcsMerkleHints true ops) rd
       (Memory.Tree.node fn_idx% «pcs_open» σ bufs ks) := by
   obtain ⟨fn, hfind, -, hbody⟩ := open_body
-  have hbody' : fn.body = openPre ⧺ [.ret []] := by rw [hbody, openBody_pre]
-  have hw : walk σ fn.body = .ret (openPre.flatMap (flEvs σ)) [] :=
-    hbody' ▸ walk_flat σ [] _ openPre_flat hdo
-  have hcalls : calls (openPre.flatMap (flEvs σ)) = openCalls (n - pcsMinVars) σ :=
-    ((flat_parts σ _ openPre_flat).2.2.2.1.trans (openPre_calls σ)).trans
-      (congrArg (openCalls · σ) h0)
-  -- the callees' trees, valid at their calls
-  have hkv : Tree.KidsValid coreProgram rd σ (openCalls (n - pcsMinVars) σ) ks := by
-    obtain ⟨fn', hf', -, es, vs, hw', -, -, hkv⟩ := id hv
-    rw [hfind, Option.some.injEq] at hf'
-    subst hf'
-    rw [hw, Out.ret.injEq] at hw'
-    rw [← hw'.1, hcalls] at hkv
-    exact hkv
-  rw [openPre_calls, h0] at hK
-  -- a callee: its shape if entered, its entries, its exactness
-  have key : ∀ (f : FnId) (as rs : List V) (tk : Bool) (k : Tree) (j : ℕ), j < 10 →
-      k.name = f → f = (openKidNames n).getD j 0 →
-      (if tk then k.Valid coreProgram rd (as.map σ) (rs.map σ)
-        else (∃ g σ', k = .phantom g σ') ∧ Phantom coreProgram k (as.map σ)) →
-      (tk = true → OpenKidT n ops rd k) → (tk = false → (openKidPops ops).getD j [] = []) →
-      (tk = true → ((openKidShps n).getD j (.skip 0)).Holds coreProgram k) ∧
-        SameStreams (k.pops coreProgram rd) ((openKidPops ops).getD j []) ∧
-        k.Every (ExactAt coreProgram rd) := by
-    intro f as rs tk k j hj hname hf hvk hT hp
-    by_cases ht : tk = true
-    · have hP := (hT ht).at h16 h32 hj (hname.trans hf)
-      exact ⟨fun _ ↦ hP.1.1, hP.1.2, hP.2⟩
-    · rw [ite_eq_right ht] at hvk
-      obtain ⟨⟨g, σ', rfl⟩, -⟩ := hvk
-      rw [hp (by simpa using ht)]
-      exact ⟨fun h ↦ absurd h ht, SameStreams.refl _, Tree.every_phantom⟩
-  -- the ten calls and the ten trees
-  have hl : ks.length = 10 := kidsValid_length hkv
-  obtain ⟨k0, k1, k2, k3, k4, k5, k6, k7, k8, k9, rfl⟩ :
-      ∃ k0 k1 k2 k3 k4 k5 k6 k7 k8 k9, ks = [k0, k1, k2, k3, k4, k5, k6, k7, k8, k9] := by
-    match ks, hl with
-    | [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9], _ =>
-      exact ⟨a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, rfl⟩
-  obtain ⟨m0, v0, m1, v1, m2, v2, m3, v3, m4, v4, m5, v5, m6, v6, m7, v7, m8, v8, m9, v9, -⟩ :=
-    hkv
-  obtain ⟨q0, q1, q2, q3, q4, q5, q6, q7, q8, q9, -⟩ := hK
-  obtain ⟨s0, p0, e0⟩ := key _ _ _ _ k0 0 (by omega) m0 rfl v0 q0
-    (fun h ↦ absurd (show true = false from h) (by decide))
-  obtain ⟨s1, p1, e1⟩ := key _ _ _ _ k1 1 (by omega) m1 rfl v1 q1
-    (fun h ↦ absurd (show true = false from h) (by decide))
-  obtain ⟨s2, p2, e2⟩ := key _ _ _ _ k2 2 (by omega) m2 rfl v2 q2
-    (fun h ↦ openKidPops_two (hskip (by simpa using h)))
-  obtain ⟨s3, p3, e3⟩ := key _ _ _ _ k3 3 (by omega) m3 rfl v3 q3
-    (fun h ↦ absurd (show true = false from h) (by decide))
-  obtain ⟨s4, p4, e4⟩ := key _ _ _ _ k4 4 (by omega) m4 rfl v4 q4
-    (fun h ↦ absurd (show true = false from h) (by decide))
-  obtain ⟨s5, p5, e5⟩ := key _ _ _ _ k5 5 (by omega) m5 rfl v5 q5 (fun _ ↦ rfl)
-  obtain ⟨s6, p6, e6⟩ := key _ _ _ _ k6 6 (by omega) m6 rfl v6 q6
-    (fun h ↦ absurd (show true = false from h) (by decide))
-  obtain ⟨s7, p7, e7⟩ := key _ _ _ _ k7 7 (by omega) m7 rfl v7 q7
-    (fun h ↦ absurd (show true = false from h) (by decide))
-  obtain ⟨s8, p8, e8⟩ := key _ _ _ _ k8 8 (by omega) m8 rfl v8 q8
-    (fun h ↦ absurd (show true = false from h) (by decide))
-  obtain ⟨s9, p9, e9⟩ := key _ _ _ _ k9 9 (by omega) m9 rfl v9 q9
-    (fun h ↦ absurd (show true = false from h) (by decide))
-  refine ⟨⟨?_, ?_⟩, ?_⟩
-  · -- the shape
-    rw [openShp_eq, Shp.Holds]
-    refine ⟨σ, bufs, _, rfl, fun fn' es' vs' hf' hw' ↦ ?_⟩
-    rw [hfind, Option.some.injEq] at hf'
-    subst hf'
-    rw [hw, Out.ret.injEq] at hw'
-    rw [← hw'.1, hcalls]
-    simp only [openKidShps, Shp.HoldsL]
-    exact ⟨Nat.le_refl 10, s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, trivial⟩
-  · -- the pops
-    rw [Tree.pops_node hfind hw, Digest.splice_flatND _ openPre_flatND, openPre_pops]
-    simp only [Main.spliceS, Tree.popsKids, List.headD_cons, List.tail_cons]
-    rw [hws]
-    have e : (("pcs_stream", ws) :: Prover.pcsMerkleHints true ops : List Pop) =
-        [] ++ ([("pcs_stream", ws)] ++ (Prover.pcsLevelHints true (ops.headD []) ++
-          (Prover.pcsMerkleHints false ops.tail.dropLast ++
-            (Prover.pcsLevelHints false (ops.getLastD []) ++
-              ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ [])))))))))) := by
-      rw [pcsMerkleHints_split hops]
-      simp
-    rw [e]
-    exact p0.append ((SameStreams.refl [("pcs_stream", ws)]).append (p1.append (p2.append
-      (p3.append (p4.append (p5.append (p6.append (p7.append (p8.append (p9.append
-        (SameStreams.refl [])))))))))))
-  · -- exact at every node
-    refine Tree.every_node.mpr ⟨exactAt_of_body hfind (by rw [hbody]; exact open_pinned) hv rd, ?_⟩
-    simp only [Tree.EveryKids]
-    exact ⟨e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, trivial⟩
+  have hpops : Main.spliceS rd σ (openPre.filterMap Digest.popSD) (openKidPops ops) =
+      ("pcs_stream", ws) :: Prover.pcsMerkleHints true ops := by
+    rw [openPre_pops, pcsMerkleHints_split hops]
+    simp only [Main.spliceS, openKidPops, List.headD_cons, List.tail_cons, List.nil_append,
+      List.append_nil, hws]
+  rw [← hpops, openShp_eq]
+  refine placedT_flat hfind (hbody.trans openBody_pre) openPre_flat openPre_flatND hv hdo
+    (exactAt_of_body hfind (by rw [hbody]; exact open_pinned) hv rd) (openKids_same h16 h32 ops)
+    (by rw [openPre_calls, h0]; rfl) rfl hK ?_ openHeap
+  -- a call not entered pops nothing: the loop over the levels after the first at two levels
+  rw [openPre_calls]
+  have nt : ∀ p : List Pop, true = false → p = [] := fun _ h ↦ absurd h (by decide)
+  exact .cons (nt _) (.cons (nt _) (.cons (fun h ↦ openKidPops_two (hskip (by simpa using h)))
+    (.cons (nt _) (.cons (nt _) (.cons (fun _ ↦ rfl) (.cons (nt _) (.cons (nt _) (.cons (nt _)
+      (.cons (nt _) .nil)))))))))
 
 end
 end LeanVM.Guest.B1.Pcs

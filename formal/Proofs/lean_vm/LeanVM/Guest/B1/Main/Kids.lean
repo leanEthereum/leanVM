@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Main.Kids
 
   What each child of `main` establishes, its records named: the digest family's statements
-  applied to the calls of `main_loop6`, with `main_loop7`'s check of its proof.
+  applied to the calls of `main_loop7`, with `main_loop8`'s check of its proof.
 -/
 
 module
@@ -442,7 +442,7 @@ end LeanVM.Guest.B1.Main
 /-!
 # The children's records
 
-`KidStepC` (`main_loop6`'s and `main_loop7`'s iterations) names the calls; with the digest family's statements
+`KidStepC` (`main_loop7`'s and `main_loop8`'s iterations) names the calls; with the digest family's statements
 (`child_claim_list_digest_sound`, `statement_digest_sound`) each child's records are values
 (`KidRec`) with their facts (`KidOk`): its three lists, each its entries' slots and cells, each
 cell's top limb zero, and its digest (`KidList`), its DA digest's cells at `da_digests · g^(2c)`,

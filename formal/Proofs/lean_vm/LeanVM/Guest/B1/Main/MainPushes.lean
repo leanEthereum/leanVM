@@ -342,11 +342,11 @@ theorem daHints_names (c : DaClaim) (w : Da.MatrixWitness) : ∀ p ∈ Hints.daH
   obtain ⟨row, -, rfl⟩ := List.mem_map.mp hp
   simp [daNames]
 
-/-- The children's statements' streams (`main_loop6`). -/
+/-- The children's statements' streams (`main_loop7`). -/
 def childStmtNames : List String :=
   ["child_meta", "signers_split", "child_mono", "child_claim_gap", "child_claim_index", "child_defer", "child_da"]
 
-/-- The children's proofs' streams (`main_loop7`'s `verify_sub`). -/
+/-- The children's proofs' streams (`main_loop8`'s `verify_sub`). -/
 def childProofNames : List String :=
   ["stream", "zc_tau_max", "table_logs", "col_group_order", "block_group_order", "merkle_leaf_rows",
     "merkle_children", "merkle_caps", "merkle_cap_active", "merkle_slots"]

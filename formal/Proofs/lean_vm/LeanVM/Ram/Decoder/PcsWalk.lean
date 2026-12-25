@@ -13,7 +13,7 @@ The sibling of `Ram/Decoder/CompiledWalk.lean` for leanPCS's tree of five-word d
 `LeanPcs.proofOfRead` walks the opening's skeleton over the scalars and the phases of openings a
 run read. The program runs an equal form:
 
-* a digest's bytes written out before a tail (`digestBytesOnto`), on the stock `wordBytesOnto`,
+* a digest's bytes written out before a tail (`digestBytesOnto`), on `wordBytesOnto`,
   `ksBytesOnto` and `eBytesOnto`: no list of lists flattened;
 * the back of the proof as an accumulator: a phase's pruned bytes put before it a token at a time,
   each position's leaf and each level's pass computed once (`prunedK`, `prunedK_eq`), and the walk

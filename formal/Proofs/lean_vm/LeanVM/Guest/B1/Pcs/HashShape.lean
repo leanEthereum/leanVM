@@ -22,6 +22,8 @@ import LeanVM.Core.Value.Bits
 claim's and a statement's hashes need: the pairs of whole blocks and the tail of each hash, and
 the words each adds to the message's last cell.
 
+* `claimTag0`, `claimTag1`, `claimTagCells`, `oodHead`: the claim tag's two cells and the first
+  cell of an out-of-domain coordinate's hash input, the guest's constants.
 * `claimShape n`, `statementShape k`: the constants, in the guest's order.
 * `KeccakShapeOk D p s`, `ShakeShapeOk D p s`: what `tail_keccak` and `tail_shake` ask of a message
   of `D` bytes absorbed in `p` pairs and the tail `s`, as arithmetic.
@@ -36,6 +38,21 @@ open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
+
+/-! ## The tags' cells -/
+
+/-- `PCS_CLAIM_TAG_0`: the claim tag's first cell. -/
+def claimTag0 : E := litField (guest_const% PCS_CLAIM_TAG_0)
+
+/-- `PCS_CLAIM_TAG_1`: the claim tag's second cell. -/
+def claimTag1 : E := litField (guest_const% PCS_CLAIM_TAG_1)
+
+/-- The claim tag's two cells. -/
+def claimTagCells : List E := [claimTag0, claimTag1]
+
+/-- `PCS_OOD_HEAD`: the out-of-domain tag and the version, the first twelve bytes of an
+out-of-domain coordinate's hash input. -/
+def oodHead : E := litField (guest_const% PCS_OOD_HEAD)
 
 /-! ## A hash's shape, as arithmetic -/
 

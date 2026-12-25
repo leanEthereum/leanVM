@@ -83,16 +83,11 @@ theorem walk_elements (rs : List ℕ) {n : ℕ} {xs : List E} (hxs : xs.length =
 
 /-! ## The record, the message cells and the out-of-domain input of a claim -/
 
-/-- The claim tag's two cells, as `pcs_claim` writes them. -/
-theorem claimTagCells_eq :
-    claimTagCells = [word 3266028167502062956 469919427683, word 0 0] := by decide +kernel
-
 /-- The tag's cells lie at `msg` exactly when its two words are loaded there. -/
 theorem readsAt_claimTag {rd : Reader} {msg : E} :
     ReadsAt rd msg claimTagCells ↔
-      LoadHolds rd msg 0 (word 3266028167502062956 469919427683) ∧
-        LoadHolds rd msg 1 (word 0 0) := by
-  rw [claimTagCells_eq]
+      LoadHolds rd msg 0 claimTag0 ∧ LoadHolds rd msg 1 claimTag1 := by
+  unfold claimTagCells
   constructor
   · intro h
     exact ⟨h 0 (by simp), h 1 (by simp)⟩

@@ -168,7 +168,7 @@ theorem mem_tail {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelTail tre
 
 /-- **A level's return set**, on a returning path of `levelBody folds tree` whose events hold, at a
 level's shape before the final one: where a call event of a fold arm gives `foldRoundsPost` in `G`,
-one of the out-of-domain point's arm `m` gives `pointPost 2 (m + PCS_MU_MIN)`, one of the positions'
+one of the out-of-domain point's arm `m` gives `pointPost 2 (m + PCS_LEVEL_MU_MIN)`, one of the positions'
 arm `p` gives `positionsPost (192 / pairDepth p)`, and one of the tree gives the folds of as many
 queries as its fourth word says. `A` is the body but its return. -/
 theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A : List Stmt}

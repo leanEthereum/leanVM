@@ -82,7 +82,7 @@ instructions per frame, `Deployed.ωArm`):
 * `verify_lean_pcs_statement`: affine in its claims' count on a tree of the shape of a statement
   whose claims have the sizes `ns` (`Budget.statementShp ns`, `Budget/PcsShape.lean`);
 * the three claim lists, `da_verify`, the raw leanPCS statements' loop `main_loop5` and the children's loops
-  `main_loop6` and `main_loop7`, in `main`: bounds `Kx`, `Ks`, `Kp`, `Kd`, `Kr`, `K5`, `K6` on every valid tree
+  `main_loop7` and `main_loop8`, in `main`: bounds `Kx`, `Ks`, `Kp`, `Kd`, `Kr`, `K5`, `K6` on every valid tree
   of their predicates.
 `main_weight_count`: on `main`'s node with `main`'s calls, honest values and callee predicates,
 the weight is at most `mainCount`.
@@ -160,8 +160,8 @@ def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 : ℕ) (
   else if c.f = (fn_idx% main_loop4) then m.nrs * H.kL4
   else if c.f = (fn_idx% main_loop5) then (if m.nrp = 0 then 0 else Kr)
   else if c.f = fn_idx% «da_verify» then Kd
-  else if c.f = (fn_idx% main_loop6) then (if m.nc = 0 then 0 else K5)
-  else if c.f = (fn_idx% main_loop7) then (if m.nc = 0 then 0 else K6)
+  else if c.f = (fn_idx% main_loop7) then (if m.nc = 0 then 0 else K5)
+  else if c.f = (fn_idx% main_loop8) then (if m.nc = 0 then 0 else K6)
   else if c.f = fn_idx% «aggregate_claims» then H.aggC + H.aggD * m.nc
   else if c.f = fn_idx% «statement_digest» then H.kSd
   else 0
@@ -221,9 +221,9 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Pd t → t.weight ω ≤ Kd)
     (hr : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop5) →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Tr t → t.weight ω ≤ Kr)
-    (h5 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop6) →
+    (h5 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.T5 t → t.weight ω ≤ K5)
-    (h6 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) →
+    (h6 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop8) →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.T6 t → t.weight ω ≤ K6)
     (hv : (Memory.Tree.node fn_idx% «main» σ bufs ks).Valid coreProgram rd [] [])
     (hb : (Memory.Tree.node fn_idx% «main» σ bufs ks).BufsOk coreProgram)

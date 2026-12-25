@@ -16,8 +16,8 @@ import LeanVM.Core.Value.Tower
 # `main`: claims, digests and cells
 
 * `claims_bytes`: the claims of `5n` cells, five a claim, hash as the cells' bytes;
-* `pcs_bytes`: the leanPCS statements of `3n` cells, three a statement, hash as the cells' bytes
-  when their padding lanes are zero;
+* `pcs_bytes`: the leanPCS statements of `5n` cells, five a statement, hash as the cells' bytes
+  when every statement's cells hold nothing past its `40` bytes;
 * `cellAt_eq_memAt`, `readCells_eq_memRun`: `main`'s memory reads are the digest family's.
 -/
 
@@ -58,36 +58,38 @@ theorem claims_bytes : ∀ (cells : List E) (n : ℕ), cells.length = 5 * n →
       ih rest (by simp at h; omega)]
     simp [Node.cellBytes, cellsBytes, LeanVM.Core.Value.Keccak.cellBytes, List.ofFn_succ, Vector.toList_ofFn]
 
-/-- **The statements of `3n` cells**, three a statement, hash as the cells' bytes when every
-statement's padding lane, the second lane of its last cell, is zero. -/
-theorem pcs_bytes : ∀ (cells : List E) (n : ℕ), cells.length = 3 * n →
-    (∀ j < n, (cells.getD (3 * j + 2) 0).limb 1 = 0) →
+/-- **The statements of `5n` cells**, five a statement, hash as the cells' bytes when every
+statement's cells hold nothing past its `40` bytes: the second lane of the third is zero, and so
+are the fourth and the fifth. -/
+theorem pcs_bytes : ∀ (cells : List E) (n : ℕ), cells.length = 5 * n →
+    (∀ j < n, (cells.getD (5 * j + 2) 0).limb 1 = 0 ∧ cells.getD (5 * j + 3) 0 = 0 ∧
+      cells.getD (5 * j + 4) 0 = 0) →
     ((List.range n).map fun s ↦ pcsStatementOfCells
-      ((List.range 3).map fun i ↦ cells.getD (3 * s + i) 0)).flatMap pcsStatementBytes =
+      (Vector.ofFn fun i : Fin 5 ↦ cells.getD (5 * s + i) 0 : Claim).toList).flatMap pcsStatementBytes =
       cellsBytes cells := by
   intro cells n
   induction n generalizing cells with
   | zero => intro h _; simp_all [cellsBytes]
   | succ n ih =>
     intro h hp
-    obtain ⟨a, b, c, rest, rfl⟩ : ∃ a b c rest, cells = a :: b :: c :: rest := by
+    obtain ⟨a, b, c, d, e, rest, rfl⟩ : ∃ a b c d e rest, cells = a :: b :: c :: d :: e :: rest := by
       match cells, h with
-      | a :: b :: c :: rest, _ => exact ⟨a, b, c, rest, rfl⟩
-    have hs : ((fun s ↦ pcsStatementOfCells
-        ((List.range 3).map fun i ↦ (a :: b :: c :: rest).getD (3 * s + i) 0)) ∘ Nat.succ) =
-        fun s ↦ pcsStatementOfCells ((List.range 3).map fun i ↦ rest.getD (3 * s + i) 0) := by
+      | a :: b :: c :: d :: e :: rest, _ => exact ⟨a, b, c, d, e, rest, rfl⟩
+    have hs : ((fun s ↦ pcsStatementOfCells (Vector.ofFn fun i : Fin 5 ↦
+        (a :: b :: c :: d :: e :: rest).getD (5 * s + i) 0 : Claim).toList) ∘ Nat.succ) =
+        fun s ↦ pcsStatementOfCells (Vector.ofFn fun i : Fin 5 ↦ rest.getD (5 * s + i) 0 : Claim).toList := by
       funext s
-      simp only [Function.comp, show ∀ i : ℕ, 3 * (s + 1) + i = 3 * s + i + 1 + 1 + 1 by omega,
+      simp only [Function.comp, show ∀ i : ℕ, 5 * (s + 1) + i = 5 * s + i + 1 + 1 + 1 + 1 + 1 by omega,
         List.getD_cons_succ]
-    have hc : c.limb 1 = 0 := hp 0 (by omega)
+    obtain ⟨hc, hd, he⟩ : c.limb 1 = 0 ∧ d = 0 ∧ e = 0 := hp 0 (by omega)
+    have e0 : (Vector.ofFn fun i : Fin 5 ↦ (a :: b :: c :: d :: e :: rest).getD (5 * 0 + i) 0 :
+        Claim).toList = [a, b, c, d, e] := by
+      simp [Vector.toList_ofFn, List.ofFn_succ]
     rw [List.range_succ_eq_map (n := n), List.map_cons, List.flatMap_cons, List.map_map, hs,
       ih rest (by simp at h; omega) (fun j hj ↦ by
-        have := hp (j + 1) (by omega)
-        rwa [show 3 * (j + 1) + 2 = 3 * j + 2 + 1 + 1 + 1 by omega, List.getD_cons_succ,
-          List.getD_cons_succ, List.getD_cons_succ] at this)]
-    show pcsStatementBytes (pcsStatementOfCells [a, b, c]) ++ cellsBytes rest =
-      cellsBytes (a :: b :: c :: rest)
-    rw [pcsStatementBytes_ofCells hc]
+        simpa only [show ∀ i : ℕ, 5 * (j + 1) + i = 5 * j + i + 1 + 1 + 1 + 1 + 1 by omega,
+          List.getD_cons_succ] using hp (j + 1) (by omega)),
+      e0, pcsStatementBytes_ofCells hc hd he]
     simp [cellsBytes, LeanVM.Core.Value.Keccak.cellBytes]
 
 end

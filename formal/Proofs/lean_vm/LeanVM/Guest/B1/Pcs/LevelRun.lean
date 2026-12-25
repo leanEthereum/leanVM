@@ -21,7 +21,7 @@ import Mathlib.Tactic.Ring
 * `foldRun_claim`: a run of the fold rounds from another claim draws the same challenges and
   leaves the same state, and its final claim moves by the difference times the challenges. So the
   Spec's rounds, from the Spec's claim, run on the words the guest's rounds read.
-* `levelStep_eq`: a level is its fold rounds, then the stock level's rest (`Whir.levelNext`).
+* `levelStep_eq`: a level is its fold rounds, then the rest of leanVM's level (`Whir.levelNext`).
 * **`levelStep_runs`**: from a run of the fold rounds, the next root's two scalars `x0, x1`, the
   out-of-domain value `y0` and the query nonce `nn`, the query grind passing, the positions sampled
   from its challenge, `λ` the next squeeze and one phase of openings the tree's check accepts at the
@@ -62,7 +62,7 @@ theorem foldRun_claim {bits : ℕ} :
 
 /-! ## A level, split -/
 
-/-- **A level before the final one is its fold rounds, then the stock level's rest.** -/
+/-- **A level before the final one is its fold rounds, then the rest of leanVM's level.** -/
 theorem levelStep_eq (logN index : ℕ) (level : Level) (next : Whir.Level) (s : WhirState) :
     levelStep logN index level next s =
       (foldRounds level.foldGrindingBits level.whir.fold s.claim).bind fun r ↦
@@ -71,11 +71,12 @@ theorem levelStep_eq (logN index : ℕ) (level : Level) (next : Whir.Level) (s :
   simp only [levelStep, levelNext, levelBatched, specLanes, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq]
 
-/-- **The stock level's rest runs in leanPCS's tree** (`Whir.levelNext`): the words `x0, x1` (the
-next root's two scalars, the last word of the second zero), the out-of-domain value `y0` and the
-query nonce `nn`; the out-of-domain point the root's squeezes (`oodPt`); the query grind passing;
-the positions sampled from its challenge and `λ` the next squeeze; one phase of openings the tree's
-check accepts at the positions against commitment `index`. It returns the glued state. -/
+/-- **The rest of leanVM's level runs in leanPCS's tree** (`Whir.levelNext`): the words `x0, x1`
+(the next root's two scalars, the last word of the second zero), the out-of-domain value `y0` and
+the query nonce `nn`; the out-of-domain point the root's squeezes (`oodPt`); the query grind
+passing; the positions sampled from its challenge and `λ` the next squeeze; one phase of openings
+the tree's check accepts at the positions against commitment `index`. It returns the glued
+state. -/
 theorem levelNext_runs (logN index : ℕ) (level next : Whir.Level) (s : WhirState) (alphas : List E)
     (F : Fs) (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320} {height width row : ℕ}
     (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E) (hx1 : x1.c2 = 0)

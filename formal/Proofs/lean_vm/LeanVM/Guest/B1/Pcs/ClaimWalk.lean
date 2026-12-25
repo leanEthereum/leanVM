@@ -168,8 +168,7 @@ cells at `msg`, the range check of `nsel`, the root's five lanes with their piec
 the first two cells and the first carry. -/
 def ClaimPre (rd : Reader) (nsel tabs out : E)
     (K : (msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2 : E) → Prop) : Prop :=
-  ∃ msg, LoadHolds rd msg 0 (word 3266028167502062956 469919427683) ∧
-    LoadHolds rd msg 1 (word 0 0) ∧
+  ∃ msg, LoadHolds rd msg 0 claimTag0 ∧ LoadHolds rd msg 1 claimTag1 ∧
     ∃ y t1, LoadHolds rd nsel 0 t1 ∧ word 65536 0 = nsel * y ∧ ∃ t2, LoadHolds rd y 0 t2 ∧
     ∃ r0 a0 a1 a2 a3 a4, coreProgram.Rel rd fn_idx% «pcs_lane» [tabs, r0] [a0, a1, a2, a3, a4] ∧
       LoadHolds rd out 0 a0 ∧
@@ -228,8 +227,7 @@ def ClaimRaw (rd : Reader) (nsel tabs point oodp out : E) (rets : List E) : Prop
   ClaimPre rd nsel tabs out fun msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2 ↦
     ∃ i, i ≤ 16 ∧ nsel = ofK (addressOfIndex i) ∧
       ClaimArmRow rd tabs point oodp out msg carry (nsel * word 65536 0)
-        (word 3266028167502062956 23359343 +
-          word 0 1 * (nv * word 4294967296 0 + a1 * word 1099511627776 0))
+        (oodHead + word 0 1 * (nv * word 4294967296 0 + a1 * word 1099511627776 0))
         (a2 + b1 * word 1099511627776 0 + word 0 1 * (b2 + d1 * word 1099511627776 0))
         (d2 + e1 * word 1099511627776 0 + word 0 1 * (e2 + f1 * word 1099511627776 0)) f2 rets i
 
@@ -825,8 +823,8 @@ structure ClaimWalk (rd : Reader) (n : ℕ) (tabs point oodp out : E) (rs : List
   rs_length : rs.length = 5
   rs_lt : ∀ r ∈ rs, r < 2 ^ 64
   xs_length : xs.length = n + 2
-  tag0 : LoadHolds rd msg 0 (word 3266028167502062956 469919427683)
-  tag1 : LoadHolds rd msg 1 (word 0 0)
+  tag0 : LoadHolds rd msg 0 claimTag0
+  tag1 : LoadHolds rd msg 1 claimTag1
   cells : ReadsAt rd (msg * gen ^ 2)
     (cellsOfDigits (claimDigits n rs xs) ((11 + 3 * n) / 2 + 1))
   work : ∃ el carry, ReadsAt rd el (xs.take (2 * (n / 2 + 1))) ∧

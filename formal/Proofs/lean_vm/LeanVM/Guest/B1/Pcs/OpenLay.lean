@@ -418,14 +418,14 @@ variable {D : OpenDat} {A : OpenAdr} {n : ℕ}
 /-- **Callee `j`, placed at its shape and pops on the caller's words at every frame pointer, is a
 callee of the composition**: complete with no demand, within its shape's words, by trees of
 `OpenKidT`. -/
-theorem openKid_of {ops : List (List LeanPcs.Opening)} (j : ℕ) (hj : j < 10) {Lin : ℕ → Layout}
+theorem openKid_of {ops : List (List LeanPcs.Opening)} (j : ℕ) {Lin : ℕ → Layout}
     {args rets : List E} {v : ℕ}
     (h : ∀ p, PlacedAt cert ((openKidNames n).getD j 0) (Lin p) args (Returns rets)
       ((openKidShps n).getD j (.skip 0)) ((openKidPops ops).getD j []))
     (hv : ((openKidShps n).getD j (.skip 0)).eval true wcertOf Deployed.fs = some v) :
     CompleteAtDem Deployed.fs cert 16 ((openKidNames n).getD j 0) Lin args (KidOut rets)
       (OpenKidT n ops) v :=
-  kidDem_of_placed h hv fun _ _ hn hp ↦ ⟨j, hj, hn, hp⟩
+  kidDem_of_placed h hv fun _ _ hn hp ↦ ⟨j, hn, hp⟩
 
 /-- **`pcs_open`'s ten callees are complete**, each within its shape's words, by trees of
 `OpenKidT`: from the levels' and the final level's placed statements, on the chain of the levels
@@ -466,7 +466,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
         exact Nat.add_lt_add_left hk _⟩)
     rw [show pcsShapeArms.getD (n - pcsMinVars) 0 = shapeFns.getD (n - pcsMinVars) 0 from
       congrArg (·.getD (n - pcsMinVars) 0) pcsShapeArms_eq] at h
-    exact openKid_of 0 (by omega) (fun _ ↦ h) h0
+    exact openKid_of 0 (fun _ ↦ h) h0
   · -- level 0
     obtain ⟨v, hv, hc⟩ := pcs_level_dem
       (hlev D.H0 0 (by omega) (hF.ok 0 (Nat.zero_lt_succ _)))
@@ -476,8 +476,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (by unfold linLevel0; lmem) (by unfold linLevel0; lmem) (by unfold linLevel0; lmem)
     obtain rfl : v = v1 := Option.some.inj (hv.symm.trans h1)
     refine CompleteAtDem.mapOut (CompleteAtDem.monoN hc le_rfl fun rd t _ hn _ hp ↦
-      (⟨1, by omega,
-        hn.trans (show levelFn 0 = (openKidNames n).getD 1 0 from rfl), hp⟩ :
+      (⟨1, hn.trans (show levelFn 0 = (openKidNames n).getD 1 0 from rfl), hp⟩ :
         OpenKidT n D.ops rd t))
       fun fp rets Lo Ld ho ↦ ?_
     show LevelDemOut cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE ((ps ++ [fp]).getLastD 0) rets Lo Ld
@@ -501,7 +500,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (List.mem_cons_of_mem _ (List.mem_append_right _ (levelNext_start hx1)))
       (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self))
       (fun q hq ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hq)) h2'
-    exact CompleteAtDem.monoN hl le_rfl (fun rd t _ hn _ hp ↦ ⟨2, by omega, hn, by
+    exact CompleteAtDem.monoN hl le_rfl (fun rd t _ hn _ hp ↦ ⟨2, hn, by
       show PlacedT (levelsShp n (levelCount n - 2) 1)
         (Prover.pcsMerkleHints false D.ops.tail.dropLast) rd t
       rw [e, ← hlen]
@@ -517,13 +516,13 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (by unfold linFinal; lmem) (by unfold linFinal; lmem)
       (by unfold linFinal FinalHonest.words; lmem) (by unfold linFinal; lmem)
     rw [e1, ← e2] at h
-    exact openKid_of 3 (by omega) (fun _ ↦ h) h3
+    exact openKid_of 3 (fun _ ↦ h) h3
   · -- the closing point's `1 +`
     have h := plus_one_run_placed (cert := cert) h16 h32 hpl (srcE := A.ptE) (outE := A.pt1E)
       (Lin := D.linPlus A) List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)
     rw [show pcsPlusOneArms.getD (n - pcsMinVars) 0 = plusOneArms.getD (n - pcsMinVars) 0 from
       congrArg (·.getD (n - pcsMinVars) 0) pcsPlusOneArms_eq] at h
-    exact openKid_of 4 (by omega) (fun _ ↦ h) h4
+    exact openKid_of 4 (fun _ ↦ h) h4
   · -- the second loop
     have h : PlacedAt cert fn_idx% «pcs_open_loop1» (D.linLoop1 A n (os.flatMap (·.2)))
         (loop1Args n A.chainE A.levelsE A.ptE A.pt1E A.accE 0) (Returns [])
@@ -547,7 +546,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
         (hmem _ (by unfold linGlued; lmem)) (hmem _ (by unfold linGlued; lmem))
         (hmem _ (by unfold linGlued; lmem)) (hmem _ (by unfold linGlued; lmem))
         (hmem _ (by unfold linGlued; lmem)) (hmem _ (by unfold linGlued; lmem)) hacc
-    exact openKid_of 5 (by omega) (fun _ ↦ h) h5
+    exact openKid_of 5 (fun _ ↦ h) h5
   · -- the claim's point's first eq chain
     have h := eqChain_kid (cert := cert) (b := A.eqcE) (s := 1) (pE := A.pointE) (qE := A.pt1E) (i := 0)
       (j := pcsFold0) (m := n - pcsFold0) (p := D.point) (q := D.pt1) (Lin := D.linEq0 A n)
@@ -555,7 +554,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (List.take_of_length_le (by rw [List.length_drop, hp1]))
       List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-    exact openKid_of 6 (by omega) (fun _ ↦ h) h6
+    exact openKid_of 6 (fun _ ↦ h) h6
   · -- its second
     have h := eqChain_kid (cert := cert) (b := A.eqcE + (pcsMaxVars + 1)) (s := D.r0) (pE := A.pointE)
       (qE := A.pt1E) (i := n - pcsFold0) (j := 0) (m := pcsFold0) (p := D.point) (q := D.pt1)
@@ -563,7 +562,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (List.take_of_length_le (by rw [List.length_drop, hF.point_len]; omega)) rfl
       List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-    exact openKid_of 7 (by omega) (fun _ ↦ h) h7
+    exact openKid_of 7 (fun _ ↦ h) h7
   · -- the out-of-domain point's first eq chain
     have h := eqChain_kid (cert := cert) (b := A.eqcE + 2 * (pcsMaxVars + 1)) (s := D.eps) (pE := A.oodpE)
       (qE := A.pt1E) (i := 0) (j := pcsFold0) (m := n - pcsFold0) (p := D.oodp) (q := D.pt1)
@@ -571,7 +570,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (List.take_of_length_le (by rw [List.length_drop, hp1]))
       List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-    exact openKid_of 8 (by omega) (fun _ ↦ h) h8
+    exact openKid_of 8 (fun _ ↦ h) h8
   · -- its second
     have h := eqChain_kid (cert := cert) (b := A.eqcE + 3 * (pcsMaxVars + 1)) (s := D.r2) (pE := A.oodpE)
       (qE := A.pt1E) (i := n - pcsFold0) (j := 0) (m := pcsFold0) (p := D.oodp) (q := D.pt1)
@@ -579,7 +578,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (List.take_of_length_le (by rw [List.length_drop, hF.oodp_len]; omega)) rfl
       List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-    exact openKid_of 9 (by omega) (fun _ ↦ h) h9
+    exact openKid_of 9 (fun _ ↦ h) h9
 
 end OpenDat
 

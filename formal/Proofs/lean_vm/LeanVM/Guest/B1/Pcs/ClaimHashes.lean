@@ -9,9 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.TaggedHash
 public import LeanVM.Guest.B1.Pcs.Roles
-import LeanVM.Guest.GuestConst
--- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
 import Mathlib.Data.List.GetD
 
 /-!
@@ -22,8 +19,8 @@ and hashes them: `pcs_keccak` over the tag and the claim, for the claim hash's t
 hashes, and `pcs_shake` over the claim, for the transcript seed, each at the constants of the
 claim's size (`claimShape`, `B1/Pcs/HashShape.lean`).
 
-* `claimTagCells`: the tag's two cells, which hold the tag padded to `32` bytes
-  (`claimTagCells_bytes`).
+* `claimTagCells_bytes`: the tag's two cells (`claimTagCells`, `HashShape.lean`) hold the tag
+  padded to `32` bytes.
 * **`claim_hashes_sound`**: on the tag's cells and cells that hold a claim's bytes `b`, the two
   calls at `claimShape n`'s words return words of `MeaningClaimHashes b` (`Roles.lean`), for every
   size `16 ≤ n ≤ 32`.
@@ -39,10 +36,6 @@ open LeanVM.Protocol.Verifier (gen)
 open LeanPcs (h40 tag32 shake256_320)
 
 @[expose] public section
-
-/-- `PCS_CLAIM_TAG_0`, `PCS_CLAIM_TAG_1`: the claim tag's two cells. -/
-def claimTagCells : List E :=
-  [litField (guest_const% PCS_CLAIM_TAG_0), litField (guest_const% PCS_CLAIM_TAG_1)]
 
 /-- The claim tag's cells hold the tag padded to `32` bytes. -/
 theorem claimTagCells_bytes : cellsBytes claimTagCells = tag32 claimTag := by decide +kernel

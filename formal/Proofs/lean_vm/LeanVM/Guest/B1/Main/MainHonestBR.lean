@@ -174,10 +174,10 @@ structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Pr
     CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).tabsW]
       (Returns (hm fs fp iv s w).daR) p.Pd b.Bd
   kidSt : (hm fs fp iv s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).kidStArgs 1) (Returns []) p.P5 b.B5
   kidPf : (hm fs fp iv s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop8» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).kidPfArgs 1) (Returns []) p.P6 b.B6
   ag : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)

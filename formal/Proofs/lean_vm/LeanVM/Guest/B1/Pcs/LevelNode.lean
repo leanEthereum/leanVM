@@ -8,10 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.LevelAt
-public import LeanVM.Guest.B1.KeccakGkr.FlatGRBE
 public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.B1.Digest.PlacedPops
 public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrindChk
+public import LeanVM.Guest.B1.Pcs.PlacedNode
+import LeanVM.Guest.Exact.Free
 
 /-!
 # `pcs_level`'s node
@@ -19,7 +20,7 @@ public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrindChk
 `completeAt_flatGRBK` gives `pcs_level`'s tree as the node at its honest valuation, every callee's
 tree of one predicate. Here that node is read: its callees are the six of `levelShp`, in call
 order, so a predicate that names each callee's function gives the node's shape, its pops and its
-exactness.
+exactness (`placedT_flat`).
 
 * `levelPre`: the body before its `ret`; `levelBody_pre`, `levelPre_flat`, `levelPre_calls`: it
   is flat and sets up six frames.
@@ -140,8 +141,7 @@ def levelKidPops (H : LevelHonest) (i : ℕ) : List (List Pop) :=
 /-- **The callees' predicate**: a tree named as callee `j` is placed at callee `j`'s shape and
 pops. -/
 def LevelKidT (H : LevelHonest) (n i : ℕ) (rd : Reader) (t : Tree) : Prop :=
-  ∃ j < 6, t.name = (levelKidNames n i).getD j 0 ∧
-    PlacedT ((levelKidShps n i).getD j (.skip 0)) ((levelKidPops H i).getD j []) rd t
+  KidT (levelKidNames n i) (levelKidShps n i) (levelKidPops H i) rd t
 
 /-- The fold rounds' dispatch's arms are the shape's. -/
 theorem foldArms_eq : pcsFoldArms = foldArms := by decide +kernel
@@ -208,25 +208,6 @@ theorem levelKidNames_nodup {n i : ℕ} (hg : levelFoldGrind n i < foldArms.leng
     · exact not_mem_of_contains hBl (hsub _ h)
   · exact not_mem_of_contains hC (hsub _ h)
 
-theorem LevelKidT.exact {H : LevelHonest} {n i : ℕ} {rd : Reader} {t : Tree}
-    (h : LevelKidT H n i rd t) : exT rd t :=
-  let ⟨_, _, _, hp⟩ := h
-  hp.2
-
-/-- Callee `j`'s tree, by its name. -/
-theorem LevelKidT.at {H : LevelHonest} {n i : ℕ} (hnd : (levelKidNames n i).Nodup) {rd : Reader}
-    {t : Tree} (h : LevelKidT H n i rd t) {j : ℕ} (hj : j < 6)
-    (hn : t.name = (levelKidNames n i).getD j 0) :
-    PlacedT ((levelKidShps n i).getD j (.skip 0)) ((levelKidPops H i).getD j []) rd t := by
-  obtain ⟨j', hj', hn', hp⟩ := h
-  have hl : (levelKidNames n i).length = 6 := rfl
-  have e : j' = j := by
-    rw [hn, List.getD_eq_getElem _ _ (by rw [hl]; exact hj),
-      List.getD_eq_getElem _ _ (by rw [hl]; exact hj')] at hn'
-    exact ((List.Nodup.getElem_inj_iff hnd).mp hn').symm
-  rw [← e]
-  exact hp
-
 /-! ## The node -/
 
 /-- **`pcs_level`'s node is placed at its shape**, at level `i` of `2^n` words: a valid node at a
@@ -245,74 +226,22 @@ theorem levelNode_placedT {n i : ℕ} (H : LevelHonest) (hnd : (levelKidNames n 
     PlacedT (levelShp n i) (Prover.pcsLevelHints (decide (i = 0)) H.openings) rd
       (Memory.Tree.node (levelFn i) σ bufs ks) := by
   obtain ⟨fn, hfind, -, hbody⟩ := levelFn_is i
-  have hbody' : fn.body = levelPre (levelFold i) (treeFn i) ⧺ [.ret []] := by
+  have hb : fn.body = levelPre (levelFold i) (treeFn i) ⧺ [.ret []] := by
     rw [hbody, levelBody_pre]
   have hflat := levelPre_flat (levelFold i) (treeFn i)
   have hw : walk σ fn.body = .ret ((levelPre (levelFold i) (treeFn i)).flatMap (flEvs σ)) [] :=
-    hbody' ▸ walk_flat σ [] _ hflat hdo
-  have hcalls : calls ((levelPre (levelFold i) (treeFn i)).flatMap (flEvs σ)) =
-      flatCalls (levelPre (levelFold i) (treeFn i)) σ := (flat_parts σ _ hflat).2.2.2.1
-  -- the callees' trees, valid at their calls
-  have hkv : Tree.KidsValid coreProgram rd σ (flatCalls (levelPre (levelFold i) (treeFn i)) σ)
-      ks := by
-    obtain ⟨fn', hf', -, es, vs, hw', -, -, hkv⟩ := id hv
-    rw [hfind, Option.some.injEq] at hf'
-    subst hf'
-    rw [hw, Out.ret.injEq] at hw'
-    rw [← hw'.1, hcalls] at hkv
-    exact hkv
-  have hnames := levelPre_calls (levelFold i) (treeFn i) σ
-  have htaken := levelPre_taken (levelFold i) (treeFn i) σ
-  rw [h7, h9, h10] at hnames
-  -- the six calls and the six trees
-  generalize flatCalls (levelPre (levelFold i) (treeFn i)) σ = cs at hK hkv hnames htaken hcalls
-  match cs, hnames, htaken with
-  | [c0, c1, c2, c3, c4, c5], hnames, htaken =>
-  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true,
-      List.replicate] at hnames htaken
-  obtain ⟨n0, n1, n2, n3, n4, n5⟩ := hnames
-  obtain ⟨t0, t1, t2, t3, t4, t5⟩ := htaken
-  match ks, hkv, hK with
-  | [k0, k1, k2, k3, k4, k5], hkv, hK =>
-  obtain ⟨m0, -, m1, -, m2, -, m3, -, m4, -, m5, -, -⟩ := hkv
-  obtain ⟨q0, q1, q2, q3, q4, q5, -⟩ := hK
-  have p0 := (q0 t0).at hnd (j := 0) (by omega) (m0.trans n0)
-  have p1 := (q1 t1).at hnd (j := 1) (by omega) (m1.trans n1)
-  have p2 := (q2 t2).at hnd (j := 2) (by omega) (m2.trans n2)
-  have p3 := (q3 t3).at hnd (j := 3) (by omega) (m3.trans n3)
-  have p4 := (q4 t4).at hnd (j := 4) (by omega) (m4.trans n4)
-  have p5 := (q5 t5).at hnd (j := 5) (by omega) (m5.trans n5)
-  refine ⟨⟨?_, ?_⟩, ?_⟩
-  · -- the shape
-    show FlatShape coreProgram (levelFn i) (Shp.HoldsL coreProgram (levelKidShps n i)) _
-    refine ⟨σ, bufs, _, rfl, fun fn' es' vs' hf' hw' ↦ ?_⟩
-    rw [hfind, Option.some.injEq] at hf'
-    subst hf'
-    rw [hw, Out.ret.injEq] at hw'
-    rw [← hw'.1, hcalls]
-    simp only [levelKidShps, Shp.HoldsL]
-    exact ⟨by simp, fun _ ↦ p0.1.1, fun _ ↦ p1.1.1, fun _ ↦ p2.1.1, fun _ ↦ p3.1.1,
-      fun _ ↦ p4.1.1, fun _ ↦ p5.1.1, trivial⟩
-  · -- the pops
-    rw [Tree.pops_node hfind hw,
-      Digest.splice_flatND _ (levelPre_flatND (levelFold i) (treeFn i)), levelPre_pops,
-      Digest.spliceS_nones]
-    simp only [Tree.popsKids, List.range, List.range.loop, List.map_cons, List.map_nil,
+    hb ▸ walk_flat σ [] _ hflat hdo
+  have hpops : Main.spliceS rd σ ((levelPre (levelFold i) (treeFn i)).filterMap Digest.popSD)
+      (levelKidPops H i) = Prover.pcsLevelHints (decide (i = 0)) H.openings := by
+    rw [levelPre_pops, Digest.spliceS_nones]
+    simp only [levelKidPops, List.range, List.range.loop, List.map_cons, List.map_nil,
       List.getD_cons_zero, List.getD_cons_succ, List.flatten_cons, List.flatten_nil,
-      List.append_nil]
-    have e : Prover.pcsLevelHints (decide (i = 0)) H.openings =
-        [] ++ ([] ++ ([] ++ ([] ++ (Prover.pcsLevelHints (decide (i = 0)) H.openings ++ [])))) := by
-      simp
-    rw [e]
-    exact p0.1.2.append (p1.1.2.append (p2.1.2.append (p3.1.2.append (p4.1.2.append p5.1.2))))
-  · -- exact at every node
-    refine every_node_of_exact (Ts := List.replicate 6 (LevelKidT H n i rd)) hfind hw hex hv
-      (by rw [hcalls]; simp) (fun T hT t hTt ↦ ?_) ?_
-    · rw [List.eq_of_mem_replicate hT] at hTt
-      exact hTt.exact
-    · rw [hcalls]
-      exact ⟨fun _ ↦ q0 t0, fun _ ↦ q1 t1, fun _ ↦ q2 t2, fun _ ↦ q3 t3, fun _ ↦ q4 t4,
-        fun _ ↦ q5 t5, trivial⟩
+      List.append_nil, List.nil_append]
+  rw [← hpops]
+  show PlacedT (.node (levelFn i) _ (levelKidShps n i)) _ _ _
+  exact placedT_flat hfind hb hflat (levelPre_flatND _ _) hv hdo (exactAt_of_walk hfind hw hex)
+    (kidsSame_of_nodup hnd _ _) (by rw [levelPre_calls, h7, h9, h10]; rfl) rfl hK
+    (forall₂_taken (levelPre_taken _ _ σ)) _
 
 end
 end LeanVM.Guest.B1.Pcs

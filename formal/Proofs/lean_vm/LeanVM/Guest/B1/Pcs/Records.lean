@@ -199,7 +199,7 @@ def ShapeHeadAt (rd : Reader) (shape : E) (n : ℕ) : Prop :=
 /-- **Level `i`'s cells of the shape record** for `2^n` words, at `ls`: its queries, whole and by
 batches of `RES_BATCH`, its squeezes less two, its fold grind, its pair, its windows less one, its
 cap's depth from `PCS_CAP_MIN`, and, before the final level, the variables it leaves, from
-`PCS_MU_MIN` and whole. -/
+`PCS_LEVEL_MU_MIN` and whole. -/
 def LevelShapeAt (rd : Reader) (ls : E) (n i : ℕ) : Prop :=
   LoadHolds rd ls lsQ (gen ^ levelQueries n i) ∧
     LoadHolds rd ls lsQb (gen ^ (levelQueries n i / pcsResBatch)) ∧

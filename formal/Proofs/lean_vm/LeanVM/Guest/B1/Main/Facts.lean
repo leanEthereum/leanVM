@@ -338,14 +338,14 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     exact ⟨z0, z1⟩
   · have := load_sound ml1 atM
     rwa [isMul_sound mm1 atM, isMul_sound mm0 atM, c2, c5, c8, ← pow_add, ← pow_add] at this
-  · -- the children: each one's statement from `main_loop6`, its proof's check from `main_loop7`
-    have hdig := loop_soundC (f := fn_idx% «main_loop6»)
+  · -- the children: each one's statement from `main_loop7`, its proof's check from `main_loop8`
+    have hdig := loop_soundC (f := fn_idx% «main_loop7»)
       (ps := [σ (.n (val% «main» "meta[9]")), σ (.n (val% «main» "written")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "sp_cover")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "pc_table")), σ (.n (val% «main» "pc_cover")), σ (.n (val% «main» "pc_slots_g")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "da_digests")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "child_pi"))])
       (N := σ (.n (val% «main» "meta[9]"))) (by unfold ordG; omega) l9
       (fun x hx => ⟨(kidSt_stepC hC hle hm hx).1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl,
         (kidSt_stepC hC hle hm hx).2⟩)
       (fun hne => by simpa using guard_soundC ml5 hmid hne)
-    have hsub := loop_soundC (f := fn_idx% «main_loop7»)
+    have hsub := loop_soundC (f := fn_idx% «main_loop8»)
       (ps := [σ (.n (val% «main» "meta[9]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "g_squares")), σ (.n (val% «main» "child_fresh"))])
       (N := σ (.n (val% «main» "meta[9]"))) (by unfold ordG; omega) l9
       (fun x hx => ⟨(kidPf_stepC hC hx).1 _ _ _ _ _ _ rfl, (kidPf_stepC hC hx).2⟩)

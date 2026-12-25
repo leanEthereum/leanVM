@@ -79,7 +79,7 @@ open LeanVM.Guest.End (Budget)
 
 @[expose] public section
 
-/-- **The deployed budget**, `verify_sub`'s words `Bvf μ r` and `main_loop7`'s iteration's
+/-- **The deployed budget**, `verify_sub`'s words `Bvf μ r` and `main_loop8`'s iteration's
 instructions `kidPfV op μ r` for a child of announced stack log `μ` and rate `r`, `verify_lean_pcs_statement`'s words
 `Count.pcsStmtW` a raw statement and `Count.pcsClaimW` an opening. -/
 noncomputable def deployedBudget (Bvf : ℕ → ℕ → ℕ) : Budget :=

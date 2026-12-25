@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsHKidStTB
 public import LeanVM.Guest.B1.Main.MainGoalsKidStTBR
 public import LeanVM.Guest.Budget.BoundedL
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop6
+import LeanVM.Guest.Data.ValNames.main_loop7
 public import LeanVM.Guest.B1.Main.MainGoalsHKidStT
 public import LeanVM.Guest.B1.Main.MainHonestT
 public import LeanVM.Guest.B1.Main.MainGoalsClT

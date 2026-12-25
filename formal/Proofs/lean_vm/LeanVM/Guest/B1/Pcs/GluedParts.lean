@@ -28,7 +28,7 @@ import LeanVM.KernelRfl
 # The helpers of `pcs_glued`
 
 `pcs_glued` (`LeanVM/Guest/Program/`) dispatches on a level's count `mu` of message variables,
-from `PCS_MU_MIN`, to three families, one specialization a count, and calls `pcs_basis_row`:
+from `PCS_LEVEL_MU_MIN`, to three families, one specialization a count, and calls `pcs_basis_row`:
 
 * `pcs_vanish_invs__L{mu}` writes the `mu` inverses of the subspace-vanishing values of `mu`
   columns (`vanishInvs_sound`: the cells `word (vanishInv (lrVo mu + t)) 0`);
@@ -56,7 +56,7 @@ open LeanVM.Guest.B1.Whir
 
 /-! ## The dispatch lists -/
 
-/-- The specializations `pcs_vanish_invs__L{mu}`, `mu` from `PCS_MU_MIN`. -/
+/-- The specializations `pcs_vanish_invs__L{mu}`, `mu` from `PCS_LEVEL_MU_MIN`. -/
 def vanishInvsNames : List FnId := [
     fn_idx% «pcs_vanish_invs__L6», fn_idx% «pcs_vanish_invs__L7», fn_idx% «pcs_vanish_invs__L8»,
     fn_idx% «pcs_vanish_invs__L9», fn_idx% «pcs_vanish_invs__L10»,
@@ -69,7 +69,7 @@ def vanishInvsNames : List FnId := [
     fn_idx% «pcs_vanish_invs__L23», fn_idx% «pcs_vanish_invs__L24»,
     fn_idx% «pcs_vanish_invs__L25», fn_idx% «pcs_vanish_invs__L26»]
 
-/-- The specializations `level_residual__L{mu}`, `mu` from `PCS_MU_MIN`. -/
+/-- The specializations `level_residual__L{mu}`, `mu` from `PCS_LEVEL_MU_MIN`. -/
 def lrNames : List FnId := [
     fn_idx% «level_residual__L6», fn_idx% «level_residual__L7», fn_idx% «level_residual__L8»,
     fn_idx% «level_residual__L9», fn_idx% «level_residual__L10», fn_idx% «level_residual__L11»,
@@ -79,7 +79,7 @@ def lrNames : List FnId := [
     fn_idx% «level_residual__L21», fn_idx% «level_residual__L22», fn_idx% «level_residual__L23»,
     fn_idx% «level_residual__L24», fn_idx% «level_residual__L25», fn_idx% «level_residual__L26»]
 
-/-- The specializations `pcs_residual_slow__L{mu}_L{yr}`, `mu` from `PCS_MU_MIN`. -/
+/-- The specializations `pcs_residual_slow__L{mu}_L{yr}`, `mu` from `PCS_LEVEL_MU_MIN`. -/
 def slowNames : List FnId := [
     fn_idx% «pcs_residual_slow__L6_L2», fn_idx% «pcs_residual_slow__L7_L3»,
     fn_idx% «pcs_residual_slow__L8_L4», fn_idx% «pcs_residual_slow__L9_L5»,

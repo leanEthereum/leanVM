@@ -58,7 +58,7 @@ noncomputable def levelsOf (n : ℕ) : ℕ := tab Data.arr_PCS_LEVELS (sizeAt n)
 
 /-- **The fields of row `(n, l)`**, by code: `0` the queries, `1` and `2` their quotient and
 remainder by `RES_BATCH`, `3` the squeezes less two, `4` the squeezes, `5` the fold grind, `6` the
-pair, `7` the windows less one, `8` the windows, `9` the variables left from `PCS_MU_MIN`, `10` the
+pair, `7` the windows less one, `8` the windows, `9` the variables left from `PCS_LEVEL_MU_MIN`, `10` the
 variables left, `11` the cap's depth from `PCS_CAP_MIN`, `12` the cap's leaves, `13` the levels less
 two, `14` the levels less one, `15` the final polynomial's variables less one, `16`
 `n - PCS_FOLD_0`, `17` `n - PCS_MIN_VARIABLES`, `18` the level, `19` the tree's depth, `20` the
@@ -73,7 +73,7 @@ noncomputable def rowFields (n l : ℕ) : List ℕ :=
     tab Data.arr_PCS_PAIR (rowAt n l),
     Nat.sub (tab Data.arr_PCS_W (rowAt n l)) 1,
     tab Data.arr_PCS_W (rowAt n l),
-    Nat.sub (tab Data.arr_PCS_MU (rowAt n l)) (guest_const% PCS_MU_MIN),
+    Nat.sub (tab Data.arr_PCS_MU (rowAt n l)) (guest_const% PCS_LEVEL_MU_MIN),
     tab Data.arr_PCS_MU (rowAt n l),
     Nat.sub (tab Data.arr_PCS_CAPD (rowAt n l)) (guest_const% PCS_CAP_MIN),
     Nat.pow 2 (tab Data.arr_PCS_CAPD (rowAt n l)),

@@ -236,7 +236,7 @@ theorem finalFoldsTable_ok :
   List.forall_mem_cons.2 ⟨⟨_, find% «pcs_final_folds__L5», rfl, by kernel_rfl⟩,
   List.forall_mem_nil _⟩⟩⟩⟩⟩
 
-/-- Each one's `final_folds` is the stock table's entry of its variables. -/
+/-- Each one's `final_folds` is `ffTable`'s entry of its variables. -/
 theorem finalFoldsTable_ff : ∀ e ∈ finalFoldsTable, ∃ t ∈ ffTable, t.1 = e.2.2 ∧ t.2.1 = e.1 ∧
     1 ≤ e.1 := by decide
 

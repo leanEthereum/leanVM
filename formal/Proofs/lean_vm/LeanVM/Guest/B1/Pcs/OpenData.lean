@@ -898,7 +898,7 @@ theorem shapeW_level {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < lev
     subAt_cons.mpr ⟨cP, subAt_cons.mpr ⟨cC, subAt_singleton.mpr cW⟩⟩⟩⟩⟩
 
 /-- **A level's cells that a level before the final one also loads**: the variables it leaves,
-from `PCS_MU_MIN` and whole, and its queries by batches of `RES_BATCH`. -/
+from `PCS_LEVEL_MU_MIN` and whole, and its queries by batches of `RES_BATCH`. -/
 theorem shapeW_level_mid {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n) :
     SubAt (shapeW n) (pcsHead + pcsLs * i + lsMusel)
         [gen ^ (levelVars n i - pcsMuMin), gen ^ levelVars n i] ∧

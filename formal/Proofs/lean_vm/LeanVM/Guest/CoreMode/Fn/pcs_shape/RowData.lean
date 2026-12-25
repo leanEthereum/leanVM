@@ -35,7 +35,7 @@ open LeanVM.Guest LeanVM.Core
 @[expose] public section
 
 /-- A level's values loaded from its cells `ls`: the queries, the squeezes less two, the fold grind,
-the pair, the windows less one, the variables left from `PCS_MU_MIN`, the cap's depth from
+the pair, the windows less one, the variables left from `PCS_LEVEL_MU_MIN`, the cap's depth from
 `PCS_CAP_MIN`. -/
 def levelLoads : List (ℕ × ℕ) :=
   [(valf% «pcs_level» "n_g", 0), (valf% «pcs_level» "stored", 3), (valf% «pcs_level» "grind_g", 5),

@@ -8,13 +8,13 @@ import LeanVM.Ram.Price.Decoder.LinkKit
 # The decoder compiled: a leanPCS opening's skeleton
 
 `skOpen n` (`Guest/Pcs/Skel.lean`, compiled in `Ram/Decoder/PcsWalk.lean`) within its bounds, on
-the extractor's bounds of the stock skeleton's pieces (`Ram/Price/Extractor/LinkAsmDecode.lean`):
-a level's closed form off the tables (`levelAt_price_le`), a fold round (`skFoldRound_price_le`),
-the final level (`skFinal_price_le`), a level's tail at up to `512` queries
-(`skMidTail_price_le`), the levels (`skLevels_price_le`). **`skOpen_price_le`**, and what the walk
-reads of the skeleton (`OpFit`, **`skOpen_fit`**): at most `320` operations, `5` commitments and
-`6` openings, each commitment of height at most `27` and row at most `96`, each opening of a
-commitment among the first `6`.
+the extractor's bounds of the pieces of leanVM's skeleton
+(`Ram/Price/Extractor/LinkAsmDecode.lean`): a level's closed form off the tables
+(`levelAt_price_le`), a fold round (`skFoldRound_price_le`), the final level (`skFinal_price_le`),
+a level's tail at up to `512` queries (`skMidTail_price_le`), the levels (`skLevels_price_le`).
+**`skOpen_price_le`**, and what the walk reads of the skeleton (`OpFit`, **`skOpen_fit`**): at most
+`320` operations, `5` commitments and `6` openings, each commitment of height at most `27` and row
+at most `96`, each opening of a commitment among the first `6`.
 -/
 
 namespace LeanVM.Ram.Price.Dec.Pcs
@@ -161,8 +161,8 @@ theorem skFinal_price_le {logN index A : ℕ} {level : Whir.Level} (hN : logN �
   link_norm
   omega
 
-/-- **A level's tail with a next level**, at most `512` queries: the stock `skMidTail_le` holds
-`256`. -/
+/-- **A level's tail with a next level**, at most `512` queries: the extractor's `skMidTail_le`
+holds `256`. -/
 theorem skMidTail_price_le {logN index A : ℕ} {level next : Whir.Level} (hN : logN ≤ 64)
     (hA : A ≤ 64) (hf' : next.fold ≤ 8) (hr : level.logInvRate ≤ 64)
     (hr' : next.logInvRate ≤ 64) (hq : level.queries ≤ 512) :

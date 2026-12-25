@@ -32,19 +32,18 @@ meta section
 
 deriving instance Lean.ToExpr for ChName
 
-/-- `ch_map% nc`: the map of `claim_list_chain__L{nc}`'s core function and `chRef` at that size, as a literal. -/
-syntax (name := chMapStx) "ch_map% " num : term
+/-- `ch_map%`: the map of `claim_list_chain`'s core function and `chRef`, as a literal. -/
+syntax (name := chMapStx) "ch_map%" : term
 
 open Lean Elab Term in
-def elabChMap : TermElab := fun stx _ => do
-  let nc := stx[1].isNatLit?.getD 0
-  let f ← Ref.Elab.decFn (Name.str (Name.str `LeanVM.Guest.Fn s!"claim_list_chain__L{nc}") "core")
+def elabChMap : TermElab := fun _ _ => do
+  let f ← Ref.Elab.decFn ``Fn.«claim_list_chain».core
   -- the record chain: the heap buffer's pointer, the value its hint defines, one past those before it
   let some k := f.body.findIdx? (fun | .atom (.hint _) => true | _ => false)
     | throwError "ch_map%: no hint"
   let n := (((f.body.take k).filterMap fun | .atom a => some a | _ => none).flatMap Atom.vals).foldl
     (fun m (v : V) => max m (v.idx + 1)) 0
-  return Ref.Elab.mapE (inferSeeded f (chRef (if nc = 3 then listFns3 else listFns5)) (n + 1))
+  return Ref.Elab.mapE (inferSeeded f chRef (n + 1))
 
 end
 
@@ -54,41 +53,26 @@ open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
-variable {W : ListFns}
+/-- `claim_list_chain`'s map, computed at elaboration. -/
+noncomputable def chMap : Map ChName := ch_map%
 
-/-- `claim_list_chain__L5`'s map, computed at elaboration. -/
-noncomputable def chMap5 : Map ChName := ch_map% 5
-
-/-- **`claim_list_chain__L5`'s core function is linked to `chRef`**, calls included. -/
-theorem ch_linked5 : chMap5.checkC Fn.«claim_list_chain__L5».core (chRef listFns5) = true := by
-  decide +kernel
-
-/-- `claim_list_chain__L3`'s map, computed at elaboration. -/
-noncomputable def chMap3 : Map ChName := ch_map% 3
-
-/-- **`claim_list_chain__L3`'s core function is linked to `chRef`**, calls included. -/
-theorem ch_linked3 : chMap3.checkC Fn.«claim_list_chain__L3».core (chRef listFns3) = true := by
+/-- **`claim_list_chain`'s core function is linked to `chRef`**, calls included. -/
+theorem ch_linked : chMap.checkC Fn.«claim_list_chain».core chRef = true := by
   decide +kernel
 
 /-- `chRef`'s calls name their callees' relations. -/
-theorem ch_callsOk (hW : W ∈ listFnsAll) (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd (chRef W).body := by
+theorem ch_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd chRef.body := by
   rw [chRef, Cmd.callsOk_append]
   exact ⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
-    ⟨trivial, fun _ _ => Iff.rfl, trivial⟩, claim_list_tail_iff hW rd, trivial, trivial, trivial, trivial, trivial,
+    ⟨trivial, fun _ _ => Iff.rfl, trivial⟩, claim_list_tail_iff rd, trivial, trivial, trivial, trivial, trivial,
     trivial⟩
 
-/-- **A core function linked to `chRef W` gives `ClaimChainM W`.** -/
-theorem claimChain_fwd_of_linked (hW : W ∈ listFnsAll) {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
-    {m : Map ChName} (h : m.checkC fn (chRef W) = true) {rd : Reader} {args rets : List E}
-    (hr : coreProgram.Rel rd f args rets) : ClaimChainM W rd args rets :=
-  chRef_fwd hW (((rel_iff_sem hf _ _).trans (Map.checkC_sem_iff h _ _ (ch_callsOk hW rd))).mp hr)
-
-/-- **`claim_list_chain`'s core IR gives its meaning**, at a compiled size. -/
-theorem claim_list_chain_fwd (hW : W ∈ listFnsAll) {rd : Reader} {args rets : List E}
-    (h : coreProgram.Rel rd W.chain args rets) : ClaimChainM W rd args rets :=
-  forall_listFnsAll (p := fun W => coreProgram.Rel rd W.chain args rets → ClaimChainM W rd args rets)
-    (claimChain_fwd_of_linked listFns5_mem find% «claim_list_chain__L5» ch_linked5)
-    (claimChain_fwd_of_linked listFns3_mem find% «claim_list_chain__L3» ch_linked3) W hW h
+/-- **`claim_list_chain`'s core IR gives its meaning.** -/
+theorem claim_list_chain_fwd {rd : Reader} {args rets : List E}
+    (h : coreProgram.Rel rd fn_idx% «claim_list_chain» args rets) : ClaimChainM rd args rets :=
+  chRef_fwd (((rel_iff_sem (coreProgram_find?_nth (j := idx% «claim_list_chain»)
+    (f := fn% «claim_list_chain») (by kernel_rfl)) _ _).trans
+    (Map.checkC_sem_iff ch_linked _ _ (ch_callsOk rd))).mp h)
 
 end
 end LeanVM.Guest.B1.Digest

@@ -100,7 +100,7 @@ noncomputable def claimObsW (n : ℕ) (tabs out el msg carry : E) (r0 r1 r2 r3 r
     carry * rowAt (n - 16) 0, msg * rowAt (n - 16) 2, el * (gen ^ (n - 16) * word 65536 0),
     msg * word 4 0, word 1 0 + gen ^ (n - 16) * word 65536 0, word 1 0,
     gen ^ (n - 16) * word 65536 0,
-    word 3266028167502062956 23359343 + word 0 1 *
+    oodHead + word 0 1 *
         (word n 0 * word 4294967296 0 + word (r0 % 2 ^ 24) 0 * word 1099511627776 0),
     word (r0 / 2 ^ 24) 0 + word (r1 % 2 ^ 24) 0 * word 1099511627776 0 + word 0 1 *
         (word (r1 / 2 ^ 24) 0 + word (r2 % 2 ^ 24) 0 * word 1099511627776 0),
@@ -120,8 +120,8 @@ structure ClaimLoads (rd : Reader) (n : ℕ) (tabs out el msg carry : E) (r0 r1 
   hr2 : r2 < 2 ^ 64
   hr3 : r3 < 2 ^ 64
   hr4 : r4 < 2 ^ 64
-  tag0 : LoadHolds rd msg 0 (word 3266028167502062956 469919427683)
-  tag1 : LoadHolds rd msg 1 (word 0 0)
+  tag0 : LoadHolds rd msg 0 claimTag0
+  tag1 : LoadHolds rd msg 1 claimTag1
   rcn : ∃ y t1, LoadHolds rd (gen ^ (n - 16)) 0 t1 ∧ word 65536 0 = gen ^ (n - 16) * y ∧
     ∃ t2, LoadHolds rd y 0 t2
   out0 : LoadHolds rd out 0 (word r0 0)
@@ -185,7 +185,7 @@ theorem pcs_claim_sem {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     out * word 64 0, carry * rowAt (n - 16) 0, msg * rowAt (n - 16) 2,
     el * (gen ^ (n - 16) * word 65536 0), msg * word 4 0,
     word 1 0 + gen ^ (n - 16) * word 65536 0, word 1 0, gen ^ (n - 16) * word 65536 0,
-    word 3266028167502062956 23359343 + word 0 1 *
+    oodHead + word 0 1 *
         (word n 0 * word 4294967296 0 + word (r0 % 2 ^ 24) 0 * word 1099511627776 0),
     word (r0 / 2 ^ 24) 0 + word (r1 % 2 ^ 24) 0 * word 1099511627776 0 + word 0 1 *
         (word (r1 / 2 ^ 24) 0 + word (r2 % 2 ^ 24) 0 * word 1099511627776 0),

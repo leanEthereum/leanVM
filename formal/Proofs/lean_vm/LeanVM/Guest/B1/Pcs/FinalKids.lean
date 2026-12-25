@@ -126,7 +126,7 @@ theorem finalKid2 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ 
     show positionsArms.getD _ 0 = _
     rw [positionsArms_eq]
   rw [e]
-  exact CompleteAtFBT.monoN hc fun rd t rets hn _ hT ↦ ⟨2, by omega, by rw [hn, e], hT⟩
+  exact CompleteAtFBT.monoN hc fun rd t rets hn _ hT ↦ ⟨2, by rw [hn, e], hT⟩
 
 /-- **The scaled copy**, on words holding the polynomial and its scaled copy. -/
 theorem finalKid3 {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
@@ -199,7 +199,7 @@ theorem finalKid7 {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} 
 /-- **A placed callee that returns a pointer to a run it wrote is callee `j` of `pcs_final`**:
 complete at the frame pointer by trees of `FinalKidT`, the run's address a function of the frame
 pointer. -/
-theorem finalKid_run {openings : List LeanPcs.Opening} {n j : ℕ} (hj : j < 8) {Lin : Layout}
+theorem finalKid_run {openings : List LeanPcs.Opening} {n j : ℕ} {Lin : Layout}
     {args : List E} {S : KeccakState} {pre post : List E}
     (h : PlacedAt cert ((finalKidNames n).getD j 0) Lin args (RunOut S pre post)
       ((finalKidShps n).getD j (.skip 0)) ((finalKidPops n openings).getD j [])) :
@@ -211,7 +211,7 @@ theorem finalKid_run {openings : List LeanPcs.Opening} {n j : ℕ} (hj : j < 8) 
           L = [(q fp, cellsList S)]) (FinalKidT openings n) v := by
   obtain ⟨v, hv, hc⟩ := h
   obtain ⟨q, hq⟩ := CompleteAtDTBR.chooseRun hc
-  exact ⟨v, q, hv, CompleteAtFBT.monoN hq fun rd t _ hn _ hp ↦ ⟨j, hj, hn, hp⟩⟩
+  exact ⟨v, q, hv, CompleteAtFBT.monoN hq fun _ _ _ hn _ hp ↦ ⟨j, hn, hp⟩⟩
 
 end
 end LeanVM.Guest.B1.Pcs

@@ -81,7 +81,7 @@ theorem messageArm_eq {Y : ℕ} (h1 : 1 ≤ Y) (h5 : Y ≤ 5) :
 /-- The `final_folds` that the checks' arm of `Y` variables calls. -/
 def finalFoldsOf (Y : ℕ) : FnId := (finalFoldsTable.map (·.2.2)).getD (Y - 1) 0
 
-/-- A `final_folds`' loop, by its name in the stock table. -/
+/-- A `final_folds`' loop, by its name in `ffTable`. -/
 def ffLoopOf (ff : FnId) : FnId := ((ffTable.find? fun t ↦ t.1 == ff).map (·.2.2)).getD 0
 
 /-- The checks' arm of `Y` variables, its `final_folds` and that one's loop. -/

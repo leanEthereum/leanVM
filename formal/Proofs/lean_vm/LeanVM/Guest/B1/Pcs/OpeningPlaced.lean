@@ -11,13 +11,12 @@ public import LeanVM.Guest.B1.Pcs.OpenAt
 public import LeanVM.Guest.B1.Pcs.OpenBody
 public import LeanVM.Guest.B1.Pcs.ShapePlaced
 public import LeanVM.Guest.B1.Pcs.GluedLeaves
+public import LeanVM.Guest.B1.Pcs.PlacedNode
 public import LeanVM.Guest.B1.Pcs.StatementSound
 public import LeanVM.Guest.B1.Digest.PlacedPops
-public import LeanVM.Guest.Exact.Kids
 public import LeanVM.Guest.Budget.PcsCount
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.StmtsAppend
-import LeanVM.KernelRfl
 
 /-!
 # `pcs_claim_opening`, placed
@@ -30,9 +29,6 @@ out-of-domain point and the claim's record.
 
 * `PcsClaimPlaced`: what it takes of `pcs_claim`, in the form of `Placed.lean`;
 * `PlacedAt.at`: a placed lemma at its shape's bound;
-* `placedT_node2`: a valid node of two calls whose entered callees' trees are placed, its own
-  entries popped before them, is a tree of the node's shape, popping its entries then theirs, exact
-  at every node;
 * `claimOpeningPre`, `claimOpeningVal`, `openingKids`: the body before its `ret`, its honest
   valuation and its two callees;
 * **`pcs_claim_opening_placed`**: `PlacedAt` at the shape `openingShp n`, popping
@@ -72,7 +68,7 @@ def PcsClaimPlaced (cert : FnId → V → ℕ) : Prop :=
       (Returns []) (claimShp n)
       (LeanVM.Guest.Prover.pcsClaimHints n claim.encode)
 
-/-! ## Placed nodes -/
+/-! ## A placed lemma's bound, a run's word -/
 
 /-- **A placed lemma at its shape's bound.** -/
 theorem PlacedAt.at {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
@@ -82,65 +78,6 @@ theorem PlacedAt.at {f : FnId} {Lin : Layout} {args : List E} {Out : List E → 
   obtain ⟨v', hv', hc⟩ := h
   obtain rfl : v' = v := Option.some.inj (hv'.symm.trans hv)
   exact hc
-
-/-- **A valid node of two calls whose entered callees' trees are placed**: with its own entries
-`own` popped before its calls, it is a tree of the node's shape, popping `own` then its callees'
-entries, exact at every node. A call not entered pops nothing. -/
-theorem placedT_node2 {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
-    (hpin : Stmt.blockNextOk isComputed pinsInverse fn.body = true) {rd : Reader} {σ : Val}
-    {bufs : List ℕ} {ks : List Memory.Tree} {args rets : List E}
-    (hv : (Memory.Tree.node f σ bufs ks).Valid coreProgram rd args rets) {es : List Ev}
-    {vs : List V} (hw : walk σ fn.body = .ret es vs) {c1 c2 : Call} (hcs : calls es = [c1, c2])
-    {own : List Pop}
-    (hsp : ∀ qs : List (List Pop),
-      splice rd σ es qs = own ++ (qs.headD [] ++ qs.tail.headD []))
-    {S1 S2 : Shp} {p1 p2 : List Pop}
-    (hK : KidsT [c1, c2] [PlacedT S1 p1 rd, PlacedT S2 p2 rd] ks)
-    (h1 : c1.taken = false → p1 = []) (h2 : c2.taken = false → p2 = []) (heap : ℕ) :
-    PlacedT (.node f heap [S1, S2]) (own ++ (p1 ++ p2)) rd (Memory.Tree.node f σ bufs ks) := by
-  have hv' := hv
-  obtain ⟨fn', hf', -, es', vs', hw', -, -, hkv⟩ := hv'
-  obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-  rw [hw, Out.ret.injEq] at hw'
-  obtain ⟨rfl, rfl⟩ := hw'
-  rw [hcs] at hkv
-  obtain ⟨k1, k2, rfl⟩ : ∃ k1 k2, ks = [k1, k2] := by
-    have hl := kidsValid_length hkv
-    match ks, hl with
-    | [a, b], _ => exact ⟨a, b, rfl⟩
-  obtain ⟨-, hv1, -, hv2, -⟩ := hkv
-  obtain ⟨hT1, hT2, -⟩ := hK
-  -- a callee: its shape if entered, its entries, its exactness
-  have key : ∀ (c : Call) (k : Memory.Tree) (S : Shp) (p : List Pop),
-      (if c.taken then k.Valid coreProgram rd (c.args.map σ) (c.rets.map σ)
-        else (∃ g σ', k = .phantom g σ') ∧ Phantom coreProgram k (c.args.map σ)) →
-      (c.taken = true → PlacedT S p rd k) → (c.taken = false → p = []) →
-      (c.taken = true → S.Holds coreProgram k) ∧ SameStreams (k.pops coreProgram rd) p ∧
-        k.Every (ExactAt coreProgram rd) := by
-    intro c k S p hvk hT hp
-    by_cases ht : c.taken = true
-    · exact ⟨fun _ ↦ (hT ht).1.1, (hT ht).1.2, (hT ht).2⟩
-    · rw [ite_eq_right ht] at hvk
-      obtain ⟨⟨g, σ', rfl⟩, -⟩ := hvk
-      rw [hp (by simpa using ht)]
-      exact ⟨fun h ↦ absurd h ht, SameStreams.refl _, Tree.every_phantom⟩
-  obtain ⟨s1, q1, e1⟩ := key c1 k1 S1 p1 hv1 hT1 h1
-  obtain ⟨s2, q2, e2⟩ := key c2 k2 S2 p2 hv2 hT2 h2
-  refine ⟨⟨?_, ?_⟩, ?_⟩
-  · rw [Shp.Holds]
-    refine ⟨σ, bufs, [k1, k2], rfl, fun fn' es' vs' hf' hw' ↦ ?_⟩
-    obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    rw [hw, Out.ret.injEq] at hw'
-    obtain ⟨rfl, -⟩ := hw'
-    rw [hcs]
-    simp only [Shp.HoldsL]
-    exact ⟨le_rfl, s1, s2, trivial⟩
-  · rw [Tree.pops_node hf hw, hsp]
-    simp only [Tree.popsKids, List.headD_cons, List.tail_cons]
-    exact (SameStreams.refl own).append (q1.append q2)
-  · refine Tree.every_node.mpr ⟨exactAt_of_body hf hpin hv rd, ?_⟩
-    rw [Tree.EveryKids, Tree.EveryKids, Tree.EveryKids]
-    exact ⟨e1, e2, trivial⟩
 
 /-- A word of a run read at its pointer. -/
 theorem load_of_readsAt {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs) {k : ℕ}

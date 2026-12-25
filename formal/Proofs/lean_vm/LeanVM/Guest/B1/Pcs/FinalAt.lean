@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Pcs.FinalNode
 public import LeanVM.Guest.B1.Pcs.FinalComplete
+public import LeanVM.Guest.B1.Pcs.LevelAt
+public import LeanVM.Guest.B1.KeccakGkr.FlatGRBE
 public import LeanVM.Protocol.Pcs.AgreeOwnedHonest
 
 /-!
@@ -207,7 +209,7 @@ theorem CompleteAtDTBR.chooseRun {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **A placed callee is callee `j` of `pcs_final`**: complete at the frame pointer by trees of
 `FinalKidT`, from its placed lemma at callee `j`'s shape and pops. -/
-theorem finalKid_of_placedAt {openings : List LeanPcs.Opening} {n j : ℕ} (hj : j < 8) {Lin : Layout}
+theorem finalKid_of_placedAt {openings : List LeanPcs.Opening} {n j : ℕ} {Lin : Layout}
     {args : List E} {Out : List E → Layout → Prop}
     (h : PlacedAt cert ((finalKidNames n).getD j 0) Lin args Out ((finalKidShps n).getD j (.skip 0))
       ((finalKidPops n openings).getD j [])) :
@@ -215,7 +217,7 @@ theorem finalKid_of_placedAt {openings : List LeanPcs.Opening} {n j : ℕ} (hj :
       CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 ((finalKidNames n).getD j 0)
         (fun _ ↦ Lin) args (fun _ ↦ Out) (FinalKidT openings n) v := by
   obtain ⟨v, hv, hc⟩ := h
-  exact ⟨v, hv, CompleteAtFBT.monoN (fun fp ↦ hc fp) fun rd t _ hn _ hp ↦ ⟨j, hj, hn, hp⟩⟩
+  exact ⟨v, hv, CompleteAtFBT.monoN (fun fp ↦ hc fp) fun _ _ _ hn _ hp ↦ ⟨j, hn, hp⟩⟩
 
 /-! ## The statement from the node -/
 

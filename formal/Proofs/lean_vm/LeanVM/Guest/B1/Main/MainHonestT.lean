@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Main.MainHonestT
 
   The children of `main`'s honest run at `main`'s words: a child's slots, marks and coverage words, and what
-  `main_loop6` and `main_loop7` need of it (`kidOk`).
+  `main_loop7` and `main_loop8` need of it (`kidOk`).
 -/
 
 module
@@ -197,7 +197,7 @@ theorem length_daDigests : ((w.children.map (·.statement.claims.daDigest) ++ [h
   rw [kid_length_flatMap_const (f := digestCells) (k := 2) _ fun _ _ => rfl]
   simp
 
-/-- **Child `c` is as `main_loop6` and `main_loop7` need it**, at `main`'s honest words. -/
+/-- **Child `c` is as `main_loop7` and `main_loop8` need it**, at `main`'s honest words. -/
 theorem kidOk {bytecode : List K}
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) {c : ℕ} (hc : c < w.children.length) :

@@ -83,19 +83,17 @@ def levelShp (n i : ℕ) : Shp :=
 
 /-- **The final level**, level `i` (`pcs_final`): its fold rounds, the final polynomial of
 `residualVars n` variables, its positions, its tree, each query's check and the closing sumcheck.
-Its `HeapBuf`s: the polynomial, its scaled copy and the query records. -/
+Its `HeapBuf`s: the polynomial and the query records. -/
 def finalShp (n i : ℕ) : Shp :=
-  .node fn_idx% «pcs_final» (2 * 2 ^ pcsYrCap + 4 * guest_const% LIG_POS_CAP)
+  .node fn_idx% «pcs_final» (2 ^ pcsYrCap + 4 * guest_const% LIG_POS_CAP)
     [armShp pcsFoldArms (levelFoldGrind n i) [(param% pcs_fold_rounds "rounds_g", levelFold i)],
       armShp pcsMessageArms (residualVars n - 1) [],
       armShp pcsPositionsArms (levelPair n i)
         [(param% level_positions "squeezes_g", levelSqueezes n i)],
-      armShp pcsScaledArms (residualVars n - 1) [],
       treeShp n i,
       armShp pcsFinalFoldsArms (residualVars n - 1)
         [(param% pcs_final_folds "n_g", levelQueries n i)],
-      armShp pcsClosingArms (residualVars n - 1) [],
-      armShp pcsFoldMsgArms (residualVars n - 1) []]
+      armShp pcsClosingArms (residualVars n - 1) []]
 
 /-- **Level `i`'s glued claims** (`pcs_glued`): its `levelVars n i` columns' weights and its
 queries' residuals, by batches of `RES_BATCH`. Its `HeapBuf`s: the inverses, the row and the

@@ -19,7 +19,7 @@ the counter `1`, and keeps `40` bytes.
 
 * `statementWith_keccakF1600`: the statement of a list of claims is `h40` of their `h40`s;
 * `oodPointWith_keccakF1600`, `claimSeedWith_keccakF1600`: an opening's out-of-domain point, one
-  Keccak-256 hash a coordinate, and its seed, Keccak-f[1600] of the stock seed input from the
+  Keccak-256 hash a coordinate, and its seed, Keccak-f[1600] of leanVM's seed input from the
   SHAKE256-320 hash of the claim's bytes.
 -/
 
@@ -97,7 +97,7 @@ theorem oodPointWith_keccakF1600 (n : ℕ) (root : Digest320) :
             (32 - 24)) := by
   rw [oodPointWith_id, keccak256With_keccakF1600]
 
-/-- The seed of an opening over a permutation in `Id`: the permutation of the stock seed input from
+/-- The seed of an opening over a permutation in `Id`: the permutation of leanVM's seed input from
 the five words of the SHAKE256-320 hash of the claim's bytes. -/
 theorem claimSeedWith_id (F : KeccakState → Id KeccakState) (claim : PcsClaim) :
     claimSeedWith (M := Id) F claim =
@@ -108,7 +108,7 @@ theorem claimSeedWith_id (F : KeccakState → Id KeccakState) (claim : PcsClaim)
           (Id.run (shake256_320With (M := Id) F claim.encode))[3]]
         #v[(Id.run (shake256_320With (M := Id) F claim.encode))[4], 0, 0, 0]) := rfl
 
-/-- **The seed of an opening over Keccak-f[1600]**: the permutation of the stock seed input from
+/-- **The seed of an opening over Keccak-f[1600]**: the permutation of leanVM's seed input from
 the five words of the SHAKE256-320 hash of the claim's bytes. -/
 theorem claimSeedWith_keccakF1600 (claim : PcsClaim) :
     claimSeedWith (M := Id) keccakF1600 claim =

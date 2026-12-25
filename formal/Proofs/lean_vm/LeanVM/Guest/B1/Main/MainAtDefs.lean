@@ -116,8 +116,8 @@ def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
       m.a80, m.tabsW], Lin, Returns []⟩,
     ⟨fn_idx% «main_loop5», decide (m.nrp ≠ 0), m.lpArgs one, Lin, Returns []⟩] ++
   (if m.nd = 1 then [⟨fn_idx% «da_verify», true, [m.tabsW], Lin, Returns m.daR⟩] else []) ++
-  [⟨fn_idx% «main_loop6», decide (m.nc ≠ 0), m.kidStArgs one, Lin, Returns []⟩,
-    ⟨fn_idx% «main_loop7», decide (m.nc ≠ 0), m.kidPfArgs one, Lin, Returns []⟩] ++
+  [⟨fn_idx% «main_loop7», decide (m.nc ≠ 0), m.kidStArgs one, Lin, Returns []⟩,
+    ⟨fn_idx% «main_loop8», decide (m.nc ≠ 0), m.kidPfArgs one, Lin, Returns []⟩] ++
   (if m.nc = 0 then [] else
     [⟨fn_idx% «aggregate_claims», true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417], Lin,
       Returns []⟩]) ++
@@ -141,9 +141,9 @@ def mCalls (σ : Val) (m : MainIn) : List Call :=
       ⟨fn_idx% «main_loop5», [.n (val% «main» "s59#2"), .n (val% «main» "meta[8]"), .n (val% «main» "pc_slots_g"), .n (val% «main» "pc_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "meta[5]"), .n (val% «main» "pc_table"), .n (val% «main» "s59#4"), .n (val% «main» "pcs_opened")], [],
         decide (σ (.n (val% «main» "s59#1")) ≠ 0)⟩] ++
     (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "root_0~4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)] else []) ++
-    [(⟨fn_idx% «main_loop6», [.n (val% «main» "s69#2"), .n (val% «main» "meta[9]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "pc_table"), .n (val% «main» "pc_cover"), .n (val% «main» "pc_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [],
+    [(⟨fn_idx% «main_loop7», [.n (val% «main» "s69#2"), .n (val% «main» "meta[9]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "pc_table"), .n (val% «main» "pc_cover"), .n (val% «main» "pc_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [],
         decide (σ (.n (val% «main» "s69#1")) ≠ 0)⟩ : Call),
-      ⟨fn_idx% «main_loop7», [.n (val% «main» "s71#2"), .n (val% «main» "meta[9]"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s71#1")) ≠ 0)⟩] ++
+      ⟨fn_idx% «main_loop8», [.n (val% «main» "s71#2"), .n (val% «main» "meta[9]"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s71#1")) ≠ 0)⟩] ++
     (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[9]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt")], [], true⟩ : Call)]) ++
     [(⟨fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "pd_0"), .n (val% «main» "pd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
       [.n (val% «main» "own_0"), .n (val% «main» "own_1")], true⟩ : Call)])

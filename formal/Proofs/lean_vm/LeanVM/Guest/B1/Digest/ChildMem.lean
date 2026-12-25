@@ -14,7 +14,7 @@ public import LeanVM.Guest.Pops
 # A child's claim list on the memory
 
 `ChildMem rd rg eP L n o cells mk`: claim `j < n` of a child's list takes slot `o j < L` of the
-caller's table at `g^eP` (`nc` cells a slot), its coverage slot `g^rg · g^(o j)` holds
+caller's table at `g^eP` (`CLAIM_CELLS` cells a slot), its coverage slot `g^rg · g^(o j)` holds
 the mark `mk j` (`base · g^j` on the walk by hinted indices, `base` on the gap walk) and its cells
 are `cells`' claim `j`.
 
@@ -31,24 +31,11 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-variable {nc : ℕ} {W : ListFns}
-
 /-- **A child's claims on the caller's memory**: claim `j < n` at slot `o j < L`, the mark `mk j`
-in its coverage slot at `g^rg`, its cells in the table at `g^eP`, its last cell one lane at a leanPCS statement's
-cells (`PadAt`). -/
-def ChildMem (nc : ℕ) (rd : Reader) (rg eP L n : ℕ) (o : ℕ → ℕ) (cells : List E) (mk : ℕ → E) : Prop :=
+in its coverage slot at `g^rg`, its cells in the table at `g^eP`. -/
+def ChildMem (rd : Reader) (rg eP L n : ℕ) (o : ℕ → ℕ) (cells : List E) (mk : ℕ → E) : Prop :=
   ∀ j < n, o j < L ∧ LoadHolds rd (gen ^ rg * gen ^ o j) 0 (mk j) ∧
-    (∀ c < nc, LoadHolds rd (gen ^ eP) (nc * o j + c) (cells.getD (nc * j + c) 0)) ∧ PadAt nc j cells
-
-/-- **The padding of entries `s ..< s + k` of a held list**, as cells of their own. -/
-theorem ChildMem.pad_from {nc : ℕ} {rd : Reader} {rg eP L n : ℕ} {o : ℕ → ℕ} {cells : List E} {mk : ℕ → E}
-    (hm : ChildMem nc rd rg eP L n o cells mk) {s k : ℕ} (hsk : s + k ≤ n) :
-    ∀ j < k, PadAt nc j ((List.range (nc * k)).map fun i => cells.getD (nc * s + i) 0) := by
-  intro j hj e
-  have hnc : 1 ≤ nc := by rw [e]; decide
-  rw [getD_map_range _ (last_cell_lt hnc hj),
-    show nc * s + (nc * j + (nc - 1)) = nc * (s + j) + (nc - 1) by rw [Nat.mul_add, Nat.add_assoc]]
-  exact (hm (s + j) (by omega)).2.2.2 e
+    ∀ c < claimCells, LoadHolds rd (gen ^ eP) (claimCells * o j + c) (cells.getD (claimCells * j + c) 0)
 
 /-- The slot after claim `j - 1`'s, `0` for the first: where the gap walk looks for claim `j`. -/
 def mStart (o : ℕ → ℕ) (j : ℕ) : ℕ := if j = 0 then 0 else o (j - 1) + 1

@@ -23,8 +23,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.Data.ValNames.main_loop5
-import LeanVM.Guest.Data.ValNames.main_loop6
 import LeanVM.Guest.Data.ValNames.main_loop7
+import LeanVM.Guest.Data.ValNames.main_loop8
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.Batch.Def
@@ -39,8 +39,8 @@ soundness is stated for any call relation `C` that **unfolds** (`Unfolds`: a cal
 the callee's body does at some valuation, its calls in `C`; `coreProgram.Rel` by `rel_iff`) and lies below `coreProgram.Rel` (the deterministic callees'
 statements then apply). The loops under `C` are `Main.Unfolds`'; `RawXStepC`, `RawSStepC`,
 `RawPStepC`, `KidStepC` keep the signature checks, the raw leanPCS statement's check and the child
-proof's check in `C`, the other calls in `coreProgram.Rel`. A child's facts come from two loops: `main_loop6` builds its statement and stores
-its digest (`KidDigC`), `main_loop7` checks its proof against the digest it reads back (`KidSubC`);
+proof's check in `C`, the other calls in `coreProgram.Rel`. A child's facts come from two loops: `main_loop7` builds its statement and stores
+its digest (`KidDigC`), `main_loop8` checks its proof against the digest it reads back (`KidSubC`);
 the memory holds one value a cell, so they are one child's (`KidDigC.step`).
 -/
 
@@ -284,7 +284,7 @@ theorem lp_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd)
   · have := load_sound hln hat
     rwa [isMul_sound hmo1 hat, isMul_sound hmn hat, hopened, hx] at this
 
-/-- **Child `x`'s statement** (`main_loop6`'s iteration): its base `written[x]`, its counts `g^ex`,
+/-- **Child `x`'s statement** (`main_loop7`'s iteration): its base `written[x]`, its counts `g^ex`,
 `g^es`, `g^ep`, its three rebuilt lists' digests (the leanXMSS list in the region `cover` below
 `lxs`, the leanSPHINCS list in the region `spc` below `lss`, the leanPCS list in the region `pcc`
 below `pcs`), its DA digest's cells at `da_digests · x^2`, its statement's digest `(p0, p1)` at
@@ -303,7 +303,7 @@ def KidDigC (rd : Reader) (written lxt cover lxs lst spc lss pct pcc pcs carried
     LoadHolds rd (cpi * x ^ 2) 0 p0 ∧ LoadHolds rd (cpi * x ^ 2) 1 p1 ∧
     LoadHolds rd (written * x) 1 (base * (gen ^ ex * gen ^ es * gen ^ ep))
 
-/-- **Child `x`'s proof** (`main_loop7`'s iteration): its check (in `C`) against the digest
+/-- **Child `x`'s proof** (`main_loop8`'s iteration): its check (in `C`) against the digest
 `(p0, p1)` at `child_pi · x^2`, its fresh claim at `child_fresh · x^24`. -/
 def KidSubC (C : CallRel) (rd : Reader) (s0 s1 cpi gsq cfresh x p0 p1 : E) : Prop :=
   LoadHolds rd (cpi * x ^ 2) 0 p0 ∧ LoadHolds rd (cpi * x ^ 2) 1 p1 ∧
@@ -341,12 +341,12 @@ theorem KidDigC.step {C : CallRel} {rd : Reader} {written lxt cover lxs lst spc 
 
 theorem kidSt_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) {x : E} {ps : List E}
-    (h : C fn_idx% «main_loop6» (x :: ps) []) :
+    (h : C fn_idx% «main_loop7» (x :: ps) []) :
     (∀ N written lxt cover lxs lst spc lss pct pcc pcs carried dadig s0 s1 cpi,
       ps = [N, written, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, carried, dadig, s0, s1, cpi] →
       ∃ p0 p1, KidDigC rd written lxt cover lxs lst spc lss pct pcc pcs carried dadig s0 s1 cpi x
         p0 p1) ∧
-      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop6» (x * gen :: ps) []) := by
+      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop7» (x * gen :: ps) []) := by
   have hf := kidSt_idx
   have hok := kidSt_ok
   simp only [kidStOk, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
@@ -356,7 +356,7 @@ theorem kidSt_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   refine ⟨fun N written lxt cover lxs lst spc lss pct pcc pcs carried dadig s0 s1 cpi hN => ?_,
     hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (fn% «main_loop6»).params = (List.range 17).map V.n := by
+  have hpar : (fn% «main_loop7»).params = (List.range 17).map V.n := by
     have hs := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
     rw [hs.1.2, hlen]
@@ -368,13 +368,13 @@ theorem kidSt_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   obtain ⟨ex, hex, hnx⟩ := load_gpow hm (touch_sound hg0 hat)
   obtain ⟨es, hes, hns⟩ := load_gpow hm (touch_sound hg1 hat)
   obtain ⟨ep, hep, hnp⟩ := load_gpow hm (touch_sound hg2 hat)
-  have hb0 : σ (.n (val% «main_loop6» "base~0")) = written * x := by rw [isMul_sound hmb hat, hwr, hx]
-  have hn : σ (.n (val% «main_loop6» "nsub_g")) = gen ^ ex * gen ^ es * gen ^ ep := by
+  have hb0 : σ (.n (val% «main_loop7» "base~0")) = written * x := by rw [isMul_sound hmb hat, hwr, hx]
+  have hn : σ (.n (val% «main_loop7» "nsub_g")) = gen ^ ex * gen ^ es * gen ^ ep := by
     rw [isMul_sound hmn hat, isMul_sound hmn0 hat, hnx, hns, hnp]
-  refine ⟨σ (.n (val% «main_loop6» "pi_0")), σ (.n (val% «main_loop6» "pi_1")),
-    σ (.n (val% «main_loop6» "base")), σ (.n (val% «main_loop6» "cx_0")), σ (.n (val% «main_loop6» "cx_1")),
-    σ (.n (val% «main_loop6» "cs_0")), σ (.n (val% «main_loop6» "cs_1")), σ (.n (val% «main_loop6» "cp_0")),
-    σ (.n (val% «main_loop6» "cp_1")), σ (.n (val% «main_loop6» "pi_0~2")), σ (.n (val% «main_loop6» "pi_0~3")),
+  refine ⟨σ (.n (val% «main_loop7» "pi_0")), σ (.n (val% «main_loop7» "pi_1")),
+    σ (.n (val% «main_loop7» "base")), σ (.n (val% «main_loop7» "cx_0")), σ (.n (val% «main_loop7» "cx_1")),
+    σ (.n (val% «main_loop7» "cs_0")), σ (.n (val% «main_loop7» "cs_1")), σ (.n (val% «main_loop7» "cp_0")),
+    σ (.n (val% «main_loop7» "cp_1")), σ (.n (val% «main_loop7» "pi_0~2")), σ (.n (val% «main_loop7» "pi_0~3")),
     ex, es, ep, ?_, hex, hes, hep, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have := load_sound hlb hat; rwa [hb0] at this
   · have := hle _ _ _ (call_of_flat hall hcx)
@@ -393,17 +393,17 @@ theorem kidSt_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     rwa [isMul_sound hmw1 hat, isMul_sound hmw hat, hn, hwr, hx] at this
 
 theorem kidPf_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {x : E} {ps : List E}
-    (h : C fn_idx% «main_loop7» (x :: ps) []) :
+    (h : C fn_idx% «main_loop8» (x :: ps) []) :
     (∀ N cpi s0 s1 gsq cfresh, ps = [N, cpi, s0, s1, gsq, cfresh] →
       ∃ p0 p1, KidSubC C rd s0 s1 cpi gsq cfresh x p0 p1) ∧
-      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop7» (x * gen :: ps) []) := by
+      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop8» (x * gen :: ps) []) := by
   have hok := kidPf_ok
   simp only [kidPfOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hm0⟩, hl0⟩, hm1⟩, hl1⟩, hmf⟩, hvs⟩ := hok
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC kidPf_idx hshape h
   refine ⟨fun N cpi s0 s1 gsq cfresh hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (fn% «main_loop7»).params = (List.range 7).map V.n := by
+  have hpar : (fn% «main_loop8»).params = (List.range 7).map V.n := by
     have hs := hshape
     simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
     rw [hs.1.2, hlen]
@@ -411,7 +411,7 @@ theorem kidPf_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {x : E} {ps 
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons,
     List.map_nil, List.cons_append, List.tail_cons, List.cons.injEq, and_true] at hps
   obtain ⟨-, hcpi, hs0, hs1, hgsq, hcf⟩ := hps
-  refine ⟨σ (.n (val% «main_loop7» "s1#1")), σ (.n (val% «main_loop7» "s1#3")), ?_, ?_, ?_⟩
+  refine ⟨σ (.n (val% «main_loop8» "s1#1")), σ (.n (val% «main_loop8» "s1#3")), ?_, ?_, ?_⟩
   · have := load_sound hl0 hat; rwa [monoIs_sound hm0 hat, hcpi, hx] at this
   · have := load_sound hl1 hat; rwa [monoIs_sound hm1 hat, hcpi, hx] at this
   · have := call_of_flat hall hvs

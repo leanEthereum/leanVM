@@ -70,10 +70,10 @@ abbrev pcsCapMin : ℕ := guest_const% PCS_CAP_MIN
 /-- `PCS_CAPS`: the cap depths the guest dispatches on, from `PCS_CAP_MIN`. -/
 abbrev pcsCaps : ℕ := guest_const% PCS_CAPS
 
-/-- `PCS_MU_MIN`: the least variables a level before the final one leaves. -/
-abbrev pcsMuMin : ℕ := guest_const% PCS_MU_MIN
+/-- `PCS_LEVEL_MU_MIN`: the least variables a level before the final one leaves. -/
+abbrev pcsMuMin : ℕ := guest_const% PCS_LEVEL_MU_MIN
 
-/-- `PCS_MUS`: the variable counts the guest dispatches on, from `PCS_MU_MIN`. -/
+/-- `PCS_MUS`: the variable counts the guest dispatches on, from `PCS_LEVEL_MU_MIN`. -/
 abbrev pcsMus : ℕ := guest_const% PCS_MUS
 
 /-- `PCS_YR_CAP`: the most variables of a final polynomial. -/

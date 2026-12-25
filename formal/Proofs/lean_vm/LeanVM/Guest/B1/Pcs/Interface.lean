@@ -12,7 +12,6 @@ public import Spec.Guest.Prover
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.B1.Main.Frames
-public import LeanVM.Guest.B1.Digest.ListFns
 import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -26,7 +25,8 @@ import LeanVM.Facts.NodeRelation
 
 `verify_lean_pcs_statement(slot, tabs)` checks one raw leanPCS statement: it reads a count of `1` to
 `PCS_MAX_CLAIMS` claims, reads each claim's bytes and verifies its opening as `LeanPcs.verify` does,
-and writes the statement of the claims' bytes to the three cells at `slot` (`Digest.pcsCells`).
+and writes the statement of the claims' bytes to the three cells at `slot`: the first three of a
+statement's five in the leanPCS table, `main` writing the other two (`pcsWritten`).
 
 * `PcsStatementOut rd slot w`: what a call establishes for the claims `w`, each its bytes with its
   opening;
@@ -54,13 +54,38 @@ abbrev pcsMaxClaims : ℕ := guest_const% PCS_MAX_CLAIMS
 into its chain `pcs_opened` to cap a node's raw openings. -/
 def pcsRets (w : List (Bytes × Proof)) : List E := [gen ^ w.length]
 
+/-- **The cells `verify_lean_pcs_statement` writes at a slot**: the first three of a statement's
+five (`Prover.pcsStatementCells`), its `40` bytes then eight zero bytes. -/
+def pcsWritten (st : LeanPcs.Statement) : List E := (LeanVM.Guest.Prover.pcsStatementCells st).take 3
+
+/-- A byte list's bytes, zero past its end, are those of the list before zeros. -/
+theorem getD_append_zeros (s : List UInt8) (m k : ℕ) :
+    ((s ++ List.replicate m 0)[k]?).getD 0 = (s[k]?).getD 0 := by
+  simp only [List.getElem?_append, List.getElem?_replicate]
+  split
+  · rfl
+  · rename_i h
+    rw [List.getElem?_eq_none (Nat.le_of_not_lt h)]
+    split <;> rfl
+
+/-- **The written cells are the cells of the statement's `40` bytes then eight zero bytes.** -/
+theorem pcsWritten_eq (st : LeanPcs.Statement) :
+    pcsWritten st = LeanVM.Guest.Prover.cellsOfBytes (st.toList ++ List.replicate 8 0) := by
+  have h40 : st.toList.length = 40 := Vector.length_toList
+  rw [pcsWritten, LeanVM.Guest.Prover.pcsStatementCells, LeanVM.Node.pcsStatementBytes,
+    LeanVM.Guest.Prover.cellsOfBytes, LeanVM.Guest.Prover.cellsOfBytes, List.length_append,
+    List.length_append, h40, List.length_replicate, List.length_replicate, ← List.map_take]
+  refine List.map_congr_left fun i _ ↦ ?_
+  simp only [LeanVM.Guest.Prover.cellOfBytes, LeanVM.Protocol.KeccakHash.littleEndianLane,
+    List.getD_eq_getElem?_getD, List.getElem?_drop, getD_append_zeros]
+
 /-- **What a `verify_lean_pcs_statement(slot, tabs)` call establishes for the claims `w`**, each its
-bytes with its opening: the three cells at `slot` are the cells of the statement of the claims'
-bytes, in order, and every opening is accepted. -/
+bytes with its opening: the three cells at `slot` are the first three cells of the statement of the
+claims' bytes, in order, and every opening is accepted. -/
 def PcsStatementOut (rd : Reader) (slot : E) (w : List (Bytes × Proof)) : Prop :=
   ∃ st : LeanPcs.Statement,
     LeanPcs.statement (w.map (·.1)) = some st ∧
-    ReadsAt rd slot (LeanVM.Guest.Prover.pcsStatementCells st) ∧
+    ReadsAt rd slot (pcsWritten st) ∧
     ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true
 
 /-- **What `verify_lean_pcs_statement`'s callers establish**: the bit-window table and the split

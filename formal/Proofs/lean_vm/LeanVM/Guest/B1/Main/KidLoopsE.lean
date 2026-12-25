@@ -20,9 +20,9 @@ import LeanVM.Guest.B1.Main.KidStatements
 /-!
 # The children's loops, every node exact
 
-`main_loop6`'s body has no computed hint (`kidSt_pinned`); its claim lists' digests are exact for free at each entry size (`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of `KidStFrom` is exact (`kidStFrom_every`), and `mainGoalsRR_kidStE` gives `MainGoalsRR.kidSt` with every node of the loop's tree exact, `q` popping `kidStPopsH`.
+`main_loop7`'s body has no computed hint (`kidSt_pinned`); its claim lists' digests are exact for free at each entry size (`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of `KidStFrom` is exact (`kidStFrom_every`), and `mainGoalsRR_kidStE` gives `MainGoalsRR.kidSt` with every node of the loop's tree exact, `q` popping `kidStPopsH`.
 
-`main_loop7`'s body has none either (`kidPf_pinned`), so a valid tree of `KidPfFrom` whose `verify_sub` trees are exact is exact (`kidPfFrom_every`), and `mainGoalsRR_kidPfE` gives `MainGoalsRR.kidPf` with every node exact, `q` popping `kidPfPopsH`, given `verify_sub`'s trees exact.
+`main_loop8`'s body has none either (`kidPf_pinned`), so a valid tree of `KidPfFrom` whose `verify_sub` trees are exact is exact (`kidPfFrom_every`), and `mainGoalsRR_kidPfE` gives `MainGoalsRR.kidPf` with every node exact, `q` popping `kidPfPopsH`, given `verify_sub`'s trees exact.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -48,14 +48,14 @@ open LeanVM.Guest.B1 (LowDef CompleteAtDTB CompleteAtDTBR Returns)
 
 @[expose] public section
 
-/-- `main_loop6`'s own computed hints are pinned by the next atom: it has none. -/
+/-- `main_loop7`'s own computed hints are pinned by the next atom: it has none. -/
 theorem kidSt_pinned :
-    Stmt.blockNextOk isComputed pinsInverse (fn% «main_loop6»).body = true := by
+    Stmt.blockNextOk isComputed pinsInverse (fn% «main_loop7»).body = true := by
   rw [kidSt_body]; decide +kernel
 
-/-- `main_loop7`'s own computed hints are pinned by the next atom: it has none. -/
+/-- `main_loop8`'s own computed hints are pinned by the next atom: it has none. -/
 theorem kidPf_pinned :
-    Stmt.blockNextOk isComputed pinsInverse (fn% «main_loop7»).body = true := by
+    Stmt.blockNextOk isComputed pinsInverse (fn% «main_loop8»).body = true := by
   rw [kidPf_body]; decide +kernel
 
 /-- **A valid tree of `KidStFrom` is exact.** -/
@@ -72,7 +72,7 @@ theorem kidStFrom_every {rd : Reader} {ex es ep : ℕ → ℕ} {Pxs Pss Pps : �
     obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv'
     rw [kidSt_idx] at hf'
     obtain rfl := Option.some.inj hf'
-    have hw' : walk σ (fn% «main_loop6»).body = .ret (kidStEvs σ) [] := by
+    have hw' : walk σ (fn% «main_loop7»).body = .ret (kidStEvs σ) [] := by
       rw [kidSt_body, ← kidStBody, kidStBody_split]
       exact Main.walk_straight σ [] (kidStPre ++ [kidStTail]) kidStPre_straight
     rw [hw'] at hw
@@ -104,7 +104,7 @@ theorem kidPfFrom_every {rd : Reader} {Pvs : ℕ → Tree → Prop}
     obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv'
     rw [kidPf_idx] at hf'
     obtain rfl := Option.some.inj hf'
-    have hw' : walk σ (fn% «main_loop7»).body = .ret (kidPfEvs σ) [] := kidPf_walk σ
+    have hw' : walk σ (fn% «main_loop8»).body = .ret (kidPfEvs σ) [] := kidPf_walk σ
     rw [hw'] at hw
     cases hw
     rw [kidPf_calls σ] at hkv
@@ -131,7 +131,7 @@ theorem mainGoalsRR_kidStE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation b
       (fun c => B1.Digest.ccBM B1.Digest.listFns5 fs SB (hMonoS s w c) (hKid s w c).es)
       (fun c => B1.Digest.ccBM B1.Digest.listFns3 fs SB (hMonoP s w c) (hKid s w c).ep))
     (hq : ∀ rd, q.p5 rd = kidStPopsH px ps pp s w) : (hm fs fp iv s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).kidStArgs 1) (Returns [])
       (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact.P5 (mainBsH fs SB SK Bw Bv s w).B5 := by
   intro h0
@@ -157,7 +157,7 @@ theorem mainGoalsRR_kidPfE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation b
     (hV : VerifySubGoalsTBR fs cert fp iv s w
       (fun rd c t => (Pvs c t ∧ SameStreams (t.pops coreProgram rd) (pv c)) ∧ t.Every (ExactAt coreProgram rd)) Bv)
     (hq : ∀ rd, q.p6 rd = kidPfPopsH pv w) : (hm fs fp iv s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop8» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).kidPfArgs 1) (Returns [])
       (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact.P6 (mainBsH fs SB SK Bw Bv s w).B6 := by
   intro h0

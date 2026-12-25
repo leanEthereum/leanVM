@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop6
+import LeanVM.Guest.Data.ValNames.main_loop7
 public import LeanVM.Core.Memory.Alloc
 public import Security.GuestSoundness
 import LeanVM.Guest.B1.Da.AtBase
@@ -93,7 +93,7 @@ theorem loopChain_le (fs : FnId → ℕ) (g : FnId) (K : ℕ → ℕ) : ∀ t c,
 /-- **The honest children loop's words bound**: `loopChainB` over the `nc` children, child `c`'s
 iteration within its frame and its callees' bounds (`kidStK`). -/
 def kidStB (fs : FnId → ℕ) (SB : FnId → ℕ) (Bxs Bss Bps : ℕ → ℕ) (w : NodeWitness) : ℕ :=
-  loopChainB fs fn_idx% «main_loop6» (fun c => kidStK SB (Bxs c) (Bss c) (Bps c)) (w.children.length - 1) 0
+  loopChainB fs fn_idx% «main_loop7» (fun c => kidStK SB (Bxs c) (Bss c) (Bps c)) (w.children.length - 1) 0
 
 end
 end LeanVM.Guest.B1.Main

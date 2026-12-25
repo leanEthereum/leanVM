@@ -663,20 +663,20 @@ def finalKidsG (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) (loop : F
      Out := fun _ ↦ Returns [multilinearEval H.fold H.tail] }]
 
 /-- A callee placed at callee `j`'s entry, within callee `j`'s words. -/
-theorem finalKid_at {openings : List LeanPcs.Opening} {n j : ℕ} (hj : j < 8) {Lin : Layout}
+theorem finalKid_at {openings : List LeanPcs.Opening} {n j : ℕ} {Lin : Layout}
     {args : List E} {Out : List E → Layout → Prop} {v : ℕ}
     (hv : ((finalKidShps n).getD j (.skip 0)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v)
     (h : PlacedAt cert ((finalKidNames n).getD j 0) Lin args Out ((finalKidShps n).getD j (.skip 0))
       ((finalKidPops n openings).getD j [])) :
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 ((finalKidNames n).getD j 0)
       (fun _ ↦ Lin) args (fun _ ↦ Out) (FinalKidT openings n) v := by
-  obtain ⟨v', hv', hc⟩ := finalKid_of_placedAt hj h
+  obtain ⟨v', hv', hc⟩ := finalKid_of_placedAt h
   obtain rfl : v' = v := Option.some.inj (hv'.symm.trans hv)
   exact hc
 
 /-- A callee placed at callee `j`'s entry that returns a pointer to a run it wrote, within callee
 `j`'s words: the run's address a function of its frame pointer. -/
-theorem finalKid_runAt {openings : List LeanPcs.Opening} {n j : ℕ} (hj : j < 8) {Lin : Layout}
+theorem finalKid_runAt {openings : List LeanPcs.Opening} {n j : ℕ} {Lin : Layout}
     {args : List E} {S : KeccakState} {pre post : List E} {v : ℕ}
     (hv : ((finalKidShps n).getD j (.skip 0)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v)
     (h : PlacedAt cert ((finalKidNames n).getD j 0) Lin args (RunOut S pre post)
@@ -685,7 +685,7 @@ theorem finalKid_runAt {openings : List LeanPcs.Opening} {n j : ℕ} (hj : j < 8
       ((finalKidNames n).getD j 0) (fun _ ↦ Lin) args
       (fun fp rets L ↦ rets = pre ++ ofK (addressOfIndex (q fp)) :: post ∧
         L = [(q fp, cellsList S)]) (FinalKidT openings n) v := by
-  obtain ⟨v', q, hv', hc⟩ := finalKid_run hj h
+  obtain ⟨v', q, hv', hc⟩ := finalKid_run h
   obtain rfl : v' = v := Option.some.inj (hv'.symm.trans hv)
   exact ⟨q, hc⟩
 
@@ -766,7 +766,7 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
   have hv6 := hvk 6 (by omega)
   have hv7 := hvk 7 (by omega)
   -- the callees
-  obtain ⟨q0, hq0⟩ := finalKid_runAt (j := 0) (by omega) hv0
+  obtain ⟨q0, hq0⟩ := finalKid_runAt (j := 0) hv0
     (finalKid0 hR h16 h32 hok (Lin := fL0 H n fsE curE ptE sqE) List.mem_cons_self mem_at1 mem_at2
       mem_at3)
   have h1 : ∀ a0 fmsgE : ℕ, ∃ q : ℕ → ℕ,
@@ -775,7 +775,7 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
         (fun fp rets L ↦ rets = [challengeOf H.Q, powLane H.Q] ++
             ofK (addressOfIndex (q fp)) :: [ptr (fCur1 n curE + (2 ^ residualVars n + 1))] ∧
           L = [(q fp, cellsList H.Q)]) (FinalKidT H.openings n) v1 :=
-    fun a0 fmsgE ↦ finalKid_runAt (j := 1) (by omega) hv1
+    fun a0 fmsgE ↦ finalKid_runAt (j := 1) hv1
       (finalKid1 hR h16 h32 hok List.mem_cons_self mem_at1 mem_at2)
   choose q1 hq1 using h1
   obtain ⟨loop, hk2⟩ := finalKid2 hR h16 h32 H hv2
@@ -803,7 +803,7 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
         [ptr a5, ptr (fCur2 n curE), H.claim1, ptr (ptE + pcsFold)]
         (fun fp rets L ↦ rets = [] ++ ofK (addressOfIndex (q fp)) :: [H.claimF] ∧
           L = [(q fp, cellsList H.S2)]) (FinalKidT H.openings n) v6 :=
-    fun a5 ↦ finalKid_runAt (j := 6) (by omega) hv6
+    fun a5 ↦ finalKid_runAt (j := 6) hv6
       (finalKid6 hR h16 h32 hok List.mem_cons_self mem_at1 mem_at2)
   choose q6 hq6 using h6
   have hfoldle : H.fold.length ≤ 2 ^ pcsYrCap := by
@@ -844,9 +844,9 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
     exact hk2 (fA1 q0 q1 fp ps) (fQE fp) sqE _ (fun _ ↦ List.mem_cons_self) (fun _ ↦ mem_at1)
       (fun _ ↦ mem_at2) (fun _ ↦ mem_at3)
   · -- the scaled copy
-    exact finalKid_at (j := 3) (by omega) hv3 (finalKid3 h16 h32 hok List.mem_cons_self mem_at1)
+    exact finalKid_at (j := 3) hv3 (finalKid3 h16 h32 hok List.mem_cons_self mem_at1)
   · -- the tree
-    exact fun p ↦ finalKid_at (j := 4) (by omega) hv4
+    exact fun p ↦ finalKid_at (j := 4) hv4
       (finalKid4 h16 h32 htree (Lin := fL4 cert H n loop sqE ptE (fQE fp) ((ps ++ [p]).getD 2 0))
         (winsE := levelWinsE cert n (levelCount n - 1) loop ((ps ++ [p]).getD 2 0))
         (List.mem_append_left _ List.mem_cons_self) (List.mem_append_left _ mem_at1)
@@ -855,13 +855,13 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
         (fun s hs ↦ List.mem_append_right _
           (List.mem_map.mpr ⟨s, List.mem_range.mpr hs, rfl⟩))) p
   · -- the queries' checks
-    exact finalKid_at (j := 5) (by omega) hv5
+    exact finalKid_at (j := 5) hv5
       (finalKid5 h16 h32 hok List.mem_cons_self mem_at1 mem_at2)
   · -- the closing rounds
     simp only [List.getLastD_concat, List.dropLast_concat]
     exact hq6 (fA5 q0 q1 i5 fp ps)
   · -- the polynomial's evaluation
-    exact finalKid_at (j := 7) (by omega) hv7 (finalKid7 h16 h32 hok List.mem_cons_self mem_at1)
+    exact finalKid_at (j := 7) hv7 (finalKid7 h16 h32 hok List.mem_cons_self mem_at1)
   · -- the callees' words
     simp only [finalKidsG, kidsGBound, List.headD_cons, List.tail_cons, ↓reduceIte]
     omega

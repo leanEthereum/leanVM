@@ -194,11 +194,11 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).Tr t →
         t.weight (ω op) ≤ Kr op s w)
     (h5 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop6) → t.Valid coreProgram rd args rets →
+      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T5 t →
         t.weight (ω op) ≤ K5 op s w)
     (h6 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
+      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop8) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T6 t →
         t.weight (ω op) ≤ K6 op s w)
     (hwords : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w →
@@ -271,11 +271,11 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
     (hPw : ∀ s w j (hj : j < w.pcsStatements.length) (t : Tree), Pws s w j t →
       (statementShp (claimSizes w.pcsStatements[j].2)).Holds coreProgram t)
     (h5 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop6) → t.Valid coreProgram rd args rets →
+      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T5 t →
         t.weight (ω op) ≤ kidStLin (c5 op) (s5 op) (work s w))
     (h6 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
-      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
+      (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop8) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T6 t →
         t.weight (ω op) ≤ kidPfLin (v5 op) (work s w)) :
     MainCompletePE fs cert cnt (mainBudget fs SB SK Bvf pcsW pcsWS ω H c5 s5 v5 jt) :=

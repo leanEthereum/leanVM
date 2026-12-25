@@ -50,7 +50,7 @@ open LeanVM.Guest.B1.Whir (FnIs osParams queryGrind)
 /-- The fold rounds' arms: `pcs_fold_rounds__L{bits}`, by the grind's bits. -/
 def foldArms : List FnId := foldRoundsTable.map (·.2.1)
 
-/-- The out-of-domain point's arms: `squeeze_point_from__L{mu}`, by `mu - PCS_MU_MIN`. -/
+/-- The out-of-domain point's arms: `squeeze_point_from__L{mu}`, by `mu - PCS_LEVEL_MU_MIN`. -/
 def oodArms : List FnId := (List.range pcsMus).map fun m ↦ spfName (m + pcsMuMin)
 
 /-- The depth of the tree of the pair `p` of the guest's `PCS_PAIR_*` tables. -/
