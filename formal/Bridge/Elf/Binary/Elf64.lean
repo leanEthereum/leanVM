@@ -631,8 +631,8 @@ def parse (bs : ByteArray) : Except String File := do
   let ehdr ← parseEhdr bs
   if ehdr.eType != ET_EXEC && ehdr.eType != ET_DYN then
     throw s!"unsupported ELF e_type {ehdr.eType} (expected ET_EXEC or ET_DYN)"
-  if ehdr.ePhnum > 0 && ehdr.ePhentsize < 56 then
-    throw s!"invalid e_phentsize {ehdr.ePhentsize}"
+  if ehdr.ePhnum > 0 && ehdr.ePhentsize != 56 then
+    throw s!"invalid e_phentsize {ehdr.ePhentsize} (expected 56)"
   if ehdr.ePhoff + ehdr.ePhnum * ehdr.ePhentsize > bs.size then
     throw "program header table extends past EOF"
   let phdrs ← parsePhdrsAux bs ehdr.ePhoff ehdr.ePhentsize ehdr.ePhnum 0 []
@@ -757,6 +757,7 @@ def File.inRelro (f : File) (vaddr size : Nat) (page : Nat := PAGE_SIZE) : Bool 
     let relroEnd := pageAlignDown (p.pVaddr + p.pMemsz) page
     let slotStart := pageAlignDown vaddr page
     let slotEnd := pageAlignUp (vaddr + size) page
+    decide (p.pVaddr + p.pMemsz < 2 ^ 64) &&
     decide (p.pVaddr ≤ vaddr) &&
     decide (vaddr + size ≤ p.pVaddr + p.pMemsz) &&
     decide (relroStart ≤ slotStart) &&
