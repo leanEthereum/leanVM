@@ -16,7 +16,8 @@
 # cap nor the scope: `lake-build.py`'s budget is the only guard there.
 #
 # The checks after a build read it and write nothing, so they run at once (`bg`), each one's output
-# printed, in order, when all are done (`wait_bg`).
+# printed, in order, when all are done (`wait_bg`). Below 40 GB of memory the heavy ones wait for `wait_bg`,
+# which runs them one at a time after the others (`bg_heavy`).
 #
 # The order, when the run writes the files derived from the guest (`regen`): the guest's export first;
 # then, at once, the rest of the regeneration, the checks against the Rust (their Rust parts), and the early
@@ -55,6 +56,7 @@ step() {
 fail() { echo "error: $*" >&2; exit 1; }
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
+gb=$(python3 -I -c 'import runpy; print(runpy.run_path("lake-build.py")["total_memory"]() >> 30)')
 par=$((cores / 4 > 4 ? cores / 4 : 4))  # the differential tests' Lean processes, each
 
 # `bg TITLE CMD...` runs CMD in the background, its output kept, below the builds' priority (`nice`);
@@ -62,24 +64,33 @@ par=$((cores / 4 > 4 ? cores / 4 : 4))  # the differential tests' Lean processes
 # that failed.
 bg_titles=() bg_pids=()
 bg() {
-  local title=$1; shift
+  local title=$1 n=$((${#bg_pids[@]} + ${late:-0})); shift
   (
     # the subshell renices itself before CMD starts, so CMD inherits it (`sh`'s parent: no `BASHPID` in bash 3.2)
     renice -n 10 -p "$(exec sh -c 'echo $PPID')" > /dev/null 2>&1 || true
     event start "$title"
     trap 'event finish "$title" "$?"' EXIT
     "$@"
-  ) > "$log/bg${#bg_pids[@]}.out" 2>&1 &
-  bg_pids+=($!) bg_titles+=("$title")
+  ) > "$log/bg$n.out" 2>&1 &
+  bg_pids[n]=$! bg_titles[n]=$title
+}
+# `bg` for a check that takes many GB: below 40 GB of memory it is numbered after all the others, and starts
+# when `wait_bg` comes to it.
+bg_heavy() {
+  local title=$1 late=0; shift
+  if [ "$gb" -lt 40 ]; then late=1000; set -- after "bg$((${#bg_pids[@]} + late)).turn" "$@"; fi
+  bg "$title" "$@"
 }
 wait_bg() {
   local i failed=()
   for i in "${!bg_pids[@]}"; do
+    touch "$log/bg$i.turn.ok"
     wait "${bg_pids[$i]}" || failed+=("${bg_titles[$i]}")
     step "${bg_titles[$i]}"
     cat "$log/bg$i.out"
   done
   bg_titles=() bg_pids=()
+  rm -f "$log"/bg*.turn.ok
   [ ${#failed[@]} -eq 0 ] || fail "failed: $(printf '%s; ' "${failed[@]}")"
 }
 
@@ -231,7 +242,7 @@ axioms() {
     step "axiom footprint: its planted axioms"
     bash tools/test-axiom-footprint.sh >&2 || fail "the axiom footprint check misses a planted axiom"
   fi
-  bg "$1: axiom footprint" axioms_of "$@"
+  bg_heavy "$1: axiom footprint" axioms_of "$@"
 }
 axioms_of() {
   local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh"; shift 2
@@ -246,7 +257,7 @@ fast_check() {
     step "fast-check: its planted slow runs"
     bash tools/test-fast-check.sh >&2 || fail "fast-check.sh misses a planted slow run"
   fi
-  bg "$1: the compiled runs on the fast forms (fast-check)" fast_check_of "$@"
+  bg_heavy "$1: the compiled runs on the fast forms (fast-check)" fast_check_of "$@"
 }
 fast_check_of() {
   local dir=$1 checker="$PWD/tools/fast-check.sh" project="$PWD/$1"; shift
@@ -323,7 +334,9 @@ common() {
 # its build after its own build.
 replay() {
   if [ "${CHECK_ALL_REPLAY:-1}" = 0 ]; then step "$*: kernel replay left out (CHECK_ALL_REPLAY=0)"; return; fi
-  bg "$*: kernel replay" tools/kernel-replay.sh --jobs "$cores" "$@"
+  local jobs=$cores
+  if [ "$gb" -lt 40 ] && [ "$jobs" -gt $((gb / 3)) ]; then jobs=$((gb / 3)); fi  # 3 GB for each
+  bg_heavy "$*: kernel replay" tools/kernel-replay.sh --jobs "$jobs" "$@"
 }
 elf_checks() {
   local axioms_in=""
@@ -557,7 +570,7 @@ lean_vm() {
   bg "lean_vm: the firewalls' bases reach no CompPoly or heavy library publicly (public-closure)" public_closure
   # The tests' runs too slow for the interpreter (`tests/LeanVMTests/Runs.lean`), compiled; `lake env`
   # for the `.olean` it reads.
-  bg "lean_vm: the tests' runs (test-runs)" in_lean_vm lake env .lake/build/bin/test-runs
+  bg_heavy "lean_vm: the tests' runs (test-runs)" in_lean_vm lake env .lake/build/bin/test-runs
 }
 in_lean_vm() { (cd Proofs/lean_vm && capped "$@"); }
 # What the firewalls' bases import publicly, every certificate loads: no CompPoly, whose fields the
@@ -603,7 +616,7 @@ vectors() {
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }
 guest_diff() {
-  local gd f name gb slots out rc=0 refused=()
+  local gd f name slots out rc=0 refused=()
   gd=$(mktemp -d)
   mkdir "$gd/out"
   # its Rust shares the export's build directory, whose lock the export would wait for
@@ -631,7 +644,6 @@ guest_diff() {
     process execute leanvm-execute "$gd"/exec/*/
   } > "$gd/processes"
   # One holds up to 4 GB, and a build runs beside them: one per 8 GB of memory, the cores at most.
-  gb=$(python3 -I -c 'import runpy; print(runpy.run_path("lake-build.py")["total_memory"]() >> 30)')
   slots=$((gb / 8 < cores ? gb / 8 : cores))
   in_lean_vm xargs -P "$((slots > 1 ? slots : 1))" -L 1 \
     sh -c 'out=$1 exe=$2; shift 2; ".lake/build/bin/$exe" "$@" > "$out" 2>&1' _ < "$gd/processes" || rc=1
