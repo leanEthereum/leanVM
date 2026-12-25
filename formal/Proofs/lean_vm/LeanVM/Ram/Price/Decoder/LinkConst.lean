@@ -64,7 +64,7 @@ theorem genPows_c0_le : genPows.c0.price ≤ 156401 := by
 /-! ## The sites' cells -/
 
 /-- **The sites' cells**: every table's array, the kernel evaluating the tables' lengths. -/
-theorem cellTabs_c0_le : LeanVM.Guest.DecodeR.cellTabs.c0.price ≤ 1034400 := by
+theorem cellTabs_c0_le : LeanVM.Guest.DecodeR.cellTabs.c0.price ≤ 1034500 := by
   rw [LeanVM.Guest.DecodeR.cellTabs.c0.price_eq]
   -- the tables of three chunks: their appends' prices are unfolded before the kernel evaluates
   simp only [arrOfList, ctor, body, leaf, fetch, put, A,

@@ -421,9 +421,16 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
       (pPlan s w).duplicates.length * iterK fs SK fn_idx% «main_loop2» ≤ Coverage.planSlots s w *
         max (iterK fs SK fn_idx% «main_loop0»)
           (max (iterK fs SK fn_idx% «main_loop1») (iterK fs SK fn_idx% «main_loop2»)) := by
-    refine le_trans (Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left _ (le_max_left _ _))
-      (Nat.mul_le_mul_left _ (le_trans (le_max_left _ _) (le_max_right _ _))))
-      (Nat.mul_le_mul_left _ (le_trans (le_max_right _ _) (le_max_right _ _)))) ?_
+    have h1 : iterK fs SK fn_idx% «main_loop0» ≤ max (iterK fs SK fn_idx% «main_loop0»)
+        (max (iterK fs SK fn_idx% «main_loop1») (iterK fs SK fn_idx% «main_loop2»)) := le_max_left _ _
+    have h2 : iterK fs SK fn_idx% «main_loop1» ≤ max (iterK fs SK fn_idx% «main_loop0»)
+        (max (iterK fs SK fn_idx% «main_loop1») (iterK fs SK fn_idx% «main_loop2»)) :=
+      le_trans (le_max_left _ _) (le_max_right _ _)
+    have h3 : iterK fs SK fn_idx% «main_loop2» ≤ max (iterK fs SK fn_idx% «main_loop0»)
+        (max (iterK fs SK fn_idx% «main_loop1») (iterK fs SK fn_idx% «main_loop2»)) :=
+      le_trans (le_max_right _ _) (le_max_right _ _)
+    refine le_trans (Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left _ h1) (Nat.mul_le_mul_left _ h2))
+      (Nat.mul_le_mul_left _ h3)) ?_
     rw [← Nat.add_mul, ← Nat.add_mul]
     exact Nat.mul_le_mul_right _ (by omega)
   have c4 : (s.claims.pcs.length + (pPlan s w).duplicates.length) * iterK fs SK fn_idx% «main_loop6» ≤

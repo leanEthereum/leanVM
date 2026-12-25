@@ -14,6 +14,8 @@ import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Core.Lemmas
 import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_open»
 import Mathlib.Tactic.Ring
 
 /-!
@@ -285,7 +287,8 @@ theorem openVal_params :
 theorem openVal_sel : openVal I (.n 0) = I.nsel := rfl
 
 /-- The condition of the loop over the levels after the first. -/
-theorem openVal_levelsCond : openVal I (.n 83) = word 2 0 + I.last := rfl
+theorem openVal_levelsCond :
+    openVal I (.n (val% «pcs_open» "levels_cond")) = word 2 0 + I.last := rfl
 
 /-- The seed's permutation's run holds its state's cells. -/
 theorem openVal_run1 (k : ℕ) (hk : k < 13) :
@@ -590,10 +593,12 @@ private theorem open_addr (h : OpenSide rd I) :
     (Atom.frameAddr (.n 54) (vRun 38 13)).Holds rd (openVal I) :=
   addrT_holds_of (p := I.fs) rfl h.fsAt (runOf_of_cells fun k hk ↦ openVal_run2 I k hk)
 
-private theorem open_levelsCondK (h : OpenSide rd I) : IsInK (openVal I (.n 83)) :=
+private theorem open_levelsCondK (h : OpenSide rd I) :
+    IsInK (openVal I (.n (val% «pcs_open» "levels_cond"))) :=
   isInK_add (isInK_word' 2) (isInK_mul h.midInK (isInK_word' 2))
 
-private theorem open_gluedCondK (h : OpenSide rd I) : IsInK (openVal I (.n 111)) :=
+private theorem open_gluedCondK (h : OpenSide rd I) :
+    IsInK (openVal I (.n (val% «pcs_open» "glued_cond"))) :=
   isInK_add (isInK_word' 1) (isInK_mul h.midInK (isInK_word' 2))
 
 private theorem open_fin (h : OpenSide rd I) : openVal I (.n 142) + openVal I (.n 143) = 0 := by

@@ -78,9 +78,9 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
     exact hb.1.1.1.1
   obtain ⟨hfall, -⟩ := ends_walk hends hw
   obtain ⟨eC, eD, hC, hsplit⟩ := walk_take hfall 95
-  obtain ⟨k, hk, e0, e65, e107, hpar, -⟩ := claim_size (rd := r.img.read) hb hC fun e he ↦
+  obtain ⟨k, hk, eNsel, eNg, ePairs, hpar, -⟩ := claim_size (rd := r.img.read) hb hC fun e he ↦
     hes e (by rw [hsplit]; exact List.mem_append_left _ he)
-  exact claimFam_holds hk e0 e65 e107 hpar hx
+  exact claimFam_holds hk eNsel eNg ePairs hpar hx
 
 end
 

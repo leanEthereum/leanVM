@@ -117,12 +117,12 @@ theorem levelShp_eval {n i v : ℕ}
         (guest_const% PCS_MU_CAP + 4 * guest_const% LIG_POS_CAP) + m :=
       (Option.some.inj hv).symm
     rw [levelKidShps] at hm
-    obtain ⟨v0, m0, h0, t0, rfl⟩ := evalL_cons_some hm
-    obtain ⟨v1, m1, h1, t1, rfl⟩ := evalL_cons_some t0
-    obtain ⟨v2, m2, h2, t2, rfl⟩ := evalL_cons_some t1
-    obtain ⟨v3, m3, h3, t3, rfl⟩ := evalL_cons_some t2
-    obtain ⟨v4, m4, h4, t4, rfl⟩ := evalL_cons_some t3
-    obtain ⟨v5, m5, h5, t5, rfl⟩ := evalL_cons_some t4
+    obtain ⟨v0, m0, h0, t0, rfl⟩ := Shp.evalL_cons_some hm
+    obtain ⟨v1, m1, h1, t1, rfl⟩ := Shp.evalL_cons_some t0
+    obtain ⟨v2, m2, h2, t2, rfl⟩ := Shp.evalL_cons_some t1
+    obtain ⟨v3, m3, h3, t3, rfl⟩ := Shp.evalL_cons_some t2
+    obtain ⟨v4, m4, h4, t4, rfl⟩ := Shp.evalL_cons_some t3
+    obtain ⟨v5, m5, h5, t5, rfl⟩ := Shp.evalL_cons_some t4
     obtain rfl : m5 = 0 := (Option.some.inj t5).symm
     refine ⟨[v0, v1, v2, v3, v4, v5], rfl, fun j hj ↦ ?_, by rw [hvm]; simp [List.sum_cons]⟩
     interval_cases j

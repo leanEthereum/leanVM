@@ -77,16 +77,6 @@ theorem finalKidNames_nodup {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : (final
 
 /-! ## The words -/
 
-/-- The words of a list of shapes are its head's and its tail's. -/
-theorem evalL_cons_some {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ} {s : Shp} {ss : List Shp}
-    {v : ℕ} (h : Shp.evalL α cert ω (s :: ss) = some v) :
-    ∃ a b, s.eval α cert ω = some a ∧ Shp.evalL α cert ω ss = some b ∧ v = a + b := by
-  simp only [Shp.evalL] at h
-  split at h
-  · rename_i a b ha hb
-    exact ⟨a, b, ha, hb, (Option.some.inj h).symm⟩
-  · exact absurd h (by simp)
-
 /-- **The words of `finalShp`** are `pcs_final`'s frame, its two buffers and its six callees'
 words. -/
 theorem finalShp_eval {n v : ℕ}
@@ -98,12 +88,12 @@ theorem finalShp_eval {n v : ℕ}
         (2 ^ pcsYrCap + 4 * guest_const% LIG_POS_CAP) + vs.sum := by
   rw [finalShp, Shp.eval] at hv
   obtain ⟨m, hm, rfl⟩ := Option.map_eq_some_iff.mp hv
-  obtain ⟨v0, m0, h0, t0, rfl⟩ := evalL_cons_some hm
-  obtain ⟨v1, m1, h1, t1, rfl⟩ := evalL_cons_some t0
-  obtain ⟨v2, m2, h2, t2, rfl⟩ := evalL_cons_some t1
-  obtain ⟨v3, m3, h3, t3, rfl⟩ := evalL_cons_some t2
-  obtain ⟨v4, m4, h4, t4, rfl⟩ := evalL_cons_some t3
-  obtain ⟨v5, m5, h5, t5, rfl⟩ := evalL_cons_some t4
+  obtain ⟨v0, m0, h0, t0, rfl⟩ := Shp.evalL_cons_some hm
+  obtain ⟨v1, m1, h1, t1, rfl⟩ := Shp.evalL_cons_some t0
+  obtain ⟨v2, m2, h2, t2, rfl⟩ := Shp.evalL_cons_some t1
+  obtain ⟨v3, m3, h3, t3, rfl⟩ := Shp.evalL_cons_some t2
+  obtain ⟨v4, m4, h4, t4, rfl⟩ := Shp.evalL_cons_some t3
+  obtain ⟨v5, m5, h5, t5, rfl⟩ := Shp.evalL_cons_some t4
   obtain rfl : m5 = 0 := (Option.some.inj t5).symm
   refine ⟨[v0, v1, v2, v3, v4, v5], rfl, fun j hj ↦ ?_, by simp [List.sum_cons]⟩
   interval_cases j

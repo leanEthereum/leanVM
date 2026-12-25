@@ -268,6 +268,11 @@ theorem ood_exactOk : ∀ a ∈ oodArms, ExactOk a := by
     decide +kernel
   exact fun a ha ↦ .free (exactFreeG_of_callee (List.all_eq_true.mp h a ha))
 
+/-- Where `squeeze_point_from__L{mu}`, entered at `fp`, leaves the sponge after its squeezes: the
+run of its last permutation, in its frame. -/
+def spfRunAt (cert : FnId → V → ℕ) (mu fp : ℕ) : ℕ :=
+  fp + cert (spfName mu) (.n (16 * (mu - 2) + 13))
+
 /-- **The out-of-domain point's arm, placed**, at `mu` variables left, within a bound `v` of its
 leaf that is at least its frame: through the run of `S` at `t`, the point at `p` holding `z` and
 the `mu - 1` squeezes from `S`, it returns the pointer to the run of the state after them, in its
@@ -280,10 +285,8 @@ theorem pcs_ood_placed (hR : B1.VerifySub.DeployedRuns cert) {mu : ℕ} (hlo : p
     pcsSqueezeArms.getD (mu - pcsMuMin) 0 = spfName mu ∧
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 (spfName mu) Lin [t, z, p]
       (fun fp rets Lout ↦
-        rets = [ofK (addressOfIndex
-          (fp + cert (spfName mu) (.n (16 * (mu - 2) + 13))))] ∧
-        Lout = [(fp + cert (spfName mu) (.n (16 * (mu - 2) + 13)),
-          cellsList ((⟨S, []⟩ : Fs).squeezeN (mu - 1)).2.state)])
+        rets = [ofK (addressOfIndex (spfRunAt cert mu fp))] ∧
+        Lout = [(spfRunAt cert mu fp, cellsList ((⟨S, []⟩ : Fs).squeezeN (mu - 1)).2.state)])
       (PlacedT (armShp pcsSqueezeArms (mu - pcsMuMin) []) []) v := by
   have h6 : pcsMuMin = 6 := rfl
   have hlt : mu - pcsMuMin < oodArms.length := by

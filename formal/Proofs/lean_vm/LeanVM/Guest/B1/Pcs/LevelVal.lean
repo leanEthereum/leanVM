@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Pcs.LevelKids
 public import LeanVM.Guest.B1.Pcs.FlatExact
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 import LeanVM.Guest.B1.Bits.GrindData
 import Mathlib.Tactic.IntervalCases
 
@@ -21,7 +23,6 @@ unconstrained, its loads lie in those words and its events are exact.
 
 * `levelW`: the words of the honest call of the accepted level `H`, entered at `fp`; the pointers
   `p1`, `p2`, `p3` the fold rounds, the out-of-domain point and the positions return are free.
-* `LevelValAt`, `levelVal_at`: the honest valuation's values the composition reads.
 * **`level_body_holds`**: on a memory defined below `2^16` holding the caller's words and the
   states behind the six pointers, the body holds at `levelVal rd (levelW …)` under the trivial
   call relation.
@@ -92,101 +93,13 @@ def levelW (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) (lvE lsE pt
   r2 := (digestOdd H.root).getD 2 0
   q3 := ptr (levelFsAt cert i fp)
 
-/-! ## The valuation's values -/
+/-! ## The inlined grind's values -/
 
-/-- **The values of the honest valuation the composition reads**: the parameters, the record's
-start, the selectors and the counts, the buffers, what the callees take and return, and the three
-runs' pointers. -/
-structure LevelValAt (σ : Val) (W : LevelWords) : Prop where
-  n0 : σ (.n 0) = W.lv
-  n1 : σ (.n 1) = W.ls
-  n2 : σ (.n 2) = W.pt
-  n3 : σ (.n 3) = W.tabs
-  n4 : σ (.n 4) = W.fs0
-  n5 : σ (.n 5) = W.cur
-  n6 : σ (.n 6) = W.claim
-  n7 : σ (.n 7) = gen ^ W.bits
-  n9 : σ (.n 9) = gen ^ W.mm
-  n10 : σ (.n 10) = gen ^ W.pair
-  n11 : σ (.n 11) = gen ^ W.q
-  n12 : σ (.n 12) = W.wsel
-  n13 : σ (.n 13) = W.ood
-  n14 : σ (.n 14) = W.queries
-  n35 : σ (.n 35) = word (2 ^ W.folds) 0
-  n36 : σ (.n 36) = W.p1
-  n37 : σ (.n 37) = W.cur1
-  n38 : σ (.n 38) = W.claim1
-  n76 : σ (.n 76) = challengeOf W.S2
-  n77 : σ (.n 77) = W.q1
-  n78 : σ (.n 78) = W.p2
-  n118 : σ (.n 118) = powLane W.Q
-  n121 : σ (.n 121) = challengeOf W.Q
-  n171 : σ (.n 171) = W.q2
-  n173 : σ (.n 173) = gen ^ (W.sq + 2)
-  n174 : σ (.n 174) = W.p3
-  n195 : σ (.n 195) = W.lam
-  n197 : σ (.n 197) = zeroOf W.lam
-  n200 : σ (.n 200) = W.capsel
-  n201 : σ (.n 201) = W.r0
-  n202 : σ (.n 202) = W.r1
-  n203 : σ (.n 203) = W.r2
-  n212 : σ (.n 212) = W.lam ^ W.q
-  n214 : σ (.n 214) = W.q3
-
-/-- The query permutation's two lanes at the honest valuation: its challenge and its
-proof-of-work lane. -/
-theorem levelVal_lanes (rd : Reader) (W : LevelWords) :
-    levelVal rd W (.n 121) = challengeOf W.Q ∧ levelVal rd W (.n 118) = powLane W.Q := by
-  have H : ∀ k, k < 122 → levelVal rd W (.n k) = (levelHeadVals rd W).getD k 0 :=
-    fun k hk ↦ levelVal_head hk
-  have hcl : ChallengeLanesOk (levelVal rd W) (.n 102) (.n 103) 115 :=
-    challengeLanesOk_of_vals (by rw [H 103 (by omega)]; rfl) fun i hi ↦ by
-      rw [H (115 + i) (by omega), H 102 (by omega), H 103 (by omega)]
-      interval_cases i <;> rfl
-  exact challengeLanesT_values (S := W.Q) hcl ((H 102 (by omega)).trans rfl)
-    ((H 103 (by omega)).trans rfl)
-
-/-- **The honest valuation's values.** -/
-theorem levelVal_at (rd : Reader) (W : LevelWords) : LevelValAt (levelVal rd W) W where
-  n0 := (levelVal_head (by omega)).trans rfl
-  n1 := (levelVal_head (by omega)).trans rfl
-  n2 := (levelVal_head (by omega)).trans rfl
-  n3 := (levelVal_head (by omega)).trans rfl
-  n4 := (levelVal_head (by omega)).trans rfl
-  n5 := (levelVal_head (by omega)).trans rfl
-  n6 := (levelVal_head (by omega)).trans rfl
-  n7 := (levelVal_head (by omega)).trans rfl
-  n9 := (levelVal_head (by omega)).trans rfl
-  n10 := (levelVal_head (by omega)).trans rfl
-  n11 := (levelVal_head (by omega)).trans rfl
-  n12 := (levelVal_head (by omega)).trans rfl
-  n13 := (levelVal_head (by omega)).trans rfl
-  n14 := (levelVal_head (by omega)).trans rfl
-  n35 := (levelVal_head (by omega)).trans rfl
-  n36 := (levelVal_head (by omega)).trans rfl
-  n37 := (levelVal_head (by omega)).trans rfl
-  n38 := (levelVal_head (by omega)).trans rfl
-  n76 := (levelVal_head (by omega)).trans rfl
-  n77 := (levelVal_head (by omega)).trans rfl
-  n78 := (levelVal_head (by omega)).trans rfl
-  n118 := (levelVal_lanes rd W).2
-  n121 := (levelVal_lanes rd W).1
-  n171 := (levelVal_tail (by omega) (by omega)).trans rfl
-  n173 := (levelVal_tail (by omega) (by omega)).trans rfl
-  n174 := (levelVal_tail (by omega) (by omega)).trans rfl
-  n195 := (levelVal_tail (by omega) (by omega)).trans rfl
-  n197 := (levelVal_tail (by omega) (by omega)).trans rfl
-  n200 := (levelVal_tail (by omega) (by omega)).trans rfl
-  n201 := (levelVal_tail (by omega) (by omega)).trans rfl
-  n202 := (levelVal_tail (by omega) (by omega)).trans rfl
-  n203 := (levelVal_tail (by omega) (by omega)).trans rfl
-  n212 := (levelVal_tail (by omega) (by omega)).trans rfl
-  n214 := (levelVal_tail (by omega) (by omega)).trans rfl
-
-/-- The inlined grind's own values at the honest valuation. -/
+/-- The inlined grind's own values at the honest valuation, from its first on. -/
 theorem levelVal_gcVals {rd : Reader} {W : LevelWords} :
     ∀ k, 2 ≤ k → k < gcLen queryGrind →
-      levelVal rd W (.n (122 + k - 2)) = gcVals rd queryGrind (powLane W.Q) W.tabs k :=
+      levelVal rd W (.n (valf% «pcs_level» "grind[0]" + k - 2)) =
+        gcVals rd queryGrind (powLane W.Q) W.tabs k :=
   fun k h2 hk ↦ levelVal_gc h2 (by rw [gcLen_queryGrind] at hk; exact hk)
 
 /-! ## The body -/
@@ -319,14 +232,14 @@ start, its glue cells, the next start), the shape (the queries' count, the five 
 squeezes', the selector of the variables left), the stream's cursor after the fold rounds, one of
 the three returned states' pointers, or a table read of the inlined grind. -/
 def levelLoadOk (q : V × ℕ) : Bool :=
-  (decide (q.1 = .n 0) && (decide (q.2 < 5) || decide (lvQueries ≤ q.2 ∧ q.2 < lvQueries + 5) ||
-    decide (pcsLv ≤ q.2 ∧ q.2 < pcsLv + 5))) ||
-  (decide (q.1 = .n 1) && (decide (q.2 = lsQ) || decide (lsSqz ≤ q.2 ∧ q.2 < lsSqz + 5) ||
-    decide (lsMusel ≤ q.2 ∧ q.2 < lsMusel + 2))) ||
-  (decide (q.1 = .n 37) && decide (q.2 < 4)) ||
-  ((decide (q.1 = .n 36) || decide (q.1 = .n 78) || decide (q.1 = .n 174)) &&
-    decide (8 ≤ q.2 ∧ q.2 < 13)) ||
-  gcLoadOk queryGrind 122 q
+  (decide (q.1 = .n (valf% «pcs_level» "lv")) && (decide (q.2 < 5) ||
+    decide (lvQueries ≤ q.2 ∧ q.2 < lvQueries + 5) || decide (pcsLv ≤ q.2 ∧ q.2 < pcsLv + 5))) ||
+  (decide (q.1 = .n (valf% «pcs_level» "ls")) && (decide (q.2 = lsQ) ||
+    decide (lsSqz ≤ q.2 ∧ q.2 < lsSqz + 5) || decide (lsMusel ≤ q.2 ∧ q.2 < lsMusel + 2))) ||
+  (decide (q.1 = .n (valf% «pcs_level» "cursor@2")) && decide (q.2 < 4)) ||
+  ((decide (q.1 = .n (valf% «pcs_level» "fs0@2")) || decide (q.1 = .n (valf% «pcs_level» "zp")) ||
+      decide (q.1 = .n (valf% «pcs_level» "fs0@3"))) && decide (8 ≤ q.2 ∧ q.2 < 13)) ||
+  gcLoadOk queryGrind (valf% «pcs_level» "grind[0]") q
 
 /-- Every load of the body is one of `levelLoadOk`. -/
 theorem levelPre_loads (folds : ℕ) (tree : FnId) :
@@ -343,20 +256,25 @@ theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : �
     (hlsm : (lsE + lsMusel, w2) ∈ L) (h2l : w2.length = 2) (hcur : (curE, ws ++ tl) ∈ L)
     (hwsl : ws.length = m) (htl : tl.length = 4) (hsq : (sqE, expTabAllWords) ∈ L)
     (hc1 : c1.length = 13) (hc2 : c2.length = 13) (h3 : (a3, c3) ∈ L3) (hc3 : c3.length = 13)
-    (s0 : σ (.n 0) = ptr lvE) (s1 : σ (.n 1) = ptr lsE) (s37 : σ (.n 37) = ptr (curE + m))
-    (s36 : σ (.n 36) = ptr a1) (s78 : σ (.n 78) = ptr a2) (s174 : σ (.n 174) = ptr a3)
+    (sLv : σ (.n (valf% «pcs_level» "lv")) = ptr lvE)
+    (sLs : σ (.n (valf% «pcs_level» "ls")) = ptr lsE)
+    (sCur1 : σ (.n (valf% «pcs_level» "cursor@2")) = ptr (curE + m))
+    (sP1 : σ (.n (valf% «pcs_level» "fs0@2")) = ptr a1)
+    (sP2 : σ (.n (valf% «pcs_level» "zp")) = ptr a2)
+    (sP3 : σ (.n (valf% «pcs_level» "fs0@3")) = ptr a3)
     (G : ∀ j, 2 ≤ j → j < gcLen queryGrind →
-      σ (.n (122 + j - 2)) = gcVals rd queryGrind w (ptr sqE * gen ^ winTabAt) j) {q : V × ℕ}
+      σ (.n (valf% «pcs_level» "grind[0]" + j - 2)) =
+        gcVals rd queryGrind w (ptr sqE * gen ^ winTabAt) j) {q : V × ℕ}
     (hq : levelLoadOk q = true) :
     ∃ j, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex j ∧
       (RegionL L j ∨ RegionL [(a1, c1)] j ∨ RegionL [(a2, c2)] j ∨ RegionL L3 j) := by
   obtain ⟨v, off⟩ := q
   simp only [levelLoadOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hq
-  rcases hq with (((⟨rfl, h⟩ | ⟨rfl, h⟩) | ⟨rfl, h⟩) | ⟨h36, h⟩) | h
+  rcases hq with (((⟨rfl, h⟩ | ⟨rfl, h⟩) | ⟨rfl, h⟩) | ⟨hp, h⟩) | h
   · -- the record
     refine ⟨lvE + off, by
-      show (σ (.n 0)).limb 0 * addressOfIndex off = _
-      rw [s0]
+      show (σ (.n (valf% «pcs_level» "lv"))).limb 0 * addressOfIndex off = _
+      rw [sLv]
       exact ptr_limb _ off, Or.inl ?_⟩
     rcases h with (h | h) | h
     · exact regionL_within hlv le_rfl le_rfl (Nat.le_add_right _ _) (by omega)
@@ -364,8 +282,8 @@ theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : �
     · exact regionL_within hnext le_rfl le_rfl (by omega) (by omega)
   · -- the shape
     refine ⟨lsE + off, by
-      show (σ (.n 1)).limb 0 * addressOfIndex off = _
-      rw [s1]
+      show (σ (.n (valf% «pcs_level» "ls"))).limb 0 * addressOfIndex off = _
+      rw [sLs]
       exact ptr_limb _ off, Or.inl ?_⟩
     rcases h with (h | h) | h
     · exact regionL_within hlsq le_rfl le_rfl (by omega) (by omega)
@@ -373,27 +291,27 @@ theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : �
     · exact regionL_within hlsm le_rfl le_rfl (by omega) (by omega)
   · -- the stream's four words past the fold rounds'
     refine ⟨curE + m + off, by
-      show (σ (.n 37)).limb 0 * addressOfIndex off = _
-      rw [s37]
+      show (σ (.n (valf% «pcs_level» "cursor@2"))).limb 0 * addressOfIndex off = _
+      rw [sCur1]
       exact ptr_limb _ off, Or.inl ?_⟩
     exact regionL_within hcur (Nat.le_add_right _ _)
       (show curE + m + 4 ≤ curE + (ws ++ tl).length by rw [List.length_append]; omega)
       (Nat.le_add_right _ _) (by omega)
   · -- a returned state's capacity
-    rcases h36 with (rfl | rfl) | rfl
+    rcases hp with (rfl | rfl) | rfl
     · exact ⟨a1 + off, by
-        show (σ (.n 36)).limb 0 * addressOfIndex off = _
-        rw [s36]
+        show (σ (.n (valf% «pcs_level» "fs0@2"))).limb 0 * addressOfIndex off = _
+        rw [sP1]
         exact ptr_limb _ off, Or.inr (Or.inl ⟨_, List.mem_singleton_self _, Nat.le_add_right _ _,
           by show a1 + off < a1 + c1.length; omega⟩)⟩
     · exact ⟨a2 + off, by
-        show (σ (.n 78)).limb 0 * addressOfIndex off = _
-        rw [s78]
+        show (σ (.n (valf% «pcs_level» "zp"))).limb 0 * addressOfIndex off = _
+        rw [sP2]
         exact ptr_limb _ off, Or.inr (Or.inr (Or.inl ⟨_, List.mem_singleton_self _,
           Nat.le_add_right _ _, by show a2 + off < a2 + c2.length; omega⟩))⟩
     · exact ⟨a3 + off, by
-        show (σ (.n 174)).limb 0 * addressOfIndex off = _
-        rw [s174]
+        show (σ (.n (valf% «pcs_level» "fs0@3"))).limb 0 * addressOfIndex off = _
+        rw [sP3]
         exact ptr_limb _ off, Or.inr (Or.inr (Or.inr ⟨_, h3, Nat.le_add_right _ _,
           by show a3 + off < a3 + c3.length; omega⟩))⟩
   · -- the inlined grind's table reads
@@ -439,7 +357,9 @@ theorem level_exact (i : ℕ) {C : CallRel} {rd rd0 : Reader} {σ : Val}
     (hdo : ∀ s ∈ levelPre (levelFold i) (treeFn i), DispOk σ s) {kret : List E → Prop}
     (hh : Stmt.HoldsList C rd σ (levelBody (levelFold i) (treeFn i)) False kret)
     (hv : ∀ k, 2 ≤ k → k < gcLen queryGrind →
-      σ (.n (122 + k - 2)) = gcVals rd0 queryGrind (σ (.n 118)) (σ (.n 3)) k) :
+      σ (.n (valf% «pcs_level» "grind[0]" + k - 2)) =
+        gcVals rd0 queryGrind (σ (.n (valf% «pcs_level» "pow0")))
+          (σ (.n (valf% «pcs_level» "tabs"))) k) :
     ∀ e ∈ (levelPre (levelFold i) (treeFn i)).flatMap (flEvs σ), e.Exact rd σ := by
   obtain ⟨fn, hfind, -, hbody⟩ := levelFn_is i
   have hpin : Stmt.blockPinOk (fun a ↦ isComputed a && !isWin a) pinsAll []

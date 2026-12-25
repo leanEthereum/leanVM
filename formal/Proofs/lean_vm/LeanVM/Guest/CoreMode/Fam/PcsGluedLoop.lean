@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Pcs.OpenBody
 public import LeanVM.Core.Memory.Straight
 import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_open_loop1»
 import Mathlib.Tactic.Ring
 
 /-!
@@ -39,24 +41,60 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
+/-- `pcs_open_loop1`'s values: its parameters, the counter `xl` first; `after`, the coordinates past
+the level's folds; the level's record `lv` and shape `ls`; what `pcs_glued` is called on; the
+loop's condition and its next counter. -/
+abbrev gvXl : V := .n (val% «pcs_open_loop1» "xl")
+abbrev gvBound : V := .n (val% «pcs_open_loop1» "bound")
+abbrev gvChain : V := .n (val% «pcs_open_loop1» "chain")
+abbrev gvLevels : V := .n (val% «pcs_open_loop1» "levels")
+abbrev gvPt : V := .n (val% «pcs_open_loop1» "pt")
+abbrev gvPt1 : V := .n (val% «pcs_open_loop1» "pt1")
+abbrev gvAcc : V := .n (val% «pcs_open_loop1» "acc")
+abbrev gvAfter0 : V := .n (val% «pcs_open_loop1» "after~0")
+abbrev gvAfter1 : V := .n (val% «pcs_open_loop1» "after~1")
+abbrev gvAfter2 : V := .n (val% «pcs_open_loop1» "after~2")
+abbrev gvAfter3 : V := .n (val% «pcs_open_loop1» "after~3")
+abbrev gvAfter : V := .n (val% «pcs_open_loop1» "after")
+abbrev gvLv0 : V := .n (val% «pcs_open_loop1» "lv~0")
+abbrev gvLv1 : V := .n (val% «pcs_open_loop1» "lv~1")
+abbrev gvLv2 : V := .n (val% «pcs_open_loop1» "lv~2")
+abbrev gvLv3 : V := .n (val% «pcs_open_loop1» "lv~3")
+abbrev gvLv : V := .n (val% «pcs_open_loop1» "lv")
+abbrev gvLs0 : V := .n (val% «pcs_open_loop1» "ls~0")
+abbrev gvLs1 : V := .n (val% «pcs_open_loop1» "ls~1")
+abbrev gvLs2 : V := .n (val% «pcs_open_loop1» "ls~2")
+abbrev gvLs3 : V := .n (val% «pcs_open_loop1» "ls~3")
+abbrev gvLs : V := .n (val% «pcs_open_loop1» "ls")
+abbrev gvPtAfter : V := .n (val% «pcs_open_loop1» "pt_after")
+abbrev gvPt1After : V := .n (val% «pcs_open_loop1» "pt1_after")
+abbrev gvAccAt0 : V := .n (val% «pcs_open_loop1» "acc_at~0")
+abbrev gvAccAt : V := .n (val% «pcs_open_loop1» "acc_at")
+abbrev gvCond0 : V := .n (val% «pcs_open_loop1» "cond~0")
+abbrev gvCond1 : V := .n (val% «pcs_open_loop1» "cond~1")
+abbrev gvCond : V := .n (val% «pcs_open_loop1» "cond")
+abbrev gvNext0 : V := .n (val% «pcs_open_loop1» "next~0")
+abbrev gvNext : V := .n (val% «pcs_open_loop1» "next")
+
 /-- The loop's statements before its `ret`. -/
 def gluedLoopP : List Stmt :=
-  [.atom (.const (.n 7) (word (2 ^ pcsFold0) 0)),
-    .atom (.mul (.n 8) (.n 0) (.n 0)), .atom (.mul (.n 9) (.n 8) (.n 8)),
-    .atom (.mul (.n 10) (.n 9) (.n 0)), .atom (.mul (.n 11) (.n 7) (.n 10)),
-    .atom (.mul (.n 12) (.n 0) (.n 0)), .atom (.mul (.n 13) (.n 12) (.n 12)),
-    .atom (.mul (.n 14) (.n 13) (.n 0)), .atom (.mul (.n 15) (.n 14) (.n 14)),
-    .atom (.mul (.n 16) (.n 2) (.n 15)),
-    .atom (.mul (.n 17) (.n 0) (.n 0)), .atom (.mul (.n 18) (.n 17) (.n 17)),
-    .atom (.mul (.n 19) (.n 18) (.n 0)), .atom (.mul (.n 20) (.n 19) (.n 19)),
-    .atom (.mul (.n 21) (.n 3) (.n 20)),
-    .atom (.mul (.n 22) (.n 4) (.n 11)), .atom (.mul (.n 23) (.n 5) (.n 11)),
-    .atom (.mul (.n 24) (.n 0) (.n 0)), .atom (.mul (.n 25) (.n 6) (.n 24)),
-    .call fn_idx% «pcs_glued» [.n 16, .n 21, .n 22, .n 23, .n 25] [],
-    .atom (.const (.n 26) (word 2 0)), .atom (.mul (.n 27) (.n 0) (.n 26)),
-    .atom (.add (.n 28) (.n 27) (.n 1)), .atom (.const (.n 29) (word 2 0)),
-    .atom (.mul (.n 30) (.n 0) (.n 29)),
-    .callIf (.n 28) fn_idx% «pcs_open_loop1» [.n 30, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6]]
+  [.atom (.const gvAfter0 (word (2 ^ pcsFold0) 0)),
+    .atom (.mul gvAfter1 gvXl gvXl), .atom (.mul gvAfter2 gvAfter1 gvAfter1),
+    .atom (.mul gvAfter3 gvAfter2 gvXl), .atom (.mul gvAfter gvAfter0 gvAfter3),
+    .atom (.mul gvLv0 gvXl gvXl), .atom (.mul gvLv1 gvLv0 gvLv0),
+    .atom (.mul gvLv2 gvLv1 gvXl), .atom (.mul gvLv3 gvLv2 gvLv2),
+    .atom (.mul gvLv gvChain gvLv3),
+    .atom (.mul gvLs0 gvXl gvXl), .atom (.mul gvLs1 gvLs0 gvLs0),
+    .atom (.mul gvLs2 gvLs1 gvXl), .atom (.mul gvLs3 gvLs2 gvLs2),
+    .atom (.mul gvLs gvLevels gvLs3),
+    .atom (.mul gvPtAfter gvPt gvAfter), .atom (.mul gvPt1After gvPt1 gvAfter),
+    .atom (.mul gvAccAt0 gvXl gvXl), .atom (.mul gvAccAt gvAcc gvAccAt0),
+    .call fn_idx% «pcs_glued» [gvLv, gvLs, gvPtAfter, gvPt1After, gvAccAt] [],
+    .atom (.const gvCond0 (word 2 0)), .atom (.mul gvCond1 gvXl gvCond0),
+    .atom (.add gvCond gvCond1 gvBound), .atom (.const gvNext0 (word 2 0)),
+    .atom (.mul gvNext gvXl gvNext0),
+    .callIf gvCond fn_idx% «pcs_open_loop1»
+      [gvNext, gvBound, gvChain, gvLevels, gvPt, gvPt1, gvAcc]]
 
 end
 
@@ -97,53 +135,55 @@ theorem gluedLoop_semF {rd : Reader} {Cf : CFun} (hbody : Cf.fn.body = openLoop1
     (hsm : Cf.sm Cf.fn.id = some gluedLoopSem) (hsg : Cf.sm fn_idx% «pcs_glued» = some gluedSem)
     (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) {l m : ℕ}
-    (hl : σ (.n 0) = gen ^ l) (hm : σ (.n 1) = gen ^ m) (hlm : l < m) (hm32 : m < 2 ^ 32) :
+    (hl : σ gvXl = gen ^ l) (hm : σ gvBound = gen ^ m) (hlm : l < m) (hm32 : m < 2 ^ 32) :
     SemF Cf rd σ := by
   have hw : walk σ Cf.fn.body = .ret (gluedLoopP.flatMap (slEvs σ)) [] := by
     rw [hbody, gluedLoop_body]
     exact walk_straight σ [] gluedLoopP gluedLoopP_straight
   have hps : Cf.fn.params.map σ =
-      [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6)] := by
+      [σ gvXl, σ gvBound, σ gvChain, σ gvLevels, σ gvPt, σ gvPt1, σ gvAcc] := by
     rw [hpar]; rfl
   -- the block's atoms hold
   have hat : ∀ a, Stmt.atom a ∈ gluedLoopP → a.Holds rd σ := fun a ha ↦
     hholds _ _ hw _ (atom_mem_slEvs ha)
-  have c7 : σ (.n 7) = word (2 ^ pcsFold0) 0 := hat (.const _ _) (by simp [gluedLoopP])
-  have m8 : σ (.n 8) = σ (.n 0) * σ (.n 0) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m9 : σ (.n 9) = σ (.n 8) * σ (.n 8) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m10 : σ (.n 10) = σ (.n 9) * σ (.n 0) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m11 : σ (.n 11) = σ (.n 7) * σ (.n 10) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m12 : σ (.n 12) = σ (.n 0) * σ (.n 0) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m13 : σ (.n 13) = σ (.n 12) * σ (.n 12) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m14 : σ (.n 14) = σ (.n 13) * σ (.n 0) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m15 : σ (.n 15) = σ (.n 14) * σ (.n 14) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m16 : σ (.n 16) = σ (.n 2) * σ (.n 15) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m17 : σ (.n 17) = σ (.n 0) * σ (.n 0) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m18 : σ (.n 18) = σ (.n 17) * σ (.n 17) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m19 : σ (.n 19) = σ (.n 18) * σ (.n 0) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m20 : σ (.n 20) = σ (.n 19) * σ (.n 19) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m21 : σ (.n 21) = σ (.n 3) * σ (.n 20) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m22 : σ (.n 22) = σ (.n 4) * σ (.n 11) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have m23 : σ (.n 23) = σ (.n 5) * σ (.n 11) := hat (.mul _ _ _) (by simp [gluedLoopP])
-  have c29 : σ (.n 29) = word 2 0 := hat (.const _ _) (by simp [gluedLoopP])
-  have m30 : σ (.n 30) = σ (.n 0) * σ (.n 29) := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have cAfter0 : σ gvAfter0 = word (2 ^ pcsFold0) 0 := hat (.const _ _) (by simp [gluedLoopP])
+  have mAfter1 : σ gvAfter1 = σ gvXl * σ gvXl := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mAfter2 : σ gvAfter2 = σ gvAfter1 * σ gvAfter1 := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mAfter3 : σ gvAfter3 = σ gvAfter2 * σ gvXl := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mAfter : σ gvAfter = σ gvAfter0 * σ gvAfter3 := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mLv0 : σ gvLv0 = σ gvXl * σ gvXl := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mLv1 : σ gvLv1 = σ gvLv0 * σ gvLv0 := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mLv2 : σ gvLv2 = σ gvLv1 * σ gvXl := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mLv3 : σ gvLv3 = σ gvLv2 * σ gvLv2 := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mLv : σ gvLv = σ gvChain * σ gvLv3 := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mLs0 : σ gvLs0 = σ gvXl * σ gvXl := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mLs1 : σ gvLs1 = σ gvLs0 * σ gvLs0 := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mLs2 : σ gvLs2 = σ gvLs1 * σ gvXl := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mLs3 : σ gvLs3 = σ gvLs2 * σ gvLs2 := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mLs : σ gvLs = σ gvLevels * σ gvLs3 := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mPtAfter : σ gvPtAfter = σ gvPt * σ gvAfter := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have mPt1After : σ gvPt1After = σ gvPt1 * σ gvAfter := hat (.mul _ _ _) (by simp [gluedLoopP])
+  have cNext0 : σ gvNext0 = word 2 0 := hat (.const _ _) (by simp [gluedLoopP])
+  have mNext : σ gvNext = σ gvXl * σ gvNext0 := hat (.mul _ _ _) (by simp [gluedLoopP])
   have hgen : word 2 0 = gen ^ 1 := word_two_pow (a := 1) (by decide)
   -- the iteration's arguments are level `l`'s
-  have hargs : [σ (.n 16), σ (.n 21), σ (.n 22), σ (.n 23)] =
-      gluedWords (σ (.n 2)) (σ (.n 3)) (σ (.n 4)) (σ (.n 5)) l := by
-    have h7 : σ (.n 7) = gen ^ pcsFold0 := by rw [c7, word_two_pow (by decide)]
+  have hargs : [σ gvLv, σ gvLs, σ gvPtAfter, σ gvPt1After] =
+      gluedWords (σ gvChain) (σ gvLevels) (σ gvPt) (σ gvPt1) l := by
+    have hAfter0 : σ gvAfter0 = gen ^ pcsFold0 := by rw [cAfter0, word_two_pow (by decide)]
     simp only [gluedWords, List.cons.injEq, and_true]
     refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [m16, m15, m14, m13, m12, hl, show pcsLv = 10 from rfl]; ring
-    · rw [m21, m20, m19, m18, m17, hl, show pcsLs = 10 from rfl]; ring
-    · rw [m22, m11, h7, m10, m9, m8, hl, show pcsFold = 5 from rfl]; ring
-    · rw [m23, m11, h7, m10, m9, m8, hl, show pcsFold = 5 from rfl]; ring
-  have hnext : σ (.n 30) = gen ^ (l + 1) := by rw [m30, c29, hgen, hl, ← pow_add]
+    · rw [mLv, mLv3, mLv2, mLv1, mLv0, hl, show pcsLv = 10 from rfl]; ring
+    · rw [mLs, mLs3, mLs2, mLs1, mLs0, hl, show pcsLs = 10 from rfl]; ring
+    · rw [mPtAfter, mAfter, hAfter0, mAfter3, mAfter2, mAfter1, hl, show pcsFold = 5 from rfl]
+      ring
+    · rw [mPt1After, mAfter, hAfter0, mAfter3, mAfter2, mAfter1, hl, show pcsFold = 5 from rfl]
+      ring
+  have hnext : σ gvNext = gen ^ (l + 1) := by rw [mNext, cNext0, hgen, hl, ← pow_add]
   -- a call event is `pcs_glued`'s, or the next iteration's
   have hcall : ∀ {g args rets}, Ev.call g args rets ∈ gluedLoopP.flatMap (slEvs σ) →
-      (g = fn_idx% «pcs_glued» ∧ args = [.n 16, .n 21, .n 22, .n 23, .n 25] ∧ rets = []) ∨
+      (g = fn_idx% «pcs_glued» ∧ args = [gvLv, gvLs, gvPtAfter, gvPt1After, gvAccAt] ∧ rets = []) ∨
       (g = fn_idx% «pcs_open_loop1» ∧ args =
-          [.n 30, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6] ∧ rets = []) :=
+          [gvNext, gvBound, gvChain, gvLevels, gvPt, gvPt1, gvAcc] ∧ rets = []) :=
     fun {g args rets} he ↦ by
       rcases ev_call_mem he with h | ⟨c, h, hr, -⟩
       · simp [gluedLoopP] at h

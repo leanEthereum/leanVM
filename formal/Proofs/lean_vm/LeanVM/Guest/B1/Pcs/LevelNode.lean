@@ -99,20 +99,24 @@ theorem levelPre_taken (folds : ℕ) (tree : FnId) (σ : Val) :
 /-- The body's two `HeapBuf`s: the out-of-domain point's and the query records'. -/
 theorem levelPre_allocs (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).filterMap Main.Stmt.allocSz =
-      [(.n 13, .inl (pcsMuMin + pcsMus)), (.n 14, .inl (4 * guest_const% LIG_POS_CAP))] := rfl
+      [(.n (valf% «pcs_level» "ood"), .inl (pcsMuMin + pcsMus)),
+        (.n (valf% «pcs_level» "queries"), .inl (4 * guest_const% LIG_POS_CAP))] := rfl
 
 /-- The body's three frame pointers: to the runs of the next root's permutation, the query
 grind's and `λ`'s. -/
 theorem levelPre_addrs (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).filterMap Main.Stmt.addrS =
-      [(.n 77, .n 61), (.n 171, .n 102), (.n 214, .n 180)] := rfl
+      [(.n (valf% «pcs_level» "sz.ptr"), .n (valf% «pcs_level» "sz[0]")),
+        (.n (valf% «pcs_level» "sq.ptr"), .n (valf% «pcs_level» "sq[0]")),
+        (.n (valf% «pcs_level» "sl.ptr"), .n (valf% «pcs_level» "sl[0]"))] := rfl
 
 -- An `rfl` over the template at any `folds` and `tree`: its length passes the default depth.
 set_option maxRecDepth 100000 in
 /-- The body's frame runs, thirteen cells each. -/
 theorem levelPre_runs (folds : ℕ) (tree : FnId) (σ : Val) :
-    runs ((levelPre folds tree).flatMap (flEvs σ)) = [(.n 61, 13), (.n 102, 13), (.n 180, 13)] :=
-  rfl
+    runs ((levelPre folds tree).flatMap (flEvs σ)) =
+      [(.n (valf% «pcs_level» "sz[0]"), 13), (.n (valf% «pcs_level» "sq[0]"), 13),
+        (.n (valf% «pcs_level» "sl[0]"), 13)] := rfl
 
 /-- **The body's computed hints but the inline grind's window hints are pinned**, at both
 specializations, one kernel check. -/

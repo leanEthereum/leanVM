@@ -70,22 +70,23 @@ theorem openPre_noLoadIte : openPre.all noLoadIte = true := by decide +kernel
 theorem open_pinned : Stmt.blockNextOk isComputed pinsInverse openBody = true := by decide +kernel
 
 /-- **The ten frames `pcs_open` sets up**, at the arm `i` of its two dispatches: the shape record,
-level `0`, the loop over the levels after it, entered unless its condition (the value `83`) is
-zero, the final level, the closing point's `1 +`, the loop over the glued weights, entered unless
-its condition (the value `111`) is zero, and the four eq chains. -/
+level `0`, the loop over the levels after it, entered unless its condition `levels_cond` is zero,
+the final level, the closing point's `1 +`, the loop over the glued weights, entered unless its
+condition `glued_cond` is zero, and the four eq chains. -/
 noncomputable def openCalls (i : ℕ) (σ : Val) : List Call :=
   [⟨shapeFns.getD i 0, [.n (val% «pcs_open» "shape")], [.n 16], true⟩,
     ⟨fn_idx% «pcs_level__L1_L6»,
       [.n (val% «pcs_open» "chain"), .n 81, .n (val% «pcs_open» "pt"), .n 4], [], true⟩,
     ⟨fn_idx% «pcs_open_loop0»,
       [.n 84, .n (val% «pcs_open» "final[0]"), .n (val% «pcs_open» "chain"), .n 86,
-        .n (val% «pcs_open» "pt"), .n 4], [], decide (σ (.n 83) ≠ 0)⟩,
+        .n (val% «pcs_open» "pt"), .n 4], [], decide (σ (.n (val% «pcs_open» "levels_cond")) ≠ 0)⟩,
     ⟨fn_idx% «pcs_final», [.n 91, .n 98, .n 104, .n 4, .n (val% «pcs_open» "claim~20")],
       [.n (val% «pcs_open» "claim"), .n (val% «pcs_open» "yr_at_tail")], true⟩,
     ⟨plusOneArms.getD i 0, [.n 8, .n (val% «pcs_open» "pt")], [.n 108], true⟩,
     ⟨fn_idx% «pcs_open_loop1»,
       [.n 112, .n (val% «pcs_open» "final[0]"), .n (val% «pcs_open» "chain"), .n 114,
-        .n (val% «pcs_open» "pt"), .n 8, .n 10], [], decide (σ (.n 111) ≠ 0)⟩,
+        .n (val% «pcs_open» "pt"), .n 8, .n 10], [],
+      decide (σ (.n (val% «pcs_open» "glued_cond")) ≠ 0)⟩,
     ⟨fn_idx% «eq_prefix_chain», [.n 11, .n 118, .n 2, .n 120, .n (val% «pcs_open» "rest")], [],
       true⟩,
     ⟨fn_idx% «eq_prefix_chain», [.n 122, .n 124, .n 125, .n 8, .n 126], [], true⟩,
@@ -303,7 +304,7 @@ theorem openNode_placedT {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     (hv : (Memory.Tree.node fn_idx% «pcs_open» σ bufs ks).Valid coreProgram rd args rets)
     (hdo : ∀ s ∈ openPre, DispOk σ s) (h0 : logG (σ (.n 0)) = n - pcsMinVars)
     (hws : Dest.words rd σ (.heap (.n (val% «pcs_open» "stream")) 0 pcsStreamCap) = ws)
-    (hskip : σ (.n 83) = 0 → ops.length = 2)
+    (hskip : σ (.n (val% «pcs_open» "levels_cond")) = 0 → ops.length = 2)
     (hK : KidsT (flatCalls openPre σ) (List.replicate 10 (OpenKidT n ops rd)) ks) :
     PlacedT (openShp n) (("pcs_stream", ws) :: Prover.pcsMerkleHints true ops) rd
       (Memory.Tree.node fn_idx% «pcs_open» σ bufs ks) := by

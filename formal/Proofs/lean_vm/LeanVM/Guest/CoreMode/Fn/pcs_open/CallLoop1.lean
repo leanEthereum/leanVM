@@ -23,6 +23,8 @@ import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Bits
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_open»
 import Mathlib.Tactic.Ring
 
 /-!
@@ -59,8 +61,56 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
+/-- `pcs_open`'s values the obligation names: `last` is `oLast`, the word `shape[SH_MID]` it is made
+from `oMid`, `shape[SH_YR]` `oYr`; `levels` is computed at each of its three uses. -/
+abbrev oNsel : V := .n (val% «pcs_open» "nsel")
+abbrev oTabs : V := .n (val% «pcs_open» "tabs")
+abbrev oShape : V := .n (val% «pcs_open» "shape")
+abbrev oPt : V := .n (val% «pcs_open» "pt")
+abbrev oPt1 : V := .n (val% «pcs_open» "pt1")
+abbrev oChain : V := .n (val% «pcs_open» "chain")
+abbrev oMid : V := .n (val% «pcs_open» "s21#0")
+abbrev oLast : V := .n (val% «pcs_open» "final[0]")
+abbrev oLevels : V := .n (val% «pcs_open» "levels")
+abbrev oLevelsCond0 : V := .n (val% «pcs_open» "levels_cond~0")
+abbrev oLevelsCond : V := .n (val% «pcs_open» "levels_cond")
+abbrev oXl : V := .n (val% «pcs_open» "xl")
+abbrev oLevels2 : V := .n (val% «pcs_open» "levels@2")
+abbrev oFinalRec : V := .n (val% «pcs_open» "final_rec")
+abbrev oFinalShape : V := .n (val% «pcs_open» "final_shape")
+abbrev oFinalPt : V := .n (val% «pcs_open» "final_pt")
+abbrev oYr : V := .n (val% «pcs_open» "claim~20")
+abbrev oClaim : V := .n (val% «pcs_open» "claim")
+abbrev oYrAtTail : V := .n (val% «pcs_open» "yr_at_tail")
+abbrev oPlussed : V := .n (val% «pcs_open» "plussed")
+abbrev oGluedCond : V := .n (val% «pcs_open» "glued_cond")
+abbrev oXl2 : V := .n (val% «pcs_open» "xl@2")
+abbrev oLevels3 : V := .n (val% «pcs_open» "levels@3")
+
+/-- The values `pcs_open` calls its loop over the glued weights on. -/
+abbrev gluedArgs : List ℕ :=
+  [val% «pcs_open» "xl@2", val% «pcs_open» "final[0]", val% «pcs_open» "chain",
+    val% «pcs_open» "levels@3", val% «pcs_open» "pt", val% «pcs_open» "pt1",
+    val% «pcs_open» "acc"]
+
+/-- Those of its loop over the levels. -/
+abbrev levelsArgs : List ℕ :=
+  [val% «pcs_open» "xl", val% «pcs_open» "final[0]", val% «pcs_open» "chain",
+    val% «pcs_open» "levels@2", val% «pcs_open» "pt", val% «pcs_open» "tabs"]
+
+/-- Those of the final level, and its returns. -/
+abbrev finalArgs : List ℕ :=
+  [val% «pcs_open» "final_rec", val% «pcs_open» "final_shape", val% «pcs_open» "final_pt",
+    val% «pcs_open» "tabs", val% «pcs_open» "claim~20"]
+abbrev finalRets : List ℕ := [val% «pcs_open» "claim", val% «pcs_open» "yr_at_tail"]
+
+/-- Those of `plus_one_run`, and its return. -/
+abbrev plusArgs : List ℕ := [val% «pcs_open» "pt1", val% «pcs_open» "pt"]
+abbrev plusRets : List ℕ := [val% «pcs_open» "plussed"]
+
 /-- `pcs_open`'s call of its loop over the glued weights. -/
-def loop1If : Stmt → Bool := isIf 111 fn_idx% «pcs_open_loop1» [112, 75, 9, 114, 7, 8, 10]
+def loop1If : Stmt → Bool :=
+  isIf (val% «pcs_open» "glued_cond") fn_idx% «pcs_open_loop1» gluedArgs
 
 /-- **The run `plus_one_run__L{n}` guarantees at return**: the `n` words at its first slot, `out`.
 -/
@@ -75,8 +125,7 @@ end
 public section
 
 theorem loop1If_sound (s : Stmt) (h : loop1If s = true) :
-    s = .callIf (.n 111) fn_idx% «pcs_open_loop1»
-    ([112, 75, 9, 114, 7, 8, 10].map V.n) := isIf_sound h
+    s = .callIf oGluedCond fn_idx% «pcs_open_loop1» (gluedArgs.map V.n) := isIf_sound h
 
 /-- **What the kernel reads off `pcs_open`'s body**: its call of `pcs_open_loop1`, the only one,
 after statements free of `ret`, among them level `0`'s call, the levels' loop's, the final level's
@@ -87,24 +136,28 @@ theorem open_scan :
     openBody.any loop1If = true ∧ (before loop1If openBody).all Memory.Stmt.noRet = true ∧
     Res.sitesB (fun f _ _ ↦ f != fn_idx% «pcs_open_loop1») (before loop1If openBody) = true ∧
     Res.sitesB
-    (fun f args _ ↦ f != fn_idx% «pcs_open_loop1» || vsB args [112, 75, 9, 114, 7, 8, 10])
+    (fun f args _ ↦ f != fn_idx% «pcs_open_loop1» || vsB args gluedArgs)
       openBody = true ∧
-    (before loop1If openBody).any (isCall fn_idx% «pcs_level__L1_L6» [9, 81, 7, 4] []) = true ∧
-    (before loop1If openBody).any (isIf 83 fn_idx% «pcs_open_loop0» [84, 75, 9, 86, 7, 4]) = true ∧
+    (before loop1If openBody).any (isCall fn_idx% «pcs_level__L1_L6»
+      [val% «pcs_open» "chain", val% «pcs_open» "levels", val% «pcs_open» "pt",
+        val% «pcs_open» "tabs"] []) = true ∧
     (before loop1If openBody).any
-    (isCall fn_idx% «pcs_final» [91, 98, 104, 4, 105] [106, 107]) = true ∧
-    (before loop1If openBody).any (isDisp 0 plusOneArms [8, 7] [108]) = true ∧
-    constIs (Res.topAtoms openBody) (.n 112) 0 = true ∧
-        constIs (Res.topAtoms openBody) (.n 84) 1 = true ∧
-    constIs (Res.topAtoms openBody) (.n 82) 1 = true ∧
-    (Res.topAtoms openBody).any (Digest.isAddAt (.n 83) (.n 82) (.n 75)) = true ∧
-    prodIs (Res.topAtoms openBody) (.n 114) (.n 5) (.n 5) 0 pcsHead = true ∧
-    prodIs (Res.topAtoms openBody) (.n 81) (.n 5) (.n 5) 0 pcsHead = true ∧
-    prodIs (Res.topAtoms openBody) (.n 86) (.n 5) (.n 5) 0 pcsHead = true ∧
-    loadIs (Res.topAtoms openBody) (.n 73) (.n 5) shMid = true ∧
-    prodIs (Res.topAtoms openBody) (.n 75) (.n 73) (.n 73) 0 1 = true ∧
-    prodIs (Res.topAtoms openBody) (.n 104) (.n 7) (.n 73) pcsFold (1 + pcsFold) = true ∧
-    loadIs (Res.topAtoms openBody) (.n 105) (.n 5) shYr = true := by
+      (isIf (val% «pcs_open» "levels_cond") fn_idx% «pcs_open_loop0» levelsArgs) = true ∧
+    (before loop1If openBody).any
+    (isCall fn_idx% «pcs_final» finalArgs finalRets) = true ∧
+    (before loop1If openBody).any
+      (isDisp (val% «pcs_open» "nsel") plusOneArms plusArgs plusRets) = true ∧
+    constIs (Res.topAtoms openBody) oXl2 0 = true ∧
+    constIs (Res.topAtoms openBody) oXl 1 = true ∧
+    constIs (Res.topAtoms openBody) oLevelsCond0 1 = true ∧
+    (Res.topAtoms openBody).any (Digest.isAddAt oLevelsCond oLevelsCond0 oLast) = true ∧
+    prodIs (Res.topAtoms openBody) oLevels3 oShape oShape 0 pcsHead = true ∧
+    prodIs (Res.topAtoms openBody) oLevels oShape oShape 0 pcsHead = true ∧
+    prodIs (Res.topAtoms openBody) oLevels2 oShape oShape 0 pcsHead = true ∧
+    loadIs (Res.topAtoms openBody) oMid oShape shMid = true ∧
+    prodIs (Res.topAtoms openBody) oLast oMid oMid 0 1 = true ∧
+    prodIs (Res.topAtoms openBody) oFinalPt oPt oMid pcsFold (1 + pcsFold) = true ∧
+    loadIs (Res.topAtoms openBody) oYr oShape shYr = true := by
   decide +kernel
 
 /-- **The shape's counts add up**: at a size the guest opens, the levels, the final polynomial's
@@ -162,14 +215,14 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
     (hfinal : finalRun ∈ (Cf.sigOf fn_idx% «pcs_final»).postR)
     (hplus : ∀ a (h : a < plusOneArms.length), plusOneRun (pcsMinVars + a) ∈
         (Cf.sigOf plusOneArms[a]).postR)
-    {n : ℕ} (hsize : SizeAt rd (σ (.n 5)) n) (hnsel : σ (.n 0) = gen ^ (n - pcsMinVars))
+    {n : ℕ} (hsize : SizeAt rd (σ oShape) n) (hnsel : σ oNsel = gen ^ (n - pcsMinVars))
     {pre es : List Ev} {args rets vs : List V}
     (hw : walk σ Cf.fn.body = .ret (pre ++ Ev.call fn_idx% «pcs_open_loop1» args rets :: es) vs)
     (hh : ∀ e ∈ pre ++ Ev.call fn_idx% «pcs_open_loop1» args rets :: es, e.Holds rd σ) {y : K}
     (hy : gluedLoopPre rd (args.map σ) y) :
     WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y := by
-  obtain ⟨hany, hnr, hsP, hsA, hc1, hif0, hcF, hdp, c112, c84, c82, a83, p114, p81, p86, l73, p75,
-      p104, l105⟩ :=
+  obtain ⟨hany, hnr, hsP, hsA, hc1, hif0, hcF, hdp, cXl2, cXl, cLevelsCond0, aLevelsCond, pLevels3,
+      pLevels, pLevels2, lMid, pLast, pFinalPt, lYr⟩ :=
     open_scan
   have h5 : pcsFold = 5 := rfl
   have h6 : pcsFold0 = 6 := rfl
@@ -181,7 +234,7 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
   simp only [bne_self_eq_false, Bool.false_or] at hsite
   obtain rfl := vsB_sound hsite
   obtain ⟨esP, esR, hP, hes⟩ := walk_before loop1If_sound hany hnr hw
-  have hnot : Ev.call fn_idx% «pcs_open_loop1» ([112, 75, 9, 114, 7, 8, 10].map V.n)
+  have hnot : Ev.call fn_idx% «pcs_open_loop1» (gluedArgs.map V.n)
       rets ∉ esP := fun he ↦ by
     have h := Res.walk_sites _ hsP _ (by rw [hP]; exact mem_calls_of_call he)
     simp at h
@@ -189,43 +242,45 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
   -- the shape record's counts
   obtain ⟨h16, h32, ⟨hmid, hyr, -⟩, hlevels⟩ := hsize
   obtain ⟨hn32, hn16, hlc2, hlc6, hrv1, hrv5, hres, hmuA⟩ := ladder h16 h32
-  have e73 : σ (.n 73) = gen ^ (levelCount n - 2) := loadHolds_unique (loadIs_sound l73 hat) hmid
-  have e75 : σ (.n 75) = gen ^ (levelCount n - 1) := by
-    rw [prodIs_sound p75 hat, e73, pow_zero, mul_one, ← pow_add,
+  have eMid : σ oMid = gen ^ (levelCount n - 2) := loadHolds_unique (loadIs_sound lMid hat) hmid
+  have eLast : σ oLast = gen ^ (levelCount n - 1) := by
+    rw [prodIs_sound pLast hat, eMid, pow_zero, mul_one, ← pow_add,
       show levelCount n - 2 + 1 = levelCount n - 1 by omega]
-  have e105 : σ (.n 105) = gen ^ (residualVars n - 1) :=
-      loadHolds_unique (loadIs_sound l105 hat) hyr
-  have e114 : σ (.n 114) = σ (.n 5) * gen ^ pcsHead := by
-    rw [prodIs_sound p114 hat, pow_zero, mul_one]
-  have e81 : σ (.n 81) = σ (.n 5) * gen ^ pcsHead := by rw [prodIs_sound p81 hat, pow_zero, mul_one]
-  have e86 : σ (.n 86) = σ (.n 5) * gen ^ pcsHead := by rw [prodIs_sound p86 hat, pow_zero, mul_one]
-  have e104 : σ (.n 104) = σ (.n 7) * gen ^ (1 + 5 * (levelCount n - 1)) := by
-    rw [prodIs_sound p104 hat, e73, ← pow_mul, mul_assoc, ← pow_add, h5,
+  have eYr : σ oYr = gen ^ (residualVars n - 1) := loadHolds_unique (loadIs_sound lYr hat) hyr
+  have eLevels3 : σ oLevels3 = σ oShape * gen ^ pcsHead := by
+    rw [prodIs_sound pLevels3 hat, pow_zero, mul_one]
+  have eLevels : σ oLevels = σ oShape * gen ^ pcsHead := by
+    rw [prodIs_sound pLevels hat, pow_zero, mul_one]
+  have eLevels2 : σ oLevels2 = σ oShape * gen ^ pcsHead := by
+    rw [prodIs_sound pLevels2 hat, pow_zero, mul_one]
+  have eFinalPt : σ oFinalPt = σ oPt * gen ^ (1 + 5 * (levelCount n - 1)) := by
+    rw [prodIs_sound pFinalPt hat, eMid, ← pow_mul, mul_assoc, ← pow_add, h5,
       show (levelCount n - 2) * 5 + (1 + 5) = 1 + 5 * (levelCount n - 1) by omega]
   -- the loop's counter, bound and level
   obtain ⟨l, m, k, hl, hm, hm32, hlk, hkm, hy⟩ := hy
-  have hl' : σ (.n 112) = gen ^ l := hl
-  have hm' : σ (.n 75) = gen ^ m := hm
-  obtain rfl : m = levelCount n - 1 := exp_inj hm32 (by omega) (hm'.symm.trans e75)
-  have hy' : GluedCells rd (σ (.n 9) * gen ^ (pcsLv * k)) (σ (.n 114) * gen ^ (pcsLs * k)) y ∨
-      ∃ mu < 2 ^ 32, LoadHolds rd (σ (.n 114) * gen ^ (pcsLs * k)) lsMu (gen ^ mu) ∧
-        (ptrRun (σ (.n 7) * gen ^ (pcsFold0 + pcsFold * k)) mu y ∨
-          ptrRun (σ (.n 8) * gen ^ (pcsFold0 + pcsFold * k)) mu y) := hy
+  have hl' : σ oXl2 = gen ^ l := hl
+  have hm' : σ oLast = gen ^ m := hm
+  obtain rfl : m = levelCount n - 1 := exp_inj hm32 (by omega) (hm'.symm.trans eLast)
+  have hy' : GluedCells rd (σ oChain * gen ^ (pcsLv * k)) (σ oLevels3 * gen ^ (pcsLs * k)) y ∨
+      ∃ mu < 2 ^ 32, LoadHolds rd (σ oLevels3 * gen ^ (pcsLs * k)) lsMu (gen ^ mu) ∧
+        (ptrRun (σ oPt * gen ^ (pcsFold0 + pcsFold * k)) mu y ∨
+          ptrRun (σ oPt1 * gen ^ (pcsFold0 + pcsFold * k)) mu y) := hy
   -- the levels' loop is entered where there is a level between the first and the final one
   have hloop0 : 1 < levelCount n - 1 →
-      Ev.call fn_idx% «pcs_open_loop0» ([84, 75, 9, 86, 7, 4].map V.n) [] ∈ pre := fun h ↦ by
+      Ev.call fn_idx% «pcs_open_loop0» (levelsArgs.map V.n) [] ∈ pre := fun h ↦ by
     refine hpre _ (callIf_walk hP (mem_of_any (fun _ ↦ isIf_sound) hif0) ?_)
-    show σ (.n 83) ≠ 0
-    rw [Digest.add_sound a83 hat, constIs_sound c82 hat, e75, ne_eq, Value.e_add_eq_zero_iff]
+    show σ oLevelsCond ≠ 0
+    rw [Digest.add_sound aLevelsCond hat, constIs_sound cLevelsCond0 hat, eLast, ne_eq,
+        Value.e_add_eq_zero_iff]
     intro he
     have := exp_inj (by decide) (by omega) he
     omega
   have viaLoop : ∀ k', 1 ≤ k' → k' < levelCount n - 1 →
-      levelPost pcsFold rd [σ (.n 9) * gen ^ (pcsLv * k'), σ (.n 86) * gen ^ (pcsLs * k'),
-        σ (.n 7) * gen ^ (1 + pcsFold * k')] y → SemW Cf rd σ pre y := fun k' h1 h2 h ↦ by
+      levelPost pcsFold rd [σ oChain * gen ^ (pcsLv * k'), σ oLevels2 * gen ^ (pcsLs * k'),
+        σ oPt * gen ^ (1 + pcsFold * k')] y → SemW Cf rd σ pre y := fun k' h1 h2 h ↦ by
     refine .inr ⟨_, _, _, SL, hloop0 (by omega), hloop, ?_⟩
     rw [hpostL]
-    exact ⟨1, levelCount n - 1, k', constIs_sound c84 hat, e75, hm32, h1, h2, h⟩
+    exact ⟨1, levelCount n - 1, k', constIs_sound cXl hat, eLast, hm32, h1, h2, h⟩
   rcases hy' with hG | ⟨mu, hmu32, hld, hpt⟩
   · -- the cells behind the level's record
     rcases Nat.eq_zero_or_pos k with rfl | hk
@@ -234,43 +289,43 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
           hpre _ (callS_mem_walk hP (mem_of_any (fun _ ↦ isCall_sound) hc1)), hlevel, ?_⟩)
       rw [hpost1]
       refine .inl ?_
-      rw [Nat.mul_zero, pow_zero, mul_one, mul_one, e114, ← e81] at hG
+      rw [Nat.mul_zero, pow_zero, mul_one, mul_one, eLevels3, ← eLevels] at hG
       exact hG
     · refine .inr (viaLoop k hk hkm (.inl ?_))
-      rw [e114, ← e86] at hG
+      rw [eLevels3, ← eLevels2] at hG
       exact hG
   · -- the closing point's coordinates after the level, and one plus them
     have hk1 : k + 1 < levelCount n := by omega
     have hi := hmuA k hk1
     obtain rfl : mu = levelVars n k := by
       obtain ⟨-, -, -, -, -, -, -, -, hmuL⟩ := hlevels k (by omega)
-      have hptr : σ (.n 114) * gen ^ (pcsLs * k) = levelShapePtr (σ (.n 5)) k := by
-        rw [e114, levelShapePtr, pow_add, mul_assoc]
+      have hptr : σ oLevels3 * gen ^ (pcsLs * k) = levelShapePtr (σ oShape) k := by
+        rw [eLevels3, levelShapePtr, pow_add, mul_assoc]
       rw [hptr] at hld
       exact exp_inj hmu32 (by omega) (loadHolds_unique hld (hmuL hk1).2)
     rcases hpt with ⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩
     · by_cases hlate : 1 + 5 * (levelCount n - 1) ≤ 6 + 5 * k + j
       · -- the final level's challenges, a run of its static contract
-        have hE : (σ (.n 7) * gen ^ (pcsFold0 + pcsFold * k)).limb 0 * addressOfIndex j =
-            (σ (.n 104)).limb 0 *
+        have hE : (σ oPt * gen ^ (pcsFold0 + pcsFold * k)).limb 0 * addressOfIndex j =
+            (σ oFinalPt).limb 0 *
               addressOfIndex (6 + 5 * k + j - (1 + 5 * (levelCount n - 1))) := by
-          rw [e104, limb_mul_gen_pow, limb_mul_gen_pow, h5, h6,
+          rw [eFinalPt, limb_mul_gen_pow, limb_mul_gen_pow, h5, h6,
             show 1 + 5 * (levelCount n - 1) + (6 + 5 * k + j - (1 + 5 * (levelCount n - 1))) =
                 6 + 5 * k + j by
               omega]
         refine .inl
-          (.of_callR (g := fn_idx% «pcs_final») (args := [91, 98, 104, 4, 105].map V.n)
-            (rets := [106, 107].map V.n)
+          (.of_callR (g := fn_idx% «pcs_final») (args := finalArgs.map V.n)
+            (rets := finalRets.map V.n)
             (hpre _ (callS_mem_walk hP (mem_of_any (fun _ ↦ isCall_sound) hcF))) hfinal ?_)
         rw [hE]
         exact finalRun_set
-          (ws := [σ (.n 91), σ (.n 98), σ (.n 104), σ (.n 4), σ (.n 105), σ (.n 106), σ (.n 107)])
-          e105 (by omega) (by rw [h5]; omega)
+          (ws := [σ oFinalRec, σ oFinalShape, σ oFinalPt, σ oTabs, σ oYr, σ oClaim, σ oYrAtTail])
+          eYr (by omega) (by rw [h5]; omega)
       · -- a level's between the first and the final one
         refine .inr (viaLoop ((5 + 5 * k + j) / 5) (by omega) (by omega)
           (.inr ⟨(5 + 5 * k + j) % 5, by rw [h5]; omega, ?_⟩))
-        show (σ (.n 7) * gen ^ (pcsFold0 + pcsFold * k)).limb 0 * addressOfIndex j =
-          (σ (.n 7) * gen ^ (1 + pcsFold * ((5 + 5 * k + j) / 5))).limb 0 *
+        show (σ oPt * gen ^ (pcsFold0 + pcsFold * k)).limb 0 * addressOfIndex j =
+          (σ oPt * gen ^ (1 + pcsFold * ((5 + 5 * k + j) / 5))).limb 0 *
               addressOfIndex ((5 + 5 * k + j) % 5)
         rw [limb_mul_gen_pow, limb_mul_gen_pow, h5, h6,
           show 1 + 5 * ((5 + 5 * k + j) / 5) + (5 + 5 * k + j) % 5 = 6 + 5 * k + j by omega]
@@ -284,11 +339,11 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
         rw [← Value.gen_pow_eq_ofK] at hx
         exact exp_inj (by omega) (by omega) (hx.symm.trans hnsel)
       refine .inl
-          (.of_callR (g := plusOneArms[n - pcsMinVars]) (args := [8, 7].map V.n)
-            (rets := [108].map V.n)
+          (.of_callR (g := plusOneArms[n - pcsMinVars]) (args := plusArgs.map V.n)
+            (rets := plusRets.map V.n)
         (hpre _ hev) (hplus _ ha) ?_)
       rw [limb_mul_gen_pow]
-      exact plusOneRun_set (ws := [σ (.n 8), σ (.n 7), σ (.n 108)])
+      exact plusOneRun_set (ws := [σ oPt1, σ oPt, σ oPlussed])
           (i := pcsFold0 + pcsFold * k + j)
         (by unfold capE; omega) (by rw [h5, h6]; omega)
 
@@ -305,7 +360,7 @@ theorem open_call_loop1 {rd : Reader} {Cf : CFun} {σ : Val}
     (hfinal : finalRun ∈ (Cf.sigOf fn_idx% «pcs_final»).postR)
     (hplus : ∀ a (h : a < plusOneArms.length),
       plusOneRun (pcsMinVars + a) ∈ (Cf.sigOf plusOneArms[a]).postR)
-    {n : ℕ} (hsize : SizeAt rd (σ (.n 5)) n) (hnsel : σ (.n 0) = gen ^ (n - pcsMinVars)) :
+    {n : ℕ} (hsize : SizeAt rd (σ oShape) n) (hnsel : σ oNsel = gen ^ (n - pcsMinVars)) :
     ∀ pre args rets es vs,
       walk σ Cf.fn.body = .ret (pre ++ Ev.call fn_idx% «pcs_open_loop1» args rets :: es) vs →
       ∀ y, gluedLoopPre rd (args.map σ) y →

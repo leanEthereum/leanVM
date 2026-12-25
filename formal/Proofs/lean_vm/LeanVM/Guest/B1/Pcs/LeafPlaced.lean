@@ -11,6 +11,9 @@ public import LeanVM.Guest.B1.Pcs.RunLeaf
 public import LeanVM.Guest.B1.Pcs.LeafComplete
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.LowDef
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_leaf0»
+import LeanVM.Guest.Data.ValNames.«pcs_leaf1»
 import LeanVM.Core.Value.Tower
 
 /-!
@@ -55,8 +58,9 @@ structure LeafShape (A : List Stmt) (hint : List V) (P O N : ℕ) : Prop where
   wits : witsOf A = [("pcs_rows", hint)]
   addrs : addrsOf A = [(.n P, .n O)]
   runs : runsOf A = [(.n O, 13)]
-  loads : (loadsOf A).all (fun q ↦ (q.1 == .n 0 && decide (q.2 < N)) ||
-    (q.1 == .n 1 && q.2 == qFold)) = true
+  loads : (loadsOf A).all (fun q ↦
+    (q.1 == .n (val% «pcs_leaf0» «pcs_leaf1» "eqw") && decide (q.2 < N)) ||
+      (q.1 == .n (val% «pcs_leaf0» «pcs_leaf1» "query") && q.2 == qFold)) = true
 
 /-- `pcs_leaf0`'s body has a leaf's shape. -/
 theorem leaf0_shape : LeafShape pcsLeaf0A ((List.range 64).map fun j ↦ .n (2 + j)) 439 235 64 :=
@@ -80,7 +84,8 @@ theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : F
     (S : LeafShape A hint P O N) {ws run pops : List E} {fold : E} (hws : ws.length = N)
     (hrun : run.length = 13) (eqwE queryE : ℕ) (Lin : Main.Layout) (heqw : (eqwE, ws) ∈ Lin)
     (hq : (queryE + qFold, [fold]) ∈ Lin) (val : E → E → E → Val)
-    (h0 : ∀ e q p, val e q p (.n 0) = e) (h1 : ∀ e q p, val e q p (.n 1) = q)
+    (h0 : ∀ e q p, val e q p (.n (val% «pcs_leaf0» «pcs_leaf1» "eqw")) = e)
+    (h1 : ∀ e q p, val e q p (.n (val% «pcs_leaf0» «pcs_leaf1» "query")) = q)
     (hP : ∀ e q p, val e q p (.n P) = p) (hD : ∀ e q p, val e q p (.n (P + 1)) = p)
     (hO : ∀ e q p c, c < 13 → val e q p (.n (O + c)) = run.getD c 0)
     (hH : ∀ e q p, hint.map (val e q p) = pops)
@@ -133,7 +138,8 @@ theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : F
   refine ⟨σ, ?_, ?_, hσ ▸ hon rd _ _ _ hW hFold (hσ ▸ hF), fun a ha q hq' ↦ ?_,
     fun a ha q hq' ↦ ?_, ?_, hσ ▸ hex rd _ _ _⟩
   · rw [hpar, hσ]
-    show [val _ _ _ (.n 0), val _ _ _ (.n 1)] = _
+    show [val _ _ _ (.n (val% «pcs_leaf0» «pcs_leaf1» "eqw")),
+      val _ _ _ (.n (val% «pcs_leaf0» «pcs_leaf1» "query"))] = _
     rw [h0, h1]
   · rw [hσ]
     show [val _ _ _ (.n (P + 1))] = _
@@ -148,13 +154,13 @@ theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : F
     simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hm
     rcases hm with ⟨rfl, hoff⟩ | ⟨rfl, rfl⟩
     · refine ⟨eqwE + off, ?_, (eqwE, ws), heqw, Nat.le_add_right _ _, ?_⟩
-      · show (σ (.n 0)).limb 0 * addressOfIndex off = _
+      · show (σ (.n (val% «pcs_leaf0» «pcs_leaf1» "eqw"))).limb 0 * addressOfIndex off = _
         rw [hσ, h0]
         exact Main.addr_ofK _ _
       · show eqwE + off < eqwE + ws.length
         omega
     · refine ⟨queryE + qFold, ?_, (queryE + qFold, [fold]), hq, le_rfl, ?_⟩
-      · show (σ (.n 1)).limb 0 * addressOfIndex qFold = _
+      · show (σ (.n (val% «pcs_leaf0» «pcs_leaf1» "query"))).limb 0 * addressOfIndex qFold = _
         rw [hσ, h1]
         exact Main.addr_ofK _ _
       · show queryE + qFold < queryE + qFold + 1
@@ -197,7 +203,8 @@ theorem pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {row : 
       rfl
     have eL : levelFolds (i + 1) = pcsFold := by
       rw [levelFolds, ite_eq_right (Nat.succ_ne_zero i)]
-    have hP' : ∀ e q p, leafVal (i + 1) e q p row ws (.n 436) = p := fun e q p ↦ by
+    have hP' : ∀ e q p,
+        leafVal (i + 1) e q p row ws (.n (val% «pcs_leaf1» "node")) = p := fun e q p ↦ by
       have h := leafVal_addr (i := i + 1) (eqw := e) (query := q) (p := p) (row := row) (ws := ws)
       rwa [leafAddrV_succ] at h
     have hD' : ∀ e q p, leafVal (i + 1) e q p row ws (.n (436 + 1)) = p := fun e q p ↦ by
@@ -214,7 +221,8 @@ theorem pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {row : 
       rwa [leafHintVs, ite_eq_right (Nat.succ_ne_zero i)] at h
     have hon' : ∀ (rd : Reader) e q p, WordsAt rd e ws →
         LoadHolds rd q qFold (leafFoldW (i + 1) row ws) →
-        (Atom.frameAddr (.n 436) ((List.range 13).map fun c ↦ V.n (168 + c))).Holds rd
+        (Atom.frameAddr (.n (val% «pcs_leaf1» "node"))
+          ((List.range 13).map fun c ↦ V.n (val% «pcs_leaf1» "digest" + c))).Holds rd
           (leafVal (i + 1) e q p row ws) →
         ∀ a, Stmt.atom a ∈ pcsLeaf1A → a.Holds rd (leafVal (i + 1) e q p row ws) :=
       fun rd e q p hW hFo hF ↦ by

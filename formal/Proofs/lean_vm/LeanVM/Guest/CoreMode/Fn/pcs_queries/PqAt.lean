@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQDefs
+public import LeanVM.Guest.CoreMode.Fn.pcs_queries.FamDefs
 import LeanVM.Guest.B1.Pcs.QueriesPre
 import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Guest.B1.Whir.LqFrame
@@ -21,7 +22,7 @@ import LeanVM.Core.Value.Bits
 /-!
 # The leanPCS paths at their honest instances
 
-* `pq_main_count`, `pq_loop_count`: the level's count `1 ≤ n < 512` at `pcs_queries` and at a loop
+* `pq_main_count`, `pq_loop_count`: the level's count `1 ≤ n < countCap` at `pcs_queries` and at a loop
   iteration, with `n_g` (the loop's `bound`) `g^n` and `n_last = g^(n - 1)`.
 * `pq_loop_at`: at a loop iteration's honest instance, at `xi = g^i`, a query marked `g^k`, `i ≤ k`,
   is the iteration's own or `i + 1 ≤ k`: its slot's record is marked `xi` (`oqSlot_sound`), and no
@@ -41,12 +42,13 @@ open LeanVM.Protocol.Verifier (gen)
 
 public section
 
-/-- **The level's count at `pcs_queries`**: `n_g = g^n`, `n_last = g^(n - 1)`, `1 ≤ n < 512`. -/
+/-- **The level's count at `pcs_queries`**: `n_g = g^n`, `n_last = g^(n - 1)`,
+`1 ≤ n < countCap`. -/
 theorem pq_main_count {r : PRef} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) (hQ : PqQ r I) {base w : ℕ}
     (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (hIt : I.t = .node (pqName base w) σ bufs kids) :
-    ∃ n, 1 ≤ n ∧ n < 512 ∧ σ pqmN = gen ^ n ∧ σ pqmNLast = gen ^ (n - 1) := by
+    ∃ n, 1 ≤ n ∧ n < countCap ∧ σ pqmN = gen ^ n ∧ σ pqmNLast = gen ^ (n - 1) := by
   obtain ⟨n, cd, hn1, hN, ⟨hn, -⟩, -⟩ := (hQ _ σ bufs kids hIt w hw1 hw4).1 base hb rfl
   -- the instance's body: `n_last = n_g / g`
   obtain ⟨⟨fm, hfm, -, hbm⟩, -⟩ := pcsQueries_shape hb hw1 hw4
@@ -76,12 +78,12 @@ theorem pq_main_last {r : PRef} (hr : r.Ok) {I : Inst}
   obtain ⟨-, -, -, -, -, -, -, -, -, m8, -⟩ := hbd
   exact m8
 
-/-- **The level's count at a loop iteration**: `bound = g^n`, `n_last = g^(n - 1)`, `1 ≤ n < 512`.
--/
+/-- **The level's count at a loop iteration**: `bound = g^n`, `n_last = g^(n - 1)`,
+`1 ≤ n < countCap`. -/
 theorem pq_loop_count {r : PRef} {I : Inst} (hQ : PqQ r I) {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w)
     (hw4 : w ≤ 4) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (hIt : I.t = .node (pqLoopName base w) σ bufs kids) :
-    ∃ n, 1 ≤ n ∧ n < 512 ∧ σ pqBound = gen ^ n ∧ σ pqNLast = gen ^ (n - 1) := by
+    ∃ n, 1 ≤ n ∧ n < countCap ∧ σ pqBound = gen ^ n ∧ σ pqNLast = gen ^ (n - 1) := by
   obtain ⟨n, cd, j, ws, folds, hN, hnl, ⟨hn, -⟩, -, -, hjn, -⟩ :=
       (hQ _ σ bufs kids hIt w hw1 hw4).2.1 base hb rfl
   exact ⟨n, by omega, hn, hN, hnl⟩

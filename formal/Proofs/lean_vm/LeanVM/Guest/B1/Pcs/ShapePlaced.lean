@@ -22,8 +22,6 @@ import LeanVM.Guest.Exact.Ok
 leaf that loads the caller's words: complete on every memory that holds the record
 (`pcs_shape_complete`), by a tree that pops nothing and is exact at every node.
 
-* `Shp.evalL_cons_some`, `Shp.eval_node_some`: a node's bound has its callees' bounds, for a
-  callee's bound read off its caller's;
 * `shapeArm_words`: the arm's leaf has a bound, read off an opening's (`openingShp_words`);
 * `shape_dload`, `shape_pure`, `shape_noWit`, `shape_exactOk`: the seventeen specializations load
   through `shape` within the record, place nothing, pop nothing and have no inexact hint, a kernel
@@ -32,39 +30,6 @@ leaf that loads the caller's words: complete on every memory that holds the reco
 * **`pcs_shape_placed`**: `PlacedAt` at the arm `n - PCS_MIN_VARIABLES` of `pcs_open`'s dispatch,
   the shape `openShp n` lists for it.
 -/
-
-namespace LeanVM.Guest.Budget
-
-open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
-
-public section
-
-/-- **A list of shapes with a bound**: its head's and its tail's, summed. -/
-theorem Shp.evalL_cons_some {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ} {s : Shp}
-    {ss : List Shp} {v : ℕ} (h : Shp.evalL α cert ω (s :: ss) = some v) :
-    ∃ a b, s.eval α cert ω = some a ∧ Shp.evalL α cert ω ss = some b ∧ v = a + b := by
-  rw [Shp.evalL] at h
-  rcases ha : s.eval α cert ω with _ | a
-  · rw [ha] at h
-    cases h
-  · rcases hb : Shp.evalL α cert ω ss with _ | b
-    · rw [ha, hb] at h
-      cases h
-    · rw [ha, hb] at h
-      exact ⟨a, b, rfl, rfl, (Option.some.inj h).symm⟩
-
-/-- **A node with a bound**: its callees have one, and the node's is its frame, its `HeapBuf`s when
-words are counted, and theirs. -/
-theorem Shp.eval_node_some {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ} {f : FnId} {heap : ℕ}
-    {kids : List Shp} {v : ℕ} (h : (Shp.node f heap kids).eval α cert ω = some v) :
-    ∃ n, Shp.evalL α cert ω kids = some n ∧ v = ω f + (bif α then heap else 0) + n := by
-  rw [Shp.eval] at h
-  obtain ⟨n, hn, hv⟩ := Option.map_eq_some_iff.mp h
-  exact ⟨n, hn, hv.symm⟩
-
-end
-
-end LeanVM.Guest.Budget
 
 namespace LeanVM.Guest.B1.Pcs
 

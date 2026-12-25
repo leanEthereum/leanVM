@@ -11,6 +11,8 @@ public import LeanVM.Guest.CoreMode.Defs
 public import LeanVM.Guest.CoreMode.HeapCSig
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_claim»
 
 /-!
 # The size's bounds and the value's read
@@ -23,7 +25,6 @@ For an even `n` the body reads the value at `el[n + 1]`, the second element of t
 parity's guard is not `0`. For an odd `n` the guard is `0`, the body does not read the cell, and no
 pair writes it.
 
-The value numbers are those of the body that `claim_facts` checks (`Sem.lean`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_claim
@@ -33,23 +34,26 @@ open LeanVM.Guest LeanVM.Core
 @[expose] public section
 
 /-- The value's cell for an even size, `[el]·[nsel]·g^17`: at the size `n` it is `el[n + 1]`. -/
-def valueCell : CCell := ⟨[(0, 1), (5, 1)], 17⟩
+def valueCell : CCell := ⟨[(val% «pcs_claim» "nsel", 1), (val% «pcs_claim» "el", 1)], 17⟩
 
 /-- The second elements of the pairs, `⟨[el]·g, 2, 0, e(pairs_g)⟩`. -/
-def valueRun : CRun := ⟨⟨[(5, 1)], 1⟩, 2, .num 0, .val 107⟩
+def valueRun : CRun :=
+  ⟨⟨[(val% «pcs_claim» "el", 1)], 1⟩, 2, .num 0, .val (val% «pcs_claim» "pairs_g")⟩
 
 /-- The size's bounds: `e(nsel) < 17`, `e(ng) < 33`, and `e(nsel·g^16) < b` for a constant
 `33 ≤ b < capE`. -/
 def sizeRes : CRes → Bool
-  | .lt (.val a) (.num b) => (Nat.beq a 0 && Nat.beq b 17) || (Nat.beq a 65 && Nat.beq b 33)
-  | .lt (.mono c) (.num b) => c.eqK ⟨[(0, 1)], 16⟩ && Nat.ble 33 b && Nat.blt b capE
+  | .lt (.val a) (.num b) => (Nat.beq a (val% «pcs_claim» "nsel") && Nat.beq b 17) ||
+      (Nat.beq a (val% «pcs_claim» "ng") && Nat.beq b 33)
+  | .lt (.mono c) (.num b) =>
+      c.eqK ⟨[(val% «pcs_claim» "nsel", 1)], 16⟩ && Nat.ble 33 b && Nat.blt b capE
   | _ => false
 
 /-- The value's read among the pairs' second elements, under conditions with the parity's guard not
 `0`. -/
 def valueRes (g : List CCond) : CRes → Bool
   | .sub c q => c.eqK valueCell && q.eqK valueRun && g.any fun
-      | .nonzero v => Nat.beq v 226
+      | .nonzero v => Nat.beq v (val% «pcs_claim» "odd_test")
       | _ => false
   | _ => false
 

@@ -107,7 +107,7 @@ theorem loops_eq : loops = rows.map (·.2.1) := by
   decide +kernel
 
 /-- **Its exponent facts**: at a loop's honest instance the last query's word is `g^(n - 1)`,
-`n < 512` (`pq_loop_count`, `pqQ_honest`). -/
+`n < countCap` (`pq_loop_count`, `pqQ_honest`). -/
 theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
   intro c hc r hr J hJ σ bufs kids ht fn hf v hv
   obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hc
@@ -123,7 +123,7 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
   rw [hpl] at hv
   obtain rfl : pqNLast = v := Option.some.inj hv
   obtain ⟨n, -, hn, -, hnl⟩ := pq_loop_count (pqQ_honest hr J hJ) hb hw1 hw4 ht
-  show ∃ e < 512, σ pqNLast = gen ^ e
+  show ∃ e < countCap, σ pqNLast = gen ^ e
   exact ⟨n - 1, by omega, hnl⟩
 
 /-- `pcs_tree`'s specialisations are its template's. -/

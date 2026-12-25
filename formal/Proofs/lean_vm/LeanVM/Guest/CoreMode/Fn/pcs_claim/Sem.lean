@@ -14,6 +14,12 @@ public import LeanVM.Guest.B1.Pcs.HashShape
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Core.Value.FieldBits
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_pair»
+import LeanVM.Guest.Data.ValNames.«pcs_odd_value»
+import LeanVM.Guest.Data.ValNames.«pcs_claim_loop0»
+import LeanVM.Guest.Data.ValNames.«pcs_claim_loop1»
+import LeanVM.Guest.Data.ValNames.«pcs_claim»
 import Mathlib.Tactic.Ring
 
 /-!
@@ -35,6 +41,98 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Mem
 open LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.CoreMode.Own.opening_queries (stmt_mem_walk)
+
+@[expose] public section
+
+/-- `pcs_pair`'s values the obligations name. -/
+abbrev prTabs : V := .n (val% «pcs_pair» "tabs")
+abbrev prEl : V := .n (val% «pcs_pair» "el")
+abbrev prCells : V := .n (val% «pcs_pair» "cells")
+abbrev prX : V := .n (val% «pcs_pair» "x")
+abbrev prXNext : V := .n (val% «pcs_pair» "x_next")
+
+/-- `pcs_odd_value`'s. -/
+abbrev odTabs : V := .n (val% «pcs_odd_value» "tabs")
+abbrev odEl : V := .n (val% «pcs_odd_value» "el_value")
+abbrev odAt : V := .n (val% «pcs_odd_value» "at")
+abbrev odX : V := .n (val% «pcs_odd_value» "x")
+abbrev odS : V := .n (val% «pcs_odd_value» "s")
+
+/-- `pcs_claim_loop0`'s, the loop over the pairs `m`. -/
+abbrev l0M : V := .n (val% «pcs_claim_loop0» "xm")
+abbrev l0Bound : V := .n (val% «pcs_claim_loop0» "bound")
+abbrev l0Tabs : V := .n (val% «pcs_claim_loop0» "tabs")
+abbrev l0El : V := .n (val% «pcs_claim_loop0» "el")
+abbrev l0Cells : V := .n (val% «pcs_claim_loop0» "cells")
+abbrev l0Carry : V := .n (val% «pcs_claim_loop0» "carry")
+abbrev l0M2 : V := .n (val% «pcs_claim_loop0» "m2")
+abbrev l0PairEl : V := .n (val% «pcs_claim_loop0» "pair_el")
+abbrev l0PairCells0 : V := .n (val% «pcs_claim_loop0» "pair_cells~0")
+abbrev l0PairCells : V := .n (val% «pcs_claim_loop0» "pair_cells")
+abbrev l0PairCarry : V := .n (val% «pcs_claim_loop0» "pair_carry")
+abbrev l0Cond0 : V := .n (val% «pcs_claim_loop0» "cond~0")
+abbrev l0Cond1 : V := .n (val% «pcs_claim_loop0» "cond~1")
+abbrev l0Cond : V := .n (val% «pcs_claim_loop0» "cond")
+abbrev l0Next0 : V := .n (val% «pcs_claim_loop0» "next~0")
+abbrev l0Next : V := .n (val% «pcs_claim_loop0» "next")
+
+/-- `pcs_claim_loop1`'s, the loop over the coordinates `b`. -/
+abbrev l1B : V := .n (val% «pcs_claim_loop1» "xb")
+abbrev l1Bound : V := .n (val% «pcs_claim_loop1» "bound")
+abbrev l1Point : V := .n (val% «pcs_claim_loop1» "point")
+abbrev l1El : V := .n (val% «pcs_claim_loop1» "el")
+abbrev l1Oodp : V := .n (val% «pcs_claim_loop1» "oodp")
+abbrev l1Tabs : V := .n (val% «pcs_claim_loop1» "tabs")
+abbrev l1C0 : V := .n (val% «pcs_claim_loop1» "c0")
+abbrev l1C1 : V := .n (val% «pcs_claim_loop1» "c1")
+abbrev l1C2 : V := .n (val% «pcs_claim_loop1» "c2")
+abbrev l1RootEnd : V := .n (val% «pcs_claim_loop1» "root_end")
+abbrev l1Next : V := .n (val% «pcs_claim_loop1» "next")
+
+/-- `pcs_claim`'s. -/
+abbrev vNsel : V := .n (val% «pcs_claim» "nsel")
+abbrev vTabs : V := .n (val% «pcs_claim» "tabs")
+abbrev vOut : V := .n (val% «pcs_claim» "out")
+abbrev vEl : V := .n (val% «pcs_claim» "el")
+abbrev vMsg : V := .n (val% «pcs_claim» "msg")
+abbrev vMsg0 : V := .n (val% «pcs_claim» "msg[0]")
+abbrev vMsg1 : V := .n (val% «pcs_claim» "msg[1]")
+abbrev vCarry : V := .n (val% «pcs_claim» "carry")
+abbrev vNg0 : V := .n (val% «pcs_claim» "ng~0")
+abbrev vNg : V := .n (val% «pcs_claim» "ng")
+abbrev vCells0 : V := .n (val% «pcs_claim» "cells[0]")
+abbrev vCells1 : V := .n (val% «pcs_claim» "cells[1]")
+abbrev vOdd : V := .n (val% «pcs_claim» "odd")
+abbrev vPairs : V := .n (val% «pcs_claim» "pairs_g")
+abbrev vEnd : V := .n (val% «pcs_claim» "end_g")
+abbrev vKpairs : V := .n (val% «pcs_claim» "kpairs_g")
+abbrev vKsel : V := .n (val% «pcs_claim» "ksel")
+abbrev vSpairs : V := .n (val% «pcs_claim» "spairs_g")
+abbrev vSsel : V := .n (val% «pcs_claim» "ssel")
+abbrev vPairsCond0 : V := .n (val% «pcs_claim» "pairs_cond~0")
+abbrev vPairsCond : V := .n (val% «pcs_claim» "pairs_cond")
+abbrev vM : V := .n (val% «pcs_claim» "m")
+abbrev vCellsG : V := .n (val% «pcs_claim» "cells~0")
+abbrev vCells : V := .n (val% «pcs_claim» "cells")
+abbrev vLastCarry : V := .n (val% «pcs_claim» "last_carry")
+abbrev vAt : V := .n (val% «pcs_claim» "at")
+abbrev vOddTest0 : V := .n (val% «pcs_claim» "odd_test~0")
+abbrev vOddTest : V := .n (val% «pcs_claim» "odd_test")
+abbrev vOutValue0 : V := .n (val% «pcs_claim» "out_value~0")
+abbrev vOutValue : V := .n (val% «pcs_claim» "out_value")
+abbrev vAt2 : V := .n (val% «pcs_claim» "at[2]")
+abbrev vValue0 : V := .n (val% «pcs_claim» "value~0")
+abbrev vValue : V := .n (val% «pcs_claim» "value")
+abbrev vCells2G : V := .n (val% «pcs_claim» "cells@2~0")
+abbrev vCells2 : V := .n (val% «pcs_claim» "cells@2")
+
+/-- The places in `pcs_claim`'s body of its `match` on the size, of its Keccak-256 hashes and of its
+SHAKE256. -/
+abbrev sizeAt : ℕ := pos% «pcs_claim» "odd"
+abbrev keccakAt : ℕ := pos% «pcs_claim» "h01"
+abbrev shakeAt : ℕ := pos% «pcs_claim» "s01"
+
+end
 
 public section
 
@@ -94,25 +192,33 @@ theorem stored {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {ws0 : List E} 
 
 /-- What `pair_semF` reads of `pcs_pair`. -/
 @[expose] def pairB (f : Fn) : Bool :=
-  f.params == [.n 0, .n 1, .n 2, .n 3] && endsB f.body &&
-    hasB f.body.dropLast (.atom (.load (.n 4) (.n 1) 0)) && hasB f.body.dropLast
-        (.atom (.load (.n 9) (.n 1) 1)) &&
-    hasB f.body.dropLast (.atom (.load (.n 17) (.n 2) 2)) && hasB f.body.dropLast
-        (.atom (.load (.n 20) (.n 2) 3)) &&
-    hasB f.body.dropLast (.atom (.load (.n 24) (.n 2) 4)) &&
-    (callsL f.body.dropLast == [(fn_idx% «pcs_element», [.n 0, .n 4], [.n 5, .n 6, .n 7, .n 8]),
-      (fn_idx% «pcs_element», [.n 0, .n 9], [.n 10, .n 11, .n 12, .n 13])])
+  f.params == [prTabs, prEl, prCells, .n (val% «pcs_pair» "carry")] && endsB f.body &&
+    hasB f.body.dropLast (.atom (.load prX prEl 0)) &&
+    hasB f.body.dropLast (.atom (.load prXNext prEl 1)) &&
+    hasB f.body.dropLast (.atom (.load (.n (val% «pcs_pair» "cells[2]")) prCells 2)) &&
+    hasB f.body.dropLast (.atom (.load (.n (val% «pcs_pair» "cells[3]")) prCells 3)) &&
+    hasB f.body.dropLast (.atom (.load (.n (val% «pcs_pair» "cells[4]")) prCells 4)) &&
+    (callsL f.body.dropLast ==
+      [(fn_idx% «pcs_element», [prTabs, prX],
+          [.n (val% «pcs_pair» "p"), .n (val% «pcs_pair» "q"), .n (val% «pcs_pair» "r"),
+            .n (val% «pcs_pair» "s")]),
+        (fn_idx% «pcs_element», [prTabs, prXNext],
+          [.n (val% «pcs_pair» "p_next"), .n (val% «pcs_pair» "q_next"),
+            .n (val% «pcs_pair» "r_next"), .n (val% «pcs_pair» "s_next")])])
 
 theorem pair_facts : (coreProgram.find? (fn_idx% «pcs_pair»)).any pairB = true := by decide +kernel
 
 /-- What `odd_semF` reads of `pcs_odd_value`. -/
 @[expose] def oddB (f : Fn) : Bool :=
-  f.params == [.n 0, .n 1, .n 2, .n 3] && endsB f.body &&
-    hasB f.body.dropLast (.atom (.load (.n 4) (.n 1) 0)) && hasB f.body.dropLast
-        (.atom (.load (.n 12) (.n 3) 0)) &&
-    hasB f.body.dropLast (.atom (.load (.n 15) (.n 3) 1)) && hasB f.body.dropLast
-        (.atom (.load (.n 8) (.n 3) 2)) &&
-    (callsL f.body.dropLast == [(fn_idx% «pcs_element», [.n 0, .n 4], [.n 5, .n 6, .n 7, .n 8])])
+  f.params == [odTabs, odEl, .n (val% «pcs_odd_value» "carry"), odAt] && endsB f.body &&
+    hasB f.body.dropLast (.atom (.load odX odEl 0)) &&
+    hasB f.body.dropLast (.atom (.load (.n (val% «pcs_odd_value» "at[0]")) odAt 0)) &&
+    hasB f.body.dropLast (.atom (.load (.n (val% «pcs_odd_value» "at[1]")) odAt 1)) &&
+    hasB f.body.dropLast (.atom (.load odS odAt 2)) &&
+    (callsL f.body.dropLast ==
+      [(fn_idx% «pcs_element», [odTabs, odX],
+        [.n (val% «pcs_odd_value» "p"), .n (val% «pcs_odd_value» "q"),
+          .n (val% «pcs_odd_value» "r"), odS])])
 
 theorem odd_facts : (coreProgram.find? (fn_idx% «pcs_odd_value»)).any oddB = true := by
   decide +kernel
@@ -169,7 +275,7 @@ theorem pair_semF {Cf : CFun} {rd : Reader}
     rw [h1, hid]
     exact ⟨by decide, hsme⟩
   · rw [hp] at hy
-    change pairCells (σ (.n 1)) (σ (.n 2)) y at hy
+    change pairCells (σ prEl) (σ prCells) y at hy
     rcases hy with ⟨i, hi, rfl⟩ | ⟨i, hi, rfl⟩
     · obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
       · exact stored (atom_ev h0 hw)
@@ -197,7 +303,7 @@ theorem odd_semF {Cf : CFun} {rd : Reader}
     rw [h1, hid]
     exact ⟨by decide, hsme⟩
   · rw [hp] at hy
-    change y = (σ (.n 1)).limb 0 * addressOfIndex 0 ∨ ∃ i < 3, y = (σ (.n 3)).limb 0 *
+    change y = (σ odEl).limb 0 * addressOfIndex 0 ∨ ∃ i < 3, y = (σ odAt).limb 0 *
         addressOfIndex i at hy
     rcases hy with rfl | ⟨i, hi, rfl⟩
     · exact stored (atom_ev h0 hw)
@@ -210,21 +316,24 @@ theorem odd_semF {Cf : CFun} {rd : Reader}
 
 /-- What `loop0_semF` reads of `pcs_claim_loop0`. -/
 @[expose] def loop0B (f : Fn) : Bool :=
-  f.params == [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5] && endsB f.body &&
-    hasB f.body.dropLast (.atom (.mul (.n 6) (.n 0) (.n 0))) &&
-    hasB f.body.dropLast (.atom (.mul (.n 7) (.n 3) (.n 6))) &&
-    hasB f.body.dropLast (.atom (.mul (.n 8) (.n 4) (.n 6))) &&
-    hasB f.body.dropLast (.atom (.mul (.n 9) (.n 8) (.n 0))) &&
-    hasB f.body.dropLast (.call (fn_idx% «pcs_pair») [.n 2, .n 7, .n 9, .n 10] []) &&
-    hasB f.body.dropLast (.atom (.const (.n 11) (word 2 0))) &&
-    hasB f.body.dropLast (.atom (.mul (.n 12) (.n 0) (.n 11))) &&
-    hasB f.body.dropLast (.atom (.add (.n 13) (.n 12) (.n 1))) &&
-    hasB f.body.dropLast (.atom (.const (.n 14) (word 2 0))) &&
-    hasB f.body.dropLast (.atom (.mul (.n 15) (.n 0) (.n 14))) &&
+  f.params == [l0M, l0Bound, l0Tabs, l0El, l0Cells, l0Carry] && endsB f.body &&
+    hasB f.body.dropLast (.atom (.mul l0M2 l0M l0M)) &&
+    hasB f.body.dropLast (.atom (.mul l0PairEl l0El l0M2)) &&
+    hasB f.body.dropLast (.atom (.mul l0PairCells0 l0Cells l0M2)) &&
+    hasB f.body.dropLast (.atom (.mul l0PairCells l0PairCells0 l0M)) &&
     hasB f.body.dropLast
-        (.callIf (.n 13) (fn_idx% «pcs_claim_loop0») [.n 15, .n 1, .n 2, .n 3, .n 4, .n 5]) &&
-    (callsL f.body.dropLast == [(fn_idx% «pcs_pair», [.n 2, .n 7, .n 9, .n 10], []),
-      (fn_idx% «pcs_claim_loop0», [.n 15, .n 1, .n 2, .n 3, .n 4, .n 5], [])])
+        (.call (fn_idx% «pcs_pair») [l0Tabs, l0PairEl, l0PairCells, l0PairCarry] []) &&
+    hasB f.body.dropLast (.atom (.const l0Cond0 (word 2 0))) &&
+    hasB f.body.dropLast (.atom (.mul l0Cond1 l0M l0Cond0)) &&
+    hasB f.body.dropLast (.atom (.add l0Cond l0Cond1 l0Bound)) &&
+    hasB f.body.dropLast (.atom (.const l0Next0 (word 2 0))) &&
+    hasB f.body.dropLast (.atom (.mul l0Next l0M l0Next0)) &&
+    hasB f.body.dropLast
+        (.callIf l0Cond (fn_idx% «pcs_claim_loop0»)
+          [l0Next, l0Bound, l0Tabs, l0El, l0Cells, l0Carry]) &&
+    (callsL f.body.dropLast ==
+      [(fn_idx% «pcs_pair», [l0Tabs, l0PairEl, l0PairCells, l0PairCarry], []),
+        (fn_idx% «pcs_claim_loop0», [l0Next, l0Bound, l0Tabs, l0El, l0Cells, l0Carry], [])])
 
 theorem loop0_facts : (coreProgram.find? (fn_idx% «pcs_claim_loop0»)).any loop0B = true := by
   decide +kernel
@@ -237,14 +346,16 @@ theorem loop0_semF {Cf : CFun} {rd : Reader}
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) : SemF Cf rd σ := by
   have hb : loop0B Cf.fn = true := by simpa [hfind] using loop0_facts
   simp only [loop0B, Bool.and_eq_true, beq_iff_eq] at hb
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hp, he⟩, m6⟩, m7⟩, m8⟩, m9⟩, cp⟩, c11⟩, m12⟩, a13⟩, c14⟩, m15⟩, cl⟩, hc⟩ := hb
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hp, he⟩, mM2⟩, mPairEl⟩, mPairCells0⟩, mPairCells⟩, cp⟩, cCond0⟩, mCond1⟩,
+      aCond⟩, cNext0⟩, mNext⟩, cl⟩, hc⟩ := hb
   have hid : Cf.fn.id = fn_idx% «pcs_claim_loop0» := Program.id_of_find? hfind
   have hps : Cf.fn.params.map σ =
-      [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5)] := by rw [hp]; rfl
+      [σ l0M, σ l0Bound, σ l0Tabs, σ l0El, σ l0Cells, σ l0Carry] := by rw [hp]; rfl
   have hne : fn_idx% «pcs_pair» ≠ Cf.fn.id := by rw [hid]; decide
   have hcall : ∀ {es vs g args rets}, walk σ Cf.fn.body = .ret es vs → Ev.call g args rets ∈ es →
-      (g = fn_idx% «pcs_pair» ∧ args = [.n 2, .n 7, .n 9, .n 10] ∧ rets = []) ∨
-        (g = Cf.fn.id ∧ args = [.n 15, .n 1, .n 2, .n 3, .n 4, .n 5] ∧ rets = []) := fun hw hev ↦ by
+      (g = fn_idx% «pcs_pair» ∧ args = [l0Tabs, l0PairEl, l0PairCells, l0PairCarry] ∧ rets = []) ∨
+        (g = Cf.fn.id ∧ args = [l0Next, l0Bound, l0Tabs, l0El, l0Cells, l0Carry] ∧ rets = []) :=
+      fun hw hev ↦ by
     have := walk_calls _ (ends_walk he hw).1 hev
     rw [hc] at this
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at this
@@ -277,43 +388,44 @@ theorem loop0_semF {Cf : CFun} {rd : Reader}
     obtain ⟨hf, rfl⟩ := ends_walk he hw
     have hat : ∀ {a : Atom}, hasB Cf.fn.body.dropLast (.atom a) = true → a.Holds rd σ := fun h ↦
       hholds _ _ hw _ (atom_ev h hf)
-    have e6 : σ (.n 6) = σ (.n 0) * σ (.n 0) := hat m6
-    have e7 : σ (.n 7) = σ (.n 3) * σ (.n 6) := hat m7
-    have e8 : σ (.n 8) = σ (.n 4) * σ (.n 6) := hat m8
-    have e9 : σ (.n 9) = σ (.n 8) * σ (.n 0) := hat m9
-    have e11 : σ (.n 11) = gen := (hat c11).trans word_gen
-    have e12 : σ (.n 12) = σ (.n 0) * σ (.n 11) := hat m12
-    have e13 : σ (.n 13) = σ (.n 12) + σ (.n 1) := hat a13
-    have e14 : σ (.n 14) = gen := (hat c14).trans word_gen
-    have e15 : σ (.n 15) = σ (.n 0) * σ (.n 14) := hat m15
+    have eM2 : σ l0M2 = σ l0M * σ l0M := hat mM2
+    have ePairEl : σ l0PairEl = σ l0El * σ l0M2 := hat mPairEl
+    have ePairCells0 : σ l0PairCells0 = σ l0Cells * σ l0M2 := hat mPairCells0
+    have ePairCells : σ l0PairCells = σ l0PairCells0 * σ l0M := hat mPairCells
+    have eCond0 : σ l0Cond0 = gen := (hat cCond0).trans word_gen
+    have eCond1 : σ l0Cond1 = σ l0M * σ l0Cond0 := hat mCond1
+    have eCond : σ l0Cond = σ l0Cond1 + σ l0Bound := hat aCond
+    have eNext0 : σ l0Next0 = gen := (hat cNext0).trans word_gen
+    have eNext : σ l0Next = σ l0M * σ l0Next0 := hat mNext
     obtain ⟨k, p, hkp, hp32, hm, hpairs, j, hkj, hjp, hcells⟩ := hy
     rw [List.map_nil, List.append_nil, hps] at hm hpairs hcells
-    change σ (.n 0) = gen ^ k at hm
-    change σ (.n 1) = gen ^ p at hpairs
-    change pairCells (σ (.n 3) * gen ^ (2 * j)) (σ (.n 4) * gen ^ (3 * j)) y at hcells
+    change σ l0M = gen ^ k at hm
+    change σ l0Bound = gen ^ p at hpairs
+    change pairCells (σ l0El * gen ^ (2 * j)) (σ l0Cells * gen ^ (3 * j)) y at hcells
     rcases Nat.lt_or_ge k j with hlt | hge
     · -- a later pair: the tail call's
-      have hg : σ (.n 13) ≠ 0 := by
-        rw [e13, e12, e11, hm, hpairs, ← pow_succ, ne_eq, e_add_eq_zero_iff]
+      have hg : σ l0Cond ≠ 0 := by
+        rw [eCond, eCond1, eCond0, hm, hpairs, ← pow_succ, ne_eq, e_add_eq_zero_iff]
         intro h
         have := gen_pow_inj (a := k + 1) (b := p)
             (lt_of_lt_of_le (by omega : k + 1 < 2 ^ 33) (by decide))
           (lt_trans hp32 (by decide)) h
         omega
-      refine .inr (.inl (.inr ⟨Cf.fn.id, [.n 15, .n 1, .n 2, .n 3, .n 4, .n 5], [], loop0Sem,
+      refine .inr (.inl (.inr ⟨Cf.fn.id, [l0Next, l0Bound, l0Tabs, l0El, l0Cells, l0Carry], [],
+          loop0Sem,
         by rw [hid]; exact callIf_ev cl hg hf, hsm, k + 1, p, by omega, hp32, ?_, ?_, j, by
           omega, hjp, ?_⟩))
-      · change σ (.n 15) = gen ^ (k + 1)
-        rw [e15, e14, hm, pow_succ]
+      · change σ l0Next = gen ^ (k + 1)
+        rw [eNext, eNext0, hm, pow_succ]
       · exact hpairs
       · exact hcells
     · -- the step's pair
       obtain rfl : j = k := by omega
       refine .inr (.inl (.inr ⟨_, _, _, pairSem, call_ev cp hf, hsmp, ?_⟩))
-      change pairCells (σ (.n 7)) (σ (.n 9)) y
-      rw [e7, e9, e8, e6, hm]
-      rw [show σ (.n 3) * (gen ^ j * gen ^ j) = σ (.n 3) * gen ^ (2 * j) by rw [two_mul, pow_add],
-        show σ (.n 4) * (gen ^ j * gen ^ j) * gen ^ j = σ (.n 4) * gen ^ (3 * j) by
+      change pairCells (σ l0PairEl) (σ l0PairCells) y
+      rw [ePairEl, ePairCells, ePairCells0, eM2, hm]
+      rw [show σ l0El * (gen ^ j * gen ^ j) = σ l0El * gen ^ (2 * j) by rw [two_mul, pow_add],
+        show σ l0Cells * (gen ^ j * gen ^ j) * gen ^ j = σ l0Cells * gen ^ (3 * j) by
           rw [show 3 * j = j + j + j by omega, pow_add, pow_add]; ring]
       exact hcells
 
@@ -321,11 +433,13 @@ theorem loop0_semF {Cf : CFun} {rd : Reader}
 
 /-- What `loop1_semF` reads of `pcs_claim_loop1`. -/
 @[expose] def loop1B (f : Fn) : Bool :=
-  f.params == [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] && endsB f.body &&
+  f.params == [l1B, l1Bound, l1Point, l1El, l1Oodp, l1Tabs, l1C0, l1C1, l1C2, l1RootEnd] &&
+    endsB f.body &&
     (callsL f.body.dropLast ==
-        [(fn_idx% «pcs_ood_coordinate», [.n 5, .n 6, .n 7, .n 8, .n 9, .n 0], [.n 13]),
-      (fn_idx% «pcs_claim_loop1»,
-          [.n 19, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9], [])])
+      [(fn_idx% «pcs_ood_coordinate», [l1Tabs, l1C0, l1C1, l1C2, l1RootEnd, l1B],
+          [.n (val% «pcs_claim_loop1» "ood_coordinate")]),
+        (fn_idx% «pcs_claim_loop1»,
+          [l1Next, l1Bound, l1Point, l1El, l1Oodp, l1Tabs, l1C0, l1C1, l1C2, l1RootEnd], [])])
 
 theorem loop1_facts : (coreProgram.find? (fn_idx% «pcs_claim_loop1»)).any loop1B = true := by
   decide +kernel
@@ -341,13 +455,14 @@ theorem loop1_semF {Cf : CFun} {rd : Reader}
   obtain ⟨⟨hp, he⟩, hc⟩ := hb
   have hid : Cf.fn.id = fn_idx% «pcs_claim_loop1» := Program.id_of_find? hfind
   have hps : Cf.fn.params.map σ =
-      [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7),
-      σ (.n 8), σ (.n 9)] := by rw [hp]; rfl
+      [σ l1B, σ l1Bound, σ l1Point, σ l1El, σ l1Oodp, σ l1Tabs, σ l1C0, σ l1C1,
+      σ l1C2, σ l1RootEnd] := by rw [hp]; rfl
   have hne : fn_idx% «pcs_ood_coordinate» ≠ Cf.fn.id := by rw [hid]; decide
   have hcall : ∀ {es vs g args rets}, walk σ Cf.fn.body = .ret es vs → Ev.call g args rets ∈ es →
       g = fn_idx% «pcs_ood_coordinate» ∨ g = Cf.fn.id ∧
-        args = [.n 19, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9] ∧ rets = [] :=
-            fun hw hev ↦ by
+        args = [l1Next, l1Bound, l1Point, l1El, l1Oodp, l1Tabs, l1C0, l1C1, l1C2, l1RootEnd] ∧
+          rets = [] :=
+      fun hw hev ↦ by
     have := walk_calls _ (ends_walk he hw).1 hev
     rw [hc] at this
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at this
@@ -372,7 +487,7 @@ theorem loop1_semF {Cf : CFun} {rd : Reader}
     · rw [hsm, Option.some.injEq] at hS
       subst hS
       refine ⟨rfl, rfl, fun y hy ↦ .inr (.inl (.inl ⟨_, hsm, ?_⟩))⟩
-      change ∃ n < capE, σ (.n 1) = gen ^ n ∧ ∃ j < n, y = (σ (.n 3)).limb 0 *
+      change ∃ n < capE, σ l1Bound = gen ^ n ∧ ∃ j < n, y = (σ l1El).limb 0 *
           addressOfIndex (j + 1) at hy
       change ∃ n < capE, (Cf.fn.params.map σ).getD 1 0 = gen ^ n ∧ ∃ j < n,
         y = ((Cf.fn.params.map σ).getD 3 0).limb 0 * addressOfIndex (j + 1)
@@ -384,8 +499,8 @@ theorem loop1_semF {Cf : CFun} {rd : Reader}
   · obtain rfl := hxpre q hq
     obtain ⟨ylo, yhi, j, -, hhi, -, hj, rfl⟩ := hy
     simp only [loop1Xpre, idxC, baseC] at hhi ⊢
-    have h1 : slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) 1 = σ (.n 1) := by rw [hps]; rfl
-    have h3 : slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) 3 = σ (.n 3) := by rw [hps]; rfl
+    have h1 : slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) 1 = σ l1Bound := by rw [hps]; rfl
+    have h3 : slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) 3 = σ l1El := by rw [hps]; rfl
     simp only [CCell.valW, prodW, pow_one, mul_one, one_mul, h1, h3] at hhi ⊢
     rw [show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one] at hhi
     obtain ⟨hyE, hng⟩ := rep_spec hhi
@@ -394,8 +509,8 @@ theorem loop1_semF {Cf : CFun} {rd : Reader}
       _ = ((Cf.fn.params.map σ).getD 3 0).limb 0 * addressOfIndex (j + 1)
     rw [hps]
     refine ⟨yhi, hyE, by rw [gen_pow_eq_ofK]; exact hng, j, hj, ?_⟩
-    change (σ (.n 3) * ofK (addressOfIndex 1) * ofK (addressOfIndex j)).limb 0 =
-      (σ (.n 3)).limb 0 * addressOfIndex (j + 1)
+    change (σ l1El * ofK (addressOfIndex 1) * ofK (addressOfIndex j)).limb 0 =
+      (σ l1El).limb 0 * addressOfIndex (j + 1)
     rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
         addressOfIndex, ← pow_add,
       Nat.add_comm 1 j]
@@ -417,92 +532,101 @@ theorem walkArms_arm {x : V} :
           simpa using hw⟩
 
 /-- An arm sets the value `v` to the word `w`: a copy of a constant. -/
-@[expose] def pinB (arm : List Stmt) (v : ℕ) (w : E) : Bool :=
+@[expose] def pinB (arm : List Stmt) (v : V) (w : E) : Bool :=
   arm.any fun
-    | .atom (.copy d s) => d == .n v && hasB arm (.atom (.const s w))
+    | .atom (.copy d s) => d == v && hasB arm (.atom (.const s w))
     | _ => false
 
-theorem pin_val {rd : Reader} {arm : List Stmt} {v : ℕ} {w : E} (h : pinB arm v w = true)
-    {es : List Ev} (hw : walk σ arm = .fall es) (hh : ∀ e ∈ es, e.Holds rd σ) : σ (.n v) = w := by
+theorem pin_val {rd : Reader} {arm : List Stmt} {v : V} {w : E} (h : pinB arm v w = true)
+    {es : List Ev} (hw : walk σ arm = .fall es) (hh : ∀ e ∈ es, e.Holds rd σ) : σ v = w := by
   obtain ⟨st, hst, h⟩ := List.any_eq_true.mp h
   split at h
   · rename_i d s
     simp only [Bool.and_eq_true, beq_iff_eq] at h
-    obtain ⟨rfl, hc⟩ := h
-    have hcp : Ev.atom (.copy (.n v) s) ∈ es := by
+    obtain ⟨hd, hc⟩ := h
+    have hcp : Ev.atom (.copy d s) ∈ es := by
       obtain ⟨es1, h1, hsub⟩ := stmt_mem_walk hw hst
       simp only [walk1, Out.fall.injEq] at h1
       exact hsub _ (by rw [← h1]; exact List.mem_singleton_self _)
-    have e1 : σ (.n v) = σ s := hh _ hcp
+    have e1 : σ d = σ s := hh _ hcp
     have e2 : σ s = w := hh _ (atom_ev hc hw)
+    rw [← hd]
     exact e1.trans e2
   · cases h
 
 /-- Arm `r` of `pcs_claim`'s `match` on the size `n = 16 + r`: the parity and `claimShape n`'s
 words. -/
 @[expose] def armB (r : ℕ) (arm : List Stmt) : Bool :=
-  hasB arm (.atom (.const (.n 102) (word ((16 + r) % 2) 0))) &&
-    pinB arm 107 ((B1.Pcs.claimShape (16 + r)).getD 0 0) && pinB arm 109
-        ((B1.Pcs.claimShape (16 + r)).getD 2 0) &&
-    pinB arm 111 ((B1.Pcs.claimShape (16 + r)).getD 3 0) && pinB arm 113
-        ((B1.Pcs.claimShape (16 + r)).getD 4 0) &&
-    pinB arm 115 ((B1.Pcs.claimShape (16 + r)).getD 5 0) && pinB arm 117
-        ((B1.Pcs.claimShape (16 + r)).getD 6 0)
+  hasB arm (.atom (.const vOdd (word ((16 + r) % 2) 0))) &&
+    pinB arm vPairs ((B1.Pcs.claimShape (16 + r)).getD 0 0) &&
+    pinB arm vEnd ((B1.Pcs.claimShape (16 + r)).getD 2 0) &&
+    pinB arm vKpairs ((B1.Pcs.claimShape (16 + r)).getD 3 0) &&
+    pinB arm vKsel ((B1.Pcs.claimShape (16 + r)).getD 4 0) &&
+    pinB arm vSpairs ((B1.Pcs.claimShape (16 + r)).getD 5 0) &&
+    pinB arm vSsel ((B1.Pcs.claimShape (16 + r)).getD 6 0)
 
 /-- `pcs_claim`'s `match` on the size, at its place in the body. -/
 @[expose] def matchB (l : List Stmt) : Bool :=
-  match l[81]? with
-  | some (Stmt.match_ x arms) => x == V.n 0 && arms.length == 17 &&
+  match l[sizeAt]? with
+  | some (Stmt.match_ x arms) => x == vNsel && arms.length == 17 &&
       (List.range 17).all fun r ↦ armB r (arms.getD r [])
   | _ => false
 
 /-- The parity's branch for an odd size: `pcs_odd_value` hints the value into the record's cell
 `out[6]` and writes the claim's last three cells. -/
 @[expose] def claimOdd : List Stmt :=
-  [.atom (.const (.n 227) (word 64 0)), .atom (.mul (.n 228) (.n 4) (.n 227)),
-    .call (fn_idx% «pcs_odd_value») [.n 1, .n 228, .n 223, .n 224] []]
+  [.atom (.const vOutValue0 (word 64 0)), .atom (.mul vOutValue vOut vOutValue0),
+    .call (fn_idx% «pcs_odd_value») [vTabs, vOutValue, vLastCarry, vAt] []]
 
 /-- The parity's branch for an even size: the claim's last cell stored, then the value `el[n + 1]`
 copied to the record's cell `out[6]`. -/
 @[expose] def claimEven : List Stmt :=
-  [.atom (.load (.n 229) (.n 223) 0), .atom (.load (.n 229) (.n 224) 2),
-      .atom (.mul (.n 230) (.n 5) (.n 65)),
-    .atom (.load (.n 231) (.n 230) 1), .atom (.load (.n 231) (.n 4) 6)]
+  [.atom (.load vAt2 vLastCarry 0), .atom (.load vAt2 vAt 2), .atom (.mul vValue0 vEl vNg),
+    .atom (.load vValue vValue0 1), .atom (.load vValue vOut 6)]
+
+/-- A call of `pcs_lane` on the root's lane `root`: its five returns are the values from `lane`. -/
+@[expose] def laneCall (root lane : ℕ) : CallT :=
+  (fn_idx% «pcs_lane», [vTabs, .n root], (List.range 5).map fun j ↦ .n (lane + j))
 
 /-- The calls of `pcs_claim`. -/
 @[expose] def claimCalls : List CallT :=
-  [(fn_idx% «pcs_lane», [.n 1, .n 14], [.n 19, .n 20, .n 21, .n 22, .n 23]),
-    (fn_idx% «pcs_lane», [.n 1, .n 15], [.n 28, .n 29, .n 30, .n 31, .n 32]),
-    (fn_idx% «pcs_lane», [.n 1, .n 16], [.n 37, .n 38, .n 39, .n 40, .n 41]),
-    (fn_idx% «pcs_lane», [.n 1, .n 17], [.n 46, .n 47, .n 48, .n 49, .n 50]),
-    (fn_idx% «pcs_lane», [.n 1, .n 18], [.n 55, .n 56, .n 57, .n 58, .n 59]),
-    (fn_idx% «pcs_claim_loop0», [.n 220, .n 107, .n 1, .n 5, .n 222, .n 9], []),
-    (fn_idx% «pcs_odd_value», [.n 1, .n 228, .n 223, .n 224], []),
-    (fn_idx% «pcs_keccak», [.n 6, .n 111, .n 113, .n 103, .n 104], [.n 232, .n 233, .n 234]),
-    (fn_idx% «pcs_shake», [.n 236, .n 115, .n 117, .n 105], [.n 237, .n 238, .n 239]),
+  [laneCall (val% «pcs_claim» "root[0]") (val% «pcs_claim» "lane@1"),
+    laneCall (val% «pcs_claim» "root[1]") (val% «pcs_claim» "lane@2"),
+    laneCall (val% «pcs_claim» "root[2]") (val% «pcs_claim» "lane@3"),
+    laneCall (val% «pcs_claim» "root[3]") (val% «pcs_claim» "lane@4"),
+    laneCall (val% «pcs_claim» "root[4]") (val% «pcs_claim» "lane@5"),
+    (fn_idx% «pcs_claim_loop0», [vM, vPairs, vTabs, vEl, vCells, vCarry], []),
+    (fn_idx% «pcs_odd_value», [vTabs, vOutValue, vLastCarry, vAt], []),
+    (fn_idx% «pcs_keccak»,
+      [vMsg, vKpairs, vKsel, .n (val% «pcs_claim» "pad0"), .n (val% «pcs_claim» "pad1")],
+      [.n (val% «pcs_claim» "h01"), .n (val% «pcs_claim» "h23"), .n (val% «pcs_claim» "h45")]),
+    (fn_idx% «pcs_shake», [vCells2, vSpairs, vSsel, .n (val% «pcs_claim» "shake_pad")],
+      [.n (val% «pcs_claim» "s01"), .n (val% «pcs_claim» "s23"), .n (val% «pcs_claim» "s45")]),
     (fn_idx% «pcs_claim_loop1»,
-      [.n 286, .n 65, .n 2, .n 5, .n 3, .n 1, .n 265, .n 274, .n 283, .n 61], [])]
+      [.n (val% «pcs_claim» "b"), vNg, .n (val% «pcs_claim» "point"), vEl,
+        .n (val% «pcs_claim» "oodp"), vTabs, .n (val% «pcs_claim» "c0"), .n (val% «pcs_claim» "c1"),
+        .n (val% «pcs_claim» "c2"), .n (val% «pcs_claim» "root_end")], [])]
 
 /-- The statements `claim_semF` reads before the first hash. -/
-@[expose] def claim95 : List Stmt :=
-  [Stmt.atom (.load (.n 7) (.n 6) 0), .atom (.load (.n 8) (.n 6) 1), .atom (.load (.n 80) (.n 6) 2),
-      .atom (.load (.n 89) (.n 6) 3), .atom (.const (.n 64) (word 65536 0)),
-          .atom (.mul (.n 65) (.n 0) (.n 64)),
-      .atom (.const (.n 218) (word 1 0)), .atom (.add (.n 219) (.n 218) (.n 107)),
-      .atom (.const (.n 220) (word 1 0)), .atom (.const (.n 221) (word 4 0)),
-      .atom (.mul (.n 222) (.n 6) (.n 221)),
-      .callIf (.n 219) (fn_idx% «pcs_claim_loop0») [.n 220, .n 107, .n 1, .n 5, .n 222, .n 9],
-      .atom (.mul (.n 224) (.n 6) (.n 109)), .atom (.const (.n 225) (word 1 0)),
-      .atom (.add (.n 226) (.n 102) (.n 225)), .ite (.n 226) claimOdd claimEven]
+@[expose] def claimPre : List Stmt :=
+  [Stmt.atom (.load vMsg0 vMsg 0), .atom (.load vMsg1 vMsg 1), .atom (.load vCells0 vMsg 2),
+    .atom (.load vCells1 vMsg 3), .atom (.const vNg0 (word 65536 0)), .atom (.mul vNg vNsel vNg0),
+    .atom (.const vPairsCond0 (word 1 0)), .atom (.add vPairsCond vPairsCond0 vPairs),
+    .atom (.const vM (word 1 0)), .atom (.const vCellsG (word 4 0)),
+    .atom (.mul vCells vMsg vCellsG),
+    .callIf vPairsCond (fn_idx% «pcs_claim_loop0») [vM, vPairs, vTabs, vEl, vCells, vCarry],
+    .atom (.mul vAt vMsg vEnd), .atom (.const vOddTest0 (word 1 0)),
+    .atom (.add vOddTest vOdd vOddTest0), .ite vOddTest claimOdd claimEven]
 
 /-- The statements between the two hashes. -/
-@[expose] def claim98 : List Stmt :=
-    [.atom (.const (.n 235) (word 4 0)), .atom (.mul (.n 236) (.n 6) (.n 235))]
+@[expose] def claimMid : List Stmt :=
+  [.atom (.const vCells2G (word 4 0)), .atom (.mul vCells2 vMsg vCells2G)]
 
 /-- What `claim_semF` reads of `pcs_claim`'s body before its `ret`. -/
 @[expose] def claimB (f : Fn) : Bool :=
   endsB f.body && matchB f.body.dropLast && (callsL f.body.dropLast == claimCalls) &&
-    claim95.all (hasB (f.body.dropLast.take 95)) && claim98.all (hasB (f.body.dropLast.take 98))
+    claimPre.all (hasB (f.body.dropLast.take keccakAt)) &&
+    claimMid.all (hasB (f.body.dropLast.take shakeAt))
 
 theorem claim_facts : (coreProgram.find? (fn_idx% «pcs_claim»)).any claimB = true := by
   decide +kernel
@@ -512,10 +636,10 @@ theorem claim_facts : (coreProgram.find? (fn_idx% «pcs_claim»)).any claimB = t
     Bool := (callsL (l.take k)).all fun c ↦ c.1 != g
 
 theorem claim_fresh : (coreProgram.find? (fn_idx% «pcs_claim»)).any (fun f ↦
-    freshB f.body.dropLast 95 (fn_idx% «pcs_keccak») && freshB f.body.dropLast 95
-    (fn_idx% «pcs_shake») &&
-      freshB f.body.dropLast 98 (fn_idx% «pcs_shake») &&
-      freshB f.body.dropLast 95 (fn_idx% «pcs_claim_loop1»)) = true := by decide +kernel
+    freshB f.body.dropLast keccakAt (fn_idx% «pcs_keccak») &&
+      freshB f.body.dropLast keccakAt (fn_idx% «pcs_shake») &&
+      freshB f.body.dropLast shakeAt (fn_idx% «pcs_shake») &&
+      freshB f.body.dropLast keccakAt (fn_idx% «pcs_claim_loop1»)) = true := by decide +kernel
 
 /-- **The events of the first `k` statements come before a later call.** -/
 theorem before_call {l : List Stmt} {k : ℕ} {g : FnId} (hf : freshB l k g = true) {pre es : List Ev}
@@ -535,21 +659,21 @@ theorem limb_gen_mul (x : E) (a b : ℕ) :
 /-- **The arm of the size**: a path through the `match` walks the arm `r` its selector's word names,
 and has the arm's constants. -/
 theorem claim_arm {rd : Reader} {l : List Stmt} (hm : matchB l = true) {eA : List Ev} {k : ℕ}
-    (hk81 : 81 < k) (hA : walk σ (l.take k) = .fall eA) (hh : ∀ e ∈ eA, e.Holds rd σ) :
-    ∃ r < 17, σ (.n 0) = gen ^ r ∧ σ (.n 102) = word ((16 + r) % 2) 0 ∧
-      σ (.n 107) = (B1.Pcs.claimShape (16 + r)).getD 0 0 ∧ σ (.n 109) =
-          (B1.Pcs.claimShape (16 + r)).getD 2 0 ∧
-      σ (.n 111) = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧ σ (.n 113) =
-          (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧
-      σ (.n 115) = (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧ σ (.n 117) =
-          (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
+    (hkSize : sizeAt < k) (hA : walk σ (l.take k) = .fall eA) (hh : ∀ e ∈ eA, e.Holds rd σ) :
+    ∃ r < 17, σ vNsel = gen ^ r ∧ σ vOdd = word ((16 + r) % 2) 0 ∧
+      σ vPairs = (B1.Pcs.claimShape (16 + r)).getD 0 0 ∧
+      σ vEnd = (B1.Pcs.claimShape (16 + r)).getD 2 0 ∧
+      σ vKpairs = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧
+      σ vKsel = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧
+      σ vSpairs = (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧
+      σ vSsel = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
   unfold matchB at hm
   split at hm
   · rename_i x arms heq
     simp only [Bool.and_eq_true, beq_iff_eq] at hm
     obtain ⟨⟨rfl, hlen⟩, harms⟩ := hm
-    have hmem : Stmt.match_ (.n 0) arms ∈ l.take k :=
-      List.mem_of_getElem? (i := 81) (by rw [List.getElem?_take_of_lt hk81]; exact heq)
+    have hmem : Stmt.match_ vNsel arms ∈ l.take k :=
+      List.mem_of_getElem? (i := sizeAt) (by rw [List.getElem?_take_of_lt hkSize]; exact heq)
     obtain ⟨es1, hw1, hsub⟩ := stmt_mem_walk hA hmem
     rw [walk1] at hw1
     obtain ⟨r, hr, hσ, hwa⟩ := walkArms_arm arms 0 hw1
@@ -557,45 +681,44 @@ theorem claim_arm {rd : Reader} {l : List Stmt} (hm : matchB l = true) {eA : Lis
     rw [Nat.zero_add, ← gen_pow_eq_ofK] at hσ
     have ha := List.all_eq_true.mp harms r (List.mem_range.mpr hr)
     simp only [armB, Bool.and_eq_true] at ha
-    obtain ⟨⟨⟨⟨⟨⟨a2, a7⟩, a9⟩, a11⟩, a13⟩, a15⟩, a17⟩ := ha
+    obtain ⟨⟨⟨⟨⟨⟨aOdd, aPairs⟩, aEnd⟩, aKpairs⟩, aKsel⟩, aSpairs⟩, aSsel⟩ := ha
     have hha : ∀ e ∈ es1, e.Holds rd σ := fun e he ↦ hh e (hsub e he)
-    exact ⟨r, hr, hσ, hha _ (atom_ev a2 hwa), pin_val a7 hwa hha, pin_val a9 hwa hha,
-        pin_val a11 hwa hha,
-      pin_val a13 hwa hha, pin_val a15 hwa hha, pin_val a17 hwa hha⟩
+    exact ⟨r, hr, hσ, hha _ (atom_ev aOdd hwa), pin_val aPairs hwa hha, pin_val aEnd hwa hha,
+        pin_val aKpairs hwa hha,
+      pin_val aKsel hwa hha, pin_val aSpairs hwa hha, pin_val aSsel hwa hha⟩
   · cases hm
 
 /-- **The size's words before the first hash**: at the size `n = 16 + r` the selector is `g^r`, the
 size's word `g^n`, the pairs' bound `g^(n / 2 + 1)`, and the parity's guard is `0` exactly where `n`
 is odd. -/
 theorem claim_size {rd : Reader} {f : Fn} (hb : claimB f = true) {eC : List Ev}
-    (hC : walk σ (f.body.dropLast.take 95) = .fall eC) (hhC : ∀ e ∈ eC, e.Holds rd σ) :
-    ∃ r < 17, σ (.n 0) = gen ^ r ∧ σ (.n 65) = gen ^ (16 + r) ∧ σ (.n 107) = gen ^
-    ((16 + r) / 2 + 1) ∧
-      (σ (.n 226) = 0 ↔ (16 + r) % 2 = 1) ∧
-      σ (.n 109) = (B1.Pcs.claimShape (16 + r)).getD 2 0 ∧ σ (.n 111) =
-          (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧
-      σ (.n 113) = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧ σ (.n 115) =
-          (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧
-      σ (.n 117) = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
+    (hC : walk σ (f.body.dropLast.take keccakAt) = .fall eC) (hhC : ∀ e ∈ eC, e.Holds rd σ) :
+    ∃ r < 17, σ vNsel = gen ^ r ∧ σ vNg = gen ^ (16 + r) ∧ σ vPairs = gen ^ ((16 + r) / 2 + 1) ∧
+      (σ vOddTest = 0 ↔ (16 + r) % 2 = 1) ∧
+      σ vEnd = (B1.Pcs.claimShape (16 + r)).getD 2 0 ∧
+      σ vKpairs = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧
+      σ vKsel = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧
+      σ vSpairs = (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧
+      σ vSsel = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
   simp only [claimB, Bool.and_eq_true, beq_iff_eq] at hb
-  obtain ⟨⟨⟨⟨-, hm⟩, -⟩, hat95⟩, -⟩ := hb
-  obtain ⟨r, hr, e0, e102, e107, e109, e111, e113, e115, e117⟩ := claim_arm hm (by omega) hC hhC
-  have at' : ∀ {a : Atom}, Stmt.atom a ∈ claim95 → a.Holds rd σ := fun h ↦
-    hhC _ (atom_ev (List.all_eq_true.mp hat95 _ h) hC)
-  have e64 : σ (.n 64) = word 65536 0 :=
-      at' (a := .const (.n 64) (word 65536 0)) (by simp [claim95])
-  have e65 : σ (.n 65) = σ (.n 0) * σ (.n 64) :=
-      at' (a := .mul (.n 65) (.n 0) (.n 64)) (by simp [claim95])
-  have e225 : σ (.n 225) = word 1 0 := at' (a := .const (.n 225) (word 1 0)) (by simp [claim95])
-  have e226 : σ (.n 226) = σ (.n 102) + σ (.n 225) :=
-      at' (a := .add (.n 226) (.n 102) (.n 225)) (by simp [claim95])
-  refine ⟨r, hr, e0, ?_, ?_, ?_, e109, e111, e113, e115, e117⟩
-  · rw [e65, e64, e0, show word 65536 0 = gen ^
+  obtain ⟨⟨⟨⟨-, hm⟩, -⟩, hatPre⟩, -⟩ := hb
+  obtain ⟨r, hr, eNsel, eOdd, ePairs, eEnd, eKpairs, eKsel, eSpairs, eSsel⟩ :=
+    claim_arm hm (by decide) hC hhC
+  have at' : ∀ {a : Atom}, Stmt.atom a ∈ claimPre → a.Holds rd σ := fun h ↦
+    hhC _ (atom_ev (List.all_eq_true.mp hatPre _ h) hC)
+  have eNg0 : σ vNg0 = word 65536 0 := at' (a := .const vNg0 (word 65536 0)) (by simp [claimPre])
+  have eNg : σ vNg = σ vNsel * σ vNg0 := at' (a := .mul vNg vNsel vNg0) (by simp [claimPre])
+  have eOddTest0 : σ vOddTest0 = word 1 0 :=
+    at' (a := .const vOddTest0 (word 1 0)) (by simp [claimPre])
+  have eOddTest : σ vOddTest = σ vOdd + σ vOddTest0 :=
+    at' (a := .add vOddTest vOdd vOddTest0) (by simp [claimPre])
+  refine ⟨r, hr, eNsel, ?_, ?_, ?_, eEnd, eKpairs, eKsel, eSpairs, eSsel⟩
+  · rw [eNg, eNg0, eNsel, show word 65536 0 = gen ^
       16 from word_two_pow (a := 16) (by omega), ← pow_add,
       Nat.add_comm r 16]
-  · rw [e107]
+  · rw [ePairs]
     exact word_two_pow (a := (16 + r) / 2 + 1) (by omega)
-  · rw [e226, e102, e225, e_add_eq_zero_iff]
+  · rw [eOddTest, eOdd, eOddTest0, e_add_eq_zero_iff]
     rcases Nat.mod_two_eq_zero_or_one (16 + r) with hpar | hpar
     · rw [hpar, word_zero, word_one]
       exact ⟨fun h ↦ absurd h zero_ne_one, fun h ↦ absurd h (by omega)⟩
@@ -620,9 +743,9 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
   obtain ⟨⟨⟨frk, frs⟩, frs'⟩, fr1⟩ := hfr
   have hb0 := hb
   simp only [claimB, Bool.and_eq_true, beq_iff_eq] at hb
-  obtain ⟨⟨⟨⟨he, -⟩, hc⟩, hat95⟩, hat98⟩ := hb
-  have h95 : ∀ {s : Stmt}, s ∈ claim95 → hasB (Cf.fn.body.dropLast.take 95) s = true :=
-    fun h ↦ List.all_eq_true.mp hat95 _ h
+  obtain ⟨⟨⟨⟨he, -⟩, hc⟩, hatPre⟩, hatMid⟩ := hb
+  have hPre : ∀ {s : Stmt}, s ∈ claimPre → hasB (Cf.fn.body.dropLast.take keccakAt) s = true :=
+    fun h ↦ List.all_eq_true.mp hatPre _ h
   have hid : Cf.fn.id = fn_idx% «pcs_claim» := Program.id_of_find? hfind
   refine
     { own := fun S hS ↦ (by rw [hsm] at hS; cases hS)
@@ -636,70 +759,70 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
   have hmemc : (g, args, rets) ∈ claimCalls :=
     hc ▸ walk_calls _ hf (List.mem_append_right _ List.mem_cons_self)
   -- the three calls with an entry set
-  have main : ∀ {k : ℕ}, 95 ≤ k → freshB Cf.fn.body.dropLast k g = true →
+  have main : ∀ {k : ℕ}, keccakAt ≤ k → freshB Cf.fn.body.dropLast k g = true →
       ∃ r < 17, (∀ t < 2 * ((16 + r) / 2 + 1),
-          SemW Cf rd σ pre ((σ (.n 5)).limb 0 * addressOfIndex t)) ∧
+          SemW Cf rd σ pre ((σ vEl).limb 0 * addressOfIndex t)) ∧
         (∀ t ≤ (11 + 3 * (16 + r)) / 2 + 2, WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre
-            ((σ (.n 6)).limb 0 * addressOfIndex t) ∨
-          SemW Cf rd σ pre ((σ (.n 6)).limb 0 * addressOfIndex t)) ∧
-        σ (.n 65) = gen ^ (16 + r) ∧ σ (.n 111) = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧
-        σ (.n 113) = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧ σ (.n 115) =
-            (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧
-        σ (.n 117) = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
-    intro k hk95 hfresh
+            ((σ vMsg).limb 0 * addressOfIndex t) ∨
+          SemW Cf rd σ pre ((σ vMsg).limb 0 * addressOfIndex t)) ∧
+        σ vNg = gen ^ (16 + r) ∧ σ vKpairs = (B1.Pcs.claimShape (16 + r)).getD 3 0 ∧
+        σ vKsel = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧
+        σ vSpairs = (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧
+        σ vSsel = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
+    intro k hkPre hfresh
     obtain ⟨eA, hA, hsub⟩ := before_call hfresh hf
     have hh : ∀ e ∈ eA, e.Holds rd σ := fun e he ↦ hev e (List.mem_append_left _ (hsub e he))
-    have h95' :
-        ∀ {eC : List Ev}, walk σ (Cf.fn.body.dropLast.take 95) = .fall eC → ∀ e ∈ eC, e ∈ eA := by
+    have hPre' : ∀ {eC : List Ev}, walk σ (Cf.fn.body.dropLast.take keccakAt) = .fall eC →
+        ∀ e ∈ eC, e ∈ eA := by
       intro eC hC e he
-      obtain ⟨eC', eD, hC', h⟩ := walk_take hA 95
-      rw [List.take_take, Nat.min_eq_left hk95, hC, Out.fall.injEq] at hC'
+      obtain ⟨eC', eD, hC', h⟩ := walk_take hA keccakAt
+      rw [List.take_take, Nat.min_eq_left hkPre, hC, Out.fall.injEq] at hC'
       rw [h, ← hC']
       exact List.mem_append_left _ he
-    obtain ⟨eC, eD, hC, -⟩ := walk_take hA 95
-    rw [List.take_take, Nat.min_eq_left hk95] at hC
-    have hsubC := h95' hC
+    obtain ⟨eC, eD, hC, -⟩ := walk_take hA keccakAt
+    rw [List.take_take, Nat.min_eq_left hkPre] at hC
+    have hsubC := hPre' hC
     have hhC : ∀ e ∈ eC, e.Holds rd σ := fun e he ↦ hh e (hsubC e he)
-    obtain ⟨r, hr, -, h65, h107, h226, e109, e111, e113, e115, e117⟩ := claim_size hb0 hC hhC
+    obtain ⟨r, hr, -, eNg, ePairs, hTest, eEnd, eKpairs, eKsel, eSpairs, eSsel⟩ :=
+      claim_size hb0 hC hhC
     have inpre : ∀ e ∈ eC, e ∈ pre := fun e he ↦ hsub e (hsubC e he)
-    have at' : ∀ {a : Atom}, Stmt.atom a ∈ claim95 → Ev.atom a ∈ eC := fun h ↦ atom_ev (h95 h) hC
-    have e218 : σ (.n 218) = word 1 0 :=
-        hhC _ (at' (a := .const (.n 218) (word 1 0)) (by simp [claim95]))
-    have e219 : σ (.n 219) = σ (.n 218) + σ (.n 107) :=
-      hhC _ (at' (a := .add (.n 219) (.n 218) (.n 107)) (by simp [claim95]))
-    have e220 : σ (.n 220) = word 1 0 :=
-        hhC _ (at' (a := .const (.n 220) (word 1 0)) (by simp [claim95]))
-    have e221 : σ (.n 221) = word 4 0 :=
-        hhC _ (at' (a := .const (.n 221) (word 4 0)) (by simp [claim95]))
-    have e222 : σ (.n 222) = σ (.n 6) * σ (.n 221) :=
-      hhC _ (at' (a := .mul (.n 222) (.n 6) (.n 221)) (by simp [claim95]))
-    have e224 : σ (.n 224) = σ (.n 6) * σ (.n 109) :=
-      hhC _ (at' (a := .mul (.n 224) (.n 6) (.n 109)) (by simp [claim95]))
+    have at' : ∀ {a : Atom}, Stmt.atom a ∈ claimPre → Ev.atom a ∈ eC := fun h ↦ atom_ev (hPre h) hC
+    have ePairsCond0 : σ vPairsCond0 = word 1 0 :=
+      hhC _ (at' (a := .const vPairsCond0 (word 1 0)) (by simp [claimPre]))
+    have ePairsCond : σ vPairsCond = σ vPairsCond0 + σ vPairs :=
+      hhC _ (at' (a := .add vPairsCond vPairsCond0 vPairs) (by simp [claimPre]))
+    have eM : σ vM = word 1 0 := hhC _ (at' (a := .const vM (word 1 0)) (by simp [claimPre]))
+    have eCellsG : σ vCellsG = word 4 0 :=
+      hhC _ (at' (a := .const vCellsG (word 4 0)) (by simp [claimPre]))
+    have eCells : σ vCells = σ vMsg * σ vCellsG :=
+      hhC _ (at' (a := .mul vCells vMsg vCellsG) (by simp [claimPre]))
+    have eAt : σ vAt = σ vMsg * σ vEnd :=
+      hhC _ (at' (a := .mul vAt vMsg vEnd) (by simp [claimPre]))
     set n := 16 + r
     have hg4 : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by omega)
-    have h109 : σ (.n 109) = gen ^ ((11 + 3 * n) / 2) := by
-      rw [e109]
+    have hEnd : σ vEnd = gen ^ ((11 + 3 * n) / 2) := by
+      rw [eEnd]
       have h := B1.Pcs.claimShape_head (n := n) (by omega)
       have := congrArg (·.getD 2 0) h
       simpa [B1.Pcs.claimShape] using this
-    have h219 : σ (.n 219) ≠ 0 := by
-      rw [e219, e218, word_one, h107, ne_eq, e_add_eq_zero_iff]
+    have hPairsCond : σ vPairsCond ≠ 0 := by
+      rw [ePairsCond, ePairsCond0, word_one, ePairs, ne_eq, e_add_eq_zero_iff]
       intro h
       have := (gen_pow_eq_one_iff (a := n / 2 + 1)
           (lt_trans (by omega : n / 2 + 1 < 64) (by decide))).mp h.symm
       omega
     have c0 :
-        Ev.call (fn_idx% «pcs_claim_loop0») [.n 220, .n 107, .n 1, .n 5, .n 222, .n 9] [] ∈ eC :=
-      callIf_ev (h95 (by simp [claim95])) h219 hC
+        Ev.call (fn_idx% «pcs_claim_loop0») [vM, vPairs, vTabs, vEl, vCells, vCarry] [] ∈ eC :=
+      callIf_ev (hPre (by simp [claimPre])) hPairsCond hC
     have loop0 : ∀ y,
-        (∃ j, j < n / 2 + 1 ∧ pairCells (σ (.n 5) * gen ^ (2 * j)) (σ (.n 222) * gen ^ (3 * j)) y) →
+        (∃ j, j < n / 2 + 1 ∧ pairCells (σ vEl * gen ^ (2 * j)) (σ vCells * gen ^ (3 * j)) y) →
         SemW Cf rd σ pre y := by
       rintro y ⟨j, hj, hcells⟩
       refine .inr ⟨_, _, _, loop0Sem, inpre _ c0, h0, 0, n / 2 + 1, by omega,
-        lt_trans (by omega : n / 2 + 1 < 64) (by decide), ?_, h107, j, Nat.zero_le _, hj, hcells⟩
-      change σ (.n 220) = gen ^ 0
-      rw [e220, word_one, pow_zero]
-    refine ⟨r, hr, fun t ht ↦ ?_, fun t ht ↦ ?_, h65, e111, e113, e115, e117⟩
+        lt_trans (by omega : n / 2 + 1 < 64) (by decide), ?_, ePairs, j, Nat.zero_le _, hj, hcells⟩
+      change σ vM = gen ^ 0
+      rw [eM, word_one, pow_zero]
+    refine ⟨r, hr, fun t ht ↦ ?_, fun t ht ↦ ?_, eNg, eKpairs, eKsel, eSpairs, eSsel⟩
     · refine loop0 _ ⟨t / 2, by omega, .inl ⟨t % 2, Nat.mod_lt _ (by decide), ?_⟩⟩
       rw [limb_gen_mul, Nat.div_add_mod]
     · have store : ∀ {d p : V} {off : ℕ}, Ev.atom (.load d p off) ∈ eC →
@@ -707,28 +830,28 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
               fun h ↦ stored (inpre _ h)
       by_cases t4 : t < 4
       · obtain rfl | rfl | rfl | rfl : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 := by omega
-        · exact .inl (store (at' (a := .load (.n 7) (.n 6) 0) (by simp [claim95])))
-        · exact .inl (store (at' (a := .load (.n 8) (.n 6) 1) (by simp [claim95])))
-        · exact .inl (store (at' (a := .load (.n 80) (.n 6) 2) (by simp [claim95])))
-        · exact .inl (store (at' (a := .load (.n 89) (.n 6) 3) (by simp [claim95])))
+        · exact .inl (store (at' (a := .load vMsg0 vMsg 0) (by simp [claimPre])))
+        · exact .inl (store (at' (a := .load vMsg1 vMsg 1) (by simp [claimPre])))
+        · exact .inl (store (at' (a := .load vCells0 vMsg 2) (by simp [claimPre])))
+        · exact .inl (store (at' (a := .load vCells1 vMsg 3) (by simp [claimPre])))
       by_cases tp : t < 3 * (n / 2 + 1) + 4
       · refine .inr
           (loop0 _ ⟨(t - 4) / 3, by omega, .inr ⟨(t - 4) % 3, Nat.mod_lt _ (by decide), ?_⟩⟩)
-        rw [e222, e221, hg4, mul_assoc, ← pow_add, limb_gen_mul]
+        rw [eCells, eCellsG, hg4, mul_assoc, ← pow_add, limb_gen_mul]
         congr 2
         omega
       -- the last cells, by the parity
-      have hmemI : Stmt.ite (.n 226) claimOdd claimEven ∈ Cf.fn.body.dropLast.take 95 :=
-        hasB_mem (h95 (by simp [claim95]))
+      have hmemI : Stmt.ite vOddTest claimOdd claimEven ∈ Cf.fn.body.dropLast.take keccakAt :=
+        hasB_mem (hPre (by simp [claimPre]))
       obtain ⟨es1, hw1, hsub1⟩ := stmt_mem_walk hC hmemI
       rw [walk1] at hw1
       rcases Nat.mod_two_eq_zero_or_one n with hpar | hpar
-      · have h226' : σ (.n 226) ≠ 0 := fun h ↦ by
-          have := h226.mp h
+      · have hTest' : σ vOddTest ≠ 0 := fun h ↦ by
+          have := hTest.mp h
           omega
-        rw [ite_eq_right h226'] at hw1
+        rw [ite_eq_right hTest'] at hw1
         have ht2 : t = (11 + 3 * n) / 2 + 2 := by omega
-        have hl : Ev.atom (.load (.n 229) (.n 224) 2) ∈ es1 := by
+        have hl : Ev.atom (.load vAt2 vAt 2) ∈ es1 := by
           cases hb : walk σ claimEven with
           | fall eb =>
             rw [hb] at hw1
@@ -740,10 +863,11 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
         have := stored (sigOf := Cf.sigOf) (H := Cf.H) (rd := rd)
             (ws0 := Cf.fn.params.map σ) (σ := σ)
           (inpre _ (hsub1 _ hl))
-        rw [cellAt, e224, h109, limb_gen_mul] at this
+        rw [cellAt, eAt, hEnd, limb_gen_mul] at this
         exact .inl (ht2 ▸ this)
-      · rw [ite_eq_left (h226.mpr hpar)] at hw1
-        have hl : Ev.call (fn_idx% «pcs_odd_value») [.n 1, .n 228, .n 223, .n 224] [] ∈ es1 := by
+      · rw [ite_eq_left (hTest.mpr hpar)] at hw1
+        have hl :
+            Ev.call (fn_idx% «pcs_odd_value») [vTabs, vOutValue, vLastCarry, vAt] [] ∈ es1 := by
           cases hb : walk σ claimOdd with
           | fall eb =>
             rw [hb] at hw1
@@ -755,12 +879,13 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
         refine .inr
             (.inr ⟨_, _, _, oddSem, inpre _ (hsub1 _ hl), hodd,
               .inr ⟨t - (11 + 3 * n) / 2, by omega, ?_⟩⟩)
-        change (σ (.n 6)).limb 0 * addressOfIndex t =
-          (σ (.n 224)).limb 0 * addressOfIndex (t - (11 + 3 * n) / 2)
-        rw [e224, h109, limb_gen_mul]
+        change (σ vMsg).limb 0 * addressOfIndex t =
+          (σ vAt).limb 0 * addressOfIndex (t - (11 + 3 * n) / 2)
+        rw [eAt, hEnd, limb_gen_mul]
         congr 2
         omega
-  simp only [claimCalls, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmemc
+  simp only [claimCalls, laneCall, List.mem_cons, Prod.mk.injEq, List.not_mem_nil,
+    or_false] at hmemc
   rcases hmemc with h | h | h | h | h | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
       ⟨rfl, rfl, rfl⟩ |
     ⟨rfl, rfl, rfl⟩
@@ -779,18 +904,18 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
     subst hS
     refine ⟨rfl, rfl, fun y hy ↦ ?_⟩
     obtain ⟨p, s, i, hp, hst, hpv, hsv, hi, rfl⟩ := hy
-    change σ (.n 111) = gen ^ p at hpv
-    change σ (.n 113) = gen ^ s at hsv
-    obtain ⟨r, hr, -, msg, -, e111, e113, -, -⟩ := main (le_refl 95) frk
+    change σ vKpairs = gen ^ p at hpv
+    change σ vKsel = gen ^ s at hsv
+    obtain ⟨r, hr, -, msg, -, eKpairs, eKsel, -, -⟩ := main (le_refl _) frk
     have ok := B1.Pcs.claimShape_ok (n := 16 + r) (by omega) (by omega)
     obtain ⟨⟨-, hp64, -⟩, hlast, -, -, -, -, -, hsel, -⟩ := ok
     have ep : p = B1.Pcs.claimWhole (16 + r) / 2 := by
       refine gen_pow_inj (lt_trans hp (by decide)) (lt_trans hp64 (by decide)) (hpv.symm.trans ?_)
-      rw [e111]
+      rw [eKpairs]
       exact word_two_pow hp64
     have es' : s = B1.Pcs.claimSel (16 + r) := by
       refine gen_pow_inj (lt_trans hst (by decide)) (lt_trans hsel (by decide)) (hsv.symm.trans ?_)
-      rw [e113]
+      rw [eKsel]
       exact word_two_pow hsel
     rw [ep, es', hlast] at hi
     refine msg i (le_trans hi ?_)
@@ -801,33 +926,34 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
     subst hS
     refine ⟨rfl, rfl, fun y hy ↦ ?_⟩
     obtain ⟨p, s, i, hp, hst, hpv, hsv, hi, rfl⟩ := hy
-    change σ (.n 115) = gen ^ p at hpv
-    change σ (.n 117) = gen ^ s at hsv
-    obtain ⟨r, hr, -, msg, -, -, -, e115, e117⟩ := main (le_refl 95) frs
+    change σ vSpairs = gen ^ p at hpv
+    change σ vSsel = gen ^ s at hsv
+    obtain ⟨r, hr, -, msg, -, -, -, eSpairs, eSsel⟩ := main (le_refl _) frs
     obtain ⟨-, -, ⟨-, hp64, -⟩, hlast, -, -, -, -, hsel⟩ :=
         B1.Pcs.claimShape_ok (n := 16 + r) (by omega) (by omega)
     obtain ⟨eA, hA, hsub⟩ := before_call frs' hf
-    have h235 : σ (.n 235) = word 4 0 :=
+    have eCells2G : σ vCells2G = word 4 0 :=
       hev _ (List.mem_append_left _
-          (hsub _ (atom_ev (List.all_eq_true.mp hat98 (.atom (.const (.n 235) (word 4 0)))
-        (by simp [claim98])) hA)))
-    have h236 : σ (.n 236) = σ (.n 6) * σ (.n 235) :=
+          (hsub _ (atom_ev (List.all_eq_true.mp hatMid (.atom (.const vCells2G (word 4 0)))
+        (by simp [claimMid])) hA)))
+    have eCells2 : σ vCells2 = σ vMsg * σ vCells2G :=
       hev _ (List.mem_append_left _
-          (hsub _ (atom_ev (List.all_eq_true.mp hat98 (.atom (.mul (.n 236) (.n 6) (.n 235)))
-        (by simp [claim98])) hA)))
+          (hsub _ (atom_ev (List.all_eq_true.mp hatMid (.atom (.mul vCells2 vMsg vCells2G))
+        (by simp [claimMid])) hA)))
     have ep : p = B1.Pcs.claimShakeWhole (16 + r) / 2 := by
       refine gen_pow_inj (lt_trans hp (by decide)) (lt_trans hp64 (by decide)) (hpv.symm.trans ?_)
-      rw [e115]
+      rw [eSpairs]
       exact word_two_pow hp64
     have es' : s = B1.Pcs.claimShakeSel (16 + r) := by
       refine gen_pow_inj (lt_trans hst (by decide)) (lt_trans hsel (by decide)) (hsv.symm.trans ?_)
-      rw [e117]
+      rw [eSsel]
       exact word_two_pow hsel
     rw [ep, es', hlast] at hi
     change WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre
-        ((σ (.n 236)).limb 0 * addressOfIndex i) ∨
-      SemW Cf rd σ pre ((σ (.n 236)).limb 0 * addressOfIndex i)
-    rw [h236, h235, show word 4 0 = gen ^ 2 from word_two_pow (a := 2) (by omega), limb_gen_mul]
+        ((σ vCells2).limb 0 * addressOfIndex i) ∨
+      SemW Cf rd σ pre ((σ vCells2).limb 0 * addressOfIndex i)
+    rw [eCells2, eCells2G, show word 4 0 = gen ^ 2 from word_two_pow (a := 2) (by omega),
+        limb_gen_mul]
     refine msg (2 + i) ?_
     unfold B1.Pcs.claimLast at hi
     omega
@@ -836,12 +962,12 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
     subst hS
     refine ⟨rfl, rfl, fun y hy ↦ .inr ?_⟩
     obtain ⟨m, hm', hng, j, hj, rfl⟩ := hy
-    change σ (.n 65) = gen ^ m at hng
-    change SemW Cf rd σ pre ((σ (.n 5)).limb 0 * addressOfIndex (j + 1))
-    obtain ⟨r, hr, el, -, h65, -⟩ := main (by omega : 95 ≤ 95) fr1
+    change σ vNg = gen ^ m at hng
+    change SemW Cf rd σ pre ((σ vEl).limb 0 * addressOfIndex (j + 1))
+    obtain ⟨r, hr, el, -, eNg, -⟩ := main (le_refl _) fr1
     have : m = 16 + r :=
         gen_pow_inj (lt_trans hm' (by decide)) (lt_trans (by omega : 16 + r < 64) (by decide))
-      (hng.symm.trans h65)
+      (hng.symm.trans eNg)
     exact el (j + 1) (by omega)
 
 end

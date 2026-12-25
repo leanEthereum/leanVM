@@ -238,7 +238,7 @@ has two levels. -/
 def Keep (D : OpenDat) (n : ℕ) (rd : Reader) (σ : Val) : Prop :=
   (∀ s ∈ openPre, DispOk σ s) ∧ logG (σ (.n 0)) = n - pcsMinVars ∧
     Dest.words rd σ (.heap (.n (val% «pcs_open» "stream")) 0 pcsStreamCap) = D.stream ∧
-    (σ (.n 83) = 0 → D.ops.length = 2)
+    (σ (.n (val% «pcs_open» "levels_cond")) = 0 → D.ops.length = 2)
 
 /-- **`pcs_open`'s body at its honest valuation** (`completeAt_flatDemO`'s `hσ`): at a frame
 pointer `fp`, on the callees' frame pointers, results and demands, a memory that holds the

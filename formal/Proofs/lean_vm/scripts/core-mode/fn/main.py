@@ -251,7 +251,7 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
 '''
 
     def out():
-        print('deployed: words', words, 'l5A1', W.v('l5A1'), 'slot loops', [W.SKt(n) for n in (lp[0], lp[1], lp[2], lp[6])])
+        print('deployed: words', words, 'l5A1', W.v('l5A1'))
         for lop, _, _ in W.OPS: print('  ', lop, instrs[lop])
     tail = lambda d, f: ('theorem %s_eq : %s Deployed.fs = %d := by\n  unfold %s\n'
                          '  rw [Deployed.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'

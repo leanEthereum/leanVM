@@ -398,7 +398,7 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
         levelShapePtr (σ (.n (val% «pcs_open» "shape"))) k,
         levelPt (σ (.n (val% «pcs_open» "pt"))) k, tabs] [] := by
     intro k hk1 hkm
-    have hne : σ (.n 83) ≠ 0 := by
+    have hne : σ (.n (val% «pcs_open» "levels_cond")) ≠ 0 := by
       rw [aCond0, cCond0, hlastW, word_gen, ← pow_one gen, ← pow_mul, Nat.one_mul]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)
     have hl := hloop0 hne
@@ -477,7 +477,7 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
     intro k hk
     rw [Nat.zero_add]
     have hkm : k < m := hdsl ▸ hk
-    have hne : σ (.n 111) ≠ 0 := by
+    have hne : σ (.n (val% «pcs_open» "glued_cond")) ≠ 0 := by
       rw [aCond1, cCond1, hlastW, word_one, ← pow_zero gen]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)
     have hl := hloop1 hne

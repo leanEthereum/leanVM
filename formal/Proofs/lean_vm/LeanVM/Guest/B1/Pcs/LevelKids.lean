@@ -86,10 +86,8 @@ theorem levelKid_ood (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16
       (oodArms.getD (levelVars n i - pcsMuMin) 0) (fun _ ↦ Lin)
       [ptr rE, challengeOf H.S2, ptr oodE]
       (fun fp rets Lout ↦
-        rets = [ptr (fp + cert (spfName (levelVars n i))
-          (.n (16 * (levelVars n i - 2) + 13)))] ∧
-        Lout = [(fp + cert (spfName (levelVars n i))
-          (.n (16 * (levelVars n i - 2) + 13)), cellsList (H.S3 (levelVars n i)))])
+        rets = [ptr (spfRunAt cert (levelVars n i) fp)] ∧
+        Lout = [(spfRunAt cert (levelVars n i) fp, cellsList (H.S3 (levelVars n i)))])
       (LevelKidT H n i) v := by
   have hmu := (levelTables h16 h32 (show i < levelCount n by omega)).vars_bounds
   obtain ⟨hlo, hhi⟩ := hmu hi

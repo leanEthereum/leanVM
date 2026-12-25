@@ -64,11 +64,12 @@ theorem tieFam_holds {base w : ℕ} {fn : Fn} (_hbody : fn.body = pqLoopT base w
 
 /-- **`countFam`'s residual holds** where the count is `g^n` and the last query's word `g^(n - 1)`,
 `1 ≤ n < countCap`. -/
-theorem countFam_holds {ng nl : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : n < 512)
+theorem countFam_holds {ng nl : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : n < countCap)
     (hng : σ (.n ng) = gen ^ n) (hnl : σ (.n nl) = gen ^ (n - 1)) {x : CRes}
     (hx : countFam ng nl x = true) :
     x.Holds σ := by
   have hE : 1024 < capE := by decide
+  unfold countCap at hn
   have hres : ∀ r : CRes, countRes ng nl r = true → r.Holds σ := by
     intro r hr
     unfold countRes at hr
@@ -97,12 +98,13 @@ theorem countFam_holds {ng nl : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : 
   · exact fun _ ↦ hres _ hx
   · exact hres _ hx
 
-/-- **`lastFam`'s residual holds** where the count is `g^n`, `1 ≤ n < 512`, and its product with the
+/-- **`lastFam`'s residual holds** where the count is `g^n`, `1 ≤ n < countCap`, and its product with the
 constant is `g^(n - 1)`. -/
-theorem lastFam_holds {ng ci : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : n < 512)
+theorem lastFam_holds {ng ci : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : n < countCap)
     (hng : σ (.n ng) = gen ^ n) (hmul : σ (.n ng) * σ (.n ci) = gen ^ (n - 1)) {x : CRes}
     (hx : lastFam ng ci x = true) : x.Holds σ := by
   have hE : 1024 < capE := by decide
+  unfold countCap at hn
   have hres : ∀ r : CRes, lastRes ng ci r = true → r.Holds σ := by
     intro r hr
     unfold lastRes at hr

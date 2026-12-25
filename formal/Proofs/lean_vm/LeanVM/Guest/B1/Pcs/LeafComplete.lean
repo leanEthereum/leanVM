@@ -8,6 +8,9 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Leaf
 public import LeanVM.Guest.Exact.Defs
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_leaf0»
+import LeanVM.Guest.Data.ValNames.«pcs_leaf1»
 import LeanVM.Guest.B1.Opening.QueriesLeaf
 import LeanVM.Guest.B1.Opening.QueriesComplete2
 import LeanVM.Guest.B1.Common.Vc
@@ -365,17 +368,19 @@ second word, and the pair's cell. -/
 def packV (row : List K) (o : ℕ) : E :=
   [word 0 1, word 0 1 * ofK (row.getD (2 * (o / 3) + 1) 0), rowCell row (o / 3)].getD (o % 3) 0
 
-/-- `pcs_leaf0`'s honest value of the number `k`: the arguments, the row's `64` words, the packs,
-the padding's cells and the zero/padding run, the sponge, the fold's dot product, lane `l` the word
-`63 - l`, and the returned address. -/
+/-- `pcs_leaf0`'s honest value of the number `k`: the arguments, then from the first value of each
+on, the row's `64` words, the packs, the padding's cells and the zero/padding run, the sponge, the
+fold's dot product, lane `l` the word `63 - l`, and the returned address. -/
 def leaf0W (eqw query p : E) (row : List K) (ws : List E) (k : ℕ) : E :=
-  if k < 2 then ([eqw, query] : List E).getD k 0
-  else if k < 66 then ofK (row.getD (k - 2) 0)
-  else if k < 162 then packV row (k - 66)
-  else if k < 169 then ([padLo, closeHi, 1, 0, 0, 0, 0] : List E).getD (k - 162) 0
-  else if k < 248 then spV (leafMsg row 32 [padLo, closeHi]) 4 (k - 169)
-  else if k < 439 then
-    dotV (fun l ↦ ws.getD l 0) (fun l ↦ ofK (row.getD (63 - l) 0)) (k - 248)
+  if k < val% «pcs_leaf0» "row[0]" then ([eqw, query] : List E).getD k 0
+  else if k < val% «pcs_leaf0» "packs" then ofK (row.getD (k - val% «pcs_leaf0» "row[0]") 0)
+  else if k < val% «pcs_leaf0» "pad_lo" then packV row (k - val% «pcs_leaf0» "packs")
+  else if k < val% «pcs_leaf0» "sponge" then
+    ([padLo, closeHi, 1, 0, 0, 0, 0] : List E).getD (k - val% «pcs_leaf0» "pad_lo") 0
+  else if k < val% «pcs_leaf0» "dot" then
+    spV (leafMsg row 32 [padLo, closeHi]) 4 (k - val% «pcs_leaf0» "sponge")
+  else if k < val% «pcs_leaf0» "node" then
+    dotV (fun l ↦ ws.getD l 0) (fun l ↦ ofK (row.getD (63 - l) 0)) (k - val% «pcs_leaf0» "dot")
   else p
 
 /-- **`pcs_leaf0`'s honest frame.** -/
@@ -387,31 +392,32 @@ section Leaf0
 variable {eqw query p : E} {row : List K} {ws : List E}
 
 theorem leaf0Val_row {j : ℕ} (hj : j < 64) :
-    leaf0Val eqw query p row ws (.n (2 + j)) = ofK (row.getD j 0) := by
+    leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "row[0]" + j)) = ofK (row.getD j 0) := by
   show leaf0W eqw query p row ws (2 + j) = _
   rw [leaf0W, ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 theorem leaf0Val_pack {o : ℕ} (ho : o < 96) :
-    leaf0Val eqw query p row ws (.n (66 + o)) = packV row o := by
+    leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "packs" + o)) = packV row o := by
   show leaf0W eqw query p row ws (66 + o) = _
   rw [leaf0W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
     Nat.add_sub_cancel_left]
 
 theorem leaf0Val_pad {i : ℕ} (hi : i < 7) :
-    leaf0Val eqw query p row ws (.n (162 + i)) =
+    leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "pad_lo" + i)) =
       ([padLo, closeHi, 1, 0, 0, 0, 0] : List E).getD i 0 := by
   show leaf0W eqw query p row ws (162 + i) = _
   rw [leaf0W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
     ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 theorem leaf0Val_sp {o : ℕ} (ho : o < 79) :
-    leaf0Val eqw query p row ws (.n (169 + o)) = spV (leafMsg row 32 [padLo, closeHi]) 4 o := by
+    leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "sponge" + o)) =
+      spV (leafMsg row 32 [padLo, closeHi]) 4 o := by
   show leaf0W eqw query p row ws (169 + o) = _
   rw [leaf0W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
     ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 theorem leaf0Val_dot {o : ℕ} (ho : o < 191) :
-    leaf0Val eqw query p row ws (.n (248 + o)) =
+    leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "dot" + o)) =
       dotV (fun l ↦ ws.getD l 0) (fun l ↦ ofK (row.getD (63 - l) 0)) o := by
   show leaf0W eqw query p row ws (248 + o) = _
   rw [leaf0W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
@@ -456,7 +462,7 @@ theorem leaf0_packs :
 
 theorem leaf0Val_padAt {i : ℕ} (hi : i < 7) {x : E}
     (hx : ([padLo, closeHi, 1, 0, 0, 0, 0] : List E).getD i 0 = x) :
-    leaf0Val eqw query p row ws (.n (162 + i)) = x :=
+    leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "pad_lo" + i)) = x :=
   (leaf0Val_pad hi).trans hx
 
 /-- `pcs_leaf0`'s message cells: the row's packed cells, then the padding's two. -/
@@ -475,7 +481,8 @@ theorem leaf0Val_msg {m : ℕ} (hm : m < 34) :
     interval_cases j <;> rfl
 
 /-- The zero/padding run's zeros in `pcs_leaf0`'s frame. -/
-theorem leaf0Val_zeros : ∀ i < 4, leaf0Val eqw query p row ws (.n (164 + 1 + i)) = 0 :=
+theorem leaf0Val_zeros :
+    ∀ i < 4, leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "pad_run" + 1 + i)) = 0 :=
   fun i hi ↦ by
     rw [show 164 + 1 + i = 162 + (3 + i) by omega]
     refine leaf0Val_padAt (by omega) ?_
@@ -491,40 +498,38 @@ theorem leaf0_sponge :
       rcases hx with rfl | rfl <;> rfl))
     leaf0Val_zeros (fun o ho ↦ leaf0Val_sp (by omega))
 
-private theorem leaf0_k162 :
-    (Atom.const (.n 162) (word 31 0)).Holds rd (leaf0Val eqw query p row ws) :=
+/-- The padding's first cell. -/
+private theorem leaf0_padLo :
+    (Atom.const (.n (val% «pcs_leaf0» "pad_lo")) (word 31 0)).Holds rd
+      (leaf0Val eqw query p row ws) :=
   leaf0Val_padAt (i := 0) (by omega) word_padLo.symm
 
-private theorem leaf0_k163 :
-    (Atom.const (.n 163) (word 0 (2 ^ 63))).Holds rd (leaf0Val eqw query p row ws) :=
+/-- The padding's closing cell. -/
+private theorem leaf0_closeHi :
+    (Atom.const (.n (val% «pcs_leaf0» "pad_lo" + 1)) (word 0 (2 ^ 63))).Holds rd
+      (leaf0Val eqw query p row ws) :=
   leaf0Val_padAt (i := 1) (by omega) word_closeHi.symm
 
-private theorem leaf0_k164 :
-    (Atom.const (.n 164) (word 1 0)).Holds rd (leaf0Val eqw query p row ws) :=
-  leaf0Val_padAt (i := 2) (by omega) word_one.symm
-
-private theorem leaf0_k165 :
-    (Atom.const (.n 165) (word 0 0)).Holds rd (leaf0Val eqw query p row ws) :=
-  leaf0Val_padAt (i := 3) (by omega) word_zero.symm
-
-private theorem leaf0_k166 :
-    (Atom.const (.n 166) (word 0 0)).Holds rd (leaf0Val eqw query p row ws) :=
-  leaf0Val_padAt (i := 4) (by omega) word_zero.symm
-
-private theorem leaf0_k167 :
-    (Atom.const (.n 167) (word 0 0)).Holds rd (leaf0Val eqw query p row ws) :=
-  leaf0Val_padAt (i := 5) (by omega) word_zero.symm
-
-private theorem leaf0_k168 :
-    (Atom.const (.n 168) (word 0 0)).Holds rd (leaf0Val eqw query p row ws) :=
-  leaf0Val_padAt (i := 6) (by omega) word_zero.symm
+/-- The zero/padding run: a one, then four zeros. -/
+private theorem leaf0_padRun :
+    ∀ a, Stmt.atom a ∈ oqPadT (val% «pcs_leaf0» "pad_run") →
+      a.Holds rd (leaf0Val eqw query p row ws) := by
+  intro a ha
+  simp only [oqPadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+  rcases ha with rfl | rfl | rfl | rfl | rfl
+  · exact leaf0Val_padAt (i := 2) (by omega) word_one.symm
+  · exact leaf0Val_padAt (i := 3) (by omega) word_zero.symm
+  · exact leaf0Val_padAt (i := 4) (by omega) word_zero.symm
+  · exact leaf0Val_padAt (i := 5) (by omega) word_zero.symm
+  · exact leaf0Val_padAt (i := 6) (by omega) word_zero.symm
 
 /-- The returned value is the address: each side evaluated alone, as the kernel compares the two
 if-chains slowly. -/
 private theorem leaf0_copy :
-    (Atom.copy (.n 440) (.n 439)).Holds rd (leaf0Val eqw query p row ws) := by
-  have h1 : leaf0Val eqw query p row ws (.n 440) = p := rfl
-  have h2 : leaf0Val eqw query p row ws (.n 439) = p := rfl
+    (Atom.copy (.n (val% «pcs_leaf0» "node" + 1)) (.n (val% «pcs_leaf0» "node"))).Holds rd
+      (leaf0Val eqw query p row ws) := by
+  have h1 : leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "node" + 1)) = p := rfl
+  have h2 : leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "node")) = p := rfl
   exact h1.trans h2.symm
 
 private theorem leaf0_dot (hws : ws.length = 64) (heqw : WordsAt rd eqw ws) :
@@ -536,9 +541,11 @@ private theorem leaf0_dot (hws : ws.length = 64) (heqw : WordsAt rd eqw ws) :
 /-- **`pcs_leaf0`'s atoms hold at the honest frame**, where the table's words, the query's fold
 cell and the returned address do. -/
 theorem leaf0A_honest (hws : ws.length = 64) (heqw : WordsAt rd eqw ws)
-    (hfold : LoadHolds rd query qFold (leaf0Val eqw query p row ws (.n 438)))
-    (hF : (Atom.frameAddr (.n 439) ((List.range 13).map fun c ↦ V.n (235 + c))).Holds rd
-      (leaf0Val eqw query p row ws)) :
+    (hfold : LoadHolds rd query qFold
+      (leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "fold"))))
+    (hF : (Atom.frameAddr (.n (val% «pcs_leaf0» "node"))
+      ((List.range 13).map fun c ↦ V.n (val% «pcs_leaf0» "digest" + c))).Holds rd
+        (leaf0Val eqw query p row ws)) :
     ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Holds rd (leaf0Val eqw query p row ws) := by
   intro a ha
   simp only [pcsLeaf0A, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
@@ -546,15 +553,9 @@ theorem leaf0A_honest (hws : ws.length = 64) (heqw : WordsAt rd eqw ws)
   rcases ha with (((((rfl | ha) | rfl | rfl) | ha) | ha) | ha) | rfl | rfl | rfl
   · trivial
   · exact leaf0_packs a ha
-  · exact leaf0_k162
-  · exact leaf0_k163
-  · simp only [oqPadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-    rcases ha with rfl | rfl | rfl | rfl | rfl
-    · exact leaf0_k164
-    · exact leaf0_k165
-    · exact leaf0_k166
-    · exact leaf0_k167
-    · exact leaf0_k168
+  · exact leaf0_padLo
+  · exact leaf0_closeHi
+  · exact leaf0_padRun a ha
   · exact leaf0_sponge a ha
   · exact leaf0_dot hws heqw a ha
   · exact hfold
@@ -619,16 +620,19 @@ theorem laneW_eq (row : List K) (l : ℕ) :
       show 2 * (3 * q + 2) = 3 * (2 * q + 1) + 1 by omega]
     simp
 
-/-- `pcs_leaf1`'s honest value of the number `k`: the arguments, the row's `48` cells, the
-padding's cells and the zero/padding run, the sponge, the lanes, the fold's dot product, and the
-returned address. -/
+/-- `pcs_leaf1`'s honest value of the number `k`: the arguments, then from the first value of each
+on, the row's `48` cells, the padding's cells and the zero/padding run, the sponge, the lanes, the
+fold's dot product, and the returned address. -/
 def leaf1W (eqw query p : E) (row : List K) (ws : List E) (k : ℕ) : E :=
-  if k < 2 then ([eqw, query] : List E).getD k 0
-  else if k < 50 then rowCell row (k - 2)
-  else if k < 58 then ([padLo, 0, closeHi, 1, 0, 0, 0, 0] : List E).getD (k - 50) 0
-  else if k < 181 then spV (leafMsg row 48 [padLo, 0, closeHi]) 6 (k - 58)
-  else if k < 341 then splitV row (k - 181)
-  else if k < 436 then dotV (fun l ↦ ws.getD l 0) (laneW row) (k - 341)
+  if k < val% «pcs_leaf1» "cells[0]" then ([eqw, query] : List E).getD k 0
+  else if k < val% «pcs_leaf1» "pad_lo" then rowCell row (k - val% «pcs_leaf1» "cells[0]")
+  else if k < val% «pcs_leaf1» "sponge" then
+    ([padLo, 0, closeHi, 1, 0, 0, 0, 0] : List E).getD (k - val% «pcs_leaf1» "pad_lo") 0
+  else if k < val% «pcs_leaf1» "lanes" then
+    spV (leafMsg row 48 [padLo, 0, closeHi]) 6 (k - val% «pcs_leaf1» "sponge")
+  else if k < val% «pcs_leaf1» "dot" then splitV row (k - val% «pcs_leaf1» "lanes")
+  else if k < val% «pcs_leaf1» "node" then
+    dotV (fun l ↦ ws.getD l 0) (laneW row) (k - val% «pcs_leaf1» "dot")
   else p
 
 /-- **`pcs_leaf1`'s honest frame.** -/
@@ -640,32 +644,32 @@ section Leaf1
 variable {eqw query p : E} {row : List K} {ws : List E}
 
 theorem leaf1Val_row {j : ℕ} (hj : j < 48) :
-    leaf1Val eqw query p row ws (.n (2 + j)) = rowCell row j := by
+    leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "cells[0]" + j)) = rowCell row j := by
   show leaf1W eqw query p row ws (2 + j) = _
   rw [leaf1W, ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 theorem leaf1Val_pad {i : ℕ} (hi : i < 8) :
-    leaf1Val eqw query p row ws (.n (50 + i)) =
+    leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "pad_lo" + i)) =
       ([padLo, 0, closeHi, 1, 0, 0, 0, 0] : List E).getD i 0 := by
   show leaf1W eqw query p row ws (50 + i) = _
   rw [leaf1W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
     Nat.add_sub_cancel_left]
 
 theorem leaf1Val_sp {o : ℕ} (ho : o < 123) :
-    leaf1Val eqw query p row ws (.n (58 + o)) =
+    leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "sponge" + o)) =
       spV (leafMsg row 48 [padLo, 0, closeHi]) 6 o := by
   show leaf1W eqw query p row ws (58 + o) = _
   rw [leaf1W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
     ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 theorem leaf1Val_split {o : ℕ} (ho : o < 160) :
-    leaf1Val eqw query p row ws (.n (181 + o)) = splitV row o := by
+    leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "lanes" + o)) = splitV row o := by
   show leaf1W eqw query p row ws (181 + o) = _
   rw [leaf1W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
     ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
 theorem leaf1Val_dot {o : ℕ} (ho : o < 95) :
-    leaf1Val eqw query p row ws (.n (341 + o)) =
+    leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "dot" + o)) =
       dotV (fun l ↦ ws.getD l 0) (laneW row) o := by
   show leaf1W eqw query p row ws (341 + o) = _
   rw [leaf1W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
@@ -674,13 +678,14 @@ theorem leaf1Val_dot {o : ℕ} (ho : o < 95) :
 
 /-- A pair's values at the honest frame. -/
 theorem leaf1Val_pair {q r : ℕ} (hq : q < 16) (hr : r < 10) :
-    leaf1Val eqw query p row ws (.n (181 + 10 * q + r)) = (splitW row q).getD r 0 := by
+    leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "lanes" + 10 * q + r)) =
+      (splitW row q).getD r 0 := by
   rw [Nat.add_assoc, leaf1Val_split (by omega), splitV, show (10 * q + r) / 10 = q by omega,
     show (10 * q + r) % 10 = r by omega]
 
 /-- A lane's value at the honest frame. -/
 theorem leaf1Val_lane {l : ℕ} (hl : l < 32) :
-    leaf1Val eqw query p row ws (.n (oqLane 181 l)) = laneW row l := by
+    leaf1Val eqw query p row ws (.n (oqLane (val% «pcs_leaf1» "lanes") l)) = laneW row l := by
   rw [oqLane, leaf1Val_pair (by omega) (by split <;> omega), laneW]
 
 /-- `pcs_leaf1`'s lanes hold at the honest frame. -/
@@ -753,7 +758,7 @@ theorem leaf1_splits_exact :
 
 theorem leaf1Val_padAt {i : ℕ} (hi : i < 8) {x : E}
     (hx : ([padLo, 0, closeHi, 1, 0, 0, 0, 0] : List E).getD i 0 = x) :
-    leaf1Val eqw query p row ws (.n (50 + i)) = x :=
+    leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "pad_lo" + i)) = x :=
   (leaf1Val_pad hi).trans hx
 
 /-- `pcs_leaf1`'s message cells: the row's cells, then the padding's three. -/
@@ -769,7 +774,8 @@ theorem leaf1Val_msg {m : ℕ} (hm : m < 51) :
     interval_cases j <;> rfl
 
 /-- The zero/padding run's zeros in `pcs_leaf1`'s frame. -/
-theorem leaf1Val_zeros : ∀ i < 4, leaf1Val eqw query p row ws (.n (53 + 1 + i)) = 0 :=
+theorem leaf1Val_zeros :
+    ∀ i < 4, leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "pad_run" + 1 + i)) = 0 :=
   fun i hi ↦ by
     rw [show 53 + 1 + i = 50 + (4 + i) by omega]
     refine leaf1Val_padAt (by omega) ?_
@@ -785,44 +791,44 @@ theorem leaf1_sponge :
       rcases hx with rfl | rfl | rfl <;> rfl))
     leaf1Val_zeros (fun o ho ↦ leaf1Val_sp (by omega))
 
-private theorem leaf1_k50 :
-    (Atom.const (.n 50) (word 31 0)).Holds rd (leaf1Val eqw query p row ws) :=
+/-- The padding's first cell. -/
+private theorem leaf1_padLo :
+    (Atom.const (.n (val% «pcs_leaf1» "pad_lo")) (word 31 0)).Holds rd
+      (leaf1Val eqw query p row ws) :=
   leaf1Val_padAt (i := 0) (by omega) word_padLo.symm
 
-private theorem leaf1_k51 :
-    (Atom.const (.n 51) (word 0 0)).Holds rd (leaf1Val eqw query p row ws) :=
+/-- The padding's middle cell. -/
+private theorem leaf1_padZero :
+    (Atom.const (.n (val% «pcs_leaf1» "pad_lo" + 1)) (word 0 0)).Holds rd
+      (leaf1Val eqw query p row ws) :=
   leaf1Val_padAt (i := 1) (by omega) word_zero.symm
 
-private theorem leaf1_k52 :
-    (Atom.const (.n 52) (word 0 (2 ^ 63))).Holds rd (leaf1Val eqw query p row ws) :=
+/-- The padding's closing cell. -/
+private theorem leaf1_closeHi :
+    (Atom.const (.n (val% «pcs_leaf1» "pad_lo" + 2)) (word 0 (2 ^ 63))).Holds rd
+      (leaf1Val eqw query p row ws) :=
   leaf1Val_padAt (i := 2) (by omega) word_closeHi.symm
 
-private theorem leaf1_k53 :
-    (Atom.const (.n 53) (word 1 0)).Holds rd (leaf1Val eqw query p row ws) :=
-  leaf1Val_padAt (i := 3) (by omega) word_one.symm
-
-private theorem leaf1_k54 :
-    (Atom.const (.n 54) (word 0 0)).Holds rd (leaf1Val eqw query p row ws) :=
-  leaf1Val_padAt (i := 4) (by omega) word_zero.symm
-
-private theorem leaf1_k55 :
-    (Atom.const (.n 55) (word 0 0)).Holds rd (leaf1Val eqw query p row ws) :=
-  leaf1Val_padAt (i := 5) (by omega) word_zero.symm
-
-private theorem leaf1_k56 :
-    (Atom.const (.n 56) (word 0 0)).Holds rd (leaf1Val eqw query p row ws) :=
-  leaf1Val_padAt (i := 6) (by omega) word_zero.symm
-
-private theorem leaf1_k57 :
-    (Atom.const (.n 57) (word 0 0)).Holds rd (leaf1Val eqw query p row ws) :=
-  leaf1Val_padAt (i := 7) (by omega) word_zero.symm
+/-- The zero/padding run: a one, then four zeros. -/
+private theorem leaf1_padRun :
+    ∀ a, Stmt.atom a ∈ oqPadT (val% «pcs_leaf1» "pad_run") →
+      a.Holds rd (leaf1Val eqw query p row ws) := by
+  intro a ha
+  simp only [oqPadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+  rcases ha with rfl | rfl | rfl | rfl | rfl
+  · exact leaf1Val_padAt (i := 3) (by omega) word_one.symm
+  · exact leaf1Val_padAt (i := 4) (by omega) word_zero.symm
+  · exact leaf1Val_padAt (i := 5) (by omega) word_zero.symm
+  · exact leaf1Val_padAt (i := 6) (by omega) word_zero.symm
+  · exact leaf1Val_padAt (i := 7) (by omega) word_zero.symm
 
 /-- The returned value is the address: each side evaluated alone, as the kernel compares the two
 if-chains slowly. -/
 private theorem leaf1_copy :
-    (Atom.copy (.n 437) (.n 436)).Holds rd (leaf1Val eqw query p row ws) := by
-  have h1 : leaf1Val eqw query p row ws (.n 437) = p := rfl
-  have h2 : leaf1Val eqw query p row ws (.n 436) = p := rfl
+    (Atom.copy (.n (val% «pcs_leaf1» "node" + 1)) (.n (val% «pcs_leaf1» "node"))).Holds rd
+      (leaf1Val eqw query p row ws) := by
+  have h1 : leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "node" + 1)) = p := rfl
+  have h2 : leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "node")) = p := rfl
   exact h1.trans h2.symm
 
 private theorem leaf1_dot (hws : ws.length = 32) (heqw : WordsAt rd eqw ws) :
@@ -835,25 +841,21 @@ private theorem leaf1_dot (hws : ws.length = 32) (heqw : WordsAt rd eqw ws) :
 /-- **`pcs_leaf1`'s atoms hold at the honest frame**, where the table's words, the query's fold
 cell and the returned address do. -/
 theorem leaf1A_honest (hws : ws.length = 32) (heqw : WordsAt rd eqw ws)
-    (hfold : LoadHolds rd query qFold (leaf1Val eqw query p row ws (.n 435)))
-    (hF : (Atom.frameAddr (.n 436) ((List.range 13).map fun c ↦ V.n (168 + c))).Holds rd
-      (leaf1Val eqw query p row ws)) :
+    (hfold : LoadHolds rd query qFold
+      (leaf1Val eqw query p row ws (.n (val% «pcs_leaf1» "fold"))))
+    (hF : (Atom.frameAddr (.n (val% «pcs_leaf1» "node"))
+      ((List.range 13).map fun c ↦ V.n (val% «pcs_leaf1» "digest" + c))).Holds rd
+        (leaf1Val eqw query p row ws)) :
     ∀ a, Stmt.atom a ∈ pcsLeaf1A → a.Holds rd (leaf1Val eqw query p row ws) := by
   intro a ha
   simp only [pcsLeaf1A, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
     Stmt.atom.injEq] at ha
   rcases ha with (((((rfl | rfl | rfl | rfl) | ha) | ha) | ha) | ha) | rfl | rfl | rfl
   · trivial
-  · exact leaf1_k50
-  · exact leaf1_k51
-  · exact leaf1_k52
-  · simp only [oqPadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-    rcases ha with rfl | rfl | rfl | rfl | rfl
-    · exact leaf1_k53
-    · exact leaf1_k54
-    · exact leaf1_k55
-    · exact leaf1_k56
-    · exact leaf1_k57
+  · exact leaf1_padLo
+  · exact leaf1_padZero
+  · exact leaf1_closeHi
+  · exact leaf1_padRun a ha
   · exact leaf1_sponge a ha
   · exact leaf1_splits a ha
   · exact leaf1_dot hws heqw a ha
@@ -886,10 +888,10 @@ end Leaf1
 
 /-- The number of the returned address's value in the frame of level `i`'s leaf function; the
 returned value is the next. -/
-def leafAddrV (i : ℕ) : ℕ := if i = 0 then 439 else 436
+def leafAddrV (i : ℕ) : ℕ := if i = 0 then val% «pcs_leaf0» "node" else val% «pcs_leaf1» "node"
 
 /-- The number of the fold's value, which the store into the query's fold cell loads. -/
-def leafFoldV (i : ℕ) : ℕ := if i = 0 then 438 else 435
+def leafFoldV (i : ℕ) : ℕ := if i = 0 then val% «pcs_leaf0» "fold" else val% «pcs_leaf1» "fold"
 
 /-- The atoms of level `i`'s leaf function. -/
 def leafA (i : ℕ) : List Stmt := if i = 0 then pcsLeaf0A else pcsLeaf1A
@@ -919,22 +921,24 @@ theorem leafVal_succ (i : ℕ) :
     leafVal (i + 1) eqw query p row ws = leaf1Val eqw query p row ws := by
   rw [leafVal, ite_eq_right (Nat.succ_ne_zero i)]
 
-theorem leafFoldV_succ (i : ℕ) : leafFoldV (i + 1) = 435 := by
+theorem leafFoldV_succ (i : ℕ) : leafFoldV (i + 1) = val% «pcs_leaf1» "fold" := by
   rw [leafFoldV, ite_eq_right (Nat.succ_ne_zero i)]
 
-theorem leafAddrV_succ (i : ℕ) : leafAddrV (i + 1) = 436 := by
+theorem leafAddrV_succ (i : ℕ) : leafAddrV (i + 1) = val% «pcs_leaf1» "node" := by
   rw [leafAddrV, ite_eq_right (Nat.succ_ne_zero i)]
 
-theorem leafOut_succ (i : ℕ) : leafOut (i + 1) = 168 := by
+theorem leafOut_succ (i : ℕ) : leafOut (i + 1) = val% «pcs_leaf1» "digest" := by
   rw [leafOut, ite_eq_right (Nat.succ_ne_zero i)]
 
 theorem leafA_succ (i : ℕ) : leafA (i + 1) = pcsLeaf1A := by
   rw [leafA, ite_eq_right (Nat.succ_ne_zero i)]
 
-theorem leafVal_eqw : leafVal i eqw query p row ws (.n 0) = eqw := by
+theorem leafVal_eqw :
+    leafVal i eqw query p row ws (.n (val% «pcs_leaf0» «pcs_leaf1» "eqw")) = eqw := by
   rcases i with _ | i <;> rfl
 
-theorem leafVal_query : leafVal i eqw query p row ws (.n 1) = query := by
+theorem leafVal_query :
+    leafVal i eqw query p row ws (.n (val% «pcs_leaf0» «pcs_leaf1» "query")) = query := by
   rcases i with _ | i <;> rfl
 
 theorem leafVal_addr : leafVal i eqw query p row ws (.n (leafAddrV i)) = p := by
