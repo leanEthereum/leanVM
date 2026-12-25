@@ -13,11 +13,12 @@ namespace LeanVMTests.Programs.Snippets
 
 open LeanVM.Parameters LeanVM.Core LeanVM.Dsl LeanVMTests.Programs LeanVM.Guest.Program
 
-/-- A snippet: `body` as `main`, over the guest's functions and the instances `extra` of them, which the guest does not
-reach. -/
+/-- A snippet: `body` as `main`, over the guest's functions, the instances the guest's own `main` reaches first, and
+the instances `extra`, which the guest does not reach. -/
 def snippet (name : String) (body : B Unit) (extra : List GFn := []) : TestProgram where
   name := name
-  program := ("main", mainOf body :: extra) :: LeanVM.Guest.Program.program.filter (·.1 != "main")
+  program := LeanVM.Guest.Program.program.map fun (root, fs) =>
+    if root == "main" then (root, mainOf body :: extra ++ fs.drop 1) else (root, fs)
   entry := some "main"
 
 /-- Assert that the public words are `a` and `b`. -/
@@ -40,14 +41,14 @@ def childWalk : TestProgram := snippet "child_walk" do
   let cover ← B.heapBuf 2
   let g3 ← val (GEN ^ 3)
   let g2 ← val (GEN ^ 2)
-  let d ← callN childClaimListDigest [table, cover, g3, g2, n] 2
+  let d ← callN (childClaimListDigest CLAIM_CELLS) [table, cover, g3, g2, n] 2
   assertPublic d[0]! d[1]!
 
 /-- `claim_list_digest` of a hinted count over a table of `slots` claims, the table filled by the list's hints. -/
 def claimListOwn (slots : Nat) : TestProgram := snippet "claim_list_own" do
   let n ← hint_witness "n"
   let table ← B.heapBuf (CLAIM_CELLS * slots)
-  let d ← claimListDigest.call table n
+  let d ← claimListDigest.call CLAIM_CELLS table n
   assertPublic d.1 d.2
 
 /-- `child_claim_list_digest` of a hinted count over a hinted table of `slots` claims, its marks from `g^3`, its walk
@@ -58,7 +59,7 @@ def childList (name : String) (slots : Nat) : TestProgram := snippet name do
   hint_witness table[0:CLAIM_CELLS * slots] "claims"
   let cover ← B.heapBuf slots
   let g3 ← val (GEN ^ 3)
-  let d ← callN childClaimListDigest [table, cover, g3, n, n] 2
+  let d ← callN (childClaimListDigest CLAIM_CELLS) [table, cover, g3, n, n] 2
   assertPublic d[0]! d[1]!
 
 /-- `column_selector` at a hinted column log, over the selector tables of a hinted point, its nibbles past the stack zero. -/

@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Program.LeanDa
 public import LeanVM.Guest.Program.LeanSphincs
 public import LeanVM.Guest.Program.InnerProofVerification
+public import LeanVM.Guest.Program.LeanPcsStatements
 
 /-!
 # The aggregation node
@@ -113,17 +114,17 @@ guest_fn aggregateClaims (nChildrenG childPi childFresh childCarried deferStmt :
   deferStmt[GEN ^ DEFER_STMT_BC_VALUE] := bytecodeStar
 
 set_option maxHeartbeats 4000000 in
-/-- One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs leanSPHINCS signatures and n_children sub-proofs OF THIS SAME BYTECODE. A claim of either scheme is a public key and the message it signed, and each signature is verified against the claim in its own coverage slot; a leanXMSS signature carries its own leaf index. It publishes at most one DA digest: that of the blob matrix it checks, or one of its children's, or none.
+/-- One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs leanSPHINCS signatures, n_raw_p leanPCS statements and n_children sub-proofs OF THIS SAME BYTECODE. A claim of either scheme is a public key and the message it signed, and each signature is verified against the claim in its own coverage slot; a leanXMSS signature carries its own leaf index. A leanPCS statement is verified by the openings of its claims. The node publishes at most one DA digest: that of the blob matrix it checks, or one of its children's, or none.
 
-The declared lists are what the node publishes; the duplicate slots absorb claims a child covers that the set does not declare. The coverage table is one region per scheme, each its declared claims then its own duplicates:
+The declared lists are what the node publishes; the duplicate slots absorb claims a child covers that the set does not declare. The coverage table is one region per list, each its declared entries then its own duplicates:
 
-[leanXMSS: declared | dup][leanSPHINCS: declared | dup]
+[leanXMSS: declared | dup][leanSPHINCS: declared | dup][leanPCS: declared | dup]
 
-so one range check per write keeps each writer inside its own region: that is what makes the statement's split mean which scheme verified which claim. A slot of either scheme is CLAIM_CELLS cells, the claim's key and message bytes, which a raw signature's check writes from its pinned claim cells.
+so one range check per write keeps each writer inside its own region: that is what makes the statement's split mean which scheme verified which claim. A slot of either scheme is CLAIM_CELLS cells, the claim's key and message bytes, which a raw signature's check writes from its pinned claim cells; a leanPCS slot is PCS_CELLS cells.
 
 Takes nothing: everything is advice from the witness streams, and the node's statement, two words, must equal the public input. -/
 guest_fn main : Unit := do
-  let meta_ ← B.stackBuf 8
+  let meta_ ← B.stackBuf 11
   hint_witness meta_ "meta"  -- every count in the exponent
   let nLxG := meta_[0]
   let nXdupG := meta_[1]
@@ -131,20 +132,27 @@ guest_fn main : Unit := do
   let nLeanSphincsG := meta_[3]
   let nSdupG := meta_[4]
   let nRawSG := meta_[5]
-  let nChildrenG := meta_[6]
-  let nDirectDaG := meta_[7]
+  let nPcG := meta_[6]
+  let nPdupG := meta_[7]
+  let nRawPG := meta_[8]
+  let nChildrenG := meta_[9]
+  let nDirectDaG := meta_[10]
   assert_gpow nLxG
   assert_gpow nXdupG
   assert_gpow nRawXG
   assert_gpow nLeanSphincsG
   assert_gpow nSdupG
   assert_gpow nRawSG
+  assert_gpow nPcG
+  assert_gpow nPdupG
+  assert_gpow nRawPG
   assert log nChildrenG < MAX_RECURSIONS + 1
   assert log nDirectDaG < 2
   let lxSlotsG ← val (nLxG * nXdupG)
   let leanSphincsSlotsG ← val (nLeanSphincsG * nSdupG)
-  -- The sum of both regions bounds the coverage indices, so it is what has to be a memory address: its log is then below 2^30 and the runtime bounds below mean what they say. An honest node holds its coverage table in memory, so it fits.
-  let nTotalG ← val (lxSlotsG * leanSphincsSlotsG)
+  -- The sum of the three regions bounds the coverage indices, so it is what has to be a memory address: its log is then below 2^30 and the runtime bounds below mean what they say. An honest node holds its coverage table in memory, so it fits.
+  let pcSlotsG ← val (nPcG * nPdupG)
+  let nTotalG ← val (lxSlotsG * leanSphincsSlotsG * pcSlotsG)
   assert_gpow nTotalG
   -- The proving environment (the proof system's version and this bytecode) as one digest. It rides the statement rather than the bytecode, so nothing here has to know its own hash; the outer verifier pins it, and every child statement rebuilt below copies it, which is what keeps a whole tree on one bytecode.
   let fiatShamirIv ← B.stackBuf 2
@@ -154,20 +162,25 @@ guest_fn main : Unit := do
   -- Every HeapBuf's size is computed before the first call (`Dsl/README.md`, where a buffer is reserved).
   let lxTableSize ← val (lxSlotsG ^ CLAIM_CELLS)
   let leanSphincsTableSize ← val (leanSphincsSlotsG ^ CLAIM_CELLS)
+  let pcTableSize ← val (pcSlotsG ^ PCS_CELLS)
   let daDigestsSize ← val ((nChildrenG * GEN) ^ 2)
   let childPiSize ← val (nChildrenG * nChildrenG)
   let childFreshSize ← val (nChildrenG ^ DEFER_SIZE)
   let childCarriedSize ← val (nChildrenG ^ DEFER_STMT_CELLS)
   let writtenSize : Shifted := ⟨nChildrenG, 1⟩
+  -- The claims of the raw leanPCS statements so far, in the exponent, one cell a statement.
+  let pcsOpened ← B.heapBufDyn (← val (nRawPG * GEN))
   -- ---- the claim lists ----
   let gSquares ← exponentTables.call
-  -- One table per scheme: its declared list (strictly sorted, checked by the outer verifier, which holds it) followed by its own duplicate slots. The coverage indices below run over one space: leanXMSS, then leanSPHINCS.
+  -- One table per list: its declared entries (strictly sorted, checked by the outer verifier, which holds them) followed by its own duplicate slots. The coverage indices below run over one space: leanXMSS, then leanSPHINCS, then leanPCS.
   --
-  -- Each list's digest is a plain hash of its claims, 80 bytes a claim, its padding binding its length; the statement carries the two digests side by side.
+  -- Each list's digest is a plain hash of its entries, `cells` cells each, its padding binding its length; the statement carries the three digests side by side.
   let lxTable ← B.heapBufDyn lxTableSize
   let leanSphincsTable ← B.heapBufDyn leanSphincsTableSize
-  let (xd0, xd1) ← claimListDigest.call lxTable nLxG
-  let (sd0, sd1) ← claimListDigest.call leanSphincsTable nLeanSphincsG
+  let pcTable ← B.heapBufDyn pcTableSize
+  let (xd0, xd1) ← claimListDigest.call CLAIM_CELLS lxTable nLxG
+  let (sd0, sd1) ← claimListDigest.call CLAIM_CELLS leanSphincsTable nLeanSphincsG
+  let (pd0, pd1) ← claimListDigest.call PCS_CELLS pcTable nPcG
   -- The duplicate slots ride the same tables but outside the hashed prefixes.
   for xd in mul_range 1 nXdupG carrying lxTable, nLxG do
     let dup ← val (lxTable * (nLxG * xd) ^ CLAIM_CELLS)
@@ -175,9 +188,13 @@ guest_fn main : Unit := do
   for xd in mul_range 1 nSdupG carrying leanSphincsTable, nLeanSphincsG do
     let dup ← val (leanSphincsTable * (nLeanSphincsG * xd) ^ CLAIM_CELLS)
     hint_witness dup[0:CLAIM_CELLS] "dup_claims"
+  for xd in mul_range 1 nPdupG carrying pcTable, nPcG do
+    let dup ← val (pcTable * (nPcG * xd) ^ PCS_CELLS)
+    hint_witness dup[0:PCS_CELLS] "dup_claims"
   -- ---- coverage ---- Every one of the n_total slots is written exactly once: write-once memory rejects a second write (each writer's marks lie in its own range of counts, and a gap-walked child list never revisits a slot, so two writes to one slot disagree), and the count below rejects a missed one. So every declared claim is covered by a direct check of its own kind or by a verified child. Each writer is confined to its own region.
   let cover ← B.heapBufDyn nTotalG
   let spCover ← val (cover * lxSlotsG)  -- the leanSPHINCS region
+  let pcCover ← val (spCover * leanSphincsSlotsG)  -- the leanPCS region
   -- The window table, tabs[g^v] = v.
   let tabs : Shifted := ⟨gSquares, WIN_TAB_AT⟩
   for xi in mul_range 1 nRawXG carrying lxSlotsG, cover, lxTable do
@@ -192,6 +209,17 @@ guest_fn main : Unit := do
     let mark ← val (nRawXG * xj)
     spCover[offHint] := mark
     verifyLeanSphincs (← val (leanSphincsTable * offHint ^ CLAIM_CELLS)) tabs
+  -- A node's raw statements hold PCS_MAX_OPENINGS claims at most: their counts multiply up in the exponent.
+  pcsOpened[GEN ^ 0] := GEN ^ 0
+  for xp in mul_range 1 nRawPG carrying pcSlotsG, pcCover, nRawXG, nRawSG, pcTable, tabs, pcsOpened do
+    let offHint ← hint_witness "pcs_raw_index"
+    assert log offHint < log pcSlotsG
+    let mark ← val (nRawXG * nRawSG * xp)
+    pcCover[offHint] := mark
+    let nClaims ← verifyLeanPcsStatement.call (pcTable * offHint ^ PCS_CELLS) tabs
+    let opened ← val (pcsOpened[xp] * nClaims)
+    pcsOpened[xp * GEN] := opened
+  assert log pcsOpened[nRawPG] < PCS_MAX_OPENINGS + 1
   -- ---- data availability ---- One DA digest per child, read off its statement below, then the node's own: H(root, challenge) of its blob matrix, or zeros without blobs.
   let daDigests ← B.heapBufDyn daDigestsSize
   let ownDa ← val (daDigests * nChildrenG ^ 2)
@@ -209,24 +237,27 @@ guest_fn main : Unit := do
   let childFresh ← B.heapBufDyn childFreshSize
   let childCarried ← B.heapBufDyn childCarriedSize
   let written ← B.heapBufDyn (← val writtenSize)  -- loop-carried write count, one per child
-  written[GEN ^ 0] := nRawXG * nRawSG
-  for xc in mul_range 1 nChildrenG carrying written, lxTable, cover, lxSlotsG, leanSphincsTable, spCover, leanSphincsSlotsG, childCarried, daDigests, iv0, iv1, childPi do
+  written[GEN ^ 0] := nRawXG * nRawSG * nRawPG
+  for xc in mul_range 1 nChildrenG carrying written, lxTable, cover, lxSlotsG, leanSphincsTable, spCover, leanSphincsSlotsG, pcTable, pcCover, pcSlotsG, childCarried, daDigests, iv0, iv1, childPi do
     let base ← val written[xc]
-    -- The child's two list lengths, then its two lists, rebuilt from THIS node's tables through hinted indices: everything hinted there is pinned by the list digests, which the child's statement carries, so a lie about any of it changes the public input its proof has to satisfy.
-    let childMeta ← B.stackBuf 2
-    hint_witness childMeta "child_meta"  -- n_lean_xmss, n_lean_sphincs
+    -- The child's three list lengths, then its three lists, rebuilt from THIS node's tables through hinted indices: everything hinted there is pinned by the list digests, which the child's statement carries, so a lie about any of it changes the public input its proof has to satisfy.
+    let childMeta ← B.stackBuf 3
+    hint_witness childMeta "child_meta"  -- n_lean_xmss, n_lean_sphincs, n_lean_pcs
     let nsubXG := childMeta[0]
     let nsubSG := childMeta[1]
+    let nsubPG := childMeta[2]
     assert_gpow nsubXG
     assert_gpow nsubSG
-    let nsubG ← val (nsubXG * nsubSG)
-    let (cx0, cx1) ← childClaimListDigest.call lxTable cover base lxSlotsG nsubXG
-    let (cs0, cs1) ← childClaimListDigest.call leanSphincsTable spCover (base * nsubXG) leanSphincsSlotsG nsubSG
+    assert_gpow nsubPG
+    let nsubG ← val (nsubXG * nsubSG * nsubPG)
+    let (cx0, cx1) ← childClaimListDigest.call CLAIM_CELLS lxTable cover base lxSlotsG nsubXG
+    let (cs0, cs1) ← childClaimListDigest.call CLAIM_CELLS leanSphincsTable spCover (base * nsubXG) leanSphincsSlotsG nsubSG
+    let (cp0, cp1) ← childClaimListDigest.call PCS_CELLS pcTable pcCover (base * nsubXG * nsubSG) pcSlotsG nsubPG
     let carried ← val (childCarried * xc ^ DEFER_STMT_CELLS)
     hint_witness carried[0:DEFER_STMT_CELLS] "child_defer"
     let childDa ← val (daDigests * xc ^ 2)
     hint_witness childDa[0:2] "child_da"
-    let (pi0, pi1) ← statementDigest.call iv0 iv1 cx0 cx1 cs0 cs1 childDa[GEN ^ 0] childDa[GEN ^ 1] carried
+    let (pi0, pi1) ← statementDigest.call iv0 iv1 cx0 cx1 cs0 cs1 cp0 cp1 childDa[GEN ^ 0] childDa[GEN ^ 1] carried
     let pi ← val (xc * xc)
     childPi[pi] := pi0
     childPi[pi * GEN] := pi1
@@ -252,7 +283,7 @@ guest_fn main : Unit := do
     deferStmt[GEN ^ DEFER_STMT_BC_VALUE] := leafValue
   else
     aggregateClaims.call nChildrenG childPi childFresh childCarried deferStmt
-  let (own0, own1) ← statementDigest.call iv0 iv1 xd0 xd1 sd0 sd1 da[GEN ^ 0] da[GEN ^ 1] deferStmt
+  let (own0, own1) ← statementDigest.call iv0 iv1 xd0 xd1 sd0 sd1 pd0 pd1 da[GEN ^ 0] da[GEN ^ 1] deferStmt
   -- The statement is the public input, m[0] and m[1], each read through its own pointer, g^0 and g^1.
   let pubPtr ← val (GEN ^ 0)
   assert pubPtr[GEN ^ 0] == own0

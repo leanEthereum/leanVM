@@ -2,29 +2,29 @@ size 4096
 main_frame 27
 F __jump_tables 0 17
 F main 17 13
-F claim_list_digest 30 39
+F claim_list_digest__L5 30 39
 F list_split 69 26
-F claim_list_chain 95 103
-F __loop0_claim_list_chain 198 1542
-F __loop1_claim_list_chain 1740 244
-F claim_list_tail 1984 13
-F claim_list_last__L0 1997 21
-F claim_list_last__L1 2018 31
-F claim_list_last__L2 2049 43
-F claim_list_last__L3 2092 53
-F claim_list_last__L4 2145 64
-F claim_list_last__L5 2209 73
-F claim_list_last__L6 2282 88
-F claim_list_last__L7 2370 97
-F claim_list_last__L8 2467 108
-F claim_list_last__L9 2575 119
-F claim_list_last__L10 2694 128
-F claim_list_last__L11 2822 143
-F claim_list_last__L12 2965 152
-F claim_list_last__L13 3117 163
-F claim_list_last__L14 3280 173
-F claim_list_last__L15 3453 183
-F claim_list_last__L16 3636 198
+F claim_list_chain__L5 95 103
+F __loop0_claim_list_chain__L5 198 1542
+F __loop1_claim_list_chain__L5 1740 244
+F claim_list_tail__L5 1984 13
+F claim_list_last__L0_L5 1997 21
+F claim_list_last__L1_L5 2018 31
+F claim_list_last__L2_L5 2049 43
+F claim_list_last__L3_L5 2092 53
+F claim_list_last__L4_L5 2145 64
+F claim_list_last__L5_L5 2209 73
+F claim_list_last__L6_L5 2282 88
+F claim_list_last__L7_L5 2370 97
+F claim_list_last__L8_L5 2467 108
+F claim_list_last__L9_L5 2575 119
+F claim_list_last__L10_L5 2694 128
+F claim_list_last__L11_L5 2822 143
+F claim_list_last__L12_L5 2965 152
+F claim_list_last__L13_L5 3117 163
+F claim_list_last__L14_L5 3280 173
+F claim_list_last__L15_L5 3453 183
+F claim_list_last__L16_L5 3636 198
 S 10 7905779852123013125 0 0
 S 11 2049638589280551017 0 0
 S 12 223338300040 0 0
