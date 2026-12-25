@@ -83,6 +83,7 @@ def DT_PLTREL   : UInt64 := 20
 def DT_TEXTREL  : UInt64 := 22
 def DT_JMPREL   : UInt64 := 23
 def DT_BIND_NOW : UInt64 := 24
+def DT_RELACOUNT : UInt64 := 0x6ffffff9
 def DT_FLAGS    : UInt64 := 30
 def DT_RELRSZ   : UInt64 := 35
 def DT_RELR     : UInt64 := 36
@@ -369,6 +370,37 @@ def parseSymsAux (bs : ByteArray) (secOff strOff strSize : Nat) :
     }
     parseSymsAux bs secOff strOff strSize rem (idx + 1) (sym :: acc)
 
+/-- Parse `count` dynamic ELF64 symbols from `DT_SYMTAB`, rejecting any `st_name` outside
+`[0, strSize)` or lacking a NUL terminator within `DT_STRSZ` (matching glibc/musl, which
+read NUL-terminated strings from `DT_STRTAB + st_name` without truncating at `DT_STRSZ`). -/
+def parseDynSymsAux (bs : ByteArray) (secOff strOff strSize : Nat) :
+    Nat → Nat → List Sym → Except String (List Sym)
+  | 0, _, acc => pure acc.reverse
+  | rem + 1, idx, acc => do
+    let base := secOff + idx * 24
+    let some nameOff := readU32LE bs base | throw "truncated Sym st_name"
+    let some info := readU8 bs (base + 4) | throw "truncated Sym st_info"
+    let some other := readU8 bs (base + 5) | throw "truncated Sym st_other"
+    let some shndx := readU16LE bs (base + 6) | throw "truncated Sym st_shndx"
+    let some value := readU64LE bs (base + 8) | throw "truncated Sym st_value"
+    let some size := readU64LE bs (base + 16) | throw "truncated Sym st_size"
+    if nameOff.toNat ≥ strSize then
+      throw s!"DT_SYMTAB symbol {idx} st_name {nameOff} >= DT_STRSZ {strSize}"
+    let nameBytes := readCStrBytes bs strOff strSize nameOff.toNat
+    let termOff := strOff + nameOff.toNat + nameBytes.length
+    if !(termOff < strOff + strSize && bs[termOff]? == some 0) then
+      throw s!"DT_SYMTAB symbol {idx} name at st_name {nameOff} not NUL-terminated within DT_STRSZ {strSize}"
+    let name := match String.fromUTF8? (ByteArray.mk nameBytes.toArray) with
+      | some s => s
+      | none => ""
+    let sym : Sym := {
+      name, nameBytes,
+      info, other, shndx,
+      value := value.toNat,
+      size := size.toNat
+    }
+    parseDynSymsAux bs secOff strOff strSize rem (idx + 1) (sym :: acc)
+
 /-- Parse `count` ELF64 `Rela` entries from file offset `secOff`. -/
 def parseRelasAux (bs : ByteArray) (secOff : Nat) :
     Nat → Nat → List Rela → Except String (List Rela)
@@ -410,11 +442,30 @@ def parseDynEntriesAux (bs : ByteArray) (base : Nat) :
     if tag == DT_NULL then pure acc.reverse
     else parseDynEntriesAux bs base rem (idx + 1) ((tag, val) :: acc)
 
-/-- Determine `.dynsym` entry count from a SysV `DT_HASH` table (`nchain`). -/
+/-- Helper: read `rem` 32-bit entries and track the maximum value. -/
+def scanU32MaxAux (bs : ByteArray) (off : Nat) : Nat → Nat → Nat → Except String Nat
+  | 0, _, acc => pure acc
+  | rem + 1, idx, acc => do
+    let some v := readU32LE bs (off + idx * 4) | throw "truncated DT_HASH entry"
+    scanU32MaxAux bs off rem (idx + 1) (max acc v.toNat)
+
+/-- Determine `.dynsym` entry count from a SysV `DT_HASH` table (`nchain`), verifying that
+the full `nbucket + nchain` table lies in `PT_LOAD` and no bucket or chain entry references
+a symbol index `>= nchain` (glibc/musl ignore `nchain` during lookup and follow chain indices). -/
 def parseSysvHashCount (bs : ByteArray) (phdrs : List Phdr) (hashVa : Nat) : Except String Nat := do
   let some off := vaddrToFileOff bs phdrs hashVa 8
     | throw s!"DT_HASH at {hexNat hashVa} not in any PT_LOAD segment"
+  let some nbucket := readU32LE bs off | throw "truncated DT_HASH nbucket"
   let some nchain := readU32LE bs (off + 4) | throw "truncated DT_HASH nchain"
+  let totalBytes := (2 + nbucket.toNat + nchain.toNat) * 4
+  let some _ := vaddrToFileOff bs phdrs hashVa totalBytes
+    | throw s!"DT_HASH table at {hexNat hashVa} (+{totalBytes} bytes) not in any PT_LOAD segment"
+  let maxBucket ← scanU32MaxAux bs (off + 8) nbucket.toNat 0 0
+  if (nchain.toNat == 0 && maxBucket > 0) || (nchain.toNat > 0 && maxBucket ≥ nchain.toNat) then
+    throw s!"DT_HASH bucket index {maxBucket} >= nchain {nchain}"
+  let maxChain ← scanU32MaxAux bs (off + 8 + nbucket.toNat * 4) nchain.toNat 0 0
+  if (nchain.toNat == 0 && maxChain > 0) || (nchain.toNat > 0 && maxChain ≥ nchain.toNat) then
+    throw s!"DT_HASH chain index {maxChain} >= nchain {nchain}"
   pure nchain.toNat
 
 /-- Helper: read `rem` 32-bit bucket entries and track the maximum symbol index. -/
@@ -501,6 +552,7 @@ def parseDynamic (bs : ByteArray) (ehdr : Ehdr) (phdrs : List Phdr) (shdrs : Lis
     let mut dtStrsz  : Option Nat := none
     let mut dtRela   : Option Nat := none
     let mut dtRelasz : Nat := 0
+    let mut dtRelacount : Nat := 0
     let mut dtJmprel : Option Nat := none
     let mut dtPltrelsz : Nat := 0
     let mut pltrelRela := false
@@ -527,10 +579,13 @@ def parseDynamic (bs : ByteArray) (ehdr : Ehdr) (phdrs : List Phdr) (shdrs : Lis
       else if tag == DT_STRSZ then dtStrsz := some val.toNat
       else if tag == DT_RELA then dtRela := some val.toNat
       else if tag == DT_RELASZ then dtRelasz := val.toNat
+      else if tag == DT_RELACOUNT then dtRelacount := val.toNat
       else if tag == DT_JMPREL then dtJmprel := some val.toNat
       else if tag == DT_PLTRELSZ then dtPltrelsz := val.toNat
       else if tag == DT_HASH then dtHash := some val.toNat
       else if tag == DT_GNU_HASH then dtGnuHash := some val.toNat
+    if dtRelacount * 24 > dtRelasz then
+      throw s!"DT_RELACOUNT ({dtRelacount}) exceeds DT_RELASZ ({dtRelasz})"
     -- Parse DT_RELA
     let relaDyn ←
       if dtRelasz == 0 then pure []
@@ -582,7 +637,7 @@ def parseDynamic (bs : ByteArray) (ehdr : Ehdr) (phdrs : List Phdr) (shdrs : Lis
           | throw "cannot bound DT_SYMTAB: missing DT_HASH, DT_GNU_HASH, and SHT_DYNSYM"
         let some symOff := vaddrToFileOff bs phdrs symVa (symCount * 24)
           | throw s!"DT_SYMTAB range [{hexNat symVa}, +{symCount * 24}) not in any PT_LOAD segment"
-        parseSymsAux bs symOff strOff strSz symCount 0 []
+        parseDynSymsAux bs symOff strOff strSz symCount 0 []
     pure (dynsym, relaDyn ++ relaPlt)
   | _ => throw "multiple PT_DYNAMIC segments"
 
@@ -652,6 +707,8 @@ def parse (bs : ByteArray) : Except String File := do
   let symtab ← collectSymtab bs shdrs
   let (dynsym, relas) ← parseDynamic bs ehdr phdrs shdrs
   for r in relas do
+    if r.symIdx != 0 && r.symIdx.toNat ≥ dynsym.length then
+      throw s!"dynamic relocation symbol index {r.symIdx} out of range (dynsym length {dynsym.length})"
     if (relaWidth ehdr.eMachine dynsym r).isNone then
       throw s!"unsupported dynamic relocation type {r.rType} at {hexNat r.offset}"
   pure { bytes := bs, ehdr, phdrs, shdrs, symtab, dynsym, relas }
