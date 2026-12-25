@@ -47,6 +47,8 @@ nothing and is exact at every node, within the leaf's bound.
 * `levelWinPtrs`, `levelWinsE`, `levelWinPtrs_get`, `levelWins_inRun`: the pointers the positions'
   arm leaves in the query records, where a position's windows lie, and that they are a run inside
   the arm's decoders' runs, at any level.
+* `levelWinPtrs_queries`, `levelBuf_fits`: the queries' pointers are the first of the arm's, and
+  the query records' buffer's regions fit, at any level.
 -/
 
 namespace LeanVM.Guest.B1.Pcs

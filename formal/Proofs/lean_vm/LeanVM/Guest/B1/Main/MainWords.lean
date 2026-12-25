@@ -325,8 +325,9 @@ def mainWords (Bvf : ℕ → ℕ → ℕ) (pcsW pcsWS : ℕ) : End.Linear where
     (l6A0 fs + fs fn_idx% «main_loop8») + (agA0 fs SB + fs fn_idx% «aggregate_claims») +
     SB fn_idx% «statement_digest» + fs fn_idx% «statement_digest»
   declared := clS fs SK
-  coverage := B1.Digest.claimCells + 1 + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1» +
-    iterK fs SK fn_idx% «main_loop2» + iterK fs SK fn_idx% «main_loop6»
+  coverage := B1.Digest.claimCells + 1 +
+    max (iterK fs SK fn_idx% «main_loop0») (max (iterK fs SK fn_idx% «main_loop1») (iterK fs SK fn_idx% «main_loop2»)) +
+    iterK fs SK fn_idx% «main_loop6»
   rawXmss := iterK fs SK fn_idx% «main_loop3»
   rawSphincs := iterK fs SK fn_idx% «main_loop4»
   rawPcs := 1 + fs fn_idx% «main_loop5» + pcsW
@@ -414,15 +415,17 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
   have hD := hDvB_le fs SB SK hr
   have hcov := coverage_eq (s := s) (w := w)
   simp only [List.length_append] at hcov
-  have c1 : (xPlan s w).duplicates.length * iterK fs SK fn_idx% «main_loop0» ≤ Coverage.planSlots s w
-      * iterK fs SK fn_idx% «main_loop0» :=
-    Nat.mul_le_mul_right _ (by omega)
-  have c2 : (sPlan s w).duplicates.length * iterK fs SK fn_idx% «main_loop1» ≤ Coverage.planSlots s w
-      * iterK fs SK fn_idx% «main_loop1» :=
-    Nat.mul_le_mul_right _ (by omega)
-  have c3 : (pPlan s w).duplicates.length * iterK fs SK fn_idx% «main_loop2» ≤ Coverage.planSlots s w
-      * iterK fs SK fn_idx% «main_loop2» :=
-    Nat.mul_le_mul_right _ (by omega)
+  -- the duplicates: each takes a coverage slot of its own, and runs one of the three loops
+  have c123 : (xPlan s w).duplicates.length * iterK fs SK fn_idx% «main_loop0» +
+      (sPlan s w).duplicates.length * iterK fs SK fn_idx% «main_loop1» +
+      (pPlan s w).duplicates.length * iterK fs SK fn_idx% «main_loop2» ≤ Coverage.planSlots s w *
+        max (iterK fs SK fn_idx% «main_loop0»)
+          (max (iterK fs SK fn_idx% «main_loop1») (iterK fs SK fn_idx% «main_loop2»)) := by
+    refine le_trans (Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left _ (le_max_left _ _))
+      (Nat.mul_le_mul_left _ (le_trans (le_max_left _ _) (le_max_right _ _))))
+      (Nat.mul_le_mul_left _ (le_trans (le_max_right _ _) (le_max_right _ _)))) ?_
+    rw [← Nat.add_mul, ← Nat.add_mul]
+    exact Nat.mul_le_mul_right _ (by omega)
   have c4 : (s.claims.pcs.length + (pPlan s w).duplicates.length) * iterK fs SK fn_idx% «main_loop6» ≤
       Coverage.planSlots s w * iterK fs SK fn_idx% «main_loop6» :=
     Nat.mul_le_mul_right _ (by omega)
@@ -464,19 +467,20 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
   have e13 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).Br =
       lpB fs Bw (End.work s w).rawPcs := rfl
   rw [e1, e2, e2p, e2q, e3, e4, e5, e7, e8, e8p, e9, e10, e11, e12, e13] at hK
-  rw [hcov'] at c1 c2 c3 c4 hmsz
+  rw [hcov'] at c123 c4 hmsz
   rw [e6, e5'] at hmsz
   simp only [End.Linear.eval, mainWords, l5A0, l6A0]
   have r1 : clS fs SK * (End.work s w).declared = (End.work s w).declared * clS fs SK := Nat.mul_comm _ _
   have r2 : (s.claims.xmss.length + s.claims.sphincs.length + s.claims.pcs.length) * clS fs SK =
       s.claims.xmss.length * clS fs SK + s.claims.sphincs.length * clS fs SK +
         s.claims.pcs.length * clS fs SK := by ring
-  have r3 : (B1.Digest.claimCells + 1 + iterK fs SK fn_idx% «main_loop0» + iterK fs SK fn_idx% «main_loop1» +
-      iterK fs SK fn_idx% «main_loop2» + iterK fs SK fn_idx% «main_loop6») * (End.work s w).coverage =
+  have r3 : (B1.Digest.claimCells + 1 +
+      max (iterK fs SK fn_idx% «main_loop0») (max (iterK fs SK fn_idx% «main_loop1») (iterK fs SK fn_idx% «main_loop2»)) +
+      iterK fs SK fn_idx% «main_loop6») * (End.work s w).coverage =
       (B1.Digest.claimCells + 1) * (End.work s w).coverage +
-        (End.work s w).coverage * iterK fs SK fn_idx% «main_loop0» +
-        (End.work s w).coverage * iterK fs SK fn_idx% «main_loop1» +
-        (End.work s w).coverage * iterK fs SK fn_idx% «main_loop2» +
+        (End.work s w).coverage *
+          max (iterK fs SK fn_idx% «main_loop0»)
+            (max (iterK fs SK fn_idx% «main_loop1») (iterK fs SK fn_idx% «main_loop2»)) +
         (End.work s w).coverage * iterK fs SK fn_idx% «main_loop6» := by ring
   have r4 : iterK fs SK fn_idx% «main_loop3» * (End.work s w).rawXmss = (End.work s w).rawXmss *
       iterK fs SK fn_idx% «main_loop3» :=

@@ -185,9 +185,9 @@ def _deployed(W):
             + (v('agA0') + fs('aggregate_claims')) + SB('statement_digest') + fs('statement_digest'))
     # a coverage slot's words: its claim's cells and its coverage mark
     slot = fnrules.guest_const('CLAIM_CELLS') + 1
-    # its own loops at `B1.Main.iterK`, their runs' phantoms in the base; a leanPCS slot also runs the loop that pins
-    # its zero cells
-    words = [base, v('clS'), slot + SKt(lp[0]) + SKt(lp[1]) + SKt(lp[2]) + SKt(lp[6]), SKt(lp[3]), SKt(lp[4]),
+    # its loops at `B1.Main.iterK`, their runs' phantoms in the base: a duplicate's slot runs one of the three
+    # duplicates' loops, and a leanPCS slot the loop that pins its zero cells
+    words = [base, v('clS'), slot + max(SKt(lp[0]), SKt(lp[1]), SKt(lp[2])) + SKt(lp[6]), SKt(lp[3]), SKt(lp[4]),
              '%d + Count.pcsStmtW' % (1 + frame[5]), 'Count.pcsClaimW', v('dvC') + fs('da_verify'), v('dvS'), v('dvP'),
              53 + v('l5A1') + frame[8] + v('agA1'), v('l5A2')]
     R = fnrules.MODS
@@ -251,7 +251,7 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
 '''
 
     def out():
-        print('deployed: words', words, 'l5A1', W.v('l5A1'))
+        print('deployed: words', words, 'l5A1', W.v('l5A1'), 'slot loops', [W.SKt(n) for n in (lp[0], lp[1], lp[2], lp[6])])
         for lop, _, _ in W.OPS: print('  ', lop, instrs[lop])
     tail = lambda d, f: ('theorem %s_eq : %s Deployed.fs = %d := by\n  unfold %s\n'
                          '  rw [Deployed.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'

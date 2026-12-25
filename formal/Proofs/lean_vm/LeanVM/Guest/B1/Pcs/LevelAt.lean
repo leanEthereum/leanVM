@@ -31,7 +31,8 @@ the statement is `PlacedAtF`.
 * `levelQueriesW`: the query records' buffer: the positions, the windows' pointers, the marks and
   the folds, each from its offset, zero between.
 * `levelQueriesW_pos`, `levelQueriesW_wins`, `levelQueriesW_marks`, `levelQueriesW_folds`: the
-  buffer's word at an index of each region.
+  buffer's word at an index of each region; `levelQueriesW_subs`, `length_levelQueriesW`: the
+  four regions as slices of the buffer, and its length, where the first three fit.
 * `LevelOut`: what the call hands back: no word, and its two buffers then the run of `λ`'s
   permutation.
 * `LevelTreeKid`: what a level's statement, final or not, takes of its tree.
