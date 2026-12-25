@@ -21,9 +21,8 @@ What `Deep.DArgs.jobSpec` asks of `Call.dpArgs` (slice (i)), and the job's facts
 
 - `Call.dpSink_mem`, `Call.dpH_of_fuses`, `Call.dpH_of_not`: the job's sink and heap by the plan's
   `fuses_rows`.
-- `logTask_lt_of_rebuilds`: a plan that rebuilds from the lanes has `log_task < log_d` (the reviewer's
-  argument on `planDeepStart`, `planParLog`, `planFit`); `Pre.dp_rows`: `log_d ≤ 63`, `2^log_task` divides the
-  window's first row and its rows, the window inside the domain.
+- `Pre.dp_rows`: `log_d ≤ 63`, `2^log_task` divides the window's first row and its rows (`logTask_lt_of_rebuilds`,
+  `Tp842`), the window inside the domain.
 - `Call.DpTab ev tb`, `Pre.dpTab`: `TransformPre`'s table buffers, the table at the entry and the
   regions' disjointness at them.
 - `Call.dp_rs_cases`: each of the job's regions is a frame word (`transform`'s frame, below `576`), a
@@ -32,13 +31,12 @@ What `Deep.DArgs.jobSpec` asks of `Call.dpArgs` (slice (i)), and the job's facts
   and the sink's bytes; `Call.win_apart_ro`: the window apart from the read-only regions.
 - `Call.dp_envEq`: the job's environment is the kit's (`dpK.e`, the kit's `136`).
 - `Call.dp_env`: the job's environment and captures at the head (`ChunksEnvAt`, `DeepCapsAt`, the words
-  `dpEnvW` stores, `Call.DpAt`'s ghosts); `Call.dp_inv`: the job's invariant at the head, with the table and
-  the tables (`htabs`) and the sink's invariant (`hsk`) named.
+  `dpEnvW` stores, `Call.DpAt`'s ghosts); `Call.dp_inv`: the job's invariant at the head, the table and the tables
+  from phase `3`'s memory (`Call.TabAt`, `nttAt_unique` for `TransformPre`'s buffers), the sink's invariant (`hsk`)
+  named.
 - `Call.dp_ready_noSink`: with no sink every claim is ready.
 
-Named hypotheses of `Call.dp_inv` (each with its intended producer):
-- `htabs`: the table and `twiddle`'s tables at the head as at the entry. OPEN. Producer: phase `3`'s memory
-  (`Call.PhN 3`) carrying `Call.TabAt`, as phases `0` to `2` do through `Call.MsgAt` (`ValPM`).
+Named hypothesis of `Call.dp_inv` (with its intended producer):
 - `hsk`: with a sink, its invariant (`SinkInv`: the `call` slot, `j.Inv`, the heap off the regions). OPEN.
   Producer: the analogue of the hand-over's `hrest` (the dispatches' frames, R1'(a) rev 3's (2) and (4)).
 Readiness with a sink (the first claim's `deepReady`) is OPEN (the sink route): not stated here.
@@ -52,31 +50,22 @@ open ProverAsm.Contract.Commit.TransformJobs
 
 @[expose] public section
 
-/-! ## The plan's numbers -/
+/-! ## The table's buffers -/
 
-/-- **A plan that rebuilds from the lanes has `log_task < log_d`.** `RebuildsFromLanes` gives
-`start < deep_start`. With `par_log > 0`, both arms of `log_task` are below `log_d`. With `par_log = 0`, a fit of
-`log_d` or more would make `deep_start = start`; so `max_g < log_d`. -/
-theorem logTask_lt_of_rebuilds {T N numNtts start : Nat} (h : RebuildsFromLanes T N numNtts start) :
-    (ProverAsm.Model.Ntt.Plan.new T N numNtts start).logTask T < N := by
-  have hr := (ProverAsm.Contract.Commit.BlockLog.rebuildsFromLanes_iff T N numNtts start).2 h
-  have hreads : (ProverAsm.Model.Ntt.Plan.new T N numNtts start).readsLanes = true := by
-    simp only [ProverAsm.Model.Ntt.Plan.rebuildsFromLanes, Bool.and_eq_true] at hr
-    exact hr.1
-  have hsd := ProverAsm.Model.Ntt.Plan.start_lt_of_readsLanes hreads
-  have e1 : (ProverAsm.Model.Ntt.Plan.new T N numNtts start).start = start := rfl
-  have e2 : (ProverAsm.Model.Ntt.Plan.new T N numNtts start).logD = N := rfl
-  have e3 : (ProverAsm.Model.Ntt.Plan.new T N numNtts start).deepStart =
-      ProverAsm.Model.Ntt.deepStart T N numNtts start := rfl
-  have e4 : (ProverAsm.Model.Ntt.Plan.new T N numNtts start).maxG =
-      ProverAsm.Model.Ntt.fit ProverAsm.Model.Ntt.l2Words numNtts := rfl
-  rw [e1, e3] at hsd
-  unfold ProverAsm.Model.Ntt.Plan.logTask ProverAsm.Model.Ntt.Plan.logSub
-  rw [e2, e3, e4]
-  unfold ProverAsm.Model.Ntt.deepStart at hsd ⊢
-  unfold ProverAsm.Model.Ntt.parLog at hsd ⊢
-  dsimp only at hsd ⊢
-  split_ifs at hsd ⊢ <;> omega
+-- dedup: replaced by `ProverAsm.Commit.X64.Absorb.usizeAt_unique` (not imported here)
+/-- A `usize` in memory has one value. -/
+theorem dp_usizeAt_unique {d : DataMem} {a : BitVec 64} {x y : Nat} (hx : UsizeAt d a x) (hy : UsizeAt d a y) :
+    x = y := by
+  have := congrArg BitVec.toNat
+    ((ProverAsm.Bus.X64.word_of_usizeAt hx).symm.trans (ProverAsm.Bus.X64.word_of_usizeAt hy))
+  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx.1, Nat.mod_eq_of_lt hy.1] at this
+
+/-- **The table's buffers are the memory's**: two `NttAt` at one table name the same buffers. -/
+theorem nttAt_unique {d : DataMem} {p ev tb ev' tb' : BitVec 64} {N : Nat} (h : NttAt d p ev tb N)
+    (h' : NttAt d p ev' tb' N) : ev = ev' ∧ tb = tb' := by
+  obtain ⟨⟨⟨_, -, h1, -⟩, -⟩, ⟨_, -, h2, -⟩, -⟩ := h
+  obtain ⟨⟨⟨_, -, h1', -⟩, -⟩, ⟨_, -, h2', -⟩, -⟩ := h'
+  exact ⟨BitVec.eq_of_toNat_eq (dp_usizeAt_unique h1 h1'), BitVec.eq_of_toNat_eq (dp_usizeAt_unique h2 h2')⟩
 
 section
 variable [Host] {c : Call}
@@ -278,7 +267,7 @@ theorem Call.dp_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
         (c.tpB + BitVec.ofNat 64 296) (c.tpB + BitVec.ofNat 64 200) c.plan c.dpLt c.a.firstRow
         (c.dpSink.map (·.1)) c.plan.fusesRows := by
   obtain ⟨⟨-, hb⟩, -⟩ := hA.p
-  obtain ⟨w150, w151, w152, w153, w154, w155, w156, w157, w158, w159⟩ := hdp
+  obtain ⟨w150, w151, w152, w153, w154, w155, w156, w157, w158, w159, -, -⟩ := hdp
   let E := c1022.envAt k g st.data
   have hb0 : E.base 0 = g 17 :=
     Env.base_eq (regions_at (A := c1022) (g := g) (d := st.data) (k := k) (r := 0) (j := 17) (n := fsz + 8) rfl)
@@ -377,24 +366,26 @@ theorem Call.dp_env {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
     rw [eo]
     exact gv (o := 304) (j := 158) (by decide) (by decide) (congrArg BitVec.toNat w158)
 
-/-- **The job's invariant at the head** (`c1022`): the environment and the captures (`Call.dp_env`), `SCRATCH`'s
-`tls_index` (the read-only bytes as at the entry, `Pre.dp_tlsIndexAt`), the window mapped (the entry's mapped memory
-kept, `Call.DoneAt`), from the cut's facts (phase `3`'s memory, `Call.Mid`); named: the table and `twiddle`'s
-tables as at the entry (`htabs`: phase `3`'s memory does not carry `Call.TabAt`), and with a sink its invariant
-(`hsk`, the hand-over's `hrest`'s analogue). -/
+/-- **The job's invariant at the head** (`c1022`), for `TransformPre`'s table buffers `ev`, `tb` (`Call.DpTab`):
+the environment and the captures (`Call.dp_env`), the table and `twiddle`'s tables as at the entry (phase `3`'s
+memory, `Call.TabAt`, its buffers `TransformPre`'s by `nttAt_unique`), `SCRATCH`'s `tls_index` (the read-only bytes
+as at the entry, `Pre.dp_tlsIndexAt`), the window mapped (the entry's mapped memory kept, `Call.DoneAt`); named:
+with a sink its invariant (`hsk`, the hand-over's `hrest`'s analogue). -/
 theorem Call.dp_inv {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st) (ev tb : BitVec 64)
-    (htabs : NttAt st.data.dmem (reg c.m0 .rsi) ev tb c.a.N ∧
-      ∀ t ∈ transformTables, BytesAt st.data.dmem (addrOf t.1) t.2)
+    (hA : At2 k c.m0 fsz c.Out (c.heap 1022) c1022 (fact c c.pm 1022) g st) {ev tb : BitVec 64}
+    (htab : c.DpTab ev tb)
     (hsk : ∀ s ∈ c.dpSink, SinkInv s.1 s.2 c.dpH ((c.dpArgs ev tb).rs ++ [(c.dpArgs ev tb).win]) st.data.dmem) :
     (c.dpArgs ev tb).Inv st.data.dmem := by
   obtain ⟨⟨-, hb⟩, h, h17, -, hmem⟩ := hA.p
   have hdp : c.DpAt g := hb.seg.2.2.2.2 rfl
   rw [c.memAt_eq (i := 1022) (by decide)] at hmem
-  obtain ⟨_, _, _, -, _, _, hdn, -, -, -, hro⟩ := hmem
+  obtain ⟨⟨_, _, _, -, _, _, hdn, -, -, -, hro⟩, ht⟩ := hmem
   obtain ⟨_, -, -, -, hK0⟩ := hdn
+  obtain ⟨ev', tb', hok, hntt, htb, -⟩ := Call.TabAt.parts h ht hK0
+  obtain ⟨hn0, -⟩ := htab
+  obtain ⟨rfl, rfl⟩ := nttAt_unique hn0 hok.ntt
   obtain ⟨hE, hC⟩ := c.dp_env hA h17 hdp (fun _ _ ↦ rfl)
-  exact ⟨hE, hC, htabs.1, htabs.2, h.dp_tlsIndexAt hro,
+  exact ⟨hE, hC, hntt, htb, h.dp_tlsIndexAt hro,
     fun i hi ↦ hK0 _ (h.entry_win_mapped (ProverAsm.Commit.X64.inRange_add _ hi)), hsk⟩
 
 omit [Host] in

@@ -433,7 +433,7 @@ theorem Call.pm_repl_at {g : Nat → BitVec 64} (hP : c.pm 820 g d) (hno : ¬ c.
         Kept d.dmem d'.dmem ∧ (∀ a, d'.dmem.get? a ≠ d.dmem.get? a → c.Out a ∨ Unm c.m0 a) ∧ c.pm 841 g' d' := by
   obtain ⟨h, h17, h8, hP2⟩ := hP
   have hP2' : c.PhN 2 d := hP2
-  obtain ⟨⟨pool, f, z, hT, σc, lines, hD, hH, hit, hw, hro⟩, -⟩ := hP2'
+  obtain ⟨⟨pool, f, z, hT, σc, lines, hD, hH, hit, hw, hro⟩, hmsg⟩ := hP2'
   rw [h17] at hr
   refine ⟨σc, lines, c.a.windowRows, 2 ^ (c.a.N - c.a.start),
     c.replPre h hno hD hro hit hr hdi hsi hcx hdx hdf, fun g' d' hg hpost ↦ ?_⟩
@@ -497,7 +497,7 @@ theorem Call.pm_repl_at {g : Nat → BitVec 64} (hP : c.pm 820 g d) (hno : ¬ c.
     · exact absurd (same a hwa hm) ha
   · -- the part at `c841`: the window holds the model's `replicate`
     show c.PhN 3 d'
-    refine ⟨pool, f, z, hT, σ2, lines2, hD2, hH2, ?_, ?_, ?_⟩
+    refine ⟨⟨pool, f, z, hT, σ2, lines2, hD2, hH2, ?_, ?_, ?_⟩, ?_⟩
     · have hI := h.it_rt
       refine hit.of_agree fun i hi ↦ ?_
       obtain rfl : i = 0 := by omega
@@ -521,6 +521,8 @@ theorem Call.pm_repl_at {g : Nat → BitVec 64} (hP : c.pm 820 g d) (hno : ¬ c.
         rw [hdiv, hmod]
         exact hw.winEq _ (Nat.lt_of_lt_of_le (Nat.mod_lt _ hM) hMle) l hl
     · exact fun q hq ↦ (same q (h.argSafe_ro hq).2 ((h.argSafe_ro hq).1.not_dispMem h hD hr)).trans (hro q hq)
+    · -- the window's header and the tables: `replicate` writes none of their bytes
+      exact hmsg.2.congr fun q hs hw' _ ↦ same q hw' (hs.not_dispMem h hD hr)
 
 end
 

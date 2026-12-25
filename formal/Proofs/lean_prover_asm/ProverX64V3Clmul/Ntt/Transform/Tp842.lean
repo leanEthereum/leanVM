@@ -28,6 +28,40 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-! ## The task count -/
+
+/-- **A plan that rebuilds from the lanes has `log_task < log_d`.** `RebuildsFromLanes` gives
+`start < deep_start`. With `par_log > 0`, both arms of `log_task` are below `log_d`. With `par_log = 0`, a fit of
+`log_d` or more would make `deep_start = start`; so `max_g < log_d`. -/
+theorem logTask_lt_of_rebuilds {T N numNtts start : Nat} (h : RebuildsFromLanes T N numNtts start) :
+    (ProverAsm.Model.Ntt.Plan.new T N numNtts start).logTask T < N := by
+  have hr := (ProverAsm.Contract.Commit.BlockLog.rebuildsFromLanes_iff T N numNtts start).2 h
+  have hreads : (ProverAsm.Model.Ntt.Plan.new T N numNtts start).readsLanes = true := by
+    simp only [ProverAsm.Model.Ntt.Plan.rebuildsFromLanes, Bool.and_eq_true] at hr
+    exact hr.1
+  have hsd := ProverAsm.Model.Ntt.Plan.start_lt_of_readsLanes hreads
+  have e1 : (ProverAsm.Model.Ntt.Plan.new T N numNtts start).start = start := rfl
+  have e2 : (ProverAsm.Model.Ntt.Plan.new T N numNtts start).logD = N := rfl
+  have e3 : (ProverAsm.Model.Ntt.Plan.new T N numNtts start).deepStart =
+      ProverAsm.Model.Ntt.deepStart T N numNtts start := rfl
+  have e4 : (ProverAsm.Model.Ntt.Plan.new T N numNtts start).maxG =
+      ProverAsm.Model.Ntt.fit ProverAsm.Model.Ntt.l2Words numNtts := rfl
+  rw [e1, e3] at hsd
+  unfold ProverAsm.Model.Ntt.Plan.logTask ProverAsm.Model.Ntt.Plan.logSub
+  rw [e2, e3, e4]
+  unfold ProverAsm.Model.Ntt.deepStart at hsd ⊢
+  unfold ProverAsm.Model.Ntt.parLog at hsd ⊢
+  dsimp only at hsd ⊢
+  split_ifs at hsd ⊢ <;> omega
+
+/-- R14 at the calls into `c1022`: the task count from the division's quotient and remainder (`r14S`), as at the
+calls into `c1231` (`r14_1231`). -/
+theorem r14_1022 : regV w1010a.S0 .r14 = r14S (.un .trunc .W32 (.var 70)) (.var 71) ∧
+    regV w975a.S0 .r14 = r14S (.var 72) (.var 73) ∧
+    regV w1010b.S0 .r14 = r14S (.un .trunc .W32 (.var 74)) (.var 75) ∧
+    regV w975b.S0 .r14 = r14S (.var 76) (.var 77) := by
+  decide +kernel
+
 /-! ## The chunk's shift -/
 
 /-- `a + (2^64 - 8)`, from `a ≥ 8`, is `a - 8`. -/
@@ -334,9 +368,10 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       callOk2 (σ1022 S) [(.rax, 30)] [] c842 c1022 7 S limS [] [] = true →
       S.reg .rdi = some (.label inTaskTlsIndexLabel) → S.reg .rsp = some (.ptr 0 0) → regV S .rbp = rbpS →
       regV S .r13 = .load 6 0 8 → ∀ a : Sym, (a.eval E).toNat = c.a.N - parLog c.T c.a.N →
-      σ1022 S = (31, regV S .r14) :: (dpJobS a ++ σ926 S) → Eventually (step1 Host.exe)
+      σ1022 S = (31, regV S .r14) :: (dpJobS a ++ σ926 S) →
+      ((regV S .r14).eval E).toNat = c.a.windowRows / 2 ^ ((dkMaxS a).eval E).toNat → Eventually (step1 Host.exe)
         (fun s => AtStop s ∨ c.Lands k PM c926 s ∨ c.Lands k PM c1022 s ∨ c.Lands k PM c1160 s) s1 := by
-    intro S s1 hm hpc hok hrdi hrsp hrbp hr13 a ha hS
+    intro S s1 hm hpc hok hrdi hrsp hrbp hr13 a ha hS h31
     refine Eventually.mono (Call.tlsLeaf (A := c842) (B := c1022) (i := 842) (j := 1022) (g := g1) (st := st)
       (S := S) (σ := σ1022 S) hp hPM hT htls hplt hSr ⟨rfl, rfl, rfl, rfl⟩ baseT_like rfl
       (by decide) (fun _ _ _ h => h) hA1 hm hpc (fun q hq => by simpa [limS, limF] using hq) (by decide) hok rfl hrdi
@@ -358,7 +393,7 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       (by show (g1 27).toNat = _; rw [eg 27 (by decide)]; exact hb.g27 (by decide)) hds (by omega) ha
     have hsh := dkShift_val E a v21 v26 hds (by omega) (by rw [ha]; omega)
     have hDp : c.DpAt g' := by
-      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, g30⟩
       · rw [gj 150 (by decide)]
         show E.load 1 0 8 = _
         rw [Call.win_load hp hA1 hAp rfl (o := 0) (by decide)
@@ -403,6 +438,8 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       · rw [gj 159 (by decide)]
         show (UnOp.apply .trunc .W8 (rbpS.eval E)).toNat = _
         rw [trunc8_toNat, hflag, ite_fuses]
+      · rw [gj 31 (by decide), gj 156 (by decide)]
+        exact h31
     exact ⟨by decide, ⟨hdf, by rw [glow2 21 (by decide)]; exact hB.logd, by rw [glow2 29 (by decide)]; exact hB.num⟩,
       fun _ => by rw [glow2 22 (by decide)]; exact hb.g22 (by decide),
       fun _ => by rw [glow2 23 (by decide)]; exact hb.g23 (by decide),
@@ -497,6 +534,94 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
     show g1 77 = _
     simp only [g1]
     rw [setG_eq]
+  -- the task count (R14): the window's length by the chunk, exact as `2^log_task` divides the window's rows
+  have hLv : L.toNat = c.a.windowRows * c.a.numNtts := by
+    rw [← hL, Call.win_load hp hA1 hAp rfl (o := 8) (by decide) hwin.2.1, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt hwin.2.1.1]
+  have hdvd : 2 ^ c.plan.logTask c.T ∣ c.a.windowRows := by
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, hrows, -⟩ := hp.pre
+    have hlt : c.plan.logTask c.T ≤ c.a.N := ProverAsm.Model.Ntt.Plan.logTask_le c.T c.plan hds
+    rcases hrows with he | ⟨he, hr⟩
+    · rw [he]
+      exact Nat.pow_dvd_pow 2 hlt
+    · rw [he]
+      exact Nat.pow_dvd_pow 2 (Nat.le_sub_one_of_lt (logTask_lt_of_rebuilds hr))
+  have hquot : ∀ a : Sym, (a.eval E).toNat = c.a.N - parLog c.T c.a.N →
+      L.toNat / ((dkChunkS a).eval E).toNat = c.a.windowRows / 2 ^ ((dkMaxS a).eval E).toNat ∧
+        L.toNat % ((dkChunkS a).eval E).toNat = 0 := fun a ha ↦ by
+    have hmax := dkMax_toNat E a v21 v26 (G := c.plan.maxG)
+      (by show (g1 27).toNat = _; rw [eg 27 (by decide)]; exact hb.g27 (by decide)) hds (by omega) ha
+    have hsh := dkShift_val E a v21 v26 hds (by omega) (by rw [ha]; omega)
+    have hb' : c.a.numNtts * 2 ^ ((dkMaxS a).eval E).toNat < 2 ^ 64 :=
+      lt_of_le_of_lt (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) hsh.1)) (by omega)
+    have hCv : ((dkChunkS a).eval E).toNat = c.a.numNtts * 2 ^ ((dkMaxS a).eval E).toNat := by
+      show (BinOp.apply .shl .W64 (E.vars 29) ((dkShiftS a).eval E)).toNat = _
+      rw [v29, hsh.2, shl_nat (by omega) hb', BitVec.toNat_ofNat, Nat.mod_eq_of_lt hb']
+    have hd : 2 ^ ((dkMaxS a).eval E).toNat ∣ c.a.windowRows := by
+      rw [hmax]
+      exact hdvd
+    generalize ((dkMaxS a).eval E).toNat = sh at hCv hd ⊢
+    obtain ⟨t, ht⟩ := hd
+    rw [hLv, hCv, ht, Nat.mul_div_cancel_left _ (Nat.two_pow_pos _)]
+    have e : 2 ^ sh * t * c.a.numNtts = t * (c.a.numNtts * 2 ^ sh) := by ring
+    rw [e, Nat.mul_div_cancel _ (Nat.mul_pos hn0 (Nat.two_pow_pos _)), Nat.mul_mod_left]
+    exact ⟨rfl, rfl⟩
+  -- R14 after `divl` (both below `2^32`) and after `divq`
+  have h31l : ∀ {S : SState} {a : Sym} {C : BitVec 64} {i : Nat},
+      regV S .r14 = r14S (.un .trunc .W32 (.var i)) (.var (i + 1)) → (dkChunkS a).eval E = C →
+      E.vars i = udivW .W32 L C → E.vars (i + 1) = umodW .W32 L C →
+      SBool.eval E (chunk32B (dkChunkS a)) = true → (a.eval E).toNat = c.a.N - parLog c.T c.a.N →
+      ((regV S .r14).eval E).toNat = c.a.windowRows / 2 ^ ((dkMaxS a).eval E).toNat := by
+    intro S a C i hr14 hC hq hrm h0 ha
+    obtain ⟨hdq, hdr⟩ := hquot a ha
+    simp only [chunk32B, SBool.eval, Sym.eval, cmp_eq, decide_eq_true_eq, BinOp.apply, low_W64, ext_W64] at h0
+    rw [show shiftCount .W64 32#64 = 32 by decide] at h0
+    have hC32 : ((dkChunkS a).eval E).toNat < 2 ^ 32 := lt32_of_or h0
+    have hL32 : L.toNat < 2 ^ 32 := by
+      rw [← hL]
+      exact lt32_of_or (L := (dkChunkS a).eval E) (n := E.load 1 8 8) (by rw [BitVec.or_comm]; exact h0)
+    rw [hC] at hdq hdr hC32
+    have hq32 : c.a.windowRows / 2 ^ ((dkMaxS a).eval E).toNat < 2 ^ 32 :=
+      lt_of_le_of_lt (hdq ▸ Nat.div_le_self _ _) hL32
+    have e70 : udivW .W32 L C = BitVec.ofNat 64 (c.a.windowRows / 2 ^ ((dkMaxS a).eval E).toNat) := by
+      unfold udivW
+      rw [toNat_low, toNat_low, show Width.W32.bits = 32 from rfl, Nat.mod_eq_of_lt hL32, Nat.mod_eq_of_lt hC32,
+        hdq]
+    have e71 : umodW .W32 L C = BitVec.ofNat 64 0 := by
+      unfold umodW
+      rw [toNat_low, toNat_low, show Width.W32.bits = 32 from rfl, Nat.mod_eq_of_lt hL32, Nat.mod_eq_of_lt hC32,
+        hdr]
+    rw [hr14]
+    simp only [r14S, Sym.eval, SBool.eval, hq, hrm, e70, e71]
+    rw [show UnOp.apply .trunc .W32 (BitVec.ofNat 64 (c.a.windowRows / 2 ^ ((dkMaxS a).eval E).toNat)) =
+        BitVec.ofNat 64 (c.a.windowRows / 2 ^ ((dkMaxS a).eval E).toNat) from
+        ext_low_W32 (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hq32),
+      show CmpOp.apply .ult .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 1) = true from rfl]
+    simp only [↓reduceIte]
+    rw [r14_nat, BitVec.toNat_ofNat]
+    exact Nat.mod_eq_of_lt (by omega)
+  have h31q : ∀ {S : SState} {a : Sym} {C : BitVec 64} {i : Nat},
+      regV S .r14 = r14S (.var i) (.var (i + 1)) → (dkChunkS a).eval E = C →
+      E.vars i = udivW .W64 L C → E.vars (i + 1) = umodW .W64 L C →
+      (a.eval E).toNat = c.a.N - parLog c.T c.a.N →
+      ((regV S .r14).eval E).toNat = c.a.windowRows / 2 ^ ((dkMaxS a).eval E).toNat := by
+    intro S a C i hr14 hC hq hrm ha
+    obtain ⟨hdq, hdr⟩ := hquot a ha
+    rw [hC] at hdq hdr
+    have hq64 : c.a.windowRows / 2 ^ ((dkMaxS a).eval E).toNat < 2 ^ 64 :=
+      lt_of_le_of_lt (hdq ▸ Nat.div_le_self _ _) L.isLt
+    have e72 : udivW .W64 L C = BitVec.ofNat 64 (c.a.windowRows / 2 ^ ((dkMaxS a).eval E).toNat) := by
+      unfold udivW
+      rw [low_W64, low_W64, hdq]
+    have e73 : umodW .W64 L C = BitVec.ofNat 64 0 := by
+      unfold umodW
+      rw [low_W64, low_W64, hdr]
+    rw [hr14]
+    simp only [r14S, Sym.eval, SBool.eval, hq, hrm, e72, e73]
+    rw [show CmpOp.apply .ult .W64 (BitVec.ofNat 64 0) (BitVec.ofNat 64 1) = true from rfl]
+    simp only [↓reduceIte]
+    rw [r14_nat, BitVec.toNat_ofNat]
+    exact Nat.mod_eq_of_lt hq64
   -- no deep pass: the edge to `c1160`
   have eN : (BitVec.ofNat 64 c.a.N).toNat = c.a.N := by
     rw [BitVec.toNat_ofNat]
@@ -556,21 +681,22 @@ theorem Call.s842 (hk : Placed code k) (hp : Pre c) (hPM : PMOk c PM) (hT : PMTl
       fun s ⟨hm, hc, hpc⟩ => hdivl rdx2 rax2 rcx2 eC1 hC1 q70 q71 hm hpc hc.1 fun s' hps hms =>
         walk_then hk w1010a hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
           ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1010a_0 r1010a s1010a b1a q1a (.var 21)
-            (haA hc.2.2.2.1) σ1022_job.1, trivial⟩,
+            (haA hc.2.2.2.1) σ1022_job.1 (h31l r14_1022.1 eC1 q70 q71 hc.1 (haA hc.2.2.2.1)), trivial⟩,
       fun s ⟨hm, hc, hpc⟩ => hdivq rdx2 rax2 rcx2 eC1 hC1 q72 q73 hm hpc fun s' hps hms =>
         walk_then hk w975a hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
           ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w975a_0 r975a s975a b2a q2a (.var 21)
-            (haA hc.2.2.2.1) σ1022_job.2.1, trivial⟩,
+            (haA hc.2.2.2.1) σ1022_job.2.1 (h31q r14_1022.2.1 eC1 q72 q73 (haA hc.2.2.2.1)), trivial⟩,
       fun s ⟨_, hc, _⟩ => (s926 hc.1).elim, fun s ⟨_, hc, _⟩ => (s1538 hc.1).elim,
       fun s ⟨_, hc, _⟩ => (sZ _ (hC2' hc.2.2.2.1) hc.1).elim,
       fun s ⟨hm, hc, hpc⟩ => hdivl rdx6 rax6 rcx6 eC2 (hC2 hc.2.2.2.2.1) q74 q75 hm hpc hc.1 fun s' hps hms =>
         walk_then hk w1010b hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
           ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w1010b_0 r1010b s1010b b1b q1b dkA2S
-            (haB hc.2.2.2.2.1) σ1022_job.2.2.1, trivial⟩,
+            (haB hc.2.2.2.2.1) σ1022_job.2.2.1
+            (h31l r14_1022.2.2.1 eC2 q74 q75 hc.1 (haB hc.2.2.2.2.1)), trivial⟩,
       fun s ⟨hm, hc, hpc⟩ => hdivq rdx6 rax6 rcx6 eC2 (hC2 hc.2.2.2.2.1) q76 q77 hm hpc fun s' hps hms =>
         walk_then hk w975b hA1.wf ⟨rfl, trivial⟩ (by rw [hps]) hms
           ⟨fun s ⟨hm', _, hpc'⟩ => callLeaf hm' hpc' w975b_0 r975b s975b b2b q2b dkA2S
-            (haB hc.2.2.2.2.1) σ1022_job.2.2.2, trivial⟩,
+            (haB hc.2.2.2.2.1) σ1022_job.2.2.2 (h31q r14_1022.2.2.2 eC2 q76 q77 (haB hc.2.2.2.2.1)), trivial⟩,
       fun s ⟨_, hc, _⟩ => (s926 hc.1).elim, trivial⟩
 
 end

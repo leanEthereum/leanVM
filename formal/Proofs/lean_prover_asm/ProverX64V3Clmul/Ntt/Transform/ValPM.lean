@@ -128,7 +128,7 @@ def PhN : Nat → MachineData → Prop
   | 0, d => (∃ f, c.Mid f d) ∧ c.MsgAt d.dmem
   | 1, d => (∃ f, c.Mid (c.s1 f).2 d) ∧ c.MsgAt d.dmem
   | 2, d => (∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s2 pool f z).2.1 d) ∧ c.MsgAt d.dmem
-  | 3, d => ∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s3 pool f z).2 d
+  | 3, d => (∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s3 pool f z).2 d) ∧ c.TabAt d.dmem
   | 4, d => (c.plan.fusesRows = true → c.Ends d ∧ c.RoAt d.dmem) ∧
       (c.plan.fusesRows = false → ∃ pool f z, pool.threads = c.T ∧ c.Mid (c.s4 pool f z) d)
   | _, d => c.Ends d
@@ -257,12 +257,12 @@ theorem Call.PhN.edge {i j : Nat} (hE : (i, j) ∈ pmEdges) (hok : c.EdgeOk i j)
   · exact hP
   · -- `replicate` skipped: a gathered pass built the replicas
     have h : c.a.start < c.plan.deepStart := by simpa [Call.EdgeOk] using hok
-    obtain ⟨⟨pool, f, z, hT, hm⟩, -⟩ := hP
-    exact ⟨pool, f, z, hT, by rwa [Call.s3_rep h]⟩
+    obtain ⟨⟨pool, f, z, hT, hm⟩, hg⟩ := hP
+    exact ⟨⟨pool, f, z, hT, by rwa [Call.s3_rep h]⟩, hg.2⟩
   · exact hP
   · -- the deep pass skipped: none to run, so no rows fused
     have h : c.plan.hasDeep = false := by simpa [Call.EdgeOk] using hok
-    obtain ⟨pool, f, z, hT, hm⟩ := hP
+    obtain ⟨⟨pool, f, z, hT, hm⟩, -⟩ := hP
     refine ⟨fun hf ↦ absurd (Call.hasDeep_of_fuses hf) (by rw [h]; decide), fun _ ↦ ⟨pool, f, z, hT, ?_⟩⟩
     rwa [Call.s4_noDeep hT h]
   · exact hP
@@ -576,6 +576,11 @@ theorem Call.MsgAt.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 f
     exact hm.1.2 i hi⟩,
     hm.2.congr fun q hq _ hsrc ↦ hs _ (Pre.not_walkW h17 h8 h (fun h1 ↦ hq.stk (scratch_ret h1)) hsrc)⟩
 
+/-- The window's header and the tables survive a walk's writes. -/
+theorem Call.TabAt.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
+    (hs : SameOutside d.dmem d'.dmem (WalkW g)) (ht : c.TabAt d.dmem) : c.TabAt d'.dmem :=
+  ht.congr fun q hq _ hsrc ↦ hs _ (Pre.not_walkW h17 h8 h (fun h1 ↦ hq.stk (scratch_ret h1)) hsrc)
+
 /-- **Inside the loop**, the memory survives a walk's writes. -/
 theorem Call.GPh.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz) (h8 : g 8 = reg c.m0 .r8)
     (hs : SameOutside d.dmem d'.dmem (WalkW g)) (hk : Kept d.dmem d'.dmem) {L : Nat} (hP : c.GPh L d) :
@@ -590,7 +595,7 @@ theorem Call.PhN.walk (h : Pre c) (h17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 fsz
   | 0, ⟨⟨f, hm⟩, hg⟩ => ⟨⟨f, hm.walk h h17 h8 hs hk⟩, Call.MsgAt.walk h h17 h8 hs hg⟩
   | 1, ⟨⟨f, hm⟩, hg⟩ => ⟨⟨f, hm.walk h h17 h8 hs hk⟩, Call.MsgAt.walk h h17 h8 hs hg⟩
   | 2, ⟨⟨pool, f, z, hT, hm⟩, hg⟩ => ⟨⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩, Call.MsgAt.walk h h17 h8 hs hg⟩
-  | 3, ⟨pool, f, z, hT, hm⟩ => ⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩
+  | 3, ⟨⟨pool, f, z, hT, hm⟩, ht⟩ => ⟨⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩, ht.walk h h17 h8 hs⟩
   | 4, ⟨h1, h2⟩ => ⟨fun hf ↦ ⟨(h1 hf).1.walk h h17 h8 hs hk, (h1 hf).2.walk h h17 h8 hs⟩, fun hf ↦
       let ⟨pool, f, z, hT, hm⟩ := h2 hf
       ⟨pool, f, z, hT, hm.walk h h17 h8 hs hk⟩⟩

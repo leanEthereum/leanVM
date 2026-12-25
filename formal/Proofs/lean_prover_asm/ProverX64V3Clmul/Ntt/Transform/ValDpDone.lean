@@ -286,7 +286,7 @@ theorem Call.dp_hout {k : Nat} {PreD : RtState → (Nat → BitVec 64 × Nat) �
   -- the window at the head: `replicate`'s
   have hP3 := hA.p.2.2.2.2
   rw [c.memAt_eq (i := 1022) (by decide)] at hP3
-  obtain ⟨pool, f, z, hT, -, -, -, -, -, hw, hro⟩ := hP3
+  obtain ⟨⟨pool, f, z, hT, -, -, -, -, -, hw, hro⟩, -⟩ := hP3
   have hkc : c.KitCtx (c.kctx w0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   have hStk : c.KitStk dpK (c.kctx w0) st.data :=
     c.kitStkK h rfl (by decide) hK.inv hkc hd rfl (by show c.S - fsz + fsz ≤ c.S; omega)

@@ -246,7 +246,8 @@ theorem Call.PhN.tlsOk (h : Pre c) (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 
       ⟨⟨f, hm'⟩, hg.congr (fun q hq ↦ hs q (h.argSafe (.inr hq))) fun q hq _ _ ↦ hs q hq⟩
   | 2, _, ⟨⟨pool, f, z, hT, hm⟩, hg⟩ => (hm.tlsOk h hr).mono fun _ ⟨hm', hs⟩ ↦
       ⟨⟨pool, f, z, hT, hm'⟩, hg.congr (fun q hq ↦ hs q (h.argSafe (.inr hq))) fun q hq _ _ ↦ hs q hq⟩
-  | 3, _, ⟨pool, f, z, hT, hm⟩ => (hm.tlsOk h hr).mono fun _ ⟨hm', _⟩ ↦ ⟨pool, f, z, hT, hm'⟩
+  | 3, _, ⟨⟨pool, f, z, hT, hm⟩, ht⟩ => (hm.tlsOk h hr).mono fun _ ⟨hm', hs⟩ ↦
+      ⟨⟨pool, f, z, hT, hm'⟩, ht.congr fun q hq _ _ ↦ hs q hq⟩
   | 4, _, ⟨h1, h2⟩ => by
     cases hf : c.plan.fusesRows
     · obtain ⟨pool, f, z, hT, hm⟩ := h2 hf

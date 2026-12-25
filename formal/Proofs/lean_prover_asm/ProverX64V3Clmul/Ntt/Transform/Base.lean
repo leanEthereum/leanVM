@@ -170,13 +170,16 @@ def Call.HoAt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) : Prop :=
 window's words (`150`), the chunk of `num_ntts · 2^log_task` words (`151`, and the task's words `154`), the window's
 length in words (`152`), the first task `first_row / 2^log_task` (`153`), `outer` `log_d - log_task` (`155`),
 `log_task` (`156`) the plan's, the sink's environment when the plan fuses rows, else `0` (`157`), the sink's vtable
-(`158`), the defer flag's byte, `1` exactly when the plan fuses rows (`159`). -/
+(`158`), the defer flag's byte, `1` exactly when the plan fuses rows (`159`); the task count (R14, ghost `31`) is the
+window's rows by `2^log_task`, and RAX (ghost `30`, `__tls_get_addr`'s result at 1022) the dispatcher's block of
+thread-local storage. -/
 def Call.DpAt [Kraken.Labels] (c : Call) (g : Nat → BitVec 64) : Prop :=
   g 150 = c.a.w ∧ (g 151).toNat = c.a.numNtts * 2 ^ (g 156).toNat ∧
     (g 152).toNat = c.a.windowRows * c.a.numNtts ∧ (g 153).toNat = c.a.firstRow / 2 ^ (g 156).toNat ∧
     g 154 = g 151 ∧ (g 155).toNat = c.a.N - (g 156).toNat ∧ (g 156).toNat = c.plan.logTask c.T ∧
     g 157 = (if c.plan.fusesRows then c.a.sink.data else 0#64) ∧ g 158 = c.a.sink.vtable ∧
-    (g 159).toNat = if c.plan.fusesRows then 1 else 0
+    (g 159).toNat = (if c.plan.fusesRows then 1 else 0) ∧ (g 31).toNat = c.a.windowRows / 2 ^ (g 156).toNat ∧
+    g 30 = c.sc.tbs 0
 
 /-- **The base part at the segments' cuts** (`segAtCuts`): at a gathered pass's head (`c461`) a layer the loop
 reaches, below `deep_start`, `IN_TASK`'s address and the source's tag the pass's (`Call.gsrc`) (ghosts `80`, `81`,
@@ -227,7 +230,8 @@ theorem SegAt.of_low [Kraken.Labels] {c : Call} {j : Nat} {g g' : Nat → BitVec
   · have h := h5 hj
     unfold Call.DpAt at h ⊢
     rw [e 150 (by decide), e 151 (by decide), e 152 (by decide), e 153 (by decide), e 154 (by decide),
-      e 155 (by decide), e 156 (by decide), e 157 (by decide), e 158 (by decide), e 159 (by decide)]
+      e 155 (by decide), e 156 (by decide), e 157 (by decide), e 158 (by decide), e 159 (by decide),
+      e 31 (by decide), e 30 (by decide)]
     exact h
 
 /-- **The source's words from `8` as at the entry**, at `d`: the `Lanes` source's message address and length and
