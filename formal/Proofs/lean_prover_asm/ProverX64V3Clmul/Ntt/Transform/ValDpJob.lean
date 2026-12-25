@@ -17,13 +17,15 @@ public import ProverX64V3Clmul.Ntt.Deep.Budget
 - `Call.dp_jobSpec_noSink`: with no sink (the plan does not fuse rows), the job's `JobSpec`, `JobSpecIn` and
   `KeepsLiveJob` at the claims `Call.dpEffS`, `Same` `CellSame` and the empty heap (the race-free route's).
 
-Named hypotheses of `Call.dp_jobSpec` beyond the callees, the allocator and `hw0`:
-- `hslot`: with a sink, its `call` slot off the sink's bytes (the held draft R1'(a) rev 3's clause, as the
-  hand-over's `hslot`);
-- `hslotW`: with a sink, its `call` slot off the window (OPEN: rev 4 puts the slot among `TransformPre`'s regions,
-  which would give it);
-- `hJro`: with a sink, the table, `twiddle`'s tables and `SCRATCH`'s `tls_index` off the sink's bytes (OPEN:
-  `TransformPre` keeps the sink's writes off them, `SinkAdmissible`, not its bytes `J`).
+Named hypotheses of `Call.dp_jobSpec` beyond the callees, the allocator and `hw0` (each with its intended producer):
+- `hslot`: with a sink, its `call` slot off the sink's bytes. OPEN. Producer: the held draft R1'(a) rev 3's clause
+  (the hand-over's `hslot`).
+- `hslotW`: with a sink, its `call` slot off the window. OPEN. Producer: the held draft R1'(a) rev 4, which puts the
+  slot among `TransformPre`'s regions (apart from the window's words).
+- `hJro`: with a sink, the table, `twiddle`'s tables and `SCRATCH`'s `tls_index` off the sink's bytes. OPEN.
+  `SinkAdmissible` does not give it: its region list (`a.regions … ++ tableRegions transformTables ++ sc.regions T`)
+  bounds only the claims' writes (`W c p → J p ∧ ¬ InRegions rs p`), and of `J` it states only `OffRt`. Producer:
+  a statement change to `TransformPre` (`J` off those regions), or a proof that `J` holds none of them.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform

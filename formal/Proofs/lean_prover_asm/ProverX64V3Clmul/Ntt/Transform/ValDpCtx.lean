@@ -34,6 +34,13 @@ What `Deep.DArgs.jobSpec` asks of `Call.dpArgs` (slice (i)), and the job's facts
   `dpEnvW` stores, `Call.DpAt`'s ghosts); `Call.dp_inv`: the job's invariant at the head, with the table and
   the tables (`htabs`) and the sink's invariant (`hsk`) named.
 - `Call.dp_ready_noSink`: with no sink every claim is ready.
+
+Named hypotheses of `Call.dp_inv` (each with its intended producer):
+- `htabs`: the table and `twiddle`'s tables at the head as at the entry. OPEN. Producer: phase `3`'s memory
+  (`Call.PhN 3`) carrying `Call.TabAt`, as phases `0` to `2` do through `Call.MsgAt` (`ValPM`).
+- `hsk`: with a sink, its invariant (`SinkInv`: the `call` slot, `j.Inv`, the heap off the regions). OPEN.
+  Producer: the analogue of the hand-over's `hrest` (the dispatches' frames, R1'(a) rev 3's (2) and (4)).
+Readiness with a sink (the first claim's `deepReady`) is OPEN (the sink route): not stated here.
 -/
 
 namespace ProverX64V3Clmul.Ntt.Transform
