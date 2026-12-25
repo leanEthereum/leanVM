@@ -53,8 +53,10 @@ theorem pcsOpened_words_pow (hD : End.DecoderObligations)
     rfl
   obtain ⟨A, hA, h⟩ := End.guest_pcsOpened_pow hD hv j (by rw [lg_eq_gLog]; exact hj)
   have h' : memAt t.memory.read
-      (End.mainValWith t.memory.read (.n (val% «main» "pcs_opened"))) j = gen ^ A :=
-    memAt_of_load h
+      (End.mainValWith t.memory.read (.n (val% «main» "pcs_opened"))) j = gen ^ A := by
+    -- on `h`: matching it against the goal would evaluate the table of places
+    unfold B1.Main.pcsOpened at h
+    exact memAt_of_load h
   refine ⟨A, hA, ?_⟩
   rw [hw, h', gen_pow_eq_ofK]
   rfl
