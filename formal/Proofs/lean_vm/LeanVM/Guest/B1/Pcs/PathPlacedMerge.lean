@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Pcs.PathPlacedMergeDefs
+public import LeanVM.Guest.B1.Pcs.PathPlacedMergeParts
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Exact.Free

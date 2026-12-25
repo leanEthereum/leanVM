@@ -24,7 +24,6 @@ import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Core.Value.FieldBits
 import Mathlib.Data.List.GetD
-import Mathlib.Tactic.NormNum
 import LeanVM.Guest.B1.Main.KidStatements
 
 /-!

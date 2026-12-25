@@ -8,17 +8,16 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Tree
-public import LeanVM.Guest.B1.Pcs.CapPushes
 public import LeanVM.Guest.B1.Place.LqProofP
 public import LeanVM.Guest.Memory.LowDef
-import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.Value.Bits
 
 /-!
 # `pcs_tree`'s body at its honest valuation
 
 The converse of `pt_unfold`, at the relation. What the level's rows fold by is `level_queries`'
-(`lqTabT`), so its honest words and values are main's (`lqTabW`, `lqTabVals`, `lqTabA_complete`).
+(`lqTabT`), so its honest words and values are `level_queries`' (`lqTabW`, `lqTabVals`,
+`lqTabA_complete`).
 
 * `ptVal`: the body's honest valuation: the arguments and the table's buffer, the table's values,
   the range checks', then the calls' (`ptVal_head`, `ptVal_tab`, `ptVal_check`, `ptVal_call`);

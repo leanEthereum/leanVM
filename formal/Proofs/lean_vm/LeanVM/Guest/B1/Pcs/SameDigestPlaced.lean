@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Pcs.PathPlacedMergeDefs
+public import LeanVM.Guest.B1.Pcs.PathPlacedMergeParts
 public import LeanVM.Guest.B1.Pcs.PowerAt
 public import LeanVM.Guest.B1.Pcs.SameDigestExact
 public import LeanVM.Guest.B1.Pcs.SameDigest

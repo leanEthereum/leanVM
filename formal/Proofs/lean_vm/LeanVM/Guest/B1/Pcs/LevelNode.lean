@@ -12,8 +12,6 @@ public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.B1.Digest.PlacedPops
 public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrindChk
 public import LeanVM.Guest.B1.Pcs.PlacedNode
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 
 /-!
 # `pcs_level`'s node
@@ -51,14 +49,13 @@ open LeanPcs
 /-! ## The body before its `ret` -/
 
 /-- `pcs_level`'s tail before its `ret`. -/
-def levelTailPre (tree : FnId) (t : ℕ) : List Stmt := (levelTail tree t).dropLast
+def levelTailPre (tree : FnId) : List Stmt := (levelTail tree).dropLast
 
 /-- **`pcs_level`'s body before its `ret`.** -/
 def levelPre (folds : ℕ) (tree : FnId) : List Stmt :=
-  levelHead folds ⧺ levelMid ⧺ levelTailPre tree 185
+  levelHead folds ⧺ levelMid ⧺ levelTailPre tree
 
-theorem levelTail_pre (tree : FnId) (t : ℕ) :
-    levelTail tree t = levelTailPre tree t ⧺ [.ret []] := rfl
+theorem levelTail_pre (tree : FnId) : levelTail tree = levelTailPre tree ⧺ [.ret []] := rfl
 
 theorem levelBody_pre (folds : ℕ) (tree : FnId) :
     levelBody folds tree = levelPre folds tree ⧺ [.ret []] := by
@@ -86,9 +83,9 @@ theorem levelPre_pops (folds : ℕ) (tree : FnId) :
 /-- The six frames' functions: the three dispatches' arms by their selectors' exponents. -/
 theorem levelPre_calls (folds : ℕ) (tree : FnId) (σ : Val) :
     (flatCalls (levelPre folds tree) σ).map (·.f) =
-      [foldArms.getD (logG (σ (.n (valf% «pcs_level» "grind_g")))) 0,
-        oodArms.getD (logG (σ (.n (valf% «pcs_level» "musel")))) 0,
-        positionsArms.getD (logG (σ (.n (valf% «pcs_level» "pair")))) 0, fn_idx% «is_zero», tree,
+      [foldArms.getD (logG (σ (.n LevelV.grind))) 0,
+        oodArms.getD (logG (σ (.n LevelV.musel))) 0,
+        positionsArms.getD (logG (σ (.n LevelV.pair))) 0, fn_idx% «is_zero», tree,
         fn_idx% «pcs_power»] :=
   rfl
 
@@ -99,24 +96,24 @@ theorem levelPre_taken (folds : ℕ) (tree : FnId) (σ : Val) :
 /-- The body's two `HeapBuf`s: the out-of-domain point's and the query records'. -/
 theorem levelPre_allocs (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).filterMap Main.Stmt.allocSz =
-      [(.n (valf% «pcs_level» "ood"), .inl (pcsMuMin + pcsMus)),
-        (.n (valf% «pcs_level» "queries"), .inl (4 * guest_const% LIG_POS_CAP))] := rfl
+      [(.n LevelV.ood, .inl (pcsMuMin + pcsMus)),
+        (.n LevelV.queries, .inl (4 * guest_const% LIG_POS_CAP))] := rfl
 
 /-- The body's three frame pointers: to the runs of the next root's permutation, the query
 grind's and `λ`'s. -/
 theorem levelPre_addrs (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).filterMap Main.Stmt.addrS =
-      [(.n (valf% «pcs_level» "sz.ptr"), .n (valf% «pcs_level» "sz[0]")),
-        (.n (valf% «pcs_level» "sq.ptr"), .n (valf% «pcs_level» "sq[0]")),
-        (.n (valf% «pcs_level» "sl.ptr"), .n (valf% «pcs_level» "sl[0]"))] := rfl
+      [(.n LevelV.q1, .n LevelV.sz),
+        (.n LevelV.q2, .n LevelV.sq),
+        (.n LevelV.q3, .n LevelV.sl)] := rfl
 
 -- An `rfl` over the template at any `folds` and `tree`: its length passes the default depth.
 set_option maxRecDepth 100000 in
 /-- The body's frame runs, thirteen cells each. -/
 theorem levelPre_runs (folds : ℕ) (tree : FnId) (σ : Val) :
     runs ((levelPre folds tree).flatMap (flEvs σ)) =
-      [(.n (valf% «pcs_level» "sz[0]"), 13), (.n (valf% «pcs_level» "sq[0]"), 13),
-        (.n (valf% «pcs_level» "sl[0]"), 13)] := rfl
+      [(.n LevelV.sz, 13), (.n LevelV.sq, 13),
+        (.n LevelV.sl, 13)] := rfl
 
 /-- **The body's computed hints but the inline grind's window hints are pinned**, at both
 specializations, one kernel check. -/
@@ -226,9 +223,9 @@ theorem levelNode_placedT {n i : ℕ} (H : LevelHonest) (hnd : (levelKidNames n 
     (hv : (Memory.Tree.node (levelFn i) σ bufs ks).Valid coreProgram rd args rets)
     (hdo : ∀ s ∈ levelPre (levelFold i) (treeFn i), DispOk σ s)
     (hex : ∀ e ∈ (levelPre (levelFold i) (treeFn i)).flatMap (flEvs σ), e.Exact rd σ)
-    (hgrind : logG (σ (.n (valf% «pcs_level» "grind_g"))) = levelFoldGrind n i)
-    (hmu : logG (σ (.n (valf% «pcs_level» "musel"))) = levelVars n i - pcsMuMin)
-    (hpair : logG (σ (.n (valf% «pcs_level» "pair"))) = levelPair n i)
+    (hgrind : logG (σ (.n LevelV.grind)) = levelFoldGrind n i)
+    (hmu : logG (σ (.n LevelV.musel)) = levelVars n i - pcsMuMin)
+    (hpair : logG (σ (.n LevelV.pair)) = levelPair n i)
     (hK : KidsT (flatCalls (levelPre (levelFold i) (treeFn i)) σ)
       (List.replicate 6 (LevelKidT H n i rd)) ks) :
     PlacedT (levelShp n i) (Prover.pcsLevelHints H.openings) rd

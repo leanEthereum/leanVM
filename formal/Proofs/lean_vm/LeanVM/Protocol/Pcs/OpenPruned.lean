@@ -12,7 +12,6 @@ public import LeanVM.Protocol.OpenPruned
 import LeanVM.Protocol.Pcs.Shake
 import LeanVM.Protocol.KeccakHash
 import Mathlib.Tactic.Ring
-import Mathlib.Tactic.NormNum
 
 /-!
 # The pruned opening of a labelled tree of leanPCS

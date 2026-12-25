@@ -40,27 +40,27 @@ the pair, the windows less one, the variables left from `PCS_LEVEL_MU_MIN`, the 
 def levelLoads : List (ℕ × ℕ) :=
   [(valf% «pcs_level» "n_g", 0), (valf% «pcs_level» "stored", 3), (valf% «pcs_level» "grind_g", 5),
     (valf% «pcs_level» "pair", 6), (valf% «pcs_level» "wsel", 7), (valf% «pcs_level» "musel", 9),
-    (valf% «pcs_level» "r0~3", 11)]
+    (valf% «pcs_level» "capsel", 11)]
 
 /-- A level's squeezes, `stored · g^2`. -/
 def levelProds : List (ℕ × ℕ × ℕ × ℕ) :=
-  [(valf% «pcs_level» "fs0@3~3", 4, valf% «pcs_level» "stored", 2)]
+  [(valf% «pcs_level» "sqz_g", 4, valf% «pcs_level» "stored", 2)]
 
 /-- A level's listed values. -/
-def levelVals : List (ℕ × ℕ) := levelLoads ++ [(valf% «pcs_level» "fs0@3~3", 4)]
+def levelVals : List (ℕ × ℕ) := levelLoads ++ [(valf% «pcs_level» "sqz_g", 4)]
 
 /-- The final level's values loaded from its cells. -/
 def finalLoads : List (ℕ × ℕ) :=
   [(val% «pcs_final» "n_g", 0), (val% «pcs_final» "stored", 3), (val% «pcs_final» "grind_g", 5),
-    (val% «pcs_final» "pair", 6), (val% «pcs_final» "wsel", 7), (val% «pcs_final» "r0~3", 11)]
+    (val% «pcs_final» "pair", 6), (val% «pcs_final» "wsel", 7), (val% «pcs_final» "capsel", 11)]
 
 /-- The final level's squeezes, `stored · g^2`. -/
 def finalProds : List (ℕ × ℕ × ℕ × ℕ) :=
-    [(val% «pcs_final» "fs0@4~2", 4, val% «pcs_final» "stored", 2)]
+    [(val% «pcs_final» "sqz_g", 4, val% «pcs_final» "stored", 2)]
 
 /-- The final level's listed values, with its parameter `yrsel`. -/
 def finalVals : List (ℕ × ℕ) :=
-  finalLoads ++ [(val% «pcs_final» "fs0@4~2", 4), (param% pcs_final "yrsel", 15)]
+  finalLoads ++ [(val% «pcs_final» "sqz_g", 4), (param% pcs_final "yrsel", 15)]
 
 /-- The glued weights' values loaded from the level's cells. -/
 def gluedLoads : List (ℕ × ℕ) :=
@@ -69,15 +69,15 @@ def gluedLoads : List (ℕ × ℕ) :=
 
 /-- `pcs_open`'s values loaded from the record's head. -/
 def openLoads : List (ℕ × ℕ) :=
-  [(val% «pcs_open» "s21#0", 13), (val% «pcs_open» "claim~20", 15), (val% «pcs_open» "rest", 16)]
+  [(val% «pcs_open» "mid", 13), (val% «pcs_open» "yrsel", 15), (val% «pcs_open» "rest", 16)]
 
 /-- `pcs_open`'s last level, `shape[SH_MID] · g`. -/
 def openProds : List (ℕ × ℕ × ℕ × ℕ) :=
-    [(val% «pcs_open» "final[0]", 14, val% «pcs_open» "s21#0", 1)]
+    [(val% «pcs_open» "last", 14, val% «pcs_open» "mid", 1)]
 
 /-- `pcs_open`'s listed values, with its parameter `nsel`. -/
 def openVals : List (ℕ × ℕ) :=
-  openLoads ++ [(val% «pcs_open» "final[0]", 14), (param% pcs_open "nsel", 17)]
+  openLoads ++ [(val% «pcs_open» "last", 14), (param% pcs_open "nsel", 17)]
 
 /-- `pcs_tree`'s count parameters. -/
 def treeVals : List (ℕ × ℕ) :=

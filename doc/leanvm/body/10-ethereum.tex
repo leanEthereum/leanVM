@@ -13,7 +13,9 @@ The DA claim is at most one LeanDA root $\daroot$, paired with the challenge $\d
 
 \subsubsection{leanPCS statements}\label{sec:pcs-statements}
 
-leanPCS is a polynomial commitment on the WHIR of Annex~\ref{annex:pcs}, with its own parameters and a Merkle tree of SHAKE256~\cite{fips202} with $40$-byte digests. A leanPCS claim states that the multilinear of $2^n$ committed words of $\K$, $16\le n\le32$, takes a given value at a given point of $\E^n$, and an opening is its proof. The commitment is the tree's root and the multilinear's value at an out-of-domain point that $n$ and the root fix. The bytes of a claim hold a version, $n$, the commitment, the point and the value.
+leanPCS is a polynomial commitment on the WHIR of Annex~\ref{annex:pcs}, with its own parameters and a Merkle tree of SHAKE256~\cite{fips202} with $40$-byte digests. A leanPCS claim states that the multilinear of $2^n$ committed words of $\K$, $16\le n\le32$, takes a given value at a given point of $\E^n$, and an opening is its proof. The commitment is the tree's root and the multilinear's value at an out-of-domain point that $n$ and the root fix. Coordinate $j$ of a point goes with bit $j$ of a word's index, bit $0$ the least significant.
+
+The bytes of a claim are the version, one byte of value $1$, then $n$, one byte, then the root, $40$ bytes, then $n+2$ elements of $\E$: the out-of-domain value, the point's coordinates and the value. An element $c_0+c_1y+c_2y^2$ is the $24$ bytes of the integer $c_0+2^{64}c_1+2^{128}c_2$, big-endian, so a claim is $90+24n$ bytes. Coordinate $b$ of the out-of-domain point is the element of the last $24$ bytes of the Keccak-256 hash of the tag \texttt{leanPCS-ood}, the version byte, the byte $n$, the root and the byte $b$.
 
 Let $H$ denote the hash (Keccak-256), and let $\hforty(t,x)$ be the $32$ bytes $H(t\Vert x\Vert\mathtt{0x00})$ followed by the first $8$ bytes of $H(t\Vert x\Vert\mathtt{0x01})$, the tag $t$ being padded with zeros to $32$ bytes. The statement of an ordered list of claims $\pcsclaim{1},\ldots,\pcsclaim{\npcs}$, with $1\le\npcs\le16$, is
 \[
@@ -22,6 +24,8 @@ Let $H$ denote the hash (Keccak-256), and let $\hforty(t,x)$ be the $32$ bytes $
   \pcshash{i}=\hforty(\texttt{leanPCS-claim},\pcsclaim{i}).
 \]
 The order of the claims and their repetitions are part of the statement. A node that supports a statement directly verifies the openings of all its claims.
+
+An opening is Protocol~\ref{fig:protocol}'s on two claims, the claim's and the commitment's out-of-domain claim, with the following choices. Its transcript is that of \S\ref{sec:e2e-fiat-shamir}, seeded with the SHAKE256 hash of the claim's bytes, read to $40$ bytes: the first $32$ are the IV, the last $8$ are lane $4$, and the other lanes of the public input are zero. A tree hashes a leaf's words, and a node's two children, with SHAKE256 read to $40$ bytes, and level $0$ commits all $2^{\ell_0}$ lanes. The root of a later level, five $64$-bit words $w_0,\dots,w_4$ little-endian, is sent and absorbed as two scalars, $w_0+w_1y+w_2y^2$ and $w_3+w_4y$, and the verifier rejects a second scalar whose limb $c_2$ is not zero. Level $0$ folds $\ell_0=6$ variables at $\rexp_0=1$, and every later level folds $\ell_i=5$, until at most $5$ variables remain. The domain of the unfolded code loses $4$ bits after level $0$ and one bit after every later level: $\rexp_1=\rexp_0+\ell_0-4$, and $\rexp_{i+1}=\rexp_i+\ell_i-1$ for $i\ge1$. Each fold challenge of a level follows a grind of the level's bits, none when they are zero. These bits and the query counts $\nq_i$ are tabulated for each $n$ in \path{formal/Spec/Schemes/LeanPcsVerifier.lean}, the output of a parameter search whose target is a round-by-round error of at most $2^{-160}$ for each verifier message (Theorem~\ref{thm:rbr}).
 
 \subsubsection{The public input}\label{sec:rec-stmt}
 

@@ -400,13 +400,14 @@ theorem oodBytes_eq_digits (n : ℕ) (root : Digest320) :
     LeanPcs.digestBytes, List.cons_append, List.nil_append, List.map_nil]
   rfl
 
-/-- **The lanes of an out-of-domain coordinate's hash input**: the tag, the version and `n`, then
-the root's lanes five bytes up. -/
+/-- **The lanes of an out-of-domain coordinate's hash input**: the tag and the version, the two
+lanes of `PCS_OOD_HEAD`, and `n`, then the root's lanes five bytes up. -/
 theorem chunkNat_ood {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64)
     (h2 : r2 < 2 ^ 64) (h3 : r3 < 2 ^ 64) (h4 : r4 < 2 ^ 64) (n : ℕ) :
     let D := oodDigits n [r0, r1, r2, r3, r4]
-    chunkNat D 0 = 3266028167502062956 ∧
-      chunkNat D 1 = 23359343 + 2 ^ 32 * n + 2 ^ 40 * (r0 % 2 ^ 24) ∧
+    chunkNat D 0 = guest_const% PCS_OOD_HEAD % u64Bound ∧
+      chunkNat D 1 = guest_const% PCS_OOD_HEAD / u64Bound % u64Bound + 2 ^ 32 * n +
+        2 ^ 40 * (r0 % 2 ^ 24) ∧
       chunkNat D 2 = r0 / 2 ^ 24 + 2 ^ 40 * (r1 % 2 ^ 24) ∧
       chunkNat D 3 = r1 / 2 ^ 24 + 2 ^ 40 * (r2 % 2 ^ 24) ∧
       chunkNat D 4 = r2 / 2 ^ 24 + 2 ^ 40 * (r3 % 2 ^ 24) ∧
@@ -415,7 +416,8 @@ theorem chunkNat_ood {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64
   intro D
   simp only [D, oodDigits, chunkNat, List.flatMap_cons, List.flatMap_nil, digits8_eq,
     List.append_nil, List.cons_append, List.nil_append, Nat.reduceMul, List.drop_succ_cons,
-    List.drop_zero, List.take_succ_cons, List.take_zero, List.take_nil, List.drop_nil, leNat]
+    List.drop_zero, List.take_succ_cons, List.take_zero, List.take_nil, List.drop_nil, leNat,
+    u64Bound, Nat.reducePow, Nat.reduceDiv, Nat.reduceMod]
   refine ⟨trivial, by omega, by omega, by omega, by omega, by omega, by omega, trivial⟩
 
 end

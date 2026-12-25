@@ -13,10 +13,8 @@ public import LeanVM.Guest.Exact.Defs
 import LeanVM.Guest.B1.Bits.GrindRc
 import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.B1.Bits.GrindWin
-import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
-import LeanVM.Core.StmtsAppend
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 

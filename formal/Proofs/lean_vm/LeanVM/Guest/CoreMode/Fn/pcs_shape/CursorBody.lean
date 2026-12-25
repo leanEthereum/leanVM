@@ -16,7 +16,6 @@ public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorRet
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Core.Value.Bits
-import Mathlib.Tactic.Ring
 
 /-!
 # The cursor in a level's body

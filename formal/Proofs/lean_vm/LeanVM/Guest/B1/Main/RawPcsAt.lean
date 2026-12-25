@@ -26,7 +26,6 @@ import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Digest.LoopComplete
 import Mathlib.Data.List.GetD
-import Mathlib.Tactic.Ring
 
 /-!
 # The raw leanPCS statements' loop

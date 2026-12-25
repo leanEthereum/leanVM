@@ -33,7 +33,7 @@ one, and the four cells of `acc`, the two it writes with the values `GluedOut` s
   `gluedKidShps m Q`, popping nothing, exact at every node, within `gluedWords m Q`.
 
 The folds are a function `fo` of the positions: `level_residual`'s completeness is stated so
-(`LrAtD`), and the verifier reads one leaf a distinct position.
+(`level_residual_completeAtB`), and the verifier reads one leaf a distinct position.
 -/
 
 namespace LeanVM.Guest.B1.Pcs

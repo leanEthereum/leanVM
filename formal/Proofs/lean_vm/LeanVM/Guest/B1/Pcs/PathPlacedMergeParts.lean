@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Pcs.PathPlacedMergeDefs
+  LeanVM.Guest.B1.Pcs.PathPlacedMergeParts
 
   `pcs_path`, placed, at a tie that parts below the cap: the statements, the calls and the loads.
 -/

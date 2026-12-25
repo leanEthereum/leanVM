@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.Roles
 
-  What each role of the in-guest leanPCS verifier establishes, on the groundwork's runs.
+  What each role of the in-guest leanPCS verifier establishes, on the typed run of the verifier.
 -/
 
 module
@@ -20,29 +20,28 @@ import LeanVM.Protocol.Verifier.EqKernel
 
 `verify_lean_pcs_statement` (`LeanVM/Guest/Program/`) is some forty functions, each playing a role.
 This module states what each role establishes, as a proposition proved from the functions that
-play it, in the terms of the groundwork (`LeanVM/Guest/Pcs`, `LeanVM/Protocol/Pcs`) and of the
-records (`Records.lean`). A meaning that
-names a function's words is `Meaning…`, on its arguments and returns, in the order of the guest at
-this tree's data. The theorems here are the joints between the roles, each proved.
+play it, in the terms of the verifier's typed run and its levels (`LeanVM/Guest/Pcs`,
+`LeanVM/Protocol/Pcs`) and of the records (`Records.lean`). A meaning that names a function's words
+is `Meaning…`, on its arguments and returns, in the order of the guest at this tree's data. The
+theorems here are the joints between the roles, each proved.
 
 From the statement down:
 
-* **The statement's hash** (`pcs_statement`), and **one claim of a
-  statement** (`pcs_claim_opening`, `ClaimOpeningOut`).
-* **Claim bytes** (`pcs_lane`, `pcs_reverse`, `pcs_element`, `pcs_pair`),
-  **claim hashes** (`pcs_keccak`, `pcs_shake`: `MeaningClaimHashes`), the out-of-domain point
-  (`pcs_ood_coordinate`), together **the claim** (`pcs_claim`:
-  `ClaimOut`).
-* **One opening** (`pcs_open`, an `OpenRun`): **`claimOpeningOut_of_open`** gives
-  `ClaimOpeningOut` from the claim and its opening's run.
-* **A level** (`pcs_level`: `LevelRuns`), **the final level** (`pcs_final`:
-  `FinalRuns`) and **the glued weights** (`pcs_glued`: `GluedOut`,
-  `MeaningPcsGlued`), on `levelStep` and `finalStep`. The guest's running claim is the Spec's less
-  a deficit: a level's query batch joins the claim in `pcs_glued`, after the later rounds, so the
-  claims are related by the challenges drawn in between (`LevelRuns.run`, `FinalRuns.run`).
+* **The statement's hash** (`pcs_statement`), and **one claim of a statement**
+  (`pcs_claim_opening`, `ClaimOpeningOut`).
+* **Claim bytes** (`pcs_lane`, `pcs_reverse`, `pcs_element`, `pcs_pair`), **claim hashes**
+  (`pcs_keccak`, `pcs_shake`: `MeaningClaimHashes`), the out-of-domain point
+  (`pcs_ood_coordinate`), together **the claim** (`pcs_claim`: `ClaimOut`).
+* **One opening** (`pcs_open`, an `OpenRun`): **`claimOpeningOut_of_open`** gives `ClaimOpeningOut`
+  from the claim and its opening's run.
+* **A level** (`pcs_level`: `LevelRuns`), **the final level** (`pcs_final`: `FinalRuns`) and **the
+  glued weights** (`pcs_glued`: `GluedOut`, `MeaningPcsGlued`), on `levelStep` and `finalStep`. The
+  guest's running claim is the Spec's less a deficit: a level's query batch joins the claim in
+  `pcs_glued`, after the later rounds, so the claims are related by the challenges drawn in between
+  (`LevelRuns.run`, `FinalRuns.run`).
 * **Fold rounds** (`pcs_fold_rounds`, `pcs_closing`).
-* **Cap and tree** (`pcs_cap`, `pcs_tree`: `CapHeap`, `TreeOpens`) and **paths
-  and ties** (`pcs_queries`, `pcs_path`: `PathsOut`), on `LeanPcs.WalkOk` and `LeanPcs.CapOk`:
+* **Cap and tree** (`pcs_cap`, `pcs_tree`: `CapHeap`, `TreeOpens`) and **paths and ties**
+  (`pcs_queries`, `pcs_path`: `PathsOut`), on `LeanPcs.WalkOk` and `LeanPcs.CapOk`:
   **`CapHeap.capOk`**, **`treeOpens_of_paths`** and **`TreeOpens.openPhase`** take them to the
   typed run's check of a phase.
 -/

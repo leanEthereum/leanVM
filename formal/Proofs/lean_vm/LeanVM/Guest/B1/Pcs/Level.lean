@@ -11,8 +11,6 @@ public import LeanVM.Guest.B1.Pcs.LevelRun
 public import LeanVM.Guest.B1.Pcs.Power
 public import LeanVM.Guest.B1.Whir.Level
 public import LeanVM.Guest.B1.Main.Frames
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 import LeanVM.Guest.B1.Whir.IsZero
 import LeanVM.Guest.B1.Whir.SlowSpec
 import LeanVM.Guest.B1.Fs.SqueezePoint
@@ -89,17 +87,13 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
     (htree : ∀ a r, C tree a r → MeaningPcsTreeAt n i rd (ph a r) a r) {σ : Val} {rets : List E}
     (hb : Stmt.HoldsList C rd σ (levelBody (levelFold i) tree) False fun rs ↦ rs = rets) :
     rets = [] ∧ ∀ (S : KeccakState) (st : LevelStart), GrindImage rd →
-      LevelStartAt rd (σ (.n (valf% «pcs_level» "lv"))) st → PtrOf rd st.fs S →
-      LevelShapeAt rd (σ (.n (valf% «pcs_level» "ls"))) n i →
-      WinTabs rd (σ (.n (valf% «pcs_level» "tabs"))) →
-      SplitTabs rd (σ (.n (valf% «pcs_level» "tabs"))) →
+      LevelStartAt rd (σ (.n LevelV.lv)) st → PtrOf rd st.fs S →
+      LevelShapeAt rd (σ (.n LevelV.ls)) n i → WinTabs rd (σ (.n LevelV.tabs)) →
+      SplitTabs rd (σ (.n LevelV.tabs)) →
       ∃ (d : LevelData) (next : LevelStart) (g : LevelGlue),
-        LevelRuns rd n i (σ (.n (valf% «pcs_level» "lv"))) (σ (.n (valf% «pcs_level» "pt"))) S st d
-            next g ∧
-          d.phase = ph (σ (.n (valf% «pcs_level» "queries")) :: σ (.n (valf% «pcs_level» "pt")) ::
-              σ (.n (valf% «pcs_level» "tabs")) :: treeShapeArgs n i)
-            [σ (.n (valf% «pcs_level» "r0")), σ (.n (valf% «pcs_level» "r1")),
-              σ (.n (valf% «pcs_level» "r2"))] := by
+        LevelRuns rd n i (σ (.n LevelV.lv)) (σ (.n LevelV.pt)) S st d next g ∧
+          d.phase = ph (σ (.n LevelV.queries) :: σ (.n LevelV.pt) :: σ (.n LevelV.tabs) ::
+              treeShapeArgs n i) [σ (.n LevelV.r0), σ (.n LevelV.r1), σ (.n LevelV.r2)] := by
   rw [levelBody, holdsList_append, holdsList_append] at hb
   -- the head: the record's start and the shape's counts
   simp only [levelHead, rcT, holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and,
@@ -107,23 +101,22 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   obtain ⟨lFs, lCur, lClaim, lGrind, lSqz, lMusel, lPair, lQ, lW, -, -, -, -, -, -, -, -, -, -, -,
       -, -, -, -, -, -, -, -, -, cFold, hb⟩ := hb
   -- the sponge's steps
-  simp only [levelMid, holdsList_append, holds_fsNextT, holds_fsNextCellT, holds_fsNonceT,
-    holds_stLoadT, holds_padRunT, holds_challengeT, holds_challengeLanesT, permA, addrT,
-    Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hb
+  simp only [levelMid, levelMidA, levelMidB, holdsList_append, holds_fsNextT, holds_fsNextCellT,
+    holds_fsNonceT, holds_stLoadT, holds_padRunT, holds_challengeT, holds_challengeLanesT, permA,
+    addrT, Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hb
   obtain ⟨hfd, ⟨lX0, pX0⟩, ⟨lX1, pX1⟩, hst1, hpad, hk1, hch1, haddr1, hod, ⟨lY0, pY0⟩,
     ⟨lNonce, pNonce⟩, hst2, hk2, hcl, hgc⟩ := hb
   obtain ⟨-, -, -, haddr2, cTwo, mSq, hpd, hb⟩ := (holds_gcInlineT _ _ _ _ _ _).mp hgc
+  simp only [Atom.Holds] at cTwo mSq
   -- the tail: `λ`, the tree, the record
   simp only [levelTail, holdsList_append, holds_stLoadT, holds_challengeT, permA, addrT,
     Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hb
   obtain ⟨hst3, hk3, hch3, cOne, hiz, aLamSum, mInv, lCap, htc, lLo, cYInv, mLo, cY, mHi, aRoot,
     qLo, lHi, qHi, gQueries, gLam, gLamInv, mLam2, hpw, mScale, gScale, gOod, haddr3, nFs, cFour,
     mCur, nCur, mOod, aClaim, nClaim, nLo, nHi, hret⟩ := hb
-  simp only [Atom.Holds, Nat.reduceAdd] at cOne aLamSum mInv lCap lLo cYInv mLo cY mHi aRoot qLo
-  simp only [Atom.Holds, Nat.reduceAdd] at lHi qHi gLam gLamInv mLam2 mScale gScale nFs cFour mCur
-  simp only [Atom.Holds, Nat.reduceAdd] at nCur mOod aClaim nClaim
-  simp only [Atom.Holds] at gQueries gOod nLo nHi
-  simp only [Nat.reduceAdd, Nat.reduceSub] at hst3 hk3 hch3 hiz htc hpw haddr3
+  simp only [Atom.Holds] at cOne aLamSum mInv lCap lLo cYInv mLo cY mHi aRoot qLo lHi qHi
+  simp only [Atom.Holds] at gQueries gLam gLamInv mLam2 mScale gScale gOod nFs cFour mCur nCur
+  simp only [Atom.Holds] at mOod aClaim nClaim nLo nHi
   refine ⟨hret.symm, fun S st hG hst hS hls hwt hsp ↦ ?_⟩
   obtain ⟨κ, hκ8, hκ, L, hrd⟩ := id hG
   -- the level's numbers
@@ -143,20 +136,20 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   set mu := levelVars n i with hmud
   set depth := levelDepth n i with hdepth
   set Q := levelQueries n i with hQd
-  have eFs : σ (.n 4) = st.fs := loadHolds_unique lFs tFs
-  have eCur : σ (.n 5) = st.cursor := loadHolds_unique lCur tCur
-  have eClaim : σ (.n 6) = st.claim := loadHolds_unique lClaim tClaim
-  have eGrind : σ (.n 7) = gen ^ levelFoldGrind n i := loadHolds_unique lGrind sGrind
-  have eSqz : σ (.n 8) = gen ^ (levelSqueezes n i - 2) := loadHolds_unique lSqz sSqz
+  have eFs : σ (.n LevelV.fs0) = st.fs := loadHolds_unique lFs tFs
+  have eCur : σ (.n LevelV.cur) = st.cursor := loadHolds_unique lCur tCur
+  have eClaim : σ (.n LevelV.claim) = st.claim := loadHolds_unique lClaim tClaim
+  have eGrind : σ (.n LevelV.grind) = gen ^ levelFoldGrind n i := loadHolds_unique lGrind sGrind
+  have eSqz : σ (.n LevelV.stored) = gen ^ (levelSqueezes n i - 2) := loadHolds_unique lSqz sSqz
   have hSq2 := levelSqueezes_two h16 h32 hin
-  have eSq : σ (.n 183) = gen ^ levelSqueezes n i := by
-    rw [show σ (.n 183) = σ (.n 8) * σ (.n 182) from mSq, show σ (.n 182) = word 4 0 from cTwo,
-      eSqz, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide), ← pow_add,
+  have eSq : σ (.n LevelV.sqzG) = gen ^ levelSqueezes n i := by
+    rw [mSq, cTwo, eSqz, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide), ← pow_add,
       Nat.sub_add_cancel hSq2]
-  have eMusel : σ (.n 9) = gen ^ (mu - pcsMuMin) := loadHolds_unique lMusel sMusel
-  have ePair : σ (.n 10) = gen ^ levelPair n i := loadHolds_unique lPair sPair
-  have eQ : σ (.n 11) = gen ^ Q := loadHolds_unique lQ sQ
-  have eFold : σ (.n 35) = gen ^ levelFold i := by rw [cFold, word_two_pow (levelFold_lt i)]
+  have eMusel : σ (.n LevelV.musel) = gen ^ (mu - pcsMuMin) := loadHolds_unique lMusel sMusel
+  have ePair : σ (.n LevelV.pair) = gen ^ levelPair n i := loadHolds_unique lPair sPair
+  have eQ : σ (.n LevelV.nq) = gen ^ Q := loadHolds_unique lQ sQ
+  have eFold : σ (.n LevelV.foldG) = gen ^ levelFold i := by
+    rw [cFold, word_two_pow (levelFold_lt i)]
   -- the fold rounds
   rw [eFold] at hfd
   obtain ⟨rounds, hlen, hreads, as, claim', S', hrun, hA, p, hp, hfr⟩ :=
@@ -168,36 +161,35 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   rw [eClaim] at hrun
   have haslen : as.length = levelFold i := (length_foldRun hrun).trans hlen
   -- the next root's two scalars and their permutation
-  set x0 := σ (.n 39) with hx0
-  set x1 := σ (.n 48) with hx1
-  have hp1 : PtrOf rd (σ (.n 36)) S' := eP1 ▸ hp
+  set x0 := σ (.n LevelV.x0) with hx0
+  set x1 := σ (.n LevelV.x1) with hx1
+  have hp1 : PtrOf rd (σ (.n LevelV.p1)) S' := eP1 ▸ hp
   have hk1' : Stmt.HoldsList C rd σ
-      [permA ([.n 45, .n 47, .n 49, .n 50, .n 57, .n 58, .n 59, .n 60] ++ vRun 51 5) (vRun 61 13)
-        57] True fun _ ↦ True := by
+      [permA (rateIns 2 rootRate LevelV.zero ++ vRun LevelV.cap1 5) (vRun LevelV.sz 13)
+        LevelV.zero] True fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk1
-  have hz1 := Tables.permLimbs_of (by simp) hk1'
+  have hz1 := Tables.permLimbs_of (by simp [rateIns, rootRate]) hk1'
   have hx1z : x1.c2 = 0 := by
-    have := hz1 (.n 49) (by simp)
+    have := hz1 (.n (LevelV.x1 + 1)) (by simp [rateIns, rootRate])
     rwa [pX1.1] at this
   set F1 : Fs := (⟨S', []⟩ : Fs).absorbAll [x0, x1] dsObserve with hF1
   have hF1e : F1 = ⟨S', [(x0, dsObserve), (x1, dsObserve)]⟩ := by
     simp [hF1, Fs.absorbAll, Fs.absorb, rateScalars]
-  have rK1 : RunOf σ (vRun 61 13) F1.perm := by
+  have rK1 : RunOf σ (vRun LevelV.sz 13) F1.perm := by
     rw [hF1e]
-    refine Tables.perm_ptr (z := 57)
-      (rate := [.n 45, .n 47, .n 49, .n 50, .n 57, .n 58, .n 59, .n 60]) rfl (fun hz ↦ ?_) hp1
-      hst1 ⟨_, hk1'⟩
-    have c0 := fsPackT_cells pX0 (hz (.n 45) (by simp))
+    refine Tables.perm_ptr (z := LevelV.zero) (rate := rateIns 2 rootRate LevelV.zero) rfl
+      (fun hz ↦ ?_) hp1 hst1 ⟨_, hk1'⟩
+    have c0 := fsPackT_cells pX0 (hz (.n (LevelV.x0 + 6)) (by simp [rateIns, rootRate]))
     have c1 := fsPackCellT_cells pX1 hx1z
-    refine rateIns_words (ps := [(x0, dsObserve), (x1, dsObserve)])
-      (rate := [.n 45, .n 47, .n 49, .n 50]) (z := 57) (by simp) (by simp) hpad (by omega) ?_
+    refine rateIns_words (ps := [(x0, dsObserve), (x1, dsObserve)]) (rate := rootRate)
+      (z := LevelV.zero) (by simp) (by simp) hpad (by decide) ?_
     simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append]
     rw [show Keccak.scalarCells x0 dsObserve = _ from c0.symm,
       show Keccak.scalarCells x1 dsObserve = _ from c1.symm]
     rfl
   -- the out-of-domain point
-  have hch : σ (.n 76) = challengeOf F1.perm := Tables.runOf_challenge rK1 hch1
-  have hptr1 : PtrOf rd (σ (.n 77)) F1.perm := (addrT_stateAt (by simp) haddr1 rK1).ptrOf
+  have hch : σ (.n LevelV.zFirst) = challengeOf F1.perm := Tables.runOf_challenge rK1 hch1
+  have hptr1 : PtrOf rd (σ (.n LevelV.q1)) F1.perm := (addrT_stateAt (by simp) haddr1 rK1).ptrOf
   rw [eMusel] at hod
   obtain ⟨hmk, hodc⟩ := dispatch_arm hod rfl (by unfold pcsMuMin pcsMus at *; omega)
     (by simp only [oodArms, List.length_map, List.length_range]; decide)
@@ -212,15 +204,15 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   rw [← eP2] at htq
   set G := (⟨F1.perm, []⟩ : Fs).squeezeN (mu - 1) with hGd
   obtain ⟨m, hmm⟩ : ∃ m, mu = m + 1 := ⟨mu - 1, by omega⟩
-  have hPt : oodPt ⟨S', []⟩ x0 x1 mu = (σ (.n 76) :: G.1, G.2) := by
+  have hPt : oodPt ⟨S', []⟩ x0 x1 mu = (σ (.n LevelV.zFirst) :: G.1, G.2) := by
     rw [oodPt, ← hF1, hch, hGd, hmm, Nat.add_sub_cancel]; rfl
   have hG2 : G.2 = ⟨G.2.state, []⟩ := fs_of_pend (squeezeN_pend rfl _)
   -- the out-of-domain value, the query nonce and their permutation
-  set y0 := σ (.n 79) with hy0
-  set nn := σ (.n 88) with hnn
+  set y0 := σ (.n LevelV.y0) with hy0
+  set nn := σ (.n LevelV.nn) with hnn
   have hk2' : Stmt.HoldsList C rd σ
-      [permA ([.n 85, .n 87, .n 94, .n 96, .n 57, .n 58, .n 59, .n 60] ++ vRun 97 5)
-        (vRun 102 13) 57] True fun _ ↦ True := by
+      [permA (rateIns 2 queryRate LevelV.zero ++ vRun LevelV.cap2 5) (vRun LevelV.sq 13)
+        LevelV.zero] True fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk2
   set Qs := oodQ ⟨S', []⟩ x0 x1 mu y0 nn with hQs
   have hQe : Qs = (⟨G.2.state, [(y0, dsObserve), (nn, dsPowNonce)]⟩ : Fs).perm := by
@@ -228,15 +220,14 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
     dsimp only
     rw [hG2]
     simp [Fs.nonceState, Fs.absorb, rateScalars]
-  have rK2 : RunOf σ (vRun 102 13) Qs := by
+  have rK2 : RunOf σ (vRun LevelV.sq 13) Qs := by
     rw [hQe]
-    refine Tables.perm_ptr (z := 57)
-      (rate := [.n 85, .n 87, .n 94, .n 96, .n 57, .n 58, .n 59, .n 60]) rfl (fun hz ↦ ?_)
-      htq.ptrOf hst2 ⟨_, hk2'⟩
-    have c0 := fsPackT_cells pY0 (hz (.n 85) (by simp))
-    have c1 := fsPackT_cells pNonce (hz (.n 94) (by simp))
-    refine rateIns_words (ps := [(y0, dsObserve), (nn, dsPowNonce)])
-      (rate := [.n 85, .n 87, .n 94, .n 96]) (z := 57) (by simp) (by simp) hpad (by omega) ?_
+    refine Tables.perm_ptr (z := LevelV.zero) (rate := rateIns 2 queryRate LevelV.zero) rfl
+      (fun hz ↦ ?_) htq.ptrOf hst2 ⟨_, hk2'⟩
+    have c0 := fsPackT_cells pY0 (hz (.n (LevelV.y0 + 6)) (by simp [rateIns, queryRate]))
+    have c1 := fsPackT_cells pNonce (hz (.n (LevelV.nn + 6)) (by simp [rateIns, queryRate]))
+    refine rateIns_words (ps := [(y0, dsObserve), (nn, dsPowNonce)]) (rate := queryRate)
+      (z := LevelV.zero) (by simp) (by simp) hpad (by decide) ?_
     simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append]
     rw [show Keccak.scalarCells y0 dsObserve = _ from c0.symm,
       show Keccak.scalarCells nn dsPowNonce = _ from c1.symm]
@@ -249,10 +240,10 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
       nn := by
     refine (grindOk_iff nn).mpr ?_
     have := hlow
-    rw [show σ (.n 118) = _ from hpow] at this
+    rw [show σ (.n LevelV.pow0) = _ from hpow] at this
     exact this
   -- the positions
-  have hptr2 : PtrOf rd (σ (.n 181)) Qs := (addrT_stateAt (by simp) haddr2 rK2).ptrOf
+  have hptr2 : PtrOf rd (σ (.n LevelV.q2)) Qs := (addrT_stateAt (by simp) haddr2 rK2).ptrOf
   have hdP : pairDepth (levelPair n i) = depth := hPD
   have hcP : pairCap (levelPair n i) = levelCapDepth n i := hPC
   have hP1 : 1 ≤ 192 / depth := hdP ▸ pairDepth_pos hPlt
@@ -264,7 +255,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   rw [hdP, hcP] at hlpm
   obtain ⟨hdec, t', ht', eP3⟩ := hlpm.sound hptr2
   simp only [List.cons.injEq, and_true] at eP3
-  rw [show σ (.n 121) = _ from hw0] at hdec
+  rw [show σ (.n LevelV.word0) = _ from hw0] at hdec
   set qs := sqPositions depth (sqSample (challengeOf Qs) Qs) Q with hqs
   have hqlen : qs.length = Q := by simp [hqs, sqPositions]
   have hpos := sq_positions (po := 0) (Q := Q) hP1 hSqe (by simpa using hdec)
@@ -273,26 +264,26 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   set F3 : Fs := ((⟨Qs, []⟩ : Fs).squeezeN (sqCount (192 / depth) Q - 1)).2 with hF3
   have hF3e : F3 = ⟨F3.state, []⟩ := fs_of_pend (squeezeN_pend rfl _)
   have hk3' : Stmt.HoldsList C rd σ
-      [permA (rateIns 0 [] 57 ++ vRun 185 5) (vRun 190 13) 57] True fun _ ↦ True := by
+      [permA (rateIns 0 [] LevelV.zero ++ vRun LevelV.cap3 5) (vRun LevelV.sl 13) LevelV.zero] True
+        fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk3
-  have rK3 : RunOf σ (vRun 190 13) F3.perm := by
+  have rK3 : RunOf σ (vRun LevelV.sl 13) F3.perm := by
     rw [hF3e]
-    refine Tables.perm_ptr (z := 57) (rate := rateIns 0 [] 57) (pend := []) rfl (fun _ ↦ ?_)
-      (p := .n 184) (by rw [eP3]; exact ht') hst3 ⟨_, hk3'⟩
-    exact rateIns_words (ps := []) (rate := []) (z := 57) (by simp) (by simp) hpad (by omega)
-      (by simp [pendCells])
-  set lam := σ (.n 205) with hlam
+    refine Tables.perm_ptr (z := LevelV.zero) (rate := rateIns 0 [] LevelV.zero) (pend := []) rfl
+      (fun _ ↦ ?_) (p := .n LevelV.p3) (by rw [eP3]; exact ht') hst3 ⟨_, hk3'⟩
+    exact rateIns_words (ps := []) (rate := []) (z := LevelV.zero) (by simp) (by simp) hpad
+      (by decide) (by simp [pendCells])
+  set lam := σ (.n LevelV.lam) with hlam
   have hlamv : lam = F3.squeeze.1 := Tables.runOf_challenge rK3 hch3
-  have hptr3 : PtrOf rd (σ (.n 224)) F3.squeeze.2.state :=
+  have hptr3 : PtrOf rd (σ (.n LevelV.q3)) F3.squeeze.2.state :=
     (addrT_stateAt (by simp) haddr3 rK3).ptrOf
   -- `λ`'s inverse and the scale
-  have hzv : σ (.n 207) = zeroOf lam :=
+  have hzv : σ (.n LevelV.lamZero) = zeroOf lam :=
     zeroOf_of_meaning ((is_zero_iff rd _ _).mp (hle _ _ _ hiz))
-  have hinv : lam ≠ 0 → σ (.n 209) = lam⁻¹ := fun hne ↦ by
-    have e : (1 : E) = σ (.n 209) * lam := by
-      have h1 : σ (.n 206) = σ (.n 209) * σ (.n 208) := mInv
-      rw [show σ (.n 206) = word 1 0 from cOne, word_one,
-        show σ (.n 208) = lam + σ (.n 207) from aLamSum, hzv, zeroOf_eq_zero hne, add_zero] at h1
+  have hinv : lam ≠ 0 → σ (.n LevelV.lamInv) = lam⁻¹ := fun hne ↦ by
+    have e : (1 : E) = σ (.n LevelV.lamInv) * lam := by
+      have h1 := mInv
+      rw [cOne, word_one, aLamSum, hzv, zeroOf_eq_zero hne, add_zero] at h1
       exact h1
     exact eq_inv_of_mul_eq_one_left e.symm
   obtain ⟨mq, hmq, emq, epw⟩ := (pcs_power_holds rd _ _).mp (hle _ _ _ hpw)
@@ -300,19 +291,20 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   obtain rfl : Q = mq := gen_pow_inj (by have hq : Q < 2 ^ 9 := hQlt; omega)
     (by have : mq < 2 ^ 9 := hmq; omega) emq
   simp only [List.cons.injEq, and_true] at epw
-  have hscale : σ (.n 223) = lam * lam * lam ^ Q := by
-    rw [show σ (.n 223) = σ (.n 221) * σ (.n 222) from mScale,
-      show σ (.n 221) = lam * lam from mLam2, epw]
+  have hscale : σ (.n LevelV.scale) = lam * lam * lam ^ Q := by rw [mScale, mLam2, epw]
   -- the tree and the root's pin
-  have hposL : ∀ j (hj : j < qs.length), LoadHolds rd (σ (.n 14)) j (eOfNat qs[j]) := fun j hj ↦ by
+  have hposL : ∀ j (hj : j < qs.length), LoadHolds rd (σ (.n LevelV.queries)) j (eOfNat qs[j]) :=
+      fun j hj ↦ by
     have := (hpos j (hqlen ▸ hj)).1
     rwa [List.getD_eq_getElem _ _ hj] at this
-  have hargsT : [σ (.n 11), σ (.n 210), σ (.n 12)] = treeShapeArgs n i := by
+  have hargsT : [σ (.n LevelV.nq), σ (.n LevelV.capsel), σ (.n LevelV.wsel)] =
+      treeShapeArgs n i := by
     rw [treeShapeArgs, eQ, loadHolds_unique lCap sCap, loadHolds_unique lW sW]
-  set phase := ph (σ (.n 14) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n i)
-    [σ (.n 211), σ (.n 212), σ (.n 213)] with hphase
-  have htc' : C tree (σ (.n 14) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n i)
-      [σ (.n 211), σ (.n 212), σ (.n 213)] := by rw [← hargsT]; exact htc
+  set phase := ph (σ (.n LevelV.queries) :: σ (.n LevelV.pt) :: σ (.n LevelV.tabs) ::
+    treeShapeArgs n i) [σ (.n LevelV.r0), σ (.n LevelV.r1), σ (.n LevelV.r2)] with hphase
+  have htc' : C tree (σ (.n LevelV.queries) :: σ (.n LevelV.pt) :: σ (.n LevelV.tabs) ::
+      treeShapeArgs n i) [σ (.n LevelV.r0), σ (.n LevelV.r1), σ (.n LevelV.r2)] := by
+    rw [← hargsT]; exact htc
   obtain ⟨root, hroot, hopens⟩ := htree _ _ htc' rfl hG hwt hsp as qs haslen hA hqlen
     fun j hj ↦ by
       have := hpos j (hqlen ▸ hj)
@@ -320,10 +312,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   have hrooteq : root = st.root := by
     refine root_pin hst hroot lLo ?_ lHi qHi
     have h := qLo
-    rw [show σ (.n 219) = σ (.n 216) + σ (.n 218) from aRoot,
-      show σ (.n 216) = σ (.n 211) * σ (.n 215) from mLo, show σ (.n 215) = word 1 0 1 from cYInv,
-      show σ (.n 218) = σ (.n 212) * σ (.n 217) from mHi, show σ (.n 217) = word 0 1 from cY,
-      word_y_inv, word_y] at h
+    rw [aRoot, mLo, cYInv, mHi, cY, word_y_inv, word_y] at h
     exact h
   subst hrooteq
   have hphlen : phase.length = Q := by
@@ -331,8 +320,9 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   -- what the level read and drew
   refine ⟨⟨foldWords (levelFoldGrind n i) rounds ++ [x0, x1, y0, nn], as, phase, qs, lam,
       (oodPt ⟨S', []⟩ x0 x1 mu).1, y0, F3.squeeze.2.state, rootOfScalars (x0, x1)⟩,
-    ⟨σ (.n 224), σ (.n 226), σ (.n 228), rootOfScalars (x0, x1)⟩,
-    ⟨σ (.n 14), lam, σ (.n 209), σ (.n 223), σ (.n 13)⟩, ⟨?_, hA, hopens.agrees,
+    ⟨σ (.n LevelV.q3), σ (.n LevelV.curNext), σ (.n LevelV.claimNext), rootOfScalars (x0, x1)⟩,
+    ⟨σ (.n LevelV.queries), lam, σ (.n LevelV.lamInv), σ (.n LevelV.scale), σ (.n LevelV.ood)⟩,
+    ⟨?_, hA, hopens.agrees,
     ⟨haslen, by show (oodPt ⟨S', []⟩ x0 x1 mu).1.length = mu; rw [oodPt, squeezeN_length], hqlen,
       hopens.index⟩, ?_, ?_, ?_⟩, rfl⟩
   · -- the stream
@@ -361,9 +351,8 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
       rw [hroot', levelBatched_eq_batched, ← hlamv] at hrun'
       exact hrun'
     · show claim' + (ws.claim - st.claim) * as.prod -
-        (σ (.n 228) - lam * y0) = (ws.claim - st.claim) * as.prod
-      rw [show σ (.n 228) = σ (.n 38) + σ (.n 227) from aClaim,
-        show σ (.n 227) = lam * y0 from mOod, eClaim1]
+        (σ (.n LevelV.claimNext) - lam * y0) = (ws.claim - st.claim) * as.prod
+      rw [aClaim, mOod, eClaim1]
       ring
   · -- the next record's start
     refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, hptr3, ?_, rfl⟩
@@ -374,10 +363,10 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
       exact (loadHolds_mul_gen_pow rd _ _ _ _).mpr nLo
     · rw [rootScalars_rootOfScalars x0 x1 hx1z]
       exact (loadHolds_mul_gen_pow rd _ _ _ _).mpr nHi
-    · show σ (.n 226) = st.cursor * gen ^ (foldWords _ rounds ++ [x0, x1, y0, nn]).length
-      rw [show σ (.n 226) = σ (.n 37) * σ (.n 225) from mCur,
-        show σ (.n 225) = word 16 0 from cFour, eCur1, show (16 : ℕ) = 2 ^ 4 from rfl,
-        word_two_pow (by decide), List.length_append, length_foldWords, hlen, mul_assoc, ← pow_add]
+    · show σ (.n LevelV.curNext) =
+        st.cursor * gen ^ (foldWords _ rounds ++ [x0, x1, y0, nn]).length
+      rw [mCur, cFour, eCur1, show (16 : ℕ) = 2 ^ 4 from rfl, word_two_pow (by decide),
+        List.length_append, length_foldWords, hlen, mul_assoc, ← pow_add]
       rfl
   · -- the glued part
     refine ⟨⟨gQueries, gLam, gLamInv, gScale, gOod⟩, rfl, hinv, by rw [hscale, hqlen], ?_, ?_, ?_⟩
@@ -410,11 +399,10 @@ level's call `pcs_level(lv, ls, pt, tabs)` and its tree's. -/
 noncomputable def levelPhaseOf (rd : Reader) (V : FrameMap) (n i : ℕ) (lv ls pt tabs : E) :
     List LeanPcs.Opening :=
   let σl := V (levelFn i) [lv, ls, pt, tabs] []
-  let queries := σl (.n (valf% «pcs_level» "queries"))
+  let queries := σl (.n LevelV.queries)
   pcsPhaseOf rd V n i
     (V (treeFn i) (queries :: pt :: tabs :: treeShapeArgs n i)
-      [σl (.n (valf% «pcs_level» "r0")), σl (.n (valf% «pcs_level» "r1")),
-        σl (.n (valf% «pcs_level» "r2"))])
+      [σl (.n LevelV.r0), σl (.n LevelV.r1), σl (.n LevelV.r2)])
     queries tabs
 
 /-- **`pcs_level` is sound, on the frames**: under a call relation `C` that unfolds at the frame
@@ -433,9 +421,10 @@ theorem pcs_level_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
   obtain ⟨fn', hfind', hargs, hb⟩ := hU _ _ _ hc
   obtain rfl : fn' = fn := Option.some.inj (hfind'.symm.trans hfind)
   set σ := V (levelFn i) [lv, ls, pt, tabs] rets with hσ
-  obtain ⟨eLv, eLs, ePt, eTabs⟩ :
-      σ (.n 0) = lv ∧ σ (.n 1) = ls ∧ σ (.n 2) = pt ∧ σ (.n 3) = tabs := by
-    simpa [hps, osParams, List.range_succ] using hargs
+  obtain ⟨eLv, eLs, ePt, eTabs⟩ : σ (.n LevelV.lv) = lv ∧ σ (.n LevelV.ls) = ls ∧
+      σ (.n LevelV.pt) = pt ∧ σ (.n LevelV.tabs) = tabs := by
+    simpa [hps, osParams, List.range_succ, LevelV.lv, LevelV.ls, LevelV.pt, LevelV.tabs] using
+      hargs
   rw [hbody] at hb
   obtain ⟨hr, hrun⟩ := level_holds h16 h32 hi hle htree hb
   subst hr

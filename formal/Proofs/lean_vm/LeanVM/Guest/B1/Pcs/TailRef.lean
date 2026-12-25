@@ -12,7 +12,6 @@ import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import Mathlib.Data.List.GetD
-import Mathlib.Tactic.Ring
 
 /-!
 # The last blocks of a claim's and a statement's hashes, from their source

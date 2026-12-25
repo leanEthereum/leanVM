@@ -14,7 +14,6 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Core.Value.Tower
 import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
-import Mathlib.Tactic.Ring
 
 /-!
 # A statement's hash, from its source

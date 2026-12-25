@@ -9,8 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.LevelKids
 public import LeanVM.Guest.B1.Pcs.FlatExact
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 import LeanVM.Guest.B1.Bits.GrindData
 
 /-!
@@ -224,14 +222,14 @@ start, its glue cells, the next start), the shape (the queries' count, the five 
 squeezes', the selector of the variables left), the stream's cursor after the fold rounds, one of
 the three returned states' pointers, or a table read of the inlined grind. -/
 def levelLoadOk (q : V × ℕ) : Bool :=
-  (decide (q.1 = .n (valf% «pcs_level» "lv")) && (decide (q.2 < 5) ||
+  (decide (q.1 = .n LevelV.lv) && (decide (q.2 < 5) ||
     decide (lvQueries ≤ q.2 ∧ q.2 < lvQueries + 5) || decide (pcsLv ≤ q.2 ∧ q.2 < pcsLv + 5))) ||
-  (decide (q.1 = .n (valf% «pcs_level» "ls")) && (decide (q.2 = lsQ) ||
+  (decide (q.1 = .n LevelV.ls) && (decide (q.2 = lsQ) ||
     decide (lsSqz ≤ q.2 ∧ q.2 < lsSqz + 5) || decide (lsMusel ≤ q.2 ∧ q.2 < lsMusel + 2))) ||
-  (decide (q.1 = .n (valf% «pcs_level» "cursor@2")) && decide (q.2 < 4)) ||
-  ((decide (q.1 = .n (valf% «pcs_level» "fs0@2")) || decide (q.1 = .n (valf% «pcs_level» "zp")) ||
-      decide (q.1 = .n (valf% «pcs_level» "fs0@3"))) && decide (8 ≤ q.2 ∧ q.2 < 13)) ||
-  gcLoadOk queryGrind (valf% «pcs_level» "grind[0]") q
+  (decide (q.1 = .n LevelV.cur1) && decide (q.2 < 4)) ||
+  ((decide (q.1 = .n LevelV.p1) || decide (q.1 = .n LevelV.p2) ||
+      decide (q.1 = .n LevelV.p3)) && decide (8 ≤ q.2 ∧ q.2 < 13)) ||
+  gcLoadOk queryGrind LevelV.grind0 q
 
 /-- Every load of the body is one of `levelLoadOk`. -/
 theorem levelPre_loads (folds : ℕ) (tree : FnId) :
@@ -248,14 +246,14 @@ theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : �
     (hlsm : (lsE + lsMusel, w2) ∈ L) (h2l : w2.length = 2) (hcur : (curE, ws ++ tl) ∈ L)
     (hwsl : ws.length = m) (htl : tl.length = 4) (hsq : (sqE, expTabAllWords) ∈ L)
     (hc1 : c1.length = 13) (hc2 : c2.length = 13) (h3 : (a3, c3) ∈ L3) (hc3 : c3.length = 13)
-    (sLv : σ (.n (valf% «pcs_level» "lv")) = ptr lvE)
-    (sLs : σ (.n (valf% «pcs_level» "ls")) = ptr lsE)
-    (sCur1 : σ (.n (valf% «pcs_level» "cursor@2")) = ptr (curE + m))
-    (sP1 : σ (.n (valf% «pcs_level» "fs0@2")) = ptr a1)
-    (sP2 : σ (.n (valf% «pcs_level» "zp")) = ptr a2)
-    (sP3 : σ (.n (valf% «pcs_level» "fs0@3")) = ptr a3)
+    (sLv : σ (.n LevelV.lv) = ptr lvE)
+    (sLs : σ (.n LevelV.ls) = ptr lsE)
+    (sCur1 : σ (.n LevelV.cur1) = ptr (curE + m))
+    (sP1 : σ (.n LevelV.p1) = ptr a1)
+    (sP2 : σ (.n LevelV.p2) = ptr a2)
+    (sP3 : σ (.n LevelV.p3) = ptr a3)
     (G : ∀ j, 2 ≤ j → j < gcLen queryGrind →
-      σ (.n (valf% «pcs_level» "grind[0]" + j - 2)) =
+      σ (.n (LevelV.grind0 + j - 2)) =
         gcVals rd queryGrind w (ptr sqE * gen ^ winTabAt) j) {q : V × ℕ}
     (hq : levelLoadOk q = true) :
     ∃ j, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex j ∧
@@ -265,7 +263,7 @@ theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : �
   rcases hq with (((⟨rfl, h⟩ | ⟨rfl, h⟩) | ⟨rfl, h⟩) | ⟨hp, h⟩) | h
   · -- the record
     refine ⟨lvE + off, by
-      show (σ (.n (valf% «pcs_level» "lv"))).limb 0 * addressOfIndex off = _
+      show (σ (.n LevelV.lv)).limb 0 * addressOfIndex off = _
       rw [sLv]
       exact ptr_limb _ off, Or.inl ?_⟩
     rcases h with (h | h) | h
@@ -274,7 +272,7 @@ theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : �
     · exact regionL_within hnext le_rfl le_rfl (by omega) (by omega)
   · -- the shape
     refine ⟨lsE + off, by
-      show (σ (.n (valf% «pcs_level» "ls"))).limb 0 * addressOfIndex off = _
+      show (σ (.n LevelV.ls)).limb 0 * addressOfIndex off = _
       rw [sLs]
       exact ptr_limb _ off, Or.inl ?_⟩
     rcases h with (h | h) | h
@@ -283,7 +281,7 @@ theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : �
     · exact regionL_within hlsm le_rfl le_rfl (by omega) (by omega)
   · -- the stream's four words past the fold rounds'
     refine ⟨curE + m + off, by
-      show (σ (.n (valf% «pcs_level» "cursor@2"))).limb 0 * addressOfIndex off = _
+      show (σ (.n LevelV.cur1)).limb 0 * addressOfIndex off = _
       rw [sCur1]
       exact ptr_limb _ off, Or.inl ?_⟩
     exact regionL_within hcur (Nat.le_add_right _ _)
@@ -292,17 +290,17 @@ theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : �
   · -- a returned state's capacity
     rcases hp with (rfl | rfl) | rfl
     · exact ⟨a1 + off, by
-        show (σ (.n (valf% «pcs_level» "fs0@2"))).limb 0 * addressOfIndex off = _
+        show (σ (.n LevelV.p1)).limb 0 * addressOfIndex off = _
         rw [sP1]
         exact ptr_limb _ off, Or.inr (Or.inl ⟨_, List.mem_singleton_self _, Nat.le_add_right _ _,
           by show a1 + off < a1 + c1.length; omega⟩)⟩
     · exact ⟨a2 + off, by
-        show (σ (.n (valf% «pcs_level» "zp"))).limb 0 * addressOfIndex off = _
+        show (σ (.n LevelV.p2)).limb 0 * addressOfIndex off = _
         rw [sP2]
         exact ptr_limb _ off, Or.inr (Or.inr (Or.inl ⟨_, List.mem_singleton_self _,
           Nat.le_add_right _ _, by show a2 + off < a2 + c2.length; omega⟩))⟩
     · exact ⟨a3 + off, by
-        show (σ (.n (valf% «pcs_level» "fs0@3"))).limb 0 * addressOfIndex off = _
+        show (σ (.n LevelV.p3)).limb 0 * addressOfIndex off = _
         rw [sP3]
         exact ptr_limb _ off, Or.inr (Or.inr (Or.inr ⟨_, h3, Nat.le_add_right _ _,
           by show a3 + off < a3 + c3.length; omega⟩))⟩
@@ -349,9 +347,9 @@ theorem level_exact (i : ℕ) {C : CallRel} {rd rd0 : Reader} {σ : Val}
     (hdo : ∀ s ∈ levelPre (levelFold i) (treeFn i), DispOk σ s) {kret : List E → Prop}
     (hh : Stmt.HoldsList C rd σ (levelBody (levelFold i) (treeFn i)) False kret)
     (hv : ∀ k, 2 ≤ k → k < gcLen queryGrind →
-      σ (.n (valf% «pcs_level» "grind[0]" + k - 2)) =
-        gcVals rd0 queryGrind (σ (.n (valf% «pcs_level» "pow0")))
-          (σ (.n (valf% «pcs_level» "tabs"))) k) :
+      σ (.n (LevelV.grind0 + k - 2)) =
+        gcVals rd0 queryGrind (σ (.n LevelV.pow0))
+          (σ (.n LevelV.tabs)) k) :
     ∀ e ∈ (levelPre (levelFold i) (treeFn i)).flatMap (flEvs σ), e.Exact rd σ := by
   obtain ⟨fn, hfind, -, hbody⟩ := levelFn_is i
   have hpin : Stmt.blockPinOk (fun a ↦ isComputed a && !isWin a) pinsAll []

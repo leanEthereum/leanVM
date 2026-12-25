@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Pcs.TreeAt
 public import LeanVM.Guest.B1.Pcs.TreePlacedDefs
 public import LeanVM.Guest.B1.Pcs.CapHintsPlaced
 public import LeanVM.Guest.B1.Terminal.KidsDepBP
-public import LeanVM.Guest.B1.Exact.FlatShape
+public import LeanVM.Guest.Exact.Kids
 public import LeanVM.Guest.B1.Common.MutePops
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.StmtsAppend

@@ -195,7 +195,7 @@ from `n`'s word and the root's lanes' pieces: the cells of `oodDigits`. -/
 theorem ood_cells {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64) (h2 : r2 < 2 ^ 64)
     (h3 : r3 < 2 ^ 64) (h4 : r4 < 2 ^ 64) {n : ℕ} (hn : n < 256) :
     cellsOfDigits (oodDigits n [r0, r1, r2, r3, r4]) 4 =
-      [word 3266028167502062956 23359343 +
+      [litField (guest_const% PCS_OOD_HEAD) +
           word 0 1 * (word n 0 * word 4294967296 0 + word (r0 % 2 ^ 24) 0 * word 1099511627776 0),
         word (r0 / 2 ^ 24) 0 + word (r1 % 2 ^ 24) 0 * word 1099511627776 0 +
           word 0 1 * (word (r1 / 2 ^ 24) 0 + word (r2 % 2 ^ 24) 0 * word 1099511627776 0),
@@ -203,19 +203,18 @@ theorem ood_cells {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64) (
           word 0 1 * (word (r3 / 2 ^ 24) 0 + word (r4 % 2 ^ 24) 0 * word 1099511627776 0),
         word (r4 / 2 ^ 24) 0] := by
   obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := chunkNat_ood h0 h1 h2 h3 h4 n
-  have hc0 : word 3266028167502062956 23359343 +
+  have hc0 : ∀ lo hi : ℕ, hi < 2 ^ 32 → word lo hi +
       word 0 1 * (word n 0 * word 4294967296 0 + word (r0 % 2 ^ 24) 0 * word 1099511627776 0) =
-      Sig.cellOf 3266028167502062956 (23359343 + 2 ^ 32 * n + 2 ^ 40 * (r0 % 2 ^ 24)) := by
-    rw [show word 3266028167502062956 23359343 =
-        word 3266028167502062956 0 + word 0 1 * word 23359343 0 by
-      rw [word_pack, word_eq_cellOf],
+      Sig.cellOf lo (hi + 2 ^ 32 * n + 2 ^ 40 * (r0 % 2 ^ 24)) := fun lo hi hhi ↦ by
+    rw [show word lo hi = word lo 0 + word 0 1 * word hi 0 by rw [word_pack, word_eq_cellOf],
       add_assoc, ← mul_add, word_shl 32 (by norm_num) (by omega),
       word_add_shl 40 (by norm_num) (by omega) (by omega),
       show 4294967296 * n + 1099511627776 * (r0 % 2 ^ 24) =
         2 ^ 32 * (n + 256 * (r0 % 2 ^ 24)) by ring,
-      word_add_disjoint _ (by norm_num), word_pack]
+      word_add_disjoint _ hhi, word_pack]
     exact congrArg (Sig.cellOf _) (by ring)
-  rw [hc0]
+  have hhi : guest_const% PCS_OOD_HEAD / u64Bound % u64Bound < 2 ^ 32 := by decide
+  rw [litField, hc0 _ _ hhi]
   simp (disch := omega) only [word_add_shl 40 (c := 1099511627776) (by norm_num), word_pack]
   simp only [cellsOfDigits, List.range_succ, List.range_zero, List.nil_append, List.cons_append,
     List.map_cons, List.map_nil, Nat.reduceMul, Nat.reduceAdd, e0, e1, e2, e3, e4, e5, e6, e7]

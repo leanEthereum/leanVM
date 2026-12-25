@@ -30,6 +30,8 @@ limbs of its hinted cells, `32` at level `0` and `48` later.
   then SHAKE256's padding.
 * `sponge_sound`: `sponge_blocks`' chain of `KECCAK`s leaves, in its last state's cells, the state
   after `absorbChunks` of the message cells' bytes; every message cell's top limb is zero.
+* `pcsLeaf0H_sound`, `pcsLeaf1H_sound`: a body's hash leaves the state after the hinted cells and
+  the padding, which the soundness and the completeness of the body both read.
 * `pcsLeaf0_holds`, `pcsLeaf1_holds`: the bodies return a pointer through which the row's leaf node
   is read, with the row's fold in the query's fold cell (`LeafIf`), and the node read off the
   frame (`leafNodeOf`) is the row's digest.
@@ -258,11 +260,21 @@ def leafNodeOf (i : ℕ) (σ : Val) : Digest320 :=
 
 /-! ## `pcs_leaf0` -/
 
-theorem pcsLeaf0A_atoms : AllAtoms pcsLeaf0A := by
-  unfold pcsLeaf0A
-  exact allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append
-    (by lf_atoms) (oqPadT_atoms _)) (spongeT_atoms _ _ _ _)) (l0LoadT_atoms _ _ _))
+theorem leafEnd_atoms (P O : ℕ) : AllAtoms (leafEnd P O) := by
+  unfold leafEnd
+  lf_atoms
+
+theorem pcsLeaf0H_atoms : AllAtoms pcsLeaf0H := by
+  unfold pcsLeaf0H
+  exact allAtoms_append (allAtoms_append (by lf_atoms) (oqPadT_atoms _)) (spongeT_atoms _ _ _ _)
+
+theorem pcsLeaf0R_atoms : AllAtoms pcsLeaf0R := by
+  unfold pcsLeaf0R
+  exact allAtoms_append (allAtoms_append (allAtoms_append pcsLeaf0H_atoms (l0LoadT_atoms _ _ _))
     (l0FoldT_atoms _ _ _ _)) (by lf_atoms)
+
+theorem pcsLeaf0A_atoms : AllAtoms pcsLeaf0A :=
+  allAtoms_append pcsLeaf0R_atoms (leafEnd_atoms _ _)
 
 /-- With no zero lane, a level-0 row's statements are its hint alone. -/
 theorem l0Prep_zero {b : ℕ} : ∀ a, Stmt.atom a ∈ l0PrepT 0 b → a.Holds rd σ := fun a ha ↦ by
@@ -277,35 +289,25 @@ private theorem leafRow_zero (σ : Val) : leafRow 0 σ = l0Row 0 2 σ := by
   simp only [l0Row, e]
   rfl
 
-/-- **`pcs_leaf0`'s atoms**: the returned address reads the row's leaf node, the row's fold is in
-the query's fold cell, and the node in the frame is the row's digest. -/
-theorem pcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Holds rd σ) :
-    LeafIf rd 1 6 (σ (.n (val% «pcs_leaf0» "eqw"))) (σ (.n (val% «pcs_leaf0» "query")))
-      (σ (.n (val% «pcs_leaf0» "node"))) (leafRow 0 σ) ∧
-      leafNodeOf 0 σ = leafDigest (leafRow 0 σ) := by
-  have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf0A) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
+/-- **`pcs_leaf0`'s hash**: the last state's cells hold the state after the hinted cells and the
+padding, in the odd layout, and the hinted cells' top limbs are zero. -/
+theorem pcsLeaf0H_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf0H → a.Holds rd σ) :
+    (∀ c : Fin 13, σ (.n (val% «pcs_leaf0» "digest" + c)) =
+      cellsOfState (absorbChunks 4 zeroState (cellsBytes
+        (((List.range 32).map fun j ↦ σ (.n (2 + j))) ++ [padLo, closeHi]))) true c) ∧
+      ∀ j < 32, (σ (.n (2 + j))).limb 2 = 0 := by
+  have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf0H) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
     fun t ht a ha ↦ hA a (ht _ ha)
   have hpadA := oqPad_values (rd := rd) (σ := σ) (pr := 36)
-    (sub _ (fun s hs ↦ by simp only [pcsLeaf0A, List.mem_append]; tauto))
+    (sub _ (fun s hs ↦ by simp only [pcsLeaf0H, List.mem_append]; tauto))
   have hsp := sub (spongeT pl0Pk 36 41 4)
-    (fun s hs ↦ by simp only [pcsLeaf0A, List.mem_append]; tauto)
-  have hload := sub (l0LoadT (.n 0) 120 eqw0)
-    (fun s hs ↦ by simp only [pcsLeaf0A, List.mem_append]; tauto)
-  have hfold := sub (l0FoldT 0 120 2 144)
-    (fun s hs ↦ by simp only [pcsLeaf0A, List.mem_append]; tauto)
+    (fun s hs ↦ by simp only [pcsLeaf0H, List.mem_append]; tauto)
   have cPadLo : σ (.n (val% «pcs_leaf0» "pad_lo")) = word 31 0 :=
-    hA (.const _ _) (by simp [pcsLeaf0A])
+    hA (.const _ _) (by simp [pcsLeaf0H])
   have cCloseHi : σ (.n (val% «pcs_leaf0» "pad_lo" + 1)) = word 0 (2 ^ 63) :=
-    hA (.const _ _) (by simp [pcsLeaf0A])
-  have hst : LoadHolds rd (σ (.n (val% «pcs_leaf0» "query"))) qFold
-      (σ (.n (val% «pcs_leaf0» "fold"))) :=
-    hA (.load _ _ _) (by simp [pcsLeaf0A])
-  have hF := hA (.frameAddr (.n (val% «pcs_leaf0» "node"))
-    ((List.range 13).map fun c ↦ .n (val% «pcs_leaf0» "digest" + c)))
-    (by simp [pcsLeaf0A])
+    hA (.const _ _) (by simp [pcsLeaf0H])
   rw [word_padLo] at cPadLo
   rw [word_closeHi] at cCloseHi
-  have hlen : (leafRow 0 σ).length = 64 := length_l0Row 0 2 σ
   -- the message cells: the row's hinted cells, then the padding
   have hcells : spCells pl0Pk 4 σ =
       ((List.range 32).map fun j ↦ σ (.n (2 + j))) ++ [padLo, closeHi] := by
@@ -314,19 +316,42 @@ theorem pcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Holds rd σ
     simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
       List.cons_append, pl0Pk]
     rw [← cPadLo, ← cCloseHi]
+  obtain ⟨hS, htop⟩ := sponge_sound (by decide) hsp hpadA.2
+  rw [hcells] at hS
+  exact ⟨hS, fun j hj ↦ htop j (by omega)⟩
+
+/-- **`pcs_leaf0`'s atoms**: the returned address reads the row's leaf node, the row's fold is in
+the query's fold cell, and the node in the frame is the row's digest. -/
+theorem pcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Holds rd σ) :
+    LeafIf rd 1 6 (σ (.n (val% «pcs_leaf0» "eqw"))) (σ (.n (val% «pcs_leaf0» "query")))
+      (σ (.n (val% «pcs_leaf0» "node"))) (leafRow 0 σ) ∧
+      leafNodeOf 0 σ = leafDigest (leafRow 0 σ) := by
+  have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf0R) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
+    fun t ht a ha ↦ hA a (List.mem_append_left _ (ht _ ha))
+  have hload := sub (l0LoadT (.n 0) 120 eqw0)
+    (fun s hs ↦ by simp only [pcsLeaf0R, List.mem_append]; tauto)
+  have hfold := sub (l0FoldT 0 120 2 144)
+    (fun s hs ↦ by simp only [pcsLeaf0R, List.mem_append]; tauto)
+  have hst : LoadHolds rd (σ (.n (val% «pcs_leaf0» "query"))) qFold
+      (σ (.n (val% «pcs_leaf0» "fold"))) :=
+    hA (.load _ _ _) (by simp [pcsLeaf0A, pcsLeaf0R])
+  have hF := hA (.frameAddr (.n (val% «pcs_leaf0» "node"))
+    ((List.range 13).map fun c ↦ .n (val% «pcs_leaf0» "digest" + c)))
+    (by simp [pcsLeaf0A, leafEnd])
+  obtain ⟨hS, htop⟩ := pcsLeaf0H_sound
+    (sub pcsLeaf0H (fun s hs ↦ by simp only [pcsLeaf0R, List.mem_append]; tauto))
+  have hlen : (leafRow 0 σ).length = 64 := length_l0Row 0 2 σ
   have hbytes : cellsBytes ((List.range 32).map fun j ↦ σ (.n (2 + j))) =
       (leafRow 0 σ).flatMap K.toBytes := by
     rw [cellsBytes_limbs, List.flatMap_map]
     rfl
-  obtain ⟨hS, htop⟩ := sponge_sound (by decide) hsp hpadA.2
-  rw [hcells] at hS
   have hdig := leafDigest_cells (z := 2) hbytes (by rw [hlen]; decide) (by rw [hlen]) pad2_bytes
   rw [show (leafRow 0 σ).length / 17 + 1 = 4 by rw [hlen]] at hdig
   unfold LeafIf
   rw [hdig]
   refine ⟨⟨hlen, nodeIf_of_frameAddr hF hS, fun alphas hal hE ↦ ?_⟩, nodeOfCells_state hS⟩
   have := l0Fold_sound (z := 0) (w := 120) (b := 2) (D := 144) (by decide) hfold l0Prep_zero
-    (fun c hc ↦ htop c (by omega)) hal (l0Load_sound hload hal hE)
+    (fun c hc ↦ htop c hc) hal (l0Load_sound hload hal hE)
   rw [show l0Val 0 144 = 292 from rfl, ← leafRow_zero] at this
   rw [← this]
   exact hst
@@ -344,51 +369,46 @@ theorem pcsLeaf0_holds {C : CallRel} {rets : List E}
   obtain ⟨hA, hT⟩ := h
   simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hT
   have hc : σ (.n (val% «pcs_leaf0» "node" + 1)) = σ (.n (val% «pcs_leaf0» "node")) :=
-    hA (.copy _ _) (by simp [pcsLeaf0A])
+    hA (.copy _ _) (by simp [pcsLeaf0A, leafEnd])
   obtain ⟨h1, h2⟩ := pcsLeaf0A_sound hA
   exact ⟨_, hT.symm, by rw [hc]; exact h1, h2⟩
 
 /-! ## `pcs_leaf1` -/
 
-theorem pcsLeaf1A_atoms : AllAtoms pcsLeaf1A := by
-  unfold pcsLeaf1A
-  exact allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append
-    (by lf_atoms) (oqPadT_atoms _)) (spongeT_atoms _ _ _ _)) (oqSplitsT_atoms _ _ _))
+theorem pcsLeaf1H_atoms : AllAtoms pcsLeaf1H := by
+  unfold pcsLeaf1H
+  exact allAtoms_append (allAtoms_append (by lf_atoms) (oqPadT_atoms _)) (spongeT_atoms _ _ _ _)
+
+theorem pcsLeaf1R_atoms : AllAtoms pcsLeaf1R := by
+  unfold pcsLeaf1R
+  exact allAtoms_append (allAtoms_append (allAtoms_append pcsLeaf1H_atoms (oqSplitsT_atoms _ _ _))
     (dotT_atoms _ _ _ _)) (by lf_atoms)
 
-/-- **`pcs_leaf1`'s atoms**: the returned address reads the row's leaf node, the row's fold is in
-the query's fold cell, and the node in the frame is the row's digest. -/
-theorem pcsLeaf1A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf1A → a.Holds rd σ) :
-    LeafIf rd 0 5 (σ (.n (val% «pcs_leaf1» "eqw"))) (σ (.n (val% «pcs_leaf1» "query")))
-      (σ (.n (val% «pcs_leaf1» "node"))) (leafRow 1 σ) ∧
-      leafNodeOf 1 σ = leafDigest (leafRow 1 σ) := by
-  have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf1A) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
+theorem pcsLeaf1A_atoms : AllAtoms pcsLeaf1A :=
+  allAtoms_append pcsLeaf1R_atoms (leafEnd_atoms _ _)
+
+/-- **`pcs_leaf1`'s hash**: the last state's cells hold the state after the hinted cells and the
+padding, in the odd layout, and the hinted cells' top limbs are zero. -/
+theorem pcsLeaf1H_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf1H → a.Holds rd σ) :
+    (∀ c : Fin 13, σ (.n (val% «pcs_leaf1» "digest" + c)) =
+      cellsOfState (absorbChunks 6 zeroState (cellsBytes
+        (((List.range 48).map fun j ↦ σ (.n (2 + j))) ++ [padLo, 0, closeHi]))) true c) ∧
+      ∀ j < 48, (σ (.n (2 + j))).limb 2 = 0 := by
+  have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf1H) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
     fun t ht a ha ↦ hA a (ht _ ha)
   have hpadA := oqPad_values (rd := rd) (σ := σ) (pr := 53)
-    (sub _ (fun s hs ↦ by simp only [pcsLeaf1A, List.mem_append]; tauto))
+    (sub _ (fun s hs ↦ by simp only [pcsLeaf1H, List.mem_append]; tauto))
   have hsp := sub (spongeT pl1Pk 53 58 6)
-    (fun s hs ↦ by simp only [pcsLeaf1A, List.mem_append]; tauto)
-  have hsplit := sub (oqSplitsT pl1Oq 2 181)
-    (fun s hs ↦ by simp only [pcsLeaf1A, List.mem_append]; tauto)
-  have hdot := sub (dotT (.n 0) 341 (oqLane 181) 32)
-    (fun s hs ↦ by simp only [pcsLeaf1A, List.mem_append]; tauto)
+    (fun s hs ↦ by simp only [pcsLeaf1H, List.mem_append]; tauto)
   have cPadLo : σ (.n (val% «pcs_leaf1» "pad_lo")) = word 31 0 :=
-    hA (.const _ _) (by simp [pcsLeaf1A])
+    hA (.const _ _) (by simp [pcsLeaf1H])
   have cPadZero : σ (.n (val% «pcs_leaf1» "pad_lo" + 1)) = word 0 0 :=
-    hA (.const _ _) (by simp [pcsLeaf1A])
+    hA (.const _ _) (by simp [pcsLeaf1H])
   have cCloseHi : σ (.n (val% «pcs_leaf1» "pad_lo" + 2)) = word 0 (2 ^ 63) :=
-    hA (.const _ _) (by simp [pcsLeaf1A])
-  have hst : LoadHolds rd (σ (.n (val% «pcs_leaf1» "query"))) qFold
-      (σ (.n (val% «pcs_leaf1» "fold"))) :=
-    hA (.load _ _ _) (by simp [pcsLeaf1A])
-  have hF := hA (.frameAddr (.n (val% «pcs_leaf1» "node"))
-    ((List.range 13).map fun c ↦ .n (val% «pcs_leaf1» "digest" + c)))
-    (by simp [pcsLeaf1A])
+    hA (.const _ _) (by simp [pcsLeaf1H])
   rw [word_padLo] at cPadLo
   rw [word_zero] at cPadZero
   rw [word_closeHi] at cCloseHi
-  have hrow : leafRow 1 σ = oqRow pl1Oq 2 σ := rfl
-  have hlen : (leafRow 1 σ).length = 96 := by rw [hrow, length_oqRow]; rfl
   -- the message cells: the row's hinted cells, then the padding
   have hcells : spCells pl1Pk 6 σ =
       ((List.range 48).map fun j ↦ σ (.n (2 + j))) ++ [padLo, 0, closeHi] := by
@@ -397,12 +417,36 @@ theorem pcsLeaf1A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf1A → a.Holds rd σ
     simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
       List.cons_append, pl1Pk]
     rw [← cPadLo, ← cPadZero, ← cCloseHi]
+  obtain ⟨hS, htop⟩ := sponge_sound (by decide) hsp hpadA.2
+  rw [hcells] at hS
+  exact ⟨hS, fun j hj ↦ htop j (by omega)⟩
+
+/-- **`pcs_leaf1`'s atoms**: the returned address reads the row's leaf node, the row's fold is in
+the query's fold cell, and the node in the frame is the row's digest. -/
+theorem pcsLeaf1A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf1A → a.Holds rd σ) :
+    LeafIf rd 0 5 (σ (.n (val% «pcs_leaf1» "eqw"))) (σ (.n (val% «pcs_leaf1» "query")))
+      (σ (.n (val% «pcs_leaf1» "node"))) (leafRow 1 σ) ∧
+      leafNodeOf 1 σ = leafDigest (leafRow 1 σ) := by
+  have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf1R) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
+    fun t ht a ha ↦ hA a (List.mem_append_left _ (ht _ ha))
+  have hsplit := sub (oqSplitsT pl1Oq 2 181)
+    (fun s hs ↦ by simp only [pcsLeaf1R, List.mem_append]; tauto)
+  have hdot := sub (dotT (.n 0) 341 (oqLane 181) 32)
+    (fun s hs ↦ by simp only [pcsLeaf1R, List.mem_append]; tauto)
+  have hst : LoadHolds rd (σ (.n (val% «pcs_leaf1» "query"))) qFold
+      (σ (.n (val% «pcs_leaf1» "fold"))) :=
+    hA (.load _ _ _) (by simp [pcsLeaf1A, pcsLeaf1R])
+  have hF := hA (.frameAddr (.n (val% «pcs_leaf1» "node"))
+    ((List.range 13).map fun c ↦ .n (val% «pcs_leaf1» "digest" + c)))
+    (by simp [pcsLeaf1A, leafEnd])
+  obtain ⟨hS, htop⟩ := pcsLeaf1H_sound
+    (sub pcsLeaf1H (fun s hs ↦ by simp only [pcsLeaf1R, List.mem_append]; tauto))
+  have hrow : leafRow 1 σ = oqRow pl1Oq 2 σ := rfl
+  have hlen : (leafRow 1 σ).length = 96 := by rw [hrow, length_oqRow]; rfl
   have hbytes : cellsBytes ((List.range 48).map fun j ↦ σ (.n (2 + j))) =
       (leafRow 1 σ).flatMap K.toBytes := by
     rw [cellsBytes_limbs, List.flatMap_map]
     rfl
-  obtain ⟨hS, htop⟩ := sponge_sound (by decide) hsp hpadA.2
-  rw [hcells] at hS
   have hdig := leafDigest_cells (z := 4) hbytes (by rw [hlen]; decide) (by rw [hlen]) pad3_bytes
   rw [show (leafRow 1 σ).length / 17 + 1 = 6 by rw [hlen]] at hdig
   unfold LeafIf
@@ -429,7 +473,7 @@ theorem pcsLeaf1_holds {C : CallRel} {rets : List E}
   obtain ⟨hA, hT⟩ := h
   simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hT
   have hc : σ (.n (val% «pcs_leaf1» "node" + 1)) = σ (.n (val% «pcs_leaf1» "node")) :=
-    hA (.copy _ _) (by simp [pcsLeaf1A])
+    hA (.copy _ _) (by simp [pcsLeaf1A, leafEnd])
   obtain ⟨h1, h2⟩ := pcsLeaf1A_sound hA
   exact ⟨_, hT.symm, by rw [hc]; exact h1, h2⟩
 

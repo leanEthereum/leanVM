@@ -7,9 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Pcs.ObsNode
+public import LeanVM.Guest.B1.Pcs.Obs
 public import LeanVM.Guest.B1.Pcs.ClaimWalk
-import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Vc
 import LeanVM.Core.Value.Bits

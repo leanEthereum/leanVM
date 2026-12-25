@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Tree
 public import LeanVM.Guest.B1.Pcs.TreeAt
-import Mathlib.Tactic.IntervalCases
 
 /-!
 # `pcs_tree`, sound on the frames

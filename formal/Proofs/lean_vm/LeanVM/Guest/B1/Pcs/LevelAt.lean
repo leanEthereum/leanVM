@@ -14,8 +14,6 @@ public import LeanVM.Guest.B1.Place.SqAtE
 public import LeanVM.Protocol.Pcs.AgreeOwnedHonest
 public import LeanVM.Guest.B1.Common.Layout
 public import LeanVM.Guest.B1.KeccakGkr.LoopRuns
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 
 /-!
 # `pcs_level`, placed: the statement
@@ -68,15 +66,15 @@ def levelQueriesAt (i fp : ℕ) : ℕ := levelOodAt i fp + (pcsMuMin + pcsMus)
 
 /-- The run of the next root's permutation, in the frame. -/
 def levelRootRunAt (cert : FnId → V → ℕ) (i fp : ℕ) : ℕ :=
-  fp + cert (levelFn i) (.n (valf% «pcs_level» "sz[0]"))
+  fp + cert (levelFn i) (.n LevelV.sz)
 
 /-- The run of the query grind's permutation, in the frame. -/
 def levelQueryRunAt (cert : FnId → V → ℕ) (i fp : ℕ) : ℕ :=
-  fp + cert (levelFn i) (.n (valf% «pcs_level» "sq[0]"))
+  fp + cert (levelFn i) (.n LevelV.sq)
 
 /-- The run of `λ`'s permutation, in the frame: the sponge the next level starts from. -/
 def levelFsAt (cert : FnId → V → ℕ) (i fp : ℕ) : ℕ :=
-  fp + cert (levelFn i) (.n (valf% «pcs_level» "sl[0]"))
+  fp + cert (levelFn i) (.n LevelV.sl)
 
 /-! ## The honest words -/
 

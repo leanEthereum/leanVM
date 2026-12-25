@@ -41,11 +41,6 @@ theorem h40_eq (tag x : Bytes) :
     h40 tag x = KeccakHash.digestBytes (keccak256 (tag32 tag ++ x ++ [0])) ++
       (KeccakHash.digestBytes (keccak256 (tag32 tag ++ x ++ [1]))).take 8 := rfl
 
-/-- One block absorbed. -/
-theorem absorbChunks_one (state : KeccakState) (bytes : Bytes) :
-    absorbChunks 1 state bytes = absorbBlock state bytes :=
-  absorbBlock_take state bytes
-
 /-- A Keccak-256 digest's bytes are its state's first four lanes'. -/
 theorem digestBytes_digestOf (state : KeccakState) :
     KeccakHash.digestBytes (digestOf state) =

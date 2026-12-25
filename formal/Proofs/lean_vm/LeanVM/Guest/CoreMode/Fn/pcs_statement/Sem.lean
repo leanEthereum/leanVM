@@ -18,11 +18,9 @@ import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.CoreMode.Fam.FoldDefs
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.Value.Bits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_statement»
-import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.TakeWhile
 
 /-!

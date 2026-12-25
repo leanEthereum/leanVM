@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Pcs.Records
 public import LeanVM.Guest.B1.Whir.Commit
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
@@ -23,15 +25,16 @@ opening before the final one. Its two specializations, level `0`'s (`base = 1`, 
 rounds) and a later level's (`base = 0`, `PCS_FOLD` rounds), differ in the constant `g^folds` and
 in the tree they call, so one template over the two serves both:
 
+* `LevelV`: the body's values by name, the same numbers in both specializations
+  (`scripts/val-names/names.tsv`); a sub-template's values are its first one's and offsets from it;
 * `levelHead folds`: the level's start read from its record and its counts from its shape, the two
   buffers, the dispatches' range checks, `g^folds`;
 * `levelMid`: the fold rounds' dispatch; the next root's two scalars read and absorbed, the
   permutation, the out-of-domain point's dispatch; the out-of-domain value and the query nonce,
   their permutation, its challenge and proof-of-work lane, the inline `grind_check`; the squeezes'
   count, the stored one times `g^2`, and the positions' dispatch;
-* `levelTail tree t`, from the value `t` after the positions' pointer: `λ`'s permutation, its
-  inverse, the tree's call and the root's pin, the record's last cells and the next record's
-  start.
+* `levelTail tree`: `λ`'s permutation, its inverse, the tree's call and the root's pin, the
+  record's last cells and the next record's start.
 
 `levelTable_ok` is the kernel's check that the two specializations' core functions are the
 template.
@@ -63,6 +66,114 @@ def pairCap (p : ℕ) : ℕ := pcsTab Data.arr_PCS_PAIR_CAP p
 def positionsArms : List FnId :=
   (List.range pcsPairs).map fun p ↦ specId levelPositionsS [pairDepth p, pairCap p]
 
+/-! ## The values -/
+
+namespace LevelV
+
+/-- The parameters: the record, the shape, the point's buffer and the tables. -/
+abbrev lv : ℕ := valf% «pcs_level» "lv"
+abbrev ls : ℕ := valf% «pcs_level» "ls"
+abbrev pt : ℕ := valf% «pcs_level» "pt"
+abbrev tabs : ℕ := valf% «pcs_level» "tabs"
+
+/-- The record's sponge, cursor and claim; the shape's grind selector, squeezes less two, selector
+of the variables left, pair and queries' count, and its windows' selector; the out-of-domain
+point's buffer and the queries'. -/
+abbrev fs0 : ℕ := valf% «pcs_level» "fs0@1"
+abbrev cur : ℕ := valf% «pcs_level» "cursor@1"
+abbrev claim : ℕ := valf% «pcs_level» "claim@1"
+abbrev grind : ℕ := valf% «pcs_level» "grind_g"
+abbrev stored : ℕ := valf% «pcs_level» "stored"
+abbrev musel : ℕ := valf% «pcs_level» "musel"
+abbrev pair : ℕ := valf% «pcs_level» "pair"
+abbrev nq : ℕ := valf% «pcs_level» "n_g"
+abbrev wsel : ℕ := valf% «pcs_level» "wsel"
+abbrev ood : ℕ := valf% «pcs_level» "ood"
+abbrev queries : ℕ := valf% «pcs_level» "queries"
+
+/-- The first value of each range check: of the grind selector, the selector of the variables
+left, the pair, the stored squeezes and the queries' count. -/
+abbrev rcGrind : ℕ := valf% «pcs_level» "grind_g.rc"
+abbrev rcMusel : ℕ := valf% «pcs_level» "musel.rc"
+abbrev rcPair : ℕ := valf% «pcs_level» "pair.rc"
+abbrev rcStored : ℕ := valf% «pcs_level» "stored.rc"
+abbrev rcNq : ℕ := valf% «pcs_level» "n_g.rc"
+
+/-- `g^folds`, and what the fold rounds return: the sponge's pointer, the cursor and the claim. -/
+abbrev foldG : ℕ := valf% «pcs_level» "folds_g"
+abbrev p1 : ℕ := valf% «pcs_level» "fs0@2"
+abbrev cur1 : ℕ := valf% «pcs_level» "cursor@2"
+abbrev claim1 : ℕ := valf% «pcs_level» "claim@2"
+
+/-- The next root's two scalars, each the first value of its pack; the loaded capacity, the
+padding run and its first zero; the permutation's run, its challenge's first value and the
+challenge (the out-of-domain point's first coordinate), the run's pointer, and the pointer the
+out-of-domain point's squeezes return. -/
+abbrev x0 : ℕ := valf% «pcs_level» "root_lo"
+abbrev x1 : ℕ := valf% «pcs_level» "root_hi"
+abbrev cap1 : ℕ := valf% «pcs_level» "sz.cap"
+abbrev pad : ℕ := valf% «pcs_level» "pad"
+abbrev zero : ℕ := pad + 1
+abbrev sz : ℕ := valf% «pcs_level» "sz[0]"
+abbrev zChal : ℕ := valf% «pcs_level» "sz.chal"
+abbrev zFirst : ℕ := zChal + 2
+abbrev q1 : ℕ := valf% «pcs_level» "sz.ptr"
+abbrev p2 : ℕ := valf% «pcs_level» "zp"
+
+/-- The out-of-domain value and the query nonce, each the first value of its pack; the loaded
+capacity; the permutation's run, its lanes' first value, its proof-of-work lane and its challenge;
+the inline grind's first value; the run's pointer. -/
+abbrev y0 : ℕ := valf% «pcs_level» "ood_y"
+abbrev nn : ℕ := valf% «pcs_level» "nonce"
+abbrev cap2 : ℕ := valf% «pcs_level» "sq.cap"
+abbrev sq : ℕ := valf% «pcs_level» "sq[0]"
+abbrev lanes : ℕ := valf% «pcs_level» "sq.lanes"
+abbrev pow0 : ℕ := lanes + 3
+abbrev word0 : ℕ := lanes + 6
+abbrev grind0 : ℕ := valf% «pcs_level» "grind[0]"
+abbrev q2 : ℕ := valf% «pcs_level» "sq.ptr"
+
+/-- `g^2`, the squeezes' count and the pointer the positions return; the loaded capacity, `λ`'s
+permutation's run, its challenge's first value and `λ`. -/
+abbrev sqzTwo : ℕ := valf% «pcs_level» "sqz_two"
+abbrev sqzG : ℕ := valf% «pcs_level» "sqz_g"
+abbrev p3 : ℕ := valf% «pcs_level» "fs0@3"
+abbrev cap3 : ℕ := valf% «pcs_level» "sl.cap"
+abbrev sl : ℕ := valf% «pcs_level» "sl[0]"
+abbrev lamChal : ℕ := valf% «pcs_level» "sl.chal"
+abbrev lam : ℕ := lamChal + 2
+
+/-- `1`, `λ`'s zero flag, their sum with `λ` and its inverse; the cap's selector and the tree's
+root; the record's root's low cell with its pin's terms, and its high cell. -/
+abbrev one : ℕ := valf% «pcs_level» "one"
+abbrev lamZero : ℕ := valf% «pcs_level» "lam_zero"
+abbrev lamSum : ℕ := valf% «pcs_level» "lam_sum"
+abbrev lamInv : ℕ := valf% «pcs_level» "lam_inv"
+abbrev capsel : ℕ := valf% «pcs_level» "capsel"
+abbrev r0 : ℕ := valf% «pcs_level» "r0"
+abbrev r1 : ℕ := valf% «pcs_level» "r1"
+abbrev r2 : ℕ := valf% «pcs_level» "r2"
+abbrev pinLo : ℕ := valf% «pcs_level» "pin_lo"
+abbrev yInv : ℕ := valf% «pcs_level» "y_inv"
+abbrev r0y : ℕ := valf% «pcs_level» "r0y"
+abbrev y : ℕ := valf% «pcs_level» "y"
+abbrev r1y : ℕ := valf% «pcs_level» "r1y"
+abbrev pinSum : ℕ := valf% «pcs_level» "pin_sum"
+abbrev pinHi : ℕ := valf% «pcs_level» "pin_hi"
+
+/-- `λ^2`, `λ` to the queries' count and the scale; the pointer to `λ`'s permutation's run; `g^4`
+and the next cursor; `λ` times the out-of-domain value and the next claim. -/
+abbrev lamSq : ℕ := valf% «pcs_level» "lam_sq"
+abbrev lamPow : ℕ := valf% «pcs_level» "lam_pow"
+abbrev scale : ℕ := valf% «pcs_level» "scale"
+abbrev q3 : ℕ := valf% «pcs_level» "sl.ptr"
+abbrev gFour : ℕ := valf% «pcs_level» "g4"
+abbrev curNext : ℕ := valf% «pcs_level» "cursor@3"
+abbrev lamY : ℕ := valf% «pcs_level» "lam_ood"
+abbrev claimNext : ℕ := valf% «pcs_level» "claim@3"
+
+end LevelV
+
 /-! ## The template -/
 
 /-- The bound of `assert log(x) < n`: `g^(n - 1)`. -/
@@ -73,86 +184,116 @@ def rcT (x b n : ℕ) : List Stmt :=
   [.atom (.const (.n b) (rcBound n)),
     .atom (.rangeCheck (.n x) (.n (b + 1)) (.n (b + 2)) (.n (b + 3)) (.n b))]
 
-/-- **The level's head**: its start from its record `lv` (the value `0`), its counts from its
-shape `ls` (the value `1`), the out-of-domain point's and the queries' buffers, the range checks of
-what it dispatches on and of the counts it passes on, and `g^folds`. The squeezes are stored less
-two (the value `8`). -/
+/-- The rate cells of the next root's two scalars. -/
+def rootRate : List V :=
+  [.n (LevelV.x0 + 6), .n (LevelV.x0 + 8), .n (LevelV.x1 + 1), .n (LevelV.x1 + 2)]
+
+/-- The rate cells of the out-of-domain value and of the query nonce. -/
+def queryRate : List V :=
+  [.n (LevelV.y0 + 6), .n (LevelV.y0 + 8), .n (LevelV.nn + 6), .n (LevelV.nn + 8)]
+
+/-- **The level's head**: its start from its record `lv`, its counts from its shape `ls`, the
+out-of-domain point's and the queries' buffers, the range checks of what it dispatches on and of
+the counts it passes on, and `g^folds`. The squeezes are stored less two. -/
 def levelHead (folds : ℕ) : List Stmt :=
-  [.atom (.load (.n 4) (.n 0) lvFs), .atom (.load (.n 5) (.n 0) lvCursor),
-    .atom (.load (.n 6) (.n 0) lvClaim), .atom (.load (.n 7) (.n 1) lsGrind),
-    .atom (.load (.n 8) (.n 1) lsSqz), .atom (.load (.n 9) (.n 1) lsMusel),
-    .atom (.load (.n 10) (.n 1) lsPair), .atom (.load (.n 11) (.n 1) lsQ),
-    .atom (.load (.n 12) (.n 1) lsW),
-    .atom (.hint (.alloc (.n 13) (pcsMuMin + pcsMus))),
-    .atom (.hint (.alloc (.n 14) (4 * guest_const% LIG_POS_CAP)))] ⧺
-  rcT 7 15 pcsGrindArms ⧺ rcT 9 19 pcsMus ⧺ rcT 10 23 pcsPairs ⧺
-  rcT 8 27 (guest_const% PCS_SQZ_CAP - 2) ⧺ rcT 11 31 (2 ^ pcsQBits) ⧺
-  [.atom (.const (.n 35) (word (2 ^ folds) 0))]
+  [.atom (.load (.n LevelV.fs0) (.n LevelV.lv) lvFs),
+    .atom (.load (.n LevelV.cur) (.n LevelV.lv) lvCursor),
+    .atom (.load (.n LevelV.claim) (.n LevelV.lv) lvClaim),
+    .atom (.load (.n LevelV.grind) (.n LevelV.ls) lsGrind),
+    .atom (.load (.n LevelV.stored) (.n LevelV.ls) lsSqz),
+    .atom (.load (.n LevelV.musel) (.n LevelV.ls) lsMusel),
+    .atom (.load (.n LevelV.pair) (.n LevelV.ls) lsPair),
+    .atom (.load (.n LevelV.nq) (.n LevelV.ls) lsQ),
+    .atom (.load (.n LevelV.wsel) (.n LevelV.ls) lsW),
+    .atom (.hint (.alloc (.n LevelV.ood) (pcsMuMin + pcsMus))),
+    .atom (.hint (.alloc (.n LevelV.queries) (4 * guest_const% LIG_POS_CAP)))] ⧺
+  rcT LevelV.grind LevelV.rcGrind pcsGrindArms ⧺ rcT LevelV.musel LevelV.rcMusel pcsMus ⧺
+  rcT LevelV.pair LevelV.rcPair pcsPairs ⧺
+  rcT LevelV.stored LevelV.rcStored (guest_const% PCS_SQZ_CAP - 2) ⧺
+  rcT LevelV.nq LevelV.rcNq (2 ^ pcsQBits) ⧺
+  [.atom (.const (.n LevelV.foldG) (word (2 ^ folds) 0))]
+
+/-- The level's sponge up to the query permutation's lanes: the fold rounds, the next root and the
+out-of-domain point, the out-of-domain value and the query nonce. -/
+def levelMidA : List Stmt :=
+  [.dispatch (.n LevelV.grind) foldArms
+    [.n LevelV.fs0, .n LevelV.cur, .n LevelV.claim, .n LevelV.pt, .n LevelV.tabs, .n LevelV.foldG]
+    [.n LevelV.p1, .n LevelV.cur1, .n LevelV.claim1]] ⧺
+  fsNextT (.n LevelV.cur1) 0 LevelV.x0 ⧺ fsNextCellT (.n LevelV.cur1) 1 LevelV.x1 ⧺
+  stLoadT (.n LevelV.p1) LevelV.cap1 ⧺ padRunT LevelV.pad ⧺
+  [permA (rateIns 2 rootRate LevelV.zero ++ vRun LevelV.cap1 5) (vRun LevelV.sz 13)
+    LevelV.zero] ⧺
+  challengeT (.n LevelV.sz) (.n (LevelV.sz + 1)) LevelV.zChal ⧺
+  [addrT LevelV.q1 (vRun LevelV.sz 13),
+    .dispatch (.n LevelV.musel) oodArms [.n LevelV.q1, .n LevelV.zFirst, .n LevelV.ood]
+      [.n LevelV.p2]] ⧺
+  fsNextT (.n LevelV.cur1) 2 LevelV.y0 ⧺ fsNonceT (.n LevelV.cur1) 3 LevelV.nn ⧺
+  stLoadT (.n LevelV.p2) LevelV.cap2 ⧺
+  [permA (rateIns 2 queryRate LevelV.zero ++ vRun LevelV.cap2 5) (vRun LevelV.sq 13)
+    LevelV.zero] ⧺
+  challengeLanesT (.n LevelV.sq) (.n (LevelV.sq + 1)) LevelV.lanes
+
+/-- The squeezes and the positions, after the inline grind: the query permutation's pointer, the
+squeezes' count, the stored one times `g^2`, and the positions' dispatch. -/
+def levelMidB : List Stmt :=
+  [addrT LevelV.q2 (vRun LevelV.sq 13), .atom (.const (.n LevelV.sqzTwo) (word 4 0)),
+    .atom (.mul (.n LevelV.sqzG) (.n LevelV.stored) (.n LevelV.sqzTwo)),
+    .dispatch (.n LevelV.pair) positionsArms
+      [.n LevelV.word0, .n LevelV.q2, .n LevelV.queries, .n LevelV.tabs, .n LevelV.sqzG]
+      [.n LevelV.p3]]
 
 /-- **The level's sponge**: the fold rounds, the next root, the out-of-domain point and value, the
-query nonce and its grind, the positions. The cursor after the folds is the value `37`, the claim
-`38`; the next root's scalars are `39` and `48`, the out-of-domain value `79`, the nonce `88`, the
-squeezes' count `183`, the positions' pointer `184`. -/
+query nonce and its grind, the positions. -/
 def levelMid : List Stmt :=
-  [.dispatch (.n 7) foldArms [.n 4, .n 5, .n 6, .n 2, .n 3, .n 35] [.n 36, .n 37, .n 38]] ⧺
-  fsNextT (.n 37) 0 39 ⧺ fsNextCellT (.n 37) 1 48 ⧺ stLoadT (.n 36) 51 ⧺ padRunT 56 ⧺
-  [permA ([.n 45, .n 47, .n 49, .n 50, .n 57, .n 58, .n 59, .n 60] ++ vRun 51 5) (vRun 61 13) 57] ⧺
-  challengeT (.n 61) (.n 62) 74 ⧺
-  [addrT 77 (vRun 61 13), .dispatch (.n 9) oodArms [.n 77, .n 76, .n 13] [.n 78]] ⧺
-  fsNextT (.n 37) 2 79 ⧺ fsNonceT (.n 37) 3 88 ⧺ stLoadT (.n 78) 97 ⧺
-  [permA ([.n 85, .n 87, .n 94, .n 96, .n 57, .n 58, .n 59, .n 60] ++ vRun 97 5) (vRun 102 13)
-    57] ⧺
-  challengeLanesT (.n 102) (.n 103) 115 ⧺ gcInlineT queryGrind 122 (.n 118) (.n 3) ⧺
-  [addrT 181 (vRun 102 13), .atom (.const (.n 182) (word 4 0)),
-    .atom (.mul (.n 183) (.n 8) (.n 182)),
-    .dispatch (.n 10) positionsArms [.n 121, .n 181, .n 14, .n 3, .n 183] [.n 184]]
+  levelMidA ⧺ gcInlineT queryGrind LevelV.grind0 (.n LevelV.pow0) (.n LevelV.tabs) ⧺ levelMidB
 
-/-- **The level's tail**, from the value `t` after the positions' pointer `t - 1`: `λ` at `t + 20`
-and its inverse at `t + 24`, the tree `tree`'s root at `t + 26 ..`, pinned to the record's, then
-the record's last cells and the next record's start. -/
-def levelTail (tree : FnId) (t : ℕ) : List Stmt :=
-  stLoadT (.n (t - 1)) t ⧺
-  [permA (rateIns 0 [] 57 ++ vRun t 5) (vRun (t + 5) 13) 57] ⧺
-  challengeT (.n (t + 5)) (.n (t + 6)) (t + 18) ⧺
-  [.atom (.const (.n (t + 21)) (word 1 0)),
-    .call fn_idx% «is_zero» [.n (t + 20)] [.n (t + 22)],
-    .atom (.add (.n (t + 23)) (.n (t + 20)) (.n (t + 22))),
-    .atom (.mul (.n (t + 21)) (.n (t + 24)) (.n (t + 23))),
-    .atom (.load (.n (t + 25)) (.n 1) lsCap),
-    .call tree [.n 14, .n 2, .n 3, .n 11, .n (t + 25), .n 12]
-      [.n (t + 26), .n (t + 27), .n (t + 28)],
-    .atom (.load (.n (t + 29)) (.n 0) lvRootLo),
-    .atom (.const (.n (t + 30)) (word 1 0 1)),
-    .atom (.mul (.n (t + 31)) (.n (t + 26)) (.n (t + 30))),
-    .atom (.const (.n (t + 32)) (word 0 1)),
-    .atom (.mul (.n (t + 33)) (.n (t + 27)) (.n (t + 32))),
-    .atom (.add (.n (t + 34)) (.n (t + 31)) (.n (t + 33))),
-    .atom (.assertEq (.n (t + 29)) (.n (t + 34))),
-    .atom (.load (.n (t + 35)) (.n 0) lvRootHi),
-    .atom (.assertEq (.n (t + 35)) (.n (t + 28))),
-    .atom (.load (.n 14) (.n 0) lvQueries),
-    .atom (.load (.n (t + 20)) (.n 0) lvLam),
-    .atom (.load (.n (t + 24)) (.n 0) lvLamInv),
-    .atom (.mul (.n (t + 36)) (.n (t + 20)) (.n (t + 20))),
-    .call fn_idx% «pcs_power» [.n (t + 20), .n 11] [.n (t + 37)],
-    .atom (.mul (.n (t + 38)) (.n (t + 36)) (.n (t + 37))),
-    .atom (.load (.n (t + 38)) (.n 0) lvScale),
-    .atom (.load (.n 13) (.n 0) lvOod),
-    addrT (t + 39) (vRun (t + 5) 13),
-    .atom (.load (.n (t + 39)) (.n 0) (pcsLv + lvFs)),
-    .atom (.const (.n (t + 40)) (word 16 0)),
-    .atom (.mul (.n (t + 41)) (.n 37) (.n (t + 40))),
-    .atom (.load (.n (t + 41)) (.n 0) (pcsLv + lvCursor)),
-    .atom (.mul (.n (t + 42)) (.n (t + 20)) (.n 79)),
-    .atom (.add (.n (t + 43)) (.n 38) (.n (t + 42))),
-    .atom (.load (.n (t + 43)) (.n 0) (pcsLv + lvClaim)),
-    .atom (.load (.n 39) (.n 0) (pcsLv + lvRootLo)),
-    .atom (.load (.n 48) (.n 0) (pcsLv + lvRootHi)),
+/-- **The level's tail**: `λ` and its inverse, the tree `tree`'s root, pinned to the record's,
+then the record's last cells and the next record's start. -/
+def levelTail (tree : FnId) : List Stmt :=
+  stLoadT (.n LevelV.p3) LevelV.cap3 ⧺
+  [permA (rateIns 0 [] LevelV.zero ++ vRun LevelV.cap3 5) (vRun LevelV.sl 13) LevelV.zero] ⧺
+  challengeT (.n LevelV.sl) (.n (LevelV.sl + 1)) LevelV.lamChal ⧺
+  [.atom (.const (.n LevelV.one) (word 1 0)),
+    .call fn_idx% «is_zero» [.n LevelV.lam] [.n LevelV.lamZero],
+    .atom (.add (.n LevelV.lamSum) (.n LevelV.lam) (.n LevelV.lamZero)),
+    .atom (.mul (.n LevelV.one) (.n LevelV.lamInv) (.n LevelV.lamSum)),
+    .atom (.load (.n LevelV.capsel) (.n LevelV.ls) lsCap),
+    .call tree
+      [.n LevelV.queries, .n LevelV.pt, .n LevelV.tabs, .n LevelV.nq, .n LevelV.capsel,
+        .n LevelV.wsel]
+      [.n LevelV.r0, .n LevelV.r1, .n LevelV.r2],
+    .atom (.load (.n LevelV.pinLo) (.n LevelV.lv) lvRootLo),
+    .atom (.const (.n LevelV.yInv) (word 1 0 1)),
+    .atom (.mul (.n LevelV.r0y) (.n LevelV.r0) (.n LevelV.yInv)),
+    .atom (.const (.n LevelV.y) (word 0 1)),
+    .atom (.mul (.n LevelV.r1y) (.n LevelV.r1) (.n LevelV.y)),
+    .atom (.add (.n LevelV.pinSum) (.n LevelV.r0y) (.n LevelV.r1y)),
+    .atom (.assertEq (.n LevelV.pinLo) (.n LevelV.pinSum)),
+    .atom (.load (.n LevelV.pinHi) (.n LevelV.lv) lvRootHi),
+    .atom (.assertEq (.n LevelV.pinHi) (.n LevelV.r2)),
+    .atom (.load (.n LevelV.queries) (.n LevelV.lv) lvQueries),
+    .atom (.load (.n LevelV.lam) (.n LevelV.lv) lvLam),
+    .atom (.load (.n LevelV.lamInv) (.n LevelV.lv) lvLamInv),
+    .atom (.mul (.n LevelV.lamSq) (.n LevelV.lam) (.n LevelV.lam)),
+    .call fn_idx% «pcs_power» [.n LevelV.lam, .n LevelV.nq] [.n LevelV.lamPow],
+    .atom (.mul (.n LevelV.scale) (.n LevelV.lamSq) (.n LevelV.lamPow)),
+    .atom (.load (.n LevelV.scale) (.n LevelV.lv) lvScale),
+    .atom (.load (.n LevelV.ood) (.n LevelV.lv) lvOod),
+    addrT LevelV.q3 (vRun LevelV.sl 13),
+    .atom (.load (.n LevelV.q3) (.n LevelV.lv) (pcsLv + lvFs)),
+    .atom (.const (.n LevelV.gFour) (word 16 0)),
+    .atom (.mul (.n LevelV.curNext) (.n LevelV.cur1) (.n LevelV.gFour)),
+    .atom (.load (.n LevelV.curNext) (.n LevelV.lv) (pcsLv + lvCursor)),
+    .atom (.mul (.n LevelV.lamY) (.n LevelV.lam) (.n LevelV.y0)),
+    .atom (.add (.n LevelV.claimNext) (.n LevelV.claim1) (.n LevelV.lamY)),
+    .atom (.load (.n LevelV.claimNext) (.n LevelV.lv) (pcsLv + lvClaim)),
+    .atom (.load (.n LevelV.x0) (.n LevelV.lv) (pcsLv + lvRootLo)),
+    .atom (.load (.n LevelV.x1) (.n LevelV.lv) (pcsLv + lvRootHi)),
     .ret []]
 
 /-- **`pcs_level`'s body** at `folds` fold rounds and the tree `tree`. -/
 def levelBody (folds : ℕ) (tree : FnId) : List Stmt :=
-  levelHead folds ⧺ levelMid ⧺ levelTail tree 185
+  levelHead folds ⧺ levelMid ⧺ levelTail tree
 
 /-- The specializations of `pcs_level`: the base, the fold rounds, the function and its tree. -/
 def levelTable : List (ℕ × ℕ × FnId × FnId) :=

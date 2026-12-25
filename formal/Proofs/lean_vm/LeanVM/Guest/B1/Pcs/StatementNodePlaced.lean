@@ -141,9 +141,6 @@ def stmtLoopTailArgs : List V := [.n 12, .n 1, .n 2, .n 3]
 def stmtLoopTail : Stmt :=
   .callIf (.n 10) fn_idx% «verify_lean_pcs_statement_loop0» stmtLoopTailArgs
 
-/-- The loop's template is its statements, its tail call and its `ret`. -/
-theorem stmtLoopBody_eq : stmtLoopBody = stmtLoopPre ++ [stmtLoopTail, .ret []] := rfl
-
 theorem stmtLoopPre_straight : (stmtLoopPre ++ [stmtLoopTail]).all Main.Stmt.straight = true := by
   decide
 

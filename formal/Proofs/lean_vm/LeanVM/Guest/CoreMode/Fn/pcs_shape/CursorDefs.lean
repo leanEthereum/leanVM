@@ -22,9 +22,6 @@ the levels before it have read their words.
   out-of-domain value and the query nonce. The final level reads its fold rounds' words, the final
   polynomial's `2^yr` words, the query nonce and the closing rounds' `2 yr` words.
 * `curOff n l`: the cursor's offset at level `l`, the sum of the earlier levels' reads.
-* `curCheck`: at every size the levels read at most `PCS_STREAM_CAP` words in all (`curCheck_ok`,
-  one kernel check). The count has to be exact in `yr`: with `yr` at its cap `PCS_YR_CAP` the
-  largest size would pass the stream's end.
 * `curField n l code`: a cursor value's offset at the row, by code: `0` at the level's start, `1`
   after its fold rounds, `2` after the final polynomial and the nonce.
 * `substRes u al r`: the residual `r` with each value `v` of `al` replaced by the word of the slot
@@ -73,13 +70,6 @@ noncomputable def curField (n l code : ℕ) : ℕ :=
   elemR [curOff n l, Nat.add (curOff n l) (Nat.mul (roundReads (field n l 5)) (foldsOf l)),
     Nat.add (Nat.add (curOff n l) (Nat.mul (roundReads (field n l 5)) (foldsOf l)))
       (Nat.succ (Nat.pow 2 (field n l 23)))] code 0
-
-/-- **At every size the levels read at most `PCS_STREAM_CAP` words.** -/
-noncomputable def curCheck : Bool :=
-  (List.range' (guest_const% PCS_MIN_VARIABLES)
-    (Nat.sub (Nat.succ (guest_const% PCS_MAX_VARIABLES))
-        (guest_const% PCS_MIN_VARIABLES))).all fun n ↦
-      Nat.ble (curOff n (levelsOf n)) (guest_const% PCS_STREAM_CAP)
 
 /-! ## Cursor values as offsets past the stream's word -/
 
@@ -153,14 +143,6 @@ noncomputable def curAt (curs : List (ℕ × ℕ)) (p : ℕ × ℕ) : List (ℕ 
 the row's fields, the cursor values `curs` at the row's offsets past the word of the slot `u`. -/
 noncomputable def curFam (u kind : ℕ) (vals curs : List (ℕ × ℕ)) (_ : Fn) (r : CRes) : Bool :=
   (rowsOf kind).all fun p ↦ evalC (envAt vals p) (substRes u (curAt curs p) r)
-
-end
-
-public section
-
-/-- **At every size the levels read at most `PCS_STREAM_CAP` words**: one kernel check over the
-sizes. -/
-theorem curCheck_ok : curCheck = true := by decide +kernel
 
 end
 

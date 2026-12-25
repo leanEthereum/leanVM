@@ -9,7 +9,6 @@ module
 public import LeanVM.Guest.B1.Pcs.QueriesPlacedDefs
 public import LeanVM.Guest.B1.Digest.PlacedPops
 import LeanVM.Guest.Memory.GuestWf
-import Mathlib.Tactic.IntervalCases
 
 /-!
 # `pcs_queries`' loop, placed

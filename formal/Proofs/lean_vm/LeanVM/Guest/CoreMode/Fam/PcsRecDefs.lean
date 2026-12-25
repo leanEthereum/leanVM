@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Pcs.RecCells
 public import LeanVM.Guest.B1.Pcs.ShakeT
 import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Generator
-import Mathlib.Tactic.Linarith
 
 /-!
 # The leanPCS paths' contracts

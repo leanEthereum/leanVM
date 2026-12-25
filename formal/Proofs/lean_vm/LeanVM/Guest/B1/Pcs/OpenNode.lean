@@ -10,8 +10,6 @@ module
 public import LeanVM.Guest.B1.Pcs.OpenBody
 public import LeanVM.Guest.B1.Pcs.PlacedNode
 public import LeanVM.Guest.B1.Common.Layout
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_open»
 import LeanVM.KernelRfl
 
 /-!
@@ -74,59 +72,34 @@ level `0`, the loop over the levels after it, entered unless its condition `leve
 the final level, the closing point's `1 +`, the loop over the glued weights, entered unless its
 condition `glued_cond` is zero, and the four eq chains. -/
 noncomputable def openCalls (i : ℕ) (σ : Val) : List Call :=
-  [⟨shapeFns.getD i 0, [.n (val% «pcs_open» "shape")], [.n (val% «pcs_open» "shaped")], true⟩,
-    ⟨fn_idx% «pcs_level__L1_L6»,
-      [.n (val% «pcs_open» "chain"), .n (val% «pcs_open» "levels"), .n (val% «pcs_open» "pt"),
-        .n (val% «pcs_open» "tabs")], [], true⟩,
-    ⟨fn_idx% «pcs_open_loop0»,
-      [.n (val% «pcs_open» "xl"), .n (val% «pcs_open» "final[0]"), .n (val% «pcs_open» "chain"),
-        .n (val% «pcs_open» "levels@2"),
-        .n (val% «pcs_open» "pt"), .n (val% «pcs_open» "tabs")], [], decide (σ
-          (.n (val% «pcs_open» "levels_cond")) ≠ 0)⟩,
-    ⟨fn_idx% «pcs_final», [.n (val% «pcs_open» "final_rec"), .n (val% «pcs_open» "final_shape"),
-      .n (val% «pcs_open» "final_pt"), .n (val% «pcs_open» "tabs"),
-      .n (val% «pcs_open» "claim~20")],
-      [.n (val% «pcs_open» "claim"), .n (val% «pcs_open» "yr_at_tail")], true⟩,
-    ⟨plusOneArms.getD i 0, [.n (val% «pcs_open» "pt1"), .n (val% «pcs_open» "pt")],
-      [.n (val% «pcs_open» "plussed")], true⟩,
-    ⟨fn_idx% «pcs_open_loop1»,
-      [.n (val% «pcs_open» "xl@2"), .n (val% «pcs_open» "final[0]"), .n (val% «pcs_open» "chain"),
-        .n (val% «pcs_open» "levels@3"),
-        .n (val% «pcs_open» "pt"), .n (val% «pcs_open» "pt1"), .n (val% «pcs_open» "acc")], [],
-      decide (σ (.n (val% «pcs_open» "glued_cond")) ≠ 0)⟩,
-    ⟨fn_idx% «eq_prefix_chain», [.n (val% «pcs_open» "eqc"), .n (val% «pcs_open» "one"),
-      .n (val% «pcs_open» "point"), .n (val% «pcs_open» "pt1_tail"), .n (val% «pcs_open» "rest")],
-      [],
-      true⟩,
-    ⟨fn_idx% «eq_prefix_chain», [.n (val% «pcs_open» "eq1"), .n (val% «pcs_open» "eqc_rest"),
-      .n (val% «pcs_open» "point_rest"), .n (val% «pcs_open» "pt1"), .n (val% «pcs_open» "fold0")],
-      [], true⟩,
-    ⟨fn_idx% «eq_prefix_chain», [.n (val% «pcs_open» "eq2"), .n (val% «pcs_open» "eps"),
-      .n (val% «pcs_open» "oodp"), .n (val% «pcs_open» "pt1_tail@2"), .n (val% «pcs_open» "rest")],
-      [],
-      true⟩,
-    ⟨fn_idx% «eq_prefix_chain», [.n (val% «pcs_open» "eq3"), .n (val% «pcs_open» "eq2_rest"),
-      .n (val% «pcs_open» "oodp_rest"), .n (val% «pcs_open» "pt1"), .n (val% «pcs_open» "fold0@2")],
-      [], true⟩]
+  [⟨shapeFns.getD i 0, [oShape], [oShaped], true⟩,
+    ⟨fn_idx% «pcs_level__L1_L6», [oChain, oLevels, oPt, oTabs], [], true⟩,
+    ⟨fn_idx% «pcs_open_loop0», [oXl, oLast, oChain, oLevels2, oPt, oTabs], [],
+      decide (σ oLevelsCond ≠ 0)⟩,
+    ⟨fn_idx% «pcs_final», [oFinalRec, oFinalShape, oFinalPt, oTabs, oYrsel],
+      [oClaim, oYrAtTail], true⟩,
+    ⟨plusOneArms.getD i 0, [oPt1, oPt], [oPlussed], true⟩,
+    ⟨fn_idx% «pcs_open_loop1», [oXl2, oLast, oChain, oLevels3, oPt, oPt1, oAcc], [],
+      decide (σ oGluedCond ≠ 0)⟩,
+    ⟨fn_idx% «eq_prefix_chain», [oEqc, oOne, oPoint, oPt1Tail, oRest], [], true⟩,
+    ⟨fn_idx% «eq_prefix_chain», [oEq1, oEqcRest, oPointRest, oPt1, oFold0], [], true⟩,
+    ⟨fn_idx% «eq_prefix_chain», [oEq2, oEps, oOodp, oPt1Tail2, oRest], [], true⟩,
+    ⟨fn_idx% «eq_prefix_chain», [oEq3, oEq2Rest, oOodpRest, oPt1, oFold02], [], true⟩]
 
 /-- The body's frames: the two dispatches' arms by the exponent of the size's selector. -/
-theorem openPre_calls (σ : Val) : flatCalls openPre σ = openCalls (logG (σ
-  (.n (val% «pcs_open» "nsel")))) σ := rfl
+theorem openPre_calls (σ : Val) : flatCalls openPre σ = openCalls (logG (σ oNsel)) σ := rfl
 
 /-- **The body's skeleton**: the shape record's frame, the scalars' entry, then nine frames. -/
 theorem openPre_pops : openPre.filterMap Digest.popSD =
-    [none, some ("pcs_stream", .heap (.n (val% «pcs_open» "stream")) 0 pcsStreamCap), none, none,
+    [none, some ("pcs_stream", .heap oStream 0 pcsStreamCap), none, none,
       none, none, none, none, none, none, none] := rfl
 
 /-- The body's seven `HeapBuf`s: the shape record, the scalars, the closing point twice, the
 levels' records, the running claims and the four eq chains. -/
 theorem openPre_allocs : openPre.filterMap Main.Stmt.allocSz =
-    [(.n (val% «pcs_open» "shape"), .inl (pcsHead + pcsLs * pcsMaxLevels)),
-      (.n (val% «pcs_open» "stream"), .inl pcsStreamCap),
-      (.n (val% «pcs_open» "pt"), .inl pcsMaxVars), (.n (val% «pcs_open» "pt1"), .inl pcsMaxVars),
-      (.n (val% «pcs_open» "chain"), .inl (pcsLv * (pcsMaxLevels + 1))),
-      (.n (val% «pcs_open» "acc"), .inl (2 * pcsMaxLevels)), (.n (val% «pcs_open» "eqc"), .inl (4 *
-        (pcsMaxVars + 1)))] := rfl
+    [(oShape, .inl (pcsHead + pcsLs * pcsMaxLevels)), (oStream, .inl pcsStreamCap),
+      (oPt, .inl pcsMaxVars), (oPt1, .inl pcsMaxVars), (oChain, .inl (pcsLv * (pcsMaxLevels + 1))),
+      (oAcc, .inl (2 * pcsMaxLevels)), (oEqc, .inl (4 * (pcsMaxVars + 1)))] := rfl
 
 /-- The buffers' sizes, at any valuation. -/
 theorem openPre_sizes (σ : Val) :
@@ -137,27 +110,16 @@ theorem openPre_sizes (σ : Val) :
   rfl
 
 /-- The body's frame pointer: to the run of the first squeeze's permutation. -/
-theorem openPre_addrs : openPre.filterMap Main.Stmt.addrS = [(.n (val% «pcs_open» "se.ptr"),
-  .n (val% «pcs_open» "se"))] := rfl
+theorem openPre_addrs : openPre.filterMap Main.Stmt.addrS = [(oSePtr, oSe)] := rfl
 
 /-- The body's loads, the stores among them, in order. -/
 theorem openPre_loads : openPre.filterMap Stmt.loadS =
-    [(.n (val% «pcs_open» "crec"), 7), (.n (val% «pcs_open» "crec"), 8),
-      (.n (val% «pcs_open» "crec"), 9), (.n (val% «pcs_open» "chain"), lvFs),
-      (.n (val% «pcs_open» "chain"), lvCursor), (.n (val% «pcs_open» "crec"), 6),
-      (.n (val% «pcs_open» "crec"), 5),
-      (.n (val% «pcs_open» "chain"), lvClaim), (.n (val% «pcs_open» "crec"), 0),
-        (.n (val% «pcs_open» "crec"), 1), (.n (val% «pcs_open» "crec"), 2),
-        (.n (val% «pcs_open» "chain"), lvRootLo), (.n (val% «pcs_open» "crec"), 3),
-        (.n (val% «pcs_open» "crec"), 4),
-      (.n (val% «pcs_open» "chain"), lvRootHi), (.n (val% «pcs_open» "shape"), shMid),
-        (.n (val% «pcs_open» "shape"), shYr), (.n (val% «pcs_open» "acc"), 0),
-        (.n (val% «pcs_open» "acc"), 1), (.n (val% «pcs_open» "shape"), shRest),
-      (.n (val% «pcs_open» "eqc_rest.ptr"), 0), (.n (val% «pcs_open» "eq2_rest.ptr"), 2 *
-        (pcsMaxVars + 1)), (.n (val% «pcs_open» "total"), 0),
-      (.n (val% «pcs_open» "eqc"), pcsMaxVars + 1 + pcsFold0), (.n (val% «pcs_open» "eqc"), 3 *
-        (pcsMaxVars + 1) + pcsFold0),
-      (.n (val% «pcs_open» "total"), 1)] := rfl
+    [(oCrec, 7), (oCrec, 8), (oCrec, 9), (oChain, lvFs), (oChain, lvCursor), (oCrec, 6), (oCrec, 5),
+      (oChain, lvClaim), (oCrec, 0), (oCrec, 1), (oCrec, 2), (oChain, lvRootLo), (oCrec, 3),
+      (oCrec, 4), (oChain, lvRootHi), (oShape, shMid), (oShape, shYr), (oAcc, 0), (oAcc, 1), (oShape, shRest),
+      (oEqcRestPtr, 0), (oEq2RestPtr, 2 * (pcsMaxVars + 1)), (oTotal, 0),
+      (oEqc, pcsMaxVars + 1 + pcsFold0), (oEqc, 3 * (pcsMaxVars + 1) + pcsFold0),
+      (oTotal, 1)] := rfl
 
 /-- A statement that is not a branch. -/
 def notIte : Stmt → Bool
@@ -195,18 +157,15 @@ theorem runs_notIte (σ : Val) : ∀ l : List Stmt, l.all notIte = true →
     cases runSt s <;> rfl
 
 /-- The body's one frame run: the thirteen cells of the first squeeze's permutation. -/
-theorem openPre_runs (σ : Val) : runs (openPre.flatMap (flEvs σ)) = [(.n (val% «pcs_open» "se"),
-  13)] := by
+theorem openPre_runs (σ : Val) : runs (openPre.flatMap (flEvs σ)) = [(oSe, 13)] := by
   rw [runs_notIte σ openPre rfl]
   rfl
 
-/-- The body dispatches on the value `0` alone, over `PCS_N_SIZES` arms at least. -/
-theorem openPre_disp : openPre.all (dispIn [(.n (val% «pcs_open» "nsel"), pcsNSizes)]) = true := by
-  decide +kernel
+/-- The body dispatches on `nsel` alone, over `PCS_N_SIZES` arms at least. -/
+theorem openPre_disp : openPre.all (dispIn [(oNsel, pcsNSizes)]) = true := by decide +kernel
 
 /-- **The body's two dispatches find their callees** at a size's selector. -/
-theorem openPre_dispOk {σ : Val} {i : ℕ} (hi : i < pcsNSizes) (h0 : σ (.n (val% «pcs_open» "nsel"))
-  = gen ^ i) :
+theorem openPre_dispOk {σ : Val} {i : ℕ} (hi : i < pcsNSizes) (h0 : σ oNsel = gen ^ i) :
     ∀ s ∈ openPre, DispOk σ s := by
   refine dispOk_of_dispIn (fun p hp ↦ ?_) openPre_disp
   rw [List.mem_singleton.mp hp]
@@ -333,9 +292,9 @@ theorem openNode_placedT {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     {ops : List (List LeanPcs.Opening)} (hops : 2 ≤ ops.length) {ws : List E} {rd : Reader}
     {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}
     (hv : (Memory.Tree.node fn_idx% «pcs_open» σ bufs ks).Valid coreProgram rd args rets)
-    (hdo : ∀ s ∈ openPre, DispOk σ s) (h0 : logG (σ (.n (val% «pcs_open» "nsel"))) = n - pcsMinVars)
-    (hws : Dest.words rd σ (.heap (.n (val% «pcs_open» "stream")) 0 pcsStreamCap) = ws)
-    (hskip : σ (.n (val% «pcs_open» "levels_cond")) = 0 → ops.length = 2)
+    (hdo : ∀ s ∈ openPre, DispOk σ s) (h0 : logG (σ oNsel) = n - pcsMinVars)
+    (hws : Dest.words rd σ (.heap oStream 0 pcsStreamCap) = ws)
+    (hskip : σ oLevelsCond = 0 → ops.length = 2)
     (hK : KidsT (flatCalls openPre σ) (List.replicate 10 (OpenKidT n ops rd)) ks) :
     PlacedT (openShp n) (("pcs_stream", ws) :: Prover.pcsMerkleHints ops) rd
       (Memory.Tree.node fn_idx% «pcs_open» σ bufs ks) := by

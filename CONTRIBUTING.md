@@ -23,7 +23,7 @@ Security comes before performance. The verifiers, the guest and the signature sc
 
 ## Versions
 
-- Bump `PROTOCOL_VERSION` (`crates/aggregation/src/lib.rs`) when old proofs or signatures stop verifying or aggregating: a change to the protocol, the proof's bytes, a scheme's signatures or keys, or the guest's bytecode. When the guest changes, the test `protocol_version_pins_the_guest` fails until you bump it and update the guest's Fiat-Shamir IV it pins.
+- Bump `PROTOCOL_VERSION` (`crates/aggregation/src/lib.rs`) when old proofs or signatures stop verifying or aggregating: a change to the protocol, the proof's bytes, a scheme's signatures or keys, or the guest's bytecode. When the bytecode changes, the test `protocol_version_pins_the_guest` fails until you bump it and update the guest's Fiat-Shamir IV it pins.
 - release-please sets the bindings' version from the pull request titles. Before 1.0, a `feat` title (`feat(protocol):` included) or a `!` moves the minor version (0.19 to 0.20), and a `fix:` title the patch version (0.19.0 to 0.19.1).
 
 ## Security issues

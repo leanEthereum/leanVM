@@ -128,15 +128,8 @@ instance : Decidable ConstTables := by unfold ConstTables; infer_instance
 
 namespace ConstTables
 
-theorem minVars_eq (h : ConstTables) : pcsMinVars = minVariables := h.1
-theorem maxVars_eq (h : ConstTables) : pcsMaxVars = maxVariables := h.2.1
-theorem maxClaims_eq (h : ConstTables) : guest_const% PCS_MAX_CLAIMS = maxClaimsPerStatement :=
-  h.2.2.1
-theorem version_eq (h : ConstTables) : guest_const% PCS_VERSION = version := h.2.2.2.1
 theorem fold0_eq (h : ConstTables) : pcsFold0 = levelFold 0 := h.2.2.2.2.1
 theorem fold_eq (h : ConstTables) : pcsFold = levelFold 1 := h.2.2.2.2.2.1
-theorem lanes0_eq (h : ConstTables) : guest_const% LANES_0 = levelWidth 0 := h.2.2.2.2.2.2.1
-theorem row_eq (h : ConstTables) : 3 * guest_const% PCS_ROW = levelWidth 1 := h.2.2.2.2.2.2.2
 
 end ConstTables
 
@@ -154,10 +147,8 @@ variable {n : ℕ}
 
 theorem levels_eq (h : SizeTables n) : pcsTab Data.arr_PCS_LEVELS (n - pcsMinVars) = levelCount n :=
   h.1
-theorem levels_le (h : SizeTables n) : levelCount n ≤ pcsMaxLevels := h.2.1
 theorem yr_eq (h : SizeTables n) : pcsTab Data.arr_PCS_YR (n - pcsMinVars) = residualVars n :=
   h.2.2.1
-theorem yr_le (h : SizeTables n) : residualVars n ≤ pcsYrCap := h.2.2.2
 
 end SizeTables
 

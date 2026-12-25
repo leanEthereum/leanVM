@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.FoldRun
 import LeanVM.Guest.B1.Whir.CInvRound
-import LeanVM.Guest.B1.Sumcheck.Run
 
 /-!
 # The fold rounds, backwards
@@ -30,8 +29,8 @@ namespace LeanVM.Guest.B1.Pcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (VerifierProgram Sponge dsObserve powOk challengeOf)
-open LeanVM.Guest.B1.Whir (runTc runTc_bind_some runTc_ret_inv runTc_readE runTc_readScalars
-  runTc_sampleE_none runTc_grindPoW runTc_detTo runTc_eq_runT)
+open LeanVM.Guest.B1.Whir (runTc runTc_bind_some runTc_ret_inv runTc_roundPoly runTc_sampleE_none
+  runTc_grindPoW runTc_eq_runT)
 open LeanVM.Guest.B1.Tables (TSt runT_of_runId tcar_none)
 open LeanPcs (Digest320)
 
@@ -70,23 +69,9 @@ private theorem foldRounds_inv (bits : ℕ) :
   | n + 1, claim, S, F, xs, os, R, a, st1, hF, hc, h => by
     unfold LeanPcs.foldRounds at h
     obtain ⟨msg, st2, h1, h2⟩ := runTc_bind_some h
-    have h1c := h1
-    unfold sumcheckRoundPoly at h1
-    obtain ⟨c0, xs1, hs1, -, h1⟩ := runTc_readE h1
-    obtain ⟨tl, xs2, htl, hs2, -⟩ := runTc_readScalars (3 - 2) _ _ rfl h1
-    obtain ⟨c2, rfl⟩ : ∃ c2, tl = [c2] := by
-      match tl, htl with
-      | [c2], _ => exact ⟨c2, rfl⟩
-    simp only at hs1 hs2
-    have hxs : xs = [c0, c2] ++ xs2 := by rw [hs1, hs2]; rfl
-    rw [hxs] at h1c
-    have hf := (runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2] 3 rfl).sim hF (Fs.Sim.refl _)
-    obtain ⟨emsg, hsim2, est2⟩ := runTc_detTo h1c hf hc
-    subst emsg
+    obtain ⟨c0, c2, xs2, hxs, rfl, hsim2, est2⟩ := runTc_roundPoly hF hc h1
     rw [est2] at h2
     set s := (⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve with hs
-    have es : ((⟨S, []⟩ : Fs).absorb c0 dsObserve).absorbAll [c2] dsObserve = s := rfl
-    rw [es] at hsim2
     rcases runTc_grind_sample rfl h2 with ⟨hb, h3⟩ | ⟨hb, nn, xs3, hs3, hok, h3⟩
     · rw [hsim2.squeeze] at h3
       obtain ⟨p, st3, h4, h5⟩ := runTc_bind_some h3

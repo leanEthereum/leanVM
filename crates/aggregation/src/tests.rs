@@ -2190,7 +2190,8 @@ fn size_budget_weighs_each_input() {
     let pcs = |n| refused_with(&[], x(n), vec![], vec![fifteen.clone(), fifteen.clone()], 0);
     assert!(!pcs(781) && pcs(782));
     // A statement a child attests weighs as its claims do.
-    let attesting = aggregate_lists(&[], vec![], vec![], vec![statement_of_copies(1)], OutputClaims::All).expect("a leaf");
+    let attesting =
+        aggregate_lists(&[], vec![], vec![], vec![statement_of_copies(1)], OutputClaims::All).expect("a leaf");
     children.fill(attesting);
     assert!(!refused(&children, x(198), vec![], 0) && refused(&children, x(199), vec![], 0));
 }
@@ -2764,7 +2765,8 @@ fn pcs_open_accepts_every_size() {
 /// least room in its last block.
 #[test]
 fn statements_and_sizes_on_block_boundaries_aggregate() {
-    for (k, n) in [(6, 16), (lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT, 16), (1, 22), (1, 23)] {
+    let most = lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT;
+    for (k, n) in [(6, 16), (most, 16), (1, 22), (1, 23)] {
         assert_statement_aggregates(k, n);
     }
 }

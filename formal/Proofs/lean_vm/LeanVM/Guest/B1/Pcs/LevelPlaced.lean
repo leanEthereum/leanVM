@@ -12,8 +12,6 @@ public import LeanVM.Guest.B1.Pcs.LevelAt
 public import LeanVM.Guest.B1.Place.ArmLay
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Place.ArmKidsMem
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Set
 
@@ -165,35 +163,35 @@ theorem levelBuf_reads {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < l
 /-- The body's three dispatches. -/
 theorem levelPre_dispS (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).filterMap dispS =
-      [(.n (valf% «pcs_level» "grind_g"), foldArms), (.n (valf% «pcs_level» "musel"), oodArms),
-        (.n (valf% «pcs_level» "pair"), positionsArms)] := rfl
+      [(.n LevelV.grind, foldArms), (.n LevelV.musel, oodArms),
+        (.n LevelV.pair, positionsArms)] := rfl
 
 /-- **The six frames the body sets up.** -/
 theorem levelPre_callsFull (folds : ℕ) (tree : FnId) (σ : Val) :
     flatCalls (levelPre folds tree) σ =
-      [⟨foldArms.getD (logG (σ (.n (valf% «pcs_level» "grind_g")))) 0,
-          [.n (valf% «pcs_level» "fs0@1"), .n (valf% «pcs_level» "cursor@1"),
-            .n (valf% «pcs_level» "claim@1"), .n (valf% «pcs_level» "pt"),
-            .n (valf% «pcs_level» "tabs"), .n (valf% «pcs_level» "folds_g")],
-          [.n (valf% «pcs_level» "fs0@2"), .n (valf% «pcs_level» "cursor@2"),
-            .n (valf% «pcs_level» "claim@2")], true⟩,
-        ⟨oodArms.getD (logG (σ (.n (valf% «pcs_level» "musel")))) 0,
-          [.n (valf% «pcs_level» "sz.ptr"), .n (valf% «pcs_level» "z_first"),
-            .n (valf% «pcs_level» "ood")], [.n (valf% «pcs_level» "zp")], true⟩,
-        ⟨positionsArms.getD (logG (σ (.n (valf% «pcs_level» "pair")))) 0,
-          [.n (valf% «pcs_level» "word0"), .n (valf% «pcs_level» "sq.ptr"),
-            .n (valf% «pcs_level» "queries"), .n (valf% «pcs_level» "tabs"),
-            .n (valf% «pcs_level» "fs0@3~3")], [.n (valf% «pcs_level» "fs0@3")], true⟩,
-        ⟨fn_idx% «is_zero», [.n (valf% «pcs_level» "lam")],
-          [.n (valf% «pcs_level» "lam_zero")], true⟩,
+      [⟨foldArms.getD (logG (σ (.n LevelV.grind))) 0,
+          [.n LevelV.fs0, .n LevelV.cur,
+            .n LevelV.claim, .n LevelV.pt,
+            .n LevelV.tabs, .n LevelV.foldG],
+          [.n LevelV.p1, .n LevelV.cur1,
+            .n LevelV.claim1], true⟩,
+        ⟨oodArms.getD (logG (σ (.n LevelV.musel))) 0,
+          [.n LevelV.q1, .n LevelV.zFirst,
+            .n LevelV.ood], [.n LevelV.p2], true⟩,
+        ⟨positionsArms.getD (logG (σ (.n LevelV.pair))) 0,
+          [.n LevelV.word0, .n LevelV.q2,
+            .n LevelV.queries, .n LevelV.tabs,
+            .n LevelV.sqzG], [.n LevelV.p3], true⟩,
+        ⟨fn_idx% «is_zero», [.n LevelV.lam],
+          [.n LevelV.lamZero], true⟩,
         ⟨tree,
-          [.n (valf% «pcs_level» "queries"), .n (valf% «pcs_level» "pt"),
-            .n (valf% «pcs_level» "tabs"), .n (valf% «pcs_level» "n_g"),
-            .n (valf% «pcs_level» "r0~3"), .n (valf% «pcs_level» "wsel")],
-          [.n (valf% «pcs_level» "r0"), .n (valf% «pcs_level» "r1"),
-            .n (valf% «pcs_level» "r2")], true⟩,
-        ⟨fn_idx% «pcs_power», [.n (valf% «pcs_level» "lam"), .n (valf% «pcs_level» "n_g")],
-          [.n (valf% «pcs_level» "lam_pow")], true⟩] := rfl
+          [.n LevelV.queries, .n LevelV.pt,
+            .n LevelV.tabs, .n LevelV.nq,
+            .n LevelV.capsel, .n LevelV.wsel],
+          [.n LevelV.r0, .n LevelV.r1,
+            .n LevelV.r2], true⟩,
+        ⟨fn_idx% «pcs_power», [.n LevelV.lam, .n LevelV.nq],
+          [.n LevelV.lamPow], true⟩] := rfl
 
 theorem levelFn_notLoop (i : ℕ) : coreProgram.loop (levelFn i) = false := by
   unfold levelFn
@@ -271,9 +269,9 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
     (fun fp ↦ levelKidsG cert H n i loop ptE sqE fsE curE fp) [v0, v1, v2, v3, v4, v5]
     (v0 + (v1 + (v2 + (v3 + (v4 + (v5 + 0))))))
     (LevelKidT H n i)
-    (fun _ _ σ ↦ logG (σ (.n (valf% «pcs_level» "grind_g"))) = levelFoldGrind n i ∧
-      logG (σ (.n (valf% «pcs_level» "musel"))) = levelVars n i - pcsMuMin ∧
-      logG (σ (.n (valf% «pcs_level» "pair"))) = levelPair n i)
+    (fun _ _ σ ↦ logG (σ (.n LevelV.grind)) = levelFoldGrind n i ∧
+      logG (σ (.n LevelV.musel)) = levelVars n i - pcsMuMin ∧
+      logG (σ (.n LevelV.pair)) = levelPair n i)
     (fun fp ↦ ⟨fun _ _ ↦ levelKid_fold hR h16 h32 hi hok e0
         (Lin := levelFoldL H n i ptE sqE fsE curE) List.mem_cons_self mem_at1
         mem_at2 mem_at3,
@@ -366,23 +364,23 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
     (ptr (spfRunAt cert (levelVars n i) f1)) (ptr a3)
   have hval := levelVal_at rd W
   set σ := levelVal rd W
-  have sFold : σ (.n (valf% «pcs_level» "folds_g")) = gen ^ levelFold i :=
+  have sFold : σ (.n LevelV.foldG) = gen ^ levelFold i :=
     hval.foldG.trans (word_two_pow (levelFold_lt i))
-  have sSqz : σ (.n (valf% «pcs_level» "fs0@3~3")) = gen ^ levelSqueezes n i := by
+  have sSqz : σ (.n LevelV.sqzG) = gen ^ levelSqueezes n i := by
     rw [hval.squeezes]
     show gen ^ (levelSqueezes n i - 2 + 2) = _
     rw [Nat.sub_add_cancel hSq2]
-  have hGrind : logG (σ (.n (valf% «pcs_level» "grind_g"))) = levelFoldGrind n i := by
+  have hGrind : logG (σ (.n LevelV.grind)) = levelFoldGrind n i := by
     rw [hval.grind]
     exact logG_gen_pow hG64
-  have hMu : logG (σ (.n (valf% «pcs_level» "musel"))) = levelVars n i - pcsMuMin := by
+  have hMu : logG (σ (.n LevelV.musel)) = levelVars n i - pcsMuMin := by
     rw [hval.musel]
     exact logG_gen_pow hM64
-  have hPair : logG (σ (.n (valf% «pcs_level» "pair"))) = levelPair n i := by
+  have hPair : logG (σ (.n LevelV.pair)) = levelPair n i := by
     rw [hval.pair]
     exact logG_gen_pow hP64
   have G : ∀ j, 2 ≤ j → j < gcLen queryGrind →
-      σ (.n (valf% «pcs_level» "grind[0]" + j - 2)) =
+      σ (.n (LevelV.grind0 + j - 2)) =
         gcVals rd queryGrind (powLane W.Q) (ptr sqE * gen ^ winTabAt) j := fun _ ↦ levelVal_gc
   have hdo : ∀ s ∈ levelPre (levelFold i) (treeFn i), DispOk σ s := by
     refine dispOk_of_dispS fun q hq ↦ ?_
@@ -504,7 +502,7 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
   · rw [levelPre_allocs]
     rfl
   · rw [levelPre_allocs]
-    show [σ (.n (valf% «pcs_level» "ood")), σ (.n (valf% «pcs_level» "queries"))] = _
+    show [σ (.n LevelV.ood), σ (.n LevelV.queries)] = _
     rw [hval.ood, hval.queries]
     rfl
   · rw [levelPre_addrs]
@@ -519,57 +517,57 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
     simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false]
       at hq
     rcases hq with rfl | rfl | rfl
-    · exact ⟨(.n (valf% «pcs_level» "sl[0]"), 13), by simp, h1, h2⟩
-    · exact ⟨(.n (valf% «pcs_level» "sz[0]"), 13), by simp, h1, h2⟩
-    · exact ⟨(.n (valf% «pcs_level» "sq[0]"), 13), by simp, h1, h2⟩
+    · exact ⟨(.n LevelV.sl, 13), by simp, h1, h2⟩
+    · exact ⟨(.n LevelV.sz, 13), by simp, h1, h2⟩
+    · exact ⟨(.n LevelV.sq, 13), by simp, h1, h2⟩
   · -- the frames match the callees
     rw [levelPre_callsFull, hGrind, hMu, hPair]
-    have a0 : [σ (.n (valf% «pcs_level» "fs0@1")), σ (.n (valf% «pcs_level» "cursor@1")),
-        σ (.n (valf% «pcs_level» "claim@1")), σ (.n (valf% «pcs_level» "pt")),
-        σ (.n (valf% «pcs_level» "tabs")), σ (.n (valf% «pcs_level» "folds_g"))] =
+    have a0 : [σ (.n LevelV.fs0), σ (.n LevelV.cur),
+        σ (.n LevelV.claim), σ (.n LevelV.pt),
+        σ (.n LevelV.tabs), σ (.n LevelV.foldG)] =
         [ptr fsE, ptr curE, H.claim, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ levelFold i] := by
       rw [hval.fs0, hval.cur, hval.claim, hval.pt, hval.tabs, sFold]
       rfl
-    have r0 : [σ (.n (valf% «pcs_level» "fs0@2")), σ (.n (valf% «pcs_level» "cursor@2")),
-        σ (.n (valf% «pcs_level» "claim@2"))] = o0.1 := by
+    have r0 : [σ (.n LevelV.p1), σ (.n LevelV.cur1),
+        σ (.n LevelV.claim1)] = o0.1 := by
       rw [hr0, hval.p1, hval.cur1, hval.claim1]
       rfl
-    have a1 : [σ (.n (valf% «pcs_level» "sz.ptr")), σ (.n (valf% «pcs_level» "z_first")),
-        σ (.n (valf% «pcs_level» "ood"))] =
+    have a1 : [σ (.n LevelV.q1), σ (.n LevelV.zFirst),
+        σ (.n LevelV.ood)] =
         [ptr (levelRootRunAt cert i fp), challengeOf H.S2, ptr (levelOodAt i fp)] := by
       rw [hval.q1, hval.zFirst, hval.ood]
       rfl
-    have r1 : [σ (.n (valf% «pcs_level» "zp"))] = o1.1 := by
+    have r1 : [σ (.n LevelV.p2)] = o1.1 := by
       rw [hr1, hval.p2]
       rfl
-    have a2 : [σ (.n (valf% «pcs_level» "word0")), σ (.n (valf% «pcs_level» "sq.ptr")),
-        σ (.n (valf% «pcs_level» "queries")), σ (.n (valf% «pcs_level» "tabs")),
-        σ (.n (valf% «pcs_level» "fs0@3~3"))] =
+    have a2 : [σ (.n LevelV.word0), σ (.n LevelV.q2),
+        σ (.n LevelV.queries), σ (.n LevelV.tabs),
+        σ (.n LevelV.sqzG)] =
         [challengeOf (H.Q (levelVars n i)), ptr (levelQueryRunAt cert i fp),
           ptr (levelQueriesAt i fp), ptr sqE * gen ^ winTabAt, gen ^ levelSqueezes n i] := by
       rw [hval.word0, hval.q2, hval.queries, hval.tabs, sSqz]
       rfl
-    have r2 : [σ (.n (valf% «pcs_level» "fs0@3"))] = o2.1 := by
+    have r2 : [σ (.n LevelV.p3)] = o2.1 := by
       rw [hr2, hval.p3]
       exact congrArg (fun x ↦ [x]) ea3.symm
-    have a3' : [σ (.n (valf% «pcs_level» "lam"))] =
+    have a3' : [σ (.n LevelV.lam)] =
         [H.lam (levelVars n i) (levelSqueezes n i)] := by rw [hval.lam]; rfl
-    have r3 : [σ (.n (valf% «pcs_level» "lam_zero"))] = o3.1 := by rw [hr3, hval.lamZero]; rfl
-    have a4 : [σ (.n (valf% «pcs_level» "queries")), σ (.n (valf% «pcs_level» "pt")),
-        σ (.n (valf% «pcs_level» "tabs")), σ (.n (valf% «pcs_level» "n_g")),
-        σ (.n (valf% «pcs_level» "r0~3")), σ (.n (valf% «pcs_level» "wsel"))] =
+    have r3 : [σ (.n LevelV.lamZero)] = o3.1 := by rw [hr3, hval.lamZero]; rfl
+    have a4 : [σ (.n LevelV.queries), σ (.n LevelV.pt),
+        σ (.n LevelV.tabs), σ (.n LevelV.nq),
+        σ (.n LevelV.capsel), σ (.n LevelV.wsel)] =
         [ptr (levelQueriesAt i fp), ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n i := by
       rw [hval.queries, hval.pt, hval.tabs, hval.nq, hval.capsel, hval.wsel]
       rfl
-    have r4 : [σ (.n (valf% «pcs_level» "r0")), σ (.n (valf% «pcs_level» "r1")),
-        σ (.n (valf% «pcs_level» "r2"))] = o4.1 := by
+    have r4 : [σ (.n LevelV.r0), σ (.n LevelV.r1),
+        σ (.n LevelV.r2)] = o4.1 := by
       rw [hr4, hval.r0, hval.r1, hval.r2]
       rfl
-    have a5 : [σ (.n (valf% «pcs_level» "lam")), σ (.n (valf% «pcs_level» "n_g"))] =
+    have a5 : [σ (.n LevelV.lam), σ (.n LevelV.nq)] =
         [H.lam (levelVars n i) (levelSqueezes n i), gen ^ levelQueries n i] := by
       rw [hval.lam, hval.nq]
       rfl
-    have r5 : [σ (.n (valf% «pcs_level» "lam_pow"))] = o5.1 := by rw [hr5, hval.lamPow]; rfl
+    have r5 : [σ (.n LevelV.lamPow)] = o5.1 := by rw [hr5, hval.lamPow]; rfl
     exact ⟨rfl, rfl, fun _ ↦ ⟨a0, r0⟩, rfl, rfl, fun _ ↦ ⟨a1, r1⟩, rfl, rfl,
       fun _ ↦ ⟨a2, r2⟩, rfl, rfl, fun _ ↦ ⟨a3', r3⟩, rfl, rfl, fun _ ↦ ⟨a4, r4⟩,
       rfl, rfl, fun _ ↦ ⟨a5, r5⟩, trivial⟩

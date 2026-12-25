@@ -9,7 +9,6 @@ module
 public import LeanVM.Guest.B1.Pcs.Cap
 public import LeanVM.Guest.B1.Pcs.PathSlots
 public import LeanVM.Guest.B1.Whir.LqSound
-public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.Value.Bits

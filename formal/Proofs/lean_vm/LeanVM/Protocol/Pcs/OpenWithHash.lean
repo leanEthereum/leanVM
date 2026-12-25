@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Protocol.Pcs.RunWithHash
 import Common.MonadMorphism
-import Mathlib.Tactic.Ring
 
 /-!
 # A leanPCS opening read off the bytes

@@ -11,8 +11,6 @@ public import LeanVM.Guest.B1.Pcs.OpenHeld
 public import LeanVM.Guest.B1.Pcs.OpenVal
 public import LeanVM.Guest.B1.Pcs.OpenAt
 import LeanVM.Core.Memory.Straight
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_open»
 
 /-!
 # `pcs_open` at its honest valuation
@@ -236,9 +234,9 @@ local macro "lmem" : tactic =>
 selector, the hinted stream is the honest one, and the first loop is entered unless the opening
 has two levels. -/
 def Keep (D : OpenDat) (n : ℕ) (rd : Reader) (σ : Val) : Prop :=
-  (∀ s ∈ openPre, DispOk σ s) ∧ logG (σ (.n (val% «pcs_open» "nsel"))) = n - pcsMinVars ∧
-    Dest.words rd σ (.heap (.n (val% «pcs_open» "stream")) 0 pcsStreamCap) = D.stream ∧
-    (σ (.n (val% «pcs_open» "levels_cond")) = 0 → D.ops.length = 2)
+  (∀ s ∈ openPre, DispOk σ s) ∧ logG (σ oNsel) = n - pcsMinVars ∧
+    Dest.words rd σ (.heap oStream 0 pcsStreamCap) = D.stream ∧
+    (σ oLevelsCond = 0 → D.ops.length = 2)
 
 /-- **`pcs_open`'s body at its honest valuation** (`completeAt_flatDemO`'s `hσ`): at a frame
 pointer `fp`, on the callees' frame pointers, results and demands, a memory that holds the
@@ -250,7 +248,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     {Lin : Layout} (hsq : (A.sqE, expTabAllWords) ∈ Lin) (hcrec : (A.crecE, crec) ∈ Lin)
     (hpoint : (A.pointE, D.point) ∈ Lin) (hoodp : (A.oodpE, D.oodp) ∈ Lin) {fn : Fn}
     (hps : fn.params = osParams 5) (hbody : fn.body = openBody) {fp : ℕ}
-    (hfs : A.fsE = fp + cert fn_idx% «pcs_open» (.n (val% «pcs_open» "se")))
+    (hfs : A.fsE = fp + cert fn_idx% «pcs_open» oSe)
     {fps : List ℕ} {outs : List (List E × Layout)} {dems : List Layout}
     (hl1 : fps.length = (D.kidsO A n cert).length) (hl2 : outs.length = (D.kidsO A n cert).length)
     (hl3 : dems.length = (D.kidsO A n cert).length)
@@ -588,7 +586,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
       fin := hF.terminal }
   have hdo : ∀ s ∈ openPre, DispOk (openVal I) s :=
     openPre_dispOk (i := n - pcsMinVars) (by show n - 16 < 17; omega) (openVal_sel I)
-  have h0 : logG (openVal I (.n (val% «pcs_open» "nsel"))) = n - pcsMinVars := by
+  have h0 : logG (openVal I oNsel) = n - pcsMinVars := by
     rw [openVal_sel]
     exact logG_gen_pow (by omega)
   have hc5 : 5 ≤ (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))).length := by
@@ -687,14 +685,14 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
   · intro q hq
     rw [openPre_addrs, List.mem_singleton] at hq
     subst hq
-    show ptr A.fsE = ofK (addressOfIndex (fp + cert fn_idx% «pcs_open» (.n (val% «pcs_open» "se"))))
+    show ptr A.fsE = ofK (addressOfIndex (fp + cert fn_idx% «pcs_open» oSe))
     rw [hfs]
   · intro i hi
     obtain ⟨q, hq, h1, h2⟩ := hi
     rw [List.nil_append, List.mem_singleton] at hq
     subst hq
     rw [openPre_runs]
-    exact ⟨(.n (val% «pcs_open» "se"), 13), List.mem_singleton.mpr rfl, by rw [← hfs]; exact h1,
+    exact ⟨(oSe, 13), List.mem_singleton.mpr rfl, by rw [← hfs]; exact h1,
       by rw [← hfs]; exact h2⟩
   · rw [openPre_calls, h0]
     refine callsMatch_of_map ?_ rfl

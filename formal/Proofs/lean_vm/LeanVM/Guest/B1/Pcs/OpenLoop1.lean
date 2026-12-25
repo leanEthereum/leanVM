@@ -52,20 +52,13 @@ variable {cert : FnId → V → ℕ}
 /-! ## The body -/
 
 /-- The loop's tail call's words. -/
-abbrev loop1TailArgs : List V :=
-  [.n (val% «pcs_open_loop1» "next"), .n (val% «pcs_open_loop1» "bound"),
-    .n (val% «pcs_open_loop1» "chain"), .n (val% «pcs_open_loop1» "levels"),
-    .n (val% «pcs_open_loop1» "pt"), .n (val% «pcs_open_loop1» "pt1"),
-    .n (val% «pcs_open_loop1» "acc")]
-
-/-- The loop's tail call, entered unless its condition is zero. -/
-abbrev loop1Tail : Stmt :=
-  .callIf (.n (val% «pcs_open_loop1» "cond")) fn_idx% «pcs_open_loop1» loop1TailArgs
+abbrev loop1TailArgs : List V := [o1Next, o1Bound, o1Chain, o1Levels, o1Pt, o1Pt1, o1Acc]
 
 /-- **The loop's body before its tail call.** -/
 def openLoop1Pre : List Stmt := openLoop1Body.dropLast.dropLast
 
-theorem openLoop1Body_pre : openLoop1Body = openLoop1Pre ++ [loop1Tail, .ret []] := rfl
+theorem openLoop1Body_pre : openLoop1Body =
+    openLoop1Pre ++ [.callIf o1Cond fn_idx% «pcs_open_loop1» loop1TailArgs, .ret []] := rfl
 
 theorem openLoop1Pre_flat : openLoop1Pre.all LeanVM.Core.Stmt.flat = true := rfl
 
@@ -75,18 +68,14 @@ theorem openLoop1Pre_noDisp : openLoop1Pre.all (dispIn []) = true := rfl
 
 /-- The one frame the body sets up before its tail call: `pcs_glued`'s. -/
 theorem openLoop1Pre_calls (σ : Val) : flatCalls openLoop1Pre σ =
-    [⟨fn_idx% «pcs_glued», [.n (val% «pcs_open_loop1» "lv"), .n (val% «pcs_open_loop1» "ls"),
-      .n (val% «pcs_open_loop1» "pt_after"), .n (val% «pcs_open_loop1» "pt1_after"),
-      .n (val% «pcs_open_loop1» "acc_at")], [], true⟩] := rfl
+    [⟨fn_idx% «pcs_glued», [o1Lv, o1Ls, o1PtAfter, o1Pt1After, o1AccAt], [], true⟩] := rfl
 
 /-- The two frames of the whole body: `pcs_glued`'s, then the tail call's, entered unless its
 condition is zero. -/
 theorem openLoop1_walkCalls (σ : Val) :
-    flatCalls (openLoop1Pre ++ [loop1Tail]) σ =
-      [⟨fn_idx% «pcs_glued», [.n (val% «pcs_open_loop1» "lv"), .n (val% «pcs_open_loop1» "ls"),
-        .n (val% «pcs_open_loop1» "pt_after"), .n (val% «pcs_open_loop1» "pt1_after"),
-        .n (val% «pcs_open_loop1» "acc_at")], [], true⟩,
-        ⟨fn_idx% «pcs_open_loop1», loop1TailArgs, [], decide (σ (.n (val% «pcs_open_loop1» "cond")) ≠ 0)⟩] := rfl
+    flatCalls (openLoop1Pre ++ [.callIf o1Cond fn_idx% «pcs_open_loop1» loop1TailArgs]) σ =
+      [⟨fn_idx% «pcs_glued», [o1Lv, o1Ls, o1PtAfter, o1Pt1After, o1AccAt], [], true⟩,
+        ⟨fn_idx% «pcs_open_loop1», loop1TailArgs, [], decide (σ o1Cond ≠ 0)⟩] := rfl
 
 theorem openLoop1_isLoop : coreProgram.loop fn_idx% «pcs_open_loop1» = true := by decide +kernel
 
@@ -135,9 +124,7 @@ theorem pow_fold (i : ℕ) :
 /-- **The callee's words at the honest valuation**: level `i`'s record, shape, place in the closing
 point and its `1 +`, and cells of `acc`. -/
 theorem loop1_args (i : ℕ) (last : E) (chainE levelsE ptE pt1E accE : ℕ) :
-    [V.n (val% «pcs_open_loop1» "lv"), .n (val% «pcs_open_loop1» "ls"),
-      .n (val% «pcs_open_loop1» "pt_after"), .n (val% «pcs_open_loop1» "pt1_after"),
-      .n (val% «pcs_open_loop1» "acc_at")].map
+    [o1Lv, o1Ls, o1PtAfter, o1Pt1After, o1AccAt].map
         (loop1Val (gen ^ i) last (ptr chainE) (ptr levelsE) (ptr ptE) (ptr pt1E) (ptr accE)) =
       [ptr (chainE + pcsLv * i), ptr (levelsE + pcsLs * i), ptr (ptE + (pcsFold0 + pcsFold * i)),
         ptr (pt1E + (pcsFold0 + pcsFold * i)), ptr (accE + 2 * i)] := by
@@ -211,7 +198,8 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
       (· ≤ Deployed.fs fn_idx% «pcs_open_loop1» + a + r) := by
   obtain ⟨fn, hf, hps, hb⟩ := openLoop1_body
   have hL : levelCount n ≤ 6 := by unfold levelCount; omega
-  have hbody : fn.body = openLoop1Pre ++ [loop1Tail, .ret []] := by
+  have hbody : fn.body = openLoop1Pre ++
+      [.callIf o1Cond fn_idx% «pcs_open_loop1» loop1TailArgs, .ret []] := by
     rw [hb, openLoop1Body_pre]
   have hB : (c + 1) * Deployed.fs fn_idx% «pcs_open_loop1» +
       Deployed.fs (tailKey fn_idx% «pcs_open_loop1») =
@@ -336,18 +324,22 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
     rw [hf, Option.some.injEq] at hf'
     subst hf'
     obtain ⟨hKT, -⟩ := hK es vs hw
-    have hflat : (openLoop1Pre ++ [loop1Tail]).all LeanVM.Core.Stmt.flat = true := rfl
-    have hw' : walk σ fn.body = .ret ((openLoop1Pre ++ [loop1Tail]).flatMap (flEvs σ)) [] := by
-      rw [hbody, show openLoop1Pre ++ [loop1Tail, .ret []] =
-        openLoop1Pre ++ [loop1Tail] ++ [.ret []] by simp]
+    have hflat : (openLoop1Pre ++ [Stmt.callIf o1Cond fn_idx% «pcs_open_loop1»
+        loop1TailArgs]).all LeanVM.Core.Stmt.flat = true := rfl
+    have hw' : walk σ fn.body = .ret ((openLoop1Pre ++ [Stmt.callIf o1Cond fn_idx% «pcs_open_loop1»
+        loop1TailArgs]).flatMap (flEvs σ)) [] := by
+      rw [hbody, show openLoop1Pre ++ [Stmt.callIf o1Cond fn_idx% «pcs_open_loop1» loop1TailArgs,
+        .ret []] = openLoop1Pre ++ [Stmt.callIf o1Cond fn_idx% «pcs_open_loop1» loop1TailArgs] ++
+          [.ret []] by simp]
       exact walk_flat σ [] _ hflat (dispOk_of_noDisp rfl)
     rw [hw', Out.ret.injEq] at hw
     obtain ⟨rfl, -⟩ := hw
-    have hcalls : calls ((openLoop1Pre ++ [loop1Tail]).flatMap (flEvs σ)) = _ :=
+    have hcalls : calls ((openLoop1Pre ++ [Stmt.callIf o1Cond fn_idx% «pcs_open_loop1»
+        loop1TailArgs]).flatMap (flEvs σ)) = _ :=
       ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop1_walkCalls σ)
     -- the two callees' trees, by their names
     have hkv : Tree.KidsValid coreProgram rd σ (calls ((openLoop1Pre ++
-        [loop1Tail]).flatMap (flEvs σ))) ks := by
+        [Stmt.callIf o1Cond fn_idx% «pcs_open_loop1» loop1TailArgs]).flatMap (flEvs σ))) ks := by
       obtain ⟨fn', hf', -, es, vs, hw'', -, -, hkv⟩ := id hv
       rw [hf, Option.some.injEq] at hf'
       subst hf'

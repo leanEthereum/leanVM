@@ -8,8 +8,12 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.RunLeaf
-public import LeanVM.Guest.B1.Pcs.LeafComplete
+public import LeanVM.Guest.B1.Pcs.Leaf
+public import LeanVM.Guest.B1.Whir.Level0Tab
+public import LeanVM.Guest.Exact.Defs
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
+import LeanVM.Guest.B1.Opening.Level0Placed
+import LeanVM.Guest.B1.Opening.QueriesLeaf
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_leaf0»
@@ -25,82 +29,155 @@ address of its last sponge state, which lies in its frame and whose first three 
 leaf's node. Its callers read the node, so the state's thirteen words are the call's output
 layout.
 
-* `LeafShape A hint P O N`: the closed facts of a leaf's body `A` the placed lemma reads: no
-  `HeapBuf`, one witness hint into the cells `hint`, one run of thirteen cells from `O` whose
-  address is the value `P`, loads through `eqw` below `N` and through `query` at the fold cell.
-  `leaf0_shape`, `leaf1_shape`: the two bodies have it, by the kernel.
+Each body is a leaf run (`runOk`, `Opening/LeafRun.lean`), then the address of the last state,
+copied and returned (`leafEnd`). The run has a valuation from the hinted row (`exists_run`); the
+address is set on it.
+
+* `leafState i row`, `leafRunW i row`: the state after a row's cells and the padding, and its
+  thirteen cells; `leafState_digest`, `leafRunW_node`: its digest is the row's leaf digest.
 * `leafPops row`: the call's pops, the row's `pcs_rows` entry.
 * **`pcs_leaf_placedF`**: level `i`'s leaf function is complete placed at every frame pointer,
-  within its frame, on the table's words `ws` and the fold cell holding `leafFoldW i row ws`: it
-  returns the address of its run, which holds `leafRunW i row`, by a tree that pops the row and
-  is exact.
+  within its frame, on what the level's rows fold by at its challenges and the fold cell holding
+  the row's fold: it returns the address of its run, which holds `leafRunW i row`, by a tree that
+  pops the row and is exact.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest
 open LeanVM.Core.Memory LeanVM.Guest.B1 LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Core.Value.Keccak
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanPcs
 
 @[expose] public section
 
-variable {cert : FnId → V → ℕ}
+variable {cert : FnId → V → ℕ} {i : ℕ} {row : List K}
 
-/-! ## The bodies' shapes -/
+/-! ## The run a leaf returns -/
 
-/-- **The closed facts of a leaf's body `A`**: no `HeapBuf`, no witness hint into the heap, one
-witness hint, of the row, into the cells `hint`; one run, of thirteen cells from the value `O`,
-its address the value `P`; loads through the first parameter below `N` and through the second at
-the fold cell. -/
-structure LeafShape (A : List Stmt) (hint : List V) (P O N : ℕ) : Prop where
-  noAlloc : (atomsOf A).all (fun a ↦ !atomAllocB a) = true
-  noHeap : (atomsOf A).all (fun a ↦ !heapWitB a) = true
-  wits : witsOf A = [("pcs_rows", hint)]
-  addrs : addrsOf A = [(.n P, .n O)]
-  runs : runsOf A = [(.n O, 13)]
-  loads : (loadsOf A).all (fun q ↦
-    (q.1 == .n (val% «pcs_leaf0» «pcs_leaf1» "eqw") && decide (q.2 < N)) ||
-      (q.1 == .n (val% «pcs_leaf0» «pcs_leaf1» "query") && q.2 == qFold)) = true
+/-- **The state of the sponge after a row of level `i`**: after its cells and the padding. -/
+def leafState (i : ℕ) (row : List K) : KeccakState :=
+  if i = 0 then
+    absorbChunks 4 zeroState (cellsBytes (LeanVM.Guest.Prover.leafCells row ++ [padLo, closeHi]))
+  else
+    absorbChunks 6 zeroState
+      (cellsBytes (LeanVM.Guest.Prover.leafCells row ++ [padLo, 0, closeHi]))
 
-/-- `pcs_leaf0`'s body has a leaf's shape. -/
-theorem leaf0_shape : LeafShape pcsLeaf0A ((List.range 32).map fun j ↦ .n (2 + j)) 293 107 24 :=
-  ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel⟩
+/-- **The thirteen cells of that state**, in the odd layout: the run a leaf's call returns. -/
+def leafRunW (i : ℕ) (row : List K) : List E :=
+  (List.range 13).map fun c ↦ cellsOfState (leafState i row) true (Fin.ofNat 13 c)
 
-/-- `pcs_leaf1`'s body has a leaf's shape. -/
-theorem leaf1_shape : LeafShape pcsLeaf1A ((List.range 48).map fun j ↦ .n (2 + j)) 436 168 32 :=
-  ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-    by decide +kernel⟩
+theorem getD_leafRunW {c : ℕ} (hc : c < 13) :
+    (leafRunW i row).getD c 0 = cellsOfState (leafState i row) true ⟨c, hc⟩ := by
+  rw [leafRunW, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc]
+  exact congrArg _ (Fin.ext (Nat.mod_eq_of_lt hc))
 
-/-! ## A leaf of that shape, placed -/
+/-- A row's cells, as the prover lays them out. -/
+theorem leafCells_eq {n : ℕ} (h : row.length = 2 * n) :
+    LeanVM.Guest.Prover.leafCells row = (List.range n).map (rowCell row) := by
+  show (List.range (row.length / 2)).map _ = _
+  rw [h, Nat.mul_div_cancel_left _ (by decide)]
+  rfl
 
-/-- **A function whose body has a leaf's shape is complete placed**, from a frame `val eqw query p`
-that holds its arguments, the address `p` at `P` and at the returned value, the run's words `run`
-from `O` and the words `pops` in the hinted cells, whose atoms hold where the table's words, the
-fold and the run are in memory, and whose atoms are exact. -/
-theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : Fn}
-    (hf : coreProgram.find? f = some fn) (hpar : fn.params = pcsLeafParams) {A : List Stmt}
-    {hint : List V} {P O N : ℕ} (hb : fn.body = A ⧺ [.ret [.n (P + 1)]]) (hA : AllAtoms A)
-    (S : LeafShape A hint P O N) {ws run pops : List E} {fold : E} (hws : ws.length = N)
-    (hrun : run.length = 13) (eqwE queryE : ℕ) (Lin : Main.Layout) (heqw : (eqwE, ws) ∈ Lin)
-    (hq : (queryE + qFold, [fold]) ∈ Lin) (val : E → E → E → Val)
-    (h0 : ∀ e q p, val e q p (.n (val% «pcs_leaf0» «pcs_leaf1» "eqw")) = e)
-    (h1 : ∀ e q p, val e q p (.n (val% «pcs_leaf0» «pcs_leaf1» "query")) = q)
-    (hP : ∀ e q p, val e q p (.n P) = p) (hD : ∀ e q p, val e q p (.n (P + 1)) = p)
-    (hO : ∀ e q p c, c < 13 → val e q p (.n (O + c)) = run.getD c 0)
-    (hH : ∀ e q p, hint.map (val e q p) = pops)
-    (hon : ∀ (rd : Reader) e q p, WordsAt rd e ws → LoadHolds rd q qFold fold →
-      (Atom.frameAddr (.n P) ((List.range 13).map fun c ↦ V.n (O + c))).Holds rd (val e q p) →
-      ∀ a, Stmt.atom a ∈ A → a.Holds rd (val e q p))
-    (hex : ∀ (rd : Reader) e q p, ∀ a, Stmt.atom a ∈ A → a.Exact rd (val e q p)) :
+/-- **The state's digest is the row's leaf digest.** -/
+theorem leafState_digest (hrow : row.length = rowLen (levelBase i) (levelFolds i)) :
+    digest320Of (leafState i row) = leafDigest row := by
+  rcases i with _ | i
+  · have h64 : row.length = 64 := hrow
+    have hdig := leafDigest_cells (cs := (List.range 32).map (rowCell row)) (z := 2)
+      (cellsBytes_packed row 32 h64) (by rw [h64]; decide) (by rw [h64]) pad2_bytes
+    rw [show row.length / 17 + 1 = 4 by rw [h64]] at hdig
+    rw [leafState, if_pos rfl, leafCells_eq h64]
+    exact hdig.symm
+  · have h96 : row.length = 96 := hrow
+    have hdig := leafDigest_cells (cs := (List.range 48).map (rowCell row)) (z := 4)
+      (cellsBytes_packed row 48 h96) (by rw [h96]; decide) (by rw [h96]) pad3_bytes
+    rw [show row.length / 17 + 1 = 6 by rw [h96]] at hdig
+    rw [leafState, if_neg (Nat.succ_ne_zero i), leafCells_eq h96]
+    exact hdig.symm
+
+/-- **The run starts with the row's leaf digest**, in the odd layout. -/
+theorem leafRunW_node (hrow : row.length = rowLen (levelBase i) (levelFolds i)) {j : ℕ}
+    (hj : j < 3) : (leafRunW i row).getD j 0 = (digestOdd (leafDigest row)).getD j 0 := by
+  rw [getD_leafRunW (by omega), ← leafState_digest hrow]
+  exact digestOdd_digest320Of _ ⟨j, by omega⟩ hj
+
+/-! ## A leaf run and its address, placed -/
+
+/-- No atom of the block is late (`isLate`). -/
+def noLateB (sts : List (ℕ × ℕ)) (ss : List Stmt) : Bool :=
+  (atomsOf ss).all fun a ↦ !isLate sts a
+
+theorem notLate_of {sts : List (ℕ × ℕ)} {ss : List Stmt} (h : noLateB sts ss = true) {a : Atom}
+    (ha : Stmt.atom a ∈ ss) : isLate sts a = false := by
+  have := List.all_eq_true.mp h a (mem_atomsOf.mpr ha)
+  simpa using this
+
+/-- **A function whose body is a leaf run `R`, then the address of a run of its frame, is complete
+placed**: `R` loads `N` words through its first parameter and stores at its second's fold cell,
+its values are numbered below `P` and it hints one row, into the cells `hint`. On the words `ws`
+at the first and `fold` at the fold cell, where every valuation of `R` from the hinted words `h`
+satisfies its late atoms and holds `run` in the cells from `O`, the function returns the address
+of those cells, by a tree that pops `h`'s words and is exact. -/
+private theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : Fn}
+    (hf : coreProgram.find? f = some fn) (hpar : fn.params = pcsLeafParams) {R : List Stmt}
+    {hint : List V} {P O N : ℕ} (hb : fn.body = (R ⧺ leafEnd P O) ⧺ [.ret [.n (P + 1)]])
+    (hok : runOk [(0, 0, N)] [(1, qFold)] (R ⧺ [.ret []]) 2 [] [] = true)
+    (hlo : (atomsOf R).all (fun a ↦ a.vals.all (below P)) = true) (hOP : O + 13 ≤ P)
+    (hwit : witsOf R = [("pcs_rows", hint)]) {ws run : List E} {fold : E} (hws : ws.length = N)
+    (hrun : run.length = 13) {h : Val} (hK : ∀ v, (h v).limb 2 = 0) (eqwE queryE : ℕ)
+    (Lin : Main.Layout) (heqw : (eqwE, ws) ∈ Lin) (hq : (queryE + qFold, [fold]) ∈ Lin)
+    (hlate : ∀ (rd : Reader) (τ : Val), WordsAt rd (τ (.n 0)) ws →
+      LoadHolds rd (τ (.n 1)) qFold fold →
+      (∀ a, Stmt.atom a ∈ R → isLate [(1, qFold)] a = false → a.Holds rd τ) →
+      (∀ v ∈ hint, τ v = h v) → LimbsAt τ R →
+      (∀ a, Stmt.atom a ∈ R → a.Holds rd τ) ∧ ∀ c < 13, τ (.n (O + c)) = run.getD c 0) :
     CompleteAtFBT Deployed.fs cert 16 f (fun _ ↦ Lin)
       [ofK (addressOfIndex eqwE), ofK (addressOfIndex queryE)]
       (fun fp rets Lout ↦ rets = [ofK (addressOfIndex (fp + cert f (.n O)))] ∧
         Lout = [(fp + cert f (.n O), run)])
-      (PopsExact [("pcs_rows", pops)]) (Deployed.fs f) := by
-  have hrunA : ∃ a, Stmt.atom a ∈ A ∧ atomRun? a = some (V.n O, 13) :=
-    exists_of_mem_runsOf (by rw [S.runs]; exact List.mem_singleton_self _)
+      (PopsExact [("pcs_rows", hint.map h)]) (Deployed.fs f) := by
+  -- the run's atoms: each passes the check, and names values below `P`
+  obtain ⟨A, vs, hRA, hA⟩ := runOk_atoms _ _ _ _ hok
+  have hR' : R = A.map Stmt.atom := (List.append_inj' hRA rfl).1
+  have hAR : AllAtoms R := fun s hs ↦ by
+    rw [hR'] at hs
+    obtain ⟨a, -, rfl⟩ := List.mem_map.mp hs
+    exact ⟨a, rfl⟩
+  have hk : ∀ a, Stmt.atom a ∈ R →
+      ∃ k zs ts, atomOk [(0, 0, N)] [(1, qFold)] k zs ts a = true := fun a ha ↦ by
+    rw [hR'] at ha
+    obtain ⟨b, hb', e⟩ := List.mem_map.mp ha
+    obtain rfl := Stmt.atom.inj e
+    exact hA b hb'
+  have hbel : ∀ a, Stmt.atom a ∈ R → ∀ v ∈ a.vals, ∃ j < P, v = .n j := fun a ha v hv ↦
+    below_eq (List.all_eq_true.mp (List.all_eq_true.mp hlo a (mem_atomsOf.mpr ha)) v hv)
+  have hwm : Stmt.atom (.hint (.witness "pcs_rows" (.stack hint))) ∈ R := by
+    have hm : ("pcs_rows", hint) ∈ witsOf R := by rw [hwit]; exact List.mem_singleton_self _
+    obtain ⟨a, ha, hw⟩ := List.mem_flatMap.mp hm
+    cases a with
+    | hint x =>
+      cases x with
+      | witness s d =>
+        cases d with
+        | stack cells =>
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (List.mem_singleton.mp hw)
+          exact mem_atomsOf.mp ha
+        | heap => simp [atomWit] at hw
+      | _ => simp [atomWit] at hw
+    | _ => simp [atomWit] at hw
+  have mEnd : ∀ {a : Atom}, Stmt.atom a ∈ leafEnd P O →
+      a = .frameAddr (.n P) ((List.range 13).map fun c ↦ .n (O + c)) ∨
+        a = .copy (.n (P + 1)) (.n P) := fun ha ↦ by
+    simpa only [leafEnd, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] using ha
+  have hna : ∀ a, Stmt.atom a ∈ R ⧺ leafEnd P O → atomAllocB a = false := fun a ha ↦ by
+    rcases List.mem_append.mp ha with ha | ha
+    · obtain ⟨k, zs, ts, hk⟩ := hk a ha
+      exact (atomOk_kind hk).1
+    · rcases mEnd ha with rfl | rfl <;> rfl
+  have hrunA : ∃ a, Stmt.atom a ∈ R ⧺ leafEnd P O ∧ atomRun? a = some (V.n O, 13) :=
+    ⟨_, List.mem_append_right _ List.mem_cons_self, rfl⟩
   have hfit : cert f (.n O) + 13 ≤ Deployed.fs f := by
     obtain ⟨a, ha, hra⟩ := hrunA
     cases a with
@@ -115,10 +192,8 @@ theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : F
           exact List.mem_append_left _ ha))
         omega
     | _ => cases hra
-  refine runLeaf_placedF hf hb hA (fun a ha ↦ noAlloc_of_all S.noAlloc ha) hrunA hfit hrun
+  refine runLeaf_placedF hf hb (allAtoms_append hAR (leafEnd_atoms P O)) hna hrunA hfit hrun
     fun fp rd _ hLo hLi ↦ ?_
-  obtain ⟨σ, hσ⟩ : ∃ σ, σ = val (ofK (addressOfIndex eqwE)) (ofK (addressOfIndex queryE))
-    (ofK (addressOfIndex (fp + cert f (.n O)))) := ⟨_, rfl⟩
   have hRun := hLo (fp + cert f (.n O), run) (List.mem_singleton_self _)
   have hEq := hLi (eqwE, ws) heqw
   have hFo := hLi (queryE + qFold, [fold]) hq
@@ -129,59 +204,332 @@ theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : F
     have h := (hFo 0 (by simp)).2
     rw [Main.addr_ofK, Nat.add_zero] at h
     exact ⟨ofK_isInK _, by rw [Main.addr_ofK]; exact h⟩
-  have hF : (Atom.frameAddr (.n P) ((List.range 13).map fun c ↦ V.n (O + c))).Holds rd σ := by
-    refine ⟨by rw [hσ, hP]; exact ofK_isInK _, fun c hc w hw ↦ ?_⟩
-    have hc13 : c < 13 := by simpa using hc
-    have hcr : c < run.length := by rw [hrun]; exact hc13
-    rw [hσ, hP] at hw
-    rw [Option.some.inj (hw.symm.trans (hRun c hcr).2), List.getElem_map, List.getElem_range,
-      hσ, hO _ _ _ c hc13, List.getD_eq_getElem _ _ hcr]
-  refine ⟨σ, ?_, ?_, hσ ▸ hon rd _ _ _ hW hFold (hσ ▸ hF), fun a ha q hq' ↦ ?_,
-    fun a ha q hq' ↦ ?_, ?_, hσ ▸ hex rd _ _ _⟩
-  · rw [hpar, hσ]
-    show [val _ _ _ (.n (val% «pcs_leaf0» «pcs_leaf1» "eqw")),
-      val _ _ _ (.n (val% «pcs_leaf0» «pcs_leaf1» "query"))] = _
-    rw [h0, h1]
-  · rw [hσ]
-    show [val _ _ _ (.n (P + 1))] = _
-    rw [hD]
-  · have hm := mem_addrsOf ha hq'
-    rw [S.addrs, List.mem_singleton] at hm
-    subst hm
-    rw [hσ]
-    exact hP _ _ _
-  · have hm := List.all_eq_true.mp S.loads q (mem_loadsOf ha hq')
-    obtain ⟨v, off⟩ := q
-    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hm
-    rcases hm with ⟨rfl, hoff⟩ | ⟨rfl, rfl⟩
-    · refine ⟨eqwE + off, ?_, (eqwE, ws), heqw, Nat.le_add_right _ _, ?_⟩
-      · show (σ (.n (val% «pcs_leaf0» «pcs_leaf1» "eqw"))).limb 0 * addressOfIndex off = _
-        rw [hσ, h0]
-        exact Main.addr_ofK _ _
-      · show eqwE + off < eqwE + ws.length
-        omega
-    · refine ⟨queryE + qFold, ?_, (queryE + qFold, [fold]), hq, le_rfl, ?_⟩
-      · show (σ (.n (val% «pcs_leaf0» «pcs_leaf1» "query"))).limb 0 * addressOfIndex qFold = _
-        rw [hσ, h1]
-        exact Main.addr_ofK _ _
-      · show queryE + qFold < queryE + qFold + 1
-        omega
-  · rw [popsOf_of_wits rd σ S.noHeap, S.wits, hσ]
-    show [("pcs_rows", hint.map (val _ _ _))] = _
-    rw [hH]
+  -- the run's valuation, from the arguments and the hinted words
+  have hI : RunInv rd [(0, 0, N)] [(1, qFold)] [] [] 2
+      (fun v ↦ [ofK (addressOfIndex eqwE), ofK (addressOfIndex queryE)].getD v.idx 0) :=
+    ⟨fun q hq ↦ by obtain rfl := List.mem_singleton.mp hq; exact Nat.zero_lt_two,
+      fun s hs ↦ by obtain rfl := List.mem_singleton.mp hs; exact Nat.one_lt_two,
+      fun q hq ↦ by
+        obtain rfl := List.mem_singleton.mp hq
+        exact ⟨ofK_isInK _, fun off _ ho ↦ by
+          show (rd ((ofK (addressOfIndex eqwE)).limb 0 * addressOfIndex off)).isSome = true
+          rw [(hW off (by rw [hws]; exact ho)).2]
+          rfl⟩,
+      fun j hj ↦ absurd hj (by simp), fun r hr ↦ absurd hr (by simp)⟩
+  obtain ⟨τ', h1, h2, h3, h4⟩ := exists_run (rd := rd) hK (R ⧺ [.ret []]) 2 [] [] _ hok hI
+  have e0 : τ' (.n 0) = ofK (addressOfIndex eqwE) := h1 0 (by decide)
+  have e1 : τ' (.n 1) = ofK (addressOfIndex queryE) := h1 1 (by decide)
+  have mR : ∀ {s : Stmt}, s ∈ R → s ∈ R ⧺ [Stmt.ret []] := fun hs ↦ List.mem_append_left _ hs
+  obtain ⟨hall, hrun'⟩ := hlate rd τ' (by rw [e0]; exact hW) (by rw [e1]; exact hFold)
+    (fun a ha hs ↦ h2 a (mR ha) hs) (fun v hv ↦ h3 _ _ (mR hwm) v hv)
+    (fun w cells hm ↦ h4 w cells (mR hm))
+  -- the address, set on the values from `P` on
+  obtain ⟨p, hp⟩ : ∃ p : E, p = ofK (addressOfIndex (fp + cert f (.n O))) := ⟨_, rfl⟩
+  obtain ⟨τ, hτ⟩ : ∃ τ : Val, τ = fun v ↦ if P ≤ v.idx then p else τ' v := ⟨_, rfl⟩
+  have tlo : ∀ j < P, τ (.n j) = τ' (.n j) := fun j hj ↦ by
+    rw [hτ]
+    show (if P ≤ j then p else τ' (.n j)) = τ' (.n j)
+    exact if_neg (Nat.not_le.mpr hj)
+  have tP : τ (.n P) = p := by
+    rw [hτ]
+    show (if P ≤ P then p else τ' (.n P)) = p
+    exact if_pos le_rfl
+  have tP1 : τ (.n (P + 1)) = p := by
+    rw [hτ]
+    show (if P ≤ P + 1 then p else τ' (.n (P + 1))) = p
+    exact if_pos (Nat.le_succ P)
+  have tat : ∀ a, Stmt.atom a ∈ R → ∀ v ∈ a.vals, τ v = τ' v := fun a ha v hv ↦ by
+    obtain ⟨j, hj, rfl⟩ := hbel a ha v hv
+    exact tlo j hj
+  refine ⟨τ, ?_, ?_, fun a ha ↦ ?_, fun a ha q hq' ↦ ?_, fun a ha q hq' ↦ ?_, ?_, fun a ha ↦ ?_⟩
+  · rw [hpar]
+    show [τ (.n 0), τ (.n 1)] = _
+    rw [tlo 0 (by omega), tlo 1 (by omega), e0, e1]
+  · show [τ (.n (P + 1))] = _
+    rw [tP1, hp]
+  · rcases List.mem_append.mp ha with ha | ha
+    · exact (atom_congr a (tat a ha)).mpr (hall a ha)
+    · rcases mEnd ha with rfl | rfl
+      · refine ⟨by rw [tP, hp]; exact ofK_isInK _, fun c hc w hw ↦ ?_⟩
+        have hc13 : c < 13 := by simpa using hc
+        have hcr : c < run.length := by rw [hrun]; exact hc13
+        rw [tP, hp] at hw
+        rw [Option.some.inj (hw.symm.trans (hRun c hcr).2), List.getElem_map, List.getElem_range,
+          tlo _ (by omega), hrun' c hc13, List.getD_eq_getElem _ _ hcr]
+      · show τ (.n (P + 1)) = τ (.n P)
+        rw [tP, tP1]
+  · rcases List.mem_append.mp ha with ha | ha
+    · obtain ⟨k, zs, ts, hk⟩ := hk a ha
+      rw [(atomOk_kind hk).2.1] at hq'
+      cases hq'
+    · rcases mEnd ha with rfl | rfl
+      · obtain rfl := Option.some.inj hq'
+        show τ (.n P) = ofK (addressOfIndex (fp + cert f (.n O)))
+        rw [tP, hp]
+      · cases hq'
+  · rcases List.mem_append.mp ha with ha | ha
+    · obtain ⟨k, zs, ts, hk⟩ := hk a ha
+      rcases (atomOk_kind hk).2.2 q hq' with ⟨r, hr, eq1, -, e3⟩ | ⟨s, hs, eq1, eq2⟩
+      · obtain rfl := List.mem_singleton.mp hr
+        have e3' : q.2 < N := e3
+        refine ⟨eqwE + q.2, ?_, (eqwE, ws), heqw, Nat.le_add_right _ _, ?_⟩
+        · rw [eq1]
+          show (τ (.n 0)).limb 0 * addressOfIndex q.2 = addressOfIndex (eqwE + q.2)
+          rw [tlo 0 (by omega), e0]
+          exact Main.addr_ofK _ _
+        · show eqwE + q.2 < eqwE + ws.length
+          omega
+      · obtain rfl := List.mem_singleton.mp hs
+        refine ⟨queryE + qFold, ?_, (queryE + qFold, [fold]), hq, le_rfl, ?_⟩
+        · rw [eq1, eq2]
+          show (τ (.n 1)).limb 0 * addressOfIndex qFold = addressOfIndex (queryE + qFold)
+          rw [tlo 1 (by omega), e1]
+          exact Main.addr_ofK _ _
+        · show queryE + qFold < queryE + qFold + 1
+          omega
+    · rcases mEnd ha with rfl | rfl <;> cases hq'
+  · have hnh : (atomsOf (R ⧺ leafEnd P O)).all (fun a ↦ !heapWitB a) = true :=
+      List.all_eq_true.mpr fun a ha ↦ by
+        rcases List.mem_append.mp (mem_atomsOf.mp ha) with ha | ha
+        · obtain ⟨k, zs, ts, hk⟩ := hk a ha
+          cases a with
+          | hint x =>
+            cases x with
+            | witness s d =>
+              cases d with
+              | stack cells => rfl
+              | heap => simp [atomOk] at hk
+            | _ => rfl
+          | _ => rfl
+        · rcases mEnd ha with rfl | rfl <;> rfl
+    have hwits : witsOf (R ⧺ leafEnd P O) = [("pcs_rows", hint)] := by
+      show (atomsOf (R ++ leafEnd P O)).flatMap atomWit = _
+      rw [atomsOf_append, List.flatMap_append]
+      exact (congrArg (· ++ (atomsOf (leafEnd P O)).flatMap atomWit) hwit).trans rfl
+    rw [popsOf_of_wits rd τ hnh, hwits]
+    show [("pcs_rows", hint.map τ)] = _
+    rw [List.map_congr_left fun v hv ↦ (tat _ hwm v (by
+      simpa [Atom.vals, Hint.vals, Dest.vals] using hv)).trans (h3 _ _ (mR hwm) v hv)]
+  · rcases List.mem_append.mp ha with ha | ha
+    · obtain ⟨k, zs, ts, hk⟩ := hk a ha
+      cases a with
+      | hint x =>
+        cases x with
+        | witness s d => trivial
+        | limbs w cells =>
+          show cells.map τ = (List.range cells.length).map fun j ↦
+            ofK ([(τ w).limb 0, (τ w).limb 1, (τ w).limb 2].getD j 0)
+          refine List.ext_getElem (by simp) fun c hc _ ↦ ?_
+          have hc' : c < cells.length := by simpa using hc
+          rw [List.getElem_map, List.getElem_map, List.getElem_range,
+            tat _ ha cells[c] (by simp [Atom.vals, Hint.vals]),
+            tat _ ha w (by simp [Atom.vals, Hint.vals])]
+          exact h4 w cells (mR ha) c hc'
+        | _ => simp [atomOk] at hk
+      | _ => trivial
+    · rcases mEnd ha with rfl | rfl <;> trivial
+
+/-! ## The two runs -/
+
+/-- The words a leaf's hint gives the cells from the value `2`: the row's cells. -/
+def leafHint (row : List K) : Val := fun v ↦ rowCell row (v.idx - 2)
+
+theorem map_leafHint (n : ℕ) :
+    ((List.range n).map fun j ↦ V.n (2 + j)).map (leafHint row) =
+      (List.range n).map (rowCell row) := by
+  rw [List.map_map]
+  exact List.map_congr_left fun j _ ↦ congrArg (rowCell row) (Nat.add_sub_cancel_left ..)
+
+/-- A frame's hinted cells are the row's, where its hint gave them. -/
+private theorem cells_of_hint {τ : Val} {n : ℕ}
+    (hH : ∀ v ∈ (List.range n).map (fun j ↦ V.n (2 + j)), τ v = leafHint row v) :
+    ∀ j < n, τ (.n (2 + j)) = rowCell row j := fun j hj ↦ by
+  rw [hH _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)]
+  exact congrArg (rowCell row) (Nat.add_sub_cancel_left ..)
+
+private theorem leaf0_run :
+    runOk [(0, 0, 24)] [(1, qFold)] (pcsLeaf0R ⧺ [.ret []]) 2 [] [] = true :=
+  runOk_of_body rfl (by decide +kernel)
+
+private theorem leaf0_below : (atomsOf pcsLeaf0R).all
+    (fun a ↦ a.vals.all (below (val% «pcs_leaf0» "node"))) = true := by decide +kernel
+
+private theorem leaf0_wits :
+    witsOf pcsLeaf0R = [("pcs_rows", (List.range 32).map fun j ↦ .n (2 + j))] := by
+  decide +kernel
+
+private theorem leaf0_noLate :
+    noLateB [(1, qFold)] (pcsLeaf0H ⧺ l0LoadT (.n 0) 120 eqw0) = true := by decide +kernel
+
+/-- **`pcs_leaf0`'s run at an honest row**: on the level's weights and the row's fold in the fold
+cell, a valuation from the row's cells satisfies every atom, and its last state is the row's. -/
+private theorem leaf0_late (h64 : row.length = 64) {alphas : List E} (hal : alphas.length = 6)
+    {rd : Reader} {τ : Val} (hW : WordsAt rd (τ (.n 0)) (l0Weights alphas))
+    (hF : LoadHolds rd (τ (.n 1)) qFold (foldRow (lanesOf 1 row) alphas))
+    (hns : ∀ a, Stmt.atom a ∈ pcsLeaf0R → isLate [(1, qFold)] a = false → a.Holds rd τ)
+    (hH : ∀ v ∈ (List.range 32).map (fun j ↦ V.n (2 + j)), τ v = leafHint row v)
+    (hl : LimbsAt τ pcsLeaf0R) :
+    (∀ a, Stmt.atom a ∈ pcsLeaf0R → a.Holds rd τ) ∧
+      ∀ c < 13, τ (.n (val% «pcs_leaf0» "digest" + c)) = (leafRunW 0 row).getD c 0 := by
+  have hc := cells_of_hint hH
+  have mH : ∀ {s : Stmt}, s ∈ pcsLeaf0H → s ∈ pcsLeaf0R := fun h ↦ by
+    simp only [pcsLeaf0R, List.mem_append]; tauto
+  have mL : ∀ {s : Stmt}, s ∈ l0LoadT (.n 0) 120 eqw0 → s ∈ pcsLeaf0R := fun h ↦ by
+    simp only [pcsLeaf0R, List.mem_append]; tauto
+  have mF : ∀ {s : Stmt}, s ∈ l0FoldT 0 120 2 144 → s ∈ pcsLeaf0R := fun h ↦ by
+    simp only [pcsLeaf0R, List.mem_append]; tauto
+  have hHA : ∀ a, Stmt.atom a ∈ pcsLeaf0H → a.Holds rd τ := fun a ha ↦
+    hns a (mH ha) (notLate_of leaf0_noLate (List.mem_append_left _ ha))
+  have hLA : ∀ a, Stmt.atom a ∈ l0LoadT (.n 0) 120 eqw0 → a.Holds rd τ := fun a ha ↦
+    hns a (mL ha) (notLate_of leaf0_noLate (List.mem_append_right _ ha))
+  have hFA := l0Fold_late (sts := [(1, qFold)]) (fun a ha ↦ hns a (mF ha))
+    (fun w cells h ↦ hl w cells (mF h))
+  obtain ⟨hS, htop⟩ := pcsLeaf0H_sound hHA
+  have hE : FoldTabAt rd 1 (τ (.n 0)) alphas := by
+    rw [FoldTabAt, if_pos rfl]
+    exact hW
+  have hfold := l0Fold_sound (z := 0) (w := 120) (b := 2) (D := 144) (by decide) hFA l0Prep_zero
+    (fun c hc' ↦ htop c hc') hal (l0Load_sound hLA hal hE)
+  rw [l0Row_of_hint (by decide) h64 rfl l0Prep_zero fun j hj ↦
+    (hc j hj).trans (by rw [Nat.zero_div, Nat.zero_add])] at hfold
+  refine ⟨fun a ha ↦ ?_, fun c hc13 ↦ ?_⟩
+  · simp only [pcsLeaf0R, List.mem_append, List.mem_singleton, Stmt.atom.injEq] at ha
+    rcases ha with ((h | h) | h) | rfl
+    · exact hHA a h
+    · exact hLA a h
+    · exact hFA a h
+    · show LoadHolds rd (τ (.n 1)) qFold (τ (.n (l0Val 0 144)))
+      rw [hfold]
+      exact hF
+  · rw [show (List.range 32).map (fun j ↦ τ (.n (2 + j))) = LeanVM.Guest.Prover.leafCells row by
+      rw [leafCells_eq h64]
+      exact List.map_congr_left fun j hj ↦ hc j (List.mem_range.mp hj)] at hS
+    rw [getD_leafRunW hc13, leafState, if_pos rfl]
+    exact hS ⟨c, hc13⟩
+
+private theorem leaf1_run :
+    runOk [(0, 0, 32)] [(1, qFold)] (pcsLeaf1R ⧺ [.ret []]) 2 [] [] = true :=
+  runOk_of_body rfl (by decide +kernel)
+
+private theorem leaf1_below : (atomsOf pcsLeaf1R).all
+    (fun a ↦ a.vals.all (below (val% «pcs_leaf1» "node"))) = true := by decide +kernel
+
+private theorem leaf1_wits :
+    witsOf pcsLeaf1R = [("pcs_rows", (List.range 48).map fun j ↦ .n (2 + j))] := by
+  decide +kernel
+
+private theorem leaf1_noLate :
+    noLateB [(1, qFold)] (pcsLeaf1H ⧺ dotT (.n 0) 341 (oqLane 181) 32) = true := by
+  decide +kernel
+
+/-- A later row off a frame whose hinted cells are the row's. -/
+private theorem oqRow_of_hint {τ : Val} (h96 : row.length = 96)
+    (hc : ∀ j < 48, τ (.n (2 + j)) = rowCell row j) : oqRow pl1Oq 2 τ = row := by
+  have hn : pl1Oq.ncells = 48 := rfl
+  refine List.ext_getElem (by rw [length_oqRow, h96, hn]) fun j h1 h2 ↦ ?_
+  have hj : j < 2 * pl1Oq.ncells := by rwa [length_oqRow] at h1
+  have hg := getD_oqRow pl1Oq 2 τ hj
+  rw [List.getD_eq_getElem _ _ h1, hc _ (by omega)] at hg
+  rw [hg, ← List.getD_eq_getElem row 0 h2]
+  split
+  · show row.getD (2 * (j / 2)) 0 = _
+    rw [show 2 * (j / 2) = j by omega]
+  · show row.getD (2 * (j / 2) + 1) 0 = _
+    rw [show 2 * (j / 2) + 1 = j by omega]
+
+/-- **The lanes' checks in `K` hold** where the hinted cells are an honest row's and the hinted
+limbs their word's: a pair's middle cell has a zero top limb. -/
+private theorem leaf1_splits {rd : Reader} {τ : Val}
+    (hns : ∀ a, Stmt.atom a ∈ oqSplitsT pl1Oq 2 181 → isLate [(1, qFold)] a = false →
+      a.Holds rd τ)
+    (hl : LimbsAt τ (oqSplitsT pl1Oq 2 181)) (hc : ∀ j < 48, τ (.n (2 + j)) = rowCell row j) :
+    ∀ a, Stmt.atom a ∈ oqSplitsT pl1Oq 2 181 → a.Holds rd τ := by
+  intro a ha
+  by_cases hs : isLate [(1, qFold)] a = false
+  · exact hns a ha hs
+  obtain ⟨_, hb, ha'⟩ := List.mem_flatten.mp ha
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hb
+  have hq : q < 16 := List.mem_range.mp hq
+  have mem : ∀ {s : Stmt}, s ∈ oqSplitT 2 q (181 + 10 * q) → s ∈ oqSplitsT pl1Oq 2 181 :=
+    fun hs ↦ List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨q, List.mem_range.mpr hq, rfl⟩, hs⟩
+  have a1 := hns (.add (.n (181 + 10 * q + 1)) (.n (2 + 3 * q + 1)) (.n (181 + 10 * q)))
+    (mem (by simp [oqSplitT])) rfl
+  have c2 := hns (.const (.n (181 + 10 * q + 2)) yInvW) (mem (by simp [oqSplitT])) rfl
+  have m3 := hns (.mul (.n (181 + 10 * q + 3)) (.n (181 + 10 * q + 1)) (.n (181 + 10 * q + 2)))
+    (mem (by simp [oqSplitT])) rfl
+  simp only [Atom.Holds] at a1 c2 m3
+  have h0 : τ (.n (181 + 10 * q)) = ofK ((τ (.n (2 + 3 * q + 1))).limb 0) :=
+    hl (.n (2 + 3 * q + 1)) [.n (181 + 10 * q)] (mem (by simp [oqSplitT])) 0 (by simp)
+  have hx : τ (.n (2 + 3 * q + 1)) = rowCell row (3 * q + 1) := by
+    rw [Nat.add_assoc]
+    exact hc _ (by omega)
+  have h3 : τ (.n (181 + 10 * q + 3)) = ofK ((rowCell row (3 * q + 1)).limb 1) := by
+    rw [m3, a1, c2, h0, hx, show yInvW = y⁻¹ from word_y_inv]
+    exact split_hi rfl
+  unfold oqSplitT at ha'
+  simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha'
+  rcases ha' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  any_goals exact absurd rfl hs
+  exact ⟨h0 ▸ ofK_isInK _, h3 ▸ ofK_isInK _⟩
+
+/-- **`pcs_leaf1`'s run at an honest row**: on the eq table and the row's fold in the fold cell,
+a valuation from the row's cells satisfies every atom, and its last state is the row's. -/
+private theorem leaf1_late (h96 : row.length = 96) {alphas : List E} (hal : alphas.length = 5)
+    {rd : Reader} {τ : Val} (hW : WordsAt rd (τ (.n 0)) (eqKernel alphas))
+    (hF : LoadHolds rd (τ (.n 1)) qFold (foldRow (lanesOf 0 row) alphas))
+    (hns : ∀ a, Stmt.atom a ∈ pcsLeaf1R → isLate [(1, qFold)] a = false → a.Holds rd τ)
+    (hH : ∀ v ∈ (List.range 48).map (fun j ↦ V.n (2 + j)), τ v = leafHint row v)
+    (hl : LimbsAt τ pcsLeaf1R) :
+    (∀ a, Stmt.atom a ∈ pcsLeaf1R → a.Holds rd τ) ∧
+      ∀ c < 13, τ (.n (val% «pcs_leaf1» "digest" + c)) = (leafRunW (i + 1) row).getD c 0 := by
+  have hc := cells_of_hint hH
+  have mH : ∀ {s : Stmt}, s ∈ pcsLeaf1H → s ∈ pcsLeaf1R := fun h ↦ by
+    simp only [pcsLeaf1R, List.mem_append]; tauto
+  have mS : ∀ {s : Stmt}, s ∈ oqSplitsT pl1Oq 2 181 → s ∈ pcsLeaf1R := fun h ↦ by
+    simp only [pcsLeaf1R, List.mem_append]; tauto
+  have mD : ∀ {s : Stmt}, s ∈ dotT (.n 0) 341 (oqLane 181) 32 → s ∈ pcsLeaf1R := fun h ↦ by
+    simp only [pcsLeaf1R, List.mem_append]; tauto
+  have hHA : ∀ a, Stmt.atom a ∈ pcsLeaf1H → a.Holds rd τ := fun a ha ↦
+    hns a (mH ha) (notLate_of leaf1_noLate (List.mem_append_left _ ha))
+  have hDA : ∀ a, Stmt.atom a ∈ dotT (.n 0) 341 (oqLane 181) 32 → a.Holds rd τ := fun a ha ↦
+    hns a (mD ha) (notLate_of leaf1_noLate (List.mem_append_right _ ha))
+  have hSA := leaf1_splits (fun a ha ↦ hns a (mS ha)) (fun w cells h ↦ hl w cells (mS h)) hc
+  obtain ⟨hS, htop⟩ := pcsLeaf1H_sound hHA
+  have hE : EqwAt rd (τ (.n 0)) alphas := fun l hl' ↦
+    hW l (by rw [eqKernel_length]; exact hl')
+  have hfold := oqFold_sound (s := pl1Oq) (b := 2) (S := 181) (D := 341) (eqw := .n 0)
+    (by decide) (by decide) hSA hDA (fun j hj ↦ htop j (by
+      have : pl1Oq.ncells = 48 := rfl
+      omega)) hal hE
+  rw [oqRow_of_hint h96 hc] at hfold
+  refine ⟨fun a ha ↦ ?_, fun c hc13 ↦ ?_⟩
+  · simp only [pcsLeaf1R, List.mem_append, List.mem_singleton, Stmt.atom.injEq] at ha
+    rcases ha with ((h | h) | h) | rfl
+    · exact hHA a h
+    · exact hSA a h
+    · exact hDA a h
+    · show LoadHolds rd (τ (.n 1)) qFold (τ (.n (dotAcc 341 (pl1Oq.I - 1))))
+      rw [hfold]
+      exact hF
+  · rw [show (List.range 48).map (fun j ↦ τ (.n (2 + j))) = LeanVM.Guest.Prover.leafCells row by
+      rw [leafCells_eq h96]
+      exact List.map_congr_left fun j hj ↦ hc j (List.mem_range.mp hj)] at hS
+    rw [getD_leafRunW hc13, leafState, if_neg (Nat.succ_ne_zero i)]
+    exact hS ⟨c, hc13⟩
 
 /-! ## The functions, placed -/
 
 /-- **A leaf's pops**: the row's `pcs_rows` entry, its cells. -/
 def leafPops (row : List K) : List Pop := [("pcs_rows", LeanVM.Guest.Prover.leafCells row)]
 
-/-- **Level `i`'s leaf function, placed**: on the words `ws` its rows fold by at `eqwE` and the
-fold cell of the record at `queryE`, which holds the row's fold against `ws`. -/
+/-- **Level `i`'s leaf function, placed**: on what its rows fold by at the challenges `alphas`
+(`foldTabW`) at `eqwE` and the fold cell of the record at `queryE`, which holds the row's
+fold. -/
 theorem pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {row : List K}
-    (hrow : row.length = rowLen (levelBase i) (levelFolds i)) {ws : List E}
-    (hws : ws.length = foldTabLen (levelBase i) (levelFolds i)) (eqwE queryE : ℕ)
-    (Lin : Main.Layout)
-    (heqw : (eqwE, ws) ∈ Lin) (hq : (queryE + qFold, [leafFoldW i row ws]) ∈ Lin) :
+    (hrow : row.length = rowLen (levelBase i) (levelFolds i)) {alphas : List E}
+    (hal : alphas.length = levelFolds i) (eqwE queryE : ℕ) (Lin : Main.Layout)
+    (heqw : (eqwE, foldTabW (levelBase i) alphas) ∈ Lin)
+    (hq : (queryE + qFold, [foldRow (lanesOf (levelBase i) row) alphas]) ∈ Lin) :
     CompleteAtFBT Deployed.fs cert 16 (leafFn i) (fun _ ↦ Lin)
       [ofK (addressOfIndex eqwE), ofK (addressOfIndex queryE)]
       (fun fp rets Lout ↦
@@ -191,57 +539,30 @@ theorem pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {row : 
   have hrun : (leafRunW i row).length = 13 := by simp [leafRunW]
   rcases i with _ | i
   · obtain ⟨fn, hf, hp, hb⟩ := pcs_leaf_fn (i := 0) (by decide)
-    exact leaf_placedF_of hR (f := leafFn 0) hf hp (A := pcsLeaf0A)
-        (by rw [hb]; rfl) pcsLeaf0A_atoms
-      leaf0_shape (hws.trans (by decide)) hrun eqwE queryE Lin heqw hq
-      (fun e q p ↦ leafVal 0 e q p row ws) (fun _ _ _ ↦ leafVal_eqw) (fun _ _ _ ↦ leafVal_query)
-      (fun _ _ _ ↦ leafVal_addr) (fun _ _ _ ↦ leafVal_ret) (fun _ _ _ _ hc ↦ leafVal_run hc)
-      (fun _ _ _ ↦ leafVal_hint hrow) (fun _ _ _ _ hW hFo hF ↦ leafA_honest hrow hws hW hFo hF)
-      (fun _ _ _ _ ↦ leafA_exact hrow)
+    have h64 : row.length = 64 := hrow
+    have hal6 : alphas.length = 6 := hal
+    have heqw' : (eqwE, l0Weights alphas) ∈ Lin := heqw
+    have hq' : (queryE + qFold, [foldRow (lanesOf 1 row) alphas]) ∈ Lin := hq
+    rw [leafPops, leafCells_eq h64, ← map_leafHint]
+    exact leaf_placedF_of hR (f := leafFn 0) hf hp (R := pcsLeaf0R) (by rw [hb]; rfl) leaf0_run
+      leaf0_below (by decide) leaf0_wits (length_l0Weights hal6) hrun
+      (fun _ ↦ rowCell_limb2 _ _) eqwE queryE Lin heqw' hq'
+      fun _ _ hW hF hns hH hl ↦ leaf0_late h64 hal6 hW hF hns hH hl
   · obtain ⟨fn, hf, hp, hb⟩ := pcs_leaf_fn (i := 1) (by decide)
+    have h96 : row.length = 96 := hrow
+    have hal5 : alphas.length = 5 := hal
+    have heqw' : (eqwE, eqKernel alphas) ∈ Lin := heqw
+    have hq' : (queryE + qFold, [foldRow (lanesOf 0 row) alphas]) ∈ Lin := hq
     have eF : leafFn (i + 1) = pcsLeafNames.getD 1 0 := by
-      rw [leafFn, ite_eq_right (Nat.succ_ne_zero i)]
+      rw [leafFn, if_neg (Nat.succ_ne_zero i)]
       rfl
-    have hN : foldTabLen (levelBase (i + 1)) (levelFolds (i + 1)) = 32 := by
-      rw [foldTabLen, levelBase, ite_eq_right (Nat.succ_ne_zero i),
-        ite_eq_right (show ¬ (0 : ℕ) = 1 by decide), levelFolds,
-        ite_eq_right (Nat.succ_ne_zero i)]
-      rfl
-    have hP' : ∀ e q p,
-        leafVal (i + 1) e q p row ws (.n (val% «pcs_leaf1» "node")) = p := fun e q p ↦ by
-      have h := leafVal_addr (i := i + 1) (eqw := e) (query := q) (p := p) (row := row) (ws := ws)
-      rwa [leafAddrV_succ] at h
-    have hD' : ∀ e q p, leafVal (i + 1) e q p row ws (.n (436 + 1)) = p := fun e q p ↦ by
-      have h := leafVal_ret (i := i + 1) (eqw := e) (query := q) (p := p) (row := row) (ws := ws)
-      rwa [leafAddrV_succ] at h
-    have hO' : ∀ e q p c, c < 13 → leafVal (i + 1) e q p row ws (.n (168 + c)) =
-        (leafRunW (i + 1) row).getD c 0 := fun e q p c hc ↦ by
-      have h := leafVal_run (i := i + 1) (eqw := e) (query := q) (p := p) (row := row) (ws := ws) hc
-      rwa [leafOut_succ] at h
-    have hH' : ∀ e q p, ((List.range 48).map fun j ↦ V.n (2 + j)).map
-        (leafVal (i + 1) e q p row ws) =
-          LeanVM.Guest.Prover.leafCells row := fun e q p ↦ by
-      have h := leafVal_hint (i := i + 1) (eqw := e) (query := q) (p := p) (ws := ws) hrow
-      rwa [leafHintVs, ite_eq_right (Nat.succ_ne_zero i)] at h
-    have hon' : ∀ (rd : Reader) e q p, WordsAt rd e ws →
-        LoadHolds rd q qFold (leafFoldW (i + 1) row ws) →
-        (Atom.frameAddr (.n (val% «pcs_leaf1» "node"))
-          ((List.range 13).map fun c ↦ V.n (val% «pcs_leaf1» "digest" + c))).Holds rd
-          (leafVal (i + 1) e q p row ws) →
-        ∀ a, Stmt.atom a ∈ pcsLeaf1A → a.Holds rd (leafVal (i + 1) e q p row ws) :=
-      fun rd e q p hW hFo hF ↦ by
-        have h := leafA_honest (i := i + 1) (rd := rd) (eqw := e) (query := q) (p := p) hrow hws hW
-          hFo (by rw [leafAddrV_succ, leafOut_succ]; exact hF)
-        rwa [leafA_succ] at h
-    have hex' : ∀ (rd : Reader) e q p, ∀ a, Stmt.atom a ∈ pcsLeaf1A →
-        a.Exact rd (leafVal (i + 1) e q p row ws) := fun rd e q p ↦ by
-      have h := leafA_exact (i := i + 1) (rd := rd) (eqw := e) (query := q) (p := p) (ws := ws) hrow
-      rwa [leafA_succ] at h
-    rw [eF, leafOut_succ]
-    exact leaf_placedF_of hR (f := pcsLeafNames.getD 1 0) hf hp (A := pcsLeaf1A) (by rw [hb]; rfl)
-      pcsLeaf1A_atoms leaf1_shape (hws.trans hN) hrun eqwE queryE Lin heqw hq
-      (fun e q p ↦ leafVal (i + 1) e q p row ws) (fun _ _ _ ↦ leafVal_eqw)
-      (fun _ _ _ ↦ leafVal_query) hP' hD' hO' hH' hon' hex'
+    have eO : leafOut (i + 1) = val% «pcs_leaf1» "digest" := by
+      rw [leafOut, if_neg (Nat.succ_ne_zero i)]
+    rw [eF, eO, leafPops, leafCells_eq h96, ← map_leafHint]
+    exact leaf_placedF_of hR (f := pcsLeafNames.getD 1 0) hf hp (R := pcsLeaf1R)
+      (by rw [hb]; rfl) leaf1_run leaf1_below (by decide) leaf1_wits
+      ((eqKernel_length alphas).trans (by rw [hal5])) hrun (fun _ ↦ rowCell_limb2 _ _) eqwE queryE
+      Lin heqw' hq' fun _ _ hW hF hns hH hl ↦ leaf1_late h96 hal5 hW hF hns hH hl
 
 end
 end LeanVM.Guest.B1.Pcs

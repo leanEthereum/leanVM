@@ -719,19 +719,6 @@ theorem loadHolds_query {slot off : ℕ} {v : E} (h : LoadHolds rd queries (off 
   rw [loadHolds_mul_gen_pow, Nat.add_comm]
   exact h
 
-/-- **A memory holding an iteration's words holds its loads.** -/
-theorem IterHeld.loads {j : ℕ} {d : PqIter} (h : IterHeld rd w n links queries j d) :
-    LoadsHeld rd (pqIterLoads links queries j d) := by
-  intro x hx
-  simp only [pqIterLoads, List.mem_cons, List.not_mem_nil, or_false] at hx
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
-  · exact loadHolds_query h.mark
-  · exact loadHolds_query h.qwins
-  · exact loadHolds_prev h.rwins
-  · exact loadHolds_query h.qfold
-  · exact loadHolds_prev h.rfold
-  · exact loadHolds_prev h.rleaf
-
 variable {D : ℕ → PqIter}
 
 end Rel

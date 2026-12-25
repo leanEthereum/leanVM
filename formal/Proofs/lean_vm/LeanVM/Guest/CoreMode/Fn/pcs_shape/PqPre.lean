@@ -129,7 +129,7 @@ public section
 
 theorem level1_positions :
     positionsB (fn% «pcs_level__L1_L6») (param% pcs_level "ls") (param% pcs_level "tabs")
-    (valf% «pcs_level» "pair") (valf% «pcs_level» "stored") (valf% «pcs_level» "fs0@3~3")
+    (valf% «pcs_level» "pair") (valf% «pcs_level» "stored") (valf% «pcs_level» "sqz_g")
     (valf% «pcs_level» "queries") = true ∧
     Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_tree__L1_L6» ||
       treeArgsB (valf% «pcs_level» "queries") (param% pcs_level "tabs") args)
@@ -138,7 +138,7 @@ theorem level1_positions :
 
 theorem level0_positions :
     positionsB (fn% «pcs_level__L0_L5») (param% pcs_level "ls") (param% pcs_level "tabs")
-    (valf% «pcs_level» "pair") (valf% «pcs_level» "stored") (valf% «pcs_level» "fs0@3~3")
+    (valf% «pcs_level» "pair") (valf% «pcs_level» "stored") (valf% «pcs_level» "sqz_g")
     (valf% «pcs_level» "queries") = true ∧
     Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_tree__L0_L5» ||
       treeArgsB (valf% «pcs_level» "queries") (param% pcs_level "tabs") args)
@@ -147,7 +147,7 @@ theorem level0_positions :
 
 theorem final_positions :
     positionsB (fn% «pcs_final») (param% pcs_final "ls") (param% pcs_final "tabs")
-    (val% «pcs_final» "pair") (val% «pcs_final» "stored") (val% «pcs_final» "fs0@4~2")
+    (val% «pcs_final» "pair") (val% «pcs_final» "stored") (val% «pcs_final» "sqz_g")
     (val% «pcs_final» "queries") = true ∧
     Res.sitesB (fun f args _ ↦ f != fn_idx% «pcs_tree__L0_L5» ||
       treeArgsB (val% «pcs_final» "queries") (param% pcs_final "tabs") args)

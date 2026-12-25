@@ -14,6 +14,10 @@ public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_open»
+import LeanVM.Guest.Data.ValNames.«pcs_open_loop0»
+import LeanVM.Guest.Data.ValNames.«pcs_open_loop1»
 import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 
@@ -29,7 +33,11 @@ compiler's numbering, equal to its core IR by a kernel check (`FnIs`):
   `openClose`), `openLoop0Body`, `openLoop1Body`: `pcs_open`, its loop over the levels between the
   first and the final one, and its loop over the glued weights;
 * `plusOneArms`: the arms of `pcs_open`'s dispatch of `plus_one_run` on the size (`shapeFns`, the
-  arms of `pcs_shape`'s, is `ShapeFn.lean`'s).
+  arms of `pcs_shape`'s, is `ShapeFn.lean`'s);
+* `oNsel`, `oCrec`, …, `o0Xl`, …, `o1Xl`, …: the values of `pcs_open` and of its two loops that
+  the proofs name, each by its name in `scripts/val-names/names.tsv`. The templates give the
+  values by number, the kernel checks them against the bodies, and every proof cites a value by
+  these names.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -45,6 +53,98 @@ open LeanVM.Guest.B1.Whir (FnIs osParams)
 /-- `plus_one_run`'s specializations of `pcs_open`, by the size from `PCS_MIN_VARIABLES`. -/
 def plusOneArms : List FnId :=
   (List.range pcsNSizes).map fun i ↦ plusOneRunNames.getD (pcsMinVars + i) 0
+
+/-! ## The values the proofs name -/
+
+/-- `pcs_open`'s values the proofs name, by their names in `scripts/val-names/names.tsv`: its
+parameters, its buffers, the sponge's zeros, the first squeeze's state `se` and its pointer, the
+batching challenge `eps`, the words `mid`, `yrsel` and `rest` of the shape record, the bound
+`last`, the calls' arguments and returns, and the two sides of the final assertion. -/
+abbrev oNsel : V := .n (val% «pcs_open» "nsel")
+abbrev oCrec : V := .n (val% «pcs_open» "crec")
+abbrev oPoint : V := .n (val% «pcs_open» "point")
+abbrev oOodp : V := .n (val% «pcs_open» "oodp")
+abbrev oTabs : V := .n (val% «pcs_open» "tabs")
+abbrev oShape : V := .n (val% «pcs_open» "shape")
+abbrev oStream : V := .n (val% «pcs_open» "stream")
+abbrev oPt : V := .n (val% «pcs_open» "pt")
+abbrev oPt1 : V := .n (val% «pcs_open» "pt1")
+abbrev oChain : V := .n (val% «pcs_open» "chain")
+abbrev oAcc : V := .n (val% «pcs_open» "acc")
+abbrev oEqc : V := .n (val% «pcs_open» "eqc")
+abbrev oShaped : V := .n (val% «pcs_open» "shaped")
+abbrev oZero : V := .n (val% «pcs_open» "zero")
+abbrev oZero2 : V := .n (val% «pcs_open» "zero@2")
+abbrev oZero3 : V := .n (val% «pcs_open» "zero@3")
+abbrev oZero4 : V := .n (val% «pcs_open» "zero@4")
+abbrev oSe : V := .n (val% «pcs_open» "se")
+abbrev oEps : V := .n (val% «pcs_open» "eps")
+abbrev oSePtr : V := .n (val% «pcs_open» "se.ptr")
+abbrev oMid : V := .n (val% «pcs_open» "mid")
+abbrev oLast : V := .n (val% «pcs_open» "last")
+abbrev oLevels : V := .n (val% «pcs_open» "levels")
+abbrev oLevelsCond0 : V := .n (val% «pcs_open» "levels_cond~0")
+abbrev oLevelsCond : V := .n (val% «pcs_open» "levels_cond")
+abbrev oXl : V := .n (val% «pcs_open» "xl")
+abbrev oLevels2 : V := .n (val% «pcs_open» "levels@2")
+abbrev oFinalRec : V := .n (val% «pcs_open» "final_rec")
+abbrev oFinalShape : V := .n (val% «pcs_open» "final_shape")
+abbrev oFinalPt : V := .n (val% «pcs_open» "final_pt")
+abbrev oYrsel : V := .n (val% «pcs_open» "yrsel")
+abbrev oClaim : V := .n (val% «pcs_open» "claim")
+abbrev oYrAtTail : V := .n (val% «pcs_open» "yr_at_tail")
+abbrev oPlussed : V := .n (val% «pcs_open» "plussed")
+abbrev oGluedCond : V := .n (val% «pcs_open» "glued_cond")
+abbrev oXl2 : V := .n (val% «pcs_open» "xl@2")
+abbrev oLevels3 : V := .n (val% «pcs_open» "levels@3")
+abbrev oTotal : V := .n (val% «pcs_open» "total")
+abbrev oRest : V := .n (val% «pcs_open» "rest")
+abbrev oOne : V := .n (val% «pcs_open» "one")
+abbrev oPt1Tail : V := .n (val% «pcs_open» "pt1_tail")
+abbrev oEq1 : V := .n (val% «pcs_open» "eq1")
+abbrev oEqcRestPtr : V := .n (val% «pcs_open» "eqc_rest.ptr")
+abbrev oEqcRest : V := .n (val% «pcs_open» "eqc_rest")
+abbrev oPointRest : V := .n (val% «pcs_open» "point_rest")
+abbrev oFold0 : V := .n (val% «pcs_open» "fold0")
+abbrev oEq2 : V := .n (val% «pcs_open» "eq2")
+abbrev oPt1Tail2 : V := .n (val% «pcs_open» "pt1_tail@2")
+abbrev oEq3 : V := .n (val% «pcs_open» "eq3")
+abbrev oEq2RestPtr : V := .n (val% «pcs_open» "eq2_rest.ptr")
+abbrev oEq2Rest : V := .n (val% «pcs_open» "eq2_rest")
+abbrev oOodpRest : V := .n (val% «pcs_open» "oodp_rest")
+abbrev oFold02 : V := .n (val% «pcs_open» "fold0@2")
+abbrev oLhs : V := .n (val% «pcs_open» "lhs")
+abbrev oRhs : V := .n (val% «pcs_open» "rhs")
+
+/-- `pcs_open_loop0`'s: its parameters, `pcs_level`'s arguments, its condition and next counter. -/
+abbrev o0Xl : V := .n (val% «pcs_open_loop0» "xl")
+abbrev o0Bound : V := .n (val% «pcs_open_loop0» "bound")
+abbrev o0Chain : V := .n (val% «pcs_open_loop0» "chain")
+abbrev o0Levels : V := .n (val% «pcs_open_loop0» "levels")
+abbrev o0Pt : V := .n (val% «pcs_open_loop0» "pt")
+abbrev o0Tabs : V := .n (val% «pcs_open_loop0» "tabs")
+abbrev o0Lv : V := .n (val% «pcs_open_loop0» "lv")
+abbrev o0Ls : V := .n (val% «pcs_open_loop0» "ls")
+abbrev o0LevelPt : V := .n (val% «pcs_open_loop0» "level_pt")
+abbrev o0Cond1 : V := .n (val% «pcs_open_loop0» "cond~1")
+abbrev o0Cond : V := .n (val% «pcs_open_loop0» "cond")
+abbrev o0Next : V := .n (val% «pcs_open_loop0» "next")
+
+/-- `pcs_open_loop1`'s: its parameters, `pcs_glued`'s arguments, its condition and next counter. -/
+abbrev o1Xl : V := .n (val% «pcs_open_loop1» "xl")
+abbrev o1Bound : V := .n (val% «pcs_open_loop1» "bound")
+abbrev o1Chain : V := .n (val% «pcs_open_loop1» "chain")
+abbrev o1Levels : V := .n (val% «pcs_open_loop1» "levels")
+abbrev o1Pt : V := .n (val% «pcs_open_loop1» "pt")
+abbrev o1Pt1 : V := .n (val% «pcs_open_loop1» "pt1")
+abbrev o1Acc : V := .n (val% «pcs_open_loop1» "acc")
+abbrev o1Lv : V := .n (val% «pcs_open_loop1» "lv")
+abbrev o1Ls : V := .n (val% «pcs_open_loop1» "ls")
+abbrev o1PtAfter : V := .n (val% «pcs_open_loop1» "pt_after")
+abbrev o1Pt1After : V := .n (val% «pcs_open_loop1» "pt1_after")
+abbrev o1AccAt : V := .n (val% «pcs_open_loop1» "acc_at")
+abbrev o1Cond : V := .n (val% «pcs_open_loop1» "cond")
+abbrev o1Next : V := .n (val% «pcs_open_loop1» "next")
 
 /-! ## `verify_lean_pcs_statement` -/
 

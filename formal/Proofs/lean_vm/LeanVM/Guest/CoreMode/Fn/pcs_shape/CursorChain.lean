@@ -23,8 +23,7 @@ import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 import LeanVM.Guest.Data.ValNames.pcs_final
 import LeanVM.Guest.Data.Consts
 import LeanVM.Core.Value.Bits
-import Mathlib.Tactic.Ring
-import LeanVM.Guest.Program.LeanPcsOpenings
+import LeanVM.Parameters.Generator
 
 /-!
 # The stream cursor along the chain
@@ -51,7 +50,7 @@ open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Guest.B1 (loadHolds_unique loadHolds_mul_gen_pow)
 open LeanVM.Core.Value (gen_pow_inj gen_pow_eq_ofK)
 open LeanVM.Guest.CoreMode.Own.pcs_shape
-    (field readsOf curOff curCheck curCheck_ok roundReads foldsOf tailOf)
+    (field readsOf curOff roundReads foldsOf tailOf)
 open LeanVM.Guest.Res (scanCall)
 open LeanVM.Protocol.Verifier (gen)
 
@@ -81,7 +80,7 @@ def ChainAt (rd : Reader) (chain M : E) (n : ℕ) : Prop :=
 /-- `pcs_open`'s values `stream`, `chain` and its last level `g^(levels - 1)`. -/
 abbrev openStream : V := .n (val% «pcs_open» "stream")
 abbrev openChain : V := .n (val% «pcs_open» "chain")
-abbrev openLast : V := .n (val% «pcs_open» "final[0]")
+abbrev openLast : V := .n (val% «pcs_open» "last")
 
 /-- `pcs_open` passes its chain to level `0` and to the levels' loop, and the chain's last record to
 the final level. -/

@@ -127,8 +127,6 @@ theorem levelHeight_succ (n i : ℕ) :
     Nat.succ_ne_zero, ↓reduceIte]
   omega
 
-theorem levelWidth_succ (i : ℕ) : levelWidth (i + 1) = 96 := rfl
-
 /-! ## Bounds -/
 
 /-- Whether every level of `2^n` words has `14` to `292` queries, a fold grind of at most `16` bits,

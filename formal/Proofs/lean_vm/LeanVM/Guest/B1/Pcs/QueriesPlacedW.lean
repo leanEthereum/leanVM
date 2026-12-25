@@ -13,7 +13,6 @@ public import LeanVM.Guest.B1.Pcs.LeafPlaced
 public import LeanVM.Guest.B1.Pcs.LevelParts
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Protocol.Verifier.EqKernel
-import Mathlib.Tactic.Ring
 
 /-!
 # `pcs_queries`, placed as a leaf of the tree's shape

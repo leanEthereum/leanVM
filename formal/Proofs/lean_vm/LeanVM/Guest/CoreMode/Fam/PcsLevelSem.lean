@@ -17,8 +17,6 @@ import LeanVM.Guest.B1.Pcs.Shape
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Core.Value.Bits
 import LeanVM.Core.StmtsAppend
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 
 /-!
 # `pcs_level`: the cells it leaves written
@@ -52,19 +50,19 @@ open LeanPcs
 
 /-- A level's values the return set names, in each specialisation: its parameters, the words it
 loads from its shape and its record, `g^folds`, and the squeezes' count `vSqzG`. -/
-abbrev vLv : V := .n (valf% «pcs_level» "lv")
-abbrev vLs : V := .n (valf% «pcs_level» "ls")
-abbrev vPt : V := .n (valf% «pcs_level» "pt")
-abbrev vTabs : V := .n (valf% «pcs_level» "tabs")
-abbrev vStored : V := .n (valf% «pcs_level» "stored")
-abbrev vMusel : V := .n (valf% «pcs_level» "musel")
-abbrev vPair : V := .n (valf% «pcs_level» "pair")
-abbrev vNg : V := .n (valf% «pcs_level» "n_g")
-abbrev vOod : V := .n (valf% «pcs_level» "ood")
-abbrev vQueries : V := .n (valf% «pcs_level» "queries")
-abbrev vFoldsG : V := .n (valf% «pcs_level» "folds_g")
-abbrev vSqzG0 : V := .n (valf% «pcs_level» "fs0@3~2")
-abbrev vSqzG : V := .n (valf% «pcs_level» "fs0@3~3")
+abbrev vLv : V := .n LevelV.lv
+abbrev vLs : V := .n LevelV.ls
+abbrev vPt : V := .n LevelV.pt
+abbrev vTabs : V := .n LevelV.tabs
+abbrev vStored : V := .n LevelV.stored
+abbrev vMusel : V := .n LevelV.musel
+abbrev vPair : V := .n LevelV.pair
+abbrev vNg : V := .n LevelV.nq
+abbrev vOod : V := .n LevelV.ood
+abbrev vQueries : V := .n LevelV.queries
+abbrev vFoldsG : V := .n LevelV.foldG
+abbrev vSqzG0 : V := .n LevelV.sqzTwo
+abbrev vSqzG : V := .n LevelV.sqzG
 
 /-- A statement of a flat block with calls: an atom, a call, a dispatch, or a `match` of atom arms.
 -/
@@ -269,9 +267,9 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
     · -- a position: `level_positions`', at the pair's arm
       obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA (mem (mem_mid
         (show Stmt.dispatch vPair positionsArms
-            [.n (valf% «pcs_level» "word0"), .n (valf% «pcs_level» "sq.ptr"), vQueries, vTabs,
+            [.n LevelV.word0, .n LevelV.q2, vQueries, vTabs,
               vSqzG]
-            [.n (valf% «pcs_level» "fs0@3")] ∈ levelMid by
+            [.n LevelV.p3] ∈ levelMid by
           simp [levelMid])) nofun)
       have ha' : a < pcsPairs := by simpa [positionsArms] using ha
       have hfa : positionsArms[a] = specId levelPositionsS [pairDepth a, pairCap a] := by
@@ -299,17 +297,17 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
     · -- a fold: the tree's
       exact htree _ _ (callS_mem_walk hA (mem (mem_tail
         (show Stmt.call tree
-            [vQueries, vPt, vTabs, vNg, .n (valf% «pcs_level» "r0~3"),
-              .n (valf% «pcs_level» "wsel")]
-            [.n (valf% «pcs_level» "r0"), .n (valf% «pcs_level» "r1"),
-              .n (valf% «pcs_level» "r2")] ∈
+            [vQueries, vPt, vTabs, vNg, .n LevelV.capsel,
+              .n LevelV.wsel]
+            [.n LevelV.r0, .n LevelV.r1,
+              .n LevelV.r2] ∈
             levelTail tree 185 by simp [levelTail])) nofun)) _
         ⟨nq, hnq32, eNg, Exists.intro j ⟨hj, rfl⟩⟩
     · -- a word of the out-of-domain point: `squeeze_point_from`'s, at the `musel` arm
       obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA (mem (mem_mid
         (show Stmt.dispatch vMusel oodArms
-            [.n (valf% «pcs_level» "sz.ptr"), .n (valf% «pcs_level» "z_first"), vOod]
-            [.n (valf% «pcs_level» "zp")] ∈
+            [.n LevelV.q1, .n LevelV.zFirst, vOod]
+            [.n LevelV.p2] ∈
             levelMid by simp [levelMid])) nofun)
       have ha' : a < pcsMus := by simpa [oodArms] using ha
       have hfa : oodArms[a] = spfName (a + pcsMuMin) := by simp [oodArms]
@@ -321,11 +319,11 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
       omega
   · -- a challenge of the level: the fold rounds'
     obtain ⟨a, ha, -, hev⟩ := dispatch_idx_walk hA (mem (mem_mid
-      (show Stmt.dispatch (.n (valf% «pcs_level» "grind_g")) foldArms
-          [.n (valf% «pcs_level» "fs0@1"), .n (valf% «pcs_level» "cursor@1"),
-            .n (valf% «pcs_level» "claim@1"), vPt, vTabs, vFoldsG]
-          [.n (valf% «pcs_level» "fs0@2"), .n (valf% «pcs_level» "cursor@2"),
-            .n (valf% «pcs_level» "claim@2")] ∈ levelMid by
+      (show Stmt.dispatch (.n LevelV.grind) foldArms
+          [.n LevelV.fs0, .n LevelV.cur,
+            .n LevelV.claim, vPt, vTabs, vFoldsG]
+          [.n LevelV.p1, .n LevelV.cur1,
+            .n LevelV.claim1] ∈ levelMid by
         simp [levelMid])) nofun)
     exact hfold _ (List.getElem_mem ha) _ _ hev _ (foldRoundsPost_intro (by omega) eFoldsG hj)
 
