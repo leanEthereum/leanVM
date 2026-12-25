@@ -307,7 +307,7 @@ theorem pcs_reverse_complete (k : K) (sqE : ℕ) (Lin : Main.Layout)
     CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_reverse» Lin
       [ptr sqE * gen ^ winTabAt, ofK k] (Returns [ofK (reverseK k)]) (PopsExact [])
       (LeanVM.Guest.Deployed.fs fn_idx% «pcs_reverse») := by
-  have h := pcs_reverse_complete_nat (kToNat_lt k) sqE Lin hsq
+  have h := pcs_reverse_complete_nat (cert := cert) (kToNat_lt k) sqE Lin hsq
   have hk : word (kToNat k) 0 = ofK k := (word_kToNat (ofK_isInK k)).symm
   rw [hk] at h
   exact h

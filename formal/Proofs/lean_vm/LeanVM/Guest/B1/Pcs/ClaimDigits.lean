@@ -33,7 +33,6 @@ those of the lanes two at a time (`cellsOfDigits`).
 namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
-open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes)
 open LeanPcs

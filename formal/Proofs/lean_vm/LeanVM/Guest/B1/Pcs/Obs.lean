@@ -208,6 +208,28 @@ theorem body_split {ss : List Stmt} (h : (lastRet? ss).isSome = true) :
   rw [retOf, hvs, Option.getD_some]
   exact split_of_lastRet hvs
 
+/-! ## A straight body's loads -/
+
+/-- A statement's load: its pointer and offset. -/
+def stmtLoad? : Stmt → Option (V × ℕ)
+  | .atom (.load _ p off) => some (p, off)
+  | _ => none
+
+theorem loadAddrs_straight (σ : Val) : ∀ pre : List Stmt, pre.all Memory.Stmt.straight = true →
+    loadAddrs σ (pre.flatMap (slEvs σ)) =
+      (pre.filterMap stmtLoad?).map fun q ↦ (σ q.1).limb 0 * addressOfIndex q.2
+  | [], _ => rfl
+  | s :: pre, h => by
+    simp only [List.all_cons, Bool.and_eq_true] at h
+    have ih := loadAddrs_straight σ pre h.2
+    simp only [loadAddrs, List.flatMap_cons, List.filterMap_append] at ih ⊢
+    rw [ih]
+    match s, h.1 with
+    | .atom a, _ => cases a <;> rfl
+    | .call f args rets, _ => rfl
+    | .callIf c f args, _ => by_cases hc : σ c = 0 <;>
+      simp [slEvs, hc, Ev.loadAddr?, stmtLoad?, List.filterMap_cons, List.filterMap_nil]
+
 /-! ## Loads through observed pointers -/
 
 /-- **A block's loads are at the offset `0` through the pointers `ptrs`**, whose words satisfy
@@ -234,28 +256,6 @@ theorem winWords_bytes (x : E) (s : ℕ) :
     rw [Nat.shiftRight_eq_div_pow, Nat.pow_mul']
     norm_num
   rw [e, gen_pow_eq_ofK]
-
-/-! ## A straight body's loads -/
-
-/-- A statement's load: its pointer and offset. -/
-def stmtLoad? : Stmt → Option (V × ℕ)
-  | .atom (.load _ p off) => some (p, off)
-  | _ => none
-
-theorem loadAddrs_straight (σ : Val) : ∀ pre : List Stmt, pre.all Memory.Stmt.straight = true →
-    loadAddrs σ (pre.flatMap (slEvs σ)) =
-      (pre.filterMap stmtLoad?).map fun q ↦ (σ q.1).limb 0 * addressOfIndex q.2
-  | [], _ => rfl
-  | s :: pre, h => by
-    simp only [List.all_cons, Bool.and_eq_true] at h
-    have ih := loadAddrs_straight σ pre h.2
-    simp only [loadAddrs, List.flatMap_cons, List.filterMap_append] at ih ⊢
-    rw [ih]
-    match s, h.1 with
-    | .atom a, _ => cases a <;> rfl
-    | .call f args rets, _ => rfl
-    | .callIf c f args, _ => by_cases hc : σ c = 0 <;>
-      simp [slEvs, hc, Ev.loadAddr?, stmtLoad?, List.filterMap_cons, List.filterMap_nil]
 
 /-! ## A straight leaf -/
 

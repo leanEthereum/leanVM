@@ -261,7 +261,7 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     rw [pow_add]
     exact ((statementCells_reads hashes _).mp hm).2.1 j hj
   · -- `pcs_keccak`
-    have h := pcs_keccak_counter_completeAt hok hpm hlc (statementCells_tops hashes)
+    have h := pcs_keccak_counter_completeAt (cert := cert) hok hpm hlc (statementCells_tops hashes)
       (statement_holdsBytes hb40)
       (msgE := fp + Deployed.fs fn_idx% «pcs_statement»)
       (Lin := [(fp + Deployed.fs fn_idx% «pcs_statement», statementCells hashes)])

@@ -22,7 +22,7 @@ each function once (`coreRunB`).
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Core LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 
 @[expose] public section
 

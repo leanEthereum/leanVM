@@ -60,7 +60,7 @@ end
 attribute [local term_elab khMapStx] elabKhMap
 attribute [local term_elab shMapStx] elabShMap
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Core.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Core.Value
 open LeanVM.Core.Value.Keccak LeanVM.Protocol
 open LeanVM.Protocol.Verifier (gen)
 

@@ -37,7 +37,7 @@ leanPCS's run.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.Memory
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes VerifierProgram Sponge dsObserve challengeOf)
 open LeanVM.Guest.B1.Whir (levelNext levelLast levelBatched specLanes WhirEnd oodPt oodQ

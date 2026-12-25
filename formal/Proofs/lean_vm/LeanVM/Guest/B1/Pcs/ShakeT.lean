@@ -34,7 +34,7 @@ for a part `partLevels a` levels of bits `partBits a`. `shakeLevelsT k levels` i
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 
 @[expose] public section
 

@@ -335,7 +335,8 @@ theorem treeKids_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < 
       LeanVM.Guest.Deployed.fs = some y := by
     rw [hjcd]
     exact hy
-  have hP0 := pcs_cap_hints_placed (capHintsNames_getD hjc6) hcdh hw (opened_ne_nil hne) [] hy'
+  have hP0 := pcs_cap_hints_placed (cert := cert) (capHintsNames_getD hjc6) hcdh hw
+    (opened_ne_nil hne) [] hy'
   rw [hjcd] at hP0
   refine ⟨fun pv ↦ ⟨fun _ ↦ hP0, fun h ↦ nomatch h⟩,
     fun pv ↦ ⟨fun _ ↦ ?_, fun h ↦ nomatch h⟩, trivial⟩

@@ -196,8 +196,11 @@ def _deployed(W):
         om5, ccA, ccS, om6, vst = l5_parts(W.C, k)
         # `Budget.l5C`: `main_loop6`'s frame, three claim lists' constants, the statement's digest.
         l5C = om5 + 3 * ccA + st('statement_digest')
+        # A coverage slot's instructions are the costliest of the three duplicates' loops', not their sum: a slot is
+        # a claim or one loop's duplicate, so at most one of the three runs it (`Budget.mainCount_le`, by
+        # `B1.Main.coverage_eq`).
         instrs[lop] = ([W.g.pm[1][k] + st('exponent_tables') + st('statement_digest') + jt + 3 * clA, clS,
-                        lpc(lp[0]) + lpc(lp[1]) + lpc(lp[2]), lpc(lp[3]), lpc(lp[4]),
+                        max(lpc(lp[0]), lpc(lp[1]), lpc(lp[2])), lpc(lp[3]), lpc(lp[4]),
                         '%d + Count.pcsStmtC .%s' % (W.C.om[k][lp[5]], lop), 'Count.pcsClaimC .%s' % lop,
                         dvA, dvR, dvP, l5C + aggC + aggD, ccS], om6, vst)
     return words, instrs

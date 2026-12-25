@@ -17,8 +17,9 @@ import Mathlib.Tactic.Ring
 # The instruction budget
 
 `mainInstrs H c5 s5 v5 jt`: per unit of work, `mainCount`'s terms: a constant, `main`'s static
-callees and the claim lists' constants, the claim lists' slope per declared claim, the loops per
-coverage slot and raw signature, a frame of the raw leanPCS loop and `verify_lean_pcs_statement`'s
+callees and the claim lists' constants, the claim lists' slope per declared claim, the costliest of
+the three duplicates' loops per coverage slot (a slot is a claim or one loop's duplicate), the raw
+signatures' loops per raw signature, a frame of the raw leanPCS loop and `verify_lean_pcs_statement`'s
 constant per raw leanPCS statement and its slope per opening, `da_verify`'s constant per direct blob
 and slopes per row and padded row, the
 children's loop (`l5Lin`): `c5` and `aggregate_claims`' per child and `s5` per child's claim, and
@@ -53,7 +54,7 @@ loops' at `l5Lin c5 s5` and `l6Lin v5`. -/
 def mainInstrs (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (jt : ℕ) : Linear where
   base := ω fn_idx% «main» + H.kExp + H.kSd + jt + 3 * H.clA
   declared := H.clS
-  coverage := H.kL1 + H.kL2 + H.kLp
+  coverage := max H.kL1 (max H.kL2 H.kLp)
   rawXmss := H.kL3
   rawSphincs := H.kL4
   rawPcs := ω fn_idx% main_loop5 + H.pcsA
@@ -89,12 +90,16 @@ theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → 
   have e4 : (hm fs 0 iv s w).nrs = (work s w).rawSphincs := rfl
   have e5 : (hm fs 0 iv s w).nc = (work s w).children := rfl
   have e6 : (hm fs 0 iv s w).nd = (work s w).rawDa := rfl
-  have c1 : (hm fs 0 iv s w).nxd * H.kL1 ≤ H.kL1 * (work s w).coverage := by
-    rw [e1, Nat.mul_comm]; exact Nat.mul_le_mul_left _ (by omega)
-  have c2 : (hm fs 0 iv s w).nsd * H.kL2 ≤ H.kL2 * (work s w).coverage := by
-    rw [e2, Nat.mul_comm]; exact Nat.mul_le_mul_left _ (by omega)
-  have c3 : (hm fs 0 iv s w).npd * H.kLp ≤ H.kLp * (work s w).coverage := by
-    rw [e2p, Nat.mul_comm]; exact Nat.mul_le_mul_left _ (by omega)
+  -- the duplicates: each takes a coverage slot of its own
+  have cD : (hm fs 0 iv s w).nxd * H.kL1 + (hm fs 0 iv s w).nsd * H.kL2 + (hm fs 0 iv s w).npd * H.kLp ≤
+      max H.kL1 (max H.kL2 H.kLp) * (work s w).coverage := by
+    have h1 : H.kL1 ≤ max H.kL1 (max H.kL2 H.kLp) := le_max_left _ _
+    have h2 : H.kL2 ≤ max H.kL1 (max H.kL2 H.kLp) := le_trans (le_max_left _ _) (le_max_right _ _)
+    have h3 : H.kLp ≤ max H.kL1 (max H.kL2 H.kLp) := le_trans (le_max_right _ _) (le_max_right _ _)
+    refine le_trans (Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left _ h1) (Nat.mul_le_mul_left _ h2))
+      (Nat.mul_le_mul_left _ h3)) ?_
+    rw [← Nat.add_mul, ← Nat.add_mul, Nat.mul_comm (_ + _)]
+    exact Nat.mul_le_mul_left _ (by rw [e1, e2, e2p]; omega)
   have cX : H.clS * s.claims.xmss.length + H.clS * s.claims.sphincs.length + H.clS * s.claims.pcs.length ≤
       H.clS * (work s w).declared := by
     rw [← Nat.mul_add, ← Nat.mul_add]; exact Nat.mul_le_mul_left _ hdecl
@@ -132,8 +137,6 @@ theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → 
       rw [e5]
       unfold l5Lin l6Lin
       omega
-  have ecov : (H.kL1 + H.kL2 + H.kLp) * (work s w).coverage =
-      H.kL1 * (work s w).coverage + H.kL2 * (work s w).coverage + H.kLp * (work s w).coverage := by ring
   omega
 
 end

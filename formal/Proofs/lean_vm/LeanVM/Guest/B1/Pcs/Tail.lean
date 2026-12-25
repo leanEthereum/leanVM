@@ -63,7 +63,7 @@ end
 attribute [local term_elab ktMapStx] elabKtMap
 attribute [local term_elab stMapStx] elabStMap
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
 open LeanVM.Protocol
 
 @[expose] public section

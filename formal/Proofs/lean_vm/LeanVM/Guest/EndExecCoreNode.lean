@@ -140,10 +140,7 @@ theorem valW_one (w : ℕ → E) (b : ℕ) : (⟨[(b, 1)], 0⟩ : CCell).valW w 
 
 /-- **The ghost value after the words `l`** holds the word that follows them. -/
 theorem withGhosts_last (σ : Val) (l : List E) (M : E) : withGhosts σ (l ++ [M]) (.n (GB + l.length)) = M := by
-  have h1 : (l ++ [M])[GB + l.length - GB]? = some M := by
-    rw [Nat.add_sub_cancel_left, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
-    rfl
-  simp [withGhosts, V.n, h1]
+  simp [withGhosts, V.n]
 
 /-! ## The per-function checks -/
 
@@ -419,7 +416,7 @@ theorem sigOf_post {pows : Exec.PowTree} {hc : FnId → HCert} {D : HeapModed.Se
       (∀ q ∈ (hc g).sig.postR, q ∈ ((HeapModed.semCf fn (hc f) cs D ents).sigOf g).postR) ∧
       ∀ q ∈ (hc g).sig.postPR, q ∈ ((HeapModed.semCf fn (hc f) cs D ents).sigOf g).postPR := by
   have hs : (HeapModed.semCf fn (hc f) cs D ents).sigOf g = HeapModed.sigL cs g :=
-    congrFun (HeapModed.sigOfL_eq (by rw [hid]; exact hC.self)) g
+    congrFun (HeapModed.sigOfL_eq (by rw [HeapModed.semCf_fn, hid]; exact hC.self)) g
   rw [hs]
   by_cases hgf : g = f
   · subst hgf
@@ -1336,7 +1333,10 @@ theorem moded_of_ref {r : PRef} (hr : r.Ok) {hc : FnId → HCert} {pows : FnId �
   | node f σ bufs kids =>
     rw [ht] at hn
     obtain rfl : f = fn_idx% «main» := hn
-    exact root_of_pub h1 h2 h3 h4 (Option.isNone_iff_eq_none.mp semOf_main)
+    have h5 : (semDOf xpreOf xpostOf).sm fn_idx% «main» = none := by
+      simp only [semDOf]
+      exact Option.isNone_iff_eq_none.mp semOf_main
+    exact root_of_pub h1 h2 h3 h4 h5
   | phantom => rw [ht] at hv; exact hv.elim
 
 end

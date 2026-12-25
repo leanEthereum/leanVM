@@ -573,7 +573,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
     exact (stmtLoop_placed hclaim hopen hv h1 (by omega) sqE _ _ (List.mem_append_right _ hsq)
       (List.mem_append_left _ (mem_bufL_head _ _ _ _ _))).at hvl
   · -- the statement's hash
-    have h := (pcs_statement_placed (hashes := claimHashes w) (by rw [hlh]; exact h1)
+    have h := (pcs_statement_placed (cert := cert) (hashes := claimHashes w) (by rw [hlh]; exact h1)
       (by rw [hlh]; exact h16')
       (fun x hx ↦ by
         obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx

@@ -396,7 +396,7 @@ theorem eqChain_kid {b pE qE i j m : ℕ} {s : E} {p q as bs : List E} {Lin : La
   have lb : ((q.drop j).take m).length = m := by
     rw [List.length_take, List.length_drop]
     omega
-  have h := eq_prefix_chain_placed (b := b) (ba := pE + i) (bb := qE + j) (s := s)
+  have h := eq_prefix_chain_placed (cert := cert) (b := b) (ba := pE + i) (bb := qE + j) (s := s)
     (as := (p.drop i).take m) (bs := (q.drop j).take m) (Lin := Lin) (by rw [la]; exact hm)
     (by rw [la, lb]) hw
     (fun rd _ hM ↦ ⟨readsAt_ptr_take (readsAt_ptr_drop (hM _ hp) i) m,
@@ -462,7 +462,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
     fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_,
     fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_, trivial⟩
   · -- the shape record
-    have h := pcs_shape_placed h16 h32 A.b (D.linShape A)
+    have h := pcs_shape_placed (cert := cert) h16 h32 A.b (D.linShape A)
       (fun rd _ hM ↦ hF.shape_at rd _ (hM _ List.mem_cons_self))
       (fun k hk ↦ ⟨_, List.mem_cons_self, Nat.le_add_right _ _, by
         show A.b + k < A.b + D.shape.length
@@ -523,7 +523,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
     rw [e1, ← e2] at h
     exact openKid_of 3 (by omega) (fun _ ↦ h) h3
   · -- the closing point's `1 +`
-    have h := plus_one_run_placed h16 h32 hpl (srcE := A.ptE) (outE := A.pt1E)
+    have h := plus_one_run_placed (cert := cert) h16 h32 hpl (srcE := A.ptE) (outE := A.pt1E)
       (Lin := D.linPlus A) List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)
     rw [show pcsPlusOneArms.getD (n - pcsMinVars) 0 = plusOneArms.getD (n - pcsMinVars) 0 from
       congrArg (·.getD (n - pcsMinVars) 0) pcsPlusOneArms_eq] at h

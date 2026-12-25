@@ -125,7 +125,7 @@ theorem shapeFns_getD_mem {i : ℕ} (hi : i < shapeFns.length) : shapeFns.getD i
 
 /-! ## Completeness -/
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+variable {fs : FnId → ℕ}
 
 /-- **`pcs_shape` is complete, placed**: specialization `i`, on words of its caller that hold the
 shape record of `2^(PCS_MIN_VARIABLES + i)` words at `shapeE` and cover the record's buffer,

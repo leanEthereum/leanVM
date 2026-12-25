@@ -72,7 +72,7 @@ attribute [local term_elab apMapStx] elabApMap
 attribute [local term_elab alMapStx] elabAlMap
 attribute [local term_elab abMapStx] elabAbMap
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

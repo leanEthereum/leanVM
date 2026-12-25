@@ -311,7 +311,7 @@ theorem claimLoop0_placed : ClaimLoop0Placed cert := by
   intro p xs ws cs sqE elE cellsE carryE Lin hp1 hp17 hxl hwl hcl hrel hsq hel hcells hcarry
   obtain ⟨v, hv, hle⟩ := claimLoop0_words_le (p := p) (by omega) (by omega)
   refine ⟨v, hv, ?_⟩
-  have hc := (claimLoop0_chain hp17 hxl hwl hcl hrel hsq hel hcells hcarry (p - 1) 0
+  have hc := (claimLoop0_chain (cert := cert) hp17 hxl hwl hcl hrel hsq hel hcells hcarry (p - 1) 0
     (by omega)).mono (Bd' := (· ≤ v)) (fun x hx ↦ by
       have hx' : x ≤ _ := hx
       rw [Nat.sub_add_cancel hp1] at hx'
@@ -505,7 +505,7 @@ theorem claimLoop1_placed : ClaimLoop1Placed cert := by
   rw [e] at hoodp
   obtain ⟨v, hv, hle⟩ := claimLoop1_words_le (n := n) (by omega) (by omega)
   refine ⟨v, hv, ?_⟩
-  have hc := (claimLoop1_chain hn32 hxl hbytes htop hsq hel hpoint hoodp (n - 1) 0
+  have hc := (claimLoop1_chain (cert := cert) hn32 hxl hbytes htop hsq hel hpoint hoodp (n - 1) 0
     (by omega)).mono (Bd' := (· ≤ v)) (fun x hx ↦ by
       have hx' : x ≤ _ := hx
       rw [Nat.sub_add_cancel hn1] at hx'

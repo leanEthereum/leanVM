@@ -540,7 +540,7 @@ theorem pcs_keccak_counter_completeAt {cells : List E} {data : LeanVM.Protocol.C
       exT (Deployed.fs fn_idx% «pcs_keccak» + (absorbB p + tailWords ktailFns)) := by
   have hd : ∀ c ∈ cells.drop (pairCells * p), c.limb 2 = 0 := fun c hm ↦
     htop c (List.mem_of_mem_drop hm)
-  have h := pcs_keccak_completeAt (pad0 := counterPad data.length 0)
+  have h := pcs_keccak_completeAt (cert := cert) (pad0 := counterPad data.length 0)
     (pad1 := counterPad data.length 1) hp hok.1 hl (fun c hm ↦ htop c (List.mem_of_mem_take hm))
     (tailTops_of hd (limb2_counterPad _ _) _ _) (tailTops_of hd (limb2_counterPad _ _) _ _) hmsg
   rwa [list3_congr (hashState_counter hok hl hdata (Or.inl rfl))
@@ -559,7 +559,7 @@ theorem pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protocol.Com
       (fun _ ↦ Returns [cellN (spongeState 0x1F data) false 0,
         cellN (spongeState 0x1F data) false 1, cellN (spongeState 0x1F data) false 2])
       exT (Deployed.fs fn_idx% «pcs_shake» + (absorbB p + tailWords stailFns)) := by
-  have h := pcs_shake_completeAt (pad := byteCell data.length 0x1F) hp hok.1 hl
+  have h := pcs_shake_completeAt (cert := cert) (pad := byteCell data.length 0x1F) hp hok.1 hl
     (fun c hm ↦ htop c (List.mem_of_mem_take hm))
     (tailTops_of (fun c hm ↦ htop c (List.mem_of_mem_drop hm)) (limb2_byteCell _ _) _ _) hmsg
   rwa [hashState_shake hok hl hdata] at h
