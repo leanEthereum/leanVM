@@ -8,7 +8,6 @@ import LeanVM.Core.Interp
 import LeanVMTests.Programs.Basic
 import LeanVMTests.Programs.Vm
 import LeanVMTests.Programs.Chain
-import LeanVMTests.Programs.Snippets
 import LeanVMTests.Programs.Fixes
 
 /-!
@@ -22,10 +21,8 @@ Run from `formal/Proofs/lean_vm`.
   main's front-end fixes (`Programs.Fixes`), each in
   the line format of `crates/isa/src/text.rs`, as `DIR/<name>.txt`, with its public input and
   witness streams as `DIR/<name>.inputs`: what the Rust tests and the benchmark load (`DIR` is
-  `crates/prover/lean_vm_core/tests/compiled/` when not given). `export snippets [DIR] [--check]` writes the
-  aggregation tests' snippets (`LeanVMTests.Programs.Snippets`: a `main` over the guest's
-  functions) to `crates/aggregation/snippets/`. Only the source lines a program marks by hand
-  (`B.line`) are written: with the guest's, an edit that moves its lines would change the snippets.
+  `crates/prover/lean_vm_core/tests/compiled/` when not given). Only the source lines a program marks by hand
+  (`B.line`) are written: with the guest's, an edit that moves its lines would change the programs.
   Each program's compilation is checked against the back end's invariants (`Compiler.invariants`).
 
 The guest itself is written by `lake exe compile-guest` (`cli/CompileGuest.lean`) and compared with the statement's
@@ -75,9 +72,6 @@ def testPrograms : List (LeanVMTests.Programs.TestProgram × Bool) :=
     (LeanVMTests.Programs.Chain.all ++ LeanVMTests.Programs.Vm.all ++
       LeanVMTests.Programs.Fixes.all).map (·, false)
 
-/-- The aggregation tests' snippets. -/
-def snippets : List (LeanVMTests.Programs.TestProgram × Bool) := LeanVMTests.Programs.Snippets.all.map (·, false)
-
 end GuestBackend
 
 open GuestBackend in
@@ -85,9 +79,7 @@ def main (args : List String) : IO UInt32 := do
   let check := args.contains "--check"
   match args.filter (· != "--check") with
   | ["export", "programs"] => exportAll "programs" testPrograms "../../../crates/prover/lean_vm_core/tests/compiled" check true
-  | ["export", "snippets"] => exportAll "snippets" snippets "../../../crates/aggregation/snippets" check true
   | ["export", "programs", dir] => exportAll "programs" testPrograms dir check
-  | ["export", "snippets", dir] => exportAll "snippets" snippets dir check
   | _ =>
-      IO.eprintln "usage: guest-backend export programs|snippets [DIR] [--check]"
+      IO.eprintln "usage: guest-backend export programs [DIR] [--check]"
       return 2

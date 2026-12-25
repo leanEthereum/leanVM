@@ -40,7 +40,7 @@ The trace is advice. Placement takes from it when a value's cells are taken, how
 whether a pool is asked, never what an instruction relates: every cell is the next free one or a
 pooled cell holding the same word, and placement fails rather than use a value the trace gave no
 cell. None of this is proved: if a wrong trace makes a wrong placed function, the kernel's checks of it fail.
-Only the guest's functions have these checks (`Guest.Compiled.Cpl.GuestChecks`), the test programs and snippets none.
+Only the guest's functions have these checks (`Guest.Compiled.Cpl.GuestChecks`), the test programs none.
 -/
 
 namespace LeanVM.Compiler
