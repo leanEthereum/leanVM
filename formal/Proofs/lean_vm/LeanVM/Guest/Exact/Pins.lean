@@ -2,7 +2,7 @@
   LeanVM.Guest.Exact.Pins
 
   A computed hint pinned by the atoms around it in its block: the next atom (`pinsInverse`), or the
-  `limbs` hints of `fs_pack`, `challenge_lanes` and `pack_pair`, which the atoms around them and a
+  `limbs` hints of `fs_pack`, `challenge_lanes`, `conjugate` and `pack_pair`, which the atoms around them and a
   `KECCAK` pin.
 -/
 
@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.Exact.Atoms
 public import LeanVM.Core.Word
 import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.Conjugate
 public import LeanVM.Parameters.Field
 public import LeanVM.Core.Value.KeccakLayout
 
@@ -32,6 +33,9 @@ the guest does with it:
   the low limb of `m = x·y`;
 * `pinsLane` (`challenge_lanes`): `hint [l] = limbs v`, `w = v + l`, `k = (1, 0, 1)`, `z = w·k`,
   `assert_in_k l, z`: `(v + l)·y⁻¹` is in `K` only when `l` is `v`'s low limb;
+* `pinsConj` (`conjugate`): `hint [a, b] = limbs v`, `w = v + a`, `k = (1, 0, 1)`, `m = w·k`, `n = m + b`,
+  `t = n·k`, `assert_in_k a, b`, `assert_in_k t, t`: `((v + a)·y⁻¹ + b)·y⁻¹` is in `K` only when `a` and `b` are
+  `v`'s two low limbs;
 * `pinsPairTop`, `pinsPairLow` (`pack_pair`): the same two pins with the atoms found anywhere in the
   context, the cell's zero top limb from a `KECCAK` of the run reading it or `o + u`, `o` an output
   of a `KECCAK` without a placed write (`topZero`: an absorb).
@@ -155,6 +159,17 @@ def pinsLane : Atom → List Stmt → Bool
       decide (l'' = l) && decide (z' = z)
   | _, _ => false
 
+/-- **`conjugate`'s two low limbs**: `hint [a, b] = limbs v`, then `w = v + a`, `k = (1, 0, 1)`, `m = w·k`,
+`n = m + b`, `k' = (1, 0, 1)`, `t = n·k'`, `assert_in_k a, b`, `assert_in_k t, t`. -/
+def pinsConj : Atom → List Stmt → Bool
+  | .hint (.limbs v [a, b]),
+      .atom (.add w v' a') :: .atom (.const k c) :: .atom (.mul m w' k') :: .atom (.add n m' b') ::
+        .atom (.const j c') :: .atom (.mul t n' j') :: .atom (.assertInK a'' b'') :: .atom (.assertInK t' _) :: _ =>
+    decide (v' = v) && decide (a' = a) && decide (c = word 1 0 1) && decide (w' = w) && decide (k' = k) &&
+      decide (m' = m) && decide (b' = b) && decide (c' = word 1 0 1) && decide (n' = n) && decide (j' = j) &&
+      decide (a'' = a) && decide (b'' = b) && decide (t' = t)
+  | _, _ => false
+
 /-- A `KECCAK` without a placed write whose output run holds `o`. -/
 def outCell (o : V) : Atom → Bool
   | .keccak _ outs f => f.place.isNone && outs.any fun w ↦ decide (w = o)
@@ -207,11 +222,11 @@ def pinsPairLow : Atom → List Stmt → Bool
   | _, _ => false
 
 /-- **The pinned-hint check**: the next atom pins an `inverse` (`pinsInverse`), or a `limbs` hint is
-`fs_pack`'s, `challenge_lanes`' or `pack_pair`'s. -/
+`fs_pack`'s, `challenge_lanes`', `conjugate`'s or `pack_pair`'s. -/
 def pinsAll (pre : List Atom) (a : Atom) (post : List Stmt) : Bool :=
   (match post with
     | .atom b :: _ => pinsInverse a b
-    | _ => false) || pinsTop pre a post || pinsLane a post || pinsPairTop pre a post || pinsPairLow a post
+    | _ => false) || pinsTop pre a post || pinsLane a post || pinsConj a post || pinsPairTop pre a post || pinsPairLow a post
 
 end
 end LeanVM.Core
@@ -359,6 +374,24 @@ theorem lane_exact {rd : Reader} {σ : Val} {v l w k z : V} (hw : σ w = σ v + 
   show [σ l] = [ofK ([(σ v).limb 0, (σ v).limb 1, (σ v).limb 2].getD 0 0)]
   rw [List.getD_cons_zero, lane_pin hl h2]
 
+/-- `pinsConj` pins its hint. -/
+theorem pinsConj_exact {rd : Reader} {σ : Val} {a : Atom} {post : List Stmt} (h : pinsConj a post = true)
+    (hrun : ∀ b ∈ Stmt.runAtoms post, b.Holds rd σ) (rd' : Reader) : a.Exact rd' σ := by
+  unfold pinsConj at h
+  split at h
+  · rename_i v a b w v' a' k c m w' k' n m' b' j c' t n' j' a'' b'' t' t'' rest
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩ := h
+    simp only [Stmt.runAtoms, List.forall_mem_cons, Atom.Holds] at hrun
+    obtain ⟨e1, e2, e3, e4, e5, e6, ⟨i1, i2⟩, ⟨i3, -⟩, -⟩ := hrun
+    rw [e6, e4, e3, e1, e2, e5, word_y_inv] at i3
+    obtain ⟨l0, l1⟩ := (limbs_iff _ _ _).mp ⟨i1, i2, i3⟩
+    show [σ _, σ _] = [ofK ([(σ _).limb 0, (σ _).limb 1, (σ _).limb 2].getD 0 0),
+      ofK ([(σ _).limb 0, (σ _).limb 1, (σ _).limb 2].getD 1 0)]
+    rw [l0, l1]
+    rfl
+  · simp at h
+
 /-- `pinsPairTop` pins its hint. -/
 theorem pinsPairTop_exact {rd : Reader} {σ : Val} {pre : List Atom} {a : Atom} {post : List Stmt}
     (h : pinsPairTop pre a post = true) (hpre : ∀ b ∈ pre, b.Holds rd σ)
@@ -412,7 +445,7 @@ theorem pinsAll_exact {rd : Reader} {σ : Val} {pre : List Atom} {a : Atom} {pos
     (h : pinsAll pre a post = true) (hpre : ∀ b ∈ pre, b.Holds rd σ)
     (hpost : ∀ b ∈ Stmt.runAtoms post, b.Holds rd σ) (rd' : Reader) : a.Exact rd' σ := by
   simp only [pinsAll, Bool.or_eq_true] at h
-  rcases h with (((h | h) | h) | h) | h
+  rcases h with ((((h | h) | h) | h) | h) | h
   · split at h
     · rename_i b rest
       cases a with
@@ -449,6 +482,7 @@ theorem pinsAll_exact {rd : Reader} {σ : Val} {pre : List Atom} {a : Atom} {pos
       exact lane_exact (hpost _ List.mem_cons_self) (hpost _ (List.mem_cons_of_mem _ List.mem_cons_self))
         (hpost _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) hin.1 hin.2.2
     · simp at h
+  · exact pinsConj_exact h hpost rd'
   · exact pinsPairTop_exact h hpre hpost rd'
   · exact pinsPairLow_exact h hpost rd'
 

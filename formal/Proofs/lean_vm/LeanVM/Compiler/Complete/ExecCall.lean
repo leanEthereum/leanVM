@@ -142,7 +142,7 @@ theorem WInv.call (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Trac
   have hds : X.dsteps (en ++ [e]) st' nb = X.stepsOf en ++
       ((X.kss.drop (calls en).length).headD [] ++ [⟨X.id, X.σ, X.tf.core.params, en, e⟩]) := by
     rw [dsteps_all hX hcur' (by rw [bufHints_snoc_na en hna]; exact hnb), stepsOf_snoc_call en he]
-  refine ⟨hm, ?_, ?_, hnx, ?_, ?_, hq', fun s hs => hg _ (hI.tables s hs), hpfx, ?_⟩
+  refine ⟨hm, ?_, ?_, hnx, ?_, ?_, hq', fun s hs ht => hg _ (hI.tables s hs ht), hpfx, ?_⟩
   · intro v c hv hvc
     rcases hv with hv | ⟨e', he', hbe, hv⟩ | hv
     · exact hg _ (hI.names v c (Or.inl hv) hvc)

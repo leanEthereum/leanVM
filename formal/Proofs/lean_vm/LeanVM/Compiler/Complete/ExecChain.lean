@@ -299,7 +299,7 @@ theorem stages_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
     ((opsStages X.σ sts (cms.take sts.length)).2 = true → st'.res = true → Fpost = []) →
     ((opsStages X.σ sts (cms.take sts.length)).2 = false → Fpost = []) →
     (sts ≠ [] → chainTied X.cx fs sts cms = true) →
-    (∀ i (hi : i < sts.length), fs.getD i 0 + sts[i].length ≤ X.W.slots.size) →
+    (∀ i (hi : i < sts.length), X.TabIn (fs.getD i 0) sts[i].length) →
     X.SelsK cms →
     X.SOut ck kret khalt sts cms pos next st' cs' nb K pc1 fp1 a
   | [], _, _, cms, pos, next, st, st', cs', d, f, pc1, fp1, en, nb, nc, a, K, Fpost, _, hle, hc, hcpl, e1, e2,
@@ -394,7 +394,7 @@ theorem stages_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
         have hti' : sts ≠ [] → chainTied X.cx fs.tail sts cms0 = true := fun hs => by
           obtain ⟨f1, fs', _, _, _, hfs, -, -, htie⟩ := hti0.2 hs
           rw [hfs]; exact htie
-        have hbd' : ∀ i (hi : i < sts.length), fs.tail.getD i 0 + sts[i].length ≤ X.W.slots.size := by
+        have hbd' : ∀ i (hi : i < sts.length), X.TabIn (fs.tail.getD i 0) sts[i].length := by
           intro i hi
           have := hbd (i + 1) (by simp; omega)
           cases fs <;> simpa using this
@@ -495,12 +495,12 @@ theorem TOut.bindJB {pc e1 e2 : ℕ} {a : Track} {N1 N : Track → Prop} {kj1 kj
 
 /-! ## The chain -/
 
-/-- **A chain of `match`es runs tracked**, given its arms' blocks and its stages' tables within
-the slots. -/
+/-- **A chain of `match`es runs tracked**, given its arms' blocks and its stages' tables
+written. -/
 theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
     {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
     (hT : ∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin kret khalt pa)
-    (hbnd : ∀ i (hi : i < stages.length), firsts.getD i 0 + stages[i].length ≤ X.W.slots.size) :
+    (hbnd : ∀ i (hi : i < stages.length), X.TabIn (firsts.getD i 0) stages[i].length) :
     X.TS ck X.Fin kret khalt (.chain h join x entry one sfp firsts stages) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1
     hF2 hex hsl hsk

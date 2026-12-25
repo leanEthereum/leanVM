@@ -77,28 +77,35 @@ inline_fn zeroState (chain : Word) : Unit := do
   for k in [0:KECCAK_STATE] do
     chain[GEN ^ k] := 0
 
-/-- n claims hinted into the heap block `blk`, hashed on from the state at `st` into the next record. -/
-inline_fn claimFrame (blk : Word) (n : Nat) (st : Word) : Unit := do
+/-- n claims hinted into the table's slots from `slots`, their cells copied into `blk`. -/
+inline_fn declaredClaims (slots : Word) (blk : List V) (n : Nat) : Unit := do
   for j in [0:n] do
-    hint_witness blk[CLAIM_CELLS * j : CLAIM_CELLS * j + CLAIM_CELLS] "claims"
-  let nxt : Shifted := ⟨st, KECCAK_STATE⟩
-  keccak_cells blk[0 : CLAIM_CELLS * n] nxt[0:KECCAK_STATE] (state := st[0:KECCAK_STATE]) (final := false)
+    hint_witness slots[SLOT_CELLS * j : SLOT_CELLS * j + CLAIM_CELLS] "claims"
+    for c in [0:CLAIM_CELLS] do
+      blk[CLAIM_CELLS * j + c] := slots[GEN ^ (SLOT_CELLS * j + c)]
 
-/-- The last `k < CLAIM_GROUP` claims of a list, hinted at `blk`, absorbed into the Keccak state at `state` and padded: returns the list's digest. -/
-guest_fn claimListLast (k : Nat) (state blk : Word) : Word × Word := do
+/-- n claims hinted into the slots from `slots`, hashed on from the state at `st` into the next record. -/
+inline_fn claimFrame (slots : Word) (n : Nat) (st : Word) : Unit := do
+  let blk ← B.stackBuf (CLAIM_CELLS * n)
+  declaredClaims slots blk n
+  let nxt : Shifted := ⟨st, KECCAK_STATE⟩
+  keccak_cells blk nxt[0:KECCAK_STATE] (state := st[0:KECCAK_STATE]) (final := false)
+
+/-- The last `k < CLAIM_GROUP` claims of a list, hinted into the slots from `slots`, absorbed into the Keccak state at `state` and padded: returns the list's digest. -/
+guest_fn claimListLast (k : Nat) (state slots : Word) : Word × Word := do
   let digest ← B.stackBuf 2
   if k = 0 then
     keccak_cells [0] digest (state := state[0:KECCAK_STATE]) (len := 0)
   else
-    for j in [0:k] do
-      hint_witness blk[CLAIM_CELLS * j : CLAIM_CELLS * j + CLAIM_CELLS] "claims"
+    let blk ← B.stackBuf (CLAIM_CELLS * CLAIM_GROUP)
+    declaredClaims slots blk k
     keccak_cells blk[0 : CLAIM_CELLS * k] digest (state := state[0:KECCAK_STATE])
   return (digest[0], digest[1])
 
 /-- The last block's hash: the dispatch on the rest, at the top of a body. -/
-guest_fn claimListTail (state blk rest : Word) : Word × Word := do
+guest_fn claimListTail (state slots rest : Word) : Word × Word := do
   let (d0, d1) ← vm_dispatch log rest with
-    k < CLAIM_GROUP => claimListLast k (state, blk)
+    k < CLAIM_GROUP => claimListLast k (state, slots)
   return (d0, d1)
 
 /-- A non-empty list's hash, in a function of its own so that its buffer precedes its first call. -/
@@ -106,12 +113,12 @@ guest_fn claimListChain (entriesPtr nG bigs groups rest : Word) : Word × Word :
   let chain ← B.heapBufDyn (← val ((bigs * groups * GEN) ^ KECCAK_STATE))
   zeroState chain
   for xq in mul_range 1 bigs carrying entriesPtr, chain do
-    claimFrame (← val (entriesPtr * xq ^ (CLAIM_CELLS * CLAIM_BIG))) CLAIM_BIG (← val (chain * xq ^ KECCAK_STATE))
+    claimFrame (← val (entriesPtr * xq ^ (SLOT_CELLS * CLAIM_BIG))) CLAIM_BIG (← val (chain * xq ^ KECCAK_STATE))
   let mid ← val (chain * bigs ^ KECCAK_STATE)
-  let midEntries ← val (entriesPtr * bigs ^ (CLAIM_CELLS * CLAIM_BIG))
+  let midEntries ← val (entriesPtr * bigs ^ (SLOT_CELLS * CLAIM_BIG))
   for xq in mul_range 1 groups carrying midEntries, mid do
-    claimFrame (← val (midEntries * xq ^ (CLAIM_CELLS * CLAIM_GROUP))) CLAIM_GROUP (← val (mid * xq ^ KECCAK_STATE))
-  let (d0, d1) ← claimListTail.call (mid * groups ^ KECCAK_STATE) (midEntries * groups ^ (CLAIM_CELLS * CLAIM_GROUP)) rest
+    claimFrame (← val (midEntries * xq ^ (SLOT_CELLS * CLAIM_GROUP))) CLAIM_GROUP (← val (mid * xq ^ KECCAK_STATE))
+  let (d0, d1) ← claimListTail.call (mid * groups ^ KECCAK_STATE) (midEntries * groups ^ (SLOT_CELLS * CLAIM_GROUP)) rest
   -- list_split's split checked again here, where the claims' cells are written: bigs, groups and rest g-powers below the memory size, and its identity, so those cells tile [0, n).
   assert_gpow bigs
   assert_gpow groups
@@ -121,7 +128,7 @@ guest_fn claimListChain (entriesPtr nG bigs groups rest : Word) : Word × Word :
   assert_gpow nG
   return (d0, d1)
 
-/-- The hash of one scheme's declared claims, `g^n` of them at `entriesPtr`, CLAIM_CELLS cells a claim. An empty list hashes the empty string, and the padding binds the length. -/
+/-- The hash of one scheme's declared claims, `g^n` of them in the slots from `entriesPtr`. An empty list hashes the empty string, and the padding binds the length. -/
 guest_fn claimListDigest (entriesPtr nG : Word) : Word × Word := do
   let digest ← B.stackBuf 2
   vm_if nG == 1 then
@@ -135,101 +142,95 @@ guest_fn claimListDigest (entriesPtr nG : Word) : Word × Word := do
   assert_gpow nG
   return (digest[0], digest[1])
 
-/-- n of a child's claims, each read at a hinted index into THIS node's table and marked in the coverage table. The index is an offset into the scheme's region (`region`, the coverage table from the scheme's origin) and bounded by that region's size, whose last index is log last_g, so a child's claim can only ever land on a slot of its own scheme. Claim j's slot gets the mark `marks · g^j` and its cells are copied into `blk[CLAIM_CELLS j ..]`. -/
-inline_fn childClaims (entriesPtr region marks lastG : Word) (blk : List V) (n : Nat) : Unit := do
+/-- n of a child's claims, each read at a hinted offset into THIS node's table and marked there. The offset is into the scheme's region (from `entriesPtr`) and at most its last slot's, log last_g, so a child's claim can only ever land in its own scheme's region; `main` says why it then lands on a slot. Claim j's slot gets the mark `marks · g^j` and its cells are copied into `blk[CLAIM_CELLS j ..]`. -/
+inline_fn childClaims (entriesPtr marks lastG : Word) (blk : List V) (n : Nat) : Unit := do
   for j in [0:n] do
     let offHint ← hint_witness "child_claim_index"
-    assert log offHint ≤ log lastG  -- precondition as in the raw loops
-    let mark ← val (marks * GEN ^ j)
-    region[offHint] := mark
-    let entry ← val (entriesPtr * offHint ^ CLAIM_CELLS)
+    assert log offHint ≤ log lastG
+    let entry ← val (entriesPtr * offHint)
+    entry[GEN ^ CLAIM_CELLS] := marks * GEN ^ j
     for c in [0:CLAIM_CELLS] do
       blk[CLAIM_CELLS * j + c] := entry[GEN ^ c]
 
 /-- The last `k < CLAIM_GROUP` claims of a child's list (`child_claims`), absorbed into the Keccak state at `state` and padded: returns the list's digest. -/
-guest_fn childClaimListLast (k : Nat) (state entriesPtr region marks lastG : Word) : Word × Word := do
+guest_fn childClaimListLast (k : Nat) (state entriesPtr marks lastG : Word) : Word × Word := do
   let digest ← B.stackBuf 2
   if k = 0 then
     keccak_cells [0] digest (state := state[0:KECCAK_STATE]) (len := 0)
   else
     let blk ← B.stackBuf (CLAIM_CELLS * CLAIM_GROUP)
-    childClaims entriesPtr region marks lastG blk k
+    childClaims entriesPtr marks lastG blk k
     keccak_cells blk[0 : CLAIM_CELLS * k] digest (state := state[0:KECCAK_STATE])
   return (digest[0], digest[1])
 
 /-- n of a child's claims into `blk` (`child_claims`), hashed on from the state at `st` into the next record. -/
-inline_fn anyFrame (entriesPtr region marks lastG : Word) (blk : List V) (n : Nat) (st : Word) : Unit := do
-  childClaims entriesPtr region marks lastG blk n
+inline_fn anyFrame (entriesPtr marks lastG : Word) (blk : List V) (n : Nat) (st : Word) : Unit := do
+  childClaims entriesPtr marks lastG blk n
   let nxt : Shifted := ⟨st, KECCAK_STATE⟩
   keccak_cells blk nxt[0:KECCAK_STATE] (state := st[0:KECCAK_STATE]) (final := false)
 
-/-- A child's list read at hinted indices into the region (`child_claims`), each claim marked with its running count from `base`, and hashed as `claim_list_chain` hashes a declared list. Returns the list's digest. -/
-guest_fn childClaimListAny (entriesPtr region base limitG bigs groups rest : Word) : Word × Word := do
-  let lastG ← val (limitG / GEN)
+/-- A child's list read at hinted offsets into the region (`child_claims`), each claim marked with its running count from `base`, and hashed as `claim_list_chain` hashes a declared list. Returns the list's digest. -/
+guest_fn childClaimListAny (entriesPtr base limitG bigs groups rest : Word) : Word × Word := do
+  let lastG ← val ((limitG / GEN) ^ SLOT_CELLS)
   let chain ← B.heapBufDyn (← val ((bigs * groups * GEN) ^ KECCAK_STATE))
   zeroState chain
-  for xq in mul_range 1 bigs carrying entriesPtr, region, base, lastG, chain do
+  for xq in mul_range 1 bigs carrying entriesPtr, base, lastG, chain do
     let blk ← B.stackBuf (CLAIM_CELLS * CLAIM_BIG)
-    anyFrame entriesPtr region (← val (base * xq ^ CLAIM_BIG)) lastG blk CLAIM_BIG (← val (chain * xq ^ KECCAK_STATE))
+    anyFrame entriesPtr (← val (base * xq ^ CLAIM_BIG)) lastG blk CLAIM_BIG (← val (chain * xq ^ KECCAK_STATE))
   let mid ← val (chain * bigs ^ KECCAK_STATE)
   let midBase ← val (base * bigs ^ CLAIM_BIG)
-  for xq in mul_range 1 groups carrying entriesPtr, region, midBase, lastG, mid do
+  for xq in mul_range 1 groups carrying entriesPtr, midBase, lastG, mid do
     let blk ← B.stackBuf (CLAIM_CELLS * CLAIM_GROUP)
-    anyFrame entriesPtr region (← val (midBase * xq ^ CLAIM_GROUP)) lastG blk CLAIM_GROUP (← val (mid * xq ^ KECCAK_STATE))
+    anyFrame entriesPtr (← val (midBase * xq ^ CLAIM_GROUP)) lastG blk CLAIM_GROUP (← val (mid * xq ^ KECCAK_STATE))
   let last ← val (mid * groups ^ KECCAK_STATE)
   let (d0, d1) ← vm_dispatch log rest with
-    k < CLAIM_GROUP => childClaimListLast k (last, entriesPtr, region, midBase * groups ^ CLAIM_GROUP, lastG)
+    k < CLAIM_GROUP => childClaimListLast k (last, entriesPtr, midBase * groups ^ CLAIM_GROUP, lastG)
   -- list_split's bounds on bigs and groups, checked again here, where their exponents are formed.
   assert_gpow bigs
   assert_gpow groups
   return (d0, d1)
 
-/-- n of a child's claims at strictly increasing offsets into THIS node's table: each hinted gap g^e, e >= 0 by the DEREF through it, moves the offset on by e + 1. cov and ent are the coverage slot and the table entry the next claim takes at gap zero; out receives them for the claim after the last. Every claim of the list writes the same mark, its first count: the walk cannot revisit a slot, and any other writer's value differs, so a slot written twice still conflicts. -/
-inline_fn childClaimsMono (cov ent mark : Word) (blk out : List V) (n : Nat) : Unit := do
-  let mut cov := cov
-  let mut ent := ent
+/-- n of a child's claims at offsets into THIS node's table each at least a slot past the one before: each hinted gap g^e, e >= 0 by the DEREF through it, moves the offset on by e + SLOT_CELLS. `slot` is the slot the next claim takes at gap zero, less the j slots before it; out receives it for the claim after the last. Every claim of the list writes the same mark, its first count: the walk cannot revisit a slot, and any other writer's value differs, so a slot written twice still conflicts. -/
+inline_fn childClaimsMono (slot mark : Word) (blk out : List V) (n : Nat) : Unit := do
+  let mut slot := slot
   for j in [0:n] do
     let gap ← hint_witness "child_claim_gap"
     assert_gpow gap
-    cov ← val (cov * gap)
-    ent ← val (ent * gap ^ CLAIM_CELLS)
-    cov[GEN ^ j] := mark
+    slot ← val (slot * gap)
+    slot[GEN ^ (SLOT_CELLS * j + CLAIM_CELLS)] := mark
     for c in [0:CLAIM_CELLS] do
-      blk[CLAIM_CELLS * j + c] := ent[GEN ^ (CLAIM_CELLS * j + c)]
-  out[0] := cov * GEN ^ n
-  out[1] := ent * GEN ^ (CLAIM_CELLS * n)
+      blk[CLAIM_CELLS * j + c] := slot[GEN ^ (SLOT_CELLS * j + c)]
+  out[0] := slot * GEN ^ (SLOT_CELLS * n)
 
-/-- The claims after the last frame, the walk from the record `rec`'s slot and entry. Returns the list's digest. -/
-guest_fn childClaimListMonoLast (k : Nat) (rec region mark limitG : Word) : Word × Word := do
+/-- The claims after the last frame, the walk from the record `rec`'s slot. Returns the list's digest. -/
+guest_fn childClaimListMonoLast (k : Nat) (rec entriesPtr mark limitG : Word) : Word × Word := do
   let digest ← B.stackBuf 2
-  let covEnd ← if k = 0 then do
+  let slotEnd ← if k = 0 then do
       keccak_cells [0] digest (state := rec[0:KECCAK_STATE]) (len := 0)
       val rec[GEN ^ KECCAK_STATE]
     else do
       let blk ← B.stackBuf (CLAIM_CELLS * CLAIM_GROUP)
-      let walk ← B.stackBuf 2
-      childClaimsMono (← val rec[GEN ^ KECCAK_STATE]) (← val rec[GEN ^ (KECCAK_STATE + 1)]) mark blk walk k
+      let walk ← B.stackBuf 1
+      childClaimsMono (← val rec[GEN ^ KECCAK_STATE]) mark blk walk k
       keccak_cells blk[0 : CLAIM_CELLS * k] digest (state := rec[0:KECCAK_STATE])
       pure walk[0]
-  -- The offset after the last claim is at most the region's size.
-  assert log (covEnd / region) ≤ log limitG
+  -- The offset after the last claim is at most the region's size in cells.
+  assert log (slotEnd / entriesPtr) ≤ log (limitG ^ SLOT_CELLS)
   return (digest[0], digest[1])
 
-/-- n claims of the walk from the record `rec`'s slot and entry into `blk` (`child_claims_mono`), hashed on from rec's state into the next record, which takes the walk's next slot and entry. -/
+/-- n claims of the walk from the record `rec`'s slot into `blk` (`child_claims_mono`), hashed on from rec's state into the next record, which takes the walk's next slot. -/
 inline_fn monoFrame (rec mark : Word) (blk : List V) (n : Nat) : Unit := do
-  let walk ← B.stackBuf 2
-  childClaimsMono (← val rec[GEN ^ KECCAK_STATE]) (← val rec[GEN ^ (KECCAK_STATE + 1)]) mark blk walk n
+  let walk ← B.stackBuf 1
+  childClaimsMono (← val rec[GEN ^ KECCAK_STATE]) mark blk walk n
   let nxt : Shifted := ⟨rec, MONO_REC⟩
   nxt[GEN ^ KECCAK_STATE] := walk[0]
-  nxt[GEN ^ (KECCAK_STATE + 1)] := walk[1]
   keccak_cells blk nxt[0:KECCAK_STATE] (state := rec[0:KECCAK_STATE]) (final := false)
 
-/-- The walk of a list at strictly increasing offsets o_j = e_0 + ... + e_j + j, every e_j in [0, 2^h): its first offset is at least zero, and the count of claims, a memory address (`assert_gpow`, below 2^30), keeps the sum below 2^60, short of wrapping, so bounding its last offset below the region's size (child_claim_list_mono_last) bounds them all. A record carries the sponge state, then the walk's coverage slot and table entry. Returns the list's digest. -/
-guest_fn childClaimListMono (entriesPtr region base limitG bigs groups rest : Word) : Word × Word := do
+/-- The walk of a list at the offsets o_j = e_0 + ... + e_j + SLOT_CELLS j, every e_j in [0, 2^h): its first offset is at least zero, and the count of claims, a memory address (`assert_gpow`, below 2^30), keeps the sum below 2^60, short of wrapping, so bounding its last offset below the region's size (child_claim_list_mono_last) bounds them all. A record carries the sponge state, then the walk's slot. Returns the list's digest. -/
+guest_fn childClaimListMono (entriesPtr base limitG bigs groups rest : Word) : Word × Word := do
   let chain ← B.heapBufDyn (← val ((bigs * groups * GEN) ^ MONO_REC))
   zeroState chain
-  chain[GEN ^ KECCAK_STATE] := region
-  chain[GEN ^ (KECCAK_STATE + 1)] := entriesPtr
+  chain[GEN ^ KECCAK_STATE] := entriesPtr
   for xq in mul_range 1 bigs carrying chain, base do
     let blk ← B.stackBuf (CLAIM_CELLS * CLAIM_BIG)
     monoFrame (← val (chain * xq ^ MONO_REC)) base blk CLAIM_BIG
@@ -239,14 +240,14 @@ guest_fn childClaimListMono (entriesPtr region base limitG bigs groups rest : Wo
     monoFrame (← val (mid * xq ^ MONO_REC)) base blk CLAIM_GROUP
   let last ← val (mid * groups ^ MONO_REC)
   let (d0, d1) ← vm_dispatch log rest with
-    k < CLAIM_GROUP => childClaimListMonoLast k (last, region, base, limitG)
+    k < CLAIM_GROUP => childClaimListMonoLast k (last, entriesPtr, base, limitG)
   -- list_split's bounds on bigs and groups, checked again here, where their exponents are formed.
   assert_gpow bigs
   assert_gpow groups
   return (d0, d1)
 
-/-- The hash of one of a child's declared claim lists, over the same cells the child hashed (`claim_list_digest`), so the digest it rebuilds is the one the child's statement carries. The coverage marks lie in [base, base + n): the claims' running count, or `base` alone along a strictly increasing gap walk. A list whose slots strictly increase (no duplicate slot among them) takes the cheaper walk; either walk is sound on its own, so the choice is the prover's. Returns the list's digest. -/
-guest_fn childClaimListDigest (entriesPtr region base limitG nG : Word) : Word × Word := do
+/-- The hash of one of a child's declared claim lists, over the same cells the child hashed (`claim_list_digest`), so the digest it rebuilds is the one the child's statement carries. `limitG` is the region's number of slots. The coverage marks lie in base · g^[0, n): the claims' running count, or `base` alone along a gap walk. A list whose slots strictly increase (no duplicate slot among them) takes the cheaper walk; either walk is sound on its own, so the choice is the prover's. Returns the list's digest. -/
+guest_fn childClaimListDigest (entriesPtr base limitG nG : Word) : Word × Word := do
   let digest ← B.stackBuf 2
   vm_if nG == 1 then
     keccak [0, 0] [0, 0] digest (len := 0)
@@ -254,11 +255,11 @@ guest_fn childClaimListDigest (entriesPtr region base limitG nG : Word) : Word �
     let (bigs, groups, rest) ← listSplit.call nG
     let mono ← hint_witness "child_mono"
     vm_if mono == GEN then
-      let (d0, d1) ← childClaimListMono.call entriesPtr region base limitG bigs groups rest
+      let (d0, d1) ← childClaimListMono.call entriesPtr base limitG bigs groups rest
       digest[0] := d0
       digest[1] := d1
     else
-      let (d0, d1) ← childClaimListAny.call entriesPtr region base limitG bigs groups rest
+      let (d0, d1) ← childClaimListAny.call entriesPtr base limitG bigs groups rest
       digest[0] := d0
       digest[1] := d1
   return (digest[0], digest[1])

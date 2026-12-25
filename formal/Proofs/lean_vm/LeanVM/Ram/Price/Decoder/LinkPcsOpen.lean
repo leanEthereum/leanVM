@@ -811,13 +811,10 @@ theorem rawPcsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tabs
   have m2 := mw_le h hT.main (k := val% «main» "pcs_opened") (by omega)
   have es := hslot (base + j) hb
   have hsv := hslotv (base + j)
-  have hpc : Guest.B1.Digest.claimCells ≤ 8 := by decide
-  have hmul : Guest.B1.Digest.claimCells * Guest.Fast.slotIn tp.1 tp.2 (base + j) < 2 ^ 43 := by
-    have := Nat.mul_le_mul hpc (show Guest.Fast.slotIn tp.1 tp.2 (base + j) ≤ 2 ^ 40 - 1 by omega)
-    omega
+  have hmul : 6 * Guest.Fast.slotIn tp.1 tp.2 (base + j) < 2 ^ 43 := by omega
   have ea := hat ((mw T d L (val% «main» "pc_table")).limb 0) _ hsv
   have p1 := powSqE_le Protocol.Verifier.gen 43
-    (Guest.B1.Digest.claimCells * Guest.Fast.slotIn tp.1 tp.2 (base + j)) hmul (by omega)
+    (6 * Guest.Fast.slotIn tp.1 tp.2 (base + j)) hmul (by omega)
   have c1 := cellPow_le (c := j + 1) (k := 35) (by omega) (by omega)
   have c2 := cellPow_le (c := j) (k := 35) (by omega) (by omega)
   have w1 := h.word ((mw T d L (val% «main» "pcs_opened")).limb 0 * addressOfIndex (j + 1))

@@ -43,35 +43,35 @@ theorem flatMap_range_length {α β : Type} (g : α → List β) : ∀ (l : List
 
 /-! ## The entries -/
 
-/-- Path `j`'s walk entries: the query it opens and its tie, its row past the `z` zeros, each
+/-- Path `j`'s walk entries: the query it opens and its tie, its row's cells past those of the `z` zeros, each
 sibling below the cap. -/
-def posEntries (first : Bool) (z pd : ℕ) (phase : List Opening) (j : ℕ) : List Pop :=
+def posEntries (z pd : ℕ) (phase : List Opening) (j : ℕ) : List Pop :=
   [("merkle_slots", [Hints.count (opSlot phase j), Hints.count (opTie phase pd j)]),
-      ("merkle_leaf_rows", Hints.leafCells first ((opRow phase j).drop z))] ++
+      ("merkle_leaf_rows", (Hints.leafCells (opRow phase j)).drop (z / 2))] ++
     ((opPath phase j).take pd).map fun d ↦ ("merkle_children", digestCells d)
 
 /-! ## A level -/
 
 /-- **A level's hints, in the guest's order**: the cap's, then every path's walk. -/
-theorem levelHintsAt_sameStreams (first : Bool) (z depth count : ℕ) (phase : List Opening) :
+theorem levelHintsAt_sameStreams (z depth count : ℕ) (phase : List Opening) :
     SameStreams
       (Hints.capPushes depth (Hints.capDepthOf count depth)
           ((Hints.openedQueries phase).map (·.1)) ++
         (List.range phase.length).flatMap
-          (posEntries first z (depth - Hints.capDepthOf count depth) phase))
-      (Hints.levelHintsAt first z depth count phase) := by
+          (posEntries z (depth - Hints.capDepthOf count depth) phase))
+      (Hints.levelHintsAt z depth count phase) := by
   generalize hpd : depth - Hints.capDepthOf count depth = pd
   have hop := opened_length phase
   set op := Hints.openedQueries phase with hopd
   set Z := (none :: op.map (some ·.1.leafIndex)).zip op with hZ
   have hlen : Z.length = phase.length := by simp [hZ, hop]
-  have hgen : Hints.levelHintsAt first z depth count phase =
-      Z.flatMap (fun p ↦ Hints.queryPushes first z pd p.1 p.2) ++
+  have hgen : Hints.levelHintsAt z depth count phase =
+      Z.flatMap (fun p ↦ Hints.queryPushes z pd p.1 p.2) ++
         Hints.capPushes depth (Hints.capDepthOf count depth) (op.map (·.1)) := by
     simp only [Hints.levelHintsAt, hpd]
     rfl
-  have hW : (List.range phase.length).flatMap (posEntries first z pd phase) =
-      Z.flatMap (fun p ↦ Hints.queryPushes first z pd p.1 p.2) := by
+  have hW : (List.range phase.length).flatMap (posEntries z pd phase) =
+      Z.flatMap (fun p ↦ Hints.queryPushes z pd p.1 p.2) := by
     rw [← hlen]
     refine flatMap_range_length _ Z _ fun k hk ↦ ?_
     have hk' : k < op.length := by simp [hZ] at hk; omega

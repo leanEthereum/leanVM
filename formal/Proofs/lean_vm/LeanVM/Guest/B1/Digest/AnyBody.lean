@@ -107,7 +107,7 @@ theorem anPre_noDisp : (dPre anPre).all notDisp = true ∧ (dPost anPre).all not
 theorem anPre_disp :
     dStmt anPre = .dispatch (.n (val% «child_claim_list_any» "rest")) cclNames
       [.n (val% «child_claim_list_any» "last"), .n (val% «child_claim_list_any» "entries_ptr"),
-        .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "s8#6"),
+        .n (val% «child_claim_list_any» "s8#6"),
         .n (val% «child_claim_list_any» "last_g")]
       [.n (val% «child_claim_list_any» "d0"), .n (val% «child_claim_list_any» "d1")] := by
   kernel_rfl
@@ -115,12 +115,12 @@ theorem anPre_disp :
 theorem anPre_calls : (dPre anPre).filterMap Main.Stmt.callS =
     [(some (.n (val% «child_claim_list_any» "s3#1")), fn_idx% «child_claim_list_any_loop0»,
         [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"),
-          .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"),
+          .n (val% «child_claim_list_any» "entries_ptr"),
           .n (val% «child_claim_list_any» "base"), .n (val% «child_claim_list_any» "last_g"),
           .n (val% «child_claim_list_any» "chain")], []),
       (some (.n (val% «child_claim_list_any» "s6#1")), fn_idx% «child_claim_list_any_loop1»,
         [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"),
-          .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"),
+          .n (val% «child_claim_list_any» "entries_ptr"),
           .n (val% «child_claim_list_any» "mid_base"), .n (val% «child_claim_list_any» "last_g"),
           .n (val% «child_claim_list_any» "mid")], [])] ∧
     (dPost anPre).filterMap Main.Stmt.callS = [] := by
@@ -129,19 +129,18 @@ theorem anPre_calls : (dPre anPre).filterMap Main.Stmt.callS =
 /-! ## The valuation of the names -/
 
 /-- A valuation of `anyRef`'s names. -/
-def anRho (e reg base lim b g r lastg chain tb tg d0 d1 : E) : AnName → E
-  | .e => e | .reg => reg | .base => base | .lim => lim | .b => b | .g => g | .r => r | .lastg => lastg
+def anRho (e base lim b g r prev chain tb tg d0 d1 : E) : AnName → E
+  | .e => e | .base => base | .lim => lim | .b => b | .g => g | .r => r | .prev => prev
   | .chain => chain | .tb => tb | .tg => tg | .d0 => d0 | .d1 => d1
 
 /-- **The core values at a valuation of `anyRef`'s names**: their terms' words. -/
 theorem anσ (ρ : AnName → E) :
     anMap.sig ρ (.n (val% «child_claim_list_any» "entries_ptr")) = ρ .e ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "region")) = ρ .reg ∧
     anMap.sig ρ (.n (val% «child_claim_list_any» "base")) = ρ .base ∧
     anMap.sig ρ (.n (val% «child_claim_list_any» "bigs")) = ρ .b ∧
     anMap.sig ρ (.n (val% «child_claim_list_any» "groups")) = ρ .g ∧
     anMap.sig ρ (.n (val% «child_claim_list_any» "rest")) = ρ .r ∧
-    anMap.sig ρ (.n (val% «child_claim_list_any» "last_g")) = ρ .lastg ∧
+    anMap.sig ρ (.n (val% «child_claim_list_any» "last_g")) = anLastG.eval ρ ∧
     anMap.sig ρ (.n (val% «child_claim_list_any» "chain")) = ρ .chain ∧
     anMap.sig ρ (.n (val% «child_claim_list_any» "chain~7")) = chSize (ρ .b) (ρ .g) ∧
     anMap.sig ρ (.n (val% «child_claim_list_any» "mid")) = anMid.eval ρ ∧
@@ -154,7 +153,7 @@ theorem anσ (ρ : AnName → E) :
     anMap.sig ρ (.n (val% «child_claim_list_any» "s6#2")) = word 1 0 ∧
     anMap.sig ρ (.n (val% «child_claim_list_any» "d0")) = ρ .d0 ∧
     anMap.sig ρ (.n (val% «child_claim_list_any» "d1")) = ρ .d1 :=
-  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
+  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl⟩
 

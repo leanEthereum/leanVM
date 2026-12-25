@@ -40,6 +40,9 @@ pub(super) fn claim_list_digest(entries: impl IntoIterator<Item = [F192; CLAIM_C
 /// ([`lean_pcs_cells`]).
 pub(super) const CLAIM_CELLS: usize = 5;
 
+/// The cells of a slot of the guest's claim tables (`SLOT_CELLS`): a claim's cells, then its coverage mark.
+pub(super) const SLOT_CELLS: usize = CLAIM_CELLS + 1;
+
 /// A leanPCS statement's cells in a list.
 pub(super) fn lean_pcs_cells(statement: &LeanPcsStatement) -> [F192; CLAIM_CELLS] {
     let zero = F192::ZERO;

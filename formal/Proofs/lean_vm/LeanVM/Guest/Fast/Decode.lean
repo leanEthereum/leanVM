@@ -86,10 +86,10 @@ theorem spSigOfA_layers (V : FrameMap) (τ : Val) :
     spLayerRetsA_eq sphincs_maps_distinct.1 sphincsOwn_maps τ hl, canon_sp_layer]
   rfl
 
-/-- **The claim's pointer** the table holds is `main_loop4`'s `s3#3`, the check's `signer`. -/
-theorem spSignerA_s3 (τ : Val) : spSignerA spTabs τ = τ (.n (val% «main_loop4» "s3#3")) := by
+/-- **The claim's pointer** the table holds is `main_loop4`'s `slot`, the check's `signer`. -/
+theorem spSignerA_s3 (τ : Val) : spSignerA spTabs τ = τ (.n (val% «main_loop4» "slot")) := by
   unfold spSignerA spWordA
-  rw [show spTabs.words.getD spSignerIdx 0 = val% «main_loop4» "s3#3" from by decide +kernel]
+  rw [show spTabs.words.getD spSignerIdx 0 = val% «main_loop4» "slot" from by decide +kernel]
 
 /-- **The witnesses are equal.** -/
 theorem decWitN_eq (bytecode : List K) (σ : Val) (rd : Reader) (V : FrameMap) :

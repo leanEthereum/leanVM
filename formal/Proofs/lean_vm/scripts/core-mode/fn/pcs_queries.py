@@ -9,17 +9,17 @@ QW, PCS_REC = _P.QW, _P.PCS_REC
 REC_WINS, REC_FOLD, REC_LEAF, REC_REST = _P.REC_WINS, _P.REC_FOLD, _P.REC_LEAF, _P.REC_REST
 SPLIT_TAB, SPLIT_TAB_LEN = _P.SPLIT_TAB, _P.SPLIT_TAB_LEN
 Q_WINS, Q_FOLD = fnrules.guest_const('Q_WINS'), fnrules.guest_const('Q_FOLD')
-LANES_0, PCS_ROW = fnrules.guest_const('LANES_0'), fnrules.guest_const('PCS_ROW')
+EQW_0, PCS_ROW = fnrules.guest_const('EQW_0'), fnrules.guest_const('PCS_ROW')
 
 
 def reads(base, eqw, queries, tabs, hi):
-    """What a level's queries read, but for the cells behind a pointer: the eq table's entries at `eqw`, the windows'
-    pointers of the queries below `hi`, and the split tables past `tabs`. Each pointer's windows and cap leaf's index
-    are the semantic preconditions' (`CoreMode/Fam/PcsRecDefs.lean`'s `QWin`): no static pointer fact is stated over a
-    run of run-time bound."""
+    """What a level's queries read, but for the cells behind a pointer: level 0's weights or the eq table's entries at
+    `eqw`, the windows' pointers of the queries below `hi`, and the split tables past `tabs`. Each pointer's windows and
+    cap leaf's index are the semantic preconditions' (`CoreMode/Fam/PcsRecDefs.lean`'s `QWin`): no static pointer fact
+    is stated over a run of run-time bound."""
     wins = run(cell(Q_WINS, [(queries, 1)]), num(0), hi, 1, 0)
     split = run(cell(SPLIT_TAB, [(tabs, 1)]), num(0), num(2 * SPLIT_TAB_LEN), 1, 0)
-    return [cell(j, [(eqw, 1)]) for j in range(LANES_0 if base else PCS_ROW)], [wins, split]
+    return [cell(j, [(eqw, 1)]) for j in range(EQW_0 if base else PCS_ROW)], [wins, split]
 
 
 # every query's fold, written at its return

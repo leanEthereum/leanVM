@@ -32,7 +32,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 def Lowered.dropHints (f : Lowered) : Lowered :=
   { f with code := f.code.map fun i => { i with hints := [] } }
 
-theorem withTables_dropHints (fns : List Lowered) (slots : Array KVal) :
+theorem withTables_dropHints (fns : List Lowered) (slots : Slots) :
     withTables (fns.map Lowered.dropHints) slots =
       ((withTables fns slots).1.map Lowered.dropHints, (withTables fns slots).2) := by
   cases fns with
@@ -40,7 +40,7 @@ theorem withTables_dropHints (fns : List Lowered) (slots : Array KVal) :
   | cons main rest =>
       by_cases hs : slots.isEmpty
       · simp [withTables, hs, Lowered.dropHints]
-      · simp [withTables, hs, Lowered.dropHints, Array.map_map, Function.comp_def]
+      · simp [withTables, jtOf, hs, Lowered.dropHints, Function.comp_def]
 
 theorem layout_dropHints (fns : List Lowered) (tb : ℕ) :
     layout (fns.map Lowered.dropHints) tb = layout fns tb := by
@@ -72,7 +72,7 @@ theorem assembleAt_toFunctions_dropHints (l : Layout) (size : ℕ) (fns : List L
 
 /-- **The assembled program does not read the hints**: its padded size and the program the
 statement reads are those of the functions with every hint dropped. -/
-theorem assemble_dropHints (fns : List Lowered) (slots : Array KVal) :
+theorem assemble_dropHints (fns : List Lowered) (slots : Slots) :
     (assemble (fns.map Lowered.dropHints) slots).size = (assemble fns slots).size ∧
       ∀ (logSize : ℕ) (hl : logSize ≤ maxLogBytecode),
         (assemble (fns.map Lowered.dropHints) slots).program logSize hl =

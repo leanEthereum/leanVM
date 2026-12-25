@@ -221,7 +221,7 @@ theorem qw_lh {rd : Reader} (hlow : ∀ i < 256, (rd (Parameters.addressOfIndex 
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hlow e he)
   rw [hv]; rfl
 
-theorem qw_gen_pow_bound {w n : ℕ} (hw : w ≤ 11) (hn : n < 2 ^ w) :
+theorem qw_gen_pow_bound {w n : ℕ} (hw : w ≤ 8) (hn : n < 2 ^ w) :
     qwBound w = gen ^ n * gen ^ (2 ^ w - 1 - n) := by
   rw [qwBound_eq hw, ← pow_add, gen_pow_eq_ofK]
   congr 2; omega

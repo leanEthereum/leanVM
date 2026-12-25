@@ -151,7 +151,8 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     {Bw : NodeStatement → NodeWitness → ℕ → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
     {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
-    (hfs : 2 ≤ fs fn_idx% «main») (hS : MainStatics fs SB SK)
+    (hfs : 2 ≤ fs fn_idx% «main»)
+    (het : B1.Main.EtPlaced fs cert) (hS : MainStatics fs SB SK)
     (hPS : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
       MainPopsS fs 0 iv s w (Q iv s w))
     (hR : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
@@ -216,7 +217,7 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
       calls (B1.Main.mEvs σ) = B1.Main.mCalls σ (hm fs 0 iv s w) ∧ bufs = B1.Main.mSizes (hData iv s w))
     (fun iv s w => Bmain fs SB SK (Bw s w) (childBv Bvf w) 0 iv s w) hfs ?_ ?_ ?_ ?_ hwords
   · intro iv s w hrel hlim hok
-    obtain ⟨n, L, hn, hW, hab, hD, -, hR⟩ := main_honest_budgetBRE bytecode_length hrel hlim
+    obtain ⟨n, L, hn, hW, hab, hD, -, hR⟩ := main_honest_budgetBRE bytecode_length hrel hlim het
       hS (hPS iv s w hrel hlim hok) ((hR iv s w hrel hlim hok).withExact (hRE iv s w hrel hlim hok) (hag iv s w hrel hlim))
     exact ⟨n, L, hn, hW, fun q hq => by simpa using hab q hq, hD, hR⟩
   · intro iv s w hrel hlim rd t hTt hv hb op
@@ -245,7 +246,8 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
     {Bw : NodeStatement → NodeWitness → ℕ → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
     {pcsW pcsWS : ℕ} {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
-    (hfs : 2 ≤ fs fn_idx% «main») (hS : MainStatics fs SB SK)
+    (hfs : 2 ≤ fs fn_idx% «main»)
+    (het : B1.Main.EtPlaced fs cert) (hS : MainStatics fs SB SK)
     (hPS : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
       MainPopsS fs 0 iv s w (Q iv s w))
     (hR : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
@@ -279,7 +281,7 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T6 t →
         t.weight (ω op) ≤ kidPfLin (v5 op) (work s w)) :
     MainCompletePE fs cert cnt (mainBudget fs SB SK Bvf pcsW pcsWS ω H c5 s5 v5 jt) :=
-  mainComplete_of_mainPE fs cert cnt _ ω jt H hfs hS hPS hR hRE hag hseg hcnt
+  mainComplete_of_mainPE fs cert cnt _ ω jt H hfs het hS hPS hR hRE hag hseg hcnt
     (fun op s _ => (H op).clA + (H op).clS * s.claims.xmss.length)
     (fun op s _ => (H op).clA + (H op).clS * s.claims.sphincs.length)
     (fun op s _ => (H op).clA + (H op).clS * s.claims.pcs.length)
@@ -359,6 +361,7 @@ theorem mainCompletePE_deployed {cert : FnId → V → ℕ} (hR : B1.VerifySub.D
     MainCompletePE Deployed.fs cert Deployed.cnt (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)) :=
   mainComplete_budgetPE Deployed.fs cert Deployed.cnt (Pws := deployedPcsT) (Bw := deployedPcsB) (Pvs := deployedVsT)
     (Q := mainPopsD) (Deployed.ωArm Deployed.xmssArmC) Deployed.jtSets Count.mainCounts (Deployed.two_le_fs _)
+    hR.expTab
     Count.mainStatics
     (fun _ _ _ _ hl _ => ⟨B1.Main.mainPopsS_dupX hl fun _ => rfl, B1.Main.mainPopsS_dupS hl fun _ => rfl,
       B1.Main.mainPopsS_dupP hl fun _ => rfl⟩)

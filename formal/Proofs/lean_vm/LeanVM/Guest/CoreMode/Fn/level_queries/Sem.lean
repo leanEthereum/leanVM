@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.Data
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.B1.Whir.Level0Tab
 public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.B1.Whir.HelperT
 
@@ -40,14 +41,14 @@ def callsIn (p : FnId → List V → List V → Bool) (ss : List Stmt) : Bool :=
     | .call f a r => p f a r
     | _ => false
 
-/-- `level_queries`' head (`lqHead`) from the end of its eq table. -/
-abbrev lqH (q base folds cd : ℕ) := lqHead q base folds cd (eqEnd folds)
+/-- `level_queries`' head (`lqHead`) from the end of what its rows fold by (`lqTabT`). -/
+abbrev lqH (q base folds cd : ℕ) := lqHead q base folds cd (lqTabEnd base folds)
 
 /-- The first value past the head. -/
 abbrev lqE (q base folds cd : ℕ) : ℕ := (lqH q base folds cd).2.2.2.2.2.2.2
 
-/-- `level_queries`' body before its `opening_queries` call: the eq table, then the head. -/
-def lqPre (q base folds cd : ℕ) : List Stmt := eqTreeT folds ⧺ (lqH q base folds cd).1
+/-- `level_queries`' body before its `opening_queries` call: what its rows fold by, then the head. -/
+def lqPre (q base folds cd : ℕ) : List Stmt := lqTabT base folds ⧺ (lqH q base folds cd).1
 
 /-- Its `opening_queries` call's arguments. -/
 def lqOqArgs (q base folds cd : ℕ) : List V :=
@@ -61,7 +62,7 @@ def lqPost (q base folds cd mu fin : ℕ) : List Stmt :=
   let f := e + fin
   let pw := osPowSteps 0 (osPowDigits q) 0 (f + 2)
   (if fin = 1 then [osCst e (gw q), .call (finalFoldsName mu) [.n 3, .n 2, .n e] []] else []) ⧺
-    ([osCp f (lqRoot (eqEnd folds)), osCp (f + 1) (lqRoot (eqEnd folds) + 1)] ⧺
+    ([osCp f (lqRoot (lqTabEnd base folds)), osCp (f + 1) (lqRoot (lqTabEnd base folds) + 1)] ⧺
     (pw.1 ⧺ [osCp (f + 2 + osPowLen q) pw.2]))
 
 end
@@ -118,9 +119,22 @@ theorem eqLevels_calls (p : FnId → List V → List V → Bool) :
 theorem eqwT_calls (p : FnId → List V → List V → Bool) (n k : ℕ) : callsIn p (eqwT n k).1 = true := by
   unfold eqwT; split_ifs <;> rfl
 
+theorem lqTabT_calls (p : FnId → List V → List V → Bool) (base folds : ℕ) :
+    callsIn p (lqTabT base folds) = true := by
+  unfold lqTabT
+  split
+  · exact List.all_eq_true.mpr fun s hs ↦ by
+      rcases List.mem_append.mp hs with hs | hs
+      · obtain ⟨_, rfl⟩ : ∃ a, s = .atom a := by simp [osHeap] at hs; rcases hs with h | h <;> exact ⟨_, h⟩
+        rfl
+      · obtain ⟨_, rfl⟩ := l0TabA_atoms s hs
+        rfl
+  · simp only [eqTreeT, callsIn_append, eqLevels_calls, Bool.and_true]
+    simp [osHeap, callsIn]
+
 theorem lqPre_calls (q base folds cd : ℕ) :
     callsIn (fun f a _ ↦ f == merkleCapName cd && a.length == 2) (lqPre q base folds cd) = true := by
-  simp only [lqPre, eqTreeT, callsIn_append, eqLevels_calls, Bool.and_true]
+  simp only [lqPre, callsIn_append, lqTabT_calls, Bool.true_and]
   simp only [lqH, lqHead, callsIn_append, eqwT_calls, Bool.and_true]
   simp [osHeap, callsIn]
 

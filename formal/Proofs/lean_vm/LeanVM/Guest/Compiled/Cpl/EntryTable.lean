@@ -35,7 +35,7 @@ theorem pcsOf_get : ∀ (ns : List ℕ) (s j pc : ℕ), (pcsOf s ns)[j]? = some 
       rw [List.take_succ_cons, List.sum_cons, ← Nat.add_assoc]
       exact pcsOf_get ns _ j pc h
 
-theorem pcOf_of {T : List ℕ} {j pc : ℕ} (h : pcsOf (tablesEnd outsG).len (outsG.map (·.size)) = T)
+theorem pcOf_of {T : List ℕ} {j pc : ℕ} (h : pcsOf slotsG.early (outsG.map (·.size)) = T)
     (hj : T[j]? = some pc) : pcOf j = pc := by
   subst h
   rw [← pcsOf_get _ _ _ _ hj, pcOf, List.map_take]

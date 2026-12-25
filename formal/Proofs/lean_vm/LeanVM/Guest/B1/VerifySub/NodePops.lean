@@ -92,7 +92,7 @@ theorem vt_pops (hv : (Memory.Tree.node fn_idx% «verify_tables» σ bufs kids).
 
 /-- `verify_sub`'s own entries: its stream's buffer, `dims_g`'s heights. -/
 def vsPops (rd : Reader) (σ : Val) : List Pop :=
-  [("stream", (Dest.heap (.n (val% «verify_sub» "stream")) 0 8192).words rd σ), ("table_logs", (Dest.heap (.n (val% «verify_sub» "dims_g")) 1 Tables.nTables).words rd σ)]
+  [("stream", (Dest.heap (.n (val% «verify_sub» "stream")) 0 4096).words rd σ), ("table_logs", (Dest.heap (.n (val% «verify_sub» "dims_g")) 1 Tables.nTables).words rd σ)]
 
 /-- **`verify_sub` pops its stream and its tables' heights, then its `certify_placement`'s, `verify_tables`' and
 `open_stacked`'s entries.** -/

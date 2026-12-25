@@ -37,9 +37,9 @@ VT_ST, VT_STREAM = val('verify_tables', 'cursor@2'), val('verify_tables', 'strea
 
 def vt_st_sub(k, c):
     """`CoreMode.vtStC`: a read `c` words past its table sumcheck's last cursor, `c < N_COL_EVALS`, one of its
-    stream's `[stream]·[0, 8192)`."""
+    stream's `[stream]·[0, 4096)`."""
     if k == 'verify_tables' and c[0] == ((VT_ST, 1),) and c[1] < guest_const('N_COL_EVALS'):
-        return ('sub', c, ((((VT_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)))
+        return ('sub', c, ((((VT_STREAM, 1),), 0), 1, ('num', 0), ('num', 4096)))
     return None
 
 
@@ -399,7 +399,7 @@ _NXT = S.run(S.cell(0, [(4, 1)]), S.ex(2), S.ex(3), _RS, _RS)
 # each with its sponge's cells, the challenges `zc_rk` and the products `zc_cprod` past `xk`
 CONTRACTS = {'verify_tables_loop0': S.sig(
     range(7), 7, [], pre=[S.cell(0, [(2, 1), (6, 1)])] + [S.cell(k, [(2, _RS), (4, 1)]) for k in range(_RS)],
-    preR=[_ROW, '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + VT_STREAM)],
+    preR=[_ROW, '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 4096), 1, 0⟩' % (2 + VT_STREAM)],
     term=[S.lt(S.ex(2), S.ex(3))], preP=[S.prun(_ROW, _SP)],
     postL=[S.run(S.cell(0, [(4, 1)]), S.ex(2), S.ex(3), _RS, _RS + f) for f in range(_RS)] +
     [S.run(S.cell(0, [(5, 1)]), S.ex(2), S.ex(3), 1, 0), S.run(S.cell(0, [(6, 1)]), S.ex(2), S.ex(3), 1, 1)],
@@ -448,12 +448,12 @@ _VT_POST = ([_hc(0, _fr(c)) for c in (8, 9)] + _sqd(0)[:1] + _sqd(0)[1:] + [_hc(
 _VT_POSTR = ([_run(3, '(.num 6)')] + [_run(6, _ex(t)) for t in ['(.fr 7)'] + ['(.hp 8 %d)' % j for j in range(1 + NT)]] +
              [_run(6, S.num(k)) for k in range(8, 20)] +
              [_run(10, _ex('(.fr 7)')), _run(11, '(.num 16)'), _run(14, _ex('(.fr 20)')),
-              _run(17, _ex('(.fr 7)', 8159))] +
-             [_run(17, _ex('(.hp 8 %d)' % j, 8159 if j == 0 else 8162)) for j in range(1 + NT)] +
-             [_run(17, '(.num 8192)'), _run(23, S.num(_NE))])
+              _run(17, _ex('(.fr 7)', 4063))] +
+             [_run(17, _ex('(.hp 8 %d)' % j, 4063 if j == 0 else 4066)) for j in range(1 + NT)] +
+             [_run(17, '(.num 4096)'), _run(23, S.num(_NE))])
 CONTRACTS['verify_tables'] = S.sig(
     range(18), None, range(18, 24), pre=_VT_PRE,
-    preR=[_run(6, _ex('(.fr 7)')), _run(10, _ex('(.fr 7)')), _run(17, '(.num 8192)'), _run(15, '(.num 34)')],
+    preR=[_run(6, _ex('(.fr 7)')), _run(10, _ex('(.fr 7)')), _run(17, '(.num 4096)'), _run(15, '(.num 34)')],
     post=_VT_POST, postR=_VT_POSTR)
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

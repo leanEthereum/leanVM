@@ -56,11 +56,11 @@ private theorem length_rowOfWords : ∀ row : List E, (rowOfWords row).length = 
 /-- A row off its leaf's call's frame holds at most `96` words. -/
 theorem length_leafRowR_le (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i : ℕ)
     (fo : Option K) : (leafRowR T d L i fo).length ≤ 96 := by
-  have h0 : pcsLanes0 ≤ 96 := by decide
+  have h0 : 2 * (pcsLanes0 / 2) ≤ 96 := by decide
   have h1 : 2 * pcsRowCells ≤ 96 := by decide
   unfold leafRowR
   split
-  · rw [List.length_map, length_fwList, length_siteRun]
+  · rw [length_rowOfWords, length_fwList, length_siteRun]
     exact h0
   · rw [length_rowOfWords, length_fwList, length_siteRun]
     exact h1
@@ -570,19 +570,17 @@ theorem pathWitnessR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT :
   bound_ops
   split_ifs <;> (link_norm; link_omega)
 
-/-- **A row off its leaf's call's frame**: at most `64` words and their limbs. -/
+/-- **A row off its leaf's call's frame**: at most `48` cells and their limbs. -/
 theorem leafRowR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {i : ℕ}
     (hi : i < 2 ^ 64) (fo : Option K) :
     leafRowRC.price T d L i fo ≤ 64 * (cW + 2625) + 28000 := by
-  have h0 : pcsLanes0 ≤ 64 := by decide
+  have h0 : pcsLanes0 / 2 ≤ 32 := by decide
   have h1 : pcsRowCells ≤ 48 := by decide
-  have a1 := siteRun_le hT.pcsLeaf0Row.s (k := 0) (n := pcsLanes0) (by omega)
-  have a2 := fwList_le h fo (siteRun T.pcsLeaf0Row 0 pcsLanes0) fun c hc ↦
+  have a1 := siteRun_le hT.pcsLeaf0Row.s (k := 0) (n := pcsLanes0 / 2) (by omega)
+  have a2 := fwList_le h fo (siteRun T.pcsLeaf0Row 0 (pcsLanes0 / 2)) fun c hc ↦
     mem_siteRun_lt hT.pcsLeaf0Row hc
-  have a3 := Sharp.map_le (fun x : E ↦ x.limb 0) (fun x ↦ leafRowRC.lam0.price x + capture 0)
-    (c := 0) (fwList d L fo (siteRun T.pcsLeaf0Row 0 pcsLanes0)) fun x _ ↦ by
-      rw [leafRowRC.lam0.price_eq]; link_norm; link_omega
-  have a4 : pcsLanes0 * (cW + 1400) ≤ 64 * (cW + 1400) := Nat.mul_le_mul_right _ h0
+  have a3 := pathRowOfWords_le (fwList d L fo (siteRun T.pcsLeaf0Row 0 (pcsLanes0 / 2)))
+  have a4 : pcsLanes0 / 2 * (cW + 1400) ≤ 32 * (cW + 1400) := Nat.mul_le_mul_right _ h0
   have b1 := siteRun_le hT.pcsLeaf1Row.s (k := 0) (n := pcsRowCells) (by omega)
   have b2 := fwList_le h fo (siteRun T.pcsLeaf1Row 0 pcsRowCells) fun c hc ↦
     mem_siteRun_lt hT.pcsLeaf1Row hc

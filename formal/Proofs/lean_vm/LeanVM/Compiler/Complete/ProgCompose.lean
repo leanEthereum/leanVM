@@ -40,7 +40,7 @@ most `ω` instructions of each opcode besides its callees', its returned values 
 arguments. -/
 def CplRunW {κ₀ : ℕ} (W : World κ₀) (FH : FrameP) (ω : FnId → Val → Opcode → ℕ)
     (tf : TracedFn) : Prop :=
-  ∀ {κ : ℕ} (L : MemoryImage κ), JTHolds L W.layout W.slots → ∀ (fp : ℕ),
+  ∀ {κ : ℕ} (L : MemoryImage κ), JTHolds L W.layout W.slots.vals → ∀ (fp : ℕ),
     (tf.core.id = 1 → fp = 0) →
     ∀ (σ : Val) (es : List Ev) (vs : List V), walk σ tf.core.body = .ret es vs →
     (∀ e ∈ es, e.Holds L.read σ) → ∀ (kfps : List ℕ) (hdr : E × E),
@@ -69,7 +69,7 @@ structure ComposeHyps {κ₀ : ℕ} (W : World κ₀) (FH : FrameP) (ω : FnId �
       FH L f I.fp σ es vs I.kidFps I.hdr
   jt : ∀ hdr (rd : Reader) (T : Tree), T.name = 1 →
     HonestAt W.core fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
-    Covers W.core fs H C hdr T L → JTHolds L W.layout W.slots
+    Covers W.core fs H C hdr T L → JTHolds L W.layout W.slots.vals
   noMain : ∀ tf ∈ W.p, ∀ σ es vs, walk σ tf.core.body = .ret es vs → ∀ c ∈ calls es,
     c.f ≠ 1
 
@@ -233,7 +233,7 @@ theorem inst_runsW : ∀ n, ∀ I ∈ honestInsts W.core fs H hdr T, I.t.total f
         have hget : ck.getD i' 0 = cf i' := by simp [hck, hi']
         rw [hget]
         exact (hcf i').1 c kfp hc hkfp ht
-      have hjt : JTHolds L W.layout W.slots := h.jt hdr rd T hname hH L hL
+      have hjt : JTHolds L W.layout W.slots.vals := h.jt hdr rd T hname hH L hL
       have hmain : tf.core.id = 1 → I.fp = 0 := fun h1 =>
         hm (by rw [hti]; exact hnm ▸ h1)
       obtain ⟨r, c, hr, hrun, hle, hrets'⟩ := h.run tf htf L hjt I.fp hmain σ es vs hw hev

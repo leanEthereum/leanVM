@@ -21,9 +21,9 @@ import Mathlib.Tactic.Ring
 # `grind_check`
 
 On `gcPre b`, `grind_check`'s expansion (`holds_gcPre`). Soundness: each window is `g^e` with
-`e` below its width (`rc_sound`, the range check on a memory image of `2^κ ≥ 2^11` words), the
-table reads it as `E(e)` (`winTab_read`), and Horner's rule in `x^11` does not reduce, so the
-running value after step `i` is `E(V)` with `V < 2^(top + 11 i)` (`gc_acc`); shifted by `x^b` it
+`e` below its width (`rc_sound`, the range check on a memory image of `2^κ ≥ 2^8` words), the
+table reads it as `E(e)` (`winTab_read`), and Horner's rule in `x^8` does not reduce, so the
+running value after step `i` is `E(V)` with `V < 2^(top + 8 i)` (`gc_acc`); shifted by `x^b` it
 is `E(2^b·N)`, which the assertion makes the lane. Completeness, on a lane in `K` with its low
 `b` bits zero: the windows of the lane above bit `b` (`gcVals`), the range checks' complements
 and touched words chosen (`rcWit`).
@@ -42,12 +42,12 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 /-! ## Range checks and table reads -/
 
-theorem wBound_eq {w : ℕ} (hw : w ≤ 11) : wBound w = gen ^ (2 ^ w - 1) := by
+theorem wBound_eq {w : ℕ} (hw : w ≤ 8) : wBound w = gen ^ (2 ^ w - 1) := by
   rw [wBound, Pow.ofBits_gpowM (lt_of_le_of_lt (Nat.sub_le _ _) (Nat.pow_lt_pow_right (by decide) (by omega))),
     ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
 
 /-- **A window's range check**: on a memory image of `2^κ ≥ 2^w` words, `x = g^e`, `e < 2^w`. -/
-theorem rc_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {w : ℕ} (hw : w ≤ 11) (hwk : w ≤ κ)
+theorem rc_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {w : ℕ} (hw : w ≤ 8) (hwk : w ≤ κ)
     {x y t1 t2 : E} (h1 : LoadHolds L.read x 0 t1) (h2 : wBound w = x * y)
     (h3 : LoadHolds L.read y 0 t2) : ∃ e < 2 ^ w, x = gen ^ e := by
   obtain ⟨e, he, hx⟩ := (rangeCheck_iff hκ L x (K := 2 ^ w) Nat.one_le_two_pow
@@ -55,30 +55,30 @@ theorem rc_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {w : ℕ} (hw
       ⟨y, t1, t2, h1, by rw [← gen_pow_eq_ofK, ← wBound_eq hw, h2], h3⟩
   exact ⟨e, he, by rw [hx, gen_pow_eq_ofK]⟩
 
-/-- **A table read**: the word at `tabs·g^e`, `e < 2^11`, is `E(e)`. -/
-theorem winTab_read {rd : Reader} {tabs v : E} (ht : WinTabs rd tabs) {e : ℕ} (he : e < 2 ^ 11)
+/-- **A table read**: the word at `tabs·g^e`, `e < 2^8`, is `E(e)`. -/
+theorem winTab_read {rd : Reader} {tabs v : E} (ht : WinTabs rd tabs) {e : ℕ} (he : e < 2 ^ 8)
     (h : LoadHolds rd (tabs * gen ^ e) 0 v) : v = eOfNat e :=
   loadHolds_unique (by simpa using (loadHolds_mul_gen_pow rd tabs e 0 v).mp h) (ht e he)
 
-theorem winTab_load {rd : Reader} {tabs : E} (ht : WinTabs rd tabs) {e : ℕ} (he : e < 2 ^ 11) :
+theorem winTab_load {rd : Reader} {tabs : E} (ht : WinTabs rd tabs) {e : ℕ} (he : e < 2 ^ 8) :
     LoadHolds rd (tabs * gen ^ e) 0 (eOfNat e) :=
   (loadHolds_mul_gen_pow rd tabs e 0 _).mpr (by simpa using ht e he)
 
-/-- One Horner step without reduction: `E(V)·x^11 + E(e) = E(2^11 V + e)`. -/
-theorem horner_step {V e : ℕ} (hV : 2 ^ 11 * V < 2 ^ 64) (he : e < 2 ^ 11) :
-    eOfNat V * word 2048 0 + eOfNat e = eOfNat (2 ^ 11 * V + e) := by
-  rw [word_eOfNat, show (2048 : ℕ) = 2 ^ 11 by norm_num, mul_comm, eOfNat_two_pow_mul hV,
+/-- One Horner step without reduction: `E(V)·x^8 + E(e) = E(2^8 V + e)`. -/
+theorem horner_step {V e : ℕ} (hV : 2 ^ 8 * V < 2 ^ 64) (he : e < 2 ^ 8) :
+    eOfNat V * word 256 0 + eOfNat e = eOfNat (2 ^ 8 * V + e) := by
+  rw [word_eOfNat, show (256 : ℕ) = 2 ^ 8 by norm_num, mul_comm, eOfNat_two_pow_mul hV,
     eOfNat_add_of_lt he]
 
 /-! ## The blocks -/
 
 /-- What Horner step `i` asks of a valuation. -/
 def GcIterOk (rd : Reader) (σ : Val) (W i : ℕ) : Prop :=
-  σ (.n (W + 9 * i)) = wBound 11 ∧
+  σ (.n (W + 9 * i)) = wBound 8 ∧
     (LoadHolds rd (σ (.n (W + 2 - i))) 0 (σ (.n (W + 9 * i + 2))) ∧
       σ (.n (W + 9 * i)) = σ (.n (W + 2 - i)) * σ (.n (W + 9 * i + 1)) ∧
       LoadHolds rd (σ (.n (W + 9 * i + 1))) 0 (σ (.n (W + 9 * i + 3)))) ∧
-    σ (.n (W + 9 * i + 4)) = word 2048 0 ∧
+    σ (.n (W + 9 * i + 4)) = word 256 0 ∧
     σ (.n (W + 9 * i + 5)) = σ (.n (W + 9 * i - 1)) * σ (.n (W + 9 * i + 4)) ∧
     σ (.n (W + 9 * i + 6)) = σ (.n 1) * σ (.n (W + 2 - i)) ∧
     LoadHolds rd (σ (.n (W + 9 * i + 6))) 0 (σ (.n (W + 9 * i + 7))) ∧
@@ -125,54 +125,54 @@ theorem holds_gcInlineT {C : CallRel} {rd : Reader} {σ : Val} (b o : ℕ) (w ta
 
 /-! ## Soundness -/
 
-/-- **The running value**: after Horner step `i ≤ W` it is `E(V)` with `V < 2^(T + 11 i)`. -/
-theorem gc_acc {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {rd : Reader}
+/-- **The running value**: after Horner step `i ≤ W` it is `E(V)` with `V < 2^(T + 8 i)`. -/
+theorem gc_acc {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : MemoryImage κ) {rd : Reader}
     (hrd : rd = L.read) {σ : Val} {W T : ℕ}
-    (hT : T ≤ 11) (hWT : T + 11 * W ≤ 64) (ht : WinTabs rd (σ (.n 1)))
+    (hT : T ≤ 8) (hWT : T + 8 * W ≤ 64) (ht : WinTabs rd (σ (.n 1)))
     (hh : GcHeadOk rd σ W T) (hi : ∀ i < W, GcIterOk rd σ W (i + 1)) :
-    ∀ i ≤ W, ∃ V < 2 ^ (T + 11 * i), σ (.n (W + 9 * i + 8)) = eOfNat V := by
+    ∀ i ≤ W, ∃ V < 2 ^ (T + 8 * i), σ (.n (W + 9 * i + 8)) = eOfNat V := by
   intro i
   induction i with
   | zero =>
     intro _
     obtain ⟨h1, ⟨r1, r2, r3⟩, h3, h4⟩ := hh
     obtain ⟨e, he, hx⟩ := rc_sound hκ L hT (by omega) (hrd ▸ r1) (by rw [← h1, r2]) (hrd ▸ r3)
-    have he' : e < 2 ^ 11 := lt_of_lt_of_le he (Nat.pow_le_pow_right (by decide) hT)
+    have he' : e < 2 ^ 8 := lt_of_lt_of_le he (Nat.pow_le_pow_right (by decide) hT)
     rw [h3, hx] at h4
     exact ⟨e, by simpa using he, winTab_read ht he' h4⟩
   | succ i ih =>
     intro hiW
     obtain ⟨V, hV, hacc⟩ := ih (by omega)
     obtain ⟨g1, ⟨r1, r2, r3⟩, g4, g5, g6, g7, g8⟩ := hi i (by omega)
-    obtain ⟨e, he, hx⟩ := rc_sound hκ L (le_refl 11) hκ11 (hrd ▸ r1) (by rw [← g1, r2]) (hrd ▸ r3)
+    obtain ⟨e, he, hx⟩ := rc_sound hκ L (le_refl 8) hκ8 (hrd ▸ r1) (by rw [← g1, r2]) (hrd ▸ r3)
     rw [g6, hx] at g7
     have hr := winTab_read ht he g7
     have hidx : W + 9 * (i + 1) - 1 = W + 9 * i + 8 := by omega
     rw [hidx, hacc, g4] at g5
-    have hV64 : 2 ^ 11 * V < 2 ^ 64 := by
-      calc 2 ^ 11 * V < 2 ^ 11 * 2 ^ (T + 11 * i) := Nat.mul_lt_mul_of_pos_left hV (by positivity)
-        _ = 2 ^ (T + 11 * (i + 1)) := by rw [← pow_add]; ring_nf
+    have hV64 : 2 ^ 8 * V < 2 ^ 64 := by
+      calc 2 ^ 8 * V < 2 ^ 8 * 2 ^ (T + 8 * i) := Nat.mul_lt_mul_of_pos_left hV (by positivity)
+        _ = 2 ^ (T + 8 * (i + 1)) := by rw [← pow_add]; ring_nf
         _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) (by omega)
-    refine ⟨2 ^ 11 * V + e, ?_, ?_⟩
-    · calc 2 ^ 11 * V + e < 2 ^ 11 * V + 2 ^ 11 := by omega
-        _ = 2 ^ 11 * (V + 1) := by ring
-        _ ≤ 2 ^ 11 * 2 ^ (T + 11 * i) := Nat.mul_le_mul_left _ hV
-        _ = 2 ^ (T + 11 * (i + 1)) := by rw [← pow_add]; ring_nf
+    refine ⟨2 ^ 8 * V + e, ?_, ?_⟩
+    · calc 2 ^ 8 * V + e < 2 ^ 8 * V + 2 ^ 8 := by omega
+        _ = 2 ^ 8 * (V + 1) := by ring
+        _ ≤ 2 ^ 8 * 2 ^ (T + 8 * i) := Nat.mul_le_mul_left _ hV
+        _ = 2 ^ (T + 8 * (i + 1)) := by rw [← pow_add]; ring_nf
     · rw [g8, g5, hr, horner_step hV64 he]
 
 /-- **`grind_check` is sound**: the lane is `E(2^b·N)`, its low `b` bits zero. -/
-theorem gc_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ) {rd : Reader}
+theorem gc_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : MemoryImage κ) {rd : Reader}
     (hrd : rd = L.read) {σ : Val} {b : ℕ}
-    (hs : 1 ≤ gcTop b ∧ gcTop b ≤ 11 ∧ b + 11 * gcW b + gcTop b = 64)
+    (hs : 1 ≤ gcTop b ∧ gcTop b ≤ 8 ∧ b + 8 * gcW b + gcTop b = 64)
     (ht : WinTabs rd (σ (.n 1))) (hh : GcHeadOk rd σ (gcW b) (gcTop b))
     (hi : ∀ i < gcW b, GcIterOk rd σ (gcW b) (i + 1)) (htl : GcTailOk σ (gcW b) b) :
     ((σ (.n 0)).limb 0).lane.toNat % 2 ^ b = 0 := by
   obtain ⟨-, hT, hsum⟩ := hs
-  obtain ⟨N, hN, hacc⟩ := gc_acc hκ hκ11 L hrd hT (by omega) ht hh hi (gcW b) le_rfl
+  obtain ⟨N, hN, hacc⟩ := gc_acc hκ hκ8 L hrd hT (by omega) ht hh hi (gcW b) le_rfl
   obtain ⟨t1, t2, t3⟩ := htl
   have hidx : 10 * gcW b + 8 = gcW b + 9 * gcW b + 8 := by ring
   have hbN : 2 ^ b * N < 2 ^ 64 := by
-    calc 2 ^ b * N < 2 ^ b * 2 ^ (gcTop b + 11 * gcW b) :=
+    calc 2 ^ b * N < 2 ^ b * 2 ^ (gcTop b + 8 * gcW b) :=
           Nat.mul_lt_mul_of_pos_left hN (by positivity)
       _ = 2 ^ 64 := by rw [← pow_add]; congr 1; omega
   have hL : σ (.n (10 * gcW b + 10)) = eOfNat (2 ^ b * N) := by
@@ -198,20 +198,20 @@ theorem rcWit_spec {rd : Reader} {x k : E}
   exact @Classical.epsilon_spec _ (fun p : E × E × E =>
     LoadHolds rd x 0 p.2.1 ∧ k = x * p.1 ∧ LoadHolds rd p.1 0 p.2.2) ⟨(y, t1, t2), h⟩
 
-/-- The integer the windows from step `i` on spell: the low limb from bit `b + 11 (W - i)`. -/
-def gcV (b : ℕ) (w : E) (i : ℕ) : ℕ := kToNat (w.limb 0) / 2 ^ (b + 11 * (gcW b - i))
+/-- The integer the windows from step `i` on spell: the low limb from bit `b + 8 (W - i)`. -/
+def gcV (b : ℕ) (w : E) (i : ℕ) : ℕ := kToNat (w.limb 0) / 2 ^ (b + 8 * (gcW b - i))
 
 /-- Horner step `i`'s honest values, by offset. -/
 noncomputable def gcIterVal (rd : Reader) (b : ℕ) (w tabs : E) (i r : ℕ) : E :=
   match r with
-  | 0 => wBound 11
-  | 1 => (rcWit rd (gen ^ (gcV b w i % 2 ^ 11)) (wBound 11)).1
-  | 2 => (rcWit rd (gen ^ (gcV b w i % 2 ^ 11)) (wBound 11)).2.1
-  | 3 => (rcWit rd (gen ^ (gcV b w i % 2 ^ 11)) (wBound 11)).2.2
-  | 4 => word 2048 0
-  | 5 => eOfNat (gcV b w (i - 1)) * word 2048 0
-  | 6 => tabs * gen ^ (gcV b w i % 2 ^ 11)
-  | 7 => eOfNat (gcV b w i % 2 ^ 11)
+  | 0 => wBound 8
+  | 1 => (rcWit rd (gen ^ (gcV b w i % 2 ^ 8)) (wBound 8)).1
+  | 2 => (rcWit rd (gen ^ (gcV b w i % 2 ^ 8)) (wBound 8)).2.1
+  | 3 => (rcWit rd (gen ^ (gcV b w i % 2 ^ 8)) (wBound 8)).2.2
+  | 4 => word 256 0
+  | 5 => eOfNat (gcV b w (i - 1)) * word 256 0
+  | 6 => tabs * gen ^ (gcV b w i % 2 ^ 8)
+  | 7 => eOfNat (gcV b w i % 2 ^ 8)
   | _ => eOfNat (gcV b w i)
 
 /-- The tail's honest values, by offset, and `0` past the expansion. -/
@@ -225,7 +225,7 @@ def gcTailVal (b : ℕ) (w : E) (r : ℕ) : E :=
 noncomputable def gcVals (rd : Reader) (b : ℕ) (w tabs : E) (k : ℕ) : E :=
   if k = 0 then w
   else if k = 1 then tabs
-  else if k < gcW b + 2 then gen ^ (gcV b w (gcW b + 2 - k) % 2 ^ 11)
+  else if k < gcW b + 2 then gen ^ (gcV b w (gcW b + 2 - k) % 2 ^ 8)
   else if k = gcW b + 2 then gen ^ gcV b w 0
   else if k = gcW b + 3 then wBound (gcTop b)
   else if k = gcW b + 4 then (rcWit rd (gen ^ gcV b w 0) (wBound (gcTop b))).1
@@ -241,7 +241,7 @@ section Eval
 variable {rd : Reader} {b : ℕ} {w tabs : E}
 
 theorem gv_win {i : ℕ} (h1 : 1 ≤ i) (h2 : i ≤ gcW b) :
-    gcVals rd b w tabs (gcW b + 2 - i) = gen ^ (gcV b w i % 2 ^ 11) := by
+    gcVals rd b w tabs (gcW b + 2 - i) = gen ^ (gcV b w i % 2 ^ 8) := by
   unfold gcVals
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
     show gcW b + 2 - (gcW b + 2 - i) = i by omega]
@@ -287,7 +287,7 @@ end Eval
 
 /-- Step `i - 1`'s value is step `i`'s without its low window. -/
 theorem gcV_pred {b : ℕ} (w : E) {i : ℕ} (h1 : 1 ≤ i) (h2 : i ≤ gcW b) :
-    gcV b w (i - 1) = gcV b w i / 2 ^ 11 := by
+    gcV b w (i - 1) = gcV b w i / 2 ^ 8 := by
   unfold gcV
   rw [Nat.div_div_eq_div_mul, ← pow_add]
   congr 2
@@ -297,17 +297,17 @@ theorem gcV_lt {b : ℕ} (w : E) (i : ℕ) : gcV b w i < 2 ^ 64 :=
   lt_of_le_of_lt (Nat.div_le_self _ _) (kToNat_lt _)
 
 /-- The top window fits its width. -/
-theorem gcV_zero_lt {b : ℕ} (hsum : b + 11 * gcW b + gcTop b = 64) (w : E) : gcV b w 0 < 2 ^ gcTop b := by
+theorem gcV_zero_lt {b : ℕ} (hsum : b + 8 * gcW b + gcTop b = 64) (w : E) : gcV b w 0 < 2 ^ gcTop b := by
   unfold gcV
-  rw [Nat.div_lt_iff_lt_mul (by positivity), ← pow_add, Nat.sub_zero, show gcTop b + (b + 11 * gcW b) = 64 by omega]
+  rw [Nat.div_lt_iff_lt_mul (by positivity), ← pow_add, Nat.sub_zero, show gcTop b + (b + 8 * gcW b) = 64 by omega]
   exact kToNat_lt _
 
 /-- **`grind_check` is complete** on any memory where the windows' range checks pass, on a lane in
 `K` with its low `b` bits zero: the honest valuation meets every block. -/
 theorem gc_complete_of {rd : Reader}
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
+    (hrc : ∀ v ≤ 8, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2) {b : ℕ}
-    (hs : 1 ≤ gcTop b ∧ gcTop b ≤ 11 ∧ b + 11 * gcW b + gcTop b = 64) (hW : 1 ≤ gcW b)
+    (hs : 1 ≤ gcTop b ∧ gcTop b ≤ 8 ∧ b + 8 * gcW b + gcTop b = 64) (hW : 1 ≤ gcW b)
     {w tabs : E} (ht : WinTabs rd tabs) (hwk : IsInK w) (hlow : ((w.limb 0).lane.toNat % 2 ^ b = 0)) :
     let σ : Val := fun v => gcVals rd b w tabs v.idx
     GcHeadOk rd σ (gcW b) (gcTop b) ∧ (∀ i < gcW b, GcIterOk rd σ (gcW b) (i + 1)) ∧
@@ -317,7 +317,7 @@ theorem gc_complete_of {rd : Reader}
   have ev : ∀ k, σ (.n k) = gcVals rd b w tabs k := fun _ => rfl
   have hlow' : kToNat (w.limb 0) % 2 ^ b = 0 := hlow
   have hV0 := gcV_zero_lt hsum w
-  have hV0' : gcV b w 0 < 2 ^ 11 := lt_of_lt_of_le hV0 (Nat.pow_le_pow_right (by decide) hT)
+  have hV0' : gcV b w 0 < 2 ^ 8 := lt_of_lt_of_le hV0 (Nat.pow_le_pow_right (by decide) hT)
   refine ⟨?_, fun i hi => ?_, ?_⟩
   · obtain ⟨y, t1, t2, r1, r2, r3⟩ := hrc _ hT _ hV0
     have hrc := rcWit_spec (rd := rd) ⟨y, t1, t2, r1, r2, r3⟩
@@ -345,14 +345,14 @@ theorem gc_complete_of {rd : Reader}
     exact ⟨rfl, hrc, rfl, winTab_load ht hV0'⟩
   · have h1 : 1 ≤ i + 1 := by omega
     have h2 : i + 1 ≤ gcW b := by omega
-    have hwin : gcV b w (i + 1) % 2 ^ 11 < 2 ^ 11 := Nat.mod_lt _ (by positivity)
-    obtain ⟨y, t1, t2, r1, r2, r3⟩ := hrc 11 le_rfl _ hwin
+    have hwin : gcV b w (i + 1) % 2 ^ 8 < 2 ^ 8 := Nat.mod_lt _ (by positivity)
+    obtain ⟨y, t1, t2, r1, r2, r3⟩ := hrc 8 le_rfl _ hwin
     have hrc := rcWit_spec (rd := rd) ⟨y, t1, t2, r1, r2, r3⟩
-    have ew : σ (.n (gcW b + 2 - (i + 1))) = gen ^ (gcV b w (i + 1) % 2 ^ 11) := by
+    have ew : σ (.n (gcW b + 2 - (i + 1))) = gen ^ (gcV b w (i + 1) % 2 ^ 8) := by
       rw [ev]; exact gv_win h1 h2
     have ei : ∀ r < 9, σ (.n (gcW b + 9 * (i + 1) + r)) = gcIterVal rd b w tabs (i + 1) r :=
       fun r hr => by rw [ev]; exact gv_iter h1 h2 hr
-    have e0 : σ (.n (gcW b + 9 * (i + 1))) = wBound 11 := ei 0 (by omega)
+    have e0 : σ (.n (gcW b + 9 * (i + 1))) = wBound 8 := ei 0 (by omega)
     have ep : σ (.n (gcW b + 9 * (i + 1) - 1)) = eOfNat (gcV b w i) := by
       rw [ev, show gcW b + 9 * (i + 1) - 1 = gcW b + 9 * i + 8 by omega]
       exact gv_acc (i := i) (by omega)
@@ -360,12 +360,12 @@ theorem gc_complete_of {rd : Reader}
     rw [GcIterOk, ew, e0, ei 1 (by omega), ei 2 (by omega), ei 3 (by omega), ei 4 (by omega),
       ei 5 (by omega), ei 6 (by omega), ei 7 (by omega), ei 8 (by omega), ep, e1]
     refine ⟨rfl, hrc, rfl, ?_, rfl, winTab_load ht hwin, ?_⟩
-    · show eOfNat (gcV b w (i + 1 - 1)) * word 2048 0 = eOfNat (gcV b w i) * word 2048 0
+    · show eOfNat (gcV b w (i + 1 - 1)) * word 256 0 = eOfNat (gcV b w i) * word 256 0
       rw [Nat.add_sub_cancel]
     · show eOfNat (gcV b w (i + 1)) =
-        eOfNat (gcV b w (i + 1 - 1)) * word 2048 0 + eOfNat (gcV b w (i + 1) % 2 ^ 11)
+        eOfNat (gcV b w (i + 1 - 1)) * word 256 0 + eOfNat (gcV b w (i + 1) % 2 ^ 8)
       have hp := gcV_pred (b := b) w h1 h2
-      have h64 : 2 ^ 11 * gcV b w (i + 1 - 1) < 2 ^ 64 := by
+      have h64 : 2 ^ 8 * gcV b w (i + 1 - 1) < 2 ^ 64 := by
         rw [hp]
         exact lt_of_le_of_lt (Nat.mul_div_le _ _) (gcV_lt w _)
       rw [horner_step h64 hwin, hp, Nat.div_add_mod]
@@ -409,22 +409,22 @@ theorem gcRen_vals {rd : Reader} {b o : ℕ} {w tabs : V} {σ : Val}
     · rw [gcRen_tabs]; unfold gcVals; simp
   · rw [gcRen_own o w tabs h2]; exact hσ _ h2 hk
 
-/-- **`grind_check` inlined is sound**: on a memory image of `2^κ ≥ 2^11` words whose `tabs` holds
+/-- **`grind_check` inlined is sound**: on a memory image of `2^κ ≥ 2^8` words whose `tabs` holds
 the windows, the lane passes the proof of work. -/
-theorem gcInline_sound {C : CallRel} {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ)
+theorem gcInline_sound {C : CallRel} {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : MemoryImage κ)
     {rd : Reader} (hrd : rd = L.read)
     {σ : Val} {b o : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V} (ht : WinTabs rd (σ tabs))
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (gcInlineT b o w tabs) next kret) :
     ((σ w).limb 0).lane.toNat % 2 ^ b = 0 ∧ next := by
   obtain ⟨hh, hi, htl, hn⟩ := (holds_gcInlineT b o w tabs next kret).mp h
-  have hw := gc_sound hκ hκ11 L hrd (gc_shape b hb) ht hh hi htl
+  have hw := gc_sound hκ hκ8 L hrd (gc_shape b hb) ht hh hi htl
   exact ⟨hw, hn⟩
 
 /-- **The expansion is complete** wherever the windows' range checks pass: on a valuation holding
 the honest values on its values, it holds. -/
 theorem gcPre_complete_of {C : CallRel} {rd : Reader}
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
+    (hrc : ∀ v ≤ 8, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
     {b : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : E} (ht : WinTabs rd tabs) (hwk : IsInK w)
     (hlow : ((w.limb 0).lane.toNat % 2 ^ b = 0)) {σ : Val}
@@ -443,7 +443,7 @@ theorem gcPre_complete_of {C : CallRel} {rd : Reader}
 /-- **`grind_check` inlined is complete** wherever the windows' range checks pass: on a valuation
 holding the honest values on the expansion's own values, it holds. -/
 theorem gcInline_complete_of {C : CallRel} {rd : Reader}
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
+    (hrc : ∀ v ≤ 8, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
     {b o : ℕ} (hb : b ∈ grindBitsDeployed) {w tabs : V} {σ : Val} (ht : WinTabs rd (σ tabs))
     (hwk : IsInK (σ w)) (hlow : ((σ w).limb 0).lane.toNat % 2 ^ b = 0)

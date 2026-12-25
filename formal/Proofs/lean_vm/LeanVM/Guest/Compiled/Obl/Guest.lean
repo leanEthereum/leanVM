@@ -47,8 +47,9 @@ open LeanVM.Compiler LeanVM.Compiler.Obl LeanVM.Parameters LeanVM.Semantics Lean
 /-- **`exponent_tables` returns the exponent table and its window section** (B1-a's
 `exponent_tables_holds`). -/
 def ExpPost : Prop :=
-  ∀ (rd : Reader) (a r : List E), coreProgram.Rel rd fn_idx% «exponent_tables» a r →
-    B1.ExpTables rd ((a ++ r).getD 0 0) ∧ B1.ExpWinTab rd ((a ++ r).getD 0 0)
+  ∀ {κ : ℕ}, κ ≤ 32 → ∀ (L : MemoryImage κ) (a r : List E),
+    coreProgram.Rel L.read fn_idx% «exponent_tables» a r →
+      B1.ExpTables L.read ((a ++ r).getD 0 0) ∧ B1.ExpWinTab L.read ((a ++ r).getD 0 0)
 
 /-- **`verify_sub`'s facts** (B1-d's `vsDimsKnown0_holds`, `vsKnown_holds`, `vsTabsT_holds`): on a
 memory of `2^κ` words, `minLogMem ≤ κ ≤ maxLogMem`, over the exponent table and its window section
@@ -160,7 +161,7 @@ theorem guest_obligations_of (hW : W.Compiled) (hcore : W.p.map (·.core) = core
     rw [he, List.mem_singleton] at hp
     subst hp
     rw [hW'] at h
-    exact ⟨fun _ => hexp _ a r h, fun h1 => absurd h1 (by decide), fun h1 => absurd h1 (by decide)⟩
+    exact ⟨fun _ => hexp hκ32 W.L a r h, fun h1 => absurd h1 (by decide), fun h1 => absurd h1 (by decide)⟩
   have hP : ∀ fn ∈ W.core, (guestTab.sig fn.id).post ≠ [] → chkFn guestTab fn = true := by
     intro fn hfn hpost
     rw [hW'] at hfn

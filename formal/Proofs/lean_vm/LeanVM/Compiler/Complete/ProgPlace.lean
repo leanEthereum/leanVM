@@ -275,9 +275,7 @@ theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
   have hmn : (emitFn pf.fn).1.id = 1 := hqn
   cases he : W.slots.isEmpty with
   | false =>
-    have hsplit0 : (withTables W.fns W.slots).1 = [⟨0,
-        W.slots.zipIdx.map fun (kv, j) => (⟨.set ((emitFn pf.fn).1.frameSize + j) kv, []⟩ : LInstr),
-          (emitFn pf.fn).1.frameSize + W.slots.size⟩] ++
+    have hsplit0 : (withTables W.fns W.slots).1 = [jtOf (emitFn pf.fn).1.frameSize W.slots] ++
         ({ (emitFn pf.fn).1 with frameSize := (emitFn pf.fn).1.frameSize + W.slots.size } ::
           rest.map (fun pf => (emitFn pf.fn).1)) := by
       rw [hfns']
@@ -293,7 +291,7 @@ theorem fsB_main (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
         frameSize := (emitFn pf.fn).1.frameSize + W.slots.size }  : Lowered).id from rfl, hfr]
       rfl
   | true =>
-    have hsz : W.slots.size = 0 := by simpa using he
+    have hsz : W.slots.size = 0 := by simpa [Slots.size, Slots.isEmpty] using he
     have hsplit0 : (withTables W.fns W.slots).1 = [] ++
         ((emitFn pf.fn).1 :: rest.map (fun pf => (emitFn pf.fn).1)) := by
       rw [hfns']

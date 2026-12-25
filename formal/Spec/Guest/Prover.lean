@@ -53,6 +53,9 @@ def claimGroup : Nat := 17
 /-- The guest's `CLAIM_BIG`: the claims the main list loop absorbs per frame, `8` groups. -/
 def claimBig : Nat := claimGroup * 8
 
+/-- The guest's `SLOT_CELLS`: a claim table's cells a slot, a claim's five, then its coverage mark. -/
+def slotCells : Nat := 6
+
 /-- The guest's `DIGIT_GROUP`: the codeword digits leanXMSS's chain walk dispatches on at a time,
 a byte of the digest. -/
 def digitGroup : Nat := 4
@@ -61,7 +64,7 @@ def digitGroup : Nat := 4
 def lxWindow : Nat := 8
 
 /-- The guest's `STREAM_CAP`: the scalars a child's proof sends are zero-padded to it. -/
-def streamCap : Nat := 8192
+def streamCap : Nat := 4096
 
 /-- The guest's `QW`: the bits of a query position it dispatches on at a time. -/
 def queryWindowBits : Nat := 6
@@ -360,11 +363,10 @@ def climbSteps : Nat → Digest256 → List Digest256 → List (Nat × Digest256
     let (steps, root) := climbSteps (index / 2) parent ss
     ((index, node, s) :: steps, root)
 
-/-- A leaf's words as the guest's cells: level `0`'s a `K` word each, a deeper level's two `K` words
-each, limb `2` zero, three cells for every two of the leaf's `E` lanes. -/
-def leafCells (first : Bool) (leaf : List K) : Entry :=
-  if first then leaf.map ofK
-  else (List.range (leaf.length / 2)).map fun i ↦
+/-- A leaf's words as the guest's cells: two `K` words each, limb `2` zero, so two lanes a cell at
+level `0`, three cells for every two of the leaf's `E` lanes deeper. -/
+def leafCells (leaf : List K) : Entry :=
+  (List.range (leaf.length / 2)).map fun i ↦
     E.ofLimbs (leaf.getD (2 * i) 0) (leaf.getD (2 * i + 1) 0) 0
 
 /-- A level's cap depth: whole windows below the root, the last ending from
@@ -389,13 +391,12 @@ def pathTie (pathDepth : Nat) (before : Option Nat) (position : Nat) : Nat :=
     let parting := Nat.log2 (position ^^^ before)
     if parting < pathDepth then 2 + parting else 1
 
-/-- One level's Merkle hints, from whether it is level `0`, the zero words its leaves lead with and
-its queries' openings, as the guest walks them (`level_queries`). Per query, in position order
-(`openedQueries`): the query and its path's tie (`merkle_slots`), its leaf's cells past the zeros
-(`merkle_leaf_rows`) and its path's siblings below the cap (`merkle_children`). Then the cap's
+/-- One level's Merkle hints, from the zero words its leaves lead with and its queries' openings, as the guest walks them (`level_queries`). Per query, in position order
+(`openedQueries`): the query and its path's tie (`merkle_slots`), its leaf's cells past those of zeros
+alone (`merkle_leaf_rows`) and its path's siblings below the cap (`merkle_children`). Then the cap's
 nodes by index (`merkle_caps`), and a flag per index, `1` at each node below the root that a path
 climbs through (`merkle_cap_active`). -/
-def levelHints (first : Bool) (zeros : Nat) (openings : List Opening) : List (String × Entry) :=
+def levelHints (zeros : Nat) (openings : List Opening) : List (String × Entry) :=
   let depth := (openings.head?.map (·.path.length)).getD 0
   let capDepth := capDepthOf openings.length depth
   let pathDepth := depth - capDepth
@@ -404,7 +405,7 @@ def levelHints (first : Bool) (zeros : Nat) (openings : List Opening) : List (St
   let pushes := (List.zip befores opened).flatMap fun (before, o, query) ↦
     let tie := pathTie pathDepth before o.leafIndex
     [("merkle_slots", [count query, count tie]),
-        ("merkle_leaf_rows", leafCells first (o.leaf.drop zeros))] ++
+        ("merkle_leaf_rows", (leafCells o.leaf).drop (zeros / 2))] ++
       (o.path.take pathDepth).map ("merkle_children", digestCells ·)
   let climbs := opened.map fun (o, _) ↦
     climbSteps (2 ^ depth + o.leafIndex) (keccak256 (o.leaf.flatMap K.toBytes)) o.path
@@ -417,9 +418,9 @@ def levelHints (first : Bool) (zeros : Nat) (openings : List Opening) : List (St
     (Array.replicate (2 * 2 ^ capDepth) 0)
   pushes ++ [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
 
-/-- Every level's Merkle hints, the first `first`, whose leaves lead with `zeros` zero words. -/
-def merkleHints (first : Bool) (zeros : Nat) : List (List Opening) → List (String × Entry)
-  | openings :: rest => levelHints first zeros openings ++ merkleHints false 0 rest
+/-- Every level's Merkle hints, the first's leaves leading with `zeros` zero words. -/
+def merkleHints (zeros : Nat) : List (List Opening) → List (String × Entry)
+  | openings :: rest => levelHints zeros openings ++ merkleHints 0 rest
   | [] => []
 
 /-- A side's blocks in the order the stacked leaf cube lays them out, by offset. -/
@@ -485,7 +486,7 @@ def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String �
   match announcedLayoutAndRate bytecode c.proof, childRead bytecode iv c with
   | some (layout, _), some read =>
     let zeros := 2 ^ Whir.initialFold - layout.stackLanes
-    let queries := merkleHints true zeros read.openings
+    let queries := merkleHints zeros read.openings
     let rounds := layout.tableLogHeights.foldl max 0
     [("stream", read.scalars ++ List.replicate (streamCap - read.scalars.length) 0),
       ("zc_tau_max", [count rounds]),
@@ -594,16 +595,15 @@ def pcsOwnerAt (walked : Nat) (positions : List Nat) (t : Nat) : Nat → Nat
   | j + 1 =>
     if t < (pcsTieAt walked positions j).hashed walked then j else pcsOwnerAt walked positions t j
 
-/-- The pushes of the opened query at place `place` of a level's walk, at level `0` or not, the
-walked paths at the positions `positions`: the query and its tie's number (`merkle_slots`), its
-leaf's cells (`pcs_rows`), under a tie `level` the owner of the level where its hashes stop
-(`pcs_owners`), and its path's siblings through its hashed levels, an entry each
-(`pcs_siblings`). -/
-def pcsQueryPushes (first : Bool) (walked : Nat) (positions : List Nat) (place : Nat)
+/-- The pushes of the opened query at place `place` of a level's walk, the walked paths at the
+positions `positions`: the query and its tie's number (`merkle_slots`), its leaf's cells
+(`pcs_rows`), under a tie `level` the owner of the level where its hashes stop (`pcs_owners`), and
+its path's siblings through its hashed levels, an entry each (`pcs_siblings`). -/
+def pcsQueryPushes (walked : Nat) (positions : List Nat) (place : Nat)
     (p : LeanPcs.Opening × Nat) : List (String × Entry) :=
   let tie := pcsTieAt walked positions place
   let hashed := tie.hashed walked
-  [("merkle_slots", [count p.2, count tie.code]), ("pcs_rows", leafCells first p.1.leaf)] ++
+  [("merkle_slots", [count p.2, count tie.code]), ("pcs_rows", leafCells p.1.leaf)] ++
     (match tie with
       | .level _ => [("pcs_owners", [count (pcsOwnerAt walked positions hashed place)])]
       | _ => []) ++
@@ -643,20 +643,20 @@ def pcsCapPushes (depth : Nat) (opened : List LeanPcs.Opening) : List (String ×
     ("pcs_cap_active", (List.range' 1 capDepth).flatMap fun c ↦
       (List.range (2 ^ c)).map fun i ↦ if pcsCapFlag opened (depth - c) i then 1 else 0)]
 
-/-- One level's Merkle hints, from whether it is level `0` and its queries' openings, as the guest
-walks them (`pcs_tree`): the cap's pushes (`pcsCapPushes`), then each query's in position order
-(`pcsOpenedQueries`, `pcsQueryPushes`). -/
-def pcsLevelHints (first : Bool) (openings : List LeanPcs.Opening) : List (String × Entry) :=
+/-- One level's Merkle hints, from its queries' openings, as the guest walks them (`pcs_tree`): the
+cap's pushes (`pcsCapPushes`), then each query's in position order (`pcsOpenedQueries`,
+`pcsQueryPushes`). -/
+def pcsLevelHints (openings : List LeanPcs.Opening) : List (String × Entry) :=
   let depth := (openings.head?.map (·.path.length)).getD 0
   let walked := depth - pcsCapDepth depth
   let opened := pcsOpenedQueries openings
   let positions := opened.map (·.1.leafIndex)
   pcsCapPushes depth (opened.map (·.1)) ++
-    opened.zipIdx.flatMap fun (p, place) ↦ pcsQueryPushes first walked positions place p
+    opened.zipIdx.flatMap fun (p, place) ↦ pcsQueryPushes walked positions place p
 
-/-- Every level's Merkle hints of an opening, the first `first`. -/
-def pcsMerkleHints (first : Bool) : List (List LeanPcs.Opening) → List (String × Entry)
-  | openings :: rest => pcsLevelHints first openings ++ pcsMerkleHints false rest
+/-- Every level's Merkle hints of an opening. -/
+def pcsMerkleHints : List (List LeanPcs.Opening) → List (String × Entry)
+  | openings :: rest => pcsLevelHints openings ++ pcsMerkleHints rest
   | [] => []
 
 /-- One claim's hints, from its bytes and its opening (`pcs_claim_opening`): its number of variables
@@ -668,7 +668,7 @@ def pcsOpeningHints (bytes proof : Bytes) : List (String × Entry) :=
   | some (n, read) =>
     ("pcs_n", [count (n - LeanPcs.minVariables)]) :: pcsClaimHints n bytes ++
       [("pcs_stream", read.scalars ++ List.replicate (pcsStreamCap - read.scalars.length) 0)] ++
-      pcsMerkleHints true read.openings
+      pcsMerkleHints read.openings
   | none => []
 
 /-- A raw leanPCS statement's hints, from its claims' bytes with their openings
@@ -691,13 +691,13 @@ def slotGaps : Nat → List Nat → List Nat
 
 /-- A child's slots in one scheme's region, if any: the split, then, strictly increasing, the
 flag `1` (`child_mono`) and the gaps (`child_claim_gap`), else the flag `0` and the slots
-(`child_claim_index`). -/
+(`child_claim_index`), counted in cells. -/
 def childSlotPushes (offsets : List Nat) : List (String × Entry) :=
   if offsets = [] then [] else
     ("signers_split", listSplit offsets.length) ::
       if increasing offsets then
-        ("child_mono", [count 1]) :: (slotGaps 0 offsets).map fun d ↦ ("child_claim_gap", [count d])
-      else ("child_mono", [count 0]) :: offsets.map fun o ↦ ("child_claim_index", [count o])
+        ("child_mono", [count 1]) :: (slotGaps 0 offsets).map fun d ↦ ("child_claim_gap", [count (slotCells * d)])
+      else ("child_mono", [count 0]) :: offsets.map fun o ↦ ("child_claim_index", [count (slotCells * o)])
 
 /-- The batching's hints: each round's `(g(1), g(∞))` (`bc_sumcheck_msgs`), and the bytecode's
 value at the end (`bc_star_hint`). -/
@@ -742,11 +742,11 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   (xr.duplicates.map xCells ++ sr.duplicates.map sCells ++
     pr.duplicates.map pcsStatementCells).map ("dup_claims", ·) ++
   (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
-    ("raw_index", [count slot]) :: xmssHints c.1.1 c.1.2 c.2) ++
+    ("raw_index", [count (slotCells * slot)]) :: xmssHints c.1.1 c.1.2 c.2) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
-    ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
+    ("sp_raw_index", [count (slotCells * slot)]) :: sphincsHints c.1.1 c.1.2 c.2) ++
   (rawP.zip pr.directSlots).flatMap (fun (raw, slot) ↦
-    ("pcs_raw_index", [count slot]) :: pcsStatementHints raw.2) ++
+    ("pcs_raw_index", [count (slotCells * slot)]) :: pcsStatementHints raw.2) ++
   (((w.children.zip xr.childSlots).zip sr.childSlots).zip pr.childSlots).flatMap
     (fun (((c, xs), ss), ps) ↦
     ("child_meta",

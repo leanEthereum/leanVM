@@ -47,7 +47,7 @@ is proved here):
   (the arms of a `match` share cells, one arm running);
 * two values share a cell only through a pool, whose entry was written by an instruction that
   runs before the reuse on every path, the scope reverting at each join, or through a joined
-  allocation, whose values a copy or an `assert ==` that runs next equates with the cell's: so
+  allocation, whose values a copy or an `assert ==` that runs after it equates with the cell's: so
   they hold one word;
 * `(placeFn …).frameSize` is past every cell the placed statements name.
 
@@ -86,6 +86,9 @@ structure Scope where
   mats : NMap (List (Nat × Cell)) := {}
   /-- The cell holding this frame's pointer. -/
   selfFp : Option Cell := none
+  /-- The cells of the padding run not set yet, each with the constant it takes: the scope's next cells for those
+  constants. A block inside does not use them, as it may not run. -/
+  padCells : List ((Nat × Nat × Nat) × Cell) := []
   deriving Inhabited
 
 /-- What placement reads of a loop helper. -/
@@ -168,8 +171,6 @@ structure St where
   note : Nat := 0
   /-- Set for a `match` the previous one's arms dispatch into: its table and the join cell. -/
   chainIn : Option (Nat × Cell) := none
-  /-- The padding run being set. -/
-  padRun : Option (List V) := none
   /-- The constant of each value a `SET` made. -/
   constOf : VMap (Nat × Nat × Nat) := {}
 
@@ -237,14 +238,23 @@ def sorted (a b : Cell) : Nat × Nat := (min a b, max a b)
 def consecutiveFrom (base : Cell) (cs : List Cell) : Bool :=
   cs.zipIdx.all fun (c, k) => c == base + k
 
-/-- A cell holding the constant of these limbs. -/
+/-- Set the cell `o` to the constant of these limbs: the pool learns it, the first cell of a constant kept. -/
+def setConst (o : Cell) (k : Nat × Nat × Nat) : P Unit := do
+  emitOp (.set o (.const k.1 k.2.1 k.2.2))
+  modify fun s => { s with
+    scope.consts := s.scope.consts.insertIfNew k o
+    scope.padCells := s.scope.padCells.filter (·.2 != o) }
+
+/-- A cell holding the constant of these limbs: the pooled one, a cell of the padding run that takes it, or the next
+free one. -/
 def constCell (k : Nat × Nat × Nat) : P Cell := do
   match (← get).scope.consts.get? k with
   | some o => pure o
   | none =>
-      let o ← fresh
-      emitOp (.set o (.const k.1 k.2.1 k.2.2))
-      modify fun s => { s with scope.consts := s.scope.consts.insert k o }
+      let o ← match (← get).scope.padCells.find? (·.1 == k) with
+        | some (_, o) => pure o
+        | none => fresh
+      setConst o k
       pure o
 
 /-- A cell holding `1`. -/
@@ -382,14 +392,33 @@ def peek : P (Option Event) := do
 def advance : P Unit :=
   modify fun s => { s with rest := s.rest.tail }
 
-/-- The cell of a value placed in one that one of the next statements, reached through atoms
-only, equates with `v`. -/
+/-- The value every arm copies into `v`. -/
+def armsCopy (v : V) (arms : List (List Stmt)) : Option V := do
+  let src : List Stmt → Option V := fun arm => arm.findSome? fun
+    | .atom (.copy d s) => if d == v then some s else none
+    | _ => none
+  let s ← src (← arms.head?)
+  if arms.all (src · == some s) then some s else none
+
+/-- The cell of a value placed in one that one of the next statements, reached through atoms and calls
+only, equates with `v`, or that every arm of the `match` they end in copies into it. -/
 def partnerCell (locs : VMap Loc) (v : V) : List Stmt → Option Cell
   | .atom a :: rest =>
       match (eqPartner v a).bind (locs[·]?) with
       | some (.cell n) => some n
       | _ => partnerCell locs v rest
+  | .call .. :: rest | .dispatch .. :: rest => partnerCell locs v rest
+  | .match_ _ arms :: _ =>
+      match (armsCopy v arms).bind (locs[·]?) with
+      | some (.cell n) => some n
+      | _ => none
   | _ => none
+
+/-- The constant one of the next statements of the block sets `v` to. -/
+def constSet (v : V) (upcoming : List Stmt) : Option (Nat × Nat × Nat) :=
+  upcoming.findSome? fun
+    | .atom (.const d c) => if d == v then some (limbsOf c) else none
+    | _ => none
 
 /-- The run `vs` shares cells with values already placed (`Kind.joined`): the first of the
 consecutive cells of the values the next atoms equate with its values, in order. -/
@@ -409,8 +438,10 @@ def onAlloc (vs : List V) (kind : Kind) (upcoming : List Stmt) : P Unit := do
   | .unnamed => pure ()
   | .ret => bindRun vs (2 + (← read).argCells)
   | .padRun =>
+      let base := (← get).next
       takeRun vs
-      modify fun s => { s with padRun := some vs }
+      let cells := vs.zipIdx.filterMap fun (v, k) => (constSet v upcoming).map (·, base + k)
+      modify fun s => { s with scope.padCells := cells }
   | .joined =>
       match ← joinedAt vs upcoming with
       | some base => bindRun vs base
@@ -528,15 +559,13 @@ def placeAtom (a : Atom) : P Unit := do
   | .const d c =>
       let k := limbsOf c
       modify fun s => { s with constOf := s.constOf.insert d k }
-      if ← isLazy d .pooled then
-        pooled d (·.consts.get? k) (fun o sc => { sc with consts := sc.consts.insert k o })
-          (fun o => .set o (.const k.1 k.2.1 k.2.2))
+      if ← isLazy d .pooled then bindTo d (.cell (← constCell k))
       else
         let o ← cellAt d
-        emitOp (.set o (.const k.1 k.2.1 k.2.2))
-        -- The padding run's cells are pooled constants too.
-        if (← get).padRun.any (·.contains d) then
-          modify fun s => { s with scope.consts := s.scope.consts.insertIfNew k o }
+        -- The padding run's cells are pooled constants too: one the pool has set already is not set again.
+        let scope := (← get).scope
+        if scope.padCells.any (·.2 == o) then setConst o k
+        else if scope.consts.get? k != some o then emitOp (.set o (.const k.1 k.2.1 k.2.2))
   | .add d a b =>
       let la ← cellOf a
       let lb ← cellOf b
@@ -646,7 +675,7 @@ def inBlock (m : P Unit) : P (List PStmt) := do
   expect isEnter "a block"
   let st ← get
   let (out, scope) := (st.out, st.scope)
-  set { st with out := {} }
+  set { st with out := {}, scope.padCells := [] }
   m
   flush []
   expect isLeave "the end of a block"
@@ -808,7 +837,7 @@ def placeStmt : Stmt → List Stmt → P Unit
           expect isEmit "a branch"
           push (.ite hints lc bdest sfp zeroBlk false 0 0 [])
   | .match_ x arms, rest => do
-      flush []
+      flush (.match_ x arms :: rest)
       let st ← get
       set { st with chainIn := none, chain := false }
       placeMatch x arms.length rest st.chainIn st.chain fun base exit =>

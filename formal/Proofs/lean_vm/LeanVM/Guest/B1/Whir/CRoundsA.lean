@@ -74,7 +74,7 @@ theorem gc_loadsHold {rd rd0 : Reader} {b o : ℕ} (hb : b ∈ grindBitsDeployed
   obtain ⟨-, hT, hsum⟩ := gc_shape b hb
   have hτ : ∀ k, 2 ≤ k → k < gcLen b → (σ ∘ gcRen o w tabs) (.n k) = gcVals rd0 b (σ w) (σ tabs) k :=
     fun k h2 hk ↦ by rw [Function.comp, gcRen_own o w tabs h2]; exact hσ k h2 hk
-  have hV0 : gcV b (σ w) 0 < 2 ^ 11 :=
+  have hV0 : gcV b (σ w) 0 < 2 ^ 8 :=
     lt_of_lt_of_le (gcV_zero_lt hsum _) (Nat.pow_le_pow_right (by decide) hT)
   have e1 : (σ ∘ gcRen o w tabs) (.n 1) = σ tabs := rfl
   rw [gcInlineT, loadsHold_rename, gcPre, loadsHold_append, loadsHold_append, loadsHold_flatten]
@@ -120,7 +120,7 @@ theorem gc_blk {σ : Val} {b o wi ti : ℕ} (rd0 : Reader) (hl0 : LowDef 11 rd0)
     have hag := hag0 C rd hH'
     have ew : σ' (.n wi) = σ (.n wi) := ha _ hwo
     have et : σ' (.n ti) = σ (.n ti) := ha _ hto
-    have hh := gcInline_complete_of (C := C) (rd := rd) (gcRc_of_lowDef (le_refl 11) (hag.lowDef hl0)) hb
+    have hh := gcInline_complete_of (C := C) (rd := rd) (gcRc_of_lowDef (by decide) (hag.lowDef hl0)) hb
       (o := o) (w := .n wi) (tabs := .n ti) (σ := σ') (by rw [et]; exact ht) (by rw [ew]; exact hwk) (by rw [ew]; exact hlow)
       (fun k hk2 hk ↦ by
         rw [hr _ (by omega) (by omega), ew, et, gcVals_agree hag hb]

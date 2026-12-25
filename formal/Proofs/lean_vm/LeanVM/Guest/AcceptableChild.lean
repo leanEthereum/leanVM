@@ -24,7 +24,7 @@ import LeanVM.Guest.Data.Consts
 verifier accepts. The proofs go through what the guest program checks of a child, defined here on
 what the deferring verifier reads of its proof (`Coverage.childRead`: the scalars and each
 opening's queries, which are the guest's hints): `ChildrenProven`'s two conditions, a stack log at
-least `20`, at most `STREAM_CAP = 8192` scalars, and its openings agreeing at every query step of
+least `20`, at most `STREAM_CAP = 4096` scalars, and its openings agreeing at every query step of
 its verifier's typed run, wherever two meet in the tree and at one position
 (`Limits.OpeningsAgree`, `AcceptableChild`).
 `Child/Agree.lean` shows that the
@@ -187,7 +187,7 @@ each child, `ChildrenProven`'s two conditions and the deployed ones, which they 
 (`Child/Agree.lean`):
 * its stack log is at least `20`: the guest program has one opening arm per stack log in
   `[20, 30]`; the verifier admits stack logs from `Whir.minLogStack`;
-* its proof sends at most `STREAM_CAP = 8192` scalars;
+* its proof sends at most `STREAM_CAP = 4096` scalars;
 * its openings agree: at every query step of its deferring verifier, run under the node's IV, the
   step's openings agree wherever they meet, and two queries at one position have one opening. -/
 structure AcceptableChild (bytecode : List K) (iv : Digest256) (child : Child) : Prop where
@@ -200,7 +200,7 @@ structure AcceptableChild (bytecode : List K) (iv : Digest256) (child : Child) :
   stackLogAtLeastMinimum : ∀ layout r, announcedLayoutAndRate bytecode child.proof = some
       (layout, r) →
     Coverage.minChildStackLog ≤ layout.stackLog
-  /-- Its proof sends at most `STREAM_CAP = 8192` scalars. -/
+  /-- Its proof sends at most `STREAM_CAP = 4096` scalars. -/
   streamWithinCap : (Coverage.childStream bytecode iv child).length ≤ Coverage.childStreamCap
   /-- Its openings agree at every query step. -/
   openingsAgree : ∀ step ∈ Limits.queryStepsOf

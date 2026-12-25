@@ -3,13 +3,13 @@ helpers of its callees' (`claim_list_tail`, `claim_list_last`); its count by its
 from sigseed import cell, num, ex, run, sig
 from fnrules import guest_const
 
-_CC, _ST = guest_const('CLAIM_CELLS'), guest_const('KECCAK_STATE')
+_CC, _SL, _ST = guest_const('CLAIM_CELLS'), guest_const('SLOT_CELLS'), guest_const('KECCAK_STATE')
 _BIG, _GROUP = guest_const('CLAIM_BIG'), guest_const('CLAIM_GROUP')
 
 
 def _claims(o, hi):
-    """The claims at parameter cell `o`, `[0, hi)`, `CLAIM_CELLS` cells each."""
-    return [run(cell(0, [(o, 1)]), num(0), hi, _CC, d) for d in range(_CC)]
+    """The claims at parameter cell `o`, `[0, hi)`, the first `CLAIM_CELLS` cells of a slot each."""
+    return [run(cell(0, [(o, 1)]), num(0), hi, _SL, d) for d in range(_CC)]
 
 
 def _loop(G):
@@ -17,18 +17,17 @@ def _loop(G):
     the next record's state written."""
     return sig(range(6), 6, [], pre=[cell(d, [(2, _ST), (5, 1)]) for d in range(_ST)], term=['(%s, %s)' % (ex(2), ex(3))],
                postL=[run(cell(0, [(5, 1)]), ex(2), ex(3), _ST, _ST + d) for d in range(_ST)]
-               + [run(cell(0, [(4, 1)]), ex(2), ex(3), _CC * G, d) for d in range(_CC * G)])
+               + [run(cell(0, [(4, 1)]), ex(2), ex(3), _SL * G, _SL * j + d) for j in range(G) for d in range(_CC)])
 
 
 def _last(k):
-    """`claim_list_last__L{k}(state, blk)`: the record's state, `k` claims written at `blk`."""
+    """`claim_list_last__L{k}(state, slots)`: the record's state, `k` claims written in the slots from `slots`."""
     stR = [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)]
-    blk = [run(cell(0, [(3, 1)]), num(0), num(_CC * k), 1, 0)] + _claims(3, num(k)) if k else []
-    return sig(range(4), None, [4, 5], preR=stR, postR=stR + blk)
+    return sig(range(4), None, [4, 5], preR=stR, postR=stR + (_claims(3, num(k)) if k else []))
 
 
 def _tail():
-    """`claim_list_tail(state, blk, rest)`: the record's state, the claims below `rest` written."""
+    """`claim_list_tail(state, slots, rest)`: the record's state, the claims below `rest` written."""
     stR = [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)]
     return sig(range(5), None, [5, 6], preR=stR, postR=stR + _claims(3, ex(4)))
 

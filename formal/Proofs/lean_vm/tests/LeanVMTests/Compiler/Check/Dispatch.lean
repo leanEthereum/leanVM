@@ -19,7 +19,7 @@ noncomputable def P : PlaceTable := .ofRow 1 ([2, 3, 4].map fun c => packLoc (so
 selector, the argument and the `1` (cell `5`) written, the selector and the argument known. -/
 noncomputable def ck (sh : List (List FnId × Nat)) (fs : List FnId) (p : PStmt) : Bool :=
   (ckDisp ⟨[], 0, 0⟩ fs [⟨[], 0, 1⟩] [⟨[], 0, 2⟩]
-    ⟨P, ⟨.leaf 0, .leaf 0⟩, 9, 9, 2, fun _ => false, sh, []⟩ []
+    ⟨P, ⟨.leaf 0, .leaf 0⟩, 9, 9, 2, fun _ => false, sh, [], []⟩ []
     ⟨47 <<< 64, 44 <<< 64, 3 <<< 64, 0, [(5, .const 1 0 0)]⟩ [p]).isSome
 
 abbrev sh : List (List FnId × Nat) := [([5, 6], 40), ([5, 6, 7], 42)]

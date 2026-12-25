@@ -17,7 +17,7 @@ import Mathlib.Data.List.GetD
 (`LeanVM.Guest.Ref.Lang`). Its record chain `chain` is a heap buffer (a hint), its first record
 written zero (`zero_state`, `zeroLoads`); `mid = chain · bigs^KECCAK_STATE`, `last = mid ·
 groups^KECCAK_STATE`, and the claims after the big frames and after the groups are at `entries ·
-bigs^(CLAIM_CELLS CLAIM_BIG)` and `· groups^(CLAIM_CELLS CLAIM_GROUP)`. The big frames' loop from
+bigs^(SLOT_CELLS CLAIM_BIG)` and `· groups^(SLOT_CELLS CLAIM_GROUP)`. The big frames' loop from
 `1` on `chain`, the groups' loop from `1` on `mid`, and `claim_list_tail` from `last`. Last, `bigs`,
 `groups`, `rest` and `n_g` are read through (`assert_gpow`) and `bigs^CLAIM_BIG · groups^CLAIM_GROUP ·
 rest = n_g`. `chRef_sem` is its meaning `ClaimChainM`.
@@ -53,14 +53,14 @@ instance : Coded ChName where
 /-- `mid = chain · bigs^KECCAK_STATE`. -/
 def chMid : Tm ChName := .mul (.v .chain) ((Tm.v .b).powC keccakState)
 
-/-- The claims after the big frames, `entries · bigs^(CLAIM_CELLS CLAIM_BIG)`. -/
-def chMidE : Tm ChName := .mul (.v .e) ((Tm.v .b).powC (claimCells * claimBig))
+/-- The claims after the big frames, `entries · bigs^(SLOT_CELLS CLAIM_BIG)`. -/
+def chMidE : Tm ChName := .mul (.v .e) ((Tm.v .b).powC (slotCells * claimBig))
 
 /-- `last = mid · groups^KECCAK_STATE`. -/
 def chLast : Tm ChName := .mul chMid ((Tm.v .g).powC keccakState)
 
-/-- The claims after the groups, `mid_entries · groups^(CLAIM_CELLS CLAIM_GROUP)`. -/
-def chLastE : Tm ChName := .mul chMidE ((Tm.v .g).powC (claimCells * claimGroup))
+/-- The claims after the groups, `mid_entries · groups^(SLOT_CELLS CLAIM_GROUP)`. -/
+def chLastE : Tm ChName := .mul chMidE ((Tm.v .g).powC (slotCells * claimGroup))
 
 /-- `1`. -/
 def chOne : Tm ChName := .const (word 1 0)
@@ -94,10 +94,10 @@ rest = n_g`. -/
 def ClaimChainAt (rd : Reader) (chain : E) : List E → List E → Prop
   | [e, ng, b, g, r], [d0, d1] => RecAt rd chain zeroRec ∧
       LoopCallM rd fn_idx% «claim_list_chain_loop0» 1 b e chain ∧
-      LoopCallM rd fn_idx% «claim_list_chain_loop1» 1 g (e * b ^ (claimCells * claimBig))
+      LoopCallM rd fn_idx% «claim_list_chain_loop1» 1 g (e * b ^ (slotCells * claimBig))
         (chain * b ^ keccakState) ∧
       ClaimTailM rd [chain * b ^ keccakState * g ^ keccakState,
-        e * b ^ (claimCells * claimBig) * g ^ (claimCells * claimGroup), r] [d0, d1] ∧
+        e * b ^ (slotCells * claimBig) * g ^ (slotCells * claimGroup), r] [d0, d1] ∧
       (∃ t, LoadHolds rd b 0 t) ∧ (∃ t, LoadHolds rd g 0 t) ∧ (∃ t, LoadHolds rd r 0 t) ∧
       b ^ claimBig * g ^ claimGroup * r = ng ∧ ∃ t, LoadHolds rd ng 0 t
   | _, _ => False
@@ -113,9 +113,9 @@ private theorem pw (ρ : ChName → E) (x : ChName) (k : ℕ) (hk : 1 ≤ k) :
 /-- The terms of `chRef` at a valuation. -/
 theorem ch_evals (ρ : ChName → E) :
     chMid.eval ρ = ρ .chain * ρ .b ^ keccakState ∧
-      chMidE.eval ρ = ρ .e * ρ .b ^ (claimCells * claimBig) ∧
+      chMidE.eval ρ = ρ .e * ρ .b ^ (slotCells * claimBig) ∧
       chLast.eval ρ = ρ .chain * ρ .b ^ keccakState * ρ .g ^ keccakState ∧
-      chLastE.eval ρ = ρ .e * ρ .b ^ (claimCells * claimBig) * ρ .g ^ (claimCells * claimGroup) ∧
+      chLastE.eval ρ = ρ .e * ρ .b ^ (slotCells * claimBig) * ρ .g ^ (slotCells * claimGroup) ∧
       chOne.eval ρ = 1 := by
   refine ⟨?_, ?_, ?_, ?_, word_one⟩
   · rw [chMid, Tm.eval, pw ρ .b _ (by decide)]; rfl

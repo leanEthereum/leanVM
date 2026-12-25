@@ -21,18 +21,15 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 @[expose] public section
 
-/-- A level-0 row: its 2^PCS_FOLD_0 lanes of K hinted, packed two a cell, which proves each in K, and hashed, the padding's two bytes in cells of their own. Leaves in the query's fold cell the row folded at the level's challenges, whose eq table is `eqw` (`level0_fold`). Returns a pointer to the leaf's node. -/
+/-- A level-0 row: its leaf's cells hinted, two of its 2^PCS_FOLD_0 lanes of K each, and hashed, the padding's two bytes in cells of their own: the KECCAK hashing a cell pins its top limb to zero, so it is two words of K. Leaves in the query's fold cell the row folded at the level's challenges, whose weights are at `eqw` (`level0_fold`). Returns a pointer to the leaf's node. -/
 guest_fn pcsLeaf0 (eqw query : Word) : Word := do
-  let row ← B.stackBuf LANES_0
-  hint_witness row "pcs_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
   -- The leaf is 8 LANES_0 = 512 bytes, 32 cells: four blocks, 34 cells, the padding's first byte in the cell after the lanes' and its last at the end of the next.
-  let msg ← B.stackBuf (LANES_0 / 2 + 2)
-  for jb in [0:LANES_0 / 2] do
-    pack64x2 row[2 * jb] row[2 * jb + 1] msg[jb:jb + 1]
-  msg[LANES_0 / 2] := PCS_PAD
-  msg[LANES_0 / 2 + 1] := PCS_CLOSE_HI
-  let st ← spongeBlocks msg 4 1
-  query[GEN ^ Q_FOLD] := (← level0Fold row (Shifted.of eqw) LANES_0 0)
+  let cells ← B.stackBuf (LANES_0 / 2 + 2)
+  hint_witness cells[0:LANES_0 / 2] "pcs_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
+  cells[LANES_0 / 2] := PCS_PAD
+  cells[LANES_0 / 2 + 1] := PCS_CLOSE_HI
+  let st ← spongeBlocks cells 4 1
+  query[GEN ^ Q_FOLD] := (← level0Fold cells (← level0LoadWeights eqw) 0)
   let leaf ← B.shifted (← B.addr st) 0
   return leaf
 
@@ -251,13 +248,18 @@ guest_fn pcsQueries (base w : Nat) (cap flags eqw queries tabs nG : Word) : Ex :
     let _tied ← vm_dispatch log met with c < ties => pcsPath c w (leaf, record, prev, links, xi, tabs, cap, flags)
   return 0
 
-/-- A level's tree: its cap hinted and checked up to its root, and its queries opened and walked into it, which leaves every query's fold in its cell. Every opened row folds by the eq table of the level's challenges. capsel = g^(depth - PCS_CAP_MIN). Returns the root's node. -/
+/-- A level's tree: its cap hinted and checked up to its root, and its queries opened and walked into it, which leaves every query's fold in its cell. An opened row folds by the level's challenges: level 0's by its weights (`level0Weights`, base = 1), a later level's by their eq table. capsel = g^(depth - PCS_CAP_MIN). Returns the root's node. -/
 guest_fn pcsTree (base folds : Nat) (queries alphas tabs nG capsel wsel : Word) : Ex × Ex × Ex := do
-  let eqs ← B.heapBufDyn (← val (GEN ^ (2 ^ (folds + 1) - 2)))
+  let eqw : Shifted ← if base = 1 then do
+      let weights ← B.heapBufDyn (← val (GEN ^ EQW_0))
+      level0Weights (Shifted.of alphas) weights
+      pure (Shifted.of weights)
+    else do
+      let eqs ← B.heapBufDyn (← val (GEN ^ (2 ^ (folds + 1) - 2)))
+      eqtree (Shifted.of alphas) eqs folds
+      pure ⟨eqs, 2 ^ folds - 2⟩
   assert log capsel < PCS_CAPS
   assert log wsel < PCS_WINDOWS
-  eqtree (Shifted.of alphas) eqs folds
-  let eqw : Shifted := ⟨eqs, 2 ^ folds - 2⟩
   let (cap, leaves, reached) ← vm_dispatch log capsel with c < PCS_CAPS => pcsCapHints (c + PCS_CAP_MIN) ()
   let _opened ← vm_dispatch log wsel with w < PCS_WINDOWS => pcsQueries base (w + 1) (leaves, reached, eqw, queries, tabs, nG)
   return (cap[GEN ^ 3], cap[GEN ^ 4], cap[GEN ^ 5])

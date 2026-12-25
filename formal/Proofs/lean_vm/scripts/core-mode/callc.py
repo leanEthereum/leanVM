@@ -178,18 +178,9 @@ def gslot(b, n):
     return b if b < n else I.GB + (b - n)
 
 
-_LINKS = {}
-
-
 def gl_of(k):
-    """The caller's cells linked to a callee's ghost slots: for a callee reading `child_claim_list_any`'s entries table (`anylink.fams`, its entries and
-    bound parameters `pE`, `pL`), the caller's cell `2` linked to `pE` and cell `5` to `pL·g`; else none. As `{d: (b, k)}`."""
-    if not _LINKS:
-        import anylink
-        for f, e, b in anylink.fams():
-            _LINKS[f] = {2: (e, 0), 5: (b, 1)}
-        _LINKS.setdefault(None, None)
-    # a ghost family's or a frame loop's: its function's own (its rule file's `gl`)
+    """The caller's cells linked to a callee's ghost slots, as `{d: (b, k)}`: a ghost family's or a frame loop's, its
+    function's own (its rule file's `gl`), or a stream-cursor loop's; else none."""
     import fnrules
     g = fnrules.first('gl', k, len(CORE[k][0]))
     if g is not None:
@@ -198,7 +189,7 @@ def gl_of(k):
     if k in callcres.ST_LOOPS:
         # a stream-cursor loop: the caller's cell `D` its ghost slot
         return {callcres.ST_LOOPS[k][0]: (len(CORE[k][0]), 0)}
-    return dict(_LINKS.get(k) or {})
+    return {}
 
 
 def prun(p, n, ent=None, const=False):

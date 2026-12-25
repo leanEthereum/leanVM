@@ -61,6 +61,7 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
     (hok : (instOf W tf pf fp hdr σ es).Ok) (hta : TmpsApart tf pf)
     (hw : walk σ tf.core.body = .ret es vs)
     (hbelow : OpsBelow pf.fn.frameSize (blockOps pf.fn.body 0))
+    (hmain : tf.core.id = 1 → fp = 0 ∧ W.layout.tablesBase = pf.fn.frameSize)
     (hin : ∀ v ∈ Stmt.tmpsList tf.core.body, ∀ n, cellP pf.locs v = some n → 2 ≤ n)
     (tptr : ∀ o ∈ blockOps pf.fn.body 0, ∀ p off d, o = .deref p off d .cell →
       (instOf W tf pf fp hdr σ es).tc d → ¬ (instOf W tf pf fp hdr σ es).tc p)
@@ -89,7 +90,7 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
       rw [hA.1 n hs]
       exact congrArg some ((fwd_patch ht).trans hfw)⟩,
       fun e he => evNT_of_holds (huses e he) (hA.2.2.2.1 e he)⟩
-  have hlt : ∀ c ∈ opCells o, c < pf.fn.frameSize := hbelow o ho
+  have hlt : (∀ c k, o ≠ .set c k) → ∀ c ∈ opCells o, c < pf.fn.frameSize := hbelow o ho
   have hnt : ∀ c ∈ opCells o, I.tc c → ∃ p, o = .deref p 0 c .cell :=
     fun c hc ht => (hok.tops c ht o ho hc).imp fun _ h => h.1
   have hw' : ∀ c ∈ opCells o, ¬ I.tc c → fwd hdr FS c = fw I Ψ c := fun _ _ ht => fwd_patch ht
@@ -99,10 +100,21 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
         obtain ⟨p, hp⟩ := hnt c (by simp [opCells]) ht
         cases hp
       simp only [wS]
-      refine ⟨set_hw hR (hlt c (by simp [opCells])) ?_, hn⟩
-      rw [hw' c (by simp [opCells]) hc]
-      exact hwo
+      refine ⟨?_, hn⟩
+      rcases hwo with ⟨hs, hwo⟩ | ⟨hm, s, w, rfl, hk, hsw⟩
+      · exact set_hw hR hs ((hw' c (by simp [opCells]) hc).trans hwo)
+      · obtain ⟨rfl, htb⟩ := hmain hm
+        intro κ L hA
+        have := hA.2.2.2.2 s k w hk hsw
+        rw [htb] at this
+        show Holds L _ (addressOfIndex 0) _
+        cases k with
+        | «at» f i | entry f =>
+            cases hsw
+            simpa [Site.R, resolveOp, resolveK, Holds, idx_mul, World.cplSite] using this
+        | _ => cases hsw
   | xor a b c =>
+      have hlt := hlt fun _ _ h => nomatch h
       have hc : ∀ x ∈ opCells (.xor a b c), ¬ I.tc x := fun x hx ht => by
         obtain ⟨p, hp⟩ := hnt x hx ht
         cases hp
@@ -114,6 +126,7 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
         hw' c (by simp [opCells]) (hc c (by simp [opCells]))]
       exact hwo
   | mul a b c =>
+      have hlt := hlt fun _ _ h => nomatch h
       have hc : ∀ x ∈ opCells (.mul a b c), ¬ I.tc x := fun x hx ht => by
         obtain ⟨p, hp⟩ := hnt x hx ht
         cases hp
@@ -125,6 +138,7 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
         hw' c (by simp [opCells]) (hc c (by simp [opCells]))]
       exact hwo
   | deref p off d mode =>
+      have hlt := hlt fun _ _ h => nomatch h
       have hpl := hlt p (by simp [opCells])
       have hdl := hlt d (by simp [opCells])
       cases mode with
@@ -169,6 +183,7 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
             rfl
       | pc => exact hwo.elim
   | jump oc od of =>
+      have hlt := hlt fun _ _ h => nomatch h
       have hc : ∀ x ∈ opCells (.jump oc od of), ¬ I.tc x := fun x hx ht => by
         obtain ⟨p, hp⟩ := hnt x hx ht
         cases hp
@@ -184,6 +199,7 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
         (hlt of (by simp [opCells])) (by rw [h0']; exact (isInK_iff _).mpr ⟨0, by simp⟩) hd' hf'
         (fun _ => hn) (fun h' => absurd h0' h')
   | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+      have hlt := hlt fun _ _ h => nomatch h
       have hc : ∀ x ∈ opCells (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f), ¬ I.tc x :=
         fun x hx ht => by
           obtain ⟨p, hp⟩ := hnt x hx ht
@@ -290,7 +306,7 @@ theorem family_of_walk {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Pla
 code and of a registered loop helper's frame. Nothing of how the cells were chosen. -/
 structure Emitted {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Placed) : Prop where
   /-- The jump table slots of the function's `match`es hold its arms' positions. -/
-  fills : Compiler.FillsIn W.slots (blockFills tf.core.id pf.fn.body 0)
+  fills : Compiler.FillsIn (W.slots.forFn tf.core.id) (blockFills tf.core.id pf.fn.body 0)
   /-- The entries are exponents the immediates hold. -/
   entLt : ∀ g, W.ent g < u128Bound
   /-- So are the function's own positions. -/
@@ -300,19 +316,24 @@ structure Emitted {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Placed) 
   /-- A registered loop helper's frame size in the layout is its placement's. -/
   loopFrame : registered (loopTable W.p) tf.core.id →
     (World.cplSite W tf.core.id).frame = pf.fn.frameSize ∧ pf.fn.frameSize < u128Bound
+  /-- The jump tables start at the end of `main`'s cells. -/
+  tables : tf.core.id = 1 → W.layout.tablesBase = pf.fn.frameSize
   /-- A registered loop helper has a loop helper's name. -/
   loopName : registered (loopTable W.p) tf.core.id → isLoopName tf.name = true
 
 section Function
 
 /-- **What the check is given of a function is right**: places of its placed function, registered loop helpers of the
-loop table (the function itself, if it is one), shared tables of the program and constant parameters of the function. -/
-structure GivenOk (loops : Loops) (tables : Tables) (tf : TracedFn) (pf : Placed) (G : Given) : Prop where
+loop table (the function itself, if it is one), shared tables of the program, constant parameters of the function
+and, in `main`, the jump tables' slots. -/
+structure GivenOk (loops : Loops) (slots : Array KVal) (tables : Tables) (tf : TracedFn) (pf : Placed) (G : Given) :
+    Prop where
   places : ∀ v l, G.P.places v = some l → pf.locs[v]? = some l
   reg : ∀ f, G.reg f = true → (loops[f]?).any (·.registered) = true
   self : (loops[tf.core.id]?).any (·.registered) = true → G.reg tf.core.id = true
   shared : ∀ p ∈ G.shared, p ∈ tables.shared
   consts : ∀ x ∈ G.kcs, x ∈ (constsOf loops tf.core.id).map fun y => (y.1, limbsOf y.2)
+  tabs : ∀ (s : ℕ) k, G.tabs[s]? = some k → tf.core.id = 1 ∧ slots[s]? = some k
 
 variable {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed} {G : Given} {tables : Tables}
 
@@ -352,11 +373,12 @@ theorem Emitted.fillsIn (hEm : Emitted W tf pf) {fp : ℕ} {hdr : E × E} {es : 
   have hsw : SlotWord W.layout (KVal.at tf.core.id i) = some ((World.cplSite W tf.core.id).tgt i) := by
     simp only [SlotWord]
     exact congrArg some (hEm.tgt hi)
-  exact hA.2.2.2.2 _ _ _ (hEm.fills _ hm) hsw
+  exact hA.2.2.2.2.forFn _ _ _ (hEm.fills _ hm) hsw
 
 /-- The site of the walk. -/
-theorem site_ok (hEm : Emitted W tf pf) (hta : TmpsApart tf pf) (hG : GivenOk (loopTable W.p) tables tf pf G)
-    (hsh : SharedIn W.slots tables) (hck : Checked G tf.core pf.fn) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0)
+theorem site_ok (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
+    (hG : GivenOk (loopTable W.p) W.slots.vals tables tf pf G)
+    (hsh : SharedIn W.slots.vals tables) (hck : Checked G tf.core pf.fn) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0)
     {hdr : E × E} {σ : Val} {es : List Ev} {vs : List V} (kfps : List ℕ)
     (hw : walk σ tf.core.body = .ret es vs)
     (hadr : ∀ q ∈ addrs es, σ q.1 = ofK (addressOfIndex (fp + (cellP pf.locs q.2).getD 0)))
@@ -364,7 +386,11 @@ theorem site_ok (hEm : Emitted W tf pf) (hta : TmpsApart tf pf) (hG : GivenOk (l
     SiteOK (World.cplSite W tf.core.id) (agK W tf pf fp hdr es kfps (instK W tf pf fp hdr σ es kfps)) (calls es)
       (ctxOf (loopTable W.p) (sigTable W.p) tf) (envOf G tf.core pf.fn) (instK W tf pf fp hdr σ es kfps) := by
   obtain ⟨h2, hbelow, -, T, -, hT, -⟩ := hck
-  have hE : EnvOK (envOf G tf.core pf.fn) (instK W tf pf fp hdr σ es kfps) := ⟨hG.places, rfl, h2, hfp⟩
+  have hE : EnvOK (envOf G tf.core pf.fn) (instK W tf pf fp hdr σ es kfps) :=
+    ⟨fun s k hs hk => by
+      obtain ⟨hm, hs⟩ := hG.tabs s k hs
+      rcases hk with ⟨f, i, rfl⟩ | ⟨f, rfl⟩ <;> exact ⟨hm, s, _, rfl, hs, rfl⟩,
+      hG.places, rfl, h2, hfp⟩
   have hin : ∀ v ∈ Stmt.tmpsList tf.core.body, ∀ n, cellP pf.locs v = some n → 2 ≤ n := fun v hv n hn => by
     exact (hT.cell hE.P hv hn).1
   have hOk := hEm.ok hta (fp := fp) (hdr := hdr) (σ := σ) (es := es) [] hrd
@@ -387,7 +413,7 @@ theorem site_ok (hEm : Emitted W tf pf) (hta : TmpsApart tf pf) (hG : GivenOk (l
         simp [Ev.uses, atomUses]
     refine (zeroTmps_off fun ht => ?_).trans (hadr q hq)
     exact (hta.fresh.2 _ ht).1 (hwi.1 ev he _ hu)
-  · exact opOK_check kfps hOk hta hw hbelow hin (instOf_tptr hta) hta.inj
+  · exact opOK_check kfps hOk hta hw hbelow (fun hm => ⟨hfp hm, hEm.tables hm⟩) hin (instOf_tptr hta) hta.inj
   · have hp : W.layout.PowOk := layout_gpow _ _
     exact Layout.immediateWord_pow hp (hEm.entLt g)
   · have hlen : (instK W tf pf fp hdr σ es kfps).ops.length = blockSize pf.fn.body := blockOps_length _ _
@@ -399,7 +425,7 @@ theorem site_ok (hEm : Emitted W tf pf) (hta : TmpsApart tf pf) (hG : GivenOk (l
 
 /-- **An accepted function's walk**: the frame words. -/
 theorem walkWords_of_check (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
-    (hG : GivenOk (loopTable W.p) tables tf pf G) (hsh : SharedIn W.slots tables)
+    (hG : GivenOk (loopTable W.p) W.slots.vals tables tf pf G) (hsh : SharedIn W.slots.vals tables)
     (hck : Checked G tf.core pf.fn) {fp : ℕ} (hfp : tf.core.id = 1 → fp = 0) (kfps : List ℕ) (hdr : E × E) :
     WalkWords W tf pf fp kfps hdr := by
   intro σ es vs hw hadr hrd
@@ -515,7 +541,7 @@ theorem walkWords_of_check (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
 theorem pathRun_one {fp : ℕ} {σ : Val} {es : List Ev} {kfps : List ℕ} {hdr : E × E} {FS : FrameSpec}
     (hw : PathWords W tf pf fp σ es kfps hdr FS) {κ : ℕ} (L : MemoryImage κ) (ck : List (Opcode → ℕ))
     (hok : FrameOK L (loopTable W.p) tf pf.fn.frameSize fp FS σ es kfps hdr) (hev : ∀ e ∈ es, e.Holds L.read σ)
-    (hjt : JTHolds L W.layout W.slots) (hkr : World.KidsRunP (World.withL W L) σ es kfps ck) :
+    (hjt : JTHolds L W.layout W.slots.vals) (hkr : World.KidsRunP (World.withL W L) σ es kfps ck) :
     World.CplBody (World.withL W L) tf pf fp σ (kfps.zip ck) := by
   have hlen : ck.length = kfps.length := hkr.1.trans hok.len.symm
   have hA : AgOf W tf fp σ es kfps hdr FS pf.fn.frameSize κ L := by
@@ -556,7 +582,7 @@ theorem pathRun_one {fp : ℕ} {σ : Val} {es : List Ev} {kfps : List ℕ} {hdr 
 
 /-- **An accepted function's frame is consistent**: the run side reads the body's meaning (`CplBody`) off it. -/
 theorem consistent_of_check (hEm : Emitted W tf pf) (hta : TmpsApart tf pf)
-    (hG : GivenOk (loopTable W.p) tables tf pf G) (hsh : SharedIn W.slots tables)
+    (hG : GivenOk (loopTable W.p) W.slots.vals tables tf pf G) (hsh : SharedIn W.slots.vals tables)
     (hck : Checked G tf.core pf.fn) (fp : ℕ) (hfp : tf.core.id = 1 → fp = 0) (kfps : List ℕ) (hdr : E × E) :
     ∃ FS, FSOk W tf pf fp kfps hdr FS := by
   obtain ⟨FS, hcg, h⟩ := family_of_walk W tf pf hta fp kfps hdr (walkWords_of_check hEm hta hG hsh hck hfp kfps hdr)
@@ -569,6 +595,7 @@ theorem emitted_of_placedAs (hc : W.Compiled) (htf : tf ∈ W.p) (hpl : World.Pl
   obtain ⟨hent, hfit, hsize⟩ := hat.entry hc
   have h30 := W.logSize_le
   refine ⟨hat.fills, fun g => ?_, ?_, ?_, fun hreg => ⟨frame_of_loopH hc htf hpl hreg, ?_⟩,
+    fun hm => World.tablesBase hc hpl hm,
     fun hreg => isLoopName_of_registered hc.nodup htf hreg⟩
   · have := World.ent_lt hc g
     unfold u128Bound; omega

@@ -301,6 +301,14 @@ theorem Walks.nil : Walks e [] st ps (.fall st ps) rest := by
     fun v hv => by simp [pathVals, outEs, retVals, pathSels] at hv, fun _ _ => ⟨st, rfl, hi⟩,
     fun _ _ h => (nomatch h), hi.bd⟩
 
+/-- **A block that writes jump table slots.** -/
+theorem Walks.tabs (hc : tabRun e ps = true) : Walks e [] st ps (.fall st []) rest := by
+  intro κ₀ Γ Ag cl ctx I hS Φ tl i₀ pos hi _ hp
+  rw [walk]
+  exact ⟨ps, [], Φ, by simp, Le.refl _, blkW_ops hS.hok rfl rfl (tabRun_ok hS.toEnvOK hc Φ),
+    fun v hv => by simp [pathVals, outEs, retVals, pathSels] at hv, fun _ _ => ⟨st, rfl, hi⟩,
+    fun _ _ h => (nomatch h), hi.bd⟩
+
 /-- **An atom**, from its check. -/
 theorem Walks.atom {a : Atom} (h : ∀ {I : Inst} {Φ : PF}, InstOK e I → Inv e I st Φ → Through I rest →
     Ev.atom a ∈ I.es → (∀ v ∈ atomUses a, v ∉ I.tmps) → (∀ t ∈ atomTmps a, t ∈ I.tmps) →

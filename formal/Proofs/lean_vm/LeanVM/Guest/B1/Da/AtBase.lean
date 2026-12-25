@@ -8,6 +8,7 @@
 
 module
 
+public import LeanVM.Core.Memory.Atoms
 public import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Core.StmtsAppend
@@ -41,6 +42,14 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## A leaf of atoms -/
+
+/-- The atoms of a body of atoms and a return. -/
+theorem blockAtoms_atoms : ∀ (as : List Atom) (vs : List V),
+    blockAtoms (as.map Stmt.atom ⧺ [.ret vs]) = as
+  | [], _ => rfl
+  | a :: as, vs => by
+    rw [List.map_cons, List.cons_append, blockAtoms, blockAtoms_atoms as vs]
+    rfl
 
 /-- The words of the runs of the atoms `as` of `f` in its frame at `fp`. -/
 def RunIn (cert : FnId → V → ℕ) (fp : ℕ) (f : FnId) (as : List Atom) (i : ℕ) : Prop :=
@@ -79,11 +88,12 @@ theorem relAtIn_atoms {f : FnId} {fn : Fn} {as : List Atom} {vs : List V}
 
 /-! ## A straight run's events -/
 
-/-- What a straight statement's events need: an atom holds, a conditional call's condition is in
-`K`. -/
+/-- What a straight statement's events need: an atom holds, a conditional call's or an empty branch's
+condition is in `K`. -/
 def SlOk (rd : Reader) (σ : Val) : Stmt → Prop
   | .atom a => a.Holds rd σ
   | .callIf c _ _ => IsInK (σ c)
+  | .ite c _ _ => IsInK (σ c)
   | _ => True
 
 theorem slEvs_holds {rd : Reader} {σ : Val} {pre : List Stmt} (h : ∀ s ∈ pre, SlOk rd σ s) :
@@ -103,7 +113,10 @@ theorem slEvs_holds {rd : Reader} {σ : Val} {pre : List Stmt} (h : ∀ s ∈ pr
     rcases he with rfl | rfl
     · exact hs'
     · split <;> trivial
-  | .ite .., _, he => simp [Main.slEvs] at he
+  | .ite c [] [], hs', he =>
+    simp only [Main.slEvs, List.mem_singleton] at he
+    subst he; exact hs'
+  | .ite _ (_ :: _) _, _, he | .ite _ [] (_ :: _), _, he => simp [Main.slEvs] at he
   | .match_ .., _, he => simp [Main.slEvs] at he
   | .dispatch .., _, he => simp [Main.slEvs] at he
   | .ret _, _, he => simp [Main.slEvs] at he

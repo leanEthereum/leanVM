@@ -88,12 +88,12 @@ theorem same2_iff {x y a b : ℕ} : same2 x y a b = true ↔ (x = a ∧ y = b) �
   simp only [same2, bor_iff, band_iff, Nat.beq_eq]
 
 theorem setsOne_ok (hO : InstOK e I) {C : ℕ} {o : LOp} (hs : setsOne C o = true) {Ψ : ℕ → E}
-    (hC : Complete.fw I Ψ C = 1) : OpW I Ψ o := by
+    (hlt : C < I.size) (hC : Complete.fw I Ψ C = 1) : OpW I Ψ o := by
   unfold setsOne at hs
   split at hs
   · simp only [band_iff, Nat.beq_eq] at hs
     obtain ⟨rfl, rfl, rfl, rfl⟩ := hs
-    show Complete.fw I Ψ _ = I.kw _
+    refine .inl ⟨hlt, ?_⟩
     rw [hC, hO.kconst, word_one]
   · cases hs
 
@@ -275,7 +275,7 @@ theorem atomI_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : 
             rw [h3, hp, g3]
           · cases hc
         obtain ⟨h1, gp⟩ := knowIf_ok (vs := []) hE h (fun _ _ _ => ⟨.of_cell hl hw, by simp⟩) ha
-        exact .one (Le.refl _) h1 (fun Ψ hΨ => setsOne_ok hO hs ((h.fw hw hΨ).trans hp1))
+        exact .one (Le.refl _) h1 (fun Ψ hΨ => setsOne_ok hO hs (h.dom _ _ hw).2.2.1 ((h.fw hw hΨ).trans hp1))
           (by simp [atomUses, gx, gi, gp p (by simp)])
       · split at ha
         · next a b c h2 o ps2 =>
@@ -286,7 +286,7 @@ theorem atomI_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : 
           obtain ⟨-, -, wx, wy, g1, g2, -, g3⟩ := pair_words hE h hc
           obtain ⟨Φ1, a1, a2, a3, a4⟩ := put_ok hO h ht ha
           refine ⟨[_, .op h2 o], Φ1, rfl, a1, a2, Ops.cons (fun Ψ hΨ => ?_) (Ops.cons
-            (fun Ψ hΨ => setsOne_ok hO hs ((a2.fw a4 hΨ).trans hp1)) (Ops.nil _ _)),
+            (fun Ψ hΨ => setsOne_ok hO hs (a2.dom _ _ a4).2.2.1 ((a2.fw a4 hΨ).trans hp1)) (Ops.nil _ _)),
             by simp [atomUses, gx.mono a1, gi.mono a1, a3]⟩
           show Complete.fw I Ψ c = _
           rw [a2.fw a4 hΨ, a2.fw (a1 _ _ g1) hΨ, a2.fw (a1 _ _ g2) hΨ, hp, g3]

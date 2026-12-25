@@ -52,10 +52,13 @@ def MeaningExponentTables (rd : Reader) : List E → List E → Prop
   | [], [q] => ExpTables rd q ∧ ExpWinTab rd q ∧ ExpSplitTab rd q
   | _, _ => False
 
-/-- `P`'s relation at `exponent_tables` is its meaning. -/
+/-- `P`'s relation at `exponent_tables` is its meaning: it gives it on a memory image of at most `2^32` words, the
+table a run of the callee's frame, and holds on any memory holding the table. -/
 def exponent_tables_SpecP (P : Program) : Prop :=
+  (∀ {κ : ℕ}, κ ≤ 32 → ∀ (L : MemoryImage κ) (args rets : List E),
+    P.Rel L.read fn_idx% «exponent_tables» args rets → MeaningExponentTables L.read args rets) ∧
   ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd fn_idx% «exponent_tables» args rets ↔ MeaningExponentTables rd args rets
+    MeaningExponentTables rd args rets → P.Rel rd fn_idx% «exponent_tables» args rets
 
 /-! ## `g_power_of_word` (Guest/Program) -/
 

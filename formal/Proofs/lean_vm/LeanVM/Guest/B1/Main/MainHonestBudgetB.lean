@@ -106,9 +106,9 @@ theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVar
   rw [List.length_map] at hc
   have hmem := List.getElem_mem hc
   obtain ⟨hf, hd⟩ := hsh _ hmem
-  have r6 := reads_hLmain fs fp iv s w hM (i := 6) (by omega)
-  have r7 := reads_hLmain fs fp iv s w hM (i := 7) (by omega)
-  have r8 := reads_hLmain fs fp iv s w hM (i := 8) (by omega)
+  have r6 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
+  have r7 := reads_hLmain fs fp iv s w hM (i := 6) (by omega)
+  have r8 := reads_hLmain fs fp iv s w hM (i := 7) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r6 r7 r8
   have p6 := readsAt_flatMap_of (w := 2) w.children (fun _ _ => rfl) r6 c hc
   have p7 := readsAt_flatMap_of (w := 24) w.children
@@ -166,7 +166,7 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ) (hrf :
     have hpt : s.deferredClaim.bytecodePoint.length = 23 := by rw [hrel.hasBytecodeShape, hlog]
     rw [(batch_out hb.2).1, aggOut, aggRun, bsRun_len] at hpt
     exact hpt
-  have hdst := mem_hLmain fs fp iv s w (i := 10) (by omega)
+  have hdst := mem_hLmain fs fp iv s w (i := 9) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at hdst
   have := aggregate_claims_completeAtTBR fs cert SB SK hrf hri h26 h27 hbs
     (m := w.children.length) (by omega) hl.children_le (cs := hKids iv w)
@@ -232,10 +232,10 @@ structure ClStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
 
 /-- **`claim_list_digest` on the declared entries of buffer `i` (`0` leanXMSS, `1` leanSPHINCS, `2` leanPCS), by a
 tree of honest shape, within `clB`**: an entry's cells `cells c`, whose bytes are the entry's. -/
-theorem mainGoalClTB {i : ℕ} (hi : i < 11) {α : Type}
+theorem mainGoalClTB {i : ℕ} (hi : i < 10) {α : Type}
     {bytes : α → List UInt8} {cells : α → List E} (hf : ∀ c, cellsBytes (cells c) = bytes c)
     (hc : ∀ c, (cells c).length = claimCells) {L dups : List α} (htop : ∀ x ∈ L.flatMap cells, x.limb 2 = 0)
-    (he : (hOwn iv s w).getD i [] = L.flatMap cells ++ dups.flatMap cells)
+    {mk : ℕ → E} (he : (hOwn iv s w).getD i [] = slotRows cells mk (L ++ dups))
     (hn : L.length < 2 ^ 23) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [gen ^ mfB fs fp iv s w i, gen ^ L.length] (Returns (digestCells (claimListDigest bytes L)))
@@ -245,7 +245,7 @@ theorem mainGoalClTB {i : ℕ} (hi : i < 11) {α : Type}
     (fun rd h => by
       have h1 := mf_reads fs fp iv s w h (i := i) hi
       rw [he] at h1
-      exact (readsAt_append.mp h1).1)
+      exact slotRows_slotsAt hc h1)
     hS.ls hS.l0 hS.l1 hS.t (by rw [list_cells hf]; rfl)
 
 /-- The declared lists are below `2^23` entries. -/
@@ -261,7 +261,7 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
   mainGoalClTB fs cert fp iv s w (i := 0) (by omega)
     (cells := fun c : LeanXmssClaim ↦ c.toClaim.toList) LeanXmssClaim.cellBytes_toClaim
     (fun c ↦ claimCells_length c.toClaim) (claimCells_top LeanXmssClaim.canonical_toClaim _)
-    (dups := (xPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) (declared_lt s w hL).1 hS
+    (dups := (xPlan s w).duplicates) rfl (declared_lt s w hL).1 hS
 
 /-- **`claim_list_digest` on the leanSPHINCS table's declared claims.** -/
 theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
@@ -269,13 +269,13 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
   mainGoalClTB fs cert fp iv s w (i := 1) (by omega)
     (cells := fun c : LeanSphincsClaim ↦ c.toClaim.toList) LeanSphincsClaim.cellBytes_toClaim
     (fun c ↦ claimCells_length c.toClaim) (claimCells_top LeanSphincsClaim.canonical_toClaim _)
-    (dups := (sPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) (declared_lt s w hL).2.1 hS
+    (dups := (sPlan s w).duplicates) rfl (declared_lt s w hL).2.1 hS
 
 /-- **`claim_list_digest` on the leanPCS table's declared statements.** -/
 theorem mainGoalClPTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     MainGoalClPTB fs cert fp iv s w SB SK :=
   mainGoalClTB fs cert fp iv s w (i := 2) (by omega) (cells := pCells) pCells_bytes pcsStatementCells_length
-    (pCells_top _) (dups := (pPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl)
+    (pCells_top _) (dups := (pPlan s w).duplicates) rfl
     (declared_lt s w hL).2.2 hS
 
 end
@@ -337,7 +337,7 @@ def mainBsH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv : ℕ → ℕ) (s 
 
 /-- **`main`'s words on the honest run** at `fp`: its frame and buffers, `exponent_tables`', every
 other callee's bound (`mBs`, `kidsBoundL` over `mKids`). -/
-def Bmain (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv : ℕ → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
+noncomputable def Bmain (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv : ℕ → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
     (w : NodeWitness) : ℕ :=
   mainBH fs SB SK (hData iv s w) (hm fs fp iv s w) (hLmain fs fp iv s w) (mainBsH fs SB SK Bw Bv s w)
 

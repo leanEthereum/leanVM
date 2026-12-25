@@ -3,7 +3,7 @@
 
   `main`'s honest run fits its buffers and its bounds: each honest buffer has its `HeapBuf`'s
   size, the oracle's counts are within `main`'s bounds under the deployed limits, and the running
-  counts end at the coverage table's size.
+  counts end at the coverage slots' number.
 -/
 
 module
@@ -24,7 +24,7 @@ import LeanVM.Core.Value.Bits
 shape (`Nat.log2 bytecode.length = 23`) and children whose fresh claims are at points of `23`
 coordinates; `hOwn_fit` the `Forall₂` `main_relAtInT_core` takes. `hData_bounds`: `MainBounds` under
 `Limits`, the claims of the raw leanPCS statements within the guest's cap by the size budget. `hW_total`: the
-running count after the last child is the coverage table's size. `hMainMem`: `main`'s own reads on a memory
+running count after the last child is the number of coverage slots. `hMainMem`: `main`'s own reads on a memory
 holding its honest buffers.
 -/
 
@@ -65,27 +65,16 @@ theorem length_flatMap_const {α : Type} (l : List α) (f : α → List E) (k : 
 
 variable {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
 
-theorem length_hCover : (hCover s w).length = (hData iv s w).T := by
-  simp only [hCover, hData, MainData.T, MainData.X, MainData.Y, MainData.P, List.length_append,
-    List.length_map, List.length_range]
-
 /-- **The honest buffers have their sizes.** -/
 theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytecode iv s w)
     (hf : FreshShaped w) : (hOwn iv s w).map List.length = mSizes (hData iv s w) := by
   have hsd := hr.hasBytecodeShape
   have hsh := hr.child_shapes
   simp only [hOwn, mSizes, List.map_cons, List.map_nil, List.cons.injEq]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
-  · rw [length_flatMap_const _ (fun c : LeanXmssClaim ↦ c.toClaim.toList) 5
-      fun c _ => claimCells_length c.toClaim]
-    simp [hData, MainData.X, Digest.claimCells]
-  · rw [length_flatMap_const _ (fun c : LeanSphincsClaim ↦ c.toClaim.toList) 5
-      fun c _ => claimCells_length c.toClaim]
-    simp [hData, MainData.Y, Digest.claimCells]
-  · rw [length_flatMap_const _ LeanVM.Guest.Prover.pcsStatementCells Digest.claimCells
-      fun c _ => pcsStatementCells_length c]
-    simp [hData, MainData.P]
-  · exact length_hCover
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  · rw [length_slotRows fun c ↦ claimCells_length c.toClaim]; simp [hData, MainData.X]
+  · rw [length_slotRows fun c ↦ claimCells_length c.toClaim]; simp [hData, MainData.Y]
+  · rw [length_slotRows pcsStatementCells_length]; simp [hData, MainData.P]
   · simp [hData]
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
     simp [hData]
@@ -125,7 +114,7 @@ theorem hW_eq (c : ℕ) : hW s w c = (hRawX s w).length + (hRawS s w).length + (
     · simp
     · simp; ring
 
-/-- **After the last child, the running count is the coverage table's size.** -/
+/-- **After the last child, the running count is the number of coverage slots.** -/
 theorem hW_total (hl : GuestLimits s w) : hW s w w.children.length = planSlots s w := by
   rw [hW_eq, List.take_length, coverage_made hl.signatureClaimsHeld hl.pcsStatementsHeld, length_made,
     length_made, length_made]
@@ -271,34 +260,34 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     MainMem rd ((hData iv s w).toIn fs fp) := by
   have hlen : (hOwn iv s w).length = (mSizes (hData iv s w)).length := by
     rw [← hOwn_lengths hlog hr hf, List.length_map]
-  have hR : ∀ i < 11, ReadsAt rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0))
+  have hR : ∀ i < 10, ReadsAt rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0))
       ((hOwn iv s w).getD i []) := fun i hi =>
     by rw [gen_pow_eq_ofK]; exact hM (_, _) (mem_bufL_getD hlen (by simp [mSizes]; omega))
-  have hD : ReadsAt rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 5 0))
+  have hD : ReadsAt rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 4 0))
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) :=
-    hR 5 (by omega)
+    hR 4 (by omega)
   have hdig := daPick_digest hr
   have hz := hr.deferredClaimBatched
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, h0, h1⟩
-  · have := hR 9 (by omega) 0 (by simp [hOwn])
+  · have := hR 8 (by omega) 0 (by simp [hOwn])
     simpa [hOwn, MainData.toIn, hData, hW] using this
-  · have := hR 9 (by omega) w.children.length (by simp [hOwn])
+  · have := hR 8 (by omega) w.children.length (by simp [hOwn])
     simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, List.getElem_map,
       List.getElem_range] at this
     rw [hW_total hl, coverage_eq] at this
-    show LoadHolds rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 9 0) * gen ^ w.children.length) 0
-      (gen ^ (s.claims.xmss.length + (xPlan s w).duplicates.length + (s.claims.sphincs.length +
+    show LoadHolds rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 8 0) * gen ^ w.children.length) 0
+      (B1.Digest.markE * gen ^ (s.claims.xmss.length + (xPlan s w).duplicates.length + (s.claims.sphincs.length +
         (sPlan s w).duplicates.length) + (s.claims.pcs.length + (pPlan s w).duplicates.length)))
     rw [loadHolds_mul_gen_pow, Nat.add_zero]
     simp only [List.length_append] at this
     exact this
-  · have := hR 4 (by omega) 0 (by simp [hOwn])
+  · have := hR 3 (by omega) 0 (by simp [hOwn])
     simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, List.getElem_map, List.getElem_range,
       hOpened_zero s w, pow_zero] at this
     exact this
-  · have := hR 4 (by omega) (hRawP s w).length (by simp [hOwn])
+  · have := hR 3 (by omega) (hRawP s w).length (by simp [hOwn])
     simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, List.getElem_map, List.getElem_range] at this
-    show LoadHolds rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 4 0) * gen ^ (hRawP s w).length) 0
+    show LoadHolds rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 3 0) * gen ^ (hRawP s w).length) 0
       (gen ^ hOpened s w (hRawP s w).length)
     rw [loadHolds_mul_gen_pow, Nat.add_zero]
     exact this
@@ -330,7 +319,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     simp only [DeferredClaimBatched, hc, ↓reduceIte] at hz
     have hz' : s.deferredClaim.bytecodePoint = List.replicate (Nat.log2 bytecode.length) 0 := hz
     rw [hlog] at hz'
-    have := hR 10 (by omega)
+    have := hR 9 (by omega)
     simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, BytecodeClaim.toWords, hz'] at this
     exact this
 end

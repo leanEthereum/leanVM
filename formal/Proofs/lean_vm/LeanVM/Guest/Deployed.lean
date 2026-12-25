@@ -162,7 +162,7 @@ def weightVKids (ω : FnId → Val → ℕ) : List Tree → ℕ
 end
 
 /-- The jump table's `SET`s, run before `main`. -/
-def jtSets (op : Opcode) : ℕ := if op = .setConstant then Data.jtSlots else 0
+def jtSets (op : Opcode) : ℕ := if op = .setConstant then Data.jtEarly else 0
 
 /-- **The instructions of opcode `op` a run on the honest memory of `T` executes at most**: its
 path's count, per instance that runs, and the jump table. -/

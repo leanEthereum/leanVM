@@ -15,8 +15,8 @@ selectors' exponents), the stream (the cursor's length by `cursorLenR`), then ea
 `level_queries` dispatch (`levelR`): its arguments and returns in `open_stacked`'s frame, its
 callee's words, the loop's counts (`lqOdd`, `lqIters` of the level's queries), the `opening_queries` call's
 frame, its first path's function's and its loop's (`oqItersR`), as many paths as the level's
-queries, each path's record (`queryR`), its row (a level-0 row in the frame of its row's call,
-`l0RowR`, at the arm of its zero lanes; a deeper one in the loop's frame, `rowOfWords`), then one
+queries, each path's record (`queryR`), its row (`rowOfWords`: a level-0 row in the frame of its
+row's call, at the arm of its zero lanes; a deeper one in the loop's frame), then one
 opening a sampled query: the first path at the query's position, with the cap's siblings off the
 memory (`openingsR`).
 
@@ -37,13 +37,8 @@ variable {κ : ℕ}
 
 /-! ## The reader -/
 
-/-- A deeper level's row's `K` words off its cells' words (`oqRow`): both limbs of each. -/
+/-- A row's `K` words off its cells' words (`l0Row`, `oqRow`): both limbs of each. -/
 def rowOfWords (row : List E) : List K := row.flatMap fun x ↦ [x.limb 0, x.limb 1]
-
-/-- A level-0 row (`l0Row`): `z` zeros, then the low limbs of the words at the cells `rowC` of its
-row's call's frame `fr`. -/
-def l0RowR (d : Dict) (L : MemoryImage κ) (fr : Option K) (z : ℕ) (rowC : List ℕ) : List K :=
-  List.replicate z 0 ++ (fwList d L fr rowC).map (·.limb 0)
 
 /-- **A path's witness** (`oqQuery1W`): the position its record at `query` holds, its
 row `row`, its path at the cells `sibC` of its frame `fo`. -/
@@ -62,7 +57,7 @@ def oqOddR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (s : Oq) (sh : ℕ) (f
   let w := (fwList d L ff (siteRun T.oqFnOdd (sh * 5) 5)).toArray
   let z := logGTR d (w.getD 0 0) 128
   let fr := frR d (level0RowFns.getD z 1) [w.getD 1 0, w.getD 2 0] [w.getD 3 0, w.getD 4 0]
-  queryR d L s.pd ff (w.getD 2 0) (l0RowR d L fr z (siteRun T.l0Row (z * 64) (64 - z)))
+  queryR d L s.pd ff (w.getD 2 0) (rowOfWords (fwList d L fr (siteRun T.l0Row (z * 32) 32)))
     (siteRun T.oqFnSibs (sh * oqSibMax) (2 * s.pd))
 
 /-- Position `q` of a loop iteration, its row `row` given, off the loop's frame `fl`. -/
@@ -79,8 +74,8 @@ def oqIter1R (T : CellTabs) (d : Dict) (L : MemoryImage κ) (s : Oq) (sh : ℕ) 
   let z := logGTR d (w.getD 0 0) 128
   let fr := frR d (level0RowsFns.getD z 1) [w.getD 1 0, w.getD 2 0, w.getD 3 0]
     [w.getD 4 0, w.getD 5 0, w.getD 6 0, w.getD 7 0]
-  [loopQueryR T d L s sh 0 fl (l0RowR d L fr z (siteRun T.l0Rows ((z * 2 + 0) * 64) (64 - z))),
-    loopQueryR T d L s sh 1 fl (l0RowR d L fr z (siteRun T.l0Rows ((z * 2 + 1) * 64) (64 - z)))]
+  [loopQueryR T d L s sh 0 fl (rowOfWords (fwList d L fr (siteRun T.l0Rows ((z * 2 + 0) * 32) 32))),
+    loopQueryR T d L s sh 1 fl (rowOfWords (fwList d L fr (siteRun T.l0Rows ((z * 2 + 1) * 32) 32)))]
 
 /-- **A deeper iteration's position** off the loop's frame `fl`, its row in that frame. -/
 def oqIterDR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (s : Oq) (sh : ℕ) (fl : Option K) :
@@ -242,15 +237,14 @@ theorem queryR_eq (d : Dict) (L : MemoryImage κ) {σ : Val} {fo : Option K}
   rw [getD_toArray_map_range _ _ (by omega), getD_toArray_map_range _ _ (by omega), e1, e2]
 
 /-- **A level-0 row off the sites is `l0Row`**, its words at the function `f`'s cells. -/
-theorem l0RowR_eq (d : Dict) (L : MemoryImage κ) {σ : Val} {fr : Option K} {f : ℕ}
+theorem l0RowOfWords_eq (d : Dict) (L : MemoryImage κ) {σ : Val} {fr : Option K} {f : ℕ}
     (hσ : ∀ v, σ (.n v) = fwR d L fr (cellOf f v)) (z b : ℕ) {rowC : List ℕ}
-    (hr : rowC = (List.range (l0N z)).map fun j ↦ cellOf f (b + j)) :
-    l0RowR d L fr z rowC = l0Row z b σ := by
+    (hr : rowC = (List.range 32).map fun j ↦ cellOf f (l0Cell z b j)) :
+    rowOfWords (fwList d L fr rowC) = l0Row z b σ := by
   subst hr
-  unfold l0RowR l0Row
-  rw [fwList_map, List.map_map]
+  unfold rowOfWords l0Row
+  rw [fwList_map, List.flatMap_map]
   simp only [← hσ]
-  rfl
 
 /-- A deeper level's row off the sites is `oqRow`. -/
 theorem rowOfWords_eq (d : Dict) (L : MemoryImage κ) {σ : Val} {fo : Option K} {f : ℕ}
@@ -264,15 +258,15 @@ theorem rowOfWords_eq (d : Dict) (L : MemoryImage κ) {σ : Val} {fo : Option K}
 
 /-! ## The first path -/
 
-theorem l0Row_run (z : ℕ) :
-    siteRun cellTabs.l0Row (z * 64) (64 - z) =
-      (List.range (l0N z)).map fun j ↦ cellOf (level0RowFns.getD z 1) (2 + j) :=
-  siteRun_map fun _ hj ↦ l0Row_at (by omega) (by omega)
+theorem l0Row_run {z : ℕ} (hz : z < 128) :
+    siteRun cellTabs.l0Row (z * 32) 32 =
+      (List.range 32).map fun j ↦ cellOf (level0RowFns.getD z 1) (l0Cell z l0B j) :=
+  siteRun_map fun _ hj ↦ l0Row_at hz hj
 
-theorem l0Rows_run (z : ℕ) {q : ℕ} (hq : q < 2) :
-    siteRun cellTabs.l0Rows ((z * 2 + q) * 64) (64 - z) =
-      (List.range (l0N z)).map fun j ↦ cellOf (level0RowsFns.getD z 1) (l0Base z q + j) :=
-  siteRun_map fun _ hj ↦ l0Rows_at (by omega) hq (by omega)
+theorem l0Rows_run {z : ℕ} (hz : z < 128) {q : ℕ} (hq : q < 2) :
+    siteRun cellTabs.l0Rows ((z * 2 + q) * 32) 32 =
+      (List.range 32).map fun j ↦ cellOf (level0RowsFns.getD z 1) (l0Cell z (l0Base z q) j) :=
+  siteRun_map fun _ hj ↦ l0Rows_at hz hq hj
 
 /-- **The first path off the sites is `oqFirstA`'s**, its function's frame read at the
 callee's cells. -/
@@ -294,9 +288,10 @@ theorem oqOddR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCall}
   rw [hw 0 (by omega), hw 1 (by omega), hw 2 (by omega), hw 3 (by omega), hw 4 (by omega),
     hl.logGTR_eq (b := 128) (by omega)]
   simp only [oqOddVals, List.getD_cons_zero, List.getD_cons_succ]
-  generalize logGTWith gLanes _ 128 = z
-  rw [l0RowR_eq d L (σ := framesR d L (level0RowFns.getD z 1) _ _)
-    (fun v ↦ by rw [framesR_n, canon_level0Row]) z 2 (l0Row_run z)]
+  generalize hg : logGTWith gLanes _ 128 = z
+  have hz : z < 128 := hg ▸ logGTWith_lt gLanes _ (by omega)
+  rw [l0RowOfWords_eq d L (σ := framesR d L (level0RowFns.getD z 1) _ _)
+    (fun v ↦ by rw [framesR_n, canon_level0Row]) z l0B (l0Row_run hz)]
   exact queryR_eq d L hσq (oqS c.sh) _ _ oqAf (siteRun_map fun j hj ↦ by
     rw [oqFnSibs_at hc.sh (by have := hc.sibs; omega), ← hc.first])
 
@@ -338,12 +333,13 @@ theorem oqIter1R_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {c : OsCal
     hw 4 (by omega), hw 5 (by omega), hw 6 (by omega), hw 7 (by omega),
     hl.logGTR_eq (b := 128) (by omega)]
   simp only [oqL0Vals, List.getD_cons_zero, List.getD_cons_succ]
-  generalize logGTWith gLanes _ 128 = z
+  generalize hg : logGTWith gLanes _ 128 = z
+  have hz : z < 128 := hg ▸ logGTWith_lt gLanes _ (by omega)
   have hfr : ∀ a r v, framesR d L (level0RowsFns.getD z 1) a r (.n v) =
       fwR d L (frR d (level0RowsFns.getD z 1) a r) (cellOf (level0RowsFns.getD z 1) v) :=
     fun a r v ↦ by rw [framesR_n, canon_level0Rows]
-  rw [l0RowR_eq d L (hfr _ _) z (l0Base z 0) (l0Rows_run z (by omega)),
-    l0RowR_eq d L (hfr _ _) z (l0Base z 1) (l0Rows_run z (by omega)),
+  rw [l0RowOfWords_eq d L (hfr _ _) z (l0Base z 0) (l0Rows_run hz (by omega)),
+    l0RowOfWords_eq d L (hfr _ _) z (l0Base z 1) (l0Rows_run hz (by omega)),
     loopQueryR_eq d L hc la x (by omega) _ oqAa (by rw [hq0]),
     loopQueryR_eq d L hc la x (by omega) _ (oqAb (oqS c.sh)) (by rw [hq1]), hq0, hq1]
   rfl

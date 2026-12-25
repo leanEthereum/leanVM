@@ -85,16 +85,9 @@ theorem framesOf_length' (n : ℕ) : ∀ os : List FnOut, (framesOf n os).length
   | [] => rfl
   | _ :: _ => by simp [framesOf]
 
-/-- The `__jump_tables` function of an assembled program, `main`'s frame from `base`. -/
-def jtFn (base : ℕ) (slots : Array KVal) : Lowered :=
-  ⟨0, slots.zipIdx.map fun (k, j) => (⟨.set (base + j) k, []⟩ : LInstr), base + slots.size⟩
-
-theorem jtFn_size (base : ℕ) (slots : Array KVal) : (jtFn base slots).code.size = slots.size := by
-  simp [jtFn]
-
-theorem jtFn_hints (base : ℕ) (slots : Array KVal) : ∀ i ∈ (jtFn base slots).code.toList, i.hints = [] := by
+theorem jtOf_hints (base : ℕ) (slots : Slots) : ∀ i ∈ (jtOf base slots).code.toList, i.hints = [] := by
   intro i hi
-  simp only [jtFn, Array.toList_map, List.mem_map] at hi
+  simp only [jtOf, List.mem_map] at hi
   obtain ⟨x, -, rfl⟩ := hi
   rfl
 
@@ -112,17 +105,17 @@ def InfoOk (p : List TracedFn) (os : List FnOut) (H : ℕ → Lowered) : Prop :=
   ∀ j < p.length, Compiler.infoOf (H j) = ((p.getD j default).core.id, (os.getD j default).size,
     (os.getD j default).frame)
 
-theorem withTables_gen (slots : Array KVal) (hN : 0 < p.length) (hsz : slots.isEmpty = false)
+theorem withTables_gen (slots : Slots) (hN : 0 < p.length) (hsz : slots.isEmpty = false)
     (hos : os ≠ []) (hi : InfoOk p os H) :
     withTables ((List.range p.length).map H) slots =
-      (jtFn (os.getD 0 default).frame slots :: (List.range p.length).map (laidOutG slots.size os H),
+      (jtOf (os.getD 0 default).frame slots :: (List.range p.length).map (laidOutG slots.size os H),
         (os.getD 0 default).frame) := by
   have hfr : (H 0).frameSize = (os.getD 0 default).frame := by
     have := congrArg (fun x : FnId × ℕ × ℕ => x.2.2) (hi 0 hN)
     simpa [Compiler.infoOf] using this
   obtain ⟨m, hm⟩ : ∃ m, p.length = m + 1 := ⟨p.length - 1, by omega⟩
   rw [hm, List.range_succ_eq_map, List.map_cons, List.map_cons, List.map_map, List.map_map]
-  simp only [withTables, hsz, Bool.false_eq_true, ↓reduceIte, hfr, jtFn]
+  simp only [withTables, hsz, Bool.false_eq_true, ↓reduceIte, hfr]
   refine Prod.ext ?_ rfl
   simp only [List.cons.injEq, true_and]
   refine ⟨?_, ?_⟩
@@ -142,8 +135,8 @@ theorem laidOutG_info (n : ℕ) (hos : os ≠ []) (hi : InfoOk p os H) {j : ℕ}
     simp only [↓reduceIte, Compiler.infoOf, this.1, this.2.1]
   · simp only [h, ↓reduceIte, Compiler.infoOf, this.1, this.2.1, this.2.2, framesOf_getD _ _ _ hos]
 
-theorem infoOfOuts_gen (hlen : os.length = p.length) (hos : os ≠ []) (hi : InfoOk p os H) :
-    infoOfOuts p os = (0, (tablesEnd os).len, baseOf os + (tablesEnd os).len) ::
+theorem infoOfOuts_gen (early : ℕ) (hlen : os.length = p.length) (hos : os ≠ []) (hi : InfoOk p os H) :
+    infoOfOuts p os early = (0, early, baseOf os + (tablesEnd os).len) ::
       ((List.range p.length).map (laidOutG (tablesEnd os).len os H)).map Compiler.infoOf := by
   rw [infoOfOuts]
   congr 1
@@ -163,16 +156,18 @@ theorem baseOf_eq (hos : os ≠ []) : baseOf os = (os.getD 0 default).frame := b
   | cons o os => rfl
 
 /-- **The layout of the functions laid out has the pieces' frame sizes.** -/
-theorem layout_frame_gen (slots : Array KVal) (hN : 0 < p.length) (hsz : slots.size = (tablesEnd os).len)
-    (hne : (tablesEnd os).len ≠ 0) (hlen : os.length = p.length) (hos : os ≠ []) (hi : InfoOk p os H) :
+theorem layout_frame_gen (slots : Slots) (hN : 0 < p.length) (hsz : slots.size = (tablesEnd os).len)
+    (hel : slots.early ≤ slots.size) (hne : (tablesEnd os).len ≠ 0) (hlen : os.length = p.length) (hos : os ≠ [])
+    (hi : InfoOk p os H) :
     (layout (withTables ((List.range p.length).map H) slots).1
       (withTables ((List.range p.length).map H) slots).2).1.frame =
-      (layoutInfo (infoOfOuts p os) (baseOf os)).frame := by
+      (layoutInfo (infoOfOuts p os slots.early) (baseOf os)).frame := by
   have hse : slots.isEmpty = false := by
-    rw [Array.isEmpty_eq_false_iff, ← Array.size_pos_iff, hsz]
+    rw [Slots.isEmpty, Array.isEmpty_eq_false_iff, ← Array.size_pos_iff, ← Slots.size, hsz]
     exact Nat.pos_of_ne_zero hne
-  rw [layout_eq_info, withTables_gen slots hN hse hos hi, infoOfOuts_gen hlen hos hi, hsz, baseOf_eq hos]
-  simp [jtFn, Compiler.infoOf, hsz]
+  rw [layout_eq_info, withTables_gen slots hN hse hos hi, infoOfOuts_gen _ hlen hos hi, baseOf_eq hos,
+    List.map_cons, Compiler.infoOf, jtOf_size hel]
+  simp [jtOf, hsz]
 
 theorem laidOutG_sizes (n : ℕ) (hlen : os.length = p.length) (hos : os ≠ []) (hi : InfoOk p os H)
     {k : ℕ} : ((((List.range p.length).map (laidOutG n os H)).take k).map (·.code.size)).sum =
@@ -188,13 +183,13 @@ theorem laidOutG_sizes (n : ℕ) (hlen : os.length = p.length) (hos : os ≠ [])
     simp only [List.getElem_map, List.getElem_range, Function.comp_apply, this]
     rw [List.getD_eq_getElem _ _ (by rw [hlen]; exact hi')]
 
-/-- **The hints of the functions laid out**, function `k` from `n` past the jump tables plus the
-lengths before it. -/
-theorem hints_gen (l : Layout) (n : ℕ) (hlen : os.length = p.length) (hos : os ≠ []) (hi : InfoOk p os H) :
-    Complete.hintsFrom l ((List.range p.length).map (laidOutG n os H)) n =
+/-- **The hints of the functions laid out**, function `k` from `s` plus the lengths before it, `main`'s
+frame holding `n` slots. -/
+theorem hints_gen (l : Layout) (s n : ℕ) (hlen : os.length = p.length) (hos : os ≠ []) (hi : InfoOk p os H) :
+    Complete.hintsFrom l ((List.range p.length).map (laidOutG n os H)) s =
       ((List.range p.length).map fun k =>
         Complete.insHints l ((framesOf n os).getD k 0) (H k).code.toList
-          (n + ((os.take k).map (·.size)).sum)).flatten := by
+          (s + ((os.take k).map (·.size)).sum)).flatten := by
   rw [hintsFrom_eq, List.length_map, List.length_range]
   congr 1
   apply List.map_congr_left
@@ -228,7 +223,7 @@ theorem chainOut_info {l : Layout} : ∀ (placed : List Placed) (tfs : List Trac
       | succ j => exact chainOut_info pfs tfs os frs cfs _ hrest j pf' (by simpa using hj)
 
 /-- The emissions of the guest's functions are the statement's. -/
-theorem guest_chain : ChainOut layG (tablesEnd outsG).len guestPlaced guestTraced outsG
+theorem guest_chain : ChainOut layG slotsG.early guestPlaced guestTraced outsG
     (framesOf (tablesEnd outsG).len outsG) Data.functions.tail := by
   have hw := List.all_eq_true.mp functions_wellChunked
   have hmem : ∀ x ∈ GuestPlaced.xsG, x.cf ∈ Data.functions.tail := fun x hx => by
@@ -254,8 +249,14 @@ theorem guest_infoOk : InfoOk guestTraced outsG hintedG := by
   simp only [Compiler.infoOf, hintedG, hk.1, hk.2.2, ← Array.size_map (f := LInstr.op), hk.2.1]
 
 theorem slotsG_len : slotsG.size = (tablesEnd outsG).len := by
-  rw [← slotsOfOuts_eq]
+  rw [Slots.size, ← slotsOfOuts_eq]
   simp [slotsOfOuts, slotsFrom]
+
+theorem slotsG_early_le : slotsG.early ≤ slotsG.size := by
+  have := seen_ok
+  simp only [seenOk, Bool.and_eq_true, Nat.ble_eq] at this
+  rw [slotsG_len]
+  exact this.1
 
 theorem outsG_ne : outsG ≠ [] := by
   intro h
@@ -270,7 +271,7 @@ theorem guest_pos : 0 < guestTraced.length := by
 /-- **The guest's layout has the pieces' frame sizes.** -/
 theorem guest_frame :
     (layout (withTables guestHinted slotsG).1 (withTables guestHinted slotsG).2).1.frame = layG.frame := by
-  rw [guestHinted, layout_frame_gen slotsG guest_pos slotsG_len slots_ne outs_length outsG_ne
+  rw [guestHinted, layout_frame_gen slotsG guest_pos slotsG_len slotsG_early_le slots_ne outs_length outsG_ne
     guest_infoOk, layG_eq]
 
 theorem flatten_map_cons_nil {α β : Type} {f : α → List β} {a : α} {as : List α} (h : f a = []) :
@@ -295,12 +296,12 @@ theorem guestAssembled_hints [GuestChecks] (h0 : (Data.adviceFns.getD 0 default)
     (hlen : Data.adviceFns.length = guestTraced.length + 1) :
     guestAssembled.hints.toList.map (fun q => (q.1, q.2.map Complete.execHint)) = Data.adviceHints := by
   have hse : slotsG.isEmpty = false := by
-    rw [Array.isEmpty_eq_false_iff, ← Array.size_pos_iff, slotsG_len]
+    rw [Slots.isEmpty, Array.isEmpty_eq_false_iff, ← Array.size_pos_iff, ← Slots.size, slotsG_len]
     exact Nat.pos_of_ne_zero slots_ne
   rw [guestAssembled_eq, Complete.assembleAt_hints, hintsFrom_frame guest_frame, guestHinted,
     withTables_gen slotsG guest_pos hse outsG_ne guest_infoOk, Complete.hintsFrom,
-    Complete.insHints_nil _ _ _ _ (jtFn_hints _ _), List.nil_append, Nat.zero_add]
-  rw [jtFn_size, hints_gen layG slotsG.size outs_length outsG_ne guest_infoOk, slotsG_len,
+    Complete.insHints_nil _ _ _ _ (jtOf_hints _ _), List.nil_append, Nat.zero_add]
+  rw [jtOf_size slotsG_early_le, hints_gen layG slotsG.early slotsG.size outs_length outsG_ne guest_infoOk, slotsG_len,
     List.map_flatten, List.map_map, Data.adviceHints]
   obtain ⟨a, as, ha⟩ : ∃ a as, Data.adviceFns = a :: as := by
     cases h : Data.adviceFns with

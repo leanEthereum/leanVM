@@ -10,6 +10,7 @@ public import LeanVM.Guest.Deployed
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.B1.Common.RunsInj
 public import LeanVM.Guest.B1.Bits.QueryWindowsAt
+public import LeanVM.Guest.B1.Main.ExpTablesAt
 
 /-!
 # The deployed instance's cells
@@ -28,11 +29,12 @@ open LeanVM.Core LeanVM.Guest.Memory
 
 /-- **The facts of the values' cells `cert` the deployed instance reads**: every frame run fits its frame at
 `Deployed.fs` (`Lift.RunsFit`), and its cells are consecutive (`RunsConsec`) and hold one value each
-(`RunsInj`). -/
+(`RunsInj`); `exponent_tables`' run is where `main`'s placement reads it (`Main.EtPlaced`). -/
 structure DeployedRuns (cert : FnId → V → ℕ) : Prop where
   fit : Lift.RunsFit Deployed.fs cert
   consec : RunsConsec cert
   inj : RunsInj cert
+  expTab : Main.EtPlaced Deployed.fs cert
 
 end
 end LeanVM.Guest.B1.VerifySub

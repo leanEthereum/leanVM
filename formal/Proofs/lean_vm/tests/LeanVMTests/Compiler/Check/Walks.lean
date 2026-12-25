@@ -44,7 +44,8 @@ example : md [] [xo 2 3 20, mu 20 2 4, ret] 5 = false := by decide +kernel
 def cs (callee : FnId) (loop : Option LoopCount) : PStmt := .call [] ⟨callee, 26, 27, 5, [2], [20], loop, false⟩
 def dis (cs : List FnId) (first : Nat) : PStmt := .dispatch [] cs 26 27 2 28 5 first [3] [20]
 /-- Whether the calls of function `9`, no loop, pass, in a program with the jump table `[11, 12]`. -/
-def sites (b : List PStmt) : Bool := ModedWalk.sitesOk {} 9 false [] [.entry 11, .entry 12] 2 b
+def sites (b : List PStmt) (S : Slots := .ofArray #[.entry 11, .entry 12]) : Bool :=
+  ModedWalk.sitesOk {} 9 false [] S [.entry 11, .entry 12] 2 b
 
 example : sites [cs 11 none, ret] = true := by decide +kernel
 /-- The function calls itself; a call reserves a run of frames for a callee that is no loop. -/
@@ -54,6 +55,13 @@ example : sites [cs 11 (some (.constant 3)), ret] = false := by decide +kernel
 example : sites [dis [11, 12] 0, ret] = true := by decide +kernel
 example : sites [dis [12, 11] 0, ret] = false := by decide +kernel
 example : sites [dis [11, 12] 1, ret] = false := by decide +kernel
+/-- The two slots of a group: of function `9` and of its callees; of no function; function `9` of no group, its callees
+of one. -/
+def grouped (fns : Nat) : Slots := ⟨#[.entry 11, .entry 12], 0, ⟨fns, [(5, 0, 2)]⟩⟩
+example : sites [dis [11, 12] 0, ret] (grouped (1 <<< 36 ||| 1 <<< 44 ||| 1 <<< 48)) = true := by decide +kernel
+example : sites [dis [11, 12] 0, ret] (grouped 0) = false := by decide +kernel
+example : sites [cs 11 none, ret] (grouped 0) = true := by decide +kernel
+example : sites [cs 11 none, ret] (grouped (1 <<< 44)) = false := by decide +kernel
 
 /-! ## Temporaries -/
 

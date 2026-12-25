@@ -199,17 +199,18 @@ noncomputable def pathWitness (c w : ℕ) (_rd : Reader) (V : FrameMap) (σ : Va
 
 /-! ## A walked path off the frames -/
 
-/-- The first value of the hinted row in the frame of the function that hashes a row of level `i`:
-`pcs_leaf0`'s `row`, `pcs_leaf1`'s `cells`. -/
+/-- The first of the hinted cells in the frame of the function that hashes a row of level `i`:
+`pcs_leaf0`'s `cells`, `pcs_leaf1`'s `cells`. -/
 def leafRowVal (i : ℕ) : ℕ :=
-  if i = 0 then val% «pcs_leaf0» "row[0]" else val% «pcs_leaf1» "cells[0]"
+  if i = 0 then val% «pcs_leaf0» "cells[0]" else val% «pcs_leaf1» "cells[0]"
 
-/-- **A row of level `i` off the frame of its leaf's call**: a level-0 row's `LANES_0` hinted words
-of `K` (`pcs_leaf0`), a later one's `PCS_ROW_CELLS` hinted cells, two words a cell
-(`pcs_leaf1`). -/
+/-- The hinted cells of a row of level `i`: `LANES_0 / 2` at level `0`, `PCS_ROW_CELLS` later. -/
+def leafRowCells (i : ℕ) : ℕ := if i = 0 then pcsLanes0 / 2 else pcsRowCells
+
+/-- **A row of level `i` off the frame of its leaf's call**: its hinted cells (`pcs_leaf0`,
+`pcs_leaf1`), two words of `K` a cell. -/
 def leafRow (i : ℕ) (σ : Val) : List K :=
-  if i = 0 then (List.range pcsLanes0).map fun t ↦ (σ (.n (leafRowVal i + t))).limb 0
-  else (List.range pcsRowCells).flatMap fun t ↦
+  (List.range (leafRowCells i)).flatMap fun t ↦
     [(σ (.n (leafRowVal i + t))).limb 0, (σ (.n (leafRowVal i + t))).limb 1]
 
 /-- **The `j`-th walked path of level `i`, of `w` windows**, off the frames: the loop's frame at

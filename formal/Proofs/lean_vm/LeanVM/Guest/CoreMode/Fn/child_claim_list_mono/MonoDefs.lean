@@ -16,8 +16,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The gap walk's table reads
 
-`child_claim_list_mono` holds `entries`, `region`, `limit` in its parameters `0`, `1`, `3` (its
-frame's cells `2`, `3`, `5`), and calls its frame loops and its last claims at fixed arguments
+`child_claim_list_mono` holds `entries`, `limit` in its parameters `0`, `2` (its frame's cells `2`, `4`), and calls its frame loops and its last claims at fixed arguments
 (`monoOriginB`): the big frames' loop (`_loop0`) on `chain`, the groups' (`_loop1`) on `mid`, and the
 last claims on `last` (`monoMlArgs`). Its callees are called only by it or, a loop, by itself, and it
 only by `child_claim_list_digest` (`monoCallers`, the callers' check `callersG`).
@@ -37,9 +36,9 @@ noncomputable def monoCallers : List (FnId × FnId) :=
       (·, fn_idx% «child_claim_list_mono») ++
     [(fn_idx% «child_claim_list_mono», fn_idx% «child_claim_list_digest»)]
 
-/-- The last claims' arguments: the last record, the region, the mark, the bound. -/
+/-- The last claims' arguments: the last record, the table, the mark, the count of slots. -/
 noncomputable def monoMlArgs : List V :=
-  [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"),
+  [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "entries_ptr"),
     .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")]
 
 /-- A call site of `child_claim_list_mono`'s callees: the frame loops and the last claims at their
@@ -57,8 +56,7 @@ noncomputable def monoSiteB (f : FnId) (args _rets : List V) : Bool :=
 noncomputable def monoOriginB : Bool :=
   !(fn% «child_claim_list_mono»).loop &&
   decide ((fn% «child_claim_list_mono»).params = [.n (val% «child_claim_list_mono» "entries_ptr"),
-    .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"),
-    .n (val% «child_claim_list_mono» "limit_g"), .n (val% «child_claim_list_mono» "bigs"),
+    .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g"), .n (val% «child_claim_list_mono» "bigs"),
     .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "rest")]) &&
   sitesB monoSiteB (fn% «child_claim_list_mono»).body
 

@@ -39,7 +39,7 @@ open LeanVM.Compiler LeanVM.Parameters LeanVM.Semantics LeanVM.Core GuestData
 /-- **The guest as a compiled program on a memory**: the back end's input `guestTraced`, its
 placed functions `placed` and `slots`, padded to `2^19` slots, a memory `L` and the preconditions `U` its
 callers are asked for. -/
-noncomputable def guestWorld {κ : ℕ} (placed : List Placed) (slots : Array KVal) (L : MemoryImage κ)
+noncomputable def guestWorld {κ : ℕ} (placed : List Placed) (slots : Slots) (L : MemoryImage κ)
     (U : FnId → List E → Prop) : World κ :=
   ⟨guestTraced, placed, slots, 19, by decide, L, U⟩
 
@@ -49,12 +49,12 @@ abbrev emitted (placed : List Placed) : List Lowered := placed.map fun pf => (em
 /-- **The placed functions `placed` and the slots `slots` are the guest compiled to the statement's
 bytecode**: they satisfy what the proofs take of them (`World.Compiled`, which
 reads no memory), and their assembled functions are the statement's. -/
-structure GuestCompiles (placed : List Placed) (slots : Array KVal) : Prop where
+structure GuestCompiles (placed : List Placed) (slots : Slots) : Prop where
   compiled : (guestWorld placed slots (fun _ : Fin (2 ^ 0) => 0) fun _ _ => True).Compiled
   functions : (Compiler.assemble (emitted placed) slots).toFunctions =
     Data.functions
 
-variable {κ : ℕ} {placed : List Placed} {slots : Array KVal} {L : MemoryImage κ}
+variable {κ : ℕ} {placed : List Placed} {slots : Slots} {L : MemoryImage κ}
   {U : FnId → List E → Prop}
 
 theorem guestWorld_p : (guestWorld placed slots L U).p = guestTraced := rfl
@@ -65,7 +65,7 @@ theorem guestWorld_core : (guestWorld placed slots L U).core = coreProgram := gu
 theorem guestWorld_compiled (h : GuestCompiles placed slots) :
     (guestWorld placed slots L U).Compiled :=
   have hc := h.compiled
-  ⟨hc.main, hc.noTables, hc.nodup, hc.mainNoLoop, hc.names, hc.fills, hc.consts, hc.size, hc.fn⟩
+  ⟨hc.main, hc.noTables, hc.nodup, hc.mainNoLoop, hc.names, hc.fills, hc.keys, hc.slotsLt, hc.consts, hc.size, hc.fn⟩
 
 theorem guestWorld_prog (h : GuestCompiles placed slots) :
     (guestWorld placed slots L U).prog = guestProgram := by

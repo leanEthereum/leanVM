@@ -60,6 +60,10 @@ theorem splice_straight : ∀ (pre : List Stmt), pre.all Main.Stmt.straight = tr
       show ks.headD [] ++ splice rd σ (pre.flatMap (Main.slEvs σ)) ks.tail = _
       rw [splice_straight pre h.2]
       rfl
+    | .ite c [] [], _ =>
+      show splice rd σ (.inK c :: pre.flatMap (Main.slEvs σ)) ks = _
+      rw [splice, splice_straight pre h.2]
+      rfl
     | .callIf c f args, _ =>
       have e : ∀ es, splice rd σ ((if σ c = 0 then Ev.skip f args else .call f args []) :: es) ks =
           ks.headD [] ++ splice rd σ es ks.tail := fun es => by split <;> rfl

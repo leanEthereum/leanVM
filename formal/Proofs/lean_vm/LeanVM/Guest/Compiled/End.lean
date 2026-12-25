@@ -41,7 +41,7 @@ noncomputable abbrev guestUc (rd : Reader) : FnId → List E → Prop :=
   withConsts (guestU rd) (constsOf (loopTable guestTraced))
 
 /-- **The guest's world on `L`**, its preconditions `guestUc`. -/
-noncomputable abbrev guestEnd {κ : ℕ} (placed : List Placed) (slots : Array KVal) (L : MemoryImage κ) :
+noncomputable abbrev guestEnd {κ : ℕ} (placed : List Placed) (slots : Slots) (L : MemoryImage κ) :
     World κ :=
   guestWorld placed slots L (guestUc L.read)
 
@@ -53,7 +53,7 @@ theorem guestU_main {rd : Reader} {a : List E} : guestU rd 1 a := by
   all_goals rw [guestTab_main] at *
   all_goals simp at *
 
-variable {κ : ℕ} {placed : List Placed} {slots : Array KVal} {L : MemoryImage κ}
+variable {κ : ℕ} {placed : List Placed} {slots : Slots} {L : MemoryImage κ}
 
 /-- `main`'s traced function is the back end's input's function `1`. -/
 theorem guestTraced_main {tf : TracedFn} (htf : tf ∈ guestTraced) (hn : tf.core.id = 1) : tf = tfOf 1 :=

@@ -21,7 +21,7 @@ Every entry is what a selector of the function, or of a function it is passed to
 * `verify_tables`: argument `5` (`g_bus_mu`) below `g^34` (dispatched on), the word at argument
   `6` below `g^34` (`dims_g[0]`, dispatched on), read (`memRel`);
 * `check_opening_terminal`: the eight words at argument `8` (`kappa_base`) below its arms, read;
-* `child_claim_list_any`, `child_claim_list_mono`: argument `6` below `g^17`; `claim_list_tail`:
+* `child_claim_list_any`, `child_claim_list_mono`: argument `5` below `g^17`; `claim_list_tail`:
   argument `2` below `g^17`, which `claim_list_chain` hands it from its argument `4`;
 * `gkr_layers__L0`, `__L1`: argument `4` below `g^4` (dispatched on);
 * `open_stacked__L0` to `__L10`: argument `0` (the rate's selector) below `g^4`, argument `7`
@@ -63,8 +63,8 @@ def guestTab : Tab where
       (8, 4, 31), (8, 5, 31), (8, 6, 31), (8, 7, 25)], xpre := [(8, memRel 0 1), (8, memRel 1 31),
       (8, memRel 2 31), (8, memRel 3 31), (8, memRel 4 31), (8, memRel 5 31), (8, memRel 6 31),
       (8, memRel 7 25)] }),
-    (fn_idx% «child_claim_list_any», { pre := [(6, 17)] }),
-    (fn_idx% «child_claim_list_mono», { pre := [(6, 17)] }),
+    (fn_idx% «child_claim_list_any», { pre := [(5, 17)] }),
+    (fn_idx% «child_claim_list_mono», { pre := [(5, 17)] }),
     (fn_idx% «claim_list_tail», { pre := [(2, 17)] }),
     (fn_idx% «claim_list_chain», { pre := [(4, 17)] }),
     (fn_idx% «gkr_layers__L0», { pre := [(4, 4)] }),

@@ -111,7 +111,7 @@ def matchCuts : List Stmt → ℕ → List ℕ
 
 /-- The facts each chunk adds to those before it, as values' indices. -/
 def xAdds : List (List ℕ) := [
-    [val% «main_loop3» "h[1]", val% «main_loop3» "h[2]", val% «main_loop3» "h[3]", val% «main_loop3» "h[4]",
+    [val% «main_loop3» "mark~0", val% «main_loop3» "h[1]", val% «main_loop3» "h[2]", val% «main_loop3» "h[3]", val% «main_loop3» "h[4]",
       val% «main_loop3» "h[5]", val% «main_loop3» "rnd[1]", val% «main_loop3» "first[0]",
       val% «main_loop3» "first[1]", val% «main_loop3» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0",
       val% «main_loop3» "s3.i4:verify_lean_xmss.s10.i2:range_row.s1#0[1]",
@@ -223,7 +223,7 @@ noncomputable abbrev lBody : List Stmt := (fn% «main_loop4»).body
 
 /-- The chunks' lengths: the statements before the first top-level `match`, then seventeen chunks of two `match`es
 each with the statements up to the next (`matchCuts`). The last block is the rest. -/
-def lLens : List ℕ := 242 :: List.replicate 17 7
+def lLens : List ℕ := 236 :: List.replicate 17 7
 
 /-- The chunks and the last block. -/
 noncomputable def lCs : List (List Stmt) := (pieces lLens lBody).1

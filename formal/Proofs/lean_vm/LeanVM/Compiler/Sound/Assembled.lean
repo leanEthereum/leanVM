@@ -15,7 +15,8 @@ public import LeanVM.Compiler.Sound.Program
 `ChainOut`: what each placed function's emission gives, function by function. From it, the functions the program
 assembles to (`assemble_toFunctions`, `fnsFrom_of_chainOut`), the jump table slots its `match`es fill
 (`fillsOf_of_chainOut`) and, the slots written once each, that the tables hold them (`slotsHold_of_keys`,
-`slotsHold_spec`). `jt_of_chunks`: `__jump_tables`' code, checked chunk by chunk.
+`slotsHold_spec`). `seen_of_chainOut`: each
+function finds the slots it fills written.
 -/
 
 namespace LeanVM.Compiler
@@ -118,7 +119,7 @@ theorem fnsFrom_gpow (l : Layout) {n : Nat} (hn : n ≤ 2 ^ 128) :
 
 /-- **The functions `assemble` lays out**, at the layout of their names, lengths and frame sizes,
 when the padded size is at most `2^128`. -/
-theorem assemble_toFunctions (fns : List Lowered) (slots : Array KVal)
+theorem assemble_toFunctions (fns : List Lowered) (slots : Slots)
     (hnd : ((withTables fns slots).1.map (·.id)).Nodup)
     (hsize : (assemble fns slots).size ≤ 2 ^ 128) :
     (assemble fns slots).toFunctions =
@@ -150,6 +151,23 @@ theorem fillsOf_of_chainOut {l : Layout} : ∀ (placed : List Placed) (tfs : Lis
   | _ :: _, _ :: _, [], _, _, _, h => nomatch h
   | _ :: _, _ :: _, _ :: _, [], _, _, h => nomatch h
   | _ :: _, _ :: _, _ :: _, _ :: _, [], _, h => nomatch h
+
+theorem seen_of_chainOut {S : Slots} {l : Layout} : ∀ (placed : List Placed) (tfs : List TracedFn)
+    (os : List FnOut) (frs : List Nat) (cfs : List CompiledFunction) (pc : Nat),
+    ChainOut l pc placed tfs os frs cfs → ((tfs.zip os).all fun x => fillsSeen S x.1.core.id x.2) = true →
+      ∀ pf ∈ placed, ∀ x ∈ (emitFn pf.fn).2.toList, S.sees (S.keys.fn pf.fn.id) x.1 = true
+  | [], _, _, _, _, _, _, _ => fun _ h => nomatch h
+  | pf :: pfs, tf :: tfs, o :: os, fr :: frs, cf :: cfs, pc, ⟨h, hr⟩, hs => by
+      simp only [List.zip_cons_cons, List.all_cons, Bool.and_eq_true] at hs
+      refine List.forall_mem_cons.mpr ⟨fun x hx => ?_, seen_of_chainOut pfs tfs os frs cfs _ hr hs.2⟩
+      rw [h.1, List.mem_map] at hx
+      obtain ⟨y, hy, rfl⟩ := hx
+      have := List.all_eq_true.mp hs.1 y hy
+      rwa [← h.2.1] at this
+  | _ :: _, [], _, _, _, _, h, _ => nomatch h
+  | _ :: _, _ :: _, [], _, _, _, h, _ => nomatch h
+  | _ :: _, _ :: _, _ :: _, [], _, _, h, _ => nomatch h
+  | _ :: _, _ :: _, _ :: _, _ :: _, [], _, h, _ => nomatch h
 
 theorem fnsFrom_of_chainOut {l : Layout} : ∀ (placed : List Placed) (tfs : List TracedFn)
     (os : List FnOut) (frs : List Nat) (cfs : List CompiledFunction) (pc : Nat),
@@ -384,127 +402,6 @@ theorem slotsHold_spec {slots : Array KVal} {fills : List Fill}
   simp only [slotsHold, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
   refine ⟨h.1, fun p hp j hj => ?_⟩
   exact h.2 p hp (p.1[j], j) (List.mem_iff_getElem.mpr ⟨j, by simpa using hj, by simp⟩)
-
-/-! ## `__jump_tables`, chunk by chunk -/
-
-theorem chunked_go_range : ∀ (fuel : ℕ) (code : List OffsetInstruction),
-    (code.length + chunkSize - 1) / chunkSize ≤ fuel →
-      chunked.go fuel code = (List.range ((code.length + chunkSize - 1) / chunkSize)).map
-        fun c => (code.drop (c * chunkSize)).take chunkSize
-  | 0, code, h => by
-      have : (code.length + chunkSize - 1) / chunkSize = 0 := Nat.le_zero.mp h
-      rw [this]
-      rfl
-  | fuel + 1, [], _ => rfl
-  | fuel + 1, a :: code, h => by
-      have hcs : chunkSize = 2048 := rfl
-      have hm : ((a :: code).length + chunkSize - 1) / chunkSize =
-          (((a :: code).drop chunkSize).length + chunkSize - 1) / chunkSize + 1 := by
-        rw [List.length_drop, hcs]
-        simp only [List.length_cons]
-        omega
-      have hfuel : (((a :: code).drop chunkSize).length + chunkSize - 1) / chunkSize ≤ fuel := by
-        omega
-      rw [chunked.go]
-      simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte]
-      rw [chunked_go_range fuel _ hfuel, hm, List.range_succ_eq_map]
-      simp only [List.map_cons, List.map_map, Nat.zero_mul, List.drop_zero]
-      refine congrArg _ (List.map_congr_left fun c _ => ?_)
-      simp only [Function.comp, List.drop_drop, Nat.succ_mul, Nat.add_comm chunkSize]
-
-theorem chunked_eq (code : List OffsetInstruction) :
-    chunked code = (List.range ((code.length + chunkSize - 1) / chunkSize)).map
-      fun c => (code.drop (c * chunkSize)).take chunkSize := by
-  unfold chunked
-  exact chunked_go_range _ _ (by rw [show chunkSize = 2048 from rfl]; omega)
-
-theorem drop_zipIdx {α : Type} : ∀ (l : List α) (n k : ℕ),
-    (l.zipIdx n).drop k = (l.drop k).zipIdx (n + k)
-  | [], _, _ => by simp
-  | _ :: _, _, 0 => rfl
-  | a :: l, n, k + 1 => by
-      simp only [List.zipIdx_cons, List.drop_succ_cons]
-      rw [drop_zipIdx l (n + 1) k, Nat.add_right_comm, Nat.add_assoc]
-
-theorem take_zipIdx {α : Type} : ∀ (l : List α) (n k : ℕ),
-    (l.zipIdx n).take k = (l.take k).zipIdx n
-  | [], _, _ => by simp
-  | _ :: _, _, 0 => rfl
-  | a :: l, n, k + 1 => by
-      simp only [List.zipIdx_cons, List.take_succ_cons]
-      rw [take_zipIdx l (n + 1) k]
-
-theorem resolvedFn_jtOf (l : Layout) (base : ℕ) (slots : Array KVal) :
-    resolvedFn l 0 (jtOf base slots) = slots.toList.zipIdx.map fun x =>
-      resolveOp l 0 (base + slots.size) (.set (base + x.2) x.1) := by
-  simp only [resolvedFn, jtOf, Array.toList_map, Array.toList_zipIdx, List.map_map]
-  rfl
-
-theorem jtChunk_eq (l : Layout) (base : ℕ) (slots : Array KVal) (c : ℕ) :
-    jtChunk l base slots c =
-      ((resolvedFn l 0 (jtOf base slots)).drop (c * chunkSize)).take chunkSize := by
-  rw [resolvedFn_jtOf, ← List.map_drop, ← List.map_take, drop_zipIdx, Nat.zero_add, jtChunk,
-    take_zipIdx]
-
-theorem jtPart_eq (l : Layout) (base : ℕ) (slots : Array KVal) (c a n : ℕ)
-    (h : a + n ≤ chunkSize) :
-    jtPart l base slots c a n = ((jtChunk l base slots c).drop a).take n := by
-  rw [jtPart, jtChunk, ← List.map_drop, ← List.map_take, drop_zipIdx, take_zipIdx, List.drop_take,
-    List.take_take, List.drop_drop, Nat.min_eq_left (by omega)]
-
-/-- **`__jump_tables`, chunk by chunk**: its compiled function, when each chunk is, each chunk
-compared in `jtParts` parts. -/
-theorem jt_of_chunks {l : Layout} {base : ℕ} {slots : Array KVal} {cf : CompiledFunction}
-    (hhead : jtHead slots cf = true)
-    (hchunks : ∀ c < cf.chunks.length, ∀ q < jtParts, jtPartOk l base slots cf c q = true) :
-    cf = ⟨"", 0, slots.size, chunked (resolvedFn l 0 (jtOf base slots))⟩ := by
-  simp only [jtHead, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hhead
-  obtain ⟨⟨⟨⟨hn, he⟩, hc⟩, hl⟩, hle⟩ := hhead
-  obtain ⟨n, e, c, ch⟩ := cf
-  simp only at hn he hc hl hle hchunks ⊢
-  subst hn he hc
-  simp only [CompiledFunction.mk.injEq, true_and]
-  have hlen : (resolvedFn l 0 (jtOf base slots)).length = slots.size := by
-    simp [resolvedFn, jtOf]
-  rw [chunked_eq, hlen]
-  apply List.ext_getElem
-  · simp [hl]
-  · intro i h1 h2
-    have hparts : ∀ q < jtParts, ((jtChunk l base slots i).drop (q * jtPartSize)).take jtPartSize =
-        ((ch[i]).drop (q * jtPartSize)).take jtPartSize := by
-      intro q hq
-      have := hchunks i h1 q hq
-      have hq' : q * jtPartSize + jtPartSize ≤ chunkSize := by
-        have : jtParts * jtPartSize = chunkSize := rfl
-        have : (q + 1) * jtPartSize ≤ jtParts * jtPartSize := Nat.mul_le_mul_right _ hq
-        rw [Nat.succ_mul] at this
-        omega
-      simp only [jtPartOk, decide_eq_true_eq, List.getD_eq_getElem?_getD,
-        List.getElem?_eq_getElem h1, Option.getD_some, jtPart_eq _ _ _ _ _ _ hq'] at this
-      exact this
-    have hall : ∀ (L M : List OffsetInstruction), L.length ≤ chunkSize → M.length ≤ chunkSize →
-        (∀ q < jtParts, (L.drop (q * jtPartSize)).take jtPartSize =
-          (M.drop (q * jtPartSize)).take jtPartSize) → L = M := by
-      intro L M hL hM h
-      have hps : jtParts * jtPartSize = chunkSize := rfl
-      have key : ∀ k ≤ jtParts, L.take (k * jtPartSize) = M.take (k * jtPartSize) := by
-        intro k hk
-        induction k with
-        | zero => simp
-        | succ k ih =>
-            rw [Nat.succ_mul, ← List.take_append_drop (k * jtPartSize) (L.take _),
-              ← List.take_append_drop (k * jtPartSize) (M.take _), List.take_take, List.take_take,
-              List.drop_take, List.drop_take, Nat.add_sub_cancel_left,
-              Nat.min_eq_left (Nat.le_add_right _ _), ih (by omega), h k (by omega)]
-      have := key jtParts le_rfl
-      rw [hps, List.take_of_length_le hL, List.take_of_length_le hM] at this
-      exact this
-    have hlL : (jtChunk l base slots i).length ≤ chunkSize := by
-      rw [jtChunk_eq]
-      exact List.length_take_le _ _
-    simp only [List.getElem_map, List.getElem_range]
-    rw [← jtChunk_eq]
-    exact (hall _ _ hlL (hle _ (List.getElem_mem h1)) hparts).symm
 
 end
 end LeanVM.Compiler

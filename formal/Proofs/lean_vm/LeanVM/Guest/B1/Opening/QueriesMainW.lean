@@ -290,7 +290,7 @@ theorem oqsOf_one_getD {s : Oq} (hb : s.base = 1) {odd : ℕ} (hodd : odd ≤ 1)
       (oqIterOf s rows rd V (V loop (gen ^ j :: oqLoopArgs s σ) [])).getD i default := by
   have hp := pairs_getD
     (fun j ↦ oqQuery1W s rd (V loop (gen ^ j :: oqLoopArgs s σ) [] (.n 18))
-      (l0Row (gLog7 (V loop (gen ^ j :: oqLoopArgs s σ) [] (.n oqZeros))) 3
+      (l0Row (gLog7 (V loop (gen ^ j :: oqLoopArgs s σ) [] (.n oqZeros))) l0B0
         (oqRowsFrame rows V (V loop (gen ^ j :: oqLoopArgs s σ) []))) oqAa
       (V loop (gen ^ j :: oqLoopArgs s σ) []))
     (fun j ↦ oqQuery1W s rd (V loop (gen ^ j :: oqLoopArgs s σ) [] (.n 24))

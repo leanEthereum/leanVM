@@ -24,9 +24,9 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The windows tile the lane above `b`: the top window is `1 ..= 11` bits and ends at bit `63`. -/
+/-- The windows tile the lane above `b`: the top window is `1 ..= 8` bits and ends at bit `63`. -/
 theorem gc_shape : ∀ b ∈ grindBitsDeployed,
-    1 ≤ gcTop b ∧ gcTop b ≤ 11 ∧ b + 11 * gcW b + gcTop b = 64 := by
+    1 ≤ gcTop b ∧ gcTop b ≤ 8 ∧ b + 8 * gcW b + gcTop b = 64 := by
   decide
 
 theorem gcW_pos : ∀ b ∈ grindBitsDeployed, 1 ≤ gcW b := by decide

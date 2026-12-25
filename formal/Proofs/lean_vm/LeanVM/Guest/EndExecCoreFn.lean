@@ -25,7 +25,7 @@ fact of `J`'s function holding at `J` on the reference memory.
 * `ExpValOk c`: a listed value is `g^e`, `e` below the bound, at every honest instance (`CoreMode.expVal`);
 * `StLoopOk c`: a stream-cursor loop (`CoreMode.stLoops`): at every honest instance its header names its caller's frame
   `a`, whose cell `D` holds the proof stream `M`, its cursor `v` is `M·g^q` with room for an iteration's `S` words;
-* `MlLoopOk c`, `CmLoopOk c`: a ghost family specialization (`CoreMode.mlK`), a frame loop over its caller's table
+* `MlLoopOk c`, `CmLoopOk c`: a ghost family specialization (`CoreMode.mlK`), a callee over its caller's claim table
   (`CoreMode.cmK`): at every honest instance its header names its caller's frame `a`, at whose cells (`2`; the entry's
   cells) as its ghost words its reads hold;
 * `NzOk c`: a listed parameter is nonzero at every honest instance (`NzVal`, `CoreMode.coreNzs`);
@@ -95,7 +95,7 @@ def StLoopOk (c : FnId × ℕ × ℕ × ℕ) : Prop :=
     ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn →
         ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + c.2.1 < maxCells ∧
-        σ (.n c.2.2.1) = refMem r.img (a + c.2.1) * gen ^ q ∧ q + c.2.2.2 ≤ 8192
+        σ (.n c.2.2.1) = refMem r.img (a + c.2.1) * gen ^ q ∧ q + c.2.2.2 ≤ 4096
 
 /-- **A ghost family specialization's reads** (`CoreMode.mlK`) at every honest instance: its header names its caller's
 frame `a`, at whose cell `2` as its ghost word its reads (`CoreMode.mlSub`) hold. -/
@@ -105,13 +105,13 @@ def MlLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ ×
       ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 2 < maxCells ∧
         ∀ x, CoreMode.mlSub fn x = true → x.Holds (CoreMode.setG σ [refMem r.img (a + 2)])
 
-/-- **A frame loop's reads** (`CoreMode.cmK`) at every honest instance: its header names its caller's frame `a`, at
-whose cells (the entry's) as its ghost words its reads (`CoreMode.cmSub`) hold. -/
-def CmLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × List ℕ) : Prop :=
+/-- **The reads of a callee over its caller's claim table** (`CoreMode.cmK`) at every honest instance: its header names
+its caller's frame `a`, at whose cells (the entry's) as its ghost words its reads (`CoreMode.cmSub`) hold. -/
+def CmLoopOk (c : FnId × CoreMode.CmReads × List ℕ) : Prop :=
   ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.cmK fn = some c.2 →
-      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ (∀ d ∈ c.2.2.2.2.2, a + d < maxCells) ∧
-        ∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ (c.2.2.2.2.2.map fun d ↦ refMem r.img (a + d)))
+      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ (∀ d ∈ c.2.2, a + d < maxCells) ∧
+        ∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ (c.2.2.map fun d ↦ refMem r.img (a + d)))
 
 /-- **A listed parameter is nonzero** at every honest instance of its function. -/
 def NzOk (c : FnId × V) : Prop := NzVal c.1 c.2

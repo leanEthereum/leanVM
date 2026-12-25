@@ -459,7 +459,7 @@ the root, at a cap depth `2 ≤ cd`, for some slots: each path's opening
 `openOneWithHash` against the root; two neighbours are at increasing positions, where their
 openings agree, or at one position with one leaf digest, one fold and one path; path `k`'s slot is
 a query's, whose record holds its position, the mark `oqMark odd k` and the fold of its row at any
-challenges whose eq table `eqw` holds; at level 0 every row leads with the zeros `zeros` names. -/
+challenges whose weights `eqw` holds; at level 0 every row leads with the zeros `zeros` names. -/
 theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
     {cap flags capL flagsL eqw queries tabs nG oddG nLast zeros r0 r1 : E} {rets : List E}
     {root : Digest256}
@@ -478,13 +478,13 @@ theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
           PairAgrees keccak256 (sh.pd + cd) (toOpening rd cap cd (sh.pd + cd) (ws.getD k default))
             (toOpening rd cap cd (sh.pd + cd) (ws.getD (k + 1) default)) ∨
         SameAt (ws.getD k default) (ws.getD (k + 1) default) ∧
-          ∀ alphas : List E, alphas.length = sh.folds → EqwAt rd eqw alphas →
+          ∀ alphas : List E, alphas.length = sh.folds → FoldTabAt rd sh.base eqw alphas →
             qwFold sh.base alphas (ws.getD (k + 1) default) =
               qwFold sh.base alphas (ws.getD k default)) ∧
       (∀ k < ws.length, slots.getD k 0 < n ∧
         LoadHolds rd queries (slots.getD k 0) (eOfNat (ws.getD k default).1) ∧
         LoadHolds rd queries (qMark + slots.getD k 0) (oqMark odd k) ∧
-        ∀ alphas : List E, alphas.length = sh.folds → EqwAt rd eqw alphas →
+        ∀ alphas : List E, alphas.length = sh.folds → FoldTabAt rd sh.base eqw alphas →
           LoadHolds rd queries (qFold + slots.getD k 0) (qwFold sh.base alphas (ws.getD k default))) ∧
       (sh.base = 1 → ∀ w ∈ ws, ∃ z < l0Zeros, zeros = gen ^ z ∧
         w.2.1.take z = List.replicate z 0) := by
@@ -493,7 +493,7 @@ theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
   have hlen : ∀ k < ws.length, (ws.getD k default).2.2.length = sh.pd := fun k hk ↦
     (hopen k hk).2.2.2.2.2.2.1
   have hpin := capPinned_all (P := fun a b ↦ ∀ alphas : List E, alphas.length = sh.folds →
-      EqwAt rd eqw alphas → qwFold sh.base alphas b = qwFold sh.base alphas a) h0 hlen htie
+      FoldTabAt rd sh.base eqw alphas → qwFold sh.base alphas b = qwFold sh.base alphas a) h0 hlen htie
   refine ⟨slots, hsl, fun w hw ↦ ?_, fun k hk ↦ ?_, fun k hk ↦ ?_, fun hb w hw ↦ ?_⟩
   · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
     have hk' := hopen k hk

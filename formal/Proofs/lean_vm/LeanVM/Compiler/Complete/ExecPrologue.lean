@@ -13,10 +13,10 @@ public import LeanVM.Compiler.Sound.Main
 /-!
 # The prologue
 
-`jt_fetch_all`: instruction `s` of a compiled program, `s` below the number of slots, is the
+`jt_fetch_all`: instruction `s` of a compiled program, `s` below `early`, is the
 `SET` of slot `s`'s word (`World.slotWordB`) to cell `tablesBase + s` of `main`'s frame; a memory
 covering the honest writes holds that word there (`jt_covers_all`). So from `(g^0, 1)` the `SET`s run, one step each,
-to `main`'s entry (`W.ent 1 = W.slots.size`), and with no hint at them each step writes its
+to `main`'s entry (`W.ent 1 = W.slots.early`), and with no hint at them each step writes its
 cell on the track (`prologue`).
 -/
 
@@ -36,10 +36,10 @@ def slotSet (W : World κ₀) (s : ℕ) (k : KVal) : OffsetInstruction :=
     (resolveK W.layout 0 (W.layout.tablesBase + W.slots.size) k).2.2
 
 /-- **Instruction `s` of a compiled program** sets slot `s` of the jump tables, and `main`'s
-entry follows the slots. -/
+entry follows them. -/
 theorem jt_fetch_all (hW : W.Compiled) :
-    W.ent 1 = W.slots.size ∧ (∀ s < W.slots.size, s < 2 ^ W.logSize - 1) ∧
-      ∀ {s : ℕ} {k : KVal}, W.slots[s]? = some k →
+    W.ent 1 = W.slots.early ∧ (∀ s < W.slots.early, s < 2 ^ W.logSize - 1) ∧
+      ∀ {s : ℕ} {k : KVal}, s < W.slots.early → W.slots.vals[s]? = some k →
       W.prog.fetch (addressOfIndex s) = some (slotSet W s k).toLeanIsaInstruction := by
   obtain ⟨hn, -, -, hmain⟩ := World.names hW
   obtain ⟨m, rest, hfns⟩ : ∃ m rest, W.fns = m :: rest := by
@@ -52,21 +52,20 @@ theorem jt_fetch_all (hW : W.Compiled) :
     rw [← hn, hfns] at hmain
     simpa using hmain
   have hndw := World.nodup hW
+  have hel := hW.early_le
   by_cases he : W.slots.isEmpty = true
-  · have hsz : W.slots.size = 0 := by simpa using he
+  · have hsz : W.slots.early = 0 := by
+      have : W.slots.size = 0 := by simpa [Slots.isEmpty, Slots.size] using he
+      omega
     have hsplit : (withTables W.fns W.slots).1 = [] ++ m :: rest := by
       rw [hfns]
       simp [withTables, he]
     have hentry := layout_entry (withTables W.fns W.slots).2 hndw hsplit
-    refine ⟨?_, fun s hs => by omega, fun {s k} hsk => ?_⟩
-    · rw [World.ent, World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hmname, hentry, hsz]
-      rfl
-    · have := (Array.getElem?_eq_some_iff.mp hsk).1
-      omega
+    refine ⟨?_, fun s hs => by omega, fun {s k} hs _ => by omega⟩
+    rw [World.ent, World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hmname, hentry, hsz]
+    rfl
   · have he' : W.slots.isEmpty = false := by simpa using he
-    have hsplit0 : (withTables W.fns W.slots).1 = [] ++
-        (⟨0, W.slots.zipIdx.map fun (kv, j) => (⟨.set (m.frameSize + j) kv, []⟩ : LInstr),
-          m.frameSize + W.slots.size⟩ : Lowered) ::
+    have hsplit0 : (withTables W.fns W.slots).1 = [] ++ jtOf m.frameSize W.slots ::
           ({ m with frameSize := m.frameSize + W.slots.size } :: rest) := by
       rw [hfns]
       simp [withTables, he']
@@ -77,40 +76,46 @@ theorem jt_fetch_all (hW : W.Compiled) :
       (pre := [_]) (f := { m with frameSize := m.frameSize + W.slots.size }) (post := rest) hsplit0
     have hgt := assemble_size_gt W.fns W.slots
     rw [hsplit0, hW.size] at hgt
-    simp only [List.nil_append, totalSize_cons, Array.size_map, Array.size_zipIdx] at hgt
-    refine ⟨?_, fun s hs => by omega, fun {s k} hsk => ?_⟩
+    simp only [List.nil_append, totalSize_cons, jtOf_size hel] at hgt
+    refine ⟨?_, fun s hs => by omega, fun {s k} hs hsk => ?_⟩
     · rw [World.ent, World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hmname]
       rw [show m.id = ({ m with frameSize := m.frameSize + W.slots.size }  : Lowered).id from rfl,
         hentry]
-      simp [totalSize]
+      simp [totalSize, jtOf_size hel]
     · have hL := loaded_of_assemble W.L hndw hsplit0 W.hl hW.size W.Pre W.Post
-      have hslt := (Array.getElem?_eq_some_iff.mp hsk).1
-      have hf := hL.fetch s (by simpa [opsOf] using hslt)
-      obtain ⟨hlt', hget⟩ := Array.getElem?_eq_some_iff.mp hsk
-      simp only [opsOf, List.getElem_map, Array.getElem_toList, Array.getElem_map,
-        Array.getElem_zipIdx, siteOf, Nat.zero_add] at hf
+      have hop : (opsOf (jtOf m.frameSize W.slots).code)[s]? = some (.set (m.frameSize + s) k) := by
+        have hv : (W.slots.vals.toList.take W.slots.early)[s]? = some k := by
+          rw [List.getElem?_take, ite_eq_left hs, Array.getElem?_toList]
+          exact hsk
+        simp [opsOf, jtOf, List.getElem?_zipIdx, hv]
+      obtain ⟨hlt, hget⟩ := List.getElem?_eq_some_iff.mp hop
+      have hf := hL.fetch s hlt
       rw [hget] at hf
       unfold slotSet
       rw [hbase]
-      simpa [Site.R, resolveOp, World.layout, World.prog, totalSize] using hf
+      simpa [Site.R, siteOf, resolveOp, World.layout, World.prog, totalSize, jtOf] using hf
 
 /-- **The prologue.** -/
 theorem prologue : PrologueStmt := by
   intro κ₀ W hW hdr rd T hT hH κ L hL
   obtain ⟨hent, hpc, hfetch⟩ := jt_fetch_all hW
   have hjt := jt_covers_all hW hT hH hL
-  have hset : ∀ s (hs : s < W.slots.size), Holds L s (addressOfIndex 0)
-      (slotSet W s W.slots[s]) := by
+  have hel := hW.early_le
+  have hget : ∀ s < W.slots.early, W.slots.vals[s]? = some (W.slots.vals.getD s default) := fun s hs => by
+    have : s < W.slots.vals.size := lt_of_lt_of_le hs hel
+    simp [Array.getD_eq_getD_getElem?, this]
+  have hset : ∀ s (hs : s < W.slots.early), Holds L s (addressOfIndex 0)
+      (slotSet W s (W.slots.vals.getD s default)) := by
     intro s hs
     show L.read (addressOfIndex 0 * addressOfIndex (W.layout.tablesBase + s)) = _
     rw [show (addressOfIndex 0 : K) = 1 by rw [addressOfIndex, pow_zero], one_mul]
-    exact (hjt s _ (Array.getElem?_eq_some_iff.mpr ⟨hs, rfl⟩)).1
-  have hf : ∀ s (hs : s < W.slots.size), W.prog.fetch (addressOfIndex s) =
-      some (slotSet W s W.slots[s]).toLeanIsaInstruction :=
-    fun s hs => hfetch (Array.getElem?_eq_some_iff.mpr ⟨hs, rfl⟩)
+    exact (hjt s _ (hget s hs)).1
+  have hf : ∀ s (hs : s < W.slots.early), W.prog.fetch (addressOfIndex s) =
+      some (slotSet W s (W.slots.vals.getD s default)).toLeanIsaInstruction :=
+    fun s hs => hfetch hs (hget s hs)
   have h1 : (1 : K) = addressOfIndex 0 := by rw [addressOfIndex, pow_zero]
   refine ⟨?_, ?_⟩
-  · have hwalk : ∀ i ≤ W.slots.size, Core.RunC W.prog L Registers.initial
+  · have hwalk : ∀ i ≤ W.slots.early, Core.RunC W.prog L Registers.initial
         ⟨addressOfIndex i, 1⟩ (fun op => if op = .setConstant then i else 0) := by
       intro i
       induction i with
@@ -127,7 +132,7 @@ theorem prologue : PrologueStmt := by
         have := (ih (by omega)).trans hstep
         have e : (fun op : Opcode => if op = .setConstant then i + 1 else 0) =
             (fun op : Opcode => if op = .setConstant then i else 0) +
-              (fun op ↦ if op = (slotSet W i W.slots[i]).toLeanIsaInstruction.opcode then 1 else 0) := by
+              (fun op ↦ if op = (slotSet W i (W.slots.vals.getD i default)).toLeanIsaInstruction.opcode then 1 else 0) := by
           funext op
           by_cases hop : op = .setConstant <;> simp [hop, slotSet, OffsetInstruction.toLeanIsaInstruction,
               LeanIsaInstruction.opcode]
@@ -150,7 +155,7 @@ theorem prologue : PrologueStmt := by
       congr
       funext c
       exact propext (hw c)
-    have key : ∀ i ≤ W.slots.size, TSeg W.prog L C i 0 0 a i 0
+    have key : ∀ i ≤ W.slots.early, TSeg W.prog L C i 0 0 a i 0
         (a.addRun W.layout.tablesBase i) := by
       intro i
       induction i with
@@ -168,15 +173,15 @@ theorem prologue : PrologueStmt := by
         exact .refl
       | succ i ih =>
         intro hi
-        have hi' : i < W.slots.size := by omega
+        have hi' : i < W.slots.early := by omega
         have hlt : i < 2 ^ W.prog.logSize := by have := hpc i hi'; show i < 2 ^ W.logSize; omega
         have hlt' : i < C.ops.size := by rw [hops]; exact hlt
-        have hins : W.prog.instructions ⟨i, hlt⟩ = (slotSet W i W.slots[i]).toLeanIsaInstruction :=
+        have hins : W.prog.instructions ⟨i, hlt⟩ = (slotSet W i (W.slots.vals.getD i default)).toLeanIsaInstruction :=
           Option.some.inj ((W.prog.fetch_gpow ⟨i, hlt⟩).symm.trans (hf i hi'))
         have hOp := hspec i hlt hlt'
         have hsm := hsmall i hlt'
         rw [hins] at hOp
-        have hbnd := (hjt i _ (Array.getElem?_eq_some_iff.mpr ⟨hi', rfl⟩)).2
+        have hbnd := (hjt i _ (hget i hi')).2
         cases hc : C.ops[i] with
         | set o k' =>
           rw [hc] at hOp hsm

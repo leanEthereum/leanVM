@@ -44,6 +44,6 @@ def lt(a, b):
     return '(%s, %s)' % (a, b)
 
 
-# the proof stream, a parameter's run `[0, 8192)`
+# the proof stream, a parameter's run `[0, 4096)`
 def stream(o):
-    return run(cell(0, [(o, 1)]), num(0), num(8192), 1, 0)
+    return run(cell(0, [(o, 1)]), num(0), num(4096), 1, 0)

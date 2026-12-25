@@ -117,7 +117,7 @@ theorem main_popsOf {m : MainIn} (hb : MainBounds (2 ^ 23) m) (hv : MVals rd σ 
   have e3 := taken_eq (a := m.nrs) (by omega) hv.g4
   have er := taken_eq (a := m.nrp) (by omega) hv.g5
   have e5 := taken_eq (a := m.nc) (by omega) hv.g6
-  have e6 := taken_eq (a := m.nc) (by omega) hv.g7
+  have e6 := taken_eq (a := m.nc) (by omega) hv.g6
   unfold mCalls mTsR mainKidPopsR mainKidPops
   refine ⟨popOk_noWit exponent_tables_noWit, ?_⟩
   refine PopsOf.append (PopsOf.append (PopsOf.append (PopsOf.append ?_ ?_) ?_) ?_) ?_
@@ -282,14 +282,14 @@ structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
     (Returns (digestCells (hm fs fp iv s w).pd)) p.Pp b.Bp
   rawX : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
-      ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77])
+      ([1, gen ^ (hm fs fp iv s w).nrx, lastG ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
+        (hm fs fp iv s w).a77])
       (Returns []) p.P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
   rawS : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
-      [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), (hm fs fp iv s w).spCover,
-        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW]
+      [1, gen ^ (hm fs fp iv s w).nrs, lastG ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+        B1.Digest.markE * gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW]
       (Returns []) p.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)
   rawP : (hm fs fp iv s w).nrp ≠ 0 →

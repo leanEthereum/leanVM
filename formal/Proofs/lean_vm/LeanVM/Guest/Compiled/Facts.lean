@@ -193,19 +193,19 @@ theorem rangesFrom_length : ∀ (fs : List Lowered) (pc : ℕ), (rangesFrom fs p
   | f :: fs, pc => by simp [rangesFrom, rangesFrom_length fs]
 
 /-- With no jump table slot, the functions are laid out as they are. -/
-theorem withTables_empty (fns : List Lowered) {slots : Array KVal} (hs : slots.isEmpty = true) :
+theorem withTables_empty (fns : List Lowered) {slots : Slots} (hs : slots.isEmpty = true) :
     (withTables fns slots).1 = fns := by
   cases fns <;> simp [withTables, hs]
 
 /-- With jump table slots, the jump tables' function, of index `0`, is laid out first. -/
-theorem withTables_ids {fns : List Lowered} {slots : Array KVal} (hne : fns ≠ [])
+theorem withTables_ids {fns : List Lowered} {slots : Slots} (hne : fns ≠ [])
     (hs : slots.isEmpty = false) :
     (withTables fns slots).1.map (·.id) = 0 :: fns.map (·.id) := by
   cases fns with
   | nil => exact absurd rfl hne
-  | cons m rest => simp [withTables, hs]
+  | cons m rest => simp [withTables, hs, jtOf]
 
-variable {κ : ℕ} {placed : List Placed} {slots : Array KVal} {L : MemoryImage κ}
+variable {κ : ℕ} {placed : List Placed} {slots : Slots} {L : MemoryImage κ}
   {U : FnId → List E → Prop}
 
 /-- The emitted functions have the guest's indices. -/

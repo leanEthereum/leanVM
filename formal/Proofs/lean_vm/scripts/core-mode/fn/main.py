@@ -2,15 +2,15 @@
 from sigseed import sig, cell, num, ex, run
 from fnrules import guest_const, lean_def_at
 
-_CC = guest_const('CLAIM_CELLS')
+_CC, _SL = guest_const('CLAIM_CELLS'), guest_const('SLOT_CELLS')
 _TABS_LEN = guest_const('SPLIT_TAB') + 2 * guest_const('SPLIT_TAB_LEN')
 
 
-def _dup(o_tab, o_cov):
-    """`main_loop0`, `main_loop1`, `main_loop2` `(x, n, table, cover)`: from `x` to `n`, the entries
-    `table·(cover·x)^CLAIM_CELLS` hinted, `CLAIM_CELLS` cells each."""
+def _dup(o_tab, o_n):
+    """`main_loop0`, `main_loop1`, `main_loop2` `(x, n, table, declared)`: from `x` to `n`, the entries in the slots
+    `table·(declared·x)^SLOT_CELLS` hinted, the first `CLAIM_CELLS` cells of each."""
     return sig(range(6), 6, [], term=['(%s, %s)' % (ex(2), ex(3))],
-               postL=[run(cell(0, [(o_tab, 1), (o_cov, _CC)]), ex(2), ex(3), _CC, d) for d in range(_CC)])
+               postL=[run(cell(0, [(o_tab, 1), (o_n, _SL)]), ex(2), ex(3), _SL, d) for d in range(_CC)])
 
 
 def _bytes(o):
@@ -18,17 +18,12 @@ def _bytes(o):
     return run(cell(0, [(o, 1)]), num(0), num(guest_const('BYTE_VALUES')), 1, 0)
 
 
-# `main_loop3(xi, bound, lx_slots_g, cover, lx_table)`: from `xi` to `bound`, the claims below `lx_slots_g` in
-# `lx_table`, `CLAIM_CELLS` cells each
+# `main_loop3(xi, bound, lx_last_g, lx_table)`: from `xi` to `bound`
 CONTRACTS = {'main_loop0': _dup(4, 5), 'main_loop1': _dup(4, 5), 'main_loop2': _dup(4, 5),
-             'main_loop3': sig(range(7), 7, [],
-                               preR=[run(cell(0, [(6, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)],
-                               term=['(%s, %s)' % (ex(2), ex(3))]),
-             # `main_loop4(xj, bound, lean_sphincs_slots_g, sp_cover, n_raw_x, lean_sphincs_table, tabs)`: the same
-             # over the leanSPHINCS table
-             'main_loop4': sig(range(9), 9, [],
-                               preR=[run(cell(0, [(7, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)] + [_bytes(8)],
-                               term=['(%s, %s)' % (ex(2), ex(3))])}
+             'main_loop3': sig(range(6), 6, [], term=['(%s, %s)' % (ex(2), ex(3))]),
+             # `main_loop4(xj, bound, lean_sphincs_last_g, sp_marks, lean_sphincs_table, tabs)`: the same over the
+             # leanSPHINCS table
+             'main_loop4': sig(range(8), 8, [], preR=[_bytes(7)], term=['(%s, %s)' % (ex(2), ex(3))])}
 
 
 def _out(o, s):
@@ -37,32 +32,32 @@ def _out(o, s):
 
 
 def _raw_pcs():
-    """`main_loop5(xp, bound, pc_slots_g, pc_cover, n_raw_x, n_raw_s, pc_table, tabs, pcs_opened)`: from `xp` to
-    `bound`, with `pcs_opened[xp]` and, through `tabs`, the window table and the two split tables past it; it writes
-    `pcs_opened[xp·g]`, one cell each. A statement's three cells in `pc_table` are written by
-    `verify_lean_pcs_statement` at a hinted slot, so no run here names them."""
-    return sig(range(11), 11, [], pre=[cell(0, [(2, 1), (10, 1)])],
-               preR=[run(cell(0, [(9, 1)]), num(0), num(_TABS_LEN), 1, 0)],
-               term=['(%s, %s)' % (ex(2), ex(3))], postR=[run(cell(0, [(10, 1)]), ex(2), ex(3), 1, 1)])
+    """`main_loop5(xp, bound, pc_last_g, pc_marks, pc_table, tabs, pcs_opened)`: from `xp` to `bound`, with
+    `pcs_opened[xp]` and, through `tabs`, the window table and the two split tables past it; it writes
+    `pcs_opened[xp·g]`, one cell each. A statement's cells in `pc_table` are written at a hinted offset, so no run here
+    names them."""
+    return sig(range(9), 9, [], pre=[cell(0, [(2, 1), (8, 1)])],
+               preR=[run(cell(0, [(7, 1)]), num(0), num(_TABS_LEN), 1, 0)],
+               term=['(%s, %s)' % (ex(2), ex(3))], postR=[run(cell(0, [(8, 1)]), ex(2), ex(3), 1, 1)])
 
 
 def _pin():
     """`main_loop6(xs, bound, pc_table)`: from `xs` to `bound`, the third, fourth and fifth cells of the slots of
-    `pc_table`, `CLAIM_CELLS` cells a slot."""
-    return sig(range(5), 5, [], preR=[run(cell(0, [(4, 1)]), ex(2), ex(3), _CC, d) for d in (2, 3, 4)],
+    `pc_table`, `SLOT_CELLS` cells a slot."""
+    return sig(range(5), 5, [], preR=[run(cell(0, [(4, 1)]), ex(2), ex(3), _SL, d) for d in (2, 3, 4)],
                term=['(%s, %s)' % (ex(2), ex(3))])
 
 
 def _kids():
-    """`main_loop7(xc, n, written, lx_table, cover, lx_slots_g, lean_sphincs_table, sp_cover, lean_sphincs_slots_g,
-    pc_table, pc_cover, pc_slots_g, child_carried, da_digests, iv_0, iv_1, child_pi)`: from `xc` to `n`, with
-    `written[xc]` and the three tables' entries below their slots, `CLAIM_CELLS` cells each; it writes each child's count `written[xc·g]`, its `DEFER_STMT_CELLS` carried cells, its two DA digest cells and
-    its two statement digest cells."""
-    tab = lambda o, hi: [run(cell(0, [(o, 1)]), num(0), ex(hi), _CC, d) for d in range(_CC)]
-    return sig(range(19), 19, [], pre=[cell(0, [(2, 1), (4, 1)])],
-               preR=tab(5, 7) + tab(8, 10) + tab(11, 13), term=['(%s, %s)' % (ex(2), ex(3))],
-               postR=[run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 1)] + _out(14, guest_const('DEFER_STMT_CELLS'))
-               + _out(15, 2) + _out(18, 2))
+    """`main_loop7(xc, n, written, lx_table, lx_slots_g, lean_sphincs_table, lean_sphincs_slots_g, pc_table,
+    pc_slots_g, child_carried, da_digests, iv_0, iv_1, child_pi)`: from `xc` to `n`, with `written[xc]` and the entries
+    in the three tables' slots; it writes each child's next mark `written[xc·g]`, its `DEFER_STMT_CELLS` carried cells,
+    its two DA digest cells and its two statement digest cells."""
+    tab = lambda o, hi: [run(cell(0, [(o, 1)]), num(0), ex(hi), _SL, d) for d in range(_CC)]
+    return sig(range(16), 16, [], pre=[cell(0, [(2, 1), (4, 1)])], preR=tab(5, 6) + tab(7, 8) + tab(9, 10),
+               term=['(%s, %s)' % (ex(2), ex(3))],
+               postR=[run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 1)] + _out(11, guest_const('DEFER_STMT_CELLS'))
+               + _out(12, 2) + _out(15, 2))
 
 
 def _proofs():
@@ -177,14 +172,12 @@ def _deployed(W):
         return W.fs(L(n))
     lp = [L('main_loop%d' % i) for i in range(9)]
     frame = [fs('main_loop%d' % i) for i in range(9)]
-    # `main`'s frame and buffers (`28` words), `exponent_tables`' (its table's size its own, `B1.expTabN`), the three
-    # claim lists' digests and each callee's frame and bound
-    base = (fs('main') + 28 + fs('exponent_tables') + fnrules.lean_def_at('B1/Bits/Tables.lean', 'expTabN')
-            + 3 * (v('clC') + fs('claim_list_digest'))
+    # `main`'s frame and buffers (`28` words), the three claim lists' digests and each callee's frame and bound
+    base = (fs('main') + 28 + fs('exponent_tables') + 3 * (v('clC') + fs('claim_list_digest'))
             + sum(frame[:5]) + (v('lpA0') + frame[5]) + frame[6] + (v('l5A0') + frame[7]) + (v('l6A0') + frame[8])
             + (v('agA0') + fs('aggregate_claims')) + SB('statement_digest') + fs('statement_digest'))
-    # a coverage slot's words: its claim's cells and its coverage mark
-    slot = fnrules.guest_const('CLAIM_CELLS') + 1
+    # a slot's words
+    slot = fnrules.guest_const('SLOT_CELLS')
     # its loops at `B1.Main.iterK`, their runs' phantoms in the base: a duplicate's slot runs one of the three
     # duplicates' loops, and a leanPCS slot the loop that pins its zero cells
     words = [base, v('clS'), slot + max(SKt(lp[0]), SKt(lp[1]), SKt(lp[2])) + SKt(lp[6]), SKt(lp[3]), SKt(lp[4]),

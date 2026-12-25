@@ -105,7 +105,7 @@ def pathWitnessR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c w : ℕ)
 
 /-- **A row of level `i` off its leaf's call's frame `fo`** (`leafRow`). -/
 def leafRowR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i : ℕ) (fo : Option K) : List K :=
-  if i = 0 then (fwList d L fo (siteRun T.pcsLeaf0Row 0 pcsLanes0)).map fun x ↦ x.limb 0
+  if i = 0 then rowOfWords (fwList d L fo (siteRun T.pcsLeaf0Row 0 (pcsLanes0 / 2)))
   else rowOfWords (fwList d L fo (siteRun T.pcsLeaf1Row 0 pcsRowCells))
 
 /-- The kind of level `i` in the sites' rows: `0` at level `0`, else `1`. -/
@@ -633,13 +633,13 @@ theorem leafRowR_eq (i : ℕ) (args rets : List E) :
     leafRowR cellTabs d L i (frR d (leafFn i) args rets) =
       leafRow i (framesR d L (leafFn i) args rets) := by
   have hσ := fun v ↦ framesR_cells d L (canon_leafFn i) args rets v
-  unfold leafRowR leafRow
+  unfold leafRowR leafRow leafRowCells
   by_cases hi : i = 0
   · subst hi
-    rw [ite_eq_left rfl, ite_eq_left rfl, siteRun, fwList_map, List.map_map]
-    refine List.map_congr_left fun t ht ↦ ?_
+    rw [ite_eq_left rfl, ite_eq_left rfl, siteRun, fwList_map, rowOfWords, List.flatMap_map]
+    refine congrArg List.flatten (List.map_congr_left fun t ht ↦ ?_)
     have ht := List.mem_range.mp ht
-    rw [Function.comp_apply, Nat.zero_add, pcsLeaf0Row_at ht, ← hσ]
+    rw [Nat.zero_add, pcsLeaf0Row_at ht, ← hσ]
   · have e : leafFn i = leafFn 1 := by
       unfold leafFn; rw [ite_eq_right hi, ite_eq_right (by omega)]
     have ev : leafRowVal i = leafRowVal 1 := by

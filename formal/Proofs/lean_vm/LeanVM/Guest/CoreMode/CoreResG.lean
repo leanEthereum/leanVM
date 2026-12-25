@@ -374,20 +374,20 @@ theorem resOkF_of_runs {fn : Fn} {H : HCert} {xc : List ℕ} (c n : ℕ) (hn : N
     congr 1
     omega
 
-/-- **The caller's cells of a function's ghost words**: a frame loop's (`cmK`: the entries, `limit`), a stream-cursor
-loop's (`stK`: the stream), a ghost family specialization's (`mlK`: the entries table), none else. Ghost `j` of an
+/-- **The caller's cells of a function's ghost words**: a callee's over its claim table (`cmK`: the table, `limit`), a
+stream-cursor loop's (`stK`: the stream), a ghost family specialization's (`mlK`: the entries table), none else. Ghost `j` of an
 instance is the word at cell `ghostDs f [j]` of the frame its header names: at a call from another function its
 caller's parameter `d - 2`, at a loop's tail call its own ghost `j`. -/
 noncomputable def ghostDs (f : FnId) : List ℕ :=
   match FnReg.cmLoops.lookup f with
-  | some p => p.2.2.2.2
+  | some p => p.2
   | none => match stLoops.lookup f with
     | some p => [p.1]
     | none => match FnReg.mlLoops.lookup f with
       | some _ => [2]
       | none => []
 
-theorem ghostDs_cm {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (h : cmK fn = some p) : ghostDs fn.id = p.2.2.2.2 := by
+theorem ghostDs_cm {fn : Fn} {p : CmReads × List ℕ} (h : cmK fn = some p) : ghostDs fn.id = p.2 := by
   simp only [cmK] at h
   simp [ghostDs, h]
 

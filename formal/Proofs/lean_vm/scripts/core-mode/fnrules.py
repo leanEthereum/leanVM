@@ -13,7 +13,6 @@ Tables (each a dict by core name, or a list of entries whose first field is a co
   EXP_FACTS    `(k, parameter, offset, bound)` (`Res.expFacts`); DIM_FACTS `(k, base, bound, pairs)` (`Res.dimFacts`)
   EXP_VALS     `(k, value, bound)`: a value `g^e`, `e < bound` (`CoreMode.expVal`)
   ST_LOOPS     stream-cursor loops `(D, v, S)` (`CoreMode.stLoops`)
-  CM_LOOPS     the gap walk's frame loops, claims a frame (`CoreMode.cmK`)
   SPLITS       `g`-power splits (`CoreMode.splitsC`)
   CTR_PRE      loops whose run preconditions may be over the counter (`infer.py`)
   CONTRACTS    contracts given by hand (`sigc.py`), as `Mode.Sig` literal fields past the entry

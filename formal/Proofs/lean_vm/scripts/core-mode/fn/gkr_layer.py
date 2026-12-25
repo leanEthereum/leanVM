@@ -26,11 +26,11 @@ SLOTS = fnrules.guest_const('ROUND_SLOTS')
 
 
 def sub(k, c):
-    """`CoreMode.glQC`: a read `c` words past one of its cursors, one of its stream's `[stream]·[0, 8192)`."""
+    """`CoreMode.glQC`: a read `c` words past one of its cursors, one of its stream's `[stream]·[0, 4096)`."""
     import infer as I
     cs = GL_CURS.get(I.callee(k))
     if cs and len(c[0]) == 1 and c[0][0][1] == 1 and c[1] < cs.get(c[0][0][0], 0):
-        return ('sub', c, ((((GL_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)))
+        return ('sub', c, ((((GL_STREAM, 1),), 0), 1, ('num', 0), ('num', 4096)))
     return None
 
 
@@ -76,7 +76,7 @@ def _layer_loop():
         range(7), 7, [],
         pre=[cell(f, rd) for f in range(SLOTS)],
         preR=[run(cell(0, [(5, 1)]), ex(2), ex(3), 8, q) for q in range(8)] +
-        ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + GL_STREAM), fs],
+        ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 4096), 1, 0⟩' % (2 + GL_STREAM), fs],
         term=['(%s, %s)' % (ex(2), ex(3))],
         postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + f) for f in range(SLOTS)] +
         [run(cell(0, [(6, 1)]), ex(2), ex(3), 8, q) for q in range(8)],

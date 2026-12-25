@@ -15,8 +15,8 @@ public import LeanVM.Compiler.Sound.Hints
 # A checked program and its code with hints
 
 `World.Checked`: a compiled program whose every function satisfies `FnConds` and passes the decidable checks the
-executor's completeness reads: of the loop shape (`loopFnB`, `loopB`), its jump tables read within the slots
-(`tablesB`).
+executor's completeness reads: of the loop shape (`loopFnB`, `loopB`), its jump tables read within the slots it
+finds written (`tablesB`).
 
 `World.Hoists a`: the assembled program `a` is the world's functions with hints the modedness check accepts
 (`World.Hinted`), every frame offset below `2^28`. The hints are the back end's to choose, and it hoists some of them:
@@ -39,7 +39,7 @@ structure Checked : Prop where
   conds : ∀ tf ∈ W.p, FnConds W tf
   loopFn : ∀ tf ∈ W.p, loopFnB (loopTable W.p) tf = true
   loop : ∀ tf ∈ W.p, ∀ pf, W.PlacedAs tf pf → loopB (loopTable W.p) tf pf = true
-  tables : ∀ tf ∈ W.p, ∀ pf, W.PlacedAs tf pf → tablesB W.slots pf.fn.body = true
+  tables : ∀ tf ∈ W.p, ∀ pf, W.PlacedAs tf pf → tablesB W.slots tf.core.id pf.fn.body = true
 
 /-- **`l` is the emitted code of `pf` with hints the modedness check accepts**: `pf`'s name, operations and frame
 size, any hints with which the program's function placed as `pf` is moded. -/

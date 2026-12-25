@@ -31,7 +31,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 # `verify_keccak`'s cursor
 
 `VkQ J`: at an instance of `verify_keccak`, its cursor is `stream·g^p`, its table's log-height `τ` (`tau_g = g^τ`,
-`9 ≤ τ ≤ vkTauMax`), and `p + vkWords τ ≤ 8192`: room for the word before its first layer, its twelve layers, each
+`9 ≤ τ ≤ vkTauMax`), and `p + vkWords τ ≤ 4096`: room for the word before its first layer, its twelve layers, each
 reading `83 + 2(τ - 3)` words, the pack rounds' `8`, its loop's two a round over `τ - 4` rounds, and the slot rounds'
 and slices' `vkTail`. `VkQAll`, `VkQ` at every honest instance, is its caller `verify_sub`'s to give.
 
@@ -62,7 +62,7 @@ def VkQ (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_keccak» σ bufs kids →
     ∃ p τ, σ (.n (val% «verify_keccak» "cursor@1")) = σ (.n (val% «verify_keccak» "stream")) * gen ^ p ∧
       σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ ∧ 9 ≤ τ ∧ τ ≤ CoreMode.Own.verify_keccak.vkTauMax ∧
-      p + vkWords τ ≤ 8192
+      p + vkWords τ ≤ 4096
 
 /-- **`VkQ` at every honest instance**, of every reference that holds. -/
 def VkQAll : Prop :=
@@ -81,7 +81,7 @@ def VkLQ (r : PRef) (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_keccak_loop0» σ bufs kids →
     ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧ σ (.n (val% «verify_keccak_loop0» "xt")) = gen ^ j ∧
       σ (.n (val% «verify_keccak_loop0» "bound")) = gen ^ n ∧ j < n ∧ n < 32 ∧
-      LoadHolds r.img.read (σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "xt")) ^ 5) 1 (refMem r.img (a + vkD) * gen ^ q) ∧ q + 2 * (n - j) ≤ 8192
+      LoadHolds r.img.read (σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "xt")) ^ 5) 1 (refMem r.img (a + vkD) * gen ^ q) ∧ q + 2 * (n - j) ≤ 4096
 
 end
 
@@ -124,7 +124,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
   suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧ σ (.n (val% «verify_keccak_loop0» "xt")) = gen ^ j ∧
       σ (.n (val% «verify_keccak_loop0» "bound")) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧
       LoadHolds r.img.read (σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "xt")) ^ 5) 1 (refMem r.img (a + vkD) * gen ^ q) ∧
-      q + 2 * (n - j) ≤ 8192 by
+      q + 2 * (n - j) ≤ 4096 by
     obtain ⟨a, j, n, q, h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
     obtain ⟨j', hj', h0'⟩ := loop_ctr_lt hr hJS hJt vkL_find hll hel hpl h4 (by omega)
     obtain rfl : j = j' := Value.gen_pow_inj (by omega) (by omega) (h3.symm.trans h0')

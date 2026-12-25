@@ -67,6 +67,13 @@ theorem evs_noHint {σ : Val} {pre : List Stmt} (h : pre.filterMap hintS = []) :
     rcases he with rfl | rfl
     · exact ⟨trivial, fun _ => trivial⟩
     · split <;> exact ⟨trivial, fun _ => trivial⟩
+  | ite c z n =>
+    match z, n with
+    | [], [] =>
+      simp only [Main.slEvs, List.mem_singleton] at he
+      subst he
+      exact ⟨trivial, fun _ => trivial⟩
+    | _ :: _, _ | [], _ :: _ => simp [Main.slEvs] at he
   | _ => simp [Main.slEvs] at he
 
 /-- **A straight run whose hints are none computed** is exact, on every reader. -/
@@ -91,6 +98,13 @@ theorem evs_exact_of_hints {σ : Val} {pre : List Stmt}
     rcases he with rfl | rfl
     · trivial
     · split <;> trivial
+  | ite c z n =>
+    match z, n with
+    | [], [] =>
+      simp only [Main.slEvs, List.mem_singleton] at he
+      subst he
+      trivial
+    | _ :: _, _ | [], _ :: _ => simp [Main.slEvs] at he
   | _ => simp [Main.slEvs] at he
 
 theorem sqLoopPre_hints (lv : OsLv) (name : FnId) : (sqLoopPre lv name).filterMap hintS = [] := by

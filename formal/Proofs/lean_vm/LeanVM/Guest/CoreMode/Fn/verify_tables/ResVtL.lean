@@ -64,7 +64,7 @@ def VtLQ (r : PRef) (J : Inst) : Prop :=
           (σ (.n (val% «verify_tables_loop0» "zc_rounds")) *
             σ (.n (val% «verify_tables_loop0» "xk")) ^ 3) 1
         (refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q) ∧
-      q + 3 * (n - j) ≤ 8192
+      q + 3 * (n - j) ≤ 4096
 
 def l10ArgsV : List V :=
     [.n (val% «verify_tables» "s52#2"), .n (val% «verify_tables» "g_zc_n"),
@@ -205,7 +205,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
       σ (.n 0) = gen ^ j ∧ σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 34 ∧
       LoadHolds r.img.read (σ (.n 2) * σ (.n 0) ^ 3) 1
           (refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q) ∧
-      q + 3 * (n - j) ≤ 8192 by
+      q + 3 * (n - j) ≤ 4096 by
     obtain ⟨a, j, n, q, h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
     obtain ⟨j', hj', h0'⟩ := loop_ctr_lt hr hJS hJt find_l10 hll hel hpl h4 (h6.trans (by norm_num))
     obtain rfl : j = j' := Value.gen_pow_inj (by omega) (by omega) (h3.symm.trans h0')

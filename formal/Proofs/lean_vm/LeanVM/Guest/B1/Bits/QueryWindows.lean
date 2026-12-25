@@ -301,14 +301,14 @@ theorem qwShape_all : ∀ p ∈ queryWindowsShapes, QwShape p.2.1 p.2.2 := by de
 
 /-! ## Range checks and table reads -/
 
-theorem qwBound_eq {w : ℕ} (hw : w ≤ 11) :
+theorem qwBound_eq {w : ℕ} (hw : w ≤ 8) :
     qwBound w = ofK (Parameters.addressOfIndex (2 ^ w - 1)) := by
-  have : 2 ^ w ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) hw
+  have : 2 ^ w ≤ 2 ^ 8 := Nat.pow_le_pow_right (by decide) hw
   rw [qwBound, gpowK_eq (by unfold u128Bound; omega), ofK_eq_ofLimbs]
 
 /-- A range check against `g^(K-1)` on a memory of at most `2^32` words: `x = g^e`, `e < K`. -/
 theorem qw_rc {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {x y t1 t2 : E} {K : ℕ} (hK1 : 1 ≤ K)
-    (hK : K ≤ 2 ^ 11) (h1 : LoadHolds L.read x 0 t1)
+    (hK : K ≤ 2 ^ 8) (h1 : LoadHolds L.read x 0 t1)
     (hk : ofK (Parameters.addressOfIndex (K - 1)) = x * y) (h3 : LoadHolds L.read y 0 t2) :
     ∃ e < K, x = gen ^ e := by
   have hκ64 : κ < 64 := by omega
@@ -331,27 +331,27 @@ section reads
 variable {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) {σ : Val} (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs"))))
 include hκ hrd hT
 
-theorem qwRead_sound {c : V} {start w k : ℕ} (hw : w ≤ 11)
+theorem qwRead_sound {c : V} {start w k : ℕ} (hw : w ≤ 8)
     (h : qwAH rd σ (qwRead c start w k).1) :
     ∃ n < 2 ^ w, σ c = gen ^ n ∧ σ (qwRead c start w k).2.2 = eOfNat n := by
   simp only [qwRead, qwAH_cons, qwAH_nil, Atom.Holds, hrd] at h ⊢
   obtain ⟨-, hk, ⟨r1, r2, r3⟩, hm, hl, -⟩ := h
-  have h2w : 2 ^ w ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) hw
+  have h2w : 2 ^ w ≤ 2 ^ 8 := Nat.pow_le_pow_right (by decide) hw
   obtain ⟨n, hn, hc⟩ := qw_rc hκ L (K := 2 ^ w) Nat.one_le_two_pow h2w r1
     (by rw [← qwBound_eq hw, ← hk, r2]) r3
   refine ⟨n, hn, hc, ?_⟩
   rw [hm, hc, loadHolds_mul_gen_pow, Nat.add_zero] at hl
   exact loadHolds_unique hl (hT n (lt_of_lt_of_le hn h2w))
 
-theorem qwSplit_sound {c : V} {start a w k : ℕ} (ha1 : 1 ≤ a) (ha : a < w) (hw : w ≤ 11)
+theorem qwSplit_sound {c : V} {start a w k : ℕ} (ha1 : 1 ≤ a) (ha : a < w) (hw : w ≤ 8)
     (h : qwAH rd σ (qwSplit c start a w k).1) :
     ∃ n1 < 2 ^ a, ∃ n2 < 2 ^ (w - a), σ c = gen ^ (n1 + 2 ^ a * n2) ∧
       σ (qwSplit c start a w k).2.2.1 = eOfNat n1 ∧ σ (qwSplit c start a w k).2.2.2 = eOfNat n2 := by
   simp only [qwSplit, qwAH_append, qwAH_cons, qwAH_nil, Atom.Holds, hrd] at h ⊢
   obtain ⟨⟨⟨-, -, hk2, ⟨r1, r2, r3⟩, hk6, ⟨s1, s2, s3⟩, -⟩, hsq⟩, hc, hm1, hl1, hm2, hl2, -⟩ := h
   have hsv := qwSquares_val hsq
-  have h2a : 2 ^ a ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) (by omega)
-  have h2b : 2 ^ (w - a) ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) (by omega)
+  have h2a : 2 ^ a ≤ 2 ^ 8 := Nat.pow_le_pow_right (by decide) (by omega)
+  have h2b : 2 ^ (w - a) ≤ 2 ^ 8 := Nat.pow_le_pow_right (by decide) (by omega)
   obtain ⟨n1, hn1, hc1⟩ := qw_rc hκ L (K := 2 ^ a) Nat.one_le_two_pow h2a r1
     (by rw [← qwBound_eq (by omega), ← hk2, r2]) r3
   obtain ⟨n2, hn2, hc2⟩ := qw_rc hκ L (K := 2 ^ (w - a)) Nat.one_le_two_pow h2b s1
@@ -381,7 +381,7 @@ theorem qwWindow_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : R
     (hrd : rd = L.read) {σ : Val}
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) {d cd base cut at0 : ℕ}
     {w0 : Option ℕ} {i k : ℕ} {lo hi : Option V}
-    (hw : (qwWin d cd i).2 ≤ 11)
+    (hw : (qwWin d cd i).2 ≤ 8)
     (h : qwAH rd σ (qwWindow d cd base cut at0 w0 i k lo hi).1) :
     ∃ n < 2 ^ (qwWin d cd i).2, σ (qwCell w0 at0 i k) = gen ^ n ∧
       qwOpt σ (qwWindow d cd base cut at0 w0 i k lo hi).2.2.1 =
@@ -434,7 +434,7 @@ theorem qwWindows_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : 
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs")))) {d cd base cut at0 : ℕ}
     {w0 : Option ℕ} :
     ∀ (i m k : ℕ) (lo hi : Option V),
-      (∀ t < m, 1 ≤ (qwWin d cd (i + t)).2 ∧ (qwWin d cd (i + t)).2 ≤ 11) →
+      (∀ t < m, 1 ≤ (qwWin d cd (i + t)).2 ∧ (qwWin d cd (i + t)).2 ≤ 8) →
       qwAH rd σ (qwWindows d cd base cut at0 w0 i m k lo hi).1 →
       ∃ ns : ℕ → ℕ, (∀ t < m, ns t < 2 ^ (qwWin d cd (i + t)).2 ∧
           σ ((qwCells d cd base cut at0 w0 i m k lo hi).getD t (.n 0)) = gen ^ ns t) ∧

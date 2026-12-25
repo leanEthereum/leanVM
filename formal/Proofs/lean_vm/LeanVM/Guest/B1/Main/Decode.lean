@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.Decode
 
-  The decoders of `main`'s witness against the filled coverage table: the marks, the running
+  The decoders of `main`'s witness against the claim tables' marks: the marks, the running
   counts, the child of a mark, the slot of a mark, a segment's count in a region.
 -/
 
@@ -13,9 +13,9 @@ import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.B1.Main.Basic
 
 /-!
-# The decoders, read off the coverage table
+# The decoders, read off the claim tables' marks
 
-With the coverage table filled (`Writers` of `writers`, every slot its writer's, `Writers.onto`):
+With the claim tables covered (`Writers` of `writers`, every slot its writer's, `Writers.onto`):
 `markOf` is the mark of the slot's writer (`markAt_sl`), `countOf` the base `a c` (`countOf_eq`),
 a list's slots in a region (`kidSlots_eq`: its count, and by slot or by mark its slots), so a
 child's statement, its three lists each in its region, is its records' (`kidStmt_eq`).
@@ -60,12 +60,14 @@ theorem countOf_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ
     (hc : c ≤ lg σ 9) : countOf rd σ c = (segsOf σ K).a c := by
   have hb := a_lt MF hK hc
   unfold countOf
-  rw [cellAt_eq_memAt, memAt_of_load (written_eq MF hK c hc), gLog_gen_pow (by omega)]
+  rw [cellAt_eq_memAt, memAt_of_load (written_eq MF hK c hc), gLog_mark (by omega)]
 
 /-! ## The marks -/
 
-theorem markOf_eq (s : ℕ) : markOf rd σ s = markAt rd (σ (.n (val% «main» "cover"))) s := by
-  unfold markOf markAt; rw [cellAt_eq_memAt]
+theorem markOf_eq (MF : MainFacts C rd σ) (s : ℕ) :
+    markOf rd σ s = markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
+      (σ (.n (val% «main» "pc_table"))) (LXS σ) (LSS σ) s := by
+  unfold markOf markAt; rw [lxSlots_eq MF, lsSlots_eq MF]
 
 /-! ## A list's slots in a region -/
 
@@ -150,10 +152,12 @@ variable {rx rs rp : ℕ → ℕ}
 /-- The writer of a slot of the table, its mark in child `c`'s segment: one of the child's, of the
 list of the slot's region. -/
 theorem kid_writer
-    (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ K) (LXS σ) (LSS σ) (LPS σ) (slOf σ K rx rs rp)) {c s : ℕ}
+    (hW : MainWriters rd σ K rx rs rp) {c s : ℕ}
     (hc : c < lg σ 9) (hs : s < LXS σ + LSS σ + LPS σ)
-    (h1 : (segsOf σ K).a c ≤ markAt rd (σ (.n (val% «main» "cover"))) s)
-    (h2 : markAt rd (σ (.n (val% «main» "cover"))) s < (segsOf σ K).a (c + 1)) :
+    (h1 : (segsOf σ K).a c ≤ markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
+      (σ (.n (val% «main» "pc_table"))) (LXS σ) (LSS σ) s)
+    (h2 : markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
+      (σ (.n (val% «main» "pc_table"))) (LXS σ) (LSS σ) s < (segsOf σ K).a (c + 1)) :
     (s < LXS σ → ∃ j < (K c).ex, (K c).ox j = s) ∧
       (LXS σ ≤ s → s < LXS σ + LSS σ → ∃ j < (K c).es, LXS σ + (K c).os j = s) ∧
       (LXS σ + LSS σ ≤ s → ∃ j < (K c).ep, LXS σ + LSS σ + (K c).op j = s) := by
@@ -178,10 +182,10 @@ theorem kid_writer
     rw [← slOf_p (rx := rx) (rs := rs) (rp := rp) hc (by omega)]
     congr 1; omega
 
-/-- **Child `c`'s three lists' slots, read off the coverage table**: each region's count of the
+/-- **Child `c`'s three lists' slots, read off the claim tables' marks**: each region's count of the
 list's marks is the list's length, and `kidSlots` reads the list's slots in order. -/
 theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c))
-    (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ K) (LXS σ) (LSS σ) (LPS σ) (slOf σ K rx rs rp)) {c : ℕ}
+    (hW : MainWriters rd σ K rx rs rp) {c : ℕ}
     (hc : c < lg σ 9) :
     (segCount rd σ 0 (LXS σ) ((segsOf σ K).a c) ((segsOf σ K).a (c + 1)) = (K c).ex ∧
       kidSlots rd σ 0 (LXS σ) ((segsOf σ K).a c) ((segsOf σ K).a (c + 1)) =
@@ -199,13 +203,14 @@ theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ 
     rw [← htot]; exact (segsOf σ K).a_mono (by omega)
   have hsucc : (segsOf σ K).a (c + 1) = (segsOf σ K).a c + ((K c).ex + (K c).es + (K c).ep) := by
     rw [Segs.a_succ, segsOf_ex, segsOf_es, segsOf_ep]
-  have hmk : ∀ s, markOf rd σ s = markAt rd (σ (.n (val% «main» "cover"))) s := fun s => markOf_eq s
+  have hmk : ∀ s, markOf rd σ s = markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
+      (σ (.n (val% «main» "pc_table"))) (LXS σ) (LSS σ) s := fun s => markOf_eq MF s
   refine ⟨?_, ?_, ?_⟩
   · -- the leanXMSS list
     exact kidSlots_eq (rd := rd) (σ := σ) (lo := 0) (len := LXS σ)
       (a := (segsOf σ K).a c) (b := (segsOf σ K).a (c + 1)) (mono := (K c).mx) (K c).ox
       (fun j hj => by
-        refine ⟨(kid_wx MF hK hc hj).1, ?_⟩
+        refine ⟨(kid_wx MF hK hc hj).slot_lt, ?_⟩
         rw [Nat.zero_add, hmk, ← slOf_x (rx := rx) (rs := rs) (rp := rp) hc hj,
           markAt_sl hW (by omega),
           (segsOf σ K).wmark_x hcN (by omega) (by rw [segsOf_ex]; omega), segsOf_mx]
@@ -215,7 +220,7 @@ theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ 
           ← slOf_x (rx := rx) (rs := rs) (rp := rp) hc hj] at h
         have := hW.inj _ (by omega) _ (by omega) h
         omega)
-      (hK c hc).xlist.mono (by omega)
+      (fun hm _ _ hij hj => (hK c hc).xlist.slot_mono hm hij hj) (by omega)
       (fun s hs h1 h2 => by
         rw [Nat.zero_add, hmk] at h1 h2
         exact (kid_writer hW hc (by omega) h1 h2).1 hs)
@@ -223,7 +228,7 @@ theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ 
     exact kidSlots_eq (rd := rd) (σ := σ) (lo := LXS σ) (len := LSS σ)
       (a := (segsOf σ K).a c + (K c).ex) (b := (segsOf σ K).a (c + 1)) (mono := (K c).ms) (K c).os
       (fun j hj => by
-        refine ⟨(kid_ws MF hK hc hj).1, ?_⟩
+        refine ⟨(kid_ws MF hK hc hj).slot_lt, ?_⟩
         rw [hmk, ← slOf_s (rx := rx) (rs := rs) (rp := rp) hc hj, markAt_sl hW (by omega),
           (segsOf σ K).wmark_s hcN (by rw [segsOf_ex]; omega)
             (by rw [segsOf_ex, segsOf_es]; omega), segsOf_ms, segsOf_ex]
@@ -234,7 +239,7 @@ theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ 
           rw [slOf_s hc hi, slOf_s hc hj, h]
         have := hW.inj _ (by omega) _ (by omega) h'
         omega)
-      (hK c hc).slist.mono (by omega)
+      (fun hm _ _ hij hj => (hK c hc).slist.slot_mono hm hij hj) (by omega)
       (fun s hs h1 h2 => by
         rw [hmk] at h1 h2
         obtain ⟨j, hj, he⟩ :=
@@ -245,7 +250,7 @@ theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ 
       (a := (segsOf σ K).a c + (K c).ex + (K c).es) (b := (segsOf σ K).a (c + 1))
       (mono := (K c).mp) (K c).op
       (fun j hj => by
-        refine ⟨(kid_wp MF hK hc hj).1, ?_⟩
+        refine ⟨(kid_wp MF hK hc hj).slot_lt, ?_⟩
         rw [hmk, ← slOf_p (rx := rx) (rs := rs) (rp := rp) hc hj, markAt_sl hW (by omega),
           (segsOf σ K).wmark_p hcN (by rw [segsOf_ex, segsOf_es]; omega)
             (by rw [Segs.a_succ, segsOf_ex, segsOf_es, segsOf_ep]; omega), segsOf_mp, segsOf_ex,
@@ -257,15 +262,15 @@ theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ 
           rw [slOf_p hc hi, slOf_p hc hj, h]
         have := hW.inj _ (by omega) _ (by omega) h'
         omega)
-      (hK c hc).plist.mono (by omega)
+      (fun hm _ _ hij hj => (hK c hc).plist.slot_mono hm hij hj) (by omega)
       (fun s hs h1 h2 => by
         rw [hmk] at h1 h2
         obtain ⟨j, hj, he⟩ := (kid_writer hW hc (by omega) (by omega) h2).2.2 (by omega)
         exact ⟨j, hj, by omega⟩)).2
 
-/-- **Child `c`'s statement, read off the coverage table**, is its records'. -/
+/-- **Child `c`'s statement, read off the marks**, is its records'. -/
 theorem kidStmt_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c))
-    (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ K) (LXS σ) (LSS σ) (LPS σ) (slOf σ K rx rs rp)) {c : ℕ}
+    (hW : MainWriters rd σ K rx rs rp) {c : ℕ}
     (hc : c < lg σ 9) :
     kidStmt rd σ c =
       ⟨⟨(List.range (K c).ex).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j),

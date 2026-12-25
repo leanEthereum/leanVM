@@ -370,18 +370,18 @@ theorem oqLoopSibs_at {sh q j : ℕ} (hsh : sh < nShapes) (hq : q < 2) (hj : j <
   simp only [natSeq_eq, h3, h4, row_val, oqSibVals, List.getD_map_range _ hj]
 
 /-- The first position's row value `j` in the frame of `level0_row`'s arm `z`. -/
-theorem l0Row_at {z j : ℕ} (hz : z < 64) (hj : j < 64) :
-    siteAt cellTabs.l0Row (z * 64 + j) = cellOf (level0RowFns.getD z 1) (2 + j) := by
+theorem l0Row_at {z j : ℕ} (hz : z < 128) (hj : j < 32) :
+    siteAt cellTabs.l0Row (z * 32 + j) = cellOf (level0RowFns.getD z 1) (l0Cell z l0B j) := by
   refine (siteAt_rows (l0RowCells_ok conts) hz hj).trans ?_
-  rw [row_val, getD_range_lt hj]
+  rw [row_val, List.getD_map_range _ hj, Nat.zero_add]
 
 /-- A level-0 iteration's row `q`'s value `j` in the frame of `level0_rows`' arm `z`. -/
-theorem l0Rows_at {z q j : ℕ} (hz : z < 64) (hq : q < 2) (hj : j < 64) :
-    siteAt cellTabs.l0Rows ((z * 2 + q) * 64 + j) =
-      cellOf (level0RowsFns.getD z 1) (l0Base z q + j) := by
+theorem l0Rows_at {z q j : ℕ} (hz : z < 128) (hq : q < 2) (hj : j < 32) :
+    siteAt cellTabs.l0Rows ((z * 2 + q) * 32 + j) =
+      cellOf (level0RowsFns.getD z 1) (l0Cell z (l0Base z q) j) := by
   obtain ⟨h3, h4⟩ := key_div (j := z) hq
   refine (siteAt_rows (l0RowsCells_ok conts) (key_lt hz hq) hj).trans ?_
-  simp only [natSeq_eq, h3, h4, row_val, getD_range_lt hj]
+  simp only [natSeq_eq, h3, h4, row_val, List.getD_map_range _ hj, Nat.zero_add]
 
 end Whir
 
@@ -428,8 +428,8 @@ theorem pcsLoopWords_at {i w t : ℕ} (hi : i < 2) (hw1 : 1 ≤ w) (hw4 : w ≤ 
   simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add]
   rw [show w - 1 + 1 = w by omega]
 
-/-- Word `t` of the row in `pcs_leaf0`'s frame. -/
-theorem pcsLeaf0Row_at {t : ℕ} (ht : t < pcsLanes0) :
+/-- Cell `t` of the row in `pcs_leaf0`'s frame. -/
+theorem pcsLeaf0Row_at {t : ℕ} (ht : t < pcsLanes0 / 2) :
     siteAt cellTabs.pcsLeaf0Row t = cellOf (leafFn 0) (leafRowVal 0 + t) :=
   siteAt_line (pcsLeaf0Row_ok conts) ht
 

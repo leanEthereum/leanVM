@@ -112,6 +112,11 @@ theorem holds_set_const {o c0 c1 c2 : ℕ}
     (h : Holds Γ.L pc fp (Γ.R (.set o (.const c0 c1 c2)))) : wd Γ.L fp o = Core.word c0 c1 c2 :=
   wd_of_read h
 
+/-- A `SET` of a pc of the function. -/
+theorem holds_set_local {pc o i : ℕ} (hpow : Γ.l.PowOk) (hlt : Γ.pc0 + i < 2 ^ 128)
+    (h : Holds Γ.L pc fp (Γ.R (.set o (.local i)))) : wd Γ.L fp o = Γ.tgt i :=
+  (wd_of_read h).trans (Γ.l.immediateWord_pow hpow hlt)
+
 theorem holds_xor {a b c : ℕ} (h : Holds Γ.L pc fp (Γ.R (.xor a b c))) :
     wd Γ.L fp c = wd Γ.L fp a + wd Γ.L fp b := by
   obtain ⟨va, vb, ha, hb, hc⟩ := h

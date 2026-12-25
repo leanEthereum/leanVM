@@ -141,7 +141,7 @@ theorem mainGoalsRR_kidStE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation b
   rw [hq rd, kidStPopsH]
   have hv' : t.Valid coreProgram rd ((hm fs fp iv s w).kidStArgs (gen ^ 0)) rets := by
     rw [pow_zero]; exact hv
-  exact kidStFrom_popsS (Cr := hP fs fp iv s w 8) (D := hP fs fp iv s w 5) (nk := w.children.length)
+  exact kidStFrom_popsS (Cr := hP fs fp iv s w 7) (D := hP fs fp iv s w 4) (nk := w.children.length)
     (defer := fun c => (hKid s w c).defer) (da := fun c => (hKid s w c).da)
     (fun _ _ h => h.2) (fun _ _ h => h.2) (fun _ _ h => h.2) (by omega) rfl rfl rfl
     (fun c hc => ⟨(hk c hc).defer_len, ((hk c hc).mem rd hM).2.2.2.2.2.2, ((hk c hc).mem rd hM).2.2.1,

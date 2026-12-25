@@ -15,8 +15,8 @@ public import LeanVM.Guest.Child.Reads
 * `runTyped_reads`: a typed run of a program of `n` reads takes at most `n` scalars off its
   stream (`Child.run_reads`, for the typed run).
 * **`typed_scalars_le`**: the deferring verifier's typed run takes at most
-  `childStreamCap = 8192` scalars.
-* **`length_childBytes_le`**: the proof's bytes of an accepted child are at most `24 * 8192` and
+  `childStreamCap = 4096` scalars.
+* **`length_childBytes_le`**: the proof's bytes of an accepted child are at most `24 * 4096` and
   its openings' bytes (`phasesBytes`).
 -/
 
@@ -91,7 +91,7 @@ theorem runTyped_reads (H : Bytes → Digest256) (F : KeccakState → KeccakStat
 variable {bytecode : List K} {iv publicInput : Digest256} {claim : BytecodeClaim} {xs : List E}
   {os : List (List Opening)} {st' : TypedState}
 
-/-- **The deferring verifier's typed run takes at most `8192` scalars.** -/
+/-- **The deferring verifier's typed run takes at most `4096` scalars.** -/
 theorem typed_scalars_le
     (h : runTyped (m := Id) keccak256 keccakF1600
         (deferringVerifierProgram claim bytecode publicInput)
@@ -106,7 +106,7 @@ theorem typed_scalars_le
   have := childReads_le
   omega
 
-/-- **An accepted child's proof is short**: at most `24` bytes each of `8192` scalars, and its
+/-- **An accepted child's proof is short**: at most `24` bytes each of `4096` scalars, and its
 openings' bytes. -/
 theorem length_childBytes_le
     (h : runTyped (m := Id) keccak256 keccakF1600

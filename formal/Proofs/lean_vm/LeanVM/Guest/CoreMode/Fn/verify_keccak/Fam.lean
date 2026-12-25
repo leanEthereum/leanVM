@@ -85,9 +85,9 @@ def vkAt (τ : ℕ) : CRes → Bool
 
 /-- **`verify_keccak`'s family** (`EndExec.vkQC_inst`): a read `c < vkRd` words past step `s`'s returned cursor
 (`vkCurs`), or `c < vkTail` past its opening's last cursor (`vkOpen`), one of its stream's, parameter `stream`'s
-`[0, 8192)`; else a residual that holds at every `τ` of `[9, 28]` (`vkAt`); either under branch conditions. -/
+`[0, 4096)`; else a residual that holds at every `τ` of `[9, 28]` (`vkAt`); either under branch conditions. -/
 def vkQC (fn : Fn) : CRes → Bool
-  | .sub c q => fn.id == fn_idx% «verify_keccak» && decide (q = ⟨⟨[(val% «verify_keccak» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) &&
+  | .sub c q => fn.id == fn_idx% «verify_keccak» && decide (q = ⟨⟨[(val% «verify_keccak» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) &&
       match c.bases with
       | [(x, 1)] => ((List.range 12).any fun s ↦ Nat.beq (vkCurs.getD s 0) x && decide (c.off < vkRd)) ||
           (Nat.beq x vkOpen && decide (c.off < vkTail))

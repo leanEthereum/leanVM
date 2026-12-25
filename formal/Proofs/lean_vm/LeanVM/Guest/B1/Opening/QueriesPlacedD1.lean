@@ -23,7 +23,7 @@ class `tie j` (`walk_link`: `0` the first, `1` a larger cap leaf than the path b
 parting from it at level `t`, `pd + 2` at its position), its position `qs j`, row `rows j`,
 siblings below the cap `sibs j` (`oqQW`), and the address `eb j` of its windows' run. The caller's
 buffers are at `g^ecap` (the cap, offset to its leaves), `g^eflags` (the flags, offset likewise),
-`g^eeqw` (the eq table of the level's challenges), `g^equeries` (the records) and `g^etabs` (the
+`g^eeqw` (what the rows fold by, `FoldTabAt`), `g^equeries` (the records) and `g^etabs` (the
 window tables).
 
 * `OqStatic`: the opening's facts: each path's slot, range and lengths, and its tie to the path
@@ -67,14 +67,14 @@ def OqStatic (s : Oq) (cd n : ℕ) (slot tie qs : ℕ → ℕ) (rows : ℕ → L
       TiedAt s.pd t (oqQW qs rows sibs j) (oqQW qs rows sibs (j + 1))) ∨
     (tie (j + 1) = s.pd + 2 ∧ oqQW qs rows sibs (j + 1) = oqQW qs rows sibs j)
 
-/-- **What the memory holds of the caller's words**: the eq table of the challenges at `eqw`, the split
+/-- **What the memory holds of the caller's words**: the weights of the challenges at `eqw` (`FoldTabAt`), the split
 tables at `tabs`, and for each path `j < D` its record: the position, the windows' pointer
 `g^(eb j)` and the windows there, the mark `oqMark odd j` and the row's fold; its cap leaf and flag
 (at `cap` and `flags`, offset to the cap's leaves) when its tie reads them. -/
 def OqLinMem (rd : Reader) (s : Oq) (cd : ℕ) (cap flags eqw queries tabs : E)
     (alphas : List E) (slot tie qs : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest256) (eb : ℕ → ℕ) (odd D : ℕ) : Prop :=
-  EqwAt rd eqw alphas ∧ SplitTabs rd tabs ∧
+  FoldTabAt rd s.base eqw alphas ∧ SplitTabs rd tabs ∧
     ∀ j < D, LoadHolds rd queries (slot j) (eOfNat (qs j)) ∧
       LoadHolds rd queries (qWins + slot j) (ofK (Parameters.addressOfIndex (eb j))) ∧
       (∀ i < qwN (s.pd + cd) cd, LoadHolds rd (ofK (Parameters.addressOfIndex (eb j))) i
@@ -86,7 +86,7 @@ def OqLinMem (rd : Reader) (s : Oq) (cd : ℕ) (cap flags eqw queries tabs : E)
 /-- **Where those words lie**: in the region `R`. -/
 def OqLinReg (R : ℕ → Prop) (s : Oq) (cd : ℕ) (ecap eflags eeqw equeries etabs : ℕ)
     (slot tie qs eb : ℕ → ℕ) (D : ℕ) : Prop :=
-  (∀ l < 2 ^ s.folds, R (eeqw + l)) ∧ (∀ e < 2 * splitTabLen, R (etabs + splitTab + e)) ∧
+  (∀ l < foldTabLen s.base s.folds, R (eeqw + l)) ∧ (∀ e < 2 * splitTabLen, R (etabs + splitTab + e)) ∧
     ∀ j < D, R (equeries + slot j) ∧ R (equeries + (qWins + slot j)) ∧
       R (equeries + (qMark + slot j)) ∧ R (equeries + (qFold + slot j)) ∧
       (∀ i < qwN (s.pd + cd) cd, R (eb j + i)) ∧
@@ -112,7 +112,7 @@ def oqRowE (s : Oq) (row : List K) : Pop :=
 def oqPosE (s : Oq) (slot tie : ℕ → ℕ) (W : ℕ → QW) (j : ℕ) : List Pop :=
   [oqSlotE slot tie j, oqRowE s (W j).2.1] ++ oqSibsE s.pd (W j).2.2
 
-/-- Level 0's odd first position's entries: its slot, its row past its `z` zeros, its siblings. -/
+/-- Level 0's odd first position's entries: its slot, its row's cells past those of its `z` zeros, its siblings. -/
 def oqFirstE (s : Oq) (z : ℕ) (slot tie : ℕ → ℕ) (W : ℕ → QW) : List Pop :=
   [oqSlotE slot tie 0, l0RowPop z (W 0).2.1] ++ oqSibsE s.pd (W 0).2.2
 

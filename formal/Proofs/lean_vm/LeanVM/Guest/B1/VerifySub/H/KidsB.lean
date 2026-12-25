@@ -31,7 +31,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem winTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
     WinTabs rd (ptr sqE * gen ^ winTabAt) := by
-  have hr : ∀ o < 3052, LoadHolds rd (ptr sqE) o (expTabWord o) := by
+  have hr : ∀ o < 1260, LoadHolds rd (ptr sqE) o (expTabWord o) := by
     intro o ho
     have := h _ List.mem_cons_self o (by rw [length_expTabAllWords]; exact ho)
     simpa [expTabAllWords] using this

@@ -40,9 +40,9 @@ open LeanVM.Guest.B1.Digest (valid_holds genMulOk genMul_sound isAddAt add_sound
 
 /-- `main_loop5`'s counter, its successor and its guard, checked by evaluation. -/
 theorem lp_chk : lpPre.all Digest.Stmt.flat = true ∧
-    genMulOk (atomsIn lpPre) (.n (val% «main_loop5» "s6#4")) (.n (val% «main_loop5» "xp")) = true ∧
-    genMulOk (atomsIn lpPre) (.n (val% «main_loop5» "s6#1")) (.n (val% «main_loop5» "xp")) = true ∧
-    (atomsIn lpPre).any (isAddAt (.n (val% «main_loop5» "s6#2")) (.n (val% «main_loop5» "s6#1"))
+    genMulOk (atomsIn lpPre) (.n (val% «main_loop5» "s9#4")) (.n (val% «main_loop5» "xp")) = true ∧
+    genMulOk (atomsIn lpPre) (.n (val% «main_loop5» "s9#1")) (.n (val% «main_loop5» "xp")) = true ∧
+    (atomsIn lpPre).any (isAddAt (.n (val% «main_loop5» "s9#2")) (.n (val% «main_loop5» "s9#1"))
       (.n (val% «main_loop5» "bound"))) = true := by
   decide +kernel
 
@@ -56,7 +56,7 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
     {rest : List E} (h34 : nrp < 2 ^ 34) (hn : rest.getD 0 0 = gen ^ nrp) :
     ∀ m j (t : Tree) (rets : List E), j + m = nrp → t.Valid coreProgram rd (gen ^ j :: rest) rets →
       LpFrom slot Pps m j t → SameStreams (t.pops coreProgram rd)
-        ((List.range' j m).flatMap fun i => ("pcs_raw_index", [gen ^ slot i]) :: pp i) := by
+        ((List.range' j m).flatMap fun i => ("pcs_raw_index", [gen ^ (B1.Digest.slotCells * slot i)]) :: pp i) := by
   intro m
   induction m with
   | zero => intro _ _ _ _ _ h; exact h.elim
@@ -74,12 +74,12 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
   cases hw
   rw [lp_calls σ] at hkv
   -- the valuation
-  have hpar : ((List.range 9).map V.n).map σ = gen ^ j :: rest := by rw [← lp_params]; exact hp0
-  have pr : ∀ i (hi : i < 9), σ (.n i) = (gen ^ j :: rest).getD i 0 := by
+  have hpar : ((List.range 7).map V.n).map σ = gen ^ j :: rest := by rw [← lp_params]; exact hp0
+  have pr : ∀ i (hi : i < 7), σ (.n i) = (gen ^ j :: rest).getD i 0 := by
     intro i hi
     rw [← hpar, List.getD_eq_getElem _ _ (by simpa using hi)]
     simp
-  have hrest : ((List.range 9).map V.n).tail.map σ = rest := by
+  have hrest : ((List.range 7).map V.n).tail.map σ = rest := by
     have := congrArg List.tail hpar
     rwa [← List.map_tail] at this
   have h0 : σ (.n (val% «main_loop5» "xp")) = gen ^ j := pr 0 (by omega)
@@ -88,8 +88,8 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
   obtain ⟨hflat, hg4, hg1, ha2⟩ := lp_chk
   obtain ⟨hall, -⟩ := holdsList_flat _ hflat _ _ hb
   have hat := atoms_of_flat hall
-  have hnext : σ (.n (val% «main_loop5» "s6#4")) = gen ^ (j + 1) := by rw [genMul_sound hg4 hat, h0, pow_succ]
-  have hguard : σ (.n (val% «main_loop5» "s6#2")) = gen ^ (j + 1) + gen ^ nrp := by
+  have hnext : σ (.n (val% «main_loop5» "s9#4")) = gen ^ (j + 1) := by rw [genMul_sound hg4 hat, h0, pow_succ]
+  have hguard : σ (.n (val% «main_loop5» "s9#2")) = gen ^ (j + 1) + gen ^ nrp := by
     rw [add_sound ha2 hat, genMul_sound hg1 hat, h0, h1, pow_succ]
   -- the callees
   obtain ⟨kv, kt, rfl⟩ : ∃ kv kt, ks = [kv, kt] := by
@@ -101,19 +101,19 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
   obtain ⟨hTv, hTt, -⟩ := hK
   have pv' := hpp j (by omega) kv (hTv rfl)
   have pt : SameStreams (kt.pops coreProgram rd)
-      ((List.range' (j + 1) m).flatMap fun i => ("pcs_raw_index", [gen ^ slot i]) :: pp i) := by
-    by_cases h0' : σ (.n (val% «main_loop5» "s6#2")) = 0
+      ((List.range' (j + 1) m).flatMap fun i => ("pcs_raw_index", [gen ^ (B1.Digest.slotCells * slot i)]) :: pp i) := by
+    by_cases h0' : σ (.n (val% «main_loop5» "s9#2")) = 0
     · have hjm' : j + 1 = nrp := by
         rw [hguard] at h0'
         exact Digest.gen_pow_inj' (by omega) h34 (e_add_eq_zero_iff.mp h0')
       rw [show m = 0 by omega, List.range'_zero, List.flatMap_nil]
-      have : (decide (σ (.n (val% «main_loop5» "s6#2")) ≠ 0)) = false := by simpa using h0'
+      have : (decide (σ (.n (val% «main_loop5» "s9#2")) ≠ 0)) = false := by simpa using h0'
       simp only [this, Bool.false_eq_true, ↓reduceIte] at hvt
       obtain ⟨⟨g, σ', rfl⟩, -⟩ := hvt
       exact SameStreams.refl _
-    · have ht : (decide (σ (.n (val% «main_loop5» "s6#2")) ≠ 0)) = true := by simpa using h0'
+    · have ht : (decide (σ (.n (val% «main_loop5» "s9#2")) ≠ 0)) = true := by simpa using h0'
       simp only [ht, ↓reduceIte] at hvt
-      rw [show lpTailArgs.map σ = σ (.n (val% «main_loop5» "s6#4")) :: ((List.range 9).map V.n).tail.map σ from rfl,
+      rw [show lpTailArgs.map σ = σ (.n (val% «main_loop5» "s9#4")) :: ((List.range 7).map V.n).tail.map σ from rfl,
         hnext, hrest] at hvt
       exact ih (j + 1) kt [] (by omega) hvt (hTt ht)
   rw [Tree.pops_node lp_idx hw', lpEvs, splice_straight _ lpPre_straight, lp_popS]
@@ -130,9 +130,9 @@ theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
       raws.length ≤ slots.length →
       (∀ i, i < raws.length → slot (j + i) = slots.getD i 0) →
       (∀ i (hi : i < raws.length), SameStreams (pp (j + i)) (Hints.pcsStatementHints raws[i].2)) →
-      SameStreams ((List.range' j raws.length).flatMap fun i => ("pcs_raw_index", [gen ^ slot i]) :: pp i)
+      SameStreams ((List.range' j raws.length).flatMap fun i => ("pcs_raw_index", [gen ^ (B1.Digest.slotCells * slot i)]) :: pp i)
         ((raws.zip slots).flatMap fun (raw, slot) ↦
-          ("pcs_raw_index", [Hints.count slot]) :: Hints.pcsStatementHints raw.2)
+          ("pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.pcsStatementHints raw.2)
   | [], _, _, _, _, _ => SameStreams.refl _
   | _ :: _, [], _, hl, _, _ => absurd hl (by simp)
   | r :: raws, s0 :: slots, j, hl, hs, hp => by
@@ -141,8 +141,8 @@ theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
     have p0 : SameStreams (pp j) (Hints.pcsStatementHints r.2) := hp 0 (by simp)
     refine SameStreams.append ?_ (rawP_pushes_sameStreams raws slots (j + 1) (by simpa using hl)
       (fun i hi => ?_) fun i hi => ?_)
-    · show SameStreams (("pcs_raw_index", [gen ^ slot j]) :: pp j)
-        (("pcs_raw_index", [Hints.count s0]) :: Hints.pcsStatementHints r.2)
+    · show SameStreams (("pcs_raw_index", [gen ^ (B1.Digest.slotCells * slot j)]) :: pp j)
+        (("pcs_raw_index", [Hints.count (Prover.slotCells * s0)]) :: Hints.pcsStatementHints r.2)
       rw [e0, gen_pow_count']
       exact (SameStreams.refl [_]).append p0
     · have := hs (i + 1) (by simpa using hi)
@@ -160,7 +160,7 @@ theorem lpFrom_pops_honest {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tre
     {rets : List E} (hv : t.Valid coreProgram rd (1 :: rest) rets) (hT : LpFrom slot Pps raws.length 0 t) :
     SameStreams (t.pops coreProgram rd)
       ((raws.zip slots).flatMap fun (raw, slot) ↦
-        ("pcs_raw_index", [Hints.count slot]) :: Hints.pcsStatementHints raw.2) := by
+        ("pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.pcsStatementHints raw.2) := by
   have hv' : t.Valid coreProgram rd (gen ^ 0 :: rest) rets := by rw [pow_zero]; exact hv
   refine (lpFrom_popsS (pp := fun i => (raws[i]?.map fun r => Hints.pcsStatementHints r.2).getD [])
     (fun i hi t ht => ?_) h34 hn raws.length 0 t rets (by omega) hv' hT).trans

@@ -271,10 +271,10 @@ theorem rcExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp,
   rw [Bool.and_eq_true] at he ⊢
   exact ⟨he.1, any_sub hs he.2⟩
 
-/-- `mulExpS` over a sub-spine holds over the spine. -/
-theorem mulExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp, e ∈ sp')
-    (h : CoreMode.mulExpS v lo hi sp = true) : CoreMode.mulExpS v lo hi sp' = true := by
-  unfold CoreMode.mulExpS at h ⊢
+/-- `mulRcExpS` over a sub-spine holds over the spine. -/
+theorem mulRcExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp, e ∈ sp')
+    (h : CoreMode.mulRcExpS v lo hi sp = true) : CoreMode.mulRcExpS v lo hi sp' = true := by
+  unfold CoreMode.mulRcExpS at h ⊢
   refine any_imp hs (fun e he ↦ ?_) h
   rcases e with ⟨a⟩ | _ | _ | _
   all_goals try exact he
@@ -295,6 +295,29 @@ theorem mulExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp
     simp only [Option.any_some, Bool.or_eq_true, Bool.and_eq_true] at hz ⊢
     exact hz.imp (fun h ↦ ⟨h.1, h.2.1, rcExpS_mono hs h.2.2⟩)
         (fun h ↦ ⟨h.1, h.2.1, rcExpS_mono hs h.2.2⟩)
+
+theorem touchedS_mono {v : V} {sp sp' : List Ev} (hs : ∀ e ∈ sp, e ∈ sp')
+    (h : CoreMode.touchedS v sp = true) : CoreMode.touchedS v sp' = true := any_sub hs h
+
+/-- `mulTouchExpS` over a sub-spine holds over the spine. -/
+theorem mulTouchExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp, e ∈ sp')
+    (h : CoreMode.mulTouchExpS v lo hi sp = true) : CoreMode.mulTouchExpS v lo hi sp' = true := by
+  unfold CoreMode.mulTouchExpS at h ⊢
+  rw [Bool.and_eq_true] at h ⊢
+  refine ⟨h.1, any_imp hs (fun e he ↦ ?_) h.2⟩
+  rcases e with ⟨a⟩ | _ | _ | _
+  all_goals try exact he
+  cases a
+  all_goals try exact he
+  simp only [Bool.and_eq_true] at he ⊢
+  exact ⟨⟨he.1.1, touchedS_mono hs he.1.2⟩, touchedS_mono hs he.2⟩
+
+/-- `mulExpS` over a sub-spine holds over the spine. -/
+theorem mulExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp, e ∈ sp')
+    (h : CoreMode.mulExpS v lo hi sp = true) : CoreMode.mulExpS v lo hi sp' = true := by
+  unfold CoreMode.mulExpS at h ⊢
+  rw [Bool.or_eq_true] at h ⊢
+  exact h.imp (mulRcExpS_mono hs) (mulTouchExpS_mono hs)
 
 theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ × ℕ)} (hT : tabOk L T id = true)
     {sp : List Ev} (hs : ∀ e ∈ sp, e ∈ spineE fn.body) (h : siteExpH T fn sp f args = true) :

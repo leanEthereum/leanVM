@@ -2,8 +2,8 @@
   LeanVM.Guest.B1.Main.Loops
 
   B1 for `main`'s loop helpers: the vocabulary of their checks by evaluation, and a two-digest hash
-  in a block; the children's statements' loop (`main_loop7`) in `Loop4`, their proofs' (`main_loop8`) in
-  `Loop5`, the raw signatures' (`main_loop3`, `main_loop4`) in `Loops2`.
+  in a block; the children's statements' loop (`main_loop7`) in `KidStatements`, their proofs' (`main_loop8`) in
+  `KidProofs`, the raw signatures' (`main_loop3`, `main_loop4`) in `Loops2`.
 -/
 
 module
@@ -17,7 +17,7 @@ public import LeanVM.Guest.B1.Main.LoopsShared
 /-!
 # `main`'s loops
 
-Each helper's body (`loopPre`) is checked by evaluation (`kidStOk` in `Loop4`; the raw signatures'
+Each helper's body (`loopPre`) is checked by evaluation (`kidStOk` in `KidStatements`; the raw signatures'
 `rawXOk`, `rawSOk` in `Loops2`), and its run at `x` gives one iteration's facts (`LoopsC`: `RawXStepC`, `RawSStepC`,
 `KidStepC`) and the run at `x·g` (`loop_stepF`). `pairHashOk`: a two-digest hash in a block, its
 digest loaded (`pairHash_sound`), its cells' top limbs zero (`pairHash_tops`).

@@ -339,13 +339,6 @@ theorem exp_completeAtFB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some f
       · simpa [hlenR] using h2
   · exact absurd hok (by simp)
 
-theorem blockAtoms_atoms : ∀ (as : List Atom) (vs : List V),
-    blockAtoms (as.map Stmt.atom ⧺ [.ret vs]) = as
-  | [], _ => rfl
-  | a :: as, vs => by
-    rw [List.map_cons, List.cons_append, blockAtoms, blockAtoms_atoms as vs]
-    rfl
-
 /-- **`exp_completeAtFB`, unplaced**: returning the run at its leaves (`expOut`). -/
 theorem exp_completeAtB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) {top D W : ℕ} (hok : expOk fn top D W = true)

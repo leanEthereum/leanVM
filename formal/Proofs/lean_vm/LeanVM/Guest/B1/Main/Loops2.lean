@@ -17,13 +17,12 @@ import LeanVM.Guest.Data.ValNames.main_loop4
 /-!
 # The raw signatures' loops
 
-* `main_loop3`: a raw leanXMSS signature `i`: a slot `s` below the leanXMSS region,
-  `cover[g^s] = g^i`, the leanXMSS check (`verify_lean_xmss(lx_table · g^(5s))`, inline, `rawXSeg`)
-  on the signer `lx_table · g^(5s)`. `rawXFn`: its body without the check (`rawX_split`); `rawX_ok`:
+* `main_loop3`: a raw leanXMSS signature `i`: an offset `s` at most the leanXMSS region's last slot's, the slot
+  `lx_table · g^s`, the mark `MARK · g^i` in its last cell, the leanXMSS check (`verify_lean_xmss`, inline, `rawXSeg`)
+  on the slot. `rawXFn`: its body without the check (`rawX_split`); `rawX_ok`:
   its prelude checked by evaluation.
-* `main_loop4`: a raw leanSPHINCS signature `j`: a slot `s` below the leanSPHINCS region,
-  `sp_cover[g^s] = n_raw_x · g^j` (`sp_cover = cover · lx_slots`),
-  the leanSPHINCS check (`verify_lean_sphincs(ls_table · g^(5s), tabs)`, inline, `rawSSeg`).
+* `main_loop4`: a raw leanSPHINCS signature `j`: likewise in the leanSPHINCS region, its mark
+  `sp_marks · g^j`, the leanSPHINCS check (`verify_lean_sphincs`, inline, `rawSSeg`).
   `rawSFn`: its body without the check (`rawS_split`); `rawS_ok`: its prelude checked by evaluation.
 -/
 
@@ -40,8 +39,8 @@ def rawXStart : ℕ := pos% «main_loop3» "s3.i4:verify_lean_xmss.s0#0"
 /-- Where it ends: the counter's step. -/
 def rawXEnd : ℕ := pos% «main_loop3» "s5#0"
 
-/-- `main_loop3`'s prelude: the slot hinted, range-checked below the region, `cover[g^s] = x`, the
-signer `lx_table · g^(5s)` at `s3#3`. -/
+/-- `main_loop3`'s prelude: the offset hinted, range-checked against the region's last slot's, the slot's mark
+stored. -/
 noncomputable def rawXPre : List Stmt := (fn% «main_loop3»).body.take rawXStart
 
 /-- **`verify_lean_xmss`'s statements in `main_loop3`** (`Sig.xSeg`). -/
@@ -64,11 +63,12 @@ theorem rawX_split : (fn% «main_loop3»).body = rawXPre ++ (rawXSeg ++ rawXPost
 noncomputable def rawXFn : Fn := { fn% «main_loop3» with body := rawXPre ++ rawXPost }
 
 def rawXOk (fn : Fn) : Bool :=
-  loopShapeF fn fn_idx% «main_loop3» && decide (fn.params.length = 5) &&
-    rcBoundOk (atomsIn (loopPre fn)) (.n (val% «main_loop3» "idx")) (.n (val% «main_loop3» "lx_slots_g")) &&
-    isMul (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s2#0")) (.n (val% «main_loop3» "cover")) (.n (val% «main_loop3» "idx")) &&
-    (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop3» "xi")) (.n (val% «main_loop3» "s2#0")) 0) &&
-    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s3#3")) (.n (val% «main_loop3» "lx_table")) (.n (val% «main_loop3» "idx")) claimCells
+  loopShapeF fn fn_idx% «main_loop3» && decide (fn.params.length = 4) &&
+    decide (rcOf (atomsIn (loopPre fn)) (.n (val% «main_loop3» "idx")) = some (.n (val% «main_loop3» "lx_last_g"))) &&
+    isMul (atomsIn (loopPre fn)) (.n (val% «main_loop3» "slot")) (.n (val% «main_loop3» "lx_table")) (.n (val% «main_loop3» "idx")) &&
+    decide (Atom.const (.n (val% «main_loop3» "mark~0")) markE ∈ atomsIn (loopPre fn)) &&
+    isMul (atomsIn (loopPre fn)) (.n (val% «main_loop3» "mark")) (.n (val% «main_loop3» "mark~0")) (.n (val% «main_loop3» "xi")) &&
+    (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop3» "mark")) (.n (val% «main_loop3» "slot")) claimCells)
 
 theorem rawX_ok : rawXOk rawXFn = true := by decide +kernel
 
@@ -80,8 +80,8 @@ def rawSStart : ℕ := pos% «main_loop4» "s3.i4:verify_lean_sphincs.s0#0"
 /-- Where it ends: the counter's step. -/
 def rawSEnd : ℕ := pos% «main_loop4» "s5#0"
 
-/-- `main_loop4`'s prelude: the slot hinted, range-checked below the region, its mark stored, the
-signer `lean_sphincs_table · g^(5s)` at `s3#3`. -/
+/-- `main_loop4`'s prelude: the offset hinted, range-checked against the region's last slot's, the slot's mark
+stored. -/
 noncomputable def rawSPre : List Stmt := (fn% «main_loop4»).body.take rawSStart
 
 /-- **`verify_lean_sphincs`'s statements in `main_loop4`.** -/
@@ -117,12 +117,11 @@ theorem rawSFn_holds {C : CallRel} {rd : Reader} {σ : Val} {k : List E → Prop
   exact (holdsList_noRet _ rawSPre_noRet _ _).mpr ⟨h0, h1⟩
 
 def rawSOk (fn : Fn) : Bool :=
-  loopShapeF fn fn_idx% «main_loop4» && decide (fn.params.length = 7) &&
-    rcBoundOk (atomsIn (loopPre fn)) (.n (val% «main_loop4» "off_hint")) (.n (val% «main_loop4» "lean_sphincs_slots_g")) &&
-    isMul (atomsIn (loopPre fn)) (.n (val% «main_loop4» "s2#0")) (.n (val% «main_loop4» "n_raw_x_g")) (.n (val% «main_loop4» "xj")) &&
-    isMul (atomsIn (loopPre fn)) (.n (val% «main_loop4» "s2#1")) (.n (val% «main_loop4» "sp_cover")) (.n (val% «main_loop4» "off_hint")) &&
-    (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop4» "s2#0")) (.n (val% «main_loop4» "s2#1")) 0) &&
-    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop4» "s3#3")) (.n (val% «main_loop4» "lean_sphincs_table")) (.n (val% «main_loop4» "off_hint")) claimCells
+  loopShapeF fn fn_idx% «main_loop4» && decide (fn.params.length = 6) &&
+    decide (rcOf (atomsIn (loopPre fn)) (.n (val% «main_loop4» "off_hint")) = some (.n (val% «main_loop4» "lean_sphincs_last_g"))) &&
+    isMul (atomsIn (loopPre fn)) (.n (val% «main_loop4» "slot")) (.n (val% «main_loop4» "lean_sphincs_table")) (.n (val% «main_loop4» "off_hint")) &&
+    isMul (atomsIn (loopPre fn)) (.n (val% «main_loop4» "mark")) (.n (val% «main_loop4» "sp_marks")) (.n (val% «main_loop4» "xj")) &&
+    (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop4» "mark")) (.n (val% «main_loop4» "slot")) claimCells)
 
 theorem rawS_ok : rawSOk rawSFn = true := by decide +kernel
 

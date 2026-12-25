@@ -155,11 +155,11 @@ theorem reads_tablesSeg (ev : List K → List E → E → VerifierProgram Unit)
 tables' segment and `verify_keccak`'s layers at `τ ≤ vkTauMax` fit the stream. -/
 theorem vk_room {d g t τ : ℕ} (hd : d < 34) (hg : g ≤ 2 + Child.gkrReads d 0)
     (ht : t ≤ busRestReads + Child.tableReads) (hτ : τ ≤ CoreMode.Own.verify_keccak.vkTauMax) :
-    14 + g + t + vkWords τ ≤ 8192 := by
+    14 + g + t + vkWords τ ≤ 4096 := by
   have h1 := Child.gkrReads_le d (by omega)
   have h2 : vkWords τ ≤ vkWords CoreMode.Own.verify_keccak.vkTauMax := by unfold vkWords; omega
   have h3 : 14 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) +
-      vkWords CoreMode.Own.verify_keccak.vkTauMax ≤ 8192 := by
+      vkWords CoreMode.Own.verify_keccak.vkTauMax ≤ 4096 := by
     decide +kernel
   omega
 

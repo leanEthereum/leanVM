@@ -9,6 +9,7 @@ module
 public import LeanVM.Compiler.Sound.Lowered
 public import LeanVM.Compiler.Sound.Pool
 public import LeanVM.Compiler.Sound.Fills
+public import LeanVM.Compiler.Sound.Keys
 public import LeanVM.Compiler.Compile
 public import LeanVM.Core.Memory.SizeTotal
 
@@ -34,7 +35,7 @@ per function, `PlacedOk`. Nothing in it says how they were found.
 
 * `World.vf g fp` is the valuation by places of function `g` at frame `fp` (`valP`);
 * `World.Pre g fp` is `g`'s precondition: `g` is a function other than `main`, the jump tables
-  are written (`JTHolds`), a registered loop helper's frame holds its own pointer in the cell
+  it reads are written (`JTHolds` of `Slots.forFn`), a registered loop helper's frame holds its own pointer in the cell
   past its arguments, and `U g` holds of the argument words;
 * `World.C` is the located call relation (`Core.Program.RelL`) at frames entered on the run
   (`World.Entered`), and `World.Post g fp` says `g`'s core body holds at `fp`
@@ -110,9 +111,21 @@ def JTHolds {κ : ℕ} (L : MemoryImage κ) (l : Layout) (slots : Array KVal) : 
   ∀ s k w, slots[s]? = some k → SlotWord l k = some w →
     L.read (addressOfIndex (l.tablesBase + s)) = some w
 
+/-- The tables a function finds are written if all are. -/
+theorem JTHolds.forFn {κ : ℕ} {L : MemoryImage κ} {l : Layout} {S : Slots} {f : FnId} (h : JTHolds L l S.vals) :
+    JTHolds L l (S.forFn f) := fun s k w hs hw => by
+  rcases Slots.forGroup_some hs with rfl | ⟨-, hs⟩
+  · cases hw
+  · exact h s k w hs hw
+
 /-- The slots hold these fills. -/
 def FillsIn (slots : Array KVal) (fills : List Fill) : Prop :=
   ∀ x ∈ fills, slots[x.1]? = some x.2
+
+/-- The slots a function finds hold the fills among them. -/
+theorem FillsIn.forGroup {S : Slots} {k : ℕ} {fills : List Fill} (h : FillsIn S.vals fills)
+    (hs : ∀ x ∈ fills, S.sees k x.1 = true) : FillsIn (S.forGroup k) fills :=
+  fun x hx => (Slots.forGroup_of_sees (hs x hx)).trans (h x hx)
 
 /-- The slots hold the callees of these jump tables' shared tables. -/
 def SharedIn (slots : Array KVal) (t : Tables) : Prop :=
@@ -207,7 +220,7 @@ slots, the padded size, the memory, and the preconditions callers are asked for.
 structure World (κ : ℕ) where
   p : List TracedFn
   placed : List Placed
-  slots : Array KVal
+  slots : Slots
   logSize : ℕ
   hl : logSize ≤ maxLogBytecode
   L : MemoryImage κ
@@ -225,19 +238,22 @@ def PlacedAs (tf : TracedFn) (pf : Placed) : Prop := pf ∈ W.placed ∧ pf.fn.i
 
 /-- **The placed functions are the program's, compiled**: `main` first and no loop helper, distinct
 names other than the jump tables', a placed function of each name in the same order, the slots
-filled with the arms' entries, the constant parameters right of the program, the code padded to
-`2 ^ logSize` slots, and every function placed as the proofs need (`PlacedOk`). -/
+each function fills among those it finds written (`Slots.forFn`) and holding its arms' entries, the
+groups of the slots checked (`keysB`), the constant parameters right of the program, the code padded
+to `2 ^ logSize` slots, and every function placed as the proofs need (`PlacedOk`). -/
 structure Compiled : Prop where
   main : (W.p.map (·.core.id)).head? = some 1
   noTables : 0 ∉ W.p.map (·.core.id)
   nodup : (W.p.map (·.core.id)).Nodup
   mainNoLoop : ((loopTable W.p)[1]?).any (·.registered) = false
   names : W.placed.map (·.fn.id) = W.p.map (·.core.id)
-  fills : FillsIn W.slots (fillsOf W.placed)
+  fills : ∀ pf ∈ W.placed, FillsIn (W.slots.forFn pf.fn.id) (emitFn pf.fn).2.toList
+  keys : keysB W.slots W.placed = true
+  slotsLt : W.slots.size < 2 ^ 30
   consts : ConstsOk (constsOf (loopTable W.p)) (W.p.map (·.core)) = true
   size : (assemble W.fns W.slots).size = 2 ^ W.logSize
   fn : ∀ tf ∈ W.p, ∀ pf, W.PlacedAs tf pf →
-    PlacedOk (loopTable W.p) (sigTable W.p) W.slots tf pf
+    PlacedOk (loopTable W.p) (sigTable W.p) (W.slots.forFn tf.core.id) tf pf
 
 /-- The program, as the statement reads an assembled program's functions. -/
 def prog : LeanIsaProgram := (assemble W.fns W.slots).program W.logSize W.hl
@@ -264,10 +280,10 @@ noncomputable def vf (g : FnId) (fp : K) : Val := valP W.L fp (W.locs g)
 def registered (g : FnId) : Prop := ((loopTable W.p)[g]?).any (·.registered) = true
 
 /-- **A function's precondition** at frame `fp`: it is a function other than `main`, the jump
-tables are written, a registered loop helper's frame holds its own pointer past its arguments,
-and what its callers are asked for holds of its argument words. -/
+tables it reads are written, a registered loop helper's frame holds its own pointer past its
+arguments, and what its callers are asked for holds of its argument words. -/
 def Pre (g : FnId) (fp : K) : Prop :=
-  g ≠ 1 ∧ JTHolds W.L W.layout W.slots ∧ ∃ tf ∈ W.p, tf.core.id = g ∧
+  g ≠ 1 ∧ JTHolds W.L W.layout (W.slots.forFn g) ∧ ∃ tf ∈ W.p, tf.core.id = g ∧
     (W.registered g → wd W.L fp (2 + (sigOf tf).1) = ofK fp) ∧
     W.U g (frameWords W.L fp 2 (sigOf tf).1)
 

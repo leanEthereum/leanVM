@@ -51,14 +51,14 @@ theorem mem_bufL {b : ℕ} {sizes : List ℕ} {cs : List (List E)} {i : ℕ} (h1
 variable (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-- **Buffer `i` of `main`'s honest words** sits at its base. -/
-theorem mem_hLmain {i : ℕ} (hi : i < 11) :
+theorem mem_hLmain {i : ℕ} (hi : i < 10) :
     ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0, (hOwn iv s w).getD i []) ∈
       hLmain fs fp iv s w :=
   List.mem_append_left _ (mem_bufL (by simp [mSizes]; omega) (by simp [hOwn]; omega))
 
 /-- `main`'s words read buffer `i` at `g` to its base. -/
 theorem reads_hLmain {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) {i : ℕ}
-    (hi : i < 11) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
+    (hi : i < 10) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
       ((hOwn iv s w).getD i []) :=
   B1.Da.reads_of_memL hM (mem_hLmain fs fp iv s w hi)
 
@@ -186,24 +186,6 @@ open LeanVM.Guest.B1 (Returns bufL)
 
 /-! ## Lists -/
 
-/-- Entry `w·j + i` of a flattened list of `w`-entry lists. -/
-theorem getD_flatMap_uniform {α : Type} {f : α → List E} {w : ℕ} :
-    ∀ (l : List α), (∀ a ∈ l, (f a).length = w) → ∀ j (hj : j < l.length), ∀ i < w,
-      (l.flatMap f).getD (w * j + i) 0 = (f l[j]).getD i 0
-  | [], _, j, hj, _, _ => absurd hj (by simp)
-  | a :: l, hw, j, hj, i, hi => by
-    rw [List.flatMap_cons]
-    have ha := hw a List.mem_cons_self
-    rcases j with _ | j
-    · rw [Nat.mul_zero, Nat.zero_add, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-        List.getElem?_append_left (by omega)]
-      rfl
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [ha]; rw [Nat.mul_succ]; omega),
-        ha, show w * (j + 1) + i - w = w * j + i by rw [Nat.mul_succ]; omega,
-        ← List.getD_eq_getElem?_getD]
-      exact getD_flatMap_uniform l (fun b hb => hw b (List.mem_cons_of_mem _ hb)) j
-        (by simpa using hj) i hi
-
 /-- **The children's claim `(sum of the first c lengths) + j`** is child `c`'s claim `j`. -/
 theorem kid_segOf_sum : ∀ (ls : List ℕ) (c j : ℕ) (hc : c < ls.length), j < ls[c] →
     segOf ls ((ls.take c).sum + j) = (c, j)
@@ -232,7 +214,7 @@ def hKid (c : ℕ) : KidH where
   ex := hEx w c
   es := hEs w c
   ep := hEp w c
-  base := gen ^ hW s w c
+  base := B1.Digest.markE * gen ^ hW s w c
   cx := (w.children.map fun ch =>
     digestHalves (claimListDigest LeanXmssClaim.bytes ch.statement.claims.xmss)).getD c (0, 0)
   cs := (w.children.map fun ch =>

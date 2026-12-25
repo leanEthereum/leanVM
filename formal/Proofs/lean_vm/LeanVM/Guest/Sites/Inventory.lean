@@ -153,11 +153,11 @@ def osCallWords : Site :=
         (osCallAt (q / osMaxCalls) (q % osMaxCalls)).rets⟩
 
 /-- The `level_queries` words a dispatch `c` reads (`levelOsN`): its `opening_queries` call's
-arguments (`lqOqArgsV`: the cap's leaves and their flags, the eq table's last row, the caller's
+arguments (`lqOqArgsV`: the cap's leaves and their flags, where the rows read what they fold by, the caller's
 queries and tables, the constants `g^iters` and `odd_g`, `g^(n - 1)`, the zeros), then the cap. -/
 def lqVals (c : OsCall) : List ℕ :=
   (lqOqArgsV c.queries c.base (oqShapeAt c.sh).folds c.cd).map (·.idx) ++
-    [lqCap (eqEnd (oqShapeAt c.sh).folds)]
+    [lqCap (lqTabEnd c.base (oqShapeAt c.sh).folds)]
 
 /-- Row `j · osMaxCalls + ci`, read `t < 10`: the dispatch's `level_queries` word `t` (`lqVals`). -/
 def lqWords : Site :=
@@ -239,17 +239,17 @@ def oqLoopRows : Site :=
 def oqLoopSibs : Site := .rows (nShapes * 2) oqSibMax fun d ↦
   natSeq (d / 2) fun sh ↦ ⟨(oqRep sh).loop, (oqQ (oqS sh) (d % 2)).2, oqSibVals⟩
 
-/-- Row `z < 64`, read `j < 64`: the first position's row value `2 + j`, in the frame of
-`level0_row`'s arm `z` (`l0Row z 2`, its `64 - z` words). -/
-def l0RowCells : Site := .rows 64 64 fun z ↦ ⟨level0RowFns.getD z 1, 2, List.range 64⟩
+/-- Row `z < 128`, read `j < 32`: the first position's row's cell `j` (`l0Cell`), in the frame of
+`level0_row`'s arm `z` (`l0Row z l0B`). -/
+def l0RowCells : Site := .rows 128 32 fun z ↦ ⟨level0RowFns.getD z 1, 0, (List.range 32).map (l0Cell z l0B)⟩
 
 /-- A level-0 iteration's row `q`'s first value in `level0_rows`' frame, at `z` zero lanes. -/
-def l0Base (z q : ℕ) : ℕ := if q = 0 then 3 else l0B1 z
+def l0Base (z q : ℕ) : ℕ := if q = 0 then l0B0 else l0B1 z
 
-/-- Row `2 z + q`, `z < 64`, read `j < 64`: a level-0 iteration's row `q`'s value `j`, in the
-frame of `level0_rows`' arm `z` (`l0Row z 3`, `l0Row z (l0B1 z)`). -/
-def l0RowsCells : Site := .rows (64 * 2) 64 fun d ↦
-  natSeq d fun d ↦ ⟨level0RowsFns.getD (d / 2) 1, l0Base (d / 2) (d % 2), List.range 64⟩
+/-- Row `2 z + q`, `z < 128`, read `j < 32`: a level-0 iteration's row `q`'s cell `j`, in the
+frame of `level0_rows`' arm `z` (`l0Row z l0B0`, `l0Row z (l0B1 z)`). -/
+def l0RowsCells : Site := .rows (128 * 2) 32 fun d ↦
+  natSeq d fun d ↦ ⟨level0RowsFns.getD (d / 2) 1, 0, (List.range 32).map (l0Cell (d / 2) (l0Base (d / 2) (d % 2)))⟩
 
 /-- **The dispatches fit the sites**: six arguments and three returns each, a shape's
 specialization and loop its representative's, every row and path within the padding. -/
@@ -330,8 +330,8 @@ level `i` at `w` windows (`pcsLoopVals`). -/
 def pcsLoopWords : Site := .rows 8 3 fun q ↦ natSeq q fun q ↦
   ⟨queriesLoopFn (q / 4) (q % 4 + 1), 0, pcsLoopVals⟩
 
-/-- Key `t < LANES_0`: word `t` of the row in `pcs_leaf0`'s frame (`leafRow`). -/
-def pcsLeaf0Row : Site := line pcsLanes0 (leafFn 0) (leafRowVal 0 + ·)
+/-- Key `t < LANES_0 / 2`: cell `t` of the row in `pcs_leaf0`'s frame (`leafRow`). -/
+def pcsLeaf0Row : Site := line (pcsLanes0 / 2) (leafFn 0) (leafRowVal 0 + ·)
 
 /-- Key `t < PCS_ROW_CELLS`: cell `t` of the row in `pcs_leaf1`'s frame (`leafRow`). -/
 def pcsLeaf1Row : Site := line pcsRowCells (leafFn 1) (leafRowVal 1 + ·)

@@ -573,10 +573,14 @@ theorem planSlots_eq (held : SignatureClaimsHeld s w) (heldPcs : PcsStatementsHe
   simp only [Function.comp_def]
   omega
 
-/-- The honest run's coverage table below `2^23`. -/
+/-- The honest run's coverage slots below `2^20`. -/
+theorem _root_.LeanVM.Guest.GuestLimits.planSlotsBelow2Pow20 (hl : GuestLimits s w) :
+    planSlots s w < 2 ^ 20 := by
+  rw [planSlots_eq hl.signatureClaimsHeld hl.pcsStatementsHeld]; exact hl.coverageSlotsBelow2Pow20
+
+/-- The honest run's coverage slots below `2^23`. -/
 theorem _root_.LeanVM.Guest.GuestLimits.planSlotsBelow2Pow23 (hl : GuestLimits s w) :
-    planSlots s w < 2 ^ 23 := by
-  rw [planSlots_eq hl.signatureClaimsHeld hl.pcsStatementsHeld]; exact hl.coverageSlotsBelow2Pow23
+    planSlots s w < 2 ^ 23 := hl.planSlotsBelow2Pow20.trans (by decide)
 
 /-- **The raw leanXMSS signatures are at most the leanXMSS region's slots.** -/
 theorem xRaw_le (held : SignatureClaimsHeld s w) :

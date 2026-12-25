@@ -51,7 +51,7 @@ theorem childHints_some {bytecode : List K} {iv : Digest256} {c : Child} {layout
     (hann : announcedLayoutAndRate bytecode c.proof = some (layout, r))
     (hread : (Coverage.childRead bytecode iv c).isSome) :
     Hints.childHints bytecode iv c = childMid (Coverage.childStream bytecode iv c) layout ++
-      Hints.merkleHints true (2 ^ Whir.initialFold - layout.stackLanes)
+      Hints.merkleHints (2 ^ Whir.initialFold - layout.stackLanes)
         (Coverage.childOpenings bytecode iv c) := by
   obtain ⟨read, hr⟩ := Option.isSome_iff_exists.mp hread
   simp only [Hints.childHints, hann, hr, Coverage.childStream, Coverage.childOpenings,
@@ -62,7 +62,7 @@ order, the block group order and the round count, then `open_stacked`'s, given t
 theorem childPops_sameStreams {bytecode : List K} {iv : Digest256} {c : Child} {layout : Layout} {r : ℕ}
     (hann : announcedLayoutAndRate bytecode c.proof = some (layout, r))
     (hread : (Coverage.childRead bytecode iv c).isSome) {os : List Pop}
-    (hos : SameStreams os (Hints.merkleHints true (2 ^ Whir.initialFold - layout.stackLanes)
+    (hos : SameStreams os (Hints.merkleHints (2 ^ Whir.initialFold - layout.stackLanes)
             (Coverage.childOpenings bytecode iv c))) :
     SameStreams ([("stream", vsStreamW (Coverage.childStream bytecode iv c)),
         ("table_logs", layout.tableLogHeights.map Hints.count)] ++
@@ -87,9 +87,9 @@ theorem vsPops_honest {rd : Reader} {σ : Val} {lm : ℕ} {stream : List E} {hs 
     (hm3 : ReadsAt rd (σ (.n (val% «verify_sub» "dims_g"))) (vsDimsW lm hs))
     (hst : stream.length ≤ Coverage.childStreamCap) (hl : hs.length = 6) :
     vsPops rd σ = [("stream", vsStreamW stream), ("table_logs", hs.map Hints.count)] := by
-  have hw : (vsStreamW stream).length = 8192 := by
+  have hw : (vsStreamW stream).length = 4096 := by
     simp only [vsStreamW, List.length_append, List.length_replicate]
-    have : Coverage.childStreamCap = 8192 := rfl
+    have : Coverage.childStreamCap = 4096 := rfl
     omega
   rw [vsPops, heap_words hm1 (by omega), heap_words hm3 (by simp [vsDimsW, hl, Tables.nTables]), List.drop_zero,
     List.take_of_length_le (by omega)]
@@ -98,7 +98,7 @@ theorem vsPops_honest {rd : Reader} {σ : Val} {lm : ℕ} {stream : List E} {hs 
 theorem vsStreamW_ne_nil (stream : List E) : vsStreamW stream ≠ [] := by
   intro h
   have e := congrArg List.length h
-  have : Coverage.childStreamCap = 8192 := rfl
+  have : Coverage.childStreamCap = 4096 := rfl
   simp only [vsStreamW, List.length_append, List.length_replicate, List.length_nil] at e
   omega
 
@@ -269,7 +269,7 @@ theorem vs_childPops {bytecode : List K} {iv : Digest256} {c : Child} {S : Child
     (hvt : ∀ t, P 7 rd t → t.pops coreProgram rd = [("block_group_order", Hints.blockGroupOrder S.layout),
       ("zc_tau_max", [Hints.count (S.layout.tableLogHeights.foldl max 0)])])
     (hos : ∀ t, P 12 rd t → SameStreams (t.pops coreProgram rd)
-      (Hints.merkleHints true (2 ^ Whir.initialFold - S.layout.stackLanes) (Coverage.childOpenings bytecode iv c)))
+      (Hints.merkleHints (2 ^ Whir.initialFold - S.layout.stackLanes) (Coverage.childOpenings bytecode iv c)))
     {t : Memory.Tree} {rets : List E} (hv : t.Valid coreProgram rd args rets)
     (hT : Budget.FlatShape coreProgram fn_idx% «verify_sub»
         (namedP fs (vsSlotNames S.μs) Bs ((vsPsE P).map (· rd))) t ∧
@@ -324,7 +324,7 @@ theorem vs_childPops_hon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {i
     (hv : t.Valid coreProgram rd args rets) (h3 : ∀ t, P 3 rd t → vsPcp S.logMem S.hs rd t)
     (h7 : ∀ t, P 7 rd t → Tables.VtPops S.H rd t)
     (h12 : ∀ t, P 12 rd t → SameStreams (t.pops coreProgram rd)
-      (Hints.merkleHints true (2 ^ Whir.initialFold - S.layout.stackLanes) (Coverage.childOpenings bytecode iv c))) :
+      (Hints.merkleHints (2 ^ Whir.initialFold - S.layout.stackLanes) (Coverage.childOpenings bytecode iv c))) :
     SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c) :=
   vs_childPops hst (fun _ ↦ hOw) hl (fun _ h ↦ S.cp_hint hbl (h3 _ h)) (fun _ h ↦ S.vt_hint hbl (h7 _ h)) h12 hv
     ⟨hF, σ, ks, e, hq⟩

@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.B1.Da.VerifyDefs
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.Tower
 import LeanVM.Guest.B1.Fs.Templates
 import Mathlib.Tactic.Ring
@@ -164,34 +165,47 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     rw [gM (val% «main» "n_total_g") (val% «main» "n_total_g~0") (val% «main» "pc_slots_g") (by norm_num) (by norm_num) (mD rfl),
       gM (val% «main» "n_total_g~0") (val% «main» "lx_slots_g") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl),
       v40, v41, vP, ← pow_add, ← pow_add]; rfl
-  have v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (claimCells * (m.nlx + m.nxd)) := by
-    rw [gM (val% «main» "lx_table_size") (val% «main» "lx_table_size~1") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl),
-      gM (val% «main» "lx_table_size~1") (val% «main» "lx_table_size~0") (val% «main» "lx_table_size~0") (by norm_num) (by norm_num) (mD rfl),
+  have v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (slotCells * (m.nlx + m.nxd)) := by
+    rw [gM (val% «main» "lx_table_size") (val% «main» "lx_table_size~1") (val% «main» "lx_table_size~1") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "lx_table_size~1") (val% «main» "lx_table_size~0") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl),
       gM (val% «main» "lx_table_size~0") (val% «main» "lx_slots_g") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl), v40,
       ← pow_add, ← pow_add, ← pow_add]
-    exact congrArg (HPow.hPow gen) (by simp only [claimCells]; ring)
-  have v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (claimCells * (m.nls + m.nsd)) := by
-    rw [gM (val% «main» "lean_sphincs_table_size") (val% «main» "lean_sphincs_table_size~1") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl),
-      gM (val% «main» "lean_sphincs_table_size~1") (val% «main» "lean_sphincs_table_size~0") (val% «main» "lean_sphincs_table_size~0") (by norm_num) (by norm_num) (mD rfl),
+    exact congrArg (HPow.hPow gen) (by simp only [slotCells]; ring)
+  have v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (slotCells * (m.nls + m.nsd)) := by
+    rw [gM (val% «main» "lean_sphincs_table_size") (val% «main» "lean_sphincs_table_size~1") (val% «main» "lean_sphincs_table_size~1") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "lean_sphincs_table_size~1") (val% «main» "lean_sphincs_table_size~0") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl),
       gM (val% «main» "lean_sphincs_table_size~0") (val% «main» "lean_sphincs_slots_g") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl), v41,
       ← pow_add, ← pow_add, ← pow_add]
-    exact congrArg (HPow.hPow gen) (by simp only [claimCells]; ring)
-  have vPs : σ (.n (val% «main» "pc_table_size")) = gen ^ (claimCells * (m.npc + m.npd)) := by
-    rw [gM (val% «main» "pc_table_size") (val% «main» "pc_table_size~1") (val% «main» "pc_slots_g") (by norm_num) (by norm_num) (mD rfl),
-      gM (val% «main» "pc_table_size~1") (val% «main» "pc_table_size~0") (val% «main» "pc_table_size~0") (by norm_num) (by norm_num) (mD rfl),
+    exact congrArg (HPow.hPow gen) (by simp only [slotCells]; ring)
+  have vPs : σ (.n (val% «main» "pc_table_size")) = gen ^ (slotCells * (m.npc + m.npd)) := by
+    rw [gM (val% «main» "pc_table_size") (val% «main» "pc_table_size~1") (val% «main» "pc_table_size~1") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "pc_table_size~1") (val% «main» "pc_table_size~0") (val% «main» "pc_slots_g") (by norm_num) (by norm_num) (mD rfl),
       gM (val% «main» "pc_table_size~0") (val% «main» "pc_slots_g") (val% «main» "pc_slots_g") (by norm_num) (by norm_num) (mD rfl), vP,
       ← pow_add, ← pow_add, ← pow_add]
-    exact congrArg (HPow.hPow gen) (by simp only [claimCells]; ring)
+    exact congrArg (HPow.hPow gen) (by simp only [slotCells]; ring)
   have vOs : σ (.n (val% «main» "pcs_opened~1")) = gen ^ (m.nrp + 1) := by
     rw [gM (val% «main» "pcs_opened~1") (val% «main» "meta[8]") (val% «main» "pcs_opened~0") (by norm_num) (by norm_num) (mD rfl), v8,
       two (val% «main» "pcs_opened~0") (mD rfl), pow_succ]
   have vOp : σ (.n (val% «main» "pcs_opened")) = m.aOp := by rw [hO (by decide)]; simp [mOrc]
-  have v67 : σ (.n (val% «main» "sp_cover")) = m.spCover := by
-    rw [gM (val% «main» "sp_cover") (val% «main» "cover") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl), v40, hO (by decide)]
-    simp [mOrc, MainIn.spCover]
-  have vPc : σ (.n (val% «main» "pc_cover")) = m.pcCover := by
-    rw [gM (val% «main» "pc_cover") (val% «main» "sp_cover") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl), v67, v41]
-    rfl
+  have g6 : ∀ d, Atom.const (.n d) (word 64 0) ∈ mDefAtoms → σ (.n d) = gen ^ slotCells := fun d h => by
+    rw [gC d _ h]; exact word_two_pow (a := 6) (by decide)
+  have mk1 : ∀ d, Atom.const (.n d) (word 1 0 1) ∈ mDefAtoms → σ (.n d) = markE := fun d h => gC d _ h
+  have vdiv : ∀ d x y, ¬(x < d ∧ y < d) → Atom.mul (.n d) (.n x) (.n y) ∈ atomsIn mFlat →
+      σ (.n x) = σ (.n d) * (σ (.n y))⁻¹ := fun d x y h ha => by
+    have := hgA _ ha
+    simp only [Good] at this
+    rwa [ite_neg' h] at this
+  have vLx : σ (.n (val% «main» "lx_last_g")) = lastG (m.nlx + m.nxd) := by
+    rw [vdiv _ _ _ (by decide) mLast_mem.1, v51, g6 (val% «main» "lx_last_g~0") (mD rfl)]; rfl
+  have vLs : σ (.n (val% «main» "lean_sphincs_last_g")) = lastG (m.nls + m.nsd) := by
+    rw [vdiv _ _ _ (by decide) mLast_mem.2.1, v54, g6 (val% «main» "lean_sphincs_last_g~0") (mD rfl)]; rfl
+  have vLp : σ (.n (val% «main» "pc_last_g")) = lastG (m.npc + m.npd) := by
+    rw [vdiv _ _ _ (by decide) mLast_mem.2.2, vPs, g6 (val% «main» "pc_last_g~0") (mD rfl)]; rfl
+  have vMk : σ (.n (val% «main» "sp_marks")) = markE * gen ^ m.nrx := by
+    rw [gM (val% «main» "sp_marks") (val% «main» "sp_marks~0") (val% «main» "meta[2]") (by norm_num) (by norm_num) (mD rfl),
+      mk1 (val% «main» "sp_marks~0") (mD rfl), v2]
+  have vPm : σ (.n (val% «main» "pc_marks")) = markE * gen ^ (m.nrx + m.nrs) := by
+    rw [gM (val% «main» "pc_marks") (val% «main» "sp_marks") (val% «main» "meta[5]") (by norm_num) (by norm_num) (mD rfl), vMk, v5, mul_assoc, ← pow_add]
   have vON : σ (.n (val% «main» "s60#1")) = m.aOp * gen ^ m.nrp := by
     rw [gM (val% «main» "s60#1") (val% «main» "pcs_opened") (val% «main» "meta[8]") (by norm_num) (by norm_num) (mD rfl), vOp, v8]
   have vMax : σ (.n (val% «main» "s60#0")) = gen ^ pcsMaxOpenings := by
@@ -231,10 +245,11 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have v430 : σ (.n (val% «main» "written~1")) = gen ^ (m.nc + 1) := by
     rw [gM (val% «main» "written~1") 9 (val% «main» "written~0") (by norm_num) (by norm_num) (mD rfl), v9,
       two (val% «main» "written~0") (mD rfl), pow_succ]
-  have v432 : σ (.n (val% «main» "s68#1")) = gen ^ (m.nrx + m.nrs + m.nrp) := by
-    rw [gM (val% «main» "s68#1") (val% «main» "s68#0") (val% «main» "meta[8]") (by norm_num) (by norm_num) (mD rfl),
-      gM (val% «main» "s68#0") (val% «main» "meta[2]") (val% «main» "meta[5]") (by norm_num) (by norm_num) (mD rfl), v2, v5, v8,
-      pow_add, pow_add]
+  have v432 : σ (.n (val% «main» "s68#0")) = markE * gen ^ (m.nrx + m.nrs + m.nrp) := by
+    rw [gM (val% «main» "s68#0") (val% «main» "pc_marks") (val% «main» "meta[8]") (by norm_num) (by norm_num) (mD rfl), vPm, v8, mul_assoc, ← pow_add]
+  have vTot : σ (.n (val% «main» "s70#3")) = markE * gen ^ m.total := by
+    rw [gM (val% «main» "s70#3") (val% «main» "s70#2") (val% «main» "n_total_g") (by norm_num) (by norm_num) (mD rfl),
+      mk1 (val% «main» "s70#2") (mD rfl), v42]
   have v436 : σ (.n (val% «main» "s70#0")) = m.a409 * gen ^ m.nc := by
     rw [gM (val% «main» "s70#0") (val% «main» "written") 9 (by norm_num) (by norm_num) (mD rfl), v409, v9]
   have v445 : σ (.n (val% «main» "s74#3")) = (gen ^ m.pick + gen ^ m.nc) * (gen ^ m.nd + 1) := by
@@ -258,7 +273,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     · rw [h, Digest.rdAt_of_load hv]
   have rOp : σ (.n (val% «main» "s60#2")) = gen ^ m.opened :=
     rdL (val% «main» "s60#2") (val% «main» "s60#1") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [vON]; exact hm.oN)
-  have r437 : σ (.n (val% «main» "s70#1")) = gen ^ m.total :=
+  have r437 : σ (.n (val% «main» "s70#1")) = markE * gen ^ m.total :=
     rdL (val% «main» "s70#1") (val% «main» "s70#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v436]; exact hm.wN)
   have r476 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1 :=
     rdL (val% «main» "own_0~2") (val% «main» "da") 0 _ (mD rfl) (by simp [mStoresL]) (by
@@ -363,6 +378,14 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
           simp only [mStoresL, List.mem_append, List.mem_map, List.mem_range]
           exact Or.inl (Or.inr ⟨o, e3, rfl⟩)
         · rw [e1, e2]; simp [mStoresL]
+    | mul d x y =>
+      simp only [mSideOk, decide_eq_true_eq, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hok
+      simp only [Side]
+      split_ifs
+      rcases hok with ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, rfl⟩
+      · rw [g6 (val% «main» "lx_last_g~0") (mD rfl)]; exact pow_ne_zero _ gen_ne_zero
+      · rw [g6 (val% «main» "lean_sphincs_last_g~0") (mD rfl)]; exact pow_ne_zero _ gen_ne_zero
+      · rw [g6 (val% «main» "pc_last_g~0") (mD rfl)]; exact pow_ne_zero _ gen_ne_zero
     | touch t p =>
       simp only [mSideOk, Bool.and_eq_true, decide_eq_true_eq] at hok
       obtain ⟨⟨-, hp⟩, hl'⟩ := hok
@@ -388,7 +411,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       simp only [Side]
       rw [e_add_eq_zero_iff]
       rcases hok with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · rw [r437, v42]
+      · rw [r437, vTot]
       · rw [v445, gC (val% «main» "s74#4") (word 0 0) (mD rfl), word_zero]
         rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb.nd with h | h
         · rw [h, pow_zero, show (1 : E) + 1 = 0 from e_add_eq_zero_iff.mpr rfl, mul_zero]
@@ -446,7 +469,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     rcases this with rfl | rfl
     · show LoadHolds rd (σ (.n (val% «main» "pcs_opened"))) 0 (σ (.n (val% «main» "s58#0")))
       rw [vOp, one (val% «main» "s58#0") (mD rfl)]; exact hm.o0
-    · show LoadHolds rd (σ (.n (val% «main» "written"))) 0 (σ (.n (val% «main» "s68#1")))
+    · show LoadHolds rd (σ (.n (val% «main» "written"))) 0 (σ (.n (val% «main» "s68#0")))
       rw [v409, v432]; exact hm.w0
   have mB1 : ∀ {P : List Stmt}, (∀ s ∈ P, s ∈ mPre ++ mMid ++ mPost) →
       ∀ a ∈ atomsIn P, a.Holds rd σ := fun hP a ha => hB1 a (Digest.mem_atomsIn (hP _ (Digest.atom_mem_of_atomsIn ha)))
@@ -531,7 +554,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     gd (val% «main» "s49#1") (val% «main» "s49#0") 1 _ (mD rfl) (mD rfl) v1, one (val% «main» "s49#2") (mD rfl),
     gd (val% «main» "s50#1") (val% «main» "s50#0") 4 _ (mD rfl) (mD rfl) v4, one (val% «main» "s50#2") (mD rfl),
     gd (val% «main» "s51#1") (val% «main» "s51#0") 7 _ (mD rfl) (mD rfl) v7, one (val% «main» "s51#2") (mD rfl),
-    v67, vPc,
+    vLx, vLs, vLp, vMk, vPm,
     gd (val% «main» "s56#1") (val% «main» "s56#0") 2 _ (mD rfl) (mD rfl) v2, one (val% «main» "s56#2") (mD rfl),
     gd (val% «main» "s57#1") (val% «main» "s57#0") 5 _ (mD rfl) (mD rfl) v5, one (val% «main» "s57#2") (mD rfl),
     w44,
@@ -542,7 +565,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     v384, v387, v389, v415, v421, v427, v430, v432,
     gd (val% «main» "s69#1") (val% «main» "s69#0") 9 _ (mD rfl) (mD rfl) v9, one (val% «main» "s69#2") (mD rfl),
     v436,
-    gd (val% «main» "s71#1") (val% «main» "s71#0") 9 _ (mD rfl) (mD rfl) v9, one (val% «main» "s71#2") (mD rfl),
+    one (val% «main» "s71#2") (mD rfl),
     v448, v451, r476, r477, v480, v484⟩
 
 end

@@ -23,10 +23,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 /-- **`verify_tables`' reads past its table sumcheck's last record's cursor** (`verify_tables.py`'s `vt_st_sub`):
 the cell `c` words past the cursor, the value `cursor@2`, `c < N_COL_EVALS`, one of its stream's, parameter `stream`'s
-`[0, 8192)` (`EndExec.vtStC_inst`). -/
+`[0, 4096)` (`EndExec.vtStC_inst`). -/
 def vtStC (fn : Fn) : CRes → Bool
   | .sub c q => fn.id == fn_idx% «verify_tables» && decide (c.bases = [(val% «verify_tables» "cursor@2", 1)]) && decide (c.off < guest_const% N_COL_EVALS) &&
-      decide (q = ⟨⟨[(val% «verify_tables» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩)
+      decide (q = ⟨⟨[(val% «verify_tables» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩)
   | _ => false
 
 /-- `verify_tables`' rank `r`'s group value from the side's first `v0`, by its sort's template (`B1.Tables.vtRv`). -/

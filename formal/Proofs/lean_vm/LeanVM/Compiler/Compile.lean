@@ -10,6 +10,7 @@ public import LeanVM.Compiler.Trace
 public import LeanVM.Compiler.Consts
 public import LeanVM.Compiler.Assemble
 public import LeanVM.Compiler.Hoist
+public import LeanVM.Compiler.Groups
 
 /-!
 # The compiler
@@ -17,8 +18,8 @@ public import LeanVM.Compiler.Hoist
 `compileTraced` is the back end, from the traced core functions a program elaborates to (`Dsl.Program.traced`, its
 allocation trace with it) to the assembled program:
 
-    List TracedFn ─withConstTable→ List TracedFn ─placeProgram→ List PFn
-      ─emitFn→ List Lowered, jump table slots ─hoistFn→ List Lowered ─assemble→ Assembled
+    List TracedFn ─withConstTable→ List TracedFn ─placeProgram→ List PFn ─groupSlots→ List PFn, jump table slots
+      ─emitFn→ List Lowered ─hoistFn→ List Lowered ─assemble→ Assembled
 
 `lowerPlaced` checks the loop helpers' constant parameters (`ConstsOk`) before it places the program.
 `lake exe guest-traced --check` runs the whole, compiled, on the guest and compares the result with `Spec/Data/`,
@@ -39,24 +40,20 @@ def slotsHold (slots : Array KVal) (fills : List Fill) (shared : List (List FnId
   (fills.all fun x => decide (slots[x.1]? = some x.2)) &&
     shared.all fun p => p.1.zipIdx.all fun x => decide (slots[p.2 + x.2]? = some (.entry x.1))
 
-/-- The jump table slots the placed functions fill, in order. -/
-def fillsOf (fns : List Placed) : List Fill := fns.flatMap fun pf => (emitFn pf.fn).2.toList
-
 /-- A program's placed functions, in order, and the jump tables' slots, its loop helpers' constant
 parameters right of it. -/
-def lowerPlaced (p : List TracedFn) : Except String (List Placed × Array KVal) :=
+def lowerPlaced (p : List TracedFn) : Except String (List Placed × Slots) :=
   if !ConstsOk (constsOf (loopTable p)) (p.map (·.core)) then
     .error "a constant parameter that a call does not pass as its word"
   else
-  match placeProgram p with
+  match placeGrouped p with
   | .error e => .error e
-  | .ok (fns, tables) =>
-      let slots := tableSlots tables.len (fillsOf fns).toArray tables.entries
-      if !slotsHold slots (fillsOf fns) tables.shared then .error "a jump table slot written twice"
+  | .ok (fns, tables, slots) =>
+      if !slotsHold slots.vals (fillsOf fns) tables.shared then .error "a jump table slot written twice"
       else .ok (fns, slots)
 
 /-- `lowerPlaced`, each function emitted to its labelled code. -/
-def lowerProgram (p : List TracedFn) : Except String (List Lowered × Array KVal) :=
+def lowerProgram (p : List TracedFn) : Except String (List Lowered × Slots) :=
   (lowerPlaced p).map fun r => (r.1.map fun pf => (emitFn pf.fn).1, r.2)
 
 /-- Every frame offset of an instruction is below `2^28`, the bound within which the executor

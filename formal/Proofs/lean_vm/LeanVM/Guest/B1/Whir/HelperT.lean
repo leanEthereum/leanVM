@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Template
+public import LeanVM.Guest.B1.Opening.Level0T
 import LeanVM.Core.StmtsAppend
 
 /-!
@@ -22,8 +23,9 @@ expansion numbers it (`Guest/Program`):
   then the loop `loop`; `lpLoopBody d cd loop`: the loop's iteration (one squeeze, decoded by
   `decode_query_windows__L{d}_L{cd}`), the pointers already shifted to the level's slots;
 * `lqBody q base folds leaf d cd mu fin`: `level_queries(lam, alphas, hs, queries, zeros, tabs)`:
+  what its rows fold by (`lqTabT`), at level `0` the weights of a row's cells (`level0_weights`), deeper
   the eq table of the alphas (`eqtree`), the cap hinted and checked to its root, the
-  `opening_queries` specialization on the counts of its `q` queries and the table's last row, the
+  `opening_queries` specialization on the counts of its `q` queries and those weights or the table's last row, the
   final level's `final_folds`, `lam^q`;
 * `lrBody loop1 loop2`: `level_residual(queries, row_d, mu, batches_g, rest_g)`, the query
   counts runtime: the batches' loop `loop1` (`lrLoop1Body`, `resBatch` inline `residual_query`s an
@@ -98,15 +100,51 @@ def eqTreeT (n : ℕ) : List Stmt :=
 /-- The first value past `eqTreeT n`. -/
 def eqEnd (n : ℕ) : ℕ := eqLevelsEnd 1 (n - 1) 11
 
-/-- The eq table's last row `eqs·g^(2^n - 2)`, materialized at `k` unless the offset is zero: the
+/-- `level0_weights`' eight weights of the points `p 0`, `p 1`, `p 2` times the value `S`, then the four of `p 3`
+and `p 4`, from `k`, stored from offset `o` of the buffer at `7`. -/
+def l0HalfW (S : ℕ) (p : ℕ → ℕ) (k o : ℕ) : List Stmt :=
+  [osMul k S (p 0), osAdd (k + 1) S k,
+    osMul (k + 2) (k + 1) (p 1), osMul (k + 3) k (p 1), osAdd (k + 4) (k + 1) (k + 2), osAdd (k + 5) k (k + 3),
+    osMul (k + 6) (k + 4) (p 2), osMul (k + 7) (k + 5) (p 2), osMul (k + 8) (k + 2) (p 2),
+    osMul (k + 9) (k + 3) (p 2), osAdd (k + 10) (k + 4) (k + 6), osAdd (k + 11) (k + 5) (k + 7),
+    osAdd (k + 12) (k + 2) (k + 8), osAdd (k + 13) (k + 3) (k + 9),
+    osCst (k + 14) (word 1 0), osAdd (k + 15) (k + 14) (p 3), osMul (k + 16) (k + 15) (p 4),
+    osMul (k + 17) (p 3) (p 4), osAdd (k + 18) (k + 15) (k + 16), osAdd (k + 19) (p 3) (k + 17),
+    osLd (k + 10) 7 o, osLd (k + 11) 7 (o + 1), osLd (k + 12) 7 (o + 2), osLd (k + 13) 7 (o + 3),
+    osLd (k + 6) 7 (o + 4), osLd (k + 7) 7 (o + 5), osLd (k + 8) 7 (o + 6), osLd (k + 9) 7 (o + 7),
+    osLd (k + 18) 7 (o + 8), osLd (k + 19) 7 (o + 9), osLd (k + 16) 7 (o + 10), osLd (k + 17) 7 (o + 11)]
+
+/-- `level0_weights(alphas, eqw)` inline, `level_queries`' head at level `0`, but its buffer: the six challenges
+loaded, their conjugates (`conjT`, from `14`), the factors of the two halves (`101` and `105`), then the halves
+(`l0HalfW`). -/
+def l0TabA : List Stmt :=
+  ((List.range 6).map fun i ↦ osLd (8 + i) 1 i) ⧺
+    ((List.range 6).map fun i ↦ conjT (8 + i) (14 + 14 * i) (word 0 1 1)).flatten ⧺
+    [osCst 98 (word 1 1), osCst 99 (word 0 0 1), osMul 100 99 8, osAdd 101 98 100, osCst 102 (word 1 1 1),
+      osCst 103 (word 1 1), osMul 104 103 27, osAdd 105 102 104] ⧺
+    l0HalfW 101 (fun i ↦ 9 + i) 106 0 ⧺ l0HalfW 105 (fun i ↦ 41 + 14 * i) 126 12
+
+/-- What a level's rows fold by, `level_queries`' head: the weights of a level-0 row's cells, or the eq table. -/
+def lqTabT (base folds : ℕ) : List Stmt := if base = 1 then osHeap eqw0 6 ⧺ l0TabA else eqTreeT folds
+
+/-- The first value past `lqTabT`. -/
+def lqTabEnd (base folds : ℕ) : ℕ := if base = 1 then 146 else eqEnd folds
+
+/-- The words of `lqTabT`'s buffer. -/
+def lqTabLen (base folds : ℕ) : ℕ := if base = 1 then eqw0 else 2 ^ (folds + 1) - 2
+
+/-- Where the rows read `lqTabT`'s buffer: the weights at its start, or the eq table's last row. -/
+def lqTabOff (base folds : ℕ) : ℕ := if base = 1 then 0 else 2 ^ folds - 2
+
+/-- The buffer's pointer `off` words on, materialized at `k` unless the offset is zero: the
 statements, its value and the next free value. -/
-def eqwT (n k : ℕ) : List Stmt × ℕ × ℕ :=
-  if 2 ^ n - 2 = 0 then ([], 7, k) else ([osCst k (gw (2 ^ n - 2)), osMul (k + 1) 7 k], k + 1, k + 2)
+def eqwT (off k : ℕ) : List Stmt × ℕ × ℕ :=
+  if off = 0 then ([], 7, k) else ([osCst k (gw off), osMul (k + 1) 7 k], k + 1, k + 2)
 
 /-- `LIG_POS_CAP`: a level's queries are fewer, their records' cells this far apart. -/
 abbrev ligPosCap : ℕ := guest_const% LIG_POS_CAP
 
-/-- `level_queries`' cap pointer and flags' pointer, from the first value `o` past the eq table. -/
+/-- `level_queries`' cap pointer and flags' pointer, from the first value `o` past the buffer's words. -/
 abbrev lqCap (o : ℕ) : ℕ := o + 1
 abbrev lqFlags (o : ℕ) : ℕ := o + 3
 
@@ -120,15 +158,15 @@ def lqIters (q base : ℕ) : ℕ := if base = 1 then q / 2 else q
 /-- `opening_queries`' odd first query at `q` queries, at level 0 alone. -/
 def lqOdd (q base : ℕ) : ℕ := if base = 1 then q % 2 else 0
 
-/-- `level_queries`' body up to its `opening_queries` call, from the first value `o` past the eq
-table: the cap (`4·2^cd` cells) and its flags (`2·2^cd`) hinted, the cap checked to its root, the
-cap's leaves and their flags offset past the levels above, the eq table's last row, then the
+/-- `level_queries`' body up to its `opening_queries` call, from the first value `o` past
+`lqTabT`: the cap (`4·2^cd` cells) and its flags (`2·2^cd`) hinted, the cap checked to its root, the
+cap's leaves and their flags offset past the levels above, where the rows read `lqTabT`'s buffer, then the
 constants `g^iters` (`lqIters`), `odd_g` (`g^lqOdd`) and `g^(q - 1)`. The statements, then
 `odd_g`'s, `g^iters`' and `g^(q - 1)`'s values, the leaves', the flags', the row's and the next free
 value. -/
 def lqHead (q base folds cd o : ℕ) : List Stmt × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ :=
   let c := lqRoot o + 2
-  let w := eqwT folds (c + 4)
+  let w := eqwT (lqTabOff base folds) (c + 4)
   let k := w.2.2
   (osHeap (4 * 2 ^ cd) o ⧺
     [.atom (.hint (.witness "merkle_caps" (.heap (.n (lqCap o)) 0 (4 * 2 ^ cd))))] ⧺
@@ -140,17 +178,17 @@ def lqHead (q base folds cd o : ℕ) : List Stmt × ℕ × ℕ × ℕ × ℕ × 
     w.1 ⧺ [osCst k (gw (lqIters q base)), osCst (k + 1) (gw (lqOdd q base)), osCst (k + 2) (gw (q - 1))],
    k + 1, k, k + 2, c + 1, c + 3, w.2.1, k + 3)
 
-/-- `level_queries`' body but its return, and its returned values: the eq table (`eqTreeT`), the
-head (`lqHead`), every query opened on the cap's leaves and their flags at the table's last row
+/-- `level_queries`' body but its return, and its returned values: what the rows fold by
+(`lqTabT`), the head (`lqHead`), every query opened on the cap's leaves and their flags
 (`opening_queries`), at the final level (`fin = 1`) the folds' checks (`final_folds`), the root
 copied, `lam^q`. -/
 def lqBodyR (q base folds leaf d cd mu fin : ℕ) : List Stmt × List ℕ :=
-  let o := eqEnd folds
+  let o := lqTabEnd base folds
   let h := lqHead q base folds cd o
   let e := h.2.2.2.2.2.2.2
   let f := e + fin
   let pw := osPowSteps 0 (osPowDigits q) 0 (f + 2)
-  (eqTreeT folds ⧺ (h.1 ⧺
+  (lqTabT base folds ⧺ (h.1 ⧺
     ([.call (oqName base folds leaf (d - cd))
         [.n h.2.2.2.2.1, .n h.2.2.2.2.2.1, .n h.2.2.2.2.2.2.1, .n 3, .n 5, .n h.2.2.1, .n h.2.1,
           .n h.2.2.2.1, .n 4] []] ⧺

@@ -45,14 +45,14 @@ structure MainSegs (fs : FnId → ℕ) (iv : Digest256) (s : NodeStatement) (w :
   r2 : SameStreams (if (hm fs 0 iv s w).nrx = 0 then [] else q.p2 rd)
     ((w.xmssSignatures.zip (B1.Main.xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
-        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1 c.1.2 c.2))
+        ("raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.xmssHints c.1.1 c.1.2 c.2))
   r3 : SameStreams (if (hm fs 0 iv s w).nrs = 0 then [] else q.p3 rd)
     ((w.sphincsSignatures.zip (B1.Main.sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
-        ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2))
+        ("sp_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.sphincsHints c.1.1 c.1.2 c.2))
   rp : SameStreams (if (hm fs 0 iv s w).nrp = 0 then [] else q.pr rd)
     ((w.pcsStatements.zip (B1.Main.pPlan s w).directSlots).flatMap
-      (fun (raw, slot) ↦ ("pcs_raw_index", [Hints.count slot]) :: Hints.pcsStatementHints raw.2))
+      (fun (raw, slot) ↦ ("pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.pcsStatementHints raw.2))
   da : w.daMatrix.isSome → SameStreams (q.pd rd) (daSeg w)
   kids : SameStreams ((if (hm fs 0 iv s w).nc = 0 then [] else q.p5 rd) ++
     (if (hm fs 0 iv s w).nc = 0 then [] else q.p6 rd)) (childSeg bytecode iv s w)

@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Whir.TableKeys
 /-!
 # `level_queries`' words
 
-`lqN`: `level_queries`' words at `q` queries: its frame, its eq table, its cap and flags,
+`lqN`: `level_queries`' words at `q` queries: its frame, what its rows fold by, its cap and flags,
 `verify_merkle_cap`'s frame, `opening_queries`' words (`oqBound`, `oqRowsB`) and, at the final
 level, `final_folds`' (`lqFfN`). `lqNB`, `lqN_le`: a bound of `lqN` at every count of zero lanes.
 `OsLqBounds`: every entry's within a bound of its name.
@@ -34,11 +34,11 @@ tail of its last call. -/
 def lqFfN (fs : FnId → ℕ) (q mu fin : ℕ) : ℕ :=
   if fin = 1 then ffN fs (finalFoldsName mu) (ffLoopK mu) q else 0
 
-/-- `level_queries`' words: its frame, its eq table (`2^(folds+1) - 2` words), its cap and flags,
+/-- `level_queries`' words: its frame, what its rows fold by (`lqTabLen` words), its cap and flags,
 `verify_merkle_cap`'s frame, `opening_queries`' words on its `q` queries (at level 0 with its rows'
 frames at `z` zero lanes) and the final level's `final_folds`'. -/
 def lqN (fs : FnId → ℕ) (name : FnId) (q base folds leaf d cd mu fin z : ℕ) : ℕ :=
-  fs name + (2 ^ (folds + 1) - 2) + 6 * 2 ^ cd + (fs (merkleCapName cd) +
+  fs name + lqTabLen base folds + 6 * 2 ^ cd + (fs (merkleCapName cd) +
     ((oqBound fs (lqOqN base folds leaf d cd) (oqLoopOf (lqOqN base folds leaf d cd)) base
         (lqIters q base) +
       oqRowsB fs (oqFirstOf (lqOqN base folds leaf d cd)) base z (lqOdd q base) (lqIters q base)) +
@@ -63,7 +63,7 @@ theorem le_l0RowMax (fs : FnId → ℕ) (fns : List FnId) {z : ℕ} (hz : z < l0
 /-- **A bound of `level_queries`' words** at every count `z` of zero lanes: level 0's rows' frames
 the largest. -/
 def lqNB (fs : FnId → ℕ) (name : FnId) (q base folds leaf d cd mu fin : ℕ) : ℕ :=
-  fs name + (2 ^ (folds + 1) - 2) + 6 * 2 ^ cd + (fs (merkleCapName cd) +
+  fs name + lqTabLen base folds + 6 * 2 ^ cd + (fs (merkleCapName cd) +
     ((oqBound fs (lqOqN base folds leaf d cd) (oqLoopOf (lqOqN base folds leaf d cd)) base
         (lqIters q base) +
       (if base = 1 then

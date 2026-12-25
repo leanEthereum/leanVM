@@ -41,18 +41,17 @@ theorem _root_.LeanVM.Compiler.Complete.OpsBelow.append {size : Nat} {a b : List
 theorem _root_.LeanVM.Compiler.Complete.OpsBelow.nil {size : Nat} : OpsBelow size [] := fun _ h => nomatch h
 
 theorem _root_.LeanVM.Compiler.Complete.OpsBelow.cons {size : Nat} {o : LOp} {b : List LOp}
-    (ho : ∀ c ∈ opCells o, c < size) (hb : OpsBelow size b) : OpsBelow size (o :: b) := fun o1 h => by
+    (ho : (∀ c k, o ≠ .set c k) → ∀ c ∈ opCells o, c < size) (hb : OpsBelow size b) : OpsBelow size (o :: b) := fun o1 h => by
   rcases List.mem_cons.1 h with rfl | h
   · exact ho
   · exact hb o1 h
 
-theorem opB_below {size : Nat} {o : LOp} (h : opB size o = true) : ∀ c ∈ opCells o, c < size := by
+theorem opB_below {size : Nat} {o : LOp} (h : opB size o = true) (hs : ∀ c k, o ≠ .set c k) :
+    ∀ c ∈ opCells o, c < size := by
   intro c hc
   cases o with
   | setNextFrame => cases hc
-  | set o _ =>
-    rw [opB, Nat.blt_eq] at h
-    rw [List.mem_singleton.1 hc]; exact h
+  | set o k => exact absurd rfl (hs o k)
   | keccak =>
     simp only [opB, lt3_iff, band_iff, Nat.ble_eq, Nat.add_eq] at h
     simp only [opCells, List.mem_append, List.mem_cons, List.mem_map, List.mem_range, List.not_mem_nil, or_false] at hc

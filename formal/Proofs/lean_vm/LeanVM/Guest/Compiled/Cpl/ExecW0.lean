@@ -18,6 +18,7 @@ public import LeanVM.Guest.ExecExtCheck
 public import LeanVM.Guest.ExecHeapCheck
 public import LeanVM.Guest.EndExecADyn
 public import LeanVM.Guest.CoreMode.Fam.Nodes
+public import LeanVM.Guest.CoreMode.Fam.SlotPushes
 public import LeanVM.Compiler.Complete.RetempSteps
 public import LeanVM.Compiler.Complete.CoreHonest
 public import LeanVM.Compiler.Sound.Pool
@@ -103,9 +104,9 @@ noncomputable def refOf (hdr : E × E) (T : Tree) (ν : ℕ → FnId → Val →
     honest coreProgram W0.fsB (refHdr coreProgram) W0.cellsB hdr
       (T.retemp coreProgram W0.fsB ν (0, T.block W0.fsB coreProgram.loop))⟩
 
-/-- **A core run with the executor's run hypotheses at `W0` has a reference run.** -/
+/-- **A core run with the executor's run hypotheses at `W0`, its hinted slots whole ones, has a reference run.** -/
 theorem ref_of_run {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))}
-    (hR : RunHyps W0 hdr T M) : ∃ ν, (refOf hdr T ν).Ok := by
+    (hR : RunHyps W0 hdr T M) (hslots : T.Every EndExec.SlotQ) : ∃ ν, (refOf hdr T ν).Ok := by
   have hF := core_fresh W0_compiled guestConds
   obtain ⟨ν, rd, hH0⟩ := honestAt_of_core W0_compiled guestConds (refHdr_keeps hF) hR.valid hR.bufs
     hR.placed hR.loads hR.hdr0 hR.hdr1 hR.size hR.eqns
@@ -157,7 +158,8 @@ theorem ref_of_run {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W
         unfold refHdr
         split_ifs with h'
         · exact absurd (hcl.mp h') h
-        · rfl }
+        · rfl
+    slots := EndExec.every_slotQ_retemp coreProgram_fresh T _ hslots }
 
 /-! ## From the instances to the steps -/
 
@@ -390,17 +392,19 @@ end Heap
 def ModedGuest : Prop := ∀ r : PRef, r.Ok → r.T.Moded coreProgram
 
 /-- **The executor's hypotheses at `W0`** for a core run with its run hypotheses, exact, popping the
-honest pushes, its heap hints in its data, its dead values canonical, within a budget of committed size
+honest pushes (of whole slots, `hpush`), its heap hints in its data, its dead values canonical, within a budget of committed size
 at most `2^30`. -/
 theorem execHyps_W0 (hM : ModedGuest) {seed : LeanVM.Protocol.Digest256} {s : NodeStatement} {w : NodeWitness}
     {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))} (hR : RunHyps W0 (hdrOf (statementDigest seed s)) T M)
     (hhint : T.HintsIn W0.core W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB W0.core.loop))
     (hex : T.Every (ExactAt coreProgram M.read))
     (hss : Memory.SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w))
+    (hpush : ∀ p ∈ Hints.honestPushes bytecode seed s w, EndExec.SlotPop p)
     (hdead : T.Every (Memory.DeadSlot Memory.deadList))
     {b : End.Budget} {u : End.Work} (hb : b.size u ≤ 2 ^ 30) (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u) :
     ExecHyps W0 keyedG (hdrOf (statementDigest seed s)) T M (guestStreams bytecode seed s w) := by
   obtain ⟨ν0, hr⟩ := ref_of_run hR
+    (EndExec.every_slotQ T (by rw [← W0_core]; exact hR.valid) (EndExec.slotPop_of_same hss hpush))
   have hh : T.HintsIn coreProgram W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB coreProgram.loop) := by
     rw [← W0_core]; exact hhint
   have halike := fun ν => steps_retemp2 (fs := W0.fsB) (ν := ν) coreProgram_fresh T
@@ -426,7 +430,7 @@ theorem execHyps_W0 (hM : ModedGuest) {seed : LeanVM.Protocol.Digest256} {s : No
 theorem runOk_W0 (hM : ModedGuest) : EndExec.RunOk W0 keyedG := by
   intro seed s w hrel hlim hok hbs
   obtain ⟨T, M, hR, hw, hc, hss, hex, hhint, hdead⟩ := guest_run_hyps_W0 seed s w hrel hlim hok hbs
-  refine ⟨T, M, hR, execHyps_W0 hM hR hhint hex hss hdead hbs hc, hw, fun ν op => ?_⟩
+  refine ⟨T, M, hR, execHyps_W0 hM hR hhint hex hss (EndExec.honestPushes_slotPop hlim) hdead hbs hc, hw, fun ν op => ?_⟩
   rw [progCost_reT_W0]
   exact hc op
 

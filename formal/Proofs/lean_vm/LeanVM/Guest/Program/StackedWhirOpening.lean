@@ -173,49 +173,84 @@ inline_fn novelEval (coefs : Word) (ws : List V) (n nbits : Nat) : Word := do
         buf[at_ + m] := lo
   return buf[2 ^ (nbits + 1) - 4]
 
-/-- The leaf digest of a level-0 row whose first z words are the compile-time zeros of the lanes the commitment leaves out, the rest hinted. Packing proves each hinted lane is in K before hashing or folding it. -/
-inline_fn level0Leaf (row digest : List V) (interleave z : Nat) : Unit := do
-  hint_witness row[z:interleave] "merkle_leaf_rows"
-  let packed ← B.stackBuf (LANES_0 / 2)
-  for jb in [0:interleave / 2] do
-    if (2 * jb + 2) / (z + 1) = 0 then  -- both words below z: zero
-      packed[jb] := 0
-    else if (2 * jb + 1) / (z + 1) = 0 then  -- the first below z
-      assert_in_k row[2 * jb + 1] row[2 * jb + 1]
-      packed[jb] := Y_TOWER * row[2 * jb + 1]
-    else
-      pack64x2 row[2 * jb] row[2 * jb + 1] packed[jb:jb + 1]
-  keccak_cells packed[0:interleave / 2] digest
+/-- The leaf digest of a level-0 row, its cells p_j = w_2j + Y w_(2j+1) hinted: the KECCAK hashing a cell pins its top limb to zero, so it is two words of K. The first z words are the compile-time zeros of the lanes the commitment leaves out: the cells of zeros alone are set, and an odd z's cell of one zero is Y times a word proved in K. -/
+inline_fn level0Leaf (cells digest : List V) (interleave z : Nat) : Unit := do
+  hint_witness cells[z / 2:interleave / 2] "merkle_leaf_rows"
+  for j in [0:z / 2] do
+    cells[j] := 0
+  if z % 2 = 1 then
+    let word ← val (cells[z / 2] * Y_INV)
+    assert_in_k word word
+  keccak_cells cells[0:interleave / 2] digest
 
-/-- A level-0 row folded at the level's challenges: sum_l eqw[l] v_l over the committed lanes l < interleave - z, lane l the leaf word interleave - 1 - l; the others are zero. -/
-inline_fn level0Fold (row : List V) (eqw : Shifted) (interleave z : Nat) : Word := do
-  let acc ← B.stackBuf LANES_0
-  acc[0] := eqw[GEN ^ 0] * row[interleave - 1]
-  for l in [1:interleave - z] do
-    acc[l] := acc[l - 1] + eqw[GEN ^ l] * row[interleave - 1 - l]
-  return acc[interleave - z - 1]
+/-- sum_n inner[n % 8] outer[n / 8] cells[31 - n] over a level-0 row's cells but the z / 2 of zeros, which come first: a dot product with 8 weights for each 8 cells, then one of those with 4. -/
+inline_fn level0Dot (cells inner outer : List V) (z : Nat) : Word := do
+  let live := LANES_0 / 2 - z / 2
+  let mut total : FW := 0
+  for g in [0:(live + 7) / 8] do
+    let mut acc : FW := 0
+    for i in [0:min 8 (live - 8 * g)] do
+      acc ← fold (acc + inner[i] * cells[LANES_0 / 2 - 1 - (8 * g + i)])
+    total ← fold (total + outer[g] * acc)
+  total.val
 
-/-- A level-0 row: 2^folds K lanes, its leaf image listing them from the top down, its first z words the lanes the commitment leaves out (`open_stacked`). Those are the compile-time zeros the native verifier puts there: only the rest is hinted, packed, hashed and folded. Returns the leaf's digest, and leaves in the query's fold cell the row folded at the level's challenges, whose eq table is eqw (`level0_fold`). -/
+/-- A level-0 row folded at the level's challenges, u + s(v) for its two dot products with the level's weights (`level0Weights`), s the conjugation of E over K with s(Y) = Y^2. -/
+inline_fn level0Fold (cells weights : List V) (z : Nat) : Word := do
+  let u ← level0Dot cells weights[0:8] weights[8:12] z
+  let v ← level0Dot cells weights[12:20] weights[20:24] z
+  val (u + (← conjugate v Y_SQ))
+
+/-- The level's weights, read once for the rows of a call. -/
+inline_fn level0LoadWeights (eqw : Word) : List V := do
+  let weights ← B.stackBuf EQW_0
+  for k in [0:EQW_0] do
+    weights[k] := eqw[GEN ^ k]
+  return weights
+
+/-- A level-0 row: 2^folds K lanes, its leaf image listing them from the top down, its first z words the lanes the commitment leaves out (`open_stacked`). Those are the compile-time zeros the native verifier puts there: only the rest is hinted, hashed and folded. Returns the leaf's digest, and leaves in the query's fold cell the row folded at the level's challenges, whose weights are at eqw (`level0Fold`). -/
 guest_fn level0Row (eqw query : Word) (folds z : Nat) : Word × Word := do
   let interleave := 2 ^ folds
-  let row ← B.stackBuf LANES_0
+  let weights ← level0LoadWeights eqw
+  let cells ← B.stackBuf (LANES_0 / 2)
   let digest ← B.stackBuf 2
-  level0Leaf row digest interleave z
-  query[GEN ^ Q_FOLD] := (← level0Fold row (Shifted.of eqw) interleave z)
+  level0Leaf cells digest interleave z
+  query[GEN ^ Q_FOLD] := (← level0Fold cells weights z)
   return (digest[0], digest[1])
 
 /-- `level0_row` for two queries. -/
 guest_fn level0Rows (eqw query0 query1 : Word) (folds z : Nat) : Word × Word × Word × Word := do
   let interleave := 2 ^ folds
-  let row0 ← B.stackBuf LANES_0
-  let row1 ← B.stackBuf LANES_0
+  let weights ← level0LoadWeights eqw
+  let cells0 ← B.stackBuf (LANES_0 / 2)
+  let cells1 ← B.stackBuf (LANES_0 / 2)
   let digest0 ← B.stackBuf 2
   let digest1 ← B.stackBuf 2
-  level0Leaf row0 digest0 interleave z
-  level0Leaf row1 digest1 interleave z
-  query0[GEN ^ Q_FOLD] := (← level0Fold row0 (Shifted.of eqw) interleave z)
-  query1[GEN ^ Q_FOLD] := (← level0Fold row1 (Shifted.of eqw) interleave z)
+  level0Leaf cells0 digest0 interleave z
+  level0Leaf cells1 digest1 interleave z
+  query0[GEN ^ Q_FOLD] := (← level0Fold cells0 weights z)
+  query1[GEN ^ Q_FOLD] := (← level0Fold cells1 weights z)
   return (digest0[0], digest0[1], digest1[0], digest1[1])
+
+/-- seed times the eq tensor of the points, the first point's coordinate the lowest bit of the index. -/
+inline_fn eqWeights (seed : FW) (point : List Word) : List FW := do
+  let mut weights := [seed]
+  for r in point do
+    let hi ← weights.mapM fun w => fold (w * r)
+    let lo ← (weights.zip hi).mapM fun (w, h) => fold (w + h)
+    weights := lo ++ hi
+  return weights
+
+/-- The weights a level-0 row's cells fold by. Cell 31 - n of a row is p = v_(2n+1) + Y v_(2n), and lanes 2n and 2n + 1 fold by (1 + a_0) e_n and a_0 e_n, e the eq tensor of the challenges a_1 to a_5. With s the conjugation of E over K, s(Y) = Y^2, a_0 v_(2n+1) + (1 + a_0) v_(2n) = A p + B s(p) for A = Y^3 + Y^2 a_0 and B = Y^3 + Y^6 a_0. So the fold is u + s(v), u the cells' dot product with A e, and v with t(B) t(e), t = s^2 the inverse of s. Each tensor is written as its first 8 weights, with the factor A or t(B), then the 4 of the last two challenges. -/
+inline_fn level0Weights (alphas : Shifted) (out : Word) : Unit := do
+  let point ← (List.range 6).mapM fun i => val alphas[GEN ^ i]
+  let conjugates ← point.mapM fun a => conjugate a Y_CONJ
+  let seed ← fold (Y_CUBE + Y_SQ * point.headD default)
+  let conjugateSeed ← fold (Y_FIFTH + Y_CUBE * conjugates.headD default)
+  for (at_, seed, point) in [(0, seed, point), (12, conjugateSeed, conjugates)] do
+    let inner ← eqWeights seed (point.extract 1 4)
+    let outer ← eqWeights 1 (point.drop 4)
+    for (w, i) in (inner ++ outer).zipIdx do
+      out[GEN ^ (at_ + i)] := w
 
 /-- The next query to open: g^its index hinted, below n_last * g. Marks it with `mark`, which no other opening of the level writes, so no query is opened twice; returns its cells and the tie of its path (`walk_link`). -/
 inline_fn openQuery (queries nLast : Word) (mark : Ex) : Word × Word := do
@@ -239,7 +274,7 @@ inline_fn extRowFold (cells : List V) (eqw : Word) (lanes : Nat) : Word := do
     acc[l] := acc[l - 1] + eqw[GEN ^ l] * row[l]
   return acc[lanes - 1]
 
-/-- One opened query: the hinted row hashed up its Merkle path, tied to the path whose run is at link[0], and folded as the prover folded the lanes, into the query's fold cell, a dot product with the level's eq table eqw. A level-0 row is one hinted K word a lane, its leaf image listing the lanes from the top down. A deeper row is its leaf's hinted cells, three for every two E lanes, (c0, c1) (c2, c0') (c1', c2'): the middle one's limbs exposed (`split_limbs`), they are the lanes again. Stores the path's run at link[1], before the walk reads through it. Marks the query with `mark`. -/
+/-- One opened query: the hinted row hashed up its Merkle path, tied to the path whose run is at link[0], and folded as the prover folded the lanes, into the query's fold cell, a dot product with the level's eq table eqw. A level-0 row is folded from its leaf's cells, two lanes each (`level0Fold`), eqw its weights. A deeper row is its leaf's hinted cells, three for every two E lanes, (c0, c1) (c2, c0') (c1', c2'): the middle one's limbs exposed (`split_limbs`), they are the lanes again. Stores the path's run at link[1], before the walk reads through it. Marks the query with `mark`. -/
 inline_fn openingQuery (cap flags eqw queries link : Word) (mark : Ex) (tabs nLast : Word) (zeros : Ex) (base folds leafCells pathDepth : Nat) : Unit := do
   let (query, tie) ← openQuery queries nLast mark
   let walk ← walkRun pathDepth
@@ -412,11 +447,16 @@ guest_fn levelPositions (word0 fs0 queries tabs squeezesG : Word) (depth capDept
   let last ← val (sqz * squeezesG)
   return last[GEN ^ 0]
 
-/-- A level's Merkle cap, hinted and checked up to its root, and its queries opened and walked into it (`opening_queries`), which leaves every query's fold in its cell: for `level_residual`, or at the final level for `final_folds`. Returns the root and lam^n_queries. At level 0 a leaf image lists its lanes from the top down: the lanes a padding-free commitment leaves out are its LEADING words, whose whole blocks the committer hashes once for all leaves. The flip is a compile-time index. Every opened row folds by the eq table of the level's challenges. -/
+/-- A level's Merkle cap, hinted and checked up to its root, and its queries opened and walked into it (`opening_queries`), which leaves every query's fold in its cell: for `level_residual`, or at the final level for `final_folds`. Returns the root and lam^n_queries. At level 0 a leaf image lists its lanes from the top down: the lanes a padding-free commitment leaves out are its LEADING words, whose whole blocks the committer hashes once for all leaves. The flip is a compile-time index. Every opened row folds by the eq table of the level's challenges, at level 0 by the weights `level0Weights` makes of it. -/
 guest_fn levelQueries (lam alphas hs queries zeros tabs : Word) (nQueries base folds leafCells depth capDepth mu final : Nat) : Word × Word × Ex := do
-  let eqs ← B.heapBufDyn (← val (GEN ^ (2 ^ (folds + 1) - 2)))
-  eqtree (Shifted.of alphas) eqs folds
-  let eqw : Shifted := ⟨eqs, 2 ^ folds - 2⟩
+  let eqw : Shifted ← if base = 1 then do
+      let weights ← B.heapBufDyn (← val (GEN ^ EQW_0))
+      level0Weights (Shifted.of alphas) weights
+      pure (Shifted.of weights)
+    else do
+      let eqs ← B.heapBufDyn (← val (GEN ^ (2 ^ (folds + 1) - 2)))
+      eqtree (Shifted.of alphas) eqs folds
+      pure ⟨eqs, 2 ^ folds - 2⟩
   let cap ← B.heapBufDyn (← val (GEN ^ (4 * 2 ^ capDepth)))
   hint_witness cap[0:4 * 2 ^ capDepth] "merkle_caps"
   let flags ← B.heapBufDyn (← val (GEN ^ (2 ^ (capDepth + 1))))

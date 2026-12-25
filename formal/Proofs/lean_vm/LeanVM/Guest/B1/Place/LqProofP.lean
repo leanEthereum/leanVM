@@ -29,9 +29,10 @@ import LeanVM.Protocol.Verifier.EqKernel
 /-!
 # `level_queries`, placed with its pops
 
-`LqProof`'s walk with `kidsFromInPE_of_kidsEPE` and `relAtInPE_of_walk`: the eq table is `level_queries`' own buffer, `verify_merkle_cap` pops nothing (`mc_noWit`), `opening_queries` its paths' entries (`OqCompleteDEP`), the final level's `final_folds` nothing, and the body the cap's and the flags' heap words (`lq_splice`, `words_heap_of_reads`).
+`LqProof`'s walk with `kidsFromInPE_of_kidsEPE` and `relAtInPE_of_walk`: what the rows fold by is in `level_queries`' own buffer, `verify_merkle_cap` pops nothing (`mc_noWit`), `opening_queries` its paths' entries (`OqCompleteDEP`), the final level's `final_folds` nothing, and the body the cap's and the flags' heap words (`lq_splice`, `words_heap_of_reads`).
 
 * `eqTabW`, `eqTreeA_complete`: the eq table's honest words, and its statements holding at their values (`eqVals`);
+* `lqTabW`, `lqTabA_complete`: the same of what a level's rows fold by, at level `0` their weights (`l0TabA_complete`);
 * `lqHV`, `lq_vals`: the head's and the calls' honest values, where the walk reads them;
 * `OqCompleteDEPE`: `OqCompleteDEP` by a tree every node of which satisfies a node predicate `Qn`
   (`OqCompleteDEP.toDEPE`: at the true one);
@@ -242,6 +243,73 @@ theorem eqTreeA_complete {C : CallRel} {rd : Reader} {σ : Val} {al : List E} {n
     rw [show 11 + j = 8 + (3 + j) by ring, hv _ (by omega), eqVals, List.getD_append_right _ _ _ _ (by simp)]
     simp
 
+/-! ## What a level's rows fold by, honestly -/
+
+/-- The honest words of `lqTabT`'s buffer: a level-0 row's weights, or the eq table. -/
+def lqTabW (base : ℕ) (al : List E) (folds : ℕ) : List E := if base = 1 then l0Weights al else eqTabW al folds
+
+/-- The values `lqTabT`'s statements take, from value `8`. -/
+def lqTabVals (base : ℕ) (al : List E) (folds : ℕ) : List E := if base = 1 then l0TabVals al else eqVals al folds
+
+theorem lqTabW_length {base folds : ℕ} {al : List E} (hb6 : base = 1 → folds = 6) (hl : al.length = folds) :
+    (lqTabW base al folds).length = lqTabLen base folds := by
+  unfold lqTabW lqTabLen
+  split
+  · next hb => exact length_l0Weights (hl.trans (hb6 hb))
+  · exact eqTabW_length hl.ge
+
+theorem lqTabVals_length (base : ℕ) (al : List E) (folds : ℕ) :
+    8 + (lqTabVals base al folds).length = lqTabEnd base folds := by
+  unfold lqTabVals lqTabEnd
+  split
+  · rw [l0TabVals_length]
+  · exact eqVals_length al folds
+
+/-- The words read back by an index are the words at a pointer. -/
+theorem wordsAt_of_reads {rd : Reader} {P : E} {ws : List E} (h : ReadsAt rd P ws) : WordsAt rd P ws :=
+  fun _ hc ↦ readsAt_getD' h hc
+
+/-- **What a level's rows fold by, honestly**: at their values from `8`, the challenges at value `1` and the honest
+words at value `7`. -/
+theorem lqTabA_complete {C : CallRel} {rd : Reader} {σ : Val} {al : List E} {base folds : ℕ} (hn : 1 ≤ folds)
+    (hb6 : base = 1 → folds = 6) (hl : al.length = folds) (hal : ReadsAt rd (σ (.n 1)) al)
+    (htab : ReadsAt rd (σ (.n 7)) (lqTabW base al folds))
+    (hv : ∀ j < (lqTabVals base al folds).length, σ (.n (8 + j)) = (lqTabVals base al folds).getD j 0) :
+    AllOk C rd σ (lqTabA base folds) := by
+  by_cases hb : base = 1
+  · rw [lqTabVals, ite_eq_left hb] at hv
+    rw [lqTabW, ite_eq_left hb] at htab
+    rw [lqTabA, ite_eq_left hb]
+    exact l0TabA_complete (hl.trans (hb6 hb)) hal (wordsAt_of_reads htab)
+      fun j hj ↦ hv j (by rw [l0TabVals_length]; exact hj)
+  · rw [lqTabVals, ite_eq_right hb] at hv
+    rw [lqTabW, ite_eq_right hb] at htab
+    rw [lqTabA, ite_eq_right hb]
+    exact eqTreeA_complete hn hl hal htab hv
+
+/-- **The honest buffer holds what the rows fold by**, where they read it. -/
+theorem foldTabAt_of_tab {rd : Reader} {TAB : E} {al : List E} {base folds : ℕ} (hn : 1 ≤ folds)
+    (hl : al.length = folds) (h : ReadsAt rd TAB (lqTabW base al folds)) :
+    FoldTabAt rd base (TAB * gen ^ lqTabOff base folds) al := by
+  by_cases hb : base = 1
+  · rw [lqTabW, ite_eq_left hb] at h
+    simpa [FoldTabAt, lqTabOff, hb] using wordsAt_of_reads h
+  · rw [lqTabW, ite_eq_right hb] at h
+    have hrow := eqRow_of_tab (t := folds - 1) hl.ge h (by omega)
+    have hw := eqw_of_row (rd := rd) (tab := TAB) (alphas := al) (by omega) (by rw [hl]; exact hrow)
+    rw [hl] at hw
+    simpa [FoldTabAt, lqTabOff, hb] using hw
+
+/-- The words the rows read are in the buffer. -/
+theorem foldTab_in {base folds l : ℕ} (hn : 1 ≤ folds) (hl : l < foldTabLen base folds) :
+    lqTabOff base folds + l < lqTabLen base folds := by
+  have h2 : 2 ≤ 2 ^ folds := Nat.le_self_pow (by omega) 2
+  unfold foldTabLen at hl
+  unfold lqTabOff lqTabLen
+  split at hl
+  · next hb => rw [ite_eq_left hb, ite_eq_left hb, Nat.zero_add]; exact hl
+  · next hb => rw [ite_eq_right hb, ite_eq_right hb, pow_succ]; omega
+
 /-! ## The body's parts and its honest values -/
 
 /-- `level_queries`' calls after its head (`lqBodyR`): `opening_queries`, at the final level `final_folds`. -/
@@ -252,8 +320,8 @@ def lqCallsB (q base folds leaf d cd mu fin : ℕ) : List Stmt :=
 
 /-- The root copied to `level_queries`' first returned values. -/
 def lqCpB (q base folds cd fin : ℕ) : List Stmt :=
-  [osCp (lqE q base folds cd + fin) (lqRoot (eqEnd folds)),
-    osCp (lqE q base folds cd + fin + 1) (lqRoot (eqEnd folds) + 1)]
+  [osCp (lqE q base folds cd + fin) (lqRoot (lqTabEnd base folds)),
+    osCp (lqE q base folds cd + fin + 1) (lqRoot (lqTabEnd base folds) + 1)]
 
 /-- `λ^q` by square and multiply, copied to the last returned value. -/
 def lqPwB (q base folds cd fin : ℕ) : List Stmt :=
@@ -262,17 +330,18 @@ def lqPwB (q base folds cd fin : ℕ) : List Stmt :=
       (osPowSteps 0 (osPowDigits q) 0 (lqE q base folds cd + fin + 2)).2]
 
 theorem lqPreB_split (q base folds leaf d cd mu fin : ℕ) :
-    lqPreB q base folds leaf d cd mu fin = eqTreeT folds ++ (lqHead q base folds cd (eqEnd folds)).1 ++
+    lqPreB q base folds leaf d cd mu fin = lqTabT base folds ++ (lqHead q base folds cd (lqTabEnd base folds)).1 ++
       lqCallsB q base folds leaf d cd mu fin ++ lqCpB q base folds cd fin ++ lqPwB q base folds cd fin := by
   simp only [lqPreB, lqBodyR, lqCallsB, lqCpB, lqPwB, lqOqArgsV, List.append_assoc]
 
-/-- The honest values of `level_queries`' head and calls, from the first value past the eq table: the
-buffers' sizes and pointers, the root, the cap's leaves' and their flags' pointers, the eq table's last row,
+/-- The honest values of `level_queries`' head and calls, from the first value past `lqTabT`: the
+buffers' sizes and pointers, the root, the cap's leaves' and their flags' pointers, where the rows read
+`lqTabT`'s buffer (`off` words on),
 `opening_queries`' counts `g^N` and `g^odd`, `g^(q - 1)`, at the final level `g^q`, the root again. -/
-noncomputable def lqHV (fin folds cd q N odd : ℕ) (TAB CAP FL r0 r1 : E) : List E :=
+noncomputable def lqHV (fin off cd q N odd : ℕ) (TAB CAP FL r0 r1 : E) : List E :=
   [gw (4 * 2 ^ cd), CAP, gw (2 ^ (cd + 1)), FL, r0, r1, gw (2 ^ (cd + 1)), CAP * gw (2 ^ (cd + 1)),
       gw (2 ^ cd), FL * gw (2 ^ cd)] ++
-    (if 2 ^ folds - 2 = 0 then [] else [gw (2 ^ folds - 2), TAB * gw (2 ^ folds - 2)]) ++
+    (if off = 0 then [] else [gw off, TAB * gw off]) ++
     [gw N, gw odd, gw (q - 1)] ++ (if fin = 1 then [gw q] else []) ++ [r0, r1]
 
 theorem gw_zero_one : gw 0 = 1 := by rw [Whir.gw_eq (by decide : (0 : ℕ) < u128Bound), pow_zero]
@@ -282,30 +351,31 @@ theorem lq_vals {q base folds leaf d cd mu fin N odd : ℕ} (hb : base ≤ 1) (h
     {σ : Val} {hP qP zeros tP TAB CAP FL r0 r1 : E} (hN : N = lqIters q base) (hO : odd = lqOdd q base)
     (p2 : σ (.n 2) = hP) (p3 : σ (.n 3) = qP) (p4 : σ (.n 4) = zeros) (p5 : σ (.n 5) = tP)
     (h7 : σ (.n 7) = TAB)
-    (hH : (List.range (lqHV fin folds cd q N odd TAB CAP FL r0 r1).length).map
-      (fun c ↦ σ (.n (eqEnd folds + c))) = lqHV fin folds cd q N odd TAB CAP FL r0 r1) :
-    AllOk (fun _ _ _ ↦ True) rd σ ((lqHead q base folds cd (eqEnd folds)).1 ++
+    (hH : (List.range (lqHV fin (lqTabOff base folds) cd q N odd TAB CAP FL r0 r1).length).map
+      (fun c ↦ σ (.n (lqTabEnd base folds + c))) = lqHV fin (lqTabOff base folds) cd q N odd TAB CAP FL r0 r1) :
+    AllOk (fun _ _ _ ↦ True) rd σ ((lqHead q base folds cd (lqTabEnd base folds)).1 ++
       lqCallsB q base folds leaf d cd mu fin ++ lqCpB q base folds cd fin) ∧
-    σ (.n (eqEnd folds)) = gw (4 * 2 ^ cd) ∧ σ (.n (lqCap (eqEnd folds))) = CAP ∧
-    σ (.n (eqEnd folds + 2)) = gw (2 ^ (cd + 1)) ∧ σ (.n (lqFlags (eqEnd folds))) = FL ∧
-    [V.n (lqRoot (eqEnd folds)), .n (lqRoot (eqEnd folds) + 1)].map σ = [r0, r1] ∧
-    (lqOqArgsV q base folds cd).map σ = [CAP * gw (2 ^ (cd + 1)), FL * gw (2 ^ cd), TAB * gw (2 ^ folds - 2),
+    σ (.n (lqTabEnd base folds)) = gw (4 * 2 ^ cd) ∧ σ (.n (lqCap (lqTabEnd base folds))) = CAP ∧
+    σ (.n (lqTabEnd base folds + 2)) = gw (2 ^ (cd + 1)) ∧ σ (.n (lqFlags (lqTabEnd base folds))) = FL ∧
+    [V.n (lqRoot (lqTabEnd base folds)), .n (lqRoot (lqTabEnd base folds) + 1)].map σ = [r0, r1] ∧
+    (lqOqArgsV q base folds cd).map σ = [CAP * gw (2 ^ (cd + 1)), FL * gw (2 ^ cd), TAB * gw (lqTabOff base folds),
       qP, tP, gw N, gw odd, gw (q - 1), zeros] ∧
     (fin = 1 → [V.n 3, .n 2, .n (lqE q base folds cd)].map σ = [qP, hP, gw q]) ∧
     [V.n (lqE q base folds cd + fin), .n (lqE q base folds cd + fin + 1)].map σ = [r0, r1] := by
   subst hN hO
+  generalize ho : lqTabOff base folds = off at *
   rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb with rfl | rfl <;>
     rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hf with rfl | rfl <;>
-    by_cases hw : 2 ^ folds - 2 = 0 <;>
+    by_cases hw : off = 0 <;>
     simp [lqHV, hw, List.range_succ] at hH <;>
-    simp [lqHead, lqCallsB, lqCpB, lqRoot, eqwT, hw, lqOqArgsV, lqE,
+    simp [lqHead, ho, lqCallsB, lqCpB, lqRoot, eqwT, hw, lqOqArgsV, lqE,
       hH, p2, p3, p4, p5, h7, allOk_cons, allOk_nil, Whir.StmtOk, Atom.Holds, osCst, osCp, osMul, osHeap,
       gw_zero_one]
 
 theorem lqHV_length {base fin : ℕ} (hf : fin ≤ 1) (folds cd q N odd : ℕ) (TAB CAP FL r0 r1 : E) :
-    eqEnd folds + (lqHV fin folds cd q N odd TAB CAP FL r0 r1).length = lqE q base folds cd + fin + 2 := by
+    lqTabEnd base folds + (lqHV fin (lqTabOff base folds) cd q N odd TAB CAP FL r0 r1).length = lqE q base folds cd + fin + 2 := by
   rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hf with rfl | rfl <;>
-    by_cases hw : 2 ^ folds - 2 = 0 <;>
+    by_cases hw : lqTabOff base folds = 0 <;>
     simp [lqHV, hw, lqE, lqHead, lqRoot, eqwT]
 
 /-! ## The body's entries -/
@@ -328,6 +398,12 @@ theorem eqTreeT_noWit {n : ℕ} (hn : 1 ≤ n) : noWit (eqTreeT n) = true := by
   refine Bool.and_eq_true_iff.mpr ⟨rfl, noWit_iff.mpr fun s hs ↦ ?_⟩
   rcases eqTree_stmts hn s hs with ⟨_, _, rfl, _⟩ | ⟨_, _, rfl, _⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
     ⟨_, _, _, rfl⟩ <;> rfl
+
+theorem lqTabT_noWit {base folds : ℕ} (hn : 1 ≤ folds) : noWit (lqTabT base folds) = true := by
+  unfold lqTabT
+  split
+  · decide +kernel
+  · exact eqTreeT_noWit hn
 
 theorem eqwT_noWit (n k : ℕ) : noWit (eqwT n k).1 = true := by unfold eqwT; split <;> rfl
 
@@ -352,15 +428,15 @@ theorem lqHead_splice (q base folds cd o : ℕ) (kc : List Pop) :
     SplicePops.congr_pops ((((SplicePops.of_fallPops (fallPops_noWit σ rfl)).append
       (SplicePops.of_fallPops (FallPops.atom _))).append (SplicePops.of_fallPops (fallPops_noWit σ rfl))).append
       (SplicePops.of_fallPops (FallPops.atom _))) (by simp [capPops, Atom.pops, Hint.pops])
-  have hw := eqwT_noWit folds (lqRoot o + 2 + 4)
+  have hw := eqwT_noWit (lqTabOff base folds) (lqRoot o + 2 + 4)
   have hc := SplicePops.call (rd := rd) (σ := σ) (merkleCapName cd) [.n (lqCap o), .n (lqFlags o)]
     [.n (lqRoot o), .n (lqRoot o + 1)] kc
   have hm : SplicePops rd σ ([osCst (lqRoot o + 2) (gw (2 ^ (cd + 1))),
       osMul (lqRoot o + 2 + 1) (lqCap o) (lqRoot o + 2), osCst (lqRoot o + 2 + 2) (gw (2 ^ cd)),
-      osMul (lqRoot o + 2 + 3) (lqFlags o) (lqRoot o + 2 + 2)] ++ (eqwT folds (lqRoot o + 2 + 4)).1 ++
-      [osCst (eqwT folds (lqRoot o + 2 + 4)).2.2 (gw (lqIters q base)),
-        osCst ((eqwT folds (lqRoot o + 2 + 4)).2.2 + 1) (gw (lqOdd q base)),
-        osCst ((eqwT folds (lqRoot o + 2 + 4)).2.2 + 2) (gw (q - 1))]) [] [] :=
+      osMul (lqRoot o + 2 + 3) (lqFlags o) (lqRoot o + 2 + 2)] ++ (eqwT (lqTabOff base folds) (lqRoot o + 2 + 4)).1 ++
+      [osCst (eqwT (lqTabOff base folds) (lqRoot o + 2 + 4)).2.2 (gw (lqIters q base)),
+        osCst ((eqwT (lqTabOff base folds) (lqRoot o + 2 + 4)).2.2 + 1) (gw (lqOdd q base)),
+        osCst ((eqwT (lqTabOff base folds) (lqRoot o + 2 + 4)).2.2 + 2) (gw (q - 1))]) [] [] :=
     SplicePops.of_fallPops (fallPops_noWit σ (by rw [noWit_append, noWit_append, hw]; rfl))
   have h := (h0.append hc).append hm
   exact SplicePops.congr_pops (SplicePops.congr_ks (by simpa [lqHead, List.append_assoc] using h) (by simp))
@@ -391,15 +467,15 @@ theorem lq_splice {q base folds leaf d cd mu fin : ℕ} (hfo : 1 ≤ folds) {fn 
     (hb : fn.body = lqBody q base folds leaf d cd mu fin) {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) (kc ko : List Pop) (kfs : List (List Pop))
     (hk : kfs.length = if fin = 1 then 1 else 0) :
-    splice rd σ es (kc :: ko :: kfs) = capPops rd σ cd (eqEnd folds) ++ kc ++ ko ++ kfs.flatten := by
-  have h := ((((SplicePops.of_fallPops (ss := eqTreeT folds) (rd := rd) (fallPops_noWit σ (eqTreeT_noWit hfo))).append
-      (lqHead_splice q base folds cd (eqEnd folds) kc)).append
+    splice rd σ es (kc :: ko :: kfs) = capPops rd σ cd (lqTabEnd base folds) ++ kc ++ ko ++ kfs.flatten := by
+  have h := ((((SplicePops.of_fallPops (ss := lqTabT base folds) (rd := rd) (fallPops_noWit σ (lqTabT_noWit hfo))).append
+      (lqHead_splice q base folds cd (lqTabEnd base folds) kc)).append
       (lqCallsB_splice q base folds leaf d cd mu fin ko kfs hk)).append
       (SplicePops.of_fallPops (ss := lqCpB q base folds cd fin) (fallPops_noWit σ rfl))).append
       (SplicePops.of_fallPops (ss := lqPwB q base folds cd fin)
         (fallPops_noWit σ (by rw [lqPwB, noWit_append, osPowSteps_noWit]; rfl)))
   have h' := SplicePops.congr_pops (SplicePops.congr_ks h (ks' := kc :: ko :: kfs) (by simp))
-    (q := capPops rd σ cd (eqEnd folds) ++ kc ++ ko ++ kfs.flatten) (by simp)
+    (q := capPops rd σ cd (lqTabEnd base folds) ++ kc ++ ko ++ kfs.flatten) (by simp)
   rw [splice_of_body (ys := [.ret ((lqRetsB q base folds leaf d cd mu fin).map V.n)]) (es' := [])
     (vs' := (lqRetsB q base folds leaf d cd mu fin).map V.n)
     (by rw [hb, lqBody_pre, lqPreB_split]) h' (by simp [walk, walk1, Out.seq]) rfl hw]
@@ -561,7 +637,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     (hbase : (lqOqS base folds leaf d cd).base = base) (hsf : (lqOqS base folds leaf d cd).folds = folds)
     (hb01 : base ≤ 1) (hcd8 : cd ≤ 8) (hK : osKindOf (merkleCapName cd) = some (.cap cd))
     (hpw : digitsVal (osPowDigits q) 1 = q) (hq1 : 1 ≤ q) (hqcap : q < ligPosCap) (hfin01 : fin ≤ 1)
-    (hfo : 1 ≤ folds) (hfo7 : folds < 7) :
+    (hfo : 1 ≤ folds) (hfo7 : folds < 7) (hb6 : base = 1 → folds = 6) :
     LqAtEPE fs cert κ name q base folds leaf d cd mu fin Qn := by
   unfold LqAtEPE
   simp only [lqOqS, lqOqN] at hoq hbase hsf ⊢
@@ -589,18 +665,23 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   have hf7 : 2 ^ folds ≤ 2 ^ 6 := Nat.pow_le_pow_right (by omega) (by omega)
   have hf2 : 2 ≤ 2 ^ folds := Nat.le_self_pow (by omega) 2
   have hfs : 2 ^ (folds + 1) = 2 * 2 ^ folds := by rw [pow_succ]; ring
-  set o := eqEnd folds with ho
+  have hTSle : 1 ≤ lqTabLen base folds ∧ lqTabLen base folds ≤ 126 := by
+    unfold lqTabLen; split
+    · decide
+    · omega
+  have hoffle : lqTabOff base folds ≤ 62 := by unfold lqTabOff; split <;> omega
+  set o := lqTabEnd base folds with ho
   set oqn := oqName base folds leaf (d - cd) with hoqn
   set vmcN := merkleCapName cd with hvmcN
   set ffn := finalFoldsName mu with hffn
-  set TS := 2 ^ (folds + 1) - 2 with hTS
+  set TS := lqTabLen base folds with hTS
   set tabE := fp + fs name with htabE
   set capE := tabE + TS with hcapE
   set flE := capE + 4 * 2 ^ cd with hflE
   set b := flE + 2 * 2 ^ cd with hbdef
   set ecap := capE + 2 ^ (cd + 1) with hecap
   set eflags := flE + 2 ^ cd with heflags
-  set eeqw := tabE + (2 ^ folds - 2) with heeqw
+  set eeqw := tabE + lqTabOff base folds with heeqw
   set TAB : E := ofK (addressOfIndex tabE) with hTAB
   set CAP : E := ofK (addressOfIndex capE) with hCAP
   set FL : E := ofK (addressOfIndex flE) with hFL
@@ -608,8 +689,8 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   set hP : E := if fin = 1 then ofK (addressOfIndex ehs) else 0 with hhP
   set qP : E := ofK (addressOfIndex equeries) with hqP
   set tP : E := ofK (addressOfIndex etabs) with htP
-  set tabW := eqTabW alphas folds with htabW
-  have htabL : tabW.length = TS := eqTabW_length hal.ge
+  set tabW := lqTabW base alphas folds with htabW
+  have htabL : tabW.length = TS := lqTabW_length hb6 hal
   set capsL : Layout := [(capE, capW), (flE, flW)] with hcapsL
   set ownL : Layout := (tabE, tabW) :: capsL with hownL
   have h2cd : 2 ^ cd ≤ 256 := by
@@ -621,10 +702,10 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   have hCAPm : ofK (addressOfIndex ecap) = CAP * gen ^ (2 ^ (cd + 1)) := by
     rw [hCAP, ofK_addr_mul_gen_pow]
   have hFLm : ofK (addressOfIndex eflags) = FL * gen ^ (2 ^ cd) := by rw [hFL, ofK_addr_mul_gen_pow]
-  have hEQm : ofK (addressOfIndex eeqw) = TAB * gen ^ (2 ^ folds - 2) := by rw [hTAB, ofK_addr_mul_gen_pow]
+  have hEQm : ofK (addressOfIndex eeqw) = TAB * gen ^ lqTabOff base folds := by rw [hTAB, ofK_addr_mul_gen_pow]
   have hgcap : gw (2 ^ (cd + 1)) = gen ^ (2 ^ (cd + 1)) := Whir.gw_eq (by rw [hU]; omega)
   have hgfl : gw (2 ^ cd) = gen ^ (2 ^ cd) := Whir.gw_eq (by rw [hU]; omega)
-  have hgeq : gw (2 ^ folds - 2) = gen ^ (2 ^ folds - 2) := Whir.gw_eq (by rw [hU]; omega)
+  have hgeq : gw (lqTabOff base folds) = gen ^ lqTabOff base folds := Whir.gw_eq (by rw [hU]; omega)
   have hgq1 : gw (q - 1) = gen ^ (q - 1) := Whir.gw_eq (by rw [hU]; omega)
   have hgq : gw q = gen ^ q := Whir.gw_eq (by rw [hU]; omega)
   have hgN : gw N = gen ^ N := Whir.gw_eq (by rw [hU]; omega)
@@ -664,7 +745,10 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
       have hL : ∀ i, RegionL Lin i → RegionL (Lin ++ ownL) i := fun i ⟨q', hq, h1, h2⟩ ↦
         ⟨q', List.mem_append_left _ hq, h1, h2⟩
       refine ⟨fun l hl ↦ ⟨(tabE, tabW), List.mem_append_right _ List.mem_cons_self, by simp only; omega,
-          by simp only; rw [htabL, hsf] at *; omega⟩, fun e he ↦ hL _ (hr3 e he), fun j hj ↦ ?_⟩
+          by
+            simp only
+            have := foldTab_in (base := base) hfo (l := l) (by rw [hbase, hsf] at hl; exact hl)
+            rw [htabL]; omega⟩, fun e he ↦ hL _ (hr3 e he), fun j hj ↦ ?_⟩
       obtain ⟨hsl, hqj, -, -⟩ := hOst.1 j hj
       obtain ⟨p1, p2, p3, p4, p5⟩ := hr4 (slot j) hsl
       refine ⟨hL _ p1, hL _ p2, hL _ p3, hL _ p4, fun i hi ↦ hL _ (p5 i hi), fun _ ↦ ⟨?_, fun e he ↦ ?_⟩⟩
@@ -683,10 +767,9 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
       have hF : ReadsAt rd FL flW := hmO (flE, flW) (by simp [hownL, hcapsL])
       obtain ⟨-, -, m3, m4⟩ := hmem rd hl hmL
       rw [hcnt]
-      have hE : EqwAt rd (ofK (addressOfIndex eeqw)) alphas := by
-        have hrow := eqRow_of_tab (t := folds - 1) hal.ge hT (by omega)
-        have hw := eqw_of_row (rd := rd) (tab := TAB) (alphas := alphas) (by omega) (by rw [hal]; exact hrow)
-        rwa [hal, ← hEQm] at hw
+      have hE : FoldTabAt rd s.base (ofK (addressOfIndex eeqw)) alphas := by
+        rw [hbase, hEQm]
+        exact foldTabAt_of_tab hfo hal hT
       refine ⟨hE, m3, fun j hj ↦ ?_⟩
       obtain ⟨hsl, hqj, -, hsb⟩ := hOst.1 j hj
       obtain ⟨n1, n2, n3, n4, n5⟩ := m4 (slot j) hsl
@@ -804,11 +887,11 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   set L := osPowLen q with hL
   set PV := lqPowVals lam (osPowDigits q) 1 with hPV
   set L0 : List E := [lam, aP, hP, qP, zeros, tP, gw TS, TAB] with hL0
-  set EV := eqVals alphas folds with hEV
-  set HV := lqHV fin folds cd q N odd TAB CAP FL r0 r1 with hHV
+  set EV := lqTabVals base alphas folds with hEV
+  set HV := lqHV fin (lqTabOff base folds) cd q N odd TAB CAP FL r0 r1 with hHV
   set σ : Val := Val.ofArgs (L0 ++ EV ++ HV ++ (PV ++ [lam ^ q])) with hσ
   have hL08 : L0.length = 8 := rfl
-  have hEl : L0.length + EV.length = o := by rw [ho, ← eqVals_length alphas folds]; rfl
+  have hEl : L0.length + EV.length = o := by rw [ho, ← lqTabVals_length base alphas folds]; rfl
   have hHl : o + HV.length = lqE q base folds cd + fin + 2 := lqHV_length hfin01 _ _ _ _ _ _ _ _ _ _
   have hpl : PV.length = L := by rw [hPV, lqPowVals_length, hL, osPowLen]
   have hv8 : ∀ i < 8, σ (.n i) = L0.getD i 0 := fun i hi ↦ by
@@ -885,9 +968,9 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     rw [hb, lqBody, holdsList_flat_ret _ (lqBodyR_flat _ _ _ _ _ _ _ _)]
     refine ⟨?_, hretsAll⟩
     rw [show (lqBodyR q base folds leaf d cd mu fin).1 = lqPreB q base folds leaf d cd mu fin from rfl,
-      lqPreB_split, eqTreeT_eq]
-    have hET : AllOk (fun _ _ _ ↦ True) rd σ (eqTreeA folds) :=
-      eqTreeA_complete hfo hal (by rw [p1]; exact hmA) (by rw [p7]; exact hTr) hvE
+      lqPreB_split, lqTabT_eq]
+    have hET : AllOk (fun _ _ _ ↦ True) rd σ (lqTabA base folds) :=
+      lqTabA_complete hfo hb6 hal (by rw [p1]; exact hmA) (by rw [p7]; exact hTr) hvE
     rw [allOk_append, allOk_append, allOk_append, allOk_append, allOk_append]
     rw [allOk_append, allOk_append] at hAH
     obtain ⟨⟨hA1, hA2⟩, hA3⟩ := hAH
@@ -986,7 +1069,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     (fun A' hA' => by
       rw [loadAddrs_straight σ _ hst', lqPreB_loads] at hA'
       obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hA'
-      rcases eqTreeA_loads hfo x hx with ⟨hx1, hx2⟩ | ⟨hx1, hx2⟩
+      rcases lqTabA_loads hfo hb6 x hx with ⟨hx1, hx2⟩ | ⟨hx1, hx2⟩
       · rw [hx1, p1]
         exact ⟨ealphas + x.2, Main.addr_ofK _ _, Or.inr (Or.inl (hr1 _ (by omega)))⟩
       · rw [hx1, p7]
@@ -1019,11 +1102,12 @@ theorem level_queries_completeAtEPE (fs : FnId → ℕ) (cert : FnId → V → �
       LqAtEPE fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
         e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 Qn := by
   intro e he
-  obtain ⟨hoq, hbase, hb01, -, hcd8, hK, hpw, hq1, hqc', hfin01, hfo, hfo7, hF⟩ := lqTable_facts e he
+  obtain ⟨hoq, hbase, hb01, -, hcd8, hK, hpw, hq1, hqc', hfin01, hfo, hfo7, hb6, hF⟩ := lqTable_facts e he
   have hcm := osKindEntry_ok hK
   simp only [osKindEntryOk, decide_eq_true_eq] at hcm
   refine lq_placedEPE fs cert hκ (lqTable_ok e he) (hOQ _ (oq_mem_of_entry hoq)) (hqn e he) (hqc _ hcm)
     (hqf e he) (fun hfin ↦ ?_) hbase (lqTable_folds e he) hb01 hcd8 hK hpw hq1 hqc' hfin01 hfo hfo7
+    hb6
   obtain ⟨hm, h1⟩ := hF hfin
   exact ⟨(lq_ff_fn hm).1, (lq_ff_fn hm).2, h1⟩
 

@@ -26,7 +26,7 @@ import Mathlib.Tactic.Ring
 
 On the honest memory (`ChildMem`: claim `j` at slot `o j` marked `base`, its cells in the caller's table), claims
 `s ..< s + k` walked from the slot after claim `s - 1` (`mStart o s`) by the gaps `gapsW o s k` hold
-`MonoLastAt` from the record holding the state after the first `s` claims, the slot and entry (`monoLastAt_honest`,
+`MonoLastAt` from the record holding the state after the first `s` claims, then the walk's slot (`monoLastAt_honest`,
 the list's digest). `mlast_completeAtBP`: each of the `17` specializations (`ml_tab`: its map's loads `mlLoads`, its
 gap hints' owners) is complete, placed, within its frame, by a tree popping `gapPops o s k`.
 -/
@@ -57,62 +57,47 @@ theorem load_low {κ a : ℕ} (hlow : LowDef κ rd) (ha : a < 2 ^ κ) : ∃ t, L
   rw [gen_pow_eq_ofK]; exact memOK_load hlow ha
 
 /-- **Claims `s ..< s + k`'s gaps.** -/
-noncomputable def gapsW (o : ℕ → ℕ) (s k : ℕ) : List E := (List.range k).map fun i => gen ^ mGap o (s + i)
+noncomputable def gapsW (o : ℕ → ℕ) (s k : ℕ) : List E := (List.range k).map fun i => gen ^ (slotCells * mGap o (s + i))
 
-theorem gapsW_getD {o : ℕ → ℕ} {s k i : ℕ} (hi : i < k) : (gapsW o s k).getD i 0 = gen ^ mGap o (s + i) := by
+theorem gapsW_getD {o : ℕ → ℕ} {s k i : ℕ} (hi : i < k) : (gapsW o s k).getD i 0 = gen ^ (slotCells * mGap o (s + i)) := by
   simp [gapsW, List.getD_eq_getElem?_getD, hi]
 
 theorem gapsW_length {o : ℕ → ℕ} {s k : ℕ} : (gapsW o s k).length = k := by simp [gapsW]
 
-/-- **The walk's slot after `j` of claims `s ..< s + k`**: `g^x`, `x + j` the slot after claim `s + j - 1`. -/
-theorem covW_gapsW {o : ℕ → ℕ} {s k : ℕ} (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (r : ℕ) :
-    ∀ j ≤ k, ∃ x, covW (gen ^ (r + mStart o s)) (gapsW o s k) j = gen ^ x ∧ x + j = r + mStart o (s + j)
-  | 0, _ => ⟨r + mStart o s, rfl, by simp⟩
+/-- **The walk's slot after `j` of claims `s ..< s + k`**: `g^y`, `y` and `j` slots the slot after claim `s + j - 1`. -/
+theorem slotW_gapsW {o : ℕ → ℕ} {s k : ℕ} (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (r : ℕ) :
+    ∀ j ≤ k, ∃ y, slotW (gen ^ (r + slotCells * mStart o s)) (gapsW o s k) j = gen ^ y ∧
+      y + slotCells * j = r + slotCells * mStart o (s + j)
+  | 0, _ => ⟨r + slotCells * mStart o s, rfl, by simp⟩
   | j + 1, hj => by
-    obtain ⟨x, hx, he⟩ := covW_gapsW hinc r j (by omega)
-    refine ⟨x + mGap o (s + j), ?_, ?_⟩
-    · show covW _ _ j * _ = _
-      rw [hx, gapsW_getD (by omega), pow_add]
+    obtain ⟨y, hy, he⟩ := slotW_gapsW hinc r j (by omega)
+    refine ⟨y + slotCells * mGap o (s + j), ?_, ?_⟩
+    · show slotW _ _ j * _ = _
+      rw [hy, gapsW_getD (by omega), pow_add]
     · have h1 := hinc j (by omega)
       rw [show s + (j + 1) = s + j + 1 by omega, mStart_succ]
-      simp only [mGap]; omega
-
-/-- **The walk's table entry after `j` of claims `s ..< s + k`**, as `covW_gapsW`. -/
-theorem entW_gapsW {o : ℕ → ℕ} {s k : ℕ} (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (r : ℕ) :
-    ∀ j ≤ k, ∃ y, entW (gen ^ (r + claimCells * mStart o s)) (gapsW o s k) j = gen ^ y ∧
-      y + claimCells * j = r + claimCells * mStart o (s + j)
-  | 0, _ => ⟨r + claimCells * mStart o s, rfl, by simp⟩
-  | j + 1, hj => by
-    obtain ⟨y, hy, he⟩ := entW_gapsW hinc r j (by omega)
-    refine ⟨y + claimCells * mGap o (s + j), ?_, ?_⟩
-    · show entW _ _ j * _ = _
-      rw [hy, gapsW_getD (by omega), pow_add, pow_mul']
-    · have h1 := hinc j (by omega)
-      rw [show s + (j + 1) = s + j + 1 by omega, mStart_succ]
-      simp only [mGap, claimCells] at he ⊢; omega
+      simp only [mGap, slotCells] at he ⊢; omega
 
 /-- The claims' cells from claim `s`. -/
 noncomputable def cellsFrom (cells : List E) (s k : ℕ) : List E :=
   (List.range (claimCells * k)).map fun i => cells.getD (claimCells * s + i) 0
 
 /-- **Claims `s ..< s + k` of a child's list on the honest memory are the walk's.** -/
-theorem monoClaims_honest {κ rg eP L n s k : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
-    (hlow : LowDef κ rd) (hκ : 23 ≤ κ) (hL : L < 2 ^ 23) (hm : ChildMem rd rg eP L n o cells (fun _ => base))
+theorem monoClaims_honest {κ eP L n s k : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
+    (hlow : LowDef κ rd) (hκ : 23 ≤ κ) (hL : slotCells * L < 2 ^ 23) (hm : ChildMem rd eP L n o cells (fun _ => base))
     (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (hsk : s + k ≤ n) :
-    ∀ j < k, MonoClaimAt rd (gen ^ (rg + mStart o s)) (gen ^ (eP + claimCells * mStart o s)) base (gapsW o s k) j
+    ∀ j < k, MonoClaimAt rd (gen ^ (eP + slotCells * mStart o s)) base (gapsW o s k) j
       (cellsFrom cells s k) := by
   intro j hj
   obtain ⟨hoL, hmk, hc⟩ := hm (s + j) (by omega)
-  obtain ⟨x, hx, hxe⟩ := covW_gapsW hinc rg (j + 1) hj
-  obtain ⟨y, hy, hye⟩ := entW_gapsW hinc eP (j + 1) hj
-  rw [show s + (j + 1) = s + j + 1 by omega, mStart_succ] at hxe hye
+  obtain ⟨y, hy, hye⟩ := slotW_gapsW hinc eP (j + 1) hj
+  rw [show s + (j + 1) = s + j + 1 by omega, mStart_succ] at hye
   have h23 : 2 ^ 23 ≤ 2 ^ κ := Nat.pow_le_pow_right (by norm_num) hκ
-  have hgap : mGap o (s + j) < 2 ^ κ := by simp only [mGap]; omega
+  have hgap : slotCells * mGap o (s + j) < 2 ^ κ := by simp only [mGap, slotCells] at hL ⊢; omega
   refine ⟨?_, ?_, fun c hc' => ?_⟩
   · rw [gapsW_getD hj]; exact load_low hlow hgap
-  · rw [hx]
-    rw [← pow_add] at hmk
-    exact (loadHolds_gpow (by omega)).mp hmk
+  · rw [hy]
+    exact (loadHolds_gpow (by simp only [slotCells] at hye ⊢; omega)).mp hmk
   · rw [hy]
     have h := hc c hc'
     have hlt : claimCells * j + c < claimCells * k := by simp only [claimCells] at hc' ⊢; omega
@@ -120,36 +105,37 @@ theorem monoClaims_honest {κ rg eP L n s k : ℕ} {o : ℕ → ℕ} {cells : Li
       simp only [cellsFrom, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hlt, Option.map_some,
         Option.getD_some, Nat.mul_add, Nat.add_assoc]
     rw [hv]
-    exact (loadHolds_gpow (by simp only [claimCells] at hye ⊢; omega)).mp h
+    exact (loadHolds_gpow (by simp only [slotCells] at hye ⊢; omega)).mp h
 
-/-- **The walk's end on the honest memory**: the slot after claim `s + k - 1`, `q · g^rg`, `q` range checked
-against `g^L`. -/
-theorem monoEnd_honest {κ rg L s k : ℕ} {o : ℕ → ℕ} (hlow : LowDef κ rd) (hκ : 23 ≤ κ) (hL : L < 2 ^ 23)
-    (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (hend : mStart o (s + k) ≤ L) (hk : k < 64) :
-    ∃ q, covW (gen ^ (rg + mStart o s)) (gapsW o s k) k * word (2 ^ k) 0 = q * gen ^ rg ∧
-      RangeChecked rd q (gen ^ L) := by
-  obtain ⟨x, hx, hxe⟩ := covW_gapsW hinc rg k le_rfl
+/-- **The walk's end on the honest memory**: the slot after claim `s + k - 1`, `q · g^eP`, `q` range checked
+against `(g^L)^SLOT_CELLS`. -/
+theorem monoEnd_honest {κ eP L s k : ℕ} {o : ℕ → ℕ} (hlow : LowDef κ rd) (hκ : 23 ≤ κ) (hL : slotCells * L < 2 ^ 23)
+    (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (hend : mStart o (s + k) ≤ L) (hk : k < 17) :
+    ∃ q, slotW (gen ^ (eP + slotCells * mStart o s)) (gapsW o s k) k * word (slotStep k) 0 = q * gen ^ eP ∧
+      RangeChecked rd q ((gen ^ L) ^ slotCells) := by
+  obtain ⟨y, hy, hye⟩ := slotW_gapsW hinc eP k le_rfl
   have h23 : 2 ^ 23 ≤ 2 ^ κ := Nat.pow_le_pow_right (by norm_num) hκ
-  obtain ⟨t1, h1⟩ := load_low hlow (show mStart o (s + k) < 2 ^ κ by omega)
-  obtain ⟨t2, h2⟩ := load_low hlow (show L - mStart o (s + k) < 2 ^ κ by omega)
-  refine ⟨gen ^ mStart o (s + k), ?_, gen ^ (L - mStart o (s + k)), t1, t2, h1, ?_, h2⟩
-  · rw [hx, word_two_pow hk, ← pow_add, ← pow_add, hxe, Nat.add_comm]
-  · rw [← pow_add]; congr 1; omega
+  have hle : slotCells * mStart o (s + k) ≤ slotCells * L := Nat.mul_le_mul_left _ hend
+  obtain ⟨t1, h1⟩ := load_low hlow (show slotCells * mStart o (s + k) < 2 ^ κ by omega)
+  obtain ⟨t2, h2⟩ := load_low hlow (show slotCells * L - slotCells * mStart o (s + k) < 2 ^ κ by omega)
+  refine ⟨gen ^ (slotCells * mStart o (s + k)), ?_, gen ^ (slotCells * L - slotCells * mStart o (s + k)), t1, t2, h1,
+    ?_, h2⟩
+  · rw [hy, slotStep_eq hk, ← pow_add, ← pow_add, hye, Nat.add_comm]
+  · rw [← pow_mul, Nat.mul_comm L, ← pow_add]; congr 1; omega
 
 /-- **The last claims on the honest memory**: claims `s ..< s + k`, the last of a child's list, from the record at
-`g^rP` holding the state after the first `s` (`B` blocks), then the slot and entry after claim `s - 1`; the digest
+`g^rP` holding the state after the first `s` (`B` blocks), then the slot after claim `s - 1`; the digest
 the list's. -/
-theorem monoLastAt_honest {κ k rg eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
-    (hlow : LowDef κ rd) (hκ : 23 ≤ κ) (hL : L < 2 ^ 23) (hm : ChildMem rd rg eP L n o cells (fun _ => base))
+theorem monoLastAt_honest {κ k eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
+    (hlow : LowDef κ rd) (hκ : 23 ≤ κ) (hL : slotCells * L < 2 ^ 23) (hm : ChildMem rd eP L n o cells (fun _ => base))
     (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (hsk : s + k = n) (hl : cells.length = claimCells * n)
-    (hend : mStart o (s + k) ≤ L) (hk : k < 64)
+    (hend : mStart o (s + k) ≤ L) (hk : k < 17)
     (hcs : ∀ x ∈ cells, x.limb 2 = 0) (hSB : 16 * (claimCells * s) = rate * B)
     (hin : RecState rd (gen ^ rP) (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * s)))))
-    (hc0 : LoadHolds rd (gen ^ rP) keccakState (gen ^ (rg + mStart o s)))
-    (he0 : LoadHolds rd (gen ^ rP) (keccakState + 1) (gen ^ (eP + claimCells * mStart o s))) {d0 d1 : E}
+    (hs0 : LoadHolds rd (gen ^ rP) keccakState (gen ^ (eP + slotCells * mStart o s))) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells))) :
-    MonoLastAt k rd (gapsW o s k) [gen ^ rP, gen ^ rg, base, gen ^ L] [d0, d1] := by
-  obtain ⟨q, hq, hr⟩ := monoEnd_honest (rg := rg) hlow hκ hL hinc hend hk
+    MonoLastAt k rd (gapsW o s k) [gen ^ rP, gen ^ eP, base, gen ^ L] [d0, d1] := by
+  obtain ⟨q, hq, hr⟩ := monoEnd_honest (eP := eP) hlow hκ hL hinc hend hk
   have hl' : cells.length = claimCells * s + claimCells * k := by rw [hl, ← hsk, Nat.mul_add]
   have hp : (cellsBytes (cells.take (claimCells * s))).length = rate * B := by
     rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega), hSB]
@@ -157,7 +143,7 @@ theorem monoLastAt_honest {κ k rg eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells
   have hd' : [d0, d1] = digestCells (keccak256 (cellsBytes (cells.take (claimCells * s)) ++
       cellsBytes (cells.drop (claimCells * s)))) := by
     rw [← cellsBytes_append, List.take_append_drop]; exact hd
-  refine ⟨_, hin, _, _, hc0, fun _ => he0, ?_⟩
+  refine ⟨_, hin, _, hs0, ?_⟩
   split
   · rename_i hk0
     subst hk0
@@ -165,7 +151,7 @@ theorem monoLastAt_honest {κ k rg eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells
     · have hnil : cells.drop (claimCells * s) = [] := List.eq_nil_of_length_eq_zero (by omega)
       rw [hnil] at hd'
       exact lastChain_honest (k := 0) (cells := []) hp (InitR.stateCells _) rfl (by simp) hd'
-    · rw [← hq]; simp [covW, word_one]
+    · rw [← hq]; simp [slotW, slotStep, word_one]
   · refine ⟨cellsFrom cells s k, gapsW_length, by simp [cellsFrom],
       monoClaims_honest hlow hκ hL hm hinc (by omega), ?_, q, hq, hr⟩
     rw [cellsFrom, map_getD_slice (by omega), List.take_of_length_le hdl]
@@ -187,16 +173,16 @@ theorem sat_of_mem {X : Type} {ρ : X → E} {c : Cmd X} :
 /-- The record's cells' loads. -/
 def mlRecLoads : List (Tm CmName × ℕ) := (List.range keccakState).map fun c => (.v .rcd, c)
 
-/-- The claims' loads: claim `j`'s slot and cells. -/
+/-- The claims' loads: claim `j`'s mark and cells. -/
 def mlClaimLoads (k : ℕ) : List (Tm CmName × ℕ) :=
-  (List.range k).flatMap fun j => (cmlCov (j + 1), j) ::
-    (List.range claimCells).map fun c => (cmlEnt (j + 1), claimCells * j + c)
+  (List.range k).flatMap fun j => (cmlSlot (j + 1), slotCells * j + claimCells) ::
+    (List.range claimCells).map fun c => (cmlSlot (j + 1), slotCells * j + c)
 
 /-- `child_claim_list_mono_last__L{k}`'s loads, in order: for no claims the record's cells then its slot; else its
-slot and entry, the claims' slots and cells, the record's cells. -/
+slot, the claims' marks and cells, the record's cells. -/
 def mlLoads (k : ℕ) : List (Tm CmName × ℕ) :=
   if k = 0 then mlRecLoads ++ [(.v .rcd, keccakState)]
-  else [(.v .rcd, keccakState), (.v .rcd, keccakState + 1)] ++ mlClaimLoads k ++ mlRecLoads
+  else [(.v .rcd, keccakState)] ++ mlClaimLoads k ++ mlRecLoads
 
 theorem mem_mlLoads {k : ℕ} {e : Tm CmName × ℕ} (h : e ∈ mlLoads k) :
     (∃ i < monoRec, e = (.v .rcd, i)) ∨ e ∈ mlClaimLoads k := by
@@ -209,9 +195,8 @@ theorem mem_mlLoads {k : ℕ} {e : Tm CmName × ℕ} (h : e ∈ mlLoads k) :
     · exact Or.inl (hr h)
     · exact Or.inl ⟨keccakState, by decide, List.mem_singleton.mp h⟩
   · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at h
-    rcases h with ((rfl | rfl) | h) | h
+    rcases h with (rfl | h) | h
     · exact Or.inl ⟨keccakState, by decide, rfl⟩
-    · exact Or.inl ⟨keccakState + 1, by decide, rfl⟩
     · exact Or.inr h
     · exact Or.inl (hr h)
 
@@ -271,21 +256,20 @@ theorem ml_tab : ∀ k, k < 17 → ∃ (fn : Fn) (m : Map CmName),
 
 /-- **`child_claim_list_mono_last__L{k}` is complete, placed, within its frame, by a tree popping its claims'
 gaps**: claims `s ..< s + k`, the last of a child's list held by the caller's words (`ChildMem`), from the record
-at `g^rP` among them holding the state after the first `s` claims, then the slot and entry after claim `s - 1`;
+at `g^rP` among them holding the state after the first `s` claims, then the slot after claim `s - 1`;
 the digest the list's. -/
 theorem mlast_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k κ : ℕ} (hk : k < 17)
-    (hκ : 23 ≤ κ) {Lin : Layout} {base : E} {rg eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells : List E} (hL : L < 2 ^ 23)
+    (hκ : 23 ≤ κ) {Lin : Layout} {base : E} {eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells : List E} (hL : slotCells * L < 2 ^ 23)
     (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (hsk : s + k = n) (hl : cells.length = claimCells * n)
     (hend : mStart o (s + k) ≤ L) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
     (hSB : 16 * (claimCells * s) = rate * B)
-    (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base) ∧
+    (hmem : ∀ rd, MemL rd Lin → ChildMem rd eP L n o cells (fun _ => base) ∧
       RecState rd (gen ^ rP) (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * s)))) ∧
-      LoadHolds rd (gen ^ rP) keccakState (gen ^ (rg + mStart o s)) ∧
-      LoadHolds rd (gen ^ rP) (keccakState + 1) (gen ^ (eP + claimCells * mStart o s)))
+      LoadHolds rd (gen ^ rP) keccakState (gen ^ (eP + slotCells * mStart o s)))
     (hR1 : ∀ i < monoRec, RegionL Lin (rP + i))
-    (hR2 : ∀ j < n, RegionL Lin (rg + o j)) (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c))
+    (hR3 : ∀ j < n, ∀ c < slotCells, RegionL Lin (eP + slotCells * o j + c))
     {d0 d1 : E} (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells))) :
-    CompleteAtDTBR fs cert κ (mlNames.getD k 0) Lin [gen ^ rP, gen ^ rg, base, gen ^ L]
+    CompleteAtDTBR fs cert κ (mlNames.getD k 0) Lin [gen ^ rP, gen ^ eP, base, gen ^ L]
       (Returns [d0, d1]) (fun rd t => t.pops coreProgram rd = gapPops o s k) (fs (mlNames.getD k 0)) := by
   obtain ⟨fn, m, hfind, hloop, hchk, hok⟩ := ml_tab k hk
   unfold mlOk at hok
@@ -300,9 +284,9 @@ theorem mlast_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k κ
   refine ⟨fs _, [], [d0, d1], [], le_rfl, ⟨rfl, rfl⟩, fun q hq => by simp at hq, B1.disj_nil,
     fun rd hlow hm => ?_⟩
   simp only [List.append_nil, List.nil_append] at hm
-  obtain ⟨hcm, hin, hc0, he0⟩ := hmem rd hm
+  obtain ⟨hcm, hin, hs0⟩ := hmem rd hm
   obtain ⟨ρ, hp, hsat, hr, hg⟩ := cmlRef_bwdAt
-    (monoLastAt_honest hlow hκ hL hcm hinc hsk hl hend (by omega) hcs hSB hin hc0 he0 hd)
+    (monoLastAt_honest hlow hκ hL hcm hinc hsk hl hend hk hcs hSB hin hs0 hd)
   obtain ⟨hp', hpos, hh⟩ := Map.check_bwd_at (C := coreProgram.Rel rd) (kret := fun r => r = [d0, d1]) hchk hown
     hsat hr
   rw [hb] at hh
@@ -310,14 +294,10 @@ theorem mlast_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k κ
   have hpp := hp
   simp only [cmlRef, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpp
   obtain ⟨hρ0, -, -, -⟩ := hpp
-  have hρc : ρ .cov0 = gen ^ (rg + mStart o s) ∧ (k ≠ 0 → ρ .ent0 = gen ^ (eP + claimCells * mStart o s)) := by
-    have h1 := sat_of_mem (c := .load (.v .cov0) (.v .rcd) keccakState) (by unfold cmlRef; split_ifs <;> simp) hsat
+  have hρc : ρ .slot0 = gen ^ (eP + slotCells * mStart o s) := by
+    have h1 := sat_of_mem (c := .load (.v .slot0) (.v .rcd) keccakState) (by unfold cmlRef; split_ifs <;> simp) hsat
     simp only [Cmd.Sat, Tm.eval, hρ0] at h1
-    refine ⟨loadHolds_unique h1 hc0, fun hk0 => ?_⟩
-    have h2 := sat_of_mem (c := .load (.v .ent0) (.v .rcd) (keccakState + 1))
-      (by simp [cmlRef, hk0]) hsat
-    simp only [Cmd.Sat, Tm.eval, hρ0] at h2
-    exact loadHolds_unique h2 he0
+    exact loadHolds_unique h1 hs0
   refine relAtInP_leaf hfind hb hloop hna (hp'.trans hp) hat hret
     (fun q hq => by rw [hadr] at hq; exact absurd hq List.not_mem_nil) (fun q hq => ?_)
     (fun i hi => by obtain ⟨q, hq, -⟩ := hi; simp at hq) ?_
@@ -326,19 +306,19 @@ theorem mlast_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k κ
     rcases mem_mlLoads he with ⟨i, hi, rfl⟩ | he
     · exact ⟨rP + i, by simp only [Tm.eval, hρ0, Da.limb0_gen_pow_mul], Or.inl (hR1 i hi)⟩
     simp only [mlClaimLoads, List.mem_flatMap, List.mem_range, List.mem_cons, List.mem_map] at he
-    rcases he with ⟨j, hj, rfl | ⟨c, hc, rfl⟩⟩
-    · obtain ⟨x, hx, hxe⟩ := covW_gapsW hinc rg (j + 1) hj
-      rw [show s + (j + 1) = s + j + 1 by omega, mStart_succ] at hxe
-      refine ⟨x + j, ?_, Or.inl ?_⟩
-      · rw [cmlCov_eval ρ _ hg, hρc.1, hx, Da.limb0_gen_pow_mul]
-      · rw [show x + j = rg + o (s + j) by omega]; exact hR2 _ (by omega)
-    · obtain ⟨y, hy, hye⟩ := entW_gapsW hinc eP (j + 1) hj
-      rw [show s + (j + 1) = s + j + 1 by omega, mStart_succ] at hye
-      refine ⟨y + (claimCells * j + c), ?_, Or.inl ?_⟩
-      · rw [cmlEnt_eval ρ _ hg, hρc.2 (by omega), hy, Da.limb0_gen_pow_mul]
-      · rw [show y + (claimCells * j + c) = eP + claimCells * o (s + j) + c by
-          simp only [claimCells] at hye ⊢; omega]
-        exact hR3 _ (by omega) c hc
+    rcases he with ⟨j, hj, he⟩
+    obtain ⟨y, hy, hye⟩ := slotW_gapsW hinc eP (j + 1) hj
+    rw [show s + (j + 1) = s + j + 1 by omega, mStart_succ] at hye
+    have hslot : ∀ c < slotCells, ∃ a, (Tm.eval ρ (cmlSlot (j + 1))).limb 0 * addressOfIndex (slotCells * j + c) =
+        addressOfIndex a ∧ RegionL Lin a := fun c hc =>
+      ⟨y + (slotCells * j + c), by rw [cmlSlot_eval ρ _ hg, hρc, hy, Da.limb0_gen_pow_mul], by
+        rw [show y + (slotCells * j + c) = eP + slotCells * o (s + j) + c by simp only [slotCells] at hye ⊢; omega]
+        exact hR3 _ (by omega) c hc⟩
+    rcases he with rfl | ⟨c, hc, rfl⟩
+    · obtain ⟨a, h1, h2⟩ := hslot claimCells (by decide)
+      exact ⟨a, h1, Or.inl h2⟩
+    · obtain ⟨a, h1, h2⟩ := hslot c (by simp only [claimCells, slotCells] at hc ⊢; omega)
+      exact ⟨a, h1, Or.inl h2⟩
   · rw [flatMap_atom_pops, hwit, gapPops, mlGapPos, List.map_map, List.map_map]
     refine List.map_congr_left fun j hj => ?_
     rw [List.mem_range] at hj

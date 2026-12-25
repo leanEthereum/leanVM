@@ -264,7 +264,7 @@ theorem oqIter0_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape} (hs :
   intro alphas hal hE
   have e : σ (.n (oqV0 s)) = qwFold sh.base alphas (q, oqRow s oqB0 σ, oqSibsOf s.pd (oqA0 s) σ) := by
     rw [qwFold, hb]
-    exact hval hal hE
+    exact hval hal (by simpa [FoldTabAt, hb] using hE)
   rw [← e]
   exact hfold
 
@@ -303,7 +303,7 @@ theorem oqPath1_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape}
     oqSibsOf_length _ _ _, fun _ ↦ ⟨z, hz32, hzeros, hrz⟩⟩, _, _, _, hprev, hstore, hv, hrun, t0, t1⟩
   · intro alphas hal hE
     have e : v = qwFold sh.base alphas (q, row, oqSibsOf sh.pd A σ) := by
-      rw [hfv alphas (by rw [hal, hf6]) hE, qwFold, hb1]
+      rw [hfv alphas (by rw [hal, hf6]) (hb1 ▸ hE), qwFold, hb1]
     rw [← e]
     exact hv
   · show row.length = rowLen sh.base sh.folds
@@ -328,7 +328,7 @@ theorem paths_assemble {sh : OqShape} {cd n : ℕ} {rd : Reader}
       ∀ k, k + 1 < ws.length →
         PathTied rd sh.pd capL flagsL (ws.getD k default) (ws.getD (k + 1) default) ∨
           SameAt (ws.getD k default) (ws.getD (k + 1) default) ∧
-            ∀ alphas : List E, alphas.length = sh.folds → EqwAt rd eqw alphas →
+            ∀ alphas : List E, alphas.length = sh.folds → FoldTabAt rd sh.base eqw alphas →
               qwFold sh.base alphas (ws.getD (k + 1) default) =
                 qwFold sh.base alphas (ws.getD k default) := by
   choose! sl hsl using hall

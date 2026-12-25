@@ -35,10 +35,11 @@ structure Entry where
   tf : TracedFn
   pf : Placed
 
-def SoundE (x : Entry) : Prop := ∃ shared, (∀ p ∈ shared, p ∈ (tablesEnd outsG).shared) ∧
+def SoundE (x : Entry) : Prop := ∃ shared, (∀ p ∈ shared, p ∈ (tablesEnd outsG).shared ∧
+    slotsG.seesTable x.tf.core.id p = true) ∧
   CheckT.SoundFn loopsG sigsG shared x.pf.locs x.tf.core x.tf.rets x.pf.fn.body
 
-def CompleteE (x : Entry) : Prop := Complete.CplChecked loopsG (tablesEnd outsG) x.tf x.pf
+def CompleteE (x : Entry) : Prop := Complete.CplChecked loopsG slotsG.vals (tablesEnd outsG) x.tf x.pf
 
 def LayoutE (x : Entry) : Prop := guestTraced.getD x.j default = x.tf → LayoutFacts x.j x.pf
 
@@ -70,11 +71,12 @@ theorem Entry.at {P : Entry → Prop} {xs : List Entry} {p : List TracedFn} {pla
 
 /-- The placed function's fields are the module's literals. -/
 theorem SoundE.of {j : ℕ} {tf : TracedFn} {pf : Placed} {shared : List (List FnId × Nat)} {G : VMap Loc}
-    {body : List PStmt} {rets : Nat} (hs : ∀ p ∈ shared, p ∈ (tablesEnd outsG).shared) (hl : pf.locs = G)
+    {body : List PStmt} {rets : Nat} (hs : ∀ p ∈ shared, p ∈ (tablesEnd outsG).shared)
+    (hsee : shared.all (slotsG.seesTable tf.core.id) = true) (hl : pf.locs = G)
     (hr : tf.rets = rets) (hb : pf.fn.body = body) (h : CheckT.SoundFn loopsG sigsG shared G tf.core rets body) :
     SoundE ⟨j, tf, pf⟩ := by
   subst hl hr hb
-  exact ⟨shared, hs, h⟩
+  exact ⟨shared, fun p hp => ⟨hs p hp, List.all_eq_true.mp hsee p hp⟩, h⟩
 
 theorem LayoutE.of {j : ℕ} {tf : TracedFn} {fn : PFn} {t : PlaceTable} (hs : ConventionCells tf ⟨fn, t.locs⟩)
     (hal : Complete.alL fn.body tf.core.body = true)
@@ -89,15 +91,15 @@ theorem LayoutE.of {j : ℕ} {tf : TracedFn} {fn : PFn} {t : PlaceTable} (hs : C
 theorem ModedE.of {j : ℕ} {tf : TracedFn} {pf : Placed} {hs : List (ℕ × List LHint)}
     (hh : SparseOk j pf.fn hs) (hm : modedB tf pf (hintsOf (hintsTrieS hs)) = true)
     (hf : Complete.loopFnB loopsG tf = true)
-    (hs : ModedWalk.sitesOk loopsG tf.core.id tf.core.loop tf.core.body slotsG.toList
+    (hs : ModedWalk.sitesOk loopsG tf.core.id tf.core.loop tf.core.body slotsG slotsG.vals.toList
       Deployed.Data.jtSlots pf.fn.body = true) : ModedE ⟨j, tf, pf⟩ := by
   intro h
   change guestTraced.getD j default = tf at h
   subst h
   obtain ⟨H, hH, rfl⟩ := hh
   rw [hintsOf_sparse] at hm
-  obtain ⟨h3, h4⟩ := ModedWalk.facts_of_sites hs
-  exact ⟨⟨H, hH, hm⟩, hf, h3, h4⟩
+  obtain ⟨h3, h4, h5⟩ := ModedWalk.facts_of_sites hs
+  exact ⟨⟨H, hH, hm⟩, hf, h3, h4, h5⟩
 
 /-- A table's entry, read in the row of 32 that holds it. -/
 theorem getElem?_of_row {T R : List ℕ} {a j v : ℕ} (h : (T.drop a).take 32 = R) (ha : a ≤ j)

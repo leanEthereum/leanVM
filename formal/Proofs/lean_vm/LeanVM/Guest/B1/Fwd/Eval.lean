@@ -95,13 +95,14 @@ def chkA (c : Nat) : Atom → Option Nat
   | .hint (.alloc d _) => if isN c d then some (c + 1) else none
   | .hint (.allocDyn d s) => if isN c d && oldB c s then some (c + 1) else none
 
-/-- The pattern of a statement: an atom's, or a call defining its returns. -/
+/-- The pattern of a statement: an atom's, a call defining its returns, or an empty branch. -/
 def chkS (c : Nat) : Stmt → Option Nat
   | .atom a => chkA c a
   | .call _ args rets => if args.all (oldB c) && runB c rets then some (c + rets.length) else none
   | .dispatch x _ args rets =>
       if oldB c x && args.all (oldB c) && runB c rets then some (c + rets.length) else none
   | .callIf x _ args => if oldB c x && args.all (oldB c) then some c else none
+  | .ite x [] [] => if oldB c x then some c else none
   | .ret vs => if vs.all (oldB c) then some c else none
   | _ => none
 
@@ -995,7 +996,19 @@ theorem stepS {s : Stmt} {c' : Nat} (h : chkS l.length s = some c') :
       cases h
       refine ⟨by simp [newS], fun u hu => (oldB_spec (all_old hc u hu)).2, trivial⟩
     · exact absurd h (by simp)
-  | ite c z n => simp [chkS] at h
+  | ite x z n =>
+    match z, n with
+    | [], [] =>
+      simp only [chkS] at h
+      split at h
+      · rename_i hx
+        cases h
+        refine ⟨by simp [newS], fun u hu => ?_, trivial⟩
+        simp only [Stmt.vals, Stmt.valsList, List.append_nil, List.mem_singleton] at hu
+        subst hu
+        exact (oldB_spec hx).2
+      · exact absurd h (by simp)
+    | _ :: _, _ | [], _ :: _ => simp [chkS] at h
   | match_ x arms => simp [chkS] at h
 
 end step

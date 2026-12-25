@@ -195,7 +195,7 @@ name = "test-runs"
 root = "TestRuns"
 srcDir = "cli"
 
-# The Lean back end on the test programs and the aggregation tests' snippets, written out for the Rust, and a function
+# The Lean back end on the test programs, written out for the Rust, and a function
 # of the guest printed (cli/GuestBackend.lean); not a default target.
 [[lean_exe]]
 name = "guest-backend"

@@ -28,7 +28,7 @@ import Mathlib.Tactic.IntervalCases
 # `keccak_layer`'s cursor
 
 `LayQ J`: at an instance of `keccak_layer__L{first}`, its cursor is `stream·g^p`, its pack rounds
-`y < 32` (`step_g = g^(y/8)`, `rem_g = g^(y % 8)`), and `p + 83 + 2y ≤ 8192`: room for its words.
+`y < 32` (`step_g = g^(y/8)`, `rem_g = g^(y % 8)`), and `p + 83 + 2y ≤ 4096`: room for its words.
 
 * `pack_cur`, `rem_cur`: the two loops' records, by their iterations (`B1.VerifySub.pack8_step`,
   `packRem_step`), hold the cursor sixteen, then two words on per iteration;
@@ -52,7 +52,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 def LayQ (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ first < 2, f = layerName first →
     ∃ p y, σ (.n (valf% «keccak_layer» "cursor@1")) = σ (.n (valf% «keccak_layer» "stream")) * gen ^ p ∧ y < 32 ∧ σ (.n (valf% «keccak_layer» "step_g")) = gen ^ (y / krStep) ∧
-      σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (y % krStep) ∧ p + 83 + 2 * y ≤ 8192
+      σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (y % krStep) ∧ p + 83 + 2 * y ≤ 4096
 
 /-- **`LayQ` at every honest instance**, of every reference that holds. -/
 def LayQAll : Prop :=

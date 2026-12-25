@@ -55,7 +55,7 @@ theorem claimRunR_le : ∀ (n : ℕ) (a : K), n < 2 ^ 64 →
     link_omega
   | n + 1, a, hn => by
     have ih := claimRunR_le n
-      (a * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g) (by omega)
+      (a * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g) (by omega)
     have h1 := claimFromR_le h a
     rw [Auto.LeanVM.Guest.DecodeR.claimRunR.c0.price_eq]
     simp only [show n < n + 1 by omega, ↓reduceIte]
@@ -174,7 +174,7 @@ leanPCS statements' price (a hypothesis):
   `kidClaims_kidsR_le`, `kidPcsClaims_kidsR_le`);
 * every mark's logarithm is the lane table's (`marksR_words_lane`), so the regions cost no
   fallback a slot;
-* each child's frame read at most `8192` scalars and `369` openings, their leaves of at most
+* each child's frame read at most `4096` scalars and `369` openings, their leaves of at most
   `128` words (`KidFit`, `kidRead_valid`), so its read and its walk cost at most `kidOutM`
   (`kidOutsK_price_le`: the skeleton from the bytecode's length, `926000` an opening).
 -/
@@ -384,10 +384,10 @@ theorem cursorLenR_le_scalars {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (d :
   simp only [vsPiR, List.length_append, length_wordsFromR]
   omega
 
-/-- What the bounds need of what a child's frame read: at most `8192` scalars and `369` openings,
+/-- What the bounds need of what a child's frame read: at most `4096` scalars and `369` openings,
 their leaves of at most `128` words, their positions below `2^64`. -/
 structure KidFit (r : Protocol.Compile.Read) : Prop where
-  scalars : r.scalars.length ≤ 8192
+  scalars : r.scalars.length ≤ 4096
   count : openCount r.openings ≤ 369
   openings : OpeningsFit r.openings
 
@@ -628,7 +628,7 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
       omega
   generalize (nx + ns + np).log2 + 1 = B at *
   have p1 := Nat.mul_le_mul_left (nx + ns + np)
-    (show 1086 + 306 + 1800 * B + 8100 ≤ 63492 by omega)
+    (show 1086 + 306 + 1800 * B + 9700 ≤ 65092 by omega)
   have p3 := Nat.mul_le_mul_right (1090500 + 2 * Dl) hs9
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs9
   unfold readersConst readersWord kidOutM kidClaim kidPcs pcsAtM claimParse at *

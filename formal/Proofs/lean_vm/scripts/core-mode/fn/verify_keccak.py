@@ -51,7 +51,7 @@ CONTRACTS = {
         range(8), 8, [],
         pre=[cell(k, [(2, SLOTS), (4, 1)]) for k in range(SLOTS)],
         preR=[run(cell(0, [(6, 1)]), ex(2), ex(3), 1, 0), run(cell(0, [(7, 1)]), ex(2), ex(3), 1, 0),
-              '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + VK_STREAM), _FS],
+              '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 4096), 1, 0⟩' % (2 + VK_STREAM), _FS],
         term=['(%s, %s)' % (ex(2), ex(3))],
         postL=[run(cell(0, [(5, 1)]), ex(2), ex(3), 1, 0)] +
         [run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + f) for f in range(SLOTS)],
@@ -128,24 +128,24 @@ def vk_at(t, r):
 
 def sub(k, c):
     """A read `c < VK_RD` words past a layer's returned cursor, or `c < VK_TAIL` past its opening's last cursor, one of
-    the stream's `[stream]·[0, 8192)` (`fam`'s first arm)."""
+    the stream's `[stream]·[0, 4096)` (`fam`'s first arm)."""
     if k != 'verify_keccak' or len(c[0]) != 1 or c[0][0][1] != 1:
         return None
     x = c[0][0][0]
     if (x in VK_CURS and c[1] < VK_RD) or (x == VK_OPEN and c[1] < VK_TAIL):
-        return ('sub', c, ((((VK_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)))
+        return ('sub', c, ((((VK_STREAM, 1),), 0), 1, ('num', 0), ('num', 4096)))
     return None
 
 
 def fam(k, r):
     """`CoreMode.vkQC`: a read `c < VK_RD` words past step `s`'s returned cursor, or `c < VK_TAIL` past its opening's
-    last cursor, one of the stream's `[stream]·[0, 8192)`; else a residual true at every `τ` (`vk_at`)."""
+    last cursor, one of the stream's `[stream]·[0, 4096)`; else a residual true at every `τ` (`vk_at`)."""
     if k != 'verify_keccak':
         return False
     rr = r[2] if r[0] == 'under' else r
     if rr[0] == 'sub':
         c, q = rr[1], rr[2]
-        if q != ((((VK_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)) or len(c[0]) != 1 or c[0][0][1] != 1:
+        if q != ((((VK_STREAM, 1),), 0), 1, ('num', 0), ('num', 4096)) or len(c[0]) != 1 or c[0][0][1] != 1:
             return False
         x = c[0][0][0]
         return (x in VK_CURS and c[1] < VK_RD) or (x == VK_OPEN and c[1] < VK_TAIL)

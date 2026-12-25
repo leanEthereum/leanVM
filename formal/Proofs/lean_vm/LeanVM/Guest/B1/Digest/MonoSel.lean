@@ -19,8 +19,8 @@ import LeanVM.KernelRfl
 /-!
 # `child_claim_list_mono`'s body
 
-As `child_claim_list_any`'s: one straight run (`mb_body`, `mb_walk`), the zero record and the walk's first slot and
-entry, the big frames' loop, the groups' loop and the dispatch on `rest` calling the last claims (`dStmt mbPre`).
+As `child_claim_list_any`'s: one straight run (`mb_body`, `mb_walk`), the zero record and the walk's first
+slot, the big frames' loop, the groups' loop and the dispatch on `rest` calling the last claims (`dStmt mbPre`).
 `mbσ`: the words of the values the run computes, at a valuation of `mbRef`'s names.
 -/
 
@@ -42,7 +42,7 @@ private theorem callsOkArms_map {C : CallRel} {rd : Reader} (f : ℕ → List (C
 theorem mb_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd mbRef.body := by
   show Cmd.CallsOk _ rd (zeroLoads (.v MbName.chain) ++ _)
   rw [Cmd.callsOk_append]
-  exact ⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), trivial, trivial, ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
+  exact ⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), trivial, ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
     ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
     callsOkArms_map _ _ fun k hk => ⟨ml_iff rd k (List.mem_range.mp hk), trivial⟩, trivial, trivial, trivial⟩
 
@@ -79,7 +79,7 @@ theorem mbPre_parts : mbPre.all Core.Stmt.flat = true ∧ mbPre.filterMap Main.S
     mbPre.all B1.noLoadIte = true ∧ mbPre.all flatND = true := by
   decide +kernel
 
-/-- **The run's loads**: the zero record's, then the walk's first slot and entry. -/
+/-- **The run's loads**: the zero record's, then the walk's first slot. -/
 theorem mbPre_loads : mbPre.filterMap B1.Stmt.loadS =
     (List.range monoRec).map fun i => ((.n (val% «child_claim_list_mono» "chain") : V), i) := by
   decide +kernel
@@ -96,7 +96,7 @@ theorem mbPre_noDisp : (dPre mbPre).all notDisp = true ∧ (dPost mbPre).all not
 /-- The last claims' callees: `child_claim_list_mono_last__L{k}` at `k` in `mlNames`. -/
 theorem mbPre_disp :
     dStmt mbPre = .dispatch (.n (val% «child_claim_list_mono» "rest")) mlNames
-      [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"),
+      [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "entries_ptr"),
         .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")]
       [.n (val% «child_claim_list_mono» "d0"), .n (val% «child_claim_list_mono» "d1")] := by
   kernel_rfl
@@ -116,12 +116,12 @@ theorem mbPre_calls : (dPre mbPre).filterMap Main.Stmt.callS =
 /-- The chain buffer's size, `(bigs · groups · g)^MONO_REC` as the core IR computes it. -/
 def monoSize (b g : E) : E :=
   let x := b * g * word 2 0
-  x * x * x * (x * x * x) * x * (x * x * x * (x * x * x) * x) * x
+  let y := x * x * x * (x * x * x) * x
+  y * y
 
 /-- **The core values at a valuation of `mbRef`'s names**: their terms' words. -/
 theorem mbσ (ρ : MbName → E) :
     mbMap.sig ρ (.n (val% «child_claim_list_mono» "entries_ptr")) = ρ .e ∧
-    mbMap.sig ρ (.n (val% «child_claim_list_mono» "region")) = ρ .reg ∧
     mbMap.sig ρ (.n (val% «child_claim_list_mono» "base")) = ρ .base ∧
     mbMap.sig ρ (.n (val% «child_claim_list_mono» "limit_g")) = ρ .lim ∧
     mbMap.sig ρ (.n (val% «child_claim_list_mono» "bigs")) = ρ .b ∧
@@ -137,7 +137,7 @@ theorem mbσ (ρ : MbName → E) :
     mbMap.sig ρ (.n (val% «child_claim_list_mono» "s6#2")) = word 1 0 ∧
     mbMap.sig ρ (.n (val% «child_claim_list_mono» "d0")) = ρ .d0 ∧
     mbMap.sig ρ (.n (val% «child_claim_list_mono» "d1")) = ρ .d1 :=
-  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
+  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl, by kernel_rfl, by kernel_rfl⟩
 

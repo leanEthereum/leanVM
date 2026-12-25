@@ -93,7 +93,8 @@ class G:
         self.C = [self.arm_max(k) for k in range(len(OPS))]
         assert core.load_arm_max(self.D) == self.C, \
             'Deployed.Data.armMax (Deployed.xmssArmC) is not %s: rerun guest-tables' % self.C
-        # The entry function's frame: its cells, then the jump table `__jump_tables` writes (one `SET` per slot).
+        # The entry function's frame: its cells, then the jump tables' slots, the first written by `__jump_tables` (one
+        # `SET` each).
         bc = open(os.path.join(lv, 'LeanVM', 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
         self.jt_sets = int(re.search(r'def f0 : CompiledFunction :=\s*data% CompiledFunction\.mk "[^"]*" 0 (\d+) ',
                                      bc).group(1))
@@ -102,10 +103,10 @@ class G:
                           open(os.path.join(lv, '..', '..', 'Spec', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
         assert first and int(first.group(1)) == self.jt_base, \
             'the jump table does not start at the entry function\'s frame size'
-        self.main_frame = self.jt_base + self.jt_sets
+        self.main_frame = self.jt_base + core.deployed_nat(self.D, 'jtSlots')
         assert core.deployed_nat(self.D, 'mainCells') == self.jt_base and \
-            core.deployed_nat(self.D, 'jtSlots') == self.jt_sets, \
-            'Deployed.Data.mainCells, jtSlots (Deployed.mainFrame, Deployed.jtSets) are not %d, %d: rerun guest-tables' % (
+            core.deployed_nat(self.D, 'jtEarly') == self.jt_sets, \
+            'Deployed.Data.mainCells, jtEarly (Deployed.mainFrame, Deployed.jtSets) are not %d, %d: rerun guest-tables' % (
                 self.jt_base, self.jt_sets)
 
     def fid(self, n):

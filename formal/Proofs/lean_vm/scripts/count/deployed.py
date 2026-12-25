@@ -35,10 +35,10 @@ end LeanVM.Guest.Count
 
 
 def jt_sets(lv):
-    """`Deployed.jtSets .setConstant`: the entry function's jump table's `SET`s (`Deployed.Data.jtSlots`)."""
+    """`Deployed.jtSets .setConstant`: the slots `__jump_tables` writes (`Deployed.Data.jtEarly`)."""
     t = open(os.path.join(lv, 'LeanVM', 'Guest', 'Deployed', 'Data.lean'), encoding='utf-8').read()
-    m = re.search(r'abbrev jtSlots : Nat := (\d+)', t)
-    assert m, 'Deployed.Data.jtSlots not found'
+    m = re.search(r'abbrev jtEarly : Nat := (\d+)', t)
+    assert m, 'Deployed.Data.jtEarly not found'
     return int(m.group(1))
 
 

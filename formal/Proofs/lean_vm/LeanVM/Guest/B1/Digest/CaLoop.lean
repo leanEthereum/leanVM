@@ -84,22 +84,22 @@ theorem ca_linked1 : caMap1.checkC Fn.«child_claim_list_any_loop1».core
 
 /-- **`child_claim_list_any_loop0` from `g^k`**: the loop ends at `n = g^m`, the first `m > k` it
 reaches, and every big frame `g^j`, `k ≤ j < m`, holds. -/
-theorem child_claim_list_any_loop0_iff (rd : Reader) (k : ℕ) (n e r b l c : E) :
-    coreProgram.Rel rd fn_idx% «child_claim_list_any_loop0» [gen ^ k, n, e, r, b, l, c] [] ↔
+theorem child_claim_list_any_loop0_iff (rd : Reader) (k : ℕ) (n e b l c : E) :
+    coreProgram.Rel rd fn_idx% «child_claim_list_any_loop0» [gen ^ k, n, e, b, l, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < m → CaFrameM claimBig bigBlocks rd c e r b l (gen ^ j) :=
+        ∀ j, k ≤ j → j < m → CaFrameM claimBig bigBlocks rd c e b l (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (find% «child_claim_list_any_loop0»)
     d _ _).trans ((Map.checkC_semC_iff ca_linked0 _ _).trans
-      (caRef_semC _ _ (by decide) _ _ x n e r b l c))) k
+      (caRef_semC _ _ (by decide) _ _ x n e b l c))) k
 
 /-- **`child_claim_list_any_loop1` from `g^k`**: as `child_claim_list_any_loop0_iff`, group frames. -/
-theorem child_claim_list_any_loop1_iff (rd : Reader) (k : ℕ) (n e r b l c : E) :
-    coreProgram.Rel rd fn_idx% «child_claim_list_any_loop1» [gen ^ k, n, e, r, b, l, c] [] ↔
+theorem child_claim_list_any_loop1_iff (rd : Reader) (k : ℕ) (n e b l c : E) :
+    coreProgram.Rel rd fn_idx% «child_claim_list_any_loop1» [gen ^ k, n, e, b, l, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < m → CaFrameM claimGroup groupBlocks rd c e r b l (gen ^ j) :=
+        ∀ j, k ≤ j → j < m → CaFrameM claimGroup groupBlocks rd c e b l (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (find% «child_claim_list_any_loop1»)
     d _ _).trans ((Map.checkC_semC_iff ca_linked1 _ _).trans
-      (caRef_semC _ _ (by decide) _ _ x n e r b l c))) k
+      (caRef_semC _ _ (by decide) _ _ x n e b l c))) k
 
 end
 end LeanVM.Guest.B1.Digest

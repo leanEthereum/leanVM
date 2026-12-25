@@ -77,9 +77,9 @@ structure VsVals (r : PRef) (σ : Core.Val) : Type where
   hc4 : σ (.n (val% «verify_sub» "cursor@3")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gK
   hGT : gG ≤ gT
   hTK : gT ≤ gK
-  hroomT : gG + 115 + Tables.nColEvals ≤ 8192
-  hroomK : gT + vkWords (hs.getD 5 0) ≤ 8192
-  hroom : gK + 208 ≤ 8192
+  hroomT : gG + 115 + Tables.nColEvals ≤ 4096
+  hroomK : gT + vkWords (hs.getD 5 0) ≤ 4096
+  hroom : gK + 208 ≤ 4096
   hTP : ∃ pi lm w p v, Tables.TablesPre pi lm w p v r.img.read ([524, 525, 0, 1, 317, 316, 119, 26, 4, 564, 520, 6, 527, 528, 526, 25].map fun i ↦ σ (.n i))
 
 end
@@ -169,9 +169,9 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
   have hgk := Child.gkrReads_le (VerifySub.busDepth (Tables.layoutOf bc F.logMem F.rowsN))
     (by have := F.hdep34; omega)
   have hroomK := vk_room F.hdep34 hlG hlT (τ := τ) (by show _ ≤ 28; omega)
-  have hroomT : 11 + (2 + Child.gkrReadsBound) + 115 + Tables.nColEvals ≤ 8192 := by decide +kernel
+  have hroomT : 11 + (2 + Child.gkrReadsBound) + 115 + Tables.nColEvals ≤ 4096 := by decide +kernel
   have hroom : 11 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) + Child.keccakReads 27 30 +
-      208 ≤ 8192 := by decide +kernel
+      208 ≤ 4096 := by decide +kernel
   refine ⟨{
     hs := Tables.tableHeightsOf F.rowsN, lm := F.logMem,
     sl := (Tables.layoutOf bc F.logMem F.rowsN).stackLog,
@@ -187,7 +187,7 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
     hc2 := ?_, hc3 := ?_, hc4 := ?_,
     hGT := by omega, hTK := by omega,
     hroomT := by omega, hroomK := by
-      show 11 + F.xsG.length + F.xsT.length + vkWords τ ≤ 8192
+      show 11 + F.xsG.length + F.xsT.length + vkWords τ ≤ 4096
       omega, hroom := by omega,
     hTP := ⟨_, _, _, _, _, F.hTP⟩ }⟩
   · show σ (.n 525) = σ (.n 25) * _

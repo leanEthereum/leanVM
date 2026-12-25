@@ -64,12 +64,14 @@ def _contract(m):
     from sigseed import sig, cell, num, ex, run
     n = _stream_words(m)
     tabs = cell(0, [(9, 1)])
-    held = [run(tabs, num(0), ex(2, c), 1, 0) for c in (1, 5, 29, 61, 125, 2045)] + \
-        [run(tabs, num(0), num(h), 1, 0) for h in (2, 4, 8, 32, 64, 128, 2816)]
+    win = fnrules.guest_const('WIN_TAB_LEN')  # the window table, then the split tables
+    size = win + 2 * fnrules.guest_const('SPLIT_TAB_LEN')
+    held = [run(tabs, num(0), ex(2, c), 1, 0) for c in (1, 5, 29, 61, 125, win - 3)] + \
+        [run(tabs, num(0), num(h), 1, 0) for h in (2, 4, 8, 32, 64, 128, size)]
     return sig(
         range(11), None, [11, 12, 13, 14, 15],
         pre=[cell(k, [(8, 1)]) for k in range(n)],
-        preR=[run(tabs, num(0), num(4), 1, 0), run(tabs, num(0), num(2816), 1, 0)] +
+        preR=[run(tabs, num(0), num(4), 1, 0), run(tabs, num(0), num(size), 1, 0)] +
         [run(cell(0, [(10, 1)]), num(0), num(16), 1, 34 + 16 * j) for j in range(11)],
         postR=[run(cell(0, [(8, 1)]), num(0), num(n), 1, 0)] + held +
         [run(cell(0, [(c, 1)]), num(0), num(40), 1, 0) for c in (12, 13)])

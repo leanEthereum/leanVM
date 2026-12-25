@@ -100,9 +100,10 @@ def SelsK (cs : List Stmt) : Prop := ∀ v ∈ pathSels X.σ cs, v ∈ X.reads
 
 /-- **A placed statement runs tracked**: from a track holding the walk's state, its instructions
 having their meaning on the honest memory, a tracked segment leaving it with the state after it
-held (past its last instruction, or by an arm's exit), or (by the frame's return or `main`'s end)
-the instance's run done (`fin`). -/
-def TS (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (s : PStmt) : Prop :=
+(`mid`) held (past its last instruction, or by an arm's exit), or (by the frame's return or
+`main`'s end) the instance's run done (`fin`). -/
+def TSTo (mid : MSt → List Stmt → List Ev → ℕ → (ℕ → Prop) → Track → Prop) (ck : List (Opcode → ℕ))
+    (fin : Track → Prop) (kret khalt : Prop) (s : PStmt) : Prop :=
   ∀ (pos : ℕ) (exit : Bool) (cs csk csk' : List Stmt) (st st' : MSt)
     (next : List Stmt → List Kid → Prop) (kj : List Kid → E → E → Prop)
     (en : List Ev) (nb nc : ℕ) (a : Track) (K : List Ev) (Fpost : List RHint),
@@ -120,14 +121,19 @@ def TS (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
     (exit = true → ∀ h x first dst, s = .op h (.slot x first dst) → X.SelIn x first) → X.SelsK csk →
     X.TOut (X.pc0 + pos) a (pos + stmtSize s)
       (fun a' => (opsS X.σ s csk).2.2 = true ∧ (∃ as : List Atom, (opsS X.σ s cs).2.1 = as.map .atom ++ csk') ∧
-        X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
+        mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
           (fun nc' => next (opsS X.σ s cs).2.1 (X.ksOf ck nc')) a')
-      (fun d f a' => (opsS X.σ s csk).2.2 = true ∧ X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
+      (fun d f a' => (opsS X.σ s csk).2.2 = true ∧ mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
           (fun nc' => kj (X.ksOf ck nc') d f) a')
       (fun a' => kret ∧ fin a') (fun a' => khalt ∧ fin a')
 
-/-- **A placed block runs tracked.** -/
-def TL (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (ps : List PStmt) : Prop :=
+/-- **A placed statement runs tracked**, the walk's state held after it. -/
+def TS (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (s : PStmt) : Prop :=
+  X.TSTo X.Mid ck fin kret khalt s
+
+/-- A placed block runs tracked, `mid` held after it. -/
+def TLTo (mid : MSt → List Stmt → List Ev → ℕ → (ℕ → Prop) → Track → Prop) (ck : List (Opcode → ℕ))
+    (fin : Track → Prop) (kret khalt : Prop) (ps : List PStmt) : Prop :=
   ∀ (pos ex : ℕ) (cs csk : List Stmt) (st st' : MSt)
     (next : List Kid → Prop) (kj : List Kid → E → E → Prop)
     (en : List Ev) (nb nc : ℕ) (a : Track) (K : List Ev) (Fpost : List RHint),
@@ -143,11 +149,15 @@ def TL (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
     ((opsL X.σ ps csk).2 = false → Fpost = []) →
     ((opsL X.σ ps csk).2 = true → X.SelExit ps ex) → X.SelsK csk →
     X.TOut (X.pc0 + pos) a (pos + blockSize ps)
-      (fun a' => (opsL X.σ ps csk).2 = true ∧ X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
+      (fun a' => (opsL X.σ ps csk).2 = true ∧ mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
           (fun nc' => next (X.ksOf ck nc')) a')
-      (fun d f a' => (opsL X.σ ps csk).2 = true ∧ X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
+      (fun d f a' => (opsL X.σ ps csk).2 = true ∧ mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
           (fun nc' => kj (X.ksOf ck nc') d f) a')
       (fun a' => kret ∧ fin a') (fun a' => khalt ∧ fin a')
+
+/-- **A placed block runs tracked**, the walk's state held after it. -/
+def TL (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (ps : List PStmt) : Prop :=
+  X.TLTo X.Mid ck fin kret khalt ps
 
 /-! ## Pieces after one another -/
 
@@ -412,9 +422,24 @@ theorem opsL_ops (σ : Val) : ∀ (ss : List PStmt) (cs : List Stmt), (∀ s ∈
       simp only [opsL, opsS, ↓reduceIte]
       exact opsL_ops σ ss cs (fun s hs => h s (by simp [hs]))
 
-theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin : Track → Prop} {kret khalt : Prop}
-    {s : PStmt} {ss : List PStmt} (hs : X.TS ck fin kret khalt s) (hss : X.TL ck fin kret khalt ss) :
-    X.TL ck fin kret khalt (s :: ss) := by
+/-- The instance with the slots `t` written. -/
+abbrev withTab (t : ℕ → Prop) : IW := { X with tab := t }
+
+variable {X} in
+/-- The walk's state with fewer slots known written. -/
+theorem Mid.weaken {t : ℕ → Prop} (ht : ∀ s, t s → X.tab s) {st : MSt} {cs : List Stmt} {K : List Ev} {nb1 : ℕ}
+    {Q : ℕ → Prop} {a : Track} (h : X.Mid st cs K nb1 Q a) : (X.withTab t).Mid st cs K nb1 Q a := by
+  obtain ⟨en, nc, ⟨hI, h2, h3, h4⟩, hp, hq⟩ := h
+  exact ⟨en, nc, ⟨⟨hI.minv, hI.names, hI.written, hI.next, hI.cur, hI.bufs, hI.hq,
+    fun s hs h => hI.tables s hs (ht s h), hI.pfx, hI.last⟩, h2, h3, h4⟩, hp, hq⟩
+
+/-- **A statement, then a block**: past the statement the slots `t` are written, past the block at least `u`. -/
+theorem tl_consTo (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin : Track → Prop} {kret khalt : Prop}
+    {s : PStmt} {ss : List PStmt} {t u : ℕ → Prop} (hX' : (X.withTab t).Ok) (ht : ∀ s, X.tab s → t s)
+    (hu : ∀ s, u s → t s)
+    (hs : X.TSTo (X.withTab t).Mid ck fin kret khalt s)
+    (hss : (X.withTab t).TLTo (X.withTab u).Mid ck fin kret khalt ss) :
+    X.TLTo (X.withTab u).Mid ck fin kret khalt (s :: ss) := by
   intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2 hsl hsk
   simp only [chkL] at hc
   split at hc
@@ -445,10 +470,11 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
     · intro _ _ _ h; exact h.elim
   obtain ⟨hlf, hlr⟩ := look_stmt s pos _ csk st st1 csk1 h1 hp.ns
   -- the arm's exit: the block ends at the state the check reaches from `st1`
-  have hkj : ∀ nb1 d f a1, X.Mid st1 csk1 K nb1
+  have hkj : ∀ nb1 d f a1, (X.withTab t).Mid st1 csk1 K nb1
       (fun nc' => (if ss.isEmpty then kj else fun _ _ _ => False) (X.ksOf ck nc') d f) a1 →
-      X.Mid st' [] K nb1 (fun nc' => kj (X.ksOf ck nc') d f) a1 := by
+      (X.withTab u).Mid st' [] K nb1 (fun nc' => kj (X.ksOf ck nc') d f) a1 := by
     intro nb1 d f a1 hm
+    refine Mid.weaken (X := X.withTab t) hu ?_
     obtain ⟨en1, nc1, hA1, hp1, hk⟩ := hm
     cases ss with
     | cons _ _ => simp at hk
@@ -464,7 +490,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
           rw [walk_atoms, walk]; simp [Out.pre]
         have hP : en1 ++ atomsEv as ++ K = X.es := by
           have := hp1; unfold PathK at this; rw [hw] at this; exact this
-        obtain ⟨as', he, hI⟩ := hD X hX _ [] st1 _ h2 (List.isEmpty_iff.mp hq2) en1 nb1 _ a1 hA1.inv
+        obtain ⟨as', he, hI⟩ := hD (X.withTab t) hX' _ [] st1 _ h2 (List.isEmpty_iff.mp hq2) en1 nb1 _ a1 hA1.inv
           (by rw [leadAtoms_append]; simp only [leadAtoms, List.append_nil]; exact ⟨K, hP⟩)
         have eas : as' = as :=
           List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
@@ -514,11 +540,23 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
       have T2 := hss (pos + stmtSize s) ex _ csk1 st1 st' next kj en1
         (nb + (pbS X.cx X.σ s csk pos).length) nc1 a1 K Fpost hat.2 hc hk1 hkb ⟨as1, has1⟩ hA1 hp1
         (by have := hpr; rw [epb, List.append_assoc] at this; exact this.drop)
-        (by rw [epb, List.length_append] at hlen; omega)
+        (by
+          rw [epb, List.length_append] at hlen
+          show nb + (pbS X.cx X.σ s csk pos).length + (pbL X.cx X.σ ss csk1 (pos + stmtSize s)).length +
+            Fpost.length = X.bufs.length
+          omega)
         (fun h r => hF1 (by rw [eol]; exact h) r) (fun h => hF2 (by rw [eol]; exact h))
-        (fun hf h x first dst ps' k hk hl => hsl (by rw [eol]; exact hf) h x first dst ps' (k + 1)
-          (by simpa using hk) hl)
+        (fun hf h x first dst ps' k hk hl =>
+          let ⟨j, h1, h2, h3⟩ := hsl (by rw [eol]; exact hf) h x first dst ps' (k + 1) (by simpa using hk) hl
+          ⟨j, h1, h2, ht _ h3⟩)
         (fun v hv => hsk v (hsel1 v hv))
+      change X.TOut (X.pc0 + (pos + stmtSize s)) a1 (pos + stmtSize s + blockSize ss)
+        (fun a' => (opsL X.σ ss csk1).2 = true ∧ (X.withTab u).Mid st' [] K
+          (nb + (pbS X.cx X.σ s csk pos).length + (pbL X.cx X.σ ss csk1 (pos + stmtSize s)).length)
+          (fun nc' => next (X.ksOf ck nc')) a')
+        (fun d f a' => (opsL X.σ ss csk1).2 = true ∧ (X.withTab u).Mid st' [] K
+          (nb + (pbS X.cx X.σ s csk pos).length + (pbL X.cx X.σ ss csk1 (pos + stmtSize s)).length)
+          (fun nc' => kj (X.ksOf ck nc') d f) a') _ _ at T2
       have e : nb + (pbS X.cx X.σ s csk pos).length + (pbL X.cx X.σ ss csk1 (pos + stmtSize s)).length =
           nb + (pbL X.cx X.σ (s :: ss) csk pos).length := by
         rw [epb, List.length_append]; omega
@@ -540,11 +578,16 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
       (by rw [← epb]; exact hpr) (by rw [epb] at hlen; exact hlen)
       (fun h => absurd h (by simp [hfo'])) (fun _ => hFp) hexit hsl1 hsk
     refine ((T1.noFall (e' := pos + blockSize (s :: ss))
-      (N' := fun a' => (opsL X.σ (s :: ss) csk).2 = true ∧ X.Mid st' [] K
+      (N' := fun a' => (opsL X.σ (s :: ss) csk).2 = true ∧ (X.withTab u).Mid st' [] K
         (nb + (pbL X.cx X.σ (s :: ss) csk pos).length) (fun nc' => next (X.ksOf ck nc')) a')
       (fun a1 hn => absurd hn.1 (by simp [hfo'])))).mono (fun _ h => h) (fun d f a1 hk => ?_)
       (fun _ h => h) (fun _ h => h)
     exact absurd hk.1 (by simp [hfo'])
+
+theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin : Track → Prop} {kret khalt : Prop}
+    {s : PStmt} {ss : List PStmt} (hs : X.TS ck fin kret khalt s) (hss : X.TL ck fin kret khalt ss) :
+    X.TL ck fin kret khalt (s :: ss) :=
+  tl_consTo X hD (t := X.tab) (u := X.tab) hX (fun _ h => h) (fun _ h => h) hs hss
 
 end IW
 

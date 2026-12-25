@@ -74,7 +74,7 @@ theorem kidSt_words_of_reads (σ : Val) {p : V} {a : ℕ} (hp : σ p = gen ^ a) 
   rfl
 
 theorem kidSt_tail_args (σ : Val) :
-    kidStTailArgs.map σ = σ (.n (val% «main_loop7» "s23#4")) :: ((List.range 17).map V.n).tail.map σ := rfl
+    kidStTailArgs.map σ = σ (.n (val% «main_loop7» "s23#4")) :: ((List.range 14).map V.n).tail.map σ := rfl
 
 end
 end LeanVM.Guest.B1.Main
@@ -383,7 +383,7 @@ theorem kidStFrom_popsS {ex es ep : ℕ → ℕ} {Pxs Pss Pps : ℕ → Tree →
     (hpx : ∀ c t, Pxs c t → t.pops coreProgram rd = px c) (hps : ∀ c t, Pss c t → t.pops coreProgram rd = ps c)
     (hpp : ∀ c t, Pps c t → t.pops coreProgram rd = pp c)
     {nk Cr D : ℕ} {rest : List E} (hnk34 : nk < 2 ^ 34) (hnk : rest.getD 0 0 = gen ^ nk)
-    (hCr : rest.getD 11 0 = gen ^ Cr) (hD : rest.getD 12 0 = gen ^ D)
+    (hCr : rest.getD 8 0 = gen ^ Cr) (hD : rest.getD 9 0 = gen ^ D)
     (hmem : ∀ c < nk, (defer c).length = 24 ∧ ReadsAt rd (gen ^ (Cr + 24 * c)) (defer c) ∧
       LoadHolds rd (gen ^ D) (2 * c) (da c).1 ∧ LoadHolds rd (gen ^ D) (2 * c + 1) (da c).2) :
     ∀ m c (t : Tree) (rets : List E), c + m = nk → t.Valid coreProgram rd (gen ^ c :: rest) rets →
@@ -409,27 +409,27 @@ theorem kidStFrom_popsS {ex es ep : ℕ → ℕ} {Pxs Pss Pps : ℕ → Tree →
   cases hw
   rw [kidSt_calls σ] at hkv
   -- the valuation
-  have hpar : ((List.range 17).map V.n).map σ = gen ^ c :: rest := by rw [← kidSt_params]; exact hp0
-  have pr : ∀ i (hi : i < 17), σ (.n i) = (gen ^ c :: rest).getD i 0 := by
+  have hpar : ((List.range 14).map V.n).map σ = gen ^ c :: rest := by rw [← kidSt_params]; exact hp0
+  have pr : ∀ i (hi : i < 14), σ (.n i) = (gen ^ c :: rest).getD i 0 := by
     intro i hi
     rw [← hpar, List.getD_eq_getElem _ _ (by simpa using hi)]
     simp
-  have hrest : ((List.range 17).map V.n).tail.map σ = rest := by
+  have hrest : ((List.range 14).map V.n).tail.map σ = rest := by
     have := congrArg List.tail hpar
     rwa [← List.map_tail] at this
   have h0 : σ (.n (val% «main_loop7» "xc")) = gen ^ c := pr 0 (by omega)
   have h1 : σ (.n (val% «main_loop7» "bound")) = gen ^ nk := (pr 1 (by omega)).trans hnk
-  have h12 : σ (.n (val% «main_loop7» "child_carried")) = gen ^ Cr := (pr 12 (by omega)).trans hCr
-  have h13 : σ (.n (val% «main_loop7» "da_digests")) = gen ^ D := (pr 13 (by omega)).trans hD
+  have h9 : σ (.n (val% «main_loop7» "child_carried")) = gen ^ Cr := (pr 9 (by omega)).trans hCr
+  have h10 : σ (.n (val% «main_loop7» "da_digests")) = gen ^ D := (pr 10 (by omega)).trans hD
   rw [kidSt_body, holdsList_append] at hb
   obtain ⟨hflat, hmc, hmd, hgn, hg1, hag⟩ := kidSt_chk
   obtain ⟨hall, -⟩ := holdsList_flat _ hflat _ _ hb
   have hat := atoms_of_flat hall
   have hcar : σ (.n (val% «main_loop7» "carried")) = gen ^ (Cr + 24 * c) := by
-    rw [monoIs_sound hmc hat, h12, h0, ← pow_mul, ← pow_add]
+    rw [monoIs_sound hmc hat, h9, h0, ← pow_mul, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
   have hcda : σ (.n (val% «main_loop7» "child_da")) = gen ^ (D + 2 * c) := by
-    rw [monoIs_sound hmd hat, h13, h0, ← pow_mul, ← pow_add]
+    rw [monoIs_sound hmd hat, h10, h0, ← pow_mul, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
   have hnext : σ (.n (val% «main_loop7» "s23#4")) = gen ^ (c + 1) := by rw [genMul_sound hgn hat, h0, pow_succ]
   have hguard : σ (.n (val% «main_loop7» "s23#2")) = gen ^ (c + 1) + gen ^ nk := by

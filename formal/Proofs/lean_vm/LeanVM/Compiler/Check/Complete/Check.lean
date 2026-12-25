@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Compiler.Check.Complete.State
+public import LeanVM.Compiler.Keys
 
 /-!
 # The walk of the completeness check
@@ -247,6 +248,12 @@ def drain (e : Env) : List PStmt → CSt → CSt × List PStmt
       | none => (st, s :: ps)
     | _ => (st, s :: ps)
 
+/-- The placed statements write jump table slots past the frame, from some slot on. -/
+def tabRun (e : Env) (ps : List PStmt) : Bool :=
+  match ps with
+  | .op _ (.set c _) :: _ => Nat.ble e.size c &. setsB c ps ((e.tabs.drop (Nat.sub c e.size)).take ps.length)
+  | _ => false
+
 /-! ## Calls -/
 
 /-- The new cells `cs` are written. -/
@@ -441,8 +448,9 @@ mutual
 /-- A block. -/
 def ckL (e : Env) : List Stmt → CSt → List PStmt → Option Res
   | [], st, ps =>
-    match drain e ps st with
-    | (st, ps) => some (.fall st ps)
+    ife (tabRun e ps) (some (.fall st []))
+      (match drain e ps st with
+       | (st, ps) => some (.fall st ps))
   | .atom a :: ss, st, ps =>
     match atomI e ss st a ps with
     | some (st, ps) => ckL e ss st ps
@@ -609,11 +617,11 @@ def allLt (size : Nat) : List Nat → Bool
 
 def lt3 (size a b c : Nat) : Bool := Nat.blt a size &. (Nat.blt b size &. Nat.blt c size)
 
-/-- The cells of an instruction are below `size`. -/
+/-- The cells of an instruction but a `SET` are below `size`. -/
 def opB (size : Nat) : LOp → Bool
   | .mulNextFrame a b _ => lt3 size a b b
   | .setNextFrame _ _ _ _ => true
-  | .set o _ => Nat.blt o size
+  | .set _ _ => true
   | .xor a b c => lt3 size a b c
   | .mul a b c => lt3 size a b c
   | .deref a _ c _ => lt3 size a c c
@@ -624,7 +632,7 @@ def opB (size : Nat) : LOp → Bool
       Nat.ble (Nat.add out (keccakOutCount f)) size))
 
 mutual
-/-- The cells of a statement's instructions are below `size`. -/
+/-- The cells of a statement's instructions but `SET`s are below `size`. -/
 def stB (size : Nat) : PStmt → Bool
   | .op _ o => opB size o
   | .ite _ c bd sfp z h ed one n =>
@@ -650,16 +658,18 @@ end
 /-! ## The check -/
 
 /-- What the check is given beside the function: the places, the table of the instructions, the registered loop helpers,
-the jump tables of callees, each with its first slot, and constant parameters of the function, by position, as limbs. -/
+the jump tables of callees, each with its first slot, constant parameters of the function, by position, as limbs, and
+the jump tables' slots if it is `main`. -/
 structure Given where
   P : PlaceTable
   tb : Tabs
   reg : FnId → Bool := fun _ => false
   shared : List (List FnId × Nat) := []
   kcs : List (Nat × Nat × Nat × Nat) := []
+  tabs : List KVal := []
 
 def envOf (G : Given) (fn : Core.Fn) (pf : PFn) : Env :=
-  ⟨G.P, G.tb, pf.frameSize, fn.id, fn.params.length, G.reg, G.shared, G.kcs⟩
+  ⟨G.P, G.tb, pf.frameSize, fn.id, fn.params.length, G.reg, G.shared, G.kcs, G.tabs⟩
 
 /-- The set of the header's two cells. -/
 def header : Nat := 55340232221128654848

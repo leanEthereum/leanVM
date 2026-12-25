@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.main_loop6
 /-!
 # `main_loop6`: the padding of the leanPCS table's slots
 
-Slot `s` of the leanPCS table, at `slot = pc_table · g^(5s)`: its third cell is read and asserted in `K`, and `0` is written to its fourth and fifth cells (`pcsPinOk`, by evaluation). So after the loop every slot below its bound holds nothing past a statement's `40` bytes (`pcsPin_sound`, `PcsPadAt`).
+Slot `s` of the leanPCS table, at `slot = pc_table · g^(SLOT_CELLS s)`: its third cell is read and asserted in `K`, and `0` is written to its fourth and fifth cells (`pcsPinOk`, by evaluation). So after the loop every slot below its bound holds nothing past a statement's `40` bytes (`pcsPin_sound`, `PcsPadAt`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -33,7 +33,7 @@ def pcsPinOk (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
   loopShapeF fn fn_idx% «main_loop6» &&
   decide (fn.params.length = 3) &&
-  monoIs A (.n (val% «main_loop6» "slot")) (.n (val% «main_loop6» "pc_table")) (.n (val% «main_loop6» "xs")) claimCells &&
+  monoIs A (.n (val% «main_loop6» "slot")) (.n (val% «main_loop6» "pc_table")) (.n (val% «main_loop6» "xs")) slotCells &&
   isLoad A (.n (val% «main_loop6» "fifth")) (.n (val% «main_loop6» "slot")) 2 &&
   decide (Atom.assertInK (.n (val% «main_loop6» "fifth")) (.n (val% «main_loop6» "fifth")) ∈ A) &&
   A.any (isConstAt (.n (val% «main_loop6» "s3#0")) 0 0) &&
@@ -65,8 +65,8 @@ theorem pcsPin_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {x : E} {ps
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons,
     List.map_nil, List.cons_append, List.tail_cons, List.cons.injEq, and_true] at hps
   obtain ⟨-, hpct⟩ := hps
-  have hslot : σ (.n (val% «main_loop6» "slot")) = pct * gen ^ (claimCells * s) := by
-    rw [monoIs_sound hsl hat, hpct, hx, hs, ← pow_mul, mul_comm s claimCells]
+  have hslot : σ (.n (val% «main_loop6» "slot")) = pct * gen ^ (slotCells * s) := by
+    rw [monoIs_sound hsl hat, hpct, hx, hs, ← pow_mul, mul_comm s slotCells]
   have l2 := load_sound hl2 hat
   have l3 := load_sound hl3 hat
   have l4 := load_sound hl4 hat

@@ -47,7 +47,7 @@ exact, its heap hints in its data, its dead values canonical (`Memory.DeadSlot`)
 `2^26` at the deployed limits (`Budget.words_le`), so the memory is at most `2^26` words.
 
 `progCost_reT`: when the world's cost of each function is the deployed count of its path
-(`Deployed.pathCountN`) and its jump tables have `Data.jtSlots` slots, the world's budget of the
+(`Deployed.pathCountN`) and `__jump_tables` writes `Data.jtEarly` slots, the world's budget of the
 re-chosen run and the jump tables' `SET`s is the deployed count of the run; `steps_le_maxSteps`:
 within a committed size of `2^30`, that budget is within the executor's `maxSteps`.
 -/
@@ -270,11 +270,11 @@ theorem treeCostKids_eq_weightVKids (ω : FnId → Val → ℕ) :
 end
 
 /-- **The world's budget is the deployed count**: when each function costs the deployed count of
-its path and the jump tables have `Data.jtSlots` slots, the budget of a run and the jump tables'
+its path and `__jump_tables` writes `Data.jtEarly` slots, the budget of a run and the jump tables'
 `SET`s is `Deployed.cnt`. -/
 theorem progCost_eq {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool}
     (hcost : ∀ f σ op, W.fnCost keyed f σ op = Deployed.pathCountN f σ op)
-    (hsl : W.slots.size = Deployed.Data.jtSlots) (T : Tree) (op : Opcode) :
+    (hsl : W.slots.early = Deployed.Data.jtEarly) (T : Tree) (op : Opcode) :
     W.progCost keyed T op + prologueOps W op = Deployed.cnt T op := by
   have hω : (fun f σ => W.fnCost keyed f σ op) = fun f σ => Deployed.pathCountN f σ op :=
     funext fun f => funext fun σ => hcost f σ op
@@ -283,7 +283,7 @@ theorem progCost_eq {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool}
 /-- **The world's budget of the re-chosen run is the deployed count of the run.** -/
 theorem progCost_reT {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool} (hcore : W.core = coreProgram)
     (hcost : ∀ f σ op, W.fnCost keyed f σ op = Deployed.pathCountN f σ op)
-    (hsl : W.slots.size = Deployed.Data.jtSlots) (T : Tree) (ν : ℕ → FnId → Val → V → E)
+    (hsl : W.slots.early = Deployed.Data.jtEarly) (T : Tree) (ν : ℕ → FnId → Val → V → E)
     (op : Opcode) :
     W.progCost keyed (reT W T ν) op + prologueOps W op = Deployed.cnt T op := by
   rw [progCost_eq hcost hsl, reT, hcore, Deployed.cnt_retemp coreProgram_fresh]
@@ -309,12 +309,12 @@ when the deployed count of the run is within a budget of committed size at most 
 theorem steps_le_maxSteps {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool}
     (hcore : W.core = coreProgram)
     (hcost : ∀ f σ op, W.fnCost keyed f σ op = Deployed.pathCountN f σ op)
-    (hsl : W.slots.size = Deployed.Data.jtSlots) {b : End.Budget} {u : End.Work} {T : Tree}
+    (hsl : W.slots.early = Deployed.Data.jtEarly) {b : End.Budget} {u : End.Work} {T : Tree}
     (hb : b.size u ≤ 2 ^ 30) (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u)
     (ν : ℕ → FnId → Val → V → E) :
     W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .mulNative +
       W.progCost keyed (reT W T ν) .setConstant + W.progCost keyed (reT W T ν) .deref +
-      W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.size ≤
+      W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.early ≤
       LeanVM.Prover.Exec.maxSteps := by
   have hm := instrs_le_maxSteps (words := b.words.eval u) (c := fun op => (b.instrs op).eval u) hb
   have e := fun op => progCost_reT (keyed := keyed) hcore hcost hsl T ν op
@@ -324,7 +324,7 @@ theorem steps_le_maxSteps {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool
   have := hc .jump; have := hc .keccak
   have p1 : prologueOps W .xor = 0 := by simp [prologueOps]
   have p2 : prologueOps W .mulNative = 0 := by simp [prologueOps]
-  have p3 : prologueOps W .setConstant = W.slots.size := by simp [prologueOps]
+  have p3 : prologueOps W .setConstant = W.slots.early := by simp [prologueOps]
   have p4 : prologueOps W .deref = 0 := by simp [prologueOps]
   have p5 : prologueOps W .jump = 0 := by simp [prologueOps]
   have p6 : prologueOps W .keccak = 0 := by simp [prologueOps]

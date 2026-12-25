@@ -68,7 +68,7 @@ def fam(k, r):
     return False
 
 
-_STREAM = ((((VS_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192))
+_STREAM = ((((VS_STREAM, 1),), 0), 1, ('num', 0), ('num', 4096))
 
 
 def vs_room(q):

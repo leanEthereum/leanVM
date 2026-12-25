@@ -53,12 +53,12 @@ open LeanVM.Guest.B1 (CompleteAtDTB Returns DisjL Within disj_append within_appe
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`main_loop3` within its static bound**, from every counter below the count. -/
-theorem rawX_completeAtB {nrx X cv tb : ℕ} {Lin : Layout}
-    (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {SK : FnId → ℕ}
+theorem rawX_completeAtB {nrx X tb : ℕ} {Lin : Layout}
+    (D : RawXData nrx X tb Lin) (hX : B1.Digest.slotCells * X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)) :
     ∀ i < nrx, CompleteAtDTB fs cert 23 fn_idx% «main_loop3» Lin
-      ([gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb]) (Returns []) (fun _ => True)
+      ([gen ^ i, gen ^ nrx, gen ^ (B1.Digest.slotCells * (X - 1)), gen ^ tb]) (Returns []) (fun _ => True)
       (nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3») := fun i hi =>
   completeAtDTB_of_relIn rawX_pure (by simp)
     (fun rd t rets' hn hv hb => by
@@ -119,15 +119,14 @@ def MainGoalDupPB : Prop :=
 def MainGoalRawXB : Prop :=
   (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTB fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
-      ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns []) (fun _ => True)
+      ([1, gen ^ (hm fs fp iv s w).nrx, lastG ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), (hm fs fp iv s w).a77]) (Returns []) (fun _ => True)
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
 
 def MainGoalRawSB : Prop :=
   (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTB fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
-      [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).spCover,
-        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
+      [1, gen ^ (hm fs fp iv s w).nrs, lastG ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+        B1.Digest.markE * gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       (fun _ => True) ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs
           fn_idx% «main_loop4»)
 
@@ -188,7 +187,7 @@ theorem mainGoalStB {bytecode : List K} (hR : NodeRelation bytecode iv s w)
     rw [hbl, Nat.log2_two_pow] at h1
     simp [BytecodeClaim.toWords, h1, bytecodeVars]
   refine statement_completeAtB fs cert _ hT fun rd h => ?_
-  have h9 := mf_reads fs fp iv s w h (i := 10) (by omega)
+  have h9 := mf_reads fs fp iv s w h (i := 9) (by omega)
   refine ⟨s.deferredClaim.toWords, hlen, h9, fun c hc => ?_, congrArg digestCells (statementDigest_of_parts
     (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _)
     (digestBytes_eq_cells _) rfl)⟩
@@ -205,8 +204,8 @@ theorem mainGoalRawXB (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
   have hb := regions_lt hl
   have hnl : (hRawX s w).length ≤ rX s w := xRaw_le hl.signatureClaimsHeld
   have hX : s.claims.xmss.length ≤ rX s w := Nat.le_add_right _ _
-  have h := rawX_completeAtB fs cert (rawXD fs fp hn (hRawX s w)[0]) (by omega) (by omega) hT 0 hpos
-  rw [pow_zero] at h
+  have h := rawX_completeAtB fs cert (rawXD fs fp hn (hRawX s w)[0]) (by simp only [B1.Digest.slotCells]; omega) (by omega) hT 0 hpos
+  rw [pow_zero, ← lastG_eq (by omega)] at h
   exact h
 
 /-- **`main_loop4` on an honest run.** -/
@@ -219,8 +218,8 @@ theorem mainGoalRawSB (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
   have hb := regions_lt hl
   have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
-  have h := rawS_completeAtB fs cert (rawSD fs fp hn (hRawS s w)[0]) (by omega) (by omega) hT 0 hpos
-  rw [rawSArgsAt, pow_zero, pow_add (a := gen) (hPos iv s w fs fp 3)] at h
+  have h := rawS_completeAtB fs cert (rawSD fs fp hn (hRawS s w)[0]) (by simp only [B1.Digest.slotCells]; omega) (by omega) hT 0 hpos
+  rw [rawSArgsAt, pow_zero, ← lastG_eq (by omega)] at h
   rw [hm_tabsW]
   exact h
 
@@ -233,7 +232,7 @@ theorem mainGoalPcsPinB (hl : GuestLimits s w) {SK : FnId → ℕ}
   have hb := regions_lt hl
   have h := pcsPin_completeAtB fs cert (P := rP s w) (tb := hPos iv s w fs fp 2) (by omega)
     (fun rd hL t ht => ⟨_, tableP_claim hL (List.getElem?_eq_getElem (by rw [List.length_append]; exact ht))⟩)
-    (fun t ht k hk => tableP_region ht hk) hT 0 (Nat.pos_of_ne_zero h0)
+    (fun t ht k hk => tableP_region ht (hk.trans (by decide))) hT 0 (Nat.pos_of_ne_zero h0)
   rw [pow_zero] at h
   exact h
 
@@ -256,7 +255,7 @@ open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtDTB KidsDTB Returns kids
 @[expose] public section
 
 /-- **`main`'s words**, its callees within `mBs`. -/
-def mainBH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (d : MainData) (m : MainIn) (Lin : Layout)
+noncomputable def mainBH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (d : MainData) (m : MainIn) (Lin : Layout)
     (b : MainBs) : ℕ :=
   mainB fs d (mKids m Lin) (mBs fs SB SK m b)
 

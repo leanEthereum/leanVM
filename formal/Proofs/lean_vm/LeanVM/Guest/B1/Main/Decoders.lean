@@ -52,7 +52,7 @@ def RawXOut (C : CallRel) (rd : Reader) (args : List E) (cl : LeanXmssClaim)
     (sig : LeanXmss.Signature) : Prop :=
   ∃ σ : Val, (fn% «main_loop3»).params.map σ = args ∧
     Stmt.HoldsList C rd σ rawXFn.body False (fun rs => rs = []) ∧
-    Sig.XmssOut rd (σ (.n (val% «main_loop3» "s3#3"))) cl sig
+    Sig.XmssOut rd (σ (.n (val% «main_loop3» "slot"))) cl sig
 
 /-- **An iteration of `main_loop4` at `args`, its leanSPHINCS check read as its meaning**: as
 `RawXOut`, the check on the byte table its last parameter names (`rawSFn`). -/
@@ -60,7 +60,7 @@ def RawSOut (C : CallRel) (rd : Reader) (args : List E) (cl : LeanSphincsClaim)
     (sig : Sphincs.Signature) : Prop :=
   ∃ σ : Val, (fn% «main_loop4»).params.map σ = args ∧
     Stmt.HoldsList C rd σ rawSFn.body False (fun rs => rs = []) ∧
-      Sig.SphincsOut rd (σ (.n (val% «main_loop4» "s3#3"))) (σ (.n 6)) cl.1 cl.2 sig
+      Sig.SphincsOut rd (σ (.n (val% «main_loop4» "slot"))) (σ (.n (val% «main_loop4» "tabs"))) cl.1 cl.2 sig
 
 /-! ## A claim read back from its cells -/
 

@@ -21,8 +21,7 @@ meta import LeanVM.Guest.B1.Digest.MonoLoopRef
 
 `child_claim_list_mono_loop0` walks the frames of `CLAIM_BIG` claims, and
 `child_claim_list_mono_loop1` those of `CLAIM_GROUP` claims after them: `mlpBig`, `mlpGroup`,
-`mlpRef` at those sizes, their blocks and the walk's step constants (`cBig_eq`, ...: `g^G` and
-`g^(CLAIM_CELLS G)`). Each is linked (`mlp_linked0`, `mlp_linked1`: one kernel evaluation of the link check, calls included, against a map computed at elaboration).
+`mlpRef` at those sizes, their blocks and the walk's step constants (`cBig_eq`, `cGroup_eq`: `g^(SLOT_CELLS G)`). Each is linked (`mlp_linked0`, `mlp_linked1`: one kernel evaluation of the link check, calls included, against a map computed at elaboration).
 Unfolded one level under any call relation (`Map.checkC_semC_iff`, `mlpRef_semC`), the loop from
 `g^k` holds exactly when it ends at `n = g^m` and every frame `g^j`, `k ≤ j < m`, holds
 (`loop_iff`).
@@ -46,8 +45,8 @@ def elabMlpMap : TermElab := fun stx _ => do
   let big := stx[2].isNatLit?.getD 0
   let n := Name.str (Name.str `LeanVM.Guest.Fn f.toString) "core"
   let r := if big = 1 then
-      mlpRef claimBig bigBlocks (word 83200 0) (word 91273758758513335 0) 0 (fun _ _ _ => True)
-    else mlpRef claimGroup groupBlocks (word 131072 0) (word 56623104 0) 0 (fun _ _ _ => True)
+      mlpRef claimBig bigBlocks (word 76842783181812139 0) 0 (fun _ _ _ => True)
+    else mlpRef claimGroup groupBlocks (word 7421703487488 0) 0 (fun _ _ _ => True)
   return Ref.Elab.mapE (infer (← Ref.Elab.decFn n) r)
 
 end
@@ -60,41 +59,30 @@ open LeanVM.Core.Value (gen_pow_eq_ofK)
 
 @[expose] public section
 
-/-- A big frame's step constants: `g^CLAIM_BIG`, `g^(CLAIM_CELLS CLAIM_BIG)`. -/
-abbrev cBig : E := word 83200 0
-/-- See `cBig`. -/
-abbrev eBig : E := word 91273758758513335 0
-/-- A group frame's step constants: `g^CLAIM_GROUP`, `g^(CLAIM_CELLS CLAIM_GROUP)`. -/
-abbrev cGroup : E := word 131072 0
-/-- See `cGroup`. -/
-abbrev eGroup : E := word 56623104 0
+/-- A big frame's step constant, `g^(SLOT_CELLS CLAIM_BIG)`. -/
+abbrev cBig : E := word 76842783181812139 0
+/-- A group frame's step constant, `g^(SLOT_CELLS CLAIM_GROUP)`. -/
+abbrev cGroup : E := word 7421703487488 0
 
 /-- The big frames' loop body, `CLAIM_BIG` claims in `bigBlocks` blocks. -/
 abbrev mlpBig (self : FnId) (R : Reader → List E → List E → Prop) : Func MlName :=
-  mlpRef claimBig bigBlocks cBig eBig self R
+  mlpRef claimBig bigBlocks cBig self R
 
 /-- The group frames' loop body, `CLAIM_GROUP` claims in `groupBlocks` blocks. -/
 abbrev mlpGroup (self : FnId) (R : Reader → List E → List E → Prop) : Func MlName :=
-  mlpRef claimGroup groupBlocks cGroup eGroup self R
+  mlpRef claimGroup groupBlocks cGroup self R
 
 /-! ## The step constants -/
 
-theorem cGroup_eq : cGroup = gen ^ claimGroup := word_two_pow (a := 17) (by decide)
-
 set_option maxRecDepth 100000 in
-theorem eGroup_eq : eGroup = gen ^ (claimCells * claimGroup) := by
-  rw [eGroup, word_eOfNat, gen_pow_eq_ofK, eOfNat,
-    ← gpowK_eq (by simp only [u128Bound, claimGroup, claimCells]; omega)]
+theorem cGroup_eq : cGroup = gen ^ (slotCells * claimGroup) := by
+  rw [cGroup, word_eOfNat, gen_pow_eq_ofK, eOfNat,
+    ← gpowK_eq (by simp only [u128Bound, claimGroup, slotCells]; omega)]
   congr 1
 
 set_option maxRecDepth 100000 in
-theorem cBig_eq : cBig = gen ^ claimBig := by
-  rw [cBig, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by simp only [u128Bound, claimBig]; omega)]
-  congr 1
-
-set_option maxRecDepth 100000 in
-theorem eBig_eq : eBig = gen ^ (claimCells * claimBig) := by
-  rw [eBig, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by simp only [u128Bound, claimBig, claimCells]; omega)]
+theorem cBig_eq : cBig = gen ^ (slotCells * claimBig) := by
+  rw [cBig, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by simp only [u128Bound, claimBig, slotCells]; omega)]
   congr 1
 
 /-! ## The links -/
@@ -124,17 +112,17 @@ reaches, and every big frame `g^j`, `k ≤ j < m`, holds. -/
 theorem child_claim_list_mono_loop0_iff (rd : Reader) (k : ℕ) (n c m : E) :
     coreProgram.Rel rd fn_idx% «child_claim_list_mono_loop0» [gen ^ k, n, c, m] [] ↔
       ∃ M, k < M ∧ n = gen ^ M ∧ (∀ j, k < j → j < M → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < M → MonoFrameM claimBig bigBlocks cBig eBig rd c m (gen ^ j) :=
+        ∀ j, k ≤ j → j < M → MonoFrameM claimBig bigBlocks cBig rd c m (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (find% «child_claim_list_mono_loop0»)
-    d _ _).trans ((Map.checkC_semC_iff mlp_linked0 _ _).trans (mlpRef_semC _ _ _ _ _ _ x n c m))) k
+    d _ _).trans ((Map.checkC_semC_iff mlp_linked0 _ _).trans (mlpRef_semC _ _ _ _ _ x n c m))) k
 
 /-- **`child_claim_list_mono_loop1` from `g^k`**: as `child_claim_list_mono_loop0_iff`, group frames. -/
 theorem child_claim_list_mono_loop1_iff (rd : Reader) (k : ℕ) (n c m : E) :
     coreProgram.Rel rd fn_idx% «child_claim_list_mono_loop1» [gen ^ k, n, c, m] [] ↔
       ∃ M, k < M ∧ n = gen ^ M ∧ (∀ j, k < j → j < M → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < M → MonoFrameM claimGroup groupBlocks cGroup eGroup rd c m (gen ^ j) :=
+        ∀ j, k ≤ j → j < M → MonoFrameM claimGroup groupBlocks cGroup rd c m (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (find% «child_claim_list_mono_loop1»)
-    d _ _).trans ((Map.checkC_semC_iff mlp_linked1 _ _).trans (mlpRef_semC _ _ _ _ _ _ x n c m))) k
+    d _ _).trans ((Map.checkC_semC_iff mlp_linked1 _ _).trans (mlpRef_semC _ _ _ _ _ x n c m))) k
 
 end
 end LeanVM.Guest.B1.Digest

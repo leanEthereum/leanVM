@@ -387,17 +387,17 @@ theorem assembleAt_fetch {l : Layout} {size : ℕ} {fns pre post : List Lowered}
   rw [← hins]
   exact hfetch
 
-theorem assemble_def (fns : List Lowered) (slots : Array KVal) :
+theorem assemble_def (fns : List Lowered) (slots : Slots) :
     assemble fns slots =
       assembleAt (layout (withTables fns slots).1 (withTables fns slots).2).1
         (layout (withTables fns slots).1 (withTables fns slots).2).2 (withTables fns slots).1 := rfl
 
 /-- The layout `assemble` computes. -/
-def layoutOf (fns : List Lowered) (slots : Array KVal) : Layout :=
+def layoutOf (fns : List Lowered) (slots : Slots) : Layout :=
   (layout (withTables fns slots).1 (withTables fns slots).2).1
 
 /-- The padded size leaves the halting slot past the code. -/
-theorem assemble_size_gt (fns : List Lowered) (slots : Array KVal) :
+theorem assemble_size_gt (fns : List Lowered) (slots : Slots) :
     totalSize (withTables fns slots).1 < (assemble fns slots).size := by
   rw [assemble_def, assembleAt_size, layout_size]
   exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (le_nextPow2 _)
@@ -406,7 +406,7 @@ theorem assemble_size_gt (fns : List Lowered) (slots : Array KVal) :
 assembled program, as the statement's `LeanVM.Core.assemble` reads it, holds at `entry + i`
 the resolved instruction `i` of each function, and every function ends before the halting
 slot. -/
-theorem assemble_fetch {fns : List Lowered} {slots : Array KVal} {pre post : List Lowered}
+theorem assemble_fetch {fns : List Lowered} {slots : Slots} {pre post : List Lowered}
     {f : Lowered} (hnd : ((withTables fns slots).1.map (·.id)).Nodup)
     (hsplit : (withTables fns slots).1 = pre ++ f :: post) {logSize : ℕ}
     (hl : logSize ≤ maxLogBytecode) (hsize : (assemble fns slots).size = 2 ^ logSize) :

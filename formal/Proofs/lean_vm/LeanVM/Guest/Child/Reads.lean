@@ -2,7 +2,7 @@
   LeanVM.Guest.Child.Reads
 
   The scalars a run of the leanVM verifier program reads off a proof: at most `childReads`, over
-  every announced size the verifier accepts, so the deferring verifier reads at most `8192` scalars
+  every announced size the verifier accepts, so the deferring verifier reads at most `4096` scalars
   of a child's proof (`LeanVM.Guest.Coverage.childStreamCap`).
 -/
 
@@ -23,9 +23,9 @@ opening `0`. A run of a program of `n` reads records at most `n` scalars (`run_r
 verifier's phases are read as `Verifier/Cost.lean` costs them, with the same crude bounds (the
 bus's GKR walk over at most `36` levels, at most `30` table rounds, the Keccak reduction at a point
 of at most `27` coordinates, the WHIR levels over the admissible ladders, every proof of work
-charged a nonce). In total `childReads ≤ 8192` (`childReads_le`), for every check of the fixed
+charged a nonce). In total `childReads ≤ 4096` (`childReads_le`), for every check of the fixed
 polynomial's value that reads nothing (the deployed and the claimed ones), so the deferring
-verifier reads at most `8192` scalars of a child's proof (`childStream_le`).
+verifier reads at most `4096` scalars of a child's proof (`childStream_le`).
 -/
 
 namespace LeanVM.Guest.Child
@@ -730,10 +730,10 @@ theorem reads_claimedBytecodeValue (claim : BytecodeClaim) (w : List K) (p : Lis
 
 end Phases
 
-/-- The reads, evaluated: at most `8192`. -/
+/-- The reads, evaluated: at most `4096`. -/
 theorem childReads_le : childReads ≤ LeanVM.Guest.Coverage.childStreamCap := by decide +kernel
 
-/-- **The deferring verifier reads at most `8192` scalars of a child's proof.** -/
+/-- **The deferring verifier reads at most `4096` scalars of a child's proof.** -/
 theorem childStream_le (bytecode : List K) (iv : Digest256) (child : Node.Child) :
     (Coverage.childStream bytecode iv child).length ≤ LeanVM.Guest.Coverage.childStreamCap := by
   have hP : Reads (deferringVerifierProgram child.freshClaim bytecode

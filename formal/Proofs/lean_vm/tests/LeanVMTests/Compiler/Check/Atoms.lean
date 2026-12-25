@@ -14,7 +14,7 @@ def v (i : Nat) : V := ⟨[], 0, i⟩
 
 noncomputable def e : Env :=
   ⟨.ofRow 1 ((List.range 64).map fun i => packLoc (some (.cell (10 + i)))), ⟨.leaf 0, .leaf 0⟩, 64, 2, 0,
-    fun _ => false, [], []⟩
+    fun _ => false, [], [], []⟩
 
 def W : Nat := ((2 ^ 17 - 1) <<< 10 ||| 15) <<< 64
 

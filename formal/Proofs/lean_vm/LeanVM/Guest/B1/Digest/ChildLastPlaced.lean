@@ -22,7 +22,7 @@ import Mathlib.Tactic.Ring
 # The last claims of the walk by hinted indices, placed
 
 Each `child_claim_list_last__L{k}` is a leaf of atoms (`cclShapeOk`, by the kernel for each): its loads are its
-claims' coverage slots and cells and the record's cells, its witness hints its claims' indices. `ccl_completeAtBP`: on a memory holding claims `S ..< S + k`, the last of a child's list
+claims' cells and marks and the record's cells, its witness hints its claims' indices. `ccl_completeAtBP`: on a memory holding claims `S ..< S + k`, the last of a child's list
 (`ChildMem`), and the honest record before them, the leaf is complete, placed, within its frame, by a tree popping
 their indices, returning the list's digest (`childLastAt_honest`).
 -/
@@ -59,7 +59,7 @@ claims' and the record `st`'s, its witness hints its claims' indices. -/
 noncomputable def cclShapeOk (m : Map CcName) (fn : Fn) (k : ℕ) : Bool :=
   match atomsRet fn.body with
   | some (as, _) => as.all (fun a => !atomAllocB a) && (as.filterMap atomAddr?).isEmpty &&
-      loadsB m .reg .ent CcName.off k ((List.range keccakState).map fun i => (.v .st, i))
+      loadsB m .ent CcName.off k ((List.range keccakState).map fun i => (.v .st, i))
         (as.filterMap atomLoad?) &&
       idxWitsB m CcName.off k (as.flatMap atomWit)
   | none => false
@@ -112,19 +112,20 @@ theorem rc_gpow {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {L x : ℕ} (hL :
 
 /-- **The claims `S ..< S + k` of a child's list read at hinted indices** (`ChildClaimAt`), marked
 from `base · g^S`. -/
-theorem childClaimAt_of {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {rg eP L N S k : ℕ} {o : ℕ → ℕ}
-    {cells : List E} {base : E} (hmem : ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
-    (hSk : S + k ≤ N) (hL : L ≤ 2 ^ κ) :
-    ∀ j < k, ChildClaimAt rd (gen ^ eP) (gen ^ rg) (base * gen ^ S) (gen ^ (L - 1)) j
-      (((List.range k).map fun j => gen ^ o (S + j)).getD j 0)
+theorem childClaimAt_of {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {eP L N S k : ℕ} {o : ℕ → ℕ}
+    {cells : List E} {base : E} (hmem : ChildMem rd eP L N o cells (fun j => base * gen ^ j))
+    (hSk : S + k ≤ N) (hL : slotCells * L ≤ 2 ^ κ) :
+    ∀ j < k, ChildClaimAt rd (gen ^ eP) (base * gen ^ S) (gen ^ (slotCells * (L - 1))) j
+      (((List.range k).map fun j => gen ^ (slotCells * o (S + j))).getD j 0)
       ((List.range (claimCells * k)).map fun i => cells.getD (claimCells * S + i) 0) := by
   intro j hj
   obtain ⟨hlt, hm, hc⟩ := hmem (S + j) (by omega)
-  have ho : ((List.range k).map fun j => gen ^ o (S + j)).getD j 0 = gen ^ o (S + j) := by
+  have ho : ((List.range k).map fun j => gen ^ (slotCells * o (S + j))).getD j 0 = gen ^ (slotCells * o (S + j)) := by
     simp [List.getD_eq_getElem?_getD, hj]
   rw [ho]
-  refine ⟨rc_gpow hlow hL hlt, by
-    rw [show base * gen ^ S * gen ^ j = base * gen ^ (S + j) by rw [pow_add, mul_assoc]]; exact hm,
+  refine ⟨rc_gpow (L := slotCells * (L - 1) + 1) hlow (by simp only [slotCells] at hL ⊢; omega)
+      (by simp only [slotCells]; omega), by
+    rw [show base * gen ^ S * gen ^ j = base * gen ^ (S + j) by rw [pow_add, mul_assoc], loadHolds_mul_gen_pow]; exact hm,
     fun c hc4 => ?_⟩
   have hlt' : claimCells * j + c < claimCells * k := by
     have : claimCells * (j + 1) ≤ claimCells * k := Nat.mul_le_mul_left _ hj
@@ -134,20 +135,20 @@ theorem childClaimAt_of {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {rg eP L 
     simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hlt', Option.map_some,
       Option.getD_some]
     congr 2; ring
-  rw [e, ← pow_mul, loadHolds_mul_gen_pow, show o (S + j) * claimCells + c = claimCells * o (S + j) + c by ring]
+  rw [e, loadHolds_mul_gen_pow]
   exact hc c hc4
 
 /-- **The last claims on the honest memory**: claims `S ..< S + k`, the last of a child's list, at their offsets,
 from the record at `g^stP` holding the state after the first `S` (`B` blocks); the digest is the list's. -/
-theorem childLastAt_honest {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {stP eP rg L N S B k : ℕ} {o : ℕ → ℕ}
+theorem childLastAt_honest {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {stP eP L N S B k : ℕ} {o : ℕ → ℕ}
     {cells : List E} {base : E} (hSB : 16 * (claimCells * S) = rate * B)
     (hin : RecState rd (gen ^ stP) (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * S)))))
-    (hmem : ChildMem rd rg eP L N o cells (fun j => base * gen ^ j)) (hSk : S + k ≤ N)
-    (hl : cells.length = claimCells * (S + k)) (hL : L ≤ 2 ^ κ)
+    (hmem : ChildMem rd eP L N o cells (fun j => base * gen ^ j)) (hSk : S + k ≤ N)
+    (hl : cells.length = claimCells * (S + k)) (hL : slotCells * L ≤ 2 ^ κ)
     (hcs : ∀ x ∈ cells, x.limb 2 = 0) {d0 d1 : E} (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells))) :
-    ChildLastAt k rd ((List.range k).map fun j => gen ^ o (S + j))
+    ChildLastAt k rd ((List.range k).map fun j => gen ^ (slotCells * o (S + j)))
       ((List.range (claimCells * k)).map fun i => cells.getD (claimCells * S + i) 0)
-      [gen ^ stP, gen ^ eP, gen ^ rg, base * gen ^ S, gen ^ (L - 1)] [d0, d1] := by
+      [gen ^ stP, gen ^ eP, base * gen ^ S, gen ^ (slotCells * (L - 1))] [d0, d1] := by
   have hl' : cells.length = claimCells * S + claimCells * k := by rw [hl, Nat.mul_add]
   have hle : claimCells * S + claimCells * k ≤ cells.length := hl'.ge
   refine ⟨_, hin, by simp, by simp, childClaimAt_of hlow hmem hSk hL, ?_⟩
@@ -160,19 +161,19 @@ theorem childLastAt_honest {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {stP e
 
 /-- **`child_claim_list_last__L{k}` is complete, placed, a leaf within its frame, popping its claims' indices**:
 claims `S ..< S + k`, the last of a child's list held by the memory (`ChildMem`, marks `base · g^j`, slots below
-`L ≤ 2^κ`), the record at `g^stP` holding the state after the first `S`; the digest is the list's. -/
+`L`, the region at most `2^κ` cells), the record at `g^stP` holding the state after the first `S`; the digest is the list's. -/
 theorem ccl_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ k : ℕ} (hk : k < claimGroup)
-    {Lin : Layout} {stP eP rg L N S B : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
+    {Lin : Layout} {stP eP L N S B : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hSB : 16 * (claimCells * S) = rate * B) (hSk : S + k ≤ N) (hl : cells.length = claimCells * (S + k))
-    (hL : L ≤ 2 ^ κ) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hL : slotCells * L ≤ 2 ^ κ) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
     (hmem : ∀ rd, MemL rd Lin →
       RecState rd (gen ^ stP) (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * S)))) ∧
-      ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
-    (hR1 : ∀ i < keccakState, RegionL Lin (stP + i)) (hR2 : ∀ j < k, RegionL Lin (rg + o (S + j)))
-    (hR3 : ∀ j < k, ∀ c < claimCells, RegionL Lin (eP + claimCells * o (S + j) + c)) {d0 d1 : E}
+      ChildMem rd eP L N o cells (fun j => base * gen ^ j))
+    (hR1 : ∀ i < keccakState, RegionL Lin (stP + i))
+    (hR3 : ∀ j < k, ∀ c < slotCells, RegionL Lin (eP + slotCells * o (S + j) + c)) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells))) :
     CompleteAtDTBR fs cert κ (cclNames.getD k 0) Lin
-      [gen ^ stP, gen ^ eP, gen ^ rg, base * gen ^ S, gen ^ (L - 1)] (Returns [d0, d1])
+      [gen ^ stP, gen ^ eP, base * gen ^ S, gen ^ (slotCells * (L - 1))] (Returns [d0, d1])
       (fun rd t => t.pops coreProgram rd = idxPops o S k) (fs (cclNames.getD k 0)) := by
   obtain ⟨fn, m, hfd, hlp, hck, hsh⟩ := ccl_fns k hk
   unfold cclShapeOk at hsh
@@ -192,17 +193,16 @@ theorem ccl_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ k :
       (kret := fun r => r = [d0, d1]) hck rfl hsat hret
     rw [atomsRet_eq has] at hh
     obtain ⟨hh, hr⟩ := (holdsList_atoms_ret as vs _ _).mp hh
-    have hρ : ∀ j < k, ρ (.off j) = gen ^ o (S + j) := fun j hj => by
+    have hρ : ∀ j < k, ρ (.off j) = gen ^ (slotCells * o (S + j)) := fun j hj => by
       rw [hoff]; simp [List.getD_eq_getElem?_getD, hj]
-    have hpar : (cclRef k).params.map ρ = [ρ .st, ρ .ent, ρ .reg, ρ .marks, ρ .lastg] := rfl
+    have hpar : (cclRef k).params.map ρ = [ρ .st, ρ .ent, ρ .marks, ρ .lastg] := rfl
     rw [hpar] at hp
     simp only [List.cons.injEq, and_true] at hp
-    obtain ⟨hst, hent, hreg, -, -⟩ := hp
+    obtain ⟨hst, hent, -, -⟩ := hp
     refine relAtInP_leaf hfd (atomsRet_eq has) hlp hna (hp'.trans hp0) hh hr
       (fun q hq => by rw [had] at hq; exact absurd hq List.not_mem_nil) (fun q hq => ?_)
       (fun i hi => by obtain ⟨q, hq, -⟩ := hi; simp at hq) ?_
-    · rcases loadsB_sound hld hreg hent hρ hq with ⟨j, hj, h⟩ | ⟨j, hj, c, hc, h⟩ | ⟨b, hb, h, h2⟩
-      · exact ⟨_, h, Or.inl (hR2 j hj)⟩
+    · rcases loadsB_sound hld hent hρ hq with ⟨j, hj, c, hc, h⟩ | ⟨b, hb, h, h2⟩
       · exact ⟨_, h, Or.inl (hR3 j hj c hc)⟩
       · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
         refine ⟨stP + i, ?_, Or.inl (hR1 i (List.mem_range.mp hi))⟩

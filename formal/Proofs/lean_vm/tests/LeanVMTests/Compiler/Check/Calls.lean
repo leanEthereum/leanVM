@@ -17,7 +17,7 @@ def v (n : Nat) : V := ⟨[], 0, n⟩
 /-- `v n` is in the cell `n + 2`. -/
 noncomputable def env (id : FnId) : Env :=
   ⟨.ofRow 1 ((List.range 64).map fun i => packLoc (some (.cell (i + 2)))), ⟨.leaf 0, .leaf 0⟩, 99, id, 2,
-    fun f => Nat.beq f 7, [], [(1, 5, 0, 0)]⟩
+    fun f => Nat.beq f 7, [], [(1, 5, 0, 0)], []⟩
 
 noncomputable def st (id : FnId) (ops : List PStmt) : CSt :=
   (drain (env id) ops ((initC (env id) [v 0, v 1] header).getD default)).1

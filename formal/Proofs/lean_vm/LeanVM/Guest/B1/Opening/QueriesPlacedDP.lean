@@ -334,8 +334,8 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
     (fun j hj ↦ by
       have := (hbase j hj).shift (e := j) (lo := 0)
       rwa [oqMark_zero] at this)
-    hrl (fun j hj ↦ (hst.1 j hj).2.2.1) hm.1
-    (fun j _ l hl' ↦ inR_ofK (Or.inl (hreg.1 l hl')))
+    hrl (fun j hj ↦ (hst.1 j hj).2.2.1) (by simpa [FoldTabAt, hb0] using hm.1)
+    (fun j _ l hl' ↦ inR_ofK (Or.inl (hreg.1 l (by simpa [foldTabLen, hb0] using hl'))))
     (fun j i hi ↦ by
       rcases hi with hi | hi | ⟨-, h1, h2⟩
       · exact Or.inl (Or.inl hi)
@@ -548,7 +548,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   have hbase := fun j (hj : j < odd + 2 * N) ↦
     posOk_base (S := 2 * N + 2) hst hreg hm hl0 hlj hrun (by omega) hj
   have h64 : rowLen s.base s.folds = 64 := by rw [rowLen, ite_pos' hb1, hf6]; rfl
-  have hRc64 : ∀ l < 64, RegionL Lin (eeqw + l) := fun l hl' ↦ hreg.1 l (by rw [hf6]; exact hl')
+  have hRc : ∀ l < 24, RegionL Lin (eeqw + l) := fun l hl' ↦ hreg.1 l (by simpa [foldTabLen, hb1] using hl')
   set Links : ℕ → Prop := fun i ↦ lb ≤ i ∧ i < lb + (2 * N + 2) with hLinks
   set Df := runCells cert first kb (.n 15) (4 * s.pd + oqNpw s + 4) with hDf
   set lk := ofK (Parameters.addressOfIndex lb) with hlk
@@ -602,8 +602,8 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
     hz (by omega) hN0 (links := lk * gen ^ odd)
     (eqw := ofK (Parameters.addressOfIndex eeqw)) HA HB hrl
     (fun i hi ↦ ⟨((hst.1 _ (by omega)).2.2.1).trans h64, ((hst.1 _ (by omega)).2.2.1).trans h64,
-      hzr _ (by omega), hzr _ (by omega)⟩) hm.1
-    (fun i _ l hl' ↦ inR_ofK (Or.inl (hRc64 l hl')))
+      hzr _ (by omega), hzr _ (by omega)⟩) (hb1 ▸ hm.1)
+    (fun i _ l hl' ↦ inR_ofK (Or.inl (hRc l hl')))
     (fun i x hx ↦ by
       rcases hx with hx | hx | hx | ⟨-, hx⟩
       · exact Or.inl (Or.inl hx)
@@ -625,8 +625,8 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
       · omega)
     rw [hraF ho, show oqMark odd 0 = 0 by rw [ho]; rfl] at h
     exact oqFirst_relAtInP coreProgram_wf fs cert hb1 hf6 hpd hpd24 hff hpf hbf hlf hl hκ hn hcd
-      hz h hrl (((hst.1 0 (by omega)).2.2.1).trans h64) (hzr 0 (by omega)) hm.1
-      (fun l hl' ↦ inR_ofK (Or.inl (hRc64 l hl')))
+      hz h hrl (((hst.1 0 (by omega)).2.2.1).trans h64) (hzr 0 (by omega)) (hb1 ▸ hm.1)
+      (fun l hl' ↦ inR_ofK (Or.inl (hRc l hl')))
   have hmain := oqMain1_relAtInP (rd := rd) coreProgram_wf fs cert hb1 hfm hpm hbm hlm
     (R := RegionL Lin) (Rl := Rj 0) (Df := Df) (fp := fp) (N := N) (nf := nf) (odd := odd)
     (nl := N * fs loop + fs (tailKey loop) + N * fs (level0RowsFns.getD z 1)) hodd hN

@@ -121,7 +121,7 @@ const TIE_LEVEL: usize = 3;
 /// where it meets an earlier path: the cap for the first path and for one that parts from the path before inside
 /// the cap, none at the position of the path before, and else the level where the two part, with the owner of
 /// that level, the last earlier path hashed past it, counted in the order the paths are walked.
-fn tree_hints(level: usize, shape: &PcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
+fn tree_hints(shape: &PcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
     let (cap, walked) = (shape.cap, shape.depth - shape.cap);
     let mut nodes = vec![[0u64; 5]; 2 << cap];
     let mut active = vec![F192::ZERO; 2 << cap];
@@ -144,15 +144,9 @@ fn tree_hints(level: usize, shape: &PcsLevel, paths: &[ShakePath], hints: &mut S
         before = Some(path.leaf_index);
         queries.push(("merkle_slots", vec![count(query), count(tie)]));
         let leaf: Vec<u64> = path.leaf.iter().map(|word| word.0).collect();
-        // Level 0's rows are K lanes, a cell each; later ones the leaf's cells, two words each.
-        let row = if level == 0 {
-            leaf.iter().map(|&word| F192::new(word, 0, 0)).collect()
-        } else {
-            (leaf.as_chunks().0.iter())
-                .map(|&[w0, w1]| F192::new(w0, w1, 0))
-                .collect()
-        };
-        queries.push(("pcs_rows", row));
+        // A row is its leaf's cells, two words each: two K lanes at level 0, two thirds of an E lane later.
+        let cells = leaf.as_chunks().0.iter().map(|&[w0, w1]| F192::new(w0, w1, 0));
+        queries.push(("pcs_rows", cells.collect()));
         if tie >= TIE_LEVEL {
             queries.push(("pcs_owners", vec![count(owners[hashed])]));
         }
@@ -202,15 +196,15 @@ pub(super) fn opening_hints(claim: &PcsClaim, proof: &[u8]) -> Result<SubHints, 
     stream.resize(stream_cap(), F192::ZERO);
     let mut hints: SubHints = vec![("pcs_stream", stream)];
     let levels = levels(claim.n());
-    for (level, (shape, paths)) in levels.iter().zip(&replay.openings).enumerate() {
-        tree_hints(level, shape, paths, &mut hints);
+    for (shape, paths) in levels.iter().zip(&replay.openings) {
+        tree_hints(shape, paths, &mut hints);
     }
     Ok(hints)
 }
 
 /// The guest's `pcs_claim` hints: the root's five lanes (`pcs_root`), then `ood`, the point's coordinates and the
 /// value, one entry each (`pcs_elem`).
-pub(super) fn lean_pcs_claim_hints(claim: &PcsClaim) -> SubHints {
+fn lean_pcs_claim_hints(claim: &PcsClaim) -> SubHints {
     let root = claim.commitment.root.words().map(|lane| F192::new(lane, 0, 0));
     let elements = std::iter::once(&claim.commitment.ood)
         .chain(&claim.point)

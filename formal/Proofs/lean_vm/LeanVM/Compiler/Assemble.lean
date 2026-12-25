@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Compiler.Emit
+public import LeanVM.Compiler.Slots
 public import LeanVM.Core.Word
 public import LeanVM.Compiler.Pow
 public import LeanVM.Core.Compiled
@@ -16,9 +17,9 @@ public import LeanVM.Core.Compiled
 # Assembly
 
 The jump tables sit in `main`'s frame past its own cells, and `__jump_tables`, at pc `0`, writes
-every slot with one `SET` before falling through into `main`. The functions follow in the
-order they were lowered. The bytecode is padded to the next power of two past its length, whose
-last slot is the halting pc.
+every slot that no branch of `main` does (`Slots`) with one `SET` before falling through into
+`main`. The functions follow in the order they were lowered. The bytecode is padded to the next
+power of two past its length, whose last slot is the halting pc.
 
 `resolve` then makes each instruction an `OffsetInstruction`: a `SET` of a pc becomes the limbs
 of `g^pc`, a loop frame's copy an offset past the frame, a table read a `DEREF` at the tables'
@@ -98,18 +99,20 @@ def resolveHint (l : Layout) (frameSize : Nat) : LHint → RHint
   | .allocFrameSel ptr sel callees => .allocSel ptr sel (callees.map (l.frame.getD · 0))
   | .resolved h => h
 
-/-- The functions with `__jump_tables` (id `0`) before them: `main`'s frame grows by the slots, and one
-`SET` a slot writes the tables there. -/
-def withTables (fns : List Lowered) (slots : Array KVal) : List Lowered × Nat :=
+/-- `__jump_tables`, `main`'s frame from `base`: one `SET` a slot it writes. -/
+def jtOf (base : Nat) (slots : Slots) : Lowered :=
+  ⟨0, ((slots.vals.toList.take slots.early).zipIdx.map fun (k, j) => (⟨.set (base + j) k, []⟩ : LInstr)).toArray,
+    base + slots.size⟩
+
+/-- The functions with `__jump_tables` (id `0`) before them, `main`'s frame grown by the slots. -/
+def withTables (fns : List Lowered) (slots : Slots) : List Lowered × Nat :=
   match fns with
   | [] => ([], 0)
   | main :: rest =>
       let base := main.frameSize
       if slots.isEmpty then (main :: rest, base)
       else
-        let frame := base + slots.size
-        let code := slots.zipIdx.map fun (k, j) => (⟨.set (base + j) k, []⟩ : LInstr)
-        (⟨0, code, frame⟩ :: { main with frameSize := frame } :: rest, base)
+        (jtOf base slots :: { main with frameSize := base + slots.size } :: rest, base)
 
 /-- The layout of the functions `fns`, `main`'s frame holding the tables from `tablesBase`. -/
 def layout (fns : List Lowered) (tablesBase : Nat) : Layout × Nat :=
@@ -137,7 +140,7 @@ def resolvedFn (l : Layout) (pc0 : Nat) (f : Lowered) : List OffsetInstruction :
   f.code.toList.map fun ins => resolveOp l pc0 f.frameSize ins.op
 
 /-- Assemble the functions' labelled code, `main` first, with the jump tables' slots. -/
-def assemble (fns : List Lowered) (slots : Array KVal) : Assembled :=
+def assemble (fns : List Lowered) (slots : Slots) : Assembled :=
   let (fns, tablesBase) := withTables fns slots
   let (l, size) := layout fns tablesBase
   assembleAt l size fns

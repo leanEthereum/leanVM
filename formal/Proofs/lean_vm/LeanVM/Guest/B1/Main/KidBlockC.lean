@@ -42,7 +42,7 @@ open LeanVM.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-theorem kidSt_params : (fn% «main_loop7»).params = (List.range 17).map V.n := by
+theorem kidSt_params : (fn% «main_loop7»).params = (List.range 14).map V.n := by
   decide +kernel
 
 /-- `main_loop7`'s stores. -/
@@ -51,16 +51,16 @@ def kidStS : List Atom :=
 
 /-- The calls of the block. -/
 def kidStCalls : List Stmt :=
-  [.call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "cover"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")] [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")],
-    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "sp_cover"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")] [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")],
-    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "pc_cover"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")] [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")],
+  [.call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "lx_table"), .n (val% «main_loop7» "base"), .n (val% «main_loop7» "lx_slots_g"), .n (val% «main_loop7» "child_meta[0]")] [.n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1")],
+    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "lean_sphincs_table"), .n (val% «main_loop7» "cs_0~2"), .n (val% «main_loop7» "lean_sphincs_slots_g"), .n (val% «main_loop7» "child_meta[1]")] [.n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1")],
+    .call fn_idx% «child_claim_list_digest» [.n (val% «main_loop7» "pc_table"), .n (val% «main_loop7» "cp_0~3"), .n (val% «main_loop7» "pc_slots_g"), .n (val% «main_loop7» "child_meta[2]")] [.n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1")],
     .call fn_idx% «statement_digest» [.n (val% «main_loop7» "iv_0"), .n (val% «main_loop7» "iv_1"), .n (val% «main_loop7» "cx_0"), .n (val% «main_loop7» "cx_1"), .n (val% «main_loop7» "cs_0"), .n (val% «main_loop7» "cs_1"), .n (val% «main_loop7» "cp_0"), .n (val% «main_loop7» "cp_1"), .n (val% «main_loop7» "pi_0~2"), .n (val% «main_loop7» "pi_0~3"), .n (val% «main_loop7» "carried")]
       [.n (val% «main_loop7» "pi_0"), .n (val% «main_loop7» "pi_1")]]
 
 /-- **`main_loop7`'s block, evaluated.** -/
 def kidStCOk : Bool :=
-  (chk 17 (kidStPre ++ [kidStTail, .ret []])).isSome &&
-  decide (storesOf 17 (kidStPre ++ [kidStTail, .ret []]) = kidStS) &&
+  (chk 14 (kidStPre ++ [kidStTail, .ret []])).isSome &&
+  decide (storesOf 14 (kidStPre ++ [kidStTail, .ret []]) = kidStS) &&
   (atomsIn kidStPre).all (fun a => !needsSide a || decide (a ∈ kidStS) ||
     decide (a = .load (.n (val% «main_loop7» "base")) (.n (val% «main_loop7» "base~0")) 0) || decide (a = .load (.n (val% «main_loop7» "pi_0~2")) (.n (val% «main_loop7» "child_da")) 0) ||
     decide (a = .load (.n (val% «main_loop7» "pi_0~3")) (.n (val% «main_loop7» "child_da")) 1) || decide (a = .touch (.n (val% «main_loop7» "s6#0")) (.n (val% «main_loop7» "child_meta[0]"))) ||
@@ -133,14 +133,14 @@ structure KidStVals (rd : Reader) (σ : Val) (args : List E) (c ex es ep : ℕ)
   vPBase : σ (.n (val% «main_loop7» "cp_0~3")) = base * gen ^ ex * gen ^ es
   vCp0 : σ (.n (val% «main_loop7» "cp_0")) = cp0
   vCp1 : σ (.n (val% «main_loop7» "cp_1")) = cp1
-  vCarried : σ (.n (val% «main_loop7» "carried")) = args.getD 12 0 * gen ^ (24 * c)
-  vDa : σ (.n (val% «main_loop7» "child_da")) = args.getD 13 0 * (gen ^ c * gen ^ c)
+  vCarried : σ (.n (val% «main_loop7» "carried")) = args.getD 9 0 * gen ^ (24 * c)
+  vDa : σ (.n (val% «main_loop7» "child_da")) = args.getD 10 0 * (gen ^ c * gen ^ c)
   vD0 : σ (.n (val% «main_loop7» "pi_0~2")) = d0
   vD1 : σ (.n (val% «main_loop7» "pi_0~3")) = d1
   vP0 : σ (.n (val% «main_loop7» "pi_0")) = p0
   vP1 : σ (.n (val% «main_loop7» "pi_1")) = p1
-  aPi0 : σ (.n (val% «main_loop7» "s19#0")) = args.getD 16 0 * (gen ^ c * gen ^ c)
-  aPi1 : σ (.n (val% «main_loop7» "s20#0")) = args.getD 16 0 * (gen ^ c * gen ^ c)
+  aPi0 : σ (.n (val% «main_loop7» "s19#0")) = args.getD 13 0 * (gen ^ c * gen ^ c)
+  aPi1 : σ (.n (val% «main_loop7» "s20#0")) = args.getD 13 0 * (gen ^ c * gen ^ c)
   aNext : σ (.n (val% «main_loop7» "s21#1")) = args.getD 2 0 * gen ^ c
   vGuard : σ (.n (val% «main_loop7» "s23#2")) = gen ^ (c + 1) + args.getD 1 0
   vNext : σ (.n (val% «main_loop7» "s23#4")) = gen ^ (c + 1)
@@ -155,7 +155,7 @@ theorem low_load {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {e : ℕ} (he : 
 
 /-- **A child's block holds** on its honest valuation. -/
 theorem kidSt_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
-    {N written lxt cover lxs lst spc lss pct pcc pcs carried dadig s0 s1 cpi : E}
+    {N written lxt lxs lst lss pct pcs carried dadig s0 s1 cpi : E}
     {ex es ep : ℕ} {base cx0 cx1 cs0 cs1 cp0 cp1 d0 d1 p0 p1 : E}
     (hex : ex < 2 ^ κ) (hes : es < 2 ^ κ) (hep : ep < 2 ^ κ)
     (hbase : LoadHolds rd (written * gen ^ c) 0 base)
@@ -164,21 +164,21 @@ theorem kidSt_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
     (hpi0 : LoadHolds rd (cpi * (gen ^ c * gen ^ c)) 0 p0)
     (hpi1 : LoadHolds rd (cpi * (gen ^ c * gen ^ c)) 1 p1)
     (hnext : LoadHolds rd (written * gen ^ c) 1 (base * (gen ^ ex * gen ^ es * gen ^ ep))) :
-    KidStVals rd (kidStσ rd [gen ^ c, N, written, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, carried, dadig,
+    KidStVals rd (kidStσ rd [gen ^ c, N, written, lxt, lxs, lst, lss, pct, pcs, carried, dadig,
         s0, s1, cpi] (kidStW ex es ep cx0 cx1 cs0 cs1 cp0 cp1 p0 p1))
-      [gen ^ c, N, written, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, carried, dadig,
+      [gen ^ c, N, written, lxt, lxs, lst, lss, pct, pcs, carried, dadig,
         s0, s1, cpi] c ex es ep base cx0 cx1 cs0 cs1 cp0 cp1 d0 d1 p0 p1 := by
   have hok := kidStC_ok
   unfold kidStCOk at hok
   simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq, List.all_eq_true,
     Bool.or_eq_true, Bool.not_eq_true'] at hok
   obtain ⟨⟨⟨⟨c', hchk⟩, hst⟩, hneeds⟩, hcalls⟩ := hok
-  set args : List E := [gen ^ c, N, written, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, carried, dadig,
+  set args : List E := [gen ^ c, N, written, lxt, lxs, lst, lss, pct, pcs, carried, dadig,
     s0, s1, cpi] with hargs
   set w := kidStW ex es ep cx0 cx1 cs0 cs1 cp0 cp1 p0 p1 with hw
   set σ := kidStσ rd args w with hσ
   obtain ⟨-, -, hgs⟩ := ev_spec rd w kidStBody args hchk
-  rw [show args.length = 17 from rfl, show kidStBody = kidStPre ++ [kidStTail, .ret []] from rfl, hst] at hgs
+  rw [show args.length = 14 from rfl, show kidStBody = kidStPre ++ [kidStTail, .ret []] from rfl, hst] at hgs
   have hg : ∀ a ∈ atomsIn kidStPre, Good rd kidStS w σ a := fun a ha =>
     hgs (.atom a) (List.mem_append_left _ (Digest.atom_mem_of_atomsIn ha))
   have par : ∀ i < (val% «main_loop7» "base~0"), σ (.n i) = args.getD i 0 := fun i hi =>
@@ -188,8 +188,8 @@ theorem kidSt_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   -- the words
   have e0 : σ (.n (val% «main_loop7» "xc")) = gen ^ c := par 0 (by omega)
   have p2 : σ (.n (val% «main_loop7» "written")) = written := par 2 (by omega)
-  have p13 : σ (.n (val% «main_loop7» "da_digests")) = dadig := par 13 (by omega)
-  have p16 : σ (.n (val% «main_loop7» "child_pi")) = cpi := par 16 (by omega)
+  have p13 : σ (.n (val% «main_loop7» "da_digests")) = dadig := par 10 (by omega)
+  have p16 : σ (.n (val% «main_loop7» "child_pi")) = cpi := par 13 (by omega)
   have mul' : ∀ {d x y : ℕ}, x < d → y < d → decide (Atom.mul (.n d) (.n x) (.n y) ∈ atomsIn kidStPre) = true →
       σ (.n d) = σ (.n x) * σ (.n y) := fun hx hy h => good_mul hx hy (hmem _ h)
   have aBase : σ (.n (val% «main_loop7» "base~0")) = written * gen ^ c := by
@@ -283,7 +283,7 @@ theorem kidSt_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   refine ⟨hat, par, aBase, vBase, vEx, vEs, vEp, vNsub, vCx0, vCx1, vSBase, vCs0, vCs1, vPBase, vCp0, vCp1, ?_,
     vDa, vD0, vD1, vP0, vP1, by rw [aPi0', pi, e0, p16]; rfl, by rw [aPi1', pi, e0, p16]; rfl,
     by rw [aNext', e0, p2]; rfl, ?_, ?_⟩
-  · rw [vCarried', h24, par 12 (by omega)]
+  · rw [vCarried', h24, par 9 (by omega)]
   · rw [g2, g1, g0, e0, word_gen, gen_pow_mul_gen, par 1 (by omega)]
   · rw [vNext', g3, e0, word_gen, gen_pow_mul_gen]
 

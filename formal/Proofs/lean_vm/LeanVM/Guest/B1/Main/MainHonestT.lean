@@ -23,10 +23,10 @@ import Mathlib.Tactic.Ring
 claims have `23` coordinates.
 
 `plan_slot`: child `c`'s claim `j` takes a slot of its region's table, the table holds the claim
-there, and the coverage word there marks the claim's global index (`kid_hCover_x`, `kid_hCover_s`,
-`kid_hCover_p` with `kid_hMarkX_child`, `kid_hMarkS_child`, `kid_hMarkP_child`: `g^(hW c + j)`, after the
-child's leanXMSS claims for leanSPHINCS, after both for leanPCS). The children's DA digests lie in `da_digests`
-before the own one (`reads_buf`). `kidOk`: child `c` is `KidOkC` at `main`'s words.
+there, and the slot's mark is the claim's global index (`kid_hMarkX_child`, `kid_hMarkS_child`,
+`kid_hMarkP_child`: `hW c + j`, after the child's leanXMSS claims for leanSPHINCS, after both for leanPCS).
+The children's DA digests lie in `da_digests` before the own one (`reads_buf`). `kidOk`: child `c` is `KidOkC` at
+`main`'s words.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -101,30 +101,7 @@ theorem kid_hMarkP_child {c j : ℕ} (hc : c < w.children.length)
   rw [ite_neg' (by unfold hRawP; omega)]
   simp only [hRawP, Nat.add_assoc, Nat.add_sub_cancel_left, e]
 
-/-! ## The coverage table -/
-
-theorem kid_length_hCover : (hCover s w).length = s.claims.xmss.length + (xPlan s w).duplicates.length +
-    (s.claims.sphincs.length + (sPlan s w).duplicates.length) +
-    (s.claims.pcs.length + (pPlan s w).duplicates.length) :=
-  hCover_length s w
-
-theorem kid_hCover_x {t : ℕ} (ht : t < s.claims.xmss.length + (xPlan s w).duplicates.length) :
-    (hCover s w).getD t 0 = gen ^ hMarkX s w ((slotsOf (xPlan s w)).idxOf t) := by
-  rw [List.getD_eq_getElem?_getD]
-  exact congrArg (·.getD 0) (hCover_x s w ht)
-
-theorem kid_hCover_s {t : ℕ} (ht : t < s.claims.sphincs.length + (sPlan s w).duplicates.length) :
-    (hCover s w).getD (s.claims.xmss.length + (xPlan s w).duplicates.length + t) 0 =
-      gen ^ hMarkS s w ((slotsOf (sPlan s w)).idxOf t) := by
-  rw [List.getD_eq_getElem?_getD]
-  exact congrArg (·.getD 0) (hCover_s s w ht)
-
-theorem kid_hCover_p {t : ℕ} (ht : t < s.claims.pcs.length + (pPlan s w).duplicates.length) :
-    (hCover s w).getD (s.claims.xmss.length + (xPlan s w).duplicates.length +
-      (s.claims.sphincs.length + (sPlan s w).duplicates.length) + t) 0 =
-      gen ^ hMarkP s w ((slotsOf (pPlan s w)).idxOf t) := by
-  rw [List.getD_eq_getElem?_getD]
-  exact congrArg (·.getD 0) (hCover_p s w ht)
+/-! ## Lists of words -/
 
 theorem loadHolds_getD {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs) {k : ℕ}
     (hk : k < xs.length) : LoadHolds rd p k (xs.getD k 0) := by
@@ -150,26 +127,25 @@ DA digests, the statements' digests, the carried claims, the running counts. -/
 theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
     {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) :
     ReadsAt rd (gen ^ hP fs fp iv s w 0)
-      ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap (·.toClaim.toList)) ∧
+      (slotRows (fun c : LeanXmssClaim ↦ c.toClaim.toList) (hSlotX s w) (s.claims.xmss ++ (xPlan s w).duplicates)) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 1)
-      ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap (·.toClaim.toList)) ∧
+      (slotRows (fun c : LeanSphincsClaim ↦ c.toClaim.toList) (hSlotS s w) (s.claims.sphincs ++ (sPlan s w).duplicates)) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 2)
-      ((s.claims.pcs ++ (pPlan s w).duplicates).flatMap LeanVM.Guest.Prover.pcsStatementCells) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 3) (hCover s w) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 5)
+      (slotRows LeanVM.Guest.Prover.pcsStatementCells (hSlotP s w) (s.claims.pcs ++ (pPlan s w).duplicates)) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 4)
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 6)
+    ReadsAt rd (gen ^ hP fs fp iv s w 5)
       (w.children.flatMap fun c => digestCells (statementDigest iv c.statement)) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 8) (w.children.flatMap fun c => c.statement.deferredClaim.toWords) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 9)
-      ((List.range (w.children.length + 1)).map fun c => gen ^ hW s w c) :=
+    ReadsAt rd (gen ^ hP fs fp iv s w 7) (w.children.flatMap fun c => c.statement.deferredClaim.toWords) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 8)
+      ((List.range (w.children.length + 1)).map fun c => B1.Digest.markE * gen ^ hW s w c) :=
   ⟨reads_hLmain fs fp iv s w hM (i := 0) (by omega), reads_hLmain fs fp iv s w hM (i := 1) (by omega),
-    reads_hLmain fs fp iv s w hM (i := 2) (by omega), reads_hLmain fs fp iv s w hM (i := 3) (by omega),
-    reads_hLmain fs fp iv s w hM (i := 5) (by omega), reads_hLmain fs fp iv s w hM (i := 6) (by omega),
-    reads_hLmain fs fp iv s w hM (i := 8) (by omega), reads_hLmain fs fp iv s w hM (i := 9) (by omega)⟩
+    reads_hLmain fs fp iv s w hM (i := 2) (by omega), reads_hLmain fs fp iv s w hM (i := 4) (by omega),
+    reads_hLmain fs fp iv s w hM (i := 5) (by omega), reads_hLmain fs fp iv s w hM (i := 7) (by omega),
+    reads_hLmain fs fp iv s w hM (i := 8) (by omega)⟩
 
 theorem region_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
-    {i k : ℕ} (hi : i < 11) (hk : k < ((hOwn iv s w).getD i []).length) :
+    {i k : ℕ} (hi : i < 10) (hk : k < ((hOwn iv s w).getD i []).length) :
     B1.Main.RegionL (hLmain fs fp iv s w) (hP fs fp iv s w i + k) :=
   B1.Da.regionL_of_mem (mem_hLmain fs fp iv s w hi) hk
 
@@ -177,11 +153,12 @@ variable {fs : FnId → ℕ} {fp : ℕ} {iv : Digest256}
 
 /-! ## Child `c` -/
 
+/-- The regions' slots are below `2^20`. -/
 theorem cover_bound (hl : GuestLimits s w) :
     s.claims.xmss.length + (xPlan s w).duplicates.length +
       (s.claims.sphincs.length + (sPlan s w).duplicates.length) +
-      (s.claims.pcs.length + (pPlan s w).duplicates.length) < 2 ^ 23 := by
-  have hcov := hl.planSlotsBelow2Pow23
+      (s.claims.pcs.length + (pPlan s w).duplicates.length) < 2 ^ 20 := by
+  have hcov := hl.planSlotsBelow2Pow20
   rw [coverage_eq] at hcov
   simp only [List.length_append] at hcov
   omega
@@ -201,8 +178,8 @@ theorem length_daDigests : ((w.children.map (·.statement.claims.daDigest) ++ [h
 theorem kidOk {bytecode : List K}
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) {c : ℕ} (hc : c < w.children.length) :
-    KidOkC (hLmain fs fp iv s w) (hP fs fp iv s w 9) (hP fs fp iv s w 5)
-      (hP fs fp iv s w 6) (hP fs fp iv s w 8)
+    KidOkC (hLmain fs fp iv s w) (hP fs fp iv s w 8) (hP fs fp iv s w 4)
+      (hP fs fp iv s w 5) (hP fs fp iv s w 7)
       (digestHalves iv).1 (digestHalves iv).2 c (hKid s w c) := by
   have hsh := kid_shapes hbl hrel
   have hb : bytecodeVars = 23 := rfl
@@ -217,7 +194,7 @@ theorem kidOk {bytecode : List K}
   · rw [hKid_es hc]; have := (hl.childClaimListsBelow2Pow23 _ hmem).2.1; omega
   · rw [hKid_ep hc]; have := (hl.childClaimListsBelow2Pow23 _ hmem).2.2; omega
   · -- the memory
-    obtain ⟨-, -, -, -, r4, r5, r7, r8⟩ := reads_buf fs fp iv s w hM
+    obtain ⟨-, -, -, r4, r5, r7, r8⟩ := reads_buf fs fp iv s w hM
     have p4 := readsAt_flatMap_of (w := 2) _ (fun _ _ => rfl) r4 c (by simp; omega)
     have p5 := readsAt_flatMap_of (w := 2) w.children (fun _ _ => rfl) r5 c hc
     have p7 := readsAt_flatMap_of (w := 24) w.children
@@ -230,7 +207,7 @@ theorem kidOk {bytecode : List K}
     · have := loadHolds_getD r8 (k := c) (by simp; omega)
       rwa [List.getD_map_range _ (by omega)] at this
     · have := loadHolds_getD r8 (k := c + 1) (by simp; omega)
-      rw [List.getD_map_range _ (by omega), hW1, pow_add, pow_add, pow_add] at this
+      rw [List.getD_map_range _ (by omega), hW1, pow_add, pow_add, pow_add, ← mul_assoc, ← mul_assoc] at this
       exact this
     · have := p4 0 (by simp [digestCells])
       rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
@@ -246,11 +223,11 @@ theorem kidOk {bytecode : List K}
       rw [hpi]; exact this
     · rw [pow_add, hKid_defer hc]; exact p7
   · -- the regions
-    have hlenW : ((hOwn iv s w).getD 9 []).length = w.children.length + 1 := by
+    have hlenW : ((hOwn iv s w).getD 8 []).length = w.children.length + 1 := by
       simp [hOwn]
-    have hlenD : ((hOwn iv s w).getD 5 []).length = 2 * (w.children.length + 1) :=
+    have hlenD : ((hOwn iv s w).getD 4 []).length = 2 * (w.children.length + 1) :=
       length_daDigests
-    have hlenPi : ((hOwn iv s w).getD 6 []).length = 2 * w.children.length := length_piCells
+    have hlenPi : ((hOwn iv s w).getD 5 []).length = 2 * w.children.length := length_piCells
     refine ⟨region_buf fs fp iv s w (by omega) (by rw [hlenW]; omega), ?_,
       region_buf fs fp iv s w (by omega) (by rw [hlenD]; omega), ?_,
       region_buf fs fp iv s w (by omega) (by rw [hlenPi]; omega), ?_⟩

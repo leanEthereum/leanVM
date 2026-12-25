@@ -53,7 +53,7 @@ inline_fn lxTopWindow (c0 tt : Word) (nodeTail dg cur sib q : List V) (w b : Nat
   dsts[0] := b
 
 set_option maxHeartbeats 4000000 in
-/-- `signer` is one entry of the leanXMSS coverage table, written from the claim's hint (`claim_cells`). The run fails unless the signature verifies. -/
+/-- `signer` is the claim cells of one slot of the leanXMSS claim table, written from the claim's hint (`claim_cells`). The run fails unless the signature verifies. -/
 inline_fn verifyLeanXmss (signer : Word) : Unit := do
   let h ← B.stackBuf CLAIM_HINT
   hint_witness h "lx_claim"

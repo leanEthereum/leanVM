@@ -360,7 +360,7 @@ theorem mainGoalKidPfTBR {Bv : ℕ → ℕ} {fp : ℕ} {iv : Digest256} {s : Nod
       ((hm fs fp iv s w).kidPfArgs 1) (Returns []) (fun rd => KidPfFrom (Pvs rd) w.children.length 0) (kidPfB fs Bv w) := by
   intro hnc
   have hnc32 := hl.children_le
-  have h := kidPf_completeAtTBR fs cert (Bv := Bv) (Lin := hLmain fs fp iv s w) (Pi := hP fs fp iv s w 6)
+  have h := kidPf_completeAtTBR fs cert (Bv := Bv) (Lin := hLmain fs fp iv s w) (Pi := hP fs fp iv s w 5)
     (nk := w.children.length) (p := fun c => (hKid s w c).pi (digestHalves iv).1 (digestHalves iv).2)
     (Pvs := Pvs) (by omega)
     (fun c hc rd hm => by

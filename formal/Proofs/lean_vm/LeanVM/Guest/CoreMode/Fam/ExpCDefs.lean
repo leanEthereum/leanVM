@@ -16,8 +16,10 @@ public import LeanVM.Guest.CoreMode.Fam.FamDefs
 body's spine (`constExpS`), or a copy of such a constant on the spine of every arm of a top-level
 `match` before any statement that may return (`armExpB`, the values a `match` binds per arm, as
 `open_stacked`'s `level_rate`). `valExpRB`: `valExpB`, or a value the spine range checks against
-such a constant (`rcExpS`, as `level_queries`' count of iterations), or the product of such a value
-and a constant `g^c` of the spine (`mulExpS`, as `pcs_level`'s count of squeezes, at least `g^2`).
+such a constant (`rcExpS`, as `level_queries`' count of iterations), or a product of the spine
+(`mulExpS`): of such a value and a constant `g^c` of the spine (`mulRcExpS`, as `pcs_level`'s count
+of squeezes, at least `g^2`), or of two values it touches through (`mulTouchExpS`, as `main`'s
+counts of slots).
 `carryExpB L fn`: every call site of `fn` passes each listed callee `(callee, parameter, lo, hi)` an
 argument `fn` pins so (`valExpRB`), or a parameter of its own whose bound it carries so
 (`paramExpB`) (`Fam/ResExpC.lean`: every honest instance of the callee then has its parameter's word
@@ -65,10 +67,10 @@ noncomputable def rcExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
       | _ => false
     | _ => false
 
-/-- **A spine pins `v` by a product**: `v` is the product, in either order, of a constant `g^c` of
-the spine, `lo ≤ c`, and a value the spine range checks below `g^(hi - c)` (`rcExpS`), so `v` is
-`g^e`, `c ≤ e < hi`. -/
-noncomputable def mulExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
+/-- **A spine pins `v` by the product of a constant and a range-checked value**: `v` is the
+product, in either order, of a constant `g^c` of the spine, `lo ≤ c`, and a value the spine range
+checks below `g^(hi - c)` (`rcExpS`), so `v` is `g^e`, `c ≤ e < hi`. -/
+noncomputable def mulRcExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
   sp.any fun
     | .atom (.mul d a b) => Res.veq d v && sp.any fun
       | .atom (.const k w) =>
@@ -77,6 +79,22 @@ noncomputable def mulExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
             (Res.veq k a && (Res.powOf1 w).any fun c ↦ Nat.ble lo c && rcExpS b 0 (Nat.sub hi c) sp)
       | _ => false
     | _ => false
+
+/-- A spine touches through `v`: an address of the memory. -/
+def touchedS (v : V) (sp : List Ev) : Bool := sp.any fun
+  | .atom (.touch _ p) => Res.veq p v
+  | _ => false
+
+/-- **A spine pins `v` by a product of two values it touches through**, `2^33 ≤ hi`, with no lower
+bound asked. -/
+def mulTouchExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
+  Nat.beq lo 0 && Nat.ble 8589934592 hi && sp.any fun
+    | .atom (.mul d a b) => Res.veq d v && touchedS a sp && touchedS b sp
+    | _ => false
+
+/-- **A spine pins `v` by a product**: `mulRcExpS` or `mulTouchExpS`. -/
+noncomputable def mulExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
+  mulRcExpS v lo hi sp || mulTouchExpS v lo hi sp
 
 /-- **`v` is `g^e`, `lo ≤ e < hi`, on every returning path of `body`**, on a memory of at most
 `2^32` words: `valExpB`, or a range check of its spine (`rcExpS`), or a product of its spine

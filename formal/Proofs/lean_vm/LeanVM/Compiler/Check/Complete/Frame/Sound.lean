@@ -106,6 +106,8 @@ mutual
 theorem ckL_ok : ∀ (ss : List Stmt) (st : CSt) (ps : List PStmt) (r : Res), ckL e ss st ps = some r → Walks e ss st ps r
   | [], st, ps, r, h => by
     rw [ckL] at h
+    rcases ife_cases h with ⟨ht, h⟩ | ⟨-, h⟩
+    · cases h; exact Walks.tabs ht
     cases hd : drain e ps st with
     | mk st1 ps1 => rw [hd] at h; cases h; exact Walks.drain hd Walks.nil
   | s :: ss, st, ps, r, h => by

@@ -65,14 +65,14 @@ theorem childRead_eq : Prover.childRead = Coverage.childRead := by
     rfl
 
 theorem levelHints_eq : Prover.levelHints = Hints.levelHints := by
-  funext f z os
+  funext z os
   simp only [Prover.levelHints, Hints.levelHints, Hints.levelHintsAt, Hints.capPushes,
     Hints.queryPushes, List.map_map]
   rfl
 
 theorem merkleHints_eq : Prover.merkleHints = Hints.merkleHints := by
-  funext f z phs
-  induction phs generalizing f z with
+  funext z phs
+  induction phs generalizing z with
   | nil => rfl
   | cons ph phs ih => simp only [Prover.merkleHints, Hints.merkleHints, levelHints_eq, ih]
 

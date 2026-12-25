@@ -13,7 +13,9 @@ use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
 use super::lean_pcs::lean_pcs_hints;
 use super::proof::{AggregateProof, is_sorted};
-use super::statement::{lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
+use super::statement::{
+    SLOT_CELLS, lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest,
+};
 use super::{AggregateClaims, LeanPcsStatement, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
 use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::hash_to_scalars;
@@ -266,7 +268,7 @@ pub fn aggregate(
     ];
     for (name, offsets, signatures) in raw {
         for (&offset, signature) in offsets.iter().zip(signatures) {
-            hints.push(name, vec![count(offset)]);
+            hints.push(name, vec![count(SLOT_CELLS * offset)]);
             hints.extend(signature?);
         }
     }
@@ -275,7 +277,7 @@ pub fn aggregate(
         lean_pcs_hints(openings)
     });
     for (&offset, statement) in cover.lean_pcs.raw.iter().zip(statements) {
-        hints.push("pcs_raw_index", vec![count(offset)]);
+        hints.push("pcs_raw_index", vec![count(SLOT_CELLS * offset)]);
         hints.extend(statement?);
     }
 
@@ -312,13 +314,13 @@ pub fn aggregate(
                 hints.push("child_mono", vec![count(1)]);
                 let mut next = 0;
                 for &offset in offsets {
-                    hints.push("child_claim_gap", vec![count(offset - next)]);
+                    hints.push("child_claim_gap", vec![count(SLOT_CELLS * (offset - next))]);
                     next = offset + 1;
                 }
             } else {
                 hints.push("child_mono", vec![count(0)]);
                 for &offset in offsets {
-                    hints.push("child_claim_index", vec![count(offset)]);
+                    hints.push("child_claim_index", vec![count(SLOT_CELLS * offset)]);
                 }
             }
         }

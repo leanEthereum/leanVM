@@ -26,22 +26,22 @@ Completeness assumes two hypotheses beside `NodeRelation`, each a precise predic
 
 * **`DeployedLimits s w`, the deployed limits** of the node: its size budget (`nodeWeight`), which
   `aggregate` enforces and the guest does not. The guest's proofs take it with `NodeRelation`'s
-  at most `32` children, its signature claims and leanPCS statements held and the coverage table
-  below `2^23` (`GuestLimits`), which the budget gives.
+  at most `32` children, its signature claims and leanPCS statements held and the coverage slots
+  below `2^20` (`GuestLimits`), which the budget gives.
 * **`ChildrenOk bytecode iv w`, every child one the guest accepts** (`AcceptableChild`,
   `LeanVM/Guest/AcceptableChild.lean`): besides `NodeRelation`'s conditions, a child's stack log at
-  least `20` and its proof sending at most `8192` scalars, both of which `NodeRelation`'s acceptance
+  least `20` and its proof sending at most `4096` scalars, both of which `NodeRelation`'s acceptance
   gives (`Child/Accepted.lean`); its openings agree (the guest writes each level's Merkle cap once,
   opens every query in position order and ties its path to the one before it, so two openings of one
   query step meeting at a node of the tree must give it one digest, and two at one position must be
   one), which the verifier's walk gives: it rebuilds an opening's paths from one partial tree
   (`Child/Agree.lean`). So with `NodeRelation`, `ChildrenOk` holds (`Child.acceptableChildren`).
 
-The coverage table's size (`coverageSlots`) is the number of claims made; an honest run lays it out
+The number of coverage slots (`coverageSlots`) is the number of claims made; an honest run lays it out
 by `Coverage.coveragePlan` (`planSlots`, equal to it under `SignatureClaimsHeld` and
-`PcsStatementsHeld`: `B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^23` (`GuestLimits`, every count of `meta` and
-of a child's lists at most it), so below the guest's memory, which is at least `2^23` words
-(`Memory.logMem`); the deployed limits give it (`GuestLimits.of_limits`: the table's slots are at
+`PcsStatementsHeld`: `B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^20` (`GuestLimits`, every count of `meta` and
+of a child's lists at most it), so the slots' `SLOT_CELLS` cells each below the guest's memory, which is
+at least `2^23` words (`Memory.logMem`); the deployed limits give it (`GuestLimits.of_limits`: the slots are at
 most the node's weight, `coverageSlots_le_nodeWeight`, whatever a raw leanPCS opening weighs, as
 long as it weighs one at least, `rawPcsWeight_pos`).
 -/
@@ -55,7 +55,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 open Limits
 
-/-! ## The deployed limits and the coverage table -/
+/-! ## The deployed limits and the coverage slots -/
 
 /-- **The deployed limits with what `NodeRelation` adds**: at most `maxRecursions` children
 (`batch`'s check) and a blob matrix of at most `LeanDa.maxRows` rows (`MatrixWitness.Opens`). -/
@@ -88,21 +88,26 @@ theorem DeployedLimitsB.children_le {statement : NodeStatement} {witness : NodeW
     (hl : DeployedLimitsB statement witness) : witness.children.length ≤ 32 :=
   hl.atMostMaxRecursions
 
-/-- **The deployed limits, the signature claims and the leanPCS statements held, the coverage table
-below `2^23`**: the multiplicities of the declared claims (`SignatureClaimsHeld` and
+/-- **The deployed limits, the signature claims and the leanPCS statements held, the coverage slots
+below `2^20`**: the multiplicities of the declared claims (`SignatureClaimsHeld` and
 `PcsStatementsHeld`, of `NodeRelation`) and the bound on `coverageSlots` the guest's proofs use
-(every count of `meta` and of a child's lists is at most it), below the guest's memory of at least
-`2^23` words. -/
+(every count of `meta` and of a child's lists is at most it), their `SLOT_CELLS` cells each below the
+guest's memory of at least `2^23` words. -/
 structure GuestLimits (statement : NodeStatement) (witness : NodeWitness) : Prop
     extends DeployedLimitsB statement witness where
   /-- The signature claims held, with their multiplicities. -/
   signatureClaimsHeld : SignatureClaimsHeld statement witness
   /-- The leanPCS statements held, with their multiplicities. -/
   pcsStatementsHeld : PcsStatementsHeld statement witness
-  /-- The coverage table below `2^23`. -/
-  coverageSlotsBelow2Pow23 : coverageSlots witness < 2 ^ 23
+  /-- The coverage slots below `2^20`. -/
+  coverageSlotsBelow2Pow20 : coverageSlots witness < 2 ^ 20
 
-/-- Every child's three lists below `2^23`: each at most the coverage table's size. -/
+/-- The coverage slots below `2^23`. -/
+theorem GuestLimits.coverageSlotsBelow2Pow23 {statement : NodeStatement} {witness : NodeWitness}
+    (limits : GuestLimits statement witness) : coverageSlots witness < 2 ^ 23 :=
+  limits.coverageSlotsBelow2Pow20.trans (by decide)
+
+/-- Every child's three lists below `2^23`: each at most the coverage slots. -/
 theorem GuestLimits.childClaimListsBelow2Pow23 {statement : NodeStatement} {witness : NodeWitness}
     (limits : GuestLimits statement witness) :
     ∀ child ∈ witness.children,
@@ -116,7 +121,7 @@ theorem GuestLimits.childClaimListsBelow2Pow23 {statement : NodeStatement} {witn
   unfold coverageSlots at h2
   omega
 
-/-! ## The coverage table within the budget -/
+/-! ## The coverage slots within the budget -/
 
 section Budget
 
@@ -134,7 +139,7 @@ theorem _root_.LeanVM.Node.PcsStatementsHeld.length_le_openings
     exact (held.raw_length hraw).1
   rwa [List.length_map] at h
 
-/-- **The declared claims are at most the coverage table's slots**: the sub-multisets of
+/-- **The declared claims are at most the coverage slots**: the sub-multisets of
 `SignatureClaimsHeld` and `PcsStatementsHeld`. -/
 theorem declared_le_coverageSlots (held : SignatureClaimsHeld statement witness)
     (heldPcs : PcsStatementsHeld statement witness) :
@@ -148,7 +153,7 @@ theorem declared_le_coverageSlots (held : SignatureClaimsHeld statement witness)
   simp only [coverageSlots, List.sum_map_add]
   omega
 
-/-- **The coverage table's slots are at most the node's weight**: a raw signature, a raw leanPCS
+/-- **The coverage slots are at most the node's weight**: a raw signature, a raw leanPCS
 opening and an entry of a child's lists each weigh one at least, and a raw leanPCS statement has an
 opening. -/
 theorem coverageSlots_le_nodeWeight (heldPcs : PcsStatementsHeld statement witness) :
@@ -164,7 +169,7 @@ theorem coverageSlots_le_nodeWeight (heldPcs : PcsStatementsHeld statement witne
   unfold coverageSlots nodeWeight
   omega
 
-/-- **A node within the deployed limits has its coverage table below `2^23`.** -/
+/-- **A node within the deployed limits has its coverage slots below `2^20`.** -/
 theorem GuestLimits.of_limits (hlim : DeployedLimitsB statement witness)
     (held : SignatureClaimsHeld statement witness) (heldPcs : PcsStatementsHeld statement witness) :
     GuestLimits statement witness :=

@@ -26,7 +26,7 @@ is a tracked segment (`TSeg`) to its return whose track holds `InstPost`:
   its subtree past its subtree's words (`Tree.total` less its block);
 * every stream's cursor past the pops before it (`pops`), and after it past its own (`Tree.pops`);
 * its header and its function's entry cells written (`entryS`, the modedness check's start), the
-  jump tables' cells written;
+  cells of the jump tables the function finds written;
 * every address written by the steps before it (`Written pre`, in execution order `Tree.steps`)
   is on the track, and after it those of its own steps too;
 * (but `main`) its return registers, which its caller sets, within the program and the cells;
@@ -57,7 +57,7 @@ structure InstPre (I : Memory.Inst) (pre : List Step) (pops : List Pop) (a : Tra
   next : a.next = I.cur
   cur : ∀ s, a.cur s = (pops.filter (·.1 == s)).length
   entry : ∀ tf ∈ W.p, tf.core.id = I.t.name → ∀ c, (entryS tf).has c = true → a.W (I.fp + c)
-  tables : ∀ s < W.slots.size, a.W (W.layout.tablesBase + s)
+  tables : ∀ s < W.slots.size, W.slots.sees (W.slots.keys.fn I.t.name) s = true → a.W (W.layout.tablesBase + s)
   written : ∀ x b, Written pre x → x = addressOfIndex b → b < 2 ^ logMem (T.total W.fsB) → a.W b
   /-- Its return registers (but `main`'s), the caller's place to go on, within the program and the
   cells. -/
