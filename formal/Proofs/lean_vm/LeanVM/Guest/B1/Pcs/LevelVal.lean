@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Pcs.FlatExact
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_level__L»
 import LeanVM.Guest.B1.Bits.GrindData
-import Mathlib.Tactic.IntervalCases
 
 /-!
 # `pcs_level`'s honest valuation
