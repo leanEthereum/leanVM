@@ -11,6 +11,12 @@ LeanVM.completeness_of_choice
 LeanVM.knowledgeSoundness_extractorComputedBy
 LeanVM.completeness_of_vcv
 LeanVM.Guest.Batch.batchingSound_holds
+LeanVM.Guest.Batch.batch_prove
+LeanVM.Aggregate.verify_root
+LeanVM.Aggregate.assemble_valid
+LeanVM.Aggregate.honest_request
+LeanVM.Aggregate.encodeRow_eval
+LeanVM.Aggregate.BlobMatrix.isCodewords_of_encodeRow
 LeanVM.theorems_iff_vcv
 LeanVM.corollaries_iff_vcv
 LeanVM.CostMachine.knowledgeExtractorProgram_sound
@@ -28,12 +34,6 @@ LeanVM.Semantics.ValidExecution.stepCount_lt
 LeanVM.Guest.End.encode_decode_length_le
 LeanVM.Guest.Batch.batchingSound_holds_vcv
 LeanVM.Guest.Batch.batch_stream_sound_holds
-LeanVM.Guest.Batch.batch_prove
-LeanVM.Aggregate.verify_root
-LeanVM.Aggregate.assemble_valid
-LeanVM.Aggregate.honest_request
-LeanVM.Aggregate.encodeRow_eval
-LeanVM.Aggregate.BlobMatrix.isCodewords_of_encodeRow
 LeanVM.Guest.End.decode_binds
 LeanVM.Guest.End.guest_sound
 LeanVM.Guest.Child.acceptableChildren
