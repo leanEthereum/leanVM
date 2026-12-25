@@ -29,7 +29,8 @@ def ringPsi (value : E) (g : List E) : E :=
   (g.foldl (fun (acc : E × E) gB ↦ (acc.1 + gB * acc.2, acc.2 * acc.2)) (0, value)).1
 
 /-- The target `T = Σ_i x^i Φ(s_i) = Σ_p f_p (Σ_i z_p^i Ψ(s_i))^(2^(8p))`, with
-`z_p = x^(2^(64 - 8p))`, `p` from `7` down to `0`, `z` squared eight times a step from `x`. -/
+`z_p = x^(2^(64 - 8p))`, `p` from `7` down to `0`, `z` squared eight times a step from `x`. `f`
+and `g` have `ringMapWidth` entries each. -/
 def ringTarget (s f g : List E) : E :=
   let images := s.map (ringPsi · g)
   ((List.range ringMapWidth).reverse.foldl (fun (acc : E × E) p ↦
@@ -37,7 +38,8 @@ def ringTarget (s f g : List E) : E :=
     (acc.1 + f.getD p 0 * frobenius8 (polyEval images z) p, z)) (0, gen)).1
 
 /-- The same map as a Frobenius sum, `Φ(v) = Σ_{k < 64} c_k v^(2^k)`,
-`c_(8p+b) = f_p · g_b^(2^(8p))`. -/
+`c_(8p+b) = f_p · g_b^(2^(8p))`. `f` and `g` have `ringMapWidth` entries each: for other lengths
+this can be another map than that of `ringTarget`. -/
 def ringCoefficients (f g : List E) : List E :=
   (f.foldl (fun (acc : List E × List E) fP ↦
     (acc.1 ++ acc.2.map (fP * ·), acc.2.map (frobenius8 · 1))) ([], g)).1
