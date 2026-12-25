@@ -230,12 +230,32 @@ theorem Pre.nLanes (h : Pre c) : 0 < c.a.nLanes ∧ c.a.nLanes ≤ c.a.numNtts :
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h1, h2, -⟩ := h.pre
   exact ⟨h1, h2⟩
 
+omit [Kraken.Labels] in
+/-- **`transpose_lane_major`'s tile is at most `TILE_WORDS = 4096` words** for rows of at most `4096` words:
+`tileRows n rows ≤ 2^⌊log2(4096 / n)⌋ ≤ 4096 / n`. -/
+theorem tileRows_mul_le {n : Nat} (rows : Nat) (hn : n ≤ 4096) :
+    ProverAsm.Model.Ntt.tileRows n rows * n ≤ 4096 := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn0
+  · simp
+  have hl : 2 ^ Nat.log2 (4096 / n) ≤ 4096 / n := Nat.log2_self_le (Nat.div_pos hn hn0).ne'
+  have hle : ProverAsm.Model.Ntt.tileRows n rows ≤ 4096 / n := by
+    unfold ProverAsm.Model.Ntt.tileRows
+    exact le_trans (Nat.min_le_left _ _) hl
+  exact le_trans (Nat.mul_le_mul_right n hle) (Nat.div_mul_le_self 4096 n)
+
+/-- **The tile `transform` passes is at most `TILE_WORDS = 4096` words**: `chunk = tileRows num_ntts rows ·
+num_ntts` with `num_ntts ≤ 4096` (`Pre.num_le`). -/
+theorem Call.TpCap.chunk_le (h : Pre c) {tc : TCapture} (hc : c.TpCap tc) : tc.chunk ≤ 4096 := by
+  rw [hc.chunk, hc.tileRows]
+  exact tileRows_mul_le _ h.num_le
+
 /-- `transform`'s captures meet the transpose's geometry. -/
 theorem Call.TpCap.geom (h : Pre c) {tc : TCapture} (hc : c.TpCap tc) : tc.Geometry := by
   obtain ⟨hl1, hl2⟩ := h.nLanes
   obtain ⟨htr, hdvd⟩ := tileRows_dvd c.a.numNtts (c.a.N - c.a.start)
   refine ⟨by rw [hc.pad, hc.rowWords]; omega, by rw [hc.tileRows]; exact htr,
-    by rw [hc.rows, hc.tileRows]; exact Nat.mod_eq_zero_of_dvd hdvd, by rw [hc.chunk, hc.rowWords], by rw [hc.outLen, hc.rowWords, hc.rows], ?_⟩
+    by rw [hc.rows, hc.tileRows]; exact Nat.mod_eq_zero_of_dvd hdvd, by rw [hc.chunk, hc.rowWords], by rw [hc.outLen, hc.rowWords, hc.rows], ?_,
+    hc.chunk_le h⟩
   rw [hc.msgLen, h.msgLen, hc.rowWords, hc.pad, hc.rows]
   congr 1
   omega

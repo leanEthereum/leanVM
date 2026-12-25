@@ -34,7 +34,9 @@ are its obligations, not assumptions of `transform`'s statement:
 
 - the geometry of `transpose_lane_major`'s asserts and of `chunks_mut`: `0 < n_lanes ≤ row_words`
   (`pad < row_words`), `0 < tile_rows`, `rows` a multiple of `tile_rows`, `chunk = tile_rows ·
-  row_words`, the output `row_words · rows` words and the message `n_lanes · rows`;
+  row_words`, the output `row_words · rows` words and the message `n_lanes · rows`; the tile at most
+  `TILE_WORDS = 4096` words (`stage.rs`: `row_words ≤ TILE_WORDS`, `tile_rows =
+  2^⌊log2(TILE_WORDS / row_words)⌋ ⌊min⌋ rows`);
 - the tiles `[lo, hi)` among the `rows / tile_rows` the job has;
 - the closure's words and the captures in memory (`TCaptureAt`), not wrapping around;
 - the output and the message mapped, not wrapping around;
@@ -139,10 +141,16 @@ def reads (a : BitVec 64) : List (BitVec 64 × Nat) :=
   [(a, 8), (c.cl, 16), (c.fp, 8), (c.view, 24), (c.cap, 56), (c.pTileRows, 8), (c.pRowWords, 8),
     (c.pPad, 8), (c.pRows, 8), (c.pStream, 1)]
 
-/-- The geometry of `transpose_lane_major` and `chunks_mut`. -/
+/-- The geometry of `transpose_lane_major` and `chunks_mut`. The last conjunct is the tile's bound:
+`transpose_lane_major` asserts `row_words ≤ TILE_WORDS = 4096` and takes `tile_rows =
+2^⌊log2(TILE_WORDS / row_words)⌋ ⌊min⌋ rows` (`crates/prover/pcs/src/ntt/stage.rs`), so the chunk
+`tile_rows · row_words` is at most `TILE_WORDS` words. -/
 def Geometry : Prop :=
   c.pad < c.rowWords ∧ 0 < c.tileRows ∧ c.rows % c.tileRows = 0 ∧ c.chunk = c.tileRows * c.rowWords ∧
-    c.outLen = c.rowWords * c.rows ∧ c.msgLen = (c.rowWords - c.pad) * c.rows
+    c.outLen = c.rowWords * c.rows ∧ c.msgLen = (c.rowWords - c.pad) * c.rows ∧ c.chunk ≤ 4096
+
+/-- The tile is at most `TILE_WORDS = 4096` words. -/
+theorem Geometry.chunk_le {c : TCapture} (h : c.Geometry) : c.chunk ≤ 4096 := h.2.2.2.2.2.2
 
 end TCapture
 

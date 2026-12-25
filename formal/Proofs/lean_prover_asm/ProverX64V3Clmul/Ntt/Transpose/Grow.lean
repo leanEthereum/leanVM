@@ -83,11 +83,13 @@ end
 section
 variable [Host] {k : Nat} {x : Ctx}
 
-/-- **`do_reserve_and_handle`'s call** from `.L…_13`, past the capacity: to `c379` with the lines
-grown, or to a stop. -/
+/-- **`do_reserve_and_handle`'s call** from `.L…_13`, past the capacity (`l.2 < needOf chunk`, kept
+from `c98_step`'s `kRes` for the reserve's caller bounds): to `c379` with the lines grown, or to a
+stop. -/
 theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st)
     {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x.scr st.data l len 0) (hs : len * 8 < x.c.chunk)
+    (hcap : l.2 < needOf x.c.chunk)
     {st1 : MachineState} (hm : Match (c98.envAt k g st.data) w98.S8 st1.data)
     (hpc : Stop.Ok (c98.envAt k g st.data) k st1 (.call reserveLbl 379)) :
     Eventually (step1 Host.exe)
@@ -101,15 +103,13 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveSpecFor pcsReserveSym lineBytes line
   obtain ⟨hlen, -, -⟩ := cell_loads hb8 hF0
   have h43 : env.vars 43 = BitVec.ofNat 64 x.c.chunk := hVG.2.2.2.2.2.2.2.1
   have hnwL : l.1.toNat + 64 * l.2 ≤ 2 ^ 64 := hF0.2.2.2.2.2.2.1
-  have hl64 : l.2 < 2 ^ 64 := by
-    rcases Nat.eq_zero_or_pos l.2 with h | h
-    · rw [h]; decide
-    · have := l.1.isLt; omega
   have hlenl : len ≤ l.2 := hF0.2.2.2.1.2
   have hcnw : NoWrap x.cell scratchCellBytes := hF0.2.2.2.2.2.2.2.2.2
   have h8c := TS.chunk8 hx (g := g) (d := st.data) ⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩
   have hlen8 : len * 8 < 2 ^ 64 := by omega
   have hc7 : x.c.chunk + 7 < 2 ^ 64 := by omega
+  have hl64 : l.2 < 2 ^ 64 :=
+    Nat.lt_of_lt_of_le hcap (Nat.le_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hc7))
   -- The walk's writes: the frame and the borrow flag.
   have hok := w98_8
   have hwi : writesWithin w98.S8 [(0, 0, 104), (8, 0, 8)] = true := by
