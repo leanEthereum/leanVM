@@ -53,6 +53,8 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 variable {rd : Reader}
 
 /-! ## The tails -/
@@ -89,7 +91,7 @@ theorem pcs_keccak_tail_completeAt (κ : ℕ) {s : ℕ} (hs : s < pcsTails) {Lin
     (ht0 : TailTops cells (tailJ s) (tailOdd s) pad0)
     (ht1 : TailTops cells (tailJ s) (tailOdd s) pad1)
     (hmem : ∀ rd, MemL rd Lin → RecState rd (gen ^ stE) S ∧ ReadsAt rd (gen ^ blkE) cells) :
-    CompleteAtFBT B2C.fs B2C.cert κ (ktailFns.getD s 0) (fun _ ↦ Lin)
+    CompleteAtFBT Deployed.fs cert κ (ktailFns.getD s 0) (fun _ ↦ Lin)
       [gen ^ stE, gen ^ blkE, pad0, pad1]
       (fun _ ↦ Returns [cellN (tailState S cells (tailJ s) (tailOdd s) pad0) false 0,
         cellN (tailState S cells (tailJ s) (tailOdd s) pad0) false 1,
@@ -107,7 +109,7 @@ theorem pcs_shake_tail_completeAt (κ : ℕ) {s : ℕ} (hs : s < pcsTails) {Lin 
     (hl : cells.length = tailOff (tailOdd s) + tailJ s + 1)
     (ht : TailTops cells (tailJ s) (tailOdd s) pad)
     (hmem : ∀ rd, MemL rd Lin → RecState rd (gen ^ stE) S ∧ ReadsAt rd (gen ^ blkE) cells) :
-    CompleteAtFBT B2C.fs B2C.cert κ (stailFns.getD s 0) (fun _ ↦ Lin) [gen ^ stE, gen ^ blkE, pad]
+    CompleteAtFBT Deployed.fs cert κ (stailFns.getD s 0) (fun _ ↦ Lin) [gen ^ stE, gen ^ blkE, pad]
       (fun _ ↦ Returns [cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 0,
         cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 1,
         cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 2])
@@ -150,8 +152,8 @@ structure HashBody (f : FnId) (fn : Fn) (tails : List FnId) (pre : List Stmt) (v
 
 /-- The words of `pcs_absorb` at `p` pairs. -/
 noncomputable def absorbB (p : ℕ) : ℕ :=
-  B2C.fs fn_idx% «pcs_absorb» + pcsChainCells +
-    (p * absorbIter + B2C.fs fn_idx% «pcs_absorb_loop0»)
+  Deployed.fs fn_idx% «pcs_absorb» + pcsChainCells +
+    (p * absorbIter + Deployed.fs fn_idx% «pcs_absorb_loop0»)
 
 /-- A hash's callees: `pcs_absorb` on the pairs' cells, then the tail `s` on the record and the
 cells after the pairs, its words the caller's and the chain `pcs_absorb` returns. -/
@@ -159,14 +161,14 @@ noncomputable def hashKids (tails : List FnId) (p s : ℕ) (cells : List E) (msg
     (Lin : Layout) (pads d : List E) : List KidG :=
   [⟨fn_idx% «pcs_absorb», true, fun _ ↦ [gen ^ msgE, gen ^ p], fun _ ↦ Lin,
       fun ps rets Lout ↦
-        rets = [gen ^ (ps.getLastD 0 + B2C.fs fn_idx% «pcs_absorb» + keccakState * p),
+        rets = [gen ^ (ps.getLastD 0 + Deployed.fs fn_idx% «pcs_absorb» + keccakState * p),
           gen ^ (msgE + pairCells * p)] ∧
-        Lout = [(ps.getLastD 0 + B2C.fs fn_idx% «pcs_absorb»,
+        Lout = [(ps.getLastD 0 + Deployed.fs fn_idx% «pcs_absorb»,
           absorbChain (cells.take (pairCells * p)) (p + 1))]⟩,
     ⟨tails.getD s 0, true,
-      fun ps ↦ gen ^ (ps.headD 0 + B2C.fs fn_idx% «pcs_absorb» + keccakState * p) ::
+      fun ps ↦ gen ^ (ps.headD 0 + Deployed.fs fn_idx% «pcs_absorb» + keccakState * p) ::
         gen ^ (msgE + pairCells * p) :: pads,
-      fun ps ↦ Lin ++ [(ps.dropLast.headD 0 + B2C.fs fn_idx% «pcs_absorb»,
+      fun ps ↦ Lin ++ [(ps.dropLast.headD 0 + Deployed.fs fn_idx% «pcs_absorb»,
         absorbChain (cells.take (pairCells * p)) (p + 1))],
       fun _ ↦ Returns d⟩]
 
@@ -210,7 +212,7 @@ theorem hash_completeAt {f : FnId} {fn : Fn} {tails : List FnId} {pre : List Stm
       (∀ rd, MemL rd Lin' → RecState rd (gen ^ (c + keccakState * p))
           (absorbChunks (2 * p) zeroState (cellsBytes (cells.take (pairCells * p)))) ∧
         ReadsAt rd (gen ^ (msgE + pairCells * p)) (cells.drop (pairCells * p))) →
-      CompleteAtFBT B2C.fs B2C.cert 16 (tails.getD s 0) (fun _ ↦ Lin')
+      CompleteAtFBT Deployed.fs cert 16 (tails.getD s 0) (fun _ ↦ Lin')
         (gen ^ (c + keccakState * p) :: gen ^ (msgE + pairCells * p) :: pads) (fun _ ↦ Returns d)
         exT (tailWords tails))
     (hval : ∀ rd c, LowDef 16 rd → ReadsAt rd (gen ^ msgE) cells →
@@ -221,8 +223,8 @@ theorem hash_completeAt {f : FnId} {fn : Fn} {tails : List FnId} {pre : List Stm
         [H.vst, H.vblk].map σ = [gen ^ (c + keccakState * p), gen ^ (msgE + pairCells * p)] ∧
         H.targs.map σ = gen ^ (c + keccakState * p) :: gen ^ (msgE + pairCells * p) :: pads ∧
         H.trets.map σ = d) :
-    CompleteAtFBT B2C.fs B2C.cert 16 f (fun _ ↦ Lin) (gen ^ msgE :: gen ^ p :: gen ^ s :: pads)
-      (fun _ ↦ Returns d) exT (B2C.fs f + (absorbB p + tailWords tails)) := by
+    CompleteAtFBT Deployed.fs cert 16 f (fun _ ↦ Lin) (gen ^ msgE :: gen ^ p :: gen ^ s :: pads)
+      (fun _ ↦ Returns d) exT (Deployed.fs f + (absorbB p + tailWords tails)) := by
   have hl1 : (cells.take (pairCells * p)).length = pairCells * p := by
     rw [List.length_take, hl]; omega
   have hsplit : ∀ rd, ReadsAt rd (gen ^ msgE) cells →
@@ -234,7 +236,7 @@ theorem hash_completeAt {f : FnId} {fn : Fn} {tails : List FnId} {pre : List Stm
     obtain ⟨h1, h2⟩ := readsAt_append.mp h'
     rw [hl1, ← pow_add] at h2
     exact ⟨h1, h2⟩
-  have key := completeAt_flatGRBE (fs := B2C.fs) (cert := B2C.cert) H.find H.notLoop 16
+  have key := completeAt_flatGRBE (fs := Deployed.fs) (cert := cert) H.find H.notLoop 16
     (fun _ ↦ Lin) (gen ^ msgE :: gen ^ p :: gen ^ s :: pads) H.body H.flat H.noLoadIte []
     (fun _ _ ↦ []) (fun _ _ ↦ List.Forall₂.nil) (fun _ _ ↦ []) (fun _ _ ↦ [])
     (fun _ _ q hq ↦ absurd hq List.not_mem_nil) (fun _ _ ↦ List.Pairwise.nil)
@@ -262,7 +264,7 @@ theorem hash_completeAt {f : FnId} {fn : Fn} {tails : List FnId} {pre : List Stm
     rcases outs with _ | ⟨a, _ | ⟨b, _ | ⟨_, _⟩⟩⟩
     all_goals first | exact ⟨a, b, rfl⟩ | exact (show False from ho).elim |
       exact (show _ ∧ False from ho).2.elim | exact (show _ ∧ _ ∧ False from ho).2.2.elim
-  set c := p1 + B2C.fs fn_idx% «pcs_absorb» with hc
+  set c := p1 + Deployed.fs fn_idx% «pcs_absorb» with hc
   obtain ⟨ho1, ho2, -⟩ : (true = true → o1.1 = [gen ^ (c + keccakState * p),
         gen ^ (msgE + pairCells * p)] ∧
       o1.2 = [(c, absorbChain (cells.take (pairCells * p)) (p + 1))]) ∧
@@ -376,11 +378,11 @@ theorem pcs_keccak_completeAt {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s 
     (htop : ∀ c ∈ cells.take (pairCells * p), c.limb 2 = 0) {pad0 pad1 : E}
     (ht0 : HashTops cells p s pad0) (ht1 : HashTops cells p s pad1) {msgE : ℕ} {Lin : Layout}
     (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
-    CompleteAtFBT B2C.fs B2C.cert 16 fn_idx% «pcs_keccak» (fun _ ↦ Lin)
+    CompleteAtFBT Deployed.fs cert 16 fn_idx% «pcs_keccak» (fun _ ↦ Lin)
       [gen ^ msgE, gen ^ p, gen ^ s, pad0, pad1]
       (fun _ ↦ Returns [cellN (hashState cells p s pad0) false 0,
         cellN (hashState cells p s pad0) false 1, cellN (hashState cells p s pad1) false 0])
-      exT (B2C.fs fn_idx% «pcs_keccak» + (absorbB p + tailWords ktailFns)) := by
+      exT (Deployed.fs fn_idx% «pcs_keccak» + (absorbB p + tailWords ktailFns)) := by
   have hl2 : (cells.drop (pairCells * p)).length = tailOff (tailOdd s) + tailJ s + 1 := by
     rw [List.length_drop, hl]; omega
   have hl1 : (cells.take (pairCells * p)).length = pairCells * p := by
@@ -469,11 +471,11 @@ theorem pcs_shake_completeAt {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s <
     (htop : ∀ c ∈ cells.take (pairCells * p), c.limb 2 = 0) {pad : E}
     (ht : HashTops cells p s pad) {msgE : ℕ} {Lin : Layout}
     (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
-    CompleteAtFBT B2C.fs B2C.cert 16 fn_idx% «pcs_shake» (fun _ ↦ Lin)
+    CompleteAtFBT Deployed.fs cert 16 fn_idx% «pcs_shake» (fun _ ↦ Lin)
       [gen ^ msgE, gen ^ p, gen ^ s, pad]
       (fun _ ↦ Returns [cellN (hashState cells p s pad) false 0,
         cellN (hashState cells p s pad) false 1, cellN (hashState cells p s pad) false 2])
-      exT (B2C.fs fn_idx% «pcs_shake» + (absorbB p + tailWords stailFns)) := by
+      exT (Deployed.fs fn_idx% «pcs_shake» + (absorbB p + tailWords stailFns)) := by
   have hl2 : (cells.drop (pairCells * p)).length = tailOff (tailOdd s) + tailJ s + 1 := by
     rw [List.length_drop, hl]; omega
   have hl1 : (cells.take (pairCells * p)).length = pairCells * p := by
@@ -516,7 +518,7 @@ theorem hash_noWit : NoWitG fn_idx% «pcs_keccak» ∧ NoWitG fn_idx% «pcs_shak
     noWitG_of_callee (j := idx% «pcs_claim») (by decide +kernel)⟩
 
 theorem hash_bound (f : FnId) (tails : List FnId) (p : ℕ) :
-    B2C.fs f + (absorbB p + tailWords tails) = hashC f tails + absorbIter * p := by
+    Deployed.fs f + (absorbB p + tailWords tails) = hashC f tails + absorbIter * p := by
   simp only [absorbB, hashC, Nat.mul_comm p]
   omega
 
@@ -530,12 +532,12 @@ theorem pcs_keccak_counter_completeAt {cells : List E} {data : LeanVM.Protocol.C
     (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
     (hdata : HoldsBytes cells data) {msgE : ℕ} {Lin : Layout}
     (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
-    CompleteAtFBT B2C.fs B2C.cert 16 fn_idx% «pcs_keccak» (fun _ ↦ Lin)
+    CompleteAtFBT Deployed.fs cert 16 fn_idx% «pcs_keccak» (fun _ ↦ Lin)
       [gen ^ msgE, gen ^ p, gen ^ s, counterPad data.length 0, counterPad data.length 1]
       (fun _ ↦ Returns [cellN (spongeState 0x01 (data ++ [0])) false 0,
         cellN (spongeState 0x01 (data ++ [0])) false 1,
         cellN (spongeState 0x01 (data ++ [1])) false 0])
-      exT (B2C.fs fn_idx% «pcs_keccak» + (absorbB p + tailWords ktailFns)) := by
+      exT (Deployed.fs fn_idx% «pcs_keccak» + (absorbB p + tailWords ktailFns)) := by
   have hd : ∀ c ∈ cells.drop (pairCells * p), c.limb 2 = 0 := fun c hm ↦
     htop c (List.mem_of_mem_drop hm)
   have h := pcs_keccak_completeAt (pad0 := counterPad data.length 0)
@@ -552,11 +554,11 @@ theorem pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protocol.Com
     (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
     (hdata : HoldsBytes cells data) {msgE : ℕ} {Lin : Layout}
     (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
-    CompleteAtFBT B2C.fs B2C.cert 16 fn_idx% «pcs_shake» (fun _ ↦ Lin)
+    CompleteAtFBT Deployed.fs cert 16 fn_idx% «pcs_shake» (fun _ ↦ Lin)
       [gen ^ msgE, gen ^ p, gen ^ s, byteCell data.length 0x1F]
       (fun _ ↦ Returns [cellN (spongeState 0x1F data) false 0,
         cellN (spongeState 0x1F data) false 1, cellN (spongeState 0x1F data) false 2])
-      exT (B2C.fs fn_idx% «pcs_shake» + (absorbB p + tailWords stailFns)) := by
+      exT (Deployed.fs fn_idx% «pcs_shake» + (absorbB p + tailWords stailFns)) := by
   have h := pcs_shake_completeAt (pad := byteCell data.length 0x1F) hp hok.1 hl
     (fun c hm ↦ htop c (List.mem_of_mem_take hm))
     (tailTops_of (fun c hm ↦ htop c (List.mem_of_mem_drop hm)) (limb2_byteCell _ _) _ _) hmsg
@@ -568,7 +570,7 @@ theorem pcs_keccak_counter_placed {cells : List E} {data : LeanVM.Protocol.Compi
     (hok : KeccakShapeOk data.length p s) (hp : p ≤ pcsMaxBlockPairs)
     (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
     (hdata : HoldsBytes cells data) (msgE : ℕ) (Lin : Layout) (hmsg : (msgE, cells) ∈ Lin) :
-    PlacedAt fn_idx% «pcs_keccak» Lin
+    PlacedAt cert fn_idx% «pcs_keccak» Lin
       [VerifySub.ptr msgE, gen ^ p, gen ^ s, counterPad data.length 0, counterPad data.length 1]
       (Returns [cellN (spongeState 0x01 (data ++ [0])) false 0,
         cellN (spongeState 0x01 (data ++ [0])) false 1,
@@ -587,7 +589,7 @@ theorem pcs_shake_sponge_placed {cells : List E} {data : LeanVM.Protocol.Compile
     (hok : ShakeShapeOk data.length p s) (hp : p ≤ pcsMaxBlockPairs)
     (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
     (hdata : HoldsBytes cells data) (msgE : ℕ) (Lin : Layout) (hmsg : (msgE, cells) ∈ Lin) :
-    PlacedAt fn_idx% «pcs_shake» Lin
+    PlacedAt cert fn_idx% «pcs_shake» Lin
       [VerifySub.ptr msgE, gen ^ p, gen ^ s, byteCell data.length 0x1F]
       (Returns [cellN (spongeState 0x1F data) false 0, cellN (spongeState 0x1F data) false 1,
         cellN (spongeState 0x1F data) false 2])

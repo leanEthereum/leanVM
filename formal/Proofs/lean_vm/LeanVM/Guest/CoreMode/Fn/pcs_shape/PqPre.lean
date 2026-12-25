@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeQ
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.SiteX
 public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQDefs
@@ -18,7 +19,7 @@ import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQ
 import Mathlib.Tactic.NormNum
-import LeanVM.Guest.EndExecDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.ValRef
@@ -59,7 +60,7 @@ open LeanVM.Protocol.Verifier (gen)
 @[expose] public section
 
 /-- **The window and split tables at a level's `tabs`**, at an instance of a level's function. -/
-def TabsQ (r : Ref) (J : Inst) : Prop :=
+def TabsQ (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids →
     (f = fn_idx% «pcs_level__L1_L6» ∨ f = fn_idx% «pcs_level__L0_L5» →
       WinTabs r.img.read (σ (.n (param% pcs_level "tabs"))) ∧
@@ -71,7 +72,7 @@ def TabsQ (r : Ref) (J : Inst) : Prop :=
 /-- **The tables at every honest instance of a level's function**: what `pqPre_all` assumes of the
 chain from `main`. -/
 def TabsAll : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, TabsQ r J
+  ∀ {r : PRef}, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, TabsQ r J
 
 /-- **A tree's level**: its row's counts, its queries' records and the split tables. -/
 def RecAt (rd : Reader) (σ : Val) (n l : ℕ) : Prop :=
@@ -81,7 +82,7 @@ def RecAt (rd : Reader) (σ : Val) (n l : ℕ) : Prop :=
     SplitTabs rd (σ (.n (param% pcs_tree "tabs")))
 
 /-- **The level's records carried to its tree and to `pcs_queries`.** -/
-def RecQ (r : Ref) (J : Inst) : Prop :=
+def RecQ (r : PRef) (J : Inst) : Prop :=
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_tree__L1_L6» σ bufs kids → ∃ n l,
       RecAt r.img.read σ n l) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_tree__L0_L5» σ bufs kids → ∃ n l,
@@ -187,8 +188,8 @@ theorem pq_consts :
 
 /-- **A level's query records**, at its honest instance: its dispatch on the row's pair entered
 `level_positions` at the row's depths, on its squeezes. -/
-theorem level_recs {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
+theorem level_recs {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {ls tabs pairV storedV sqzV queriesV : ℕ}
     (hb : positionsB fn ls tabs pairV storedV sqzV queriesV = true) {n l : ℕ}
@@ -248,14 +249,14 @@ theorem level_recs {r : Ref} (hr : r.Ok) {I : Inst}
       rw [← harm, ← hsq]
       exact hrel
     exact level_positions_recs h16 h32 hl r.img
-      (le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)) rfl hwt hrel'
+      (le_trans hr.log28 (by norm_num)) rfl hwt hrel'
   · cases hargs
 
 /-! ## The steps -/
 
 section
 
-variable {r : Ref} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev}
+variable {r : PRef} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev}
     {vs : List V} {c : Call}
 
 /-- A level passes its row's counts, its queries' records and the split tables to its tree. -/
@@ -344,8 +345,8 @@ theorem tree_pq (K : KidCtx r I J fI σI fnI es vs c) {b : ℕ} (hb : b ≤ 1)
 end
 
 /-- **The level's records pass down a call.** -/
-theorem recQ_step (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem recQ_step (hS : ShapeSound) (hT : TabsAll) {r : PRef} (hr : r.Ok) :
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T)
     (RecQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQ
   have K : KidCtx r I J fI σI fnI es vs c :=
@@ -421,8 +422,8 @@ theorem recQ_step (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
       exact tree_pq K (b := 0) (Nat.zero_le _) tree_queries.2 hq hbase hw1 hw4 hJt
 
 /-- **The level's records at every honest instance.** -/
-theorem recQ_all (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, RecQ r J := by
+theorem recQ_all (hS : ShapeSound) (hT : TabsAll) {r : PRef} (hr : r.Ok) :
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, RecQ r J := by
   refine insts_all hr (recQ_step hS hT hr) fun J hm ↦ ⟨?_, ?_, ?_⟩
   · intro σ bufs kids hJt
     exact absurd (hm _ _ _ _ hJt) (by decide)
@@ -433,8 +434,8 @@ theorem recQ_all (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
 
 /-- **`PqPre` at every honest instance**: the level's count, records and tables at `pcs_queries`,
 given `pcs_shape`'s meaning and the tables at the levels' `tabs`. -/
-theorem pqPre_all (hS : ShapeSound) (hT : TabsAll) {r : Ref} (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J := by
+theorem pqPre_all (hS : ShapeSound) (hT : TabsAll) {r : PRef} (hr : r.Ok) :
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, PqPre r J := by
   intro J hJ
   obtain ⟨-, -, h⟩ := recQ_all hS hT hr J hJ
   exact h

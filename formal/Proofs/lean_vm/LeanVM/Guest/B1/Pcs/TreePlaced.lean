@@ -50,6 +50,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The body's kernel facts -/
 
 /-- `pcs_tree`'s statements after the eq table, without the return. -/
@@ -312,14 +314,14 @@ theorem treeKids_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < 
     {root : Digest320} {openings : List Opening} (hne : openings ≠ [])
     (hw : Walk treeHash root (levelDepth n i) ((Prover.pcsOpenedQueries openings).map (·.1)))
     {alphas : List E} {queries tabs : E} {Lq : Main.Layout}
-    (hq : QueriesPlacedW n i openings alphas queries tabs Lq) {y z : ℕ}
+    (hq : QueriesPlacedW cert n i openings alphas queries tabs Lq) {y z : ℕ}
     (hy : (Shp.leaf fn_idx% «pcs_cap» [(2, 2 ^ levelCapDepth n i)]).eval true wcertOf
-      LeanVM.Guest.B2C.fs = some y)
+      LeanVM.Guest.Deployed.fs = some y)
     (hz : (armShp (if i = 0 then pcsQueriesArms0 else pcsQueriesArms) (levelWindows n i - 1)
-      [(5, levelQueries n i)]).eval true wcertOf LeanVM.Guest.B2C.fs = some z) (eqwE : ℕ) :
-    KidsDepBPR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
+      [(5, levelQueries n i)]).eval true wcertOf LeanVM.Guest.Deployed.fs = some z) (eqwE : ℕ) :
+    KidsDepBPR LeanVM.Guest.Deployed.fs cert 16
       (treeKids n i openings alphas queries tabs Lq eqwE)
-      [LeanVM.Guest.B2C.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
+      [LeanVM.Guest.Deployed.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
         8 * 2 ^ levelCapDepth n i + y, z] (treePs n i openings) := by
   obtain ⟨-, -, -, -, -, -, -, -, hcd1, hcd2, -, -, -, hdep, -⟩ := levelTables h16 h32 hi
   have hmin : pcsCapMin = 2 := rfl
@@ -330,7 +332,7 @@ theorem treeKids_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < 
   have hcdh : levelCapDepth n i - pcsCapMin + pcsCapMin ≤ levelDepth n i := by omega
   have hy' : (Shp.leaf fn_idx% «pcs_cap»
       [(2, 2 ^ (levelCapDepth n i - pcsCapMin + pcsCapMin))]).eval true wcertOf
-      LeanVM.Guest.B2C.fs = some y := by
+      LeanVM.Guest.Deployed.fs = some y := by
     rw [hjcd]
     exact hy
   have hP0 := pcs_cap_hints_placed (capHintsNames_getD hjc6) hcdh hw (opened_ne_nil hne) [] hy'
@@ -598,7 +600,7 @@ theorem tree_placedT {n i : ℕ} {root : Digest320} {openings : List Opening} (h
     {fn : Fn} (hfind : coreProgram.find? (treeFn i) = some fn)
     (hbody : fn.body = ptBody (levelBase i) (levelFolds i)) {rd : Reader} {t : Tree}
     {args rets : List E} {x z : ℕ} (hv : t.Valid coreProgram rd args rets)
-    (hT : FlatShape coreProgram (treeFn i) (namedP LeanVM.Guest.B2C.fs (treeNames n i) [x, z]
+    (hT : FlatShape coreProgram (treeFn i) (namedP LeanVM.Guest.Deployed.fs (treeNames n i) [x, z]
         ((treePs n i openings).map (· rd))) t ∧
       ∃ σ bufs ks, t = .node (treeFn i) σ bufs ks ∧
         ∀ s ∈ ptPre (levelBase i) (levelFolds i), DispOk σ s) :
@@ -662,9 +664,9 @@ theorem pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
     {root : Digest320} {openings : List Opening} (hne : openings ≠ [])
     (hw : Walk treeHash root (levelDepth n i) ((Prover.pcsOpenedQueries openings).map (·.1)))
     {alphas : List E} (hal : alphas.length = levelFold i) {queries tabs : E} {Lq : Main.Layout}
-    (hq : QueriesPlacedW n i openings alphas queries tabs Lq) {v : ℕ}
-    (hev : (treeShp n i).eval true wcertOf LeanVM.Guest.B2C.fs = some v) :
-    TreePlacedW n i openings alphas root queries tabs Lq := by
+    (hq : QueriesPlacedW cert n i openings alphas queries tabs Lq) {v : ℕ}
+    (hev : (treeShp n i).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
+    TreePlacedW cert n i openings alphas root queries tabs Lq := by
   intro ptE Lin hLq hpt
   refine ⟨v, hev, ?_⟩
   obtain ⟨-, -, -, -, -, -, -, -, hcd1, -, -, -, -, -, -⟩ := levelTables h16 h32 hi
@@ -698,13 +700,13 @@ theorem pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
   obtain ⟨m, hm, rfl⟩ := hev
   obtain ⟨x, z, hx, hz, rfl⟩ := evalL_two hm
   obtain ⟨y, hy, rfl⟩ := eval_capShp hx
-  have h := completeAt_flatDepRBPR (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert)
+  have h := completeAt_flatDepRBPR (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
     hfind hloop 16 Lin ([queries, ptr ptE, tabs] ++ treeShapeArgs n i) (digestOdd root) hbody'
     hflat haddrs hnite [2 ^ (levelFolds i + 1) - 2] (fun _ ↦ [eqTable alphas])
     (fun _ ↦ .cons hlenT.le .nil)
     (fun fp ↦ treeKids n i openings alphas queries tabs Lq
-      (fp + LeanVM.Guest.B2C.fs (treeFn i) + (2 ^ levelFolds i - 2)))
-    (treeNames n i) [LeanVM.Guest.B2C.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
+      (fp + LeanVM.Guest.Deployed.fs (treeFn i) + (2 ^ levelFolds i - 2)))
+    (treeNames n i) [LeanVM.Guest.Deployed.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
       8 * 2 ^ levelCapDepth n i + y, z] (treePs n i openings)
     (fun _ σ ↦ ∀ s ∈ ptPre (levelBase i) (levelFolds i), DispOk σ s)
     (fun _ ↦ .cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) .nil))
@@ -726,8 +728,8 @@ theorem pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
         exact congrArg (fun a ↦ [a]) h7)
   refine h.monoV (le_of_eq ?_) fun rd t rets hv hT ↦ tree_placedT hne hw hfind hbody hv hT
   rw [← levelFolds_eq i]
-  show _ = LeanVM.Guest.B2C.fs (treeFn i) + (2 ^ (levelFolds i + 1) - 2) +
-    (LeanVM.Guest.B2C.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
+  show _ = LeanVM.Guest.Deployed.fs (treeFn i) + (2 ^ (levelFolds i + 1) - 2) +
+    (LeanVM.Guest.Deployed.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
       8 * 2 ^ levelCapDepth n i + y + z)
   simp only [List.sum_cons, List.sum_nil]
   omega

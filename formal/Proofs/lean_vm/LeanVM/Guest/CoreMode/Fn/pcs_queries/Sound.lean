@@ -215,7 +215,7 @@ theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
     have hQs : σ' pqQueries = σ pqQueries := hag _ (by decide)
     have hQy : σ' pqQuery = σ pqQuery := hag _ (by decide)
     refine pqLoop_semF r.img (rd := r.img.read) rfl
-      (le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)) (base := p.2.2.1)
+      (le_trans hr.log28 (by norm_num)) (base := p.2.2.1)
           (w := p.2.2.2)
       (by rw [hid]; exact hbl) hpl (by rw [hsm, hid, ← hl]; exact (sems_main hp).2)
       (fun g hg ↦ by rw [hsm]; exact sems_paths hw1 hw4 g hg)

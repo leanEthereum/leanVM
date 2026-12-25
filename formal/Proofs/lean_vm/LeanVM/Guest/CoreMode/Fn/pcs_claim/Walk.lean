@@ -24,7 +24,6 @@ public import LeanVM.Core.Memory.StaticSound
 namespace LeanVM.Guest.CoreMode.Own.pcs_claim
 
 open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
-open LeanVM.Guest.CoreMode.Own.opening_queries (walk_append_seq)
 
 public section
 
@@ -55,7 +54,7 @@ end
 /-- **A block ending in `ret []` falls through the statements before**, none of which returns. -/
 theorem walk_body {A : List Stmt} (hn : Stmt.noRetListS A = true) {es : List Ev} {vs : List V}
     (h : walk σ (A ++ [.ret []]) = .ret es vs) : walk σ A = .fall es ∧ vs = [] := by
-  rw [walk_append_seq] at h
+  rw [walk_append] at h
   have hr : walk σ [.ret []] = .ret [] [] := by simp [walk, walk1, Out.seq]
   rcases walk_noRet (σ := σ) A hn with ⟨eA, hA⟩ | hA
   · rw [hA, hr] at h
@@ -79,7 +78,7 @@ theorem walk_mem {s : Stmt} : ∀ {ss : List Stmt} {es : List Ev}, walk σ ss = 
 /-- **The events of a block's prefix** come first. -/
 theorem walk_take {ss : List Stmt} {es : List Ev} (h : walk σ ss = .fall es) (k : ℕ) :
     ∃ eA eB, walk σ (ss.take k) = .fall eA ∧ es = eA ++ eB := by
-  rw [← List.take_append_drop k ss, walk_append_seq] at h
+  rw [← List.take_append_drop k ss, walk_append] at h
   cases hA : walk σ (ss.take k) with
   | fall eA =>
     rw [hA, Out.seq] at h

@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Pcs.PathPlacedSame
 public import LeanVM.Guest.B1.Pcs.PathOwn
 public import LeanVM.Guest.B1.Pcs.Walk
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.GuestWf
 
 /-!
@@ -349,6 +350,8 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The statements of `pcs_path`'s shapes -/
 
 /-- A statement of `pcs_path`'s shapes: a load, a check, a constant, a product, a range check, a
@@ -560,12 +563,13 @@ theorem pcsWalkT_disp {rd : Reader} {σ : Val} {c n q : ℕ} {run : ℕ → E}
 /-! ## A window's call -/
 
 /-- Where a window's run lies, its call's frame at `fp`. -/
-def winRunE (q v fp : ℕ) : ℕ :=
-  fp + LeanVM.Guest.B2C.cert (shakeWindowNames.getD (pathWindow q v) 0) (.n 1)
+def winRunE (cert : FnId → V → ℕ) (q v fp : ℕ) : ℕ :=
+  fp + cert (shakeWindowNames.getD (pathWindow q v) 0) (.n 1)
 
 /-- Where the node window `v` starts from lies: the leaf's node, or the node above the window
 before, its call's frame at `prev`. -/
-def winNodeE (q leafE v prev : ℕ) : ℕ := if v = 0 then leafE else winRunE q (v - 1) prev + pcsTop
+def winNodeE (cert : FnId → V → ℕ) (q leafE v prev : ℕ) : ℕ := if v = 0 then leafE else winRunE cert q (v - 1) prev +
+    pcsTop
 
 /-- The words of window `v`'s run. -/
 def winRunW (p : Walked) (v : ℕ) : List E :=
@@ -573,53 +577,53 @@ def winRunW (p : Walked) (v : ℕ) : List E :=
     ((p.siblings.drop (qw * v)).take qw)
 
 /-- The pointer to window `v`'s run, the calls' frames at `fps`. -/
-def winRunP (q : ℕ) (fps : List ℕ) (v : ℕ) : E := ptr (winRunE q v (fps.getD v 0))
+def winRunP (cert : FnId → V → ℕ) (q : ℕ) (fps : List ℕ) (v : ℕ) : E := ptr (winRunE cert q v (fps.getD v 0))
 
 /-- **Window `v`'s call**: the arm of the window's order bits, on the node it starts from, which
 it reads; it returns the pointer to its run and the run's words, and demands nothing. -/
-def winKid (p : Walked) (leafE v : ℕ) : KidO :=
+def winKid (cert : FnId → V → ℕ) (p : Walked) (leafE v : ℕ) : KidO :=
   ⟨shakeWindowNames.getD (pathWindow p.leafIndex v) 0, true,
-    fun ps ↦ [ptr (winNodeE p.leafIndex leafE v (ps.getD (v - 1) 0))],
-    fun ps _ _ ↦ [(winNodeE p.leafIndex leafE v (ps.dropLast.getD (v - 1) 0),
+    fun ps ↦ [ptr (winNodeE cert p.leafIndex leafE v (ps.getD (v - 1) 0))],
+    fun ps _ _ ↦ [(winNodeE cert p.leafIndex leafE v (ps.dropLast.getD (v - 1) 0),
       digestOdd (p.nodes.getD (qw * v) default))],
-    fun ps rets Lout Ldem ↦ (rets = [ptr (winRunE p.leafIndex v (ps.getLastD 0))] ∧
-      Lout = [(winRunE p.leafIndex v (ps.getLastD 0), winRunW p v)]) ∧ Ldem = []⟩
+    fun ps rets Lout Ldem ↦ (rets = [ptr (winRunE cert p.leafIndex v (ps.getLastD 0))] ∧
+      Lout = [(winRunE cert p.leafIndex v (ps.getLastD 0), winRunW p v)]) ∧ Ldem = []⟩
 
 /-- **A window's call is complete**, within its frame, by a tree exact at every node. -/
-theorem winKid_dem (p : Walked) (leafE : ℕ) {v : ℕ}
+theorem winKid_dem (hR : B1.VerifySub.DeployedRuns cert) (p : Walked) (leafE : ℕ) {v : ℕ}
     (hlen : ((p.siblings.drop (qw * v)).take qw).length = qw) (ps : List ℕ)
     (os : List (List E × Main.Layout)) (ds : List Main.Layout) :
-    CompleteAtDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (winKid p leafE v).f
-      (fun fp ↦ (winKid p leafE v).Lin (ps ++ [fp]) os ds) ((winKid p leafE v).args ps)
-      (fun fp ↦ (winKid p leafE v).Out (ps ++ [fp]))
+    CompleteAtDem LeanVM.Guest.Deployed.fs cert 16 (winKid cert p leafE v).f
+      (fun fp ↦ (winKid cert p leafE v).Lin (ps ++ [fp]) os ds) ((winKid cert p leafE v).args ps)
+      (fun fp ↦ (winKid cert p leafE v).Out (ps ++ [fp]))
       (fun rd t ↦ t.Every (ExactAt coreProgram rd))
-      (LeanVM.Guest.B2C.fs (shakeWindowNames.getD (pathWindow p.leafIndex v) 0)) := by
-  have h := CompleteAtDem.ofFBT (shake_window_placedF (pathWindow_lt p.leafIndex v)
-    (p.nodes.getD (qw * v) default) hlen (winNodeE p.leafIndex leafE v (ps.getD (v - 1) 0))
-    [(winNodeE p.leafIndex leafE v (ps.getD (v - 1) 0), digestOdd (p.nodes.getD (qw * v) default))]
+      (LeanVM.Guest.Deployed.fs (shakeWindowNames.getD (pathWindow p.leafIndex v) 0)) := by
+  have h := CompleteAtDem.ofFBT (shake_window_placedF hR (pathWindow_lt p.leafIndex v)
+    (p.nodes.getD (qw * v) default) hlen (winNodeE cert p.leafIndex leafE v (ps.getD (v - 1) 0))
+    [(winNodeE cert p.leafIndex leafE v (ps.getD (v - 1) 0), digestOdd (p.nodes.getD (qw * v) default))]
     (List.mem_singleton_self _))
   show CompleteAtDem _ _ _ (shakeWindowNames.getD (pathWindow p.leafIndex v) 0)
-    (fun fp ↦ [(winNodeE p.leafIndex leafE v ((ps ++ [fp]).dropLast.getD (v - 1) 0),
+    (fun fp ↦ [(winNodeE cert p.leafIndex leafE v ((ps ++ [fp]).dropLast.getD (v - 1) 0),
       digestOdd (p.nodes.getD (qw * v) default))])
-    [ptr (winNodeE p.leafIndex leafE v (ps.getD (v - 1) 0))]
+    [ptr (winNodeE cert p.leafIndex leafE v (ps.getD (v - 1) 0))]
     (fun fp rets Lout Ldem ↦
-      (rets = [ptr (winRunE p.leafIndex v ((ps ++ [fp]).getLastD 0))] ∧
-        Lout = [(winRunE p.leafIndex v ((ps ++ [fp]).getLastD 0), winRunW p v)]) ∧ Ldem = []) _ _
+      (rets = [ptr (winRunE cert p.leafIndex v ((ps ++ [fp]).getLastD 0))] ∧
+        Lout = [(winRunE cert p.leafIndex v ((ps ++ [fp]).getLastD 0), winRunW p v)]) ∧ Ldem = []) _ _
   simp only [dropLast_snoc, getLastD_snoc]
   exact h.mono (fun rd t hT ↦ hT.2) le_rfl
 
 /-- A window's results: the pointer to its run, the run's words, no demand. -/
 theorem winKid_out {p : Walked} {leafE v : ℕ} {pre : List ℕ} {fp : ℕ} {r : List E}
-    {Lo Ld : Main.Layout} (h : (winKid p leafE v).Out (pre ++ [fp]) r Lo Ld) :
-    r = [ptr (winRunE p.leafIndex v fp)] ∧ Lo = [(winRunE p.leafIndex v fp, winRunW p v)] ∧
+    {Lo Ld : Main.Layout} (h : (winKid cert p leafE v).Out (pre ++ [fp]) r Lo Ld) :
+    r = [ptr (winRunE cert p.leafIndex v fp)] ∧ Lo = [(winRunE cert p.leafIndex v fp, winRunW p v)] ∧
       Ld = [] := by
-  have h' : (r = [ptr (winRunE p.leafIndex v ((pre ++ [fp]).getLastD 0))] ∧
-      Lo = [(winRunE p.leafIndex v ((pre ++ [fp]).getLastD 0), winRunW p v)]) ∧ Ld = [] := h
+  have h' : (r = [ptr (winRunE cert p.leafIndex v ((pre ++ [fp]).getLastD 0))] ∧
+      Lo = [(winRunE cert p.leafIndex v ((pre ++ [fp]).getLastD 0), winRunW p v)]) ∧ Ld = [] := h
   rw [getLastD_snoc] at h'
   exact ⟨h'.1.1, h'.1.2, h'.2⟩
 
 theorem winNodeE_take (q leafE : ℕ) (fps : List ℕ) (v : ℕ) :
-    winNodeE q leafE v ((fps.take v).getD (v - 1) 0) = winNodeE q leafE v (fps.getD (v - 1) 0) := by
+    winNodeE cert q leafE v ((fps.take v).getD (v - 1) 0) = winNodeE cert q leafE v (fps.getD (v - 1) 0) := by
   unfold winNodeE
   by_cases h : v = 0
   · rw [ite_eq_left h, ite_eq_left h]
@@ -628,24 +632,24 @@ theorem winNodeE_take (q leafE : ℕ) (fps : List ℕ) (v : ℕ) :
 /-- The words a window's call reads, the calls placed at `fps`: the node it starts from. -/
 theorem winKid_lin (p : Walked) (leafE v : ℕ) (fps : List ℕ) (x : ℕ)
     (po : List (List E × Main.Layout)) (pd : List Main.Layout) :
-    (winKid p leafE v).Lin (fps.take v ++ [x]) po pd =
-      [(winNodeE p.leafIndex leafE v (fps.getD (v - 1) 0),
+    (winKid cert p leafE v).Lin (fps.take v ++ [x]) po pd =
+      [(winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0),
         digestOdd (p.nodes.getD (qw * v) default))] := by
-  show [(winNodeE p.leafIndex leafE v ((fps.take v ++ [x]).dropLast.getD (v - 1) 0), _)] = _
+  show [(winNodeE cert p.leafIndex leafE v ((fps.take v ++ [x]).dropLast.getD (v - 1) 0), _)] = _
   rw [dropLast_snoc, winNodeE_take]
 
 /-- A window's argument, the calls placed at `fps`. -/
 theorem winKid_args (p : Walked) (leafE v : ℕ) (fps : List ℕ) :
-    (winKid p leafE v).args (fps.take v) =
-      [ptr (winNodeE p.leafIndex leafE v (fps.getD (v - 1) 0))] := by
-  show [ptr (winNodeE p.leafIndex leafE v ((fps.take v).getD (v - 1) 0))] = _
+    (winKid cert p leafE v).args (fps.take v) =
+      [ptr (winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0))] := by
+  show [ptr (winNodeE cert p.leafIndex leafE v ((fps.take v).getD (v - 1) 0))] = _
   rw [winNodeE_take]
 
 /-- The pointer to the node a window starts from: the leaf's, or the run before moved by
 `PCS_TOP`. -/
 theorem winNode_ptr (q leafE : ℕ) (fps : List ℕ) (v : ℕ) :
-    ptr (winNodeE q leafE v (fps.getD (v - 1) 0)) =
-      if v = 0 then ptr leafE else winRunP q fps (v - 1) * gen ^ pcsTop := by
+    ptr (winNodeE cert q leafE v (fps.getD (v - 1) 0)) =
+      if v = 0 then ptr leafE else winRunP cert q fps (v - 1) * gen ^ pcsTop := by
   unfold winNodeE winRunP
   by_cases h : v = 0
   · rw [ite_eq_left h, ite_eq_left h]
@@ -661,8 +665,8 @@ that holds the leaf's node and the runs of the `n` windows, `v ≤ n`. -/
 theorem winNode_held (hok : p.Ok treeHash cap flag depth height ws j) {n : ℕ}
     (hn : qw * n ≤ p.tie.hashed depth) {leafE : ℕ}
     (hleaf : NodeAt rd (ptr leafE) (p.nodes.getD 0 default)) {fps : List ℕ}
-    (hruns : ∀ u < n, ReadsAt rd (winRunP p.leafIndex fps u) (winRunW p u)) {v : ℕ} (hv : v ≤ n) :
-    NodeAt rd (ptr (winNodeE p.leafIndex leafE v (fps.getD (v - 1) 0)))
+    (hruns : ∀ u < n, ReadsAt rd (winRunP cert p.leafIndex fps u) (winRunW p u)) {v : ℕ} (hv : v ≤ n) :
+    NodeAt rd (ptr (winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0)))
       (p.nodes.getD (qw * v) default) := by
   rw [winNode_ptr]
   exact (ownWalk hok hn hleaf hruns).1 v hv
@@ -674,22 +678,22 @@ theorem pcsTop_in_run : pcsTop + 3 ≤ 133 := by decide
 
 /-- **The node a window after the first reads lies in the run before.** -/
 theorem winNode_region {p : Walked} {leafE v : ℕ} (hv : v ≠ 0) {fps : List ℕ} {i : ℕ}
-    (hi : RegionL [(winNodeE p.leafIndex leafE v (fps.getD (v - 1) 0),
+    (hi : RegionL [(winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0),
       digestOdd (p.nodes.getD (qw * v) default))] i) :
-    RegionL [(winRunE p.leafIndex (v - 1) (fps.getD (v - 1) 0), winRunW p (v - 1))] i := by
+    RegionL [(winRunE cert p.leafIndex (v - 1) (fps.getD (v - 1) 0), winRunW p (v - 1))] i := by
   obtain ⟨q, hq, h1, h2⟩ := hi
   obtain rfl := List.mem_singleton.mp hq
-  have e : winNodeE p.leafIndex leafE v (fps.getD (v - 1) 0) =
-      winRunE p.leafIndex (v - 1) (fps.getD (v - 1) 0) + pcsTop := ite_eq_right hv
+  have e : winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0) =
+      winRunE cert p.leafIndex (v - 1) (fps.getD (v - 1) 0) + pcsTop := ite_eq_right hv
   have h3 : (digestOdd (p.nodes.getD (qw * v) default)).length = 3 := rfl
   have h4 : (winRunW p (v - 1)).length = 133 := length_shakeRunW
   have h5 := pcsTop_in_run
   refine ⟨_, List.mem_singleton_self _, ?_, ?_⟩
-  · show winRunE p.leafIndex (v - 1) (fps.getD (v - 1) 0) ≤ i
-    have h1' : winNodeE p.leafIndex leafE v (fps.getD (v - 1) 0) ≤ i := h1
+  · show winRunE cert p.leafIndex (v - 1) (fps.getD (v - 1) 0) ≤ i
+    have h1' : winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0) ≤ i := h1
     omega
-  · show i < winRunE p.leafIndex (v - 1) (fps.getD (v - 1) 0) + (winRunW p (v - 1)).length
-    have h2' : i < winNodeE p.leafIndex leafE v (fps.getD (v - 1) 0) +
+  · show i < winRunE cert p.leafIndex (v - 1) (fps.getD (v - 1) 0) + (winRunW p (v - 1)).length
+    have h2' : i < winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0) +
         (digestOdd (p.nodes.getD (qw * v) default)).length := h2
     omega
 
@@ -731,7 +735,7 @@ theorem runW_win (X : Lvl) {j v : ℕ} (h : qw * (v + 1) ≤ X.hashed j) :
 /-- The words of the frames of the first `n` windows' calls. -/
 def walkWords (q n : ℕ) : ℕ :=
   ((List.range n).map fun v ↦
-    LeanVM.Guest.B2C.fs (shakeWindowNames.getD (pathWindow q v) 0)).sum
+    LeanVM.Guest.Deployed.fs (shakeWindowNames.getD (pathWindow q v) 0)).sum
 
 /-- The path walked `k`-th, among the walked paths. -/
 theorem Lvl.path_get (X : Lvl) {k : ℕ} (hk : k < X.ws.length) : X.ws[k]? = some (X.path k) := by

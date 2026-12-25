@@ -26,7 +26,7 @@ import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Pcs.QueriesPre
 import LeanVM.Guest.B1.Pcs.PathFrames
-import LeanVM.Guest.EndExecDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Bits
 
@@ -190,22 +190,22 @@ theorem pq_marks {base folds w cd n : ℕ} {rd : Reader} {ws : List Walked}
 
 /-! ## The steps -/
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **At an instance of `pcs_queries`**: its level, owed by its callers, and its marks, distinct and
 covering its queries, from its meaning at its own frame. -/
-theorem pqQ_main (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem pqQ_main (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     (hpre : PqPre r J) {base w : ℕ} (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node (pqName base w) σ bufs kids) :
     ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd ∧
       MarksInj r.img.read (σ pqmQueries) n ∧ MarksCover r.img.read (σ pqmQueries) 0 n := by
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
   obtain ⟨n, cd, hn1, hN, hrec⟩ := hpre _ σ bufs kids hJt base hb w hw1 hw4 rfl
   obtain ⟨hn, hcd2, hcd8, hrecs, hT⟩ := id hrec
   -- the instance's body, in the program's relation, and a frame map naming its frame
   obtain ⟨⟨fm, hfm, hpm, -⟩, -⟩ := pcsQueries_shape hb hw1 hw4
-  obtain ⟨argsJ, retsJ, hvJ⟩ := hr.instValid hJ hJt
-  obtain ⟨hpJ, hbKJ⟩ := Res.holds_of_valid Res.fs_pos hvJ hfm
+  obtain ⟨argsJ, retsJ, hvJ⟩ := inst_valid' hr hJ hJt
+  obtain ⟨hpJ, hbKJ⟩ := Res.holds_of_valid hr.fs_pos hvJ hfm
   have hbJ : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σ fm.body False (· = retsJ) :=
     holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) fm.body id (fun _ h ↦ h) hbKJ
   obtain ⟨V, hU, -⟩ := Whir.frameMap_at hfm hpJ hbJ
@@ -359,13 +359,13 @@ theorem pqQ_path {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32)
 /-- **The level passes down**: to `pcs_queries` from its callers, from it to its loop, from one
 iteration to the next, and from an iteration to `pcs_path`. -/
 theorem pqQ_step (hr : r.Ok) (hcal : PqCallers)
-    (hpre : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J) :
-    Res.KidStep coreProgram r.img.read B2C.H
-    (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (PqQ r) := by
+    (hpre : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, PqPre r J) :
+    Res.KidStep coreProgram r.img.read r.H
+    (honestInsts coreProgram r.fs r.H r.hdr r.T) (PqQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt w hw1 hw4
   have hc : c ∈ calls es := List.mem_of_getElem? hci
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
   have hcf : c.f = f := by rw [← hname, hJt]; rfl
   have hct : c.taken = true := by
@@ -374,8 +374,8 @@ theorem pqQ_step (hr : r.Ok) (hcal : PqCallers)
       rw [hJt] at h'; cases h'
     · rfl
   -- the caller's body, in the program's relation, and a frame map naming its frame
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
-  obtain ⟨hpI, hbK⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  obtain ⟨hpI, hbK⟩ := Res.holds_of_valid hr.fs_pos hv hfI
   have hbI : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σI fnI.body False (· = rets) :=
     holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) fnI.body id (fun _ h ↦ h) hbK
   obtain ⟨V, hU, -⟩ := Whir.frameMap_at hfI hpI hbI
@@ -425,8 +425,8 @@ theorem pqQ_step (hr : r.Ok) (hcal : PqCallers)
 /-- **The level at every honest instance of `pcs_queries`, of its loop and of `pcs_path`**, from the
 level at `pcs_queries`' instances and the paths' callers. -/
 theorem pqQ_all (hr : r.Ok) (hcal : PqCallers)
-    (hpre : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqQ r J := by
+    (hpre : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, PqPre r J) :
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, PqQ r J := by
   refine insts_all hr (pqQ_step hr hcal hpre) fun J hroot f σ bufs kids hJt w hw1 hw4 ↦ ?_
   have hm := hroot _ _ _ _ hJt
   obtain ⟨h1, h2⟩ := pq_ne_main w hw1 hw4
@@ -437,7 +437,7 @@ theorem pqQ_all (hr : r.Ok) (hcal : PqCallers)
 /-- **The level at every honest instance, as one statement**, from the paths' callers and the level
 at `pcs_queries`' instances. -/
 theorem pqQAll_of (hcal : PqCallers)
-    (hpre : ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J) :
+    (hpre : ∀ {r : PRef}, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, PqPre r J) :
     PqQAll :=
   fun hr ↦ pqQ_all hr hcal (hpre hr)
 

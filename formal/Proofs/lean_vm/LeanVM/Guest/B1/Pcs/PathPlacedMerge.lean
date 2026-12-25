@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.PathPlacedMergeDefs
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Exact.Free
 
@@ -37,14 +38,16 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-- Where run `v` of a merged path lies, its callees' frames at `fps`: a whole window's below
 window `n`, then the part's, on the arm `a`. -/
-def mRunE (q n a : ℕ) (fps : List ℕ) (v : ℕ) : ℕ :=
-  if v < n then winRunE q v (fps.getD v 0) else partRunE a (fps.getD v 0)
+def mRunE (cert : FnId → V → ℕ) (q n a : ℕ) (fps : List ℕ) (v : ℕ) : ℕ :=
+  if v < n then winRunE cert q v (fps.getD v 0) else partRunE cert a (fps.getD v 0)
 
 /-- The honest call of path `j` at a tie `3 + d`, its callees' frames at `fps`. -/
-def mergeMf (X : Lvl) (A : Adr) (P : Pos) (j d : ℕ) (tabs : E) (a : ℕ) (fps : List ℕ) : MergeV :=
-  mergeM X A P j (j - 1) d tabs (mRunE (X.path j).leafIndex (ppI X.w d) a fps)
+def mergeMf (cert : FnId → V → ℕ) (X : Lvl) (A : Adr) (P : Pos) (j d : ℕ) (tabs : E) (a : ℕ) (fps : List ℕ) : MergeV :=
+  mergeM X A P j (j - 1) d tabs (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps)
 
 /-- The predicate of an entered callee's tree, call by call. -/
 theorem kidsT_range' (C : ℕ → Call) (T : Tree → Prop) (t : ℕ → Tree) (n : ℕ) : ∀ s : ℕ,
@@ -76,14 +79,15 @@ guest's checks, parting `d` levels below the cap's leaves. On a layout that hold
 reads, the call returns `0` and its windows' and its part's runs, demands the record's cells that
 hold their addresses, pops its owner and its siblings and is exact, within its frame and its
 callees' frames. -/
-theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
+theorem ppMerge_placed (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigestPlacedHyp cert) (hw1 : 1 ≤ X.w) (hw4 :
+    X.w ≤ 4)
     {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop}
     (hwalk : WalkOk treeHash capf flag (qw * X.w) (qw * X.w + X.cd) X.ws) {j : ℕ}
     (hj : j < X.ws.length) (hj16 : j ≤ 2 ^ 16) {d : ℕ} (htie : (X.path j).tie = .level d)
     (hL : PathIn L X A P j) :
-    CompleteAtDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (pcsPathName (3 + d) X.w)
+    CompleteAtDem LeanVM.Guest.Deployed.fs cert 16 (pcsPathName (3 + d) X.w)
       (fun _ ↦ L) (pathArgs A P j) (PathOut X A j) (PopsExact (pathPops (X.path j)))
-      (LeanVM.Guest.B2C.fs (pcsPathName (3 + d) X.w) +
+      (LeanVM.Guest.Deployed.fs (pcsPathName (3 + d) X.w) +
         mergeWords (X.path j).leafIndex (ppI X.w d) (X.runs j)
           (partArmOf (ppB d) (pathWindow (X.path j).leafIndex (ppI X.w d)))) := by
   obtain ⟨hd, hj1, hpartsP, hoj, hhashO, -, -⟩ := mergeTie hwalk hj htie
@@ -151,16 +155,16 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
     obtain ⟨-, hlv, hbits⟩ := hpa hb0
     rw [runW_part X hh hbq, partRunW, hlv, hbits]
   -- the calls
-  obtain ⟨kid, hkidE⟩ : ∃ kid : ℕ → KidO, kid = mergeKid (X.path j) (P.leafE j) (ppI X.w d)
+  obtain ⟨kid, hkidE⟩ : ∃ kid : ℕ → KidO, kid = mergeKid cert (X.path j) (P.leafE j) (ppI X.w d)
       (X.runs j) a ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) := ⟨_, rfl⟩
   have htk : ∀ v, (kid v).taken = true := fun v ↦ by
     rw [hkidE]
     exact mergeKid_taken _ _ _ _ _ _ v
-  have hk1 : ∀ v < ppI X.w d, kid v = winKid (X.path j) (P.leafE j) v := fun v h ↦ by
+  have hk1 : ∀ v < ppI X.w d, kid v = winKid cert (X.path j) (P.leafE j) v := fun v h ↦ by
     rw [hkidE]
     exact ite_eq_left h
   have hk2 : ppI X.w d < X.runs j →
-      kid (ppI X.w d) = partKid (X.path j) (P.leafE j) (ppI X.w d) a := fun h ↦ by
+      kid (ppI X.w d) = partKid cert (X.path j) (P.leafE j) (ppI X.w d) a := fun h ↦ by
     rw [hkidE]
     exact (ite_eq_right (lt_irrefl _)).trans (ite_eq_left h)
   have hk3 : kid (X.runs j) =
@@ -180,23 +184,23 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
     rw [hCE]
     exact (ite_eq_right (not_lt.mpr hnle)).trans (ite_eq_right (lt_irrefl _))
   have hm1 : ∀ (fps : List ℕ), ∀ v < ppI X.w d,
-      mRunE (X.path j).leafIndex (ppI X.w d) a fps v =
-        winRunE (X.path j).leafIndex v (fps.getD v 0) := fun _ v h ↦ ite_eq_left h
-  have hm2 : ∀ fps : List ℕ, mRunE (X.path j).leafIndex (ppI X.w d) a fps (ppI X.w d) =
-      partRunE a (fps.getD (ppI X.w d) 0) := fun _ ↦ ite_eq_right (lt_irrefl _)
+      mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v =
+        winRunE cert (X.path j).leafIndex v (fps.getD v 0) := fun _ v h ↦ ite_eq_left h
+  have hm2 : ∀ fps : List ℕ, mRunE cert (X.path j).leafIndex (ppI X.w d) a fps (ppI X.w d) =
+      partRunE cert a (fps.getD (ppI X.w d) 0) := fun _ ↦ ite_eq_right (lt_irrefl _)
   -- the honest values, read off the frame
   have hfacts : ∀ (rd : Reader) (fps : List ℕ) (σ : Val),
-      PpMergeAt rd σ (mergeMf X A P j d tabs a fps) →
+      PpMergeAt rd σ (mergeMf cert X A P j d tabs a fps) →
       PwHonest rd σ (ppMergeK d) (ppI X.w d) (X.path j).leafIndex
-        (fun v ↦ ptr (mRunE (X.path j).leafIndex (ppI X.w d) a fps v)) ∧
+        (fun v ↦ ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v)) ∧
       σ (.n (ppOwner d)) = gen ^ (X.path j).owner ∧ σ ppLeaf = ptr (P.leafE j) ∧
       (ppB d ≠ 0 → σ (.n (ppRunV (ppI X.w d) (ppB d) (ppMergeX d X.w))) =
-        ptr (mRunE (X.path j).leafIndex (ppI X.w d) a fps (ppI X.w d))) ∧
+        ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps (ppI X.w d))) ∧
       [σ (.n (ppMergeY d X.w + 1)), σ (.n (ppMergeY d X.w + 2)), σ (.n (ppMergeY d X.w + 3)),
         σ (.n (ppMergeY d X.w + 4)), σ (.n (ppMergeY d X.w + 5)), σ (.n (ppMergeY d X.w + 6))] =
         digestOdd ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) ++
           digestEven ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) ∧
-      (ppB d ≠ 0 → σ (ppPartArg d X.w) = ptr (winNodeE (X.path j).leafIndex (P.leafE j)
+      (ppB d ≠ 0 → σ (ppPartArg d X.w) = ptr (winNodeE cert (X.path j).leafIndex (P.leafE j)
         (ppI X.w d) (fps.getD (ppI X.w d - 1) 0))) ∧
       (∀ s ∈ mergePre d X.w, DispOk σ s) ∧
       flatCalls (mergePre d X.w) σ = (List.range' 0 (X.runs j + 1)).map C := by
@@ -210,20 +214,20 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
       · rw [ite_eq_left hi0, ite_eq_left hi0, hleafE]
       · rw [ite_eq_right hi0, ite_eq_right hi0]
         have h1 : σ (.n (ppPartV (ppB d) (ppMergeX d X.w) + 6)) =
-            (mergeMf X A P j d tabs a fps).top := by
+            (mergeMf cert X A P j d tabs a fps).top := by
           have hO := ppOwner_eq d
           have hK := ppMergeK_eq d
           have hX := ppMergeX_eq d X.w
           have hP := ppPartV_add (ppB d) (ppMergeX d X.w)
           exact (hA.vals (ppPartV (ppB d) (ppMergeX d X.w) + 6) (by omega)).trans
-            (MergeV.val_partTail (mergeMf X A P j d tabs a fps) rd hb0 (k := 6) (by omega)
+            (MergeV.val_partTail (mergeMf cert X A P j d tabs a fps) rd hb0 (k := 6) (by omega)
               (by
                 show 6 ≤ 5 + if ppI X.w d = 0 then 0 else 2
                 rw [ite_eq_right hi0]
                 exact Nat.le_succ 6))
         rw [h1]
         show (if ppI X.w d = 0 then ptr (P.leafE j)
-          else ptr (mRunE (X.path j).leafIndex (ppI X.w d) a fps (ppI X.w d - 1)) *
+          else ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps (ppI X.w d - 1)) *
             gen ^ pcsTop) = _
         rw [ite_eq_right hi0, hm1 fps (ppI X.w d - 1) (by omega)]
         rfl
@@ -232,7 +236,7 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
       exact h1
     · rw [hCE]
       exact mergePre_calls hA ha ha64 hruns
-  have hstep := completeAt_flatDemO (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert)
+  have hstep := completeAt_flatDemO (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
     hf hl 16 (fun _ ↦ L) (pathArgs A P j) (pre := mergePre d X.w)
     (vs := [.n (ppRet (3 + d) X.w)]) hbody (st_flat hst) (st_noLoadIte hst) []
     (fun _ _ ↦ []) (fun _ _ ↦ []) (fun _ _ q hq ↦ absurd hq List.not_mem_nil)
@@ -242,22 +246,22 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
     (mergeWords (X.path j).leafIndex (ppI X.w d) (X.runs j) a) MergeT
     (fun _ ↦ kidsDemO_map _ _ _ fun v _ _ ps os ds ↦ by
       rw [hkidE]
-      exact mergeKid_dem hsame (X.path j) (P.leafE j) _
+      exact mergeKid_dem hR hsame (X.path j) (P.leafE j) _
         (fun u hu ↦ length_windowSibs (hwinl u hu))
         (fun hn ↦ ⟨(hpa (hb0_of hn)).1, by rw [(hpa (hb0_of hn)).2.1]; exact hlenP⟩) v ps os ds)
     (fun _ ↦ le_of_eq (kidsOBound_map _ _ _ fun v _ ↦ htk v))
     (fun _ _ _ _ ↦ []) (fun _ _ _ _ ↦ List.Forall₂.nil) (fun _ _ _ _ ↦ [0])
     (fun _ fps _ _ ↦ [(A.recE j, (List.range (X.runs j)).map fun v ↦
-      ptr (mRunE (X.path j).leafIndex (ppI X.w d) a fps v))])
+      ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v))])
     (PathOut X A j)
-    (fun _ fps rd σ ↦ σ = ppMergeVal rd (mergeMf X A P j d tabs a fps) ∧
-      ∀ v < X.runs j, ReadsAt rd (ptr (mRunE (X.path j).leafIndex (ppI X.w d) a fps v))
+    (fun _ fps rd σ ↦ σ = ppMergeVal rd (mergeMf cert X A P j d tabs a fps) ∧
+      ∀ v < X.runs j, ReadsAt rd (ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v))
         (X.runW j v)) ?_
   · -- the node
     refine CompleteAtDem.monoN hstep (by simp)
       fun rd t rets _ hv ⟨_, fps, σ, ks, ht, ⟨hσ, hR⟩, hK⟩ ↦ ?_
     subst ht
-    have hA : PpMergeAt rd σ (mergeMf X A P j d tabs a fps) := by
+    have hA : PpMergeAt rd σ (mergeMf cert X A P j d tabs a fps) := by
       rw [hσ]
       exact ppMergeVal_at rd _
     obtain ⟨hW, hown, -, hprunE, -, -, hdisp, hcalls⟩ := hfacts rd fps σ hA
@@ -355,8 +359,8 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
   have h5 : outs.length = X.runs j + 1 := by simpa using houts
   have h6 : dems.length = X.runs j + 1 := by simpa using hdems
   have hout : ∀ v < X.runs j, outs.getD v ([], []) =
-      ([ptr (mRunE (X.path j).leafIndex (ppI X.w d) a fps v)],
-        [(mRunE (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v)]) ∧
+      ([ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v)],
+        [(mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v)]) ∧
       dems.getD v [] = [] := fun v hv ↦ by
     have ho := outsOk_atR kid h4 h5 h6 hok' (v := v) (by omega) (htk v)
     rcases hcase v (by omega) with h1 | ⟨rfl, h2⟩ | rfl
@@ -375,11 +379,11 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
     exact ⟨Prod.ext ho.1.1 ho.1.2, ho.2⟩
   have hto : takenOuts (atAllO [] [] [] ((List.range (X.runs j + 1)).map kid) fps outs dems) outs =
       (List.range (X.runs j)).map fun v ↦
-        (mRunE (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v) := by
+        (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v) := by
     have e1 : ((List.range (X.runs j)).flatMap fun v ↦
         if (kid v).taken then (outs.getD v ([], [])).2 else []) =
         (List.range (X.runs j)).map fun v ↦
-          (mRunE (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v) := by
+          (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v) := by
       rw [← flatMap_single]
       exact flatMap_congr_mem fun v hv ↦
         (ite_eq_left (htk v)).trans (congrArg Prod.snd (hout v (List.mem_range.mp hv)).1)
@@ -390,15 +394,15 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
   have hRes : PathOut X A j fp [0]
       (takenOuts (atAllO [] [] [] ((List.range (X.runs j + 1)).map kid) fps outs dems) outs)
       [(A.recE j, (List.range (X.runs j)).map fun v ↦
-        ptr (mRunE (X.path j).leafIndex (ppI X.w d) a fps v))] :=
-    ⟨rfl, mRunE (X.path j).leafIndex (ppI X.w d) a fps, hto, rfl⟩
+        ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v))] :=
+    ⟨rfl, mRunE cert (X.path j).leafIndex (ppI X.w d) a fps, hto, rfl⟩
   refine ⟨hRes, fun rd hlow _ _ hLin hDem hto' ↦ ?_⟩
   rw [hto] at hto'
-  have hR : ∀ v < X.runs j, ReadsAt rd (ptr (mRunE (X.path j).leafIndex (ppI X.w d) a fps v))
+  have hR : ∀ v < X.runs j, ReadsAt rd (ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v))
       (X.runW j v) := fun v hv ↦
-    hto' (mRunE (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v)
+    hto' (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v)
       (List.mem_map.mpr ⟨v, List.mem_range.mpr hv, rfl⟩)
-  have hrunsH : ∀ v < ppI X.w d, ReadsAt rd (winRunP (X.path j).leafIndex fps v)
+  have hrunsH : ∀ v < ppI X.w d, ReadsAt rd (winRunP cert (X.path j).leafIndex fps v)
       (winRunW (X.path j) v) := fun v hv ↦ by
     have h1 := hR v (by omega)
     rw [hm1 fps v hv, hRW v hv] at h1
@@ -406,12 +410,12 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
   have hleafN : NodeAt rd (ptr (P.leafE j)) ((X.path j).nodes.getD 0 default) :=
     (hL.leaf j le_rfl).reads hLin
   have hnode : ∀ v ≤ ppI X.w d, NodeAt rd
-      (ptr (winNodeE (X.path j).leafIndex (P.leafE j) v (fps.getD (v - 1) 0)))
+      (ptr (winNodeE cert (X.path j).leafIndex (P.leafE j) v (fps.getD (v - 1) 0)))
       ((X.path j).nodes.getD (qw * v) default) := fun v hv ↦
     winNode_held hok (n := ppI X.w d) (by omega) hleafN hrunsH hv
   -- where a callee's node lies
   have hnodeReg : ∀ v ≤ ppI X.w d, ∀ i,
-      RegionL [(winNodeE (X.path j).leafIndex (P.leafE j) v (fps.getD (v - 1) 0),
+      RegionL [(winNodeE cert (X.path j).leafIndex (P.leafE j) v (fps.getD (v - 1) 0),
         digestOdd ((X.path j).nodes.getD (qw * v) default))] i →
       RegionL L i ∨ ∃ u < v, RegionL (outs.getD u ([], [])).2 i := fun v hv i hi ↦ by
     by_cases h0 : v = 0
@@ -427,22 +431,22 @@ theorem ppMerge_placed (hsame : SameDigestPlacedHyp) (hw1 : 1 ≤ X.w) (hw4 : X.
   have hheld := mergeLoads_held hwalk hjp hj htie hL htabs hLin hDem hR
   have hreg := loads_in_region
     (Lall := L ++ ([(A.recE j, (List.range (X.runs j)).map fun v ↦
-      ptr (mRunE (X.path j).leafIndex (ppI X.w d) a fps v))] ++
+      ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v))] ++
       (List.range (X.runs j)).map fun v ↦
-        (mRunE (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v)))
+        (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v)))
     (fun rd' hm' ↦ mergeLoads_held hwalk hjp hj htie hL htabs (Main.memL_append.mp hm').1
       (Main.memL_append.mp (Main.memL_append.mp hm').2).1 fun v hv ↦
         (Main.memL_append.mp (Main.memL_append.mp hm').2).2
-          (mRunE (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v)
+          (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v)
           (List.mem_map.mpr ⟨v, List.mem_range.mpr hv, rfl⟩))
     (Main.memL_append.mpr ⟨hLin, Main.memL_append.mpr ⟨hDem, hto'⟩⟩)
-  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = ppMergeVal rd (mergeMf X A P j d tabs a fps) := ⟨_, rfl⟩
-  have hA : PpMergeAt rd σ (mergeMf X A P j d tabs a fps) := by
+  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = ppMergeVal rd (mergeMf cert X A P j d tabs a fps) := ⟨_, rfl⟩
+  have hA : PpMergeAt rd σ (mergeMf cert X A P j d tabs a fps) := by
     rw [hσ]
     exact ppMergeVal_at rd _
   obtain ⟨hW, -, hleafE, hprunE, hsameE, hargE, hdisp, hcalls⟩ := hfacts rd fps σ hA
   have hls : ∀ y ∈ (mergePre d X.w).filterMap Stmt.loadS, ∃ v, (σ y.1, y.2, v) ∈
-      ppMergeLoads (mergeMf X A P j d tabs a fps) := by
+      ppMergeLoads (mergeMf cert X A P j d tabs a fps) := by
     rw [← mergePre_eq]
     exact (ppMerge_pre_in (C := fun _ _ _ ↦ True) (by decide) hlow hA hd hw4 hoj hj16 hrest hbit
       (fun _ _ ↦ trivial) (fun _ ↦ trivial) trivial).loadS

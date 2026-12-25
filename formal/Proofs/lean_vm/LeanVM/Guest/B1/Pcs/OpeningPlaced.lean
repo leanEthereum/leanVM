@@ -54,18 +54,20 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## What it takes of `pcs_claim` -/
 
 /-- **`pcs_claim` is complete, placed, on every claim of a size of leanPCS**: on a layout holding
 the exponent table, the claim's point, the commitment's out-of-domain point and the claim's record,
 by a tree of the shape `claimShp n` popping the claim's hints. -/
-def PcsClaimPlaced : Prop :=
+def PcsClaimPlaced (cert : FnId → V → ℕ) : Prop :=
   ∀ (n : ℕ), 16 ≤ n → n ≤ 32 → ∀ (commitment : Commitment) (claim : PcsClaim n)
     (sqE pointE oodpE outE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
     (pointE, claim.point.toList) ∈ Lin →
     (oodpE, oodPointWith (M := Id) keccakF1600 n commitment.root) ∈ Lin →
     (outE, (claimRecOf n commitment claim).cells) ∈ Lin →
-    PlacedAt fn_idx% «pcs_claim» Lin
+    PlacedAt cert fn_idx% «pcs_claim» Lin
       [gen ^ (n - pcsMinVars), ptr sqE * gen ^ winTabAt, ptr pointE, ptr oodpE, ptr outE]
       (Returns []) (claimShp n)
       (LeanVM.Guest.Prover.pcsClaimHints n (claimBytes commitment claim))
@@ -74,9 +76,9 @@ def PcsClaimPlaced : Prop :=
 
 /-- **A placed lemma at its shape's bound.** -/
 theorem PlacedAt.at {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
-    {S : Shp} {ps : List Pop} {v : ℕ} (h : PlacedAt f Lin args Out S ps)
-    (hv : S.eval true wcertOf B2C.fs = some v) :
-    CompleteAtDTBR B2C.fs B2C.cert 16 f Lin args Out (PlacedT S ps) v := by
+    {S : Shp} {ps : List Pop} {v : ℕ} (h : PlacedAt cert f Lin args Out S ps)
+    (hv : S.eval true wcertOf Deployed.fs = some v) :
+    CompleteAtDTBR Deployed.fs cert 16 f Lin args Out (PlacedT S ps) v := by
   obtain ⟨v', hv', hc⟩ := h
   obtain rfl : v' = v := Option.some.inj (hv'.symm.trans hv)
   exact hc
@@ -237,13 +239,13 @@ accepts**: for a claim `claim` on `commitment`, of `2^n` words, whose opening `p
 prover reads (`Prover.pcsRead`), on a layout holding the exponent table and, at `hl`, the five
 lanes of the claim's hash, by a tree of the shape `openingShp n`, exact at every node, within that
 shape's words, which pops one claim's hints (`Prover.pcsOpeningHints`). -/
-theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced) {n : ℕ}
+theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert) {n : ℕ}
     (commitment : Commitment) (claim : PcsClaim n) (proof : Proof) (read : LeanPcs.Read)
     (hread : LeanVM.Guest.Prover.pcsRead (claimBytes commitment claim) proof =
       some (n, read))
     (sqE hlE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hhl : (hlE, digestLanes (claimRecOf n commitment claim).hash) ∈ Lin) :
-    PlacedAt fn_idx% «pcs_claim_opening» Lin [ptr hlE, ptr sqE * gen ^ winTabAt] (Returns [])
+    PlacedAt cert fn_idx% «pcs_claim_opening» Lin [ptr hlE, ptr sqE * gen ^ winTabAt] (Returns [])
       (openingShp n)
       (LeanVM.Guest.Prover.pcsOpeningHints (claimBytes commitment claim) proof) := by
   obtain ⟨-, -, -, -, h16, h32, -⟩ := LeanPcs.pcsRead_eq_some hread
@@ -278,13 +280,13 @@ theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlace
   have hmc : ∀ B, (B + pcsMaxVars + pcsMaxVars, (claimRecOf n commitment claim).cells) ∈
       bufL B [pcsMaxVars, pcsMaxVars, pcsClaimRec] (claimOwn commitment claim) :=
     fun B ↦ mem_bufL_tail (mem_bufL_tail (mem_bufL_head _ _ _ _ _))
-  refine ((Digest.completeAt_selDTBRK (fs := B2C.fs) (cert := B2C.cert) hf (by decide +kernel)
+  refine ((Digest.completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) hf (by decide +kernel)
     16 Lin [ptr hlE, ptr sqE * gen ^ winTabAt] [] (pre := claimOpeningPre) (vs := [])
     rfl rfl [pcsMaxVars, pcsMaxVars, pcsClaimRec] (fun _ ↦ claimOwn commitment claim)
     (fun _ ↦ .cons (by rw [hlp]; exact h32') (.cons (by rw [hlo]; exact h32')
       (.cons hlc.le .nil)))
-    (fun fp ↦ openingKids n sqE (fp + B2C.fs fn_idx% «pcs_claim_opening»)
-      (bufL (fp + B2C.fs fn_idx% «pcs_claim_opening») [pcsMaxVars, pcsMaxVars, pcsClaimRec]
+    (fun fp ↦ openingKids n sqE (fp + Deployed.fs fn_idx% «pcs_claim_opening»)
+      (bufL (fp + Deployed.fs fn_idx% «pcs_claim_opening») [pcsMaxVars, pcsMaxVars, pcsClaimRec]
         (claimOwn commitment claim) ++ Lin))
     (fun _ σ ↦ σ (.n 2) = gen ^ (n - pcsMinVars))
     (fun rd ↦ [PlacedT (claimShp n)
@@ -316,12 +318,12 @@ theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlace
   · -- the valuation
     obtain ⟨y1, t1, u1, c1, d1, f1⟩ := low_rangeChecked hlow hrcn (by decide)
     -- the hash's lanes, in the record and at `hl`
-    have hrec := hB _ (hmc (fp + B2C.fs fn_idx% «pcs_claim_opening»))
+    have hrec := hB _ (hmc (fp + Deployed.fs fn_idx% «pcs_claim_opening»))
     rw [hcells] at hrec
     have hlan := (readsAt_append.mp hrec).2
     rw [hcpl] at hlan
     have hR : ∀ k < 5, LoadHolds rd
-        (ptr (fp + B2C.fs fn_idx% «pcs_claim_opening» + pcsMaxVars + pcsMaxVars))
+        (ptr (fp + Deployed.fs fn_idx% «pcs_claim_opening» + pcsMaxVars + pcsMaxVars))
         (claimHashAt + k) ((digestLanes (claimRecOf n commitment claim).hash).getD k 0) :=
       fun k hk ↦ (loadHolds_mul_gen_pow rd _ _ _ _).mp
         (load_of_readsAt hlan (by rw [hll]; exact hk))
@@ -330,11 +332,11 @@ theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlace
       fun k hk ↦ load_of_memL hLin hhl (by rw [hll]; exact hk) rfl
     match outs, ho with
     | [o0, o1], ⟨h0, h1, _⟩ =>
-    let σ : Val := claimOpeningVal hlE sqE n (fp + B2C.fs fn_idx% «pcs_claim_opening»)
+    let σ : Val := claimOpeningVal hlE sqE n (fp + Deployed.fs fn_idx% «pcs_claim_opening»)
       [y1, t1, u1] (digestLanes (claimRecOf n commitment claim).hash)
     have hcm : CallsMatch σ (flatCalls claimOpeningPre σ)
-        (openingKids n sqE (fp + B2C.fs fn_idx% «pcs_claim_opening»)
-          (bufL (fp + B2C.fs fn_idx% «pcs_claim_opening») [pcsMaxVars, pcsMaxVars, pcsClaimRec]
+        (openingKids n sqE (fp + Deployed.fs fn_idx% «pcs_claim_opening»)
+          (bufL (fp + Deployed.fs fn_idx% «pcs_claim_opening») [pcsMaxVars, pcsMaxVars, pcsClaimRec]
             (claimOwn commitment claim) ++ Lin)) [o0, o1] := by
       rw [claimOpening_calls]
       exact ⟨rfl, rfl, fun _ ↦ ⟨rfl, (h0 rfl).1.symm⟩, rfl, rfl,
@@ -368,13 +370,13 @@ theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlace
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
       have e15 : pcsClaimRec = 15 := rfl
       have rc : ∀ k < 15, RegionL Lin
-          (fp + B2C.fs fn_idx% «pcs_claim_opening» + pcsMaxVars + pcsMaxVars + k) ∨
-          RegionL (bufL (fp + B2C.fs fn_idx% «pcs_claim_opening»)
+          (fp + Deployed.fs fn_idx% «pcs_claim_opening» + pcsMaxVars + pcsMaxVars + k) ∨
+          RegionL (bufL (fp + Deployed.fs fn_idx% «pcs_claim_opening»)
             [pcsMaxVars, pcsMaxVars, pcsClaimRec] (claimOwn commitment claim))
-            (fp + B2C.fs fn_idx% «pcs_claim_opening» + pcsMaxVars + pcsMaxVars + k) :=
+            (fp + Deployed.fs fn_idx% «pcs_claim_opening» + pcsMaxVars + pcsMaxVars + k) :=
         fun k hk ↦ Or.inr (regionL_entry (hmc _) (by omega) (by rw [hlc]; omega))
       have rh : ∀ k < 5, RegionL Lin (hlE + k) ∨
-          RegionL (bufL (fp + B2C.fs fn_idx% «pcs_claim_opening»)
+          RegionL (bufL (fp + Deployed.fs fn_idx% «pcs_claim_opening»)
             [pcsMaxVars, pcsMaxVars, pcsClaimRec] (claimOwn commitment claim)) (hlE + k) :=
         fun k hk ↦ Or.inl (regionL_entry hhl (by omega) (by rw [hll]; omega))
       rcases hq' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -420,11 +422,11 @@ theorem claimSize_claimBytes {m : ℕ} (h32 : m ≤ 32) (commitment : Commitment
 /-- **`pcs_claim_opening` is complete, placed, on a claim's bytes and an opening the verifier
 accepts**: on a layout holding the exponent table and, at `hl`, the five lanes of the claim's
 hash, by a tree of the shape of the size the bytes hold, popping the claim's hints. -/
-theorem pcs_claim_opening_placed_of_verify (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
+theorem pcs_claim_opening_placed_of_verify (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert)
     {bytes : Bytes} {proof : Proof} (hv : LeanPcs.verify bytes proof = true) (sqE hlE : ℕ)
     (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hhl : (hlE, digestLanes (digestOfBytes (h40 claimTag bytes))) ∈ Lin) :
-    PlacedAt fn_idx% «pcs_claim_opening» Lin [ptr hlE, ptr sqE * gen ^ winTabAt] (Returns [])
+    PlacedAt cert fn_idx% «pcs_claim_opening» Lin [ptr hlE, ptr sqE * gen ^ winTabAt] (Returns [])
       (openingShp (claimSize bytes)) (LeanVM.Guest.Prover.pcsOpeningHints bytes proof) := by
   have hs := LeanPcs.pcsRead_isSome bytes proof
   rw [hv] at hs

@@ -24,7 +24,7 @@ import LeanVM.Guest.ExecHeapCheck
 output's word zero past the value (`Guest.Memory.PastZero`). On a reference run (`EndExec.PRef`) whose dead values
 are canonical (`Memory.DeadSlot`, `Memory.deadList`), `ref_placed`:
 
-* only `main_loop2`, `main_loop3` and `sp_layer` have placed `KECCAK`s (`placedFns_core`, from
+* only `main_loop3`, `main_loop4` and `sp_layer` have placed `KECCAK`s (`placedFns_core`, from
   `B1.Sig.PlacedZero.placedChunk`'s chunks);
 * a dead output is a write at byte `0` (`Memory.atomDeadOk`) whose second cell the tree holds canonical;
 * a bad value not dead (`B1.Sig.PlacedZero.badNonDead`) is named before its write
@@ -173,9 +173,9 @@ private theorem all_chunks {α : Type} (P : α → Bool) (k : ℕ) : ∀ (m : �
     have := h (i + 1) (by omega)
     rwa [List.drop_drop, show k + k * i = k * (i + 1) by ring]
 
-/-- **Only `main_loop2`, `main_loop3` and `sp_layer` have placed `KECCAK`s**, from the checks of the chunks. -/
-theorem placedFns_core : coreProgram.all (fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop2») ||
-    Nat.beq fn.id (fn_idx% «main_loop3») || Nat.beq fn.id (fn_idx% «sp_layer») ||
+/-- **Only `main_loop3`, `main_loop4` and `sp_layer` have placed `KECCAK`s**, from the checks of the chunks. -/
+theorem placedFns_core : coreProgram.all (fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop3») ||
+    Nat.beq fn.id (fn_idx% «main_loop4») || Nat.beq fn.id (fn_idx% «sp_layer») ||
     (blockAtoms fn.body).all fun a ↦ !B1.Sig.PlacedZero.isPlaced a) = true := by
   have hc : ∀ i < 16, B1.Sig.PlacedZero.placedChunk i = true := fun i hi ↦
     match i, hi with
@@ -241,7 +241,7 @@ theorem ref_placed {r : PRef} (hr : r.Ok) (hd : r.T.Every (DeadSlot deadList)) :
     simpa [keccakOutCount, KeccakFlagBits.written, hc] using hl
   -- the function is one of the three
   have hid : fn.id = f := Program.id_of_find? hf
-  have h3 : f = fn_idx% «main_loop2» ∨ f = fn_idx% «main_loop3» ∨ f = fn_idx% «sp_layer» := by
+  have h3 : f = fn_idx% «main_loop3» ∨ f = fn_idx% «main_loop4» ∨ f = fn_idx% «sp_layer» := by
     have hc3 := List.all_eq_true.mp placedFns_core fn (List.mem_of_find?_eq_some hf)
     have hat : Atom.keccak ins outs fl ∈ blockAtoms fn.body := walk_blockAtoms (σ := σ) fn.body (by rw [hw]; exact hmem)
     rw [hid] at hc3

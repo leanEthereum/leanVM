@@ -111,6 +111,8 @@ theorem range_of_lowDef {rd : Reader} (hlow : LowDef 16 rd) {k K : ℕ} (hk : k 
 
 end Tools
 
+variable {cert : FnId → V → ℕ}
+
 variable {rd : Reader}
 
 /-! ## The honest chain -/
@@ -207,9 +209,9 @@ theorem pcs_absorb_loop_completeAt (κ : ℕ) {Lin : Layout} {msgE c p : ℕ} {c
     (htop : ∀ x ∈ cells, x.limb 2 = 0)
     (hmem : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells ∧
       ReadsAt rd (gen ^ c) (absorbChain cells (p + 1))) :
-    CompleteAtFBT B2C.fs B2C.cert κ fn_idx% «pcs_absorb_loop0» (fun _ ↦ Lin)
+    CompleteAtFBT Deployed.fs cert κ fn_idx% «pcs_absorb_loop0» (fun _ ↦ Lin)
       [gen ^ 0, gen ^ p, gen ^ msgE, gen ^ c] (fun _ ↦ Returns []) exT
-      (p * absorbIter + B2C.fs fn_idx% «pcs_absorb_loop0») :=
+      (p * absorbIter + Deployed.fs fn_idx% «pcs_absorb_loop0») :=
   CompleteAtDTB.toFBTE absorbLoop_exactOk
     (completeAt_of_rel_pureBat absorbLoop_pure List.mem_cons_self (fun rd hL ↦ by
       rw [pow_zero]
@@ -265,42 +267,42 @@ after the pairs. -/
 theorem pcs_absorb_completeAt {p : ℕ} (hp : p ≤ pcsMaxBlockPairs) {cells : List E}
     (hl : cells.length = pairCells * p) (htop : ∀ c ∈ cells, c.limb 2 = 0) {msgE : ℕ}
     {Lin : Layout} (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
-    CompleteAtFBT B2C.fs B2C.cert 16 fn_idx% «pcs_absorb» (fun _ ↦ Lin) [gen ^ msgE, gen ^ p]
+    CompleteAtFBT Deployed.fs cert 16 fn_idx% «pcs_absorb» (fun _ ↦ Lin) [gen ^ msgE, gen ^ p]
       (fun fp rets Lout ↦
-        rets = [gen ^ (fp + B2C.fs fn_idx% «pcs_absorb» + keccakState * p),
+        rets = [gen ^ (fp + Deployed.fs fn_idx% «pcs_absorb» + keccakState * p),
           gen ^ (msgE + pairCells * p)] ∧
-        Lout = [(fp + B2C.fs fn_idx% «pcs_absorb», absorbChain cells (p + 1))])
-      exT (B2C.fs fn_idx% «pcs_absorb» + pcsChainCells +
-        (p * absorbIter + B2C.fs fn_idx% «pcs_absorb_loop0»)) := by
+        Lout = [(fp + Deployed.fs fn_idx% «pcs_absorb», absorbChain cells (p + 1))])
+      exT (Deployed.fs fn_idx% «pcs_absorb» + pcsChainCells +
+        (p * absorbIter + Deployed.fs fn_idx% «pcs_absorb_loop0»)) := by
   obtain ⟨hflat, hnl, hnd, haddrs, halloc, hloads, hcalls, hpin⟩ := abPre_parts
   have hpo : p < ordG := lt_of_le_of_lt hp (by decide)
   have hlen : (absorbChain cells (p + 1)).length ≤ pcsChainCells := by
     rw [length_absorbChain, pcsChainCells_eq]
     exact Nat.mul_le_mul_left _ (by omega)
-  have key := completeAt_flatGRBE (fs := B2C.fs) (cert := B2C.cert) (find% «pcs_absorb») ab_not_loop
+  have key := completeAt_flatGRBE (fs := Deployed.fs) (cert := cert) (find% «pcs_absorb») ab_not_loop
     16 (fun _ ↦ Lin) [gen ^ msgE, gen ^ p] ab_body hflat hnl [pcsChainCells]
     (fun _ _ ↦ [absorbChain cells (p + 1)])
     (fun _ _ ↦ List.Forall₂.cons hlen List.Forall₂.nil)
     (fun _ _ ↦ []) (fun _ _ ↦ []) (fun _ _ q hq ↦ absurd hq List.not_mem_nil)
     (fun _ _ ↦ List.Pairwise.nil)
-    (fun fp _ ↦ [gen ^ (fp + B2C.fs fn_idx% «pcs_absorb» + keccakState * p),
+    (fun fp _ ↦ [gen ^ (fp + Deployed.fs fn_idx% «pcs_absorb» + keccakState * p),
       gen ^ (msgE + pairCells * p)])
     (fun fp rets Lout ↦
-      rets = [gen ^ (fp + B2C.fs fn_idx% «pcs_absorb» + keccakState * p),
+      rets = [gen ^ (fp + Deployed.fs fn_idx% «pcs_absorb» + keccakState * p),
         gen ^ (msgE + pairCells * p)] ∧
-      Lout = [(fp + B2C.fs fn_idx% «pcs_absorb», absorbChain cells (p + 1))])
+      Lout = [(fp + Deployed.fs fn_idx% «pcs_absorb», absorbChain cells (p + 1))])
     (fun _ _ ↦ ⟨rfl, rfl⟩)
     (fun fp ↦ [⟨fn_idx% «pcs_absorb_loop0», decide (p ≠ 0),
-      fun _ ↦ [gen ^ 0, gen ^ p, gen ^ msgE, gen ^ (fp + B2C.fs fn_idx% «pcs_absorb»)],
-      fun _ ↦ Lin ++ [(fp + B2C.fs fn_idx% «pcs_absorb», absorbChain cells (p + 1))],
+      fun _ ↦ [gen ^ 0, gen ^ p, gen ^ msgE, gen ^ (fp + Deployed.fs fn_idx% «pcs_absorb»)],
+      fun _ ↦ Lin ++ [(fp + Deployed.fs fn_idx% «pcs_absorb», absorbChain cells (p + 1))],
       fun _ ↦ Returns []⟩])
-    [p * absorbIter + B2C.fs fn_idx% «pcs_absorb_loop0»]
-    (p * absorbIter + B2C.fs fn_idx% «pcs_absorb_loop0»)
+    [p * absorbIter + Deployed.fs fn_idx% «pcs_absorb_loop0»]
+    (p * absorbIter + Deployed.fs fn_idx% «pcs_absorb_loop0»)
     (fun fp ↦ ⟨fun ht ps ↦ pcs_absorb_loop_completeAt 16 (of_decide_eq_true ht) hpo hl htop
       fun rd hL ↦ ⟨hmsg rd (Main.memL_append.mp hL).1,
         Da.reads_of_memL (Main.memL_append.mp hL).2 (List.mem_singleton_self _)⟩, trivial⟩)
     (fun fp ↦ by
-      have := B2C.fs_tailKey_le fn_idx% «pcs_absorb_loop0»
+      have := Deployed.fs_tailKey_le fn_idx% «pcs_absorb_loop0»
       simp only [kidsGBound, List.headD_cons, Nat.add_zero]
       split_ifs <;> omega)
     ?_
@@ -314,7 +316,7 @@ theorem pcs_absorb_completeAt {p : ℕ} (hp : p ≤ pcsMaxBlockPairs) {cells : L
     · exact (show False from ho).elim
     · exact ⟨a, rfl⟩
     · exact (show _ ∧ False from ho).2.elim
-  set c := fp + B2C.fs fn_idx% «pcs_absorb» with hc
+  set c := fp + Deployed.fs fn_idx% «pcs_absorb» with hc
   have hz : ReadsAt rd (gen ^ c) (absorbChain cells (p + 1)) :=
     Da.reads_of_memL hB (List.mem_singleton_self _)
   have hrd := hmsg rd hLin

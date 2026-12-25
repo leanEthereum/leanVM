@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeQ
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorDefs
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorBody
@@ -317,10 +318,10 @@ end
 
 /-! ## The chain at `pcs_open` -/
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **`pcs_open`'s chain holds its stream's cursors**, at an honest instance of it. -/
-theorem open_chain (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem open_chain (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «pcs_open» σ bufs kids)
     {n : ℕ} (hsz : SizeAt r.img.read (σ openShape) n) :
     ChainAt r.img.read (σ openChain) (σ openStream) n := by

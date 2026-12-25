@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Records
 public import LeanVM.Guest.B1.Pcs.ShapeFn
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Guest.Data.NameStrings
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
@@ -72,7 +72,7 @@ def TreeAt (σ : Val) (n l : ℕ) : Prop :=
 
 /-- **The shape record at an instance**, on the reference memory: by function, the row its
 parameters are at. -/
-def ShapeQ (r : Ref) (J : Inst) : Prop :=
+def ShapeQ (r : PRef) (J : Inst) : Prop :=
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_open_loop0» σ bufs kids → ∃ n l, 1 ≤ l ∧
       LoopAt r.img.read σ n l) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_open_loop1» σ bufs kids → ∃ n l,

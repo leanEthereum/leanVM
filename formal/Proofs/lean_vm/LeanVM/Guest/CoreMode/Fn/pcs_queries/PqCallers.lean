@@ -33,7 +33,7 @@ theorem pq_callers : PqCallers := by
 /-- **The level at every honest instance, as one statement**, from the level at `pcs_queries`'
 instances. -/
 theorem pqQAll
-    (hpre : ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J) :
+    (hpre : ∀ {r : PRef}, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, PqPre r J) :
     PqQAll :=
   pqQAll_of pq_callers hpre
 

@@ -14,9 +14,7 @@ public import LeanVM.Guest.B1.Place.ArmKids
 public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrind
 public import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 public import LeanVM.Guest.B1.Common.Spec
-public import LeanVM.Guest.B2C.RunsFit
-public import LeanVM.Guest.B2C.RunsConsec
-public import LeanVM.Guest.B2C.Cells
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Whir.TableKeysLp
 import LeanVM.Guest.B1.Whir.IsZero
 import LeanVM.Guest.Lift.OsCallees
@@ -58,6 +56,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- The positions' dispatch's arms are the shape's. -/
 theorem positionsArms_eq : pcsPositionsArms = positionsArms := by decide +kernel
 
@@ -81,10 +81,11 @@ words `w` (word `j ≥ 1` the challenge of the squeeze state `j`), on caller's w
 window table, the sponge's capacity and, in the records at `eq`, the positions and the pointers to
 the decoders' runs, the arm returns its last row's pointer and hands back its decoders' and its
 loop's runs, by a tree that is the leaf, pops nothing and is exact at every node. -/
-theorem pcs_positions_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
+theorem pcs_positions_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
+    levelCount n)
     {v : ℕ}
     (hv : (armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]).eval true wcertOf
-      LeanVM.Guest.B2C.fs = some v) :
+      LeanVM.Guest.Deployed.fs = some v) :
     ∃ loop : FnId, ∀ (w : ℕ → E) (t0 : E) (S0 : KeccakState) (eq : ℕ) (tabs : E)
       (Lin : ℕ → Layout),
       (∀ t < levelSqueezes n i - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1))) →
@@ -95,18 +96,18 @@ theorem pcs_positions_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi :
       (∀ fp, ∀ o, 8 ≤ o → o < 13 → ∃ j, t0.limb 0 * addressOfIndex o = addressOfIndex j ∧
         RegionL (Lin fp) j) →
       (∀ fp rd, LowDef 16 rd → MemL rd (Lin fp) → PtrAt rd t0 S0 ∧
-        LpMem LeanVM.Guest.B2C.cert (levelSqueezes n i) (levelDepth n i) (levelCapDepth n i)
-          (lpDecPos LeanVM.Guest.B2C.fs (pcsPositionsArms.getD (levelPair n i) 0) loop
+        LpMem cert (levelSqueezes n i) (levelDepth n i) (levelCapDepth n i)
+          (lpDecPos LeanVM.Guest.Deployed.fs (pcsPositionsArms.getD (levelPair n i) 0) loop
             (levelSqueezes n i) (levelDepth n i) (levelCapDepth n i) fp) w
           (ofK (addressOfIndex eq)) tabs rd) →
-      CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
+      CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16
         (pcsPositionsArms.getD (levelPair n i) 0) Lin
         [w 0, t0, ofK (addressOfIndex eq), tabs, gen ^ levelSqueezes n i]
         (fun fp rets Lout ↦
-          rets = [lpLast LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert
+          rets = [lpLast LeanVM.Guest.Deployed.fs cert
             (pcsPositionsArms.getD (levelPair n i) 0) loop (levelSqueezes n i) (levelDepth n i)
             (levelCapDepth n i) fp t0] ∧
-          Lout = lpRuns LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert
+          Lout = lpRuns LeanVM.Guest.Deployed.fs cert
             (pcsPositionsArms.getD (levelPair n i) 0) loop (levelSqueezes n i) (levelDepth n i)
             (levelCapDepth n i) S0 w fp)
         (PlacedT (armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]) []) v := by
@@ -128,14 +129,14 @@ theorem pcs_positions_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi :
   have hcap : guest_const% PCS_SQZ_CAP ≤ 64 := by decide
   have hfit := levelPos_fit h16 h32 hi
   rw [armShp, harm] at hv
-  have hT : Memory.TotalLeOn coreProgram LeanVM.Guest.B2C.fs e.1
+  have hT : Memory.TotalLeOn coreProgram LeanVM.Guest.Deployed.fs e.1
       (fun a ↦ a.getD 4 0 = ofK (addressOfIndex (levelSqueezes n i))) (fun _ ↦ v) :=
     fun rd t args rets hn hpre hvd hb ↦
-      Shp.leaf_total_le LeanVM.Guest.B2C.fs_tailKey_le w_checked w_handOk hv hn hvd hb
+      Shp.leaf_total_le LeanVM.Guest.Deployed.fs_tailKey_le w_checked w_handOk hv hn hvd hb
         fun q hq ↦ by rw [List.mem_singleton.mp hq]; exact hpre
-  have hlp := level_positions_completeAtBE LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
-    LeanVM.Guest.B2C.runsFit LeanVM.Guest.B2C.runsConsec (by norm_num)
-    (fun f ↦ lt_trans (LeanVM.Guest.B2C.fs_lt f) (by norm_num)) e he (levelSqueezes n i)
+  have hlp := level_positions_completeAtBE LeanVM.Guest.Deployed.fs cert 16
+    hR.fit hR.consec (by norm_num)
+    (fun f ↦ lt_trans (Deployed.fs_lt f) (by norm_num)) e he (levelSqueezes n i)
     (by omega) (by omega) (by rw [hd]; exact hfit) v hT
   rw [hd, hcd] at hlp
   rw [harm]
@@ -163,9 +164,10 @@ run of the sponge `S0` at `rE`, in the records at `bufE` every squeeze's positio
 `qWins`, the pointers to the arm's decoders' runs, and the tables at `sqE`, the arm draws its
 squeezes from `S0`, returns its last row's pointer and hands back its decoders' and its loop's
 runs. -/
-theorem pcs_positions_at {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) {v : ℕ}
+theorem pcs_positions_at (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
+    levelCount n) {v : ℕ}
     (hv : (armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]).eval true wcertOf
-      LeanVM.Guest.B2C.fs = some v) :
+      LeanVM.Guest.Deployed.fs = some v) :
     ∃ loop : FnId, ∀ (S0 : KeccakState) (rE bufE sqE : ℕ) (L : ℕ → Layout),
       (∀ p, (rE, cellsList S0) ∈ L p) →
       (∀ p, (bufE, (List.range (levelSqueezes n i * (192 / levelDepth n i))).map fun k ↦
@@ -173,20 +175,20 @@ theorem pcs_positions_at {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
           (challengeOf (sqStates S0 (k / (192 / levelDepth n i))))
           (k % (192 / levelDepth n i)))) ∈ L p) →
       (∀ p, (bufE + qWins, (List.range (levelSqueezes n i * (192 / levelDepth n i))).map fun k ↦
-        qwPtrAt LeanVM.Guest.B2C.cert (dqwName (levelDepth n i) (levelCapDepth n i))
-          (lpDecPos LeanVM.Guest.B2C.fs (pcsPositionsArms.getD (levelPair n i) 0) loop
+        qwPtrAt cert (dqwName (levelDepth n i) (levelCapDepth n i))
+          (lpDecPos LeanVM.Guest.Deployed.fs (pcsPositionsArms.getD (levelPair n i) 0) loop
             (levelSqueezes n i) (levelDepth n i) (levelCapDepth n i) p
             (k / (192 / levelDepth n i)))
           (levelDepth n i) (levelCapDepth n i) (k % (192 / levelDepth n i))) ∈ L p) →
       (∀ p, (sqE, expTabAllWords) ∈ L p) →
-      CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
+      CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16
         (pcsPositionsArms.getD (levelPair n i) 0) L
         [challengeOf S0, ptr rE, ptr bufE, ptr sqE * gen ^ winTabAt, gen ^ levelSqueezes n i]
         (fun p rets Lout ↦
-          rets = [lpLast LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert
+          rets = [lpLast LeanVM.Guest.Deployed.fs cert
             (pcsPositionsArms.getD (levelPair n i) 0) loop (levelSqueezes n i) (levelDepth n i)
             (levelCapDepth n i) p (ptr rE)] ∧
-          Lout = lpRuns LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert
+          Lout = lpRuns LeanVM.Guest.Deployed.fs cert
             (pcsPositionsArms.getD (levelPair n i) 0) loop (levelSqueezes n i) (levelDepth n i)
             (levelCapDepth n i) S0 (fun j ↦ challengeOf (sqStates S0 j)) p)
         (PlacedT (armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]) []) v := by
@@ -195,7 +197,7 @@ theorem pcs_positions_at {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
   have hlen : winTabAt + 256 ≤ expTabAllWords.length := by
     rw [length_expTabAllWords]
     decide
-  obtain ⟨loop, h⟩ := pcs_positions_placed h16 h32 hi hv
+  obtain ⟨loop, h⟩ := pcs_positions_placed hR h16 h32 hi hv
   refine ⟨loop, fun S0 rE bufE sqE L hrun hpos hwins hsq ↦ ?_⟩
   refine h (fun j ↦ challengeOf (sqStates S0 j)) (ptr rE) S0 bufE (ptr sqE * gen ^ winTabAt) L
     (fun t _ ↦ by rw [Nat.add_comm]) (fun p k hk ↦ ?_) (fun p t ht ↦ ?_) (fun p o h8 h13 ↦ ?_)
@@ -233,13 +235,13 @@ theorem isZero_noWit : NoWitG fn_idx% «is_zero» :=
 /-- **`is_zero`, placed**: on any caller's words it returns its word's zero flag, by a tree that is
 its leaf, pops nothing and is exact at every node, within the leaf's bound. -/
 theorem is_zero_placed (x : E) (Lin : Layout) {v : ℕ}
-    (hv : (Shp.leaf fn_idx% «is_zero» []).eval true wcertOf LeanVM.Guest.B2C.fs = some v) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «is_zero» Lin [x]
+    (hv : (Shp.leaf fn_idx% «is_zero» []).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «is_zero» Lin [x]
       (Returns [zeroOf x]) (PlacedT (.leaf fn_idx% «is_zero» []) []) v := by
-  have h := completeRelRegDB_of_iff (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert)
+  have h := completeRelRegDB_of_iff (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
     iz_leafSpec (fun rd a r ↦ is_zero_iff rd a r) 16 (B := fun _ ↦ v)
     (fun rd t args rets hn hvd hb ↦
-      Shp.leaf_total_le LeanVM.Guest.B2C.fs_tailKey_le w_checked w_handOk hv hn hvd hb
+      Shp.leaf_total_le LeanVM.Guest.Deployed.fs_tailKey_le w_checked w_handOk hv hn hvd hb
         fun q hq ↦ absurd hq List.not_mem_nil)
     [x] [zeroOf x] Lin (fun p hp ↦ absurd hp List.not_mem_nil) (fun _ _ _ ↦ rfl)
   refine CompleteAtDTBR.placedLeaf (ps := []) ?_ [] (fun _ hq ↦ absurd hq List.not_mem_nil)
@@ -264,17 +266,18 @@ theorem ood_exactOk : ∀ a ∈ oodArms, ExactOk a := by
 leaf that is at least its frame: through the run of `S` at `t`, the point at `p` holding `z` and
 the `mu - 1` squeezes from `S`, it returns the pointer to the run of the state after them, in its
 frame, by a tree that is the leaf, pops nothing and is exact at every node. -/
-theorem pcs_ood_placed {mu : ℕ} (hlo : pcsMuMin ≤ mu) (hhi : mu < pcsMuMin + pcsMus) {v : ℕ}
-    (hB : LeanVM.Guest.B2C.fs (spfName mu) ≤ v)
+theorem pcs_ood_placed (hR : B1.VerifySub.DeployedRuns cert) {mu : ℕ} (hlo : pcsMuMin ≤ mu) (hhi : mu < pcsMuMin +
+    pcsMus) {v : ℕ}
+    (hB : LeanVM.Guest.Deployed.fs (spfName mu) ≤ v)
     (S : KeccakState) (t z p : E) (Lin : ℕ → Layout)
     (hM : ∀ fp rd, LowDef 16 rd → MemL rd (Lin fp) →
       Whir.RunHeld rd t S ∧ ReadsAt rd p (z :: ((⟨S, []⟩ : Fs).squeezeN (mu - 1)).1)) :
     pcsSqueezeArms.getD (mu - pcsMuMin) 0 = spfName mu ∧
-    CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (spfName mu) Lin [t, z, p]
+    CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 (spfName mu) Lin [t, z, p]
       (fun fp rets Lout ↦
         rets = [ofK (addressOfIndex
-          (fp + LeanVM.Guest.B2C.cert (spfName mu) (.n (16 * (mu - 2) + 13))))] ∧
-        Lout = [(fp + LeanVM.Guest.B2C.cert (spfName mu) (.n (16 * (mu - 2) + 13)),
+          (fp + cert (spfName mu) (.n (16 * (mu - 2) + 13))))] ∧
+        Lout = [(fp + cert (spfName mu) (.n (16 * (mu - 2) + 13)),
           cellsList ((⟨S, []⟩ : Fs).squeezeN (mu - 1)).2.state)])
       (PlacedT (armShp pcsSqueezeArms (mu - pcsMuMin) []) []) v := by
   have h6 : pcsMuMin = 6 := rfl
@@ -295,7 +298,7 @@ theorem pcs_ood_placed {mu : ℕ} (hlo : pcsMuMin ≤ mu) (hhi : mu < pcsMuMin +
     · show mu - 6 + 6 = mu
       omega
   refine ⟨ha, ?_⟩
-  have h := spf_completeAtDem LeanVM.Guest.B2C.runsFit 16 hdep S t z p Lin hM
+  have h := spf_completeAtDem hR.fit 16 hdep S t z p Lin hM
   intro fp
   obtain ⟨m, Lown, rets, Lout, Ldem, hm, ⟨hr, hL, rfl⟩, hw, hd, hrel⟩ := h fp
   refine ⟨m, Lown, rets, Lout, hm.trans hB, ⟨hr, hL⟩, hw, hd, fun rd hl hmm ↦ ?_⟩

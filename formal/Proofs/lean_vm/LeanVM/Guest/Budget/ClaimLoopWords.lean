@@ -68,30 +68,30 @@ theorem claimLoopWords_ok : (claimLoopWords fsFast).all (LoopWords.ok wcertFast)
 
 /-- **The pairs' loop's words over `p` pairs within its loop's bound.** -/
 theorem claimLoop0_words_le {p : ℕ} (hp0 : 0 < p) (hp : p < 2 ^ 64 - 1) :
-    ∃ v, (Shp.loop fn_idx% «pcs_claim_loop0» 0 p).eval true wcertOf B2C.fs = some v ∧
-      p * (B2C.fs fn_idx% «pcs_claim_loop0» +
-          (B2C.fs fn_idx% «pcs_pair» + 2 * B2C.fs fn_idx% «pcs_element»)) +
-        B2C.fs (tailKey fn_idx% «pcs_claim_loop0») ≤ v := by
+    ∃ v, (Shp.loop fn_idx% «pcs_claim_loop0» 0 p).eval true wcertOf Deployed.fs = some v ∧
+      p * (Deployed.fs fn_idx% «pcs_claim_loop0» +
+          (Deployed.fs fn_idx% «pcs_pair» + 2 * Deployed.fs fn_idx% «pcs_element»)) +
+        Deployed.fs (tailKey fn_idx% «pcs_claim_loop0») ≤ v := by
   have h := claimLoopWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
   obtain ⟨v, hv, hle⟩ := LoopWords.le
-    (w := ⟨fn_idx% «pcs_claim_loop0», B2C.fs fn_idx% «pcs_claim_loop0» +
-      (B2C.fs fn_idx% «pcs_pair» + 2 * B2C.fs fn_idx% «pcs_element»)⟩)
-    (List.all_eq_true.mp h _ (by simp [claimLoopWords])) B2C.fs hp0 hp (B2C.fs_tailKey_le _)
+    (w := ⟨fn_idx% «pcs_claim_loop0», Deployed.fs fn_idx% «pcs_claim_loop0» +
+      (Deployed.fs fn_idx% «pcs_pair» + 2 * Deployed.fs fn_idx% «pcs_element»)⟩)
+    (List.all_eq_true.mp h _ (by simp [claimLoopWords])) Deployed.fs hp0 hp (Deployed.fs_tailKey_le _)
   exact ⟨v, hv, by rwa [Nat.sub_zero] at hle⟩
 
 /-- **The points' loop's words over `n` coordinates within its loop's bound.** -/
 theorem claimLoop1_words_le {n : ℕ} (hn0 : 0 < n) (hn : n < 2 ^ 64 - 1) :
-    ∃ v, (Shp.loop fn_idx% «pcs_claim_loop1» 0 n).eval true wcertOf B2C.fs = some v ∧
-      n * (B2C.fs fn_idx% «pcs_claim_loop1» +
-          (B2C.fs fn_idx% «pcs_ood_coordinate» + 3 * B2C.fs fn_idx% «pcs_reverse»)) +
-        B2C.fs (tailKey fn_idx% «pcs_claim_loop1») ≤ v := by
+    ∃ v, (Shp.loop fn_idx% «pcs_claim_loop1» 0 n).eval true wcertOf Deployed.fs = some v ∧
+      n * (Deployed.fs fn_idx% «pcs_claim_loop1» +
+          (Deployed.fs fn_idx% «pcs_ood_coordinate» + 3 * Deployed.fs fn_idx% «pcs_reverse»)) +
+        Deployed.fs (tailKey fn_idx% «pcs_claim_loop1») ≤ v := by
   have h := claimLoopWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
   obtain ⟨v, hv, hle⟩ := LoopWords.le
-    (w := ⟨fn_idx% «pcs_claim_loop1», B2C.fs fn_idx% «pcs_claim_loop1» +
-      (B2C.fs fn_idx% «pcs_ood_coordinate» + 3 * B2C.fs fn_idx% «pcs_reverse»)⟩)
-    (List.all_eq_true.mp h _ (by simp [claimLoopWords])) B2C.fs hn0 hn (B2C.fs_tailKey_le _)
+    (w := ⟨fn_idx% «pcs_claim_loop1», Deployed.fs fn_idx% «pcs_claim_loop1» +
+      (Deployed.fs fn_idx% «pcs_ood_coordinate» + 3 * Deployed.fs fn_idx% «pcs_reverse»)⟩)
+    (List.all_eq_true.mp h _ (by simp [claimLoopWords])) Deployed.fs hn0 hn (Deployed.fs_tailKey_le _)
   exact ⟨v, hv, by rwa [Nat.sub_zero] at hle⟩
 
 end

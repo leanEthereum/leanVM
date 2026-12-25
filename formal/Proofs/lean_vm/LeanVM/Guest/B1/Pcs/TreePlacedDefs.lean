@@ -34,13 +34,15 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- **What the tree's placed lemma takes of `pcs_queries`** at level `i` of `2^n` words, on the
 phase `openings` and the fold challenges `alphas`: on any layout that holds `Lq`, what the call
 reads and writes of the level's memory, and the cap's leaves at `capE`, their flags at `flagsE` and
 the eq table's last row at `eqwE`, the call on those three runs, the query records `queries`, the
 tables `tabs` and the level's count of queries is complete, placed, by a tree of the leaf of its
 arm at that count that pops the queries' pushes and is exact at every node. -/
-def QueriesPlacedW (n i : ℕ) (openings : List Opening) (alphas : List E) (queries tabs : E)
+def QueriesPlacedW (cert : FnId → V → ℕ) (n i : ℕ) (openings : List Opening) (alphas : List E) (queries tabs : E)
     (Lq : Main.Layout) : Prop :=
   ∀ (capE flagsE eqwE : ℕ) (Lin : Main.Layout), (∀ e ∈ Lq, e ∈ Lin) →
     (capE, capLeafCells (levelDepth n i) (levelCapDepth n i)
@@ -48,7 +50,7 @@ def QueriesPlacedW (n i : ℕ) (openings : List Opening) (alphas : List E) (quer
     (flagsE, capLeafFlags (levelDepth n i) (levelCapDepth n i)
       ((Prover.pcsOpenedQueries openings).map (·.1))) ∈ Lin →
     (eqwE, eqKernel alphas) ∈ Lin →
-    PlacedAt (queriesFn i (levelWindows n i)) Lin
+    PlacedAt cert (queriesFn i (levelWindows n i)) Lin
       [ptr capE, ptr flagsE, ptr eqwE, queries, tabs, gen ^ levelQueries n i] (Returns [0])
       (armShp (if i = 0 then pcsQueriesArms0 else pcsQueriesArms) (levelWindows n i - 1)
         [(5, levelQueries n i)])
@@ -60,10 +62,10 @@ what `pcs_queries` reads and writes of the level's memory, and the challenges at
 the query records `queries`, the challenges, the tables `tabs` and the level's counts
 (`treeShapeArgs`) is complete, placed, returning the root's cells, by a tree of the level's tree's
 shape that pops the level's pushes and is exact at every node. -/
-def TreePlacedW (n i : ℕ) (openings : List Opening) (alphas : List E) (root : Digest320)
+def TreePlacedW (cert : FnId → V → ℕ) (n i : ℕ) (openings : List Opening) (alphas : List E) (root : Digest320)
     (queries tabs : E) (Lq : Main.Layout) : Prop :=
   ∀ (ptE : ℕ) (Lin : Main.Layout), (∀ e ∈ Lq, e ∈ Lin) → (ptE, alphas) ∈ Lin →
-    PlacedAt (treeFn i) Lin ([queries, ptr ptE, tabs] ++ treeShapeArgs n i)
+    PlacedAt cert (treeFn i) Lin ([queries, ptr ptE, tabs] ++ treeShapeArgs n i)
       (Returns (digestOdd root)) (treeShp n i)
       (Prover.pcsLevelHints (decide (i = 0)) openings)
 

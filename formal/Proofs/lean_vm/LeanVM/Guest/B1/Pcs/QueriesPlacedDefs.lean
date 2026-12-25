@@ -40,6 +40,8 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## Predicates on the function's valid trees -/
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
@@ -117,21 +119,21 @@ def iterLoads (X : Lvl) (A : Adr) (P : Pos) (j : ℕ) : Loads :=
 the query's fold cell, which it writes, `pcs_leaf` returns the address `fp + off` of the run of its
 frame that holds the leaf's node, `leafRun row`, by a tree that pops the row's cells and is exact,
 within its frame. -/
-def LeafPlacedHyp (X : Lvl) (ews : List E) (leafRun : List K → List E) (off : ℕ) : Prop :=
+def LeafPlacedHyp (cert : FnId → V → ℕ) (X : Lvl) (ews : List E) (leafRun : List K → List E) (off : ℕ) : Prop :=
   ∀ (j : ℕ) (eqwE queryE : ℕ) (Lin : Main.Layout), j < X.ws.length → (eqwE, ews) ∈ Lin →
     (queryE + qFold, [X.folds.getD j 0]) ∈ Lin →
-    CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (leafFn X.i) (fun _ ↦ Lin)
+    CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 (leafFn X.i) (fun _ ↦ Lin)
       [ptr eqwE, ptr queryE]
       (fun fp rets Lout ↦ rets = [ptr (fp + off)] ∧ Lout = [(fp + off, leafRun (X.path j).leaf)])
       (PopsExact [("pcs_rows", Prover.leafCells (decide (X.i = 0)) (X.path j).leaf)])
-      (LeanVM.Guest.B2C.fs (leafFn X.i))
+      (LeanVM.Guest.Deployed.fs (leafFn X.i))
 
 /-- **`pcs_path`'s placed lemma**: on a layout that holds what path `j` reads, at the path's tie,
 it returns `0` and its shake calls' runs, demands the record's run pointers, pops the path's
 entries and is exact, within `B j` words. -/
-def PathPlacedHyp (X : Lvl) (B : ℕ → ℕ) : Prop :=
+def PathPlacedHyp (cert : FnId → V → ℕ) (X : Lvl) (B : ℕ → ℕ) : Prop :=
   ∀ (j : ℕ) (A : Adr) (P : Pos) (L : Main.Layout), j < X.ws.length → PathIn L X A P j →
-    CompleteAtDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
+    CompleteAtDem LeanVM.Guest.Deployed.fs cert 16
       (pcsPathName (X.path j).tie.code X.w) (fun _ ↦ L) (pathArgs A P j) (PathOut X A j)
       (PopsExact (pathPops (X.path j))) (B j)
 

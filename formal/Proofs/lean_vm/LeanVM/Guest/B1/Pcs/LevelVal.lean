@@ -45,13 +45,15 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The words -/
 
 /-- **The words of the honest call** of the accepted level `H`, level `i` of `2^n` words, entered
 at `fp`: the caller's record at `lvE`, shape at `lsE`, point at `ptE`, tables at `sqE`, sponge at
 `fsE` and stream at `curE`; its two buffers and three runs where its frame puts them; the pointers
 `p1`, `p2`, `p3` its fold rounds, its out-of-domain point and its positions return are free. -/
-def levelW (H : LevelHonest) (n i : ℕ) (lvE lsE ptE sqE fsE curE fp : ℕ) (p1 p2 p3 : E) :
+def levelW (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) (lvE lsE ptE sqE fsE curE fp : ℕ) (p1 p2 p3 : E) :
     LevelWords where
   lv := ptr lvE
   ls := ptr lsE
@@ -76,19 +78,19 @@ def levelW (H : LevelHonest) (n i : ℕ) (lvE lsE ptE sqE fsE curE fp : ℕ) (p1
   S1 := H.S1
   x0 := H.x0
   x1 := H.x1
-  q1 := ptr (levelRootRunAt i fp)
+  q1 := ptr (levelRootRunAt cert i fp)
   p2 := p2
   S3 := H.S3 (levelVars n i)
   y0 := H.y0
   nn := H.nn
-  q2 := ptr (levelQueryRunAt i fp)
+  q2 := ptr (levelQueryRunAt cert i fp)
   p3 := p3
   S5 := H.S5 (levelVars n i) (levelSqueezes n i)
   lamInv := H.lamInv (levelVars n i) (levelSqueezes n i)
   r0 := (digestOdd H.root).getD 0 0
   r1 := (digestOdd H.root).getD 1 0
   r2 := (digestOdd H.root).getD 2 0
-  q3 := ptr (levelFsAt i fp)
+  q3 := ptr (levelFsAt cert i fp)
 
 /-! ## The valuation's values -/
 
@@ -224,7 +226,7 @@ theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
       H.lam (levelVars n i) (levelSqueezes n i) * H.lam (levelVars n i) (levelSqueezes n i) *
         H.lam (levelVars n i) (levelSqueezes n i) ^ levelQueries n i,
       ptr (levelOodAt i fp)]) ∈ L)
-    (hnext : (lvE + pcsLv, [ptr (levelFsAt i fp),
+    (hnext : (lvE + pcsLv, [ptr (levelFsAt cert i fp),
       ptr (curE + roundLen (levelFoldGrind n i) * levelFold i + 4),
       H.claim1 + H.lam (levelVars n i) (levelSqueezes n i) * H.y0, H.x0, H.x1]) ∈ L)
     (hlsq : (lsE + lsQ, [gen ^ levelQueries n i]) ∈ L)
@@ -234,15 +236,15 @@ theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
     (hlsm : (lsE + lsMusel, [gen ^ (levelVars n i - pcsMuMin), gen ^ levelVars n i]) ∈ L)
     (hcur : (curE, foldWords (levelFoldGrind n i) H.rounds ++ [H.x0, H.x1, H.y0, H.nn]) ∈ L)
     {p1 p2 p3 : E} (hp1 : PtrAt rd p1 H.S1)
-    (hq1 : StateAt rd (ptr (levelRootRunAt i fp)) H.S2)
+    (hq1 : StateAt rd (ptr (levelRootRunAt cert i fp)) H.S2)
     (hp2 : PtrAt rd p2 (H.S3 (levelVars n i)))
-    (hq2 : StateAt rd (ptr (levelQueryRunAt i fp)) (H.Q (levelVars n i)))
+    (hq2 : StateAt rd (ptr (levelQueryRunAt cert i fp)) (H.Q (levelVars n i)))
     (hp3 : PtrAt rd p3 (H.S5 (levelVars n i) (levelSqueezes n i)))
-    (hq3 : StateAt rd (ptr (levelFsAt i fp)) (H.S6 (levelVars n i) (levelSqueezes n i))) :
-    (osParams 4).map (levelVal rd (levelW H n i lvE lsE ptE sqE fsE curE fp p1 p2 p3)) =
+    (hq3 : StateAt rd (ptr (levelFsAt cert i fp)) (H.S6 (levelVars n i) (levelSqueezes n i))) :
+    (osParams 4).map (levelVal rd (levelW cert H n i lvE lsE ptE sqE fsE curE fp p1 p2 p3)) =
       [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt] ∧
     Stmt.HoldsList (fun _ _ _ ↦ True) rd
-      (levelVal rd (levelW H n i lvE lsE ptE sqE fsE curE fp p1 p2 p3))
+      (levelVal rd (levelW cert H n i lvE lsE ptE sqE fsE curE fp p1 p2 p3))
       (levelBody (levelFold i) (treeFn i)) False (fun r ↦ r = []) := by
   have hin : i < levelCount n := by omega
   obtain ⟨-, hQlt, -, hGlt, hPlt, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ :=
@@ -283,7 +285,7 @@ theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
     rw [hns] at h
     exact h
   exact level_body_complete (κ := 16) (by norm_num) hlow (C := fun _ _ _ ↦ True)
-    (levelW H n i lvE lsE ptE sqE fsE curE fp p1 p2 p3) (treeFn i) (levelFold_lt i)
+    (levelW cert H n i lvE lsE ptE sqE fsE curE fp p1 p2 p3) (treeFn i) (levelFold_lt i)
     (load_of_memL hL hlv (k := 0) (by simp) rfl)
     (load_of_memL hL hlv (k := 1) (by simp) rfl)
     (load_of_memL hL hlv (k := 2) (by simp) rfl) lLo lHi

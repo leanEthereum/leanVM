@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Pcs.PathPlacedReach
 public import LeanVM.Guest.B1.Pcs.PathPlacedMerge
 public import LeanVM.Guest.B1.Pcs.SameDigestPlaced
 public import LeanVM.Guest.B1.Pcs.QueriesPlacedW
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.GuestWf
 
 /-!
@@ -38,6 +39,8 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 open LeanPcs
 
 @[expose] public noncomputable section
+
+variable {cert : FnId → V → ℕ}
 
 /-! ## The words -/
 
@@ -69,29 +72,29 @@ theorem partArmOf_lt {b nh : ℕ} (hb : b < 6) : partArmOf b nh < 62 := by
 
 /-- The windows' frames are within the largest `shake_window` frame a window. -/
 theorem walkWords_le (q n : ℕ) :
-    walkWords q n ≤ n * maxOver LeanVM.Guest.B2C.fs shakeWindowNames := by
+    walkWords q n ≤ n * maxOver LeanVM.Guest.Deployed.fs shakeWindowNames := by
   have h := sum_map_le_mul
-    (fun v ↦ LeanVM.Guest.B2C.fs (shakeWindowNames.getD (pathWindow q v) 0))
-    (maxOver LeanVM.Guest.B2C.fs shakeWindowNames) (List.range n)
+    (fun v ↦ LeanVM.Guest.Deployed.fs (shakeWindowNames.getD (pathWindow q v) 0))
+    (maxOver LeanVM.Guest.Deployed.fs shakeWindowNames) (List.range n)
     fun v _ ↦ le_maxOver _ (shakeWindow_mem (pathWindow_lt q v))
   rw [List.length_range] at h
   exact h
 
 /-- A path that reaches the cap is within its tie's words. -/
 theorem reachWords_le {c : ℕ} (hc : c < 2) (q w : ℕ) :
-    LeanVM.Guest.B2C.fs (pcsPathName c w) + walkWords q w ≤
-      pathTieW LeanVM.Guest.B2C.fs c w := by
+    LeanVM.Guest.Deployed.fs (pcsPathName c w) + walkWords q w ≤
+      pathTieW LeanVM.Guest.Deployed.fs c w := by
   interval_cases c <;> exact Nat.add_le_add_left (walkWords_le q w) _
 
 /-- The merge's callees' frames: the whole windows', the part's and `pcs_same_digest`'s. -/
 theorem mergeWords_le {q n nr a b : ℕ} (hnr : nr = if b = 0 then n else n + 1)
     (ha : b ≠ 0 → a < 62) :
-    mergeWords q n nr a ≤ n * maxOver LeanVM.Guest.B2C.fs shakeWindowNames +
-      (bif Nat.beq b 0 then 0 else maxOver LeanVM.Guest.B2C.fs shakePartNames) +
-      LeanVM.Guest.B2C.fs fn_idx% «pcs_same_digest» := by
+    mergeWords q n nr a ≤ n * maxOver LeanVM.Guest.Deployed.fs shakeWindowNames +
+      (bif Nat.beq b 0 then 0 else maxOver LeanVM.Guest.Deployed.fs shakePartNames) +
+      LeanVM.Guest.Deployed.fs fn_idx% «pcs_same_digest» := by
   have hwin : ((List.range n).map (mergeB q n nr a)).sum ≤
-      n * maxOver LeanVM.Guest.B2C.fs shakeWindowNames := by
-    have h := sum_map_le_mul (mergeB q n nr a) (maxOver LeanVM.Guest.B2C.fs shakeWindowNames)
+      n * maxOver LeanVM.Guest.Deployed.fs shakeWindowNames := by
+    have h := sum_map_le_mul (mergeB q n nr a) (maxOver LeanVM.Guest.Deployed.fs shakeWindowNames)
       (List.range n) fun v hv ↦ by
         rw [mergeB, ite_eq_left (List.mem_range.mp hv)]
         exact le_maxOver _ (shakeWindow_mem (pathWindow_lt q v))
@@ -104,7 +107,7 @@ theorem mergeWords_le {q n nr a b : ℕ} (hnr : nr = if b = 0 then n else n + 1)
     have e : Nat.beq b 0 = true := by
       rw [hb]
       rfl
-    have e2 : mergeB q n n a n = LeanVM.Guest.B2C.fs fn_idx% «pcs_same_digest» := by
+    have e2 : mergeB q n n a n = LeanVM.Guest.Deployed.fs fn_idx% «pcs_same_digest» := by
       rw [mergeB, ite_eq_right (lt_irrefl _), ite_eq_right (lt_irrefl _)]
     rw [e, List.range_succ, List.map_append, List.sum_append]
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, e2, Bool.cond_true]
@@ -112,11 +115,11 @@ theorem mergeWords_le {q n nr a b : ℕ} (hnr : nr = if b = 0 then n else n + 1)
   · rw [ite_eq_right hb] at hnr
     rw [hnr] at hwin ⊢
     have e : Nat.beq b 0 = false := Bool.eq_false_iff.mpr fun h ↦ hb (Nat.eq_of_beq_eq_true h)
-    have e2 : mergeB q n (n + 1) a n = LeanVM.Guest.B2C.fs (shakePartNames.getD a 0) := by
+    have e2 : mergeB q n (n + 1) a n = LeanVM.Guest.Deployed.fs (shakePartNames.getD a 0) := by
       rw [mergeB, ite_eq_right (lt_irrefl _), ite_eq_left (Nat.lt_succ_self _)]
-    have e3 : mergeB q n (n + 1) a (n + 1) = LeanVM.Guest.B2C.fs fn_idx% «pcs_same_digest» := by
+    have e3 : mergeB q n (n + 1) a (n + 1) = LeanVM.Guest.Deployed.fs fn_idx% «pcs_same_digest» := by
       rw [mergeB, ite_eq_right (show ¬ n + 1 < n by omega), ite_eq_right (lt_irrefl _)]
-    have hpart := le_maxOver LeanVM.Guest.B2C.fs (shakePart_mem (ha hb))
+    have hpart := le_maxOver LeanVM.Guest.Deployed.fs (shakePart_mem (ha hb))
     rw [e, List.range_succ, List.range_succ, List.map_append, List.map_append, List.sum_append,
       List.sum_append]
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, e2, e3, Bool.cond_false]
@@ -125,8 +128,8 @@ theorem mergeWords_le {q n nr a b : ℕ} (hnr : nr = if b = 0 then n else n + 1)
 /-- A path that parts below the cap is within its tie's words. -/
 theorem mergeTieW_le {q w d nr a : ℕ} (hnr : nr = if ppB d = 0 then ppI w d else ppI w d + 1)
     (ha : ppB d ≠ 0 → a < 62) :
-    LeanVM.Guest.B2C.fs (pcsPathName (3 + d) w) + mergeWords q (ppI w d) nr a ≤
-      pathTieW LeanVM.Guest.B2C.fs (3 + d) w := by
+    LeanVM.Guest.Deployed.fs (pcsPathName (3 + d) w) + mergeWords q (ppI w d) nr a ≤
+      pathTieW LeanVM.Guest.Deployed.fs (3 + d) w := by
   have h1 : Nat.blt (3 + d) 2 = false := Bool.eq_false_iff.mpr fun h ↦ by
     rw [Nat.blt_eq] at h
     omega
@@ -144,26 +147,26 @@ most `2^16` paths, where a path at the position of the path before has its fold.
 holds what path `j` reads, the call at the path's tie returns `0` and its shake calls' runs,
 demands the record's run pointers, pops the path's entries and is exact, within its tie's
 words. -/
-theorem pcsPath_placed {X : Lvl} (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
+theorem pcsPath_placed (hR : B1.VerifySub.DeployedRuns cert) {X : Lvl} (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
     {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop}
     (hwalk : WalkOk treeHash capf flag (qw * X.w) (qw * X.w + X.cd) X.ws)
     (hlen : X.ws.length ≤ 2 ^ 16)
     (hfold : ∀ k, k + 1 < X.ws.length → (X.path (k + 1)).tie = .same →
       X.folds.getD (k + 1) 0 = X.folds.getD k 0) :
-    PathPlacedHyp X (fun j ↦ pathTieW LeanVM.Guest.B2C.fs (X.path j).tie.code X.w) := by
+    PathPlacedHyp cert X (fun j ↦ pathTieW LeanVM.Guest.Deployed.fs (X.path j).tie.code X.w) := by
   intro j A P L hj hL
   have hj16 : j ≤ 2 ^ 16 := by omega
   have key : ∀ t : Tie, (X.path j).tie = t →
-      CompleteAtDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (pcsPathName t.code X.w)
+      CompleteAtDem LeanVM.Guest.Deployed.fs cert 16 (pcsPathName t.code X.w)
         (fun _ ↦ L) (pathArgs A P j) (PathOut X A j) (PopsExact (pathPops (X.path j)))
-        (pathTieW LeanVM.Guest.B2C.fs t.code X.w) := by
+        (pathTieW LeanVM.Guest.Deployed.fs t.code X.w) := by
     intro t ht
     cases t with
     | first =>
-      exact CompleteAtDem.monoN (ppReach_placed hw1 hw4 hcd hwalk hj (c := 0) (by decide) ht hL)
+      exact CompleteAtDem.monoN (ppReach_placed hR hw1 hw4 hcd hwalk hj (c := 0) (by decide) ht hL)
         (reachWords_le (by decide) _ _) fun _ _ _ _ _ h ↦ h
     | cap =>
-      exact CompleteAtDem.monoN (ppReach_placed hw1 hw4 hcd hwalk hj (c := 1) (by decide) ht hL)
+      exact CompleteAtDem.monoN (ppReach_placed hR hw1 hw4 hcd hwalk hj (c := 1) (by decide) ht hL)
         (reachWords_le (by decide) _ _) fun _ _ _ _ _ h ↦ h
     | same =>
       exact CompleteAtDem.monoN
@@ -182,9 +185,9 @@ theorem pcsPath_placed {X : Lvl} (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd
       have hruns : X.runs j = if ppB d = 0 then ppI X.w d else ppI X.w d + 1 := by
         rw [Lvl.runs, hh]
         exact runsOfHashed_merge hbq
-      have h := ppMerge_placed sameDigest_placed hw1 hw4 hwalk hj hj16 ht hL
+      have h := ppMerge_placed hR sameDigest_placed hw1 hw4 hwalk hj hj16 ht hL
       show CompleteAtDem _ _ 16 (pcsPathName (d + 3) X.w) _ _ _ _
-        (pathTieW LeanVM.Guest.B2C.fs (d + 3) X.w)
+        (pathTieW LeanVM.Guest.Deployed.fs (d + 3) X.w)
       rw [Nat.add_comm d 3]
       exact CompleteAtDem.monoN h (mergeTieW_le hruns fun _ ↦ partArmOf_lt hbq6)
         fun _ _ _ _ _ h' ↦ h'
@@ -232,13 +235,14 @@ theorem lvlOf_fold_same {root : Digest320}
 (`QueriesPlacedW`): at level `i` of `2^n` words, on a phase of the level's count of openings whose
 rows have the level's width and whose openings, sorted by position, are in the order of the walk,
 on the eq table of the level's challenges, with the level's words `queriesLq`. -/
-theorem queriesPlacedAll {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
+theorem queriesPlacedAll (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
+    levelCount n)
     {openings : List Opening} {alphas : List E} {root : Digest320}
     (hlen : openings.length = levelQueries n i) (hal : alphas.length = levelFold i)
     (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBase i) (levelFolds i))
     (hwalk : Walk treeHash root (levelDepth n i) ((Prover.pcsOpenedQueries openings).map (·.1)))
     (sqE queriesE : ℕ) (winsE : ℕ → ℕ) :
-    QueriesPlacedW n i openings alphas (ptr queriesE) (ptr sqE * gen ^ winTabAt)
+    QueriesPlacedW cert n i openings alphas (ptr queriesE) (ptr sqE * gen ^ winTabAt)
       (queriesLq i (levelWindows n i) (levelCapDepth n i) openings alphas sqE queriesE winsE) := by
   obtain ⟨-, hq9, -, -, -, -, -, -, -, hcmax, -, hw1, hw4, hdep, -⟩ := levelTables h16 h32 hi
   have hdep' : qw * levelWindows n i + levelCapDepth n i = levelDepth n i := by omega
@@ -248,11 +252,11 @@ theorem queriesPlacedAll {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
   have hXl : (lvlOf i (levelWindows n i) (levelCapDepth n i) openings alphas).ws.length =
       levelQueries n i := lvlOf_length.trans hlen
   have hq16 : levelQueries n i ≤ 2 ^ 16 := le_trans (le_of_lt hq9) (by decide)
-  refine queriesPlacedW h16 h32 hi hlen hal hrows hwalk
-    (Bp := fun k ↦ pathTieW LeanVM.Guest.B2C.fs
+  refine queriesPlacedW hR h16 h32 hi hlen hal hrows hwalk
+    (Bp := fun k ↦ pathTieW LeanVM.Guest.Deployed.fs
       ((lvlOf i (levelWindows n i) (levelCapDepth n i) openings alphas).path k).tie.code
       (levelWindows n i))
-    (pcsPath_placed (X := lvlOf i (levelWindows n i) (levelCapDepth n i) openings alphas) hw1 hw4
+    (pcsPath_placed hR (X := lvlOf i (levelWindows n i) (levelCapDepth n i) openings alphas) hw1 hw4
       hcd8 (Walk.walkOk (h := hwalk') (hd := Nat.le_add_right _ _)) (by rw [hXl]; exact hq16)
       fun k hk htie ↦ lvlOf_fold_same hwalk' (lt_of_lt_of_eq hk lvlOf_length) htie)
     (fun k ↦ pathTieW_le _ ?_) sqE queriesE winsE

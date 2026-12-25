@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.RunLeaf
 public import LeanVM.Guest.B1.Pcs.LeafComplete
-import LeanVM.Guest.B2C.RunsFit
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Core.Value.Tower
 
@@ -40,6 +40,8 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanPcs
 
 @[expose] public section
+
+variable {cert : FnId → V → ℕ}
 
 /-! ## The bodies' shapes -/
 
@@ -72,7 +74,7 @@ theorem leaf1_shape : LeafShape pcsLeaf1A ((List.range 48).map fun j ↦ .n (2 +
 that holds its arguments, the address `p` at `P` and at the returned value, the run's words `run`
 from `O` and the words `pops` in the hinted cells, whose atoms hold where the table's words, the
 fold and the run are in memory, and whose atoms are exact. -/
-theorem leaf_placedF_of {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hpar : fn.params = pcsLeafParams) {A : List Stmt} {hint : List V} {P O N : ℕ}
     (hb : fn.body = A ⧺ [.ret [.n (P + 1)]]) (hA : AllAtoms A) (S : LeafShape A hint P O N)
     {ws run pops : List E} {fold : E} (hws : ws.length = N) (hrun : run.length = 13)
@@ -86,14 +88,14 @@ theorem leaf_placedF_of {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn
       (Atom.frameAddr (.n P) ((List.range 13).map fun c ↦ V.n (O + c))).Holds rd (val e q p) →
       ∀ a, Stmt.atom a ∈ A → a.Holds rd (val e q p))
     (hex : ∀ (rd : Reader) e q p, ∀ a, Stmt.atom a ∈ A → a.Exact rd (val e q p)) :
-    CompleteAtFBT B2C.fs B2C.cert 16 f (fun _ ↦ Lin)
+    CompleteAtFBT Deployed.fs cert 16 f (fun _ ↦ Lin)
       [ofK (addressOfIndex eqwE), ofK (addressOfIndex queryE)]
-      (fun fp rets Lout ↦ rets = [ofK (addressOfIndex (fp + B2C.cert f (.n O)))] ∧
-        Lout = [(fp + B2C.cert f (.n O), run)])
-      (PopsExact [("pcs_rows", pops)]) (B2C.fs f) := by
+      (fun fp rets Lout ↦ rets = [ofK (addressOfIndex (fp + cert f (.n O)))] ∧
+        Lout = [(fp + cert f (.n O), run)])
+      (PopsExact [("pcs_rows", pops)]) (Deployed.fs f) := by
   have hrunA : ∃ a, Stmt.atom a ∈ A ∧ atomRun? a = some (V.n O, 13) :=
     exists_of_mem_runsOf (by rw [S.runs]; exact List.mem_singleton_self _)
-  have hfit : B2C.cert f (.n O) + 13 ≤ B2C.fs f := by
+  have hfit : cert f (.n O) + 13 ≤ Deployed.fs f := by
     obtain ⟨a, ha, hra⟩ := hrunA
     cases a with
     | frameAddr p rn =>
@@ -102,7 +104,7 @@ theorem leaf_placedF_of {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn
       | cons r rs =>
         simp only [atomRun?, Option.some.injEq, Prod.mk.injEq] at hra
         obtain ⟨rfl, hl⟩ := hra
-        have := B2C.runsFit f fn hf p (.n O) rs (Lift.mem_blockAtoms (by
+        have := hR.fit f fn hf p (.n O) rs (mem_blockAtoms (by
           rw [hb]
           exact List.mem_append_left _ ha))
         omega
@@ -110,8 +112,8 @@ theorem leaf_placedF_of {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn
   refine runLeaf_placedF hf hb hA (fun a ha ↦ noAlloc_of_all S.noAlloc ha) hrunA hfit hrun
     fun fp rd _ hLo hLi ↦ ?_
   obtain ⟨σ, hσ⟩ : ∃ σ, σ = val (ofK (addressOfIndex eqwE)) (ofK (addressOfIndex queryE))
-    (ofK (addressOfIndex (fp + B2C.cert f (.n O)))) := ⟨_, rfl⟩
-  have hRun := hLo (fp + B2C.cert f (.n O), run) (List.mem_singleton_self _)
+    (ofK (addressOfIndex (fp + cert f (.n O)))) := ⟨_, rfl⟩
+  have hRun := hLo (fp + cert f (.n O), run) (List.mem_singleton_self _)
   have hEq := hLi (eqwE, ws) heqw
   have hFo := hLi (queryE + qFold, [fold]) hq
   have hW : WordsAt rd (ofK (addressOfIndex eqwE)) ws := fun c hc ↦ by
@@ -169,20 +171,20 @@ def leafPops (i : ℕ) (row : List K) : List Pop :=
 
 /-- **Level `i`'s leaf function, placed**: on the eq table's words `ws` at `eqwE` and the fold
 cell of the record at `queryE`, which holds the row's fold against `ws`. -/
-theorem pcs_leaf_placedF (i : ℕ) {row : List K}
+theorem pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {row : List K}
     (hrow : row.length = rowLen (levelBase i) (levelFolds i)) {ws : List E}
     (hws : ws.length = 2 ^ levelFolds i) (eqwE queryE : ℕ) (Lin : Main.Layout)
     (heqw : (eqwE, ws) ∈ Lin) (hq : (queryE + qFold, [leafFoldW i row ws]) ∈ Lin) :
-    CompleteAtFBT B2C.fs B2C.cert 16 (leafFn i) (fun _ ↦ Lin)
+    CompleteAtFBT Deployed.fs cert 16 (leafFn i) (fun _ ↦ Lin)
       [ofK (addressOfIndex eqwE), ofK (addressOfIndex queryE)]
       (fun fp rets Lout ↦
-        rets = [ofK (addressOfIndex (fp + B2C.cert (leafFn i) (.n (leafOut i))))] ∧
-        Lout = [(fp + B2C.cert (leafFn i) (.n (leafOut i)), leafRunW i row)])
-      (PopsExact (leafPops i row)) (B2C.fs (leafFn i)) := by
+        rets = [ofK (addressOfIndex (fp + cert (leafFn i) (.n (leafOut i))))] ∧
+        Lout = [(fp + cert (leafFn i) (.n (leafOut i)), leafRunW i row)])
+      (PopsExact (leafPops i row)) (Deployed.fs (leafFn i)) := by
   have hrun : (leafRunW i row).length = 13 := by simp [leafRunW]
   rcases i with _ | i
   · obtain ⟨fn, hf, hp, hb⟩ := pcs_leaf_fn (i := 0) (by decide)
-    exact leaf_placedF_of (f := leafFn 0) hf hp (A := pcsLeaf0A) (by rw [hb]; rfl) pcsLeaf0A_atoms
+    exact leaf_placedF_of hR (f := leafFn 0) hf hp (A := pcsLeaf0A) (by rw [hb]; rfl) pcsLeaf0A_atoms
       leaf0_shape (hws.trans (by decide)) hrun eqwE queryE Lin heqw hq
       (fun e q p ↦ leafVal 0 e q p row ws) (fun _ _ _ ↦ leafVal_eqw) (fun _ _ _ ↦ leafVal_query)
       (fun _ _ _ ↦ leafVal_addr) (fun _ _ _ ↦ leafVal_ret) (fun _ _ _ _ hc ↦ leafVal_run hc)
@@ -223,7 +225,7 @@ theorem pcs_leaf_placedF (i : ℕ) {row : List K}
       have h := leafA_exact (i := i + 1) (rd := rd) (eqw := e) (query := q) (p := p) (ws := ws) hrow
       rwa [leafA_succ] at h
     rw [eF, leafOut_succ]
-    exact leaf_placedF_of (f := pcsLeafNames.getD 1 0) hf hp (A := pcsLeaf1A) (by rw [hb]; rfl)
+    exact leaf_placedF_of hR (f := pcsLeafNames.getD 1 0) hf hp (A := pcsLeaf1A) (by rw [hb]; rfl)
       pcsLeaf1A_atoms leaf1_shape (hws.trans (by rw [eL]; rfl)) hrun eqwE queryE Lin heqw hq
       (fun e q p ↦ leafVal (i + 1) e q p row ws) (fun _ _ _ ↦ leafVal_eqw)
       (fun _ _ _ ↦ leafVal_query) hP' hD' hO' hH' hon' hex'

@@ -30,14 +30,14 @@ Every entry is what a selector of the function, or of a function it is passed to
 * `list_split`: return `2` below `g^17`; `log2_ceil_in_the_exponent__L0_L34`: return `0` below
   `g^34`;
 * relation `0`, the exponent table and its window section (B1's `ExpTables`, `ExpWinTab`):
-  `exponent_tables` returns one, `main_loop5` takes it as argument `5` and `verify_sub` as
+  `exponent_tables` returns one, `main_loop7` takes it as argument `5` and `verify_sub` as
   argument `4`, where B1's bounds on `dims_g` and `kappa_base` (`vsDimsKnown0_holds`,
   `vsKnown_holds`) and its window table read it;
 * `ext`: the functions of `xTab` (`Obl.GuestX`), whose preconditions are relations between their
   arguments and memory, not of the table's form, with the bounds `xTab` gives them (the level-0
   walks' `zeros`, dispatched on, below `g^32`).
 
-`pows`: `g^255` and `g^127`, the bounds of `main_loop2`'s and `main_loop3`'s range checks.
+`pows`: `g^255` and `g^127`, the bounds of `main_loop3`'s and `main_loop4`'s range checks.
 
 `guestXIdx` and `vsIdx` are written by `lake exe guest-oblgen` (`cli/GuestOblGen.lean`), which
 checks that every key of `guestTab` names a function of the guest and that every `open_stacked`
@@ -72,7 +72,7 @@ def guestTab : Tab where
     (fn_idx% «list_split», { post := [(3, 17)] }),
     (fn_idx% «log2_ceil_in_the_exponent__L0_L34», { post := [(2, 34)] }),
     (fn_idx% «exponent_tables», { xpost := [(0, 0)] }),
-    (fn_idx% «main_loop5», { xpre := [(5, 0)] }),
+    (fn_idx% «main_loop7», { xpre := [(5, 0)] }),
     (fn_idx% «verify_sub», { xpre := [(4, 0)] }),
     (fn_idx% «open_stacked__L0», { pre := [(0, 4)], xpre := [(7, 1)] }),
     (fn_idx% «open_stacked__L1», { pre := [(0, 4)], xpre := [(7, 1)] }),

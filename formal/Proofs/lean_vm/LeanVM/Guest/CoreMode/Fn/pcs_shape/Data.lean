@@ -13,7 +13,6 @@ public meta import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Core
 public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.B2C.Defs
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
 public import LeanVM.Guest.CoreMode.Fam.PcsStaticRuns

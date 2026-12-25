@@ -63,7 +63,7 @@ theorem open_loads : loadsB openAtoms openShape headCodes openLoads = true ∧
 
 /-! ## The rows at each function's honest instances -/
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- The listed values of a level before the final one, at its row. -/
 theorem levelVals_at {n l kind : ℕ} {σ : Val}

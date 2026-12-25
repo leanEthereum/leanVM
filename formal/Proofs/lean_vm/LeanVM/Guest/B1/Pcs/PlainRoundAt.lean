@@ -67,7 +67,7 @@ theorem completeAtFBT_of_runLeaf {f : FnId} {fn : Fn} (hf : coreProgram.find? f 
     subst hn
     rw [hf, Option.some.injEq] at hf'
     subst hf'
-    rw [walk_straightBody σ hs, LeanVM.Guest.Memory.Out.ret.injEq] at hwk
+    rw [walk_straightBody σ hs, LeanVM.Core.Memory.Out.ret.injEq] at hwk
     obtain ⟨rfl, rfl⟩ := hwk
     obtain ⟨haddr, hld⟩ := hσ σ hp hr fun a ha => hes (.atom a) (List.mem_map_of_mem ha)
     obtain ⟨t, ht, -⟩ := relAtInWT_of_walk (R := RegionL (Lin fp)) (D := RegionL Lout) (Dk := fun _ => False)

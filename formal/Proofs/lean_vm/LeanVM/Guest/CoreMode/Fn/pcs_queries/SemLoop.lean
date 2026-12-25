@@ -277,7 +277,7 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
         subst hS
         -- the leaf's call is before the path's
         have hA2 := hA'
-        rw [pqLoopA_split, walk_append_seq] at hA2
+        rw [pqLoopA_split, walk_append] at hA2
         obtain ⟨e1, e2, h1, -, rfl⟩ := Out.seq_eq_fall hA2
         have hFP : FlatC (pqLoopPre base w) := fun x hx ↦
           hFC x (by rw [pqLoopA_split]; exact List.mem_append_left _ hx)

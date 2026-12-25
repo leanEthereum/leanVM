@@ -23,7 +23,7 @@ import Mathlib.Algebra.Order.Group.Nat
 
 `pcsOpenT`, `pcsOpenW`: the bound of `openingShp n`, one claim of `2^n` words with its opening,
 at each size from `PCS_MIN_VARIABLES`: the instructions of each opcode at the frames' weights
-`B2C.ωArm B2C.xmssArmC op`, and the words at the frame sizes `B2C.fs`. `pcsBaseT`, `pcsBaseW`: the
+`Deployed.ωArm Deployed.xmssArmC op`, and the words at the frame sizes `Deployed.fs`. `pcsBaseT`, `pcsBaseW`: the
 same of a statement's check without its claims, and `pcsIterT` the weight of a frame of its loop.
 The kernel evaluates the shapes once (`kernel_lit`: `pcsOpenE`, `pcsOpenWE`, `pcsBaseE`,
 `pcsBaseWE`), through the certificates' lookups by index, and every shape has a bound
@@ -73,7 +73,7 @@ theorem wcertFast_eq : wcertFast = wcertOf := by
 
 /-! ## The tables -/
 
-/-- The opcodes, in `B2C.opIdx`'s order. -/
+/-- The opcodes, in `Compiler.Complete.opIx`'s order. -/
 def opcodes : List Opcode := [.xor, .mulNative, .setConstant, .deref, .jump, .keccak]
 
 /-- The sizes of a leanPCS claim, from `PCS_MIN_VARIABLES` to `PCS_MAX_VARIABLES`. -/
@@ -106,11 +106,11 @@ theorem getD_sizes {β : Type} (f : ℕ → β) (d : β) {n : ℕ} (h16 : 16 ≤
 
 /-- An opcode's entry of a table by opcode. -/
 theorem getD_opcodes {β : Type} (f : Opcode → β) (d : β) (op : Opcode) :
-    (opcodes.map f).getD (B2C.opIdx op) d = f op := by
+    (opcodes.map f).getD (LeanVM.Compiler.Complete.opIx op) d = f op := by
   cases op <;>
-    simp only [opcodes, B2C.opIdx, List.map_cons, List.getD_cons_zero, List.getD_cons_succ]
+    simp only [opcodes, LeanVM.Compiler.Complete.opIx, List.map_cons, List.getD_cons_zero, List.getD_cons_succ]
 
-theorem opIdx_lt (op : Opcode) : B2C.opIdx op < 6 := by cases op <;> decide
+theorem opIdx_lt (op : Opcode) : LeanVM.Compiler.Complete.opIx op < 6 := by cases op <;> decide
 
 /-- One claim with its opening: the bound of its shape, by opcode then by size. -/
 kernel_lit pcsOpenE : List (List (Option ℕ)) :=
@@ -167,19 +167,20 @@ theorem pcsBaseW_ok : evalIs pcsBaseWE pcsBaseW = true := by decide +kernel
 
 /-- **One claim of `2^n` words with its opening: `op`'s instructions.** -/
 noncomputable def pcsOpenC (op : Opcode) (n : ℕ) : ℕ :=
-  (pcsOpenT.getD (B2C.opIdx op) []).getD (n - pcsMinVars) 0
+  (pcsOpenT.getD (LeanVM.Compiler.Complete.opIx op) []).getD (n - pcsMinVars) 0
 
 /-- A claim with its opening, at most, over the sizes, with its frame of the statement's loop:
 the instructions of each opcode. -/
 kernel_lit pcsClaimT : List ℕ :=
-  opcodes.map fun op ↦ pcsIterT.getD (B2C.opIdx op) 0 + B1.lmax (pcsOpenT.getD (B2C.opIdx op) [])
+  opcodes.map fun op ↦ pcsIterT.getD (LeanVM.Compiler.Complete.opIx op) 0 +
+    B1.lmax (pcsOpenT.getD (LeanVM.Compiler.Complete.opIx op) [])
 
 /-- **A claim with its opening, at most, over the sizes: `op`'s instructions**, with its frame of
 the statement's loop. -/
-noncomputable def pcsClaimC (op : Opcode) : ℕ := pcsClaimT.getD (B2C.opIdx op) 0
+noncomputable def pcsClaimC (op : Opcode) : ℕ := pcsClaimT.getD (LeanVM.Compiler.Complete.opIx op) 0
 
 /-- **A statement's check without its claims: `op`'s instructions.** -/
-noncomputable def pcsStmtC (op : Opcode) : ℕ := pcsBaseT.getD (B2C.opIdx op) 0
+noncomputable def pcsStmtC (op : Opcode) : ℕ := pcsBaseT.getD (LeanVM.Compiler.Complete.opIx op) 0
 
 /-- **A claim with its opening, at most, over the sizes: its words**, with its frame of the
 statement's loop. -/
@@ -189,19 +190,20 @@ kernel_lit pcsClaimW : ℕ := pcsIterW + B1.lmax pcsOpenW
 noncomputable def pcsStmtW : ℕ := pcsBaseW
 
 theorem pcsClaimC_eq (op : Opcode) : pcsClaimC op =
-    pcsIterT.getD (B2C.opIdx op) 0 + B1.lmax (pcsOpenT.getD (B2C.opIdx op) []) := by
+    pcsIterT.getD (LeanVM.Compiler.Complete.opIx op) 0 +
+      B1.lmax (pcsOpenT.getD (LeanVM.Compiler.Complete.opIx op) []) := by
   rw [pcsClaimC, ← pcsClaimT_eq, getD_opcodes]
 
 theorem openingShp_eval (op : Opcode) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
-    (openingShp n).eval false (kvCert op) (B2C.ωArm B2C.xmssArmC op) = some (pcsOpenC op n) := by
-  have h := List.all_eq_true.mp (List.all_eq_true.mp pcsOpen_ok (B2C.opIdx op)
+    (openingShp n).eval false (kvCert op) (Deployed.ωArm Deployed.xmssArmC op) = some (pcsOpenC op n) := by
+  have h := List.all_eq_true.mp (List.all_eq_true.mp pcsOpen_ok (LeanVM.Compiler.Complete.opIx op)
     (List.mem_range.mpr (opIdx_lt op))) (n - pcsMinVars)
     (List.mem_range.mpr (by change n - 16 < 17; omega))
   rw [← pcsOpenE_eq, getD_opcodes, pcsRow, getD_sizes _ _ h16 h32, kvCertFast_eq, ωArmFast_eq] at h
   exact evalIs_iff.mp h
 
 theorem openingShp_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
-    (openingShp n).eval true wcertOf B2C.fs = some (pcsOpenW.getD (n - pcsMinVars) 0) := by
+    (openingShp n).eval true wcertOf Deployed.fs = some (pcsOpenW.getD (n - pcsMinVars) 0) := by
   have h := List.all_eq_true.mp pcsOpenW_ok (n - pcsMinVars)
     (List.mem_range.mpr (by change n - 16 < 17; omega))
   rw [← pcsOpenWE_eq, pcsRow, getD_sizes _ _ h16 h32, wcertFast_eq, fsFast_eq] at h
@@ -209,21 +211,21 @@ theorem openingShp_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
 
 /-- A statement's check without its claims has its bound, the table's. -/
 theorem statementShp_nil_eval (op : Opcode) :
-    (statementShp []).eval false (kvCert op) (B2C.ωArm B2C.xmssArmC op) =
-      some (pcsBaseT.getD (B2C.opIdx op) 0) := by
-  have h := List.all_eq_true.mp pcsBase_ok (B2C.opIdx op) (List.mem_range.mpr (opIdx_lt op))
+    (statementShp []).eval false (kvCert op) (Deployed.ωArm Deployed.xmssArmC op) =
+      some (pcsBaseT.getD (LeanVM.Compiler.Complete.opIx op) 0) := by
+  have h := List.all_eq_true.mp pcsBase_ok (LeanVM.Compiler.Complete.opIx op) (List.mem_range.mpr (opIdx_lt op))
   rw [← pcsBaseE_eq, getD_opcodes, kvCertFast_eq, ωArmFast_eq] at h
   exact evalIs_iff.mp h
 
 theorem statementShp_nil_words :
-    (statementShp []).eval true wcertOf B2C.fs = some pcsBaseW := by
+    (statementShp []).eval true wcertOf Deployed.fs = some pcsBaseW := by
   have h := pcsBaseW_ok
   rw [← pcsBaseWE_eq, wcertFast_eq, fsFast_eq] at h
   exact evalIs_iff.mp h
 
 /-- A frame of the statement's loop weighs its entry of `pcsIterT`. -/
-theorem pcsIterT_getD (op : Opcode) : pcsIterT.getD (B2C.opIdx op) 0 =
-    B2C.ωArm B2C.xmssArmC op fn_idx% verify_lean_pcs_statement_loop0 := by
+theorem pcsIterT_getD (op : Opcode) : pcsIterT.getD (LeanVM.Compiler.Complete.opIx op) 0 =
+    Deployed.ωArm Deployed.xmssArmC op fn_idx% verify_lean_pcs_statement_loop0 := by
   rw [← ωArmFast_eq, ← pcsIterT_eq, getD_opcodes]
 
 theorem getD_le_lmax (l : List ℕ) (i : ℕ) : l.getD i 0 ≤ B1.lmax l := by
@@ -283,7 +285,7 @@ whose claims have the sizes `ns` executes at most `pcsStmtC op` and `pcsClaimC o
 theorem statement_weight_le (op : Opcode) {ns : List ℕ} (hns : ∀ n ∈ ns, 16 ≤ n ∧ n ≤ 32)
     {rd : Reader} {t : Tree} {args rets : List E} (hs : (statementShp ns).Holds coreProgram t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ pcsStmtC op + pcsClaimC op * ns.length := by
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ pcsStmtC op + pcsClaimC op * ns.length := by
   have he := statement_eval (statementShp_nil_eval op) fun n hn ↦
     openingShp_eval op (hns n hn).1 (hns n hn).2
   refine (Shp.weight_le (kv_checked op) _ he hs hv hb).trans (Nat.add_le_add_left ?_ _)
@@ -294,7 +296,7 @@ theorem statement_weight_le (op : Opcode) {ns : List ℕ} (hns : ∀ n ∈ ns, 1
 /-- **A raw statement's check's words**: the bound of the shape of a statement whose claims have
 the sizes `ns` is at most `pcsStmtW` and `pcsClaimW` per claim. -/
 theorem statement_words_le {ns : List ℕ} (hns : ∀ n ∈ ns, 16 ≤ n ∧ n ≤ 32) :
-    ∃ v, (statementShp ns).eval true wcertOf B2C.fs = some v ∧
+    ∃ v, (statementShp ns).eval true wcertOf Deployed.fs = some v ∧
       v ≤ pcsStmtW + pcsClaimW * ns.length := by
   refine ⟨_, statement_eval statementShp_nil_words fun n hn ↦
       openingShp_words (hns n hn).1 (hns n hn).2,

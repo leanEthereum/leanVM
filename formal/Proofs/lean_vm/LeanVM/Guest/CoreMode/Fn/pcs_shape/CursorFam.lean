@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorData
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorQ
 public import LeanVM.Guest.CoreMode.HeapCSig
@@ -45,7 +46,7 @@ open LeanVM.Protocol.Verifier (gen)
 
 public section
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **A cursor value's offset at a row**, in the verifier's numbers. -/
 theorem curField_eq {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars)
@@ -67,7 +68,7 @@ theorem curField_eq {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars
 fold rounds return is that past the rounds' words. -/
 theorem fold_cursors {fn : Fn} {lv ls cur0 cur1 sel F : ℕ}
     (hd : foldDispB fn lv ls cur0 cur1 sel F = true) (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) (hf : coreProgram.find? f = some fn) {M : E}
     {q b : ℕ} (hb : b < 2 ^ 32) (hc : LoadHolds r.img.read (σ (.n lv)) lvCursor (M * gen ^ q))
     (hg : LoadHolds r.img.read (σ (.n ls)) lsGrind (gen ^ b)) :
@@ -93,7 +94,7 @@ theorem curs_lt : (∀ vc ∈ levelVals ++ levelCurs, vc.1 < CoreMode.GB) ∧
 
 /-- **Level `0`'s cursor family holds** at an honest instance of it. -/
 theorem level1_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node fn_idx% «pcs_level__L1_L6» σ bufs kids) :
     FamAt σ (Link1 r I.hdr.2) fun v x ↦
         curFam v 4 levelVals levelCurs (fn% «pcs_level__L1_L6») x := by
@@ -123,7 +124,7 @@ theorem level1_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
 
 /-- **A level between's cursor family holds** at an honest instance of it. -/
 theorem level0_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node fn_idx% «pcs_level__L0_L5» σ bufs kids) :
     FamAt σ (Link2 r I.hdr.2) fun v x ↦
         curFam v 5 levelVals levelCurs (fn% «pcs_level__L0_L5») x := by
@@ -158,7 +159,7 @@ theorem level0_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
 
 /-- **The final level's cursor family holds** at an honest instance of it. -/
 theorem final_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node fn_idx% «pcs_final» σ bufs kids) :
     FamAt σ (Link1 r I.hdr.2) fun v x ↦ curFam v 3 finalVals finalCurs (fn% «pcs_final») x := by
   obtain ⟨-, -, -, qf⟩ := cursorQ_all hS hr I hI

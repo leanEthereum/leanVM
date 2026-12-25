@@ -37,6 +37,8 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## Slices -/
 
 theorem subAt_self (W : List E) : SubAt W 0 W := fun j hj ↦ by
@@ -144,18 +146,18 @@ theorem openCur_one (n : ℕ) : openCur n 1 = levelWordsLen n 0 := by
 its query records and the run of its last permutation. -/
 theorem lo_get (n : ℕ) {Hs : List LevelHonest} {fps : List ℕ} {winss : List (List E)}
     (hf : fps.length = Hs.length) (hw : winss.length = Hs.length) {j : ℕ} (hj : j < Hs.length) :
-    (levelsOutL n 0 Hs fps winss)[3 * j]? =
+    (levelsOutL cert n 0 Hs fps winss)[3 * j]? =
         some (levelOodAt j (fps.getD j 0), Hs[j].oodW (levelVars n j)) ∧
-      (levelsOutL n 0 Hs fps winss)[3 * j + 1]? =
+      (levelsOutL cert n 0 Hs fps winss)[3 * j + 1]? =
         some (levelQueriesAt j (fps.getD j 0),
           levelQueriesW (levelPosW Hs[j] n j) (winss.getD j []) Hs[j].marks (Hs[j].folds j)) ∧
-      (levelsOutL n 0 Hs fps winss)[3 * j + 2]? =
-        some (levelFsAt j (fps.getD j 0),
+      (levelsOutL cert n 0 Hs fps winss)[3 * j + 2]? =
+        some (levelFsAt cert j (fps.getD j 0),
           cellsList (Hs[j].S6 (levelVars n j) (levelSqueezes n j))) := by
   have h := levelsOutL_drop n j 0 Hs fps winss hj hf hw
   rw [Nat.zero_add] at h
-  have e : ∀ r, (levelsOutL n 0 Hs fps winss)[3 * j + r]? =
-      ((levelsOutL n 0 Hs fps winss).drop (3 * j))[r]? := fun r ↦ List.getElem?_drop.symm
+  have e : ∀ r, (levelsOutL cert n 0 Hs fps winss)[3 * j + r]? =
+      ((levelsOutL cert n 0 Hs fps winss).drop (3 * j))[r]? := fun r ↦ List.getElem?_drop.symm
   refine ⟨?_, ?_, ?_⟩
   · rw [← Nat.add_zero (3 * j), e, h]
     rfl
@@ -168,7 +170,7 @@ theorem lo_get (n : ℕ) {Hs : List LevelHonest} {fps : List ℕ} {winss : List 
 level's start. -/
 theorem ld_get (n chainE curE : ℕ) {Hs : List LevelHonest} {fps : List ℕ}
     (hf : fps.length = Hs.length) {j : ℕ} (hj : j < Hs.length) :
-    (levelsDem n chainE 0 curE Hs fps)[2 * j]? =
+    (levelsDem cert n chainE 0 curE Hs fps)[2 * j]? =
         some (chainE + pcsLv * j + lvQueries, [ptr (levelQueriesAt j (fps.getD j 0)),
           Hs[j].lam (levelVars n j) (levelSqueezes n j),
           Hs[j].lamInv (levelVars n j) (levelSqueezes n j),
@@ -176,15 +178,15 @@ theorem ld_get (n chainE curE : ℕ) {Hs : List LevelHonest} {fps : List ℕ}
             Hs[j].lam (levelVars n j) (levelSqueezes n j) *
             Hs[j].lam (levelVars n j) (levelSqueezes n j) ^ levelQueries n j,
           ptr (levelOodAt j (fps.getD j 0))]) ∧
-      (levelsDem n chainE 0 curE Hs fps)[2 * j + 1]? =
-        some (chainE + pcsLv * j + pcsLv, [ptr (levelFsAt j (fps.getD j 0)),
+      (levelsDem cert n chainE 0 curE Hs fps)[2 * j + 1]? =
+        some (chainE + pcsLv * j + pcsLv, [ptr (levelFsAt cert j (fps.getD j 0)),
           ptr (curE + openCur n j + levelWordsLen n j),
           Hs[j].claim1 + Hs[j].lam (levelVars n j) (levelSqueezes n j) * Hs[j].y0,
           Hs[j].x0, Hs[j].x1]) := by
   have h := levelsDem_drop n chainE j 0 curE Hs fps hj hf
   rw [Nat.zero_add] at h
-  have e : ∀ r, (levelsDem n chainE 0 curE Hs fps)[2 * j + r]? =
-      ((levelsDem n chainE 0 curE Hs fps).drop (2 * j))[r]? := fun r ↦ List.getElem?_drop.symm
+  have e : ∀ r, (levelsDem cert n chainE 0 curE Hs fps)[2 * j + r]? =
+      ((levelsDem cert n chainE 0 curE Hs fps).drop (2 * j))[r]? := fun r ↦ List.getElem?_drop.symm
   refine ⟨?_, ?_⟩
   · rw [← Nat.add_zero (2 * j), e, h]
     rfl
@@ -194,17 +196,17 @@ theorem ld_get (n chainE curE : ℕ) {Hs : List LevelHonest} {fps : List ℕ}
 /-- The demands' words: ten a level. -/
 theorem length_levelsDem_words (n chainE : ℕ) : ∀ (Hs : List LevelHonest) (i curE : ℕ)
     (fps : List ℕ), fps.length = Hs.length →
-    ((levelsDem n chainE i curE Hs fps).flatMap (·.2)).length = 10 * Hs.length
+    ((levelsDem cert n chainE i curE Hs fps).flatMap (·.2)).length = 10 * Hs.length
   | [], _, _, [], _ => rfl
   | [], _, _, _ :: _, h => by simp at h
   | _ :: _, _, _, [], h => by simp at h
   | H :: Hs, i, curE, p :: ps, h => by
-    have e0 : levelsDem n chainE i curE (H :: Hs) (p :: ps) =
-        levelDem H n i (chainE + pcsLv * i) curE p ++
-          levelsDem n chainE (i + 1) (curE + levelWordsLen n i) Hs ps := rfl
+    have e0 : levelsDem cert n chainE i curE (H :: Hs) (p :: ps) =
+        levelDem cert H n i (chainE + pcsLv * i) curE p ++
+          levelsDem cert n chainE (i + 1) (curE + levelWordsLen n i) Hs ps := rfl
     rw [e0, List.flatMap_append, List.length_append,
       length_levelsDem_words n chainE Hs (i + 1) _ ps (by simpa using h),
-      show ((levelDem H n i (chainE + pcsLv * i) curE p).flatMap (·.2)).length = 10 from rfl,
+      show ((levelDem cert H n i (chainE + pcsLv * i) curE p).flatMap (·.2)).length = 10 from rfl,
       List.length_cons]
     omega
 
@@ -214,10 +216,10 @@ theorem length_levelsDem_words (n chainE : ℕ) : ∀ (Hs : List LevelHonest) (i
 demands' words from level `i`'s glue cells on, every entry of the demands is a slice of it. -/
 theorem held_levelsDem (n chainE : ℕ) {L : Layout} {W : List E} (hW : (chainE, W) ∈ L) :
     ∀ (Hs : List LevelHonest) (i curE : ℕ) (fps : List ℕ),
-      SubAt W (pcsLv * i + lvQueries) ((levelsDem n chainE i curE Hs fps).flatMap (·.2)) →
-      ∀ q ∈ levelsDem n chainE i curE Hs fps, Held L q
+      SubAt W (pcsLv * i + lvQueries) ((levelsDem cert n chainE i curE Hs fps).flatMap (·.2)) →
+      ∀ q ∈ levelsDem cert n chainE i curE Hs fps, Held L q
   | [], i, curE, fps, _, q, hq => by
-    have e : levelsDem n chainE i curE [] fps = [] := by cases fps <;> rfl
+    have e : levelsDem cert n chainE i curE [] fps = [] := by cases fps <;> rfl
     rw [e] at hq
     exact absurd hq List.not_mem_nil
   | _ :: _, _, _, [], _, q, hq => by
@@ -225,9 +227,9 @@ theorem held_levelsDem (n chainE : ℕ) {L : Layout} {W : List E} (hW : (chainE,
   | H :: Hs, i, curE, p :: ps, hs, q, hq => by
     have h10 : pcsLv = 10 := rfl
     have h5 : lvQueries = 5 := rfl
-    have e0 : levelsDem n chainE i curE (H :: Hs) (p :: ps) =
-        levelDem H n i (chainE + pcsLv * i) curE p ++
-          levelsDem n chainE (i + 1) (curE + levelWordsLen n i) Hs ps := rfl
+    have e0 : levelsDem cert n chainE i curE (H :: Hs) (p :: ps) =
+        levelDem cert H n i (chainE + pcsLv * i) curE p ++
+          levelsDem cert n chainE (i + 1) (curE + levelWordsLen n i) Hs ps := rfl
     rw [e0] at hq hs
     rw [List.flatMap_append] at hs
     have hg : SubAt W (pcsLv * i + lvQueries)
@@ -237,7 +239,7 @@ theorem held_levelsDem (n chainE : ℕ) {L : Layout} {W : List E} (hW : (chainE,
             H.lam (levelVars n i) (levelSqueezes n i) ^ levelQueries n i,
           ptr (levelOodAt i p)] := subAt_left (subAt_left hs)
     have hst : SubAt W (pcsLv * i + lvQueries + 5)
-        [ptr (levelFsAt i p), ptr (curE + levelWordsLen n i),
+        [ptr (levelFsAt cert i p), ptr (curE + levelWordsLen n i),
           H.claim1 + H.lam (levelVars n i) (levelSqueezes n i) * H.y0, H.x0, H.x1] :=
       subAt_right (xs := [ptr (levelQueriesAt i p), H.lam (levelVars n i) (levelSqueezes n i),
         H.lamInv (levelVars n i) (levelSqueezes n i),
@@ -253,7 +255,7 @@ theorem held_levelsDem (n chainE : ℕ) {L : Layout} {W : List E} (hW : (chainE,
     · refine held_levelsDem n chainE hW Hs (i + 1) _ ps ?_ q hq
       have := subAt_right hs
       have e : pcsLv * i + lvQueries +
-          ((levelDem H n i (chainE + pcsLv * i) curE p).flatMap (·.2)).length =
+          ((levelDem cert H n i (chainE + pcsLv * i) curE p).flatMap (·.2)).length =
           pcsLv * (i + 1) + lvQueries := by
         rw [show ((levelDem H n i (chainE + pcsLv * i) curE p).flatMap (·.2)).length = 10 from rfl,
           h10]
@@ -324,21 +326,21 @@ variable {L : Layout} {p1 : ℕ} {fps : List ℕ} {wins0 : List E} {winss : List
 
 /-- The levels' demands are held by the buffer `chain`. -/
 theorem held_dems
-    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
-    ∀ q ∈ levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps), Held L q :=
+    (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
+    ∀ q ∈ levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps), Held L q :=
   held_levelsDem n A.chainE hI.chain D.levels 0 A.streamE (p1 :: fps)
     (subAt_append_right (D.start0 A) _)
 
 theorem held_shape
-    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
+    (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
     ∀ q ∈ D.linShape A, Held L q := fun q hq ↦ by
   rw [List.mem_singleton.mp hq]
   exact Held.self hI.shape
 
 /-- **Level `0`'s words and demand are held.** -/
 theorem held_level0 (hF : D.Facts n)
-    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
-    ∀ q ∈ D.linLevel0 A n ++ levelDem D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1, Held L q := by
+    (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
+    ∀ q ∈ D.linLevel0 A n ++ levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1, Held L q := by
   intro q hq
   have hL := hF.count
   rcases List.mem_append.mp hq with hq | hq
@@ -356,11 +358,11 @@ theorem held_level0 (hF : D.Facts n)
 
 /-- **The first loop's words and demand are held**, with level `0`'s returned layout. -/
 theorem held_loop0 (hF : D.Facts n)
-    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L)
+    (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L)
     (hw0 : wins0.length = levelSqueezes n 0 * (192 / levelDepth n 0)) :
-    ∀ q ∈ D.linLoop0 A n p1 ++
-        levelsDem n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps,
-      Held (L ++ levelOutL D.H0 n 0 p1 wins0) q := by
+    ∀ q ∈ D.linLoop0 A n cert p1 ++
+        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps,
+      Held (L ++ levelOutL cert D.H0 n 0 p1 wins0) q := by
   intro q hq
   rcases List.mem_append.mp hq with hq | hq
   · rw [linLoop0] at hq
@@ -372,16 +374,16 @@ theorem held_loop0 (hF : D.Facts n)
       rw [openCur_one] at h
       exact (h q hq).mono fun x hx ↦ List.mem_append_left _ hx
     · rcases levelNext_sub (H := D.H0) (n := n) (i := 0) (p := p1) (rets := [])
-          (Lo := levelOutL D.H0 n 0 p1 wins0) ⟨rfl, wins0, hw0, rfl⟩ q hq with h | h
+          (Lo := levelOutL cert D.H0 n 0 p1 wins0) ⟨rfl, wins0, hw0, rfl⟩ q hq with h | h
       · exact Held.self (List.mem_append_right _ h)
       · exact (held_dems hI q (List.mem_append_left _ h)).mono fun x hx ↦ List.mem_append_left _ hx
   · exact (held_dems hI q (List.mem_append_right _ hq)).mono fun x hx ↦ List.mem_append_left _ hx
 
 /-- **The final level's words are held**, with the levels' returned layouts. -/
 theorem held_final (hF : D.Facts n)
-    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L)
+    (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L)
     (hf : (p1 :: fps).length = D.levels.length) (hw : (wins0 :: winss).length = D.levels.length)
-    {Lo : Layout} (hLo : Lo = levelsOutL n 0 D.levels (p1 :: fps) (wins0 :: winss)) :
+    {Lo : Layout} (hLo : Lo = levelsOutL cert n 0 D.levels (p1 :: fps) (wins0 :: winss)) :
     ∀ q ∈ D.linFinal A n Lo, Held (L ++ Lo) q := by
   subst hLo
   intro q hq
@@ -390,8 +392,8 @@ theorem held_final (hF : D.Facts n)
   have hc : levelCount n - 1 = D.Hs.length + 1 := by omega
   obtain ⟨-, -, hlo⟩ := lo_get n hf hw hj
   obtain ⟨-, hld⟩ := ld_get n A.chainE A.streamE hf hj
-  have hfs : fsAt (levelsOutL n 0 D.levels (p1 :: fps) (wins0 :: winss)) D.Hs.length =
-      levelFsAt D.Hs.length ((p1 :: fps).getD D.Hs.length 0) := by
+  have hfs : fsAt (levelsOutL cert n 0 D.levels (p1 :: fps) (wins0 :: winss)) D.Hs.length =
+      levelFsAt cert D.Hs.length ((p1 :: fps).getD D.Hs.length 0) := by
     rw [fsAt, List.getD_eq_getElem?_getD, hlo]
     rfl
   simp only [linFinal, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -402,7 +404,7 @@ theorem held_final (hF : D.Facts n)
     refine Prod.ext ?_ ?_
     · show A.chainE + pcsLv * D.Hs.length + pcsLv = A.chainE + pcsLv * (levelCount n - 1)
       rw [hc, Nat.mul_succ, Nat.add_assoc]
-    · show [ptr (levelFsAt D.Hs.length ((p1 :: fps).getD D.Hs.length 0)),
+    · show [ptr (levelFsAt cert D.Hs.length ((p1 :: fps).getD D.Hs.length 0)),
           ptr (A.streamE + openCur n D.Hs.length + levelWordsLen n D.Hs.length),
           D.lastH.claim1 + D.lastH.lam (levelVars n D.Hs.length) (levelSqueezes n D.Hs.length) *
             D.lastH.y0, D.lastH.x0, D.lastH.x1] = _
@@ -419,7 +421,7 @@ theorem held_final (hF : D.Facts n)
       fun x hx ↦ List.mem_append_left _ hx
 
 theorem held_plus
-    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
+    (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
     ∀ q ∈ D.linPlus A, Held L q := fun q hq ↦ by
   simp only [linPlus, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
@@ -428,11 +430,11 @@ theorem held_plus
 
 /-- **The second loop's words are held**, with the levels' returned layouts. -/
 theorem held_loop1 (hF : D.Facts n)
-    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L)
+    (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L)
     (hf : (p1 :: fps).length = D.levels.length) (hw : (wins0 :: winss).length = D.levels.length)
     (hwl : ∀ k < D.levels.length,
       ((wins0 :: winss).getD k []).length = levelSqueezes n k * (192 / levelDepth n k))
-    {Lo : Layout} (hLo : Lo = levelsOutL n 0 D.levels (p1 :: fps) (wins0 :: winss)) :
+    {Lo : Layout} (hLo : Lo = levelsOutL cert n 0 D.levels (p1 :: fps) (wins0 :: winss)) :
     ∀ q ∈ D.linLoop1 A n Lo, Held (L ++ Lo) q := by
   subst hLo
   intro q hq
@@ -446,11 +448,11 @@ theorem held_loop1 (hF : D.Facts n)
     omega
   obtain ⟨hlo0, hlo1, -⟩ := lo_get n hf hw hk'
   obtain ⟨hld, -⟩ := ld_get n A.chainE A.streamE hf hk'
-  have hoa : oodAt (levelsOutL n 0 D.levels (p1 :: fps) (wins0 :: winss)) k =
+  have hoa : oodAt (levelsOutL cert n 0 D.levels (p1 :: fps) (wins0 :: winss)) k =
       levelOodAt k ((p1 :: fps).getD k 0) := by
     rw [oodAt, List.getD_eq_getElem?_getD, hlo0]
     rfl
-  have hqa : qAt (levelsOutL n 0 D.levels (p1 :: fps) (wins0 :: winss)) k =
+  have hqa : qAt (levelsOutL cert n 0 D.levels (p1 :: fps) (wins0 :: winss)) k =
       levelQueriesAt k ((p1 :: fps).getD k 0) := by
     rw [qAt, List.getD_eq_getElem?_getD, hlo1]
     rfl
@@ -478,7 +480,7 @@ theorem held_loop1 (hF : D.Facts n)
 
 /-- **The four eq chains' words are held.** -/
 theorem held_eqs (hF : D.Facts n)
-    (hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
+    (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
     (∀ q ∈ D.linEq0 A n, Held L q) ∧ (∀ q ∈ D.linEq1 A n, Held L q) ∧
       (∀ q ∈ D.linEq2 A n, Held L q) ∧ ∀ q ∈ D.linEq3 A n, Held L q := by
   refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩

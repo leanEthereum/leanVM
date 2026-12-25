@@ -43,12 +43,14 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The loops -/
 
 /-- **`pcs_claim_loop0`, placed**: `p` pairs of elements `xs` at `el`, laid out in the cells `ws`
 from `cells[2]` with the carries `cs`, each pair's three cells and next carry as `pcs_pair` writes
 them; the loop pops the elements in order. -/
-def ClaimLoop0Placed : Prop :=
+def ClaimLoop0Placed (cert : FnId → V → ℕ) : Prop :=
   ∀ (p : ℕ) (xs ws cs : List E) (sqE elE cellsE carryE : ℕ) (Lin : Layout), 1 ≤ p → p ≤ 17 →
     xs.length = 2 * p → ws.length = 3 * p → cs.length = p + 1 →
     (∀ j < p,
@@ -61,21 +63,21 @@ def ClaimLoop0Placed : Prop :=
       cs.getD (j + 1) 0 =
         Sig.cellOf (rNat (xs.getD (2 * j + 1) 0)) (sNat (xs.getD (2 * j + 1) 0))) →
     (sqE, expTabAllWords) ∈ Lin → (elE, xs) ∈ Lin → (cellsE + 2, ws) ∈ Lin → (carryE, cs) ∈ Lin →
-    PlacedAt fn_idx% pcs_claim_loop0 Lin
+    PlacedAt cert fn_idx% pcs_claim_loop0 Lin
       [gen ^ 0, gen ^ p, ptr sqE * gen ^ winTabAt, ptr elE, ptr cellsE, ptr carryE] (Returns [])
       (.loop fn_idx% pcs_claim_loop0 0 p) (xs.map fun x ↦ ("pcs_elem", [x]))
 
 /-- **`pcs_claim_loop1`, placed**: the point's `n` coordinates `xs`, the elements from the second
 at `el`, copied to `point`, and the out-of-domain point of the root computed into `oodp` from the
 four words of its hashes' input. -/
-def ClaimLoop1Placed : Prop :=
+def ClaimLoop1Placed (cert : FnId → V → ℕ) : Prop :=
   ∀ (n : ℕ) (root : Digest320) (xs : List E) (c0 c1 c2 rend : E) (sqE pointE elE oodpE : ℕ)
     (Lin : Layout), 1 ≤ n → n ≤ 32 → xs.length = n →
     cellsBytes [c0, c1, c2, rend] = oodInput n root ++ List.replicate 11 0 →
     (c0.limb 2 = 0 ∧ c1.limb 2 = 0 ∧ c2.limb 2 = 0 ∧ rend.limb 2 = 0) →
     (sqE, expTabAllWords) ∈ Lin → (elE + 1, xs) ∈ Lin → (pointE, xs) ∈ Lin →
     (oodpE, oodPointWith (M := Id) keccakF1600 n root) ∈ Lin →
-    PlacedAt fn_idx% pcs_claim_loop1 Lin
+    PlacedAt cert fn_idx% pcs_claim_loop1 Lin
       [gen ^ 0, gen ^ n, ptr pointE, ptr elE, ptr oodpE, ptr sqE * gen ^ winTabAt, c0, c1, c2,
         rend] (Returns []) (.loop fn_idx% pcs_claim_loop1 0 n) []
 
@@ -134,30 +136,30 @@ theorem claimLeafWords_ok : (claimLeafWords fsFast).all (LeafWords.ok wcertFast)
 
 /-- **`pcs_lane`'s frame within its leaf's bound.** -/
 theorem lane_words_le {v : ℕ}
-    (hv : (Shp.leaf fn_idx% «pcs_lane» []).eval true wcertOf LeanVM.Guest.B2C.fs = some v) :
-    LeanVM.Guest.B2C.fs fn_idx% «pcs_lane» ≤ v := by
+    (hv : (Shp.leaf fn_idx% «pcs_lane» []).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
+    LeanVM.Guest.Deployed.fs fn_idx% «pcs_lane» ≤ v := by
   have h := claimLeafWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
   obtain ⟨v', hv', hle⟩ := LeafWords.le (List.all_eq_true.mp h _ List.mem_cons_self) true
-    LeanVM.Guest.B2C.fs (n := 0) (Nat.le_refl _) (by decide)
+    LeanVM.Guest.Deployed.fs (n := 0) (Nat.le_refl _) (by decide)
   rw [show (LeafWords.shp ⟨fn_idx% «pcs_lane», none, 0,
-    LeanVM.Guest.B2C.fs fn_idx% «pcs_lane», 0⟩ 0) = Shp.leaf fn_idx% «pcs_lane» [] from rfl,
+    LeanVM.Guest.Deployed.fs fn_idx% «pcs_lane», 0⟩ 0) = Shp.leaf fn_idx% «pcs_lane» [] from rfl,
     hv] at hv'
   obtain rfl := Option.some.inj hv'
   simpa using hle
 
 /-- **`pcs_odd_value`'s frame and `pcs_element`'s within its leaf's bound.** -/
 theorem odd_words_le {v : ℕ}
-    (hv : (Shp.leaf fn_idx% «pcs_odd_value» []).eval true wcertOf LeanVM.Guest.B2C.fs = some v) :
-    LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» +
-        LeanVM.Guest.B2C.fs fn_idx% «pcs_element» ≤ v := by
+    (hv : (Shp.leaf fn_idx% «pcs_odd_value» []).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
+    LeanVM.Guest.Deployed.fs fn_idx% «pcs_odd_value» +
+        LeanVM.Guest.Deployed.fs fn_idx% «pcs_element» ≤ v := by
   have h := claimLeafWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
   obtain ⟨v', hv', hle⟩ := LeafWords.le (List.all_eq_true.mp h _
-    (List.mem_cons_of_mem _ List.mem_cons_self)) true LeanVM.Guest.B2C.fs (n := 0)
+    (List.mem_cons_of_mem _ List.mem_cons_self)) true LeanVM.Guest.Deployed.fs (n := 0)
     (Nat.le_refl _) (by decide)
   rw [show (LeafWords.shp ⟨fn_idx% «pcs_odd_value», none, 0,
-    LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» + LeanVM.Guest.B2C.fs fn_idx% «pcs_element», 0⟩ 0) =
+    LeanVM.Guest.Deployed.fs fn_idx% «pcs_odd_value» + LeanVM.Guest.Deployed.fs fn_idx% «pcs_element», 0⟩ 0) =
       Shp.leaf fn_idx% «pcs_odd_value» [] from rfl, hv] at hv'
   obtain rfl := Option.some.inj hv'
   simpa using hle

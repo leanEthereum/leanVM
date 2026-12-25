@@ -48,6 +48,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## Shapes, entries and callees -/
 
 /-- **The shapes of `pcs_claim`'s callees**, in call order, `pcs_odd_value` among them at an odd
@@ -227,21 +229,21 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
     (hoodp : (oodpE, oodPointWith (M := Id) keccakF1600 n commitment.root) ∈ Lin)
     {v0 vk vs v1 : ℕ}
     (hv0 : (Shp.loop fn_idx% pcs_claim_loop0 0 (n / 2 + 1)).eval true wcertOf
-      LeanVM.Guest.B2C.fs = some v0)
+      LeanVM.Guest.Deployed.fs = some v0)
     (hvk : (Shp.leaf fn_idx% «pcs_keccak» [(1, (122 + 24 * n) / 136 / 2)]).eval true wcertOf
-      LeanVM.Guest.B2C.fs = some vk)
+      LeanVM.Guest.Deployed.fs = some vk)
     (hvs : (Shp.leaf fn_idx% «pcs_shake» [(1, (90 + 24 * n) / 136 / 2)]).eval true wcertOf
-      LeanVM.Guest.B2C.fs = some vs)
-    (hv1 : (Shp.loop fn_idx% pcs_claim_loop1 0 n).eval true wcertOf LeanVM.Guest.B2C.fs = some v1)
+      LeanVM.Guest.Deployed.fs = some vs)
+    (hv1 : (Shp.loop fn_idx% pcs_claim_loop1 0 n).eval true wcertOf LeanVM.Guest.Deployed.fs = some v1)
     (B : ℕ) :
-    KidsDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
+    KidsDTBR LeanVM.Guest.Deployed.fs cert 16
       (claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE outE
         (claimLay b commitment claim B outE ++ Lin) B)
       (fun rd ↦ (claimSpecs b n ((claimElements commitment claim).take (2 * (n / 2 + 1)))
         claim.value).map fun s t ↦
           (s.2 t ∧ t.pops coreProgram rd = s.1) ∧ t.Every (ExactAt coreProgram rd))
-      (claimBs b (LeanVM.Guest.B2C.fs fn_idx% «pcs_lane»)
-        (LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» + LeanVM.Guest.B2C.fs fn_idx% «pcs_element»)
+      (claimBs b (LeanVM.Guest.Deployed.fs fn_idx% «pcs_lane»)
+        (LeanVM.Guest.Deployed.fs fn_idx% «pcs_odd_value» + LeanVM.Guest.Deployed.fs fn_idx% «pcs_element»)
         v0 vk vs v1) := by
   have hlt := rootNats_lt commitment.root
   rw [hrs] at hlt
@@ -249,12 +251,12 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
   have hsq' : (sqE, expTabAllWords) ∈ claimLay b commitment claim B outE ++ Lin :=
     List.mem_append_right _ hsq
   -- the lanes
-  have lane : ∀ r, r < 2 ^ 64 → CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
+  have lane : ∀ r, r < 2 ^ 64 → CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16
       fn_idx% «pcs_lane» (claimLay b commitment claim B outE ++ Lin)
       [ptr sqE * gen ^ winTabAt, word r 0] (Returns (lanePieces r))
       (fun rd t ↦ ((Shp.leaf fn_idx% «pcs_lane» []).Holds coreProgram t ∧
         t.pops coreProgram rd = []) ∧ t.Every (ExactAt coreProgram rd))
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_lane») := fun r hr ↦
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_lane») := fun r hr ↦
     CompleteAtDTBR.leafEq (CompleteAtDTBR.ofPopsExactNil (pcs_lane_complete hr sqE _ hsq')) []
       (fun q hq ↦ absurd hq List.not_mem_nil)
   -- the pairs' loop
@@ -272,15 +274,15 @@ theorem claim_kids {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : 
       obtain ⟨x, -, rfl⟩ := List.mem_map.mp hq
       rfl) h)
   -- `pcs_odd_value`
-  have co : b = true → CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
+  have co : b = true → CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16
       fn_idx% «pcs_odd_value» (claimLay b commitment claim B outE ++ Lin)
       [ptr sqE * gen ^ winTabAt, ptr (outE + 6), ptr (B + 34 + 56 + (n / 2 + 1)),
         ptr (B + 34 + (11 + 3 * n) / 2)] (Returns [])
       (fun rd t ↦ ((Shp.leaf fn_idx% «pcs_odd_value» []).Holds coreProgram t ∧
         t.pops coreProgram rd = [("pcs_elem", [claim.value])]) ∧
         t.Every (ExactAt coreProgram rd))
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» +
-        LeanVM.Guest.B2C.fs fn_idx% «pcs_element») := by
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_odd_value» +
+        LeanVM.Guest.Deployed.fs fn_idx% «pcs_element») := by
     rintro rfl
     exact CompleteAtDTBR.leafEq (CompleteAtDTBR.ofPopsExact (pcs_odd_value_complete claim.value
       (carryCell (claimDigitsOf n commitment claim) (n / 2 + 1)) sqE _ _ _ _ hsq'
@@ -666,7 +668,7 @@ theorem pcs_claim_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hpoint : (pointE, claim.point.toList) ∈ Lin)
     (hoodp : (oodpE, oodPointWith (M := Id) keccakF1600 n commitment.root) ∈ Lin)
     (hout : (outE, (claimRecOf n commitment claim).cells) ∈ Lin) :
-    PlacedAt fn_idx% «pcs_claim» Lin
+    PlacedAt cert fn_idx% «pcs_claim» Lin
       [gen ^ (n - pcsMinVars), ptr sqE * gen ^ winTabAt, ptr pointE, ptr oodpE, ptr outE]
       (Returns []) (claimShp n)
       (LeanVM.Guest.Prover.pcsClaimHints n (claimBytes commitment claim)) := by
@@ -706,20 +708,20 @@ theorem pcs_claim_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment
   have hfl := List.all_eq_true.mp (List.all_eq_true.mp claim_flat _ hr) b hbm
   simp only [Bool.and_eq_true, List.isEmpty_iff] at hfl
   obtain ⟨⟨⟨⟨hflat, hnd⟩, -⟩, -⟩, haddr⟩ := hfl
-  refine CompleteAtDTBR.mono (node_complete (fs := LeanVM.Guest.B2C.fs)
-    (cert := LeanVM.Guest.B2C.cert) (find% «pcs_claim») (by decide +kernel) claim_pin 16 Lin
+  refine CompleteAtDTBR.mono (node_complete (fs := LeanVM.Guest.Deployed.fs)
+    (cert := cert) (find% «pcs_claim») (by decide +kernel) claim_pin 16 Lin
     [gen ^ (n - 16), ptr sqE * gen ^ winTabAt, ptr pointE, ptr oodpE, ptr outE] []
     (pre := claimPath (n - 16) b) (vs := claimRet) hflat hnd haddr claimSizes
     (fun _ ↦ claimOwnBufs commitment claim) (fun _ ↦ claimOwn_le h32 commitment claim)
     (fun fp ↦ claimKids b n r0 r1 r2 r3 r4 k0 k1 k2 s0 s1 s2 sqE pointE oodpE outE
-      (claimLay b commitment claim (fp + LeanVM.Guest.B2C.fs fn_idx% «pcs_claim») outE ++ Lin)
-      (fp + LeanVM.Guest.B2C.fs fn_idx% «pcs_claim»))
+      (claimLay b commitment claim (fp + LeanVM.Guest.Deployed.fs fn_idx% «pcs_claim») outE ++ Lin)
+      (fp + LeanVM.Guest.Deployed.fs fn_idx% «pcs_claim»))
     (claimSpecs b n ((claimElements commitment claim).take (2 * (n / 2 + 1))) claim.value)
-    (claimBs b (LeanVM.Guest.B2C.fs fn_idx% «pcs_lane»)
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» + LeanVM.Guest.B2C.fs fn_idx% «pcs_element»)
+    (claimBs b (LeanVM.Guest.Deployed.fs fn_idx% «pcs_lane»)
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_odd_value» + LeanVM.Guest.Deployed.fs fn_idx% «pcs_element»)
       v0 vk vs v1)
-    (claimKB b (LeanVM.Guest.B2C.fs fn_idx% «pcs_lane»)
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» + LeanVM.Guest.B2C.fs fn_idx% «pcs_element»)
+    (claimKB b (LeanVM.Guest.Deployed.fs fn_idx% «pcs_lane»)
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_odd_value» + LeanVM.Guest.Deployed.fs fn_idx% «pcs_element»)
       v0 vk vs v1)
     (claimPs b r0 r1 r2 r3 r4 ((claimElements commitment claim).take (2 * (n / 2 + 1)))
       claim.value)
@@ -741,8 +743,8 @@ theorem pcs_claim_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment
     have l2 := lane_words_le hvl2
     have l3 := lane_words_le hvl3
     have l4 := lane_words_le hvl4
-    have lo : b = true → LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» +
-        LeanVM.Guest.B2C.fs fn_idx% «pcs_element» ≤ vo := fun h ↦ odd_words_le (hvo h)
+    have lo : b = true → LeanVM.Guest.Deployed.fs fn_idx% «pcs_odd_value» +
+        LeanVM.Guest.Deployed.fs fn_idx% «pcs_element» ≤ vo := fun h ↦ odd_words_le (hvo h)
     cases b with
     | false =>
       simp only [claimSizes, claimKB, List.sum_cons, List.sum_nil, Bool.cond_true,
@@ -762,7 +764,7 @@ theorem pcs_claim_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment
       exact SameStreams.refl _
 
 /-- **`pcs_claim` is complete, placed, on every claim of a size of leanPCS.** -/
-theorem pcsClaimPlaced : PcsClaimPlaced :=
+theorem pcsClaimPlaced : PcsClaimPlaced cert :=
   fun _ h16 h32 commitment claim sqE pointE oodpE outE Lin hsq hpoint hoodp hout ↦
     pcs_claim_placed h16 h32 commitment claim sqE pointE oodpE outE Lin hsq hpoint hoodp hout
 

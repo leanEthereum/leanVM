@@ -185,7 +185,7 @@ theorem pops_of_valid_atoms {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
     have hw : walk σ fn.body = .ret ((atomsOf ss).map Ev.atom) vs := by
       rw [hbody]
       exact Memory.walk_atoms σ _ vs
-    rw [hw, LeanVM.Guest.Memory.Out.ret.injEq] at hwk
+    rw [hw, LeanVM.Core.Memory.Out.ret.injEq] at hwk
     obtain ⟨rfl, rfl⟩ := hwk
     rw [Memory.calls_atoms] at hk
     cases kids with

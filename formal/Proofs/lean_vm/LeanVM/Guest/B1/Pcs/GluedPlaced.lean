@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.GluedLeaves
 public import LeanVM.Guest.Budget.BoundedR
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Whir.Vanish
 import LeanVM.Core.Value.Bits
@@ -46,6 +47,8 @@ open LeanVM.Guest.B1.VerifySub (eqPrefixW eqChain_length eqc_kid_completeB regio
 open LeanPcs
 
 @[expose] public section
+
+variable {cert : FnId → V → ℕ}
 
 /-! ## The body -/
 
@@ -166,10 +169,10 @@ def gluedLeaves (m Q : ℕ) : List Shp :=
 inverses' leaf, `pcs_basis_row`'s exact words, `level_residual`'s leaf, `pcs_residual_slow`'s
 frame with the leaf of the slow sum it calls, and the chain's leaf. -/
 noncomputable def gluedWords (m Q : ℕ) : ℕ :=
-  B2C.fs fn_idx% «pcs_glued» + 82 +
+  Deployed.fs fn_idx% «pcs_glued» + 82 +
     (shpW (.leaf (vanishInvsNames.getD m 0) []) + (basisRowWords (m + 6) +
       (shpW (.leaf (lrNames.getD m 0) [(3, Q / resBatch), (4, Q % resBatch)]) +
-        (B2C.fs (slowNames.getD m 0) +
+        (Deployed.fs (slowNames.getD m 0) +
             shpW (.leaf (lrsNames.getD m 0) [(5, Q / resBatch), (6, Q % resBatch)]) +
           shpW (.leaf fn_idx% «eq_prefix_chain» [])))))
 
@@ -207,7 +210,8 @@ its counts' cells, the queries' positions and folds, the out-of-domain point, th
 coordinates `x`, each plus one, and the four cells of `acc`, the function's tree is a node of the
 leaves `gluedKidShps m Q`, pops nothing and is exact at every node, within `gluedWords m Q`. The
 folds are a function `fo` of the positions. -/
-theorem pcs_glued_placedMQ {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9 : Q < 2 ^ 9)
+theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9 : Q
+    < 2 ^ 9)
     (d : LevelData) (i : ℕ) (x : List E) {lamInv scale : E}
     (hli : d.lam ≠ 0 → lamInv = d.lam⁻¹)
     (hs : scale = d.lam * d.lam * d.lam ^ d.queries.length)
@@ -226,8 +230,8 @@ theorem pcs_glued_placedMQ {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9
       a0 + d.lam * eqEval d.oodPoint x +
         d.lam * d.lam * inducedWeight (m + 6) d.queries (powers d.lam d.queries.length) x,
       a1 + d.lam * d.lam * d.batched i * x.prod]) ∈ Lin)
-    (hW : ∀ s ∈ gluedLeaves m Q, (s.eval true wcertOf B2C.fs).isSome = true) :
-    CompleteAtDTBR B2C.fs B2C.cert 16 fn_idx% «pcs_glued» Lin
+    (hW : ∀ s ∈ gluedLeaves m Q, (s.eval true wcertOf Deployed.fs).isSome = true) :
+    CompleteAtDTBR Deployed.fs cert 16 fn_idx% «pcs_glued» Lin
       [ofK (addressOfIndex lvE), ofK (addressOfIndex lsE), ofK (addressOfIndex ptsE),
         ofK (addressOfIndex pts1E), ofK (addressOfIndex accE)] (Returns [])
       (fun rd t ↦ (FlatShape coreProgram fn_idx% «pcs_glued»
@@ -292,14 +296,14 @@ theorem pcs_glued_placedMQ {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9
     regionL_entry hq (by omega) (by rw [hlq]; omega)
   have hrp : ∀ t < m + 6, RegionL Lin (ptsE + t) := fun t ht ↦
     regionL_entry hpts (by omega) (by rw [hxl]; omega)
-  refine ((Digest.completeAt_selDTBRK (fs := B2C.fs) (cert := B2C.cert) hf' (by decide +kernel)
+  refine ((Digest.completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) hf' (by decide +kernel)
     16 Lin
     [ofK (addressOfIndex lvE), ofK (addressOfIndex lsE), ofK (addressOfIndex ptsE),
       ofK (addressOfIndex pts1E), ofK (addressOfIndex accE)] [] (pre := gluedPre) (vs := [])
     rfl rfl [27, 27, 28] (fun _ ↦ gluedOwn m d.lam d.oodPoint x)
     (fun _ ↦ .cons (by rw [hlv']; omega) (.cons (by rw [hlr']; omega)
       (.cons (by rw [hlo]; omega) .nil)))
-    (fun fp ↦ gluedKids m Q Lin (fp + B2C.fs fn_idx% «pcs_glued») queriesE ptsE pts1E oodE
+    (fun fp ↦ gluedKids m Q Lin (fp + Deployed.fs fn_idx% «pcs_glued») queriesE ptsE pts1E oodE
       d.lam lamInv (d.lam * d.lam * d.lam ^ Q) d.oodPoint x
       (fun k ↦ eOfNat (d.queries.getD k 0)) fo)
     (fun _ _ ↦ True)
@@ -310,12 +314,12 @@ theorem pcs_glued_placedMQ {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9
       (Shp.leaf fn_idx% «eq_prefix_chain» []).Holds coreProgram])
     [shpW (.leaf (vanishInvsNames.getD m 0) []), basisRowWords (m + 6),
       shpW (.leaf (lrNames.getD m 0) [(3, Q / resBatch), (4, Q % resBatch)]),
-      B2C.fs (slowNames.getD m 0) +
+      Deployed.fs (slowNames.getD m 0) +
         shpW (.leaf (lrsNames.getD m 0) [(5, Q / resBatch), (6, Q % resBatch)]),
       shpW (.leaf fn_idx% «eq_prefix_chain» [])]
     (shpW (.leaf (vanishInvsNames.getD m 0) []) + (basisRowWords (m + 6) +
       (shpW (.leaf (lrNames.getD m 0) [(3, Q / resBatch), (4, Q % resBatch)]) +
-        (B2C.fs (slowNames.getD m 0) +
+        (Deployed.fs (slowNames.getD m 0) +
             shpW (.leaf (lrsNames.getD m 0) [(5, Q / resBatch), (6, Q % resBatch)]) +
           shpW (.leaf fn_idx% «eq_prefix_chain» [])))))
     (fun fp ↦ ⟨fun _ ↦ ?_, fun _ ↦ ?_, fun _ ↦ ?_, fun _ ↦ ?_, fun _ ↦ ?_, trivial⟩)
@@ -350,7 +354,7 @@ theorem pcs_glued_placedMQ {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9
         rcases hq' with rfl | rfl
         exacts [gen_pow_eq_ofK _, gen_pow_eq_ofK _]
   · -- the slow sum
-    exact (residualSlow_placed hm hQ8 hQ20 (by norm_num) (zeroOf_01 _) hrq hrp
+    exact (residualSlow_placed hR hm hQ8 hQ20 (by norm_num) (zeroOf_01 _) hrq hrp
       (fun rd _ hL ↦ ⟨hpos rd hL, hxs rd hL⟩) hWs).leafR
       [(4, Q / resBatch), (5, Q % resBatch)] fun q hq' ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
@@ -403,7 +407,7 @@ theorem pcs_glued_placedMQ {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9
     match outs, ho with
     | [o0, o1, o2, o3, o4], ⟨h0, h1, h2, h3, h4, _⟩ =>
     let σ : Val := gluedVal lvE lsE ptsE pts1E accE queriesE oodE d.lam lamInv
-      (d.lam * d.lam * d.lam ^ Q) m Q (fp + B2C.fs fn_idx% «pcs_glued»)
+      (d.lam * d.lam * d.lam ^ Q) m Q (fp + Deployed.fs fn_idx% «pcs_glued»)
       [y1, t1, u1, y2, t2, u2, y3, t3, u3, y4, t4, u4]
       (d.lam * d.lam * d.lam ^ Q * ∏ t ∈ Finset.range (m + 6),
         (x.getD t 0 * word (vanishInv (lrVo (m + 6) + t)) 0))
@@ -425,7 +429,7 @@ theorem pcs_glued_placedMQ {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9
           ⟨fn_idx% «eq_prefix_chain», [.n 16, .n 6, .n 9, .n 3, .n 11], [], true⟩] := by
       rw [gluedPre_calls, hlog]
     have hcm : CallsMatch σ (flatCalls gluedPre σ)
-        (gluedKids m Q Lin (fp + B2C.fs fn_idx% «pcs_glued») queriesE ptsE pts1E oodE d.lam
+        (gluedKids m Q Lin (fp + Deployed.fs fn_idx% «pcs_glued») queriesE ptsE pts1E oodE d.lam
           lamInv (d.lam * d.lam * d.lam ^ Q) d.oodPoint x (fun k ↦ eOfNat (d.queries.getD k 0))
           fo) [o0, o1, o2, o3, o4] := by
       rw [hcalls]

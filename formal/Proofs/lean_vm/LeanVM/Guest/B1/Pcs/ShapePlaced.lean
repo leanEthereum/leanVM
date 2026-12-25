@@ -76,6 +76,8 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The leaf's words -/
 
 /-- The arms of `pcs_open`'s first dispatch, as the count's data lists them, are `shapeFns`. -/
@@ -83,7 +85,7 @@ theorem pcsShapeArms_eq : pcsShapeArms = shapeFns := by decide
 
 /-- **The arm's leaf has a bound**, at every size: an opening's shape has one. -/
 theorem shapeArm_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
-    ∃ v, (armShp pcsShapeArms (n - pcsMinVars) []).eval true wcertOf LeanVM.Guest.B2C.fs =
+    ∃ v, (armShp pcsShapeArms (n - pcsMinVars) []).eval true wcertOf LeanVM.Guest.Deployed.fs =
       some v := by
   have h := openingShp_words h16 h32
   rw [openingShp] at h
@@ -152,7 +154,7 @@ that hold the shape record of `2^n` words at `shapeE` and cover the record's buf
 theorem pcs_shape_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (shapeE : ℕ) (Lin : Layout)
     (hmem : ∀ rd, LowDef 16 rd → MemL rd Lin → ShapeAt rd (VerifySub.ptr shapeE) n)
     (hreg : ∀ k < shapeLen, RegionL Lin (shapeE + k)) :
-    PlacedAt (pcsShapeArms.getD (n - pcsMinVars) 0) Lin [VerifySub.ptr shapeE] (Returns [0])
+    PlacedAt cert (pcsShapeArms.getD (n - pcsMinVars) 0) Lin [VerifySub.ptr shapeE] (Returns [0])
       (armShp pcsShapeArms (n - pcsMinVars) []) [] := by
   obtain ⟨v, hv⟩ := shapeArm_words h16 h32
   have hi : n - pcsMinVars < shapeFns.length := by
@@ -162,7 +164,7 @@ theorem pcs_shape_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (shapeE : �
   refine placedAt_of_leaf hv le_rfl (fun _ h ↦ absurd h List.not_mem_nil) ?_
   rw [pcsShapeArms_eq] at hv ⊢
   refine pcs_shape_completeAt 16 hi shapeE Lin (fun rd hl hm ↦ ?_) hreg
-    fun rd t args rets hn hvd hb ↦ Shp.leaf_total_le LeanVM.Guest.B2C.fs_tailKey_le w_checked
+    fun rd t args rets hn hvd hb ↦ Shp.leaf_total_le LeanVM.Guest.Deployed.fs_tailKey_le w_checked
       w_handOk hv hn hvd hb fun _ h ↦ absurd h List.not_mem_nil
   rw [Nat.add_sub_cancel' h16]
   exact hmem rd hl hm

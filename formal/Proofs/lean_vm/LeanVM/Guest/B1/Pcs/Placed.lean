@@ -27,7 +27,7 @@ function, all of one form, `PlacedAt f Lin args Out S ps`:
 * `ps : List Pop` are the entries the call pops, in the order of `Spec/Guest/Prover.lean`'s honest
   pushes; the tree's pops agree with them stream by stream (`SameStreams`);
 * every node of the tree is exact (`ExactAt`);
-* the call takes at most the words of its shape (`Shp.eval true wcertOf B2C.fs`), at the deployed
+* the call takes at most the words of its shape (`Shp.eval true wcertOf Deployed.fs`), at the deployed
   frame sizes and certificates, on memories defined below `2^16`.
 
 `PlacedT S ps` is the tree's predicate, the one of `PcsCompleteW` at a shape. `PlacedAtF` is the
@@ -53,6 +53,8 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- **The tree of a placed lemma**, on a memory: it has the shape `S`, pops `ps` stream by stream
 and is exact at every node. -/
 def PlacedT (S : Shp) (ps : List Pop) (rd : Reader) (t : Tree) : Prop :=
@@ -61,20 +63,20 @@ def PlacedT (S : Shp) (ps : List Pop) (rd : Reader) (t : Tree) : Prop :=
 
 /-- **`f` is complete placed at `args`**, reading `Lin`, by a tree of the shape `S` popping `ps`,
 exact at every node, within the shape's words. -/
-def PlacedAt (f : FnId) (Lin : Layout) (args : List E) (Out : List E → Layout → Prop) (S : Shp)
+def PlacedAt (cert : FnId → V → ℕ) (f : FnId) (Lin : Layout) (args : List E) (Out : List E → Layout → Prop) (S : Shp)
     (ps : List Pop) : Prop :=
-  ∃ v, S.eval true wcertOf LeanVM.Guest.B2C.fs = some v ∧
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 f Lin args Out (PlacedT S ps) v
+  ∃ v, S.eval true wcertOf LeanVM.Guest.Deployed.fs = some v ∧
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 f Lin args Out (PlacedT S ps) v
 
 /-- **`PlacedAt`, the caller's words and the output read at the callee's frame pointer**
 (`CompleteAtFBT`): for a function that leaves, in the caller's memory, pointers into its own block
 (`pcs_level`, whose record holds its sponge's, its queries' and its out-of-domain point's). `Lin fp`
 is what the call reads and writes of the caller's memory when its frame is at `fp`, `Out fp` what it
 returns then. -/
-def PlacedAtF (f : FnId) (Lin : ℕ → Layout) (args : List E) (Out : ℕ → List E → Layout → Prop)
+def PlacedAtF (cert : FnId → V → ℕ) (f : FnId) (Lin : ℕ → Layout) (args : List E) (Out : ℕ → List E → Layout → Prop)
     (S : Shp) (ps : List Pop) : Prop :=
-  ∃ v, S.eval true wcertOf LeanVM.Guest.B2C.fs = some v ∧
-    CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 f Lin args Out (PlacedT S ps) v
+  ∃ v, S.eval true wcertOf LeanVM.Guest.Deployed.fs = some v ∧
+    CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 f Lin args Out (PlacedT S ps) v
 
 /-- **A leaf's placed lemma from its completeness with its pops and its exactness**: its shape
 holds of every valid tree at its words, whose arguments the shape's exponents name. -/
@@ -118,7 +120,7 @@ def pcsT (w : List (Bytes × Proof)) (t : Tree) : Prop :=
 
 /-- **The words of a statement's check**, its shape's: `PcsCompleteW`'s `B`. -/
 noncomputable def pcsB (w : List (Bytes × Proof)) : ℕ :=
-  ((statementShp (pcsSizes w)).eval true wcertOf LeanVM.Guest.B2C.fs).getD 0
+  ((statementShp (pcsSizes w)).eval true wcertOf LeanVM.Guest.Deployed.fs).getD 0
 
 /-- **The honest pushes of a raw statement**: `PcsCompleteW`'s `hints`. -/
 def pcsHints (_st : LeanPcs.Statement) (w : List (Bytes × Proof)) : List Pop :=
@@ -147,9 +149,9 @@ theorem pcsCompleteW_of_placed
       LeanPcs.statement (w.map (·.1)) = some st → (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) →
       ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
         (slotE, LeanVM.Guest.Prover.pcsStatementCells st) ∈ Lin →
-        PlacedAt fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
+        PlacedAt cert fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
           (Returns (pcsRets w)) (statementShp (pcsSizes w)) (pcsHints st w)) :
-    PcsCompleteW LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert pcsHints pcsT pcsB := by
+    PcsCompleteW LeanVM.Guest.Deployed.fs cert pcsHints pcsT pcsB := by
   intro st w hst hv sqE slotE Lin hsq hslot
   obtain ⟨v, hev, hc⟩ := h st w hst hv sqE slotE Lin hsq hslot
   rw [pcsB, hev, Option.getD_some]

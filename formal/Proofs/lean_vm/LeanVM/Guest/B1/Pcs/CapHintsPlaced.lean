@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Pcs.CapPlaced
 public import LeanVM.Guest.B1.Tables.FlatAtT
 public import LeanVM.Guest.B1.Common.MutePops
 public import LeanVM.Guest.Exact.Free
-import LeanVM.Guest.Bridge.Prefix
+import LeanVM.Guest.B1.Digest.ValidPops
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.Pow
 import LeanVM.Core.StmtsAppend
@@ -49,6 +49,8 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 open LeanPcs
 
 @[expose] public section
+
+variable {cert : FnId → V → ℕ}
 
 /-! ## The template -/
 
@@ -243,7 +245,7 @@ theorem chVal_fallPops {rd : Reader} {d capE flagsE height : ℕ} {ops : List Op
     (hfl : ReadsAt rd (ptr flagsE) (flagsBuf height d ops)) :
     FallPops rd (chVal d capE flagsE) ((chHints d).map Stmt.atom) (capPops height d ops) := by
   refine ⟨(chHints d).map Ev.atom, ?_, ?_, ?_⟩
-  · have h := Bridge.walk_atoms (chVal d capE flagsE) (chHints d) []
+  · have h := Digest.vp_walk_atoms (chVal d capE flagsE) [] (chHints d)
     rwa [List.append_nil] at h
   · exact List.filterMap_eq_nil_iff.mpr fun e he ↦ by
       obtain ⟨a, -, rfl⟩ := List.mem_map.mp he
@@ -258,11 +260,11 @@ cap pushes, by a tree of its shape that pops the two entries and is exact at eve
 theorem pcs_cap_hints_placed {p : FnId × ℕ} (hp : p ∈ capHintsNames) {height : ℕ}
     (hcd : p.2 ≤ height) {root : Digest320} {ops : List Opening}
     (hw : Walk treeHash root height ops) (hne : ops ≠ []) (Lin : Layout) {y : ℕ}
-    (hy : (Shp.leaf fn_idx% «pcs_cap» [(2, 2 ^ p.2)]).eval true wcertOf LeanVM.Guest.B2C.fs =
+    (hy : (Shp.leaf fn_idx% «pcs_cap» [(2, 2 ^ p.2)]).eval true wcertOf LeanVM.Guest.Deployed.fs =
       some y) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 p.1 Lin []
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 p.1 Lin []
       (CapOut height p.2 ops) (PlacedT (capShp p.1 p.2) (capPops height p.2 ops))
-      (LeanVM.Guest.B2C.fs p.1 + 8 * 2 ^ p.2 + y) := by
+      (LeanVM.Guest.Deployed.fs p.1 + 8 * 2 ^ p.2 + y) := by
   obtain ⟨fn, hf, hpar, hbody⟩ := chFound hp
   obtain ⟨hd2, hd7⟩ := capHints_depth hp
   have hpin : Stmt.blockNextOk isComputed pinsInverse fn.body = true := by
@@ -296,16 +298,16 @@ theorem pcs_cap_hints_placed {p : FnId × ℕ} (hp : p ∈ capHintsNames) {heigh
   have hmem : ∀ b rd, MemL rd (bufL b sizes own) →
       MemL rd [(b, capBuf height d ops), (b + 3 * 2 ^ (d + 1), flagsBuf height d ops)] :=
     fun _ _ h ↦ h
-  have h := completeAt_flatOutDTBR (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert) hf
+  have h := completeAt_flatOutDTBR (fs := LeanVM.Guest.Deployed.fs) (cert := cert) hf
     hloop 16 Lin []
-    (fun fp ↦ [ptr (fp + LeanVM.Guest.B2C.fs f), ptr (fp + LeanVM.Guest.B2C.fs f + 3 * 2 ^ d),
-      ptr (fp + LeanVM.Guest.B2C.fs f + 3 * 2 ^ (d + 1) + 2 ^ d)])
+    (fun fp ↦ [ptr (fp + LeanVM.Guest.Deployed.fs f), ptr (fp + LeanVM.Guest.Deployed.fs f + 3 * 2 ^ d),
+      ptr (fp + LeanVM.Guest.Deployed.fs f + 3 * 2 ^ (d + 1) + 2 ^ d)])
     (CapOut height d ops) (pre := chPre d) (vs := chRets) hbody rfl rfl sizes (fun _ ↦ own)
     (fun _ ↦ .cons (length_capBuf height d ops).le (.cons (length_flagsBuf height d ops).le .nil))
     (fun fp ↦ ⟨_, _, rfl, rfl⟩)
-    (fun fp ↦ [⟨fn_idx% «pcs_cap», true, [ptr (fp + LeanVM.Guest.B2C.fs f),
-      ptr (fp + LeanVM.Guest.B2C.fs f + 3 * 2 ^ (d + 1)), gen ^ 2 ^ d],
-      bufL (fp + LeanVM.Guest.B2C.fs f) sizes own, Returns []⟩])
+    (fun fp ↦ [⟨fn_idx% «pcs_cap», true, [ptr (fp + LeanVM.Guest.Deployed.fs f),
+      ptr (fp + LeanVM.Guest.Deployed.fs f + 3 * 2 ^ (d + 1)), gen ^ 2 ^ d],
+      bufL (fp + LeanVM.Guest.Deployed.fs f) sizes own, Returns []⟩])
     (fun rd σ ↦ FallPops rd σ ((chHints d).map Stmt.atom) (capPops height d ops))
     [fun t ↦ ∀ rd, PlacedT (.leaf fn_idx% «pcs_cap» [(2, 2 ^ d)]) [] rd t] [y] y
     (fun fp ↦ ⟨fun _ ↦ pcs_cap_placed_all hcd hw hne _ _ _ (fun rd hm ↦ by
@@ -343,7 +345,7 @@ theorem pcs_cap_hints_placed {p : FnId × ℕ} (hp : p ∈ capHintsNames) {heigh
       rw [← List.append_nil (capPops height d ops)]
       exact (SameStreams.of_eq rfl).append (hk0 rd).1.2
   · intro fp outs ho rd _ hB _
-    set capE := fp + LeanVM.Guest.B2C.fs f with hcE
+    set capE := fp + LeanVM.Guest.Deployed.fs f with hcE
     have hc : ReadsAt rd (ptr capE) (capBuf height d ops) := hB _ (hmc capE)
     have hfl : ReadsAt rd (ptr (capE + 3 * 2 ^ (d + 1))) (flagsBuf height d ops) :=
       hB _ (hmf capE)

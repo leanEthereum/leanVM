@@ -19,8 +19,8 @@ public section
 /-- **The level's count, query records and tables at every honest instance of `pcs_queries`**
 (`pqPre_all` on `pcs_shape`'s meaning, `Own.pcs_shape.shapeSound`, and the tables carried from
 `main`, `tabsAll`). -/
-theorem pqPre_honest {r : Ref} (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqPre r J :=
+theorem pqPre_honest {r : PRef} (hr : r.Ok) :
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, PqPre r J :=
   pqPre_all CoreMode.Own.pcs_shape.shapeSound tabsAll hr
 
 end

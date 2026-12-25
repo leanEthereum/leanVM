@@ -40,6 +40,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- `pcs_cap`, its loop and `pcs_cap_node` place nothing and call one another only. -/
 theorem pcs_cap_pure : coreProgram.PureIn
     [fn_idx% «pcs_cap», fn_idx% «pcs_cap_loop0», fn_idx% «pcs_cap_node»] :=
@@ -64,9 +66,9 @@ theorem pcs_cap_placed_all {cd height : ℕ} {root : Digest320} {ops : List Open
     (hmem : ∀ rd, MemL rd Lin → ReadsAt rd (ptr capE * gen ^ 3) (capCellsOf height cd ops) ∧
       LoadHolds rd (ptr flagsE) 1 1 ∧ ReadsAt rd (ptr flagsE * gen ^ 2) (capFlagsOf height cd ops))
     {v : ℕ}
-    (hev : (Shp.leaf fn_idx% «pcs_cap» [(2, 2 ^ cd)]).eval true wcertOf LeanVM.Guest.B2C.fs =
+    (hev : (Shp.leaf fn_idx% «pcs_cap» [(2, 2 ^ cd)]).eval true wcertOf LeanVM.Guest.Deployed.fs =
       some v) :
-    CompleteAtDTB LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_cap» Lin
+    CompleteAtDTB LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_cap» Lin
       [ptr capE, ptr flagsE, gen ^ 2 ^ cd] (Returns [])
       (fun t ↦ ∀ rd, PlacedT (.leaf fn_idx% «pcs_cap» [(2, 2 ^ cd)]) [] rd t) v := by
   have hargs : ∀ q ∈ [(2, 2 ^ cd)],
@@ -79,9 +81,9 @@ theorem pcs_cap_placed_all {cd height : ℕ} {root : Digest320} {ops : List Open
     pcs_cap_of_pushes hcd hw hne (hmem rd hm).2.1 (hmem rd hm).1 (hmem rd hm).2.2
   intro fp
   obtain ⟨n, Lown, rets, Lout, ho, hwi, hd, hn, hr⟩ :=
-    completeAt_of_rel_pureBat (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert)
+    completeAt_of_rel_pureBat (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
       pcs_cap_pure List.mem_cons_self hrel 16
-      (fun rd t hn hv hb ↦ Shp.leaf_total_le LeanVM.Guest.B2C.fs_tailKey_le w_checked w_handOk hev
+      (fun rd t hn hv hb ↦ Shp.leaf_total_le LeanVM.Guest.Deployed.fs_tailKey_le w_checked w_handOk hev
         hn hv hb hargs) fp
   refine ⟨n, Lown, rets, Lout, hn, ho, hwi, hd, fun rd hl hm ↦ ?_⟩
   obtain ⟨t, ht⟩ := hr rd hl hm

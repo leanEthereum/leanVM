@@ -39,6 +39,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- The entries `pcs_open` pops for an opening whose run read `read`: its scalars, zero padded to
 `PCS_STREAM_CAP`, then each level's Merkle hints. -/
 def pcsOpenHints (read : LeanPcs.Read) : List Pop :=
@@ -54,14 +56,14 @@ noncomputable def pcsOpenArgs (n crecE pointE oodpE sqE : ℕ) : List E :=
     VerifySub.ptr sqE * gen ^ winTabAt]
 
 /-- **`pcs_open` is complete, placed, on every accepted opening.** -/
-def PcsOpenPlaced : Prop :=
+def PcsOpenPlaced (cert : FnId → V → ℕ) : Prop :=
   ∀ (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) (proof : Proof) (read : LeanPcs.Read),
     LeanVM.Guest.Prover.pcsRead (claimBytes commitment claim) proof = some (n, read) →
     ∀ (sqE crecE pointE oodpE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
       (crecE, (claimRecOf n commitment claim).cells) ∈ Lin →
       (pointE, claim.point.toList) ∈ Lin →
       (oodpE, oodPointWith (M := Id) keccakF1600 n commitment.root) ∈ Lin →
-      PlacedAt fn_idx% «pcs_open» Lin (pcsOpenArgs n crecE pointE oodpE sqE) (Returns [])
+      PlacedAt cert fn_idx% «pcs_open» Lin (pcsOpenArgs n crecE pointE oodpE sqE) (Returns [])
         (openShp n) (pcsOpenHints read)
 
 end

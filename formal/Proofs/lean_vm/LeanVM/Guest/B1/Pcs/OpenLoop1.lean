@@ -46,6 +46,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## Bodies without a dispatch -/
 
 /-- A statement that is not a dispatch. -/
@@ -196,45 +198,45 @@ words, the loop is complete from level `i` within its frame, `pcs_glued`'s words
 tree whose callees are `pcs_glued`'s at level `i`'s shape and the rest's. -/
 theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : n ≤ 32)
     {Lin : Layout} {chainE levelsE ptE pt1E accE : ℕ}
-    (hkid : CompleteAtDTBR B2C.fs B2C.cert 16 fn_idx% «pcs_glued» Lin
+    (hkid : CompleteAtDTBR Deployed.fs cert 16 fn_idx% «pcs_glued» Lin
       (gluedArgs chainE levelsE ptE pt1E accE i) (Returns []) (PlacedT (gluedShp n i) []) a)
-    (hlast : c = 0 → r = B2C.fs (tailKey fn_idx% «pcs_open_loop1»))
-    (htail : 0 < c → CompleteAtLRDem B2C.fs B2C.cert 16 fn_idx% «pcs_open_loop1» (fun _ ↦ Lin)
+    (hlast : c = 0 → r = Deployed.fs (tailKey fn_idx% «pcs_open_loop1»))
+    (htail : 0 < c → CompleteAtLRDem Deployed.fs cert 16 fn_idx% «pcs_open_loop1» (fun _ ↦ Lin)
       (loop1Args n chainE levelsE ptE pt1E accE (i + 1)) Loop1Out
       (fun _ t ↦ (gluedsShp n c (i + 1)).Holds coreProgram t)
-      (c * B2C.fs fn_idx% «pcs_open_loop1» + B2C.fs (tailKey fn_idx% «pcs_open_loop1»))
+      (c * Deployed.fs fn_idx% «pcs_open_loop1» + Deployed.fs (tailKey fn_idx% «pcs_open_loop1»))
       (· ≤ r)) :
-    CompleteAtLRDem B2C.fs B2C.cert 16 fn_idx% «pcs_open_loop1» (fun _ ↦ Lin)
+    CompleteAtLRDem Deployed.fs cert 16 fn_idx% «pcs_open_loop1» (fun _ ↦ Lin)
       (loop1Args n chainE levelsE ptE pt1E accE i) Loop1Out
       (fun _ t ↦ (gluedsShp n (c + 1) i).Holds coreProgram t)
-      ((c + 1) * B2C.fs fn_idx% «pcs_open_loop1» + B2C.fs (tailKey fn_idx% «pcs_open_loop1»))
-      (· ≤ B2C.fs fn_idx% «pcs_open_loop1» + a + r) := by
+      ((c + 1) * Deployed.fs fn_idx% «pcs_open_loop1» + Deployed.fs (tailKey fn_idx% «pcs_open_loop1»))
+      (· ≤ Deployed.fs fn_idx% «pcs_open_loop1» + a + r) := by
   obtain ⟨fn, hf, hps, hb⟩ := openLoop1_body
   have hL : levelCount n ≤ 6 := by unfold levelCount; omega
   have hbody : fn.body = openLoop1Pre ++
       [.callIf (.n 28) fn_idx% «pcs_open_loop1» loop1TailArgs, .ret []] := by
     rw [hb, openLoop1Body_pre]
-  have hB : (c + 1) * B2C.fs fn_idx% «pcs_open_loop1» +
-      B2C.fs (tailKey fn_idx% «pcs_open_loop1») =
-      B2C.fs fn_idx% «pcs_open_loop1» + if decide (0 < c) = true then
-        c * B2C.fs fn_idx% «pcs_open_loop1» + B2C.fs (tailKey fn_idx% «pcs_open_loop1»)
-      else B2C.fs (tailKey fn_idx% «pcs_open_loop1») := by
+  have hB : (c + 1) * Deployed.fs fn_idx% «pcs_open_loop1» +
+      Deployed.fs (tailKey fn_idx% «pcs_open_loop1») =
+      Deployed.fs fn_idx% «pcs_open_loop1» + if decide (0 < c) = true then
+        c * Deployed.fs fn_idx% «pcs_open_loop1» + Deployed.fs (tailKey fn_idx% «pcs_open_loop1»)
+      else Deployed.fs (tailKey fn_idx% «pcs_open_loop1») := by
     by_cases h0 : 0 < c
     · rw [ite_eq_left (decide_eq_true h0), Nat.succ_mul]
       omega
     · obtain rfl : c = 0 := by omega
       simp
-  have hkd : CompleteAtDem B2C.fs B2C.cert 16 fn_idx% «pcs_glued» (fun _ ↦ Lin)
+  have hkd : CompleteAtDem Deployed.fs cert 16 fn_idx% «pcs_glued» (fun _ ↦ Lin)
       (gluedArgs chainE levelsE ptE pt1E accE i) Loop1Out (Loop1T n c i) a :=
     (CompleteAtDem.ofFBT (Lin := fun _ ↦ Lin) (Out := fun _ ↦ Returns [])
-      (show CompleteAtFBT B2C.fs B2C.cert 16 fn_idx% «pcs_glued» (fun _ ↦ Lin)
+      (show CompleteAtFBT Deployed.fs cert 16 fn_idx% «pcs_glued» (fun _ ↦ Lin)
         (gluedArgs chainE levelsE ptE pt1E accE i) (fun _ ↦ Returns [])
         (PlacedT (gluedShp n i) []) a from hkid)).mono (fun rd t ht ↦ by
       have h' := ht.1.1
       rw [gluedShp, Shp.Holds] at h'
       exact Or.inl ⟨name_of_flatShape h', ht.1.1⟩) le_rfl
   rw [hB]
-  refine CompleteAtLRDem.monoV (loop_stepDemK (fs := B2C.fs) (cert := B2C.cert) hf openLoop1_isLoop
+  refine CompleteAtLRDem.monoV (loop_stepDemK (fs := Deployed.fs) (cert := cert) hf openLoop1_isLoop
     16 (fun _ ↦ Lin) (loop1Args n chainE levelsE ptE pt1E accE i) hbody openLoop1Pre_flat
     openLoop1Pre_noLoadIte (fun _ _ ↦ []) (fun _ _ ↦ [])
     (fun _ _ q hq ↦ by simp at hq) (fun _ _ ↦ disj_nil)
@@ -244,22 +246,22 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
     (fun _ ↦ by simp [kidsDBound])
     (decide (0 < c)) (fun _ _ _ _ ↦ loop1Args n chainE levelsE ptE pt1E accE (i + 1))
     (fun _ _ _ _ _ ↦ Lin) Loop1Out (fun _ _ _ _ h ↦ h.1.1)
-    (c * B2C.fs fn_idx% «pcs_open_loop1» + B2C.fs (tailKey fn_idx% «pcs_open_loop1»)) (· ≤ r)
+    (c * Deployed.fs fn_idx% «pcs_open_loop1» + Deployed.fs (tailKey fn_idx% «pcs_open_loop1»)) (· ≤ r)
     (fun h _ _ _ _ ↦ (htail (of_decide_eq_true h)).mono
       (fun rd t ht ↦ by
         have h' := ht
         obtain ⟨c', rfl⟩ : ∃ c', c = c' + 1 := ⟨c - 1, by have := of_decide_eq_true h; omega⟩
         rw [gluedsShp, Shp.Holds] at h'
         exact Or.inr ⟨name_of_flatShape h', ht⟩) fun _ hx ↦ hx)
-    (· ≤ B2C.fs fn_idx% «pcs_open_loop1» + a + r)
+    (· ≤ Deployed.fs fn_idx% «pcs_open_loop1» + a + r)
     (fun x h1 h2 y hy ↦ by
       by_cases h0 : 0 < c
       · have := h1 (decide_eq_true h0)
-        show B2C.fs fn_idx% «pcs_open_loop1» + y + x ≤ _
+        show Deployed.fs fn_idx% «pcs_open_loop1» + y + x ≤ _
         omega
       · have hx := h2 (decide_eq_false h0)
         have := hlast (by omega)
-        show B2C.fs fn_idx% «pcs_open_loop1» + y + x ≤ _
+        show Deployed.fs fn_idx% «pcs_open_loop1» + y + x ≤ _
         omega)
     (fun _ _ _ _ _ ↦ []) (fun _ _ _ _ _ ↦ []) Loop1Out (fun _ _ _ _ ↦ True) ?_) ?_
   · -- the iteration
@@ -379,14 +381,14 @@ levels before the final one left: from `pcs_glued`'s placed lemma at each of the
 `Lin`, by a tree of the shape `gluedsShp n (c + 1) i`, within the shape's words. -/
 theorem openLoop1_complete {n : ℕ} (h32 : n ≤ 32) {Lin : Layout}
     {chainE levelsE ptE pt1E accE : ℕ}
-    (hkid : ∀ k, k + 1 < levelCount n → PlacedAt fn_idx% «pcs_glued» Lin
+    (hkid : ∀ k, k + 1 < levelCount n → PlacedAt cert fn_idx% «pcs_glued» Lin
       (gluedArgs chainE levelsE ptE pt1E accE k) (Returns []) (gluedShp n k) []) :
     ∀ (c i v : ℕ), i + c + 2 = levelCount n →
-      (gluedsShp n (c + 1) i).eval true wcertOf B2C.fs = some v →
-      CompleteAtLRDem B2C.fs B2C.cert 16 fn_idx% «pcs_open_loop1» (fun _ ↦ Lin)
+      (gluedsShp n (c + 1) i).eval true wcertOf Deployed.fs = some v →
+      CompleteAtLRDem Deployed.fs cert 16 fn_idx% «pcs_open_loop1» (fun _ ↦ Lin)
         (loop1Args n chainE levelsE ptE pt1E accE i) Loop1Out
         (fun _ t ↦ (gluedsShp n (c + 1) i).Holds coreProgram t)
-        ((c + 1) * B2C.fs fn_idx% «pcs_open_loop1» + B2C.fs (tailKey fn_idx% «pcs_open_loop1»))
+        ((c + 1) * Deployed.fs fn_idx% «pcs_open_loop1» + Deployed.fs (tailKey fn_idx% «pcs_open_loop1»))
         (· ≤ v) := by
   intro c
   induction c with
@@ -403,7 +405,7 @@ theorem openLoop1_complete {n : ℕ} (h32 : n ≤ 32) {Lin : Layout}
     rw [Shp.evalL] at hz
     obtain rfl : 0 = z := Option.some.inj hz
     rw [gluedsShp, Shp.eval] at hr
-    have hr' : B2C.fs (tailKey fn_idx% «pcs_open_loop1») = r := Option.some.inj hr
+    have hr' : Deployed.fs (tailKey fn_idx% «pcs_open_loop1») = r := Option.some.inj hr
     subst hr'
     obtain ⟨vi, hvi, hki⟩ := hkid i (by omega)
     obtain rfl : vi = a := Option.some.inj (hvi.symm.trans ha)

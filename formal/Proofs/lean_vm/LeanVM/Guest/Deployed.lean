@@ -31,7 +31,7 @@ index `j` (`coreOf j`, `Fn.id`). From them:
   helper's own pointer), which every function's frame holds (`tailN_le_all`, by the kernel).
   `fsN j` is `fs` by index.
 * `pathMax f op`: the most instructions of opcode `op` one path through `f`'s placed code runs
-  (`pmaxOf`, the back end's `Complete.pmaxP`), `main_loop2`'s separately counted arms
+  (`pmaxOf`, the back end's `Complete.pmaxP`), `main_loop3`'s separately counted arms
   (`Data.arms`) excluded. `cnt T op` counts, per instance of `T` that runs, its path's count
   (`pathCount`: `pathMax` and the counted arms its valuation picks), plus the jump table's `SET`s
   (`jtSets`).

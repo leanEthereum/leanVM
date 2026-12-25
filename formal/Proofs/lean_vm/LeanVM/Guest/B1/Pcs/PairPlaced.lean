@@ -43,6 +43,8 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## Words of a layout -/
 
 /-- A word of a run of a layout, as a load. -/
@@ -124,11 +126,11 @@ theorem pcs_pair_complete (x x' c : E) (sqE elE cellsE carryE : ℕ) (Lin : Main
     (hcells : (cellsE + 2, [c + word 0 1 * word (2 ^ 16 * pNat x) 0, Sig.cellOf (qNat x) (rNat x),
       Sig.cellOf (sNat x + 2 ^ 16 * pNat x') (qNat x')]) ∈ Lin)
     (hcarry : (carryE, [c, Sig.cellOf (rNat x') (sNat x')]) ∈ Lin) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_pair» Lin
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_pair» Lin
       [ptr sqE * gen ^ winTabAt, ptr elE, ptr cellsE, ptr carryE] (Returns [])
       (PopsExact [("pcs_elem", [x]), ("pcs_elem", [x'])])
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_pair» + 2 * LeanVM.Guest.B2C.fs fn_idx% «pcs_element») := by
-  have key := node_complete (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert)
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_pair» + 2 * LeanVM.Guest.Deployed.fs fn_idx% «pcs_element») := by
+  have key := node_complete (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
     (find% «pcs_pair») (by decide +kernel) pair_pin 16 Lin
     [ptr sqE * gen ^ winTabAt, ptr elE, ptr cellsE, ptr carryE] []
     (vs := retOf (Fn.body fn% «pcs_pair»)) pair_flat.1 pair_flat.2.1
@@ -138,8 +140,8 @@ theorem pcs_pair_complete (x x' c : E) (sqE elE cellsE carryE : ℕ) (Lin : Main
       ⟨fn_idx% «pcs_element», true, [ptr sqE * gen ^ winTabAt, x'], Lin,
         Returns (elementPieces x')⟩])
     [([], fun _ ↦ True), ([], fun _ ↦ True)]
-    [LeanVM.Guest.B2C.fs fn_idx% «pcs_element», LeanVM.Guest.B2C.fs fn_idx% «pcs_element»]
-    (LeanVM.Guest.B2C.fs fn_idx% «pcs_element» + (LeanVM.Guest.B2C.fs fn_idx% «pcs_element» + 0))
+    [LeanVM.Guest.Deployed.fs fn_idx% «pcs_element», LeanVM.Guest.Deployed.fs fn_idx% «pcs_element»]
+    (LeanVM.Guest.Deployed.fs fn_idx% «pcs_element» + (LeanVM.Guest.Deployed.fs fn_idx% «pcs_element» + 0))
     [("pcs_elem", [x]), ("pcs_elem", [x'])]
     (fun _ ↦ ⟨fun _ ↦ CompleteAtDTBR.ofPopsExactNil (pcs_element_complete x sqE Lin hsq),
       fun _ ↦ CompleteAtDTBR.ofPopsExactNil (pcs_element_complete x' sqE Lin hsq), trivial⟩)
@@ -272,20 +274,20 @@ theorem pcs_odd_value_complete (x c : E) (sqE elE carryE dstE : ℕ) (Lin : Main
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE, [x]) ∈ Lin) (hcarry : (carryE, [c]) ∈ Lin)
     (hdst : (dstE, [c + word 0 1 * word (2 ^ 16 * pNat x) 0, Sig.cellOf (qNat x) (rNat x),
       word (sNat x) 0]) ∈ Lin) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_odd_value» Lin
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_odd_value» Lin
       [ptr sqE * gen ^ winTabAt, ptr elE, ptr carryE, ptr dstE] (Returns [])
       (PopsExact [("pcs_elem", [x])])
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_odd_value» +
-          LeanVM.Guest.B2C.fs fn_idx% «pcs_element») := by
-  have key := node_complete (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert)
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_odd_value» +
+          LeanVM.Guest.Deployed.fs fn_idx% «pcs_element») := by
+  have key := node_complete (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
     (find% «pcs_odd_value») (by decide +kernel) odd_pin 16 Lin
     [ptr sqE * gen ^ winTabAt, ptr elE, ptr carryE, ptr dstE] []
     (vs := retOf (Fn.body fn% «pcs_odd_value»)) odd_flat.1 odd_flat.2.1
     odd_plain.2 [] (fun _ ↦ []) (fun _ ↦ List.Forall₂.nil)
     (fun _ ↦ [⟨fn_idx% «pcs_element», true, [ptr sqE * gen ^ winTabAt, x], Lin,
         Returns (elementPieces x)⟩])
-    [([], fun _ ↦ True)] [LeanVM.Guest.B2C.fs fn_idx% «pcs_element»]
-    (LeanVM.Guest.B2C.fs fn_idx% «pcs_element» + 0) [("pcs_elem", [x])]
+    [([], fun _ ↦ True)] [LeanVM.Guest.Deployed.fs fn_idx% «pcs_element»]
+    (LeanVM.Guest.Deployed.fs fn_idx% «pcs_element» + 0) [("pcs_elem", [x])]
     (fun _ ↦ ⟨fun _ ↦ CompleteAtDTBR.ofPopsExactNil (pcs_element_complete x sqE Lin hsq), trivial⟩)
     (fun _ ↦ le_rfl) (fun _ ↦ le_rfl)
     (fun _ k hk _ i hi ↦ by

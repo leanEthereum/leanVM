@@ -117,10 +117,10 @@ frame, the leaf's and the most words of a path, then the loop's last tail frame.
 theorem queries_words_le (i : ℕ) {w n : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (h1 : 1 ≤ n)
     (hn : n < 2 ^ 64 - 1) :
     ∃ v, (armShp (if i = 0 then pcsQueriesArms0 else pcsQueriesArms) (w - 1) [(5, n)]).eval true
-        wcertOf B2C.fs = some v ∧
-      B2C.fs (queriesFn i w) + pcsRec * (n + 1) +
-        (n * (B2C.fs (queriesLoopFn i w) + (B2C.fs (leafFn i) + pathMaxW B2C.fs w)) +
-          B2C.fs (tailKey (queriesLoopFn i w))) ≤ v := by
+        wcertOf Deployed.fs = some v ∧
+      Deployed.fs (queriesFn i w) + pcsRec * (n + 1) +
+        (n * (Deployed.fs (queriesLoopFn i w) + (Deployed.fs (leafFn i) + pathMaxW Deployed.fs w)) +
+          Deployed.fs (tailKey (queriesLoopFn i w))) ≤ v := by
   obtain ⟨i', hi', hi0, hlf, hfn⟩ := queriesFn_small i
   have hmem : queriesEntry fsFast i' w ∈
       (List.range 2).flatMap fun i ↦ (List.range' 1 4).map (queriesEntry fsFast i) :=
@@ -128,9 +128,9 @@ theorem queries_words_le (i : ℕ) {w n : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (
       ⟨w, by rw [List.mem_range'_1]; omega, rfl⟩⟩
   have hok := List.all_eq_true.mp queriesWords_ok _ hmem
   rw [fsFast_eq, wcertFast_eq] at hok
-  obtain ⟨v, hv, hle⟩ := LeafWords.le hok true B2C.fs (n := n) h1 hn
+  obtain ⟨v, hv, hle⟩ := LeafWords.le hok true Deployed.fs (n := n) h1 hn
   have harm : armShp (if i = 0 then pcsQueriesArms0 else pcsQueriesArms) (w - 1) [(5, n)] =
-      (queriesEntry B2C.fs i' w).shp n := by
+      (queriesEntry Deployed.fs i' w).shp n := by
     obtain ⟨a0, a1⟩ := queriesArms_eq w hw1 hw4
     rw [armShp, LeafWords.shp, queriesEntry]
     by_cases h : i = 0

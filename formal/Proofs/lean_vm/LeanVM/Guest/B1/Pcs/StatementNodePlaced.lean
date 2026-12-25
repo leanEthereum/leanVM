@@ -63,6 +63,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The claims' hashes and the statement's hints -/
 
 /-- The hashes of the claims `w`, each of its bytes. -/
@@ -235,30 +237,30 @@ of the shape `S1` popping `p1`, the next iteration's by one of `S2` popping `p2`
 last claim. The iteration is a node of the two. -/
 theorem stmtLoop_step {Bt Bp : ℕ} {Lin : Layout} {c k hlE : ℕ} {tabs : E} {S1 S2 : Shp}
     {p1 p2 : List Pop} (hk : k < 2 ^ 34) (hc : c + 1 ≤ k) (hp2 : c + 1 = k → p2 = [])
-    (htail : c + 1 < k → CompleteAtLR B2C.fs B2C.cert 16
+    (htail : c + 1 < k → CompleteAtLR Deployed.fs cert 16
       fn_idx% «verify_lean_pcs_statement_loop0» Lin (stmtLoopArgs (c + 1) k hlE tabs)
       (Returns []) (PlacedT S2 p2) (· ≤ Bt))
-    (hPT : CompleteAtDTBR B2C.fs B2C.cert 16 fn_idx% «pcs_claim_opening» Lin
+    (hPT : CompleteAtDTBR Deployed.fs cert 16 fn_idx% «pcs_claim_opening» Lin
       [ptr (hlE + 5 * c), tabs] (Returns []) (PlacedT S1 p1) Bp) :
-    CompleteAtLR B2C.fs B2C.cert 16 fn_idx% «verify_lean_pcs_statement_loop0» Lin
+    CompleteAtLR Deployed.fs cert 16 fn_idx% «verify_lean_pcs_statement_loop0» Lin
       (stmtLoopArgs c k hlE tabs) (Returns [])
       (PlacedT (.node fn_idx% «verify_lean_pcs_statement_loop0» 0 [S1, S2]) (p1 ++ p2))
-      (· ≤ B2C.fs fn_idx% «verify_lean_pcs_statement_loop0» +
+      (· ≤ Deployed.fs fn_idx% «verify_lean_pcs_statement_loop0» +
         (if c + 1 < k then Bt
-          else B2C.fs (tailKey fn_idx% «verify_lean_pcs_statement_loop0»)) + Bp) := by
+          else Deployed.fs (tailKey fn_idx% «verify_lean_pcs_statement_loop0»)) + Bp) := by
   obtain ⟨fn, hf, hps, hb⟩ := stmtLoop_body
   -- the rest of the loop
-  obtain ⟨Bt', hRest⟩ := completeAtLR_tail (fs := B2C.fs) (cert := B2C.cert)
+  obtain ⟨Bt', hRest⟩ := completeAtLR_tail (fs := Deployed.fs) (cert := cert)
     (g := fn_idx% «verify_lean_pcs_statement_loop0») (last := c + 1 = k)
     fun h ↦ htail (by omega)
-  refine ⟨B2C.fs fn_idx% «verify_lean_pcs_statement_loop0» + Bt', fun fp cur hcur ↦ ?_⟩
+  refine ⟨Deployed.fs fn_idx% «verify_lean_pcs_statement_loop0» + Bt', fun fp cur hcur ↦ ?_⟩
   -- the callee
   let ks : List Kid :=
     [⟨fn_idx% «pcs_claim_opening», true, [ptr (hlE + 5 * c), tabs], Lin, Returns []⟩]
-  have hokB : KidsDTBR B2C.fs B2C.cert 16 ks (fun rd ↦ [PlacedT S1 p1 rd]) [Bp] :=
+  have hokB : KidsDTBR Deployed.fs cert 16 ks (fun rd ↦ [PlacedT S1 p1 rd]) [Bp] :=
     ⟨fun _ ↦ hPT, trivial⟩
   obtain ⟨Nk, Lk, outs, hNB, hoo, hW, hD, -, hKids⟩ :=
-    B1.kidsFromInT_of_kidsDTBR (fs := B2C.fs) (cert := B2C.cert) 16 ks
+    B1.kidsFromInT_of_kidsDTBR (fs := Deployed.fs) (cert := cert) 16 ks
       (fun rd ↦ [PlacedT S1 p1 rd]) [Bp] hokB cur
   have hNB' : Nk ≤ Bp := by
     refine hNB.trans ?_
@@ -267,7 +269,7 @@ theorem stmtLoop_step {Bt Bp : ℕ} {Lin : Layout} {c k hlE : ℕ} {tabs : E} {S
   obtain rfl := List.eq_nil_of_length_eq_zero hl1
   obtain ⟨h1, -⟩ := hoo
   obtain ⟨nt, Lt, hlt, hBdt, hWt, hDt, hRt⟩ :=
-    hRest (fp + B2C.fs fn_idx% «verify_lean_pcs_statement_loop0») (cur + Nk) (by omega)
+    hRest (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement_loop0») (cur + Nk) (by omega)
   -- the layout
   refine ⟨Nk + nt, Lk ++ Lt, [], [], ?_, ⟨rfl, rfl⟩, ?_,
     by rw [List.nil_append]; exact disj_append hD hDt hW hWt le_rfl, fun rd hlow hm ↦ ?_⟩
@@ -303,7 +305,7 @@ theorem stmtLoop_step {Bt Bp : ℕ} {Lin : Layout} {c k hlE : ℕ} {tabs : E} {S
     rw [← hg]
     exact stmtLoop_callList σ
   have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := PlacedT S2 p2 rd)
-    (Ts := [PlacedT S1 p1 rd]) (fs := B2C.fs) (cert := B2C.cert) (σ := σ) (rd := rd)
+    (Ts := [PlacedT S1 p1 rd]) (fs := Deployed.fs) (cert := cert) (σ := σ) (rd := rd)
     (R := RegionL Lin) (D := RegionL []) (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp)
     (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := stmtLoopArgs c k hlE tabs)
     (Dk := fun i ↦ (fun _ ↦ False) i ∨ B1.outRegion ks [o1] i)
@@ -364,28 +366,28 @@ theorem _root_.LeanVM.Guest.Budget.Shp.eval_node2 {α : Bool} {cert : FnId → C
 openings the verifier accepts, on a layout holding the exponent table and the hashes' lanes at
 `hl`, from claim `c`, by a tree of the shape `claimsShp` of the sizes from `c`, popping the
 remaining claims' hints, exact at every node. -/
-theorem stmtLoop_chain (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
+theorem stmtLoop_chain (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert)
     {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true)
     (hk : w.length < 2 ^ 34) (sqE hlE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hhl : (hlE, hlWords w) ∈ Lin) : ∀ t c, c + 1 + t = w.length →
-    ∃ v, (claimsShp (pcsSizes (w.drop c))).eval true wcertOf B2C.fs = some v ∧
-      CompleteAtLR B2C.fs B2C.cert 16 fn_idx% «verify_lean_pcs_statement_loop0» Lin
+    ∃ v, (claimsShp (pcsSizes (w.drop c))).eval true wcertOf Deployed.fs = some v ∧
+      CompleteAtLR Deployed.fs cert 16 fn_idx% «verify_lean_pcs_statement_loop0» Lin
         (stmtLoopArgs c w.length hlE (ptr sqE * gen ^ winTabAt)) (Returns [])
         (PlacedT (claimsShp (pcsSizes (w.drop c)))
           ((w.drop c).flatMap fun o ↦ LeanVM.Guest.Prover.pcsOpeningHints o.1 o.2))
         (· ≤ v) := by
   -- one claim, given the rest
   have step : ∀ c (hc : c < w.length) (vr : ℕ),
-      (claimsShp (pcsSizes (w.drop (c + 1)))).eval true wcertOf B2C.fs = some vr →
-      (c + 1 = w.length → vr = B2C.fs (tailKey fn_idx% «verify_lean_pcs_statement_loop0»)) →
-      (c + 1 < w.length → CompleteAtLR B2C.fs B2C.cert 16
+      (claimsShp (pcsSizes (w.drop (c + 1)))).eval true wcertOf Deployed.fs = some vr →
+      (c + 1 = w.length → vr = Deployed.fs (tailKey fn_idx% «verify_lean_pcs_statement_loop0»)) →
+      (c + 1 < w.length → CompleteAtLR Deployed.fs cert 16
         fn_idx% «verify_lean_pcs_statement_loop0» Lin
         (stmtLoopArgs (c + 1) w.length hlE (ptr sqE * gen ^ winTabAt)) (Returns [])
         (PlacedT (claimsShp (pcsSizes (w.drop (c + 1))))
           ((w.drop (c + 1)).flatMap fun o ↦ LeanVM.Guest.Prover.pcsOpeningHints o.1 o.2))
         (· ≤ vr)) →
-      ∃ v, (claimsShp (pcsSizes (w.drop c))).eval true wcertOf B2C.fs = some v ∧
-        CompleteAtLR B2C.fs B2C.cert 16 fn_idx% «verify_lean_pcs_statement_loop0» Lin
+      ∃ v, (claimsShp (pcsSizes (w.drop c))).eval true wcertOf Deployed.fs = some v ∧
+        CompleteAtLR Deployed.fs cert 16 fn_idx% «verify_lean_pcs_statement_loop0» Lin
           (stmtLoopArgs c w.length hlE (ptr sqE * gen ^ winTabAt)) (Returns [])
           (PlacedT (claimsShp (pcsSizes (w.drop c)))
             ((w.drop c).flatMap fun o ↦ LeanVM.Guest.Prover.pcsOpeningHints o.1 o.2))
@@ -398,7 +400,7 @@ theorem stmtLoop_chain (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
     -- the claim's opening, on the caller's words
     have hlen := length_hlWords w
     have hll := length_digestLanes (digestOfBytes (h40 claimTag w[c].1))
-    have hPT : CompleteAtDTBR B2C.fs B2C.cert 16 fn_idx% «pcs_claim_opening» Lin
+    have hPT : CompleteAtDTBR Deployed.fs cert 16 fn_idx% «pcs_claim_opening» Lin
         [ptr (hlE + 5 * c), ptr sqE * gen ^ winTabAt] (Returns [])
         (PlacedT (openingShp (claimSize w[c].1))
           (LeanVM.Guest.Prover.pcsOpeningHints w[c].1 w[c].2))
@@ -449,11 +451,11 @@ theorem stmtLoop_chain (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
 /-- **The loop over the claims is complete, placed, from its first claim**: on at least one claim,
 each opening accepted, by a tree of the shape `claimsShp` of the claims' sizes, popping every
 claim's hints, exact at every node. -/
-theorem stmtLoop_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
+theorem stmtLoop_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert)
     {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) (h1 : 1 ≤ w.length)
     (hk : w.length < 2 ^ 34) (sqE hlE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hhl : (hlE, hlWords w) ∈ Lin) :
-    PlacedAt fn_idx% «verify_lean_pcs_statement_loop0» Lin
+    PlacedAt cert fn_idx% «verify_lean_pcs_statement_loop0» Lin
       (stmtLoopArgs 0 w.length hlE (ptr sqE * gen ^ winTabAt)) (Returns [])
       (claimsShp (pcsSizes w))
       (w.flatMap fun o ↦ LeanVM.Guest.Prover.pcsOpeningHints o.1 o.2) := by
@@ -510,13 +512,13 @@ statement, each opening accepted**: on a layout holding the exponent table and t
 three cells at `slot`, it returns `g^k` for its `k` claims, by a tree of the shape `statementShp`
 of the claims' sizes, exact at every node, within that shape's words, which pops the statement's
 hints (`Prover.pcsStatementHints`). -/
-theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced)
+theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert)
     (st : LeanPcs.Statement) (w : List (Bytes × Proof))
     (hst : LeanPcs.statement (w.map (·.1)) = some st)
     (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) (sqE slotE : ℕ) (Lin : Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hslot : (slotE, LeanVM.Guest.Prover.pcsStatementCells st) ∈ Lin) :
-    PlacedAt fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
+    PlacedAt cert fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
       (Returns (pcsRets w)) (statementShp (pcsSizes w)) (pcsHints st w) := by
   obtain ⟨fn, hf, hps, hb⟩ := stmt_body
   -- the claims' count
@@ -531,7 +533,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
   rw [pcsStatementCells_eq hst] at hslot
   -- the shape's words: the frame, the buffer, the loop's and the hash's
   have hbounds := pcsSizes_bounds hv
-  obtain ⟨vl, hvl⟩ : ∃ vl, (claimsShp (pcsSizes w)).eval true wcertOf B2C.fs = some vl :=
+  obtain ⟨vl, hvl⟩ : ∃ vl, (claimsShp (pcsSizes w)).eval true wcertOf Deployed.fs = some vl :=
     ⟨_, claimsShp_eval (row := fun n ↦ pcsOpenW.getD (n - pcsMinVars) 0) fun n hn ↦
       openingShp_words (hbounds n hn).1 (hbounds n hn).2⟩
   have hW0 := statementShp_nil_words
@@ -550,12 +552,12 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
   have hne : word 1 0 + gen ^ w.length ≠ 0 := by
     rw [word_one, ← pow_zero gen]
     exact gen_pow_add_ne (by omega) (by omega) (by omega)
-  refine ((Digest.completeAt_selDTBRK (fs := B2C.fs) (cert := B2C.cert) hf (by decide +kernel)
+  refine ((Digest.completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) hf (by decide +kernel)
     16 Lin (pcsCallArgs slotE sqE) (pcsRets w) (pre := stmtPre) (vs := [.n 13])
     rfl rfl [5 * pcsMaxClaims] (fun _ ↦ [hlWords w])
     (fun _ ↦ .cons (by rw [hlen]; omega) .nil)
-    (fun fp ↦ stmtKids w.length slotE sqE (fp + B2C.fs fn_idx% «verify_lean_pcs_statement»)
-      (bufL (fp + B2C.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims] [hlWords w]
+    (fun fp ↦ stmtKids w.length slotE sqE (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement»)
+      (bufL (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims] [hlWords w]
         ++ Lin))
     (fun _ σ ↦ σ (.n 2) = gen ^ (w.length - 1) ∧ σ (.n 11) ≠ 0)
     (fun rd ↦ [PlacedT (claimsShp (pcsSizes w))
@@ -576,8 +578,8 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
       (fun x hx ↦ by
         obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
         exact length_h40 _ _)
-      (fp + B2C.fs fn_idx% «verify_lean_pcs_statement») slotE
-      (bufL (fp + B2C.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims] [hlWords w]
+      (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») slotE
+      (bufL (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims] [hlWords w]
         ++ Lin)
       (List.mem_append_left _ (mem_bufL_head _ _ _ _ _)) (List.mem_append_right _ hslot)).at hvs
     rw [hlh] at h
@@ -595,11 +597,11 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
     obtain ⟨y1, t1, u1, c1, d1, f1⟩ := low_rangeChecked hlow hrck (by decide)
     match outs, ho with
     | [o0, o1], ⟨h0, h1', _⟩ =>
-    let σ : Val := stmtVal slotE sqE w.length (fp + B2C.fs fn_idx% «verify_lean_pcs_statement»)
+    let σ : Val := stmtVal slotE sqE w.length (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement»)
       [y1, t1, u1]
     have hcm : CallsMatch σ (flatCalls stmtPre σ)
-        (stmtKids w.length slotE sqE (fp + B2C.fs fn_idx% «verify_lean_pcs_statement»)
-          (bufL (fp + B2C.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims]
+        (stmtKids w.length slotE sqE (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement»)
+          (bufL (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») [5 * pcsMaxClaims]
             [hlWords w] ++ Lin)) [o0, o1] := by
       rw [stmt_calls]
       exact ⟨rfl, decide_eq_true hne, fun _ ↦ ⟨rfl, (h0 rfl).1.symm⟩, rfl, rfl,
@@ -647,8 +649,8 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced) (hopen : PcsO
 deployed frame sizes and certificates, by a tree of the statement's shape, popping its honest
 hints, exact at every node, within its shape's words: from the placed lemmas of `pcs_claim` and
 `pcs_open`. -/
-theorem pcsCompleteW_of_callees (hclaim : PcsClaimPlaced) (hopen : PcsOpenPlaced) :
-    PcsCompleteW B2C.fs B2C.cert pcsHints pcsT pcsB :=
+theorem pcsCompleteW_of_callees (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert) :
+    PcsCompleteW Deployed.fs cert pcsHints pcsT pcsB :=
   pcsCompleteW_of_placed (verify_lean_pcs_statement_placed hclaim hopen)
 
 end

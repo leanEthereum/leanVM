@@ -53,7 +53,7 @@ public section
 theorem openD_cell : openD = streamCell := streamCell_eq
 
 /-- **One header hop to the stream** is a link of one hop, from a frame with that header. -/
-theorem lkAt_link1 {r : Ref} {fp : ℕ} {h M : E}
+theorem lkAt_link1 {r : PRef} {fp : ℕ} {h M : E}
     (hhd : r.img.read (addressOfIndex (fp + 1)) = some h) (hl : Link1 r h M) :
     LkAt r.img.read 1 fp streamCell M := by
   obtain ⟨a, rfl, ha, hrd⟩ := hl
@@ -61,7 +61,7 @@ theorem lkAt_link1 {r : Ref} {fp : ℕ} {h M : E}
   exact ⟨a, hhd, ha, hrd⟩
 
 /-- **Two header hops to the stream** are a link of two hops. -/
-theorem lkAt_link2 {r : Ref} {fp : ℕ} {h M : E}
+theorem lkAt_link2 {r : PRef} {fp : ℕ} {h M : E}
     (hhd : r.img.read (addressOfIndex (fp + 1)) = some h) (hl : Link2 r h M) :
     LkAt r.img.read 2 fp streamCell M := by
   obtain ⟨b, h', rfl, hb, hrd, hl1⟩ := hl
@@ -111,7 +111,7 @@ theorem level_lk {f : FnId} {S : SemC} {h : ℕ} {fam : Fn → ℕ → CRes → 
     (hfn : coreProgram.find? f = some fn) (hloop : FnReg.lkLoops.lookup f = some pcsStreamCap)
     (hsem : FnReg.semOf f = some S) (hlk : S.lk = some (h + 1, streamCell, pcsStreamCap))
     (hcal : ∀ g ∈ Stmt.blockCallees fn.body, lkSemBits.testBit g = false)
-    (hfam : ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+    (hfam : ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node f σ bufs kids → r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 →
       ∃ M, LkAt r.img.read (h + 1) I.fp streamCell M ∧ ∀ (σ' : Val) (v : ℕ),
         (∀ x : V, x.idx < GB → σ' x = σ x) → σ' (.n v) = M → ∀ x, fam fn v x = true → x.Holds σ') :

@@ -40,6 +40,8 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The honest words -/
 
 /-- **What an accepted final level read and drew**, as its call sees it: the sponge `S` and the
@@ -137,7 +139,7 @@ tables, the fold challenges at `ptE` and, of the query records at `queriesE`, th
 positions, their windows' pointers, their marks and their folds, and each query's windows behind
 its pointer, the tree's call is complete, placed, at its shape, popping the level's Merkle hints,
 and returns the root's node. -/
-def FinalTreeKid (H : FinalHonest) (n : ℕ) : Prop :=
+def FinalTreeKid (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) : Prop :=
   ∀ (Lin : Layout) (sqE queriesE ptE : ℕ) (winsE : ℕ → ℕ),
     (sqE, expTabAllWords) ∈ Lin → (ptE, H.alphas) ∈ Lin →
     (queriesE, (finalPosW H n).take (levelQueries n (levelCount n - 1))) ∈ Lin →
@@ -148,7 +150,7 @@ def FinalTreeKid (H : FinalHonest) (n : ℕ) : Prop :=
     (∀ s < levelQueries n (levelCount n - 1),
       (winsE s, levelWinsW n (levelCount n - 1)
         (H.pos (levelDepth n (levelCount n - 1)) s)) ∈ Lin) →
-    PlacedAt fn_idx% «pcs_tree__L0_L5» Lin
+    PlacedAt cert fn_idx% «pcs_tree__L0_L5» Lin
       ([ptr queriesE, ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n (levelCount n - 1))
       (Returns (digestOdd H.root)) (treeShp n (levelCount n - 1))
       (Prover.pcsLevelHints (decide (levelCount n - 1 = 0)) H.openings)
@@ -164,7 +166,7 @@ and the closing rounds'); and the challenges it writes at `pt`, the level's then
 rounds'. It returns the closing claim and the polynomial at the closing challenges; its tree has
 the shape `finalShp n (levelCount n - 1)`, pops the level's Merkle hints and is exact at every
 node. -/
-def PcsFinalPlaced (H : FinalHonest) (n : ℕ) : Prop :=
+def PcsFinalPlaced (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) : Prop :=
   ∀ (lvE lsE ptE sqE fsE curE : ℕ) (Lin : Layout),
     (sqE, expTabAllWords) ∈ Lin →
     (lvE, [ptr fsE, ptr curE, H.claim, (rootScalars H.root).1, (rootScalars H.root).2]) ∈ Lin →
@@ -177,7 +179,7 @@ def PcsFinalPlaced (H : FinalHonest) (n : ℕ) : Prop :=
     (curE, foldWords (levelFoldGrind n (levelCount n - 1)) H.rounds ++
       (H.fold ++ [H.nn] ++ foldWords 0 H.crounds)) ∈ Lin →
     (ptE, H.alphas ++ H.tail) ∈ Lin →
-    PlacedAt fn_idx% «pcs_final» Lin
+    PlacedAt cert fn_idx% «pcs_final» Lin
       [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ (residualVars n - 1)]
       (Returns [H.claimF, multilinearEval H.fold H.tail]) (finalShp n (levelCount n - 1))
       (Prover.pcsLevelHints (decide (levelCount n - 1 = 0)) H.openings)

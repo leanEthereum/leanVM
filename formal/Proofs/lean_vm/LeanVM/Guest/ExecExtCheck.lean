@@ -13,7 +13,7 @@ public import LeanVM.Guest.ExecHeapCheckDefs
 # No `log2Ceil` over heap bits
 
 `noHeapLog2_core`, by the recursor's walk of each function's atoms (`Bridge.blockAll`) over ranges of
-functions, one theorem each, function 40 (`__loop2_main`, the largest) alone.
+functions, one theorem each, function 40 (`__loop3_main`, the largest) alone.
 -/
 
 set_option Elab.async false

@@ -51,6 +51,8 @@ open LeanPcs (h40 tag32 digestOfBytes)
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 variable {rd : Reader}
 
 /-! ## `pcs_pack` -/
@@ -65,7 +67,7 @@ theorem pcs_pack_completeAt (κ : ℕ) {Lin : Layout} {lanesE cellsE m : ℕ} {l
     (hm0 : 1 ≤ m) (hm : m < 2 ^ 64 - 1) (hls : 2 * m ≤ ls.length)
     (hmem : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ lanesE) (ls.map fun w ↦ ofK (K.ofLane w)) ∧
       ∀ j < m, LoadHolds rd (gen ^ cellsE) j (pairCell ls j)) :
-    CompleteAtDTB B2C.fs B2C.cert κ fn_idx% «pcs_pack» Lin [gen ^ lanesE, gen ^ cellsE, gen ^ m]
+    CompleteAtDTB Deployed.fs cert κ fn_idx% «pcs_pack» Lin [gen ^ lanesE, gen ^ cellsE, gen ^ m]
       (Returns []) (fun _ ↦ True) (packC + packS * m) :=
   (completeAt_of_rel_pureBat pack_pure List.mem_cons_self (fun rd hL ↦
     (pcs_pack_iff rd _ _ _ _).mpr ⟨rfl, m, hm, rfl, fun j hj ↦
@@ -172,7 +174,7 @@ theorem sn_static : NoWitG fn_idx% «pcs_statement» ∧ ExactOk fn_idx% «pcs_s
 
 /-- The words of `pcs_statement` at `k` claims. -/
 noncomputable def statementB (k : ℕ) : ℕ :=
-  B2C.fs fn_idx% «pcs_statement» + pcsStmtMsg +
+  Deployed.fs fn_idx% «pcs_statement» + pcsStmtMsg +
     (packC + packS * statementHalf k +
       (hashC fn_idx% «pcs_keccak» ktailFns + absorbIter * (statementWhole k / 2)))
 
@@ -216,7 +218,7 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     (hhl : (hlE, hashes.flatMap fun x ↦ digestLanes (digestOfBytes x)) ∈ Lin)
     (hslot : (slotE, LeanVM.Guest.Prover.cellsOfBytes
       (h40 statementTag hashes.flatten ++ List.replicate 8 0)) ∈ Lin) :
-    CompleteAtDTBR B2C.fs B2C.cert 16 fn_idx% «pcs_statement» Lin
+    CompleteAtDTBR Deployed.fs cert 16 fn_idx% «pcs_statement» Lin
       [gen ^ hlE, gen ^ slotE, gen ^ (hashes.length - 1)] (Returns [])
       (fun rd t ↦ t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd))
       (statementB hashes.length) := by
@@ -235,11 +237,11 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
   set d0 := cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [0])) false 0
   set d1 := cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [0])) false 1
   set d2 := cellN (spongeState 0x01 (tag32 statementTag ++ hashes.flatten ++ [1])) false 0
-  have key := completeAt_selDTBRK (fs := B2C.fs) (cert := B2C.cert) (find% «pcs_statement»)
+  have key := completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) (find% «pcs_statement»)
     sn_not_loop 16 Lin [gen ^ hlE, gen ^ slotE, gen ^ (k - 1)] [] (pre := snSel (k - 1)) (vs := [])
     hflat haddrs [pcsStmtMsg] (fun _ ↦ [statementCells hashes])
     (fun _ ↦ List.Forall₂.cons (by rw [hlenC]; simp only [pcsStmtMsg]; omega) List.Forall₂.nil)
-    (fun fp ↦ snKids hashes hlE (fp + B2C.fs fn_idx% «pcs_statement»)) (fun _ _ ↦ True)
+    (fun fp ↦ snKids hashes hlE (fp + Deployed.fs fn_idx% «pcs_statement»)) (fun _ _ ↦ True)
     (fun _ ↦ [fun _ ↦ True, fun _ ↦ True])
     [packC + packS * statementHalf k,
       hashC fn_idx% «pcs_keccak» ktailFns + absorbIter * (statementWhole k / 2)]
@@ -253,7 +255,7 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
   · -- `pcs_pack`
     refine (pcs_pack_completeAt 16 (ls := hashLanes hashes) (by rw [hhalf]; omega)
       (by rw [hhalf]; omega) (by rw [hlanes, hhalf]; omega) fun rd hL ↦ ?_).toR
-    have hm : ReadsAt rd (gen ^ (fp + B2C.fs fn_idx% «pcs_statement»)) (statementCells hashes) :=
+    have hm : ReadsAt rd (gen ^ (fp + Deployed.fs fn_idx% «pcs_statement»)) (statementCells hashes) :=
       Da.reads_of_memL hL (List.mem_cons_of_mem _ (List.mem_singleton_self _))
     refine ⟨Da.reads_of_memL hL List.mem_cons_self, fun j hj ↦ ?_⟩
     rw [pow_add]
@@ -261,8 +263,8 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
   · -- `pcs_keccak`
     have h := pcs_keccak_counter_completeAt hok hpm hlc (statementCells_tops hashes)
       (statement_holdsBytes hb40)
-      (msgE := fp + B2C.fs fn_idx% «pcs_statement»)
-      (Lin := [(fp + B2C.fs fn_idx% «pcs_statement», statementCells hashes)])
+      (msgE := fp + Deployed.fs fn_idx% «pcs_statement»)
+      (Lin := [(fp + Deployed.fs fn_idx% «pcs_statement», statementCells hashes)])
       fun _ hL ↦ Da.reads_of_memL hL (List.mem_singleton_self _)
     exact CompleteAtDTBR.mono (T := exT) h (hash_bound _ _ _).le fun _ _ _ ↦ trivial
   · -- the callees read the caller's words and the message
@@ -290,7 +292,7 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
       exact hm
   -- the honest valuation
   intro fp outs ho rd hlow hB hLin hKF
-  set c := fp + B2C.fs fn_idx% «pcs_statement» with hc
+  set c := fp + Deployed.fs fn_idx% «pcs_statement» with hc
   obtain ⟨o1, o2, rfl⟩ : ∃ a b, outs = [a, b] := by
     rcases outs with _ | ⟨a, _ | ⟨b, _ | ⟨_, _⟩⟩⟩
     all_goals first | exact ⟨a, b, rfl⟩ | exact (show False from ho).elim |
@@ -412,7 +414,7 @@ theorem pcs_statement_placed {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
     (Lin : Layout) (hhl : (hlE, hashes.flatMap fun x ↦ digestLanes (digestOfBytes x)) ∈ Lin)
     (hslot : (slotE, LeanVM.Guest.Prover.cellsOfBytes
       (h40 statementTag hashes.flatten ++ List.replicate 8 0)) ∈ Lin) :
-    PlacedAt fn_idx% «pcs_statement» Lin
+    PlacedAt cert fn_idx% «pcs_statement» Lin
       [VerifySub.ptr hlE, VerifySub.ptr slotE, gen ^ (hashes.length - 1)] (Returns [])
       (.leaf fn_idx% «pcs_statement» []) [] := by
   obtain ⟨v, hv, hle⟩ := pcsStatement_words_le

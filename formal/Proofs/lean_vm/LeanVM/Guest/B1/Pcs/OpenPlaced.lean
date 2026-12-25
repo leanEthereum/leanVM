@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Pcs.OpenSigma
 public import LeanVM.Guest.B1.Pcs.OpenData
 import LeanVM.Guest.B1.Pcs.OpenSound
-import LeanVM.Guest.B2C.RunsFit
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Common.Find
 
 /-!
@@ -43,15 +43,17 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 theorem open_notLoop : coreProgram.loop fn_idx% «pcs_open» = false := by decide +kernel
 
 /-- The words of `pcs_open`'s buffers: the shape's bound. -/
 theorem openSizes_sum : openSizes.sum = openHeap := by decide
 
 /-- Where `pcs_open`'s words lie, the function entered at `fp`. -/
-def adrAt (sqE crecE pointE oodpE fp : ℕ) : OpenAdr :=
-  ⟨sqE, crecE, pointE, oodpE, fp + B2C.fs fn_idx% «pcs_open»,
-    fp + B2C.cert fn_idx% «pcs_open» (.n 38)⟩
+def adrAt (cert : FnId → V → ℕ) (sqE crecE pointE oodpE fp : ℕ) : OpenAdr :=
+  ⟨sqE, crecE, pointE, oodpE, fp + Deployed.fs fn_idx% «pcs_open»,
+    fp + cert fn_idx% «pcs_open» (.n 38)⟩
 
 namespace OpenDat
 
@@ -61,16 +63,16 @@ variable {D : OpenDat} {n : ℕ}
 levels' and the final level's placed statements, on a layout holding the tables, the claim's
 record, its point and the out-of-domain point, by a tree of the shape `openShp n` that pops the
 scalars then every level's Merkle hints and is exact at every node, within the shape's words. -/
-theorem placed (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
-    (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k → PcsLevelPlaced H n k)
-    (hfin : PcsFinalPlaced D.F n)
+theorem placed (hDR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
+    (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k → PcsLevelPlaced cert H n k)
+    (hfin : PcsFinalPlaced cert D.F n)
     (hch : ChainC n 1 (D.H0.S6 (levelVars n 0) (levelSqueezes n 0))
       (D.H0.claim1 + D.H0.lam (levelVars n 0) (levelSqueezes n 0) * D.H0.y0)
       (rootOfScalars (D.H0.x0, D.H0.x1)) D.Hs D.F)
     (hx1 : D.H0.x1.c2 = 0) {crec : List E} (hR : D.Rec crec) {sqE crecE pointE oodpE : ℕ}
     {Lin : Layout} (hsq : (sqE, expTabAllWords) ∈ Lin) (hcrec : (crecE, crec) ∈ Lin)
     (hpoint : (pointE, D.point) ∈ Lin) (hoodp : (oodpE, D.oodp) ∈ Lin) :
-    PlacedAt fn_idx% «pcs_open» Lin (pcsOpenArgs n crecE pointE oodpE sqE) (Returns [])
+    PlacedAt cert fn_idx% «pcs_open» Lin (pcsOpenArgs n crecE pointE oodpE sqE) (Returns [])
       (openShp n) (("pcs_stream", D.stream) :: Prover.pcsMerkleHints true D.ops) := by
   obtain ⟨fn, hfind, hps, hbody⟩ := open_body
   have hL := hF.count
@@ -90,32 +92,32 @@ theorem placed (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
   have e10 : w9 = 0 := by
     rw [Shp.evalL] at hw9
     exact (Option.some.inj hw9).symm
-  have hev : (openShp n).eval true wcertOf B2C.fs =
-      some (B2C.fs fn_idx% «pcs_open» + openHeap + vk) := by
+  have hev : (openShp n).eval true wcertOf Deployed.fs =
+      some (Deployed.fs fn_idx% «pcs_open» + openHeap + vk) := by
     rw [openShp, Shp.eval, hvk, Option.map_some, Bool.cond_true]
   refine ⟨_, hev, ?_⟩
   -- the frame run fits the frame
-  have hfit : B2C.cert fn_idx% «pcs_open» (.n 38) + 13 ≤ B2C.fs fn_idx% «pcs_open» :=
-    B2C.runsFit _ fn hfind (.n 54) (.n 38) (vRun 39 12) (Lift.mem_blockAtoms (by
+  have hfit : cert fn_idx% «pcs_open» (.n 38) + 13 ≤ Deployed.fs fn_idx% «pcs_open» :=
+    hDR.fit _ fn hfind (.n 54) (.n 38) (vRun 39 12) (mem_blockAtoms (by
       rw [hbody]
       exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_append_right _
           (List.mem_append_right _ List.mem_cons_self)))))))
   have hfw : ∀ (fp : ℕ) (_ : List ℕ), Within (([] : Layout) ++
-      [(fp + B2C.cert fn_idx% «pcs_open» (.n 38), cellsList D.H0.S)]) fp
-      (B2C.fs fn_idx% «pcs_open») := by
+      [(fp + cert fn_idx% «pcs_open» (.n 38), cellsList D.H0.S)]) fp
+      (Deployed.fs fn_idx% «pcs_open») := by
     intro fp _ q hq
     rw [List.nil_append, List.mem_singleton] at hq
     subst hq
     exact ⟨Nat.le_add_right _ _, by
-      show fp + B2C.cert fn_idx% «pcs_open» (.n 38) + 13 ≤ fp + B2C.fs fn_idx% «pcs_open»
+      show fp + cert fn_idx% «pcs_open» (.n 38) + 13 ≤ fp + Deployed.fs fn_idx% «pcs_open»
       omega⟩
   -- the callees' words are the shape's kids'
-  have hkB : ∀ fp, kidsOBound B2C.fs (D.kidsO (adrAt sqE crecE pointE oodpE fp) n)
+  have hkB : ∀ fp, kidsOBound Deployed.fs (D.kidsO (adrAt cert sqE crecE pointE oodpE fp) n cert)
       [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9] ≤ vk := by
     intro fp
     have ev2 : (if (!D.Hs.isEmpty) = true then v2
-        else B2C.fs (tailKey fn_idx% «pcs_open_loop0»)) = v2 := by
+        else Deployed.fs (tailKey fn_idx% «pcs_open_loop0»)) = v2 := by
       by_cases h : (!D.Hs.isEmpty) = true
       · exact ite_eq_left h
       · rw [ite_eq_right h]
@@ -132,12 +134,12 @@ theorem placed (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
         rw [hz, levelsShp, Shp.eval, Bool.cond_true] at h2
         exact Option.some.inj h2
     show v0 + (v1 + ((if (!D.Hs.isEmpty) = true then v2
-      else B2C.fs (tailKey fn_idx% «pcs_open_loop0»)) +
+      else Deployed.fs (tailKey fn_idx% «pcs_open_loop0»)) +
         (v3 + (v4 + (v5 + (v6 + (v7 + (v8 + (v9 + 0))))))))) ≤ vk
     rw [ev2]
     omega
   have hown : ∀ (fp : ℕ) (_ : List ℕ) (_ : List (List E × Layout)) (dems : List Layout),
-      List.Forall₂ (fun c s ↦ c.length ≤ s) (D.own (adrAt sqE crecE pointE oodpE fp) dems)
+      List.Forall₂ (fun c s ↦ c.length ≤ s) (D.own (adrAt cert sqE crecE pointE oodpE fp) dems)
         openSizes := by
     intro fp _ _ dems
     rw [own, openSizes]
@@ -150,20 +152,20 @@ theorem placed (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
     · rw [hF.acc_len]
       show _ ≤ 12
       omega
-  have hC := completeAt_flatDemO (fs := B2C.fs) (cert := B2C.cert) hfind open_notLoop 16
+  have hC := completeAt_flatDemO (fs := Deployed.fs) (cert := cert) hfind open_notLoop 16
     (fun _ ↦ Lin) (pcsOpenArgs n crecE pointE oodpE sqE) (pre := openPre) (vs := [])
     (hbody.trans openBody_pre) openPre_flat openPre_noLoadIte openSizes
-    (fun _ _ ↦ []) (fun fp _ ↦ [(fp + B2C.cert fn_idx% «pcs_open» (.n 38), cellsList D.H0.S)])
+    (fun _ _ ↦ []) (fun fp _ ↦ [(fp + cert fn_idx% «pcs_open» (.n 38), cellsList D.H0.S)])
     hfw (fun _ _ ↦ List.pairwise_singleton _ _)
-    (fun fp ↦ D.kidsO (adrAt sqE crecE pointE oodpE fp) n)
+    (fun fp ↦ D.kidsO (adrAt cert sqE crecE pointE oodpE fp) n cert)
     [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9] vk (OpenKidT n D.ops)
-    (fun _ ↦ kidsO_dem h16 h32 hF hlev hfin hch hx1 h0 h1 h2 h3 h4 h5 h6 h7 h8 h9) hkB
-    (fun fp _ _ dems ↦ D.own (adrAt sqE crecE pointE oodpE fp) dems) hown
+    (fun _ ↦ kidsO_dem hDR h16 h32 hF hlev hfin hch hx1 h0 h1 h2 h3 h4 h5 h6 h7 h8 h9) hkB
+    (fun fp _ _ dems ↦ D.own (adrAt cert sqE crecE pointE oodpE fp) dems) hown
     (fun _ _ _ _ ↦ []) (fun _ _ _ _ ↦ [])
     (fun _ rets _ Ldem ↦ rets = [] ∧ Ldem = [])
     (fun _ _ rd σ ↦ D.Keep n rd σ)
     (fun fp fps outs dems hl1 hl2 hl3 _ ho hs ↦ ⟨⟨rfl, rfl⟩,
-      sigma (A := adrAt sqE crecE pointE oodpE fp) h16 h32 hF hR hsq hcrec hpoint hoodp hps hbody
+      sigma (A := adrAt cert sqE crecE pointE oodpE fp) h16 h32 hF hR hsq hcrec hpoint hoodp hps hbody
         rfl hl1 hl2 hl3 ho hs⟩)
   rw [openSizes_sum] at hC
   refine completeAtDTBR_of_fbt (Out := fun _ rets _ ↦ rets = [])
@@ -386,11 +388,11 @@ theorem openDat_rec {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {H0
 /-- **`pcs_open` is complete, placed, on every accepted opening** (`PcsOpenPlaced`): from the
 placed statement of `pcs_level` on every accepted level before the final one and of `pcs_final` on
 every accepted final level. -/
-theorem pcs_open_placed
+theorem pcs_open_placed (hDR : B1.VerifySub.DeployedRuns cert)
     (hlev : ∀ (H : LevelHonest) (n i : ℕ), 16 ≤ n → n ≤ 32 → i + 1 < levelCount n → H.Ok n i →
-      PcsLevelPlaced H n i)
-    (hfin : ∀ (F : FinalHonest) (n : ℕ), 16 ≤ n → n ≤ 32 → F.Ok n → PcsFinalPlaced F n) :
-    PcsOpenPlaced := by
+      PcsLevelPlaced cert H n i)
+    (hfin : ∀ (F : FinalHonest) (n : ℕ), 16 ≤ n → n ≤ 32 → F.Ok n → PcsFinalPlaced cert F n) :
+    PcsOpenPlaced cert := by
   intro n commitment claim proof read hread sqE crecE pointE oodpE Lin hsq hcrec hpoint hoodp
   obtain ⟨h16, h32, Hs, F, hc, hsc, hop, heq, hag⟩ := open_inv hread
   have hLb := levelCount_bounds h16 h32
@@ -411,7 +413,7 @@ theorem pcs_open_placed
     exact List.mem_append_left _ (List.mem_map_of_mem (List.getElem_mem hk)))) heq
   have hR := openDat_rec (Hs := Hs) (F := F) (point := claim.point.toList)
     (oodp := oodPointWith (M := Id) keccakF1600 n commitment.root) hS hcl hroot
-  have h := OpenDat.placed h16 h32 hF (fun H k hk hok ↦ hlev H n k h16 h32 hk hok)
+  have h := OpenDat.placed hDR h16 h32 hF (fun H k hk hok ↦ hlev H n k h16 h32 hk hok)
     (hfin F n h16 h32 hc.finalOk) hrest hx1 hR hsq hcrec hpoint hoodp
   rw [pcsOpenHints, hsc, hop]
   exact h

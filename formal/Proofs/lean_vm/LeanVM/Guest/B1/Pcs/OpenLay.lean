@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Pcs.ShapePlaced
 public import LeanVM.Guest.B1.Pcs.GluedAt
 public import LeanVM.Guest.B1.Pcs.QueriesPlacedDefs
 public import LeanVM.Guest.B1.Pcs.LevelBuf
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 
 /-!
 # `pcs_open`'s callees on an accepted opening
@@ -44,6 +45,8 @@ open LeanVM.Guest.B1.VerifySub (ptr ptr_add eqPrefixW)
 open LeanPcs
 
 @[expose] public noncomputable section
+
+variable {cert : FnId → V → ℕ}
 
 /-! ## The words and the addresses -/
 
@@ -231,10 +234,10 @@ def linLevel0 : Layout :=
     (A.fsE, cellsList D.H0.S), (A.streamE, D.H0.words n 0), (A.ptE, D.H0.alphas)]
 
 /-- What the first loop reads, level `0` entered at `p0`. -/
-def linLoop0 (p0 : ℕ) : Layout :=
+def linLoop0 (cert : FnId → V → ℕ) (p0 : ℕ) : Layout :=
   (A.sqE, expTabAllWords) ::
     (levelsFix n A.levelsE A.ptE 1 (A.streamE + levelWordsLen n 0) D.Hs ++
-      levelNext D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p0)
+      levelNext cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p0)
 
 /-- The address of level `k`'s out-of-domain point, in the levels' returned layouts `Lo`. -/
 def oodAt (Lo : Layout) (k : ℕ) : ℕ := (Lo.getD (3 * k) (0, [])).1
@@ -313,17 +316,17 @@ cells and the next start), the first loop (entered when a level lies between the
 final one, reading level `0`'s frame pointer), the final level and the second loop (reading the
 levels' addresses from the layouts returned before them), `plus_one_run`, and the four eq
 chains. -/
-def kidsO : List KidO :=
+def kidsO (cert : FnId → V → ℕ) : List KidO :=
   [⟨shapeFns.getD (n - pcsMinVars) 0, true, fun _ ↦ [ptr A.b], fun _ _ _ ↦ D.linShape A,
       fun _ ↦ KidOut [0] 0⟩,
     ⟨levelFn 0, true,
       fun _ ↦ [ptr (A.chainE + pcsLv * 0), ptr A.levelsE, ptr A.ptE, ptr A.sqE * gen ^ winTabAt],
       fun _ _ _ ↦ D.linLevel0 A n,
-      fun ps ↦ LevelDemOut D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE (ps.getLastD 0)⟩,
+      fun ps ↦ LevelDemOut cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE (ps.getLastD 0)⟩,
     ⟨fn_idx% «pcs_open_loop0», !D.Hs.isEmpty,
       fun _ ↦ loop0Args n A.chainE A.levelsE A.ptE A.sqE 1,
-      fun ps _ _ ↦ D.linLoop0 A n (ps.getD 1 0),
-      fun _ ↦ Loop0Out n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs 0⟩,
+      fun ps _ _ ↦ D.linLoop0 A n cert (ps.getD 1 0),
+      fun _ ↦ Loop0Out cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs 0⟩,
     ⟨fn_idx% «pcs_final», true,
       fun _ ↦ [ptr (A.chainE + pcsLv * (levelCount n - 1)),
         ptr (A.levelsE + pcsLs * (levelCount n - 1)),
@@ -384,7 +387,7 @@ theorem eqChain_kid {b pE qE i j m : ℕ} {s : E} {p q as bs : List E} {Lin : La
     (hm : m ≤ 40) (hi : i + m ≤ p.length) (hj : j + m ≤ q.length)
     (has : (p.drop i).take m = as) (hbs : (q.drop j).take m = bs)
     (hw : (b, eqPrefixW s as bs) ∈ Lin) (hp : (pE, p) ∈ Lin) (hq : (qE, q) ∈ Lin) :
-    PlacedAt fn_idx% «eq_prefix_chain» Lin [ptr b, s, ptr (pE + i), ptr (qE + j), gen ^ m]
+    PlacedAt cert fn_idx% «eq_prefix_chain» Lin [ptr b, s, ptr (pE + i), ptr (qE + j), gen ^ m]
       (Returns []) (.leaf fn_idx% «eq_prefix_chain» []) [] := by
   subst has hbs
   have la : ((p.drop i).take m).length = m := by
@@ -421,34 +424,34 @@ callee of the composition**: complete with no demand, within its shape's words, 
 `OpenKidT`. -/
 theorem openKid_of {ops : List (List LeanPcs.Opening)} (j : ℕ) (hj : j < 10) {Lin : ℕ → Layout}
     {args rets : List E} {v : ℕ}
-    (h : ∀ p, PlacedAt ((openKidNames n).getD j 0) (Lin p) args (Returns rets)
+    (h : ∀ p, PlacedAt cert ((openKidNames n).getD j 0) (Lin p) args (Returns rets)
       ((openKidShps n).getD j (.skip 0)) ((openKidPops ops).getD j []))
-    (hv : ((openKidShps n).getD j (.skip 0)).eval true wcertOf B2C.fs = some v) :
-    CompleteAtDem B2C.fs B2C.cert 16 ((openKidNames n).getD j 0) Lin args (KidOut rets)
+    (hv : ((openKidShps n).getD j (.skip 0)).eval true wcertOf Deployed.fs = some v) :
+    CompleteAtDem Deployed.fs cert 16 ((openKidNames n).getD j 0) Lin args (KidOut rets)
       (OpenKidT n ops) v :=
   kidDem_of_placed h hv fun _ _ hn hp ↦ ⟨j, hj, hn, hp⟩
 
 /-- **`pcs_open`'s ten callees are complete**, each within its shape's words, by trees of
 `OpenKidT`: from the levels' and the final level's placed statements, on the chain of the levels
 after the first. -/
-theorem kidsO_dem (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
-    (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k → PcsLevelPlaced H n k)
-    (hfin : PcsFinalPlaced D.F n)
+theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
+    (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k → PcsLevelPlaced cert H n k)
+    (hfin : PcsFinalPlaced cert D.F n)
     (hch : ChainC n 1 (D.H0.S6 (levelVars n 0) (levelSqueezes n 0))
       (D.H0.claim1 + D.H0.lam (levelVars n 0) (levelSqueezes n 0) * D.H0.y0)
       (rootOfScalars (D.H0.x0, D.H0.x1)) D.Hs D.F)
     (hx1 : D.H0.x1.c2 = 0) {v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 : ℕ}
-    (h0 : (armShp pcsShapeArms (n - pcsMinVars) []).eval true wcertOf B2C.fs = some v0)
-    (h1 : (levelShp n 0).eval true wcertOf B2C.fs = some v1)
-    (h2 : (levelsShp n (levelCount n - 2) 1).eval true wcertOf B2C.fs = some v2)
-    (h3 : (finalShp n (levelCount n - 1)).eval true wcertOf B2C.fs = some v3)
-    (h4 : (armShp pcsPlusOneArms (n - pcsMinVars) []).eval true wcertOf B2C.fs = some v4)
-    (h5 : (gluedsShp n (levelCount n - 1) 0).eval true wcertOf B2C.fs = some v5)
-    (h6 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf B2C.fs = some v6)
-    (h7 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf B2C.fs = some v7)
-    (h8 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf B2C.fs = some v8)
-    (h9 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf B2C.fs = some v9) :
-    KidsDemO B2C.fs B2C.cert 16 (OpenKidT n D.ops) (D.kidsO A n)
+    (h0 : (armShp pcsShapeArms (n - pcsMinVars) []).eval true wcertOf Deployed.fs = some v0)
+    (h1 : (levelShp n 0).eval true wcertOf Deployed.fs = some v1)
+    (h2 : (levelsShp n (levelCount n - 2) 1).eval true wcertOf Deployed.fs = some v2)
+    (h3 : (finalShp n (levelCount n - 1)).eval true wcertOf Deployed.fs = some v3)
+    (h4 : (armShp pcsPlusOneArms (n - pcsMinVars) []).eval true wcertOf Deployed.fs = some v4)
+    (h5 : (gluedsShp n (levelCount n - 1) 0).eval true wcertOf Deployed.fs = some v5)
+    (h6 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf Deployed.fs = some v6)
+    (h7 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf Deployed.fs = some v7)
+    (h8 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf Deployed.fs = some v8)
+    (h9 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf Deployed.fs = some v9) :
+    KidsDemO Deployed.fs cert 16 (OpenKidT n D.ops) (D.kidsO A n cert)
       [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9] := by
   have hL := hF.count
   have h6' : pcsFold0 = 6 := rfl
@@ -481,7 +484,7 @@ theorem kidsO_dem (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
         hn.trans (show levelFn 0 = (openKidNames n).getD 1 0 from rfl), hp⟩ :
         OpenKidT n D.ops rd t))
       fun fp rets Lo Ld ho ↦ ?_
-    show LevelDemOut D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE ((ps ++ [fp]).getLastD 0) rets Lo Ld
+    show LevelDemOut cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE ((ps ++ [fp]).getLastD 0) rets Lo Ld
     rw [List.getLastD_concat]
     exact ho
   · -- the first loop
@@ -490,14 +493,14 @@ theorem kidsO_dem (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
       rw [h] at ht
       exact Bool.false_ne_true ht
     have hlen : D.Hs.length = levelCount n - 2 := by omega
-    have h2' : (levelsShp n D.Hs.length 1).eval true wcertOf B2C.fs = some v2 := by
+    have h2' : (levelsShp n D.Hs.length 1).eval true wcertOf Deployed.fs = some v2 := by
       rw [hlen]
       exact h2
     have e : D.ops.tail.dropLast = D.Hs.map (·.openings) := by simp
     intro fp
     have hl := openLoop0_placed h32 hlev hne (by decide) hch
-      (fsE := levelFsAt 0 ((ps ++ [fp]).getD 1 0)) (curE := A.streamE + levelWordsLen n 0)
-      (Lin := D.linLoop0 A n ((ps ++ [fp]).getD 1 0)) (sqE := A.sqE) (chainE := A.chainE)
+      (fsE := levelFsAt cert 0 ((ps ++ [fp]).getD 1 0)) (curE := A.streamE + levelWordsLen n 0)
+      (Lin := D.linLoop0 A n cert ((ps ++ [fp]).getD 1 0)) (sqE := A.sqE) (chainE := A.chainE)
       (levelsE := A.levelsE) (ptE := A.ptE) List.mem_cons_self
       (List.mem_cons_of_mem _ (List.mem_append_right _ (levelNext_start hx1)))
       (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self))
@@ -526,7 +529,7 @@ theorem kidsO_dem (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
       congrArg (·.getD (n - pcsMinVars) 0) pcsPlusOneArms_eq] at h
     exact openKid_of 4 (by omega) (fun _ ↦ h) h4
   · -- the second loop
-    have h : PlacedAt fn_idx% «pcs_open_loop1» (D.linLoop1 A n (os.flatMap (·.2)))
+    have h : PlacedAt cert fn_idx% «pcs_open_loop1» (D.linLoop1 A n (os.flatMap (·.2)))
         (loop1Args n A.chainE A.levelsE A.ptE A.pt1E A.accE 0) (Returns [])
         (gluedsShp n (levelCount n - 1) 0) [] := by
       refine openLoop1_placed h32 (by omega) (fun k hk ↦ ?_) h5
@@ -542,7 +545,7 @@ theorem kidsO_dem (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
       have hacc := hmem (A.accE + 2 * k, [D.acc.getD (2 * k) 0, D.acc.getD (2 * k + 1) 0,
         D.acc.getD (2 * k + 2) 0, D.acc.getD (2 * k + 3) 0]) (by unfold linGlued; lmem)
       rw [ha0, ha1] at hacc
-      exact pcs_glued_placed h16 h32 hk (D.levels[k].data n k) (D.xAt k) (hF.g_li k hk') rfl
+      exact pcs_glued_placed hR h16 h32 hk (D.levels[k].data n k) (D.xAt k) (hF.g_li k hk') rfl
         (hF.g_zl k hk') (hF.g_ql k hk') (hF.g_fl k hk') (hF.x_len k hk') hfo
         (hmem _ (by unfold linGlued; lmem)) (hmem _ (by unfold linGlued; lmem))
         (hmem _ (by unfold linGlued; lmem)) (hmem _ (by unfold linGlued; lmem))

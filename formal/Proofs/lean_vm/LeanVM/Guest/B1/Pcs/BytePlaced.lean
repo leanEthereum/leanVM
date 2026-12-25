@@ -52,6 +52,8 @@ open LeanVM.Prover.Exec (wordNat)
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The window table and a hinted byte -/
 
 /-- **The window table of a memory that holds the exponent table**, at
@@ -113,9 +115,9 @@ theorem tabPtr_of_bytes {tabs : E} {bs : List ℕ} (h : ∀ b ∈ bs, b < 256) :
 of the window table. -/
 theorem tab_loads {σ : Val} {pre : List Stmt} {sqE : ℕ} {Lin : Main.Layout}
     (hsq : (sqE, expTabAllWords) ∈ Lin)
-    (h : ∀ q ∈ pre.filterMap Memory.stmtLoad?,
+    (h : ∀ q ∈ pre.filterMap stmtLoad?,
       q.2 = 0 ∧ TabPtr (ptr sqE * gen ^ winTabAt) (σ q.1)) :
-    ∀ q ∈ pre.filterMap Memory.stmtLoad?, ∃ i,
+    ∀ q ∈ pre.filterMap stmtLoad?, ∃ i,
       (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧ RegionL Lin i := by
   intro q hq
   obtain ⟨h0, b, hb, hw⟩ := h q hq
@@ -150,7 +152,7 @@ theorem lane_pin : Stmt.blockNextOk (fun a ↦ isComputed a && !isWinB a) pinsIn
   decide +kernel
 
 /-- `pcs_lane`'s loads are at `0` through its last eight observed values. -/
-theorem lane_loads : ((lanePre.filterMap Memory.stmtLoad?).all fun q ↦
+theorem lane_loads : ((lanePre.filterMap stmtLoad?).all fun q ↦
     decide (q.2 = 0) && decide (q.1 ∈ (fnObs fn% «pcs_lane»).drop 8)) = true := by
   decide +kernel
 
@@ -193,9 +195,9 @@ theorem pcs_lane_sem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : WinTabs 
 call is complete within its frame, returns `lanePieces r`, pops nothing and is exact. -/
 theorem pcs_lane_complete {r : ℕ} (hr : r < 2 ^ 64) (sqE : ℕ) (Lin : Main.Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_lane» Lin
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_lane» Lin
       [ptr sqE * gen ^ winTabAt, word r 0] (Returns (lanePieces r)) (PopsExact [])
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_lane») := by
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_lane») := by
   refine leaf_complete (find% «pcs_lane») (by decide +kernel) lane_split lane_straight
     lane_plain.1 lane_plain.2.1 lane_plain.2.2 lane_noWit lane_pin fun rd hl hm ↦ ?_
   obtain ⟨σ, hp, ho, hh⟩ := sem_obs (args := [ptr sqE * gen ^ winTabAt, word r 0]) rfl
@@ -237,7 +239,7 @@ theorem reverse_pin : Stmt.blockNextOk (fun a ↦ isComputed a && !isWinB a) pin
   decide +kernel
 
 /-- `pcs_reverse`'s loads are at `0` through its last eight observed values. -/
-theorem reverse_loads : ((reversePre.filterMap Memory.stmtLoad?).all fun q ↦
+theorem reverse_loads : ((reversePre.filterMap stmtLoad?).all fun q ↦
     decide (q.2 = 0) && decide (q.1 ∈ (fnObs fn% «pcs_reverse»).drop 8)) = true := by
   decide +kernel
 
@@ -276,9 +278,9 @@ theorem pcs_reverse_sem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : WinTa
 /-- `pcs_reverse` at a word given by its number. -/
 theorem pcs_reverse_complete_nat {r : ℕ} (hr : r < 2 ^ 64) (sqE : ℕ) (Lin : Main.Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_reverse» Lin
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_reverse» Lin
       [ptr sqE * gen ^ winTabAt, word r 0] (Returns [ofK (reverseK ((word r 0).limb 0))])
-      (PopsExact []) (LeanVM.Guest.B2C.fs fn_idx% «pcs_reverse») := by
+      (PopsExact []) (LeanVM.Guest.Deployed.fs fn_idx% «pcs_reverse») := by
   refine leaf_complete (find% «pcs_reverse») (by decide +kernel) reverse_split reverse_straight
     reverse_plain.1 reverse_plain.2.1 reverse_plain.2.2 reverse_noWit reverse_pin
     fun rd hl hm ↦ ?_
@@ -302,9 +304,9 @@ the call is complete within its frame, returns `k` with its bytes reversed, pops
 exact. -/
 theorem pcs_reverse_complete (k : K) (sqE : ℕ) (Lin : Main.Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_reverse» Lin
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_reverse» Lin
       [ptr sqE * gen ^ winTabAt, ofK k] (Returns [ofK (reverseK k)]) (PopsExact [])
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_reverse») := by
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_reverse») := by
   have h := pcs_reverse_complete_nat (kToNat_lt k) sqE Lin hsq
   have hk : word (kToNat k) 0 = ofK k := (word_kToNat (ofK_isInK k)).symm
   rw [hk] at h
@@ -377,7 +379,7 @@ noncomputable def elementPtrs : List V :=
   ((fnObs fn% «pcs_element»).drop 8).take 8 ++ (((fnObs fn% «pcs_element»).drop 24).take 8 ++
     ((fnObs fn% «pcs_element»).drop 40).take 8)
 
-theorem element_loads : ((elementPre.filterMap Memory.stmtLoad?).all fun q ↦
+theorem element_loads : ((elementPre.filterMap stmtLoad?).all fun q ↦
     decide (q.2 = 0) && decide (q.1 ∈ elementPtrs)) = true := by
   decide +kernel
 
@@ -451,9 +453,9 @@ theorem pcs_element_sem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : WinTa
 within its frame, returns the four pieces of `x`'s bytes, pops nothing and is exact. -/
 theorem pcs_element_complete (x : E) (sqE : ℕ) (Lin : Main.Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_element» Lin
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_element» Lin
       [ptr sqE * gen ^ winTabAt, x] (Returns (elementPieces x)) (PopsExact [])
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_element») := by
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_element») := by
   refine leaf_complete (find% «pcs_element») (by decide +kernel) element_split element_straight
     element_plain.1 element_plain.2.1 element_plain.2.2 element_noWit element_pin
     fun rd hl hm ↦ ?_

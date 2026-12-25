@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeDefs
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.Site
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
@@ -233,11 +234,11 @@ end
 
 /-- **A call of an honest instance**, as a step down the tree gives it: the caller's function and
 returning path, its events holding on the reference memory, the callee's instance at the call. -/
-structure KidCtx (r : Ref) (I J : Inst) (fI : FnId) (σI : Val) (fnI : Fn) (es : List Ev)
+structure KidCtx (r : PRef) (I J : Inst) (fI : FnId) (σI : Val) (fnI : Fn) (es : List Ev)
     (vs : List V) (c : Call) :
     Prop where
-  hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T
-  hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T
+  hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T
+  hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T
   hIt : ∃ bufs kids, I.t = .node fI σI bufs kids
   hfI : coreProgram.find? fI = some fnI
   hw : walk σI fnI.body = .ret es vs
@@ -249,7 +250,7 @@ structure KidCtx (r : Ref) (I J : Inst) (fI : FnId) (σI : Val) (fnI : Fn) (es :
 
 section
 
-variable {r : Ref} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev}
+variable {r : PRef} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev}
     {vs : List V} {c : Call}
 
 theorem KidCtx.hc (K : KidCtx r I J fI σI fnI es vs c) : c ∈ calls es := by
@@ -291,8 +292,8 @@ end
 
 /-- **`pcs_open` holds the shape record of its size**: its dispatch entered `pcs_shape__L{i}` on
 `shape`, `i` its size selector's exponent. -/
-theorem open_size (hS : ShapeSound) {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
+theorem open_size (hS : ShapeSound) {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node fn_idx% «pcs_open» σ bufs kids) :
     ∃ n, SizeAt r.img.read (σ openShape) n ∧ σ (.n (param% pcs_open "nsel")) = gen ^
     (n - pcsMinVars) := by
@@ -313,7 +314,7 @@ theorem open_size (hS : ShapeSound) {r : Ref} (hr : r.Ok) {I : Inst}
 
 section
 
-variable {r : Ref} {I J : Inst} {σI : Val} {fnI : Fn} {es : List Ev} {vs : List V} {c : Call}
+variable {r : PRef} {I J : Inst} {σI : Val} {fnI : Fn} {es : List Ev} {vs : List V} {c : Call}
 
 /-- The four sites of `pcs_open`, at a call of it. -/
 theorem open_site (K : KidCtx r I J fn_idx% «pcs_open» σI fnI es vs c) :
@@ -374,7 +375,7 @@ end
 
 section
 
-variable {r : Ref} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev}
+variable {r : PRef} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev}
     {vs : List V} {c : Call}
 
 /-- A loop of `pcs_open` enters itself again one level up. -/
@@ -443,8 +444,8 @@ theorem level_tree (K : KidCtx r I J fI σI fnI es vs c) {ls : ℕ}
 end
 
 /-- **The shape record passes down a call.** -/
-theorem shapeQ_step (hS : ShapeSound) {r : Ref} (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem shapeQ_step (hS : ShapeSound) {r : PRef} (hr : r.Ok) :
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T)
     (ShapeQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQ
   have K : KidCtx r I J fI σI fnI es vs c :=
@@ -580,8 +581,8 @@ theorem shapeQ_step (hS : ShapeSound) {r : Ref} (hr : r.Ok) :
       cases hl
 
 /-- **The shape record at every honest instance**, given `pcs_shape`'s meaning. -/
-theorem shapeQ_all (hS : ShapeSound) {r : Ref} (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ShapeQ r J := by
+theorem shapeQ_all (hS : ShapeSound) {r : PRef} (hr : r.Ok) :
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ShapeQ r J := by
   refine insts_all hr (shapeQ_step hS hr) fun J hm ↦ ?_
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro σ bufs kids hJt <;>
       exact absurd (hm _ _ _ _ hJt) (by decide)

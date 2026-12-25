@@ -22,7 +22,7 @@ import LeanVM.Protocol.Pcs.Ladder
 
 Each theorem is the last part of the `call` field of `CoreMode.SemF` at the function's call of
 `pcs_tree`, whose entry set is `pcsTreeSem`'s, for any core data of the function on an honest frame
-(`HonB`). Every cell is behind a windows pointer `level_positions` wrote, and its heap signature
+(`HonP`). Every cell is behind a windows pointer `level_positions` wrote, and its heap signature
 guarantees it: the hypothesis `hwin` names the pointer runs in the signature of each pair's arm
 (`FnReg.semPosts`), with the cells of the pair's windows and one more behind each pointer.
 
@@ -62,7 +62,7 @@ core data of its function on an honest frame, at the shape of level `l` of `2^n`
 heap signature of each pair's arm of `level_positions` has the windows' pointer runs. -/
 theorem pcs_level_tree_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ' : Val}
     {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) (hfind : coreProgram.find? e.2.2.1 = some Cf.fn)
-    (hB : HonB img Cf fp σ') {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l < levelCount n)
+    (hB : HonP img Cf σ') {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l < levelCount n)
     (hsh : LevelShapeAt img.read (σ' (.n 1)) n l)
     (hwin : ∀ p < pcsPairs, ∀ q ∈
         windowsPtrRuns (192 / pairDepth p) ((pairDepth p - pairCap p) / qw + 1),
@@ -80,11 +80,11 @@ theorem pcs_level_tree_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : �
 /-- **`pcs_level__L1_L6`'s obligation at its call of `pcs_tree__L1_L6`** (`SemF.call`'s last part,
 the callee's entry set `pcsTreeSem`'s), at an honest instance, whose shape is level `0`'s
 (`ShapeQ`). -/
-theorem pcs_level0_tree {r : Ref} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
+theorem pcs_level0_tree {r : PRef} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
     {kids : List Tree}
     (hIt : I.t = .node fn_idx% «pcs_level__L1_L6» σ bufs kids) {Cf : CFun}
     (hfind : coreProgram.find? fn_idx% «pcs_level__L1_L6» = some Cf.fn) {σ' : Val}
-    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonB r.img Cf I.fp σ')
+    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ')
     (hwin : ∀ p < pcsPairs, ∀ q ∈
         windowsPtrRuns (192 / pairDepth p) ((pairDepth p - pairCap p) / qw + 1),
       q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postPR) :
@@ -108,11 +108,11 @@ theorem pcs_level0_tree {r : Ref} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs 
 /-- **`pcs_level__L0_L5`'s obligation at its call of `pcs_tree__L0_L5`** (`SemF.call`'s last part,
 the callee's entry set `pcsTreeSem`'s), at an honest instance, whose shape is a level's between the
 first and the final one (`ShapeQ`). -/
-theorem pcs_level_tree {r : Ref} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
+theorem pcs_level_tree {r : PRef} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
     {kids : List Tree}
     (hIt : I.t = .node fn_idx% «pcs_level__L0_L5» σ bufs kids) {Cf : CFun}
     (hfind : coreProgram.find? fn_idx% «pcs_level__L0_L5» = some Cf.fn) {σ' : Val}
-    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonB r.img Cf I.fp σ')
+    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ')
     (hwin : ∀ p < pcsPairs, ∀ q ∈
         windowsPtrRuns (192 / pairDepth p) ((pairDepth p - pairCap p) / qw + 1),
       q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postPR) :
@@ -136,11 +136,11 @@ theorem pcs_level_tree {r : Ref} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs :
 /-- **`pcs_final`'s obligation at its call of `pcs_tree__L0_L5`** (`SemF.call`'s last part, the
 callee's entry set `pcsTreeSem`'s), at an honest instance, whose shape is the last level's
 (`ShapeQ`). -/
-theorem pcs_final_tree {r : Ref} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
+theorem pcs_final_tree {r : PRef} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
     {kids : List Tree}
     (hIt : I.t = .node fn_idx% «pcs_final» σ bufs kids) {Cf : CFun}
     (hfind : coreProgram.find? fn_idx% «pcs_final» = some Cf.fn) {σ' : Val}
-    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonB r.img Cf I.fp σ')
+    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ')
     (hwin : ∀ p < pcsPairs, ∀ q ∈
         windowsPtrRuns (192 / pairDepth p) ((pairDepth p - pairCap p) / qw + 1),
       q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postPR) :

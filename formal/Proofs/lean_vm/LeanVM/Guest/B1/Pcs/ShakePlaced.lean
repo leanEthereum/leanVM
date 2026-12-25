@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.RunLeaf
 public import LeanVM.Guest.B1.Pcs.ShakeComplete
-import LeanVM.Guest.B2C.RunsFit
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Core.Value.Tower
 import LeanVM.Guest.Exact.Pins
@@ -42,6 +42,8 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanPcs
 
 @[expose] public section
+
+variable {cert : FnId → V → ℕ}
 
 variable {rd : Reader} {k levels : ℕ} {node p : E} {d : Digest320} {sibs : List Digest320}
 
@@ -366,20 +368,21 @@ theorem shake_pops_of_valid {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
 /-- **A function whose body is the template is complete placed**, at every frame pointer, within
 its frame: on the node `d` at `nodeE` and a sibling a level, it returns the address of its run,
 which holds `shakeRunW`, by a tree that pops the siblings and is exact. -/
-theorem shakeLevels_placedF {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem shakeLevels_placedF (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : Fn} (hf : coreProgram.find? f =
+    some fn)
     (hpar : fn.params = shakeParams) (hb : fn.body = shakeLevelsT k levels) (h1 : 1 ≤ levels)
     (h6 : levels ≤ 6) (d : Digest320) {sibs : List Digest320} (hlen : sibs.length = levels)
     (nodeE : ℕ) (Lin : Main.Layout) (hnode : (nodeE, digestOdd d) ∈ Lin) :
-    CompleteAtFBT B2C.fs B2C.cert 16 f (fun _ ↦ Lin) [ofK (addressOfIndex nodeE)]
-      (fun fp rets Lout ↦ rets = [ofK (addressOfIndex (fp + B2C.cert f (.n 1)))] ∧
-        Lout = [(fp + B2C.cert f (.n 1), shakeRunW k levels d sibs)])
-      (PopsExact (shakePops sibs)) (B2C.fs f) := by
+    CompleteAtFBT Deployed.fs cert 16 f (fun _ ↦ Lin) [ofK (addressOfIndex nodeE)]
+      (fun fp rets Lout ↦ rets = [ofK (addressOfIndex (fp + cert f (.n 1)))] ∧
+        Lout = [(fp + cert f (.n 1), shakeRunW k levels d sibs)])
+      (PopsExact (shakePops sibs)) (Deployed.fs f) := by
   obtain ⟨rs, hrs, hrl⟩ := shRun_cons k levels
   have hrunA : Stmt.atom (.frameAddr (.n (shA k levels)) (shRun k levels)) ∈
       shakeLevelsA k levels := by simp [shakeLevelsA]
   have hbody : fn.body = shakeLevelsA k levels ⧺ [.ret [.n (shRet k levels)]] := by rw [hb]; rfl
-  have hfit : B2C.cert f (.n 1) + 133 ≤ B2C.fs f := by
-    have := B2C.runsFit f fn hf (.n (shA k levels)) (.n 1) rs (Lift.mem_blockAtoms (by
+  have hfit : cert f (.n 1) + 133 ≤ Deployed.fs f := by
+    have := hR.fit f fn hf (.n (shA k levels)) (.n 1) rs (mem_blockAtoms (by
       rw [hbody, ← hrs]
       exact List.mem_append_left _ hrunA))
     omega
@@ -393,7 +396,7 @@ theorem shakeLevels_placedF {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
   have hF := frameAddr_of_readsAt (node := ofK (addressOfIndex nodeE)) h1 h6
     (hLo _ (List.mem_singleton_self _)) (ofK_isInK _)
   refine ⟨shakeVal k levels (ofK (addressOfIndex nodeE))
-      (ofK (addressOfIndex (fp + B2C.cert f (.n 1)))) d sibs, ?_, ?_,
+      (ofK (addressOfIndex (fp + cert f (.n 1)))) d sibs, ?_, ?_,
     shakeLevelsA_honest hlen (hLi (nodeE, digestOdd d) hnode) hF, fun a ha q hq ↦ ?_,
         fun a ha q hq ↦ ?_,
     popsOf_shakeVal hlen, fun a ha ↦ ?_⟩
@@ -430,33 +433,35 @@ theorem shakeLevels_placedF {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
     · trivial
 
 /-- **`shake_window__L{k}`, placed**: on the node `d` at `nodeE` and the window's `QW` siblings. -/
-theorem shake_window_placedF {k : ℕ} (hk : k < 64) (d : Digest320) {sibs : List Digest320}
+theorem shake_window_placedF (hR : B1.VerifySub.DeployedRuns cert) {k : ℕ} (hk : k < 64) (d : Digest320) {sibs : List
+    Digest320}
     (hlen : sibs.length = qw) (nodeE : ℕ) (Lin : Main.Layout)
     (hnode : (nodeE, digestOdd d) ∈ Lin) :
-    CompleteAtFBT B2C.fs B2C.cert 16 (shakeWindowNames.getD k 0) (fun _ ↦ Lin)
+    CompleteAtFBT Deployed.fs cert 16 (shakeWindowNames.getD k 0) (fun _ ↦ Lin)
       [ofK (addressOfIndex nodeE)]
       (fun fp rets Lout ↦
-        rets = [ofK (addressOfIndex (fp + B2C.cert (shakeWindowNames.getD k 0) (.n 1)))] ∧
-        Lout = [(fp + B2C.cert (shakeWindowNames.getD k 0) (.n 1), shakeRunW k qw d sibs)])
-      (PopsExact (shakePops sibs)) (B2C.fs (shakeWindowNames.getD k 0)) := by
+        rets = [ofK (addressOfIndex (fp + cert (shakeWindowNames.getD k 0) (.n 1)))] ∧
+        Lout = [(fp + cert (shakeWindowNames.getD k 0) (.n 1), shakeRunW k qw d sibs)])
+      (PopsExact (shakePops sibs)) (Deployed.fs (shakeWindowNames.getD k 0)) := by
   obtain ⟨fn, hf, hp, hb⟩ := shake_window_fn hk
-  exact shakeLevels_placedF hf hp hb (by decide) (by decide) d hlen nodeE Lin hnode
+  exact shakeLevels_placedF hR hf hp hb (by decide) (by decide) d hlen nodeE Lin hnode
 
 /-- **`shake_part__L{a}`, placed**: on the node `d` at `nodeE` and the part's siblings. -/
-theorem shake_part_placedF {a : ℕ} (ha : a < 62) (d : Digest320) {sibs : List Digest320}
+theorem shake_part_placedF (hR : B1.VerifySub.DeployedRuns cert) {a : ℕ} (ha : a < 62) (d : Digest320) {sibs : List
+    Digest320}
     (hlen : sibs.length = partLevels a) (nodeE : ℕ) (Lin : Main.Layout)
     (hnode : (nodeE, digestOdd d) ∈ Lin) :
-    CompleteAtFBT B2C.fs B2C.cert 16 (shakePartNames.getD a 0) (fun _ ↦ Lin)
+    CompleteAtFBT Deployed.fs cert 16 (shakePartNames.getD a 0) (fun _ ↦ Lin)
       [ofK (addressOfIndex nodeE)]
       (fun fp rets Lout ↦
-        rets = [ofK (addressOfIndex (fp + B2C.cert (shakePartNames.getD a 0) (.n 1)))] ∧
-        Lout = [(fp + B2C.cert (shakePartNames.getD a 0) (.n 1),
+        rets = [ofK (addressOfIndex (fp + cert (shakePartNames.getD a 0) (.n 1)))] ∧
+        Lout = [(fp + cert (shakePartNames.getD a 0) (.n 1),
           shakeRunW (partBits a) (partLevels a) d sibs)])
-      (PopsExact (shakePops sibs)) (B2C.fs (shakePartNames.getD a 0)) := by
+      (PopsExact (shakePops sibs)) (Deployed.fs (shakePartNames.getD a 0)) := by
   obtain ⟨fn, hf, hp, hb⟩ := shake_part_fn ha
   have h1 : 1 ≤ partLevels a := by unfold partLevels; split_ifs <;> omega
   have h6 : partLevels a ≤ 6 := by unfold partLevels; split_ifs <;> omega
-  exact shakeLevels_placedF hf hp hb h1 h6 d hlen nodeE Lin hnode
+  exact shakeLevels_placedF hR hf hp hb h1 h6 d hlen nodeE Lin hnode
 
 /-- **A valid tree of `shake_window__L{k}` whose returned run is in memory pops its siblings.** -/
 theorem shake_window_pops_of_valid {k : ℕ} (hk : k < 64) {t : Tree} {node run : E}

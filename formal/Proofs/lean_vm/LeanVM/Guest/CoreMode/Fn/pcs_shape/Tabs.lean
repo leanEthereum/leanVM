@@ -8,6 +8,7 @@
 
 module
 
+import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.PqPre
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.CoreMode.Fam.ResF
@@ -46,7 +47,7 @@ def TabsAt (rd : Reader) (t : E) : Prop := WinTabs rd t ∧ SplitTabs rd t
 /-- **The tables at an instance's `tabs` parameter**, by function: `main`'s loop over the raw
 leanPCS statements, `verify_lean_pcs_statement`, its loop, `pcs_claim_opening`, `pcs_open`, its loop
 over the levels, a level. -/
-def TabC (r : Ref) (J : Inst) : Prop :=
+def TabC (r : PRef) (J : Inst) : Prop :=
   (∀ σ bufs kids, J.t = .node fn_idx% «main_loop5» σ bufs kids → TabsAt r.img.read (σ (.n 7))) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «verify_lean_pcs_statement» σ bufs kids →
       TabsAt r.img.read (σ (.n 1))) ∧
@@ -163,7 +164,7 @@ end
 
 section
 
-variable {r : Ref} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev}
+variable {r : PRef} {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn} {es : List Ev}
     {vs : List V} {c : Call}
 
 /-- A callee's parameter is its caller's value, where every call of it passes that value there. -/
@@ -182,7 +183,7 @@ end
 
 /-- **`main` hands its loop the tables**: `g_squares · g^WIN_TAB_AT`, `g_squares` the return of
 `exponent_tables`. -/
-theorem main_loop_tabs {r : Ref} (hr : r.Ok) {I J : Inst} {σI : Val} {fnI : Fn} {es : List Ev}
+theorem main_loop_tabs {r : PRef} (hr : r.Ok) {I J : Inst} {σI : Val} {fnI : Fn} {es : List Ev}
     {vs : List V} {c : Call} (K : KidCtx r I J fn_idx% «main» σI fnI es vs c) {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «main_loop5» σ bufs kids) :
     TabsAt r.img.read (σ (.n 7)) := by
@@ -214,8 +215,8 @@ theorem main_loop_tabs {r : Ref} (hr : r.Ok) {I J : Inst} {σI : Val} {fnI : Fn}
   · cases hs
 
 /-- **The tables pass down a call.** -/
-theorem tabC_step {r : Ref} (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem tabC_step {r : PRef} (hr : r.Ok) :
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T)
     (TabC r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQ
   have K : KidCtx r I J fI σI fnI es vs c :=
@@ -291,8 +292,8 @@ theorem tabC_step {r : Ref} (hr : r.Ok) :
     exact qo σI bufsI kidsI hIt
 
 /-- **The tables at every honest instance** of the functions from `main`'s loop down to a level. -/
-theorem tabC_all {r : Ref} (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, TabC r J := by
+theorem tabC_all {r : PRef} (hr : r.Ok) :
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, TabC r J := by
   refine insts_all hr (tabC_step hr) fun J hm ↦ ?_
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro σ bufs kids hJt <;>
     exact absurd (hm _ _ _ _ hJt) (by decide)

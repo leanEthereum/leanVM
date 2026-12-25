@@ -15,7 +15,7 @@ public import LeanVM.Core.Memory.Atoms
 # The guest's heap hint runs
 
 `heapRuns_core`: every atom of every function of `coreProgram` passes `heapRunB` at its function's
-spine, by `heapRunsFn` over ranges of functions, one theorem each, function 40 (`__loop2_main`, the
+spine, by `heapRunsFn` over ranges of functions, one theorem each, function 40 (`__loop3_main`, the
 largest) alone: each declaration's kernel check stays within a few GB.
 -/
 

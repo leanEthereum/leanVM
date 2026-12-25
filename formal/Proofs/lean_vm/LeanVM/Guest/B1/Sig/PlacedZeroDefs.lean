@@ -243,8 +243,8 @@ abbrev lOk (p : Tag) : Prop := p.2 = false ∧ p.1 ∈ lBadIdx.map V.n
 /-! ### Bad values named before their writes
 
 A dead value (`Memory.deadList`) is canonical on the reference tree; any other bad value (`badNonDead`) is named
-before its placed write, by `PlacedNamed`'s pass over the body of each of the three functions, `main_loop2`'s and
-`main_loop3`'s in their chunks (`xCs`, `lCs`), `sp_layer`'s in `spCs`. -/
+before its placed write, by `PlacedNamed`'s pass over the body of each of the three functions, `main_loop3`'s and
+`main_loop4`'s in their chunks (`xCs`, `lCs`), `sp_layer`'s in `spCs`. -/
 
 /-- **The bad values that are not dead.** -/
 def badNonDead (f : FnId) : List V := (badList f).filter fun v ↦ !(Memory.deadList f).contains v
@@ -257,11 +257,11 @@ def isPlaced : Atom → Bool
   | .keccak _ _ f => f.place.isSome
   | _ => false
 
-/-- Chunk `i` of the guest's functions (`64` each): none but `main_loop2`, `main_loop3` and `sp_layer` has a placed
+/-- Chunk `i` of the guest's functions (`64` each): none but `main_loop3`, `main_loop4` and `sp_layer` has a placed
 `KECCAK`. -/
 noncomputable def placedChunk (i : ℕ) : Bool :=
-  ((coreProgram.drop (64 * i)).take 64).all fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop2») ||
-    Nat.beq fn.id (fn_idx% «main_loop3») || Nat.beq fn.id (fn_idx% «sp_layer») ||
+  ((coreProgram.drop (64 * i)).take 64).all fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop3») ||
+    Nat.beq fn.id (fn_idx% «main_loop4») || Nat.beq fn.id (fn_idx% «sp_layer») ||
     (blockAtoms fn.body).all fun a ↦ !isPlaced a
 
 /-- `sp_layer`'s statements. -/

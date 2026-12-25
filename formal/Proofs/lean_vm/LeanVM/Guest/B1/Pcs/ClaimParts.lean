@@ -47,6 +47,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The hints -/
 
 /-- Lane `i` of a root, read off a claim's bytes. -/
@@ -147,7 +149,7 @@ theorem claim_keccak_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitm
     (claim : PcsClaim n) {s0 s1 s2 k0 k1 k2 : E}
     (hw : claimHashWords (claimBytes commitment claim) = [s0, s1, s2, k0, k1, k2])
     (msgE : ℕ) (L : Layout) (hmsg : (msgE, claimTagCells ++ claimCells n commitment claim) ∈ L) :
-    PlacedAt fn_idx% «pcs_keccak» L
+    PlacedAt cert fn_idx% «pcs_keccak» L
       [ptr msgE, rowAt (n - 16) 3, rowAt (n - 16) 4, rowAt (n - 16) 7, rowAt (n - 16) 8]
       (Returns [k0, k1, k2]) (.leaf fn_idx% «pcs_keccak» [(1, (122 + 24 * n) / 136 / 2)]) [] := by
   have hb : (claimBytes commitment claim).length = 90 + 24 * n :=
@@ -177,7 +179,7 @@ theorem claim_shake_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitme
     (claim : PcsClaim n) {s0 s1 s2 k0 k1 k2 : E}
     (hw : claimHashWords (claimBytes commitment claim) = [s0, s1, s2, k0, k1, k2])
     (cellsE : ℕ) (L : Layout) (hmsg : (cellsE, claimCells n commitment claim) ∈ L) :
-    PlacedAt fn_idx% «pcs_shake» L
+    PlacedAt cert fn_idx% «pcs_shake» L
       [ptr cellsE, rowAt (n - 16) 5, rowAt (n - 16) 6, rowAt (n - 16) 9]
       (Returns [s0, s1, s2]) (.leaf fn_idx% «pcs_shake» [(1, (90 + 24 * n) / 136 / 2)]) [] := by
   have hb : (claimBytes commitment claim).length = 90 + 24 * n :=

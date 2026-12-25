@@ -12,7 +12,7 @@ public import LeanVM.Guest.EndExecCoreFn
 import LeanVM.Guest.CoreMode.Fam.FamDefs
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.ResF
-import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Guest.B1.Common.Find
 import Clean.Circuit.Explicit
 
@@ -40,12 +40,12 @@ theorem absorb_rc : Res.rcBound (Res.topAtoms (fn% «pcs_absorb»).body) (.n 1) 
 theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
   simp only [expFacts, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
   intro r hr J hJ σ bufs kids ht fn hf v hv
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
   obtain rfl : fn = fn% «pcs_absorb» := Option.some.inj (hf.symm.trans (find% «pcs_absorb»))
   obtain ⟨hrc, hpar⟩ := absorb_rc
   rw [hpar] at hv
   obtain rfl : V.n 1 = v := Option.some.inj hv
-  obtain ⟨args, rets, hval⟩ := hr.instValid hJ ht
+  obtain ⟨args, rets, hval⟩ := inst_valid' hr hJ ht
   obtain ⟨fn', hf', -, es, vs, hw, -, hes, -⟩ := hval
   obtain rfl : fn% «pcs_absorb» = fn' := Option.some.inj ((find% «pcs_absorb»).symm.trans hf')
   exact rcBound_sound hκ r.img (fun a ha ↦ hes _ (EndExec.topAtoms_on_path hw ha)) hrc

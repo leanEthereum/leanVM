@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.PathPlacedWalk
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Exact.Free
 
@@ -35,6 +36,8 @@ open LeanVM.Guest.B1.Digest (popSD flatND splice_flatND spliceS_nones)
 open LeanPcs
 
 @[expose] public noncomputable section
+
+variable {cert : FnId → V → ℕ}
 
 /-! ## The statements -/
 
@@ -250,14 +253,14 @@ theorem ppReachLoads_in {c j : ℕ} (hw1 : 1 ≤ X.w) (hc : c < 2)
 guest's checks, hashed whole. On a layout that holds what the path reads, the call returns `0` and
 its windows' runs, demands the record's cells that hold their addresses, pops the path's siblings
 and is exact, within its frame and its windows' calls' frames. -/
-theorem ppReach_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
+theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
     {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop}
     (hwalk : WalkOk treeHash capf flag (qw * X.w) (qw * X.w + X.cd) X.ws) {j : ℕ}
     (hj : j < X.ws.length) {c : ℕ} (hc : c < 2) (htie : (X.path j).tie = Tie.ofCode c)
     (hL : PathIn L X A P j) :
-    CompleteAtDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (pcsPathName c X.w) (fun _ ↦ L)
+    CompleteAtDem LeanVM.Guest.Deployed.fs cert 16 (pcsPathName c X.w) (fun _ ↦ L)
       (pathArgs A P j) (PathOut X A j) (PopsExact (pathPops (X.path j)))
-      (LeanVM.Guest.B2C.fs (pcsPathName c X.w) + walkWords (X.path j).leafIndex X.w) := by
+      (LeanVM.Guest.Deployed.fs (pcsPathName c X.w) + walkWords (X.path j).leafIndex X.w) := by
   obtain ⟨fn, hf, hp, hb⟩ := pcsPath_shape hw1 hw4 (c := c) (by omega)
   have hl := pcsPath_notLoop hw1 hw4 (c := c) (by omega)
   have hok := hwalk j (X.path j) (X.path_get hj)
@@ -317,33 +320,33 @@ theorem ppReach_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
       ppReachVal rd c X.w (X.path j).leafIndex (capIdx X.w (X.path j).leafIndex) (ptr (P.leafE j))
         (ptr (A.recE j)) (ptr (A.linksE + pcsRec * j)) (ptr A.linksE) (gen ^ j)
         (ptr A.sqE * gen ^ winTabAt) (ptr A.capE) (ptr A.flagsE) (ptr (A.winsE j)) pwins px
-        (winRunP (X.path j).leafIndex fps) ((X.path j).nodes.getD (qw * X.w) default) := ⟨_, rfl⟩
+        (winRunP cert (X.path j).leafIndex fps) ((X.path j).nodes.getD (qw * X.w) default) := ⟨_, rfl⟩
   have hat : ∀ rd fps, PpReachAt rd (val rd fps) c X.w (X.path j).leafIndex
       (capIdx X.w (X.path j).leafIndex) (ptr (P.leafE j)) (ptr (A.recE j))
       (ptr (A.linksE + pcsRec * j)) (gen ^ j) (ptr A.capE) (ptr A.flagsE) (ptr (A.winsE j)) pwins
-      px (winRunP (X.path j).leafIndex fps) ((X.path j).nodes.getD (qw * X.w) default) :=
+      px (winRunP cert (X.path j).leafIndex fps) ((X.path j).nodes.getD (qw * X.w) default) :=
     fun rd fps ↦ by
       rw [hval]
       exact ppReachVal_at _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-  have hstep := completeAt_flatDemO (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert)
+  have hstep := completeAt_flatDemO (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
     hf hl 16 (fun _ ↦ L) (pathArgs A P j) (pre := ppReachPre c X.w)
     (vs := [.n (ppRet c X.w)]) hbody (st_flat hst) (st_noLoadIte hst) []
     (fun _ _ ↦ []) (fun _ _ ↦ []) (fun _ _ q hq ↦ absurd hq List.not_mem_nil)
     (fun _ _ ↦ List.Pairwise.nil)
-    (fun _ ↦ (List.range X.w).map (winKid (X.path j) (P.leafE j)))
-    ((List.range X.w).map fun v ↦ LeanVM.Guest.B2C.fs
+    (fun _ ↦ (List.range X.w).map (winKid cert (X.path j) (P.leafE j)))
+    ((List.range X.w).map fun v ↦ LeanVM.Guest.Deployed.fs
       (shakeWindowNames.getD (pathWindow (X.path j).leafIndex v) 0))
     (walkWords (X.path j).leafIndex X.w)
     (fun rd t ↦ t.Every (ExactAt coreProgram rd))
     (fun _ ↦ kidsDemO_map _ _ _ fun v hv _ ps os ds ↦
-      winKid_dem (X.path j) (P.leafE j) (length_windowSibs (hwin v (List.mem_range.mp hv))) ps os
+      winKid_dem hR (X.path j) (P.leafE j) (length_windowSibs (hwin v (List.mem_range.mp hv))) ps os
         ds)
     (fun _ ↦ le_of_eq (kidsOBound_map _ _ _ fun _ _ ↦ rfl))
     (fun _ _ _ _ ↦ []) (fun _ _ _ _ ↦ List.Forall₂.nil) (fun _ _ _ _ ↦ [0])
-    (fun _ fps _ _ ↦ [(A.recE j, (List.range X.w).map fun v ↦ winRunP (X.path j).leafIndex fps v)])
+    (fun _ fps _ _ ↦ [(A.recE j, (List.range X.w).map fun v ↦ winRunP cert (X.path j).leafIndex fps v)])
     (PathOut X A j)
     (fun _ fps rd σ ↦ σ = val rd fps ∧
-      ∀ v < X.w, ReadsAt rd (winRunP (X.path j).leafIndex fps v) (winRunW (X.path j) v)) ?_
+      ∀ v < X.w, ReadsAt rd (winRunP cert (X.path j).leafIndex fps v) (winRunW (X.path j) v)) ?_
   · -- the node
     refine CompleteAtDem.monoN hstep (by simp)
       fun rd t rets _ hv ⟨_, fps, σ, ks, ht, ⟨hσ, hrunsH⟩, hK⟩ ↦ ?_
@@ -395,7 +398,7 @@ theorem ppReach_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
       rw [e, shakePops_windows, List.take_of_length_le (le_of_eq hsl)]
     refine ⟨SameStreams.of_eq (by rw [hpopsN, pathPops_reach hc htie]), ?_⟩
     refine every_node_of_exact
-      (Ts := ((List.range X.w).map (winKid (X.path j) (P.leafE j))).map fun _ ↦
+      (Ts := ((List.range X.w).map (winKid cert (X.path j) (P.leafE j))).map fun _ ↦
         fun t ↦ t.Every (ExactAt coreProgram rd)) hf hwk
       (exact_of_pinned (by rw [hbody]; exact st_pinned hst _) hwk hes rd) hv
       (by rw [hc']; simp) (fun T hT t hTt ↦ ?_) (by rw [hfc]; exact hK)
@@ -406,24 +409,24 @@ theorem ppReach_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
   have h4 : fps.length = X.w := by simpa using hfps
   have h5 : outs.length = X.w := by simpa using houts
   have h6 : dems.length = X.w := by simpa using hdems
-  have hout : ∀ v < X.w, outs.getD v ([], []) = ([winRunP (X.path j).leafIndex fps v],
-      [(winRunE (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v)]) ∧
+  have hout : ∀ v < X.w, outs.getD v ([], []) = ([winRunP cert (X.path j).leafIndex fps v],
+      [(winRunE cert (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v)]) ∧
       dems.getD v [] = [] := fun v hv ↦ by
     obtain ⟨a, b, c'⟩ :=
-        winKid_out (outsOk_atR (winKid (X.path j) (P.leafE j)) h4 h5 h6 hok' hv rfl)
+        winKid_out (outsOk_atR (winKid cert (X.path j) (P.leafE j)) h4 h5 h6 hok' hv rfl)
     exact ⟨Prod.ext a b, c'⟩
-  have hto : takenOuts (atAllO [] [] [] ((List.range X.w).map (winKid (X.path j) (P.leafE j))) fps
+  have hto : takenOuts (atAllO [] [] [] ((List.range X.w).map (winKid cert (X.path j) (P.leafE j))) fps
       outs dems) outs = (List.range X.w).map fun v ↦
-        (winRunE (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v) := by
+        (winRunE cert (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v) := by
     rw [takenOuts_at _ h4 h5 h6, ← flatMap_single]
     exact flatMap_congr_mem fun v hv ↦ by
       rw [(hout v (List.mem_range.mp hv)).1]
       rfl
   have hRes : PathOut X A j fp [0]
-      (takenOuts (atAllO [] [] [] ((List.range X.w).map (winKid (X.path j) (P.leafE j))) fps outs
+      (takenOuts (atAllO [] [] [] ((List.range X.w).map (winKid cert (X.path j) (P.leafE j))) fps outs
         dems) outs)
-      [(A.recE j, (List.range X.w).map fun v ↦ winRunP (X.path j).leafIndex fps v)] := by
-    refine ⟨rfl, fun v ↦ winRunE (X.path j).leafIndex v (fps.getD v 0), ?_, ?_⟩
+      [(A.recE j, (List.range X.w).map fun v ↦ winRunP cert (X.path j).leafIndex fps v)] := by
+    refine ⟨rfl, fun v ↦ winRunE cert (X.path j).leafIndex v (fps.getD v 0), ?_, ?_⟩
     · rw [hto, hruns]
       exact List.map_congr_left fun v hv ↦ by
         rw [runW_win X (by
@@ -434,36 +437,36 @@ theorem ppReach_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
       rfl
   refine ⟨hRes, fun rd hlow _ _ hLin hDem hto' ↦ ?_⟩
   rw [hto] at hto'
-  have hrunsH : ∀ v < X.w, ReadsAt rd (winRunP (X.path j).leafIndex fps v)
+  have hrunsH : ∀ v < X.w, ReadsAt rd (winRunP cert (X.path j).leafIndex fps v)
       (winRunW (X.path j) v) := fun v hv ↦
-    hto' (winRunE (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v)
+    hto' (winRunE cert (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v)
       (List.mem_map.mpr ⟨v, List.mem_range.mpr hv, rfl⟩)
   have hleafN : NodeAt rd (ptr (P.leafE j)) ((X.path j).nodes.getD 0 default) :=
     (hL.leaf j le_rfl).reads hLin
   have hnode : ∀ v ≤ X.w, NodeAt rd
-      (ptr (winNodeE (X.path j).leafIndex (P.leafE j) v (fps.getD (v - 1) 0)))
+      (ptr (winNodeE cert (X.path j).leafIndex (P.leafE j) v (fps.getD (v - 1) 0)))
       ((X.path j).nodes.getD (qw * v) default) := fun v hv ↦
     winNode_held hok (n := X.w) (le_of_eq hh.symm) hleafN hrunsH hv
-  have htop : NodeAt rd (ptr (winRunE (X.path j).leafIndex (X.w - 1) (fps.getD (X.w - 1) 0)) *
+  have htop : NodeAt rd (ptr (winRunE cert (X.path j).leafIndex (X.w - 1) (fps.getD (X.w - 1) 0)) *
       gen ^ pcsTop) ((X.path j).nodes.getD (qw * X.w) default) := by
     have hw0 : ¬ X.w = 0 := by omega
     have h := hnode X.w le_rfl
     rw [winNode_ptr, ite_eq_right hw0] at h
     exact h
   have hld := ppReachLoads_in hw1 hc htie hq hL hprev hLin
-    (r := fun v ↦ winRunE (X.path j).leafIndex v (fps.getD v 0)) hDem htop
+    (r := fun v ↦ winRunE cert (X.path j).leafIndex v (fps.getD v 0)) hDem htop
   have hA := hat rd fps
   obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = val rd fps := ⟨_, rfl⟩
   rw [← hσ] at hA
   have hheld : LoadsHeld rd (ppReachLoads c X.w (X.path j).leafIndex
       (capIdx X.w (X.path j).leafIndex) (ptr (P.leafE j)) (ptr (A.recE j))
       (ptr (A.linksE + pcsRec * j)) (ptr A.capE) (ptr A.flagsE) (ptr (A.winsE j)) pwins px
-      (winRunP (X.path j).leafIndex fps) ((X.path j).nodes.getD (qw * X.w) default)) :=
+      (winRunP cert (X.path j).leafIndex fps) ((X.path j).nodes.getD (qw * X.w) default)) :=
     fun y hy ↦ (hld y hy).1
   have hls : ∀ y ∈ (ppReachPre c X.w).filterMap Stmt.loadS, ∃ v, (σ y.1, y.2, v) ∈
       ppReachLoads c X.w (X.path j).leafIndex (capIdx X.w (X.path j).leafIndex) (ptr (P.leafE j))
         (ptr (A.recE j)) (ptr (A.linksE + pcsRec * j)) (ptr A.capE) (ptr A.flagsE)
-        (ptr (A.winsE j)) pwins px (winRunP (X.path j).leafIndex fps)
+        (ptr (A.winsE j)) pwins px (winRunP cert (X.path j).leafIndex fps)
         ((X.path j).nodes.getD (qw * X.w) default) := by
     rw [hσ, hval, ← ppReachPre_eq hc]
     exact ppReach_loadS (by decide) hlow hc hx hfirst hpx
@@ -516,7 +519,7 @@ theorem ppReach_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
       rw [(hout (X.w - 1) (by omega)).1]
       have hl : (winRunW (X.path j) (X.w - 1)).length = 133 := length_shakeRunW
       refine ⟨_, List.mem_singleton_self _, a, ?_⟩
-      show i < winRunE (X.path j).leafIndex (X.w - 1) (fps.getD (X.w - 1) 0) +
+      show i < winRunE cert (X.path j).leafIndex (X.w - 1) (fps.getD (X.w - 1) 0) +
         (winRunW (X.path j) (X.w - 1)).length
       rw [hl]
       exact b

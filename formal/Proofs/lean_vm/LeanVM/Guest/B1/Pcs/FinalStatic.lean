@@ -99,22 +99,22 @@ theorem evalL_cons_some {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ} {
 /-- **The words of `finalShp`** are `pcs_final`'s frame, its three buffers and its eight callees'
 words. -/
 theorem finalShp_eval {n v : ℕ}
-    (hv : (finalShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.B2C.fs = some v) :
+    (hv : (finalShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
     ∃ vs : List ℕ, vs.length = 8 ∧
-      (∀ j < 8, ((finalKidShps n).getD j (.skip 0)).eval true wcertOf LeanVM.Guest.B2C.fs =
+      (∀ j < 8, ((finalKidShps n).getD j (.skip 0)).eval true wcertOf LeanVM.Guest.Deployed.fs =
         some (vs.getD j 0)) ∧
-      v = LeanVM.Guest.B2C.fs fn_idx% «pcs_final» +
+      v = LeanVM.Guest.Deployed.fs fn_idx% «pcs_final» +
         (2 * 2 ^ pcsYrCap + 4 * guest_const% LIG_POS_CAP) + vs.sum := by
-  have h : Shp.evalL true wcertOf LeanVM.Guest.B2C.fs (finalKidShps n) = none ∨
-      ∃ m, Shp.evalL true wcertOf LeanVM.Guest.B2C.fs (finalKidShps n) = some m ∧
-        v = LeanVM.Guest.B2C.fs fn_idx% «pcs_final» +
+  have h : Shp.evalL true wcertOf LeanVM.Guest.Deployed.fs (finalKidShps n) = none ∨
+      ∃ m, Shp.evalL true wcertOf LeanVM.Guest.Deployed.fs (finalKidShps n) = some m ∧
+        v = LeanVM.Guest.Deployed.fs fn_idx% «pcs_final» +
           (2 * 2 ^ pcsYrCap + 4 * guest_const% LIG_POS_CAP) + m := by
     rw [finalShp, Shp.eval] at hv
-    cases hm : Shp.evalL true wcertOf LeanVM.Guest.B2C.fs (finalKidShps n) with
+    cases hm : Shp.evalL true wcertOf LeanVM.Guest.Deployed.fs (finalKidShps n) with
     | none => exact Or.inl rfl
     | some m =>
       refine Or.inr ⟨m, rfl, ?_⟩
-      have hm' : Shp.evalL true wcertOf LeanVM.Guest.B2C.fs
+      have hm' : Shp.evalL true wcertOf LeanVM.Guest.Deployed.fs
           [armShp pcsFoldArms (levelFoldGrind n (levelCount n - 1))
               [(5, levelFold (levelCount n - 1))],
             armShp pcsMessageArms (residualVars n - 1) [],
@@ -130,7 +130,7 @@ theorem finalShp_eval {n v : ℕ}
       exact (Option.some.inj hv).symm
   rcases h with h | ⟨m, hm, rfl⟩
   · rw [finalShp, Shp.eval] at hv
-    have hn : Shp.evalL true wcertOf LeanVM.Guest.B2C.fs
+    have hn : Shp.evalL true wcertOf LeanVM.Guest.Deployed.fs
         [armShp pcsFoldArms (levelFoldGrind n (levelCount n - 1))
             [(5, levelFold (levelCount n - 1))],
           armShp pcsMessageArms (residualVars n - 1) [],

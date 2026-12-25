@@ -44,6 +44,8 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## Every tie -/
 
 theorem pcsPathNames_notLoop : (pcsPathNames.all fun f ↦ !coreProgram.loop f) = true := by
@@ -251,9 +253,9 @@ theorem ppSame_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) {k : ℕ}
     (hpos : (X.path k).leafIndex = (X.path (k + 1)).leafIndex)
     (hnode : (X.path k).nodes.getD 0 default = (X.path (k + 1)).nodes.getD 0 default)
     (hfold : X.folds.getD (k + 1) 0 = X.folds.getD k 0) (hL : PathIn L X A P (k + 1)) :
-    CompleteAtDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (pcsPathName 2 X.w) (fun _ ↦ L)
+    CompleteAtDem LeanVM.Guest.Deployed.fs cert 16 (pcsPathName 2 X.w) (fun _ ↦ L)
       (pathArgs A P (k + 1)) (PathOut X A (k + 1)) (PopsExact (pathPops (X.path (k + 1))))
-      (LeanVM.Guest.B2C.fs (pcsPathName 2 X.w)) := by
+      (LeanVM.Guest.Deployed.fs (pcsPathName 2 X.w)) := by
   obtain ⟨fn, hf, hp, hb⟩ := pcsPath_shape hw1 hw4 (c := 2) (by omega)
   have hl := pcsPath_notLoop hw1 hw4 (c := 2) (by omega)
   have hw : qw * X.w < 64 := by
@@ -271,7 +273,7 @@ theorem ppSame_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) {k : ℕ}
   have hpops : pathPops (X.path (k + 1)) = [] := by
     rw [pathPops, htie, hsibs]
     rfl
-  have hstep := completeAt_flatDemO (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert)
+  have hstep := completeAt_flatDemO (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
     hf hl 16 (fun _ ↦ L) (pathArgs A P (k + 1)) (pre := ppSamePre X.w)
     (vs := [.n (ppRet 2 X.w)]) hbody (ppSamePre_flat X.w) (ppSamePre_noLoadIte X.w) []
     (fun _ _ ↦ []) (fun _ _ ↦ []) (fun _ _ q hq ↦ absurd hq List.not_mem_nil)
@@ -341,9 +343,9 @@ theorem ppSame_placed_of_ok (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) {j : ℕ} {capf 
     (hok : (X.path j).Ok treeHash capf flagf (qw * X.w) (qw * X.w + X.cd) X.ws j)
     (htie : (X.path j).tie = .same)
     (hfold : ∀ k, j = k + 1 → X.folds.getD j 0 = X.folds.getD k 0) (hL : PathIn L X A P j) :
-    CompleteAtDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (pcsPathName 2 X.w) (fun _ ↦ L)
+    CompleteAtDem LeanVM.Guest.Deployed.fs cert 16 (pcsPathName 2 X.w) (fun _ ↦ L)
       (pathArgs A P j) (PathOut X A j) (PopsExact (pathPops (X.path j)))
-      (LeanVM.Guest.B2C.fs (pcsPathName 2 X.w)) := by
+      (LeanVM.Guest.Deployed.fs (pcsPathName 2 X.w)) := by
   have hT := hok.tie
   rw [htie] at hT
   obtain ⟨p', hbef, hpos, hnode⟩ := hT

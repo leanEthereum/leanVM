@@ -67,49 +67,49 @@ theorem leafWords_ok : (leafWordsOf fsFast).all (LeafWords.ok wcertFast) = true 
   decide +kernel
 
 /-- **A listed leaf's exact words are at most its bound in a shape.** -/
-theorem leafWords_le {e : LeafWords} (he : e ∈ leafWordsOf B2C.fs) {n : ℕ} (hlo : e.lo ≤ n)
+theorem leafWords_le {e : LeafWords} (he : e ∈ leafWordsOf Deployed.fs) {n : ℕ} (hlo : e.lo ≤ n)
     (hn : n < 2 ^ 64 - 1) :
-    ∃ v, (e.shp n).eval true wcertOf B2C.fs = some v ∧ e.c + e.s * n ≤ v := by
+    ∃ v, (e.shp n).eval true wcertOf Deployed.fs = some v ∧ e.c + e.s * n ≤ v := by
   have h := leafWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
-  exact LeafWords.le (List.all_eq_true.mp h e he) true B2C.fs hlo hn
+  exact LeafWords.le (List.all_eq_true.mp h e he) true Deployed.fs hlo hn
 
 /-- **The fold rounds' exact words within their leaf's bound**: `n ≥ 1` rounds at `b` bits. -/
 theorem foldRounds_words_le {b n : ℕ} (hb : b < 17) (h1 : 1 ≤ n) (hn : n < 2 ^ 64 - 1) :
-    ∃ v, (Shp.leaf (pcsFoldArms.getD b 0) [(5, n)]).eval true wcertOf B2C.fs = some v ∧
-      B2C.fs (pcsFoldArms.getD b 0) + pairSlots * (n + 1) +
-          n * (B2C.fs (pcsFoldLoops.getD b 0) +
-            if b = 0 then B2C.fs fn_idx% «plain_round» else 0) +
-          B2C.fs (tailKey (pcsFoldLoops.getD b 0)) ≤ v := by
-  obtain ⟨v, hv, hle⟩ := leafWords_le (e := foldEntry B2C.fs b)
+    ∃ v, (Shp.leaf (pcsFoldArms.getD b 0) [(5, n)]).eval true wcertOf Deployed.fs = some v ∧
+      Deployed.fs (pcsFoldArms.getD b 0) + pairSlots * (n + 1) +
+          n * (Deployed.fs (pcsFoldLoops.getD b 0) +
+            if b = 0 then Deployed.fs fn_idx% «plain_round» else 0) +
+          Deployed.fs (tailKey (pcsFoldLoops.getD b 0)) ≤ v := by
+  obtain ⟨v, hv, hle⟩ := leafWords_le (e := foldEntry Deployed.fs b)
     (List.mem_append_left _ (List.mem_map.mpr ⟨b, List.mem_range.mpr hb, rfl⟩)) (n := n) h1 hn
   refine ⟨v, hv, ?_⟩
-  have ht := B2C.fs_tailKey_le (pcsFoldLoops.getD b 0)
-  have hpr : (bif Nat.beq b 0 then B2C.fs fn_idx% «plain_round» else 0) =
-      if b = 0 then B2C.fs fn_idx% «plain_round» else 0 := by
+  have ht := Deployed.fs_tailKey_le (pcsFoldLoops.getD b 0)
+  have hpr : (bif Nat.beq b 0 then Deployed.fs fn_idx% «plain_round» else 0) =
+      if b = 0 then Deployed.fs fn_idx% «plain_round» else 0 := by
     cases b <;> rfl
   simp only [foldEntry, pairSlots, hpr] at hle ⊢
-  generalize (if b = 0 then B2C.fs fn_idx% «plain_round» else 0) = pr at hle ⊢
-  generalize B2C.fs (tailKey (pcsFoldLoops.getD b 0)) = tl at ht ⊢
-  generalize B2C.fs (pcsFoldLoops.getD b 0) = fl at hle ht ⊢
+  generalize (if b = 0 then Deployed.fs fn_idx% «plain_round» else 0) = pr at hle ⊢
+  generalize Deployed.fs (tailKey (pcsFoldLoops.getD b 0)) = tl at ht ⊢
+  generalize Deployed.fs (pcsFoldLoops.getD b 0) = fl at hle ht ⊢
   rw [Nat.add_mul, Nat.add_mul] at hle
   rw [Nat.mul_add n fl pr, Nat.mul_comm n fl, Nat.mul_comm n pr]
   omega
 
 /-- **The closing rounds' exact words within their leaf's bound**, at `i + 1` variables. -/
 theorem closing_words_le {i : ℕ} (hi : i < 5) :
-    ∃ v, (Shp.leaf (pcsClosingArms.getD i 0) []).eval true wcertOf B2C.fs = some v ∧
-      B2C.fs (pcsClosingArms.getD i 0) + (i + 1) * B2C.fs fn_idx% «plain_round» ≤ v := by
-  obtain ⟨v, hv, hle⟩ := leafWords_le (e := closingEntry B2C.fs i)
+    ∃ v, (Shp.leaf (pcsClosingArms.getD i 0) []).eval true wcertOf Deployed.fs = some v ∧
+      Deployed.fs (pcsClosingArms.getD i 0) + (i + 1) * Deployed.fs fn_idx% «plain_round» ≤ v := by
+  obtain ⟨v, hv, hle⟩ := leafWords_le (e := closingEntry Deployed.fs i)
     (List.mem_append_right _ (List.mem_append_left _
       (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))) (n := 0) (Nat.le_refl _) (by decide)
   exact ⟨v, hv, by simpa only [closingEntry, Nat.zero_mul, Nat.add_zero] using hle⟩
 
 /-- **`pcs_power`'s frame within its leaf's bound.** -/
 theorem power_words_le :
-    ∃ v, (Shp.leaf fn_idx% «pcs_power» []).eval true wcertOf B2C.fs = some v ∧
-      B2C.fs fn_idx% «pcs_power» ≤ v := by
-  obtain ⟨v, hv, hle⟩ := leafWords_le (e := powerEntry B2C.fs)
+    ∃ v, (Shp.leaf fn_idx% «pcs_power» []).eval true wcertOf Deployed.fs = some v ∧
+      Deployed.fs fn_idx% «pcs_power» ≤ v := by
+  obtain ⟨v, hv, hle⟩ := leafWords_le (e := powerEntry Deployed.fs)
     (List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)) (n := 0)
     (Nat.le_refl _) (by decide)
   exact ⟨v, hv, by simpa only [powerEntry, Nat.zero_mul, Nat.add_zero] using hle⟩

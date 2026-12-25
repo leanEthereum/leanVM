@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Pcs.GluedPlaced
 public import LeanVM.Guest.B1.Pcs.Placed
 public import LeanVM.Guest.Budget.PcsCount
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Data.Consts
 
@@ -39,6 +40,8 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 open LeanPcs
 
 @[expose] public section
+
+variable {cert : FnId → V → ℕ}
 
 /-! ## The shape -/
 
@@ -77,7 +80,7 @@ def gluedWordsG (cert : FnId → Cert) (fs : FnId → ℕ) (m Q : ℕ) : ℕ :=
                 (.leaf (lrsNames.getD m 0) [(5, Q / pcsResBatch), (6, Q % pcsResBatch)]) +
             shpWG cert fs (.leaf fn_idx% «eq_prefix_chain» [])))))
 
-theorem gluedWords_eq (m Q : ℕ) : gluedWords m Q = gluedWordsG wcertOf B2C.fs m Q := rfl
+theorem gluedWords_eq (m Q : ℕ) : gluedWords m Q = gluedWordsG wcertOf Deployed.fs m Q := rfl
 
 /-- **Level `i` of `2^n` words is counted**: every leaf and loop under `pcs_glued` has a words
 bound, and the function's words are at most its shape's. -/
@@ -95,7 +98,7 @@ theorem gluedOk_all : (List.range' 16 17).all (fun n ↦
   decide +kernel
 
 theorem gluedOk {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n) :
-    gluedOkG wcertOf B2C.fs n i = true := by
+    gluedOkG wcertOf Deployed.fs n i = true := by
   have h := List.all_eq_true.mp
     (List.all_eq_true.mp gluedOk_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i
     (List.mem_range.mpr (by omega))
@@ -112,7 +115,8 @@ point, the closing point's coordinates `x` after the level's folds, each plus on
 cells of `acc`, the two it writes with the values `GluedOut` states. Its tree has the shape
 `gluedShp n i`, pops nothing and is exact at every node, within the shape's words. The folds are a
 function `fo` of the positions. -/
-theorem pcs_glued_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n)
+theorem pcs_glued_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 <
+    levelCount n)
     (d : LevelData) (x : List E) {lamInv scale : E} (hli : d.lam ≠ 0 → lamInv = d.lam⁻¹)
     (hs : scale = d.lam * d.lam * d.lam ^ d.queries.length)
     (hzl : d.oodPoint.length = levelVars n i) (hql : d.queries.length = levelQueries n i)
@@ -131,7 +135,7 @@ theorem pcs_glued_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
         d.lam * d.lam * inducedWeight (levelVars n i) d.queries
           (powers d.lam d.queries.length) x,
       a1 + d.lam * d.lam * d.batched i * x.prod]) ∈ Lin) :
-    PlacedAt fn_idx% «pcs_glued» Lin [ptr lvE, ptr lsE, ptr ptsE, ptr pts1E, ptr accE]
+    PlacedAt cert fn_idx% «pcs_glued» Lin [ptr lvE, ptr lsE, ptr ptsE, ptr pts1E, ptr accE]
       (Returns []) (gluedShp n i) [] := by
   obtain ⟨-, hQlt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ :=
     levelTables h16 h32 (show i < levelCount n by omega)
@@ -148,12 +152,12 @@ theorem pcs_glued_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
   rw [hm, hmm] at hok hlsm
   rw [hm] at hzl hxl hacc
   obtain ⟨hW, hv⟩ := hok
-  rcases hev : (gluedShp n i).eval true wcertOf B2C.fs with _ | v
+  rcases hev : (gluedShp n i).eval true wcertOf Deployed.fs with _ | v
   · rw [hev] at hv
     exact absurd hv Bool.false_ne_true
   rw [hev] at hv
   refine ⟨v, hev, ?_⟩
-  refine (pcs_glued_placedMQ hm21 (le_trans (by decide) hQ14) hQlt d i x hli hs hzl hql hfl hxl
+  refine (pcs_glued_placedMQ hR hm21 (le_trans (by decide) hQ14) hQlt d i x hli hs hzl hql hfl hxl
     hfo hlv hlsq hlsm hq hf hood hpts hpts1 hacc hW).mono
     (by rw [gluedWords_eq]; exact Nat.le_of_ble_eq_true hv) fun rd t h ↦ ⟨⟨?_, h.1.2⟩, h.2⟩
   rw [gluedShp_eq hm, Shp.Holds]

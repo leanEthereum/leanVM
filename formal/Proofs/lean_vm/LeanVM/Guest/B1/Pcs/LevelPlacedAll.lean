@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.LevelPlaced
 public import LeanVM.Guest.B1.Pcs.LevelTreePlaced
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 
 /-!
 # `pcs_level`, placed, from the accepted level alone
@@ -26,15 +27,18 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- **`pcs_level` is complete, placed**, at level `i` of `2^n` words, a level before the final
 one, on the accepted level `H`, within the words of the level's shape. -/
-theorem pcs_level_placedAll {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n)
+theorem pcs_level_placedAll (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1
+    < levelCount n)
     {H : LevelHonest} (hok : H.Ok n i) {v : ℕ}
-    (hv : (levelShp n i).eval true wcertOf LeanVM.Guest.B2C.fs = some v) :
-    PcsLevelPlaced H n i := by
+    (hv : (levelShp n i).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
+    PcsLevelPlaced cert H n i := by
   obtain ⟨vs, -, hvk, -⟩ := levelShp_eval hv
-  exact pcs_level_placed h16 h32 hi hok
-    (levelTreeKid h16 h32 (by omega) hok hok.rows hok.walk (hvk 4 (by omega))) hv
+  exact pcs_level_placed hR h16 h32 hi hok
+    (levelTreeKid hR h16 h32 (by omega) hok hok.rows hok.walk (hvk 4 (by omega))) hv
 
 end
 end LeanVM.Guest.B1.Pcs

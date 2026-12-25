@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Pcs.QueriesPlacedWords
 public import LeanVM.Guest.B1.Pcs.TreePlacedDefs
 public import LeanVM.Guest.B1.Pcs.LeafPlaced
 public import LeanVM.Guest.B1.Pcs.LevelParts
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Protocol.Verifier.EqKernel
 import Mathlib.Tactic.Ring
 
@@ -41,21 +42,23 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-- **`pcs_queries` placed as the leaf of its arm**, at a level's walk `X` of `n` paths: on a
 layout that holds what the walk reads of the function's caller, by a tree that pops `ps`, which
 the walk's pops agree with stream by stream, and is exact, within the leaf's words. -/
 theorem queriesPlaced_of {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 < n)
     (hn16 : n ≤ 2 ^ 16) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {ews : List E} {leafRun : List K → List E} {off : ℕ} {Bp : ℕ → ℕ}
-    (hleaf : LeafPlacedHyp X ews leafRun off)
+    (hleaf : LeafPlacedHyp cert X ews leafRun off)
     (hnode : ∀ k < X.ws.length,
       digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
-    (hpath : PathPlacedHyp X Bp) (hBp : ∀ k < n, Bp k ≤ pathMaxW LeanVM.Guest.B2C.fs X.w)
+    (hpath : PathPlacedHyp cert X Bp) (hBp : ∀ k < n, Bp k ≤ pathMaxW LeanVM.Guest.Deployed.fs X.w)
     (hslot : ∀ k < n, X.slots.getD k 0 < n)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     (hruns : ∀ k < X.ws.length, X.runs k ≤ recWins) (A : Adr) (L : Main.Layout)
     (hL : QueriesIn L X A ews) {ps : List Pop} (hps : SameStreams (X.popsFrom 0) ps) :
-    PlacedAt (queriesFn X.i X.w) L
+    PlacedAt cert (queriesFn X.i X.w) L
       [ptr A.capE, ptr A.flagsE, ptr A.eqwE, ptr A.queriesE, ptr A.sqE * gen ^ winTabAt, gen ^ n]
       (Returns [0])
       (armShp (if X.i = 0 then pcsQueriesArms0 else pcsQueriesArms) (X.w - 1) [(5, n)]) ps := by
@@ -339,10 +342,10 @@ theorem lvlOf_node (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBas
 
 /-- **The leaves' placed lemma at the honest walk**, on the eq table of the level's challenges and
 each row's fold. -/
-theorem lvlOf_leafHyp (hal : alphas.length = levelFolds i)
+theorem lvlOf_leafHyp (hR : B1.VerifySub.DeployedRuns cert) (hal : alphas.length = levelFolds i)
     (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBase i) (levelFolds i)) :
-    LeafPlacedHyp (lvlOf i w cd openings alphas) (eqKernel alphas) (leafRunW i)
-      (LeanVM.Guest.B2C.cert (leafFn i) (.n (leafOut i))) := by
+    LeafPlacedHyp cert (lvlOf i w cd openings alphas) (eqKernel alphas) (leafRunW i)
+      (cert (leafFn i) (.n (leafOut i))) := by
   intro j eqwE queryE Lin hj heqw hq
   have hj' : j < openings.length := lt_of_lt_of_eq hj lvlOf_length
   have hrow := lvlOf_row (w := w) (cd := cd) (alphas := alphas) hrows hj'
@@ -353,7 +356,7 @@ theorem lvlOf_leafHyp (hal : alphas.length = levelFolds i)
     rw [← hws, map_range_getD0] at h
     rw [h, lvlOf_fold hj', lvlOf_leaf_eq hj']
   rw [hfold] at hq
-  exact pcs_leaf_placedF i hrow hws eqwE queryE Lin heqw hq
+  exact pcs_leaf_placedF hR i hrow hws eqwE queryE Lin heqw hq
 
 /-- **A layout that holds the level's words and the cap's leaves holds what the honest walk reads
 of `pcs_queries`' caller.** -/
@@ -437,16 +440,17 @@ theorem levelFolds_eq_fold (i : ℕ) : levelFolds i = levelFold i := by
 and whose openings, sorted by position, are in the order of the walk, on the eq table of the
 level's challenges, with the level's words `queriesLq`. It takes `pcs_path`'s placed lemma at the
 honest walk, within the most words of a path. -/
-theorem queriesPlacedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
+theorem queriesPlacedW (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
+    levelCount n)
     {openings : List Opening} {alphas : List E} {root : Digest320}
     (hlen : openings.length = levelQueries n i) (hal : alphas.length = levelFold i)
     (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBase i) (levelFolds i))
     (hwalk : Walk treeHash root (levelDepth n i) ((Prover.pcsOpenedQueries openings).map (·.1)))
     {Bp : ℕ → ℕ}
-    (hpath : PathPlacedHyp (lvlOf i (levelWindows n i) (levelCapDepth n i) openings alphas) Bp)
-    (hBp : ∀ k, Bp k ≤ pathMaxW LeanVM.Guest.B2C.fs (levelWindows n i))
+    (hpath : PathPlacedHyp cert (lvlOf i (levelWindows n i) (levelCapDepth n i) openings alphas) Bp)
+    (hBp : ∀ k, Bp k ≤ pathMaxW LeanVM.Guest.Deployed.fs (levelWindows n i))
     (sqE queriesE : ℕ) (winsE : ℕ → ℕ) :
-    QueriesPlacedW n i openings alphas (ptr queriesE) (ptr sqE * gen ^ winTabAt)
+    QueriesPlacedW cert n i openings alphas (ptr queriesE) (ptr sqE * gen ^ winTabAt)
       (queriesLq i (levelWindows n i) (levelCapDepth n i) openings alphas sqE queriesE winsE) := by
   obtain ⟨-, hq9, -, -, -, -, -, -, hcmin, -, -, hw1, hw4, hdep, -⟩ := levelTables h16 h32 hi
   have hdep' : qw * levelWindows n i + levelCapDepth n i = levelDepth n i := by omega
@@ -476,7 +480,7 @@ theorem queriesPlacedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < l
   have hlt : ∀ {k}, k < (lvlOf i (levelWindows n i) (levelCapDepth n i) openings alphas).ws.length →
       k < openings.length := fun h ↦ lt_of_lt_of_eq h lvlOf_length
   exact queriesPlaced_of (X := lvlOf i (levelWindows n i) (levelCapDepth n i) openings alphas) hXl
-    hn0 hn16 hw1 hw4 (lvlOf_leafHyp (hal.trans (levelFolds_eq_fold i).symm) hrows)
+    hn0 hn16 hw1 hw4 (lvlOf_leafHyp hR (hal.trans (levelFolds_eq_fold i).symm) hrows)
     (fun k hk ↦ lvlOf_node hrows (hlt hk)) hpath (fun k _ ↦ hBp k)
     (fun k hk ↦ by
       rw [← hlen] at hk ⊢

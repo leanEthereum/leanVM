@@ -12,9 +12,7 @@ public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.SiteX
 import LeanVM.Guest.CoreMode.Fn.pcs_keccak.Sem
 import LeanVM.Guest.CoreMode.Fam.SemReg
-import LeanVM.Guest.CoreMode.CoreFacts
 import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.CoreMode.Route
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.Value.Bits
 import Clean.Circuit.Explicit

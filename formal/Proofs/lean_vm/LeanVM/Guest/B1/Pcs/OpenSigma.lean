@@ -41,6 +41,8 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## Lists of ten -/
 
 theorem cons_len {α : Type} {l : List α} {k : ℕ} (h : l.length = k + 1) :
@@ -172,24 +174,24 @@ structure Rec (D : OpenDat) (crec : List E) : Prop where
 levels' returned layouts and demands are those of level `0` and of the first loop's levels, and no
 other callee returns a layout or asks anything. -/
 theorem kids_forms {fps : List ℕ} {outs : List (List E × Layout)} {dems : List Layout}
-    (hl1 : fps.length = (D.kidsO A n).length) (hl2 : outs.length = (D.kidsO A n).length)
-    (hl3 : dems.length = (D.kidsO A n).length)
-    (ho : OutsOk (atAllO [] [] [] (D.kidsO A n) fps outs dems) outs)
-    (hs : SkipNil (D.kidsO A n) outs dems) :
+    (hl1 : fps.length = (D.kidsO A n cert).length) (hl2 : outs.length = (D.kidsO A n cert).length)
+    (hl3 : dems.length = (D.kidsO A n cert).length)
+    (ho : OutsOk (atAllO [] [] [] (D.kidsO A n cert) fps outs dems) outs)
+    (hs : SkipNil (D.kidsO A n cert) outs dems) :
     ∃ (p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 : ℕ) (wins0 : List E) (fps' : List ℕ)
       (winss : List (List E)),
       fps = [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9] ∧ fps'.length = D.Hs.length ∧
       winss.length = D.Hs.length ∧
       (∀ k < D.levels.length,
         ((wins0 :: winss).getD k []).length = levelSqueezes n k * (192 / levelDepth n k)) ∧
-      outs = [([0], []), ([], levelOutL D.H0 n 0 p1 wins0),
-        ([], levelsOutL n 1 D.Hs fps' winss),
+      outs = [([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0),
+        ([], levelsOutL cert n 1 D.Hs fps' winss),
         ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], []), ([], []), ([], []),
         ([], []), ([], []), ([], [])] ∧
-      dems = [[], levelDem D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
-        levelsDem n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
+      dems = [[], levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
+        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
         []] := by
-  have e10 : (D.kidsO A n).length = 10 := rfl
+  have e10 : (D.kidsO A n cert).length = 10 := rfl
   rw [e10] at hl1 hl2 hl3
   obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, rfl⟩ := list_ten hl1
   obtain ⟨⟨r0, L0⟩, ⟨r1, L1⟩, ⟨r2, L2⟩, ⟨r3, L3⟩, ⟨r4, L4⟩, ⟨r5, L5⟩, ⟨r6, L6⟩, ⟨r7, L7⟩,
@@ -199,8 +201,8 @@ theorem kids_forms {fps : List ℕ} {outs : List (List E × Layout)} {dems : Lis
   obtain ⟨q0, q1, q2, q3, q4, q5, q6, q7, q8, q9, -⟩ := ho
   obtain ⟨-, -, s2, -⟩ := hs
   have a0 : (r0 = [0] ∧ L0 = []) ∧ d0 = [] := q0 rfl
-  have a1 : LevelOut D.H0 n 0 p1 r1 L1 ∧
-      d1 = levelDem D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1 := q1 rfl
+  have a1 : LevelOut cert D.H0 n 0 p1 r1 L1 ∧
+      d1 = levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1 := q1 rfl
   have a3 : (r3 = [D.F.claimF, multilinearEval D.F.fold D.F.tail] ∧ L3 = []) ∧ d3 = [] := q3 rfl
   have a4 : (r4 = [0] ∧ L4 = []) ∧ d4 = [] := q4 rfl
   have a5 : (r5 = [] ∧ L5 = []) ∧ d5 = [] := q5 rfl
@@ -212,8 +214,8 @@ theorem kids_forms {fps : List ℕ} {outs : List (List E × Layout)} {dems : Lis
       winss.length = D.Hs.length ∧
       (∀ j < D.Hs.length,
         (winss.getD j []).length = levelSqueezes n (1 + j) * (192 / levelDepth n (1 + j))) ∧
-      L2 = levelsOutL n 1 D.Hs fps' winss ∧
-      d2 = levelsDem n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps' := by
+      L2 = levelsOutL cert n 1 D.Hs fps' winss ∧
+      d2 = levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps' := by
     by_cases ht : (!D.Hs.isEmpty) = true
     · exact q2 ht
     · have hnil : D.Hs = [] := by
@@ -269,20 +271,20 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     {Lin : Layout} (hsq : (A.sqE, expTabAllWords) ∈ Lin) (hcrec : (A.crecE, crec) ∈ Lin)
     (hpoint : (A.pointE, D.point) ∈ Lin) (hoodp : (A.oodpE, D.oodp) ∈ Lin) {fn : Fn}
     (hps : fn.params = osParams 5) (hbody : fn.body = openBody) {fp : ℕ}
-    (hfs : A.fsE = fp + B2C.cert fn_idx% «pcs_open» (.n 38))
+    (hfs : A.fsE = fp + cert fn_idx% «pcs_open» (.n 38))
     {fps : List ℕ} {outs : List (List E × Layout)} {dems : List Layout}
-    (hl1 : fps.length = (D.kidsO A n).length) (hl2 : outs.length = (D.kidsO A n).length)
-    (hl3 : dems.length = (D.kidsO A n).length)
-    (ho : OutsOk (atAllO [] [] [] (D.kidsO A n) fps outs dems) outs)
-    (hs : SkipNil (D.kidsO A n) outs dems) :
+    (hl1 : fps.length = (D.kidsO A n cert).length) (hl2 : outs.length = (D.kidsO A n cert).length)
+    (hl3 : dems.length = (D.kidsO A n cert).length)
+    (ho : OutsOk (atAllO [] [] [] (D.kidsO A n cert) fps outs dems) outs)
+    (hs : SkipNil (D.kidsO A n cert) outs dems) :
     ∀ rd, LowDef 16 rd → MemL rd ([] ++ [(A.fsE, cellsList D.H0.S)]) →
       MemL rd (bufL A.b openSizes (D.own A dems)) → MemL rd Lin → MemL rd ([] : Layout) →
-      MemL rd (takenOuts (atAllO [] [] [] (D.kidsO A n) fps outs dems) outs) →
-      MemL rd (Kid.lins (atAllO [] [] [] (D.kidsO A n) fps outs dems)) ∧
+      MemL rd (takenOuts (atAllO [] [] [] (D.kidsO A n cert) fps outs dems) outs) →
+      MemL rd (Kid.lins (atAllO [] [] [] (D.kidsO A n cert) fps outs dems)) ∧
       RegionsOk (fun i ↦ RegionL Lin i ∨ RegionL ([] : Layout) i ∨
           RegionL ([] ++ [(A.fsE, cellsList D.H0.S)]) i ∨
           RegionL (bufL A.b openSizes (D.own A dems)) i)
-        (fun _ ↦ False) (atAllO [] [] [] (D.kidsO A n) fps outs dems) outs ∧
+        (fun _ ↦ False) (atAllO [] [] [] (D.kidsO A n cert) fps outs dems) outs ∧
       ∃ σ : Val, fn.params.map σ = pcsOpenArgs n A.crecE A.pointE A.oodpE A.sqE ∧
         (∀ s ∈ openPre, DispOk σ s) ∧
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ fn.body False (fun r ↦ r = []) ∧
@@ -291,17 +293,17 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
         ((openPre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
           (bases A.b openSizes).map (fun b ↦ ofK (addressOfIndex b)) ∧
         (∀ q ∈ openPre.filterMap Main.Stmt.addrS,
-          σ q.1 = ofK (addressOfIndex (fp + B2C.cert fn_idx% «pcs_open» q.2))) ∧
+          σ q.1 = ofK (addressOfIndex (fp + cert fn_idx% «pcs_open» q.2))) ∧
         (∀ i, RegionL ([] ++ [(A.fsE, cellsList D.H0.S)]) i →
-          ∃ q ∈ runs (openPre.flatMap (flEvs σ)), fp + B2C.cert fn_idx% «pcs_open» q.1 ≤ i ∧
-            i < fp + B2C.cert fn_idx% «pcs_open» q.1 + q.2) ∧
-        CallsMatch σ (flatCalls openPre σ) (atAllO [] [] [] (D.kidsO A n) fps outs dems) outs ∧
+          ∃ q ∈ runs (openPre.flatMap (flEvs σ)), fp + cert fn_idx% «pcs_open» q.1 ≤ i ∧
+            i < fp + cert fn_idx% «pcs_open» q.1 + q.2) ∧
+        CallsMatch σ (flatCalls openPre σ) (atAllO [] [] [] (D.kidsO A n cert) fps outs dems) outs ∧
         (∀ q ∈ openPre.filterMap Stmt.loadS, ∃ i,
           (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
           (RegionL Lin i ∨ RegionL ([] : Layout) i ∨
             RegionL ([] ++ [(A.fsE, cellsList D.H0.S)]) i ∨
             RegionL (bufL A.b openSizes (D.own A dems)) i ∨
-            outRegion (atAllO [] [] [] (D.kidsO A n) fps outs dems) outs i)) ∧
+            outRegion (atAllO [] [] [] (D.kidsO A n cert) fps outs dems) outs i)) ∧
         D.Keep n rd σ := by
   intro rd hlow hFr hOwn hLin _ hTO
   obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, wins0, fps', winss, rfl, hf', hw', hwl, rfl,
@@ -324,38 +326,38 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     | cons a l =>
       rw [hH] at h
       exact absurd rfl h
-  have hnilLo : D.Hs = [] → levelsOutL n 1 D.Hs fps' winss = [] := fun h ↦ by
+  have hnilLo : D.Hs = [] → levelsOutL cert n 1 D.Hs fps' winss = [] := fun h ↦ by
     have a := hf'
     have b := hw'
     rw [h] at a b ⊢
     rw [List.eq_nil_of_length_eq_zero a, List.eq_nil_of_length_eq_zero b]
     rfl
   -- the buffer `chain`
-  have hdems : ([[], levelDem D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
-      levelsDem n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
-      []] : List Layout).flatten = levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps') := by
+  have hdems : ([[], levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
+      levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
+      []] : List Layout).flatten = levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps') := by
     simp only [List.flatten_cons, List.flatten_nil, List.nil_append, List.append_nil]
     rfl
-  have hcl : (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))).length =
+  have hcl : (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))).length =
       5 + 10 * D.levels.length := by
     rw [chainOf, List.length_append, length_levelsDem_words n A.chainE D.levels 0 A.streamE _ hfl]
     rfl
   have hbuf : bufL A.b openSizes (D.own A [[],
-      levelDem D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
-      levelsDem n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
+      levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
+      levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
       []]) = [(A.b, D.shape), (A.streamE, D.stream), (A.ptE, D.pt), (A.pt1E, D.pt1),
-        (A.chainE, D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
+        (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
         (A.accE, D.acc), (A.eqcE, D.eqc)] := by
     rw [own, hdems, List.take_of_length_le (by rw [hcl]; show _ ≤ 70; omega)]
     rfl
   rw [hbuf] at hOwn
   -- everything the memory holds
-  obtain ⟨Lo, hLo⟩ : ∃ Lo, Lo = levelsOutL n 0 D.levels (p1 :: fps') (wins0 :: winss) := ⟨_, rfl⟩
+  obtain ⟨Lo, hLo⟩ : ∃ Lo, Lo = levelsOutL cert n 0 D.levels (p1 :: fps') (wins0 :: winss) := ⟨_, rfl⟩
   obtain ⟨Base, hBase⟩ : ∃ B : Layout, B = Lin ++ ([(A.fsE, cellsList D.H0.S)] ++
       [(A.b, D.shape), (A.streamE, D.stream), (A.ptE, D.pt), (A.pt1E, D.pt1),
-        (A.chainE, D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
+        (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
         (A.accE, D.acc), (A.eqcE, D.eqc)]) := ⟨_, rfl⟩
-  have hI : D.In A (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps')))
+  have hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps')))
       Base := by
     rw [hBase]
     exact ⟨List.mem_append_left _ hsq, List.mem_append_left _ hpoint,
@@ -373,8 +375,8 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     exact Main.memL_append.mpr ⟨hLin, Main.memL_append.mpr ⟨hFr, hOwn⟩⟩
   have hBaseR : ∀ i, RegionL Base i → RegionL Lin i ∨ RegionL ([] : Layout) i ∨
       RegionL ([] ++ [(A.fsE, cellsList D.H0.S)]) i ∨ RegionL (bufL A.b openSizes (D.own A [[],
-        levelDem D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
-        levelsDem n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
+        levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
+        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
         []])) i := by
     intro i hi
     rw [hBase, regionL_append_eq] at hi
@@ -385,42 +387,42 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
       · exact Or.inr (Or.inr (Or.inl h))
       · rw [hbuf]
         exact Or.inr (Or.inr (Or.inr h))
-  have hTOeq : takenOuts (atAllO [] [] [] (D.kidsO A n) [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9]
-      [([0], []), ([], levelOutL D.H0 n 0 p1 wins0), ([], levelsOutL n 1 D.Hs fps' winss),
+  have hTOeq : takenOuts (atAllO [] [] [] (D.kidsO A n cert) [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9]
+      [([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0), ([], levelsOutL cert n 1 D.Hs fps' winss),
         ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], []), ([], []), ([], []),
         ([], []), ([], []), ([], [])]
-      [[], levelDem D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
-        levelsDem n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
+      [[], levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
+        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
         []])
-      [([0], []), ([], levelOutL D.H0 n 0 p1 wins0), ([], levelsOutL n 1 D.Hs fps' winss),
+      [([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0), ([], levelsOutL cert n 1 D.Hs fps' winss),
         ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], []), ([], []), ([], []),
         ([], []), ([], []), ([], [])] = Lo := by
-    have e2 : (if (!D.Hs.isEmpty) = true then levelsOutL n 1 D.Hs fps' winss
-        else ([] : Layout)) = levelsOutL n 1 D.Hs fps' winss := by
+    have e2 : (if (!D.Hs.isEmpty) = true then levelsOutL cert n 1 D.Hs fps' winss
+        else ([] : Layout)) = levelsOutL cert n 1 D.Hs fps' winss := by
       by_cases h : (!D.Hs.isEmpty) = true
       · exact ite_eq_left h
       · rw [ite_eq_right h, hnilLo (hisE h)]
     rw [hLo]
-    show ([] : Layout) ++ (levelOutL D.H0 n 0 p1 wins0 ++
-      ((if (!D.Hs.isEmpty) = true then levelsOutL n 1 D.Hs fps' winss else []) ++ [])) = _
+    show ([] : Layout) ++ (levelOutL cert D.H0 n 0 p1 wins0 ++
+      ((if (!D.Hs.isEmpty) = true then levelsOutL cert n 1 D.Hs fps' winss else []) ++ [])) = _
     rw [e2, List.append_nil]
     rfl
   have hLoM : MemL rd Lo := by
     rw [← hTOeq]
     exact hTO
   have hBig : MemL rd (Base ++ Lo) := Main.memL_append.mpr ⟨hBaseM, hLoM⟩
-  have hsubL : ∀ x ∈ Base ++ levelOutL D.H0 n 0 p1 wins0, x ∈ Base ++ Lo := fun x hx ↦ by
+  have hsubL : ∀ x ∈ Base ++ levelOutL cert D.H0 n 0 p1 wins0, x ∈ Base ++ Lo := fun x hx ↦ by
     rcases List.mem_append.mp hx with h | h
     · exact List.mem_append_left _ h
     · rw [hLo]
       exact List.mem_append_right _ (List.mem_append_left _ h)
-  have eO3 : ([([0], []), ([], levelOutL D.H0 n 0 p1 wins0),
-      ([], levelsOutL n 1 D.Hs fps' winss)] : List (List E × Layout)).flatMap (·.2) = Lo := by
+  have eO3 : ([([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0),
+      ([], levelsOutL cert n 1 D.Hs fps' winss)] : List (List E × Layout)).flatMap (·.2) = Lo := by
     rw [hLo]
     simp only [List.flatMap_cons, List.flatMap_nil, List.nil_append, List.append_nil]
     rfl
-  have eO5 : ([([0], []), ([], levelOutL D.H0 n 0 p1 wins0),
-      ([], levelsOutL n 1 D.Hs fps' winss),
+  have eO5 : ([([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0),
+      ([], levelsOutL cert n 1 D.Hs fps' winss),
       ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], [])] :
       List (List E × Layout)).flatMap (·.2) = Lo := by
     rw [hLo]
@@ -431,15 +433,15 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     held_shape hI q (by rwa [List.append_nil] at hq)
   have K1 := held_level0 (p1 := p1) (fps := fps') hF hI
   have K2 := held_loop0 (p1 := p1) (fps := fps') hF hI hw0
-  have K3 : ∀ q ∈ D.linFinal A n (([([0], []), ([], levelOutL D.H0 n 0 p1 wins0),
-      ([], levelsOutL n 1 D.Hs fps' winss)] : List (List E × Layout)).flatMap (·.2)) ++ [],
+  have K3 : ∀ q ∈ D.linFinal A n (([([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0),
+      ([], levelsOutL cert n 1 D.Hs fps' winss)] : List (List E × Layout)).flatMap (·.2)) ++ [],
       Held (Base ++ Lo) q := by
     rw [eO3, List.append_nil]
     exact held_final hF hI hfl hwl' hLo
   have K4 : ∀ q ∈ D.linPlus A ++ [], Held Base q := fun q hq ↦
     held_plus hI q (by rwa [List.append_nil] at hq)
-  have K5 : ∀ q ∈ D.linLoop1 A n (([([0], []), ([], levelOutL D.H0 n 0 p1 wins0),
-      ([], levelsOutL n 1 D.Hs fps' winss),
+  have K5 : ∀ q ∈ D.linLoop1 A n (([([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0),
+      ([], levelsOutL cert n 1 D.Hs fps' winss),
       ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], [])] :
       List (List E × Layout)).flatMap (·.2)) ++ [], Held (Base ++ Lo) q := by
     rw [eO5, List.append_nil]
@@ -455,12 +457,12 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     E3 q (by rwa [List.append_nil] at hq)
   have up : ∀ {L' : Layout}, (∀ q ∈ L', Held Base q) → ∀ q ∈ L', Held (Base ++ Lo) q :=
     fun h q hq ↦ (h q hq).mono fun x hx ↦ List.mem_append_left _ hx
-  have HK : ∀ k ∈ atAllO [] [] [] (D.kidsO A n) [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9]
-      [([0], []), ([], levelOutL D.H0 n 0 p1 wins0), ([], levelsOutL n 1 D.Hs fps' winss),
+  have HK : ∀ k ∈ atAllO [] [] [] (D.kidsO A n cert) [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9]
+      [([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0), ([], levelsOutL cert n 1 D.Hs fps' winss),
         ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], []), ([], []), ([], []),
         ([], []), ([], []), ([], [])]
-      [[], levelDem D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
-        levelsDem n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
+      [[], levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
+        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
         []], ∀ q ∈ k.Lin, Held (Base ++ Lo) q := by
     intro k hk
     rw [kidsO] at hk
@@ -493,7 +495,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
       rcases h with h | h
       · exact Or.inl (hBaseR i h)
       · rw [hLo] at h
-        have h' : RegionL (levelOutL D.H0 n 0 p1 wins0 ++ levelsOutL n 1 D.Hs fps' winss) i := h
+        have h' : RegionL (levelOutL cert D.H0 n 0 p1 wins0 ++ levelsOutL cert n 1 D.Hs fps' winss) i := h
         rw [regionL_append_eq] at h'
         rcases h' with h1 | h2
         · exact Or.inr (Or.inl (Or.inr ⟨rfl, h1⟩))
@@ -521,7 +523,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
   have rSh : ReadsAt rd (ptr A.b) D.shape := hBaseM _ hI.shape
   have rSt : ReadsAt rd (ptr A.streamE) D.stream := hBaseM _ hI.stream
   have rCh : ReadsAt rd (ptr A.chainE)
-      (D.start0 A ++ (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps')).flatMap (·.2)) :=
+      (D.start0 A ++ (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps')).flatMap (·.2)) :=
     hBaseM _ hI.chain
   have rStart : ReadsAt rd (ptr A.chainE) (D.start0 A) := (readsAt_append.mp rCh).1
   have rAcc : ReadsAt rd (ptr A.accE) D.acc := hBaseM _ hI.acc
@@ -608,13 +610,13 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
   have h0 : logG (openVal I (.n 0)) = n - pcsMinVars := by
     rw [openVal_sel]
     exact logG_gen_pow (by omega)
-  have hc5 : 5 ≤ (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))).length := by
+  have hc5 : 5 ≤ (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))).length := by
     rw [hcl]
     omega
   -- a load in the caller's words or in a buffer
   have hloads : ∀ (Reg : ℕ → Prop), (∀ i, RegionL Lin i → Reg i) →
       (∀ i, RegionL [(A.b, D.shape), (A.streamE, D.stream), (A.ptE, D.pt), (A.pt1E, D.pt1),
-        (A.chainE, D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
+        (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
         (A.accE, D.acc), (A.eqcE, D.eqc)] i → Reg i) →
       ∀ (P : E) (j : ℕ), (P, j) ∈ [(I.crec, 7), (I.crec, 8), (I.crec, 9), (I.chain, lvFs),
         (I.chain, lvCursor), (I.crec, 6), (I.crec, 5), (I.chain, lvClaim), (I.crec, 0),
@@ -631,7 +633,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
         hRL _ ⟨_, h, Nat.le_add_right _ _, Nat.add_lt_add_left hk _⟩⟩
     have inBuf : ∀ (a : ℕ) (W : List E), (a, W) ∈ [(A.b, D.shape), (A.streamE, D.stream),
         (A.ptE, D.pt), (A.pt1E, D.pt1),
-        (A.chainE, D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
+        (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
         (A.accE, D.acc), (A.eqcE, D.eqc)] → ∀ (P : E) (k j : ℕ), P = ptr (a + k) →
         k + j < W.length → ∃ i, P.limb 0 * addressOfIndex j = addressOfIndex i ∧ Reg i := by
       intro a W h P k j hP hk
@@ -639,22 +641,22 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
       exact ⟨_, h, by show a ≤ a + k + j; omega, by show a + k + j < a + W.length; omega⟩
     have bSh : (A.b, D.shape) ∈ [(A.b, D.shape), (A.streamE, D.stream), (A.ptE, D.pt),
         (A.pt1E, D.pt1),
-        (A.chainE, D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
+        (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
         (A.accE, D.acc), (A.eqcE, D.eqc)] := by lmem
-    have bCh : (A.chainE, D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))) ∈
+    have bCh : (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))) ∈
         [(A.b, D.shape), (A.streamE, D.stream), (A.ptE, D.pt), (A.pt1E, D.pt1),
-        (A.chainE, D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
+        (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
         (A.accE, D.acc), (A.eqcE, D.eqc)] := by lmem
     have bAcc : (A.accE, D.acc) ∈ [(A.b, D.shape), (A.streamE, D.stream), (A.ptE, D.pt),
         (A.pt1E, D.pt1),
-        (A.chainE, D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
+        (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
         (A.accE, D.acc), (A.eqcE, D.eqc)] := by lmem
     have bEqc : (A.eqcE, D.eqc) ∈ [(A.b, D.shape), (A.streamE, D.stream), (A.ptE, D.pt),
         (A.pt1E, D.pt1),
-        (A.chainE, D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
+        (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
         (A.accE, D.acc), (A.eqcE, D.eqc)] := by lmem
     have ch : ∀ j, j < 5 → 0 + j <
-        (D.chainOf A (levelsDem n A.chainE 0 A.streamE D.levels (p1 :: fps'))).length :=
+        (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))).length :=
       fun j hj ↦ by omega
     intro P j hx
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hx
@@ -704,7 +706,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
   · intro q hq
     rw [openPre_addrs, List.mem_singleton] at hq
     subst hq
-    show ptr A.fsE = ofK (addressOfIndex (fp + B2C.cert fn_idx% «pcs_open» (.n 38)))
+    show ptr A.fsE = ofK (addressOfIndex (fp + cert fn_idx% «pcs_open» (.n 38)))
     rw [hfs]
   · intro i hi
     obtain ⟨q, hq, h1, h2⟩ := hi

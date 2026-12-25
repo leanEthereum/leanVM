@@ -36,6 +36,8 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The iteration's honest valuation -/
 
 /-- **The iteration's honest valuation is the relation level's frame**, at the slot, the tie's
@@ -202,27 +204,27 @@ every node, within its frame, the `links` buffer, the loop's frames and each pat
 theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 < n)
     (hn16 : n ≤ 2 ^ 16) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {ews : List E} {leafRun : List K → List E} {off : ℕ} {Bp : ℕ → ℕ} {Bmax : ℕ}
-    (hleaf : LeafPlacedHyp X ews leafRun off)
+    (hleaf : LeafPlacedHyp cert X ews leafRun off)
     (hnode : ∀ k < X.ws.length,
       digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
-    (hpath : PathPlacedHyp X Bp) (hBp : ∀ k < n, Bp k ≤ Bmax) (hiter : IterHonest X n)
+    (hpath : PathPlacedHyp cert X Bp) (hBp : ∀ k < n, Bp k ≤ Bmax) (hiter : IterHonest X n)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     (hruns : ∀ k < X.ws.length, X.runs k ≤ recWins) (A : Adr) (L : Main.Layout)
     (hL : QueriesIn L X A ews) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (queriesFn X.i X.w) L
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 (queriesFn X.i X.w) L
       [ptr A.capE, ptr A.flagsE, ptr A.eqwE, ptr A.queriesE, ptr A.sqE * gen ^ winTabAt, gen ^ n]
       (Returns [0]) (PopsExact (X.popsFrom 0))
-      (LeanVM.Guest.B2C.fs (queriesFn X.i X.w) + pcsRec * (n + 1) +
-        (n * (LeanVM.Guest.B2C.fs (queriesLoopFn X.i X.w) +
-            (LeanVM.Guest.B2C.fs (leafFn X.i) + Bmax)) +
-          LeanVM.Guest.B2C.fs (tailKey (queriesLoopFn X.i X.w)))) := by
+      (LeanVM.Guest.Deployed.fs (queriesFn X.i X.w) + pcsRec * (n + 1) +
+        (n * (LeanVM.Guest.Deployed.fs (queriesLoopFn X.i X.w) +
+            (LeanVM.Guest.Deployed.fs (leafFn X.i) + Bmax)) +
+          LeanVM.Guest.Deployed.fs (tailKey (queriesLoopFn X.i X.w)))) := by
   obtain ⟨hqn, hln, -⟩ := pq_names X.i hw1 hw4
   obtain ⟨⟨fm, hfm, hpm, hbm⟩, -⟩ := pcsQueries_shape (levelBase_le X.i) hw1 hw4
-  obtain ⟨Wl, hWl⟩ : ∃ Wl, Wl = n * (LeanVM.Guest.B2C.fs (queriesLoopFn X.i X.w) +
-      (LeanVM.Guest.B2C.fs (leafFn X.i) + Bmax)) +
-    LeanVM.Guest.B2C.fs (tailKey (queriesLoopFn X.i X.w)) := ⟨_, rfl⟩
+  obtain ⟨Wl, hWl⟩ : ∃ Wl, Wl = n * (LeanVM.Guest.Deployed.fs (queriesLoopFn X.i X.w) +
+      (LeanVM.Guest.Deployed.fs (leafFn X.i) + Bmax)) +
+    LeanVM.Guest.Deployed.fs (tailKey (queriesLoopFn X.i X.w)) := ⟨_, rfl⟩
   rw [← hWl, hqn]
-  have hD := completeAt_flatDem (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert) hfm
+  have hD := completeAt_flatDem (fs := LeanVM.Guest.Deployed.fs) (cert := cert) hfm
     (pqMain_loop (levelBase_le X.i) hw1 hw4) 16 (fun _ ↦ L)
     [ptr A.capE, ptr A.flagsE, ptr A.eqwE, ptr A.queriesE, ptr A.sqE * gen ^ winTabAt, gen ^ n]
     (pre := pqMainPre (pqLoopName (levelBase X.i) X.w)) (vs := [.n (pqmT + 12)])
@@ -231,17 +233,17 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
     (fun _ _ q hq ↦ absurd hq List.not_mem_nil) (fun _ _ ↦ List.Pairwise.nil)
     (fun fp ↦ [⟨queriesLoopFn X.i X.w, true,
       fun _ ↦ loopArgs
-          { A with linksE := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) } n 0,
+          { A with linksE := fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) } n 0,
       fun _ ↦ L ++
-          [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0)],
-      fun ps ↦ LoopOut { A with linksE := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) }
+          [(fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0)],
+      fun ps ↦ LoopOut { A with linksE := fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) }
           n 0 (ps.getLastD 0)⟩])
     [Wl] Wl (PopsExact (X.popsFrom 0))
     (fun fp ↦ ⟨fun _ ps ↦ by
       rw [hWl]
       exact pq_loop hn hw1 hw4 hleaf hnode hpath hBp hiter hcode hruns _ (Nat.zero_add n) hn0
         ⟨fun _ ↦ 0, fun _ _ ↦ 0⟩ _
-            (hL.walkIn (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) _), trivial⟩)
+            (hL.walkIn (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w)) _), trivial⟩)
     (fun _ ↦ by simp [kidsDBound])
     (fun _ _ _ dems ↦ [List.replicate pcsRec 0 ++
       (((dems.getD 0 []).headD (0, [])).2).take (pcsRec * n)])
@@ -253,7 +255,7 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
     (fun _ rets Lout Ldem ↦ (rets = [0] ∧ Lout = []) ∧ Ldem = [])
     (fun _ _ _ σ ↦ σ (.n (pqmT + 10)) ≠ 0) ?_
   · have h2 := CompleteAtDem.toFBT (CompleteAtDem.monoN
-      (B' := LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) + pcsRec * (n + 1) + Wl) hD (by simp)
+      (B' := LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + pcsRec * (n + 1) + Wl) hD (by simp)
       fun rd t rets _ hv
       ⟨fp, fps, σ, ks, ht, hQ, hK⟩ ↦ by
         subst ht
@@ -275,39 +277,39 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
   obtain ⟨ho1, ho2, W, hW, hd⟩ := h0 rfl
   refine ⟨⟨⟨rfl, rfl⟩, rfl⟩, fun rd hlow _ hB hLin _ _ ↦ ?_⟩
   obtain ⟨A', hA'⟩ : ∃ A' : Adr, A' =
-      { A with linksE := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) } := ⟨_, rfl⟩
-  have hrec0 : A'.recE 0 = fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) + pcsRec := by
+      { A with linksE := fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) } := ⟨_, rfl⟩
+  have hrec0 : A'.recE 0 = fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + pcsRec := by
     rw [hA', Adr.recE, Nat.zero_add, Nat.mul_one]
   rw [← hA'] at hd
-  have hd' : d0 = [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) + pcsRec, W)] := by
+  have hd' : d0 = [(fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + pcsRec, W)] := by
     rw [hd, hrec0]
   have hWl' : W.length = pcsRec * n := by rw [hW, Nat.sub_zero]
   obtain ⟨Bf, hBf⟩ : ∃ Bf : Main.Layout, Bf =
-      bufL (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) [pcsRec * (n + 1)]
+      bufL (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w)) [pcsRec * (n + 1)]
       [List.replicate pcsRec 0 ++
         (((([d0] : List Main.Layout).getD 0 []).headD (0, [])).2).take (pcsRec * n)] := ⟨_, rfl⟩
   rw [← hBf] at hB ⊢
   have hBm :
-      (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w),
+      (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w),
         List.replicate pcsRec 0 ++ W) ∈ Bf := by
     rw [hBf, hd']
     show _ ∈
-        [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0 ++
+        [(fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w), List.replicate pcsRec 0 ++
           W.take (pcsRec * n))]
     rw [List.take_of_length_le (by rw [hWl'])]
     exact List.mem_singleton_self _
   have sZero :
-      SubRun Bf (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) (List.replicate pcsRec 0) :=
+      SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w)) (List.replicate pcsRec 0) :=
     ⟨_, hBm, 0, rfl, List.prefix_append _ _⟩
-  have sFirst : SubRun Bf (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) + recWins) [0] :=
+  have sFirst : SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + recWins) [0] :=
     sZero.sub (k := recWins) ⟨List.replicate 3 0, rfl⟩
-  have sW : SubRun Bf (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w) + pcsRec) W :=
+  have sW : SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + pcsRec) W :=
     ⟨_, hBm, pcsRec, rfl, by rw [List.drop_left' (List.length_replicate ..)]⟩
   obtain ⟨a1, i1, b1, c1⟩ := sFirst.loadAt hB (k := 0) (by simp)
-      (e := fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w)) (off := recWins) rfl
+      (e := fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w)) (off := recWins) rfl
   refine ⟨?_, ⟨fun _ i hi ↦ ?_, trivial⟩,
     pqMainVal n (ptr A.capE) (ptr A.flagsE) (ptr A.eqwE) (ptr A.queriesE)
-      (ptr A.sqE * gen ^ winTabAt) (ptr (fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w))),
+      (ptr A.sqE * gen ^ winTabAt) (ptr (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w))),
     by rw [hpm]; exact pqMainVal_params, dispOk_of_noDisp (pqMainPre_noDisp _) _,
     by
       rw [hbm]
@@ -321,14 +323,14 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
     fun q hq ↦ by rw [pqMainPre_addrS] at hq; exact absurd hq List.not_mem_nil,
     fun i hi ↦ absurd hi regionL_nil, ?_, ?_, pqMainVal_guard_ne hn0 (by omega)⟩
   · show MemL rd
-      (((L ++ [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w),
+      (((L ++ [(fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w),
         List.replicate pcsRec 0)]) ++ d0) ++ [])
     rw [hd', List.append_nil]
     exact Main.memL_append.mpr ⟨Main.memL_append.mpr ⟨hLin,
       memL_cons.mpr ⟨sZero.reads hB, memL_nil⟩⟩, memL_cons.mpr ⟨sW.reads hB, memL_nil⟩⟩
   · have hi' :
       RegionL ((L ++
-        [(fp + LeanVM.Guest.B2C.fs (pqName (levelBase X.i) X.w),
+        [(fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w),
           List.replicate pcsRec 0)]) ++ d0) i := hi
     rw [hd'] at hi'
     rcases regionL_append.mp hi' with hi' | hi'

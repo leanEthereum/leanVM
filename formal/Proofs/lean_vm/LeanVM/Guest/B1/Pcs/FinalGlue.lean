@@ -38,6 +38,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## Forms of completeness -/
 
 /-- **Complete at the frame pointer on fixed words, with a fixed result, is complete placed
@@ -77,10 +79,10 @@ theorem CompleteAtDTBR.chooseRun {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 `FinalKidT`, from its placed lemma at callee `j`'s shape and pops. -/
 theorem finalKid_of_placedAt {openings : List LeanPcs.Opening} {n j : ℕ} (hj : j < 8)
     {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
-    (h : PlacedAt ((finalKidNames n).getD j 0) Lin args Out ((finalKidShps n).getD j (.skip 0))
+    (h : PlacedAt cert ((finalKidNames n).getD j 0) Lin args Out ((finalKidShps n).getD j (.skip 0))
       ((finalKidPops n openings).getD j [])) :
-    ∃ v, ((finalKidShps n).getD j (.skip 0)).eval true wcertOf LeanVM.Guest.B2C.fs = some v ∧
-      CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 ((finalKidNames n).getD j 0)
+    ∃ v, ((finalKidShps n).getD j (.skip 0)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v ∧
+      CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 ((finalKidNames n).getD j 0)
         (fun _ ↦ Lin) args (fun _ ↦ Out) (FinalKidT openings n) v := by
   obtain ⟨v, hv, hc⟩ := h
   exact ⟨v, hv, CompleteAtFBT.monoN (fun fp ↦ hc fp) fun rd t _ hn _ hp ↦ ⟨j, hj, hn, hp⟩⟩
@@ -101,7 +103,7 @@ selectors, its path's events exact and its callees' trees of `FinalKidT`, then
 `PcsFinalPlaced H n`. -/
 theorem pcs_final_placed_of_node {n : ℕ} (H : FinalHonest) (hnd : (finalKidNames n).Nodup)
     {v : ℕ}
-    (hv : (finalShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.B2C.fs = some v)
+    (hv : (finalShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v)
     (hnode : ∀ (lvE lsE ptE sqE fsE curE : ℕ) (Lin : Layout),
       (sqE, expTabAllWords) ∈ Lin →
       (lvE, [ptr fsE, ptr curE, H.claim, (rootScalars H.root).1, (rootScalars H.root).2]) ∈ Lin →
@@ -114,7 +116,7 @@ theorem pcs_final_placed_of_node {n : ℕ} (H : FinalHonest) (hnd : (finalKidNam
       (curE, foldWords (levelFoldGrind n (levelCount n - 1)) H.rounds ++
         (H.fold ++ [H.nn] ++ foldWords 0 H.crounds)) ∈ Lin →
       (ptE, H.alphas ++ H.tail) ∈ Lin →
-      CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_final»
+      CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_final»
         (fun _ ↦ Lin)
         [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ (residualVars n - 1)]
         (fun _ rets _ ↦ rets = [H.claimF, multilinearEval H.fold H.tail])
@@ -122,7 +124,7 @@ theorem pcs_final_placed_of_node {n : ℕ} (H : FinalHonest) (hnd : (finalKidNam
           (∀ s ∈ finalFlat, DispOk σ s) ∧ (∀ e ∈ finalFlat.flatMap (flEvs σ), e.Exact rd σ) ∧
           FinalSel n σ ∧
           KidsT (flatCalls finalFlat σ) (List.replicate 8 (FinalKidT H.openings n rd)) ks) v) :
-    PcsFinalPlaced H n := by
+    PcsFinalPlaced cert H n := by
   intro lvE lsE ptE sqE fsE curE Lin hsq hlv hfs hlsq hls hcur hpt
   refine ⟨v, hv, completeAtDTBR_of_fbt
     (hnode lvE lsE ptE sqE fsE curE Lin hsq hlv hfs hlsq hls hcur hpt) (fun _ _ _ h ↦ h)

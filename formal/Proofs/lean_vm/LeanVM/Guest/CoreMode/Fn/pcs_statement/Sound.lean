@@ -16,8 +16,7 @@ import LeanVM.Guest.CoreMode.Fn.pcs_pack.Sem
 import LeanVM.Guest.CoreMode.Fam.SemReg
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.ResF
-import LeanVM.Guest.CoreMode.Route
-import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Guest.B1.Common.Find
 import Clean.Circuit.Explicit
 
@@ -59,7 +58,7 @@ theorem semPost_pack : (fn_idx% «pcs_pack», ([] : List CCell), [packRun], []) 
 theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   simp only [semFns, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
   intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ hreq hposts σ' _ _ hB
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
   have hfn : Cf.fn = fn% «pcs_statement» :=
       Option.some.inj (hfind.symm.trans (find% «pcs_statement»))
   have hid : Cf.fn.id = fn_idx% «pcs_statement» := Program.id_of_find? hfind
@@ -80,9 +79,9 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   simp only [fams, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
   intro r hr I hI σ bufs kids ht fn hf x hx
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
   obtain rfl : fn = fn% «pcs_statement» := Option.some.inj (hf.symm.trans (find% «pcs_statement»))
-  obtain ⟨args, rets, hval⟩ := hr.instValid hI ht
+  obtain ⟨args, rets, hval⟩ := inst_valid' hr hI ht
   obtain ⟨fn', hf', -, es, vs, hw, -, hes, -⟩ := hval
   obtain rfl : fn% «pcs_statement» = fn' := Option.some.inj ((find% «pcs_statement»).symm.trans hf')
   have hksel : ∃ r' < pcsMaxClaims, σ vKsel = LeanVM.Protocol.Verifier.gen ^ r' :=

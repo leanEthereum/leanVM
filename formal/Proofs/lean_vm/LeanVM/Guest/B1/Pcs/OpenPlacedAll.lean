@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Pcs.OpenPlaced
 public import LeanVM.Guest.B1.Pcs.LevelPlacedAll
 public import LeanVM.Guest.B1.Pcs.FinalPlacedAll
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 
 /-!
 # `pcs_open`, placed, on every accepted opening
@@ -30,10 +31,12 @@ open LeanPcs
 
 public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- The levels of the first loop have bounds where the loop's shape has one. -/
 theorem levelsShp_words {n : ℕ} : ∀ (m j v : ℕ),
-    (levelsShp n m j).eval true wcertOf B2C.fs = some v →
-    ∀ k < m, ∃ w, (levelShp n (j + k)).eval true wcertOf B2C.fs = some w
+    (levelsShp n m j).eval true wcertOf Deployed.fs = some v →
+    ∀ k < m, ∃ w, (levelShp n (j + k)).eval true wcertOf Deployed.fs = some w
   | 0, _, _, _, k, hk => absurd hk (Nat.not_lt_zero k)
   | m + 1, j, v, hv, k, hk => by
     rw [levelsShp] at hv
@@ -48,7 +51,7 @@ theorem levelsShp_words {n : ℕ} : ∀ (m j v : ℕ),
 
 /-- **Every level before the final one has a bound**, at every size. -/
 theorem levelShp_words {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n) :
-    ∃ v, (levelShp n i).eval true wcertOf B2C.fs = some v := by
+    ∃ v, (levelShp n i).eval true wcertOf Deployed.fs = some v := by
   obtain ⟨_, h⟩ := openKids_words h16 h32
   obtain ⟨_, _, -, h, -⟩ := Shp.evalL_cons_some h
   obtain ⟨v1, _, h1, h, -⟩ := Shp.evalL_cons_some h
@@ -61,7 +64,7 @@ theorem levelShp_words {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1
 
 /-- **The final level has a bound**, at every size. -/
 theorem finalShp_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
-    ∃ v, (finalShp n (levelCount n - 1)).eval true wcertOf B2C.fs = some v := by
+    ∃ v, (finalShp n (levelCount n - 1)).eval true wcertOf Deployed.fs = some v := by
   obtain ⟨_, h⟩ := openKids_words h16 h32
   obtain ⟨_, _, -, h, -⟩ := Shp.evalL_cons_some h
   obtain ⟨_, _, -, h, -⟩ := Shp.evalL_cons_some h
@@ -70,14 +73,14 @@ theorem finalShp_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
   exact ⟨v3, h3⟩
 
 /-- **`pcs_open` is complete, placed, on every accepted opening** (`PcsOpenPlaced`). -/
-theorem pcs_open_placedAll : PcsOpenPlaced :=
-  pcs_open_placed
+theorem pcs_open_placedAll (hR : B1.VerifySub.DeployedRuns cert) : PcsOpenPlaced cert :=
+  pcs_open_placed hR
     (fun _ _ _ h16 h32 hi hok ↦
       let ⟨_, hv⟩ := levelShp_words h16 h32 hi
-      pcs_level_placedAll h16 h32 hi hok hv)
+      pcs_level_placedAll hR h16 h32 hi hok hv)
     (fun _ _ h16 h32 hok ↦
       let ⟨_, hv⟩ := finalShp_words h16 h32
-      pcs_final_placed h16 h32 hok hv)
+      pcs_final_placed hR h16 h32 hok hv)
 
 end
 end LeanVM.Guest.B1.Pcs

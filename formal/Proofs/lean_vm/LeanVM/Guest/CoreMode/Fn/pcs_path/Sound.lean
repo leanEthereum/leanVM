@@ -22,20 +22,20 @@ import LeanVM.Guest.CoreMode.Fam.SemReg
 import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqCallers
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.EndExecDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Guest.EndExecW
-import LeanVM.Guest.Bridge.JumpCellsSound
 import LeanVM.Guest.B1.Pcs.ShakeBody
 import LeanVM.Guest.B1.Pcs.PathSound
 import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.CoreMode.StmtWalk
 import Clean.Circuit.Explicit
 
 /-!
 # `pcs_path`'s registry entries, sound
 
 * `fams_ok_of`: its family (`pathFam`) holds at every honest instance: the body holds there
-  (`Ref.Ok.instValid`), and the instance starts from `PathPre` (`PqQ`).
+  (`inst_valid'`), and the instance starts from `PathPre` (`PqQ`).
 * `shake_semAt`: `shake_window`'s and `shake_part`'s obligations (`shake_semF`) at core data of a
   deployed function. Its frame run cells are guaranteed at return (`faNeed`): its contract may name
   them (`faTail`) and it is no loop.
@@ -79,9 +79,9 @@ theorem block_of_walk {rd : Reader} {σ : Val} {c w : ℕ} {es : List Ev} {vs : 
 `PathPre`. -/
 theorem fams_ok_of (hQ : PqQAll) : ∀ c ∈ fams, OwnOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf x hx
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hf
   obtain ⟨⟨name, c', w⟩, hp, rfl⟩ := List.mem_map.mp hc
   obtain ⟨hw1, hw4, hcw, hname⟩ :
       1 ≤ w ∧ w ≤ 4 ∧ c' < 3 + 6 * w ∧ name = pcsPathName c' w := rows_ok _ hp
@@ -157,7 +157,7 @@ theorem shake_semAt {κ : ℕ} {img : MemoryImage κ} {k levels : ℕ} (hl : lev
     (hpar : Cf.fn.params = shakeParams) (hbody : Cf.fn.body = shakeLevelsT k levels)
     (hsm : Cf.sm f = some (shakeSem levels)) (hxpre : ∀ q ∈ Cf.xpre, false = true)
     (hxpost : ∀ q ∈ Cf.xpost, false = true) (hfa : (Cf.fn.loop || !faTail Cf || faNeed Cf) = true)
-    {fp : ℕ} {σ : Val} (hB : HonB img Cf fp σ) : SemF Cf img.read σ := by
+    {fp : ℕ} {σ : Val} (hB : HonP img Cf σ) : SemF Cf img.read σ := by
   have hid : Cf.fn.id = f := Program.id_of_find? hfind
   have hsm' : Cf.sm Cf.fn.id = some (shakeSem levels) := by rw [hid]; exact hsm
   have hloop : Cf.fn.loop = false := not_loop_of hnl hfind
@@ -202,8 +202,8 @@ theorem part_levels {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 
 /-- **`pcs_path`'s obligations at an honest instance**, for core data of the deployed function with
 the registry's contracts, its exempt runs those its row allows, its ghost words the values of its
 body the registry lists. -/
-theorem pcsPath_semAt (hQ : PqQAll) {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {p : FnId × ℕ × ℕ}
+theorem pcsPath_semAt (hQ : PqQAll) {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {p : FnId × ℕ × ℕ}
     (hp : p ∈ rows) {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node p.1 σ bufs kids) {Cf : CFun}
     (hfind : coreProgram.find? p.1 = some Cf.fn) (hsm : Cf.sm = FnReg.semOf)
@@ -211,8 +211,8 @@ theorem pcsPath_semAt (hQ : PqQAll) {r : Ref} (hr : r.Ok) {I : Inst}
     {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
     (hvg : ∀ vs, vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
       ∀ j v, vs[j]? = some v → σ' (.n (GB + j)) = σ (.n v))
-    (hB : HonB r.img Cf I.fp σ') : SemF Cf r.img.read σ' := by
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
+    (hB : HonP r.img Cf σ') : SemF Cf r.img.read σ' := by
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
   have hsmP := sems_path hp
   have hvgP := vg_path _ hp
   obtain ⟨name, c, w⟩ := p
@@ -290,8 +290,8 @@ theorem semFns_ok_of (hQ : PqQAll) : ∀ c ∈ semFns, SemFnOk c := by
 instances. -/
 theorem nzs_ok_of (hQ : PqQAll) : ∀ c ∈ nzs, NzOk c := by
   intro c hc r hr I hI σ bufs kids ht
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
   obtain ⟨⟨name, c', w⟩, hp, rfl⟩ := List.mem_map.mp hc
   obtain ⟨hp, hflt⟩ := List.mem_filter.mp hp
   simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', beq_eq_false_iff_ne,
@@ -301,7 +301,7 @@ theorem nzs_ok_of (hQ : PqQAll) : ∀ c ∈ nzs, NzOk c := by
       1 ≤ w ∧ w ≤ 4 ∧ c' < 3 + 6 * w ∧ name = pcsPathName c' w := rows_ok _ hp
   subst hname
   obtain ⟨f', hf', -, hbody⟩ := pcsPath_shape hw1 hw4 hcw
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf'
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hf'
   rw [hbody] at hb
   obtain ⟨hB, -⟩ := pcsPathT_holds hb
   obtain ⟨cd, j, ws, folds, q, row, wins, fold, -, hcd8, hpre⟩ :=

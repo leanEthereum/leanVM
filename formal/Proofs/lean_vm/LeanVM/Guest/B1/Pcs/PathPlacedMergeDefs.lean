@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Pcs.PathPlacedWalk
 public import LeanVM.Guest.B1.Pcs.PathMergeRel
 public import LeanVM.Guest.B1.Pcs.PathMerge
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Bits.Tables
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.ValRef
@@ -44,15 +45,17 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## `pcs_same_digest`, as a callee -/
 
 /-- **`pcs_same_digest`'s placed lemma**: on a node's cells and its even cells the call is
 complete within its frame, reads no layout, returns nothing, pops nothing and is exact. -/
-def SameDigestPlacedHyp : Prop :=
-  ∀ d : Digest320, CompleteAtFBT LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
+def SameDigestPlacedHyp (cert : FnId → V → ℕ) : Prop :=
+  ∀ d : Digest320, CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16
     fn_idx% «pcs_same_digest» (fun _ ↦ []) (digestOdd d ++ digestEven d)
     (fun _ rets Lout ↦ rets = [] ∧ Lout = []) (PopsExact [])
-    (LeanVM.Guest.B2C.fs fn_idx% «pcs_same_digest»)
+    (LeanVM.Guest.Deployed.fs fn_idx% «pcs_same_digest»)
 
 /-- **The predicate of the merge's callees' trees**: every node exact, and `pcs_same_digest`'s
 pops nothing. -/
@@ -305,8 +308,8 @@ end MergeStatic
 /-! ## The calls -/
 
 /-- Where the part's run lies, its call's frame at `fp`. -/
-def partRunE (a fp : ℕ) : ℕ :=
-  fp + LeanVM.Guest.B2C.cert (shakePartNames.getD a 0) (.n 1)
+def partRunE (cert : FnId → V → ℕ) (a fp : ℕ) : ℕ :=
+  fp + cert (shakePartNames.getD a 0) (.n 1)
 
 /-- The words of the part's run, above `n` whole windows, on the arm `a`. -/
 def partRunW (p : Walked) (n a : ℕ) : List E :=
@@ -314,13 +317,13 @@ def partRunW (p : Walked) (n a : ℕ) : List E :=
 
 /-- **The part's call**, above `n` whole windows: the arm `a` of `shake_part`, on the node above
 the windows, which it reads; it returns the pointer to its run and the run's words. -/
-def partKid (p : Walked) (leafE n a : ℕ) : KidO :=
+def partKid (cert : FnId → V → ℕ) (p : Walked) (leafE n a : ℕ) : KidO :=
   ⟨shakePartNames.getD a 0, true,
-    fun ps ↦ [ptr (winNodeE p.leafIndex leafE n (ps.getD (n - 1) 0))],
-    fun ps _ _ ↦ [(winNodeE p.leafIndex leafE n (ps.dropLast.getD (n - 1) 0),
+    fun ps ↦ [ptr (winNodeE cert p.leafIndex leafE n (ps.getD (n - 1) 0))],
+    fun ps _ _ ↦ [(winNodeE cert p.leafIndex leafE n (ps.dropLast.getD (n - 1) 0),
       digestOdd (p.nodes.getD (qw * n) default))],
-    fun ps rets Lout Ldem ↦ (rets = [ptr (partRunE a (ps.getLastD 0))] ∧
-      Lout = [(partRunE a (ps.getLastD 0), partRunW p n a)]) ∧ Ldem = []⟩
+    fun ps rets Lout Ldem ↦ (rets = [ptr (partRunE cert a (ps.getLastD 0))] ∧
+      Lout = [(partRunE cert a (ps.getLastD 0), partRunW p n a)]) ∧ Ldem = []⟩
 
 /-- **`pcs_same_digest`'s call** on the node's cells: it reads nothing and returns nothing. -/
 def sameKid (node : Digest320) : KidO :=
@@ -329,38 +332,39 @@ def sameKid (node : Digest320) : KidO :=
 
 /-- **The merge's calls**: the `n` whole windows', the part's up to call `nr`, then
 `pcs_same_digest`'s. -/
-def mergeKid (p : Walked) (leafE n nr a : ℕ) (node : Digest320) (v : ℕ) : KidO :=
-  if v < n then winKid p leafE v else if v < nr then partKid p leafE n a else sameKid node
+def mergeKid (cert : FnId → V → ℕ) (p : Walked) (leafE n nr a : ℕ) (node : Digest320) (v : ℕ) : KidO :=
+  if v < n then winKid cert p leafE v else if v < nr then partKid cert p leafE n a else sameKid node
 
 /-- The words of the merge's calls' frames. -/
 def mergeB (q n nr a v : ℕ) : ℕ :=
-  if v < n then LeanVM.Guest.B2C.fs (shakeWindowNames.getD (pathWindow q v) 0)
-  else if v < nr then LeanVM.Guest.B2C.fs (shakePartNames.getD a 0)
-  else LeanVM.Guest.B2C.fs fn_idx% «pcs_same_digest»
+  if v < n then LeanVM.Guest.Deployed.fs (shakeWindowNames.getD (pathWindow q v) 0)
+  else if v < nr then LeanVM.Guest.Deployed.fs (shakePartNames.getD a 0)
+  else LeanVM.Guest.Deployed.fs fn_idx% «pcs_same_digest»
 
 /-- The words of the frames of the merge's calls. -/
 def mergeWords (q n nr a : ℕ) : ℕ := ((List.range (nr + 1)).map (mergeB q n nr a)).sum
 
 theorem mergeKid_taken (p : Walked) (leafE n nr a : ℕ) (node : Digest320) (v : ℕ) :
-    (mergeKid p leafE n nr a node v).taken = true := by
+    (mergeKid cert p leafE n nr a node v).taken = true := by
   unfold mergeKid
   split_ifs <;> rfl
 
 /-- **The merge's calls are complete**, each within its frame, by a tree of `MergeT`. -/
-theorem mergeKid_dem (hsame : SameDigestPlacedHyp) (p : Walked) (leafE : ℕ) {n nr a : ℕ}
+theorem mergeKid_dem (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigestPlacedHyp cert) (p : Walked) (leafE : ℕ)
+    {n nr a : ℕ}
     (node : Digest320)
     (hwin : ∀ v < n, ((p.siblings.drop (qw * v)).take qw).length = qw)
     (hpart : n < nr → a < 62 ∧ (p.siblings.drop (qw * n)).length = partLevels a) (v : ℕ)
     (ps : List ℕ) (os : List (List E × Main.Layout)) (ds : List Main.Layout) :
-    CompleteAtDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (mergeKid p leafE n nr a node v).f
-      (fun fp ↦ (mergeKid p leafE n nr a node v).Lin (ps ++ [fp]) os ds)
-      ((mergeKid p leafE n nr a node v).args ps)
-      (fun fp ↦ (mergeKid p leafE n nr a node v).Out (ps ++ [fp])) MergeT
+    CompleteAtDem LeanVM.Guest.Deployed.fs cert 16 (mergeKid cert p leafE n nr a node v).f
+      (fun fp ↦ (mergeKid cert p leafE n nr a node v).Lin (ps ++ [fp]) os ds)
+      ((mergeKid cert p leafE n nr a node v).args ps)
+      (fun fp ↦ (mergeKid cert p leafE n nr a node v).Out (ps ++ [fp])) MergeT
       (mergeB p.leafIndex n nr a v) := by
   unfold mergeKid mergeB
   by_cases h1 : v < n
   · rw [ite_eq_left h1, ite_eq_left h1]
-    exact CompleteAtDem.monoN (winKid_dem p leafE (hwin v h1) ps os ds) le_rfl
+    exact CompleteAtDem.monoN (winKid_dem hR p leafE (hwin v h1) ps os ds) le_rfl
       fun rd t rets hn _ hT ↦
         ⟨hT, fun hc ↦ absurd (hn.symm.trans hc) (shakeWindow_ne_same (pathWindow_lt _ v))⟩
   · rw [ite_eq_right h1, ite_eq_right h1]
@@ -368,16 +372,16 @@ theorem mergeKid_dem (hsame : SameDigestPlacedHyp) (p : Walked) (leafE : ℕ) {n
     · rw [ite_eq_left h2, ite_eq_left h2]
       have hn : n < nr := by omega
       obtain ⟨ha, hlen⟩ := hpart hn
-      have h := CompleteAtDem.ofFBT (shake_part_placedF ha (p.nodes.getD (qw * n) default) hlen
-        (winNodeE p.leafIndex leafE n (ps.getD (n - 1) 0))
-        [(winNodeE p.leafIndex leafE n (ps.getD (n - 1) 0),
+      have h := CompleteAtDem.ofFBT (shake_part_placedF hR ha (p.nodes.getD (qw * n) default) hlen
+        (winNodeE cert p.leafIndex leafE n (ps.getD (n - 1) 0))
+        [(winNodeE cert p.leafIndex leafE n (ps.getD (n - 1) 0),
           digestOdd (p.nodes.getD (qw * n) default))] (List.mem_singleton_self _))
       show CompleteAtDem _ _ _ (shakePartNames.getD a 0)
-        (fun fp ↦ [(winNodeE p.leafIndex leafE n ((ps ++ [fp]).dropLast.getD (n - 1) 0),
+        (fun fp ↦ [(winNodeE cert p.leafIndex leafE n ((ps ++ [fp]).dropLast.getD (n - 1) 0),
           digestOdd (p.nodes.getD (qw * n) default))])
-        [ptr (winNodeE p.leafIndex leafE n (ps.getD (n - 1) 0))]
-        (fun fp rets Lout Ldem ↦ (rets = [ptr (partRunE a ((ps ++ [fp]).getLastD 0))] ∧
-          Lout = [(partRunE a ((ps ++ [fp]).getLastD 0), partRunW p n a)]) ∧ Ldem = []) _ _
+        [ptr (winNodeE cert p.leafIndex leafE n (ps.getD (n - 1) 0))]
+        (fun fp rets Lout Ldem ↦ (rets = [ptr (partRunE cert a ((ps ++ [fp]).getLastD 0))] ∧
+          Lout = [(partRunE cert a ((ps ++ [fp]).getLastD 0), partRunW p n a)]) ∧ Ldem = []) _ _
       simp only [dropLast_snoc, getLastD_snoc]
       exact CompleteAtDem.monoN h le_rfl fun rd t rets hn' _ hT ↦
         ⟨hT.2, fun hc ↦ absurd (hn'.symm.trans hc) (shakePart_ne_same ha)⟩
@@ -387,27 +391,27 @@ theorem mergeKid_dem (hsame : SameDigestPlacedHyp) (p : Walked) (leafE : ℕ) {n
 
 /-- The part's results: the pointer to its run, the run's words, no demand. -/
 theorem partKid_out {p : Walked} {leafE n a : ℕ} {pre : List ℕ} {fp : ℕ} {r : List E}
-    {Lo Ld : Main.Layout} (h : (partKid p leafE n a).Out (pre ++ [fp]) r Lo Ld) :
-    r = [ptr (partRunE a fp)] ∧ Lo = [(partRunE a fp, partRunW p n a)] ∧ Ld = [] := by
-  have h' : (r = [ptr (partRunE a ((pre ++ [fp]).getLastD 0))] ∧
-      Lo = [(partRunE a ((pre ++ [fp]).getLastD 0), partRunW p n a)]) ∧ Ld = [] := h
+    {Lo Ld : Main.Layout} (h : (partKid cert p leafE n a).Out (pre ++ [fp]) r Lo Ld) :
+    r = [ptr (partRunE cert a fp)] ∧ Lo = [(partRunE cert a fp, partRunW p n a)] ∧ Ld = [] := by
+  have h' : (r = [ptr (partRunE cert a ((pre ++ [fp]).getLastD 0))] ∧
+      Lo = [(partRunE cert a ((pre ++ [fp]).getLastD 0), partRunW p n a)]) ∧ Ld = [] := h
   rw [getLastD_snoc] at h'
   exact ⟨h'.1.1, h'.1.2, h'.2⟩
 
 /-- The words the part's call reads, the calls placed at `fps`: the node above the windows. -/
 theorem partKid_lin (p : Walked) (leafE n a : ℕ) (fps : List ℕ) (x : ℕ)
     (po : List (List E × Main.Layout)) (pd : List Main.Layout) :
-    (partKid p leafE n a).Lin (fps.take n ++ [x]) po pd =
-      [(winNodeE p.leafIndex leafE n (fps.getD (n - 1) 0),
+    (partKid cert p leafE n a).Lin (fps.take n ++ [x]) po pd =
+      [(winNodeE cert p.leafIndex leafE n (fps.getD (n - 1) 0),
         digestOdd (p.nodes.getD (qw * n) default))] := by
-  show [(winNodeE p.leafIndex leafE n ((fps.take n ++ [x]).dropLast.getD (n - 1) 0), _)] = _
+  show [(winNodeE cert p.leafIndex leafE n ((fps.take n ++ [x]).dropLast.getD (n - 1) 0), _)] = _
   rw [dropLast_snoc, winNodeE_take]
 
 /-- The part's argument, the calls placed at `fps`. -/
 theorem partKid_args (p : Walked) (leafE n a : ℕ) (fps : List ℕ) :
-    (partKid p leafE n a).args (fps.take n) =
-      [ptr (winNodeE p.leafIndex leafE n (fps.getD (n - 1) 0))] := by
-  show [ptr (winNodeE p.leafIndex leafE n ((fps.take n).getD (n - 1) 0))] = _
+    (partKid cert p leafE n a).args (fps.take n) =
+      [ptr (winNodeE cert p.leafIndex leafE n (fps.getD (n - 1) 0))] := by
+  show [ptr (winNodeE cert p.leafIndex leafE n ((fps.take n).getD (n - 1) 0))] = _
   rw [winNodeE_take]
 
 /-! ## The frames at the honest values -/

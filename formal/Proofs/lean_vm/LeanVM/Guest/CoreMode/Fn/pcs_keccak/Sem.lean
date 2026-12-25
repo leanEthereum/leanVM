@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.HashSemDefs
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.SiteX
-import LeanVM.Guest.CoreMode.CoreFacts
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.CoreMode.Fam.FoldDefs
 import LeanVM.Guest.B1.Common.Basic

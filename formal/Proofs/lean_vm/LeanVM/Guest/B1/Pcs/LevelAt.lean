@@ -48,23 +48,25 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## Where the level's own words lie -/
 
 /-- The out-of-domain point's buffer, `pcs_level` entered at `fp`: its first `HeapBuf`, after its
 frame. -/
-def levelOodAt (i fp : ℕ) : ℕ := fp + LeanVM.Guest.B2C.fs (levelFn i)
+def levelOodAt (i fp : ℕ) : ℕ := fp + LeanVM.Guest.Deployed.fs (levelFn i)
 
 /-- The query records' buffer: its second `HeapBuf`, after the out-of-domain point's. -/
 def levelQueriesAt (i fp : ℕ) : ℕ := levelOodAt i fp + (pcsMuMin + pcsMus)
 
 /-- The run of the next root's permutation, in the frame. -/
-def levelRootRunAt (i fp : ℕ) : ℕ := fp + LeanVM.Guest.B2C.cert (levelFn i) (.n 61)
+def levelRootRunAt (cert : FnId → V → ℕ) (i fp : ℕ) : ℕ := fp + cert (levelFn i) (.n 61)
 
 /-- The run of the query grind's permutation, in the frame. -/
-def levelQueryRunAt (i fp : ℕ) : ℕ := fp + LeanVM.Guest.B2C.cert (levelFn i) (.n 102)
+def levelQueryRunAt (cert : FnId → V → ℕ) (i fp : ℕ) : ℕ := fp + cert (levelFn i) (.n 102)
 
 /-- The run of `λ`'s permutation, in the frame: the sponge the next level starts from. -/
-def levelFsAt (i fp : ℕ) : ℕ := fp + LeanVM.Guest.B2C.cert (levelFn i) (.n 180)
+def levelFsAt (cert : FnId → V → ℕ) (i fp : ℕ) : ℕ := fp + cert (levelFn i) (.n 180)
 
 /-! ## The honest words -/
 
@@ -165,11 +167,11 @@ def levelPosW (H : LevelHonest) (n i : ℕ) : List E :=
 /-- **What `pcs_level` hands back**, entered at `fp`: no word, and of its own block the
 out-of-domain point's buffer, the query records' buffer, whose windows' pointers `wins` name runs
 of its positions' decoders, and the run of `λ`'s permutation. -/
-def LevelOut (H : LevelHonest) (n i : ℕ) : ℕ → List E → Layout → Prop := fun fp rets Lout ↦
+def LevelOut (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) : ℕ → List E → Layout → Prop := fun fp rets Lout ↦
   rets = [] ∧ ∃ wins : List E, wins.length = levelSqueezes n i * (192 / levelDepth n i) ∧
     Lout = [(levelOodAt i fp, H.oodW (levelVars n i)),
       (levelQueriesAt i fp, levelQueriesW (levelPosW H n i) wins H.marks (H.folds i)),
-      (levelFsAt i fp, cellsList (H.S6 (levelVars n i) (levelSqueezes n i)))]
+      (levelFsAt cert i fp, cellsList (H.S6 (levelVars n i) (levelSqueezes n i)))]
 
 /-! ## The tree -/
 
@@ -183,7 +185,7 @@ fold challenges at `ptE` and, of the query records at `queriesE`, the queries' p
 windows' pointers, their marks and their folds, and each query's windows behind its pointer, the
 tree's call is complete, placed, at its shape, popping the level's Merkle hints, and returns the
 root's node. -/
-def LevelTreeKid (H : LevelHonest) (n i : ℕ) : Prop :=
+def LevelTreeKid (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) : Prop :=
   ∀ (Lin : Layout) (sqE queriesE ptE : ℕ) (winsE : ℕ → ℕ),
     (sqE, expTabAllWords) ∈ Lin → (ptE, H.alphas) ∈ Lin →
     (queriesE, (levelPosW H n i).take (levelQueries n i)) ∈ Lin →
@@ -191,7 +193,7 @@ def LevelTreeKid (H : LevelHonest) (n i : ℕ) : Prop :=
     (queriesE + qMark, H.marks) ∈ Lin → (queriesE + qFold, H.folds i) ∈ Lin →
     (∀ s < levelQueries n i,
       (winsE s, levelWinsW n i (H.pos (levelVars n i) (levelDepth n i) s)) ∈ Lin) →
-    PlacedAt (treeFn i) Lin
+    PlacedAt cert (treeFn i) Lin
       ([ptr queriesE, ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n i)
       (Returns (digestOdd H.root)) (treeShp n i)
       (Prover.pcsLevelHints (decide (i = 0)) H.openings)
@@ -206,7 +208,7 @@ permutation's run, the cursor past the level's words, the claim plus `λ` times 
 value, the next root's scalars); the shape's cells it loads; the sponge's cells; the stream's
 words it reads; and the fold challenges it writes at `pt`. Its tree has the shape `levelShp n i`,
 pops the level's Merkle hints and is exact at every node. -/
-def PcsLevelPlaced (H : LevelHonest) (n i : ℕ) : Prop :=
+def PcsLevelPlaced (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) : Prop :=
   ∀ (lvE lsE ptE sqE fsE curE : ℕ) (Lin : ℕ → Layout),
     (∀ fp, (sqE, expTabAllWords) ∈ Lin fp) →
     (∀ fp, (lvE, [ptr fsE, ptr curE, H.claim, (rootScalars H.root).1,
@@ -216,7 +218,7 @@ def PcsLevelPlaced (H : LevelHonest) (n i : ℕ) : Prop :=
       H.lam (levelVars n i) (levelSqueezes n i) * H.lam (levelVars n i) (levelSqueezes n i) *
         H.lam (levelVars n i) (levelSqueezes n i) ^ levelQueries n i,
       ptr (levelOodAt i fp)]) ∈ Lin fp) →
-    (∀ fp, (lvE + pcsLv, [ptr (levelFsAt i fp),
+    (∀ fp, (lvE + pcsLv, [ptr (levelFsAt cert i fp),
       ptr (curE + roundLen (levelFoldGrind n i) * levelFold i + 4),
       H.claim1 + H.lam (levelVars n i) (levelSqueezes n i) * H.y0, H.x0, H.x1]) ∈ Lin fp) →
     (∀ fp, (lsE + lsQ, [gen ^ levelQueries n i]) ∈ Lin fp) →
@@ -228,8 +230,8 @@ def PcsLevelPlaced (H : LevelHonest) (n i : ℕ) : Prop :=
     (∀ fp, (curE, foldWords (levelFoldGrind n i) H.rounds ++ [H.x0, H.x1, H.y0, H.nn]) ∈
       Lin fp) →
     (∀ fp, (ptE, H.alphas) ∈ Lin fp) →
-    PlacedAtF (levelFn i) Lin [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt]
-      (LevelOut H n i) (levelShp n i) (Prover.pcsLevelHints (decide (i = 0)) H.openings)
+    PlacedAtF cert (levelFn i) Lin [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt]
+      (LevelOut cert H n i) (levelShp n i) (Prover.pcsLevelHints (decide (i = 0)) H.openings)
 
 end
 end LeanVM.Guest.B1.Pcs

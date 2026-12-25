@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.SiteX
-public import LeanVM.Guest.CoreMode.Route
-import LeanVM.Guest.CoreMode.CoreFacts
+public import LeanVM.Guest.CoreMode.Core
+public import LeanVM.Guest.CoreMode.Fam.SemReg
 
 /-!
 # The obligations, from the call sites

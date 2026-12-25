@@ -315,9 +315,9 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 11 ≤ 
     have h54 := hrunS
     rw [vRun_13] at h54
     have hm : Atom.frameAddr (.n (grindEnd bits + 6)) (.n 54 :: vRun 55 12) ∈
-        Lift.blockAtoms fn.body := by
+        blockAtoms fn.body := by
       rw [hbody, grindLoopBody]
-      exact Lift.mem_blockAtoms (List.mem_append_left _ h54)
+      exact mem_blockAtoms (List.mem_append_left _ h54)
     simpa using hfit _ _ hf _ _ _ hm
   set tk := decide (rest ≠ []) with htk
   set c54 := cert loop (.n 54) with hc54

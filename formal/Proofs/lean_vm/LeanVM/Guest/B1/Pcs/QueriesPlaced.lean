@@ -42,6 +42,8 @@ open LeanPcs
 
 @[expose] public noncomputable section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The functions -/
 
 theorem pq_fns_eq : ∀ b ≤ 1, ∀ w, 1 ≤ w → w ≤ 4 →
@@ -209,13 +211,13 @@ theorem pathIn_iter {ews : List E}
 /-- **The iteration's callees are complete with their demands**, by trees of `IterT`: the leaf
 within its frame, the path within its words. -/
 theorem iterKids_dem {ews : List E} {Bp : ℕ → ℕ} (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
-    (hleaf : LeafPlacedHyp X ews leafRun off) (hpath : PathPlacedHyp X Bp)
+    (hleaf : LeafPlacedHyp cert X ews leafRun off) (hpath : PathPlacedHyp cert X Bp)
     (hnode : ∀ k < X.ws.length,
       digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     {j : ℕ} (hj : j < X.ws.length) (hL : WalkIn L X A P ews j) :
-    KidsDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (IterT X j)
-      (iterKids X A P L leafRun off ews j) [LeanVM.Guest.B2C.fs (leafFn X.i), Bp j] := by
+    KidsDem LeanVM.Guest.Deployed.fs cert 16 (IterT X j)
+      (iterKids X A P L leafRun off ews j) [LeanVM.Guest.Deployed.fs (leafFn X.i), Bp j] := by
   obtain ⟨n1, n2, n3⟩ := pq_names_ne hw1 hw4 (hcode j hj) X.i
   refine ⟨fun _ ps ↦ ?_, fun _ ps ↦ ?_, trivial⟩
   · have h := CompleteAtDem.ofFBT (hleaf j A.eqwE (A.queriesE + X.slots.getD j 0)
@@ -509,28 +511,28 @@ and the records after it, by a tree that pops the walk's entries from path `j` o
 the rest complete likewise on every layout that holds what it reads. -/
 theorem pq_iter {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {ews : List E} {Bp : ℕ → ℕ}
-    (hleaf : LeafPlacedHyp X ews leafRun off)
+    (hleaf : LeafPlacedHyp cert X ews leafRun off)
     (hnode : ∀ k < X.ws.length,
       digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
-    (hpath : PathPlacedHyp X Bp) (hiter : IterHonest X n)
+    (hpath : PathPlacedHyp cert X Bp) (hiter : IterHonest X n)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     (hruns : ∀ k < X.ws.length, X.runs k ≤ recWins)
     {j : ℕ} (hj : j < n) (A : Adr) (P : Pos) (L : Main.Layout) (hL : WalkIn L X A P ews j)
     (Bt : ℕ) (BdT : ℕ → Prop)
     (htail : j + 1 < n → ∀ (P' : Pos) (L' : Main.Layout), WalkIn L' X A P' ews (j + 1) →
-      CompleteAtLRDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (queriesLoopFn X.i X.w)
+      CompleteAtLRDem LeanVM.Guest.Deployed.fs cert 16 (queriesLoopFn X.i X.w)
         (fun _ ↦ L') (loopArgs A n (j + 1)) (LoopOut A n (j + 1))
         (PopsExact (X.popsFrom (j + 1))) Bt BdT)
     (Bd : ℕ → Prop)
     (hBd : ∀ x, (j + 1 < n → BdT x) →
-      (¬ j + 1 < n → x = LeanVM.Guest.B2C.fs (tailKey (queriesLoopFn X.i X.w))) →
-      ∀ y ≤ LeanVM.Guest.B2C.fs (leafFn X.i) + Bp j,
-        Bd (LeanVM.Guest.B2C.fs (queriesLoopFn X.i X.w) + y + x)) :
-    CompleteAtLRDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (queriesLoopFn X.i X.w)
+      (¬ j + 1 < n → x = LeanVM.Guest.Deployed.fs (tailKey (queriesLoopFn X.i X.w))) →
+      ∀ y ≤ LeanVM.Guest.Deployed.fs (leafFn X.i) + Bp j,
+        Bd (LeanVM.Guest.Deployed.fs (queriesLoopFn X.i X.w) + y + x)) :
+    CompleteAtLRDem LeanVM.Guest.Deployed.fs cert 16 (queriesLoopFn X.i X.w)
       (fun _ ↦ L) (loopArgs A n j) (LoopOut A n j) (PopsExact (X.popsFrom j))
-      (LeanVM.Guest.B2C.fs (queriesLoopFn X.i X.w) +
+      (LeanVM.Guest.Deployed.fs (queriesLoopFn X.i X.w) +
         if decide (j + 1 < n) then Bt
-        else LeanVM.Guest.B2C.fs (tailKey (queriesLoopFn X.i X.w))) Bd := by
+        else LeanVM.Guest.Deployed.fs (tailKey (queriesLoopFn X.i X.w))) Bd := by
   have hjl : j < X.ws.length := hn ▸ hj
   obtain ⟨-, hln, hleafn⟩ := pq_names X.i hw1 hw4
   obtain ⟨-, fl, hfl, hpl, hbl⟩ := pcsQueries_shape (levelBase_le X.i) hw1 hw4
@@ -540,25 +542,25 @@ theorem pq_iter {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w �
   have htk1 : tk = true ↔ j + 1 < n := by rw [htk, decide_eq_true_iff]
   rw [← htk, hln]
   have htail' : j + 1 < n → ∀ (P' : Pos) (L' : Main.Layout), WalkIn L' X A P' ews (j + 1) →
-      CompleteAtLRDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
+      CompleteAtLRDem LeanVM.Guest.Deployed.fs cert 16
         (pqLoopName (levelBase X.i) X.w) (fun _ ↦ L') (loopArgs A n (j + 1))
         (LoopOut A n (j + 1)) (PopsExact (X.popsFrom (j + 1))) Bt BdT := by
     rw [← hln]
     exact htail
   have hBd' : ∀ x, (j + 1 < n → BdT x) →
-      (¬ j + 1 < n → x = LeanVM.Guest.B2C.fs (tailKey (pqLoopName (levelBase X.i) X.w))) →
-      ∀ y ≤ LeanVM.Guest.B2C.fs (leafFn X.i) + Bp j,
-        Bd (LeanVM.Guest.B2C.fs (pqLoopName (levelBase X.i) X.w) + y + x) := by
+      (¬ j + 1 < n → x = LeanVM.Guest.Deployed.fs (tailKey (pqLoopName (levelBase X.i) X.w))) →
+      ∀ y ≤ LeanVM.Guest.Deployed.fs (leafFn X.i) + Bp j,
+        Bd (LeanVM.Guest.Deployed.fs (pqLoopName (levelBase X.i) X.w) + y + x) := by
     rw [← hln]
     exact hBd
-  have hstep := loop_stepDemK (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert) hfl
+  have hstep := loop_stepDemK (fs := LeanVM.Guest.Deployed.fs) (cert := cert) hfl
     (pqLoop_loop (levelBase_le X.i) hw1 hw4) 16 (fun _ ↦ L) (loopArgs A n j)
     (pre := pqLoopA (levelBase X.i) X.w) (c0 := .n (pqW + 11)) (args' := pqNextArgs (pqW + 9))
     (vs := []) (by rw [hbl]; rfl) (pqLoopA_flat _ _).1 (pqLoopA_flat _ _).2.1
     (fun _ _ ↦ []) (fun _ _ ↦ []) (fun _ _ q hq ↦ absurd hq List.not_mem_nil)
     (fun _ _ ↦ List.Pairwise.nil)
-    (fun _ ↦ iterKids X A P L leafRun off ews j) [LeanVM.Guest.B2C.fs (leafFn X.i), Bp j]
-    (LeanVM.Guest.B2C.fs (leafFn X.i) + Bp j) (IterT X j)
+    (fun _ ↦ iterKids X A P L leafRun off ews j) [LeanVM.Guest.Deployed.fs (leafFn X.i), Bp j]
+    (LeanVM.Guest.Deployed.fs (leafFn X.i) + Bp j) (IterT X j)
     (fun _ ↦ iterKids_dem hw1 hw4 hleaf hpath hnode hcode hjl hL)
     (fun _ ↦ by simp [kidsDBound, iterKids])
     tk (fun _ _ _ _ ↦ loopArgs A n (j + 1))
@@ -799,30 +801,30 @@ what they read: complete with their demand, the records from path `j`'s on, with
 the last call's tail frame, and `m` times an iteration's callees' words. -/
 theorem pq_LR {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {ews : List E} {Bp : ℕ → ℕ} {Bmax : ℕ}
-    (hleaf : LeafPlacedHyp X ews leafRun off)
+    (hleaf : LeafPlacedHyp cert X ews leafRun off)
     (hnode : ∀ k < X.ws.length,
       digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
-    (hpath : PathPlacedHyp X Bp) (hBp : ∀ k < n, Bp k ≤ Bmax) (hiter : IterHonest X n)
+    (hpath : PathPlacedHyp cert X Bp) (hBp : ∀ k < n, Bp k ≤ Bmax) (hiter : IterHonest X n)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     (hruns : ∀ k < X.ws.length, X.runs k ≤ recWins) (A : Adr) :
     ∀ (m j : ℕ), j + m = n → 0 < m → ∀ (P : Pos) (L : Main.Layout), WalkIn L X A P ews j →
-      CompleteAtLRDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (queriesLoopFn X.i X.w)
+      CompleteAtLRDem LeanVM.Guest.Deployed.fs cert 16 (queriesLoopFn X.i X.w)
         (fun _ ↦ L) (loopArgs A n j) (LoopOut A n j) (PopsExact (X.popsFrom j))
-        (m * LeanVM.Guest.B2C.fs (queriesLoopFn X.i X.w) +
-          LeanVM.Guest.B2C.fs (tailKey (queriesLoopFn X.i X.w)))
-        (fun x ↦ x ≤ m * (LeanVM.Guest.B2C.fs (queriesLoopFn X.i X.w) +
-          (LeanVM.Guest.B2C.fs (leafFn X.i) + Bmax)) +
-          LeanVM.Guest.B2C.fs (tailKey (queriesLoopFn X.i X.w))) := by
+        (m * LeanVM.Guest.Deployed.fs (queriesLoopFn X.i X.w) +
+          LeanVM.Guest.Deployed.fs (tailKey (queriesLoopFn X.i X.w)))
+        (fun x ↦ x ≤ m * (LeanVM.Guest.Deployed.fs (queriesLoopFn X.i X.w) +
+          (LeanVM.Guest.Deployed.fs (leafFn X.i) + Bmax)) +
+          LeanVM.Guest.Deployed.fs (tailKey (queriesLoopFn X.i X.w))) := by
   intro m
   induction m with
   | zero => exact fun _ _ h0 ↦ absurd h0 (Nat.lt_irrefl 0)
   | succ m ih =>
     intro j hjm _ P L hL
     have hj : j < n := by omega
-    obtain ⟨fF, hfF⟩ : ∃ fF, fF = LeanVM.Guest.B2C.fs (queriesLoopFn X.i X.w) := ⟨_, rfl⟩
-    obtain ⟨fT, hfT⟩ : ∃ fT, fT = LeanVM.Guest.B2C.fs (tailKey (queriesLoopFn X.i X.w)) :=
+    obtain ⟨fF, hfF⟩ : ∃ fF, fF = LeanVM.Guest.Deployed.fs (queriesLoopFn X.i X.w) := ⟨_, rfl⟩
+    obtain ⟨fT, hfT⟩ : ∃ fT, fT = LeanVM.Guest.Deployed.fs (tailKey (queriesLoopFn X.i X.w)) :=
       ⟨_, rfl⟩
-    obtain ⟨c, hc⟩ : ∃ c, c = LeanVM.Guest.B2C.fs (leafFn X.i) + Bmax := ⟨_, rfl⟩
+    obtain ⟨c, hc⟩ : ∃ c, c = LeanVM.Guest.Deployed.fs (leafFn X.i) + Bmax := ⟨_, rfl⟩
     have h := pq_iter hn hw1 hw4 hleaf hnode hpath hiter hcode hruns hj A P L hL (m * fF + fT)
       (fun x ↦ x ≤ m * (fF + c) + fT)
       (fun hlt P' L' hL' ↦ by
@@ -860,18 +862,18 @@ theorem pq_LR {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 
 and its callees' words. -/
 theorem pq_loop {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {ews : List E} {Bp : ℕ → ℕ} {Bmax : ℕ}
-    (hleaf : LeafPlacedHyp X ews leafRun off)
+    (hleaf : LeafPlacedHyp cert X ews leafRun off)
     (hnode : ∀ k < X.ws.length,
       digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
-    (hpath : PathPlacedHyp X Bp) (hBp : ∀ k < n, Bp k ≤ Bmax) (hiter : IterHonest X n)
+    (hpath : PathPlacedHyp cert X Bp) (hBp : ∀ k < n, Bp k ≤ Bmax) (hiter : IterHonest X n)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     (hruns : ∀ k < X.ws.length, X.runs k ≤ recWins) (A : Adr) {m j : ℕ} (hjm : j + m = n)
     (hm : 0 < m) (P : Pos) (L : Main.Layout) (hL : WalkIn L X A P ews j) :
-    CompleteAtDem LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 (queriesLoopFn X.i X.w)
+    CompleteAtDem LeanVM.Guest.Deployed.fs cert 16 (queriesLoopFn X.i X.w)
       (fun _ ↦ L) (loopArgs A n j) (LoopOut A n j) (PopsExact (X.popsFrom j))
-      (m * (LeanVM.Guest.B2C.fs (queriesLoopFn X.i X.w) +
-          (LeanVM.Guest.B2C.fs (leafFn X.i) + Bmax)) +
-        LeanVM.Guest.B2C.fs (tailKey (queriesLoopFn X.i X.w))) :=
+      (m * (LeanVM.Guest.Deployed.fs (queriesLoopFn X.i X.w) +
+          (LeanVM.Guest.Deployed.fs (leafFn X.i) + Bmax)) +
+        LeanVM.Guest.Deployed.fs (tailKey (queriesLoopFn X.i X.w))) :=
   completeAt_ofLRDem (pq_LR hn hw1 hw4 hleaf hnode hpath hBp hiter hcode hruns A m j hjm hm P L hL)
     fun _ hx ↦ hx
 

@@ -17,7 +17,7 @@ open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 /-- **The level at every honest instance** (`PqQ`), of every reference run. -/
 def PqQAll : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, PqQ r J
+  ∀ {r : PRef}, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, PqQ r J
 
 end
 

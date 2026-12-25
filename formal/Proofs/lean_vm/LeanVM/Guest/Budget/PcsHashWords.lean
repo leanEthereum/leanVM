@@ -122,10 +122,10 @@ theorem absorbLoop_total_le {p : ℕ} (hp0 : 0 < p) (hp : p < 2 ^ 64 - 1) {rd : 
     {args rets : List E} (hn : t.name = fn_idx% «pcs_absorb_loop0»)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram)
     (ha : args.getD 0 0 = ofK (addressOfIndex 0)) (he : args.getD 1 0 = ofK (addressOfIndex p)) :
-    t.total B2C.fs ≤ p * absorbIter + B2C.fs fn_idx% «pcs_absorb_loop0» := by
+    t.total Deployed.fs ≤ p * absorbIter + Deployed.fs fn_idx% «pcs_absorb_loop0» := by
   have h := hashCerts_ok.2.1
   rw [wcertFast_eq] at h
-  refine Shp.loop_total_le B2C.fs_tailKey_le w_checked w_handOk ?_ hn hv hb ha he
+  refine Shp.loop_total_le Deployed.fs_tailKey_le w_checked w_handOk ?_ hn hv hb ha he
   rw [Shp.eval, loopEval_plain h hp0 hp, Nat.sub_zero]
   rfl
 
@@ -133,14 +133,14 @@ theorem absorbLoop_total_le {p : ℕ} (hp0 : 0 < p) (hp : p < 2 ^ 64 - 1) {rd : 
 theorem tail_total_le {tails : List FnId} (hsub : ∀ g ∈ tails, g ∈ ktailFns ++ stailFns) {s : ℕ}
     (hs : s < tails.length) {rd : Reader} {t : Tree} {args rets : List E}
     (hn : t.name = tails.getD s 0) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.total B2C.fs ≤ tailWords tails := by
+    (hb : t.BufsOk coreProgram) : t.total Deployed.fs ≤ tailWords tails := by
   have hmem : tails.getD s 0 ∈ tails := by
     rw [List.getD_eq_getElem _ _ hs]
     exact List.getElem_mem hs
   have h := hashCerts_ok.1
   rw [wcertFast_eq] at h
   have hc := List.all_eq_true.mp h _ (hsub _ hmem)
-  refine (Shp.leaf_total_le (es := []) B2C.fs_tailKey_le w_checked w_handOk
+  refine (Shp.leaf_total_le (es := []) Deployed.fs_tailKey_le w_checked w_handOk
     (by rw [Shp.eval]; exact leafEval_const hc) hn hv hb fun _ hq ↦
         absurd hq List.not_mem_nil).trans
     (B1.le_lmax (List.mem_map.mpr ⟨_, hmem, rfl⟩))
@@ -149,10 +149,10 @@ theorem tail_total_le {tails : List FnId} (hsub : ∀ g ∈ tails, g ∈ ktailFn
 theorem pack_total_le {m : ℕ} (hm0 : 1 ≤ m) (hm : m < 2 ^ 64 - 1) {rd : Reader} {t : Tree}
     {args rets : List E} (hn : t.name = fn_idx% «pcs_pack») (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (ha : args.getD 2 0 = ofK (addressOfIndex m)) :
-    t.total B2C.fs ≤ packC + packS * m := by
+    t.total Deployed.fs ≤ packC + packS * m := by
   have h := hashCerts_ok.2.2
   rw [wcertFast_eq] at h
-  exact Shp.leaf_total_le (es := [(2, m)]) B2C.fs_tailKey_le w_checked w_handOk
+  exact Shp.leaf_total_le (es := [(2, m)]) Deployed.fs_tailKey_le w_checked w_handOk
     (by rw [Shp.eval]; exact leafEval_affAt h hm0 hm) hn hv hb fun q hq ↦ by
       rw [List.mem_singleton.mp hq]; exact ha
 
@@ -161,41 +161,41 @@ theorem pack_total_le {m : ℕ} (hm0 : 1 ≤ m) (hm : m < 2 ^ 64 - 1) {rd : Read
 /-- A hash's words but the pairs': its frame, `pcs_absorb`'s frame and chain, the loop's frame
 and the largest tail. -/
 noncomputable def hashC (f : FnId) (tails : List FnId) : ℕ :=
-  B2C.fs f + (B2C.fs fn_idx% «pcs_absorb» + pcsChainCells + B2C.fs fn_idx% «pcs_absorb_loop0») +
+  Deployed.fs f + (Deployed.fs fn_idx% «pcs_absorb» + pcsChainCells + Deployed.fs fn_idx% «pcs_absorb_loop0») +
     tailWords tails
 
 theorem hashEntry_eq (f : FnId) (tails : List FnId) :
-    hashEntry B2C.fs wcertOf f tails = ⟨f, some 1, 0, hashC f tails, absorbIter⟩ := rfl
+    hashEntry Deployed.fs wcertOf f tails = ⟨f, some 1, 0, hashC f tails, absorbIter⟩ := rfl
 
 /-- **`pcs_keccak`'s words at `p` pairs within its leaf's bound.** -/
 theorem keccak_words_le {p : ℕ} (hp : p < 2 ^ 64 - 1) :
-    ∃ v, (Shp.leaf fn_idx% «pcs_keccak» [(1, p)]).eval true wcertOf B2C.fs = some v ∧
+    ∃ v, (Shp.leaf fn_idx% «pcs_keccak» [(1, p)]).eval true wcertOf Deployed.fs = some v ∧
       hashC fn_idx% «pcs_keccak» ktailFns + absorbIter * p ≤ v := by
   have h := hashWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
-  exact LeafWords.le (e := hashEntry B2C.fs wcertOf fn_idx% «pcs_keccak» ktailFns)
-    (List.all_eq_true.mp h _ (by simp)) true B2C.fs (Nat.zero_le p) hp
+  exact LeafWords.le (e := hashEntry Deployed.fs wcertOf fn_idx% «pcs_keccak» ktailFns)
+    (List.all_eq_true.mp h _ (by simp)) true Deployed.fs (Nat.zero_le p) hp
 
 /-- **`pcs_shake`'s words at `p` pairs within its leaf's bound.** -/
 theorem shake_words_le {p : ℕ} (hp : p < 2 ^ 64 - 1) :
-    ∃ v, (Shp.leaf fn_idx% «pcs_shake» [(1, p)]).eval true wcertOf B2C.fs = some v ∧
+    ∃ v, (Shp.leaf fn_idx% «pcs_shake» [(1, p)]).eval true wcertOf Deployed.fs = some v ∧
       hashC fn_idx% «pcs_shake» stailFns + absorbIter * p ≤ v := by
   have h := hashWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
-  exact LeafWords.le (e := hashEntry B2C.fs wcertOf fn_idx% «pcs_shake» stailFns)
-    (List.all_eq_true.mp h _ (by simp)) true B2C.fs (Nat.zero_le p) hp
+  exact LeafWords.le (e := hashEntry Deployed.fs wcertOf fn_idx% «pcs_shake» stailFns)
+    (List.all_eq_true.mp h _ (by simp)) true Deployed.fs (Nat.zero_le p) hp
 
 /-- **`pcs_statement`'s words within its leaf's bound**: at most `PCS_STMT_CELLS` cells packed
 and `stmtPairsMax` pairs hashed. -/
 theorem pcsStatement_words_le :
-    ∃ v, (Shp.leaf fn_idx% «pcs_statement» []).eval true wcertOf B2C.fs = some v ∧
-      B2C.fs fn_idx% «pcs_statement» + pcsStmtMsg +
+    ∃ v, (Shp.leaf fn_idx% «pcs_statement» []).eval true wcertOf Deployed.fs = some v ∧
+      Deployed.fs fn_idx% «pcs_statement» + pcsStmtMsg +
           (packC + packS * guest_const% PCS_STMT_CELLS) +
           (hashC fn_idx% «pcs_keccak» ktailFns + absorbIter * stmtPairsMax) ≤ v := by
   have h := hashWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
-  obtain ⟨v, hv, hle⟩ := LeafWords.le (e := statementEntry B2C.fs wcertOf)
-    (List.all_eq_true.mp h _ (by simp)) true B2C.fs (n := 0) (Nat.le_refl _) (by decide)
+  obtain ⟨v, hv, hle⟩ := LeafWords.le (e := statementEntry Deployed.fs wcertOf)
+    (List.all_eq_true.mp h _ (by simp)) true Deployed.fs (n := 0) (Nat.le_refl _) (by decide)
   exact ⟨v, hv, by simpa only [statementEntry, hashEntry_eq, packC, packS, Nat.zero_mul,
       Nat.add_zero] using hle⟩
 

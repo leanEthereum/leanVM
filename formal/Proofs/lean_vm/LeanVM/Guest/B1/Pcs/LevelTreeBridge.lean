@@ -37,6 +37,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- **A position's windows' words are the level's**: the windows below the cap, then the cap
 leaf's index. -/
 theorem winsWords_level {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) (q : ℕ) :
@@ -78,10 +80,10 @@ the words `pcs_queries` reads and writes. -/
 theorem levelTreeKid_of_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     {H : LevelHonest} (hok : H.Ok n i)
     (h : ∀ (sqE queriesE : ℕ) (winsE : ℕ → ℕ),
-      TreePlacedW n i H.openings H.alphas H.root (ptr queriesE) (ptr sqE * gen ^ winTabAt)
+      TreePlacedW cert n i H.openings H.alphas H.root (ptr queriesE) (ptr sqE * gen ^ winTabAt)
         (queriesLq i (levelWindows n i) (levelCapDepth n i) H.openings H.alphas sqE queriesE
           winsE)) :
-    LevelTreeKid H n i := by
+    LevelTreeKid cert H n i := by
   intro Lin sqE queriesE ptE winsE hsq hal _ hwins hmarks hfolds hw
   exact h sqE queriesE winsE ptE Lin
     (queriesLq_sub (pos := H.pos (levelVars n i) (levelDepth n i)) h16 h32 hi hok.queries
@@ -100,11 +102,11 @@ lemma on the words `pcs_queries` reads and writes. -/
 theorem finalTreeKid_of_placedW {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
     (hok : H.Ok n)
     (h : ∀ (sqE queriesE : ℕ) (winsE : ℕ → ℕ),
-      TreePlacedW n (levelCount n - 1) H.openings H.alphas H.root (ptr queriesE)
+      TreePlacedW cert n (levelCount n - 1) H.openings H.alphas H.root (ptr queriesE)
         (ptr sqE * gen ^ winTabAt)
         (queriesLq (levelCount n - 1) (levelWindows n (levelCount n - 1))
           (levelCapDepth n (levelCount n - 1)) H.openings H.alphas sqE queriesE winsE)) :
-    FinalTreeKid H n := by
+    FinalTreeKid cert H n := by
   have h2 := levelCount_two h16 h32
   have hi : levelCount n - 1 < levelCount n := by omega
   have hne : ¬levelCount n - 1 = 0 := by omega

@@ -48,6 +48,8 @@ open LeanPcs (Digest320)
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The body -/
 
 /-- `pcs_ood_coordinate`'s statements before its `ret`. -/
@@ -107,20 +109,20 @@ theorem pcs_ood_coordinate_complete {n i : ℕ} {root : Digest320} {c0 c1 c2 ren
     (hbytes : cellsBytes [c0, c1, c2, rend] = oodInput n root ++ List.replicate 11 0)
     (htop : c0.limb 2 = 0 ∧ c1.limb 2 = 0 ∧ c2.limb 2 = 0 ∧ rend.limb 2 = 0) (sqE : ℕ)
     (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin) :
-    CompleteAtDTBR B2C.fs B2C.cert 16 fn_idx% «pcs_ood_coordinate» Lin
+    CompleteAtDTBR Deployed.fs cert 16 fn_idx% «pcs_ood_coordinate» Lin
       [ptr sqE * gen ^ winTabAt, c0, c1, c2, rend, gen ^ i] (Returns [oodCoordinate n root i])
       (PopsExact [])
-      (B2C.fs fn_idx% «pcs_ood_coordinate» + 3 * B2C.fs fn_idx% «pcs_reverse») := by
+      (Deployed.fs fn_idx% «pcs_ood_coordinate» + 3 * Deployed.fs fn_idx% «pcs_reverse») := by
   obtain ⟨hflat, hnl, hnd, haddrs, halloc, hloads, hcalls, hpin⟩ := ocPre_parts
   set T := oodState n root i with hT
   set x3 := (cellN T false 1).limb 1 with hx3
   set x2 := (cellN T false 1).limb 0 with hx2
   set x1 := (cellN T false 0).limb 1 with hx1
   set tabs := ptr sqE * gen ^ winTabAt with htabs
-  have hkid : ∀ x : K, CompleteAtFBT B2C.fs B2C.cert 16 fn_idx% «pcs_reverse» (fun _ ↦ Lin)
-      [tabs, ofK x] (fun _ ↦ Returns [ofK (reverseK x)]) exT (B2C.fs fn_idx% «pcs_reverse») :=
+  have hkid : ∀ x : K, CompleteAtFBT Deployed.fs cert 16 fn_idx% «pcs_reverse» (fun _ ↦ Lin)
+      [tabs, ofK x] (fun _ ↦ Returns [ofK (reverseK x)]) exT (Deployed.fs fn_idx% «pcs_reverse») :=
     fun x ↦ CompleteAtDTBR.mono (pcs_reverse_complete x sqE Lin hsq) le_rfl fun _ _ h ↦ h.2
-  have key := completeAt_flatGRBE (fs := B2C.fs) (cert := B2C.cert) (find% «pcs_ood_coordinate»)
+  have key := completeAt_flatGRBE (fs := Deployed.fs) (cert := cert) (find% «pcs_ood_coordinate»)
     oc_not_loop 16 (fun _ ↦ Lin) [tabs, c0, c1, c2, rend, gen ^ i] oc_body hflat hnl []
     (fun _ _ ↦ []) (fun _ _ ↦ List.Forall₂.nil) (fun _ _ ↦ []) (fun _ _ ↦ [])
     (fun _ _ q hq ↦ absurd hq List.not_mem_nil) (fun _ _ ↦ List.Pairwise.nil)
@@ -132,8 +134,8 @@ theorem pcs_ood_coordinate_complete {n i : ℕ} {root : Digest320} {c0 c1 c2 ren
         fun _ ↦ Returns [ofK (reverseK x2)]⟩,
       ⟨fn_idx% «pcs_reverse», true, fun _ ↦ [tabs, ofK x1], fun _ ↦ Lin,
         fun _ ↦ Returns [ofK (reverseK x1)]⟩])
-    [B2C.fs fn_idx% «pcs_reverse», B2C.fs fn_idx% «pcs_reverse», B2C.fs fn_idx% «pcs_reverse»]
-    (3 * B2C.fs fn_idx% «pcs_reverse»)
+    [Deployed.fs fn_idx% «pcs_reverse», Deployed.fs fn_idx% «pcs_reverse», Deployed.fs fn_idx% «pcs_reverse»]
+    (3 * Deployed.fs fn_idx% «pcs_reverse»)
     (fun _ ↦ ⟨fun _ _ ↦ hkid x3, fun _ _ ↦ hkid x2, fun _ _ ↦ hkid x1, trivial⟩)
     (fun _ ↦ by simp only [kidsGBound, List.headD_cons, List.tail_cons, ↓reduceIte]; omega) ?_
   · refine CompleteAtDTBR.mono (CompleteAtFBT.noPops oc_noWit

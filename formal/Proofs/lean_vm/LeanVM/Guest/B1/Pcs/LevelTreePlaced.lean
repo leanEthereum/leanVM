@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Pcs.LevelTreeBridge
 public import LeanVM.Guest.B1.Pcs.TreePlaced
 public import LeanVM.Guest.B1.Pcs.QueriesPlacedW
 public import LeanVM.Guest.B1.Pcs.QueriesPlacedAll
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 
 /-!
 # A level's tree, placed, from its paths
@@ -37,16 +38,19 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- **A level's tree's placed statement**: at level `i` of `2^n` words, on the accepted level `H`
 whose openings' rows have the level's width and whose openings sorted by position are a walk to
 its root, given a bound of the tree's shape. -/
-theorem levelTreeKid {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
+theorem levelTreeKid (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
+    levelCount n)
     {H : LevelHonest} (hok : H.Ok n i)
     (hrows : ∀ o ∈ H.openings, o.leaf.length = rowLen (levelBase i) (levelFolds i))
     (hwalk : Walk treeHash H.root (levelDepth n i)
       ((Prover.pcsOpenedQueries H.openings).map (·.1))) {v : ℕ}
-    (hev : (treeShp n i).eval true wcertOf LeanVM.Guest.B2C.fs = some v) :
-    LevelTreeKid H n i := by
+    (hev : (treeShp n i).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
+    LevelTreeKid cert H n i := by
   have hal : H.alphas.length = levelFold i := (length_foldRun hok.run).trans hok.rounds
   have hne : H.openings ≠ [] := fun h ↦ by
     have h0 := levelQueries_pos h16 h32 hi
@@ -54,18 +58,19 @@ theorem levelTreeKid {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < lev
     exact absurd h0 (by simp)
   exact levelTreeKid_of_placedW h16 h32 hi hok fun sqE queriesE winsE ↦
     pcs_tree_placedW h16 h32 hi hne hwalk hal
-      (queriesPlacedAll h16 h32 hi hok.queries hal hrows hwalk sqE queriesE winsE) hev
+      (queriesPlacedAll hR h16 h32 hi hok.queries hal hrows hwalk sqE queriesE winsE) hev
 
 /-- **The final level's tree's placed statement**: for `2^n` words, on the accepted level `H`
 whose openings' rows have the level's width and whose openings sorted by position are a walk to
 its root, given a bound of the tree's shape. -/
-theorem finalTreeKid {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
+theorem finalTreeKid (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
+    (hok : H.Ok n)
     (hrows : ∀ o ∈ H.openings,
       o.leaf.length = rowLen (levelBase (levelCount n - 1)) (levelFolds (levelCount n - 1)))
     (hwalk : Walk treeHash H.root (levelDepth n (levelCount n - 1))
       ((Prover.pcsOpenedQueries H.openings).map (·.1))) {v : ℕ}
-    (hev : (treeShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.B2C.fs = some v) :
-    FinalTreeKid H n := by
+    (hev : (treeShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
+    FinalTreeKid cert H n := by
   have h2 := levelCount_two h16 h32
   have hi : levelCount n - 1 < levelCount n := by omega
   have hne0 : ¬levelCount n - 1 = 0 := by omega
@@ -80,7 +85,7 @@ theorem finalTreeKid {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHones
     exact absurd h0 (by simp)
   exact finalTreeKid_of_placedW h16 h32 hok fun sqE queriesE winsE ↦
     pcs_tree_placedW h16 h32 hi hne hwalk hal
-      (queriesPlacedAll h16 h32 hi hok.queries hal hrows hwalk sqE queriesE winsE) hev
+      (queriesPlacedAll hR h16 h32 hi hok.queries hal hrows hwalk sqE queriesE winsE) hev
 
 end
 end LeanVM.Guest.B1.Pcs

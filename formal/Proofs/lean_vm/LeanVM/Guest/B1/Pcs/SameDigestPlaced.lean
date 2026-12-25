@@ -33,6 +33,8 @@ open LeanVM.Guest.B1.Digest (noLoad loads_none)
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 theorem sameDigest_leafOk :
     Lift.Stmt.leafOkList noLoad (fn% «pcs_same_digest»).body = true := by
   decide +kernel
@@ -69,12 +71,12 @@ theorem sameDigest_total {fs : FnId → ℕ} (rd : Reader) (t : Tree) (args rets
 
 /-- **`pcs_same_digest` is complete, placed**: on a node's cells and its even cells, within its
 frame, reading no layout and returning nothing, by a tree that pops nothing and is exact. -/
-theorem sameDigest_placed : SameDigestPlacedHyp := by
+theorem sameDigest_placed : SameDigestPlacedHyp cert := by
   intro d
-  have h : CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_same_digest»
+  have h : CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_same_digest»
       [] (digestOdd d ++ digestEven d) (Returns [])
       (fun rd t ↦ t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd))
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_same_digest») :=
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_same_digest») :=
     CompleteAtDTBR.static pcs_same_digest_noWit pcs_same_digest_exactOk
       (completeAtDTB_of_relIn sameDigest_pure (List.mem_singleton_self _)
         (fun rd t rets' hn hv hb ↦ le_of_eq (sameDigest_total rd t _ rets' hn hv hb))
@@ -83,9 +85,9 @@ theorem sameDigest_placed : SameDigestPlacedHyp := by
             rw [loads_nil_of_leafOk sameDigest_leafOk hw] at hA
             exact absurd hA List.not_mem_nil)
           (pcs_same_digest_complete rd d)).toR
-  have h2 : CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «pcs_same_digest»
+  have h2 : CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_same_digest»
       [] (digestOdd d ++ digestEven d) (Returns []) (PopsExact [])
-      (LeanVM.Guest.B2C.fs fn_idx% «pcs_same_digest») :=
+      (LeanVM.Guest.Deployed.fs fn_idx% «pcs_same_digest») :=
     h.mono le_rfl fun rd t hT ↦ ⟨SameStreams.of_eq hT.1, hT.2⟩
   exact h2
 

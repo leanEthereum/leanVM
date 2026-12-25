@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.Down
+public import LeanVM.Guest.CoreMode.StmtWalk
+import LeanVM.Guest.Bridge.Track
+import LeanVM.Core.Memory.StaticSound
 import LeanVM.Core.Memory.SizeTotal
 
 /-!
@@ -18,6 +21,8 @@ import LeanVM.Core.Memory.SizeTotal
 (`some (x, j)`; `none` at a plain call). On a path, a call is at a site, and a dispatch's is the
 callee at `σ x = g^j` (`walk_sitesX`): so a callee's identity fixes the selector's exponent at its
 caller's instance.
+
+`retIs n`, checked on every statement of a body (`stmtsAll`), gives every returning path `n` values (`retIs_len`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -153,3 +158,75 @@ theorem calls_sitesX {body : List Stmt} {es : List Ev} {vs : List V} (hs : sites
 end
 
 end LeanVM.Guest.EndExec
+
+namespace LeanVM.Guest.CoreMode
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Bridge
+
+@[expose] public section
+
+/-- A `ret` returns `n` values. -/
+def retIs (n : ℕ) : Stmt → Bool
+  | .ret vs => vs.length == n
+  | _ => true
+
+end
+
+public section
+
+variable {σ : Val}
+
+mutual
+theorem walk1_retS : ∀ (s : Stmt) {es : List Ev} {vs : List V}, walk1 σ s = .ret es vs →
+    Stmt.ret vs ∈ s :: stmtsSub s
+  | .atom _, _, _, h => by simp [walk1] at h
+  | .ite c z n, _, _, h => by
+    rw [walk1] at h
+    split_ifs at h
+    · obtain ⟨es', h', -⟩ := pre_eq_ret h
+      exact List.mem_cons_of_mem _ (List.mem_append_left _ (walk_retS z h'))
+    · obtain ⟨es', h', -⟩ := pre_eq_ret h
+      exact List.mem_cons_of_mem _ (List.mem_append_right _ (walk_retS n h'))
+  | .match_ x arms, _, _, h => List.mem_cons_of_mem _ (walkArms_retS x arms 0 h)
+  | .call .., _, _, h => by simp [walk1] at h
+  | .callIf .., _, _, h => by simp [walk1] at h
+  | .dispatch x fs args rets, _, _, h => by
+    rw [walk1] at h
+    rcases pick_noRet (σ := σ) (x := x) (a := args) (r := rets) fs 0 with ⟨es', he⟩ | he <;>
+      rw [he] at h <;> cases h
+  | .ret vs', _, _, h => by
+    simp only [walk1, Out.ret.injEq] at h
+    obtain ⟨-, rfl⟩ := h
+    exact List.mem_cons_self
+
+/-- **A path's return** is a statement of the block, nested ones included. -/
+theorem walk_retS : ∀ (ss : List Stmt) {es : List Ev} {vs : List V}, walk σ ss = .ret es vs →
+    Stmt.ret vs ∈ stmtsOf ss
+  | [], _, _, h => by simp [walk] at h
+  | s :: ss, _, _, h => by
+    rw [walk] at h
+    simp only [stmtsOf, List.mem_cons, List.mem_append]
+    rcases seq_eq_ret h with ⟨es1, es2, -, h2, -⟩ | h1
+    · exact Or.inr (Or.inr (walk_retS ss h2))
+    · rcases List.mem_cons.mp (walk1_retS s h1) with h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+
+theorem walkArms_retS (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ) {es : List Ev} {vs : List V},
+    walkArms σ x j arms = .ret es vs → Stmt.ret vs ∈ stmtsArms arms
+  | [], _, _, _, h => by simp [walkArms] at h
+  | b :: as, j, _, _, h => by
+    unfold walkArms at h
+    split_ifs at h
+    · exact List.mem_append_left _ (walk_retS b h)
+    · exact List.mem_append_right _ (walkArms_retS x as (j + 1) h)
+end
+
+theorem retIs_len {body : List Stmt} {n : ℕ} (hn : stmtsAll (retIs n) body = true)
+    {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs) : vs.length = n := by
+  rw [stmtsAll_eq] at hn
+  simpa [retIs] using List.all_eq_true.mp hn _ (walk_retS body hw)
+
+end
+
+end LeanVM.Guest.CoreMode

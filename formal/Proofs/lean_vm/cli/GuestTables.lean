@@ -15,7 +15,7 @@ writes, by compiled function index `j` (`j = i + 1` for entry `i` of the input, 
   without the jump tables), `mainCells` (`main`'s frame size, where the jump tables start),
   `jtSlots` (the jump tables' slots, `slotsG.size`), the path maxima
   (`Complete.ofCnt (Complete.pmaxP keyed pf)`), the function whose `match`es count their arms
-  separately (`armFn`, `main_loop2`'s index), its arms (`Complete.armsP true`) and the most a path
+  separately (`armFn`, `main_loop3`'s index), its arms (`Complete.armsP true`) and the most a path
   through its body passes of them (`armMax`);
 * with `--decoder-inputs FILE`, the input of `scripts/decoder-tables`: each function's return words,
   whether it is a registered loop helper, and its place codes, one per value index (`placeCode`).
@@ -31,7 +31,7 @@ namespace GuestTables
 def outPath : System.FilePath := "LeanVM/Guest/Deployed/Data.lean"
 
 /-- The function whose `match`es count their arms separately. -/
-def armedName : String := Data.N.«main_loop2»
+def armedName : String := Data.N.«main_loop3»
 
 /-- A place as one natural: the cell `n` as `n`, the cell `n` shifted by `g^e` as
 `n + 2^20 * (e + 1)`; `none` past the cells a code holds. -/

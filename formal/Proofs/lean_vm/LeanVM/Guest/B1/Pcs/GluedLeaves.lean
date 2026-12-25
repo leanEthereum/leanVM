@@ -18,8 +18,7 @@ public import LeanVM.Guest.B1.Place.ArmFinal
 public import LeanVM.Guest.B1.Terminal.TermCompleteB
 public import LeanVM.Guest.B1.Tables.FlatAtT
 public import LeanVM.Guest.B1.Digest.PlacedPops
-public import LeanVM.Guest.B2C.RunsFit
-public import LeanVM.Guest.B2C.RunsConsec
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Lift.OsCallees
@@ -59,6 +58,8 @@ open LeanVM.Guest.B1.Whir
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
+
+variable {cert : FnId → V → ℕ}
 
 /-! ## Layouts and words -/
 
@@ -120,28 +121,28 @@ theorem one_add_gen_ne {a : ℕ} (ha : a < 2 ^ 64 - 1) (h0 : a ≠ 0) : (1 : E) 
   exact h0
 
 /-- **A shape's words** at the deployed certificates and frame sizes, `0` if it has no bound. -/
-noncomputable def shpW (s : Shp) : ℕ := (s.eval true wcertOf B2C.fs).getD 0
+noncomputable def shpW (s : Shp) : ℕ := (s.eval true wcertOf Deployed.fs).getD 0
 
-theorem shpW_eval {s : Shp} (h : (s.eval true wcertOf B2C.fs).isSome = true) :
-    s.eval true wcertOf B2C.fs = some (shpW s) := by
+theorem shpW_eval {s : Shp} (h : (s.eval true wcertOf Deployed.fs).isSome = true) :
+    s.eval true wcertOf Deployed.fs = some (shpW s) := by
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp h
   rw [shpW, hv, Option.getD_some]
 
 /-- **A leaf's valid trees take at most its words.** -/
 theorem leaf_words_le {f : FnId} {es : List (ℕ × ℕ)}
-    (h : ((Shp.leaf f es).eval true wcertOf B2C.fs).isSome = true) {rd : Reader} {t : Tree}
+    (h : ((Shp.leaf f es).eval true wcertOf Deployed.fs).isSome = true) {rd : Reader} {t : Tree}
     {args rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (ha : ∀ q ∈ es, args.getD q.1 0 = ofK (addressOfIndex q.2)) :
-    t.total B2C.fs ≤ shpW (.leaf f es) :=
-  Shp.leaf_total_le B2C.fs_tailKey_le w_checked w_handOk (shpW_eval h) hn hv hb ha
+    t.total Deployed.fs ≤ shpW (.leaf f es) :=
+  Shp.leaf_total_le Deployed.fs_tailKey_le w_checked w_handOk (shpW_eval h) hn hv hb ha
 
 /-- **A loop's valid runs from `g^a` to `g^e` take at most its words.** -/
 theorem loop_words_le {f : FnId} {a e : ℕ}
-    (h : ((Shp.loop f a e).eval true wcertOf B2C.fs).isSome = true) {rd : Reader} {t : Tree}
+    (h : ((Shp.loop f a e).eval true wcertOf Deployed.fs).isSome = true) {rd : Reader} {t : Tree}
     {args rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (ha : args.getD 0 0 = ofK (addressOfIndex a))
-    (he : args.getD 1 0 = ofK (addressOfIndex e)) : t.total B2C.fs ≤ shpW (.loop f a e) :=
-  Shp.loop_total_le B2C.fs_tailKey_le w_checked w_handOk (shpW_eval h) hn hv hb ha he
+    (he : args.getD 1 0 = ofK (addressOfIndex e)) : t.total Deployed.fs ≤ shpW (.loop f a e) :=
+  Shp.loop_total_le Deployed.fs_tailKey_le w_checked w_handOk (shpW_eval h) hn hv hb ha he
 
 /-! ## Callees and their results -/
 
@@ -248,8 +249,8 @@ def vanishW (mu : ℕ) : List E := (List.range mu).map fun t ↦ word (vanishInv
 holding the cells it writes at `g^b`. -/
 theorem vanishInvs_placed {m : ℕ} (hm : m < 21) (κ : ℕ) {Lin : Layout} {b : ℕ}
     (hin : (b, vanishW (m + 6)) ∈ Lin)
-    (hW : ((Shp.leaf (vanishInvsNames.getD m 0) []).eval true wcertOf B2C.fs).isSome = true) :
-    CompleteAtDTB B2C.fs B2C.cert κ (vanishInvsNames.getD m 0) Lin [ofK (addressOfIndex b)]
+    (hW : ((Shp.leaf (vanishInvsNames.getD m 0) []).eval true wcertOf Deployed.fs).isSome = true) :
+    CompleteAtDTB Deployed.fs cert κ (vanishInvsNames.getD m 0) Lin [ofK (addressOfIndex b)]
       (Returns [0]) (fun _ ↦ True) (shpW (.leaf (vanishInvsNames.getD m 0) [])) :=
   (completeAt_of_rel_pureBat vanish_pure (mem_getD (l := vanishInvsNames) hm)
     (fun rd hL ↦ vanishInvs_complete hm fun t ht ↦
@@ -319,7 +320,7 @@ noncomputable abbrev basisRowKids (L : Layout) (pts row invs : E) (mu b : ℕ) (
 /-- **`pcs_basis_row`'s words** on `mu` challenges: its frame, its two buffers of `mu + 1` cells,
 its two loops' runs and `is_zero`. -/
 noncomputable def basisRowWords (mu : ℕ) : ℕ :=
-  B2C.fs fn_idx% «pcs_basis_row» + 2 * (mu + 1) +
+  Deployed.fs fn_idx% «pcs_basis_row» + 2 * (mu + 1) +
     (shpW (.loop fn_idx% «pcs_basis_row_loop0» 0 mu) + (shpW (.leaf fn_idx% «is_zero» []) +
       shpW (.loop fn_idx% «pcs_basis_row_loop1» 0 mu)))
 
@@ -331,10 +332,10 @@ theorem basisRow_placed {mu : ℕ} (hmu0 : 0 < mu) (hmu : mu < 2 ^ 32) (κ : ℕ
     (hmem : ∀ rd, MemL rd Lin → (∀ t < mu, LoadHolds rd pts t (X t)) ∧
       (∀ t < mu, LoadHolds rd invs t (I t)) ∧
       ∀ t < mu, LoadHolds rd row t (dZv (X t) (I t) (zeroOf (∏ s ∈ Finset.range mu, X s))))
-    (hW0 : ((Shp.loop fn_idx% «pcs_basis_row_loop0» 0 mu).eval true wcertOf B2C.fs).isSome = true)
-    (hWz : ((Shp.leaf fn_idx% «is_zero» []).eval true wcertOf B2C.fs).isSome = true)
-    (hW1 : ((Shp.loop fn_idx% «pcs_basis_row_loop1» 0 mu).eval true wcertOf B2C.fs).isSome = true) :
-    CompleteAtDTB B2C.fs B2C.cert κ fn_idx% «pcs_basis_row» Lin [pts, row, invs, scale, gen ^ mu]
+    (hW0 : ((Shp.loop fn_idx% «pcs_basis_row_loop0» 0 mu).eval true wcertOf Deployed.fs).isSome = true)
+    (hWz : ((Shp.leaf fn_idx% «is_zero» []).eval true wcertOf Deployed.fs).isSome = true)
+    (hW1 : ((Shp.loop fn_idx% «pcs_basis_row_loop1» 0 mu).eval true wcertOf Deployed.fs).isSome = true) :
+    CompleteAtDTB Deployed.fs cert κ fn_idx% «pcs_basis_row» Lin [pts, row, invs, scale, gen ^ mu]
       (Returns [scale * ∏ t ∈ Finset.range mu, (X t * I t), ∏ t ∈ Finset.range mu, X t,
         zeroOf (∏ t ∈ Finset.range mu, X t)]) (fun _ ↦ True) (basisRowWords mu) := by
   obtain ⟨fn, hf, hps, hb⟩ := basisRow_is
@@ -357,15 +358,15 @@ theorem basisRow_placed {mu : ℕ} (hmu0 : 0 < mu) (hmu : mu < 2 ^ 32) (κ : ℕ
       basisRow_loops hmu0 (hmem rd (Main.memL_append.mp hL).2).1
         (hmem rd (Main.memL_append.mp hL).2).2.1 hI0 (hmem rd (Main.memL_append.mp hL).2).2.2
         (hbuf B rd (Main.memL_append.mp hL).1).1 (hbuf B rd (Main.memL_append.mp hL).1).2
-  refine (completeAt_flatDTB (fs := B2C.fs) (cert := B2C.cert) hf (by decide +kernel) κ Lin
+  refine (completeAt_flatDTB (fs := Deployed.fs) (cert := cert) hf (by decide +kernel) κ Lin
     [pts, row, invs, scale, gen ^ mu]
     [scale * ∏ t ∈ Finset.range mu, (X t * I t), ∏ t ∈ Finset.range mu, X t,
       zeroOf (∏ t ∈ Finset.range mu, X t)] hb rfl rfl [mu + 1, mu + 1]
     (fun _ ↦ [acW mu X, scW mu scale X I])
     (fun _ ↦ .cons (by rw [acW, List.length_map, List.length_range])
       (.cons (by rw [scW, List.length_map, List.length_range]) .nil))
-    (fun fp ↦ basisRowKids (bufL (fp + B2C.fs fn_idx% «pcs_basis_row») [mu + 1, mu + 1]
-      [acW mu X, scW mu scale X I] ++ Lin) pts row invs mu (fp + B2C.fs fn_idx% «pcs_basis_row»)
+    (fun fp ↦ basisRowKids (bufL (fp + Deployed.fs fn_idx% «pcs_basis_row») [mu + 1, mu + 1]
+      [acW mu X, scW mu scale X I] ++ Lin) pts row invs mu (fp + Deployed.fs fn_idx% «pcs_basis_row»)
       (∏ t ∈ Finset.range mu, X t))
     (fun _ ↦ True) [fun _ ↦ True, fun _ ↦ True, fun _ ↦ True]
     [shpW (.loop fn_idx% «pcs_basis_row_loop0» 0 mu), shpW (.leaf fn_idx% «is_zero» []),
@@ -405,14 +406,14 @@ theorem basisRow_placed {mu : ℕ} (hmu0 : 0 < mu) (hmu : mu < 2 ^ 32) (κ : ℕ
     obtain ⟨c0, c1⟩ := hloops _ rd (Main.memL_append.mpr ⟨hB, hLin⟩)
     match outs, ho with
     | [o0, o1, o2], ⟨h0, h1, h2, _⟩ =>
-    have hcm : CallsMatch (basisRowVal pts row invs scale mu (fp + B2C.fs fn_idx% «pcs_basis_row»)
+    have hcm : CallsMatch (basisRowVal pts row invs scale mu (fp + Deployed.fs fn_idx% «pcs_basis_row»)
         (∏ t ∈ Finset.range mu, X t) (scale * ∏ t ∈ Finset.range mu, (X t * I t)))
         (flatCalls basisRowPre (basisRowVal pts row invs scale mu
-          (fp + B2C.fs fn_idx% «pcs_basis_row») (∏ t ∈ Finset.range mu, X t)
+          (fp + Deployed.fs fn_idx% «pcs_basis_row») (∏ t ∈ Finset.range mu, X t)
           (scale * ∏ t ∈ Finset.range mu, (X t * I t))))
-        (basisRowKids (bufL (fp + B2C.fs fn_idx% «pcs_basis_row») [mu + 1, mu + 1]
+        (basisRowKids (bufL (fp + Deployed.fs fn_idx% «pcs_basis_row») [mu + 1, mu + 1]
           [acW mu X, scW mu scale X I] ++ Lin) pts row invs mu
-          (fp + B2C.fs fn_idx% «pcs_basis_row») (∏ t ∈ Finset.range mu, X t)) [o0, o1, o2] := by
+          (fp + Deployed.fs fn_idx% «pcs_basis_row») (∏ t ∈ Finset.range mu, X t)) [o0, o1, o2] := by
       rw [basisRowPre_calls]
       exact ⟨rfl, decide_eq_true hne, fun _ ↦ ⟨rfl, (h0 rfl).1.symm⟩, rfl, rfl,
         fun _ ↦ ⟨rfl, (h1 rfl).1.symm⟩, rfl, decide_eq_true hne,
@@ -484,15 +485,15 @@ theorem levelResidual_placed {m : ℕ} (hm : m < 21) {Q : ℕ} (hQ8 : resBatch �
       (∀ i < Q, LoadHolds rd (ofK (addressOfIndex qE)) (qFold + i) (fo (p i))) ∧
       ∀ s < m + 6, LoadHolds rd (ofK (addressOfIndex rowE)) s (D s))
     (hW : ((Shp.leaf (lrNames.getD m 0) [(3, Q / resBatch), (4, Q % resBatch)]).eval true wcertOf
-      B2C.fs).isSome = true) :
-    CompleteAtDTB B2C.fs B2C.cert κ (lrNames.getD m 0) Lin
+      Deployed.fs).isSome = true) :
+    CompleteAtDTB Deployed.fs cert κ (lrNames.getD m 0) Lin
       [ofK (addressOfIndex qE), ofK (addressOfIndex rowE), M, gen ^ (Q / resBatch),
         gen ^ (Q % resBatch)]
       (Returns [(lrRet Q (m + 6) D p fo M).1, (lrRet Q (m + 6) D p fo M).2]) (fun _ ↦ True)
       (shpW (.leaf (lrNames.getD m 0) [(3, Q / resBatch), (4, Q % resBatch)])) := by
   obtain ⟨e, he, e1, e2⟩ := lr_table hm
-  have h := level_residual_completeAtB B2C.fs B2C.cert κ
-    (fun f ↦ lt_trans (B2C.fs_lt f) (by norm_num)) e he Q hQ8 hQ20
+  have h := level_residual_completeAtB Deployed.fs cert κ
+    (fun f ↦ lt_trans (Deployed.fs_lt f) (by norm_num)) e he Q hQ8 hQ20
     (shpW (.leaf (lrNames.getD m 0) [(3, Q / resBatch), (4, Q % resBatch)]))
     fun rd t args rets hn ha hv hb ↦ leaf_words_le hW (hn.trans e1) hv hb fun s hs ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
@@ -530,7 +531,7 @@ private theorem slow_notLoop : slowNames.all (fun g ↦ !coreProgram.loop g) = t
 /-- **`pcs_residual_slow__L{m + 6}_L{yr}` is complete, placed, within its frame and the words of
 the `level_residual_slow` it calls**, at `Q` queries, `resBatch ≤ Q ≤ 2^20`, a flag `z ∈ {0, 1}`,
 on a layout holding the positions `p` at `g^qE` and the challenges `cs` at `g^ptsE`. -/
-theorem residualSlow_placed {m : ℕ} (hm : m < 21) {Q : ℕ} (hQ8 : resBatch ≤ Q)
+theorem residualSlow_placed (hR : B1.VerifySub.DeployedRuns cert) {m : ℕ} (hm : m < 21) {Q : ℕ} (hQ8 : resBatch ≤ Q)
     (hQ20 : Q ≤ 2 ^ 20) {κ : ℕ} (hκ : 11 ≤ κ) {Lin : Layout} {qE ptsE : ℕ} {lam z : E}
     {p cs : ℕ → E} (hz : z = 0 ∨ z = 1) (hq : ∀ t < Q, RegionL Lin (qE + t))
     (hpts : ∀ t < m + 6, RegionL Lin (ptsE + t))
@@ -538,12 +539,12 @@ theorem residualSlow_placed {m : ℕ} (hm : m < 21) {Q : ℕ} (hQ8 : resBatch �
       (∀ k < Q, LoadHolds rd (ofK (addressOfIndex qE)) k (p k)) ∧
       ∀ t < m + 6, LoadHolds rd (ofK (addressOfIndex ptsE)) t (cs t))
     (hW : ((Shp.leaf (lrsNames.getD m 0) [(5, Q / resBatch), (6, Q % resBatch)]).eval true wcertOf
-      B2C.fs).isSome = true) :
-    CompleteAtDTB B2C.fs B2C.cert κ (slowNames.getD m 0) Lin
+      Deployed.fs).isSome = true) :
+    CompleteAtDTB Deployed.fs cert κ (slowNames.getD m 0) Lin
       [ofK (addressOfIndex qE), ofK (addressOfIndex ptsE), lam, z, gen ^ (Q / resBatch),
         gen ^ (Q % resBatch)]
       (Returns [slowVal Q (m + 6) (lrVo (m + 6)) p cs lam z]) (fun _ ↦ True)
-      (B2C.fs (slowNames.getD m 0) +
+      (Deployed.fs (slowNames.getD m 0) +
         shpW (.leaf (lrsNames.getD m 0) [(5, Q / resBatch), (6, Q % resBatch)])) := by
   obtain ⟨fn, hf, hps, hb⟩ := slowWrap_is hm
   obtain ⟨e, he, e1, e2, e3, e4⟩ := slow_lrs_mem hm
@@ -554,11 +555,11 @@ theorem residualSlow_placed {m : ℕ} (hm : m < 21) {Q : ℕ} (hQ8 : resBatch �
     have := List.all_eq_true.mp slow_notLoop _ (mem_getD (l := slowNames) hm)
     simpa using this
   -- the callee, within its leaf's words
-  have hk := level_residual_slow_completeAt B2C.fs B2C.cert κ B2C.runsFit B2C.runsConsec hκ e he Q
+  have hk := level_residual_slow_completeAt Deployed.fs cert κ hR.fit hR.consec hκ e he Q
     hQ8 hQ20 (some (shpW (.leaf (lrsNames.getD m 0) [(5, Q / resBatch), (6, Q % resBatch)])))
     (fun B hB ↦ by
       cases hB
-      exact ⟨fun f ↦ lt_trans (B2C.fs_lt f) (by norm_num),
+      exact ⟨fun f ↦ lt_trans (Deployed.fs_lt f) (by norm_num),
         fun rd t args rets hn ha hv hb' ↦ leaf_words_le hW (hn.trans e1) hv hb' fun s hs ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
           rcases hs with rfl | rfl
@@ -581,7 +582,7 @@ theorem residualSlow_placed {m : ℕ} (hm : m < 21) {Q : ℕ} (hQ8 : resBatch �
       exact ⟨(hmem rd hlow hL).1, fun t ht ↦ (hmem rd hlow hL).2 t (by omega),
         fun j hj ↦ load_ptr_add.mpr ((hmem rd hlow hL).2 _ (by omega))⟩)
   rw [e1, e2, e3, e4, Nat.sub_add_cancel hy] at hk
-  refine ((Digest.completeAt_selDTBRK (fs := B2C.fs) (cert := B2C.cert) hf hl κ Lin
+  refine ((Digest.completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) hf hl κ Lin
     [ofK (addressOfIndex qE), ofK (addressOfIndex ptsE), lam, z, gen ^ (Q / resBatch),
       gen ^ (Q % resBatch)]
     [slowVal Q (m + 6) (lrVo (m + 6)) p cs lam z]

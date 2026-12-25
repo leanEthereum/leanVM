@@ -42,11 +42,13 @@ open LeanPcs
 
 public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## The leaves' words -/
 
 /-- The kids of an opening's shape have bounds, at every size. -/
 theorem openKids_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
-    ∃ v, Shp.evalL true wcertOf LeanVM.Guest.B2C.fs
+    ∃ v, Shp.evalL true wcertOf LeanVM.Guest.Deployed.fs
       [armShp pcsShapeArms (n - pcsMinVars) [], levelShp n 0,
         levelsShp n (levelCount n - 2) 1, finalShp n (levelCount n - 1),
         armShp pcsPlusOneArms (n - pcsMinVars) [], gluedsShp n (levelCount n - 1) 0,
@@ -63,7 +65,7 @@ theorem openKids_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
 
 /-- `eq_prefix_chain`'s leaf has a bound. -/
 theorem eqChain_words :
-    ∃ v, (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf LeanVM.Guest.B2C.fs =
+    ∃ v, (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf LeanVM.Guest.Deployed.fs =
       some v := by
   obtain ⟨_, h⟩ := openKids_words (n := 16) le_rfl (by norm_num)
   obtain ⟨_, _, -, h, -⟩ := Shp.evalL_cons_some h
@@ -77,7 +79,7 @@ theorem eqChain_words :
 
 /-- The arm of `plus_one_run` has a bound, at every size. -/
 theorem plusOneArm_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
-    ∃ v, (armShp pcsPlusOneArms (n - pcsMinVars) []).eval true wcertOf LeanVM.Guest.B2C.fs =
+    ∃ v, (armShp pcsPlusOneArms (n - pcsMinVars) []).eval true wcertOf LeanVM.Guest.Deployed.fs =
       some v := by
   obtain ⟨_, h⟩ := openKids_words h16 h32
   obtain ⟨_, _, -, h, -⟩ := Shp.evalL_cons_some h
@@ -105,16 +107,16 @@ theorem eq_prefix_chain_placed {b ba bb : ℕ} {s : E} {as bs : List E} {Lin : L
     (hw : (b, eqPrefixW s as bs) ∈ Lin)
     (hrd : ∀ rd, LowDef 16 rd → MemL rd Lin → ReadsAt rd (ptr ba) as ∧ ReadsAt rd (ptr bb) bs)
     (hR : ∀ i, (ba ≤ i ∧ i < ba + as.length) ∨ (bb ≤ i ∧ i < bb + as.length) → RegionL Lin i) :
-    PlacedAt fn_idx% «eq_prefix_chain» Lin [ptr b, s, ptr ba, ptr bb, gen ^ as.length]
+    PlacedAt cert fn_idx% «eq_prefix_chain» Lin [ptr b, s, ptr ba, ptr bb, gen ^ as.length]
       (Returns []) (.leaf fn_idx% «eq_prefix_chain» []) [] := by
   obtain ⟨v, hv⟩ := eqChain_words
   refine placedAt_of_leaf hv le_rfl (fun _ h ↦ absurd h List.not_mem_nil) ?_
-  have h : CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «eq_prefix_chain»
+  have h : CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «eq_prefix_chain»
       ((b, eqPrefixW s as bs) :: Lin) [ptr b, s, ptr ba, ptr bb, gen ^ as.length] (Returns [])
       (fun _ _ ↦ True) v :=
-    (eqc_kid_completeB (fs := LeanVM.Guest.B2C.fs) (cert := LeanVM.Guest.B2C.cert) 16
+    (eqc_kid_completeB (fs := LeanVM.Guest.Deployed.fs) (cert := cert) 16
       (by norm_num) (b := b) (s := s) hn hbs rfl hrd hR
-      (fun rd t args rets hnm hvd hb ↦ Shp.leaf_total_le LeanVM.Guest.B2C.fs_tailKey_le w_checked
+      (fun rd t args rets hnm hvd hb ↦ Shp.leaf_total_le LeanVM.Guest.Deployed.fs_tailKey_le w_checked
         w_handOk hv hnm hvd hb fun _ h ↦ absurd h List.not_mem_nil)).toDTB.toR
   refine CompleteAtDTBR.static eqChain_noWit eqChain_exactOk
     (CompleteAtDTBR.linMono h (fun rd hm q hq ↦ ?_) fun i hi ↦ ?_)
@@ -163,7 +165,7 @@ theorem plusOneArms_getD_mem {i : ℕ} (hi : i < plusOneArms.length) :
 theorem plus_one_run_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {xs : List E}
     (hx : xs.length = n) {outE srcE : ℕ} {Lin : Layout} (hsrc : (srcE, xs) ∈ Lin)
     (hout : (outE, xs.map (1 + ·)) ∈ Lin) :
-    PlacedAt (pcsPlusOneArms.getD (n - pcsMinVars) 0) Lin [ptr outE, ptr srcE] (Returns [0])
+    PlacedAt cert (pcsPlusOneArms.getD (n - pcsMinVars) 0) Lin [ptr outE, ptr srcE] (Returns [0])
       (armShp pcsPlusOneArms (n - pcsMinVars) []) [] := by
   obtain ⟨v, hv⟩ := plusOneArm_words h16 h32
   have hi : n - pcsMinVars < plusOneArms.length := by
@@ -175,7 +177,7 @@ theorem plus_one_run_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {xs : Li
   have hmem := plusOneArms_getD_mem hi
   refine CompleteAtDTBR.static (plusOne_noWit _ hmem) (plusOne_exactOk _ hmem)
     (completeAtDTB_of_relIn plusOne_pure hmem
-      (fun rd t rets' hnm hvd hb ↦ Shp.leaf_total_le LeanVM.Guest.B2C.fs_tailKey_le w_checked
+      (fun rd t rets' hnm hvd hb ↦ Shp.leaf_total_le LeanVM.Guest.Deployed.fs_tailKey_le w_checked
         w_handOk hv hnm hvd hb fun _ h ↦ absurd h List.not_mem_nil) fun rd hl hm ↦ ?_).toR
   rw [plusOneArms_getD h16 h32]
   refine Tables.plus_one_run_relIn (by omega)

@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
 public import LeanVM.Guest.B1.Pcs.PathTies
 public import LeanVM.Guest.B1.Pcs.PathT
@@ -43,7 +43,7 @@ def PqRecs (rd : Reader) (w : ℕ) (queries tabs : E) (n cd : ℕ) : Prop :=
 
 /-- **The level at an instance of `pcs_queries`**, at the base `base` and `w` windows: `n_g = g^n`,
 `1 ≤ n`, and the level's records and tables at its parameters. -/
-def PqPre (r : Ref) (J : Inst) : Prop :=
+def PqPre (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ base ≤ 1, ∀ w, 1 ≤ w → w ≤ 4 → f = pqName base w →
     ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd
 
@@ -55,7 +55,7 @@ def PqPre (r : Ref) (J : Inst) : Prop :=
   record before the first with the windows pointer `0`, and the records of the `j` paths walked so
   far (`WalkRecs`), each in the tree.
 * `pcs_path` at the tie `c`: what it starts from (`PathPre`). -/
-def PqQ (r : Ref) (J : Inst) : Prop :=
+def PqQ (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ w, 1 ≤ w → w ≤ 4 →
     (∀ base ≤ 1, f = pqName base w → ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧
       PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd ∧ MarksInj r.img.read (σ pqmQueries) n ∧

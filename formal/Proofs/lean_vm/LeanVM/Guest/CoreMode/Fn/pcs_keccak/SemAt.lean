@@ -15,8 +15,7 @@ public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.ResF
-import LeanVM.Guest.CoreMode.Route
-import LeanVM.Guest.EndExecDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Pcs.Absorb
 import LeanVM.Guest.B1.Opening.WalkPath
@@ -91,14 +90,14 @@ theorem kidsValid_rel {P : Core.Program} {rd : Reader} {σ : Val} :
 /-- **The pairs' call at an honest instance** of a function whose body calls `pcs_absorb` at top
 level on its first two parameters: `pairs_g = g^e`, `e ≤ PCS_MAX_BLOCK_PAIRS`, and the cells
 returned are the message's past the pairs. -/
-theorem absorb_at {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
+theorem absorb_at {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hfind : coreProgram.find? f = some fn) {st blk : V}
     (hscan : scanCall (absorbCallB st blk) fn.body = true) :
     ∃ e < pcsMaxBlockPairs + 1, σ (.n 1) = gen ^ e ∧ σ blk = σ (.n 0) * gen ^ (pairCells * e) := by
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨fn', hf', -, es, vs, hw, -, -, hk⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hfind.symm.trans hf')
   obtain ⟨g, a, rs, hp, he⟩ := scanCall_sound hscan hw
@@ -122,8 +121,8 @@ theorem absorb_noSem : FnReg.semOf fn_idx% «pcs_absorb» = none := by
 /-- **A hash's obligations at an honest instance**, for core data of a function whose body the
 kernel checked (`hashBodyB`), with the registry's contracts: its own `S`, needing the message's
 cells, and each tail's, needing no more than the cells it reads. -/
-theorem hash_semAt {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem hash_semAt {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (hIt : I.t = .node f σ bufs kids) {Cf : CFun}
     (hfind : coreProgram.find? f = some Cf.fn) {tails : List FnId} {st blk : V} {pads : ℕ}
@@ -137,9 +136,9 @@ theorem hash_semAt {r : Ref} (hr : r.Ok) {I : Inst}
       ∀ rd' ws y, T.pre rd' ws y → tailMsg j (ws.getD 1 0) y)
     (hlen : tails.length = pcsTails)
     (hxpre : ∀ q ∈ Cf.xpre, hashXpre q = true) (hxpost : ∀ q ∈ Cf.xpost, false = true)
-    {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonB r.img Cf I.fp σ') :
+    {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ') :
     SemF Cf r.img.read σ' := by
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
   simp only [hashBodyB, Bool.and_eq_true, decide_eq_true_eq, Nat.beq_eq] at hbody
   obtain ⟨⟨⟨⟨⟨hsites, hret⟩, hscan⟩, hrc⟩, hp3⟩, hpl⟩ := hbody
   have hid : Cf.fn.id = f := Program.id_of_find? hfind

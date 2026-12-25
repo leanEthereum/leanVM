@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.Rows
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.RowSound
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeQ
@@ -33,10 +34,10 @@ open LeanVM.Protocol.Verifier (gen)
 
 public section
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **The top-level atoms of an honest instance's function hold** on the reference memory. -/
-theorem inst_atoms (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem inst_atoms (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
     {fn : Fn} (hf : coreProgram.find? f = some fn) :
     ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ := by
@@ -47,7 +48,7 @@ theorem inst_atoms (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
 
 /-- **The listed values of a function handed a level's cells are at the level's row**: those loaded
 from the cells at their codes' offsets, and the products of such. -/
-theorem level_rows (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem level_rows (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids)
     {fn : Fn} (hf : coreProgram.find? f = some fn) {ls n l kind : ℕ}
     (hq : LevelAt r.img.read (σ (.n ls)) n l) (hrow : l ∈ levelsAt kind n)
@@ -79,7 +80,7 @@ theorem level_rows (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
 /-- **A function's rows family holds at its honest instances**, its listed values at a row of its
 kind there. -/
 theorem own_of_rows {f : FnId} {kind : ℕ} {vals : List (ℕ × ℕ)}
-    (h : ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+    (h : ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node f σ bufs kids → ∃ p ∈ rowsOf kind, ∀ vc ∈ vals,
         σ (.n vc.1) = ofK (addressOfIndex (field p.1 p.2 vc.2))) :
     OwnOk (f, rowFam kind vals) := by

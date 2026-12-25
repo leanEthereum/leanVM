@@ -69,7 +69,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   simp only [fams, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
   intro r hr I hI σ bufs kids ht fn hf x hx
   change coreProgram.find? (fn_idx% «pcs_claim») = some fn at hf
-  obtain ⟨args, rets, hval⟩ := hr.instValid hI ht
+  obtain ⟨args, rets, hval⟩ := inst_valid' hr hI ht
   obtain ⟨fn', hf', -, es, vs, hw, -, hes, -⟩ := hval
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   have hb : claimB fn = true := by simpa [hf] using claim_facts

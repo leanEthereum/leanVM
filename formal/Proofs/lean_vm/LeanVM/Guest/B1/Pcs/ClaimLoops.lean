@@ -63,6 +63,8 @@ open LeanPcs (Digest320 oodPointWith oodPointWith_keccakF1600)
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## Words of a layout's run -/
 
 /-- A list from `k` on is its words `k` and `k + 1`, then the list from `k + 2` on. -/
@@ -187,15 +189,15 @@ theorem claimLoop0_step {p j Bt : ℕ} (hp : p ≤ 17) (hj : j < p) {xs ws cs : 
         Sig.cellOf (rNat (xs.getD (2 * j + 1) 0)) (sNat (xs.getD (2 * j + 1) 0)))
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE, xs) ∈ Lin)
     (hcells : (cellsE + 2, ws) ∈ Lin) (hcarry : (carryE, cs) ∈ Lin)
-    (htail : ¬ j + 1 = p → CompleteAtLR B2C.fs B2C.cert 16 fn_idx% «pcs_claim_loop0» Lin
+    (htail : ¬ j + 1 = p → CompleteAtLR Deployed.fs cert 16 fn_idx% «pcs_claim_loop0» Lin
       (claimLoop0Args (j + 1) p sqE elE cellsE carryE) (Returns [])
       (PopsExact ((xs.drop (2 * j + 2)).map fun x ↦ ("pcs_elem", [x]))) (· ≤ Bt)) :
-    CompleteAtLR B2C.fs B2C.cert 16 fn_idx% «pcs_claim_loop0» Lin
+    CompleteAtLR Deployed.fs cert 16 fn_idx% «pcs_claim_loop0» Lin
       (claimLoop0Args j p sqE elE cellsE carryE) (Returns [])
       (PopsExact ((xs.drop (2 * j)).map fun x ↦ ("pcs_elem", [x])))
-      (· ≤ B2C.fs fn_idx% «pcs_claim_loop0» +
-        (if j + 1 = p then B2C.fs (tailKey fn_idx% «pcs_claim_loop0») else Bt) +
-        (B2C.fs fn_idx% «pcs_pair» + 2 * B2C.fs fn_idx% «pcs_element»)) := by
+      (· ≤ Deployed.fs fn_idx% «pcs_claim_loop0» +
+        (if j + 1 = p then Deployed.fs (tailKey fn_idx% «pcs_claim_loop0») else Bt) +
+        (Deployed.fs fn_idx% «pcs_pair» + 2 * Deployed.fs fn_idx% «pcs_element»)) := by
   obtain ⟨e0, e1, e2, e3⟩ := hrel
   -- the pair, on its own words
   let Lsub : Layout := [(sqE, expTabAllWords),
@@ -212,11 +214,11 @@ theorem claimLoop0_step {p j Bt : ℕ} (hp : p ≤ 17) (hj : j < p) {xs ws cs : 
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   rw [e0, e1, e2] at hcells'
   rw [e3] at hcarry'
-  have hkid : CompleteAtDTBR B2C.fs B2C.cert 16 fn_idx% «pcs_pair» Lin
+  have hkid : CompleteAtDTBR Deployed.fs cert 16 fn_idx% «pcs_pair» Lin
       [ptr sqE * gen ^ winTabAt, ptr (elE + 2 * j), ptr (cellsE + 3 * j), ptr (carryE + j)]
       (Returns []) (PopsExact [("pcs_elem", [xs.getD (2 * j) 0]),
         ("pcs_elem", [xs.getD (2 * j + 1) 0])])
-      (B2C.fs fn_idx% «pcs_pair» + 2 * B2C.fs fn_idx% «pcs_element») := by
+      (Deployed.fs fn_idx% «pcs_pair» + 2 * Deployed.fs fn_idx% «pcs_element») := by
     refine (pcs_pair_complete (xs.getD (2 * j) 0) (xs.getD (2 * j + 1) 0) (cs.getD j 0) sqE
       (elE + 2 * j) (cellsE + 3 * j) (carryE + j) Lsub hsq' hel' hcells' hcarry').linMono
       (fun rd hM q hq ↦ ?_) fun i hi ↦ ?_
@@ -273,12 +275,12 @@ theorem claimLoop0_chain {p : ℕ} (hp : p ≤ 17) {xs ws cs : List E}
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE, xs) ∈ Lin)
     (hcells : (cellsE + 2, ws) ∈ Lin) (hcarry : (carryE, cs) ∈ Lin) :
     ∀ t j, j + 1 + t = p →
-      CompleteAtLR B2C.fs B2C.cert 16 fn_idx% «pcs_claim_loop0» Lin
+      CompleteAtLR Deployed.fs cert 16 fn_idx% «pcs_claim_loop0» Lin
         (claimLoop0Args j p sqE elE cellsE carryE) (Returns [])
         (PopsExact ((xs.drop (2 * j)).map fun x ↦ ("pcs_elem", [x])))
-        (· ≤ (t + 1) * (B2C.fs fn_idx% «pcs_claim_loop0» +
-            (B2C.fs fn_idx% «pcs_pair» + 2 * B2C.fs fn_idx% «pcs_element»)) +
-          B2C.fs (tailKey fn_idx% «pcs_claim_loop0»)) := by
+        (· ≤ (t + 1) * (Deployed.fs fn_idx% «pcs_claim_loop0» +
+            (Deployed.fs fn_idx% «pcs_pair» + 2 * Deployed.fs fn_idx% «pcs_element»)) +
+          Deployed.fs (tailKey fn_idx% «pcs_claim_loop0»)) := by
   intro t
   induction t with
   | zero =>
@@ -305,7 +307,7 @@ theorem claimLoop0_chain {p : ℕ} (hp : p ≤ 17) {xs ws cs : List E}
 `carry`, pair `j`'s cells and next carry those of its two elements and its carry, the loop from
 `g^0` to `g^p` is complete by a tree of the shape `.loop pcs_claim_loop0 0 p` that pops the
 elements in order from `pcs_elem` and is exact, within the shape's words. -/
-theorem claimLoop0_placed : ClaimLoop0Placed := by
+theorem claimLoop0_placed : ClaimLoop0Placed cert := by
   intro p xs ws cs sqE elE cellsE carryE Lin hp1 hp17 hxl hwl hcl hrel hsq hel hcells hcarry
   obtain ⟨v, hv, hle⟩ := claimLoop0_words_le (p := p) (by omega) (by omega)
   refine ⟨v, hv, ?_⟩
@@ -409,14 +411,14 @@ theorem claimLoop1_step {n i Bt : ℕ} (hn : n ≤ 32) (hi : i < n) {root : Dige
     (htop : c0.limb 2 = 0 ∧ c1.limb 2 = 0 ∧ c2.limb 2 = 0 ∧ rend.limb 2 = 0)
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE + 1, xs) ∈ Lin) (hpoint : (pointE, xs) ∈ Lin)
     (hoodp : (oodpE, (List.range n).map (oodCoordinate n root)) ∈ Lin)
-    (htail : ¬ i + 1 = n → CompleteAtLR B2C.fs B2C.cert 16 fn_idx% «pcs_claim_loop1» Lin
+    (htail : ¬ i + 1 = n → CompleteAtLR Deployed.fs cert 16 fn_idx% «pcs_claim_loop1» Lin
       (claimLoop1Args (i + 1) n sqE pointE elE oodpE c0 c1 c2 rend) (Returns []) (PopsExact [])
       (· ≤ Bt)) :
-    CompleteAtLR B2C.fs B2C.cert 16 fn_idx% «pcs_claim_loop1» Lin
+    CompleteAtLR Deployed.fs cert 16 fn_idx% «pcs_claim_loop1» Lin
       (claimLoop1Args i n sqE pointE elE oodpE c0 c1 c2 rend) (Returns []) (PopsExact [])
-      (· ≤ B2C.fs fn_idx% «pcs_claim_loop1» +
-        (if i + 1 = n then B2C.fs (tailKey fn_idx% «pcs_claim_loop1») else Bt) +
-        (B2C.fs fn_idx% «pcs_ood_coordinate» + 3 * B2C.fs fn_idx% «pcs_reverse»)) := by
+      (· ≤ Deployed.fs fn_idx% «pcs_claim_loop1» +
+        (if i + 1 = n then Deployed.fs (tailKey fn_idx% «pcs_claim_loop1») else Bt) +
+        (Deployed.fs fn_idx% «pcs_ood_coordinate» + 3 * Deployed.fs fn_idx% «pcs_reverse»)) := by
   have hol : ((List.range n).map (oodCoordinate n root)).length = n := by
     rw [List.length_map, List.length_range]
   have hog : ((List.range n).map (oodCoordinate n root)).getD i 0 = oodCoordinate n root i := by
@@ -464,11 +466,11 @@ theorem claimLoop1_chain {n : ℕ} (hn : n ≤ 32) {root : Digest320} {xs : List
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE + 1, xs) ∈ Lin) (hpoint : (pointE, xs) ∈ Lin)
     (hoodp : (oodpE, (List.range n).map (oodCoordinate n root)) ∈ Lin) :
     ∀ t i, i + 1 + t = n →
-      CompleteAtLR B2C.fs B2C.cert 16 fn_idx% «pcs_claim_loop1» Lin
+      CompleteAtLR Deployed.fs cert 16 fn_idx% «pcs_claim_loop1» Lin
         (claimLoop1Args i n sqE pointE elE oodpE c0 c1 c2 rend) (Returns []) (PopsExact [])
-        (· ≤ (t + 1) * (B2C.fs fn_idx% «pcs_claim_loop1» +
-            (B2C.fs fn_idx% «pcs_ood_coordinate» + 3 * B2C.fs fn_idx% «pcs_reverse»)) +
-          B2C.fs (tailKey fn_idx% «pcs_claim_loop1»)) := by
+        (· ≤ (t + 1) * (Deployed.fs fn_idx% «pcs_claim_loop1» +
+            (Deployed.fs fn_idx% «pcs_ood_coordinate» + 3 * Deployed.fs fn_idx% «pcs_reverse»)) +
+          Deployed.fs (tailKey fn_idx% «pcs_claim_loop1»)) := by
   intro t
   induction t with
   | zero =>
@@ -495,7 +497,7 @@ table, the point's `n` coordinates `xs` at `el + 1` and at `point` and the out-o
 at `oodp`, with four cells of zero top limbs that hold the out-of-domain input, the loop from
 `g^0` to `g^n` is complete by a tree of the shape `.loop pcs_claim_loop1 0 n` that pops nothing
 and is exact, within the shape's words. -/
-theorem claimLoop1_placed : ClaimLoop1Placed := by
+theorem claimLoop1_placed : ClaimLoop1Placed cert := by
   intro n root xs c0 c1 c2 rend sqE pointE elE oodpE Lin hn1 hn32 hxl hbytes htop hsq hel hpoint
     hoodp
   have e : oodPointWith (M := Id) keccakF1600 n root =

@@ -213,10 +213,10 @@ theorem body_split {ss : List Stmt} (h : (lastRet? ss).isSome = true) :
 /-- **A block's loads are at the offset `0` through the pointers `ptrs`**, whose words satisfy
 `P`. -/
 theorem loads_in {σ : Val} {pre : List Stmt} {ptrs : List V} {Rp : List E} {P : E → Prop}
-    (hk : ((pre.filterMap Memory.stmtLoad?).all fun q ↦ decide (q.2 = 0) && decide (q.1 ∈ ptrs)) =
+    (hk : ((pre.filterMap stmtLoad?).all fun q ↦ decide (q.2 = 0) && decide (q.1 ∈ ptrs)) =
       true)
     (hm : ptrs.map σ = Rp) (hP : ∀ w ∈ Rp, P w) :
-    ∀ q ∈ pre.filterMap Memory.stmtLoad?, q.2 = 0 ∧ P (σ q.1) := by
+    ∀ q ∈ pre.filterMap stmtLoad?, q.2 = 0 ∧ P (σ q.1) := by
   intro q hq
   have h := List.all_eq_true.mp hk q hq
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
@@ -235,6 +235,28 @@ theorem winWords_bytes (x : E) (s : ℕ) :
     norm_num
   rw [e, gen_pow_eq_ofK]
 
+/-! ## A straight body's loads -/
+
+/-- A statement's load: its pointer and offset. -/
+def stmtLoad? : Stmt → Option (V × ℕ)
+  | .atom (.load _ p off) => some (p, off)
+  | _ => none
+
+theorem loadAddrs_straight (σ : Val) : ∀ pre : List Stmt, pre.all Memory.Stmt.straight = true →
+    loadAddrs σ (pre.flatMap (slEvs σ)) =
+      (pre.filterMap stmtLoad?).map fun q ↦ (σ q.1).limb 0 * addressOfIndex q.2
+  | [], _ => rfl
+  | s :: pre, h => by
+    simp only [List.all_cons, Bool.and_eq_true] at h
+    have ih := loadAddrs_straight σ pre h.2
+    simp only [loadAddrs, List.flatMap_cons, List.filterMap_append] at ih ⊢
+    rw [ih]
+    match s, h.1 with
+    | .atom a, _ => cases a <;> rfl
+    | .call f args rets, _ => rfl
+    | .callIf c f args, _ => by_cases hc : σ c = 0 <;>
+      simp [slEvs, hc, Ev.loadAddr?, stmtLoad?, List.filterMap_cons, List.filterMap_nil]
+
 /-! ## A straight leaf -/
 
 /-- **A straight leaf placed by its honest valuation**: a body of atoms and a `ret`, with no
@@ -252,7 +274,7 @@ theorem leaf_complete {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
     {Lin : Layout} {args rets : List E}
     (hσ : ∀ rd, LowDef κ rd → MemL rd Lin → ∃ σ : Val, fn.params.map σ = args ∧
       Stmt.HoldsList (fun _ _ _ ↦ True) rd σ fn.body False (fun rs ↦ rs = rets) ∧
-      (∀ q ∈ pre.filterMap Memory.stmtLoad?, ∃ i,
+      (∀ q ∈ pre.filterMap stmtLoad?, ∃ i,
         (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧ RegionL Lin i) ∧
       ∀ w ∈ winHints pre, w.2.2.2.2.map σ = winWords (σ w.1) w.2.1 w.2.2.1 w.2.2.2.1) :
     CompleteAtDTBR fs cert κ f Lin args (Returns rets) (PopsExact []) (fs f) := by
@@ -287,7 +309,7 @@ theorem leaf_complete {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
   refine ⟨σ, pre.flatMap (slEvs σ), vs, hp, hw, hsat.2, hes, i4, i3, i2, by rw [i1]; rfl,
     fun A hA ↦ ?_, splice_nil_of _ _ hnw' (by simp),
     exactAt_of_walk hf hw (exact_of_pinned_except (p2 := isWinB) hpin hw hes fun a hae hwa ↦ ?_)⟩
-  · rw [Memory.loadAddrs_straight σ _ hst] at hA
+  · rw [loadAddrs_straight σ _ hst] at hA
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hA
     obtain ⟨i, hi, hR⟩ := hld q hq
     exact ⟨i, hi, Or.inr hR⟩

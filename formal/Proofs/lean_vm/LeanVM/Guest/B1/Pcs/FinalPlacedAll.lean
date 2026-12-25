@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.FinalPlaced
 public import LeanVM.Guest.B1.Pcs.LevelTreePlaced
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 
 /-!
 # `pcs_final`, placed, on an accepted final level
@@ -27,15 +28,17 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- **`pcs_final` is complete, placed**, for `2^n` words on the accepted final level `H`, where
 `v` is the words of `finalShp`: its tree's placed statement is the accepted level's. -/
-theorem pcs_final_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
+theorem pcs_final_placed (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
     (hok : H.Ok n) {v : ℕ}
-    (hv : (finalShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.B2C.fs = some v) :
-    PcsFinalPlaced H n := by
+    (hv : (finalShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
+    PcsFinalPlaced cert H n := by
   obtain ⟨vs, -, hvk, -⟩ := finalShp_eval hv
-  exact pcs_final_placed_of_tree h16 h32 hok
-    (finalTreeKid h16 h32 hok hok.rows hok.walk (hvk 4 (by omega))) hv
+  exact pcs_final_placed_of_tree hR h16 h32 hok
+    (finalTreeKid hR h16 h32 hok hok.rows hok.walk (hvk 4 (by omega))) hv
 
 end
 end LeanVM.Guest.B1.Pcs

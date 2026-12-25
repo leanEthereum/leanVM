@@ -51,6 +51,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-! ## A level as a callee with a demand -/
 
 /-- **The cells of its record a level asks of its caller**, the level entered at `fp`, its record
@@ -58,25 +60,25 @@ at `lvE`, the stream's cursor at `curE`: its glue cells (the pointers to its two
 inverse and the scale), then the next level's start (the pointer to the run of `λ`'s permutation,
 the cursor past the level's words, the claim plus `λ` times the out-of-domain value, the next
 root's scalars). -/
-noncomputable def levelDem (H : LevelHonest) (n i lvE curE fp : ℕ) : Layout :=
+noncomputable def levelDem (cert : FnId → V → ℕ) (H : LevelHonest) (n i lvE curE fp : ℕ) : Layout :=
   [(lvE + lvQueries, [ptr (levelQueriesAt i fp),
       H.lam (levelVars n i) (levelSqueezes n i), H.lamInv (levelVars n i) (levelSqueezes n i),
       H.lam (levelVars n i) (levelSqueezes n i) * H.lam (levelVars n i) (levelSqueezes n i) *
         H.lam (levelVars n i) (levelSqueezes n i) ^ levelQueries n i,
       ptr (levelOodAt i fp)]),
-    (lvE + pcsLv, [ptr (levelFsAt i fp), ptr (curE + levelWordsLen n i),
+    (lvE + pcsLv, [ptr (levelFsAt cert i fp), ptr (curE + levelWordsLen n i),
       H.claim1 + H.lam (levelVars n i) (levelSqueezes n i) * H.y0, H.x0, H.x1])]
 
 /-- What a level hands back and asks, entered at `fp`: `LevelOut`, and the demand `levelDem`. -/
-abbrev LevelDemOut (H : LevelHonest) (n i lvE curE : ℕ) :
+abbrev LevelDemOut (cert : FnId → V → ℕ) (H : LevelHonest) (n i lvE curE : ℕ) :
     ℕ → List E → Layout → Layout → Prop := fun fp rets Lout Ldem ↦
-  LevelOut H n i fp rets Lout ∧ Ldem = levelDem H n i lvE curE fp
+  LevelOut cert H n i fp rets Lout ∧ Ldem = levelDem cert H n i lvE curE fp
 
 /-- **`pcs_level` is a callee with a demand**, from its placed statement: on any layout holding
 the tables, the level's start, its counts' cells of the shape record, its sponge's cells, the
 stream's words it reads and the fold challenges it writes, the cells of its record that hold
 pointers into its block or the next level's start are its demand. -/
-theorem pcs_level_dem {H : LevelHonest} {n i : ℕ} (hP : PcsLevelPlaced H n i)
+theorem pcs_level_dem {H : LevelHonest} {n i : ℕ} (hP : PcsLevelPlaced cert H n i)
     (lvE lsE ptE sqE fsE curE : ℕ) (Lfix : Layout) (hsq : (sqE, expTabAllWords) ∈ Lfix)
     (hstart : (lvE, [ptr fsE, ptr curE, H.claim, (rootScalars H.root).1,
       (rootScalars H.root).2]) ∈ Lfix)
@@ -87,14 +89,14 @@ theorem pcs_level_dem {H : LevelHonest} {n i : ℕ} (hP : PcsLevelPlaced H n i)
     (hmu : (lsE + lsMusel, [gen ^ (levelVars n i - pcsMuMin), gen ^ levelVars n i]) ∈ Lfix)
     (hfs : (fsE, cellsList H.S) ∈ Lfix) (hcur : (curE, H.words n i) ∈ Lfix)
     (hpt : (ptE, H.alphas) ∈ Lfix) :
-    ∃ v, (levelShp n i).eval true wcertOf B2C.fs = some v ∧
-      CompleteAtDem B2C.fs B2C.cert 16 (levelFn i) (fun _ ↦ Lfix)
-        [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt] (LevelDemOut H n i lvE curE)
+    ∃ v, (levelShp n i).eval true wcertOf Deployed.fs = some v ∧
+      CompleteAtDem Deployed.fs cert 16 (levelFn i) (fun _ ↦ Lfix)
+        [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt] (LevelDemOut cert H n i lvE curE)
         (PlacedT (levelShp n i) (Prover.pcsLevelHints (decide (i = 0)) H.openings)) v := by
   have hcurs : curE + roundLen (levelFoldGrind n i) * levelFold i + 4 =
       curE + levelWordsLen n i := Nat.add_assoc _ _ _
   obtain ⟨v, hv, hc⟩ := hP lvE lsE ptE sqE fsE curE
-    (fun fp ↦ Lfix ++ levelDem H n i lvE curE fp)
+    (fun fp ↦ Lfix ++ levelDem cert H n i lvE curE fp)
     (fun _ ↦ List.mem_append_left _ hsq) (fun _ ↦ List.mem_append_left _ hstart)
     (fun _ ↦ List.mem_append_right _ (.head _))
     (fun _ ↦ List.mem_append_right _ (by rw [hcurs]; exact .tail _ (.head _)))
@@ -103,7 +105,7 @@ theorem pcs_level_dem {H : LevelHonest} {n i : ℕ} (hP : PcsLevelPlaced H n i)
     (fun _ ↦ List.mem_append_left _ hcur) (fun _ ↦ List.mem_append_left _ hpt)
   refine ⟨v, hv, fun fp ↦ ?_⟩
   obtain ⟨m, Lown, rets, Lout, hm, ho, hw, hd, hr⟩ := hc fp
-  refine ⟨m, Lown, rets, Lout, levelDem H n i lvE curE fp, hm, ⟨ho, rfl⟩, hw, hd,
+  refine ⟨m, Lown, rets, Lout, levelDem cert H n i lvE curE fp, hm, ⟨ho, rfl⟩, hw, hd,
     fun rd hl hmem ↦ ?_⟩
   rw [← regionL_append_eq]
   rw [List.append_assoc (Lout ++ Lown) Lfix] at hmem
@@ -111,26 +113,26 @@ theorem pcs_level_dem {H : LevelHonest} {n i : ℕ} (hP : PcsLevelPlaced H n i)
 
 /-- **What the next level reads of a level**, the level entered at `p`: the run of `λ`'s
 permutation, its sponge, and its start, the second entry of the level's demand. -/
-noncomputable def levelNext (H : LevelHonest) (n i lvE curE p : ℕ) : Layout :=
-  [(levelFsAt i p, cellsList (H.S6 (levelVars n i) (levelSqueezes n i))),
-    (lvE + pcsLv, [ptr (levelFsAt i p), ptr (curE + levelWordsLen n i),
+noncomputable def levelNext (cert : FnId → V → ℕ) (H : LevelHonest) (n i lvE curE p : ℕ) : Layout :=
+  [(levelFsAt cert i p, cellsList (H.S6 (levelVars n i) (levelSqueezes n i))),
+    (lvE + pcsLv, [ptr (levelFsAt cert i p), ptr (curE + levelWordsLen n i),
       H.claim1 + H.lam (levelVars n i) (levelSqueezes n i) * H.y0, H.x0, H.x1])]
 
 /-- The next level's start, as its placed statement reads it: the root the level read is the one
 of its two scalars. -/
 theorem levelNext_start {H : LevelHonest} {n i chainE curE p : ℕ} (hx : H.x1.c2 = 0) :
-    (chainE + pcsLv * (i + 1), [ptr (levelFsAt i p), ptr (curE + levelWordsLen n i),
+    (chainE + pcsLv * (i + 1), [ptr (levelFsAt cert i p), ptr (curE + levelWordsLen n i),
       H.claim1 + H.lam (levelVars n i) (levelSqueezes n i) * H.y0,
       (rootScalars (rootOfScalars (H.x0, H.x1))).1,
       (rootScalars (rootOfScalars (H.x0, H.x1))).2]) ∈
-      levelNext H n i (chainE + pcsLv * i) curE p := by
+      levelNext cert H n i (chainE + pcsLv * i) curE p := by
   rw [rootScalars_rootOfScalars _ _ hx, Nat.mul_succ, ← Nat.add_assoc]
   exact .tail _ (.head _)
 
 /-- A level's returned layout holds the run the next level reads, and its demand the next start. -/
 theorem levelNext_sub {H : LevelHonest} {n i lvE curE p : ℕ} {rets : List E} {Lo : Layout}
-    (ho : LevelOut H n i p rets Lo) :
-    ∀ q ∈ levelNext H n i lvE curE p, q ∈ Lo ∨ q ∈ levelDem H n i lvE curE p := by
+    (ho : LevelOut cert H n i p rets Lo) :
+    ∀ q ∈ levelNext cert H n i lvE curE p, q ∈ Lo ∨ q ∈ levelDem cert H n i lvE curE p := by
   obtain ⟨-, wins, -, rfl⟩ := ho
   intro q hq
   rcases List.mem_cons.mp hq with rfl | hq
@@ -158,47 +160,47 @@ noncomputable def levelsFix (n levelsE ptE : ℕ) : ℕ → ℕ → List LevelHo
 /-- **A level's returned layout**, entered at `fp`, its windows' pointers `wins`: `LevelOut`'s
 three entries, the out-of-domain point's buffer, the query records' and the run of `λ`'s
 permutation. -/
-noncomputable def levelOutL (H : LevelHonest) (n i fp : ℕ) (wins : List E) : Layout :=
+noncomputable def levelOutL (cert : FnId → V → ℕ) (H : LevelHonest) (n i fp : ℕ) (wins : List E) : Layout :=
   [(levelOodAt i fp, H.oodW (levelVars n i)),
     (levelQueriesAt i fp, levelQueriesW (levelPosW H n i) wins H.marks (H.folds i)),
-    (levelFsAt i fp, cellsList (H.S6 (levelVars n i) (levelSqueezes n i)))]
+    (levelFsAt cert i fp, cellsList (H.S6 (levelVars n i) (levelSqueezes n i)))]
 
 /-- **The returned layouts of the levels `Hs` from level `i`**, in order, level `i + j` entered at
 `fps[j]` with the windows' pointers `winss[j]`. -/
-noncomputable def levelsOutL (n : ℕ) :
+noncomputable def levelsOutL (cert : FnId → V → ℕ) (n : ℕ) :
     ℕ → List LevelHonest → List ℕ → List (List E) → Layout
-  | i, H :: Hs, p :: ps, w :: ws => levelOutL H n i p w ++ levelsOutL n (i + 1) Hs ps ws
+  | i, H :: Hs, p :: ps, w :: ws => levelOutL cert H n i p w ++ levelsOutL cert n (i + 1) Hs ps ws
   | _, _, _, _ => []
 
 /-- **The demands of the levels `Hs` from level `i`**, in order, level `i + j` entered at
 `fps[j]`, its record at `chainE + PCS_LV · (i + j)`, the stream's cursor at `curE` for level
 `i`. -/
-noncomputable def levelsDem (n chainE : ℕ) :
+noncomputable def levelsDem (cert : FnId → V → ℕ) (n chainE : ℕ) :
     ℕ → ℕ → List LevelHonest → List ℕ → Layout
   | i, curE, H :: Hs, p :: ps =>
-    levelDem H n i (chainE + pcsLv * i) curE p ++
-      levelsDem n chainE (i + 1) (curE + levelWordsLen n i) Hs ps
+    levelDem cert H n i (chainE + pcsLv * i) curE p ++
+      levelsDem cert n chainE (i + 1) (curE + levelWordsLen n i) Hs ps
   | _, _, _, _ => []
 
 /-- **What the loop hands back and asks**, on the levels `Hs` from level `i`: no word, the
 levels' returned layouts in order and their demands in order, at some frame pointers and windows'
 pointers of the levels. -/
-def Loop0Out (n chainE i curE : ℕ) (Hs : List LevelHonest) :
+def Loop0Out (cert : FnId → V → ℕ) (n chainE i curE : ℕ) (Hs : List LevelHonest) :
     ℕ → List E → Layout → Layout → Prop := fun _ rets Lout Ldem ↦
   rets = [] ∧ ∃ (fps : List ℕ) (winss : List (List E)), fps.length = Hs.length ∧
     winss.length = Hs.length ∧
     (∀ j < Hs.length, (winss.getD j []).length =
       levelSqueezes n (i + j) * (192 / levelDepth n (i + j))) ∧
-    Lout = levelsOutL n i Hs fps winss ∧ Ldem = levelsDem n chainE i curE Hs fps
+    Lout = levelsOutL cert n i Hs fps winss ∧ Ldem = levelsDem cert n chainE i curE Hs fps
 
 /-- **The returned layouts from level `i + j` on**: the layouts after the first `3 j` entries are
 level `i + j`'s three, then the later levels'. -/
 theorem levelsOutL_drop (n : ℕ) : ∀ (j i : ℕ) (Hs : List LevelHonest) (fps : List ℕ)
     (winss : List (List E)) (hj : j < Hs.length), fps.length = Hs.length →
     winss.length = Hs.length →
-    (levelsOutL n i Hs fps winss).drop (3 * j) =
-      levelOutL Hs[j] n (i + j) (fps.getD j 0) (winss.getD j []) ++
-        levelsOutL n (i + j + 1) (Hs.drop (j + 1)) (fps.drop (j + 1)) (winss.drop (j + 1))
+    (levelsOutL cert n i Hs fps winss).drop (3 * j) =
+      levelOutL cert Hs[j] n (i + j) (fps.getD j 0) (winss.getD j []) ++
+        levelsOutL cert n (i + j + 1) (Hs.drop (j + 1)) (fps.drop (j + 1)) (winss.drop (j + 1))
   | 0, _, _ :: _, _ :: _, _ :: _, _, _, _ => rfl
   | j + 1, i, _ :: Hs, _ :: ps, _ :: ws, hj, hf, hw => by
     have h := levelsOutL_drop n j (i + 1) Hs ps ws (Nat.lt_of_succ_lt_succ hj) (Nat.succ.inj hf)
@@ -214,10 +216,10 @@ theorem levelsOutL_drop (n : ℕ) : ∀ (j i : ℕ) (Hs : List LevelHonest) (fps
 theorem levelsDem_drop (n chainE : ℕ) :
     ∀ (j i curE : ℕ) (Hs : List LevelHonest) (fps : List ℕ)
     (hj : j < Hs.length), fps.length = Hs.length →
-    (levelsDem n chainE i curE Hs fps).drop (2 * j) =
-      levelDem Hs[j] n (i + j) (chainE + pcsLv * (i + j))
+    (levelsDem cert n chainE i curE Hs fps).drop (2 * j) =
+      levelDem cert Hs[j] n (i + j) (chainE + pcsLv * (i + j))
           (curE + ((List.range' i j).map (levelWordsLen n)).sum) (fps.getD j 0) ++
-        levelsDem n chainE (i + j + 1)
+        levelsDem cert n chainE (i + j + 1)
           (curE + ((List.range' i (j + 1)).map (levelWordsLen n)).sum) (Hs.drop (j + 1))
           (fps.drop (j + 1))
   | 0, _, _, _ :: _, _ :: _, _, _ => rfl
@@ -341,65 +343,65 @@ Merkle hints. -/
 theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest} (hi0 : i ≠ 0)
     (hi : i + Hs.length + 2 = levelCount n) (h32 : n ≤ 32) {Lin : Layout}
     {sqE chainE levelsE ptE curE : ℕ}
-    (hkid : CompleteAtDem B2C.fs B2C.cert 16 fn_idx% «pcs_level__L0_L5» (fun _ ↦ Lin)
-      (levelArgs chainE levelsE ptE sqE i) (LevelDemOut H n i (chainE + pcsLv * i) curE)
+    (hkid : CompleteAtDem Deployed.fs cert 16 fn_idx% «pcs_level__L0_L5» (fun _ ↦ Lin)
+      (levelArgs chainE levelsE ptE sqE i) (LevelDemOut cert H n i (chainE + pcsLv * i) curE)
       (PlacedT (levelShp n i) (Prover.pcsLevelHints false H.openings)) a)
-    (hlast : Hs = [] → r = B2C.fs (tailKey fn_idx% «pcs_open_loop0»))
-    (htail : Hs ≠ [] → ∀ p, CompleteAtLRDem B2C.fs B2C.cert 16 fn_idx% «pcs_open_loop0»
-      (fun _ ↦ Lin ++ levelNext H n i (chainE + pcsLv * i) curE p)
+    (hlast : Hs = [] → r = Deployed.fs (tailKey fn_idx% «pcs_open_loop0»))
+    (htail : Hs ≠ [] → ∀ p, CompleteAtLRDem Deployed.fs cert 16 fn_idx% «pcs_open_loop0»
+      (fun _ ↦ Lin ++ levelNext cert H n i (chainE + pcsLv * i) curE p)
       (loop0Args n chainE levelsE ptE sqE (i + 1))
-      (Loop0Out n chainE (i + 1) (curE + levelWordsLen n i) Hs)
+      (Loop0Out cert n chainE (i + 1) (curE + levelWordsLen n i) Hs)
       (PlacedT (levelsShp n Hs.length (i + 1)) (levelsHints Hs))
-      (Hs.length * B2C.fs fn_idx% «pcs_open_loop0» + B2C.fs (tailKey fn_idx% «pcs_open_loop0»))
+      (Hs.length * Deployed.fs fn_idx% «pcs_open_loop0» + Deployed.fs (tailKey fn_idx% «pcs_open_loop0»))
       (· ≤ r)) :
-    CompleteAtLRDem B2C.fs B2C.cert 16 fn_idx% «pcs_open_loop0» (fun _ ↦ Lin)
-      (loop0Args n chainE levelsE ptE sqE i) (Loop0Out n chainE i curE (H :: Hs))
+    CompleteAtLRDem Deployed.fs cert 16 fn_idx% «pcs_open_loop0» (fun _ ↦ Lin)
+      (loop0Args n chainE levelsE ptE sqE i) (Loop0Out cert n chainE i curE (H :: Hs))
       (PlacedT (levelsShp n (Hs.length + 1) i) (levelsHints (H :: Hs)))
-      ((Hs.length + 1) * B2C.fs fn_idx% «pcs_open_loop0» +
-        B2C.fs (tailKey fn_idx% «pcs_open_loop0»))
-      (· ≤ B2C.fs fn_idx% «pcs_open_loop0» + a + r) := by
+      ((Hs.length + 1) * Deployed.fs fn_idx% «pcs_open_loop0» +
+        Deployed.fs (tailKey fn_idx% «pcs_open_loop0»))
+      (· ≤ Deployed.fs fn_idx% «pcs_open_loop0» + a + r) := by
   obtain ⟨fn, hf, hps, hb⟩ := openLoop0_body
   have hL : levelCount n ≤ 6 := by unfold levelCount; omega
   have hbody : fn.body = openLoop0Pre ++
       [.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs, .ret []] := by
     rw [hb, openLoop0Body_pre]
-  have hB : (Hs.length + 1) * B2C.fs fn_idx% «pcs_open_loop0» +
-      B2C.fs (tailKey fn_idx% «pcs_open_loop0») =
-      B2C.fs fn_idx% «pcs_open_loop0» + if decide (0 < Hs.length) = true then
-        Hs.length * B2C.fs fn_idx% «pcs_open_loop0» + B2C.fs (tailKey fn_idx% «pcs_open_loop0»)
-      else B2C.fs (tailKey fn_idx% «pcs_open_loop0») := by
+  have hB : (Hs.length + 1) * Deployed.fs fn_idx% «pcs_open_loop0» +
+      Deployed.fs (tailKey fn_idx% «pcs_open_loop0») =
+      Deployed.fs fn_idx% «pcs_open_loop0» + if decide (0 < Hs.length) = true then
+        Hs.length * Deployed.fs fn_idx% «pcs_open_loop0» + Deployed.fs (tailKey fn_idx% «pcs_open_loop0»)
+      else Deployed.fs (tailKey fn_idx% «pcs_open_loop0») := by
     by_cases h0 : 0 < Hs.length
     · rw [ite_eq_left (decide_eq_true h0), Nat.succ_mul]
       omega
     · rw [ite_eq_right (by simpa using h0), show Hs.length = 0 by omega]
       simp
   -- the level, its tree's predicate by its name
-  have hkd : CompleteAtDem B2C.fs B2C.cert 16 fn_idx% «pcs_level__L0_L5» (fun _ ↦ Lin)
-      (levelArgs chainE levelsE ptE sqE i) (LevelDemOut H n i (chainE + pcsLv * i) curE)
+  have hkd : CompleteAtDem Deployed.fs cert 16 fn_idx% «pcs_level__L0_L5» (fun _ ↦ Lin)
+      (levelArgs chainE levelsE ptE sqE i) (LevelDemOut cert H n i (chainE + pcsLv * i) curE)
       (Loop0T n i H Hs) a := hkid.mono (fun rd t ht ↦ by
     have h' := ht.1.1
     rw [levelShp, Shp.Holds] at h'
     exact Or.inl ⟨(name_of_flatShape h').trans (ite_eq_right hi0), ht⟩) le_rfl
   rw [hB]
-  refine CompleteAtLRDem.monoV (loop_stepDemOK (fs := B2C.fs) (cert := B2C.cert) hf openLoop0_isLoop
+  refine CompleteAtLRDem.monoV (loop_stepDemOK (fs := Deployed.fs) (cert := cert) hf openLoop0_isLoop
     16 (fun _ ↦ Lin) (loop0Args n chainE levelsE ptE sqE i) hbody openLoop0Pre_flat
     openLoop0Pre_noLoadIte (fun _ _ ↦ []) (fun _ _ ↦ [])
     (fun _ _ q hq ↦ by simp at hq) (fun _ _ ↦ disj_nil)
     (fun _ ↦ [⟨fn_idx% «pcs_level__L0_L5», true, fun _ ↦ levelArgs chainE levelsE ptE sqE i,
-      fun _ _ _ ↦ Lin, fun ps ↦ LevelDemOut H n i (chainE + pcsLv * i) curE (ps.getLastD 0)⟩])
+      fun _ _ _ ↦ Lin, fun ps ↦ LevelDemOut cert H n i (chainE + pcsLv * i) curE (ps.getLastD 0)⟩])
     [a] a (Loop0T n i H Hs)
     (fun _ ↦ ⟨fun _ ps _ _ ↦ by
-      show CompleteAtDem B2C.fs B2C.cert 16 fn_idx% «pcs_level__L0_L5» (fun _ ↦ Lin)
+      show CompleteAtDem Deployed.fs cert 16 fn_idx% «pcs_level__L0_L5» (fun _ ↦ Lin)
         (levelArgs chainE levelsE ptE sqE i)
-        (fun p ↦ LevelDemOut H n i (chainE + pcsLv * i) curE ((ps ++ [p]).getLastD 0))
+        (fun p ↦ LevelDemOut cert H n i (chainE + pcsLv * i) curE ((ps ++ [p]).getLastD 0))
         (Loop0T n i H Hs) a
       simp only [List.getLastD_concat]
       exact hkd, trivial⟩)
     (fun _ ↦ by simp [kidsOBound])
     (decide (0 < Hs.length)) (fun _ _ _ _ ↦ loop0Args n chainE levelsE ptE sqE (i + 1))
-    (fun _ fps _ _ _ ↦ Lin ++ levelNext H n i (chainE + pcsLv * i) curE (fps.headD 0))
-    (Loop0Out n chainE (i + 1) (curE + levelWordsLen n i) Hs) (fun _ _ _ _ h ↦ h.1)
-    (Hs.length * B2C.fs fn_idx% «pcs_open_loop0» + B2C.fs (tailKey fn_idx% «pcs_open_loop0»))
+    (fun _ fps _ _ _ ↦ Lin ++ levelNext cert H n i (chainE + pcsLv * i) curE (fps.headD 0))
+    (Loop0Out cert n chainE (i + 1) (curE + levelWordsLen n i) Hs) (fun _ _ _ _ h ↦ h.1)
+    (Hs.length * Deployed.fs fn_idx% «pcs_open_loop0» + Deployed.fs (tailKey fn_idx% «pcs_open_loop0»))
     (· ≤ r)
     (fun h _ fps _ _ ↦ (htail (List.ne_nil_of_length_pos (of_decide_eq_true h))
         (fps.headD 0)).mono
@@ -409,27 +411,27 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
           (List.ne_nil_of_length_pos (of_decide_eq_true h))
         rw [List.length_cons, levelsShp, Shp.Holds] at h'
         exact Or.inr ⟨name_of_flatShape h', ht⟩) fun _ hx ↦ hx)
-    (· ≤ B2C.fs fn_idx% «pcs_open_loop0» + a + r)
+    (· ≤ Deployed.fs fn_idx% «pcs_open_loop0» + a + r)
     (fun x h1 h2 y hy ↦ by
       by_cases h0 : 0 < Hs.length
       · have := h1 (decide_eq_true h0)
-        show B2C.fs fn_idx% «pcs_open_loop0» + y + x ≤ _
+        show Deployed.fs fn_idx% «pcs_open_loop0» + y + x ≤ _
         omega
       · have hx := h2 (decide_eq_false h0)
         have := hlast (List.eq_nil_of_length_eq_zero (by omega))
-        show B2C.fs fn_idx% «pcs_open_loop0» + y + x ≤ _
+        show Deployed.fs fn_idx% «pcs_open_loop0» + y + x ≤ _
         omega)
     (fun _ _ _ _ _ ↦ [])
-    (fun _ fps _ _ rest ↦ levelDem H n i (chainE + pcsLv * i) curE (fps.headD 0) ++
+    (fun _ fps _ _ rest ↦ levelDem cert H n i (chainE + pcsLv * i) curE (fps.headD 0) ++
       if decide (0 < Hs.length) = true then rest.2 else [])
-    (Loop0Out n chainE i curE (H :: Hs))
+    (Loop0Out cert n chainE i curE (H :: Hs))
     (fun _ _ _ σ ↦ σ (.n 24) = 0 → Hs = []) ?_) ?_
   · -- the iteration
     intro fp fps outs dems rest hlf hlo hld ho _ hrest
     obtain ⟨p, rfl⟩ : ∃ p, fps = [p] := List.length_eq_one_iff.mp hlf
     obtain ⟨d, rfl⟩ : ∃ d, dems = [d] := List.length_eq_one_iff.mp hld
     obtain ⟨o, rfl⟩ : ∃ o, outs = [o] := List.length_eq_one_iff.mp hlo
-    have hO : LevelOut H n i p o.1 o.2 ∧ d = levelDem H n i (chainE + pcsLv * i) curE p :=
+    have hO : LevelOut cert H n i p o.1 o.2 ∧ d = levelDem cert H n i (chainE + pcsLv * i) curE p :=
       ho.1 rfl
     obtain ⟨hout, rfl⟩ := hO
     have ho1 : o.1 = [] := hout.1
@@ -441,9 +443,9 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
       fun q hq ↦ absurd hq List.not_mem_nil, fun j hj ↦ ?_, ?_, ?_, ?_,
       fun q hq ↦ absurd hq List.not_mem_nil, ?_⟩⟩
     · -- what the loop hands back and asks
-      show Loop0Out n chainE i curE (H :: Hs) fp []
+      show Loop0Out cert n chainE i curE (H :: Hs) fp []
         ([] ++ (o.2 ++ []) ++ if decide (0 < Hs.length) = true then rest.1 else [])
-        (levelDem H n i (chainE + pcsLv * i) curE p ++
+        (levelDem cert H n i (chainE + pcsLv * i) curE p ++
           if decide (0 < Hs.length) = true then rest.2 else [])
       obtain ⟨-, wins, hwl, ho2⟩ := hout
       rw [ho2]
@@ -592,7 +594,7 @@ shape `levelsShp n Hs.length i`, pops the levels' Merkle hints and is exact at e
 the shape's words. -/
 theorem openLoop0_complete {n : ℕ} (h32 : n ≤ 32)
     (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k →
-      PcsLevelPlaced H n k)
+      PcsLevelPlaced cert H n k)
     {sqE chainE levelsE ptE : ℕ} :
     ∀ (Hs : List LevelHonest) (i : ℕ) (S : KeccakState) (g : E) (root : Digest320)
       (F : FinalHonest), Hs ≠ [] → i ≠ 0 → ChainC n i S g root Hs F →
@@ -600,12 +602,12 @@ theorem openLoop0_complete {n : ℕ} (h32 : n ≤ 32)
       (chainE + pcsLv * i, [ptr fsE, ptr curE, g, (rootScalars root).1,
         (rootScalars root).2]) ∈ Lin →
       (fsE, cellsList S) ∈ Lin → (∀ q ∈ levelsFix n levelsE ptE i curE Hs, q ∈ Lin) →
-      (levelsShp n Hs.length i).eval true wcertOf B2C.fs = some v →
-      CompleteAtLRDem B2C.fs B2C.cert 16 fn_idx% «pcs_open_loop0» (fun _ ↦ Lin)
-        (loop0Args n chainE levelsE ptE sqE i) (Loop0Out n chainE i curE Hs)
+      (levelsShp n Hs.length i).eval true wcertOf Deployed.fs = some v →
+      CompleteAtLRDem Deployed.fs cert 16 fn_idx% «pcs_open_loop0» (fun _ ↦ Lin)
+        (loop0Args n chainE levelsE ptE sqE i) (Loop0Out cert n chainE i curE Hs)
         (PlacedT (levelsShp n Hs.length i) (levelsHints Hs))
-        (Hs.length * B2C.fs fn_idx% «pcs_open_loop0» +
-          B2C.fs (tailKey fn_idx% «pcs_open_loop0»))
+        (Hs.length * Deployed.fs fn_idx% «pcs_open_loop0» +
+          Deployed.fs (tailKey fn_idx% «pcs_open_loop0»))
         (· ≤ v) := by
   intro Hs
   induction Hs with
@@ -643,15 +645,15 @@ theorem openLoop0_complete {n : ℕ} (h32 : n ≤ 32)
     obtain rfl : vi = a := Option.some.inj (hvi.symm.trans ha)
     rw [levelFn, ite_eq_right hi0, decide_eq_false hi0] at hki
     refine CompleteAtLRDem.mono (openLoop0_step hi0 (by omega) h32 hki (fun h ↦ ?_)
-      fun hne p ↦ ih (i + 1) _ _ _ F hne (Nat.succ_ne_zero i) hrest (levelFsAt i p)
-        (curE + levelWordsLen n i) (Lin ++ levelNext H n i (chainE + pcsLv * i) curE p) r
+      fun hne p ↦ ih (i + 1) _ _ _ F hne (Nat.succ_ne_zero i) hrest (levelFsAt cert i p)
+        (curE + levelWordsLen n i) (Lin ++ levelNext cert H n i (chainE + pcsLv * i) curE p) r
         (List.mem_append_left _ hsq) (List.mem_append_right _ (levelNext_start hx1))
         (List.mem_append_right _ (.head _))
         (fun q hq ↦ List.mem_append_left _ (hfix q (List.mem_append_right _ hq))) hr)
       (fun _ _ h ↦ h) fun x hx ↦ ?_
     · subst h
       rw [List.length_nil, levelsShp, Shp.eval] at hr
-      have hr' : B2C.fs (tailKey fn_idx% «pcs_open_loop0») = r := Option.some.inj hr
+      have hr' : Deployed.fs (tailKey fn_idx% «pcs_open_loop0») = r := Option.some.inj hr
       exact hr'.symm
     · refine le_trans hx (le_of_eq ?_)
       simp only [Bool.cond_true, Nat.add_zero, Nat.add_assoc]
@@ -660,7 +662,7 @@ theorem openLoop0_complete {n : ℕ} (h32 : n ≤ 32)
 demand, within the words `v` of its shape. -/
 theorem openLoop0_placed {n : ℕ} (h32 : n ≤ 32)
     (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k →
-      PcsLevelPlaced H n k)
+      PcsLevelPlaced cert H n k)
     {sqE chainE levelsE ptE : ℕ} {Hs : List LevelHonest} {i : ℕ} {S : KeccakState} {g : E}
     {root : Digest320} {F : FinalHonest} (hne : Hs ≠ []) (hi0 : i ≠ 0)
     (hch : ChainC n i S g root Hs F) {fsE curE : ℕ} {Lin : Layout} {v : ℕ}
@@ -669,9 +671,9 @@ theorem openLoop0_placed {n : ℕ} (h32 : n ≤ 32)
       (rootScalars root).2]) ∈ Lin)
     (hfs : (fsE, cellsList S) ∈ Lin)
     (hfix : ∀ q ∈ levelsFix n levelsE ptE i curE Hs, q ∈ Lin)
-    (hv : (levelsShp n Hs.length i).eval true wcertOf B2C.fs = some v) :
-    CompleteAtDem B2C.fs B2C.cert 16 fn_idx% «pcs_open_loop0» (fun _ ↦ Lin)
-      (loop0Args n chainE levelsE ptE sqE i) (Loop0Out n chainE i curE Hs)
+    (hv : (levelsShp n Hs.length i).eval true wcertOf Deployed.fs = some v) :
+    CompleteAtDem Deployed.fs cert 16 fn_idx% «pcs_open_loop0» (fun _ ↦ Lin)
+      (loop0Args n chainE levelsE ptE sqE i) (Loop0Out cert n chainE i curE Hs)
       (PlacedT (levelsShp n Hs.length i) (levelsHints Hs)) v :=
   completeAt_ofLRDem (openLoop0_complete h32 hlev Hs i S g root F hne hi0 hch fsE curE Lin v hsq
     hstart hfs hfix hv) fun _ hx ↦ hx

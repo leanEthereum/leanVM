@@ -36,6 +36,8 @@ open LeanPcs
 
 @[expose] public section
 
+variable {cert : FnId → V → ℕ}
+
 /-- What a callee with no demand hands back: its words and no layout. -/
 abbrev KidOut (rets : List E) : ℕ → List E → Layout → Layout → Prop :=
   fun _ r Lo Ld ↦ (r = rets ∧ Lo = []) ∧ Ld = []
@@ -45,10 +47,10 @@ frame pointer `p`, it is complete within its shape's words, by trees of any pred
 placed trees satisfy. -/
 theorem kidDem_of_placed {f : FnId} {Lin : ℕ → Layout} {args rets : List E} {S : Shp}
     {ps : List Pop} {v : ℕ} {T : Reader → Tree → Prop}
-    (h : ∀ p, PlacedAt f (Lin p) args (Returns rets) S ps)
-    (hv : S.eval true wcertOf B2C.fs = some v)
+    (h : ∀ p, PlacedAt cert f (Lin p) args (Returns rets) S ps)
+    (hv : S.eval true wcertOf Deployed.fs = some v)
     (hT : ∀ rd t, t.name = f → PlacedT S ps rd t → T rd t) :
-    CompleteAtDem B2C.fs B2C.cert 16 f Lin args (KidOut rets) T v := fun fp ↦ by
+    CompleteAtDem Deployed.fs cert 16 f Lin args (KidOut rets) T v := fun fp ↦ by
   obtain ⟨n, Lown, rets', Lout, hn, ho, hw, hd, hR⟩ := (h fp).at hv fp
   refine ⟨n, Lown, rets', Lout, [], hn, ⟨ho, rfl⟩, hw, hd, fun rd hl hm ↦ ?_⟩
   rw [region_or_nil]
@@ -60,10 +62,10 @@ placed lemma at every level before the final one on the layout `Lin`, by a tree 
 `gluedsShp n (levelCount n - 1) 0` that pops nothing and is exact at every node. -/
 theorem openLoop1_placed {n : ℕ} (h32 : n ≤ 32) (hL : 2 ≤ levelCount n) {Lin : Layout}
     {chainE levelsE ptE pt1E accE : ℕ}
-    (hkid : ∀ k, k + 1 < levelCount n → PlacedAt fn_idx% «pcs_glued» Lin
+    (hkid : ∀ k, k + 1 < levelCount n → PlacedAt cert fn_idx% «pcs_glued» Lin
       (gluedArgs chainE levelsE ptE pt1E accE k) (Returns []) (gluedShp n k) [])
-    {v : ℕ} (hv : (gluedsShp n (levelCount n - 1) 0).eval true wcertOf B2C.fs = some v) :
-    PlacedAt fn_idx% «pcs_open_loop1» Lin (loop1Args n chainE levelsE ptE pt1E accE 0)
+    {v : ℕ} (hv : (gluedsShp n (levelCount n - 1) 0).eval true wcertOf Deployed.fs = some v) :
+    PlacedAt cert fn_idx% «pcs_open_loop1» Lin (loop1Args n chainE levelsE ptE pt1E accE 0)
       (Returns []) (gluedsShp n (levelCount n - 1) 0) [] := by
   refine ⟨v, hv, ?_⟩
   obtain ⟨c, hc⟩ : ∃ c, levelCount n - 1 = c + 1 := ⟨levelCount n - 2, by omega⟩

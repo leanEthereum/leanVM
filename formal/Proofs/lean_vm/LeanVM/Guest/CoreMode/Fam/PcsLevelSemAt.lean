@@ -23,7 +23,7 @@ import LeanVM.Protocol.Pcs.Ladder
 # `pcs_level`: `SemF.ret`
 
 Each theorem is the `ret` field of `CoreMode.SemF` at the function's return set, for any core data
-of the function on an honest frame (`HonB`). Every cell is written by a callee, whose heap signature
+of the function on an honest frame (`HonP`). Every cell is written by a callee, whose heap signature
 guarantees it: the hypotheses name those cells and runs in the callees' signatures
 (`FnReg.semPosts`).
 
@@ -108,7 +108,7 @@ arms and of the tree have the runs; the point's two smallest arms state its cell
 (`hoodC`), the others its run (`hoodR`). -/
 theorem pcs_level_ret_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ' : Val}
     {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) (hfind : coreProgram.find? e.2.2.1 = some Cf.fn)
-    (hB : HonB img Cf fp σ') {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l + 1 < levelCount n)
+    (hB : HonP img Cf σ') {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l + 1 < levelCount n)
     (hsh : LevelShapeAt img.read (σ' (.n 1)) n l)
     (hfold : ∀ g ∈ foldArms, countRun 3 0 5 ∈ (Cf.sigOf g).postR)
     (hoodC : ∀ m < 2, ∀ j < m + pcsMuMin, (⟨[(2, 1)], j⟩ : CCell) ∈
@@ -145,11 +145,11 @@ theorem pcs_level_ret_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ
 
 /-- **`pcs_level__L1_L6`'s return set is written at its return** (`SemF.ret` at `levelPost 0`), at
 an honest instance, whose shape is level `0`'s (`ShapeQ`). -/
-theorem pcs_level0_ret {r : Ref} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
+theorem pcs_level0_ret {r : PRef} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
     {kids : List Tree}
     (hIt : I.t = .node fn_idx% «pcs_level__L1_L6» σ bufs kids) {Cf : CFun}
     (hfind : coreProgram.find? fn_idx% «pcs_level__L1_L6» = some Cf.fn) {σ' : Val}
-    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonB r.img Cf I.fp σ')
+    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ')
     (hfold : ∀ g ∈ foldArms, countRun 3 0 5 ∈ (Cf.sigOf g).postR)
     (hoodC : ∀ m < 2, ∀ j < m + pcsMuMin, (⟨[(2, 1)], j⟩ : CCell) ∈
         (Cf.sigOf (spfName (m + pcsMuMin))).post)
@@ -179,11 +179,11 @@ theorem pcs_level0_ret {r : Ref} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs :
 /-- **`pcs_level__L0_L5`'s return set is written at its return** (`SemF.ret` at
 `levelPost pcsFold`), at an honest instance, whose shape is a level's between the first and the
 final one (`ShapeQ`). -/
-theorem pcs_level_ret {r : Ref} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
+theorem pcs_level_ret {r : PRef} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
     {kids : List Tree}
     (hIt : I.t = .node fn_idx% «pcs_level__L0_L5» σ bufs kids) {Cf : CFun}
     (hfind : coreProgram.find? fn_idx% «pcs_level__L0_L5» = some Cf.fn) {σ' : Val}
-    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonB r.img Cf I.fp σ')
+    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ')
     (hfold : ∀ g ∈ foldArms, countRun 3 0 5 ∈ (Cf.sigOf g).postR)
     (hoodC : ∀ m < 2, ∀ j < m + pcsMuMin, (⟨[(2, 1)], j⟩ : CCell) ∈
         (Cf.sigOf (spfName (m + pcsMuMin))).post)
