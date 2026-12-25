@@ -64,13 +64,13 @@ theorem claimC_lane {ks : E} {kw sw : List E} {tabs : E} {r : ℕ} (hr : r < 2 ^
 theorem claimH_hash (ks : E) (kw sw : List E) (msg kp pad : E) :
     claimH ks kw sw fn_idx% «pcs_shake» [msg, kp, ks, pad] = kw := by
   rw [claimH, ite_neg' (by decide), ite_pos' rfl]
-  exact if_pos rfl
+  exact ite_pos' rfl
 
 /-- The hash at another tail returns the seed's words. -/
 theorem claimH_seed {ks ss : E} (h : ss ≠ ks) (kw sw : List E) (cells sp pad : E) :
     claimH ks kw sw fn_idx% «pcs_shake» [cells, sp, ss, pad] = sw := by
   rw [claimH, ite_neg' (by decide), ite_pos' rfl]
-  exact if_neg h
+  exact ite_neg' h
 
 theorem claimH_nil (ks : E) (kw sw : List E) {f : FnId} (h1 : f ≠ fn_idx% «pcs_lane»)
     (h2 : f ≠ fn_idx% «pcs_shake») (as : List E) : claimH ks kw sw f as = [] := by

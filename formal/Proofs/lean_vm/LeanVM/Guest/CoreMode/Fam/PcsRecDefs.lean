@@ -10,8 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
 public import LeanVM.Guest.B1.Pcs.RecCells
 public import LeanVM.Guest.B1.Pcs.ShakeT
-import LeanVM.Core.Value.Bits
-import LeanVM.Parameters.Generator
 
 /-!
 # The leanPCS paths' contracts
