@@ -1,6 +1,6 @@
 """Drafts the contracts of functions that have none (`sigc.py`'s list), by the inference (`infer.py`): a tool for
 writing a rule file's `CONTRACTS`, outside the regeneration. Nothing it prints is trusted: `sigc.py` takes a contract
-from a rule file or `CoreMode/Sig/`, and the core route's checks decide it.
+from a rule file or `contracts.tsv`, and the core route's checks decide it.
 
 Bottom-up over the call graph, each function without a contract is inferred at its callees' contracts (those given, or
 the drafts before it, each translated as `callc.py` translates a callee's, `fitB`), its signature re-inferred until
