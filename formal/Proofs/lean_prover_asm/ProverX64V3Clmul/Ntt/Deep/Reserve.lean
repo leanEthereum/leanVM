@@ -177,7 +177,10 @@ theorem regrow_bounds_tile {chunk len cap : Nat} (hl : len < ProverX64V3Clmul.Nt
   omega
 
 /-- **The transpose regrow's caller bounds** at `c98_c379`'s arguments: the old length `len` with `len · 8` below the
-tile (`hs`), the capacity `l.2` below `needOf chunk` (`hcap`), the tile at most `4096` words (`Ok.chunk_le`). -/
+tile (`hs`), the capacity `l.2` below `needOf chunk` (`hcap`), the tile at most `4096` words (`Ok.chunk_le`). No
+user yet: `c98_c379`'s reserve call (`Transpose/Grow.lean`, `hres σ1 (hdrOf l)`) takes `ReserveSpecFor` with the
+stop set `AtStop`, which needs no caller bounds; it applies there once the allocation failure stops with RDI not
+zero (`ReservePcs.reserve_pcs_alloc`'s `hB1`, `hB2`). -/
 theorem regrow_bounds_tlm [Kraken.Labels] {x : Transpose.Ctx} (hx : Transpose.Ok x) {l : BitVec 64 × Nat}
     {len : Nat} (hs : len * 8 < x.c.chunk) (hcap : l.2 < ProverX64V3Clmul.Ntt.needOf x.c.chunk) :
     len + (ProverX64V3Clmul.Ntt.needOf x.c.chunk - len) < 2 ^ 64 ∧
@@ -190,7 +193,10 @@ theorem regrow_bounds_tlm [Kraken.Labels] {x : Transpose.Ctx} (hx : Transpose.Ok
     Nat.le_trans (show (4096 : Nat) ≤ 2 ^ 12 by decide) (Nat.pow_le_pow_right (by decide) (by decide))
   exact regrow_bounds_tile hl hcap (Nat.le_trans hx.chunk_le h59)
 
-/-- **The deep regrow's caller bounds** (`c233_c240`: `len` lines and the capacity below `need`), from the plan. -/
+/-- **The deep regrow's caller bounds** (`c233_c240`: `len` lines and the capacity below `need`), from the plan. No
+user yet, as `regrow_bounds_tlm`: `DeferGrow.c233_c240`'s `hres σ (hdrOf l)` takes `ReserveSpecFor` with `AtStop`;
+it applies there once the allocation failure stops with RDI not zero, `hp`, `hlt`, `h4096` from the job's arguments
+(`Call.dpArgs`: `Call.DpAt`'s ghost `156`, `TransformPre`'s `num_ntts ≤ 4096`). -/
 theorem regrow_bounds_deep (x : DCtx) {T N n s len cap : Nat}
     (hp : x.p = ProverAsm.Model.Ntt.Plan.new T N n s) (hlt : x.lt = x.p.logTask T)
     (h4096 : n ≤ 4096) (hl : len < x.need) (hc : cap < x.need) :
