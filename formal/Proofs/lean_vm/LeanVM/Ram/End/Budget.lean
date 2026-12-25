@@ -52,7 +52,7 @@ abbrev coreStep : ℕ := 2 ^ 18
 abbrev coreWord : ℕ := 6650000
 /-- The core's constant: the baby-step tables, the children's proofs, the raw leanPCS statements'
 openings, the tables, the entry. -/
-abbrev coreConst : ℕ := 100400000000
+abbrev coreConst : ℕ := 101600000000
 /-- The flattening, per output number. -/
 abbrev flat : ℕ := 600
 

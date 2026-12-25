@@ -224,8 +224,8 @@ value.** -/
 theorem ref_placed {r : PRef} (hr : r.Ok) (hd : r.T.Every (DeadSlot deadList)) : r.T.PlacedZero coreProgram := by
   have hA : r.T.AllAt (fun (_ : Unit) _ _ => ()) (fun _ t => (∃ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T,
       J.t = t) ∨ ∃ f σ, t = .phantom f σ) () :=
-    EndExec.allAt_honest hr (G := fun _ => ()) (by unfold Res.KidCtx; intros; rfl)
-      (fun J hJ => Or.inl ⟨J, hJ, rfl⟩) (fun _ f σ => Or.inr ⟨f, σ, rfl⟩) (fun _ _ => rfl)
+    EndExec.allAt_honest hr (G := fun _ _ => True) (by unfold Res.KidCtx; intros; trivial)
+      (fun J hJ _ _ => Or.inl ⟨J, hJ, rfl⟩) (fun _ f σ => Or.inr ⟨f, σ, rfl⟩) (fun _ _ => trivial)
   intro s hs ins outs fl c hev hc j hj hnn
   obtain ⟨-, f, σ, bufs, kids, fn, hp, hQ, hf, hσ, hpar, hpre⟩ := steps_at _ _ _ hA hd s hs
   rw [hσ]

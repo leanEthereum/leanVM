@@ -30,6 +30,10 @@ open LeanVM.Guest.B1.Main (pcsMaxOpenings)
 
 @[expose] public section
 
+set_option linter.concreteInstances false
+
+variable [Guest.Compiled.Cpl.GuestChecks]
+
 variable {input : PublicInput} {t : Execution guestProgram}
 
 /-- A raw leanPCS statement's own readers, at the core's numbers: the slot's search four times,
@@ -42,6 +46,7 @@ openings, as many statements' own readers. -/
 def rawPcsConst : ℕ :=
   pcsMaxOpenings * (openingM 1086 + 108000) + pcsMaxOpenings * rawPcsOwnM + 200
 
+omit [Guest.Compiled.Cpl.GuestChecks] in
 /-- The bound's value. -/
 theorem rawPcsConst_eq : rawPcsConst = 18880352616 := by decide
 

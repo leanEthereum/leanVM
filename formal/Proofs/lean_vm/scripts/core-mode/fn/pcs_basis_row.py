@@ -1,6 +1,7 @@
 """`pcs_basis_row`'s contracts (`sigc.py`): the function and its two loops, the count of challenges runtime (`mu_g`,
 cell 6)."""
 from sigseed import sig, cell, num, ex, run, lt
+import fnrules
 
 
 def _run(o, lo, hi, d=0):
@@ -26,3 +27,8 @@ CONTRACTS = {
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []
+
+
+# its exponent fact (`Res.expFacts`, `ExpOk`): its count of challenges' exponent, carried down from its caller (its
+# `expCarry`, `CoreMode.carryExpB`)
+EXP_FACTS = fnrules.lean_def('pcs_basis_row', 'Data', 'expFacts')
