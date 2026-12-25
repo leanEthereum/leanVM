@@ -17,7 +17,8 @@ Per pack (the pack holding the function's core, `coreir.pack_of`), in `CoreMode/
 * `Cert.lean`: `Fn.«f».certOk : HeapModed.CertOk (powsOf n) hcertOf semD (csigsOf n) n Fn.«f».core` (`n` its index);
 * `Fam.lean`: `Fn.«f».famOk : EndExec.famB hcertOf (xcOf n) (xpreOf n, xpostOf n) n Fn.«f».core = true`: the back-solved
   products' check from `names_ok`, the others one kernel evaluation, or, for a body of more than `HEAVY` atoms, one
-  each.
+  each; a certificate of more than `RES_RUN` residuals has its residuals' check in runs (`Fn.«f».res_r{i}`,
+  `Fn.«f».res_ok`).
 
 `Gen/Hc.lean`: `CoreMode.hcertOf`, `powsOf`, `csigsOf`, `xcOf`, `xpreOf`, `xpostOf` (a trie keyed by the
 function's index, `HeapAll.idLook`), the semantic data `semD`, each function's `ent_eq`/`hc_eq`/`xpre_eq`/`xpost_eq`.
@@ -50,6 +51,9 @@ DKH = '(by rw [← CoreMode.heapOkC.kc_eq]; decide +kernel)'
 OK_COST, OK_FNS = 200000, 40
 # a body of more atoms has its families' checks decided apart: the kernel's memory grows with one evaluation
 HEAVY = 20000
+# a certificate of more residuals has its residuals' check decided in runs of this many (`CoreMode.resRunB`,
+# `resOkF_of_runs`): one evaluation's memory grows with the residuals it meets, about 2.4 MB each
+RES_RUN = 512
 # the atoms after which the walk of a body's named values is cut (`namepass.cuts`), for the same reason
 NAMES_PIECE = 50000
 # the functions of one chunk of `certOk_all`'s and `famOk_all`'s lists
@@ -435,9 +439,23 @@ def files_of(R):
             'set_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
             'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(names_text(k, hints[k][1:]) for k in ks) +
             '\nend\n\nend LeanVM.Guest\n')
-        fam = ''.join(f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf {names[k]}) (xpreOf {names[k]}, xpostOf {names[k]}) '
+        def res_runs(k):
+            """`k`'s residuals' check in runs, for a certificate of more than `RES_RUN` residuals: the runs' theorems
+            and `Fn.«k».res_ok`, else nothing."""
+            f, n, m = f'Fn.«{k}»', names[k], -(-len(R[k]['cert'].res) // RES_RUN)
+            if m < 2:
+                return ''
+            return (''.join(f'theorem {f}.res_r{i} : resRunB {f}.core (hcertOf {n}) (xcOf {n}) {RES_RUN * i} {RES_RUN} = '
+                            'true := by decide +kernel\n' for i in range(m)) +
+                    f'theorem {f}.res_ok : resOkF {f}.core (hcertOf {n}) (xcOf {n}) = true :=\n'
+                    f'  resOkF_of_runs {RES_RUN} {m} (by decide +kernel) fun i hi ↦ match i, hi with\n' +
+                    ''.join(f'    | {i}, _ => {f}.res_r{i}\n' for i in range(m)) +
+                    f'    | _ + {m}, h => absurd h (by omega)\n')
+        fam = ''.join(res_runs(k) +
+                      f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf {names[k]}) (xpreOf {names[k]}, xpostOf {names[k]}) '
                       f'{names[k]} Fn.«{k}».core = true :=\n  EndExec.famB_of ' +
-                      (f'(EndExec.famRest_of{" (by decide +kernel)" * 7})' if hints[k][0] > HEAVY else
+                      (f'(EndExec.famRest_of Fn.«{k}».res_ok{" (by decide +kernel)" * 6})' if res_runs(k) else
+                       f'(EndExec.famRest_of{" (by decide +kernel)" * 7})' if hints[k][0] > HEAVY else
                        '(by decide +kernel)') +
                       f'\n    (Res.namePassB_mulNz Fn.«{k}».names_ok (by decide +kernel))\n' for k in ks)
         files[os.path.join(GEN, pack, 'Fam.lean')] = (

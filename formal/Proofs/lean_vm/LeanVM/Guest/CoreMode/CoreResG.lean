@@ -340,6 +340,40 @@ theorem resAtoms_sub {fn : Fn} {H : HCert} {a : Atom} (h : a ∈ resAtoms fn H) 
 noncomputable def resOkF (fn : Fn) (H : HCert) (xc : List ℕ) : Bool :=
   H.res.all (resFamG fn (resAtoms fn H) xc H.sig.gw)
 
+/-- **The residuals `[a, a + c)` of `H` of a family**: `resOkF` on a run of the residuals. A certificate of many
+residuals has its check decided a run at a time (`resOkF_of_runs`), each run its own kernel evaluation, whose memory
+grows with the residuals it meets. -/
+noncomputable def resRunB (fn : Fn) (H : HCert) (xc : List ℕ) (a c : ℕ) : Bool :=
+  ((H.res.drop a).take c).all (resFamG fn (resAtoms fn H) xc H.sig.gw)
+
+/-- **`resOkF` from its runs** `[c * i, c * i + c)`, `i < n`, which cover the residuals. -/
+theorem resOkF_of_runs {fn : Fn} {H : HCert} {xc : List ℕ} (c n : ℕ) (hn : Nat.ble H.res.length (c * n) = true)
+    (h : ∀ i < n, resRunB fn H xc (c * i) c = true) : resOkF fn H xc = true := by
+  unfold resOkF
+  rw [List.all_eq_true]
+  intro r hr
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hr
+  have hle : H.res.length ≤ c * n := Nat.le_of_ble_eq_true hn
+  have hc : 0 < c := by
+    rcases Nat.eq_zero_or_pos c with h0 | h0
+    · rw [h0, Nat.zero_mul] at hle
+      omega
+    · exact h0
+  have h1 : c * (j / c) ≤ j := Nat.mul_div_le j c
+  have h2 : j < c * (j / c) + c := by
+    have := Nat.lt_mul_div_succ j hc
+    rwa [Nat.mul_succ] at this
+  have hrun := h (j / c) (Nat.div_lt_of_lt_mul (Nat.lt_of_lt_of_le hj hle))
+  unfold resRunB at hrun
+  rw [List.all_eq_true] at hrun
+  apply hrun
+  refine List.mem_iff_getElem.mpr ⟨j - c * (j / c), ?_, ?_⟩
+  · rw [List.length_take, List.length_drop]
+    omega
+  · rw [List.getElem_take, List.getElem_drop]
+    congr 1
+    omega
+
 /-- **The caller's cells of a function's ghost words**: a frame loop's (`cmK`: the entries, `limit`), a stream-cursor
 loop's (`stK`: the stream), a ghost family specialization's (`mlK`: the entries table), none else. Ghost `j` of an
 instance is the word at cell `ghostDs f [j]` of the frame its header names: at a call from another function its
