@@ -3,8 +3,8 @@
 
 use crate::*;
 
-/// The lowest level a [`Tree`] stores, whose nodes each have `2^10` leaves under them.
-pub(crate) const CACHED_LEVEL: usize = 10;
+/// The lowest level a key stores, whose nodes each have `2^10` leaves under them.
+pub const CACHED_LEVEL: usize = 10;
 
 /// The Merkle node at height `level` and index `j`: `Th(P, ADRSc(TREE, 0, level, j), left | right)`.
 pub fn node(pp: &PublicParam, level: usize, j: u32, children: &[Digest; 2]) -> Digest {
@@ -39,7 +39,7 @@ fn node_or_surrogate(pp: &PublicParam, seed: &SecretKey, nodes: &[Digest], first
 
 /// The surrogate node `j` of `level`: the first `n` bytes of SHAKE256 of `P | ADRSc(SURROGATE, 0, level, j) | S`.
 #[cfg(feature = "std")]
-fn surrogate(pp: &PublicParam, seed: &SecretKey, level: usize, j: u32) -> Digest {
+pub fn surrogate(pp: &PublicParam, seed: &SecretKey, level: usize, j: u32) -> Digest {
     let mut out = [[0; N]];
     secrets(pp, seed, &adrs(ADRS_SURROGATE, 0, level as u32, j), &mut out);
     out[0]
@@ -76,7 +76,7 @@ fn cached_nodes(b: u32) -> usize {
 
 /// Levels `0..=CACHED_LEVEL` under the [`CACHED_LEVEL`] node above `leaf`.
 #[cfg(feature = "std")]
-pub(crate) fn subtree(pp: &PublicParam, seed: &SecretKey, b: u32, leaf: LeafIndex) -> Vec<Vec<Digest>> {
+pub fn subtree(pp: &PublicParam, seed: &SecretKey, b: u32, leaf: LeafIndex) -> Vec<Vec<Digest>> {
     let first = above(leaf, CACHED_LEVEL) << CACHED_LEVEL;
     let base = wots_public_leaves(pp, seed, first, 1 << (b as usize).min(CACHED_LEVEL));
     levels(pp, seed, first, 0, CACHED_LEVEL, base)

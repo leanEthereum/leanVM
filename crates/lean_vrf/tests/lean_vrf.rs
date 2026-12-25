@@ -177,6 +177,36 @@ fn vrf_cache_bytes() {
     }
 }
 
+/// A key built from `internals` has the cache and the root of `VrfKey::pruned`.
+#[test]
+fn internals_build_the_cache_and_root() {
+    for slots in RANGES {
+        let key = VrfKey::pruned(seed(), slots.clone()).unwrap();
+        let range = u64::from(*slots.start())..u64::from(*slots.end()) + 1;
+        let (level, mut first, last) = internals::layer(&range);
+        let mut nodes: Vec<VrfValue> = (first..=last)
+            .map(|j| internals::subtrees(&seed(), &range, j << level..(j + 1) << level, level).1[level][0])
+            .collect();
+        let bytes = [
+            &slots.start().to_le_bytes()[..],
+            &slots.end().to_le_bytes(),
+            nodes.as_flattened(),
+        ]
+        .concat();
+        assert_eq!(bytes, key.cache_to_bytes(), "{slots:?}");
+        for z in level..VRF_TREE_DEPTH {
+            let child = |j: u64| match nodes.get(j.wrapping_sub(first) as usize) {
+                Some(node) => *node,
+                None => internals::surrogate(&seed(), z, j),
+            };
+            let up = (first / 2..=(first + nodes.len() as u64 - 1) / 2)
+                .map(|j| Spec::shake40(&[&child(2 * j), &child(2 * j + 1)]));
+            (nodes, first) = (up.collect(), first / 2);
+        }
+        assert_eq!(nodes, [key.root()], "{slots:?}");
+    }
+}
+
 /// `VrfKey::new`'s root is the full tree's, as [`Spec`] computes it. Slow: it hashes every slot of the
 /// tree, twice.
 #[test]
