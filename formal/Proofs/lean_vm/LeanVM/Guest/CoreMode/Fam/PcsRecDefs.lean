@@ -101,7 +101,7 @@ returned run pointer: at return each level's hinted sibling, three cells from `P
 behind the run. -/
 def shakeSem (levels : ℕ) : SemC :=
   ⟨1, 1, fun _ _ _ ↦ False, fun _ ws y ↦ ∃ r < levels, ∃ j < 3,
-    y = (ws.getD 1 0).limb 0 * addressOfIndex (pcsBlk * r + pcsSib + j), none⟩
+    y = (ws.getD 1 0).limb 0 * addressOfIndex (pcsBlk * r + pcsSib + j)⟩
 
 /-- **`pcs_path`'s contract**, of `w` windows, over `leaf, rec, prev, links, xi, tabs, cap, flags`
 and its returned word: at entry the cells of the records before the path's (`ChainCells`), the cells
@@ -110,7 +110,7 @@ at return its own record's cells. -/
 def pcsPathSem (w : ℕ) : SemC :=
   ⟨8, 1, fun rd ws y ↦ ChainCells w rd (ws.getD 3 0) (ws.getD 4 0) y ∨ RecPtr w rd (ws.getD 1 0) y ∨
       ChainPtr w rd (ws.getD 3 0) (ws.getD 4 0) y,
-    fun rd ws ↦ RecCells w rd (ws.getD 1 0), none⟩
+    fun rd ws ↦ RecCells w rd (ws.getD 1 0)⟩
 
 /-- **The contract of `pcs_queries`' loop**, of `w` windows, over
 `xi, bound, links, queries, n_last, eqw, tabs, cap, flags`: at entry the cells of the records before
@@ -122,14 +122,14 @@ def pqLoopSem (w : ℕ) : SemC :=
   ⟨9, 0, fun rd ws y ↦ ChainCells w rd (ws.getD 2 0) (ws.getD 0 0) y ∨
       (∃ n, n < 2 ^ 32 ∧ ws.getD 1 0 = gen ^ n ∧ QWin w rd (ws.getD 3 0) n y) ∨
       ChainPtr w rd (ws.getD 2 0) (ws.getD 0 0) y,
-    oqTop 1, none⟩
+    oqTop 1⟩
 
 /-- **`pcs_queries`' contract**, of `w` windows, over `cap, flags, eqw, queries, tabs, n_g` and its
 returned word: at entry the windows' cells of the level's queries, `n_g = g^n` of them (`QWin`); at
 return the fold of each. -/
 def pqSem (w : ℕ) : SemC :=
   ⟨6, 1, fun rd ws y ↦ ∃ n, n < 2 ^ 32 ∧ ws.getD 5 0 = gen ^ n ∧ QWin w rd (ws.getD 3 0) n y,
-    fun _ ws y ↦ ∃ n < 2 ^ 32, ws.getD 5 0 = gen ^ n ∧ Folds (ws.getD 3 0) n y, none⟩
+    fun _ ws y ↦ ∃ n < 2 ^ 32, ws.getD 5 0 = gen ^ n ∧ Folds (ws.getD 3 0) n y⟩
 
 /-- **`pcs_tree`'s contract**, over `queries, alphas, tabs, n_g, capsel, wsel` and its three
 returned words: at entry, for `wsel = g^(w - 1)` and `n_g = g^n`, the windows' cells of the level's
@@ -138,7 +138,7 @@ its callers cite its static contract's folds. -/
 def pcsTreeSem : SemC :=
   ⟨6, 3, fun rd ws y ↦ ∃ w n, 1 ≤ w ∧ w ≤ 4 ∧ n < 2 ^ 32 ∧ ws.getD 5 0 = gen ^ (w - 1) ∧
       ws.getD 3 0 = gen ^ n ∧
-    QWin w rd (ws.getD 0 0) n y, fun _ _ _ ↦ False, none⟩
+    QWin w rd (ws.getD 0 0) n y, fun _ _ _ ↦ False⟩
 
 /-- `pcs_queries`' run exempt at return: every query's fold, `queries·g^(qFold + j)`, `j` below
 `n_g`'s exponent. -/

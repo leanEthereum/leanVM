@@ -14,7 +14,7 @@ public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.CoreMode.Fam.HashSemDefs
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Program.LeanPcsClaim
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_keccak
 

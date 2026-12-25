@@ -106,7 +106,7 @@ of its function on an honest frame, at the shape of level `l` of `2^n` words bef
 where the heap signatures of the fold arms, of the out-of-domain point's arms, of the positions'
 arms and of the tree have the runs; the point's two smallest arms state its cells one by one
 (`hoodC`), the others its run (`hoodR`). -/
-theorem pcs_level_ret_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ' : Val}
+theorem pcs_level_ret_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ' : Val}
     {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) (hfind : coreProgram.find? e.2.2.1 = some Cf.fn)
     (hB : HonP img Cf σ') {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l + 1 < levelCount n)
     (hsh : LevelShapeAt img.read (σ' (.n 1)) n l)

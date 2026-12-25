@@ -465,9 +465,9 @@ def own_sig(G, np, nr, gl=None):
                 raise No('exempt runs and links')
             h.ghosts = [('vg', v) for v in vg]
             h.preR += [x for x in xs if x not in h.preR]
-        # its linked stream's ghost and run (`CoreMode.lkGl`, `sem.py`'s `LK_LOOPS`), after its own parameter words'
+        # its passed stream's ghost and run (`CoreMode.lkSlotsF`, `sem.py`'s `LK_LOOPS`), after its own parameter words'
         if (gl and sem.lk_len(CORE_BODY['k']) is not None) or not sem.lk_ghost(h, CORE_BODY['k']):
-            raise No('linked stream and links')
+            raise No('passed stream and links')
     ret_ok = lambda o: (o - 2 < np and o in G['entry']) or (np <= o - 2 < np + nr and o in G['ret'])
     # guarantees over the body's values: products of parameters' words and of words a
     # top-level `load` reads past a parameter's, over the slots of `nv`
@@ -849,6 +849,11 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
                     raise No('callee argument word')
                 if a[0] == 'gw' and hp_val_s(body, args[a[1][0]], a[1][1]) is None:
                     raise No('callee parameter word')
+                if a[0] == 'lk':
+                    # the callee's passed stream: the caller's own, or the value it owns (`sem.lk_arg`)
+                    import sem
+                    if sem.lk_len(k) is None and sem.lk_src(k) is None:
+                        raise No('callee passed stream')
             exp_bounds(h, args, body, np, exp_cells(G), k, arg_res, strict=(f, len(args), nr) not in hcs)
             if f in cs and cs[f].key() != h.key():
                 raise No('callee arity')

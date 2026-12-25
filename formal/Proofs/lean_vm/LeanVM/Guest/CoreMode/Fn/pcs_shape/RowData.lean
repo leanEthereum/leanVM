@@ -12,11 +12,12 @@ import LeanVM.Guest.ValRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.RowDefs
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.ValNames.pcs_level__L
 import LeanVM.Guest.Data.ValNames.pcs_final
 import LeanVM.Guest.Data.ValNames.pcs_glued
 import LeanVM.Guest.Data.ValNames.pcs_open
+import LeanVM.Guest.Program.LeanPcsOpenings
 
 /-!
 # The functions of the rows family

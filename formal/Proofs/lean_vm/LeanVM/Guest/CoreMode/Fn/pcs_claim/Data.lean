@@ -39,13 +39,13 @@ def pairCells (el cells : E) (y : K) : Prop :=
 
 /-- **`pcs_pair`'s contract**, over `tabs, el, cells, carry`. -/
 def pairSem : SemC :=
-    ⟨4, 0, fun _ _ _ ↦ False, fun _ ws y ↦ pairCells (ws.getD 1 0) (ws.getD 2 0) y, none⟩
+    ⟨4, 0, fun _ _ _ ↦ False, fun _ ws y ↦ pairCells (ws.getD 1 0) (ws.getD 2 0) y⟩
 
 /-- **`pcs_odd_value`'s contract**, over `tabs, el_value, carry, at`. -/
 def oddSem : SemC :=
   ⟨4, 0, fun _ _ _ ↦ False, fun _ ws y ↦
     y = (ws.getD 1 0).limb 0 * addressOfIndex 0 ∨ ∃ i < 3, y = (ws.getD 3 0).limb 0 *
-        addressOfIndex i, none⟩
+        addressOfIndex i⟩
 
 /-- **The contract of `pcs_claim`'s pairs' loop**, over `m, pairs_g, tabs, el, cells, carry`: at
 return the cells of the pairs from `m` on. -/
@@ -53,14 +53,14 @@ def loop0Sem : SemC :=
   ⟨6, 0, fun _ _ _ ↦ False, fun _ ws y ↦ ∃ k p, k < p ∧ p < 2 ^ 32 ∧ ws.getD 0 0 = gen ^ k ∧
       ws.getD 1 0 = gen ^ p ∧
     ∃ j, k ≤ j ∧ j < p ∧
-        pairCells (ws.getD 3 0 * gen ^ (2 * j)) (ws.getD 4 0 * gen ^ (3 * j)) y, none⟩
+        pairCells (ws.getD 3 0 * gen ^ (2 * j)) (ws.getD 4 0 * gen ^ (3 * j)) y⟩
 
 /-- **The contract of `pcs_claim`'s points' loop**, over `b, ng, point, el, ...`: at entry the
 elements `el[1]` to `el[n]`, `ng = g^n`. -/
 def loop1Sem : SemC :=
   ⟨10, 0, fun _ ws y ↦ ∃ n < capE, ws.getD 1 0 = gen ^ n ∧ ∃ j < n, y = (ws.getD 3 0).limb 0 *
       addressOfIndex (j + 1),
-    fun _ _ _ ↦ False, none⟩
+    fun _ _ _ ↦ False⟩
 
 /-- **The points' loop's run exempt at entry**: the elements `el[b·g]`, `b` from the counter to the
 bound. -/

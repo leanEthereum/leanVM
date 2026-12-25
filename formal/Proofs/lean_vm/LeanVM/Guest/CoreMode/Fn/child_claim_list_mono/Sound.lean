@@ -21,9 +21,9 @@ public section
 theorem cmLoops_ok : ∀ c ∈ cmLoops, CmLoopOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf hk
   obtain ⟨a, ha, ha5, hsub⟩ := cm_inst hr mono_ok hI ht hf hk
-  have hds : c.2.2.2.2.2 = [2, 5] := by
+  have hds : c.2.2.2.2.2.2 = [2, 5] := by
     simp only [cmLoops, List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl <;> rfl
+    rcases hc with rfl | rfl | rfl | rfl <;> rfl
   rw [hds]
   exact ⟨a, ha, fun d hd ↦ by simp only [List.mem_cons, List.not_mem_nil, or_false] at hd; omega, hsub⟩
 

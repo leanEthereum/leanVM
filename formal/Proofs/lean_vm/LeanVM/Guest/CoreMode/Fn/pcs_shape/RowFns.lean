@@ -11,8 +11,9 @@ public import LeanVM.Guest.CoreMode.Fn.pcs_shape.RowData
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.RowsAt
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
 import LeanVM.Core.Value.Bits
+import LeanVM.Guest.Program.LeanPcsOpenings
 
 /-!
 # The rows families, sound

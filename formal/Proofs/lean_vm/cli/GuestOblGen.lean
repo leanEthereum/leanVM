@@ -80,10 +80,10 @@ def anchors : List (List String) := [
   ["main_loop4", "eq_prefix_run_rev__L7", "rs_eq_rows__L3", "rs_eq_rows__L7", "padding_weight__L22"],
   ["plus_one_run__L32", "block_selector__L28", "index_mle__L28", "keccak_layer__L0",
     "squeeze_point_from__L28"],
-  ["child_claim_list_any_loop0", "child_claim_list_last__L13", "child_claim_list_mono_last__L9",
-    "da_factors__L6_L7_L128"],
-  ["gkr_layer__L3_L0", "decode_query_windows__L14_L2"],
-  ["decode_query_windows__L20_L8", "gkr_layer__L0_L1_loop0"]]
+  ["da_factors__L6_L7_L128"],
+  ["decode_query_windows__L14_L2", "gkr_layer__L3_L0"],
+  ["decode_query_windows__L20_L8", "gkr_layer__L0_L1_loop0"],
+  ["level0_row__L6_L4"]]
 
 /-- `XWalk0/1`'s entries per run, `XWalkI`'s, `XLq`'s runs, `XOs0/1`'s entries per run. -/
 def walkRun : Nat := 4

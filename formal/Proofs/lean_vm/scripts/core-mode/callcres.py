@@ -894,7 +894,7 @@ def fam_runs(EM):
             res = ('subR', q, Rr)
             wr = ('under', g, res) if g else res
             if not all(v < I.GB for v in vals(res)):
-                # over a ghost: a linked stream's family (`CoreMode.lkSub`), or the same run over ghosts that are body
+                # over a ghost: a passed stream's family (`CoreMode.lkSub`), or the same run over ghosts that are body
                 # values (`CoreMode.vgSub`), by its rule file's `ghost`
                 import sem
                 if has_xpre(self.k):

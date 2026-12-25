@@ -177,7 +177,7 @@ private theorem all_chunks {α : Type} (P : α → Bool) (k : ℕ) : ∀ (m : �
 theorem placedFns_core : coreProgram.all (fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop3») ||
     Nat.beq fn.id (fn_idx% «main_loop4») || Nat.beq fn.id (fn_idx% «sp_layer») ||
     (blockAtoms fn.body).all fun a ↦ !B1.Sig.PlacedZero.isPlaced a) = true := by
-  have hc : ∀ i < 16, B1.Sig.PlacedZero.placedChunk i = true := fun i hi ↦
+  have hc : ∀ i < 24, B1.Sig.PlacedZero.placedChunk i = true := fun i hi ↦
     match i, hi with
     | 0, _ => B1.Sig.PlacedZero.placed_c0
     | 1, _ => B1.Sig.PlacedZero.placed_c1
@@ -195,8 +195,16 @@ theorem placedFns_core : coreProgram.all (fun fn ↦ Nat.beq fn.id (fn_idx% «ma
     | 13, _ => B1.Sig.PlacedZero.placed_c13
     | 14, _ => B1.Sig.PlacedZero.placed_c14
     | 15, _ => B1.Sig.PlacedZero.placed_c15
-    | _ + 16, h => absurd h (by omega)
-  refine all_chunks _ 64 16 coreProgram (by rw [coreProgram_length]; decide) fun i hi ↦ ?_
+    | 16, _ => B1.Sig.PlacedZero.placed_c16
+    | 17, _ => B1.Sig.PlacedZero.placed_c17
+    | 18, _ => B1.Sig.PlacedZero.placed_c18
+    | 19, _ => B1.Sig.PlacedZero.placed_c19
+    | 20, _ => B1.Sig.PlacedZero.placed_c20
+    | 21, _ => B1.Sig.PlacedZero.placed_c21
+    | 22, _ => B1.Sig.PlacedZero.placed_c22
+    | 23, _ => B1.Sig.PlacedZero.placed_c23
+    | _ + 24, h => absurd h (by omega)
+  refine all_chunks _ 64 24 coreProgram (by rw [coreProgram_length]; decide) fun i hi ↦ ?_
   simpa only [B1.Sig.PlacedZero.placedChunk] using hc i hi
 
 /-! ## The reference run -/

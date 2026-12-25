@@ -18,7 +18,7 @@ import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
 import LeanVM.Core.Value.Bits
 
 /-!

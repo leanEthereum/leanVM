@@ -15,6 +15,7 @@ public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.CoreMode.Fam.SemReg
 public import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Pcs.Absorb

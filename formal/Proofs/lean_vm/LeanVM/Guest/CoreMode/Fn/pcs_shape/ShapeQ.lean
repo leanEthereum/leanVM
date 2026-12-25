@@ -19,9 +19,10 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_open
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
 import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
+import LeanVM.Guest.Program.LeanPcsOpenings
 
 /-!
 # The shape record, carried down

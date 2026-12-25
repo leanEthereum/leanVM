@@ -93,18 +93,6 @@ noncomputable def nextCurB (fn : Fn) (lv cur1 k : ℕ) : Bool :=
 /-- The words a fold round reads at the grind width `b`. -/
 def roundS (b : ℕ) : ℕ := if b = 0 then 2 else 3
 
-/-- **The body hints the run `[0, len)` at `stream` before it enters a function of `linked`**: a
-top-level witness hint of that run, every statement before it free of `ret` and of calls of
-`linked`. -/
-noncomputable def hintFirstB (linked : FnId → Bool) (stream : V) (len : ℕ) : List Stmt → Bool
-  | [] => false
-  | s :: ss => (match s with
-      | .atom (.hint (.witness _ (.heap p off n))) =>
-          Memory.vBeq p stream && Nat.beq off 0 && Nat.beq n len
-      | _ => false) ||
-      (Memory.Stmt.noRet s && Res.sitesS (fun f _ _ ↦ !linked f)
-          s && hintFirstB linked stream len ss)
-
 /-- **A top-level `callIf` satisfying `p`** (guard, callee, arguments), every statement before it
 free of `ret`. -/
 def scanCallIf (p : V → FnId → List V → Bool) : List Stmt → Bool
@@ -138,60 +126,6 @@ theorem kids_valid {P : Core.Program} : ∀ (σ : Val) (ks : List Tree) (cs : Li
         exact ⟨k', List.mem_cons_of_mem _ hk', h1, h2⟩
   | _, [], _ :: _, h, _, _, _ => h.elim
   | _, _ :: _, [], h, _, _, _ => h.elim
-
-/-- An element after which two splits of a list agree lies before the other's, when it is not in the
-other's front. -/
-theorem mem_front_of_split {α : Type} {l1 l2 m1 m2 : List α} {a b : α}
-    (h : l1 ++ a :: l2 = m1 ++ b :: m2) (ha : a ∉ m1) (hab : a ≠ b) : b ∈ l1 := by
-  rcases List.append_eq_append_iff.mp h with ⟨c', rfl, hc⟩ | ⟨c', rfl, hc⟩
-  · cases c' with
-    | nil =>
-      rw [List.nil_append] at hc
-      exact absurd (List.cons.inj hc).1 hab
-    | cons x c'' =>
-      rw [List.cons_append] at hc
-      obtain ⟨rfl, -⟩ := List.cons.inj hc
-      exact absurd (List.mem_append_right _ List.mem_cons_self) ha
-  · cases c' with
-    | nil =>
-      rw [List.nil_append] at hc
-      exact absurd (List.cons.inj hc).1.symm hab
-    | cons x c'' =>
-      rw [List.cons_append] at hc
-      obtain ⟨rfl, -⟩ := List.cons.inj hc
-      exact List.mem_append_right _ List.mem_cons_self
-
-/-- **A returning path hints the stream's run before it enters a linked function.** -/
-theorem hintFirst_sound {linked : FnId → Bool} {stream : V} {len : ℕ} :
-    ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, hintFirstB linked stream len ss = true →
-      walk σ ss = .ret es vs → ∃ S es1 es2, es = es1 ++
-          Ev.atom (.hint (.witness S (.heap stream 0 len))) :: es2 ∧
-        ∀ c ∈ calls es1, linked c.f = false
-  | [], _, _, h, _ => by simp [hintFirstB] at h
-  | s :: ss, es, vs, h, hw => by
-    simp only [hintFirstB, Bool.or_eq_true, Bool.and_eq_true] at h
-    rcases h with h | ⟨⟨hn, hs⟩, h⟩
-    · split at h
-      · rename_i S p off n
-        simp only [Bool.and_eq_true] at h
-        obtain ⟨⟨hp, ho⟩, hl⟩ := h
-        obtain rfl := Memory.vBeq_iff.mp hp
-        obtain rfl := Nat.eq_of_beq_eq_true ho
-        obtain rfl := Nat.eq_of_beq_eq_true hl
-        obtain ⟨es1, es2, h1, -, rfl⟩ :=
-            Res.walk_cons_noRet (s := .atom (.hint (.witness S (.heap p 0 n)))) rfl hw
-        rw [walk1] at h1
-        obtain rfl := Out.fall.inj h1
-        exact ⟨S, [], es2, rfl, fun c hc ↦ by simp [calls] at hc⟩
-      · cases h
-    · obtain ⟨e1, e2, h1, h2, rfl⟩ := Res.walk_cons_noRet hn hw
-      obtain ⟨S, es1, es2, rfl, hc⟩ := hintFirst_sound h h2
-      refine ⟨S, e1 ++ es1, es2, by rw [List.append_assoc], fun c hcc ↦ ?_⟩
-      rw [calls, List.filterMap_append] at hcc
-      rcases List.mem_append.mp hcc with hcc | hcc
-      · have := Res.walk1_sites s hs c (by rw [h1]; exact hcc)
-        simpa using this
-      · exact hc c hcc
 
 /-- **A returning path passes a scanned `callIf`**: its guard is zero, or its callee is entered. -/
 theorem scanCallIf_sound {p : V → FnId → List V → Bool} :

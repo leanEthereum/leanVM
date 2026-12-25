@@ -157,7 +157,7 @@ theorem shake_semAt {κ : ℕ} {img : MemoryImage κ} {k levels : ℕ} (hl : lev
     (hpar : Cf.fn.params = shakeParams) (hbody : Cf.fn.body = shakeLevelsT k levels)
     (hsm : Cf.sm f = some (shakeSem levels)) (hxpre : ∀ q ∈ Cf.xpre, false = true)
     (hxpost : ∀ q ∈ Cf.xpost, false = true) (hfa : (Cf.fn.loop || !faTail Cf || faNeed Cf) = true)
-    {fp : ℕ} {σ : Val} (hB : HonP img Cf σ) : SemF Cf img.read σ := by
+    {σ : Val} (hB : HonP img Cf σ) : SemF Cf img.read σ := by
   have hid : Cf.fn.id = f := Program.id_of_find? hfind
   have hsm' : Cf.sm Cf.fn.id = some (shakeSem levels) := by rw [hid]; exact hsm
   have hloop : Cf.fn.loop = false := not_loop_of hnl hfind

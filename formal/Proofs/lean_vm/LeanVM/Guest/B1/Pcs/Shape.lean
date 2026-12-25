@@ -38,7 +38,7 @@ seventeen sizes, and `sizeTables`, `levelTables`, `constTables` read them.
 
 namespace LeanVM.Guest.B1.Pcs
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest LeanPcs
+open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Core LeanPcs
 
 /-! ## The constants -/
 

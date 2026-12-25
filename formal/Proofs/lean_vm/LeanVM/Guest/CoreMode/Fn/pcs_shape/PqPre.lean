@@ -25,8 +25,9 @@ import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_level__L
 import LeanVM.Guest.Data.ValNames.pcs_final
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
 import LeanVM.Core.Value.Bits
+import LeanVM.Guest.Program.LeanPcsOpenings
 
 /-!
 # The level's records at `pcs_queries`

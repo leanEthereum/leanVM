@@ -30,7 +30,7 @@ import Mathlib.Data.List.GetD
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Guest.B1.Digest (valid_holds genMulOk genMul_sound isAddAt add_sound atomsIn atoms_of_flat

@@ -54,8 +54,8 @@ theorem levelFold_last {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
 
 /-- **The fold rounds' arm**, on words holding the sponge, the rounds' words, the challenges and
 the tables. -/
-theorem finalKid0 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok :
-    H.Ok n)
+theorem finalKid0 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
+    (hok : H.Ok n)
     {fsE curE ptE sqE : ℕ} {Lin : Layout} (hS : (fsE, cellsList H.S) ∈ Lin)
     (hcur : (curE, foldWords (levelFoldGrind n (levelCount n - 1)) H.rounds) ∈ Lin)
     (hal : (ptE, H.alphas) ∈ Lin) (hsq : (sqE, expTabAllWords) ∈ Lin) :
@@ -84,8 +84,8 @@ theorem finalKid0 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ 
 
 /-- **The final polynomial's message**, on words holding the sponge after the fold rounds, the
 polynomial and the query nonce in the stream, and the polynomial's buffer. -/
-theorem finalKid1 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok :
-    H.Ok n)
+theorem finalKid1 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
+    (hok : H.Ok n)
     {t1E cur1E fmsgE : ℕ} {Lin : Layout} (ht1 : (t1E, cellsList H.S1) ∈ Lin)
     (hcur : (cur1E, H.fold ++ [H.nn]) ∈ Lin) (hmsg : (fmsgE, H.fold) ∈ Lin) :
     PlacedAt cert ((finalKidNames n).getD 1 0) Lin [ptr t1E, ptr cur1E, ptr fmsgE]
@@ -183,8 +183,8 @@ theorem finalKid5 {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} 
 
 /-- **The closing rounds**, on words holding the sponge the positions left, the rounds' words and
 their challenges. -/
-theorem finalKid6 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok :
-    H.Ok n)
+theorem finalKid6 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
+    (hok : H.Ok n)
     {sE curE tlE : ℕ} {Lin : Layout}
     (hS : (sE, cellsList (H.S5 (levelSqueezes n (levelCount n - 1)))) ∈ Lin)
     (hcur : (curE, foldWords 0 H.crounds) ∈ Lin) (htl : (tlE, H.tail) ∈ Lin) :

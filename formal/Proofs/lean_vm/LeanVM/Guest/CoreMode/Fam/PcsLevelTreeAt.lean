@@ -60,7 +60,7 @@ private theorem arm_written {Cf : CFun} {rd : Reader} {σ' : Val} {pre : List Ev
 /-- **A level's tree's entry set is written before its call**, for a row `e` of `levelTable`: for
 core data of its function on an honest frame, at the shape of level `l` of `2^n` words, where the
 heap signature of each pair's arm of `level_positions` has the windows' pointer runs. -/
-theorem pcs_level_tree_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ' : Val}
+theorem pcs_level_tree_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ' : Val}
     {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) (hfind : coreProgram.find? e.2.2.1 = some Cf.fn)
     (hB : HonP img Cf σ') {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l < levelCount n)
     (hsh : LevelShapeAt img.read (σ' (.n 1)) n l)

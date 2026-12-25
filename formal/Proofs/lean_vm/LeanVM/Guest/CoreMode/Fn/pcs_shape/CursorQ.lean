@@ -1,9 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorQ
 
-  The stream cursor at every honest instance of the levels of a leanPCS opening (`cursorQ_all`): the
-  row its parameters are at, its record's cursor in the enclosing `pcs_open`'s stream, and the
-  header hops from its frame to that stream's cell.
+  The stream cursor at every honest instance of the levels of a leanPCS opening that the stream is
+  passed down to (`cursorM_of`): the row its parameters are at and its record's cursor in the stream.
 -/
 
 module
@@ -11,6 +10,8 @@ module
 import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorChain
 public import LeanVM.Guest.CoreMode.Fam.PRef
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorBody
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.CoreMode.Fam.LoopCtr
@@ -24,24 +25,23 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.pcs_open
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
 import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
+import LeanVM.Guest.Program.LeanPcsOpenings
 
 /-!
 # The stream cursor, carried down
 
-`CursorQ` says, of an instance of the levels' loop of `pcs_open`, of a level and of the final level:
-which row its parameters are at (as `ShapeQ`), that its record holds the cursor of that row in a
-stream `M`, and that `M` is the enclosing `pcs_open`'s: the word at the cell `openD` of `pcs_open`'s
-frame, which the instance's header names (`Link1`), or names through the frame of the loop's
-iteration that called it (`Link2`, a level between the first and the final).
+`CursorM r J M` says, of an instance of the levels' loop of `pcs_open`, of a level and of the final
+level: which row its parameters are at (as `ShapeQ`), and that its record holds the cursor of that
+row in the stream `M`.
 
-`cursorQ_all`: `CursorQ` at every honest instance, by `Res.insts_down` (`insts_all`). `pcs_open`
-holds its chain's cursors (`open_chain`) and passes the chain to level `0`, to its loop and to the
-final level; its frame holds its stream (`open_stream`), and each of those calls sets up a frame
-whose header names it (`kid_hdr`). The loop keeps its header from one iteration to the next
-(`loop_tail_hdr`) and its chain, and calls its level on the record at its counter.
+`cursorM_of`: `CursorM` at every instance and every word passed down to it as its stream (`LkW`), by
+induction on how the word is passed (`cursorM_step`). `pcs_open` owns the stream (`lkSrc_open`):
+it holds its chain's cursors in it (`open_chain`) and passes the chain to level `0`, to its loop and
+to the final level. The loop keeps its chain from one iteration to the next and calls its level on
+the record at its counter.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -49,167 +49,51 @@ namespace LeanVM.Guest.EndExec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Pcs LeanPcs
 open LeanVM.Guest.B1 (loadHolds_unique)
-open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Core.Value (gen_pow_inj gen_pow_eq_ofK)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec (maxCells)
 
 @[expose] public section
 
-/-- The cell of `pcs_open`'s frame that holds its stream. -/
-noncomputable def openD : ℕ := B2C.cert fn_idx% «pcs_open» openStream
+/-- The functions a leanPCS opening's stream is passed down to: the levels' loop, the levels and the final level. -/
+def linkedFns : List FnId :=
+  [fn_idx% «pcs_open_loop0», fn_idx% «pcs_level__L1_L6», fn_idx% «pcs_level__L0_L5»,
+      fn_idx% «pcs_final»]
 
-/-- **The stream one header hop away**: the header word `h` names a frame whose cell `openD` holds
-`M`. -/
-def Link1 (r : PRef) (h M : E) : Prop :=
-  ∃ a, h = ofK (addressOfIndex a) ∧ a < maxCells ∧ r.img.read (addressOfIndex (a + openD)) = some M
-
-/-- **The stream two header hops away**: the header word `h` names a frame whose own header names
-the stream's. -/
-def Link2 (r : PRef) (h M : E) : Prop :=
-  ∃ b h', h = ofK (addressOfIndex b) ∧ b < maxCells ∧ r.img.read (addressOfIndex (b + 1)) =
-      some h' ∧ Link1 r h' M
-
-/-- **The stream cursor at an instance**, on the reference memory: by function, the row its
-parameters are at, its record's cursor, the stream `M` moved on to its level, and the header hops to
-`M`. -/
-def CursorQ (r : PRef) (J : Inst) : Prop :=
+/-- **The stream cursor at an instance**, on the reference memory, the stream `M`: by function, the
+row its parameters are at and its record's cursor in `M`, moved on to its level. -/
+def CursorM (r : PRef) (J : Inst) (M : E) : Prop :=
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_open_loop0» σ bufs kids →
-    ∃ n l M, 1 ≤ l ∧ LoopAt r.img.read σ n l ∧ ChainAt r.img.read (σ (.n 2)) M n ∧
-        Link1 r J.hdr.2 M) ∧
+    ∃ n l, 1 ≤ l ∧ LoopAt r.img.read σ n l ∧ ChainAt r.img.read (σ (.n 2)) M n) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_level__L1_L6» σ bufs kids →
-    ∃ n M, LevelAt r.img.read (σ (.n (param% pcs_level "ls"))) n 0 ∧
+    ∃ n, LevelAt r.img.read (σ (.n (param% pcs_level "ls"))) n 0 ∧
       LoadHolds r.img.read (σ (.n (param% pcs_level "lv"))) lvCursor
-          (M * gen ^ streamCursorAt n 0) ∧
-      Link1 r J.hdr.2 M) ∧
+          (M * gen ^ streamCursorAt n 0)) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_level__L0_L5» σ bufs kids →
-    ∃ n l M, 0 < l ∧ l + 1 < levelCount n ∧
+    ∃ n l, 0 < l ∧ l + 1 < levelCount n ∧
         LevelAt r.img.read (σ (.n (param% pcs_level "ls"))) n l ∧
       LoadHolds r.img.read (σ (.n (param% pcs_level "lv"))) lvCursor
-          (M * gen ^ streamCursorAt n l) ∧
-      Link2 r J.hdr.2 M) ∧
+          (M * gen ^ streamCursorAt n l)) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «pcs_final» σ bufs kids →
-    ∃ n M, LevelAt r.img.read (σ (.n (param% pcs_final "ls"))) n (levelCount n - 1) ∧
+    ∃ n, LevelAt r.img.read (σ (.n (param% pcs_final "ls"))) n (levelCount n - 1) ∧
       σ (.n (param% pcs_final "yrsel")) = gen ^ (residualVars n - 1) ∧
       LoadHolds r.img.read (σ (.n (param% pcs_final "lv"))) lvCursor
-        (M * gen ^ streamCursorAt n (levelCount n - 1)) ∧
-      Link1 r J.hdr.2 M)
+        (M * gen ^ streamCursorAt n (levelCount n - 1)))
 
 end
 
 public section
 
-/-! ## The frames -/
-
-theorem open_idx : idxOf fn_idx% «pcs_open» = some fn_idx% «pcs_open» ∧
-    idxOf fn_idx% «pcs_open_loop0» = some fn_idx% «pcs_open_loop0» := by decide +kernel
-
-/-- `pcs_open`'s stream has a cell of its frame, and each of its calls a site; so has the levels'
-loop's call of its level. -/
-theorem open_frame : (2 ≤ cellJ fn_idx% «pcs_open» openStream ∧
-      cellJ fn_idx% «pcs_open» openStream < fsN fn_idx% «pcs_open» ∧
-      (coreOf fn_idx% «pcs_open»).loop = false) ∧
-    Res.sitesB (fun f args rets ↦ (siteOf fn_idx% «pcs_open» ⟨f, args, rets, true⟩).isSome)
-      (coreOf fn_idx% «pcs_open»).body = true ∧
-    Res.sitesB (fun f args rets ↦ f != fn_idx% «pcs_level__L0_L5» ||
-      (siteOf fn_idx% «pcs_open_loop0» ⟨f, args, rets, true⟩).isSome)
-      (coreOf fn_idx% «pcs_open_loop0»).body = true := by
+/-- **The stream's owner in the registry** (`FnReg.lkSrc`): `pcs_open`, its value `stream`. -/
+theorem lkSrc_open : ∀ p ∈ CoreMode.FnReg.lkSrc, p.1 = fn_idx% «pcs_open» ∧ V.n p.2 = openStream := by
   decide +kernel
 
-theorem openD_eq : openD = cellJ fn_idx% «pcs_open» openStream := by
-  obtain ⟨i1, hj1, hi1, -, -, -, -, hc, -⟩ := fn_of_idx open_idx.1
-  exact hc openStream
+/-- **The functions with a passed stream in the registry** (`FnReg.lkLoops`) are those the opening's stream is
+passed down to. -/
+theorem lkLoops_linked : ∀ p ∈ CoreMode.FnReg.lkLoops, p.1 ∈ linkedFns := by
+  decide +kernel
 
 variable {r : PRef}
-
-/-- **`pcs_open`'s frame holds its stream**, at an honest instance of it. -/
-theorem open_stream (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «pcs_open» σ bufs kids) :
-    I.fp < maxCells ∧ r.img.read (addressOfIndex (I.fp + openD)) = some (σ openStream) := by
-  obtain ⟨args, rets, fn, hf, -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
-  obtain ⟨i', hji, hi', -, hfi, hci, -⟩ := fn_of_idx open_idx.1
-  obtain rfl : fn = coreOf fn_idx% «pcs_open» := by
-    rw [hci]; exact Option.some.inj (hf.symm.trans hfi)
-  obtain ⟨⟨h2, hlt, -⟩, -⟩ := open_frame
-  have hfb := inst_fb hr hI ht open_idx.1
-  have hF := inst_frame hr hI ht open_idx.1 hw
-  have hat : ∀ a ∈ openAtoms, Ev.atom a ∈ es := by
-    intro a ha
-    have hfn : coreOf fn_idx% «pcs_open» = fn% «pcs_open» :=
-      Option.some.inj ((hci ▸ hfi).symm.trans (find% «pcs_open»))
-    rw [hfn] at hw
-    exact topAtoms_on_path hw ha
-  have hstore : Atom.load openStream openChain lvCursor ∈ openAtoms := by
-    have h := open_cur.1
-    obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
-    cases a with
-    | load d p off =>
-      simp only [Bool.and_eq_true] at hp
-      obtain ⟨⟨h1, h2'⟩, ho⟩ := hp
-      rw [Memory.vBeq_iff.mp h1, Memory.vBeq_iff.mp h2', Nat.eq_of_beq_eq_true ho] at ha
-      exact ha
-    | _ => cases hp
-  have hnamed : openStream ∈ B2C.namedOf (coreOf fn_idx% «pcs_open»).params es vs := by
-    refine List.mem_append_left _
-        (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, hat _ hstore, ?_⟩))
-    simp [Ev.uses, atomUses]
-  have hrd := hF.val _ hnamed h2 hlt
-  obtain ⟨hmax, -⟩ := ref_read hr (by omega) hrd
-  exact ⟨by omega, by rw [openD_eq]; exact hrd⟩
-
-/-- **A callee's header names its caller's frame**, at a call that is no loop's tail. -/
-theorem kid_hdr (hr : r.Ok) {I J : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId}
-    {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
-    (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) {i : ℕ}
-    {c : Call} (hci : (calls es)[i]? = some c) (hhdr : J.hdr = r.H I i)
-    (hlast : ¬ (fn.loop = true ∧ i + 1 = (calls es).length)) : J.hdr.2 = ofK (addressOfIndex I.fp) := by
-  rw [hhdr]
-  exact (hr.kidHdr I hI f σ bufs kids ht fn hf es vs hw i c hci).2 hlast
-
-theorem open_core : coreOf fn_idx% «pcs_open» = fn% «pcs_open» ∧
-    coreOf fn_idx% «pcs_open_loop0» = fn% «pcs_open_loop0» := by
-  obtain ⟨i1, hj1, hi1, -, hf1, hc1, -⟩ := fn_of_idx open_idx.1
-  obtain ⟨i2, hj2, hi2, -, hf2, hc2, -⟩ := fn_of_idx open_idx.2
-  exact ⟨Option.some.inj ((hc1 ▸ hf1).symm.trans (find% «pcs_open»)),
-    Option.some.inj ((hc2 ▸ hf2).symm.trans (find% «pcs_open_loop0»))⟩
-
-/-- **A callee of `pcs_open` is one header hop from its stream.** -/
-theorem open_link (hr : r.Ok) {I J : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «pcs_open» σ bufs kids)
-    {es : List Ev} {vs : List V} (hw : walk σ (fn% «pcs_open»).body = .ret es vs) {i : ℕ} {c : Call}
-    (hci : (calls es)[i]? = some c) (hhdr : J.hdr = r.H I i) :
-    Link1 r J.hdr.2 (σ openStream) := by
-  obtain ⟨hfp, hrd⟩ := open_stream hr hI ht
-  have hloop : (fn% «pcs_open»).loop = false := by decide +kernel
-  exact ⟨I.fp, kid_hdr hr hI ht (find% «pcs_open») hw hci hhdr (by rw [hloop]; simp), hfp, hrd⟩
-
-/-- **A level the loop calls is two header hops from the stream**, the loop one hop from it. -/
-theorem loop_link (hr : r.Ok) {I J : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {σ : Val} {bufs : List ℕ} {kids : List Tree}
-    (ht : I.t = .node fn_idx% «pcs_open_loop0» σ bufs kids) {es : List Ev} {vs : List V}
-    (hw : walk σ (fn% «pcs_open_loop0»).body = .ret es vs) (hh : ∀ e ∈ es, e.Holds r.img.read σ)
-    {i : ℕ} {c : Call} (hci : (calls es)[i]? = some c) (hhdr : J.hdr = r.H I i)
-    (hcf : c.f = fn_idx% «pcs_level__L0_L5») {M : E} (hlk : Link1 r I.hdr.2 M) :
-    Link2 r J.hdr.2 M := by
-  obtain ⟨⟨hl0, -, -, -⟩, -⟩ := open_loops
-  have hlast : ¬ ((fn% «pcs_open_loop0»).loop = true ∧ i + 1 = (calls es).length) := by
-    rintro ⟨-, hl⟩
-    obtain ⟨-, e, -, hs, -⟩ := progOk_guest.loop _ _ (find% «pcs_open_loop0») hl0
-    obtain ⟨p0, prest, cc, i', es1, -, -, hes, -, -⟩ := Res.loop_path hs hw hh
-    rw [hes, Res.loop_calls] at hci hl
-    rw [List.length_append, List.length_singleton] at hl
-    obtain rfl : i = (calls es1).length := by omega
-    rw [List.getElem?_append_right le_rfl, Nat.sub_self] at hci
-    simp only [List.getElem?_cons_zero, Option.some.injEq] at hci
-    subst hci
-    rw [Program.id_of_find? (find% «pcs_open_loop0»)] at hcf
-    exact absurd (show fn_idx% «pcs_open_loop0» = fn_idx% «pcs_level__L0_L5» from hcf) (by decide)
-  have hfb := hr.frame_le28 hI ht
-  obtain ⟨rd, hH⟩ := hr.honest
-  have h1 := (hr.covers.read_hdr hH.toHonest hI).2
-  rw [addressOfIndex, addressOfIndex, ← pow_add] at h1
-  obtain ⟨hmax, -⟩ := ref_read hr (by omega) h1
-  exact ⟨I.fp, I.hdr.2, kid_hdr hr hI ht (find% «pcs_open_loop0») hw hci hhdr hlast, by omega, h1, hlk⟩
 
 /-- A loop of `pcs_open` on a record at `shape · g^PCS_HEAD` is at that record's size. -/
 theorem loopAt_size {rd : Reader} {σ : Val} {n n' l : ℕ} {shape : E} (hq : LoopAt rd σ n' l)
@@ -228,24 +112,44 @@ theorem loopAt_size {rd : Reader} {σ : Val} {n n' l : ℕ} {shape : E} (hq : Lo
 
 /-! ## The steps -/
 
-/-- **The stream cursor passes down a call.** -/
-theorem cursorQ_step (hS : ShapeSound) (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T)
-    (CursorQ r) := by
-  intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQ
+/-- **The stream cursor passes down an entered call**, the stream `M` its caller's value `stream` where the
+caller is `pcs_open`, or the stream of the caller's own cursor where the caller is one of the functions the stream
+is passed down to. -/
+theorem cursorM_step (hS : ShapeSound) (hr : r.Ok) {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn}
+    {es : List Ev} {vs : List V} {i : ℕ} {c : Call} (hE : Entered r I J fI σI fnI es vs i c) {M : E}
+    (hM : fI = fn_idx% «pcs_open» ∧ M = σI openStream ∨ fI ∈ linkedFns ∧ CursorM r I M) :
+    CursorM r J M := by
+  obtain ⟨bufsI, kidsI, hIt, -⟩ := hE.hIt
+  have hI := hE.hI
+  have hfI := hE.hf
+  have hw := hE.hw
+  have hh := hE.hh
+  have hci := hE.hc
   have K : KidCtx r I J fI σI fnI es vs c :=
-      ⟨hI, hJS, ⟨bufsI, kidsI, hIt⟩, hfI, hw, hh, ⟨i, hci⟩, hname, hval, hph⟩
+    ⟨hE.hI, hE.hJ, ⟨bufsI, kidsI, hIt⟩, hE.hf, hE.hw, hE.hh, ⟨i, hE.hc⟩, hE.hname, fun _ ↦ hE.hval,
+      fun h ↦ absurd hE.taken (by rw [h]; decide)⟩
   obtain ⟨⟨hl0, he0, hp0, hn0⟩, -⟩ := open_loops
   obtain ⟨⟨hno, hnl1, hnl0, hnf, -⟩, ⟨hpl1, hpl0, -, hpf, hpy⟩, -⟩ := shape_params
   obtain ⟨c0, -, cl1, cl0, -, cf, -⟩ := shape_callers
-  obtain ⟨q0, ql1, ql0, qf⟩ := hQ
   obtain ⟨-, -, hsites, -, -⟩ := open_cur
+  -- the stream, by the caller
+  have hopen : fI = fn_idx% «pcs_open» → M = σI openStream := fun h ↦ by
+    rcases hM with ⟨-, h'⟩ | ⟨hl, -⟩
+    · exact h'
+    · rw [h] at hl
+      exact absurd hl (by decide)
+  have hloop : fI = fn_idx% «pcs_open_loop0» → CursorM r I M := fun h ↦ by
+    rcases hM with ⟨h', -⟩ | ⟨-, hQ⟩
+    · rw [h] at h'
+      exact absurd h' (by decide)
+    · exact hQ
   refine ⟨?_, ?_, ?_, ?_⟩
   · -- the levels' loop: entered by `pcs_open` at level `1`, or by itself
     intro σ bufs kids hJt
     have hcf := K.callee hJt
     rcases gl_caller hfI hw K.hc c0 hcf with h | ⟨rfl, -⟩
     · obtain rfl := List.mem_singleton.mp h
+      obtain rfl := hopen rfl
       obtain rfl : fnI = fn% «pcs_open» := Option.some.inj (hfI.symm.trans (find% «pcs_open»))
       obtain ⟨n, hsz, -⟩ := open_size hS hr hI hIt
       have hch := open_chain hr hI hIt hsz
@@ -269,25 +173,24 @@ theorem cursorQ_step (hS : ShapeSound) (hr : r.Ok) :
             rw [K.words hJt (find% «pcs_open_loop0») (k := 2) (by rw [hp0]; rfl) ha2,
                 Memory.vBeq_iff.mp hs2]
           obtain rfl : n' = n := loopAt_size hq hsz h3
-          exact ⟨n', 1, σI openStream, le_rfl, hq, by rw [h2]; exact hch,
-              open_link hr hI hIt hw hci hhdr⟩
+          exact ⟨n', 1, le_rfl, hq, by rw [h2]; exact hch⟩
         · cases hb
       · cases hs2
     · obtain rfl : fnI = fn% «pcs_open_loop0» :=
         Option.some.inj (hfI.symm.trans (find% «pcs_open_loop0»))
-      obtain ⟨n, l, M, h1, hq, hch, hlk⟩ := q0 σI bufsI kidsI hIt
-      obtain ⟨i0, p0, prest, hps, hargs, hi0, hH⟩ := loop_tail_hdr hfI hl0 hn0 hIt hw hh hci hcf
+      obtain ⟨q0, -, -, -⟩ := hloop rfl
+      obtain ⟨n, l, h1, hq, hch⟩ := q0 σI bufsI kidsI hIt
+      obtain ⟨i0, p0, prest, hps, hargs, hi0, -⟩ := loop_tail_hdr hr hfI hl0 hn0 hI hIt hw hh hci hcf
       rw [hp0] at hps
       obtain ⟨rfl, rfl⟩ := List.cons.inj hps
       have w2 : σ (.n 2) = σI (.n 2) :=
           K.words hJt hfI (k := 2) (by rw [hp0]; rfl) (by rw [hargs]; rfl)
-      exact ⟨n, l + 1, M, by omega,
-          loop_again hr K hfI hp0 hl0 he0 hn0 hq hJt, by rw [w2]; exact hch, by
-        rw [hhdr, hH]; exact hlk⟩
+      exact ⟨n, l + 1, by omega, loop_again hr K hfI hp0 hl0 he0 hn0 hq hJt, by rw [w2]; exact hch⟩
   · -- level `0`, from `pcs_open`
     intro σ bufs kids hJt
     have hcf := K.callee hJt
     obtain rfl := K.caller hcf cl1 (find% «pcs_level__L1_L6») hnl1
+    obtain rfl := hopen rfl
     obtain rfl : fnI = fn% «pcs_open» := Option.some.inj (hfI.symm.trans (find% «pcs_open»))
     obtain ⟨n, hsz, -⟩ := open_size hS hr hI hIt
     have hch := open_chain hr hI hIt hsz
@@ -303,8 +206,7 @@ theorem cursorQ_step (hS : ShapeSound) (hr : r.Ok) :
     · rename_i a ha
       split at hb
       · rename_i a' ha'
-        refine ⟨n, σI openStream, ⟨σI openShape, hsz, by omega, ?_⟩, ?_,
-            open_link hr hI hIt hw hci hhdr⟩
+        refine ⟨n, ⟨σI openShape, hsz, by omega, ?_⟩, ?_⟩
         · rw [K.words hJt (find% «pcs_level__L1_L6») hpl1 ha', prodIs_sound hb (open_atoms K),
             levelShapePtr]
           ring
@@ -319,7 +221,8 @@ theorem cursorQ_step (hS : ShapeSound) (hr : r.Ok) :
     obtain rfl := K.caller hcf cl0 (find% «pcs_level__L0_L5») hnl0
     obtain rfl : fnI = fn% «pcs_open_loop0» :=
         Option.some.inj (hfI.symm.trans (find% «pcs_open_loop0»))
-    obtain ⟨n, l, M, h1, hq, hch, hlk⟩ := q0 σI bufsI kidsI hIt
+    obtain ⟨q0, -, -, -⟩ := hloop rfl
+    obtain ⟨n, l, h1, hq, hch⟩ := q0 σI bufsI kidsI hIt
     have hb := Res.calls_sites loop0_sites hw c K.hc
     have hb2 := Res.calls_sites loop0_cur.1 hw c K.hc
     rw [hcf, bne_self_eq_false, Bool.false_or] at hb hb2
@@ -332,8 +235,7 @@ theorem cursorQ_step (hS : ShapeSound) (hr : r.Ok) :
     unfold loopChainB at hb2
     split at hb2
     · rename_i a ha
-      refine ⟨n, l, M, by omega, hlt, loop_level K hb hq (find% «pcs_level__L0_L5») hpl0 hJt, ?_,
-        loop_link hr hI hIt hw hh hci hhdr hcf hlk⟩
+      refine ⟨n, l, by omega, hlt, loop_level K hb hq (find% «pcs_level__L0_L5») hpl0 hJt, ?_⟩
       rw [K.words hJt (find% «pcs_level__L0_L5») level0_cur.2 ha, prodIs_sound hb2 K.atoms, h0,
           pow_zero, mul_one,
         ← pow_mul, Nat.mul_comm]
@@ -343,6 +245,7 @@ theorem cursorQ_step (hS : ShapeSound) (hr : r.Ok) :
     intro σ bufs kids hJt
     have hcf := K.callee hJt
     obtain rfl := K.caller hcf cf (find% «pcs_final») hnf
+    obtain rfl := hopen rfl
     obtain rfl : fnI = fn% «pcs_open» := Option.some.inj (hfI.symm.trans (find% «pcs_open»))
     obtain ⟨n, hsz, -⟩ := open_size hS hr hI hIt
     have hch := open_chain hr hI hIt hsz
@@ -367,8 +270,7 @@ theorem cursorQ_step (hS : ShapeSound) (hr : r.Ok) :
         have hmid' := loadHolds_unique hw1' (SizeAt.head hsz).1
         obtain ⟨m, hm⟩ : ∃ m, levelCount n = m + 2 := ⟨levelCount n - 2, by omega⟩
         have hlast := hch (levelCount n - 1) (by omega)
-        refine ⟨n, σI openStream, ⟨σI openShape, hsz, by omega, ?_⟩, ?_, ?_,
-            open_link hr hI hIt hw hci hhdr⟩
+        refine ⟨n, ⟨σI openShape, hsz, by omega, ?_⟩, ?_, ?_⟩
         · rw [K.words hJt (find% «pcs_final») hpf ha, hw2, hmid, levelShapePtr, hm]
           simp only [Nat.add_sub_cancel, show m + 2 - 1 = m + 1 from rfl]
           ring
@@ -385,11 +287,21 @@ theorem cursorQ_step (hS : ShapeSound) (hr : r.Ok) :
       · cases hb
     · cases hs3
 
-/-- **The stream cursor at every honest instance**, given `pcs_shape`'s meaning. -/
-theorem cursorQ_all (hS : ShapeSound) (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, CursorQ r J := by
-  refine insts_all hr (cursorQ_step hS hr) fun J hm ↦ ?_
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> intro σ bufs kids hJt <;> exact absurd (hm _ _ _ _ hJt) (by decide)
+/-- **The stream cursor at every instance and every word passed down to it as its stream**, given `pcs_shape`'s
+meaning. -/
+theorem cursorM_of (hS : ShapeSound) (hr : r.Ok) : ∀ {J : Inst} {M : E}, LkW r J M → CursorM r J M := by
+  intro J M h
+  induction h with
+  | src hE hv =>
+    obtain ⟨h1, h2⟩ := lkSrc_open _ (CoreMode.lookup_memL hv)
+    refine cursorM_step hS hr hE (.inl ⟨?_, congrArg _ h2⟩)
+    rw [← Program.id_of_find? hE.hf]
+    exact h1
+  | pass hE hl _ ih =>
+    obtain ⟨L, hL⟩ := Option.isSome_iff_exists.mp hl
+    refine cursorM_step hS hr hE (.inr ⟨?_, ih⟩)
+    rw [← Program.id_of_find? hE.hf]
+    exact lkLoops_linked _ (CoreMode.lookup_memL hL)
 
 end
 

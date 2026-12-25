@@ -53,12 +53,12 @@ def hashMsg (msg pairs sel : E) (y : K) : Prop :=
 /-- **`pcs_keccak`'s contract**, over `msg, pairs_g, sel, pad0, pad1` and its three returned words:
 at entry the message's cells. -/
 def pcsKeccakSem : SemC :=
-  ⟨5, 3, fun _ ws ↦ hashMsg (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0), fun _ _ _ ↦ False, none⟩
+  ⟨5, 3, fun _ ws ↦ hashMsg (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0), fun _ _ _ ↦ False⟩
 
 /-- **`pcs_shake`'s contract**, over `msg, pairs_g, sel, pad` and its three returned words: at entry
 the message's cells. -/
 def pcsShakeSem : SemC :=
-  ⟨4, 3, fun _ ws ↦ hashMsg (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0), fun _ _ _ ↦ False, none⟩
+  ⟨4, 3, fun _ ws ↦ hashMsg (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0), fun _ _ _ ↦ False⟩
 
 /-- The number of cells the tail `s` reads after the pairs: a whole block's first eight if it
 absorbs one, then the last block's up to the message's last. -/
@@ -70,12 +70,12 @@ def tailMsg (s : ℕ) (blk : E) (y : K) : Prop := ∃ i < tailCells s, y = blk.l
 /-- **`pcs_keccak_tail__L{s}`'s contract**, over `st, blk, pad0, pad1` and its three returned words:
 at entry the message's cells after the pairs. -/
 def keccakTailSem (s : ℕ) :
-    SemC := ⟨4, 3, fun _ ws ↦ tailMsg s (ws.getD 1 0), fun _ _ _ ↦ False, none⟩
+    SemC := ⟨4, 3, fun _ ws ↦ tailMsg s (ws.getD 1 0), fun _ _ _ ↦ False⟩
 
 /-- **`pcs_shake_tail__L{s}`'s contract**, over `st, blk, pad` and its three returned words: at
 entry the message's cells after the pairs. -/
 def shakeTailSem (s : ℕ) :
-    SemC := ⟨3, 3, fun _ ws ↦ tailMsg s (ws.getD 1 0), fun _ _ _ ↦ False, none⟩
+    SemC := ⟨3, 3, fun _ ws ↦ tailMsg s (ws.getD 1 0), fun _ _ _ ↦ False⟩
 
 /-- **A hash's run exempt at entry**: a strand of the pairs' cells, `msg·g^(off + 17 j)`,
 `off < 17`, `j` below `pairs_g`'s exponent (`msg` the slot `0`, `pairs_g` the slot `1`). -/
@@ -97,7 +97,7 @@ def packLanes (lanes ng : E) (y : K) : Prop :=
 /-- **`pcs_pack`'s contract**, over `lanes, cells, n_g`, returning no word: at entry the lanes it
 reads. -/
 def pcsPackSem : SemC :=
-    ⟨3, 0, fun _ ws ↦ packLanes (ws.getD 0 0) (ws.getD 2 0), fun _ _ _ ↦ False, none⟩
+    ⟨3, 0, fun _ ws ↦ packLanes (ws.getD 0 0) (ws.getD 2 0), fun _ _ _ ↦ False⟩
 
 /-- **`pcs_pack`'s run exempt at entry**: a strand of the lanes, `lanes·g^(off + 2 j)`, `off < 2`,
 `j` below `n_g`'s exponent (`lanes` the slot `0`, `n_g` the slot `2`). -/

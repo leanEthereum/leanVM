@@ -18,7 +18,8 @@ Tables (each a dict by core name, or a list of entries whose first field is a co
   CTR_PRE      loops whose run preconditions may be over the counter (`infer.py`)
   CONTRACTS    contracts given by hand (`sigc.py`), as `Mode.Sig` literal fields past the entry
   SEM_XPOST, SEM_XPRE: the semantic contracts' exemptions of the static signatures (`sem.py`, `CFun.xpost`, `xpre`)
-  LK_LOOPS     the functions with a linked stream, the length of its run (`sem.py`, `CoreMode.lkK`)
+  LK_LOOPS     the functions with a passed stream, the length of its run (`sem.py`, `CoreMode.lkK`)
+  LK_SRC       the functions that own a stream they pass down, its value (`sem.py`, `CoreMode.lkSrcK`)
   FA_STORES    functions whose loads through their own frame runs' addresses, of cells their frame has written, are
                stores (`infer.FA_STORES`)
   The counts (`scripts/count`, by stable name; `gen.py`, `vscount.py` name no function):

@@ -240,16 +240,23 @@ theorem tailN_le_501 : tailNLe 501 100 = true := by decide +kernel
 theorem tailN_le_601 : tailNLe 601 100 = true := by decide +kernel
 theorem tailN_le_701 : tailNLe 701 100 = true := by decide +kernel
 theorem tailN_le_801 : tailNLe 801 100 = true := by decide +kernel
-theorem tailN_le_901 : tailNLe 901 (coreProgram.length - 900) = true := by decide +kernel
+theorem tailN_le_901 : tailNLe 901 100 = true := by decide +kernel
+theorem tailN_le_1001 : tailNLe 1001 100 = true := by decide +kernel
+theorem tailN_le_1101 : tailNLe 1101 100 = true := by decide +kernel
+theorem tailN_le_1201 : tailNLe 1201 100 = true := by decide +kernel
+theorem tailN_le_1301 : tailNLe 1301 100 = true := by decide +kernel
+theorem tailN_le_1401 : tailNLe 1401 (coreProgram.length - 1400) = true := by decide +kernel
 
 /-- **Every function's skipped call reserves at most its frame**, by the kernel, `100` functions a declaration. -/
 theorem tailN_le_all :
     (List.range' 1 coreProgram.length).all (fun j => decide (tailN j ≤ fsN j)) = true := by
   have h := all_range'_add tailN_le_1 <| all_range'_add tailN_le_101 <| all_range'_add tailN_le_201 <|
     all_range'_add tailN_le_301 <| all_range'_add tailN_le_401 <| all_range'_add tailN_le_501 <|
-    all_range'_add tailN_le_601 <| all_range'_add tailN_le_701 <| all_range'_add tailN_le_801 tailN_le_901
-  rwa [show 100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (coreProgram.length - 900))))))))) =
-    coreProgram.length by rw [coreProgram_length]] at h
+    all_range'_add tailN_le_601 <| all_range'_add tailN_le_701 <| all_range'_add tailN_le_801 <|
+    all_range'_add tailN_le_901 <| all_range'_add tailN_le_1001 <| all_range'_add tailN_le_1101 <|
+    all_range'_add tailN_le_1201 <| all_range'_add tailN_le_1301 tailN_le_1401
+  rwa [show 100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 +
+    (coreProgram.length - 1400)))))))))))))) = coreProgram.length by rw [coreProgram_length]] at h
 
 theorem tailN_le {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : tailN j ≤ fsN j := by
   have := coreProgram_length_succ

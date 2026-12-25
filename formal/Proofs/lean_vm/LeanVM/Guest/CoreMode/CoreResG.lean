@@ -244,11 +244,10 @@ theorem vgSub_holds {fn : Fn} {σ σ₀ : Val} (hown : ∀ x, ownFam fn x = true
 theorem vgSub_none {fn : Fn} (h : vgK fn = none) (x : CRes) : vgSub fn x = false := by
   simp [vgSub, h]
 
-/-- **The family of a function with a linked stream in sight**, its own or a callee's (`FnReg.lkFams` under its
-name). -/
+/-- **The family of a function with a passed stream** (`FnReg.lkFams` under its name). -/
 noncomputable def lkFam (fn : Fn) : Option (Fn → ℕ → CRes → Bool) := FnReg.lkFams.lookup fn.id
 
-/-- **A residual of a linked stream's family** (`lk`), of a function with a linked stream (`lkK`), its ghost the value
+/-- **A residual of a passed stream's family** (`lk`), of a function with a passed stream (`lkK`), its ghost the value
 `GB + n`, after its `n` own parameter words. -/
 noncomputable def lkSub (fn : Fn) (n : ℕ) (r : CRes) : Bool :=
   (lkK fn).isSome && (lkFam fn).any fun p ↦ p fn (GB + n) r
@@ -258,7 +257,7 @@ theorem lkSub_none {fn : Fn} (h : lkK fn = none) (n : ℕ) (r : CRes) : lkSub fn
 
 /-- **A residual of a family**, ghost-free (`resFam`, `resQ`, `rcPts`, `rcTab`, the function's own `ownFam`, its values
 below `GB`), or of a ghost family (`ml`, `st`, `cm`, the function's own over its own parameter words `gwFam`, its
-ghosts values of its body `vgSub`, its linked stream's `lkSub`). -/
+ghosts values of its body `vgSub`, its passed stream's `lkSub`). -/
 noncomputable def resFamG (fn : Fn) (as : List Atom) (xc : List ℕ) (gw : List (CCell × ℕ)) (r : CRes) : Bool :=
   ((resFam fn as xc r || resQ fn as r || rcPts as r || rcTab as r || ownFam fn r) && r.vals.all (Nat.blt · GB)) ||
     mlSub fn r || stSub fn r || cmSub fn r || gwFam fn gw r || vgSub fn r || lkSub fn gw.length r
@@ -407,22 +406,23 @@ theorem gwR_setGF {κ : ℕ} {img : MemoryImage κ} {fn : Fn} {H : HCert} {σ : 
     hci] at h2
   exact Option.some.inj h2
 
-/-- **A linked stream's ghost** (`lkK`): one ghost slot after the own parameter words', which are ghost slots as
-`gwSlotsF` asks; the runs exempt at entry that may be a linked stream's (`lkB`) are its run `[0, L)`, which the heap
-signature's preconditions have; its family registered (`lkFam`); the function names no ghost value (`ngB`) and is of
-no other ghost family. -/
-noncomputable def lkGl (Cf : CFun) : Bool :=
-  (lkK Cf.fn).any (fun L ↦ Nat.blt L capE &&
-      (Cf.xpre.all fun q ↦ !lkB Cf q || q.eqK (lkRun (Cf.fn.params.length + Cf.H.sig.gw.length) L)) &&
-      Cf.H.sig.preR.any (lkRun (Cf.fn.params.length + Cf.H.sig.gw.length) L).eqK) &&
-    Nat.beq Cf.H.sig.ghosts (Cf.H.sig.gw.length + 1) &&
-    decide (Cf.H.sig.gw.map (·.2) = List.range Cf.H.sig.gw.length) &&
-    (Cf.H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB Cf.fn && (lkFam Cf.fn).isSome &&
-    (vgK Cf.fn).isNone && (cmK Cf.fn).isNone && (stK Cf.fn).isNone && (mlK Cf.fn).isNone
+/-- **A passed stream's ghost** (`lkK`): one ghost slot after the own parameter words', which are ghost slots as
+`gwSlotsF` asks; its run's length below `2^62`; its family registered (`lkFam`); the function names no ghost value
+(`ngB`) and is of no other ghost family. -/
+noncomputable def lkSlotsF (fn : Fn) (H : HCert) : Bool :=
+  (lkK fn).any (Nat.blt · capE) && Nat.beq H.sig.ghosts (H.sig.gw.length + 1) &&
+    decide (H.sig.gw.map (·.2) = List.range H.sig.gw.length) &&
+    (H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB fn && (lkFam fn).isSome &&
+    (cmK fn).isNone && (stK fn).isNone && (mlK fn).isNone
 
-theorem lkGl_ngB {Cf : CFun} (h : lkGl Cf = true) : ngB Cf.fn = true := by
-  simp only [lkGl, Bool.and_eq_true] at h
-  exact h.1.1.1.1.1.2
+theorem lkSlotsF_spec {fn : Fn} {H : HCert} (h : lkSlotsF fn H = true) :
+    H.sig.ghosts = H.sig.gw.length + 1 ∧ H.sig.gw.map (·.2) = List.range H.sig.gw.length ∧
+      (∀ x ∈ H.sig.gw, ∀ b ∈ x.1.bases, b.1 < GB) ∧ ngB fn = true ∧ (lkFam fn).isSome = true ∧ cmK fn = none ∧
+      stK fn = none ∧ mlK fn = none := by
+  simp only [lkSlotsF, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq,
+    Option.isNone_iff_eq_none] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, hgh⟩, hix⟩, hlt⟩, hng⟩, hfam⟩, hcm⟩, hst⟩, hml⟩ := h
+  exact ⟨hgh, hix, hlt, hng, hfam, hcm, hst, hml⟩
 
 /-- **An instance's ghost words, its own parameter words then the words `tl`**: ghost `j` the reference's word at the
 `j`-th cell's address at `σ`, `GwR` (`gwR_setGF`, with more ghosts after them). -/

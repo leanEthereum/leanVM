@@ -105,7 +105,7 @@ def glCallers : List (FnId × List FnId) :=
 -/
 def oqSem : SemC :=
   ⟨9, 0, fun _ _ _ ↦ False,
-      FoldsAt (param% opening_queries "queries") (param% opening_queries "n_last"), none⟩
+      FoldsAt (param% opening_queries "queries") (param% opening_queries "n_last")⟩
 
 /-- `opening_queries`' run exempt at return: every query's fold, `queries·g^(qFold + j)`, `j` up to
 `n_last`'s exponent. -/

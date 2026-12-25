@@ -13,7 +13,8 @@ public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Guest.Data.NameStrings
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Program.LeanPcsOpenings
 
 /-!
 # The shape record carried down

@@ -251,8 +251,8 @@ theorem completeAtDTBR_of_runOutAt {fs : FnId → ℕ} {cert : FnId → V → �
 final polynomial and the query nonce at the cursor `cur1E`, and the polynomial at `fmsgE`, it
 returns the positions' first word, the grind's lane, a pointer to the run of the state the
 positions are drawn from, and the cursor past the nonce. -/
-theorem opening_message_placed (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H :
-    FinalHonest)
+theorem opening_message_placed (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    (H : FinalHonest)
     (hok : H.Ok n) {Lin : Layout} {t1E cur1E fmsgE : ℕ} (ht1 : (t1E, cellsList H.S1) ∈ Lin)
     (hcur : (cur1E, H.fold ++ [H.nn]) ∈ Lin) (hmsg : (fmsgE, H.fold) ∈ Lin) :
     PlacedAt cert (messageArms.getD (residualVars n - 1) 0) Lin [ptr t1E, ptr cur1E, ptr fmsgE]

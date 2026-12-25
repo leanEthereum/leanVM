@@ -65,11 +65,14 @@ KINDS = {
     'gwFams': ('Fam', 'List (FnId × (Core.Fn → List (CCell × ℕ) → CRes → Bool))', 'EndExec.GwFamOk',
                'the functions\' own residual families over their own parameter words as ghosts (`CoreMode.resFamG`)'),
     'lkLoops': ('Data', 'List (FnId × ℕ)', None,
-                'the functions with a linked stream: function, the length `L` of the run `[0, L)` at the word its '
-                'semantic contract\'s link names (`CoreMode.lkK`, `SemC.lk`)'),
+                'the functions with a passed stream: function, the length `L` of the run `[0, L)` at the word its '
+                'callers pass down to it, its last ghost (`CoreMode.lkK`)'),
+    'lkSrc': ('Data', 'List (FnId × ℕ)', None,
+              'the functions that own a stream they pass down: function, the value of its body it names as the passed '
+              'stream of the functions it calls (`CoreMode.lkSrcK`)'),
     'lkFams': ('Fam', 'List (FnId × (Core.Fn → ℕ → CRes → Bool))', 'EndExec.LkFnOk',
-               'the residual families of the functions with a linked stream in sight, their own or a callee\'s, over '
-               'the ghost of the given value number (`CoreMode.lkFam`)'),
+               'the residual families of the functions with a passed stream, over the ghost of the given value number '
+               '(`CoreMode.lkFam`)'),
 }
 
 

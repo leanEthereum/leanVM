@@ -101,11 +101,11 @@ def foldRoundsPost (_ : Reader) (ws : List E) (y : K) : Prop :=
 
 /-- **`pcs_glued`'s contract**, over `lv, ls, pts, pts1, acc`: at entry the cells it reads at loaded
 counts (`gluedEntry`). -/
-def gluedSem : SemC := ⟨5, 0, gluedEntry, fun _ _ _ ↦ False, none⟩
+def gluedSem : SemC := ⟨5, 0, gluedEntry, fun _ _ _ ↦ False⟩
 
 /-- **`pcs_open_loop1`'s contract**, over `xl, last, chain, levels, pt, pt1, acc`: at entry
 `pcs_glued`'s set at each level from its counter to its bound (`gluedLoopPre`). -/
-def gluedLoopSem : SemC := ⟨7, 0, gluedLoopPre, fun _ _ _ ↦ False, none⟩
+def gluedLoopSem : SemC := ⟨7, 0, gluedLoopPre, fun _ _ _ ↦ False⟩
 
 end
 

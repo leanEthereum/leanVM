@@ -22,12 +22,10 @@ open LeanVM.Guest LeanVM.Core
 count values that hold at every row of its kind (`rowFam`). -/
 noncomputable def fams : List (FnId × (Fn → CRes → Bool)) := rowFams
 
-/-- **The linked stream's families** (`CoreMode.lkFam`): the levels' cursor families (`curFams`);
-none of the levels' loop and of `pcs_open`, which read nothing through the stream but enter
-functions that do. -/
+/-- **The passed stream's families** (`CoreMode.lkFam`): the levels' cursor families (`curFams`);
+none of the levels' loop, which reads nothing through the stream but passes it on to its level. -/
 noncomputable def lkFams : List (FnId × (Fn → ℕ → CRes → Bool)) :=
-  curFams ++
-      [(fn_idx% «pcs_open_loop0», fun _ _ _ ↦ false), (fn_idx% «pcs_open», fun _ _ _ ↦ false)]
+  curFams ++ [(fn_idx% «pcs_open_loop0», fun _ _ _ ↦ false)]
 
 end
 

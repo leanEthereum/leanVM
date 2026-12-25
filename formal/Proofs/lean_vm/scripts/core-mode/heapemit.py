@@ -171,7 +171,8 @@ def cost_of(R, k):
     if getattr(H, 'arms', None):
         out = []
         for r in range(len(H.arms)):
-            with I.at_arm(k, (H.sel, r)):
+            # an arm starting on its condition (`HCert.rooted`) is passed from that path (`heapc.at_root`)
+            with I.at_arm(k, (H.sel, r)), heapwin.C.at_root(H.sel, r, getattr(H, 'rooted', False)):
                 out.append(heapwin.fn_cost(k, callc.arm_cert(H, r), sigOf))
         return out
     return heapwin.fn_cost(k, H, sigOf)
@@ -240,11 +241,13 @@ def window(R, po, cost, k):
         for r in range(len(H.arms)):
             if cost[k][r] <= heapwin.BUDGET:
                 continue
-            with I.at_arm(k, (H.sel, r)):
+            with I.at_arm(k, (H.sel, r)), heapwin.C.at_root(H.sel, r, getattr(H, 'rooted', False)):
                 base = 'LeanVM.Guest.CoreMode.GenW.«%s».A%d' % (k, r)
                 ns = 'LeanVM.Guest.Fn.«%s».Arm%d' % (k, r)
                 gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
                            lpre='a%d_' % r, one=True, pre=pre, data=[data, base + '.Def'], names=sorted(R[k]['cs']))
+                if getattr(H, 'rooted', False):
+                    gen['path'] = '[.arm %d %d]' % (H.sel, r)
                 d = os.path.join(GENW, k, 'A%d' % r)
                 arm = {os.path.join(d, 'Def.lean'): arm_def(k, r, H.sel, po, base, ns)}
                 arm.update((os.path.join(d, name + '.lean'), text)

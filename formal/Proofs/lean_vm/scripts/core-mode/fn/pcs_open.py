@@ -56,9 +56,12 @@ CONTRACTS = {
         '[0, 1, 2, 3, 4, 5, 6, 7, 8], (some 9), [⟨0, 0, [((.fr 2), 2), ((.fr 8), 1)]⟩, ⟨0, 1, [((.fr 2), 2), ((.fr 8), 1)]⟩], [⟨⟨0, 5, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 6, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 7, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 8, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 9, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 8, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 9, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 1, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 2, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩], [((.ex (.fr 2) 0), (.ex (.fr 3) 0))], [], [], [], [⟨⟨0, 2, [((.fr 8), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 2, 0⟩, ⟨⟨0, 3, [((.fr 8), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 2, 0⟩], [], [], [], [], [], []',
 }
 
-# The levels' loop passes the opening's stream on to its level without a parameter that reaches it: a linked stream
-# (`sem.py`), the run `[0, PCS_STREAM_CAP)` at the word the contract's link names (`CoreMode.Own.pcs_shape.sems`).
+# `pcs_open` hints the opening's stream and owns it (`sem.py`'s `LK_SRC`): it names the value `stream` as the passed
+# stream of level 0, of the levels' loop and of the final level, whose run `[0, PCS_STREAM_CAP)` at it its heap check
+# meets by the hint's points (`ptsrun-long`). The levels' loop passes its own on to its level (`LK_LOOPS`).
+LK_SRC = {'pcs_open': lambda: fnrules.val('pcs_open', 'stream')}
 LK_LOOPS = {'pcs_open_loop0': fnrules.guest_const('PCS_STREAM_CAP')}
+FEATURES = {'pcs_open': [{'ptsrun', 'ptsrun-long'}]}
 
 
 def arg_bound(k, x):

@@ -12,7 +12,7 @@ public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.HashSemDefs
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_statement
 

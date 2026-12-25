@@ -1228,11 +1228,14 @@ class Pass:
         ws = []
         site = ('call', f)
         self.ginst = None
-        if G is not None and G.ghosts and all(a[0] in ('hp1', 'hpw', 'link', 'gw') for a in G.ghosts):
+        if G is not None and G.ghosts and all(a[0] in ('hp1', 'hpw', 'link', 'gw', 'lk') for a in G.ghosts):
             # a callee's caller cells (`hp1`; a loop's or a ghost family's linked cells, `link`), the caller's own
             # parameters' words; the words at its arguments' cells (`hpw`; the callee's own parameter words, `gw`,
-            # `HSig.gw`), the values a top-level `load` names
+            # `HSig.gw`), the values a top-level `load` names; its passed stream (`lk`), the caller's own or the value
+            # the caller owns (`sem.lk_arg`)
+            import sem
             self.ginst = [mk(((a[1] - 2, 1),), 0) if a[0] in ('hp1', 'link') else
+                          sem.lk_arg(self.key, self.sig) if a[0] == 'lk' else
                           self.argword(st, args, ('hpw', a[1][0] + 2, a[1][1]) if a[0] == 'gw' else a)
                           for a in G.ghosts]
             if None in self.ginst:
@@ -1455,7 +1458,7 @@ class Pass:
             import objs
             self.ginst = objs.inst(self, st, G, args, None, tail=True)
         elif G.ghosts and all(a[0] in ('link', 'fp', 'vg', 'lk') for a in G.ghosts):
-            # a loop's caller's cells and frame, its body values (`CoreMode.vgK`) or its linked stream
+            # a loop's caller's cells and frame, its body values (`CoreMode.vgK`) or its passed stream
             # (`CoreMode.lkK`): its tail call names its own ghosts
             self.ginst = [mk(((GB + j, 1),), 0) for j in range(len(G.ghosts))]
         for c in G.pre:

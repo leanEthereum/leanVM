@@ -11,8 +11,9 @@ module
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
 public import LeanVM.Core
+import LeanVM.Guest.Program.LeanPcsOpenings
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_fold_rounds
 

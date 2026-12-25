@@ -210,8 +210,8 @@ its counts' cells, the queries' positions and folds, the out-of-domain point, th
 coordinates `x`, each plus one, and the four cells of `acc`, the function's tree is a node of the
 leaves `gluedKidShps m Q`, pops nothing and is exact at every node, within `gluedWords m Q`. The
 folds are a function `fo` of the positions. -/
-theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q) (hQ9 : Q
-    < 2 ^ 9)
+theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q)
+    (hQ9 : Q < 2 ^ 9)
     (d : LevelData) (i : ℕ) (x : List E) {lamInv scale : E}
     (hli : d.lam ≠ 0 → lamInv = d.lam⁻¹)
     (hs : scale = d.lam * d.lam * d.lam ^ d.queries.length)

@@ -12,7 +12,7 @@ import LeanVM.Guest.ValRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.RowData
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorDefs
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.ValNames.pcs_level__L
 import LeanVM.Guest.Data.ValNames.pcs_final
 

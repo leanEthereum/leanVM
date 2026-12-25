@@ -884,8 +884,8 @@ theorem final_sigma {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest
 `finalShp`, it returns the closing claim and the polynomial at the closing challenges; its tree is
 the node at a valuation whose dispatches are in range, at the level's selectors, its path's events
 exact and its callees' trees of `FinalKidT`. -/
-theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest) (hok
-    : H.Ok n)
+theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest)
+    (hok : H.Ok n)
     (htree : FinalTreeKid cert H n) {v : ℕ}
     (hvS : (finalShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v)
     (lvE lsE ptE sqE fsE curE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
@@ -1219,8 +1219,8 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
 
 /-- **`pcs_final` is complete, placed**, for `2^n` words on the accepted final level `H`, from its
 tree's placed statement, where `v` is the words of `finalShp`. -/
-theorem pcs_final_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H :
-    FinalHonest}
+theorem pcs_final_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    {H : FinalHonest}
     (hok : H.Ok n) (htree : FinalTreeKid cert H n) {v : ℕ}
     (hv : (finalShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
     PcsFinalPlaced cert H n :=
