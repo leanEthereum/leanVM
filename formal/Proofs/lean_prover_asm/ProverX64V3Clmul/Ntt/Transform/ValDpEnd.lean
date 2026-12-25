@@ -170,6 +170,7 @@ end
 section
 variable [Kraken.Labels] {c : Call}
 
+omit [Kraken.Labels] in
 /-- **The model's deep claims keep two buffers equal on the window equal on it** (`Call.dp_foldl_winEq`, claim by
 claim). -/
 theorem Call.dp_runClaims_winEq (hfr : 2 ^ c.dpL ∣ c.a.firstRow) (hheld : 2 ^ c.dpL ∣ c.a.windowRows) :

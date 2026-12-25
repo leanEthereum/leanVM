@@ -59,7 +59,7 @@ Both routes: `hS`, `fsz + 8 ≤ S` (the kit's call's stack inside `transform`'s,
 namespace ProverX64V3Clmul.Ntt.Transform
 
 open NativeRustcX64 hiding rcAddr
-open NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Model.Ntt LeanVM.Parameters ProverX64V3Clmul.DispKit
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Model.Ntt LeanVM.Parameters ProverX64V3Clmul.DispKit
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.TransformJobs
 
@@ -151,6 +151,7 @@ end
 section
 variable [Host] {c : Call}
 
+omit [Host] in
 /-- Fusing rows, the deep job's effect: the tasks deferred, each the sink's call on its block. -/
 theorem Call.dpEff_f (hfr : c.plan.fusesRows = true) :
     c.dpEff = loopEff (deepTaskEff c.plan c.dpLt c.a.firstRow c.a.windowRows c.a.w (some c.j) true) := by
