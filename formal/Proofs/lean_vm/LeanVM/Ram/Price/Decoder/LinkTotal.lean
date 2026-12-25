@@ -253,7 +253,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.De
 /-- The decoder's constant price: the baby-step tables, the readers', the node's raw leanPCS
 statements', the program's `KECCAK` instructions read, the rest. -/
 def decConst : ℕ :=
-  2 ^ 33 + readersConst + rawPcsConst + 112 * dlB + 25000 * 140000 + 388000000
+  2 ^ 33 + readersConst + rawPcsConst + 112 * dlB + 25000 * 140000 + 388300000
 
 set_option linter.concreteInstances false
 
