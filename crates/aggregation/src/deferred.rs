@@ -63,9 +63,11 @@ impl DeferredBytecodeClaim {
 
     /// The words the statement digest absorbs, in the guest's `defer_stmt` order.
     pub(super) fn to_words(&self) -> Vec<F192> {
-        let mut words = self.bytecode_point.clone();
-        words.push(self.bytecode_value);
-        words
+        self.bytecode_point
+            .iter()
+            .copied()
+            .chain([self.bytecode_value])
+            .collect()
     }
 }
 
