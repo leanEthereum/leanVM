@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Deep.Basic
 public import ProverX64V3Clmul.Ntt.Transform.ValHoSeg
+public import ProverX64V3Clmul.Ntt.Transform.ValDpRace
 
 /-!
 # The deep pass's dispatch in `transform`: its job's arguments and the kit's site facts
@@ -28,7 +29,9 @@ fixes what the segment's parts share (`ValDpSeg`'s `Call.seg_dp` and its slices)
   `Call.DoneAt.kit`).
 - `Call.dpValK`: what the dispatch did, by the route (lane A's Q2): with a sink the linearizable one (`JobValLin`,
   `kit_drain_lin`, its own bytes in the kit's call's stack or the pool's counter, `Same` the sink's); with no sink
-  the race-free one (`JobVal`, `kit_drain` with `DrainSpecRaceFree`, the empty heap, `Same` up to worker `0`'s cell).
+  the race-free one (`JobVal`, `kit_drain` with `DrainSpecRaceFree`, the empty heap, `Same` up to worker `0`'s cell
+  `CellSame`, the claims `Call.dpEffS`: `ValDpRace`, which is `DeepInPlaceSpec`'s claim where the window is mapped,
+  `Call.dpEff_eq`).
 - `Call.DpHd g`: the caller's facts at the head: `transform`'s precondition, the kit's context `transform`'s, the
   runtime and the scratches chosen at the head (`Call.hoRt`) with `Call.DoneAt` and `Call.HeapAt`, the deep job's
   ghosts (`Call.DpAt`) and the cut's fact at `1022`.
@@ -109,8 +112,8 @@ noncomputable def Call.dpBfD (d : MachineData) (q : BitVec 64) : Prop :=
   c.dpWin q ∨ if c.plan.fusesRows then c.hoBfD d q else c.dpFree q
 
 /-- **What the deep dispatch did** (the site's `Val`): with a sink `JobValLin` for the deep job, its own bytes in the
-kit's call's stack or the pool's counter; with no sink `JobVal` on the window's words and the cells, the empty heap,
-`Same` up to worker `0`'s cell, the claims keeping the live blocks. -/
+kit's call's stack or the pool's counter; with no sink `JobVal` of the claims `Call.dpEffS` on the window's words and
+the cells, the empty heap, `Same` up to worker `0`'s cell, the claims keeping the live blocks. -/
 def Call.dpValK (σ : RtState) (l : Nat → BitVec 64 × Nat) (σ' : RtState) (l' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
   if c.plan.fusesRows then
@@ -118,7 +121,7 @@ def Call.dpValK (σ : RtState) (l : Nat → BitVec 64 × Nat) (σ' : RtState) (l
       (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.dpFree c.sc.tbs
       c.sc.off c.H σ l σ' l' m m'
   else
-    JobVal c.T c.dpN c.dpEff (SameAfterCell (c.sc.tbs 0) c.sc.off Eq) (fun q ↦ c.dpWin q ∨ c.dpFree q) c.dpFree
+    JobVal c.T c.dpN c.dpEffS (CellSame (c.sc.tbs 0) c.sc.off) (fun q ↦ c.dpWin q ∨ c.dpFree q) c.dpFree
       c.sc.tbs c.sc.off (fun _ ↦ []) True σ l σ' l' m m'
 
 /-- **The caller's facts at the deep dispatch's head**, at the cut's ghosts `g`: `transform`'s precondition, the
