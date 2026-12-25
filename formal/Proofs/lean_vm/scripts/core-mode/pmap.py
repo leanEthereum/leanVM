@@ -6,11 +6,14 @@ So `f` must be a function of its argument and of state the loop does not change:
 route's generators, whose iterations are independent. An exception in `f` is raised again in the caller.
 `CORE_MODE_JOBS` caps the workers (default: half the CPUs this process may run on, its affinity);
 `CORE_MODE_JOBS=1` runs in this process, as does a call from a worker (whose pool's workers may not have children).
+A worker that dies before it returns (killed by the kernel when memory runs out, say) makes the call raise
+`BrokenProcessPool`, as `pool.py` does when a job dies, instead of waiting forever for the result it lost.
 """
 import os
 import sys
 
 _F = None
+_WORKER = False  # set in the workers, whose own calls run in turn
 
 
 def jobs():
@@ -19,6 +22,11 @@ def jobs():
         return max(1, int(n))
     cpus = len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else os.cpu_count() or 2
     return max(1, cpus // 2)
+
+
+def _in_worker():
+    global _WORKER
+    _WORKER = True
 
 
 def _call(x):
@@ -33,12 +41,14 @@ def pmap(f, xs):
     xs = list(xs)
     n = min(jobs(), len(xs))
     import multiprocessing as mp
-    if n <= 1 or sys.platform == 'win32' or mp.current_process().daemon:
+    if n <= 1 or sys.platform == 'win32' or _WORKER or mp.current_process().daemon:
         return [f(x) for x in xs]
+    from concurrent.futures import ProcessPoolExecutor
     _F = f
     try:
-        with mp.get_context('fork').Pool(n) as pool:
-            out = pool.map(_call, xs, chunksize=1)
+        # forks all n workers at the first task (the fork context), so they see `_F`
+        with ProcessPoolExecutor(n, mp_context=mp.get_context('fork'), initializer=_in_worker) as pool:
+            out = list(pool.map(_call, xs, chunksize=1))
     finally:
         _F = None
     res = []
