@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Ntt.Deep.Budget
 public import ProverX64V3Clmul.Ntt.Deep.DeferLines
 public import ProverX64V3Clmul.Ntt.Transpose.ReserveSym
 public import ProverX64V3Clmul.Ntt.Scratch.Regrow
+public import ProverX64V3Clmul.Ntt.Transpose.Head
 
 /-!
 # `DeepPass::in_place`'s closure: `pcs`'s `do_reserve_and_handle` from the allocator
@@ -35,8 +36,8 @@ transform's deep site, `DArgs.jobSpec`'s consumer) passes the plan, `lt = p.logT
 The transpose closure's regrow (`Transpose.c98_c379`, with `hs : len · 8 < chunk` and
 `hcap : l.2 < needOf chunk`, which `c98_lane` passes from `c98_step`'s `kRes`) needs the same with
 `needOf chunk = ⌈chunk / 8⌉`, `chunk = tile_rows · row_words` (`regrow_bounds_tile`). The plan says nothing there; the
-tile is `transpose_lane_major`'s, at most `TILE_WORDS = 4096` words; that bound and its use inside the closure
-(`regrow_bounds_tlm`) come with lane A's transpose line, not yet on this base.
+tile is `transpose_lane_major`'s, at most `TILE_WORDS = 4096` words: `TCapture.Geometry`'s `chunk ≤ 4096` (produced
+by `Call.TpCap.chunk_le`), inside the closure `Transpose.Ok.chunk_le` (`regrow_bounds_tlm`).
 -/
 
 namespace ProverX64V3Clmul.Ntt.Deep
@@ -174,6 +175,20 @@ theorem regrow_bounds_tile {chunk len cap : Nat} (hl : len < ProverX64V3Clmul.Nt
   unfold ProverX64V3Clmul.Ntt.needOf
   generalize 2 ^ 56 = N at hch ⊢
   omega
+
+/-- **The transpose regrow's caller bounds** at `c98_c379`'s arguments: the old length `len` with `len · 8` below the
+tile (`hs`), the capacity `l.2` below `needOf chunk` (`hcap`), the tile at most `4096` words (`Ok.chunk_le`). -/
+theorem regrow_bounds_tlm [Kraken.Labels] {x : Transpose.Ctx} (hx : Transpose.Ok x) {l : BitVec 64 × Nat}
+    {len : Nat} (hs : len * 8 < x.c.chunk) (hcap : l.2 < ProverX64V3Clmul.Ntt.needOf x.c.chunk) :
+    len + (ProverX64V3Clmul.Ntt.needOf x.c.chunk - len) < 2 ^ 64 ∧
+      lineBytes * newCap len (ProverX64V3Clmul.Ntt.needOf x.c.chunk - len) l.2 lineBytes + lineBytes ≤
+        2 ^ 63 := by
+  have hl : len < ProverX64V3Clmul.Ntt.needOf x.c.chunk := by
+    unfold ProverX64V3Clmul.Ntt.needOf
+    omega
+  have h59 : (4096 : Nat) ≤ 2 ^ 59 :=
+    Nat.le_trans (show (4096 : Nat) ≤ 2 ^ 12 by decide) (Nat.pow_le_pow_right (by decide) (by decide))
+  exact regrow_bounds_tile hl hcap (Nat.le_trans hx.chunk_le h59)
 
 /-- **The deep regrow's caller bounds** (`c233_c240`: `len` lines and the capacity below `need`), from the plan. -/
 theorem regrow_bounds_deep (x : DCtx) {T N n s len cap : Nat}

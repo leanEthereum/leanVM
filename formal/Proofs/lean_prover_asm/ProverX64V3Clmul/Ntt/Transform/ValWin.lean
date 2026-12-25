@@ -69,27 +69,36 @@ theorem gathered_ne_nil_of_readsLanes {p : Plan} (h : p.readsLanes = true) : p.g
   simp only [Plan.readsLanes, Bool.and_eq_true, decide_eq_true_eq] at h
   exact gathered_ne_nil h.1.1
 
+/-- **On a lane-major message the stages before the deep pass leave the source's replicas** (the source
+`replicateSource` returns after the gathered passes from `prepSource`, at every state `s`). -/
+theorem transform_s3_replicas (pool : Pool) (logD numNtts firstRow held start : Nat)
+    (msg : Array LeanVM.Parameters.K) (n : Nat) (st : DeepState) (s : Buf × Buf) :
+    (replicateSource (Plan.new pool.threads logD numNtts start)
+      (gatheredPasses pool (AdditiveNtt.standard logD) (Plan.new pool.threads logD numNtts start) firstRow held
+        (Plan.new pool.threads logD numNtts start).gathered
+        (prepSource (Plan.new pool.threads logD numNtts start) (.lanes msg n) firstRow st.1).1 s).1 firstRow held
+      (gatheredPasses pool (AdditiveNtt.standard logD) (Plan.new pool.threads logD numNtts start) firstRow held
+        (Plan.new pool.threads logD numNtts start).gathered
+        (prepSource (Plan.new pool.threads logD numNtts start) (.lanes msg n) firstRow st.1).1 s).2.1).1.isReplicas =
+      true := by
+  set p := Plan.new pool.threads logD numNtts start with hp
+  rw [gatheredPasses_fst]
+  unfold prepSource
+  by_cases hr : p.readsLanes = true
+  · simp only [gathered_ne_nil_of_readsLanes hr, ↓reduceIte, hr]
+    rfl
+  · simp only [hr, Bool.false_eq_true, ↓reduceIte]
+    split <;> rfl
+
 /-- **On a lane-major message the model defers exactly when the sink is set, `defer` holds and the plan fuses
-rows**: the stages before the deep pass leave the source's replicas. -/
+rows**: the stages before the deep pass leave the source's replicas (`transform_s3_replicas`). -/
 theorem transform_defer_lanes (pool : Pool) (logD numNtts firstRow held start : Nat) (msg : Array LeanVM.Parameters.K) (n : Nat)
     (sink defer : Bool) (st : DeepState) :
     (transform pool logD numNtts firstRow held start (.lanes msg n) sink defer st).2.1 =
       (defer && (sink && (Plan.new pool.threads logD numNtts start).fusesRows)) := by
   set p := Plan.new pool.threads logD numNtts start with hp
-  have hrep : ∀ s, (replicateSource p (gatheredPasses pool (AdditiveNtt.standard logD) p firstRow held p.gathered
-      (prepSource p (.lanes msg n) firstRow st.1).1 s).1 firstRow held
-      (gatheredPasses pool (AdditiveNtt.standard logD) p firstRow held p.gathered
-        (prepSource p (.lanes msg n) firstRow st.1).1 s).2.1).1.isReplicas = true := by
-    intro s
-    rw [gatheredPasses_fst]
-    unfold prepSource
-    by_cases hr : p.readsLanes = true
-    · simp only [gathered_ne_nil_of_readsLanes hr, ↓reduceIte, hr]
-      rfl
-    · simp only [hr, Bool.false_eq_true, ↓reduceIte]
-      split <;> rfl
   show (defer && (sink && p.fusesRows) && _) = _
-  rw [hrep, Bool.and_true]
+  rw [transform_s3_replicas pool logD numNtts firstRow held start msg n st, Bool.and_true]
 
 section
 variable [Kraken.Labels] {c : Call}
