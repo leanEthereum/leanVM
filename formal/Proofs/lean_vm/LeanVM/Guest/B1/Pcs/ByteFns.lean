@@ -53,8 +53,8 @@ theorem byteWin_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs 
     (∃ x y t1, LoadHolds rd x 0 t1 ∧ word 9223372036854810629 0 = x * y ∧
       ∃ t2, LoadHolds rd y 0 t2 ∧ ∃ d, LoadHolds rd (tabs * x) 0 d ∧ Q d) ↔
       ∃ b, b < 256 ∧ Q (word b 0) := by
-  obtain ⟨κ, h11, h32, L, rfl⟩ := hr
-  have hK : 256 ≤ 2 ^ κ := le_trans (by norm_num) (Nat.pow_le_pow_right (by norm_num) h11)
+  obtain ⟨κ, h8, h32, L, rfl⟩ := hr
+  have hK : 256 ≤ 2 ^ κ := le_trans (by norm_num) (Nat.pow_le_pow_right (by norm_num) h8)
   have hw : ∀ b < 256, LoadHolds L.read (tabs * ofK (addressOfIndex b)) 0 (word b 0) :=
     fun b hb ↦ by
       rw [← gen_pow_eq_ofK, loadHolds_mul_gen_pow, word_eOfNat]

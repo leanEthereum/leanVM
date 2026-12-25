@@ -128,7 +128,7 @@ theorem final_exact {C : CallRel} {rd rd0 : Reader} {σ : Val} (hdo : ∀ s ∈ 
       σ (.n (43 + k - 2)) = gcVals rd0 queryGrind (σ (.n 40)) (σ (.n 3)) k) :
     ∀ e ∈ finalFlat.flatMap (flEvs σ), e.Exact rd σ := by
   obtain ⟨fn, hfind, -, hbody⟩ := pcs_final_body
-  exact flat_exact_gc hfind (show fn.body = finalFlat ⧺ [.ret [.n 111, .n 112]] from hbody)
+  exact flat_exact_gc hfind (show fn.body = finalFlat ⧺ [.ret [.n 121, .n 122]] from hbody)
     finalFlat_cflat (by rw [hbody]; exact finalBody_pins) (by decide) finalFlat_split
     finalPreA_noWin finalPreB_noWin hdo (by rw [hbody]; exact hh) hv
 
@@ -146,14 +146,14 @@ theorem finalFlat_callsAt (σ : Val) :
           [.n 36, .n 37, .n 38], true⟩,
         ⟨messageArms.getD (logG (σ (.n 4))) 0, [.n 36, .n 37, .n 13],
           [.n 39, .n 40, .n 41, .n 42], true⟩,
-        ⟨positionsArms.getD (logG (σ (.n 10))) 0, [.n 39, .n 41, .n 14, .n 3, .n 93], [.n 94],
+        ⟨positionsArms.getD (logG (σ (.n 10))) 0, [.n 39, .n 41, .n 14, .n 3, .n 103], [.n 104],
           true⟩,
-        ⟨fn_idx% «pcs_tree__L0_L5», [.n 14, .n 2, .n 3, .n 11, .n 95, .n 12],
-          [.n 96, .n 97, .n 98], true⟩,
+        ⟨fn_idx% «pcs_tree__L0_L5», [.n 14, .n 2, .n 3, .n 11, .n 105, .n 12],
+          [.n 106, .n 107, .n 108], true⟩,
         ⟨(finalFoldsTable.map (·.2.1)).getD (logG (σ (.n 4))) 0, [.n 14, .n 13, .n 11],
-          [.n 106], true⟩,
+          [.n 116], true⟩,
         ⟨(closingTable.map (·.2)).getD (logG (σ (.n 4))) 0,
-          [.n 94, .n 42, .n 38, .n 108, .n 13], [.n 109, .n 110], true⟩] :=
+          [.n 104, .n 42, .n 38, .n 118, .n 13], [.n 119, .n 120], true⟩] :=
   rfl
 
 /-- `pcs_final` is not a loop. -/
@@ -665,11 +665,11 @@ theorem finalKids_calls (hSq2 : 2 ≤ levelSqueezes n (levelCount n - 1))
       [o0, o1, o2, o3, o4, o5] := by
   obtain ⟨⟨hr0, -⟩, ⟨hr1, -⟩, ⟨hr2, -⟩, ⟨hr3, -⟩, ⟨hr4, -⟩, ⟨hr5, -⟩⟩ := finalOuts ho
   obtain ⟨h8, h4, h10⟩ := hsel
-  have eSq : σ (.n 93) = gen ^ levelSqueezes n (levelCount n - 1) := by
+  have eSq : σ (.n 103) = gen ^ levelSqueezes n (levelCount n - 1) := by
     rw [hV.squeezes]
     show gen ^ (levelSqueezes n (levelCount n - 1) - 2 + 2) = _
     rw [Nat.sub_add_cancel hSq2]
-  have eTail : σ (.n 108) = ptr (ptE + pcsFold) := hV.tail.trans (ptr_add _ _).symm
+  have eTail : σ (.n 118) = ptr (ptE + pcsFold) := hV.tail.trans (ptr_add _ _).symm
   rw [finalFlat_callsAt, h8, h4, h10]
   refine ⟨rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, rfl, rfl,
     fun _ ↦ ⟨?_, ?_⟩, rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, rfl, rfl,
@@ -731,7 +731,7 @@ theorem final_sigma {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest
   obtain ⟨hargs, hh⟩ := final_body_holds h16 h32 H hok hlow hLin hsq hlv hlsq hls fmsg queries
     p1 p2 p3
   exact ⟨_, hargs, hh, finalVal_at rd _,
-    fun k h2 hk ↦ finalVal_gc h2 (by rw [gcLen_queryGrind] at hk; exact hk)⟩
+    fun _ ↦ finalVal_gc⟩
 
 /-! ## The node -/
 
@@ -786,7 +786,7 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
     (completeAt_flatGRBK (fs := LeanVM.Guest.Deployed.fs) (cert := cert) hfind
       final_not_loop 16 (fun _ ↦ Lin)
       [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ (residualVars n - 1)]
-      (show fn.body = finalFlat ⧺ [.ret [.n 111, .n 112]] from hbody) finalFlat_cflat
+      (show fn.body = finalFlat ⧺ [.ret [.n 121, .n 122]] from hbody) finalFlat_cflat
       finalFlat_noLoadIte [2 ^ pcsYrCap, 4 * guest_const% LIG_POS_CAP]
       (fun _ fps ↦ [H.fold, finalBufW cert H n loop (fps.getD 2 0)])
       (fun _ fps ↦ .cons hfoldle

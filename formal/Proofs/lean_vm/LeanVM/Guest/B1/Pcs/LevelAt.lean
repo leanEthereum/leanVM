@@ -292,7 +292,7 @@ def LevelTreeKid (cert : FnId → V → ℕ) (n i : ℕ) (openings : List LeanPc
     (∀ s < levelQueries n i, (winsE s, levelWinsW n i (pos s)) ∈ Lin) →
     PlacedAt cert (treeFn i) Lin
       ([ptr queriesE, ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n i)
-      (Returns (digestOdd root)) (treeShp n i) (Prover.pcsLevelHints (decide (i = 0)) openings)
+      (Returns (digestOdd root)) (treeShp n i) (Prover.pcsLevelHints openings)
 
 /-! ## The statement -/
 
@@ -327,7 +327,7 @@ def PcsLevelPlaced (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) : P
       Lin fp) →
     (∀ fp, (ptE, H.alphas) ∈ Lin fp) →
     PlacedAtF cert (levelFn i) Lin [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt]
-      (LevelOut cert H n i) (levelShp n i) (Prover.pcsLevelHints (decide (i = 0)) H.openings)
+      (LevelOut cert H n i) (levelShp n i) (Prover.pcsLevelHints H.openings)
 
 end
 end LeanVM.Guest.B1.Pcs

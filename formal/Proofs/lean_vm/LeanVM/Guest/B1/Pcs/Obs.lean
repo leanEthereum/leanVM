@@ -172,6 +172,7 @@ theorem atom_of_mem_slEvs {σ : Val} {ss : List Stmt} {a : Atom}
     simp only [slEvs, List.mem_singleton, Ev.atom.injEq] at he
     exact he ▸ hs
   | callIf c f args => by_cases hc : σ c = 0 <;> simp [slEvs, hc] at he
+  | ite c z nz => cases z <;> cases nz <;> simp [slEvs] at he
   | _ => simp [slEvs] at he
 
 /-! ## A body's final `ret` -/
@@ -208,37 +209,15 @@ theorem body_split {ss : List Stmt} (h : (lastRet? ss).isSome = true) :
   rw [retOf, hvs, Option.getD_some]
   exact split_of_lastRet hvs
 
-/-! ## A straight body's loads -/
-
-/-- A statement's load: its pointer and offset. -/
-def stmtLoad? : Stmt → Option (V × ℕ)
-  | .atom (.load _ p off) => some (p, off)
-  | _ => none
-
-theorem loadAddrs_straight (σ : Val) : ∀ pre : List Stmt, pre.all Memory.Stmt.straight = true →
-    loadAddrs σ (pre.flatMap (slEvs σ)) =
-      (pre.filterMap stmtLoad?).map fun q ↦ (σ q.1).limb 0 * addressOfIndex q.2
-  | [], _ => rfl
-  | s :: pre, h => by
-    simp only [List.all_cons, Bool.and_eq_true] at h
-    have ih := loadAddrs_straight σ pre h.2
-    simp only [loadAddrs, List.flatMap_cons, List.filterMap_append] at ih ⊢
-    rw [ih]
-    match s, h.1 with
-    | .atom a, _ => cases a <;> rfl
-    | .call f args rets, _ => rfl
-    | .callIf c f args, _ => by_cases hc : σ c = 0 <;>
-      simp [slEvs, hc, Ev.loadAddr?, stmtLoad?, List.filterMap_cons, List.filterMap_nil]
-
 /-! ## Loads through observed pointers -/
 
 /-- **A block's loads are at the offset `0` through the pointers `ptrs`**, whose words satisfy
 `P`. -/
 theorem loads_in {σ : Val} {pre : List Stmt} {ptrs : List V} {Rp : List E} {P : E → Prop}
-    (hk : ((pre.filterMap stmtLoad?).all fun q ↦ decide (q.2 = 0) && decide (q.1 ∈ ptrs)) =
+    (hk : ((pre.filterMap Stmt.loadS).all fun q ↦ decide (q.2 = 0) && decide (q.1 ∈ ptrs)) =
       true)
     (hm : ptrs.map σ = Rp) (hP : ∀ w ∈ Rp, P w) :
-    ∀ q ∈ pre.filterMap stmtLoad?, q.2 = 0 ∧ P (σ q.1) := by
+    ∀ q ∈ pre.filterMap Stmt.loadS, q.2 = 0 ∧ P (σ q.1) := by
   intro q hq
   have h := List.all_eq_true.mp hk q hq
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
@@ -274,7 +253,7 @@ theorem leaf_complete {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
     {Lin : Layout} {args rets : List E}
     (hσ : ∀ rd, LowDef κ rd → MemL rd Lin → ∃ σ : Val, fn.params.map σ = args ∧
       Stmt.HoldsList (fun _ _ _ ↦ True) rd σ fn.body False (fun rs ↦ rs = rets) ∧
-      (∀ q ∈ pre.filterMap stmtLoad?, ∃ i,
+      (∀ q ∈ pre.filterMap Stmt.loadS, ∃ i,
         (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧ RegionL Lin i) ∧
       ∀ w ∈ winHints pre, w.2.2.2.2.map σ = winWords (σ w.1) w.2.1 w.2.2.1 w.2.2.2.1) :
     CompleteAtDTBR fs cert κ f Lin args (Returns rets) (PopsExact []) (fs f) := by

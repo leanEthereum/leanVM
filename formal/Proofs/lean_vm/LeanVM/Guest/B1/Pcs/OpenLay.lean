@@ -502,11 +502,10 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (fun q hq ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hq)) h2'
     exact CompleteAtDem.monoN hl le_rfl (fun rd t _ hn _ hp ↦ ⟨2, hn, by
       show PlacedT (levelsShp n (levelCount n - 2) 1)
-        (Prover.pcsMerkleHints false D.ops.tail.dropLast) rd t
+        (Prover.pcsMerkleHints D.ops.tail.dropLast) rd t
       rw [e, ← hlen]
       exact hp⟩) fp
   · -- the final level
-    have e1 : decide (levelCount n - 1 = 0) = false := decide_eq_false (by omega)
     have e2 : D.ops.getLastD [] = D.F.openings := by simp
     have h := hfin (A.chainE + pcsLv * (levelCount n - 1))
       (A.levelsE + pcsLs * (levelCount n - 1)) (A.ptE + (1 + pcsFold * (levelCount n - 1)))
@@ -515,7 +514,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (by unfold linFinal; lmem) (by unfold linFinal; lmem) (by unfold linFinal; lmem)
       (by unfold linFinal; lmem) (by unfold linFinal; lmem)
       (by unfold linFinal FinalHonest.words; lmem) (by unfold linFinal; lmem)
-    rw [e1, ← e2] at h
+    rw [← e2] at h
     exact openKid_of 3 (fun _ ↦ h) h3
   · -- the closing point's `1 +`
     have h := plus_one_run_placed (cert := cert) h16 h32 hpl (srcE := A.ptE) (outE := A.pt1E)

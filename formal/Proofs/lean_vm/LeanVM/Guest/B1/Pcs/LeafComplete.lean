@@ -7,7 +7,9 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Leaf
+public import LeanVM.Guest.B1.Whir.Level0Tab
 public import LeanVM.Guest.Exact.Defs
+import LeanVM.Guest.B1.Opening.Level0Placed
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_leaf0»
 import LeanVM.Guest.Data.ValNames.«pcs_leaf1»
@@ -29,12 +31,15 @@ of the last state's cells.
   them (the converse of `sponge_sound`).
 * `dotV`, `dot_honest`, `dotAccW_eq_sum`: a dot product's values, its atoms hold at them, and its
   last sum is the sum of the products.
+* `l0FoldW`, `l0Fold_honest`, `l0Fold_exact`: the values of a level-0 row's fold with no zero lane
+  (`l0FoldT 0`), its atoms hold at them and its limb hint is exact.
 * `leaf0Val`, `leaf1Val`: the frames of `pcs_leaf0` and `pcs_leaf1`, a value by its number.
 * **`leafA_honest`**, `leafA_exact`: every atom of the body holds at `leafVal`, where the table,
   the query's fold cell and the returned address do, and is exact.
 * `leafVal_hint`: the frame's hinted cells are the row's (`Prover.leafCells`).
 * `leafRunW_node`: the frame's last state starts with the row's leaf digest.
-* `leafFoldW_eqw`: the frame's fold over the eq table of the level's challenges is the row's fold.
+* `leafFoldW_eqw`: the frame's fold over what the level's rows fold by (`foldTabW`) is the row's
+  fold.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -328,10 +333,6 @@ theorem oqPadT_exact {pr : ℕ} {σ : Val} :
 
 /-! ## A row's cells -/
 
-/-- A row's cell `j`: two words of `K`, the top limb zero. -/
-def rowCell (row : List K) (j : ℕ) : E :=
-  E.ofLimbs (row.getD (2 * j) 0) (row.getD (2 * j + 1) 0) 0
-
 /-- The message cells of a row's sponge: the row's `n` cells, then the padding's. -/
 def leafMsg (row : List K) (n : ℕ) (pad : List E) (m : ℕ) : E :=
   if m < n then rowCell row m else pad.getD (m - n) 0
@@ -361,26 +362,252 @@ theorem rowCell_split (row : List K) (q : ℕ) :
   rw [show yInvW = y⁻¹ by rw [y_inv]; rfl]
   exact h
 
+/-! ## A level-0 row's fold with no zero lane -/
+
+/-- A group's partial sum of a level-0 dot product: its first `i + 1` cells' products with the
+weights `w`, the cells `c` from the last one down. -/
+def l0SumW (w c : ℕ → E) (g : ℕ) : ℕ → E
+  | 0 => w 0 * c (8 * g)
+  | i + 1 => l0SumW w c g i + w (i + 1) * c (8 * g + (i + 1))
+
+/-- The sum of a level-0 dot product's groups up to `g`, each its cells' sum times its weight. -/
+def l0TotW (w c : ℕ → E) : ℕ → E
+  | 0 => w 8 * l0SumW w c 0 7
+  | g + 1 => l0TotW w c g + w (8 + (g + 1)) * l0SumW w c (g + 1) 7
+
+/-- The value at place `q` of group `g` (`l0GroupT`): a cell's product at an odd place, the
+partial sum at an even one, the group's product at `15`, the groups' sum at `16`. -/
+def l0GroupW (w c : ℕ → E) (g q : ℕ) : E :=
+  if q = 15 then w (8 + g) * l0SumW w c g 7
+  else if q = 16 then l0TotW w c g
+  else if q % 2 = 0 then l0SumW w c g (q / 2)
+  else w ((q + 1) / 2) * c (8 * g + (q + 1) / 2)
+
+/-- The value at offset `o` of a level-0 dot product with no zero lane (`l0DotT 0`): group `0`'s
+sixteen values, then seventeen a group. -/
+def l0DotW (w c : ℕ → E) (o : ℕ) : E :=
+  if o < 16 then l0GroupW w c 0 o else l0GroupW w c ((o + 1) / 17) ((o + 1) % 17)
+
+/-- The value at offset `o` of a level-0 fold with no zero lane (`l0FoldT 0`), the `24` weights
+`w` and the cells `c`: the two dot products, the second's conjugate, and their sum. -/
+def l0FoldW (w c : ℕ → E) (o : ℕ) : E :=
+  if o < 67 then l0DotW w c o
+  else if o < 134 then l0DotW (fun k ↦ w (12 + k)) c (o - 67)
+  else if o < 148 then
+    (Whir.conjVals (l0TotW (fun k ↦ w (12 + k)) c 3) (word 0 0 1)).getD (o - 134) 0
+  else l0TotW w c 3 + (Whir.conjVals (l0TotW (fun k ↦ w (12 + k)) c 3) (word 0 0 1)).getD 13 0
+
+theorem l0GroupW_mul (w c : ℕ → E) (g : ℕ) {i : ℕ} (h1 : 1 ≤ i) (h7 : i ≤ 7) :
+    l0GroupW w c g (2 * i - 1) = w i * c (8 * g + i) := by
+  rw [l0GroupW, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    show (2 * i - 1 + 1) / 2 = i by omega]
+
+theorem l0GroupW_sum (w c : ℕ → E) (g : ℕ) {i : ℕ} (h7 : i ≤ 7) :
+    l0GroupW w c g (2 * i) = l0SumW w c g i := by
+  rw [l0GroupW, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+    show 2 * i / 2 = i by omega]
+
+/-- With no zero lane, the leaf's cell `c` is the `c`-th hinted one. -/
+theorem l0Cell_zero (b c : ℕ) : l0Cell 0 b c = b + c := by
+  unfold l0Cell
+  rw [ite_eq_right (by omega)]
+  omega
+
+/-- A dot product with no zero lane ends `66` values on. -/
+theorem l0DotV_zero (D : ℕ) : l0DotV 0 D = D + 66 := by
+  show D + 50 + 2 * 8 - 1 + min 3 1 = D + 66
+  omega
+
+/-- **A level-0 dot product's atoms hold at its honest values**, with no zero lane: the twelve
+weights from `w` hold `wt`, the cells hold `cl` from the last one down, and the values from `D`
+are `l0DotW`'s. -/
+theorem l0Dot_honest {w b D : ℕ} {wt cl : ℕ → E} {σ : Val}
+    (hw : ∀ k < 12, σ (.n (w + k)) = wt k)
+    (hc : ∀ n < 32, σ (.n (l0Cell 0 b (31 - n))) = cl n)
+    (hσ : ∀ o < 67, σ (.n (D + o)) = l0DotW wt cl o) :
+    ∀ a, Stmt.atom a ∈ l0DotT 0 w b D → a.Holds rd σ := by
+  have hG : ∀ g < 4, ∀ q < 16 + min g 1, σ (.n (l0G D g + q)) = l0GroupW wt cl g q :=
+    fun g hg q hq ↦ by
+      rcases g with _ | g
+      · rw [show l0G D 0 + q = D + q by unfold l0G; omega, hσ q (by omega), l0DotW,
+          ite_eq_left (by omega)]
+      · rw [show l0G D (g + 1) + q = D + (17 * g + 16 + q) by unfold l0G; omega,
+          hσ _ (by omega), l0DotW, ite_eq_right (by omega),
+          show (17 * g + 16 + q + 1) / 17 = g + 1 by omega,
+          show (17 * g + 16 + q + 1) % 17 = q by omega]
+  have hT : ∀ g < 4, σ (.n (l0Tot 0 D g)) = l0TotW wt cl g := fun g hg ↦ by
+    rcases g with _ | g
+    · rw [show l0Tot 0 D 0 = l0G D 0 + 15 by unfold l0Tot l0M l0N; omega,
+        hG 0 (by omega) 15 (by omega)]
+      rfl
+    · rw [show l0Tot 0 D (g + 1) = l0G D (g + 1) + 16 by unfold l0Tot l0M l0N; omega,
+        hG _ hg 16 (by omega)]
+      rfl
+  intro a ha
+  obtain ⟨_, hb, ha⟩ := List.mem_flatten.mp ha
+  obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hb
+  have hg : g < 4 := List.mem_range.mp hg
+  have hM : l0M 0 g = 8 := by unfold l0M l0N; omega
+  unfold l0GroupT at ha
+  simp only [List.mem_append, List.mem_cons] at ha
+  rcases ha with ha | ha | ha
+  · -- a cell's product and the partial sum
+    obtain ⟨_, hb, ha⟩ := List.mem_flatten.mp ha
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
+    have hi : i < 8 := hM ▸ List.mem_range.mp hi
+    have hci : σ (.n (l0Cell 0 b (31 - (8 * g + i)))) = cl (8 * g + i) := hc _ (by omega)
+    rcases i with _ | i
+    · rw [ite_eq_left rfl] at ha
+      simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+      subst ha
+      show σ _ = σ _ * σ _
+      rw [hci, show σ (.n w) = wt 0 from hw 0 (by omega),
+        show σ (.n (l0G D g)) = l0GroupW wt cl g 0 from hG g hg 0 (by omega)]
+      rfl
+    · rw [ite_eq_right (Nat.succ_ne_zero i)] at ha
+      simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+      have e1 : σ (.n (l0G D g + 2 * (i + 1) - 1)) = wt (i + 1) * cl (8 * g + (i + 1)) := by
+        rw [show l0G D g + 2 * (i + 1) - 1 = l0G D g + (2 * (i + 1) - 1) by omega,
+          hG g hg _ (by omega), l0GroupW_mul _ _ _ (by omega) (by omega)]
+      have e2 : σ (.n (l0G D g + 2 * (i + 1))) = l0SumW wt cl g (i + 1) := by
+        rw [hG g hg _ (by omega), l0GroupW_sum _ _ _ (by omega)]
+      have ep : σ (.n (l0G D g + 2 * (i + 1) - 2)) = l0SumW wt cl g i := by
+        rw [show l0G D g + 2 * (i + 1) - 2 = l0G D g + 2 * i by omega, hG g hg _ (by omega),
+          l0GroupW_sum _ _ _ (by omega)]
+      rcases ha with rfl | rfl
+      · show σ _ = σ _ * σ _
+        rw [e1, hw _ (by omega), hci]
+      · show σ _ = σ _ + σ _
+        rw [e2, ep, e1]
+        rfl
+  · -- the group's product
+    obtain rfl := Stmt.atom.inj ha
+    show σ (.n (l0G D g + 2 * l0M 0 g - 1)) =
+      σ (.n (w + 8 + g)) * σ (.n (l0G D g + 2 * l0M 0 g - 1 - 1))
+    rw [show l0G D g + 2 * l0M 0 g - 1 = l0G D g + 15 by omega,
+      show l0G D g + 15 - 1 = l0G D g + 14 from rfl, hG g hg 15 (by omega),
+      hG g hg 14 (by omega), Nat.add_assoc w, hw _ (by omega)]
+    rfl
+  · -- the groups' sum
+    rcases g with _ | g
+    · rw [ite_eq_left rfl] at ha
+      exact absurd ha List.not_mem_nil
+    · rw [ite_eq_right (Nat.succ_ne_zero g)] at ha
+      simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+      subst ha
+      show σ (.n (l0G D (g + 1) + 2 * l0M 0 (g + 1) - 1 + 1)) =
+        σ (.n (l0Tot 0 D (g + 1 - 1))) + σ (.n (l0G D (g + 1) + 2 * l0M 0 (g + 1) - 1))
+      rw [show l0G D (g + 1) + 2 * l0M 0 (g + 1) - 1 = l0G D (g + 1) + 15 by omega,
+        show l0G D (g + 1) + 15 + 1 = l0G D (g + 1) + 16 from rfl, hG _ hg 16 (by omega),
+        hG _ hg 15 (by omega), Nat.add_sub_cancel, hT g (by omega)]
+      rfl
+
+/-- A level-0 dot product's atoms are exact: it has no hint. -/
+theorem l0DotT_exact {z w b D : ℕ} {σ : Val} :
+    ∀ a, Stmt.atom a ∈ l0DotT z w b D → a.Exact rd σ := by
+  intro a ha
+  obtain ⟨_, hb, ha⟩ := List.mem_flatten.mp ha
+  obtain ⟨g, -, rfl⟩ := List.mem_map.mp hb
+  unfold l0GroupT at ha
+  simp only [List.mem_append, List.mem_cons] at ha
+  rcases ha with ha | ha | ha
+  · obtain ⟨_, hb, ha⟩ := List.mem_flatten.mp ha
+    obtain ⟨i, -, rfl⟩ := List.mem_map.mp hb
+    split at ha <;>
+      simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+    · subst ha
+      trivial
+    · rcases ha with rfl | rfl <;> trivial
+  · obtain rfl := Stmt.atom.inj ha
+    trivial
+  · split at ha
+    · exact absurd ha List.not_mem_nil
+    · simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+      subst ha
+      trivial
+
+/-- Where a level-0 fold's parts start, with no zero lane. -/
+private theorem l0Fold_offs (D : ℕ) :
+    l0DotV 0 D = D + 66 ∧ l0D2 0 D = D + 67 ∧ l0DotV 0 (l0D2 0 D) = D + 133 ∧
+      l0Cj 0 D = D + 134 ∧ l0Val 0 D = D + 148 := by
+  have e1 := l0DotV_zero D
+  have e2 : l0D2 0 D = D + 67 := by unfold l0D2; omega
+  have e3 : l0DotV 0 (l0D2 0 D) = D + 133 := by
+    have := l0DotV_zero (l0D2 0 D)
+    omega
+  have e4 : l0Cj 0 D = D + 134 := by unfold l0Cj; omega
+  exact ⟨e1, e2, e3, e4, by unfold l0Val; omega⟩
+
+/-- **A level-0 fold's atoms hold at its honest values**, with no zero lane: the `24` weights
+from `w` hold `wt`, the cells hold `cl` from the last one down, and the values from `D` are
+`l0FoldW`'s. -/
+theorem l0Fold_honest {w b D : ℕ} {wt cl : ℕ → E} {σ : Val}
+    (hw : ∀ k < 24, σ (.n (w + k)) = wt k)
+    (hc : ∀ n < 32, σ (.n (l0Cell 0 b (31 - n))) = cl n)
+    (hσ : ∀ o < 149, σ (.n (D + o)) = l0FoldW wt cl o) :
+    ∀ a, Stmt.atom a ∈ l0FoldT 0 w b D → a.Holds rd σ := by
+  obtain ⟨e1, e2, e3, e4, e5⟩ := l0Fold_offs D
+  intro a ha
+  unfold l0FoldT at ha
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+  rcases ha with ((h | h) | h) | rfl
+  · exact l0Dot_honest (fun k hk ↦ hw k (by omega)) hc
+      (fun o ho ↦ by rw [hσ o (by omega), l0FoldW, ite_eq_left ho]) a h
+  · refine l0Dot_honest (wt := fun k ↦ wt (12 + k))
+      (fun k hk ↦ by rw [Nat.add_assoc]; exact hw _ (by omega)) hc (fun o ho ↦ ?_) a h
+    rw [e2, Nat.add_assoc, hσ _ (by omega), l0FoldW, ite_eq_right (by omega),
+      ite_eq_left (by omega), Nat.add_sub_cancel_left]
+  · rw [e3, e4] at h
+    refine Whir.allOk_atom (C := fun _ _ _ ↦ True)
+      (Whir.conjT_complete (x := l0TotW (fun k ↦ wt (12 + k)) cl 3) ?_ fun j hj ↦ ?_) a h
+    · rw [hσ 133 (by omega)]
+      rfl
+    · rw [Nat.add_assoc, hσ _ (by omega), l0FoldW, ite_eq_right (by omega),
+        ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
+  · show σ (.n (l0Val 0 D)) = σ (.n (l0DotV 0 D)) + σ (.n (l0Cj 0 D + 13))
+    rw [e5, e1, e4, show D + 134 + 13 = D + 147 from rfl, hσ 148 (by omega), hσ 66 (by omega),
+      hσ 147 (by omega)]
+    rfl
+
+/-- **A level-0 fold's atoms are exact at its honest values**: the conjugate's hinted limbs are
+its word's. -/
+theorem l0Fold_exact {w b D : ℕ} {wt cl : ℕ → E} {σ : Val}
+    (hσ : ∀ o < 149, σ (.n (D + o)) = l0FoldW wt cl o) :
+    ∀ a, Stmt.atom a ∈ l0FoldT 0 w b D → a.Exact rd σ := by
+  obtain ⟨-, -, e3, e4, -⟩ := l0Fold_offs D
+  intro a ha
+  unfold l0FoldT at ha
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
+  rcases ha with ((h | h) | h) | rfl
+  · exact l0DotT_exact a h
+  · exact l0DotT_exact a h
+  · rw [e3, e4] at h
+    simp only [conjT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at h
+    rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+      rfl | rfl
+    · show [σ (.n (D + 134)), σ (.n (D + 134 + 1))] =
+        [ofK ((σ (.n (D + 133))).limb 0), ofK ((σ (.n (D + 133))).limb 1)]
+      rw [show D + 134 + 1 = D + 135 from rfl, hσ 134 (by omega), hσ 135 (by omega),
+        hσ 133 (by omega)]
+      rfl
+    all_goals trivial
+  · trivial
+
 /-! ## `pcs_leaf0`'s frame -/
 
-/-- The value at offset `o` of `pcs_leaf0`'s packs: pack `o / 3` is `y`, `y` times the pair's
-second word, and the pair's cell. -/
-def packV (row : List K) (o : ℕ) : E :=
-  [word 0 1, word 0 1 * ofK (row.getD (2 * (o / 3) + 1) 0), rowCell row (o / 3)].getD (o % 3) 0
-
 /-- `pcs_leaf0`'s honest value of the number `k`: the arguments, then from the first value of each
-on, the row's `64` words, the packs, the padding's cells and the zero/padding run, the sponge, the
-fold's dot product, lane `l` the word `63 - l`, and the returned address. -/
+on, the row's `32` cells, the padding's cells and the zero/padding run, the sponge, the `24`
+weights `ws`, the fold of the cells by them (`l0FoldW`), and the returned address. -/
 def leaf0W (eqw query p : E) (row : List K) (ws : List E) (k : ℕ) : E :=
-  if k < val% «pcs_leaf0» "row[0]" then ([eqw, query] : List E).getD k 0
-  else if k < val% «pcs_leaf0» "packs" then ofK (row.getD (k - val% «pcs_leaf0» "row[0]") 0)
-  else if k < val% «pcs_leaf0» "pad_lo" then packV row (k - val% «pcs_leaf0» "packs")
+  if k < val% «pcs_leaf0» "cells[0]" then ([eqw, query] : List E).getD k 0
+  else if k < val% «pcs_leaf0» "pad_lo" then rowCell row (k - val% «pcs_leaf0» "cells[0]")
   else if k < val% «pcs_leaf0» "sponge" then
     ([padLo, closeHi, 1, 0, 0, 0, 0] : List E).getD (k - val% «pcs_leaf0» "pad_lo") 0
-  else if k < val% «pcs_leaf0» "dot" then
+  else if k < val% «pcs_leaf0» "weights" then
     spV (leafMsg row 32 [padLo, closeHi]) 4 (k - val% «pcs_leaf0» "sponge")
+  else if k < val% «pcs_leaf0» "dot" then ws.getD (k - val% «pcs_leaf0» "weights") 0
   else if k < val% «pcs_leaf0» "node" then
-    dotV (fun l ↦ ws.getD l 0) (fun l ↦ ofK (row.getD (63 - l) 0)) (k - val% «pcs_leaf0» "dot")
+    l0FoldW (fun j ↦ ws.getD j 0) (fun n ↦ rowCell row (31 - n)) (k - val% «pcs_leaf0» "dot")
   else p
 
 /-- **`pcs_leaf0`'s honest frame.** -/
@@ -391,90 +618,51 @@ section Leaf0
 
 variable {eqw query p : E} {row : List K} {ws : List E}
 
-theorem leaf0Val_row {j : ℕ} (hj : j < 64) :
-    leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "row[0]" + j)) = ofK (row.getD j 0) := by
+theorem leaf0Val_row {j : ℕ} (hj : j < 32) :
+    leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "cells[0]" + j)) = rowCell row j := by
   show leaf0W eqw query p row ws (2 + j) = _
   rw [leaf0W, ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
-
-theorem leaf0Val_pack {o : ℕ} (ho : o < 96) :
-    leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "packs" + o)) = packV row o := by
-  show leaf0W eqw query p row ws (66 + o) = _
-  rw [leaf0W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
-    Nat.add_sub_cancel_left]
 
 theorem leaf0Val_pad {i : ℕ} (hi : i < 7) :
     leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "pad_lo" + i)) =
       ([padLo, closeHi, 1, 0, 0, 0, 0] : List E).getD i 0 := by
-  show leaf0W eqw query p row ws (162 + i) = _
-  rw [leaf0W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
-    ite_eq_left (by omega), Nat.add_sub_cancel_left]
+  show leaf0W eqw query p row ws (34 + i) = _
+  rw [leaf0W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+    Nat.add_sub_cancel_left]
 
 theorem leaf0Val_sp {o : ℕ} (ho : o < 79) :
     leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "sponge" + o)) =
       spV (leafMsg row 32 [padLo, closeHi]) 4 o := by
-  show leaf0W eqw query p row ws (169 + o) = _
+  show leaf0W eqw query p row ws (41 + o) = _
+  rw [leaf0W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_left (by omega), Nat.add_sub_cancel_left]
+
+theorem leaf0Val_wt {k : ℕ} (hk : k < 24) :
+    leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "weights" + k)) = ws.getD k 0 := by
+  show leaf0W eqw query p row ws (120 + k) = _
   rw [leaf0W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
     ite_eq_right (by omega), ite_eq_left (by omega), Nat.add_sub_cancel_left]
 
-theorem leaf0Val_dot {o : ℕ} (ho : o < 191) :
+theorem leaf0Val_fold {o : ℕ} (ho : o < 149) :
     leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "dot" + o)) =
-      dotV (fun l ↦ ws.getD l 0) (fun l ↦ ofK (row.getD (63 - l) 0)) o := by
-  show leaf0W eqw query p row ws (248 + o) = _
+      l0FoldW (fun j ↦ ws.getD j 0) (fun n ↦ rowCell row (31 - n)) o := by
+  show leaf0W eqw query p row ws (144 + o) = _
   rw [leaf0W, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
     ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
     Nat.add_sub_cancel_left]
-
-/-- `pcs_leaf0`'s packs hold at the honest frame. -/
-theorem leaf0_packs :
-    ∀ a, Stmt.atom a ∈ pl0PacksT → a.Holds rd (leaf0Val eqw query p row ws) := by
-  intro a ha
-  obtain ⟨_, hb, ha⟩ := List.mem_flatten.mp ha
-  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
-  have hi := List.mem_range.mp hi
-  have w0 : leaf0Val eqw query p row ws (.n (2 + 2 * i)) = ofK (row.getD (2 * i) 0) :=
-    leaf0Val_row (by omega)
-  have w1 : leaf0Val eqw query p row ws (.n (2 + 2 * i + 1)) = ofK (row.getD (2 * i + 1) 0) := by
-    rw [Nat.add_assoc]
-    exact leaf0Val_row (by omega)
-  have q0 : leaf0Val eqw query p row ws (.n (66 + 3 * i)) = word 0 1 := by
-    rw [leaf0Val_pack (by omega), packV, Nat.mul_mod_right]
-    rfl
-  have q1 : leaf0Val eqw query p row ws (.n (66 + 3 * i + 1)) =
-      word 0 1 * ofK (row.getD (2 * i + 1) 0) := by
-    rw [Nat.add_assoc, leaf0Val_pack (by omega), packV, show (3 * i + 1) / 3 = i by omega,
-      show (3 * i + 1) % 3 = 1 by omega]
-    rfl
-  have q2 : leaf0Val eqw query p row ws (.n (66 + 3 * i + 2)) = rowCell row i := by
-    rw [Nat.add_assoc, leaf0Val_pack (by omega), packV, show (3 * i + 2) / 3 = i by omega,
-      show (3 * i + 2) % 3 = 2 by omega]
-    rfl
-  simp only [l0PackT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-  rcases ha with rfl | rfl | rfl | rfl
-  · show IsInK _ ∧ IsInK _
-    rw [w0, w1]
-    exact ⟨ofK_isInK _, ofK_isInK _⟩
-  · exact q0
-  · show _ = _ * _
-    rw [q1, q0, w1]
-  · show _ = _ + _
-    rw [q2, w0, q1, word_y, ofK_add_y_mul_ofK]
-    rfl
 
 theorem leaf0Val_padAt {i : ℕ} (hi : i < 7) {x : E}
     (hx : ([padLo, closeHi, 1, 0, 0, 0, 0] : List E).getD i 0 = x) :
     leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "pad_lo" + i)) = x :=
   (leaf0Val_pad hi).trans hx
 
-/-- `pcs_leaf0`'s message cells: the row's packed cells, then the padding's two. -/
+/-- `pcs_leaf0`'s message cells: the row's cells, then the padding's two. -/
 theorem leaf0Val_msg {m : ℕ} (hm : m < 34) :
     leaf0Val eqw query p row ws (.n (pl0Pk m)) = leafMsg row 32 [padLo, closeHi] m := by
   by_cases h : m < 32
-  · rw [pl0Pk, ite_eq_left h, show 68 + 3 * m = 66 + (3 * m + 2) by omega,
-      leaf0Val_pack (by omega), packV, show (3 * m + 2) / 3 = m by omega,
-      show (3 * m + 2) % 3 = 2 by omega, leafMsg, ite_eq_left h]
-    rfl
-  · rw [pl0Pk, ite_eq_right h, show 130 + m = 162 + (m - 32) by omega, leaf0Val_pad (by omega),
-      leafMsg, ite_eq_right h]
+  · rw [pl0Pk, leaf0Val_row h, leafMsg, ite_eq_left h]
+  · rw [pl0Pk, show 2 + m = 34 + (m - 32) by omega, leaf0Val_pad (by omega), leafMsg,
+      ite_eq_right h]
     obtain ⟨j, hj⟩ : ∃ j, m - 32 = j := ⟨_, rfl⟩
     rw [hj]
     have hj2 : j < 2 := by omega
@@ -484,13 +672,13 @@ theorem leaf0Val_msg {m : ℕ} (hm : m < 34) :
 theorem leaf0Val_zeros :
     ∀ i < 4, leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "pad_run" + 1 + i)) = 0 :=
   fun i hi ↦ by
-    rw [show 164 + 1 + i = 162 + (3 + i) by omega]
+    rw [show 36 + 1 + i = 34 + (3 + i) by omega]
     refine leaf0Val_padAt (by omega) ?_
     interval_cases i <;> rfl
 
 /-- `pcs_leaf0`'s sponge holds at the honest frame. -/
 theorem leaf0_sponge :
-    ∀ a, Stmt.atom a ∈ spongeT pl0Pk 164 169 4 → a.Holds rd (leaf0Val eqw query p row ws) :=
+    ∀ a, Stmt.atom a ∈ spongeT pl0Pk 36 41 4 → a.Holds rd (leaf0Val eqw query p row ws) :=
   sponge_honest (fun m hm ↦ leaf0Val_msg (by omega))
     (leafMsg_limb2 row 32 (by
       intro x hx
@@ -532,15 +720,33 @@ private theorem leaf0_copy :
   have h2 : leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "node")) = p := rfl
   exact h1.trans h2.symm
 
-private theorem leaf0_dot (hws : ws.length = 64) (heqw : WordsAt rd eqw ws) :
-    ∀ a, Stmt.atom a ∈ l0DotT 0 248 (.n 0) 2 → a.Holds rd (leaf0Val eqw query p row ws) :=
-  dot_honest (eqw := .n 0) (D := 248) (n := 64) (e := fun l ↦ ws.getD l 0)
-    (ln := fun l ↦ ofK (row.getD (63 - l) 0)) (fun l hl ↦ heqw l (by omega))
-    (fun l hl ↦ leaf0Val_row (j := 63 - l) (by omega)) (fun o ho ↦ leaf0Val_dot (by omega))
+/-- The weights loaded are the table's words. -/
+private theorem leaf0_load (hws : ws.length = 24) (heqw : WordsAt rd eqw ws) :
+    ∀ a, Stmt.atom a ∈ l0LoadT (.n 0) 120 eqw0 → a.Holds rd (leaf0Val eqw query p row ws) := by
+  intro a ha
+  obtain ⟨c, hc, h⟩ := List.mem_map.mp ha
+  cases h
+  have hc : c < 24 := List.mem_range.mp hc
+  show LoadHolds rd (leaf0Val eqw query p row ws (.n 0)) c
+    (leaf0Val eqw query p row ws (.n (120 + c)))
+  rw [leaf0Val_wt hc, show leaf0Val eqw query p row ws (.n 0) = eqw from rfl]
+  exact heqw c (by omega)
+
+/-- The frame's cells, from the last one down, as the fold reads them. -/
+private theorem leaf0Val_cell {n : ℕ} (hn : n < 32) :
+    leaf0Val eqw query p row ws (.n (l0Cell 0 2 (31 - n))) = rowCell row (31 - n) := by
+  rw [l0Cell_zero]
+  exact leaf0Val_row (by omega)
+
+/-- `pcs_leaf0`'s fold holds at the honest frame. -/
+theorem leaf0_fold :
+    ∀ a, Stmt.atom a ∈ l0FoldT 0 120 2 144 → a.Holds rd (leaf0Val eqw query p row ws) :=
+  l0Fold_honest (fun _ hk ↦ leaf0Val_wt hk) (fun _ hn ↦ leaf0Val_cell hn)
+    (fun _ ho ↦ leaf0Val_fold ho)
 
 /-- **`pcs_leaf0`'s atoms hold at the honest frame**, where the table's words, the query's fold
 cell and the returned address do. -/
-theorem leaf0A_honest (hws : ws.length = 64) (heqw : WordsAt rd eqw ws)
+theorem leaf0A_honest (hws : ws.length = 24) (heqw : WordsAt rd eqw ws)
     (hfold : LoadHolds rd query qFold
       (leaf0Val eqw query p row ws (.n (val% «pcs_leaf0» "fold"))))
     (hF : (Atom.frameAddr (.n (val% «pcs_leaf0» "node"))
@@ -550,34 +756,34 @@ theorem leaf0A_honest (hws : ws.length = 64) (heqw : WordsAt rd eqw ws)
   intro a ha
   simp only [pcsLeaf0A, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
     Stmt.atom.injEq] at ha
-  rcases ha with (((((rfl | ha) | rfl | rfl) | ha) | ha) | ha) | rfl | rfl | rfl
+  rcases ha with (((((rfl | rfl | rfl) | ha) | ha) | ha) | ha) | rfl | rfl | rfl
   · trivial
-  · exact leaf0_packs a ha
   · exact leaf0_padLo
   · exact leaf0_closeHi
   · exact leaf0_padRun a ha
   · exact leaf0_sponge a ha
-  · exact leaf0_dot hws heqw a ha
+  · exact leaf0_load hws heqw a ha
+  · exact leaf0_fold a ha
   · exact hfold
   · exact hF
   · exact leaf0_copy
 
-/-- `pcs_leaf0`'s atoms are exact: its one hint is a witness. -/
-theorem leaf0A_exact {σ : Val} : ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Exact rd σ := by
+/-- `pcs_leaf0`'s atoms are exact at the honest frame. -/
+theorem leaf0A_exact :
+    ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Exact rd (leaf0Val eqw query p row ws) := by
   intro a ha
   simp only [pcsLeaf0A, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
     Stmt.atom.injEq] at ha
-  rcases ha with (((((rfl | ha) | rfl | rfl) | ha) | ha) | ha) | rfl | rfl | rfl
+  rcases ha with (((((rfl | rfl | rfl) | ha) | ha) | ha) | ha) | rfl | rfl | rfl
   · trivial
-  · obtain ⟨_, hb, ha⟩ := List.mem_flatten.mp ha
-    obtain ⟨i, -, rfl⟩ := List.mem_map.mp hb
-    simp only [l0PackT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-    rcases ha with rfl | rfl | rfl | rfl <;> trivial
   · trivial
   · trivial
   · exact oqPadT_exact a ha
   · exact spongeT_exact a ha
-  · exact dotT_exact a ha
+  · obtain ⟨c, -, h⟩ := List.mem_map.mp ha
+    cases h
+    trivial
+  · exact l0Fold_exact (fun _ ho ↦ leaf0Val_fold ho) a ha
   · trivial
   · trivial
   · trivial
@@ -896,16 +1102,16 @@ def leafFoldV (i : ℕ) : ℕ := if i = 0 then val% «pcs_leaf0» "fold" else va
 /-- The atoms of level `i`'s leaf function. -/
 def leafA (i : ℕ) : List Stmt := if i = 0 then pcsLeaf0A else pcsLeaf1A
 
-/-- The values the row's hint writes: `64` words at level `0`, `48` cells later. -/
+/-- The values the row's hint writes: `32` cells at level `0`, `48` later. -/
 def leafHintVs (i : ℕ) : List V :=
-  (List.range (if i = 0 then 64 else 48)).map fun j ↦ .n (2 + j)
+  (List.range (if i = 0 then 32 else 48)).map fun j ↦ .n (2 + j)
 
 /-- **The honest frame of level `i`'s leaf function**: `eqw`, `query` the arguments, `p` the
 returned address, `row` the leaf's words, `ws` the words of the table at `eqw`. -/
 def leafVal (i : ℕ) (eqw query p : E) (row : List K) (ws : List E) : Val :=
   if i = 0 then leaf0Val eqw query p row ws else leaf1Val eqw query p row ws
 
-/-- The fold the honest frame holds: the dot product of the row's lanes with `ws`. -/
+/-- The fold the honest frame holds: the row's fold by the words `ws`. -/
 def leafFoldW (i : ℕ) (row : List K) (ws : List E) : E :=
   leafVal i 0 0 0 row ws (.n (leafFoldV i))
 
@@ -916,6 +1122,13 @@ def leafRunW (i : ℕ) (row : List K) : List E :=
 section Leaf
 
 variable {i : ℕ} {eqw query p : E} {row : List K} {ws : List E}
+
+/-- Level `0`'s frame is `pcs_leaf0`'s. The proofs rewrite by it: the kernel compares a value of
+`leafVal 0` with `leaf0Val`'s slowly, one if-chain a step behind the other. -/
+theorem leafVal_zero : leafVal 0 eqw query p row ws = leaf0Val eqw query p row ws := by
+  rw [leafVal, ite_eq_left rfl]
+
+theorem leafFoldV_zero : leafFoldV 0 = val% «pcs_leaf0» "fold" := rfl
 
 theorem leafVal_succ (i : ℕ) :
     leafVal (i + 1) eqw query p row ws = leaf1Val eqw query p row ws := by
@@ -947,13 +1160,6 @@ theorem leafVal_addr : leafVal i eqw query p row ws (.n (leafAddrV i)) = p := by
 theorem leafVal_ret : leafVal i eqw query p row ws (.n (leafAddrV i + 1)) = p := by
   rcases i with _ | i <;> rfl
 
-/-- The fold in `pcs_leaf0`'s honest frame: the dot product's last sum. -/
-theorem leafFoldW_zero (row : List K) (ws : List E) :
-    leafFoldW 0 row ws =
-      dotAccW (fun l ↦ ws.getD l 0) (fun l ↦ ofK (row.getD (63 - l) 0)) 63 :=
-  (leaf0Val_dot (eqw := 0) (query := 0) (p := 0) (row := row) (ws := ws) (o := 190)
-    (by omega)).trans (dotV_acc _ _ 63)
-
 /-- The fold in `pcs_leaf1`'s honest frame: the dot product's last sum. -/
 theorem leafFoldW_succ (i : ℕ) (row : List K) (ws : List E) :
     leafFoldW (i + 1) row ws = dotAccW (fun l ↦ ws.getD l 0) (laneW row) 31 := by
@@ -963,9 +1169,10 @@ theorem leafFoldW_succ (i : ℕ) (row : List K) (ws : List E) :
 
 theorem leafVal_fold : leafVal i eqw query p row ws (.n (leafFoldV i)) = leafFoldW i row ws := by
   rcases i with _ | i
-  · exact (leaf0Val_dot (eqw := eqw) (query := query) (p := p) (row := row) (ws := ws)
-      (o := 190) (by omega)).trans (leaf0Val_dot (eqw := 0) (query := 0) (p := 0) (row := row)
-      (ws := ws) (o := 190) (by omega)).symm
+  · rw [leafFoldW, leafVal_zero, leafVal_zero, leafFoldV_zero]
+    exact (leaf0Val_fold (eqw := eqw) (query := query) (p := p) (row := row) (ws := ws)
+      (o := 148) (by omega)).trans (leaf0Val_fold (eqw := 0) (query := 0) (p := 0) (row := row)
+      (ws := ws) (o := 148) (by omega)).symm
   · rw [leafFoldW, leafVal_succ, leafVal_succ, leafFoldV_succ]
     exact (leaf1Val_dot (eqw := eqw) (query := query) (p := p) (row := row) (ws := ws)
       (o := 94) (by omega)).trans (leaf1Val_dot (eqw := 0) (query := 0) (p := 0) (row := row)
@@ -983,8 +1190,8 @@ theorem leafVal_run {c : ℕ} (hc : c < 13) :
   · have e : ∀ (eqw query p : E) (ws : List E),
         leafVal 0 eqw query p row ws (.n (leafOut 0 + c)) =
           spV (leafMsg row 32 [padLo, closeHi]) 4 (66 + c) := fun eqw query p ws ↦ by
-      show leaf0Val eqw query p row ws (.n (235 + c)) = _
-      rw [show 235 + c = 169 + (66 + c) by omega]
+      show leaf0Val eqw query p row ws (.n (107 + c)) = _
+      rw [show 107 + c = 41 + (66 + c) by omega]
       exact leaf0Val_sp (by omega)
     exact (e _ _ _ _).trans (e _ _ _ _).symm
   · have e : ∀ (eqw query p : E) (ws : List E),
@@ -997,19 +1204,18 @@ theorem leafVal_run {c : ℕ} (hc : c < 13) :
 
 /-- **The honest frame's hinted cells are the row's**, as the prover lays them out. -/
 theorem leafVal_hint (hrow : row.length = rowLen (levelBase i) (levelFolds i)) :
-    (leafHintVs i).map (leafVal i eqw query p row ws) =
-      LeanVM.Guest.Prover.leafCells (decide (i = 0)) row := by
+    (leafHintVs i).map (leafVal i eqw query p row ws) = LeanVM.Guest.Prover.leafCells row := by
   rcases i with _ | i
   · have h64 : row.length = 64 := hrow
-    show ((List.range 64).map fun j ↦ V.n (2 + j)).map (leaf0Val eqw query p row ws) =
-      row.map ofK
-    refine List.ext_getElem (by simp [h64]) fun j h1 h2 ↦ ?_
-    have hj : j < 64 := by simpa using h1
-    simp only [List.getElem_map, List.getElem_range]
-    rw [leaf0Val_row hj, List.getD_eq_getElem _ _ (by omega)]
+    have e : LeanVM.Guest.Prover.leafCells row = (List.range 32).map (rowCell row) := by
+      show (List.range (row.length / 2)).map (rowCell row) = _
+      rw [h64]
+    rw [e]
+    show ((List.range 32).map fun j ↦ V.n (2 + j)).map (leaf0Val eqw query p row ws) = _
+    rw [List.map_map]
+    exact List.map_congr_left fun j hj ↦ leaf0Val_row (List.mem_range.mp hj)
   · have h96 : row.length = 96 := hrow
-    have e : LeanVM.Guest.Prover.leafCells (decide (i + 1 = 0)) row =
-        (List.range 48).map (rowCell row) := by
+    have e : LeanVM.Guest.Prover.leafCells row = (List.range 48).map (rowCell row) := by
       show (List.range (row.length / 2)).map (rowCell row) = _
       rw [h96]
     rw [e]
@@ -1020,7 +1226,7 @@ theorem leafVal_hint (hrow : row.length = rowLen (levelBase i) (levelFolds i)) :
 /-- **Every atom of the body holds at the honest frame**, where the table's words at `eqw`, the
 fold in the query's fold cell and the returned address do. -/
 theorem leafA_honest (_hrow : row.length = rowLen (levelBase i) (levelFolds i))
-    (hws : ws.length = 2 ^ levelFolds i) (heqw : WordsAt rd eqw ws)
+    (hws : ws.length = foldTabLen (levelBase i) (levelFolds i)) (heqw : WordsAt rd eqw ws)
     (hfold : LoadHolds rd query qFold (leafFoldW i row ws))
     (hF : (Atom.frameAddr (.n (leafAddrV i))
       ((List.range 13).map fun c ↦ V.n (leafOut i + c))).Holds rd
@@ -1028,7 +1234,9 @@ theorem leafA_honest (_hrow : row.length = rowLen (levelBase i) (levelFolds i))
     ∀ a, Stmt.atom a ∈ leafA i → a.Holds rd (leafVal i eqw query p row ws) := by
   rw [← leafVal_fold (eqw := eqw) (query := query) (p := p)] at hfold
   rcases i with _ | i
-  · exact leaf0A_honest hws heqw hfold hF
+  · rw [leafVal_zero, leafFoldV_zero] at hfold
+    rw [leafVal_zero] at hF ⊢
+    exact leaf0A_honest hws heqw hfold hF
   · rw [leafVal_succ, leafFoldV_succ] at hfold
     rw [leafAddrV_succ, leafOut_succ, leafVal_succ] at hF
     rw [leafA_succ, leafVal_succ]
@@ -1052,9 +1260,8 @@ theorem leafRunW_node (hrow : row.length = rowLen (levelBase i) (levelFolds i)) 
     have hcells : spCells pl0Pk 4 (leaf0Val 0 0 0 row []) =
         (List.range 32).map (rowCell row) ++ [padLo, closeHi] := by
       rw [spCells, show (17 * 4 + 1) / 2 = 32 + 2 from rfl, List.range_add, List.map_append]
-      refine congrArg₂ (· ++ ·) (List.map_congr_left fun m hm ↦ ?_) rfl
-      have hm := List.mem_range.mp hm
-      rw [leaf0Val_msg (by omega), leafMsg, ite_eq_left hm]
+      exact congrArg₂ (· ++ ·)
+        (List.map_congr_left fun m hm ↦ leaf0Val_row (List.mem_range.mp hm)) rfl
     have hbytes : cellsBytes ((List.range 32).map (rowCell row)) = row.flatMap K.toBytes :=
       cellsBytes_packed row 32 h64
     have hdig := leafDigest_cells (z := 2) hbytes (by rw [h64]; decide) (by rw [h64]) pad2_bytes
@@ -1078,37 +1285,29 @@ theorem leafRunW_node (hrow : row.length = rowLen (levelBase i) (levelFolds i)) 
     exact (hS ⟨j, by omega⟩).trans
       ((digestOdd_digest320Of _ ⟨j, by omega⟩ hj).trans (by rw [hdig]))
 
-/-- **The honest frame's fold over the eq table of the level's challenges is the row's fold.** -/
+/-- **The honest frame's fold over what the level's rows fold by is the row's fold**: at level `0`
+by the fold's soundness at the honest frame (`l0Fold_sound`), later the dot product with the eq
+table. -/
 theorem leafFoldW_eqw (hrow : row.length = rowLen (levelBase i) (levelFolds i)) {alphas : List E}
     (hal : alphas.length = levelFolds i) :
-    leafFoldW i row ((List.range (2 ^ levelFolds i)).map fun l ↦ (eqKernel alphas).getD l 0) =
+    leafFoldW i row (foldTabW (levelBase i) alphas) =
       foldRow (lanesOf (levelBase i) row) alphas := by
-  obtain ⟨ws', hw'⟩ : ∃ ws' : List E,
-      ws' = (List.range (2 ^ levelFolds i)).map fun l ↦ (eqKernel alphas).getD l 0 := ⟨_, rfl⟩
-  have hws : ∀ l < 2 ^ levelFolds i, ws'.getD l 0 = (eqKernel alphas).getD l 0 := fun l hl ↦ by
-    rw [hw', List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hl]
-    rfl
-  rw [← hw']
   rcases i with _ | i
   · have h64 : row.length = 64 := hrow
     have hal6 : alphas.length = 6 := hal
-    have hlen : (lanesOf 1 row).length = 2 ^ alphas.length := by
-      rw [hal6]
-      show (row.reverse.map ofK).length = 64
-      rw [List.length_map, List.length_reverse, h64]
-    have hlane : ∀ l < 64, (lanesOf 1 row).getD l 0 = ofK (row.getD (63 - l) 0) := fun l hl ↦ by
-      show (row.reverse.map ofK).getD l 0 = _
-      rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_reverse (by omega), h64,
-        show 64 - 1 - l = 63 - l by omega, List.getD_eq_getElem?_getD,
-        List.getElem?_eq_getElem (by omega)]
-      rfl
-    refine (leafFoldW_zero row ws').trans ((dotAccW_eq_sum _ _ (n := 64) (by omega)).trans ?_)
-    rw [show foldRow (lanesOf (levelBase 0) row) alphas = foldRow (lanesOf 1 row) alphas from rfl,
-      foldRow_eq_sum _ _ hlen, hal6, show (2 : ℕ) ^ 6 = 64 from rfl]
-    refine Finset.sum_congr rfl fun l hl ↦ ?_
-    have hl := Finset.mem_range.mp hl
-    show ws'.getD l 0 * ofK (row.getD (63 - l) 0) = _
-    rw [hws l hl, hlane l hl]
+    have hP : ∀ a, Stmt.atom a ∈ l0PrepT 0 2 →
+        a.Holds (fun _ ↦ none) (leaf0Val 0 0 0 row (l0Weights alphas)) := l0Prep_zero
+    have hr : l0Row 0 2 (leaf0Val 0 0 0 row (l0Weights alphas)) = row :=
+      l0Row_of_hint (by decide) h64 rfl hP fun j hj ↦
+        (leaf0Val_row (show j < 32 from hj)).trans (by rw [Nat.zero_div, Nat.zero_add])
+    have h := l0Fold_sound (rd := fun _ ↦ none) (z := 0) (w := 120) (b := 2) (D := 144)
+      (by decide) leaf0_fold hP
+      (fun c hc ↦ by rw [l0Cell_zero, leaf0Val_row hc]; exact rowCell_limb2 row c) hal6
+      (fun k hk ↦ leaf0Val_wt hk)
+    rw [hr] at h
+    rw [foldTabW, ite_eq_left (show levelBase 0 = 1 from rfl), leafFoldW, leafVal_zero,
+      leafFoldV_zero]
+    exact h
   · have h96 : row.length = 96 := hrow
     have hal5 : alphas.length = 5 := hal
     have hlen : (lanesOf 0 row).length = 2 ^ alphas.length := by
@@ -1118,14 +1317,14 @@ theorem leafFoldW_eqw (hrow : row.length = rowLen (levelBase i) (levelFolds i)) 
     have hlane : ∀ l < 32, (lanesOf 0 row).getD l 0 = laneW row l := fun l hl ↦ by
       show (extRow row).getD l 0 = _
       rw [getD_extRow row l (by omega), laneW_eq]
-    refine (leafFoldW_succ i row ws').trans ((dotAccW_eq_sum _ _ (n := 32) (by omega)).trans ?_)
+    refine (leafFoldW_succ i row _).trans ((dotAccW_eq_sum _ _ (n := 32) (by omega)).trans ?_)
     rw [show foldRow (lanesOf (levelBase (i + 1)) row) alphas = foldRow (lanesOf 0 row) alphas
         from rfl,
       foldRow_eq_sum _ _ hlen, hal5, show (2 : ℕ) ^ 5 = 32 from rfl]
     refine Finset.sum_congr rfl fun l hl ↦ ?_
     have hl := Finset.mem_range.mp hl
-    show ws'.getD l 0 * laneW row l = _
-    rw [hws l hl, hlane l hl]
+    show (eqKernel alphas).getD l 0 * laneW row l = _
+    rw [hlane l hl]
 
 end Leaf
 

@@ -125,7 +125,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   simp only [Atom.Holds] at gQueries gOod nLo nHi
   simp only [Nat.reduceAdd, Nat.reduceSub] at hst3 hk3 hch3 hiz htc hpw haddr3
   refine ⟨hret.symm, fun S st hG hst hS hls hwt hsp ↦ ?_⟩
-  obtain ⟨κ, hκ11, hκ, L, hrd⟩ := id hG
+  obtain ⟨κ, hκ8, hκ, L, hrd⟩ := id hG
   -- the level's numbers
   have hin : i < levelCount n := by omega
   have hrow := levelTables h16 h32 hin
@@ -149,8 +149,8 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   have eGrind : σ (.n 7) = gen ^ levelFoldGrind n i := loadHolds_unique lGrind sGrind
   have eSqz : σ (.n 8) = gen ^ (levelSqueezes n i - 2) := loadHolds_unique lSqz sSqz
   have hSq2 := levelSqueezes_two h16 h32 hin
-  have eSq : σ (.n 173) = gen ^ levelSqueezes n i := by
-    rw [show σ (.n 173) = σ (.n 8) * σ (.n 172) from mSq, show σ (.n 172) = word 4 0 from cTwo,
+  have eSq : σ (.n 183) = gen ^ levelSqueezes n i := by
+    rw [show σ (.n 183) = σ (.n 8) * σ (.n 182) from mSq, show σ (.n 182) = word 4 0 from cTwo,
       eSqz, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide), ← pow_add,
       Nat.sub_add_cancel hSq2]
   have eMusel : σ (.n 9) = gen ^ (mu - pcsMuMin) := loadHolds_unique lMusel sMusel
@@ -160,7 +160,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   -- the fold rounds
   rw [eFold] at hfd
   obtain ⟨rounds, hlen, hreads, as, claim', S', hrun, hA, p, hp, hfr⟩ :=
-    foldDispatch_sound hle L hκ hκ11 hrd hfd eGrind hGlt
+    foldDispatch_sound hle L hκ hκ8 hrd hfd eGrind hGlt
       (lt_of_lt_of_le (levelFold_lt i) (by unfold ordG; omega)) (eFs ▸ hS) hwt
   simp only [List.cons.injEq, and_true] at hfr
   obtain ⟨eP1, eCur1, eClaim1⟩ := hfr
@@ -244,7 +244,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   obtain ⟨hw0, hpow⟩ := challengeLanesT_values hcl (Tables.runOf_cells01 rK2).1
     (Tables.runOf_cells01 rK2).2
   -- the query grind
-  obtain ⟨hlow, -⟩ := gcInline_sound hκ hκ11 L hrd (b := queryGrind) (by decide) hwt hgc
+  obtain ⟨hlow, -⟩ := gcInline_sound hκ hκ8 L hrd (b := queryGrind) (by decide) hwt hgc
   have hgok : ((oodPt ⟨S', []⟩ x0 x1 mu).2.absorb y0 dsObserve).GrindOk Whir.queryGrindingBits
       nn := by
     refine (grindOk_iff nn).mpr ?_
@@ -252,7 +252,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
     rw [show σ (.n 118) = _ from hpow] at this
     exact this
   -- the positions
-  have hptr2 : PtrOf rd (σ (.n 171)) Qs := (addrT_stateAt (by simp) haddr2 rK2).ptrOf
+  have hptr2 : PtrOf rd (σ (.n 181)) Qs := (addrT_stateAt (by simp) haddr2 rK2).ptrOf
   have hdP : pairDepth (levelPair n i) = depth := hPD
   have hcP : pairCap (levelPair n i) = levelCapDepth n i := hPC
   have hP1 : 1 ≤ 192 / depth := hdP ▸ pairDepth_pos hPlt
@@ -273,26 +273,26 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   set F3 : Fs := ((⟨Qs, []⟩ : Fs).squeezeN (sqCount (192 / depth) Q - 1)).2 with hF3
   have hF3e : F3 = ⟨F3.state, []⟩ := fs_of_pend (squeezeN_pend rfl _)
   have hk3' : Stmt.HoldsList C rd σ
-      [permA (rateIns 0 [] 57 ++ vRun 175 5) (vRun 180 13) 57] True fun _ ↦ True := by
+      [permA (rateIns 0 [] 57 ++ vRun 185 5) (vRun 190 13) 57] True fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk3
-  have rK3 : RunOf σ (vRun 180 13) F3.perm := by
+  have rK3 : RunOf σ (vRun 190 13) F3.perm := by
     rw [hF3e]
     refine Tables.perm_ptr (z := 57) (rate := rateIns 0 [] 57) (pend := []) rfl (fun _ ↦ ?_)
-      (p := .n 174) (by rw [eP3]; exact ht') hst3 ⟨_, hk3'⟩
+      (p := .n 184) (by rw [eP3]; exact ht') hst3 ⟨_, hk3'⟩
     exact rateIns_words (ps := []) (rate := []) (z := 57) (by simp) (by simp) hpad (by omega)
       (by simp [pendCells])
-  set lam := σ (.n 195) with hlam
+  set lam := σ (.n 205) with hlam
   have hlamv : lam = F3.squeeze.1 := Tables.runOf_challenge rK3 hch3
-  have hptr3 : PtrOf rd (σ (.n 214)) F3.squeeze.2.state :=
+  have hptr3 : PtrOf rd (σ (.n 224)) F3.squeeze.2.state :=
     (addrT_stateAt (by simp) haddr3 rK3).ptrOf
   -- `λ`'s inverse and the scale
-  have hzv : σ (.n 197) = zeroOf lam :=
+  have hzv : σ (.n 207) = zeroOf lam :=
     zeroOf_of_meaning ((is_zero_iff rd _ _).mp (hle _ _ _ hiz))
-  have hinv : lam ≠ 0 → σ (.n 199) = lam⁻¹ := fun hne ↦ by
-    have e : (1 : E) = σ (.n 199) * lam := by
-      have h1 : σ (.n 196) = σ (.n 199) * σ (.n 198) := mInv
-      rw [show σ (.n 196) = word 1 0 from cOne, word_one,
-        show σ (.n 198) = lam + σ (.n 197) from aLamSum, hzv, zeroOf_eq_zero hne, add_zero] at h1
+  have hinv : lam ≠ 0 → σ (.n 209) = lam⁻¹ := fun hne ↦ by
+    have e : (1 : E) = σ (.n 209) * lam := by
+      have h1 : σ (.n 206) = σ (.n 209) * σ (.n 208) := mInv
+      rw [show σ (.n 206) = word 1 0 from cOne, word_one,
+        show σ (.n 208) = lam + σ (.n 207) from aLamSum, hzv, zeroOf_eq_zero hne, add_zero] at h1
       exact h1
     exact eq_inv_of_mul_eq_one_left e.symm
   obtain ⟨mq, hmq, emq, epw⟩ := (pcs_power_holds rd _ _).mp (hle _ _ _ hpw)
@@ -300,19 +300,19 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   obtain rfl : Q = mq := gen_pow_inj (by have hq : Q < 2 ^ 9 := hQlt; omega)
     (by have : mq < 2 ^ 9 := hmq; omega) emq
   simp only [List.cons.injEq, and_true] at epw
-  have hscale : σ (.n 213) = lam * lam * lam ^ Q := by
-    rw [show σ (.n 213) = σ (.n 211) * σ (.n 212) from mScale,
-      show σ (.n 211) = lam * lam from mLam2, epw]
+  have hscale : σ (.n 223) = lam * lam * lam ^ Q := by
+    rw [show σ (.n 223) = σ (.n 221) * σ (.n 222) from mScale,
+      show σ (.n 221) = lam * lam from mLam2, epw]
   -- the tree and the root's pin
   have hposL : ∀ j (hj : j < qs.length), LoadHolds rd (σ (.n 14)) j (eOfNat qs[j]) := fun j hj ↦ by
     have := (hpos j (hqlen ▸ hj)).1
     rwa [List.getD_eq_getElem _ _ hj] at this
-  have hargsT : [σ (.n 11), σ (.n 200), σ (.n 12)] = treeShapeArgs n i := by
+  have hargsT : [σ (.n 11), σ (.n 210), σ (.n 12)] = treeShapeArgs n i := by
     rw [treeShapeArgs, eQ, loadHolds_unique lCap sCap, loadHolds_unique lW sW]
   set phase := ph (σ (.n 14) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n i)
-    [σ (.n 201), σ (.n 202), σ (.n 203)] with hphase
+    [σ (.n 211), σ (.n 212), σ (.n 213)] with hphase
   have htc' : C tree (σ (.n 14) :: σ (.n 2) :: σ (.n 3) :: treeShapeArgs n i)
-      [σ (.n 201), σ (.n 202), σ (.n 203)] := by rw [← hargsT]; exact htc
+      [σ (.n 211), σ (.n 212), σ (.n 213)] := by rw [← hargsT]; exact htc
   obtain ⟨root, hroot, hopens⟩ := htree _ _ htc' rfl hG hwt hsp as qs haslen hA hqlen
     fun j hj ↦ by
       have := hpos j (hqlen ▸ hj)
@@ -320,9 +320,9 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   have hrooteq : root = st.root := by
     refine root_pin hst hroot lLo ?_ lHi qHi
     have h := qLo
-    rw [show σ (.n 209) = σ (.n 206) + σ (.n 208) from aRoot,
-      show σ (.n 206) = σ (.n 201) * σ (.n 205) from mLo, show σ (.n 205) = word 1 0 1 from cYInv,
-      show σ (.n 208) = σ (.n 202) * σ (.n 207) from mHi, show σ (.n 207) = word 0 1 from cY,
+    rw [show σ (.n 219) = σ (.n 216) + σ (.n 218) from aRoot,
+      show σ (.n 216) = σ (.n 211) * σ (.n 215) from mLo, show σ (.n 215) = word 1 0 1 from cYInv,
+      show σ (.n 218) = σ (.n 212) * σ (.n 217) from mHi, show σ (.n 217) = word 0 1 from cY,
       word_y_inv, word_y] at h
     exact h
   subst hrooteq
@@ -331,8 +331,8 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   -- what the level read and drew
   refine ⟨⟨foldWords (levelFoldGrind n i) rounds ++ [x0, x1, y0, nn], as, phase, qs, lam,
       (oodPt ⟨S', []⟩ x0 x1 mu).1, y0, F3.squeeze.2.state, rootOfScalars (x0, x1)⟩,
-    ⟨σ (.n 214), σ (.n 216), σ (.n 218), rootOfScalars (x0, x1)⟩,
-    ⟨σ (.n 14), lam, σ (.n 199), σ (.n 213), σ (.n 13)⟩, ⟨?_, hA, hopens.agrees,
+    ⟨σ (.n 224), σ (.n 226), σ (.n 228), rootOfScalars (x0, x1)⟩,
+    ⟨σ (.n 14), lam, σ (.n 209), σ (.n 223), σ (.n 13)⟩, ⟨?_, hA, hopens.agrees,
     ⟨haslen, by show (oodPt ⟨S', []⟩ x0 x1 mu).1.length = mu; rw [oodPt, squeezeN_length], hqlen,
       hopens.index⟩, ?_, ?_, ?_⟩, rfl⟩
   · -- the stream
@@ -361,9 +361,9 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
       rw [hroot', levelBatched_eq_batched, ← hlamv] at hrun'
       exact hrun'
     · show claim' + (ws.claim - st.claim) * as.prod -
-        (σ (.n 218) - lam * y0) = (ws.claim - st.claim) * as.prod
-      rw [show σ (.n 218) = σ (.n 38) + σ (.n 217) from aClaim,
-        show σ (.n 217) = lam * y0 from mOod, eClaim1]
+        (σ (.n 228) - lam * y0) = (ws.claim - st.claim) * as.prod
+      rw [show σ (.n 228) = σ (.n 38) + σ (.n 227) from aClaim,
+        show σ (.n 227) = lam * y0 from mOod, eClaim1]
       ring
   · -- the next record's start
     refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, hptr3, ?_, rfl⟩
@@ -374,9 +374,9 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
       exact (loadHolds_mul_gen_pow rd _ _ _ _).mpr nLo
     · rw [rootScalars_rootOfScalars x0 x1 hx1z]
       exact (loadHolds_mul_gen_pow rd _ _ _ _).mpr nHi
-    · show σ (.n 216) = st.cursor * gen ^ (foldWords _ rounds ++ [x0, x1, y0, nn]).length
-      rw [show σ (.n 216) = σ (.n 37) * σ (.n 215) from mCur,
-        show σ (.n 215) = word 16 0 from cFour, eCur1, show (16 : ℕ) = 2 ^ 4 from rfl,
+    · show σ (.n 226) = st.cursor * gen ^ (foldWords _ rounds ++ [x0, x1, y0, nn]).length
+      rw [show σ (.n 226) = σ (.n 37) * σ (.n 225) from mCur,
+        show σ (.n 225) = word 16 0 from cFour, eCur1, show (16 : ℕ) = 2 ^ 4 from rfl,
         word_two_pow (by decide), List.length_append, length_foldWords, hlen, mul_assoc, ← pow_add]
       rfl
   · -- the glued part

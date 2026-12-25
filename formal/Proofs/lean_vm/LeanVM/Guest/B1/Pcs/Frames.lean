@@ -80,10 +80,10 @@ def RunIf (rd : Reader) (run : E) (node : Digest320) (q : ℕ) (sibs : List Dige
 
 /-- **What a leaf's call leaves of the row `row`**, at the base `base` and `folds` fold rounds: the
 row has the level's width, its leaf's node is read through `leaf`, and its fold at any challenges
-with the eq table `eqw` is in the query's fold cell. -/
+with the fold table `eqw` (`FoldTabAt`) is in the query's fold cell. -/
 def LeafIf (rd : Reader) (base folds : ℕ) (eqw query leaf : E) (row : List K) : Prop :=
   row.length = rowLen base folds ∧ NodeIf rd leaf (leafDigest row) ∧
-    ∀ alphas : List E, alphas.length = folds → EqwAt rd eqw alphas →
+    ∀ alphas : List E, alphas.length = folds → FoldTabAt rd base eqw alphas →
       LoadHolds rd query qFold (foldRow (lanesOf base row) alphas)
 
 /-- **A path's first `w` windows walked along the siblings `sibs`**, from the node `d` at the

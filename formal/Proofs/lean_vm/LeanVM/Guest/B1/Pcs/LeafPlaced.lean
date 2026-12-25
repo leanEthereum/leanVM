@@ -19,16 +19,17 @@ import LeanVM.Core.Value.Tower
 /-!
 # A row's leaf, placed
 
-A call of `pcs_leaf0` or `pcs_leaf1` on the eq table at `eqw` and the query record at `query`
-hashes its hinted row, writes the row's fold in the record's fold cell and returns the address of
-its last sponge state, which lies in its frame and whose first three words are the leaf's node.
-Its callers read the node, so the state's thirteen words are the call's output layout.
+A call of `pcs_leaf0` or `pcs_leaf1` on what its rows fold by at `eqw` and the query record at
+`query` hashes its hinted row, writes the row's fold in the record's fold cell and returns the
+address of its last sponge state, which lies in its frame and whose first three words are the
+leaf's node. Its callers read the node, so the state's thirteen words are the call's output
+layout.
 
 * `LeafShape A hint P O N`: the closed facts of a leaf's body `A` the placed lemma reads: no
   `HeapBuf`, one witness hint into the cells `hint`, one run of thirteen cells from `O` whose
   address is the value `P`, loads through `eqw` below `N` and through `query` at the fold cell.
   `leaf0_shape`, `leaf1_shape`: the two bodies have it, by the kernel.
-* `leafPops i row`: the call's pops, the row's `pcs_rows` entry.
+* `leafPops row`: the call's pops, the row's `pcs_rows` entry.
 * **`pcs_leaf_placedF`**: level `i`'s leaf function is complete placed at every frame pointer,
   within its frame, on the table's words `ws` and the fold cell holding `leafFoldW i row ws`: it
   returns the address of its run, which holds `leafRunW i row`, by a tree that pops the row and
@@ -63,7 +64,7 @@ structure LeafShape (A : List Stmt) (hint : List V) (P O N : ℕ) : Prop where
       (q.1 == .n (val% «pcs_leaf0» «pcs_leaf1» "query") && q.2 == qFold)) = true
 
 /-- `pcs_leaf0`'s body has a leaf's shape. -/
-theorem leaf0_shape : LeafShape pcsLeaf0A ((List.range 64).map fun j ↦ .n (2 + j)) 439 235 64 :=
+theorem leaf0_shape : LeafShape pcsLeaf0A ((List.range 32).map fun j ↦ .n (2 + j)) 293 107 24 :=
   ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel⟩
 
@@ -171,22 +172,22 @@ theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : F
 
 /-! ## The functions, placed -/
 
-/-- **A leaf's pops**: the row's `pcs_rows` entry, `64` words at level `0`, `48` cells later. -/
-def leafPops (i : ℕ) (row : List K) : List Pop :=
-  [("pcs_rows", LeanVM.Guest.Prover.leafCells (decide (i = 0)) row)]
+/-- **A leaf's pops**: the row's `pcs_rows` entry, its cells. -/
+def leafPops (row : List K) : List Pop := [("pcs_rows", LeanVM.Guest.Prover.leafCells row)]
 
-/-- **Level `i`'s leaf function, placed**: on the eq table's words `ws` at `eqwE` and the fold
-cell of the record at `queryE`, which holds the row's fold against `ws`. -/
+/-- **Level `i`'s leaf function, placed**: on the words `ws` its rows fold by at `eqwE` and the
+fold cell of the record at `queryE`, which holds the row's fold against `ws`. -/
 theorem pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {row : List K}
     (hrow : row.length = rowLen (levelBase i) (levelFolds i)) {ws : List E}
-    (hws : ws.length = 2 ^ levelFolds i) (eqwE queryE : ℕ) (Lin : Main.Layout)
+    (hws : ws.length = foldTabLen (levelBase i) (levelFolds i)) (eqwE queryE : ℕ)
+    (Lin : Main.Layout)
     (heqw : (eqwE, ws) ∈ Lin) (hq : (queryE + qFold, [leafFoldW i row ws]) ∈ Lin) :
     CompleteAtFBT Deployed.fs cert 16 (leafFn i) (fun _ ↦ Lin)
       [ofK (addressOfIndex eqwE), ofK (addressOfIndex queryE)]
       (fun fp rets Lout ↦
         rets = [ofK (addressOfIndex (fp + cert (leafFn i) (.n (leafOut i))))] ∧
         Lout = [(fp + cert (leafFn i) (.n (leafOut i)), leafRunW i row)])
-      (PopsExact (leafPops i row)) (Deployed.fs (leafFn i)) := by
+      (PopsExact (leafPops row)) (Deployed.fs (leafFn i)) := by
   have hrun : (leafRunW i row).length = 13 := by simp [leafRunW]
   rcases i with _ | i
   · obtain ⟨fn, hf, hp, hb⟩ := pcs_leaf_fn (i := 0) (by decide)
@@ -201,8 +202,11 @@ theorem pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {row : 
     have eF : leafFn (i + 1) = pcsLeafNames.getD 1 0 := by
       rw [leafFn, ite_eq_right (Nat.succ_ne_zero i)]
       rfl
-    have eL : levelFolds (i + 1) = pcsFold := by
-      rw [levelFolds, ite_eq_right (Nat.succ_ne_zero i)]
+    have hN : foldTabLen (levelBase (i + 1)) (levelFolds (i + 1)) = 32 := by
+      rw [foldTabLen, levelBase, ite_eq_right (Nat.succ_ne_zero i),
+        ite_eq_right (show ¬ (0 : ℕ) = 1 by decide), levelFolds,
+        ite_eq_right (Nat.succ_ne_zero i)]
+      rfl
     have hP' : ∀ e q p,
         leafVal (i + 1) e q p row ws (.n (val% «pcs_leaf1» "node")) = p := fun e q p ↦ by
       have h := leafVal_addr (i := i + 1) (eqw := e) (query := q) (p := p) (row := row) (ws := ws)
@@ -216,7 +220,7 @@ theorem pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {row : 
       rwa [leafOut_succ] at h
     have hH' : ∀ e q p, ((List.range 48).map fun j ↦ V.n (2 + j)).map
         (leafVal (i + 1) e q p row ws) =
-          LeanVM.Guest.Prover.leafCells (decide (i + 1 = 0)) row := fun e q p ↦ by
+          LeanVM.Guest.Prover.leafCells row := fun e q p ↦ by
       have h := leafVal_hint (i := i + 1) (eqw := e) (query := q) (p := p) (ws := ws) hrow
       rwa [leafHintVs, ite_eq_right (Nat.succ_ne_zero i)] at h
     have hon' : ∀ (rd : Reader) e q p, WordsAt rd e ws →
@@ -235,7 +239,7 @@ theorem pcs_leaf_placedF (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) {row : 
       rwa [leafA_succ] at h
     rw [eF, leafOut_succ]
     exact leaf_placedF_of hR (f := pcsLeafNames.getD 1 0) hf hp (A := pcsLeaf1A) (by rw [hb]; rfl)
-      pcsLeaf1A_atoms leaf1_shape (hws.trans (by rw [eL]; rfl)) hrun eqwE queryE Lin heqw hq
+      pcsLeaf1A_atoms leaf1_shape (hws.trans hN) hrun eqwE queryE Lin heqw hq
       (fun e q p ↦ leafVal (i + 1) e q p row ws) (fun _ _ _ ↦ leafVal_eqw)
       (fun _ _ _ ↦ leafVal_query) hP' hD' hO' hH' hon' hex'
 

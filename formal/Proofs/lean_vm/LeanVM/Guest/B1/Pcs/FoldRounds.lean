@@ -42,7 +42,7 @@ PCS_GRIND_ARMS`, each with its loop helper.
 * `rounds_of_roundAt`: the iterations in order are a run of the rounds (`foldRun`).
 * `FoldRoundsOut bits n rd S cur claim alphas rets`: what a call on `g^n` establishes through a
   pointer naming `S`; **`pcs_fold_rounds_sound`**: every specialization's relation gives it, on a
-  memory image of `2^κ` words, `11 ≤ κ ≤ 32`, for `n` below the order of `g`.
+  memory image of `2^κ` words, `8 ≤ κ ≤ 32`, for `n` below the order of `g`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -288,7 +288,7 @@ theorem holds_fsNonceT (cur : V) (off b : ℕ) (next : Prop) (kret : List E → 
 /-- **A grinding round's sponge**, through a pointer naming `S`: the round's three words at the
 cursor, the round run from `S` (`foldStep`), its challenge at the value `73` and the run from `54`
 holding the state left. -/
-theorem grindRound_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ)
+theorem grindRound_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : MemoryImage κ)
     (hrd : rd = L.read) {bits : ℕ} (hb : bits ∈ grindBitsDeployed) (hb0 : bits ≠ 0)
     (ht : WinTabs rd (σ (.n 4))) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ grindRoundFs
@@ -304,7 +304,7 @@ theorem grindRound_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : M
   obtain ⟨hk, hrest⟩ := hperm
   rw [holds_challengeLanesT] at hrest
   obtain ⟨hcl, hgc⟩ := hrest
-  obtain ⟨hlow, hn⟩ := gcInline_sound hκ hκ11 L hrd hb ht hgc
+  obtain ⟨hlow, hn⟩ := gcInline_sound hκ hκ8 L hrd hb ht hgc
   refine ⟨fun S hS ↦ ?_, hn⟩
   have hrun : RunOf σ (vRun 54 13)
       (⟨S, [(σ (.n 13), dsObserve), (σ (.n 22), dsObserve), (σ (.n 31), dsPowNonce)]⟩ :
@@ -341,7 +341,7 @@ theorem grindLoopA_flat (bits : ℕ) : (grindLoopA bits).all Whir.Stmt.flat = tr
   exact ⟨⟨⟨rfl, rfl⟩, gcInlineT_flat _ _ _ _⟩, rfl⟩
 
 /-- **The iteration at a grind of `bits`**: `pcs_grind_round` on the chain's cells. -/
-theorem grindLoop_step {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ)
+theorem grindLoop_step {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : MemoryImage κ)
     (hrd : rd = L.read) {bits : ℕ} (hb : bits ∈ grindBitsDeployed) (hb0 : bits ≠ 0)
     (ht : WinTabs rd (σ (.n 4))) {x N : E} {rest : List E}
     (hp : (osParams 6).map σ = x :: N :: rest) (hA : AllOk C rd σ (grindLoopA bits)) :
@@ -354,7 +354,7 @@ theorem grindLoop_step {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : Mem
   simp only [grindLoopA, holdsList_append] at h
   simp only [grindRoundHead, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨e6, e7, l8, e9, e10, e11, l12, h⟩ := h
-  obtain ⟨hround, h⟩ := grindRound_sound hκ hκ11 L hrd hb hb0 ht h
+  obtain ⟨hround, h⟩ := grindRound_sound hκ hκ8 L hrd hb hb0 ht h
   simp only [grindRoundTail, addrT, Stmt.HoldsList, Stmt.Holds, and_true] at h
   obtain ⟨t0, t1, t2, t3, t4, t5, haddr, lf, lc, t7, la, t8, t9, t10, t11, t12⟩ := h
   simp only [Atom.Holds] at t0 t1 t2 t3 t4 t5 lf lc t7 la t8 t9 t10 t11 t12
@@ -444,7 +444,7 @@ def FoldRoundsOut (bits n : ℕ) (rd : Reader) (S : KeccakState) (cur claim alph
 
 /-- The loop helper's iterations, soundly: from its relation at `g^k`, the loop ends at the first
 `g^m` that is `N`, and every iteration before it holds `RoundAt`. -/
-theorem foldLoop_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ)
+theorem foldLoop_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : MemoryImage κ)
     (hrd : rd = L.read) {bits : ℕ} {loop : FnId}
     (hl : FnIs loop (osParams 6) (foldLoopBody bits loop))
     (hb : bits = 0 ∨ bits ∈ grindBitsDeployed) {N chain cursor tabs alphas : E}
@@ -480,7 +480,7 @@ theorem foldLoop_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : Mem
     refine loop_sound_flat hfind (grindLoopA_flat bits) hbody fun σ x hp hA ↦ ?_
     rw [hps] at hp
     obtain ⟨h2, h3, h4, h5⟩ := hrest σ x hp
-    obtain ⟨hr, hc, ha⟩ := grindLoop_step hκ hκ11 L hrd (hb.resolve_left hb0) hb0
+    obtain ⟨hr, hc, ha⟩ := grindLoop_step hκ hκ8 L hrd (hb.resolve_left hb0) hb0
       (by rw [h4]; exact ht hb0) hp hA
     rw [h2, h3, h5] at hr
     refine ⟨hr, hc, ?_⟩
@@ -488,7 +488,7 @@ theorem foldLoop_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : Mem
     exact ha
 
 /-- A specialization whose two bodies are the templates, soundly. -/
-theorem foldRounds_sound_of {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L : MemoryImage κ)
+theorem foldRounds_sound_of {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : MemoryImage κ)
     (hrd : rd = L.read) {e : ℕ × FnId × FnId} (he : FoldRoundsIs e)
     (hb : e.1 = 0 ∨ e.1 ∈ grindBitsDeployed) {fs0 cur claim alphas tabs : E} {rets : List E}
     {S : KeccakState} {n : ℕ} (hn : n < ordG) (hS : PtrOf rd fs0 S)
@@ -514,7 +514,7 @@ theorem foldRounds_sound_of {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L 
     · omega
     · refine loop_guarded (B := RoundAt bits rd (σ (.n 9)) (σ (.n 1)) (σ (.n 3)))
         (rest := [σ (.n 9), σ (.n 1), σ (.n 4), σ (.n 3)]) hn0 hn h5
-        (foldLoop_sound hκ hκ11 L hrd hl hb ht) (fun hne ↦ ?_) j (by omega)
+        (foldLoop_sound hκ hκ8 L hrd hl hb ht) (fun hne ↦ ?_) j (by omega)
       have := hcall (by rw [e11, e10, word_one]; exact hne)
       rwa [e12, word_one] at this
   obtain ⟨rounds, hlen, hreads, out, hrun, hloads, fs', hfs', hptr, hclaim'⟩ :=
@@ -542,15 +542,15 @@ theorem foldRounds_sound_of {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (L 
       ite_eq_right hb0, ← pow_add, ← pow_add, show n + n + n = 3 * n by ring]
 
 /-- **`pcs_fold_rounds` is sound**, at every specialization: on a memory image of `2^κ` words,
-`11 ≤ κ ≤ 32`, with `rounds_g = g^n` for `n` below the order of `g` and, when the level grinds,
+`8 ≤ κ ≤ 32`, with `rounds_g = g^n` for `n` below the order of `g` and, when the level grinds,
 the window table at `tabs`, its relation through a pointer naming `S` gives `FoldRoundsOut`. -/
 theorem pcs_fold_rounds_sound : ∀ e ∈ foldRoundsTable, ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 →
-    11 ≤ κ → ∀ (rd : Reader), rd = L.read → ∀ {fs0 cur claim alphas tabs : E} {rets : List E}
+    8 ≤ κ → ∀ (rd : Reader), rd = L.read → ∀ {fs0 cur claim alphas tabs : E} {rets : List E}
       {S : KeccakState} {n : ℕ}, n < ordG → PtrOf rd fs0 S → (e.1 ≠ 0 → WinTabs rd tabs) →
       coreProgram.Rel rd e.2.1 [fs0, cur, claim, alphas, tabs, gen ^ n] rets →
         FoldRoundsOut e.1 n rd S cur claim alphas rets :=
-  fun e he _ L hκ hκ11 _ hrd _ _ _ _ _ _ _ _ hn hS ht h ↦
-    foldRounds_sound_of hκ hκ11 L hrd (foldRoundsTable_ok e he) (foldRoundsTable_bits e he) hn hS
+  fun e he _ L hκ hκ8 _ hrd _ _ _ _ _ _ _ _ hn hS ht h ↦
+    foldRounds_sound_of hκ hκ8 L hrd (foldRoundsTable_ok e he) (foldRoundsTable_bits e he) hn hS
       ht h
 
 end

@@ -63,18 +63,18 @@ def capLeafFlags (height cd : ℕ) (ops : List Opening) : List E :=
 
 /-- **The pushes of a level's queries**, after its cap's: each opened query's, in the order of the
 positions, in a tree of `depth` levels. -/
-def queryPushes (first : Bool) (depth : ℕ) (openings : List Opening) : List (String × List E) :=
+def queryPushes (depth : ℕ) (openings : List Opening) : List (String × List E) :=
   (Prover.pcsOpenedQueries openings).zipIdx.flatMap fun (p, place) ↦
-    Prover.pcsQueryPushes first (depth - Prover.pcsCapDepth depth)
+    Prover.pcsQueryPushes (depth - Prover.pcsCapDepth depth)
       ((Prover.pcsOpenedQueries openings).map (·.1.leafIndex)) place p
 
 /-- **A level's pushes are its cap's, then its queries'**, the tree's depth its openings' paths'
 length. -/
-theorem pcsLevelHints_eq (first : Bool) {depth : ℕ} {openings : List Opening}
+theorem pcsLevelHints_eq {depth : ℕ} {openings : List Opening}
     (hd : (openings.head?.map (·.path.length)).getD 0 = depth) :
-    Prover.pcsLevelHints first openings =
+    Prover.pcsLevelHints openings =
       Prover.pcsCapPushes depth ((Prover.pcsOpenedQueries openings).map (·.1)) ++
-        queryPushes first depth openings := by
+        queryPushes depth openings := by
   subst hd
   rfl
 

@@ -61,7 +61,7 @@ grinds, the exponent table, it returns a pointer to its own run of the last stat
 the rounds and the last claim, within `foldRoundsWords`, by a tree that pops nothing and is exact
 at every node. -/
 theorem pcs_fold_rounds_completeAt (hfit : Lift.RunsFit fs cert) : ∀ e ∈ foldRoundsTable,
-    ∀ {κ : ℕ}, 11 ≤ κ → ∀ {rounds : List (E × E × E)} {S : KeccakState} {claim : E}
+    ∀ {κ : ℕ}, 8 ≤ κ → ∀ {rounds : List (E × E × E)} {S : KeccakState} {claim : E}
     {out : List E × E × KeccakState} {fsE curE alE sqE : ℕ} {Lin : Main.Layout},
     rounds ≠ [] → rounds.length < 2 ^ 32 → foldRun e.1 rounds S claim = some out →
     (fsE, cellsList S) ∈ Lin → (curE, foldWords e.1 rounds) ∈ Lin → (alE, out.1) ∈ Lin →

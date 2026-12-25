@@ -107,8 +107,8 @@ def iterLp (j leafA : ℕ) : Main.Layout :=
   L ++ [(leafA, leafRun (X.path j).leaf),
     (A.recE j + recWins, X.recTail A (P.set j leafA fun _ ↦ 0) j)]
 
-/-- **The iteration's callees**: the leaf on the eq table's row and the query's fold cell, then the
-tie's path on the iteration's words, the leaf's run and its record. -/
+/-- **The iteration's callees**: the leaf on what the rows fold by and the query's fold cell, then
+the tie's path on the iteration's words, the leaf's run and its record. -/
 def iterKids (ews : List E) (j : ℕ) : List KidDem :=
   [⟨leafFn X.i, true, fun _ ↦ [ptr A.eqwE, ptr (A.queriesE + X.slots.getD j 0)],
       fun _ ↦ [(A.eqwE, ews), (A.queriesE + X.slots.getD j 0 + qFold, [X.folds.getD j 0])],
@@ -125,7 +125,7 @@ walk's. -/
 def IterT (j : ℕ) : Reader → Tree → Prop := fun rd t ↦
   t.Every (ExactAt coreProgram rd) ∧
     (t.name = leafFn X.i → SameStreams (t.pops coreProgram rd)
-      [("pcs_rows", Prover.leafCells (decide (X.i = 0)) (X.path j).leaf)]) ∧
+      [("pcs_rows", Prover.leafCells (X.path j).leaf)]) ∧
     (t.name = pcsPathName (X.path j).tie.code X.w →
       SameStreams (t.pops coreProgram rd) (pathPops (X.path j))) ∧
     (t.name = queriesLoopFn X.i X.w → SameStreams (t.pops coreProgram rd) (X.popsFrom (j + 1)))

@@ -48,7 +48,7 @@ def TabsAt (rd : Reader) (t : E) : Prop := WinTabs rd t ∧ SplitTabs rd t
 leanPCS statements, `verify_lean_pcs_statement`, its loop, `pcs_claim_opening`, `pcs_open`, its loop
 over the levels, a level. -/
 def TabC (r : PRef) (J : Inst) : Prop :=
-  (∀ σ bufs kids, J.t = .node fn_idx% «main_loop5» σ bufs kids → TabsAt r.img.read (σ (.n 7))) ∧
+  (∀ σ bufs kids, J.t = .node fn_idx% «main_loop5» σ bufs kids → TabsAt r.img.read (σ (.n 5))) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «verify_lean_pcs_statement» σ bufs kids →
       TabsAt r.img.read (σ (.n 1))) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «verify_lean_pcs_statement_loop0» σ bufs kids →
@@ -84,7 +84,7 @@ noncomputable def mainTabsB : Bool :=
   Res.scanCall
       (fun f args rets ↦ f == fn_idx% «exponent_tables» && args.isEmpty && rets == [mainGsq])
     (fn% «main»).body &&
-  Res.sitesB (fun f args _ ↦ f != fn_idx% «main_loop5» || match args[7]? with
+  Res.sitesB (fun f args _ ↦ f != fn_idx% «main_loop5» || match args[5]? with
     | some a => mulConstB (Res.topAtoms (fn% «main»).body) a mainGsq winTabAt
     | none => false) (fn% «main»).body
 
@@ -97,8 +97,8 @@ public section
 theorem main_tabs : mainTabsB = true := by decide +kernel
 
 theorem tab_sites :
-    passB fn_idx% «main_loop5» 7 7 (fn% «main_loop5»).body = true ∧
-    passB fn_idx% «verify_lean_pcs_statement» 1 7 (fn% «main_loop5»).body = true ∧
+    passB fn_idx% «main_loop5» 5 5 (fn% «main_loop5»).body = true ∧
+    passB fn_idx% «verify_lean_pcs_statement» 1 5 (fn% «main_loop5»).body = true ∧
     passB fn_idx% «verify_lean_pcs_statement_loop0» 3 1
     (fn% «verify_lean_pcs_statement»).body = true ∧
     passB fn_idx% «verify_lean_pcs_statement_loop0» 3 3
@@ -115,7 +115,7 @@ theorem tab_sites :
 /-- Where `tabs` sits among each function's parameters, and the functions that are no loop helpers.
 -/
 theorem tab_params :
-    ((fn% «main_loop5»).params[7]? = some (.n 7) ∧
+    ((fn% «main_loop5»).params[5]? = some (.n 5) ∧
       (fn% «verify_lean_pcs_statement»).params[1]? = some (.n 1) ∧
       (fn% «verify_lean_pcs_statement_loop0»).params[3]? = some (.n 3) ∧
       (fn% «pcs_claim_opening»).params[1]? = some (.n 1) ∧
@@ -186,9 +186,9 @@ end
 theorem main_loop_tabs {r : PRef} (hr : r.Ok) {I J : Inst} {σI : Val} {fnI : Fn} {es : List Ev}
     {vs : List V} {c : Call} (K : KidCtx r I J fn_idx% «main» σI fnI es vs c) {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «main_loop5» σ bufs kids) :
-    TabsAt r.img.read (σ (.n 7)) := by
+    TabsAt r.img.read (σ (.n 5)) := by
   obtain rfl : fnI = fn% «main» := Option.some.inj (K.hfI.symm.trans (find% «main»))
-  obtain ⟨hp7, -⟩ := tab_params.1
+  obtain ⟨hp5, -⟩ := tab_params.1
   have hm := main_tabs
   rw [mainTabsB, Bool.and_eq_true] at hm
   obtain ⟨hcall, hsite⟩ := hm
@@ -204,13 +204,14 @@ theorem main_loop_tabs {r : PRef} (hr : r.Ok) {I J : Inst} {σI : Val} {fnI : Fn
   obtain ⟨rfl, -⟩ := Out.ret.inj hw'
   have hrel := Tree.KidsValid.rel σI kidsI (calls es) hk _ (mem_calls_of_call he) rfl
   have h3 : B1.ExpTables r.img.read (σI mainGsq) ∧ B1.ExpWinTab r.img.read (σI mainGsq) ∧
-      B1.ExpSplitTab r.img.read (σI mainGsq) := (B1.exponent_tables_holds _ _ _).mp hrel
+      B1.ExpSplitTab r.img.read (σI mainGsq) :=
+    B1.exponent_tables_holds.1 (hr.log28.trans (by decide)) _ _ _ hrel
   -- the argument
   have hs := Res.calls_sites hsite K.hw c K.hc
   rw [K.callee hJt, bne_self_eq_false, Bool.false_or] at hs
   split at hs
   · rename_i a ha
-    rw [K.words hJt (find% «main_loop5») hp7 ha, mulConstB_sound hs K.atoms]
+    rw [K.words hJt (find% «main_loop5») hp5 ha, mulConstB_sound hs K.atoms]
     exact pcsPre_of_exp (slot := 0) h3.2.1 h3.2.2
   · cases hs
 

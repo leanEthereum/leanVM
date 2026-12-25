@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Opening.Interface
 public import LeanVM.Protocol.Pcs.AgreeOwned
 public import LeanVM.Guest.ClaimCells
 import LeanVM.Protocol.KeccakHash
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The roles of the leanPCS verifier
@@ -146,9 +147,9 @@ theorem claimOpeningOut_of_open {rd : Reader} {n : ℕ} {hl : E} {claim : PcsCla
 
 /-! ## Fold rounds -/
 
-/-- **The reader is a memory image's**, of `2^κ` words, `11 ≤ κ ≤ 32`: what a grind's window range
+/-- **The reader is a memory image's**, of `2^κ` words, `8 ≤ κ ≤ 32`: what a grind's window range
 checks ask (`grind_check`). -/
-def GrindImage (rd : Reader) : Prop := ∃ κ, 11 ≤ κ ∧ κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd = L.read
+def GrindImage (rd : Reader) : Prop := ∃ κ, 8 ≤ κ ∧ κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd = L.read
 
 /-! ## Windows -/
 
@@ -265,6 +266,33 @@ theorem TreeOpens.openPhase {rd : Reader} {queries : E} {base : ℕ} {alphas : L
 
 /-- The base of level `i`: `1` at level `0`, whose rows are words of `K`, else `0`. -/
 def levelBase (i : ℕ) : ℕ := if i = 0 then 1 else 0
+
+/-- **The words a level's rows fold by**, at its challenges: what `FoldTabAt` reads at their
+pointer, level `0`'s weights or a later level's eq table. -/
+def foldTabW (base : ℕ) (alphas : List E) : List E :=
+  if base = 1 then l0Weights alphas else eqKernel alphas
+
+theorem length_foldTabW {base folds : ℕ} {alphas : List E} (hb6 : base = 1 → folds = 6)
+    (hal : alphas.length = folds) : (foldTabW base alphas).length = foldTabLen base folds := by
+  unfold foldTabW foldTabLen
+  split
+  · next hb => exact length_l0Weights (hal.trans (hb6 hb))
+  · rw [eqKernel_length, hal]
+
+/-- A fold table at a pointer is its words there. -/
+theorem readsAt_foldTabW {rd : Reader} {eqw : E} {base : ℕ} {alphas : List E}
+    (h : FoldTabAt rd base eqw alphas) : ReadsAt rd eqw (foldTabW base alphas) := by
+  by_cases hb : base = 1
+  · rw [FoldTabAt, ite_eq_left hb] at h
+    rw [foldTabW, ite_eq_left hb]
+    intro c hc
+    rw [← List.getD_eq_getElem _ 0 hc]
+    exact h c hc
+  · rw [FoldTabAt, ite_eq_right hb] at h
+    rw [foldTabW, ite_eq_right hb]
+    intro c hc
+    rw [← List.getD_eq_getElem _ 0 hc]
+    exact h c (by rwa [eqKernel_length] at hc)
 
 /-- The tree level `i` of `2^n` words opens, as a run keeps its commitment. -/
 def levelRoot (n i : ℕ) (root : Digest320) : Digest320 × ℕ × ℕ × ℕ :=

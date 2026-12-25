@@ -161,7 +161,7 @@ theorem meaningPcsQueries_of_paths {base folds w cd n : ℕ} {rd : Reader} {ws :
     (hopens : ∀ j < n, PcsPathOpens base folds n rd queries eqw j (slots.getD j 0)
       (ws.getD j default))
     (hsame : ∀ j, j + 1 < n → (ws.getD (j + 1) default).tie = .same →
-      ∀ alphas : List E, alphas.length = folds → EqwAt rd eqw alphas →
+      ∀ alphas : List E, alphas.length = folds → FoldTabAt rd base eqw alphas →
         foldRow (lanesOf base (ws.getD (j + 1) default).leaf) alphas =
           foldRow (lanesOf base (ws.getD j default).leaf) alphas) :
     MeaningPcsQueries base folds w cd n rd ws [leaves, reached, eqw, queries, tabs, gen ^ n]

@@ -88,13 +88,13 @@ def finalKidShps (n : ℕ) : List Shp :=
     armShp pcsClosingArms (residualVars n - 1) []]
 
 /-- **The callees' pops**: the tree's alone, the level's Merkle hints. -/
-def finalKidPops (n : ℕ) (openings : List LeanPcs.Opening) : List (List Pop) :=
-  [[], [], [], Prover.pcsLevelHints (decide (levelCount n - 1 = 0)) openings, [], []]
+def finalKidPops (openings : List LeanPcs.Opening) : List (List Pop) :=
+  [[], [], [], Prover.pcsLevelHints openings, [], []]
 
 /-- **The callees' predicate**: a tree named as callee `j` is placed at callee `j`'s shape and
 pops. -/
 def FinalKidT (openings : List LeanPcs.Opening) (n : ℕ) (rd : Reader) (t : Tree) : Prop :=
-  KidT (finalKidNames n) (finalKidShps n) (finalKidPops n openings) rd t
+  KidT (finalKidNames n) (finalKidShps n) (finalKidPops openings) rd t
 
 /-! ## The node -/
 
@@ -113,12 +113,12 @@ theorem finalNode_placedT {n : ℕ} (openings : List LeanPcs.Opening)
     (hpair : logG (σ (.n (val% «pcs_final» "pair"))) = levelPair n (levelCount n - 1))
     (hK : KidsT (flatCalls finalFlat σ) (List.replicate 6 (FinalKidT openings n rd)) ks) :
     PlacedT (finalShp n (levelCount n - 1))
-      (Prover.pcsLevelHints (decide (levelCount n - 1 = 0)) openings) rd
+      (Prover.pcsLevelHints openings) rd
       (Memory.Tree.node fn_idx% «pcs_final» σ bufs ks) := by
   obtain ⟨fn, hfind, -, hbody⟩ := pcs_final_body
   obtain ⟨vs, hb⟩ : ∃ vs, fn.body = finalFlat ⧺ [.ret vs] := ⟨_, hbody⟩
-  have hpops : Main.spliceS rd σ (finalFlat.filterMap Digest.popSD) (finalKidPops n openings) =
-      Prover.pcsLevelHints (decide (levelCount n - 1 = 0)) openings := by
+  have hpops : Main.spliceS rd σ (finalFlat.filterMap Digest.popSD) (finalKidPops openings) =
+      Prover.pcsLevelHints openings := by
     rw [finalFlat_pops, Digest.spliceS_nones]
     simp only [finalKidPops, List.range, List.range.loop, List.map_cons, List.map_nil,
       List.getD_cons_zero, List.getD_cons_succ, List.flatten_cons, List.flatten_nil,

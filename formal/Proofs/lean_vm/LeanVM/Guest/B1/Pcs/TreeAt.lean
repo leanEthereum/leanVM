@@ -11,8 +11,6 @@ public import LeanVM.Guest.B1.Pcs.Roles
 public import LeanVM.Guest.B1.Pcs.Witness
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.B1.Main.FramesP
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_tree__L»
 
 /-!
 # What a level asks of its tree
@@ -24,6 +22,7 @@ import LeanVM.Guest.Data.ValNames.«pcs_tree__L»
   walked paths the witness reads off the frames (`pcsWalkOf`).
 * `TreeSoundW rd C V n i`: every call of level `i`'s tree under `C` meets it at the phase the
   witness reads off its frame.
+* `levelFolds_of_base`: the level of base `1` folds six rounds, as its weights ask.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -33,6 +32,15 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 
 @[expose] public section
+
+/-- Level `0`, the one of base `1`, folds six rounds. -/
+theorem levelFolds_of_base {i : ℕ} (h : levelBase i = 1) : levelFolds i = 6 := by
+  unfold levelBase at h
+  unfold levelFolds
+  by_cases h0 : i = 0
+  · exact ite_eq_left h0
+  · rw [ite_eq_right h0] at h
+    exact absurd h (by decide)
 
 /-- **What a level asks of its tree's call**, level `i` of `2^n` words, the phase `phase` it opens
 given: on the level's counts as the shape record holds them (`treeShapeArgs`), a memory image and
@@ -59,8 +67,8 @@ def MeaningPcsTreeAt (n i : ℕ) (rd : Reader) (phase : List LeanPcs.Opening) :
 /-- **What `treeSoundW` takes of `pcs_queries`** at level `i` of `2^n` words, under the frame map
 `V`: on a memory image, query records holding positions of the tree with their windows
 (`QueryRecsOk`) and the split tables, a call from `pcs_tree`'s frame `σt` on the cap's leaves,
-their flags and the eq table has `pcs_queries`' meaning for the walked paths the witness reads off
-the frames (`pcsWalkOf`). -/
+their flags and the table its rows fold by (`treeEqw`) has `pcs_queries`' meaning for the walked
+paths the witness reads off the frames (`pcsWalkOf`). -/
 def QueriesSoundW (rd : Reader) (C : CallRel) (V : FrameMap) (n i : ℕ) : Prop :=
   ∀ (σt : Val) (queries tabs r : E), GrindImage rd →
     QueryRecsOk rd queries (levelQueries n i) (levelDepth n i) (levelCapDepth n i) →
@@ -68,13 +76,13 @@ def QueriesSoundW (rd : Reader) (C : CallRel) (V : FrameMap) (n i : ℕ) : Prop 
     C (queriesFn i (levelWindows n i))
       [σt (.n (treeLeavesVal i)),
         σt (.n (treeReachedVal i)),
-        σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
+        treeEqw i (σt (.n (treeTabVal i))), queries, tabs,
         gen ^ levelQueries n i] [r] →
     MeaningPcsQueries (levelBase i) (levelFolds i) (levelWindows n i) (levelCapDepth n i)
       (levelQueries n i) rd (pcsWalkOf rd V n i σt queries tabs)
       [σt (.n (treeLeavesVal i)),
         σt (.n (treeReachedVal i)),
-        σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
+        treeEqw i (σt (.n (treeTabVal i))), queries, tabs,
         gen ^ levelQueries n i] [r]
 
 /-- What `pcs_level_soundW` assumes of level `i`'s tree: under the frame map `V`, a call opens the

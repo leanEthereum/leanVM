@@ -39,7 +39,7 @@ theorem pathsOut_of_queries_marks {base folds w cd n : ℕ} {rd : Reader} {ws : 
     (hd : qw * w + cd ≤ 64) (hn : n < 2 ^ 34) {lg : E → ℕ} (hlg : ∀ e < n, lg (gen ^ e) = e)
     {positions : List ℕ} (hpl : positions.length = n) (hp64 : ∀ q ∈ positions, q < 2 ^ 64)
     (hpos : ∀ j (hj : j < positions.length), LoadHolds rd queries j (eOfNat positions[j]))
-    {alphas : List E} (hal : alphas.length = folds) (hE : EqwAt rd eqw alphas) :
+    {alphas : List E} (hal : alphas.length = folds) (hE : FoldTabAt rd base eqw alphas) :
     PathsOut rd queries base alphas (qw * w) (qw * w + cd) (rowLen base folds) capK flagK positions
       ws ((List.range n).map fun s ↦ lg (memRead rd queries (qMark + s))) := by
   obtain ⟨sl, hmark, h⟩ := pathsOut_of_queries_idx hm hcap hleaf hd

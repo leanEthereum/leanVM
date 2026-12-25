@@ -313,15 +313,15 @@ theorem pcsSoundW_of
   rw [hps] at hpre
   obtain ⟨hwt, hsp⟩ : WinTabs rd (σ (.n 1)) ∧ SplitTabs rd (σ (.n 1)) := by
     simpa [osParams, List.range_succ, PcsPre] using hpre
-  -- the memory holds the window table, so it has at least `2^11` words
-  have hκ11 : 11 ≤ κ := by
+  -- the memory holds the window table, so it has at least `2^8` words
+  have hκ8 : 8 ≤ κ := by
     subst hrd
-    have hs := mem_size hκ L (p := σ (.n 1)) (n := 2 ^ 11) (by norm_num)
+    have hs := mem_size hκ L (p := σ (.n 1)) (n := 2 ^ 8) (by norm_num)
       (fun j hj ↦ ⟨_, hwt j hj⟩)
     by_contra hlt
-    have : 2 ^ κ < 2 ^ 11 := Nat.pow_lt_pow_right (by norm_num) (by omega)
+    have : 2 ^ κ < 2 ^ 8 := Nat.pow_lt_pow_right (by norm_num) (by omega)
     omega
-  have hG : GrindImage rd := ⟨κ, hκ11, hκ, L, hrd⟩
+  have hG : GrindImage rd := ⟨κ, hκ8, hκ, L, hrd⟩
   have hC := hcal rd C V hU hle hG
   have hO := hopen rd C V hU hle hG hC
   rw [stmtBody, holdsList_append, holdsList_append] at hb

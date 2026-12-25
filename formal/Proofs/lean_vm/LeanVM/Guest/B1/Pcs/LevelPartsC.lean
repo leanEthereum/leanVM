@@ -98,34 +98,36 @@ theorem dispatch_of {x : V} {fs : List FnId} {args rets : List V} {k : ℕ} (hk 
 
 /-! ## The query grind -/
 
-/-- The inline query grind has `49` values of its own. -/
-theorem gcLen_queryGrind : gcLen queryGrind = 51 := by decide
+/-- The values of the inline query grind's expansion, its lane and its table counted. -/
+theorem gcLen_queryGrind : gcLen queryGrind = 61 := by decide
 
-/-- **The inline query grind holds** on a memory defined below `2^κ`, `11 ≤ κ`, holding the window
+/-- **The inline query grind holds** on a memory defined below `2^κ`, `8 ≤ κ`, holding the window
 table: at a lane of `K` whose low `QUERY_GRIND_BITS` bits are zero, on a valuation holding the
 grind's honest values (`gcVals`) from the value `o` on. -/
-theorem queryGrind_complete {κ : ℕ} (hκ : 11 ≤ κ) (hlow : LowDef κ rd) {o : ℕ} {w tabs : V}
+theorem queryGrind_complete {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {o : ℕ} {w tabs : V}
     {pow tb : E} (hw : σ w = pow) (htb : σ tabs = tb) (ht : WinTabs rd tb) (hpk : IsInK pow)
     (hpow : (pow.limb 0).lane.toNat % 2 ^ queryGrind = 0)
-    (hσ : ∀ k, 2 ≤ k → k < 51 → σ (.n (o + k - 2)) = gcVals rd queryGrind pow tb k) :
+    (hσ : ∀ k, 2 ≤ k → k < gcLen queryGrind →
+      σ (.n (o + k - 2)) = gcVals rd queryGrind pow tb k) :
     AllOk C rd σ (gcInlineT queryGrind o w tabs) := by
   refine ((holdsList_flat _ (gcInlineT_flat _ _ _ _) True (fun _ ↦ True)).mp ?_).1
   refine gcInline_complete_of (gcRc_of_lowDef hκ hlow) (by decide) (by rw [htb]; exact ht)
     (by rw [hw]; exact hpk) (by rw [hw]; exact hpow) (fun k h2 hk ↦ ?_) trivial
   rw [hw, htb]
-  exact hσ k h2 (by rw [gcLen_queryGrind] at hk; exact hk)
+  exact hσ k h2 hk
 
 /-- The inline query grind as a block before `next`. -/
-theorem queryGrind_holds {κ : ℕ} (hκ : 11 ≤ κ) (hlow : LowDef κ rd) {o : ℕ} {w tabs : V}
+theorem queryGrind_holds {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {o : ℕ} {w tabs : V}
     {pow tb : E} (hw : σ w = pow) (htb : σ tabs = tb) (ht : WinTabs rd tb) (hpk : IsInK pow)
     (hpow : (pow.limb 0).lane.toNat % 2 ^ queryGrind = 0)
-    (hσ : ∀ k, 2 ≤ k → k < 51 → σ (.n (o + k - 2)) = gcVals rd queryGrind pow tb k)
+    (hσ : ∀ k, 2 ≤ k → k < gcLen queryGrind →
+      σ (.n (o + k - 2)) = gcVals rd queryGrind pow tb k)
     {next : Prop} (hn : next) {kret : List E → Prop} :
     Stmt.HoldsList C rd σ (gcInlineT queryGrind o w tabs) next kret := by
   refine gcInline_complete_of (gcRc_of_lowDef hκ hlow) (by decide) (by rw [htb]; exact ht)
     (by rw [hw]; exact hpk) (by rw [hw]; exact hpow) (fun k h2 hk ↦ ?_) hn
   rw [hw, htb]
-  exact hσ k h2 (by rw [gcLen_queryGrind] at hk; exact hk)
+  exact hσ k h2 hk
 
 /-! ## The sponge's permutations -/
 

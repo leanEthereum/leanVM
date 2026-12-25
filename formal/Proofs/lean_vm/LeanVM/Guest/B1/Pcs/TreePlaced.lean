@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.TreeC
+public import LeanVM.Guest.B1.Pcs.TreeAt
 public import LeanVM.Guest.B1.Pcs.TreePlacedDefs
 public import LeanVM.Guest.B1.Pcs.CapHintsPlaced
 public import LeanVM.Guest.B1.Terminal.KidsDepBP
@@ -15,18 +16,16 @@ public import LeanVM.Guest.B1.Exact.FlatShape
 public import LeanVM.Guest.B1.Common.MutePops
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Core.StmtsAppend
-import LeanVM.Protocol.Verifier.EqKernel
-import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # `pcs_tree`, placed
 
-`pcs_tree`'s body is flat: its eq table, then two calls, the second reading what the first
-returned. Its placed lemma composes theirs (`completeAt_flatDepRBPR`).
+`pcs_tree`'s body is flat: what its rows fold by, then two calls, the second reading what the
+first returned. Its placed lemma composes theirs (`completeAt_flatDepRBPR`).
 
-* `ptPre`, `ptBody_eq`, and the kernel checks of the two deployed bodies: flat, no frame address,
-  no branch, one buffer, where they load, no witness hint, no computed hint;
+* the kernel checks of the two deployed bodies: flat, no frame address, no branch, one buffer,
+  where they load, no witness hint, every computed hint pinned;
 * `treeKids`: the two callees, the queries on the buffers `pcs_cap_hints` returned
   (`treeKids_placed`, `treeKids_regions`, `treeKids_mem`);
 * `tree_sigma`: the honest valuation's facts on a memory holding the callees' results;
@@ -46,6 +45,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr)
+open LeanVM.Guest.B1.Whir (lqTabOff lqTabLen eqwT gw)
 open LeanPcs
 
 @[expose] public section
@@ -54,33 +54,12 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## The body's kernel facts -/
 
-/-- `pcs_tree`'s statements after the eq table, without the return. -/
-def ptTailPre (k : ℕ) (eqwG : E) (queries : List FnId) : List Stmt :=
-  [.dispatch (.n 4) capHintsFns [] [.n k, .n (k + 1), .n (k + 2)],
-    .atom (.const (.n (k + 3)) eqwG), .atom (.mul (.n (k + 4)) (.n 7) (.n (k + 3))),
-    .dispatch (.n 5) queries [.n (k + 1), .n (k + 2), .n (k + 4), .n 0, .n 2, .n 3] [.n (k + 5)],
-    .atom (.load (.n (k + 6)) (.n k) 3), .atom (.load (.n (k + 7)) (.n k) 4),
-    .atom (.load (.n (k + 8)) (.n k) 5)]
-
-/-- The values `pcs_tree` returns, the root's three cells. -/
-def ptRets (k : ℕ) : List V := [.n (k + 6), .n (k + 7), .n (k + 8)]
-
-/-- **`pcs_tree`'s body before its return.** -/
-def ptPre (base folds : ℕ) : List Stmt :=
-  ptHead (ptEqsG folds) ++ eqtreeT (.n 1) (.n 7) 0 16 folds ++
-    ptTailPre (ptCap folds) (word (2 ^ (2 ^ folds - 2)) 0) (pcsQueriesFns base)
-
-theorem ptBody_eq (base folds : ℕ) :
-    ptBody base folds = ptPre base folds ⧺ [.ret (ptRets (ptCap folds))] := by
-  unfold ptBody ptPre
-  rw [List.append_assoc (ptHead _ ++ _)]
-  rfl
-
-/-- A load of `pcs_tree`'s body: a fold challenge, a word of the eq table, or a root's cell. -/
-def ptLoadOk (folds : ℕ) (q : V × ℕ) : Bool :=
+/-- A load of `pcs_tree`'s body: a fold challenge, a word of the table's buffer, or a root's
+cell. -/
+def ptLoadOk (base folds : ℕ) (q : V × ℕ) : Bool :=
   (decide (q.1 = .n 1) && decide (q.2 < folds)) ||
-    (decide (q.1 = .n 7) && decide (q.2 < 2 ^ (folds + 1) - 2)) ||
-    (decide (q.1 = .n (ptCap folds)) && decide (3 ≤ q.2) && decide (q.2 < 6))
+    (decide (q.1 = .n 7) && decide (q.2 < lqTabLen base folds)) ||
+    (decide (q.1 = .n (ptCap base folds)) && decide (3 ≤ q.2) && decide (q.2 < 6))
 
 theorem ptPre_flat : pcsTreeNames.all (fun p ↦ (ptPre p.2.1 p.2.2).all Stmt.flat) = true := by
   decide +kernel
@@ -96,25 +75,34 @@ theorem ptPre_allocs : pcsTreeNames.all (fun p ↦
   decide +kernel
 
 theorem ptPre_loads : pcsTreeNames.all (fun p ↦
-    ((ptPre p.2.1 p.2.2).filterMap Stmt.loadS).all (ptLoadOk p.2.2)) = true := by decide +kernel
+    ((ptPre p.2.1 p.2.2).filterMap Stmt.loadS).all (ptLoadOk p.2.1 p.2.2)) = true := by
+  decide +kernel
 
 theorem ptBody_mute : pcsTreeNames.all (fun p ↦
     Stmt.muteList (fun _ ↦ true) (ptBody p.2.1 p.2.2)) = true := by decide +kernel
 
 theorem ptBody_pin : pcsTreeNames.all (fun p ↦
-    Stmt.blockNextOk isComputed pinsInverse (ptBody p.2.1 p.2.2)) = true := by decide +kernel
+    Stmt.blockPinOk isComputed pinsAll [] (ptBody p.2.1 p.2.2)) = true := by decide +kernel
 
 theorem pt_notLoop : pcsTreeNames.all (fun p ↦ !coreProgram.loop p.1) = true := by decide +kernel
 
-/-- The eq table's size, as the guest's literal, is `g^(2^(folds + 1) - 2)`. -/
-theorem ptEqsG_eq : ∀ p ∈ pcsTreeNames,
-    ptEqsG p.2.2 = ofK (addressOfIndex (2 ^ (p.2.2 + 1) - 2)) := by
-  have h6 : word 13835058055282163802 0 = gLit 126 := by decide +kernel
-  intro p hp
-  simp only [pcsTreeNames, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl
-  · exact (word_two_pow (a := 62) (by decide)).trans (gen_pow_eq_ofK 62)
-  · exact h6.trans (gLit_eq (by decide))
+/-- The table's buffer has at most `126` words. -/
+theorem lqTabLen_le {base folds : ℕ} (hf : folds ≤ 6) : lqTabLen base folds ≤ 126 := by
+  have hp : (2 : ℕ) ^ (folds + 1) ≤ 2 ^ 7 := Nat.pow_le_pow_right (by decide) (by omega)
+  unfold lqTabLen
+  split
+  · decide
+  · omega
+
+/-- The words of the tree's own buffer, as its shape counts them (`treeShp`). -/
+theorem treeHeap_eq (i : ℕ) :
+    (if i = 0 then eqw0 else 2 ^ (levelFold i + 1) - 2) =
+      lqTabLen (levelBase i) (levelFolds i) := by
+  by_cases h : i = 0
+  · subst h
+    rfl
+  · rw [ite_eq_right h, lqTabLen, show levelBase i = 0 from ite_eq_right h,
+      ite_eq_right (show ¬ (0 : ℕ) = 1 by decide), levelFolds_eq]
 
 /-- Atoms set up no frame. -/
 theorem filterMap_callSF_atoms {σ : Val} {ss : List Stmt} (h : AllAtoms ss) :
@@ -128,14 +116,19 @@ theorem filterMap_callSF_atoms {σ : Val} {ss : List Stmt} (h : AllAtoms ss) :
 theorem flatCalls_ptPre (σ : Val) (base folds : ℕ) :
     flatCalls (ptPre base folds) σ =
       [⟨capHintsFns.getD (logG (σ (.n 4))) 0, [],
-          [.n (ptCap folds), .n (ptCap folds + 1), .n (ptCap folds + 2)], true⟩,
+          [.n (ptCap base folds), .n (ptCap base folds + 1), .n (ptCap base folds + 2)], true⟩,
         ⟨(pcsQueriesFns base).getD (logG (σ (.n 5))) 0,
-          [.n (ptCap folds + 1), .n (ptCap folds + 2), .n (ptCap folds + 4), .n 0, .n 2, .n 3],
-          [.n (ptCap folds + 5)], true⟩] := by
-  unfold flatCalls ptPre
-  rw [List.filterMap_append, List.filterMap_append, filterMap_callSF_atoms (ptHead_atoms _),
-    filterMap_callSF_atoms (eqtreeT_atoms _ _ _ _ _)]
-  rfl
+          [.n (ptCap base folds + 1), .n (ptCap base folds + 2), .n (ptC base folds).2.1, .n 0,
+            .n 2, .n 3],
+          [.n (ptC base folds).2.2], true⟩] := by
+  unfold flatCalls ptPre ptC ptCalls
+  rw [List.filterMap_append, List.filterMap_append, filterMap_callSF_atoms (lqTabT_atoms _ _),
+    filterMap_callSF_atoms (ptChecks_atoms _)]
+  by_cases h0 : lqTabOff base folds = 0
+  · simp only [h0, eqwT_zero]
+    rfl
+  · simp only [eqwT_pos h0]
+    rfl
 
 /-- The selectors of the body's two dispatches name one of their arms. -/
 theorem ptPre_dispOk {σ : Val} {base folds jc jw : ℕ} (hjc : jc < 6)
@@ -143,21 +136,10 @@ theorem ptPre_dispOk {σ : Val} {base folds jc jw : ℕ} (hjc : jc < 6)
     (h5 : σ (.n 5) = gen ^ jw) : ∀ s ∈ ptPre base folds, DispOk σ s := by
   have hl : (pcsQueriesFns base).length = 4 := by cases base <;> rfl
   intro s hs
-  simp only [ptPre, List.mem_append] at hs
-  rcases hs with (hs | hs) | hs
-  · obtain ⟨a, rfl⟩ := ptHead_atoms _ s hs
-    trivial
-  · obtain ⟨a, rfl⟩ := eqtreeT_atoms _ _ _ _ _ s hs
-    trivial
-  · simp only [ptTailPre, List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ⟨jc, hjc, by omega, by rw [h4, gen_pow_eq_ofK]⟩
-    · trivial
-    · trivial
-    · exact ⟨jw, hjw, by omega, by rw [h5, gen_pow_eq_ofK]⟩
-    · trivial
-    · trivial
-    · trivial
+  rcases ptPre_mem hs with rfl | rfl | ⟨a, rfl⟩
+  · exact ⟨jc, hjc, by omega, by rw [h4, gen_pow_eq_ofK]⟩
+  · exact ⟨jw, hjw, by omega, by rw [h5, gen_pow_eq_ofK]⟩
+  · trivial
 
 /-! ## The callees -/
 
@@ -196,20 +178,28 @@ theorem completeAtDTBR_of_noMem {fs : FnId → ℕ} {cert : FnId → V → ℕ} 
 abbrev LevelCap (n i : ℕ) (openings : List Opening) : List E → Main.Layout → Prop :=
   CapOut (levelDepth n i) (levelCapDepth n i) ((Prover.pcsOpenedQueries openings).map (·.1))
 
+/-- **`pcs_tree`'s own buffer at `b`**: what level `i`'s rows fold by at the challenges
+`alphas` (`lqTabW`). -/
+abbrev treeBuf (i : ℕ) (alphas : List E) (b : ℕ) : Main.Layout :=
+  bufL b [lqTabLen (levelBase i) (levelFolds i)] [lqTabW (levelBase i) alphas (levelFolds i)]
+
+/-- Where level `i`'s rows read `pcs_tree`'s buffer at `b`. -/
+abbrev treeEqwE (i b : ℕ) : ℕ := b + lqTabOff (levelBase i) (levelFolds i)
+
 /-- **What `pcs_queries` reads below `pcs_tree`**: the cap's leaves and their flags in the buffers
-at `capE` and `flagsE`, the eq table's last level at `eqwE`, then the level's `Lq`. -/
+at `capE` and `flagsE`, what the level's rows fold by at `eqwE`, then the level's `Lq`. -/
 def queriesLin (n i : ℕ) (openings : List Opening) (alphas : List E) (Lq : Main.Layout)
     (capE flagsE eqwE : ℕ) : Main.Layout :=
   [(capE + 3 * 2 ^ levelCapDepth n i, capLeafCells (levelDepth n i) (levelCapDepth n i)
       ((Prover.pcsOpenedQueries openings).map (·.1))),
     (flagsE + 2 ^ levelCapDepth n i, capLeafFlags (levelDepth n i) (levelCapDepth n i)
       ((Prover.pcsOpenedQueries openings).map (·.1))),
-    (eqwE, eqKernel alphas)] ++ Lq
+    (eqwE, foldTabW (levelBase i) alphas)] ++ Lq
 
 open Classical in
 /-- **`pcs_tree`'s two callees** at level `i`, in order: the level's arm of `pcs_cap_hints`; the
-level's arm of `pcs_queries` on the cap's leaves and their flags in the buffers it returned, the
-eq table's last level at `eqwE`, and the level's `Lq`. Where the first result is no cap's, the
+level's arm of `pcs_queries` on the cap's leaves and their flags in the buffers it returned, what
+the level's rows fold by at `eqwE`, and the level's `Lq`. Where the first result is no cap's, the
 queries read a layout no memory holds. -/
 noncomputable def treeKids (n i : ℕ) (openings : List Opening) (alphas : List E)
     (queries tabs : E) (Lq : Main.Layout) (eqwE : ℕ) : List KidD :=
@@ -236,7 +226,7 @@ def treePs (n i : ℕ) (openings : List Opening) : List (Reader → Tree → Pro
         ((Prover.pcsOpenedQueries openings).map (·.1))),
     PlacedT (armShp (if i = 0 then pcsQueriesArms0 else pcsQueriesArms) (levelWindows n i - 1)
         [(5, levelQueries n i)])
-      (queryPushes (decide (i = 0)) (levelDepth n i) openings)]
+      (queryPushes (levelDepth n i) openings)]
 
 theorem opened_ne_nil {openings : List Opening} (hne : openings ≠ []) :
     (Prover.pcsOpenedQueries openings).map (·.1) ≠ [] := fun h ↦ by
@@ -364,17 +354,17 @@ theorem treeKids_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < 
   · rw [ite_eq_right hgood]
     exact completeAtDTBR_of_noMem [0] not_memL_noLayout
 
-/-- **The callees read the caller's words, the eq table or the cap's buffers**: `pcs_queries`
-runs of the buffers the cap's hints returned, the eq table's last level in `pcs_tree`'s own buffer
-at `b`, and the level's `Lq`. -/
+/-- **The callees read the caller's words, the table's buffer or the cap's buffers**:
+`pcs_queries` runs of the buffers the cap's hints returned, what the rows fold by in `pcs_tree`'s
+own buffer at `b`, and the level's `Lq`. -/
 theorem treeKids_regions {n i : ℕ} {openings : List Opening} {alphas : List E} {queries tabs : E}
     {Lq Lin : Main.Layout} (hLq : ∀ e ∈ Lq, e ∈ Lin) (has : alphas.length = levelFolds i)
     (hf : 1 ≤ levelFolds i) (b : ℕ) {outs : List (List E × Main.Layout)}
     (ho : OutsOk (kidsAt (treeKids n i openings alphas queries tabs Lq
-      (b + (2 ^ levelFolds i - 2))) [] outs) outs) :
+      (treeEqwE i b)) [] outs) outs) :
     RegionsOk (fun j ↦ RegionL Lin j ∨
-        RegionL (bufL b [2 ^ (levelFolds i + 1) - 2] [eqTable alphas]) j) (fun _ ↦ False)
-      (kidsAt (treeKids n i openings alphas queries tabs Lq (b + (2 ^ levelFolds i - 2))) [] outs)
+        RegionL (treeBuf i alphas b) j) (fun _ ↦ False)
+      (kidsAt (treeKids n i openings alphas queries tabs Lq (treeEqwE i b)) [] outs)
       outs := by
   refine regionsOk_kidsAt _ _ _ _ fun j hj hjo _ q hq' ↦ ?_
   have hj3 : j < 2 := hj
@@ -385,7 +375,6 @@ theorem treeKids_regions {n i : ℕ} {openings : List Opening} {alphas : List E}
     obtain ⟨-, ho2⟩ := capOut_fst (treeKids_cap ho (by omega))
     obtain ⟨p, hp, hp1, hp2⟩ := hq'
     have h1 : 1 ≤ 2 ^ levelCapDepth n i := Nat.one_le_two_pow
-    have hpf : 2 ^ 1 ≤ 2 ^ levelFolds i := Nat.pow_le_pow_right (by decide) hf
     simp only [queriesLin, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with (rfl | rfl | rfl) | hp
     · refine Or.inr (Or.inr ⟨0, Nat.one_pos, rfl, ?_⟩)
@@ -410,15 +399,19 @@ theorem treeKids_regions {n i : ℕ} {openings : List Opening} {alphas : List E}
       rw [length_flagsBuf, pow_succ]
       omega
     · refine Or.inl (Or.inr ⟨_, List.mem_cons_self, le_trans (Nat.le_add_right _ _) hp1, ?_⟩)
-      have hp2' : q < b + (2 ^ levelFolds i - 2) + (eqKernel alphas).length := hp2
-      rw [eqKernel_length, has] at hp2'
-      show q < b + (eqTable alphas).length
-      rw [length_eqTable, has, pow_succ]
+      have hp1' : b + lqTabOff (levelBase i) (levelFolds i) ≤ q := hp1
+      have hp2' : q < b + lqTabOff (levelBase i) (levelFolds i) +
+          (foldTabW (levelBase i) alphas).length := hp2
+      rw [length_foldTabW levelFolds_of_base has] at hp2'
+      have hin := foldTab_in (base := levelBase i) (folds := levelFolds i)
+        (l := q - (b + lqTabOff (levelBase i) (levelFolds i))) hf (by omega)
+      show q < b + (lqTabW (levelBase i) alphas (levelFolds i)).length
+      rw [lqTabW_length levelFolds_of_base has]
       omega
     · exact Or.inl (Or.inl ⟨p, hLq p hp, hp1, hp2⟩)
 
-/-- **A memory holding the caller's words, the eq table and the callees' results holds what the
-callees read.** -/
+/-- **A memory holding the caller's words, the table's buffer and the callees' results holds what
+the callees read.** -/
 theorem treeKids_mem {n i : ℕ} (hcd : 1 ≤ levelCapDepth n i) {root : Digest320}
     {openings : List Opening} (hne : openings ≠ [])
     (hw : Walk treeHash root (levelDepth n i) ((Prover.pcsOpenedQueries openings).map (·.1)))
@@ -426,12 +419,12 @@ theorem treeKids_mem {n i : ℕ} (hcd : 1 ≤ levelCapDepth n i) {root : Digest3
     (has : alphas.length = levelFolds i) (hf : 1 ≤ levelFolds i) (b : ℕ)
     {outs : List (List E × Main.Layout)}
     (ho : OutsOk (kidsAt (treeKids n i openings alphas queries tabs Lq
-      (b + (2 ^ levelFolds i - 2))) [] outs) outs) {rd : Reader}
-    (hB : MemL rd (bufL b [2 ^ (levelFolds i + 1) - 2] [eqTable alphas])) (hLin : MemL rd Lin)
+      (treeEqwE i b)) [] outs) outs) {rd : Reader}
+    (hB : MemL rd (treeBuf i alphas b)) (hLin : MemL rd Lin)
     (hLo : MemL rd (outsL (kidsAt (treeKids n i openings alphas queries tabs Lq
-      (b + (2 ^ levelFolds i - 2))) [] outs) outs)) :
+      (treeEqwE i b)) [] outs) outs)) :
     MemL rd (Kid.lins (kidsAt (treeKids n i openings alphas queries tabs Lq
-      (b + (2 ^ levelFolds i - 2))) [] outs)) := by
+      (treeEqwE i b)) [] outs)) := by
   refine memL_lins_kidsAt _ _ _ fun j hj hjo ↦ ?_
   have hj3 : j < 2 := hj
   have hO : MemL rd (outs.getD 0 ([], [])).2 :=
@@ -443,9 +436,10 @@ theorem treeKids_mem {n i : ℕ} (hcd : 1 ≤ levelCapDepth n i) {root : Digest3
     obtain ⟨-, ho2⟩ := capOut_fst (treeKids_cap ho (by omega))
     rw [ho2] at hO
     obtain ⟨-, -, -, hlv, hlf, -⟩ := capOut_mem hw (opened_ne_nil hne) hcd hO
-    have heq : ReadsAt rd (ptr b) (eqTable alphas) := hB _ List.mem_cons_self
-    have hlast := eqTable_last heq (by omega)
-    rw [has, ofK_addr_mul_gen_pow] at hlast
+    have heq : ReadsAt rd (ptr b) (lqTabW (levelBase i) alphas (levelFolds i)) :=
+      hB _ List.mem_cons_self
+    have hlast := readsAt_foldTabW (foldTabAt_of_tab hf has heq)
+    rw [ofK_addr_mul_gen_pow] at hlast
     intro p hp
     simp only [queriesLin, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with (rfl | rfl | rfl) | hp
@@ -458,7 +452,7 @@ theorem treeKids_mem {n i : ℕ} (hcd : 1 ≤ levelCapDepth n i) {root : Digest3
 
 /-- **`pcs_tree`'s honest valuation on a memory holding its callees' results**: the facts
 `completeAt_flatDepRBPR` takes of it, at the level's counts, the fold challenges at `ptE` in the
-caller's layout and the eq table in its own buffer at `b`. -/
+caller's layout and what the rows fold by in its own buffer at `b`. -/
 theorem tree_sigma {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     {root : Digest320} {openings : List Opening} (hne : openings ≠ [])
     (hw : Walk treeHash root (levelDepth n i) ((Prover.pcsOpenedQueries openings).map (·.1)))
@@ -466,24 +460,24 @@ theorem tree_sigma {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
     {Lq Lin : Main.Layout} (hpt : (ptE, alphas) ∈ Lin) (b : ℕ)
     {outs : List (List E × Main.Layout)} (hlen : outs.length = 2)
     (ho : OutsOk (kidsAt (treeKids n i openings alphas queries tabs Lq
-      (b + (2 ^ levelFolds i - 2))) [] outs) outs) {rd : Reader} (hlow : LowDef 16 rd)
-    (hB : MemL rd (bufL b [2 ^ (levelFolds i + 1) - 2] [eqTable alphas])) (hLin : MemL rd Lin)
+      (treeEqwE i b)) [] outs) outs) {rd : Reader} (hlow : LowDef 16 rd)
+    (hB : MemL rd (treeBuf i alphas b)) (hLin : MemL rd Lin)
     (hLo : MemL rd (outsL (kidsAt (treeKids n i openings alphas queries tabs Lq
-      (b + (2 ^ levelFolds i - 2))) [] outs) outs)) :
+      (treeEqwE i b)) [] outs) outs)) :
     ∃ σ : Val, (∀ s ∈ ptPre (levelBase i) (levelFolds i), DispOk σ s) ∧
       [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5)] =
         [queries, ptr ptE, tabs] ++ treeShapeArgs n i ∧
       Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (ptBody (levelBase i) (levelFolds i)) False
         (fun r ↦ r = digestOdd root) ∧
-      logG (σ (.n 6)) = 2 ^ (levelFolds i + 1) - 2 ∧ σ (.n 7) = ptr b ∧
+      logG (σ (.n 6)) = lqTabLen (levelBase i) (levelFolds i) ∧ σ (.n 7) = ptr b ∧
       CallsMatch σ (flatCalls (ptPre (levelBase i) (levelFolds i)) σ)
-        (kidsAt (treeKids n i openings alphas queries tabs Lq (b + (2 ^ levelFolds i - 2))) []
+        (kidsAt (treeKids n i openings alphas queries tabs Lq (treeEqwE i b)) []
           outs) outs ∧
       ∀ q ∈ (ptPre (levelBase i) (levelFolds i)).filterMap Stmt.loadS,
         ∃ j, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex j ∧
-          (RegionL Lin j ∨ RegionL (bufL b [2 ^ (levelFolds i + 1) - 2] [eqTable alphas]) j ∨
+          (RegionL Lin j ∨ RegionL (treeBuf i alphas b) j ∨
             outRegion (kidsAt (treeKids n i openings alphas queries tabs Lq
-              (b + (2 ^ levelFolds i - 2))) [] outs) outs j) := by
+              (treeEqwE i b)) [] outs) outs j) := by
   have hrow := levelTables h16 h32 hi
   have hQ := hrow.queries_lt
   have hcd1 := hrow.capMin_le
@@ -506,10 +500,10 @@ theorem tree_sigma {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
     cases levelBase i <;> exact (by omega : w - 1 < 4)
   have hloads := List.all_eq_true.mp
     (List.all_eq_true.mp ptPre_loads (treeFn i, levelBase i, levelFolds i) hmem)
-  have heqsG : ptEqsG folds = ofK (addressOfIndex (2 ^ (folds + 1) - 2)) :=
-    ptEqsG_eq (treeFn i, levelBase i, levelFolds i) hmem
-  have hpf : (2 : ℕ) ^ (folds + 1) ≤ 2 ^ 7 := Nat.pow_le_pow_right (by decide) (by omega)
-  have hlenT : (eqTable alphas).length = 2 ^ (folds + 1) - 2 := by rw [length_eqTable, has]
+  have hTS := lqTabLen_le (base := levelBase i) hf.2.2
+  have hlenT : (lqTabW (levelBase i) alphas folds).length = lqTabLen (levelBase i) folds :=
+    lqTabW_length levelFolds_of_base has
+  have hoff := lqTabOff_lt (base := levelBase i) hf.2.1
   -- the callees' results
   obtain ⟨o0, o1, rfl⟩ := List.length_eq_two.mp hlen
   have hg0 : CapOut (levelDepth n i) cd ((Prover.pcsOpenedQueries openings).map (·.1)) o0.1 o0.2 :=
@@ -523,57 +517,55 @@ theorem tree_sigma {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
   rw [ho2] at hmo
   obtain ⟨-, -, -, -, -, hroot⟩ := capOut_mem hw (opened_ne_nil hne) (by omega) hmo
   obtain ⟨l0, l1, l2⟩ := readsAt_three.mp hroot
-  have heq : ReadsAt rd (ptr b) (eqTable alphas) := hB _ List.mem_cons_self
+  have heq : ReadsAt rd (ptr b) (lqTabW (levelBase i) alphas folds) := hB _ List.mem_cons_self
   have halr : ReadsAt rd (ptr ptE) alphas := hLin _ hpt
   -- the valuation
   have hbc := pt_body_complete (κ := 16) (by decide) hlow (C := fun _ _ _ ↦ True)
-    (base := levelBase i) hf.1 hf.2.1 (queries := queries) (tabs := tabs)
+    (base := levelBase i) hf.1 levelFolds_of_base hf.2.1 (queries := queries) (tabs := tabs)
     (nq := levelQueries n i) (r := 0) has halr heq (jc := cd - pcsCapMin) (jw := w - 1)
     (by omega) (by omega) (cap := ptr capE) (leaves := ptr (capE + 3 * 2 ^ cd))
     (reached := ptr (flagsE + 2 ^ cd)) trivial trivial
     ((loadHolds_mul_gen_pow rd _ 3 0 _).mp l0) ((loadHolds_mul_gen_pow rd _ 3 1 _).mp l1)
     ((loadHolds_mul_gen_pow rd _ 3 2 _).mp l2)
-  set σ := ptVal rd folds queries (ptr ptE) tabs (ptr b) (levelQueries n i) (cd - pcsCapMin)
-    (w - 1) alphas (ptr capE) (ptr (capE + 3 * 2 ^ cd)) (ptr (flagsE + 2 ^ cd)) 0 _ _ _ with hσ
-  have H : ∀ j, j < 16 → σ (.n j) = (ptHeadVals rd folds queries (ptr ptE) tabs (ptr b)
-      (levelQueries n i) (cd - pcsCapMin) (w - 1)).getD j 0 := fun j hj ↦ ptVal_head hf.1 hj
-  have T : ∀ j, j < 9 → σ (.n (ptCap folds + j)) = (ptTailVals folds (ptr b) (ptr capE)
-      (ptr (capE + 3 * 2 ^ cd)) (ptr (flagsE + 2 ^ cd)) 0 _ _ _).getD j 0 :=
-    fun j hj ↦ ptVal_tail hj
+  set σ := ptVal rd (levelBase i) folds queries (ptr ptE) tabs (ptr b) (levelQueries n i)
+    (cd - pcsCapMin) (w - 1) alphas (ptr capE) (ptr (capE + 3 * 2 ^ cd)) (ptr (flagsE + 2 ^ cd))
+    0 _ _ _ with hσ
+  have H : ∀ j, j < 8 → σ (.n j) = (ptHeadVals (levelBase i) folds queries (ptr ptE) tabs (ptr b)
+      (levelQueries n i) (cd - pcsCapMin) (w - 1)).getD j 0 := fun j hj ↦ ptVal_head hj
   have a4 : σ (.n 4) = gen ^ (cd - pcsCapMin) := H 4 (by omega)
   have a5 : σ (.n 5) = gen ^ (w - 1) := H 5 (by omega)
+  have a7 : σ (.n 7) = ptr b := H 7 (by omega)
+  obtain ⟨e0, e1, e2, hw, e5, -, -, -⟩ := ptCalls_vals (σ := σ) (k := ptCap (levelBase i) folds)
+    (fun j hj ↦ ptVal_call hj) a7
+  have e4 : σ (.n (ptC (levelBase i) folds).2.1) =
+      ptr (b + lqTabOff (levelBase i) folds) := by
+    show σ (.n (eqwT (lqTabOff (levelBase i) folds) (ptCap (levelBase i) folds + 3)).2.1) = _
+    rw [hw.val hoff, a7]
+    exact ofK_addr_mul_gen_pow b _
   have hlogc : logG (σ (.n 4)) = cd - pcsCapMin := by
     rw [a4, gen_pow_eq_ofK, logG_spec (by omega)]
   have hlogw : logG (σ (.n 5)) = w - 1 := by rw [a5, gen_pow_eq_ofK, logG_spec (by omega)]
-  have e0 : σ (.n (ptCap folds)) = ptr capE := T 0 (by omega)
-  refine ⟨σ, ptPre_dispOk hjc6 hl4 a4 a5, ?_, hbc, ?_, H 7 (by omega), ?_, ?_⟩
+  refine ⟨σ, ptPre_dispOk hjc6 hl4 a4 a5, ?_, hbc, ?_, a7, ?_, ?_⟩
   · rw [H 0 (by omega), H 1 (by omega), H 2 (by omega), H 3 (by omega), a4, a5]
     rfl
   · rw [H 6 (by omega)]
-    show logG (ptEqsG folds) = _
-    rw [heqsG, logG_spec (by omega)]
+    show logG (gw (lqTabLen (levelBase i) folds)) = _
+    rw [Whir.gw_eq (lt_of_le_of_lt hTS (by decide)), gen_pow_eq_ofK, logG_spec (by omega)]
   · rw [flatCalls_ptPre, hlogc, hlogw]
-    have e1 : σ (.n (ptCap folds + 1)) = ptr (capE + 3 * 2 ^ cd) := T 1 (by omega)
-    have e2 : σ (.n (ptCap folds + 2)) = ptr (flagsE + 2 ^ cd) := T 2 (by omega)
-    have e4 : σ (.n (ptCap folds + 4)) = ptr (b + (2 ^ folds - 2)) := by
-      rw [T 4 (by omega)]
-      show ptr b * word (2 ^ (2 ^ folds - 2)) 0 = _
-      rw [word_two_pow hf.2.1]
-      exact ofK_addr_mul_gen_pow b _
-    have e5 : σ (.n (ptCap folds + 5)) = 0 := T 5 (by omega)
     have hq1 : (pcsQueriesFns (levelBase i)).getD (w - 1) 0 = queriesFn i w := by
       rw [List.getD_eq_getElem _ 0 hl4, pcsQueriesFns_getElem i w hw1 hl4]
     have hc1 : capHintsFns.getD (cd - pcsCapMin) 0 = pcsCapHintsArms.getD (cd - pcsCapMin) 0 := by
       rw [capHintsArms_eq]
       rfl
     refine ⟨hc1, rfl, fun _ ↦ ⟨rfl, ?_⟩, hq1, rfl, fun _ ↦ ⟨?_, ?_⟩, trivial⟩
-    · show [σ (.n (ptCap folds)), σ (.n (ptCap folds + 1)), σ (.n (ptCap folds + 2))] = _
+    · show [σ (.n (ptCap (levelBase i) folds)), σ (.n (ptCap (levelBase i) folds + 1)),
+        σ (.n (ptCap (levelBase i) folds + 2))] = _
       rw [e0, e1, e2, ho1]
-    · show [σ (.n (ptCap folds + 1)), σ (.n (ptCap folds + 2)), σ (.n (ptCap folds + 4)),
-        σ (.n 0), σ (.n 2), σ (.n 3)] = _
+    · show [σ (.n (ptCap (levelBase i) folds + 1)), σ (.n (ptCap (levelBase i) folds + 2)),
+        σ (.n (ptC (levelBase i) folds).2.1), σ (.n 0), σ (.n 2), σ (.n 3)] = _
       rw [e1, e2, e4, H 0 (by omega), H 2 (by omega), H 3 (by omega)]
       rfl
-    · show [σ (.n (ptCap folds + 5))] = _
+    · show [σ (.n (eqwT (lqTabOff (levelBase i) folds) (ptCap (levelBase i) folds + 3)).2.2)] = _
       rw [e5, hr2]
   · intro q hq'
     have hok := hloads q hq'
@@ -585,9 +577,9 @@ theorem tree_sigma {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
       · show ptE + q.2 < ptE + alphas.length
         omega
     · refine ⟨b + q.2, ?_, Or.inr (Or.inl ⟨_, List.mem_cons_self, Nat.le_add_right _ _, ?_⟩)⟩
-      · rw [h1, H 7 (by omega)]
+      · rw [h1, a7]
         exact Main.addr_ofK b q.2
-      · show b + q.2 < b + (eqTable alphas).length
+      · show b + q.2 < b + (lqTabW (levelBase i) alphas folds).length
         rw [hlenT]
         exact Nat.add_lt_add_left h2 b
     · refine ⟨capE + q.2, ?_, Or.inr (Or.inr (Or.inl ⟨rfl, ?_⟩))⟩
@@ -613,16 +605,16 @@ theorem tree_placedT {n i : ℕ} {root : Digest320} {openings : List Opening} (h
         ((treePs n i openings).map (· rd))) t ∧
       ∃ σ bufs ks, t = .node (treeFn i) σ bufs ks ∧
         ∀ s ∈ ptPre (levelBase i) (levelFolds i), DispOk σ s) :
-    PlacedT (treeShp n i) (Prover.pcsLevelHints (decide (i = 0)) openings) rd t := by
+    PlacedT (treeShp n i) (Prover.pcsLevelHints openings) rd t := by
   have hmem := treeFn_mem i
   have hbody' : fn.body = ptPre (levelBase i) (levelFolds i) ⧺
-      [.ret (ptRets (ptCap (levelFolds i)))] := hbody.trans (ptBody_eq _ _)
+      [.ret (ptRets (ptC (levelBase i) (levelFolds i)).2.2)] := hbody
   have hflat : (ptPre (levelBase i) (levelFolds i)).all Stmt.flat = true :=
     List.all_eq_true.mp ptPre_flat (treeFn i, levelBase i, levelFolds i) hmem
   have hmute : Stmt.muteList (fun _ ↦ true) fn.body = true := by
     rw [hbody]
     exact List.all_eq_true.mp ptBody_mute (treeFn i, levelBase i, levelFolds i) hmem
-  have hpin : Stmt.blockNextOk isComputed pinsInverse fn.body = true := by
+  have hpin : Stmt.blockPinOk isComputed pinsAll [] fn.body = true := by
     rw [hbody]
     exact List.all_eq_true.mp ptBody_pin (treeFn i, levelBase i, levelFolds i) hmem
   have hdepth : (openings.head?.map (·.path.length)).getD 0 = levelDepth n i := by
@@ -655,10 +647,10 @@ theorem tree_placedT {n i : ℕ} {root : Digest320} {openings : List Opening} (h
     rw [hcalls]
     exact ⟨le_rfl, fun _ ↦ hp0.1.1, fun _ ↦ hp1.1.1, trivial⟩
   · rw [Tree.pops_of_prefix hv hfind (List.nil_append fn.body).symm ⟨[], rfl, rfl, rfl⟩ hmute
-      (List.nil_append _).symm, pcsLevelHints_eq _ hdepth, ← capPops_eq, ← levelCapDepth_eq]
+      (List.nil_append _).symm, pcsLevelHints_eq hdepth, ← capPops_eq, ← levelCapDepth_eq]
     simp only [Tree.popsKids, List.flatten_cons, List.flatten_nil, List.append_nil]
     exact hp0.1.2.append hp1.1.2
-  · exact Tree.every_node.mpr ⟨exactAt_of_body hfind hpin hv rd, hp0.2, hp1.2, trivial⟩
+  · exact Tree.every_node.mpr ⟨exactAt_of_pins hfind hpin hv rd, hp0.2, hp1.2, trivial⟩
 
 /-! ## Placed -/
 
@@ -687,7 +679,7 @@ theorem pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
     split <;> decide
   obtain ⟨fn, hfind, hpar, hbody⟩ := ptFound hmem
   have hbody' : fn.body = ptPre (levelBase i) (levelFolds i) ⧺
-      [.ret (ptRets (ptCap (levelFolds i)))] := hbody.trans (ptBody_eq _ _)
+      [.ret (ptRets (ptC (levelBase i) (levelFolds i)).2.2)] := hbody
   have hloop : coreProgram.loop (treeFn i) = false := by
     have h := List.all_eq_true.mp pt_notLoop (treeFn i, levelBase i, levelFolds i) hmem
     simpa using h
@@ -702,8 +694,8 @@ theorem pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
       [(.n 7, .inr (.n 6))] :=
     of_decide_eq_true
       (List.all_eq_true.mp ptPre_allocs (treeFn i, levelBase i, levelFolds i) hmem)
-  have hlenT : (eqTable alphas).length = 2 ^ (levelFolds i + 1) - 2 := by
-    rw [length_eqTable, has]
+  have hlenT : (lqTabW (levelBase i) alphas (levelFolds i)).length =
+      lqTabLen (levelBase i) (levelFolds i) := lqTabW_length levelFolds_of_base has
   -- the shape's bound, callee by callee
   rw [treeShp, Shp.eval, Option.map_eq_some_iff] at hev
   obtain ⟨m, hm, rfl⟩ := hev
@@ -711,10 +703,11 @@ theorem pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
   obtain ⟨y, hy, rfl⟩ := eval_capShp hx
   have h := completeAt_flatDepRBPR (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
     hfind hloop 16 Lin ([queries, ptr ptE, tabs] ++ treeShapeArgs n i) (digestOdd root) hbody'
-    hflat haddrs hnite [2 ^ (levelFolds i + 1) - 2] (fun _ ↦ [eqTable alphas])
+    hflat haddrs hnite [lqTabLen (levelBase i) (levelFolds i)]
+    (fun _ ↦ [lqTabW (levelBase i) alphas (levelFolds i)])
     (fun _ ↦ .cons hlenT.le .nil)
     (fun fp ↦ treeKids n i openings alphas queries tabs Lq
-      (fp + LeanVM.Guest.Deployed.fs (treeFn i) + (2 ^ levelFolds i - 2)))
+      (fp + LeanVM.Guest.Deployed.fs (treeFn i) + lqTabOff (levelBase i) (levelFolds i)))
     (treeNames n i)
       [LeanVM.Guest.Deployed.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
       8 * 2 ^ levelCapDepth n i + y, z] (treePs n i openings)
@@ -737,8 +730,9 @@ theorem pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
       · rw [hallocs]
         exact congrArg (fun a ↦ [a]) h7)
   refine h.monoV (le_of_eq ?_) fun rd t rets hv hT ↦ tree_placedT hne hw hfind hbody hv hT
-  rw [← levelFolds_eq i]
-  show _ = LeanVM.Guest.Deployed.fs (treeFn i) + (2 ^ (levelFolds i + 1) - 2) +
+  rw [← treeHeap_eq i]
+  show _ = LeanVM.Guest.Deployed.fs (treeFn i) +
+      (if i = 0 then eqw0 else 2 ^ (levelFold i + 1) - 2) +
     (LeanVM.Guest.Deployed.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
       8 * 2 ^ levelCapDepth n i + y + z)
   simp only [List.sum_cons, List.sum_nil]

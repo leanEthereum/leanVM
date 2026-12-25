@@ -163,7 +163,7 @@ def PcsFinalPlaced (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) : Pro
     PlacedAt cert fn_idx% «pcs_final» Lin
       [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ (residualVars n - 1)]
       (Returns [H.claimF, multilinearEval H.fold H.tail]) (finalShp n (levelCount n - 1))
-      (Prover.pcsLevelHints (decide (levelCount n - 1 = 0)) H.openings)
+      (Prover.pcsLevelHints H.openings)
 
 /-! ## Forms of completeness -/
 

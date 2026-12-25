@@ -46,7 +46,7 @@ variable {cert : FnId → V → ℕ}
 def pcsOpenHints (read : LeanPcs.Read) : List Pop :=
   ("pcs_stream",
       read.scalars ++ List.replicate (LeanVM.Guest.Prover.pcsStreamCap - read.scalars.length) 0) ::
-    LeanVM.Guest.Prover.pcsMerkleHints true read.openings
+    LeanVM.Guest.Prover.pcsMerkleHints read.openings
 
 /-- The words of a call of `pcs_open` on a claim of `2^n` words whose record is at `crecE`, its
 point at `pointE`, the out-of-domain point at `oodpE`, on a memory whose exponent table is at

@@ -383,7 +383,7 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
     exact logG_gen_pow hP64
   have G : ∀ j, 2 ≤ j → j < gcLen queryGrind →
       σ (.n (valf% «pcs_level» "grind[0]" + j - 2)) =
-        gcVals rd queryGrind (powLane W.Q) (ptr sqE * gen ^ winTabAt) j := levelVal_gcVals
+        gcVals rd queryGrind (powLane W.Q) (ptr sqE * gen ^ winTabAt) j := fun _ ↦ levelVal_gc
   have hdo : ∀ s ∈ levelPre (levelFold i) (treeFn i), DispOk σ s := by
     refine dispOk_of_dispS fun q hq ↦ ?_
     rw [levelPre_dispS] at hq
@@ -400,7 +400,7 @@ theorem pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i : �
   refine ⟨?_, ?_, σ, by rw [hps]; exact hb.1, hdo, by rw [hbody]; exact hb.2, ?_, ?_, ?_, ?_, ?_,
     ?_, level_exact i hdo hb.2 fun k h2 hk ↦ by
       rw [hval.pow0, hval.tabs]
-      exact levelVal_gcVals k h2 hk, hGrind, hMu, hPair⟩
+      exact levelVal_gc h2 hk, hGrind, hMu, hPair⟩
   · -- the callees' words are in memory
     show MemL rd (levelFoldL H n i ptE sqE fsE curE ++ (levelOodL cert H n i fp ++
       (levelPosL cert H n i loop sqE fp f2 ++ ([] ++ (levelTreeL cert H n i loop ptE sqE fp f2 ++

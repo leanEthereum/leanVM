@@ -167,9 +167,9 @@ theorem flatMap_zipIdx {α β : Type} [Inhabited α] (f : α × ℕ → List β)
 
 /-- **An iteration's pops are the statement's pushes of its query**, at the honest walk. -/
 theorem lvlOf_iterPops {k : ℕ} (hk : k < openings.length) :
-    iterPops (decide (i = 0)) ((lvlOf i w cd openings alphas).slots.getD k 0)
+    iterPops ((lvlOf i w cd openings alphas).slots.getD k 0)
         ((lvlOf i w cd openings alphas).path k) =
-      Prover.pcsQueryPushes (decide (i = 0)) (qw * w)
+      Prover.pcsQueryPushes (qw * w)
         ((Prover.pcsOpenedQueries openings).map (·.1.leafIndex)) k
         ((Prover.pcsOpenedQueries openings).getD k default) := by
   have e : (Prover.pcsOpenedQueries openings).map (·.1.leafIndex) =
@@ -186,7 +186,7 @@ theorem lvlOf_iterPops {k : ℕ} (hk : k < openings.length) :
 theorem lvlOf_pops (depth : ℕ) (hd : depth - Prover.pcsCapDepth depth = qw * w) :
     (lvlOf i w cd openings alphas).popsFrom 0 =
       (Prover.pcsOpenedQueries openings).zipIdx.flatMap fun x ↦
-        Prover.pcsQueryPushes (decide (i = 0)) (depth - Prover.pcsCapDepth depth)
+        Prover.pcsQueryPushes (depth - Prover.pcsCapDepth depth)
           ((Prover.pcsOpenedQueries openings).map (·.1.leafIndex)) x.2 x.1 := by
   rw [flatMap_zipIdx, opened_length, hd, Lvl.popsFrom, lvlOf_length, Nat.sub_zero]
   refine flatMap_congr_mem fun k hk ↦ ?_
@@ -252,11 +252,6 @@ theorem flatMap3_drop {f : ℕ → List E} (h3 : ∀ x, (f x).length = 3) :
     · rw [List.drop_append_of_le_length (by rw [length_flatMap3 h3]; omega)]
       exact (flatMap3_drop h3 h).trans (List.prefix_append _ _)
     · rw [List.drop_left' (length_flatMap3 h3 x)]
-
-theorem map_range_getD0 (l : List E) : ((List.range l.length).map fun r ↦ l.getD r 0) = l := by
-  refine List.ext_getElem (by simp) fun j h1 h2 ↦ ?_
-  simp only [List.getElem_map, List.getElem_range]
-  rw [List.getD_eq_getElem _ _ h2]
 
 theorem prefix_of_getD {l m : List E} (hl : l.length ≤ m.length)
     (h : ∀ j < l.length, m.getD j 0 = l.getD j 0) : l <+: m := by
@@ -334,23 +329,20 @@ theorem lvlOf_node (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBas
   exact prefix_of_getD (by simp [digestOdd, leafRunW]) fun j hj ↦
     leafRunW_node hrow (by simpa [digestOdd] using hj)
 
-/-- **The leaves' placed lemma at the honest walk**, on the eq table of the level's challenges and
-each row's fold. -/
+/-- **The leaves' placed lemma at the honest walk**, on what the level's rows fold by at its
+challenges and each row's fold. -/
 theorem lvlOf_leafHyp (hR : B1.VerifySub.DeployedRuns cert) (hal : alphas.length = levelFolds i)
     (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBase i) (levelFolds i)) :
-    LeafPlacedHyp cert (lvlOf i w cd openings alphas) (eqKernel alphas) (leafRunW i)
+    LeafPlacedHyp cert (lvlOf i w cd openings alphas) (foldTabW (levelBase i) alphas) (leafRunW i)
       (cert (leafFn i) (.n (leafOut i))) := by
   intro j eqwE queryE Lin hj heqw hq
   have hj' : j < openings.length := lt_of_lt_of_eq hj lvlOf_length
   have hrow := lvlOf_row (w := w) (cd := cd) (alphas := alphas) hrows hj'
-  have hws : (eqKernel alphas).length = 2 ^ levelFolds i := by rw [eqKernel_length, hal]
   have hfold : (lvlOf i w cd openings alphas).folds.getD j 0 =
-      leafFoldW i ((lvlOf i w cd openings alphas).path j).leaf (eqKernel alphas) := by
-    have h := leafFoldW_eqw (i := i) hrow hal
-    rw [← hws, map_range_getD0] at h
-    rw [h, lvlOf_fold hj', lvlOf_leaf_eq hj']
+      leafFoldW i ((lvlOf i w cd openings alphas).path j).leaf (foldTabW (levelBase i) alphas) := by
+    rw [leafFoldW_eqw hrow hal, lvlOf_fold hj', lvlOf_leaf_eq hj']
   rw [hfold] at hq
-  exact pcs_leaf_placedF hR i hrow hws eqwE queryE Lin heqw hq
+  exact pcs_leaf_placedF hR i hrow (length_foldTabW levelFolds_of_base hal) eqwE queryE Lin heqw hq
 
 /-- **A layout that holds the level's words and the cap's leaves holds what the honest walk reads
 of `pcs_queries`' caller.** -/
@@ -364,10 +356,11 @@ theorem lvlOf_queriesIn {root : Digest320} (hcd : 1 ≤ cd)
     (hflags : (flagsE, (List.range (2 ^ cd)).map fun x ↦
       if Prover.pcsCapFlag ((Prover.pcsOpenedQueries openings).map (·.1)) (qw * w) x then (1 : E)
       else 0) ∈ Lin)
-    (heqw : (eqwE, eqKernel alphas) ∈ Lin) :
+    (heqw : (eqwE, foldTabW (levelBase i) alphas) ∈ Lin) :
     QueriesIn Lin (lvlOf i w cd openings alphas)
       ⟨sqE, 0, capE, flagsE, eqwE, queriesE,
-        fun k ↦ winsE ((lvlOf i w cd openings alphas).slots.getD k 0)⟩ (eqKernel alphas) := by
+        fun k ↦ winsE ((lvlOf i w cd openings alphas).slots.getD k 0)⟩
+      (foldTabW (levelBase i) alphas) := by
   have hlen : ∀ {k}, k < (lvlOf i w cd openings alphas).ws.length → k < openings.length :=
     fun h ↦ lt_of_lt_of_eq h lvlOf_length
   refine ⟨hLq _ (List.mem_append_left _ (List.mem_cons_self ..)), heqw, fun k hk ↦ ?_,
@@ -432,8 +425,8 @@ theorem levelFolds_eq_fold (i : ℕ) : levelFolds i = levelFold i := by
 
 /-- **`pcs_queries`' placed lemma, in the form `pcs_tree`'s takes it** (`QueriesPlacedW`): at level
 `i` of `2^n` words, on a phase of the level's count of openings whose rows have the level's width
-and whose openings, sorted by position, are in the order of the walk, on the eq table of the
-level's challenges, with the level's words `queriesLq`. It takes `pcs_path`'s placed lemma at the
+and whose openings, sorted by position, are in the order of the walk, on what the rows fold by at
+the level's challenges (`foldTabW`), with the level's words `queriesLq`. It takes `pcs_path`'s placed lemma at the
 honest walk, within the most words of a path. -/
 theorem queriesPlacedW (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i < levelCount n)
@@ -489,7 +482,7 @@ theorem queriesPlacedW (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 
     ⟨sqE, 0, capE, flagsE, eqwE, queriesE, fun k ↦ winsE
       ((lvlOf i (levelWindows n i) (levelCapDepth n i) openings alphas).slots.getD k 0)⟩ Lin
     (lvlOf_queriesIn hcd hwalk hLq hcap' hflags' heqw)
-    (ps := queryPushes (decide (i = 0)) (levelDepth n i) openings)
+    (ps := queryPushes (levelDepth n i) openings)
     (SameStreams.of_eq (lvlOf_pops (levelDepth n i) hcapd))
 
 end

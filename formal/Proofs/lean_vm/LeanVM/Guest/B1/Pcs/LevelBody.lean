@@ -92,7 +92,7 @@ def levelHead (folds : ℕ) : List Stmt :=
 /-- **The level's sponge**: the fold rounds, the next root, the out-of-domain point and value, the
 query nonce and its grind, the positions. The cursor after the folds is the value `37`, the claim
 `38`; the next root's scalars are `39` and `48`, the out-of-domain value `79`, the nonce `88`, the
-squeezes' count `173`, the positions' pointer `174`. -/
+squeezes' count `183`, the positions' pointer `184`. -/
 def levelMid : List Stmt :=
   [.dispatch (.n 7) foldArms [.n 4, .n 5, .n 6, .n 2, .n 3, .n 35] [.n 36, .n 37, .n 38]] ⧺
   fsNextT (.n 37) 0 39 ⧺ fsNextCellT (.n 37) 1 48 ⧺ stLoadT (.n 36) 51 ⧺ padRunT 56 ⧺
@@ -103,9 +103,9 @@ def levelMid : List Stmt :=
   [permA ([.n 85, .n 87, .n 94, .n 96, .n 57, .n 58, .n 59, .n 60] ++ vRun 97 5) (vRun 102 13)
     57] ⧺
   challengeLanesT (.n 102) (.n 103) 115 ⧺ gcInlineT queryGrind 122 (.n 118) (.n 3) ⧺
-  [addrT 171 (vRun 102 13), .atom (.const (.n 172) (word 4 0)),
-    .atom (.mul (.n 173) (.n 8) (.n 172)),
-    .dispatch (.n 10) positionsArms [.n 121, .n 171, .n 14, .n 3, .n 173] [.n 174]]
+  [addrT 181 (vRun 102 13), .atom (.const (.n 182) (word 4 0)),
+    .atom (.mul (.n 183) (.n 8) (.n 182)),
+    .dispatch (.n 10) positionsArms [.n 121, .n 181, .n 14, .n 3, .n 183] [.n 184]]
 
 /-- **The level's tail**, from the value `t` after the positions' pointer `t - 1`: `λ` at `t + 20`
 and its inverse at `t + 24`, the tree `tree`'s root at `t + 26 ..`, pinned to the record's, then
@@ -152,7 +152,7 @@ def levelTail (tree : FnId) (t : ℕ) : List Stmt :=
 
 /-- **`pcs_level`'s body** at `folds` fold rounds and the tree `tree`. -/
 def levelBody (folds : ℕ) (tree : FnId) : List Stmt :=
-  levelHead folds ⧺ levelMid ⧺ levelTail tree 175
+  levelHead folds ⧺ levelMid ⧺ levelTail tree 185
 
 /-- The specializations of `pcs_level`: the base, the fold rounds, the function and its tree. -/
 def levelTable : List (ℕ × ℕ × FnId × FnId) :=

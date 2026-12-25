@@ -221,7 +221,8 @@ def levelTailVals (W : LevelWords) : List E :=
 grind's own on the query permutation's proof-of-work lane, then the tail's from the pointer to that
 permutation's run. -/
 noncomputable def levelVal (rd : Reader) (W : LevelWords) : Val :=
-  setl (setv (Val.ofArgs (levelHeadVals rd W)) (valf% «pcs_level» "grind[0]") 49
+  setl (setv (Val.ofArgs (levelHeadVals rd W)) (valf% «pcs_level» "grind[0]")
+    (gcLen queryGrind - 2)
     (fun i ↦ gcVals rd queryGrind (powLane W.Q) W.tabs (i + 2))) (valf% «pcs_level» "sq.ptr")
     (levelTailVals W)
 
@@ -235,9 +236,10 @@ theorem levelVal_head {k : ℕ} (hk : k < valf% «pcs_level» "grind[0]") :
   rw [set_n_lt (by omega), set_n_lt hk]
   rfl
 
-theorem levelVal_gc {k : ℕ} (h2 : 2 ≤ k) (hk : k < 51) :
+theorem levelVal_gc {k : ℕ} (h2 : 2 ≤ k) (hk : k < gcLen queryGrind) :
     levelVal rd W (.n (valf% «pcs_level» "grind[0]" + k - 2)) =
       gcVals rd queryGrind (powLane W.Q) W.tabs k := by
+  have hlen := gcLen_queryGrind
   unfold levelVal setl
   rw [set_n_lt (by omega), set_n_in (by omega) (by omega),
     show ∀ a, a + k - 2 - a + 2 = k from fun a ↦ by omega]
@@ -552,124 +554,124 @@ theorem level_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : L
   obtain ⟨hW0, hP0⟩ := challengeLanesT_values hcl hc2.1 hc2.2
   have hWord0 : σ (.n 121) = challengeOf W.Q := hW0
   have hPow0 : σ (.n 118) = powLane W.Q := hP0
-  have haddr2 : (Atom.frameAddr (.n 171) (vRun 102 13)).Holds rd σ :=
+  have haddr2 : (Atom.frameAddr (.n 181) (vRun 102 13)).Holds rd σ :=
     addrT_holds_of hV.q2 hq2 hrun2
   -- the positions
-  have cTwo : σ (.n 172) = word 4 0 := by
-    rw [T 172 (by omega) (by omega)]
+  have cTwo : σ (.n 182) = word 4 0 := by
+    rw [T 182 (by omega) (by omega)]
     exact (word_two_pow (a := 2) (by decide)).symm
-  have mSq : σ (.n 173) = σ (.n 8) * σ (.n 172) := by
-    rw [hV.squeezes, hV.stored, T 172 (by omega) (by omega)]
+  have mSq : σ (.n 183) = σ (.n 8) * σ (.n 182) := by
+    rw [hV.squeezes, hV.stored, T 182 (by omega) (by omega)]
     exact pow_add gen W.sq 2
   have hpd : Whir.StmtOk C rd σ (.dispatch (.n 10) positionsArms
-      [.n 121, .n 171, .n 14, .n 3, .n 173] [.n 174]) :=
+      [.n 121, .n 181, .n 14, .n 3, .n 183] [.n 184]) :=
     dispatch_of (by rw [length_positionsArms]; exact hpair) hV.pair (by
       simp only [List.map_cons, List.map_nil]
       rw [hWord0, hV.q2, hV.queries, hV.tabs, hV.squeezes, hV.p3]
       exact hpos)
   -- `λ`
-  have hst3 : StLoadOk rd σ (.n 174) 175 :=
+  have hst3 : StLoadOk rd σ (.n 184) 185 :=
     stLoadOk_of hV.p3 hp3 fun j hj ↦ by
-      rw [T (175 + j) (by omega) (by omega)]
+      rw [T (185 + j) (by omega) (by omega)]
       interval_cases j <;> rfl
-  have hrun3 : RunOf σ (vRun 180 13) W.S6 := runOf_of_cells fun k hk ↦ by
-    rw [T (180 + k) (by omega) (by omega)]
+  have hrun3 : RunOf σ (vRun 190 13) W.S6 := runOf_of_cells fun k hk ↦ by
+    rw [T (190 + k) (by omega) (by omega)]
     interval_cases k <;> rfl
-  have hin3 : (rateIns 0 [] 57 ++ vRun 175 5).map σ = rateOf [] ++ capOf W.S5 := by
+  have hin3 : (rateIns 0 [] 57 ++ vRun 185 5).map σ = rateOf [] ++ capOf W.S5 := by
     rw [rateOf_eq_cells _ (by simp)]
     show [σ (.n 57), σ (.n 57), σ (.n 57), σ (.n 57), σ (.n 57), σ (.n 58), σ (.n 59),
-        σ (.n 60), σ (.n 175), σ (.n 176), σ (.n 177), σ (.n 178), σ (.n 179)] =
+        σ (.n 60), σ (.n 185), σ (.n 186), σ (.n 187), σ (.n 188), σ (.n 189)] =
       [0, 0, 0, 0, 0, 0, 0, 0, cellsOfState W.S5 false 8, cellsOfState W.S5 false 9,
         cellsOfState W.S5 false 10, cellsOfState W.S5 false 11, cellsOfState W.S5 false 12]
     rw [H 57 (by omega), H 58 (by omega), H 59 (by omega), H 60 (by omega),
-      T 175 (by omega) (by omega), T 176 (by omega) (by omega), T 177 (by omega) (by omega),
-      T 178 (by omega) (by omega), T 179 (by omega) (by omega)]
+      T 185 (by omega) (by omega), T 186 (by omega) (by omega), T 187 (by omega) (by omega),
+      T 188 (by omega) (by omega), T 189 (by omega) (by omega)]
     rfl
-  have hk3 : (Atom.keccak ((rateIns 0 [] 57 ++ vRun 175 5) ++ zeroSlots 57) (vRun 180 13)
+  have hk3 : (Atom.keccak ((rateIns 0 [] 57 ++ vRun 185 5) ++ zeroSlots 57) (vRun 190 13)
       fsFlags).Holds rd σ :=
     permA_holds_of (by simp [rateIns]) (by simp) hzero hin3 hrun3
   have hc3 := Tables.runOf_cells01 hrun3
-  have hch3 : ChallengeOk σ (.n 180) (.n 181) 193 :=
-    challengeOk_of hc3.1 hc3.2 (by rw [T 193 (by omega) (by omega)]; rfl)
-      (by rw [T 194 (by omega) (by omega)]; rfl) hV.lam
-  have eLamSum : σ (.n 198) = W.lam + zeroOf W.lam := by rw [T 198 (by omega) (by omega)]; rfl
-  have eLamInv : σ (.n 199) = W.lamInv := by rw [T 199 (by omega) (by omega)]; rfl
-  have cOne : σ (.n 196) = word 1 0 := by
-    rw [T 196 (by omega) (by omega)]; exact word_one.symm
-  have hiz : C fn_idx% «is_zero» [σ (.n 195)] [σ (.n 197)] := by
+  have hch3 : ChallengeOk σ (.n 190) (.n 191) 203 :=
+    challengeOk_of hc3.1 hc3.2 (by rw [T 203 (by omega) (by omega)]; rfl)
+      (by rw [T 204 (by omega) (by omega)]; rfl) hV.lam
+  have eLamSum : σ (.n 208) = W.lam + zeroOf W.lam := by rw [T 208 (by omega) (by omega)]; rfl
+  have eLamInv : σ (.n 209) = W.lamInv := by rw [T 209 (by omega) (by omega)]; rfl
+  have cOne : σ (.n 206) = word 1 0 := by
+    rw [T 206 (by omega) (by omega)]; exact word_one.symm
+  have hiz : C fn_idx% «is_zero» [σ (.n 205)] [σ (.n 207)] := by
     rw [hV.lam, hV.lamZero]; exact hizC
-  have aLamSum : σ (.n 198) = σ (.n 195) + σ (.n 197) := by rw [eLamSum, hV.lam, hV.lamZero]
-  have mInv : σ (.n 196) = σ (.n 199) * σ (.n 198) := by
+  have aLamSum : σ (.n 208) = σ (.n 205) + σ (.n 207) := by rw [eLamSum, hV.lam, hV.lamZero]
+  have mInv : σ (.n 206) = σ (.n 209) * σ (.n 208) := by
     rw [cOne, word_one, eLamInv, eLamSum]; exact hinv
   -- the tree and the root's pin
-  have lCap' : LoadHolds rd (σ (.n 1)) lsCap (σ (.n 200)) := by
+  have lCap' : LoadHolds rd (σ (.n 1)) lsCap (σ (.n 210)) := by
     rw [hV.ls, hV.capsel]; exact lCap
-  have htc : C tree [σ (.n 14), σ (.n 2), σ (.n 3), σ (.n 11), σ (.n 200), σ (.n 12)]
-      [σ (.n 201), σ (.n 202), σ (.n 203)] := by
+  have htc : C tree [σ (.n 14), σ (.n 2), σ (.n 3), σ (.n 11), σ (.n 210), σ (.n 12)]
+      [σ (.n 211), σ (.n 212), σ (.n 213)] := by
     rw [hV.queries, hV.pt, hV.tabs, hV.nq, hV.wsel, hV.capsel, hV.r0, hV.r1, hV.r2]
     exact htree
-  have lLo' : LoadHolds rd (σ (.n 0)) lvRootLo (σ (.n 204)) := by
-    rw [hV.lv, T 204 (by omega) (by omega)]
+  have lLo' : LoadHolds rd (σ (.n 0)) lvRootLo (σ (.n 214)) := by
+    rw [hV.lv, T 214 (by omega) (by omega)]
     show LoadHolds rd W.lv lvRootLo (W.r0 * word 1 0 1 + W.r1 * word 0 1)
     rw [word_y_inv, word_y]
     exact lLo
-  have cYInv : σ (.n 205) = word 1 0 1 := by rw [T 205 (by omega) (by omega)]; rfl
-  have mLo : σ (.n 206) = σ (.n 201) * σ (.n 205) := by
-    rw [T 206 (by omega) (by omega), hV.r0, T 205 (by omega) (by omega)]
+  have cYInv : σ (.n 215) = word 1 0 1 := by rw [T 215 (by omega) (by omega)]; rfl
+  have mLo : σ (.n 216) = σ (.n 211) * σ (.n 215) := by
+    rw [T 216 (by omega) (by omega), hV.r0, T 215 (by omega) (by omega)]
     rfl
-  have cY : σ (.n 207) = word 0 1 := by rw [T 207 (by omega) (by omega)]; rfl
-  have mHi : σ (.n 208) = σ (.n 202) * σ (.n 207) := by
-    rw [T 208 (by omega) (by omega), hV.r1, T 207 (by omega) (by omega)]
+  have cY : σ (.n 217) = word 0 1 := by rw [T 217 (by omega) (by omega)]; rfl
+  have mHi : σ (.n 218) = σ (.n 212) * σ (.n 217) := by
+    rw [T 218 (by omega) (by omega), hV.r1, T 217 (by omega) (by omega)]
     rfl
-  have aRoot : σ (.n 209) = σ (.n 206) + σ (.n 208) := by
-    rw [T 209 (by omega) (by omega), T 206 (by omega) (by omega), T 208 (by omega) (by omega)]
+  have aRoot : σ (.n 219) = σ (.n 216) + σ (.n 218) := by
+    rw [T 219 (by omega) (by omega), T 216 (by omega) (by omega), T 218 (by omega) (by omega)]
     rfl
-  have qLo : σ (.n 204) + σ (.n 209) = 0 := by
-    rw [T 204 (by omega) (by omega), T 209 (by omega) (by omega)]
+  have qLo : σ (.n 214) + σ (.n 219) = 0 := by
+    rw [T 214 (by omega) (by omega), T 219 (by omega) (by omega)]
     exact e_add_self _
-  have lHi' : LoadHolds rd (σ (.n 0)) lvRootHi (σ (.n 210)) := by
-    rw [hV.lv, T 210 (by omega) (by omega)]; exact lHi
-  have qHi : σ (.n 210) + σ (.n 203) = 0 := by
-    rw [T 210 (by omega) (by omega), hV.r2]
+  have lHi' : LoadHolds rd (σ (.n 0)) lvRootHi (σ (.n 220)) := by
+    rw [hV.lv, T 220 (by omega) (by omega)]; exact lHi
+  have qHi : σ (.n 220) + σ (.n 213) = 0 := by
+    rw [T 220 (by omega) (by omega), hV.r2]
     exact e_add_self _
   -- the record's last cells
   have gQueries' : LoadHolds rd (σ (.n 0)) lvQueries (σ (.n 14)) := by
     rw [hV.lv, hV.queries]; exact gQueries
-  have gLam' : LoadHolds rd (σ (.n 0)) lvLam (σ (.n 195)) := by
+  have gLam' : LoadHolds rd (σ (.n 0)) lvLam (σ (.n 205)) := by
     rw [hV.lv, hV.lam]; exact gLam
-  have gLamInv' : LoadHolds rd (σ (.n 0)) lvLamInv (σ (.n 199)) := by
+  have gLamInv' : LoadHolds rd (σ (.n 0)) lvLamInv (σ (.n 209)) := by
     rw [hV.lv, eLamInv]; exact gLamInv
-  have mLam2 : σ (.n 211) = σ (.n 195) * σ (.n 195) := by
-    rw [T 211 (by omega) (by omega), hV.lam]; rfl
-  have hpw : C fn_idx% «pcs_power» [σ (.n 195), σ (.n 11)] [σ (.n 212)] := by
+  have mLam2 : σ (.n 221) = σ (.n 205) * σ (.n 205) := by
+    rw [T 221 (by omega) (by omega), hV.lam]; rfl
+  have hpw : C fn_idx% «pcs_power» [σ (.n 205), σ (.n 11)] [σ (.n 222)] := by
     rw [hV.lam, hV.nq, hV.lamPow]; exact hpwC
-  have mScale : σ (.n 213) = σ (.n 211) * σ (.n 212) := by
-    rw [T 213 (by omega) (by omega), T 211 (by omega) (by omega), hV.lamPow]
+  have mScale : σ (.n 223) = σ (.n 221) * σ (.n 222) := by
+    rw [T 223 (by omega) (by omega), T 221 (by omega) (by omega), hV.lamPow]
     rfl
-  have gScale' : LoadHolds rd (σ (.n 0)) lvScale (σ (.n 213)) := by
-    rw [hV.lv, T 213 (by omega) (by omega)]; exact gScale
+  have gScale' : LoadHolds rd (σ (.n 0)) lvScale (σ (.n 223)) := by
+    rw [hV.lv, T 223 (by omega) (by omega)]; exact gScale
   have gOod' : LoadHolds rd (σ (.n 0)) lvOod (σ (.n 13)) := by
     rw [hV.lv, hV.ood]; exact gOod
   -- the next record's start
-  have haddr3 : (Atom.frameAddr (.n 214) (vRun 180 13)).Holds rd σ :=
+  have haddr3 : (Atom.frameAddr (.n 224) (vRun 190 13)).Holds rd σ :=
     addrT_holds_of hV.q3 hq3 hrun3
-  have nFs' : LoadHolds rd (σ (.n 0)) (pcsLv + lvFs) (σ (.n 214)) := by
+  have nFs' : LoadHolds rd (σ (.n 0)) (pcsLv + lvFs) (σ (.n 224)) := by
     rw [hV.lv, hV.q3]; exact nFs
-  have cFour : σ (.n 215) = word 16 0 := by
-    rw [T 215 (by omega) (by omega)]
+  have cFour : σ (.n 225) = word 16 0 := by
+    rw [T 225 (by omega) (by omega)]
     exact (word_two_pow (a := 4) (by decide)).symm
-  have mCur : σ (.n 216) = σ (.n 37) * σ (.n 215) := by
-    rw [T 216 (by omega) (by omega), hV.cur1, T 215 (by omega) (by omega)]
+  have mCur : σ (.n 226) = σ (.n 37) * σ (.n 225) := by
+    rw [T 226 (by omega) (by omega), hV.cur1, T 225 (by omega) (by omega)]
     rfl
-  have nCur' : LoadHolds rd (σ (.n 0)) (pcsLv + lvCursor) (σ (.n 216)) := by
-    rw [hV.lv, T 216 (by omega) (by omega)]; exact nCur
-  have mOod : σ (.n 217) = σ (.n 195) * σ (.n 79) := by
-    rw [T 217 (by omega) (by omega), hV.lam, H 79 (by omega)]; rfl
-  have aClaim : σ (.n 218) = σ (.n 38) + σ (.n 217) := by
-    rw [T 218 (by omega) (by omega), hV.claim1, T 217 (by omega) (by omega)]
+  have nCur' : LoadHolds rd (σ (.n 0)) (pcsLv + lvCursor) (σ (.n 226)) := by
+    rw [hV.lv, T 226 (by omega) (by omega)]; exact nCur
+  have mOod : σ (.n 227) = σ (.n 205) * σ (.n 79) := by
+    rw [T 227 (by omega) (by omega), hV.lam, H 79 (by omega)]; rfl
+  have aClaim : σ (.n 228) = σ (.n 38) + σ (.n 227) := by
+    rw [T 228 (by omega) (by omega), hV.claim1, T 227 (by omega) (by omega)]
     rfl
-  have nClaim' : LoadHolds rd (σ (.n 0)) (pcsLv + lvClaim) (σ (.n 218)) := by
-    rw [hV.lv, T 218 (by omega) (by omega)]; exact nClaim
+  have nClaim' : LoadHolds rd (σ (.n 0)) (pcsLv + lvClaim) (σ (.n 228)) := by
+    rw [hV.lv, T 228 (by omega) (by omega)]; exact nClaim
   have nLo' : LoadHolds rd (σ (.n 0)) (pcsLv + lvRootLo) (σ (.n 39)) := by
     rw [hV.lv, H 39 (by omega)]; exact nLo
   have nHi' : LoadHolds rd (σ (.n 0)) (pcsLv + lvRootHi) (σ (.n 48)) := by
@@ -688,7 +690,7 @@ theorem level_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : L
     Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil]
   refine ⟨hfd, ⟨sx0', pX0⟩, ⟨sx1', pX1⟩, hst1, hpad, hk1, hch1, haddr1, hod, ⟨sy0', pY0⟩,
     ⟨snn', pNonce⟩, hst2, hk2, hcl, ?_⟩
-  refine queryGrind_holds hκ hlow (w := .n 118) (tabs := .n 3) hPow0
+  refine queryGrind_holds (by omega) hlow (w := .n 118) (tabs := .n 3) hPow0
     hV.tabs hwt (powLane_isInK _) hpow (fun k h2 hk ↦ levelVal_gc h2 hk)
     ⟨haddr2, cTwo, mSq, hpd, ?_⟩
   simp only [levelTail, holdsList_append, holds_stLoadT, holds_challengeT, permA, addrT,

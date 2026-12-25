@@ -71,7 +71,7 @@ theorem CompleteAtLRDem.monoN {κ : ℕ} {f : FnId} {Lin : ℕ → Main.Layout} 
 
 /-! ## What the iterations read -/
 
-/-- **The layout holds what the iterations from `j` on read**: the tables and the eq table's row;
+/-- **The layout holds what the iterations from `j` on read**: the tables and what the rows fold by;
 the windows pointer `0` of the record before the first; of every query its windows pointer, its
 mark (the path's place in the walk) and its fold; every path's windows; the cap leaf and flag of
 every path whose tie reaches the cap; and of the paths before `j` their leaf's node, their record's
@@ -116,7 +116,7 @@ def iterLoads (X : Lvl) (A : Adr) (P : Pos) (j : ℕ) : Loads :=
 
 /-! ## The boundaries -/
 
-/-- **The leaves' placed lemma**, as a hypothesis: on the eq table's row and
+/-- **The leaves' placed lemma**, as a hypothesis: on what the rows fold by and
 the query's fold cell, which it writes, `pcs_leaf` returns the address `fp + off` of the run of its
 frame that holds the leaf's node, `leafRun row`, by a tree that pops the row's cells and is exact,
 within its frame. -/
@@ -127,7 +127,7 @@ def LeafPlacedHyp (cert : FnId → V → ℕ) (X : Lvl) (ews : List E) (leafRun 
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 (leafFn X.i) (fun _ ↦ Lin)
       [ptr eqwE, ptr queryE]
       (fun fp rets Lout ↦ rets = [ptr (fp + off)] ∧ Lout = [(fp + off, leafRun (X.path j).leaf)])
-      (PopsExact [("pcs_rows", Prover.leafCells (decide (X.i = 0)) (X.path j).leaf)])
+      (PopsExact [("pcs_rows", Prover.leafCells (X.path j).leaf)])
       (LeanVM.Guest.Deployed.fs (leafFn X.i))
 
 /-- **`pcs_path`'s placed lemma**: on a layout that holds what path `j` reads, at the path's tie,

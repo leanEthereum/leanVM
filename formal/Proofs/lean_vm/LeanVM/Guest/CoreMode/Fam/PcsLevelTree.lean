@@ -203,13 +203,13 @@ theorem tree_pre {rd : Reader} {body : List Stmt} {tree : FnId} {q cap sq st w0 
 
 /-- **What the kernel reads off both levels' bodies** (`treeScan`). -/
 theorem level_scans : levelTable.all (fun e ↦
-    treeScan (levelBody e.2.1 e.2.2.2) e.2.2.2 14 200 173 8 121 171 174
-    [201, 202, 203]) = true := by
+    treeScan (levelBody e.2.1 e.2.2.2) e.2.2.2 14 210 183 8 121 181 184
+    [211, 212, 213]) = true := by
   decide +kernel
 
 /-- **What the kernel reads off `pcs_final`'s body** (`treeScan`). -/
 theorem final_scan :
-    treeScan finalBody fn_idx% «pcs_tree__L0_L5» 14 95 93 9 39 41 94 [96, 97, 98] = true := by
+    treeScan finalBody fn_idx% «pcs_tree__L0_L5» 14 105 103 9 39 41 104 [106, 107, 108] = true := by
   decide +kernel
 
 end

@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Pcs.Placed
 # `pcs_queries` and `pcs_tree`, placed: the statements their callers take
 
 `pcs_tree` hands `pcs_queries` three runs of the buffers above it, each at its honest final
-content: the cap's leaves, their flags and the eq table's last row. Everything else the call reads
+content: the cap's leaves, their flags and what the rows fold by. Everything else the call reads
 or writes is the level's (the tables, the query records), a layout `Lq` that `pcs_tree` passes
 through with the two words it got.
 
@@ -39,7 +39,7 @@ variable {cert : FnId → V → ℕ}
 /-- **What the tree's placed lemma takes of `pcs_queries`** at level `i` of `2^n` words, on the
 phase `openings` and the fold challenges `alphas`: on any layout that holds `Lq`, what the call
 reads and writes of the level's memory, and the cap's leaves at `capE`, their flags at `flagsE` and
-the eq table's last row at `eqwE`, the call on those three runs, the query records `queries`, the
+what its rows fold by at `eqwE`, the call on those three runs, the query records `queries`, the
 tables `tabs` and the level's count of queries is complete, placed, by a tree of the leaf of its
 arm at that count that pops the queries' pushes and is exact at every node. -/
 def QueriesPlacedW (cert : FnId → V → ℕ) (n i : ℕ) (openings : List Opening) (alphas : List E)
@@ -50,12 +50,12 @@ def QueriesPlacedW (cert : FnId → V → ℕ) (n i : ℕ) (openings : List Open
       ((Prover.pcsOpenedQueries openings).map (·.1))) ∈ Lin →
     (flagsE, capLeafFlags (levelDepth n i) (levelCapDepth n i)
       ((Prover.pcsOpenedQueries openings).map (·.1))) ∈ Lin →
-    (eqwE, eqKernel alphas) ∈ Lin →
+    (eqwE, foldTabW (levelBase i) alphas) ∈ Lin →
     PlacedAt cert (queriesFn i (levelWindows n i)) Lin
       [ptr capE, ptr flagsE, ptr eqwE, queries, tabs, gen ^ levelQueries n i] (Returns [0])
       (armShp (if i = 0 then pcsQueriesArms0 else pcsQueriesArms) (levelWindows n i - 1)
         [(5, levelQueries n i)])
-      (queryPushes (decide (i = 0)) (levelDepth n i) openings)
+      (queryPushes (levelDepth n i) openings)
 
 /-- **What a level's placed lemma takes of `pcs_tree`** at level `i` of `2^n` words, on the phase
 `openings`, the fold challenges `alphas` and the tree's root `root`: on any layout that holds `Lq`,
@@ -69,7 +69,7 @@ def TreePlacedW (cert : FnId → V → ℕ) (n i : ℕ) (openings : List Opening
   ∀ (ptE : ℕ) (Lin : Main.Layout), (∀ e ∈ Lq, e ∈ Lin) → (ptE, alphas) ∈ Lin →
     PlacedAt cert (treeFn i) Lin ([queries, ptr ptE, tabs] ++ treeShapeArgs n i)
       (Returns (digestOdd root)) (treeShp n i)
-      (Prover.pcsLevelHints (decide (i = 0)) openings)
+      (Prover.pcsLevelHints openings)
 
 end
 end LeanVM.Guest.B1.Pcs

@@ -179,7 +179,7 @@ theorem mem_mid {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelMid) :
   simp only [levelBody, List.mem_append]
   tauto
 
-theorem mem_tail {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelTail tree 175) :
+theorem mem_tail {folds : ℕ} {tree : FnId} {s : Stmt} (h : s ∈ levelTail tree 185) :
     s ∈ levelBody folds tree := by
   simp only [levelBody, List.mem_append]
   tauto
@@ -303,7 +303,7 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
               .n (valf% «pcs_level» "wsel")]
             [.n (valf% «pcs_level» "r0"), .n (valf% «pcs_level» "r1"),
               .n (valf% «pcs_level» "r2")] ∈
-            levelTail tree 175 by simp [levelTail])) nofun)) _
+            levelTail tree 185 by simp [levelTail])) nofun)) _
         ⟨nq, hnq32, eNg, Exists.intro j ⟨hj, rfl⟩⟩
     · -- a word of the out-of-domain point: `squeeze_point_from`'s, at the `musel` arm
       obtain ⟨a, ha, hx, hev⟩ := dispatch_idx_walk hA (mem (mem_mid

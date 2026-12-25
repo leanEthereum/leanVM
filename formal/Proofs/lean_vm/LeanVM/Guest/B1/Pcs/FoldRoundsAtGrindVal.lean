@@ -188,9 +188,9 @@ end GrindVal
 /-! ## The iteration -/
 
 /-- **A grinding iteration holds of its honest valuation, before any statements that hold**: on
-the round's honest memory, the window table at `tabs`, the memory defined below `2^κ`, `11 ≤ κ`.
+the round's honest memory, the window table at `tabs`, the memory defined below `2^κ`, `8 ≤ κ`.
 The valuation's proof-of-work lane is the lane of the state left. -/
-theorem grindLoop_holdsAt {κ : ℕ} (hκ : 11 ≤ κ) (hlow : LowDef κ rd) {bits : ℕ}
+theorem grindLoop_holdsAt {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {bits : ℕ}
     (hb : bits ∈ grindBitsDeployed) (hb0 : bits ≠ 0) {chain cursor alphas tabs N : E}
     (ht : WinTabs rd tabs) {j : ℕ} {fs claim : E} {S S' : KeccakState} {r : E × E × E}
     {c fs' : E} (h : RoundHeld bits rd chain cursor alphas j fs claim S r c S' fs') :
@@ -356,7 +356,7 @@ cursor at `curE`, the challenges at `alE`, the window table in the exponent tabl
 sponge's run at `a` and the run of the state left at `q0`. The block holds of it before any
 statements that hold; its pointers, its guard and its step are the honest ones; the inlined
 grind's own values are `gcVals` on the lane of the state left, and its atoms are exact. -/
-theorem grindLoop_valAt {κ : ℕ} (hκ : 11 ≤ κ) (hlow : LowDef κ rd) {bits : ℕ}
+theorem grindLoop_valAt {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {bits : ℕ}
     (hb : bits ∈ grindBitsDeployed) (hb0 : bits ≠ 0) {n k chE curE alE sqE a q0 : ℕ}
     {S S' : KeccakState} {claim c : E} {r : E × E × E}
     (ht : WinTabs rd (ptr sqE * gen ^ winTabAt))

@@ -70,7 +70,7 @@ theorem length_foldArms : foldArms.length = pcsGrindArms := rfl
 /-- **The fold rounds' dispatch**, at the grind `g^bits`: on a memory image, through a pointer
 naming `S`, on the window table, at `g^n` rounds, what `pcs_fold_rounds__L{bits}` establishes. -/
 theorem foldDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd)) {κ : ℕ}
-    (L : MemoryImage κ) (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (hrd : rd = L.read)
+    (L : MemoryImage κ) (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (hrd : rd = L.read)
     {x fs0 cur claim alphas tabs : E} {rets : List E} {S : KeccakState} {bits n : ℕ}
     (h : ∃ (j : ℕ) (hj : j < foldArms.length), x = ofK (addressOfIndex j) ∧
       C foldArms[j] [fs0, cur, claim, alphas, tabs, gen ^ n] rets) (hx : x = gen ^ bits)
@@ -79,7 +79,7 @@ theorem foldDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd
   obtain ⟨hk, hc⟩ := dispatch_arm h hx (by omega) (by rw [length_foldArms]; decide)
   have hlt : bits < foldRoundsTable.length := by simpa [foldArms] using hk
   simp only [foldArms, List.getElem_map] at hc
-  have := pcs_fold_rounds_sound _ (List.getElem_mem hlt) L hκ hκ11 rd hrd hn hS (fun _ ↦ ht)
+  have := pcs_fold_rounds_sound _ (List.getElem_mem hlt) L hκ hκ8 rd hrd hn hS (fun _ ↦ ht)
     (hle _ _ _ hc)
   rwa [foldRoundsTable_idx bits hlt] at this
 

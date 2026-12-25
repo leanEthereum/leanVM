@@ -55,7 +55,7 @@ def levelTailPre (tree : FnId) (t : ℕ) : List Stmt := (levelTail tree t).dropL
 
 /-- **`pcs_level`'s body before its `ret`.** -/
 def levelPre (folds : ℕ) (tree : FnId) : List Stmt :=
-  levelHead folds ⧺ levelMid ⧺ levelTailPre tree 175
+  levelHead folds ⧺ levelMid ⧺ levelTailPre tree 185
 
 theorem levelTail_pre (tree : FnId) (t : ℕ) :
     levelTail tree t = levelTailPre tree t ⧺ [.ret []] := rfl
@@ -142,13 +142,13 @@ def levelKidShps (n i : ℕ) : List Shp :=
     .leaf fn_idx% «pcs_power» []]
 
 /-- **The callees' pops**: the tree's alone, the level's Merkle hints. -/
-def levelKidPops (H : LevelHonest) (i : ℕ) : List (List Pop) :=
-  [[], [], [], [], Prover.pcsLevelHints (decide (i = 0)) H.openings, []]
+def levelKidPops (H : LevelHonest) : List (List Pop) :=
+  [[], [], [], [], Prover.pcsLevelHints H.openings, []]
 
 /-- **The callees' predicate**: a tree named as callee `j` is placed at callee `j`'s shape and
 pops. -/
 def LevelKidT (H : LevelHonest) (n i : ℕ) (rd : Reader) (t : Tree) : Prop :=
-  KidT (levelKidNames n i) (levelKidShps n i) (levelKidPops H i) rd t
+  KidT (levelKidNames n i) (levelKidShps n i) (levelKidPops H) rd t
 
 /-- The fold rounds' dispatch's arms are the shape's. -/
 theorem foldArms_eq : pcsFoldArms = foldArms := by decide +kernel
@@ -231,14 +231,14 @@ theorem levelNode_placedT {n i : ℕ} (H : LevelHonest) (hnd : (levelKidNames n 
     (hpair : logG (σ (.n (valf% «pcs_level» "pair"))) = levelPair n i)
     (hK : KidsT (flatCalls (levelPre (levelFold i) (treeFn i)) σ)
       (List.replicate 6 (LevelKidT H n i rd)) ks) :
-    PlacedT (levelShp n i) (Prover.pcsLevelHints (decide (i = 0)) H.openings) rd
+    PlacedT (levelShp n i) (Prover.pcsLevelHints H.openings) rd
       (Memory.Tree.node (levelFn i) σ bufs ks) := by
   obtain ⟨fn, hfind, -, hbody⟩ := levelFn_is i
   have hb : fn.body = levelPre (levelFold i) (treeFn i) ⧺ [.ret []] := by
     rw [hbody, levelBody_pre]
   have hflat := levelPre_flat (levelFold i) (treeFn i)
   have hpops : Main.spliceS rd σ ((levelPre (levelFold i) (treeFn i)).filterMap Digest.popSD)
-      (levelKidPops H i) = Prover.pcsLevelHints (decide (i = 0)) H.openings := by
+      (levelKidPops H) = Prover.pcsLevelHints H.openings := by
     rw [levelPre_pops, Digest.spliceS_nones]
     simp only [levelKidPops, List.range, List.range.loop, List.map_cons, List.map_nil,
       List.getD_cons_zero, List.getD_cons_succ, List.flatten_cons, List.flatten_nil,

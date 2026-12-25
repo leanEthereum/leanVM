@@ -33,31 +33,45 @@ open LeanPcs
 @[expose] public section
 
 /-- The witness's value of the cap's buffer is the template's. -/
-theorem treeCapVal_eq (i : ℕ) : treeCapVal i = ptCap (levelFolds i) := by
-  unfold treeCapVal levelFolds
+theorem treeCapVal_eq (i : ℕ) : treeCapVal i = ptCap (levelBase i) (levelFolds i) := by
+  unfold treeCapVal levelBase levelFolds
   by_cases h : i = 0
-  · rw [ite_eq_left h, ite_eq_left h]
+  · rw [ite_eq_left h, ite_eq_left h, ite_eq_left h]
     rfl
-  · rw [ite_eq_right h, ite_eq_right h]
+  · rw [ite_eq_right h, ite_eq_right h, ite_eq_right h]
     rfl
 
 /-- The witness's value of the pointer to the cap's leaves is the template's. -/
-theorem treeLeavesVal_eq (i : ℕ) : treeLeavesVal i = ptCap (levelFolds i) + 1 := by
-  unfold treeLeavesVal levelFolds
+theorem treeLeavesVal_eq (i : ℕ) : treeLeavesVal i = ptCap (levelBase i) (levelFolds i) + 1 := by
+  unfold treeLeavesVal levelBase levelFolds
   by_cases h : i = 0
-  · rw [ite_eq_left h, ite_eq_left h]
+  · rw [ite_eq_left h, ite_eq_left h, ite_eq_left h]
     rfl
-  · rw [ite_eq_right h, ite_eq_right h]
+  · rw [ite_eq_right h, ite_eq_right h, ite_eq_right h]
     rfl
 
 /-- The witness's value of the pointer to the leaves' flags is the template's. -/
-theorem treeReachedVal_eq (i : ℕ) : treeReachedVal i = ptCap (levelFolds i) + 2 := by
-  unfold treeReachedVal levelFolds
+theorem treeReachedVal_eq (i : ℕ) :
+    treeReachedVal i = ptCap (levelBase i) (levelFolds i) + 2 := by
+  unfold treeReachedVal levelBase levelFolds
   by_cases h : i = 0
-  · rw [ite_eq_left h, ite_eq_left h]
+  · rw [ite_eq_left h, ite_eq_left h, ite_eq_left h]
     rfl
-  · rw [ite_eq_right h, ite_eq_right h]
+  · rw [ite_eq_right h, ite_eq_right h, ite_eq_right h]
     rfl
+
+/-- The pointer the witness reads `pcs_queries`' table through is the template's: the buffer at
+value `7`, where the level's rows read it. -/
+theorem treeEqw_eq (i : ℕ) (σ : Val) :
+    treeEqw i (σ (.n (treeTabVal i))) =
+      σ (.n 7) * gen ^ Whir.lqTabOff (levelBase i) (levelFolds i) := by
+  by_cases h : i = 0
+  · subst h
+    show σ (.n 7) = σ (.n 7) * gen ^ 0
+    rw [pow_zero, mul_one]
+  · have hb : levelBase i = 0 := ite_eq_right h
+    rw [treeEqw, ite_eq_right h, treeTabVal, ite_eq_right h, Whir.lqTabOff, hb,
+      ite_eq_right (show ¬ (0 : ℕ) = 1 by decide)]
 
 /-- **`pcs_tree` opens the phase the witness reads off its frame**: `TreeSoundW`, at a size and a
 level of leanPCS, under a call relation below the program's that unfolds at the frame map, given
@@ -89,8 +103,8 @@ theorem treeSoundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
     unfold levelFolds
     split <;> decide
   obtain ⟨hE, ⟨flags, hlv, hre, hheap⟩, ⟨hw, r', hcall⟩, hr⟩ :=
-    pt_sound_at hle hf.1 hf.2 hbody hcd1 hcd2 hw1 hw2 h4 h5
-  rw [← treeLeavesVal_eq, ← treeReachedVal_eq] at hcall
+    pt_sound_at hle hf.1 levelFolds_of_base hf.2 hbody hcd1 hcd2 hw1 hw2 h4 h5
+  rw [← treeLeavesVal_eq, ← treeReachedVal_eq, ← treeEqw_eq] at hcall
   rw [← treeLeavesVal_eq, ← treeCapVal_eq] at hlv
   rw [← treeReachedVal_eq] at hre
   rw [← treeCapVal_eq] at hheap hr
@@ -118,7 +132,7 @@ theorem treeSoundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hq
       exact lt_of_lt_of_le (hrec j hj).2.1 (Nat.pow_le_pow_right (by decide) (hdepth ▸ hd)))
     (fun j hj ↦ (hrec j hj).1) ((levelFolds_eq i).trans hal.symm).symm
-    (hE as ((levelFolds_eq i).trans hal.symm).symm has)
+    (by rw [treeEqw_eq]; exact hE as ((levelFolds_eq i).trans hal.symm).symm has)
   refine ⟨_, hr, ?_⟩
   rw [← hdepth, ← rowLen_level]
   exact ht

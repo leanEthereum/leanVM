@@ -190,8 +190,8 @@ theorem grindLoop_loadsAt {bits : ℕ} (hb : bits ∈ grindBitsDeployed) {rd : R
     ∀ q ∈ (grindLoopA bits).filterMap Stmt.loadS, ∃ i,
       (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
         (RegionL Lin i ∨ RegionL [(chE + 2 * (k + 1), d)] i) := by
-  obtain ⟨hT1, hT11, hsum⟩ := gc_shape bits hb
-  have hwt : winTabAt + 2 ^ 11 ≤ expTabAllWords.length := by
+  obtain ⟨hT1, hT8, hsum⟩ := gc_shape bits hb
+  have hwt : winTabAt + 2 ^ 8 ≤ expTabAllWords.length := by
     rw [length_expTabAllWords]
     decide
   intro q hq
@@ -199,7 +199,7 @@ theorem grindLoop_loadsAt {bits : ℕ} (hb : bits ∈ grindBitsDeployed) {rd : R
   obtain ⟨v, off⟩ := q
   simp only [grindLoadOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq,
     List.any_eq_true, List.mem_range] at hg
-  have hwin : ∀ e, e < 2 ^ 11 →
+  have hwin : ∀ e, e < 2 ^ 8 →
       (ptr sqE * gen ^ winTabAt * gen ^ e).limb 0 * addressOfIndex 0 =
         addressOfIndex (sqE + (winTabAt + e) + 0) ∧
       RegionL Lin (sqE + (winTabAt + e) + 0) := fun e he ↦ by
@@ -250,7 +250,7 @@ theorem grindLoop_loadsAt {bits : ℕ} (hb : bits ∈ grindBitsDeployed) {rd : R
     have hv := G (gcW bits + 7) (by omega) (by unfold gcLen; omega)
     rw [show 74 + (gcW bits + 7) - 2 = 72 + (gcW bits + 7) by omega, gv_top_ptr] at hv
     obtain ⟨e1, e2⟩ := hwin (gcV bits w 0)
-      (lt_of_lt_of_le (gcV_zero_lt hsum _) (Nat.pow_le_pow_right (by norm_num) hT11))
+      (lt_of_lt_of_le (gcV_zero_lt hsum _) (Nat.pow_le_pow_right (by norm_num) hT8))
     exact ⟨_, by
       show (σ (.n (72 + (gcW bits + 7)))).limb 0 * addressOfIndex 0 = _
       rw [hv]
@@ -260,7 +260,7 @@ theorem grindLoop_loadsAt {bits : ℕ} (hb : bits ∈ grindBitsDeployed) {rd : R
     have hv := G (gcW bits + 9 * (i + 1) + 6) (by omega) (by unfold gcLen; omega)
     rw [show 74 + (gcW bits + 9 * (i + 1) + 6) - 2 = 72 + (gcW bits + 9 * (i + 1) + 6) by omega,
       gv_iter (by omega) (by omega) (by omega)] at hv
-    obtain ⟨e1, e2⟩ := hwin (gcV bits w (i + 1) % 2 ^ 11)
+    obtain ⟨e1, e2⟩ := hwin (gcV bits w (i + 1) % 2 ^ 8)
       (Nat.mod_lt _ (by norm_num))
     exact ⟨_, by
       show (σ (.n (72 + (gcW bits + 9 * (i + 1) + 6)))).limb 0 * addressOfIndex 0 = _
@@ -271,7 +271,7 @@ theorem grindLoop_loadsAt {bits : ℕ} (hb : bits ∈ grindBitsDeployed) {rd : R
 
 /-- **Iteration `k` of a grinding helper on the rest of the loop**, by a tree exact at every node:
 on the round `r` and the rounds `rest` after it, the rest complete when entered. -/
-theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 11 ≤ κ) {bits : ℕ}
+theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ κ) {bits : ℕ}
     (hb : bits ∈ grindBitsDeployed) (hb0 : bits ≠ 0) {loop : FnId} {fn : Fn}
     (hf : coreProgram.find? loop = some fn) (hps : fn.params = osParams 6)
     (hbody : fn.body = grindLoopBody bits loop) (hl : coreProgram.loop loop = true)
@@ -563,7 +563,7 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 11 ≤ 
 
 /-- **A grinding loop helper is placed**, at every round, by trees exact at every node, by
 induction on the rounds left. -/
-theorem grindLoop_at (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 11 ≤ κ) {e : ℕ × FnId × FnId}
+theorem grindLoop_at (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ κ) {e : ℕ × FnId × FnId}
     (he : FoldRoundsIs e) (hb : e.1 ∈ grindBitsDeployed) (hb0 : e.1 ≠ 0)
     (hl : coreProgram.loop e.2.2 = true) (hpin : grindPinChk e = true) :
     FoldLoopAt fs cert κ e exT := by

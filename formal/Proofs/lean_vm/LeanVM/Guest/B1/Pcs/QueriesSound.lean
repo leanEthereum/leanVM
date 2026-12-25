@@ -231,7 +231,8 @@ theorem pqIter_pre (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : Fram
       ∀ p : Walked, p.leafIndex = q →
         p.leaf = leafRow i (V (leafFn i) [τ pqEqw, τ pqQuery] [τ pqLeaf]) →
         PcsPathOpens (levelBase i) (levelFolds i) n rd (τ pqQueries) (τ pqEqw) j slot p ∧
-          ∀ alphas : List E, alphas.length = levelFolds i → EqwAt rd (τ pqEqw) alphas →
+          ∀ alphas : List E, alphas.length = levelFolds i →
+            FoldTabAt rd (levelBase i) (τ pqEqw) alphas →
             τ pqFold = foldRow (lanesOf (levelBase i) p.leaf) alphas := by
   obtain ⟨hn, hA, hnl, hrecs, hT, hx, hj, hfirst, hlen, hws, hin⟩ := h
   -- the record before the path's, and the path's
@@ -308,7 +309,8 @@ theorem pqIter_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : Fr
           (walkedOn rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j τ) ∧
         PathAt w cd rd (pathRecPtr (τ pqLinks) j) (τ pqCap) (τ pqFlags) j ws folds (τ pqFold)
           (walkedOn rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j τ) ∧
-        (∀ alphas : List E, alphas.length = levelFolds i → EqwAt rd (τ pqEqw) alphas →
+        (∀ alphas : List E, alphas.length = levelFolds i →
+          FoldTabAt rd (levelBase i) (τ pqEqw) alphas →
           τ pqFold = foldRow (lanesOf (levelBase i)
             (walkedOn rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j
               τ).leaf) alphas) ∧
@@ -451,7 +453,8 @@ theorem pcs_queries_sound (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) :
       PcsPathOpens (levelBase i) (levelFolds i) n rd queries eqw j slot (Wj j) ∧
       PathAt w cd rd (pathRecPtr links j) leaves reached j ((List.range j).map Wj)
         ((List.range n).map Fj) (Fj j) (Wj j) ∧
-      ∀ alphas : List E, alphas.length = levelFolds i → EqwAt rd eqw alphas →
+      ∀ alphas : List E, alphas.length = levelFolds i →
+        FoldTabAt rd (levelBase i) eqw alphas →
         Fj j = foldRow (lanesOf (levelBase i) (Wj j).leaf) alphas := by
     intro j
     induction j using Nat.strong_induction_on with

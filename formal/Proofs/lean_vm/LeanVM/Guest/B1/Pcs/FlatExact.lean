@@ -108,15 +108,15 @@ theorem gc_loadAt {b : ℕ} (hb : b ∈ grindBitsDeployed) {rd : Reader} {σ : V
     (G : ∀ j, 2 ≤ j → j < gcLen b → σ (.n (o + j - 2)) = gcVals rd b w (ptr sqE * gen ^ winTabAt) j)
     {q : V × ℕ} (hq : gcLoadOk b o q = true) :
     ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧ RegionL L i := by
-  obtain ⟨hT1, hT11, hsum⟩ := gc_shape b hb
-  have hwt : winTabAt + 2 ^ 11 ≤ expTabAllWords.length := by
+  obtain ⟨hT1, hT8, hsum⟩ := gc_shape b hb
+  have hwt : winTabAt + 2 ^ 8 ≤ expTabAllWords.length := by
     rw [length_expTabAllWords]
     decide
   obtain ⟨v, off⟩ := q
   simp only [gcLoadOk, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true,
     List.mem_range] at hq
   obtain ⟨rfl, hq⟩ := hq
-  have hwin : ∀ e, e < 2 ^ 11 →
+  have hwin : ∀ e, e < 2 ^ 8 →
       (ptr sqE * gen ^ winTabAt * gen ^ e).limb 0 * addressOfIndex 0 =
         addressOfIndex (sqE + (winTabAt + e) + 0) ∧
       RegionL L (sqE + (winTabAt + e) + 0) := fun e he ↦ by
@@ -128,14 +128,14 @@ theorem gc_loadAt {b : ℕ} (hb : b ∈ grindBitsDeployed) {rd : Reader} {σ : V
   · have hv := G (gcW b + 7) (by omega) (by unfold gcLen; omega)
     rw [gv_top_ptr] at hv
     obtain ⟨e1, e2⟩ := hwin (gcV b w 0)
-      (lt_of_lt_of_le (gcV_zero_lt hsum _) (Nat.pow_le_pow_right (by norm_num) hT11))
+      (lt_of_lt_of_le (gcV_zero_lt hsum _) (Nat.pow_le_pow_right (by norm_num) hT8))
     exact ⟨_, by
       show (σ (.n (o + (gcW b + 7) - 2))).limb 0 * addressOfIndex 0 = _
       rw [hv]
       exact e1, e2⟩
   · have hv := G (gcW b + 9 * (i + 1) + 6) (by omega) (by unfold gcLen; omega)
     rw [gv_iter (by omega) (by omega) (by omega)] at hv
-    obtain ⟨e1, e2⟩ := hwin (gcV b w (i + 1) % 2 ^ 11) (Nat.mod_lt _ (by norm_num))
+    obtain ⟨e1, e2⟩ := hwin (gcV b w (i + 1) % 2 ^ 8) (Nat.mod_lt _ (by norm_num))
     exact ⟨_, by
       show (σ (.n (o + (gcW b + 9 * (i + 1) + 6) - 2))).limb 0 * addressOfIndex 0 = _
       rw [hv]

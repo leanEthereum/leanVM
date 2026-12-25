@@ -75,12 +75,12 @@ def capLeafFlag (rd : Reader) (reached : E) (_k i : ℕ) : Prop := LoadHolds rd 
 
 /-- **The `j`-th walked path opens the query `slot`**, of a level of `n` queries: the query's
 record holds the path's position, its mark `g^j` and its own row's fold at any `folds` challenges
-whose eq table `eqw` holds, and the row has the level's width. -/
+whose fold table `eqw` holds (`FoldTabAt`), and the row has the level's width. -/
 def PcsPathOpens (base folds n : ℕ) (rd : Reader) (queries eqw : E) (j slot : ℕ)
     (p : Walked) : Prop :=
   slot < n ∧ LoadHolds rd queries slot (eOfNat p.leafIndex) ∧
     LoadHolds rd queries (qMark + slot) (gen ^ j) ∧
-    (∀ alphas : List E, alphas.length = folds → EqwAt rd eqw alphas →
+    (∀ alphas : List E, alphas.length = folds → FoldTabAt rd base eqw alphas →
       LoadHolds rd queries (qFold + slot) (foldRow (lanesOf base p.leaf) alphas)) ∧
     p.leaf.length = rowLen base folds
 
@@ -97,7 +97,7 @@ def MeaningPcsQueries (base folds w cd n : ℕ) (rd : Reader) (ws : List Walked)
           (∀ j < n, PcsPathOpens base folds n rd queries eqw j (slots.getD j 0)
             (ws.getD j default)) ∧
           ∀ j, j + 1 < n → (ws.getD (j + 1) default).tie = .same →
-            ∀ alphas : List E, alphas.length = folds → EqwAt rd eqw alphas →
+            ∀ alphas : List E, alphas.length = folds → FoldTabAt rd base eqw alphas →
               foldRow (lanesOf base (ws.getD (j + 1) default).leaf) alphas =
                 foldRow (lanesOf base (ws.getD j default).leaf) alphas
   | _, _ => False
@@ -119,7 +119,7 @@ theorem pathsOut_of_queries_idx {base folds w cd n : ℕ} {rd : Reader} {ws : Li
     (hd : qw * w + cd ≤ 64) (hn : n < ordG) {positions : List ℕ} (hpl : positions.length = n)
     (hp64 : ∀ q ∈ positions, q < 2 ^ 64)
     (hpos : ∀ j (hj : j < positions.length), LoadHolds rd queries j (eOfNat positions[j]))
-    {alphas : List E} (hal : alphas.length = folds) (hE : EqwAt rd eqw alphas) :
+    {alphas : List E} (hal : alphas.length = folds) (hE : FoldTabAt rd base eqw alphas) :
     ∃ sl : List ℕ,
       (∀ s < n, sl.idxOf s < n ∧ LoadHolds rd queries (qMark + s) (gen ^ sl.idxOf s)) ∧
       PathsOut rd queries base alphas (qw * w) (qw * w + cd) (rowLen base folds)

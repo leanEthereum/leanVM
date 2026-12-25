@@ -236,7 +236,7 @@ theorem lvlOf_fold_same {root : Digest320}
 /-- **`pcs_queries`' placed lemma at the honest walk, in the form `pcs_tree` takes it**
 (`QueriesPlacedW`): at level `i` of `2^n` words, on a phase of the level's count of openings whose
 rows have the level's width and whose openings, sorted by position, are in the order of the walk,
-on the eq table of the level's challenges, with the level's words `queriesLq`. -/
+on what the rows fold by at the level's challenges, with the level's words `queriesLq`. -/
 theorem queriesPlacedAll (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i < levelCount n)
     {openings : List Opening} {alphas : List E} {root : Digest320}

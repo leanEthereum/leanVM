@@ -111,8 +111,8 @@ theorem tabPtr_of_bytes {tabs : E} {bs : List ℕ} (h : ∀ b ∈ bs, b < 256) :
 of the window table. -/
 theorem tab_loads {σ : Val} {pre : List Stmt} {sqE : ℕ} {Lin : Main.Layout}
     (hsq : (sqE, expTabAllWords) ∈ Lin)
-    (h : ∀ q ∈ pre.filterMap stmtLoad?, q.2 = 0 ∧ TabPtr (ptr sqE * gen ^ winTabAt) (σ q.1)) :
-    ∀ q ∈ pre.filterMap stmtLoad?, ∃ i,
+    (h : ∀ q ∈ pre.filterMap Stmt.loadS, q.2 = 0 ∧ TabPtr (ptr sqE * gen ^ winTabAt) (σ q.1)) :
+    ∀ q ∈ pre.filterMap Stmt.loadS, ∃ i,
       (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧ RegionL Lin i := by
   intro q hq
   obtain ⟨h0, b, hb, hw⟩ := h q hq
@@ -147,7 +147,7 @@ theorem lane_pin : Stmt.blockNextOk (fun a ↦ isComputed a && !isWinB a) pinsIn
   decide +kernel
 
 /-- `pcs_lane`'s loads are at `0` through its last eight observed values. -/
-theorem lane_loads : ((lanePre.filterMap stmtLoad?).all fun q ↦
+theorem lane_loads : ((lanePre.filterMap Stmt.loadS).all fun q ↦
     decide (q.2 = 0) && decide (q.1 ∈ (fnObs fn% «pcs_lane»).drop 8)) = true := by
   decide +kernel
 
@@ -234,7 +234,7 @@ theorem reverse_pin : Stmt.blockNextOk (fun a ↦ isComputed a && !isWinB a) pin
   decide +kernel
 
 /-- `pcs_reverse`'s loads are at `0` through its last eight observed values. -/
-theorem reverse_loads : ((reversePre.filterMap stmtLoad?).all fun q ↦
+theorem reverse_loads : ((reversePre.filterMap Stmt.loadS).all fun q ↦
     decide (q.2 = 0) && decide (q.1 ∈ (fnObs fn% «pcs_reverse»).drop 8)) = true := by
   decide +kernel
 
@@ -375,7 +375,7 @@ noncomputable def elementPtrs : List V :=
   ((fnObs fn% «pcs_element»).drop 8).take 8 ++ (((fnObs fn% «pcs_element»).drop 24).take 8 ++
     ((fnObs fn% «pcs_element»).drop 40).take 8)
 
-theorem element_loads : ((elementPre.filterMap stmtLoad?).all fun q ↦
+theorem element_loads : ((elementPre.filterMap Stmt.loadS).all fun q ↦
     decide (q.2 = 0) && decide (q.1 ∈ elementPtrs)) = true := by
   decide +kernel
 

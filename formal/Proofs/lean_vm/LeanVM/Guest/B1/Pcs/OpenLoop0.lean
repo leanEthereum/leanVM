@@ -92,7 +92,7 @@ theorem pcs_level_dem {H : LevelHonest} {n i : ℕ} (hP : PcsLevelPlaced cert H 
     ∃ v, (levelShp n i).eval true wcertOf Deployed.fs = some v ∧
       CompleteAtDem Deployed.fs cert 16 (levelFn i) (fun _ ↦ Lfix)
         [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt] (LevelDemOut cert H n i lvE curE)
-        (PlacedT (levelShp n i) (Prover.pcsLevelHints (decide (i = 0)) H.openings)) v := by
+        (PlacedT (levelShp n i) (Prover.pcsLevelHints H.openings)) v := by
   have hcurs : curE + roundLen (levelFoldGrind n i) * levelFold i + 4 =
       curE + levelWordsLen n i := Nat.add_assoc _ _ _
   obtain ⟨v, hv, hc⟩ := hP lvE lsE ptE sqE fsE curE
@@ -232,9 +232,9 @@ theorem levelsDem_drop (n chainE : ℕ) :
     exact h
   | _, _, _, _ :: _, [], _, hf => by simp at hf
 
-/-- The levels' Merkle hints, in order: none of them is level `0`. -/
+/-- The levels' Merkle hints, in order. -/
 abbrev levelsHints (Hs : List LevelHonest) : List Pop :=
-  Prover.pcsMerkleHints false (Hs.map (·.openings))
+  Prover.pcsMerkleHints (Hs.map (·.openings))
 
 /-! ## The body -/
 
@@ -330,7 +330,7 @@ shape and pops its Merkle hints, the rest of the loop's at the shape of the leve
 pops theirs. -/
 def Loop0T (n i : ℕ) (H : LevelHonest) (Hs : List LevelHonest) (rd : Reader) (t : Tree) : Prop :=
   (t.name = fn_idx% «pcs_level__L0_L5» ∧
-      PlacedT (levelShp n i) (Prover.pcsLevelHints false H.openings) rd t) ∨
+      PlacedT (levelShp n i) (Prover.pcsLevelHints H.openings) rd t) ∨
     (t.name = fn_idx% «pcs_open_loop0» ∧
       PlacedT (levelsShp n Hs.length (i + 1)) (levelsHints Hs) rd t)
 
@@ -345,7 +345,7 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
     {sqE chainE levelsE ptE curE : ℕ}
     (hkid : CompleteAtDem Deployed.fs cert 16 fn_idx% «pcs_level__L0_L5» (fun _ ↦ Lin)
       (levelArgs chainE levelsE ptE sqE i) (LevelDemOut cert H n i (chainE + pcsLv * i) curE)
-      (PlacedT (levelShp n i) (Prover.pcsLevelHints false H.openings)) a)
+      (PlacedT (levelShp n i) (Prover.pcsLevelHints H.openings)) a)
     (hlast : Hs = [] → r = Deployed.fs (tailKey fn_idx% «pcs_open_loop0»))
     (htail : Hs ≠ [] → ∀ p, CompleteAtLRDem Deployed.fs cert 16 fn_idx% «pcs_open_loop0»
       (fun _ ↦ Lin ++ levelNext cert H n i (chainE + pcsLv * i) curE p)
@@ -566,7 +566,7 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
     have hS : levelsShp n (Hs.length + 1) i = .node fn_idx% «pcs_open_loop0» 0
         [levelShp n i, levelsShp n Hs.length (i + 1)] := by rw [levelsShp]
     have hp : levelsHints (H :: Hs) =
-        [] ++ (Prover.pcsLevelHints false H.openings ++ levelsHints Hs) := rfl
+        [] ++ (Prover.pcsLevelHints H.openings ++ levelsHints Hs) := rfl
     rw [hS, hp]
     refine placedT_node2 hf (by rw [hb]; exact openLoop0_pinned) hv hw hcalls (own := [])
       (fun qs ↦ ?_) ⟨fun h ↦ ?_, fun h ↦ ?_, trivial⟩ (fun h ↦ absurd h (by decide))
@@ -643,7 +643,7 @@ theorem openLoop0_complete {n : ℕ} (h32 : n ≤ 32)
       hfs (hhead _ (.tail _ (.tail _ (.tail _ (.head _)))))
       (hhead _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))
     obtain rfl : vi = a := Option.some.inj (hvi.symm.trans ha)
-    rw [levelFn, ite_eq_right hi0, decide_eq_false hi0] at hki
+    rw [levelFn, ite_eq_right hi0] at hki
     refine CompleteAtLRDem.mono (openLoop0_step hi0 (by omega) h32 hki (fun h ↦ ?_)
       fun hne p ↦ ih (i + 1) _ _ _ F hne (Nat.succ_ne_zero i) hrest (levelFsAt cert i p)
         (curE + levelWordsLen n i) (Lin ++ levelNext cert H n i (chainE + pcsLv * i) curE p) r

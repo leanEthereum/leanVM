@@ -20,10 +20,10 @@ the state the block before wrote, the tail's four cells first, then reads the su
 capacity. Every block writes the thirteen cells of its state, in the next block's layout, the last
 in the odd one, where its first three cells are the digest.
 
-`pcs_leaf0(eqw, query)` (`pcsLeaf0T`): the row's `64` words hinted and packed two a cell
-(`l0PackT`), the padding's two cells, the zero/padding run, the sponge's four blocks, the fold as
-the row's dot product with the eq table (`l0DotT`), stored at the query's cell `qFold`, and the
-address of the last state, copied and returned.
+`pcs_leaf0(eqw, query)` (`pcsLeaf0T`): the row's `32` cells hinted, the padding's two cells, the
+zero/padding run, the sponge's four blocks, the level's weights loaded through `eqw` (`l0LoadT`),
+the fold of the cells by them (`l0FoldT`), stored at the query's cell `qFold`, and the address of
+the last state, copied and returned.
 
 `pcs_leaf1(eqw, query)` (`pcsLeaf1T`): the row's `48` cells hinted, the padding's three cells, the
 run, the sponge's six blocks, the lanes rebuilt three cells for every two (`oqSplitsT`), their dot
@@ -100,25 +100,20 @@ def spongeT (pk : ℕ → ℕ) (pr kL B : ℕ) : List Stmt :=
 /-- The functions' parameters: `eqw, query`. -/
 def pcsLeafParams : List V := [.n 0, .n 1]
 
-/-- The row's packs: cell `i` of the leaf is the words `2i`, `2i + 1`, at the value `68 + 3i`. -/
-def pl0PacksT : List Stmt :=
-  ((List.range 32).map fun i ↦ l0PackT (2 + 2 * i) (2 + 2 * i + 1) (66 + 3 * i)).flatten
-
-/-- `pcs_leaf0`'s message cells: the row's `32` packed cells, then the padding's two. -/
-def pl0Pk (c : ℕ) : ℕ := if c < 32 then 68 + 3 * c else 130 + c
+/-- `pcs_leaf0`'s message cells: the row's `32` hinted cells, then the padding's two. -/
+def pl0Pk (c : ℕ) : ℕ := 2 + c
 
 /-- `pcs_leaf0`'s atoms. -/
 def pcsLeaf0A : List Stmt :=
-  [.atom (.hint (.witness "pcs_rows" (.stack ((List.range 64).map fun j ↦ .n (2 + j)))))] ⧺
-    pl0PacksT ⧺
-    [.atom (.const (.n 162) (word 31 0)), .atom (.const (.n 163) (word 0 (2 ^ 63)))] ⧺
-    oqPadT 164 ⧺ spongeT pl0Pk 164 169 4 ⧺ l0DotT 0 248 (.n 0) 2 ⧺
-    [.atom (.load (.n 438) (.n 1) qFold),
-      .atom (.frameAddr (.n 439) ((List.range 13).map fun c ↦ .n (235 + c))),
-      .atom (.copy (.n 440) (.n 439))]
+  [.atom (.hint (.witness "pcs_rows" (.stack ((List.range 32).map fun j ↦ .n (2 + j))))),
+      .atom (.const (.n 34) (word 31 0)), .atom (.const (.n 35) (word 0 (2 ^ 63)))] ⧺
+    oqPadT 36 ⧺ spongeT pl0Pk 36 41 4 ⧺ l0LoadT (.n 0) 120 eqw0 ⧺ l0FoldT 0 120 2 144 ⧺
+    [.atom (.load (.n 292) (.n 1) qFold),
+      .atom (.frameAddr (.n 293) ((List.range 13).map fun c ↦ .n (107 + c))),
+      .atom (.copy (.n 294) (.n 293))]
 
 /-- **`pcs_leaf0`'s body.** -/
-def pcsLeaf0T : List Stmt := pcsLeaf0A ⧺ [.ret [.n 440]]
+def pcsLeaf0T : List Stmt := pcsLeaf0A ⧺ [.ret [.n 294]]
 
 /-! ## `pcs_leaf1` -/
 

@@ -276,11 +276,11 @@ theorem isInK_parity (n : ℕ) : IsInK (word (n % 2) 0 + 1) :=
 
 /-- **A range check of `g^p`, `p` below the bound**, holds on a memory image. -/
 theorem rangeCheck_gen_iff {rd : Reader} (hr : GrindImage rd) {K p : ℕ} (hK1 : 1 ≤ K)
-    (hK : K ≤ 2 ^ 11) (hp : p < K) {b : E} (hb : b = gen ^ (K - 1)) (Q : Prop) :
+    (hK : K ≤ 2 ^ 8) (hp : p < K) {b : E} (hb : b = gen ^ (K - 1)) (Q : Prop) :
     (∃ y t1, LoadHolds rd (gen ^ p) 0 t1 ∧ b = gen ^ p * y ∧ ∃ t2, LoadHolds rd y 0 t2 ∧ Q) ↔
       Q := by
-  obtain ⟨κ, h11, h32, L, rfl⟩ := hr
-  have hK' : K ≤ 2 ^ κ := le_trans hK (Nat.pow_le_pow_right (by norm_num) h11)
+  obtain ⟨κ, h8, h32, L, rfl⟩ := hr
+  have hK' : K ≤ 2 ^ κ := le_trans hK (Nat.pow_le_pow_right (by norm_num) h8)
   constructor
   · rintro ⟨_, _, _, _, _, _, hq⟩
     exact hq

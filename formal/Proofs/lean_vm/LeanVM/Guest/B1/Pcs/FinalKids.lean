@@ -64,7 +64,7 @@ theorem finalKid_fold (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 
       [ptr fsE, ptr curE, H.claim, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ pcsFold]
       (RunOut H.S1 [] [ptr (curE + roundLen (levelFoldGrind n (levelCount n - 1)) * pcsFold),
         H.claim1])
-      ((finalKidShps n).getD 0 (.skip 0)) ((finalKidPops n H.openings).getD 0 []) := by
+      ((finalKidShps n).getD 0 (.skip 0)) ((finalKidPops H.openings).getD 0 []) := by
   obtain ⟨hc2, -⟩ := levelCount_bounds h16 h32
   have hGlt := (levelTables h16 h32 (show levelCount n - 1 < levelCount n by omega)).grind_lt
   have hfold := levelFold_last h16 h32
@@ -91,7 +91,7 @@ theorem finalKid_message (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 
     (hmsg : (fmsgE, H.fold) ∈ Lin) :
     PlacedAt cert ((finalKidNames n).getD 1 0) Lin [ptr t1E, ptr cur1E, ptr fmsgE]
       (RunOut H.Q [challengeOf H.Q, powLane H.Q] [ptr (cur1E + (2 ^ residualVars n + 1))])
-      ((finalKidShps n).getD 1 (.skip 0)) ((finalKidPops n H.openings).getD 1 []) :=
+      ((finalKidShps n).getD 1 (.skip 0)) ((finalKidPops H.openings).getD 1 []) :=
   opening_message_placed hR h16 h32 H hok ht1 hcur hmsg
 
 /-- **The positions' arm**, with `loop` the helper's loop, on words that hold, the arm entered at
@@ -144,7 +144,7 @@ theorem finalKid_tree {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHone
     PlacedAt cert ((finalKidNames n).getD 3 0) Lin
       ([ptr queriesE, ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n (levelCount n - 1))
       (Returns (digestOdd H.root)) ((finalKidShps n).getD 3 (.skip 0))
-      ((finalKidPops n H.openings).getD 3 []) := by
+      ((finalKidPops H.openings).getD 3 []) := by
   have h := htree Lin sqE queriesE ptE winsE hsq hal hwins hmarks hfolds hw
   have h2 := (levelCount_bounds h16 h32).1
   rw [treeFn, ite_eq_right (show ¬levelCount n - 1 = 0 by omega)] at h
@@ -159,7 +159,7 @@ theorem finalKid_checks {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHo
     (hmsg : (fmsgE, H.fold) ∈ Lin) :
     PlacedAt cert ((finalKidNames n).getD 4 0) Lin
       [ptr queriesE, ptr fmsgE, gen ^ levelQueries n (levelCount n - 1)] (Returns [0])
-      ((finalKidShps n).getD 4 (.skip 0)) ((finalKidPops n H.openings).getD 4 []) :=
+      ((finalKidShps n).getD 4 (.skip 0)) ((finalKidPops H.openings).getD 4 []) :=
   pcs_final_folds_placed h16 h32 H hok hq hf hmsg
 
 /-- **The closing**, on words holding the sponge the positions left, the rounds' words, their
@@ -172,7 +172,7 @@ theorem finalKid_closing (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 
     PlacedAt cert ((finalKidNames n).getD 5 0) Lin
       [ptr sE, ptr curE, H.claim1, ptr tlE, ptr fmsgE]
       (Returns [H.claimF, multilinearEval H.fold H.tail]) ((finalKidShps n).getD 5 (.skip 0))
-      ((finalKidPops n H.openings).getD 5 []) := by
+      ((finalKidPops H.openings).getD 5 []) := by
   obtain ⟨-, hY1, hY5⟩ := levelVars_last h16 h32
   have h := pcs_closing_placed hR (i := residualVars n - 1) (by omega)
     (by rw [hok.crounds]; omega) hok.close (by rw [hok.fold, Nat.sub_add_cancel hY1]) hS hcur
@@ -189,7 +189,7 @@ theorem finalKid_at {openings : List LeanPcs.Opening} {n j : ℕ} {Lin : Layout}
     {args : List E} {Out : List E → Layout → Prop} {v : ℕ}
     (hv : ((finalKidShps n).getD j (.skip 0)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v)
     (h : PlacedAt cert ((finalKidNames n).getD j 0) Lin args Out ((finalKidShps n).getD j (.skip 0))
-      ((finalKidPops n openings).getD j [])) :
+      ((finalKidPops openings).getD j [])) :
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 ((finalKidNames n).getD j 0)
       (fun _ ↦ Lin) args (fun _ ↦ Out) (FinalKidT openings n) v := by
   obtain ⟨v', hv', hc⟩ := h
@@ -202,7 +202,7 @@ theorem finalKid_runAt {openings : List LeanPcs.Opening} {n j : ℕ} {Lin : Layo
     {args : List E} {S : KeccakState} {pre post : List E} {v : ℕ}
     (hv : ((finalKidShps n).getD j (.skip 0)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v)
     (h : PlacedAt cert ((finalKidNames n).getD j 0) Lin args (RunOut S pre post)
-      ((finalKidShps n).getD j (.skip 0)) ((finalKidPops n openings).getD j [])) :
+      ((finalKidShps n).getD j (.skip 0)) ((finalKidPops openings).getD j [])) :
     ∃ q : ℕ → ℕ, CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16
       ((finalKidNames n).getD j 0) (fun _ ↦ Lin) args
       (fun fp rets L ↦ rets = pre ++ ofK (addressOfIndex (q fp)) :: post ∧

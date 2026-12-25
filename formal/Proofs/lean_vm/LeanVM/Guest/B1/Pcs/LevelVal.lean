@@ -94,13 +94,6 @@ def levelW (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) (lvE lsE pt
 
 /-! ## The inlined grind's values -/
 
-/-- The inlined grind's own values at the honest valuation, from its first on. -/
-theorem levelVal_gcVals {rd : Reader} {W : LevelWords} :
-    ∀ k, 2 ≤ k → k < gcLen queryGrind →
-      levelVal rd W (.n (valf% «pcs_level» "grind[0]" + k - 2)) =
-        gcVals rd queryGrind (powLane W.Q) W.tabs k :=
-  fun k h2 hk ↦ levelVal_gc h2 (by rw [gcLen_queryGrind] at hk; exact hk)
-
 /-! ## The body -/
 
 private theorem load_of_memL {rd : Reader} {L : Layout} (h : MemL rd L) {b : ℕ} {ws : List E}
@@ -334,10 +327,10 @@ def levelPreA (folds : ℕ) : List Stmt :=
 
 /-- The body after the inlined grind, before its `ret`. -/
 def levelPreB (tree : FnId) : List Stmt :=
-  ([addrT 171 (vRun 102 13), .atom (.const (.n 172) (word 4 0)),
-    .atom (.mul (.n 173) (.n 8) (.n 172)),
-    .dispatch (.n 10) positionsArms [.n 121, .n 171, .n 14, .n 3, .n 173] [.n 174]] : List Stmt) ⧺
-  levelTailPre tree 175
+  ([addrT 181 (vRun 102 13), .atom (.const (.n 182) (word 4 0)),
+    .atom (.mul (.n 183) (.n 8) (.n 182)),
+    .dispatch (.n 10) positionsArms [.n 121, .n 181, .n 14, .n 3, .n 183] [.n 184]] : List Stmt) ⧺
+  levelTailPre tree 185
 
 -- An `rfl` over the template at any `folds` and `tree`: its length passes the default depth.
 set_option maxRecDepth 100000 in

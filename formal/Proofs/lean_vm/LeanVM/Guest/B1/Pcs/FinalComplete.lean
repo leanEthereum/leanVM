@@ -25,7 +25,7 @@ The converse of `Final.lean`, at the relation.
 * `FinalWords`: the words of a call, those its body loads, allocates and gets back from its
   callees; `finalVal rd W`: the body's honest valuation, in three runs: the head's values
   (`finalHeadVals`, the values `0 .. 42`), the inline grind's own (`gcVals`, `43 .. 91`), the
-  tail's (`finalTailVals`, from the squeezes' constant at `92`).
+  tail's (`finalTailVals`, from the squeezes' constant at `102`).
 * `FinalValAt σ W`, `finalVal_at`: the valuation's values, each named for what it holds.
 * **`final_body_complete`**: at that valuation the body holds, under any call relation that holds
   of the six calls at the words: the record's and the shape's cells loaded, the range checks on a
@@ -114,8 +114,8 @@ def finalTailVals (W : FinalWords) : List E :=
 /-- **The honest valuation of `pcs_final`'s body**: the head's values, the inline grind's own on
 the proof-of-work lane, then the tail's. -/
 noncomputable def finalVal (rd : Reader) (W : FinalWords) : Val :=
-  setl (setv (Val.ofArgs (finalHeadVals rd W)) 43 49
-    (fun i ↦ gcVals rd queryGrind W.pow0 W.tabs (i + 2))) 92 (finalTailVals W)
+  setl (setv (Val.ofArgs (finalHeadVals rd W)) 43 (gcLen queryGrind - 2)
+    (fun i ↦ gcVals rd queryGrind W.pow0 W.tabs (i + 2))) 102 (finalTailVals W)
 
 section FinalVal
 
@@ -127,13 +127,14 @@ theorem finalVal_head {k : ℕ} (hk : k < 43) :
   rw [set_n_lt (by omega), set_n_lt hk]
   rfl
 
-theorem finalVal_gc {k : ℕ} (h2 : 2 ≤ k) (hk : k < 51) :
+theorem finalVal_gc {k : ℕ} (h2 : 2 ≤ k) (hk : k < gcLen queryGrind) :
     finalVal rd W (.n (43 + k - 2)) = gcVals rd queryGrind W.pow0 W.tabs k := by
+  have hlen := gcLen_queryGrind
   unfold finalVal setl
   rw [set_n_lt (by omega), set_n_in (by omega) (by omega), show 43 + k - 2 - 43 + 2 = k by omega]
 
-theorem finalVal_tail {k : ℕ} (h1 : 92 ≤ k) (h2 : k < 113) :
-    finalVal rd W (.n k) = (finalTailVals W).getD (k - 92) 0 := by
+theorem finalVal_tail {k : ℕ} (h1 : 102 ≤ k) (h2 : k < 123) :
+    finalVal rd W (.n k) = (finalTailVals W).getD (k - 102) 0 := by
   have hlen : (finalTailVals W).length = 21 := rfl
   unfold finalVal setl
   rw [set_n_in h1 (by rw [hlen]; omega)]
@@ -168,27 +169,27 @@ structure FinalValAt (σ : Val) (W : FinalWords) : Prop where
   pow0 : σ (.n 40) = W.pow0
   p2 : σ (.n 41) = W.p2
   cur2 : σ (.n 42) = W.cur2
-  two : σ (.n 92) = gen ^ 2
-  squeezes : σ (.n 93) = gen ^ (W.sq + 2)
-  p3 : σ (.n 94) = W.p3
-  capsel : σ (.n 95) = W.capsel
-  r0 : σ (.n 96) = W.r0
-  r1 : σ (.n 97) = W.r1
-  r2 : σ (.n 98) = W.r2
-  rootLo : σ (.n 99) = W.r0 * word 1 0 1 + W.r1 * word 0 1
-  yInv : σ (.n 100) = word 1 0 1
-  r0y : σ (.n 101) = W.r0 * word 1 0 1
-  y : σ (.n 102) = word 0 1
-  r1y : σ (.n 103) = W.r1 * word 0 1
-  rootSum : σ (.n 104) = W.r0 * word 1 0 1 + W.r1 * word 0 1
-  rootHi : σ (.n 105) = W.r2
-  checked : σ (.n 106) = 0
-  tailG : σ (.n 107) = gen ^ pcsFold
-  tail : σ (.n 108) = W.pt * gen ^ pcsFold
-  claimF : σ (.n 109) = W.claimF
-  res : σ (.n 110) = W.res
-  retClaim : σ (.n 111) = W.claimF
-  retRes : σ (.n 112) = W.res
+  two : σ (.n 102) = gen ^ 2
+  squeezes : σ (.n 103) = gen ^ (W.sq + 2)
+  p3 : σ (.n 104) = W.p3
+  capsel : σ (.n 105) = W.capsel
+  r0 : σ (.n 106) = W.r0
+  r1 : σ (.n 107) = W.r1
+  r2 : σ (.n 108) = W.r2
+  rootLo : σ (.n 109) = W.r0 * word 1 0 1 + W.r1 * word 0 1
+  yInv : σ (.n 110) = word 1 0 1
+  r0y : σ (.n 111) = W.r0 * word 1 0 1
+  y : σ (.n 112) = word 0 1
+  r1y : σ (.n 113) = W.r1 * word 0 1
+  rootSum : σ (.n 114) = W.r0 * word 1 0 1 + W.r1 * word 0 1
+  rootHi : σ (.n 115) = W.r2
+  checked : σ (.n 116) = 0
+  tailG : σ (.n 117) = gen ^ pcsFold
+  tail : σ (.n 118) = W.pt * gen ^ pcsFold
+  claimF : σ (.n 119) = W.claimF
+  res : σ (.n 120) = W.res
+  retClaim : σ (.n 121) = W.claimF
+  retRes : σ (.n 122) = W.res
 
 /-- **The honest valuation's values.** -/
 theorem finalVal_at (rd : Reader) (W : FinalWords) : FinalValAt (finalVal rd W) W where
@@ -283,40 +284,40 @@ theorem finalQueries_complete (lLo : LoadHolds rd W.lv lvRootLo (W.r0 * y⁻¹ +
   simp only [finalQueries, allOk_cons, allOk_nil, and_true]
   refine ⟨?_, ?_, dispatch_of (by rw [length_positionsArms]; exact hpair) hV.pair ?_,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, dispatch_of hlf hV.yrsel ?_⟩
-  · show finalVal rd W (.n 92) = word (2 ^ 2) 0
+  · show finalVal rd W (.n 102) = word (2 ^ 2) 0
     rw [hV.two, word_two_pow (show 2 < 64 by decide)]
-  · show finalVal rd W (.n 93) = finalVal rd W (.n 9) * finalVal rd W (.n 92)
+  · show finalVal rd W (.n 103) = finalVal rd W (.n 9) * finalVal rd W (.n 102)
     rw [hV.squeezes, hV.stored, hV.two]
     exact pow_add gen W.sq 2
   · simp only [List.map_cons, List.map_nil]
     rw [hV.w0, hV.p2, hV.queries, hV.tabs, hV.squeezes, hV.p3]
     exact hpos
-  · show LoadHolds rd (finalVal rd W (.n 1)) lsCap (finalVal rd W (.n 95))
+  · show LoadHolds rd (finalVal rd W (.n 1)) lsCap (finalVal rd W (.n 105))
     rw [hV.ls, hV.capsel]
     exact lCap
-  · show C _ ([.n 14, .n 2, .n 3, .n 11, .n 95, .n 12].map (finalVal rd W))
-      ([.n 96, .n 97, .n 98].map (finalVal rd W))
+  · show C _ ([.n 14, .n 2, .n 3, .n 11, .n 105, .n 12].map (finalVal rd W))
+      ([.n 106, .n 107, .n 108].map (finalVal rd W))
     simp only [List.map_cons, List.map_nil]
     rw [hV.queries, hV.pt, hV.tabs, hV.nq, hV.capsel, hV.wsel, hV.r0, hV.r1, hV.r2]
     exact htree
-  · show LoadHolds rd (finalVal rd W (.n 0)) lvRootLo (finalVal rd W (.n 99))
+  · show LoadHolds rd (finalVal rd W (.n 0)) lvRootLo (finalVal rd W (.n 109))
     rw [hV.lv, hV.rootLo, word_y_inv, word_y]
     exact lLo
   · exact hV.yInv
-  · show finalVal rd W (.n 101) = finalVal rd W (.n 96) * finalVal rd W (.n 100)
+  · show finalVal rd W (.n 111) = finalVal rd W (.n 106) * finalVal rd W (.n 110)
     rw [hV.r0y, hV.r0, hV.yInv]
   · exact hV.y
-  · show finalVal rd W (.n 103) = finalVal rd W (.n 97) * finalVal rd W (.n 102)
+  · show finalVal rd W (.n 113) = finalVal rd W (.n 107) * finalVal rd W (.n 112)
     rw [hV.r1y, hV.r1, hV.y]
-  · show finalVal rd W (.n 104) = finalVal rd W (.n 101) + finalVal rd W (.n 103)
+  · show finalVal rd W (.n 114) = finalVal rd W (.n 111) + finalVal rd W (.n 113)
     rw [hV.rootSum, hV.r0y, hV.r1y]
-  · show finalVal rd W (.n 99) + finalVal rd W (.n 104) = 0
+  · show finalVal rd W (.n 109) + finalVal rd W (.n 114) = 0
     rw [hV.rootLo, hV.rootSum]
     exact e_add_self _
-  · show LoadHolds rd (finalVal rd W (.n 0)) lvRootHi (finalVal rd W (.n 105))
+  · show LoadHolds rd (finalVal rd W (.n 0)) lvRootHi (finalVal rd W (.n 115))
     rw [hV.lv, hV.rootHi]
     exact lHi
-  · show finalVal rd W (.n 105) + finalVal rd W (.n 98) = 0
+  · show finalVal rd W (.n 115) + finalVal rd W (.n 108) = 0
     rw [hV.rootHi, hV.r2]
     exact e_add_self _
   · simp only [List.map_cons, List.map_nil]
@@ -351,7 +352,7 @@ theorem final_body_complete (hκ : 11 ≤ κ) (hlow : LowDef κ rd)
       [W.p3, W.cur2, W.claim1, W.pt * gen ^ pcsFold, W.fmsg] [W.claimF, W.res]) :
     (osParams 5).map (finalVal rd W) = [W.lv, W.ls, W.pt, W.tabs, gen ^ W.yi] ∧
       AllOk C rd (finalVal rd W) finalFlat ∧
-      [finalVal rd W (.n 111), finalVal rd W (.n 112)] = [W.claimF, W.res] := by
+      [finalVal rd W (.n 121), finalVal rd W (.n 122)] = [W.claimF, W.res] := by
   have hV := finalVal_at rd W
   have hpf : pcsFold < 64 := by decide
   have hlm : W.yi < messageArms.length := by
@@ -382,21 +383,21 @@ theorem final_body_complete (hκ : 11 ≤ κ) (hlow : LowDef κ rd)
         rw [hV.p1, hV.cur1, hV.fmsg, hV.w0, hV.pow0, hV.p2, hV.cur2]
         exact hmsg
     · -- the query grind
-      exact queryGrind_complete hκ hlow hV.pow0 hV.tabs hwt hpk hpow
+      exact queryGrind_complete (by omega) hlow hV.pow0 hV.tabs hwt hpk hpow
         fun k h2 hk ↦ finalVal_gc h2 hk
     · -- the closing rounds and the polynomial at their challenges
       simp only [finalClosing, allOk_cons, allOk_nil, and_true]
       refine ⟨?_, ?_, dispatch_of hlc hV.yrsel ?_, ?_, ?_⟩
-      · show finalVal rd W (.n 107) = word (2 ^ pcsFold) 0
+      · show finalVal rd W (.n 117) = word (2 ^ pcsFold) 0
         rw [hV.tailG, word_two_pow hpf]
-      · show finalVal rd W (.n 108) = finalVal rd W (.n 2) * finalVal rd W (.n 107)
+      · show finalVal rd W (.n 118) = finalVal rd W (.n 2) * finalVal rd W (.n 117)
         rw [hV.tail, hV.pt, hV.tailG]
       · simp only [List.map_cons, List.map_nil]
         rw [hV.p3, hV.cur2, hV.claim1, hV.tail, hV.fmsg, hV.claimF, hV.res]
         exact hclose
-      · show finalVal rd W (.n 111) = finalVal rd W (.n 109)
+      · show finalVal rd W (.n 121) = finalVal rd W (.n 119)
         rw [hV.retClaim, hV.claimF]
-      · show finalVal rd W (.n 112) = finalVal rd W (.n 110)
+      · show finalVal rd W (.n 122) = finalVal rd W (.n 120)
         rw [hV.retRes, hV.res]
   · rw [hV.retClaim, hV.retRes]
 

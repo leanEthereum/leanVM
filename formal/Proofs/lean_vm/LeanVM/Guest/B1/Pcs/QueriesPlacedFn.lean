@@ -188,10 +188,10 @@ theorem main_tree {X : Lvl} {rd : Reader} {base w : ℕ} {fm : Fn} {F : FnId}
     exact hTt.2
 
 /-- **`pcs_queries` is complete, placed**: on a layout that holds what the walk reads of its
-caller, the function on the cap's leaves, their flags, the eq table's row, the query records, the
-tables and the count of queries returns `0`, by a tree that pops the walk's entries and is exact at
-every node, within its frame, the `links` buffer, the loop's frames and each path's leaf and
-`pcs_path` words. -/
+caller, the function on the cap's leaves, their flags, what the rows fold by, the query records,
+the tables and the count of queries returns `0`, by a tree that pops the walk's entries and is
+exact at every node, within its frame, the `links` buffer, the loop's frames and each path's leaf
+and `pcs_path` words. -/
 theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 < n)
     (hn16 : n ≤ 2 ^ 16) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {ews : List E} {leafRun : List K → List E} {off : ℕ} {Bp : ℕ → ℕ} {Bmax : ℕ}

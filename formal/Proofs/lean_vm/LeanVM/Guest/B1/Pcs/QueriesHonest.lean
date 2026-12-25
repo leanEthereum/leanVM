@@ -70,8 +70,8 @@ def Lvl.path (X : Lvl) (k : ℕ) : Walked := X.ws.getD k default
 def Lvl.hashed (X : Lvl) (k : ℕ) : ℕ := (X.path k).tie.hashed (qw * X.w)
 
 /-- **Where the words a level's walk reads of its callers lie**: the exponent tables, the `links`
-buffer, the cap's leaves and their flags, the eq table's row, the query records, and each path's
-windows' run. -/
+buffer, the cap's leaves and their flags, what the rows fold by, the query records, and each
+path's windows' run. -/
 structure Adr where
   sqE : ℕ
   linksE : ℕ
@@ -185,17 +185,17 @@ def pathPops (p : Walked) : List Pop :=
     | _ => []) ++ shakePops p.siblings
 
 /-- **An iteration's pops**: the query and the tie's number, the row's cells, then the path's. -/
-def iterPops (first : Bool) (slot : ℕ) (p : Walked) : List Pop :=
-  [("merkle_slots", [gen ^ slot, gen ^ p.tie.code]), ("pcs_rows", Prover.leafCells first p.leaf)] ++
+def iterPops (slot : ℕ) (p : Walked) : List Pop :=
+  [("merkle_slots", [gen ^ slot, gen ^ p.tie.code]), ("pcs_rows", Prover.leafCells p.leaf)] ++
     pathPops p
 
 /-- **The walk's pops from path `j` on.** -/
 def Lvl.popsFrom (X : Lvl) (j : ℕ) : List Pop :=
   (List.range' j (X.ws.length - j)).flatMap fun k ↦
-    iterPops (decide (X.i = 0)) (X.slots.getD k 0) (X.path k)
+    iterPops (X.slots.getD k 0) (X.path k)
 
 theorem Lvl.popsFrom_succ (X : Lvl) {j : ℕ} (hj : j < X.ws.length) :
-    X.popsFrom j = iterPops (decide (X.i = 0)) (X.slots.getD j 0) (X.path j) ++
+    X.popsFrom j = iterPops (X.slots.getD j 0) (X.path j) ++
         X.popsFrom (j + 1) := by
   unfold Lvl.popsFrom
   rw [show X.ws.length - j = (X.ws.length - (j + 1)) + 1 by omega, List.range'_succ,

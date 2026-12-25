@@ -23,8 +23,8 @@ import LeanVM.Core.Lemmas
 /-!
 # A row's leaf node and fold (`pcs_leaf0`, `pcs_leaf1`)
 
-The row a leaf's call hashed and folded is read off its frame: `leafRow i σ` (`Witness.lean`), `64`
-hinted words of `K` at level `0`, the limbs of `48` hinted cells later.
+The row a leaf's call hashed and folded is read off its frame: `leafRow i σ` (`Witness.lean`), the
+limbs of its hinted cells, `32` at level `0` and `48` later.
 
 * `leafDigest_cells`: a leaf's digest is `absorbChunks` over cells that hold the row's bytes and
   then SHAKE256's padding.
@@ -258,21 +258,24 @@ def leafNodeOf (i : ℕ) (σ : Val) : Digest320 :=
 
 /-! ## `pcs_leaf0` -/
 
-theorem pl0PacksT_atoms : AllAtoms pl0PacksT :=
-  allAtoms_map_flatten fun _ _ ↦ l0PackT_atoms _ _ _
-
 theorem pcsLeaf0A_atoms : AllAtoms pcsLeaf0A := by
-  unfold pcsLeaf0A l0DotT
+  unfold pcsLeaf0A
   exact allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append (allAtoms_append
-    (allAtoms_append (by lf_atoms) pl0PacksT_atoms) (by lf_atoms)) (oqPadT_atoms _))
-    (spongeT_atoms _ _ _ _)) (dotT_atoms _ _ _ _)) (by lf_atoms)
+    (by lf_atoms) (oqPadT_atoms _)) (spongeT_atoms _ _ _ _)) (l0LoadT_atoms _ _ _))
+    (l0FoldT_atoms _ _ _ _)) (by lf_atoms)
 
-theorem leafRow_zero (σ : Val) :
-    leafRow 0 σ = (List.range 64).map fun t ↦ (σ (.n (2 + t))).limb 0 := rfl
+/-- With no zero lane, a level-0 row's statements are its hint alone. -/
+theorem l0Prep_zero {b : ℕ} : ∀ a, Stmt.atom a ∈ l0PrepT 0 b → a.Holds rd σ := fun a ha ↦ by
+  rw [show l0PrepT 0 b = oqRowT b 32 from rfl, oqRowT, List.mem_singleton, Stmt.atom.injEq] at ha
+  subst ha
+  trivial
 
-theorem getD_leafRow_zero (σ : Val) {j : ℕ} (hj : j < 64) :
-    (leafRow 0 σ).getD j 0 = (σ (.n (2 + j))).limb 0 := by
-  simp [leafRow_zero, List.getD_eq_getElem?_getD, hj]
+/-- A level-0 row off `pcs_leaf0`'s frame is the row `level0_fold` folds, hinted from the value
+`2` with no zero lane. -/
+private theorem leafRow_zero (σ : Val) : leafRow 0 σ = l0Row 0 2 σ := by
+  have e : ∀ c, l0Cell 0 2 c = leafRowVal 0 + c := fun c ↦ by simp [l0Cell, leafRowVal]
+  simp only [l0Row, e]
+  rfl
 
 /-- **`pcs_leaf0`'s atoms**: the returned address reads the row's leaf node, the row's fold is in
 the query's fold cell, and the node in the frame is the row's digest. -/
@@ -282,12 +285,13 @@ theorem pcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Holds rd σ
       leafNodeOf 0 σ = leafDigest (leafRow 0 σ) := by
   have sub : ∀ t : List Stmt, (∀ s ∈ t, s ∈ pcsLeaf0A) → ∀ a, Stmt.atom a ∈ t → a.Holds rd σ :=
     fun t ht a ha ↦ hA a (ht _ ha)
-  have hpacks := sub pl0PacksT (fun s hs ↦ by simp only [pcsLeaf0A, List.mem_append]; tauto)
-  have hpadA := oqPad_values (rd := rd) (σ := σ) (pr := 164)
+  have hpadA := oqPad_values (rd := rd) (σ := σ) (pr := 36)
     (sub _ (fun s hs ↦ by simp only [pcsLeaf0A, List.mem_append]; tauto))
-  have hsp := sub (spongeT pl0Pk 164 169 4)
+  have hsp := sub (spongeT pl0Pk 36 41 4)
     (fun s hs ↦ by simp only [pcsLeaf0A, List.mem_append]; tauto)
-  have hdot := sub (l0DotT 0 248 (.n 0) 2)
+  have hload := sub (l0LoadT (.n 0) 120 eqw0)
+    (fun s hs ↦ by simp only [pcsLeaf0A, List.mem_append]; tauto)
+  have hfold := sub (l0FoldT 0 120 2 144)
     (fun s hs ↦ by simp only [pcsLeaf0A, List.mem_append]; tauto)
   have cPadLo : σ (.n (val% «pcs_leaf0» "pad_lo")) = word 31 0 :=
     hA (.const _ _) (by simp [pcsLeaf0A])
@@ -301,49 +305,29 @@ theorem pcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ pcsLeaf0A → a.Holds rd σ
     (by simp [pcsLeaf0A])
   rw [word_padLo] at cPadLo
   rw [word_closeHi] at cCloseHi
-  -- the packed cells
-  have hpack : ∀ i < 32, IsInK (σ (.n (2 + 2 * i))) ∧ IsInK (σ (.n (2 + 2 * i + 1))) ∧
-      σ (.n (66 + 3 * i + 2)) =
-        E.ofLimbs ((σ (.n (2 + 2 * i))).limb 0) ((σ (.n (2 + 2 * i + 1))).limb 0) 0 := fun i hi ↦
-    l0Pack_sound fun a ha ↦ hpacks a
-      (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, ha⟩)
-  have hlen : (leafRow 0 σ).length = 64 := by simp [leafRow_zero]
-  -- the message cells: the row's packed cells, then the padding
+  have hlen : (leafRow 0 σ).length = 64 := length_l0Row 0 2 σ
+  -- the message cells: the row's hinted cells, then the padding
   have hcells : spCells pl0Pk 4 σ =
-      ((List.range 32).map fun j ↦ E.ofLimbs ((leafRow 0 σ).getD (2 * j) 0)
-        ((leafRow 0 σ).getD (2 * j + 1) 0) 0) ++ [padLo, closeHi] := by
+      ((List.range 32).map fun j ↦ σ (.n (2 + j))) ++ [padLo, closeHi] := by
     rw [spCells, show (17 * 4 + 1) / 2 = 32 + 2 from rfl, List.range_add, List.map_append]
     congr 1
-    · refine List.map_congr_left fun j hj ↦ ?_
-      have hj := List.mem_range.mp hj
-      have h := (hpack j hj).2.2
-      rw [show 66 + 3 * j + 2 = 68 + 3 * j by omega,
-        show 2 + 2 * j + 1 = 2 + (2 * j + 1) by omega] at h
-      rw [pl0Pk, ite_eq_left hj, getD_leafRow_zero σ (by omega), getD_leafRow_zero σ (by omega)]
-      exact h
-    · simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
-        List.cons_append]
-      rw [← cPadLo, ← cCloseHi]
-      rfl
-  obtain ⟨hS, -⟩ := sponge_sound (by decide) hsp hpadA.2
+    simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
+      List.cons_append, pl0Pk]
+    rw [← cPadLo, ← cCloseHi]
+  have hbytes : cellsBytes ((List.range 32).map fun j ↦ σ (.n (2 + j))) =
+      (leafRow 0 σ).flatMap K.toBytes := by
+    rw [cellsBytes_limbs, List.flatMap_map]
+    rfl
+  obtain ⟨hS, htop⟩ := sponge_sound (by decide) hsp hpadA.2
   rw [hcells] at hS
-  have hdig := leafDigest_cells (z := 2) (cellsBytes_packed (leafRow 0 σ) 32 hlen)
-    (by rw [hlen]; decide) (by rw [hlen]) pad2_bytes
+  have hdig := leafDigest_cells (z := 2) hbytes (by rw [hlen]; decide) (by rw [hlen]) pad2_bytes
   rw [show (leafRow 0 σ).length / 17 + 1 = 4 by rw [hlen]] at hdig
   unfold LeafIf
   rw [hdig]
-  -- the fold
-  have hK : ∀ j, 0 ≤ j → j < 64 → IsInK (σ (.n (l0W 0 2 j))) := fun j _ hj ↦ by
-    have e : l0W 0 2 j = 2 + j := rfl
-    rw [e]
-    rcases Nat.mod_two_eq_zero_or_one j with h | h
-    · have := (hpack (j / 2) (by omega)).1
-      rwa [show 2 + 2 * (j / 2) = 2 + j by omega] at this
-    · have := (hpack (j / 2) (by omega)).2.1
-      rwa [show 2 + 2 * (j / 2) + 1 = 2 + j by omega] at this
   refine ⟨⟨hlen, nodeIf_of_frameAddr hF hS, fun alphas hal hE ↦ ?_⟩, nodeOfCells_state hS⟩
-  have := l0Fold_sound (z := 0) (D := 248) (b := 2) (by decide) hdot hK hal hE
-  rw [show l0Val 0 248 = 438 from rfl, show l0Row 0 2 σ = leafRow 0 σ from rfl] at this
+  have := l0Fold_sound (z := 0) (w := 120) (b := 2) (D := 144) (by decide) hfold l0Prep_zero
+    (fun c hc ↦ htop c (by omega)) hal (l0Load_sound hload hal hE)
+  rw [show l0Val 0 144 = 292 from rfl, ← leafRow_zero] at this
   rw [← this]
   exact hst
 

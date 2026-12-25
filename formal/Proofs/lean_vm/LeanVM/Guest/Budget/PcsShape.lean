@@ -57,11 +57,11 @@ def armShp (arms : List FnId) (i : ℕ) (es : List (ℕ × ℕ)) : Shp := .leaf 
 
 /-- **Level `i`'s tree** (`pcs_tree`): its cap at the cap's depth (`pcs_cap_hints`, which
 allocates the cap's buffer and its flags', six words and two a leaf, hints them and checks the
-cap's `2^depth` nodes by `pcs_cap`), and its queries' paths at its windows. Its own `HeapBuf`: the
-eq table of its folds. -/
+cap's `2^depth` nodes by `pcs_cap`), and its queries' paths at its windows. Its own `HeapBuf`:
+what its rows fold by, level `0`'s weights, a later level's eq table of its folds. -/
 def treeShp (n i : ℕ) : Shp :=
   .node (if i = 0 then fn_idx% «pcs_tree__L1_L6» else fn_idx% «pcs_tree__L0_L5»)
-    (2 ^ (levelFold i + 1) - 2)
+    (if i = 0 then guest_const% EQW_0 else 2 ^ (levelFold i + 1) - 2)
     [.node (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) (8 * 2 ^ levelCapDepth n i)
         [.leaf fn_idx% «pcs_cap» [(param% pcs_cap "nodes_g", 2 ^ levelCapDepth n i)]],
       armShp (if i = 0 then pcsQueriesArms0 else pcsQueriesArms) (levelWindows n i - 1)

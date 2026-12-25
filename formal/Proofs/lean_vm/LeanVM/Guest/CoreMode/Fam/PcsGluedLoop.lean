@@ -126,6 +126,7 @@ theorem ev_call_mem {ss : List Stmt} {g : FnId} {args rets : List V}
       · simp only [hc, ite_false, Ev.call.injEq] at he
         obtain ⟨rfl, rfl, rfl⟩ := he
         exact .inr ⟨c, hs, rfl, hc⟩
+  | ite c z nz => cases z <;> cases nz <;> simp [slEvs] at he
   | _ => simp [slEvs] at he
 
 /-- **The loop's obligations**, at an iteration `l` of `m`: for core data whose body is the
