@@ -10,7 +10,7 @@ module
 import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Guest.B1.Digest.PairComplete
 public import LeanVM.Guest.B1.Fwd.Eval
-public import LeanVM.Guest.B1.Main.Loop4
+public import LeanVM.Guest.B1.Main.KidStatements
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop6
@@ -27,13 +27,13 @@ import Mathlib.Tactic.Ring
 /-!
 # A child's block, completely
 
-`l5W`: the oracle of the block's hints and calls' returns (the counts `g^ex`, `g^es`, `g^ep`, the three claim lists' digests, the statement's digest). `l5_core`: on a memory defined below `2^κ` holding `written[x]`, the child's DA digest's two cells at `da_digests·x²`, the statement's digest at `child_pi·x²` and `written[x·g]`, the counts below its size (`assert_gpow`), every atom of the block holds on `l5σ`, with its words (`L5Vals`).
+`kidStW`: the oracle of the block's hints and calls' returns (the counts `g^ex`, `g^es`, `g^ep`, the three claim lists' digests, the statement's digest). `kidSt_core`: on a memory defined below `2^κ` holding `written[x]`, the child's DA digest's two cells at `da_digests·x²`, the statement's digest at `child_pi·x²` and `written[x·g]`, the counts below its size (`assert_gpow`), every atom of the block holds on `kidStσ`, with its words (`KidStVals`).
 -/
 
 /-!
 # A child's block, evaluated
 
-`l5Pre`: `main_loop6`'s statements before its tail call (`l5_body`). `l5COk`: the evaluator's pattern (`chk`), the stores (`l5S`: the statement's digest's two cells into `child_pi`, the next running count), every side condition a load of `written[x]` or of the child's DA digest's two hinted cells, a store, or a load through one of the child's three counts (`assert_gpow`).
+`kidStPre`: `main_loop6`'s statements before its tail call (`kidSt_body`). `kidStCOk`: the evaluator's pattern (`chk`), the stores (`kidStS`: the statement's digest's two cells into `child_pi`, the next running count), every side condition a load of `written[x]` or of the child's DA digest's two hinted cells, a store, or a load through one of the child's three counts (`assert_gpow`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -42,15 +42,15 @@ open LeanVM.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-theorem l5_params : (fn% «main_loop6»).params = (List.range 17).map V.n := by
+theorem kidSt_params : (fn% «main_loop6»).params = (List.range 17).map V.n := by
   decide +kernel
 
 /-- `main_loop6`'s stores. -/
-def l5S : List Atom :=
+def kidStS : List Atom :=
   [.load (.n (val% «main_loop6» "pi_0")) (.n (val% «main_loop6» "s19#0")) 0, .load (.n (val% «main_loop6» "pi_1")) (.n (val% «main_loop6» "s20#0")) 1, .load (.n (val% «main_loop6» "s21#0")) (.n (val% «main_loop6» "s21#1")) 1]
 
 /-- The calls of the block. -/
-def l5Calls : List Stmt :=
+def kidStCalls : List Stmt :=
   [.call listFns5.childDigest [.n (val% «main_loop6» "lx_table"), .n (val% «main_loop6» "cover"), .n (val% «main_loop6» "base"), .n (val% «main_loop6» "lx_slots_g"), .n (val% «main_loop6» "child_meta[0]")] [.n (val% «main_loop6» "cx_0"), .n (val% «main_loop6» "cx_1")],
     .call listFns5.childDigest [.n (val% «main_loop6» "lean_sphincs_table"), .n (val% «main_loop6» "sp_cover"), .n (val% «main_loop6» "cs_0~2"), .n (val% «main_loop6» "lean_sphincs_slots_g"), .n (val% «main_loop6» "child_meta[1]")] [.n (val% «main_loop6» "cs_0"), .n (val% «main_loop6» "cs_1")],
     .call listFns3.childDigest [.n (val% «main_loop6» "pc_table"), .n (val% «main_loop6» "pc_cover"), .n (val% «main_loop6» "cp_0~3"), .n (val% «main_loop6» "pc_slots_g"), .n (val% «main_loop6» "child_meta[2]")] [.n (val% «main_loop6» "cp_0"), .n (val% «main_loop6» "cp_1")],
@@ -58,16 +58,16 @@ def l5Calls : List Stmt :=
       [.n (val% «main_loop6» "pi_0"), .n (val% «main_loop6» "pi_1")]]
 
 /-- **`main_loop6`'s block, evaluated.** -/
-def l5COk : Bool :=
-  (chk 17 (l5Pre ++ [l5Tail, .ret []])).isSome &&
-  decide (storesOf 17 (l5Pre ++ [l5Tail, .ret []]) = l5S) &&
-  (atomsIn l5Pre).all (fun a => !needsSide a || decide (a ∈ l5S) ||
+def kidStCOk : Bool :=
+  (chk 17 (kidStPre ++ [kidStTail, .ret []])).isSome &&
+  decide (storesOf 17 (kidStPre ++ [kidStTail, .ret []]) = kidStS) &&
+  (atomsIn kidStPre).all (fun a => !needsSide a || decide (a ∈ kidStS) ||
     decide (a = .load (.n (val% «main_loop6» "base")) (.n (val% «main_loop6» "base~0")) 0) || decide (a = .load (.n (val% «main_loop6» "pi_0~2")) (.n (val% «main_loop6» "child_da")) 0) ||
     decide (a = .load (.n (val% «main_loop6» "pi_0~3")) (.n (val% «main_loop6» "child_da")) 1) || decide (a = .touch (.n (val% «main_loop6» "s6#0")) (.n (val% «main_loop6» "child_meta[0]"))) ||
     decide (a = .touch (.n (val% «main_loop6» "s7#0")) (.n (val% «main_loop6» "child_meta[1]"))) || decide (a = .touch (.n (val% «main_loop6» "s8#0")) (.n (val% «main_loop6» "child_meta[2]")))) &&
-  l5Calls.all (fun c => l5Pre.any (stmtEqb · c))
+  kidStCalls.all (fun c => kidStPre.any (stmtEqb · c))
 
-theorem l5c_ok : l5COk = true := by decide +kernel
+theorem kidStC_ok : kidStCOk = true := by decide +kernel
 
 end
 end LeanVM.Guest.B1.Main
@@ -98,7 +98,7 @@ private theorem touch_holds_of {rd : Reader} {S : List Atom} {w : ℕ → E} {σ
   rw [h, Digest.rdAt_of_load hv]; exact hv
 
 /-- The oracle of `main_loop6`'s block: the child's three counts, its three lists' digests, its statement's digest. -/
-def l5W (ex es ep : ℕ) (cx0 cx1 cs0 cs1 cp0 cp1 p0 p1 : E) (j : ℕ) : E :=
+def kidStW (ex es ep : ℕ) (cx0 cx1 cs0 cs1 cp0 cp1 p0 p1 : E) (j : ℕ) : E :=
   if j = (val% «main_loop6» "child_meta[0]") then gen ^ ex else if j = (val% «main_loop6» "child_meta[1]") then gen ^ es
   else if j = (val% «main_loop6» "child_meta[2]") then gen ^ ep
   else if j = (val% «main_loop6» "cx_0") then cx0 else if j = (val% «main_loop6» "cx_1") then cx1
@@ -108,16 +108,16 @@ def l5W (ex es ep : ℕ) (cx0 cx1 cs0 cs1 cp0 cp1 p0 p1 : E) (j : ℕ) : E :=
   else 0
 
 /-- `main_loop6`'s body. -/
-def l5Body : List Stmt := l5Pre ⧺ [l5Tail, .ret []]
+def kidStBody : List Stmt := kidStPre ⧺ [kidStTail, .ret []]
 
 /-- `main_loop6`'s honest valuation. -/
-noncomputable def l5σ (rd : Reader) (args : List E) (w : ℕ → E) : Val :=
-  B1.Val.ofArgs (ev rd w args l5Body)
+noncomputable def kidStσ (rd : Reader) (args : List E) (w : ℕ → E) : Val :=
+  B1.Val.ofArgs (ev rd w args kidStBody)
 
 /-- **The words of a child's block**: its atoms hold, its parameters are the arguments, and the words the proofs read. `aBase`, `vBase`: the running count's address and value. `vEx`, `vEs`, `vEp`, `vNsub`: the three counts and their product. `vCx0` to `vCp1`: the three lists' digests. `vSBase`, `vPBase`: the first marks of the leanSPHINCS and the leanPCS lists. `vCarried`, `vDa`: the carried claim's and the DA digest's pointers. `vD0`, `vD1`, `vP0`, `vP1`: the DA digest's and the statement's digest's cells. `aPi0`, `aPi1`, `aNext`: the addresses of the statement's digest and of the next running count. `vGuard`, `vNext`: the tail call's guard and counter. -/
-structure L5Vals (rd : Reader) (σ : Val) (args : List E) (c ex es ep : ℕ)
+structure KidStVals (rd : Reader) (σ : Val) (args : List E) (c ex es ep : ℕ)
     (base cx0 cx1 cs0 cs1 cp0 cp1 d0 d1 p0 p1 : E) : Prop where
-  atoms : ∀ a ∈ atomsIn l5Pre, a.Holds rd σ
+  atoms : ∀ a ∈ atomsIn kidStPre, a.Holds rd σ
   par : ∀ i < (val% «main_loop6» "base~0"), σ (.n i) = args.getD i 0
   aBase : σ (.n (val% «main_loop6» "base~0")) = args.getD 2 0 * gen ^ c
   vBase : σ (.n (val% «main_loop6» "base")) = base
@@ -154,7 +154,7 @@ theorem low_load {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {e : ℕ} (he : 
   exact this
 
 /-- **A child's block holds** on its honest valuation. -/
-theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
+theorem kidSt_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
     {N written lxt cover lxs lst spc lss pct pcc pcs carried dadig s0 s1 cpi : E}
     {ex es ep : ℕ} {base cx0 cx1 cs0 cs1 cp0 cp1 d0 d1 p0 p1 : E}
     (hex : ex < 2 ^ κ) (hes : es < 2 ^ κ) (hep : ep < 2 ^ κ)
@@ -164,37 +164,37 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
     (hpi0 : LoadHolds rd (cpi * (gen ^ c * gen ^ c)) 0 p0)
     (hpi1 : LoadHolds rd (cpi * (gen ^ c * gen ^ c)) 1 p1)
     (hnext : LoadHolds rd (written * gen ^ c) 1 (base * (gen ^ ex * gen ^ es * gen ^ ep))) :
-    L5Vals rd (l5σ rd [gen ^ c, N, written, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, carried, dadig,
-        s0, s1, cpi] (l5W ex es ep cx0 cx1 cs0 cs1 cp0 cp1 p0 p1))
+    KidStVals rd (kidStσ rd [gen ^ c, N, written, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, carried, dadig,
+        s0, s1, cpi] (kidStW ex es ep cx0 cx1 cs0 cs1 cp0 cp1 p0 p1))
       [gen ^ c, N, written, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, carried, dadig,
         s0, s1, cpi] c ex es ep base cx0 cx1 cs0 cs1 cp0 cp1 d0 d1 p0 p1 := by
-  have hok := l5c_ok
-  unfold l5COk at hok
+  have hok := kidStC_ok
+  unfold kidStCOk at hok
   simp only [Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq, List.all_eq_true,
     Bool.or_eq_true, Bool.not_eq_true'] at hok
   obtain ⟨⟨⟨⟨c', hchk⟩, hst⟩, hneeds⟩, hcalls⟩ := hok
   set args : List E := [gen ^ c, N, written, lxt, cover, lxs, lst, spc, lss, pct, pcc, pcs, carried, dadig,
     s0, s1, cpi] with hargs
-  set w := l5W ex es ep cx0 cx1 cs0 cs1 cp0 cp1 p0 p1 with hw
-  set σ := l5σ rd args w with hσ
-  obtain ⟨-, -, hgs⟩ := ev_spec rd w l5Body args hchk
-  rw [show args.length = 17 from rfl, show l5Body = l5Pre ++ [l5Tail, .ret []] from rfl, hst] at hgs
-  have hg : ∀ a ∈ atomsIn l5Pre, Good rd l5S w σ a := fun a ha =>
+  set w := kidStW ex es ep cx0 cx1 cs0 cs1 cp0 cp1 p0 p1 with hw
+  set σ := kidStσ rd args w with hσ
+  obtain ⟨-, -, hgs⟩ := ev_spec rd w kidStBody args hchk
+  rw [show args.length = 17 from rfl, show kidStBody = kidStPre ++ [kidStTail, .ret []] from rfl, hst] at hgs
+  have hg : ∀ a ∈ atomsIn kidStPre, Good rd kidStS w σ a := fun a ha =>
     hgs (.atom a) (List.mem_append_left _ (Digest.atom_mem_of_atomsIn ha))
   have par : ∀ i < (val% «main_loop6» "base~0"), σ (.n i) = args.getD i 0 := fun i hi =>
     ev_params rd w (l := args) hchk (by simpa [hargs] using hi)
-  have hmem : ∀ a : Atom, decide (a ∈ atomsIn l5Pre) = true → Good rd l5S w σ a :=
+  have hmem : ∀ a : Atom, decide (a ∈ atomsIn kidStPre) = true → Good rd kidStS w σ a :=
     fun a ha => hg a (of_decide_eq_true ha)
   -- the words
   have e0 : σ (.n (val% «main_loop6» "xc")) = gen ^ c := par 0 (by omega)
   have p2 : σ (.n (val% «main_loop6» "written")) = written := par 2 (by omega)
   have p13 : σ (.n (val% «main_loop6» "da_digests")) = dadig := par 13 (by omega)
   have p16 : σ (.n (val% «main_loop6» "child_pi")) = cpi := par 16 (by omega)
-  have mul' : ∀ {d x y : ℕ}, x < d → y < d → decide (Atom.mul (.n d) (.n x) (.n y) ∈ atomsIn l5Pre) = true →
+  have mul' : ∀ {d x y : ℕ}, x < d → y < d → decide (Atom.mul (.n d) (.n x) (.n y) ∈ atomsIn kidStPre) = true →
       σ (.n d) = σ (.n x) * σ (.n y) := fun hx hy h => good_mul hx hy (hmem _ h)
   have aBase : σ (.n (val% «main_loop6» "base~0")) = written * gen ^ c := by
     rw [mul' (d := (val% «main_loop6» "base~0")) (x := (val% «main_loop6» "written")) (y := (val% «main_loop6» "xc")) (by omega) (by omega) (by decide +kernel), p2, e0]
-  have hSb : Atom.load (.n (val% «main_loop6» "base")) (.n (val% «main_loop6» "base~0")) 0 ∉ l5S := by decide
+  have hSb : Atom.load (.n (val% «main_loop6» "base")) (.n (val% «main_loop6» "base~0")) 0 ∉ kidStS := by decide
   have vBase : σ (.n (val% «main_loop6» "base")) = base := by
     rw [good_load hSb (hmem _ (by decide +kernel)), aBase, Digest.rdAt_of_load hbase]
   have hmeta := hmem (.hint (.witness "child_meta" (.stack [.n (val% «main_loop6» "child_meta[0]"), .n (val% «main_loop6» "child_meta[1]"), .n (val% «main_loop6» "child_meta[2]")]))) (by decide +kernel)
@@ -204,12 +204,12 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   have vNsub : σ (.n (val% «main_loop6» "nsub_g")) = gen ^ ex * gen ^ es * gen ^ ep := by
     rw [mul' (d := (val% «main_loop6» "nsub_g")) (x := (val% «main_loop6» "nsub_g~0")) (y := (val% «main_loop6» "child_meta[2]")) (by omega) (by omega) (by decide +kernel),
       mul' (d := (val% «main_loop6» "nsub_g~0")) (x := (val% «main_loop6» "child_meta[0]")) (y := (val% «main_loop6» "child_meta[1]")) (by omega) (by omega) (by decide +kernel), vEx, vEs, vEp]
-  have hcall : ∀ s ∈ l5Calls, GoodS rd l5S w σ s := by
+  have hcall : ∀ s ∈ kidStCalls, GoodS rd kidStS w σ s := by
     intro s hs
     obtain ⟨t, ht, he⟩ := List.any_eq_true.mp (hcalls s hs)
     rw [← stmtEqb_sound he]
     exact hgs t (List.mem_append_left _ ht)
-  simp only [l5Calls, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
+  simp only [kidStCalls, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
     GoodS] at hcall
   obtain ⟨hcx, hcs, hcp, hsd⟩ := hcall
   have vCx0 : σ (.n (val% «main_loop6» "cx_0")) = cx0 := hcx.1
@@ -246,15 +246,15 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   have h24 : σ (.n (val% «main_loop6» "carried~4")) = gen ^ (24 * c) := by
     rw [c4, c3, c2, c1, c0, e0, mul_comm 24 c, pow_mul]; ring
   have vDa : σ (.n (val% «main_loop6» "child_da")) = dadig * (gen ^ c * gen ^ c) := by rw [vDa', da0, p13, e0]
-  have hSd0 : Atom.load (.n (val% «main_loop6» "pi_0~2")) (.n (val% «main_loop6» "child_da")) 0 ∉ l5S := by decide
-  have hSd1 : Atom.load (.n (val% «main_loop6» "pi_0~3")) (.n (val% «main_loop6» "child_da")) 1 ∉ l5S := by decide
+  have hSd0 : Atom.load (.n (val% «main_loop6» "pi_0~2")) (.n (val% «main_loop6» "child_da")) 0 ∉ kidStS := by decide
+  have hSd1 : Atom.load (.n (val% «main_loop6» "pi_0~3")) (.n (val% «main_loop6» "child_da")) 1 ∉ kidStS := by decide
   have vD0 : σ (.n (val% «main_loop6» "pi_0~2")) = d0 := by
     rw [good_load hSd0 (hmem _ (by decide +kernel)), vDa, Digest.rdAt_of_load hda0]
   have vD1 : σ (.n (val% «main_loop6» "pi_0~3")) = d1 := by
     rw [good_load hSd1 (hmem _ (by decide +kernel)), vDa, Digest.rdAt_of_load hda1]
   -- the atoms but the stores, then the stores
-  have hat : ∀ a ∈ atomsIn l5Pre, a.Holds rd σ := by
-    refine atoms_holds_stores (S := l5S) (w := w) hg
+  have hat : ∀ a ∈ atomsIn kidStPre, a.Holds rd σ := by
+    refine atoms_holds_stores (S := kidStS) (w := w) hg
       (fun a ha hnS hns => Or.inl ?_) (fun _ a ha haS => ?_)
     · have := hneeds a ha
       simp only [hns, Bool.true_eq_false, false_or] at this
@@ -272,7 +272,7 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
         exact touch_holds_of (hg _ ha) (by rw [vEs]; exact low_load hlow hes)
       · subst h
         exact touch_holds_of (hg _ ha) (by rw [vEp]; exact low_load hlow hep)
-    · simp only [l5S, List.mem_cons, List.not_mem_nil, or_false] at haS
+    · simp only [kidStS, List.mem_cons, List.not_mem_nil, or_false] at haS
       rcases haS with rfl | rfl | rfl
       · show LoadHolds rd (σ (.n (val% «main_loop6» "s19#0"))) 0 (σ (.n (val% «main_loop6» "pi_0")))
         rw [aPi0', pi, e0, p16, vP0]; exact hpi0

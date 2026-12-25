@@ -38,7 +38,7 @@ Everything else, leaves first (the shared crates):
 
 Rules:
 
-- Shared crates prove only through `dispatch::TieredProver`.
+- Shared crates prove only through `dispatch::TieredProver`, except `lean_pcs_prover` ("Three verifiers, one protocol").
 - `aggregation` derives the guest's constants and a child's witness from `crates/verifier` (the layout, the query grind) and `lean_vm_core` (`cpu::layout_of`, `leaf`).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
@@ -75,7 +75,7 @@ cargo machete --with-metadata     # unused dependencies
 - One test binary per crate: a new `lean_vm_core` integration test, such as one on a compiled test program, is a module of its `tests/suite/main.rs`.
 - `aggregate_two_to_one` is the fast end-to-end check.
 - The CPU tiers: `RUSTFLAGS="-C target-cpu=haswell" RUSTC_WRAPPER=$PWD/scripts/tier-rustc cargo test --release -p leanvm-bench --test identical_proofs` checks each tier this machine runs against the build's own (`target-cpu=generic` on aarch64).
-- Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `encoding_grinding_bits`.
+- Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `encoding_grinding_bits`. CI runs none of them. After a change to the guest's leanPCS functions or to `crates/prover/pcs`, run those that guard leanPCS: `pcs_open_accepts_every_size`, `forged_large_pcs_opening_hints_are_rejected`, `a_statement_of_the_largest_openings_aggregates` (`aggregation`) and `the_bytes_are_pinned_at_large_sizes` (`lean_pcs_prover`).
 - Heavy benches: `cargo bench -p <package> --bench <name>`, with `hash_batch` (`keccak_gkr`), `throughput` (`pcs`), `hash_throughput` (`keccak256`), `throughput` (`lean_pcs_prover`).
 - Timing is the `tracing` span tree only: `--tracing` on the CLI, `BENCH_TRACING=1` on the benches. A new stage gets an `info_span!` (`stage!` in `lean_vm_core`), never an `Instant` behind an env var.
 - An x86-only `cfg` arm never compiles on an Apple machine. Type-check it before pushing (`rustup target add x86_64-unknown-linux-gnu`):

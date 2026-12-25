@@ -14,16 +14,17 @@ import Mathlib.Tactic.Ring
 /-!
 # A leanPCS claim and its bytes
 
-`decodeClaim` reads a size, a commitment and a claim off bytes and keeps them only if they encode
-to those bytes (`claimBytes`). So what it returns encodes to its input (`decodeClaim_eq_some`), and
-the bytes of a claim of a valid size decode to it (`decodeClaim_claimBytes`): an element's `24`
-big-endian bytes read back (`elementOfBytes_elementBytes`), at every position of the claim
-(`elementAt_flatMap`).
+`PcsClaim.decode` reads a claim off bytes and keeps it only if its size is valid and it encodes to
+those bytes (`PcsClaim.encode`). So what it returns encodes to its input
+(`PcsClaim.decode_eq_some`), and the bytes of a claim of a valid size decode to it
+(`PcsClaim.decode_encode`): an element's `24` big-endian bytes read back
+(`elementOfBytes_elementBytes`), at every position of the claim (`elementAt_flatMap`).
 
-* `claimBytes_eq`, `claimBytes_length`: the bytes written out, `90 + 24 n` of them;
-* `decodeClaim_cons`: `decodeClaim` past the header;
-* **`verifyBytesWith_claimBytes`**, `verifyBytesWith_eq_true_iff`: the verifier on bytes is the
-  verifier on the claim they encode.
+* `PcsClaim.encode_eq`, `PcsClaim.encode_length`: the bytes written out, `90 + 24 n` of them;
+* `PcsClaim.decode_cons`: `PcsClaim.decode` past the header;
+* `PcsClaim.encode_inj`: a claim's bytes determine it, at a valid size;
+* **`verifyBytesWith_eq_true_iff`**: the verifier on bytes is the verifier on the claim they
+  encode.
 -/
 
 @[expose] public section
@@ -75,12 +76,12 @@ theorem elementAt_flatMap (xs : List E) (k : ℕ) (hk : k < xs.length) :
 
 /-- **A claim's bytes written out**: the version, `n`, the root's `40` bytes, then the bytes of the
 elements: the commitment's value, the point's coordinates and the claim's value. -/
-theorem claimBytes_eq {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) :
-    claimBytes commitment claim =
-      version.toUInt8 :: n.toUInt8 :: (digestBytes commitment.root ++
-        (commitment.oodValue :: (claim.point.toList ++ [claim.value])).flatMap elementBytes) := by
-  simp only [claimBytes, Commitment.bytes, List.flatMap_cons, List.flatMap_append,
-    List.flatMap_nil, List.append_nil, List.cons_append, List.nil_append, List.append_assoc]
+theorem PcsClaim.encode_eq (claim : PcsClaim) :
+    claim.encode =
+      version.toUInt8 :: claim.point.length.toUInt8 :: (digestBytes claim.commitment.root ++
+        (claim.commitment.ood :: (claim.point ++ [claim.value])).flatMap elementBytes) := by
+  simp only [PcsClaim.encode, List.flatMap_cons, List.flatMap_append, List.flatMap_nil,
+    List.append_nil, List.cons_append, List.nil_append]
 
 private theorem length_flatMap_elementBytes (xs : List E) :
     (xs.flatMap elementBytes).length = 24 * xs.length := by
@@ -91,118 +92,112 @@ private theorem length_flatMap_elementBytes (xs : List E) :
     ring
 
 /-- A claim on `2^n` words has `90 + 24 n` bytes. -/
-theorem claimBytes_length {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) :
-    (claimBytes commitment claim).length = 90 + 24 * n := by
-  rw [claimBytes_eq]
+theorem PcsClaim.encode_length {n : ℕ} (claim : PcsClaim) (hsz : claim.point.length = n) :
+    claim.encode.length = 90 + 24 * n := by
+  subst hsz
+  rw [claim.encode_eq]
   simp only [List.length_cons, List.length_append, digestBytes_length, length_flatMap_elementBytes,
-    Vector.length_toList, List.length_nil]
+    List.length_nil]
   ring
 
-/-- The commitment `decodeClaim` reads: the root's bytes, then element `0` of the rest. -/
-def decodedCommitment (root rest : Bytes) : Commitment := ⟨digestOfBytes root, elementAt rest 0⟩
+/-- The claim of size `n` `PcsClaim.decode` reads past the header: the commitment of the root's
+bytes and element `0` of the rest, the point of elements `1` to `n`, the value element `n + 1`. -/
+def decodedClaim (n : ℕ) (root rest : Bytes) : PcsClaim :=
+  ⟨⟨digestOfBytes root, elementAt rest 0⟩, (List.range n).map fun j ↦ elementAt rest (j + 1),
+    elementAt rest (n + 1)⟩
 
-/-- The claim on `2^n` words `decodeClaim` reads after the root: elements `1` to `n` of the rest,
-then element `n + 1`. -/
-def decodedClaim (n : ℕ) (rest : Bytes) : PcsClaim n :=
-  ⟨Vector.ofFn fun j ↦ elementAt rest (j + 1), elementAt rest (n + 1)⟩
+theorem length_point_decodedClaim (n : ℕ) (root rest : Bytes) :
+    (decodedClaim n root rest).point.length = n := by simp [decodedClaim]
 
-/-- **`decodeClaim` past the header**: the root's `40` bytes, then the size, the commitment and
-the claim read, kept if the size is valid and they encode to the bytes. -/
-theorem decodeClaim_cons (v n : UInt8) (rest : Bytes) :
-    decodeClaim (v :: n :: rest) =
+/-- **`PcsClaim.decode` past the header**: the root's `40` bytes, then the claim read, kept if the
+size is valid and it encodes to the bytes. -/
+theorem PcsClaim.decode_cons (v n : UInt8) (rest : Bytes) :
+    PcsClaim.decode (v :: n :: rest) =
       (takeBytes 40 rest).bind fun p ↦
-        if ValidSize n.toNat ∧
-            claimBytes (decodedCommitment p.1 p.2) (decodedClaim n.toNat p.2) = v :: n :: rest then
-          some ⟨n.toNat, decodedCommitment p.1 p.2, decodedClaim n.toNat p.2⟩
+        if ValidSize n.toNat ∧ (decodedClaim n.toNat p.1 p.2).encode = v :: n :: rest then
+          some (decodedClaim n.toNat p.1 p.2)
         else none := by
   show ((takeBytes 40 rest).bind fun p ↦
       Option.bind (guard (ValidSize n.toNat ∧
-        claimBytes (decodedCommitment p.1 p.2) (decodedClaim n.toNat p.2) = v :: n :: rest)) fun _ ↦
-        some (⟨n.toNat, decodedCommitment p.1 p.2, decodedClaim n.toNat p.2⟩ :
-          (n : ℕ) × Commitment × PcsClaim n)) = _
+        (decodedClaim n.toNat p.1 p.2).encode = v :: n :: rest)) fun _ ↦
+        some (decodedClaim n.toNat p.1 p.2)) = _
   rcases takeBytes 40 rest with _ | ⟨root, rest'⟩
   · rfl
   · simp only [Option.bind_some, guard]
     split <;> rfl
 
-/-- **What `decodeClaim` returns encodes to its input**, at a valid size. -/
-theorem decodeClaim_eq_some {bytes : Bytes} {n : ℕ} {commitment : Commitment} {claim : PcsClaim n}
-    (h : decodeClaim bytes = some ⟨n, commitment, claim⟩) :
-    ValidSize n ∧ claimBytes commitment claim = bytes := by
+/-- **What `PcsClaim.decode` returns encodes to its input**, at a valid size. -/
+theorem PcsClaim.decode_eq_some {bytes : Bytes} {claim : PcsClaim}
+    (h : PcsClaim.decode bytes = some claim) :
+    ValidSize claim.point.length ∧ claim.encode = bytes := by
   rcases bytes with _ | ⟨v, _ | ⟨n, rest⟩⟩
-  · simp [decodeClaim] at h
-  · simp [decodeClaim] at h
-  · rw [decodeClaim_cons] at h
+  · simp [PcsClaim.decode] at h
+  · simp [PcsClaim.decode] at h
+  · rw [PcsClaim.decode_cons] at h
     rcases ht : takeBytes 40 rest with _ | ⟨root, rest'⟩
     · rw [ht] at h
       cases h
     · rw [ht, Option.bind_some] at h
       split_ifs at h with hc
       cases h
+      rw [length_point_decodedClaim]
       exact hc
 
 /-- **The bytes of a claim of a valid size decode to it.** -/
-theorem decodeClaim_claimBytes {n : ℕ} (commitment : Commitment) (claim : PcsClaim n)
-    (hv : ValidSize n) :
-    decodeClaim (claimBytes commitment claim) = some ⟨n, commitment, claim⟩ := by
-  obtain ⟨point, value⟩ := claim
-  have hn : n.toUInt8.toNat = n := by
-    have h32 : n ≤ maxVariables := hv.2
+theorem PcsClaim.decode_encode (claim : PcsClaim) (hv : ValidSize claim.point.length) :
+    PcsClaim.decode claim.encode = some claim := by
+  obtain ⟨commitment, point, value⟩ := claim
+  have hn : point.length.toUInt8.toNat = point.length := by
+    have h32 : point.length ≤ maxVariables := hv.2
     simp only [Nat.toUInt8, UInt8.toNat_ofNat', maxVariables] at h32 ⊢
     omega
-  have hlen : (commitment.oodValue :: (point.toList ++ [value])).length = n + 2 := by simp
-  have hc : decodedCommitment (digestBytes commitment.root)
-      ((commitment.oodValue :: (point.toList ++ [value])).flatMap elementBytes) = commitment := by
-    rw [decodedCommitment, digestOfBytes_digestBytes, elementAt_flatMap _ 0 (by omega)]
-    rfl
-  have hcl : decodedClaim n
-      ((commitment.oodValue :: (point.toList ++ [value])).flatMap elementBytes) =
-        ⟨point, value⟩ := by
-    refine congrArg₂ PcsClaim.mk (Vector.ext fun j hj ↦ ?_) ?_
-    · rw [Vector.getElem_ofFn, elementAt_flatMap _ (j + 1) (by omega), List.getElem_cons_succ,
-        List.getElem_append_left (by simpa using hj), Vector.getElem_toList]
-    · rw [elementAt_flatMap _ (n + 1) (by omega), List.getElem_cons_succ]
+  have hlen : (commitment.ood :: (point ++ [value])).length = point.length + 2 := by simp
+  have hcl : decodedClaim point.length (digestBytes commitment.root)
+      ((commitment.ood :: (point ++ [value])).flatMap elementBytes) =
+        ⟨commitment, point, value⟩ := by
+    rw [decodedClaim, PcsClaim.mk.injEq]
+    refine ⟨?_, List.ext_getElem (by rw [List.length_map, List.length_range]) fun j _ hj ↦ ?_, ?_⟩
+    · rw [digestOfBytes_digestBytes, elementAt_flatMap _ 0 (by omega)]
+      rfl
+    · rw [List.getElem_map, List.getElem_range, elementAt_flatMap _ (j + 1) (by omega),
+        List.getElem_cons_succ, List.getElem_append_left hj]
+    · rw [elementAt_flatMap _ (point.length + 1) (by omega), List.getElem_cons_succ]
       simp [List.getElem_append_right]
   have ht := takeBytes_append (pre := digestBytes commitment.root)
-    ((commitment.oodValue :: (point.toList ++ [value])).flatMap elementBytes)
+    ((commitment.ood :: (point ++ [value])).flatMap elementBytes)
   rw [digestBytes_length] at ht
-  rw [claimBytes_eq, decodeClaim_cons, ht, Option.bind_some]
-  generalize hm : n.toUInt8.toNat = m
-  obtain rfl : m = n := hm.symm.trans hn
-  rw [hc, hcl, ite_eq_left ⟨hv, claimBytes_eq _ _⟩]
+  rw [PcsClaim.encode_eq, PcsClaim.decode_cons, ht, Option.bind_some, hn, hcl,
+    ite_eq_left ⟨hv, PcsClaim.encode_eq _⟩]
+
+/-- **A claim's bytes determine it**, at a valid size. -/
+theorem PcsClaim.encode_inj {claim claim' : PcsClaim} (hv : ValidSize claim'.point.length)
+    (h : claim'.encode = claim.encode) : claim' = claim := by
+  have hl : claim.point.length = claim'.point.length := by
+    have := congrArg List.length h
+    rw [claim'.encode_length rfl, claim.encode_length rfl] at this
+    omega
+  have e := claim'.decode_encode hv
+  rw [h, claim.decode_encode (by rw [hl]; exact hv)] at e
+  exact (Option.some.inj e).symm
 
 /-! ## The verifier on bytes -/
-
-section Verify
-
-variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
-
-/-- **The verifier on a claim's bytes is the verifier on the claim**, at a valid size. -/
-theorem verifyBytesWith_claimBytes {n : ℕ} (commitment : Commitment) (claim : PcsClaim n)
-    (hv : ValidSize n) (proof : Bytes) :
-    verifyBytesWith π (claimBytes commitment claim) proof =
-      verifyWith π commitment claim proof := by
-  rw [verifyBytesWith, decodeClaim_claimBytes commitment claim hv]
-
-end Verify
 
 /-- **The verifier on bytes accepts exactly the bytes of a claim it accepts**, of a valid size. -/
 theorem verifyBytesWith_eq_true_iff (F : KeccakState → Id KeccakState) (bytes proof : Bytes) :
     verifyBytesWith (M := Id) F bytes proof = true ↔
-      ∃ (n : ℕ) (commitment : Commitment) (claim : PcsClaim n),
-        ValidSize n ∧ claimBytes commitment claim = bytes ∧
-          verifyWith (M := Id) F commitment claim proof = true := by
+      ∃ claim : PcsClaim, ValidSize claim.point.length ∧ claim.encode = bytes ∧
+        (verifyReadWith (M := Id) F claim proof).isSome = true := by
   constructor
   · intro h
     rw [verifyBytesWith] at h
-    rcases hd : decodeClaim bytes with _ | ⟨n, commitment, claim⟩
+    rcases hd : PcsClaim.decode bytes with _ | claim
     · rw [hd] at h
       exact absurd h (by simp [pure])
     · rw [hd] at h
-      obtain ⟨h1, h2⟩ := decodeClaim_eq_some hd
-      exact ⟨n, commitment, claim, h1, h2, h⟩
-  · rintro ⟨n, commitment, claim, hv, rfl, h⟩
-    rw [verifyBytesWith_claimBytes F commitment claim hv]
+      obtain ⟨h1, h2⟩ := PcsClaim.decode_eq_some hd
+      exact ⟨claim, h1, h2, h⟩
+  · rintro ⟨claim, hv, rfl, h⟩
+    rw [verifyBytesWith, claim.decode_encode hv]
     exact h
 
 end LeanPcs

@@ -27,7 +27,7 @@ are on these:
   `p` reads exactly the scalars `xs` and the phases of openings `os`, and returns `a`
   (`B1.Whir.RunsWith` for leanPCS's tree); `RunsTo`: with no opening, at any roots;
   `RunsWith.bind`: runs compose;
-* **`OpenRun n commitment claim xs os`**: a run of the whole opening up to its terminal, from the
+* **`OpenRun n claim xs os`**: a run of the whole opening up to its terminal, from the
   claim's seed, that passes the terminal's check, its phases of openings agreeing;
   **`OpenRun.verify`**: then `LeanPcs.verify` accepts the proof written from `xs` and `os`
   (`proofOfRead`) on the claim's bytes.
@@ -128,35 +128,34 @@ theorem RunsWith.bind {α β : Type} {p : VerifierProgram α} {f : α → Verifi
 
 /-! ## A whole opening -/
 
-/-- **A run of a whole opening**, of the claim `claim` on `commitment`, of `2^n` words at the rate
-exponent `1`, on the scalars `xs` and the phases of openings `os`: from the claim's seed and the
+/-- **A run of a whole opening**, of the claim `claim`, of `2^n` words at the rate exponent `1`, on the scalars `xs` and the phases of openings `os`: from the claim's seed and the
 commitment's root, the opening up to its terminal (`whirOpen` on `levelsOf n`) reads exactly `xs`
 and `os`, what it returns passes the terminal's check at the weight of the two batched claims, and
 every phase's openings agree. -/
-structure OpenRun (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) (xs : List E)
+structure OpenRun (n : ℕ) (claim : PcsClaim) (xs : List E)
     (os : List (List LeanPcs.Opening)) : Prop where
   h16 : 16 ≤ n
   h32 : n ≤ 32
+  size : claim.point.length = n
   runs : ∃ (epsilon : E) (opened : WhirEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ × ℕ)),
-    RunsWith (whirOpen (levelsOf n) n claim.value commitment.oodValue)
-        ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ xs os
-        (openRoots n commitment (levelAt n 0)) (epsilon, opened) s' roots' ∧
-      opened.Accepts (batchedWeight claim.point.toList
-        (oodPointWith (M := Id) keccakF1600 n commitment.root) epsilon)
+    RunsWith (whirOpen (levelsOf n) n claim.value claim.commitment.ood)
+        ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩ xs os
+        (openRoots n claim.commitment (levelAt n 0)) (epsilon, opened) s' roots' ∧
+      opened.Accepts (batchedWeight claim.point
+        (oodPointWith (M := Id) keccakF1600 n claim.commitment.root) epsilon)
   agrees : ∀ phase ∈ os, LeanPcs.PhaseAgrees (shake256_320With (M := Id) keccakF1600) phase
 
 /-- **The verifier accepts the proof written from a run of a whole opening**, on the
 claim's bytes. -/
-theorem OpenRun.verify {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {xs : List E}
-    {os : List (List LeanPcs.Opening)} (h : OpenRun n commitment claim xs os) :
-    LeanPcs.verify (claimBytes commitment claim) (proofOfRead n commitment.root xs os) =
-      true := by
+theorem OpenRun.verify {n : ℕ} {claim : PcsClaim} {xs : List E}
+    {os : List (List LeanPcs.Opening)} (h : OpenRun n claim xs os) :
+    LeanPcs.verify claim.encode (proofOfRead n claim.commitment.root xs os) = true := by
   obtain ⟨epsilon, opened, s', roots', hrun, hacc⟩ := h.runs
   obtain ⟨sp', -, hr⟩ :=
-      hrun ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, [], none⟩
+      hrun ⟨claimSeedWith (M := Id) keccakF1600 claim, [], none⟩
     ⟨rfl, rfl, rfl⟩ [] []
   rw [List.append_nil, List.append_nil] at hr
-  exact verify_proofOfRead h.h16 h.h32 hr hacc h.agrees
+  exact verify_proofOfRead h.h16 h.h32 h.size hr hacc h.agrees
 
 end LeanVM.Guest.B1.Pcs
 

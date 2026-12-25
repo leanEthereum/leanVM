@@ -541,6 +541,11 @@ example (v : E) (hints : BatchingHints) :
 example : nodeWeight 16 0 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 0 ≤ nodeBudget := by
   decide
 
+/-- The budget admits a raw leanPCS statement of the most claims, and refuses one more opening. -/
+example : nodeWeight 0 0 0 0 LeanPcs.maxClaimsPerStatement 0 ≤ nodeBudget ∧
+    ¬ nodeWeight 0 0 0 0 (LeanPcs.maxClaimsPerStatement + 1) 0 ≤ nodeBudget := by
+  decide
+
 end
 
 /-!

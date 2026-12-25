@@ -29,7 +29,7 @@ sampled at (`skQueries`).
   scalars and `levelCount n` phases, phase `i` of `levelQueries n i` openings, each a leaf of
   `levelWidth i` words and a path of `levelDepth n i` siblings at a position below
   `2^(levelDepth n i)`;
-* `openQueryCount_le`: an opening has at most `492` queries;
+* `openQueryCount_le`: an opening has at most `492` queries.
 -/
 
 @[expose] public section
@@ -263,10 +263,10 @@ def openQueriesCheck (n : ℕ) : Bool :=
       (List.range (levelCount n)).map fun i ↦
         (levelDepth n i, levelWidth i, levelWidth i, levelQueries n i))
 
-theorem openQueriesCheck_all : (List.range' 16 17).all openQueriesCheck = true := by
+private theorem openQueriesCheck_all : (List.range' 16 17).all openQueriesCheck = true := by
   decide +kernel
 
-theorem openScalarsCheck_all :
+private theorem openScalarsCheck_all :
     (List.range' 16 17).all (fun n ↦ decide (openScalars n ≤ 137)) = true := by decide +kernel
 
 /-- **An opening of `2^n` words reads at most `137` scalars**, for `16 ≤ n ≤ 32`. -/
@@ -324,46 +324,13 @@ theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakStat
 /-- The queries of an opening of `2^n` words, over its levels. -/
 def openQueryCount (n : ℕ) : ℕ := ((List.range (levelCount n)).map (levelQueries n)).sum
 
-theorem openQueryCountCheck_all :
+private theorem openQueryCountCheck_all :
     (List.range' 16 17).all (fun n ↦ decide (openQueryCount n ≤ 492)) = true := by decide +kernel
 
 /-- **An opening of `2^n` words has at most `492` queries**, over its levels, for `16 ≤ n ≤ 32`. -/
 theorem openQueryCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openQueryCount n ≤ 492 :=
   of_decide_eq_true
     (List.all_eq_true.mp openQueryCountCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
-
-/-! ## The bytes -/
-
-/-- The bytes of a phase's openings, each written whole: `8` a leaf's word, `40` a sibling. -/
-def phaseBytes (phase : List Opening) : ℕ :=
-  (phase.map fun o ↦ 8 * o.leaf.length + 40 * o.path.length).sum
-
-/-- The bytes of the phases' openings. -/
-def phasesBytes (os : List (List Opening)) : ℕ := (os.map phaseBytes).sum
-
-/-- A phase of openings of one size is `8 * width + 40 * height` bytes an opening. -/
-theorem phaseBytes_eq {width height : ℕ} : ∀ {phase : List Opening},
-    (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) →
-    phaseBytes phase = phase.length * (8 * width + 40 * height)
-  | [], _ => by simp [phaseBytes]
-  | o :: phase, h => by
-    have ho := h o List.mem_cons_self
-    have ih := phaseBytes_eq (phase := phase) fun o' ho' ↦ h o' (List.mem_cons_of_mem _ ho')
-    unfold phaseBytes at ih ⊢
-    rw [List.map_cons, List.sum_cons, ih, ho.1, ho.2, List.length_cons, Nat.add_mul, Nat.one_mul,
-      Nat.add_comm]
-
-section Length
-
-variable (H : Bytes → Digest320) (F : KeccakState → KeccakState)
-
-end Length
-
-/-- The bytes of the leaves and the siblings of an opening of `2^n` words, each query's written
-whole. -/
-def openPhasesBytes (n : ℕ) : ℕ :=
-  ((List.range (levelCount n)).map fun i ↦
-    levelQueries n i * (8 * levelWidth i + 40 * levelDepth n i)).sum
 
 end LeanPcs
 

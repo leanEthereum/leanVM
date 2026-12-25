@@ -181,8 +181,14 @@ theorem levelShapeAt_iff {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l <
     (rd : Reader) (shape : E) :
     (∀ c ∈ shapeLevelCells (n - pcsMinVars) l, LoadHolds rd shape c.1 (gen ^ c.2)) ↔
       LevelShapeAt rd (levelShapePtr shape l) n l := by
-  obtain ⟨hlev, -, -, -⟩ := sizeTables h16 h32
-  obtain ⟨hq, -, hgr, -, -, -, -, hcap, -, -, hw, -, -, -, hsq, hmu, -⟩ := levelTables h16 h32 hl
+  have hlev := (sizeTables h16 h32).levels_eq
+  have hT := levelTables h16 h32 hl
+  have hq := hT.queries_eq
+  have hgr := hT.grind_eq
+  have hcap := hT.capDepth_eq
+  have hw := hT.windows_eq
+  have hsq := hT.squeezes_eq
+  have hmu := hT.vars_eq
   have hrow : (n - pcsMinVars) * pcsMaxLevels + l = pcsRow n l := rfl
   have hpair : pcsTab Data.arr_PCS_PAIR (pcsRow n l) = levelPair n l := rfl
   simp only [shapeLevelCells, shapeRowCells, shapeLevels, hrow, hlev, hq, hgr, hcap, hw, hsq, hmu,
@@ -201,7 +207,9 @@ theorem levelShapeAt_iff {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l <
 theorem shapeAt_iff {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (rd : Reader) (shape : E) :
     (∀ c ∈ shapeCells (n - pcsMinVars), LoadHolds rd shape c.1 (gen ^ c.2)) ↔
       ShapeAt rd shape n := by
-  obtain ⟨hlev, -, hyr, -⟩ := sizeTables h16 h32
+  have hrow := sizeTables h16 h32
+  have hlev := hrow.levels_eq
+  have hyr := hrow.yr_eq
   have hsl : shapeLevels (n - pcsMinVars) = levelCount n := hlev
   have hn : pcsMinVars + (n - pcsMinVars) = n := Nat.add_sub_cancel' h16
   rw [ShapeAt, shapeCells]

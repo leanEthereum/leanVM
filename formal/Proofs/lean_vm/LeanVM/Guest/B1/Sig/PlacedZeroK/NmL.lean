@@ -97,10 +97,10 @@ theorem nms_5 : nmL (bmOf (fn_idx% «sp_layer»)) (sN 5) (spCs.getD 5 []) = (tru
 theorem nms_last : (nmL (bmOf (fn_idx% «sp_layer»)) (sN 6) spLast).1 = true := by decide +kernel
 
 /-- `bmOf` holds each bad value not dead. -/
-theorem bmOf_loop2 : ∀ v ∈ badNonDead (fn_idx% «main_loop3»), has (bmOf (fn_idx% «main_loop3»)) v = true := by
+theorem bmOf_rawX : ∀ v ∈ badNonDead (fn_idx% «main_loop3»), has (bmOf (fn_idx% «main_loop3»)) v = true := by
   decide +kernel
 
-theorem bmOf_loop3 : ∀ v ∈ badNonDead (fn_idx% «main_loop4»), has (bmOf (fn_idx% «main_loop4»)) v = true := by
+theorem bmOf_rawS : ∀ v ∈ badNonDead (fn_idx% «main_loop4»), has (bmOf (fn_idx% «main_loop4»)) v = true := by
   decide +kernel
 
 theorem bmOf_spLayer : ∀ v ∈ badNonDead (fn_idx% «sp_layer»), has (bmOf (fn_idx% «sp_layer»)) v = true := by

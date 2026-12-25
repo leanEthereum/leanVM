@@ -233,13 +233,13 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 
 /-! ## The raw signatures -/
 
-@[simp] theorem length_l2ArgsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
-    (l2ArgsR T d L).length = 4 := by
-  simp [l2ArgsR, mwList, length_fwList]
+@[simp] theorem length_rawXArgsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
+    (rawXArgsR T d L).length = 4 := by
+  simp [rawXArgsR, mwList, length_fwList]
 
-@[simp] theorem length_l3ArgsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
-    (l3ArgsR T d L).length = 6 := by
-  simp [l3ArgsR, mwList, length_fwList]
+@[simp] theorem length_rawSArgsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
+    (rawSArgsR T d L).length = 6 := by
+  simp [rawSArgsR, mwList, length_fwList]
 
 /-- **The raw leanXMSS checks of `n` iterations of `main_loop3`**: each its frame
 (`5` words), its check. -/
@@ -425,9 +425,9 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   have := Ext.op_le_word (o := .add) (a := gLogR d dl₀ (mw T d L (val% «main» "meta[2]")))
     (b := gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) (by omega) (by omega)
   have := kids_le h hT L hrx hrs hrp (pdl₀ := pdl₀) outs 0 (by omega)
-  have := rawXmss_le h hT L (length_l2ArgsR (d := d) T L)
+  have := rawXmss_le h hT L (length_rawXArgsR (d := d) T L)
     (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1 (by omega)
-  have := rawSphincs_le h hT L (length_l3ArgsR (d := d) T L)
+  have := rawSphincs_le h hT L (length_rawSArgsR (d := d) T L)
     (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1 (by omega)
   have := daOpt_le h hT L
   have := mwList_le (h L) hT.main [val% «main» "meta[2]", val% «main» "lx_slots_g",
@@ -456,7 +456,7 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     (frR d (fn_idx% aggregate_claims) (mwList T d L [(val% «main» "meta[9]"),
       (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"),
       (val% «main» "defer_stmt")]) [])
-  rw [decWitRC.price_eq, l2ArgsR.c0.price_eq, l3ArgsR.c0.price_eq]
+  rw [decWitRC.price_eq, rawXArgsR.c0.price_eq, rawSArgsR.c0.price_eq]
   bound_by [hmw, hgl]
   simp only [decWitR, List.length_cons, List.length_nil] at *
   generalize outs.length * (1090500 + 2 * Dl) = Y at *

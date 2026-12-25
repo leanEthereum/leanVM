@@ -3,12 +3,11 @@
 use super::cells::{cell_bytes, count, low_limb, pack_16_bytes, word_bytes};
 use super::deferred::DeferredBytecodeClaim;
 use super::guest::fiat_shamir_iv_scalars;
-use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
+use super::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use primitives::field::F192;
 
-/// The entries the guest hashes in a loop frame: a frame's cells are whole pairs of Keccak blocks, at either size of
-/// entry.
+/// Entries the guest hashes a loop frame: 85 cells, five whole block pairs.
 pub(super) const CLAIM_GROUP: usize = 17;
 const _: () = assert!((CLAIM_GROUP * CLAIM_CELLS * 16).is_multiple_of(2 * keccak256::RATE));
 /// Groups of [`CLAIM_GROUP`] the guest's main list loop hashes a frame.
@@ -32,25 +31,26 @@ pub(super) fn list_split(n: usize) -> Vec<F192> {
 
 /// One list's declared entries, hashed plainly: an entry's cells one after another, and an empty list hashes the
 /// empty string. The guest computes this same digest [`CLAIM_GROUP`] entries at a time (`claim_list_digest`).
-pub(super) fn claim_list_digest<const CELLS: usize>(entries: impl IntoIterator<Item = [F192; CELLS]>) -> [F192; 2] {
+pub(super) fn claim_list_digest(entries: impl IntoIterator<Item = [F192; CLAIM_CELLS]>) -> [F192; 2] {
     cell_hash(entries.into_iter().flatten())
 }
 
-/// The cells a leanPCS statement has in a list: its five 8-byte lanes as `(l0, l1)`, `(l2, l3)`,
-/// `(l4, 0)`, so that [`CLAIM_GROUP`] entries are whole block pairs.
-pub(super) const PCS_CELLS: usize = 3;
-const _: () = assert!((CLAIM_GROUP * PCS_CELLS * 16).is_multiple_of(2 * keccak256::RATE));
-
-/// A leanPCS statement's cells in a list ([`PCS_CELLS`]).
-pub(super) fn lean_pcs_cells(entry: &[u8; 40]) -> [F192; PCS_CELLS] {
-    let lane = |i: usize| low_limb(&entry[8 * i..8 * i + 8]);
-    let pair = |a: usize, b: usize| F192::new(lane(a).c0, lane(b).c0, 0);
-    [pair(0, 1), pair(2, 3), lane(4)]
-}
-
-/// The cells a claim of either scheme has in a list, 80 bytes, 16 a cell: its key's root, its public parameter `P`,
-/// then the message ([`claim_cells`]).
+/// The cells an entry has in a list, 80 bytes, 16 a cell. A claim of either scheme is its key's root, its public
+/// parameter `P`, then the message ([`claim_cells`]); a leanPCS statement is its 40 bytes, then zeros
+/// ([`lean_pcs_cells`]).
 pub(super) const CLAIM_CELLS: usize = 5;
+
+/// A leanPCS statement's cells in a list.
+pub(super) fn lean_pcs_cells(statement: &LeanPcsStatement) -> [F192; CLAIM_CELLS] {
+    let zero = F192::ZERO;
+    [
+        pack_16_bytes(statement),
+        pack_16_bytes(&statement[16..]),
+        low_limb(&statement[32..]),
+        zero,
+        zero,
+    ]
+}
 /// The cells the guest hints for a raw signature's claim ([`claim_hint`]). The guest reads `h[0..6]`, the 32-bit
 /// values, each as a value slot's second cell, and `h[6..13]` in `K`, in pairs and the last beside an edge cell.
 pub(super) const CLAIM_HINT: usize = 13;

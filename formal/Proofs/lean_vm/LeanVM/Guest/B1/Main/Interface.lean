@@ -39,7 +39,7 @@ claim, for the hints `bc_sumcheck_msgs` and `bc_star_hint` (`Aggregate.lean`'s
 
 **`main`**. Its callees with a witness, each through a witness function of the call's words
 (`CalleesWC`, `LoopsC.lean`): the cells and the signature of a raw leanXMSS check (`main_loop3`)
-or leanSPHINCS check (`main_loop4`) (`Loop2Out`, `Loop3Out`, `Decoders.lean`), the claims and
+or leanSPHINCS check (`main_loop4`) (`RawXOut`, `RawSOut`, `Decoders.lean`), the claims and
 openings `wP args rets` of a raw leanPCS statement (`verify_lean_pcs_statement`,
 `Pcs.PcsStatementOut`), a matrix
 `wD args rets` (`da_verify`, `Da.MatrixWitness.Opens`), a child's proof `wV args` (`verify_sub`:
@@ -336,12 +336,12 @@ the compiler computes again at each of its uses. -/
 def tabsW (σ : Val) : E := σ (.n (val% «main» "g_squares")) * word 133823759239872512 0
 
 /-- `main_loop3`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`. -/
-def l2Args (σ : Val) : List E :=
+def rawXArgs (σ : Val) : List E :=
   [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))]
 
 /-- `main_loop4`'s arguments after its counter: `n_raw_s`, `lean_sphincs_slots`, `sp_cover`,
 `n_raw_x`, `lean_sphincs_table`, `tabs`. -/
-def l3Args (σ : Val) : List E :=
+def rawSArgs (σ : Val) : List E :=
   [σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")),
     σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), tabsW σ]
 

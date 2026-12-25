@@ -73,7 +73,7 @@ theorem pair_split : Fn.body fn% «pcs_pair» = pairPre ⧺ [.ret (retOf (Fn.bod
 theorem pair_params : Fn.params fn% «pcs_pair» = [.n 0, .n 1, .n 2, .n 3] := rfl
 
 theorem pair_flat : pairPre.all Core.Stmt.flat = true ∧ pairPre.all Digest.flatND = true ∧
-    pairPre.all noDispB = true ∧ pairPre.all noLoadIte = true := by
+    pairPre.all (dispIn []) = true ∧ pairPre.all noLoadIte = true := by
   decide +kernel
 
 theorem pair_plain : pairPre.filterMap Main.Stmt.allocSz = [] ∧
@@ -229,7 +229,7 @@ theorem odd_split :
 theorem odd_params : Fn.params fn% «pcs_odd_value» = [.n 0, .n 1, .n 2, .n 3] := rfl
 
 theorem odd_flat : oddPre.all Core.Stmt.flat = true ∧ oddPre.all Digest.flatND = true ∧
-    oddPre.all noDispB = true ∧ oddPre.all noLoadIte = true := by
+    oddPre.all (dispIn []) = true ∧ oddPre.all noLoadIte = true := by
   decide +kernel
 
 theorem odd_plain : oddPre.filterMap Main.Stmt.allocSz = [] ∧

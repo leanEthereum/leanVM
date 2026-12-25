@@ -251,7 +251,7 @@ theorem openLoop0Pre_flat : openLoop0Pre.all LeanVM.Core.Stmt.flat = true := rfl
 
 theorem openLoop0Pre_noLoadIte : openLoop0Pre.all noLoadIte = true := rfl
 
-theorem openLoop0Pre_notDispatch : openLoop0Pre.all notDispatch = true := rfl
+theorem openLoop0Pre_noDisp : openLoop0Pre.all (dispIn []) = true := rfl
 
 /-- The one frame the body sets up before its tail call: `pcs_level`'s. -/
 theorem openLoop0Pre_calls (σ : Val) : flatCalls openLoop0Pre σ =
@@ -439,7 +439,7 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
     refine ⟨?_, fun rd _ _ hLin hDem hto _ ↦ ⟨?_, fun h ↦ ?_,
       ⟨fun _ j hj ↦ ?_, trivial⟩, fun h j hj ↦ ?_,
       loop0Val (gen ^ i) (gen ^ (levelCount n - 1)) (ptr chainE) (ptr levelsE) (ptr ptE)
-        (ptr sqE * gen ^ winTabAt), ?_, dispOk_of_notDispatch openLoop0Pre_notDispatch, ?_, rfl,
+        (ptr sqE * gen ^ winTabAt), ?_, dispOk_of_noDisp openLoop0Pre_noDisp, ?_, rfl,
       fun q hq ↦ absurd hq List.not_mem_nil, fun j hj ↦ ?_, ?_, ?_, ?_,
       fun q hq ↦ absurd hq List.not_mem_nil, ?_⟩⟩
     · -- what the loop hands back and asks
@@ -544,7 +544,7 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
       rw [hbody, show openLoop0Pre ++ [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs,
         .ret []] = openLoop0Pre ++ [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0» loop0TailArgs] ++
           [.ret []] by simp]
-      exact walk_flat σ [] _ hflat (dispOk_of_notDispatch rfl)
+      exact walk_flat σ [] _ hflat (dispOk_of_noDisp rfl)
     obtain ⟨hKT, -⟩ := hK _ _ hw
     have hcalls : calls ((openLoop0Pre ++ [Stmt.callIf (.n 24) fn_idx% «pcs_open_loop0»
         loop0TailArgs]).flatMap (flEvs σ)) = _ :=

@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Main.RelAtInE
 public import LeanVM.Guest.B1.Sig.SphincsHonestEnd
 public import LeanVM.Guest.B1.Sig.SphincsHonestLayer
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Lift.Loop3Loads
+public import LeanVM.Guest.Lift.RawSLoads
 public import LeanVM.Guest.Budget.BoundedR
 public import LeanVM.Core.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
@@ -32,9 +32,9 @@ import LeanVM.Core.Value.Bits
 /-!
 # `main_loop4`, placed with its pops
 
-`main_loop4`'s body is its prelude (`l3PreT`: the slot hinted and range-checked, the cover word,
+`main_loop4`'s body is its prelude (`rawSPreT`: the slot hinted and range-checked, the cover word,
 the signer `ls_table · g^(5s)`), the leanSPHINCS check inline (`Sig.sphSeg`), its epilogue
-(`l3PostA`, then the self-call `l3Call`). An iteration (`rawS_stepPQ`) starts from `l3σ`, every
+(`rawSPostA`, then the self-call `rawSCall`). An iteration (`rawS_stepPQ`) starts from `rawSσ`, every
 value outside the check; the check's completeness (`Sig.verify_lean_sphincs_complete`, the call
 relation reading `sp_layer` as `Sig.spLayerR`) changes only its own values, `sphLo ..< sphHi`, and
 pops `Sig.sphSegPops` with its three calls' entries spliced in; the calls are `sp_layer`'s at the
@@ -69,24 +69,18 @@ theorem splicePops_callIf {rd : Reader} {σ : Val} (c : V) (f : FnId) (args : Li
 
 /-! ## `main_loop4`'s statements -/
 
-theorem find_loop3' : coreProgram.find? fn_idx% «main_loop4» = some fn% «main_loop4» :=
-  find% «main_loop4»
-
-theorem find_sp_layer' : coreProgram.find? fn_idx% «sp_layer» = some fn% «sp_layer» :=
-  find% «sp_layer»
-
 /-- A loop helper's call from `g^i` to `g^e`, `i < e < 2^64 - 1`, satisfies `LoopPre`. -/
 theorem loopPre_pow {i e : ℕ} (hie : i < e) (he : e < 2 ^ 64 - 1) (rest : List E) :
     LoopPre (gen ^ i :: gen ^ e :: rest) :=
   ⟨i, e, by simp [gen_pow_eq_ofK], by simp [gen_pow_eq_ofK], hie, he⟩
 
-theorem l3_params : (fn% «main_loop4»).params = (List.range 7).map V.n := by decide +kernel
+theorem rawS_params : (fn% «main_loop4»).params = (List.range 7).map V.n := by decide +kernel
 
-theorem main_loop4_loop : coreProgram.loop fn_idx% «main_loop4» = true := by decide +kernel
+theorem rawS_loop : coreProgram.loop fn_idx% «main_loop4» = true := by decide +kernel
 
 /-- `main_loop4`'s prelude: the slot hinted, range-checked below the region, `cover[g^s]` the
 counter, the signer `ls_table · g^(5s)`. -/
-def l3PreT : List Stmt := [
+def rawSPreT : List Stmt := [
   .atom (.hint (.witness "sp_raw_index" (.stack [.n (val% «main_loop4» "off_hint")]))),
   .atom (.const (.n (val% «main_loop4» "s1#0")) (word 9223372036854775821 0)),
   .atom (.mul (.n (val% «main_loop4» "s1#1")) (.n (val% «main_loop4» "lean_sphincs_slots_g"))
@@ -103,7 +97,7 @@ def l3PreT : List Stmt := [
     (.n (val% «main_loop4» "s3#2")))]
 
 /-- `main_loop4`'s epilogue before its self-call: the next counter and the guard. -/
-def l3PostA : List Stmt := [
+def rawSPostA : List Stmt := [
   .atom (.const (.n (val% «main_loop4» "s5#0")) (word 2 0)),
   .atom (.mul (.n (val% «main_loop4» "s5#1")) (.n (val% «main_loop4» "xj")) (.n (val% «main_loop4» "s5#0"))),
   .atom (.add (.n (val% «main_loop4» "s5#2")) (.n (val% «main_loop4» "s5#1")) (.n (val% «main_loop4» "bound"))),
@@ -111,22 +105,22 @@ def l3PostA : List Stmt := [
   .atom (.mul (.n (val% «main_loop4» "s5#4")) (.n (val% «main_loop4» "xj")) (.n (val% «main_loop4» "s5#3")))]
 
 /-- The self-call's arguments. -/
-def l3CallArgs : List V :=
+def rawSCallArgs : List V :=
   [.n (val% «main_loop4» "s5#4"), .n (val% «main_loop4» "bound"), .n (val% «main_loop4» "lean_sphincs_slots_g"),
     .n (val% «main_loop4» "sp_cover"), .n (val% «main_loop4» "n_raw_x_g"), .n (val% «main_loop4» "lean_sphincs_table"),
     .n (val% «main_loop4» "tabs")]
 
 /-- `main_loop4`'s self-call. -/
-def l3Call : Stmt := .callIf (.n (val% «main_loop4» "s5#2")) fn_idx% «main_loop4» l3CallArgs
+def rawSCall : Stmt := .callIf (.n (val% «main_loop4» "s5#2")) fn_idx% «main_loop4» rawSCallArgs
 
-theorem l3Pre_eq : l3Pre = l3PreT := by kernel_rfl
+theorem rawSPre_eq : rawSPre = rawSPreT := by kernel_rfl
 
-theorem l3Post_eq : l3Post = l3PostA ++ [l3Call, .ret []] := by kernel_rfl
+theorem rawSPost_eq : rawSPost = rawSPostA ++ [rawSCall, .ret []] := by kernel_rfl
 
-theorem l3Seg_eq : l3Seg = Sig.sphSeg := by kernel_rfl
+theorem rawSSeg_eq : rawSSeg = Sig.sphSeg := by kernel_rfl
 
-theorem l3_body : (fn% «main_loop4»).body = (l3PreT ++ Sig.sphSeg ++ l3PostA) ++ [l3Call, .ret []] := by
-  rw [loop3_split, l3Pre_eq, l3Post_eq, l3Seg_eq]
+theorem rawS_body : (fn% «main_loop4»).body = (rawSPreT ++ Sig.sphSeg ++ rawSPostA) ++ [rawSCall, .ret []] := by
+  rw [rawS_split, rawSPre_eq, rawSPost_eq, rawSSeg_eq]
   simp only [List.append_assoc]
 
 /-! ## `sp_layer`, placed -/
@@ -155,9 +149,9 @@ theorem spLayer_relAtInPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : 
   replace hp : (fn% «sp_layer»).params.map σ = _ := hp
   replace hb : Stmt.HoldsList (fun _ _ _ => True) rd σ (fn% «sp_layer»).body False _ := hb
   replace hw : walk σ (fn% «sp_layer»).body = .ret es vs := hw
-  have hf := find_sp_layer'
+  have hf := find% «sp_layer»
   have hwf := coreProgram_wf _ (List.mem_of_find?_eq_some hf)
-  have hpure0 := raw4_pure _ (by simp) _ hf
+  have hpure0 := rawS_pure _ (by simp) _ hf
   have hqs' := hqs σ es vs
   generalize fn% «sp_layer» = fn at hf hwf hpure0 hb hw hp hqs'
   have hsat := walk_sat (P := coreProgram) fn.body hwf hb
@@ -191,13 +185,13 @@ theorem call_relAtInPE {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Rea
 /-! ## An iteration -/
 
 /-- The arguments `main` passes `main_loop4` at the counter `g^j`. -/
-def l3ArgsAt (j nrs Y cv X nrx tb bb : ℕ) : List E :=
+def rawSArgsAt (j nrs Y cv X nrx tb bb : ℕ) : List E :=
   [gen ^ j, gen ^ nrs, gen ^ Y, gen ^ (cv + X), gen ^ nrx, gen ^ tb, gen ^ bb]
 
 /-- `main_loop4`'s valuation at the counter `g^j`, outside the check (`sphLo ..< sphHi`): its
 parameters, its prelude's values, its epilogue's. -/
-noncomputable def l3σ (rd : Reader) (j nrs Y cv X nrx tb bb s : ℕ) : Val := fun v =>
-  if v.idx < 7 then (l3ArgsAt j nrs Y cv X nrx tb bb).getD v.idx 0
+noncomputable def rawSσ (rd : Reader) (j nrs Y cv X nrx tb bb s : ℕ) : Val := fun v =>
+  if v.idx < 7 then (rawSArgsAt j nrs Y cv X nrx tb bb).getD v.idx 0
   else if v.idx < Sig.sphLo then
     [gen ^ s, ginvW, gen ^ Y * ginvW, gen ^ (Y - 1 - s), (rd (addressOfIndex s)).getD 0,
       (rd (addressOfIndex (Y - 1 - s))).getD 0, gen ^ nrx * gen ^ j, gen ^ (cv + X) * gen ^ s,
@@ -213,16 +207,16 @@ def offSeg3 (ss : List Stmt) : Bool :=
   (Stmt.valsList ss).all fun v => decide (v.idx < Sig.sphLo) || decide (Sig.sphHi ≤ v.idx)
 
 /-- **Iteration `j`'s entries**: its raw index, then its signature's check's. -/
-noncomputable def l3Pops {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout} (D : RawSData nrs Y X nrx cv tb bb Lin) (j : ℕ) : List Pop :=
+noncomputable def rawSPops {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout} (D : RawSData nrs Y X nrx cv tb bb Lin) (j : ℕ) : List Pop :=
   ("sp_raw_index", [gen ^ D.slot j]) :: Sig.sphSegPops (D.pk j) (D.msg j) (D.sig j)
 
-/-- `main_loop4`'s prelude holds at `l3σ`: the slot's range check, the cover word. -/
-theorem l3Pre_holds {C : CallRel} {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout}
+/-- `main_loop4`'s prelude holds at `rawSσ`: the slot's range check, the cover word. -/
+theorem rawSPre_holds {C : CallRel} {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout}
     (D : RawSData nrs Y X nrx cv tb bb Lin) (hY : Y ≤ 2 ^ 23) {rd : Reader} (hl : LowDef 23 rd)
     (hL : MemL rd Lin) {j : ℕ} (hj : j < nrs) {next : Prop} (hn : next) :
-    Stmt.HoldsList C rd (l3σ rd j nrs Y cv X nrx tb bb (D.slot j)) l3PreT next (fun rs => rs = []) := by
+    Stmt.HoldsList C rd (rawSσ rd j nrs Y cv X nrx tb bb (D.slot j)) rawSPreT next (fun rs => rs = []) := by
   have hs := D.slot_lt j hj
-  simp only [l3PreT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, l3σ, l3ArgsAt, Sig.sphLo]
+  simp only [rawSPreT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, rawSσ, rawSArgsAt, Sig.sphLo]
   simp only [Nat.reduceLT, Nat.reduceSub, ite_false, ite_true, List.getD_cons_zero, List.getD_cons_succ,
     true_and]
   refine ⟨⟨low_read hl (by omega), ?_, low_read hl (by omega)⟩, ?_, hn⟩
@@ -232,23 +226,23 @@ theorem l3Pre_holds {C : CallRel} {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout}
       show gen ^ nrx * gen ^ j = gen ^ (nrx + j) by rw [← pow_add], loadHolds_mul_gen_pow, Nat.add_zero]
     exact D.cover rd hl hL j hj
 
-/-- `main_loop4`'s epilogue holds at `l3σ`, the self-call's next iteration in `C`. -/
-theorem l3Post_holds {C : CallRel} {rd : Reader} {j nrs Y cv X nrx tb bb s : ℕ} (hnrs : nrs < 2 ^ 34)
-    (hj : j < nrs) (hnext : j + 1 < nrs → C fn_idx% «main_loop4» (l3ArgsAt (j + 1) nrs Y cv X nrx tb bb) []) :
-    Stmt.HoldsList C rd (l3σ rd j nrs Y cv X nrx tb bb s) (l3PostA ++ [l3Call, .ret []]) False
+/-- `main_loop4`'s epilogue holds at `rawSσ`, the self-call's next iteration in `C`. -/
+theorem rawSPost_holds {C : CallRel} {rd : Reader} {j nrs Y cv X nrx tb bb s : ℕ} (hnrs : nrs < 2 ^ 34)
+    (hj : j < nrs) (hnext : j + 1 < nrs → C fn_idx% «main_loop4» (rawSArgsAt (j + 1) nrs Y cv X nrx tb bb) []) :
+    Stmt.HoldsList C rd (rawSσ rd j nrs Y cv X nrx tb bb s) (rawSPostA ++ [rawSCall, .ret []]) False
       (fun rs => rs = []) := by
-  simp only [l3PostA, l3Call, l3CallArgs, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds,
-    Atom.Holds, List.map_cons, List.map_nil, l3σ, l3ArgsAt, Sig.sphLo, Sig.sphHi]
+  simp only [rawSPostA, rawSCall, rawSCallArgs, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds,
+    Atom.Holds, List.map_cons, List.map_nil, rawSσ, rawSArgsAt, Sig.sphLo, Sig.sphHi]
   simp only [Nat.reduceLT, Nat.reduceLeDiff, Nat.reduceSub, ite_false, ite_true,
     List.getD_cons_zero, List.getD_cons_succ, le_refl, true_and, and_true]
   refine ⟨by rw [word_gen, gen_pow_mul_gen]; exact gen_pow_add_isInK _ _, fun hne => ?_⟩
   have hne' := of_decide_eq_true ((guard_taken hnrs (by omega)).symm.trans (decide_eq_true hne))
   have := hnext (by omega)
-  rw [l3ArgsAt] at this
+  rw [rawSArgsAt] at this
   rw [word_gen, gen_pow_mul_gen]
   exact this
 
-theorem l3TabPtrs_eq : Lift.l3TabPtrs = Sig.sphTabPtrs := rfl
+theorem rawSTabPtrs_eq : Lift.rawSTabPtrs = Sig.sphTabPtrs := rfl
 
 /-- **One iteration of `main_loop4`, placed, with its pops, every node satisfying `Q`**: its raw
 index and its check's, its three calls of `sp_layer`, then its tail's `pt` (`[]` after the last). -/
@@ -259,13 +253,13 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     {pt : List Pop}
     (htail : if j + 1 < nrs then
         RelAtInCPE coreProgram fs cert rd (Q rd) (RegionL Lin) (RegionL []) (fp + fs fn_idx% «main_loop4»)
-          (c + 3 * fs fn_idx% «sp_layer») Bt m fn_idx% «main_loop4» (l3ArgsAt (j + 1) nrs Y cv X nrx tb bb) [] pt
+          (c + 3 * fs fn_idx% «sp_layer») Bt m fn_idx% «main_loop4» (rawSArgsAt (j + 1) nrs Y cv X nrx tb bb) [] pt
       else Bt = fs (tailKey fn_idx% «main_loop4») ∧ m = 0 ∧ pt = []) :
     RelAtInCPE coreProgram fs cert rd (Q rd) (RegionL Lin) (RegionL []) fp c (fs fn_idx% «main_loop4» + Bt)
-      (3 * fs fn_idx% «sp_layer» + m) fn_idx% «main_loop4» (l3ArgsAt j nrs Y cv X nrx tb bb) [] (l3Pops D j ++ pt) := by
+      (3 * fs fn_idx% «sp_layer» + m) fn_idx% «main_loop4» (rawSArgsAt j nrs Y cv X nrx tb bb) [] (rawSPops D j ++ pt) := by
   have hs := D.slot_lt j hj
   set s := D.slot j with hsd
-  set σ0 := l3σ rd j nrs Y cv X nrx tb bb s with hσ0
+  set σ0 := rawSσ rd j nrs Y cv X nrx tb bb s with hσ0
   set C' : CallRel := fun f a r => f = fn_idx% «sp_layer» → Sig.spLayerR rd a r with hC'
   have hm : Sig.MemOK rd 256 := fun i hi => hl i (by omega)
   have hv := D.verify j hj
@@ -288,29 +282,29 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     simp only [Bool.or_eq_true, decide_eq_true_eq] at this
     simp only [Sig.sphLo, Sig.sphHi] at h1 h2 this
     omega
-  have hpar : (fn% «main_loop4»).params.map σ' = l3ArgsAt j nrs Y cv X nrx tb bb := by
-    rw [l3_params, List.map_map]
+  have hpar : (fn% «main_loop4»).params.map σ' = rawSArgsAt j nrs Y cv X nrx tb bb := by
+    rw [rawS_params, List.map_map]
     have e : (List.range 7).map (σ' ∘ V.n) = (List.range 7).map (σ0 ∘ V.n) := List.map_congr_left fun k hk =>
       hext.apply (Or.inl (by simp only [List.mem_range] at hk; simp only [Sig.sphLo]; omega))
     rw [e]
     rfl
   -- the body holds under `C'`
   have hpost := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
-    (l3Post_holds (C := C') (rd := rd) (Y := Y) (cv := cv) (X := X) (nrx := nrx) (tb := tb) (bb := bb) (s := s)
+    (rawSPost_holds (C := C') (rd := rd) (Y := Y) (cv := cv) (X := X) (nrx := nrx) (tb := tb) (bb := bb) (s := s)
       hnrs hj fun _ h => absurd h (by decide))
   have hpre := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
-    (l3Pre_holds (C := C') D hY hl hL hj
-      (next := Stmt.HoldsList C' rd σ' (Sig.sphSeg ++ (l3PostA ++ [l3Call, .ret []])) False (fun rs => rs = []))
+    (rawSPre_holds (C := C') D hY hl hL hj
+      (next := Stmt.HoldsList C' rd σ' (Sig.sphSeg ++ (rawSPostA ++ [rawSCall, .ret []])) False (fun rs => rs = []))
       (by rw [holdsList_append]; exact hseg _ _ hpost))
   have hbody : Stmt.HoldsList C' rd σ' (fn% «main_loop4»).body False (fun rs => rs = []) := by
-    rw [l3_body, List.append_assoc, List.append_assoc]
+    rw [rawS_body, List.append_assoc, List.append_assoc]
     generalize Sig.sphSeg = S at hpre
     rw [holdsList_append]
     exact hpre
   -- the path: the prelude's atoms, the check with its three calls, the epilogue's atoms
-  obtain ⟨esP, hwP, hcP, hpP⟩ : FallPops rd σ' l3PreT [("sp_raw_index", [σ' (.n (val% «main_loop4» "off_hint"))])] :=
+  obtain ⟨esP, hwP, hcP, hpP⟩ : FallPops rd σ' rawSPreT [("sp_raw_index", [σ' (.n (val% «main_loop4» "off_hint"))])] :=
     ⟨_, rfl, rfl, rfl⟩
-  obtain ⟨esQ, hwQ, hcQ, hpQ⟩ : FallPops rd σ' l3PostA [] := ⟨_, rfl, rfl, rfl⟩
+  obtain ⟨esQ, hwQ, hcQ, hpQ⟩ : FallPops rd σ' rawSPostA [] := ⟨_, rfl, rfl, rfl⟩
   obtain ⟨esS, hwS, hlS, hspS⟩ := hsplice σ' (fun _ _ => rfl)
   have hcs := Sig.sph_seg_calls hσ' rfl hwS
   obtain ⟨c0, c1, c2, hc3⟩ : ∃ c0 c1 c2, calls esS = [c0, c1, c2] := by
@@ -319,25 +313,25 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
   rw [hc3, show List.range 3 = [0, 1, 2] from rfl] at hcs
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hcs
   obtain ⟨e0, e1, e2⟩ := hcs
-  have hw1 : walk σ' (l3PreT ++ Sig.sphSeg ++ l3PostA) = .fall (esP ++ esS ++ esQ) := by
+  have hw1 : walk σ' (rawSPreT ++ Sig.sphSeg ++ rawSPostA) = .fall (esP ++ esS ++ esQ) := by
     rw [walk_append_fall _ (walk_append_fall _ hwP ▸ by rw [hwS]; rfl :
-      walk σ' (l3PreT ++ Sig.sphSeg) = .fall (esP ++ esS)), hwQ]
+      walk σ' (rawSPreT ++ Sig.sphSeg) = .fall (esP ++ esS)), hwQ]
     rfl
   have hc1 : calls (esP ++ esS ++ esQ) = [c0, c1, c2] := by
     rw [calls_append', calls_append', hcP, hc3, hcQ]; rfl
-  set ct : Ev := if σ' (.n (val% «main_loop4» "s5#2")) = 0 then .skip fn_idx% «main_loop4» l3CallArgs
-    else .call fn_idx% «main_loop4» l3CallArgs [] with hct
+  set ct : Ev := if σ' (.n (val% «main_loop4» "s5#2")) = 0 then .skip fn_idx% «main_loop4» rawSCallArgs
+    else .call fn_idx% «main_loop4» rawSCallArgs [] with hct
   have hw : walk σ' (fn% «main_loop4»).body =
       .ret (esP ++ esS ++ esQ ++ [.inK (.n (val% «main_loop4» "s5#2")), ct]) [] := by
-    rw [l3_body, walk_append_fall _ hw1]
-    simp [walk, walk1, Out.seq, Out.pre, l3Call, hct]
-  have hlok := Lift.loop3_lok
-  have hf := find_loop3'
+    rw [rawS_body, walk_append_fall _ hw1]
+    simp [walk, walk1, Out.seq, Out.pre, rawSCall, hct]
+  have hlok := Lift.rawS_lok
+  have hf := find% «main_loop4»
   have hwf := coreProgram_wf _ (List.mem_of_find?_eq_some hf)
-  have hpure0 := raw4_pure _ List.mem_cons_self _ hf
+  have hpure0 := rawS_pure _ List.mem_cons_self _ hf
   have hq' := hq σ'
   generalize fn% «main_loop4» = fn at hf hwf hpure0 hlok hw hbody hpar hq'
-  have hall := Lift.walk_lok Lift.l3Load σ' fn.body hlok
+  have hall := Lift.walk_lok Lift.rawSLoad σ' fn.body hlok
   set es := esP ++ esS ++ esQ ++ [.inK (.n (val% «main_loop4» "s5#2")), ct] with hes
   have hsat := walk_sat (P := coreProgram) fn.body hwf hbody
   rw [hw] at hsat
@@ -352,18 +346,18 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     rw [e52, guard_taken hnrs (by omega)]
     exact decide_eq_decide.mpr (by omega)
   have hcalls : calls es = [c0, c1, c2] ++
-      [⟨fn_idx% «main_loop4», l3CallArgs, [], decide (j + 1 < nrs)⟩] := by
+      [⟨fn_idx% «main_loop4», rawSCallArgs, [], decide (j + 1 < nrs)⟩] := by
     rw [hes, calls_append', hc1, ← htk, hct]
     by_cases h0 : σ' (.n (val% «main_loop4» "s5#2")) = 0
     · rw [ite_eq_left h0, decide_eq_false (not_not.mpr h0)]; rfl
     · rw [ite_eq_right h0, decide_eq_true h0]; rfl
-  have hargs : l3CallArgs.map σ' = l3ArgsAt (j + 1) nrs Y cv X nrx tb bb := by
+  have hargs : rawSCallArgs.map σ' = rawSArgsAt (j + 1) nrs Y cv X nrx tb bb := by
     have e54 : σ' (.n (val% «main_loop4» "s5#4")) = gen ^ (j + 1) := by
       rw [hext.apply (k := val% «main_loop4» "s5#4") (by simp only [Sig.sphHi]; omega)]
       show gen ^ j * word 2 0 = _
       rw [word_gen, gen_pow_mul_gen]
     have ek : ∀ k < 7, σ' (.n k) = σ0 (.n k) := fun k hk => hext.apply (Or.inl (by simp only [Sig.sphLo]; omega))
-    simp only [l3CallArgs, List.map_cons, List.map_nil, e54, ek _ (show val% «main_loop4» "bound" < 7 by decide),
+    simp only [rawSCallArgs, List.map_cons, List.map_nil, e54, ek _ (show val% «main_loop4» "bound" < 7 by decide),
       ek _ (show val% «main_loop4» "lean_sphincs_slots_g" < 7 by decide),
       ek _ (show val% «main_loop4» "sp_cover" < 7 by decide), ek _ (show val% «main_loop4» "n_raw_x_g" < 7 by decide),
       ek _ (show val% «main_loop4» "lean_sphincs_table" < 7 by decide),
@@ -379,7 +373,7 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     spLayer_relAtInPE fs cert hm hbb hv hl3 hqs D.regBytes b
   have hps : splice rd σ' es ([Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 0,
       Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 1, Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 2] ++ [pt]) =
-      l3Pops D j ++ pt := by
+      rawSPops D j ++ pt := by
     have e7 : σ' (.n (val% «main_loop4» "off_hint")) = gen ^ D.slot j := by
       rw [hext.apply (k := val% «main_loop4» "off_hint") (by simp only [Sig.sphLo]; omega)]; rfl
     have hsp1 : splice rd σ' (esP ++ esS ++ esQ) [Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 0,
@@ -399,13 +393,13 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     have : splice rd σ' [.inK (.n (val% «main_loop4» "s5#2")), ct] [pt] = pt := by
       rw [hct]; split <;> simp [splice]
     rw [this]
-    simp [l3Pops]
+    simp [rawSPops]
   have h := relAtInPE_of_walk_loop (P := coreProgram) (fs := fs) (cert := cert) (σ := σ') (rd := rd) (Q := Q rd)
     coreProgram_wf (R := RegionL Lin) (D := RegionL []) (Dk := fun _ => False) (Rt := RegionL Lin)
     (Dt := RegionL []) (fp := fp) (c := c) (Bt := Bt) (m := m) (N := 3 * fs fn_idx% «sp_layer»)
     (pss := [Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 0, Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 1,
       Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 2]) (pt := pt)
-    hf main_loop4_loop hpar hw rfl hevs hcalls ?_
+    hf rawS_loop hpar hw rfl hevs hcalls ?_
     (by rw [allocDsts_pure hpure, hal]; rfl)
     (fun q hq => by rw [addrs_pure hpure] at hq; simp at hq)
     ⟨fs fn_idx% «sp_layer», 2 * fs fn_idx% «sp_layer», RegionL Lin, fun _ => False, by ring, fun _ h => Or.inl (Or.inl h),
@@ -434,7 +428,7 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
       | load d p off =>
         simp only [Ev.loadAddr?, Option.some.injEq] at hea
         subst hea
-        rcases Lift.l3Load_load hok with ⟨rfl, rfl⟩ | ⟨rfl, hoff'⟩ | ⟨k, hk, rfl, rfl⟩
+        rcases Lift.rawSLoad_load hok with ⟨rfl, rfl⟩ | ⟨rfl, hoff'⟩ | ⟨k, hk, rfl, rfl⟩
         · have e1 : σ' (.n (val% «main_loop4» "s2#1")) = gen ^ (cv + (X + s)) := by
             rw [hext.apply (k := val% «main_loop4» "s2#1") (by simp only [Sig.sphLo]; omega)]
             show gen ^ (cv + X) * gen ^ s = _
@@ -446,10 +440,10 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
             exact hsg
           exact ⟨_, by rw [e1, limb0_gen_pow_mul], Or.inr (Or.inl (D.regClaim j hj off hoff'))⟩
         · have hk' : Sig.sphLo ≤ k ∧ k < Sig.sphHi := by
-            simp only [Lift.l3TabPtrs, List.mem_cons, List.not_mem_nil, or_false] at hk
+            simp only [Lift.rawSTabPtrs, List.mem_cons, List.not_mem_nil, or_false] at hk
             rcases hk with rfl | rfl | rfl | rfl <;> decide
           obtain ⟨v, hv', ev⟩ := Sig.sphHonest_tab (rd := rd) (bb := σ0 Sig.sphBb) (p := σ0 Sig.sphSigner)
-            (pk := D.pk j) (m := D.msg j) (σ := D.sig j) k (by rwa [← l3TabPtrs_eq])
+            (pk := D.pk j) (m := D.msg j) (σ := D.sig j) k (by rwa [← rawSTabPtrs_eq])
           have e1 : σ' (.n k) = gen ^ (bb + v) := by
             rw [hσ', Sig.sphPatch, ite_eq_left ⟨rfl, rfl, hk'.1, hk'.2⟩, ev, pow_add]
             rfl
@@ -466,11 +460,11 @@ theorem rawS_loopPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     (hq : SphHonestQ rd (Q rd)) (hqs : SpLayerHonestQ rd (Q rd)) :
     ∀ j < nrs, ∀ fp c, RelAtInCPE coreProgram fs cert rd (Q rd) (RegionL Lin) (RegionL []) fp c
       ((nrs - j) * fs fn_idx% «main_loop4» + fs (tailKey fn_idx% «main_loop4»)) ((nrs - j) * (3 * fs fn_idx% «sp_layer»))
-      fn_idx% «main_loop4» (l3ArgsAt j nrs Y cv X nrx tb bb) [] ((List.range' j (nrs - j)).flatMap (l3Pops D)) := by
+      fn_idx% «main_loop4» (rawSArgsAt j nrs Y cv X nrx tb bb) [] ((List.range' j (nrs - j)).flatMap (rawSPops D)) := by
   suffices key : ∀ t j, j + 1 + t = nrs → ∀ fp c, RelAtInCPE coreProgram fs cert rd (Q rd) (RegionL Lin)
       (RegionL []) fp c ((nrs - j) * fs fn_idx% «main_loop4» + fs (tailKey fn_idx% «main_loop4»))
-      ((nrs - j) * (3 * fs fn_idx% «sp_layer»)) fn_idx% «main_loop4» (l3ArgsAt j nrs Y cv X nrx tb bb) []
-      ((List.range' j (nrs - j)).flatMap (l3Pops D)) from
+      ((nrs - j) * (3 * fs fn_idx% «sp_layer»)) fn_idx% «main_loop4» (rawSArgsAt j nrs Y cv X nrx tb bb) []
+      ((List.range' j (nrs - j)).flatMap (rawSPops D)) from
     fun j hj => key (nrs - j - 1) j (by omega)
   intro t
   induction t with
@@ -500,7 +494,7 @@ theorem rawS_loopP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrs Y X nrx 
     (hl : LowDef 23 rd) (hL : MemL rd Lin) :
     ∀ j < nrs, ∀ fp c, RelAtInCP coreProgram fs cert rd (RegionL Lin) (RegionL []) fp c
       ((nrs - j) * fs fn_idx% «main_loop4» + fs (tailKey fn_idx% «main_loop4»)) ((nrs - j) * (3 * fs fn_idx% «sp_layer»))
-      fn_idx% «main_loop4» (l3ArgsAt j nrs Y cv X nrx tb bb) [] ((List.range' j (nrs - j)).flatMap (l3Pops D)) :=
+      fn_idx% «main_loop4» (rawSArgsAt j nrs Y cv X nrx tb bb) [] ((List.range' j (nrs - j)).flatMap (rawSPops D)) :=
   fun j hj fp c => (rawS_loopPQ fs cert (Q := fun _ _ _ => True) D hY hnrs hl hL
     (fun _ _ _ _ _ => trivial) (fun _ _ _ _ _ => trivial) j hj fp c).toP
 
@@ -509,13 +503,13 @@ theorem rawS_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrs Y 
     (D : RawSData nrs Y X nrx cv tb bb Lin) (hY : Y ≤ 2 ^ 23) (hnrs : nrs < 2 ^ 34) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop4» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)) :
-    ∀ j < nrs, CompleteAtDTB fs cert 23 fn_idx% «main_loop4» Lin (l3ArgsAt j nrs Y cv X nrx tb bb) (Returns [])
+    ∀ j < nrs, CompleteAtDTB fs cert 23 fn_idx% «main_loop4» Lin (rawSArgsAt j nrs Y cv X nrx tb bb) (Returns [])
       (fun _ => True) (nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4») := fun j hj =>
-  (completeAtDTBR_of_relAtInP_on (ps := fun _ => (List.range' j (nrs - j)).flatMap (l3Pops D))
+  (completeAtDTBR_of_relAtInP_on (ps := fun _ => (List.range' j (nrs - j)).flatMap (rawSPops D))
     (fun fp' => ⟨_, fun rd hlow hL => (rawS_loopP fs cert D hY hnrs hlow hL j hj fp'
       (fp' + ((nrs - j) * fs fn_idx% «main_loop4» + fs (tailKey fn_idx% «main_loop4»)))).relAtInP⟩) hT
     (loopPre_pow hj (by omega) _) (by
-      simp [l3ArgsAt, logG_gen_pow (show nrs < 2 ^ 64 - 1 by omega)])).toDTB fun _ _ _ => trivial
+      simp [rawSArgsAt, logG_gen_pow (show nrs < 2 ^ 64 - 1 by omega)])).toDTB fun _ _ _ => trivial
 
 /-! ## Against the honest pushes -/
 
@@ -531,7 +525,7 @@ theorem rawSD_slot {j : ℕ} (hj : j < (hRawS s w).length) :
 /-- **`main_loop4`'s entries are the honest pushes' raw leanSPHINCS segment**, stream by stream. -/
 theorem rawS_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation bytecode iv s w)
     (d0 : LeanSphincsClaim × Sphincs.Signature) :
-    SameStreams ((List.range' 0 ((hRawS s w).length - 0)).flatMap (l3Pops (rawSD fs fp hn d0)))
+    SameStreams ((List.range' 0 ((hRawS s w).length - 0)).flatMap (rawSPops (rawSD fs fp hn d0)))
       ((w.sphincsSignatures.zip (Coverage.coveragePlan s.claims.sphincs (w.sphincsSignatures.map (·.1))
           (w.children.map (·.statement.claims.sphincs))).directSlots).flatMap
         (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) ::
@@ -545,7 +539,7 @@ theorem rawS_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation 
   have e : gen ^ (rawSD fs fp hn d0).slot j = Hints.count ((sPlan s w).directSlots.getD j 0) := by
     show gen ^ (slotsOf (sPlan s w)).getD j 0 = _
     rw [rawSD_slot hj, gen_pow_count']
-  rw [l3Pops, e]
+  rw [rawSPops, e]
   exact (SameStreams.refl [_]).append (SameStreams.refl _)
 
 end

@@ -11,7 +11,7 @@ import LeanVM.Guest.Budget.ClosedP
 public import LeanVM.Guest.B1.VerifySub.CompleteFs
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.VerifySubGoals
-public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
+public import LeanVM.Guest.B1.Main.MainGoalsKidStTBR
 public import LeanVM.Guest.Budget.ClosedDefs
 import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.ChildShape

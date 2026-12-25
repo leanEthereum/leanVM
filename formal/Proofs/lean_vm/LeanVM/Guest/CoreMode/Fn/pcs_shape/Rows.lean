@@ -84,7 +84,14 @@ theorem field_level {n l : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars
     field n l 9 = levelVars n l - pcsMuMin ∧ field n l 10 = levelVars n l ∧
     field n l 11 = levelCapDepth n l - pcsCapMin ∧ field n l 19 = levelDepth n l ∧
     field n l 20 = levelCapDepth n l := by
-  obtain ⟨hq, -, hg, -, -, hd, -, hc, -, -, hw, -, -, -, hs, hm, -⟩ := levelTables h16 h32 hl
+  have hrow := levelTables h16 h32 hl
+  have hq := hrow.queries_eq
+  have hg := hrow.grind_eq
+  have hd := hrow.pairDepth_eq
+  have hc := hrow.capDepth_eq
+  have hw := hrow.windows_eq
+  have hs := hrow.squeezes_eq
+  have hm := hrow.vars_eq
   refine ⟨hq, ?_, ?_, ?_, hs, hg, rfl, ?_, hw, ?_, hm, ?_, hd, hc⟩
   · exact congrArg (· / pcsResBatch) hq
   · exact congrArg (· % pcsResBatch) hq
@@ -100,7 +107,9 @@ theorem field_size {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (
     field n l 16 = n - pcsFold0 ∧ field n l 17 = n - pcsMinVars ∧ field n l 18 = l ∧
         field n l 21 = n ∧
     field n l 22 = levelCount n ∧ field n l 23 = residualVars n := by
-  obtain ⟨hlv, -, hyr, -⟩ := sizeTables h16 h32
+  have hrow := sizeTables h16 h32
+  have hlv := hrow.levels_eq
+  have hyr := hrow.yr_eq
   refine ⟨?_, ?_, ?_, rfl, rfl, rfl, rfl, hlv, hyr⟩
   · exact congrArg (· - 2) hlv
   · exact congrArg (· - 1) hlv
@@ -109,7 +118,7 @@ theorem field_size {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) (
 /-- The levels of a size, as the rows count them. -/
 theorem levelsOf_eq {n : ℕ} (h16 : pcsMinVars ≤ n) (h32 : n ≤ pcsMaxVars) :
     CoreMode.Own.pcs_shape.levelsOf n = levelCount n := by
-  obtain ⟨hlv, -⟩ := sizeTables h16 h32
+  have hlv := (sizeTables h16 h32).levels_eq
   exact hlv
 
 /-- **A row of a kind is among the kind's rows.** -/

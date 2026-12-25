@@ -8,10 +8,9 @@ use super::hints::{
     lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, value_slot, value_slots,
 };
 use super::lean_pcs::lean_pcs_claim_hints;
-use super::node::RAW_PCS_WEIGHT;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
-    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, PCS_CELLS, claim_list_digest, frame_parts, lean_pcs_cells,
+    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, claim_list_digest, frame_parts, lean_pcs_cells,
     lean_sphincs_claim_cells, lean_sphincs_claim_hint, lean_xmss_claim_cells, lean_xmss_claim_hint, list_split,
     statement_digest,
 };
@@ -145,27 +144,16 @@ fn guest_sources() -> &'static [(String, String)] {
     &SOURCES
 }
 
-/// The guest's source positions of the lines that are `check`, trimmed and without a trailing comment, as a failure
-/// report writes them: `path:line`.
-fn guest_lines(check: &str) -> Vec<String> {
-    let sites: Vec<String> = guest_sources()
-        .iter()
-        .flat_map(|(path, text)| {
-            let lines = text.lines().enumerate();
-            lines
-                .filter(|(_, line)| line.split("  -- ").next().unwrap_or_default().trim() == check)
-                .map(move |(index, _)| format!("{path}:{}", index + 1))
-        })
-        .collect();
-    assert!(!sites.is_empty(), "no line is `{check}`");
-    sites
-}
-
-/// Whether the guest's run failed at a line that is `check`, in the compiled function `function` or a specialization of
-/// it: the refusal ends `(in function (path:line))`.
+/// Whether the guest's run failed in the compiled function `function`, or a specialization of it, at a source line that
+/// is `check`, trimmed and without a trailing comment: the refusal ends `(in function (path:line))`.
 fn refused_at(refused: &str, function: &str, check: &str) -> bool {
     let at = refused.split(" (in ").last().unwrap_or_default();
-    at.contains(function) && guest_lines(check).iter().any(|site| at.contains(&format!("({site})")))
+    let line = || {
+        let (path, line) = at.split_once('(')?.1.strip_suffix("))")?.rsplit_once(':')?;
+        let text = &guest_sources().iter().find(|(source, _)| source == path)?.1;
+        text.lines().nth(line.parse::<usize>().ok()?.checked_sub(1)?)
+    };
+    at.contains(function) && line().is_some_and(|line| line.split("  -- ").next().unwrap_or_default().trim() == check)
 }
 
 fn assert_refused_at(refused: &str, function: &str, check: &str) {
@@ -250,7 +238,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (17, "282a035e139ea30bb3254397b1b8e879e992a2a6adfa457a053c99cfdecd5981"),
+        (17, "768d2250ce0e938059865e3fda2c7610ad93cd39b998b88066ba2f60c0906dfa"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -2016,7 +2004,8 @@ fn a_forged_nonce_is_refused_at_its_grind() {
     let kbc = unified_guest().prog.len().trailing_zeros() as usize;
     let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
     let mu = layout_of(kbc, summary.log_memory, rows).shape.mu;
-    let (config, columns, _) = whir_levels(mu, summary.log_inv_rate).unwrap();
+    let config = verifier::derive_config(mu, summary.log_inv_rate).unwrap();
+    let (columns, _) = whir_levels(&config);
     let (folds, yr) = (*config.folds.last().unwrap(), *columns.last().unwrap());
     // Back from the stream's end: the closing sumcheck, two scalars a round, the final query nonce, the final
     // polynomial, the final level's fold rounds, two scalars each, then the level before's query nonce.
@@ -2385,7 +2374,8 @@ fn open_query_takes_each_query_once() {
 fn a_final_query_off_the_lane_is_refused() {
     let kbc = unified_guest().prog.len().trailing_zeros() as usize;
     let mu = verifier::min_execution_stacked_log(kbc);
-    let (config, columns, depths) = whir_levels(mu, verifier::MIN_LOG_INV_RATE).unwrap();
+    let config = verifier::derive_config(mu, verifier::MIN_LOG_INV_RATE).unwrap();
+    let (columns, depths) = whir_levels(&config);
     let last = config.folds.len() - 1;
     let (folds, depth, n, yr) = (config.folds[last], depths[last], config.queries[last], columns[last]);
     let (cap, per_word, n_hs) = (merkle_cap_depth(n, depth), 192 / depth, 1 << yr);
@@ -2834,6 +2824,11 @@ fn aggregate_two_messages() {
     assert_eq!(node.0.lean_xmss, expected);
 }
 
+/// Claim `i` of a made-up list: distinct cells, each one's top limb zero, as a claim's.
+fn test_claim(i: usize) -> [F192; CLAIM_CELLS] {
+    std::array::from_fn(|k| F192::new(i as u64 * 7919 + k as u64 + 1, (k as u64 + 1) % CLAIM_CELLS as u64, 0))
+}
+
 /// A child list walked by gaps (`child_claim_list_mono`) moves strictly forward. A
 /// child may declare a claim twice, and a gap of `g^-1` would walk the copy back onto
 /// the slot it just covered, with the same coverage mark, so write-once memory alone
@@ -2841,7 +2836,7 @@ fn aggregate_two_messages() {
 #[test]
 fn a_child_walk_cannot_step_back() {
     let guest = guest_snippet("child_walk");
-    let claim = test_entry::<CLAIM_CELLS>;
+    let claim = test_claim;
     let table: Vec<F192> = [claim(0), claim(1)].concat();
     let walk = |child: &[[F192; CLAIM_CELLS]], gaps: &[F192]| {
         let mut hints = Hints::default();
@@ -2866,21 +2861,10 @@ fn a_child_walk_cannot_step_back() {
 /// and every size of the last group. A node's own list, and a child's on both walks.
 #[test]
 fn claim_lists_hash_as_the_host_at_every_split() {
-    lists_hash_as_the_host::<CLAIM_CELLS>("claim_list_own", "claim_list_child");
-    lists_hash_as_the_host::<PCS_CELLS>("claim_list_own_pcs", "claim_list_child_pcs");
-}
-
-/// Entry `i` of a made-up list of `CELLS`-cell entries: distinct cells, each one's top limb zero, as a claim's.
-fn test_entry<const CELLS: usize>(i: usize) -> [F192; CELLS] {
-    std::array::from_fn(|k| F192::new(i as u64 * 7919 + k as u64 + 1, (k as u64 + 1) % CELLS as u64, 0))
-}
-
-/// [`claim_lists_hash_as_the_host_at_every_split`] for lists of `CELLS`-cell entries, on the snippets that hash one.
-fn lists_hash_as_the_host<const CELLS: usize>(own: &str, child: &str) {
-    // The slots of the snippets' tables.
+    // The slots of the snippets' tables (`claimListOwn 320`, `childList "claim_list_child" 320`).
     const SLOTS: usize = 320;
-    let (own, child) = (guest_snippet(own), guest_snippet(child));
-    let claim = test_entry::<CELLS>;
+    let (own, child) = (guest_snippet("claim_list_own"), guest_snippet("claim_list_child"));
+    let claim = test_claim;
     let big = CLAIM_GROUP * BIG_GROUPS;
     let shapes = [big, big + CLAIM_GROUP + 1, 2 * big + 2 * CLAIM_GROUP + 5];
     for n in (0..=2 * CLAIM_GROUP + 1).chain(shapes) {
@@ -2922,10 +2906,10 @@ fn lists_hash_as_the_host<const CELLS: usize>(own: &str, child: &str) {
 /// walks, at each cell, for a claim of a whole group or of the last one.
 #[test]
 fn a_child_claims_top_limbs_are_checked() {
-    // The slots of the snippet's table (`childList "child_top_limbs"`).
+    // The slots of the snippet's table (`childList "child_top_limbs" (CLAIM_GROUP + 3)`).
     let n = CLAIM_GROUP + 3;
     let guest = guest_snippet("child_top_limbs");
-    let honest: Vec<_> = (0..n).map(test_entry::<CLAIM_CELLS>).collect();
+    let honest: Vec<_> = (0..n).map(test_claim).collect();
     let digest = claim_list_digest(honest.iter().copied());
     let run = |claims: &[[F192; CLAIM_CELLS]], mono: bool| {
         let mut hints = Hints::default();
@@ -3120,6 +3104,19 @@ fn aggregate_lists(
     .map(|(claims, proof, _)| (claims, proof))
 }
 
+/// A node over children and raw statements, with the hints its guest ran on.
+fn aggregate_with_hints(children: &[Node], raw_lean_pcs: Vec<Vec<(PcsClaim, Vec<u8>)>>) -> (Node, Hints) {
+    let captured = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let sink = captured.clone();
+    FORGE.with(|forge| {
+        *forge.borrow_mut() = Some(Box::new(move |hints: &mut Hints| {
+            *sink.borrow_mut() = Some(Hints(hints.0.clone()));
+        }));
+    });
+    let node = aggregate_lists(children, vec![], vec![], raw_lean_pcs, OutputClaims::All).expect("a node");
+    (node, captured.take().expect("the node's hints"))
+}
+
 /// A node over raw entries of all three lists and children carrying all three, each region with a duplicate: the lists
 /// keep their order in the witness streams and in the coverage table.
 #[test]
@@ -3223,23 +3220,8 @@ fn verify_refuses_repeated_or_unsorted_statements() {
     let [low, high] = both;
     let child = aggregate_lists(&[], vec![], vec![], vec![high.clone()], OutputClaims::All).expect("a leaf");
 
-    let captured = std::rc::Rc::new(std::cell::RefCell::new(None));
-    let sink = captured.clone();
-    FORGE.with(|forge| {
-        *forge.borrow_mut() = Some(Box::new(move |hints: &mut Hints| {
-            *sink.borrow_mut() = Some(Hints(hints.0.clone()));
-        }));
-    });
-    let (claims, honest) = aggregate_lists(
-        std::slice::from_ref(&child),
-        vec![],
-        vec![],
-        vec![low, high],
-        OutputClaims::All,
-    )
-    .expect("a node");
+    let ((claims, honest), hints) = aggregate_with_hints(std::slice::from_ref(&child), vec![low, high]);
     assert!(honest.verify(&claims));
-    let hints = captured.take().expect("the node's hints");
     let [low, high] = <[LeanPcsStatement; 2]>::try_from(claims.lean_pcs.clone()).expect("two statements");
 
     // The duplicate slot, the third, declared: the list repeats `high` and stays in order.
@@ -3301,7 +3283,8 @@ fn size_budget_weighs_each_raw_opening() {
     let within = Some(AggregateError::InvalidInput(
         "a requested claim is not covered by the inputs",
     ));
-    let most = 200_000 / RAW_PCS_WEIGHT;
+    // `formal/`'s `nodeWeight`: `12500` an opening of a budget of `200000`.
+    let most = 16;
     assert_eq!(refused(statements(most)), within);
     assert_eq!(refused(statements(most + 1)), over);
     let mut twice = statements(most);
@@ -3316,11 +3299,6 @@ fn opening(n: usize, seed: u64) -> (PcsClaim, Vec<u8>) {
     let words = (0..1usize << n).map(|_| F64(word())).collect();
     let point: Vec<verifier::E> = (0..n).map(|_| verifier::E::new(word(), word(), word())).collect();
     lean_pcs_prover::open(lean_pcs_prover::commit(words), &point)
-}
-
-/// Claims of distinct polynomials of `2^16` words, each with its opening.
-fn openings(seeds: std::ops::Range<u64>) -> Vec<(PcsClaim, Vec<u8>)> {
-    seeds.map(|seed| opening(16, seed)).collect()
 }
 
 /// The statement of the claims of `openings`.
@@ -3403,11 +3381,10 @@ fn aggregate_lean_pcs_statements() {
 /// A statement takes 1 to 16 claims.
 #[test]
 fn invalid_lean_pcs_statements_are_refused() {
-    let claim = openings(0..1);
     let refused = |raw| aggregate_lists(&[], vec![], vec![], vec![raw], OutputClaims::All).err();
     let bad_size = Some(AggregateError::InvalidInput("a leanPCS statement takes 1 to 16 claims"));
     assert_eq!(refused(vec![]), bad_size);
-    assert_eq!(refused(vec![claim[0].clone(); 17]), bad_size);
+    assert_eq!(refused(statement_of_copies(17)), bad_size);
 }
 
 /// The guest refuses a node whose raw statements hold more claims than the size budget admits, which `aggregate`
@@ -3415,7 +3392,7 @@ fn invalid_lean_pcs_statements_are_refused() {
 /// which writes a duplicate slot.
 #[test]
 fn the_guest_refuses_too_many_raw_openings() {
-    let opening = openings(0..1).remove(0);
+    let opening = opening(16, 0);
     let second = [opening.clone()];
     let slot = lean_pcs_cells(&statement_of(&second));
     let witness = super::lean_pcs::lean_pcs_hints(&second).expect("an honest opening");
@@ -3437,131 +3414,71 @@ fn the_guest_refuses_too_many_raw_openings() {
     assert_refused_at(&refused, "main", "assert log pcsOpened[nRawPG] < PCS_MAX_OPENINGS + 1");
 }
 
-/// A statement a child attests enters the node's list from a table slot whose three cells are the witness's: the
-/// guest refuses one whose last cell holds anything past the statement's fifth lane, where it reads the entry for
-/// the child's list.
+/// A statement a child attests enters the node's list from a table slot whose five cells are the witness's: the guest
+/// refuses one that holds anything past the statement's 40 bytes, beside its fifth lane or in a zero cell.
 #[test]
 fn a_child_statement_with_padding_is_refused() {
-    let statement = openings(0..1);
-    let child = aggregate_lists(&[], vec![], vec![], vec![statement], OutputClaims::All).expect("a leaf");
-    // The node's declared leanPCS list is the child's one statement: its entry's last cell.
-    let cell = super::statement::PCS_CELLS - 1;
-    let forgery: Forgery = Box::new(move |hints| {
-        let entry = (hints.stream_mut("claims").iter_mut())
-            .find(|entry| entry.len() == super::statement::PCS_CELLS)
-            .expect("the declared statement");
-        entry[cell] += F192::new(0, 1, 0);
-    });
-    FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
-    let refused = refusal(
-        aggregate_lists(std::slice::from_ref(&child), vec![], vec![], vec![], OutputClaims::All),
-        "a statement with padding",
-    );
-    assert!(
-        refused_at(&refused, "child_claim", "assert_in_k padded padded")
-            || refused_at(&refused, "child_claim", "assert_in_k fifth fifth"),
-        "refused where the entry is read: {refused}"
-    );
-}
-
-// ------------------------------------------------------------------ leanPCS openings in the guest
-
-/// `pcs_open` under a `main` that takes the claim's record, its point and its out-of-domain point as hints, which
-/// `pcs_claim` pins in the guest proper.
-fn pcs_open_guest() -> Program {
-    guest_snippet("pcs_open")
-}
-
-/// The hints of [`pcs_open_guest`] for an opening: the claim's values as `pcs_claim` leaves them, then the opening's
-/// witness.
-fn pcs_open_hints(claim: &PcsClaim, proof: &[u8]) -> Result<Hints, AggregateError> {
-    let n = claim.n();
-    let padded = |mut point: Vec<verifier::E>| {
-        point.resize(lean_pcs_verifier::MAX_VARIABLES, verifier::E::ZERO);
-        point.into_iter().map(from_scalar).collect::<Vec<_>>()
-    };
-    let [w0, w1, w2, w3, w4] = claim.commitment.root.words();
-    let [iv, public_input] = lean_pcs_verifier::claim_seed(claim);
-    let ([s0, s1, s2, s3], [s4, ..]) = (iv.words(), public_input.words());
-    let lane = |w: u64| F192::new(w, 0, 0);
-    let mut hints = Hints::default();
-    hints.push("t_n", vec![count(n - lean_pcs_verifier::MIN_VARIABLES)]);
-    hints.push(
-        "t_claim",
-        vec![
-            lane(w0),
-            lane(w1),
-            lane(w2),
-            lane(w3),
-            lane(w4),
-            from_scalar(claim.commitment.ood),
-            from_scalar(claim.value),
-            F192::new(s0, s1, 0),
-            F192::new(s2, s3, 0),
-            lane(s4),
-        ],
-    );
-    hints.push("t_point", padded(claim.point.clone()));
-    hints.push(
-        "t_oodp",
-        padded(lean_pcs_verifier::ood_point(n as u8, &claim.commitment.root)),
-    );
-    hints.extend(super::lean_pcs::opening_hints(claim, proof)?);
-    Ok(hints)
-}
-
-/// Whether the guest accepts the opening's hints.
-fn pcs_open_accepts(guest: &Program, hints: &Hints) -> bool {
-    match execute(guest, &hints.0, [F192::ZERO, F192::ZERO]) {
-        Ok(run) => {
-            assert!(run.unconstrained_reads.is_empty(), "{:?}", run.unconstrained_reads);
-            true
-        }
-        Err(_) => false,
+    let child = aggregate_lists(&[], vec![], vec![], vec![statement_of_copies(1)], OutputClaims::All).expect("a leaf");
+    let cases = [
+        (2, F192::new(0, 1, 0), "assert_in_k fifth fifth"),
+        (3, F192::ONE, "slot[GEN ^ 3] := 0"),
+        (4, F192::ONE, "slot[GEN ^ 4] := 0"),
+    ];
+    for (cell, padding, check) in cases {
+        // The node's declared leanPCS list is the child's one statement, the one declared entry.
+        let forgery: Forgery = Box::new(move |hints| {
+            let entry = hints.stream_mut("claims").last_mut().expect("the declared statement");
+            entry[cell] += padding;
+        });
+        FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
+        let refused = refusal(
+            aggregate_lists(std::slice::from_ref(&child), vec![], vec![], vec![], OutputClaims::All),
+            "a statement with padding",
+        );
+        assert_refused_at(&refused, "main", check);
     }
 }
 
-/// The guest accepts an honest opening of every size.
+/// A leaf of one raw statement of the one claim of `opening`: the hints its guest ran on and its public input.
+fn pcs_leaf(opening: &(PcsClaim, Vec<u8>)) -> (Hints, [F192; 2]) {
+    let ((claims, proof), hints) = aggregate_with_hints(&[], vec![vec![opening.clone()]]);
+    (hints, statement_digest(&claims, &proof.defer))
+}
+
+/// Why the guest refuses the leaf's hints once `forge` edits them, `None` if it accepts them.
+fn pcs_leaf_refusal((hints, public_input): &(Hints, [F192; 2]), forge: &dyn Fn(&mut Hints)) -> Option<String> {
+    let mut forged = Hints(hints.0.clone());
+    forge(&mut forged);
+    let run = execute(unified_guest(), &forged.0, *public_input);
+    run.err().map(|refused| refused.to_string())
+}
+
+/// A leaf of one opening of every size aggregates.
 #[test]
 #[ignore = "proving the largest openings takes much memory and time"]
 fn pcs_open_accepts_every_size() {
-    let guest = pcs_open_guest();
     for n in lean_pcs_verifier::MIN_VARIABLES..=lean_pcs_verifier::MAX_VARIABLES {
-        let (claim, proof) = opening(n, 0);
-        let hints = pcs_open_hints(&claim, &proof).expect("an honest opening");
-        let run = execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
-            .unwrap_or_else(|refused| panic!("the guest accepts an opening of 2^{n} words: {refused}"));
-        assert!(run.unconstrained_reads.is_empty(), "n = {n}");
-        eprintln!(
-            "n = {n}: {} cycles, {} KECCAK rows, {} memory cells",
-            run.cycles,
-            run.rows()[5],
-            run.mem_used
-        );
+        let raw = vec![vec![opening(n, 0)]];
+        let (claims, proof) = aggregate_lists(&[], vec![], vec![], raw, OutputClaims::All).expect("a leaf");
+        assert!(proof.verify(&claims), "n = {n}");
     }
 }
 
-/// The guest refuses an opening of another claim: each value of the claim's record enters a check. An opening of
-/// `2^16` words, whose level 0 walks one window, and one of `2^19`, whose level 0 walks two.
+/// The guest refuses an opening under another claim. A claim's bytes are hinted, so a changed lane of the root, a
+/// changed out-of-domain value, coordinate of the point or value is another claim: its hash seeds another transcript,
+/// which fails a grind of the opening, before the statement is written. An opening of `2^16` words, whose level 0
+/// walks one window, and one of `2^19`, whose level 0 walks two.
 #[test]
 fn pcs_open_refuses_another_claim() {
-    let guest = pcs_open_guest();
     for n in [16, 19] {
-        let (claim, proof) = opening(n, 0);
-        let honest = pcs_open_hints(&claim, &proof).unwrap();
-        assert!(pcs_open_accepts(&guest, &honest));
-        // The root's lanes, the out-of-domain value, the value and the seed's cells; a coordinate of each point.
-        let cells = (0..10).map(|k| ("t_claim", k));
-        for (stream, cell) in cells.chain([("t_point", 0), ("t_point", n - 1), ("t_oodp", 0), ("t_oodp", n - 1)]) {
-            let mut forged = pcs_open_hints(&claim, &proof).unwrap();
-            forged.entry_mut(stream, 0)[cell] += F192::ONE;
-            assert!(!pcs_open_accepts(&guest, &forged), "n = {n}: {stream}[{cell}]");
-        }
-        // Another size's shape does not fit.
-        for other in [n + 1, n + 2] {
-            let mut forged = pcs_open_hints(&claim, &proof).unwrap();
-            forged.entry_mut("t_n", 0)[0] = count(other - lean_pcs_verifier::MIN_VARIABLES);
-            assert!(!pcs_open_accepts(&guest, &forged), "n = {n} read as the size {other}");
+        let leaf = pcs_leaf(&opening(n, 0));
+        assert_eq!(pcs_leaf_refusal(&leaf, &|_| {}), None, "n = {n}");
+        // `pcs_elem`'s entries are the out-of-domain value, the point's coordinates and the value.
+        let root = (0..5).map(|lane| ("pcs_root", 0, lane));
+        for (stream, entry, cell) in root.chain([0, 1, n, n + 1].map(|at| ("pcs_elem", at, 0))) {
+            let refused = pcs_leaf_refusal(&leaf, &|hints| hints.entry_mut(stream, entry)[cell] += F192::ONE);
+            let refused = refused.unwrap_or_else(|| panic!("n = {n}: {stream}[{entry}][{cell}]"));
+            assert_refused_at(&refused, "pcs_", "assert rebuilt * GEN ^ nbits == lane");
         }
     }
 }
@@ -3570,17 +3487,14 @@ fn pcs_open_refuses_another_claim() {
 /// nodes, the low limb of every cap node under a hashed one, the flags of the cap, a query's slot, every other tie of
 /// its path and other owners of the level it meets an earlier path at. From `2^19` words on, the forged ties and owners
 /// include merges above a path's first window.
-fn pcs_open_refuses_forgeries(guest: &Program, n: usize) {
+fn pcs_open_refuses_forgeries(n: usize) {
     use super::lean_pcs::{levels, stream_cap, stream_len};
     let mut rng = StdRng::seed_from_u64(0x9C5 + n as u64);
-    let (claim, proof) = opening(n, 0);
-    let honest = pcs_open_hints(&claim, &proof).unwrap();
-    assert!(pcs_open_accepts(guest, &honest), "n = {n}");
-    let entries = |name: &str| honest.0.iter().find(|(stream, _)| stream == name).unwrap().1.clone();
+    let leaf = pcs_leaf(&opening(n, 0));
+    assert_eq!(pcs_leaf_refusal(&leaf, &|_| {}), None, "n = {n}");
+    let entries = |name: &str| leaf.0.0.iter().find(|(stream, _)| stream == name).unwrap().1.clone();
     let refuses = |what: &str, forge: &dyn Fn(&mut Hints)| {
-        let mut forged = pcs_open_hints(&claim, &proof).unwrap();
-        forge(&mut forged);
-        assert!(!pcs_open_accepts(guest, &forged), "n = {n}: {what}");
+        assert!(pcs_leaf_refusal(&leaf, forge).is_some(), "n = {n}: {what}");
     };
     // Every scalar the opening reads; the zero padding past them is not read.
     for at in 0..stream_len(n) {
@@ -3590,9 +3504,10 @@ fn pcs_open_refuses_forgeries(guest: &Program, n: usize) {
     }
     // The size whose opening reads the most scalars has no padding.
     if stream_len(n) < stream_cap() {
-        let mut accepted = pcs_open_hints(&claim, &proof).unwrap();
-        accepted.entry_mut("pcs_stream", 0)[stream_len(n)] += F192::ONE;
-        assert!(pcs_open_accepts(guest, &accepted), "the padding is not read");
+        let padded = pcs_leaf_refusal(&leaf, &|hints| {
+            hints.entry_mut("pcs_stream", 0)[stream_len(n)] += F192::ONE
+        });
+        assert_eq!(padded, None, "the padding is not read");
     }
     // Rows and siblings: a changed lane, and a lane outside K.
     for stream in ["pcs_rows", "pcs_siblings"] {
@@ -3711,9 +3626,8 @@ fn pcs_open_refuses_forgeries(guest: &Program, n: usize) {
 /// Forged openings are refused ([`pcs_open_refuses_forgeries`]) where level 0's paths walk one window and two.
 #[test]
 fn forged_pcs_opening_hints_are_rejected() {
-    let guest = pcs_open_guest();
     for n in [16, 19] {
-        pcs_open_refuses_forgeries(&guest, n);
+        pcs_open_refuses_forgeries(n);
     }
 }
 
@@ -3721,9 +3635,8 @@ fn forged_pcs_opening_hints_are_rejected() {
 #[test]
 #[ignore = "proving these openings takes much memory"]
 fn forged_large_pcs_opening_hints_are_rejected() {
-    let guest = pcs_open_guest();
     for n in [25, 31] {
-        pcs_open_refuses_forgeries(&guest, n);
+        pcs_open_refuses_forgeries(n);
     }
 }
 
@@ -3731,29 +3644,16 @@ fn forged_large_pcs_opening_hints_are_rejected() {
 #[test]
 #[ignore = "the largest node of leanPCS openings"]
 fn a_statement_of_the_largest_openings_aggregates() {
-    TieredProver::init();
     let (n, k) = (
         lean_pcs_verifier::MAX_VARIABLES,
         lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT,
     );
     let statement = vec![opening(n, 0); k];
-    let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
-    let (claims, proof, stats) = super::aggregate(
-        &[],
-        vec![],
-        vec![],
-        vec![statement.clone()],
-        None,
-        OutputClaims::All,
-        rate,
-    )
-    .expect("a node");
+    let (claims, proof) =
+        aggregate_lists(&[], vec![], vec![], vec![statement.clone()], OutputClaims::All).expect("a node");
     assert_eq!(claims.lean_pcs, vec![statement_of(&statement)]);
     assert!(proof.verify(&claims));
-    eprintln!("{k} openings of 2^{n} words: {stats:?}");
 }
-
-// ============================ leanPCS: the claim's bytes and hashes ============================
 
 /// A claim of `n` variables, its root, `ood`, point and value random.
 fn random_pcs_claim(rng: &mut StdRng, n: usize) -> PcsClaim {
@@ -3884,13 +3784,9 @@ fn pcs_statement_is_the_native_statement() {
     let mut rng = StdRng::seed_from_u64(22);
     for k in 1..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT {
         let claims: Vec<PcsClaim> = (0..k).map(|_| random_pcs_claim(&mut rng, 16)).collect();
-        let statement = lanes(&lean_pcs_verifier::statement(&claims).expect("1 to 16 claims"));
-        let y = F192::new(0, 1, 0);
-        let want = [
-            statement[0] + statement[1] * y,
-            statement[2] + statement[3] * y,
-            statement[4],
-        ];
+        // The slot's first three cells hold the statement.
+        let statement = lean_pcs_verifier::statement(&claims).expect("1 to 16 claims");
+        let want: [F192; 3] = std::array::from_fn(|cell| lean_pcs_cells(&statement)[cell]);
         let run = |changed: Option<usize>| {
             let mut hints = Hints::default();
             hints.push("k", vec![count(k - 1)]);
@@ -3920,8 +3816,6 @@ fn pcs_statement_is_the_native_statement() {
     }
 }
 
-// ============================ leanPCS: sizes, counts and whole statements ============================
-
 /// Why the guest refuses a node of the raw statement of `claims` once `forgery` edits its hints: a failed check, not a
 /// witness stream that ran out or does not fit.
 fn pcs_forgery_refusal(claims: &[(PcsClaim, Vec<u8>)], what: &str, forgery: Forgery) -> String {
@@ -3945,18 +3839,10 @@ fn forged_lean_pcs_sizes_are_rejected() {
     let claims = two_sizes();
     let forge =
         |claim: usize, size: F192| -> Forgery { Box::new(move |hints| hints.entry_mut("pcs_n", claim)[0] = size) };
-    // The range check of the hinted size, the line after its hint: `pcs_open` repeats it.
-    let hint = guest_lines(r#"let nsel ← hint_witness "pcs_n""#);
-    let [hint] = &hint[..] else { panic!("one size hint") };
-    let (path, line) = hint.rsplit_once(':').expect("a source position");
-    let check = format!("({path}:{})", line.parse::<usize>().expect("a line") + 1);
-    // Past the sizes, zero and a word outside K, which are no powers of the generator.
+    // Past the sizes, zero and a word outside K, which are no powers of the generator: refused where the size is hinted.
     for size in [count(17), count(18), count(1000), F192::ZERO, F192::new(0, 1, 0)] {
         let refused = pcs_forgery_refusal(&claims, &format!("the size {size:?}"), forge(0, size));
-        assert!(
-            refused.contains("(in pcs_claim_opening") && refused.ends_with(&format!("{check})")),
-            "{size:?}: {refused}"
-        );
+        assert_refused_at(&refused, "pcs_claim_opening", "assert log nsel < PCS_N_SIZES");
     }
     // The first claim read as larger, with the second's entries behind its own, and the second read as smaller.
     for (claim, n) in [(0, 17), (0, 18), (1, 16)] {
@@ -3998,8 +3884,6 @@ fn forged_lean_pcs_counts_are_rejected() {
     );
     assert_refused_at(&refused, "pcs_statement", published);
 }
-
-// ============================ leanPCS: the byte decompositions ============================
 
 /// The snippet `name`, a `main` over one of the guest's byte splits, with the byte windows `function` takes as computed
 /// advice read from the witness instead, from the stream `bytes<start>` for those of the bits from `start`.

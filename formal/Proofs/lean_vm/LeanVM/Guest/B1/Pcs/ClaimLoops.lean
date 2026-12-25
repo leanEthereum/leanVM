@@ -177,8 +177,8 @@ end Loop0
 /-- **One pair of the loop, given the rest of the loop**: on a layout holding the exponent table
 and the three runs, pair `j`'s cells and next carry those of its elements and its carry. -/
 theorem claimLoop0_step {p j Bt : ℕ} (hp : p ≤ 17) (hj : j < p) {xs ws cs : List E}
-    {sqE elE cellsE carryE : ℕ} {Lin : Layout} (hxl : xs.length = 2 * p)
-    (hwl : ws.length = 3 * p) (hcl : cs.length = p + 1)
+    {sqE elE cellsE carryE : ℕ} {Lin : Layout} (hxl : xs.length = 2 * p) (hwl : ws.length = 3 * p)
+    (hcl : cs.length = p + 1)
     (hrel : ws.getD (3 * j) 0 =
         cs.getD j 0 + word 0 1 * word (2 ^ 16 * pNat (xs.getD (2 * j) 0)) 0 ∧
       ws.getD (3 * j + 1) 0 = Sig.cellOf (qNat (xs.getD (2 * j) 0)) (rNat (xs.getD (2 * j) 0)) ∧
@@ -187,8 +187,8 @@ theorem claimLoop0_step {p j Bt : ℕ} (hp : p ≤ 17) (hj : j < p) {xs ws cs : 
           (qNat (xs.getD (2 * j + 1) 0)) ∧
       cs.getD (j + 1) 0 =
         Sig.cellOf (rNat (xs.getD (2 * j + 1) 0)) (sNat (xs.getD (2 * j + 1) 0)))
-    (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE, xs) ∈ Lin)
-    (hcells : (cellsE + 2, ws) ∈ Lin) (hcarry : (carryE, cs) ∈ Lin)
+    (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE, xs) ∈ Lin) (hcells : (cellsE + 2, ws) ∈ Lin)
+    (hcarry : (carryE, cs) ∈ Lin)
     (htail : ¬ j + 1 = p → CompleteAtLR Deployed.fs cert 16 fn_idx% «pcs_claim_loop0» Lin
       (claimLoop0Args (j + 1) p sqE elE cellsE carryE) (Returns [])
       (PopsExact ((xs.drop (2 * j + 2)).map fun x ↦ ("pcs_elem", [x]))) (· ≤ Bt)) :
@@ -260,9 +260,8 @@ theorem claimLoop0_step {p j Bt : ℕ} (hp : p ≤ 17) (hj : j < p) {xs ws cs : 
 /-- **The pairs' loop is complete from every pair**, `t` pairs after pair `j` left: by a tree
 that pops the elements from pair `j` on and is exact, within `t + 1` iterations' words and the
 frame of the call not entered. -/
-theorem claimLoop0_chain {p : ℕ} (hp : p ≤ 17) {xs ws cs : List E}
-    {sqE elE cellsE carryE : ℕ} {Lin : Layout} (hxl : xs.length = 2 * p)
-    (hwl : ws.length = 3 * p) (hcl : cs.length = p + 1)
+theorem claimLoop0_chain {p : ℕ} (hp : p ≤ 17) {xs ws cs : List E} {sqE elE cellsE carryE : ℕ}
+    {Lin : Layout} (hxl : xs.length = 2 * p) (hwl : ws.length = 3 * p) (hcl : cs.length = p + 1)
     (hrel : ∀ j < p,
       ws.getD (3 * j) 0 =
         cs.getD j 0 + word 0 1 * word (2 ^ 16 * pNat (xs.getD (2 * j) 0)) 0 ∧
@@ -272,8 +271,8 @@ theorem claimLoop0_chain {p : ℕ} (hp : p ≤ 17) {xs ws cs : List E}
           (qNat (xs.getD (2 * j + 1) 0)) ∧
       cs.getD (j + 1) 0 =
         Sig.cellOf (rNat (xs.getD (2 * j + 1) 0)) (sNat (xs.getD (2 * j + 1) 0)))
-    (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE, xs) ∈ Lin)
-    (hcells : (cellsE + 2, ws) ∈ Lin) (hcarry : (carryE, cs) ∈ Lin) :
+    (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE, xs) ∈ Lin) (hcells : (cellsE + 2, ws) ∈ Lin)
+    (hcarry : (carryE, cs) ∈ Lin) :
     ∀ t j, j + 1 + t = p →
       CompleteAtLR Deployed.fs cert 16 fn_idx% «pcs_claim_loop0» Lin
         (claimLoop0Args j p sqE elE cellsE carryE) (Returns [])
@@ -404,9 +403,8 @@ end Loop1
 /-- **One coordinate of the loop, given the rest of the loop**: on a layout holding the exponent
 table, the point's coordinates at `el + 1` and at `point` and the out-of-domain point's at
 `oodp`. -/
-theorem claimLoop1_step {n i Bt : ℕ} (hn : n ≤ 32) (hi : i < n) {root : Digest320}
-    {xs : List E} {c0 c1 c2 rend : E} {sqE pointE elE oodpE : ℕ} {Lin : Layout}
-    (hxl : xs.length = n)
+theorem claimLoop1_step {n i Bt : ℕ} (hn : n ≤ 32) (hi : i < n) {root : Digest320} {xs : List E}
+    {c0 c1 c2 rend : E} {sqE pointE elE oodpE : ℕ} {Lin : Layout} (hxl : xs.length = n)
     (hbytes : cellsBytes [c0, c1, c2, rend] = oodInput n root ++ List.replicate 11 0)
     (htop : c0.limb 2 = 0 ∧ c1.limb 2 = 0 ∧ c2.limb 2 = 0 ∧ rend.limb 2 = 0)
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE + 1, xs) ∈ Lin) (hpoint : (pointE, xs) ∈ Lin)

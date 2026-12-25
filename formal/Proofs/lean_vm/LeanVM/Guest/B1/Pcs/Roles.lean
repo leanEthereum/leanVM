@@ -17,7 +17,7 @@ import LeanVM.Protocol.KeccakHash
 /-!
 # The roles of the leanPCS verifier
 
-`verify_lean_pcs_statement` (`lean_ethereum.py`) is some forty functions, each playing a role.
+`verify_lean_pcs_statement` (`LeanVM/Guest/Program/`) is some forty functions, each playing a role.
 This module states what each role establishes, as a proposition proved from the functions that
 play it, in the terms of the groundwork (`LeanVM/Guest/Pcs`, `LeanVM/Protocol/Pcs`) and of the
 records (`Records.lean`). A meaning that
@@ -123,25 +123,25 @@ def MeaningClaimHashes (b : Bytes) : List E → Prop
             (h45.limb 0).lane]
   | _ => False
 
-/-- **What `pcs_claim` establishes of the claim `claim` on `commitment`**, of `2^n` words: its
-record at `crec`, its point at `point` and the commitment's out-of-domain point at `oodp`. -/
-structure ClaimOut (rd : Reader) (n : ℕ) (point oodp crec : E) (commitment : Commitment)
-    (claim : PcsClaim n) : Prop where
-  record : ClaimRecAt rd crec (claimRecOf n commitment claim)
-  point : ReadsAt rd point claim.point.toList
-  oodPoint : ReadsAt rd oodp (oodPointWith (M := Id) keccakF1600 n commitment.root)
+/-- **What `pcs_claim` establishes of the claim `claim`**, of `2^n` words: its record at `crec`,
+its point at `point` and the commitment's out-of-domain point at `oodp`. -/
+structure ClaimOut (rd : Reader) (n : ℕ) (point oodp crec : E) (claim : PcsClaim) : Prop where
+  size : claim.point.length = n
+  record : ClaimRecAt rd crec (claimRecOf claim)
+  point : ReadsAt rd point claim.point
+  oodPoint : ReadsAt rd oodp (oodPointWith (M := Id) keccakF1600 n claim.commitment.root)
 
 /-! ## The shape and one opening -/
 
 /-- **One claim of a statement from its roles**: the claim's hash's five words copied to `hl` and
 a run of its opening give `ClaimOpeningOut` of the claim's bytes and the proof written from the
 run. -/
-theorem claimOpeningOut_of_open {rd : Reader} {n : ℕ} {hl : E} {commitment : Commitment}
-    {claim : PcsClaim n} {xs : List E} {os : List (List LeanPcs.Opening)}
-    (hh : ReadsAt rd hl (digestLanes (claimRecOf n commitment claim).hash))
-    (hr : OpenRun n commitment claim xs os) :
+theorem claimOpeningOut_of_open {rd : Reader} {n : ℕ} {hl : E} {claim : PcsClaim}
+    {xs : List E} {os : List (List LeanPcs.Opening)}
+    (hh : ReadsAt rd hl (digestLanes (claimRecOf claim).hash))
+    (hr : OpenRun n claim xs os) :
     ClaimOpeningOut rd hl
-      (claimBytes commitment claim, proofOfRead n commitment.root xs os) :=
+      (claim.encode, proofOfRead n claim.commitment.root xs os) :=
   ⟨hh, hr.verify⟩
 
 /-! ## Fold rounds -/

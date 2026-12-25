@@ -13,9 +13,8 @@ use verifier::{E, VerifierError};
 
 const SEED: u64 = 0x01ea_49c5;
 
-/// The sizes `n` of the openings when neither the arguments nor `LEAN_PCS_SIZES` name any: the smallest size
-/// with 2, with 3 and with 4 levels.
-const DEFAULT_SIZES: &str = "16 17 22";
+/// The sizes `n` of the openings when the arguments name none: the smallest size with 2, with 3 and with 4 levels.
+const DEFAULT_SIZES: [usize; 3] = [16, 17, 22];
 
 /// The proofs with one byte changed in the first size's `cases.txt`: those whose byte is anywhere in the proof, and
 /// those whose byte is among the scalars. The other sizes take [`OTHER_FLIPS`]: the Lean verifier's time on a case
@@ -146,21 +145,15 @@ fn write_cases(dir: &Path, claim: &PcsClaim, proof: &[u8], flips: (usize, usize)
     std::fs::write(dir.join("cases.txt"), lines).unwrap();
 }
 
-/// The sizes named by `args`, or else by `LEAN_PCS_SIZES`, or else [`DEFAULT_SIZES`].
+/// The sizes named by `args`, or else [`DEFAULT_SIZES`].
 fn sizes(args: impl Iterator<Item = String>) -> Vec<usize> {
-    let mut names: Vec<String> = args.collect();
-    if names.is_empty() {
-        let list = std::env::var("LEAN_PCS_SIZES").unwrap_or_default();
-        let list = if list.trim().is_empty() { DEFAULT_SIZES } else { &list };
-        names = list.split_whitespace().map(String::from).collect();
-    }
-    names
-        .iter()
+    let named: Vec<usize> = args
         .map(|name| match name.parse() {
             Ok(n) if (MIN_VARIABLES..=MAX_VARIABLES).contains(&n) => n,
             _ => panic!("a size from {MIN_VARIABLES} to {MAX_VARIABLES}: {name}"),
         })
-        .collect()
+        .collect();
+    if named.is_empty() { DEFAULT_SIZES.into() } else { named }
 }
 
 /// Writes the opening of `2^n` words at a point to `out/<n>/`, with its cases ([`write_cases`]), and returns its claim.

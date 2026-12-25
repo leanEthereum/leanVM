@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.FoldRounds
 public import LeanVM.Guest.B1.Common.DemandsO
+public import LeanVM.Guest.B1.Common.Layout
 public import LeanVM.Guest.B1.Fs.LeafPlaced
 public import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.B1.KeccakGkr.WinTab
@@ -123,12 +124,6 @@ theorem completeAtDem_keep {κ : ℕ} {f : FnId} {Lin : ℕ → Main.Layout} {ar
     exact ⟨t, ⟨h1, h2, h3, h4, h5, h6, fun i hi ↦ h7 i (by
       rw [regionL_append_eq]
       exact Or.inr hi)⟩, hT⟩
-
-/-- An entry within an entry of a layout lies in the layout's region. -/
-theorem regionL_within {L : Main.Layout} {b : ℕ} {xs : List E} (hq : (b, xs) ∈ L) {b' len i : ℕ}
-    (h1 : b ≤ b') (h2 : b' + len ≤ b + xs.length) (hi1 : b' ≤ i) (hi2 : i < b' + len) :
-    RegionL L i :=
-  ⟨(b, xs), hq, by dsimp only; omega, by dsimp only; omega⟩
 
 /-! ## The function's body -/
 

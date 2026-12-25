@@ -84,18 +84,18 @@ def LeanXmssClaim.bytes (claim : LeanXmssClaim) : List UInt8 :=
 def LeanSphincsClaim.bytes (claim : LeanSphincsClaim) : List UInt8 :=
   claimBytes (claim.1.bytes.toList.drop 20) (claim.1.bytes.toList.take 20) claim.2
 
-/-- **A leanPCS statement as the `48` bytes its list hashes**: its `40` bytes, then `8` zero
+/-- **A leanPCS statement as the `80` bytes its list hashes**: its `40` bytes, then `40` zero
 bytes. -/
 def pcsStatementBytes (statement : LeanPcs.Statement) : List UInt8 :=
-  statement.toList ++ List.replicate 8 0
+  statement.toList ++ List.replicate 40 0
 
 def claimListPreimage {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
     List UInt8 :=
   claims.flatMap claimBytes
 
-/-- The digest of a list of leanXMSS claims (`claimBytes = LeanXmssClaim.bytes`) or of
-leanSPHINCS claims (`LeanSphincsClaim.bytes`) (the guest program's `claim_list_digest`,
-`formal/Proofs/lean_vm/LeanVM/Guest/Program/`), or of leanPCS statements (`pcsStatementBytes`). -/
+/-- The digest of a list of leanXMSS claims (`claimBytes = LeanXmssClaim.bytes`), of leanSPHINCS
+claims (`LeanSphincsClaim.bytes`) or of leanPCS statements (`pcsStatementBytes`): the guest
+program's `claim_list_digest`, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`. -/
 def claimListDigest {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
     Digest256 :=
   keccak256 (claimListPreimage claimBytes claims)

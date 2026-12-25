@@ -575,7 +575,6 @@ dependencies = [
  "lean_sphincs",
  "lean_vrf",
  "lean_xmss",
- "primitives",
  "verifier",
 ]
 
@@ -725,7 +724,6 @@ dependencies = [
  "lean_sphincs",
  "lean_vm_core",
  "lean_xmss",
- "primitives",
  "rand",
  "tracing",
  "verifier",

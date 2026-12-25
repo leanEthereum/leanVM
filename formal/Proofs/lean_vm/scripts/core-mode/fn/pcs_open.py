@@ -3,8 +3,8 @@
 
 `pcs_open` reads the claim record's ten cells at `crec` and the tables at `tabs`. The level loop reads the shape's
 rows at `levels·xl^PCS_LS` and the chain record at `chain·xl^PCS_LV`, its pointer to a sponge with the sponge's cells
-behind it, and writes the next record; the glued loop (the inference's draft, `sigdraft.py`, a literal) reads both and
-the running pair at `acc·xl^2`, and writes the next pair. What a contract cannot state is left to the shape record's
+behind it, and writes the next record; the glued loop reads of both what `pcs_glued` does, and the running pair at
+`acc·xl^2`, and writes the next pair. What a contract cannot state is left to the shape record's
 family (`CoreMode/Fn/pcs_shape/`): the level count against the size, and the reads through the shape and the chain
 records in `pcs_open` itself."""
 import fnrules
@@ -34,26 +34,39 @@ def _open():
                preR=_tabs(6) + [coords(4), coords(5)])
 
 
+def _over(o, k, s):
+    """A loop's cell `k` at parameter `o`, `s` cells a step, from the counter to the bound."""
+    return run(cell(k, [(o, 1)]), ex(2), ex(3), s, 0)
+
+
 def _loop0():
     """Its loop over the levels (`xl, last, chain, levels, pt, tabs`): record `xl` of `chain` read, its pointer to a
     sponge with the sponge's cells behind it (a pointer run of one point), the shape rows from `xl` on, the window
     tables; each level's record cells and the next record's start written, the next record's pointer with its
     sponge, and each level's `PCS_FOLD` challenges at `pt·g·xl^PCS_FOLD`."""
-    over = lambda o, k, s: run(cell(k, [(o, 1)]), ex(2), ex(3), s, 0)
     row = run(cell(_C('LV_FS'), [(2, _PCS_LV), (4, 1)]), num(0), num(1), 1, 0)
-    nxt = over(4, _PCS_LV + _C('LV_FS'), _PCS_LV)
+    nxt = _over(4, _PCS_LV + _C('LV_FS'), _PCS_LV)
     return sig(range(8), 8, [], pre=[cell(k, [(2, _PCS_LV), (4, 1)]) for k in _LV],
-               preR=_tabs(7) + [over(5, k, _PCS_LS) for k in _LS] + [row], term=[lt(ex(2), ex(3))],
-               postL=[over(4, k, _PCS_LV) for k in _OUT] + [over(6, 1 + j, _FOLD) for j in range(_FOLD)],
+               preR=_tabs(7) + [_over(5, k, _PCS_LS) for k in _LS] + [row], term=[lt(ex(2), ex(3))],
+               postL=[_over(4, k, _PCS_LV) for k in _OUT] + [_over(6, 1 + j, _FOLD) for j in range(_FOLD)],
                preP=[prun(row, _SP)],
                postLP=[prun(nxt, range(_C('KECCAK_STATE')))])
+
+
+def _loop1():
+    """Its loop over the glued claims (`xl, last, chain, levels, pt, pt1, acc`): what `pcs_glued` reads of record `xl`
+    of `chain` and of the shape's row `xl` (`fn/pcs_glued.py`), and the running pair at `acc·xl^2`; the next pair
+    written."""
+    g = fnrules.rule('pcs_glued')
+    return sig(range(9), 9, [], pre=[cell(k, [(2, 2), (8, 1)]) for k in (0, 1)],
+               preR=[_over(4, k, _PCS_LV) for k in g.LV] + [_over(5, k, _PCS_LS) for k in g.LS],
+               term=[lt(ex(2), ex(3))], postL=[_over(8, k, 2) for k in (2, 3)])
 
 
 CONTRACTS = {
     'pcs_open': _open(),
     'pcs_open_loop0': _loop0(),
-    'pcs_open_loop1':
-        '[0, 1, 2, 3, 4, 5, 6, 7, 8], (some 9), [⟨0, 0, [((.fr 2), 2), ((.fr 8), 1)]⟩, ⟨0, 1, [((.fr 2), 2), ((.fr 8), 1)]⟩], [⟨⟨0, 5, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 6, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 7, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 8, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 9, [((.fr 4), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 8, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 9, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 1, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩, ⟨⟨0, 2, [((.fr 5), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 10, 0⟩], [((.ex (.fr 2) 0), (.ex (.fr 3) 0))], [], [], [], [⟨⟨0, 2, [((.fr 8), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 2, 0⟩, ⟨⟨0, 3, [((.fr 8), 1)]⟩, (.ex (.fr 2) 0), (.ex (.fr 3) 0), 2, 0⟩], [], [], [], [], [], []',
+    'pcs_open_loop1': _loop1(),
 }
 
 # `pcs_open` hints the opening's stream and owns it (`sem.py`'s `LK_SRC`): it names the value `stream` as the passed
@@ -82,19 +95,7 @@ def split(k):
     return fnrules.I.CORE[k][0][0], _C('PCS_N_SIZES')
 
 
-def arm_root(k):
-    """Each arm starts on the path holding its arm's condition (`HCert.rooted`): its residuals are stated under it, for
-    the rows family, which takes them at the rows of that arm."""
-    return fnrules.I.callee(k) == 'pcs_open'
-
-
-def res_filter(k, r):
-    """The residuals the solver states at it are of a family: a fact of the pass that no family takes is left to the
-    families' own facts, stated under the arm (`callcres.fam_facts`)."""
-    if fnrules.I.callee(k) != 'pcs_open':
-        return True
-    import callcres
-    return callcres.res_ok(k, [r])
+arm_root, res_filter = fnrules.rule('pcs_shape').rooted_hooks({'pcs_open'})
 
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

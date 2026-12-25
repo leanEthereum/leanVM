@@ -22,8 +22,6 @@ static statement, and the semantic contracts of the core route name them here, o
 * `ChainCells w rd links xi`: those of the records before the path of counter `xi`;
   `chainCells_one`, `chainCells_succ`: none before the first path, and one record more a path
   later.
-
-`B1/Pcs/RecChain.lean` says what the same cells hold.
 -/
 
 @[expose] public section

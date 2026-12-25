@@ -16,10 +16,10 @@ public import LeanVM.Guest.GuestConst
 # The guest's leanPCS shape tables
 
 The guest runs every size of a leanPCS opening on one level code, which reads a size's levels from a
-shape record (`pcs_shape`, `lean_ethereum.py`). That record is written from the `PCS_*` tables, one
-row a size from `PCS_MIN_VARIABLES`, a level's value at `size · PCS_MAX_LEVELS + level`. The tables
-are the deployed placeholders, as the source data holds them (`Data.arr_PCS_*`); nothing here is
-trusted.
+shape record (`pcs_shape`, `LeanVM/Guest/Program/`). That record is written from the `PCS_*` tables,
+one row a size from `PCS_MIN_VARIABLES`, a level's value at `size · PCS_MAX_LEVELS + level`. The
+tables are the deployed placeholders, as the source data holds them (`Data.arr_PCS_*`); nothing here
+is trusted.
 
 A level's numbers that the verifier's levels fix are `LeanVM.Protocol.Pcs.Ladder`'s (`levelQueries`,
 `levelFoldGrind`, `levelDepth`, `levelVars`, `levelWidth`). The guest's own are closed forms here:
@@ -29,9 +29,7 @@ A level's numbers that the verifier's levels fix are `LeanVM.Protocol.Pcs.Ladder
 * `levelWindows n i`: the windows of `QW` levels a path walks below the cap;
 * `levelSqueezes n i`: the words level `i`'s positions are squeezed from.
 
-`SizeTables n` and `LevelTables n i` say that a size's and a level's rows of the tables are these
-numbers, within the bounds the guest's dispatches take. **`tablesCheck_all`** decides them for the
-seventeen sizes, and `sizeTables`, `levelTables`, `constTables` read them.
+`SizeTables n` and `LevelTables n i` say that a size's and a level's rows of the tables are these numbers, within the bounds the guest's dispatches take. **`tablesCheck_all`** decides them for the seventeen sizes, and `sizeTables`, `levelTables`, `constTables` read them; a fact of one is read by its name (`(levelTables h16 h32 hi).pair_lt`, `constTables.fold_eq`).
 -/
 
 @[expose] public section
@@ -90,6 +88,9 @@ abbrev pcsStreamCap : ℕ := guest_const% PCS_STREAM_CAP
 /-- `PCS_Q_BITS`: a query count is below `2^PCS_Q_BITS`. -/
 abbrev pcsQBits : ℕ := guest_const% PCS_Q_BITS
 
+/-- `RES_BATCH`: the queries `level_residual` batches. -/
+abbrev pcsResBatch : ℕ := guest_const% RES_BATCH
+
 /-! ## The guest's own numbers of a level -/
 
 /-- The depth of the cap level `i`'s paths are walked into: the least, from `PCS_CAP_MIN`, that
@@ -125,6 +126,20 @@ def ConstTables : Prop :=
 
 instance : Decidable ConstTables := by unfold ConstTables; infer_instance
 
+namespace ConstTables
+
+theorem minVars_eq (h : ConstTables) : pcsMinVars = minVariables := h.1
+theorem maxVars_eq (h : ConstTables) : pcsMaxVars = maxVariables := h.2.1
+theorem maxClaims_eq (h : ConstTables) : guest_const% PCS_MAX_CLAIMS = maxClaimsPerStatement :=
+  h.2.2.1
+theorem version_eq (h : ConstTables) : guest_const% PCS_VERSION = version := h.2.2.2.1
+theorem fold0_eq (h : ConstTables) : pcsFold0 = levelFold 0 := h.2.2.2.2.1
+theorem fold_eq (h : ConstTables) : pcsFold = levelFold 1 := h.2.2.2.2.2.1
+theorem lanes0_eq (h : ConstTables) : guest_const% LANES_0 = levelWidth 0 := h.2.2.2.2.2.2.1
+theorem row_eq (h : ConstTables) : 3 * guest_const% PCS_ROW = levelWidth 1 := h.2.2.2.2.2.2.2
+
+end ConstTables
+
 /-- **A size's rows**: its levels, within `PCS_MAX_LEVELS`, and its final polynomial's variables,
 within `PCS_YR_CAP`. -/
 def SizeTables (n : ℕ) : Prop :=
@@ -132,6 +147,19 @@ def SizeTables (n : ℕ) : Prop :=
     pcsTab Data.arr_PCS_YR (n - pcsMinVars) = residualVars n ∧ residualVars n ≤ pcsYrCap
 
 instance (n : ℕ) : Decidable (SizeTables n) := by unfold SizeTables; infer_instance
+
+namespace SizeTables
+
+variable {n : ℕ}
+
+theorem levels_eq (h : SizeTables n) : pcsTab Data.arr_PCS_LEVELS (n - pcsMinVars) = levelCount n :=
+  h.1
+theorem levels_le (h : SizeTables n) : levelCount n ≤ pcsMaxLevels := h.2.1
+theorem yr_eq (h : SizeTables n) : pcsTab Data.arr_PCS_YR (n - pcsMinVars) = residualVars n :=
+  h.2.2.1
+theorem yr_le (h : SizeTables n) : residualVars n ≤ pcsYrCap := h.2.2.2
+
+end SizeTables
 
 /-- **A level's row**: its queries, its fold grind, its tree's depth and its cap's through the pair
 it dispatches on, its windows, its squeezes and the variables it leaves, each within the bound its
@@ -153,6 +181,43 @@ def LevelTables (n i : ℕ) : Prop :=
     (i + 1 < levelCount n → pcsMuMin ≤ levelVars n i ∧ levelVars n i < pcsMuMin + pcsMus)
 
 instance (n i : ℕ) : Decidable (LevelTables n i) := by unfold LevelTables; infer_instance
+
+namespace LevelTables
+
+variable {n i : ℕ}
+
+theorem queries_eq (h : LevelTables n i) :
+    pcsTab Data.arr_PCS_Q (pcsRow n i) = levelQueries n i := h.1
+theorem queries_lt (h : LevelTables n i) : levelQueries n i < 2 ^ pcsQBits := h.2.1
+theorem grind_eq (h : LevelTables n i) :
+    pcsTab Data.arr_PCS_GRIND (pcsRow n i) = levelFoldGrind n i := h.2.2.1
+theorem grind_lt (h : LevelTables n i) : levelFoldGrind n i < pcsGrindArms := h.2.2.2.1
+theorem pair_lt (h : LevelTables n i) : levelPair n i < pcsPairs := h.2.2.2.2.1
+theorem pairDepth_eq (h : LevelTables n i) :
+    pcsTab Data.arr_PCS_PAIR_DEPTH (levelPair n i) = levelDepth n i := h.2.2.2.2.2.1
+theorem pairCap_eq (h : LevelTables n i) :
+    pcsTab Data.arr_PCS_PAIR_CAP (levelPair n i) = levelCapDepth n i := h.2.2.2.2.2.2.1
+theorem capDepth_eq (h : LevelTables n i) :
+    pcsTab Data.arr_PCS_CAPD (pcsRow n i) = levelCapDepth n i := h.2.2.2.2.2.2.2.1
+theorem capMin_le (h : LevelTables n i) : pcsCapMin ≤ levelCapDepth n i := h.2.2.2.2.2.2.2.2.1
+theorem capDepth_lt (h : LevelTables n i) :
+    levelCapDepth n i < pcsCapMin + pcsCaps := h.2.2.2.2.2.2.2.2.2.1
+theorem windows_eq (h : LevelTables n i) :
+    pcsTab Data.arr_PCS_W (pcsRow n i) = levelWindows n i := h.2.2.2.2.2.2.2.2.2.2.1
+theorem windows_pos (h : LevelTables n i) : 1 ≤ levelWindows n i := h.2.2.2.2.2.2.2.2.2.2.2.1
+theorem windows_le (h : LevelTables n i) :
+    levelWindows n i ≤ pcsWindows := h.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem depth_eq (h : LevelTables n i) :
+    levelCapDepth n i + qw * levelWindows n i = levelDepth n i := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem squeezes_eq (h : LevelTables n i) :
+    pcsTab Data.arr_PCS_SQZ (pcsRow n i) = levelSqueezes n i := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem vars_eq (h : LevelTables n i) :
+    pcsTab Data.arr_PCS_MU (pcsRow n i) = levelVars n i := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem vars_bounds (h : LevelTables n i) :
+    i + 1 < levelCount n → pcsMuMin ≤ levelVars n i ∧ levelVars n i < pcsMuMin + pcsMus :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
+end LevelTables
 
 /-- Whether a size's rows and each of its levels' are the verifier's. -/
 def tablesCheck (n : ℕ) : Bool :=
@@ -179,7 +244,7 @@ theorem levelTables {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < leve
 /-- A level's queries are fewer than `2^PCS_QBITS`. -/
 theorem levelQueries_lt {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     levelQueries n i < 512 :=
-  (levelTables h16 h32 hi).2.1
+  (levelTables h16 h32 hi).queries_lt
 
 end LeanVM.Guest.B1.Pcs
 

@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.QueriesHonest
+public import LeanVM.Guest.B1.Common.Layout
 public import LeanVM.Guest.B1.Pcs.Loads
 public import LeanVM.Guest.B1.Pcs.PathT
 public import LeanVM.Guest.B1.Pcs.Witness
@@ -78,19 +79,19 @@ cells from `REC_WINS`, their run pointers and their runs. -/
 structure WalkIn (L : Main.Layout) (X : Lvl) (A : Adr) (P : Pos) (ews : List E) (j : ℕ) : Prop where
   tabs : (A.sqE, expTabAllWords) ∈ L
   eqw : (A.eqwE, ews) ∈ L
-  first : SubRun L (A.linksE + recWins) [0]
-  qwins : ∀ k < X.ws.length, SubRun L (A.queriesE + X.slots.getD k 0 + qWins) [ptr (A.winsE k)]
-  qmark : ∀ k < X.ws.length, SubRun L (A.queriesE + X.slots.getD k 0 + qMark) [gen ^ k]
-  qfold : ∀ k < X.ws.length, SubRun L (A.queriesE + X.slots.getD k 0 + qFold) [X.folds.getD k 0]
-  wins : ∀ k < X.ws.length, SubRun L (A.winsE k) (winsWords X.w X.cd (X.path k).leafIndex)
+  first : InRun L (A.linksE + recWins, [0])
+  qwins : ∀ k < X.ws.length, InRun L (A.queriesE + X.slots.getD k 0 + qWins, [ptr (A.winsE k)])
+  qmark : ∀ k < X.ws.length, InRun L (A.queriesE + X.slots.getD k 0 + qMark, [gen ^ k])
+  qfold : ∀ k < X.ws.length, InRun L (A.queriesE + X.slots.getD k 0 + qFold, [X.folds.getD k 0])
+  wins : ∀ k < X.ws.length, InRun L (A.winsE k, winsWords X.w X.cd (X.path k).leafIndex)
   cap : ∀ k < X.ws.length, tieReaches (X.path k).tie →
-    SubRun L (A.capE + 3 * capIdx X.w (X.path k).leafIndex)
-      (digestOdd ((X.path k).nodes.getD (qw * X.w) default)) ∧
-    SubRun L (A.flagsE + capIdx X.w (X.path k).leafIndex) [1]
-  leaf : ∀ k < j, SubRun L (P.leafE k) (digestOdd ((X.path k).nodes.getD 0 default))
-  tail : ∀ k < j, SubRun L (A.recE k + recWins) (X.recTail A P k)
-  ptrs : ∀ k < j, ∀ v < X.runs k, SubRun L (A.recE k + v) [ptr (P.runE k v)]
-  runs : ∀ k < j, ∀ v < X.runs k, SubRun L (P.runE k v) (X.runW k v)
+    InRun L (A.capE + 3 * capIdx X.w (X.path k).leafIndex,
+      digestOdd ((X.path k).nodes.getD (qw * X.w) default)) ∧
+    InRun L (A.flagsE + capIdx X.w (X.path k).leafIndex, [1])
+  leaf : ∀ k < j, InRun L (P.leafE k, digestOdd ((X.path k).nodes.getD 0 default))
+  tail : ∀ k < j, InRun L (A.recE k + recWins, X.recTail A P k)
+  ptrs : ∀ k < j, ∀ v < X.runs k, InRun L (A.recE k + v, [ptr (P.runE k v)])
+  runs : ∀ k < j, ∀ v < X.runs k, InRun L (P.runE k v, X.runW k v)
 
 /-- **The loop's arguments** at iteration `j` of `n`. -/
 def loopArgs (A : Adr) (n j : ℕ) : List E :=

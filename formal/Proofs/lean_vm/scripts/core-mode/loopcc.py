@@ -102,7 +102,6 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
     np = len(params)
     G = S[k]
     own = own_of(k, S, drop, extra)
-    mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch') for s in I.stmts(body))
     cs = {}
     calls = []
     for s in I.stmts(body[:-2]):

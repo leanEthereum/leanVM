@@ -334,7 +334,7 @@ theorem divisor_ne_zero (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hw
   rw [ite_eq_right h2, ite_eq_right h3] at hB
   obtain ⟨o, hT⟩ := ppMerge_ties hκ hrd hw4 hd hcd8 hB hpre
   have hP := (ppMerge_parts hB).2.2.2.2
-  unfold ppPartT at hP
+  unfold ppPartT ppPartQ ppPartD ppPartArg at hP
   rw [ite_eq_right hb0] at hP
   simp only [blockOkC_append] at hP
   obtain ⟨⟨⟨hsel, -⟩, -⟩, -⟩ := hP

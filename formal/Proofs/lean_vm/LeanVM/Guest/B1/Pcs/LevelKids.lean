@@ -45,28 +45,25 @@ private theorem runHeld_of_readsAt {rd : Reader} {p : E} {S : KeccakState}
 
 /-- **The fold rounds' arm**, on words holding the sponge, the rounds' words, the challenges and
 the tables. -/
-theorem levelKid_fold (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 <
-    levelCount n)
-    {H : LevelHonest} (hok : H.Ok n i) {v : ℕ}
+theorem levelKid_fold (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    (hi : i + 1 < levelCount n) {H : LevelHonest} (hok : H.Ok n i) {v : ℕ}
     (hv : (armShp pcsFoldArms (levelFoldGrind n i) [(5, levelFold i)]).eval true wcertOf
-      LeanVM.Guest.Deployed.fs = some v)
-    {fsE curE ptE sqE : ℕ} {Lin : Layout} (hS : (fsE, cellsList H.S) ∈ Lin)
-    (hcur : (curE, foldWords (levelFoldGrind n i) H.rounds) ∈ Lin) (hal : (ptE, H.alphas) ∈ Lin)
-    (hsq : (sqE, expTabAllWords) ∈ Lin) :
+      LeanVM.Guest.Deployed.fs = some v) {fsE curE ptE sqE : ℕ} {Lin : Layout}
+    (hS : (fsE, cellsList H.S) ∈ Lin) (hcur : (curE, foldWords (levelFoldGrind n i) H.rounds) ∈ Lin)
+    (hal : (ptE, H.alphas) ∈ Lin) (hsq : (sqE, expTabAllWords) ∈ Lin) :
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16
       (foldArms.getD (levelFoldGrind n i) 0) (fun _ ↦ Lin)
       [ptr fsE, ptr curE, H.claim, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ levelFold i]
       (fun _ ↦ RunOut H.S1 [] [ptr (curE + roundLen (levelFoldGrind n i) * levelFold i),
         H.claim1])
       (LevelKidT H n i) v := by
-  obtain ⟨-, -, -, hGlt, -⟩ := levelTables h16 h32 (show i < levelCount n by omega)
+  have hGlt := (levelTables h16 h32 (show i < levelCount n by omega)).grind_lt
   have hpos : 0 < levelFold i := by
     unfold levelFold
     split_ifs <;> decide
   have hne : H.rounds ≠ [] := fun h ↦ by
     have := hok.rounds
-    rw [h] at this
-    simp at this
+    rw [h, List.length_nil] at this
     omega
   have h := pcs_fold_rounds_placed hR (b := levelFoldGrind n i) hGlt hne
     (by rw [hok.rounds]; exact lt_of_lt_of_le (levelFold_lt i) (by norm_num)) hok.run hS hcur hal
@@ -80,9 +77,8 @@ theorem levelKid_fold (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 1
 
 /-- **The out-of-domain point's arm**, on words holding the run of the next root's permutation at
 `rE` and the point at `oodE`, within a bound at least its frame. -/
-theorem levelKid_ood (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 <
-    levelCount n)
-    {H : LevelHonest} {v : ℕ}
+theorem levelKid_ood (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    (hi : i + 1 < levelCount n) {H : LevelHonest} {v : ℕ}
     (hB : LeanVM.Guest.Deployed.fs (spfName (levelVars n i)) ≤ v) {rE oodE : ℕ} {Lin : Layout}
     (hr : (rE, cellsList H.S2) ∈ Lin) (hood : (oodE, H.oodW (levelVars n i)) ∈ Lin) :
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16
@@ -94,8 +90,7 @@ theorem levelKid_ood (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16
         Lout = [(fp + cert (spfName (levelVars n i))
           (.n (16 * (levelVars n i - 2) + 13)), cellsList (H.S3 (levelVars n i)))])
       (LevelKidT H n i) v := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ :=
-    levelTables h16 h32 (show i < levelCount n by omega)
+  have hmu := (levelTables h16 h32 (show i < levelCount n by omega)).vars_bounds
   obtain ⟨hlo, hhi⟩ := hmu hi
   obtain ⟨ha, hc⟩ := pcs_ood_placed hR hlo (by omega) hB H.S2 (ptr rE) (challengeOf H.S2) (ptr oodE)
     (fun _ ↦ Lin) fun _ rd _ hm ↦ ⟨runHeld_of_readsAt (hm _ hr), hm _ hood⟩
@@ -103,23 +98,11 @@ theorem levelKid_ood (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16
   exact CompleteAtFBT.monoN hc fun rd t rets hn _ hT ↦
     ⟨1, by omega, by rw [hn, ← ha, oodArms_eq']; rfl, hT⟩
 
-/-- **The windows' pointers the positions' arm leaves in the query records**, the arm entered at
-`p` with the helper's loop `loop`: position `k`'s is into the run of squeeze `k / (192 / d)`'s
-decoder. -/
-noncomputable def levelWinPtrs (cert : FnId → V → ℕ) (n i : ℕ) (loop : FnId) (p : ℕ) : List E :=
-  (List.range (levelSqueezes n i * (192 / levelDepth n i))).map fun k ↦
-    qwPtrAt cert (Whir.dqwName (levelDepth n i) (levelCapDepth n i))
-      (lpDecPos LeanVM.Guest.Deployed.fs (pcsPositionsArms.getD (levelPair n i) 0) loop
-        (levelSqueezes n i) (levelDepth n i) (levelCapDepth n i) p
-        (k / (192 / levelDepth n i)))
-      (levelDepth n i) (levelCapDepth n i) (k % (192 / levelDepth n i))
-
 /-- **The positions' arm**, with `loop` the helper's loop, on words that hold, the arm entered at
 `p`, the run of the query grind's permutation at `rE`, every squeeze's positions at `bufE`, from
 `qWins` the pointers to the arm's decoders' runs, and the tables. -/
-theorem levelKid_pos (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
-    levelCount n)
-    (H : LevelHonest) {v : ℕ}
+theorem levelKid_pos (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    (hi : i < levelCount n) (H : LevelHonest) {v : ℕ}
     (hv : (armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]).eval true wcertOf
       LeanVM.Guest.Deployed.fs = some v) :
     ∃ loop : FnId, ∀ (rE bufE sqE : ℕ) (L : ℕ → Layout),
@@ -148,28 +131,28 @@ theorem levelKid_pos (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16
 
 /-- **`is_zero`** of `λ`. -/
 theorem levelKid_isZero {n i : ℕ} (H : LevelHonest) {v : ℕ}
-    (hv : (Shp.leaf fn_idx% «is_zero» []).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) (x : E)
-    (Lin : Layout) :
+    (hv : (Shp.leaf fn_idx% «is_zero» []).eval true wcertOf LeanVM.Guest.Deployed.fs = some v)
+    (x : E) (Lin : Layout) :
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 fn_idx% «is_zero» (fun _ ↦ Lin) [x]
       (fun _ ↦ Returns [zeroOf x]) (LevelKidT H n i) v :=
   CompleteAtFBT.monoN (Lin := fun _ ↦ Lin) (is_zero_placed x Lin hv) fun rd t rets hn _ hT ↦
     ⟨3, by omega, hn, hT⟩
 
 /-- **The tree**, on the words `LevelTreeKid` names. -/
-theorem levelKid_tree {n i : ℕ} {H : LevelHonest} (htree : LevelTreeKid cert H n i) {v : ℕ}
-    (hv : (treeShp n i).eval true wcertOf LeanVM.Guest.Deployed.fs = some v)
-    {Lin : Layout} {sqE queriesE ptE : ℕ} {winsE : ℕ → ℕ}
-    (hsq : (sqE, expTabAllWords) ∈ Lin) (hal : (ptE, H.alphas) ∈ Lin)
-    (hpos : (queriesE, (levelPosW H n i).take (levelQueries n i)) ∈ Lin)
-    (hwins : (queriesE + qWins, (List.range (levelQueries n i)).map fun s ↦ ptr (winsE s)) ∈
-      Lin)
+theorem levelKid_tree {n i : ℕ} {H : LevelHonest}
+    (htree : LevelTreeKid cert n i H.openings H.alphas H.root
+      (H.pos (levelVars n i) (levelDepth n i))) {v : ℕ}
+    (hv : (treeShp n i).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) {Lin : Layout}
+    {sqE queriesE ptE : ℕ} {winsE : ℕ → ℕ} (hsq : (sqE, expTabAllWords) ∈ Lin)
+    (hal : (ptE, H.alphas) ∈ Lin)
+    (hwins : (queriesE + qWins, (List.range (levelQueries n i)).map fun s ↦ ptr (winsE s)) ∈ Lin)
     (hmarks : (queriesE + qMark, H.marks) ∈ Lin) (hfolds : (queriesE + qFold, H.folds i) ∈ Lin)
     (hw : ∀ s < levelQueries n i,
       (winsE s, levelWinsW n i (H.pos (levelVars n i) (levelDepth n i) s)) ∈ Lin) :
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 (treeFn i) (fun _ ↦ Lin)
       ([ptr queriesE, ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n i)
       (fun _ ↦ Returns (digestOdd H.root)) (LevelKidT H n i) v := by
-  obtain ⟨v', hv', hc⟩ := htree Lin sqE queriesE ptE winsE hsq hal hpos hwins hmarks hfolds hw
+  obtain ⟨v', hv', hc⟩ := htree Lin sqE queriesE ptE winsE hsq hal hwins hmarks hfolds hw
   obtain rfl : v' = v := Option.some.inj (hv'.symm.trans hv)
   exact CompleteAtFBT.monoN (Lin := fun _ ↦ Lin) hc fun rd t rets hn _ hT ↦
     ⟨4, by omega, hn, hT⟩
@@ -181,7 +164,7 @@ theorem levelKid_power {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < l
     (x : E) (Lin : Layout) :
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_power» (fun _ ↦ Lin)
       [x, gen ^ levelQueries n i] (fun _ ↦ Returns [x ^ levelQueries n i]) (LevelKidT H n i) v := by
-  obtain ⟨-, hQlt, -⟩ := levelTables h16 h32 hi
+  have hQlt := (levelTables h16 h32 hi).queries_lt
   obtain ⟨v', hv', hc⟩ := pcs_power_placed x hQlt Lin
   obtain rfl : v' = v := Option.some.inj (hv'.symm.trans hv)
   exact CompleteAtFBT.monoN (Lin := fun _ ↦ Lin) hc fun rd t rets hn _ hT ↦

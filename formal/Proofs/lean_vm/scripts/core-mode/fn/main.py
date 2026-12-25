@@ -1,17 +1,16 @@
-"""`main`'s rules: its loops' contracts (`main_loop0` to `main_loop7`)."""
+"""`main`'s rules: its loops' contracts (`main_loop0` to `main_loop8`)."""
 from sigseed import sig, cell, num, ex, run
 from fnrules import guest_const, lean_def_at
 
 _CC = guest_const('CLAIM_CELLS')
-_PC = guest_const('PCS_CELLS')
 _TABS_LEN = guest_const('SPLIT_TAB') + 2 * guest_const('SPLIT_TAB_LEN')
 
 
-def _dup(o_tab, o_cov, cells):
-    """`main_loop0`, `main_loop1`, `main_loop2` `(x, n, table, cover)`: from `x` to `n`, the claims
-    `table·(cover·x)^cells` hinted, `cells` cells each (`CLAIM_CELLS`, for leanPCS `PCS_CELLS`)."""
+def _dup(o_tab, o_cov):
+    """`main_loop0`, `main_loop1`, `main_loop2` `(x, n, table, cover)`: from `x` to `n`, the entries
+    `table·(cover·x)^CLAIM_CELLS` hinted, `CLAIM_CELLS` cells each."""
     return sig(range(6), 6, [], term=['(%s, %s)' % (ex(2), ex(3))],
-               postL=[run(cell(0, [(o_tab, 1), (o_cov, cells)]), ex(2), ex(3), cells, d) for d in range(cells)])
+               postL=[run(cell(0, [(o_tab, 1), (o_cov, _CC)]), ex(2), ex(3), _CC, d) for d in range(_CC)])
 
 
 def _bytes(o):
@@ -21,7 +20,7 @@ def _bytes(o):
 
 # `main_loop3(xi, bound, lx_slots_g, cover, lx_table)`: from `xi` to `bound`, the claims below `lx_slots_g` in
 # `lx_table`, `CLAIM_CELLS` cells each
-CONTRACTS = {'main_loop0': _dup(4, 5, _CC), 'main_loop1': _dup(4, 5, _CC), 'main_loop2': _dup(4, 5, _PC),
+CONTRACTS = {'main_loop0': _dup(4, 5), 'main_loop1': _dup(4, 5), 'main_loop2': _dup(4, 5),
              'main_loop3': sig(range(7), 7, [],
                                preR=[run(cell(0, [(6, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)],
                                term=['(%s, %s)' % (ex(2), ex(3))]),
@@ -40,28 +39,34 @@ def _out(o, s):
 def _raw_pcs():
     """`main_loop5(xp, bound, pc_slots_g, pc_cover, n_raw_x, n_raw_s, pc_table, tabs, pcs_opened)`: from `xp` to
     `bound`, with `pcs_opened[xp]` and, through `tabs`, the window table and the two split tables past it; it writes
-    `pcs_opened[xp·g]`, one cell each. A statement's `PCS_CELLS` cells in `pc_table` are written by
+    `pcs_opened[xp·g]`, one cell each. A statement's three cells in `pc_table` are written by
     `verify_lean_pcs_statement` at a hinted slot, so no run here names them."""
     return sig(range(11), 11, [], pre=[cell(0, [(2, 1), (10, 1)])],
                preR=[run(cell(0, [(9, 1)]), num(0), num(_TABS_LEN), 1, 0)],
                term=['(%s, %s)' % (ex(2), ex(3))], postR=[run(cell(0, [(10, 1)]), ex(2), ex(3), 1, 1)])
 
 
+def _pin():
+    """`main_loop6(xs, bound, pc_table)`: from `xs` to `bound`, the third, fourth and fifth cells of the slots of
+    `pc_table`, `CLAIM_CELLS` cells a slot."""
+    return sig(range(5), 5, [], preR=[run(cell(0, [(4, 1)]), ex(2), ex(3), _CC, d) for d in (2, 3, 4)],
+               term=['(%s, %s)' % (ex(2), ex(3))])
+
+
 def _kids():
-    """`main_loop6(xc, n, written, lx_table, cover, lx_slots_g, lean_sphincs_table, sp_cover, lean_sphincs_slots_g,
+    """`main_loop7(xc, n, written, lx_table, cover, lx_slots_g, lean_sphincs_table, sp_cover, lean_sphincs_slots_g,
     pc_table, pc_cover, pc_slots_g, child_carried, da_digests, iv_0, iv_1, child_pi)`: from `xc` to `n`, with
-    `written[xc]` and the three tables' claims below their slots, `CLAIM_CELLS` cells each (`PCS_CELLS` for leanPCS);
-    it writes each child's count `written[xc·g]`, its `DEFER_STMT_CELLS` carried cells, its two DA digest cells and
+    `written[xc]` and the three tables' entries below their slots, `CLAIM_CELLS` cells each; it writes each child's count `written[xc·g]`, its `DEFER_STMT_CELLS` carried cells, its two DA digest cells and
     its two statement digest cells."""
-    tab = lambda o, hi, s: [run(cell(0, [(o, 1)]), num(0), ex(hi), s, d) for d in range(s)]
+    tab = lambda o, hi: [run(cell(0, [(o, 1)]), num(0), ex(hi), _CC, d) for d in range(_CC)]
     return sig(range(19), 19, [], pre=[cell(0, [(2, 1), (4, 1)])],
-               preR=tab(5, 7, _CC) + tab(8, 10, _CC) + tab(11, 13, _PC), term=['(%s, %s)' % (ex(2), ex(3))],
+               preR=tab(5, 7) + tab(8, 10) + tab(11, 13), term=['(%s, %s)' % (ex(2), ex(3))],
                postR=[run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 1)] + _out(14, guest_const('DEFER_STMT_CELLS'))
                + _out(15, 2) + _out(18, 2))
 
 
 def _proofs():
-    """`main_loop7(xc, n, child_pi, iv_0, iv_1, g_squares, child_fresh)`: from `xc` to `n`, with each child's two
+    """`main_loop8(xc, n, child_pi, iv_0, iv_1, g_squares, child_fresh)`: from `xc` to `n`, with each child's two
     statement digest cells and `verify_sub`'s exponent table at `g_squares`; it writes each child's `DEFER_SIZE` fresh
     cells."""
     g = cell(0, [(7, 1)])
@@ -72,31 +77,32 @@ def _proofs():
 
 
 CONTRACTS['main_loop5'] = _raw_pcs()
-CONTRACTS['main_loop6'] = _kids()
-CONTRACTS['main_loop7'] = _proofs()
+CONTRACTS['main_loop6'] = _pin()
+CONTRACTS['main_loop7'] = _kids()
+CONTRACTS['main_loop8'] = _proofs()
 
 
 # ---- its counts (`scripts/count`)
 
 # its loops `Count/Static.lean` bounds per iteration: order, kind, Lean name (`gen.py static`)
-STATIC = {'main_loop0': (2, 'loop', 'L1'), 'main_loop1': (3, 'loop', 'L2'), 'main_loop2': (3, 'loop', 'Lp'),
-          'main_loop3': (4, 'loop', 'L3'), 'main_loop4': (5, 'loop', 'L4')}
+STATIC = {'main_loop0': (2, 'loop', 'L1'), 'main_loop1': (3, 'loop', 'L2'), 'main_loop2': (4, 'loop', 'Lp'),
+          'main_loop3': (5, 'loop', 'L3'), 'main_loop4': (6, 'loop', 'L4'), 'main_loop6': (7, 'loop', 'Lpin')}
 # the children's loops' frame weights in `VsCountData`: module, order (`vscount.om_names`)
-COUNT_OM = {'main_loop6': ('VsCountData', 2), 'main_loop7': ('VsCountData', 5)}
+COUNT_OM = {'main_loop7': ('VsCountData', 2), 'main_loop8': ('VsCountData', 5)}
 
 
 def l5_parts(C, k):
-    """At the opcode index `k`: `main_loop6`'s frame weight, `Budget.ccA` and `Budget.ccS` (its children's claim
-    lists', `child_claim_list_digest`'s `cc_aff`), `main_loop7`'s frame weight and `vsCountT` (`verify_sub`'s
+    """At the opcode index `k`: `main_loop7`'s frame weight, `Budget.ccA` and `Budget.ccS` (its children's claim
+    lists', `child_claim_list_digest`'s `cc_aff`), `main_loop8`'s frame weight and `vsCountT` (`verify_sub`'s
     `vs_counts`), from the `V` counts."""
     import fnrules, vscount
     R = fnrules.MODS
-    return ((C.om[k][vscount.L('main_loop6')],) + R['child_claim_list_digest'].cc_aff(C, k)
-            + (C.om[k][vscount.L('main_loop7')], R['verify_sub'].vs_counts(C, k)))
+    return ((C.om[k][vscount.L('main_loop7')],) + R['child_claim_list_digest'].cc_aff(C, k)
+            + (C.om[k][vscount.L('main_loop8')], R['verify_sub'].vs_counts(C, k)))
 
 
 def count_parts(g, OPS):
-    """The heads of the modules of `main_loop7`'s callee's counts (`VsCountData`) and of `main_loop6`'s
+    """The heads of the modules of `main_loop8`'s callee's counts (`VsCountData`) and of `main_loop7`'s
     `da_verify`'s and `claim_list_digest`'s (`MvCountData`), their frame weights, and the latter's report."""
     import fnrules, vscount
     C, L, lst = vscount.cnt(g, 'V'), vscount.L, vscount.lst
@@ -115,7 +121,8 @@ def count_parts(g, OPS):
     return [
         dict(mod='VsCountData', key=2,
              head=(0, 'The instruction counts of `verify_sub`\'s and `child_claim_list_digest`\'s static callees, per opcode.',
-                   'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Common.Spec\n'),
+                   'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Common.Spec\n'
+                   'public import LeanVM.Guest.B1.Digest.ChildListDefs\npublic import LeanVM.Guest.B1.Digest.MonoDefs\n'),
              names=['/-- The core indices of %s. -/\ndef omJ : List ℕ := %s\n'
                     % (', '.join('`%s`' % n for n in vs), lst(g.by[n] for n in vsJ)),
                     '/-- Their indices. -/\ndef omNames : List FnId := %s\n' % fnrules.fn_ids(vsJ)],
@@ -143,16 +150,16 @@ def tail_words(W, stable):
 
 def deployed_value(W, name):
     """The parts of the raw leanPCS statements' loop and of the children's loops (`B1.Main.lpA0`, `l5A0`, `l5A1`,
-    `l5A2`, `l6A0`): the untaken tails' words of `main_loop5`, `main_loop6` and `main_loop7`, per child
-    `main_loop6`'s frame, three claim lists' constants and the statement's digest, and the claim lists' slope."""
+    `l5A2`, `l6A0`): the untaken tails' words of `main_loop5`, `main_loop7` and `main_loop8`, per child
+    `main_loop7`'s frame, three claim lists' constants and the statement's digest, and the claim lists' slope."""
     if name == 'lpA0':
         return tail_words(W, 'main_loop5')
     if name == 'l5A0':
-        return tail_words(W, 'main_loop6')
-    if name == 'l6A0':
         return tail_words(W, 'main_loop7')
+    if name == 'l6A0':
+        return tail_words(W, 'main_loop8')
     if name == 'l5A1':
-        return W.fs(W.L('main_loop6')) + 3 * W.v('ccC') + W.SB('statement_digest')
+        return W.fs(W.L('main_loop7')) + 3 * W.v('ccC') + W.SB('statement_digest')
     if name == 'l5A2':
         return W.v('ccS')
     return None
@@ -168,20 +175,21 @@ def _deployed(W):
     def fs(n):
         assert L(n) in W.g.by, 'main.py: no function %s' % n
         return W.fs(L(n))
-    lp = [L('main_loop%d' % i) for i in range(8)]
-    frame = [fs('main_loop%d' % i) for i in range(8)]
+    lp = [L('main_loop%d' % i) for i in range(9)]
+    frame = [fs('main_loop%d' % i) for i in range(9)]
     # `main`'s frame and buffers (`28` words), `exponent_tables`' (its table's size its own, `B1.expTabN`), the three
-    # claim lists' digests (two at `claim_list_digest__L5`, one at `__L3`) and each callee's frame and bound
+    # claim lists' digests and each callee's frame and bound
     base = (fs('main') + 28 + fs('exponent_tables') + fnrules.lean_def_at('B1/Bits/Tables.lean', 'expTabN')
-            + 2 * (v('clC') + fs('claim_list_digest__L5')) + (v('clC') + fs('claim_list_digest__L3'))
-            + sum(frame[:5]) + (v('lpA0') + frame[5]) + (v('l5A0') + frame[6]) + (v('l6A0') + frame[7])
+            + 3 * (v('clC') + fs('claim_list_digest'))
+            + sum(frame[:5]) + (v('lpA0') + frame[5]) + frame[6] + (v('l5A0') + frame[7]) + (v('l6A0') + frame[8])
             + (v('agA0') + fs('aggregate_claims')) + SB('statement_digest') + fs('statement_digest'))
     # a coverage slot's words: its claim's cells and its coverage mark
     slot = fnrules.guest_const('CLAIM_CELLS') + 1
-    # its own loops at `B1.Main.iterK`, their runs' phantoms in the base
-    words = [base, v('clS'), slot + SKt(lp[0]) + SKt(lp[1]) + SKt(lp[2]), SKt(lp[3]), SKt(lp[4]),
+    # its own loops at `B1.Main.iterK`, their runs' phantoms in the base; a leanPCS slot also runs the loop that pins
+    # its zero cells
+    words = [base, v('clS'), slot + SKt(lp[0]) + SKt(lp[1]) + SKt(lp[2]) + SKt(lp[6]), SKt(lp[3]), SKt(lp[4]),
              '%d + Count.pcsStmtW' % (1 + frame[5]), 'Count.pcsClaimW', v('dvC') + fs('da_verify'), v('dvS'), v('dvP'),
-             53 + v('l5A1') + frame[7] + v('agA1'), v('l5A2')]
+             53 + v('l5A1') + frame[8] + v('agA1'), v('l5A2')]
     R = fnrules.MODS
     instrs = {}
     for lop, P, k in W.OPS:
@@ -194,20 +202,20 @@ def _deployed(W):
         clA, clS = R['claim_list_digest'].cl_aff(W.C, k)
         dvA, dvR, dvP = R['da_verify'].dv_aff(W.C, k)
         om5, ccA, ccS, om6, vst = l5_parts(W.C, k)
-        # `Budget.l5C`: `main_loop6`'s frame, three claim lists' constants, the statement's digest.
+        # `Budget.kidStC`: `main_loop7`'s frame, three claim lists' constants, the statement's digest.
         l5C = om5 + 3 * ccA + st('statement_digest')
         # A coverage slot's instructions are the costliest of the three duplicates' loops', not their sum: a slot is
         # a claim or one loop's duplicate, so at most one of the three runs it (`Budget.mainCount_le`, by
-        # `B1.Main.coverage_eq`).
+        # `B1.Main.coverage_eq`). A leanPCS slot also runs the loop that pins its zero cells.
         instrs[lop] = ([W.g.pm[1][k] + st('exponent_tables') + st('statement_digest') + jt + 3 * clA, clS,
-                        max(lpc(lp[0]), lpc(lp[1]), lpc(lp[2])), lpc(lp[3]), lpc(lp[4]),
+                        max(lpc(lp[0]), lpc(lp[1]), lpc(lp[2])) + lpc(lp[6]), lpc(lp[3]), lpc(lp[4]),
                         '%d + Count.pcsStmtC .%s' % (W.C.om[k][lp[5]], lop), 'Count.pcsClaimC .%s' % lop,
                         dvA, dvR, dvP, l5C + aggC + aggD, ccS], om6, vst)
     return words, instrs
 
 
 def deployed_parts(W):
-    """`DeployedC`'s head, `main_loop5`'s, `main_loop6`'s and `main_loop7`'s parts, and `Deployed`: `deployedBudget`'s words and
+    """`DeployedC`'s head, `main_loop5`'s, `main_loop7`'s and `main_loop8`'s parts, and `Deployed`: `deployedBudget`'s words and
     instructions."""
     import fnrules
     g = W.g
@@ -218,7 +226,7 @@ def deployed_parts(W):
 noncomputable def deployedWords (Bvf : ℕ → ℕ → ℕ) : End.Linear := %s
 
 /-- **The deployed budget's instructions of each opcode**, per child of announced stack log `μ`
-`main_loop7`'s frame and `verify_sub`'s at its arm `μ - %d` (`Budget.l6V`). -/
+`main_loop8`'s frame and `verify_sub`'s at its arm `μ - %d` (`Budget.kidPfV`). -/
 noncomputable def deployedInstrs : Opcode → End.Linear
 ''' % (wlit, g.min_open_log())
     for lop, P, k in W.OPS:
@@ -239,7 +247,7 @@ set_option maxRecDepth 100000 in
 theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
     (Budget.deployedBudget Bvf).instrs op = deployedInstrs op := by
   simp only [Budget.deployedBudget, Budget.mainBudget, Budget.mainInstrs]
-  cases op <;> simp only [deployedInstrs, mainCounts, kcExp, kcSd, kcL1, kcL2, kcLp, kcL3, kcL4, kcAggC, kcAggD, kcClA, kcClS, kcDvA, kcDvR, kcDvP, Deployed.jtSets] <;> congr 1
+  cases op <;> simp only [deployedInstrs, mainCounts, kcExp, kcSd, kcL1, kcL2, kcLp, kcL3, kcL4, kcLpin, kcAggC, kcAggD, kcClA, kcClS, kcDvA, kcDvR, kcDvP, Deployed.jtSets] <;> congr 1
 '''
 
     def out():
@@ -252,7 +260,7 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
         dict(mod='DeployedC', key=2,
              head=(3, 'The words of the claim lists, of the raw leanPCS and children\'s loops and of `aggregate_claims`.',
                    'public import LeanVM.Guest.Count.Fast\npublic import LeanVM.Guest.B1.Main.WordsDefs\n'),
-             items=[tail('lpA0', 'main_loop5'), tail('l5A0', 'main_loop6'), tail('l6A0', 'main_loop7')]),
+             items=[tail('lpA0', 'main_loop5'), tail('l5A0', 'main_loop7'), tail('l6A0', 'main_loop8')]),
         dict(mod='DeployedC', key=4, items=[W.thm('l5A1_eq', 'l5A1 Deployed.fs wSB', W.v('l5A1'))]),
         dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 Deployed.fs', W.v('l5A2'))]),
         dict(mod='Deployed', key=0, out=out,
@@ -275,7 +283,7 @@ OWN = [
     'LeanVM/Guest/Budget/Final.lean',
     'LeanVM/Guest/Budget/FinalP.lean',
     'LeanVM/Guest/Budget/DeployedBudget.lean',
-    'LeanVM/Guest/Budget/L5Count.lean',
+    'LeanVM/Guest/Budget/KidLoopsCount.lean',
     'LeanVM/Guest/Budget/MvCount.lean',
     'LeanVM/Guest/Count/Instances.lean',
 ]

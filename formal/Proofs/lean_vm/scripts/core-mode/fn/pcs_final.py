@@ -29,19 +29,7 @@ CONTRACTS = {'pcs_final': sig(range(7), None, [7, 8],
 # The opening's stream is a value of `pcs_open`, which no parameter reaches: a passed stream (`sem.py`), the run
 # `[0, PCS_STREAM_CAP)` at the word its callers pass down, its last ghost.
 LK_LOOPS = {'pcs_final': fnrules.guest_const('PCS_STREAM_CAP')}
-
-
-def ghost(k, r):
-    """A residual of the cursor family (`fn/pcs_shape.py`'s `cur_ghost`), its run the stream's."""
-    return fnrules.I.callee(k) in LK_LOOPS and fnrules.MODS['pcs_shape'].cur_ghost(fnrules.I.callee(k), r)
-
-
-def sub(k, c):
-    """A read past one of the cursor values, a cell of the stream's run under the site's path (`cur_sub`)."""
-    import sem
-    if fnrules.I.callee(k) not in LK_LOOPS or sem.lk_res_run(k) is None:
-        return None
-    return fnrules.MODS['pcs_shape'].cur_sub(fnrules.I.callee(k), c, sem.lk_res_run(k))
+ghost, sub = fnrules.rule('pcs_shape').stream_hooks(LK_LOOPS)
 
 # ---- its heap certificate split at the pair selector (`CoreMode.heapOkC`, `HCert.arms`): each pair's arm checked with
 # its own `level_positions` arm's guarantees, the records `pcs_tree` and `pcs_final_folds` read up to `n_g`
@@ -53,19 +41,7 @@ def split(k):
     return fnrules.val('pcs_final', 'pair'), fnrules.guest_const('PCS_PAIRS')
 
 
-def arm_root(k):
-    """Each arm starts on the path holding its arm's condition (`HCert.rooted`): its residuals are stated under it, for
-    the rows family, which takes them at the rows of that arm."""
-    return fnrules.I.callee(k) in LK_LOOPS
-
-
-def res_filter(k, r):
-    """The residuals the solver states at it are of a family: a fact of the pass that no family takes is left to the
-    families' own facts, stated under the arm (`callcres.fam_facts`)."""
-    if fnrules.I.callee(k) not in LK_LOOPS:
-        return True
-    import callcres
-    return callcres.res_ok(k, [r])
+arm_root, res_filter = fnrules.rule('pcs_shape').rooted_hooks(LK_LOOPS)
 
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

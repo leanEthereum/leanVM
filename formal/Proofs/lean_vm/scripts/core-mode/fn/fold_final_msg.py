@@ -1,5 +1,5 @@
 """`fold_final_msg`'s contracts (`sigc.py`): its specializations `fold_final_msg__L{n}` of at most two coordinates. The
-larger ones keep theirs as written (`CoreMode/Sig/`): the same cells read, the message's words one run at return."""
+larger ones keep theirs as written (`contracts.tsv`): the same cells read, the message's words one run at return."""
 import fnrules
 from sigseed import cell, sig
 

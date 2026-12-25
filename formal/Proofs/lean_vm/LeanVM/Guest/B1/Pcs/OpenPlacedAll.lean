@@ -7,15 +7,14 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.OpenPlaced
-public import LeanVM.Guest.B1.Pcs.LevelPlacedAll
-public import LeanVM.Guest.B1.Pcs.FinalPlacedAll
+public import LeanVM.Guest.B1.Pcs.LevelsPlaced
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 
 /-!
 # `pcs_open`, placed, on every accepted opening
 
 `pcs_open_placed` takes the placed statements of `pcs_level` and `pcs_final` on every accepted
-level. They are `pcs_level_placedAll` and `pcs_final_placed`, at the words of their shapes, which
+level. They are `pcs_level_placed` and `pcs_final_placed`, at the words of their shapes, which
 are kids of `openShp`'s.
 
 * `levelsShp_words`, `levelShp_words`, `finalShp_words`: every level's shape and the final
@@ -77,7 +76,7 @@ theorem pcs_open_placedAll (hR : B1.VerifySub.DeployedRuns cert) : PcsOpenPlaced
   pcs_open_placed hR
     (fun _ _ _ h16 h32 hi hok ↦
       let ⟨_, hv⟩ := levelShp_words h16 h32 hi
-      pcs_level_placedAll hR h16 h32 hi hok hv)
+      pcs_level_placed hR h16 h32 hi hok hv)
     (fun _ _ h16 h32 hok ↦
       let ⟨_, hv⟩ := finalShp_words h16 h32
       pcs_final_placed hR h16 h32 hok hv)

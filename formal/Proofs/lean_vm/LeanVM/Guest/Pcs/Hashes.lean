@@ -99,28 +99,24 @@ theorem oodPointWith_keccakF1600 (n : ℕ) (root : Digest320) :
 
 /-- The seed of an opening over a permutation in `Id`: the permutation of the stock seed input from
 the five words of the SHAKE256-320 hash of the claim's bytes. -/
-theorem claimSeedWith_id (F : KeccakState → Id KeccakState) {n : ℕ}
-    (commitment : Commitment) (claim : PcsClaim n) :
-    claimSeedWith (M := Id) F commitment claim =
+theorem claimSeedWith_id (F : KeccakState → Id KeccakState) (claim : PcsClaim) :
+    claimSeedWith (M := Id) F claim =
       F (Compile.seedInput
-        #v[(Id.run (shake256_320With (M := Id) F (claimBytes commitment claim)))[0],
-          (Id.run (shake256_320With (M := Id) F (claimBytes commitment claim)))[1],
-          (Id.run (shake256_320With (M := Id) F (claimBytes commitment claim)))[2],
-          (Id.run (shake256_320With (M := Id) F (claimBytes commitment claim)))[3]]
-        #v[(Id.run (shake256_320With (M := Id) F (claimBytes commitment claim)))[4],
-            0, 0, 0]) := rfl
+        #v[(Id.run (shake256_320With (M := Id) F claim.encode))[0],
+          (Id.run (shake256_320With (M := Id) F claim.encode))[1],
+          (Id.run (shake256_320With (M := Id) F claim.encode))[2],
+          (Id.run (shake256_320With (M := Id) F claim.encode))[3]]
+        #v[(Id.run (shake256_320With (M := Id) F claim.encode))[4], 0, 0, 0]) := rfl
 
 /-- **The seed of an opening over Keccak-f[1600]**: the permutation of the stock seed input from
 the five words of the SHAKE256-320 hash of the claim's bytes. -/
-theorem claimSeedWith_keccakF1600 {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) :
-    claimSeedWith (M := Id) keccakF1600 commitment claim =
+theorem claimSeedWith_keccakF1600 (claim : PcsClaim) :
+    claimSeedWith (M := Id) keccakF1600 claim =
       keccakF1600 (Compile.seedInput
-        #v[(shake256_320 (claimBytes commitment claim))[0],
-          (shake256_320 (claimBytes commitment claim))[1],
-          (shake256_320 (claimBytes commitment claim))[2],
-          (shake256_320 (claimBytes commitment claim))[3]]
-        #v[(shake256_320 (claimBytes commitment claim))[4], 0, 0, 0]) :=
-  claimSeedWith_id keccakF1600 commitment claim
+        #v[(shake256_320 claim.encode)[0], (shake256_320 claim.encode)[1],
+          (shake256_320 claim.encode)[2], (shake256_320 claim.encode)[3]]
+        #v[(shake256_320 claim.encode)[4], 0, 0, 0]) :=
+  claimSeedWith_id keccakF1600 claim
 
 end LeanPcs
 

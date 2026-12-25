@@ -423,7 +423,7 @@ theorem ppMerge_placed (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigest
     · subst h0
       obtain ⟨_, hq', a1, b1⟩ := hi
       obtain rfl := List.mem_singleton.mp hq'
-      exact Or.inl ((hL.leaf j le_rfl).region' a1 b1)
+      exact Or.inl ((hL.leaf j le_rfl).region a1 b1)
     · refine Or.inr ⟨v - 1, by omega, ?_⟩
       have h1 := winNode_region h0 hi
       rw [(hout (v - 1) (by omega)).1, hm1 fps (v - 1) (by omega), hRW (v - 1) (by omega)]

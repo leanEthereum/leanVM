@@ -68,11 +68,6 @@ def arm_root(k):
     return k == 'pcs_claim'
 
 
-def _match(k):
-    """`(x, arms)` of its `match` on the claim's size."""
-    return next((s[1], s[2]) for s in fnrules.I.CORE[k][1] if s[0] == 'match')
-
-
 def _els(k):
     """`(el, pairs)`: the elements' buffer and the number of its pairs, the loop's arguments."""
     a, = (s[3] for s in fnrules.I.CORE[k][1] if s[0] == 'callIf' and s[2] == '__loop0_pcs_claim')

@@ -32,7 +32,6 @@ last sponge and claim. One specialization a `yr`, `1 ≤ yr ≤ PCS_YR_CAP`.
   `sumcheck _ 3`, `closing_runsTo`), its challenges at `tail`, the returned pointer naming the
   state left.
 * **`pcs_closing_sound`**: every specialization's relation gives `ClosingOut`.
-* `ClosingHeld`, the rounds' honest memory.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -171,24 +170,6 @@ theorem pcs_closing_sound : ∀ e ∈ closingTable, ∀ (rd : Reader) {fs0 cur c
     coreProgram.Rel rd e.2 [fs0, cur, claim, tail] rets →
       ClosingOut e.1 rd S cur claim tail rets :=
   fun e he _ _ _ _ _ _ _ hp h ↦ closing_sound_of (closingTable_ok e he) hp h
-
-/-! ## Completeness -/
-
-/-- **The honest memory of the closing rounds from round `j`**, the sponge's pointer `fs` holding
-the capacity of `S`: each round's two words at the cursor, its challenge at `tail·g^j`, and a
-pointer to a run of the state it leaves, which the next round reads; `p` and `claim'` are the last
-pointer and claim. -/
-def ClosingHeld (rd : Reader) (tail : E) :
-    ℕ → List (E × E × E) → E → E → E → KeccakState → E → E → Prop
-  | _, [], fs, _, claim, _, p, claim' => p = fs ∧ claim' = claim
-  | j, r :: rest, fs, cur, claim, S, p, claim' =>
-    PtrAt rd fs S ∧ ReadsAt rd cur [r.1, r.2.1] ∧
-      LoadHolds rd tail j ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze.1 ∧
-      ∃ fs', StateAt rd fs' ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze.2.state ∧
-        ClosingHeld rd tail (j + 1) rest fs' (cur * gen ^ 2)
-          (r.1 + ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze.1 *
-            (claim + (1 + ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze.1) * r.2.1))
-          ((⟨S, []⟩ : Fs).absorbAll [r.1, r.2.1] dsObserve).squeeze.2.state p claim'
 
 end
 end LeanVM.Guest.B1.Pcs

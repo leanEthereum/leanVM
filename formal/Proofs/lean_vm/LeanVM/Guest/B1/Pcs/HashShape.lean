@@ -14,7 +14,6 @@ import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Core.Value.Bits
-import Mathlib.Tactic.IntervalCases
 
 /-!
 # The hashes' shapes, by size

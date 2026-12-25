@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Obs
+public import LeanVM.Guest.B1.Common.Layout
 public import LeanVM.Guest.B1.Digest.BrFlat
 public import LeanVM.Guest.B1.Digest.PlacedPops
 public import LeanVM.Guest.B1.Digest.KidsEvery
@@ -33,7 +34,7 @@ callees return:
 * `rets_of_ok`: on a satisfied walk, each entered call holds of the call relation;
 * `callsMatch_of`: the frames match the callees (`CallsMatch`) from the frames' conditions,
   callees and arguments in order, each entered callee returning `H` of its arguments;
-* `flatCalls_noDisp`, `dispOk_noDisp`: a flat list without a dispatch;
+* `flatCalls_noDisp`: the frames of a flat list without a dispatch;
 * **`node_complete`**.
 -/
 
@@ -64,26 +65,15 @@ theorem rets_of_ok {C : CallRel} {rd : Reader} {σ : Val} {es : List Ev}
     exact absurd ht (by simp)
   | _ => simp [Ev.call?] at hce
 
-/-- No dispatch. -/
-def noDispB : Stmt → Bool
-  | .dispatch .. => false
-  | _ => true
-
-theorem callSF_noDisp {σ : Val} : ∀ {s : Stmt}, noDispB s = true →
+theorem callSF_noDisp {σ : Val} : ∀ {s : Stmt}, dispIn [] s = true →
     Stmt.callSF σ s = Main.Stmt.callS s
-  | .dispatch .., h => by simp [noDispB] at h
+  | .dispatch .., h => by simp [dispIn] at h
   | .atom _, _ | .ite .., _ | .match_ .., _ | .call .., _ | .callIf .., _ | .ret _, _ => rfl
 
 /-- The frames of a flat list without a dispatch. -/
-theorem flatCalls_noDisp {σ : Val} {pre : List Stmt} (h : pre.all noDispB = true) :
+theorem flatCalls_noDisp {σ : Val} {pre : List Stmt} (h : pre.all (dispIn []) = true) :
     flatCalls pre σ = (pre.filterMap Main.Stmt.callS).map (Main.mkCall σ) := by
   rw [flatCalls, List.filterMap_congr fun s hs ↦ callSF_noDisp (List.all_eq_true.mp h s hs)]
-
-theorem dispOk_noDisp {σ : Val} {pre : List Stmt} (h : pre.all noDispB = true) :
-    ∀ s ∈ pre, DispOk σ s := by
-  intro s hs
-  have := List.all_eq_true.mp h s hs
-  cases s <;> first | exact True.intro | simp [noDispB] at this
 
 /-- Whether a frame is entered: always, or at a nonzero condition. -/
 noncomputable def takenOf (σ : Val) : Option V → Bool
@@ -128,10 +118,10 @@ theorem callsMatch_of {σ : Val} {H : FnId → List E → List E} :
 
 /-- A flat list without a dispatch, then a `ret`, walks every statement. -/
 theorem walk_of_split {σ : Val} {body pre : List Stmt} {vs : List V} (hb : body = pre ⧺ [.ret vs])
-    (hst : pre.all Core.Stmt.flat = true) (hnd : pre.all noDispB = true) :
+    (hst : pre.all Core.Stmt.flat = true) (hnd : pre.all (dispIn []) = true) :
     walk σ body = .ret (pre.flatMap (flEvs σ)) vs := by
   rw [hb]
-  exact B1.walk_flat σ vs pre hst (dispOk_noDisp hnd)
+  exact B1.walk_flat σ vs pre hst (dispOk_of_noDisp hnd)
 
 /-- Frames that match entered callees are entered. -/
 theorem callsMatch_taken {σ : Val} : ∀ {cs : List Call} {ks : List Kid}

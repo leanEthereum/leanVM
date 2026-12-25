@@ -246,7 +246,12 @@ theorem queriesPlacedAll (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 
     (sqE queriesE : ℕ) (winsE : ℕ → ℕ) :
     QueriesPlacedW cert n i openings alphas (ptr queriesE) (ptr sqE * gen ^ winTabAt)
       (queriesLq i (levelWindows n i) (levelCapDepth n i) openings alphas sqE queriesE winsE) := by
-  obtain ⟨-, hq9, -, -, -, -, -, -, -, hcmax, -, hw1, hw4, hdep, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hq9 := hrow.queries_lt
+  have hcmax := hrow.capDepth_lt
+  have hw1 := hrow.windows_pos
+  have hw4 := hrow.windows_le
+  have hdep := hrow.depth_eq
   have hdep' : qw * levelWindows n i + levelCapDepth n i = levelDepth n i := by omega
   have hcd8 : levelCapDepth n i ≤ 8 := Nat.le_of_lt (lt_of_lt_of_le hcmax (by decide))
   have hwalk' := hwalk

@@ -7,7 +7,7 @@ use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coo
 use super::deferred::RECURSION_AGG_LABEL;
 use super::hints::{DIGIT_GROUP, GRID0, LX_LAST, LX_WINDOW, SP_LAST, SP_ROOTS_LAST, SP_WOTS_BLOCKS, WOTS_BLOCKS};
 use super::lean_pcs;
-use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, PCS_CELLS, STATEMENT_HEADER, frame_parts};
+use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, STATEMENT_HEADER, frame_parts};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::RATE_SCALARS;
 use fiat_shamir_prover::merkle::hash_to_scalars;
@@ -318,7 +318,6 @@ fn constants(ph: &mut Placeholders) {
         ("LX_WINDOW", &LX_WINDOW),
         ("CLAIM_GROUP", &CLAIM_GROUP),
         ("CLAIM_CELLS", &CLAIM_CELLS),
-        ("PCS_CELLS", &PCS_CELLS),
         ("BIG_GROUPS", &BIG_GROUPS),
         ("MAX_RECURSIONS", &MAX_RECURSIONS),
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
@@ -704,8 +703,8 @@ type Level = fn(&OpeningShape, usize) -> usize;
 
 impl OpeningShape {
     fn new(mu: usize, log_inv_rate: usize) -> Self {
-        let (config, log_message_columns, tree_depths) =
-            whir_levels(mu, log_inv_rate).expect("every candidate stack has a WHIR config");
+        let config = verifier::derive_config(mu, log_inv_rate).expect("every candidate stack has a WHIR config");
+        let (log_message_columns, tree_depths) = whir_levels(&config);
         let shape = Self {
             folds: config.folds,
             queries: config.queries,
@@ -895,7 +894,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
     // The final polynomial's variables, a stacked opening's or a leanPCS opening's.
     ph.set(
         "YR_LOG_CAP",
-        most(|c, _| c.yr_log_len()).max(lean_pcs::sizes().map(lean_pcs::final_variables).max().unwrap()),
+        most(|c, _| c.yr_log_len()).max(lean_pcs::final_variables_cap()),
     );
     // A deeper level's row, an E word a lane; level 0's is LANES_0.
     ph.set("LIG_ROW_CAP", most(|c, lv| if lv == 0 { 0 } else { c.row_words(lv) }));
@@ -933,10 +932,7 @@ fn lean_pcs_placeholders(ph: &mut Placeholders) {
     ph.set("PCS_MAX_LEVELS", max_levels);
     ph.list("PCS_LEVELS", shapes.iter().map(Vec::len));
     ph.list("PCS_YR", lean_pcs::sizes().map(lean_pcs::final_variables));
-    ph.set(
-        "PCS_YR_CAP",
-        lean_pcs::sizes().map(lean_pcs::final_variables).max().unwrap(),
-    );
+    ph.set("PCS_YR_CAP", lean_pcs::final_variables_cap());
     // A tree's depth and its cap's, among those of every level.
     let mut pairs: Vec<(usize, usize)> = shapes.iter().flatten().map(|l| (l.depth, l.cap)).collect();
     pairs.sort_unstable();
@@ -974,7 +970,7 @@ fn lean_pcs_placeholders(ph: &mut Placeholders) {
     ph.set("PCS_FOLD_0", fold_0);
     ph.set("PCS_FOLD", fold);
     ph.set("PCS_GRIND_ARMS", most(&|l| l.grind as usize) + 1);
-    // `pcs_queries` spells its ties' ranges for one to four windows.
+    // `Guest/Program.lean` lists `pcs_path` and `pcs_queries` for one to four windows.
     assert!(most(&lean_pcs::PcsLevel::windows) <= 4);
     ph.set("PCS_WINDOWS", most(&lean_pcs::PcsLevel::windows));
     let least_cap = shapes.iter().flatten().map(|l| l.cap).min().unwrap();
@@ -984,7 +980,7 @@ fn lean_pcs_placeholders(ph: &mut Placeholders) {
     // The shape record holds a level's squeezes less two: `level_positions` takes two at least.
     assert!(shapes.iter().flatten().all(|l| l.squeezes() >= 2));
     ph.set("PCS_SQZ_CAP", most(&lean_pcs::PcsLevel::squeezes) + 1);
-    // The message variables of the levels before the final one, each with at least two cap levels above its walk.
+    // The message variables of the levels before the final one.
     let (least, most_mu) = {
         let mus = || {
             shapes
@@ -994,7 +990,7 @@ fn lean_pcs_placeholders(ph: &mut Placeholders) {
         };
         (mus().min().unwrap(), mus().max().unwrap())
     };
-    ph.set("PCS_MU_MIN", least);
+    ph.set("PCS_LEVEL_MU_MIN", least);
     ph.set("PCS_MUS", most_mu - least + 1);
     // `level_residual_slow` takes a level's variables in two runs, the second the final polynomial's. The split is
     // the stacked opening's for a level of as many variables, so that the two share the code: its final polynomial has

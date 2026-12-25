@@ -7,9 +7,7 @@
 module
 
 public import LeanVM.Guest.Limits
-public import LeanVM.Guest.GuestConst
--- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.B1.Main.Interface
 
 /-!
 # The cap on a node's raw leanPCS openings
@@ -23,11 +21,9 @@ most the guest's cap (`budget_div_rawPcsWeight`, the one place the weight's valu
 namespace LeanVM.Guest.Budget
 
 open LeanVM.Node
+open LeanVM.Guest.B1.Main (pcsMaxOpenings)
 
 @[expose] public section
-
-/-- `PCS_MAX_OPENINGS`: the most claims of a node's raw leanPCS statements together. -/
-abbrev pcsMaxOpenings : ℕ := guest_const% PCS_MAX_OPENINGS
 
 variable {statement : NodeStatement} {witness : NodeWitness}
 

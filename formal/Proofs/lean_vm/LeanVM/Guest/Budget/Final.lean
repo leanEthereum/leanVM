@@ -21,8 +21,8 @@ import LeanVM.Guest.B1.Pcs.Placed
 # `main`'s budget
 
 `mainBudget`: `main`'s words (`mainWords`) at the static bounds and `verify_sub`'s words at each child's announced
-stack log and rate, and its instructions (`mainInstrs`) at the callees' weights, the children's loops' `l5Lin` and
-`l6Lin` and the jump table's. `claims_lt`, `clHonest_weight`, `lpHonest_weight`, `dvNH_weight`: the claim lists', the raw leanPCS statements' loop's and `da_verify`'s instructions on their honest trees within `MainCounts`' affine bounds.
+stack log and rate, and its instructions (`mainInstrs`) at the callees' weights, the children's loops' `kidStLin` and
+`kidPfLin` and the jump table's. `claims_lt`, `clHonest_weight`, `lpHonest_weight`, `dvNH_weight`: the claim lists', the raw leanPCS statements' loop's and `da_verify`'s instructions on their honest trees within `MainCounts`' affine bounds.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -40,7 +40,7 @@ open LeanVM.Guest.B1.Main (hm hDvNH)
 `verify_sub`'s words `Bvf μ r` at a child's announced stack log `μ` and rate `r` and
 `verify_lean_pcs_statement`'s words `pcsW` a raw statement and `pcsWS` an opening, and its
 instructions (`mainInstrs`) at the callees' weights `H`, the children's loop's instructions
-`l5Lin (c5 op) (s5 op)`, the children's proofs' loop's `l6Lin (v5 op)` and the jump table's `jt`. -/
+`kidStLin (c5 op) (s5 op)`, the children's proofs' loop's `kidPfLin (v5 op)` and the jump table's `jt`. -/
 def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ → ℕ) (pcsW pcsWS : ℕ) (ω : Opcode → FnId → ℕ)
     (H : ∀ op, MainCounts (ω op) fs) (c5 s5 : Opcode → ℕ) (v5 : Opcode → ℕ → ℕ → ℕ)
     (jt : Opcode → ℕ) : Budget :=

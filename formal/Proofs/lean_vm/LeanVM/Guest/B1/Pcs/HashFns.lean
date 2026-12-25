@@ -170,35 +170,5 @@ theorem pcs_shake_out {rd : Reader} {msg pad : E} {p s : ℕ} {rets : List E}
   obtain ⟨hc, e1, e2⟩ := hashCells_of (s := s) hl1 hr1 ht1 hl2 hr2
   exact ⟨c1 ++ c2, hc, by rw [HashTops, e2]; exact htop, by simp only [hashState, e1, e2]⟩
 
-/-! ## The honest hashes -/
-
-/-- **What a hash asks of the memory beside its cells**: the reads of the two range checks, and a
-record chain from the zero record whose record `j ≤ p` holds the state after the first `2 j`
-blocks. -/
-def HashChainAt (rd : Reader) (cells : List E) (p s : ℕ) (chain : E) : Prop :=
-  AbsorbRange rd (gen ^ p) ∧ TailRange rd (gen ^ s) ∧ RecAt rd chain zeroRec ∧
-    ∀ j ≤ p, RecState rd (chain * gen ^ (keccakState * j))
-      (absorbChunks (2 * j) zeroState (cellsBytes (cells.take (pairCells * p))))
-
-/-- The pairs' call and its record, from the cells and the chain. -/
-private theorem absorb_of_chain {rd : Reader} {msg chain : E} {p s : ℕ} {cells : List E}
-    (hp : p < ordG) (hc : HashCells rd msg p s cells) (hch : HashChainAt rd cells p s chain) :
-    coreProgram.Rel rd fn_idx% «pcs_absorb» [msg, gen ^ p]
-        [chain * gen ^ (keccakState * p), msg * gen ^ (pairCells * p)] ∧
-      RecState rd (chain * gen ^ (keccakState * p))
-        (absorbChunks (2 * p) zeroState (cellsBytes (cells.take (pairCells * p)))) ∧
-      ReadsAt rd (msg * gen ^ (pairCells * p)) (cells.drop (pairCells * p)) ∧
-      (cells.drop (pairCells * p)).length = tailOff (tailOdd s) + tailJ s + 1 := by
-  obtain ⟨hl, hrd, ht⟩ := hc
-  obtain ⟨hr, -, hz, hS⟩ := hch
-  have hsplit : ReadsAt rd msg (cells.take (pairCells * p) ++ cells.drop (pairCells * p)) := by
-    rwa [List.take_append_drop]
-  have hl1 : (cells.take (pairCells * p)).length = pairCells * p := by
-    rw [List.length_take, hl]; omega
-  obtain ⟨hr1, hr2⟩ := readsAt_append.mp hsplit
-  rw [hl1] at hr2
-  exact ⟨(pcs_absorb_iff rd _ _).mpr (absorbM_of_pairs hp hr hz
-    (pairsAt_of_states hl1 hr1 ht hS)), hS p le_rfl, hr2, by rw [List.length_drop, hl]; omega⟩
-
 end
 end LeanVM.Guest.B1.Pcs

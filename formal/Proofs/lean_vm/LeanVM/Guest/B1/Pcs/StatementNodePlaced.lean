@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Pcs.OpeningPlaced
 public import LeanVM.Guest.B1.Pcs.StatementPlaced
 public import LeanVM.Guest.Budget.BoundedL
 public import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.B1.Pcs.LoopKid
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Main.KidsT
@@ -58,7 +59,7 @@ open LeanVM.Node
 open LeanVM.Guest.B1.Whir
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds exists_of_length_succ)
+open LeanVM.Guest.B1.Da (SlOk)
 open LeanPcs
 
 @[expose] public section
@@ -155,23 +156,6 @@ theorem stmtLoop_loop : coreProgram.loop fn_idx% «verify_lean_pcs_statement_loo
 theorem stmtLoop_pinned : Stmt.blockNextOk isComputed pinsInverse stmtLoopBody = true := by
   decide +kernel
 
-theorem stmtLoop_walk {fn : Fn} (hb : fn.body = stmtLoopBody) (σ : Val) :
-    walk σ fn.body = .ret ((stmtLoopPre ++ [stmtLoopTail]).flatMap (Main.slEvs σ)) [] := by
-  have h := Main.walk_straight σ [] (stmtLoopPre ++ [stmtLoopTail]) stmtLoopPre_straight
-  rw [hb, stmtLoopBody_eq]
-  simpa using h
-
-/-- **The loop's calls at `σ`**: `pcs_claim_opening`, then the tail call, taken when its guard is
-nonzero. -/
-theorem stmtLoop_callList (σ : Val) :
-    calls ((stmtLoopPre ++ [stmtLoopTail]).flatMap (Main.slEvs σ)) =
-      [⟨fn_idx% «pcs_claim_opening», [.n 7, .n 3], [], true⟩,
-        ⟨fn_idx% «verify_lean_pcs_statement_loop0», stmtLoopTailArgs, [],
-          decide (σ (.n 10) ≠ 0)⟩] := by
-  obtain ⟨-, -, -, hpc⟩ := Main.straight_parts σ _ stmtLoopPre_straight
-  rw [hpc]
-  rfl
-
 /-- The words the loop is called on at the counter `g^c`, for `k` claims whose hashes' buffer is
 at `g^hlE`. -/
 noncomputable def stmtLoopArgs (c k hlE : ℕ) (tabs : E) : List E :=
@@ -217,11 +201,10 @@ theorem stmtLoop_tailArgs :
   show [gen ^ c * word 2 0, gen ^ k, ptr hlE, tabs] = [gen ^ (c + 1), gen ^ k, ptr hlE, tabs]
   rw [word_gen, ← pow_succ]
 
-/-- **The loop's block holds at its honest values.** -/
+/-- **The loop's statements hold at its honest values.** -/
 theorem stmtLoop_holds (rd : Reader) :
-    ∀ e ∈ (stmtLoopPre ++ [stmtLoopTail]).flatMap (Main.slEvs (stmtLoopσ c k hlE tabs)),
-      e.Holds rd (stmtLoopσ c k hlE tabs) := by
-  refine slEvs_holds fun st hst ↦ ?_
+    ∀ st ∈ stmtLoopPre ++ [stmtLoopTail], SlOk rd (stmtLoopσ c k hlE tabs) st := by
+  intro st hst
   simp only [stmtLoopPre, stmtLoopTail, List.cons_append, List.nil_append, List.mem_cons,
     List.not_mem_nil, or_false] at hst
   rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -249,110 +232,22 @@ theorem stmtLoop_step {Bt Bp : ℕ} {Lin : Layout} {c k hlE : ℕ} {tabs : E} {S
         (if c + 1 < k then Bt
           else Deployed.fs (tailKey fn_idx% «verify_lean_pcs_statement_loop0»)) + Bp) := by
   obtain ⟨fn, hf, hps, hb⟩ := stmtLoop_body
-  -- the rest of the loop
-  obtain ⟨Bt', hRest⟩ := completeAtLR_tail (fs := Deployed.fs) (cert := cert)
-    (g := fn_idx% «verify_lean_pcs_statement_loop0») (last := c + 1 = k)
-    fun h ↦ htail (by omega)
-  refine ⟨Deployed.fs fn_idx% «verify_lean_pcs_statement_loop0» + Bt', fun fp cur hcur ↦ ?_⟩
-  -- the callee
-  let ks : List Kid :=
-    [⟨fn_idx% «pcs_claim_opening», true, [ptr (hlE + 5 * c), tabs], Lin, Returns []⟩]
-  have hokB : KidsDTBR Deployed.fs cert 16 ks (fun rd ↦ [PlacedT S1 p1 rd]) [Bp] :=
-    ⟨fun _ ↦ hPT, trivial⟩
-  obtain ⟨Nk, Lk, outs, hNB, hoo, hW, hD, -, hKids⟩ :=
-    B1.kidsFromInT_of_kidsDTBR (fs := Deployed.fs) (cert := cert) 16 ks
-      (fun rd ↦ [PlacedT S1 p1 rd]) [Bp] hokB cur
-  have hNB' : Nk ≤ Bp := by
-    refine hNB.trans ?_
-    simp [ks, kidsBoundL]
-  obtain ⟨o1, t1, rfl, hl1⟩ := exists_of_length_succ hoo.length
-  obtain rfl := List.eq_nil_of_length_eq_zero hl1
-  obtain ⟨h1, -⟩ := hoo
-  obtain ⟨nt, Lt, hlt, hBdt, hWt, hDt, hRt⟩ :=
-    hRest (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement_loop0») (cur + Nk) (by omega)
-  -- the layout
-  refine ⟨Nk + nt, Lk ++ Lt, [], [], ?_, ⟨rfl, rfl⟩, ?_,
-    by rw [List.nil_append]; exact disj_append hD hDt hW hWt le_rfl, fun rd hlow hm ↦ ?_⟩
-  · show _ ≤ _
-    by_cases hlast : c + 1 = k
-    · obtain ⟨rfl, rfl⟩ := hlt hlast
-      simp only [show ¬ c + 1 < k by omega, ↓reduceIte]
-      omega
-    · have := hBdt hlast
-      simp only [show c + 1 < k by omega, ↓reduceIte]
-      omega
-  · rw [List.nil_append, within_append]
-    exact ⟨hW.mono le_rfl (by omega), hWt.mono (by omega) (by omega)⟩
-  simp only [List.nil_append] at hm
-  obtain ⟨hm1, hLin⟩ := Main.memL_append.mp hm
-  obtain ⟨hLk, hmt⟩ := Main.memL_append.mp hm1
-  have ht := hRt rd hlow (Main.memL_append.mpr ⟨hmt, hLin⟩)
-  -- the block
-  set σ := stmtLoopσ c k hlE tabs with hσ
-  have hev := stmtLoop_holds (c := c) (k := k) (hlE := hlE) (tabs := tabs) rd
-  rw [← hσ] at hev
-  -- the path
-  have hw' := stmtLoop_walk hb σ
-  obtain ⟨hpd, hpa, hpad, -⟩ := Main.straight_parts σ _ stmtLoopPre_straight
-  have hal : allocs σ ((stmtLoopPre ++ [stmtLoopTail]).flatMap (Main.slEvs σ)) = [] := by
-    rw [hpa, show (stmtLoopPre ++ [stmtLoopTail]).filterMap Main.Stmt.allocSz = [] from rfl]
-    rfl
-  have hg : decide (σ (.n 10) ≠ 0) = decide (c + 1 ≠ k) := Main.guard_taken hk hc
-  have hcalls : calls ((stmtLoopPre ++ [stmtLoopTail]).flatMap (Main.slEvs σ)) =
-      [⟨fn_idx% «pcs_claim_opening», [.n 7, .n 3], [], true⟩] ++
-      [⟨fn_idx% «verify_lean_pcs_statement_loop0», stmtLoopTailArgs, [],
-        decide (c + 1 ≠ k)⟩] := by
-    rw [← hg]
-    exact stmtLoop_callList σ
-  have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := PlacedT S2 p2 rd)
-    (Ts := [PlacedT S1 p1 rd]) (fs := Deployed.fs) (cert := cert) (σ := σ) (rd := rd)
-    (R := RegionL Lin) (D := RegionL []) (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp)
-    (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := stmtLoopArgs c k hlE tabs)
-    (Dk := fun i ↦ (fun _ ↦ False) i ∨ B1.outRegion ks [o1] i)
-    coreProgram_wf hf stmtLoop_loop (by rw [hps]; rfl) hw' rfl hev hcalls
-    (by
-      rw [hal, List.sum_nil, Nat.add_zero]
-      by_cases hlast : c + 1 = k
-      · simpa [hlast] using ht
-      · simp only [ne_eq, hlast, not_false_eq_true, decide_true, ↓reduceIte] at ht ⊢
-        rw [hσ, stmtLoop_tailArgs]
-        exact ht)
-    (by
-      rw [hal, hpd,
-        show (stmtLoopPre ++ [stmtLoopTail]).filterMap Main.Stmt.allocSz = [] from rfl]
-      rfl)
-    (fun q hq ↦ by
-      rw [hpad, show (stmtLoopPre ++ [stmtLoopTail]).filterMap Main.Stmt.addrS = [] from rfl]
-        at hq
-      simp at hq)
-    rfl ?_ (fun i hi ↦ Or.inl hi) ?_ (fun i hi ↦ by obtain ⟨q, hq, -⟩ := hi; simp at hq)
-  · rw [hal, List.sum_nil, Nat.zero_add] at h
-    obtain ⟨t, ht', ks', rfl, hk'⟩ := h
-    refine ⟨_, ht', ?_⟩
-    rw [hcalls] at hk'
-    refine placedT_node2 hf (by rw [hb]; exact stmtLoop_pinned) ht'.2.1 hw' hcalls
-      (own := []) (fun qs ↦ ?_) hk' (fun h' ↦ absurd h' (by decide))
-      (fun h' ↦ hp2 (by simpa using h')) 0
-    rw [Main.splice_straight _ stmtLoopPre_straight,
-      show (stmtLoopPre ++ [stmtLoopTail]).filterMap Main.Stmt.popS = [none, none] from rfl]
-    simp [Main.spliceS]
-  · rw [hal]
-    refine hKids rd σ _ _ _ ?_ hlow hLk ?_ (regionsOk_of fun kd hkd _ i hi ↦ ?_)
-    · refine ⟨rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, trivial⟩
-      · rw [hσ]
-        exact stmtLoop_callArgs
-      · rw [(h1 rfl).1]
-        rfl
-    · intro q hq
-      simp only [B1.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil] at hq
-      exact hLin q hq
-    · simp only [ks, List.mem_cons, List.not_mem_nil, or_false] at hkd
-      subst hkd
-      exact Or.inl (Or.inl hi)
-  · intro A hA
-    rw [B1.loadAddrs_straight σ _ stmtLoopPre_straight,
-      show (stmtLoopPre ++ [stmtLoopTail]).filterMap B1.Stmt.loadS = [] from rfl] at hA
-    simp at hA
+  have e : (if c + 1 < k then Bt
+      else Deployed.fs (tailKey fn_idx% «verify_lean_pcs_statement_loop0»)) =
+      if c + 1 = k then Deployed.fs (tailKey fn_idx% «verify_lean_pcs_statement_loop0»)
+      else Bt := by
+    split_ifs <;> first | rfl | omega
+  rw [e]
+  exact loop_stepKidT (last := c + 1 = k) hf stmtLoop_loop
+    (blk := stmtLoopPre ++ [stmtLoopTail]) (by rw [hb]; rfl) stmtLoopPre_straight rfl rfl
+    (g := fn_idx% «pcs_claim_opening») (kargs := [.n 7, .n 3]) (krets := [])
+    (targs := stmtLoopTailArgs) (c0 := .n 10) rfl rfl
+    (fun hv hw hcs hsp hK ↦ placedT_node2 hf (by rw [hb]; exact stmtLoop_pinned) hv hw hcs
+      (own := []) hsp hK (fun h' ↦ absurd h' (by decide)) (fun h' ↦ hp2 (by simpa using h')) 0)
+    (fun h ↦ htail (by omega)) hPT fun rd _ _ ↦
+    ⟨stmtLoopσ c k hlE tabs, by rw [hps]; rfl, stmtLoop_holds rd, stmtLoop_callArgs, rfl,
+      decide_eq_decide.mp (Main.guard_taken hk hc), stmtLoop_tailArgs,
+      fun q hq ↦ absurd hq List.not_mem_nil⟩
 
 /-- A node of two shapes with bounds has its frame's, its `HeapBuf`s' and theirs. -/
 theorem _root_.LeanVM.Guest.Budget.Shp.eval_node2 {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ}
@@ -422,7 +317,7 @@ theorem stmtLoop_chain (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cer
         · exact ⟨_, hsq, h1, h2⟩
         · simp only at h1 h2
           rw [hll] at h2
-          exact regionL_entry hhl (by omega) (by rw [hlen]; omega)
+          exact regionL_of_mem hhl (by omega) (by rw [hlen]; omega)
     -- the shape, the entries and the words
     have hd : w.drop c = w[c] :: w.drop (c + 1) := List.drop_eq_getElem_cons hc
     rw [hd]
@@ -519,7 +414,8 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
     (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hslot : (slotE, LeanVM.Guest.Prover.pcsStatementCells st) ∈ Lin) :
     PlacedAt cert fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
-      (Returns (pcsRets w)) (statementShp (pcsSizes w)) (pcsHints st w) := by
+      (Returns (pcsRets w)) (statementShp (pcsSizes w))
+      (LeanVM.Guest.Prover.pcsStatementHints w) := by
   obtain ⟨fn, hf, hps, hb⟩ := stmt_body
   -- the claims' count
   have hl := LeanPcs.length_of_statement_eq_some hst
@@ -617,7 +513,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
       kidsFromInT_rel hkf ⟨fn_idx% «pcs_statement», [.n 7, .n 0, .n 2], [], true⟩ (by simp) rfl
     refine ⟨σ, by rw [hps]; rfl, ?_, ?_, rfl, rfl, hcm, fun q hq' ↦ ?_, rfl, hne⟩
     · rw [hb, stmtBody_eq]
-      exact walk_flat _ _ _ rfl (dispOk_of_none fun y fs a r hm ↦ by simp [stmtPre] at hm)
+      exact walk_flat _ _ _ rfl (dispOk_of_noDisp rfl)
     · rw [hb, stmtBody_eq]
       refine (holdsList_flat_ret stmtPre rfl _ _).mpr ⟨?_, rfl⟩
       simp only [stmtPre, allOk_cons, allOk_nil, and_true, true_and, StmtOk, Atom.Holds,
@@ -633,9 +529,9 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
     obtain ⟨σ, ks, rfl, ⟨hQ, hQ'⟩, -, -, hK⟩ := hT
     have hw : walk σ fn.body = .ret (stmtPre.flatMap (flEvs σ)) [.n 13] := by
       rw [hb, stmtBody_eq]
-      exact walk_flat _ _ _ rfl (dispOk_of_none fun y fs a r hm ↦ by simp [stmtPre] at hm)
+      exact walk_flat _ _ _ rfl (dispOk_of_noDisp rfl)
     rw [stmt_calls] at hK
-    rw [pcsHints, pcsStatementHints_eq, statementShp]
+    rw [pcsStatementHints_eq, statementShp]
     refine placedT_node2 hf (by rw [hb]; exact stmt_pinned) hv' hw
       ((flat_parts σ stmtPre rfl).2.2.2.1.trans (stmt_calls σ)) (fun qs ↦ ?_) hK
       (fun h ↦ absurd hQ' (of_decide_eq_false h)) (fun h ↦ absurd h (by decide)) _
@@ -650,7 +546,7 @@ deployed frame sizes and certificates, by a tree of the statement's shape, poppi
 hints, exact at every node, within its shape's words: from the placed lemmas of `pcs_claim` and
 `pcs_open`. -/
 theorem pcsCompleteW_of_callees (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert) :
-    PcsCompleteW Deployed.fs cert pcsHints pcsT pcsB :=
+    PcsCompleteW Deployed.fs cert Prover.pcsStatementHints pcsT pcsB :=
   pcsCompleteW_of_placed (verify_lean_pcs_statement_placed hclaim hopen)
 
 end

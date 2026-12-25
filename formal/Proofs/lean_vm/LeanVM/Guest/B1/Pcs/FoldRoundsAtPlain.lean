@@ -74,9 +74,9 @@ noncomputable def plainKid (cert : FnId → V → ℕ) (a cur : ℕ) (S : Keccak
 theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} {fn : Fn}
     (hf : coreProgram.find? loop = some fn) (hps : fn.params = osParams 6)
     (hbody : fn.body = plainLoopBody loop) (hl : coreProgram.loop loop = true) {n : ℕ}
-    (hn : n < 2 ^ 32) (chE curE alE sqE : ℕ) (r : E × E × E) (rest : List (E × E × E))
-    (k a : ℕ) (S : KeccakState) (claim : E) (out : List E × E × KeccakState)
-    (hk : k + (rest.length + 1) = n) (hrun : foldRun 0 (r :: rest) S claim = some out)
+    (hn : n < 2 ^ 32) (chE curE alE sqE : ℕ) (r : E × E × E) (rest : List (E × E × E)) (k a : ℕ)
+    (S : KeccakState) (claim : E) (out : List E × E × KeccakState) (hk : k + (rest.length + 1) = n)
+    (hrun : foldRun 0 (r :: rest) S claim = some out)
     (htail : rest ≠ [] → ∀ (a' : ℕ) (S' : KeccakState) (claim' : E)
       (out' : List E × E × KeccakState), foldRun 0 rest S' claim' = some out' →
       CompleteAtLRDem fs cert κ loop

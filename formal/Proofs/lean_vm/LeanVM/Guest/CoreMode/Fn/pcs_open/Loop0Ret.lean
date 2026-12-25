@@ -17,6 +17,7 @@ public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.B1.Pcs.OpenBody
 public import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
@@ -41,6 +42,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Mem
     LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.EndExec
 open LeanVM.Guest.B1.Whir (FnIs osParams)
+open LeanVM.Guest.CoreMode.Own.opening_queries (callS_mem_walk)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -101,7 +103,7 @@ theorem loop0_ret_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body = 
   · -- level `l`: the iteration's call
     have hev : Ev.call fn_idx% «pcs_level__L0_L5» ([10, 15, 21, 5].map V.n)
         (([] : List ℕ).map V.n) ∈ esP :=
-      call_walk hP (mem_of_any (fun _ ↦ isCall_sound) hcall)
+      callS_mem_walk hP (mem_of_any (fun _ ↦ isCall_sound) hcall)
     refine .inr ⟨_, _, _, S0, List.mem_append_left _ hev, hlevel, ?_⟩
     rw [hpost0]
     have a10 : σ (.n 2) * gen ^ (pcsLv * l) = σ (.n 10) := by

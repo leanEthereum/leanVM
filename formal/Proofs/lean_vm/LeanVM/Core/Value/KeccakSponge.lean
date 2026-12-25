@@ -10,6 +10,7 @@ module
 public import LeanVM.Core.Value.KeccakLayout
 public import Spec.Verifier.Transcript
 public import LeanVM.Core.Word
+import LeanVM.Protocol.KeccakPad
 import LeanVM.ToMathlib.List
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.Ring
@@ -58,7 +59,8 @@ def absorbChunks : ℕ → KeccakState → List UInt8 → KeccakState
 def digestOf (S : KeccakState) : Digest256 :=
   #v[Keccak.lane S 0, Keccak.lane S 1, Keccak.lane S 2, Keccak.lane S 3]
 
-/-- The padded message Keccak-256 absorbs: its whole blocks, then the padded last block. -/
+/-- The padded message Keccak-256 absorbs: its whole blocks, then the padded last block,
+`padBytesWith` at `padFirst`. -/
 def padBytes (data : List UInt8) : List UInt8 :=
   data.take (rate * (data.length / rate)) ++ padBlock (data.drop (rate * (data.length / rate)))
 
@@ -324,68 +326,27 @@ theorem length_xorByte (cs : List E) (pos v : ℕ) : (xorByte cs pos v).length =
 theorem getD_padBlock (rest : List UInt8) (hr : rest.length < rate) {i : ℕ} (hi : i < rate) :
     (padBlock rest).getD i 0 =
       rest.getD i 0 ^^^ (if i = rest.length then 1 else 0) ^^^
-        (if i = rate - 1 then 0x80 else 0) := by
-  have hbase : (rest ++ List.replicate (rate - rest.length) 0)[i]? = some (rest.getD i 0) := by
-    by_cases h : i < rest.length
-    · rw [List.getElem?_append_left h, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
-      rfl
-    · rw [List.getElem?_append_right (by omega), List.getElem?_replicate,
-        ite_eq_left (by omega), getD_of_length_le (by omega)]
-  simp only [padBlock, List.getD_eq_getElem?_getD (l := List.modify _ _ _), List.getElem?_modify,
-    hbase, Option.map_eq_map, Option.map_some, Option.getD_some, padFirst, padLast]
-  have e1 : i = rest.length ↔ rest.length = i := eq_comm
-  have e2 : i = rate - 1 ↔ rate - 1 = i := eq_comm
-  simp only [e1, e2]
-  by_cases h1 : rest.length = i <;> by_cases h2 : rate - 1 = i <;>
-    simp [h1, h2]
+        (if i = rate - 1 then 0x80 else 0) :=
+  getD_padBlockWith padFirst rest hr hi
 
 theorem length_padBlock (rest : List UInt8) (hr : rest.length ≤ rate) :
-    (padBlock rest).length = rate := by
-  simp [padBlock]; omega
+    (padBlock rest).length = rate :=
+  length_padBlockWith padFirst rest hr
 
 /-- Byte `j` of the padded message: the message's, `0x01` at its length, `0x80` at the end. -/
 theorem getD_padBytes (data : List UInt8) {j : ℕ} (hj : j < rate * (data.length / rate + 1)) :
     (padBytes data).getD j 0 = data.getD j 0 ^^^ (if j = data.length then 1 else 0) ^^^
-      (if j = rate * (data.length / rate + 1) - 1 then 0x80 else 0) := by
-  have hq := Nat.mul_div_le data.length rate
-  have hq' : data.length < rate * (data.length / rate + 1) := by
-    have := Nat.lt_div_mul_add (a := data.length) (b := rate) (by simp [rate])
-    simp only [rate] at this ⊢; nlinarith
-  rw [padBytes]
-  by_cases hjq : j < rate * (data.length / rate)
-  · rw [getD_append_left' (by simp; omega), List.getD_eq_getElem?_getD, List.getElem?_take,
-      ite_eq_left hjq, ← List.getD_eq_getElem?_getD,
-      ite_eq_right (show ¬ j = data.length by omega),
-      ite_eq_right (show ¬ j = rate * (data.length / rate + 1) - 1 by simp only [rate] at *; omega)]
-    simp
-  · rw [getD_append_right' (by simp; omega), List.length_take, min_eq_left (by omega),
-      getD_padBlock _ (by simp only [List.length_drop, rate] at *; omega)
-        (by simp only [rate] at *; omega)]
-    rw [List.getD_drop, List.length_drop,
-      show rate * (data.length / rate) + (j - rate * (data.length / rate)) = j by omega]
-    have c1 : j - rate * (data.length / rate) = data.length - rate * (data.length / rate) ↔
-        j = data.length := by omega
-    have c2 : j - rate * (data.length / rate) = rate - 1 ↔
-        j = rate * (data.length / rate + 1) - 1 := by simp only [rate] at *; omega
-    simp only [c1, c2]
+      (if j = rate * (data.length / rate + 1) - 1 then 0x80 else 0) :=
+  getD_padBytesWith padFirst data hj
 
 theorem length_padBytes (data : List UInt8) :
-    (padBytes data).length = rate * (data.length / rate + 1) := by
-  have hq := Nat.mul_div_le data.length rate
-  have hr : data.length - rate * (data.length / rate) < rate := by
-    have := Nat.lt_div_mul_add (a := data.length) (b := rate) (by simp [rate])
-    simp only [rate] at *; omega
-  rw [padBytes, List.length_append, List.length_take, length_padBlock _ (by simp; omega)]
-  simp only [rate] at *; omega
+    (padBytes data).length = rate * (data.length / rate + 1) :=
+  length_padBytesWith padFirst data
 
 /-- Lists of equal length agreeing at every index are equal. -/
 theorem ext_getD {l l' : List UInt8} (hl : l.length = l'.length)
-    (h : ∀ j < l.length, l.getD j 0 = l'.getD j 0) : l = l' := by
-  apply List.ext_getElem hl
-  intro j h1 h2
-  have := h j h1
-  rwa [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
-    List.getElem?_eq_getElem h2, Option.getD_some, Option.getD_some] at this
+    (h : ∀ j < l.length, l.getD j 0 = l'.getD j 0) : l = l' :=
+  List.ext_getD 0 hl h
 
 /-- **The compiler's padded cells hold the padded message**: for `len ≤ 16 · n` bytes of `n`
 cells whose bytes past `len` are zero (the compiler requires a cell wholly past `len` to be a
@@ -444,13 +405,8 @@ theorem absorbChunks_take (n : ℕ) (S : KeccakState) (bs : List UInt8) :
 
 /-- A prefix of whole blocks passes through the padding. -/
 theorem padBytes_append (pre data : List UInt8) (n : ℕ) (h : pre.length = rate * n) :
-    padBytes (pre ++ data) = pre ++ padBytes data := by
-  have hl : (pre ++ data).length / rate = n + data.length / rate := by
-    rw [List.length_append, h, Nat.mul_comm, Nat.add_comm,
-      Nat.add_mul_div_right _ _ (by simp [rate]),
-      Nat.add_comm]
-  rw [padBytes, padBytes, hl, Nat.mul_add, ← h, List.take_length_add_append,
-    List.drop_length_add_append, List.append_assoc]
+    padBytes (pre ++ data) = pre ++ padBytes data :=
+  padBytesWith_append padFirst pre data n h
 
 /-- **Keccak-256 after a prefix of whole blocks**: the prefix's blocks, then the padded rest. -/
 theorem keccak256_append (pre data : List UInt8) (n : ℕ) (h : pre.length = rate * n) :

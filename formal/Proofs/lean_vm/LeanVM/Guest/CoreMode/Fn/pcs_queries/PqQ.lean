@@ -25,7 +25,6 @@ import LeanVM.Guest.B1.Opening.Marks
 import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Pcs.QueriesPre
-import LeanVM.Guest.B1.Pcs.PathFrames
 public import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Bits
@@ -214,10 +213,8 @@ theorem pqQ_main (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs
   have hpJ' :
       fm.params.map σ = [σ pqmCap, σ pqmFlags, σ pqmEqw, σ pqmQueries, σ pqmTabs, gen ^ n] := by
     rw [hpm, ← hN]; rfl
-  have hm := pcs_queries_sound pcsPath_bodySound_frames leafSound (1 - base) hw1 hw4 cd n hcd2 hcd8
-      (by omega) hκ r.img
-    r.img.read rfl _ V hU (fun _ _ _ h ↦ h) fm σ _ _ _ _ _ retsJ (by rw [e1]; exact hfm)
-        hpJ' hbJ hrecs hT
+  have hm := pcs_queries_sound (1 - base) hw1 hw4 cd n hcd2 hcd8 (by omega) hκ r.img r.img.read rfl
+    _ V hU (fun _ _ _ h ↦ h) fm σ _ _ _ _ _ retsJ (by rw [e1]; exact hfm) hpJ' hbJ hrecs hT
   obtain ⟨hinj, hcov⟩ := pq_marks hm (by show n < 2 ^ 64 - 1; omega)
   exact ⟨n, cd, hn1, hN, hrec, hinj, hcov⟩
 
@@ -305,10 +302,9 @@ theorem pqQ_next {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32)
     obtain rfl : n = j + 1 := by omega
     exact hg' (by rw [hgd, hx, hN, ← pow_succ]; exact e_add_eq_zero_iff.mpr rfl)
   -- the iteration's path and its record
-  obtain ⟨W, hWlt, hWrec⟩ := pqIter_rec (i := 1 - base) pcsPath_bodySound_frames leafSound hκ hrd hU
-    (fun _ _ _ h ↦ h) hw1 hw4 hcd2 hcd8 (by omega) (by omega)
-        (by rw [levelBase_one_sub hb]; exact hA) hnl hrecs hT hx
-    hjn hfirst hlen hws hin
+  obtain ⟨W, hWlt, hWrec⟩ := pqIter_rec (i := 1 - base) hκ hrd hU (fun _ _ _ h ↦ h) hw1 hw4 hcd2
+    hcd8 ⟨by omega, by rw [levelBase_one_sub hb]; exact hA, hnl, hrecs, hT, hx, hjn, hfirst, hlen,
+      hws, hin⟩
   rw [← hlen] at hWrec
   refine ⟨n, cd, j + 1, ws ++ [W],
       (List.range ws.length).map (fun k ↦ folds.getD k 0) ++ [σI pqFold],
@@ -351,9 +347,9 @@ theorem pqQ_path {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32)
   obtain ⟨p0, p1, p2, p3, p4, p5, -, -⟩ := hpar
   -- the iteration's block
   rw [pqLoopT, holdsList_append, holdsList_flatC (pqLoopA_flatC _ _)] at hbI
-  obtain ⟨q, hP⟩ := pqIter_pre (i := 1 - base) (cd := cd) leafSound hκ hrd hU (fun _ _ _ h ↦ h)
-      (by omega) (by omega)
-    (by rw [levelBase_one_sub hb]; exact hbI.1) hnl hrecs hT hx hjn hfirst hlen hws hin
+  obtain ⟨-, q, hP, -⟩ := pqIter_pre (i := 1 - base) (cd := cd) hκ hrd hU
+    ⟨by omega, by rw [levelBase_one_sub hb]; exact hbI.1, hnl, hrecs, hT, hx, hjn, hfirst, hlen,
+      hws, hin⟩
   exact ⟨cd, j, ws, folds, q, _, _, _, hcd2, hcd8, by rw [p0, p1, p2, p3, p4, p5]; exact hP⟩
 
 /-- **The level passes down**: to `pcs_queries` from its callers, from it to its loop, from one

@@ -253,15 +253,15 @@ theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoValid {fs : FnId → ℕ} {cer
 
 /-- **Route S**: every valid tree of `main_loop0`, `main_loop1`, `main_loop2` at `main`'s arguments, on a memory holding `main`'s words, pops `q`'s entries. -/
 structure MainPopsS (q : MainPops) : Prop where
-  l1 : (hm fs fp iv s w).nxd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp iv s w) →
+  dupX : (hm fs fp iv s w).nxd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp iv s w) →
     ∀ (t : Tree) rets, t.name = fn_idx% «main_loop0» → t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).nxd, (hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx] rets →
       t.pops coreProgram rd = q.p0 rd
-  l2 : (hm fs fp iv s w).nsd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp iv s w) →
+  dupS : (hm fs fp iv s w).nsd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp iv s w) →
     ∀ (t : Tree) rets, t.name = fn_idx% «main_loop1» → t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] rets →
       t.pops coreProgram rd = q.p1 rd
-  lp : (hm fs fp iv s w).npd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp iv s w) →
+  dupP : (hm fs fp iv s w).npd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp iv s w) →
     ∀ (t : Tree) rets, t.name = fn_idx% «main_loop2» → t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).npd, (hm fs fp iv s w).aPc, gen ^ (hm fs fp iv s w).npc] rets →
       t.pops coreProgram rd = q.pc rd
@@ -278,31 +278,31 @@ structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
   clp : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest__L3» (hLmain fs fp iv s w)
     [(hm fs fp iv s w).aPc, gen ^ (hm fs fp iv s w).npc]
     (Returns (digestCells (hm fs fp iv s w).pd)) p.Pp b.Bp
-  l3 : (hm fs fp iv s w).nrx ≠ 0 →
+  rawX : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hm fs fp iv s w).a117, (hm fs fp iv s w).a77])
       (Returns []) p.P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
-  l4 : (hm fs fp iv s w).nrs ≠ 0 →
+  rawS : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW]
       (Returns []) p.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)
-  lr : (hm fs fp iv s w).nrp ≠ 0 →
+  rawP : (hm fs fp iv s w).nrp ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).lpArgs 1) (Returns []) p.Pr b.Br
   dv : (hm fs fp iv s w).nd = 1 →
     CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).tabsW]
       (Returns (hm fs fp iv s w).daR) p.Pd b.Bd
-  l5 : (hm fs fp iv s w).nc ≠ 0 →
+  kidSt : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
-      ((hm fs fp iv s w).l5Args 1) (Returns []) p.P5 b.B5
-  l6 : (hm fs fp iv s w).nc ≠ 0 →
+      ((hm fs fp iv s w).kidStArgs 1) (Returns []) p.P5 b.B5
+  kidPf : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
-      ((hm fs fp iv s w).l6Args 1) (Returns []) p.P6 b.B6
+      ((hm fs fp iv s w).kidPfArgs 1) (Returns []) p.P6 b.B6
   ag : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,

@@ -1,11 +1,10 @@
 //! Real aggregations for the Lean differential check of the guest (`Proofs/lean_vm/cli/GuestDiff.lean`): per case,
 //! the node's statement, its IV and witness (`LeanVM.Node.NodeWitness`: every child's statement, fresh claim and
 //! raw proof, the raw signatures with their claims, the raw leanPCS statements with their claims and openings, the
-//! batching's hints), the streams `aggregate` installed, the public input and the
-//! run's memory size, as whitespace-separated tokens. Ported from the BLAKE2s-era `guest_diff`: Flock's claims are
-//! gone (a deferred and a fresh claim are a point and a value), and the installed streams are read through
-//! `aggregation/hints.rs`'s test-only `FORGE` hook (compiled into this crate's overlay, `build.rs`), which hands this
-//! module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff` writes
+//! batching's hints), the streams `aggregate` installed, the public input and the run's memory size, as
+//! whitespace-separated tokens. A deferred and a fresh claim are a point and a value. The installed streams are read
+//! through `aggregation/hints.rs`'s test-only `FORGE` hook (compiled into this crate's overlay, `build.rs`), which hands
+//! this module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff` writes
 //! `<dir>/<case>.txt` ([`run`]).
 //!
 //! The tokens: a field element is its three limbs in hex, a `K` word one hex token, a byte string one hex token, a

@@ -123,11 +123,10 @@ theorem winTabs_of_expTab {rd : Reader} {sqE : ℕ} (h : ReadsAt rd (ptr sqE) ex
 
 /-- **A valid node of a grinding helper at a valuation whose inlined grind's atoms are exact is
 exact at every node**, its rest's tree exact: its other computed hints are pinned. -/
-theorem grindNode_exact {bits : ℕ} {loop : FnId} {fn : Fn}
-    (hf : coreProgram.find? loop = some fn) (hbody : fn.body = grindLoopBody bits loop)
+theorem grindNode_exact {bits : ℕ} {loop : FnId} {fn : Fn} (hf : coreProgram.find? loop = some fn)
+    (hbody : fn.body = grindLoopBody bits loop)
     (hpin : Stmt.blockPinOk (fun a ↦ isComputed a && !isWin a) pinsAll []
-      (grindLoopBody bits loop) = true)
-    (hF : (grindLoopA bits).all LeanVM.Core.Stmt.flat = true)
+      (grindLoopBody bits loop) = true) (hF : (grindLoopA bits).all LeanVM.Core.Stmt.flat = true)
     (hD : (grindLoopA bits).all Tables.gwNoDisp = true) {rd : Reader} {σ : Val}
     {ks : List Memory.Tree} {args rets : List E}
     (hv : (Memory.Tree.node loop σ [] ks).Valid coreProgram rd args rets)
@@ -177,8 +176,8 @@ theorem grindNode_exact {bits : ℕ} {loop : FnId} {fn : Fn}
 honest ones: the caller's (`Lin`: the chain's pair, the sponge's run, the round's words, the
 challenge, the exponent table) or the chain's next pair `(chE + 2 (k + 1), d)`. -/
 theorem grindLoop_loadsAt {bits : ℕ} (hb : bits ∈ grindBitsDeployed) {rd : Reader} {σ : Val}
-    {k chE curE alE sqE a : ℕ} {S : KeccakState} {claim c w : E} {r : E × E × E}
-    {W as d : List E} {Lin : Main.Layout}
+    {k chE curE alE sqE a : ℕ} {S : KeccakState} {claim c w : E} {r : E × E × E} {W as d : List E}
+    {Lin : Main.Layout}
     (hLd : ((grindLoopA bits).filterMap Stmt.loadS).all (grindLoadOk bits) = true)
     (mPairL : (chE + 2 * k, [ptr a, claim]) ∈ Lin) (mSL : (a, cellsList S) ∈ Lin)
     (mWL : (curE + 3 * k, r.1 :: r.2.1 :: r.2.2 :: W) ∈ Lin) (mAL : (alE + k, c :: as) ∈ Lin)
@@ -277,10 +276,10 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 11 ≤ 
     (hf : coreProgram.find? loop = some fn) (hps : fn.params = osParams 6)
     (hbody : fn.body = grindLoopBody bits loop) (hl : coreProgram.loop loop = true)
     (hpin : Stmt.blockPinOk (fun a ↦ isComputed a && !isWin a) pinsAll []
-      (grindLoopBody bits loop) = true) {n : ℕ}
-    (hn : n < 2 ^ 32) (chE curE alE sqE : ℕ) (r : E × E × E) (rest : List (E × E × E))
-    (k a : ℕ) (S : KeccakState) (claim : E) (out : List E × E × KeccakState)
-    (hk : k + (rest.length + 1) = n) (hrun : foldRun bits (r :: rest) S claim = some out)
+      (grindLoopBody bits loop) = true) {n : ℕ} (hn : n < 2 ^ 32) (chE curE alE sqE : ℕ)
+    (r : E × E × E) (rest : List (E × E × E)) (k a : ℕ) (S : KeccakState) (claim : E)
+    (out : List E × E × KeccakState) (hk : k + (rest.length + 1) = n)
+    (hrun : foldRun bits (r :: rest) S claim = some out)
     (htail : rest ≠ [] → ∀ (a' : ℕ) (S' : KeccakState) (claim' : E)
       (out' : List E × E × KeccakState), foldRun bits rest S' claim' = some out' →
       CompleteAtLRDem fs cert κ loop

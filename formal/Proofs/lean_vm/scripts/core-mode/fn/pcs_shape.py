@@ -80,7 +80,7 @@ def row_fields(n, l):
     mu, capd, pair = _at(_tab('PCS_MU'), r), _at(_tab('PCS_CAPD'), r), _at(_tab('PCS_PAIR'), r)
     yr, B = _at(_tab('PCS_YR'), s), _C('RES_BATCH')
     return [q, q // B if B else 0, q % B if B else q, _sub(sqz, 2), sqz, _at(_tab('PCS_GRIND'), r), pair, _sub(w, 1),
-            w, _sub(mu, _C('PCS_MU_MIN')), mu, _sub(capd, _C('PCS_CAP_MIN')), 2 ** capd, _sub(levels_of(n), 2),
+            w, _sub(mu, _C('PCS_LEVEL_MU_MIN')), mu, _sub(capd, _C('PCS_CAP_MIN')), 2 ** capd, _sub(levels_of(n), 2),
             _sub(levels_of(n), 1), _sub(yr, 1), _sub(n, _C('PCS_FOLD_0')), s, l, _at(_tab('PCS_PAIR_DEPTH'), pair),
             capd, n, levels_of(n), yr]
 
@@ -332,3 +332,38 @@ def cur_sub(k, c, run):
     if curs is None or len(c[0]) != 1 or c[0][0][1] != 1 or c[0][0][0] not in dict(curs):
         return None
     return ('under', None, ('sub', c, run))
+
+
+# ---- the hooks of the functions that read the shape record ----
+
+
+def stream_hooks(names):
+    """The hooks `ghost` and `sub` of the functions `names`, which are passed the opening's stream (their `LK_LOOPS`): a
+    residual of the cursor family, its run the stream's (`cur_ghost`); and a read past one of the cursor values, a cell
+    of the stream's run under the site's path (`cur_sub`)."""
+    def ghost(k, r):
+        return fnrules.I.callee(k) in names and cur_ghost(fnrules.I.callee(k), r)
+
+    def sub(k, c):
+        import sem
+        if fnrules.I.callee(k) not in names or sem.lk_res_run(k) is None:
+            return None
+        return cur_sub(fnrules.I.callee(k), c, sem.lk_res_run(k))
+    return ghost, sub
+
+
+def rooted_hooks(names):
+    """The hooks `arm_root` and `res_filter` of the functions `names`, whose heap certificate is split at a selector
+    (their `split`). Each arm starts on the path holding its arm's condition (`HCert.rooted`): its residuals are stated
+    under it, for the rows family, which takes them at the rows of that arm. The residuals the solver states at it are
+    of a family: a fact of the pass that no family takes is left to the families' own facts, stated under the arm
+    (`callcres.fam_facts`)."""
+    def arm_root(k):
+        return fnrules.I.callee(k) in names
+
+    def res_filter(k, r):
+        if fnrules.I.callee(k) not in names:
+            return True
+        import callcres
+        return callcres.res_ok(k, [r])
+    return arm_root, res_filter

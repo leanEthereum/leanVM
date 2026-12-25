@@ -115,10 +115,9 @@ point, the closing point's coordinates `x` after the level's folds, each plus on
 cells of `acc`, the two it writes with the values `GluedOut` states. Its tree has the shape
 `gluedShp n i`, pops nothing and is exact at every node, within the shape's words. The folds are a
 function `fo` of the positions. -/
-theorem pcs_glued_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
-    (hi : i + 1 < levelCount n)
-    (d : LevelData) (x : List E) {lamInv scale : E} (hli : d.lam ≠ 0 → lamInv = d.lam⁻¹)
-    (hs : scale = d.lam * d.lam * d.lam ^ d.queries.length)
+theorem pcs_glued_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) (hi : i + 1 < levelCount n) (d : LevelData) (x : List E) {lamInv scale : E}
+    (hli : d.lam ≠ 0 → lamInv = d.lam⁻¹) (hs : scale = d.lam * d.lam * d.lam ^ d.queries.length)
     (hzl : d.oodPoint.length = levelVars n i) (hql : d.queries.length = levelQueries n i)
     (hfl : (d.folds i).length = d.queries.length) (hxl : x.length = levelVars n i) {fo : E → E}
     (hfo : ∀ k < levelQueries n i, (d.folds i).getD k 0 = fo (eOfNat (d.queries.getD k 0)))
@@ -137,10 +136,11 @@ theorem pcs_glued_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 
       a1 + d.lam * d.lam * d.batched i * x.prod]) ∈ Lin) :
     PlacedAt cert fn_idx% «pcs_glued» Lin [ptr lvE, ptr lsE, ptr ptsE, ptr pts1E, ptr accE]
       (Returns []) (gluedShp n i) [] := by
-  obtain ⟨-, hQlt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ :=
-    levelTables h16 h32 (show i < levelCount n by omega)
+  have hrow := levelTables h16 h32 (show i < levelCount n by omega)
+  have hQlt := hrow.queries_lt
+  have hmu := hrow.vars_bounds
   obtain ⟨hmu6, hmu27⟩ := hmu hi
-  have hQ14 := levelQueries_ge h16 h32 (show i < levelCount n by omega)
+  have hQ14 := (level_bounds h16 h32 (show i < levelCount n by omega)).1
   obtain ⟨m, hm⟩ : ∃ m, levelVars n i = m + 6 :=
     ⟨levelVars n i - 6, (Nat.sub_add_cancel hmu6).symm⟩
   have hm21 : m < 21 := by

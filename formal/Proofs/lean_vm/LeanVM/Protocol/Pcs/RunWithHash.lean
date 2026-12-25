@@ -42,6 +42,12 @@ def rootOfScalars (scalars : E × E) : Digest320 :=
   #v[scalars.1.c0.lane, scalars.1.c1.lane, scalars.1.c2.lane, scalars.2.c0.lane,
     scalars.2.c1.lane]
 
+/-- **A root as the two scalars it travels in** (`takeRoot`): its first three words, then its last
+two and a zero word. -/
+def rootScalars (root : Digest320) : E × E :=
+  (E.ofLimbs (K.ofLane root[0]) (K.ofLane root[1]) (K.ofLane root[2]),
+    E.ofLimbs (K.ofLane root[3]) (K.ofLane root[4]) 0)
+
 section Run
 
 variable {m : Type → Type} [Monad m] (H : Bytes → m Digest320) (F : KeccakState → m KeccakState)

@@ -8,9 +8,9 @@ module
 
 public import LeanVM.Guest.B1.Pcs.FinalKids
 public import LeanVM.Guest.B1.Pcs.FinalVal
-public import LeanVM.Guest.B1.Pcs.FlatGRBK
+public import LeanVM.Guest.B1.KeccakGkr.FlatGRBE
 public import LeanVM.Guest.B1.Pcs.FlatExact
-public import LeanVM.Guest.B1.Pcs.LevelBuf
+public import LeanVM.Guest.B1.Pcs.LevelAt
 public import LeanVM.Guest.B1.Place.ArmLay
 public import LeanVM.Guest.B1.Place.ArmKidsMem
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
@@ -30,11 +30,7 @@ returned.
 * `finalLoadOk`, `finalFlat_loads`, `final_loadsAt`: every load of the body is through the record,
   the shape or the inlined grind's table reads, and lies in the caller's words.
 * `final_exact`: the body's events are exact at the honest valuation.
-* `dispIn`, `dispOk_of_dispIn`, `finalFlat_disp`: the body's dispatches are in range.
-* `InRun`: a run inside an entry of a layout; a memory that holds the layout holds the run, and
-  the run's cells are in the layout's region.
-* `finalWinsE`, `finalWins_sub`, `finalWinPtr_eq`: a query's windows, inside the run of its
-  squeeze's decoder, at the pointer the positions' arm left in the records.
+* `finalFlat_disp`: the body's dispatches are on its three selectors.
 * `finalKidsG`: the eight callees, each on the words it reads.
 * **`final_hnode`**: `pcs_final` is complete at the frame pointer by its node at the honest
   valuation, its callees' trees of `FinalKidT`, within the words of `finalShp`.
@@ -160,13 +156,12 @@ theorem finalFlat_loads : (finalFlat.filterMap Stmt.loadS).all finalLoadOk = tru
 /-- **The body's loads lie in the caller's words**, at a valuation whose pointers are the honest
 ones: the record's start, the shape's two entries or the exponent table. -/
 theorem final_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE : ℕ} {w : E} {L : Layout}
-    {wlv w1 w5 : List E} (hlv : (lvE, wlv) ∈ L) (hlvl : wlv.length = 5)
-    (hlsq : (lsE + lsQ, w1) ∈ L) (h1l : w1.length = 1) (hls : (lsE + lsSqz, w5) ∈ L)
-    (h5l : w5.length = 5) (hsq : (sqE, expTabAllWords) ∈ L)
-    (s0 : σ (.n 0) = ptr lvE) (s1 : σ (.n 1) = ptr lsE)
+    {wlv w1 w5 : List E} (hlv : (lvE, wlv) ∈ L) (hlvl : wlv.length = 5) (hlsq : (lsE + lsQ, w1) ∈ L)
+    (h1l : w1.length = 1) (hls : (lsE + lsSqz, w5) ∈ L) (h5l : w5.length = 5)
+    (hsq : (sqE, expTabAllWords) ∈ L) (s0 : σ (.n 0) = ptr lvE) (s1 : σ (.n 1) = ptr lsE)
     (G : ∀ j, 2 ≤ j → j < gcLen queryGrind →
-      σ (.n (44 + j - 2)) = gcVals rd queryGrind w (ptr sqE * gen ^ winTabAt) j)
-    {q : V × ℕ} (hq : finalLoadOk q = true) :
+      σ (.n (44 + j - 2)) = gcVals rd queryGrind w (ptr sqE * gen ^ winTabAt) j) {q : V × ℕ}
+    (hq : finalLoadOk q = true) :
     ∃ j, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex j ∧ RegionL L j := by
   obtain ⟨v, off⟩ := q
   simp only [finalLoadOk, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hq
@@ -210,9 +205,8 @@ theorem finalPreB_noWin : finalPreB.all noWinS = true := rfl
 
 /-- **`pcs_final`'s events are exact at a valuation under which its body holds**, with the inlined
 grind's honest values on its own. -/
-theorem final_exact {C : CallRel} {rd rd0 : Reader} {σ : Val}
-    (hdo : ∀ s ∈ finalFlat, DispOk σ s) {kret : List E → Prop}
-    (hh : Stmt.HoldsList C rd σ finalBody False kret)
+theorem final_exact {C : CallRel} {rd rd0 : Reader} {σ : Val} (hdo : ∀ s ∈ finalFlat, DispOk σ s)
+    {kret : List E → Prop} (hh : Stmt.HoldsList C rd σ finalBody False kret)
     (hv : ∀ k, 2 ≤ k → k < gcLen queryGrind →
       σ (.n (44 + k - 2)) = gcVals rd0 queryGrind (σ (.n 41)) (σ (.n 3)) k) :
     ∀ e ∈ finalFlat.flatMap (flEvs σ), e.Exact rd σ := by
@@ -222,24 +216,6 @@ theorem final_exact {C : CallRel} {rd rd0 : Reader} {σ : Val}
     finalPreA_noWin finalPreB_noWin hdo (by rw [hbody]; exact hh) hv
 
 /-! ## The dispatches -/
-
-/-- A statement whose dispatch, if it is one, is on a value of `l`, with at least that value's
-count of arms. -/
-def dispIn (l : List (V × ℕ)) : Stmt → Bool
-  | .dispatch x fs _ _ => l.any fun p ↦ decide (p.1 = x) && decide (p.2 ≤ fs.length)
-  | _ => true
-
-/-- **A dispatch on a value that is `g^j` below its count is in range.** -/
-theorem dispOk_of_dispIn {σ : Val} {l : List (V × ℕ)}
-    (hl : ∀ p ∈ l, ∃ j < p.2, j < 2 ^ 64 - 1 ∧ σ p.1 = gen ^ j) {s : Stmt}
-    (h : dispIn l s = true) : DispOk σ s := by
-  cases s with
-  | dispatch x fs a r =>
-    simp only [dispIn, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-    obtain ⟨p, hp, rfl, hlen⟩ := h
-    obtain ⟨j, hj, h64, hx⟩ := hl p hp
-    exact dispOk_pow hx (lt_of_lt_of_le hj hlen) h64
-  | _ => trivial
 
 /-- The body dispatches on the grind's bits, the final polynomial's selector and the pair. -/
 theorem finalFlat_disp :
@@ -269,88 +245,6 @@ theorem finalFlat_callsAt (σ : Val) :
 /-- `pcs_final` is not a loop. -/
 theorem final_not_loop : coreProgram.loop fn_idx% «pcs_final» = false := by decide +kernel
 
-/-! ## Runs inside a layout -/
-
-/-- **A run inside an entry of a layout**: the words `q.2` from the address `q.1`. -/
-def InRun (L : Layout) (q : ℕ × List E) : Prop :=
-  ∃ b ys k, (b, ys) ∈ L ∧ q.1 = b + k ∧ ∀ j (hj : j < q.2.length), ys[k + j]? = some q.2[j]
-
-/-- An entry is a run inside itself. -/
-theorem InRun.self {L : Layout} {q : ℕ × List E} (h : q ∈ L) : InRun L q := by
-  obtain ⟨a, xs⟩ := q
-  exact ⟨a, xs, 0, h, rfl, fun j hj ↦ by
-    rw [Nat.zero_add]
-    exact List.getElem?_eq_getElem hj⟩
-
-/-- A memory that holds a layout holds the runs inside it. -/
-theorem InRun.reads {rd : Reader} {L : Layout} {q : ℕ × List E} (h : InRun L q)
-    (hm : MemL rd L) : ReadsAt rd (ptr q.1) q.2 := by
-  obtain ⟨b, ys, k, hb, hq, hy⟩ := h
-  obtain ⟨a, xs⟩ := q
-  obtain rfl : a = b + k := hq
-  exact readsAt_sub (memL_reads hm hb) hy
-
-/-- A cell of a run inside a layout is in the layout's region. -/
-theorem InRun.region {L : Layout} {q : ℕ × List E} (h : InRun L q) {i : ℕ} (h1 : q.1 ≤ i)
-    (h2 : i < q.1 + q.2.length) : RegionL L i := by
-  obtain ⟨b, ys, k, hb, hq, hy⟩ := h
-  have hlen : k + (i - q.1) < ys.length :=
-    (List.getElem?_eq_some_iff.mp (hy (i - q.1) (by omega))).1
-  exact ⟨_, hb, by show b ≤ i; omega, by show i < b + ys.length; omega⟩
-
-/-- A memory that holds three layouts holds a layout of runs inside them. -/
-theorem memL_of_subs {rd : Reader} {Lk A B C : Layout}
-    (h : ∀ q ∈ Lk, InRun A q ∨ InRun B q ∨ InRun C q) (hA : MemL rd A) (hB : MemL rd B)
-    (hC : MemL rd C) : MemL rd Lk :=
-  fun q hq ↦ (h q hq).elim (·.reads hA) fun h' ↦ h'.elim (·.reads hB) (·.reads hC)
-
-/-- The region of a layout of runs inside three layouts is in theirs. -/
-theorem region_of_subs {Lk A B C : Layout}
-    (h : ∀ q ∈ Lk, InRun A q ∨ InRun B q ∨ InRun C q) {i : ℕ} (hi : RegionL Lk i) :
-    RegionL A i ∨ RegionL B i ∨ RegionL C i := by
-  obtain ⟨q, hq, h1, h2⟩ := hi
-  rcases h q hq with h' | h' | h'
-  · exact Or.inl (h'.region h1 h2)
-  · exact Or.inr (Or.inl (h'.region h1 h2))
-  · exact Or.inr (Or.inr (h'.region h1 h2))
-
-private theorem fRegionL_nil {i : ℕ} (h : RegionL ([] : Layout) i) : False := by
-  obtain ⟨q, hq, -⟩ := h
-  exact absurd hq List.not_mem_nil
-
-private theorem fMemL_nil {rd : Reader} : MemL rd ([] : Layout) :=
-  fun _ h ↦ absurd h List.not_mem_nil
-
-private theorem m0 {α : Type} {a : α} {l : List α} : a ∈ a :: l := List.Mem.head _
-private theorem m1 {α : Type} {a b : α} {l : List α} : a ∈ b :: a :: l :=
-  List.Mem.tail _ m0
-private theorem m2 {α : Type} {a b c : α} {l : List α} : a ∈ c :: b :: a :: l :=
-  List.Mem.tail _ m1
-private theorem m3 {α : Type} {a b c d : α} {l : List α} : a ∈ d :: c :: b :: a :: l :=
-  List.Mem.tail _ m2
-private theorem m4 {α : Type} {a b c d e : α} {l : List α} : a ∈ e :: d :: c :: b :: a :: l :=
-  List.Mem.tail _ m3
-private theorem m5 {α : Type} {a b c d e f : α} {l : List α} :
-    a ∈ f :: e :: d :: c :: b :: a :: l :=
-  List.Mem.tail _ m4
-
-private theorem getLastD_concat' (ps : List ℕ) (q : ℕ) : (ps ++ [q]).getLastD 0 = q := by
-  simp [List.getLastD_eq_getLast?]
-
-private theorem list8 {α : Type} {l : List α} (h : l.length = 8) :
-    ∃ a b c d e f g h', l = [a, b, c, d, e, f, g, h'] := by
-  match l, h with
-  | [a, b, c, d, e, f, g, h'], _ => exact ⟨a, b, c, d, e, f, g, h', rfl⟩
-
-private theorem fOutsOk_length : ∀ {ks : List Kid} {outs : List (List E × Layout)},
-    OutsOk ks outs → outs.length = ks.length
-  | [], [], _ => rfl
-  | _ :: _, _ :: _, h => by
-    simp only [List.length_cons, Nat.add_right_cancel_iff]
-    exact fOutsOk_length h.2
-  | [], _ :: _, h => h.elim
-  | _ :: _, [], h => h.elim
-
 /-! ## The addresses -/
 
 /-- The stream's cursor after the fold rounds' words. -/
@@ -368,29 +262,6 @@ def fHsE (fp : ℕ) : ℕ := fMsgE fp + 2 ^ pcsYrCap
 /-- The query records' buffer. -/
 def fQE (fp : ℕ) : ℕ := fMsgE fp + 2 ^ pcsYrCap + 2 ^ pcsYrCap
 
-/-- **Query `s`'s windows' address**, the positions' arm entered at `p` with the helper's loop
-`loop`: inside the run of squeeze `s / (192 / d)`'s decoder. -/
-def finalWinsE (cert : FnId → V → ℕ) (n : ℕ) (loop : FnId) (p s : ℕ) : ℕ :=
-  sqEb LeanVM.Guest.Deployed.fs cert
-    (lpLvP (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1))) loop
-    (levelSqueezes n (levelCount n - 1))
-    (lpKidsAt LeanVM.Guest.Deployed.fs (pcsPositionsArms.getD (levelPair n (levelCount n - 1)) 0)
-      (levelSqueezes n (levelCount n - 1)) p) s
-
-/-- The pointer the positions' arm leaves for position `k` is to its windows. -/
-theorem finalWinPtr_eq (n : ℕ) (loop : FnId) (p k : ℕ) :
-    qwPtrAt cert
-        (dqwName (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1)))
-        (lpDecPos LeanVM.Guest.Deployed.fs
-          (pcsPositionsArms.getD (levelPair n (levelCount n - 1)) 0) loop
-          (levelSqueezes n (levelCount n - 1)) (levelDepth n (levelCount n - 1))
-          (levelCapDepth n (levelCount n - 1)) p
-          (k / (192 / levelDepth n (levelCount n - 1))))
-        (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1))
-        (k % (192 / levelDepth n (levelCount n - 1))) = ptr (finalWinsE cert n loop p k) := by
-  unfold qwPtrAt finalWinsE sqEb lpDecPos
-  exact (ptr_add _ _).symm
-
 /-- The final level's numbers: its index, its queries within its squeezes' positions, a position
 a squeeze at least, two squeezes at least. -/
 theorem final_numbers {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
@@ -400,48 +271,12 @@ theorem final_numbers {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
       1 ≤ 192 / levelDepth n (levelCount n - 1) ∧ 2 ≤ levelSqueezes n (levelCount n - 1) := by
   obtain ⟨hc2, -⟩ := levelCount_bounds h16 h32
   have hi : levelCount n - 1 < levelCount n := by omega
-  obtain ⟨-, -, -, -, hPlt, hPD, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
   have hc := finalFoldsOk h16 h32
   simp only [finalFoldsOkG, Bool.and_eq_true, decide_eq_true_eq] at hc
   exact ⟨hi, hc.1.1, hPD ▸ pairDepth_pos hPlt, levelSqueezes_two h16 h32 hi⟩
-
-/-- **A query's windows are inside the run of its squeeze's decoder**, among the runs the
-positions' arm hands back. -/
-theorem finalWins_sub {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest) (loop : FnId)
-    (p : ℕ) {s : ℕ} (hs : s < levelQueries n (levelCount n - 1)) :
-    InRun (lpRuns LeanVM.Guest.Deployed.fs cert
-        (pcsPositionsArms.getD (levelPair n (levelCount n - 1)) 0) loop
-        (levelSqueezes n (levelCount n - 1)) (levelDepth n (levelCount n - 1))
-        (levelCapDepth n (levelCount n - 1)) H.Q H.word p)
-      (finalWinsE cert n loop p s, levelWinsW n (levelCount n - 1)
-        (H.pos (levelDepth n (levelCount n - 1)) s)) := by
-  obtain ⟨-, hQsq, hper, -⟩ := final_numbers h16 h32
-  have hsq : s < levelSqueezes n (levelCount n - 1) *
-      sqPer (lpLvP (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1))) :=
-    lt_of_lt_of_le hs hQsq
-  have hj : s / (192 / levelDepth n (levelCount n - 1)) < levelSqueezes n (levelCount n - 1) :=
-    Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hsq)
-  refine ⟨_, _, (s % (192 / levelDepth n (levelCount n - 1))) *
-      qwN (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1)),
-    sqGroupRuns_mem (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
-      (lv := lpLvP (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1)))
-      (L := loop) (S0 := H.Q) (w := H.word) hj, rfl, fun t ht ↦ ?_⟩
-  have ht' : t < qwN (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1)) := by
-    simpa [levelWinsW] using ht
-  obtain ⟨-, hlt⟩ := sqEb_split
-    (lv := lpLvP (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1))) hsq ht'
-  show (qwRunList (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1))
-      (H.word (s / (192 / levelDepth n (levelCount n - 1)))))[
-      s % (192 / levelDepth n (levelCount n - 1)) *
-        qwN (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1)) + t]? = _
-  have hlt' : s % (192 / levelDepth n (levelCount n - 1)) *
-      qwN (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1)) + t <
-      192 / levelDepth n (levelCount n - 1) *
-        qwN (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1)) := hlt
-  rw [List.getElem?_eq_getElem (by simpa [qwRunList] using hlt')]
-  simp only [qwRunList, levelWinsW, List.getElem_map, List.getElem_range]
-  rw [qwRunW_at _ ht']
-  rfl
 
 /-! ## The callees' words -/
 
@@ -459,7 +294,8 @@ def fL1 (H : FinalHonest) (a0 cur1E fmsgE : ℕ) : Layout :=
 /-- The positions' words: the query nonce's permutation at `a1`, the positions and the windows'
 pointers in the records, the tables. -/
 def fL2 (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) (loop : FnId) (a1 qE sqE p : ℕ) : Layout :=
-  [(a1, cellsList H.Q), (qE, finalPosW H n), (qE + qWins, finalWinPtrs cert n loop p),
+  [(a1, cellsList H.Q), (qE, finalPosW H n),
+    (qE + qWins, levelWinPtrs cert n (levelCount n - 1) loop p),
     (sqE, expTabAllWords)]
 
 /-- The scaled copy's words. -/
@@ -468,12 +304,11 @@ def fL3 (H : FinalHonest) (n fmsgE hsE : ℕ) : Layout := [(fmsgE, H.fold), (hsE
 /-- The tree's words, the positions' arm entered at `p2`. -/
 def fL4 (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) (loop : FnId) (sqE ptE qE p2 : ℕ) : Layout :=
   [(sqE, expTabAllWords), (ptE, H.alphas),
-    (qE, (finalPosW H n).take (levelQueries n (levelCount n - 1))),
     (qE + qWins, (List.range (levelQueries n (levelCount n - 1))).map fun s ↦
-      ptr (finalWinsE cert n loop p2 s)),
+      ptr (levelWinsE cert n (levelCount n - 1) loop p2 s)),
     (qE + qMark, H.marks), (qE + qFold, H.folds (levelCount n - 1))] ++
   (List.range (levelQueries n (levelCount n - 1))).map fun s ↦
-    (finalWinsE cert n loop p2 s,
+    (levelWinsE cert n (levelCount n - 1) loop p2 s,
       levelWinsW n (levelCount n - 1) (H.pos (levelDepth n (levelCount n - 1)) s))
 
 /-- The queries' checks' words. -/
@@ -492,7 +327,8 @@ def fL7 (H : FinalHonest) (fmsgE tlE : ℕ) : Layout := [(fmsgE, H.fold), (tlE, 
 
 /-- The query records' buffer's words, the positions' arm entered at `p2`. -/
 def fBufW (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) (loop : FnId) (p2 : ℕ) : List E :=
-  levelQueriesW (finalPosW H n) (finalWinPtrs cert n loop p2) H.marks (H.folds (levelCount n - 1))
+  levelQueriesW (finalPosW H n) (levelWinPtrs cert n (levelCount n - 1) loop p2) H.marks
+    (H.folds (levelCount n - 1))
 
 /-- `pcs_final`'s three buffers, entered at `fp`. -/
 def fBufL (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) (loop : FnId) (fp p2 : ℕ) : Layout :=
@@ -502,18 +338,20 @@ def fBufL (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) (loop : FnId) 
 the marks within the third, the whole within the buffer. -/
 theorem fBuf_fit {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
     (loop : FnId) (p2 : ℕ) :
-    (finalPosW H n).length ≤ qWins ∧ (finalWinPtrs cert n loop p2).length ≤ qMark - qWins ∧
+    (finalPosW H n).length ≤ qWins ∧
+      (levelWinPtrs cert n (levelCount n - 1) loop p2).length ≤ qMark - qWins ∧
       H.marks.length ≤ qFold - qMark ∧ qWins ≤ qMark ∧ qMark ≤ qFold ∧
       (fBufW cert H n loop p2).length ≤ 4 * guest_const% LIG_POS_CAP ∧
       levelQueries n (levelCount n - 1) ≤ (finalPosW H n).length ∧
-      levelQueries n (levelCount n - 1) ≤ (finalWinPtrs cert n loop p2).length ∧
+      levelQueries n (levelCount n - 1) ≤ (levelWinPtrs cert n (levelCount n - 1) loop p2).length ∧
       H.marks.length = levelQueries n (levelCount n - 1) := by
   obtain ⟨hi, hQsq, -, -⟩ := final_numbers h16 h32
   have hfit := levelPos_fit h16 h32 hi
   have hpl : (finalPosW H n).length = levelSqueezes n (levelCount n - 1) *
       (192 / levelDepth n (levelCount n - 1)) := by simp [finalPosW]
-  have hwl : (finalWinPtrs cert n loop p2).length = levelSqueezes n (levelCount n - 1) *
-      (192 / levelDepth n (levelCount n - 1)) := by simp [finalWinPtrs]
+  have hwl : (levelWinPtrs cert n (levelCount n - 1) loop p2).length =
+      levelSqueezes n (levelCount n - 1) * (192 / levelDepth n (levelCount n - 1)) := by
+    simp [levelWinPtrs]
   have hml : H.marks.length = levelQueries n (levelCount n - 1) := by
     simp [FinalHonest.marks, hok.queries]
   have hfl : (H.folds (levelCount n - 1)).length = levelQueries n (levelCount n - 1) := by
@@ -529,14 +367,14 @@ theorem fBuf_fit {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (
 
 theorem fBuf_pos {n : ℕ} {H : FinalHonest} (loop : FnId) (fp p2 : ℕ) :
     InRun (fBufL cert H n loop fp p2) (fQE fp, finalPosW H n) :=
-  ⟨_, _, 0, m2, rfl, fun j hj ↦ by
+  ⟨_, _, 0, mem_at2, rfl, fun j hj ↦ by
     rw [Nat.zero_add]
     exact (levelQueriesW_pos _ _ _ _ hj).trans (List.getElem?_eq_getElem hj)⟩
 
 theorem fBuf_posQ {n : ℕ} {H : FinalHonest} (loop : FnId) (fp p2 : ℕ) :
     InRun (fBufL cert H n loop fp p2)
       (fQE fp, (finalPosW H n).take (levelQueries n (levelCount n - 1))) :=
-  ⟨_, _, 0, m2, rfl, fun j hj ↦ by
+  ⟨_, _, 0, mem_at2, rfl, fun j hj ↦ by
     have hj' : j < (finalPosW H n).length := by
       rw [List.length_take] at hj
       omega
@@ -545,39 +383,40 @@ theorem fBuf_posQ {n : ℕ} {H : FinalHonest} (loop : FnId) (fp p2 : ℕ) :
 
 theorem fBuf_wins {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
     (loop : FnId) (fp p2 : ℕ) :
-    InRun (fBufL cert H n loop fp p2) (fQE fp + qWins, finalWinPtrs cert n loop p2) := by
+    InRun (fBufL cert H n loop fp p2)
+      (fQE fp + qWins, levelWinPtrs cert n (levelCount n - 1) loop p2) := by
   obtain ⟨hp, -⟩ := fBuf_fit (cert := cert) h16 h32 hok loop p2
-  exact ⟨_, _, qWins, m2, rfl, fun j hj ↦
+  exact ⟨_, _, qWins, mem_at2, rfl, fun j hj ↦
     (levelQueriesW_wins _ _ _ _ hp hj).trans (List.getElem?_eq_getElem hj)⟩
 
 theorem fBuf_winsQ {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
     (loop : FnId) (fp p2 : ℕ) :
     InRun (fBufL cert H n loop fp p2)
       (fQE fp + qWins, (List.range (levelQueries n (levelCount n - 1))).map fun s ↦
-        ptr (finalWinsE cert n loop p2 s)) := by
+        ptr (levelWinsE cert n (levelCount n - 1) loop p2 s)) := by
   obtain ⟨hp, -, -, -, -, -, -, hqw, -⟩ := fBuf_fit (cert := cert) h16 h32 hok loop p2
-  refine ⟨_, _, qWins, m2, rfl, fun j hj ↦ ?_⟩
+  refine ⟨_, _, qWins, mem_at2, rfl, fun j hj ↦ ?_⟩
   have hjq : j < levelQueries n (levelCount n - 1) := by simpa using hj
-  have hjw : j < (finalWinPtrs cert n loop p2).length := by omega
-  show (levelQueriesW (finalPosW H n) (finalWinPtrs cert n loop p2) H.marks
+  have hjw : j < (levelWinPtrs cert n (levelCount n - 1) loop p2).length := by omega
+  show (levelQueriesW (finalPosW H n) (levelWinPtrs cert n (levelCount n - 1) loop p2) H.marks
       (H.folds (levelCount n - 1)))[qWins + j]? =
     some ((List.range (levelQueries n (levelCount n - 1))).map fun s ↦
-      ptr (finalWinsE cert n loop p2 s))[j]
-  rw [levelQueriesW_wins _ _ _ _ hp hjw, List.getElem?_eq_getElem hjw]
-  simp only [finalWinPtrs, List.getElem_map, List.getElem_range]
-  rw [finalWinPtr_eq]
+      ptr (levelWinsE cert n (levelCount n - 1) loop p2 s))[j]
+  rw [levelQueriesW_wins _ _ _ _ hp hjw,
+    levelWinPtrs_get (lt_of_lt_of_le hjq (final_numbers h16 h32).2.1)]
+  simp only [List.getElem_map, List.getElem_range]
 
 theorem fBuf_marks {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
     (loop : FnId) (fp p2 : ℕ) : InRun (fBufL cert H n loop fp p2) (fQE fp + qMark, H.marks) := by
   obtain ⟨hp, hw, -, hqm, -⟩ := fBuf_fit (cert := cert) h16 h32 hok loop p2
-  exact ⟨_, _, qMark, m2, rfl, fun j hj ↦
+  exact ⟨_, _, qMark, mem_at2, rfl, fun j hj ↦
     (levelQueriesW_marks _ _ _ _ hp hw hqm hj).trans (List.getElem?_eq_getElem hj)⟩
 
 theorem fBuf_folds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
     (loop : FnId) (fp p2 : ℕ) :
     InRun (fBufL cert H n loop fp p2) (fQE fp + qFold, H.folds (levelCount n - 1)) := by
   obtain ⟨hp, hw, hm, hqm, hmf, -⟩ := fBuf_fit (cert := cert) h16 h32 hok loop p2
-  exact ⟨_, _, qFold, m2, rfl, fun j hj ↦
+  exact ⟨_, _, qFold, mem_at2, rfl, fun j hj ↦
     (levelQueriesW_folds _ _ _ _ hp hw hm hqm hmf j).trans (List.getElem?_eq_getElem hj)⟩
 
 /-! ### Runs of the caller's words -/
@@ -651,8 +490,8 @@ variable {n : ℕ} {H : FinalHonest} {Lin B C : Layout} {fsE curE ptE sqE : ℕ}
 
 theorem fL0_sub (hfs : (fsE, cellsList H.S) ∈ Lin)
     (hcur : (curE, foldWords (levelFoldGrind n (levelCount n - 1)) H.rounds ++
-      (H.fold ++ [H.nn] ++ foldWords 0 H.crounds)) ∈ Lin)
-    (hpt : (ptE, H.alphas ++ H.tail) ∈ Lin) (hsq : (sqE, expTabAllWords) ∈ Lin) :
+      (H.fold ++ [H.nn] ++ foldWords 0 H.crounds)) ∈ Lin) (hpt : (ptE, H.alphas ++ H.tail) ∈ Lin)
+    (hsq : (sqE, expTabAllWords) ∈ Lin) :
     ∀ q ∈ fL0 H n fsE curE ptE sqE, InRun Lin q ∨ InRun B q ∨ InRun C q := by
   intro q hq
   simp only [fL0, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -664,8 +503,8 @@ theorem fL0_sub (hfs : (fsE, cellsList H.S) ∈ Lin)
 
 theorem fL1_sub (hok : H.Ok n)
     (hcur : (curE, foldWords (levelFoldGrind n (levelCount n - 1)) H.rounds ++
-      (H.fold ++ [H.nn] ++ foldWords 0 H.crounds)) ∈ Lin) {a0 fmsgE : ℕ}
-    (hB : (fmsgE, H.fold) ∈ B) (hC : (a0, cellsList H.S1) ∈ C) :
+      (H.fold ++ [H.nn] ++ foldWords 0 H.crounds)) ∈ Lin) {a0 fmsgE : ℕ} (hB : (fmsgE, H.fold) ∈ B)
+    (hC : (a0, cellsList H.S1) ∈ C) :
     ∀ q ∈ fL1 H a0 (fCur1 n curE) fmsgE, InRun Lin q ∨ InRun B q ∨ InRun C q := by
   intro q hq
   simp only [fL1, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -692,8 +531,8 @@ theorem fL3_sub (loop : FnId) (fp p2 : ℕ) :
   intro q hq
   simp only [fL3, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
-  · exact Or.inr (Or.inl (InRun.self m0))
-  · exact Or.inr (Or.inl (InRun.self m1))
+  · exact Or.inr (Or.inl (InRun.self List.mem_cons_self))
+  · exact Or.inr (Or.inl (InRun.self mem_at1))
 
 theorem fL4_sub (h16 : 16 ≤ n) (h32 : n ≤ 32) (hok : H.Ok n) (loop : FnId) (fp p2 : ℕ)
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hpt : (ptE, H.alphas ++ H.tail) ∈ Lin) :
@@ -706,14 +545,14 @@ theorem fL4_sub (h16 : 16 ≤ n) (h32 : n ≤ 32) (hok : H.Ok n) (loop : FnId) (
   intro q hq
   simp only [fL4, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map,
     List.mem_range] at hq
-  rcases hq with (rfl | rfl | rfl | rfl | rfl | rfl) | ⟨s, hs, rfl⟩
+  rcases hq with (rfl | rfl | rfl | rfl | rfl) | ⟨s, hs, rfl⟩
   · exact Or.inl (InRun.self hsq)
   · exact Or.inl (fPt_alphas hpt)
-  · exact Or.inr (Or.inl (fBuf_posQ loop fp p2))
   · exact Or.inr (Or.inl (fBuf_winsQ h16 h32 hok loop fp p2))
   · exact Or.inr (Or.inl (fBuf_marks h16 h32 hok loop fp p2))
   · exact Or.inr (Or.inl (fBuf_folds h16 h32 hok loop fp p2))
-  · exact Or.inr (Or.inr (finalWins_sub h16 h32 H loop p2 hs))
+  · exact Or.inr (Or.inr (levelWins_inRun loop p2 H.Q H.word
+      (lt_of_lt_of_le hs (final_numbers h16 h32).2.1)))
 
 theorem fL5_sub (h16 : 16 ≤ n) (h32 : n ≤ 32) (hok : H.Ok n) (loop : FnId) (fp p2 : ℕ) :
     ∀ q ∈ fL5 H n (fQE fp) (fHsE fp),
@@ -723,13 +562,12 @@ theorem fL5_sub (h16 : 16 ≤ n) (h32 : n ≤ 32) (hok : H.Ok n) (loop : FnId) (
   rcases hq with rfl | rfl | rfl
   · exact Or.inr (Or.inl (fBuf_posQ loop fp p2))
   · exact Or.inr (Or.inl (fBuf_folds h16 h32 hok loop fp p2))
-  · exact Or.inr (Or.inl (InRun.self m1))
+  · exact Or.inr (Or.inl (InRun.self mem_at1))
 
 theorem fL6_sub (hok : H.Ok n)
     (hcur : (curE, foldWords (levelFoldGrind n (levelCount n - 1)) H.rounds ++
-      (H.fold ++ [H.nn] ++ foldWords 0 H.crounds)) ∈ Lin)
-    (hpt : (ptE, H.alphas ++ H.tail) ∈ Lin) {a5 : ℕ}
-    (hC : (a5, cellsList (H.S5 (levelSqueezes n (levelCount n - 1)))) ∈ C) :
+      (H.fold ++ [H.nn] ++ foldWords 0 H.crounds)) ∈ Lin) (hpt : (ptE, H.alphas ++ H.tail) ∈ Lin)
+    {a5 : ℕ} (hC : (a5, cellsList (H.S5 (levelSqueezes n (levelCount n - 1)))) ∈ C) :
     ∀ q ∈ fL6 H n a5 (fCur2 n curE) (ptE + pcsFold),
       InRun Lin q ∨ InRun B q ∨ InRun C q := by
   intro q hq
@@ -746,7 +584,7 @@ theorem fL7_sub (hok : H.Ok n) (hpt : (ptE, H.alphas ++ H.tail) ∈ Lin) (loop :
   intro q hq
   simp only [fL7, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
-  · exact Or.inr (Or.inl (InRun.self m0))
+  · exact Or.inr (Or.inl (InRun.self List.mem_cons_self))
   · exact Or.inl (fPt_tail hok hpt)
 
 end Subs
@@ -863,8 +701,7 @@ theorem final_sigma {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest
     (hls : (lsE + lsSqz, [gen ^ (levelSqueezes n (levelCount n - 1) - 2),
       gen ^ levelFoldGrind n (levelCount n - 1), gen ^ levelPair n (levelCount n - 1),
       gen ^ (levelCapDepth n (levelCount n - 1) - pcsCapMin),
-      gen ^ (levelWindows n (levelCount n - 1) - 1)]) ∈ Lin)
-    (fmsg hs queries p1 p2 p3 p4 : E) :
+      gen ^ (levelWindows n (levelCount n - 1) - 1)]) ∈ Lin) (fmsg hs queries p1 p2 p3 p4 : E) :
     ∃ σ : Val,
       (osParams 5).map σ =
         [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ (residualVars n - 1)] ∧
@@ -884,22 +721,21 @@ theorem final_sigma {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest
 `finalShp`, it returns the closing claim and the polynomial at the closing challenges; its tree is
 the node at a valuation whose dispatches are in range, at the level's selectors, its path's events
 exact and its callees' trees of `FinalKidT`. -/
-theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest)
-    (hok : H.Ok n)
-    (htree : FinalTreeKid cert H n) {v : ℕ}
+theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    (H : FinalHonest) (hok : H.Ok n)
+    (htree : LevelTreeKid cert n (levelCount n - 1) H.openings H.alphas H.root
+      (H.pos (levelDepth n (levelCount n - 1)))) {v : ℕ}
     (hvS : (finalShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v)
     (lvE lsE ptE sqE fsE curE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hlv : (lvE, [ptr fsE, ptr curE, H.claim, (rootScalars H.root).1,
-      (rootScalars H.root).2]) ∈ Lin)
-    (hfs : (fsE, cellsList H.S) ∈ Lin)
+      (rootScalars H.root).2]) ∈ Lin) (hfs : (fsE, cellsList H.S) ∈ Lin)
     (hlsq : (lsE + lsQ, [gen ^ levelQueries n (levelCount n - 1)]) ∈ Lin)
     (hls : (lsE + lsSqz, [gen ^ (levelSqueezes n (levelCount n - 1) - 2),
       gen ^ levelFoldGrind n (levelCount n - 1), gen ^ levelPair n (levelCount n - 1),
       gen ^ (levelCapDepth n (levelCount n - 1) - pcsCapMin),
       gen ^ (levelWindows n (levelCount n - 1) - 1)]) ∈ Lin)
     (hcur : (curE, foldWords (levelFoldGrind n (levelCount n - 1)) H.rounds ++
-      (H.fold ++ [H.nn] ++ foldWords 0 H.crounds)) ∈ Lin)
-    (hpt : (ptE, H.alphas ++ H.tail) ∈ Lin) :
+      (H.fold ++ [H.nn] ++ foldWords 0 H.crounds)) ∈ Lin) (hpt : (ptE, H.alphas ++ H.tail) ∈ Lin) :
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 fn_idx% «pcs_final»
       (fun _ ↦ Lin)
       [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ (residualVars n - 1)]
@@ -911,13 +747,16 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
   -- the level's numbers
   obtain ⟨hi, hQsq, hper, hSq2⟩ := final_numbers h16 h32
   obtain ⟨-, hY1, hY5⟩ := levelVars_last h16 h32
-  obtain ⟨-, hQlt, -, hGlt, hPlt, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hQlt := hrow.queries_lt
+  have hGlt := hrow.grind_lt
+  have hPlt := hrow.pair_lt
   have hyi : residualVars n - 1 < pcsYrCap := by
     have : pcsYrCap = 5 := rfl
     omega
   -- the shape's words
   obtain ⟨vs, hvl, hvk, hv⟩ := finalShp_eval hvS
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, rfl⟩ := list8 hvl
+  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, rfl⟩ := list_eight hvl
   have hv0 := hvk 0 (by omega)
   have hv1 := hvk 1 (by omega)
   have hv2 := hvk 2 (by omega)
@@ -928,14 +767,16 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
   have hv7 := hvk 7 (by omega)
   -- the callees
   obtain ⟨q0, hq0⟩ := finalKid_runAt (j := 0) (by omega) hv0
-    (finalKid0 hR h16 h32 hok (Lin := fL0 H n fsE curE ptE sqE) m0 m1 m2 m3)
+    (finalKid0 hR h16 h32 hok (Lin := fL0 H n fsE curE ptE sqE) List.mem_cons_self mem_at1 mem_at2
+      mem_at3)
   have h1 : ∀ a0 fmsgE : ℕ, ∃ q : ℕ → ℕ,
       CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 ((finalKidNames n).getD 1 0)
         (fun _ ↦ fL1 H a0 (fCur1 n curE) fmsgE) [ptr a0, ptr (fCur1 n curE), ptr fmsgE]
         (fun fp rets L ↦ rets = [challengeOf H.Q, powLane H.Q] ++
             ofK (addressOfIndex (q fp)) :: [ptr (fCur1 n curE + (2 ^ residualVars n + 1))] ∧
           L = [(q fp, cellsList H.Q)]) (FinalKidT H.openings n) v1 :=
-    fun a0 fmsgE ↦ finalKid_runAt (j := 1) (by omega) hv1 (finalKid1 hR h16 h32 hok m0 m1 m2)
+    fun a0 fmsgE ↦ finalKid_runAt (j := 1) (by omega) hv1
+      (finalKid1 hR h16 h32 hok List.mem_cons_self mem_at1 mem_at2)
   choose q1 hq1 using h1
   obtain ⟨loop, hk2⟩ := finalKid2 hR h16 h32 H hv2
   have h5 : ∀ (p : ℕ) (t0 : E), ∃ i,
@@ -962,7 +803,8 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
         [ptr a5, ptr (fCur2 n curE), H.claim1, ptr (ptE + pcsFold)]
         (fun fp rets L ↦ rets = [] ++ ofK (addressOfIndex (q fp)) :: [H.claimF] ∧
           L = [(q fp, cellsList H.S2)]) (FinalKidT H.openings n) v6 :=
-    fun a5 ↦ finalKid_runAt (j := 6) (by omega) hv6 (finalKid6 hR h16 h32 hok m0 m1 m2)
+    fun a5 ↦ finalKid_runAt (j := 6) (by omega) hv6
+      (finalKid6 hR h16 h32 hok List.mem_cons_self mem_at1 mem_at2)
   choose q6 hq6 using h6
   have hfoldle : H.fold.length ≤ 2 ^ pcsYrCap := by
     rw [hok.fold]
@@ -992,39 +834,41 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
       (fun fp ↦ ?_) ?_)
     (fun rd t rets _ _ ⟨σ, ks, fp, ht, hdo, hex, hQ, hK⟩ ↦ ⟨σ, ks, _, ht, hdo, hex, hQ, hK⟩)) ?_
   · -- the fold rounds
-    simp only [getLastD_concat']
+    simp only [List.getLastD_concat]
     exact hq0
   · -- the message
-    simp only [getLastD_concat', List.dropLast_concat]
+    simp only [List.getLastD_concat, List.dropLast_concat]
     exact hq1 (fA0 q0 ps) (fMsgE fp)
   · -- the positions
-    simp only [getLastD_concat', List.dropLast_concat]
-    exact hk2 (fA1 q0 q1 fp ps) (fQE fp) sqE _ (fun _ ↦ m0) (fun _ ↦ m1) (fun _ ↦ m2)
-      (fun _ ↦ m3)
+    simp only [List.getLastD_concat, List.dropLast_concat]
+    exact hk2 (fA1 q0 q1 fp ps) (fQE fp) sqE _ (fun _ ↦ List.mem_cons_self) (fun _ ↦ mem_at1)
+      (fun _ ↦ mem_at2) (fun _ ↦ mem_at3)
   · -- the scaled copy
-    exact finalKid_at (j := 3) (by omega) hv3 (finalKid3 h16 h32 hok m0 m1)
+    exact finalKid_at (j := 3) (by omega) hv3 (finalKid3 h16 h32 hok List.mem_cons_self mem_at1)
   · -- the tree
     exact fun p ↦ finalKid_at (j := 4) (by omega) hv4
-      (finalKid4 htree (Lin := fL4 cert H n loop sqE ptE (fQE fp) ((ps ++ [p]).getD 2 0))
-        (winsE := finalWinsE cert n loop ((ps ++ [p]).getD 2 0))
-        (List.mem_append_left _ m0) (List.mem_append_left _ m1) (List.mem_append_left _ m2)
-        (List.mem_append_left _ m3) (List.mem_append_left _ m4) (List.mem_append_left _ m5)
+      (finalKid4 h16 h32 htree (Lin := fL4 cert H n loop sqE ptE (fQE fp) ((ps ++ [p]).getD 2 0))
+        (winsE := levelWinsE cert n (levelCount n - 1) loop ((ps ++ [p]).getD 2 0))
+        (List.mem_append_left _ List.mem_cons_self) (List.mem_append_left _ mem_at1)
+        (List.mem_append_left _ mem_at2) (List.mem_append_left _ mem_at3)
+        (List.mem_append_left _ mem_at4)
         (fun s hs ↦ List.mem_append_right _
           (List.mem_map.mpr ⟨s, List.mem_range.mpr hs, rfl⟩))) p
   · -- the queries' checks
-    exact finalKid_at (j := 5) (by omega) hv5 (finalKid5 h16 h32 hok m0 m1 m2)
+    exact finalKid_at (j := 5) (by omega) hv5
+      (finalKid5 h16 h32 hok List.mem_cons_self mem_at1 mem_at2)
   · -- the closing rounds
-    simp only [getLastD_concat', List.dropLast_concat]
+    simp only [List.getLastD_concat, List.dropLast_concat]
     exact hq6 (fA5 q0 q1 i5 fp ps)
   · -- the polynomial's evaluation
-    exact finalKid_at (j := 7) (by omega) hv7 (finalKid7 h16 h32 hok m0 m1)
+    exact finalKid_at (j := 7) (by omega) hv7 (finalKid7 h16 h32 hok List.mem_cons_self mem_at1)
   · -- the callees' words
     simp only [finalKidsG, kidsGBound, List.headD_cons, List.tail_cons, ↓reduceIte]
     omega
   · -- the honest valuation
     intro fp fps outs hlf _ ho rd hlow _ hB hLin hto
-    obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, rfl⟩ := list8 (hlf.trans rfl)
-    obtain ⟨o0, o1, o2, o3, o4, o5, o6, o7, rfl⟩ := list8 ((fOutsOk_length ho).trans rfl)
+    obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, rfl⟩ := list_eight (hlf.trans rfl)
+    obtain ⟨o0, o1, o2, o3, o4, o5, o6, o7, rfl⟩ := list_eight (ho.length.trans rfl)
     obtain ⟨ho0, ho1, ho2, ho3, ho4, ho5, ho6, ho7, -⟩ :
         (true = true → o0.1 = [] ++ ofK (addressOfIndex (q0 p0)) ::
             [ptr (fCur1 n curE), H.claim1] ∧ o0.2 = [(q0 p0, cellsList H.S1)]) ∧
@@ -1061,9 +905,9 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
     have S0 := fL0_sub (n := n) (H := H) (B := fBufL cert H n loop fp p2) (C := ([] : Layout)) hfs
       hcur hpt hsq
     have S1 := fL1_sub (B := fBufL cert H n loop fp p2) (C := [(q0 p0, cellsList H.S1)]) hok hcur
-      (a0 := q0 p0) (fmsgE := fMsgE fp) m0 m0
-    have S2 := fL2_sub (cert := cert) (C := [(q1 (q0 p0) (fMsgE fp) p1, cellsList H.Q)]) h16 h32 hok loop fp p2
-      hsq (a1 := q1 (q0 p0) (fMsgE fp) p1) m0
+      (a0 := q0 p0) (fmsgE := fMsgE fp) List.mem_cons_self List.mem_cons_self
+    have S2 := fL2_sub (cert := cert) (C := [(q1 (q0 p0) (fMsgE fp) p1, cellsList H.Q)]) h16 h32 hok
+      loop fp p2 hsq (a1 := q1 (q0 p0) (fMsgE fp) p1) List.mem_cons_self
     have S3 := fL3_sub (cert := cert) (n := n) (H := H) (Lin := Lin) (C := ([] : Layout)) loop fp p2
     have S4 := fL4_sub (cert := cert) h16 h32 hok loop fp p2 hsq hpt
     have S5 := fL5_sub (cert := cert) (Lin := Lin) (C := ([] : Layout)) h16 h32 hok loop fp p2
@@ -1076,21 +920,21 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
       simp only [finalKidsG, atAllG, Kid.lins, List.flatMap_cons, List.flatMap_nil,
         List.mem_append, List.not_mem_nil, or_false] at hq
       rcases hq with hq | hq | hq | hq | hq | hq | hq | hq
-      · exact memL_of_subs S0 hLin hB' fMemL_nil q hq
+      · exact memL_of_subs S0 hLin hB' memL_nil q hq
       · exact memL_of_subs S1 hLin hB' hm0 q hq
       · exact memL_of_subs S2 hLin hB' hm1 q hq
-      · exact memL_of_subs S3 hLin hB' fMemL_nil q hq
+      · exact memL_of_subs S3 hLin hB' memL_nil q hq
       · exact memL_of_subs S4 hLin hB' hm2 q hq
-      · exact memL_of_subs S5 hLin hB' fMemL_nil q hq
+      · exact memL_of_subs S5 hLin hB' memL_nil q hq
       · exact memL_of_subs S6 hLin hB' hm2 q hq
-      · exact memL_of_subs S7 hLin hB' fMemL_nil q hq
+      · exact memL_of_subs S7 hLin hB' memL_nil q hq
     · -- the callees read the caller's words, the buffers and earlier returned runs
       refine ⟨fun _ i hi ↦ ?_, fun _ i hi ↦ ?_, fun _ i hi ↦ ?_, fun _ i hi ↦ ?_,
         fun _ i hi ↦ ?_, fun _ i hi ↦ ?_, fun _ i hi ↦ ?_, fun _ i hi ↦ ?_, trivial⟩
       · rcases region_of_subs S0 hi with h | h | h
         · exact Or.inl (Or.inl h)
         · exact Or.inl (Or.inr (Or.inr h))
-        · exact (fRegionL_nil h).elim
+        · exact (regionL_nil h).elim
       · rcases region_of_subs S1 hi with h | h | h
         · exact Or.inl (Or.inl h)
         · exact Or.inl (Or.inr (Or.inr h))
@@ -1102,7 +946,7 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
       · rcases region_of_subs S3 hi with h | h | h
         · exact Or.inl (Or.inl h)
         · exact Or.inl (Or.inr (Or.inr h))
-        · exact (fRegionL_nil h).elim
+        · exact (regionL_nil h).elim
       · rcases region_of_subs S4 hi with h | h | h
         · exact Or.inl (Or.inl h)
         · exact Or.inl (Or.inr (Or.inr h))
@@ -1110,7 +954,7 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
       · rcases region_of_subs S5 hi with h | h | h
         · exact Or.inl (Or.inl h)
         · exact Or.inl (Or.inr (Or.inr h))
-        · exact (fRegionL_nil h).elim
+        · exact (regionL_nil h).elim
       · rcases region_of_subs S6 hi with h | h | h
         · exact Or.inl (Or.inl h)
         · exact Or.inl (Or.inr (Or.inr h))
@@ -1119,7 +963,7 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
       · rcases region_of_subs S7 hi with h | h | h
         · exact Or.inl (Or.inl h)
         · exact Or.inl (Or.inr (Or.inr h))
-        · exact (fRegionL_nil h).elim
+        · exact (regionL_nil h).elim
     · -- the valuation
       obtain ⟨σ, hargs, hh, hV, hG⟩ := final_sigma h16 h32 H hok hlow hLin hsq hlv hlsq hls
         (ptr (fMsgE fp)) (ptr (fHsE fp)) (ptr (fQE fp)) (ptr (q0 p0))
@@ -1137,13 +981,12 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
       have h10 : logG (σ (.n 10)) = levelPair n (levelCount n - 1) := by
         rw [e10]
         exact logG_gen_pow (lt_of_lt_of_le hPlt (by decide))
-      have hdo : ∀ s ∈ finalFlat, DispOk σ s := fun s hs ↦ dispOk_of_dispIn (fun p hp ↦ by
+      have hdo : ∀ s ∈ finalFlat, DispOk σ s := dispOk_of_dispIn (fun p hp ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
         rcases hp with rfl | rfl | rfl
         · exact ⟨_, hGlt, lt_of_lt_of_le hGlt (by decide), e8⟩
         · exact ⟨_, hyi, lt_of_lt_of_le hyi (by decide), e4⟩
-        · exact ⟨_, hPlt, lt_of_lt_of_le hPlt (by decide), e10⟩)
-        (List.all_eq_true.mp finalFlat_disp s hs)
+        · exact ⟨_, hPlt, lt_of_lt_of_le hPlt (by decide), e10⟩) finalFlat_disp
       have e94 : σ (.n 94) = gen ^ levelSqueezes n (levelCount n - 1) := by
         rw [hV.n94]
         show gen ^ (levelSqueezes n (levelCount n - 1) - 2 + 2) = _
@@ -1219,9 +1062,10 @@ theorem final_hnode (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 �
 
 /-- **`pcs_final` is complete, placed**, for `2^n` words on the accepted final level `H`, from its
 tree's placed statement, where `v` is the words of `finalShp`. -/
-theorem pcs_final_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
-    {H : FinalHonest}
-    (hok : H.Ok n) (htree : FinalTreeKid cert H n) {v : ℕ}
+theorem pcs_final_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)
+    (htree : LevelTreeKid cert n (levelCount n - 1) H.openings H.alphas H.root
+      (H.pos (levelDepth n (levelCount n - 1)))) {v : ℕ}
     (hv : (finalShp n (levelCount n - 1)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
     PcsFinalPlaced cert H n :=
   pcs_final_placed_of_node H (finalKidNames_nodup h16 h32) hv

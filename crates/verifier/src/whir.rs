@@ -24,7 +24,7 @@ pub const RESIDUAL_MAX_LOG: usize = 5;
 /// Before each level's query message: its positions and, below the final level, the level's lambda.
 pub const QUERY_GRINDING_BITS: u32 = 17;
 
-// A fold raises the rate by its size minus the domain's reduction (`derive_config`).
+// A fold raises the rate by its size minus the domain's reduction (`WhirConfig::new`).
 const _: () = assert!(RS_DOMAIN_INITIAL_REDUCTION_FACTOR <= INITIAL_FOLDING_FACTOR);
 const _: () = assert!(RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR <= SUBSEQUENT_FOLDING_FACTOR);
 // The recursion guest rotates the terminal point left by the lane fold to index it by witness coordinate, and the

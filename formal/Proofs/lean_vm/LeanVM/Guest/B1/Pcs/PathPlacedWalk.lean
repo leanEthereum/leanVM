@@ -612,7 +612,7 @@ theorem winKid_dem (hR : B1.VerifySub.DeployedRuns cert) (p : Walked) (leafE : �
       (rets = [ptr (winRunE cert p.leafIndex v ((ps ++ [fp]).getLastD 0))] ∧
         Lout = [(winRunE cert p.leafIndex v ((ps ++ [fp]).getLastD 0), winRunW p v)]) ∧ Ldem =
             []) _ _
-  simp only [dropLast_snoc, getLastD_snoc]
+  simp only [dropLast_snoc, List.getLastD_concat]
   exact h.mono (fun rd t hT ↦ hT.2) le_rfl
 
 /-- A window's results: the pointer to its run, the run's words, no demand. -/
@@ -623,7 +623,7 @@ theorem winKid_out {p : Walked} {leafE v : ℕ} {pre : List ℕ} {fp : ℕ} {r :
       Ld = [] := by
   have h' : (r = [ptr (winRunE cert p.leafIndex v ((pre ++ [fp]).getLastD 0))] ∧
       Lo = [(winRunE cert p.leafIndex v ((pre ++ [fp]).getLastD 0), winRunW p v)]) ∧ Ld = [] := h
-  rw [getLastD_snoc] at h'
+  rw [List.getLastD_concat] at h'
   exact ⟨h'.1.1, h'.1.2, h'.2⟩
 
 theorem winNodeE_take (q leafE : ℕ) (fps : List ℕ) (v : ℕ) :

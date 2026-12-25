@@ -39,10 +39,10 @@ abbrev spRet : List ℕ := [1]
 noncomputable def spPins : List ℕ := paramPins noPins nPasses (fn% «sp_layer»)
 
 /-- What `main_loop4`'s callees pin of their arguments. -/
-noncomputable def l3Sm (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then spPins else []
+noncomputable def rawSSm (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then spPins else []
 
 /-- What `main_loop4`'s callees require of their returned values. -/
-def l3Rp (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then spRet else []
+def rawSRp (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then spRet else []
 
 /-- **`sp_layer`'s bad values.** -/
 noncomputable def spBad : List Tag := badOf noPins noPins spRet nPasses (fn% «sp_layer»).body
@@ -51,7 +51,7 @@ noncomputable def spBad : List Tag := badOf noPins noPins spRet nPasses (fn% «s
 noncomputable def xBad : List Tag := badOf noPins noPins [] nPasses (fn% «main_loop3»).body
 
 /-- **`main_loop4`'s bad values.** -/
-noncomputable def lBad : List Tag := badOf l3Sm l3Rp [] nPasses (fn% «main_loop4»).body
+noncomputable def lBad : List Tag := badOf rawSSm rawSRp [] nPasses (fn% «main_loop4»).body
 
 /-! ## The bad values, by function -/
 
@@ -215,8 +215,8 @@ its predecessor ends in (`chkL_chain_from`): from fewer facts a check finds ever
 each chunk's claim (`lChunk`) says the chunk ends holding `lP` again. The last block holds the calls of
 `sp_layer` and the `ret` that pins their returned slots, whose facts the check finds there and `lP` lacks. -/
 
-/-- `l3Sm` with `sp_layer`'s pins written out (`spPins_eq`). -/
-def l3SmK (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then [4] else []
+/-- `rawSSm` with `sp_layer`'s pins written out (`spPins_eq`). -/
+def rawSSmK (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then [4] else []
 
 /-- `main_loop4`'s statements. -/
 noncomputable abbrev lBody : List Stmt := (fn% «main_loop4»).body
@@ -233,7 +233,7 @@ noncomputable def lLast : List Stmt := (pieces lLens lBody).2
 theorem lCs_length : lCs.length = 18 := by rw [lCs, pieces_length]; rfl
 
 /-- The needs before chunk `i` (`needsL`). -/
-noncomputable def lNF (i : ℕ) : List Tag := needsL l3SmK l3Rp [] [] (lCs.take i).flatten
+noncomputable def lNF (i : ℕ) : List Tag := needsL rawSSmK rawSRp [] [] (lCs.take i).flatten
 
 theorem lNF_zero : lNF 0 = [] := by rw [lNF, List.take_zero, List.flatten_nil]; rfl
 

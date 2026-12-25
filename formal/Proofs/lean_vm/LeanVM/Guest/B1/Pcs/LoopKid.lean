@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Budget.BoundedL
 public import LeanVM.Guest.Exact.Kids
 public import LeanVM.Guest.B1.Main.SpliceS
-import LeanVM.Guest.B1.Main.KidsT
+public import LeanVM.Guest.B1.Main.KidsT
 import LeanVM.Guest.Memory.GuestWf
 
 /-!
@@ -24,11 +24,13 @@ callee's tree and the rest of the loop's.
 
 * `popsExact_node2`: a valid node of two calls, with no entry of its own, whose entered callees'
   trees pop their entries and are exact (`PopsExact`), pops the two lists in order and is exact.
-* **`loop_stepKid`**: from the callee's completeness and, unless the iteration is the last, the
-  rest of the loop's (`CompleteAtLR`), both by trees that pop and are exact, the loop is complete
-  from the iteration, by a tree that pops the callee's entries then the rest's and is exact,
-  within its frame, the callee's words and the rest's. The valuation is given on each memory that
-  holds the caller's words.
+* **`loop_stepKidT`**: from the callee's completeness and, unless the iteration is the last, the
+  rest of the loop's (`CompleteAtLR`), by trees of two predicates, the loop is complete from the
+  iteration by a tree of a third that holds of a valid node of the two, within its frame, the
+  callee's words and the rest's. The valuation is given on each memory that holds the caller's
+  words.
+* `loop_stepKid`: the same by trees that pop and are exact, the iteration's popping the callee's
+  entries then the rest's.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -89,42 +91,48 @@ theorem popsExact_node2 {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **One iteration of a loop with one callee, on the rest of the loop.** The loop's body is the
-straight block `blk` and a `ret`, with no `HeapBuf`, `frameAddr` or witness hint; its two frames
-are its callee `g`'s and its own tail call's, on the condition `c0`. The callee is complete on
-the caller's words by a tree popping `p1`, exact; unless the iteration is the `last`, the rest of
-the loop is complete by a tree popping `p2`, exact, within `Bt` words. On each memory holding the
+/-- **One iteration of a loop with one callee, on the rest of the loop**, the trees' predicates
+given. The loop's body is the straight block `blk` and a `ret`, with no `HeapBuf`, `frameAddr` or
+witness hint; its two frames are its callee `g`'s and its own tail call's, on the condition `c0`.
+The callee is complete on the caller's words by a tree of `T1`; unless the iteration is the
+`last`, the rest of the loop is complete by a tree of `T2`, within `Bt` words; and a valid node of
+the two, which pops their entries in order, is of `T` (`hnode`). On each memory holding the
 caller's words a valuation of the body is given: its statements hold, the callee's and the tail
 call's words are the expected ones, the tail call is entered unless the iteration is the last,
 and the loads are in the caller's words. Then the loop is complete from this iteration by a tree
-popping `p1 ++ p2`, exact, within its frame, the callee's words and the rest's. -/
-theorem loop_stepKid {κ : ℕ} {f g : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+of `T`, within its frame, the callee's words and the rest's. -/
+theorem loop_stepKidT {κ : ℕ} {f g : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = true) {blk : List Stmt} (hb : fn.body = blk ++ [.ret []])
-    (hpin : Stmt.blockNextOk isComputed pinsInverse fn.body = true)
     (hst : blk.all Main.Stmt.straight = true) (hsz : blk.filterMap Main.Stmt.allocSz = [])
     (haddr : blk.filterMap Main.Stmt.addrS = []) {kargs krets targs : List V} {c0 : V}
     (hcl : blk.filterMap Main.Stmt.callS = [(none, g, kargs, krets), (some c0, f, targs, [])])
-    (hpop : blk.filterMap Main.Stmt.popS = [none, none])
-    {Lin : Layout} {args kA kR tA : List E} {p1 p2 : List Pop} {Bt Bp : ℕ} {last : Prop}
-    [Decidable last] (hp2 : last → p2 = [])
-    (htail : ¬ last → CompleteAtLR fs cert κ f Lin tA (Returns []) (PopsExact p2) (· ≤ Bt))
-    (hkid : CompleteAtDTBR fs cert κ g Lin kA (Returns kR) (PopsExact p1) Bp)
+    (hpop : blk.filterMap Main.Stmt.popS = [none, none]) {Lin : Layout} {args kA kR tA : List E}
+    {T1 T2 T : Reader → Memory.Tree → Prop} {Bt Bp : ℕ} {last : Prop} [Decidable last]
+    (hnode : ∀ {rd : Reader} {σ : Val} {bufs : List ℕ} {ks : List Memory.Tree}
+      {args rets : List E} {es : List Ev} {vs : List V},
+      (Memory.Tree.node f σ bufs ks).Valid coreProgram rd args rets →
+      walk σ fn.body = .ret es vs →
+      calls es = [⟨g, kargs, krets, true⟩, ⟨f, targs, [], decide (¬ last)⟩] →
+      (∀ qs : List (List Pop), splice rd σ es qs = qs.headD [] ++ qs.tail.headD []) →
+      KidsT [⟨g, kargs, krets, true⟩, ⟨f, targs, [], decide (¬ last)⟩] [T1 rd, T2 rd] ks →
+      T rd (Memory.Tree.node f σ bufs ks))
+    (htail : ¬ last → CompleteAtLR fs cert κ f Lin tA (Returns []) T2 (· ≤ Bt))
+    (hkid : CompleteAtDTBR fs cert κ g Lin kA (Returns kR) T1 Bp)
     (hσ : ∀ rd, LowDef κ rd → MemL rd Lin → ∃ σ : Val, fn.params.map σ = args ∧
       (∀ s ∈ blk, SlOk rd σ s) ∧ kargs.map σ = kA ∧ krets.map σ = kR ∧
       (σ c0 ≠ 0 ↔ ¬ last) ∧ targs.map σ = tA ∧
       ∀ q ∈ blk.filterMap B1.Stmt.loadS, ∃ i,
         (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧ RegionL Lin i) :
-    CompleteAtLR fs cert κ f Lin args (Returns []) (PopsExact (p1 ++ p2))
+    CompleteAtLR fs cert κ f Lin args (Returns []) T
       (· ≤ fs f + (if last then fs (tailKey f) else Bt) + Bp) := by
   -- the rest of the loop
   obtain ⟨Bt', hRest⟩ := completeAtLR_tail (fs := fs) (cert := cert) (g := f) (last := last) htail
   refine ⟨fs f + Bt', fun fp cur hcur ↦ ?_⟩
   -- the callee
   let ks : List Kid := [⟨g, true, kA, Lin, Returns kR⟩]
-  have hokB : KidsDTBR fs cert κ ks (fun rd ↦ [PopsExact p1 rd]) [Bp] := ⟨fun _ ↦ hkid, trivial⟩
+  have hokB : KidsDTBR fs cert κ ks (fun rd ↦ [T1 rd]) [Bp] := ⟨fun _ ↦ hkid, trivial⟩
   obtain ⟨Nk, Lk, outs, hNB, hoo, hW, hD, -, hKids⟩ :=
-    B1.kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) κ ks (fun rd ↦ [PopsExact p1 rd]) [Bp]
-      hokB cur
+    B1.kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) κ ks (fun rd ↦ [T1 rd]) [Bp] hokB cur
   have hNB' : Nk ≤ Bp := by
     refine hNB.trans ?_
     simp [ks, kidsBoundL]
@@ -164,8 +172,8 @@ theorem loop_stepKid {κ : ℕ} {f g : FnId} {fn : Fn} (hf : coreProgram.find? f
       [⟨g, kargs, krets, true⟩] ++ [⟨f, targs, [], decide (¬ last)⟩] := by
     rw [hpc, hcl, ← hg]
     rfl
-  have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := PopsExact p2 rd)
-    (Ts := [PopsExact p1 rd]) (fs := fs) (cert := cert) (σ := σ) (rd := rd)
+  have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := T2 rd) (Ts := [T1 rd]) (fs := fs)
+    (cert := cert) (σ := σ) (rd := rd)
     (R := RegionL Lin) (D := RegionL []) (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp)
     (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := args)
     (Dk := fun i ↦ (fun _ ↦ False) i ∨ B1.outRegion ks [o1] i)
@@ -188,11 +196,11 @@ theorem loop_stepKid {κ : ℕ} {f g : FnId} {fn : Fn} (hf : coreProgram.find? f
     obtain ⟨t, ht', ks', rfl, hk'⟩ := h
     refine ⟨_, ht', ?_⟩
     rw [hcalls] at hk'
-    exact popsExact_node2 hf hpin ht'.2.1 hw' hcalls
+    exact hnode ht'.2.1 hw' hcalls
       (fun qs ↦ by
         rw [Main.splice_straight _ hst, hpop]
         simp [Main.spliceS])
-      hk' (fun h' ↦ absurd h' (by simp)) (fun h' ↦ hp2 (by simpa using h'))
+      hk'
   · rw [hal]
     refine hKids rd σ _ _ _ ?_ hlow hLk ?_ (regionsOk_of fun kd hkd _ i hi ↦ ?_)
     · exact ⟨rfl, rfl, fun _ ↦ ⟨hka, hkr.trans (h1 rfl).1.symm⟩, trivial⟩
@@ -207,6 +215,31 @@ theorem loop_stepKid {κ : ℕ} {f g : FnId} {fn : Fn} (hf : coreProgram.find? f
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hA
     obtain ⟨i, hi, hr⟩ := hld q hq
     exact ⟨i, hi, Or.inr (Or.inl hr)⟩
+
+/-- **One iteration of a loop with one callee, on the rest of the loop, by trees that pop and are
+exact** (`loop_stepKidT`): the callee's tree pops `p1`, the rest's `p2`, nothing after the `last`
+iteration, and the iteration's pops `p1 ++ p2`. -/
+theorem loop_stepKid {κ : ℕ} {f g : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+    (hl : coreProgram.loop f = true) {blk : List Stmt} (hb : fn.body = blk ++ [.ret []])
+    (hpin : Stmt.blockNextOk isComputed pinsInverse fn.body = true)
+    (hst : blk.all Main.Stmt.straight = true) (hsz : blk.filterMap Main.Stmt.allocSz = [])
+    (haddr : blk.filterMap Main.Stmt.addrS = []) {kargs krets targs : List V} {c0 : V}
+    (hcl : blk.filterMap Main.Stmt.callS = [(none, g, kargs, krets), (some c0, f, targs, [])])
+    (hpop : blk.filterMap Main.Stmt.popS = [none, none]) {Lin : Layout} {args kA kR tA : List E}
+    {p1 p2 : List Pop} {Bt Bp : ℕ} {last : Prop} [Decidable last] (hp2 : last → p2 = [])
+    (htail : ¬ last → CompleteAtLR fs cert κ f Lin tA (Returns []) (PopsExact p2) (· ≤ Bt))
+    (hkid : CompleteAtDTBR fs cert κ g Lin kA (Returns kR) (PopsExact p1) Bp)
+    (hσ : ∀ rd, LowDef κ rd → MemL rd Lin → ∃ σ : Val, fn.params.map σ = args ∧
+      (∀ s ∈ blk, SlOk rd σ s) ∧ kargs.map σ = kA ∧ krets.map σ = kR ∧
+      (σ c0 ≠ 0 ↔ ¬ last) ∧ targs.map σ = tA ∧
+      ∀ q ∈ blk.filterMap B1.Stmt.loadS, ∃ i,
+        (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧ RegionL Lin i) :
+    CompleteAtLR fs cert κ f Lin args (Returns []) (PopsExact (p1 ++ p2))
+      (· ≤ fs f + (if last then fs (tailKey f) else Bt) + Bp) :=
+  loop_stepKidT hf hl hb hst hsz haddr hcl hpop
+    (fun hv hw hcs hsp hK ↦ popsExact_node2 hf hpin hv hw hcs hsp hK
+      (fun h' ↦ absurd h' (by simp)) (fun h' ↦ hp2 (by simpa using h')))
+    htail hkid hσ
 
 end
 end LeanVM.Guest.B1.Pcs

@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Pcs.TailRef
 public import LeanVM.Guest.Pcs.ShakeChain
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
-import Mathlib.Tactic.Linarith
 
 /-!
 # A tail's state, as a hash

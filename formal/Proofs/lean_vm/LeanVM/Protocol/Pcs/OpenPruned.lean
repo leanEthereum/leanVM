@@ -179,7 +179,9 @@ theorem pairUp_pruned (lookup : ℕ → Digest320) : ∀ (is : List ℕ) (rest :
       have hp : parentsOf (i :: (i + 1) :: tl) = i / 2 :: parentsOf tl := by
         unfold parentsOf
         rw [List.map_cons, List.map_cons, List.eraseDups_cons,
-          List.filter_cons_of_neg (by simp; omega), List.filter_eq_self.mpr]
+          List.filter_cons_of_neg (by
+            simp only [Bool.not_eq_eq_eq_not, Bool.not_true, beq_eq_false_iff_ne, ne_eq]; omega),
+          List.filter_eq_self.mpr]
         intro a ha
         obtain ⟨k, hk, rfl⟩ := List.mem_map.mp ha
         have := hjtl k hk
@@ -274,7 +276,10 @@ theorem climbLevelsWithHash_pruned (node : ℕ → ℕ → Digest320) : ∀ (h l
         (rest ++ (prunedSiblings node l h is).reverse.flatten) =
       some ((prunedLevels node l h is).1,
         (prunedLevels node l h is).2.map fun i ↦ (i, node (l + h) i), rest)
-  | 0, l, is, rest, _, _ => by simp [prunedSiblings, prunedLevels, climbLevelsWithHash]; rfl
+  | 0, l, is, rest, _, _ => by
+    show some (([] : List (List (ℕ × Digest320 × Digest320))), is.map (fun i ↦ (i, node l i)),
+        rest ++ []) = some ([], is.map (fun i ↦ (i, node l i)), rest)
+    rw [List.append_nil]
   | h + 1, l, is, rest, hasc, hnode => by
     have hup : ((parentsOf is).map fun p ↦ (p, node l (2 * p), node l (2 * p + 1))).map
         (fun p ↦ (p.1, H (digestBytes p.2.1 ++ digestBytes p.2.2))) =

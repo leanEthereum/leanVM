@@ -39,13 +39,13 @@ theorem claim_list_digest_exactFree : ∀ W ∈ B1.Digest.listFnsAll, ExactFreeG
 theorem da_verify_exactFree : ExactFreeG fn_idx% «da_verify» :=
   exactFreeG_of (j := idx% «da_verify») (by decide +kernel)
 
-theorem main_loop0_exactFree : ExactFreeG fn_idx% «main_loop0» :=
+theorem dupX_exactFree : ExactFreeG fn_idx% «main_loop0» :=
   exactFreeG_of (j := idx% «main_loop0») (by decide +kernel)
 
-theorem main_loop1_exactFree : ExactFreeG fn_idx% «main_loop1» :=
+theorem dupS_exactFree : ExactFreeG fn_idx% «main_loop1» :=
   exactFreeG_of (j := idx% «main_loop1») (by decide +kernel)
 
-theorem main_loop2_exactFree : ExactFreeG fn_idx% «main_loop2» :=
+theorem dupP_exactFree : ExactFreeG fn_idx% «main_loop2» :=
   exactFreeG_of (j := idx% «main_loop2») (by decide +kernel)
 
 /-- `main`'s own computed hints pass `pinsAll`. -/

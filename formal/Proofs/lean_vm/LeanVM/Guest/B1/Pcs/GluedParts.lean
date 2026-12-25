@@ -23,7 +23,6 @@ import LeanVM.Core.Value.Bits
 import LeanVM.Core.Lemmas
 import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
-import Mathlib.Tactic.Ring
 
 /-!
 # The helpers of `pcs_glued`
@@ -324,8 +323,7 @@ theorem brLoop0_sound {rd : Reader} {n : ℕ} (hn0 : 0 < n) (hn : n < ordG) (ac 
 /-- **The second loop, soundly**: entered from `1` behind its guard with the bound `g^n`,
 `0 < n < ord g`, each step divides by `pts[j]·invs[j]·nz + z`, writes the row's cell and
 multiplies the chain at `sc`. -/
-theorem brLoop1_sound {rd : Reader} {n : ℕ} (hn0 : 0 < n) (hn : n < ordG)
-    (pts invs row nz z sc : E)
+theorem brLoop1_sound {rd : Reader} {n : ℕ} (hn0 : 0 < n) (hn : n < ordG) (pts invs row nz z sc : E)
     (hg : 1 + gen ^ n ≠ 0 → coreProgram.Rel rd fn_idx% «pcs_basis_row_loop1»
       [1, gen ^ n, pts, invs, row, nz, z, sc] []) :
     ∀ j < n, ∃ c iv q s, LoadHolds rd pts j c ∧ LoadHolds rd invs j iv ∧
@@ -516,11 +514,10 @@ theorem basisDen_ne {c iv P : E} (hiv : iv ≠ 0) (hc : P ≠ 0 → c ≠ 0) :
 /-- **The two loops of `pcs_basis_row`, completely**, `0 < mu`, on a memory holding the challenges
 `X` at `pts`, nonzero inverses `I` at `invs`, the row's cells `dZv` and the two chains at `ac` and
 `sc`: each runs behind its guard. -/
-theorem basisRow_loops {rd : Reader} {pts row invs scale : E} {mu : ℕ} (hmu0 : 0 < mu)
-    {X I : ℕ → E} (hX : ∀ t < mu, LoadHolds rd pts t (X t))
-    (hI : ∀ t < mu, LoadHolds rd invs t (I t)) (hI0 : ∀ t < mu, I t ≠ 0)
-    (hrow : ∀ t < mu, LoadHolds rd row t
-      (dZv (X t) (I t) (zeroOf (∏ s ∈ Finset.range mu, X s))))
+theorem basisRow_loops {rd : Reader} {pts row invs scale : E} {mu : ℕ} (hmu0 : 0 < mu) {X I : ℕ → E}
+    (hX : ∀ t < mu, LoadHolds rd pts t (X t)) (hI : ∀ t < mu, LoadHolds rd invs t (I t))
+    (hI0 : ∀ t < mu, I t ≠ 0)
+    (hrow : ∀ t < mu, LoadHolds rd row t (dZv (X t) (I t) (zeroOf (∏ s ∈ Finset.range mu, X s))))
     {ac sc : E} (hac : ∀ j ≤ mu, LoadHolds rd ac j (∏ t ∈ Finset.range j, X t))
     (hsc : ∀ j ≤ mu, LoadHolds rd sc j (scale * ∏ t ∈ Finset.range j, (X t * I t))) :
     (IsInK (1 + gen ^ mu) ∧ (1 + gen ^ mu ≠ 0 →

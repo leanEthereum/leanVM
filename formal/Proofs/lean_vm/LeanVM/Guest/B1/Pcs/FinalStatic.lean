@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Pcs.FinalGlue
+public import LeanVM.Guest.B1.Pcs.FinalAt
 import LeanVM.Guest.B1.KeccakGkr.FlatGI
 import Mathlib.Tactic.IntervalCases
 

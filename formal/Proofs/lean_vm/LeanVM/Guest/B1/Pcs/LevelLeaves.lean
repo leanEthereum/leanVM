@@ -7,10 +7,14 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Placed
+public import LeanVM.Guest.B1.Pcs.LevelAt
+public import LeanVM.Guest.B1.Common.Layout
 public import LeanVM.Guest.B1.Pcs.RoundsPlaced
 public import LeanVM.Guest.B1.Pcs.LevelPartsC
 public import LeanVM.Guest.B1.Place.ArmFinal
 public import LeanVM.Guest.B1.Place.ArmKids
+public import LeanVM.Guest.B1.Place.ArmLay
+public import LeanVM.Guest.B1.Place.ArmKidsMem
 public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrind
 public import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 public import LeanVM.Guest.B1.Common.Spec
@@ -39,6 +43,9 @@ nothing and is exact at every node, within the leaf's bound.
 * `ood_noWit`, `ood_exactOk`, **`pcs_ood_placed`**: the out-of-domain point's arm
   (`squeeze_point_from`), a leaf returning the run of its last permutation, within a bound at least
   its frame.
+* `levelWinPtrs`, `levelWinsE`, `levelWinPtrs_get`, `levelWins_inRun`: the pointers the positions'
+  arm leaves in the query records, where a position's windows lie, and that they are a run inside
+  the arm's decoders' runs, at any level.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -81,9 +88,8 @@ words `w` (word `j ≥ 1` the challenge of the squeeze state `j`), on caller's w
 window table, the sponge's capacity and, in the records at `eq`, the positions and the pointers to
 the decoders' runs, the arm returns its last row's pointer and hands back its decoders' and its
 loop's runs, by a tree that is the leaf, pops nothing and is exact at every node. -/
-theorem pcs_positions_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
-    levelCount n)
-    {v : ℕ}
+theorem pcs_positions_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) (hi : i < levelCount n) {v : ℕ}
     (hv : (armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]).eval true wcertOf
       LeanVM.Guest.Deployed.fs = some v) :
     ∃ loop : FnId, ∀ (w : ℕ → E) (t0 : E) (S0 : KeccakState) (eq : ℕ) (tabs : E)
@@ -111,7 +117,10 @@ theorem pcs_positions_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (
             (pcsPositionsArms.getD (levelPair n i) 0) loop (levelSqueezes n i) (levelDepth n i)
             (levelCapDepth n i) S0 w fp)
         (PlacedT (armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]) []) v := by
-  obtain ⟨-, -, -, -, hPlt, hPD, hPC, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
+  have hPC := hrow.pairCap_eq
   have hchk := List.all_eq_true.mp pairCheck_all _ (List.mem_range.mpr hPlt)
   simp only [pairCheck, Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem, beq_iff_eq,
     Nat.ble_eq] at hchk
@@ -150,22 +159,14 @@ theorem pcs_positions_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (
   · rw [hp]
     exact SameStreams.refl _
 
-/-- A memory that holds a layout holds its entries. -/
-theorem memL_reads {rd : Reader} {L : Layout} {a : ℕ} {xs : List E} (h : MemL rd L)
-    (hm : (a, xs) ∈ L) : ReadsAt rd (ptr a) xs := h _ hm
-
-/-- An address inside an entry of a layout is in the layout's region. -/
-theorem regionL_memOf {L : Layout} {a : ℕ} {xs : List E} {j : ℕ} (hm : (a, xs) ∈ L)
-    (h1 : a ≤ j) (h2 : j < a + xs.length) : RegionL L j := ⟨_, hm, h1, h2⟩
-
 /-- **The positions' arm on explicit words**, at level `i` of `2^n` words, within the bound `v` of
 its leaf: with `loop` the helper's loop, on caller's words that hold, the arm entered at `p`, the
 run of the sponge `S0` at `rE`, in the records at `bufE` every squeeze's positions and, from
 `qWins`, the pointers to the arm's decoders' runs, and the tables at `sqE`, the arm draws its
 squeezes from `S0`, returns its last row's pointer and hands back its decoders' and its loop's
 runs. -/
-theorem pcs_positions_at (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
-    levelCount n) {v : ℕ}
+theorem pcs_positions_at (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) (hi : i < levelCount n) {v : ℕ}
     (hv : (armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]).eval true wcertOf
       LeanVM.Guest.Deployed.fs = some v) :
     ∃ loop : FnId, ∀ (S0 : KeccakState) (rE bufE sqE : ℕ) (L : ℕ → Layout),
@@ -192,7 +193,9 @@ theorem pcs_positions_at (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 
             (pcsPositionsArms.getD (levelPair n i) 0) loop (levelSqueezes n i) (levelDepth n i)
             (levelCapDepth n i) S0 (fun j ↦ challengeOf (sqStates S0 j)) p)
         (PlacedT (armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]) []) v := by
-  obtain ⟨-, -, -, -, hPlt, hPD, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
   have hper : 1 ≤ 192 / levelDepth n i := hPD ▸ pairDepth_pos hPlt
   have hlen : winTabAt + 256 ≤ expTabAllWords.length := by
     rw [length_expTabAllWords]
@@ -206,7 +209,7 @@ theorem pcs_positions_at (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 
   · exact ⟨⟨_, hpos p, Nat.le_add_right _ _, by
         rw [List.length_map, List.length_range]; omega⟩,
       ⟨_, hwins p, by omega, by rw [List.length_map, List.length_range]; omega⟩⟩
-  · refine ⟨sqE + winTabAt + t, ?_, regionL_memOf (hsq p) (by omega) (by omega)⟩
+  · refine ⟨sqE + winTabAt + t, ?_, regionL_of_mem (hsq p) (by omega) (by omega)⟩
     rw [ofK_addr_mul_gen_pow]
     exact Main.addr_ofK _ _
   · exact ⟨rE + o, Main.addr_ofK rE o, ⟨_, hrun p, by omega, by rw [cellsList_length]; omega⟩⟩
@@ -266,9 +269,8 @@ theorem ood_exactOk : ∀ a ∈ oodArms, ExactOk a := by
 leaf that is at least its frame: through the run of `S` at `t`, the point at `p` holding `z` and
 the `mu - 1` squeezes from `S`, it returns the pointer to the run of the state after them, in its
 frame, by a tree that is the leaf, pops nothing and is exact at every node. -/
-theorem pcs_ood_placed (hR : B1.VerifySub.DeployedRuns cert) {mu : ℕ} (hlo : pcsMuMin ≤ mu) (hhi : mu < pcsMuMin +
-    pcsMus) {v : ℕ}
-    (hB : LeanVM.Guest.Deployed.fs (spfName mu) ≤ v)
+theorem pcs_ood_placed (hR : B1.VerifySub.DeployedRuns cert) {mu : ℕ} (hlo : pcsMuMin ≤ mu)
+    (hhi : mu < pcsMuMin + pcsMus) {v : ℕ} (hB : LeanVM.Guest.Deployed.fs (spfName mu) ≤ v)
     (S : KeccakState) (t z p : E) (Lin : ℕ → Layout)
     (hM : ∀ fp rd, LowDef 16 rd → MemL rd (Lin fp) →
       Whir.RunHeld rd t S ∧ ReadsAt rd p (z :: ((⟨S, []⟩ : Fs).squeezeN (mu - 1)).1)) :
@@ -309,6 +311,61 @@ theorem pcs_ood_placed (hR : B1.VerifySub.DeployedRuns cert) {mu : ℕ} (hlo : p
       absurd hq List.not_mem_nil⟩,
     SameStreams.of_eq (pops_nil_of_noWitness (ood_noWit _ hmem) ht.2.1 ht.1 rd)⟩,
     every_exact_of_ok (ood_exactOk _ hmem) ht.2.1 ht.1⟩
+
+/-! ## A position's windows -/
+
+/-- **The windows' pointers the positions' arm leaves in the query records**, the arm entered at
+`p` with the helper's loop `loop`: position `k`'s is into the run of squeeze `k / (192 / d)`'s
+decoder. -/
+noncomputable def levelWinPtrs (cert : FnId → V → ℕ) (n i : ℕ) (loop : FnId) (p : ℕ) : List E :=
+  (List.range (levelSqueezes n i * (192 / levelDepth n i))).map fun k ↦
+    qwPtrAt cert (Whir.dqwName (levelDepth n i) (levelCapDepth n i))
+      (lpDecPos LeanVM.Guest.Deployed.fs (pcsPositionsArms.getD (levelPair n i) 0) loop
+        (levelSqueezes n i) (levelDepth n i) (levelCapDepth n i) p
+        (k / (192 / levelDepth n i)))
+      (levelDepth n i) (levelCapDepth n i) (k % (192 / levelDepth n i))
+
+/-- **Where position `s`'s windows lie**, the positions' arm entered at `p` with the helper's loop
+`loop`: in the run of squeeze `s / (192 / d)`'s decoder. -/
+noncomputable def levelWinsE (cert : FnId → V → ℕ) (n i : ℕ) (loop : FnId) (p s : ℕ) : ℕ :=
+  sqEb LeanVM.Guest.Deployed.fs cert (lpLvP (levelDepth n i) (levelCapDepth n i)) loop
+    (levelSqueezes n i)
+    (lpKidsAt LeanVM.Guest.Deployed.fs (pcsPositionsArms.getD (levelPair n i) 0)
+      (levelSqueezes n i) p) s
+
+/-- The pointer the arm leaves for position `s` is to its windows. -/
+theorem levelWinPtrs_get {n i : ℕ} {loop : FnId} {p s : ℕ}
+    (hs : s < levelSqueezes n i * (192 / levelDepth n i)) :
+    (levelWinPtrs cert n i loop p)[s]? = some (ptr (levelWinsE cert n i loop p s)) := by
+  unfold levelWinPtrs
+  rw [List.getElem?_map, List.getElem?_range hs]
+  exact congrArg some (ofK_addr_mul_gen_pow _ _)
+
+/-- **A position's windows are inside the run of its squeeze's decoder**, among the runs the
+positions' arm hands back, at any level: the squeezes `w` from the sponge `S0`. -/
+theorem levelWins_inRun {n i : ℕ} (loop : FnId) (p : ℕ) (S0 : KeccakState) (w : ℕ → E) {s : ℕ}
+    (hs : s < levelSqueezes n i * (192 / levelDepth n i)) :
+    InRun (lpRuns LeanVM.Guest.Deployed.fs cert (pcsPositionsArms.getD (levelPair n i) 0) loop
+        (levelSqueezes n i) (levelDepth n i) (levelCapDepth n i) S0 w p)
+      (levelWinsE cert n i loop p s, levelWinsW n i
+        (qwPosOf (levelDepth n i) (w (s / (192 / levelDepth n i)))
+          (s % (192 / levelDepth n i)))) := by
+  have hsq : s < levelSqueezes n i * sqPer (lpLvP (levelDepth n i) (levelCapDepth n i)) := hs
+  have hj : s / (192 / levelDepth n i) < levelSqueezes n i :=
+    Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hsq)
+  refine ⟨_, _, (s % (192 / levelDepth n i)) * qwN (levelDepth n i) (levelCapDepth n i),
+    sqGroupRuns_mem (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
+      (lv := lpLvP (levelDepth n i) (levelCapDepth n i)) (L := loop) (S0 := S0) (w := w) hj, rfl,
+    fun t ht ↦ ?_⟩
+  have ht' : t < qwN (levelDepth n i) (levelCapDepth n i) := by simpa [levelWinsW] using ht
+  obtain ⟨-, hlt⟩ := sqEb_split (lv := lpLvP (levelDepth n i) (levelCapDepth n i)) hsq ht'
+  show (qwRunList (levelDepth n i) (levelCapDepth n i) (w (s / (192 / levelDepth n i))))[
+      s % (192 / levelDepth n i) * qwN (levelDepth n i) (levelCapDepth n i) + t]? = _
+  have hlt' : s % (192 / levelDepth n i) * qwN (levelDepth n i) (levelCapDepth n i) + t <
+      192 / levelDepth n i * qwN (levelDepth n i) (levelCapDepth n i) := hlt
+  rw [List.getElem?_eq_getElem (by simpa [qwRunList] using hlt')]
+  simp only [qwRunList, levelWinsW, List.getElem_map, List.getElem_range]
+  rw [qwRunW_at _ ht']
 
 end
 end LeanVM.Guest.B1.Pcs

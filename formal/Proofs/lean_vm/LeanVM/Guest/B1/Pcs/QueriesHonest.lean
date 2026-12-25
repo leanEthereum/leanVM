@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.ShakePlaced
-public import LeanVM.Guest.B1.Pcs.RecChain
+public import LeanVM.Guest.B1.Pcs.PathTies
+public import LeanVM.Guest.B1.Common.Layout
 public import LeanVM.Guest.B1.Pcs.QueriesT
 public import LeanVM.Guest.B1.KeccakGkr.WinTab
 public import LeanVM.Guest.Pcs.Ties
@@ -21,8 +22,6 @@ record in the function's `links` buffer, a leaf whose node lies in a run of `pcs
 a run of a `shake_window` or `shake_part` frame for each window it hashes. The placed lemmas give
 these as layouts, addresses and words.
 
-* `SubRun L e ws`: the words `ws` lie in the layout `L` from the address `e`, inside one entry;
-  `SubRun.reads`, `SubRun.region`: a memory that holds `L` holds them, in `L`'s region.
 * `Lvl`: a level's walk: its window count, cap depth, walked paths, queries and folds.
   `Adr`: where its callers' words lie; `Pos`: where its own runs lie.
 * `winsWords`, `recTail`, `recWords`, `Lvl.runs`, `Lvl.runW`: a position's windows, a record's
@@ -44,58 +43,6 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 open LeanPcs
 
 @[expose] public noncomputable section
-
-/-! ## Words inside a layout's entry -/
-
-/-- **The words `ws` lie in the layout `L` from the address `e`**, inside one entry. -/
-def SubRun (L : Main.Layout) (e : ℕ) (ws : List E) : Prop :=
-  ∃ q ∈ L, ∃ k, e = q.1 + k ∧ ws <+: q.2.drop k
-
-theorem SubRun.of_mem {L : Main.Layout} {e : ℕ} {ws : List E} (h : (e, ws) ∈ L) : SubRun L e ws :=
-  ⟨(e, ws), h, 0, rfl, List.prefix_rfl⟩
-
-theorem SubRun.mono {L L' : Main.Layout} {e : ℕ} {ws : List E} (h : SubRun L e ws)
-    (hL : ∀ q ∈ L, q ∈ L') : SubRun L' e ws :=
-  let ⟨q, hq, k, he, hp⟩ := h
-  ⟨q, hL q hq, k, he, hp⟩
-
-/-- A part of words that lie in a layout lies in it. -/
-theorem SubRun.sub {L : Main.Layout} {e : ℕ} {ws ws' : List E} (h : SubRun L e ws) {k : ℕ}
-    (hs : ws' <+: ws.drop k) : SubRun L (e + k) ws' := by
-  obtain ⟨q, hq, k0, rfl, t, ht⟩ := h
-  refine ⟨q, hq, k0 + k, by omega, hs.trans ?_⟩
-  rw [← List.drop_drop, ← ht, List.drop_append]
-  exact List.prefix_append _ _
-
-/-- **A memory that holds the layout holds the words.** -/
-theorem SubRun.reads {L : Main.Layout} {e : ℕ} {ws : List E} (h : SubRun L e ws) {rd : Reader}
-    (hm : MemL rd L) : ReadsAt rd (ptr e) ws := by
-  obtain ⟨q, hq, k, rfl, t, ht⟩ := h
-  intro i hi
-  have hlen : k + i < q.2.length := by
-    have := congrArg List.length ht
-    rw [List.length_append, List.length_drop] at this
-    omega
-  have e1 : ws[i] = q.2[k + i] := by
-    have h1 : (ws ++ t)[i]? = (q.2.drop k)[i]? := by rw [ht]
-    rw [List.getElem?_append_left hi, List.getElem?_drop, List.getElem?_eq_getElem hi,
-      List.getElem?_eq_getElem hlen] at h1
-    exact Option.some.inj h1
-  rw [e1, VerifySub.ptr_add, loadHolds_mul_gen_pow]
-  exact hm q hq (k + i) hlen
-
-/-- **The words lie in the layout's region.** -/
-theorem SubRun.region {L : Main.Layout} {e : ℕ} {ws : List E} (h : SubRun L e ws) {i : ℕ}
-    (hi : i < ws.length) : RegionL L (e + i) := by
-  obtain ⟨q, hq, k, rfl, t, ht⟩ := h
-  have := congrArg List.length ht
-  rw [List.length_append, List.length_drop] at this
-  exact ⟨q, hq, by omega, by omega⟩
-
-/-- A load of word `k` of words that lie in a layout. -/
-theorem SubRun.load {L : Main.Layout} {e : ℕ} {ws : List E} (h : SubRun L e ws) {rd : Reader}
-    (hm : MemL rd L) {k : ℕ} (hk : k < ws.length) : LoadHolds rd (ptr e) k ws[k] :=
-  h.reads hm k hk
 
 /-! ## A level's walk and where it lies -/
 
@@ -204,16 +151,16 @@ it; the windows pointer `0` of the record before the first; the run pointers and
 paths before it; under a tie that reaches the cap, the cap leaf's node and its flag. -/
 structure PathIn (L : Main.Layout) (X : Lvl) (A : Adr) (P : Pos) (j : ℕ) : Prop where
   tabs : (A.sqE, expTabAllWords) ∈ L
-  wins : ∀ k ≤ j, SubRun L (A.winsE k) (winsWords X.w X.cd (X.path k).leafIndex)
-  leaf : ∀ k ≤ j, SubRun L (P.leafE k) (digestOdd ((X.path k).nodes.getD 0 default))
-  tail : ∀ k ≤ j, SubRun L (A.recE k + recWins) (X.recTail A P k)
-  first : SubRun L (A.linksE + recWins) [0]
-  ptrs : ∀ k < j, ∀ v < X.runs k, SubRun L (A.recE k + v) [ptr (P.runE k v)]
-  runs : ∀ k < j, ∀ v < X.runs k, SubRun L (P.runE k v) (X.runW k v)
+  wins : ∀ k ≤ j, InRun L (A.winsE k, winsWords X.w X.cd (X.path k).leafIndex)
+  leaf : ∀ k ≤ j, InRun L (P.leafE k, digestOdd ((X.path k).nodes.getD 0 default))
+  tail : ∀ k ≤ j, InRun L (A.recE k + recWins, X.recTail A P k)
+  first : InRun L (A.linksE + recWins, [0])
+  ptrs : ∀ k < j, ∀ v < X.runs k, InRun L (A.recE k + v, [ptr (P.runE k v)])
+  runs : ∀ k < j, ∀ v < X.runs k, InRun L (P.runE k v, X.runW k v)
   cap : tieReaches (X.path j).tie →
-    SubRun L (A.capE + 3 * capIdx X.w (X.path j).leafIndex)
-      (digestOdd ((X.path j).nodes.getD (qw * X.w) default)) ∧
-    SubRun L (A.flagsE + capIdx X.w (X.path j).leafIndex) [1]
+    InRun L (A.capE + 3 * capIdx X.w (X.path j).leafIndex,
+      digestOdd ((X.path j).nodes.getD (qw * X.w) default)) ∧
+    InRun L (A.flagsE + capIdx X.w (X.path j).leafIndex, [1])
 
 /-- **`pcs_path`'s arguments** at path `j`. -/
 def pathArgs (A : Adr) (P : Pos) (j : ℕ) : List E :=

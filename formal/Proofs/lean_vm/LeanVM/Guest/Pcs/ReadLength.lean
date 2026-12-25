@@ -29,26 +29,17 @@ namespace LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
 
-/-- A commitment of at most `27` levels and `96` words a row; any other operation. -/
-def CommitFit : Op → Prop
-  | .commit h _ r => h ≤ 27 ∧ r ≤ 96
-  | _ => True
-
-/-- `CommitFit`, decided. -/
-def commitFitB : Op → Bool
+/-- Whether an operation is a commitment of at most `27` levels and `96` words a row, or any other
+operation. -/
+def commitFit : Op → Bool
   | .commit h _ r => decide (h ≤ 27 ∧ r ≤ 96)
   | _ => true
-
-theorem commitFit_of_commitFitB {op : Op} (h : commitFitB op = true) : CommitFit op := by
-  cases op with
-  | commit ht w r => exact of_decide_eq_true (p := ht ≤ 27 ∧ r ≤ 96) h
-  | _ => trivial
 
 /-- **The walk's bytes, whatever it is given**: along a skeleton whose commitments have at most
 `27` levels and `96` words a row, from roots of such commitments, at most `24` bytes a scalar of
 the skeleton and `1848 = 8 * 96 + 40 * 27` an opening. -/
 theorem length_skelBytesF_le : ∀ (sk : List Op) (roots : List (Digest320 × ℕ × ℕ × ℕ))
-    (xs : List E) (os : List (List Opening)), (∀ op ∈ sk, CommitFit op) →
+    (xs : List E) (os : List (List Opening)), (∀ op ∈ sk, commitFit op = true) →
     (∀ e ∈ roots, e.2.1 ≤ 27 ∧ e.2.2.2 ≤ 96) →
     (skelBytesF sk roots xs os).1.length + (skelBytesF sk roots xs os).2.length ≤
       24 * skScalars sk + 1848 * (os.map List.length).sum := by
@@ -83,7 +74,7 @@ theorem length_skelBytesF_le : ∀ (sk : List Op) (roots : List (Digest320 × �
       rcases xs with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
       · simp [skelBytesF]
       · simp [skelBytesF]
-      · have hc : ht ≤ 27 ∧ r ≤ 96 := hsk _ List.mem_cons_self
+      · have hc : ht ≤ 27 ∧ r ≤ 96 := of_decide_eq_true (hsk _ List.mem_cons_self)
         have := ih' (roots ++ [(rootOfScalars (x0, x1), ht, w, r)]) xs os fun e he ↦ by
           rcases List.mem_append.1 he with he | he
           · exact hr e he
@@ -109,8 +100,8 @@ theorem length_skelBytesF_le : ∀ (sk : List Op) (roots : List (Digest320 × �
           rw [List.length_append, List.map_cons, List.sum_cons]
           omega
 
-theorem skOpen_commitFit_all :
-    (List.range' 16 17).all (fun n ↦ (skOpen n).all commitFitB) = true := by decide +kernel
+private theorem skOpen_commitFit_all :
+    (List.range' 16 17).all (fun n ↦ (skOpen n).all commitFit) = true := by decide +kernel
 
 /-- **The proof written from any scalars and openings is short**: for `16 ≤ n ≤ 32`, at most
 `24 * openScalars n` bytes and `1848` an opening of `os`. -/
@@ -121,9 +112,7 @@ theorem length_proofOfRead_count_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) 
   have hd := (level_bounds h16 h32 (i := 0) (by have := levelCount_bounds h16 h32; omega)).2.2.2.2
   have hall := List.all_eq_true.mp skOpen_commitFit_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)
   rw [proofOfRead, List.length_append]
-  exact length_skelBytesF_le _ _ xs os
-    (fun op hop ↦ commitFit_of_commitFitB (List.all_eq_true.mp hall op hop))
-    fun e he ↦ by
+  exact length_skelBytesF_le _ _ xs os (List.all_eq_true.mp hall) fun e he ↦ by
       obtain rfl := List.mem_singleton.1 he
       exact ⟨hd, by norm_num⟩
 

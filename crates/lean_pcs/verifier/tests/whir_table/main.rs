@@ -4,7 +4,9 @@
 
 mod search;
 
-use lean_pcs_verifier::{MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
+use lean_pcs_verifier::{
+    INITIAL_REDUCTION, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, SUBSEQUENT_FOLD, config,
+};
 
 const LEAN_VERIFIER: &str = "Spec/Schemes/LeanPcsVerifier.lean";
 
@@ -56,9 +58,11 @@ fn lean_tables_match_the_search() {
     }
     for (name, value) in [
         ("securityBits", SECURITY_BITS as usize),
-        ("logInvRate", lean_pcs_verifier::LOG_INV_RATE),
+        ("logInvRate", LOG_INV_RATE),
         ("minVariables", MIN_VARIABLES),
         ("maxVariables", MAX_VARIABLES),
+        ("initialReduction", INITIAL_REDUCTION),
+        ("subsequentFold", SUBSEQUENT_FOLD),
     ] {
         assert_eq!(
             lean_value(&source, &format!("def {name} : Nat :=")),

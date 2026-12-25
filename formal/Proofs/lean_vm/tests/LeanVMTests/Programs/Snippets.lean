@@ -13,12 +13,11 @@ namespace LeanVMTests.Programs.Snippets
 
 open LeanVM.Parameters LeanVM.Core LeanVM.Dsl LeanVMTests.Programs LeanVM.Guest.Program
 
-/-- A snippet: `body` as `main`, over the guest's functions, the instances the guest's own `main` reaches first, and
-the instances `extra`, which the guest does not reach. -/
+/-- A snippet: `body` as `main`, over the guest's functions and the instances `extra` of them, which the guest does not
+reach. -/
 def snippet (name : String) (body : B Unit) (extra : List GFn := []) : TestProgram where
   name := name
-  program := LeanVM.Guest.Program.program.map fun (root, fs) =>
-    if root == "main" then (root, mainOf body :: extra ++ fs.drop 1) else (root, fs)
+  program := ("main", mainOf body :: extra) :: LeanVM.Guest.Program.program.filter (·.1 != "main")
   entry := some "main"
 
 /-- Assert that the public words are `a` and `b`. -/
@@ -41,26 +40,25 @@ def childWalk : TestProgram := snippet "child_walk" do
   let cover ← B.heapBuf 2
   let g3 ← val (GEN ^ 3)
   let g2 ← val (GEN ^ 2)
-  let d ← callN (childClaimListDigest CLAIM_CELLS) [table, cover, g3, g2, n] 2
+  let d ← callN childClaimListDigest [table, cover, g3, g2, n] 2
   assertPublic d[0]! d[1]!
 
-/-- `claim_list_digest` of a hinted count over a table of `slots` entries of `cells` cells, the table filled by the
-list's hints. -/
-def claimListOwn (name : String) (cells slots : Nat) : TestProgram := snippet name do
+/-- `claim_list_digest` of a hinted count over a table of `slots` claims, the table filled by the list's hints. -/
+def claimListOwn (slots : Nat) : TestProgram := snippet "claim_list_own" do
   let n ← hint_witness "n"
-  let table ← B.heapBuf (cells * slots)
-  let d ← claimListDigest.call cells table n
+  let table ← B.heapBuf (CLAIM_CELLS * slots)
+  let d ← claimListDigest.call table n
   assertPublic d.1 d.2
 
-/-- `child_claim_list_digest` of a hinted count over a hinted table of `slots` entries of `cells` cells, its marks from
-`g^3`, its walk bounded by the count. -/
-def childList (name : String) (cells slots : Nat) : TestProgram := snippet name do
+/-- `child_claim_list_digest` of a hinted count over a hinted table of `slots` claims, its marks from `g^3`, its walk
+bounded by the count. -/
+def childList (name : String) (slots : Nat) : TestProgram := snippet name do
   let n ← hint_witness "n"
-  let table ← B.heapBuf (cells * slots)
-  hint_witness table[0:cells * slots] "claims"
+  let table ← B.heapBuf (CLAIM_CELLS * slots)
+  hint_witness table[0:CLAIM_CELLS * slots] "claims"
   let cover ← B.heapBuf slots
   let g3 ← val (GEN ^ 3)
-  let d ← callN (childClaimListDigest cells) [table, cover, g3, n, n] 2
+  let d ← callN childClaimListDigest [table, cover, g3, n, n] 2
   assertPublic d[0]! d[1]!
 
 /-- `column_selector` at a hinted column log, over the selector tables of a hinted point, its nibbles past the stack zero. -/
@@ -270,19 +268,6 @@ def gluedLevel : TestProgram := snippet "pcs_glued" do
   assert acc[GEN ^ 2] == wantWeight
   assert acc[GEN ^ 3] == wantClaim
 
-/-- `pcs_open` of a hinted size, claim record, point and out-of-domain point. -/
-def openingAlone : TestProgram := snippet "pcs_open" do
-  let tabs ← windowTable
-  let nsel ← hint_witness "t_n"
-  assert log nsel < PCS_N_SIZES
-  let crec ← B.heapBuf 10
-  hint_witness crec[0:10] "t_claim"
-  let point ← B.heapBuf PCS_MAX_VARIABLES
-  hint_witness point[0:PCS_MAX_VARIABLES] "t_point"
-  let oodp ← B.heapBuf PCS_MAX_VARIABLES
-  hint_witness oodp[0:PCS_MAX_VARIABLES] "t_oodp"
-  pcsOpen.call nsel crec point oodp tabs
-
 /-- `pcs_claim` of a hinted size, each word it writes against a hinted one. -/
 def claimBytes : TestProgram := snippet "pcs_claim" do
   let nsel ← hint_witness "nsel"
@@ -335,11 +320,9 @@ def bytesOfElement : TestProgram := snippet "pcs_bytes_element" do
 
 /-- The snippets. -/
 def all : List TestProgram :=
-  [childWalk, claimListOwn "claim_list_own" CLAIM_CELLS 320, childList "claim_list_child" CLAIM_CELLS 320,
-    claimListOwn "claim_list_own_pcs" PCS_CELLS 320, childList "claim_list_child_pcs" PCS_CELLS 320,
-    childList "child_top_limbs" CLAIM_CELLS (CLAIM_GROUP + 3),
+  [childWalk, claimListOwn 320, childList "claim_list_child" 320, childList "child_top_limbs" (CLAIM_GROUP + 3),
     columnSelectors, daMembership, grindCheck, listSplit, residualSums, levelZeroRows,
-    walkTie 1, walkTie 2, walkTie 3, walkTie 4, openTwo, finalQuery 4 12 22 2 6, gluedLevel, openingAlone,
-    claimBytes, statementHash, bytesOfLane, bytesReversed, bytesOfElement]
+    walkTie 1, walkTie 2, walkTie 3, walkTie 4, openTwo, finalQuery 4 12 22 2 6, gluedLevel, claimBytes,
+    statementHash, bytesOfLane, bytesReversed, bytesOfElement]
 
 end LeanVMTests.Programs.Snippets

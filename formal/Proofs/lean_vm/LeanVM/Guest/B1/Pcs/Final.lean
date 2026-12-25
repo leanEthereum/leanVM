@@ -179,10 +179,9 @@ the closing claim and the final polynomial at the closing point. -/
 theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C : CallRel}
     (hle : CallRel.Le C (coreProgram.Rel rd)) {ph : List E → List E → List LeanPcs.Opening}
     (htree : ∀ a r, C fn_idx% «pcs_tree__L0_L5» a r →
-      MeaningPcsTreeAt n (levelCount n - 1) rd (ph a r) a r) {σ : Val}
-    {S : KeccakState} {st : LevelStart} (himg : GrindImage rd)
-    (hst : LevelStartAt rd (σ (.n 0)) st) (hS : PtrOf rd st.fs S)
-    (hshape : LevelShapeAt rd (σ (.n 1)) n (levelCount n - 1))
+      MeaningPcsTreeAt n (levelCount n - 1) rd (ph a r) a r) {σ : Val} {S : KeccakState}
+    {st : LevelStart} (himg : GrindImage rd) (hst : LevelStartAt rd (σ (.n 0)) st)
+    (hS : PtrOf rd st.fs S) (hshape : LevelShapeAt rd (σ (.n 1)) n (levelCount n - 1))
     (hyr : σ (.n 4) = gen ^ (residualVars n - 1)) (hwt : WinTabs rd (σ (.n 3)))
     (hsplit : SplitTabs rd (σ (.n 3))) (hok : AllOk C rd σ finalFlat) :
     ∃ (d : FinalData), FinalRuns rd n (levelCount n - 1) (σ (.n 2)) S st d (σ (.n 116))
@@ -198,10 +197,15 @@ theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C
   rw [← hid] at hlast
   rw [← hlast] at hyr hy1 hy5
   set Y := levelVars n i with hY
-  obtain ⟨-, hQlt, -, hGlt, hPlt, hPD, hPC, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hQlt := hrow.queries_lt
+  have hGlt := hrow.grind_lt
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
+  have hPC := hrow.pairCap_eq
   have hQ0 := levelQueries_pos h16 h32 hi
   have hfold : levelFold i = pcsFold := by
-    obtain ⟨-, -, -, -, -, hf, -⟩ := constTables
+    have hf := constTables.fold_eq
     rw [hf]
     simp [levelFold, hi0]
   have hpf : pcsFold < 64 := by decide

@@ -17,8 +17,8 @@
 //! selects at most one of them, so each claim on one commitment is a claim on the same polynomial.
 //!
 //! [`verify`] checks the opening proof of a claim, which opens `value` and `ood` together. The protocol is leanVM's
-//! WHIR opening (`verifier::verify_whir`) in a Merkle tree of SHAKE256-320, with the query counts and the fold grinds of
-//! [`config`]. It is not zero knowledge: an opening reveals linear functions of the words.
+//! WHIR opening (`verifier::verify_whir`) in a Merkle tree of SHAKE256-320, with the query counts and the fold grinds
+//! of [`config`]. It is not zero knowledge: an opening reveals linear functions of the words.
 
 #![forbid(unsafe_code)]
 

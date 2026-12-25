@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Pcs.GluedParts
 public import LeanVM.Guest.B1.Pcs.Roles
 public import LeanVM.Guest.B1.Whir.Finish
 public import LeanVM.Guest.B1.Eq.EqPrefix
-public import LeanVM.Protocol.Pcs.LadderQueries
+public import LeanVM.Protocol.Pcs.Ladder
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Whir.Vanish
 import LeanVM.Guest.B1.Common.Find
@@ -173,10 +173,11 @@ theorem pcs_glued_sound {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 
   obtain rfl := loadHolds_unique hmug sMug
   obtain rfl := loadHolds_unique hqb sQb
   obtain rfl := loadHolds_unique hqr sQr
-  obtain ⟨-, hQlt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ :=
-    levelTables h16 h32 (show i < levelCount n by omega)
+  have hT := levelTables h16 h32 (show i < levelCount n by omega)
+  have hQlt := hT.queries_lt
+  have hmu := hT.vars_bounds
   obtain ⟨hmu6, hmu27⟩ := hmu hi
-  have hQ14 := levelQueries_ge h16 h32 (show i < levelCount n by omega)
+  have hQ14 := (level_bounds h16 h32 (show i < levelCount n by omega)).1
   generalize levelVars n i = mu at *
   generalize levelQueries n i = Q at *
   have hQ8 : resBatch ≤ Q := le_trans (by decide) hQ14

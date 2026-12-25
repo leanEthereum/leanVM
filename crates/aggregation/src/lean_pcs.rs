@@ -2,7 +2,7 @@
 //! `formal/Proofs/lean_vm/LeanVM/Guest/Program/`) and each of its openings (`pcs_open`).
 
 use super::cells::count;
-use super::child::QUERY_WINDOW_BITS;
+use super::child::{QUERY_WINDOW_BITS, whir_levels};
 use super::error::AggregateError;
 use super::hints::SubHints;
 use lean_pcs_verifier::{MAX_VARIABLES, MIN_VARIABLES, PcsClaim, ShakePath, shake256_320};
@@ -61,19 +61,15 @@ pub(super) fn sizes() -> std::ops::RangeInclusive<usize> {
 /// If `n` is no size of leanPCS.
 pub(super) fn levels(n: usize) -> Vec<PcsLevel> {
     let config = lean_pcs_verifier::config(n).expect("a size of leanPCS");
-    let mut mu = n;
+    let (mus, depths) = whir_levels(&config);
     (0..config.folds.len())
-        .map(|level| {
-            mu -= config.folds[level];
-            let depth = mu + config.log_inv_rates[level];
-            PcsLevel {
-                queries: config.queries[level],
-                grind: config.fold_grinding_bits[level],
-                folds: config.folds[level],
-                mu,
-                depth,
-                cap: cap_depth(depth),
-            }
+        .map(|level| PcsLevel {
+            queries: config.queries[level],
+            grind: config.fold_grinding_bits[level],
+            folds: config.folds[level],
+            mu: mus[level],
+            depth: depths[level],
+            cap: cap_depth(depths[level]),
         })
         .collect()
 }
@@ -82,6 +78,11 @@ pub(super) fn levels(n: usize) -> Vec<PcsLevel> {
 pub(super) fn final_variables(n: usize) -> usize {
     let levels = levels(n);
     levels[levels.len() - 1].mu
+}
+
+/// The most variables of a final polynomial, over every size.
+pub(super) fn final_variables_cap() -> usize {
+    sizes().map(final_variables).max().expect("a size")
 }
 
 /// The scalars an opening of `2^n` words reads: each fold round's two, and its nonce under a grind; a level's next

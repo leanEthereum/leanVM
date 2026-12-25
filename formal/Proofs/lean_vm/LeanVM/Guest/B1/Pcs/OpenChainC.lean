@@ -195,7 +195,10 @@ theorem level_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < le
       st' = ⟨st'.sponge, xs', orest,
         R ++ [levelRoot n (i + 1) (rootOfScalars (H.x0, H.x1))]⟩ := by
   have hin : i < levelCount n := by omega
-  obtain ⟨-, -, -, -, hPlt, hPD, -, -, -, -, -, -, -, -, -, -, hmuB⟩ := levelTables h16 h32 hin
+  have hrow := levelTables h16 h32 hin
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
+  have hmuB := hrow.vars_bounds
   obtain ⟨hmuMin, -⟩ := hmuB hi
   have hP1 : 1 ≤ 192 / levelDepth n i := by
     have := pairDepth_pos hPlt
@@ -300,7 +303,7 @@ theorem levelVars_last {n : ℕ} (h16 : 16 ≤ n) :
 
 /-- A level after the first folds `PCS_FOLD` variables. -/
 theorem levelFold_pos {i : ℕ} (hi : i ≠ 0) : levelFold i = pcsFold := by
-  have h1 : pcsFold = levelFold 1 := constTables.2.2.2.2.2.1
+  have h1 : pcsFold = levelFold 1 := constTables.fold_eq
   rw [h1, levelFold, levelFold, ite_eq_right hi, ite_eq_right Nat.one_ne_zero]
 
 /-- **The final level, backwards, in the guest's words**: an accepted run of the final level's
@@ -330,7 +333,9 @@ theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = le
   obtain rfl : i = levelCount n - 1 := by omega
   have hL := levelCount_bounds h16 h32
   have hin : levelCount n - 1 < levelCount n := by omega
-  obtain ⟨-, -, -, -, hPlt, hPD, -, -, -, -, -, -, -, -, -, -, -⟩ := levelTables h16 h32 hin
+  have hrow := levelTables h16 h32 hin
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
   have hP1 : 1 ≤ 192 / levelDepth n (levelCount n - 1) := by
     have := pairDepth_pos hPlt
     rwa [show pairDepth (levelPair n (levelCount n - 1)) = levelDepth n (levelCount n - 1) from
@@ -559,49 +564,35 @@ theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
 /-! ## The whole opening -/
 
 /-- The sponge an opening starts from: the claim's seed, nothing waiting. -/
-def openSeedFs (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) : Fs :=
-  ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩
-
-/-- **A claim's bytes determine it**, at a size of leanPCS. -/
-theorem claimBytes_inj {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {c c' : Commitment}
-    {cl cl' : PcsClaim n} (h : claimBytes c' cl' = claimBytes c cl) :
-    c' = c ∧ cl' = cl := by
-  have hv : LeanPcs.ValidSize n := ⟨h16, h32⟩
-  have e1 := decodeClaim_claimBytes c' cl' hv
-  have e2 := decodeClaim_claimBytes c cl hv
-  rw [h, e2] at e1
-  have e := eq_of_heq (Sigma.mk.inj (Option.some.inj e1)).2
-  exact ⟨(Prod.mk.inj e).1.symm, (Prod.mk.inj e).2.symm⟩
+def openSeedFs (claim : PcsClaim) : Fs :=
+  ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩
 
 /-- **An accepted opening is a chain of accepted levels**: where the honest prover reads the
-opening `proof` of the claim `claim` on `commitment`, of `2^n` words, the size is leanPCS's and
+opening `proof` of the claim `claim`, of `2^n` words, the size is leanPCS's and
 there are levels before the final one and a final level, accepted in a chain from the sponge after
 the seed's first challenge `ε`, the claim `value + ε · oodValue` and the commitment's root; the
 scalars read are their words and the openings read theirs, in order; and the terminal's equation
 holds of the guest's words: the chain's glued weights and the two batched claims' weight, times the
 final polynomial's value, is the closing claim and the chain's query batches. -/
-theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof : Proof}
-    {read : LeanPcs.Read}
-    (h : LeanVM.Guest.Prover.pcsRead (claimBytes commitment claim) proof =
-      some (n, read)) :
+theorem open_inv {n : ℕ} {claim : PcsClaim} {proof : Proof} {read : LeanPcs.Read}
+    (h : LeanVM.Guest.Prover.pcsRead claim.encode proof = some (n, read)) :
     16 ≤ n ∧ n ≤ 32 ∧ ∃ (Hs : List LevelHonest) (F : FinalHonest),
-      ChainC n 0 (openSeedFs n commitment claim).squeeze.2.state
-        (claim.value + (openSeedFs n commitment claim).squeeze.1 * commitment.oodValue)
-        commitment.root Hs F ∧
+      ChainC n 0 (openSeedFs claim).squeeze.2.state
+        (claim.value + (openSeedFs claim).squeeze.1 * claim.commitment.ood)
+        claim.commitment.root Hs F ∧
       read.scalars = chainWords n 0 Hs ++ F.words n ∧
       read.openings = Hs.map (·.openings) ++ [F.openings] ∧
       (gluedTerms n (F.data n) 0 (chainData n 0 Hs) +
-          batchedWeight claim.point.toList
-            (oodPointWith (M := Id) keccakF1600 n commitment.root)
-            (openSeedFs n commitment claim).squeeze.1
+          batchedWeight claim.point
+            (oodPointWith (M := Id) keccakF1600 n claim.commitment.root)
+            (openSeedFs claim).squeeze.1
             ((tailPoint (chainData n 0 Hs) (F.data n)).drop (levelFold 0) ++
               (tailPoint (chainData n 0 Hs) (F.data n)).take (levelFold 0))) *
         multilinearEval F.fold F.tail =
         F.claimF + deficitTerms (F.data n) 0 (chainData n 0 Hs) ∧
       ∀ ph ∈ read.openings, PhaseAgrees treeHash ph := by
-  obtain ⟨commitment', claim', first, rest, h16, h32, hb, hl, hv, hread⟩ :=
-    LeanPcs.pcsRead_eq_some h
-  obtain ⟨rfl, rfl⟩ := claimBytes_inj h16 h32 hb
+  obtain ⟨claim', first, rest, hsz, h16, h32, hb, hl, hv, hread⟩ := LeanPcs.pcsRead_eq_some h
+  obtain rfl : claim' = claim := PcsClaim.encode_inj (by rw [hsz]; exact ⟨h16, h32⟩) hb
   have hagree := LeanPcs.openRead_agrees keccakF1600 hread
   refine ⟨h16, h32, ?_⟩
   have hL := levelCount_bounds h16 h32
@@ -609,7 +600,7 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
   have h0 := levelsOf_drop (n := n) (i := 0) (by omega)
   rw [List.drop_zero] at h0
   obtain ⟨read', epsilon, opened, sponge, roots, hread', hrun, hacc⟩ :=
-    LeanPcs.runTyped_of_verifyWith keccakF1600 hl hv
+    LeanPcs.runTyped_of_verifyReadWith keccakF1600 hsz hl hv
   obtain rfl : read' = read := Option.some.inj (hread'.symm.trans hread)
   obtain rfl : first = levelAt n 0 := by
     rw [h0] at hle
@@ -619,50 +610,50 @@ theorem open_inv {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {proof
   have hfold : (((levelsOf n).head?.map (·.whir.fold)).getD 0) = levelFold 0 := by
     rw [h0]
     rfl
-  have hprog : whirOpen (levelsOf n) n claim'.value commitment'.oodValue =
+  have hprog : whirOpen (levelsOf n) n claim'.value claim'.commitment.ood =
       VerifierProgram.sampleChallenge.bind fun epsilon ↦
         (whirLevelsOpen n (levelFold 0) 0 ((levelsOf n).drop 0)
-          ⟨claim'.value + epsilon * commitment'.oodValue, [], []⟩).bind fun opened ↦
+          ⟨claim'.value + epsilon * claim'.commitment.ood, [], []⟩).bind fun opened ↦
             .ret (epsilon, opened) := by
     rw [List.drop_zero, ← hfold]
     rfl
-  have hrun' : runPcs (whirOpen (levelsOf n) n claim'.value commitment'.oodValue)
-      ⟨⟨claimSeedWith (M := Id) keccakF1600 commitment' claim', [], none⟩, read'.scalars,
-        read'.openings, openRoots n commitment' (levelAt n 0)⟩ =
+  have hrun' : runPcs (whirOpen (levelsOf n) n claim'.value claim'.commitment.ood)
+      ⟨⟨claimSeedWith (M := Id) keccakF1600 claim', [], none⟩, read'.scalars,
+        read'.openings, openRoots n claim'.commitment (levelAt n 0)⟩ =
       some ((epsilon, opened), ⟨sponge, [], [], roots⟩) := hrun
   rw [hprog] at hrun'
   obtain ⟨eps, st1, hs1, hrest⟩ := runPcs_bind_some hrun'
   -- the first challenge
   obtain ⟨sp1, hc1, hr1⟩ := RunsTo.of_b1 spongeOnly_sampleChallenge
-    (runsTo_sampleE (openSeedFs n commitment' claim'))
-    (openRoots n commitment' (levelAt n 0))
-    ⟨claimSeedWith (M := Id) keccakF1600 commitment' claim', [], none⟩ ⟨rfl, rfl, rfl⟩
+    (runsTo_sampleE (openSeedFs claim'))
+    (openRoots n claim'.commitment (levelAt n 0))
+    ⟨claimSeedWith (M := Id) keccakF1600 claim', [], none⟩ ⟨rfl, rfl, rfl⟩
     read'.scalars read'.openings
   rw [List.nil_append, List.nil_append] at hr1
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hs1.symm.trans hr1))
   -- the levels
   obtain ⟨opened', st2, hlev, hret⟩ := runPcs_bind_some hrest
-  have hret' : (((openSeedFs n commitment' claim').squeeze.1, opened'), st2) =
+  have hret' : (((openSeedFs claim').squeeze.1, opened'), st2) =
       ((epsilon, opened), (⟨sponge, [], [], roots⟩ : LeanPcs.TypedState)) := Option.some.inj hret
   obtain ⟨hp, rfl⟩ := Prod.mk.inj hret'
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
   obtain ⟨Hs, F, hch, hxs, hos, hres, hpt, hin, htg⟩ := levels_inv h16 h32 (levelCount n - 1) 0
     (by omega)
-    ⟨claim'.value + (openSeedFs n commitment' claim').squeeze.1 * commitment'.oodValue, [], []⟩
-    (openSeedFs n commitment' claim').squeeze.2.state sp1 hc1 read'.scalars read'.openings _
-    commitment'.root (by rw [openRoots_eq]; rfl) (by rw [openRoots_eq]; rfl)
+    ⟨claim'.value + (openSeedFs claim').squeeze.1 * claim'.commitment.ood, [], []⟩
+    (openSeedFs claim').squeeze.2.state sp1 hc1 read'.scalars read'.openings _
+    claim'.commitment.root (by rw [openRoots_eq]; rfl) (by rw [openRoots_eq]; rfl)
     (by
       show 0 + levelFold 0 + levelVars n 0 = n
       rw [levelVars_zero]
       have : levelFold 0 ≤ 16 := by decide
       omega)
     hagree
-    (claim'.value + (openSeedFs n commitment' claim').squeeze.1 * commitment'.oodValue) opened' _
+    (claim'.value + (openSeedFs claim').squeeze.1 * claim'.commitment.ood) opened' _
     hlev
   refine ⟨Hs, F, hch, hxs.trans (List.append_nil _), hos.trans (List.append_nil _), ?_, hagree⟩
-  have hacc' : (opened'.inner + batchedWeight claim'.point.toList
-      (oodPointWith (M := Id) keccakF1600 n commitment'.root)
-      (openSeedFs n commitment' claim').squeeze.1 opened'.point) * opened'.residual =
+  have hacc' : (opened'.inner + batchedWeight claim'.point
+      (oodPointWith (M := Id) keccakF1600 n claim'.commitment.root)
+      (openSeedFs claim').squeeze.1 opened'.point) * opened'.residual =
       opened'.target := hacc
   rw [hin, hpt, hres, htg] at hacc'
   dsimp only at hacc'

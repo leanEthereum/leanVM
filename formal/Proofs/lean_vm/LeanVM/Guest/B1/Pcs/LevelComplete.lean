@@ -18,7 +18,6 @@ import LeanVM.Core.StmtsAppend
 import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
-import Mathlib.Tactic.Ring
 
 /-!
 # `pcs_level`, completely
@@ -236,17 +235,14 @@ tree, under a call relation that holds of its calls at the words `W`: on a memor
 within their range checks, the window table is at `tabs`, the three capacities are behind their
 pointers and the three permutations' runs behind theirs, the query permutation's lane passes the
 grind, and `λ`'s inverse is the inverse of `λ` plus its zero flag. -/
-theorem level_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : LowDef κ rd)
-    {C : CallRel} (W : LevelWords) (tree : FnId) (hfolds : W.folds < 64)
-    (lFs : LoadHolds rd W.lv lvFs W.fs0) (lCur : LoadHolds rd W.lv lvCursor W.cur)
-    (lClaim : LoadHolds rd W.lv lvClaim W.claim)
+theorem level_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : LowDef κ rd) {C : CallRel}
+    (W : LevelWords) (tree : FnId) (hfolds : W.folds < 64) (lFs : LoadHolds rd W.lv lvFs W.fs0)
+    (lCur : LoadHolds rd W.lv lvCursor W.cur) (lClaim : LoadHolds rd W.lv lvClaim W.claim)
     (lLo : LoadHolds rd W.lv lvRootLo (W.r0 * y⁻¹ + W.r1 * y))
-    (lHi : LoadHolds rd W.lv lvRootHi W.r2)
-    (gQueries : LoadHolds rd W.lv lvQueries W.queries) (gLam : LoadHolds rd W.lv lvLam W.lam)
-    (gLamInv : LoadHolds rd W.lv lvLamInv W.lamInv)
+    (lHi : LoadHolds rd W.lv lvRootHi W.r2) (gQueries : LoadHolds rd W.lv lvQueries W.queries)
+    (gLam : LoadHolds rd W.lv lvLam W.lam) (gLamInv : LoadHolds rd W.lv lvLamInv W.lamInv)
     (gScale : LoadHolds rd W.lv lvScale (W.lam * W.lam * W.lam ^ W.q))
-    (gOod : LoadHolds rd W.lv lvOod W.ood)
-    (nFs : LoadHolds rd W.lv (pcsLv + lvFs) W.q3)
+    (gOod : LoadHolds rd W.lv lvOod W.ood) (nFs : LoadHolds rd W.lv (pcsLv + lvFs) W.q3)
     (nCur : LoadHolds rd W.lv (pcsLv + lvCursor) (W.cur1 * gen ^ 4))
     (nClaim : LoadHolds rd W.lv (pcsLv + lvClaim) (W.claim1 + W.lam * W.y0))
     (nLo : LoadHolds rd W.lv (pcsLv + lvRootLo) W.x0)
@@ -254,17 +250,14 @@ theorem level_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : L
     (lGrind : LoadHolds rd W.ls lsGrind (gen ^ W.bits))
     (lSqz : LoadHolds rd W.ls lsSqz (gen ^ W.sq)) (lMusel : LoadHolds rd W.ls lsMusel (gen ^ W.mm))
     (lPair : LoadHolds rd W.ls lsPair (gen ^ W.pair)) (lQ : LoadHolds rd W.ls lsQ (gen ^ W.q))
-    (lW : LoadHolds rd W.ls lsW W.wsel)
-    (lCap : LoadHolds rd W.ls lsCap W.capsel)
+    (lW : LoadHolds rd W.ls lsW W.wsel) (lCap : LoadHolds rd W.ls lsCap W.capsel)
     (hbits : W.bits < pcsGrindArms) (hmm : W.mm < pcsMus) (hpair : W.pair < pcsPairs)
     (hsq : W.sq < guest_const% PCS_SQZ_CAP - 2) (hq : W.q < 2 ^ pcsQBits)
     (sx0 : LoadHolds rd W.cur1 0 W.x0) (sx1 : LoadHolds rd W.cur1 1 W.x1)
-    (sy0 : LoadHolds rd W.cur1 2 W.y0) (snn : LoadHolds rd W.cur1 3 W.nn)
-    (hx1 : W.x1.limb 2 = 0)
+    (sy0 : LoadHolds rd W.cur1 2 W.y0) (snn : LoadHolds rd W.cur1 3 W.nn) (hx1 : W.x1.limb 2 = 0)
     (hp1 : PtrAt rd W.p1 W.S1) (hq1 : StateAt rd W.q1 W.S2) (hp2 : PtrAt rd W.p2 W.S3)
     (hq2 : StateAt rd W.q2 W.Q) (hp3 : PtrAt rd W.p3 W.S5) (hq3 : StateAt rd W.q3 W.S6)
-    (hwt : WinTabs rd W.tabs)
-    (hpow : ((powLane W.Q).limb 0).lane.toNat % 2 ^ queryGrind = 0)
+    (hwt : WinTabs rd W.tabs) (hpow : ((powLane W.Q).limb 0).lane.toNat % 2 ^ queryGrind = 0)
     (hinv : 1 = W.lamInv * (W.lam + zeroOf W.lam))
     (hfold : C (foldArms.getD W.bits 0)
       [W.fs0, W.cur, W.claim, W.pt, W.tabs, gen ^ W.folds] [W.p1, W.cur1, W.claim1])

@@ -210,7 +210,10 @@ theorem level_recs {r : PRef} (hr : r.Ok) {I : Inst}
   obtain rfl := Memory.vBeq_iff.mp hxv
   obtain rfl : fs = positionsArms := of_decide_eq_true hfs
   obtain ⟨-, -, -, hSqz, -, hPair, -⟩ := hsh
-  obtain ⟨-, -, -, -, hPlt, hPD, hPC, -⟩ := levelTables h16 h32 hl
+  have hrow := levelTables h16 h32 hl
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
+  have hPC := hrow.pairCap_eq
   obtain ⟨-, -, -, -, hP64⟩ := pq_consts
   -- the pair
   have hpair : σ (.n pairV) = gen ^ levelPair n l := loadHolds_unique (loadIs_sound hp hat) hPair
@@ -299,7 +302,12 @@ theorem tree_pq (K : KidCtx r I J fI σI fnI es vs c) {b : ℕ} (hb : b ≤ 1)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node (pqName base w) σ bufs kids) :
     ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd := by
   obtain ⟨⟨h16, h32, hl, hn, -, hws⟩, hrecs, hsplit⟩ := hq
-  obtain ⟨-, -, -, -, -, -, -, -, hc1, hc2, -, hW1, hW4, hdepth, -⟩ := levelTables h16 h32 hl
+  have hrow := levelTables h16 h32 hl
+  have hc1 := hrow.capMin_le
+  have hc2 := hrow.capDepth_lt
+  have hW1 := hrow.windows_pos
+  have hW4 := hrow.windows_le
+  have hdepth := hrow.depth_eq
   obtain ⟨hcm, hcc, hwn, -, -⟩ := pq_consts
   have hcf := K.callee hJt
   obtain ⟨o, ho, hsel⟩ := calls_sitesX hsite K.hw c K.hc

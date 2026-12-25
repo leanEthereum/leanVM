@@ -221,7 +221,7 @@ theorem labelOf_own {o : Opening} (ho : o ∈ ops) {k : ℕ} (hk : k < height) :
   split <;> rfl
 
 include hag in
-theorem labelOf_sibling {o : Opening} (ho : o ∈ ops) {k : ℕ} (hk : k < height) :
+private theorem labelOf_sibling {o : Opening} (ho : o ∈ ops) {k : ℕ} (hk : k < height) :
     labelOf H root height ops k (sibling (o.leafIndex / 2 ^ k)) = o.path.getD k default := by
   have hs : ∀ a : ℕ, sibling a / 2 = a / 2 := fun a ↦ by unfold sibling; split <;> omega
   rw [labelOf_eq hag ho hk (by rw [hs, pow_succ, Nat.div_div_eq_div_mul])]

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Exact.MainLoop2
+  LeanVM.Guest.Exact.MainRawX
 
   `main_loop3` is exact for free: its body, checked by chunks, has no computed hint and calls only itself.
 -/
@@ -26,12 +26,12 @@ open LeanVM.Core.Memory LeanVM.Core
 @[expose] public section
 
 /-- `main_loop3`'s body has no computed hint and calls only `main_loop3`, by the kernel. -/
-theorem main_loop3_atomsCallees :
+theorem rawX_atomsCallees :
     Stmt.atomsCalleesR (fun a => !isComputed a) (Nat.beq · fn_idx% «main_loop3») (fn% «main_loop3»).body = true := by
   decide +kernel
 
-theorem main_loop3_exactFree : ExactFreeG fn_idx% «main_loop3» := by
-  have hb := Stmt.atomsCalleesR_spec _ main_loop3_atomsCallees
+theorem rawX_exactFree : ExactFreeG fn_idx% «main_loop3» := by
+  have hb := Stmt.atomsCalleesR_spec _ rawX_atomsCallees
   have hidx : (calleeIdx (idx% «main_loop3») (fn_idx% «main_loop3»)).isSome = true := by decide +kernel
   exact exactFreeG_of_atoms (j := idx% «main_loop3») (fn := fn% «main_loop3») (by kernel_rfl) (by kernel_rfl) hb.1
     (fun g hg => by rw [Nat.eq_of_beq_eq_true (List.all_eq_true.mp hb.2 g hg)]; exact hidx) (by decide +kernel)

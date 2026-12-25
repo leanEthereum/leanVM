@@ -13,11 +13,13 @@ def cells(s):
     return s % HALF + 1 + (HALF - 1) * (s // HALF)
 
 
-# `pcs_keccak_tail(st, blk, pad0, pad1)` at the tail `s`: the state's cells read at `st`, the three digest cells returned. The
-# message's cells read at `blk` are its semantic contract's (`CoreMode/Fam/HashSemDefs.lean`): which tail runs is the
-# caller's runtime selector, so no caller's static contract states them.
-CONTRACTS = {k: sig(range(2 + 4), None, [2 + 4 + i for i in range(3)], pre=[cell(j, [(2, 1)]) for j in range(STATE)])
-             for k in fnrules.shapes('pcs_keccak_tail')}
+def contracts(name, params):
+    """The tails `name__L{s}`, `(st, blk, pad...)` of `params` parameters: the state's cells read at `st`, the three
+    digest cells returned. The message's cells read at `blk` are its semantic contract's
+    (`CoreMode/Fam/HashSemDefs.lean`): which tail runs is the caller's runtime selector, so no caller's static contract
+    states them."""
+    return {k: sig(range(2 + params), None, [2 + params + i for i in range(3)],
+                   pre=[cell(j, [(2, 1)]) for j in range(STATE)]) for k in fnrules.shapes(name)}
 
 
 def _xpre(k, s):
@@ -26,7 +28,14 @@ def _xpre(k, s):
     return (), [((((blk, 1),), 0), 1, ((), 0), ((), cells(s)))]
 
 
-SEM_XPRE = {_k: (lambda _k=_k, _s=_s: _xpre(_k, _s)) for _k, (_s,) in fnrules.shapes('pcs_keccak_tail').items()}
+def xpres(name):
+    """`SEM_XPRE`'s entries of the tails `name__L{s}`."""
+    return {k: (lambda k=k, s=s: _xpre(k, s)) for k, (s,) in fnrules.shapes(name).items()}
+
+
+# `pcs_keccak_tail(st, blk, pad0, pad1)` at the tail `s`
+CONTRACTS = contracts('pcs_keccak_tail', 4)
+SEM_XPRE = xpres('pcs_keccak_tail')
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

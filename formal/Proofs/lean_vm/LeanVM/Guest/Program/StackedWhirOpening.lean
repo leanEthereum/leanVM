@@ -226,6 +226,19 @@ inline_fn openQuery (queries nLast : Word) (mark : Ex) : Word × Word := do
   query[GEN ^ Q_MARK] := mark
   return (query, slot[1])
 
+/-- The `lanes` E lanes of a row from its leaf's cells, three for every two lanes, (c0, c1) (c2, c0') (c1', c2'): the middle one's limbs exposed (`split_limbs`), they are the lanes again. Returns the row folded as the prover folded the lanes, a dot product with the level's eq table `eqw`. -/
+inline_fn extRowFold (cells : List V) (eqw : Word) (lanes : Nat) : Word := do
+  let row ← B.stackBuf lanes
+  for p in [0:lanes / 2] do
+    let (lo, hi) ← splitLimbs cells[3 * p + 1]
+    row[2 * p] := cells[3 * p] + Y_SQ * lo
+    row[2 * p + 1] := hi + Y_TOWER * cells[3 * p + 2]
+  let acc ← B.stackBuf lanes
+  acc[0] := eqw[GEN ^ 0] * row[0]
+  for l in [1:lanes] do
+    acc[l] := acc[l - 1] + eqw[GEN ^ l] * row[l]
+  return acc[lanes - 1]
+
 /-- One opened query: the hinted row hashed up its Merkle path, tied to the path whose run is at link[0], and folded as the prover folded the lanes, into the query's fold cell, a dot product with the level's eq table eqw. A level-0 row is one hinted K word a lane, its leaf image listing the lanes from the top down. A deeper row is its leaf's hinted cells, three for every two E lanes, (c0, c1) (c2, c0') (c1', c2'): the middle one's limbs exposed (`split_limbs`), they are the lanes again. Stores the path's run at link[1], before the walk reads through it. Marks the query with `mark`. -/
 inline_fn openingQuery (cap flags eqw queries link : Word) (mark : Ex) (tabs nLast : Word) (zeros : Ex) (base folds leafCells pathDepth : Nat) : Unit := do
   let (query, tie) ← openQuery queries nLast mark
@@ -235,20 +248,10 @@ inline_fn openingQuery (cap flags eqw queries link : Word) (mark : Ex) (tabs nLa
     let z ← val zeros
     vm_dispatch log z into _t = [walk[0], walk[1]] with zl < ZERO_LANES_CAP => level0Row folds zl (eqw, query)
   else
-    let interleave := 2 ^ folds
     let cells ← B.stackBuf (3 * LIG_ROW_CAP / 2)
     hint_witness cells[0:leafCells] "merkle_leaf_rows"
     keccak_cells cells[0:leafCells] walk[0:2]
-    let row ← B.stackBuf LIG_ROW_CAP
-    for p in [0:interleave / 2] do
-      let (lo, hi) ← splitLimbs cells[3 * p + 1]
-      row[2 * p] := cells[3 * p] + Y_SQ * lo
-      row[2 * p + 1] := hi + Y_TOWER * cells[3 * p + 2]
-    let acc ← B.stackBuf LIG_ROW_CAP
-    acc[0] := eqw[GEN ^ 0] * row[0]
-    for l in [1:interleave] do
-      acc[l] := acc[l - 1] + eqw[GEN ^ l] * row[l]
-    query[GEN ^ Q_FOLD] := acc[interleave - 1]
+    query[GEN ^ Q_FOLD] := (← extRowFold cells eqw (2 ^ folds))
   let run ← B.shifted (← B.addr walk) 0
   link[GEN ^ 1] := run
   let wins ← val query[GEN ^ Q_WINS]
@@ -440,6 +443,15 @@ inline_fn positionsTotal (mIdx r : Nat) : Ex := do
   return GEN ^ arrInt LIG_POS_TOTAL (mIdx + r * LIG_N_LOG_SIZES)
 
 set_option maxRecDepth 100000 in
+/-- The final polynomial's 2^yr values at `msg` scaled into `hs` by the What_i normalizers of their basis elements, from `vanish` in their table, so that a query evaluates the polynomial at the unnormalized W_i(x). -/
+inline_fn scaleFinalMsg (msg hs : Word) (yr vanish : Nat) : Unit := do
+  for c in [0:2 ^ yr] do
+    let mut sc : FW := 1
+    for i in [0:yr] do
+      if (c / 2 ^ i) % 2 = 1 then
+        sc ← fold (sc * arrWord VANISH_INVS_BY_COLS (vanish + i))
+    hs[GEN ^ c] := msg[GEN ^ c] * sc
+
 set_option maxHeartbeats 10000000 in
 /-- The stacked WHIR opening, one specialization per committed log-size m_idx, the rate g^rate_sel dispatched per level by a `match` into `level_rate` (query positions' offsets, squeezes, query counts), `level_positions` and `level_queries` (tree and cap depths, query counts), which read the tables a rate changes at `ml + r * LIG_RATE_STRIDE`, and once into `positions_total` (LIG_POS_TOTAL). Every other LIG_* table is read at the size's first-rate row `ml`, which `opening_placeholders` checks does not vary by rate. Only the executed arm pops the opening's hint streams. The opening's scalars (the rounds' coefficients, level roots, OOD values, nonces, the final polynomial, the closing rounds) ride the SHARED stream, walked on in protocol order. A Merkle root is its two halves, exactly the root's two cells.
 
@@ -555,14 +567,8 @@ guest_fn openStacked (mIdx : Nat) (rateSel fs0 target commitRoot0 commitRoot1 gT
       lamInv := .w (← val (1 / (l + Ex.act (isZero.call l))))  -- any value at lam = 0, which scales every use
       fs := .state sp
     else
-      -- The final polynomial scaled by the What_i normalizers of its basis elements, so a query evaluates it at the unnormalized W_i(x).
       let h ← B.heapBufDyn (← val (GEN ^ yrLen))
-      for c in [0:yrLen] do
-        let mut sc : FW := 1
-        for i in [0:yrLog] do
-          if (c / 2 ^ i) % 2 = 1 then
-            sc ← fold (sc * arrWord VANISH_INVS_BY_COLS (vanish + i))
-        h[GEN ^ c] := finalMsg[GEN ^ c] * sc
+      scaleFinalMsg finalMsg h yrLog vanish
       hs := h
     let fin := (lvl + 1) / (last + 1)  -- 1 at the final level, whose queries are checks
     let (root0, root1, lamPow) ← vm_dispatch log rateSel with r < LIG_N_RATES => levelQueries (arrInt LIG_QUERIES (ml + r * LIG_RATE_STRIDE)) (1 / (lvl + 1)) folds (arrInt LIG_LEAF_CELLS ml) (arrInt LIG_TREE_DEPTH (ml + r * LIG_RATE_STRIDE)) (arrInt LIG_CAP_DEPTH (ml + r * LIG_RATE_STRIDE)) (mu * fin) fin (lam, foldChallenges * GEN ^ foldsOff, hs, lvlQueries, zeros, tabs)

@@ -56,7 +56,7 @@ open LeanVM.Prover.Exec (maxCells)
 @[expose] public section
 
 /-- The functions a leanPCS opening's stream is passed down to: the levels' loop, the levels and the final level. -/
-def linkedFns : List FnId :=
+def passedFns : List FnId :=
   [fn_idx% «pcs_open_loop0», fn_idx% «pcs_level__L1_L6», fn_idx% «pcs_level__L0_L5»,
       fn_idx% «pcs_final»]
 
@@ -90,7 +90,7 @@ theorem lkSrc_open : ∀ p ∈ CoreMode.FnReg.lkSrc, p.1 = fn_idx% «pcs_open» 
 
 /-- **The functions with a passed stream in the registry** (`FnReg.lkLoops`) are those the opening's stream is
 passed down to. -/
-theorem lkLoops_linked : ∀ p ∈ CoreMode.FnReg.lkLoops, p.1 ∈ linkedFns := by
+theorem lkLoops_passed : ∀ p ∈ CoreMode.FnReg.lkLoops, p.1 ∈ passedFns := by
   decide +kernel
 
 variable {r : PRef}
@@ -116,18 +116,15 @@ theorem loopAt_size {rd : Reader} {σ : Val} {n n' l : ℕ} {shape : E} (hq : Lo
 caller is `pcs_open`, or the stream of the caller's own cursor where the caller is one of the functions the stream
 is passed down to. -/
 theorem cursorM_step (hS : ShapeSound) (hr : r.Ok) {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn}
-    {es : List Ev} {vs : List V} {i : ℕ} {c : Call} (hE : Entered r I J fI σI fnI es vs i c) {M : E}
-    (hM : fI = fn_idx% «pcs_open» ∧ M = σI openStream ∨ fI ∈ linkedFns ∧ CursorM r I M) :
+    {es : List Ev} {vs : List V} {c : Call} (K : KidCtx r I J fI σI fnI es vs c) {M : E}
+    (hM : fI = fn_idx% «pcs_open» ∧ M = σI openStream ∨ fI ∈ passedFns ∧ CursorM r I M) :
     CursorM r J M := by
-  obtain ⟨bufsI, kidsI, hIt, -⟩ := hE.hIt
-  have hI := hE.hI
-  have hfI := hE.hf
-  have hw := hE.hw
-  have hh := hE.hh
-  have hci := hE.hc
-  have K : KidCtx r I J fI σI fnI es vs c :=
-    ⟨hE.hI, hE.hJ, ⟨bufsI, kidsI, hIt⟩, hE.hf, hE.hw, hE.hh, ⟨i, hE.hc⟩, hE.hname, fun _ ↦ hE.hval,
-      fun h ↦ absurd hE.taken (by rw [h]; decide)⟩
+  obtain ⟨bufsI, kidsI, hIt⟩ := K.hIt
+  have hI := K.hI
+  have hfI := K.hfI
+  have hw := K.hw
+  have hh := K.hh
+  obtain ⟨i, hci⟩ := K.hci
   obtain ⟨⟨hl0, he0, hp0, hn0⟩, -⟩ := open_loops
   obtain ⟨⟨hno, hnl1, hnl0, hnf, -⟩, ⟨hpl1, hpl0, -, hpf, hpy⟩, -⟩ := shape_params
   obtain ⟨c0, -, cl1, cl0, -, cf, -⟩ := shape_callers
@@ -292,16 +289,16 @@ meaning. -/
 theorem cursorM_of (hS : ShapeSound) (hr : r.Ok) : ∀ {J : Inst} {M : E}, LkW r J M → CursorM r J M := by
   intro J M h
   induction h with
-  | src hE hv =>
+  | src K hv =>
     obtain ⟨h1, h2⟩ := lkSrc_open _ (CoreMode.lookup_memL hv)
-    refine cursorM_step hS hr hE (.inl ⟨?_, congrArg _ h2⟩)
-    rw [← Program.id_of_find? hE.hf]
+    refine cursorM_step hS hr K (.inl ⟨?_, congrArg _ h2⟩)
+    rw [← Program.id_of_find? K.hfI]
     exact h1
-  | pass hE hl _ ih =>
+  | pass K hl _ ih =>
     obtain ⟨L, hL⟩ := Option.isSome_iff_exists.mp hl
-    refine cursorM_step hS hr hE (.inr ⟨?_, ih⟩)
-    rw [← Program.id_of_find? hE.hf]
-    exact lkLoops_linked _ (CoreMode.lookup_memL hL)
+    refine cursorM_step hS hr K (.inr ⟨?_, ih⟩)
+    rw [← Program.id_of_find? K.hfI]
+    exact lkLoops_passed _ (CoreMode.lookup_memL hL)
 
 end
 

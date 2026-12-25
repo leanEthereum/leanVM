@@ -19,8 +19,8 @@ import LeanVM.Guest.Data.ValNames.pcs_path__L
 /-!
 # `pcs_path`, as one template
 
-`pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)` (`lean_ethereum.py`) is specialised on its
-tie `c` and its window count `w`: `c < 3 + QW · w`, `1 ≤ w ≤ 4`. Its helpers `pcs_reach`,
+`pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)` (`LeanVM/Guest/Program/`) is specialised on
+its tie `c` and its window count `w`: `c < 3 + QW · w`, `1 ≤ w ≤ 4`. Its helpers `pcs_reach`,
 `pcs_same`, `pcs_merge`, `pcs_parted` and `pcs_walk` are inlined, so a body is one of three shapes:
 
 * `ppReachT c w`, `c < 2`: the first path or one past the previous cap leaf, hashed whole
@@ -164,12 +164,14 @@ def ppOrec (d : ℕ) : ℕ := ppOwner d + 11
 /-- Where `pcs_merge`'s walk starts. -/
 def ppMergeK (d : ℕ) : ℕ := ppOwner d + 22 + 2 * ppAbove d + 6
 
-/-- The owner's checks, values from `m = ppOwner d`: it is an earlier path, its record is
-`links · (owner · g)^PCS_REC`, its rest is at most `d`, and its position parts from this one's at
-the same bit. -/
-def ppOwnerT (d w : ℕ) : List Stmt :=
-  [.atom (.hint (.witness "pcs_owners" (.stack [.n (ppOwner d)]))),
-    .atom (.const (.n (ppOwner d + 1)) oqGInv),
+/-- The owner's hint: `g^(its place in the walk)`. -/
+def ppOwnerHint (d : ℕ) : Stmt := .atom (.hint (.witness "pcs_owners" (.stack [.n (ppOwner d)])))
+
+/-- The owner's checks after its hint, before `pcs_parted` against it, values from
+`m = ppOwner d`: it is an earlier path, its record is `links · (owner · g)^PCS_REC`, and its rest
+is at most `d`. -/
+def ppOwnerA (d : ℕ) : List Stmt :=
+  [.atom (.const (.n (ppOwner d + 1)) oqGInv),
     .atom (.mul (.n (ppOwner d + 2)) ppXi (.n (ppOwner d + 1))),
     .atom (.rangeCheck (.n (ppOwner d)) (.n (ppOwner d + 3)) (.n (ppOwner d + 4))
       (.n (ppOwner d + 5)) (.n (ppOwner d + 2))),
@@ -187,7 +189,12 @@ def ppOwnerT (d w : ℕ) : List Stmt :=
     .atom (.load (.n (ppOwner d + 17)) (.n (ppOrec d)) recRest),
     .atom (.rangeCheck (.n (ppOwner d + 17)) (.n (ppOwner d + 18)) (.n (ppOwner d + 19))
       (.n (ppOwner d + 20)) (.n (ppOwner d + 16))),
-    .atom (.load (.n (ppOwner d + 21)) (.n (ppOrec d)) recWins)] ⧺
+    .atom (.load (.n (ppOwner d + 21)) (.n (ppOrec d)) recWins)]
+
+/-- The owner's hint and checks, values from `m = ppOwner d`: `ppOwnerA`, and its position parts
+from this one's at the same bit. -/
+def ppOwnerT (d w : ℕ) : List Stmt :=
+  (ppOwnerHint d :: ppOwnerA d) ⧺
   ppPartedT (.n (ppOwner d + 21)) (ppI w d) (ppAbove d) (ppB d) (ppOwner d + 22)
 
 /-- The first value after `pcs_merge`'s walk. -/
@@ -200,11 +207,10 @@ def ppPartV (b x : ℕ) : ℕ := if b + 1 = qw then x + 4 else x + b + 6
 /-- The partial window's run, a `shake_part`'s. -/
 def ppRunV (i b x : ℕ) : ℕ := ppPartV b x + 5 + (if i = 0 then 0 else 2)
 
-/-- **The part of window `i` below bit `b`**, `b ≠ 0`, values from `x`: the selector, the window
-less its bits above `b` (`upper` squared `b + 1` times; none at the top bit) and `g^2`, range
-checked, and the dispatch on it, from the node above the `i` walked windows, into the record. -/
-def ppPartT (d w : ℕ) : List Stmt :=
-  if ppB d = 0 then [] else
+/-- **The part of window `i` below bit `b`, before its dispatch**, values from `x`: the selector,
+the window less its bits above `b` (`upper` squared `b + 1` times; none at the top bit) and `g^2`,
+range checked, and the pointer to the node above the `i` walked windows. -/
+def ppPartQ (d w : ℕ) : List Stmt :=
   (if ppB d + 1 = qw then ([.atom (.load (.n (ppMergeX d w)) ppWins (ppI w d)),
       .atom (.const (.n (ppMergeX d w + 1)) oqGInv),
       .atom (.mul (.n (ppMergeX d w + 2)) (.n (ppMergeX d w)) (.n (ppMergeX d w + 1))),
@@ -231,11 +237,22 @@ def ppPartT (d w : ℕ) : List Stmt :=
   (if ppI w d = 0 then [] else
     [.atom (.const (.n (ppPartV (ppB d) (ppMergeX d w) + 5)) pcsTopW),
       .atom (.mul (.n (ppPartV (ppB d) (ppMergeX d w) + 6))
-        (.n (pwRun (ppMergeK d) (ppI w d - 1))) (.n (ppPartV (ppB d) (ppMergeX d w) + 5)))]) ⧺
-  [.dispatch (.n (ppPartV (ppB d) (ppMergeX d w))) shakePartNames
-      [if ppI w d = 0 then ppLeaf else .n (ppPartV (ppB d) (ppMergeX d w) + 6)]
+        (.n (pwRun (ppMergeK d) (ppI w d - 1))) (.n (ppPartV (ppB d) (ppMergeX d w) + 5)))])
+
+/-- The value the part's call starts from. -/
+def ppPartArg (d w : ℕ) : V :=
+  if ppI w d = 0 then ppLeaf else .n (ppPartV (ppB d) (ppMergeX d w) + 6)
+
+/-- The part's dispatch on its selector, from the node above the `i` walked windows, and the load
+of its run in the record. -/
+def ppPartD (d w : ℕ) : List Stmt :=
+  [.dispatch (.n (ppPartV (ppB d) (ppMergeX d w))) shakePartNames [ppPartArg d w]
       [.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))],
     .atom (.load (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))) ppRec (ppI w d))]
+
+/-- **The part of window `i` below bit `b`**: none at bit `0`, else `ppPartQ` and `ppPartD`. -/
+def ppPartT (d w : ℕ) : List Stmt :=
+  if ppB d = 0 then [] else ppPartQ d w ⧺ ppPartD d w
 
 /-- The first value after the part. -/
 def ppMergeY (d w : ℕ) : ℕ :=

@@ -41,14 +41,14 @@ pub use multilinear::{Placement, stack_offsets};
 pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 
 // What leanPCS reads of the protocol.
-pub use hash::{RATE, STATE_LANES, keccak_f, keccak_hash};
+pub use hash::{RATE, keccak_hash, sponge};
 pub use multilinear::eq_eval;
 pub use transcript::Transcript;
 pub use whir::{Tree, verify_whir};
 
 use bus::{ColumnClaim, table_sumcheck, verify_bus_balance};
 use field::powers;
-use hash::ROUNDS;
+use hash::{ROUNDS, STATE_LANES};
 use keccak::{INPUT_WORDS, KeccakShape, LANE_BITS, OUTPUT_WORDS, output_weights, verify_keccak};
 use layout::{
     GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, MEMORY_0, MEMORY_1, MEMORY_2, N_TABLES, OP_KECCAK, QKECCAK,

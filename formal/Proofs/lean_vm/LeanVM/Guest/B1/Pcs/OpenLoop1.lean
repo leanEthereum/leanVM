@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Pcs.OpenLeaves
 public import LeanVM.Guest.B1.Pcs.GluedAt
 public import LeanVM.Guest.B1.Common.DemandsO
+public import LeanVM.Guest.B1.Common.Layout
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Exact.Ok
 import LeanVM.Core.Value.Bits
@@ -48,22 +49,6 @@ open LeanPcs
 
 variable {cert : FnId → V → ℕ}
 
-/-! ## Bodies without a dispatch -/
-
-/-- A statement that is not a dispatch. -/
-def notDispatch : Stmt → Bool
-  | .dispatch .. => false
-  | _ => true
-
-/-- A body without a top-level dispatch asks nothing of a valuation's selectors. -/
-theorem dispOk_of_notDispatch {σ : Val} {l : List Stmt} (h : l.all notDispatch = true) :
-    ∀ t ∈ l, DispOk σ t := by
-  intro t ht
-  have ht' := List.all_eq_true.mp h t ht
-  cases t with
-  | dispatch y fs a r => exact absurd ht' Bool.false_ne_true
-  | _ => trivial
-
 /-! ## The body -/
 
 /-- The loop's tail call's words. -/
@@ -79,7 +64,7 @@ theorem openLoop1Pre_flat : openLoop1Pre.all LeanVM.Core.Stmt.flat = true := rfl
 
 theorem openLoop1Pre_noLoadIte : openLoop1Pre.all noLoadIte = true := rfl
 
-theorem openLoop1Pre_notDispatch : openLoop1Pre.all notDispatch = true := rfl
+theorem openLoop1Pre_noDisp : openLoop1Pre.all (dispIn []) = true := rfl
 
 /-- The one frame the body sets up before its tail call: `pcs_glued`'s. -/
 theorem openLoop1Pre_calls (σ : Val) : flatCalls openLoop1Pre σ =
@@ -276,7 +261,7 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
     refine ⟨⟨⟨rfl, ?_⟩, rfl⟩, fun rd _ _ hLin _ _ _ ↦ ⟨?_, fun h ↦ ?_, ⟨fun _ j hj ↦ ?_, trivial⟩,
       fun h j hj ↦ ?_,
       loop1Val (gen ^ i) (gen ^ (levelCount n - 1)) (ptr chainE) (ptr levelsE) (ptr ptE)
-        (ptr pt1E) (ptr accE), ?_, dispOk_of_notDispatch openLoop1Pre_notDispatch, ?_, rfl,
+        (ptr pt1E) (ptr accE), ?_, dispOk_of_noDisp openLoop1Pre_noDisp, ?_, rfl,
       fun q hq ↦ absurd hq List.not_mem_nil, fun j hj ↦ ?_, ?_, ?_, ?_,
       fun q hq ↦ absurd hq List.not_mem_nil, trivial⟩⟩
     · -- nothing returned
@@ -346,7 +331,7 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
       rw [hbody, show openLoop1Pre ++ [Stmt.callIf (.n 28) fn_idx% «pcs_open_loop1» loop1TailArgs,
         .ret []] = openLoop1Pre ++ [Stmt.callIf (.n 28) fn_idx% «pcs_open_loop1» loop1TailArgs] ++
           [.ret []] by simp]
-      exact walk_flat σ [] _ hflat (dispOk_of_notDispatch rfl)
+      exact walk_flat σ [] _ hflat (dispOk_of_noDisp rfl)
     rw [hw', Out.ret.injEq] at hw
     obtain ⟨rfl, -⟩ := hw
     have hcalls : calls ((openLoop1Pre ++ [Stmt.callIf (.n 28) fn_idx% «pcs_open_loop1»

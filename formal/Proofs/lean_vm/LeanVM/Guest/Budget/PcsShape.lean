@@ -13,8 +13,12 @@ public import LeanVM.Guest.B1.Pcs.Shape
 public import LeanVM.Guest.Count.PcsCountData
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
--- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+-- Private: `guest_const%` and `param%` insert literals, so importers need not see the guest.
+import LeanVM.Guest.CoreMode.Fam.ParamRef
 import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Program.LeanPcsClaim
+import LeanVM.Guest.Program.LeanPcsOpenings
+import LeanVM.Guest.Program.StackedWhirOpening
 
 /-!
 # A raw leanPCS statement's tree
@@ -25,8 +29,9 @@ record. No static certificate knows them, and `pcs_tree`'s sums the four window 
 queries. So the functions that read them are counted by their trees' shapes (`Budget.Shp`):
 `verify_lean_pcs_statement` and its loop, `pcs_claim_opening`, `pcs_claim`, `pcs_open` and its two
 loops, `pcs_level`, `pcs_final`, `pcs_glued` and `pcs_tree`. Every callee below them is a leaf,
-counted by its static certificate at the exponents the shape gives its arguments. A path is
-counted whole whatever its tie: `pcs_queries`' certificate takes the costliest arm of each path.
+counted by its static certificate at the exponents the shape gives its arguments, each named by
+its parameter (`param%`). A path is counted whole whatever its tie: `pcs_queries`' certificate
+takes the costliest arm of each path.
 
 The numbers of level `i` of an opening of `2^n` words are the verifier's (`LeanPcs.levelQueries`,
 `levelFoldGrind`, `levelVars`, `residualVars`, `levelCount`) and the guest's closed forms of
@@ -48,9 +53,6 @@ open LeanVM.Guest.Count LeanVM.Guest.B1.Pcs LeanPcs
 /-- The arm `i` of a dispatch, counted by its certificate at the exponents `es`. -/
 def armShp (arms : List FnId) (i : ℕ) (es : List (ℕ × ℕ)) : Shp := .leaf (arms.getD i 0) es
 
-/-- `RES_BATCH`: the queries `level_residual` sums at once. -/
-abbrev resBatch : ℕ := guest_const% RES_BATCH
-
 /-! ## A level -/
 
 /-- **Level `i`'s tree** (`pcs_tree`): its cap at the cap's depth (`pcs_cap_hints`, which
@@ -61,9 +63,9 @@ def treeShp (n i : ℕ) : Shp :=
   .node (if i = 0 then fn_idx% «pcs_tree__L1_L6» else fn_idx% «pcs_tree__L0_L5»)
     (2 ^ (levelFold i + 1) - 2)
     [.node (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) (8 * 2 ^ levelCapDepth n i)
-        [.leaf fn_idx% «pcs_cap» [(2, 2 ^ levelCapDepth n i)]],
+        [.leaf fn_idx% «pcs_cap» [(param% pcs_cap "nodes_g", 2 ^ levelCapDepth n i)]],
       armShp (if i = 0 then pcsQueriesArms0 else pcsQueriesArms) (levelWindows n i - 1)
-        [(5, levelQueries n i)]]
+        [(param% pcs_queries "n_g", levelQueries n i)]]
 
 /-- **Level `i` before the final one** (`pcs_level`): its fold rounds at its grind, its
 out-of-domain point, its positions from its squeezes, its tree. Its `HeapBuf`s: the point and the
@@ -71,9 +73,10 @@ query records. -/
 def levelShp (n i : ℕ) : Shp :=
   .node (if i = 0 then fn_idx% «pcs_level__L1_L6» else fn_idx% «pcs_level__L0_L5»)
     (guest_const% PCS_MU_CAP + 4 * guest_const% LIG_POS_CAP)
-    [armShp pcsFoldArms (levelFoldGrind n i) [(5, levelFold i)],
+    [armShp pcsFoldArms (levelFoldGrind n i) [(param% pcs_fold_rounds "rounds_g", levelFold i)],
       armShp pcsSqueezeArms (levelVars n i - pcsMuMin) [],
-      armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)],
+      armShp pcsPositionsArms (levelPair n i)
+        [(param% level_positions "squeezes_g", levelSqueezes n i)],
       .leaf fn_idx% «is_zero» [],
       treeShp n i,
       .leaf fn_idx% «pcs_power» []]
@@ -83,12 +86,14 @@ def levelShp (n i : ℕ) : Shp :=
 Its `HeapBuf`s: the polynomial, its scaled copy and the query records. -/
 def finalShp (n i : ℕ) : Shp :=
   .node fn_idx% «pcs_final» (2 * 2 ^ pcsYrCap + 4 * guest_const% LIG_POS_CAP)
-    [armShp pcsFoldArms (levelFoldGrind n i) [(5, levelFold i)],
+    [armShp pcsFoldArms (levelFoldGrind n i) [(param% pcs_fold_rounds "rounds_g", levelFold i)],
       armShp pcsMessageArms (residualVars n - 1) [],
-      armShp pcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)],
+      armShp pcsPositionsArms (levelPair n i)
+        [(param% level_positions "squeezes_g", levelSqueezes n i)],
       armShp pcsScaledArms (residualVars n - 1) [],
       treeShp n i,
-      armShp pcsFinalFoldsArms (residualVars n - 1) [(2, levelQueries n i)],
+      armShp pcsFinalFoldsArms (residualVars n - 1)
+        [(param% pcs_final_folds "n_g", levelQueries n i)],
       armShp pcsClosingArms (residualVars n - 1) [],
       armShp pcsFoldMsgArms (residualVars n - 1) []]
 
@@ -98,11 +103,13 @@ out-of-domain chain. -/
 def gluedShp (n i : ℕ) : Shp :=
   .node fn_idx% «pcs_glued» (3 * guest_const% PCS_MU_CAP + 1)
     [armShp pcsVanishArms (levelVars n i - pcsMuMin) [],
-      .leaf fn_idx% «pcs_basis_row» [(4, levelVars n i)],
+      .leaf fn_idx% «pcs_basis_row» [(param% pcs_basis_row "mu_g", levelVars n i)],
       armShp pcsResidualArms (levelVars n i - pcsMuMin)
-        [(3, levelQueries n i / resBatch), (4, levelQueries n i % resBatch)],
+        [(param% level_residual "batches_g", levelQueries n i / pcsResBatch),
+          (param% level_residual "rest_g", levelQueries n i % pcsResBatch)],
       armShp pcsSlowArms (levelVars n i - pcsMuMin)
-        [(4, levelQueries n i / resBatch), (5, levelQueries n i % resBatch)],
+        [(param% pcs_residual_slow "batches_g", levelQueries n i / pcsResBatch),
+          (param% pcs_residual_slow "rest_g", levelQueries n i % pcsResBatch)],
       .leaf fn_idx% «eq_prefix_chain» []]
 
 /-! ## An opening -/
@@ -150,8 +157,8 @@ def claimShp (n : ℕ) : Shp :=
     (List.replicate 5 (.leaf fn_idx% «pcs_lane» []) ++
       [.loop fn_idx% pcs_claim_loop0 0 (n / 2 + 1)] ++
       (if n % 2 = 1 then [.leaf fn_idx% «pcs_odd_value» []] else []) ++
-      [.leaf fn_idx% «pcs_keccak» [(1, (122 + 24 * n) / 136 / 2)],
-        .leaf fn_idx% «pcs_shake» [(1, (90 + 24 * n) / 136 / 2)],
+      [.leaf fn_idx% «pcs_keccak» [(param% pcs_keccak "pairs_g", (122 + 24 * n) / 136 / 2)],
+        .leaf fn_idx% «pcs_shake» [(param% pcs_shake "pairs_g", (90 + 24 * n) / 136 / 2)],
         .loop fn_idx% pcs_claim_loop1 0 n])
 
 /-- **One claim of `2^n` words with its opening** (`pcs_claim_opening`). Its `HeapBuf`s: the
@@ -162,7 +169,8 @@ def openingShp (n : ℕ) : Shp :=
 
 /-! ## A statement -/
 
-/-- A claim's number of variables as its bytes hold it: their second byte (`LeanPcs.claimBytes`). -/
+/-- A claim's number of variables as its bytes hold it: their second byte
+(`LeanPcs.PcsClaim.encode`). -/
 def claimSize (bytes : LeanVM.Protocol.Compile.Bytes) : ℕ := (bytes.getD 1 0).toNat
 
 /-- The sizes of a raw statement's claims, each with its opening, in order. -/

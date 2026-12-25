@@ -4,7 +4,8 @@ it, the frame cells and heap facts it needs at entry and guarantees at return, a
 inference only: the kernel checks the certificates found (`heapOkC`), not the contracts.
 
 Every function keeps its contract: given by hand in its rule file (`fn/<f>.py`'s `CONTRACTS`, written with
-`sigseed.py`'s literals), or else as written in `contracts.tsv` (a line `key<TAB>fields` per function). Its frame
+`sigseed.py`'s literals), or else as written in `contracts.tsv` (a line `key<TAB>fields` per function, none for a
+function whose rule file gives one). Its frame
 cells are the core IR's calling convention (`layout_ok`): the header cells `0`, `1`, then the parameters, a loop
 helper's own frame cell past its returned words (none), the returned words after the parameters. So a function's
 contract, and its callers' certificates, change only when its contract does. A function new to the guest, or one whose
@@ -16,9 +17,9 @@ In `contracts.tsv`, a run of three or more list elements that differ only in one
 written `«T|a..b»`: the elements `T` with its `#` as `a`, `a + 1`, ..., `b`, separated by `, ` (`expand`). A contract
 written out in full is read as it is; `--compact` rewrites the file with every such run in this form (`compact`).
 
-usage (from formal/Proofs/lean_vm): python3 -I scripts/core-mode/sigc.py [--check | --compact]  (`--check`:
-`contracts.tsv` lists the guest's functions, each contract of its layout, and writes nothing; `--compact`: rewrites
-`contracts.tsv` in the run form, the contracts unchanged)"""
+usage (from formal/Proofs/lean_vm): python3 -I scripts/core-mode/sigc.py [--check | --compact]  (`--check`: each of
+the guest's functions has a contract of its layout, in its rule file or else in `contracts.tsv`, and nothing is
+written; `--compact`: rewrites `contracts.tsv` in the run form, the contracts unchanged)"""
 import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -122,6 +123,10 @@ def signatures():
     stale = sorted(set(old) - set(D['core']))
     if stale:
         raise SystemExit('sigc: contracts.tsv holds contracts of functions the guest does not have: ' + ', '.join(stale))
+    shadowed = sorted(set(old) & set(SEEDS))
+    if shadowed:
+        raise SystemExit('sigc: contracts.tsv holds contracts of functions whose rule file gives one (fn/<f>.py '
+                         'CONTRACTS): ' + ', '.join(shadowed))
     for k in sorted(D['core']):
         if k in SEEDS:
             out[k] = ' '.join(SEEDS[k].split())

@@ -14,8 +14,8 @@ import LeanVM.Guest.Data.ValNames.pcs_queries__L_loop0
 /-!
 # `pcs_queries`, as templates
 
-`pcs_queries(cap, flags, eqw, queries, tabs, n_g)` (`lean_ethereum.py`) is specialised on its base
-(`1` at level 0) and its window count `w`, `1 ≤ w ≤ 4`. Each specialisation has a loop helper.
+`pcs_queries(cap, flags, eqw, queries, tabs, n_g)` (`LeanVM/Guest/Program/`) is specialised on its
+base (`1` at level 0) and its window count `w`, `1 ≤ w ≤ 4`. Each specialisation has a loop helper.
 
 * `pqMainT loop`: the links allocated, the windows pointer of the record before the first `0`,
   `n_last = n_g / g`, and the loop's first call when `n_g ≠ 1`;

@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.Glued
+public import LeanVM.Guest.B1.Common.Layout
 public import LeanVM.Guest.Budget.Shape
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Budget.LiftB
@@ -82,11 +83,6 @@ theorem load_of_memL_add {rd : Reader} {L : Layout} (h : MemL rd L) {b j : ℕ} 
     LoadHolds rd (ofK (addressOfIndex b)) (j + k) v :=
   load_ptr_add.mp (load_of_memL h hq hk hv)
 
-/-- A cell of a layout's entry is in its region. -/
-theorem regionL_entry {L : Layout} {b : ℕ} {ws : List E} (h : (b, ws) ∈ L) {i : ℕ} (h1 : b ≤ i)
-    (h2 : i < b + ws.length) : RegionL L i :=
-  ⟨(b, ws), h, h1, h2⟩
-
 /-- A region of two layouts is one's or the other's. -/
 theorem regionL_of_append {L L' : Layout} {i : ℕ} (h : RegionL (L ++ L') i) :
     RegionL L' i ∨ RegionL L i := by
@@ -158,16 +154,6 @@ theorem kidsFromInT_rel {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Re
       obtain ⟨t, ⟨hn, hv, -⟩, -⟩ := h1
       exact hn ▸ Tree.Valid.rel t hv
     · exact kidsFromInT_rel h2 c hc ht
-
-/-- **A block's dispatches find their callees** when each one's selector is a power of `g` below
-its list's length. -/
-theorem dispOk_of_dispatches {σ : Val} {l : List Stmt}
-    (h : ∀ y fs a r, Stmt.dispatch y fs a r ∈ l →
-      ∃ j < fs.length, j < 2 ^ 64 - 1 ∧ σ y = ofK (addressOfIndex j)) : ∀ t ∈ l, DispOk σ t := by
-  intro t ht
-  cases t with
-  | dispatch y fs a r => exact h y fs a r ht
-  | _ => trivial
 
 /-- **A node of honest shape is a node of flat shape.** -/
 theorem flatShape_of_nodeHonest {P : Core.Program} {f : FnId} {Q : Val → Prop}
@@ -419,8 +405,7 @@ theorem basisRow_placed {mu : ℕ} (hmu0 : 0 < mu) (hmu : mu < 2 ^ 32) (κ : ℕ
         fun _ ↦ ⟨rfl, (h1 rfl).1.symm⟩, rfl, decide_eq_true hne,
         fun _ ↦ ⟨rfl, (h2 rfl).1.symm⟩, trivial⟩
     refine ⟨_, by rw [hps]; rfl,
-      dispOk_of_dispatches fun y fs a r hm ↦ by
-        simp [basisRowPre, osCst, osMul, osLd, osAdd] at hm,
+      dispOk_of_noDisp rfl,
       ?_, ?_, rfl, hcm, fun q hq ↦ ?_, trivial⟩
     · rw [hb]
       refine (holdsList_flat_ret basisRowPre rfl _ _).mpr ⟨?_, rfl⟩
@@ -450,13 +435,13 @@ theorem basisRow_placed {mu : ℕ} (hmu0 : 0 < mu) (hmu : mu < 2 ^ 32) (κ : ℕ
       have hls : (scW mu scale X I).length = mu + 1 := by
         rw [scW, List.length_map, List.length_range]
       rcases hq with rfl | rfl | rfl | rfl
-      · exact ⟨_, Main.addr_ofK _ 0, Or.inr (regionL_entry (mem_bufL_head _ _ _ _ _) (by omega)
+      · exact ⟨_, Main.addr_ofK _ 0, Or.inr (regionL_of_mem (mem_bufL_head _ _ _ _ _) (by omega)
           (by rw [hla]; omega))⟩
-      · exact ⟨_, Main.addr_ofK _ 0, Or.inr (regionL_entry (mem_bufL_head _ _ _ _ _) (by omega)
+      · exact ⟨_, Main.addr_ofK _ 0, Or.inr (regionL_of_mem (mem_bufL_head _ _ _ _ _) (by omega)
           (by rw [hla]; omega))⟩
-      · exact ⟨_, Main.addr_ofK _ 0, Or.inr (regionL_entry
+      · exact ⟨_, Main.addr_ofK _ 0, Or.inr (regionL_of_mem
           (mem_bufL_tail (mem_bufL_head _ _ _ _ _)) (by omega) (by rw [hls]; omega))⟩
-      · exact ⟨_, Main.addr_ofK _ 0, Or.inr (regionL_entry
+      · exact ⟨_, Main.addr_ofK _ 0, Or.inr (regionL_of_mem
           (mem_bufL_tail (mem_bufL_head _ _ _ _ _)) (by omega) (by rw [hls]; omega))⟩
   · simp only [basisRowWords, List.sum_cons, List.sum_nil]
     omega
@@ -476,8 +461,8 @@ theorem lrRet_eq_resAllN {Q mu : ℕ} {D p Fold : ℕ → E} {fo : E → E} {M :
 /-- **`level_residual__L{m + 6}` is complete, placed, within its leaf's words**, at `Q` queries,
 `resBatch ≤ Q ≤ 2^20`, on a layout holding the positions `p` and their folds `fo` at `g^qE` and
 the row `D` at `g^rowE`. -/
-theorem levelResidual_placed {m : ℕ} (hm : m < 21) {Q : ℕ} (hQ8 : resBatch ≤ Q)
-    (hQ20 : Q ≤ 2 ^ 20) (κ : ℕ) {Lin : Layout} {qE rowE : ℕ} {M : E} {D p : ℕ → E} {fo : E → E}
+theorem levelResidual_placed {m : ℕ} (hm : m < 21) {Q : ℕ} (hQ8 : resBatch ≤ Q) (hQ20 : Q ≤ 2 ^ 20)
+    (κ : ℕ) {Lin : Layout} {qE rowE : ℕ} {M : E} {D p : ℕ → E} {fo : E → E}
     (hq : ∀ t < Q, RegionL Lin (qE + t)) (hfr : ∀ t < Q, RegionL Lin (qE + (qFold + t)))
     (hrow : ∀ t < m + 6, RegionL Lin (rowE + t))
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
@@ -531,9 +516,9 @@ private theorem slow_notLoop : slowNames.all (fun g ↦ !coreProgram.loop g) = t
 /-- **`pcs_residual_slow__L{m + 6}_L{yr}` is complete, placed, within its frame and the words of
 the `level_residual_slow` it calls**, at `Q` queries, `resBatch ≤ Q ≤ 2^20`, a flag `z ∈ {0, 1}`,
 on a layout holding the positions `p` at `g^qE` and the challenges `cs` at `g^ptsE`. -/
-theorem residualSlow_placed (hR : B1.VerifySub.DeployedRuns cert) {m : ℕ} (hm : m < 21) {Q : ℕ} (hQ8 : resBatch ≤ Q)
-    (hQ20 : Q ≤ 2 ^ 20) {κ : ℕ} (hκ : 11 ≤ κ) {Lin : Layout} {qE ptsE : ℕ} {lam z : E}
-    {p cs : ℕ → E} (hz : z = 0 ∨ z = 1) (hq : ∀ t < Q, RegionL Lin (qE + t))
+theorem residualSlow_placed (hR : B1.VerifySub.DeployedRuns cert) {m : ℕ} (hm : m < 21) {Q : ℕ}
+    (hQ8 : resBatch ≤ Q) (hQ20 : Q ≤ 2 ^ 20) {κ : ℕ} (hκ : 11 ≤ κ) {Lin : Layout} {qE ptsE : ℕ}
+    {lam z : E} {p cs : ℕ → E} (hz : z = 0 ∨ z = 1) (hq : ∀ t < Q, RegionL Lin (qE + t))
     (hpts : ∀ t < m + 6, RegionL Lin (ptsE + t))
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
       (∀ k < Q, LoadHolds rd (ofK (addressOfIndex qE)) k (p k)) ∧
@@ -624,8 +609,7 @@ theorem residualSlow_placed (hR : B1.VerifySub.DeployedRuns cert) {m : ℕ} (hm 
     (by rw [slowPre_calls]; exact List.mem_cons_self) rfl
   refine ⟨σ, by rw [hps]; rfl, ?_, ?_, rfl, rfl, hcm, fun q hq ↦ ?_, trivial⟩
   · rw [hb, slowWrapBody_eq]
-    exact walk_flat _ _ _ rfl (dispOk_of_dispatches fun y fs a r hm' ↦ by
-      simp [slowPre] at hm')
+    exact walk_flat _ _ _ rfl (dispOk_of_noDisp rfl)
   · rw [hb, slowWrapBody_eq]
     refine (holdsList_flat_ret (slowPre _ _) rfl _ _).mpr ⟨?_, rfl⟩
     simp only [slowPre, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds, List.map_cons,

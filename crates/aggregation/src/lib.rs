@@ -18,16 +18,17 @@
 //! is what makes the published split mean which scheme verified which claim, at
 //! every level of the tree.
 //!
-//! A node also takes leanPCS statements, each of an ordered list of claims with their openings, and publishes them
-//! in one more list, with its own region of slots. A raw statement's check verifies the opening of each of its claims
-//! and writes the statement of the bytes it verified into the slot it covers. A node's raw statements hold at most 16
-//! claims in all.
+//! A node also takes leanPCS statements, each of an ordered list of claims with their
+//! openings, and publishes them in one more list, with its own region of slots. A raw
+//! statement's check verifies the opening of each of its claims and writes the statement
+//! of the bytes it verified into the slot it covers. A node's raw statements hold at
+//! most 16 claims in all.
 //!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
 //! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A signature
 //! slot holds five cells, a claim's root, P and message, 80 bytes in all, which a signature's
-//! check writes from the key and message it verifies. A leanPCS slot holds three cells, a
-//! statement's 40 bytes.
+//! check writes from the key and message it verifies. A leanPCS slot holds five cells too,
+//! a statement's 40 bytes then 40 zero bytes.
 //!
 //! The bytecode is compiled to a fixed point on its own size
 //! ([`unified_guest`]): the recursion placeholders depend on the inner bytecode

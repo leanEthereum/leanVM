@@ -3,6 +3,8 @@ module
 public import LeanVM.Ram.Price.Decoder.LinkRead
 public import LeanVM.Ram.Price.Decoder.PcsFit
 public import LeanVM.Ram.Decoder.CompiledPcs
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # What the price of a raw leanPCS statement's readers takes from its two lower layers
@@ -18,6 +20,7 @@ constants:
   within `markM`, and the sizes of what they return.
 
 `LinkPcsPath.lean` proves the first (`pathOwed`), `LinkPcsFull.lean` the second (`fullOwed`).
+Three prices both read are bounded here: a node off its cells, an exponent off the lane table, a level's kind.
 -/
 
 namespace LeanVM.Ram.Price.Dec.Pcs
@@ -130,6 +133,45 @@ structure FullOwed : Prop where
   marksFit : ∀ {κ : ℕ} (d : Dict) (L : MemoryImage κ) {full : Array Opening},
     (∀ o ∈ full.toList, OpeningFit o) → ∀ (queries : E) (n q : ℕ),
       ∀ o ∈ queryMarksR d L full queries n q, OpeningFit o
+
+/-! ## Prices both layers read -/
+
+section Shared
+
+open LeanVM.Ram.Price.Ext
+open LeanVM.CostMachine (Op limbs)
+
+/-- A node off its three cells: five lanes, the vector. -/
+theorem nodeOfCells_le (c0 c1 c2 : E) :
+    Auto.LeanVM.Guest.B1.Pcs.nodeOfCells.c0.price c0 c1 c2 ≤ 460 := by
+  rw [Auto.LeanVM.Guest.B1.Pcs.nodeOfCells.c0.price_eq]
+  link_norm
+  omega
+
+/-- **An exponent below `512` off the lane table**: one lookup. -/
+theorem idxLogR_price_le {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ}
+    {cW cL : ℕ} (h : ReadOK d L dl₀ pdl₀ cW cL) (x : E) :
+    Auto.LeanVM.Guest.DecodeR.idxLogR.c0.price d x ≤ 400 := by
+  have h1 := tagKey_c0_le (t := tagLanes) (by decide) (x.limb 0)
+  have h2 := (dict_lane_le (t := tagLanes) (by decide) (laneCode_lt64 (x.limb 0))).1
+  have hv := h.lanes (x.limb 0)
+  rw [Auto.LeanVM.Guest.DecodeR.idxLogR.c0.price_eq]
+  generalize d.get (tagKey tagLanes (Guest.Located.laneCode (x.limb 0))) = v at *
+  generalize LeanVM.Ram.tagKey.c0.price tagLanes (Guest.Located.laneCode (x.limb 0)) = u at *
+  cases v with
+  | zero => simp only [Nat.rec_zero]; bound_ops; dl_omega
+  | succ k => simp only [ite_self]; bound_ops; dl_omega
+
+/-- A level's kind. -/
+theorem lvKind_price_le {i : ℕ} (hi : i < 2 ^ 64) :
+    Auto.LeanVM.Guest.DecodeR.lvKind.c0.price i ≤ 100 := by
+  rw [Auto.LeanVM.Guest.DecodeR.lvKind.c0.price_eq]
+  simp only [ite_self]
+  bound_ops
+  link_norm
+  link_omega
+
+end Shared
 
 end
 

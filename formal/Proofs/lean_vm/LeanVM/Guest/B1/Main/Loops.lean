@@ -17,8 +17,8 @@ public import LeanVM.Guest.B1.Main.LoopsShared
 /-!
 # `main`'s loops
 
-Each helper's body (`loopPre`) is checked by evaluation (`l5Ok` in `Loop4`; the raw signatures'
-`l3Ok`, `l4Ok` in `Loops2`), and its run at `x` gives one iteration's facts (`LoopsC`: `RawXStepC`, `RawSStepC`,
+Each helper's body (`loopPre`) is checked by evaluation (`kidStOk` in `Loop4`; the raw signatures'
+`rawXOk`, `rawSOk` in `Loops2`), and its run at `x` gives one iteration's facts (`LoopsC`: `RawXStepC`, `RawSStepC`,
 `KidStepC`) and the run at `x·g` (`loop_stepF`). `pairHashOk`: a two-digest hash in a block, its
 digest loaded (`pairHash_sound`), its cells' top limbs zero (`pairHash_tops`).
 

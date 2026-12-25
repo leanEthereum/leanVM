@@ -9,12 +9,12 @@ module
 public import LeanVM.Guest.B1.Digest.ChildDigestStmt
 import LeanVM.Guest.B1.Main.MainPushes
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Main.MainGoalsHL5TB
-public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
+public import LeanVM.Guest.B1.Main.MainGoalsHKidStTB
+public import LeanVM.Guest.B1.Main.MainGoalsKidStTBR
 public import LeanVM.Guest.Budget.BoundedL
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop6
-public import LeanVM.Guest.B1.Main.MainGoalsHL5T
+public import LeanVM.Guest.B1.Main.MainGoalsHKidStT
 public import LeanVM.Guest.B1.Main.MainHonestT
 public import LeanVM.Guest.B1.Main.MainGoalsClT
 import LeanVM.Guest.B1.Main.KidCoverAtB

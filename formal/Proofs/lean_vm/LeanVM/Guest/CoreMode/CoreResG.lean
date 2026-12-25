@@ -412,54 +412,8 @@ noncomputable def gwSlotsF (fn : Fn) (H : HCert) : Bool :=
   Nat.beq H.sig.ghosts H.sig.gw.length && decide (H.sig.gw.map (·.2) = List.range H.sig.gw.length) &&
     (H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB fn
 
-/-- **An instance's ghost words, its own parameter words** (`gwSlotsF`): ghost `j` the reference's word at the `j`-th
-cell's address at `σ` (`setG`), `GwR`. -/
-theorem gwR_setGF {κ : ℕ} {img : MemoryImage κ} {fn : Fn} {H : HCert} {σ : Val} (h : gwSlotsF fn H = true) :
-    GwR img H.sig (setG σ (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0)) := by
-  intro c j hc
-  simp only [gwSlotsF, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq] at h
-  obtain ⟨⟨⟨hgh, hix⟩, hlt⟩, -⟩ := h
-  obtain ⟨i, hi, hci⟩ := List.getElem_of_mem hc
-  have hij : j = i := by
-    have h1 := congrArg (·[i]?) hix
-    simp only [List.getElem?_map, List.getElem?_eq_getElem hi, hci, Option.map_some] at h1
-    rw [List.getElem?_range hi] at h1
-    exact Option.some.inj h1
-  subst hij
-  have haddr : c.addrW (vw (setG σ (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0))) =
-      c.addrW (vw σ) := by
-    unfold CCell.addrW
-    rw [valW_congr fun b hb ↦ ?_]
-    exact setG_eq (show (V.n b.1).idx < GB from hlt (c, j) hc b hb)
-  rw [haddr]
-  have hO := ownG_setG (G := H.sig) (σ := σ)
-    (gw := H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0) (by rw [List.length_map, hgh])
-  have hj : j < H.sig.ghosts := by rw [hgh]; exact hi
-  have h2 := congrArg (·[j]?) hO
-  simp only [ownG, List.getElem?_map, List.getElem?_range hj, Option.map_some, List.getElem?_eq_getElem hi,
-    hci] at h2
-  exact Option.some.inj h2
-
-/-- **A passed stream's ghost** (`lkK`): one ghost slot after the own parameter words', which are ghost slots as
-`gwSlotsF` asks; its run's length below `2^62`; its family registered (`lkFam`); the function names no ghost value
-(`ngB`) and is of no other ghost family. -/
-noncomputable def lkSlotsF (fn : Fn) (H : HCert) : Bool :=
-  (lkK fn).any (Nat.blt · capE) && Nat.beq H.sig.ghosts (H.sig.gw.length + 1) &&
-    decide (H.sig.gw.map (·.2) = List.range H.sig.gw.length) &&
-    (H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB fn && (lkFam fn).isSome &&
-    (cmK fn).isNone && (stK fn).isNone && (mlK fn).isNone
-
-theorem lkSlotsF_spec {fn : Fn} {H : HCert} (h : lkSlotsF fn H = true) :
-    H.sig.ghosts = H.sig.gw.length + 1 ∧ H.sig.gw.map (·.2) = List.range H.sig.gw.length ∧
-      (∀ x ∈ H.sig.gw, ∀ b ∈ x.1.bases, b.1 < GB) ∧ ngB fn = true ∧ (lkFam fn).isSome = true ∧ cmK fn = none ∧
-      stK fn = none ∧ mlK fn = none := by
-  simp only [lkSlotsF, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq,
-    Option.isNone_iff_eq_none] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, hgh⟩, hix⟩, hlt⟩, hng⟩, hfam⟩, hcm⟩, hst⟩, hml⟩ := h
-  exact ⟨hgh, hix, hlt, hng, hfam, hcm, hst, hml⟩
-
 /-- **An instance's ghost words, its own parameter words then the words `tl`**: ghost `j` the reference's word at the
-`j`-th cell's address at `σ`, `GwR` (`gwR_setGF`, with more ghosts after them). -/
+`j`-th cell's address at `σ` (`setG`), `GwR`. -/
 theorem gwR_setG_app {κ : ℕ} {img : MemoryImage κ} {H : HCert} {σ : Val} {tl : List E}
     (hgh : H.sig.ghosts = H.sig.gw.length + tl.length)
     (hix : H.sig.gw.map (·.2) = List.range H.sig.gw.length)
@@ -488,6 +442,32 @@ theorem gwR_setG_app {κ : ℕ} {img : MemoryImage κ} {H : HCert} {σ : Val} {t
     List.getElem?_append_left (show j < (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0).length by
       rw [List.length_map]; exact hi), List.getElem?_eq_getElem hi, hci] at h2
   exact Option.some.inj h2
+
+/-- **An instance's ghost words, its own parameter words** (`gwSlotsF`): `gwR_setG_app` with no word after them. -/
+theorem gwR_setGF {κ : ℕ} {img : MemoryImage κ} {fn : Fn} {H : HCert} {σ : Val} (h : gwSlotsF fn H = true) :
+    GwR img H.sig (setG σ (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0)) := by
+  simp only [gwSlotsF, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq] at h
+  obtain ⟨⟨⟨hgh, hix⟩, hlt⟩, -⟩ := h
+  have := gwR_setG_app (img := img) (σ := σ) (tl := []) (by rw [hgh]; rfl) hix hlt
+  rwa [List.append_nil] at this
+
+/-- **A passed stream's ghost** (`lkK`): one ghost slot after the own parameter words', which are ghost slots as
+`gwSlotsF` asks; its run's length below `2^62`; its family registered (`lkFam`); the function names no ghost value
+(`ngB`) and is of no other ghost family. -/
+noncomputable def lkSlotsF (fn : Fn) (H : HCert) : Bool :=
+  (lkK fn).any (Nat.blt · capE) && Nat.beq H.sig.ghosts (H.sig.gw.length + 1) &&
+    decide (H.sig.gw.map (·.2) = List.range H.sig.gw.length) &&
+    (H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB fn && (lkFam fn).isSome &&
+    (cmK fn).isNone && (stK fn).isNone && (mlK fn).isNone
+
+theorem lkSlotsF_spec {fn : Fn} {H : HCert} (h : lkSlotsF fn H = true) :
+    H.sig.ghosts = H.sig.gw.length + 1 ∧ H.sig.gw.map (·.2) = List.range H.sig.gw.length ∧
+      (∀ x ∈ H.sig.gw, ∀ b ∈ x.1.bases, b.1 < GB) ∧ ngB fn = true ∧ (lkFam fn).isSome = true ∧ cmK fn = none ∧
+      stK fn = none ∧ mlK fn = none := by
+  simp only [lkSlotsF, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq,
+    Option.isNone_iff_eq_none] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, hgh⟩, hix⟩, hlt⟩, hng⟩, hfam⟩, hcm⟩, hst⟩, hml⟩ := h
+  exact ⟨hgh, hix, hlt, hng, hfam, hcm, hst, hml⟩
 
 end
 

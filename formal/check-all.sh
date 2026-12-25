@@ -642,10 +642,12 @@ guest_diff() {
   return "$rc"
 }
 lean_pcs_diff() {
-  local fixtures=Proofs/lean_vm/tests/fixtures/lean_pcs
-  Proofs/lean_vm/scripts/export-lean-pcs-rust.sh "$fixtures"
+  local ld
+  ld=$(mktemp -d)
+  Proofs/lean_vm/scripts/export-lean-pcs-rust.sh "$ld"
   await exes
-  in_lean_vm .lake/build/bin/lean-pcs-diff "$PWD/$fixtures"
+  in_lean_vm .lake/build/bin/lean-pcs-diff "$ld"
+  rm -rf "$ld"
 }
 fuzz_verifier() {
   cargo build --release --manifest-path Proofs/lean_vm/scripts/rust-verifier-cli/Cargo.toml

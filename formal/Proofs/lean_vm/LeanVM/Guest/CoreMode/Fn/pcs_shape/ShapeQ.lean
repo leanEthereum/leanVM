@@ -10,6 +10,7 @@ module
 public import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.ShapeDefs
+public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.Fn.pcs_shape.Site
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
@@ -232,23 +233,7 @@ theorem SizeAt.head {shape : E} {n : ℕ} (h : SizeAt rd shape n) :
 
 end
 
-/-! ## A call of an honest instance -/
-
-/-- **A call of an honest instance**, as a step down the tree gives it: the caller's function and
-returning path, its events holding on the reference memory, the callee's instance at the call. -/
-structure KidCtx (r : PRef) (I J : Inst) (fI : FnId) (σI : Val) (fnI : Fn) (es : List Ev)
-    (vs : List V) (c : Call) :
-    Prop where
-  hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T
-  hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T
-  hIt : ∃ bufs kids, I.t = .node fI σI bufs kids
-  hfI : coreProgram.find? fI = some fnI
-  hw : walk σI fnI.body = .ret es vs
-  hh : ∀ e ∈ es, e.Holds r.img.read σI
-  hci : ∃ i : ℕ, (calls es)[i]? = some c
-  hname : J.t.name = c.f
-  hval : c.taken = true → J.t.Valid coreProgram r.img.read (c.args.map σI) (c.rets.map σI)
-  hph : c.taken = false → ∃ g σ', J.t = .phantom g σ'
+/-! ## A call of an honest instance (`KidCtx`) -/
 
 section
 

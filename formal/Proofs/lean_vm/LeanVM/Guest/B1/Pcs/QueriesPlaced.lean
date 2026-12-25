@@ -132,9 +132,6 @@ def IterT (j : ℕ) : Reader → Tree → Prop := fun rd t ↦
 
 variable {X A P L leafRun off}
 
-theorem getLastD_snoc {α : Type} (l : List α) (a d : α) : (l ++ [a]).getLastD d = a := by
-  simp [List.getLastD_eq_getLast?]
-
 theorem dropLast_snoc {α : Type} (l : List α) (a : α) : (l ++ [a]).dropLast = l := by
   simp
 
@@ -196,12 +193,12 @@ theorem pathIn_iter {ews : List E}
     · rw [Pos.set_leafE_ne P (Nat.ne_of_lt h)]
       exact (hL.leaf k h).mono hsub
     · rw [Pos.set_leafE_self]
-      exact ⟨(leafA, leafRun (X.path k).leaf), List.mem_append_right _ (List.mem_cons_self ..),
-        0, rfl, hnode k hj⟩
+      exact inRun_at (b := leafA) (W := leafRun (X.path k).leaf) (k := 0)
+        (List.mem_append_right _ (List.mem_cons_self ..)) (subAt_of_prefix (hnode k hj)) rfl
   · rcases Nat.lt_or_eq_of_le hk with h | rfl
     · rw [recTail_set_ne X A P (Nat.ne_of_lt h)]
       exact (hL.tail k h).mono hsub
-    · exact SubRun.of_mem (List.mem_append_right _
+    · exact InRun.self (List.mem_append_right _
         (List.mem_cons_of_mem _ (List.mem_singleton_self _)))
   · rw [Pos.set_runE_ne P (Nat.ne_of_lt hk)]
     exact (hL.ptrs k hk v hv).mono hsub
@@ -226,7 +223,7 @@ theorem iterKids_dem {ews : List E} {Bp : ℕ → ℕ} (hw1 : 1 ≤ X.w) (hw4 : 
     show CompleteAtDem _ _ _ (leafFn X.i) (fun _ ↦ _) _
       (fun p rets Lout Ldem ↦ (rets = [ptr ((ps ++ [p]).getLastD 0 + off)] ∧
         Lout = [((ps ++ [p]).getLastD 0 + off, leafRun (X.path j).leaf)]) ∧ Ldem = []) _ _
-    simp only [getLastD_snoc]
+    simp only [List.getLastD_concat]
     exact CompleteAtDem.monoN h le_rfl fun rd t rets hn _ hT ↦
       ⟨hT.2, fun _ ↦ hT.1, fun hc ↦ absurd (hn.symm.trans hc).symm n1,
         fun hc ↦ absurd (hn.symm.trans hc) n3⟩
@@ -242,8 +239,6 @@ theorem iterKids_dem {ews : List E} {Bp : ℕ → ℕ} (hw1 : 1 ≤ X.w) (hw4 : 
 
 /-! ## Layouts, entry by entry -/
 
-theorem memL_nil {rd : Reader} : MemL rd [] := fun _ h ↦ absurd h List.not_mem_nil
-
 theorem memL_cons {rd : Reader} {e : ℕ} {ws : List E} {N : Main.Layout} :
     MemL rd ((e, ws) :: N) ↔ ReadsAt rd (ptr e) ws ∧ MemL rd N := by
   simp only [MemL, List.mem_cons, forall_eq_or_imp]
@@ -252,33 +247,26 @@ theorem regionL_cons {e : ℕ} {ws : List E} {N : Main.Layout} {i : ℕ} :
     RegionL ((e, ws) :: N) i ↔ (e ≤ i ∧ i < e + ws.length) ∨ RegionL N i := by
   simp only [RegionL, List.mem_cons, exists_eq_or_imp]
 
-theorem regionL_nil {i : ℕ} : ¬ RegionL [] i := fun ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil
-
 theorem regionL_append {N N' : Main.Layout} {i : ℕ} :
     RegionL (N ++ N') i ↔ RegionL N i ∨ RegionL N' i := by
   rw [regionL_append_eq]
 
-/-- An address of words that lie in a layout is in its region. -/
-theorem SubRun.region' {N : Main.Layout} {e : ℕ} {ws : List E} (h : SubRun N e ws) {i : ℕ}
-    (h1 : e ≤ i) (h2 : i < e + ws.length) : RegionL N i := by
-  have := h.region (i := i - e) (by omega)
-  rwa [Nat.add_sub_cancel' h1] at this
-
-/-- A load of word `k` of words that lie in a layout, through any pointer and offset to its
-address: it holds on a memory that holds the layout, in the layout's region. -/
-theorem SubRun.loadAt {M : Main.Layout} {a : ℕ} {ws : List E} (h : SubRun M a ws) {rd : Reader}
-    (hm : MemL rd M) {k : ℕ} (hk : k < ws.length) {e off : ℕ} (he : a + k = e + off) :
+/-- A load of word `k` of a run inside a layout, through any pointer and offset to its address: it
+holds on a memory that holds the layout, in the layout's region. -/
+theorem _root_.LeanVM.Guest.B1.InRun.loadAt {M : Main.Layout} {a : ℕ} {ws : List E}
+    (h : InRun M (a, ws)) {rd : Reader} (hm : MemL rd M) {k : ℕ} (hk : k < ws.length) {e off : ℕ}
+    (he : a + k = e + off) :
     LoadHolds rd (ptr e) off ws[k] ∧
       ∃ i, (ptr e).limb 0 * addressOfIndex off = addressOfIndex i ∧ RegionL M i := by
   refine ⟨?_, e + off, Main.addr_ofK e off, ?_⟩
-  · have h1 := h.load hm hk
+  · have h1 : LoadHolds rd (ptr a) k ws[k] := h.reads hm k hk
     have h2 : LoadHolds rd (ptr (a + k)) 0 ws[k] := by
       rw [VerifySub.ptr_add, loadHolds_mul_gen_pow, Nat.add_zero]
       exact h1
     rw [he, VerifySub.ptr_add, loadHolds_mul_gen_pow, Nat.add_zero] at h2
     exact h2
   · rw [← he]
-    exact h.region hk
+    exact h.region (Nat.le_add_right a k) (Nat.add_lt_add_left hk a)
 
 /-- The record's cells: the windows pointer, the fold, the leaf pointer and the rest follow the
 run pointers. -/
@@ -345,18 +333,18 @@ theorem walkIn_succ {ews : List E}
     · rw [iterPos, Pos.set_leafE_ne P (Nat.ne_of_lt h)]
       exact (hL.leaf k h).mono hsub
     · rw [iterPos, Pos.set_leafE_self]
-      exact ⟨(fps.getD 0 0 + off, leafRun (X.path k).leaf),
-        List.mem_append_right _ (List.mem_append_left _ (List.mem_cons_self ..)), 0, rfl,
-        hnode k hj⟩
+      exact inRun_at (b := fps.getD 0 0 + off) (W := leafRun (X.path k).leaf) (k := 0)
+        (List.mem_append_right _ (List.mem_append_left _ (List.mem_cons_self ..)))
+        (subAt_of_prefix (hnode k hj)) rfl
   · rcases Nat.lt_or_eq_of_le (Nat.lt_succ_iff.mp hk) with h | rfl
     · rw [iterPos, recTail_set_ne X A P (Nat.ne_of_lt h)]
       exact (hL.tail k h).mono hsub
-    · refine ⟨_, hrecm, recWins, rfl, ?_⟩
+    · refine inRun_at (k := recWins) hrecm (subAt_of_prefix ?_) rfl
       rw [Lvl.recWords, List.drop_left' hhead]
   · rcases Nat.lt_or_eq_of_le (Nat.lt_succ_iff.mp hk) with h | rfl
     · rw [iterPos, Pos.set_runE_ne P (Nat.ne_of_lt h)]
       exact (hL.ptrs k h v hv).mono hsub
-    · refine ⟨_, hrecm, v, rfl, ?_⟩
+    · refine inRun_at (k := v) hrecm (subAt_of_prefix ?_) rfl
       have hlt : v < (X.recWords A (iterPos P off k fps outs) k).length := by
         rw [length_recWords X A _ (hruns k hj)]
         have := hruns k hj
@@ -378,7 +366,7 @@ theorem walkIn_succ {ews : List E}
   · rcases Nat.lt_or_eq_of_le (Nat.lt_succ_iff.mp hk) with h | rfl
     · rw [iterPos, Pos.set_runE_ne P (Nat.ne_of_lt h)]
       exact (hL.runs k h v hv).mono hsub
-    · refine SubRun.of_mem (List.mem_append_right _ (List.mem_append_right _ ?_))
+    · refine InRun.self (List.mem_append_right _ (List.mem_append_right _ ?_))
       rw [iterPos, Pos.set_runE_self]
       exact List.mem_map.mpr ⟨v, List.mem_range.mpr hv, rfl⟩
 
@@ -656,18 +644,18 @@ theorem pq_iter {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w �
       (List.mem_append_left _ (ho02 ▸ List.mem_singleton_self _))
   -- what lies in the demand
   have dMem : (A.recE j, X.recWords A P' j ++ tl) ∈ Dem := hDemd ▸ List.mem_singleton_self _
-  have sRec : SubRun Dem (A.recE j) (X.recWords A P' j) :=
-    ⟨_, dMem, 0, rfl, List.prefix_append _ _⟩
-  have sTail : SubRun Dem (A.recE j + recWins) (X.recTail A P' j) :=
-    ⟨_, dMem, recWins, rfl, by
+  have sRec : InRun Dem (A.recE j, X.recWords A P' j) :=
+    inRun_at (k := 0) dMem (subAt_of_prefix (List.prefix_append _ _)) rfl
+  have sTail : InRun Dem (A.recE j + recWins, X.recTail A P' j) :=
+    inRun_at (k := recWins) dMem (subAt_of_prefix (by
       rw [Lvl.recWords, List.append_assoc, List.drop_left' hhead]
-      exact List.prefix_append _ _⟩
-  have sHead : SubRun Dem (A.recE j) ((List.range (X.runs j)).map fun v ↦ ptr (r v)) :=
-    ⟨_, dMem, 0, rfl, by
+      exact List.prefix_append _ _)) rfl
+  have sHead : InRun Dem (A.recE j, (List.range (X.runs j)).map fun v ↦ ptr (r v)) :=
+    inRun_at (k := 0) dMem (subAt_of_prefix (by
       rw [Lvl.recWords, hPr, recHead, List.map_map, List.append_assoc, List.append_assoc]
-      exact List.prefix_append _ _⟩
-  have sRest : SubRun Dem (A.recE (j + 1)) tl :=
-    ⟨_, dMem, pcsRec, A.recE_succ j, by rw [List.drop_left' hrecl]⟩
+      exact List.prefix_append _ _)) rfl
+  have sRest : InRun Dem (A.recE (j + 1), tl) :=
+    inRun_at (k := pcsRec) dMem (subAt_of_prefix (by rw [List.drop_left' hrecl])) (A.recE_succ j)
   -- the iteration's loads
   have hld : ∀ x ∈ iterLoads X A P' j, LoadHolds rd x.1 x.2.1 x.2.2 ∧
       ∃ i, x.1.limb 0 * addressOfIndex x.2.1 = addressOfIndex i ∧
@@ -712,7 +700,7 @@ theorem pq_iter {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w �
       Main.memL_append.mpr ⟨Main.memL_append.mpr ⟨hLin, memL_cons.mpr ⟨mLeaf,
         memL_cons.mpr ⟨?_, memL_nil⟩⟩⟩, memL_cons.mpr ⟨sHead.reads hDem, memL_nil⟩⟩⟩
     rw [recTail_set_self X A P j (p0 + off) (fun _ ↦ 0) (outRuns [o0, o1])]
-    have := sTail.reads hDem
+    have : ReadsAt rd (ptr (A.recE j + recWins)) (X.recTail A P' j) := sTail.reads hDem
     rwa [hP', iterPos] at this
   · -- the rest's words are held
     obtain ⟨-, -, hr2⟩ := hR h
@@ -733,7 +721,7 @@ theorem pq_iter {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w �
     rcases regionL_cons.mp hi' with ⟨a, b⟩ | hi'
     · exact Or.inl (Or.inl ⟨_, hL.eqw, a, b⟩)
     · rcases regionL_cons.mp hi' with ⟨a, b⟩ | hi'
-      · exact Or.inl (Or.inl ((hL.qfold j hjl).region' a b))
+      · exact Or.inl (Or.inl ((hL.qfold j hjl).region a b))
       · exact absurd hi' regionL_nil
   · -- the path reads the iteration's words, its record and the leaf's run
     have hi' : RegionL (iterLp X A P L leafRun j (p0 + off) ++ d1) i := hi
@@ -744,12 +732,12 @@ theorem pq_iter {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w �
       · rcases regionL_cons.mp hi' with ⟨a, b⟩ | hi'
         · exact Or.inr (Or.inr ⟨rfl, ho02 ▸ regionL_cons.mpr (Or.inl ⟨a, b⟩)⟩)
         · rcases regionL_cons.mp hi' with ⟨a, b⟩ | hi'
-          · refine Or.inl (Or.inr (Or.inl (sTail.region' a ?_)))
+          · refine Or.inl (Or.inr (Or.inl (sTail.region a ?_)))
             rw [recTail_set_self X A P j (p0 + off) (fun _ ↦ 0) (outRuns [o0, o1])] at b
             rwa [hP', iterPos]
           · exact absurd hi' regionL_nil
     · rcases regionL_cons.mp hi' with ⟨a, b⟩ | hi'
-      · exact Or.inl (Or.inr (Or.inl (sHead.region' a b)))
+      · exact Or.inl (Or.inr (Or.inl (sHead.region a b)))
       · exact absurd hi' regionL_nil
   · -- the rest reads the iteration's words, its demand and its callees' runs
     obtain ⟨-, -, hr2⟩ := hR h
@@ -764,10 +752,10 @@ theorem pq_iter {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w �
         rcases regionL_cons.mp hi' with ⟨a, b⟩ | hi'
         · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, ho02 ▸ regionL_cons.mpr (Or.inl ⟨a, b⟩)⟩)))
         · rcases regionL_cons.mp hi' with ⟨a, b⟩ | hi'
-          · exact Or.inr (Or.inl (sRec.region' a b))
+          · exact Or.inr (Or.inl (sRec.region a b))
           · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨rfl, hi'⟩))))
     · rcases regionL_cons.mp hi with ⟨a, b⟩ | hi
-      · exact Or.inr (Or.inl (sRest.region' a b))
+      · exact Or.inr (Or.inl (sRest.region a b))
       · exact absurd hi regionL_nil
   · -- no run's address
     intro q hq

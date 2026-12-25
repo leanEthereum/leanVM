@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Loop5
+  LeanVM.Guest.B1.Main.KidProofs
 
   B1 for `main_loop7`, the children's proofs' loop: its body checked by evaluation.
 -/
@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.main_loop7
 # `main_loop7`: the children's proofs
 
 Child `c`, its statement's digest read back from `child_pi · c^2` (where `main_loop6` stored it),
-its proof checked against it (`verify_sub`), its fresh claim at `child_fresh · c^24`: `l6Ok`, by
+its proof checked against it (`verify_sub`), its fresh claim at `child_fresh · c^24`: `kidPfOk`, by
 evaluation.
 -/
 
@@ -27,7 +27,7 @@ open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-def l6Ok (fn : Fn) : Bool :=
+def kidPfOk (fn : Fn) : Bool :=
   let P := loopPre fn
   let A := atomsIn P
   loopShapeF fn fn_idx% «main_loop7» &&
@@ -39,9 +39,9 @@ def l6Ok (fn : Fn) : Bool :=
   monoIs A (.n (val% «main_loop7» "s1#9")) (.n (val% «main_loop7» "child_fresh")) (.n (val% «main_loop7» "xc")) 24 &&
   hasCall P fn_idx% «verify_sub» [.n (val% «main_loop7» "s1#1"), .n (val% «main_loop7» "s1#3"), .n (val% «main_loop7» "iv_0"), .n (val% «main_loop7» "iv_1"), .n (val% «main_loop7» "g_squares"), .n (val% «main_loop7» "s1#9")] []
 
-theorem l6_ok : l6Ok fn% «main_loop7» = true := by decide +kernel
+theorem kidPf_ok : kidPfOk fn% «main_loop7» = true := by decide +kernel
 
-theorem l6_idx : coreProgram.find? fn_idx% «main_loop7» = some fn% «main_loop7» :=
+theorem kidPf_idx : coreProgram.find? fn_idx% «main_loop7» = some fn% «main_loop7» :=
   find% «main_loop7»
 
 end

@@ -43,29 +43,6 @@ open LeanPcs
 
 variable {cert : FnId → V → ℕ}
 
-/-! ## Lists of ten -/
-
-theorem cons_len {α : Type} {l : List α} {k : ℕ} (h : l.length = k + 1) :
-    ∃ a l', l = a :: l' ∧ l'.length = k := by
-  cases l with
-  | nil => exact absurd h (Nat.succ_ne_zero k).symm
-  | cons a l' => exact ⟨a, l', rfl, Nat.succ.inj h⟩
-
-theorem list_ten {α : Type} {l : List α} (h : l.length = 10) :
-    ∃ a0 a1 a2 a3 a4 a5 a6 a7 a8 a9, l = [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9] := by
-  obtain ⟨a0, l0, rfl, h0⟩ := cons_len (k := 9) h
-  obtain ⟨a1, l1, rfl, h1⟩ := cons_len (k := 8) h0
-  obtain ⟨a2, l2, rfl, h2⟩ := cons_len (k := 7) h1
-  obtain ⟨a3, l3, rfl, h3⟩ := cons_len (k := 6) h2
-  obtain ⟨a4, l4, rfl, h4⟩ := cons_len (k := 5) h3
-  obtain ⟨a5, l5, rfl, h5⟩ := cons_len (k := 4) h4
-  obtain ⟨a6, l6, rfl, h6⟩ := cons_len (k := 3) h5
-  obtain ⟨a7, l7, rfl, h7⟩ := cons_len (k := 2) h6
-  obtain ⟨a8, l8, rfl, h8⟩ := cons_len (k := 1) h7
-  obtain ⟨a9, l9, rfl, h9⟩ := cons_len (k := 0) h8
-  obtain rfl := List.eq_nil_of_length_eq_zero h9
-  exact ⟨a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, rfl⟩
-
 /-- **The frames match the callees**, from each frame's function, argument words, result words and
 whether it is entered. -/
 theorem callsMatch_of_map {σ : Val} : ∀ {cs : List Call} {ks : List Kid}
@@ -429,33 +406,33 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     simp only [List.flatMap_cons, List.flatMap_nil, List.nil_append, List.append_nil]
     rfl
   -- each callee's words
-  have K0 : ∀ q ∈ D.linShape A ++ [], Held Base q := fun q hq ↦
+  have K0 : ∀ q ∈ D.linShape A ++ [], InRun Base q := fun q hq ↦
     held_shape hI q (by rwa [List.append_nil] at hq)
   have K1 := held_level0 (p1 := p1) (fps := fps') hF hI
   have K2 := held_loop0 (p1 := p1) (fps := fps') hF hI hw0
   have K3 : ∀ q ∈ D.linFinal A n (([([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0),
       ([], levelsOutL cert n 1 D.Hs fps' winss)] : List (List E × Layout)).flatMap (·.2)) ++ [],
-      Held (Base ++ Lo) q := by
+      InRun (Base ++ Lo) q := by
     rw [eO3, List.append_nil]
     exact held_final hF hI hfl hwl' hLo
-  have K4 : ∀ q ∈ D.linPlus A ++ [], Held Base q := fun q hq ↦
+  have K4 : ∀ q ∈ D.linPlus A ++ [], InRun Base q := fun q hq ↦
     held_plus hI q (by rwa [List.append_nil] at hq)
   have K5 : ∀ q ∈ D.linLoop1 A n (([([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0),
       ([], levelsOutL cert n 1 D.Hs fps' winss),
       ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], [])] :
-      List (List E × Layout)).flatMap (·.2)) ++ [], Held (Base ++ Lo) q := by
+      List (List E × Layout)).flatMap (·.2)) ++ [], InRun (Base ++ Lo) q := by
     rw [eO5, List.append_nil]
     exact held_loop1 hF hI hfl hwl' hwl hLo
   obtain ⟨E0, E1, E2, E3⟩ := held_eqs (p1 := p1) (fps := fps') hF hI
-  have K6 : ∀ q ∈ D.linEq0 A n ++ [], Held Base q := fun q hq ↦
+  have K6 : ∀ q ∈ D.linEq0 A n ++ [], InRun Base q := fun q hq ↦
     E0 q (by rwa [List.append_nil] at hq)
-  have K7 : ∀ q ∈ D.linEq1 A n ++ [], Held Base q := fun q hq ↦
+  have K7 : ∀ q ∈ D.linEq1 A n ++ [], InRun Base q := fun q hq ↦
     E1 q (by rwa [List.append_nil] at hq)
-  have K8 : ∀ q ∈ D.linEq2 A n ++ [], Held Base q := fun q hq ↦
+  have K8 : ∀ q ∈ D.linEq2 A n ++ [], InRun Base q := fun q hq ↦
     E2 q (by rwa [List.append_nil] at hq)
-  have K9 : ∀ q ∈ D.linEq3 A n ++ [], Held Base q := fun q hq ↦
+  have K9 : ∀ q ∈ D.linEq3 A n ++ [], InRun Base q := fun q hq ↦
     E3 q (by rwa [List.append_nil] at hq)
-  have up : ∀ {L' : Layout}, (∀ q ∈ L', Held Base q) → ∀ q ∈ L', Held (Base ++ Lo) q :=
+  have up : ∀ {L' : Layout}, (∀ q ∈ L', InRun Base q) → ∀ q ∈ L', InRun (Base ++ Lo) q :=
     fun h q hq ↦ (h q hq).mono fun x hx ↦ List.mem_append_left _ hx
   have HK : ∀ k ∈ atAllO [] [] [] (D.kidsO A n cert) [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9]
       [([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0), ([], levelsOutL cert n 1 D.Hs fps' winss),
@@ -463,7 +440,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
         ([], []), ([], []), ([], [])]
       [[], levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
         levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
-        []], ∀ q ∈ k.Lin, Held (Base ++ Lo) q := by
+        []], ∀ q ∈ k.Lin, InRun (Base ++ Lo) q := by
     intro k hk
     rw [kidsO] at hk
     simp only [atAllO, List.mem_cons, List.not_mem_nil, or_false] at hk
@@ -478,18 +455,18 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     · exact up K7
     · exact up K8
     · exact up K9
-  refine ⟨memL_lins fun k hk ↦ memL_of_held hBig (HK k hk), ?_, ?_⟩
+  refine ⟨memL_lins fun k hk ↦ memL_of_inRun hBig (HK k hk), ?_, ?_⟩
   · -- each callee reads within the caller's region and the earlier callees' layouts
     rw [kidsO]
     refine ⟨fun _ i hi ↦ ?_, fun _ i hi ↦ ?_, fun _ i hi ↦ ?_, regionsOk_of fun k hk _ i hi ↦ ?_⟩
-    · exact Or.inl (hBaseR i (regionL_of_held K0 hi))
-    · exact Or.inl (hBaseR i (regionL_of_held K1 hi))
-    · have h := regionL_of_held K2 hi
+    · exact Or.inl (hBaseR i (regionL_of_inRun K0 hi))
+    · exact Or.inl (hBaseR i (regionL_of_inRun K1 hi))
+    · have h := regionL_of_inRun K2 hi
       rw [regionL_append_eq] at h
       rcases h with h | h
       · exact Or.inl (hBaseR i h)
       · exact Or.inr (Or.inr ⟨rfl, h⟩)
-    · have h := regionL_of_held (HK k (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+    · have h := regionL_of_inRun (HK k (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         (List.mem_cons_of_mem _ hk)))) hi
       rw [regionL_append_eq] at h
       rcases h with h | h

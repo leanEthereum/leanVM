@@ -167,9 +167,9 @@ def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option
     (outs : List Bytes) : NodeWitness :=
   let rg := regionsR T d L dl₀
   { children := kidsR T d L dl₀ rg.1 rg.2.1 rg.2.2 outs 0
-    xmssSignatures := rawXmssR T d L (l2ArgsR T d L)
+    xmssSignatures := rawXmssR T d L (rawXArgsR T d L)
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1
-    sphincsSignatures := rawSphincsR T d L (l3ArgsR T d L)
+    sphincsSignatures := rawSphincsR T d L (rawSArgsR T d L)
       (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1
     pcsStatements := rawPcsListR T d L dl₀ rg.2.2
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
@@ -287,9 +287,9 @@ theorem decWitR_eq (bytecode : List K) :
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [kidsR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
     rfl
-  · simp only [l2ArgsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
+  · simp only [rawXArgsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
-  · simp only [l3ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
+  · simp only [rawSArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
   · rw [rawPcsListR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
     rfl

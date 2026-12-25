@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Pcs.FinalGlue
+public import LeanVM.Guest.B1.Pcs.FinalAt
 public import LeanVM.Guest.B1.Pcs.FinalLeaves
 public import LeanVM.Guest.B1.Pcs.LevelLeaves
 public import LeanVM.Guest.B1.Pcs.LevelNode
@@ -21,9 +21,9 @@ callee of `pcs_final` is so, at the accepted final level `H`, at its entry of `f
 `finalKidShps` and `finalKidPops`.
 
 * `finalKid0`, `finalKid1`, `finalKid3` to `finalKid7`: the fold rounds, the final polynomial's
-  message, the scaled copy, the tree (from `FinalTreeKid`), the queries' checks, the closing rounds
+  message, the scaled copy, the tree (from `LevelTreeKid`), the queries' checks, the closing rounds
   and the polynomial's evaluation, each `PlacedAt` on the entries it reads.
-* `finalWinPtrs`, `finalKid2`: the positions' arm, complete at the frame pointer on words that
+* `finalKid2`: the positions' arm, complete at the frame pointer on words that
   hold its decoders' pointers.
 * `finalKid_run`: a callee that returns a pointer to a run it wrote, as a callee of the node: the
   run's address a function of its frame pointer.
@@ -48,15 +48,15 @@ variable {cert : FnId → V → ℕ}
 theorem levelFold_last {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     levelFold (levelCount n - 1) = pcsFold := by
   obtain ⟨hc2, -⟩ := levelCount_bounds h16 h32
-  obtain ⟨-, -, -, -, -, hf, -⟩ := constTables
+  have hf := constTables.fold_eq
   rw [hf]
   simp [levelFold, show levelCount n - 1 ≠ 0 by omega]
 
 /-- **The fold rounds' arm**, on words holding the sponge, the rounds' words, the challenges and
 the tables. -/
-theorem finalKid0 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
-    (hok : H.Ok n)
-    {fsE curE ptE sqE : ℕ} {Lin : Layout} (hS : (fsE, cellsList H.S) ∈ Lin)
+theorem finalKid0 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    {H : FinalHonest} (hok : H.Ok n) {fsE curE ptE sqE : ℕ} {Lin : Layout}
+    (hS : (fsE, cellsList H.S) ∈ Lin)
     (hcur : (curE, foldWords (levelFoldGrind n (levelCount n - 1)) H.rounds) ∈ Lin)
     (hal : (ptE, H.alphas) ∈ Lin) (hsq : (sqE, expTabAllWords) ∈ Lin) :
     PlacedAt cert ((finalKidNames n).getD 0 0) Lin
@@ -65,7 +65,7 @@ theorem finalKid0 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ 
         H.claim1])
       ((finalKidShps n).getD 0 (.skip 0)) ((finalKidPops n H.openings).getD 0 []) := by
   obtain ⟨hc2, -⟩ := levelCount_bounds h16 h32
-  obtain ⟨-, -, -, hGlt, -⟩ := levelTables h16 h32 (show levelCount n - 1 < levelCount n by omega)
+  have hGlt := (levelTables h16 h32 (show levelCount n - 1 < levelCount n by omega)).grind_lt
   have hfold := levelFold_last h16 h32
   have hne : H.rounds ≠ [] := fun h ↦ by
     have := hok.rounds
@@ -84,39 +84,24 @@ theorem finalKid0 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ 
 
 /-- **The final polynomial's message**, on words holding the sponge after the fold rounds, the
 polynomial and the query nonce in the stream, and the polynomial's buffer. -/
-theorem finalKid1 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
-    (hok : H.Ok n)
-    {t1E cur1E fmsgE : ℕ} {Lin : Layout} (ht1 : (t1E, cellsList H.S1) ∈ Lin)
-    (hcur : (cur1E, H.fold ++ [H.nn]) ∈ Lin) (hmsg : (fmsgE, H.fold) ∈ Lin) :
+theorem finalKid1 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    {H : FinalHonest} (hok : H.Ok n) {t1E cur1E fmsgE : ℕ} {Lin : Layout}
+    (ht1 : (t1E, cellsList H.S1) ∈ Lin) (hcur : (cur1E, H.fold ++ [H.nn]) ∈ Lin)
+    (hmsg : (fmsgE, H.fold) ∈ Lin) :
     PlacedAt cert ((finalKidNames n).getD 1 0) Lin [ptr t1E, ptr cur1E, ptr fmsgE]
       (RunOut H.Q [challengeOf H.Q, powLane H.Q] [ptr (cur1E + (2 ^ residualVars n + 1))])
       ((finalKidShps n).getD 1 (.skip 0)) ((finalKidPops n H.openings).getD 1 []) :=
   opening_message_placed hR h16 h32 H hok ht1 hcur hmsg
 
-/-- **The windows' pointers the positions' arm leaves in the query records**, the arm entered at
-`p` with the helper's loop `loop`: position `k`'s is into the run of squeeze `k / (192 / d)`'s
-decoder. -/
-noncomputable def finalWinPtrs (cert : FnId → V → ℕ) (n : ℕ) (loop : FnId) (p : ℕ) : List E :=
-  (List.range (levelSqueezes n (levelCount n - 1) *
-    (192 / levelDepth n (levelCount n - 1)))).map fun k ↦
-      qwPtrAt cert
-        (Whir.dqwName (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1)))
-        (lpDecPos LeanVM.Guest.Deployed.fs
-          (pcsPositionsArms.getD (levelPair n (levelCount n - 1)) 0) loop
-          (levelSqueezes n (levelCount n - 1)) (levelDepth n (levelCount n - 1))
-          (levelCapDepth n (levelCount n - 1)) p
-          (k / (192 / levelDepth n (levelCount n - 1))))
-        (levelDepth n (levelCount n - 1)) (levelCapDepth n (levelCount n - 1))
-        (k % (192 / levelDepth n (levelCount n - 1)))
-
 /-- **The positions' arm**, with `loop` the helper's loop, on words that hold, the arm entered at
 `p`, the run of the query nonce's permutation at `rE`, every squeeze's positions at `bufE`, from
 `qWins` the pointers to the arm's decoders' runs, and the tables. -/
-theorem finalKid2 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest) {v : ℕ}
+theorem finalKid2 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    (H : FinalHonest) {v : ℕ}
     (hv : ((finalKidShps n).getD 2 (.skip 0)).eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
     ∃ loop : FnId, ∀ (rE bufE sqE : ℕ) (L : ℕ → Layout),
       (∀ p, (rE, cellsList H.Q) ∈ L p) → (∀ p, (bufE, finalPosW H n) ∈ L p) →
-      (∀ p, (bufE + qWins, finalWinPtrs cert n loop p) ∈ L p) →
+      (∀ p, (bufE + qWins, levelWinPtrs cert n (levelCount n - 1) loop p) ∈ L p) →
       (∀ p, (sqE, expTabAllWords) ∈ L p) →
       CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 ((finalKidNames n).getD 2 0) L
         [challengeOf H.Q, ptr rE, ptr bufE, ptr sqE * gen ^ winTabAt,
@@ -151,11 +136,11 @@ theorem finalKid3 {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} 
       ((finalKidShps n).getD 3 (.skip 0)) ((finalKidPops n H.openings).getD 3 []) :=
   pcs_final_scaled_placed h16 h32 H hok hmsg hhs
 
-/-- **The tree**, on the words `FinalTreeKid` names. -/
-theorem finalKid4 {n : ℕ} {H : FinalHonest} (htree : FinalTreeKid cert H n) {Lin : Layout}
-    {sqE queriesE ptE : ℕ} {winsE : ℕ → ℕ} (hsq : (sqE, expTabAllWords) ∈ Lin)
-    (hal : (ptE, H.alphas) ∈ Lin)
-    (hpos : (queriesE, (finalPosW H n).take (levelQueries n (levelCount n - 1))) ∈ Lin)
+/-- **The tree**, on the words `LevelTreeKid` names. -/
+theorem finalKid4 {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
+    (htree : LevelTreeKid cert n (levelCount n - 1) H.openings H.alphas H.root
+      (H.pos (levelDepth n (levelCount n - 1)))) {Lin : Layout} {sqE queriesE ptE : ℕ}
+    {winsE : ℕ → ℕ} (hsq : (sqE, expTabAllWords) ∈ Lin) (hal : (ptE, H.alphas) ∈ Lin)
     (hwins : (queriesE + qWins,
       (List.range (levelQueries n (levelCount n - 1))).map fun s ↦ ptr (winsE s)) ∈ Lin)
     (hmarks : (queriesE + qMark, H.marks) ∈ Lin)
@@ -166,8 +151,11 @@ theorem finalKid4 {n : ℕ} {H : FinalHonest} (htree : FinalTreeKid cert H n) {L
     PlacedAt cert ((finalKidNames n).getD 4 0) Lin
       ([ptr queriesE, ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n (levelCount n - 1))
       (Returns (digestOdd H.root)) ((finalKidShps n).getD 4 (.skip 0))
-      ((finalKidPops n H.openings).getD 4 []) :=
-  htree Lin sqE queriesE ptE winsE hsq hal hpos hwins hmarks hfolds hw
+      ((finalKidPops n H.openings).getD 4 []) := by
+  have h := htree Lin sqE queriesE ptE winsE hsq hal hwins hmarks hfolds hw
+  have h2 := (levelCount_bounds h16 h32).1
+  rw [treeFn, ite_eq_right (show ¬levelCount n - 1 = 0 by omega)] at h
+  exact h
 
 /-- **The queries' checks**, on words holding the queries' positions, their folds and the scaled
 copy. -/
@@ -183,9 +171,8 @@ theorem finalKid5 {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest} 
 
 /-- **The closing rounds**, on words holding the sponge the positions left, the rounds' words and
 their challenges. -/
-theorem finalKid6 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {H : FinalHonest}
-    (hok : H.Ok n)
-    {sE curE tlE : ℕ} {Lin : Layout}
+theorem finalKid6 (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
+    {H : FinalHonest} (hok : H.Ok n) {sE curE tlE : ℕ} {Lin : Layout}
     (hS : (sE, cellsList (H.S5 (levelSqueezes n (levelCount n - 1)))) ∈ Lin)
     (hcur : (curE, foldWords 0 H.crounds) ∈ Lin) (htl : (tlE, H.tail) ∈ Lin) :
     PlacedAt cert ((finalKidNames n).getD 6 0) Lin [ptr sE, ptr curE, H.claim1, ptr tlE]

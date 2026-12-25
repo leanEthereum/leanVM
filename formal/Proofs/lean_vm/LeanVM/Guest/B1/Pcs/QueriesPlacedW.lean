@@ -229,16 +229,10 @@ theorem lvlOf_runs (hw4 : w ≤ 4) (k : ℕ) : (lvlOf i w cd openings alphas).ru
 
 /-! ## The honest layout -/
 
-theorem single_prefix_drop {l : List E} {s : ℕ} {x : E} (h : l[s]? = some x) :
-    [x] <+: l.drop s := by
-  obtain ⟨hs, rfl⟩ := List.getElem?_eq_some_iff.mp h
-  rw [List.drop_eq_getElem_cons hs]
-  exact ⟨_, rfl⟩
-
-/-- Word `s` of an entry lies in the layout. -/
-theorem subRun_at {L : Main.Layout} {e : ℕ} {l : List E} (hm : (e, l) ∈ L) {s : ℕ} {x : E}
-    (h : l[s]? = some x) : SubRun L (e + s) [x] :=
-  ⟨_, hm, s, rfl, single_prefix_drop h⟩
+/-- Word `s` of an entry is a run inside the layout. -/
+theorem inRun_word {L : Main.Layout} {e : ℕ} {l : List E} (hm : (e, l) ∈ L) {s : ℕ} {x : E}
+    (h : l[s]? = some x) : InRun L (e + s, [x]) :=
+  inRun_at hm (subAt_singleton.mpr h) rfl
 
 theorem length_flatMap3 {f : ℕ → List E} (h3 : ∀ x, (f x).length = 3) :
     ∀ n, ((List.range n).flatMap f).length = 3 * n
@@ -379,20 +373,20 @@ theorem lvlOf_queriesIn {root : Digest320} (hcd : 1 ≤ cd)
   refine ⟨hLq _ (List.mem_append_left _ (List.mem_cons_self ..)), heqw, fun k hk ↦ ?_,
     fun k hk ↦ ?_, fun k hk ↦ ?_, fun k hk ↦ ?_, fun k hk hr ↦ ?_⟩
   · have hs := lvlOf_slot_lt (i := i) (w := w) (cd := cd) (alphas := alphas) (hlen hk)
-    have := subRun_at (hLq _ (List.mem_append_left _
+    have := inRun_word (hLq _ (List.mem_append_left _
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
       (s := (lvlOf i w cd openings alphas).slots.getD k 0)
       (x := ptr (winsE ((lvlOf i w cd openings alphas).slots.getD k 0)))
       (by rw [List.getElem?_map, List.getElem?_range hs]; rfl)
     rwa [Nat.add_right_comm] at this
   · have hs := lvlOf_slot_lt (i := i) (w := w) (cd := cd) (alphas := alphas) (hlen hk)
-    have := subRun_at (hLq _ (List.mem_append_left _
+    have := inRun_word (hLq _ (List.mem_append_left _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))))
       (s := (lvlOf i w cd openings alphas).slots.getD k 0) (x := gen ^ k)
       (by rw [List.getElem?_map, List.getElem?_range hs, Option.map_some, placeOf_slot (hlen hk)])
     rwa [Nat.add_right_comm] at this
   · have ho := lvlOf_opening (i := i) (w := w) (cd := cd) (alphas := alphas) (hlen hk)
-    have := subRun_at (hLq _ (List.mem_append_left _
+    have := inRun_word (hLq _ (List.mem_append_left _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         (List.mem_singleton_self _))))))
       (s := (lvlOf i w cd openings alphas).slots.getD k 0)
@@ -401,11 +395,11 @@ theorem lvlOf_queriesIn {root : Digest320} (hcd : 1 ≤ cd)
     rwa [Nat.add_right_comm] at this
   · have hs := lvlOf_slot_lt (i := i) (w := w) (cd := cd) (alphas := alphas) (hlen hk)
     rw [lvlOf_leafIndex (hlen hk)]
-    exact SubRun.of_mem (hLq _ (List.mem_append_right _
+    exact InRun.self (hLq _ (List.mem_append_right _
       (List.mem_map.mpr ⟨_, List.mem_range.mpr hs, rfl⟩)))
-  · show SubRun Lin (capE + 3 * capIdx w ((lvlOf i w cd openings alphas).path k).leafIndex)
-        (digestOdd (((lvlOf i w cd openings alphas).path k).nodes.getD (qw * w) default)) ∧
-      SubRun Lin (flagsE + capIdx w ((lvlOf i w cd openings alphas).path k).leafIndex) [1]
+  · show InRun Lin (capE + 3 * capIdx w ((lvlOf i w cd openings alphas).path k).leafIndex,
+        digestOdd (((lvlOf i w cd openings alphas).path k).nodes.getD (qw * w) default)) ∧
+      InRun Lin (flagsE + capIdx w ((lvlOf i w cd openings alphas).path k).leafIndex, [1])
     have hok := lvlOf_ok (i := i) (alphas := alphas) hwalk (hlen hk)
     obtain ⟨hfl, hnd⟩ : ((lvlOf i w cd openings alphas).path k).Reaches
         (labelOf treeHash root (qw * w + cd) ((Prover.pcsOpenedQueries openings).map (·.1)))
@@ -418,8 +412,9 @@ theorem lvlOf_queriesIn {root : Digest320} (hcd : 1 ≤ cd)
       | level d => rw [hp] at hr; exact hr.elim
     have hidx : capIdx w ((lvlOf i w cd openings alphas).path k).leafIndex < 2 ^ cd :=
       Nat.div_lt_of_lt_mul (by rw [← pow_add]; exact hok.lt)
-    refine ⟨⟨_, hcap, 3 * capIdx w ((lvlOf i w cd openings alphas).path k).leafIndex, rfl, ?_⟩,
-      subRun_at hflags (by
+    refine ⟨inRun_at (k := 3 * capIdx w ((lvlOf i w cd openings alphas).path k).leafIndex) hcap
+        (subAt_of_prefix ?_) rfl,
+      inRun_word hflags (by
         rw [List.getElem?_map, List.getElem?_range hidx, Option.map_some, capIdx,
           (pcsCapFlag_iff _ _ _).mpr hfl]
         rfl)⟩
@@ -452,7 +447,12 @@ theorem queriesPlacedW (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 
     (sqE queriesE : ℕ) (winsE : ℕ → ℕ) :
     QueriesPlacedW cert n i openings alphas (ptr queriesE) (ptr sqE * gen ^ winTabAt)
       (queriesLq i (levelWindows n i) (levelCapDepth n i) openings alphas sqE queriesE winsE) := by
-  obtain ⟨-, hq9, -, -, -, -, -, -, hcmin, -, -, hw1, hw4, hdep, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hq9 := hrow.queries_lt
+  have hcmin := hrow.capMin_le
+  have hw1 := hrow.windows_pos
+  have hw4 := hrow.windows_le
+  have hdep := hrow.depth_eq
   have hdep' : qw * levelWindows n i + levelCapDepth n i = levelDepth n i := by omega
   have hcd : 1 ≤ levelCapDepth n i := le_trans (by decide) hcmin
   have hn0 := levelQueries_pos h16 h32 hi

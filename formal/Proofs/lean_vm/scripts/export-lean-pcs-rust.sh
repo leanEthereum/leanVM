@@ -2,9 +2,8 @@
 # leanPCS's openings, made by the Rust, for `cli/LeanPcsDiff.lean` (`lake exe lean-pcs-diff`), which reads them.
 # Usage: scripts/export-lean-pcs-rust.sh <output dir> [n...]
 #
-# The sizes `n` of the openings are the arguments, or else those of `LEAN_PCS_SIZES` (separated by spaces), or
-# else the exporter's `DEFAULT_SIZES`. To check every size, from `formal/Proofs/lean_vm`, with a directory `d` (the
-# largest sizes take most of the memory of a large machine):
+# The sizes `n` of the openings are the arguments, or else the exporter's `DEFAULT_SIZES`. To check every size, from
+# `formal/Proofs/lean_vm`, with a directory `d` (the largest sizes take most of the memory of a large machine):
 #
 #   scripts/export-lean-pcs-rust.sh d $(seq 16 32) && lake exe lean-pcs-diff d
 #

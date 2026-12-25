@@ -20,7 +20,6 @@ def arg_bound_mono(k, x):
     """Its top-level range check's bound of `x`: of the hinted `last`, whose exponent plus one bounds the strands
     `pcs_statement` reads."""
     import callcres
-    import fnrules
     if fnrules.I.callee(k) != 'verify_lean_pcs_statement':
         return None
     return callcres.rc_bound_top(fnrules.I.CORE[k][1], x)
@@ -28,31 +27,35 @@ def arg_bound_mono(k, x):
 
 # ---- its counts (`scripts/count`, `Budget/PcsShape.lean`)
 
+def _at(f, base):
+    """`f`'s specialization at level `0` (`base` `1`) or at a later level (`0`)."""
+    k, = (k for k, s in fnrules.shapes(f).items() if s[0] == base)
+    return k
+
+
+_LEVEL0, _LEVEL, _TREE0, _TREE = _at('pcs_level', 1), _at('pcs_level', 0), _at('pcs_tree', 1), _at('pcs_tree', 0)
 # The functions of a raw statement's check that no static certificate bounds as tightly as their trees do: their loops
 # end at counts read from the opening's shape record or hinted, and `pcs_tree`'s certificate sums its window arms. They
 # are counted by their trees' shapes (`Budget.Shp`), every other callee by its certificate.
 SHAPED = ['verify_lean_pcs_statement', 'verify_lean_pcs_statement_loop0', 'pcs_claim_opening', 'pcs_claim', 'pcs_open',
-          'pcs_open_loop0', 'pcs_open_loop1', 'pcs_level__L1_L6', 'pcs_level__L0_L5', 'pcs_final', 'pcs_glued',
-          'pcs_tree__L1_L6', 'pcs_tree__L0_L5']
+          'pcs_open_loop0', 'pcs_open_loop1', _LEVEL0, _LEVEL, 'pcs_final', 'pcs_glued', _TREE0, _TREE]
 
-# The dispatches whose arms `Count/PcsCountData.lean` lists, each `(Lean name, function, its dispatch's place among its
-# body's, what the arm's index is)`.
-ARMS = [('pcsFoldArms', 'pcs_level__L1_L6', 0, 'the fold grind\'s bits'),
-        ('pcsSqueezeArms', 'pcs_level__L1_L6', 1, 'the variables left less `PCS_MU_MIN`'),
-        ('pcsPositionsArms', 'pcs_level__L1_L6', 2, 'the pair of the tree\'s depth and its cap\'s'),
-        ('pcsCapHintsArms', 'pcs_tree__L1_L6', 0, 'the cap\'s depth less `PCS_CAP_MIN`'),
-        ('pcsQueriesArms0', 'pcs_tree__L1_L6', 1, 'the windows less one, at level `0`'),
-        ('pcsQueriesArms', 'pcs_tree__L0_L5', 1, 'the windows less one, at a later level'),
-        ('pcsMessageArms', 'pcs_final', 1, 'the final polynomial\'s variables less one'),
-        ('pcsScaledArms', 'pcs_final', 3, 'the final polynomial\'s variables less one'),
-        ('pcsFinalFoldsArms', 'pcs_final', 4, 'the final polynomial\'s variables less one'),
-        ('pcsClosingArms', 'pcs_final', 5, 'the final polynomial\'s variables less one'),
-        ('pcsFoldMsgArms', 'pcs_final', 6, 'the final polynomial\'s variables less one'),
-        ('pcsVanishArms', 'pcs_glued', 0, 'the variables left less `PCS_MU_MIN`'),
-        ('pcsResidualArms', 'pcs_glued', 1, 'the variables left less `PCS_MU_MIN`'),
-        ('pcsSlowArms', 'pcs_glued', 2, 'the variables left less `PCS_MU_MIN`'),
-        ('pcsShapeArms', 'pcs_open', 0, 'the size less `PCS_MIN_VARIABLES`'),
-        ('pcsPlusOneArms', 'pcs_open', 1, 'the size less `PCS_MIN_VARIABLES`')]
+# The dispatches whose arms `Count/PcsCountData.lean` lists, each `(Lean name, function, its arms' source function,
+# what the arm's index is)`.
+ARMS = [('pcsFoldArms', _LEVEL0, 'pcs_fold_rounds', 'the fold grind\'s bits'),
+        ('pcsSqueezeArms', _LEVEL0, 'squeeze_point_from', 'the variables left less `PCS_LEVEL_MU_MIN`'),
+        ('pcsPositionsArms', _LEVEL0, 'level_positions', 'the pair of the tree\'s depth and its cap\'s'),
+        ('pcsCapHintsArms', _TREE0, 'pcs_cap_hints', 'the cap\'s depth less `PCS_CAP_MIN`'),
+        ('pcsQueriesArms0', _TREE0, 'pcs_queries', 'the windows less one, at level `0`'),
+        ('pcsQueriesArms', _TREE, 'pcs_queries', 'the windows less one, at a later level'),
+        ('pcsMessageArms', 'pcs_final', 'opening_message', 'the final polynomial\'s variables less one'),
+        ('pcsFinalFoldsArms', 'pcs_final', 'pcs_final_folds', 'the final polynomial\'s variables less one'),
+        ('pcsClosingArms', 'pcs_final', 'pcs_closing', 'the final polynomial\'s variables less one'),
+        ('pcsVanishArms', 'pcs_glued', 'pcs_vanish_invs', 'the variables left less `PCS_LEVEL_MU_MIN`'),
+        ('pcsResidualArms', 'pcs_glued', 'level_residual', 'the variables left less `PCS_LEVEL_MU_MIN`'),
+        ('pcsSlowArms', 'pcs_glued', 'pcs_residual_slow', 'the variables left less `PCS_LEVEL_MU_MIN`'),
+        ('pcsShapeArms', 'pcs_open', 'pcs_shape', 'the size less `PCS_MIN_VARIABLES`'),
+        ('pcsPlusOneArms', 'pcs_open', 'plus_one_run', 'the size less `PCS_MIN_VARIABLES`')]
 
 
 def _callees(ss):
@@ -74,15 +77,23 @@ def count_roots(g):
     return sorted({c for n in sh for c in _callees(g.fns[g.by[n]]['body'])} - set(sh))
 
 
+def _dispatch(g, f, callee):
+    """`(k, arms)`: the place among `f`'s dispatches of its one over `callee`'s specializations, and its arms."""
+    import vscount
+    ds = [st[2] for st in g.fns[g.by[vscount.L(f)]]['body'] if st[0] == 'dispatch']
+    k, = (k for k, arms in enumerate(ds) if fnrules.src(arms[0]) == callee)
+    return k, ds[k]
+
+
 def count_modules(g):
     """`Count/PcsCountData.lean`: the arms of the shaped functions' dispatches, by index."""
     import vscount
     o = []
-    for name, f, k, what in ARMS:
-        ds = [st for st in g.fns[g.by[vscount.L(f)]]['body'] if st[0] == 'dispatch']
+    for name, f, callee, what in ARMS:
+        k, arms = _dispatch(g, f, callee)
         o.append('/-- The arms of `%s`\'s dispatch %d, by %s. -/\ndef %s : List FnId := %s\n'
-                 % (f, k, what, name, vscount.lst(g.fid(n) for n in ds[k][2])))
-    fold = [st for st in g.fns[g.by[vscount.L('pcs_level__L1_L6')]]['body'] if st[0] == 'dispatch'][0][2]
+                 % (f, k, what, name, vscount.lst(g.fid(n) for n in arms)))
+    fold = _dispatch(g, _LEVEL0, 'pcs_fold_rounds')[1]
     loops = [next(st[2] for st in g.fns[g.by[a]]['body'] if st[0] == 'callIf') for a in fold]
     o.append('/-- The loops of `pcsFoldArms`, a fold round an iteration, in their order. -/\n'
              'def pcsFoldLoops : List FnId := %s\n' % vscount.lst(g.fid(n) for n in loops))

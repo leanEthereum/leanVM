@@ -1,9 +1,9 @@
 /-
-  LeanVM.Guest.B1.Main.MainLoop3E
+  LeanVM.Guest.B1.Main.MainRawE
 
   `main_loop4` (leanSPHINCS) on an honest run within its static bound, by trees popping its iterations' entries and
-  exact at every node (`mainGoalL4RE`, `mainGoalsRE_l4`); `main_loop5` (leanPCS) likewise within its words, from
-  `verify_lean_pcs_statement`'s completeness (`mainGoalsRE_lr`).
+  exact at every node (`mainGoalRawSRE`, `mainGoalsRE_rawS`); `main_loop5` (leanPCS) likewise within its words, from
+  `verify_lean_pcs_statement`'s completeness (`mainGoalsRE_rawP`).
 -/
 
 module
@@ -13,15 +13,16 @@ public import LeanVM.Guest.B1.Main.MainHonestE
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.RawPcsPops
 public import LeanVM.Guest.B1.Main.RawPcsE
+import LeanVM.Guest.B1.Common.Find
 import Clean.Circuit.Explicit
 
 /-!
 # `main_loop4`, every node exact
 
 `completeAtDTBR_of_relAtInT_on`: `completeAtDTBR_of_relAtInP_on` for any tree predicate. `main_loop4`'s and
-`sp_layer`'s bodies have no computed hint (`main_loop4_pinned`, `sp_layer_pinned`), so each of their nodes is exact
-(`main_loop4_exactAt`, `sp_layer_exactAt`). `mainGoalL4RE`: `mainGoalL4R` with every node exact;
-`mainGoalsRE_l4`: `MainGoalsRE.l4`.
+`sp_layer`'s bodies have no computed hint (`rawS_pinned`, `sp_layer_pinned`), so each of their nodes is exact
+(`rawS_exactAt`, `sp_layer_exactAt`). `mainGoalRawSRE`: `mainGoalRawSR` with every node exact;
+`mainGoalsRE_rawS`: `MainGoalsRE.rawS`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -64,27 +65,27 @@ theorem _root_.LeanVM.Guest.B1.completeAtDTBR_of_relAtInT_on {fs : FnId → ℕ}
   B1.completeAtDTBR_of_relAtInT h fun rd t rets' hn hv hb => (hT rd t args rets' hn hpre hv hb).trans hB
 
 /-- `main_loop4`'s body has no computed hint. -/
-theorem main_loop4_pinned : Stmt.blockNextOk isComputed pinsInverse (fn% «main_loop4»).body = true := by
+theorem rawS_pinned : Stmt.blockNextOk isComputed pinsInverse (fn% «main_loop4»).body = true := by
   decide +kernel
 
 theorem sp_layer_pinned : Stmt.blockNextOk isComputed pinsInverse (fn% «sp_layer»).body = true := by
   decide +kernel
 
-theorem main_loop4_exactAt {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
+theorem rawS_exactAt {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ (fn% «main_loop4»).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
     ExactAt coreProgram rd fn_idx% «main_loop4» σ :=
-  exactAt_of_walk find_loop3' hw (exact_of_pinned main_loop4_pinned hw hes rd)
+  exactAt_of_walk (find% «main_loop4») hw (exact_of_pinned rawS_pinned hw hes rd)
 
 theorem sp_layer_exactAt {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ (fn% «sp_layer»).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
     ExactAt coreProgram rd fn_idx% «sp_layer» σ :=
-  exactAt_of_walk find_sp_layer' hw (exact_of_pinned sp_layer_pinned hw hes rd)
+  exactAt_of_walk (find% «sp_layer») hw (exact_of_pinned sp_layer_pinned hw hes rd)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`main_loop4` on an honest run, by trees popping its iterations' entries, every node exact.** -/
-theorem mainGoalL4RE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
+theorem mainGoalRawSRE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop4» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»))
     (h0 : (hm fs fp iv s w).nrs ≠ 0) :
@@ -93,7 +94,7 @@ theorem mainGoalL4RE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) 
         (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       (fun rd t => t.pops coreProgram rd =
-        (List.range' 0 (hRawS s w).length).flatMap (l3Pops (rawSD fs fp hn ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))))
+        (List.range' 0 (hRawS s w).length).flatMap (rawSPops (rawSD fs fp hn ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))))
         ∧ t.Every (ExactAt coreProgram rd))
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4») := by
   have hpos : 0 < (hRawS s w).length := Nat.pos_of_ne_zero h0
@@ -110,18 +111,18 @@ theorem mainGoalL4RE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) 
     rfl
   rw [← e]
   refine B1.completeAtDTBR_of_relAtInT_on (T := fun rd t => t.pops coreProgram rd =
-      (List.range' 0 (hRawS s w).length).flatMap (l3Pops (rawSD fs fp hn (hRawS s w)[0])) ∧
+      (List.range' 0 (hRawS s w).length).flatMap (rawSPops (rawSD fs fp hn (hRawS s w)[0])) ∧
         t.Every (ExactAt coreProgram rd)) (fun fp' => ⟨_, fun rd hlow hL =>
     (rawS_loopPQ fs cert (rawSD fs fp hn (hRawS s w)[0]) (by omega) hr hlow hL
-      (fun _ _ _ hw hes => main_loop4_exactAt hw hes)
+      (fun _ _ _ hw hes => rawS_exactAt hw hes)
       (fun _ _ _ hw hes => sp_layer_exactAt hw hes) 0 hpos fp'
       (fp' + (((hRawS s w).length - 0) * fs fn_idx% «main_loop4» + fs (tailKey fn_idx% «main_loop4»)))).relAtInPE⟩) hT
     (loopPre_pow hpos (by omega) _) ?_
   simp [logG_gen_pow (show (hRawS s w).length < 2 ^ 64 - 1 by omega)]
   rfl
 
-/-- **`MainGoalsRE.l4`**, `q` popping the raw leanSPHINCS signatures' entries. -/
-theorem mainGoalsRE_l4 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ}
+/-- **`MainGoalsRE.rawS`**, `q` popping the raw leanSPHINCS signatures' entries. -/
+theorem mainGoalsRE_rawS (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ}
     {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
     (hq : ∀ rd, q.p3 rd = sRawPops s w) : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
@@ -130,7 +131,7 @@ theorem mainGoalsRE_l4 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4») := fun h0 =>
-  (mainGoalL4RE hn hl hS.l4 h0).mono le_rfl fun rd t h => ⟨h.1.trans (by
+  (mainGoalRawSRE hn hl hS.rawS h0).mono le_rfl fun rd t h => ⟨h.1.trans (by
     rw [hq, sRawPops_eq ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))]
     rfl), h.2⟩
 
@@ -143,11 +144,11 @@ theorem rawPD_slot {i : ℕ} (hi : i < (hRawP s w).length) :
     (w.children.map (·.statement.claims.pcs)) (k := i) (by simpa using hi)
   exact (List.getD_eq_getElem _ _ hs).trans (e.trans (List.getD_eq_getElem _ _ hk').symm)
 
-/-- **`MainGoalsRE.lr`**: `main_loop5` on an honest run within its words, from `verify_lean_pcs_statement`'s
+/-- **`MainGoalsRE.rawP`**: `main_loop5` on an honest run within its words, from `verify_lean_pcs_statement`'s
 completeness `hpcsC`: each statement's tree of `T` on its claims within `B` of them, the loop's tree popping `q.pr`,
 the honest pushes' raw leanPCS segment, every node exact. -/
-theorem mainGoalsRE_lr {T : List (Bytes × Proof) → Tree → Prop} {B : List (Bytes × Proof) → ℕ}
-    (hpcsC : Pcs.PcsCompleteW fs cert (fun _ wj => Hints.pcsStatementHints wj) T B)
+theorem mainGoalsRE_rawP {T : List (Bytes × Proof) → Tree → Prop} {B : List (Bytes × Proof) → ℕ}
+    (hpcsC : Pcs.PcsCompleteW fs cert Hints.pcsStatementHints T B)
     (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ}
     {Pvs : ℕ → Tree → Prop} {q : MainPops} (hq : ∀ rd, q.pr rd = pRawPops s w)
     (h0 : (hm fs fp iv s w).nrp ≠ 0) :

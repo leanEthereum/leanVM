@@ -192,7 +192,7 @@ fn public_api_lean_pcs() {
     use lean_pcs::{Commitment, DIGEST_BYTES, Digest, E, PcsClaim, statement};
     setup(0);
     let open = |seed: u64| -> (PcsClaim, Vec<u8>) {
-        let words: Vec<_> = (0..1u64 << 16).map(|i| primitives::field::F64(i + seed)).collect();
+        let words: Vec<_> = (0..1u64 << 16).map(|i| lean_pcs_prover::F64(i + seed)).collect();
         let committed = lean_pcs_prover::commit(words);
         let point: Vec<_> = (0..16).map(|i| E::new(i + seed, 1, 2)).collect();
         lean_pcs_prover::open(committed, &point)

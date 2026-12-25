@@ -66,14 +66,14 @@ commitment `index`, each row's fold the polynomial's novel evaluation at its pos
 closing rounds' words, a run of them from the state after the positions' squeezes. -/
 theorem levelLast_runs (logN laneFolds index : ℕ) (level : Whir.Level) (s : WhirState)
     (alphas : List E) (F : Fs) (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320}
-    {height width row : ℕ} (hi : R[index]? = some (root, height, width, row))
-    (fold : List E) (hfl : fold.length = 2 ^ (logN - s.alphas.length)) (nn : E)
+    {height width row : ℕ} (hi : R[index]? = some (root, height, width, row)) (fold : List E)
+    (hfl : fold.length = 2 ^ (logN - s.alphas.length)) (nn : E)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
-    (hok : (F.absorbAll fold dsObserve).GrindOk Whir.queryGrindingBits nn)
-    (qs : List ℕ) (hqs : qs = sqPositions (logN - s.alphas.length + level.logInvRate)
+    (hok : (F.absorbAll fold dsObserve).GrindOk Whir.queryGrindingBits nn) (qs : List ℕ)
+    (hqs : qs = sqPositions (logN - s.alphas.length + level.logInvRate)
       (sqSample (challengeOf ((F.absorbAll fold dsObserve).nonceState nn))
-        ((F.absorbAll fold dsObserve).nonceState nn)) level.queries)
-    (F3 : Fs) (hF3 : F3 = ((⟨(F.absorbAll fold dsObserve).nonceState nn, []⟩ : Fs).squeezeN
+        ((F.absorbAll fold dsObserve).nonceState nn)) level.queries) (F3 : Fs)
+    (hF3 : F3 = ((⟨(F.absorbAll fold dsObserve).nonceState nn, []⟩ : Fs).squeezeN
         (sqCount (192 / (logN - s.alphas.length + level.logInvRate)) level.queries - 1)).2)
     (phase : List LeanPcs.Opening) (hlen : phase.length = qs.length)
     (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
@@ -81,8 +81,8 @@ theorem levelLast_runs (logN laneFolds index : ℕ) (level : Whir.Level) (s : Wh
     (hreq : ∀ k (_ : k < qs.length) (ho : k < phase.length),
       foldRow (specLanes index phase[k].leaf) alphas =
         novelEval fold (subspaceAt (logN - s.alphas.length) (K.ofBits qs[k])))
-    {crounds : List (E × E × E)} (hcl : crounds.length = logN - s.alphas.length)
-    {tail : List E} {claim' : E} {S' : KeccakState}
+    {crounds : List (E × E × E)} (hcl : crounds.length = logN - s.alphas.length) {tail : List E}
+    {claim' : E} {S' : KeccakState}
     (hclose : foldRun 0 crounds F3.state s.claim = some (tail, claim', S')) :
     RunsWith (levelLast logN laneFolds index level s alphas) F
       (fold ++ [nn] ++ foldWords 0 crounds) [phase] R
@@ -135,24 +135,23 @@ theorem finalStep_runs (logN laneFolds index : ℕ) (level : Level) (ws : WhirSt
     {claim claim1 : E} {as : List E}
     (hfold : foldRun level.foldGrindingBits rounds S claim = some (as, claim1, S1))
     (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320} {height width row : ℕ}
-    (hi : R[index]? = some (root, height, width, row))
-    {mu : ℕ} (hmu : mu = logN - (ws.alphas ++ as).length)
-    (fold : List E) (hfl : fold.length = 2 ^ mu) (nn : E)
-    (hP : 1 ≤ 192 / (mu + level.whir.logInvRate)) (hQ : 0 < level.whir.queries)
+    (hi : R[index]? = some (root, height, width, row)) {mu : ℕ}
+    (hmu : mu = logN - (ws.alphas ++ as).length) (fold : List E) (hfl : fold.length = 2 ^ mu)
+    (nn : E) (hP : 1 ≤ 192 / (mu + level.whir.logInvRate)) (hQ : 0 < level.whir.queries)
     (hok : ((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).GrindOk Whir.queryGrindingBits nn)
-    (qs : List ℕ) (hqs : qs = sqPositions (mu + level.whir.logInvRate)
+    (qs : List ℕ)
+    (hqs : qs = sqPositions (mu + level.whir.logInvRate)
       (sqSample (challengeOf (((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).nonceState nn))
-        (((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).nonceState nn)) level.whir.queries)
-    (F3 : Fs) (hF3 : F3 = ((⟨((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).nonceState nn, []⟩ :
+        (((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).nonceState nn)) level.whir.queries) (F3 : Fs)
+    (hF3 : F3 = ((⟨((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).nonceState nn, []⟩ :
         Fs).squeezeN (sqCount (192 / (mu + level.whir.logInvRate)) level.whir.queries - 1)).2)
     (phase : List LeanPcs.Opening) (hlen : phase.length = qs.length)
     (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
       some (phase.map (·.leaf)))
     (hreq : ∀ k (_ : k < qs.length) (ho : k < phase.length),
       foldRow (specLanes index phase[k].leaf) as =
-        novelEval fold (subspaceAt mu (K.ofBits qs[k])))
-    {crounds : List (E × E × E)} (hcl : crounds.length = mu)
-    {tail : List E} {claimF : E} {S2 : KeccakState}
+        novelEval fold (subspaceAt mu (K.ofBits qs[k]))) {crounds : List (E × E × E)}
+    (hcl : crounds.length = mu) {tail : List E} {claimF : E} {S2 : KeccakState}
     (hclose : foldRun 0 crounds F3.state claim1 = some (tail, claimF, S2)) :
     RunsWith (finalStep logN laneFolds index level ws) ⟨S, []⟩
       (foldWords level.foldGrindingBits rounds ++ (fold ++ [nn] ++ foldWords 0 crounds)) [phase] R

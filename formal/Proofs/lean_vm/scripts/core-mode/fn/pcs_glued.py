@@ -3,14 +3,15 @@ semantic precondition gives (`CoreMode/Fn/pcs_glued/`, `CoreMode/Fam/PcsGluedDef
 from sigseed import sig, cell
 import fnrules
 
-_LV = [fnrules.guest_const(k) for k in ('LV_QUERIES', 'LV_LAM', 'LV_LAM_INV', 'LV_SCALE', 'LV_OOD')]
-_LS = [fnrules.guest_const(k) for k in ('LS_MUSEL', 'LS_MU', 'LS_QB', 'LS_QR')]
+# what it reads of the level's record and of its shape row
+LV = [fnrules.guest_const(k) for k in ('LV_QUERIES', 'LV_LAM', 'LV_LAM_INV', 'LV_SCALE', 'LV_OOD')]
+LS = [fnrules.guest_const(k) for k in ('LS_MUSEL', 'LS_MU', 'LS_QB', 'LS_QR')]
 B, Q_FOLD = fnrules.guest_const('RES_BATCH'), fnrules.guest_const('Q_FOLD')
 
 # `pcs_glued(lv, ls, pts, pts1, acc)`: the level's glued part read through `lv`, its counts through `ls`, the running
 # weight and claim at `acc`'s cells `0`, `1`, the new ones written at `2`, `3`.
 CONTRACTS = {'pcs_glued': sig(range(7), None, [],
-                              pre=[cell(k, [(2, 1)]) for k in _LV] + [cell(k, [(3, 1)]) for k in _LS] +
+                              pre=[cell(k, [(2, 1)]) for k in LV] + [cell(k, [(3, 1)]) for k in LS] +
                               [cell(k, [(6, 1)]) for k in (0, 1)],
                               post=[cell(k, [(6, 1)]) for k in (2, 3)])}
 
@@ -46,8 +47,7 @@ def _xpre(k):
     return loads(k), runs
 
 
-SEMANTIC = True
-SEM_XPRE = {'pcs_glued': (lambda: _xpre('pcs_glued'))} if SEMANTIC else {}
+SEM_XPRE = {'pcs_glued': (lambda: _xpre('pcs_glued'))}
 
 
 def _unghost(k, r):
@@ -73,7 +73,7 @@ def ghost(k, r):
     cell or a run inside an own run over the ghosts, where the residual over the loaded words is one of the function's
     ghost-free families (the level's row: `fn/pcs_shape.py`'s `fam`)."""
     I = fnrules.I
-    if not SEMANTIC or I.callee(k) != 'pcs_glued':
+    if I.callee(k) != 'pcs_glued':
         return False
     u = _unghost(k, r)
     if u is None:
@@ -88,7 +88,7 @@ def sub(k, c):
     """A cell at `pts`, at `pts1` or at the out-of-domain point: one of the own run below `mu_g`'s exponent, the
     residual stated under the site's path (the arm of `musel` bounds the cell's index)."""
     I = fnrules.I
-    if not SEMANTIC or I.callee(k) != 'pcs_glued':
+    if I.callee(k) != 'pcs_glued':
         return None
     params = I.CORE['pcs_glued'][0]
     bs, off = c

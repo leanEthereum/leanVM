@@ -19,7 +19,6 @@ dispatch.workspace = true
 
 [dev-dependencies]
 lean_pcs_prover.workspace = true
-primitives.workspace = true
 
 [features]
 # The prover once more per CPU tier, run in the fastest the CPU supports: for builds with scripts/tier-rustc

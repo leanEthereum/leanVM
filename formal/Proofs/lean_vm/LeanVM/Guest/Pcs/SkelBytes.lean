@@ -30,7 +30,7 @@ phase's bytes a level at a time (`prunedOfOpeningsF`), so it computes no hash ei
 * `proofOfRead n root xs os`: the proof of an opening of `2^n` words from the commitment's root,
   the scalars and the phases of openings its run read: the walk of `skOpen n`, its front then its
   back.
-* **`verifyWith_proofOfRead`**, **`verify_proofOfRead`**: where a typed run of the opening up to
+* **`verifyReadWith_proofOfRead`**, **`verify_proofOfRead`**: where a typed run of the opening up to
   its terminal passes the terminal's check and its phases of openings agree, the verifier accepts
   `proofOfRead`, over any permutation and for the claim's bytes.
 -/
@@ -345,53 +345,39 @@ theorem openRoots_eq (n : ℕ) (commitment : Commitment) :
   rw [openRoots, levelHeight_zero]
   rfl
 
-/-- **A typed run of the opening up to its terminal that passes the terminal's check is a typed run
-of the verifier's program**. -/
-theorem runTyped_openProgram {n : ℕ} {commitment : Commitment} {claim : PcsClaim n}
-    {levels : List Level} {st : TypedState} {epsilon : E} {opened : WhirEnd} {st' : TypedState}
-    (hrun : runTyped (m := Id) (shake256_320With (M := Id) F) F
-        (whirOpen levels n claim.value commitment.oodValue) st = some ((epsilon, opened), st'))
-    (hacc : opened.Accepts (batchedWeight claim.point.toList
-      (oodPointWith (M := Id) F n commitment.root) epsilon)) :
-    runTyped (m := Id) (shake256_320With (M := Id) F) F
-      (openProgram F commitment claim levels) st = some ((), st') := by
-  rw [openProgram, verifyWhir_split, runTyped_bind, hrun]
-  exact (runTyped_require F _ _ st' _).mpr ⟨hacc, rfl⟩
-
 /-- **The bytes a typed run of the verifier's program writes are `proofOfRead`**, for `2^n` words. -/
-theorem openBytes_eq_proofOfRead {n : ℕ} (h16 : 16 ≤ n) {commitment : Commitment}
-    {claim : PcsClaim n} {xs : List E} {os : List (List Opening)}
-    {st' : TypedState}
+theorem openBytes_eq_proofOfRead {n : ℕ} (h16 : 16 ≤ n) {claim : PcsClaim} {xs : List E}
+    {os : List (List Opening)} {st' : TypedState}
     (hrun : runTyped (m := Id) (shake256_320With (M := Id) F) F
-        (openProgram F commitment claim (levelsOf n))
-        (openState F commitment claim (levelAt n 0) xs os) = some ((), st')) :
-    openBytes F commitment claim (levelAt n 0)
+        (openProgram F n claim (levelsOf n))
+        (openState F n claim (levelAt n 0) xs os) = some ((), st')) :
+    openBytes F n claim (levelAt n 0)
         ((List.range' 1 (levelCount n - 1)).map (levelAt n)) xs os =
-      proofOfRead n commitment.root xs os := by
+      proofOfRead n claim.commitment.root xs os := by
   have hfit := fits_typedHist (shake256_320With (M := Id) F) F
-    (skel_verifyWhir (levelsOf n) n claim.point.toList claim.value
-      (oodPointWith (M := Id) F n commitment.root) commitment.oodValue []) hrun
+    (skel_verifyWhir (levelsOf n) n claim.point claim.value
+      (oodPointWith (M := Id) F n claim.commitment.root) claim.commitment.ood []) hrun
   have hb := typedBytes_eq_skelBytes (shake256_320With (M := Id) F) F _ _ _ _ _ _ hrun hfit
   rw [openBytes, ← levelsOf_eq_cons h16, hb, proofOfRead,
     skelBytesF_eq (shake256_320With (M := Id) F)]
-  show (skelBytes _ (skOpen n) (openRoots n commitment (levelAt n 0)) xs os).1 ++
-    (skelBytes _ (skOpen n) (openRoots n commitment (levelAt n 0)) xs os).2 = _
+  show (skelBytes _ (skOpen n) (openRoots n claim.commitment (levelAt n 0)) xs os).1 ++
+    (skelBytes _ (skOpen n) (openRoots n claim.commitment (levelAt n 0)) xs os).2 = _
   rw [openRoots_eq]
 
 /-- **The verifier accepts the proof written from what a run read.** Where a typed run of the
 opening up to its terminal, on scalars `xs` and phases of openings `os`, passes the terminal's
 check, and its phases agree, the verifier of `2^n` words accepts
 `proofOfRead` of the commitment's root, `xs` and `os`. -/
-theorem verifyWith_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {commitment : Commitment}
-    {claim : PcsClaim n} {xs : List E} {os : List (List Opening)} {epsilon : E}
+theorem verifyReadWith_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {claim : PcsClaim}
+    (hn : claim.point.length = n) {xs : List E} {os : List (List Opening)} {epsilon : E}
     {opened : WhirEnd} {st' : TypedState}
     (hrun : runTyped (m := Id) (shake256_320With (M := Id) F) F
-        (whirOpen (levelsOf n) n claim.value commitment.oodValue)
-        (openState F commitment claim (levelAt n 0) xs os) = some ((epsilon, opened), st'))
-    (hacc : opened.Accepts (batchedWeight claim.point.toList
-      (oodPointWith (M := Id) F n commitment.root) epsilon))
+        (whirOpen (levelsOf n) n claim.value claim.commitment.ood)
+        (openState F n claim (levelAt n 0) xs os) = some ((epsilon, opened), st'))
+    (hacc : opened.Accepts (batchedWeight claim.point
+      (oodPointWith (M := Id) F n claim.commitment.root) epsilon))
     (hag : ∀ phase ∈ os, PhaseAgrees (shake256_320With (M := Id) F) phase) :
-    verifyWith (M := Id) F commitment claim (proofOfRead n commitment.root xs os) =
+    (verifyReadWith (M := Id) F claim (proofOfRead n claim.commitment.root xs os)).isSome =
       true := by
   have hl : ladder n =
       some (levelAt n 0 :: (List.range' 1 (levelCount n - 1)).map (levelAt n)) := by
@@ -399,26 +385,26 @@ theorem verifyWith_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {comm
   have hv := runTyped_openProgram F hrun hacc
   rw [← openBytes_eq_proofOfRead F h16 hv]
   rw [levelsOf_eq_cons h16] at hrun
-  exact verifyWith_of_runTyped F hl hrun hacc hag
+  exact verifyReadWith_of_runTyped F hn hl hrun hacc hag
 
 end Verify
 
 /-- **The verifier accepts the proof written from what a run read**, on the claim's
-bytes: `verifyWith_proofOfRead` over Keccak-f[1600]. -/
-theorem verify_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {commitment : Commitment}
-    {claim : PcsClaim n} {xs : List E} {os : List (List Opening)} {epsilon : E}
+bytes: `verifyReadWith_proofOfRead` over Keccak-f[1600]. -/
+theorem verify_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {claim : PcsClaim}
+    (hn : claim.point.length = n) {xs : List E} {os : List (List Opening)} {epsilon : E}
     {opened : WhirEnd} {st' : TypedState}
     (hrun : runTyped (m := Id) (shake256_320With (M := Id) keccakF1600) keccakF1600
-        (whirOpen (levelsOf n) n claim.value commitment.oodValue)
-        (openState keccakF1600 commitment claim (levelAt n 0) xs os) =
+        (whirOpen (levelsOf n) n claim.value claim.commitment.ood)
+        (openState keccakF1600 n claim (levelAt n 0) xs os) =
       some ((epsilon, opened), st'))
-    (hacc : opened.Accepts (batchedWeight claim.point.toList
-      (oodPointWith (M := Id) keccakF1600 n commitment.root) epsilon))
+    (hacc : opened.Accepts (batchedWeight claim.point
+      (oodPointWith (M := Id) keccakF1600 n claim.commitment.root) epsilon))
     (hag : ∀ phase ∈ os, PhaseAgrees (shake256_320With (M := Id) keccakF1600) phase) :
-    verify (claimBytes commitment claim) (proofOfRead n commitment.root xs os) = true :=
-  (verifyBytesWith_eq_true_iff keccakF1600 _ _).mpr
-    ⟨n, commitment, claim, ⟨h16, h32⟩, rfl,
-      verifyWith_proofOfRead keccakF1600 h16 h32 hrun hacc hag⟩
+    verify claim.encode (proofOfRead n claim.commitment.root xs os) = true := by
+  subst hn
+  exact (verifyBytesWith_eq_true_iff keccakF1600 _ _).mpr
+    ⟨claim, ⟨h16, h32⟩, rfl, verifyReadWith_proofOfRead keccakF1600 h16 h32 rfl hrun hacc hag⟩
 
 end LeanPcs
 

@@ -20,7 +20,6 @@ import LeanVM.Guest.Data.ValNames.«pcs_keccak»
 import LeanVM.Guest.Data.ValNames.«pcs_shake»
 import LeanVM.KernelRfl
 import Mathlib.Data.List.GetD
-import Mathlib.Tactic.Ring
 
 /-!
 # `pcs_keccak` and `pcs_shake`, placed
@@ -172,9 +171,6 @@ noncomputable def hashKids (tails : List FnId) (p s : ℕ) (cells : List E) (msg
         absorbChain (cells.take (pairCells * p)) (p + 1))],
       fun _ ↦ Returns d⟩]
 
-private theorem getLastD_concat (ps : List ℕ) (q : ℕ) : (ps ++ [q]).getLastD 0 = q := by
-  simp [List.getLastD_eq_getLast?]
-
 private theorem list2_eq {a b a' b' : E} (h1 : a = a') (h2 : b = b') : [a, b] = [a', b'] := by
   rw [h1, h2]
 
@@ -247,7 +243,7 @@ theorem hash_completeAt {f : FnId} {fn : Fn} {tails : List FnId} {pre : List Stm
     (fun fp ↦ by simp [hashKids, kidsGBound]) ?_
   · simpa only [List.sum_nil, Nat.add_zero] using key
   · -- `pcs_absorb`
-    simp only [getLastD_concat]
+    simp only [List.getLastD_concat]
     exact pcs_absorb_completeAt hp hl1 htop fun rd hL ↦ (hsplit rd (hmsg rd hL)).1
   · -- the tail
     simp only [List.dropLast_concat]

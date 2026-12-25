@@ -20,7 +20,6 @@ run read. The program runs an equal form:
   on them (`skelBytesK`, `skelBytesK_eq`), the front before the accumulated back. A commitment's
   root is written as its two scalars. No hash is computed;
 * **`proofOfReadK_eq`**: the walk of the skeleton `skOpen n`, built from `n`, is `proofOfRead`.
-  It reads no root, only the trees' shapes.
 -/
 
 namespace LeanVM.Ram.Decoder.Pcs
@@ -180,45 +179,6 @@ def proofOfReadK (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Ope
 theorem proofOfReadK_eq (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Opening)) :
     proofOfReadK n root xs os = proofOfRead n root xs os := by
   rw [proofOfReadK, proofOfRead, skelBytesK_eq, List.append_nil]
-
-/-- The walk reads the trees' shapes, not their roots. -/
-private theorem skelBytesF_shapes : ∀ (sk : List Op) (roots roots' : List (Digest320 × ℕ × ℕ × ℕ))
-    (xs : List E) (os : List (List Opening)), roots.map (·.2) = roots'.map (·.2) →
-    skelBytesF sk roots xs os = skelBytesF sk roots' xs os := by
-  intro sk
-  induction sk with
-  | nil => intro roots roots' xs os _; rw [skelBytesF, skelBytesF]
-  | cons op sk ih =>
-    intro roots roots' xs os h
-    cases op with
-    | read =>
-      rcases xs with _ | ⟨x, xs⟩
-      · simp [skelBytesF]
-      · rw [skelBytesF, skelBytesF, ih roots roots' xs os h]
-    | sample => rw [skelBytesF, skelBytesF, ih roots roots' xs os h]
-    | grind bits =>
-      rcases xs with _ | ⟨x, xs⟩
-      · simp [skelBytesF]
-      · rw [skelBytesF, skelBytesF, ih roots roots' xs os h]
-    | commit ht w r =>
-      rcases xs with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-      · simp [skelBytesF]
-      · simp [skelBytesF]
-      · rw [skelBytesF, skelBytesF, ih _ (roots' ++ [(rootOfScalars (x0, x1), ht, w, r)]) xs os
-          (by rw [List.map_append, List.map_append, h])]
-    | query i depth count =>
-      rcases os with _ | ⟨phase, os⟩
-      · simp [skelBytesF]
-      · have hi : roots[i]?.map (·.2) = roots'[i]?.map (·.2) := by
-          rw [← List.getElem?_map, ← List.getElem?_map, h]
-        rw [skelBytesF, skelBytesF, ih roots roots' xs os h]
-        generalize roots[i]? = a at hi ⊢
-        generalize roots'[i]? = b at hi ⊢
-        rcases a with _ | ⟨root, shape⟩ <;> rcases b with _ | ⟨root', shape'⟩ <;>
-          simp only [Option.map_none, Option.map_some, reduceCtorEq, Option.some.injEq] at hi
-        · rfl
-        · subst hi
-          rfl
 
 end
 

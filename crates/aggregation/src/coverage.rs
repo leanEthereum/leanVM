@@ -38,9 +38,9 @@ pub(super) struct Coverage {
 /// One list's region of the coverage table.
 pub(super) struct Region<K> {
     /// The declared claims, strictly sorted.
-    pub(super) signers: Vec<K>,
+    pub(super) declared: Vec<K>,
     pub(super) dups: Vec<K>,
-    /// The slot of each raw signature, in the order given.
+    /// The slot of each raw signature or statement, in the order given.
     pub(super) raw: Vec<usize>,
     /// Per child, the slot of each of its claims.
     pub(super) children: Vec<Vec<usize>>,
@@ -57,37 +57,37 @@ impl<K: Ord + Clone> Region<K> {
     where
         K: 'a,
     {
-        let mut signers = raw.to_vec();
+        let mut declared = raw.to_vec();
         for child in children.clone() {
-            signers.extend_from_slice(child);
+            declared.extend_from_slice(child);
         }
-        signers.sort();
-        signers.dedup();
+        declared.sort();
+        declared.dedup();
         if let Some(declare) = declare {
             let mut wanted: BTreeSet<&K> = declare.iter().collect();
-            signers.retain(|claim| wanted.remove(claim));
+            declared.retain(|claim| wanted.remove(claim));
             if !wanted.is_empty() {
                 return Err(AggregateError::InvalidInput(
                     "a requested claim is not covered by the inputs",
                 ));
             }
         }
-        let mut claimed = vec![false; signers.len()];
+        let mut claimed = vec![false; declared.len()];
         let mut dups = Vec::new();
         let raw = raw
             .iter()
-            .map(|claim| take_slot(&signers, &mut claimed, &mut dups, claim))
+            .map(|claim| take_slot(&declared, &mut claimed, &mut dups, claim))
             .collect();
         let children = children
             .map(|child| {
                 child
                     .iter()
-                    .map(|claim| take_slot(&signers, &mut claimed, &mut dups, claim))
+                    .map(|claim| take_slot(&declared, &mut claimed, &mut dups, claim))
                     .collect()
             })
             .collect();
         Ok(Self {
-            signers,
+            declared,
             dups,
             raw,
             children,

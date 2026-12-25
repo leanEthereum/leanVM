@@ -9,10 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Tree
 public import LeanVM.Guest.B1.Pcs.TreeAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«pcs_tree__L»
-import LeanVM.Guest.Data.ValNames.«pcs_tree__L1_L6»
-import LeanVM.Guest.Data.ValNames.«pcs_tree__L0_L5»
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -22,10 +18,8 @@ import Mathlib.Tactic.IntervalCases
 a call of `pcs_tree` on the level's shape opens the phase the witness reads off its frame
 (`pcsPhaseOf`).
 
-* `QueriesSoundW`: what this module takes of `pcs_queries`: its meaning for
-  the walked paths the witness reads off the frames (`pcsWalkOf`), on a memory image, query records
-  that `decode_query_windows` wrote and the split tables;
-* **`treeSoundW`**: `TreeSoundW` from it, for a size and a level of leanPCS: the body unfolded
+* **`treeSoundW`**: `TreeSoundW` from `pcs_queries`' soundness on the witness's walk
+  (`QueriesSoundW`, `TreeAt.lean`), for a size and a level of leanPCS: the body unfolded
   (`pt_sound_at`), the cap in memory (`CapHeap`), and the paths' meaning composed with it, each
   query's path the one its mark names (`treeOpens_of_cap_queries_marks`).
 -/
@@ -37,27 +31,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanPcs
 
 @[expose] public section
-
-/-- **What `treeSoundW` takes of `pcs_queries`** at level `i` of `2^n` words, under the frame map
-`V`: on a memory image, query records holding positions of the tree with their windows
-(`QueryRecsOk`) and the split tables, a call from `pcs_tree`'s frame `σt` on the cap's leaves,
-their flags and the eq table has `pcs_queries`' meaning for the walked paths the witness reads off
-the frames (`pcsWalkOf`). -/
-def QueriesSoundW (rd : Reader) (C : CallRel) (V : FrameMap) (n i : ℕ) : Prop :=
-  ∀ (σt : Val) (queries tabs r : E), GrindImage rd →
-    QueryRecsOk rd queries (levelQueries n i) (levelDepth n i) (levelCapDepth n i) →
-    SplitTabs rd tabs →
-    C (queriesFn i (levelWindows n i))
-      [σt (.n (treeLeavesVal i)),
-        σt (.n (treeReachedVal i)),
-        σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
-        gen ^ levelQueries n i] [r] →
-    MeaningPcsQueries (levelBase i) (levelFolds i) (levelWindows n i) (levelCapDepth n i)
-      (levelQueries n i) rd (pcsWalkOf rd V n i σt queries tabs)
-      [σt (.n (treeLeavesVal i)),
-        σt (.n (treeReachedVal i)),
-        σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
-        gen ^ levelQueries n i] [r]
 
 /-- The witness's value of the cap's buffer is the template's. -/
 theorem treeCapVal_eq (i : ℕ) : treeCapVal i = ptCap (levelFolds i) := by
@@ -105,7 +78,13 @@ theorem treeSoundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
   intro hrest hG hW hS as positions hal has hpl hrec
   simp only [treeShapeArgs, List.cons.injEq, and_true] at hrest
   obtain ⟨h3, h4, h5⟩ := hrest
-  obtain ⟨-, hQ, -, -, -, -, -, -, hcd1, hcd2, -, hw1, hw2, hdep, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hQ := hrow.queries_lt
+  have hcd1 := hrow.capMin_le
+  have hcd2 := hrow.capDepth_lt
+  have hw1 := hrow.windows_pos
+  have hw2 := hrow.windows_le
+  have hdep := hrow.depth_eq
   have hf : 1 ≤ levelFolds i ∧ 2 ^ levelFolds i - 2 < 64 := by
     unfold levelFolds
     split <;> decide

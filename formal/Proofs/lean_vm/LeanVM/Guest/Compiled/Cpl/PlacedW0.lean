@@ -28,7 +28,7 @@ are canonical (`Memory.DeadSlot`, `Memory.deadList`), `ref_placed`:
   `B1.Sig.PlacedZero.placedChunk`'s chunks);
 * a dead output is a write at byte `0` (`Memory.atomDeadOk`) whose second cell the tree holds canonical;
 * a bad value not dead (`B1.Sig.PlacedZero.badNonDead`) is named before its write
-  (`B1.Sig.PlacedZero.named_loop2`, `named_loop3`, `named_spLayer`), so nothing is asked of it;
+  (`B1.Sig.PlacedZero.named_rawX`, `named_rawS`, `named_spLayer`), so nothing is asked of it;
 * any other output is at byte `0`, its second cell a canonical slot (`B1.Sig.PlacedZero.placedZero_insts`).
 
 A write at byte `0` writes two cells, the first all value bytes but past them none (`pastZero_zero_zero`), the
@@ -279,15 +279,15 @@ theorem ref_placed {r : PRef} (hr : r.Ok) (hd : r.T.Every (DeadSlot deadList)) :
   · -- a bad value not dead: named before its write
     have hB : has (bmOf f) outs[j] = true := by
       rcases h3 with rfl | rfl | rfl
-      · exact B1.Sig.PlacedZero.bmOf_loop2 _ hbv
-      · exact B1.Sig.PlacedZero.bmOf_loop3 _ hbv
+      · exact B1.Sig.PlacedZero.bmOf_rawX _ hbv
+      · exact B1.Sig.PlacedZero.bmOf_rawS _ hbv
       · exact B1.Sig.PlacedZero.bmOf_spLayer _ hbv
     have hchk : B1.Sig.PlacedZero.nmB (bmOf f) fn = true := by
       rcases h3 with rfl | rfl | rfl
-      · rw [Option.some.inj (hf.symm.trans B1.Sig.PlacedZero.loop2_found)]
-        exact B1.Sig.PlacedZero.named_loop2
-      · rw [Option.some.inj (hf.symm.trans B1.Sig.PlacedZero.loop3_found)]
-        exact B1.Sig.PlacedZero.named_loop3
+      · rw [Option.some.inj (hf.symm.trans B1.Sig.PlacedZero.rawX_found)]
+        exact B1.Sig.PlacedZero.named_rawX
+      · rw [Option.some.inj (hf.symm.trans B1.Sig.PlacedZero.rawS_found)]
+        exact B1.Sig.PlacedZero.named_rawS
       · rw [Option.some.inj (hf.symm.trans B1.Sig.PlacedZero.spLayer_found)]
         exact B1.Sig.PlacedZero.named_spLayer
     have hn := B1.Sig.PlacedZero.nmB_sound hchk hw s.pre ins outs fl post hpost (by rw [hc]; rfl) _

@@ -191,7 +191,7 @@ theorem foldDisp_sound {fn : Fn} {lv ls cur0 cur1 sel F : ℕ}
       simp only [List.map_cons, List.map_nil] at hrel
       obtain ⟨q0, q2, hq⟩ := fold_cursor (List.getElem_mem hjt) hrel
       simp only [List.cons.injEq, and_true] at hq
-      rw [hq.2.1, foldTable_idx j hjt, constIs_sound hc hat, ← pow_mul, Nat.mul_comm F]
+      rw [hq.2.1, foldRoundsTable_idx j hjt, constIs_sound hc hat, ← pow_mul, Nat.mul_comm F]
       rfl
     · cases hm
 

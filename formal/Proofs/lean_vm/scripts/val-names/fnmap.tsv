@@ -47,14 +47,14 @@ LeanVM/Guest/B1/Main/Aggregate.lean aggregate_claims
 LeanVM/Guest/B1/Main/BatchPops.lean aggregate_claims
 LeanVM/Guest/B1/Main/AggSqueeze.lean@l26Ok aggregate_claims_loop1
 LeanVM/Guest/B1/Main/AggSqueeze.lean@l27Ok aggregate_claims_loop2
-LeanVM/Guest/B1/Main/KidBlockC.lean main_loop6
-LeanVM/Guest/B1/Main/MainGoalsHL5T.lean main_loop6
-LeanVM/Guest/B1/Main/L5RPops.lean main_loop6
+LeanVM/Guest/B1/Main/KidBlockC.lean main_loop7
+LeanVM/Guest/B1/Main/MainGoalsHKidStT.lean main_loop7
+LeanVM/Guest/B1/Main/KidLoopsRPops.lean main_loop7
 LeanVM/Guest/B1/Main/RawCChk.lean main_loop4
 LeanVM/Guest/B1/Main/RawAtSP.lean main_loop4
-LeanVM/Guest/B1/Main/Loops2.lean@l3Ok main_loop3
-LeanVM/Guest/B1/Main/Loops2.lean@l4Ok main_loop4
-LeanVM/Guest/B1/Main/Loops.lean@l5Ok main_loop6
+LeanVM/Guest/B1/Main/Loops2.lean@rawXOk main_loop3
+LeanVM/Guest/B1/Main/Loops2.lean@rawSOk main_loop4
+LeanVM/Guest/B1/Main/KidStatements.lean@kidStOk main_loop7
 LeanVM/Guest/B1/Main/LoopsC.lean@rawX_of_out main_loop3
 LeanVM/Guest/B1/Main/MainCChk.lean main
 LeanVM/Guest/B1/Main/MainAt.lean main
@@ -104,7 +104,7 @@ LeanVM/Guest/B1/Da/Weights.lean da_weights
 LeanVM/Guest/B1/Da/WeightsAt.lean da_weights
 LeanVM/Guest/B1/Da/Offsets.lean@da_column_offsets_val da_column_offsets
 # Digest: each function's own declarations; the generic frame and loop walks (anyOk, grpOk, monoOk, loop steps) stay parametric; a proof over every `*_last__L{k}` by its family
-LeanVM/Guest/B1/Digest/ChildDigest.lean child_claim_list_digest__L
+LeanVM/Guest/B1/Digest/ChildDigest.lean child_claim_list_digest
 LeanVM/Guest/B1/Digest/Range.lean list_split
 # Selectors: each specialization family by its file
 LeanVM/Guest/B1/Selectors/BlockSelector.lean block_selector__L
@@ -259,7 +259,7 @@ LeanVM/Guest/B1/KeccakGkr/LayerCLift1.lean keccak_layer__L
 LeanVM/Guest/B1/KeccakGkr/LayerCSpec.lean keccak_layer__L
 LeanVM/Guest/B1/KeccakGkr/PlainCompleteIn.lean keccak_plain_rounds__L
 LeanVM/Guest/CoreMode/Fn/column_selector/CsQ.lean check_opening_terminal
-LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoDefs.lean child_claim_list_mono__L
+LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoDefs.lean child_claim_list_mono
 LeanVM/Guest/CoreMode/Fn/column_selector/ResCs.lean column_selector__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrL.lean@GlLQ gkr_layer__L_loop0
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrL.lean@gll_next gkr_layer__L_loop0
@@ -373,7 +373,7 @@ LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopArgs gkr_layer__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopArgs_eq gkr_layer__L
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glLoopParams_eq gkr_layer__L_loop0
 LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrS.lean@glParams_eq gkr_layer__L
-LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoReplay.lean child_claim_list_mono__L
+LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResM.lean@nzVal_ml0 child_claim_list_mono_last__L0
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/ResMR.lean child_claim_list_mono_last__L
 LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStL.lean@LayQ keccak_layer__L
 LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStP.lean@stArgs keccak_layer__L

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.OpenChainC
-public import LeanVM.Guest.B1.Pcs.LevelBuf
+public import LeanVM.Guest.B1.Pcs.LevelAt
 public import LeanVM.Guest.B1.Pcs.ShapePlaced
 public import LeanVM.Guest.B1.Terminal.TermKids
 import LeanVM.Guest.B1.Pcs.OpenSound
@@ -24,7 +24,7 @@ import Mathlib.Tactic.Ring
 opening (`ChainC`, `OpenChainC.lean`) this module gives the words of each but the chain, with no
 memory and no guest code, and where each callee's words sit in them:
 
-* `SliceAt W k ys`: the words `ys` sit in `W` from the offset `k`; `padW`: a list zero padded;
+* `SubAt W k ys`: the words `ys` sit in `W` from the offset `k`; `padW`: a list zero padded;
 * `ChainC.at_level` and its corollaries: a chain's level `k`, its acceptance, and the sponge, the
   claim and the root the next level starts from;
 * `streamW`, `curOff`: the scalars, zero padded to `PCS_STREAM_CAP`, and each level's cursor;
@@ -51,11 +51,7 @@ open LeanVM.Guest.B1.Whir (zeroOf zeroOf_eq_zero squeezeN_length)
 open LeanVM.Guest.B1.VerifySub (eqPrefixW eqChain_length)
 open LeanPcs
 
-/-! ## Slices -/
-
-/-- **The words `ys` sit in `W` from the offset `k`.** -/
-def SliceAt (W : List E) (k : ℕ) (ys : List E) : Prop :=
-  ∀ j (hj : j < ys.length), W[k + j]? = some ys[j]
+/-! ## Padding -/
 
 /-- A list zero padded to `m` words. -/
 def padW (m : ℕ) (W : List E) : List E := W ++ List.replicate (m - W.length) 0
@@ -69,84 +65,10 @@ theorem getElem?_range_map {α : Type} (f : ℕ → α) {m j : ℕ} (hj : j < m)
     ((List.range m).map f)[j]? = some (f j) := by
   rw [List.getElem?_map, List.getElem?_range hj, Option.map_some]
 
-section Slices
-
-variable {W ys zs : List E} {k j : ℕ} {y : E}
-
-theorem sliceAt_nil (W : List E) (k : ℕ) : SliceAt W k [] :=
-  fun _ hj ↦ absurd hj (Nat.not_lt_zero _)
-
-theorem sliceAt_self (W : List E) : SliceAt W 0 W := fun j hj ↦ by
-  rw [Nat.zero_add, List.getElem?_eq_getElem hj]
-
-/-- A slice's cells are inside the list. -/
-theorem SliceAt.lt_length (h : SliceAt W k ys) (hj : j < ys.length) : k + j < W.length :=
-  (List.getElem?_eq_some_iff.mp (h j hj)).1
-
-/-- A slice's cell, by the cell of its words. -/
-theorem SliceAt.get (h : SliceAt W k ys) (hy : ys[j]? = some y) : W[k + j]? = some y := by
-  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hy
-  exact h j hj
-
-/-- **A slice is its first cell and the slice after it.** -/
-theorem sliceAt_cons : SliceAt W k (y :: ys) ↔ W[k]? = some y ∧ SliceAt W (k + 1) ys := by
-  constructor
-  · intro h
-    refine ⟨h 0 (Nat.zero_lt_succ _), fun j hj ↦ ?_⟩
-    have := h (j + 1) (Nat.succ_lt_succ hj)
-    rw [Nat.add_assoc, Nat.add_comm 1 j]
-    exact this
-  · rintro ⟨h0, h1⟩ j hj
-    rcases j with _ | j
-    · exact h0
-    · have := h1 j (Nat.lt_of_succ_lt_succ hj)
-      rw [Nat.add_assoc, Nat.add_comm 1 j] at this
-      exact this
-
-theorem sliceAt_singleton : SliceAt W k [y] ↔ W[k]? = some y :=
-  sliceAt_cons.trans (and_iff_left (sliceAt_nil _ _))
-
-/-- The words after a prefix. -/
-theorem sliceAt_append_right (xs ys : List E) : SliceAt (xs ++ ys) xs.length ys := fun j hj ↦ by
-  rw [List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left,
-    List.getElem?_eq_getElem hj]
-
-/-- Words appended after a list keep its slices: so does a zero padding. -/
-theorem SliceAt.append_right (h : SliceAt W k ys) (Z : List E) : SliceAt (W ++ Z) k ys :=
-  fun j hj ↦ by
-    rw [List.getElem?_append_left (h.lt_length hj)]
-    exact h j hj
-
-theorem SliceAt.pad (h : SliceAt W k ys) (m : ℕ) : SliceAt (padW m W) k ys := h.append_right _
-
-/-- Words put before a list move its slices by their count. -/
-theorem SliceAt.append_left (h : SliceAt W k ys) (X : List E) :
-    SliceAt (X ++ W) (X.length + k) ys := fun j hj ↦ by
-  rw [List.getElem?_append_right (by omega), show X.length + k + j - X.length = k + j by omega]
-  exact h j hj
-
-/-- A slice of a slice. -/
-theorem SliceAt.trans (h1 : SliceAt W k ys) (h2 : SliceAt ys j zs) : SliceAt W (k + j) zs :=
-  fun t ht ↦ by
-    have hlt := h2.lt_length ht
-    have e2 := h2 t ht
-    rw [List.getElem?_eq_getElem hlt] at e2
-    rw [Nat.add_assoc, h1 (j + t) hlt]
-    exact e2
-
-theorem SliceAt.drop (h : SliceAt W k ys) (m : ℕ) : SliceAt W (k + m) (ys.drop m) := fun j hj ↦ by
-  have hj' : m + j < ys.length := by
-    rw [List.length_drop] at hj
-    omega
-  rw [List.getElem_drop, Nat.add_assoc]
-  exact h (m + j) hj'
-
-/-- The words from an offset on. -/
-theorem sliceAt_drop (W : List E) (k : ℕ) : SliceAt W k (W.drop k) := by
-  have := (sliceAt_self W).drop k
-  rwa [Nat.zero_add] at this
-
-end Slices
+/-- A zero padding keeps a list's slices. -/
+theorem _root_.LeanVM.Guest.B1.SubAt.pad {W ys : List E} {k : ℕ} (h : SubAt W k ys) (m : ℕ) :
+    SubAt (padW m W) k ys :=
+  h.append_right _
 
 /-! ## The chain, by index -/
 
@@ -281,15 +203,15 @@ variable {n i : ℕ} {S : KeccakState} {g : E} {root : Digest320} {Hs : List Lev
 
 /-- A chain's level `k` reads its words after the levels' before it. -/
 theorem words_at (h : ChainC n i S g root Hs F) : ∀ (k : ℕ) (hk : k < Hs.length),
-    SliceAt (chainWords n i Hs) ((List.range' i k).map (levelWordsLen n)).sum
+    SubAt (chainWords n i Hs) ((List.range' i k).map (levelWordsLen n)).sum
       (Hs[k].words n (i + k)) := by
   induction h with
   | final _ _ _ _ _ => exact fun k hk ↦ absurd hk (Nat.not_lt_zero k)
   | @level i S g root H Hs F hi hS hg hr hok hx hrest ih =>
     intro k hk
     rcases k with _ | k
-    · show SliceAt (H.words n i ++ chainWords n (i + 1) Hs) 0 (H.words n i)
-      exact (sliceAt_self _).append_right _
+    · show SubAt (H.words n i ++ chainWords n (i + 1) Hs) 0 (H.words n i)
+      exact (subAt_self _).append_right _
     · have e := (ih k (Nat.lt_of_succ_lt_succ hk)).append_left (H.words n i)
       rw [hok.length_words, show i + 1 + k = i + (k + 1) by omega] at e
       rw [List.range'_succ, List.map_cons, List.sum_cons]
@@ -301,15 +223,15 @@ theorem length_streamW (h16 : 16 ≤ n) (h32 : n ≤ 32) (h : ChainC n 0 S g roo
 
 /-- **Level `k`'s scalars sit in the stream at its cursor.** -/
 theorem stream_level (h : ChainC n 0 S g root Hs F) {k : ℕ} (hk : k < Hs.length) :
-    SliceAt (streamW n Hs F) (curOff n k) (Hs[k].words n k) := by
+    SubAt (streamW n Hs F) (curOff n k) (Hs[k].words n k) := by
   have e := h.words_at k hk
   rw [Nat.zero_add] at e
   exact (e.append_right _).pad _
 
 /-- **The final level's scalars sit in the stream after the levels'.** -/
 theorem stream_final (h : ChainC n 0 S g root Hs F) :
-    SliceAt (streamW n Hs F) (curOff n Hs.length) (F.words n) := by
-  have e := sliceAt_append_right (chainWords n 0 Hs) (F.words n)
+    SubAt (streamW n Hs F) (curOff n Hs.length) (F.words n) := by
+  have e := subAt_append_right (chainWords n 0 Hs) (F.words n)
   rw [h.length_words] at e
   exact e.pad _
 
@@ -328,7 +250,7 @@ theorem ptOff_succ (k : ℕ) : ptOff (k + 1) = ptOff k + levelFold k := by
   rcases k with _ | k
   · show pcsFold0 + pcsFold * 0 = 0 + levelFold 0
     rw [Nat.mul_zero, Nat.add_zero, Nat.zero_add]
-    exact constTables.2.2.2.2.1
+    exact constTables.fold0_eq
   · show pcsFold0 + pcsFold * (k + 1) = pcsFold0 + pcsFold * k + levelFold (k + 1)
     rw [levelFold_pos (Nat.succ_ne_zero k), Nat.mul_succ, Nat.add_assoc]
 
@@ -386,15 +308,15 @@ theorem pt_drop (h : ChainC n 0 S g root Hs F) : ∀ k, k ≤ Hs.length →
 
 /-- **Level `k`'s fold challenges sit in the closing point at `ptOff k`.** -/
 theorem pt_alphas (h : ChainC n 0 S g root Hs F) {k : ℕ} (hk : k < Hs.length) :
-    SliceAt (tailPoint (chainData n 0 Hs) (F.data n)) (ptOff k) Hs[k].alphas := by
-  have e := sliceAt_drop (tailPoint (chainData n 0 Hs) (F.data n)) (ptOff k)
+    SubAt (tailPoint (chainData n 0 Hs) (F.data n)) (ptOff k) Hs[k].alphas := by
+  have e := subAt_drop (tailPoint (chainData n 0 Hs) (F.data n)) (ptOff k)
   rw [h.pt_drop k (Nat.le_of_lt hk), tailPoint_drop_cons n Hs 0 k hk] at e
-  exact e.trans ((sliceAt_self _).append_right _)
+  exact e.trans ((subAt_self _).append_right _)
 
 /-- **The final level's fold challenges and the closing rounds' sit after the levels'.** -/
 theorem pt_final (h : ChainC n 0 S g root Hs F) :
-    SliceAt (tailPoint (chainData n 0 Hs) (F.data n)) (ptOff Hs.length) (F.alphas ++ F.tail) := by
-  have e := sliceAt_drop (tailPoint (chainData n 0 Hs) (F.data n)) (ptOff Hs.length)
+    SubAt (tailPoint (chainData n 0 Hs) (F.data n)) (ptOff Hs.length) (F.alphas ++ F.tail) := by
+  have e := subAt_drop (tailPoint (chainData n 0 Hs) (F.data n)) (ptOff Hs.length)
   rw [h.pt_drop Hs.length (Nat.le_refl _),
     List.drop_eq_nil_of_le (Nat.le_of_eq (length_chainData n 0 Hs))] at e
   exact e
@@ -518,7 +440,7 @@ theorem accW_last1 :
 running weight and claim before the level, then each plus what the level adds, at the coordinates
 after its folds. -/
 theorem acc_level {k : ℕ} (hk : k < Hs.length) :
-    SliceAt (accW n Hs F) (2 * k)
+    SubAt (accW n Hs F) (2 * k)
       [accA0 n (F.data n) (chainData n 0 Hs) k, accA1 (F.data n) F.claimF (chainData n 0 Hs) k,
         accA0 n (F.data n) (chainData n 0 Hs) k +
           (Hs[k].data n k).lam * eqEval (Hs[k].data n k).oodPoint
@@ -536,8 +458,8 @@ theorem acc_level {k : ℕ} (hk : k < Hs.length) :
   have ha0 := accA0_succ n (F.data n) (chainData n 0 Hs) hkd
   have ha1 := accA1_succ (F.data n) F.claimF (chainData n 0 Hs) hkd
   rw [chainData_getElem n Hs 0 k hk hkd, Nat.zero_add] at ha0 ha1
-  refine sliceAt_cons.mpr ⟨accW_even (Nat.le_of_lt hk), sliceAt_cons.mpr
-    ⟨accW_odd (Nat.le_of_lt hk), sliceAt_cons.mpr ⟨?_, sliceAt_singleton.mpr ?_⟩⟩⟩
+  refine subAt_cons.mpr ⟨accW_even (Nat.le_of_lt hk), subAt_cons.mpr
+    ⟨accW_odd (Nat.le_of_lt hk), subAt_cons.mpr ⟨?_, subAt_singleton.mpr ?_⟩⟩⟩
   · rw [show 2 * k + 1 + 1 = 2 * (k + 1) by omega, accW_even (Nat.succ_le_of_lt hk)]
     exact congrArg some ha0
   · rw [show 2 * k + 1 + 1 + 1 = 2 * (k + 1) + 1 by omega, accW_odd (Nat.succ_le_of_lt hk)]
@@ -601,26 +523,26 @@ theorem length_eqcW (h32 : n ≤ 32) (hp : point.length = n) (ho : oodp.length =
   rw [eqcW, List.length_append, length_eqcHalf h32 hp, length_eqcHalf h32 ho]
   omega
 
-theorem eqcHalf_A (n : ℕ) (s : E) (p P : List E) : SliceAt (eqcHalf n s p P) 0 (eqcA n s p P) :=
-  ((sliceAt_self _).pad _).append_right _
+theorem eqcHalf_A (n : ℕ) (s : E) (p P : List E) : SubAt (eqcHalf n s p P) 0 (eqcA n s p P) :=
+  ((subAt_self _).pad _).append_right _
 
 theorem eqcHalf_B (h32 : n ≤ 32) (s : E) (p P : List E) :
-    SliceAt (eqcHalf n s p P) (pcsMaxVars + 1) (eqcB n s p P) := by
-  have e := ((sliceAt_self (eqcB n s p P)).pad (pcsMaxVars + 1)).append_left
+    SubAt (eqcHalf n s p P) (pcsMaxVars + 1) (eqcB n s p P) := by
+  have e := ((subAt_self (eqcB n s p P)).pad (pcsMaxVars + 1)).append_left
     (padW (pcsMaxVars + 1) (eqcA n s p P))
   rw [length_padW (length_eqcA_le h32 s p P), Nat.add_zero] at e
   exact e
 
 /-- **The first chain**: the claim's point's first coordinates, from `1`. -/
 theorem eqcW_chain0 (n : ℕ) (point oodp : List E) (eps : E) (P : List E) :
-    SliceAt (eqcW n point oodp eps P) 0
+    SubAt (eqcW n point oodp eps P) 0
       (eqPrefixW 1 (point.take (n - pcsFold0)) ((P.map (1 + ·)).drop pcsFold0)) :=
   (eqcHalf_A n 1 point P).append_right _
 
 /-- **The second chain**: the claim's point's last coordinates, from the first chain's last
 cell. -/
 theorem eqcW_chain1 (h32 : n ≤ 32) (point oodp : List E) (eps : E) (P : List E) :
-    SliceAt (eqcW n point oodp eps P) (pcsMaxVars + 1)
+    SubAt (eqcW n point oodp eps P) (pcsMaxVars + 1)
       (eqPrefixW (eqcSeed n 1 point P) (point.drop (n - pcsFold0))
         ((P.map (1 + ·)).take pcsFold0)) :=
   (eqcHalf_B h32 1 point P).append_right _
@@ -628,7 +550,7 @@ theorem eqcW_chain1 (h32 : n ≤ 32) (point oodp : List E) (eps : E) (P : List E
 /-- **The third chain**: the out-of-domain point's first coordinates, from `ε`. -/
 theorem eqcW_chain2 (h32 : n ≤ 32) (hp : point.length = n) (oodp : List E) (eps : E)
     (P : List E) :
-    SliceAt (eqcW n point oodp eps P) (2 * (pcsMaxVars + 1))
+    SubAt (eqcW n point oodp eps P) (2 * (pcsMaxVars + 1))
       (eqPrefixW eps (oodp.take (n - pcsFold0)) ((P.map (1 + ·)).drop pcsFold0)) := by
   have e := (eqcHalf_A n eps oodp P).append_left (eqcHalf n 1 point P)
   rw [length_eqcHalf h32 hp, Nat.add_zero] at e
@@ -638,7 +560,7 @@ theorem eqcW_chain2 (h32 : n ≤ 32) (hp : point.length = n) (oodp : List E) (ep
 cell. -/
 theorem eqcW_chain3 (h32 : n ≤ 32) (hp : point.length = n) (oodp : List E) (eps : E)
     (P : List E) :
-    SliceAt (eqcW n point oodp eps P) (3 * (pcsMaxVars + 1))
+    SubAt (eqcW n point oodp eps P) (3 * (pcsMaxVars + 1))
       (eqPrefixW (eqcSeed n eps oodp P) (oodp.drop (n - pcsFold0))
         ((P.map (1 + ·)).take pcsFold0)) := by
   have e := (eqcHalf_B h32 eps oodp P).append_left (eqcHalf n 1 point P)
@@ -781,8 +703,7 @@ theorem LevelHonest.length_data_folds (H : LevelHonest) (n i : ℕ) :
 /-- **A level's out-of-domain point has the variables it leaves**, before the final level. -/
 theorem LevelHonest.length_ood (H : LevelHonest) (h16 : 16 ≤ n) (h32 : n ≤ 32)
     (hi : i + 1 < levelCount n) : (H.data n i).oodPoint.length = levelVars n i := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmuB⟩ :=
-    levelTables h16 h32 (Nat.lt_of_succ_lt hi)
+  have hmuB := (levelTables h16 h32 (Nat.lt_of_succ_lt hi)).vars_bounds
   obtain ⟨hmuMin, -⟩ := hmuB hi
   have h6 : pcsMuMin = 6 := rfl
   show (challengeOf _ :: ((⟨H.S2, []⟩ : Fs).squeezeN (levelVars n i - 1)).1).length = _
@@ -792,7 +713,9 @@ theorem LevelHonest.length_ood (H : LevelHonest) (h16 : 16 ≤ n) (h32 : n ≤ 3
 /-- A level's squeezes give at least its queries' positions. -/
 theorem levelQueries_le_pos (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     levelQueries n i ≤ levelSqueezes n i * (192 / levelDepth n i) := by
-  obtain ⟨-, -, -, -, hPlt, hPD, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
   have hP1 : 1 ≤ 192 / levelDepth n i := by
     have := pairDepth_pos hPlt
     rwa [show pairDepth (levelPair n i) = levelDepth n i from hPD] at this
@@ -811,7 +734,7 @@ theorem length_levelPosW (H : LevelHonest) (n i : ℕ) :
 /-- **A level's queries' positions head its query buffer**, as words. -/
 theorem LevelHonest.Ok.queries_slice (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     (hok : H.Ok n i) (wins : List E) :
-    SliceAt (levelQueriesW (levelPosW H n i) wins H.marks (H.folds i)) 0
+    SubAt (levelQueriesW (levelPosW H n i) wins H.marks (H.folds i)) 0
       ((H.data n i).queries.map eOfNat) := by
   intro j hj
   have hl : ((H.data n i).queries.map eOfNat).length = H.openings.length := by
@@ -841,7 +764,7 @@ theorem LevelHonest.Ok.queries_slice (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
 theorem LevelHonest.Ok.folds_slice (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     (hok : H.Ok n i) {wins : List E}
     (hw : wins.length = levelSqueezes n i * (192 / levelDepth n i)) :
-    SliceAt (levelQueriesW (levelPosW H n i) wins H.marks (H.folds i)) qFold
+    SubAt (levelQueriesW (levelPosW H n i) wins H.marks (H.folds i)) qFold
       ((H.data n i).folds i) := by
   intro j hj
   have hfit := levelPos_fit h16 h32 hi
@@ -899,7 +822,9 @@ theorem shapeW_head {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     (shapeW n)[shMid]? = some (gen ^ (levelCount n - 2)) ∧
       (shapeW n)[shYr]? = some (gen ^ (residualVars n - 1)) ∧
       (shapeW n)[shRest]? = some (gen ^ (n - pcsFold0)) := by
-  obtain ⟨hlev, -, hyr, -⟩ := sizeTables h16 h32
+  have hrow := sizeTables h16 h32
+  have hlev := hrow.levels_eq
+  have hyr := hrow.yr_eq
   have hsl : shapeLevels (n - pcsMinVars) = levelCount n := hlev
   have hn : pcsMinVars + (n - pcsMinVars) = n := Nat.add_sub_cancel' h16
   have hm : ∀ c ∈ shapeHeadCells (n - pcsMinVars), c ∈ shapeCells (n - pcsMinVars) :=
@@ -918,7 +843,7 @@ theorem shapeW_head {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
 private theorem shapeW_row {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     {o e : ℕ} (hc : (o, e) ∈ shapeLevelCells (n - pcsMinVars) i) :
     (shapeW n)[o]? = some (gen ^ e) := by
-  obtain ⟨hlev, -, -, -⟩ := sizeTables h16 h32
+  have hlev := (sizeTables h16 h32).levels_eq
   have hsl : shapeLevels (n - pcsMinVars) = levelCount n := hlev
   exact shapeW_cell h16 h32 (shapeLevelCells_sub (by rw [hsl]; exact hi) hc)
 
@@ -939,11 +864,16 @@ private theorem shapeRow_mem (n i : ℕ) :
 squeezes less two, its fold grind, its pair, its cap's depth from `PCS_CAP_MIN` and its windows
 less one. -/
 theorem shapeW_level {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
-    SliceAt (shapeW n) (pcsHead + pcsLs * i + lsQ) [gen ^ levelQueries n i] ∧
-      SliceAt (shapeW n) (pcsHead + pcsLs * i + lsSqz)
+    SubAt (shapeW n) (pcsHead + pcsLs * i + lsQ) [gen ^ levelQueries n i] ∧
+      SubAt (shapeW n) (pcsHead + pcsLs * i + lsSqz)
         [gen ^ (levelSqueezes n i - 2), gen ^ levelFoldGrind n i, gen ^ levelPair n i,
           gen ^ (levelCapDepth n i - pcsCapMin), gen ^ (levelWindows n i - 1)] := by
-  obtain ⟨hq, -, hgr, -, -, -, -, hcap, -, -, hw, -, -, -, hsq, -, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hq := hrow.queries_eq
+  have hgr := hrow.grind_eq
+  have hcap := hrow.capDepth_eq
+  have hw := hrow.windows_eq
+  have hsq := hrow.squeezes_eq
   have hm := shapeRow_mem n i
   have cQ := shapeW_row h16 h32 hi (hm _ List.mem_cons_self)
   have cS := shapeW_row h16 h32 hi (hm _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
@@ -964,20 +894,22 @@ theorem shapeW_level {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < lev
   rw [hgr] at cG
   rw [hw] at cW
   rw [hcap] at cC
-  exact ⟨sliceAt_singleton.mpr cQ, sliceAt_cons.mpr ⟨cS, sliceAt_cons.mpr ⟨cG,
-    sliceAt_cons.mpr ⟨cP, sliceAt_cons.mpr ⟨cC, sliceAt_singleton.mpr cW⟩⟩⟩⟩⟩
+  exact ⟨subAt_singleton.mpr cQ, subAt_cons.mpr ⟨cS, subAt_cons.mpr ⟨cG,
+    subAt_cons.mpr ⟨cP, subAt_cons.mpr ⟨cC, subAt_singleton.mpr cW⟩⟩⟩⟩⟩
 
 /-- **A level's cells that a level before the final one also loads**: the variables it leaves,
 from `PCS_MU_MIN` and whole, and its queries by batches of `RES_BATCH`. -/
 theorem shapeW_level_mid {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n) :
-    SliceAt (shapeW n) (pcsHead + pcsLs * i + lsMusel)
+    SubAt (shapeW n) (pcsHead + pcsLs * i + lsMusel)
         [gen ^ (levelVars n i - pcsMuMin), gen ^ levelVars n i] ∧
-      SliceAt (shapeW n) (pcsHead + pcsLs * i + lsQb)
+      SubAt (shapeW n) (pcsHead + pcsLs * i + lsQb)
         [gen ^ (levelQueries n i / pcsResBatch), gen ^ (levelQueries n i % pcsResBatch)] := by
   have hi' : i < levelCount n := Nat.lt_of_succ_lt hi
-  obtain ⟨hlev, -, -, -⟩ := sizeTables h16 h32
+  have hlev := (sizeTables h16 h32).levels_eq
   have hsl : shapeLevels (n - pcsMinVars) = levelCount n := hlev
-  obtain ⟨hq, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmu, -⟩ := levelTables h16 h32 hi'
+  have hrow := levelTables h16 h32 hi'
+  have hq := hrow.queries_eq
+  have hmu := hrow.vars_eq
   have hb : (i + 1 == shapeLevels (n - pcsMinVars)) = false := by
     rw [hsl]
     exact beq_false_of_ne (Nat.ne_of_lt hi)
@@ -996,8 +928,8 @@ theorem shapeW_level_mid {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
     List.mem_cons_self)))
   rw [hmu] at cM cU
   rw [hq] at cB cR
-  exact ⟨sliceAt_cons.mpr ⟨cM, sliceAt_singleton.mpr cU⟩,
-    sliceAt_cons.mpr ⟨cB, sliceAt_singleton.mpr cR⟩⟩
+  exact ⟨subAt_cons.mpr ⟨cM, subAt_singleton.mpr cU⟩,
+    subAt_cons.mpr ⟨cB, subAt_singleton.mpr cR⟩⟩
 
 end LeanVM.Guest.B1.Pcs
 

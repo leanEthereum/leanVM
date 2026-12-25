@@ -17,7 +17,7 @@ import LeanVM.Core.Lemmas
 /-!
 # A window's levels (`shake_window`, `shake_part`)
 
-The siblings and the nodes a frame holds are `ShakeFrame.lean`'s `shakeSibs k levels σ` and
+The siblings and the nodes a frame holds are `ShakeFrame.lean`'s `frameSibs k levels σ` and
 `shakeNodeIn k r σ`.
 
 * `shLevel_sound`: a level whose node cells hold a node `d` hashes it with its sibling on the side
@@ -86,12 +86,13 @@ the first three, the node hashed with the sibling on the side the level's bit na
 theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → a.Holds rd σ)
     (hz : ∀ i < 4, σ (.n (shPr k + 1 + i)) = 0) {d : Digest320}
     (hn : ∀ j < 3, σ (.n (shNode k r j)) = (digestOdd d).getD j 0) :
-    digestSib (sibOf (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2)))) =
+    digestSib (sibOfCells (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2)))) =
         [σ (.n (shC k r)), σ (.n (shC k r + 1)), σ (.n (shC k r + 2))] ∧
       (∀ j < 3, σ (.n (shO k r + j)) =
         (digestOdd (if k / 2 ^ r % 2 = 0
-          then nodeOf d (sibOf (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))))
-          else nodeOf (sibOf (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))))
+          then nodeOf d
+            (sibOfCells (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))))
+          else nodeOf (sibOfCells (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))))
             d)).getD j 0) ∧
       ∀ j < 13, (σ (.n (shO k r + j))).limb 2 = 0 := by
   have hP : ∀ a, Stmt.atom a ∈ shPrepT k r → a.Holds rd σ := fun a ha ↦ hA a (mem_shLevelT_prep ha)
@@ -107,7 +108,7 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
   simp only [Nat.add_zero, Nat.add_assoc, Nat.reduceAdd] at z0 z1 z2 z3
   have hout : ∀ j < 13, ((shOuts k r).map σ).getD j 0 = σ (.n (shO k r + j)) := fun j hj ↦
     getD_map_range hj
-  set s := sibOf (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))) with hs
+  set s := sibOfCells (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))) with hs
   by_cases h : k / 2 ^ r % 2 = 0
   · -- the node on the left
     rw [ite_eq_left h] at hK ⊢
@@ -137,7 +138,7 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
       have := ht ⟨4, by omega⟩
       rw [cellsOf, hins0] at this
       exact this
-    have hsib := digestSib_sibOf h0 hik h2
+    have hsib := digestSib_sibOfCells h0 hik h2
     rw [← hs] at hsib
     have hins : (shIns k r).map σ = pairOdd d s ++ [0, 0, 0, 0] := by
       rw [hins0, hn 0 (by omega), hn 1 (by omega), hn 2 (by omega), a4, c5, c6, c7, z0, z1, z2,
@@ -177,7 +178,7 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
       have := ht ⟨1, by omega⟩
       rw [cellsOf, hins0] at this
       exact this
-    have hsib := digestSib_sibOf h0 hik h2
+    have hsib := digestSib_sibOfCells h0 hik h2
     rw [← hs] at hsib
     have hins : (shIns k r).map σ = pairEven s d ++ [0, 0, 0, 0] := by
       rw [hins0, a7, c3, hn 0 (by omega), hn 1 (by omega), hn 2 (by omega), c4, c5, c6, c8, z0, z1,
@@ -226,10 +227,10 @@ along the frame's siblings (`digestOdd`). -/
 theorem shakeLevelsA_cells {k levels : ℕ} (h1 : 1 ≤ levels)
     (hA : ∀ a, Stmt.atom a ∈ shakeLevelsA k levels → a.Holds rd σ) {d : Digest320}
     (hd : NodeIf rd (σ (.n 0)) d) :
-    (∀ r (hr : r < (shakeSibs k levels σ).length), digestSib (shakeSibs k levels σ)[r] =
+    (∀ r (hr : r < (frameSibs k levels σ).length), digestSib (frameSibs k levels σ)[r] =
         [σ (.n (shC k r)), σ (.n (shC k r + 1)), σ (.n (shC k r + 2))]) ∧
       ∀ r ≤ levels, ∀ j < 3, σ (.n (shNode k r j)) =
-        (digestOdd (climbNode d k (shakeSibs k levels σ) r)).getD j 0 := by
+        (digestOdd (climbNode d k (frameSibs k levels σ) r)).getD j 0 := by
   have hL : ∀ r < levels, ∀ a, Stmt.atom a ∈ shLevelT k r → a.Holds rd σ := fun r hr a ha ↦
     hA a (mem_shakeLevelsA_level hr ha)
   -- the padding run, which level `0` emits
@@ -247,11 +248,11 @@ theorem shakeLevelsA_cells {k levels : ℕ} (h1 : 1 ≤ levels)
     rw [hd.load hl hlen]
     exact (List.getD_eq_getElem _ _ hlen).symm
   -- every level's node and sibling
-  have hsib : ∀ r (hr : r < (shakeSibs k levels σ).length),
-      digestSib (shakeSibs k levels σ)[r] =
+  have hsib : ∀ r (hr : r < (frameSibs k levels σ).length),
+      digestSib (frameSibs k levels σ)[r] =
         [σ (.n (shC k r)), σ (.n (shC k r + 1)), σ (.n (shC k r + 2))] ∧
       ∀ j < 3, σ (.n (shNode k (r + 1) j)) =
-        (digestOdd (climbNode d k (shakeSibs k levels σ) (r + 1))).getD j 0 := by
+        (digestOdd (climbNode d k (frameSibs k levels σ) (r + 1))).getD j 0 := by
     intro r
     induction r with
     | zero =>
@@ -259,19 +260,19 @@ theorem shakeLevelsA_cells {k levels : ℕ} (h1 : 1 ≤ levels)
       have hr' : 0 < levels := by simpa using hr
       obtain ⟨e1, e2, -⟩ := shLevel_sound (hL 0 hr') hz (d := d) fun j hj ↦ by
         rw [shNode, ite_eq_left rfl]; exact hld j hj
-      rw [getElem_shakeSibs]
+      rw [getElem_frameSibs]
       refine ⟨e1, fun j hj ↦ ?_⟩
-      rw [climbNode_succ d k hr, climbNode_zero, getElem_shakeSibs, shNode,
+      rw [climbNode_succ d k hr, climbNode_zero, getElem_frameSibs, shNode,
         ite_eq_right (Nat.succ_ne_zero 0), Nat.add_sub_cancel]
       exact e2 j hj
     | succ r ih =>
       intro hr
       have hr' : r + 1 < levels := by simpa using hr
       obtain ⟨e1, e2, -⟩ := shLevel_sound (hL (r + 1) hr') hz
-        (d := climbNode d k (shakeSibs k levels σ) (r + 1)) (ih (by omega)).2
-      rw [getElem_shakeSibs]
+        (d := climbNode d k (frameSibs k levels σ) (r + 1)) (ih (by omega)).2
+      rw [getElem_frameSibs]
       refine ⟨e1, fun j hj ↦ ?_⟩
-      rw [climbNode_succ d k hr, getElem_shakeSibs, shNode, ite_eq_right (Nat.succ_ne_zero _),
+      rw [climbNode_succ d k hr, getElem_frameSibs, shNode, ite_eq_right (Nat.succ_ne_zero _),
         Nat.add_sub_cancel]
       exact e2 j hj
   refine ⟨fun r hr ↦ (hsib r hr).1, fun r hr j hj ↦ ?_⟩
@@ -284,14 +285,14 @@ the frame's siblings from `d`. -/
 theorem shakeLevelsA_sound {k levels : ℕ} (h1 : 1 ≤ levels) (h6 : levels ≤ 6)
     (hA : ∀ a, Stmt.atom a ∈ shakeLevelsA k levels → a.Holds rd σ) {d : Digest320}
     (hd : NodeIf rd (σ (.n 0)) d) :
-    RunIf rd (σ (.n (shA k levels))) d k (shakeSibs k levels σ) := by
+    RunIf rd (σ (.n (shA k levels))) d k (frameSibs k levels σ) := by
   obtain ⟨hsib, hnode⟩ := shakeLevelsA_cells h1 hA hd
   -- the run behind its address
   have hF := hA (.frameAddr (.n (shA k levels)) (shRun k levels)) (by simp [shakeLevelsA])
   simp only [Atom.Holds] at hF
   obtain ⟨hFK, hF⟩ := hF
   refine ⟨fun r hr ↦ ?_, fun r hr ↦ ?_⟩
-  · rw [length_shakeSibs] at hr
+  · rw [length_frameSibs] at hr
     refine (readsIf_mul_gen_pow rd _ _ _).mpr ⟨hFK, fun j hj v hv ↦ ?_⟩
     have hj3 : j < 3 := by simpa [digestOdd] using hj
     have hi : 20 * r + j < (shRun k levels).length := by rw [length_shRun]; omega
@@ -312,7 +313,7 @@ entering level `r` is `d` climbed `r` levels along the frame's siblings. -/
 theorem shakeNodeIn_eq {k levels : ℕ} (h1 : 1 ≤ levels)
     (hA : ∀ a, Stmt.atom a ∈ shakeLevelsA k levels → a.Holds rd σ) {d : Digest320}
     (hd : NodeIf rd (σ (.n 0)) d) {r : ℕ} (hr : r ≤ levels) :
-    shakeNodeIn k r σ = climbNode d k (shakeSibs k levels σ) r := by
+    shakeNodeIn k r σ = climbNode d k (frameSibs k levels σ) r := by
   obtain ⟨-, hn⟩ := shakeLevelsA_cells h1 hA hd
   rw [shakeNodeIn, hn r hr 0 (by omega), hn r hr 1 (by omega), hn r hr 2 (by omega)]
   exact nodeOfCells_digestOdd _
@@ -326,7 +327,7 @@ theorem shakeLevels_holds {C : CallRel} {k levels : ℕ} (h1 : 1 ≤ levels) (h6
     {rets : List E}
     (h : Stmt.HoldsList C rd σ (shakeLevelsT k levels) False (fun rs ↦ rs = rets)) :
     ∃ run : E, rets = [run] ∧ ∀ d : Digest320, NodeIf rd (σ (.n 0)) d →
-      RunIf rd run d k (shakeSibs k levels σ) := by
+      RunIf rd run d k (frameSibs k levels σ) := by
   unfold shakeLevelsT at h
   rw [holdsList_append, holdsList_atoms (shakeLevelsA_atoms k levels)] at h
   obtain ⟨hA, hT⟩ := h
@@ -342,7 +343,7 @@ level `r` is `d` climbed `r` levels along the frame's siblings. -/
 theorem shakeNodes_holds {C : CallRel} {k levels : ℕ} (h1 : 1 ≤ levels) {rets : List E}
     (h : Stmt.HoldsList C rd σ (shakeLevelsT k levels) False (fun rs ↦ rs = rets))
     {d : Digest320} (hd : NodeIf rd (σ (.n 0)) d) {r : ℕ} (hr : r ≤ levels) :
-    shakeNodeIn k r σ = climbNode d k (shakeSibs k levels σ) r := by
+    shakeNodeIn k r σ = climbNode d k (frameSibs k levels σ) r := by
   unfold shakeLevelsT at h
   rw [holdsList_append, holdsList_atoms (shakeLevelsA_atoms k levels)] at h
   exact shakeNodeIn_eq h1 h.1 hd hr
@@ -354,7 +355,7 @@ theorem shakeLevels_call {P : Program} {C : CallRel} {V : FrameMap} (hU : Unfold
     (hf : P.find? f = some fn) (hp : fn.params = shakeParams) (hb : fn.body = shakeLevelsT k levels)
     {args rets : List E} (h : C f args rets) :
     ∃ node run : E, args = [node] ∧ rets = [run] ∧ ∀ d : Digest320, NodeIf rd node d →
-      RunIf rd run d k (shakeSibs k levels (V f args rets)) := by
+      RunIf rd run d k (frameSibs k levels (V f args rets)) := by
   obtain ⟨fn', hf', hpar, hbody⟩ := hU _ _ _ h
   rw [hf] at hf'
   cases hf'
@@ -371,7 +372,7 @@ theorem shakeNodes_call {P : Program} {C : CallRel} {V : FrameMap} (hU : Unfolds
     (hf : P.find? f = some fn) (hp : fn.params = shakeParams) (hb : fn.body = shakeLevelsT k levels)
     {args rets : List E} (h : C f args rets) :
     ∃ node : E, args = [node] ∧ ∀ d : Digest320, NodeIf rd node d → ∀ r ≤ levels,
-      shakeNodeIn k r (V f args rets) = climbNode d k (shakeSibs k levels (V f args rets)) r := by
+      shakeNodeIn k r (V f args rets) = climbNode d k (frameSibs k levels (V f args rets)) r := by
   obtain ⟨fn', hf', hpar, hbody⟩ := hU _ _ _ h
   rw [hf] at hf'
   cases hf'
@@ -393,7 +394,7 @@ theorem shake_part_call {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProgram
     (ha : a < 62) {args rets : List E} (h : C (shakePartNames.getD a 0) args rets) :
     ∃ node run : E, args = [node] ∧ rets = [run] ∧ ∀ d : Digest320, NodeIf rd node d →
       RunIf rd run d (partBits a)
-        (shakeSibs (partBits a) (partLevels a) (V (shakePartNames.getD a 0) args rets)) :=
+        (frameSibs (partBits a) (partLevels a) (V (shakePartNames.getD a 0) args rets)) :=
   have ⟨_, hf, hp, hb⟩ := shake_part_fn ha
   shakeLevels_call hU (partLevels_pos a) (partLevels_le a) hf hp hb h
 
@@ -403,7 +404,7 @@ theorem shake_window_nodes {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProg
     (hk : k < 64) {args rets : List E} (h : C (shakeWindowNames.getD k 0) args rets) :
     ∃ node : E, args = [node] ∧ ∀ d : Digest320, NodeIf rd node d → ∀ r ≤ 6,
       shakeNodeIn k r (V (shakeWindowNames.getD k 0) args rets) =
-        climbNode d k (shakeSibs k 6 (V (shakeWindowNames.getD k 0) args rets)) r :=
+        climbNode d k (frameSibs k 6 (V (shakeWindowNames.getD k 0) args rets)) r :=
   have ⟨_, hf, hp, hb⟩ := shake_window_fn hk
   shakeNodes_call hU (by decide) hf hp hb h
 
@@ -415,7 +416,7 @@ theorem shake_part_nodes {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProgra
     ∃ node : E, args = [node] ∧ ∀ d : Digest320, NodeIf rd node d → ∀ r ≤ partLevels a,
       shakeNodeIn (partBits a) r (V (shakePartNames.getD a 0) args rets) =
         climbNode d (partBits a)
-          (shakeSibs (partBits a) (partLevels a) (V (shakePartNames.getD a 0) args rets)) r :=
+          (frameSibs (partBits a) (partLevels a) (V (shakePartNames.getD a 0) args rets)) r :=
   have ⟨_, hf, hp, hb⟩ := shake_part_fn ha
   shakeNodes_call hU (partLevels_pos a) hf hp hb h
 

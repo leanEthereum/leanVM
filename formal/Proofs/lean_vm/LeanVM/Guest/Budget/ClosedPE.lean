@@ -10,15 +10,15 @@
 module
 
 import LeanVM.Guest.Budget.ClosedP
-import LeanVM.Guest.B1.Main.MainLoop3E
-import LeanVM.Guest.Exact.MainLoop2
-import LeanVM.Guest.B1.Main.L5E
+import LeanVM.Guest.B1.Main.MainRawE
+import LeanVM.Guest.Exact.MainRawX
+import LeanVM.Guest.B1.Main.KidLoopsE
 import LeanVM.Guest.B1.Main.VsDeployedE
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Budget.DeployedBudget
 public import LeanVM.Guest.Budget.ClosedDefs
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
-public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
+public import LeanVM.Guest.B1.Main.MainGoalsKidStTBR
 import LeanVM.Guest.B1.Main.MainGoalsClR
 import LeanVM.Guest.Count.Instances
 import LeanVM.Guest.Budget.BoundedE
@@ -273,11 +273,11 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
     (h5 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
       (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop6) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T5 t →
-        t.weight (ω op) ≤ l5Lin (c5 op) (s5 op) (work s w))
+        t.weight (ω op) ≤ kidStLin (c5 op) (s5 op) (work s w))
     (h6 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
       (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T6 t →
-        t.weight (ω op) ≤ l6Lin (v5 op) (work s w)) :
+        t.weight (ω op) ≤ kidPfLin (v5 op) (work s w)) :
     MainCompletePE fs cert cnt (mainBudget fs SB SK Bvf pcsW pcsWS ω H c5 s5 v5 jt) :=
   mainComplete_of_mainPE fs cert cnt _ ω jt H hfs hS hPS hR hRE hag hseg hcnt
     (fun op s _ => (H op).clA + (H op).clS * s.claims.xmss.length)
@@ -287,7 +287,7 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
       (H op).dvP * (work s w).rawDaPad)
     (fun op s w => (ω op fn_idx% main_loop5 + (H op).pcsA) * (work s w).rawPcs +
       (H op).pcsS * (work s w).rawPcsOpenings)
-    (fun op s w => l5Lin (c5 op) (s5 op) (work s w)) (fun op s w => l6Lin (v5 op) (work s w))
+    (fun op s w => kidStLin (c5 op) (s5 op) (work s w)) (fun op s w => kidPfLin (v5 op) (work s w))
     (fun _ s _ _ hl op rd t args rets hn hv hb hT =>
       clHonest_weight (H op) (i := 0) (W := B1.Digest.listFns5) rfl (n := s.claims.xmss.length) (claims_lt hl).1
         rd t args rets hn hv hb hT)
@@ -312,7 +312,7 @@ end LeanVM.Guest.Budget
 
 `MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop3`, `main_loop4`, the raw leanPCS statements' loop and the children's loops complete by trees of their predicates whose every node is exact (`MainGoalsRE`). `mainCompletePE_deployed`: `MainCompletePE` within the deployed budget, from it; `aggregate_claims` by `mainGoalsRR_agE`, the other callees exact for free, the raw leanPCS statements' loop's and the children's loops' route R forms their E forms'; a raw statement's words and shape by `deployedPcsB_le` and `deployedPcsT_shape`.
 
-`VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHyp_of_vs`: `MainExactHyp` from it and from `verify_lean_pcs_statement`'s completeness on a raw statement (`Pcs.PcsCompleteW` at the deployed instance, a hypothesis), `main_loop3` exact for free (`main_loop3_exactFree`, checked by chunks), `main_loop4` by `mainGoalsRE_l4`, the raw leanPCS statements' loop by `mainGoalsRE_lr`, the children's loops by `mainGoalsRR_l5E` and `mainGoalsRR_l6E`; `vsExactHyp`: `VsExactHyp` holds (`verifySubGoalsTBR_deployedE`).
+`VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHyp_of_vs`: `MainExactHyp` from it and from `verify_lean_pcs_statement`'s completeness on a raw statement (`Pcs.PcsCompleteW` at the deployed instance, a hypothesis), `main_loop3` exact for free (`rawX_exactFree`, checked by chunks), `main_loop4` by `mainGoalsRE_rawS`, the raw leanPCS statements' loop by `mainGoalsRE_rawP`, the children's loops by `mainGoalsRR_kidStE` and `mainGoalsRR_kidPfE`; `vsExactHyp`: `VsExactHyp` holds (`verifySubGoalsTBR_deployedE`).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -360,38 +360,38 @@ theorem mainCompletePE_deployed {cert : FnId → V → ℕ} (hR : B1.VerifySub.D
   mainComplete_budgetPE Deployed.fs cert Deployed.cnt (Pws := deployedPcsT) (Bw := deployedPcsB) (Pvs := deployedVsT)
     (Q := mainPopsD) (Deployed.ωArm Deployed.xmssArmC) Deployed.jtSets Count.mainCounts (Deployed.two_le_fs _)
     Count.mainStatics
-    (fun _ _ _ _ hl _ => ⟨B1.Main.mainPopsS_l1 hl fun _ => rfl, B1.Main.mainPopsS_l2 hl fun _ => rfl,
-      B1.Main.mainPopsS_lp hl fun _ => rfl⟩)
+    (fun _ _ _ _ hl _ => ⟨B1.Main.mainPopsS_dupX hl fun _ => rfl, B1.Main.mainPopsS_dupS hl fun _ => rfl,
+      B1.Main.mainPopsS_dupP hl fun _ => rfl⟩)
     (fun _ _ _ hr hl hok =>
       { clx := B1.Main.mainGoalClXR hl Count.mainStatics fun _ => rfl
         cls := B1.Main.mainGoalClSR hl Count.mainStatics fun _ => rfl
         clp := B1.Main.mainGoalClPR hl Count.mainStatics fun _ => rfl
-        l3 := B1.Main.mainGoalsRR_l3 hr hl Count.mainStatics.main fun _ => rfl
-        l4 := B1.Main.mainGoalsRR_l4 hr hl Count.mainStatics.main fun _ => rfl
-        lr := fun h0 => ((hE _ _ _ hr hl hok).lr h0).mono le_rfl fun _ _ h => h.1
+        rawX := B1.Main.mainGoalsRR_rawX hr hl Count.mainStatics.main fun _ => rfl
+        rawS := B1.Main.mainGoalsRR_rawS hr hl Count.mainStatics.main fun _ => rfl
+        rawP := fun h0 => ((hE _ _ _ hr hl hok).rawP h0).mono le_rfl fun _ _ h => h.1
         dv := B1.Main.mainGoalsRR_dv Deployed.fs cert 0 hr hR.fit Count.mainStatics fun _ => rfl
-        l5 := fun h0 => ((hE _ _ _ hr hl hok).l5 h0).mono le_rfl fun _ _ h => h.1
-        l6 := fun h0 => ((hE _ _ _ hr hl hok).l6 h0).mono le_rfl fun _ _ h => h.1
+        kidSt := fun h0 => ((hE _ _ _ hr hl hok).kidSt h0).mono le_rfl fun _ _ h => h.1
+        kidPf := fun h0 => ((hE _ _ _ hr hl hok).kidPf h0).mono le_rfl fun _ _ h => h.1
         ag := B1.Main.mainGoalsRR_ag Deployed.fs cert 0 bytecode_length hr hl hR.fit hR.inj Count.mainStatics fun _ => rfl })
     hE (fun _ _ _ hr hl => B1.Main.mainGoalsRR_agE Deployed.fs cert 0 bytecode_length hr hl hR.fit hR.inj Count.mainStatics fun _ => rfl)
     (fun _ _ _ hr hl rd =>
       { cx := B1.Main.mainSegs_cx (fun _ => rfl) rd
         cs := B1.Main.mainSegs_cs (fun _ => rfl) rd
         cp := B1.Main.mainSegs_cp (fun _ => rfl) rd
-        d0 := B1.Main.mainSegs_d0 (fun _ => rfl) rd
-        d1 := B1.Main.mainSegs_d1 (fun _ => rfl) rd
-        dc := B1.Main.mainSegs_dp (fun _ => rfl) rd
-        r2 := B1.Main.mainSegs_r2 hr (fun _ => rfl) rd
-        r3 := B1.Main.mainSegs_r3 hr (fun _ => rfl) rd
-        rp := B1.Main.mainSegs_rp (fun _ => rfl) rd
+        d0 := B1.Main.mainSegs_dupX (fun _ => rfl) rd
+        d1 := B1.Main.mainSegs_dupS (fun _ => rfl) rd
+        dc := B1.Main.mainSegs_dupP (fun _ => rfl) rd
+        r2 := B1.Main.mainSegs_rawX hr (fun _ => rfl) rd
+        r3 := B1.Main.mainSegs_rawS hr (fun _ => rfl) rd
+        rp := B1.Main.mainSegs_rawP (fun _ => rfl) rd
         da := B1.Main.mainSegs_da hr (fun _ => rfl) rd
         kids := B1.Main.mainSegs_kids hl (fun _ => rfl) (fun _ => rfl) rd
         agg := B1.Main.mainSegs_agg (fun _ => rfl) rd })
-    (Deployed.cnt_le_weight_arm Deployed.xmssArmC Deployed.xmssArmC_spec) l5C ccS l6V
+    (Deployed.cnt_le_weight_arm Deployed.xmssArmC Deployed.xmssArmC_spec) kidStC ccS kidPfV
     (fun _ _ _ hr _ hj => deployedPcsB_le hr hj) (fun _ _ _ hj _ h => deployedPcsT_shape hj h)
-    (fun _ _ _ _ hl op _ _ _ _ _ hv hb hT => l5_honest_weight_le op hl hv hb hT)
+    (fun _ _ _ _ hl op _ _ _ _ _ hv hb hT => kidSt_honest_weight_le op hl hv hb hT)
     fun _ _ _ _ _ op _ _ _ _ _ hv hb hT =>
-      l6_honest_weight_le op (fun _ hc _ _ _ _ hP hv hb => by
+      kidPf_honest_weight_le op (fun _ hc _ _ _ _ hP hv hb => by
         obtain ⟨-, h20, h30, hF⟩ := hP hc
         exact vs_weight_le_deployed op h20 h30 hF hv hb) hv hb hT
 
@@ -405,18 +405,18 @@ def VsExactHyp (cert : FnId → V → ℕ) : Prop :=
       (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
 
 /-- **`MainExactHyp` given `verify_lean_pcs_statement` complete on a raw statement and each child's `verify_sub`
-call's trees exact**: `main_loop3` exact for free, `main_loop4` by `mainGoalsRE_l4`, the raw leanPCS statements' loop
-by `mainGoalsRE_lr`, the children's statements' loop by `mainGoalsRR_l5E`, their proofs' loop by
-`mainGoalsRR_l6E`. -/
+call's trees exact**: `main_loop3` exact for free, `main_loop4` by `mainGoalsRE_rawS`, the raw leanPCS statements' loop
+by `mainGoalsRE_rawP`, the children's statements' loop by `mainGoalsRR_kidStE`, their proofs' loop by
+`mainGoalsRR_kidPfE`. -/
 theorem mainExactHyp_of_vs {cert : FnId → V → ℕ}
-    (hpcsC : B1.Pcs.PcsCompleteW Deployed.fs cert B1.Pcs.pcsHints B1.Pcs.pcsT B1.Pcs.pcsB) (h : VsExactHyp cert) :
+    (hpcsC : B1.Pcs.PcsCompleteW Deployed.fs cert Prover.pcsStatementHints B1.Pcs.pcsT B1.Pcs.pcsB) (h : VsExactHyp cert) :
     MainExactHyp cert := fun iv s w hr hl hok =>
-  { l3 := fun h0 => (B1.Main.mainGoalsRR_l3 hr hl Count.mainStatics.main (fun _ => rfl) h0).andEvery
-      (B1.everyOn_exact main_loop3_exactFree)
-    l4 := B1.Main.mainGoalsRE_l4 hr hl Count.mainStatics.main fun _ => rfl
-    lr := B1.Main.mainGoalsRE_lr (T := B1.Pcs.pcsT) (B := B1.Pcs.pcsB) hpcsC hr hl fun _ => rfl
-    l5 := B1.Main.mainGoalsRR_l5E bytecode_length hr hl Count.mainStatics (childListPopsHyp cert _ _ _ hr hl) fun _ => rfl
-    l6 := B1.Main.mainGoalsRR_l6E bytecode_length hr hl (h iv s w hr hok) fun _ => rfl }
+  { rawX := fun h0 => (B1.Main.mainGoalsRR_rawX hr hl Count.mainStatics.main (fun _ => rfl) h0).andEvery
+      (B1.everyOn_exact rawX_exactFree)
+    rawS := B1.Main.mainGoalsRE_rawS hr hl Count.mainStatics.main fun _ => rfl
+    rawP := B1.Main.mainGoalsRE_rawP (T := B1.Pcs.pcsT) (B := B1.Pcs.pcsB) hpcsC hr hl fun _ => rfl
+    kidSt := B1.Main.mainGoalsRR_kidStE bytecode_length hr hl Count.mainStatics (childListPopsHyp cert _ _ _ hr hl) fun _ => rfl
+    kidPf := B1.Main.mainGoalsRR_kidPfE bytecode_length hr hl (h iv s w hr hok) fun _ => rfl }
 
 /-- **Each child's `verify_sub` call at the deployed instance, every node exact.** -/
 theorem vsExactHyp {cert : FnId → V → ℕ} (hR : B1.VerifySub.DeployedRuns cert) : VsExactHyp cert :=

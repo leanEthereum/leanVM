@@ -4,7 +4,7 @@
   The deployed budget (`deployedBudget Bvf`): `mainBudget` at the deployed frame sizes, the static
   certificates' words (`Count.wSB`, `Count.wSK`) and counts (`Count.mainCounts`, `Budget/MvCount`'s claim lists and
   `da_verify`, `Budget/PcsCount`'s raw leanPCS statements), the children's
-  loops' static counts (`l5C`, `ccS`, `l6V`, `Budget/L5Count`), the jump table's `SET`s and
+  loops' static counts (`kidStC`, `ccS`, `kidPfV`, `Budget/KidLoopsCount`), the jump table's `SET`s and
   `main_loop3`'s arms (`Deployed.xmssArmC`).
 -/
 
@@ -15,7 +15,7 @@ public import LeanVM.Guest.Budget.Final
 public import LeanVM.Guest.Deployed.CntWeight
 public import LeanVM.Guest.Budget.MvCount
 public import LeanVM.Guest.Deployed.ArmBound
-public import LeanVM.Guest.Budget.L5Count
+public import LeanVM.Guest.Budget.KidLoopsCount
 public import LeanVM.Guest.Budget.PcsCount
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -80,11 +80,11 @@ open LeanVM.Guest.End (Budget)
 @[expose] public section
 
 /-- **The deployed budget**, `verify_sub`'s words `Bvf μ r` and `main_loop7`'s iteration's
-instructions `l6V op μ r` for a child of announced stack log `μ` and rate `r`, `verify_lean_pcs_statement`'s words
+instructions `kidPfV op μ r` for a child of announced stack log `μ` and rate `r`, `verify_lean_pcs_statement`'s words
 `Count.pcsStmtW` a raw statement and `Count.pcsClaimW` an opening. -/
 noncomputable def deployedBudget (Bvf : ℕ → ℕ → ℕ) : Budget :=
   mainBudget Deployed.fs Count.wSB Count.wSK Bvf Count.pcsStmtW Count.pcsClaimW (Deployed.ωArm Deployed.xmssArmC)
-    Count.mainCounts l5C ccS l6V Deployed.jtSets
+    Count.mainCounts kidStC ccS kidPfV Deployed.jtSets
 
 end
 end LeanVM.Guest.Budget

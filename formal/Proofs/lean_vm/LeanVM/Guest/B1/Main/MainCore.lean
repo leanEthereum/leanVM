@@ -102,13 +102,13 @@ def MainIn.lpArgs (m : MainIn) (x : E) : List E :=
 
 /-- `main_loop6`'s arguments, its counter `x` first: the children's count, the running counts, each list's table,
 coverage words and slots, the carried claims, the DA digests, the IV's halves and the statements' digests. -/
-def MainIn.l5Args (m : MainIn) (x : E) : List E :=
+def MainIn.kidStArgs (m : MainIn) (x : E) : List E :=
   [x, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ (m.nlx + m.nxd), m.a80, m.spCover, gen ^ (m.nls + m.nsd),
     m.aPc, m.pcCover, gen ^ (m.npc + m.npd), m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2, m.a394]
 
 /-- `main_loop7`'s arguments, its counter `x` first: the children's count, the statements' digests,
 the IV's halves, the window tables and the fresh claims. -/
-def MainIn.l6Args (m : MainIn) (x : E) : List E :=
+def MainIn.kidPfArgs (m : MainIn) (x : E) : List E :=
   [x, gen ^ m.nc, m.a394, (digestHalves m.iv).1, (digestHalves m.iv).2, m.et, m.a400]
 
 /-- The cells the direct DA check hashes, of `da_verify`'s returns `[root_0, root_1, z]`: the root's

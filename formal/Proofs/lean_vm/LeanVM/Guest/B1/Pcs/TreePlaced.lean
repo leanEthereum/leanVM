@@ -323,7 +323,10 @@ theorem treeKids_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < 
       (treeKids n i openings alphas queries tabs Lq eqwE)
       [LeanVM.Guest.Deployed.fs (pcsCapHintsArms.getD (levelCapDepth n i - pcsCapMin) 0) +
         8 * 2 ^ levelCapDepth n i + y, z] (treePs n i openings) := by
-  obtain ⟨-, -, -, -, -, -, -, -, hcd1, hcd2, -, -, -, hdep, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hcd1 := hrow.capMin_le
+  have hcd2 := hrow.capDepth_lt
+  have hdep := hrow.depth_eq
   have hmin : pcsCapMin = 2 := rfl
   have hcaps : pcsCaps = 6 := rfl
   have hjc6 : levelCapDepth n i - pcsCapMin < 6 := by omega
@@ -481,7 +484,12 @@ theorem tree_sigma {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
           (RegionL Lin j ∨ RegionL (bufL b [2 ^ (levelFolds i + 1) - 2] [eqTable alphas]) j ∨
             outRegion (kidsAt (treeKids n i openings alphas queries tabs Lq
               (b + (2 ^ levelFolds i - 2))) [] outs) outs j) := by
-  obtain ⟨-, hQ, -, -, -, -, -, -, hcd1, hcd2, -, hw1, hw2, -, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hQ := hrow.queries_lt
+  have hcd1 := hrow.capMin_le
+  have hcd2 := hrow.capDepth_lt
+  have hw1 := hrow.windows_pos
+  have hw2 := hrow.windows_le
   have hmin : pcsCapMin = 2 := rfl
   have hcaps : pcsCaps = 6 := rfl
   have hwins : pcsWindows = 4 := rfl
@@ -670,7 +678,7 @@ theorem pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
     TreePlacedW cert n i openings alphas root queries tabs Lq := by
   intro ptE Lin hLq hpt
   refine ⟨v, hev, ?_⟩
-  obtain ⟨-, -, -, -, -, -, -, -, hcd1, -, -, -, -, -, -⟩ := levelTables h16 h32 hi
+  have hcd1 := (levelTables h16 h32 hi).capMin_le
   have hmin : pcsCapMin = 2 := rfl
   have has : alphas.length = levelFolds i := hal.trans (levelFolds_eq i).symm
   have hmem := treeFn_mem i

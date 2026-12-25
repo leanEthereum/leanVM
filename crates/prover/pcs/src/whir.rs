@@ -673,7 +673,6 @@ fn fold_rounds(
 /// and target.
 pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N>>(
     config: &WhirConfig,
-    log_n: usize,
     witness: Vec<F64>,
     b_initial: InitialBasis,
     target: F192,
@@ -683,7 +682,7 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
     let r = config.folds.len() - 1;
     let initial_k = config.folds[0];
 
-    let log_msg_cols_0 = log_n - initial_k;
+    let log_msg_cols_0 = config.log_n - initial_k;
     let block_len_0 = 1usize << (log_msg_cols_0 + config.log_inv_rates[0]);
     let num_interleaved_0 = 1usize << initial_k;
     // The committed lanes: only the ones that carry data, so the witness is a
@@ -919,7 +918,7 @@ pub(crate) mod tests {
                 let prove = |msg: &[F64]| {
                     let (cm, pd) = commit(msg, log_n, pc.log_inv_rates[0]);
                     let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
-                    open_batch_mixed_whir_stacked(&mut ps, log_n, msg.to_vec(), pd, &pc, &claims, &ring).unwrap();
+                    open_batch_mixed_whir_stacked(&mut ps, msg.to_vec(), pd, &pc, &claims, &ring).unwrap();
                     (cm.root, ps.sample())
                 };
                 assert_eq!(prove(&witness[..used]), prove(&witness), "n_lanes = {n_lanes}");
@@ -959,7 +958,7 @@ pub(crate) mod tests {
                 let root = pd.root();
                 assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep == 0);
                 let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
-                open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring).unwrap();
+                open_batch_mixed_whir_stacked(&mut ps, witness.clone(), pd, &pc, &claims, &ring).unwrap();
                 (root, ps.into_proof())
             };
             assert_eq!(prove(0), prove(usize::MAX), "log_inv_rate = {log_inv_rate}");

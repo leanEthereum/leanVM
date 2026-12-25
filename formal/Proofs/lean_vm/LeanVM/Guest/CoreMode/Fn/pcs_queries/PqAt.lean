@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQDefs
 import LeanVM.Guest.B1.Pcs.QueriesPre
 import LeanVM.Guest.B1.Pcs.PathMerge
-import LeanVM.Guest.B1.Pcs.PathFrames
 import LeanVM.Guest.B1.Whir.LqFrame
 import LeanVM.Guest.B1.Opening.QueriesSound
 import LeanVM.Guest.B1.Opening.WalkTie
@@ -140,10 +139,9 @@ theorem pq_tied {r : PRef} (hr : r.Ok) {I : Inst}
   rw [hbl, pqLoopT, holdsList_append, holdsList_flatC (pqLoopA_flatC _ _)] at hbI
   -- the arm the dispatch enters
   obtain ⟨c', hc', hxc, hpos⟩ :=
-      pqIter_tie (L := r.img) (i := 1 - base) pcsPath_bodySound_frames leafSound hκ
-    rfl hU (fun _ _ _ h ↦ h) hw1 hw4 hcd2 hcd8 (by omega) (by omega)
-        (by rw [levelBase_one_sub hb]; exact hbI.1) hnl
-    hrecs hT hx hjn hfirst hlen hws hin
+    pqIter_tie (L := r.img) (i := 1 - base) hκ rfl hU (fun _ _ _ h ↦ h) hw1 hw4 hcd2 hcd8
+      ⟨by omega, by rw [levelBase_one_sub hb]; exact hbI.1, hnl, hrecs, hT, hx, hjn, hfirst, hlen,
+        hws, hin⟩
   intro c h0 hc hσ
   rw [hxc, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK] at hσ
   obtain rfl := gen_pow_inj (by omega) hc hσ

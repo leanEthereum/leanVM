@@ -328,42 +328,42 @@ theorem openDat_facts {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {S : KeccakSta
 
 /-- **The claim's record gives the honest words' start**: the seed's sponge squeezes the batching
 challenge and leaves level `0`'s sponge, and level `0`'s claim and root are the record's. -/
-theorem openDat_rec {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {H0 : LevelHonest}
+theorem openDat_rec {n : ℕ} {claim : PcsClaim} {H0 : LevelHonest}
     {Hs : List LevelHonest} {F : FinalHonest} {point oodp : List E}
-    (hS : H0.S = (openSeedFs n commitment claim).squeeze.2.state)
-    (hcl : H0.claim = claim.value +
-      (openSeedFs n commitment claim).squeeze.1 * commitment.oodValue)
-    (hroot : H0.root = commitment.root) :
-    (openDat n H0 Hs F point oodp (openSeedFs n commitment claim).squeeze.1).Rec
-      (claimRecOf n commitment claim).cells := by
-  have hcells : (claimRecOf n commitment claim).cells =
-      [ofK (K.ofLane commitment.root[0]), ofK (K.ofLane commitment.root[1]),
-        ofK (K.ofLane commitment.root[2]), ofK (K.ofLane commitment.root[3]),
-        ofK (K.ofLane commitment.root[4]), commitment.oodValue, claim.value,
-        E.ofLimbs (K.ofLane (claimRecOf n commitment claim).seed[0])
-          (K.ofLane (claimRecOf n commitment claim).seed[1]) 0,
-        E.ofLimbs (K.ofLane (claimRecOf n commitment claim).seed[2])
-          (K.ofLane (claimRecOf n commitment claim).seed[3]) 0,
-        E.ofLimbs (K.ofLane (claimRecOf n commitment claim).seed[4]) 0 0] ++
-        digestLanes (claimRecOf n commitment claim).hash := by
-    rw [ClaimRec.cells, digestLanes_eq (claimRecOf n commitment claim).root, digestEven]
+    (hS : H0.S = (openSeedFs claim).squeeze.2.state)
+    (hcl : H0.claim = claim.value + (openSeedFs claim).squeeze.1 * claim.commitment.ood)
+    (hroot : H0.root = claim.commitment.root) :
+    (openDat n H0 Hs F point oodp (openSeedFs claim).squeeze.1).Rec
+      (claimRecOf claim).cells := by
+  have hcells : (claimRecOf claim).cells =
+      [ofK (K.ofLane claim.commitment.root[0]), ofK (K.ofLane claim.commitment.root[1]),
+        ofK (K.ofLane claim.commitment.root[2]), ofK (K.ofLane claim.commitment.root[3]),
+        ofK (K.ofLane claim.commitment.root[4]), claim.commitment.ood, claim.value,
+        E.ofLimbs (K.ofLane (claimRecOf claim).seed[0])
+          (K.ofLane (claimRecOf claim).seed[1]) 0,
+        E.ofLimbs (K.ofLane (claimRecOf claim).seed[2])
+          (K.ofLane (claimRecOf claim).seed[3]) 0,
+        E.ofLimbs (K.ofLane (claimRecOf claim).seed[4]) 0 0] ++
+        digestLanes (claimRecOf claim).hash := by
+    rw [ClaimRec.cells, digestLanes_eq (claimRecOf claim).root, digestEven]
     rfl
   rw [hcells]
   -- the sponge the seed's three cells give
-  let I0 : OpenIn := (openDat n H0 Hs F point oodp (openSeedFs n commitment claim).squeeze.1).inp
-    ⟨0, 0, 0, 0, 0, 0⟩ n ([ofK (K.ofLane commitment.root[0]), ofK (K.ofLane commitment.root[1]),
-        ofK (K.ofLane commitment.root[2]), ofK (K.ofLane commitment.root[3]),
-        ofK (K.ofLane commitment.root[4]), commitment.oodValue, claim.value,
-        E.ofLimbs (K.ofLane (claimRecOf n commitment claim).seed[0])
-          (K.ofLane (claimRecOf n commitment claim).seed[1]) 0,
-        E.ofLimbs (K.ofLane (claimRecOf n commitment claim).seed[2])
-          (K.ofLane (claimRecOf n commitment claim).seed[3]) 0,
-        E.ofLimbs (K.ofLane (claimRecOf n commitment claim).seed[4]) 0 0] ++
-        digestLanes (claimRecOf n commitment claim).hash) 0 0 0 0 0 0
-  have hS1 : I0.S1 = (openSeedFs n commitment claim).state :=
-    (OpenIn.S1_seed I0 (seed := (claimRecOf n commitment claim).seed) rfl).trans
-      (claimSeedWith_keccakF1600 commitment claim).symm
-  have hsq : (openSeedFs n commitment claim).squeeze = (I0.eps, ⟨I0.S2, []⟩) := by
+  let I0 : OpenIn := (openDat n H0 Hs F point oodp (openSeedFs claim).squeeze.1).inp
+    ⟨0, 0, 0, 0, 0, 0⟩ n ([ofK (K.ofLane claim.commitment.root[0]),
+        ofK (K.ofLane claim.commitment.root[1]),
+        ofK (K.ofLane claim.commitment.root[2]), ofK (K.ofLane claim.commitment.root[3]),
+        ofK (K.ofLane claim.commitment.root[4]), claim.commitment.ood, claim.value,
+        E.ofLimbs (K.ofLane (claimRecOf claim).seed[0])
+          (K.ofLane (claimRecOf claim).seed[1]) 0,
+        E.ofLimbs (K.ofLane (claimRecOf claim).seed[2])
+          (K.ofLane (claimRecOf claim).seed[3]) 0,
+        E.ofLimbs (K.ofLane (claimRecOf claim).seed[4]) 0 0] ++
+        digestLanes (claimRecOf claim).hash) 0 0 0 0 0 0
+  have hS1 : I0.S1 = (openSeedFs claim).state :=
+    (OpenIn.S1_seed I0 (seed := (claimRecOf claim).seed) rfl).trans
+      (claimSeedWith_keccakF1600 claim).symm
+  have hsq : (openSeedFs claim).squeeze = (I0.eps, ⟨I0.S2, []⟩) := by
     have h := OpenIn.squeeze I0
     rw [hS1] at h
     exact h
@@ -371,15 +371,15 @@ theorem openDat_rec {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {H0
     ?_⟩
   · refine (OpenIn.squeeze I0).trans ?_
     show (I0.eps, (⟨I0.S2, []⟩ : Fs)) =
-      ((openSeedFs n commitment claim).squeeze.1, ⟨H0.S, []⟩)
+      ((openSeedFs claim).squeeze.1, ⟨H0.S, []⟩)
     rw [hS, hsq]
-  · show (rootScalars H0.root).1 = ofK (K.ofLane commitment.root[0]) +
-      word 0 1 * ofK (K.ofLane commitment.root[1]) +
-      word 0 0 1 * ofK (K.ofLane commitment.root[2])
+  · show (rootScalars H0.root).1 = ofK (K.ofLane claim.commitment.root[0]) +
+      word 0 1 * ofK (K.ofLane claim.commitment.root[1]) +
+      word 0 0 1 * ofK (K.ofLane claim.commitment.root[2])
     rw [hroot, tower3]
     rfl
-  · show (rootScalars H0.root).2 = ofK (K.ofLane commitment.root[3]) +
-      word 0 1 * ofK (K.ofLane commitment.root[4])
+  · show (rootScalars H0.root).2 = ofK (K.ofLane claim.commitment.root[3]) +
+      word 0 1 * ofK (K.ofLane claim.commitment.root[4])
     rw [hroot, word_y, ofK_add_y_mul_ofK]
     rfl
 
@@ -393,7 +393,7 @@ theorem pcs_open_placed (hDR : B1.VerifySub.DeployedRuns cert)
       PcsLevelPlaced cert H n i)
     (hfin : ∀ (F : FinalHonest) (n : ℕ), 16 ≤ n → n ≤ 32 → F.Ok n → PcsFinalPlaced cert F n) :
     PcsOpenPlaced cert := by
-  intro n commitment claim proof read hread sqE crecE pointE oodpE Lin hsq hcrec hpoint hoodp
+  intro n claim proof read hread sqE crecE pointE oodpE Lin hsq hcrec hpoint hoodp
   obtain ⟨h16, h32, Hs, F, hc, hsc, hop, heq, hag⟩ := open_inv hread
   have hLb := levelCount_bounds h16 h32
   have hlen := hc.length
@@ -405,14 +405,14 @@ theorem pcs_open_placed (hDR : B1.VerifySub.DeployedRuns cert)
     | cons a l => exact ⟨a, l, rfl⟩
   obtain ⟨hS, hcl, hroot⟩ := hc.first (Nat.zero_lt_succ _)
   obtain ⟨-, -, hx1, -, hrest⟩ := hc.at_level 0 (Nat.zero_lt_succ _)
-  have hpl : claim.point.toList.length = n := by simp
-  have hol : (oodPointWith (M := Id) keccakF1600 n commitment.root).length = n := by
+  have hpl : claim.point.length = n := LeanPcs.length_point_of_pcsRead hread
+  have hol : (oodPointWith (M := Id) keccakF1600 n claim.commitment.root).length = n := by
     rw [oodPointWith_keccakF1600, List.length_map, List.length_range]
   have hF := openDat_facts h16 h32 hc hpl hol (fun k hk ↦ hag _ (by
     rw [hop]
     exact List.mem_append_left _ (List.mem_map_of_mem (List.getElem_mem hk)))) heq
-  have hR := openDat_rec (Hs := Hs) (F := F) (point := claim.point.toList)
-    (oodp := oodPointWith (M := Id) keccakF1600 n commitment.root) hS hcl hroot
+  have hR := openDat_rec (n := n) (Hs := Hs) (F := F) (point := claim.point)
+    (oodp := oodPointWith (M := Id) keccakF1600 n claim.commitment.root) hS hcl hroot
   have h := OpenDat.placed hDR h16 h32 hF (fun H k hk hok ↦ hlev H n k h16 h32 hk hok)
     (hfin F n h16 h32 hc.finalOk) hrest hx1 hR hsq hcrec hpoint hoodp
   rw [pcsOpenHints, hsc, hop]

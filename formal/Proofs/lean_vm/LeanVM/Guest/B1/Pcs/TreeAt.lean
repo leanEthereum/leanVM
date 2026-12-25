@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Pcs.Roles
 public import LeanVM.Guest.B1.Pcs.Witness
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.B1.Main.FramesP
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«pcs_tree__L»
 
 /-!
 # What a level asks of its tree
@@ -18,6 +20,8 @@ public import LeanVM.Guest.B1.Main.FramesP
 * `MeaningPcsTreeAt n i rd phase`: what a level asks of its tree's call, the phase it opens given:
   the witness reads that phase off the call's frame (`pcsPhaseOf`), so `pcs_tree`'s soundness proves
   it of that phase and the level's `d.phase` is the witness's.
+* `QueriesSoundW rd C V n i`: what the tree's soundness takes of `pcs_queries`: its meaning for the
+  walked paths the witness reads off the frames (`pcsWalkOf`).
 * `TreeSoundW rd C V n i`: every call of level `i`'s tree under `C` meets it at the phase the
   witness reads off its frame.
 -/
@@ -51,6 +55,27 @@ def MeaningPcsTreeAt (n i : ℕ) (rd : Reader) (phase : List LeanPcs.Opening) :
             TreeOpens rd queries (levelBase i) as root (levelDepth n i) (levelWidth i) positions
               phase
   | _, _ => False
+
+/-- **What `treeSoundW` takes of `pcs_queries`** at level `i` of `2^n` words, under the frame map
+`V`: on a memory image, query records holding positions of the tree with their windows
+(`QueryRecsOk`) and the split tables, a call from `pcs_tree`'s frame `σt` on the cap's leaves,
+their flags and the eq table has `pcs_queries`' meaning for the walked paths the witness reads off
+the frames (`pcsWalkOf`). -/
+def QueriesSoundW (rd : Reader) (C : CallRel) (V : FrameMap) (n i : ℕ) : Prop :=
+  ∀ (σt : Val) (queries tabs r : E), GrindImage rd →
+    QueryRecsOk rd queries (levelQueries n i) (levelDepth n i) (levelCapDepth n i) →
+    SplitTabs rd tabs →
+    C (queriesFn i (levelWindows n i))
+      [σt (.n (treeLeavesVal i)),
+        σt (.n (treeReachedVal i)),
+        σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
+        gen ^ levelQueries n i] [r] →
+    MeaningPcsQueries (levelBase i) (levelFolds i) (levelWindows n i) (levelCapDepth n i)
+      (levelQueries n i) rd (pcsWalkOf rd V n i σt queries tabs)
+      [σt (.n (treeLeavesVal i)),
+        σt (.n (treeReachedVal i)),
+        σt (.n (valf% «pcs_tree» "eqs")) * gen ^ (2 ^ levelFolds i - 2), queries, tabs,
+        gen ^ levelQueries n i] [r]
 
 /-- What `pcs_level_soundW` assumes of level `i`'s tree: under the frame map `V`, a call opens the
 phase the witness reads off its frame. -/

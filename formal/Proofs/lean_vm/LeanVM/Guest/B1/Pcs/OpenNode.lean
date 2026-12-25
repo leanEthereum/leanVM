@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.OpeningPlaced
+import LeanVM.KernelRfl
 
 /-!
 # `pcs_open`'s node
@@ -52,17 +53,13 @@ open LeanPcs
 /-- **`pcs_open`'s body before its `ret`.** -/
 def openPre : List Stmt := openBody.dropLast
 
-set_option maxRecDepth 100000 in
-theorem openBody_pre : openBody = openPre ⧺ [.ret []] := rfl
+theorem openBody_pre : openBody = openPre ⧺ [.ret []] := by kernel_rfl
 
-set_option maxRecDepth 100000 in
-theorem openPre_flat : openPre.all LeanVM.Core.Stmt.flat = true := rfl
+theorem openPre_flat : openPre.all LeanVM.Core.Stmt.flat = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem openPre_flatND : openPre.all Digest.flatND = true := rfl
+theorem openPre_flatND : openPre.all Digest.flatND = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem openPre_noLoadIte : openPre.all noLoadIte = true := rfl
+theorem openPre_noLoadIte : openPre.all noLoadIte = true := by decide +kernel
 
 /-- **`pcs_open` has no computed hint.** -/
 theorem open_pinned : Stmt.blockNextOk isComputed pinsInverse openBody = true := by decide +kernel
@@ -160,22 +157,16 @@ theorem openPre_runs (σ : Val) : runs (openPre.flatMap (flEvs σ)) = [(.n 38, 1
   rw [runs_notIte σ openPre rfl]
   rfl
 
-/-- A dispatch on the value `0` over `PCS_N_SIZES` arms, or another statement. -/
-def sizeDispatch : Stmt → Bool
-  | .dispatch x fs _ _ => decide (x = .n 0) && decide (fs.length = pcsNSizes)
-  | _ => true
-
-theorem openPre_sizeDispatch : openPre.all sizeDispatch = true := by decide +kernel
+/-- The body dispatches on the value `0` alone, over `PCS_N_SIZES` arms at least. -/
+theorem openPre_disp : openPre.all (dispIn [(.n 0, pcsNSizes)]) = true := by decide +kernel
 
 /-- **The body's two dispatches find their callees** at a size's selector. -/
 theorem openPre_dispOk {σ : Val} {i : ℕ} (hi : i < pcsNSizes) (h0 : σ (.n 0) = gen ^ i) :
     ∀ s ∈ openPre, DispOk σ s := by
-  refine dispOk_of_dispatches fun y fs a r hm ↦ ?_
-  have h := List.all_eq_true.mp openPre_sizeDispatch _ hm
-  simp only [sizeDispatch, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨rfl, hl⟩ := h
+  refine dispOk_of_dispIn (fun p hp ↦ ?_) openPre_disp
+  rw [List.mem_singleton.mp hp]
   have e17 : pcsNSizes = 17 := rfl
-  exact ⟨i, by omega, by omega, by rw [h0, gen_pow_eq_ofK]⟩
+  exact ⟨i, hi, by omega, h0⟩
 
 /-! ## The callees -/
 

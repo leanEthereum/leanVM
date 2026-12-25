@@ -5,8 +5,8 @@
 use aggregation::{AggregateClaims, AggregateProof, OutputClaims, aggregate, signers_cache};
 use bench_harness::{Plan, Timing};
 use isa::{Stats, pretty_f64, pretty_integer};
+use lean_pcs_prover::F64;
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
-use primitives::field::F64;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};

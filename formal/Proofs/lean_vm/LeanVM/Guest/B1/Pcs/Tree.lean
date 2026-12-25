@@ -284,8 +284,6 @@ theorem treeOpens_of_cap_queries_marks {rd : Reader} {cap flags eqw queries tabs
     (fun i hi ↦ capLeaf_of_flag rd cap flags (qw * w) cd i hi) hd hn hlg hpl hp64 hpos hal hE)
   rwa [phaseOf, List.map_map] at h
 
-/-! ## The function -/
-
 /-! ## A level's specializations -/
 
 /-- The tree's specialization of a level is a deployed one, at the level's base and folds. -/

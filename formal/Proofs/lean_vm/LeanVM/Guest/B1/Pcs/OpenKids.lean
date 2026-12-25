@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.OpenLoop1
 public import LeanVM.Guest.B1.Pcs.OpeningPlaced
-public import LeanVM.Guest.B1.Pcs.FinalGlue
+public import LeanVM.Guest.B1.Pcs.FinalAt
 public import LeanVM.Guest.Memory.NoWitness
 
 /-!

@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Pcs.LevelComplete
 public import LeanVM.Guest.B1.Pcs.RoundsPlaced
 public import LeanVM.Guest.B1.Place.SqAtE
 public import LeanVM.Protocol.Pcs.AgreeOwnedHonest
+public import LeanVM.Guest.B1.Common.Layout
+public import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 
 /-!
 # `pcs_level`, placed: the statement
@@ -28,9 +30,11 @@ the statement is `PlacedAtF`.
   openings are at the sampled positions.
 * `levelQueriesW`: the query records' buffer: the positions, the windows' pointers, the marks and
   the folds, each from its offset, zero between.
+* `levelQueriesW_pos`, `levelQueriesW_wins`, `levelQueriesW_marks`, `levelQueriesW_folds`: the
+  buffer's word at an index of each region.
 * `LevelOut`: what the call hands back: no word, and its two buffers then the run of `λ`'s
   permutation.
-* `LevelTreeKid`: what the statement takes of the level's tree.
+* `LevelTreeKid`: what a level's statement, final or not, takes of its tree.
 * `PcsLevelPlaced n i H`: the placed statement, on the caller's words.
 -/
 
@@ -159,6 +163,64 @@ def levelQueriesW (pos wins marks folds : List E) : List E :=
     (wins ++ List.replicate (qMark - qWins - wins.length) 0) ++
     (marks ++ List.replicate (qFold - qMark - marks.length) 0) ++ folds
 
+private theorem pad_length {l : List E} {m : ℕ} (h : l.length ≤ m) :
+    (l ++ List.replicate (m - l.length) (0 : E)).length = m := by
+  rw [List.length_append, List.length_replicate]
+  omega
+
+/-- The buffer's word at a position's index. -/
+theorem levelQueriesW_pos (pos wins marks folds : List E) {k : ℕ} (hk : k < pos.length) :
+    (levelQueriesW pos wins marks folds)[k]? = pos[k]? := by
+  unfold levelQueriesW
+  rw [List.getElem?_append_left (by simp only [List.length_append]; omega),
+    List.getElem?_append_left (by simp only [List.length_append]; omega),
+    List.getElem?_append_left (by simp only [List.length_append]; omega),
+    List.getElem?_append_left hk]
+
+/-- The buffer's word at a windows' pointer's index. -/
+theorem levelQueriesW_wins (pos wins marks folds : List E) (hp : pos.length ≤ qWins) {k : ℕ}
+    (hk : k < wins.length) : (levelQueriesW pos wins marks folds)[qWins + k]? = wins[k]? := by
+  have hP := pad_length hp
+  unfold levelQueriesW
+  rw [List.getElem?_append_left
+      (by rw [List.length_append, List.length_append, hP]; simp only [List.length_append]; omega),
+    List.getElem?_append_left
+        (by rw [List.length_append, hP]; simp only [List.length_append]; omega),
+    List.getElem?_append_right (by rw [hP]; omega), hP, Nat.add_sub_cancel_left,
+    List.getElem?_append_left hk]
+
+/-- The buffer's word at a mark's index. -/
+theorem levelQueriesW_marks (pos wins marks folds : List E) (hp : pos.length ≤ qWins)
+    (hw : wins.length ≤ qMark - qWins) (hqm : qWins ≤ qMark) {k : ℕ} (hk : k < marks.length) :
+    (levelQueriesW pos wins marks folds)[qMark + k]? = marks[k]? := by
+  have hP := pad_length hp
+  have hW := pad_length hw
+  have hPW : ((pos ++ List.replicate (qWins - pos.length) (0 : E)) ++
+      (wins ++ List.replicate (qMark - qWins - wins.length) 0)).length = qMark := by
+    rw [List.length_append, hP, hW]
+    omega
+  unfold levelQueriesW
+  rw [List.getElem?_append_left
+      (by rw [List.length_append, hPW]; simp only [List.length_append]; omega),
+    List.getElem?_append_right (by rw [hPW]; omega), hPW, Nat.add_sub_cancel_left,
+    List.getElem?_append_left hk]
+
+/-- The buffer's word at a fold's index. -/
+theorem levelQueriesW_folds (pos wins marks folds : List E) (hp : pos.length ≤ qWins)
+    (hw : wins.length ≤ qMark - qWins) (hm : marks.length ≤ qFold - qMark) (hqm : qWins ≤ qMark)
+    (hmf : qMark ≤ qFold) (k : ℕ) :
+    (levelQueriesW pos wins marks folds)[qFold + k]? = folds[k]? := by
+  have hP := pad_length hp
+  have hW := pad_length hw
+  have hM := pad_length hm
+  have hAll : (((pos ++ List.replicate (qWins - pos.length) (0 : E)) ++
+      (wins ++ List.replicate (qMark - qWins - wins.length) 0)) ++
+      (marks ++ List.replicate (qFold - qMark - marks.length) 0)).length = qFold := by
+    rw [List.length_append, List.length_append, hP, hW, hM]
+    omega
+  unfold levelQueriesW
+  rw [List.getElem?_append_right (by rw [hAll]; omega), hAll, Nat.add_sub_cancel_left]
+
 /-- The positions' cells of level `i` of `2^n` words: every squeeze's, as words. -/
 def levelPosW (H : LevelHonest) (n i : ℕ) : List E :=
   (List.range (levelSqueezes n i * (192 / levelDepth n i))).map fun k ↦
@@ -180,23 +242,19 @@ def levelWinsW (n i q : ℕ) : List E :=
   (List.range (qwN (levelDepth n i) (levelCapDepth n i))).map fun k ↦
     gen ^ qwVal (levelDepth n i) (levelCapDepth n i) q k
 
-/-- **What the level's placed statement takes of its tree**: on a layout holding the tables, the
-fold challenges at `ptE` and, of the query records at `queriesE`, the queries' positions, their
-windows' pointers, their marks and their folds, and each query's windows behind its pointer, the
-tree's call is complete, placed, at its shape, popping the level's Merkle hints, and returns the
-root's node. -/
-def LevelTreeKid (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) : Prop :=
+/-- **What a level's placed statement takes of its tree**, at level `i` of `2^n` words, final or not, on its openings at the positions `pos`, its fold challenges and its root: on a layout holding the tables, the fold challenges at `ptE` and, of the query records at `queriesE`, the queries' windows' pointers, their marks and their folds, and each query's windows behind its pointer, the tree's call is complete, placed, at its shape, popping the level's Merkle hints, and returns the root's node. -/
+def LevelTreeKid (cert : FnId → V → ℕ) (n i : ℕ) (openings : List LeanPcs.Opening)
+    (alphas : List E) (root : Digest320) (pos : ℕ → ℕ) : Prop :=
   ∀ (Lin : Layout) (sqE queriesE ptE : ℕ) (winsE : ℕ → ℕ),
-    (sqE, expTabAllWords) ∈ Lin → (ptE, H.alphas) ∈ Lin →
-    (queriesE, (levelPosW H n i).take (levelQueries n i)) ∈ Lin →
+    (sqE, expTabAllWords) ∈ Lin → (ptE, alphas) ∈ Lin →
     (queriesE + qWins, (List.range (levelQueries n i)).map fun s ↦ ptr (winsE s)) ∈ Lin →
-    (queriesE + qMark, H.marks) ∈ Lin → (queriesE + qFold, H.folds i) ∈ Lin →
-    (∀ s < levelQueries n i,
-      (winsE s, levelWinsW n i (H.pos (levelVars n i) (levelDepth n i) s)) ∈ Lin) →
+    (queriesE + qMark, (List.range openings.length).map fun s ↦
+      gen ^ ((Prover.pcsOpenedQueries openings).map (·.2)).idxOf s) ∈ Lin →
+    (queriesE + qFold, openings.map fun o ↦ foldRow (lanesOf (levelBase i) o.leaf) alphas) ∈ Lin →
+    (∀ s < levelQueries n i, (winsE s, levelWinsW n i (pos s)) ∈ Lin) →
     PlacedAt cert (treeFn i) Lin
       ([ptr queriesE, ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n i)
-      (Returns (digestOdd H.root)) (treeShp n i)
-      (Prover.pcsLevelHints (decide (i = 0)) H.openings)
+      (Returns (digestOdd root)) (treeShp n i) (Prover.pcsLevelHints (decide (i = 0)) openings)
 
 /-! ## The statement -/
 

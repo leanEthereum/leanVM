@@ -221,76 +221,49 @@ def WalkOk (cap : ℕ → ℕ → Digest320) (flag : ℕ → ℕ → Prop) (dept
     (ws : List Walked) : Prop :=
   ∀ (j : ℕ) (w : Walked), ws[j]? = some w → w.Ok H cap flag depth height ws j
 
+/-- **A tie's check passes wherever it finds what it reads**: among paths that have the path before
+and the earlier paths, and on a cap the path still reaches. -/
+theorem Walked.TieOk.imp {cap cap' : ℕ → ℕ → Digest320} {flag flag' : ℕ → ℕ → Prop} {depth : ℕ}
+    {ws ws' : List Walked} {j : ℕ} {w : Walked} {tie : Tie} (h : w.TieOk cap flag depth ws j tie)
+    (hbefore : ∀ p, walkedBefore ws j = some p → walkedBefore ws' j = some p)
+    (howner : ∀ i o, i < j → ws[i]? = some o → ws'[i]? = some o)
+    (hreach : w.Reaches cap flag depth → w.Reaches cap' flag' depth) :
+    w.TieOk cap' flag' depth ws' j tie := by
+  cases tie with
+  | first =>
+    obtain ⟨h0, hr⟩ := h
+    exact ⟨h0, hreach hr⟩
+  | cap =>
+    obtain ⟨⟨p, hp, hlt⟩, hr⟩ := h
+    exact ⟨⟨p, hbefore p hp, hlt⟩, hreach hr⟩
+  | same =>
+    obtain ⟨p, hp, h1, h2⟩ := h
+    exact ⟨p, hbefore p hp, h1, h2⟩
+  | level d =>
+    obtain ⟨hd, p, o, hp, h1, h2, h3, h4, h5, h6⟩ := h
+    exact ⟨hd, p, o, hbefore p hp, h1, h2, howner _ o h2 h3, h4, h5, h6⟩
+
 /-- **The walk's checks read the cap at its flagged leaves only**: they pass on any cap that
 flags these leaves and has their nodes. -/
 theorem WalkOk.congr {cap cap' : ℕ → ℕ → Digest320} {flag flag' : ℕ → ℕ → Prop}
     {depth height : ℕ} {ws : List Walked} (h : WalkOk H cap flag depth height ws)
     (hleaf : ∀ i, flag depth i → flag' depth i ∧ cap' depth i = cap depth i) :
-    WalkOk H cap' flag' depth height ws := fun j w hw ↦ by
-  obtain ⟨hlt, hs, hn, ht⟩ := h j w hw
-  have hreach : w.Reaches cap flag depth → w.Reaches cap' flag' depth := fun hr ↦
-    ⟨(hleaf _ hr.1).1, (hleaf _ hr.1).2.trans hr.2⟩
-  refine ⟨hlt, hs, hn, ?_⟩
-  rcases htie : w.tie with _ | _ | _ | d
-  · rw [htie] at ht
-    have ht' : j = 0 ∧ w.Reaches cap flag depth := ht
-    exact (show j = 0 ∧ w.Reaches cap' flag' depth from ⟨ht'.1, hreach ht'.2⟩)
-  · rw [htie] at ht
-    have ht' : (∃ p, walkedBefore ws j = some p ∧
-        p.leafIndex / 2 ^ depth < w.leafIndex / 2 ^ depth) ∧ w.Reaches cap flag depth := ht
-    exact (show (∃ p, walkedBefore ws j = some p ∧
-        p.leafIndex / 2 ^ depth < w.leafIndex / 2 ^ depth) ∧ w.Reaches cap' flag' depth from
-      ⟨ht'.1, hreach ht'.2⟩)
-  · rw [htie] at ht
-    exact ht
-  · rw [htie] at ht
-    exact ht
+    WalkOk H cap' flag' depth height ws := fun j w hw ↦
+  have ok := h j w hw
+  ⟨ok.lt, ok.siblings, ok.nodes, ok.tie.imp (fun _ hp ↦ hp) (fun _ _ _ ho ↦ ho) fun hr ↦
+    ⟨(hleaf _ hr.1).1, (hleaf _ hr.1).2.trans hr.2⟩⟩
 
 /-- **A path's checks read the paths before it only**: they pass among any paths that start with
 the path and those before it. -/
 theorem Walked.Ok.of_take {cap : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop} {depth height : ℕ}
     {ws : List Walked} {j : ℕ} {w : Walked}
     (h : w.Ok H cap flag depth height (ws.take (j + 1)) j) : w.Ok H cap flag depth height ws j := by
-  obtain ⟨hlt, hs, hn, ht⟩ := h
-  have hbefore : ∀ p, walkedBefore (ws.take (j + 1)) j = some p → walkedBefore ws j = some p := by
-    intro p hp
-    rcases j with _ | k
+  refine ⟨h.lt, h.siblings, h.nodes, h.tie.imp (fun p hp ↦ ?_) (fun i o hi ho ↦ ?_) id⟩
+  · rcases j with _ | k
     · cases hp
     · have hp' : (ws.take (k + 1 + 1))[k]? = some p := hp
       rwa [List.getElem?_take_of_lt (by omega)] at hp'
-  have howner : ∀ i o, i < j → (ws.take (j + 1))[i]? = some o → ws[i]? = some o :=
-      fun i o hi ho ↦ by
-    rwa [List.getElem?_take_of_lt (by omega)] at ho
-  refine ⟨hlt, hs, hn, ?_⟩
-  rcases htie : w.tie with _ | _ | _ | d
-  · rw [htie] at ht
-    exact ht
-  · rw [htie] at ht
-    have ht' : (∃ p, walkedBefore (ws.take (j + 1)) j = some p ∧
-        p.leafIndex / 2 ^ depth < w.leafIndex / 2 ^ depth) ∧ w.Reaches cap flag depth := ht
-    obtain ⟨⟨p, hp, hlt'⟩, hr⟩ := ht'
-    exact (show (∃ p, walkedBefore ws j = some p ∧
-        p.leafIndex / 2 ^ depth < w.leafIndex / 2 ^ depth) ∧ w.Reaches cap flag depth from
-      ⟨⟨p, hbefore p hp, hlt'⟩, hr⟩)
-  · rw [htie] at ht
-    have ht' : ∃ p, walkedBefore (ws.take (j + 1)) j = some p ∧ p.leafIndex = w.leafIndex ∧
-        p.nodes.getD 0 default = w.nodes.getD 0 default := ht
-    obtain ⟨p, hp, h1, h2⟩ := ht'
-    exact (show ∃ p, walkedBefore ws j = some p ∧ p.leafIndex = w.leafIndex ∧
-        p.nodes.getD 0 default = w.nodes.getD 0 default from ⟨p, hbefore p hp, h1, h2⟩)
-  · rw [htie] at ht
-    have ht' : d < depth ∧ ∃ p o, walkedBefore (ws.take (j + 1)) j = some p ∧
-        PartsAt (depth - 1 - d) p.leafIndex w.leafIndex ∧
-        w.owner < j ∧ (ws.take (j + 1))[w.owner]? = some o ∧ depth - 1 - d < o.tie.hashed depth ∧
-        PartsAt (depth - 1 - d) o.leafIndex w.leafIndex ∧
-        o.siblings.getD (depth - 1 - d) default = w.nodes.getD (depth - 1 - d) default := ht
-    obtain ⟨hd, p, o, hp, h1, h2, h3, h4, h5, h6⟩ := ht'
-    exact (show d < depth ∧ ∃ p o, walkedBefore ws j = some p ∧
-        PartsAt (depth - 1 - d) p.leafIndex w.leafIndex ∧
-        w.owner < j ∧ ws[w.owner]? = some o ∧ depth - 1 - d < o.tie.hashed depth ∧
-        PartsAt (depth - 1 - d) o.leafIndex w.leafIndex ∧
-        o.siblings.getD (depth - 1 - d) default = w.nodes.getD (depth - 1 - d) default from
-      ⟨hd, p, o, hbefore p hp, h1, h2, howner _ o h2 h3, h4, h5, h6⟩)
+  · rwa [List.getElem?_take_of_lt (by omega)] at ho
 
 /-! ## The openings rebuilt -/
 
@@ -376,7 +349,8 @@ variable {H} {root : Digest320} {depth height : ℕ} {cap : ℕ → ℕ → Dige
 
 /-- A path of `t` siblings, then one more, then another path's above level `t`, a level at a
 time. -/
-theorem getD_splice {l l' : List Digest320} {x : Digest320} {t : ℕ} (hl : l.length = t) (k : ℕ) :
+private theorem getD_splice {l l' : List Digest320} {x : Digest320} {t : ℕ} (hl : l.length = t)
+    (k : ℕ) :
     (l ++ x :: l'.drop (t + 1)).getD k default =
       if k < t then l.getD k default else if k = t then x else l'.getD k default := by
   rw [List.getD_eq_getElem?_getD]
@@ -399,7 +373,7 @@ theorem ownAt_congr {o o' : Opening} (hi : o.leafIndex = o'.leafIndex) (hl : o.l
       hp k (Nat.lt_succ_self k)]
 
 /-- Two openings that agree have one node above a level whose node above they share. -/
-theorem PairAgrees.ownAt_succ_eq {o o' : Opening} (h : PairAgrees H height o o') {k : ℕ}
+private theorem PairAgrees.ownAt_succ_eq {o o' : Opening} (h : PairAgrees H height o o') {k : ℕ}
     (hk : k < height) (e : o.leafIndex / 2 ^ (k + 1) = o'.leafIndex / 2 ^ (k + 1)) :
     ownAt H o (k + 1) = ownAt H o' (k + 1) := by
   obtain ⟨hl, hr⟩ := h.2 k hk e
@@ -407,7 +381,7 @@ theorem PairAgrees.ownAt_succ_eq {o o' : Opening} (h : PairAgrees H height o o')
 
 /-- **A path that reaches a flagged leaf of the cap climbs through the cap**: with the cap's
 siblings, its nodes from the cap's leaves up are the cap's, each flagged. -/
-theorem capClimb (hcap : CapOk H root depth height cap flag) {f : Opening}
+private theorem capClimb (hcap : CapOk H root depth height cap flag) {f : Opening}
     (hlt : f.leafIndex < 2 ^ height)
     (hsib : ∀ k, depth ≤ k → k < height →
       f.path.getD k default = cap k (besideAt (f.leafIndex / 2 ^ k)))
@@ -442,7 +416,7 @@ theorem capClimb (hcap : CapOk H root depth height cap flag) {f : Opening}
     exact (hcap.hashed _ (by omega) hk _ hi hfl).symm
 
 /-- Two openings that read the cap's nodes and part inside the cap agree. -/
-theorem pairAgrees_of_cap {w w' : Walked} {f f' : Opening}
+private theorem pairAgrees_of_cap {w w' : Walked} {f f' : Opening}
     (hf : Rebuilt H cap depth height w f) (hf' : Rebuilt H cap depth height w' f')
     (hlt : f.leafIndex / 2 ^ depth < f'.leafIndex / 2 ^ depth) : PairAgrees H height f f' := by
   refine ⟨fun e ↦ absurd (by rw [e]) (Nat.ne_of_lt hlt), fun k hk e ↦ ?_⟩
@@ -457,7 +431,7 @@ theorem pairAgrees_of_cap {w w' : Walked} {f f' : Opening}
 
 /-- An opening agrees with a later one through that one's owner: wherever the two share a node, at
 level `t + 1` or above, the owner shares it. -/
-theorem pairAgrees_of_owner {fi fo f : Opening} {t : ℕ} (h1 : PairAgrees H height fi fo)
+private theorem pairAgrees_of_owner {fi fo f : Opening} {t : ℕ} (h1 : PairAgrees H height fi fo)
     (h2 : PairAgrees H height fo f)
     (hpart : fo.leafIndex / 2 ^ (t + 1) = f.leafIndex / 2 ^ (t + 1))
     (hfar : ∀ k, fi.leafIndex / 2 ^ (k + 1) = f.leafIndex / 2 ^ (k + 1) → t ≤ k)
@@ -575,7 +549,7 @@ private structure Inv (H : Bytes → Digest320) (cap : ℕ → ℕ → Digest320
   agree : ∀ f ∈ fullUpTo cap depth height ws n, ∀ f' ∈ fullUpTo cap depth height ws n,
     PairAgrees H height f f'
 
-theorem length_fullUpTo (cap : ℕ → ℕ → Digest320) (depth height : ℕ) (ws : List Walked) :
+private theorem length_fullUpTo (cap : ℕ → ℕ → Digest320) (depth height : ℕ) (ws : List Walked) :
     ∀ n, (fullUpTo cap depth height ws n).length = n
   | 0 => rfl
   | n + 1 => by
@@ -755,7 +729,7 @@ theorem pairAgrees_fullOpenings (hcap : CapOk H root depth height cap flag) (hd 
   (inv hcap hd hws ws.length le_rfl).agree
 
 /-- A rebuilt opening is that of a walked path. -/
-theorem mem_fullOpenings (hcap : CapOk H root depth height cap flag) (hd : depth ≤ height)
+private theorem mem_fullOpenings (hcap : CapOk H root depth height cap flag) (hd : depth ≤ height)
     (hws : WalkOk H cap flag depth height ws) {f : Opening}
     (hf : f ∈ fullOpenings cap depth height ws) :
     ∃ j w, ws[j]? = some w ∧ (fullOpenings cap depth height ws)[j]? = some f ∧

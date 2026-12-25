@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsL6
+  LeanVM.Guest.B1.Main.MainGoalsKidPf
 
   `main`'s children's proofs' loop (`main_loop7`) on the honest run: each child's statement's digest
   read back, its `verify_sub` call, complete placed within its words.
@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
-public import LeanVM.Guest.B1.Main.Loop5
+public import LeanVM.Guest.B1.Main.MainGoalsKidStTBR
+public import LeanVM.Guest.B1.Main.KidProofs
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop7
 import LeanVM.Guest.KernelLit
@@ -29,10 +29,10 @@ import Mathlib.Tactic.Ring
 
 `main_loop7` at child `c` (`xc = g^c`) reads child `c`'s statement's digest back from `child_pi·c²`, where `main_loop6` stored it, checks its proof (`verify_sub`, the fresh claim at `child_fresh·c^24`), then calls itself on `xc·g` while `xc·g ≠ g^nk`.
 
-* `l6Pre`, `l6Tail`, `l6_body`: its body; `l6σ`: its honest valuation; `l6CallList`, `l6_calls`: its calls;
-* `L6From`: its trees from child `c`, `verify_sub`'s satisfying `Pvs c`;
-* `l6_stepAtTBR`, `l6_completeAtTBR`, `mainGoalL6TBR`: complete placed within its words (`l6B`), from the counter
-  `0` on the honest run (its entries: `L5RPops.lean`'s `l6From_popsS`).
+* `kidPfPre`, `kidPfTail`, `kidPf_body`: its body; `kidPfσ`: its honest valuation; `kidPfCallList`, `kidPf_calls`: its calls;
+* `KidPfFrom`: its trees from child `c`, `verify_sub`'s satisfying `Pvs c`;
+* `kidPf_stepAtTBR`, `kidPf_completeAtTBR`, `mainGoalKidPfTBR`: complete placed within its words (`kidPfB`), from the counter
+  `0` on the honest run (its entries: `KidLoopsRPops.lean`'s `kidPfFrom_popsS`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -50,7 +50,7 @@ open LeanVM.Guest.B1 (CompleteAtDTBR CompleteAtLR completeAtLR_tail KidsDTBR kid
 /-! ## The body -/
 
 /-- `main_loop7`'s statements before its tail call. -/
-def l6Pre : List Stmt := [
+def kidPfPre : List Stmt := [
     .atom (.mul (.n (val% «main_loop7» "s0#0")) (.n (val% «main_loop7» "xc")) (.n (val% «main_loop7» "xc"))),
     .atom (.mul (.n (val% «main_loop7» "s1#0")) (.n (val% «main_loop7» "child_pi")) (.n (val% «main_loop7» "s0#0"))),
     .atom (.load (.n (val% «main_loop7» "s1#1")) (.n (val% «main_loop7» "s1#0")) 0),
@@ -72,73 +72,73 @@ def l6Pre : List Stmt := [
     .atom (.mul (.n (val% «main_loop7» "s3#4")) (.n (val% «main_loop7» "xc")) (.n (val% «main_loop7» "s3#3")))]
 
 /-- The arguments of `main_loop7`'s tail call. -/
-def l6TailArgs : List V :=
+def kidPfTailArgs : List V :=
   [.n (val% «main_loop7» "s3#4"), .n (val% «main_loop7» "#0[1]"), .n (val% «main_loop7» "child_pi"),
     .n (val% «main_loop7» "iv_0"), .n (val% «main_loop7» "iv_1"), .n (val% «main_loop7» "g_squares"),
     .n (val% «main_loop7» "child_fresh")]
 
 /-- `main_loop7`'s tail call. -/
-def l6Tail : Stmt := .callIf (.n (val% «main_loop7» "s3#2")) fn_idx% «main_loop7» l6TailArgs
+def kidPfTail : Stmt := .callIf (.n (val% «main_loop7» "s3#2")) fn_idx% «main_loop7» kidPfTailArgs
 
-kernel_rfl l6_body :
-    Fn.body fn% «main_loop7» = l6Pre ++ [l6Tail, .ret []]
+kernel_rfl kidPf_body :
+    Fn.body fn% «main_loop7» = kidPfPre ++ [kidPfTail, .ret []]
 
-theorem l6_params : (fn% «main_loop7»).params = (List.range 7).map V.n := by
+theorem kidPf_params : (fn% «main_loop7»).params = (List.range 7).map V.n := by
   decide +kernel
 
-theorem l6Pre_straight : (l6Pre ++ [l6Tail]).all Main.Stmt.straight = true := by decide
+theorem kidPfPre_straight : (kidPfPre ++ [kidPfTail]).all Main.Stmt.straight = true := by decide
 
-theorem l6_loop : coreProgram.loop fn_idx% «main_loop7» = true := by
-  rw [Program.loop_of_find? l6_idx, Fn.loop, l6_body, Program.id_of_find? l6_idx]
-  simp [l6Tail]
+theorem kidPf_loop : coreProgram.loop fn_idx% «main_loop7» = true := by
+  rw [Program.loop_of_find? kidPf_idx, Fn.loop, kidPf_body, Program.id_of_find? kidPf_idx]
+  simp [kidPfTail]
 
-theorem l6_walk (σ : Val) :
+theorem kidPf_walk (σ : Val) :
     walk σ (fn% «main_loop7»).body =
-      .ret ((l6Pre ++ [l6Tail]).flatMap (Main.slEvs σ)) [] := by
-  have h := Main.walk_straight σ [] (l6Pre ++ [l6Tail]) l6Pre_straight
-  rw [l6_body]
+      .ret ((kidPfPre ++ [kidPfTail]).flatMap (Main.slEvs σ)) [] := by
+  have h := Main.walk_straight σ [] (kidPfPre ++ [kidPfTail]) kidPfPre_straight
+  rw [kidPf_body]
   simpa using h
 
 /-! ## The calls -/
 
 /-- `main_loop7`'s events at `σ`. -/
-noncomputable def l6Evs (σ : Val) : List Ev := (l6Pre ++ [l6Tail]).flatMap (Main.slEvs σ)
+noncomputable def kidPfEvs (σ : Val) : List Ev := (kidPfPre ++ [kidPfTail]).flatMap (Main.slEvs σ)
 
 /-- **`main_loop7`'s calls at `σ`**: `verify_sub`, then the tail call (taken when its guard is nonzero). -/
-noncomputable def l6CallList (σ : Val) : List Call :=
+noncomputable def kidPfCallList (σ : Val) : List Call :=
   [⟨fn_idx% «verify_sub», [.n (val% «main_loop7» "s1#1"), .n (val% «main_loop7» "s1#3"),
       .n (val% «main_loop7» "iv_0"), .n (val% «main_loop7» "iv_1"), .n (val% «main_loop7» "g_squares"),
       .n (val% «main_loop7» "s1#9")], [], true⟩,
-    ⟨fn_idx% «main_loop7», l6TailArgs, [], decide (σ (.n (val% «main_loop7» "s3#2")) ≠ 0)⟩]
+    ⟨fn_idx% «main_loop7», kidPfTailArgs, [], decide (σ (.n (val% «main_loop7» "s3#2")) ≠ 0)⟩]
 
-theorem l6_calls (σ : Val) : calls (l6Evs σ) = l6CallList σ := by
-  obtain ⟨-, -, -, hpc⟩ := Main.straight_parts σ _ l6Pre_straight
-  rw [l6Evs, hpc, show (l6Pre ++ [l6Tail]).filterMap Main.Stmt.callS =
+theorem kidPf_calls (σ : Val) : calls (kidPfEvs σ) = kidPfCallList σ := by
+  obtain ⟨-, -, -, hpc⟩ := Main.straight_parts σ _ kidPfPre_straight
+  rw [kidPfEvs, hpc, show (kidPfPre ++ [kidPfTail]).filterMap Main.Stmt.callS =
     [(none, fn_idx% «verify_sub», [.n (val% «main_loop7» "s1#1"), .n (val% «main_loop7» "s1#3"),
         .n (val% «main_loop7» "iv_0"), .n (val% «main_loop7» "iv_1"), .n (val% «main_loop7» "g_squares"),
         .n (val% «main_loop7» "s1#9")], []),
-      (some (.n (val% «main_loop7» "s3#2")), fn_idx% «main_loop7», l6TailArgs, [])] from rfl]
+      (some (.n (val% «main_loop7» "s3#2")), fn_idx% «main_loop7», kidPfTailArgs, [])] from rfl]
   rfl
 
 /-- The predicates on `main_loop7`'s calls' trees: `Pv` on `verify_sub`'s, `Tt` on the tail call's. -/
-def l6Ts (Pv Tt : Tree → Prop) : List (Tree → Prop) := [Pv, Tt]
+def kidPfTs (Pv Tt : Tree → Prop) : List (Tree → Prop) := [Pv, Tt]
 
-/-- **A `main_loop7` node**: its children satisfying `l6Ts Pv Tt` on its walk's calls (`l6_calls`). -/
-def L6Node (Pv Tt : Tree → Prop) (t : Tree) : Prop :=
+/-- **A `main_loop7` node**: its children satisfying `kidPfTs Pv Tt` on its walk's calls (`kidPf_calls`). -/
+def KidPfNode (Pv Tt : Tree → Prop) (t : Tree) : Prop :=
   ∃ σ bufs ks, t = .node fn_idx% «main_loop7» σ bufs ks ∧
-    KidsT (l6CallList σ) (l6Ts Pv Tt) ks
+    KidsT (kidPfCallList σ) (kidPfTs Pv Tt) ks
 
 /-- **The `m` iterations from child `c`**: each a `main_loop7` node, `verify_sub`'s tree satisfying `Pvs c` and its
 tail call's the next iteration's. -/
-def L6From (Pvs : ℕ → Tree → Prop) : ℕ → ℕ → Tree → Prop
+def KidPfFrom (Pvs : ℕ → Tree → Prop) : ℕ → ℕ → Tree → Prop
   | 0, _, _ => False
   | m + 1, c, t => ∃ σ bufs ks, t = .node fn_idx% «main_loop7» σ bufs ks ∧
-      KidsT (l6CallList σ) (l6Ts (Pvs c) (L6From Pvs m (c + 1))) ks
+      KidsT (kidPfCallList σ) (kidPfTs (Pvs c) (KidPfFrom Pvs m (c + 1))) ks
 
 /-! ## The honest values -/
 
 /-- **`main_loop7`'s honest values**, its arguments `args` and the statement's digest's halves `p0`, `p1` read back. -/
-noncomputable def l6Vals (args : List E) (p0 p1 : E) : List E :=
+noncomputable def kidPfVals (args : List E) (p0 p1 : E) : List E :=
   let x := args.getD 0 0
   let x2 := x * x
   let x3 := x2 * x
@@ -149,14 +149,14 @@ noncomputable def l6Vals (args : List E) (p0 p1 : E) : List E :=
     word 2 0, x * word 2 0, x * word 2 0 + args.getD 1 0, word 2 0, x * word 2 0]
 
 /-- `main_loop7`'s honest valuation. -/
-noncomputable def l6σ (args : List E) (p0 p1 : E) : Val := B1.Val.ofArgs (l6Vals args p0 p1)
+noncomputable def kidPfσ (args : List E) (p0 p1 : E) : Val := B1.Val.ofArgs (kidPfVals args p0 p1)
 
 section Honest
 
 variable {rd : Reader} {c nk : ℕ} {cpi s0 s1 gsq cfresh p0 p1 : E}
 
 /-- The fresh claim's offset, `xc^24` as the body multiplies it out. -/
-theorem l6_x24 (c : ℕ) :
+theorem kidPf_x24 (c : ℕ) :
     gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c) *
         (gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c)) *
       (gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c) *
@@ -166,12 +166,12 @@ theorem l6_x24 (c : ℕ) :
 -- Each `rfl` unfolds the honest valuation's `getD` over its 23 words, past the default depth.
 set_option maxRecDepth 1024 in
 /-- **`main_loop7`'s block holds at its honest values**, the statement's digest's halves read back. -/
-theorem l6_holds (h0 : LoadHolds rd (cpi * (gen ^ c * gen ^ c)) 0 p0)
+theorem kidPf_holds (h0 : LoadHolds rd (cpi * (gen ^ c * gen ^ c)) 0 p0)
     (h1 : LoadHolds rd (cpi * (gen ^ c * gen ^ c)) 1 p1) :
-    ∀ e ∈ l6Evs (l6σ [gen ^ c, gen ^ nk, cpi, s0, s1, gsq, cfresh] p0 p1),
-      e.Holds rd (l6σ [gen ^ c, gen ^ nk, cpi, s0, s1, gsq, cfresh] p0 p1) := by
+    ∀ e ∈ kidPfEvs (kidPfσ [gen ^ c, gen ^ nk, cpi, s0, s1, gsq, cfresh] p0 p1),
+      e.Holds rd (kidPfσ [gen ^ c, gen ^ nk, cpi, s0, s1, gsq, cfresh] p0 p1) := by
   refine slEvs_holds fun st hs ↦ ?_
-  simp only [l6Pre, l6Tail, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hs
+  simp only [kidPfPre, kidPfTail, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl
   all_goals try first | rfl | trivial
@@ -180,19 +180,19 @@ theorem l6_holds (h0 : LoadHolds rd (cpi * (gen ^ c * gen ^ c)) 0 p0)
   exact Digest.gen_pow_add_isInK _ _
 
 /-- The fresh claim's pointer `child_fresh·c^24`. -/
-theorem l6_fresh : l6σ [gen ^ c, gen ^ nk, cpi, s0, s1, gsq, cfresh] p0 p1 (.n (val% «main_loop7» "s1#9")) =
+theorem kidPf_fresh : kidPfσ [gen ^ c, gen ^ nk, cpi, s0, s1, gsq, cfresh] p0 p1 (.n (val% «main_loop7» "s1#9")) =
     cfresh * gen ^ (24 * c) := by
   show cfresh * (gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c) *
         (gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c)) *
       (gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c) *
         (gen ^ c * gen ^ c * gen ^ c * (gen ^ c * gen ^ c * gen ^ c)))) = _
-  rw [l6_x24]
+  rw [kidPf_x24]
 
 /-- The honest valuation holds the arguments in its first seven cells. -/
-theorem l6_s1 (args : List E) (p0 p1 : E) (h : args.length = 7) :
-    ∀ i < 7, l6σ args p0 p1 (.n i) = args.getD i 0 := fun i hi ↦ by
-  show (l6Vals args p0 p1).getD i 0 = _
-  rw [l6Vals, List.getD_append _ _ _ _ (by rw [h]; exact hi)]
+theorem kidPf_s1 (args : List E) (p0 p1 : E) (h : args.length = 7) :
+    ∀ i < 7, kidPfσ args p0 p1 (.n i) = args.getD i 0 := fun i hi ↦ by
+  show (kidPfVals args p0 p1).getD i 0 = _
+  rw [kidPfVals, List.getD_append _ _ _ _ (by rw [h]; exact hi)]
 
 end Honest
 
@@ -203,7 +203,7 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 /-- **One child of `main_loop7` within its bound, placed, its tree exposed**: its statement's digest's halves read
 back from `child_pi`, `verify_sub` within `Bv`, the tail call within `Bt`, their trees satisfying predicates of the
 memory. -/
-theorem l6_stepAtTBR {Bt Bv : ℕ} {Lin : Layout} {Pi nk c : ℕ} {s0 s1 gsq cfresh p0 p1 : E}
+theorem kidPf_stepAtTBR {Bt Bv : ℕ} {Lin : Layout} {Pi nk c : ℕ} {s0 s1 gsq cfresh p0 p1 : E}
     {Pv Tt : Reader → Tree → Prop} (hnk : nk < 2 ^ 34) (hc : c + 1 ≤ nk)
     (hmem : ∀ rd, MemL rd Lin → LoadHolds rd (gen ^ Pi) (2 * c) p0 ∧ LoadHolds rd (gen ^ Pi) (2 * c + 1) p1)
     (hreg : RegionL Lin (Pi + 2 * c) ∧ RegionL Lin (Pi + 2 * c + 1))
@@ -212,7 +212,7 @@ theorem l6_stepAtTBR {Bt Bv : ℕ} {Lin : Layout} {Pi nk c : ℕ} {s0 s1 gsq cfr
     (hVT : CompleteAtDTBR fs cert 20 fn_idx% «verify_sub» Lin
       [p0, p1, s0, s1, gsq, cfresh * gen ^ (24 * c)] (Returns []) Pv Bv) :
     CompleteAtLR fs cert 23 fn_idx% «main_loop7» Lin [gen ^ c, gen ^ nk, gen ^ Pi, s0, s1, gsq, cfresh]
-      (Returns []) (fun rd => L6Node (Pv rd) (Tt rd))
+      (Returns []) (fun rd => KidPfNode (Pv rd) (Tt rd))
       (· ≤ fs fn_idx% «main_loop7» + (if c + 1 < nk then Bt else fs (tailKey fn_idx% «main_loop7»)) + Bv) := by
   -- the rest of the loop
   obtain ⟨Bt', hRest⟩ := completeAtLR_tail (fs := fs) (cert := cert) (g := fn_idx% «main_loop7»)
@@ -255,51 +255,51 @@ theorem l6_stepAtTBR {Bt Bv : ℕ} {Lin : Layout} {Pi nk c : ℕ} {s0 s1 gsq cfr
   have hq1 : LoadHolds rd (gen ^ Pi * (gen ^ c * gen ^ c)) 1 p1 := by
     rw [gen_sq', loadHolds_mul_gen_pow]; exact hp1
   set args : List E := [gen ^ c, gen ^ nk, gen ^ Pi, s0, s1, gsq, cfresh] with hargs
-  set σ := l6σ args p0 p1 with hσ
-  have pr : ∀ i < 7, σ (.n i) = args.getD i 0 := l6_s1 args p0 p1 rfl
-  have hw' := l6_walk σ
-  obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ l6Pre_straight
-  have hal : allocs σ ((l6Pre ++ [l6Tail]).flatMap (Main.slEvs σ)) = [] := by
-    rw [hpa, show (l6Pre ++ [l6Tail]).filterMap Main.Stmt.allocSz = [] from rfl]; rfl
+  set σ := kidPfσ args p0 p1 with hσ
+  have pr : ∀ i < 7, σ (.n i) = args.getD i 0 := kidPf_s1 args p0 p1 rfl
+  have hw' := kidPf_walk σ
+  obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ kidPfPre_straight
+  have hal : allocs σ ((kidPfPre ++ [kidPfTail]).flatMap (Main.slEvs σ)) = [] := by
+    rw [hpa, show (kidPfPre ++ [kidPfTail]).filterMap Main.Stmt.allocSz = [] from rfl]; rfl
   have hnext : σ (.n (val% «main_loop7» "s3#4")) = gen ^ (c + 1) := by
     show gen ^ c * word 2 0 = _
     rw [word_gen, pow_succ]
   have h59 : decide (σ (.n (val% «main_loop7» "s3#2")) ≠ 0) = decide (c + 1 ≠ nk) := guard_taken hnk hc
-  have hcalls : calls ((l6Pre ++ [l6Tail]).flatMap (Main.slEvs σ)) =
+  have hcalls : calls ((kidPfPre ++ [kidPfTail]).flatMap (Main.slEvs σ)) =
       [⟨fn_idx% «verify_sub», [.n (val% «main_loop7» "s1#1"), .n (val% «main_loop7» "s1#3"),
         .n (val% «main_loop7» "iv_0"), .n (val% «main_loop7» "iv_1"), .n (val% «main_loop7» "g_squares"),
         .n (val% «main_loop7» "s1#9")], [], true⟩] ++
-      [⟨fn_idx% «main_loop7», l6TailArgs, [], decide (c + 1 ≠ nk)⟩] := by
-    rw [← h59]; exact l6_calls σ
+      [⟨fn_idx% «main_loop7», kidPfTailArgs, [], decide (c + 1 ≠ nk)⟩] := by
+    rw [← h59]; exact kidPf_calls σ
   have hparams : (fn% «main_loop7»).params.map σ = args := by
-    rw [l6_params]; rfl
+    rw [kidPf_params]; rfl
   have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := Tt rd) (Ts := [Pv rd])
     (fs := fs) (cert := cert) (σ := σ) (rd := rd)
     (R := RegionL Lin) (D := RegionL []) (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp)
     (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := args)
     (Dk := fun i => (fun _ => False) i ∨ B1.outRegion ks [o1] i)
-    coreProgram_wf l6_idx l6_loop hparams hw' rfl (l6_holds hq0 hq1) hcalls
+    coreProgram_wf kidPf_idx kidPf_loop hparams hw' rfl (kidPf_holds hq0 hq1) hcalls
     (by
       rw [hal, List.sum_nil, Nat.add_zero]
       by_cases hlast : c + 1 = nk
       · simpa [hlast] using ht
       · simp only [ne_eq, hlast, not_false_eq_true, decide_true, ↓reduceIte] at ht ⊢
-        rw [show l6TailArgs.map σ = [σ (.n (val% «main_loop7» "s3#4")), σ (.n (val% «main_loop7» "#0[1]")),
+        rw [show kidPfTailArgs.map σ = [σ (.n (val% «main_loop7» "s3#4")), σ (.n (val% «main_loop7» "#0[1]")),
           σ (.n (val% «main_loop7» "child_pi")), σ (.n (val% «main_loop7» "iv_0")),
           σ (.n (val% «main_loop7» "iv_1")), σ (.n (val% «main_loop7» "g_squares")),
           σ (.n (val% «main_loop7» "child_fresh"))] from rfl,
           hnext, pr 1 (by omega), pr 2 (by omega), pr 3 (by omega), pr 4 (by omega), pr 5 (by omega),
           pr 6 (by omega)]
         exact ht)
-    (by rw [hal, hpd, show (l6Pre ++ [l6Tail]).filterMap Main.Stmt.allocSz = [] from rfl]; rfl)
+    (by rw [hal, hpd, show (kidPfPre ++ [kidPfTail]).filterMap Main.Stmt.allocSz = [] from rfl]; rfl)
     (fun q hq => by
-      rw [hpad, show (l6Pre ++ [l6Tail]).filterMap Main.Stmt.addrS = [] from rfl] at hq
+      rw [hpad, show (kidPfPre ++ [kidPfTail]).filterMap Main.Stmt.addrS = [] from rfl] at hq
       simp at hq)
     rfl ?_ (fun i hi => Or.inl hi) ?_ (fun i hi => by obtain ⟨q, hq, -⟩ := hi; simp at hq)
   · rw [hal, List.sum_nil, Nat.zero_add] at h
     obtain ⟨t, ht, ks', rfl, hk'⟩ := h
     refine ⟨_, ht, σ, _, ks', rfl, ?_⟩
-    rw [← l6_calls σ]
+    rw [← kidPf_calls σ]
     exact hk'
   · rw [hal]
     refine hKids rd σ _ _ _ ?_ hlow hLk ?_ (regionsOk_of fun kd hkd _ i hi => ?_)
@@ -307,7 +307,7 @@ theorem l6_stepAtTBR {Bt Bv : ℕ} {Lin : Layout} {Pi nk c : ℕ} {s0 s1 gsq cfr
       · show [σ (.n (val% «main_loop7» "s1#1")), σ (.n (val% «main_loop7» "s1#3")), σ (.n (val% «main_loop7» "iv_0")),
           σ (.n (val% «main_loop7» "iv_1")), σ (.n (val% «main_loop7» "g_squares")),
           σ (.n (val% «main_loop7» "s1#9"))] = _
-        rw [show σ (.n (val% «main_loop7» "s1#9")) = cfresh * gen ^ (24 * c) from l6_fresh]
+        rw [show σ (.n (val% «main_loop7» "s1#9")) = cfresh * gen ^ (24 * c) from kidPf_fresh]
         rfl
       · rw [(h1 rfl).1]; rfl
     · intro q hq
@@ -317,8 +317,8 @@ theorem l6_stepAtTBR {Bt Bv : ℕ} {Lin : Layout} {Pi nk c : ℕ} {s0 s1 gsq cfr
       subst hkd
       exact Or.inl (Or.inl hi)
   · intro A hA
-    rw [B1.loadAddrs_straight σ _ l6Pre_straight,
-      show (l6Pre ++ [l6Tail]).filterMap B1.Stmt.loadS =
+    rw [B1.loadAddrs_straight σ _ kidPfPre_straight,
+      show (kidPfPre ++ [kidPfTail]).filterMap B1.Stmt.loadS =
         [(.n (val% «main_loop7» "s1#0"), 0), (.n (val% «main_loop7» "s1#2"), 1)] from rfl] at hA
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hA
     rw [hal]
@@ -330,7 +330,7 @@ theorem l6_stepAtTBR {Bt Bv : ℕ} {Lin : Layout} {Pi nk c : ℕ} {s0 s1 gsq cfr
 
 /-- **`main_loop7` is complete within its chain's words, placed, its trees exposed**: each child's statement's digest
 read back, its `verify_sub` within its bound. -/
-theorem l6_completeAtTBR {Bv : ℕ → ℕ} {Lin : Layout} {Pi nk : ℕ} {s0 s1 gsq cfresh : E} {p : ℕ → E × E}
+theorem kidPf_completeAtTBR {Bv : ℕ → ℕ} {Lin : Layout} {Pi nk : ℕ} {s0 s1 gsq cfresh : E} {p : ℕ → E × E}
     {Pvs : Reader → ℕ → Tree → Prop} (hnk : nk < 2 ^ 34)
     (hmem : ∀ c < nk, ∀ rd, MemL rd Lin →
       LoadHolds rd (gen ^ Pi) (2 * c) (p c).1 ∧ LoadHolds rd (gen ^ Pi) (2 * c + 1) (p c).2)
@@ -338,29 +338,29 @@ theorem l6_completeAtTBR {Bv : ℕ → ℕ} {Lin : Layout} {Pi nk : ℕ} {s0 s1 
     (hVT : ∀ c < nk, CompleteAtDTBR fs cert 20 fn_idx% «verify_sub» Lin
       [(p c).1, (p c).2, s0, s1, gsq, cfresh * gen ^ (24 * c)] (Returns []) (fun rd => Pvs rd c) (Bv c)) :
     ∀ c < nk, CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» Lin [gen ^ c, gen ^ nk, gen ^ Pi, s0, s1, gsq, cfresh]
-      (Returns []) (fun rd => L6From (Pvs rd) (nk - c) c)
+      (Returns []) (fun rd => KidPfFrom (Pvs rd) (nk - c) c)
       (loopChainB fs fn_idx% «main_loop7» Bv (nk - c - 1) c) :=
   loopChain_complete fs cert (argsOf := fun c => [gen ^ c, gen ^ nk, gen ^ Pi, s0, s1, gsq, cfresh])
-    (T := fun t c rd => L6From (Pvs rd) t c)
-    fun _ c _ hc htail => (l6_stepAtTBR fs cert hnk (by omega) (hmem c (by omega)) (hreg c (by omega)) htail
+    (T := fun t c rd => KidPfFrom (Pvs rd) t c)
+    fun _ c _ hc htail => (kidPf_stepAtTBR fs cert hnk (by omega) (hmem c (by omega)) (hreg c (by omega)) htail
       (hVT c (by omega))).mono (fun _ h => h) fun _ _ ht => ht
 
 /-- **The honest children's proofs' loop's words bound**: `loopChainB` over the `nc` children, child `c`'s
 iteration within its frame and `verify_sub`'s bound `Bv c`. -/
-def l6B (Bv : ℕ → ℕ) (w : NodeWitness) : ℕ :=
+def kidPfB (Bv : ℕ → ℕ) (w : NodeWitness) : ℕ :=
   loopChainB fs fn_idx% «main_loop7» Bv (w.children.length - 1) 0
 
-/-- **`main`'s honest children's proofs' loop is complete within `l6B`, its trees exposed**: from the counter `0`,
+/-- **`main`'s honest children's proofs' loop is complete within `kidPfB`, its trees exposed**: from the counter `0`,
 each child's `verify_sub` by a tree satisfying predicates of the memory. -/
-theorem mainGoalL6TBR {Bv : ℕ → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+theorem mainGoalKidPfTBR {Bv : ℕ → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
     {bytecode : List K} {Pvs : Reader → ℕ → Tree → Prop} (hbl : bytecode.length = 2 ^ bytecodeVars)
     (hrel : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
     (hV : VerifySubGoalsTBR fs cert fp iv s w Pvs Bv) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
-      ((hm fs fp iv s w).l6Args 1) (Returns []) (fun rd => L6From (Pvs rd) w.children.length 0) (l6B fs Bv w) := by
+      ((hm fs fp iv s w).kidPfArgs 1) (Returns []) (fun rd => KidPfFrom (Pvs rd) w.children.length 0) (kidPfB fs Bv w) := by
   intro hnc
   have hnc32 := hl.children_le
-  have h := l6_completeAtTBR fs cert (Bv := Bv) (Lin := hLmain fs fp iv s w) (Pi := hP fs fp iv s w 6)
+  have h := kidPf_completeAtTBR fs cert (Bv := Bv) (Lin := hLmain fs fp iv s w) (Pi := hP fs fp iv s w 6)
     (nk := w.children.length) (p := fun c => (hKid s w c).pi (digestHalves iv).1 (digestHalves iv).2)
     (Pvs := Pvs) (by omega)
     (fun c hc rd hm => by

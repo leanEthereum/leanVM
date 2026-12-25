@@ -208,8 +208,8 @@ theorem ppReachLoads_in {c j : ℕ} (hw1 : 1 ≤ X.w) (hc : c < 2)
         (off := v) rfl
       rw [getElem_winsWords, qwVal_window X.cd hv] at h1
       exact h1
-    · have dMem : SubRun [(A.recE j, (List.range X.w).map fun v ↦ ptr (r v))] (A.recE j)
-          ((List.range X.w).map fun v ↦ ptr (r v)) := SubRun.of_mem (List.mem_singleton_self _)
+    · have dMem : InRun [(A.recE j, (List.range X.w).map fun v ↦ ptr (r v))] (A.recE j,
+          (List.range X.w).map fun v ↦ ptr (r v)) := InRun.self (List.mem_singleton_self _)
       have hlen : v < ((List.range X.w).map fun v ↦ ptr (r v)).length := by simpa using hv
       obtain ⟨a, i, b, c'⟩ := dMem.loadAt hDem (k := v) hlen (e := A.recE j) (off := v) rfl
       have e : ((List.range X.w).map fun v ↦ ptr (r v))[v] = ptr (r v) := by simp
@@ -487,7 +487,7 @@ theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (
     · subst h0
       obtain ⟨_, hq', a, b⟩ := hi
       obtain rfl := List.mem_singleton.mp hq'
-      exact Or.inl (Or.inl ((hL.leaf j le_rfl).region' a b))
+      exact Or.inl (Or.inl ((hL.leaf j le_rfl).region a b))
     · refine Or.inr (Or.inr ⟨v - 1, by omega, rfl, ?_⟩)
       rw [(hout (v - 1) (by omega)).1]
       exact winNode_region h0 hi

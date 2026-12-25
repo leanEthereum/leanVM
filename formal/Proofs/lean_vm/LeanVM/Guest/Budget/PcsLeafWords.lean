@@ -9,8 +9,10 @@ module
 
 public import LeanVM.Guest.Budget.PcsCount
 public import LeanVM.Guest.GuestConst
--- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+-- Private: `guest_const%` and `param%` insert literals, so importers need not see the guest.
+import LeanVM.Guest.CoreMode.Fam.ParamRef
 import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Program.LeanPcsOpenings
 
 /-!
 # Leaves' exact words within their certificates'
@@ -42,7 +44,7 @@ abbrev pairSlots : ℕ := guest_const% PAIR_SLOTS
 on, its frame, a record of the chain and the loop's frame once (the last call's tail is at most
 it), and a record, a loop frame and, at zero bits, `plain_round`'s frame a round. -/
 noncomputable def foldEntry (fs : FnId → ℕ) (b : ℕ) : LeafWords :=
-  ⟨pcsFoldArms.getD b 0, some 5, 1,
+  ⟨pcsFoldArms.getD b 0, some (param% pcs_fold_rounds "rounds_g"), 1,
     fs (pcsFoldArms.getD b 0) + pairSlots + fs (pcsFoldLoops.getD b 0),
     pairSlots + fs (pcsFoldLoops.getD b 0) +
       bif Nat.beq b 0 then fs fn_idx% «plain_round» else 0⟩
@@ -76,7 +78,8 @@ theorem leafWords_le {e : LeafWords} (he : e ∈ leafWordsOf Deployed.fs) {n : �
 
 /-- **The fold rounds' exact words within their leaf's bound**: `n ≥ 1` rounds at `b` bits. -/
 theorem foldRounds_words_le {b n : ℕ} (hb : b < 17) (h1 : 1 ≤ n) (hn : n < 2 ^ 64 - 1) :
-    ∃ v, (Shp.leaf (pcsFoldArms.getD b 0) [(5, n)]).eval true wcertOf Deployed.fs = some v ∧
+    ∃ v, (Shp.leaf (pcsFoldArms.getD b 0) [(param% pcs_fold_rounds "rounds_g", n)]).eval true
+        wcertOf Deployed.fs = some v ∧
       Deployed.fs (pcsFoldArms.getD b 0) + pairSlots * (n + 1) +
           n * (Deployed.fs (pcsFoldLoops.getD b 0) +
             if b = 0 then Deployed.fs fn_idx% «plain_round» else 0) +

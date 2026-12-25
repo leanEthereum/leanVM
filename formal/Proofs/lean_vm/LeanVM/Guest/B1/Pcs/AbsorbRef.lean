@@ -327,8 +327,8 @@ theorem PairsAt.out {msg chain : E} (hz : RecAt rd chain zeroRec) :
 /-- **The honest pairs**: `17 p` cells with zero top limbs at `msg` and a record chain whose record
 `j` holds the state after the first `2 j` blocks, for every `j ≤ p`. -/
 theorem pairsAt_of_states {msg chain : E} {p : ℕ} {cells : List E}
-    (hl : cells.length = pairCells * p)
-    (hrd : ReadsAt rd msg cells) (hc : ∀ c ∈ cells, c.limb 2 = 0)
+    (hl : cells.length = pairCells * p) (hrd : ReadsAt rd msg cells)
+    (hc : ∀ c ∈ cells, c.limb 2 = 0)
     (hS : ∀ j ≤ p, RecState rd (chain * gen ^ (keccakState * j))
       (absorbChunks (2 * j) zeroState (cellsBytes cells))) : PairsAt rd msg chain p := by
   intro j hj

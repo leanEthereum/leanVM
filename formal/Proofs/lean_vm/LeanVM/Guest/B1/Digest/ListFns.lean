@@ -182,11 +182,7 @@ theorem ListFns.eq_of_mem {W : ListFns} (hW : W ∈ listFnsAll) : W = listFns5 �
 /-- A fact of both compiled sizes holds at each. -/
 theorem forall_listFnsAll {p : ListFns → Prop} (h5 : p listFns5) (h3 : p listFns3) : ∀ W ∈ listFnsAll, p W := by
   intro W hW
-  rcases List.mem_cons.mp hW with rfl | hW
-  · exact h5
-  · rcases List.mem_cons.mp hW with rfl | hW
-    · exact h3
-    · exact absurd hW List.not_mem_nil
+  rcases W.eq_of_mem hW with rfl | rfl <;> assumption
 
 /-- An entry has a cell. -/
 theorem ListFns.cells_pos : ∀ W ∈ listFnsAll, 1 ≤ W.cells :=

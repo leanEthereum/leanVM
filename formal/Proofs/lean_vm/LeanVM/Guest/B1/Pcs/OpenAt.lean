@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Pcs.Roles
 # `pcs_open`, placed: the statement
 
 `PcsOpenPlaced` is what `pcs_claim_opening`'s placed completeness takes of `pcs_open`, in the form
-of `Placed.lean`. For a claim `claim` on `commitment`, of `2^n` words, whose opening `proof` the
+of `Placed.lean`. For a claim `claim`, of `2^n` words, whose opening `proof` the
 verifier accepts (`Prover.pcsRead` of the claim's bytes gives what its run read, `read`), on a
 memory whose layout holds the exponent table, the claim's record (`pcs_claim`'s `out`), its point
 and the commitment's out-of-domain point, the call
@@ -57,12 +57,12 @@ noncomputable def pcsOpenArgs (n crecE pointE oodpE sqE : ℕ) : List E :=
 
 /-- **`pcs_open` is complete, placed, on every accepted opening.** -/
 def PcsOpenPlaced (cert : FnId → V → ℕ) : Prop :=
-  ∀ (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) (proof : Proof) (read : LeanPcs.Read),
-    LeanVM.Guest.Prover.pcsRead (claimBytes commitment claim) proof = some (n, read) →
+  ∀ (n : ℕ) (claim : PcsClaim) (proof : Proof) (read : LeanPcs.Read),
+    LeanVM.Guest.Prover.pcsRead claim.encode proof = some (n, read) →
     ∀ (sqE crecE pointE oodpE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
-      (crecE, (claimRecOf n commitment claim).cells) ∈ Lin →
-      (pointE, claim.point.toList) ∈ Lin →
-      (oodpE, oodPointWith (M := Id) keccakF1600 n commitment.root) ∈ Lin →
+      (crecE, (claimRecOf claim).cells) ∈ Lin →
+      (pointE, claim.point) ∈ Lin →
+      (oodpE, oodPointWith (M := Id) keccakF1600 n claim.commitment.root) ∈ Lin →
       PlacedAt cert fn_idx% «pcs_open» Lin (pcsOpenArgs n crecE pointE oodpE sqE) (Returns [])
         (openShp n) (pcsOpenHints read)
 

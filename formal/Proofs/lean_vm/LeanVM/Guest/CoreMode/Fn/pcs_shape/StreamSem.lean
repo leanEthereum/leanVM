@@ -30,10 +30,10 @@ import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
-# The linked functions' contracts meet
+# The contracts of the functions with a passed stream meet
 
-The levels' loop, the two levels and the final level have a contract with no entry set, the stream's
-link and a return set (`streamSem`), the final level's empty; `pcs_open` has none and calls three of
+The levels' loop, the two levels and the final level have a contract with no entry set and a return
+set (`streamSem`), the final level's empty; `pcs_open` has none and calls three of
 them. A contract in sight of a row's body is a row's (`rowKnown`), so nothing is asked written
 before a call, and a row's obligations are the slot counts and its own return set (`row_semF`, the
 set as a hypothesis). Each call site's callee has no contract or is listed with the site's counts
@@ -53,7 +53,7 @@ open LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs
 
 @[expose] public section
 
-/-- The linked functions' rows with their slot counts, each `(g, np, nr)`: the contracts in sight of
+/-- The rows of the functions with a passed stream, with their slot counts, each `(g, np, nr)`: the contracts in sight of
 a row's body. -/
 def rowKnown : List (FnId × ℕ × ℕ) := sems.map fun e ↦ (e.1, e.2.np, e.2.nr)
 

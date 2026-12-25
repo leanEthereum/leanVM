@@ -219,8 +219,7 @@ theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
     (H : LevelHonest) (hok : H.Ok n i) {rd : Reader} (hlow : LowDef 16 rd)
     {lvE lsE ptE sqE fsE curE fp : ℕ} {L : Layout} (hL : MemL rd L)
     (hsq : (sqE, expTabAllWords) ∈ L)
-    (hlv : (lvE, [ptr fsE, ptr curE, H.claim, (rootScalars H.root).1,
-      (rootScalars H.root).2]) ∈ L)
+    (hlv : (lvE, [ptr fsE, ptr curE, H.claim, (rootScalars H.root).1, (rootScalars H.root).2]) ∈ L)
     (hglue : (lvE + lvQueries, [ptr (levelQueriesAt i fp),
       H.lam (levelVars n i) (levelSqueezes n i), H.lamInv (levelVars n i) (levelSqueezes n i),
       H.lam (levelVars n i) (levelSqueezes n i) * H.lam (levelVars n i) (levelSqueezes n i) *
@@ -235,8 +234,7 @@ theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
       gen ^ (levelWindows n i - 1)]) ∈ L)
     (hlsm : (lsE + lsMusel, [gen ^ (levelVars n i - pcsMuMin), gen ^ levelVars n i]) ∈ L)
     (hcur : (curE, foldWords (levelFoldGrind n i) H.rounds ++ [H.x0, H.x1, H.y0, H.nn]) ∈ L)
-    {p1 p2 p3 : E} (hp1 : PtrAt rd p1 H.S1)
-    (hq1 : StateAt rd (ptr (levelRootRunAt cert i fp)) H.S2)
+    {p1 p2 p3 : E} (hp1 : PtrAt rd p1 H.S1) (hq1 : StateAt rd (ptr (levelRootRunAt cert i fp)) H.S2)
     (hp2 : PtrAt rd p2 (H.S3 (levelVars n i)))
     (hq2 : StateAt rd (ptr (levelQueryRunAt cert i fp)) (H.Q (levelVars n i)))
     (hp3 : PtrAt rd p3 (H.S5 (levelVars n i) (levelSqueezes n i)))
@@ -247,8 +245,11 @@ theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
       (levelVal rd (levelW cert H n i lvE lsE ptE sqE fsE curE fp p1 p2 p3))
       (levelBody (levelFold i) (treeFn i)) False (fun r ↦ r = []) := by
   have hin : i < levelCount n := by omega
-  obtain ⟨-, hQlt, -, hGlt, hPlt, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ :=
-    levelTables h16 h32 hin
+  have hrow := levelTables h16 h32 hin
+  have hQlt := hrow.queries_lt
+  have hGlt := hrow.grind_lt
+  have hPlt := hrow.pair_lt
+  have hmu := hrow.vars_bounds
   obtain ⟨hmuMin, hmuMax⟩ := hmu hi
   have hmm : levelVars n i - pcsMuMin < pcsMus := by omega
   obtain ⟨hlo, hhi⟩ := digestOdd_scalars H.root (r0 := (digestOdd H.root).getD 0 0)
@@ -335,19 +336,18 @@ theorem levelPre_loads (folds : ℕ) (tree : FnId) :
 honest ones: the caller's words `L` (the record's three entries, the shape's three, the stream's
 words past the fold rounds', the exponent table) or one of the three returned runs. -/
 theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : ℕ} {w : E}
-    {L L3 : Layout} {wlv wg wn w1 w5 w2 ws tl c1 c2 c3 : List E}
-    (hlv : (lvE, wlv) ∈ L) (hlvl : wlv.length = 5) (hglue : (lvE + lvQueries, wg) ∈ L)
-    (hgl : wg.length = 5) (hnext : (lvE + pcsLv, wn) ∈ L) (hnl : wn.length = 5)
-    (hlsq : (lsE + lsQ, w1) ∈ L) (h1l : w1.length = 1) (hls : (lsE + lsSqz, w5) ∈ L)
-    (h5l : w5.length = 5) (hlsm : (lsE + lsMusel, w2) ∈ L) (h2l : w2.length = 2)
-    (hcur : (curE, ws ++ tl) ∈ L) (hwsl : ws.length = m) (htl : tl.length = 4)
-    (hsq : (sqE, expTabAllWords) ∈ L) (hc1 : c1.length = 13) (hc2 : c2.length = 13)
-    (h3 : (a3, c3) ∈ L3) (hc3 : c3.length = 13)
+    {L L3 : Layout} {wlv wg wn w1 w5 w2 ws tl c1 c2 c3 : List E} (hlv : (lvE, wlv) ∈ L)
+    (hlvl : wlv.length = 5) (hglue : (lvE + lvQueries, wg) ∈ L) (hgl : wg.length = 5)
+    (hnext : (lvE + pcsLv, wn) ∈ L) (hnl : wn.length = 5) (hlsq : (lsE + lsQ, w1) ∈ L)
+    (h1l : w1.length = 1) (hls : (lsE + lsSqz, w5) ∈ L) (h5l : w5.length = 5)
+    (hlsm : (lsE + lsMusel, w2) ∈ L) (h2l : w2.length = 2) (hcur : (curE, ws ++ tl) ∈ L)
+    (hwsl : ws.length = m) (htl : tl.length = 4) (hsq : (sqE, expTabAllWords) ∈ L)
+    (hc1 : c1.length = 13) (hc2 : c2.length = 13) (h3 : (a3, c3) ∈ L3) (hc3 : c3.length = 13)
     (s0 : σ (.n 0) = ptr lvE) (s1 : σ (.n 1) = ptr lsE) (s37 : σ (.n 37) = ptr (curE + m))
     (s36 : σ (.n 36) = ptr a1) (s78 : σ (.n 78) = ptr a2) (s174 : σ (.n 174) = ptr a3)
     (G : ∀ j, 2 ≤ j → j < gcLen queryGrind →
-      σ (.n (122 + j - 2)) = gcVals rd queryGrind w (ptr sqE * gen ^ winTabAt) j)
-    {q : V × ℕ} (hq : levelLoadOk q = true) :
+      σ (.n (122 + j - 2)) = gcVals rd queryGrind w (ptr sqE * gen ^ winTabAt) j) {q : V × ℕ}
+    (hq : levelLoadOk q = true) :
     ∃ j, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex j ∧
       (RegionL L j ∨ RegionL [(a1, c1)] j ∨ RegionL [(a2, c2)] j ∨ RegionL L3 j) := by
   obtain ⟨v, off⟩ := q
@@ -422,6 +422,7 @@ def levelPreB (tree : FnId) : List Stmt :=
     .dispatch (.n 10) positionsArms [.n 121, .n 171, .n 14, .n 3, .n 173] [.n 174]] : List Stmt) ⧺
   levelTailPre tree 175
 
+-- An `rfl` over the template at any `folds` and `tree`: its length passes the default depth.
 set_option maxRecDepth 100000 in
 /-- The body before its `ret` around its inlined grind. -/
 theorem levelPre_split (folds : ℕ) (tree : FnId) :

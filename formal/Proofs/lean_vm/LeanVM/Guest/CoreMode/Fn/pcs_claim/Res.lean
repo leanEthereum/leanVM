@@ -19,16 +19,6 @@ open LeanVM.Protocol.Verifier (gen)
 
 public section
 
-/-- A value `g^k` read as an index. -/
-private theorem rep_val {σ : Val} {v k : ℕ} (hv : σ (.n v) = gen ^ k) (hk : k < capE) :
-    rep ((idxC (.val v)).valW (vw σ)) = some k := by
-  have h : (idxC (.val v)).valW (vw σ) = ofK (addressOfIndex k) := by
-    simp only [idxC, baseC, CCell.valW, prodW, pow_one, mul_one]
-    rw [show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one, show vw σ v =
-        σ (.n v) from rfl, hv,
-      gen_pow_eq_ofK]
-  rw [h, rep_of hk]
-
 /-- The address `b` cells past a pointer moved `a` cells. -/
 private theorem limb_two (x : E) (a b : ℕ) :
     (x * ofK (addressOfIndex a) * ofK (addressOfIndex b)).limb 0 = x.limb 0 *

@@ -58,7 +58,7 @@ variable {rd : Reader} {C : CallRel} {V : FrameMap}
 /-! ## Small facts -/
 
 /-- A power of a power of `g`, the stride first. -/
-theorem gen_pow_stride (s j : ℕ) : gen ^ (s * j) = (gen ^ j) ^ s := by
+private theorem gen_pow_stride (s j : ℕ) : gen ^ (s * j) = (gen ^ j) ^ s := by
   rw [← pow_mul, Nat.mul_comm]
 
 /-- Three words of `K` packed on the tower are the word of these limbs. -/
@@ -69,14 +69,14 @@ theorem tower3 (a b c : K) :
   simp
 
 /-- A run of memory, read in two parts. -/
-theorem readsAt_take_drop {p : E} {xs : List E} (h : ReadsAt rd p xs) (a : ℕ)
+private theorem readsAt_take_drop {p : E} {xs : List E} (h : ReadsAt rd p xs) (a : ℕ)
     (ha : a ≤ xs.length) : ReadsAt rd p (xs.take a) ∧ ReadsAt rd (p * gen ^ a) (xs.drop a) := by
   have := readsAt_append.mp (by rw [List.take_append_drop]; exact h :
     ReadsAt rd p (xs.take a ++ xs.drop a))
   rwa [List.length_take, Nat.min_eq_left ha] at this
 
 /-- The words of a run of memory, read back. -/
-theorem readN_of_readsAt {p : E} {xs : List E} (h : ReadsAt rd p xs) :
+private theorem readN_of_readsAt {p : E} {xs : List E} (h : ReadsAt rd p xs) :
     readN rd p xs.length = xs := by
   refine List.ext_getElem (by simp [readN]) fun k h1 h2 ↦ ?_
   simp only [readN, List.getElem_map, List.getElem_range]
@@ -94,12 +94,12 @@ theorem prefixProd_eqEval (seed : E) (as xs : List E) (h : as.length = xs.length
   ring
 
 /-- **A run of a whole opening reads `openScalars n` scalars.** -/
-theorem OpenRun.length_xs {n : ℕ} {commitment : Commitment} {claim : PcsClaim n} {xs : List E}
-    {os : List (List LeanPcs.Opening)} (h : OpenRun n commitment claim xs os) :
+theorem OpenRun.length_xs {n : ℕ} {claim : PcsClaim} {xs : List E}
+    {os : List (List LeanPcs.Opening)} (h : OpenRun n claim xs os) :
     xs.length = openScalars n := by
   obtain ⟨epsilon, opened, s', roots', hrun, -⟩ := h.runs
   obtain ⟨sp', -, hr⟩ := hrun
-    ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, [], none⟩ ⟨rfl, rfl, rfl⟩ [] []
+    ⟨claimSeedWith (M := Id) keccakF1600 claim, [], none⟩ ⟨rfl, rfl, rfl⟩ [] []
   rw [List.append_nil, List.append_nil, openRoots_eq] at hr
   have := (whirOpen_reads (shake256_320With (M := Id) keccakF1600) keccakF1600 h.h16 h.h32 hr).1
   simpa using this
@@ -331,10 +331,10 @@ theorem pcsLevelOf_final {n : ℕ} (σo : Val) (tabs : E) :
 lies below the program's, on a memory image, from the callees' roles. -/
 theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hG : GrindImage rd) (hcal : Callees rd C V) : OpenSoundW rd C V := by
-  intro i crec point oodp tabs rets hi hc hwt hsp commitment claim hco
+  intro i crec point oodp tabs rets hi hc hwt hsp claim hco
   have h16 : 16 ≤ pcsMinVars + i := Nat.le_add_right _ _
   have h32 : pcsMinVars + i ≤ 32 := hi
-  generalize hn : pcsMinVars + i = n at h16 h32 commitment claim hco ⊢
+  generalize hn : pcsMinVars + i = n at h16 h32 hco ⊢
   obtain ⟨hL2, hL6⟩ := levelCount_bounds h16 h32
   obtain ⟨hargs, hb⟩ := body_of hU open_body hc
   set σ := V fn_idx% «pcs_open» [gen ^ i, crec, point, oodp, tabs] rets with hσ
@@ -356,16 +356,16 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
   rw [hn] at hshape
   obtain ⟨⟨hmid, hyr, hrest⟩, hrows⟩ := hshape
   -- the sponge and level `0`'s start
-  have hrec : ClaimRecAt rd (σ (.n 1)) (claimRecOf n commitment claim) := e1 ▸ hco.record
+  have hrec : ClaimRecAt rd (σ (.n 1)) (claimRecOf claim) := e1 ▸ hco.record
   obtain ⟨heps, hptr, hb⟩ := openSeed_sound (hrec.parts.2.2.2.1) hb
-  have hseedEq : claimSeedWith (M := Id) keccakF1600 commitment claim =
+  have hseedEq : claimSeedWith (M := Id) keccakF1600 claim =
       keccakF1600 (Compile.seedInput
-        #v[(claimRecOf n commitment claim).seed[0], (claimRecOf n commitment claim).seed[1],
-          (claimRecOf n commitment claim).seed[2], (claimRecOf n commitment claim).seed[3]]
-        #v[(claimRecOf n commitment claim).seed[4], 0, 0, 0]) :=
-    claimSeedWith_keccakF1600 commitment claim
+        #v[(claimRecOf claim).seed[0], (claimRecOf claim).seed[1],
+          (claimRecOf claim).seed[2], (claimRecOf claim).seed[3]]
+        #v[(claimRecOf claim).seed[4], 0, 0, 0]) :=
+    claimSeedWith_keccakF1600 claim
   rw [← hseedEq] at heps hptr
-  set s0 : Fs := ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ with hs0
+  set s0 : Fs := ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩ with hs0
   obtain ⟨hstart, hb⟩ := openRecord_sound hrec heps hb
   -- the levels
   rw [openLevels, holdsList_append, holdsList_append] at hb
@@ -532,16 +532,16 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
   have h117 : σ (.n 117) = gen ^ (n - pcsFold0) := loadHolds_unique l117 hrest
   have hf0 : word (2 ^ pcsFold0) 0 = gen ^ pcsFold0 := word_two_pow (by decide)
   have hmv : word (2 ^ (pcsMaxVars + 1)) 0 = gen ^ (pcsMaxVars + 1) := word_two_pow (by decide)
-  have hpnt : ReadsAt rd (σ (.n 2)) claim.point.toList := e2 ▸ hco.point
+  have hpnt : ReadsAt rd (σ (.n 2)) claim.point := e2 ▸ hco.point
   have hood : ReadsAt rd (σ (.n 3))
-      (oodPointWith (M := Id) keccakF1600 n commitment.root) := e3 ▸ hco.oodPoint
-  have hoodl : (oodPointWith (M := Id) keccakF1600 n commitment.root).length = n := by
+      (oodPointWith (M := Id) keccakF1600 n claim.commitment.root) := e3 ▸ hco.oodPoint
+  have hoodl : (oodPointWith (M := Id) keccakF1600 n claim.commitment.root).length = n := by
     rw [oodPointWith_keccakF1600, List.length_map, List.length_range]
   -- the claim's point
   rw [c118, m120, c119, hf0, h117, word_one] at heq0
   rw [m123, h117, loadHolds_mul_gen_pow, Nat.add_zero] at l124
   rw [m122, c121, hmv, m125, h117, c126, hf0] at heq1
-  have hw1 := eq_pair h16 h32 (by simp) hPl hpnt hx1 (hle _ _ _ heq0) l124 (hle _ _ _ heq1)
+  have hw1 := eq_pair h16 h32 hco.size hPl hpnt hx1 (hle _ _ _ heq0) l124 (hle _ _ _ heq1)
   rw [loadHolds_mul_gen_pow, one_mul] at hw1
   -- the out-of-domain point
   rw [m128, m122, c127, c121, hmv, m130, c129, hf0, h117] at heq2
@@ -572,8 +572,8 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
   have e140 := loadHolds_unique l140 hw3
   have hacc := e_add_eq_zero_iff.mp hassert
   rw [m142, a141, a139, e137, e138, e140, e143, hres] at hacc
-  have hrun := openRun_of_levels h16 h32 (st0 := ⟨σ (.n 54), σ (.n 6), _, _⟩)
-    (by show _ = claim.value + s0.squeeze.1 * commitment.oodValue; rfl) rfl hchain hfin
+  have hrun := openRun_of_levels h16 h32 hco.size (st0 := ⟨σ (.n 54), σ (.n 6), _, _⟩)
+    (by show _ = claim.value + s0.squeeze.1 * claim.commitment.ood; rfl) rfl hchain hfin
     (by
       show (gluedTerms n fd 0 ds + (eqEval _ _ + s0.squeeze.1 * eqEval _ _)) * res = _
       rw [show levelFold 0 = pcsFold0 by decide]

@@ -25,6 +25,7 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 guest_fn pcsLeaf0 (eqw query : Word) : Word := do
   let row ← B.stackBuf LANES_0
   hint_witness row "pcs_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
+  -- The leaf is 8 LANES_0 = 512 bytes, 32 cells: four blocks, 34 cells, the padding's first byte in the cell after the lanes' and its last at the end of the next.
   let msg ← B.stackBuf (LANES_0 / 2 + 2)
   for jb in [0:LANES_0 / 2] do
     pack64x2 row[2 * jb] row[2 * jb + 1] msg[jb:jb + 1]
@@ -35,24 +36,16 @@ guest_fn pcsLeaf0 (eqw query : Word) : Word := do
   let leaf ← B.shifted (← B.addr st) 0
   return leaf
 
-/-- A later level's row: its leaf's cells hinted, three for every two lanes of E, (c0, c1) (c2, c0') (c1', c2'), and hashed; the middle one's limbs exposed (`split_limbs`), they are the lanes again, folded into the query's fold cell. Returns a pointer to the leaf's node. -/
+/-- A later level's row: its leaf's cells hinted, three for every two lanes of E, and hashed; the lanes folded into the query's fold cell (`ext_row_fold`). Returns a pointer to the leaf's node. -/
 guest_fn pcsLeaf1 (eqw query : Word) : Word := do
+  -- The leaf is 24 PCS_ROW = 768 bytes, 48 cells: six blocks, 51 cells, the padding's first byte in the cell after the row's and its last at the end of the third.
   let cells ← B.stackBuf (PCS_ROW_CELLS + 3)
   hint_witness cells[0:PCS_ROW_CELLS] "pcs_rows"  -- advice, pinned by the leaf's hash, which its path carries to the root
   cells[PCS_ROW_CELLS] := PCS_PAD
   cells[PCS_ROW_CELLS + 1] := 0
   cells[PCS_ROW_CELLS + 2] := PCS_CLOSE_HI
   let st ← spongeBlocks cells 6 1
-  let row ← B.stackBuf PCS_ROW
-  for p in [0:PCS_ROW / 2] do
-    let (lo, hi) ← splitLimbs cells[3 * p + 1]
-    row[2 * p] := cells[3 * p] + Y_SQ * lo
-    row[2 * p + 1] := hi + Y_TOWER * cells[3 * p + 2]
-  let acc ← B.stackBuf PCS_ROW
-  acc[0] := eqw[GEN ^ 0] * row[0]
-  for l in [1:PCS_ROW] do
-    acc[l] := acc[l - 1] + eqw[GEN ^ l] * row[l]
-  query[GEN ^ Q_FOLD] := acc[PCS_ROW - 1]
+  query[GEN ^ Q_FOLD] := (← extRowFold cells eqw PCS_ROW)
   let leaf ← B.shifted (← B.addr st) 0
   return leaf
 
@@ -171,11 +164,7 @@ inline_fn pcsMerge (leaf rec prev links xi tabs : Word) (d w : Nat) : Unit := do
   let owner ← hint_witness "pcs_owners"  -- advice, pinned by the three checks on the owner below
   assert log owner < log xi
   let orec ← val (links * (owner * GEN) ^ PCS_REC)
-  let reach ← B.stackBuf 1
-  reach[0] := GEN ^ d
-  -- log orec[REC_REST] < log (reach[0] g): the bound and its g⁻¹ multiple first, then the value
-  let bound ← val (reach[0] * GEN * INV_GEN)
-  discard <| B.rangeCheckK (← val orec[GEN ^ REC_REST]) bound
+  assert log orec[GEN ^ REC_REST] < d + 1
   let _again ← pcsParted (← val orec[GEN ^ REC_WINS]) wins tabs i (above + 1) b  -- for its checks: the value is not read
   let mut node ← pcsWalk leaf wins rec i
   if b ≠ 0 then
@@ -195,7 +184,7 @@ inline_fn pcsMerge (leaf rec prev links xi tabs : Word) (d w : Nat) : Unit := do
 
 /-- A query's path of w windows from its leaf's node, by its tie c to the path before it in position order, `prev`. Returns 0. -/
 guest_fn pcsPath (c w : Nat) (leaf rec prev links xi tabs cap flags : Word) : Ex := do
-  if c / 2 = 0 then
+  if c = PCS_TIE_FIRST ∨ c = PCS_TIE_CAP then
     pcsReach leaf rec prev xi cap flags c w
   else if c = PCS_TIE_SAME then
     pcsSame leaf rec prev w
@@ -347,7 +336,7 @@ guest_fn pcsLevel (base folds : Nat) (lv ls pt tabs : Word) : Unit := do
   let (rootLo, cursor) ← fsNext rate 0 (Shifted.of cursor)
   let (rootHi, cursor) ← fsNextCell rate 1 cursor
   let (sz, zFirst) ← squeeze fs0 rate 2
-  let zp ← vm_dispatch log musel with m < PCS_MUS => squeezePointFrom (m + PCS_MU_MIN) (Ex.act (Sponge.ptrVal (.state sz)), zFirst, ood)
+  let zp ← vm_dispatch log musel with m < PCS_MUS => squeezePointFrom (m + PCS_LEVEL_MU_MIN) (Ex.act (Sponge.ptrVal (.state sz)), zFirst, ood)
   let rate ← B.stackBuf 8
   let (oodY, cursor) ← fsNext rate 0 cursor
   let sq ← fsAbsorbNonce zp rate 1 (← val cursor[GEN ^ 0])
@@ -373,24 +362,15 @@ guest_fn pcsLevel (base folds : Nat) (lv ls pt tabs : Word) : Unit := do
   nxt[GEN ^ LV_ROOT_LO] := rootLo
   nxt[GEN ^ LV_ROOT_HI] := rootHi
 
-/-- The final polynomial scaled by the What_i normalizers of its basis elements, so a query evaluates it at the unnormalized W_i(x). Returns 0. -/
-guest_fn pcsFinalScaled (yr : Nat) (msg hs : Word) : Ex := do
-  let vanish := yr * (yr + 1) / 2
-  for c in [0:2 ^ yr] do
-    let mut sc : FW := 1
-    for i in [0:yr] do
-      if (c / 2 ^ i) % 2 = 1 then
-        sc ← fold (sc * arrWord VANISH_INVS_BY_COLS (vanish + i))
-    hs[GEN ^ c] := msg[GEN ^ c] * sc
-  return 0
-
-/-- `final_folds` on a final polynomial of yr variables, as an arm of a dispatch. Returns 0. -/
-guest_fn pcsFinalFolds (yr : Nat) (queries hs nG : Word) : Ex := do
+/-- The final level's n_g = g^n queries, each a check against the final polynomial of yr variables at `msg` (`final_folds`), which is scaled first (`scale_final_msg`). Returns 0. -/
+guest_fn pcsFinalFolds (yr : Nat) (queries msg nG : Word) : Ex := do
+  let hs ← B.heapBuf (2 ^ yr)
+  scaleFinalMsg msg hs yr (yr * (yr + 1) / 2)
   finalFolds.call yr queries hs nG
   return 0
 
-/-- The closing sumcheck over the final polynomial's yr variables, its challenges into `tail`. Returns the sponge and the claim after it. -/
-guest_fn pcsClosing (yr : Nat) (fs0 cursor claim tail : Word) : Word × Word := do
+/-- The closing sumcheck over the yr variables of the final polynomial at `msg`, its challenges into `tail`. Returns the claim after it and the polynomial at those challenges (`fold_final_msg`). -/
+guest_fn pcsClosing (yr : Nat) (fs0 cursor claim tail msg : Word) : Word × Word := do
   let mut fs0 := fs0
   let mut cursor := cursor
   let mut claim := claim
@@ -400,7 +380,8 @@ guest_fn pcsClosing (yr : Nat) (fs0 cursor claim tail : Word) : Word × Word := 
     cursor := cursorNext
     claim := claimNext
     tail[GEN ^ j] := r
-  return (fs0, claim)
+  let atTail ← foldFinalMsg.call yr msg tail
+  return (claim, atTail)
 
 set_option maxHeartbeats 4000000 in
 /-- The final level, from its record `lv` and its shape `ls`: its fold rounds, whose challenges go to `pt`; the final polynomial of yrsel = g^(variables - 1) variables and the query nonce; its positions and its tree, each query a check against the polynomial (`final_folds`); the closing sumcheck, whose challenges follow the level's in `pt`. Returns the closing claim and the final polynomial at the closing point. -/
@@ -414,7 +395,6 @@ guest_fn pcsFinal (lv ls pt tabs yrsel : Word) : Word × Word := do
   let nG ← val ls[GEN ^ LS_Q]
   let wsel ← val ls[GEN ^ LS_W]
   let finalMsg ← B.heapBuf (2 ^ PCS_YR_CAP)
-  let hs ← B.heapBuf (2 ^ PCS_YR_CAP)
   let queries ← B.heapBuf (4 * LIG_POS_CAP)
   assert log grindG < PCS_GRIND_ARMS
   assert log yrsel < PCS_YR_CAP
@@ -426,14 +406,12 @@ guest_fn pcsFinal (lv ls pt tabs yrsel : Word) : Word × Word := do
   let (word0, pow0, fs0, cursor) ← vm_dispatch log yrsel with y < PCS_YR_CAP => openingMessage (2 ^ (y + 1)) 1 (fs0, cursor, finalMsg)
   grindCheck pow0 (Shifted.of tabs) QUERY_GRIND_BITS
   let fs0 ← vm_dispatch log pair with p < PCS_PAIRS => levelPositions (arrInt PCS_PAIR_DEPTH p) (arrInt PCS_PAIR_CAP p) (word0, fs0, queries, tabs, sqzG)
-  let _scaled ← vm_dispatch log yrsel with y < PCS_YR_CAP => pcsFinalScaled (y + 1) (finalMsg, hs)
   let (r0, r1, r2) ← pcsTree.call 0 PCS_FOLD queries pt tabs nG ls[GEN ^ LS_CAP] wsel
   assert lv[GEN ^ LV_ROOT_LO] == r0 * Y_INV + r1 * Y_TOWER
   assert lv[GEN ^ LV_ROOT_HI] == r2
-  let _checked ← vm_dispatch log yrsel with y < PCS_YR_CAP => pcsFinalFolds (y + 1) (queries, hs, nG)
+  let _checked ← vm_dispatch log yrsel with y < PCS_YR_CAP => pcsFinalFolds (y + 1) (queries, finalMsg, nG)
   let tail : Shifted := ⟨pt, PCS_FOLD⟩
-  let (_fs, claim) ← vm_dispatch log yrsel with y < PCS_YR_CAP => pcsClosing (y + 1) (fs0, cursor, claim, tail)
-  let yrAtTail ← vm_dispatch log yrsel with y < PCS_YR_CAP => foldFinalMsg (y + 1) (finalMsg, tail)
+  let (claim, yrAtTail) ← vm_dispatch log yrsel with y < PCS_YR_CAP => pcsClosing (y + 1) (fs0, cursor, claim, tail, finalMsg)
   return (claim, yrAtTail)
 
 /-- The inverses of the subspace-vanishing values of mu columns, into `invs`. Returns 0. -/
@@ -486,10 +464,10 @@ guest_fn pcsGlued (lv ls pts pts1 acc : Word) : Unit := do
   assert log muG < PCS_MU_CAP
   assert log qb < PCS_QB_CAP
   assert log qr < RES_BATCH
-  let _filled ← vm_dispatch log musel with m < PCS_MUS => pcsVanishInvs (m + PCS_MU_MIN) (invs)
+  let _filled ← vm_dispatch log musel with m < PCS_MUS => pcsVanishInvs (m + PCS_LEVEL_MU_MIN) (invs)
   let (scaled, after, zero) ← pcsBasisRow.call pts row invs scale muG
-  let (h, hFold) ← vm_dispatch log musel with m < PCS_MUS => levelResidual (m + PCS_MU_MIN) (queries, row, lamInv, qb, qr)
-  let slow ← vm_dispatch log musel with m < PCS_MUS => pcsResidualSlow (m + PCS_MU_MIN) (arrInt PCS_SLOW_YR m) (queries, pts, lam, zero, qb, qr)
+  let (h, hFold) ← vm_dispatch log musel with m < PCS_MUS => levelResidual (m + PCS_LEVEL_MU_MIN) (queries, row, lamInv, qb, qr)
+  let slow ← vm_dispatch log musel with m < PCS_MUS => pcsResidualSlow (m + PCS_LEVEL_MU_MIN) (arrInt PCS_SLOW_YR m) (queries, pts, lam, zero, qb, qr)
   eqPrefixChain.call oc lam ood pts1 muG
   acc[GEN ^ 2] := acc[GEN ^ 0] + scaled * h + slow + oc[muG]
   acc[GEN ^ 3] := acc[GEN ^ 1] + scale * after * hFold
@@ -512,12 +490,12 @@ guest_fn pcsShape (i : Nat) (shape : Word) : Ex := do
     shape[GEN ^ (at_ + LS_W)] := GEN ^ (arrInt PCS_W il - 1)
     shape[GEN ^ (at_ + LS_CAP)] := GEN ^ (arrInt PCS_CAPD il - PCS_CAP_MIN)
     if l + 1 ≠ levels then
-      shape[GEN ^ (at_ + LS_MUSEL)] := GEN ^ (arrInt PCS_MU il - PCS_MU_MIN)
+      shape[GEN ^ (at_ + LS_MUSEL)] := GEN ^ (arrInt PCS_MU il - PCS_LEVEL_MU_MIN)
       shape[GEN ^ (at_ + LS_MU)] := GEN ^ arrInt PCS_MU il
   return 0
 
 set_option maxHeartbeats 4000000 in
-/-- One opening, of the claim whose record is `crec`, of nsel = g^(n - PCS_MIN_VARIABLES) variables: its root's five lanes at crec[0..5), its out-of-domain value at 5, its value at 6 and its transcript seed's three cells at 7, its point at `point` and its out-of-domain point at `oodp`. The opening's scalars are one hinted run, walked in protocol order. The closing check is lean_pcs_verifier's: the weight eq(point, .) + eps eq(oodp, .) at the closing point rotated left by level 0's folds, plus the glued claims' weights, times the final polynomial at the closing point, is the closing claim. Returns nothing. -/
+/-- One opening, of the claim whose record is `crec` (CR_ROOT, CR_OOD, CR_VALUE, CR_SEED), of nsel = g^(n - PCS_MIN_VARIABLES) variables, its point at `point` and its out-of-domain point at `oodp`. The opening's scalars are one hinted run, walked in protocol order. The closing check is lean_pcs_verifier's: the weight eq(point, .) + eps eq(oodp, .) at the closing point rotated left by level 0's folds, plus the glued claims' weights, times the final polynomial at the closing point, is the closing claim. Returns nothing. -/
 guest_fn pcsOpen (nsel crec point oodp tabs : Word) : Unit := do
   let shape ← B.heapBuf (PCS_HEAD + PCS_LS * PCS_MAX_LEVELS)
   let stream ← B.heapBuf PCS_STREAM_CAP
@@ -531,18 +509,16 @@ guest_fn pcsOpen (nsel crec point oodp tabs : Word) : Unit := do
   hint_witness stream[0:PCS_STREAM_CAP] "pcs_stream"  -- advice, bound word by word as the transcript absorbs it
   -- The sponge's first permutation takes the seed as its first lanes, from the zero state; the first challenge batches the claim with the commitment's out-of-domain claim.
   let sp ← B.stackBuf KECCAK_STATE
-  keccak_cells [crec[GEN ^ 7], crec[GEN ^ 8], crec[GEN ^ 9], 0] sp (final := false)
+  keccak_cells [crec[GEN ^ CR_SEED], crec[GEN ^ (CR_SEED + 1)], crec[GEN ^ (CR_SEED + 2)], 0] sp (final := false)
   let noRate ← B.stackBuf 8
   let (se, eps) ← squeeze sp noRate 0
   fsStore (Shifted.of chain) LV_FS 1 se
   chain[GEN ^ LV_CURSOR] := stream
-  chain[GEN ^ LV_CLAIM] := crec[GEN ^ 6] + eps * crec[GEN ^ 5]
-  chain[GEN ^ LV_ROOT_LO] := crec[GEN ^ 0] + Y_TOWER * crec[GEN ^ 1] + Y_SQ * crec[GEN ^ 2]
-  chain[GEN ^ LV_ROOT_HI] := crec[GEN ^ 3] + Y_TOWER * crec[GEN ^ 4]
+  chain[GEN ^ LV_CLAIM] := crec[GEN ^ CR_VALUE] + eps * crec[GEN ^ CR_OOD]
+  chain[GEN ^ LV_ROOT_LO] := crec[GEN ^ CR_ROOT] + Y_TOWER * crec[GEN ^ (CR_ROOT + 1)] + Y_SQ * crec[GEN ^ (CR_ROOT + 2)]
+  chain[GEN ^ LV_ROOT_HI] := crec[GEN ^ (CR_ROOT + 3)] + Y_TOWER * crec[GEN ^ (CR_ROOT + 4)]
   let levels : Shifted := ⟨shape, PCS_HEAD⟩
-  let lastCell ← B.stackBuf 1
-  lastCell[0] := shape[GEN ^ SH_MID] * GEN
-  let last := lastCell[0]
+  let last ← val (shape[GEN ^ SH_MID] * GEN)
   assert log last < PCS_MAX_LEVELS
   pcsLevel.call 1 PCS_FOLD_0 chain levels pt tabs
   for xl in mul_range GEN last carrying chain, levels, pt, tabs do

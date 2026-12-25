@@ -11,6 +11,7 @@ public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
 import LeanVM.Core.Memory.Eval
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 
 /-!
 # The statements before a conditional call
@@ -21,13 +22,13 @@ obligation at one of their conditional calls (`CoreMode.SemF`) names the events 
 a returning path there: the events of `before p body`, the conditional call's, the rest. Which
 statements lie before is a Bool test on the body (`isCall`, `isIf`, `isDisp`, decided by the kernel
 on the deployed body), and a statement of a block that falls through has its events on the path
-(`call_walk`, `callIf_walk`).
+(`callIf_walk`; `callS_mem_walk` of `opening_queries/SemWalk.lean` for a call).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_open
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.CoreMode.Own.opening_queries (callIf_mem)
+open LeanVM.Guest.CoreMode.Own.opening_queries (callIf_mem stmt_mem_walk)
 
 @[expose] public section
 
@@ -96,31 +97,10 @@ theorem mem_of_any {P : List Stmt} {q : Stmt → Bool} {t : Stmt} (hq : ∀ s, q
   rw [← hq s hqs]
   exact hs
 
-/-- **A statement of a block that falls through**: it fell through, and its events are the block's.
--/
-theorem stmt_walk {s : Stmt} : ∀ {ss : List Stmt} {es : List Ev}, walk σ ss = .fall es → s ∈ ss →
-    ∃ es1, walk1 σ s = .fall es1 ∧ ∀ e ∈ es1, e ∈ es
-  | [], _, _, hm => by simp at hm
-  | t :: ss, es, h, hm => by
-    rw [walk] at h
-    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall h
-    rcases List.mem_cons.mp hm with rfl | hm
-    · exact ⟨e1, h1, fun e he ↦ List.mem_append_left _ he⟩
-    · obtain ⟨es1, hs1, hsub⟩ := stmt_walk h2 hm
-      exact ⟨es1, hs1, fun e he ↦ List.mem_append_right _ (hsub e he)⟩
-
-/-- A call of a block that falls through is an event of it. -/
-theorem call_walk {ss : List Stmt} {es : List Ev} (h : walk σ ss = .fall es) {g : FnId}
-    {args rets : List V} (hm : Stmt.call g args rets ∈ ss) : Ev.call g args rets ∈ es := by
-  obtain ⟨es1, h1, hsub⟩ := stmt_walk h hm
-  rw [walk1_straight σ _ rfl, Out.fall.injEq] at h1
-  subst h1
-  exact hsub _ (List.mem_singleton_self _)
-
 /-- A conditional call of a block that falls through is entered where its condition is not zero. -/
 theorem callIf_walk {ss : List Stmt} {es : List Ev} (h : walk σ ss = .fall es) {c : V} {g : FnId}
     {args : List V} (hm : Stmt.callIf c g args ∈ ss) (hc : σ c ≠ 0) : Ev.call g args [] ∈ es := by
-  obtain ⟨es1, h1, hsub⟩ := stmt_walk h hm
+  obtain ⟨es1, h1, hsub⟩ := stmt_mem_walk h hm
   rw [walk1_straight σ _ rfl, Out.fall.injEq] at h1
   subst h1
   exact hsub _ (callIf_mem hc)

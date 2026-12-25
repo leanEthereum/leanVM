@@ -555,9 +555,9 @@ theorem sphincs_raw_claim (hm : MemOk rd)
   have hT := total_lt MF
   have hR := regions_eq σ
   have hc := cw.sphincs _ (MF.raws j hj).1
-  have e : rawSphincs σ wS j = wS (gen ^ j :: l3Args σ) := rfl
-  generalize wS (gen ^ j :: l3Args σ) = r at hc e
-  rw [l3Args, MF.spcov] at hc
+  have e : rawSphincs σ wS j = wS (gen ^ j :: rawSArgs σ) := rfl
+  generalize wS (gen ^ j :: rawSArgs σ) = r at hc e
+  rw [rawSArgs, MF.spcov] at hc
   obtain ⟨s, hbl, hl, hout⟩ := rawS_of_out hm hc
   have hsLSS := belowLog_lt (by omega) MF.lss hbl
   rw [MF.lxs, (MF.counts 2 (by simp)).1, ← pow_add, ← pow_add, loadHolds_mul_gen_pow,
@@ -592,9 +592,9 @@ theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hraw
   rw [List.mem_range, nRawS_eq] at hj
   have hc := cw.sphincs _ (MF.raws j hj).1
-  have e : rawSphincs σ wS j = wS (gen ^ j :: l3Args σ) := rfl
-  generalize wS (gen ^ j :: l3Args σ) = r at hc e
-  rw [l3Args, MF.spcov] at hc
+  have e : rawSphincs σ wS j = wS (gen ^ j :: rawSArgs σ) := rfl
+  generalize wS (gen ^ j :: rawSArgs σ) = r at hc e
+  rw [rawSArgs, MF.spcov] at hc
   obtain ⟨s, -, -, hout⟩ := rawS_of_out hm hc
   rw [e]
   rw [Sphincs.verify_eq_verifyWithKeccak]

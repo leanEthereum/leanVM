@@ -21,7 +21,7 @@ import LeanVM.Guest.B1.Main.RelAtInE
 `mTsR_withExact`. `main_every`: a valid node of `main` whose callees satisfy those predicates satisfies `Every`:
 `main`'s own computed hints pass `pinsAll` (`main_pinned`), `exponent_tables` is exact for free.
 
-`MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop4`), of the children's two loops' (`main_loop6`, exact for free, and `main_loop7`, exact where its `verify_sub` trees are: `L5E`), of the raw leanPCS statements' loop's (`main_loop5`, exact where its `verify_lean_pcs_statement` trees are) and of `main_loop3`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
+`MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop4`), of the children's two loops' (`main_loop6`, exact for free, and `main_loop7`, exact where its `verify_sub` trees are: `KidLoopsE`), of the raw leanPCS statements' loop's (`main_loop5`, exact where its `verify_lean_pcs_statement` trees are) and of `main_loop3`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
 (`main_loop0`, `main_loop1`, `main_loop2`, `statement_digest` for free).
 -/
 
@@ -108,26 +108,26 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest
 `main_loop4`, the raw leanPCS statements' loop and the children's two loops (`aggregate_claims`' is
 `mainGoalsRR_agE`). -/
 structure MainGoalsRE (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
-  l3 : (hm fs fp iv s w).nrx ≠ 0 →
+  rawX : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns []) p.withExact.P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
-  l4 : (hm fs fp iv s w).nrs ≠ 0 →
+  rawS : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       p.withExact.P3 ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)
-  lr : (hm fs fp iv s w).nrp ≠ 0 →
+  rawP : (hm fs fp iv s w).nrp ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).lpArgs 1) (Returns []) p.withExact.Pr b.Br
-  l5 : (hm fs fp iv s w).nc ≠ 0 →
+  kidSt : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
-      ((hm fs fp iv s w).l5Args 1) (Returns []) p.withExact.P5 b.B5
-  l6 : (hm fs fp iv s w).nc ≠ 0 →
+      ((hm fs fp iv s w).kidStArgs 1) (Returns []) p.withExact.P5 b.B5
+  kidPf : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
-      ((hm fs fp iv s w).l6Args 1) (Returns []) p.withExact.P6 b.B6
+      ((hm fs fp iv s w).kidPfArgs 1) (Returns []) p.withExact.P6 b.B6
 
 variable {fs cert fp iv s w}
 
@@ -142,12 +142,12 @@ theorem MainGoalsRR.withExact {SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
   clx := h.clx.andEvery (everyAll_exact (claim_list_digest_exactFree _ listFns5_mem)).everyOn
   cls := h.cls.andEvery (everyAll_exact (claim_list_digest_exactFree _ listFns5_mem)).everyOn
   clp := h.clp.andEvery (everyAll_exact (claim_list_digest_exactFree _ listFns3_mem)).everyOn
-  l3 := hE.l3
-  l4 := hE.l4
-  lr := hE.lr
+  rawX := hE.rawX
+  rawS := hE.rawS
+  rawP := hE.rawP
   dv := fun hn => (h.dv hn).andEvery (everyAll_exact da_verify_exactFree).everyOn
-  l5 := hE.l5
-  l6 := hE.l6
+  kidSt := hE.kidSt
+  kidPf := hE.kidPf
   ag := hag
 
 variable {bytecode : List K}
@@ -166,21 +166,21 @@ theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pws Pvs : ℕ → Tree → 
     clx := hR.clx
     cls := hR.cls
     clp := hR.clp
-    l1 := fun hn =>
-      (((hg.l1 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l1 hn rd hl hL t rets htn hv).andEvery
-        (everyAll_exact main_loop0_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩
-    l2 := fun hn =>
-      (((hg.l2 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l2 hn rd hl hL t rets htn hv).andEvery
-        (everyAll_exact main_loop1_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩
-    lp := fun hn =>
-      (((hg.lp hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.lp hn rd hl hL t rets htn hv).andEvery
-        (everyAll_exact main_loop2_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩
-    l3 := hR.l3
-    l4 := hR.l4
-    lr := hR.lr
+    dupX := fun hn =>
+      (((hg.dupX hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.dupX hn rd hl hL t rets htn hv).andEvery
+        (everyAll_exact dupX_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩
+    dupS := fun hn =>
+      (((hg.dupS hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.dupS hn rd hl hL t rets htn hv).andEvery
+        (everyAll_exact dupS_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩
+    dupP := fun hn =>
+      (((hg.dupP hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.dupP hn rd hl hL t rets htn hv).andEvery
+        (everyAll_exact dupP_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩
+    rawX := hR.rawX
+    rawS := hR.rawS
+    rawP := hR.rawP
     dv := hR.dv
-    l5 := hR.l5
-    l6 := hR.l6
+    kidSt := hR.kidSt
+    kidPf := hR.kidPf
     ag := hR.ag
     st := (hg.st.toR.andEvery (everyAll_exact statement_digest_exactFree).everyOn).mono le_rfl
       fun _ _ h => ⟨trivial, h.2⟩ }

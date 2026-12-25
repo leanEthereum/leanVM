@@ -24,7 +24,7 @@ PTRS = {'aggregate_claims_loop0': (
 EXP_FACTS = _F.lean_def('aggregate_claims', 'Data', 'expFacts')
 
 # its bound in `Count/Static.lean`, a constant and a slope in `n` (`count_static`): order, kind, Lean name
-STATIC = {'aggregate_claims': (6, 'agg', 'Agg')}
+STATIC = {'aggregate_claims': (8, 'agg', 'Agg')}
 
 
 def count_static(n, kind, N, certs, OPS, opdef, hcf):

@@ -26,16 +26,15 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F192;
 use std::sync::{Mutex, PoisonError};
 
-/// The weight of a raw leanPCS opening in a node's size budget: a sixteenth of it, so that a statement of the most
-/// claims fits one node.
-pub(super) const RAW_PCS_WEIGHT: usize = 12_500;
-const _: () = assert!(RAW_PCS_WEIGHT * lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT <= NODE_BUDGET);
-
 /// The most a node weighs.
 const NODE_BUDGET: usize = 200_000;
 
-/// The most raw leanPCS openings of a node, which the budget admits and the guest checks (`PCS_MAX_OPENINGS`).
-pub(super) const MAX_RAW_PCS_OPENINGS: usize = NODE_BUDGET / RAW_PCS_WEIGHT;
+/// The most raw leanPCS openings of a node, which the guest checks (`PCS_MAX_OPENINGS`): a statement of the most claims
+/// fits one node.
+pub(super) const MAX_RAW_PCS_OPENINGS: usize = lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT;
+
+/// The weight of a raw leanPCS opening in a node's size budget, which admits [`MAX_RAW_PCS_OPENINGS`] of them.
+const RAW_PCS_WEIGHT: usize = NODE_BUDGET / MAX_RAW_PCS_OPENINGS;
 
 /// Aggregate leanXMSS and leanSPHINCS signatures, leanPCS openings, blobs and the claims of child proofs, also
 /// returning the prover's statistics (what the CLI's benchmarks report).
@@ -157,9 +156,9 @@ pub fn aggregate(
         children,
         declare,
     )?;
-    if cover.lean_xmss.signers.is_empty()
-        && cover.lean_sphincs.signers.is_empty()
-        && cover.lean_pcs.signers.is_empty()
+    if cover.lean_xmss.declared.is_empty()
+        && cover.lean_sphincs.declared.is_empty()
+        && cover.lean_pcs.declared.is_empty()
         && da_root.is_none()
     {
         return Err(AggregateError::InvalidInput("nothing to publish"));
@@ -207,13 +206,13 @@ pub fn aggregate(
     hints.push(
         "meta",
         vec![
-            count(cover.lean_xmss.signers.len()),
+            count(cover.lean_xmss.declared.len()),
             count(cover.lean_xmss.dups.len()),
             count(raw_lean_xmss.len()),
-            count(cover.lean_sphincs.signers.len()),
+            count(cover.lean_sphincs.declared.len()),
             count(cover.lean_sphincs.dups.len()),
             count(raw_lean_sphincs.len()),
-            count(cover.lean_pcs.signers.len()),
+            count(cover.lean_pcs.declared.len()),
             count(cover.lean_pcs.dups.len()),
             count(raw_lean_pcs.len()),
             count(children.len()),
@@ -227,9 +226,9 @@ pub fn aggregate(
     let sphincs_entry = |claim| lean_sphincs_claim_cells(claim).to_vec();
     let pcs_entry = |statement| lean_pcs_cells(statement).to_vec();
     let lists: [Vec<Vec<F192>>; 3] = [
-        cover.lean_xmss.signers.iter().map(xmss_entry).collect(),
-        cover.lean_sphincs.signers.iter().map(sphincs_entry).collect(),
-        cover.lean_pcs.signers.iter().map(pcs_entry).collect(),
+        cover.lean_xmss.declared.iter().map(xmss_entry).collect(),
+        cover.lean_sphincs.declared.iter().map(sphincs_entry).collect(),
+        cover.lean_pcs.declared.iter().map(pcs_entry).collect(),
     ];
     for list in lists {
         if !list.is_empty() {
@@ -370,9 +369,9 @@ pub fn aggregate(
     hints.push("da_pick", vec![count(da_pick)]);
 
     let claims = AggregateClaims {
-        lean_xmss: cover.lean_xmss.signers,
-        lean_sphincs: cover.lean_sphincs.signers,
-        lean_pcs: cover.lean_pcs.signers,
+        lean_xmss: cover.lean_xmss.declared,
+        lean_sphincs: cover.lean_sphincs.declared,
+        lean_pcs: cover.lean_pcs.declared,
         da_commitment: da_root,
     };
     #[cfg(test)]

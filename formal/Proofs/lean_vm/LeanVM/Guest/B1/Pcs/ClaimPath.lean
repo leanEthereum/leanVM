@@ -95,7 +95,7 @@ theorem walk_selBr {σ : Val} {C : CallRel} {rd : Reader} {x r n : ℕ} {b : Boo
     {body pre : List Stmt} {vs : List V} (hb : body = pre ⧺ [.ret vs])
     (harm : Memory.armLeL x n pre = true) (hbr : Digest.brFlatL (Memory.selL x r pre) = true)
     (hite : (Memory.selL x r pre).all (iteOkB cnd) = true) (hc : σ cnd = 0 ↔ b = true)
-    (hdo : (brPath b (Memory.selL x r pre)).all noDispB = true) {next : Prop}
+    (hdo : (brPath b (Memory.selL x r pre)).all (dispIn []) = true) {next : Prop}
     {kret : List E → Prop} (hsat : (walk σ body).Sat C rd σ next kret) :
     walk σ body = .ret ((brPath b (Memory.selL x r pre)).flatMap (flEvs σ)) vs := by
   subst hb
@@ -106,7 +106,7 @@ theorem walk_selBr {σ : Val} {C : CallRel} {rd : Reader} {x r n : ℕ} {b : Boo
   rw [← Memory.walk_append, ← Memory.walk_append] at ho
   have hsel := selL_brPath hc _ hite
   have hw := Digest.walk_selL_ret σ vs (Memory.selL x r pre) hbr
-    (by rw [hsel]; exact dispOk_noDisp hdo)
+    (by rw [hsel]; exact dispOk_of_noDisp hdo)
   rw [hsel] at hw
   rcases ho with e | e
   · rw [← e, hw]
@@ -151,7 +151,7 @@ theorem claim_br : ((List.range 17).all fun r ↦ Digest.brFlatL (Memory.selL 0 
 /-- The flat list is flat, without a dispatch, a load in a branch or a `frameAddr`. -/
 theorem claim_flat : ((List.range 17).all fun r ↦ [true, false].all fun b ↦
     (claimPath r b).all Core.Stmt.flat && (claimPath r b).all Digest.flatND &&
-      (claimPath r b).all noDispB && (claimPath r b).all noLoadIte &&
+      (claimPath r b).all (dispIn []) && (claimPath r b).all noLoadIte &&
       ((claimPath r b).filterMap Main.Stmt.addrS).isEmpty) = true := by
   decide +kernel
 

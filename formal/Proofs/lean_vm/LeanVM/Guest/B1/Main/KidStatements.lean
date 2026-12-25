@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.Loop4
+  LeanVM.Guest.B1.Main.KidStatements
 
   B1 for `main_loop6`, the children's statements' loop: its body checked by evaluation.
 -/
@@ -19,8 +19,8 @@ import LeanVM.Guest.Data.ValNames.main_loop6
 
 Child `c`, its three counts addresses of the memory (`assert_gpow`), its DA digest hinted at
 `da_digests · c^2`, its three lists rebuilt (`child_claim_list_digest`, a leanPCS statement three cells an
-entry), its statement's digest stored at `child_pi · c^2`: `l5Ok`, by evaluation. `main_loop7` checks its proof (`Loop5`). `l5Pre`,
-`l5Tail`, `l5_body`: its body.
+entry), its statement's digest stored at `child_pi · c^2`: `kidStOk`, by evaluation. `main_loop7` checks its proof (`Loop5`). `kidStPre`,
+`kidStTail`, `kidSt_body`: its body.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -31,7 +31,7 @@ open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-def l5Ok (fn : Fn) : Bool :=
+def kidStOk (fn : Fn) : Bool :=
   let P := loopPre fn
   let A := atomsIn P
   loopShapeF fn fn_idx% «main_loop6» &&
@@ -63,13 +63,13 @@ def l5Ok (fn : Fn) : Bool :=
   isMul A (.n (val% «main_loop6» "s21#1")) (.n (val% «main_loop6» "written")) (.n (val% «main_loop6» "xc")) &&
   isLoad A (.n (val% «main_loop6» "s21#0")) (.n (val% «main_loop6» "s21#1")) 1
 
-theorem l5_ok : l5Ok fn% «main_loop6» = true := by decide +kernel
+theorem kidSt_ok : kidStOk fn% «main_loop6» = true := by decide +kernel
 
-theorem l5_idx : coreProgram.find? fn_idx% «main_loop6» = some fn% «main_loop6» :=
+theorem kidSt_idx : coreProgram.find? fn_idx% «main_loop6» = some fn% «main_loop6» :=
   find% «main_loop6»
 
 /-- `main_loop6`'s statements before its tail call. -/
-def l5Pre : List Stmt := [
+def kidStPre : List Stmt := [
     .atom (.mul (.n (val% «main_loop6» "base~0")) (.n (val% «main_loop6» "written")) (.n (val% «main_loop6» "xc"))),
     .atom (.load (.n (val% «main_loop6» "base")) (.n (val% «main_loop6» "base~0")) 0),
     .atom (.hint (.witness "child_meta" (.stack [.n (val% «main_loop6» "child_meta[0]"), .n (val% «main_loop6» "child_meta[1]"), .n (val% «main_loop6» "child_meta[2]")]))),
@@ -113,12 +113,12 @@ def l5Pre : List Stmt := [
     .atom (.mul (.n (val% «main_loop6» "s23#4")) (.n (val% «main_loop6» "xc")) (.n (val% «main_loop6» "s23#3")))]
 
 /-- `main_loop6`'s tail call. -/
-def l5Tail : Stmt :=
+def kidStTail : Stmt :=
   .callIf (.n (val% «main_loop6» "s23#2")) fn_idx% «main_loop6»
     [.n (val% «main_loop6» "s23#4"), .n (val% «main_loop6» "bound"), .n (val% «main_loop6» "written"), .n (val% «main_loop6» "lx_table"), .n (val% «main_loop6» "cover"), .n (val% «main_loop6» "lx_slots_g"), .n (val% «main_loop6» "lean_sphincs_table"), .n (val% «main_loop6» "sp_cover"), .n (val% «main_loop6» "lean_sphincs_slots_g"), .n (val% «main_loop6» "pc_table"), .n (val% «main_loop6» "pc_cover"), .n (val% «main_loop6» "pc_slots_g"), .n (val% «main_loop6» "child_carried"), .n (val% «main_loop6» "da_digests"), .n (val% «main_loop6» "iv_0"), .n (val% «main_loop6» "iv_1"), .n (val% «main_loop6» "child_pi")]
 
-kernel_rfl l5_body :
-    Fn.body fn% «main_loop6» = l5Pre ++ [l5Tail, .ret []]
+kernel_rfl kidSt_body :
+    Fn.body fn% «main_loop6» = kidStPre ++ [kidStTail, .ret []]
 
 end
 end LeanVM.Guest.B1.Main

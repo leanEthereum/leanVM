@@ -15,13 +15,13 @@ import Mathlib.Tactic.NormNum
 /-!
 # A claim's bytes, a lane at a time
 
-`pcs_claim` (`lean_ethereum.py`) lays a claim's bytes out in cells, sixteen bytes a cell, from
+`pcs_claim` (`LeanVM/Guest/Program/`) lays a claim's bytes out in cells, sixteen bytes a cell, from
 pieces of the root's lanes and of the elements. Here the bytes are a list of numbers below `256`
 (`claimDigits`), lane `k` the number of its eight bytes from `8 k` (`chunkNat`), and the cells
 those of the lanes two at a time (`cellsOfDigits`).
 
 * `cellsBytes_cellsOfDigits`: the cells' bytes are the digits', then zeros up to a whole cell;
-* `claimBytes_eq_digits`: a claim's bytes are `claimDigits` of its root's words and its elements;
+* `encode_eq_digits`: a claim's bytes are `claimDigits` of its root's words and its elements;
 * `chunkNat_claim_head`: lanes `0` to `5`, from the root's lanes and the first element;
 * `chunkNat_claim_q`, `chunkNat_claim_r`, `chunkNat_claim_s`, `chunkNat_claim_last`: an element's
   lanes, from its pieces (`pNat`, `qNat`, `rNat`, `sNat`, with `elementPieces_nat`);
@@ -183,11 +183,11 @@ theorem wordBytes_eq_digits (w : UInt64) : wordBytes w = (digits8 w.toNat).map U
 
 /-- **A claim's bytes are its digits**: those of its root's words and of its elements, the
 out-of-domain value, the point and the value. -/
-theorem claimBytes_eq_digits (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) :
-    claimBytes commitment claim =
-      (claimDigits n (commitment.root.toList.map UInt64.toNat)
-        (commitment.oodValue :: (claim.point.toList ++ [claim.value]))).map UInt8.ofNat := by
-  rw [claimBytes_eq, claimDigits]
+theorem encode_eq_digits {n : ℕ} (claim : PcsClaim) (hsz : claim.point.length = n) :
+    claim.encode =
+      (claimDigits n (claim.commitment.root.toList.map UInt64.toNat)
+        (claim.commitment.ood :: (claim.point ++ [claim.value]))).map UInt8.ofNat := by
+  rw [claim.encode_eq, hsz, claimDigits]
   simp only [List.map_cons, List.map_append, List.map_flatMap, List.flatMap_map,
     ← wordBytes_eq_digits, ← elementBytes_eq_digits]
   rfl

@@ -177,7 +177,7 @@ theorem ppMerge_ties (hκ : κ ≤ 32) (hrd : rd = L.read) {d w cd : ℕ} (hw4 :
     (hpre.inTree _ (List.getElem_mem hk)) hW (hprec.winsRun l1)
   rw [hlev] at hparts
   -- the owner, an earlier path
-  unfold ppOwnerT at hO
+  unfold ppOwnerT ppOwnerHint ppOwnerA at hO
   rw [blockOkC_append] at hO
   obtain ⟨hOa, hOp⟩ := hO
   have o1 : σ (.n (ppOwner d + 1)) = oqGInv :=
@@ -263,7 +263,7 @@ theorem ppPart_arm {d w cd q : ℕ} (hd : d < qw * w) (hb : ppB d ≠ 0)
         pwTop σ ppLeaf (ppMergeK d) (ppI w d) := by
   obtain ⟨-, hiw, hbq, -⟩ := tieLevel' hd
   have hbq6 : ppB d < 6 := hbq
-  unfold ppPartT at hB
+  unfold ppPartT ppPartQ ppPartD ppPartArg at hB
   rw [ite_eq_right hb] at hB
   simp only [blockOkC_append] at hB
   obtain ⟨⟨⟨hsel, -⟩, hnode⟩, hdisp⟩ := hB
@@ -520,7 +520,7 @@ theorem ppMerge_sound {d w cd : ℕ} (hw4 : w ≤ 4) (hd : d < qw * w)
           List.take_of_length_le (by rw [hs2]; exact hbq.le)]
         refine ⟨?_, RunIf.of_low (k' := pathWindow q (ppI w d)) (hrun hb0)
           (by rw [hs2, Nat.mod_mod])⟩
-        unfold ppPartT at hpartB
+        unfold ppPartT ppPartQ ppPartD ppPartArg at hpartB
         rw [ite_eq_right hb0] at hpartB
         exact hpartB.atom (a := .load (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))) ppRec
           (ppI w d)) (by simp)

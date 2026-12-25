@@ -36,6 +36,29 @@ def logGTWith (lanes : List ℕ) (x : E) (bound : ℕ) : ℕ :=
 
 theorem logGTWith_gLanes : logGTWith gLanes = logGT := rfl
 
+/-- An index `idxBelow` finds among `m > 0` entries counted from `i` is below `i + m`. -/
+private theorem idxBelow_lt (w : ℕ) : ∀ (tab : List ℕ) (i m : ℕ), 0 < m → idxBelow w tab i m < i + m
+  | [], _, _, hm => by simp only [idxBelow]; omega
+  | _ :: _, _, 0, hm => absurd hm (by omega)
+  | t :: ts, i, m + 1, _ => by
+    simp only [idxBelow]
+    split
+    · omega
+    · rcases m with _ | m
+      · cases ts <;> simp only [idxBelow] <;> omega
+      · have := idxBelow_lt w ts (i + 1) (m + 1) (by omega)
+        omega
+
+/-- The exponent `logGTWith` finds is below its bound. -/
+theorem logGTWith_lt (lanes : List ℕ) (x : E) {b : ℕ} (hb : 0 < b) : logGTWith lanes x b < b := by
+  unfold logGTWith
+  split
+  · simpa using idxBelow_lt _ lanes 0 b hb
+  · exact hb
+
+/-- The exponent `logGT` finds is below its bound. -/
+theorem logGT_lt (x : E) {b : ℕ} (hb : 0 < b) : logGT x b < b := logGTWith_lt gLanes x hb
+
 theorem lane_toNat_inj {a b : K} : a.lane.toNat = b.lane.toNat ↔ a = b := by
   constructor
   · intro h

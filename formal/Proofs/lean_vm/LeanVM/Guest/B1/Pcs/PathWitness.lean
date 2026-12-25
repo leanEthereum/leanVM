@@ -12,7 +12,6 @@ import LeanVM.Guest.B1.Pcs.PathSound
 import LeanVM.Guest.B1.Pcs.PathReach
 import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Guest.B1.Pcs.SameDigest
-import LeanVM.Guest.B1.Pcs.ShakeWitness
 import LeanVM.Guest.B1.Pcs.Walk
 import LeanVM.Guest.B1.Pcs.Shake
 import LeanVM.Guest.B1.Opening.QueriesFlat
@@ -64,19 +63,19 @@ node above the frames before along its own siblings, `k` the position's bits fro
 theorem FramesAlong.snoc {d : Digest320} {q : ℕ} {fs : List (ℕ × ℕ × Val)}
     {s1 : List Digest320} (h : FramesAlong d q fs s1) {k levels : ℕ} {τ : Val}
     (hn : ∀ r ≤ levels, shakeNodeIn k r τ =
-      climbNode (climbNode d q s1 s1.length) k (shakeSibs k levels τ) r)
+      climbNode (climbNode d q s1 s1.length) k (frameSibs k levels τ) r)
     (hk : k % 2 ^ levels = q / 2 ^ s1.length % 2 ^ levels) :
-    FramesAlong d q (fs ++ [(k, levels, τ)]) (s1 ++ shakeSibs k levels τ) := by
+    FramesAlong d q (fs ++ [(k, levels, τ)]) (s1 ++ frameSibs k levels τ) := by
   obtain ⟨hS, hN, hF⟩ := h
   refine ⟨?_, ?_, fun f hf ↦ ?_⟩
-  · rw [List.flatMap_append, hS, List.flatMap_singleton, frameSibs_eq]
+  · rw [List.flatMap_append, hS, List.flatMap_singleton]
   · rw [List.flatMap_append, hN, List.flatMap_singleton, frameNodes_eq, List.length_append,
-      length_shakeSibs, List.range_add, List.map_append, List.map_map]
+      length_frameSibs, List.range_add, List.map_append, List.map_map]
     refine congrArg₂ (· ++ ·) (List.map_congr_left fun l hl ↦ ?_)
       (List.map_congr_left fun r hr ↦ ?_)
     · exact (climbNode_prefix d q s1 _ (List.mem_range.mp hl)).symm
     · show shakeNodeIn k (r + 1) τ =
-        climbNode d q (s1 ++ shakeSibs k levels τ) (s1.length + (r + 1))
+        climbNode d q (s1 ++ frameSibs k levels τ) (s1.length + (r + 1))
       exact (hn (r + 1) (List.mem_range.mp hr)).trans
         (climbNode_split d q s1 _ (List.mem_range.mp hr) hk).symm
   · cases fs with
@@ -142,7 +141,7 @@ theorem walkFrames_along {F : FrameMap} (hU : UnfoldsVP coreProgram rd C F) {win
             [σ (.n (pwRun c w))])] := by
       simp only [walkFrames, List.range_succ, List.map_append, List.map_cons, List.map_nil]
     have e2 : pwSibs F σ ppLeaf c (w + 1) = pwSibs F σ ppLeaf c w ++
-        shakeSibs (logGT (σ (.n (pwAt c w))) 64) 6
+        frameSibs (logGT (σ (.n (pwAt c w))) 64) 6
           (F (shakeWindowNames.getD (logGT (σ (.n (pwAt c w))) 64) 0) [σ (pwUp ppLeaf c w)]
             [σ (.n (pwRun c w))]) := by
       simp only [pwSibs, List.range_succ, List.flatMap_append, List.flatMap_cons,
@@ -328,15 +327,15 @@ public theorem pathBodySound : PathBodySound pathWitness := by
         generalize V (shakePartNames.getD a 0)
           [σ (if ppI w d = 0 then ppLeaf else .n (ppPartV (ppB d) (ppMergeX d w) + 6))]
           [σ (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w)))] = τ at hrun hN hpart
-        have hs2 : (shakeSibs (partBits a) (partLevels a) τ).length = ppB d := by
-          rw [length_shakeSibs, hlv]
+        have hs2 : (frameSibs (partBits a) (partLevels a) τ).length = ppB d := by
+          rw [length_frameSibs, hlv]
         have hF := hF1.snoc (k := partBits a) (levels := partLevels a) (τ := τ)
           (fun r hr ↦ by rw [hW1.1]; exact hN _ hnode r hr)
           (by rw [hW1.1, hbits, hlv, pathWindow, Nat.mod_mod,
             Nat.mod_mod_of_dvd _ (pow_dvd_pow 2 hbq.le)])
         have e := pathWitness_eq (rd := rd) (o := o)
           (sibs := pwSibs V σ ppLeaf (ppMergeK d) (ppI w d) ++
-            shakeSibs (partBits a) (partLevels a) τ)
+            frameSibs (partBits a) (partLevels a) τ)
           (by rw [List.length_append, hW1.1, hs2, hh, hlev]) ho
           (by rw [hpf, hpart]; exact hF)
           (fun he ↦ by

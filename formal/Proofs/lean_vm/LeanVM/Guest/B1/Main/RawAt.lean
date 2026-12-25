@@ -41,17 +41,17 @@ words are among `Lin`'s.
 the coverage word at `cv + X + slot j` is `g^(nrx + j)`, the claim at `tb + CLAIM_CELLS · slot j`,
 the window table at `bb`.
 
-`main_loop3` places nothing (`raw3_pure`: its prelude and epilogue by evaluation, its inline
+`main_loop3` places nothing (`rawX_pure`: its prelude and epilogue by evaluation, its inline
 leanXMSS check `Sig.xSeg` a leaf); on such a memory it runs by a tree loading from `Lin` only
 (`rawX_relIn`, by induction from the last iteration and `relIn_of_walk`), from every counter below
-the count, with the arguments `main` passes (`l2ArgsAt`).
+the count, with the arguments `main` passes (`rawXArgsAt`).
 
-An iteration (`rawX_step`) starts from `l2σ`, every value outside the check (parameters, prelude
-`l2PreT`, epilogue `l2PostT`: `Guest/Program`); the check's completeness
+An iteration (`rawX_step`) starts from `rawXσ`, every value outside the check (parameters, prelude
+`rawXPreT`, epilogue `rawXPostT`: `Guest/Program`); the check's completeness
 (`Sig.verify_lean_xmss_complete`) changes only its own values, `xLo ..< xHi`, so the prelude and
 the epilogue still hold (`offSeg`); its loads are the cover word and the claim's words
-(`l2_loads`, by `Lift.loop2Seg_leafOk` for the check),
-its one call the next iteration (`l2_relIn_of_body`).
+(`rawX_loads`, by `Lift.rawXSeg_leafOk` for the check),
+its one call the next iteration (`rawX_relIn_of_body`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -118,14 +118,11 @@ theorem guard_taken {i n : ℕ} (hn : n < 2 ^ 34) (hi : i + 1 ≤ n) :
 
 /-! ## `main_loop3` -/
 
-theorem find_loop2' : coreProgram.find? fn_idx% «main_loop3» = some fn% «main_loop3» :=
-  find% «main_loop3»
+theorem rawX_params : (fn% «main_loop3»).params = (List.range 5).map V.n := by decide +kernel
 
-theorem l2_params : (fn% «main_loop3»).params = (List.range 5).map V.n := by decide +kernel
-
-/-- `main_loop3`'s prelude (`l2Pre`): the slot hinted, range-checked below the region,
+/-- `main_loop3`'s prelude (`rawXPre`): the slot hinted, range-checked below the region,
 `cover[g^s] = x`, the signer `lx_table · g^(5s)`. -/
-def l2PreT : List Stmt := [
+def rawXPreT : List Stmt := [
   .atom (.hint (.witness "raw_index" (.stack [.n (val% «main_loop3» "idx")]))),
   .atom (.const (.n (val% «main_loop3» "s1#0")) (word 9223372036854775821 0)),
   .atom (.mul (.n (val% «main_loop3» "s1#1")) (.n (val% «main_loop3» "lx_slots_g")) (.n (val% «main_loop3» "s1#0"))),
@@ -138,8 +135,8 @@ def l2PreT : List Stmt := [
   .atom (.mul (.n (val% «main_loop3» "s3#2")) (.n (val% «main_loop3» "s3#1")) (.n (val% «main_loop3» "idx"))),
   .atom (.mul (.n (val% «main_loop3» "s3#3")) (.n (val% «main_loop3» "lx_table")) (.n (val% «main_loop3» "s3#2")))]
 
-/-- `main_loop3`'s epilogue (`l2Post`): the next counter and the self-call. -/
-def l2PostT : List Stmt := [
+/-- `main_loop3`'s epilogue (`rawXPost`): the next counter and the self-call. -/
+def rawXPostT : List Stmt := [
   .atom (.const (.n (val% «main_loop3» "s5#0")) (word 2 0)),
   .atom (.mul (.n (val% «main_loop3» "s5#1")) (.n (val% «main_loop3» "xi")) (.n (val% «main_loop3» "s5#0"))),
   .atom (.add (.n (val% «main_loop3» "s5#2")) (.n (val% «main_loop3» "s5#1")) (.n (val% «main_loop3» "bound"))),
@@ -150,20 +147,20 @@ def l2PostT : List Stmt := [
       .n (val% «main_loop3» "cover"), .n (val% «main_loop3» "lx_table")],
   .ret []]
 
-theorem l2Pre_eq : l2Pre = l2PreT := by kernel_rfl
+theorem rawXPre_eq : rawXPre = rawXPreT := by kernel_rfl
 
-theorem l2Post_eq : l2Post = l2PostT := by kernel_rfl
+theorem rawXPost_eq : rawXPost = rawXPostT := by kernel_rfl
 
-theorem l2Seg_eq : l2Seg = Sig.xSeg := rfl
+theorem rawXSeg_eq : rawXSeg = Sig.xSeg := rfl
 
 /-- The arguments `main` passes `main_loop3` at the counter `g^i`. -/
-def l2ArgsAt (i nrx X cv tb : ℕ) : List E :=
+def rawXArgsAt (i nrx X cv tb : ℕ) : List E :=
   [gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb]
 
 /-- `main_loop3`'s valuation at the counter `g^i`, outside the check (`xLo ..< xHi`): its
 parameters, its prelude's values (slot `s`, its range check, the cover word's pointer, the
 signer `lx_table · (g^s)^2`), its epilogue's (the next counter and the self-call's guard). -/
-noncomputable def l2σ (rd : Reader) (i nrx X cv tb s : ℕ) : Val := fun v =>
+noncomputable def rawXσ (rd : Reader) (i nrx X cv tb s : ℕ) : Val := fun v =>
   if v.idx < 5 then [gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb].getD v.idx 0
   else if v.idx < Sig.xLo then
     [gen ^ s, ginvW, gen ^ X * ginvW, gen ^ (X - 1 - s), (rd (addressOfIndex s)).getD 0,
@@ -175,36 +172,36 @@ noncomputable def l2σ (rd : Reader) (i nrx X cv tb s : ℕ) : Val := fun v =>
       gen ^ i * word 2 0].getD (v.idx - Sig.xHi) 0
   else 0
 
-theorem l2σ_params (rd : Reader) (i nrx X cv tb s : ℕ) :
-    (fn% «main_loop3»).params.map (l2σ rd i nrx X cv tb s) = l2ArgsAt i nrx X cv tb := by
-  rw [l2_params]; rfl
+theorem rawXσ_params (rd : Reader) (i nrx X cv tb s : ℕ) :
+    (fn% «main_loop3»).params.map (rawXσ rd i nrx X cv tb s) = rawXArgsAt i nrx X cv tb := by
+  rw [rawX_params]; rfl
 
 /-- The values of a block lie off the check's, `xLo ..< xHi`. -/
 def offSeg (ss : List Stmt) : Bool :=
   (Stmt.valsList ss).all fun v => decide (v.idx < Sig.xLo) || decide (Sig.xHi ≤ v.idx)
 
-/-- `main_loop3`'s epilogue holds at `l2σ`, the self-call's next iteration in `C`. -/
-theorem l2Post_holds {C : CallRel} {rd : Reader} {i nrx X cv tb s : ℕ} (hnrx : nrx < 2 ^ 34)
-    (hi : i < nrx) (hnext : i + 1 < nrx → C fn_idx% «main_loop3» (l2ArgsAt (i + 1) nrx X cv tb) []) :
-    Stmt.HoldsList C rd (l2σ rd i nrx X cv tb s) l2PostT False (fun rs => rs = []) := by
-  simp only [l2PostT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, l2σ,
+/-- `main_loop3`'s epilogue holds at `rawXσ`, the self-call's next iteration in `C`. -/
+theorem rawXPost_holds {C : CallRel} {rd : Reader} {i nrx X cv tb s : ℕ} (hnrx : nrx < 2 ^ 34)
+    (hi : i < nrx) (hnext : i + 1 < nrx → C fn_idx% «main_loop3» (rawXArgsAt (i + 1) nrx X cv tb) []) :
+    Stmt.HoldsList C rd (rawXσ rd i nrx X cv tb s) rawXPostT False (fun rs => rs = []) := by
+  simp only [rawXPostT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, rawXσ,
     Sig.xLo, Sig.xHi]
   simp only [Nat.reduceLT, Nat.reduceLeDiff, Nat.reduceSub, ite_false, ite_true,
     List.getD_cons_zero, List.getD_cons_succ, le_refl, true_and, and_true]
   refine ⟨by rw [word_gen, gen_pow_mul_gen]; exact gen_pow_add_isInK _ _, fun hne => ?_⟩
   have hne' := of_decide_eq_true ((guard_taken hnrx (by omega)).symm.trans (decide_eq_true hne))
   have := hnext (by omega)
-  rw [l2ArgsAt] at this
+  rw [rawXArgsAt] at this
   rw [word_gen, gen_pow_mul_gen]
   exact this
 
-/-- `main_loop3`'s prelude holds at `l2σ`: the slot's range check, the cover word. -/
-theorem l2Pre_holds {C : CallRel} {nrx X cv tb : ℕ} {Lin : Layout} (D : RawXData nrx X cv tb Lin)
+/-- `main_loop3`'s prelude holds at `rawXσ`: the slot's range check, the cover word. -/
+theorem rawXPre_holds {C : CallRel} {nrx X cv tb : ℕ} {Lin : Layout} (D : RawXData nrx X cv tb Lin)
     (hX : X ≤ 2 ^ 23) {rd : Reader} (hl : LowDef 23 rd) (hL : MemL rd Lin) {i : ℕ} (hi : i < nrx)
     {next : Prop} (hn : next) :
-    Stmt.HoldsList C rd (l2σ rd i nrx X cv tb (D.slot i)) l2PreT next (fun rs => rs = []) := by
+    Stmt.HoldsList C rd (rawXσ rd i nrx X cv tb (D.slot i)) rawXPreT next (fun rs => rs = []) := by
   have hs := D.slot_lt i hi
-  simp only [l2PreT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, l2σ, Sig.xLo]
+  simp only [rawXPreT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, rawXσ, Sig.xLo]
   simp only [Nat.reduceLT, Nat.reduceSub, ite_false, ite_true,
     List.getD_cons_zero, List.getD_cons_succ, true_and]
   refine ⟨⟨low_read hl (by omega), ?_, low_read hl (by omega)⟩, ?_, hn⟩
@@ -213,15 +210,15 @@ theorem l2Pre_holds {C : CallRel} {nrx X cv tb : ℕ} {Lin : Layout} (D : RawXDa
 
 /-- The loads of `main_loop3`'s body (`fn`, its check `S` kept abstract, so that no step evaluates
 the walk): the cover word and the claim. -/
-theorem l2_loads {Lin : Layout} {σ : Val} {c p : ℕ} {fn : Fn} {S : List Stmt}
-    (hb : fn.body = l2PreT ++ (S ++ l2PostT)) (hleaf : Lift.Stmt.leafOkList Lift.segLoad S = true)
+theorem rawX_loads {Lin : Layout} {σ : Val} {c p : ℕ} {fn : Fn} {S : List Stmt}
+    (hb : fn.body = rawXPreT ++ (S ++ rawXPostT)) (hleaf : Lift.Stmt.leafOkList Lift.segLoad S = true)
     (hcv : σ (.n (val% «main_loop3» "s2#0")) = gen ^ c)
     (hsg : σ Sig.xSigner = gen ^ p) (hc : RegionL Lin c) (hp : ∀ k < claimCells, RegionL Lin (p + k)) :
     (walk σ fn.body).All fun e => ∀ A, e.loadAddr? σ = some A →
       ∃ k, A = addressOfIndex k ∧ RegionL Lin k := by
   rw [hb, walk_append, walk_append]
   refine Out.all_seq (Out.all_seq ?_ ?_) ?_
-  · simp only [l2PostT, walk, walk1, Out.seq, Out.pre]
+  · simp only [rawXPostT, walk, walk1, Out.seq, Out.pre]
     split_ifs <;> simp [Out.All, Ev.loadAddr?]
   · have hw := Lift.walk_leafOk (σ := σ) S hleaf
     have hP : ∀ e, Lift.EvLeafOk Lift.segLoad e → ∀ A, e.loadAddr? σ = some A →
@@ -236,7 +233,7 @@ theorem l2_loads {Lin : Layout} {σ : Val} {c p : ℕ} {fn : Fn} {S : List Stmt}
     | fall es => rw [hwx] at hw; exact fun e he => hP e (hw e he)
     | ret es vs => rw [hwx] at hw; exact fun e he => hP e (hw e he)
     | stuck => trivial
-  · simp only [l2PreT, walk, walk1, Out.seq, Out.pre, Out.All, List.append_nil, List.singleton_append]
+  · simp only [rawXPreT, walk, walk1, Out.seq, Out.pre, Out.All, List.append_nil, List.singleton_append]
     intro e he
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at he
     rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
@@ -246,7 +243,7 @@ theorem l2_loads {Lin : Layout} {σ : Val} {c p : ℕ} {fn : Fn} {S : List Stmt}
     rw [← hA, hcv, limb0_gen_pow_mul]; rfl
 
 /-- `main_loop3`'s relation in the region from a run of its body there, loading from the region. -/
-theorem l2_relIn_of_body {rd : Reader} {R : ℕ → Prop} {σ : Val} {args : List E} {fn : Fn}
+theorem rawX_relIn_of_body {rd : Reader} {R : ℕ → Prop} {σ : Val} {args : List E} {fn : Fn}
     (hf : coreProgram.find? fn_idx% «main_loop3» = some fn) (hpar : fn.params.map σ = args)
     (hbody : Stmt.HoldsList (coreProgram.RelIn rd R) rd σ fn.body False (fun rs => rs = []))
     (hall : (walk σ fn.body).All fun e => ∀ A, e.loadAddr? σ = some A →
@@ -281,15 +278,15 @@ theorem rawX_step {nrx X cv tb : ℕ} {Lin : Layout}
     (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
     (hl : LowDef 23 rd) (hL : MemL rd Lin) {i : ℕ} (hi : i < nrx)
     (hnext : i + 1 < nrx →
-      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3» (l2ArgsAt (i + 1) nrx X cv tb) []) :
-    coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3» (l2ArgsAt i nrx X cv tb) [] := by
+      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3» (rawXArgsAt (i + 1) nrx X cv tb) []) :
+    coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3» (rawXArgsAt i nrx X cv tb) [] := by
   have hs := D.slot_lt i hi
-  have hsg : l2σ rd i nrx X cv tb (D.slot i) Sig.xSigner = gen ^ (tb + claimCells * D.slot i) := by
+  have hsg : rawXσ rd i nrx X cv tb (D.slot i) Sig.xSigner = gen ^ (tb + claimCells * D.slot i) := by
     show gen ^ tb * (gen ^ D.slot i * gen ^ D.slot i * (gen ^ D.slot i * gen ^ D.slot i) * gen ^ D.slot i) = _
     simp only [← pow_add]
     congr 1; simp only [claimCells]; ring
   have hv := D.verify i hi
-  have hc : ∀ k < 5, LoadHolds rd (l2σ rd i nrx X cv tb (D.slot i) Sig.xSigner) k
+  have hc : ∀ k < 5, LoadHolds rd (rawXσ rd i nrx X cv tb (D.slot i) Sig.xSigner) k
       ((Prover.cellsOfBytes (Node.LeanXmssClaim.bytes (D.pk i, D.msg i))).getD k 0) := by
     intro k hk
     have := D.claim rd hl hL i hi k hk
@@ -298,7 +295,7 @@ theorem rawX_step {nrx X cv tb : ℕ} {Lin : Layout}
   obtain ⟨σ', hext, ⟨hσ', -⟩, hseg⟩ := Sig.verify_lean_xmss_complete (C := coreProgram.RelIn rd (RegionL Lin))
     (fun j hj => hl j (by omega)) hc hv
   have hoff : ∀ ss, offSeg ss = true →
-      ∀ v ∈ Stmt.valsList ss, l2σ rd i nrx X cv tb (D.slot i) v = σ' v := by
+      ∀ v ∈ Stmt.valsList ss, rawXσ rd i nrx X cv tb (D.slot i) v = σ' v := by
     intro ss h v hv
     have := List.all_eq_true.mp h v hv
     refine (hext v fun k h1 h2 e => ?_).symm
@@ -306,21 +303,21 @@ theorem rawX_step {nrx X cv tb : ℕ} {Lin : Layout}
     simp only [Bool.or_eq_true, decide_eq_true_eq] at this
     simp only [Sig.xLo, Sig.xHi] at h1 h2 this
     omega
-  have hpar : (fn% «main_loop3»).params.map σ' = l2ArgsAt i nrx X cv tb := by
-    rw [← l2σ_params rd i nrx X cv tb (D.slot i), l2_params, List.map_map, List.map_map]
+  have hpar : (fn% «main_loop3»).params.map σ' = rawXArgsAt i nrx X cv tb := by
+    rw [← rawXσ_params rd i nrx X cv tb (D.slot i), rawX_params, List.map_map, List.map_map]
     refine List.map_congr_left fun k hk => ?_
     simp only [Function.comp_apply]
     exact hext.apply (Or.inl (by simp only [List.mem_range] at hk; simp only [Sig.xLo]; omega))
   have hpost := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
-    (l2Post_holds (C := coreProgram.RelIn rd (RegionL Lin)) (rd := rd) (X := X) (cv := cv)
+    (rawXPost_holds (C := coreProgram.RelIn rd (RegionL Lin)) (rd := rd) (X := X) (cv := cv)
       (tb := tb) (s := D.slot i) hnrx hi hnext)
   have hpre := (Sig.holdsList_congr _ (hoff _ (by decide +kernel)) _ _).mp
-    (l2Pre_holds (C := coreProgram.RelIn rd (RegionL Lin)) D hX hl hL hi
-      (next := Stmt.HoldsList (coreProgram.RelIn rd (RegionL Lin)) rd σ' (Sig.xSeg ++ l2PostT)
+    (rawXPre_holds (C := coreProgram.RelIn rd (RegionL Lin)) D hX hl hL hi
+      (next := Stmt.HoldsList (coreProgram.RelIn rd (RegionL Lin)) rd σ' (Sig.xSeg ++ rawXPostT)
         False (fun rs => rs = [])) (by rw [holdsList_append]; exact hseg _ _ hpost))
   have hbody : Stmt.HoldsList (coreProgram.RelIn rd (RegionL Lin)) rd σ' (fn% «main_loop3»).body
       False (fun rs => rs = []) := by
-    rw [loop2_split, l2Pre_eq, l2Post_eq, l2Seg_eq]
+    rw [rawX_split, rawXPre_eq, rawXPost_eq, rawXSeg_eq]
     generalize Sig.xSeg = S at hpre
     rw [holdsList_append]
     exact hpre
@@ -331,14 +328,14 @@ theorem rawX_step {nrx X cv tb : ℕ} {Lin : Layout}
     rw [show Sig.xSigner = .n (val% «main_loop3» "s3#3") from rfl,
       hext.apply (k := val% «main_loop3» "s3#3") (by simp only [Sig.xLo]; omega)]
     exact hsg
-  have hfb : (fn% «main_loop3»).body = l2PreT ++ (l2Seg ++ l2PostT) := by
-    rw [loop2_split, l2Pre_eq, l2Post_eq]
-  have hS : Lift.Stmt.leafOkList Lift.segLoad l2Seg = true := Lift.loop2Seg_leafOk
-  have hf := find_loop2'
+  have hfb : (fn% «main_loop3»).body = rawXPreT ++ (rawXSeg ++ rawXPostT) := by
+    rw [rawX_split, rawXPre_eq, rawXPost_eq]
+  have hS : Lift.Stmt.leafOkList Lift.segLoad rawXSeg = true := Lift.rawXSeg_leafOk
+  have hf := find% «main_loop3»
   generalize fn% «main_loop3» = fn at hf hfb hpar hbody
-  generalize l2Seg = S at hfb hS
-  exact l2_relIn_of_body hf hpar hbody
-    (l2_loads hfb hS h1 h2 (D.regCover i hi) (D.regClaim i hi))
+  generalize rawXSeg = S at hfb hS
+  exact rawX_relIn_of_body hf hpar hbody
+    (rawX_loads hfb hS h1 h2 (D.regCover i hi) (D.regClaim i hi))
 
 /-- **`main_loop3` loads from the caller's words**, from every counter below the count. -/
 theorem rawX_relIn {nrx X cv tb : ℕ} {Lin : Layout}
@@ -347,7 +344,7 @@ theorem rawX_relIn {nrx X cv tb : ℕ} {Lin : Layout}
     ∀ i < nrx, coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3»
       [gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb] [] := by
   have key : ∀ t i, i + 1 + t = nrx →
-      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3» (l2ArgsAt i nrx X cv tb) [] := by
+      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3» (rawXArgsAt i nrx X cv tb) [] := by
     intro t
     induction t with
     | zero => intro i hi; exact rawX_step D hX hnrx hl hL (by omega) fun h => absurd h (by omega)
@@ -357,13 +354,13 @@ theorem rawX_relIn {nrx X cv tb : ℕ} {Lin : Layout}
   exact key (nrx - i - 1) i (by omega)
 
 /-- **`main_loop3` places nothing**: its prelude and epilogue by evaluation, the check a leaf. -/
-theorem raw3_pure : coreProgram.PureIn [fn_idx% «main_loop3»] := by
+theorem rawX_pure : coreProgram.PureIn [fn_idx% «main_loop3»] := by
   intro g hg fn hf
   rw [List.mem_singleton] at hg
   subst hg
-  have hfn : fn% «main_loop3» = fn := Option.some.inj (find_loop2'.symm.trans hf)
-  have hb : fn.body = l2PreT ++ (l2Seg ++ l2PostT) := by
-    rw [← hfn, loop2_split, l2Pre_eq, l2Post_eq]
+  have hfn : fn% «main_loop3» = fn := Option.some.inj ((find% «main_loop3»).symm.trans hf)
+  have hb : fn.body = rawXPreT ++ (rawXSeg ++ rawXPostT) := by
+    rw [← hfn, rawX_split, rawXPre_eq, rawXPost_eq]
   rw [hb]
   have hp : ∀ xs ys : List Stmt, Stmt.pureList [fn_idx% «main_loop3»] (xs ++ ys) =
       (Stmt.pureList [fn_idx% «main_loop3»] xs && Stmt.pureList [fn_idx% «main_loop3»] ys) := by
@@ -371,8 +368,8 @@ theorem raw3_pure : coreProgram.PureIn [fn_idx% «main_loop3»] := by
     induction xs with
     | nil => simp [Stmt.pureList]
     | cons x xs ih => simp only [List.cons_append, Stmt.pureList, ih, Bool.and_assoc]
-  rw [hp, hp, show Stmt.pureList [fn_idx% «main_loop3»] l2Seg = true from
-    Lift.leafOkList_pure _ _ Lift.loop2Seg_leafOk]
+  rw [hp, hp, show Stmt.pureList [fn_idx% «main_loop3»] rawXSeg = true from
+    Lift.leafOkList_pure _ _ Lift.rawXSeg_leafOk]
   decide +kernel
 
 end

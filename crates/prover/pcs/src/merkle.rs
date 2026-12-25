@@ -38,8 +38,8 @@ use primitives::{cast_slice, cast_slice_mut};
 ///
 /// [`TreeHash::hash_many`] writes every byte of `out` or panics: the tree reads the digests it was given to write.
 pub unsafe trait TreeHash<const N: usize>: 'static {
-    /// The digest of each `len`-byte input of `data`, `N` bytes each into `out`, the sponge starting from `state`, which
-    /// has absorbed whole blocks ([`primitives::hash::zero_prefix_state`]). Writes every byte of `out`.
+    /// The digest of each `len`-byte input of `data`, `N` bytes each into `out`, the sponge starting from `state`,
+    /// which has absorbed whole blocks ([`primitives::hash::zero_prefix_state`]). Writes every byte of `out`.
     fn hash_many(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]);
 
     /// Sends a root, which binds it.
@@ -60,7 +60,7 @@ unsafe impl TreeHash<OUT_LEN> for Keccak256 {
     }
 }
 
-/// Nodes one climb takes at most: 32 KiB of digests, which stay in L1.
+/// Nodes one climb takes at most, few enough that their digests stay in L1.
 const UNIT: usize = 1 << 10;
 
 /// Staging tile for leaves whose zero padding does not end on a block boundary.
@@ -513,7 +513,7 @@ impl Tile {
     }
 }
 
-/// The sponge state before any input, from which [`hash_many_from_state_uninit`] hashes as `hash_many` does.
+/// The sponge state before any input, from which [`TreeHash::hash_many`] hashes a whole input.
 const ZERO_STATE: [u64; STATE_LANES] = [0; STATE_LANES];
 
 /// The bytes of digests to be written.

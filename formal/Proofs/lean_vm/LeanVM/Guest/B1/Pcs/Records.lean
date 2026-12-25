@@ -18,10 +18,10 @@ import LeanVM.Guest.Data.Consts
 /-!
 # The records of the leanPCS verifier
 
-`verify_lean_pcs_statement` and the functions under it (`lean_ethereum.py`) pass their state through
-records in memory. Each record is here a structure of what it holds, with a predicate that reads it
-at a pointer. Every offset is the guest's constant (`guest_const%`), and every cell layout is one
-definition of this module, so a change of layout in the guest is a change here alone.
+`verify_lean_pcs_statement` and the functions under it (`LeanVM/Guest/Program/`) pass their state
+through records in memory. Each record is here a structure of what it holds, with a predicate that
+reads it at a pointer. Every offset is the guest's constant (`guest_const%`), and every cell layout
+is one definition of this module, so a change of layout in the guest is a change here alone.
 
 * **A digest's cells.** A SHAKE256-320 digest `(d0 … d4)` lies in three cells in the odd layout,
   `(0, d0) (d1, d2) (d3, d4)` (`digestOdd`: what a `KECCAK` writing its state in that layout leaves,
@@ -86,9 +86,6 @@ abbrev lsW : ℕ := guest_const% LS_W
 abbrev lsMusel : ℕ := guest_const% LS_MUSEL
 abbrev lsMu : ℕ := guest_const% LS_MU
 abbrev lsCap : ℕ := guest_const% LS_CAP
-
-/-- `RES_BATCH`: the queries `level_residual` batches. -/
-abbrev pcsResBatch : ℕ := guest_const% RES_BATCH
 
 /-- `PCS_LV`: a level's cells in the opening's chain. -/
 abbrev pcsLv : ℕ := guest_const% PCS_LV
@@ -182,13 +179,13 @@ def ClaimRecAt (rd : Reader) (p : E) (c : ClaimRec) : Prop := ReadsAt rd p c.cel
 /-- Where a claim record's hash starts: the five cells `pcs_claim_opening` copies out. -/
 def claimHashAt : ℕ := 10
 
-/-- **The record of the claim `claim` on `commitment`**, of `2^n` words. -/
-def claimRecOf (n : ℕ) (commitment : Commitment) (claim : PcsClaim n) : ClaimRec where
-  root := commitment.root
-  oodValue := commitment.oodValue
+/-- **The record of the claim `claim`.** -/
+def claimRecOf (claim : PcsClaim) : ClaimRec where
+  root := claim.commitment.root
+  oodValue := claim.commitment.ood
   value := claim.value
-  seed := shake256_320 (claimBytes commitment claim)
-  hash := digestOfBytes (h40 "leanPCS-claim".toUTF8.toList (claimBytes commitment claim))
+  seed := shake256_320 claim.encode
+  hash := digestOfBytes (h40 "leanPCS-claim".toUTF8.toList claim.encode)
 
 /-! ## The shape record -/
 

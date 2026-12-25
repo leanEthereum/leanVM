@@ -23,7 +23,7 @@ import LeanVM.Guest.Data.ValNames.main_loop4
 /-!
 # `main`: the raw checks and the witness decoder
 
-* `Loop2Out`, `Loop3Out`: an iteration of `main_loop3` (`main_loop4`) at its words, its body
+* `RawXOut`, `RawSOut`: an iteration of `main_loop3` (`main_loop4`) at its words, its body
   around the check holding and its check read as its meaning (`Sig.XmssOut`, `Sig.SphincsOut`): the
   five words at its signer are the cells of the claim `cl`, and its signature verifies it.
 * `rawXmss`, `rawSphincs`: the claim and the signature of the raw check
@@ -46,20 +46,20 @@ open LeanVM.Node
 /-! ## The raw checks -/
 
 /-- **An iteration of `main_loop3` at `args`, its leanXMSS check read as its meaning**: a valuation
-of its parameters at which its body around the check holds (`l2Fn`) and the check wrote the claim
+of its parameters at which its body around the check holds (`rawXFn`) and the check wrote the claim
 `cl` at its signer, `sig` verifying it. -/
-def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (cl : LeanXmssClaim)
+def RawXOut (C : CallRel) (rd : Reader) (args : List E) (cl : LeanXmssClaim)
     (sig : LeanXmss.Signature) : Prop :=
   ∃ σ : Val, (fn% «main_loop3»).params.map σ = args ∧
-    Stmt.HoldsList C rd σ l2Fn.body False (fun rs => rs = []) ∧
+    Stmt.HoldsList C rd σ rawXFn.body False (fun rs => rs = []) ∧
     Sig.XmssOut rd (σ (.n (val% «main_loop3» "s3#3"))) cl sig
 
 /-- **An iteration of `main_loop4` at `args`, its leanSPHINCS check read as its meaning**: as
-`Loop2Out`, the check on the byte table its last parameter names (`l3Fn`). -/
-def Loop3Out (C : CallRel) (rd : Reader) (args : List E) (cl : LeanSphincsClaim)
+`RawXOut`, the check on the byte table its last parameter names (`rawSFn`). -/
+def RawSOut (C : CallRel) (rd : Reader) (args : List E) (cl : LeanSphincsClaim)
     (sig : Sphincs.Signature) : Prop :=
   ∃ σ : Val, (fn% «main_loop4»).params.map σ = args ∧
-    Stmt.HoldsList C rd σ l3Fn.body False (fun rs => rs = []) ∧
+    Stmt.HoldsList C rd σ rawSFn.body False (fun rs => rs = []) ∧
       Sig.SphincsOut rd (σ (.n (val% «main_loop4» "s3#3"))) (σ (.n 6)) cl.1 cl.2 sig
 
 /-! ## A claim read back from its cells -/
@@ -92,16 +92,16 @@ theorem claimAt_of_sphincsOut {rd : Reader} {p bb : E} {cl : LeanSphincsClaim}
 /-! ## The witness -/
 
 /-- The claim and the signature of the raw leanXMSS check of mark `j`: `wX` of
-`main_loop3`'s iteration `j`'s words (`g^j :: l2Args σ`). -/
+`main_loop3`'s iteration `j`'s words (`g^j :: rawXArgs σ`). -/
 def rawXmss (σ : Val) (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (j : ℕ) : LeanXmssClaim × LeanXmss.Signature :=
-  wX (gen ^ j :: l2Args σ)
+  wX (gen ^ j :: rawXArgs σ)
 
 /-- The claim and the signature of the raw leanSPHINCS check of mark `n_raw_x + j`: `wS` of
 `main_loop4`'s iteration `j`'s words. -/
 def rawSphincs (σ : Val) (wS : List E → LeanSphincsClaim × Sphincs.Signature) (j : ℕ) :
     LeanSphincsClaim × Sphincs.Signature :=
-  wS (gen ^ j :: l3Args σ)
+  wS (gen ^ j :: rawSArgs σ)
 
 /-- **The raw leanPCS statement of mark `n_raw_x + n_raw_s + j`**: the statement in its slot of
 the leanPCS table (`rawPcsSlot`, `pcsAt`), with the claims and openings `wP` names at its

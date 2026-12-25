@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.PathHonest
-public import LeanVM.Guest.B1.Pcs.RecChain
 public import LeanVM.Guest.B1.Pcs.ShakePlaced
 import LeanVM.Guest.B1.Pcs.ShakeBody
 import LeanVM.Guest.B1.Pcs.ShakeComplete
@@ -26,7 +25,8 @@ window through the run, to start the next window from, and the node above its la
   node, and within a window from the node below the window, at the window's order bits;
 * `shakeWindow_rel`: a window's call from the run's words;
 * **`ownWalk`**: for a path's first `n` whole windows, their runs given: the node above `m ≤ n`
-  windows is read through the run of window `m - 1`, and each window's call holds.
+  windows is read through the run of window `m - 1`, and each window's call holds;
+* `partRun_node`: the node above a merged path's part lies in the part's run.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -85,8 +85,6 @@ theorem _root_.LeanPcs.Walked.Ok.window_node (h : p.Ok treeHash cap flag depth h
     climbNode_pathWindow _ _ _ (le_of_le_of_eq hv h.siblings.symm) hr]
 
 end Nodes
-
-/-! ## The runs, held -/
 
 /-! ## The windows' calls -/
 
@@ -156,6 +154,24 @@ theorem ownWalk (hok : p.Ok treeHash cap flag depth height ws j) {n : ℕ}
       exact h
   exact ⟨htop, fun v hv ↦ shakeWindow_rel (pathWindow_lt _ _) (length_windowSibs (hwin v hv))
     (htop v hv.le) (hruns v hv)⟩
+
+/-- **The node above a part's levels lies in the part's run**: for a walked path that hashes `b`
+levels of window `v`, `b < QW`, its node there lies `PCS_BLK · b` cells into the run of the part's
+call. -/
+theorem partRun_node (hok : p.Ok treeHash cap flag depth height ws j) {v b : ℕ}
+    (hb : b < qw) (hlen : p.siblings.length = qw * v + b) {run : E}
+    (hrun : ReadsAt rd run (shakeRunW (pathWindow p.leafIndex v % 2 ^ b) b
+      (p.nodes.getD (qw * v) default) (p.siblings.drop (qw * v)))) :
+    NodeAt rd (run * gen ^ (pcsBlk * b)) (p.nodes.getD (qw * v + b) default) := by
+  have hb6 : b ≤ 6 := Nat.le_of_lt hb
+  have hl : (p.siblings.drop (qw * v)).length = b := by
+    rw [List.length_drop, hlen]
+    omega
+  have h := (runAt_shakeRunW hl hb6 hrun).1 b (le_of_eq hl.symm)
+  rw [hok.window_node (v := v) (r := b) (by rw [← hok.siblings, hlen]) hb.le,
+    List.take_of_length_le (by rw [hl]; exact hb.le),
+    climbNode_low _ _ (le_refl b) (Nat.mod_mod _ _).symm]
+  exact h
 
 end Own
 

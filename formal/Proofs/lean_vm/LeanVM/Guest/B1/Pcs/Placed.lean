@@ -35,8 +35,8 @@ same with the caller's words and the output read at the callee's frame pointer.
 
 * `CompleteAtDTBR.placedLeaf`, `placedLoop`: a leaf's or a loop's lemma, from its completeness with
   its pops and its exactness: the shape follows from the call's words;
-* `pcsSizes`, `pcsT`, `pcsB`, `pcsHints`: the instance of `PcsCompleteW`: the statement's shape at
-  its claims' sizes, its words, and its honest pushes; `pcsSizes_bounds`: the sizes of accepted
+* `pcsSizes`, `pcsT`, `pcsB`: the instance of `PcsCompleteW`: the statement's shape at
+  its claims' sizes and its words; `pcsSizes_bounds`: the sizes of accepted
   openings are leanPCS's;
 * `pcsCompleteW_of_placed`: `PcsCompleteW` at them from `PlacedAt` of
   `verify_lean_pcs_statement`.
@@ -122,10 +122,6 @@ def pcsT (w : List (Bytes × Proof)) (t : Tree) : Prop :=
 noncomputable def pcsB (w : List (Bytes × Proof)) : ℕ :=
   ((statementShp (pcsSizes w)).eval true wcertOf LeanVM.Guest.Deployed.fs).getD 0
 
-/-- **The honest pushes of a raw statement**: `PcsCompleteW`'s `hints`. -/
-def pcsHints (_st : LeanPcs.Statement) (w : List (Bytes × Proof)) : List Pop :=
-  LeanVM.Guest.Prover.pcsStatementHints w
-
 /-- The sizes of accepted openings are leanPCS's. -/
 theorem pcsSizes_bounds {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) :
     ∀ n ∈ pcsSizes w, 16 ≤ n ∧ n ≤ 32 := by
@@ -134,8 +130,8 @@ theorem pcsSizes_bounds {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.v
   have hs := LeanPcs.pcsRead_isSome o.1 o.2
   rw [hv o ho] at hs
   obtain ⟨⟨m, read⟩, hr⟩ := Option.isSome_iff_exists.mp hs
-  obtain ⟨commitment, claim, -, -, h16, h32, hb, -⟩ := LeanPcs.pcsRead_eq_some hr
-  rw [claimSize, ← hb, LeanPcs.claimBytes_eq]
+  obtain ⟨claim, -, -, hsz, h16, h32, hb, -⟩ := LeanPcs.pcsRead_eq_some hr
+  rw [claimSize, ← hb, claim.encode_eq, hsz]
   have hm : m.toUInt8.toNat = m := by
     rw [Nat.toUInt8, UInt8.toNat_ofNat']
     exact Nat.mod_eq_of_lt (by omega)
@@ -150,8 +146,9 @@ theorem pcsCompleteW_of_placed
       ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
         (slotE, LeanVM.Guest.Prover.pcsStatementCells st) ∈ Lin →
         PlacedAt cert fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
-          (Returns (pcsRets w)) (statementShp (pcsSizes w)) (pcsHints st w)) :
-    PcsCompleteW LeanVM.Guest.Deployed.fs cert pcsHints pcsT pcsB := by
+          (Returns (pcsRets w)) (statementShp (pcsSizes w))
+          (LeanVM.Guest.Prover.pcsStatementHints w)) :
+    PcsCompleteW LeanVM.Guest.Deployed.fs cert LeanVM.Guest.Prover.pcsStatementHints pcsT pcsB := by
   intro st w hst hv sqE slotE Lin hsq hslot
   obtain ⟨v, hev, hc⟩ := h st w hst hv sqE slotE Lin hsq hslot
   rw [pcsB, hev, Option.getD_some]

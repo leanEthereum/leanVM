@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Main.RawPcsData
 public import LeanVM.Guest.B1.Pcs.InterfaceC
 public import LeanVM.Guest.B1.Main.LoopPcs
-public import LeanVM.Guest.B1.Main.MainGoalsHL5TB
+public import LeanVM.Guest.B1.Main.MainGoalsHKidStTB
 public import LeanVM.Guest.Budget.BoundedL
 public import LeanVM.Guest.Budget.BoundedR
 public import LeanVM.Guest.B1.Digest.Interface
@@ -410,12 +410,12 @@ theorem rawP_completeAtTBR {Bp : ℕ → ℕ} {nrp P nrx nrs cv tb op sq : ℕ} 
 variable {fs cert}
 
 /-- **Each raw statement's call from `verify_lean_pcs_statement`'s completeness**: by a tree of `T` on the statement's claims, popping its hints, exact at every node, within `B` words. -/
-theorem rawPcsGoalsTBR_of_complete {hints : LeanPcs.Statement → List (Bytes × Proof) → List Pop}
+theorem rawPcsGoalsTBR_of_complete {hints : List (Bytes × Proof) → List Pop}
     {T : List (Bytes × Proof) → Tree → Prop} {B : List (Bytes × Proof) → ℕ}
     (hpcsC : Pcs.PcsCompleteW fs cert hints T B) {nrp P nrx nrs cv tb op sq : ℕ} {Lin : Layout}
     (D : RawPData nrp P nrx nrs cv tb op sq Lin) :
     RawPcsGoalsTBR fs cert D
-      (fun rd j t => (T (D.wj j) t ∧ SameStreams (t.pops coreProgram rd) (hints (D.st j) (D.wj j))) ∧
+      (fun rd j t => (T (D.wj j) t ∧ SameStreams (t.pops coreProgram rd) (hints (D.wj j))) ∧
         t.Every (ExactAt coreProgram rd))
       (fun j => B (D.wj j)) := by
   intro j hj

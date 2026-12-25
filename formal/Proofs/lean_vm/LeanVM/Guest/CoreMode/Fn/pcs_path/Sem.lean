@@ -68,19 +68,6 @@ variable {σ : Val} {C : CallRel}
 
 /-! ## A dispatch's callee -/
 
-/-- The callee a dispatch picks is at an index whose power of `g` is the selector's word. -/
-private theorem pick_idx {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {es : List Ev},
-    pick σ x args rets j fs = .fall es →
-      ∃ a, ∃ h : a < fs.length, σ x = ofK (addressOfIndex (j + a)) ∧ es = [.call fs[a] args rets]
-  | [], _, _, h => by simp [pick] at h
-  | f :: fs, j, es, h => by
-    unfold pick at h
-    split_ifs at h with hx
-    · simp only [Out.fall.injEq] at h
-      exact ⟨0, Nat.zero_lt_succ _, hx, h.symm⟩
-    · obtain ⟨a, ha, hxa, rfl⟩ := pick_idx fs (j + 1) h
-      exact ⟨a + 1, Nat.succ_lt_succ ha, by rw [hxa, show j + 1 + a = j + (a + 1) by omega], rfl⟩
-
 /-- **A dispatch of a block that falls through** has the call event of its callee at the selector's
 index. -/
 theorem dispatch_idx_walk {x : V} {fs : List FnId} {args rets : List V} :
@@ -91,7 +78,7 @@ theorem dispatch_idx_walk {x : V} {fs : List FnId} {args rets : List V} :
   | s :: ss, es, h, hd => by
     obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall h
     rcases List.mem_cons.mp hd with rfl | hd
-    · obtain ⟨a, ha, hx, rfl⟩ := pick_idx fs 0 h1
+    · obtain ⟨a, ha, hx, rfl⟩ := pick_fall_idx fs 0 h1
       exact ⟨a, ha, by rw [hx, Nat.zero_add], List.mem_append_left _ (List.mem_singleton_self _)⟩
     · obtain ⟨a, ha, hx, he⟩ := dispatch_idx_walk h2 hd
       exact ⟨a, ha, hx, List.mem_append_right _ he⟩
@@ -127,10 +114,10 @@ theorem ppSameT_pp (w : ℕ) : (ppSameT w).all ppCb = true := by
   simp [ppSameT, ppCb]
 
 theorem ppOwnerT_pp (d w : ℕ) : (ppOwnerT d w).all ppCb = true := by
-  simp [ppOwnerT, ppCb, ppPartedT_pp]
+  simp [ppOwnerT, ppOwnerHint, ppOwnerA, ppCb, ppPartedT_pp]
 
 theorem ppPartT_pp (d w : ℕ) : (ppPartT d w).all ppCb = true := by
-  unfold ppPartT
+  unfold ppPartT ppPartQ ppPartD ppPartArg
   split_ifs <;> simp [ppCb]
 
 theorem ppMergeT_pp (d w : ℕ) : (ppMergeT d w).all ppCb = true := by
@@ -234,7 +221,7 @@ theorem mem_part_dispatch {d w : ℕ} (hb : ppB d ≠ 0) :
     Stmt.dispatch (.n (ppPartV (ppB d) (ppMergeX d w))) shakePartNames
       [if ppI w d = 0 then ppLeaf else .n (ppPartV (ppB d) (ppMergeX d w) + 6)]
       [.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))] ∈ ppPartT d w := by
-  unfold ppPartT
+  unfold ppPartT ppPartQ ppPartD ppPartArg
   rw [ite_eq_right hb]
   exact List.mem_append_right _ List.mem_cons_self
 
@@ -242,7 +229,7 @@ theorem mem_part_dispatch {d w : ℕ} (hb : ppB d ≠ 0) :
 theorem mem_part_store {d w : ℕ} (hb : ppB d ≠ 0) :
     Stmt.atom (.load (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))) ppRec (ppI w d)) ∈
         ppPartT d w := by
-  unfold ppPartT
+  unfold ppPartT ppPartQ ppPartD ppPartArg
   rw [ite_eq_right hb]
   exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))
 
@@ -390,7 +377,7 @@ theorem owner_chain {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 
       σ (.n (ppOrec d)) = pathRecPtr (σ ppLinks) o ∧
       LoadHolds rd (σ (.n (ppOrec d))) recRest (gen ^ rest) ∧ rest ≤ d := by
   have h24 : qw * w ≤ 24 := by rw [qw_eq]; omega
-  unfold ppOwnerT at hO
+  unfold ppOwnerT ppOwnerHint ppOwnerA at hO
   rw [blockOkC_append] at hO
   obtain ⟨hOa, -⟩ := hO
   -- the owner, an earlier path
@@ -660,7 +647,7 @@ theorem path_xpre {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.re
       exact .inr (.inr (prev_chain L hrd hpre l1 l2 (.inl ⟨_, l1, off, ho, rfl⟩)))
     · -- behind the owner's windows pointer
       obtain ⟨n, o, _, hn, hxi, hon, -, horec, -, -⟩ := owner_chain hκ hrd hw4 hd hO
-      unfold ppOwnerT at hO
+      unfold ppOwnerT ppOwnerHint ppOwnerA at hO
       rw [blockOkC_append] at hO
       obtain ⟨hOa, -⟩ := hO
       have o21 : LoadHolds rd (σ (.n (ppOrec (c - 3)))) recWins (σ (.n (ppOwner (c - 3) + 21))) :=

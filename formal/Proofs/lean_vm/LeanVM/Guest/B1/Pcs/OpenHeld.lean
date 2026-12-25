@@ -12,12 +12,11 @@ public import LeanVM.Guest.B1.Pcs.OpenLay
 /-!
 # The callees' words are held
 
-A callee's layout is made of slices of longer runs. `Held L q` says the entry `q` is a slice of a
-run of the layout `L`: then a memory holding `L` holds `q`, and `q`'s region lies in `L`'s.
+A callee's layout is made of slices of longer runs, each a run inside an entry of the layout `L`
+the caller holds (`InRun L q`, `B1/Common/Layout.lean`): then a memory holding `L` holds `q`, and
+`q`'s region lies in `L`'s.
 
-* `Held`, `Held.self`, `Held.mono`, `Held.reads`, `Held.region`, `memL_of_held`,
-  `regionL_of_held`.
-* `subAt_left`, `subAt_right`, `subAt_drop`: slices of slices.
+* `subAt_four`: four consecutive words of a run, as a slice.
 * `openCur_succ`, `lo_get`, `ld_get`: the stream's cursor, and the levels' returned layouts and
   demands by index.
 * `held_levelsDem`: the levels' demands are slices of the buffer `chain`, laid out as level `0`'s
@@ -41,38 +40,6 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## Slices -/
 
-theorem subAt_self (W : List E) : SubAt W 0 W := fun j hj ↦ by
-  rw [Nat.zero_add]
-  exact List.getElem?_eq_getElem hj
-
-theorem subAt_left {W xs ys : List E} {k : ℕ} (h : SubAt W k (xs ++ ys)) : SubAt W k xs :=
-  fun j hj ↦ by
-    have := h j (by rw [List.length_append]; omega)
-    rwa [List.getElem_append_left hj] at this
-
-theorem subAt_right {W xs ys : List E} {k : ℕ} (h : SubAt W k (xs ++ ys)) :
-    SubAt W (k + xs.length) ys := fun j hj ↦ by
-  have := h (xs.length + j) (by rw [List.length_append]; omega)
-  rw [List.getElem_append_right (Nat.le_add_right _ _)] at this
-  simp only [Nat.add_sub_cancel_left] at this
-  rwa [Nat.add_assoc]
-
-theorem subAt_append_right (xs ys : List E) : SubAt (xs ++ ys) xs.length ys := fun j hj ↦ by
-  rw [List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
-  exact List.getElem?_eq_getElem hj
-
-theorem subAt_drop (W : List E) (k : ℕ) : SubAt W k (W.drop k) := fun j hj ↦ by
-  rw [List.getElem_drop, List.getElem?_eq_getElem]
-
-theorem subAt_map {W ys : List E} {k : ℕ} (h : SubAt W k ys) (f : E → E) :
-    SubAt (W.map f) k (ys.map f) := fun j hj ↦ by
-  rw [List.getElem?_map, h j (by simpa using hj), List.getElem_map]
-  rfl
-
-theorem SubAt.lt_length {W ys : List E} {k j : ℕ} (h : SubAt W k ys) (hj : j < ys.length) :
-    k + j < W.length :=
-  (List.getElem?_eq_some_iff.mp (h j hj)).1
-
 /-- Four consecutive words of a run, as a slice. -/
 theorem subAt_four {W : List E} {k : ℕ} (h : k + 4 ≤ W.length) :
     SubAt W k [W.getD k 0, W.getD (k + 1) 0, W.getD (k + 2) 0, W.getD (k + 3) 0] := fun j hj ↦ by
@@ -91,46 +58,6 @@ theorem openLoad {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs) {k : 
     (hk : k < xs.length) : LoadHolds rd p k (xs.getD k 0) := by
   rw [List.getD_eq_getElem _ _ hk]
   exact h k hk
-
-/-! ## Held entries -/
-
-/-- **The entry `q` is a slice of a run of `L`.** -/
-def Held (L : Layout) (q : ℕ × List E) : Prop :=
-  ∃ b W k, (b, W) ∈ L ∧ q.1 = b + k ∧ SubAt W k q.2
-
-theorem Held.self {L : Layout} {q : ℕ × List E} (h : q ∈ L) : Held L q :=
-  ⟨q.1, q.2, 0, h, rfl, subAt_self _⟩
-
-theorem Held.mono {L L' : Layout} {q : ℕ × List E} (h : Held L q) (hs : ∀ x ∈ L, x ∈ L') :
-    Held L' q :=
-  let ⟨b, W, k, hb, hq, hk⟩ := h
-  ⟨b, W, k, hs _ hb, hq, hk⟩
-
-/-- A slice of a run of `L`, at its address. -/
-theorem held_at {L : Layout} {b a k : ℕ} {W ys : List E} (hb : (b, W) ∈ L) (hs : SubAt W k ys)
-    (ha : a = b + k) : Held L (a, ys) :=
-  ⟨b, W, k, hb, ha, hs⟩
-
-theorem Held.reads {rd : Reader} {L : Layout} {q : ℕ × List E} (hM : MemL rd L) (h : Held L q) :
-    ReadsAt rd (ptr q.1) q.2 := by
-  obtain ⟨a, ys⟩ := q
-  obtain ⟨b, W, k, hb, hq, hs⟩ := h
-  obtain rfl : a = b + k := hq
-  exact readsAt_sub (a := b) (xs := W) (hM (b, W) hb) hs
-
-theorem Held.region {L : Layout} {q : ℕ × List E} (h : Held L q) {i : ℕ} (h1 : q.1 ≤ i)
-    (h2 : i < q.1 + q.2.length) : RegionL L i := by
-  obtain ⟨b, W, k, hb, hq, hs⟩ := h
-  have hlt := SubAt.lt_length hs (show i - q.1 < q.2.length by omega)
-  exact ⟨_, hb, by show b ≤ i; omega, by show i < b + W.length; omega⟩
-
-theorem memL_of_held {rd : Reader} {L L' : Layout} (hM : MemL rd L) (h : ∀ q ∈ L', Held L q) :
-    MemL rd L' := fun q hq ↦ (h q hq).reads hM
-
-theorem regionL_of_held {L L' : Layout} (h : ∀ q ∈ L', Held L q) {i : ℕ} (hi : RegionL L' i) :
-    RegionL L i := by
-  obtain ⟨q, hq, h1, h2⟩ := hi
-  exact (h q hq).region h1 h2
 
 /-! ## The cursor, the levels' layouts and demands by index -/
 
@@ -217,7 +144,7 @@ demands' words from level `i`'s glue cells on, every entry of the demands is a s
 theorem held_levelsDem (n chainE : ℕ) {L : Layout} {W : List E} (hW : (chainE, W) ∈ L) :
     ∀ (Hs : List LevelHonest) (i curE : ℕ) (fps : List ℕ),
       SubAt W (pcsLv * i + lvQueries) ((levelsDem cert n chainE i curE Hs fps).flatMap (·.2)) →
-      ∀ q ∈ levelsDem cert n chainE i curE Hs fps, Held L q
+      ∀ q ∈ levelsDem cert n chainE i curE Hs fps, InRun L q
   | [], i, curE, fps, _, q, hq => by
     have e : levelsDem cert n chainE i curE [] fps = [] := by cases fps <;> rfl
     rw [e] at hq
@@ -249,9 +176,9 @@ theorem held_levelsDem (n chainE : ℕ) {L : Layout} {W : List E} (hW : (chainE,
     rcases List.mem_append.mp hq with hq | hq
     · rw [levelDem] at hq
       rcases List.mem_cons.mp hq with rfl | hq
-      · exact held_at hW hg (by omega)
+      · exact inRun_at hW hg (by omega)
       · rw [List.mem_singleton.mp hq]
-        exact held_at hW hst (by omega)
+        exact inRun_at hW hst (by omega)
     · refine held_levelsDem n chainE hW Hs (i + 1) _ ps ?_ q hq
       have := subAt_right hs
       have e : pcsLv * i + lvQueries +
@@ -273,7 +200,7 @@ theorem held_levelsFix (hF : D.Facts n) {L : Layout} (hsh : (A.b, D.shape) ∈ L
     (hst : (A.streamE, D.stream) ∈ L) (hpt : (A.ptE, D.pt) ∈ L) :
     ∀ (Hs' : List LevelHonest) (i : ℕ), 0 < i →
       (∀ j (hj : j < Hs'.length), ∃ hk : i + j < D.levels.length, D.levels[i + j] = Hs'[j]) →
-      ∀ q ∈ levelsFix n A.levelsE A.ptE i (A.streamE + openCur n i) Hs', Held L q
+      ∀ q ∈ levelsFix n A.levelsE A.ptE i (A.streamE + openCur n i) Hs', InRun L q
   | [], _, _, _, q, hq => by
     rw [levelsFix] at hq
     exact absurd hq List.not_mem_nil
@@ -289,11 +216,11 @@ theorem held_levelsFix (hF : D.Facts n) {L : Layout} (hsh : (A.b, D.shape) ∈ L
     rcases List.mem_append.mp hq with hq | hq
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl | rfl
-      · exact held_at hsh (hF.ls_q i (by omega)) (by rw [OpenAdr.levelsE]; omega)
-      · exact held_at hsh (hF.ls_sqz i (by omega)) (by rw [OpenAdr.levelsE]; omega)
-      · exact held_at hsh (hF.ls_mu i hk') (by rw [OpenAdr.levelsE]; omega)
-      · exact held_at hst (hH ▸ hF.cur_level i hk) rfl
-      · exact held_at hpt (hH ▸ hF.pt_level i hk hi) rfl
+      · exact inRun_at hsh (hF.ls_q i (by omega)) (by rw [OpenAdr.levelsE]; omega)
+      · exact inRun_at hsh (hF.ls_sqz i (by omega)) (by rw [OpenAdr.levelsE]; omega)
+      · exact inRun_at hsh (hF.ls_mu i hk') (by rw [OpenAdr.levelsE]; omega)
+      · exact inRun_at hst (hH ▸ hF.cur_level i hk) rfl
+      · exact inRun_at hpt (hH ▸ hF.pt_level i hk hi) rfl
     · have e : A.streamE + openCur n i + levelWordsLen n i = A.streamE + openCur n (i + 1) := by
         rw [openCur_succ, Nat.add_assoc]
       rw [e] at hq
@@ -327,33 +254,34 @@ variable {L : Layout} {p1 : ℕ} {fps : List ℕ} {wins0 : List E} {winss : List
 /-- The levels' demands are held by the buffer `chain`. -/
 theorem held_dems
     (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
-    ∀ q ∈ levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps), Held L q :=
+    ∀ q ∈ levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps), InRun L q :=
   held_levelsDem n A.chainE hI.chain D.levels 0 A.streamE (p1 :: fps)
     (subAt_append_right (D.start0 A) _)
 
 theorem held_shape
     (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
-    ∀ q ∈ D.linShape A, Held L q := fun q hq ↦ by
+    ∀ q ∈ D.linShape A, InRun L q := fun q hq ↦ by
   rw [List.mem_singleton.mp hq]
-  exact Held.self hI.shape
+  exact InRun.self hI.shape
 
 /-- **Level `0`'s words and demand are held.** -/
 theorem held_level0 (hF : D.Facts n)
     (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
-    ∀ q ∈ D.linLevel0 A n ++ levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1, Held L q := by
+    ∀ q ∈ D.linLevel0 A n ++ levelDem cert D.H0 n 0 (A.chainE + pcsLv * 0) A.streamE p1,
+      InRun L q := by
   intro q hq
   have hL := hF.count
   rcases List.mem_append.mp hq with hq | hq
   · simp only [linLevel0, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact Held.self hI.sq
-    · exact held_at hI.chain (subAt_left (subAt_self _)) rfl
-    · exact held_at hI.shape (hF.ls_q 0 (by omega)) (by rw [OpenAdr.levelsE]; omega)
-    · exact held_at hI.shape (hF.ls_sqz 0 (by omega)) (by rw [OpenAdr.levelsE]; omega)
-    · exact held_at hI.shape (hF.ls_mu 0 (by omega)) (by rw [OpenAdr.levelsE]; omega)
-    · exact Held.self hI.fs
-    · exact held_at hI.stream (hF.cur_level 0 (Nat.zero_lt_succ _)) rfl
-    · exact held_at hI.pt hF.pt_level0 rfl
+    · exact InRun.self hI.sq
+    · exact inRun_at hI.chain (subAt_left (subAt_self _)) rfl
+    · exact inRun_at hI.shape (hF.ls_q 0 (by omega)) (by rw [OpenAdr.levelsE]; omega)
+    · exact inRun_at hI.shape (hF.ls_sqz 0 (by omega)) (by rw [OpenAdr.levelsE]; omega)
+    · exact inRun_at hI.shape (hF.ls_mu 0 (by omega)) (by rw [OpenAdr.levelsE]; omega)
+    · exact InRun.self hI.fs
+    · exact inRun_at hI.stream (hF.cur_level 0 (Nat.zero_lt_succ _)) rfl
+    · exact inRun_at hI.pt hF.pt_level0 rfl
   · exact held_dems hI q (List.mem_append_left _ hq)
 
 /-- **The first loop's words and demand are held**, with level `0`'s returned layout. -/
@@ -362,12 +290,12 @@ theorem held_loop0 (hF : D.Facts n)
     (hw0 : wins0.length = levelSqueezes n 0 * (192 / levelDepth n 0)) :
     ∀ q ∈ D.linLoop0 A n cert p1 ++
         levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps,
-      Held (L ++ levelOutL cert D.H0 n 0 p1 wins0) q := by
+      InRun (L ++ levelOutL cert D.H0 n 0 p1 wins0) q := by
   intro q hq
   rcases List.mem_append.mp hq with hq | hq
   · rw [linLoop0] at hq
     rcases List.mem_cons.mp hq with rfl | hq
-    · exact Held.self (List.mem_append_left _ hI.sq)
+    · exact InRun.self (List.mem_append_left _ hI.sq)
     rcases List.mem_append.mp hq with hq | hq
     · have h := held_levelsFix hF hI.shape hI.stream hI.pt D.Hs 1 Nat.one_pos (fun j hj ↦
         ⟨by rw [List.length_cons]; omega, by simp only [Nat.add_comm 1 j, List.getElem_cons_succ]⟩)
@@ -375,7 +303,7 @@ theorem held_loop0 (hF : D.Facts n)
       exact (h q hq).mono fun x hx ↦ List.mem_append_left _ hx
     · rcases levelNext_sub (H := D.H0) (n := n) (i := 0) (p := p1) (rets := [])
           (Lo := levelOutL cert D.H0 n 0 p1 wins0) ⟨rfl, wins0, hw0, rfl⟩ q hq with h | h
-      · exact Held.self (List.mem_append_right _ h)
+      · exact InRun.self (List.mem_append_right _ h)
       · exact (held_dems hI q (List.mem_append_left _ h)).mono fun x hx ↦ List.mem_append_left _ hx
   · exact (held_dems hI q (List.mem_append_right _ hq)).mono fun x hx ↦ List.mem_append_left _ hx
 
@@ -384,7 +312,7 @@ theorem held_final (hF : D.Facts n)
     (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L)
     (hf : (p1 :: fps).length = D.levels.length) (hw : (wins0 :: winss).length = D.levels.length)
     {Lo : Layout} (hLo : Lo = levelsOutL cert n 0 D.levels (p1 :: fps) (wins0 :: winss)) :
-    ∀ q ∈ D.linFinal A n Lo, Held (L ++ Lo) q := by
+    ∀ q ∈ D.linFinal A n Lo, InRun (L ++ Lo) q := by
   subst hLo
   intro q hq
   have hL := hF.count
@@ -398,7 +326,7 @@ theorem held_final (hF : D.Facts n)
     rfl
   simp only [linFinal, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact Held.self (List.mem_append_left _ hI.sq)
+  · exact InRun.self (List.mem_append_left _ hI.sq)
   · refine (held_dems hI _ (List.mem_of_getElem? (hld.trans (congrArg some ?_)))).mono
       fun x hx ↦ List.mem_append_left _ hx
     refine Prod.ext ?_ ?_
@@ -410,23 +338,23 @@ theorem held_final (hF : D.Facts n)
             D.lastH.y0, D.lastH.x0, D.lastH.x1] = _
       rw [hfs, hc, openCur_succ, ← Nat.add_assoc, hF.fin_claim, hF.fin_root]
   · rw [hfs, hF.fin_S]
-    exact Held.self (List.mem_append_right _ (List.mem_of_getElem? hlo))
-  · exact (held_at hI.shape (hF.ls_q (levelCount n - 1) (by omega))
+    exact InRun.self (List.mem_append_right _ (List.mem_of_getElem? hlo))
+  · exact (inRun_at hI.shape (hF.ls_q (levelCount n - 1) (by omega))
       (by rw [OpenAdr.levelsE]; omega)).mono fun x hx ↦ List.mem_append_left _ hx
-  · exact (held_at hI.shape (hF.ls_sqz (levelCount n - 1) (by omega))
+  · exact (inRun_at hI.shape (hF.ls_sqz (levelCount n - 1) (by omega))
       (by rw [OpenAdr.levelsE]; omega)).mono fun x hx ↦ List.mem_append_left _ hx
-  · exact (held_at hI.stream hF.cur_final (by rw [hc]; rfl)).mono
+  · exact (inRun_at hI.stream hF.cur_final (by rw [hc]; rfl)).mono
       fun x hx ↦ List.mem_append_left _ hx
-  · exact (held_at hI.pt hF.pt_final (by rw [hc]; rfl)).mono
+  · exact (inRun_at hI.pt hF.pt_final (by rw [hc]; rfl)).mono
       fun x hx ↦ List.mem_append_left _ hx
 
 theorem held_plus
     (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
-    ∀ q ∈ D.linPlus A, Held L q := fun q hq ↦ by
+    ∀ q ∈ D.linPlus A, InRun L q := fun q hq ↦ by
   simp only [linPlus, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
-  · exact Held.self hI.pt
-  · exact Held.self hI.pt1
+  · exact InRun.self hI.pt
+  · exact InRun.self hI.pt1
 
 /-- **The second loop's words are held**, with the levels' returned layouts. -/
 theorem held_loop1 (hF : D.Facts n)
@@ -435,7 +363,7 @@ theorem held_loop1 (hF : D.Facts n)
     (hwl : ∀ k < D.levels.length,
       ((wins0 :: winss).getD k []).length = levelSqueezes n k * (192 / levelDepth n k))
     {Lo : Layout} (hLo : Lo = levelsOutL cert n 0 D.levels (p1 :: fps) (wins0 :: winss)) :
-    ∀ q ∈ D.linLoop1 A n Lo, Held (L ++ Lo) q := by
+    ∀ q ∈ D.linLoop1 A n Lo, InRun (L ++ Lo) q := by
   subst hLo
   intro q hq
   have hL := hF.count
@@ -462,48 +390,48 @@ theorem held_loop1 (hF : D.Facts n)
       fun x hx ↦ List.mem_append_left _ hx
     rw [hqa, hoa, hF.g_ql k hk']
     rfl
-  · exact (held_at hI.shape (hF.ls_qb k hk1) (by rw [OpenAdr.levelsE]; omega)).mono
+  · exact (inRun_at hI.shape (hF.ls_qb k hk1) (by rw [OpenAdr.levelsE]; omega)).mono
       fun x hx ↦ List.mem_append_left _ hx
-  · exact (held_at hI.shape (hF.ls_mu k hk1) (by rw [OpenAdr.levelsE]; omega)).mono
+  · exact (inRun_at hI.shape (hF.ls_mu k hk1) (by rw [OpenAdr.levelsE]; omega)).mono
       fun x hx ↦ List.mem_append_left _ hx
-  · exact held_at (List.mem_append_right _ (List.mem_of_getElem? hlo1))
+  · exact inRun_at (List.mem_append_right _ (List.mem_of_getElem? hlo1))
       (hF.g_q k hk' _ (hwl k hk')) hqa
-  · exact held_at (List.mem_append_right _ (List.mem_of_getElem? hlo1))
+  · exact inRun_at (List.mem_append_right _ (List.mem_of_getElem? hlo1))
       (hF.g_f k hk' _ (hwl k hk')) (by rw [hqa])
   · rw [hoa]
-    exact Held.self (List.mem_append_right _ (List.mem_of_getElem? hlo0))
-  · exact (held_at hI.pt (subAt_drop _ _) rfl).mono fun x hx ↦ List.mem_append_left _ hx
-  · exact (held_at hI.pt1 (subAt_map (subAt_drop _ _) _) rfl).mono
+    exact InRun.self (List.mem_append_right _ (List.mem_of_getElem? hlo0))
+  · exact (inRun_at hI.pt (subAt_drop _ _) rfl).mono fun x hx ↦ List.mem_append_left _ hx
+  · exact (inRun_at hI.pt1 (subAt_map (subAt_drop _ _) _) rfl).mono
       fun x hx ↦ List.mem_append_left _ hx
-  · exact (held_at hI.acc (subAt_four (by rw [hF.acc_len]; rw [List.length_cons] at hk'; omega))
+  · exact (inRun_at hI.acc (subAt_four (by rw [hF.acc_len]; rw [List.length_cons] at hk'; omega))
       rfl).mono fun x hx ↦ List.mem_append_left _ hx
 
 /-- **The four eq chains' words are held.** -/
 theorem held_eqs (hF : D.Facts n)
     (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
-    (∀ q ∈ D.linEq0 A n, Held L q) ∧ (∀ q ∈ D.linEq1 A n, Held L q) ∧
-      (∀ q ∈ D.linEq2 A n, Held L q) ∧ ∀ q ∈ D.linEq3 A n, Held L q := by
+    (∀ q ∈ D.linEq0 A n, InRun L q) ∧ (∀ q ∈ D.linEq1 A n, InRun L q) ∧
+      (∀ q ∈ D.linEq2 A n, InRun L q) ∧ ∀ q ∈ D.linEq3 A n, InRun L q := by
   refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
   · simp only [linEq0, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
-    · exact held_at hI.eqc hF.eq0 rfl
-    · exact Held.self hI.point
-    · exact Held.self hI.pt1
+    · exact inRun_at hI.eqc hF.eq0 rfl
+    · exact InRun.self hI.point
+    · exact InRun.self hI.pt1
   · simp only [linEq1, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
-    · exact held_at hI.eqc hF.eq1 rfl
-    · exact Held.self hI.point
-    · exact Held.self hI.pt1
+    · exact inRun_at hI.eqc hF.eq1 rfl
+    · exact InRun.self hI.point
+    · exact InRun.self hI.pt1
   · simp only [linEq2, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
-    · exact held_at hI.eqc hF.eq2 rfl
-    · exact Held.self hI.oodp
-    · exact Held.self hI.pt1
+    · exact inRun_at hI.eqc hF.eq2 rfl
+    · exact InRun.self hI.oodp
+    · exact InRun.self hI.pt1
   · simp only [linEq3, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
-    · exact held_at hI.eqc hF.eq3 rfl
-    · exact Held.self hI.oodp
-    · exact Held.self hI.pt1
+    · exact inRun_at hI.eqc hF.eq3 rfl
+    · exact InRun.self hI.oodp
+    · exact InRun.self hI.pt1
 
 end OpenDat
 

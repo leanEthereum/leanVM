@@ -18,15 +18,16 @@ import Mathlib.Tactic.IntervalCases
 # A node of the tree as one `KECCAK`
 
 A node of leanPCS's Merkle tree is SHAKE256-320 of its children's `80` bytes, one permutation of
-`pairBlock` (`shake256_320_pair`). `shake_levels` (`lean_ethereum.py`) lays the block out in the
-cells of a `KECCAK` that reads no state, the padding as data:
+`pairBlock` (`shake256_320_pair`). `shake_levels` (`LeanVM/Guest/Program/`) lays the block out in
+the cells of a `KECCAK` that reads no state, the padding as data:
 
 * a child on the left goes as it lies, in the odd layout (`digestOdd`), before its hinted sibling's
   cells and the padding (`pairOdd`);
 * a child on the right follows its sibling's cells in the even layout, its first lane beside the
   sibling's last (`pairEven`).
 
-`digestSib_sibOf`: a hinted sibling's cells are those of the digest read off them (`sibOf`).
+`digestSib_sibOfCells`: a hinted sibling's cells are those of the digest read off them
+(`sibOfCells`).
 `keccak_pairOdd`, `keccak_pairEven`: such a `KECCAK`, writing its state in the odd layout, leaves
 the node's digest in its first three cells (`digestOdd`), every cell's top limb zero.
 `climbNode_succ`: a path's node one level up.
@@ -67,8 +68,8 @@ theorem word_closeHi : word 0 (2 ^ 63) = closeHi := rfl
 
 /-- **A hinted sibling's cells are its digest's** (`digestSib`), where the outer cells' top limbs
 are zero and the middle one is in `K`. -/
-theorem digestSib_sibOf {s0 s1 s2 : E} (h0 : s0.limb 2 = 0) (h1 : IsInK s1)
-    (h2 : s2.limb 2 = 0) : digestSib (sibOf s0 s1 s2) = [s0, s1, s2] := by
+theorem digestSib_sibOfCells {s0 s1 s2 : E} (h0 : s0.limb 2 = 0) (h1 : IsInK s1)
+    (h2 : s2.limb 2 = 0) : digestSib (sibOfCells s0 s1 s2) = [s0, s1, s2] := by
   have e0 := eq_ofLimbs_of_limb2 h0
   have e2 := eq_ofLimbs_of_limb2 h2
   have e1 : s1 = E.ofLimbs (s1.limb 0) 0 0 := by

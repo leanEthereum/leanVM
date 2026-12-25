@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.VerifySub.BoundsB
 public import LeanVM.Guest.B1.KeccakGkr.VkCW
 public import LeanVM.Guest.B1.Whir.Split
 public import LeanVM.Guest.B1.Main.Plan
-public import LeanVM.Guest.B1.Main.L5RPops
+public import LeanVM.Guest.B1.Main.KidLoopsRPops
 public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainWords
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
@@ -84,10 +84,10 @@ noncomputable def mainPopsD (iv : Digest256) (s : NodeStatement) (w : NodeWitnes
     (fun _ => Hints.listPushes "claims" (s.claims.xmss.map B1.Main.xCells))
     (fun _ => Hints.listPushes "claims" (s.claims.sphincs.map B1.Main.sCells))
     (fun _ => Hints.listPushes "claims" (s.claims.pcs.map B1.Main.pCells))
-    (fun _ => B1.Main.l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
+    (fun _ => B1.Main.kidStPopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((pPlan s w).childSlots.getD c [])) s w)
-    (fun _ => B1.Main.l6PopsH (pvH bytecode iv w) w) s w
+    (fun _ => B1.Main.kidPfPopsH (pvH bytecode iv w) w) s w
 
 /-- **The families still open, every node exact**: at the deployed instance, `main_loop3`, `main_loop4`, the raw
 leanPCS statements' loop and the children's loops complete by trees of their predicates whose every node is exact on

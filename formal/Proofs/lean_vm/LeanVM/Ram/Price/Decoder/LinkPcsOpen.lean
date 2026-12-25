@@ -67,20 +67,14 @@ theorem levelFit {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCo
     LevelFit n i := by
   obtain ⟨-, hq, -, -, hd⟩ := LeanPcs.level_bounds h16 h32 hi
   have ht := Guest.B1.Pcs.levelTables h16 h32 hi
-  unfold Guest.B1.Pcs.LevelTables at ht
-  obtain ⟨-, -, -, -, -, -, -, -, -, hcd, -, hw1, hw4, hcap, -⟩ := ht
+  have hcd := ht.capDepth_lt
+  have hw1 := ht.windows_pos
+  have hw4 := ht.windows_le
+  have hcap := ht.depth_eq
   have h4 : Guest.B1.Pcs.pcsWindows = 4 := rfl
   exact ⟨hq, hw1, by omega, hd, hcap, hcd⟩
 
 /-! ## The shape's small functions -/
-
-theorem lvKind_price_le {i : ℕ} (hi : i < 2 ^ 64) :
-    Auto.LeanVM.Guest.DecodeR.lvKind.c0.price i ≤ 300 := by
-  rw [Auto.LeanVM.Guest.DecodeR.lvKind.c0.price_eq]
-  simp only [ite_self]
-  bound_ops
-  link_norm
-  link_omega
 
 theorem treeFn_price_le {i : ℕ} (hi : i < 2 ^ 64) :
     Auto.LeanVM.Guest.B1.Pcs.treeFn.c0.price i ≤ 300 := by
@@ -231,7 +225,7 @@ theorem pcsWalkR_le (h : ReadOK d L dl₀ pdl₀ cW cL)
   have p2 := powSqE_le Protocol.Verifier.gen 8 (2 ^ Guest.B1.Pcs.levelFolds i - 2) (by omega)
     (by omega)
   have e3 := queriesFn_price_le (i := i) (w := levelWindows n i) (by omega) (by omega)
-  have e4 := lvKind_price_le (i := i) (by omega)
+  have e4 := Pcs.lvKind_price_le (i := i) (by omega)
   have hs : Pcs.siteWordM = 2800 := rfl
   rw [pcsWalkRC.price_eq]
   simp only [ite_self]
@@ -302,7 +296,7 @@ theorem pcsPhaseR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Ta
   have hd := hf.depth
   have hk := lvKind_lt i
   have hqw : qw = 6 := rfl
-  have e0 := lvKind_price_le (i := i) (by omega)
+  have e0 := Pcs.lvKind_price_le (i := i) (by omega)
   have e1 := levelWindows_price_le hn hi hf
   have e2 := levelCapDepth_price_le hn hi hf.depth
   have e3 := Pcs.levelQueries_price_le (n := n) (i := i) hn hi
@@ -363,7 +357,7 @@ theorem pcsLevelR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Ta
   have e3 := Pcs.levelCount_price_le (n := n) (by omega)
   have e4 := levelFn_price_le (i := i) (by omega)
   have e5 := treeFn_price_le (i := i) (by omega)
-  have e6 := lvKind_price_le (i := i) (by omega)
+  have e6 := Pcs.lvKind_price_le (i := i) (by omega)
   have e7 := treeShapeArgs_price_le h32 hi8 hf
   have e8 := residualVars_price_le h32
   have p1 := powSqE_le Protocol.Verifier.gen 10 (1 + Guest.B1.Pcs.pcsFold * i) (by omega) (by omega)

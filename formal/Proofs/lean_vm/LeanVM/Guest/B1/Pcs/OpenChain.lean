@@ -417,38 +417,36 @@ theorem runsWith_ret {α : Type} (a : α) (s : Fs) (roots : List (Digest320 × �
     RunsWith (VerifierProgram.ret a) s [] [] roots a s roots :=
   fun sp h _ _ ↦ ⟨sp, h, rfl⟩
 
-/-- **A run of the whole opening from its levels**, of the claim `claim` on `commitment`, of `2^n`
-words: from the sponge after the seed's first challenge `ε` and the claim `value + ε · oodValue`,
+/-- **A run of the whole opening from its levels**, of the claim `claim`, of `2^n` words: from the sponge after the seed's first challenge `ε` and the claim `value + ε · oodValue`,
 on the commitment's root, the levels before the final one run in a chain, the final level runs, and
 the terminal's equation holds of the guest's words: the chain's glued weights and the two batched
 claims' weight, times the final polynomial's value, is the final level's claim and the chain's
 query batches. Then the opening runs on the levels' scalars and phases (`OpenRun`). -/
 theorem openRun_of_levels {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
-    {commitment : Commitment} {claim : PcsClaim n} {chain pt : E}
+    {claim : PcsClaim} (hsz : claim.point.length = n) {chain pt : E}
     {ph : ℕ → List LeanPcs.Opening} {st0 st' : LevelStart} {S' : KeccakState}
     {ds : List LevelData} {fd : FinalData} {cl residual : E}
     (hc0 : st0.claim = claim.value +
-      (⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ : Fs).squeeze.1 *
-        commitment.oodValue)
-    (hr0 : st0.root = commitment.root)
+      (⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩ : Fs).squeeze.1 * claim.commitment.ood)
+    (hr0 : st0.root = claim.commitment.root)
     (hlev : LevelsRun rd n chain pt ph 0 (levelCount n - 1)
-      (⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ : Fs).squeeze.2.state
+      (⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩ : Fs).squeeze.2.state
       st0 ds S' st')
     (hfin : FinalRuns rd n (levelCount n - 1) (levelPt pt (levelCount n - 1)) S' st' fd cl
       residual)
     (hacc : (gluedTerms n fd 0 ds +
-        batchedWeight claim.point.toList
-          (oodPointWith (M := Id) keccakF1600 n commitment.root)
-          (⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ : Fs).squeeze.1
+        batchedWeight claim.point
+          (oodPointWith (M := Id) keccakF1600 n claim.commitment.root)
+          (⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩ : Fs).squeeze.1
           ((tailPoint ds fd).drop (levelFold 0) ++ (tailPoint ds fd).take (levelFold 0))) *
         residual = cl + deficitTerms fd 0 ds) :
-    OpenRun n commitment claim (ds.flatMap (·.xs) ++ fd.xs) (ds.map (·.phase) ++ [fd.phase]) := by
+    OpenRun n claim (ds.flatMap (·.xs) ++ fd.xs) (ds.map (·.phase) ++ [fd.phase]) := by
   have hL := levelCount_bounds h16 h32
   have hm : levelCount n - 1 + 1 = levelCount n := by omega
-  set s0 : Fs := ⟨claimSeedWith (M := Id) keccakF1600 commitment claim, []⟩ with hs0
+  set s0 : Fs := ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩ with hs0
   obtain ⟨opened, s', roots', hrun, hres, hpoint, hinner, htarget⟩ := hlev.opens hm hfin
-    ⟨claim.value + s0.squeeze.1 * commitment.oodValue, [], []⟩
-    (openRoots n commitment (levelAt n 0))
+    ⟨claim.value + s0.squeeze.1 * claim.commitment.ood, [], []⟩
+    (openRoots n claim.commitment (levelAt n 0))
     (by
       show 0 + levelFold 0 + levelVars n 0 = n
       rw [levelVars_zero]
@@ -456,31 +454,31 @@ theorem openRun_of_levels {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 
       omega)
     (by rw [openRoots_eq]; rfl)
     (by rw [openRoots_eq, hr0]; rfl)
-  refine ⟨h16, h32, ⟨s0.squeeze.1, opened, s', roots', ?_, ?_⟩, fun phase hp ↦ ?_⟩
+  refine ⟨h16, h32, hsz, ⟨s0.squeeze.1, opened, s', roots', ?_, ?_⟩, fun phase hp ↦ ?_⟩
   · have hsample : RunsWith VerifierProgram.sampleChallenge s0 [] []
-        (openRoots n commitment (levelAt n 0)) s0.squeeze.1 s0.squeeze.2
-        (openRoots n commitment (levelAt n 0)) :=
+        (openRoots n claim.commitment (levelAt n 0)) s0.squeeze.1 s0.squeeze.2
+        (openRoots n claim.commitment (levelAt n 0)) :=
       RunsTo.of_b1 spongeOnly_sampleChallenge (runsTo_sampleE s0) _
     have hfold : (((levelsOf n).head?.map (·.whir.fold)).getD 0) = levelFold 0 := by
       have h0 := levelsOf_drop (n := n) (i := 0) (by omega)
       rw [List.drop_zero] at h0
       rw [h0]
       rfl
-    have hprog : whirOpen (levelsOf n) n claim.value commitment.oodValue =
+    have hprog : whirOpen (levelsOf n) n claim.value claim.commitment.ood =
         VerifierProgram.sampleChallenge.bind fun epsilon ↦
           (whirLevelsOpen n (levelFold 0) 0 ((levelsOf n).drop 0)
-            ⟨claim.value + epsilon * commitment.oodValue, [], []⟩).bind fun opened ↦
+            ⟨claim.value + epsilon * claim.commitment.ood, [], []⟩).bind fun opened ↦
               .ret (epsilon, opened) := by
       rw [List.drop_zero, ← hfold]
       rfl
     rw [hprog]
     have hrun0 : RunsWith (whirLevelsOpen n (levelFold 0) 0 ((levelsOf n).drop 0)
-        ⟨claim.value + s0.squeeze.1 * commitment.oodValue, [], []⟩) s0.squeeze.2
+        ⟨claim.value + s0.squeeze.1 * claim.commitment.ood, [], []⟩) s0.squeeze.2
         (ds.flatMap (·.xs) ++ fd.xs) (ds.map (·.phase) ++ [fd.phase])
-        (openRoots n commitment (levelAt n 0)) opened s' roots' := hrun
+        (openRoots n claim.commitment (levelAt n 0)) opened s' roots' := hrun
     have := RunsWith.bind
       (f := fun epsilon ↦ (whirLevelsOpen n (levelFold 0) 0 ((levelsOf n).drop 0)
-        ⟨claim.value + epsilon * commitment.oodValue, [], []⟩).bind fun opened ↦
+        ⟨claim.value + epsilon * claim.commitment.ood, [], []⟩).bind fun opened ↦
           VerifierProgram.ret (epsilon, opened)) hsample
       (RunsWith.bind (f := fun opened ↦ VerifierProgram.ret (s0.squeeze.1, opened)) hrun0
         (runsWith_ret (s0.squeeze.1, opened) s' roots'))
@@ -492,7 +490,7 @@ theorem openRun_of_levels {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 
         (tailPoint ds fd).take (levelFold 0) := hpoint
     have ht : opened.target = cl + deficitTerms fd 0 ds := by
       rw [htarget]
-      show cl + (claim.value + s0.squeeze.1 * commitment.oodValue - st0.claim) * _ + _ = _
+      show cl + (claim.value + s0.squeeze.1 * claim.commitment.ood - st0.claim) * _ + _ = _
       rw [hc0]
       ring
     show (opened.inner + batchedWeight _ _ _ opened.point) * opened.residual = opened.target

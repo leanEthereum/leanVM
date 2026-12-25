@@ -151,31 +151,30 @@ def GwFamOk (c : FnId × (Fn → List (CoreMode.CCell × ℕ) → CoreMode.CRes 
       (∀ v : V, v.idx < CoreMode.GB → σ' v = σ v) → CoreMode.ngB fn = true → ∀ G : CoreMode.HSig,
         CoreMode.GwR r.img G σ' → ∀ x, c.2 fn G.gw x = true → x.Holds σ'
 
-/-- **An entered call of an honest instance**: `J` is the instance of the callee of the `i`-th call `c` of the instance
-`I` of `fn` at `σ`, on its returning path, whose events hold on the memory. -/
-structure Entered (r : PRef) (I J : Inst) (f : FnId) (σ : Val) (fn : Fn) (es : List Ev) (vs : List V) (i : ℕ)
-    (c : Call) : Prop where
+/-- **A call of an honest instance**, as a step down the tree gives it: the caller's function and
+returning path, its events holding on the reference memory, the callee's instance at the call. -/
+structure KidCtx (r : PRef) (I J : Inst) (fI : FnId) (σI : Val) (fnI : Fn) (es : List Ev)
+    (vs : List V) (c : Call) :
+    Prop where
   hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T
   hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T
-  hIt : ∃ bufs kids, I.t = .node f σ bufs kids ∧ kids[i]? = some J.t
-  hf : coreProgram.find? f = some fn
-  hw : walk σ fn.body = .ret es vs
-  hh : ∀ e ∈ es, e.Holds r.img.read σ
-  hc : (calls es)[i]? = some c
-  taken : c.taken = true
-  hfp : I.kidFps[i]? = some J.fp
-  hhdr : J.hdr = r.H I i
+  hIt : ∃ bufs kids, I.t = .node fI σI bufs kids
+  hfI : coreProgram.find? fI = some fnI
+  hw : walk σI fnI.body = .ret es vs
+  hh : ∀ e ∈ es, e.Holds r.img.read σI
+  hci : ∃ i : ℕ, (calls es)[i]? = some c
   hname : J.t.name = c.f
-  hval : J.t.Valid coreProgram r.img.read (c.args.map σ) (c.rets.map σ)
+  hval : c.taken = true → J.t.Valid coreProgram r.img.read (c.args.map σI) (c.rets.map σI)
+  hph : c.taken = false → ∃ g σ', J.t = .phantom g σ'
 
 /-- **The word passed down to an instance**, the stream its caller names as its last ghost word: the value of a caller
 that owns a stream (`CoreMode.lkSrcK`, `src`), or the word passed down to a caller that has a passed stream
 (`CoreMode.lkK`, `pass`). -/
 inductive LkW (r : PRef) : Inst → E → Prop
-  | src {I J : Inst} {f : FnId} {σ : Val} {fn : Fn} {es : List Ev} {vs : List V} {i : ℕ} {c : Call} {v : ℕ} :
-      Entered r I J f σ fn es vs i c → CoreMode.lkSrcK fn = some v → LkW r J (σ (.n v))
-  | pass {I J : Inst} {f : FnId} {σ : Val} {fn : Fn} {es : List Ev} {vs : List V} {i : ℕ} {c : Call} {M : E} :
-      Entered r I J f σ fn es vs i c → (CoreMode.lkK fn).isSome = true → LkW r I M → LkW r J M
+  | src {I J : Inst} {f : FnId} {σ : Val} {fn : Fn} {es : List Ev} {vs : List V} {c : Call} {v : ℕ} :
+      KidCtx r I J f σ fn es vs c → CoreMode.lkSrcK fn = some v → LkW r J (σ (.n v))
+  | pass {I J : Inst} {f : FnId} {σ : Val} {fn : Fn} {es : List Ev} {vs : List V} {c : Call} {M : E} :
+      KidCtx r I J f σ fn es vs c → (CoreMode.lkK fn).isSome = true → LkW r I M → LkW r J M
 
 /-- **A passed stream's family** (`CoreMode.lkFam`) holds at every honest instance of its function, at a valuation
 agreeing below `GB` with the instance's whose ghost `v` is a word passed down to the instance (`LkW`). -/

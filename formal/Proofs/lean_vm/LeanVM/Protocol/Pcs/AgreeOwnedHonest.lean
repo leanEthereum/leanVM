@@ -2,7 +2,7 @@
   LeanVM.Protocol.Pcs.AgreeOwnedHonest
 
   The walk of a phase of leanPCS openings that agree: each path's tie and owner as functions of the
-  positions, the checks they pass, and the openings rebuilt from them.
+  positions, and the checks they pass.
 -/
 
 module
@@ -120,7 +120,7 @@ theorem partsAt_log2_xor {p q : ℕ} (h : p < q) : PartsAt (Nat.log2 (p ^^^ q)) 
 
 /-- A path whose position leaves, at level `t` or above, the subtree of the path before it, which
 it enters on the left at level `t`, hashes level `t`. -/
-theorem lt_hashed_tieOf {depth t p q : ℕ} (ht : t < depth) (hle : p ≤ q)
+private theorem lt_hashed_tieOf {depth t p q : ℕ} (ht : t < depth) (hle : p ≤ q)
     (hne : p / 2 ^ t ≠ q / 2 ^ t) (heven : q / 2 ^ t % 2 = 0) :
     t < (tieOf depth p q).hashed depth := by
   have hlt : p < q := Nat.lt_of_le_of_ne hle fun e ↦ hne (by rw [e])
@@ -141,7 +141,7 @@ theorem lt_hashed_tieOf {depth t p q : ℕ} (ht : t < depth) (hle : p ≤ q)
   · exact ht
 
 /-- The last path before the `n`-th that hashes level `t`, where there is one. -/
-theorem ownerAt_spec {depth : ℕ} {qs : List ℕ} {t : ℕ} : ∀ n,
+private theorem ownerAt_spec {depth : ℕ} {qs : List ℕ} {t : ℕ} : ∀ n,
     (∃ i < n, t < (tieAt depth qs i).hashed depth) →
       ownerAt depth qs t n < n ∧ t < (tieAt depth qs (ownerAt depth qs t n)).hashed depth ∧
         ∀ i < n, t < (tieAt depth qs i).hashed depth → i ≤ ownerAt depth qs t n
@@ -197,32 +197,6 @@ private theorem getD_take {l : List Digest320} {n k : ℕ} (hk : k < n) :
     (l.take n).getD k default = l.getD k default := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hk]
 
-private theorem ext_getD {l l' : List Digest320} {n : ℕ} (hl : l.length = n) (hl' : l'.length = n)
-    (h : ∀ k < n, l.getD k default = l'.getD k default) : l = l' := by
-  refine List.ext_getElem (hl.trans hl'.symm) fun k h1 h2 ↦ ?_
-  have := h k (hl ▸ h1)
-  rwa [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
-    List.getElem?_eq_getElem h2, Option.getD_some, Option.getD_some] at this
-
-private theorem opening_eq {a b : Opening} (h1 : a.leafIndex = b.leafIndex) (h2 : a.leaf = b.leaf)
-    (h3 : a.path = b.path) : a = b := by
-  obtain ⟨_, _, _⟩ := a
-  obtain ⟨_, _, _⟩ := b
-  dsimp only at h1 h2 h3
-  rw [h1, h2, h3]
-
-/-- Two openings that agree have one sibling at a level where they have one node. -/
-theorem PairAgrees.path_eq {o o' : Opening} (h : PairAgrees H height o o') {k : ℕ}
-    (hk : k < height) (e : o.leafIndex / 2 ^ k = o'.leafIndex / 2 ^ k) :
-    o.path.getD k default = o'.path.getD k default := by
-  obtain ⟨hl, hr⟩ := h.2 k hk (div_pow_of_le (Nat.le_succ k) e)
-  unfold leftAt at hl
-  unfold rightAt at hr
-  rw [e] at hl hr
-  by_cases he : o'.leafIndex / 2 ^ k % 2 = 0
-  · rwa [ite_eq_left he, ite_eq_left he] at hr
-  · rwa [ite_eq_right he, ite_eq_right he] at hl
-
 theorem walkedBy_nodes_getD (tie : Tie) (owner : ℕ) (o : Opening) {k : ℕ}
     (hk : k ≤ tie.hashed depth) :
     (walkedBy H depth tie owner o).nodes.getD k default = ownAt H o k := by
@@ -230,7 +204,7 @@ theorem walkedBy_nodes_getD (tie : Tie) (owner : ℕ) (o : Opening) {k : ℕ}
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (Nat.lt_succ_of_le hk),
     Option.map_some, Option.getD_some]
 
-theorem walkedBy_siblings_getD (tie : Tie) (owner : ℕ) (o : Opening) {k : ℕ}
+private theorem walkedBy_siblings_getD (tie : Tie) (owner : ℕ) (o : Opening) {k : ℕ}
     (hk : k < tie.hashed depth) :
     (walkedBy H depth tie owner o).siblings.getD k default = o.path.getD k default :=
   getD_take hk
@@ -434,84 +408,6 @@ theorem walkOk (hd : depth ≤ height) :
     show Walked.TieOk _ _ depth _ (i + 1) _ Tie.cap
     rw [Walked.TieOk]
     exact ⟨⟨_, getElem?_walkedOf hp, hlt⟩, h.reaches hd hmem _ rfl⟩
-
-/-- A path hashed whole is rebuilt: its own siblings below the cap, then the honest cap's. -/
-private theorem path_reach (hd : depth ≤ height) {o : Opening} (ho : o ∈ ops) :
-    o.path.take depth ++ capPath (labelOf H root height ops) depth height o.leafIndex = o.path := by
-  have hlen : (o.path.take depth).length = depth := by
-    rw [List.length_take, h.length o ho]
-    exact Nat.min_eq_left hd
-  refine ext_getD (n := height) ?_ (h.length o ho) fun k hk ↦ ?_
-  · rw [List.length_append, hlen, capPath, List.length_map, List.length_range]
-    omega
-  · rcases Nat.lt_or_ge k depth with hlt | hge
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega),
-        ← List.getD_eq_getElem?_getD]
-      exact getD_take hlt
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hlen, capPath,
-        List.getElem?_map, List.getElem?_range (by omega), Option.map_some, Option.getD_some,
-        show depth + (k - depth) = k by omega]
-      exact labelOf_sibling h.agree ho hk
-
-/-- One step of the walk rebuilds the path's opening from the openings before it. -/
-private theorem fullStep_walkedAt (hd : depth ≤ height) {n : ℕ} {o : Opening}
-    (ho : ops[n]? = some o) :
-    fullStep (labelOf H root height ops) depth height (walkedOf H depth ops) (ops.take n)
-      (walkedAt H depth (ops.map (·.leafIndex)) n o) = o := by
-  have hmem : o ∈ ops := List.mem_of_getElem? ho
-  rcases h.tieAt_cases depth ho with ⟨rfl, ht⟩ | ⟨i, p, rfl, hp, hpq, ht⟩ |
-    ⟨i, p, s, rfl, hp, hparts, hs, ht⟩ | ⟨i, p, rfl, hp, hlt, ht⟩
-  · rw [walkedAt, ht, fullStep]
-    show fullStepAt _ depth height _ _ _ Tie.first = o
-    rw [fullStepAt]
-    exact opening_eq rfl rfl (h.path_reach hd hmem)
-  · obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp hp
-    rw [walkedAt, ht, fullStep]
-    show fullStepAt _ depth height _ _ _ Tie.same = o
-    rw [fullStepAt, List.take_succ_eq_append_getElem hi, List.getLastD_eq_getLast?,
-      List.getLast?_concat, Option.getD_some]
-    have hag := h.agree _ (List.getElem_mem hi) o hmem
-    exact opening_eq hpq (hag.1 hpq) (ext_getD (h.length _ (List.getElem_mem hi))
-      (h.length o hmem) fun k hk ↦ hag.path_eq hk (by rw [hpq]))
-  · have hds : depth - 1 - (depth - 1 - s) = s := by omega
-    have hhs : (Tie.level (depth - 1 - s)).hashed depth = s := hds
-    obtain ⟨a, ha, hlt, hto, hpa⟩ := h.owner hp ho hs hparts
-    have hma : a ∈ ops := List.mem_of_getElem? ha
-    have hsh : s < height := Nat.lt_of_lt_of_le hs hd
-    have hag := h.agree a hma o hmem
-    rw [walkedAt, ht, hhs, fullStep]
-    show fullStepAt _ depth height _ _ _ (Tie.level (depth - 1 - s)) = o
-    rw [fullStepAt, hds]
-    refine opening_eq rfl rfl ?_
-    show o.path.take ((Tie.level (depth - 1 - s)).hashed depth) ++
-      ((walkedOf H depth ops).getD (ownerAt depth (ops.map (·.leafIndex)) s (i + 1))
-        default).nodes.getD s default ::
-      ((ops.take (i + 1)).getD (ownerAt depth (ops.map (·.leafIndex)) s (i + 1))
-        default).path.drop (s + 1) = o.path
-    have hlen : (o.path.take s).length = s := by
-      rw [List.length_take, h.length o hmem]
-      exact Nat.min_eq_left hsh.le
-    have hwd : (walkedOf H depth ops).getD (ownerAt depth (ops.map (·.leafIndex)) s (i + 1))
-        default = walkedAt H depth (ops.map (·.leafIndex))
-          (ownerAt depth (ops.map (·.leafIndex)) s (i + 1)) a := by
-      rw [List.getD_eq_getElem?_getD, getElem?_walkedOf ha, Option.getD_some]
-    have htk : (ops.take (i + 1)).getD (ownerAt depth (ops.map (·.leafIndex)) s (i + 1))
-        default = a := by
-      rw [List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hlt, ha, Option.getD_some]
-    rw [hhs, hwd, htk, walkedAt, walkedBy_nodes_getD _ _ _ hto.le]
-    refine ext_getD (n := height) ?_ (h.length o hmem) fun k hk ↦ ?_
-    · rw [List.length_append, List.length_cons, List.length_drop, hlen, h.length a hma]
-      omega
-    · rw [getD_splice hlen]
-      split
-      · next hlt' => exact getD_take hlt'
-      · split
-        · next e => rw [e]; exact (hag.tie hsh hpa.1 hpa.ne).1.symm
-        · exact hag.path_eq hk (div_pow_of_le (show s + 1 ≤ k by omega) hpa.1)
-  · rw [walkedAt, ht, fullStep]
-    show fullStepAt _ depth height _ _ _ Tie.cap = o
-    rw [fullStepAt]
-    exact opening_eq rfl rfl (h.path_reach hd hmem)
 
 end Walk
 

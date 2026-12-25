@@ -177,7 +177,8 @@ def atoms_of(key):
 
 def nz_of(key):
     """`EndExec.nzOf`: the registry's nonzero values of the function of stable name `key` (`FnReg.nzs`) and the
-    region (`.n 1`) of a gap walk's last step, `child_claim_list_mono_last__L{k}_L{cells}` (every list's `monoLast`). A function's `nzs` is read from its `Data.lean` (`fnrules.lean_def`),
+    region (`.n 1`) of a gap walk's last step, `child_claim_list_mono_last__L{k}`. A function's `nzs` is read from its
+    `Data.lean` (`fnrules.lean_def`),
     or, where that is no literal `lean_def` reads, by its rule file's hook `nzs(key)`, which reads the values off the
     bodies."""
     import glob

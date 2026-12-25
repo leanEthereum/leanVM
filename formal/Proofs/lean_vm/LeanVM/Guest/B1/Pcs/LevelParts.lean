@@ -65,22 +65,16 @@ theorem dispatch_arm {C : CallRel} {arms : List FnId} {x : E} {args rets : List 
 
 /-! ## The fold rounds -/
 
-/-- The fold rounds' table lists the grinds in order. -/
-theorem foldRoundsTable_idx :
-    ∀ j (hj : j < foldRoundsTable.length), foldRoundsTable[j].1 = j := by decide
-
 theorem length_foldArms : foldArms.length = pcsGrindArms := rfl
 
 /-- **The fold rounds' dispatch**, at the grind `g^bits`: on a memory image, through a pointer
 naming `S`, on the window table, at `g^n` rounds, what `pcs_fold_rounds__L{bits}` establishes. -/
 theorem foldDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd)) {κ : ℕ}
-    (L : MemoryImage κ) (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ)
-    (hrd : rd = L.read) {x fs0 cur claim alphas tabs : E} {rets : List E} {S : KeccakState}
-    {bits n : ℕ}
+    (L : MemoryImage κ) (hκ : κ ≤ 32) (hκ11 : 11 ≤ κ) (hrd : rd = L.read)
+    {x fs0 cur claim alphas tabs : E} {rets : List E} {S : KeccakState} {bits n : ℕ}
     (h : ∃ (j : ℕ) (hj : j < foldArms.length), x = ofK (addressOfIndex j) ∧
-      C foldArms[j] [fs0, cur, claim, alphas, tabs, gen ^ n] rets)
-    (hx : x = gen ^ bits) (hb : bits < pcsGrindArms) (hn : n < ordG) (hS : PtrOf rd fs0 S)
-    (ht : WinTabs rd tabs) : FoldRoundsOut bits n rd S cur claim alphas rets := by
+      C foldArms[j] [fs0, cur, claim, alphas, tabs, gen ^ n] rets) (hx : x = gen ^ bits)
+    (hb : bits < pcsGrindArms) (hn : n < ordG) (hS : PtrOf rd fs0 S) (ht : WinTabs rd tabs) : FoldRoundsOut bits n rd S cur claim alphas rets := by
   have hb' : bits < 17 := hb
   obtain ⟨hk, hc⟩ := dispatch_arm h hx (by omega) (by rw [length_foldArms]; decide)
   have hlt : bits < foldRoundsTable.length := by simpa [foldArms] using hk
@@ -139,12 +133,10 @@ theorem positions_meaning {κ : ℕ} (L : MemoryImage κ) (hκ : κ ≤ 32) (hrd
 `g^S` squeezes, `1 ≤ S` below the order of `g`, what `level_positions` establishes at the pair's
 depths. -/
 theorem positionsDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd)) {κ : ℕ}
-    (L : MemoryImage κ) (hκ : κ ≤ 32) (hrd : rd = L.read)
-    {x : E} {args rets : List E} {p S : ℕ}
+    (L : MemoryImage κ) (hκ : κ ≤ 32) (hrd : rd = L.read) {x : E} {args rets : List E} {p S : ℕ}
     (h : ∃ (j : ℕ) (hj : j < positionsArms.length), x = ofK (addressOfIndex j) ∧
-      C positionsArms[j] args rets)
-    (hx : x = gen ^ p) (hp : p < pcsPairs) (hS1 : 1 ≤ S) (hSo : S < ordG)
-    (hwt : WinTabs rd (args.getD 3 0)) (hSg : args.getD 4 0 = gen ^ S) :
+      C positionsArms[j] args rets) (hx : x = gen ^ p) (hp : p < pcsPairs) (hS1 : 1 ≤ S)
+    (hSo : S < ordG) (hwt : WinTabs rd (args.getD 3 0)) (hSg : args.getD 4 0 = gen ^ S) :
     MeaningLevelPositions S (pairDepth p) (pairCap p) rd args rets := by
   have hp' : p < 20 := hp
   obtain ⟨hk, hc⟩ := dispatch_arm h hx (by omega) (by rw [length_positionsArms]; decide)
@@ -176,7 +168,7 @@ theorem levelSqueezes_two {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i 
 /-- A level squeezes fewer words than the order of `g`. -/
 theorem levelSqueezes_lt_ordG {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     levelSqueezes n i < ordG := by
-  have hq : levelQueries n i < 2 ^ 9 := (levelTables h16 h32 hi).2.1
+  have hq : levelQueries n i < 2 ^ 9 := (levelTables h16 h32 hi).queries_lt
   have h1 : levelSqueezes n i ≤ levelQueries n i + 192 / levelDepth n i - 1 := Nat.div_le_self _ _
   have h2 : 192 / levelDepth n i ≤ 192 := Nat.div_le_self _ _
   unfold ordG
@@ -186,13 +178,16 @@ theorem levelSqueezes_lt_ordG {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi 
 the level's specialization at its squeezes alone, on a memory image and the window table, every
 query's record holds a position below the tree's leaves, with its windows behind its pointer
 (`QueryRecsOk`). -/
-theorem level_positions_recs {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
-    {κ : ℕ} (L : MemoryImage κ) (hκ : κ ≤ 32) (hrd : rd = L.read) {word0 fs0 queries tabs : E}
+theorem level_positions_recs {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) {κ : ℕ}
+    (L : MemoryImage κ) (hκ : κ ≤ 32) (hrd : rd = L.read) {word0 fs0 queries tabs : E}
     {rets : List E} (hwt : WinTabs rd tabs)
     (hrel : coreProgram.Rel rd (specId levelPositionsS [levelDepth n i, levelCapDepth n i])
       [word0, fs0, queries, tabs, gen ^ levelSqueezes n i] rets) :
     QueryRecsOk rd queries (levelQueries n i) (levelDepth n i) (levelCapDepth n i) := by
-  obtain ⟨-, -, -, -, hPlt, hPD, hPC, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
+  have hPC := hrow.pairCap_eq
   have hdP : pairDepth (levelPair n i) = levelDepth n i := hPD
   have hcP : pairCap (levelPair n i) = levelCapDepth n i := hPC
   have hP1 : 1 ≤ 192 / levelDepth n i := hdP ▸ pairDepth_pos hPlt

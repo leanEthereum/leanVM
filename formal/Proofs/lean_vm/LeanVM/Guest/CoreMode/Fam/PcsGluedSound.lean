@@ -89,7 +89,7 @@ theorem glued_semFnOk (hsg : FnReg.semOf fn_idx% «pcs_glued» = some gluedSem)
   obtain ⟨n, l, hl, hlev⟩ := (shapeQ_all Own.pcs_shape.shapeSound hr I hI).2.2.2.2.1 σ bufs kids hIt
   obtain ⟨h16, h32, hlc, hQ, hQb, hQr, -, -, -, -, -, hMu⟩ := hlev.shape
   obtain ⟨-, hMu⟩ := hMu hl
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ := levelTables h16 h32 hlc
+  have hmu := (levelTables h16 h32 hlc).vars_bounds
   have hn32 : levelQueries n l < 2 ^ 32 := lt_trans (levelQueries_lt h16 h32 hlc) (by norm_num)
   have hmu32 : levelVars n l < 2 ^ 32 := lt_trans (hmu hl).2 (by decide)
   -- the loaded words

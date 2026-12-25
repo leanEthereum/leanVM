@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.PathPlacedWalk
-public import LeanVM.Guest.B1.Pcs.PathMergeRel
+public import LeanVM.Guest.B1.Pcs.PathMergeComplete2
 public import LeanVM.Guest.B1.Pcs.PathMerge
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Bits.Tables
@@ -93,31 +93,9 @@ def mHead (d w : ℕ) : List Stmt :=
   [.atom (.load ppWins ppRec recWins), .atom (.load (.n ppF) ppPrev recWins)] ⧺
   ppPartedT (.n ppF) (ppI w d) (ppAbove d) (ppB d) (ppF + 1)
 
-/-- The owner's hint. -/
-def mHint (d : ℕ) : Stmt := .atom (.hint (.witness "pcs_owners" (.stack [.n (ppOwner d)])))
-
 /-- The owner's checks after its hint. -/
 def mOwner (d w : ℕ) : List Stmt :=
-  [.atom (.const (.n (ppOwner d + 1)) oqGInv),
-    .atom (.mul (.n (ppOwner d + 2)) ppXi (.n (ppOwner d + 1))),
-    .atom (.rangeCheck (.n (ppOwner d)) (.n (ppOwner d + 3)) (.n (ppOwner d + 4))
-      (.n (ppOwner d + 5)) (.n (ppOwner d + 2))),
-    .atom (.const (.n (ppOwner d + 6)) (word 2 0)),
-    .atom (.mul (.n (ppOwner d + 7)) (.n (ppOwner d)) (.n (ppOwner d + 6))),
-    .atom (.mul (.n (ppOwner d + 8)) (.n (ppOwner d + 7)) (.n (ppOwner d + 7))),
-    .atom (.mul (.n (ppOwner d + 9)) (.n (ppOwner d + 8)) (.n (ppOwner d + 8))),
-    .atom (.mul (.n (ppOwner d + 10)) (.n (ppOwner d + 9)) (.n (ppOwner d + 9))),
-    .atom (.mul (.n (ppOrec d)) ppLinks (.n (ppOwner d + 10))),
-    .atom (.const (.n (ppOwner d + 12)) (word (2 ^ d) 0)),
-    .atom (.const (.n (ppOwner d + 13)) (word 2 0)),
-    .atom (.mul (.n (ppOwner d + 14)) (.n (ppOwner d + 12)) (.n (ppOwner d + 13))),
-    .atom (.const (.n (ppOwner d + 15)) oqGInv),
-    .atom (.mul (.n (ppOwner d + 16)) (.n (ppOwner d + 14)) (.n (ppOwner d + 15))),
-    .atom (.load (.n (ppOwner d + 17)) (.n (ppOrec d)) recRest),
-    .atom (.rangeCheck (.n (ppOwner d + 17)) (.n (ppOwner d + 18)) (.n (ppOwner d + 19))
-      (.n (ppOwner d + 20)) (.n (ppOwner d + 16))),
-    .atom (.load (.n (ppOwner d + 21)) (.n (ppOrec d)) recWins)] ⧺
-  ppPartedT (.n (ppOwner d + 21)) (ppI w d) (ppAbove d) (ppB d) (ppOwner d + 22)
+  ppOwnerA d ⧺ ppPartedT (.n (ppOwner d + 21)) (ppI w d) (ppAbove d) (ppB d) (ppOwner d + 22)
 
 /-- The loads between the part and `pcs_same_digest`'s call. -/
 def mMid (d w : ℕ) : List Stmt :=
@@ -143,55 +121,15 @@ def mEnd (d w : ℕ) : List Stmt :=
 /-- **`pcs_path`'s statements before its return, at a tie `3 + d`**: around the owner's hint, the
 walk, the part and `pcs_same_digest`'s call. -/
 def mergePre (d w : ℕ) : List Stmt :=
-  mHead d w ⧺ (([mHint d] : List Stmt) ⧺ (mOwner d w ⧺
+  mHead d w ⧺ (([ppOwnerHint d] : List Stmt) ⧺ (mOwner d w ⧺
     (pcsWalkT ppLeaf ppWins ppRec (ppI w d) (ppMergeK d) ⧺ (ppPartT d w ⧺ (mMid d w ⧺
       (([mCall d w] : List Stmt) ⧺ mEnd d w))))))
 
 theorem mergePre_eq (d w : ℕ) :
     pcsPathA (3 + d) w ⧺ [.atom (.const (.n (ppRet (3 + d) w)) (word 0 0))] = mergePre d w := by
   rw [pcsPathA_merge, ppRet_merge]
-  unfold ppMergeT ppOwnerT mergePre mHead mHint mOwner mMid mCall mEnd
+  unfold ppMergeT ppOwnerT mergePre mHead mOwner mMid mCall mEnd
   simp only [List.append_assoc, List.cons_append, List.nil_append]
-
-/-- The part's statements before its dispatch. -/
-def ppPartQ (d w : ℕ) : List Stmt :=
-  (if ppB d + 1 = qw then ([.atom (.load (.n (ppMergeX d w)) ppWins (ppI w d)),
-      .atom (.const (.n (ppMergeX d w + 1)) oqGInv),
-      .atom (.mul (.n (ppMergeX d w + 2)) (.n (ppMergeX d w)) (.n (ppMergeX d w + 1))),
-      .atom (.const (.n (ppMergeX d w + 3)) oqGInv),
-      .atom (.mul (.n (ppMergeX d w + 4)) (.n (ppMergeX d w + 2)) (.n (ppMergeX d w + 3)))] :
-        List Stmt)
-    else
-      [.atom (.mul (.n (ppMergeX d w)) (.n (ppUpper d)) (.n (ppUpper d)))] ⧺
-      ((List.range (ppB d)).map fun t ↦ Stmt.atom
-        (.mul (.n (ppMergeX d w + 1 + t)) (.n (ppMergeX d w + t)) (.n (ppMergeX d w + t)))) ⧺
-      [.atom (.load (.n (ppMergeX d w + ppB d + 1)) ppWins (ppI w d)),
-        .atom (.mul (.n (ppMergeX d w + ppB d + 1)) (.n (ppMergeX d w + ppB d + 2))
-          (.n (ppMergeX d w + ppB d))),
-        .atom (.const (.n (ppMergeX d w + ppB d + 3)) oqGInv),
-        .atom (.mul (.n (ppMergeX d w + ppB d + 4)) (.n (ppMergeX d w + ppB d + 2))
-          (.n (ppMergeX d w + ppB d + 3))),
-        .atom (.const (.n (ppMergeX d w + ppB d + 5)) oqGInv),
-        .atom (.mul (.n (ppMergeX d w + ppB d + 6)) (.n (ppMergeX d w + ppB d + 4))
-          (.n (ppMergeX d w + ppB d + 5)))]) ⧺
-  [.atom (.const (.n (ppPartV (ppB d) (ppMergeX d w) + 1)) (word (2 ^ (pcsPartArms - 1)) 0)),
-    .atom (.rangeCheck (.n (ppPartV (ppB d) (ppMergeX d w)))
-      (.n (ppPartV (ppB d) (ppMergeX d w) + 2)) (.n (ppPartV (ppB d) (ppMergeX d w) + 3))
-      (.n (ppPartV (ppB d) (ppMergeX d w) + 4)) (.n (ppPartV (ppB d) (ppMergeX d w) + 1)))] ⧺
-  (if ppI w d = 0 then [] else
-    [.atom (.const (.n (ppPartV (ppB d) (ppMergeX d w) + 5)) pcsTopW),
-      .atom (.mul (.n (ppPartV (ppB d) (ppMergeX d w) + 6))
-        (.n (pwRun (ppMergeK d) (ppI w d - 1))) (.n (ppPartV (ppB d) (ppMergeX d w) + 5)))])
-
-/-- The value the part's call starts from. -/
-def ppPartArg (d w : ℕ) : V :=
-  if ppI w d = 0 then ppLeaf else .n (ppPartV (ppB d) (ppMergeX d w) + 6)
-
-/-- The part's dispatch and the load of its run in the record. -/
-def ppPartD (d w : ℕ) : List Stmt :=
-  [.dispatch (.n (ppPartV (ppB d) (ppMergeX d w))) shakePartNames [ppPartArg d w]
-      [.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))],
-    .atom (.load (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))) ppRec (ppI w d))]
 
 section MergeStatic
 
@@ -202,7 +140,7 @@ theorem ppPartT_nil (hb : ppB d = 0) : ppPartT d w = [] := by
   rw [ite_eq_left hb]
 
 theorem ppPartT_eq (hb : ppB d ≠ 0) : ppPartT d w = ppPartQ d w ⧺ ppPartD d w := by
-  unfold ppPartT ppPartQ ppPartD ppPartArg
+  unfold ppPartT
   rw [ite_eq_right hb]
 
 theorem ppPartedT_quiet (owins : V) (i above b n : ℕ) :
@@ -231,7 +169,7 @@ theorem mEnd_quiet : (mEnd d w).all quietB = true := rfl
 walk, the part and the call. -/
 theorem mergePre_filterMap {β : Type} (g : Stmt → Option β)
     (hq : ∀ l : List Stmt, l.all quietB = true → l.filterMap g = []) :
-    (mergePre d w).filterMap g = [mHint d].filterMap g ++
+    (mergePre d w).filterMap g = [ppOwnerHint d].filterMap g ++
       ((pcsWalkT ppLeaf ppWins ppRec (ppI w d) (ppMergeK d)).filterMap g ++
         ((ppPartT d w).filterMap g ++ [mCall d w].filterMap g)) := by
   unfold mergePre
@@ -256,7 +194,7 @@ theorem ppPartT_st : (ppPartT d w).all pathStB = true := by
     rfl
 
 theorem mergePre_st : (mergePre d w).all pathStB = true := by
-  have h1 : ([mHint d] : List Stmt).all pathStB = true := rfl
+  have h1 : ([ppOwnerHint d] : List Stmt).all pathStB = true := rfl
   have h2 : ([mCall d w] : List Stmt).all pathStB = true := rfl
   unfold mergePre
   simp only [List.all_append, quiet_st (mHead_quiet d w), h1, quiet_st (mOwner_quiet d w),
@@ -383,7 +321,7 @@ theorem mergeKid_dem (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigestPl
         [ptr (winNodeE cert p.leafIndex leafE n (ps.getD (n - 1) 0))]
         (fun fp rets Lout Ldem ↦ (rets = [ptr (partRunE cert a ((ps ++ [fp]).getLastD 0))] ∧
           Lout = [(partRunE cert a ((ps ++ [fp]).getLastD 0), partRunW p n a)]) ∧ Ldem = []) _ _
-      simp only [dropLast_snoc, getLastD_snoc]
+      simp only [dropLast_snoc, List.getLastD_concat]
       exact CompleteAtDem.monoN h le_rfl fun rd t rets hn' _ hT ↦
         ⟨hT.2, fun hc ↦ absurd (hn'.symm.trans hc) (shakePart_ne_same ha)⟩
     · rw [ite_eq_right h2, ite_eq_right h2]
@@ -396,7 +334,7 @@ theorem partKid_out {p : Walked} {leafE n a : ℕ} {pre : List ℕ} {fp : ℕ} {
     r = [ptr (partRunE cert a fp)] ∧ Lo = [(partRunE cert a fp, partRunW p n a)] ∧ Ld = [] := by
   have h' : (r = [ptr (partRunE cert a ((pre ++ [fp]).getLastD 0))] ∧
       Lo = [(partRunE cert a ((pre ++ [fp]).getLastD 0), partRunW p n a)]) ∧ Ld = [] := h
-  rw [getLastD_snoc] at h'
+  rw [List.getLastD_concat] at h'
   exact ⟨h'.1.1, h'.1.2, h'.2⟩
 
 /-- The words the part's call reads, the calls placed at `fps`: the node above the windows. -/
@@ -566,7 +504,7 @@ theorem splitTabs_of_tabs {rd : Reader} {sqE : ℕ} (h : ReadsAt rd (ptr sqE) ex
   simpa [expTabAllWords] using this
 
 /-- A position's windows are held where their words lie in a layout the memory holds. -/
-theorem winsHeld_of {e w cd q : ℕ} (h : SubRun L e (winsWords w cd q)) {rd : Reader}
+theorem winsHeld_of {e w cd q : ℕ} (h : InRun L (e, winsWords w cd q)) {rd : Reader}
     (hm : MemL rd L) : WinsHeld rd (ptr e) q w cd := fun i hi ↦ by
   have h1 := (h.loadAt hm (k := i) (by rw [length_winsWords]; omega) (e := e) (off := i) rfl).1
   rw [getElem_winsWords] at h1
@@ -675,9 +613,9 @@ theorem mergeLoads_held {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ �
   -- the record's run pointers
   have hptr : ∀ v < X.runs (jp + 1), LoadHolds rd (ptr (A.recE (jp + 1))) v (ptr (r v)) :=
     fun v hv ↦ by
-      have hdm : SubRun [(A.recE (jp + 1), (List.range (X.runs (jp + 1))).map fun v ↦ ptr (r v))]
-          (A.recE (jp + 1)) ((List.range (X.runs (jp + 1))).map fun v ↦ ptr (r v)) :=
-        SubRun.of_mem (List.mem_singleton_self _)
+      have hdm : InRun [(A.recE (jp + 1), (List.range (X.runs (jp + 1))).map fun v ↦ ptr (r v))]
+          (A.recE (jp + 1), (List.range (X.runs (jp + 1))).map fun v ↦ ptr (r v)) :=
+        InRun.self (List.mem_singleton_self _)
       have hlen : v < ((List.range (X.runs (jp + 1))).map fun v ↦ ptr (r v)).length := by
         simpa using hv
       have h1 := (hdm.loadAt hDem (k := v) hlen (e := A.recE (jp + 1)) (off := v) rfl).1
@@ -764,7 +702,7 @@ theorem mergeLoads_held {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ �
     exact h1
   have hT : SplitTabs rd tabs := by
     rw [htabs]
-    exact splitTabs_of_tabs ((SubRun.of_mem hL.tabs).reads hm)
+    exact splitTabs_of_tabs (memL_reads hm hL.tabs)
   exact ppMergeLoads_held (M := mergeM X A P (jp + 1) jp d tabs r) hd hok.lt hokP.lt hokO.lt
     hpartsP hpartsO hT
     (tj.loadAt hm (k := 0) (by rw [hTl]; omega) (e := A.recE (jp + 1)) (off := recWins) rfl).1

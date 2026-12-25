@@ -25,7 +25,6 @@ import LeanVM.Core.Lemmas
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_absorb»
 import LeanVM.KernelRfl
-import Mathlib.Tactic.Ring
 
 /-!
 # `pcs_absorb`, placed

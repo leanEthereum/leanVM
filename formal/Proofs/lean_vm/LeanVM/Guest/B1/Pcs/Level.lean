@@ -24,7 +24,6 @@ import LeanVM.Core.Lemmas
 import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
-import Mathlib.Tactic.LinearCombination
 
 /-!
 # `pcs_level`, soundly
@@ -125,8 +124,13 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   obtain ⟨κ, hκ11, hκ, L, hrd⟩ := id hG
   -- the level's numbers
   have hin : i < levelCount n := by omega
-  obtain ⟨-, hQlt, -, hGlt, hPlt, hPD, hPC, -, -, -, -, -, -, -, -, -, hmu⟩ :=
-    levelTables h16 h32 hin
+  have hrow := levelTables h16 h32 hin
+  have hQlt := hrow.queries_lt
+  have hGlt := hrow.grind_lt
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
+  have hPC := hrow.pairCap_eq
+  have hmu := hrow.vars_bounds
   obtain ⟨hmuMin, hmuMax⟩ := hmu hi
   have hQpos := levelQueries_pos h16 h32 hin
   obtain ⟨sQ, -, -, sSqz, sGrind, sPair, sW, sCap, sMuAll⟩ := hls
@@ -386,15 +390,14 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
 /-- The specialization of level `i` is the template at the level's folds and tree. -/
 theorem levelFn_is (i : ℕ) :
     FnIs (levelFn i) (osParams 4) (levelBody (levelFold i) (treeFn i)) := by
-  have hc := constTables
   by_cases h0 : i = 0
   · have := levelTable_ok _ (List.mem_cons_self)
-    rw [show levelFold i = pcsFold0 by rw [h0]; exact hc.2.2.2.2.1.symm, levelFn, treeFn,
+    rw [show levelFold i = pcsFold0 by rw [h0]; exact constTables.fold0_eq.symm, levelFn, treeFn,
       ite_eq_left h0, ite_eq_left h0]
     exact this
   · have := levelTable_ok _ (List.mem_cons_of_mem _ List.mem_cons_self)
     rw [show levelFold i = pcsFold by
-        rw [hc.2.2.2.2.2.1]; simp [levelFold, h0], levelFn, treeFn, ite_eq_right h0,
+        rw [constTables.fold_eq]; simp [levelFold, h0], levelFn, treeFn, ite_eq_right h0,
       ite_eq_right h0]
     exact this
 

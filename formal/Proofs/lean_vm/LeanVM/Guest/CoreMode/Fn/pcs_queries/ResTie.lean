@@ -62,16 +62,6 @@ theorem tieFam_holds {base w : ℕ} {fn : Fn} (_hbody : fn.body = pqLoopT base w
     | nonzero c => simp at hany
   · cases hx
 
-/-- A value `g^k` read as an index. -/
-private theorem rep_val {σ : Val} {v k : ℕ} (hv : σ (.n v) = gen ^ k) (hk : k < capE) :
-    rep ((idxC (.val v)).valW (vw σ)) = some k := by
-  have h : (idxC (.val v)).valW (vw σ) = ofK (addressOfIndex k) := by
-    simp only [idxC, baseC, CCell.valW, prodW, pow_one, mul_one]
-    rw [show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one, show vw σ v =
-        σ (.n v) from rfl, hv,
-      Value.gen_pow_eq_ofK]
-  rw [h, rep_of hk]
-
 /-- **`countFam`'s residual holds** where the count is `g^n` and the last query's word `g^(n - 1)`,
 `1 ≤ n < countCap`. -/
 theorem countFam_holds {ng nl : ℕ} {σ : Val} {n : ℕ} (hn1 : 1 ≤ n) (hn : n < 512)

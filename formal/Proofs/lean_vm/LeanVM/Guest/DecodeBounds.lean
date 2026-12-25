@@ -163,17 +163,16 @@ openings, encoded**: at most `913364` numbers. The claim has at most `858` bytes
 `24` bytes a scalar of at most `137` and `1848` a query of at most `492`
 (`LeanPcs.length_proofOfRead_count_le`). -/
 theorem length_encode_claimProof_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
-    (commitment : LeanPcs.Commitment) (claim : LeanPcs.PcsClaim n) (root : LeanPcs.Digest320)
+    (claim : LeanPcs.PcsClaim) (hsz : claim.point.length = n) (root : LeanPcs.Digest320)
     (xs : List E) (os : List (List LeanPcs.Opening))
     (hos : (os.map List.length).sum = LeanPcs.openQueryCount n) :
-    (encode (LeanPcs.claimBytes commitment claim,
-      LeanPcs.proofOfRead n root xs os)).length ≤ 913364 := by
+    (encode (claim.encode, LeanPcs.proofOfRead n root xs os)).length ≤ 913364 := by
   have hp := LeanPcs.length_proofOfRead_count_le h16 h32 root xs os
   have hs := LeanPcs.openScalars_le h16 h32
   have hc := LeanPcs.openQueryCount_le h16 h32
   rw [hos] at hp
   rw [encode_prod, List.length_append, length_encode_proof, length_encode_proof,
-    LeanPcs.claimBytes_length]
+    claim.encode_length hsz]
   omega
 
 /-- **A claim of a raw leanPCS statement with its opening, encoded**, whatever the frames hold: at
@@ -188,7 +187,8 @@ theorem length_encode_pcsOpening_le (rd : Reader) (V : FrameMap) (hl tabs : E) :
     omega
   unfold Pcs.pcsOpeningOf
   dsimp only
-  refine length_encode_claimProof_le (key _).1 (key _).2 _ _ _ _ _ ?_
+  refine length_encode_claimProof_le (key _).1 (key _).2 _ (Pcs.length_point_claimAt _ _ _ _)
+    _ _ _ ?_
   rw [List.map_map]
   unfold LeanPcs.openQueryCount
   exact congrArg List.sum (List.map_congr_left fun i _ ↦ length_pcsLevelOf rd V _ _ tabs i)
@@ -237,7 +237,7 @@ theorem oqIterA_spec (s : Oq) (lanes : List ℕ) (rd : Reader) (Vn : NFrames) (�
   intro w hw
   by_cases hb : s.base = 1
   · have hr : rowMax s = 127 := by simp [rowMax, hb]
-    have hz := DecodeR.logGTWith_lt lanes (σ (.n oqZeros)) (b := 128) (by omega)
+    have hz := Fast.logGTWith_lt lanes (σ (.n oqZeros)) (b := 128) (by omega)
     simp only [oqIterA, hb, ↓reduceIte, oqIter1Z, oqIter1At] at hw
     generalize logGTWith lanes (σ (.n oqZeros)) 128 = z at hz hw
     generalize Vn (level0RowsFns.getD z 1) _ _ = fr at hw
@@ -277,7 +277,7 @@ theorem oqsOfA_spec (s : Oq) (lanes : List ℕ) (odd first loop N : ℕ) (ho : o
       subst hw
       have hr : rowMax s = 127 := by simp [rowMax, ho h1]
       unfold Fast.oqFirstA Fast.oqFirstZ
-      have hz := DecodeR.logGTWith_lt lanes ((Vn first (oqFirstArgs σ) []) (.n oqFZeros))
+      have hz := Fast.logGTWith_lt lanes ((Vn first (oqFirstArgs σ) []) (.n oqFZeros))
         (b := 128) (by omega)
       generalize logGTWith lanes _ 128 = z at hz
       generalize Vn (level0RowFns.getD z 1) _ _ = fr

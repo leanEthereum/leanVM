@@ -13,11 +13,8 @@ REC_WINS, REC_FOLD = fnrules.guest_const('REC_WINS'), fnrules.guest_const('REC_F
 REC_LEAF, REC_REST = fnrules.guest_const('REC_LEAF'), fnrules.guest_const('REC_REST')
 SPLIT_TAB, SPLIT_TAB_LEN = fnrules.guest_const('SPLIT_TAB'), fnrules.guest_const('SPLIT_TAB_LEN')
 PART_ARMS = fnrules.guest_const('PCS_PART_ARMS')
-
-# Whether the semantic part is on: the paths' exempt runs, the families' residuals and, in `fn/pcs_queries.py`, the
-# folds' exempt run. It needs the registry's `sems`, `semFns`, `vgLoops` and `fams` of `CoreMode/Fn/pcs_path/` and
-# `Fn/pcs_queries/`. Off, `pcs_path`, `pcs_queries` and their loops are off the route.
-SEMANTIC = True
+# the cells of a window's run that a caller reads
+run_cells = fnrules.rule('shake_window').run_cells
 
 # the frame cells of `pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)`, and of its returned `0`
 LEAF, REC, PREV, LINKS, XI, TABS, CAP, FLAGS, RET = range(2, 11)
@@ -34,13 +31,6 @@ def records(links, xi, k):
     return run(cell(PCS_REC + k, [(links, 1)]), num(0), ex(xi), PCS_REC, 0)
 
 
-def run_cells(levels):
-    """The cells of a window's run of `levels` levels a caller reads: its node's three, and each level's sibling and
-    node above."""
-    return sorted(set(range(3)) | {BLK * r + SIB + j for r in range(levels) for j in range(3)}
-                  | {BLK * (r + 1) + j for r in range(levels) for j in range(3)})
-
-
 def merge_of(c):
     """A merge's `(d, above, b)`: levels below the cap's leaves, the windows above the parting one, and its bit."""
     d = c - 3
@@ -49,11 +39,8 @@ def merge_of(c):
 
 def _contract(c, w):
     pre = [cell(j, [(LEAF, 1)]) for j in range(3)]
-    preR, preP, post, postR, postP = [], [], [], [], []
-
-    def ptr(r, offs):
-        # the pointer's own cell only: the cells behind it, at `offs`, are its semantic precondition's (`SEM_XPRE`)
-        preR.append(r)
+    # of a pointer, `preR` holds its own cell only: the cells behind it are its semantic precondition's (`SEM_XPRE`)
+    preR, post, postR, postP = [], [], [], []
 
     def made(v, levels):
         post.append(cell(v, [(REC, 1)]))
@@ -63,32 +50,27 @@ def _contract(c, w):
 
     wins, pwins = one(REC, REC_WINS), one(PREV, REC_WINS)
     if c < 2:
-        ptr(wins, range(w + 1))
+        preR.append(wins)
         if c == 1:
-            ptr(pwins, [w])
+            preR.append(pwins)
         for v in range(w):
             made(v, QW)
     elif c == 2:
-        ptr(wins, range(w + 1))
-        ptr(pwins, range(w + 1))
-        ptr(one(PREV, REC_LEAF), range(3))
+        preR += [wins, pwins, one(PREV, REC_LEAF)]
         pre += [cell(REC_FOLD, [(REC, 1)]), cell(REC_FOLD, [(PREV, 1)])]
     else:
         _, above, b = merge_of(c)
         i = w - 1 - above
-        ptr(wins, range(w + 1))
-        ptr(pwins, range(i, w + 1))
         # the records of the paths before, the hinted owner's among them
-        preR.append(records(LINKS, XI, REC_REST))
-        ptr(records(LINKS, XI, REC_WINS), range(i, w + 1))
-        preR.append(run(cell(SPLIT_TAB, [(TABS, 1)]), num(0), num(2 * SPLIT_TAB_LEN), 1, 0))
+        preR += [wins, pwins, records(LINKS, XI, REC_REST), records(LINKS, XI, REC_WINS),
+                 run(cell(SPLIT_TAB, [(TABS, 1)]), num(0), num(2 * SPLIT_TAB_LEN), 1, 0)]
         for v in range(i):
             made(v, QW)
         if b != 0:
             # `shake_part`'s arm is runtime, and at least `b` levels (`arm_range`): each such arm gives `b` levels' cells
-            made(i, b if SEMANTIC else 1)
+            made(i, b)
     post.append(cell(REC_REST, [(REC, 1)]))
-    return sig(range(RET), None, [RET], pre=pre, preR=preR, post=post, postR=postR, preP=preP, postP=postP)
+    return sig(range(RET), None, [RET], pre=pre, preR=preR, post=post, postR=postR, postP=postP)
 
 
 CONTRACTS = {k: _contract(c, w) for k, (c, w) in fnrules.shapes('pcs_path').items()}
@@ -282,7 +264,7 @@ def fact(EM, base):
     return f
 
 
-SEM_XPRE = {_k: (lambda _k=_k: _xpre(_k)) for _k in fnrules.shapes('pcs_path')} if SEMANTIC else {}
+SEM_XPRE = {_k: (lambda _k=_k: _xpre(_k)) for _k in fnrules.shapes('pcs_path')}
 
 
 def nzs(key):
@@ -308,8 +290,7 @@ def nzs(key):
     p = Divisors()
     p.block(p.adds((((0, 0), None), frozenset()), params), frozenset(), body)
     return sorted(set(p.out))
-if not SEMANTIC:
-    del sub, ghost, fam, fact, arm_range
+
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Main.MainHonestB
-public import LeanVM.Guest.B1.Main.MainGoalsHL5TB
+public import LeanVM.Guest.B1.Main.MainGoalsHKidStTB
 public import LeanVM.Guest.B1.Da.DvBound
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainGoalsClT
@@ -17,8 +17,8 @@ public import LeanVM.Guest.B1.Digest.ListWords
 public import LeanVM.Guest.B1.Main.AggAtTB
 import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.B1.Main.MainGoalsHKid
-public import LeanVM.Guest.B1.Main.MainGoalsHL5T
-public import LeanVM.Guest.B1.Main.MainGoalsL6
+public import LeanVM.Guest.B1.Main.MainGoalsHKidStT
+public import LeanVM.Guest.B1.Main.MainGoalsKidPf
 public import LeanVM.Guest.B1.Main.RawPcsAt
 public import LeanVM.Guest.B1.Da.AtTB
 public import LeanVM.Guest.B1.Da.Witness
@@ -67,10 +67,10 @@ def mainPredsH (_iv : Digest256) (s : NodeStatement) (w : NodeWitness) (Pd : Tre
   Pd := Pd
   Pa := aggHonest w.children.length w.batchingHints
   Tr := LpFrom (fun j => (slotsOf (pPlan s w)).getD j 0) Pws w.pcsStatements.length 0
-  T5 := L5Hinted w (fun c => ccHonest listFns5 (hKid s w c).ex (hMonoX s w c))
+  T5 := KidStHinted w (fun c => ccHonest listFns5 (hKid s w c).ex (hMonoX s w c))
     (fun c => ccHonest listFns5 (hKid s w c).es (hMonoS s w c))
     (fun c => ccHonest listFns3 (hKid s w c).ep (hMonoP s w c))
-  T6 := L6From Pvs w.children.length 0
+  T6 := KidPfFrom Pvs w.children.length 0
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
@@ -292,7 +292,7 @@ end LeanVM.Guest.B1.Main
 (`TotalLe`), a static loop helper `g`'s run `iterK fs SK g` words per iteration and its phantom
 frame `fs g` once (`TotalLeOn … LoopPre`).
 `hDvB`: `da_verify`'s bound at the directly held DA claim's witness. `mainBsH`: the non-static callees' bounds
-(`clB`, `hDvB`, `aggB`, `lpB`, `l5B` with `ccBM`, `l6B`), `Bmain`: `main`'s, `mainBH` at those.
+(`clB`, `hDvB`, `aggB`, `lpB`, `kidStB` with `ccBM`, `kidPfB`), `Bmain`: `main`'s, `mainBH` at those.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -322,8 +322,8 @@ def hDvB (fs : FnId → ℕ) (SB SK : FnId → ℕ) (w : NodeWitness) : ℕ :=
 
 /-- **The bounds of `main`'s non-static callees** on the honest run: its claim lists' digests
 (`clB` at each list's entry size), `da_verify` (`hDvB`), `aggregate_claims` (`aggB`), the raw leanPCS statements'
-loop (`lpB`, statement `j`'s `verify_lean_pcs_statement` within `Bw j`), the children's loop (`l5B`, each
-child's claim lists' digests within `ccBM`) and their proofs' loop (`l6B`, child `c`'s `verify_sub` within
+loop (`lpB`, statement `j`'s `verify_lean_pcs_statement` within `Bw j`), the children's loop (`kidStB`, each
+child's claim lists' digests within `ccBM`) and their proofs' loop (`kidPfB`, child `c`'s `verify_sub` within
 `Bv c`). -/
 def mainBsH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv : ℕ → ℕ) (s : NodeStatement) (w : NodeWitness) :
     MainBs where
@@ -333,10 +333,10 @@ def mainBsH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv : ℕ → ℕ) (s 
   Bd := hDvB fs SB SK w
   Ba := aggB fs SB SK w.children.length
   Br := lpB fs Bw w.pcsStatements.length
-  B5 := l5B fs SB (fun c => B1.Digest.ccBM B1.Digest.listFns5 fs SB (hMonoX s w c) (hKid s w c).ex)
+  B5 := kidStB fs SB (fun c => B1.Digest.ccBM B1.Digest.listFns5 fs SB (hMonoX s w c) (hKid s w c).ex)
     (fun c => B1.Digest.ccBM B1.Digest.listFns5 fs SB (hMonoS s w c) (hKid s w c).es)
     (fun c => B1.Digest.ccBM B1.Digest.listFns3 fs SB (hMonoP s w c) (hKid s w c).ep) w
-  B6 := l6B fs Bv w
+  B6 := kidPfB fs Bv w
 
 /-- **`main`'s words on the honest run** at `fp`: its frame and buffers, `exponent_tables`', every
 other callee's bound (`mBs`, `kidsBoundL` over `mKids`). -/

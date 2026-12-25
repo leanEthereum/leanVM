@@ -35,6 +35,7 @@ which `pcs_absorb`'s relation gives at the call the honest instance made.
   the cells returned are the message's past the pairs.
 * `hash_semAt`, `tail_semAt`: a hash's and a tail's obligations at an honest instance, with the
   registry's contracts.
+* `hash_semFns_ok`: a hash's and its tails' obligations, as the registry asks them.
 * `hash_expOk`: a hash's exponent fact.
 -/
 
@@ -192,6 +193,34 @@ theorem tail_semAt {np s : ℕ} {f : FnId} (hok : tailBodyB np f = true) {Cf : C
   exact tail_semF hsites hret (by omega) (by rw [hsm, hid]; exact hS) (hnp.trans hl.symm)
       hnr hpre hpost hxpre
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq))
+
+/-- **A hash's and its tails' obligations hold** (`hash_semAt`, `tail_semAt`), its body and its tails'
+checked by the kernel, their contracts in the registry: its own needing the message's cells, each
+tail's the cells it reads. -/
+theorem hash_semFns_ok {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {tails : List FnId}
+    {st blk : V} {pads : ℕ} (hbody : hashBodyB fn tails st blk pads = true) (hbk : blk.idx < GB)
+    (htails : ∀ p ∈ tails.zipIdx, tailBodyB (2 + pads) p.1 = true) (hlen : tails.length = pcsTails)
+    (hS : FnReg.semOf f = some ⟨3 + pads, 3,
+      fun _ ws ↦ hashMsg (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0), fun _ _ _ ↦ False⟩)
+    (hT : ∀ p ∈ tails.zipIdx, FnReg.semOf p.1 = some ⟨2 + pads, 3,
+      fun _ ws ↦ tailMsg p.2 (ws.getD 1 0), fun _ _ _ ↦ False⟩) :
+    ∀ c ∈ ((f, hashXpre, fun _ ↦ false) :: tails.zipIdx.map fun p ↦
+      (p.1, tailXpre p.2, fun _ ↦ false) : List (FnId × (CRun → Bool) × (CRun → Bool))),
+      SemFnOk c := by
+  intro c hc
+  simp only [List.mem_cons, List.mem_map] at hc
+  rcases hc with rfl | ⟨p, hp, rfl⟩
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
+    have hfn : Cf.fn = fn := Option.some.inj (hfind.symm.trans hf)
+    exact hash_semAt hr hI hIt hfind (by rw [hfn]; exact hbody) hbk hsm hS rfl rfl
+      (fun _ _ _ h ↦ h) (fun _ _ _ h ↦ h)
+      (fun j hj ↦ ⟨_, hT (tails[j], j)
+        (List.mk_mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem hj)), rfl, rfl,
+          fun _ _ _ h ↦ h⟩)
+      hlen hxpre hxpost hag hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' _ _ _
+    exact tail_semAt (htails p hp) hfind hsm (hT p hp) rfl rfl (fun _ _ _ h ↦ h)
+      (fun _ _ _ h ↦ h) hxpre hxpost
 
 end
 

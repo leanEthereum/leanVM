@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Pcs.OpenNode
 public import LeanVM.Guest.B1.Pcs.ShapePlaced
 public import LeanVM.Guest.B1.Pcs.GluedAt
 public import LeanVM.Guest.B1.Pcs.QueriesPlacedDefs
-public import LeanVM.Guest.B1.Pcs.LevelBuf
+public import LeanVM.Guest.B1.Pcs.LevelAt
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 
 /-!
@@ -49,10 +49,6 @@ open LeanPcs
 variable {cert : FnId → V → ℕ}
 
 /-! ## The words and the addresses -/
-
-/-- The words `ys` sit in `W` from the offset `k` (the form `readsAt_sub` takes). -/
-abbrev SubAt (W : List E) (k : ℕ) (ys : List E) : Prop :=
-  ∀ j (hj : j < ys.length), W[k + j]? = some ys[j]
 
 /-- The stream's cursor at level `k` of an opening of `2^n` words. -/
 abbrev openCur (n k : ℕ) : ℕ := ((List.range' 0 k).map (levelWordsLen n)).sum
@@ -371,13 +367,13 @@ theorem CompleteAtDem.mapOut {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ
 /-- A run of a memory's words from an offset, as a list's drop. -/
 theorem readsAt_ptr_drop {rd : Reader} {a : ℕ} {xs : List E} (h : ReadsAt rd (ptr a) xs)
     (k : ℕ) : ReadsAt rd (ptr (a + k)) (xs.drop k) :=
-  readsAt_sub h fun j hj ↦ by
+  readsAt_run h fun j hj ↦ by
     rw [List.getElem_drop, List.getElem?_eq_getElem]
 
 /-- A run of a memory's first words. -/
 theorem readsAt_ptr_take {rd : Reader} {a : ℕ} {xs : List E} (h : ReadsAt rd (ptr a) xs)
     (k : ℕ) : ReadsAt rd (ptr a) (xs.take k) :=
-  readsAt_sub (k := 0) h fun j hj ↦ by
+  readsAt_run (k := 0) h fun j hj ↦ by
     rw [List.getElem_take, Nat.zero_add, List.getElem?_eq_getElem]
 
 /-- **One of the four eq chains, placed**: on a layout holding the chain's cells at `b`, the

@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.DeadLoop2
-public import LeanVM.Guest.Memory.DeadLoop3
+public import LeanVM.Guest.Memory.DeadRawX
+public import LeanVM.Guest.Memory.DeadRawS
 import LeanVM.Guest.CoreIds
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.CoreRef
@@ -19,13 +19,13 @@ open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
-theorem deadFn_loop2 : fnDeadOk (deadList (fn_idx% «main_loop3»)) (fn% «main_loop3») = true := by
+theorem deadFn_rawX : fnDeadOk (deadList (fn_idx% «main_loop3»)) (fn% «main_loop3») = true := by
   simp only [fnDeadOk, Bool.and_eq_true]
-  exact ⟨deadBody_loop2, by decide +kernel⟩
+  exact ⟨deadBody_rawX, by decide +kernel⟩
 
-theorem deadFn_loop3 : fnDeadOk (deadList (fn_idx% «main_loop4»)) (fn% «main_loop4») = true := by
+theorem deadFn_rawS : fnDeadOk (deadList (fn_idx% «main_loop4»)) (fn% «main_loop4») = true := by
   simp only [fnDeadOk, Bool.and_eq_true]
-  exact ⟨deadBody_loop3, by decide +kernel⟩
+  exact ⟨deadBody_rawS, by decide +kernel⟩
 
 /-- A function of the program with the index of a found one is that one. -/
 theorem fn_eq_find {fn g : Fn} {n : FnId} (hfn : fn ∈ coreProgram) (hid : fn.id = n)
@@ -38,10 +38,10 @@ theorem deadOk_guest : ProgDeadOk coreProgram deadList := by
   intro fn hfn
   by_cases h2 : fn.id = fn_idx% «main_loop3»
   · rw [h2, fn_eq_find hfn h2 find% «main_loop3»]
-    exact deadFn_loop2
+    exact deadFn_rawX
   by_cases h3 : fn.id = fn_idx% «main_loop4»
   · rw [h3, fn_eq_find hfn h3 find% «main_loop4»]
-    exact deadFn_loop3
+    exact deadFn_rawS
   have : deadList fn.id = [] := by simp [deadList, h2, h3]
   rw [this]
   simp [fnDeadOk, listDeadOk_nil]

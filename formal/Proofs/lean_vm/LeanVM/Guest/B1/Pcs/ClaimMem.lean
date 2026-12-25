@@ -48,32 +48,32 @@ theorem gen_sel_mul {n : ℕ} (h16 : 16 ≤ n) : gen ^ (n - 16) * word 65536 0 =
   congr 1
   omega
 
-/-- **The loads of `pcs_claim`'s forward condition, on the honest memory** of a commitment and a
-claim of `2^n` words: the root's lanes `r0`, …, `r4`, the first element and the value at `out`,
+/-- **The loads of `pcs_claim`'s forward condition, on the honest memory** of a claim of `2^n`
+words: the root's lanes `r0`, …, `r4`, the first element and the value at `out`,
 and the hashes' words. The elements' buffer holds what the pairs pop: all the elements at an even
 size, all but the value at an odd one. -/
 theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : WinTabs rd tabs)
-    {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (commitment : Commitment) (claim : PcsClaim n)
+    {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (claim : PcsClaim) (hsz : claim.point.length = n)
     {out msg el carry : E} {r0 r1 r2 r3 r4 : ℕ}
-    (hrs : rootNats commitment.root = [r0, r1, r2, r3, r4])
-    (hout : ReadsAt rd out (claimRecOf n commitment claim).cells)
+    (hrs : rootNats claim.commitment.root = [r0, r1, r2, r3, r4])
+    (hout : ReadsAt rd out (claimRecOf claim).cells)
     (htag : ReadsAt rd msg claimTagCells)
-    (hcells : ReadsAt rd (msg * gen ^ 2) (claimCells n commitment claim))
-    (hel : ReadsAt rd el ((claimElements commitment claim).take (2 * (n / 2 + 1))))
-    (hcar : ReadsAt rd carry (claimCarries n commitment claim)) {s0 s1 s2 k0 k1 k2 : E}
-    (hw : claimHashWords (claimBytes commitment claim) = [s0, s1, s2, k0, k1, k2]) :
-    ClaimLoads rd n tabs out el msg carry r0 r1 r2 r3 r4 commitment.oodValue claim.value k0 k1 k2
-      s0 s1 s2 := by
-  have hlt := rootNats_lt commitment.root
+    (hcells : ReadsAt rd (msg * gen ^ 2) (claimCells n claim))
+    (hel : ReadsAt rd el ((claimElements claim).take (2 * (n / 2 + 1))))
+    (hcar : ReadsAt rd carry (claimCarries n claim)) {s0 s1 s2 k0 k1 k2 : E}
+    (hw : claimHashWords claim.encode = [s0, s1, s2, k0, k1, k2]) :
+    ClaimLoads rd n tabs out el msg carry r0 r1 r2 r3 r4 claim.commitment.ood claim.value k0 k1
+      k2 s0 s1 s2 := by
+  have hlt := rootNats_lt claim.commitment.root
   rw [hrs] at hlt
   have h0 : r0 < 2 ^ 64 := hlt r0 (by simp)
   have h1 : r1 < 2 ^ 64 := hlt r1 (by simp)
   have h2 : r2 < 2 ^ 64 := hlt r2 (by simp)
   have h3 : r3 < 2 ^ 64 := hlt r3 (by simp)
   have h4 : r4 < 2 ^ 64 := hlt r4 (by simp)
-  have hxs := length_claimElements commitment claim
-  have hmean := meaningClaimHashes_words (claimBytes commitment claim)
-  have htops : ∀ c ∈ claimHashWords (claimBytes commitment claim), c.limb 2 = 0 := by
+  have hxs := length_claimElements claim hsz
+  have hmean := meaningClaimHashes_words claim.encode
+  have htops : ∀ c ∈ claimHashWords claim.encode, c.limb 2 = 0 := by
     intro c hc
     simp only [claimHashWords, List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl | rfl | rfl | rfl | rfl <;> exact Digest.limb2_cellN _ _ _
@@ -82,24 +82,24 @@ theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : Win
   have t0 : k0.limb 2 = 0 := htops _ (by simp)
   have t1 : k1.limb 2 = 0 := htops _ (by simp)
   have t2 : k2.limb 2 = 0 := htops _ (by simp)
-  have hrec := claimOutCells_eq commitment claim hmean
+  have hrec := claimOutCells_eq claim hmean
   rw [← hrec, hrs] at hout
   obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13, g14⟩ :=
     readsAt_claimOut.mp hout
-  have hD : claimDigitsOf n commitment claim =
-      claimDigits n [r0, r1, r2, r3, r4] (claimElements commitment claim) := by
+  have hD : claimDigitsOf n claim =
+      claimDigits n [r0, r1, r2, r3, r4] (claimElements claim) := by
     rw [claimDigitsOf, hrs]
   rw [claimCells, hD] at hcells
   rw [claimCarries, hD] at hcar
-  have ev : (claimElements commitment claim)[n + 1]'(by rw [hxs]; omega) = claim.value := by
-    simp [claimElements]
+  have ev : (claimElements claim)[n + 1]'(by rw [hxs]; omega) = claim.value := by
+    simp [claimElements, ← hsz]
   have helk := loadHolds_of_take hel
   obtain ⟨c0, c1, cc, -, -, hev⟩ := (layout_iff h0 h1 h2 h3 h4 n
-    (claimElements commitment claim) hxs hel (msg := msg) (carry := carry) (out := out) fun _ ↦ by
+    (claimElements claim) hxs hel (msg := msg) (carry := carry) (out := out) fun _ ↦ by
       rw [List.getD_eq_getElem _ _ (by rw [hxs]; omega), ev]
       exact g6).mpr ⟨hcells, hcar⟩
   obtain ⟨e0, e1, e2⟩ := head_cells h0 h1 h2 h3 h4 (n := n) (by omega)
-    (claimElements commitment claim) (by rw [hxs]; omega)
+    (claimElements claim) (by rw [hxs]; omega)
   rw [← e0] at c0
   rw [← e1] at c1
   rw [← e2] at cc

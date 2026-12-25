@@ -66,17 +66,6 @@ theorem pqLoop_walk {A : List Stmt} (hA : FlatC A) {c : V} {name : FnId} {args :
   rw [← h2.1]
   simp
 
-/-- A top-level call of a block that falls through is an event. -/
-private theorem call_ev_mem {g : FnId} {args rets : List V} : ∀ {ss : List Stmt} {es : List Ev},
-    walk σ ss = .fall es → Stmt.call g args rets ∈ ss → Ev.call g args rets ∈ es
-  | [], _, _, h => by simp at h
-  | s :: ss, es, h, ha => by
-    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall h
-    rcases List.mem_cons.mp ha with rfl | ha
-    · simp only [walk1, Out.fall.injEq] at h1
-      exact List.mem_append_left _ (by rw [← h1]; exact List.mem_singleton_self _)
-    · exact List.mem_append_right _ (call_ev_mem h2 ha)
-
 /-- An iteration's statements before its path's dispatch: the record before, the slot, the leaf, the
 record's writes. -/
 def pqLoopPre (base w : ℕ) : List Stmt :=
@@ -290,7 +279,7 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
             cases hsf
           · exact pqLoopPre_dispatch h
         rw [List.append_assoc] at hes
-        have hle := (prefix_of_mem hes hnot).1 _ (call_ev_mem h1 hleafS)
+        have hle := (prefix_of_mem hes hnot).1 _ (callS_mem_walk h1 hleafS)
         refine ⟨rfl, rfl, fun y hy ↦ ?_⟩
         rcases hy with h | h | h
         · exact .inr (hown (.inl h))
@@ -327,7 +316,7 @@ theorem pqLoop_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.
       · exact .inr (.inl (hown (.inr (.inr h))))
       · rw [← hrec] at h
         have hle :=
-            hpre _ (call_ev_mem hA' (by rw [pqLoopA_split]; exact List.mem_append_left _ hleafS))
+            hpre _ (callS_mem_walk hA' (by rw [pqLoopA_split]; exact List.mem_append_left _ hleafS))
         rcases hptr hle y h with h | h
         · exact .inl h
         · exact .inr (.inl h)

@@ -193,7 +193,7 @@ fn an_opening_grinds_the_bits_of_its_levels() {
 fn a_false_opening_fails_the_final_check() {
     type Change = fn(&mut Committed);
     let changes: [(&str, Change); 2] = [
-        ("a false answer", |committed| committed.commitment.ood += E::ONE),
+        ("a false OOD value", |committed| committed.commitment.ood += E::ONE),
         ("a changed word", |committed| committed.words[5] += F64::ONE),
     ];
     for (name, change) in changes {

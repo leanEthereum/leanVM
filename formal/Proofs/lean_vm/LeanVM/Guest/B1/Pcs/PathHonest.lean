@@ -25,6 +25,7 @@ of a list (`BlockIn`).
 * `ppFrame`: a frame of `pcs_path`, its arguments then values by their number;
 * `rangeCheck_holds`: a range check at a power of `g` below its bound, on a memory defined below
   the bound (`LowDef`);
+* `WinsHeld`: a position's windows, held at a pointer;
 * `pwWinV`, `PwHonest`: the walk's honest values, a window at a time, and a valuation that holds
   them; `pwV`, `pwHonest_of`: the same by the offset from the walk's first value;
 * `pwLoads`: the walk's loads;
@@ -140,6 +141,11 @@ theorem gen_pow_mul_oqGInv {n : ℕ} (hn : 0 < n) : gen ^ n * oqGInv = gen ^ (n 
   rw [pow_succ, mul_assoc, gen_mul_oqGInv, mul_one, Nat.add_sub_cancel]
 
 /-! ## The walk's honest values -/
+
+/-- A position's windows lie at `wins`: the `w` windows below a cap of depth `cd`, then the cap
+leaf's index, each in the exponent. -/
+def WinsHeld (rd : Reader) (wins : E) (q w cd : ℕ) : Prop :=
+  ∀ i ≤ w, LoadHolds rd wins i (gen ^ qwVal (qw * w + cd) cd q i)
 
 theorem pwAt_zero (c : ℕ) : pwAt c 0 = c := ite_eq_left rfl
 

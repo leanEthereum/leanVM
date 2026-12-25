@@ -274,7 +274,7 @@ theorem openAll_length {root : Digest320} {height width : ℕ} :
         simp only [pure, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
         obtain ⟨h1, h2⟩ := openAll_length qs os rows' rest' hr
-        refine ⟨by simp [h1]; omega, by simp [h2]⟩
+        refine ⟨by rw [List.length_cons, List.length_cons, h1]; omega, by simp [h2]⟩
     · simp [pure] at h
 
 /-- `openAllWithHash` accepts at each position the opening at the same index. -/

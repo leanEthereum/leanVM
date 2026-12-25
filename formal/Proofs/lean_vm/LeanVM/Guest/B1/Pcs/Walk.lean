@@ -169,7 +169,7 @@ theorem logGT_gen_pow {k b : ℕ} (hk : k < b) (hb : b ≤ 256) : logGT (gen ^ k
 the arm its order bits pick. -/
 def pwSibs (F : FrameMap) (σ : Val) (leaf : V) (c w : ℕ) : List Digest320 :=
   (List.range w).flatMap fun v ↦
-    shakeSibs (logGT (σ (.n (pwAt c v))) 64) 6
+    frameSibs (logGT (σ (.n (pwAt c v))) 64) 6
       (F (shakeWindowNames.getD (logGT (σ (.n (pwAt c v))) 64) 0) [σ (pwUp leaf c v)]
         [σ (.n (pwRun c v))])
 
@@ -187,7 +187,7 @@ theorem pcsWalk_walked {F : FrameMap} (hU : UnfoldsVP coreProgram rd C F) {leaf 
     cases ha
     cases hr
     simp only [hx, logGT_gen_pow hk (by decide)]
-    exact ⟨length_shakeSibs _ _ _, hrun d' hd'⟩) d q hd hwins
+    exact ⟨length_frameSibs _ _ _, hrun d' hd'⟩) d q hd hwins
 
 end
 end LeanVM.Guest.B1.Pcs

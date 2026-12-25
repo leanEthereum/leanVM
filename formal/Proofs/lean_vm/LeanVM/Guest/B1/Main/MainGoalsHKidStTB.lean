@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Main.MainGoalsHL5TB
+  LeanVM.Guest.B1.Main.MainGoalsHKidStTB
 
   `main`'s honest children loop's words bound before the memory.
 -/
@@ -21,7 +21,7 @@ import Mathlib.Tactic.Ring
 /-!
 # The children loop, bounded
 
-`l5K SB Bx Bs Bp`: an iteration's words but its frame and its tail call's: its three claim lists' digests (`Bx`, `Bs`, `Bp`) and `statement_digest` (`SB`). `loopChainB`: a loop's chain's words; `loopChain_complete`: a loop complete within them from each iteration given the rest; `loopChain_le`: they are linear in the iterations. `l5B`: the loop's words over the honest children.
+`kidStK SB Bx Bs Bp`: an iteration's words but its frame and its tail call's: its three claim lists' digests (`Bx`, `Bs`, `Bp`) and `statement_digest` (`SB`). `loopChainB`: a loop's chain's words; `loopChain_complete`: a loop complete within them from each iteration given the rest; `loopChain_le`: they are linear in the iterations. `kidStB`: the loop's words over the honest children.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -41,7 +41,7 @@ open LeanVM.Guest.B1 (CompleteAtDTB CompleteAtDTBR CompleteAtL CompleteAtLR comp
 @[expose] public section
 
 /-- **An iteration's words but its frame and its tail call's.** -/
-def l5K (SB : FnId → ℕ) (Bx Bs Bp : ℕ) : ℕ := Bx + Bs + Bp + SB fn_idx% «statement_digest»
+def kidStK (SB : FnId → ℕ) (Bx Bs Bp : ℕ) : ℕ := Bx + Bs + Bp + SB fn_idx% «statement_digest»
 
 /-- **The loop `g`'s words over its last `t + 1` iterations from child `c`**: each iteration's frame
 and constant part `K c`, the last one's phantom tail call's tail. -/
@@ -91,9 +91,9 @@ theorem loopChain_le (fs : FnId → ℕ) (g : FnId) (K : ℕ → ℕ) : ∀ t c,
     omega
 
 /-- **The honest children loop's words bound**: `loopChainB` over the `nc` children, child `c`'s
-iteration within its frame and its callees' bounds (`l5K`). -/
-def l5B (fs : FnId → ℕ) (SB : FnId → ℕ) (Bxs Bss Bps : ℕ → ℕ) (w : NodeWitness) : ℕ :=
-  loopChainB fs fn_idx% «main_loop6» (fun c => l5K SB (Bxs c) (Bss c) (Bps c)) (w.children.length - 1) 0
+iteration within its frame and its callees' bounds (`kidStK`). -/
+def kidStB (fs : FnId → ℕ) (SB : FnId → ℕ) (Bxs Bss Bps : ℕ → ℕ) (w : NodeWitness) : ℕ :=
+  loopChainB fs fn_idx% «main_loop6» (fun c => kidStK SB (Bxs c) (Bss c) (Bps c)) (w.children.length - 1) 0
 
 end
 end LeanVM.Guest.B1.Main

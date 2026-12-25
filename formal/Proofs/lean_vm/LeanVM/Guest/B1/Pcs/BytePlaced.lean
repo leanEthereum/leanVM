@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Pcs.Obs
 public import LeanVM.Guest.B1.Pcs.ByteFns
 public import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.B1.KeccakGkr.WinTab
+public import LeanVM.Guest.B1.Common.Layout
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Vc
@@ -69,11 +70,6 @@ theorem winTabs_of_memL {rd : Reader} {sqE : ℕ} {Lin : Main.Layout}
   rw [loadHolds_mul_gen_pow]
   exact ((expTabAll_iff rd _).mpr hall).2.1 n hn
 
-/-- An address within a run of a layout is in its region. -/
-theorem regionL_of_mem {L : Main.Layout} {e : ℕ} {ws : List E} (h : (e, ws) ∈ L) {i : ℕ}
-    (h1 : e ≤ i) (h2 : i < e + ws.length) : RegionL L i :=
-  ⟨(e, ws), h, h1, h2⟩
-
 /-- **A word of the window table is among the words of a layout that holds the exponent
 table.** -/
 theorem tab_region {sqE : ℕ} {Lin : Main.Layout} (hsq : (sqE, expTabAllWords) ∈ Lin) {b : ℕ}
@@ -115,8 +111,7 @@ theorem tabPtr_of_bytes {tabs : E} {bs : List ℕ} (h : ∀ b ∈ bs, b < 256) :
 of the window table. -/
 theorem tab_loads {σ : Val} {pre : List Stmt} {sqE : ℕ} {Lin : Main.Layout}
     (hsq : (sqE, expTabAllWords) ∈ Lin)
-    (h : ∀ q ∈ pre.filterMap stmtLoad?,
-      q.2 = 0 ∧ TabPtr (ptr sqE * gen ^ winTabAt) (σ q.1)) :
+    (h : ∀ q ∈ pre.filterMap stmtLoad?, q.2 = 0 ∧ TabPtr (ptr sqE * gen ^ winTabAt) (σ q.1)) :
     ∀ q ∈ pre.filterMap stmtLoad?, ∃ i,
       (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧ RegionL Lin i := by
   intro q hq

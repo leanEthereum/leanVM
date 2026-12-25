@@ -1,6 +1,5 @@
-import LeanVM.Prover.Fast.Prover
+import LeanVM.Prover.Fast.Verifier
 import Spec.Schemes.LeanPcsVerifier
-import LeanVM.Cli.Common
 
 -- The statement's leanPCS definitions that multiply in `E`, or call one that does, compiled with the fast forms.
 fast_copy_modules Spec.Schemes.LeanPcsVerifier
@@ -23,7 +22,7 @@ The last line counts the cases and the verdicts that differ from the Rust's. The
 when every check passes. Not a proof: evidence that the statement's verifier is the crate's.
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Cli LeanPcs
+open LeanVM.Semantics LeanPcs
 
 namespace LeanPcsDiff
 

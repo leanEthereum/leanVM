@@ -87,19 +87,6 @@ theorem ptBlock_flatC (base folds : ℕ) : FlatC (ptBlock base folds) := fun s h
   · exact .inr (.inr (.inr ⟨_, _, _, _, rfl⟩))
   · exact .inl h
 
-/-- The callee a dispatch picks is at the index whose power of `g` is the selector's word. -/
-private theorem pick_at {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {es : List Ev},
-    pick σ x args rets j fs = .fall es →
-      ∃ a, ∃ h : a < fs.length, σ x = ofK (addressOfIndex (j + a)) ∧ es = [.call fs[a] args rets]
-  | [], _, _, h => by simp [pick] at h
-  | f :: fs, j, es, h => by
-    unfold pick at h
-    split_ifs at h with hx
-    · simp only [Out.fall.injEq] at h
-      exact ⟨0, Nat.zero_lt_succ _, hx, h.symm⟩
-    · obtain ⟨a, ha, hxa, rfl⟩ := pick_at fs (j + 1) h
-      exact ⟨a + 1, Nat.succ_lt_succ ha, by rw [hxa, show j + 1 + a = j + (a + 1) by omega], rfl⟩
-
 /-- **A call event of a flat block** is a top-level call's, or a dispatch's on its callee at the
 index whose power of `g` is the selector's word. -/
 theorem call_idx_walk {g : FnId} {args rets : List V} :
@@ -118,7 +105,7 @@ theorem call_idx_walk {g : FnId} {args rets : List V} :
       rcases call_mem_walk hs hw he with hc | ⟨x, fs, hd, -⟩
       · exact .inl (List.mem_cons.mpr (.inl (List.mem_singleton.mp hc)))
       · obtain rfl := List.mem_singleton.mp hd
-        obtain ⟨a, ha, hx, rfl⟩ := pick_at fs 0 h1
+        obtain ⟨a, ha, hx, rfl⟩ := pick_fall_idx fs 0 h1
         rw [List.mem_singleton, Ev.call.injEq] at he
         exact .inr ⟨x, fs, a, ha, List.mem_cons_self, by rw [hx, Nat.zero_add], he.1⟩
     · rcases call_idx_walk (flatC_cons hF) h2 he with h | ⟨x, fs, a, ha, h, hx, hg⟩

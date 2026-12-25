@@ -131,20 +131,21 @@ theorem levelWidth_succ (i : ℕ) : levelWidth (i + 1) = 96 := rfl
 
 /-! ## Bounds -/
 
-/-- Whether every level of `2^n` words has `1` to `292` queries, a fold grind of at most `16` bits,
+/-- Whether every level of `2^n` words has `14` to `292` queries, a fold grind of at most `16` bits,
 and a tree of height `8` to `27`. -/
 def levelBoundsCheck (n : ℕ) : Bool :=
   (List.range (levelCount n)).all fun i ↦
-    decide (1 ≤ levelQueries n i ∧ levelQueries n i ≤ 292 ∧ levelFoldGrind n i ≤ 16 ∧
+    decide (14 ≤ levelQueries n i ∧ levelQueries n i ≤ 292 ∧ levelFoldGrind n i ≤ 16 ∧
       8 ≤ levelDepth n i ∧ levelDepth n i ≤ 27)
 
 theorem levelBoundsCheck_all : (List.range' 16 17).all levelBoundsCheck = true := by
   decide +kernel
 
-/-- **Every level's counts are within fixed bounds**: `1` to `292` queries, a fold grind of at most
-`16` bits, a tree of height `8` to `27`. -/
+/-- **Every level's counts are within fixed bounds**: `14` to `292` queries, a fold grind of at most
+`16` bits, a tree of height `8` to `27`. The floor on the queries is for a guest that sums them
+by batches and asks at least one batch. -/
 theorem level_bounds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
-    1 ≤ levelQueries n i ∧ levelQueries n i ≤ 292 ∧ levelFoldGrind n i ≤ 16 ∧
+    14 ≤ levelQueries n i ∧ levelQueries n i ≤ 292 ∧ levelFoldGrind n i ≤ 16 ∧
       8 ≤ levelDepth n i ∧ levelDepth n i ≤ 27 :=
   of_decide_eq_true (List.all_eq_true.mp
     (List.all_eq_true.mp levelBoundsCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i

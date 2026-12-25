@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.PathHonest
-public import LeanVM.Guest.B1.Pcs.RecChain
 import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Guest.B1.Pcs.Walk
 import LeanVM.Guest.B1.Opening.WalkTie
@@ -319,7 +318,7 @@ theorem ppOwner_in {κ : ℕ} (hκ : 5 ≤ κ) (hlow : LowDef κ rd) {d w cd j o
   have v16 : σ (.n (ppOwner d + 16)) = gen ^ d := v 16 (by decide)
   have v17 : σ (.n (ppOwner d + 17)) = gen ^ rest := v 17 (by decide)
   have v21 : σ (.n (ppOwner d + 21)) = owins := v 21 (by decide)
-  unfold ppOwnerT
+  unfold ppOwnerT ppOwnerHint ppOwnerA
   rw [blockIn_append]
   refine ⟨fun s hs ↦ ?_, (ppParted_in hwins v21 htabs hσp).mono fun x hx ↦
     List.mem_append_right _ hx⟩
@@ -489,7 +488,7 @@ theorem ppPart_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {d w nh : �
     · rw [ite_eq_left hi0, htop, pwTop, ite_eq_left hi0]
     · rw [ite_eq_right hi0]
       exact t6 hi0
-  unfold ppPartT
+  unfold ppPartT ppPartQ ppPartD ppPartArg
   rw [ite_eq_right hb]
   simp only [blockIn_append]
   refine ⟨⟨⟨?_, fun s hs ↦ ?_⟩, ?_⟩, fun s hs ↦ ?_⟩

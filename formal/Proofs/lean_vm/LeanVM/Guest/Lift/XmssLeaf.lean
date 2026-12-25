@@ -21,7 +21,7 @@ import LeanVM.Guest.Data.Consts
 `segLoad`: a load from the claim's pointer `s3#3` at an offset below `CLAIM_CELLS`, and no other
 load: the check reads no table (its bytes' values are pinned by the arms, `lx_levels`, and the
 claim's cells are the `signer` words `claim_cells` stores, read back by the load of each).
-`loop2Seg_leafOk`: the check's statements of `main_loop3`'s body (`fn% «main_loop3»`, from the
+`rawXSeg_leafOk`: the check's statements of `main_loop3`'s body (`fn% «main_loop3»`, from the
 claim's first cell read, `verify_lean_xmss`'s first statement, to the counter's step) are atoms,
 branches and arms, placing nothing, their loads `segLoad`'s; `loads_seg`, what such a walk loads. A
 module of its own: it imports only the data and the check (`Sig.xSeg` names these statements).
@@ -62,7 +62,7 @@ private theorem segAtomK_eq (a : Atom) : segAtomK a = (atomUnplaced a && segLoad
   all_goals rfl
 
 /-- **The check's statements of `main_loop3` load only the claim**, by the kernel. -/
-theorem loop2Seg_leafOk : Stmt.leafOkList segLoad (((fn% «main_loop3»).body.drop
+theorem rawXSeg_leafOk : Stmt.leafOkList segLoad (((fn% «main_loop3»).body.drop
     (pos% «main_loop3» "s3.i4:verify_lean_xmss.s0#0")).take
       (span% «main_loop3» "s3.i4:verify_lean_xmss.s0#0" "s5#0")) = true := by
   rw [← leafOkListT_eq segAtomK_eq]

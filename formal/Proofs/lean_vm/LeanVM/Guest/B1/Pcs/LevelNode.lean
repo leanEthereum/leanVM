@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.LevelAt
-public import LeanVM.Guest.B1.Pcs.FlatGRBK
+public import LeanVM.Guest.B1.KeccakGkr.FlatGRBE
 public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.B1.Digest.PlacedPops
 public import LeanVM.Guest.B1.Pcs.FoldRoundsAtGrindChk
@@ -62,14 +62,17 @@ theorem levelBody_pre (folds : ℕ) (tree : FnId) :
     levelBody folds tree = levelPre folds tree ⧺ [.ret []] := by
   rw [levelBody, levelPre, levelTail_pre, List.append_assoc, List.append_assoc, List.append_assoc]
 
+-- An `rfl` over the template at any `folds` and `tree`: its length passes the default depth.
 set_option maxRecDepth 100000 in
 theorem levelPre_flat (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).all LeanVM.Core.Stmt.flat = true := rfl
 
+-- An `rfl` over the template at any `folds` and `tree`: its length passes the default depth.
 set_option maxRecDepth 100000 in
 theorem levelPre_flatND (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).all Digest.flatND = true := rfl
 
+-- An `rfl` over the template at any `folds` and `tree`: its length passes the default depth.
 set_option maxRecDepth 100000 in
 theorem levelPre_noLoadIte (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).all noLoadIte = true := rfl
@@ -100,6 +103,7 @@ theorem levelPre_addrs (folds : ℕ) (tree : FnId) :
     (levelPre folds tree).filterMap Main.Stmt.addrS =
       [(.n 77, .n 61), (.n 171, .n 102), (.n 214, .n 180)] := rfl
 
+-- An `rfl` over the template at any `folds` and `tree`: its length passes the default depth.
 set_option maxRecDepth 100000 in
 /-- The body's frame runs, thirteen cells each. -/
 theorem levelPre_runs (folds : ℕ) (tree : FnId) (σ : Val) :

@@ -32,7 +32,7 @@ import Std.Tactic.BVDecide.Normalize.BitVec
 /-!
 # `main_loop3` with its pops
 
-`mainGoalL3R`: `mainGoalL3B` by trees popping the raw leanXMSS signatures' entries in order (`rawX_loopP`, `completeAtDTBR_of_relAtInP_on`).
+`mainGoalRawXR`: `mainGoalRawXB` by trees popping the raw leanXMSS signatures' entries in order (`rawX_loopP`, `completeAtDTBR_of_relAtInP_on`).
 -/
 
 /-!
@@ -40,7 +40,7 @@ import Std.Tactic.BVDecide.Normalize.BitVec
 
 * `mfPop nc rd β a j`: iteration `j`'s entry, the `nc` words of slot `a + j` of the table at `g^β`;
 * `dupLoop_pops`: a valid tree of a loop of atoms and a guarded self-call, from the counter `g^j`, pops iterations `j ..< n`' entries; `mf_pops`: so for a duplicate slots' loop of `main`, at either slot width (`DupPtr`, `dupTail`);
-* `mfL1_pops`, `mfL2_pops`, `mfLp_pops`: on a memory holding `main`'s words, every valid tree of `main_loop0` (`main_loop1`, `main_loop2`) at `main`'s arguments pops the duplicate leanXMSS claims' (leanSPHINCS claims', leanPCS statements') cells (`mfLoop_pops`).
+* `mfDupX_pops`, `mfDupS_pops`, `mfDupP_pops`: on a memory holding `main`'s words, every valid tree of `main_loop0` (`main_loop1`, `main_loop2`) at `main`'s arguments pops the duplicate leanXMSS claims' (leanSPHINCS claims', leanPCS statements') cells (`mfLoop_pops`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -235,7 +235,7 @@ theorem mfLoop_pops {nc dup s0 : ℕ} {pre : List Stmt} (hD : DupPtr nc pre dup)
   exact mfPops_table hc hR
 
 /-- **`main_loop0` pops the duplicate leanXMSS claims' cells** on a memory holding `main`'s words. -/
-theorem mfL1_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nxd ≠ 0) {rd : Reader}
+theorem mfDupX_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nxd ≠ 0) {rd : Reader}
     (hL : MemL rd (hLmain fs fp iv s w)) (t : Tree) (rets : List E) (htn : t.name = fn_idx% «main_loop0»)
     (hv : t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).nxd, (hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx] rets) :
@@ -244,11 +244,11 @@ theorem mfL1_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nxd ≠ 0) {rd 
   have hb := regions_lt hl
   have hX : rX s w = s.claims.xmss.length + (xPlan s w).duplicates.length := rfl
   rw [xCells_toClaim]
-  exact mfLoop_pops dupPtr5 rfl (fun _ _ => rfl) loop0_found (cells := fun c : LeanXmssClaim ↦ c.toClaim.toList)
+  exact mfLoop_pops dupPtr5 rfl (fun _ _ => rfl) dupX_found (cells := fun c : LeanXmssClaim ↦ c.toClaim.toList)
     (fun c ↦ claimCells_length c.toClaim) (i := 1) (by omega) rfl hn (by omega) hL t rets htn hv
 
 /-- **`main_loop1` pops the duplicate leanSPHINCS claims' cells** on a memory holding `main`'s words. -/
-theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {rd : Reader}
+theorem mfDupS_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {rd : Reader}
     (hL : MemL rd (hLmain fs fp iv s w)) (t : Tree) (rets : List E) (htn : t.name = fn_idx% «main_loop1»)
     (hv : t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] rets) :
@@ -257,11 +257,11 @@ theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {rd 
   have hb := regions_lt hl
   have hY : rY s w = s.claims.sphincs.length + (sPlan s w).duplicates.length := rfl
   rw [sCells_toClaim]
-  exact mfLoop_pops dupPtr5 rfl (fun _ _ => rfl) loop1_found (cells := fun c : LeanSphincsClaim ↦ c.toClaim.toList)
+  exact mfLoop_pops dupPtr5 rfl (fun _ _ => rfl) dupS_found (cells := fun c : LeanSphincsClaim ↦ c.toClaim.toList)
     (fun c ↦ claimCells_length c.toClaim) (i := 2) (by omega) rfl hn (by omega) hL t rets htn hv
 
 /-- **`main_loop2` pops the duplicate leanPCS statements' cells** on a memory holding `main`'s words. -/
-theorem mfLp_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).npd ≠ 0) {rd : Reader}
+theorem mfDupP_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).npd ≠ 0) {rd : Reader}
     (hL : MemL rd (hLmain fs fp iv s w)) (t : Tree) (rets : List E) (htn : t.name = fn_idx% «main_loop2»)
     (hv : t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).npd, (hm fs fp iv s w).aPc, gen ^ (hm fs fp iv s w).npc] rets) :
@@ -269,7 +269,7 @@ theorem mfLp_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).npd ≠ 0) {rd 
       (pPlan s w).duplicates.map fun c ↦ ("dup_claims", pCells c) := by
   have hb := regions_lt hl
   have hP : rP s w = s.claims.pcs.length + (pPlan s w).duplicates.length := rfl
-  exact mfLoop_pops dupPtr3 rfl (fun _ _ => rfl) loop2_found (cells := pCells) pcsStatementCells_length (i := 3) (by omega) rfl
+  exact mfLoop_pops dupPtr3 rfl (fun _ _ => rfl) dupP_found (cells := pCells) pcsStatementCells_length (i := 3) (by omega) rfl
     hn (by omega) hL t rets htn hv
 
 end
@@ -287,7 +287,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`main_loop3` on an honest run, by trees popping its iterations' entries.** -/
-theorem mainGoalL3R (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
+theorem mainGoalRawXR (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop3» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»))
     (h0 : (hm fs fp iv s w).nrx ≠ 0) :
@@ -295,7 +295,7 @@ theorem mainGoalL3R (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns [])
       (fun rd t => t.pops coreProgram rd =
-        (List.range' 0 (hRawX s w).length).flatMap (l2Pops (rawXD fs fp hn ((hRawX s w)[0]'(Nat.pos_of_ne_zero h0)))))
+        (List.range' 0 (hRawX s w).length).flatMap (rawXPops (rawXD fs fp hn ((hRawX s w)[0]'(Nat.pos_of_ne_zero h0)))))
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3») := by
   have hpos : 0 < (hRawX s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
@@ -303,17 +303,17 @@ theorem mainGoalL3R (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
   have hX : s.claims.xmss.length ≤ rX s w := Nat.le_add_right _ _
   have hX' : rX s w ≤ 2 ^ 23 := by omega
   have hr : (hRawX s w).length < 2 ^ 34 := by omega
-  have e : l2ArgsAt 0 (hRawX s w).length (rX s w) (hPos iv s w fs fp 4) (hPos iv s w fs fp 1) =
+  have e : rawXArgsAt 0 (hRawX s w).length (rX s w) (hPos iv s w fs fp 4) (hPos iv s w fs fp 1) =
       [1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hm fs fp iv s w).a117, (hm fs fp iv s w).a77] := by
-    rw [l2ArgsAt, pow_zero]
+    rw [rawXArgsAt, pow_zero]
     rfl
   rw [← e]
   refine completeAtDTBR_of_relAtInP_on (fun fp' => ⟨_, fun rd hlow hL =>
     (rawX_loopP fs cert (rawXD fs fp hn (hRawX s w)[0]) hX' hr hlow hL 0 hpos fp'
       (fp' + (((hRawX s w).length - 0) * fs fn_idx% «main_loop3» + fs (tailKey fn_idx% «main_loop3»)))).relAtInP⟩) hT
     (loopPre_pow hpos (by omega) _) ?_
-  simp [l2ArgsAt, logG_gen_pow (show (hRawX s w).length < 2 ^ 64 - 1 by omega)]
+  simp [rawXArgsAt, logG_gen_pow (show (hRawX s w).length < 2 ^ 64 - 1 by omega)]
   rfl
 
 end
@@ -324,10 +324,10 @@ end LeanVM.Guest.B1.Main
 
 The honest entries, none depending on the memory (`mainPopsH`): `dupXPops`, `dupSPops`, `dupPPops` (the duplicate entries' cells), `xRawPops`, `sRawPops` (each raw signature's index and check, `xRawPops_eq`, `sRawPops_eq` against `rawXD`, `rawSD`), `pRawPops` (the honest pushes' raw leanPCS segment).
 
-* `mainPopsS_l1`, `mainPopsS_l2`, `mainPopsS_lp`: `MainPopsS`' fields for `main_loop0`, `main_loop1`, `main_loop2` (`mfL1_pops`, `mfL2_pops`, `mfLp_pops`);
-* `mainGoalL4R`: `main_loop4` on an honest run within its static bound, by trees popping its iterations' entries;
-* `mainGoalsRR_l3`, `mainGoalsRR_l4`: `MainGoalsRR`'s fields for `main_loop3`, `main_loop4` (`mainGoalL3R`, `mainGoalL4R`);
-* `mainSegs_d0`, `mainSegs_d1`, `mainSegs_dp`, `mainSegs_r2`, `mainSegs_r3`, `mainSegs_rp`: `MainSegs`' fields for the six loops, a loop not entered popping `[]`;
+* `mainPopsS_dupX`, `mainPopsS_dupS`, `mainPopsS_dupP`: `MainPopsS`' fields for `main_loop0`, `main_loop1`, `main_loop2` (`mfDupX_pops`, `mfDupS_pops`, `mfDupP_pops`);
+* `mainGoalRawSR`: `main_loop4` on an honest run within its static bound, by trees popping its iterations' entries;
+* `mainGoalsRR_rawX`, `mainGoalsRR_rawS`: `MainGoalsRR`'s fields for `main_loop3`, `main_loop4` (`mainGoalRawXR`, `mainGoalRawSR`);
+* `mainSegs_dupX`, `mainSegs_dupS`, `mainSegs_dupP`, `mainSegs_rawX`, `mainSegs_rawS`, `mainSegs_rawP`: `MainSegs`' fields for the six loops, a loop not entered popping `[]`;
 * `mainSegs_da`, `mainSegs_agg`: `MainSegs`' fields for `da_verify` popping `daPopsH` (`dv_pops`' entries on the honest columns) and `aggregate_claims` popping `batchPushes`.
 -/
 
@@ -427,37 +427,37 @@ theorem sRawPops_eq (d0 : LeanSphincsClaim × Sphincs.Signature) :
 
 /-! ## Route S: the duplicate claims' loops -/
 
-/-- **`MainPopsS.l1`**, `q` popping the duplicate leanXMSS claims. -/
-theorem mainPopsS_l1 (hl : GuestLimits s w) {q : MainPops} (hq : ∀ rd, q.p0 rd = dupXPops s w) :
+/-- **`MainPopsS.dupX`**, `q` popping the duplicate leanXMSS claims. -/
+theorem mainPopsS_dupX (hl : GuestLimits s w) {q : MainPops} (hq : ∀ rd, q.p0 rd = dupXPops s w) :
     (hm fs fp iv s w).nxd ≠ 0 → ∀ rd, LowDef 20 rd → MemL rd (hLmain fs fp iv s w) →
       ∀ (t : Tree) rets, t.name = fn_idx% «main_loop0» → t.Valid coreProgram rd
         [1, gen ^ (hm fs fp iv s w).nxd, (hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx] rets →
         t.pops coreProgram rd = q.p0 rd := fun hn rd _ hL t rets htn hv => by
   rw [hq]
-  exact mfL1_pops hl hn hL t rets htn hv
+  exact mfDupX_pops hl hn hL t rets htn hv
 
-/-- **`MainPopsS.l2`**, `q` popping the duplicate leanSPHINCS claims. -/
-theorem mainPopsS_l2 (hl : GuestLimits s w) {q : MainPops} (hq : ∀ rd, q.p1 rd = dupSPops s w) :
+/-- **`MainPopsS.dupS`**, `q` popping the duplicate leanSPHINCS claims. -/
+theorem mainPopsS_dupS (hl : GuestLimits s w) {q : MainPops} (hq : ∀ rd, q.p1 rd = dupSPops s w) :
     (hm fs fp iv s w).nsd ≠ 0 → ∀ rd, LowDef 20 rd → MemL rd (hLmain fs fp iv s w) →
       ∀ (t : Tree) rets, t.name = fn_idx% «main_loop1» → t.Valid coreProgram rd
         [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] rets →
         t.pops coreProgram rd = q.p1 rd := fun hn rd _ hL t rets htn hv => by
   rw [hq]
-  exact mfL2_pops hl hn hL t rets htn hv
+  exact mfDupS_pops hl hn hL t rets htn hv
 
-/-- **`MainPopsS.lp`**, `q` popping the duplicate leanPCS statements. -/
-theorem mainPopsS_lp (hl : GuestLimits s w) {q : MainPops} (hq : ∀ rd, q.pc rd = dupPPops s w) :
+/-- **`MainPopsS.dupP`**, `q` popping the duplicate leanPCS statements. -/
+theorem mainPopsS_dupP (hl : GuestLimits s w) {q : MainPops} (hq : ∀ rd, q.pc rd = dupPPops s w) :
     (hm fs fp iv s w).npd ≠ 0 → ∀ rd, LowDef 20 rd → MemL rd (hLmain fs fp iv s w) →
       ∀ (t : Tree) rets, t.name = fn_idx% «main_loop2» → t.Valid coreProgram rd
         [1, gen ^ (hm fs fp iv s w).npd, (hm fs fp iv s w).aPc, gen ^ (hm fs fp iv s w).npc] rets →
         t.pops coreProgram rd = q.pc rd := fun hn rd _ hL t rets htn hv => by
   rw [hq]
-  exact mfLp_pops hl hn hL t rets htn hv
+  exact mfDupP_pops hl hn hL t rets htn hv
 
 /-! ## Route R: the raw signatures' loops -/
 
 /-- **`main_loop4` on an honest run, by trees popping its iterations' entries.** -/
-theorem mainGoalL4R (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
+theorem mainGoalRawSR (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop4» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»))
     (h0 : (hm fs fp iv s w).nrs ≠ 0) :
@@ -466,7 +466,7 @@ theorem mainGoalL4R (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
         (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       (fun rd t => t.pops coreProgram rd =
-        (List.range' 0 (hRawS s w).length).flatMap (l3Pops (rawSD fs fp hn ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0)))))
+        (List.range' 0 (hRawS s w).length).flatMap (rawSPops (rawSD fs fp hn ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0)))))
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4») := by
   have hpos : 0 < (hRawS s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
@@ -488,8 +488,8 @@ theorem mainGoalL4R (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
   simp [logG_gen_pow (show (hRawS s w).length < 2 ^ 64 - 1 by omega)]
   rfl
 
-/-- **`MainGoalsRR.l3`**, `q` popping the raw leanXMSS signatures' entries. -/
-theorem mainGoalsRR_l3 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ}
+/-- **`MainGoalsRR.rawX`**, `q` popping the raw leanXMSS signatures' entries. -/
+theorem mainGoalsRR_rawX (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ}
     {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
     (hq : ∀ rd, q.p2 rd = xRawPops s w) : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
@@ -497,12 +497,12 @@ theorem mainGoalsRR_l3 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w
         (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns [])
       (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3») := fun h0 =>
-  (mainGoalL3R hn hl hS.l3 h0).mono le_rfl fun rd t h => h.trans (by
+  (mainGoalRawXR hn hl hS.rawX h0).mono le_rfl fun rd t h => h.trans (by
     rw [hq, xRawPops_eq ((hRawX s w)[0]'(Nat.pos_of_ne_zero h0))]
     rfl)
 
-/-- **`MainGoalsRR.l4`**, `q` popping the raw leanSPHINCS signatures' entries. -/
-theorem mainGoalsRR_l4 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ}
+/-- **`MainGoalsRR.rawS`**, `q` popping the raw leanSPHINCS signatures' entries. -/
+theorem mainGoalsRR_rawS (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ}
     {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
     (hq : ∀ rd, q.p3 rd = sRawPops s w) : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
@@ -511,13 +511,13 @@ theorem mainGoalsRR_l4 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4») := fun h0 =>
-  (mainGoalL4R hn hl hS.l4 h0).mono le_rfl fun rd t h => h.trans (by
+  (mainGoalRawSR hn hl hS.rawS h0).mono le_rfl fun rd t h => h.trans (by
     rw [hq, sRawPops_eq ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))]
     rfl)
 
 /-! ## The segments -/
 
-theorem mainSegs_d0 {q : MainPops} (hq : ∀ rd, q.p0 rd = dupXPops s w) (rd : Reader) :
+theorem mainSegs_dupX {q : MainPops} (hq : ∀ rd, q.p0 rd = dupXPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nxd = 0 then [] else q.p0 rd)
       ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", xCells c)) := by
   rw [hq]
@@ -525,7 +525,7 @@ theorem mainSegs_d0 {q : MainPops} (hq : ∀ rd, q.p0 rd = dupXPops s w) (rd : R
   · next h => rw [List.eq_nil_of_length_eq_zero (show (xPlan s w).duplicates.length = 0 from h)]; exact SameStreams.refl _
   · exact SameStreams.refl _
 
-theorem mainSegs_d1 {q : MainPops} (hq : ∀ rd, q.p1 rd = dupSPops s w) (rd : Reader) :
+theorem mainSegs_dupS {q : MainPops} (hq : ∀ rd, q.p1 rd = dupSPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nsd = 0 then [] else q.p1 rd)
       ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c)) := by
   rw [hq]
@@ -533,7 +533,7 @@ theorem mainSegs_d1 {q : MainPops} (hq : ∀ rd, q.p1 rd = dupSPops s w) (rd : R
   · next h => rw [List.eq_nil_of_length_eq_zero (show (sPlan s w).duplicates.length = 0 from h)]; exact SameStreams.refl _
   · exact SameStreams.refl _
 
-theorem mainSegs_dp {q : MainPops} (hq : ∀ rd, q.pc rd = dupPPops s w) (rd : Reader) :
+theorem mainSegs_dupP {q : MainPops} (hq : ∀ rd, q.pc rd = dupPPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).npd = 0 then [] else q.pc rd)
       ((pPlan s w).duplicates.map fun c ↦ ("dup_claims", pCells c)) := by
   rw [hq]
@@ -541,7 +541,7 @@ theorem mainSegs_dp {q : MainPops} (hq : ∀ rd, q.pc rd = dupPPops s w) (rd : R
   · next h => rw [List.eq_nil_of_length_eq_zero (show (pPlan s w).duplicates.length = 0 from h)]; exact SameStreams.refl _
   · exact SameStreams.refl _
 
-theorem mainSegs_r2 (hn : NodeRelation bytecode iv s w) {q : MainPops}
+theorem mainSegs_rawX (hn : NodeRelation bytecode iv s w) {q : MainPops}
     (hq : ∀ rd, q.p2 rd = xRawPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nrx = 0 then [] else q.p2 rd)
       ((w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
@@ -556,7 +556,7 @@ theorem mainSegs_r2 (hn : NodeRelation bytecode iv s w) {q : MainPops}
     rw [hq, xRawPops_eq ((hRawX s w)[0]'hp)]
     exact rawX_pops_sameStreams fs 0 hn _
 
-theorem mainSegs_r3 (hn : NodeRelation bytecode iv s w) {q : MainPops}
+theorem mainSegs_rawS (hn : NodeRelation bytecode iv s w) {q : MainPops}
     (hq : ∀ rd, q.p3 rd = sRawPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nrs = 0 then [] else q.p3 rd)
       ((w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
@@ -572,7 +572,7 @@ theorem mainSegs_r3 (hn : NodeRelation bytecode iv s w) {q : MainPops}
     rw [hq, sRawPops_eq ((hRawS s w)[0]'hp)]
     exact rawS_pops_sameStreams fs 0 hn _
 
-theorem mainSegs_rp {q : MainPops} (hq : ∀ rd, q.pr rd = pRawPops s w) (rd : Reader) :
+theorem mainSegs_rawP {q : MainPops} (hq : ∀ rd, q.pr rd = pRawPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nrp = 0 then [] else q.pr rd)
       ((w.pcsStatements.zip (pPlan s w).directSlots).flatMap
         (fun (raw, slot) ↦ ("pcs_raw_index", [Hints.count slot]) :: Hints.pcsStatementHints raw.2)) := by

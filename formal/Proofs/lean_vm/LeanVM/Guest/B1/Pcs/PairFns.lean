@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.PairFns
 
-  B1 for `pcs_pair`, `pcs_odd_value` and `pcs_pack`: a leanPCS claim's elements laid out in its
-  cells, and lanes packed two a cell.
+  B1 for `pcs_pair` and `pcs_odd_value`: a leanPCS claim's elements laid out in its cells.
 -/
 
 module
@@ -17,15 +16,14 @@ import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
 
 /-!
-# `pcs_pair`, `pcs_odd_value`, `pcs_pack`
+# `pcs_pair`, `pcs_odd_value`
 
 `pcs_pair(tabs, el, cells, carry)` (`LeanVM/Guest/Program/`) hints two elements of a claim into
 `el[0]`, `el[1]`, takes their pieces (`pcs_element`) and writes three of the claim's cells and the
 carry of the next pair. `pcs_odd_value(tabs, el_value, carry, at)` does the same for the last
-element of a claim of an odd number of variables. `pcs_pack(lanes, cells, n_g)` writes each cell
-of two lanes. On a memory image and the window table the relations of the first two are their meanings, both ways
-(`pcs_pair_holds`, `pcs_odd_value_holds`), the cells as numbers of the elements'
-pieces (`pNat`, `qNat`, `rNat`, `sNat`).
+element of a claim of an odd number of variables. On a memory image and the window table their
+relations are their meanings, both ways (`pcs_pair_holds`, `pcs_odd_value_holds`), the cells as
+numbers of the elements' pieces (`pNat`, `qNat`, `rNat`, `sNat`).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -110,8 +108,6 @@ theorem pcs_odd_value_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : 
     refine ⟨x, hx, _, _, _, _, rfl, c, hc, h0, ?_, h2, rfl⟩
     rw [word_pack]
     exact h1
-
-/-! ## `pcs_pack` -/
 
 end
 end LeanVM.Guest.B1.Pcs

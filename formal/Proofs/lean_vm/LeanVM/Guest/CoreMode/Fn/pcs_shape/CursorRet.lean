@@ -35,9 +35,6 @@ open LeanVM.Guest.B1.Whir (FnIs osParams)
 
 public section
 
-/-- The fold rounds' specializations in order: entry `j` grinds `j` bits. -/
-theorem foldTable_idx : ∀ j (hj : j < foldRoundsTable.length), foldRoundsTable[j].1 = j := by decide
-
 /-- **`pcs_fold_rounds__L{bits}` returns the cursor past its rounds' words**: two a round, three
 where the level grinds. -/
 theorem fold_cursor {e : ℕ × FnId × FnId} (he : e ∈ foldRoundsTable) {rd : Reader}

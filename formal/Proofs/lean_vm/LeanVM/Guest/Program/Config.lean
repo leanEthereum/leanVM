@@ -433,18 +433,14 @@ def STMT_CELLS : Nat := STMT_DEFER_OFF + 3 * STMT_PAIRS + 2 * (DEFER_STMT_CELLS 
 
 def KECCAK_STATE : Nat := LeanVM.Guest.Placeholders.KECCAK_STATE
 
-/-! Entries a declared list absorbs a loop frame: 85 cells of signature claims, five block pairs, or 51 of leanPCS statements, three. The list's bulk goes CLAIM_BIG entries a frame, BIG_GROUPS of those groups, so that the sponge state's trip through the heap is paid once per CLAIM_BIG; the rest CLAIM_GROUP a frame, then a `match` on the last group's count. -/
+/-! Claims a declared claim list absorbs a loop frame: 85 cells, five block pairs. The list's bulk goes CLAIM_BIG claims a frame, BIG_GROUPS of those groups, so that the sponge state's trip through the heap is paid once per CLAIM_BIG claims; the rest CLAIM_GROUP a frame, then a `match` on the last group's count. -/
 
 def CLAIM_GROUP : Nat := LeanVM.Guest.Placeholders.CLAIM_GROUP
 def BIG_GROUPS : Nat := LeanVM.Guest.Placeholders.BIG_GROUPS
 
-/-! A claim's cells in a list, 80 bytes, either scheme's: its key's root, its public parameter P, then the message, 16 bytes a cell. A raw signature's check writes them (`claim_cells`). -/
+/-! A claim's cells in a list, 80 bytes, either scheme's: its key's root, its public parameter P, then the message, 16 bytes a cell. A raw signature's check writes them (`claim_cells`). A leanPCS statement is an entry of the same width in its own list: its 40 bytes, the five 8-byte lanes as (l0, l1), (l2, l3), (l4, 0), then 40 zero bytes, which `main` pins in every slot. -/
 
 def CLAIM_CELLS : Nat := LeanVM.Guest.Placeholders.CLAIM_CELLS
-
-/-! A leanPCS statement, 40 bytes, in a list: its five 8-byte lanes as (l0, l1), (l2, l3), (l4, 0), so that the entry's 48 bytes keep a frame of CLAIM_GROUP entries whole block pairs. -/
-
-def PCS_CELLS : Nat := LeanVM.Guest.Placeholders.PCS_CELLS
 def CLAIM_BIG : Nat := CLAIM_GROUP * BIG_GROUPS
 
 /-! A child list's walk record: the sponge state, then a coverage slot and a table entry. -/
@@ -597,11 +593,11 @@ def PCS_WINDOWS : Nat := LeanVM.Guest.Placeholders.PCS_WINDOWS
 def PCS_CAP_MIN : Nat := LeanVM.Guest.Placeholders.PCS_CAP_MIN
 def PCS_CAPS : Nat := LeanVM.Guest.Placeholders.PCS_CAPS
 
-/-! A non-final level's message variables are PCS_MU_MIN at least, PCS_MUS values. A level with a zero challenge sums its weights by `level_residual_slow`, which takes the variables in two runs: PCS_SLOW_YR is the second's length. -/
+/-! A non-final level's message variables are PCS_LEVEL_MU_MIN at least, PCS_MUS values. A level with a zero challenge sums its weights by `level_residual_slow`, which takes the variables in two runs: PCS_SLOW_YR is the second's length. -/
 
-def PCS_MU_MIN : Nat := LeanVM.Guest.Placeholders.PCS_MU_MIN
+def PCS_LEVEL_MU_MIN : Nat := LeanVM.Guest.Placeholders.PCS_LEVEL_MU_MIN
 def PCS_MUS : Nat := LeanVM.Guest.Placeholders.PCS_MUS
-def PCS_MU_CAP : Nat := PCS_MU_MIN + PCS_MUS
+def PCS_MU_CAP : Nat := PCS_LEVEL_MU_MIN + PCS_MUS
 def PCS_SLOW_YR : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_SLOW_YR
 def PCS_YR_CAP : Nat := LeanVM.Guest.Placeholders.PCS_YR_CAP
 /-- the scalars of an opening, zero padded to it -/
@@ -639,7 +635,7 @@ def LS_PAIR : Nat := 5
 def LS_CAP : Nat := 6
 /-- g^(windows - 1) -/
 def LS_W : Nat := 7
-/-- g^(mu - PCS_MU_MIN) -/
+/-- g^(mu - PCS_LEVEL_MU_MIN) -/
 def LS_MUSEL : Nat := 8
 /-- g^mu -/
 def LS_MU : Nat := 9
@@ -738,8 +734,16 @@ def PCS_OOD_LEN : Nat := LeanVM.Guest.Placeholders.PCS_OOD_LEN
 def PCS_N_SIZES : Nat := PCS_MAX_VARIABLES - PCS_MIN_VARIABLES + 1
 /-- the most claims of a node's raw statements together -/
 def PCS_MAX_OPENINGS : Nat := LeanVM.Guest.Placeholders.PCS_MAX_OPENINGS
-/-- the cells `pcs_claim` writes to `out` -/
+
+/-! A claim's record (`pcs_claim`): its root's five lanes, its out-of-domain value, its value, the transcript seed's three cells and the claim hash's five lanes. -/
+
+def CR_ROOT : Nat := 0
+def CR_OOD : Nat := 5
+def CR_VALUE : Nat := 6
+def CR_SEED : Nat := 7
+def CR_HASH : Nat := 10
 def PCS_CLAIM_REC : Nat := 15
+
 /-- ood, the point, the value -/
 def PCS_ELEMS_CAP : Nat := PCS_MAX_VARIABLES + 2
 /-- element pairs, a loop iteration each -/
@@ -753,9 +757,9 @@ def PCS_STMT_CELLS : Nat := 5 * PCS_MAX_CLAIMS / 2
 
 def PCS_MSG_CELLS : Nat := PCS_CELLS_CAP + 3
 
-/-! The most block pairs of a claim's hashes and of a statement's, the state records of their chain, and the tails. -/
+/-! The most block pairs of a claim's hashes and of a statement's, whose inputs are 122 + 24 n and 32 + 40 k bytes before the counter byte, the state records of their chain, and the tails. -/
 
-def PCS_MAX_BLOCK_PAIRS : Nat := (122 + 24 * PCS_MAX_VARIABLES) / 272
+def PCS_MAX_BLOCK_PAIRS : Nat := max (122 + 24 * PCS_MAX_VARIABLES) (32 + 40 * PCS_MAX_CLAIMS) / 272
 def PCS_CHAIN_CELLS : Nat := KECCAK_STATE * (PCS_MAX_BLOCK_PAIRS + 1)
 def PCS_TAILS : Nat := 18
 

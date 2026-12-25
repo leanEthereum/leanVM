@@ -1,6 +1,6 @@
 //! SHAKE256-320, the hash of leanPCS: its digests, the Merkle tree and the roots and openings of a proof.
 
-use verifier::{K, MerklePath, RATE, STATE_LANES, Transcript, Tree, VerifierError, keccak_f, require};
+use verifier::{K, MerklePath, Transcript, Tree, VerifierError, require, sponge};
 
 use crate::SECURITY_BITS;
 
@@ -27,26 +27,9 @@ impl Digest {
     }
 }
 
-/// SHAKE256 (FIPS 202) of `data`, read to 320 bits: the sponge over Keccak-f\[1600\] in 136-byte blocks, the last
-/// holding the remaining 0 to 135 bytes and the padding `0x1F ‖ 0^* ‖ 0x80`, then the first 40 bytes of the state.
+/// SHAKE256 (FIPS 202) of `data`, read to 320 bits: the [`sponge`] with padding byte `0x1F`.
 pub fn shake256_320(data: &[u8]) -> Digest {
-    let (blocks, tail) = data.as_chunks::<RATE>();
-    let mut last = [0u8; RATE];
-    last[..tail.len()].copy_from_slice(tail);
-    last[tail.len()] ^= 0x1F;
-    last[RATE - 1] ^= 0x80;
-    let mut state = [0u64; STATE_LANES];
-    for block in blocks.iter().chain([&last]) {
-        for (lane, word) in state.iter_mut().zip(block.as_chunks().0) {
-            *lane ^= u64::from_le_bytes(*word);
-        }
-        keccak_f(&mut state);
-    }
-    let mut digest = [0u8; DIGEST_BYTES];
-    for (bytes, lane) in digest.as_chunks_mut().0.iter_mut().zip(state) {
-        *bytes = lane.to_le_bytes();
-    }
-    Digest(digest)
+    Digest(sponge(data, 0x1F))
 }
 
 /// A node of the Merkle tree: the hash of its two children, left then right.

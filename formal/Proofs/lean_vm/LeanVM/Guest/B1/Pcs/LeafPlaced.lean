@@ -75,11 +75,10 @@ that holds its arguments, the address `p` at `P` and at the returned value, the 
 from `O` and the words `pops` in the hinted cells, whose atoms hold where the table's words, the
 fold and the run are in memory, and whose atoms are exact. -/
 theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : Fn}
-    (hf : coreProgram.find? f = some fn)
-    (hpar : fn.params = pcsLeafParams) {A : List Stmt} {hint : List V} {P O N : ℕ}
-    (hb : fn.body = A ⧺ [.ret [.n (P + 1)]]) (hA : AllAtoms A) (S : LeafShape A hint P O N)
-    {ws run pops : List E} {fold : E} (hws : ws.length = N) (hrun : run.length = 13)
-    (eqwE queryE : ℕ) (Lin : Main.Layout) (heqw : (eqwE, ws) ∈ Lin)
+    (hf : coreProgram.find? f = some fn) (hpar : fn.params = pcsLeafParams) {A : List Stmt}
+    {hint : List V} {P O N : ℕ} (hb : fn.body = A ⧺ [.ret [.n (P + 1)]]) (hA : AllAtoms A)
+    (S : LeafShape A hint P O N) {ws run pops : List E} {fold : E} (hws : ws.length = N)
+    (hrun : run.length = 13) (eqwE queryE : ℕ) (Lin : Main.Layout) (heqw : (eqwE, ws) ∈ Lin)
     (hq : (queryE + qFold, [fold]) ∈ Lin) (val : E → E → E → Val)
     (h0 : ∀ e q p, val e q p (.n 0) = e) (h1 : ∀ e q p, val e q p (.n 1) = q)
     (hP : ∀ e q p, val e q p (.n P) = p) (hD : ∀ e q p, val e q p (.n (P + 1)) = p)

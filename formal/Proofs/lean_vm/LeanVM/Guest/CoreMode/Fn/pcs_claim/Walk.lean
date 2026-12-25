@@ -16,7 +16,6 @@ public import LeanVM.Core.Memory.StaticSound
 
 * `walk_body`: a block ending in `ret []` after statements that do not return falls through those
   statements.
-* `walk_mem`: each statement of a block that falls through has its events among the block's.
 * `walk_calls`: a call event of a path is one a statement of the block names (`callsL`).
 * `walk_take`: the events of a prefix are those before the rest's.
 -/
@@ -62,18 +61,6 @@ theorem walk_body {A : List Stmt} (hn : Stmt.noRetListS A = true) {es : List Ev}
     exact ⟨h.1 ▸ hA, h.2.symm⟩
   · rw [hA] at h
     simp [Out.seq] at h
-
-/-- **A statement of a block that falls through** falls through, its events among the block's. -/
-theorem walk_mem {s : Stmt} : ∀ {ss : List Stmt} {es : List Ev}, walk σ ss = .fall es → s ∈ ss →
-    ∃ es1, walk1 σ s = .fall es1 ∧ ∀ e ∈ es1, e ∈ es
-  | [], _, _, h => by simp at h
-  | a :: ss, es, h, hs => by
-    rw [walk] at h
-    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall h
-    rcases List.mem_cons.mp hs with rfl | hs
-    · exact ⟨e1, h1, fun e he ↦ List.mem_append_left _ he⟩
-    · obtain ⟨es1, hw, hsub⟩ := walk_mem h2 hs
-      exact ⟨es1, hw, fun e he ↦ List.mem_append_right _ (hsub e he)⟩
 
 /-- **The events of a block's prefix** come first. -/
 theorem walk_take {ss : List Stmt} {es : List Ev} (h : walk σ ss = .fall es) (k : ℕ) :

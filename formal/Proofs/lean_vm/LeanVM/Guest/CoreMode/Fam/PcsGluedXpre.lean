@@ -10,6 +10,7 @@ public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.PcsGluedDefs
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Core.Value.Bits
+import LeanVM.Core.Memory.Straight
 
 /-!
 # `pcs_glued`: the runs it reads at loaded counts
@@ -66,9 +67,6 @@ theorem limb_cell (p : E) (a b : ℕ) :
   rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, addressOfIndex, addressOfIndex,
       addressOfIndex, ← pow_add]
 
-theorem addr_add (a b : ℕ) : addressOfIndex a * addressOfIndex b = addressOfIndex (a + b) := by
-  rw [addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
-
 /-- The exponent of a slot's word `g^n`. -/
 theorem rep_slot {ws : ℕ → E} {k n y : ℕ} (hn : n < 2 ^ 32) (hk : ws k = gen ^ n)
     (h : rep ((idxC (.val k)).valW ws) = some y) : y = n := by
@@ -115,7 +113,7 @@ theorem glued_xpre {rd : Reader} {ws : ℕ → E} {q ood : E} {n mu : ℕ}
       simp only [CCell.valW, prodW, pow_one, mul_one, one_mul]
       rw [h5, h8, ← pow_mul, gen_pow_eq_ofK, mul_assoc, ← ofK_mul, B1.limb0_mul_ofK,
           B1.limb0_mul_ofK,
-        mul_assoc, addr_add, addr_add, Nat.mul_comm (n / pcsResBatch), ← Nat.add_assoc]
+        mul_assoc, Core.Memory.gpow_add', Core.Memory.gpow_add', Nat.mul_comm (n / pcsResBatch), ← Nat.add_assoc]
     rw [hB] at hj hcell
     refine .inl ⟨q, ood, n, mu, hq, hood, hn, hmu, hn32, hmu32, .inl ?_⟩
     rcases hoff with rfl | rfl

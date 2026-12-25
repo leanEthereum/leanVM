@@ -9,16 +9,15 @@ use lean_vm_core::leaf::{self, Block};
 use primitives::field::F192;
 use verifier::layout::{block_kappa_sources, column_kappa_sources};
 
-/// The stacked WHIR opening of a `2^mu` stack at a rate: the verifier's config, then each level's message columns
-/// after its folds and its Merkle tree's depth. The hint builder needs it for the real opening and the placeholder map
-/// for every candidate size, so it lives here: a candidate whose shape differed from the real one would compile a
-/// guest that cannot open the proof it is handed. `None` for a shape no proof has.
-pub(super) fn whir_levels(mu: usize, log_inv_rate: usize) -> Option<(verifier::WhirConfig, Vec<usize>, Vec<usize>)> {
-    let config = verifier::derive_config(mu, log_inv_rate).ok()?;
+/// Each level's message columns after its folds and its Merkle tree's depth, for a WHIR opening of the shape `config`,
+/// the stacked opening's or a leanPCS opening's. The hint builders need them for the real opening and the placeholder
+/// map for every candidate size, so they live here: a candidate whose shape differed from the real one would compile a
+/// guest that cannot open the proof it is handed.
+pub(super) fn whir_levels(config: &verifier::WhirConfig) -> (Vec<usize>, Vec<usize>) {
     let log_msg_cols: Vec<usize> = config
         .folds
         .iter()
-        .scan(mu, |cols, &fold| {
+        .scan(config.log_n, |cols, &fold| {
             *cols -= fold;
             Some(*cols)
         })
@@ -28,7 +27,7 @@ pub(super) fn whir_levels(mu: usize, log_inv_rate: usize) -> Option<(verifier::W
         .zip(&config.log_inv_rates)
         .map(|(c, r)| c + r)
         .collect();
-    Some((config, log_msg_cols, depth))
+    (log_msg_cols, depth)
 }
 
 /// The path bits a query's Merkle walk dispatches on at a time, the guest's `QW` (`walk_path`).
@@ -104,7 +103,8 @@ pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubH
         ("col_group_order", col_group_order(kbc, &column_offsets)),
         ("block_group_order", block_group_order(kbc, &sides)),
     ];
-    let (config, _, depth) = whir_levels(mu, summary.log_inv_rate).ok_or(AggregateError::InvalidChild)?;
+    let config = verifier::derive_config(mu, summary.log_inv_rate).map_err(|_| AggregateError::InvalidChild)?;
+    let (_, depth) = whir_levels(&config);
     let zeros = (1 << verifier::INITIAL_FOLDING_FACTOR) - layout.shape.n_lanes;
     hints.extend(merkle_hints(config.queries, &depth, zeros, &summary.read.openings));
     Ok(hints)

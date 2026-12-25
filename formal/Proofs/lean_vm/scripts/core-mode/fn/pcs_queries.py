@@ -27,15 +27,15 @@ _FOLDS = run(cell(Q_FOLD, [(5, 1)]), num(0), ex(7), 1, 0)
 
 
 # `pcs_queries(cap, flags, eqw, queries, tabs, n_g)`, returning `0`
-def _main(base, w):
+def _main(base):
     pre, preR = reads(base, 4, 5, 6, ex(7))
-    return sig(range(8), None, [8], pre=pre, preR=preR, postR=[_FOLDS] if _P.SEMANTIC else [])
+    return sig(range(8), None, [8], pre=pre, preR=preR, postR=[_FOLDS])
 
 
 # its loop (`xi, n_g, links, queries, n_last, eqw, tabs, cap, flags`): records `1 .. e(xi)` written by the iterations
 # before, record `0`'s windows' pointer by the caller. The cells behind a record's windows and leaf pointers are its
 # semantic precondition's (`RecPtr`).
-def _loop(base, w):
+def _loop(base):
     pre, preR = reads(base, 7, 5, 8, ex(6, 1))
     rec = lambda k: _P.records(4, 2, k)
     preR += [rec(k) for k in (REC_WINS, REC_FOLD, REC_LEAF, REC_REST)]
@@ -43,13 +43,13 @@ def _loop(base, w):
 
 
 CONTRACTS = {}
-for _k, (_b, _w) in fnrules.shapes('pcs_queries').items():
-    CONTRACTS[_k] = _main(_b, _w)
-    CONTRACTS[_k + '_loop0'] = _loop(_b, _w)
+for _k, (_b, _) in fnrules.shapes('pcs_queries').items():
+    CONTRACTS[_k] = _main(_b)
+    CONTRACTS[_k + '_loop0'] = _loop(_b)
 
 # The folds are its semantic contract's (`CoreMode/Fn/pcs_queries/`): each leaf writes its query's, and the paths'
 # marks, each a path's own, put every query among them.
-SEM_XPOST = {_k: [_FOLDS] for _k in fnrules.shapes('pcs_queries')} if _P.SEMANTIC else {}
+SEM_XPOST = {_k: [_FOLDS] for _k in fnrules.shapes('pcs_queries')}
 
 # ---- a tie other than the first's has a path before
 
@@ -107,7 +107,7 @@ def _relations(k):
 
 
 # a level's queries are fewer than this (`n_g = g^n`, `1 <= n < Q_CAP`, at every honest instance)
-Q_CAP = 512
+Q_CAP = fnrules.lean_def('pcs_queries', 'FamDefs', 'countCap')
 
 
 def arg_bound_mono(k, x):
@@ -124,7 +124,7 @@ def _capped(k, r):
 
 
 # the loop's exponent facts (`Res.expFacts`, `ExpOk`): its `n_last` below the cap, as its Lean data lists them
-EXP_FACTS = fnrules.lean_def('pcs_queries', 'Data', 'expFacts') if _P.SEMANTIC else []
+EXP_FACTS = fnrules.lean_def('pcs_queries', 'Data', 'expFacts')
 
 
 def _below(k, r):
@@ -165,9 +165,6 @@ def fact(EM, base):
         return [self.use(('tied', g), ('under', g, ('lt', ('num', 0), ('val', d[0]))))]
     return f
 
-
-if not _P.SEMANTIC:
-    del fam, fact, arg_bound_mono
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

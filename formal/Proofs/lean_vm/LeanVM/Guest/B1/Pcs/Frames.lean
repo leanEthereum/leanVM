@@ -13,7 +13,7 @@ import LeanVM.Parameters.Generator
 /-!
 # Nodes and runs behind a frame's address
 
-`pcs_leaf0`, `pcs_leaf1`, `shake_window` and `shake_part` (`lean_ethereum.py`) return the address of
+`pcs_leaf0`, `pcs_leaf1`, `shake_window` and `shake_part` (`LeanVM/Guest/Program/`) return the address of
 a run of their own frame (`addr`). The core semantics of `addr` (`Atom.frameAddr`) says what a word
 read through the address is, not that one is read: a caller learns the run's cells from its own
 loads. So a node or a run behind such an address is stated on what a load reads.

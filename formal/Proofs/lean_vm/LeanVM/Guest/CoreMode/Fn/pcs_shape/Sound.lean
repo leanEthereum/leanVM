@@ -3,7 +3,7 @@
 
   The rows families, sound (`CoreMode/FnReg.lean`): at every honest instance of a function that
   reads the leanPCS shape record, its listed count values are at one row of the tables. And the
-  stream's link: the linked functions' semantic obligations and families.
+  semantic obligations and families of the functions with a passed stream.
 -/
 
 module

@@ -2,16 +2,15 @@
   LeanVM.Protocol.Pcs.Shake
 
   A sponge of rate `136` with any domain suffix is an absorption of whole blocks of padded data,
-  over any permutation: Keccak-256 and SHAKE256-320. SHAKE256-320 of whole words, by lanes.
+  over any permutation. SHAKE256-320 of whole words, by lanes.
 -/
 
 module
 
 public import Spec.Schemes.LeanPcsVerifier
+public import LeanVM.Protocol.KeccakPad
 import LeanVM.Facts.Lanes
 import LeanVM.Protocol.KeccakHash
-import LeanVM.ToMathlib.List
-import Mathlib.Data.List.GetD
 import Mathlib.Data.List.Basic
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
@@ -20,20 +19,15 @@ import Mathlib.Tactic.IntervalCases
 # SHAKE256-320 as a chain of permutations
 
 Keccak-256 (`keccak256With`) and SHAKE256-320 (`LeanPcs.shake256_320With`) are one sponge, apart
-from the byte that follows the message: `0x01` or `0x1F` (`padBlockWith`, `absorbPadWith`).
+from the byte that follows the message: `0x01` or `0x1F` (`padBlockWith` of
+`LeanVM.Protocol.KeccakPad`, `absorbPadWith`).
 
 * **`absorbPadWith_eq_absorbChunksWith`**: the sponge with a suffix is `absorbChunksWith`, whole
   blocks of `136` bytes absorbed with no padding, of the padded message (`padBytesWith`);
-  `keccak256With_eq_absorbChunksWith` and `LeanPcs.shake256_320With_eq_absorbChunksWith` are its
-  two instances.
-* The padded message, a byte at a time (`getD_padBytesWith`), its length (`length_padBytesWith`),
-  after a prefix of whole blocks (`padBytesWith_append`), and written out where two bytes are left
-  in the last block (`padBlockWith_of_lt`).
+  `LeanPcs.shake256_320With_eq_absorbChunksWith` is its instance at `0x1F`.
 * By lanes: a message of whole 64-bit words is absorbed seventeen lanes at a time
   (`absorbLanesWith`, `absorbChunksWith_flatMap_wordBytes`). SHAKE's padded message of words `ws`
-  is the lanes `LeanPcs.shakePadLanes ws` (**`LeanPcs.shake256_320With_words`**), and Keccak-256's
-  of words and a counter byte `0` or `1` the words then `counterPadLanes`
-  (**`padBytes_words_counter`**).
+  is the lanes `LeanPcs.shakePadLanes ws` (**`LeanPcs.shake256_320With_words`**).
 * leanPCS's two shapes: a node, one permutation of `LeanPcs.pairBlock` (`LeanPcs.hashPairWith_eq`),
   and a leaf, four permutations for `64` words and six for `96`.
 -/
@@ -44,152 +38,6 @@ namespace LeanVM.Protocol.KeccakHash
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-! ## The padding with a suffix -/
-
-/-- The last block of a sponge whose message is followed by the byte `suffix`: the remaining `0`
-to `135` bytes, `suffix` after them, zeros, and `padLast` XORed into the last byte. Keccak-256's
-`padBlock` is at `padFirst`, SHAKE256's at `0x1F`. -/
-def padBlockWith (suffix : UInt8) (remainingBytes : List UInt8) : List UInt8 :=
-  ((remainingBytes ++ List.replicate (rate - remainingBytes.length) 0).modify
-      remainingBytes.length (· ^^^ suffix)).modify (rate - 1) (· ^^^ padLast)
-
-theorem padBlock_eq_padBlockWith (remainingBytes : List UInt8) :
-    padBlock remainingBytes = padBlockWith padFirst remainingBytes := rfl
-
-/-- The padded message a sponge with the suffix absorbs: its whole blocks, then the padded last
-block. -/
-def padBytesWith (suffix : UInt8) (data : List UInt8) : List UInt8 :=
-  data.take (rate * (data.length / rate)) ++
-    padBlockWith suffix (data.drop (rate * (data.length / rate)))
-
-private theorem getD_of_length_le {l : List UInt8} {j : ℕ} (h : l.length ≤ j) : l.getD j 0 = 0 := by
-  simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
-
-private theorem getD_append_left {l l' : List UInt8} {j : ℕ} (h : j < l.length) :
-    (l ++ l').getD j 0 = l.getD j 0 := by
-  simp [List.getD_eq_getElem?_getD, List.getElem?_append_left h]
-
-private theorem getD_append_right {l l' : List UInt8} {j : ℕ} (h : l.length ≤ j) :
-    (l ++ l').getD j 0 = l'.getD (j - l.length) 0 := by
-  simp [List.getD_eq_getElem?_getD, List.getElem?_append_right h]
-
-/-- Byte `i` of the padded last block: the remaining bytes', the suffix after them, `0x80` at the
-end. -/
-theorem getD_padBlockWith (suffix : UInt8) (rest : List UInt8) (hr : rest.length < rate) {i : ℕ}
-    (hi : i < rate) :
-    (padBlockWith suffix rest).getD i 0 =
-      rest.getD i 0 ^^^ (if i = rest.length then suffix else 0) ^^^
-        (if i = rate - 1 then padLast else 0) := by
-  have hbase : (rest ++ List.replicate (rate - rest.length) 0)[i]? = some (rest.getD i 0) := by
-    by_cases h : i < rest.length
-    · rw [List.getElem?_append_left h, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
-      rfl
-    · rw [List.getElem?_append_right (by omega), List.getElem?_replicate,
-        ite_eq_left (by omega), getD_of_length_le (by omega)]
-  simp only [padBlockWith, List.getD_eq_getElem?_getD (l := List.modify _ _ _),
-    List.getElem?_modify, hbase, Option.map_eq_map, Option.map_some, Option.getD_some]
-  have e1 : i = rest.length ↔ rest.length = i := eq_comm
-  have e2 : i = rate - 1 ↔ rate - 1 = i := eq_comm
-  simp only [e1, e2]
-  by_cases h1 : rest.length = i <;> by_cases h2 : rate - 1 = i <;> simp [h1, h2]
-
-theorem length_padBlockWith (suffix : UInt8) (rest : List UInt8) (hr : rest.length ≤ rate) :
-    (padBlockWith suffix rest).length = rate := by
-  simp [padBlockWith]; omega
-
-/-- Lists of equal length agreeing at every index are equal. -/
-private theorem ext_getD {l l' : List UInt8} (hl : l.length = l'.length)
-    (h : ∀ j < l.length, l.getD j 0 = l'.getD j 0) : l = l' := by
-  apply List.ext_getElem hl
-  intro j h1 h2
-  have := h j h1
-  rwa [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
-    List.getElem?_eq_getElem h2, Option.getD_some, Option.getD_some] at this
-
-/-- **The padded last block written out**, where at least two bytes are left: the remaining bytes,
-the suffix, zeros, `0x80`. -/
-theorem padBlockWith_of_lt (suffix : UInt8) (rest : List UInt8) (hr : rest.length + 2 ≤ rate) :
-    padBlockWith suffix rest =
-      rest ++ suffix :: (List.replicate (rate - 2 - rest.length) 0 ++ [padLast]) := by
-  apply ext_getD
-  · rw [length_padBlockWith _ _ (by omega)]
-    simp only [List.length_append, List.length_cons, List.length_replicate, List.length_nil]
-    omega
-  · intro j hj
-    rw [length_padBlockWith _ _ (by omega)] at hj
-    rw [getD_padBlockWith _ _ (by omega) hj]
-    by_cases h1 : j < rest.length
-    · rw [getD_append_left h1, ite_eq_right (by omega), ite_eq_right (by omega)]
-      simp
-    · rw [getD_append_right (by omega), getD_of_length_le (l := rest) (by omega)]
-      by_cases h2 : j = rest.length
-      · subst h2
-        rw [ite_eq_left rfl, ite_eq_right (by omega), Nat.sub_self]
-        simp
-      · obtain ⟨k, hk⟩ : ∃ k, j - rest.length = k + 1 := ⟨j - rest.length - 1, by omega⟩
-        rw [ite_eq_right h2, hk, List.getD_cons_succ]
-        by_cases h3 : j = rate - 1
-        · rw [ite_eq_left h3, getD_append_right (by simp; omega)]
-          simp only [List.length_replicate, show k - (rate - 2 - rest.length) = 0 by omega,
-            List.getD_cons_zero]
-          simp
-        · rw [ite_eq_right h3, getD_append_left (by simp; omega), List.getD_eq_getElem?_getD,
-            List.getElem?_replicate, ite_eq_left (by omega)]
-          simp
-
-/-- Byte `j` of the padded message: the message's, the suffix at its length, `0x80` at the end. -/
-theorem getD_padBytesWith (suffix : UInt8) (data : List UInt8) {j : ℕ}
-    (hj : j < rate * (data.length / rate + 1)) :
-    (padBytesWith suffix data).getD j 0 =
-      data.getD j 0 ^^^ (if j = data.length then suffix else 0) ^^^
-        (if j = rate * (data.length / rate + 1) - 1 then padLast else 0) := by
-  have hq := Nat.mul_div_le data.length rate
-  have hq' : data.length < rate * (data.length / rate + 1) := by
-    have := Nat.lt_div_mul_add (a := data.length) (b := rate) (by simp [rate])
-    simp only [rate] at this ⊢; omega
-  rw [padBytesWith]
-  by_cases hjq : j < rate * (data.length / rate)
-  · rw [getD_append_left (by simp; omega), List.getD_eq_getElem?_getD, List.getElem?_take,
-      ite_eq_left hjq, ← List.getD_eq_getElem?_getD,
-      ite_eq_right (show ¬ j = data.length by omega),
-      ite_eq_right (show ¬ j = rate * (data.length / rate + 1) - 1 by simp only [rate] at *; omega)]
-    simp
-  · rw [getD_append_right (by simp; omega), List.length_take, min_eq_left (by omega),
-      getD_padBlockWith _ _ (by simp only [List.length_drop, rate] at *; omega)
-        (by simp only [rate] at *; omega)]
-    rw [List.getD_drop, List.length_drop,
-      show rate * (data.length / rate) + (j - rate * (data.length / rate)) = j by omega]
-    have c1 : j - rate * (data.length / rate) = data.length - rate * (data.length / rate) ↔
-        j = data.length := by omega
-    have c2 : j - rate * (data.length / rate) = rate - 1 ↔
-        j = rate * (data.length / rate + 1) - 1 := by simp only [rate] at *; omega
-    simp only [c1, c2]
-
-theorem length_padBytesWith (suffix : UInt8) (data : List UInt8) :
-    (padBytesWith suffix data).length = rate * (data.length / rate + 1) := by
-  have hq := Nat.mul_div_le data.length rate
-  have hr : data.length - rate * (data.length / rate) < rate := by
-    have := Nat.lt_div_mul_add (a := data.length) (b := rate) (by simp [rate])
-    simp only [rate] at *; omega
-  rw [padBytesWith, List.length_append, List.length_take,
-    length_padBlockWith _ _ (by simp; omega)]
-  simp only [rate] at *; omega
-
-/-- A prefix of whole blocks passes through the padding. -/
-theorem padBytesWith_append (suffix : UInt8) (pre data : List UInt8) (n : ℕ)
-    (h : pre.length = rate * n) :
-    padBytesWith suffix (pre ++ data) = pre ++ padBytesWith suffix data := by
-  have hl : (pre ++ data).length / rate = n + data.length / rate := by
-    rw [List.length_append, h, Nat.mul_comm, Nat.add_comm,
-      Nat.add_mul_div_right _ _ (by simp [rate]), Nat.add_comm]
-  rw [padBytesWith, padBytesWith, hl, Nat.mul_add, ← h, List.take_length_add_append,
-    List.drop_length_add_append, List.append_assoc]
-
-/-- A message shorter than a block is its one padded block. -/
-theorem padBytesWith_of_lt (suffix : UInt8) (data : List UInt8) (h : data.length < rate) :
-    padBytesWith suffix data = padBlockWith suffix data := by
-  simp [padBytesWith, Nat.div_eq_of_lt h]
-
 /-! ## The sponge with a suffix, over any permutation -/
 
 section With
@@ -197,19 +45,13 @@ section With
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- Absorb `data` into `state` with `π`: `wholeBlockCount` whole blocks, then the last block padded
-after the byte `suffix`. `absorbWith` is at `padFirst` (`absorbWith_eq_absorbPadWith`). -/
+after the byte `suffix`. Keccak-256's `absorbWith` is at `padFirst`. -/
 def absorbPadWith (suffix : UInt8) : (wholeBlockCount : ℕ) → KeccakState → List UInt8 →
     m KeccakState
   | 0, state, data => absorbBlockWith π state (padBlockWith suffix data)
   | wholeBlockCount + 1, state, data => do
     let state ← absorbBlockWith π state (data.take rate)
     absorbPadWith suffix wholeBlockCount state (data.drop rate)
-
-theorem absorbWith_eq_absorbPadWith : ∀ (blocks : ℕ) (state : KeccakState) (data : List UInt8),
-    absorbWith π blocks state data = absorbPadWith π padFirst blocks state data
-  | 0, _, _ => rfl
-  | blocks + 1, _, _ => by
-    simp only [absorbWith, absorbPadWith, absorbWith_eq_absorbPadWith blocks]
 
 /-- `n` blocks of `136` bytes absorbed into a state with `π`, without padding. -/
 def absorbChunksWith : ℕ → KeccakState → List UInt8 → m KeccakState
@@ -229,7 +71,7 @@ theorem littleEndianLane_take {bytes : List UInt8} {i n : ℕ} (h : 8 * i + 8 �
 
 omit [Monad m] in
 /-- A block's absorption reads only its first `136` bytes. -/
-theorem absorbBlockWith_take (state : KeccakState) (bytes : List UInt8) :
+private theorem absorbBlockWith_take (state : KeccakState) (bytes : List UInt8) :
     absorbBlockWith π state (bytes.take rate) = absorbBlockWith π state bytes := by
   unfold absorbBlockWith
   refine congrArg π (congrArg Vector.ofFn (funext fun i ↦ ?_))
@@ -260,17 +102,6 @@ theorem absorbPadWith_eq_absorbChunksWith [LawfulMonad m] (suffix : UInt8) :
     refine bind_congr fun state' ↦ ?_
     rw [absorbPadWith_eq_absorbChunksWith suffix b _ _
       (by rw [List.length_drop]; simp only [rate] at h ⊢; omega), List.drop_drop, e3]
-
-/-- **Keccak-256 over `π` is `absorbChunksWith` of the padded message from the zero state.** -/
-theorem keccak256With_eq_absorbChunksWith [LawfulMonad m] (data : List UInt8) :
-    keccak256With π data =
-      (fun state ↦ #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2,
-          Keccak.lane state 3]) <$>
-        absorbChunksWith π (data.length / rate + 1) (Vector.replicate 25 0)
-          (padBytesWith padFirst data) := by
-  rw [keccak256With, absorbWith_eq_absorbPadWith,
-    absorbPadWith_eq_absorbChunksWith π _ _ _ _ (Nat.mul_div_le _ _), map_eq_pure_bind]
-  rfl
 
 /-! ## By lanes -/
 
@@ -318,7 +149,7 @@ def absorbLanesWith : ℕ → KeccakState → List UInt64 → m KeccakState
     absorbLanesWith n state (lanes.drop 17)
 
 omit [Monad m] in
-theorem absorbBlockWith_flatMap_wordBytes (state : KeccakState) (words : List UInt64) :
+private theorem absorbBlockWith_flatMap_wordBytes (state : KeccakState) (words : List UInt64) :
     absorbBlockWith π state (words.flatMap wordBytes) = absorbLanesBlockWith π state words := by
   simp only [absorbBlockWith, absorbLanesBlockWith, littleEndianLane_flatMap_wordBytes]
 
@@ -332,8 +163,6 @@ theorem absorbChunksWith_flatMap_wordBytes : ∀ (n : ℕ) (state : KeccakState)
       absorbBlockWith_flatMap_wordBytes, show rate = 8 * 17 from rfl, drop_flatMap_wordBytes]
     simp only [absorbChunksWith_flatMap_wordBytes n]
 
-/-! ## Keccak-256 of whole words and a counter byte, by lanes -/
-
 /-- The bytes of zero words are zeros. -/
 theorem flatMap_wordBytes_replicate_zero (k : ℕ) :
     (List.replicate k (0 : UInt64)).flatMap wordBytes = List.replicate (8 * k) 0 := by
@@ -344,63 +173,6 @@ theorem flatMap_wordBytes_replicate_zero (k : ℕ) :
       List.replicate_append_replicate]
     congr 1
     ring
-
-/-- The lanes that end the last block of whole words and a counter `c`, after `r` words: the lane
-of the counter and the first padding byte, zeros, and `0x80` in the top byte of the block's last
-lane. -/
-def counterPadLanes (r : ℕ) (c : UInt64) : List UInt64 :=
-  if r = 16 then [0x8000000000000100 + c]
-  else (0x100 + c) :: (List.replicate (15 - r) 0 ++ [0x8000000000000000])
-
-/-- **Keccak-256's last block of whole words and a counter `0` or `1`, by lanes.** -/
-theorem padBlock_words_counter (words : List UInt64) (hr : words.length ≤ 16) (c : UInt8)
-    (hc : c = 0 ∨ c = 1) :
-    padBlock (words.flatMap wordBytes ++ [c]) =
-      (words ++ counterPadLanes words.length c.toUInt64).flatMap wordBytes := by
-  have h100 : wordBytes (0x100 + c.toUInt64) = c :: 1 :: List.replicate 6 0 := by
-    rcases hc with rfl | rfl <;> decide
-  have h8100 : wordBytes (0x8000000000000100 + c.toUInt64) =
-      c :: 1 :: (List.replicate 5 0 ++ [padLast]) := by
-    rcases hc with rfl | rfl <;> decide
-  have h80 : wordBytes 0x8000000000000000 = List.replicate 7 0 ++ [padLast] := by decide
-  have hlen : (words.flatMap wordBytes ++ [c]).length = 8 * words.length + 1 := by
-    rw [List.length_append, length_flatMap_wordBytes, List.length_singleton]
-  rw [padBlock_eq_padBlockWith, padBlockWith_of_lt _ _ (by rw [hlen]; simp only [rate]; omega),
-    hlen, counterPadLanes]
-  by_cases h16 : words.length = 16
-  · rw [ite_eq_left h16, h16]
-    simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil, h8100,
-      List.append_assoc, List.cons_append, List.nil_append, padFirst, rate, Nat.reduceMul,
-      Nat.reduceAdd, Nat.reduceSub]
-  · rw [ite_eq_right h16]
-    have e : rate - 2 - (8 * words.length + 1) = 6 + 8 * (15 - words.length) + 7 := by
-      simp only [rate]
-      omega
-    rw [e, ← List.replicate_append_replicate, ← List.replicate_append_replicate]
-    simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
-      flatMap_wordBytes_replicate_zero, h100, h80, List.append_assoc, List.cons_append,
-      List.nil_append, padFirst]
-
-/-- **Keccak-256's padded message of whole words and a counter `0` or `1`, by lanes.** -/
-theorem padBytes_words_counter (words : List UInt64) (c : UInt8) (hc : c = 0 ∨ c = 1) :
-    padBytesWith padFirst (words.flatMap wordBytes ++ [c]) =
-      (words ++ counterPadLanes (words.length % 17) c.toUInt64).flatMap wordBytes := by
-  have hr : words.length % 17 < 17 := Nat.mod_lt _ (by norm_num)
-  have hb : (words.drop (17 * (words.length / 17))).length = words.length % 17 := by
-    rw [List.length_drop]
-    omega
-  have hsplit : words.flatMap wordBytes ++ [c] =
-      (words.take (17 * (words.length / 17))).flatMap wordBytes ++
-        ((words.drop (17 * (words.length / 17))).flatMap wordBytes ++ [c]) := by
-    rw [← List.append_assoc, ← List.flatMap_append, List.take_append_drop]
-  rw [hsplit, padBytesWith_append _ _ _ (words.length / 17)
-      (by rw [length_flatMap_wordBytes, List.length_take]; simp only [rate]; omega),
-    padBytesWith_of_lt _ _ (by
-      rw [List.length_append, length_flatMap_wordBytes, hb, List.length_singleton]
-      simp only [rate]
-      omega),
-    ← padBlock_eq_padBlockWith, padBlock_words_counter _ (by omega) c hc, hb,
-    ← List.flatMap_append, ← List.append_assoc, List.take_append_drop]
 
 end With
 
@@ -426,7 +198,8 @@ section With
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-theorem shakeAbsorbWith_eq_absorbPadWith : ∀ (blocks : ℕ) (state : KeccakState) (data : Bytes),
+private theorem shakeAbsorbWith_eq_absorbPadWith :
+    ∀ (blocks : ℕ) (state : KeccakState) (data : Bytes),
     shakeAbsorbWith π blocks state data = absorbPadWith π 0x1F blocks state data
   | 0, _, _ => rfl
   | blocks + 1, _, _ => by

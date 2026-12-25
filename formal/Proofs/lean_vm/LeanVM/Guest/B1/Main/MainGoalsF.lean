@@ -29,17 +29,17 @@ open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-theorem mfL1_idx : coreProgram.find? fn_idx% «main_loop0» = some fn% «main_loop0» := find% «main_loop0»
+theorem mfDupX_idx : coreProgram.find? fn_idx% «main_loop0» = some fn% «main_loop0» := find% «main_loop0»
 
-theorem mfL2_idx : coreProgram.find? fn_idx% «main_loop1» = some fn% «main_loop1» := find% «main_loop1»
+theorem mfDupS_idx : coreProgram.find? fn_idx% «main_loop1» = some fn% «main_loop1» := find% «main_loop1»
 
-theorem mfLp_idx : coreProgram.find? fn_idx% «main_loop2» = some fn% «main_loop2» := find% «main_loop2»
+theorem mfDupP_idx : coreProgram.find? fn_idx% «main_loop2» = some fn% «main_loop2» := find% «main_loop2»
 
-theorem mfL1_shape : loopShapeF fn% «main_loop0» fn_idx% «main_loop0» = true := by decide +kernel
+theorem mfDupX_shape : loopShapeF fn% «main_loop0» fn_idx% «main_loop0» = true := by decide +kernel
 
-theorem mfL2_shape : loopShapeF fn% «main_loop1» fn_idx% «main_loop1» = true := by decide +kernel
+theorem mfDupS_shape : loopShapeF fn% «main_loop1» fn_idx% «main_loop1» = true := by decide +kernel
 
-theorem mfLp_shape : loopShapeF fn% «main_loop2» fn_idx% «main_loop2» = true := by decide +kernel
+theorem mfDupP_shape : loopShapeF fn% «main_loop2» fn_idx% «main_loop2» = true := by decide +kernel
 
 /-- `main`'s first three loops. -/
 def mfLoopSet : List FnId := [fn_idx% «main_loop0», fn_idx% «main_loop1», fn_idx% «main_loop2»]
@@ -64,7 +64,7 @@ end LeanVM.Guest.B1.Main
 /-!
 # `main`'s first callees on an honest run
 
-* `mfL1_rel`, `mfL2_rel`, `mfLp_rel`: the loops are atoms and a heap hint, so they hold on every memory
+* `mfDupX_rel`, `mfDupS_rel`, `mfDupP_rel`: the loops are atoms and a heap hint, so they hold on every memory
   (`mfLoop_rel`, at an explicit valuation of each block);
 * `mf_reads`: buffer `i` of `hLmain` holds `hOwn`'s list `i`.
 -/
@@ -105,9 +105,9 @@ def mfσp (x N a b : E) : Val :=
   B1.Val.ofArgs [x, N, a, b, d, d * d, d * d * d, a * (d * d * d),
     word 2 0, x * word 2 0, x * word 2 0 + N, word 2 0, x * word 2 0]
 
-theorem mfL1_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
+theorem mfDupX_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     coreProgram.Rel rd fn_idx% «main_loop0» [1, gen ^ m, a, b] [] := by
-  refine mfLoop_rel mfL1_idx mfL1_shape (fun x N => mfσ1 x N a b) (fun x N => ⟨rfl, ?_⟩) hm
+  refine mfLoop_rel mfDupX_idx mfDupX_shape (fun x N => mfσ1 x N a b) (fun x N => ⟨rfl, ?_⟩) hm
   rw [show loopPre fn% «main_loop0» = (core% «main_loop0» body).take 11 from rfl]
   intro t ht
   simp only [core_eq% «main_loop0» body, List.take_succ_cons, List.take_zero, List.mem_cons,
@@ -115,9 +115,9 @@ theorem mfL1_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | exact And.intro rfl trivial | exact And.intro trivial trivial
 
-theorem mfL2_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
+theorem mfDupS_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     coreProgram.Rel rd fn_idx% «main_loop1» [1, gen ^ m, a, b] [] := by
-  refine mfLoop_rel mfL2_idx mfL2_shape (fun x N => mfσ1 x N a b) (fun x N => ⟨rfl, ?_⟩) hm
+  refine mfLoop_rel mfDupS_idx mfDupS_shape (fun x N => mfσ1 x N a b) (fun x N => ⟨rfl, ?_⟩) hm
   rw [show loopPre fn% «main_loop1» = (core% «main_loop1» body).take 11 from rfl]
   intro t ht
   simp only [core_eq% «main_loop1» body, List.take_succ_cons, List.take_zero, List.mem_cons,
@@ -125,9 +125,9 @@ theorem mfL2_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first | exact And.intro rfl trivial | exact And.intro trivial trivial
 
-theorem mfLp_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
+theorem mfDupP_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     coreProgram.Rel rd fn_idx% «main_loop2» [1, gen ^ m, a, b] [] := by
-  refine mfLoop_rel mfLp_idx mfLp_shape (fun x N => mfσp x N a b) (fun x N => ⟨rfl, ?_⟩) hm
+  refine mfLoop_rel mfDupP_idx mfDupP_shape (fun x N => mfσp x N a b) (fun x N => ⟨rfl, ?_⟩) hm
   rw [show loopPre fn% «main_loop2» = (core% «main_loop2» body).take 10 from rfl]
   intro t ht
   simp only [core_eq% «main_loop2» body, List.take_succ_cons, List.take_zero, List.mem_cons,

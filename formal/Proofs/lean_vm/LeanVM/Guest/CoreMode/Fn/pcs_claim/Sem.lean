@@ -34,6 +34,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Mem
     LeanVM.Guest.B1
 open LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Guest.CoreMode.Own.opening_queries (stmt_mem_walk)
 
 public section
 
@@ -63,7 +64,7 @@ theorem ends_walk {body : List Stmt} (h : endsB body = true) {es : List Ev} {vs 
 theorem atom_ev {l : List Stmt} {a : Atom} (h : hasB l (.atom a) = true) {es : List Ev}
     (hw : walk σ l = .fall es) :
     Ev.atom a ∈ es := by
-  obtain ⟨es1, h1, hsub⟩ := walk_mem hw (hasB_mem h)
+  obtain ⟨es1, h1, hsub⟩ := stmt_mem_walk hw (hasB_mem h)
   simp only [walk1, Out.fall.injEq] at h1
   exact hsub _ (by rw [← h1]; exact List.mem_singleton_self _)
 
@@ -71,7 +72,7 @@ theorem atom_ev {l : List Stmt} {a : Atom} (h : hasB l (.atom a) = true) {es : L
 theorem call_ev {l : List Stmt} {f : FnId} {args rets : List V}
     (h : hasB l (.call f args rets) = true) {es : List Ev} (hw : walk σ l = .fall es) :
     Ev.call f args rets ∈ es := by
-  obtain ⟨es1, h1, hsub⟩ := walk_mem hw (hasB_mem h)
+  obtain ⟨es1, h1, hsub⟩ := stmt_mem_walk hw (hasB_mem h)
   simp only [walk1, Out.fall.injEq] at h1
   exact hsub _ (by rw [← h1]; exact List.mem_singleton_self _)
 
@@ -79,7 +80,7 @@ theorem call_ev {l : List Stmt} {f : FnId} {args rets : List V}
 theorem callIf_ev {l : List Stmt} {c : V} {f : FnId} {args : List V}
     (h : hasB l (.callIf c f args) = true) (hc : σ c ≠ 0) {es : List Ev}
     (hw : walk σ l = .fall es) : Ev.call f args [] ∈ es := by
-  obtain ⟨es1, h1, hsub⟩ := walk_mem hw (hasB_mem h)
+  obtain ⟨es1, h1, hsub⟩ := stmt_mem_walk hw (hasB_mem h)
   simp only [walk1, Out.fall.injEq] at h1
   exact hsub _ (by rw [← h1]; simp [hc])
 
@@ -429,7 +430,7 @@ theorem pin_val {rd : Reader} {arm : List Stmt} {v : ℕ} {w : E} (h : pinB arm 
     simp only [Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨rfl, hc⟩ := h
     have hcp : Ev.atom (.copy (.n v) s) ∈ es := by
-      obtain ⟨es1, h1, hsub⟩ := walk_mem hw hst
+      obtain ⟨es1, h1, hsub⟩ := stmt_mem_walk hw hst
       simp only [walk1, Out.fall.injEq] at h1
       exact hsub _ (by rw [← h1]; exact List.mem_singleton_self _)
     have e1 : σ (.n v) = σ s := hh _ hcp
@@ -549,7 +550,7 @@ theorem claim_arm {rd : Reader} {l : List Stmt} (hm : matchB l = true) {eA : Lis
     obtain ⟨⟨rfl, hlen⟩, harms⟩ := hm
     have hmem : Stmt.match_ (.n 0) arms ∈ l.take k :=
       List.mem_of_getElem? (i := 81) (by rw [List.getElem?_take_of_lt hk81]; exact heq)
-    obtain ⟨es1, hw1, hsub⟩ := walk_mem hA hmem
+    obtain ⟨es1, hw1, hsub⟩ := stmt_mem_walk hA hmem
     rw [walk1] at hw1
     obtain ⟨r, hr, hσ, hwa⟩ := walkArms_arm arms 0 hw1
     rw [hlen] at hr
@@ -719,7 +720,7 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
       -- the last cells, by the parity
       have hmemI : Stmt.ite (.n 226) claimOdd claimEven ∈ Cf.fn.body.dropLast.take 95 :=
         hasB_mem (h95 (by simp [claim95]))
-      obtain ⟨es1, hw1, hsub1⟩ := walk_mem hC hmemI
+      obtain ⟨es1, hw1, hsub1⟩ := stmt_mem_walk hC hmemI
       rw [walk1] at hw1
       rcases Nat.mod_two_eq_zero_or_one n with hpar | hpar
       · have h226' : σ (.n 226) ≠ 0 := fun h ↦ by

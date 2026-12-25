@@ -23,7 +23,7 @@ import Clean.Circuit.Explicit
 /-!
 # `main`'s words, linear in the work
 
-Component bounds: `dvB_le` (`da_verify`, linear in its blobs and padded blobs), `clB_le`, `ccBM_le` (the claim lists' digests at each entry size, linear in the list's length), `l5B_le` (the children's loop, linear in the children and their claims), `l6B_le` (the children's proofs' loop, linear in the children and their `verify_sub` bounds), `sum_range_le_affine` (the raw leanPCS statements' bounds, linear in the statements and their openings; the loop's words are `Budget/RawPcsCount.lean`'s `lpB_le`). `mainWords`: the budget; `Bmain_le`: `Bmain` at `0` within it. The constants are `WordsDefs.lean`'s.
+Component bounds: `dvB_le` (`da_verify`, linear in its blobs and padded blobs), `clB_le`, `ccBM_le` (the claim lists' digests at each entry size, linear in the list's length), `kidStB_le` (the children's loop, linear in the children and their claims), `kidPfB_le` (the children's proofs' loop, linear in the children and their `verify_sub` bounds), `sum_range_le_affine` (the raw leanPCS statements' bounds, linear in the statements and their openings; the loop's words are `Budget/RawPcsCount.lean`'s `lpB_le`). `mainWords`: the budget; `Bmain_le`: `Bmain` at `0` within it. The constants are `WordsDefs.lean`'s.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -213,22 +213,22 @@ theorem kid_counts (w : NodeWitness) (c : ℕ) : hEx w c + hEs w c + hEp w c =
 
 /-- **The children's loop's words**: a constant, each child's constant and a slope per child's
 claim, each of a child's three lists' digests within the lists' constant and slope on its entries. -/
-theorem l5B_le {s : NodeStatement} {w : NodeWitness} (hnc : w.children.length ≠ 0) {Bxs Bss Bps : ℕ → ℕ}
+theorem kidStB_le {s : NodeStatement} {w : NodeWitness} (hnc : w.children.length ≠ 0) {Bxs Bss Bps : ℕ → ℕ}
     (hx : ∀ c, Bxs c ≤ ccC fs SB + hEx w c * ccS fs) (hs : ∀ c, Bss c ≤ ccC fs SB + hEs w c * ccS fs)
     (hp : ∀ c, Bps c ≤ ccC fs SB + hEp w c * ccS fs) :
-    l5B fs SB Bxs Bss Bps w ≤
+    kidStB fs SB Bxs Bss Bps w ≤
       l5A0 fs + w.children.length * l5A1 fs SB + l5A2 fs * (End.work s w).childClaims := by
-  unfold l5B
-  have h := loopChain_le fs fn_idx% «main_loop6» (fun c => l5K SB (Bxs c) (Bss c) (Bps c))
+  unfold kidStB
+  have h := loopChain_le fs fn_idx% «main_loop6» (fun c => kidStK SB (Bxs c) (Bss c) (Bps c))
     (w.children.length - 1) 0
   rw [show w.children.length - 1 + 1 = w.children.length by omega] at h
-  have hK : ∀ c, l5K SB (Bxs c) (Bss c) (Bps c) ≤
+  have hK : ∀ c, kidStK SB (Bxs c) (Bss c) (Bps c) ≤
       l5A1 fs SB - fs fn_idx% «main_loop6» + l5A2 fs * (hEx w c + hEs w c + hEp w c) := by
     intro c
     have h1 := hx c
     have h2 := hs c
     have h3 := hp c
-    unfold l5K l5A1 l5A2
+    unfold kidStK l5A1 l5A2
     have e : ccS fs * (hEx w c + hEs w c + hEp w c) =
         hEx w c * ccS fs + hEs w c * ccS fs + hEp w c * ccS fs := by ring
     omega
@@ -252,13 +252,13 @@ theorem l5B_le {s : NodeStatement} {w : NodeWitness} (hnc : w.children.length �
 
 /-- **The children's proofs' loop's words**: its last call's phantom, each child's frame and
 `verify_sub`'s bound `Bv c`. -/
-theorem l6B_le (Bv : ℕ → ℕ) {w : NodeWitness} (hnc : w.children.length ≠ 0) :
-    l6B fs Bv w ≤ l6A0 fs + w.children.length * fs fn_idx% «main_loop7» +
+theorem kidPfB_le (Bv : ℕ → ℕ) {w : NodeWitness} (hnc : w.children.length ≠ 0) :
+    kidPfB fs Bv w ≤ l6A0 fs + w.children.length * fs fn_idx% «main_loop7» +
       ∑ c ∈ Finset.range w.children.length, Bv c := by
   have h := loopChain_le fs fn_idx% «main_loop7» Bv (w.children.length - 1) 0
   rw [show w.children.length - 1 + 1 = w.children.length by omega] at h
   simp only [Nat.zero_add] at h
-  unfold l6B l6A0
+  unfold kidPfB l6A0
   omega
 
 /-! ## The raw leanPCS statements' loop -/
@@ -481,11 +481,11 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
       B1.Digest.clB listFns3 fs SB SK s.claims.pcs.length := rfl
   have e9 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).Bd = hDvB fs SB SK w := rfl
   have e10 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).Ba = aggB fs SB SK w.children.length := rfl
-  have e11 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).B5 = l5B fs SB
+  have e11 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).B5 = kidStB fs SB
       (fun c => B1.Digest.ccBM listFns5 fs SB (hMonoX s w c) (hKid s w c).ex)
       (fun c => B1.Digest.ccBM listFns5 fs SB (hMonoS s w c) (hKid s w c).es)
       (fun c => B1.Digest.ccBM listFns3 fs SB (hMonoP s w c) (hKid s w c).ep) w := rfl
-  have e12 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).B6 = l6B fs (childBv Bvf w) w := rfl
+  have e12 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).B6 = kidPfB fs (childBv Bvf w) w := rfl
   have e13 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).Br =
       lpB fs Bw (End.work s w).rawPcs := rfl
   rw [e1, e2, e2p, e3, e4, e5, e7, e8, e8p, e9, e10, e11, e12, e13] at hK
@@ -548,11 +548,11 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
     · omega
   · have hnc' : ¬ (hm fs 0 iv s w).nc = 0 := hnc
     have hA := aggB_le fs SB SK htk (m := w.children.length) (Nat.pos_of_ne_zero hnc)
-    have h5 := l5B_le fs SB (s := s) hnc
+    have h5 := kidStB_le fs SB (s := s) hnc
       (fun c => ccBM_le fs SB htk listFns5_mem (hMonoX s w c) (hKid s w c).ex)
       (fun c => ccBM_le fs SB htk listFns5_mem (hMonoS s w c) (hKid s w c).es)
       (fun c => ccBM_le fs SB htk listFns3_mem (hMonoP s w c) (hKid s w c).ep)
-    have h6 := l6B_le fs (childBv Bvf w) hnc
+    have h6 := kidPfB_le fs (childBv Bvf w) hnc
     rw [sum_childBv Bvf s w] at h6
     simp only [l5A0, l6A0] at h5 h6
     simp only [hnc', ↓reduceIte] at hK

@@ -16,7 +16,7 @@ import LeanVM.Core.Value.FieldBits
 /-!
 # `pcs_same_digest`
 
-`pcs_same_digest(n0, n1, n2, s0, s1, s2)` (`lean_ethereum.py`) splits the sibling's first two
+`pcs_same_digest(n0, n1, n2, s0, s1, s2)` (`LeanVM/Guest/Program/`) splits the sibling's first two
 cells into their limbs (`split_limbs`: the low limb hinted, the high one `(s + lo)·Y⁻¹`, both in
 `K`) and asserts that they weigh back to the node's cells: `n0 = y·a0`, `n1 = a1 + y·a2`,
 `n2 = a3 + y·s2`.

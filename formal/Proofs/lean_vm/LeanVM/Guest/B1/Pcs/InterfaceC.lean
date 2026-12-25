@@ -26,7 +26,7 @@ whose layout holds the exponent table at `sqE` and the statement's three cells a
 within `B w` words, returning `pcsRets w`, by a tree that
 
 * satisfies `T w`, the shape and the instruction counts of the count family;
-* pops exactly the raw statement's honest hints `hints st w`, stream by stream (`SameStreams`);
+* pops exactly the raw statement's honest hints `hints w`, stream by stream (`SameStreams`);
 * is exact at every node (`ExactAt`).
 
 The three parameters come from other modules: `hints` is the statement's honest pushes
@@ -54,7 +54,7 @@ noncomputable def pcsCallArgs (slotE sqE : ℕ) : List E :=
 /-- **`verify_lean_pcs_statement` is complete on the claims and openings of a statement**, by a
 tree of `T`, popping `hints`, exact at every node, within `B` words. -/
 def PcsCompleteW (fs : FnId → ℕ) (cert : FnId → V → ℕ)
-    (hints : LeanPcs.Statement → List (Bytes × Proof) → List Pop)
+    (hints : List (Bytes × Proof) → List Pop)
     (T : List (Bytes × Proof) → Tree → Prop) (B : List (Bytes × Proof) → ℕ) : Prop :=
   ∀ (st : LeanPcs.Statement) (w : List (Bytes × Proof)),
     LeanPcs.statement (w.map (·.1)) = some st → (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) →
@@ -62,7 +62,7 @@ def PcsCompleteW (fs : FnId → ℕ) (cert : FnId → V → ℕ)
       (slotE, LeanVM.Guest.Prover.pcsStatementCells st) ∈ Lin →
       CompleteAtDTBR fs cert 16 fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
         (Returns (pcsRets w))
-        (fun rd t ↦ (T w t ∧ SameStreams (t.pops coreProgram rd) (hints st w)) ∧
+        (fun rd t ↦ (T w t ∧ SameStreams (t.pops coreProgram rd) (hints w)) ∧
           t.Every (ExactAt coreProgram rd))
         (B w)
 

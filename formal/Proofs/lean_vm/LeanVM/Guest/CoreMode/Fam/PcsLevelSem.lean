@@ -41,7 +41,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Mem
     LeanVM.Guest.B1
 open LeanVM.Core.Value LeanVM.Guest.B1.Pcs
 open LeanVM.Guest.B1.Whir (osParams sqCount queryGrind)
-open LeanVM.Guest.CoreMode.Own.opening_queries (walk_flatC_ret atom_mem_walk)
+open LeanVM.Guest.CoreMode.Own.opening_queries (walk_flatC_ret atom_mem_walk callS_mem_walk)
 open LeanVM.Guest.CoreMode.Own.pcs_path (dispatch_idx_walk)
 open LeanVM.Protocol.Verifier (gen)
 open LeanPcs
@@ -112,18 +112,6 @@ theorem ret_split {A : List Stmt} (hF : FlatC A) {rv vs : List V} {es : List Ev}
   obtain ⟨rfl, rfl⟩ := h2
   rw [List.append_nil]
   exact ⟨h1, rfl⟩
-
-/-- **A top-level call of a block that falls through is an event.** -/
-theorem callS_mem_walk {g : FnId} {args rets : List V} :
-    ∀ {ss : List Stmt} {es : List Ev}, walk σ ss = .fall es →
-    Stmt.call g args rets ∈ ss → Ev.call g args rets ∈ es
-  | [], _, _, h => by simp at h
-  | s :: ss, es, h, ha => by
-    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall h
-    rcases List.mem_cons.mp ha with rfl | ha
-    · simp only [walk1, Out.fall.injEq] at h1
-      exact List.mem_append_left _ (by rw [← h1]; exact List.mem_singleton_self _)
-    · exact List.mem_append_right _ (callS_mem_walk h2 ha)
 
 /-- A call event of a callee is one of an equal callee. -/
 theorem call_congr {es : List Ev} {f g : FnId} {args rets : List V} (h : f = g)
@@ -232,7 +220,11 @@ theorem level_ret {rd : Reader} {G : K → Prop} {folds : ℕ} {tree : FnId} {A 
     hat (.load (.n 13) (.n 0) lvOod) (mem_tail (by simp [levelTail]))
   -- the level's numbers
   have hin : l < levelCount n := by omega
-  obtain ⟨-, hQlt, -, -, hPlt, hPD, -, -, -, -, -, -, -, -, -, -, hmu⟩ := levelTables h16 h32 hin
+  have hrow := levelTables h16 h32 hin
+  have hQlt := hrow.queries_lt
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
+  have hmu := hrow.vars_bounds
   obtain ⟨hmuMin, hmuMax⟩ := hmu hl
   have hQ9 : levelQueries n l < 2 ^ 9 := hQlt
   obtain ⟨sQ, -, -, sSqz, -, sPair, -, -, sMuAll⟩ := hsh

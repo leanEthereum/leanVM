@@ -262,7 +262,7 @@ def pcsLevelsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n : ℕ)
   | 0, _ => []
   | m + 1, i => pcsLevelR T d L n ow tabs i :: pcsLevelsR T d L n ow tabs m (i + 1)
 
-/-- **A claim's bytes** (`LeanPcs.claimBytes`), its point a list. -/
+/-- **A claim's bytes** (`PcsClaim.encode`), from its parts. -/
 def claimBytesL (n : ℕ) (root : Digest320) (ood : E) (point : List E) (value : E) : Bytes :=
   [version.toUInt8, n.toUInt8] ++ (digestBytes root ++ elementBytes ood) ++
     point.flatMap elementBytes ++ elementBytes value
@@ -772,11 +772,6 @@ theorem nodeAtR_eq (p : E) (off : ℕ) :
   unfold nodeAtR nodeAtOff
   rw [memRead_rdR d L, memRead_rdR d L, memRead_rdR d L, e1, e2]
 
-/-- The powers of `g` add. -/
-private theorem addressOfIndex_add (a b : ℕ) :
-    addressOfIndex (a + b) = addressOfIndex a * addressOfIndex b :=
-  pow_add Parameters.g a b
-
 /-- **`capDownR` on its two powers**: the cap's siblings of levels `pd + m - 1` down to `pd`, from
 the leaves up, before `acc`. -/
 theorem capDownR_eq (cap : E) (pd cd q : ℕ) : ∀ (m : ℕ) (acc : List Digest320), m ≤ cd →
@@ -790,13 +785,13 @@ theorem capDownR_eq (cap : E) (pd cd q : ℕ) : ∀ (m : ℕ) (acc : List Digest
       rw [show pd + (m + 1) = pd + m + 1 by omega, Nat.pow_succ, Nat.div_div_eq_div_mul]
     have hb : addressOfIndex (3 * 2 ^ (cd + 1 - (m + 1))) *
         addressOfIndex (3 * 2 ^ (cd + 1 - (m + 1))) = addressOfIndex (3 * 2 ^ (cd + 1 - m)) := by
-      rw [← addressOfIndex_add, show cd + 1 - m = cd + 1 - (m + 1) + 1 by omega, Nat.pow_succ]
+      rw [Core.Memory.gpow_add', show cd + 1 - m = cd + 1 - (m + 1) + 1 by omega, Nat.pow_succ]
       exact congrArg addressOfIndex (by omega)
     have hn : ∀ x : K, x = addressOfIndex (3 * besideAt (q / 2 ^ (pd + m))) →
         nodeAtR d L (cap.limb 0 * addressOfIndex (3 * 2 ^ (cd + 1 - (m + 1))) * x) =
           capLevel (capNode (rdR d L) cap) pd cd (pd + m) (besideAt (q / 2 ^ (pd + m))) := by
       rintro x rfl
-      rw [mul_assoc, ← addressOfIndex_add, nodeAtR_eq]
+      rw [mul_assoc, Core.Memory.gpow_add', nodeAtR_eq]
       show _ = nodeAtOff (rdR d L) cap
         (3 * (2 ^ (pd + cd - (pd + m)) + besideAt (q / 2 ^ (pd + m))))
       rw [show pd + cd - (pd + m) = cd + 1 - (m + 1) by omega, Nat.mul_add]
@@ -807,16 +802,16 @@ theorem capDownR_eq (cap : E) (pd cd q : ℕ) : ∀ (m : ℕ) (acc : List Digest
     generalize q / 2 ^ (pd + m) = y at *
     have hs : addressOfIndex (3 * (y / 2)) * addressOfIndex (3 * (y / 2)) =
         addressOfIndex (6 * (y / 2)) :=
-      (addressOfIndex_add _ _).symm.trans (congrArg addressOfIndex (by omega))
+      (Core.Memory.gpow_add' _ _).trans (congrArg addressOfIndex (by omega))
     rw [hs]
     by_cases h0 : y % 2 = 0
     · have e0 : addressOfIndex (3 * y) * addressOfIndex 3 = addressOfIndex (3 * besideAt y) :=
-        (addressOfIndex_add _ _).symm.trans
+        (Core.Memory.gpow_add' _ _).trans
           (congrArg addressOfIndex (by unfold besideAt; split <;> omega))
       rw [ite_eq_left h0, show 6 * (y / 2) = 3 * y by omega, ih _ (by omega), hn _ e0]
     · have e1 : addressOfIndex (6 * (y / 2)) = addressOfIndex (3 * besideAt y) :=
         congrArg addressOfIndex (by unfold besideAt; split <;> omega)
-      rw [ite_eq_right h0, ← addressOfIndex_add, show 6 * (y / 2) + 3 = 3 * y by omega,
+      rw [ite_eq_right h0, Core.Memory.gpow_add', show 6 * (y / 2) + 3 = 3 * y by omega,
         ih _ (by omega), hn _ e1]
 
 /-- The cap's siblings off the memory are `capPath`'s on the cap in memory. -/
@@ -825,7 +820,7 @@ theorem capPathR_capPath (cap : E) (pd cd q : ℕ) :
       capPath (capLevel (capNode (rdR d L) cap) pd cd) pd (pd + cd) q := by
   have h3 : ∀ a : ℕ, addressOfIndex a * addressOfIndex a * addressOfIndex a =
       addressOfIndex (3 * a) := fun a ↦ by
-    rw [← addressOfIndex_add, ← addressOfIndex_add]
+    rw [Core.Memory.gpow_add', Core.Memory.gpow_add']
     exact congrArg addressOfIndex (by omega)
   have h6 : addressOfIndex 6 = addressOfIndex (3 * 2 ^ (cd + 1 - cd)) :=
     congrArg addressOfIndex (by simp)
@@ -992,27 +987,12 @@ theorem pcsLevelR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val} {ow
       rw [← hσ', framesR_cells d L witness_lists_canon.2.2.2.2.2.2]
     have hrun := pcsWords_run (f := fn_idx% «pcs_final») (k := 13) (n := 4) (by decide)
       (by decide)
-    have q0 : (siteWords d L (frR d (fn_idx% «pcs_final»)
+    have hq : ∀ t < 4, (siteWords d L (frR d (fn_idx% «pcs_final»)
         [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
         [σo (.n (val% «pcs_open» "claim")), σo (.n (val% «pcs_open» "yr_at_tail"))])
-        cellTabs.pcsWords 13 4).getD 0 0 = σl (.n (val% «pcs_final» "queries")) :=
-      siteWords_getD d L hσ hrun (t := 0) (by omega)
-    have q1 : (siteWords d L (frR d (fn_idx% «pcs_final»)
-        [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
-        [σo (.n (val% «pcs_open» "claim")), σo (.n (val% «pcs_open» "yr_at_tail"))])
-        cellTabs.pcsWords 13 4).getD 1 0 = σl (.n (val% «pcs_final» "r0")) :=
-      siteWords_getD d L hσ hrun (t := 1) (by omega)
-    have q2 : (siteWords d L (frR d (fn_idx% «pcs_final»)
-        [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
-        [σo (.n (val% «pcs_open» "claim")), σo (.n (val% «pcs_open» "yr_at_tail"))])
-        cellTabs.pcsWords 13 4).getD 2 0 = σl (.n (val% «pcs_final» "r1")) :=
-      siteWords_getD d L hσ hrun (t := 2) (by omega)
-    have q3 : (siteWords d L (frR d (fn_idx% «pcs_final»)
-        [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
-        [σo (.n (val% «pcs_open» "claim")), σo (.n (val% «pcs_open» "yr_at_tail"))])
-        cellTabs.pcsWords 13 4).getD 3 0 = σl (.n (val% «pcs_final» "r2")) :=
-      siteWords_getD d L hσ hrun (t := 3) (by omega)
-    rw [q0, q1, q2, q3]
+        cellTabs.pcsWords 13 4).getD t 0 = σl (.n (pcsWordsList.getD (13 + t) (0, 0)).2) :=
+      fun t ht ↦ siteWords_getD d L hσ hrun ht
+    rw [hq 0 (by omega), hq 1 (by omega), hq 2 (by omega), hq 3 (by omega)]
     exact pcsPhaseR_eq d hls L hdl hw1 hw4 _ _ _ _
 
 include hls hdl in
@@ -1028,17 +1008,18 @@ theorem pcsLevelsR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val} {o
 
 /-! ## A claim, a statement -/
 
-/-- A claim's bytes off the memory are `claimBytes` of the commitment and the claim read. -/
+/-- A claim's bytes off the memory are those of the claim read (`claimAt`). -/
 theorem claimBytesL_eq (n : ℕ) (point crec : E) :
     claimBytesL n (digestAtLanesR d L crec) (wordR d L (crec.limb 0 * addressOfIndex 5))
         (wordsFromR d L (point.limb 0) n) (wordR d L (crec.limb 0 * addressOfIndex 6)) =
-      claimBytes (commitmentAt (rdR d L) crec) (claimAt (rdR d L) n point crec) := by
-  have hp : (claimAt (rdR d L) n point crec).point.toList = wordsFromR d L (point.limb 0) n := by
+      (claimAt (rdR d L) n point crec).encode := by
+  have hp : (claimAt (rdR d L) n point crec).point = wordsFromR d L (point.limb 0) n := by
     rw [wordsFromR_eq, ← wordsAt_eq_wordsFrom]
     refine List.ext_getElem (by simp [claimAt, VerifySub.wordsAt]) fun j h1 h2 ↦ ?_
     simp [claimAt, VerifySub.wordsAt, memRead]
-  unfold claimBytesL claimBytes Commitment.bytes
-  rw [hp]
+  rw [PcsClaim.encode_eq, length_point_claimAt, hp]
+  simp only [claimBytesL, List.flatMap_cons, List.flatMap_append, List.flatMap_nil,
+    List.append_nil, List.cons_append, List.nil_append, List.append_assoc]
   rfl
 
 include hls hdl in

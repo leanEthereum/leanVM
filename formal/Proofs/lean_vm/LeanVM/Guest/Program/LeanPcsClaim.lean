@@ -71,24 +71,26 @@ inline_fn pcsLastBlock (st : Sponge) (blk : Shifted) (j : Nat) (pad : Word) : Li
     out[i] := v
   return out
 
+/-- Where a tail's last block starts, the whole block pairs absorbed in the state at `st` and `blk` the message cells after them: with no whole block left (`odd` 0), that state and those cells; with one (`odd` 1), the state it leaves, absorbed here into a frame run, and the cells after it. Returns the sponge, its capacity cells and a pointer to the last block's cells. -/
+inline_fn pcsTailStart (odd : Nat) (st blk : Word) : Sponge × Cells × Shifted := do
+  if odd = 0 then
+    return (.ptr st, st[9:13], Shifted.of blk)
+  else
+    let prev ← B.stackBuf KECCAK_STATE
+    keccak_row [st[GEN ^ 0] + blk[GEN ^ 0], st[GEN] + blk[GEN], st[GEN ^ 2] + blk[GEN ^ 2], st[GEN ^ 3] + blk[GEN ^ 3], st[GEN ^ 4] + blk[GEN ^ 4], st[GEN ^ 5] + blk[GEN ^ 5], st[GEN ^ 6] + blk[GEN ^ 6], st[GEN ^ 7] + blk[GEN ^ 7], st[GEN ^ 8] + blk[GEN ^ 8]] prev (cap := st[9:13]) (out_odd := 1) (state := 1)
+    return (.state prev, prev[9:13], ⟨blk, 8⟩)
+
 /-- The digests of the two Keccak-256 hashes whose whole block pairs are absorbed in the state at `st`, with `blk` the message cells after them: `pad0` and `pad1` are what each adds to the message's last cell, the counter byte and 0x01. Returns the first's two cells and the second's first. -/
 guest_fn pcsKeccakTail (sel : Nat) (st blk pad0 pad1 : Word) : Word × Word × Word := do
   let j := sel % 9
   let odd := sel / 9
   let d0 ← B.stackBuf 2
   let d1 ← B.stackBuf 2
-  if odd = 0 then
-    let x0 ← pcsLastBlock (.ptr st) (Shifted.of blk) j pad0
-    let x1 ← pcsLastBlock (.ptr st) (Shifted.of blk) j pad1
-    keccak_row x0 d0 (cap := st[9:13]) (two := 1)
-    keccak_row x1 d1 (cap := st[9:13]) (two := 1)
-  else
-    let prev ← B.stackBuf KECCAK_STATE
-    keccak_row [st[GEN ^ 0] + blk[GEN ^ 0], st[GEN] + blk[GEN], st[GEN ^ 2] + blk[GEN ^ 2], st[GEN ^ 3] + blk[GEN ^ 3], st[GEN ^ 4] + blk[GEN ^ 4], st[GEN ^ 5] + blk[GEN ^ 5], st[GEN ^ 6] + blk[GEN ^ 6], st[GEN ^ 7] + blk[GEN ^ 7], st[GEN ^ 8] + blk[GEN ^ 8]] prev (cap := st[9:13]) (out_odd := 1) (state := 1)
-    let x0 ← pcsLastBlock (.state prev) ⟨blk, 8⟩ j pad0
-    let x1 ← pcsLastBlock (.state prev) ⟨blk, 8⟩ j pad1
-    keccak_row x0 d0 (cap := prev[9:13]) (odd := 1) (two := 1)
-    keccak_row x1 d1 (cap := prev[9:13]) (odd := 1) (two := 1)
+  let (sponge, cap, last) ← pcsTailStart odd st blk
+  let x0 ← pcsLastBlock sponge last j pad0
+  let x1 ← pcsLastBlock sponge last j pad1
+  keccak_row x0 d0 (cap := cap) (odd := odd) (two := 1)
+  keccak_row x1 d1 (cap := cap) (odd := odd) (two := 1)
   return (d0[0], d0[1], d1[0])
 
 /-- SHAKE256 of the message whose whole block pairs are absorbed in the state at `st`, with `blk` the message cells after them and `pad` the padding's first byte, added to the message's last cell. Returns the first three cells of its state. -/
@@ -96,14 +98,9 @@ guest_fn pcsShakeTail (sel : Nat) (st blk pad : Word) : Word × Word × Word := 
   let j := sel % 9
   let odd := sel / 9
   let out ← B.stackBuf KECCAK_STATE
-  if odd = 0 then
-    let x ← pcsLastBlock (.ptr st) (Shifted.of blk) j pad
-    keccak_row x out (cap := st[9:13]) (state := 1)
-  else
-    let prev ← B.stackBuf KECCAK_STATE
-    keccak_row [st[GEN ^ 0] + blk[GEN ^ 0], st[GEN] + blk[GEN], st[GEN ^ 2] + blk[GEN ^ 2], st[GEN ^ 3] + blk[GEN ^ 3], st[GEN ^ 4] + blk[GEN ^ 4], st[GEN ^ 5] + blk[GEN ^ 5], st[GEN ^ 6] + blk[GEN ^ 6], st[GEN ^ 7] + blk[GEN ^ 7], st[GEN ^ 8] + blk[GEN ^ 8]] prev (cap := st[9:13]) (out_odd := 1) (state := 1)
-    let x ← pcsLastBlock (.state prev) ⟨blk, 8⟩ j pad
-    keccak_row x out (cap := prev[9:13]) (odd := 1) (state := 1)
+  let (sponge, cap, last) ← pcsTailStart odd st blk
+  let x ← pcsLastBlock sponge last j pad
+  keccak_row x out (cap := cap) (odd := odd) (state := 1)
   return (out[0], out[1], out[2])
 
 /-- The two Keccak-256 hashes (`pcs_keccak_tail`) of the message cells at `msg`, whose whole blocks are 2 log(pairs_g) and the parity in `sel`. Returns the first's two cells and the second's first. -/
@@ -120,11 +117,6 @@ guest_fn pcsShake (msg pairsG sel pad : Word) : Word × Word × Word := do
   let (s0, s1, s2) ← vm_dispatch log sel with s < PCS_TAILS => pcsShakeTail s (st, blk, pad)
   return (s0, s1, s2)
 
-/-- `byte_value` as an expression: the byte hinted in the exponent is range checked here, and the window table's entry is read where the expression is lowered, so a store of it reads the entry into its cell. -/
-inline_fn byteRead named "byte_value" (tabs e : Word) : Ex := do
-  assert log e < BYTE_VALUES
-  return tabs[e]
-
 /-- A lane `x`, asserted in K, and its pieces by bytes. Returns (x, bytes 0..3, 3..8, 0..6, 6..8). -/
 guest_fn pcsLane (tabs x : Word) : Word × Word × Ex × Word × Word := do
   let w ← B.stackBuf 8
@@ -137,25 +129,10 @@ guest_fn pcsLane (tabs x : Word) : Word × Word × Ex × Word × Word := do
   assert lane == x
   return (lane, lo3, mid + top * GEN ^ 24, lo6, top)
 
-/-- The K value `x`, asserted in K, with its 8 bytes reversed. Returns the reversed value. -/
-guest_fn pcsReverse (tabs x : Word) : Word := do
-  let w ← B.stackBuf 8
-  B.hintWindowsExp w x 0 8 8 0  -- advice, pinned by the range checks and the rebuilt value
-  let b ← B.stackBuf 8
-  for i in [0:8] do
-    b[i] := (← byteRead tabs w[i])
-  let mut forward : Word := b[7]
-  let mut back : Word := b[0]
-  for i in [1:8] do
-    forward ← val (forward * GEN ^ 8 + b[7 - i])
-    back ← val (back * GEN ^ 8 + b[i])
-  assert forward == x
-  return back
-
 /-- The limb of `x` from bit `start`, by its bytes b0..b7, least significant first. Returns the limb, its top six bytes reversed (b7 first) and its low two reversed (b1 first). -/
 inline_fn pcsLimb (tabs x : Word) (start : Nat) : Word × Word × Word := do
   let w ← B.stackBuf 8
-  B.hintWindowsExp w x start 8 8 0  -- advice, pinned by the range checks and, in `pcs_element`, the rebuilt word
+  B.hintWindowsExp w x start 8 8 0  -- advice, pinned by the range checks and the rebuilt word its caller asserts
   let b ← B.stackBuf 8
   for i in [0:8] do
     b[i] := (← byteRead tabs w[i])
@@ -166,6 +143,12 @@ inline_fn pcsLimb (tabs x : Word) (start : Nat) : Word × Word × Word := do
   for i in [3:8] do
     head ← val (head * GEN ^ 8 + b[i])
   return (limb, head, ← val (b[0] * GEN ^ 8 + b[1]))
+
+/-- The K value `x`, asserted in K, with its 8 bytes reversed: its one limb rebuilt (`pcs_limb`), and that limb's reversed pieces joined. Returns the reversed value. -/
+guest_fn pcsReverse (tabs x : Word) : Ex := do
+  let (limb, head, tail) ← pcsLimb tabs x 0
+  assert limb == x
+  return tail * GEN ^ 48 + head
 
 /-- The element `x` of E as the pieces (P, Q, R, S) of its 24 big-endian bytes, `x` asserted equal to what they rebuild. Returns the four pieces. -/
 guest_fn pcsElement (tabs x : Word) : Ex × Ex × Ex × Word := do
@@ -217,7 +200,7 @@ guest_fn pcsOodCoordinate (tabs c0 c1 c2 rootEnd b : Word) : Ex := do
   return Ex.act (pcsReverse.call tabs l3) + Y_TOWER * Ex.act (pcsReverse.call tabs l2) + Y_SQ * Ex.act (pcsReverse.call tabs l1)
 
 set_option maxHeartbeats 4000000 in
-/-- Reads a claim of n variables, nsel = g^(n - PCS_MIN_VARIABLES), which the caller has checked: log(nsel) < PCS_N_SIZES. `tabs` is the window table. Writes to `out`, PCS_CLAIM_REC cells: the root's five lanes, ood, the value, the transcript seed (the five lanes of the claim's SHAKE256-320, two a cell) and the claim hash's five lanes; the point's n coordinates to `point` and the out-of-domain point's to `oodp`. Returns nothing. -/
+/-- Reads a claim of n variables, nsel = g^(n - PCS_MIN_VARIABLES), range checked here for the dispatch on it. `tabs` is the window table. Writes to `out`, PCS_CLAIM_REC cells: the root's five lanes, ood, the value, the transcript seed (the five lanes of the claim's SHAKE256-320, two a cell) and the claim hash's five lanes; the point's n coordinates to `point` and the out-of-domain point's to `oodp`. Returns nothing. -/
 guest_fn pcsClaim (nsel tabs point oodp out : Word) : Unit := do
   let el ← B.heapBuf PCS_ELEMS_CAP
   -- The claim tag, then the claim's cells, cell i its bytes 16 i to 16 i + 16.
@@ -236,14 +219,12 @@ guest_fn pcsClaim (nsel tabs point oodp out : Word) : Unit := do
   let hi2 ← B.stackBuf 5
   for i in [0:5] do
     let (lane, a, b, c, d) ← pcsLane.call tabs root[i]
-    out[GEN ^ i] := lane
+    out[GEN ^ (CR_ROOT + i)] := lane
     lo3[i] := a
     hi5[i] := b
     lo6[i] := c
     hi2[i] := d
-  let size ← B.stackBuf 1
-  size[0] := nsel * GEN ^ PCS_MIN_VARIABLES
-  let ng := size[0]
+  let ng ← val (nsel * GEN ^ PCS_MIN_VARIABLES)
   let nValue ← val tabs[ng]
   cells[GEN ^ 0] := PCS_VERSION + nValue * GEN ^ 8 + lo6[0] * GEN ^ 16 + Y_TOWER * (hi2[0] + lo6[1] * GEN ^ 16)
   cells[GEN] := hi2[1] + lo6[2] * GEN ^ 16 + Y_TOWER * (hi2[2] + lo6[3] * GEN ^ 16)
@@ -276,29 +257,29 @@ guest_fn pcsClaim (nsel tabs point oodp out : Word) : Unit := do
   for m in mul_range 1 pairsG carrying tabs, el, cells, carry do
     let m2 ← val (m * m)
     pcsPair.call tabs (el * m2) (cells * m2 * m) (carry * m)
-  -- The claim's last three cells, at[2] the last one. Each branch stores the value to out[6]: for odd n it is hinted there, for even n it is el[n + 1].
+  -- The claim's last three cells, at[2] the last one. Each branch stores the value to out[CR_VALUE]: for odd n it is hinted there, for even n it is el[n + 1].
   let lastCarry ← val (carry * pairsG)
   let at_ ← val (msg * endG)
   vm_if odd == 1 then
-    pcsOddValue.call tabs (out * GEN ^ 6) lastCarry at_
+    pcsOddValue.call tabs (out * GEN ^ CR_VALUE) lastCarry at_
   else
     at_[GEN ^ 2] := lastCarry[GEN ^ 0]
-    out[GEN ^ 6] := el[ng * GEN]
+    out[GEN ^ CR_VALUE] := el[ng * GEN]
   let (h01, h23, h45) ← pcsKeccak.call msg kpairsG ksel pad0 pad1
   let (s01, s23, s45) ← pcsShake.call cells spairsG ssel shakePad
-  out[GEN ^ 5] := el[GEN ^ 0]
+  out[GEN ^ CR_OOD] := el[GEN ^ 0]
   let (s4, _s5) ← splitLimbs s45
-  out[GEN ^ 7] := s01
-  out[GEN ^ 8] := s23
-  out[GEN ^ 9] := s4
+  out[GEN ^ CR_SEED] := s01
+  out[GEN ^ (CR_SEED + 1)] := s23
+  out[GEN ^ (CR_SEED + 2)] := s4
   let (h0, h1) ← splitLimbs h01
   let (h2, h3) ← splitLimbs h23
   let (h4, _h5) ← splitLimbs h45
-  out[GEN ^ 10] := h0
-  out[GEN ^ 11] := h1
-  out[GEN ^ 12] := h2
-  out[GEN ^ 13] := h3
-  out[GEN ^ 14] := h4
+  out[GEN ^ CR_HASH] := h0
+  out[GEN ^ (CR_HASH + 1)] := h1
+  out[GEN ^ (CR_HASH + 2)] := h2
+  out[GEN ^ (CR_HASH + 3)] := h3
+  out[GEN ^ (CR_HASH + 4)] := h4
   let c0 ← val (PCS_OOD_HEAD + Y_TOWER * (nValue * GEN ^ 32 + lo3[0] * GEN ^ 40))
   let c1 ← val (hi5[0] + lo3[1] * GEN ^ 40 + Y_TOWER * (hi5[1] + lo3[2] * GEN ^ 40))
   let c2 ← val (hi5[2] + lo3[3] * GEN ^ 40 + Y_TOWER * (hi5[3] + lo3[4] * GEN ^ 40))

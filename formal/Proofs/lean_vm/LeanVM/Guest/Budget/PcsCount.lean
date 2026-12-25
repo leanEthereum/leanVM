@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Guest.Budget.PcsShape
-public import LeanVM.Guest.Budget.PcsCap
 public import LeanVM.Guest.Complete
 public import LeanVM.Guest.Count.StaticV
 public import LeanVM.Guest.Count.Fast
@@ -89,11 +88,11 @@ def evalIs (o : Option ℕ) (v : ℕ) : Bool :=
   | some x => Nat.beq x v
   | none => false
 
-theorem evalIs_iff {o : Option ℕ} {v : ℕ} : evalIs o v = true ↔ o = some v := by
+private theorem evalIs_iff {o : Option ℕ} {v : ℕ} : evalIs o v = true ↔ o = some v := by
   cases o <;> simp [evalIs]
 
 /-- A size's entry of a table by size. -/
-theorem getD_sizes {β : Type} (f : ℕ → β) (d : β) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
+private theorem getD_sizes {β : Type} (f : ℕ → β) (d : β) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     (pcsSizes.map f).getD (n - pcsMinVars) d = f n := by
   have h : (List.range' pcsMinVars (pcsMaxVars + 1 - pcsMinVars))[n - pcsMinVars]? = some n := by
     rw [List.getElem?_eq_some_iff]
@@ -105,12 +104,13 @@ theorem getD_sizes {β : Type} (f : ℕ → β) (d : β) {n : ℕ} (h16 : 16 ≤
   rfl
 
 /-- An opcode's entry of a table by opcode. -/
-theorem getD_opcodes {β : Type} (f : Opcode → β) (d : β) (op : Opcode) :
+private theorem getD_opcodes {β : Type} (f : Opcode → β) (d : β) (op : Opcode) :
     (opcodes.map f).getD (LeanVM.Compiler.Complete.opIx op) d = f op := by
   cases op <;>
     simp only [opcodes, LeanVM.Compiler.Complete.opIx, List.map_cons, List.getD_cons_zero, List.getD_cons_succ]
 
-theorem opIdx_lt (op : Opcode) : LeanVM.Compiler.Complete.opIx op < 6 := by cases op <;> decide
+private theorem opIdx_lt (op : Opcode) : LeanVM.Compiler.Complete.opIx op < 6 := by
+  cases op <;> decide
 
 /-- One claim with its opening: the bound of its shape, by opcode then by size. -/
 kernel_lit pcsOpenE : List (List (Option ℕ)) :=
@@ -273,7 +273,7 @@ theorem statement_eval {row : ℕ → ℕ} {v0 : ℕ} {ns : List ℕ}
 
 end Statement
 
-theorem sum_le_mul {ns : List ℕ} {f : ℕ → ℕ} {M : ℕ} (h : ∀ n ∈ ns, f n ≤ M) :
+private theorem sum_le_mul {ns : List ℕ} {f : ℕ → ℕ} {M : ℕ} (h : ∀ n ∈ ns, f n ≤ M) :
     (ns.map f).sum ≤ M * ns.length := by
   have := List.sum_le_length_nsmul (ns.map f) M fun x hx ↦ by
     obtain ⟨n, hn, rfl⟩ := List.mem_map.mp hx
@@ -304,8 +304,6 @@ theorem statement_words_le {ns : List ℕ} (hns : ∀ n ∈ ns, 16 ≤ n ∧ n �
   rw [← pcsClaimW_eq]
   refine sum_le_mul fun n _ ↦ Nat.add_le_add ?_ (getD_le_lmax _ _)
   rw [← fsFast_eq, ← pcsIterW_eq]
-
-/-! ## Within the caps -/
 
 end
 end LeanVM.Guest.Count

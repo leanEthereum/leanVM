@@ -333,13 +333,13 @@ end Kids
 def tabsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : E :=
   mw T d L (val% «main» "g_squares") * word 133823759239872512 0
 
-/-- `main_loop3`'s arguments after its counter (`l2Args`). -/
-def l2ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
+/-- `main_loop3`'s arguments after its counter (`rawXArgs`). -/
+def rawXArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
   mwList T d L [val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
     val% «main» "lx_table"]
 
-/-- `main_loop4`'s arguments after its counter (`l3Args`). -/
-def l3ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
+/-- `main_loop4`'s arguments after its counter (`rawSArgs`). -/
+def rawSArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
   mwList T d L [val% «main» "meta[5]", val% «main» "lean_sphincs_slots_g", val% «main» "sp_cover",
     val% «main» "meta[2]", val% «main» "lean_sphincs_table"] ++ [tabsR T d L]
 

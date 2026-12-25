@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.QueriesT
 public import LeanVM.Guest.B1.Pcs.Loads
-public import LeanVM.Guest.B1.Pcs.RecChain
+public import LeanVM.Guest.B1.Pcs.PathTies
 public import LeanVM.Guest.B1.Opening.QueriesPlaced1
 public import LeanVM.Guest.Memory.LowDef
 public import LeanVM.Guest.Memory.Uniform
@@ -757,21 +757,6 @@ theorem _root_.LeanPcs.Walked.Ok.code_lt {H : LeanVM.Protocol.Compile.Bytes → 
     obtain ⟨hd, -⟩ := ht
     show d + 3 < 3 + depth
     omega
-
-/-- **The query the `j`-th path opens is held at the slot `slot`**, of a level of `n` queries: its
-record holds the mark `g^j`, the row's fold, and the windows pointer the path's record holds. -/
-structure SlotHeld (rd : Reader) (n : ℕ) (queries links : E) (j slot : ℕ) (fold : E) : Prop where
-  slot_lt : slot < n
-  mark : LoadHolds rd queries (qMark + slot) (gen ^ j)
-  fold : LoadHolds rd queries (qFold + slot) fold
-  wins : ∃ wins, LoadHolds rd queries (qWins + slot) wins ∧
-    LoadHolds rd (pathRecPtr links j) recWins wins
-
-section Chain
-
-variable {base w cd n κ : ℕ} {cap flags eqw queries tabs links : E}
-
-end Chain
 
 end
 

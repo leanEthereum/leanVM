@@ -104,17 +104,7 @@ theorem pqMainPre_popSD (loop : FnId) : (pqMainPre loop).filterMap popSD = [none
 theorem pqMainT_pinned (loop : FnId) :
     Stmt.blockNextOk isComputed pinsInverse (pqMainT loop) = true := rfl
 
-/-- A statement that is no dispatch. -/
-def noDisp : Stmt → Bool
-  | .dispatch .. => false
-  | _ => true
-
-theorem dispOk_of_noDisp {ss : List Stmt} (h : ss.all noDisp = true) (σ : Val) :
-    ∀ s ∈ ss, DispOk σ s := fun s hs ↦ by
-  have := List.all_eq_true.mp h s hs
-  cases s <;> trivial
-
-theorem pqMainPre_noDisp (loop : FnId) : (pqMainPre loop).all noDisp = true := rfl
+theorem pqMainPre_noDisp (loop : FnId) : (pqMainPre loop).all (dispIn []) = true := rfl
 
 /-- **The layout holds what the walk reads of the function's caller**: the tables and the eq
 table's row; of every query its windows pointer, its mark and its fold; every path's windows; the
@@ -122,14 +112,14 @@ cap leaf and flag of every path whose tie reaches the cap. -/
 structure QueriesIn (L : Main.Layout) (X : Lvl) (A : Adr) (ews : List E) : Prop where
   tabs : (A.sqE, expTabAllWords) ∈ L
   eqw : (A.eqwE, ews) ∈ L
-  qwins : ∀ k < X.ws.length, SubRun L (A.queriesE + X.slots.getD k 0 + qWins) [ptr (A.winsE k)]
-  qmark : ∀ k < X.ws.length, SubRun L (A.queriesE + X.slots.getD k 0 + qMark) [gen ^ k]
-  qfold : ∀ k < X.ws.length, SubRun L (A.queriesE + X.slots.getD k 0 + qFold) [X.folds.getD k 0]
-  wins : ∀ k < X.ws.length, SubRun L (A.winsE k) (winsWords X.w X.cd (X.path k).leafIndex)
+  qwins : ∀ k < X.ws.length, InRun L (A.queriesE + X.slots.getD k 0 + qWins, [ptr (A.winsE k)])
+  qmark : ∀ k < X.ws.length, InRun L (A.queriesE + X.slots.getD k 0 + qMark, [gen ^ k])
+  qfold : ∀ k < X.ws.length, InRun L (A.queriesE + X.slots.getD k 0 + qFold, [X.folds.getD k 0])
+  wins : ∀ k < X.ws.length, InRun L (A.winsE k, winsWords X.w X.cd (X.path k).leafIndex)
   cap : ∀ k < X.ws.length, tieReaches (X.path k).tie →
-    SubRun L (A.capE + 3 * capIdx X.w (X.path k).leafIndex)
-      (digestOdd ((X.path k).nodes.getD (qw * X.w) default)) ∧
-    SubRun L (A.flagsE + capIdx X.w (X.path k).leafIndex) [1]
+    InRun L (A.capE + 3 * capIdx X.w (X.path k).leafIndex,
+      digestOdd ((X.path k).nodes.getD (qw * X.w) default)) ∧
+    InRun L (A.flagsE + capIdx X.w (X.path k).leafIndex, [1])
 
 /-- The function's caller's words with the first record hold what the loop reads from its first
 iteration. -/
@@ -139,8 +129,9 @@ theorem QueriesIn.walkIn {L : Main.Layout} {X : Lvl} {A : Adr} {ews : List E}
   have hsub : ∀ q ∈ L, q ∈ L ++ [(linksE, List.replicate pcsRec 0)] :=
     fun q hq ↦ List.mem_append_left _ hq
   exact ⟨hsub _ h.tabs, hsub _ h.eqw,
-    ⟨(linksE, List.replicate pcsRec 0), List.mem_append_right _ (List.mem_singleton_self _),
-      recWins, rfl, ⟨List.replicate 3 0, rfl⟩⟩,
+    inRun_at (b := linksE) (W := List.replicate pcsRec 0) (k := recWins)
+      (List.mem_append_right _ (List.mem_singleton_self _))
+      (subAt_of_prefix ⟨List.replicate 3 0, rfl⟩) rfl,
     fun k hk ↦ (h.qwins k hk).mono hsub, fun k hk ↦ (h.qmark k hk).mono hsub,
     fun k hk ↦ (h.qfold k hk).mono hsub, fun k hk ↦ (h.wins k hk).mono hsub,
     fun k hk hr ↦ ⟨((h.cap k hk hr).1).mono hsub, ((h.cap k hk hr).2).mono hsub⟩,
@@ -158,7 +149,7 @@ theorem main_tree {X : Lvl} {rd : Reader} {base w : ℕ} {fm : Fn} {F : FnId}
     PopsExact (X.popsFrom 0) rd (Memory.Tree.node (pqName base w) σ sizes ks) := by
   have hw : walk σ fm.body = .ret ((pqMainPre F).flatMap (flEvs σ)) [.n (pqmT + 12)] := by
     rw [hbm, pqMainT_eq]
-    exact walk_flat σ _ _ (pqMainPre_flat F).1 (dispOk_of_noDisp (pqMainPre_noDisp F) σ)
+    exact walk_flat σ _ _ (pqMainPre_flat F).1 (dispOk_of_noDisp (pqMainPre_noDisp F))
   have hc : calls ((pqMainPre F).flatMap (flEvs σ)) =
       [⟨F, .n (pqmT + 11) :: pqMainRest, [], true⟩] := by
     have h0 : calls ((pqMainPre F).flatMap (flEvs σ)) = flatCalls (pqMainPre F) σ :=
@@ -301,21 +292,22 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
     rw [List.take_of_length_le (by rw [hWl'])]
     exact List.mem_singleton_self _
   have sZero :
-      SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w))
-          (List.replicate pcsRec 0) :=
-    ⟨_, hBm, 0, rfl, List.prefix_append _ _⟩
-  have sFirst : SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + recWins) [0]
+      InRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w),
+          List.replicate pcsRec 0) :=
+    inRun_at (k := 0) hBm (subAt_of_prefix (List.prefix_append _ _)) rfl
+  have sFirst : InRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + recWins, [0])
       :=
-    sZero.sub (k := recWins) ⟨List.replicate 3 0, rfl⟩
-  have sW : SubRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + pcsRec) W :=
-    ⟨_, hBm, pcsRec, rfl, by rw [List.drop_left' (List.length_replicate ..)]⟩
+    sZero.sub (k := recWins) (subAt_of_prefix ⟨List.replicate 3 0, rfl⟩)
+  have sW : InRun Bf (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w) + pcsRec, W) :=
+    inRun_at (k := pcsRec) hBm
+      (subAt_of_prefix (by rw [List.drop_left' (List.length_replicate ..)])) rfl
   obtain ⟨a1, i1, b1, c1⟩ := sFirst.loadAt hB (k := 0) (by simp)
       (e := fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i) X.w)) (off := recWins) rfl
   refine ⟨?_, ⟨fun _ i hi ↦ ?_, trivial⟩,
     pqMainVal n (ptr A.capE) (ptr A.flagsE) (ptr A.eqwE) (ptr A.queriesE)
       (ptr A.sqE * gen ^ winTabAt) (ptr (fp + LeanVM.Guest.Deployed.fs (pqName (levelBase X.i)
           X.w))),
-    by rw [hpm]; exact pqMainVal_params, dispOk_of_noDisp (pqMainPre_noDisp _) _,
+    by rw [hpm]; exact pqMainVal_params, dispOk_of_noDisp (pqMainPre_noDisp _),
     by
       rw [hbm]
       exact pqMainT_holds hn0 (fun x hx ↦ by
@@ -342,10 +334,10 @@ theorem pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 
     · rcases regionL_append.mp hi' with hi' | hi'
       · exact Or.inl (Or.inl hi')
       · rcases regionL_cons.mp hi' with ⟨a, b⟩ | hi'
-        · exact Or.inl (Or.inr (Or.inr (Or.inr (sZero.region' a b))))
+        · exact Or.inl (Or.inr (Or.inr (Or.inr (sZero.region a b))))
         · exact absurd hi' regionL_nil
     · rcases regionL_cons.mp hi' with ⟨a, b⟩ | hi'
-      · exact Or.inl (Or.inr (Or.inr (Or.inr (sW.region' a b))))
+      · exact Or.inl (Or.inr (Or.inr (Or.inr (sW.region a b))))
       · exact absurd hi' regionL_nil
   · rw [pqMainPre_calls]
     exact ⟨hln.symm, decide_eq_true (pqMainVal_guard_ne hn0 (by omega)),

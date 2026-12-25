@@ -119,7 +119,7 @@ theorem level1_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
     rcases hvc with rfl | rfl
     · rw [e0, ← gen_pow_eq_ofK]
       exact congrArg (fun k ↦ M * gen ^ k) f0.symm
-    · rw [e1, ← gen_pow_eq_ofK, show pcsFold0 = levelFold 0 from constTables.2.2.2.2.1]
+    · rw [e1, ← gen_pow_eq_ofK, show pcsFold0 = levelFold 0 from constTables.fold0_eq]
       exact congrArg (fun k ↦ M * gen ^ k) f1.symm
 
 /-- **A level between's cursor family holds** at an honest instance of it and a stream passed down to it. -/
@@ -145,7 +145,7 @@ theorem level0_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
       have : l ≠ 0 := by omega
       simp [levelFold, this]
     rw [e]
-    exact constTables.2.2.2.2.2.1
+    exact constTables.fold_eq
   refine curFam_sound ⟨(n, l), hrow, fun vc hvc ↦ ?_, fun vc hvc ↦ ?_⟩ hx
   · rw [hag _ (hlt vc (List.mem_append_left _ hvc))]
     exact hv vc hvc
@@ -180,7 +180,7 @@ theorem final_fam (hS : ShapeSound) (hr : r.Ok) {I : Inst}
       have : levelCount n - 1 ≠ 0 := by omega
       simp [levelFold, this]
     rw [e]
-    exact constTables.2.2.2.2.2.1
+    exact constTables.fold_eq
   -- the cursor past the final polynomial and the nonce
   have e2 : σ (.n (val% «pcs_final» "cursor@3")) = σ (.n (val% «pcs_final» "cursor@2")) *
       gen ^ (2 ^ residualVars n + 1) := by

@@ -17,7 +17,7 @@ import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.B1.Main.MainGoals
 public import LeanVM.Guest.B1.Main.Interface
-import LeanVM.Guest.B1.Main.Loop4
+import LeanVM.Guest.B1.Main.KidStatements
 import LeanVM.Guest.B1.Main.Basic
 import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
@@ -83,7 +83,7 @@ end LeanVM.Guest.B1.Main
 `KidH`: a child's honest data (its three counts, its base `written[c]`, its three claim lists' digests, its
 DA digest, its deferred claim's cells), and what it determines: the statement's digest `pi`.
 `KidOkC`: what child `c` needs of the caller's words `Lin` (the running counts, the statement's
-digest in `child_pi_table`, the DA digest in `da_digests`, the deferred cells). `l5Pre_straight`, `l5Body_split`, `l5_loop`: `main_loop6`'s body, a straight
+digest in `child_pi_table`, the DA digest in `da_digests`, the deferred cells). `kidStPre_straight`, `kidStBody_split`, `kidSt_loop`: `main_loop6`'s body, a straight
 iteration and its tail call.
 -/
 
@@ -148,21 +148,21 @@ structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (s0 s1 : E) (c : ℕ) (k : Kid
 theorem gen_sq' (j : ℕ) : gen ^ j * gen ^ j = gen ^ (2 * j) := by rw [← pow_add, two_mul]
 
 /-- A statement of `main_loop6`'s block: an atom or a call. -/
-def l5Kind : Stmt → Bool
+def kidStKind : Stmt → Bool
   | .atom _ => true
   | .call .. => true
   | _ => false
 
-theorem l5_kinds : l5Pre.all l5Kind = true := by decide +kernel
+theorem kidSt_kinds : kidStPre.all kidStKind = true := by decide +kernel
 
-theorem l5Pre_straight : (l5Pre ++ [l5Tail]).all Main.Stmt.straight = true := by decide
+theorem kidStPre_straight : (kidStPre ++ [kidStTail]).all Main.Stmt.straight = true := by decide
 
-theorem l5Body_split : l5Body = (l5Pre ++ [l5Tail]) ⧺ [.ret []] := by
-  simp [l5Body]
+theorem kidStBody_split : kidStBody = (kidStPre ++ [kidStTail]) ⧺ [.ret []] := by
+  simp [kidStBody]
 
-theorem l5_loop : coreProgram.loop fn_idx% «main_loop6» = true := by
-  rw [Program.loop_of_find? l5_idx, Fn.loop, l5_body, Program.id_of_find? l5_idx]
-  simp [l5Tail]
+theorem kidSt_loop : coreProgram.loop fn_idx% «main_loop6» = true := by
+  rw [Program.loop_of_find? kidSt_idx, Fn.loop, kidSt_body, Program.id_of_find? kidSt_idx]
+  simp [kidStTail]
 
 end
 end LeanVM.Guest.B1.Main

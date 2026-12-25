@@ -497,7 +497,7 @@ def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String �
 /-! ## A raw leanPCS statement -/
 
 /-- A leanPCS statement's cells in a list, `16` bytes a cell (`pcsStatementBytes`): its five 8-byte
-words as two pairs, then the last beside a zero. -/
+words as two pairs, the last beside a zero, then two zero cells. -/
 def pcsStatementCells (statement : LeanPcs.Statement) : Entry :=
   cellsOfBytes (pcsStatementBytes statement)
 
@@ -510,14 +510,13 @@ def pcsCapMin : Nat := 2
 /-- **What the verifier reads of the opening** `proof` of the claim that `bytes` encode: the claim's
 number of variables, and what its run read (`LeanPcs.verifyReadWith` over Keccak-f[1600]); none
 where `LeanPcs.verify` rejects. -/
-def pcsRead (bytes proof : Bytes) : Option (Nat × LeanPcs.Read) :=
-  match LeanPcs.decodeClaim bytes with
-  | none => none
-  | some ⟨n, commitment, claim⟩ =>
-    (Id.run (LeanPcs.verifyReadWith (M := Id) keccakF1600 commitment claim proof)).map (n, ·)
+def pcsRead (bytes proof : Bytes) : Option (Nat × LeanPcs.Read) := do
+  let claim ← LeanPcs.PcsClaim.decode bytes
+  let read ← Id.run (LeanPcs.verifyReadWith (M := Id) keccakF1600 claim proof)
+  pure (claim.point.length, read)
 
-/-- A claim's hints, from its number of variables `n` and its bytes (`LeanPcs.claimBytes`), as the
-guest reads them (`pcs_claim`): the root's five 8-byte words, each in a cell's low limb
+/-- A claim's hints, from its number of variables `n` and its bytes (`LeanPcs.PcsClaim.encode`), as
+the guest reads them (`pcs_claim`): the root's five 8-byte words, each in a cell's low limb
 (`pcs_root`), then the out-of-domain value, the point's `n` coordinates and the value, an entry
 each (`pcs_elem`). -/
 def pcsClaimHints (n : Nat) (bytes : Bytes) : List (String × Entry) :=

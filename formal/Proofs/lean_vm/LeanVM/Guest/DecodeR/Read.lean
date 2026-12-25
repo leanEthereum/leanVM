@@ -101,24 +101,6 @@ theorem getD_toArray_map_range {α : Type} (f : ℕ → α) (x : α) {n i : ℕ}
 
 /-! ## Logarithms -/
 
-theorem idxBelow_lt (w : ℕ) : ∀ (tab : List ℕ) (i m : ℕ), 0 < m → idxBelow w tab i m < i + m
-  | [], _, _, hm => by simp only [idxBelow]; omega
-  | _ :: _, _, 0, hm => absurd hm (by omega)
-  | t :: ts, i, m + 1, _ => by
-    simp only [idxBelow]
-    split
-    · omega
-    · rcases m with _ | m
-      · cases ts <;> simp only [idxBelow] <;> omega
-      · have := idxBelow_lt w ts (i + 1) (m + 1) (by omega)
-        omega
-
-theorem logGTWith_lt (lanes : List ℕ) (x : E) {b : ℕ} (hb : 0 < b) : logGTWith lanes x b < b := by
-  unfold logGTWith
-  split
-  · simpa using idxBelow_lt _ lanes 0 b hb
-  · exact hb
-
 /-- **The exponent `k < b` with `x = g^k`, off the lane table** (`0` if none): one lookup where
 `logGTWith` searches the lanes (`logGTR_eq`). -/
 def logGTR (d : Dict) (x : E) (b : ℕ) : ℕ :=

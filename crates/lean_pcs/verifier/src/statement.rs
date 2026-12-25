@@ -53,7 +53,7 @@ mod tests {
     use crate::{Commitment, shake256_320};
     use verifier::E;
 
-    /// The claim `0x0101 || root || 0 || i || 0`: one variable, the point `i`, a zero answer and value.
+    /// The claim `0x0101 || root || 0 || i || 0`: one variable, the point `i`, zeros for `ood` and `value`.
     fn claim(i: u64) -> PcsClaim {
         let root = shake256_320(&[shake256_320(&[0]).0, shake256_320(&[1]).0].concat());
         PcsClaim {

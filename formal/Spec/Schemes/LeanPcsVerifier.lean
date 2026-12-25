@@ -12,7 +12,7 @@ claims, batched by a challenge `ε`, at parameters chosen for a target of `secur
 security, with three differences:
 
 * the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
-  (`rootScalars`);
+  (`takeRoot`);
 * after level `0` the levels are leanPCS's own (`ladderShape`), and so are the query counts
   (`queryTable`);
 * each fold challenge follows a proof of work (`foldGrindingTable`).
@@ -29,12 +29,12 @@ target its parameters were chosen for.
 * **The claim.** A commitment is the Merkle root of level `0`, every lane committed, and the value
   of `f` at the point that `n` and the root fix (`oodPointWith`). The transcript starts from the
   hash of the claim's bytes (`claimSeedWith`).
-* **The batching.** A challenge `ε`: the target is `value + ε oodValue`, and the weight
+* **The batching.** A challenge `ε`: the target is `value + ε ood`, and the weight
   `eq(point, ·) + ε eq(oodPoint, ·)`.
-* **The levels' rounds** (`whirLevels`): the stock `whirLevels` with a grind before each fold
+* **The levels' rounds** (`whirLevels`): leanVM's `whirLevels` with a grind before each fold
   challenge (`foldRounds`).
 
-The verifier is a program of the stock language (`VerifierProgram`), read in the tree of
+The verifier is a program of the verifier's language (`VerifierProgram`), read in the tree of
 SHAKE256-320 (`openWith`, `run`). It accepts only if every check passes and it reads every byte of
 the proof. The run keeps what it reads (`Read`), which `verifyReadWith` returns.
 -/
@@ -107,11 +107,11 @@ def ladderShape (n : Nat) : List (Nat × Nat) :=
 /-! ## The query counts and the levels -/
 
 /-- The query counts: entry `n - minVariables` for `2^n` words, one count `ω_i` for each level.
-They are tabulated, not derived: the output of a
-parameter search whose target, by the round-by-round analysis of leanVM's `thm:rbr`, is an error
-of at most `2^-securityBits` for each verifier message, with a query grind of
-`Whir.queryGrindingBits` bits and the fold grinds of `foldGrindingTable`. No proof checks the
-search or its output (`formal/LIMITATIONS.md`, the leanPCS item). -/
+They are tabulated, not derived: the output of a parameter search whose target, by the
+round-by-round analysis of leanVM's `thm:rbr`, is an error of at most `2^-securityBits` for each
+verifier message, with a query grind of `Whir.queryGrindingBits` bits and the fold grinds of
+`foldGrindingTable`. No proof checks the search or its output (`formal/LIMITATIONS.md`, the leanPCS
+item). -/
 def queryTable : List (List Nat) := [
   [286, 94], [286, 95, 36], [287, 95, 39], [287, 96, 40], [287, 96, 41], [287, 96, 41],
   [287, 96, 41, 24], [287, 96, 41, 26], [287, 96, 41, 26], [288, 96, 41, 26], [288, 96, 41, 26],
@@ -166,12 +166,6 @@ def digestOfBytes (bytes : Bytes) : Digest320 := Vector.ofFn fun i ↦ littleEnd
 /-- The `40` bytes of a digest. -/
 def digestBytes (digest : Digest320) : Bytes := digest.toList.flatMap wordBytes
 
-/-- **A root as the two scalars it travels in**: its first three words, then its last two and a
-zero word. -/
-def rootScalars (root : Digest320) : E × E :=
-  (E.ofLimbs (K.ofLane root[0]) (K.ofLane root[1]) (K.ofLane root[2]),
-    E.ofLimbs (K.ofLane root[3]) (K.ofLane root[4]) 0)
-
 section Hash
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
@@ -208,7 +202,7 @@ end Hash
 
 /-! ## The tree of SHAKE256-320
 
-A program of the stock language is read in the tree of SHAKE256-320: `run` is the stock
+A program of the verifier's language is read in the tree of SHAKE256-320: `run` is leanVM's
 `Compile.run` with the roots and the openings of this tree. -/
 
 /-- One query's opening as the verifier rebuilds it: the position, the leaf's words and the
@@ -238,8 +232,9 @@ structure PcsState where
 def takeDigestBack (bytes : Bytes) : Option (Digest320 × Bytes) :=
   (takeBytesBack 40 bytes).map fun (digest, rest) ↦ (digestOfBytes digest, rest)
 
-/-- A root from the front, as its two scalars (`rootScalars`): the root, the scalars and the bytes
-left, if the last word of the second scalar is zero. -/
+/-- A root from the front, as the two scalars it travels in: its first three words, then its last
+two and a zero word. It gives the root, the scalars and the bytes left, if the last word of the
+second scalar is zero. -/
 def takeRoot (bytes : Bytes) : Option (Digest320 × E × E × Bytes) := do
   let (low, bytes) ← takeScalar bytes
   let (high, bytes) ← takeScalar bytes
@@ -290,7 +285,7 @@ def climbLevels : Nat → List (Nat × Digest320) → Bytes →
       | some (levels, top, bytes) => pure (some (pairs :: levels, top, bytes))
 
 /-- **Open a commitment** at `positions` from the back of the proof's bytes, a token at a time, as
-the stock `Compile.openWith` in the tree of SHAKE256-320: the leaves at the distinct positions,
+leanVM's `Compile.openWith` in the tree of SHAKE256-320: the leaves at the distinct positions,
 ascending, each `width - row` zeros then a row of `row` words read; then, a level at a time from
 the leaves up, each node beside its sibling, a digest read where no other node gives it. It rejects
 on a missing byte or unless every node reached at the top is `root`, and otherwise gives the opening
@@ -315,7 +310,7 @@ def openWith (root : Digest320) (height width row : Nat) (positions : List Nat) 
             levels.zipIdx.map fun (pairs, level) ↦ siblingIn pairs (q / 2 ^ level)⟩), bytes))
       else pure none
 
-/-- **The compiled reading of a program**, as the stock `Compile.run`, in the tree of SHAKE256-320
+/-- **The compiled reading of a program**, as leanVM's `Compile.run`, in the tree of SHAKE256-320
 (`openWith`): run it on the state, every challenge squeezed out of the sponge and every opening
 authenticated; `none` on rejection, the bytes running out included. A commitment reads the two
 scalars of its root, absorbs them, and rejects unless the last word of the second is zero
@@ -361,7 +356,7 @@ end Run
 
 /-! ## The levels -/
 
-/-- `rounds` fold rounds from `claim`, as the stock `sumcheck` in plain mode at degree two, the
+/-- `rounds` fold rounds from `claim`, as leanVM's `sumcheck` in plain mode at degree two, the
 challenge of each round after a grind of `bits` bits: the challenges in order, and the final
 claim. -/
 def foldRounds (bits : Nat) : Nat → E → VerifierProgram (List E × E)
@@ -373,7 +368,7 @@ def foldRounds (bits : Nat) : Nat → E → VerifierProgram (List E × E)
     let (point, final) ← foldRounds bits rounds (polyEval message challenge)
     return (challenge :: point, final)
 
-/-- **One level of the opening and every level after it**: the stock `whirLevels`, with a grind
+/-- **One level of the opening and every level after it**: leanVM's `whirLevels`, with a grind
 before each fold challenge of a level (`foldRounds`). -/
 def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     Nat → List Level → WhirState → VerifierProgram Unit
@@ -433,17 +428,18 @@ def verifyWhir (levels : List Level) (n : Nat) (point : List E) (value : E) (ood
 def version : Nat := 1
 
 /-- **A commitment** to `2^n` words with the multilinear extension `f`: the Merkle root of level
-`0` and the value `f` takes at the point that `n` and the root fix (`oodPointWith`). The value is
-there to select at most one polynomial near the committed oracle: the design's aim, which no
-theorem states (`formal/LIMITATIONS.md`, the leanPCS item). -/
+`0` and `ood`, the value `f` takes at the point that `n` and the root fix (`oodPointWith`). The
+value is there to select at most one polynomial near the committed oracle: the design's aim, which
+no theorem states (`formal/LIMITATIONS.md`, the leanPCS item). -/
 structure Commitment where
   root : Digest320
-  oodValue : E
+  ood : E
 
-/-- **A claim** on `2^n` committed words: their multilinear extension takes `value` at `point`. The
-commitment is given separately. -/
-structure PcsClaim (n : Nat) where
-  point : Vector E n
+/-- **A claim**: the multilinear extension of the `2^n` words committed in `commitment` takes
+`value` at `point`, which has `n` coordinates. -/
+structure PcsClaim where
+  commitment : Commitment
+  point : List E
   value : E
 
 /-- **The 24 bytes of an element** `c_0 + c_1 y + c_2 y²` of `E`: the integer
@@ -452,32 +448,28 @@ bytes `E.toBytes` in reverse order. -/
 def elementBytes (x : E) : Bytes := x.toBytes.reverse
 
 /-- The element of `E` whose `elementBytes` are the last 24 bytes of `bytes`, with zeros on the left
-if `bytes` is shorter. `decodeClaim` rejects a claim of the wrong length. -/
+if `bytes` is shorter. `PcsClaim.decode` rejects a claim of the wrong length. -/
 def elementOfBytes (bytes : Bytes) : E :=
   let limb := fun index ↦ K.ofLane (littleEndianLane bytes.reverse index)
   E.ofLimbs (limb 0) (limb 1) (limb 2)
 
-/-- The bytes of a commitment: the root, then the value. -/
-def Commitment.bytes (commitment : Commitment) : Bytes :=
-  digestBytes commitment.root ++ elementBytes commitment.oodValue
+/-- **The bytes of a claim**: the header `[version, n]` of one byte each, the commitment's root,
+then the elements: the commitment's value, the point and the value. -/
+def PcsClaim.encode (claim : PcsClaim) : Bytes :=
+  [version.toUInt8, claim.point.length.toUInt8] ++ digestBytes claim.commitment.root ++
+    (claim.commitment.ood :: claim.point ++ [claim.value]).flatMap elementBytes
 
-/-- **The bytes of a claim**: the header `[version, n]` of one byte each, then the commitment, the
-point and the value. -/
-def claimBytes {n : Nat} (commitment : Commitment) (claim : PcsClaim n) : Bytes :=
-  [version.toUInt8, n.toUInt8] ++ commitment.bytes ++
-    claim.point.toList.flatMap elementBytes ++ elementBytes claim.value
-
-/-- **The claim that `bytes` encode**: the valid size `n`, the commitment and the claim whose
-`claimBytes` are `bytes`, if there are any. -/
-def decodeClaim (bytes : Bytes) : Option ((n : Nat) × Commitment × PcsClaim n) := do
+/-- **The claim that `bytes` encode**: the claim of a valid size whose bytes (`PcsClaim.encode`)
+are `bytes`, if there is one. -/
+def PcsClaim.decode (bytes : Bytes) : Option PcsClaim := do
   let _ :: size :: rest := bytes | none
   let n := size.toNat
   let (root, rest) ← takeBytes 40 rest
   let element := fun k ↦ elementOfBytes ((rest.drop (24 * k)).take 24)
-  let commitment : Commitment := ⟨digestOfBytes root, element 0⟩
-  let claim : PcsClaim n := ⟨Vector.ofFn fun j ↦ element (j + 1), element (n + 1)⟩
-  guard (ValidSize n ∧ claimBytes commitment claim = bytes)
-  pure ⟨n, commitment, claim⟩
+  let claim : PcsClaim :=
+    ⟨⟨digestOfBytes root, element 0⟩, (List.range n).map fun j ↦ element (j + 1), element (n + 1)⟩
+  guard (ValidSize n ∧ claim.encode = bytes)
+  pure claim
 
 /-! ## The verifier -/
 
@@ -493,49 +485,44 @@ def oodPointWith (n : Nat) (root : Digest320) : M (List E) :=
       [version.toUInt8, n.toUInt8] ++ digestBytes root ++ [b.toUInt8])
     pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24)))
 
-/-- **The sponge's seed of an opening**, over `π`, as the stock `spongeSeedWith`: `π` of the stock
-seed input (`seedInput`) from the SHAKE256-320 hash of the claim's bytes, its first four words the
-IV and its fifth the first word of the public input, the others zero. -/
-def claimSeedWith {n : Nat} (commitment : Commitment) (claim : PcsClaim n) : M KeccakState := do
-  let digest ← shake256_320With π (claimBytes commitment claim)
+/-- **The sponge's seed of an opening**, over `π`, as leanVM's `spongeSeedWith`: `π` of its seed
+input (`seedInput`) from the SHAKE256-320 hash of the claim's bytes, its first four words the IV
+and its fifth the first word of the public input, the others zero. -/
+def claimSeedWith (claim : PcsClaim) : M KeccakState := do
+  let digest ← shake256_320With π claim.encode
   π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
-/-- **What the verifier read of an accepted opening** of `claim` on `commitment`, over `π`
-(`Read`), or none if the opening is rejected. It rejects a size with no levels, and otherwise runs
+/-- **What the verifier read of an accepted opening** of `claim` on `2^n` words, over `π` (`Read`),
+or none if the opening is rejected. It rejects a size with no levels, and otherwise runs
 `verifyWhir` from `claimSeedWith`, the root of level `0` as commitment `0`, its leaves of `2^(ℓ_0)`
 words. Every byte of the proof must be read. -/
-def verifyReadWith {n : Nat} (commitment : Commitment) (claim : PcsClaim n) (proof : Proof) :
-    M (Option Read) :=
+def verifyReadWith (claim : PcsClaim) (proof : Proof) : M (Option Read) :=
+  let n := claim.point.length
+  let commitment := claim.commitment
   match ladder n with
   | some levels@(first :: _) => do
     let oodPoint ← oodPointWith π n commitment.root
-    let seed ← claimSeedWith π commitment claim
-    let program := verifyWhir levels n claim.point.toList claim.value oodPoint commitment.oodValue
+    let seed ← claimSeedWith π claim
+    let program := verifyWhir levels n claim.point claim.value oodPoint commitment.ood
     let roots := [(commitment.root, levelHeight n first.whir, lanes, lanes)]
     match ← run π program ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
     | some (_, s) => pure (if s.proof.isEmpty then some s.read else none)
     | none => pure none
   | _ => pure none
 
-/-- **The verifier of an opening** of `claim` on `commitment`, over `π`: whether the opening is
-accepted (`verifyReadWith`). -/
-def verifyWith {n : Nat} (commitment : Commitment) (claim : PcsClaim n) (proof : Proof) :
-    M Bool := do
-  pure (← verifyReadWith π commitment claim proof).isSome
-
-/-- **The verifier on bytes**, over `π`: it decodes the claim (`decodeClaim`) and verifies the
-opening `proof` of it. -/
+/-- **The verifier on bytes**, over `π`: whether `bytes` encode a claim (`PcsClaim.decode`) whose
+opening `proof` is accepted (`verifyReadWith`). -/
 def verifyBytesWith (bytes proof : Bytes) : M Bool :=
-  match decodeClaim bytes with
+  match PcsClaim.decode bytes with
   | none => pure false
-  | some ⟨_, commitment, claim⟩ => verifyWith π commitment claim proof
+  | some claim => do pure (← verifyReadWith π claim proof).isSome
 
 end Verify
 
 /-! ## The statement of a list of claims
 
 A statement is the `40` bytes that stand for an ordered list of claims, each given by its complete
-bytes (`claimBytes`). Both hashes are Keccak-256. -/
+bytes (`PcsClaim.encode`). Both hashes are Keccak-256. -/
 
 /-- The most claims in a statement. -/
 def maxClaimsPerStatement : Nat := 16

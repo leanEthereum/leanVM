@@ -151,8 +151,14 @@ theorem tree_pre {rd : Reader} {body : List Stmt} {tree : FnId} {q cap sq st w0 
     simp [positionsArms]
   have hev' := call_congr hfa (hpre _ hev)
   -- the level's numbers
-  obtain ⟨-, hQlt, -, -, hPlt, hPD, hPC, -, -, -, -, hW1, hW4, hWD, -, -, -⟩ :=
-      levelTables h16 h32 hl
+  have hrow := levelTables h16 h32 hl
+  have hQlt := hrow.queries_lt
+  have hPlt := hrow.pair_lt
+  have hPD := hrow.pairDepth_eq
+  have hPC := hrow.pairCap_eq
+  have hW1 := hrow.windows_pos
+  have hW4 := hrow.windows_le
+  have hWD := hrow.depth_eq
   have hQ9 : levelQueries n l < 2 ^ 9 := hQlt
   have hW4' : levelWindows n l ≤ 4 := hW4
   obtain ⟨sQ, -, -, sSqz, -, sPair, sW, -, -⟩ := hsh

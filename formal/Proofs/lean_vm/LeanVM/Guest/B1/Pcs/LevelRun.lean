@@ -76,17 +76,16 @@ next root's two scalars, the last word of the second zero), the out-of-domain va
 query nonce `nn`; the out-of-domain point the root's squeezes (`oodPt`); the query grind passing;
 the positions sampled from its challenge and `λ` the next squeeze; one phase of openings the tree's
 check accepts at the positions against commitment `index`. It returns the glued state. -/
-theorem levelNext_runs (logN index : ℕ) (level next : Whir.Level) (s : WhirState)
-    (alphas : List E) (F : Fs) (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320}
-    {height width row : ℕ} (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E)
-    (hx1 : x1.c2 = 0)
+theorem levelNext_runs (logN index : ℕ) (level next : Whir.Level) (s : WhirState) (alphas : List E)
+    (F : Fs) (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320} {height width row : ℕ}
+    (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E) (hx1 : x1.c2 = 0)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (hok : ((oodPt F x0 x1 (logN - s.alphas.length)).2.absorb y0 dsObserve).GrindOk
-      Whir.queryGrindingBits nn)
-    (qs : List ℕ) (hqs : qs = sqPositions (logN - s.alphas.length + level.logInvRate)
+      Whir.queryGrindingBits nn) (qs : List ℕ)
+    (hqs : qs = sqPositions (logN - s.alphas.length + level.logInvRate)
       (sqSample (challengeOf (oodQ F x0 x1 (logN - s.alphas.length) y0 nn))
-        (oodQ F x0 x1 (logN - s.alphas.length) y0 nn)) level.queries)
-    (F3 : Fs) (hF3 : F3 = ((⟨oodQ F x0 x1 (logN - s.alphas.length) y0 nn, []⟩ : Fs).squeezeN
+        (oodQ F x0 x1 (logN - s.alphas.length) y0 nn)) level.queries) (F3 : Fs)
+    (hF3 : F3 = ((⟨oodQ F x0 x1 (logN - s.alphas.length) y0 nn, []⟩ : Fs).squeezeN
         (sqCount (192 / (logN - s.alphas.length + level.logInvRate)) level.queries - 1)).2)
     (phase : List LeanPcs.Opening)
     (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =
@@ -141,14 +140,15 @@ theorem levelStep_runs (logN index : ℕ) (level : Level) (next : Whir.Level) (w
     {claim claim' : E} {as : List E}
     (hfold : foldRun level.foldGrindingBits rounds S claim = some (as, claim', S'))
     (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320} {height width row : ℕ}
-    (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E) (hx1 : x1.c2 = 0)
-    {mu : ℕ} (hmu : mu = logN - (ws.alphas ++ as).length)
-    (hP : 1 ≤ 192 / (mu + level.whir.logInvRate)) (hQ : 0 < level.whir.queries)
+    (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E) (hx1 : x1.c2 = 0) {mu : ℕ}
+    (hmu : mu = logN - (ws.alphas ++ as).length) (hP : 1 ≤ 192 / (mu + level.whir.logInvRate))
+    (hQ : 0 < level.whir.queries)
     (hok : ((oodPt ⟨S', []⟩ x0 x1 mu).2.absorb y0 dsObserve).GrindOk Whir.queryGrindingBits nn)
-    (qs : List ℕ) (hqs : qs = sqPositions (mu + level.whir.logInvRate)
+    (qs : List ℕ)
+    (hqs : qs = sqPositions (mu + level.whir.logInvRate)
       (sqSample (challengeOf (oodQ ⟨S', []⟩ x0 x1 mu y0 nn)) (oodQ ⟨S', []⟩ x0 x1 mu y0 nn))
-      level.whir.queries)
-    (F3 : Fs) (hF3 : F3 = ((⟨oodQ ⟨S', []⟩ x0 x1 mu y0 nn, []⟩ : Fs).squeezeN
+      level.whir.queries) (F3 : Fs)
+    (hF3 : F3 = ((⟨oodQ ⟨S', []⟩ x0 x1 mu y0 nn, []⟩ : Fs).squeezeN
         (sqCount (192 / (mu + level.whir.logInvRate)) level.whir.queries - 1)).2)
     (phase : List LeanPcs.Opening)
     (hopen : LeanPcs.openPhaseWithHash (m := Id) treeHash root height width row qs phase =

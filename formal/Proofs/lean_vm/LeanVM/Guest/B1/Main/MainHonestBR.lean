@@ -145,40 +145,40 @@ structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Pr
   clp : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest__L3» (hLmain fs fp iv s w)
     [(hm fs fp iv s w).aPc, gen ^ (hm fs fp iv s w).npc]
     (Returns (digestCells (hm fs fp iv s w).pd)) p.Pp b.Bp
-  l1 : (hm fs fp iv s w).nxd ≠ 0 →
+  dupX : (hm fs fp iv s w).nxd ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «main_loop0» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nxd, (hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx] (Returns []) p.P0
       ((hm fs fp iv s w).nxd * iterK fs SK fn_idx% «main_loop0» + fs fn_idx% «main_loop0»)
-  l2 : (hm fs fp iv s w).nsd ≠ 0 →
+  dupS : (hm fs fp iv s w).nsd ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «main_loop1» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] (Returns []) p.P1
       ((hm fs fp iv s w).nsd * iterK fs SK fn_idx% «main_loop1» + fs fn_idx% «main_loop1»)
-  lp : (hm fs fp iv s w).npd ≠ 0 →
+  dupP : (hm fs fp iv s w).npd ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «main_loop2» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).npd, (hm fs fp iv s w).aPc, gen ^ (hm fs fp iv s w).npc] (Returns []) p.Pc
       ((hm fs fp iv s w).npd * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
-  l3 : (hm fs fp iv s w).nrx ≠ 0 →
+  rawX : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns []) p.P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
-  l4 : (hm fs fp iv s w).nrs ≠ 0 →
+  rawS : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), (hm fs fp iv s w).spCover,
         gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns []) p.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)
-  lr : (hm fs fp iv s w).nrp ≠ 0 →
+  rawP : (hm fs fp iv s w).nrp ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).lpArgs 1) (Returns []) p.Pr b.Br
   dv : (hm fs fp iv s w).nd = 1 →
     CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).tabsW]
       (Returns (hm fs fp iv s w).daR) p.Pd b.Bd
-  l5 : (hm fs fp iv s w).nc ≠ 0 →
+  kidSt : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
-      ((hm fs fp iv s w).l5Args 1) (Returns []) p.P5 b.B5
-  l6 : (hm fs fp iv s w).nc ≠ 0 →
+      ((hm fs fp iv s w).kidStArgs 1) (Returns []) p.P5 b.B5
+  kidPf : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
-      ((hm fs fp iv s w).l6Args 1) (Returns []) p.P6 b.B6
+      ((hm fs fp iv s w).kidPfArgs 1) (Returns []) p.P6 b.B6
   ag : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
@@ -203,31 +203,31 @@ theorem mainKidsDTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
   by_cases hnd : (hm fs fp iv s w).nd = 1 <;> by_cases hnc : (hm fs fp iv s w).nc = 0 <;>
     simp only [hnd, hnc, ↓reduceIte]
   · exact ⟨fun _ => hT.clx, fun _ => hT.cls, fun _ => hT.clp,
-      fun ht => (hT.l1 (of_decide_eq_true ht)).lowMono (by norm_num),
-      fun ht => (hT.l2 (of_decide_eq_true ht)).lowMono (by norm_num),
-      fun ht => (hT.lp (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.l3 (of_decide_eq_true ht),
-      fun ht => hT.l4 (of_decide_eq_true ht), fun ht => hT.lr (of_decide_eq_true ht), fun _ => (hT.dv hnd).lowMono (by norm_num),
+      fun ht => (hT.dupX (of_decide_eq_true ht)).lowMono (by norm_num),
+      fun ht => (hT.dupS (of_decide_eq_true ht)).lowMono (by norm_num),
+      fun ht => (hT.dupP (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.rawX (of_decide_eq_true ht),
+      fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht), fun _ => (hT.dv hnd).lowMono (by norm_num),
       fun ht => by simp at ht, fun ht => by simp at ht, fun _ => hT.st.lowMono (by norm_num), trivial⟩
   · exact ⟨fun _ => hT.clx, fun _ => hT.cls, fun _ => hT.clp,
-      fun ht => (hT.l1 (of_decide_eq_true ht)).lowMono (by norm_num),
-      fun ht => (hT.l2 (of_decide_eq_true ht)).lowMono (by norm_num),
-      fun ht => (hT.lp (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.l3 (of_decide_eq_true ht),
-      fun ht => hT.l4 (of_decide_eq_true ht), fun ht => hT.lr (of_decide_eq_true ht), fun _ => (hT.dv hnd).lowMono (by norm_num),
-      fun ht => hT.l5 (of_decide_eq_true ht), fun ht => hT.l6 (of_decide_eq_true ht),
+      fun ht => (hT.dupX (of_decide_eq_true ht)).lowMono (by norm_num),
+      fun ht => (hT.dupS (of_decide_eq_true ht)).lowMono (by norm_num),
+      fun ht => (hT.dupP (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.rawX (of_decide_eq_true ht),
+      fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht), fun _ => (hT.dv hnd).lowMono (by norm_num),
+      fun ht => hT.kidSt (of_decide_eq_true ht), fun ht => hT.kidPf (of_decide_eq_true ht),
       fun _ => (hT.ag hnc).lowMono (by norm_num),
       fun _ => hT.st.lowMono (by norm_num), trivial⟩
   · exact ⟨fun _ => hT.clx, fun _ => hT.cls, fun _ => hT.clp,
-      fun ht => (hT.l1 (of_decide_eq_true ht)).lowMono (by norm_num),
-      fun ht => (hT.l2 (of_decide_eq_true ht)).lowMono (by norm_num),
-      fun ht => (hT.lp (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.l3 (of_decide_eq_true ht),
-      fun ht => hT.l4 (of_decide_eq_true ht), fun ht => hT.lr (of_decide_eq_true ht),
+      fun ht => (hT.dupX (of_decide_eq_true ht)).lowMono (by norm_num),
+      fun ht => (hT.dupS (of_decide_eq_true ht)).lowMono (by norm_num),
+      fun ht => (hT.dupP (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.rawX (of_decide_eq_true ht),
+      fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht),
       fun ht => by simp at ht, fun ht => by simp at ht, fun _ => hT.st.lowMono (by norm_num), trivial⟩
   · exact ⟨fun _ => hT.clx, fun _ => hT.cls, fun _ => hT.clp,
-      fun ht => (hT.l1 (of_decide_eq_true ht)).lowMono (by norm_num),
-      fun ht => (hT.l2 (of_decide_eq_true ht)).lowMono (by norm_num),
-      fun ht => (hT.lp (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.l3 (of_decide_eq_true ht),
-      fun ht => hT.l4 (of_decide_eq_true ht), fun ht => hT.lr (of_decide_eq_true ht),
-      fun ht => hT.l5 (of_decide_eq_true ht), fun ht => hT.l6 (of_decide_eq_true ht),
+      fun ht => (hT.dupX (of_decide_eq_true ht)).lowMono (by norm_num),
+      fun ht => (hT.dupS (of_decide_eq_true ht)).lowMono (by norm_num),
+      fun ht => (hT.dupP (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.rawX (of_decide_eq_true ht),
+      fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht),
+      fun ht => hT.kidSt (of_decide_eq_true ht), fun ht => hT.kidPf (of_decide_eq_true ht),
       fun _ => (hT.ag hnc).lowMono (by norm_num),
       fun _ => hT.st.lowMono (by norm_num), trivial⟩
 

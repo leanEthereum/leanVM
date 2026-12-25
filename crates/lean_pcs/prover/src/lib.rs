@@ -11,15 +11,19 @@ use fiat_shamir_prover::ProverState;
 use lean_pcs_verifier::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim, claim_seed, config, ood_point};
 use pcs::stack_open::{StackClaim, open_points};
 use pcs::whir::{ProverData, TreeHash, commit_oracle};
-use primitives::field::{F64, F192};
+use primitives::field::F192;
 use primitives::hash::{STATE_LANES, shake256_320_hash_many_from_state_uninit};
 use primitives::multilinear::mle_eval_par;
 use verifier::{E, WhirConfig};
 
+/// The words [`commit`] takes.
+pub use primitives::field::F64;
+
 /// The trees of leanPCS, of SHAKE256-320.
 struct ShakeTree;
 
-// SAFETY: `shake256_320_hash_many_from_state_uninit` writes every byte of `out`, or panics on inputs of the wrong length.
+// SAFETY: `shake256_320_hash_many_from_state_uninit` writes every byte of `out`, or panics on inputs of the wrong
+// length.
 unsafe impl TreeHash<DIGEST_BYTES> for ShakeTree {
     fn hash_many(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
         shake256_320_hash_many_from_state_uninit(data, len, state, out);
@@ -78,7 +82,8 @@ pub fn commit(words: Vec<F64>) -> Committed {
 }
 
 /// Opens the committed polynomial at `point` and returns the evaluation claim and its proof: one WHIR opening of the
-/// claim and of the commitment's out-of-domain claim, batched by a challenge.
+/// claim and of the commitment's out-of-domain claim, batched by a challenge. A commitment opens once: commit again
+/// for another point.
 ///
 /// # Panics
 ///

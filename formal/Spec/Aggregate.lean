@@ -237,9 +237,9 @@ def AggregateProof.verify (proof : AggregateProof) (claims : AggregateClaims) : 
 
 /-- Why `aggregate` makes no proof: the request is invalid, a raw signature does not verify
 (`LeanXmss.verify`, `Sphincs.verify`), a raw leanPCS opening is not accepted (`LeanPcs.verify`), a
-child's claims are not sorted, its carried value is not the
-bytecode's at its point or its proof's announced sizes do not read (`announcedLayoutAndRate`), or
-the guest cannot prove the node, a child's bytecode point not read (`freshPoint`) included. -/
+child's claims are not sorted, its carried value is not the bytecode's at its point or its proof's
+announced sizes do not read (`announcedLayoutAndRate`), or the guest cannot prove the node, a
+child's bytecode point not read (`freshPoint`) included. -/
 inductive AggregateError where
   | invalidInput (reason : String)
   | invalidSignature
@@ -402,11 +402,11 @@ def assemble (children : List (AggregateClaims × AggregateProof))
   return (claims, statement, witness)
 
 /-- **Aggregation**: the node `assemble` gives, proved by the guest's prover at the rate
-`2^-logInvRate`; the claims it publishes, and its proof. A raw signature that does not verify
-fails in `assemble` (`invalidSignature`), and so does a raw leanPCS opening that is not accepted
-(`invalidOpening`); a child whose proof does not verify fails there
-(`invalidChild`, `provingFailed`) or leaves the guest unable to prove the node (`provingFailed`),
-as does a proof-of-work search that finds no nonce below `Prover.grindTries`. -/
+`2^-logInvRate`; the claims it publishes, and its proof. A raw signature that does not verify fails
+in `assemble` (`invalidSignature`), and so does a raw leanPCS opening that is not accepted
+(`invalidOpening`); a child whose proof does not verify fails there (`invalidChild`,
+`provingFailed`) or leaves the guest unable to prove the node (`provingFailed`), as does a
+proof-of-work search that finds no nonce below `Prover.grindTries`. -/
 def aggregate (children : List (AggregateClaims × AggregateProof))
     (rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature))
     (rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature))

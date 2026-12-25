@@ -1,7 +1,6 @@
-"""The callees that read a `child_claim_list_any`'s entries table (`fams`), over its specializations (`ANY_ORIGIN`, one an
-entry size): each callee with the positions of the caller's entries parameter and bound quotient among its call's
-arguments. They are those every call site of the caller passes both, read off its core IR (`Pack/*/Core.lean`) alone;
-`callc.gl_of` links their caller's cells."""
+"""The callees that read `child_claim_list_any`'s entries table (`fams`): each callee with the positions of the caller's
+entries parameter and bound quotient among its call's arguments. They are those every call site of the caller passes both,
+read off its core IR (`Pack/*/Core.lean`) alone; `callc.gl_of` links their caller's cells."""
 import sys, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,9 +40,14 @@ def atoms(ss, out):
     return out
 
 
-def link(origin):
-    """The callees `(stable name, kE, kL)` of the caller `origin` (its entries and bound parameters `ANY_PARAMS`)."""
-    e, l = (fnrules.param(fnrules.src(origin), p) for p in fnrules.table('ANY_PARAMS')[origin])
+def fams():
+    """The callees `(stable name, kE, kL)` of the caller (`ANY_ORIGIN`, its entries and bound parameters `ANY_PARAMS`)."""
+    origins = sorted(fnrules.table('ANY_ORIGIN') or ())
+    if len(origins) != 1:
+        genfiles.keep_going('anylink: not one caller (ANY_ORIGIN) but %r' % origins)
+        return []
+    origin, = origins
+    e, l = (fnrules.param(origin, p) for p in fnrules.table('ANY_PARAMS')[origin])
     stable = names()
     params, body, _ = coreir.BD.core_fn(coreir.BD.core_texts()[origin])
     uE, uL = params[e], params[l]
@@ -57,14 +61,3 @@ def link(origin):
         assert len(ks) == 1, (f, ks)
         out.append((stable.get(f, f),) + ks.pop())
     return out
-
-
-def fams():
-    """The callees `(stable name, kE, kL)` of every caller (`ANY_ORIGIN`)."""
-    origins = sorted(fnrules.table('ANY_ORIGIN') or ())
-    if not origins:
-        genfiles.keep_going('anylink: no caller (ANY_ORIGIN)')
-    out = [F for o in origins for F in link(o)]
-    # `callc.gl_of` holds one link a callee
-    assert len({f for f, _, _ in out}) == len(set(out)), out
-    return sorted(set(out))

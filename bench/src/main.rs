@@ -104,7 +104,12 @@ enum Command {
         #[arg(long, default_value = "0")]
         sphincs: usize,
         /// leanPCS openings of 2^16 words to aggregate, under one statement.
-        #[arg(long, default_value_t = 0, value_parser = clap::builder::RangedU64ValueParser::<usize>::new().range(0..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT as u64))]
+        #[arg(
+            long,
+            default_value_t = 0,
+            value_parser = clap::builder::RangedU64ValueParser::<usize>::new()
+                .range(0..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT as u64)
+        )]
         pcs: usize,
         /// Blobs in one LeanDA commitment (128 KiB each).
         #[arg(

@@ -15,7 +15,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # The claim's cells, from pieces
 
-`pcs_claim` (`lean_ethereum.py`) writes the claim's cells as sums of pieces: the root's lanes two
+`pcs_claim` (`LeanVM/Guest/Program/`) writes the claim's cells as sums of pieces: the root's lanes two
 bytes up, then for each pair of elements three cells and a carry, the two lanes the next pair's
 first cell starts from. Each such sum is a cell of the claim's digits (`cellAt`) or a carry
 (`carryCell`):

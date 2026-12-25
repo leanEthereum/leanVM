@@ -89,8 +89,7 @@ theorem final_body_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalH
     (hls : (lsE + lsSqz, [gen ^ (levelSqueezes n (levelCount n - 1) - 2),
       gen ^ levelFoldGrind n (levelCount n - 1), gen ^ levelPair n (levelCount n - 1),
       gen ^ (levelCapDepth n (levelCount n - 1) - pcsCapMin),
-      gen ^ (levelWindows n (levelCount n - 1) - 1)]) ∈ Lin)
-    (fmsg hs queries p1 p2 p3 p4 : E) :
+      gen ^ (levelWindows n (levelCount n - 1) - 1)]) ∈ Lin) (fmsg hs queries p1 p2 p3 p4 : E) :
     (osParams 5).map (finalVal rd (finalW H n lvE lsE ptE sqE fsE curE fmsg hs queries p1 p2 p3
         p4)) =
       [ptr lvE, ptr lsE, ptr ptE, ptr sqE * gen ^ winTabAt, gen ^ (residualVars n - 1)] ∧
@@ -100,7 +99,10 @@ theorem final_body_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalH
   obtain ⟨hc2, hc6⟩ := levelCount_bounds h16 h32
   have hi : levelCount n - 1 < levelCount n := by omega
   obtain ⟨-, hy1, hy5⟩ := levelVars_last h16 h32
-  obtain ⟨-, hQlt, -, hGlt, hPlt, -⟩ := levelTables h16 h32 hi
+  have hrow := levelTables h16 h32 hi
+  have hQlt := hrow.queries_lt
+  have hGlt := hrow.grind_lt
+  have hPlt := hrow.pair_lt
   obtain ⟨hlo, hhi⟩ := digestOdd_scalars H.root (r0 := (digestOdd H.root).getD 0 0)
     (r1 := (digestOdd H.root).getD 1 0) (r2 := (digestOdd H.root).getD 2 0) rfl
   have hyi : residualVars n - 1 < pcsYrCap := by

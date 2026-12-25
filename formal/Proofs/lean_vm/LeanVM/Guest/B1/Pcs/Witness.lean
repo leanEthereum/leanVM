@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Paths
 public import LeanVM.Guest.B1.Pcs.PathT
+public import LeanVM.Guest.B1.Pcs.ShakeFrame
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.Pcs.Counts
 public import LeanVM.Guest.Fast.LogG
@@ -44,7 +45,7 @@ From the statement down, each frame by its callee's index and its call's words:
 * `pcsWitOf`: the claims' count off `last = g^(k - 1)`, claim `c`'s `pcs_claim_opening` call at
   `hl · g^(5c)`;
 * `pcsOpeningOf`: a claim's size off `nsel`, its commitment and value off the claim's record
-  (`ClaimRec.cells`), its point off the memory, so its bytes (`LeanPcs.claimBytes`); its opening's
+  (`ClaimRec.cells`), its point off the memory, so its bytes (`PcsClaim.encode`); its opening's
   scalars the first `openScalars n` words of `pcs_open`'s stream, and its levels' phases
   (`pcsLevelOf`), so its proof (`LeanPcs.proofOfRead`);
 * `pcsLevelOf`: level `i`'s `pcs_level` call, or `pcs_final`'s at the last level, on the level's
@@ -59,8 +60,8 @@ From the statement down, each frame by its callee's index and its call's words:
   `σ`, in the numbering of its template (`PathT.lean`, `WalkT.lean`, `ShakeT.lean`): its owner the
   hinted exponent under a tie below the cap's leaves, and, off the frames of the `shake_window`
   and `shake_part` calls it made (`pathFrames`), each level's hinted sibling (`frameSibs`) and
-  the node above it (`frameNodes`), after the leaf's node. Nothing is read through a run's
-  pointer: a frame's cells are read as its values.
+  the node above it (`frameNodes`, `ShakeFrame.lean`), after the leaf's node. Nothing is read
+  through a run's pointer: a frame's cells are read as its values.
 
 The specializations are functions of their constants: `levelFn`, `treeFn`, `leafFn`, `queriesFn`,
 `queriesLoopFn`, with `pcsPathName`, `shakeWindowNames` and `shakePartNames` of the templates.
@@ -128,10 +129,6 @@ def queriesLoopFn (i w : ℕ) : ℕ :=
 
 /-! ## Digests off their cells -/
 
-/-- A hinted sibling off its three cells in a window's run (`digestSib`). -/
-def sibOfCells (c0 c1 c2 : E) : Digest320 :=
-  #v[c0.c0.lane, c0.c1.lane, c2.c0.lane, c2.c1.lane, c1.c0.lane]
-
 /-- A node off its three cells at `p·g^off` (`digestOdd`). -/
 def nodeAtOff (rd : Reader) (p : E) (off : ℕ) : Digest320 :=
   nodeOfCells (memRead rd p off) (memRead rd p (off + 1)) (memRead rd p (off + 2))
@@ -145,21 +142,6 @@ def digestAtLanes (rd : Reader) (p : E) : Digest320 :=
 def capNode (rd : Reader) (cap : E) (x : ℕ) : Digest320 := nodeAtOff rd cap (3 * x)
 
 /-! ## A walked path at `pcs_path`'s frame -/
-
-/-- The hinted siblings of the first `levels` levels of a `shake_window` or `shake_part` frame `σ`
-of order bits `k`: three values a level, from `shC k r` (`digestSib`). -/
-def frameSibs (k levels : ℕ) (σ : Val) : List Digest320 :=
-  (List.range levels).map fun r ↦
-    sibOfCells (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2)))
-
-/-- The node above each of those levels: the first three of the cells its `KECCAK` writes, from
-`shO k r` (`digestOdd`). -/
-def frameNodes (k levels : ℕ) (σ : Val) : List Digest320 :=
-  (List.range levels).map fun r ↦
-    nodeOfCells (σ (.n (shO k r))) (σ (.n (shO k r + 1))) (σ (.n (shO k r + 2)))
-
-/-- The node such a frame starts from: the three cells loaded through its parameter. -/
-def frameNodeIn (σ : Val) : Digest320 := nodeOfCells (σ (.n 1)) (σ (.n 2)) (σ (.n 3))
 
 /-- **The windows a walk from the value `k0` hashed**, `n` of them, off `pcs_path`'s frame `σ`:
 each one's order bits, the exponent of the word it dispatches on, its `QW` levels, and the frame of
@@ -331,10 +313,13 @@ out-of-domain value (`ClaimRec.cells`). -/
 def commitmentAt (rd : Reader) (crec : E) : Commitment :=
   ⟨digestAtLanes rd crec, memRead rd crec 5⟩
 
-/-- **The claim of `2^n` words** whose point is at `point` and whose value the record at `crec`
-holds. -/
-def claimAt (rd : Reader) (n : ℕ) (point crec : E) : PcsClaim n :=
-  ⟨Vector.ofFn fun j : Fin n ↦ memRead rd point j, memRead rd crec 6⟩
+/-- **The claim of `2^n` words** whose point is at `point` and whose commitment and value the
+record at `crec` holds. -/
+def claimAt (rd : Reader) (n : ℕ) (point crec : E) : PcsClaim :=
+  ⟨commitmentAt rd crec, (List.range n).map fun j ↦ memRead rd point j, memRead rd crec 6⟩
+
+theorem length_point_claimAt (rd : Reader) (n : ℕ) (point crec : E) :
+    (claimAt rd n point crec).point.length = n := by simp [claimAt]
 
 /-- **One claim of a statement and its opening**, off its `pcs_claim_opening` call at `hl`: the
 claim's bytes off its record and its point, and the proof written from what its `pcs_open` call
@@ -347,7 +332,7 @@ noncomputable def pcsOpeningOf (rd : Reader) (V : FrameMap) (hl tabs : E) : Byte
   let n := pcsMinVars + logGT nsel pcsNSizes
   let σo := V (fn_idx% «pcs_open»)
     [nsel, crec, point, σc (.n (val% «pcs_claim_opening» "oodp")), tabs] []
-  (claimBytes (commitmentAt rd crec) (claimAt rd n point crec),
+  ((claimAt rd n point crec).encode,
     proofOfRead n (commitmentAt rd crec).root
       (readN rd (σo (.n (val% «pcs_open» "stream"))) (openScalars n))
       ((List.range (levelCount n)).map (pcsLevelOf rd V n σo tabs)))

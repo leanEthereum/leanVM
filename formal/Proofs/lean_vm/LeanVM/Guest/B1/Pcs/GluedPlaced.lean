@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.GluedLeaves
+import LeanVM.Guest.B1.Common.DemandsO
 public import LeanVM.Guest.Budget.BoundedR
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Common.Find
@@ -178,14 +179,6 @@ noncomputable def gluedWords (m Q : ℕ) : ℕ :=
 
 /-! ## Small facts -/
 
-theorem regionL_inl {L L' : Layout} {i : ℕ} (h : RegionL L i) : RegionL (L ++ L') i :=
-  let ⟨q, hq, h⟩ := h
-  ⟨q, List.mem_append_left _ hq, h⟩
-
-theorem regionL_inr {L L' : Layout} {i : ℕ} (h : RegionL L' i) : RegionL (L ++ L') i :=
-  let ⟨q, hq, h⟩ := h
-  ⟨q, List.mem_append_right _ hq, h⟩
-
 theorem getD_map_lt {α : Type} (f : α → E) (l : List α) (a : α) {k : ℕ} (hk : k < l.length) :
     (l.map f).getD k 0 = f (l.getD k a) := by
   rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hk), List.getElem_map,
@@ -210,15 +203,13 @@ its counts' cells, the queries' positions and folds, the out-of-domain point, th
 coordinates `x`, each plus one, and the four cells of `acc`, the function's tree is a node of the
 leaves `gluedKidShps m Q`, pops nothing and is exact at every node, within `gluedWords m Q`. The
 folds are a function `fo` of the positions. -/
-theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm : m < 21) (hQ8 : resBatch ≤ Q)
-    (hQ9 : Q < 2 ^ 9)
-    (d : LevelData) (i : ℕ) (x : List E) {lamInv scale : E}
-    (hli : d.lam ≠ 0 → lamInv = d.lam⁻¹)
-    (hs : scale = d.lam * d.lam * d.lam ^ d.queries.length)
+theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm : m < 21)
+    (hQ8 : resBatch ≤ Q) (hQ9 : Q < 2 ^ 9) (d : LevelData) (i : ℕ) (x : List E) {lamInv scale : E}
+    (hli : d.lam ≠ 0 → lamInv = d.lam⁻¹) (hs : scale = d.lam * d.lam * d.lam ^ d.queries.length)
     (hzl : d.oodPoint.length = m + 6) (hql : d.queries.length = Q)
     (hfl : (d.folds i).length = d.queries.length) (hxl : x.length = m + 6) {fo : E → E}
-    (hfo : ∀ k < Q, (d.folds i).getD k 0 = fo (eOfNat (d.queries.getD k 0)))
-    {Lin : Layout} {lvE lsE ptsE pts1E accE queriesE oodE : ℕ} {a0 a1 : E}
+    (hfo : ∀ k < Q, (d.folds i).getD k 0 = fo (eOfNat (d.queries.getD k 0))) {Lin : Layout}
+    {lvE lsE ptsE pts1E accE queriesE oodE : ℕ} {a0 a1 : E}
     (hlv : (lvE + lvQueries, [ofK (addressOfIndex queriesE), d.lam, lamInv, scale,
       ofK (addressOfIndex oodE)]) ∈ Lin)
     (hlsq : (lsE + lsQb, [gen ^ (Q / resBatch), gen ^ (Q % resBatch)]) ∈ Lin)
@@ -293,9 +284,9 @@ theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm
       LoadHolds rd (ofK (addressOfIndex ptsE)) t (x.getD t 0) :=
     fun rd hL t ht ↦ load_of_memL hL hpts (by rw [hxl]; exact ht) rfl
   have hrq : ∀ t < Q, RegionL Lin (queriesE + t) := fun t ht ↦
-    regionL_entry hq (by omega) (by rw [hlq]; omega)
+    regionL_of_mem hq (by omega) (by rw [hlq]; omega)
   have hrp : ∀ t < m + 6, RegionL Lin (ptsE + t) := fun t ht ↦
-    regionL_entry hpts (by omega) (by rw [hxl]; omega)
+    regionL_of_mem hpts (by omega) (by rw [hxl]; omega)
   refine ((Digest.completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) hf' (by decide +kernel)
     16 Lin
     [ofK (addressOfIndex lvE), ofK (addressOfIndex lsE), ofK (addressOfIndex ptsE),
@@ -341,9 +332,9 @@ theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm
         rw [List.mem_singleton.mp hq']
         exact gen_pow_eq_ofK _
   · -- the queries' chains
-    exact (levelResidual_placed hm hQ8 hQ20 16 (fun t ht ↦ regionL_inr (hrq t ht))
-      (fun t ht ↦ regionL_inr (regionL_entry hf (by omega) (by rw [hlf]; omega)))
-      (fun t ht ↦ regionL_inl (regionL_entry (mem_bufL_tail (mem_bufL_head _ _ _ _ _))
+    exact (levelResidual_placed hm hQ8 hQ20 16 (fun t ht ↦ regionL_right (hrq t ht))
+      (fun t ht ↦ regionL_right (regionL_of_mem hf (by omega) (by rw [hlf]; omega)))
+      (fun t ht ↦ regionL_left (regionL_of_mem (mem_bufL_tail (mem_bufL_head _ _ _ _ _))
         (by omega) (by rw [hlr']; omega)))
       (fun rd _ hL ↦ ⟨hpos rd (Main.memL_append.mp hL).2,
         fun k hk ↦ load_of_memL_add (Main.memL_append.mp hL).2 hf (by rw [hlf]; exact hk)
@@ -363,8 +354,8 @@ theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm
   · -- the out-of-domain chain
     exact (eqc_kid_completeB 16 (by norm_num) (by rw [hzl]; omega) (by rw [hl1, hzl])
       (by rw [hzl]) (fun rd _ hL ↦ ⟨hL _ hood, hL _ hpts1⟩)
-      (fun j hj ↦ hj.elim (fun h ↦ regionL_entry hood h.1 h.2)
-        fun h ↦ regionL_entry hpts1 h.1 (by rw [hl1, ← hzl]; exact h.2))
+      (fun j hj ↦ hj.elim (fun h ↦ regionL_of_mem hood h.1 h.2)
+        fun h ↦ regionL_of_mem hpts1 h.1 (by rw [hl1, ← hzl]; exact h.2))
       (fun rd t args rets hn hv hb' ↦ leaf_words_le hWe hn hv hb'
         fun q hq' ↦ absurd hq' List.not_mem_nil)).toDTB.leafR [] fun q hq' ↦
         absurd hq' List.not_mem_nil
@@ -376,7 +367,7 @@ theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm
     · exact regionL_of_append hj
     · exact Or.inl hj
     · rcases regionL_cons_iff hj with h | h
-      · exact Or.inr (regionL_entry
+      · exact Or.inr (regionL_of_mem
           (mem_bufL_tail (mem_bufL_tail (mem_bufL_head _ _ _ _ _))) h.1 h.2)
       · exact Or.inl h
   · simp only [gluedKids, List.mem_cons, List.not_mem_nil, or_false] at hk
@@ -459,11 +450,9 @@ theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm
         true⟩ (by simp) rfl
     refine ⟨σ, by rw [hps]; rfl, ?_, ?_, rfl, rfl, hcm, fun q hq' ↦ ?_, trivial⟩
     · rw [hb]
-      refine walk_flat _ _ _ rfl (dispOk_of_dispatches fun y fs a r hmem ↦ ?_)
-      have h3 : y = .n 10 ∧ (fs = vanishInvsNames ∨ fs = lrNames ∨ fs = slowNames) := by
-        simp [gluedPre, osLd, osCst, osMul, osAdd] at hmem
-        rcases hmem with ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;> simp
-      obtain ⟨rfl, rfl | rfl | rfl⟩ := h3 <;> exact ⟨m, hm, by omega, gen_pow_eq_ofK m⟩
+      refine walk_flat _ _ _ rfl (dispOk_of_dispIn (l := [(.n 10, 21)]) (fun p hp ↦ ?_) rfl)
+      rw [List.mem_singleton.mp hp]
+      exact ⟨m, hm, by omega, rfl⟩
     · rw [hb]
       refine (holdsList_flat_ret gluedPre rfl _ _).mpr ⟨?_, rfl⟩
       simp only [gluedPre, allOk_cons, allOk_nil, and_true, true_and, StmtOk, Atom.Holds,
@@ -492,14 +481,14 @@ theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm
           (.n 1, 2), (.n 4, 0), (.n 44, 0), (.n 4, 2), (.n 4, 1), (.n 4, 3)] from rfl] at hq'
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
       have rlv : ∀ k < 5, RegionL Lin (lvE + (lvQueries + k)) := fun k hk ↦
-        regionL_entry hlv (by omega)
+        regionL_of_mem hlv (by omega)
           (by show lvE + (lvQueries + k) < lvE + lvQueries + 5; omega)
       have rlm : ∀ k < 2, RegionL Lin (lsE + (lsMusel + k)) := fun k hk ↦
-        regionL_entry hlsm (by omega) (by show lsE + (lsMusel + k) < lsE + lsMusel + 2; omega)
+        regionL_of_mem hlsm (by omega) (by show lsE + (lsMusel + k) < lsE + lsMusel + 2; omega)
       have rlq : ∀ k < 2, RegionL Lin (lsE + (lsQb + k)) := fun k hk ↦
-        regionL_entry hlsq (by omega) (by show lsE + (lsQb + k) < lsE + lsQb + 2; omega)
+        regionL_of_mem hlsq (by omega) (by show lsE + (lsQb + k) < lsE + lsQb + 2; omega)
       have rac : ∀ k < 4, RegionL Lin (accE + k) := fun k hk ↦
-        regionL_entry hacc (by omega) (by show accE + k < accE + 4; omega)
+        regionL_of_mem hacc (by omega) (by show accE + k < accE + 4; omega)
       rcases hq' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
         rfl | rfl
       · exact ⟨_, Main.addr_ofK lvE _, Or.inl (rlv 0 (by omega))⟩
@@ -512,7 +501,7 @@ theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm
       · exact ⟨_, Main.addr_ofK lsE _, Or.inl (rlq 0 (by omega))⟩
       · exact ⟨_, Main.addr_ofK lsE _, Or.inl (rlq 1 (by omega))⟩
       · exact ⟨_, Main.addr_ofK accE _, Or.inl (rac 0 (by omega))⟩
-      · exact ⟨_, Main.addr_ofK _ 0, Or.inr (regionL_entry
+      · exact ⟨_, Main.addr_ofK _ 0, Or.inr (regionL_of_mem
           (mem_bufL_tail (mem_bufL_tail (mem_bufL_head _ _ _ _ _))) (by omega)
           (by rw [hlo]; omega))⟩
       · exact ⟨_, Main.addr_ofK accE _, Or.inl (rac 2 (by omega))⟩

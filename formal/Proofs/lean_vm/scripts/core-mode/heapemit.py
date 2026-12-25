@@ -52,7 +52,7 @@ OK_COST, OK_FNS = 200000, 40
 # a body of more atoms has its families' checks decided apart: the kernel's memory grows with one evaluation
 HEAVY = 20000
 # a certificate of more residuals has its residuals' check decided in runs of this many (`CoreMode.resRunB`,
-# `resOkF_of_runs`): one evaluation's memory grows with the residuals it meets, about 2.4 MB each
+# `resOkF_of_runs`): one evaluation's memory grows with the residuals it meets
 RES_RUN = 512
 # the atoms after which the walk of a body's named values is cut (`namepass.cuts`), for the same reason
 NAMES_PIECE = 50000

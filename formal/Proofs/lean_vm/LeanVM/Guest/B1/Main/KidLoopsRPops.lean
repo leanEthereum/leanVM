@@ -1,7 +1,7 @@
 /-
-  LeanVM.Guest.B1.Main.L5RPops
+  LeanVM.Guest.B1.Main.KidLoopsRPops
 
-  The entries every valid tree of `main`'s children's statements' loop (`main_loop6`) of the honest shape pops: per child, its counts (`child_meta`), its three claim lists' digests', its deferred claim (`child_defer`) and DA digest (`child_da`) as the memory holds them; and `MainSegs.kids`. The children's proofs' loop (`main_loop7`) pops no entry but its `verify_sub` calls' (`l6From_popsS`). `da_verify` and `aggregate_claims` on route R.
+  The entries every valid tree of `main`'s children's statements' loop (`main_loop6`) of the honest shape pops: per child, its counts (`child_meta`), its three claim lists' digests', its deferred claim (`child_defer`) and DA digest (`child_da`) as the memory holds them; and `MainSegs.kids`. The children's proofs' loop (`main_loop7`) pops no entry but its `verify_sub` calls' (`kidPfFrom_popsS`). `da_verify` and `aggregate_claims` on route R.
 -/
 
 module
@@ -9,7 +9,7 @@ module
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop6
 import LeanVM.Guest.Data.ValNames.main_loop7
-public import LeanVM.Guest.B1.Main.MainGoalsL6
+public import LeanVM.Guest.B1.Main.MainGoalsKidPf
 public import LeanVM.Guest.B1.Main.MainPushes
 public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainGoalsDvT
@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Da.DaPops
-public import LeanVM.Guest.B1.Main.MainGoalsHL5T
+public import LeanVM.Guest.B1.Main.MainGoalsHKidStT
 public import LeanVM.Guest.B1.Main.MainPops
 import LeanVM.Guest.B1.Main.MainNoWit
 import LeanVM.Guest.B1.Digest.ClaimPops
@@ -27,13 +27,13 @@ import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Bits
 import Clean.Circuit.Explicit
-import LeanVM.Guest.B1.Main.Loop4
+import LeanVM.Guest.B1.Main.KidStatements
 
 /-!
 # The children loop's pops
 
-* `l5Seg`: child `c`'s entries, its callees' given;
-* `l5_popS`, `l5_chk`: `main_loop6`'s body's skeleton of entries and the products its proof reads, by the kernel.
+* `kidStSeg`: child `c`'s entries, its callees' given;
+* `kidSt_popS`, `kidSt_chk`: `main_loop6`'s body's skeleton of entries and the products its proof reads, by the kernel.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -48,22 +48,22 @@ open LeanVM.Guest.B1.Digest (valid_holds words_heap monoIs monoIs_sound genMulOk
 variable {rd : Reader}
 
 /-- **Child `c`'s entries in `main_loop6`**: its counts, its claim lists' digests' `px`, `ps`, `pp`, its deferred claim and DA digest. -/
-def l5Seg (ex es ep : ℕ) (px ps pp : List Pop) (defer : List E) (da : E × E) : List Pop :=
+def kidStSeg (ex es ep : ℕ) (px ps pp : List Pop) (defer : List E) (da : E × E) : List Pop :=
   ("child_meta", [gen ^ ex, gen ^ es, gen ^ ep]) ::
     (px ++ ps ++ pp ++ [("child_defer", defer), ("child_da", [da.1, da.2])])
 
-theorem l5_popS : (l5Pre ++ [l5Tail]).filterMap Stmt.popS =
+theorem kidSt_popS : (kidStPre ++ [kidStTail]).filterMap Stmt.popS =
     [some ("child_meta", .stack [.n (val% «main_loop6» "child_meta[0]"), .n (val% «main_loop6» "child_meta[1]"), .n (val% «main_loop6» "child_meta[2]")]), none, none, none,
       some ("child_defer", .heap (.n (val% «main_loop6» "carried")) 0 24), some ("child_da", .heap (.n (val% «main_loop6» "child_da")) 0 2), none, none] := by
   decide +kernel
 
-theorem l5_chk : l5Pre.all Digest.Stmt.flat = true ∧ monoIs (atomsIn l5Pre) (.n (val% «main_loop6» "carried")) (.n (val% «main_loop6» "child_carried")) (.n (val% «main_loop6» "xc")) 24 = true ∧
-    monoIs (atomsIn l5Pre) (.n (val% «main_loop6» "child_da")) (.n (val% «main_loop6» "da_digests")) (.n (val% «main_loop6» "xc")) 2 = true ∧ genMulOk (atomsIn l5Pre) (.n (val% «main_loop6» "s23#4")) (.n (val% «main_loop6» "xc")) = true ∧
-    genMulOk (atomsIn l5Pre) (.n (val% «main_loop6» "s23#1")) (.n (val% «main_loop6» "xc")) = true ∧ (atomsIn l5Pre).any (isAddAt (.n (val% «main_loop6» "s23#2")) (.n (val% «main_loop6» "s23#1")) (.n (val% «main_loop6» "bound"))) = true := by
+theorem kidSt_chk : kidStPre.all Digest.Stmt.flat = true ∧ monoIs (atomsIn kidStPre) (.n (val% «main_loop6» "carried")) (.n (val% «main_loop6» "child_carried")) (.n (val% «main_loop6» "xc")) 24 = true ∧
+    monoIs (atomsIn kidStPre) (.n (val% «main_loop6» "child_da")) (.n (val% «main_loop6» "da_digests")) (.n (val% «main_loop6» "xc")) 2 = true ∧ genMulOk (atomsIn kidStPre) (.n (val% «main_loop6» "s23#4")) (.n (val% «main_loop6» "xc")) = true ∧
+    genMulOk (atomsIn kidStPre) (.n (val% «main_loop6» "s23#1")) (.n (val% «main_loop6» "xc")) = true ∧ (atomsIn kidStPre).any (isAddAt (.n (val% «main_loop6» "s23#2")) (.n (val% «main_loop6» "s23#1")) (.n (val% «main_loop6» "bound"))) = true := by
   decide +kernel
 
 /-- A heap destination through `g^a` of a run the memory holds reads the run. -/
-theorem l5_words_of_reads (σ : Val) {p : V} {a : ℕ} (hp : σ p = gen ^ a) {L : List E} (h : ReadsAt rd (gen ^ a) L) :
+theorem kidSt_words_of_reads (σ : Val) {p : V} {a : ℕ} (hp : σ p = gen ^ a) {L : List E} (h : ReadsAt rd (gen ^ a) L) :
     Dest.words rd σ (.heap p 0 L.length) = L := by
   rw [words_heap σ hp]
   refine List.ext_getElem (by simp) fun k h1 h2 => ?_
@@ -73,8 +73,8 @@ theorem l5_words_of_reads (σ : Val) {p : V} {a : ℕ} (hp : σ p = gen ^ a) {L 
   rw [hl]
   rfl
 
-theorem l5_tail_args (σ : Val) :
-    l5TailArgs.map σ = σ (.n (val% «main_loop6» "s23#4")) :: ((List.range 17).map V.n).tail.map σ := rfl
+theorem kidSt_tail_args (σ : Val) :
+    kidStTailArgs.map σ = σ (.n (val% «main_loop6» "s23#4")) :: ((List.range 17).map V.n).tail.map σ := rfl
 
 end
 end LeanVM.Guest.B1.Main
@@ -241,7 +241,7 @@ end LeanVM.Guest.B1.Main
 # The children loop against the honest pushes
 
 * `flatMap_eq_range`: a list's `flatMap` is its entries' by index;
-* `l5Segs_honest`: the children's `l5Seg`s, each child's counts, claim lists' entries, deferred claim, DA digest and `verify_sub`'s entries agreeing with its pushes, agree with `childSeg` stream by stream.
+* `kidStSegs_honest`: the children's `kidStSeg`s, each child's counts, claim lists' entries, deferred claim, DA digest and `verify_sub`'s entries agreeing with its pushes, agree with `childSeg` stream by stream.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -274,7 +274,7 @@ theorem childStmt_proof_disj {x : String} (h1 : x ∈ childStmtNames) (h2 : x �
   rcases h1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [childProofNames] at h2
 
 /-- **The children's entries against `childSeg`**: each child's counts, claim lists' entries, deferred claim and DA digest (`main_loop6`), then each child's `verify_sub` entries (`main_loop7`), agreeing with its pushes, stream by stream. -/
-theorem l5Segs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitness} {ex es ep : ℕ → ℕ}
+theorem kidStSegs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitness} {ex es ep : ℕ → ℕ}
     {px ps pp pv : ℕ → List Pop} {defer : ℕ → List E} {da : ℕ → E × E}
     (h : ∀ c (hc : c < w.children.length),
       gen ^ ex c = Hints.count w.children[c].statement.claims.xmss.length ∧
@@ -287,7 +287,7 @@ theorem l5Segs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement} {
       [(da c).1, (da c).2] = digestCells w.children[c].statement.claims.daDigest ∧
       SameStreams (pv c) (Hints.childHints bytecode iv w.children[c])) :
     SameStreams ((List.range' 0 w.children.length).flatMap (fun c =>
-        l5Seg (ex c) (es c) (ep c) (px c) (ps c) (pp c) (defer c) (da c)) ++
+        kidStSeg (ex c) (es c) (ep c) (px c) (ps c) (pp c) (defer c) (da c)) ++
       (List.range' 0 w.children.length).flatMap pv) (childSeg bytecode iv s w) := by
   have hx : (xPlan s w).childSlots.length = w.children.length := by
     have := congrArg List.length (plan_children_lengths s.claims.xmss (w.xmssSignatures.map (·.1))
@@ -345,7 +345,7 @@ theorem l5Segs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement} {
   · have hc' : c < w.children.length := List.mem_range.mp hc
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := h c hc'
     rw [hget c hc', Option.map_some, Option.getD_some]
-    simp only [l5Seg, FS, h1, h2, h3, h7, h8]
+    simp only [kidStSeg, FS, h1, h2, h3, h7, h8]
     exact SameStreams.cons _ (((h4.append h5).append h6).append (SameStreams.refl _))
   · have hc' : c < w.children.length := List.mem_range.mp hc
     rw [hget c hc', Option.map_some, Option.getD_some]
@@ -357,10 +357,10 @@ end LeanVM.Guest.B1.Main
 /-!
 # The children loop with its pops
 
-* `l5From_popsS`: a valid tree of `L5From` (`main_loop6` from child `c` to the count `nk`), its callees' predicates giving their entries, pops each child's `l5Seg` in order;
-* `L5From.mono`, `L6From.mono`: the callees' predicates weakened;
-* `l5PopsH`: the children loop's honest entries, each child's `l5Seg` at its claim lists' `px c`, `ps c`, `pp c`; `l6PopsH`: the children's proofs' loop's, each child's `verify_sub`'s `pv c`;
-* `mainSegs_kids`: `MainSegs.kids` for `q` popping `l5PopsH` and `l6PopsH`, the claim lists popping the child's slots' pushes and `verify_sub` its hints.
+* `kidStFrom_popsS`: a valid tree of `KidStFrom` (`main_loop6` from child `c` to the count `nk`), its callees' predicates giving their entries, pops each child's `kidStSeg` in order;
+* `KidStFrom.mono`, `KidPfFrom.mono`: the callees' predicates weakened;
+* `kidStPopsH`: the children loop's honest entries, each child's `kidStSeg` at its claim lists' `px c`, `ps c`, `pp c`; `kidPfPopsH`: the children's proofs' loop's, each child's `verify_sub`'s `pv c`;
+* `mainSegs_kids`: `MainSegs.kids` for `q` popping `kidStPopsH` and `kidPfPopsH`, the claim lists popping the child's slots' pushes and `verify_sub` its hints.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -377,8 +377,8 @@ open LeanVM.Guest.B1.Digest (valid_holds words_heap monoIs monoIs_sound genMulOk
 section
 variable {rd : Reader}
 
-/-- **A valid tree of `L5From` pops each child's `l5Seg` in order.** -/
-theorem l5From_popsS {ex es ep : ℕ → ℕ} {Pxs Pss Pps : ℕ → Tree → Prop} {px ps pp : ℕ → List Pop}
+/-- **A valid tree of `KidStFrom` pops each child's `kidStSeg` in order.** -/
+theorem kidStFrom_popsS {ex es ep : ℕ → ℕ} {Pxs Pss Pps : ℕ → Tree → Prop} {px ps pp : ℕ → List Pop}
     {defer : ℕ → List E} {da : ℕ → E × E}
     (hpx : ∀ c t, Pxs c t → t.pops coreProgram rd = px c) (hps : ∀ c t, Pss c t → t.pops coreProgram rd = ps c)
     (hpp : ∀ c t, Pps c t → t.pops coreProgram rd = pp c)
@@ -387,9 +387,9 @@ theorem l5From_popsS {ex es ep : ℕ → ℕ} {Pxs Pss Pps : ℕ → Tree → Pr
     (hmem : ∀ c < nk, (defer c).length = 24 ∧ ReadsAt rd (gen ^ (Cr + 24 * c)) (defer c) ∧
       LoadHolds rd (gen ^ D) (2 * c) (da c).1 ∧ LoadHolds rd (gen ^ D) (2 * c + 1) (da c).2) :
     ∀ m c (t : Tree) (rets : List E), c + m = nk → t.Valid coreProgram rd (gen ^ c :: rest) rets →
-      L5From ex es ep Pxs Pss Pps m c t →
+      KidStFrom ex es ep Pxs Pss Pps m c t →
       SameStreams (t.pops coreProgram rd) ((List.range' c m).flatMap fun c =>
-        l5Seg (ex c) (es c) (ep c) (px c) (ps c) (pp c) (defer c) (da c)) := by
+        kidStSeg (ex c) (es c) (ep c) (px c) (ps c) (pp c) (defer c) (da c)) := by
   intro m
   induction m with
   | zero => intro _ _ _ _ _ h; exact h.elim
@@ -397,19 +397,19 @@ theorem l5From_popsS {ex es ep : ℕ → ℕ} {Pxs Pss Pps : ℕ → Tree → Pr
   intro c t rets hcm hv hL
   obtain ⟨σ, bufs, ks, rfl, hex, hes, hep, hK⟩ := hL
   obtain ⟨fn0, hf0, hp0, hb⟩ := valid_holds hv
-  rw [l5_idx] at hf0
+  rw [kidSt_idx] at hf0
   obtain rfl := Option.some.inj hf0
   obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv
-  rw [l5_idx] at hf'
+  rw [kidSt_idx] at hf'
   obtain rfl := Option.some.inj hf'
-  have hw' : walk σ (fn% «main_loop6»).body = .ret (l5Evs σ) [] := by
-    rw [l5_body, ← l5Body, l5Body_split]
-    exact Main.walk_straight σ [] (l5Pre ++ [l5Tail]) l5Pre_straight
+  have hw' : walk σ (fn% «main_loop6»).body = .ret (kidStEvs σ) [] := by
+    rw [kidSt_body, ← kidStBody, kidStBody_split]
+    exact Main.walk_straight σ [] (kidStPre ++ [kidStTail]) kidStPre_straight
   rw [hw'] at hw
   cases hw
-  rw [l5_calls σ] at hkv
+  rw [kidSt_calls σ] at hkv
   -- the valuation
-  have hpar : ((List.range 17).map V.n).map σ = gen ^ c :: rest := by rw [← l5_params]; exact hp0
+  have hpar : ((List.range 17).map V.n).map σ = gen ^ c :: rest := by rw [← kidSt_params]; exact hp0
   have pr : ∀ i (hi : i < 17), σ (.n i) = (gen ^ c :: rest).getD i 0 := by
     intro i hi
     rw [← hpar, List.getD_eq_getElem _ _ (by simpa using hi)]
@@ -421,8 +421,8 @@ theorem l5From_popsS {ex es ep : ℕ → ℕ} {Pxs Pss Pps : ℕ → Tree → Pr
   have h1 : σ (.n (val% «main_loop6» "bound")) = gen ^ nk := (pr 1 (by omega)).trans hnk
   have h12 : σ (.n (val% «main_loop6» "child_carried")) = gen ^ Cr := (pr 12 (by omega)).trans hCr
   have h13 : σ (.n (val% «main_loop6» "da_digests")) = gen ^ D := (pr 13 (by omega)).trans hD
-  rw [l5_body, holdsList_append] at hb
-  obtain ⟨hflat, hmc, hmd, hgn, hg1, hag⟩ := l5_chk
+  rw [kidSt_body, holdsList_append] at hb
+  obtain ⟨hflat, hmc, hmd, hgn, hg1, hag⟩ := kidSt_chk
   obtain ⟨hall, -⟩ := holdsList_flat _ hflat _ _ hb
   have hat := atoms_of_flat hall
   have hcar : σ (.n (val% «main_loop6» "carried")) = gen ^ (Cr + 24 * c) := by
@@ -444,7 +444,7 @@ theorem l5From_popsS {ex es ep : ℕ → ℕ} {Pxs Pss Pps : ℕ → Tree → Pr
   -- the callees
   obtain ⟨kx, ks', kp, kst, kt, rfl⟩ : ∃ kx ks' kp kst kt, ks = [kx, ks', kp, kst, kt] := by
     have := kidsValid_len hkv
-    rw [show (l5CallList σ).length = 5 from rfl] at this
+    rw [show (kidStCallList σ).length = 5 from rfl] at this
     match ks, this with
     | [a, b, c, d, e], _ => exact ⟨a, b, c, d, e, rfl⟩
   obtain ⟨-, -, -, -, -, -, hn4, hv4, -, hvt, -⟩ := hkv
@@ -455,7 +455,7 @@ theorem l5From_popsS {ex es ep : ℕ → ℕ} {Pxs Pss Pps : ℕ → Tree → Pr
   have pst : kst.pops coreProgram rd = [] := pops_nil_of_noWitness statement_digest_noWit
     (show kst.Valid coreProgram rd _ _ from hv4) hn4 rd
   have pt : SameStreams (kt.pops coreProgram rd) ((List.range' (c + 1) m).flatMap fun c =>
-      l5Seg (ex c) (es c) (ep c) (px c) (ps c) (pp c) (defer c) (da c)) := by
+      kidStSeg (ex c) (es c) (ep c) (px c) (ps c) (pp c) (defer c) (da c)) := by
     by_cases h0' : σ (.n (val% «main_loop6» "s23#2")) = 0
     · have hcm' : c + 1 = nk := by
         rw [hguard] at h0'
@@ -467,43 +467,43 @@ theorem l5From_popsS {ex es ep : ℕ → ℕ} {Pxs Pss Pps : ℕ → Tree → Pr
       exact SameStreams.refl _
     · have ht : (decide (σ (.n (val% «main_loop6» "s23#2")) ≠ 0)) = true := by simpa using h0'
       simp only [ht, ↓reduceIte] at hvt
-      rw [l5_tail_args, hnext, hrest] at hvt
+      rw [kidSt_tail_args, hnext, hrest] at hvt
       exact ih (c + 1) kt [] (by omega) hvt (hTt ht)
-  rw [Tree.pops_node l5_idx hw', l5Evs, splice_straight _ l5Pre_straight, l5_popS]
+  rw [Tree.pops_node kidSt_idx hw', kidStEvs, splice_straight _ kidStPre_straight, kidSt_popS]
   refine (spliceS_sameStreams _ (ks' := [px c, ps c, pp c, [], (List.range' (c + 1) m).flatMap fun c =>
-    l5Seg (ex c) (es c) (ep c) (px c) (ps c) (pp c) (defer c) (da c)]) ?_).trans (SameStreams.of_eq ?_)
+    kidStSeg (ex c) (es c) (ep c) (px c) (ps c) (pp c) (defer c) (da c)]) ?_).trans (SameStreams.of_eq ?_)
   · simp only [Tree.popsKids]
     rw [px', ps', pp', pst]
     exact .cons (SameStreams.refl _) (.cons (SameStreams.refl _) (.cons (SameStreams.refl _)
       (.cons (SameStreams.refl _) (.cons pt .nil))))
   simp only [spliceS, List.headD_cons, List.tail_cons]
-  rw [List.range'_succ, List.flatMap_cons, l5Seg]
+  rw [List.range'_succ, List.flatMap_cons, kidStSeg]
   have w1 : Dest.words rd σ (.stack [.n (val% «main_loop6» "child_meta[0]"), .n (val% «main_loop6» "child_meta[1]"), .n (val% «main_loop6» "child_meta[2]")]) =
       [gen ^ ex c, gen ^ es c, gen ^ ep c] := by
     show [σ (.n (val% «main_loop6» "child_meta[0]")), σ (.n (val% «main_loop6» "child_meta[1]")), σ (.n (val% «main_loop6» "child_meta[2]"))] = _
     rw [hex, hes, hep]
   have w2 : Dest.words rd σ (.heap (.n (val% «main_loop6» "carried")) 0 24) = defer c := by
-    rw [← hdl]; exact l5_words_of_reads σ hcar hdef
+    rw [← hdl]; exact kidSt_words_of_reads σ hcar hdef
   have w3 : Dest.words rd σ (.heap (.n (val% «main_loop6» "child_da")) 0 2) = [(da c).1, (da c).2] :=
-    l5_words_of_reads σ hcda hda
+    kidSt_words_of_reads σ hcda hda
   rw [w1, w2, w3]
   simp only [List.append_assoc, List.cons_append, List.nil_append, List.append_nil]
 
-/-- **`L5From`, the callees' predicates weakened.** -/
-theorem L5From.mono {ex es ep : ℕ → ℕ} {Pxs Pss Pps Qxs Qss Qps : ℕ → Tree → Prop}
+/-- **`KidStFrom`, the callees' predicates weakened.** -/
+theorem KidStFrom.mono {ex es ep : ℕ → ℕ} {Pxs Pss Pps Qxs Qss Qps : ℕ → Tree → Prop}
     (hx : ∀ c t, Pxs c t → Qxs c t) (hs : ∀ c t, Pss c t → Qss c t) (hp : ∀ c t, Pps c t → Qps c t) :
-    ∀ m c (t : Tree), L5From ex es ep Pxs Pss Pps m c t → L5From ex es ep Qxs Qss Qps m c t
+    ∀ m c (t : Tree), KidStFrom ex es ep Pxs Pss Pps m c t → KidStFrom ex es ep Qxs Qss Qps m c t
   | 0, _, _, h => h.elim
   | m + 1, c, _, ⟨σ, bufs, ks, e, hex, hes, hep, hK⟩ =>
     ⟨σ, bufs, ks, e, hex, hes, hep, kidsT_imp hK (.cons (hx c) (.cons (hs c) (.cons (hp c) (.cons (fun _ h => h)
-      (.cons (L5From.mono hx hs hp m (c + 1)) .nil)))))⟩
+      (.cons (KidStFrom.mono hx hs hp m (c + 1)) .nil)))))⟩
 
-/-- **`L6From`, the callees' predicates weakened.** -/
-theorem L6From.mono {Pvs Qvs : ℕ → Tree → Prop} (hv : ∀ c t, Pvs c t → Qvs c t) :
-    ∀ m c (t : Tree), L6From Pvs m c t → L6From Qvs m c t
+/-- **`KidPfFrom`, the callees' predicates weakened.** -/
+theorem KidPfFrom.mono {Pvs Qvs : ℕ → Tree → Prop} (hv : ∀ c t, Pvs c t → Qvs c t) :
+    ∀ m c (t : Tree), KidPfFrom Pvs m c t → KidPfFrom Qvs m c t
   | 0, _, _, h => h.elim
   | m + 1, c, _, ⟨σ, bufs, ks, e, hK⟩ =>
-    ⟨σ, bufs, ks, e, kidsT_imp hK (.cons (hv c) (.cons (L6From.mono hv m (c + 1)) .nil))⟩
+    ⟨σ, bufs, ks, e, kidsT_imp hK (.cons (hv c) (.cons (KidPfFrom.mono hv m (c + 1)) .nil))⟩
 
 end
 
@@ -518,28 +518,28 @@ theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoM {fs : FnId → ℕ} {cert : 
     let ⟨t, ht, hTt⟩ := hr rd hl hm
     ⟨t, ht, hT rd hl (memL_append.mp hm).2 t rets ht.2.1 hTt⟩⟩
 
-/-- **The children's statements' loop's honest entries**: child `c`'s `l5Seg`, its claim lists' `px c`, `ps c`, `pp c`. -/
-def l5PopsH (px ps pp : ℕ → List Pop) (s : NodeStatement) (w : NodeWitness) : List Pop :=
+/-- **The children's statements' loop's honest entries**: child `c`'s `kidStSeg`, its claim lists' `px c`, `ps c`, `pp c`. -/
+def kidStPopsH (px ps pp : ℕ → List Pop) (s : NodeStatement) (w : NodeWitness) : List Pop :=
   (List.range' 0 w.children.length).flatMap fun c =>
-    l5Seg (hEx w c) (hEs w c) (hEp w c) (px c) (ps c) (pp c) (hKid s w c).defer (hKid s w c).da
+    kidStSeg (hEx w c) (hEs w c) (hEp w c) (px c) (ps c) (pp c) (hKid s w c).defer (hKid s w c).da
 
 /-- **The children's proofs' loop's honest entries**: child `c`'s `verify_sub`'s `pv c`. -/
-def l6PopsH (pv : ℕ → List Pop) (w : NodeWitness) : List Pop :=
+def kidPfPopsH (pv : ℕ → List Pop) (w : NodeWitness) : List Pop :=
   (List.range' 0 w.children.length).flatMap pv
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
-/-- **`MainSegs.kids`**, `q` popping `l5PopsH` at the child's slots' pushes and `l6PopsH` at its hints. -/
+/-- **`MainSegs.kids`**, `q` popping `kidStPopsH` at the child's slots' pushes and `kidPfPopsH` at its hints. -/
 theorem mainSegs_kids (hl : GuestLimits s w) {q : MainPops}
-    (hq5 : ∀ rd, q.p5 rd = l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
+    (hq5 : ∀ rd, q.p5 rd = kidStPopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((pPlan s w).childSlots.getD c [])) s w)
-    (hq6 : ∀ rd, q.p6 rd = l6PopsH (fun c => (w.children[c]?.map fun ch => Hints.childHints bytecode iv ch).getD []) w)
+    (hq6 : ∀ rd, q.p6 rd = kidPfPopsH (fun c => (w.children[c]?.map fun ch => Hints.childHints bytecode iv ch).getD []) w)
     (rd : Reader) :
     SameStreams ((if (hm fs 0 iv s w).nc = 0 then [] else q.p5 rd) ++ (if (hm fs 0 iv s w).nc = 0 then [] else q.p6 rd))
       (childSeg bytecode iv s w) := by
-  have h := l5Segs_honest (bytecode := bytecode) (iv := iv) (s := s) (w := w) (ex := hEx w) (es := hEs w)
+  have h := kidStSegs_honest (bytecode := bytecode) (iv := iv) (s := s) (w := w) (ex := hEx w) (es := hEs w)
     (ep := hEp w)
     (px := fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
     (ps := fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
@@ -569,7 +569,7 @@ end LeanVM.Guest.B1.Main
 /-!
 # The children's proofs' loop with its pops
 
-`l6_popS`, `l6From_popsS`: a valid tree of `L6From` (`main_loop7` from child `c` to the count `nk`) pops each child's
+`kidPf_popS`, `kidPfFrom_popsS`: a valid tree of `KidPfFrom` (`main_loop7` from child `c` to the count `nk`) pops each child's
 `verify_sub` entries in order.
 -/
 
@@ -583,23 +583,23 @@ open LeanVM.Guest.B1.Digest (valid_holds genMulOk genMul_sound isAddAt add_sound
 @[expose] public section
 
 /-- `main_loop7`'s counter, its successor and its guard, checked by evaluation. -/
-theorem l6_chk : l6Pre.all Digest.Stmt.flat = true ∧
-    genMulOk (atomsIn l6Pre) (.n (val% «main_loop7» "s3#4")) (.n (val% «main_loop7» "xc")) = true ∧
-    genMulOk (atomsIn l6Pre) (.n (val% «main_loop7» "s3#1")) (.n (val% «main_loop7» "xc")) = true ∧
-    (atomsIn l6Pre).any (isAddAt (.n (val% «main_loop7» "s3#2")) (.n (val% «main_loop7» "s3#1"))
+theorem kidPf_chk : kidPfPre.all Digest.Stmt.flat = true ∧
+    genMulOk (atomsIn kidPfPre) (.n (val% «main_loop7» "s3#4")) (.n (val% «main_loop7» "xc")) = true ∧
+    genMulOk (atomsIn kidPfPre) (.n (val% «main_loop7» "s3#1")) (.n (val% «main_loop7» "xc")) = true ∧
+    (atomsIn kidPfPre).any (isAddAt (.n (val% «main_loop7» "s3#2")) (.n (val% «main_loop7» "s3#1"))
       (.n (val% «main_loop7» "#0[1]"))) = true := by
   decide +kernel
 
 /-- `main_loop7`'s body pops no entry. -/
-theorem l6_popS : (l6Pre ++ [l6Tail]).filterMap Stmt.popS = [none, none] := by decide +kernel
+theorem kidPf_popS : (kidPfPre ++ [kidPfTail]).filterMap Stmt.popS = [none, none] := by decide +kernel
 
-/-- **A valid tree of `L6From` pops the children's `verify_sub` entries in order**, `verify_sub`'s trees popping
+/-- **A valid tree of `KidPfFrom` pops the children's `verify_sub` entries in order**, `verify_sub`'s trees popping
 `pv` stream by stream. -/
-theorem l6From_popsS {rd : Reader} {Pvs : ℕ → Tree → Prop} {pv : ℕ → List Pop}
+theorem kidPfFrom_popsS {rd : Reader} {Pvs : ℕ → Tree → Prop} {pv : ℕ → List Pop}
     (hpv : ∀ c t, Pvs c t → SameStreams (t.pops coreProgram rd) (pv c))
     {nk : ℕ} {rest : List E} (hnk34 : nk < 2 ^ 34) (hnk : rest.getD 0 0 = gen ^ nk) :
     ∀ m c (t : Tree) (rets : List E), c + m = nk → t.Valid coreProgram rd (gen ^ c :: rest) rets →
-      L6From Pvs m c t → SameStreams (t.pops coreProgram rd) ((List.range' c m).flatMap pv) := by
+      KidPfFrom Pvs m c t → SameStreams (t.pops coreProgram rd) ((List.range' c m).flatMap pv) := by
   intro m
   induction m with
   | zero => intro _ _ _ _ _ h; exact h.elim
@@ -607,17 +607,17 @@ theorem l6From_popsS {rd : Reader} {Pvs : ℕ → Tree → Prop} {pv : ℕ → L
   intro c t rets hcm hv hL
   obtain ⟨σ, bufs, ks, rfl, hK⟩ := hL
   obtain ⟨fn0, hf0, hp0, hb⟩ := valid_holds hv
-  rw [l6_idx] at hf0
+  rw [kidPf_idx] at hf0
   obtain rfl := Option.some.inj hf0
   obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv
-  rw [l6_idx] at hf'
+  rw [kidPf_idx] at hf'
   obtain rfl := Option.some.inj hf'
-  have hw' : walk σ (fn% «main_loop7»).body = .ret (l6Evs σ) [] := l6_walk σ
+  have hw' : walk σ (fn% «main_loop7»).body = .ret (kidPfEvs σ) [] := kidPf_walk σ
   rw [hw'] at hw
   cases hw
-  rw [l6_calls σ] at hkv
+  rw [kidPf_calls σ] at hkv
   -- the valuation
-  have hpar : ((List.range 7).map V.n).map σ = gen ^ c :: rest := by rw [← l6_params]; exact hp0
+  have hpar : ((List.range 7).map V.n).map σ = gen ^ c :: rest := by rw [← kidPf_params]; exact hp0
   have pr : ∀ i (hi : i < 7), σ (.n i) = (gen ^ c :: rest).getD i 0 := by
     intro i hi
     rw [← hpar, List.getD_eq_getElem _ _ (by simpa using hi)]
@@ -627,8 +627,8 @@ theorem l6From_popsS {rd : Reader} {Pvs : ℕ → Tree → Prop} {pv : ℕ → L
     rwa [← List.map_tail] at this
   have h0 : σ (.n (val% «main_loop7» "xc")) = gen ^ c := pr 0 (by omega)
   have h1 : σ (.n (val% «main_loop7» "#0[1]")) = gen ^ nk := (pr 1 (by omega)).trans hnk
-  rw [l6_body, holdsList_append] at hb
-  obtain ⟨hflat, hg4, hg1, ha2⟩ := l6_chk
+  rw [kidPf_body, holdsList_append] at hb
+  obtain ⟨hflat, hg4, hg1, ha2⟩ := kidPf_chk
   obtain ⟨hall, -⟩ := holdsList_flat _ hflat _ _ hb
   have hat := atoms_of_flat hall
   have hnext : σ (.n (val% «main_loop7» "s3#4")) = gen ^ (c + 1) := by rw [genMul_sound hg4 hat, h0, pow_succ]
@@ -637,7 +637,7 @@ theorem l6From_popsS {rd : Reader} {Pvs : ℕ → Tree → Prop} {pv : ℕ → L
   -- the callees
   obtain ⟨kv, kt, rfl⟩ : ∃ kv kt, ks = [kv, kt] := by
     have := kidsValid_len hkv
-    simp only [l6CallList, List.length_cons, List.length_nil] at this
+    simp only [kidPfCallList, List.length_cons, List.length_nil] at this
     match ks, this with
     | [a, b], _ => exact ⟨a, b, rfl⟩
   obtain ⟨-, -, -, hvt, -⟩ := hkv
@@ -655,10 +655,10 @@ theorem l6From_popsS {rd : Reader} {Pvs : ℕ → Tree → Prop} {pv : ℕ → L
       exact SameStreams.refl _
     · have ht : (decide (σ (.n (val% «main_loop7» "s3#2")) ≠ 0)) = true := by simpa using h0'
       simp only [ht, ↓reduceIte] at hvt
-      rw [show l6TailArgs.map σ = σ (.n (val% «main_loop7» "s3#4")) :: ((List.range 7).map V.n).tail.map σ from rfl,
+      rw [show kidPfTailArgs.map σ = σ (.n (val% «main_loop7» "s3#4")) :: ((List.range 7).map V.n).tail.map σ from rfl,
         hnext, hrest] at hvt
       exact ih (c + 1) kt [] (by omega) hvt (hTt ht)
-  rw [Tree.pops_node l6_idx hw', l6Evs, splice_straight _ l6Pre_straight, l6_popS]
+  rw [Tree.pops_node kidPf_idx hw', kidPfEvs, splice_straight _ kidPfPre_straight, kidPf_popS]
   refine (spliceS_sameStreams _ (ks' := [pv c, (List.range' (c + 1) m).flatMap pv]) ?_).trans (SameStreams.of_eq ?_)
   · simp only [Tree.popsKids]
     exact .cons pv' (.cons pt .nil)

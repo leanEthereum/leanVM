@@ -408,8 +408,9 @@ def TailOut (rd : Reader) (out el : E) (h01 h23 h45 s01 s23 s45 : E) : Prop :=
 
 /-- **The tail of `pcs_claim`**, at `ng = g^n`: the two hashes' relations, their words' top limbs
 zero, the record's cells, and the body of the points' loop at every coordinate. -/
-theorem claimTail_iff {rd : Reader} {tabs point oodp out msg el c0 c1 c2 c3 kp ks pad0 pad1 sp ss
-    spad : E} {rets : List E} {n : ℕ} (hn : n < ordG) :
+theorem claimTail_iff {rd : Reader}
+    {tabs point oodp out msg el c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad : E} {rets : List E} {n : ℕ}
+    (hn : n < ordG) :
     ClaimTail rd tabs point oodp out msg el (gen ^ n) c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad
         rets ↔
       rets = [] ∧ ∃ h01 h23 h45 s01 s23 s45,
@@ -452,8 +453,8 @@ theorem claimTail_iff {rd : Reader} {tabs point oodp out msg el c0 c1 c2 c3 kp k
       exact ho13
 
 /-- The tail returns nothing. -/
-theorem claimTail_rets {rd : Reader} {tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp
-    ss spad : E} {rets : List E}
+theorem claimTail_rets {rd : Reader}
+    {tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad : E} {rets : List E}
     (h : ClaimTail rd tabs point oodp out msg el ng c0 c1 c2 c3 kp ks pad0 pad1 sp ss spad rets) :
     rets = [] := by
   obtain ⟨h01, h23, h45, -, s01, s23, s45, -, x0, -, -, s4, -, -, -, -, -, h0, -, -, h2,
@@ -526,8 +527,9 @@ theorem claimArm_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
     exact ⟨v, hv1, hv2, xv, hx1, hx2, hT⟩
 
 /-- An arm and what follows it return nothing. -/
-theorem claimArm_rets {rd : Reader} {tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp
-    ks sp ss pad0 pad1 spad : E} {rets : List E}
+theorem claimArm_rets {rd : Reader}
+    {tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss pad0 pad1 spad : E}
+    {rets : List E}
     (h : ClaimArm rd tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss pad0
       pad1 spad rets) : rets = [] := by
   obtain ⟨y, t1, -, -, t2, -, -, el, -, -, ho, he⟩ := h

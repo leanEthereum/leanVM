@@ -16,7 +16,6 @@ import LeanVM.Core.Lemmas
 import LeanVM.Core.StmtsAppend
 import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
-import Mathlib.Tactic.Ring
 
 /-!
 # `pcs_final`, completely
@@ -150,33 +149,28 @@ calls at the words `W`: on a memory defined below `2^κ`, `11 ≤ κ`, the recor
 cells hold the words (the squeezes' the count less two), the counts are within their range
 checks, the window table is at `tabs`, and
 the proof-of-work lane is in `K` and passes the query grind. -/
-theorem final_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : LowDef κ rd)
-    {C : CallRel} (W : FinalWords)
-    (lFs : LoadHolds rd W.lv lvFs W.fs0) (lCur : LoadHolds rd W.lv lvCursor W.cur)
+theorem final_body_complete {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : LowDef κ rd) {C : CallRel}
+    (W : FinalWords) (lFs : LoadHolds rd W.lv lvFs W.fs0) (lCur : LoadHolds rd W.lv lvCursor W.cur)
     (lClaim : LoadHolds rd W.lv lvClaim W.claim)
     (lLo : LoadHolds rd W.lv lvRootLo (W.r0 * y⁻¹ + W.r1 * y))
-    (lHi : LoadHolds rd W.lv lvRootHi W.r2)
-    (lGrind : LoadHolds rd W.ls lsGrind (gen ^ W.bits))
+    (lHi : LoadHolds rd W.lv lvRootHi W.r2) (lGrind : LoadHolds rd W.ls lsGrind (gen ^ W.bits))
     (lSqz : LoadHolds rd W.ls lsSqz (gen ^ W.sq)) (lPair : LoadHolds rd W.ls lsPair (gen ^ W.pair))
-    (lQ : LoadHolds rd W.ls lsQ (gen ^ W.q))
-    (lW : LoadHolds rd W.ls lsW W.wsel) (lCap : LoadHolds rd W.ls lsCap W.capsel)
-    (hbits : W.bits < pcsGrindArms) (hyi : W.yi < pcsYrCap) (hpair : W.pair < pcsPairs)
-    (hsq : W.sq < guest_const% PCS_SQZ_CAP - 2) (hq : W.q < 2 ^ pcsQBits)
-    (hwt : WinTabs rd W.tabs) (hpk : IsInK W.pow0)
+    (lQ : LoadHolds rd W.ls lsQ (gen ^ W.q)) (lW : LoadHolds rd W.ls lsW W.wsel)
+    (lCap : LoadHolds rd W.ls lsCap W.capsel) (hbits : W.bits < pcsGrindArms)
+    (hyi : W.yi < pcsYrCap) (hpair : W.pair < pcsPairs) (hsq : W.sq < guest_const% PCS_SQZ_CAP - 2)
+    (hq : W.q < 2 ^ pcsQBits) (hwt : WinTabs rd W.tabs) (hpk : IsInK W.pow0)
     (hpow : (W.pow0.limb 0).lane.toNat % 2 ^ queryGrind = 0)
     (hfold : C (foldArms.getD W.bits 0) [W.fs0, W.cur, W.claim, W.pt, W.tabs, gen ^ pcsFold]
       [W.p1, W.cur1, W.claim1])
     (hmsg : C (messageArms.getD W.yi 0) [W.p1, W.cur1, W.fmsg] [W.w0, W.pow0, W.p2, W.cur2])
     (hpos : C (positionsArms.getD W.pair 0) [W.w0, W.p2, W.queries, W.tabs, gen ^ (W.sq + 2)]
-      [W.p3])
-    (hscaled : C ((scaledTable.map (·.2)).getD W.yi 0) [W.fmsg, W.hs] [0])
+      [W.p3]) (hscaled : C ((scaledTable.map (·.2)).getD W.yi 0) [W.fmsg, W.hs] [0])
     (htree : C fn_idx% «pcs_tree__L0_L5»
       [W.queries, W.pt, W.tabs, gen ^ W.q, W.capsel, W.wsel] [W.r0, W.r1, W.r2])
     (hff : C ((finalFoldsTable.map (·.2.1)).getD W.yi 0) [W.queries, W.hs, gen ^ W.q] [0])
     (hclose : C ((closingTable.map (·.2)).getD W.yi 0)
       [W.p3, W.cur2, W.claim1, W.pt * gen ^ pcsFold] [W.p4, W.claimF])
-    (hffm : C ((foldFinalMsgNames.map (·.1)).getD W.yi 0) [W.fmsg, W.pt * gen ^ pcsFold]
-      [W.res]) :
+    (hffm : C ((foldFinalMsgNames.map (·.1)).getD W.yi 0) [W.fmsg, W.pt * gen ^ pcsFold] [W.res]) :
     (osParams 5).map (finalVal rd W) = [W.lv, W.ls, W.pt, W.tabs, gen ^ W.yi] ∧
       AllOk C rd (finalVal rd W) finalFlat ∧
       [finalVal rd W (.n 116), finalVal rd W (.n 117)] = [W.claimF, W.res] := by

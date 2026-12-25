@@ -16,7 +16,6 @@ import LeanVM.Guest.B1.Opening.Level0
 import LeanVM.Guest.B1.Opening.QueriesLeaf
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
-import Mathlib.Tactic.IntervalCases
 
 /-!
 # A row's leaf node and fold (`pcs_leaf0`, `pcs_leaf1`)

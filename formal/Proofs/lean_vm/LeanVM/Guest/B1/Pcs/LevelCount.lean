@@ -81,8 +81,7 @@ theorem levelOod_fs_le {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1
     (hv : (armShp pcsSqueezeArms (levelVars n i - pcsMuMin) []).eval true wcertOf
       LeanVM.Guest.Deployed.fs = some v) :
     LeanVM.Guest.Deployed.fs (spfName (levelVars n i)) ≤ v := by
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hmu⟩ :=
-    levelTables h16 h32 (show i < levelCount n by omega)
+  have hmu := (levelTables h16 h32 (show i < levelCount n by omega)).vars_bounds
   obtain ⟨hlo, hhi⟩ := hmu hi
   exact ood_fs_le hlo hhi hv
 
@@ -218,9 +217,10 @@ theorem levelRuns_apart (hR : B1.VerifySub.DeployedRuns cert) (i : ℕ) : ∀ r 
 
 /-- **The three runs' layout is in `pcs_level`'s frame**: `λ`'s permutation's, then the next
 root's and the query grind's. -/
-theorem levelRuns_within (hR : B1.VerifySub.DeployedRuns cert) (i fp : ℕ) {c1 c2 c3 : List E} (h1 : c1.length = 13)
-    (h2 : c2.length = 13) (h3 : c3.length = 13) :
-    Within ([(levelFsAt cert i fp, c3)] ++ [(levelRootRunAt cert i fp, c1), (levelQueryRunAt cert i fp, c2)]) fp
+theorem levelRuns_within (hR : B1.VerifySub.DeployedRuns cert) (i fp : ℕ) {c1 c2 c3 : List E}
+    (h1 : c1.length = 13) (h2 : c2.length = 13) (h3 : c3.length = 13) :
+    Within ([(levelFsAt cert i fp, c3)] ++
+        [(levelRootRunAt cert i fp, c1), (levelQueryRunAt cert i fp, c2)]) fp
       (LeanVM.Guest.Deployed.fs (levelFn i)) := by
   have f1 := levelRuns_fit hR i 61 (by simp)
   have f2 := levelRuns_fit hR i 102 (by simp)
@@ -233,9 +233,10 @@ theorem levelRuns_within (hR : B1.VerifySub.DeployedRuns cert) (i fp : ℕ) {c1 
   · simp only [levelQueryRunAt, h2]; omega
 
 /-- **The three runs' layout is disjoint.** -/
-theorem levelRuns_disj (hR : B1.VerifySub.DeployedRuns cert) (i fp : ℕ) {c1 c2 c3 : List E} (h1 : c1.length = 13)
-    (h2 : c2.length = 13) (h3 : c3.length = 13) :
-    DisjL ([(levelFsAt cert i fp, c3)] ++ [(levelRootRunAt cert i fp, c1), (levelQueryRunAt cert i fp, c2)]) := by
+theorem levelRuns_disj (hR : B1.VerifySub.DeployedRuns cert) (i fp : ℕ) {c1 c2 c3 : List E}
+    (h1 : c1.length = 13) (h2 : c2.length = 13) (h3 : c3.length = 13) :
+    DisjL ([(levelFsAt cert i fp, c3)] ++
+      [(levelRootRunAt cert i fp, c1), (levelQueryRunAt cert i fp, c2)]) := by
   have a1 := levelRuns_apart hR i 180 (by simp) 61 (by simp) (by decide)
   have a2 := levelRuns_apart hR i 180 (by simp) 102 (by simp) (by decide)
   have a3 := levelRuns_apart hR i 61 (by simp) 102 (by simp) (by decide)

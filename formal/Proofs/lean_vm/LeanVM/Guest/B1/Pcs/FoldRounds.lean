@@ -216,6 +216,10 @@ theorem foldRoundsTable_ok : ∀ e ∈ foldRoundsTable, FoldRoundsIs e :=
 theorem foldRoundsTable_bits : ∀ e ∈ foldRoundsTable, e.1 = 0 ∨ e.1 ∈ grindBitsDeployed := by
   decide
 
+/-- The fold rounds' table lists the grinds in order. -/
+theorem foldRoundsTable_idx :
+    ∀ j (hj : j < foldRoundsTable.length), foldRoundsTable[j].1 = j := by decide
+
 /-! ## One iteration -/
 
 variable {C : CallRel} {rd : Reader} {σ : Val}

@@ -12,8 +12,10 @@ public import LeanVM.Guest.B1.Pcs.Tail
 public import LeanVM.Guest.B1.Pcs.HashShape
 public import LeanVM.Guest.B1.Pcs.Interface
 public import LeanVM.Guest.GuestConst
--- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+-- Private: `guest_const%` and `param%` insert literals, so importers need not see the guest.
+import LeanVM.Guest.CoreMode.Fam.ParamRef
 import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Program.LeanPcsClaim
 import Mathlib.Data.List.GetD
 
 /-!
@@ -69,12 +71,12 @@ theorem loopEval_plain {c : Cert} {a e : ℕ} (h : isPlainLoop c = true) (hae : 
 
 /-! ## The counts -/
 
-/-- **A hash of pairs of blocks** (`pcs_keccak`, `pcs_shake`): its frame, `pcs_absorb`'s frame
-and chain, the loop's frame once (the frame of the call not entered is at most it), the largest
-tail, and an iteration of the loop a pair. -/
+/-- **A hash of pairs of blocks** (`pcs_keccak`, `pcs_shake`), counted in its `pairs_g`: its
+frame, `pcs_absorb`'s frame and chain, the loop's frame once (the frame of the call not entered is
+at most it), the largest tail, and an iteration of the loop a pair. -/
 noncomputable def hashEntry (fs : FnId → ℕ) (cert : FnId → Cert) (f : FnId) (tails : List FnId) :
     LeafWords :=
-  ⟨f, some 1, 0,
+  ⟨f, some (param% pcs_keccak "pairs_g"), 0,
     fs f + (fs fn_idx% «pcs_absorb» + pcsChainCells + fs fn_idx% «pcs_absorb_loop0») +
       B1.lmax (tails.map fun g ↦ (affOf (cert g)).1),
     loopK (cert fn_idx% «pcs_absorb_loop0»)⟩
@@ -99,7 +101,7 @@ theorem hashWords_ok : ([hashEntry fsFast wcertFast fn_idx% «pcs_keccak» ktail
 affine in its count from one cell on. -/
 theorem hashCerts_ok : ((ktailFns ++ stailFns).all fun g ↦ constCert (wcertFast g)) = true ∧
     isPlainLoop (wcertFast fn_idx% «pcs_absorb_loop0») = true ∧
-    affAt (wcertFast fn_idx% «pcs_pack») 2 1 = true := by
+    affAt (wcertFast fn_idx% «pcs_pack») (param% pcs_pack "n_g") 1 = true := by
   decide +kernel
 
 /-! ## The callees' words -/
@@ -148,11 +150,13 @@ theorem tail_total_le {tails : List FnId} (hsub : ∀ g ∈ tails, g ∈ ktailFn
 /-- **`pcs_pack` on `m ≥ 1` cells.** -/
 theorem pack_total_le {m : ℕ} (hm0 : 1 ≤ m) (hm : m < 2 ^ 64 - 1) {rd : Reader} {t : Tree}
     {args rets : List E} (hn : t.name = fn_idx% «pcs_pack») (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (ha : args.getD 2 0 = ofK (addressOfIndex m)) :
+    (hb : t.BufsOk coreProgram)
+    (ha : args.getD (param% pcs_pack "n_g") 0 = ofK (addressOfIndex m)) :
     t.total Deployed.fs ≤ packC + packS * m := by
   have h := hashCerts_ok.2.2
   rw [wcertFast_eq] at h
-  exact Shp.leaf_total_le (es := [(2, m)]) Deployed.fs_tailKey_le w_checked w_handOk
+  exact Shp.leaf_total_le (es := [(param% pcs_pack "n_g", m)]) Deployed.fs_tailKey_le w_checked
+    w_handOk
     (by rw [Shp.eval]; exact leafEval_affAt h hm0 hm) hn hv hb fun q hq ↦ by
       rw [List.mem_singleton.mp hq]; exact ha
 
@@ -164,12 +168,14 @@ noncomputable def hashC (f : FnId) (tails : List FnId) : ℕ :=
   Deployed.fs f + (Deployed.fs fn_idx% «pcs_absorb» + pcsChainCells + Deployed.fs fn_idx% «pcs_absorb_loop0») +
     tailWords tails
 
-theorem hashEntry_eq (f : FnId) (tails : List FnId) :
-    hashEntry Deployed.fs wcertOf f tails = ⟨f, some 1, 0, hashC f tails, absorbIter⟩ := rfl
+private theorem hashEntry_eq (f : FnId) (tails : List FnId) :
+    hashEntry Deployed.fs wcertOf f tails =
+      ⟨f, some (param% pcs_keccak "pairs_g"), 0, hashC f tails, absorbIter⟩ := rfl
 
 /-- **`pcs_keccak`'s words at `p` pairs within its leaf's bound.** -/
 theorem keccak_words_le {p : ℕ} (hp : p < 2 ^ 64 - 1) :
-    ∃ v, (Shp.leaf fn_idx% «pcs_keccak» [(1, p)]).eval true wcertOf Deployed.fs = some v ∧
+    ∃ v, (Shp.leaf fn_idx% «pcs_keccak» [(param% pcs_keccak "pairs_g", p)]).eval true wcertOf
+        Deployed.fs = some v ∧
       hashC fn_idx% «pcs_keccak» ktailFns + absorbIter * p ≤ v := by
   have h := hashWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
@@ -178,7 +184,8 @@ theorem keccak_words_le {p : ℕ} (hp : p < 2 ^ 64 - 1) :
 
 /-- **`pcs_shake`'s words at `p` pairs within its leaf's bound.** -/
 theorem shake_words_le {p : ℕ} (hp : p < 2 ^ 64 - 1) :
-    ∃ v, (Shp.leaf fn_idx% «pcs_shake» [(1, p)]).eval true wcertOf Deployed.fs = some v ∧
+    ∃ v, (Shp.leaf fn_idx% «pcs_shake» [(param% pcs_shake "pairs_g", p)]).eval true wcertOf
+        Deployed.fs = some v ∧
       hashC fn_idx% «pcs_shake» stailFns + absorbIter * p ≤ v := by
   have h := hashWords_ok
   rw [fsFast_eq, wcertFast_eq] at h

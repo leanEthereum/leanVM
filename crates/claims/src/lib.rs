@@ -54,34 +54,30 @@ fn encode_claims<K, const P: usize, const M: usize>(
     }
 }
 
-/// Reads a count and that many `(pubkey, message)` pairs off the front of `bytes`. A forged count allocates nothing.
+/// Reads a count and that many `size`-byte items off the front of `bytes`. A forged count allocates nothing.
+fn take_items<'a>(bytes: &mut &'a [u8], size: usize) -> Option<&'a [u8]> {
+    let (count, rest) = bytes.split_first_chunk::<8>()?;
+    let count = usize::try_from(u64::from_le_bytes(*count)).ok()?;
+    let (items, rest) = rest.split_at_checked(count.checked_mul(size)?)?;
+    *bytes = rest;
+    Some(items)
+}
+
+/// Reads a count and that many `(pubkey, message)` pairs off the front of `bytes`.
 fn decode_claims<K, const P: usize, const M: usize>(
     bytes: &mut &[u8],
     pk: impl Fn(&[u8; P]) -> K,
 ) -> Option<Vec<(K, [u8; M])>> {
-    let (count, rest) = bytes.split_first_chunk::<8>()?;
-    let count = usize::try_from(u64::from_le_bytes(*count)).ok()?;
-    let (pairs, rest) = rest.split_at_checked(count.checked_mul(P + M)?)?;
-    *bytes = rest;
     let pair = |pair: &[u8]| {
         let (key, message) = pair.split_first_chunk::<P>().unwrap();
         (pk(key), message.try_into().unwrap())
     };
-    Some(pairs.chunks_exact(P + M).map(pair).collect())
+    Some(take_items(bytes, P + M)?.chunks_exact(P + M).map(pair).collect())
 }
 
 fn encode_statements(out: &mut Vec<u8>, statements: &[LeanPcsStatement]) {
     out.extend((statements.len() as u64).to_le_bytes());
     out.extend(statements.iter().flatten());
-}
-
-/// Reads a count and that many 40-byte items off the front of `bytes`. A forged count allocates nothing.
-fn decode_statements(bytes: &mut &[u8]) -> Option<Vec<LeanPcsStatement>> {
-    let (count, rest) = bytes.split_first_chunk::<8>()?;
-    let count = usize::try_from(u64::from_le_bytes(*count)).ok()?;
-    let (items, rest) = rest.split_at_checked(count.checked_mul(40)?)?;
-    *bytes = rest;
-    Some(items.as_chunks().0.to_vec())
 }
 
 impl AggregateClaims {
@@ -114,7 +110,10 @@ impl AggregateClaims {
     pub fn from_bytes(mut bytes: &[u8]) -> Option<Self> {
         let lean_xmss = decode_claims(&mut bytes, LeanXmssPublicKey::from_bytes)?;
         let lean_sphincs = decode_claims(&mut bytes, LeanSphincsPublicKey::from_bytes)?;
-        let lean_pcs = decode_statements(&mut bytes)?;
+        let lean_pcs = take_items(&mut bytes, size_of::<LeanPcsStatement>())?
+            .as_chunks()
+            .0
+            .to_vec();
         let da_commitment = match bytes {
             [0] => None,
             [1, root @ ..] => Some(<[u8; 32]>::try_from(root).ok()?),

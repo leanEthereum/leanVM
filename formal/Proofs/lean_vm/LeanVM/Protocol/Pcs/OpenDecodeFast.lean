@@ -119,7 +119,9 @@ theorem level_pair (lookup : ℕ → Digest320) {i : ℕ} {tl : List ℕ} (hi : 
     simp [h1, h2]
   · unfold parentsOf
     rw [List.map_cons, List.map_cons, List.eraseDups_cons,
-      List.filter_cons_of_neg (by simp; omega), List.filter_eq_self.mpr]
+      List.filter_cons_of_neg (by
+        simp only [Bool.not_eq_eq_eq_not, Bool.not_true, beq_eq_false_iff_ne, ne_eq]; omega),
+      List.filter_eq_self.mpr]
     intro a ha
     obtain ⟨k, hk, rfl⟩ := List.mem_map.mp ha
     have := hjtl k hk

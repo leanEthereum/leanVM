@@ -118,9 +118,9 @@ theorem roundReads_eq (b : ℕ) : roundReads b = if b = 0 then 2 else 3 := by
   cases b <;> rfl
 
 theorem foldsOf_eq : ∀ l, foldsOf l = levelFold l
-  | 0 => constTables.2.2.2.2.1
+  | 0 => constTables.fold0_eq
   | k + 1 => by
-    have h : pcsFold = levelFold 1 := constTables.2.2.2.2.2.1
+    have h : pcsFold = levelFold 1 := constTables.fold_eq
     have e : levelFold (k + 1) = levelFold 1 := by simp [levelFold]
     rw [e, ← h]
     rfl
@@ -445,12 +445,12 @@ theorem open_chain (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
         have hg0 := hgr 0 (by omega)
         rw [Nat.mul_zero, pow_zero, mul_one] at hg0
         have := hA0 _ _ (hgb 0 (by omega)) hprev hg0
-        rwa [show pcsFold0 = levelFold 0 from constTables.2.2.2.2.1] at this
+        rwa [show pcsFold0 = levelFold 0 from constTables.fold0_eq] at this
       · have := hAL i hpos hi _ _ (hgb i (by omega)) hprev (hgr i (by omega))
         have e : levelFold i = levelFold 1 := by
           have : i ≠ 0 := by omega
           simp [levelFold, this]
-        rwa [show pcsFold = levelFold 1 from constTables.2.2.2.2.2.1, ← e] at this
+        rwa [show pcsFold = levelFold 1 from constTables.fold_eq, ← e] at this
     rw [Nat.mul_succ, pow_add, ← mul_assoc]
     show LoadHolds _ _ _ (σ openStream * gen ^ (streamCursorAt n i + levelReads n i))
     rw [pow_add, ← mul_assoc]

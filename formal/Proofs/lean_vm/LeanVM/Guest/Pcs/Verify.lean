@@ -16,17 +16,18 @@ import LeanVM.Protocol.Compile.Prog
 /-!
 # The verifier of an opening, typed
 
-`LeanPcs.verifyWith` runs `verifyWhir` on a proof's bytes from the claim's seed. A guest runs the
-opening up to its terminal (`whirOpen`) on the scalars and the openings the proof holds, and checks
-the terminal apart. Over any permutation `F` in `Id`, with the levels `first :: rest` of the size:
+`LeanPcs.verifyReadWith` runs `verifyWhir` on a proof's bytes from the claim's seed. A guest runs
+the opening up to its terminal (`whirOpen`) on the scalars and the openings the proof holds, and
+checks the terminal apart. Over any permutation `F` in `Id`, for a claim on `2^n` words with the
+levels `first :: rest` of the size:
 
 * `openState`, `openRoots`: the typed state an opening's run starts from, the sponge seeded by the
   claim and the commitment's root as commitment `0`;
-* `verifyWith_eq_true_iff`: the verifier accepts exactly when the statement's run of `verifyWhir`
-  returns with every byte read;
-* **`runTyped_of_verifyWith`**: an accepted proof gives a typed run of `whirOpen` on what the
+* `verifyReadWith_isSome_iff`: the verifier accepts exactly when the statement's run of
+  `verifyWhir` returns with every byte read;
+* **`runTyped_of_verifyReadWith`**: an accepted proof gives a typed run of `whirOpen` on what the
   verifier read of it (`openRead`), which ends with nothing left and passes the terminal's check;
-* **`verifyWith_of_runTyped`**: a typed run of `whirOpen` that passes the terminal's check, its
+* **`verifyReadWith_of_runTyped`**: a typed run of `whirOpen` that passes the terminal's check, its
   phases of openings agreeing, gives a proof the verifier accepts (`openBytes`).
 
 The verifier on bytes is `LeanVM.Protocol.Pcs.Claim`'s `verifyBytesWith_eq_true_iff`.
@@ -73,43 +74,38 @@ def openRoots (n : ℕ) (commitment : Commitment) (first : Level) :
     List (Digest320 × ℕ × ℕ × ℕ) :=
   [(commitment.root, levelHeight n first.whir, lanes, lanes)]
 
-/-- The program the verifier runs on an opening of the levels `levels`. -/
-def openProgram {n : ℕ} (commitment : Commitment) (claim : PcsClaim n)
-    (levels : List Level) : VerifierProgram Unit :=
-  verifyWhir levels n claim.point.toList claim.value
-    (oodPointWith (M := Id) F n commitment.root) commitment.oodValue
-
-/-- The verifier in `Id` is whether what it read of the proof is returned. -/
-theorem verifyWith_id {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) (proof : Proof) :
-    verifyWith (M := Id) F commitment claim proof =
-      Option.isSome (verifyReadWith (M := Id) F commitment claim proof) := rfl
+/-- The program the verifier runs on an opening of `2^n` words, of the levels `levels`. -/
+def openProgram (n : ℕ) (claim : PcsClaim) (levels : List Level) : VerifierProgram Unit :=
+  verifyWhir levels n claim.point claim.value
+    (oodPointWith (M := Id) F n claim.commitment.root) claim.commitment.ood
 
 /-- **What the verifier read of an opening, as a run**: of the program from the claim's seed, every
 byte read. -/
-theorem verifyReadWith_eq {n : ℕ} (commitment : Commitment) (claim : PcsClaim n)
+theorem verifyReadWith_eq {n : ℕ} (claim : PcsClaim) (hn : claim.point.length = n)
     (proof : Proof) {first : Level} {rest : List Level} (hl : ladder n = some (first :: rest)) :
-    verifyReadWith (M := Id) F commitment claim proof =
-      match run (M := Id) F (openProgram F commitment claim (first :: rest))
-          ⟨⟨claimSeedWith (M := Id) F commitment claim, [], none⟩, proof,
-            openRoots n commitment first, {}⟩ with
+    verifyReadWith (M := Id) F claim proof =
+      match run (M := Id) F (openProgram F n claim (first :: rest))
+          ⟨⟨claimSeedWith (M := Id) F claim, [], none⟩, proof,
+            openRoots n claim.commitment first, {}⟩ with
       | some (_, s) => if s.proof.isEmpty then some s.read else none
       | none => none := by
-  rw [verifyReadWith, hl]
+  subst hn
+  simp only [verifyReadWith, hl]
   rfl
 
 /-- **The verifier accepts exactly when the statement's run of its program returns with every byte
 read.** -/
-theorem verifyWith_eq_true_iff {n : ℕ} (commitment : Commitment)
-    (claim : PcsClaim n) (proof : Proof) {first : Level} {rest : List Level}
+theorem verifyReadWith_isSome_iff {n : ℕ} (claim : PcsClaim) (hn : claim.point.length = n)
+    (proof : Proof) {first : Level} {rest : List Level}
     (hl : ladder n = some (first :: rest)) :
-    verifyWith (M := Id) F commitment claim proof = true ↔
-      ∃ t, run (M := Id) F (openProgram F commitment claim (first :: rest))
-          ⟨⟨claimSeedWith (M := Id) F commitment claim, [], none⟩, proof,
-            openRoots n commitment first, {}⟩ = some ((), t) ∧ t.proof = [] := by
-  rw [verifyWith_id, verifyReadWith_eq F commitment claim proof hl]
-  generalize run (M := Id) F (openProgram F commitment claim (first :: rest))
-    ⟨⟨claimSeedWith (M := Id) F commitment claim, [], none⟩, proof,
-      openRoots n commitment first, {}⟩ = o
+    (verifyReadWith (M := Id) F claim proof).isSome = true ↔
+      ∃ t, run (M := Id) F (openProgram F n claim (first :: rest))
+          ⟨⟨claimSeedWith (M := Id) F claim, [], none⟩, proof,
+            openRoots n claim.commitment first, {}⟩ = some ((), t) ∧ t.proof = [] := by
+  rw [verifyReadWith_eq F claim hn proof hl]
+  generalize run (M := Id) F (openProgram F n claim (first :: rest))
+    ⟨⟨claimSeedWith (M := Id) F claim, [], none⟩, proof,
+      openRoots n claim.commitment first, {}⟩ = o
   rcases o with _ | ⟨⟨⟩, t⟩
   · simp
   · constructor
@@ -126,32 +122,31 @@ theorem verifyWith_eq_true_iff {n : ℕ} (commitment : Commitment)
 
 /-- The typed state an opening's run starts from: the sponge seeded by the claim, the scalars and
 the openings of the proof, and the commitment's root. -/
-def openState {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) (first : Level)
+def openState (n : ℕ) (claim : PcsClaim) (first : Level)
     (xs : List E) (os : List (List Opening)) : TypedState :=
-  ⟨⟨claimSeedWith (M := Id) F commitment claim, [], none⟩, xs, os,
-    openRoots n commitment first⟩
+  ⟨⟨claimSeedWith (M := Id) F claim, [], none⟩, xs, os, openRoots n claim.commitment first⟩
 
 /-- What the verifier reads of an opening it runs to the end: the scalars and the openings. -/
-def openRead {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) (proof : Proof)
+def openRead (n : ℕ) (claim : PcsClaim) (proof : Proof)
     (first : Level) (rest : List Level) : Option Read :=
   (runWithHash (m := Id) (shake256_320With (M := Id) F) F
-    (openProgram F commitment claim (first :: rest))
-    ⟨⟨claimSeedWith (M := Id) F commitment claim, [], none⟩, proof,
-      openRoots n commitment first, {}⟩).map (·.2.read)
+    (openProgram F n claim (first :: rest))
+    ⟨⟨claimSeedWith (M := Id) F claim, [], none⟩, proof,
+      openRoots n claim.commitment first, {}⟩).map (·.2.read)
 
 /-- **What the statement's verifier returns as read of an accepted opening is what its run
 read.** -/
-theorem openRead_of_verifyReadWith {n : ℕ} {commitment : Commitment}
-    {claim : PcsClaim n} {proof : Proof} {first : Level} {rest : List Level}
+theorem openRead_of_verifyReadWith {n : ℕ} {claim : PcsClaim} (hn : claim.point.length = n)
+    {proof : Proof} {first : Level} {rest : List Level}
     (hl : ladder n = some (first :: rest)) {read : Read}
-    (h : verifyReadWith (M := Id) F commitment claim proof = some read) :
-    openRead F commitment claim proof first rest = some read := by
-  rw [verifyReadWith_eq F commitment claim proof hl, run_eq_withHash] at h
+    (h : verifyReadWith (M := Id) F claim proof = some read) :
+    openRead F n claim proof first rest = some read := by
+  rw [verifyReadWith_eq F claim hn proof hl, run_eq_withHash] at h
   rw [openRead]
   generalize runWithHash (m := Id) (shake256_320With (M := Id) F) F
-    (openProgram F commitment claim (first :: rest))
-    ⟨⟨claimSeedWith (M := Id) F commitment claim, [], none⟩, proof,
-      openRoots n commitment first, {}⟩ = o at h ⊢
+    (openProgram F n claim (first :: rest))
+    ⟨⟨claimSeedWith (M := Id) F claim, [], none⟩, proof,
+      openRoots n claim.commitment first, {}⟩ = o at h ⊢
   rcases o with _ | ⟨u, s⟩
   · cases h
   · dsimp only at h
@@ -161,32 +156,32 @@ theorem openRead_of_verifyReadWith {n : ℕ} {commitment : Commitment}
     · cases h
 
 /-- The bytes of a proof from the scalars and the openings of a typed run of the opening. -/
-def openBytes {n : ℕ} (commitment : Commitment) (claim : PcsClaim n) (first : Level)
+def openBytes (n : ℕ) (claim : PcsClaim) (first : Level)
     (rest : List Level) (xs : List E) (os : List (List Opening)) : Bytes :=
   (typedBytes (shake256_320With (M := Id) F) F
-      (openProgram F commitment claim (first :: rest))
-      (openState F commitment claim first xs os)).1 ++
+      (openProgram F n claim (first :: rest))
+      (openState F n claim first xs os)).1 ++
     (typedBytes (shake256_320With (M := Id) F) F
-      (openProgram F commitment claim (first :: rest))
-      (openState F commitment claim first xs os)).2
+      (openProgram F n claim (first :: rest))
+      (openState F n claim first xs os)).2
 
 /-- **An accepted opening is a typed run of the opening up to its terminal**, on the scalars and
 the openings the verifier read of the proof: it ends with nothing left, and what it returns passes
 the terminal's check at the weight of the two batched claims. -/
-theorem runTyped_of_verifyWith {n : ℕ} {commitment : Commitment}
-    {claim : PcsClaim n} {proof : Proof} {first : Level} {rest : List Level}
+theorem runTyped_of_verifyReadWith {n : ℕ} {claim : PcsClaim} (hn : claim.point.length = n)
+    {proof : Proof} {first : Level} {rest : List Level}
     (hl : ladder n = some (first :: rest))
-    (h : verifyWith (M := Id) F commitment claim proof = true) :
+    (h : (verifyReadWith (M := Id) F claim proof).isSome = true) :
     ∃ (read : Read) (epsilon : E) (opened : WhirEnd) (sponge : Sponge)
       (roots : List (Digest320 × ℕ × ℕ × ℕ)),
-      openRead F commitment claim proof first rest = some read ∧
+      openRead F n claim proof first rest = some read ∧
       runTyped (m := Id) (shake256_320With (M := Id) F) F
-          (whirOpen (first :: rest) n claim.value commitment.oodValue)
-          (openState F commitment claim first read.scalars read.openings) =
+          (whirOpen (first :: rest) n claim.value claim.commitment.ood)
+          (openState F n claim first read.scalars read.openings) =
         some ((epsilon, opened), ⟨sponge, [], [], roots⟩) ∧
-      opened.Accepts (batchedWeight claim.point.toList
-        (oodPointWith (M := Id) F n commitment.root) epsilon) := by
-  obtain ⟨s', hrun, -⟩ := (verifyWith_eq_true_iff F commitment claim proof hl).mp h
+      opened.Accepts (batchedWeight claim.point
+        (oodPointWith (M := Id) F n claim.commitment.root) epsilon) := by
+  obtain ⟨s', hrun, -⟩ := (verifyReadWith_isSome_iff F claim hn proof hl).mp h
   have hs' := withHash_of_run_eq_some F _ _ hrun
   obtain ⟨xs, os, h1, h2, hty⟩ := runTyped_of_run (shake256_320With (M := Id) F) F _ _ _ hs'
   have hxs : s'.read.scalars = xs := by simpa using h1
@@ -199,29 +194,37 @@ theorem runTyped_of_verifyWith {n : ℕ} {commitment : Commitment}
   obtain ⟨-, rfl⟩ := Prod.mk.inj he
   exact ⟨s'.read, epsilon, opened, s'.sponge, s'.roots, by rw [openRead, hs']; rfl, hopen, hacc⟩
 
+/-- **A typed run of the opening up to its terminal that passes the terminal's check is a typed run
+of the verifier's program**. -/
+theorem runTyped_openProgram {n : ℕ} {claim : PcsClaim}
+    {levels : List Level} {st : TypedState} {epsilon : E} {opened : WhirEnd} {st' : TypedState}
+    (hrun : runTyped (m := Id) (shake256_320With (M := Id) F) F
+        (whirOpen levels n claim.value claim.commitment.ood) st = some ((epsilon, opened), st'))
+    (hacc : opened.Accepts (batchedWeight claim.point
+      (oodPointWith (M := Id) F n claim.commitment.root) epsilon)) :
+    runTyped (m := Id) (shake256_320With (M := Id) F) F
+      (openProgram F n claim levels) st = some ((), st') := by
+  rw [openProgram, verifyWhir_split, runTyped_bind, hrun]
+  exact (runTyped_require F _ _ st' _).mpr ⟨hacc, rfl⟩
+
 /-- **A typed run of the opening up to its terminal that passes the terminal's check is an
 accepted opening**, where its phases of openings agree: the verifier accepts the bytes the run's
 scalars and openings give. -/
-theorem verifyWith_of_runTyped {n : ℕ} {commitment : Commitment}
-    {claim : PcsClaim n} {first : Level} {rest : List Level}
+theorem verifyReadWith_of_runTyped {n : ℕ} {claim : PcsClaim} (hn : claim.point.length = n)
+    {first : Level} {rest : List Level}
     (hl : ladder n = some (first :: rest)) {xs : List E}
     {os : List (List Opening)} {epsilon : E} {opened : WhirEnd} {st' : TypedState}
     (hrun : runTyped (m := Id) (shake256_320With (M := Id) F) F
-        (whirOpen (first :: rest) n claim.value commitment.oodValue)
-        (openState F commitment claim first xs os) = some ((epsilon, opened), st'))
-    (hacc : opened.Accepts (batchedWeight claim.point.toList
-      (oodPointWith (M := Id) F n commitment.root) epsilon))
+        (whirOpen (first :: rest) n claim.value claim.commitment.ood)
+        (openState F n claim first xs os) = some ((epsilon, opened), st'))
+    (hacc : opened.Accepts (batchedWeight claim.point
+      (oodPointWith (M := Id) F n claim.commitment.root) epsilon))
     (hag : ∀ phase ∈ os, PhaseAgrees (shake256_320With (M := Id) F) phase) :
-    verifyWith (M := Id) F commitment claim
-      (openBytes F commitment claim first rest xs os) = true := by
-  have hv : runTyped (m := Id) (shake256_320With (M := Id) F) F
-      (openProgram F commitment claim (first :: rest))
-      (openState F commitment claim first xs os) = some ((), st') := by
-    rw [openProgram, verifyWhir_split, runTyped_bind, hrun]
-    exact (runTyped_require F _ _ st' _).mpr ⟨hacc, rfl⟩
-  obtain ⟨s', hs', hp⟩ := run_typedBytes (shake256_320With (M := Id) F) F _ _ _ _ hv hag [] {}
+    (verifyReadWith (M := Id) F claim (openBytes F n claim first rest xs os)).isSome = true := by
+  obtain ⟨s', hs', hp⟩ := run_typedBytes (shake256_320With (M := Id) F) F _ _ _ _
+    (runTyped_openProgram F hrun hacc) hag [] {}
   rw [List.nil_append] at hs'
-  exact (verifyWith_eq_true_iff F commitment claim _ hl).mpr
+  exact (verifyReadWith_isSome_iff F claim hn _ hl).mpr
     ⟨s', run_eq_some_of_withHash F _ _ hs', hp⟩
 
 end LeanPcs

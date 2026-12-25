@@ -251,10 +251,10 @@ theorem completeAtDTBR_of_runOutAt {fs : FnId → ℕ} {cert : FnId → V → �
 final polynomial and the query nonce at the cursor `cur1E`, and the polynomial at `fmsgE`, it
 returns the positions' first word, the grind's lane, a pointer to the run of the state the
 positions are drawn from, and the cursor past the nonce. -/
-theorem opening_message_placed (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
-    (H : FinalHonest)
-    (hok : H.Ok n) {Lin : Layout} {t1E cur1E fmsgE : ℕ} (ht1 : (t1E, cellsList H.S1) ∈ Lin)
-    (hcur : (cur1E, H.fold ++ [H.nn]) ∈ Lin) (hmsg : (fmsgE, H.fold) ∈ Lin) :
+theorem opening_message_placed (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n)
+    (h32 : n ≤ 32) (H : FinalHonest) (hok : H.Ok n) {Lin : Layout} {t1E cur1E fmsgE : ℕ}
+    (ht1 : (t1E, cellsList H.S1) ∈ Lin) (hcur : (cur1E, H.fold ++ [H.nn]) ∈ Lin)
+    (hmsg : (fmsgE, H.fold) ∈ Lin) :
     PlacedAt cert (messageArms.getD (residualVars n - 1) 0) Lin [ptr t1E, ptr cur1E, ptr fmsgE]
       (RunOut H.Q [challengeOf H.Q, powLane H.Q] [ptr (cur1E + (2 ^ residualVars n + 1))])
       (armShp pcsMessageArms (residualVars n - 1) []) [] := by
@@ -302,8 +302,8 @@ private theorem finalFolds_notLoop :
 frames**, at `Q` queries: on memories holding every query's position `Pos s` at `queriesE`, the
 scaled copy `hsv` at `hsE` and, in each query's fold cell, the polynomial at its position, by a
 tree that pops nothing and is exact at every node. -/
-theorem finalFolds_completeAt {Y Q : ℕ} (hY1 : 1 ≤ Y) (hY5 : Y ≤ 5) (hQ : Q < 2 ^ 34)
-    {Lin : Layout} {queriesE hsE : ℕ} {hsv : List E} {Pos : ℕ → E} (hlen : hsv.length = 2 ^ Y)
+theorem finalFolds_completeAt {Y Q : ℕ} (hY1 : 1 ≤ Y) (hY5 : Y ≤ 5) (hQ : Q < 2 ^ 34) {Lin : Layout}
+    {queriesE hsE : ℕ} {hsv : List E} {Pos : ℕ → E} (hlen : hsv.length = 2 ^ Y)
     (hmem : ∀ rd, LowDef 16 rd → MemL rd Lin →
       (∀ s < Q, LoadHolds rd (ofK (addressOfIndex queriesE)) s (Pos s)) ∧
       (∀ s < Q, LoadHolds rd (ofK (addressOfIndex queriesE)) (qFold + s)
@@ -363,8 +363,7 @@ theorem finalFolds_completeAt {Y Q : ℕ} (hY1 : 1 ≤ Y) (hY5 : Y ≤ 5) (hQ : 
     (by rw [finalFoldsPre_calls]; exact List.mem_cons_self) rfl
   refine ⟨σ, by rw [hps]; rfl, ?_, ?_, rfl, rfl, hcm, fun q hq ↦ ?_, trivial⟩
   · rw [hbody, finalFoldsBody_eq]
-    exact walk_flat _ _ _ rfl (dispOk_of_dispatches fun y fs a r hm' ↦ by
-      simp [finalFoldsPre] at hm')
+    exact walk_flat _ _ _ rfl (dispOk_of_noDisp rfl)
   · rw [hbody, finalFoldsBody_eq]
     refine (holdsList_flat_ret (finalFoldsPre _) rfl _ _).mpr ⟨?_, rfl⟩
     simp only [finalFoldsPre, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds, List.map_cons,
@@ -426,9 +425,9 @@ theorem pcs_final_folds_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : 
     exact (ffVal_eq_novelEval (by omega) _ H.fold (finalHsW H n) hvals hok.fold
       (by rw [hhsl, hok.fold]) fun c hc' ↦ getD_map_range _ (by rw [← hok.fold]; exact hc')).symm
   · exact load_of_memL hL hhs (by rw [hhsl]; exact hc') rfl
-  · exact regionL_entry hq (Nat.le_add_right _ _) (by rw [hposl]; omega)
-  · exact regionL_entry hf (by omega) (by rw [hfl]; omega)
-  · exact regionL_entry hhs (Nat.le_add_right _ _) (by rw [hhsl]; omega)
+  · exact regionL_of_mem hq (Nat.le_add_right _ _) (by rw [hposl]; omega)
+  · exact regionL_of_mem hf (by omega) (by rw [hfl]; omega)
+  · exact regionL_of_mem hhs (Nat.le_add_right _ _) (by rw [hhsl]; omega)
 
 end
 end LeanVM.Guest.B1.Pcs

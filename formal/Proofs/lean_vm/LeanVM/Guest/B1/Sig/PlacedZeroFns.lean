@@ -32,10 +32,10 @@ import LeanVM.Core.Memory
 The only functions with placed `KECCAK`s are leanXMSS's loop (`main_loop3`), leanSPHINCS's (`main_loop4`) and
 `sp_layer`. Each has its bad values (`xBad`, `lBad`, `spBad`: `badOf` after `nPasses` passes): the writes into
 the hinted key grids and claim cells, whose indices `badList` lists (`xBad_sub`, `lBad_sub`, `spBad_sub`, by the
-kernel, `PlacedZeroK/`). Every other placed write is at byte `0` and its second cell a canonical slot tail (`placed_loop2`,
-`placed_loop3`, `placed_spLayer`). `sp_layer` returns its leaf, a fresh slot whose second cell only its caller's
+kernel, `PlacedZeroK/`). Every other placed write is at byte `0` and its second cell a canonical slot tail (`placed_rawX`,
+`placed_rawS`, `placed_spLayer`). `sp_layer` returns its leaf, a fresh slot whose second cell only its caller's
 next node checks: its fact asks that of its returned values, which `main_loop4` gives at each call
-(`calls_loop3`). `placedZero_insts`: on every instance of a valid tree of `main`, through the instance's caller
+(`calls_rawS`). `placedZero_insts`: on every instance of a valid tree of `main`, through the instance's caller
 (`insts_parent`), `main_loop4` the only caller of `sp_layer` (`SpCallers`). The analysis finds the argument
 `sp_layer` reads as a value slot's second cell (`spPins`), so the slots `main_loop4` hands it are not among
 `lBad`'s values.
@@ -51,17 +51,17 @@ open LeanVM.Core.Value.Keccak (SlotTail)
 theorem spLayer_found : coreProgram.find? (fn_idx% «sp_layer») = some (fn% «sp_layer») :=
   find% «sp_layer»
 
-theorem loop2_found : coreProgram.find? (fn_idx% «main_loop3») = some (fn% «main_loop3») :=
+theorem rawX_found : coreProgram.find? (fn_idx% «main_loop3») = some (fn% «main_loop3») :=
   find% «main_loop3»
 
-theorem loop3_found : coreProgram.find? (fn_idx% «main_loop4») = some (fn% «main_loop4») :=
+theorem rawS_found : coreProgram.find? (fn_idx% «main_loop4») = some (fn% «main_loop4») :=
   find% «main_loop4»
 
 theorem smOk_noPins (rd : Reader) : SmOk coreProgram rd noPins := fun _ _ _ _ _ h ↦ by cases h
 
-theorem smOk_l3 (rd : Reader) : SmOk coreProgram rd l3Sm := by
+theorem smOk_rawS (rd : Reader) : SmOk coreProgram rd rawSSm := by
   intro t args rets hv k hk w hw
-  unfold l3Sm at hk
+  unfold rawSSm at hk
   split_ifs at hk with hn
   · exact paramPins_sound spLayer_found nPasses (smOk_noPins rd) hv hn k hk w hw
   · cases hk
@@ -69,19 +69,19 @@ theorem smOk_l3 (rd : Reader) : SmOk coreProgram rd l3Sm := by
 variable {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Tree} {args rets : List E}
 
 /-- **`main_loop3`'s placed writes outside `xBad`** are at byte `0`, their second cells canonical slot tails. -/
-theorem placed_loop2 (hv : (Memory.Tree.node (fn_idx% «main_loop3») σ bufs kids).Valid coreProgram rd args rets) :
+theorem placed_rawX (hv : (Memory.Tree.node (fn_idx% «main_loop3») σ bufs kids).Valid coreProgram rd args rets) :
     PlacedOk σ xBad ((Memory.Tree.node (fn_idx% «main_loop3») σ bufs kids).events coreProgram) :=
-  (valid_sound (rp := noPins) (rp0 := []) loop2_found nPasses (smOk_noPins rd) hv fun _ h ↦ by cases h).1
+  (valid_sound (rp := noPins) (rp0 := []) rawX_found nPasses (smOk_noPins rd) hv fun _ h ↦ by cases h).1
 
 /-- **`main_loop4`'s placed writes outside `lBad`.** -/
-theorem placed_loop3 (hv : (Memory.Tree.node (fn_idx% «main_loop4») σ bufs kids).Valid coreProgram rd args rets) :
+theorem placed_rawS (hv : (Memory.Tree.node (fn_idx% «main_loop4») σ bufs kids).Valid coreProgram rd args rets) :
     PlacedOk σ lBad ((Memory.Tree.node (fn_idx% «main_loop4») σ bufs kids).events coreProgram) :=
-  (valid_sound (rp := l3Rp) (rp0 := []) loop3_found nPasses (smOk_l3 rd) hv fun _ h ↦ by cases h).1
+  (valid_sound (rp := rawSRp) (rp0 := []) rawS_found nPasses (smOk_rawS rd) hv fun _ h ↦ by cases h).1
 
 /-- **`main_loop4`'s calls of `sp_layer` return a canonical slot**: the second cell, outside `lBad`. -/
-theorem calls_loop3 (hv : (Memory.Tree.node (fn_idx% «main_loop4») σ bufs kids).Valid coreProgram rd args rets) :
-    CallOk σ l3Rp lBad ((Memory.Tree.node (fn_idx% «main_loop4») σ bufs kids).events coreProgram) :=
-  (valid_sound (rp := l3Rp) (rp0 := []) loop3_found nPasses (smOk_l3 rd) hv fun _ h ↦ by cases h).2
+theorem calls_rawS (hv : (Memory.Tree.node (fn_idx% «main_loop4») σ bufs kids).Valid coreProgram rd args rets) :
+    CallOk σ rawSRp lBad ((Memory.Tree.node (fn_idx% «main_loop4») σ bufs kids).events coreProgram) :=
+  (valid_sound (rp := rawSRp) (rp0 := []) rawS_found nPasses (smOk_rawS rd) hv fun _ h ↦ by cases h).2
 
 /-- **`sp_layer`'s placed writes outside `spBad`**, when its caller pins its returned leaf's second cell. -/
 theorem placed_spLayer (hv : (Memory.Tree.node (fn_idx% «sp_layer») σ bufs kids).Valid coreProgram rd args rets)
@@ -187,9 +187,9 @@ theorem xBad_sub : ∀ p ∈ xBad, p.2 = false ∧ p.1 ∈ xBadIdx.map V.n := by
 
 /-! ## `main_loop4`'s check, from its chunks -/
 
-theorem l3Sm_eq : l3Sm = l3SmK := by
+theorem rawSSm_eq : rawSSm = rawSSmK := by
   funext g
-  simp only [l3Sm, l3SmK, spPins_eq]
+  simp only [rawSSm, rawSSmK, spPins_eq]
 
 theorem l_chunk : ∀ i < 18, lChunk i
   | 0, _ => l_chunk_0
@@ -213,12 +213,12 @@ theorem l_chunk : ∀ i < 18, lChunk i
   | _ + 18, h => absurd h (by omega)
 
 /-- The analysis' pass over the chunks: no step is `0`, so each chunk falls through and never returns. -/
-theorem l_pass (i : ℕ) (hi : i < 18) : anL l3SmK [] (lS i) (lCs.getD i []) = (some (lS (i + 1)), none) :=
+theorem l_pass (i : ℕ) (hi : i < 18) : anL rawSSmK [] (lS i) (lCs.getD i []) = (some (lS (i + 1)), none) :=
   anL_of_passStep _ _ (l_chunk i hi).2.1 (l_chunk i hi).1
 
 /-- The pass returns `lP`. -/
-theorem l_passes : passes l3SmK [] lBody 1 = lP := by
-  have h := anL_chain l3SmK [] lCs lS (fun _ ↦ none) lLast (by rw [lCs_length]; exact l_pass)
+theorem l_passes : passes rawSSmK [] lBody 1 = lP := by
+  have h := anL_chain rawSSmK [] lCs lS (fun _ ↦ none) lLast (by rw [lCs_length]; exact l_pass)
   have hb : lBody = lCs.flatten ++ lLast := (pieces_flatten lLens lBody).symm
   have h0 : lS 0 = 0 := rfl
   have hf : ∀ (l : List ℕ) (x : Option ℕ), List.foldr (fun _ a ↦ a) x l = x := by
@@ -232,11 +232,11 @@ theorem l_passes : passes l3SmK [] lBody 1 = lP := by
 /-- `lBad` from its chunks' checks, each from `lP` (`chkL_chain_from`). -/
 theorem lBad_sub : ∀ p ∈ lBad, p.2 = false ∧ p.1 ∈ lBadIdx.map V.n := by
   have hb : lBody = lCs.flatten ++ lLast := (pieces_flatten lLens lBody).symm
-  have hx : lBad = chkL l3SmK l3Rp [] lP (lNF 0) [] lBody := by
+  have hx : lBad = chkL rawSSmK rawSRp [] lP (lNF 0) [] lBody := by
     rw [lNF_zero]
-    simp only [lBad, badOf, l3Sm_eq, l_passes]
+    simp only [lBad, badOf, rawSSm_eq, l_passes]
   rw [hx, hb]
-  exact chkL_chain_from l3SmK l3Rp [] [] lOk lP lCs lNF lLast
+  exact chkL_chain_from rawSSmK rawSRp [] [] lOk lP lCs lNF lLast
     (by rw [lCs_length]; exact fun i hi ↦ (l_chunk i hi).2.2) (by rw [lCs_length]; exact l_last.2) (incl_refl lP)
 
 theorem not_bad {B : List Tag} {L : List V} (h : ∀ p ∈ B, p.2 = false ∧ p.1 ∈ L) {v : V} (hv : v ∉ L) (b : Bool) :
@@ -344,7 +344,7 @@ theorem nms : ∀ k < spCs.length, nmL (bmOf (fn_idx% «sp_layer»)) (sN (0 + k)
   | _ + 6, h => omega
 
 /-- **`main_loop3`'s bad values not dead are named before their placed writes.** -/
-theorem named_loop2 : nmB (bmOf (fn_idx% «main_loop3»)) (fn% «main_loop3») = true := by
+theorem named_rawX : nmB (bmOf (fn_idx% «main_loop3»)) (fn% «main_loop3») = true := by
   have hb : xBody = xCs.flatten ++ xLast := (pieces_flatten xLens xBody).symm
   have h0 : putIn (bmOf (fn_idx% «main_loop3»)) 0 (fn% «main_loop3»).params = xN 0 := by decide +kernel
   unfold nmB
@@ -352,7 +352,7 @@ theorem named_loop2 : nmB (bmOf (fn_idx% «main_loop3»)) (fn% «main_loop3») =
   exact nmL_chain xN xLast xCs 0 nmx (by rw [xCs_length, Nat.zero_add]; exact nmx_last)
 
 /-- **`main_loop4`'s bad values not dead are named before their placed writes.** -/
-theorem named_loop3 : nmB (bmOf (fn_idx% «main_loop4»)) (fn% «main_loop4») = true := by
+theorem named_rawS : nmB (bmOf (fn_idx% «main_loop4»)) (fn% «main_loop4») = true := by
   have hb : lBody = lCs.flatten ++ lLast := (pieces_flatten lLens lBody).symm
   have h0 : putIn (bmOf (fn_idx% «main_loop4»)) 0 (fn% «main_loop4»).params = lN 0 := by decide +kernel
   unfold nmB
@@ -395,9 +395,9 @@ theorem placedZero_insts {t : Tree} (hv : t.Valid coreProgram rd [] []) (hm : t.
   rw [hIt] at hval hmem
   have hget : outs[k]? = some outs[k] := List.getElem?_eq_getElem hk
   rcases hf with rfl | rfl | rfl
-  · exact placed_loop2 hval ins outs fl hmem c hpl k _ hget
+  · exact placed_rawX hval ins outs fl hmem c hpl k _ hget
       (not_bad xBad_sub (by simpa [badList] using hnb) false)
-  · exact placed_loop3 hval ins outs fl hmem c hpl k _ hget
+  · exact placed_rawS hval ins outs fl hmem c hpl k _ hget
       (not_bad lBad_sub (by simpa [badList] using hnb) false)
   · have hnb' : outs[k] ∉ spBadIdx.map V.n := by simpa [badList] using hnb
     rcases insts_parent t p hdr hv I hI ⟨_, σ, bufs, kids, hIt⟩ with he | hpar
@@ -416,13 +416,13 @@ theorem placedZero_insts {t : Tree} (hv : t.Valid coreProgram rd [] []) (hm : t.
       rw [← hname] at this
       exact this
     subst hg
-    have hcl := calls_loop3 hJv c0.f c0.args c0.rets (mem_events_of_calls hc0 ht)
+    have hcl := calls_rawS hJv c0.f c0.args c0.rets (mem_events_of_calls hc0 ht)
     refine placed_spLayer hIv ?_ ins outs fl hmem c hpl k _ hget (not_bad spBad_sub hnb' false)
     rw [List.getD_eq_getElem?_getD, List.getElem?_map]
     cases h1 : c0.rets[1]? with
     | none => exact slotTail_zero
     | some v =>
-      exact hcl 1 (by rw [← hname]; simp [l3Rp, spRet]) v h1 (not_ret_bad lBad_sub v)
+      exact hcl 1 (by rw [← hname]; simp [rawSRp, spRet]) v h1 (not_ret_bad lBad_sub v)
 
 end
 

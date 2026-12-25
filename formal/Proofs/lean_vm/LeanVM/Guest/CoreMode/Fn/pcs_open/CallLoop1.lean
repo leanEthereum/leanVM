@@ -53,7 +53,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Mem
     LeanVM.Guest.B1
 open LeanVM.Guest.B1.Pcs LeanVM.Guest.EndExec LeanPcs
 open LeanVM.Guest.B1.Whir (FnIs osParams)
-open LeanVM.Guest.CoreMode.Own.opening_queries (prefix_of_mem)
+open LeanVM.Guest.CoreMode.Own.opening_queries (prefix_of_mem callS_mem_walk)
 open LeanVM.Guest.CoreMode.Own.pcs_path (dispatch_idx_walk)
 open LeanVM.Protocol.Verifier (gen)
 
@@ -231,7 +231,7 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
     rcases Nat.eq_zero_or_pos k with rfl | hk
     · refine .inr
         (.inr ⟨_, _, _, S1,
-          hpre _ (call_walk hP (mem_of_any (fun _ ↦ isCall_sound) hc1)), hlevel, ?_⟩)
+          hpre _ (callS_mem_walk hP (mem_of_any (fun _ ↦ isCall_sound) hc1)), hlevel, ?_⟩)
       rw [hpost1]
       refine .inl ?_
       rw [Nat.mul_zero, pow_zero, mul_one, mul_one, e114, ← e81] at hG
@@ -261,7 +261,7 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
         refine .inl
           (.of_callR (g := fn_idx% «pcs_final») (args := [91, 98, 104, 4, 105].map V.n)
             (rets := [106, 107].map V.n)
-            (hpre _ (call_walk hP (mem_of_any (fun _ ↦ isCall_sound) hcF))) hfinal ?_)
+            (hpre _ (callS_mem_walk hP (mem_of_any (fun _ ↦ isCall_sound) hcF))) hfinal ?_)
         rw [hE]
         exact finalRun_set
           (ws := [σ (.n 91), σ (.n 98), σ (.n 104), σ (.n 4), σ (.n 105), σ (.n 106), σ (.n 107)])

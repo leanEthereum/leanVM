@@ -70,31 +70,11 @@ theorem canon_pcsPathName {c w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hc : c < 
     canonIndex (pcsPathName c w) = pcsPathName c w :=
   canon_of_all witness_lists_canon.1 (ppPlace_shape w hw1 hw4 c hc).1
 
-private theorem idxBelow_lt_bound (w : ℕ) : ∀ (tab : List ℕ) (i m : ℕ), 0 < m →
-    idxBelow w tab i m < i + m
-  | [], _, _, h => by simp only [idxBelow]; omega
-  | _ :: _, _, 0, h => absurd h (Nat.lt_irrefl 0)
-  | _ :: ts, i, m + 1, _ => by
-    unfold idxBelow
-    split
-    · omega
-    · rcases Nat.eq_zero_or_pos m with rfl | hm
-      · cases ts <;> simp only [idxBelow] <;> omega
-      · have := idxBelow_lt_bound w ts (i + 1) m hm
-        omega
-
-/-- The exponent `logGT` finds is below its bound. -/
-theorem logGT_lt (x : E) {b : ℕ} (hb : 0 < b) : logGT x b < b := by
-  unfold logGT
-  split
-  · simpa using idxBelow_lt_bound _ gLanes 0 b hb
-  · exact hb
-
 /-- The windows of a level of an opening of `2^n` words, `16 ≤ n ≤ 32`: one to four. -/
 theorem levelWindows_range {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     1 ≤ levelWindows n i ∧ levelWindows n i ≤ 4 :=
-  ⟨(levelTables h16 h32 hi).2.2.2.2.2.2.2.2.2.2.2.1,
-    (levelTables h16 h32 hi).2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+  ⟨(levelTables h16 h32 hi).windows_pos,
+    (levelTables h16 h32 hi).windows_le⟩
 
 /-! ## The witness off frame maps that agree at the functions' indices -/
 
@@ -103,7 +83,8 @@ section Congr
 variable {V V' : FrameMap} (h : ∀ f, canonIndex f = f → V f = V' f)
 include h
 
-theorem walkFrames_congr (σ : Val) (k0 n : ℕ) : walkFrames V σ k0 n = walkFrames V' σ k0 n := by
+private theorem walkFrames_congr (σ : Val) (k0 n : ℕ) :
+    walkFrames V σ k0 n = walkFrames V' σ k0 n := by
   unfold walkFrames
   refine List.map_congr_left fun v _ ↦ ?_
   have hk : logGT (σ (.n (pwAt k0 v))) (2 ^ qw) < shakeWindowNames.length :=
@@ -111,7 +92,7 @@ theorem walkFrames_congr (σ : Val) (k0 n : ℕ) : walkFrames V σ k0 n = walkFr
   dsimp only
   rw [h _ (canon_of_all witness_lists_canon.2.1 hk)]
 
-theorem partFrame_congr (σ : Val) (d w : ℕ) : partFrame V σ d w = partFrame V' σ d w := by
+private theorem partFrame_congr (σ : Val) (d w : ℕ) : partFrame V σ d w = partFrame V' σ d w := by
   unfold partFrame
   split
   · rfl
@@ -120,16 +101,17 @@ theorem partFrame_congr (σ : Val) (d w : ℕ) : partFrame V σ d w = partFrame 
     dsimp only
     rw [h _ (canon_of_all witness_lists_canon.2.2.1 ha)]
 
-theorem pathFrames_congr (σ : Val) (c w : ℕ) : pathFrames V σ c w = pathFrames V' σ c w := by
+private theorem pathFrames_congr (σ : Val) (c w : ℕ) :
+    pathFrames V σ c w = pathFrames V' σ c w := by
   unfold pathFrames
   rw [walkFrames_congr h, walkFrames_congr h, partFrame_congr h]
 
-theorem pathWitness_congr (c w : ℕ) (rd : Reader) (σ : Val) (q : ℕ) (row : List K) :
+private theorem pathWitness_congr (c w : ℕ) (rd : Reader) (σ : Val) (q : ℕ) (row : List K) :
     pathWitness c w rd V σ q row = pathWitness c w rd V' σ q row := by
   unfold pathWitness
   rw [pathFrames_congr h]
 
-theorem walkedAt_congr (rd : Reader) (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
+private theorem walkedAt_congr (rd : Reader) (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4)
     (links eqw tabs leaves reached : E) (la : List E) (j : ℕ) :
     walkedAt rd V i w links eqw tabs leaves reached la j =
       walkedAt rd V' i w links eqw tabs leaves reached la j := by
@@ -143,7 +125,7 @@ theorem walkedAt_congr (rd : Reader) (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : 
   rw [h _ (canon_pcsPathName hw1 hw4 (show tie < 3 + 6 * w from htie)), h _ (canon_leafFn i),
     pathWitness_congr h]
 
-theorem pcsWalkOf_congr (rd : Reader) {n i : ℕ} (hw1 : 1 ≤ levelWindows n i)
+private theorem pcsWalkOf_congr (rd : Reader) {n i : ℕ} (hw1 : 1 ≤ levelWindows n i)
     (hw4 : levelWindows n i ≤ 4) (σt : Val) (queries tabs : E) :
     pcsWalkOf rd V n i σt queries tabs = pcsWalkOf rd V' n i σt queries tabs := by
   unfold pcsWalkOf
@@ -151,13 +133,13 @@ theorem pcsWalkOf_congr (rd : Reader) {n i : ℕ} (hw1 : 1 ≤ levelWindows n i)
   rw [h _ (canon_queriesFn i hw1 hw4).1]
   exact List.map_congr_left fun j _ ↦ walkedAt_congr h rd i hw1 hw4 _ _ _ _ _ _ j
 
-theorem pcsPhaseOf_congr (rd : Reader) {n i : ℕ} (hw1 : 1 ≤ levelWindows n i)
+private theorem pcsPhaseOf_congr (rd : Reader) {n i : ℕ} (hw1 : 1 ≤ levelWindows n i)
     (hw4 : levelWindows n i ≤ 4) (σt : Val) (queries tabs : E) :
     pcsPhaseOf rd V n i σt queries tabs = pcsPhaseOf rd V' n i σt queries tabs := by
   unfold pcsPhaseOf
   rw [pcsWalkOf_congr h rd hw1 hw4]
 
-theorem pcsLevelOf_congr (rd : Reader) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (σo : Val)
+private theorem pcsLevelOf_congr (rd : Reader) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (σo : Val)
     (tabs : E) {i : ℕ} (hi : i < levelCount n) :
     pcsLevelOf rd V n σo tabs i = pcsLevelOf rd V' n σo tabs i := by
   obtain ⟨hw1, hw4⟩ := levelWindows_range h16 h32 hi
@@ -168,7 +150,7 @@ theorem pcsLevelOf_congr (rd : Reader) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 3
   · exact pcsPhaseOf_congr h rd hw1 hw4 _ _ _
   · exact pcsPhaseOf_congr h rd hw1 hw4 _ _ _
 
-theorem pcsOpeningOf_congr (rd : Reader) (hl tabs : E) :
+private theorem pcsOpeningOf_congr (rd : Reader) (hl tabs : E) :
     pcsOpeningOf rd V hl tabs = pcsOpeningOf rd V' hl tabs := by
   unfold pcsOpeningOf
   dsimp only

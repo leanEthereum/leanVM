@@ -26,8 +26,8 @@ theorem l_chunk_17 : lChunk 17 := by decide +kernel
 
 /-- **The last block's claims**: the pass returns `lP`, and the check's from `lP` finds bad values in `lBadIdx`
 alone. -/
-theorem l_last : (anL l3SmK [] (lS 18) lLast).2.getD 0 = lP ∧
-    ∀ p ∈ chkL l3SmK l3Rp [] lP (lNF 18) [] lLast, lOk p := by
+theorem l_last : (anL rawSSmK [] (lS 18) lLast).2.getD 0 = lP ∧
+    ∀ p ∈ chkL rawSSmK rawSRp [] lP (lNF 18) [] lLast, lOk p := by
   decide +kernel
 
 end
