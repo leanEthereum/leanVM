@@ -175,7 +175,8 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
   witness.children.map fun child ↦
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
-/-- A raw leanPCS opening's weight on the size budget. -/
+/-- A raw leanPCS opening's weight on the size budget: a sixteenth of `nodeBudget`, so that a node
+holds one raw statement of the most claims (`LeanPcs.maxClaimsPerStatement`) and no more openings. -/
 def rawPcsWeight : Nat := 12500
 
 /-- A node's weight on the size budget (`nodeBudget`), from its numbers of children, blob rows, raw
