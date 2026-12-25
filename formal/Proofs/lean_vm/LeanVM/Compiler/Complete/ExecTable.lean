@@ -49,7 +49,7 @@ theorem opsKey_with {m m' : Lowered} (h : opsKey m = opsKey m') (S : ℕ) :
   exact ⟨h.1, h.2.1, trivial⟩
 
 theorem withTables_opsKey {fs gs : List Lowered} (h : fs.map opsKey = gs.map opsKey)
-    (slots : Array KVal) :
+    (slots : Slots) :
     (withTables fs slots).1.map opsKey = (withTables gs slots).1.map opsKey ∧
       (withTables fs slots).2 = (withTables gs slots).2 := by
   cases fs with
@@ -97,7 +97,7 @@ theorem names_of_opsKey {fs gs : List Lowered} (h : fs.map opsKey = gs.map opsKe
   rw [e, h, ← e]
 
 /-- A function of the lowered program is one of the laid out program, its frame aside. -/
-theorem withTables_mem {fns : List Lowered} (slots : Array KVal) {l : Lowered} (hl : l ∈ fns) :
+theorem withTables_mem {fns : List Lowered} (slots : Slots) {l : Lowered} (hl : l ∈ fns) :
     ∃ S, (⟨l.id, l.code, S⟩ : Lowered) ∈ (withTables fns slots).1 := by
   cases fns with
   | nil => simp at hl
@@ -451,26 +451,26 @@ theorem hint_table : HintTableStmt := by
       rw [← hWc.names, hr] at hp0
       simp at hp0
     obtain ⟨m, rest, rfl⟩ := List.exists_cons_of_ne_nil hne
+    have hel := hWc.early_le
     have hsne : W.slots.isEmpty = false := by
       cases h : W.slots.isEmpty
       · rfl
-      · simp only [Array.isEmpty_iff] at h
-        simp [h] at hi
-    have hle := slots_le_total W.slots hne
-    rw [hHs, hsne] at hle
-    simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at hle
+      · simp only [Slots.isEmpty, Array.isEmpty_iff] at h
+        simp only [Slots.size, h, List.size_toArray, List.length_nil] at hel
+        omega
     have hsplit : ∃ jt : Lowered,
         Hs = jt :: { m with frameSize := m.frameSize + W.slots.size } :: rest ∧
-          jt.code.size = W.slots.size ∧ ∀ ins ∈ jt.code.toList, ins.hints = [] := by
+          jt.code.size = W.slots.early ∧ ∀ ins ∈ jt.code.toList, ins.hints = [] := by
       rw [← hHs]
       dsimp only [withTables]
       simp only [hsne, Bool.false_eq_true, ↓reduceIte]
-      refine ⟨_, rfl, by simp, ?_⟩
+      refine ⟨_, rfl, jtOf_size hel, ?_⟩
       intro ins hins
-      simp only [Array.toList_map, List.mem_map] at hins
+      simp only [jtOf, List.mem_map] at hins
       obtain ⟨⟨k, j⟩, -, rfl⟩ := hins
       rfl
     obtain ⟨jt, hsp, hjs, hjh⟩ := hsplit
+    have hle : W.slots.early ≤ totalSize Hs := by rw [hsp, totalSize_cons, hjs]; omega
     rw [hsp, hintsFrom, insHints_nil _ _ _ _ hjh, List.nil_append, Nat.zero_add]
     rw [fold_set_ne F hF i _ _ (by
       intro x hx

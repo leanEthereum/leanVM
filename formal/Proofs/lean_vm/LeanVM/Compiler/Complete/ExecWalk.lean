@@ -28,7 +28,7 @@ body (`cplL`, the instructions' meaning on `L`), the modedness check (`chkL`) an
 * the bump pointer is `nxt` (the caller's position: `HeapBuf`s fired, callees run), the cursors
   count the pops so far (the instance's events entered);
 * the `HeapBuf` atoms passed and the `HeapBuf` hints fired differ by the queues (`MSt.cq`,
-  `MSt.bq`), no core hint is queued, the jump tables are written;
+  `MSt.bq`), no core hint is queued, the jump tables the function reads are written;
 * the events entered `en` are a prefix of the path, ending at the atom the check is at.
 
 A piece of the placed body from `pc` with the track `a` is a tracked segment (`TSeg`) that leaves
@@ -67,6 +67,8 @@ structure IW where
   id : List ℕ
   pre : List Step
   pops : List Pop
+  /-- The jump table slots written: those the function finds, and in `main` those its branches write. -/
+  tab : ℕ → Prop
 
 namespace IW
 
@@ -144,6 +146,8 @@ structure Ok : Prop where
   /-- The table's instructions are the program's, decoded. -/
   spec : ∀ (i : ℕ) (hi : i < 2 ^ X.prog.logSize) (hi' : i < X.C.ops.size),
     LeanVM.Prover.Exec.OpOf (X.prog.instructions ⟨i, hi⟩) X.C.ops[i]
+  /-- The slots the function finds are written. -/
+  tabSees : ∀ s, X.W.slots.sees (X.W.slots.keys.fn X.f) s = true → X.tab s
   /-- The jump tables within the memory. -/
   tablesU : ∀ s < X.W.slots.size, X.W.layout.tablesBase + s < X.U
   /-- The executor's hints at each instruction of the function are the ones its code has. -/
@@ -269,7 +273,7 @@ structure WInv (en : List Ev) (nb nxt : ℕ) (st : MSt) (a : Track) : Prop where
   cur : ∀ s, a.cur s = ((X.pops ++ X.popsOf en).filter (·.1 == s)).length
   bufs : (bufHints en).length + st.bq.length = nb + st.cq.length
   hq : st.hq = []
-  tables : ∀ s < X.W.slots.size, a.W (X.W.layout.tablesBase + s)
+  tables : ∀ s < X.W.slots.size, X.tab s → a.W (X.W.layout.tablesBase + s)
   pfx : en <+: X.es
   last : ∀ c, st.cur = some c → en.getLast? = some (.atom c)
 
@@ -296,8 +300,16 @@ def PairsAt (pos nb : ℕ) : Prop :=
       bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true
 
 /-- **A jump table read through cell `x` from slot `first` lands in the tables**: the cell holds
-`g` to a selector `j`, slot `first + j` one of the tables'. -/
-def SelIn (x first : ℕ) : Prop := ∃ j, X.M (X.fp + x) = ofK (g ^ j) ∧ first + j < X.W.slots.size
+`g` to a selector `j`, slot `first + j` one of the tables' and written. -/
+def SelIn (x first : ℕ) : Prop :=
+  ∃ j, X.M (X.fp + x) = ofK (g ^ j) ∧ first + j < X.W.slots.size ∧ X.tab (first + j)
+
+/-- The `n` slots from `first` on are of the tables and written. -/
+def TabIn (first n : ℕ) : Prop := first + n ≤ X.W.slots.size ∧ ∀ i < n, X.tab (first + i)
+
+/-- **The function may call `g`**, on the condition cell `oc`: entered, the slots `g` finds are written. -/
+def CallTab (oc : Option Cell) (g : FnId) : Prop :=
+  (∀ c, oc = some c → X.M (X.fp + c) ≠ 0) → ∀ s, X.W.slots.sees (X.W.slots.keys.fn g) s = true → X.tab s
 
 end IW
 

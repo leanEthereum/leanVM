@@ -135,7 +135,16 @@ theorem InB.chain {h : List LHint} {join x entry one sfp : Cell} {firsts : List 
     fun g hg => hb.2.2.1 g (by simp [loopNexts, loopNextsStages_sub hst g (loopNextsArms_sub hpa g hg)]),
     fun t ht => hb.2.2.2 t (by simp [tablesOf, tablesStages_sub firsts hst t (tablesArms_sub hpa t ht)])⟩
 
-variable (X) (ck : List (Opcode → ℕ)) (kret khalt : Prop)
+variable (X)
+
+open Classical in
+/-- The calls after which the callee finds its slots written (`CallTab`), for `callsL`. -/
+noncomputable def okT (oc : Option Cell) (g : FnId) : Bool := decide (X.CallTab oc g)
+
+variable {X} in
+theorem okT_iff {oc : Option Cell} {g : FnId} : X.okT oc g = true ↔ X.CallTab oc g := by simp [okT]
+
+variable (ck : List (Opcode → ℕ)) (kret khalt : Prop)
 
 /-- **What the block induction rests on**, at one instance. -/
 structure BodyHyps : Prop where
@@ -161,14 +170,14 @@ structure BodyHyps : Prop where
     (∀ t ∈ tablesOf [.chain h join x entry one sfp firsts stages], t ∈ tablesOf X.pf.fn.body) →
     (∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin kret khalt pa) →
     X.TS ck X.Fin kret khalt (.chain h join x entry one sfp firsts stages)
-  call : ∀ (h : List LHint) (c : CallSite), c ∈ callSites X.pf.fn.body →
+  call : ∀ (h : List LHint) (c : CallSite), c ∈ callSites X.pf.fn.body → X.CallTab (some c.oc) c.callee →
     X.TS ck X.Fin kret khalt (.call h c)
   loop : ∀ (h : List LHint) (callee : FnId) (nfp entry oc one : Cell) (args : List Cell)
     (consts : List (ℕ × ℕ × ℕ × ℕ)), callee ∈ loopNexts X.pf.fn.body →
     X.TS ck X.Fin kret khalt (.loopNext h callee nfp entry oc one args consts)
   disp : ∀ (h : List LHint) (callees : List FnId) (nfp joinCell x entry one : Cell) (first : ℕ)
     (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
-    (first, callees.map some) ∈ tablesOf X.pf.fn.body →
+    (first, callees.map some) ∈ tablesOf X.pf.fn.body → (∀ g ∈ callees, X.CallTab none g) →
     X.TS ck X.Fin kret khalt (.dispatch h callees nfp joinCell x entry one first args rets)
   halt : ∀ (h : List LHint) (one dest : Cell), X.TS ck X.Fin kret khalt (.halt h one dest)
 
@@ -176,50 +185,61 @@ variable {X ck kret khalt}
 
 mutual
 /-- **A placed statement of the function runs tracked.** -/
-theorem stmt_tracked (H : X.BodyHyps ck kret khalt) : ∀ s : PStmt, X.InB [s] → X.TS ck X.Fin kret khalt s
-  | .op h o, _ => ts_op X H.ok H.op ck X.Fin kret khalt h o
-  | .ite h c bdest sfp zero hasElse edest one nonzero, hb =>
-      H.ite h c bdest sfp zero hasElse edest one nonzero (block_tracked H zero hb.ite.1)
-        (block_tracked H nonzero hb.ite.2)
-  | .chain h join x entry one sfp firsts stages, hb =>
-      H.chain h join x entry one sfp firsts stages hb.2.2.2 (stages_tracked H stages hb.chain)
-  | .call h c, hb => H.call h c (hb.1 c (by simp [callSites]))
-  | .loopNext h callee nfp entry oc one args consts, hb =>
+theorem stmt_tracked (H : X.BodyHyps ck kret khalt) : ∀ s : PStmt, X.InB [s] → s.callsB X.okT = true →
+    X.TS ck X.Fin kret khalt s
+  | .op h o, _, _ => ts_op X H.ok H.op ck X.Fin kret khalt h o
+  | .ite h c bdest sfp zero hasElse edest one nonzero, hb, hc => by
+      simp only [PStmt.callsB, Bool.and_eq_true] at hc
+      exact H.ite h c bdest sfp zero hasElse edest one nonzero (block_tracked H zero hb.ite.1 hc.1)
+        (block_tracked H nonzero hb.ite.2 hc.2)
+  | .chain h join x entry one sfp firsts stages, hb, hc =>
+      H.chain h join x entry one sfp firsts stages hb.2.2.2 (stages_tracked H stages hb.chain hc)
+  | .call h c, hb, hc => H.call h c (hb.1 c (by simp [callSites])) (okT_iff.mp hc)
+  | .loopNext h callee nfp entry oc one args consts, hb, _ =>
       H.loop h callee nfp entry oc one args consts (hb.2.2.1 _ (by simp [loopNexts]))
-  | .dispatch h callees nfp joinCell x entry one first args rets, hb =>
+  | .dispatch h callees nfp joinCell x entry one first args rets, hb, hc =>
       H.disp h callees nfp joinCell x entry one first args rets (hb.2.1 _ (by simp [dispatchSites]))
-        (hb.2.2.2 _ (by simp [tablesOf]))
-  | .ret h one, _ => ts_ret X H.ok H.head H.jump ck kret khalt H.ret H.fnx H.frets h one
-  | .halt h one dest, _ => H.halt h one dest
+        (hb.2.2.2 _ (by simp [tablesOf])) fun g hg => okT_iff.mp (List.all_eq_true.mp hc g hg)
+  | .ret h one, _, _ => ts_ret X H.ok H.head H.jump ck kret khalt H.ret H.fnx H.frets h one
+  | .halt h one dest, _, _ => H.halt h one dest
 
 /-- **A placed block of the function runs tracked.** -/
-theorem block_tracked (H : X.BodyHyps ck kret khalt) : ∀ ps : List PStmt, X.InB ps → X.TL ck X.Fin kret khalt ps
-  | [], _ => tl_nil X H.ok H.drain ck X.Fin kret khalt
-  | s :: ss, hb => tl_cons X H.ok H.drain (stmt_tracked H s hb.cons.1) (block_tracked H ss hb.cons.2)
+theorem block_tracked (H : X.BodyHyps ck kret khalt) : ∀ ps : List PStmt, X.InB ps → callsL X.okT ps = true →
+    X.TL ck X.Fin kret khalt ps
+  | [], _, _ => tl_nil X H.ok H.drain ck X.Fin kret khalt
+  | s :: ss, hb, hc => by
+      simp only [callsL, Bool.and_eq_true] at hc
+      exact tl_cons X H.ok H.drain (stmt_tracked H s hb.cons.1 hc.1) (block_tracked H ss hb.cons.2 hc.2)
 
 /-- The arms' blocks of a chain's stages run tracked. -/
 theorem stages_tracked (H : X.BodyHyps ck kret khalt) :
-    ∀ sts : List (List (List PStmt)), (∀ st ∈ sts, ∀ pa ∈ st, X.InB pa) →
+    ∀ sts : List (List (List PStmt)), (∀ st ∈ sts, ∀ pa ∈ st, X.InB pa) → callsSg X.okT sts = true →
       ∀ st ∈ sts, ∀ pa ∈ st, X.TL ck X.Fin kret khalt pa
-  | [], _ => fun _ h => nomatch h
-  | st :: sts, hb => fun st' hst => by
+  | [], _, _ => fun _ h => nomatch h
+  | st :: sts, hb, hc => fun st' hst => by
+      simp only [callsSg, Bool.and_eq_true] at hc
       rcases List.mem_cons.mp hst with h | h
-      · rw [h]; exact arms_tracked H st (hb st List.mem_cons_self)
-      · exact stages_tracked H sts (fun st'' h'' => hb st'' (List.mem_cons_of_mem _ h'')) st' h
+      · rw [h]; exact arms_tracked H st (hb st List.mem_cons_self) hc.1
+      · exact stages_tracked H sts (fun st'' h'' => hb st'' (List.mem_cons_of_mem _ h'')) hc.2 st' h
 
 /-- A stage's arms' blocks run tracked. -/
 theorem arms_tracked (H : X.BodyHyps ck kret khalt) :
-    ∀ pas : List (List PStmt), (∀ pa ∈ pas, X.InB pa) → ∀ pa ∈ pas, X.TL ck X.Fin kret khalt pa
-  | [], _ => fun _ h => nomatch h
-  | pa :: pas, hb => fun pa' hpa => by
+    ∀ pas : List (List PStmt), (∀ pa ∈ pas, X.InB pa) → callsA X.okT pas = true →
+      ∀ pa ∈ pas, X.TL ck X.Fin kret khalt pa
+  | [], _, _ => fun _ h => nomatch h
+  | pa :: pas, hb, hc => fun pa' hpa => by
+      simp only [callsA, Bool.and_eq_true] at hc
       rcases List.mem_cons.mp hpa with h | h
-      · rw [h]; exact block_tracked H pa (hb pa List.mem_cons_self)
-      · exact arms_tracked H pas (fun p hp => hb p (List.mem_cons_of_mem _ hp)) pa' h
+      · rw [h]; exact block_tracked H pa (hb pa List.mem_cons_self) hc.1
+      · exact arms_tracked H pas (fun p hp => hb p (List.mem_cons_of_mem _ hp)) hc.2 pa' h
 end
 
-/-- **The function's body runs tracked.** -/
-theorem body_tracked (H : X.BodyHyps ck kret khalt) : X.TL ck X.Fin kret khalt X.pf.fn.body :=
-  block_tracked H _ ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
+theorem InB.body : X.InB X.pf.fn.body := ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
+
+/-- **The function's body runs tracked**, each call's callee finding its slots written. -/
+theorem body_tracked (H : X.BodyHyps ck kret khalt) (hc : callsL X.okT X.pf.fn.body = true) :
+    X.TL ck X.Fin kret khalt X.pf.fn.body :=
+  block_tracked H _ .body hc
 
 end IW
 

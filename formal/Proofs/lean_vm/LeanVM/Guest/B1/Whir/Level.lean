@@ -22,6 +22,7 @@ public import LeanVM.Guest.B1.Fs.PlainRoundP
 public import LeanVM.Guest.B1.Merkle.Meaning
 public import LeanVM.Protocol.OpenDecode
 import LeanVM.Guest.B1.Whir.QOpen
+import LeanVM.Guest.B1.Opening.QueriesFns
 import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -331,26 +332,26 @@ theorem open_at {os : List Opening} {qs : List ℕ} (hidx : os.map (·.leafIndex
 /-! ## The level's queries -/
 
 /-- **`level_queries`, unfolded** (`lq_unfold`), the frame's values named: at challenges `alphas`
-read at the second argument, the eq table the `opening_queries` call reads holds them. -/
+read at the second argument, what the `opening_queries` call folds by is their (`FoldTabAt`). -/
 theorem lq_unfold_named {V : FrameMap} (hU : UnfoldsV rd C V) {name : FnId}
     {q base folds leaf d cd mu fin : ℕ} (hf : FnIs name (osParams 6) (lqBody q base folds leaf d cd mu fin))
     (hq1 : q < u128Bound) (hc1 : 2 ^ (cd + 1) < u128Bound) (hfo : 1 ≤ folds) (hfo' : folds < 7)
-    (hq : digitsVal (osPowDigits q) 1 = q) {alphas : List E} (hal : alphas.length = folds)
+    (hb6 : base = 1 → folds = 6) (hq : digitsVal (osPowDigits q) 1 = q) {alphas : List E} (hal : alphas.length = folds)
     {args rets : List E} (hc : C name args rets) (hA : ReadsAt rd (args.getD 1 0) alphas) :
     let σ := V name args rets
     ∃ cap flags capL flagsL eqw nG oddG nLast r0 r1 : E,
-      σ (.n (lqCap (eqEnd folds))) = cap ∧
+      σ (.n (lqCap (lqTabEnd base folds))) = cap ∧
       (lqOqArgsV q base folds cd).map σ =
         [capL, flagsL, eqw, args.getD 3 0, args.getD 5 0, nG, oddG, nLast, args.getD 4 0] ∧
       C (merkleCapName cd) [cap, flags] [r0, r1] ∧
       capL = cap * gen ^ 2 ^ (cd + 1) ∧ flagsL = flags * gen ^ 2 ^ cd ∧
-      EqwAt rd eqw alphas ∧ nG = gen ^ lqIters q base ∧ oddG = gen ^ lqOdd q base ∧ nLast = gen ^ (q - 1) ∧
+      FoldTabAt rd base eqw alphas ∧ nG = gen ^ lqIters q base ∧ oddG = gen ^ lqOdd q base ∧ nLast = gen ^ (q - 1) ∧
       C (oqName base folds leaf (d - cd)) ((lqOqArgsV q base folds cd).map σ) [] ∧
       (fin = 1 → C (finalFoldsName mu) [args.getD 3 0, args.getD 2 0, gen ^ q] []) ∧
       rets = [r0, r1, args.getD 0 0 ^ q] := by
   intro σ
   obtain ⟨hp, heq, hcap, hcl, hfl, hit, hodd, hlast, hoq, hff, hret⟩ :=
-    lq_unfold hU hf hq1 hc1 hfo hfo' hq hc
+    lq_unfold hU hf hq1 hc1 hfo hfo' hb6 hq hc
   have hp' : ∀ i < 6, σ (.n i) = args.getD i 0 := hp
   have hm : (lqOqArgsV q base folds cd).map σ =
       [σ (.n (lqCapL q base folds cd)), σ (.n (lqFlagsL q base folds cd)),
@@ -427,7 +428,10 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
   set Vq := V (osQueriesName c lvl lv) A R with hVq
   obtain ⟨cap, flags, capL, flagsL, eqw, nG, oddG, nLast, r0', r1', hcapv, hargs, hcapC,
     hcl, hfl, heqw, hnG, hoddG, hlast, hoq, hff, hret⟩ :=
-    lq_unfold_named hU hlq hqu hc1 hf1 hf7 hpwQ hal hC hA1
+    lq_unfold_named hU hlq hqu hc1 hf1 hf7 (fun hb ↦ by
+      rcases (oqSide_all _ hsh.1).1 with ⟨-, h⟩ | ⟨h, -⟩
+      · exact hsf.symm.trans h
+      · exact absurd (hbase.symm.trans h) (by omega)) hpwQ hal hC hA1
   have hret' := hR.symm.trans hret
   simp only [List.cons.injEq, and_true] at hret'
   obtain ⟨e0, e1, e2⟩ := hret'
@@ -470,7 +474,7 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
   obtain ⟨hidx, hop, hag, hfold, hz⟩ :=
     queries_open hm2 hcl hfl hcapM hroot hcd2 (by omega) (by rw [hbase]; exact hb1)
       (lt_of_le_of_lt hq11 (by decide)) hlen qs hqs hq64
-      (fun s hs ↦ (hpos s hs).1) (by rw [hal, hsf]) heqw
+      (fun s hs ↦ (hpos s hs).1) (by rw [hal, hsf]) (by rw [hbase]; exact heqw)
   have hLW : os = (List.range lv.queries).map fun s ↦
       toOpening rd cap lv.capDepth (sh.pd + lv.capDepth)
         (osOpenedAt ws (osQPos rd (A.getD 3 0) s)) := by

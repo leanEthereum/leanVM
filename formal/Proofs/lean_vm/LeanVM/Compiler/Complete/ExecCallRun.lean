@@ -197,7 +197,7 @@ theorem WInv.bump {en : List Ev} {nb nxt nxt' : ℕ} {st st' : MSt} {a a' : Trac
   cur s := by rw [hc]; exact hI.cur s
   bufs := by rw [hbq, hcq]; exact hI.bufs
   hq := hhq
-  tables s hs := hg _ (hI.tables s hs)
+  tables s hs ht := hg _ (hI.tables s hs ht)
   pfx := hI.pfx
   last c h := hI.last c (hcur ▸ h)
 
@@ -206,7 +206,7 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
     (hj : o.isJump = false) (hh : Holds X.L (X.pc0 + pos) (addressOfIndex X.fp) (X.Γ.R o))
     (hsel : ∀ x first dst, o = .slot x first dst → X.SelIn x first)
     {a a1 : Track} (hH : HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a1)
-    {st st' : MSt} (hm : MInv X.M X.fp st a1) (htab : ∀ s < X.W.slots.size, a1.W (X.W.layout.tablesBase + s))
+    {st st' : MSt} (hm : MInv X.M X.fp st a1) (htab : ∀ s < X.W.slots.size, X.tab s → a1.W (X.W.layout.tablesBase + s))
     (h : opIn X.cx none st o = some st') :
     ∃ a2, TSeg X.prog X.L X.C 1 (X.pc0 + pos) X.fp a (X.pc0 + pos + 1) X.fp a2 ∧
       LeanVM.Compiler.Grows a1 a2 ∧ a2.next = a1.next ∧ a2.cur = a1.cur ∧ MInv X.M X.fp st' a2 ∧
@@ -247,7 +247,7 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
       ∀ b, (X.M (X.fp + x)).limb 0 * g ^ o2 = g ^ b → b < maxCells → a1.W b := by
     intro x first dst o2 e1 e2 b hb hbl
     subst e1 e2
-    obtain ⟨j, hjx, hjl⟩ := hsel x first dst rfl
+    obtain ⟨j, hjx, hjl, hjt⟩ := hsel x first dst rfl
     obtain ⟨-, e2', -, -⟩ := hspec
     have ht := hX.tablesU _ hjl
     have hge : g ^ b = g ^ (X.W.layout.tablesBase + (first + j)) := by
@@ -260,7 +260,7 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
     have hbe : b = X.W.layout.tablesBase + (first + j) :=
       gpow_inj (by omega) (by omega) hge
     rw [hbe]
-    exact htab _ hjl
+    exact htab _ hjl hjt
   have hjump : ∀ c d f, op = .jump c d f → X.M (X.fp + c) ≠ 0 →
       ∃ k < maxCells, (X.M (X.fp + f)).limb 0 = g ^ k := by
     intro c d f e
@@ -288,7 +288,7 @@ theorem Ok.seg_run_m (hX : X.Ok) : ∀ (o : LOp) (os : List LOp) (pos : ℕ) {a 
     (o :: os).foldlM (opIn X.cx none) st = some st' →
     HintsAt X.C X.M X.U X.fp a ((X.C.hints[X.pc0 + pos]?).getD []) a1 →
     LeanVM.Compiler.Grows a a1 → MInv X.M X.fp st a1 →
-    (∀ s < X.W.slots.size, a1.W (X.W.layout.tablesBase + s)) →
+    (∀ s < X.W.slots.size, X.tab s → a1.W (X.W.layout.tablesBase + s)) →
     ∃ a2, TSeg X.prog X.L X.C (os.length + 1) (X.pc0 + pos) X.fp a (X.pc0 + (pos + 1 + os.length)) X.fp a2 ∧
       LeanVM.Compiler.Grows a1 a2 ∧ a2.next = a1.next ∧ a2.cur = a1.cur ∧ MInv X.M X.fp st' a2 ∧
       ∀ i < os.length + 1, ∃ b1 b2 op, X.C.ops[X.pc0 + (pos + i)]? = some op ∧
@@ -327,7 +327,7 @@ theorem Ok.seg_run_m (hX : X.Ok) : ∀ (o : LOp) (os : List LOp) (pos : ℕ) {a 
         (fun x hx => hsl x (by simp [hx]))
         (by simp only [List.foldlM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff]; exact hf)
         (hX.noHint hpos1 hnh0 a2) (fun _ h => h)
-        hm2 (fun s h => hg2 _ (htab s h))
+        hm2 (fun s h ht => hg2 _ (htab s h ht))
       refine ⟨a3, ?_, fun c h => hg3 c (hg2 c h), by rw [hn3, hn], by rw [hc3, hc], hm3, fun i hi => ?_⟩
       swap
       · rcases i with _ | i
@@ -441,7 +441,7 @@ theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : 
       have : o' ∈ callTail c := by rw [hct]; exact h'
       subst e
       simp [callTail] at this)
-    hfold hH4 (fun _ h => hg4 _ (hg3 _ h)) hm4 (fun s h => hg4 _ (hg3 _ (hI2.tables s h)))
+    hfold hH4 (fun _ h => hg4 _ (hg3 _ h)) hm4 (fun s h ht => hg4 _ (hg3 _ (hI2.tables s h ht)))
   have hq : SameQ st3 (storesSt c st4) :=
     (show SameQ st3 ({ st3 with res := true }.add c.nfp) from ⟨rfl, rfl, rfl, rfl⟩).trans
       (foldlM_sameQ _ hfold)
@@ -629,7 +629,7 @@ theorem Ok.call_post (hX : X.Ok) {c : CallSite} {pos' : ℕ} {en : List Ev} {e :
             subst e; simp [callRets] at this)
           (by unfold callRets at hcr; rw [← hcr]; exact hf7)
           (hX.noHint hpos' (by simpa using hnh 0 (by omega)) aJ) (fun _ h => h) hm6'
-          (fun s h => hgJ _ (hI.tables s h))
+          (fun s h ht => hgJ _ (hI.tables s h ht))
         refine ⟨aR, ?_, hg, hn, hc, hm⟩
         rw [← hlen, show X.pc0 + (pos' + (os.length + 1)) = X.pc0 + (pos' + 1 + os.length) by omega]
         exact hs

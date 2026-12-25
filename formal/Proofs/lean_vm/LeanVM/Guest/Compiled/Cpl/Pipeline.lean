@@ -65,7 +65,7 @@ theorem hintsG_spec {j : ℕ} (hj : j < guestTraced.length) : HintsOk j (placedG
 /-! ## The assembled code -/
 
 omit checks in
-theorem assemble_code_dropHints (fns : List Lowered) (slots : Array KVal) :
+theorem assemble_code_dropHints (fns : List Lowered) (slots : Slots) :
     (Compiler.assemble (fns.map Lowered.dropHints) slots).code = (Compiler.assemble fns slots).code := by
   simp only [assemble_def, withTables_dropHints, layout_dropHints]
   apply Array.toList_inj.mp
@@ -97,7 +97,7 @@ theorem assembleAt_flatten (l : Layout) (size : ℕ) (fns : List Lowered) :
   exact rangesFrom_flatten l _ fns 0 [] (by rw [assembleAt_code]; rfl) rfl
 
 omit [GuestChecks] in
-theorem assemble_offsets {fns : List Lowered} {slots : Array KVal}
+theorem assemble_offsets {fns : List Lowered} {slots : Slots}
     (h : (Compiler.assemble fns slots).toFunctions.all (fun cf => cf.chunks.all (·.all offsetsOkB)) = true) :
     (Compiler.assemble fns slots).code.all offsetsOkB = true := by
   rw [← Array.all_toList, assemble_def, ← assembleAt_flatten, List.all_flatMap]

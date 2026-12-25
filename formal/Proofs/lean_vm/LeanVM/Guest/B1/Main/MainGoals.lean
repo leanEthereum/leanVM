@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Main.DigestCells
 public import LeanVM.Guest.ClaimCells
+import Mathlib.Data.List.GetD
 
 /-!
 # `main`'s honest run
@@ -24,11 +25,10 @@ For a statement `s` held by a witness `w` under the IV `iv`:
   of `da_digests` the node publishes (`daPick`);
 * `hW c`: the running count before child `c`, the raw claims first, then each child's claims
   (its leanXMSS, leanSPHINCS claims);
-* the coverage table's word at each slot is `g` to the global index of the claim that takes it
-  (`hMarkX`, `hMarkS`): the claims are numbered the raw leanXMSS ones, the raw leanSPHINCS ones,
-  then child by child;
-* the tables hold the declared claims then the duplicates, a claim its five cells
-  (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`), `da_digests` the children's DA digests
+* the tables hold the declared claims then the duplicates, a slot (`slotRows`) its claim's five cells
+  (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`) then `MARK` times `g` to the global index of
+  the claim that takes it (`hMarkX`, `hMarkS`): the claims are numbered the raw leanXMSS ones, the raw
+  leanSPHINCS ones, then child by child; `da_digests` the children's DA digests
   then the own one (`hOwnDa`), the children's buffers their statements' digests, fresh claims and
   deferred claims;
 * a claim list's digest is its cells' (`xmssList_cells`, `sphincsList_cells`).
@@ -40,6 +40,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Prover (daPick)
 open LeanVM.Core.Value.Keccak (cellsBytes)
+open LeanVM.Guest.B1.Digest (claimCells slotCells markE SlotsAt)
 
 @[expose] public section
 
@@ -90,12 +91,15 @@ def hMarkS (k : ℕ) : ℕ :=
   else let p := segOf (w.children.map (·.statement.claims.sphincs.length)) (k - (hRawS s w).length)
     hW s w p.1 + hEx w p.1 + (if hMonoS s w p.1 then 0 else p.2)
 
-/-- **The coverage table's words**: each slot's taker's mark, region by region. -/
-def hCover : List E :=
-  ((List.range (s.claims.xmss ++ (xPlan s w).duplicates).length).map fun t =>
-      gen ^ hMarkX s w ((slotsOf (xPlan s w)).idxOf t)) ++
-    ((List.range (s.claims.sphincs ++ (sPlan s w).duplicates).length).map fun t =>
-      gen ^ hMarkS s w ((slotsOf (sPlan s w)).idxOf t))
+/-- **A claim table's words**: at slot `t`, its claim's cells `f`, then its mark `mk t`. -/
+def slotRows {α : Type} (f : α → Claim) (mk : ℕ → E) (l : List α) : List E :=
+  l.zipIdx.flatMap fun p ↦ (f p.1).toList ++ [mk p.2]
+
+/-- **The mark of the leanXMSS region's slot `t`**, its taker's. -/
+def hSlotX (t : ℕ) : E := markE * gen ^ hMarkX s w ((slotsOf (xPlan s w)).idxOf t)
+
+/-- **The mark of the leanSPHINCS region's slot `t`**, its taker's. -/
+def hSlotS (t : ℕ) : E := markE * gen ^ hMarkS s w ((slotsOf (sPlan s w)).idxOf t)
 
 /-! ## The oracle and the buffers -/
 
@@ -129,14 +133,13 @@ def hData : MainData where
 
 /-- **`main`'s honest buffers' words**, in allocation order. -/
 def hOwn : List (List E) :=
-  [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap (·.toClaim.toList),
-    (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap (·.toClaim.toList),
-    hCover s w,
+  [slotRows LeanXmssClaim.toClaim (hSlotX s w) (s.claims.xmss ++ (xPlan s w).duplicates),
+    slotRows LeanSphincsClaim.toClaim (hSlotS s w) (s.claims.sphincs ++ (sPlan s w).duplicates),
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
     w.children.flatMap (fun c => BytecodeClaim.toWords c.freshClaim),
     w.children.flatMap (fun c => c.statement.deferredClaim.toWords),
-    (List.range (w.children.length + 1)).map (fun c => gen ^ hW s w c),
+    (List.range (w.children.length + 1)).map (fun c => markE * gen ^ hW s w c),
     s.deferredClaim.toWords]
 
 /-! ## A claim's cells -/
@@ -157,6 +160,73 @@ theorem sCells_toClaim : sCells = (·.toClaim.toList) :=
 
 /-- A claim's cells are five. -/
 theorem claimCells_length (c : Claim) : c.toList.length = 5 := by simp
+
+/-! ## A claim table's slots -/
+
+/-- Entry `w·j + i` of a flattened list of `w`-entry lists. -/
+theorem getD_flatMap_uniform {α : Type} {f : α → List E} {w : ℕ} :
+    ∀ (l : List α), (∀ a ∈ l, (f a).length = w) → ∀ j (hj : j < l.length), ∀ i < w,
+      (l.flatMap f).getD (w * j + i) 0 = (f l[j]).getD i 0
+  | [], _, j, hj, _, _ => absurd hj (by simp)
+  | a :: l, hw, j, hj, i, hi => by
+    rw [List.flatMap_cons]
+    have ha := hw a List.mem_cons_self
+    rcases j with _ | j
+    · rw [Nat.mul_zero, Nat.zero_add, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
+        List.getElem?_append_left (by omega)]
+      rfl
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [ha]; rw [Nat.mul_succ]; omega),
+        ha, show w * (j + 1) + i - w = w * j + i by rw [Nat.mul_succ]; omega,
+        ← List.getD_eq_getElem?_getD]
+      exact getD_flatMap_uniform l (fun b hb => hw b (List.mem_cons_of_mem _ hb)) j
+        (by simpa using hj) i hi
+
+section Slots
+
+variable {α : Type} {f : α → Claim} {mk : ℕ → E}
+
+theorem length_slotRow (c : Claim) (m : E) : (c.toList ++ [m]).length = slotCells := by simp
+
+theorem length_slotRows (l : List α) : (slotRows f mk l).length = slotCells * l.length := by
+  rw [slotRows, List.length_flatMap, List.map_congr_left fun p _ ↦ length_slotRow (f p.1) (mk p.2),
+    List.map_const', List.sum_replicate, List.length_zipIdx, smul_eq_mul, Nat.mul_comm]
+
+/-- A list of claims' cells are five a claim. -/
+theorem length_claimRows (l : List α) : (l.flatMap fun c ↦ (f c).toList).length = claimCells * l.length := by
+  rw [List.length_flatMap, List.map_congr_left fun c _ ↦ claimCells_length (f c), List.map_const',
+    List.sum_replicate, smul_eq_mul, Nat.mul_comm]
+
+/-- **A claim table holds at slot `t`** its claim's cells, then its mark. -/
+theorem slotRows_slot {rd : Reader} {p : E} {l : List α} (h : ReadsAt rd p (slotRows f mk l)) {t : ℕ} {c : α}
+    (ht : l[t]? = some c) :
+    (∀ i < claimCells, LoadHolds rd p (slotCells * t + i) ((f c).toList.getD i 0)) ∧
+      LoadHolds rd p (slotCells * t + claimCells) (mk t) := by
+  obtain ⟨htl, rfl⟩ := List.getElem?_eq_some_iff.mp ht
+  have hr := readsAt_flatMap_of l.zipIdx (fun a _ ↦ length_slotRow _ _) h t (by simpa using htl)
+  simp only [List.getElem_zipIdx, Nat.zero_add] at hr
+  have hl : (f l[t]).toList.length = claimCells := claimCells_length _
+  refine ⟨fun i hi ↦ ?_, ?_⟩
+  · have := hr i (by rw [length_slotRow]; exact hi.trans (by decide))
+    rw [loadHolds_mul_gen_pow, List.getElem_append_left (by omega)] at this
+    rwa [List.getD_eq_getElem _ _ (by omega)]
+  · have := hr claimCells (by rw [length_slotRow]; decide)
+    rw [loadHolds_mul_gen_pow, List.getElem_append_right (by omega)] at this
+    simpa [hl] using this
+
+/-- **A claim table holds its first claims' cells** in consecutive slots. -/
+theorem slotRows_slotsAt {rd : Reader} {p : E} {A B : List α} (h : ReadsAt rd p (slotRows f mk (A ++ B))) :
+    SlotsAt rd p (A.flatMap fun c ↦ (f c).toList) := by
+  intro i hi
+  have hlen := length_claimRows (f := f) A
+  have hj : i / claimCells < A.length := Nat.div_lt_of_lt_mul (hlen ▸ hi)
+  have hc : i % claimCells < claimCells := Nat.mod_lt _ (by decide)
+  have := (slotRows_slot h (t := i / claimCells) (c := A[i / claimCells])
+    (by rw [List.getElem?_append_left hj, List.getElem?_eq_getElem hj])).1 _ hc
+  rw [← getD_flatMap_uniform (f := fun c ↦ (f c).toList) A (fun a _ ↦ claimCells_length _) _ hj _ hc,
+    Nat.div_add_mod, List.getD_eq_getElem _ _ hi] at this
+  exact this
+
+end Slots
 
 /-- **Canonical claims' cells have zero limbs `2`.** -/
 theorem claimCells_top {α : Type} {f : α → Claim} (hf : ∀ c, Canonical (f c)) (l : List α) :

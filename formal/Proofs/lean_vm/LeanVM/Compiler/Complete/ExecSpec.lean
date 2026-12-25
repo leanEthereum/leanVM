@@ -132,8 +132,8 @@ def _root_.LeanVM.Core.Memory.Step.PlacedZero (s : Step) : Prop :=
 def _root_.LeanVM.Core.Memory.Tree.PlacedZero (P : Core.Program) (T : Tree) : Prop :=
   ∀ s ∈ T.steps P [], s.PlacedZero
 
-/-- The `SET`s of the jump tables, before `main`. -/
-def prologueOps {κ₀ : ℕ} (W : World κ₀) (op : Opcode) : ℕ := if op = .setConstant then W.slots.size else 0
+/-- The `SET`s of the jump tables before `main`. -/
+def prologueOps {κ₀ : ℕ} (W : World κ₀) (op : Opcode) : ℕ := if op = .setConstant then W.slots.early else 0
 
 /-- The re-chosen run at the temporaries `ν`. -/
 noncomputable abbrev reT {κ₀ : ℕ} (W : World κ₀) (T : Tree) (ν : ℕ → FnId → Val → V → E) :
@@ -160,7 +160,7 @@ structure ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : FnId → Bool) (hdr 
   placed : ∀ ν, (reT W T ν).PlacedZero W.core
   budget : ∀ ν, W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .mulNative +
     W.progCost keyed (reT W T ν) .setConstant + W.progCost keyed (reT W T ν) .deref +
-    W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.size ≤
+    W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.early ≤
     LeanVM.Prover.Exec.maxSteps
   ext : ∃ X : List Write, (∀ q ∈ X, (∃ i, q.1 = addressOfIndex i ∧
       (T.Data W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop) i ∨ i < 2)) ∧ M.read q.1 = some q.2) ∧
@@ -353,7 +353,7 @@ def HintTableStmt : Prop :=
     (∀ i, LeanVM.Prover.Exec.Decodable ((a.program W.logSize W.hl).instructions i)) ∧
     ∀ (streams : List (String × List (List E))) (C : LeanVM.Prover.Exec.Ctx),
       LeanVM.Prover.Exec.Ctx.of (a.program W.logSize W.hl) (advOf a streams) = .ok C →
-      (∀ i < W.slots.size, C.hints[i]? = some []) ∧
+      (∀ i < W.slots.early, C.hints[i]? = some []) ∧
       ∀ tf ∈ W.p, ∀ pf, World.PlacedAs W tf pf →
         ∃ l, W.Hinted pf l ∧
           ∀ i (h : i < l.code.size), C.hints[W.ent tf.core.id + i]? =

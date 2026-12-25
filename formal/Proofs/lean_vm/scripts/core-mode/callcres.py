@@ -654,17 +654,15 @@ def vals(r):
 # `CoreMode.stLoops`: the loops reading the proof stream past a cursor, by stable name: (caller's cell `D` holding
 # the stream, the cursor value `v`, the words `S` read past it an iteration), each its function's own
 ST_LOOPS = R.table('ST_LOOPS') or {}
-# `CoreMode.cmK`: `child_claim_list_mono`'s frame loops, their claims a frame
-CM_LOOPS = R.table('CM_LOOPS') or {}
 
 
 def st_sub(k, c):
-    """`CoreMode.stSub`: a stream-cursor loop's read `[v]·g^c`, `c < S`, a cell of the run `[ghost₀]·[0, 8192)`, or
+    """`CoreMode.stSub`: a stream-cursor loop's read `[v]·g^c`, `c < S`, a cell of the run `[ghost₀]·[0, 4096)`, or
     None."""
     p = ST_LOOPS.get(I.callee(k)) or ST_LOOPS.get(k)
     if p is None or tuple(c[0]) != ((p[1], 1),) or not c[1] < p[2]:
         return None
-    return ('sub', c, ((((I.GB, 1),), 0), 1, ('num', 0), ('num', 8192)))
+    return ('sub', c, ((((I.GB, 1),), 0), 1, ('num', 0), ('num', 4096)))
 
 
 def rc_pts(k, r):
@@ -978,9 +976,16 @@ def val_exp(body, v, lo, hi):
     return const_exp(v, lo, hi, spine_atoms(body)) or arm_exp(v, lo, hi, body)
 
 
+def mul_exp(v, lo, hi, sp):
+    """`CoreMode.mulExpS`: `v` a product of two values the spine touches through, `2^33 <= hi`, no lower bound asked."""
+    touched = {a[2] for a in sp if a[0] == 'touch'}
+    return lo == 0 and 2 ** 33 <= hi and any(a[0] == 'mul' and a[1] == v and a[2] in touched and a[3] in touched
+                                             for a in sp)
+
+
 def val_exp_r(body, v, lo, hi):
-    """`CoreMode.valExpRB`: `val_exp`, or `v` range checked on the spine (`rc_exp`)."""
-    return val_exp(body, v, lo, hi) or rc_exp(v, lo, hi, spine_atoms(body))
+    """`CoreMode.valExpRB`: `val_exp`, or `v` range checked on the spine (`rc_exp`) or a product of it (`mul_exp`)."""
+    return val_exp(body, v, lo, hi) or rc_exp(v, lo, hi, spine_atoms(body)) or mul_exp(v, lo, hi, spine_atoms(body))
 
 
 def param_exp(L, k, params, v, lo, hi):

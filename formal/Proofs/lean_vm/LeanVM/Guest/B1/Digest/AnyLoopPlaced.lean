@@ -24,8 +24,8 @@ import Mathlib.Tactic.Ring
 # The walk by hinted indices' frame loops, placed
 
 A loop's block is atoms placing nothing (`loopA_completeAtBP`); at the counter `g^q` its valuation is
-the map's of the loop body's names (`caFrame_bwdAt`, the offsets `g^(o j)` of claims `I0 + G q ..<
-I0 + G (q + 1)`), its loads the claims' coverage slots and cells and the frame's two records
+the map's of the loop body's names (`caFrame_bwdAt`, the offsets `g^(SLOT_CELLS (o j))` of claims `I0 + G q ..<
+I0 + G (q + 1)`), its loads the claims' cells and marks and the frame's two records
 (`caShapeOk`, by the kernel). `anyLoop_completeAtBP`: from the counter `g^k0` to `g^M`, by a tree
 popping the claims' indices in order.
 -/
@@ -52,7 +52,7 @@ theorem eq_map_atoms : ∀ {l : List Stmt}, l.all isAtomS = true → l = (atomsI
 /-- **A loop body's frame**: its loads are its `G` claims' and its two records', its witness hints its
 claims' indices. -/
 noncomputable def caShapeOk (m : Map CaName) (fn : Fn) (G : ℕ) : Bool :=
-  loadsB m .reg .ent CaName.off G ((List.range (2 * keccakState)).map fun i => (caSt, i))
+  loadsB m .ent CaName.off G ((List.range (2 * keccakState)).map fun i => (caSt, i))
       ((loopPre fn).filterMap B1.Stmt.loadS) &&
     idxSkelB m CaName.off G 0 ((loopPre fn).filterMap Main.Stmt.popS)
 
@@ -70,12 +70,12 @@ variable {rd : Reader}
 /-- **Frame `q` on the honest memory**: claims `I0 + G q ..< I0 + G (q + 1)` at their offsets, records `q` and
 `q + 1` at `g^c0` the states after the claims before them. -/
 theorem caFrameAt_of {κ : ℕ} (hlow : LowDef κ rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = rate * nb)
-    (hnb : 0 < nb) {c0 eP rg L N I0 B0 q : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
-    (hSB : 16 * (claimCells * I0) = rate * B0) (hmem : ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
-    (hN : I0 + G * (q + 1) ≤ N) (hx : claimCells * (I0 + G * (q + 1)) ≤ cells.length) (hL : L ≤ 2 ^ κ) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hnb : 0 < nb) {c0 eP L N I0 B0 q : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
+    (hSB : 16 * (claimCells * I0) = rate * B0) (hmem : ChildMem rd eP L N o cells (fun j => base * gen ^ j))
+    (hN : I0 + G * (q + 1) ≤ N) (hx : claimCells * (I0 + G * (q + 1)) ≤ cells.length) (hL : slotCells * L ≤ 2 ^ κ) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
     (hrec : LoopRecs rd G nb c0 I0 B0 q (q + 1) cells) :
-    CaFrameAt G nb rd (gen ^ c0) (gen ^ eP) (gen ^ rg) (base * gen ^ I0) (gen ^ (L - 1)) (gen ^ q)
-      ((List.range G).map fun j => gen ^ o (I0 + G * q + j))
+    CaFrameAt G nb rd (gen ^ c0) (gen ^ eP) (base * gen ^ I0) (gen ^ (slotCells * (L - 1))) (gen ^ q)
+      ((List.range G).map fun j => gen ^ (slotCells * o (I0 + G * q + j)))
       ((List.range (claimCells * G)).map fun i => cells.getD (claimCells * (I0 + G * q) + i) 0) := by
   have hm : base * gen ^ I0 * (gen ^ q) ^ G = base * gen ^ (I0 + G * q) := by
     rw [← pow_mul, mul_assoc, ← pow_add, Nat.mul_comm q G]
@@ -98,20 +98,19 @@ theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f 
     (hA : (loopPre fn).all isAtomS = true) (hU : (atomsIn (loopPre fn)).all atomUnplaced = true)
     (hG : 1 ≤ G) (hlink : m.checkC fn (caRef G nb f fun rd => coreProgram.Rel rd f) = true)
     (hsh : caShapeOk m fn G = true)
-    (hiff : ∀ rd k n e r b l c, coreProgram.Rel rd f [gen ^ k, n, e, r, b, l, c] [] ↔
+    (hiff : ∀ rd k n e b l c, coreProgram.Rel rd f [gen ^ k, n, e, b, l, c] [] ↔
       ∃ M, k < M ∧ n = gen ^ M ∧ (∀ j, k < j → j < M → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < M → CaFrameM G nb rd c e r b l (gen ^ j))
+        ∀ j, k ≤ j → j < M → CaFrameM G nb rd c e b l (gen ^ j))
     (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb)
-    {κ : ℕ} {Lin : Layout} {c0 eP rg L N I0 B0 M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
+    {κ : ℕ} {Lin : Layout} {c0 eP L N I0 B0 M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hSB : 16 * (claimCells * I0) = rate * B0)
     (hM : M < 2 ^ 34) (hk0 : 0 < M) (hN : I0 + G * M ≤ N) (hx : claimCells * (I0 + G * M) ≤ cells.length)
-    (hL : L ≤ 2 ^ κ) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hL : slotCells * L ≤ 2 ^ κ) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
     (hmem : ∀ rd, MemL rd Lin → LoopRecs rd G nb c0 I0 B0 0 M cells ∧
-      ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
+      ChildMem rd eP L N o cells (fun j => base * gen ^ j))
     (hRc : ∀ i < keccakState * (M + 1), RegionL Lin (c0 + i))
-    (hR2 : ∀ j < N, RegionL Lin (rg + o j))
-    (hR3 : ∀ j < N, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) :
-    CompleteAtDTBR fs cert κ f Lin [gen ^ 0, gen ^ M, gen ^ eP, gen ^ rg, base * gen ^ I0, gen ^ (L - 1),
+    (hR3 : ∀ j < N, ∀ c < slotCells, RegionL Lin (eP + slotCells * o j + c)) :
+    CompleteAtDTBR fs cert κ f Lin [gen ^ 0, gen ^ M, gen ^ eP, base * gen ^ I0, gen ^ (slotCells * (L - 1)),
         gen ^ c0] (Returns [])
       (fun rd t => t.pops coreProgram rd = idxPops o I0 (G * M)) (M * fs f + fs (tailKey f)) := by
   simp only [caShapeOk, Bool.and_eq_true] at hsh
@@ -124,17 +123,17 @@ theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f 
       exact ⟨c, g, args, by rw [(splitLoopF_eq hsl).1]; simp [loopPre, hsl]⟩
     · exact absurd hok (by simp)
   have hblk : ∀ q < M, LoopBlockInP κ fn Lin q (gen ^ M)
-      [gen ^ eP, gen ^ rg, base * gen ^ I0, gen ^ (L - 1), gen ^ c0] (idxPops o (I0 + G * q) G) := by
+      [gen ^ eP, base * gen ^ I0, gen ^ (slotCells * (L - 1)), gen ^ c0] (idxPops o (I0 + G * q) G) := by
     intro q hq rd hlow hLin
     obtain ⟨hrec, hcm⟩ := hmem rd hLin
-    have hfr : ∀ j, j < M → CaFrameAt G nb rd (gen ^ c0) (gen ^ eP) (gen ^ rg) (base * gen ^ I0)
-        (gen ^ (L - 1)) (gen ^ j) ((List.range G).map fun i => gen ^ o (I0 + G * j + i))
+    have hfr : ∀ j, j < M → CaFrameAt G nb rd (gen ^ c0) (gen ^ eP) (base * gen ^ I0)
+        (gen ^ (slotCells * (L - 1))) (gen ^ j) ((List.range G).map fun i => gen ^ (slotCells * o (I0 + G * j + i)))
         ((List.range (claimCells * G)).map fun i => cells.getD (claimCells * (I0 + G * j) + i) 0) :=
       fun j hj => caFrameAt_of hlow hB hnb hSB hcm
         (by have := Nat.mul_le_mul_left G (show j + 1 ≤ M by omega); omega)
         (le_trans (Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_left _ (by omega)) _)) hx) hL hcs
         fun i h1 h2 => hrec i (by omega) (by omega)
-    obtain ⟨ρ, h1, h2, h3, h4, h5, h6, h7, hoff, hs⟩ := caFrame_bwdAt hG (hfr q hq) (gen ^ M)
+    obtain ⟨ρ, h1, h2, h3, h4, h5, h6, hoff, hs⟩ := caFrame_bwdAt hG (hfr q hq) (gen ^ M)
     have hsat : Cmd.SatList rd ρ (caRef G nb f fun rd => coreProgram.Rel rd f).body := by
       rw [caRef, Cmd.satList_append]
       refine ⟨hs, ?_⟩
@@ -145,8 +144,8 @@ theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f 
       have hq1 : q + 1 < M := by
         by_contra hc
         exact hne (e_add_eq_zero_iff.mpr (by rw [show q + 1 = M by omega]))
-      simp only [List.map_cons, List.map_nil, Tm.eval, hnx, h2, h3, h4, h5, h6, h7]
-      refine (hiff rd (q + 1) _ _ _ _ _ _).mpr ⟨M, hq1, rfl, fun j hj hj' h => ?_,
+      simp only [List.map_cons, List.map_nil, Tm.eval, hnx, h2, h3, h4, h5, h6]
+      refine (hiff rd (q + 1) _ _ _ _ _).mpr ⟨M, hq1, rfl, fun j hj hj' h => ?_,
         fun j _ hj => ⟨_, _, hfr j hj⟩⟩
       exact absurd (gen_pow_inj' (by omega) hM h) (by omega)
     have hC : Cmd.CallsOk (coreProgram.Rel rd) rd (caRef G nb f fun rd => coreProgram.Rel rd f).body := by
@@ -156,12 +155,10 @@ theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f 
     rw [hbody, eq_map_atoms hA, holds_loopBody] at hh
     refine ⟨m.sig ρ, ?_, hh.1, fun q' hq' => ?_, ?_⟩
     · rw [hp]
-      simp only [caRef, List.map_cons, List.map_nil, h1, h2, h3, h4, h5, h6, h7]
-    · have hρoff : ∀ j < G, ρ (.off j) = gen ^ o (I0 + G * q + j) := fun j hj => by
+      simp only [caRef, List.map_cons, List.map_nil, h1, h2, h3, h4, h5, h6]
+    · have hρoff : ∀ j < G, ρ (.off j) = gen ^ (slotCells * o (I0 + G * q + j)) := fun j hj => by
         rw [hoff]; simp [List.getD_eq_getElem?_getD, hj]
-      rcases loadsB_sound hld (by rw [h5]) (by rw [h4]) hρoff hq' with ⟨j, hj, h⟩ | ⟨j, hj, c, hc, h⟩ |
-        ⟨b, hb, h, h2'⟩
-      · exact ⟨_, h, hR2 _ (by have := Nat.mul_le_mul_left G (show q + 1 ≤ M by omega); rw [Nat.mul_succ] at this; omega)⟩
+      rcases loadsB_sound hld (by rw [h4]) hρoff hq' with ⟨j, hj, c, hc, h⟩ | ⟨b, hb, h, h2'⟩
       · exact ⟨_, h, hR3 _ (by have := Nat.mul_le_mul_left G (show q + 1 ≤ M by omega); rw [Nat.mul_succ] at this; omega) c hc⟩
       · have hb' : Tm.eval ρ caSt = gen ^ (c0 + keccakState * q) := by
           rw [caSt_eval, h3, h1, ← pow_mul, ← pow_add, Nat.mul_comm q]
@@ -176,7 +173,7 @@ theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f 
       exact List.map_congr_left fun j hj => by
         rw [hoff]; simp [List.getD_eq_getElem?_getD, List.mem_range.mp hj]
   have h := loopA_completeAtBP fs cert hf hok hA hU (κ := κ) (Lin := Lin) (N := gen ^ M)
-    (rest := [gen ^ eP, gen ^ rg, base * gen ^ I0, gen ^ (L - 1), gen ^ c0]) rfl hM hblk 0 hk0
+    (rest := [gen ^ eP, base * gen ^ I0, gen ^ (slotCells * (L - 1)), gen ^ c0]) rfl hM hblk 0 hk0
   exact h.mono (by rw [Nat.sub_zero]) fun rd t ht => by
     rw [ht, Nat.sub_zero, flatMap_idxPops, Nat.mul_zero, Nat.add_zero]
 
@@ -189,23 +186,22 @@ theorem anyLoop0_ok : loopShapeF (fn% «child_claim_list_any_loop0») fn_idx% «
 /-- **`child_claim_list_any_loop0` is complete, placed, popping its claims' indices**: the big frames
 (`anyLoop_completeAtBP`). -/
 theorem anyLoop0_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} {Lin : Layout}
-    {c0 eP rg L N M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
+    {c0 eP L N M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hM : M < 2 ^ 34) (hk0 : 0 < M) (hN : claimBig * M ≤ N) (hx : claimCells * (claimBig * M) ≤ cells.length)
-    (hL : L ≤ 2 ^ κ) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hL : slotCells * L ≤ 2 ^ κ) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
     (hmem : ∀ rd, MemL rd Lin → LoopRecs rd claimBig bigBlocks c0 0 0 0 M cells ∧
-      ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
+      ChildMem rd eP L N o cells (fun j => base * gen ^ j))
     (hRc : ∀ i < keccakState * (M + 1), RegionL Lin (c0 + i))
-    (hR2 : ∀ j < N, RegionL Lin (rg + o j))
-    (hR3 : ∀ j < N, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) :
-    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_any_loop0» Lin [gen ^ 0, gen ^ M, gen ^ eP, gen ^ rg,
-        base * gen ^ 0, gen ^ (L - 1), gen ^ c0] (Returns [])
+    (hR3 : ∀ j < N, ∀ c < slotCells, RegionL Lin (eP + slotCells * o j + c)) :
+    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_any_loop0» Lin [gen ^ 0, gen ^ M, gen ^ eP,
+        base * gen ^ 0, gen ^ (slotCells * (L - 1)), gen ^ c0] (Returns [])
       (fun rd t => t.pops coreProgram rd = idxPops o 0 (claimBig * M))
       (M * fs fn_idx% «child_claim_list_any_loop0» + fs (tailKey fn_idx% «child_claim_list_any_loop0»)) :=
   anyLoop_completeAtBP fs cert (coreProgram_find?_nth (j := idx% «child_claim_list_any_loop0»)
       (f := fn% «child_claim_list_any_loop0») (by kernel_rfl))
     anyLoop0_ok.1 anyLoop0_ok.2.1 anyLoop0_ok.2.2.1 (by decide) ca_linked0 anyLoop0_ok.2.2.2
     child_claim_list_any_loop0_iff (by decide) (by decide) (by decide) hM hk0 (by omega) (by rw [Nat.zero_add]; exact hx)
-    hL hcs hmem hRc hR2 hR3
+    hL hcs hmem hRc hR3
 
 theorem anyLoop1_ok : loopShapeF (fn% «child_claim_list_any_loop1») fn_idx% «child_claim_list_any_loop1» = true ∧
     (loopPre (fn% «child_claim_list_any_loop1»)).all isAtomS = true ∧
@@ -216,16 +212,15 @@ theorem anyLoop1_ok : loopShapeF (fn% «child_claim_list_any_loop1») fn_idx% «
 /-- **`child_claim_list_any_loop1` is complete, placed, popping its claims' indices**: the groups after `a`
 big frames (`anyLoop_completeAtBP`). -/
 theorem anyLoop1_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} {Lin : Layout}
-    {c0 eP rg L N a M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
+    {c0 eP L N a M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hM : M < 2 ^ 34) (hk0 : 0 < M) (hN : claimBig * a + claimGroup * M ≤ N)
-    (hx : claimCells * (claimBig * a + claimGroup * M) ≤ cells.length) (hL : L ≤ 2 ^ κ) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hx : claimCells * (claimBig * a + claimGroup * M) ≤ cells.length) (hL : slotCells * L ≤ 2 ^ κ) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
     (hmem : ∀ rd, MemL rd Lin → LoopRecs rd claimGroup groupBlocks c0 (claimBig * a) (bigBlocks * a) 0 M cells ∧
-      ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
+      ChildMem rd eP L N o cells (fun j => base * gen ^ j))
     (hRc : ∀ i < keccakState * (M + 1), RegionL Lin (c0 + i))
-    (hR2 : ∀ j < N, RegionL Lin (rg + o j))
-    (hR3 : ∀ j < N, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) :
-    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_any_loop1» Lin [gen ^ 0, gen ^ M, gen ^ eP, gen ^ rg,
-        base * gen ^ (claimBig * a), gen ^ (L - 1), gen ^ c0] (Returns [])
+    (hR3 : ∀ j < N, ∀ c < slotCells, RegionL Lin (eP + slotCells * o j + c)) :
+    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_any_loop1» Lin [gen ^ 0, gen ^ M, gen ^ eP,
+        base * gen ^ (claimBig * a), gen ^ (slotCells * (L - 1)), gen ^ c0] (Returns [])
       (fun rd t => t.pops coreProgram rd = idxPops o (claimBig * a) (claimGroup * M))
       (M * fs fn_idx% «child_claim_list_any_loop1» + fs (tailKey fn_idx% «child_claim_list_any_loop1»)) :=
   anyLoop_completeAtBP fs cert (coreProgram_find?_nth (j := idx% «child_claim_list_any_loop1»)
@@ -233,7 +228,7 @@ theorem anyLoop1_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {�
     anyLoop1_ok.1 anyLoop1_ok.2.1 anyLoop1_ok.2.2.1 (by decide) ca_linked1 anyLoop1_ok.2.2.2
     child_claim_list_any_loop1_iff (by decide) (by decide)
     (by simp only [claimCells, claimBig, rate, bigBlocks]; ring) hM hk0
-    hN hx hL hcs hmem hRc hR2 hR3
+    hN hx hL hcs hmem hRc hR3
 
 end
 end LeanVM.Guest.B1.Digest

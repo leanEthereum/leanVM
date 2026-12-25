@@ -232,7 +232,6 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
     | exact h5 rd t _ rets hn hv' hb' hT'.1
     | exact h6 rd t _ rets hn hv' hb' hT'.1
     | exact absurd hc0 (ne_zero_of_guard (by simpa [hMV.g434] using ht))
-    | exact absurd hc0 (ne_zero_of_guard (by simpa [hMV.g106] using ht))
     | exact loop_case (n := m.nxd) H.l1 hn hv' hb' (by simpa using hMV.g62)
         (by simpa [MainIn.cnt] using hx 1 (by norm_num))
         (ne_zero_of_guard (by simpa [hMV.g61] using ht)) (by have := hB.xd; omega) (by simp)

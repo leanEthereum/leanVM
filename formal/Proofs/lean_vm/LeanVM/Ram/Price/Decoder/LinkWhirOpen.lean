@@ -140,8 +140,8 @@ theorem oqIterDR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
   simp only [Nat.mul_add] at *
   link_omega
 
-/-- A level-0 iteration's bound: its eight words, its rows' call's frame, two rows of at most
-`64` cells after at most `127` zeros, two positions. -/
+/-- A level-0 iteration's bound: its eight words, its rows' call's frame, two rows of
+`32` cells, two positions. -/
 def iter1M (cW : ℕ) (s : Guest.B1.Oq) : ℕ :=
   2 * loopQM cW s + 138 * cW + 800000
 
@@ -155,13 +155,14 @@ theorem oqIter1R_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
   have hsr : ∀ k n, k + n < 2 ^ 63 →
       Auto.LeanVM.Guest.DecodeR.siteRun.c0.price T.l0Rows k n ≤ n * 1200 + 1000 :=
     fun k n hk ↦ siteRun_le hT.l0Rows.s hk
-  have hrow : ∀ fr z k n, z < 2 ^ 64 → n ≤ 64 →
-      Auto.LeanVM.Guest.DecodeR.l0RowR.c0.price d L fr z (siteRun T.l0Rows k n) ≤
-        64 * (cW + 2100) + z * 900 + 2000 := fun fr z k n hz hn ↦ by
-    have h1 := l0RowR_le h fr hz (siteRun_lt hT.l0Rows k n)
-    rw [length_siteRun] at h1
-    exact h1.trans (Nat.add_le_add_right (Nat.add_le_add_right
-      (Nat.mul_le_mul_right (cW + 2100) hn) _) _)
+  have hcl : ∀ fr k, Auto.LeanVM.Guest.DecodeR.fwList.c0.price d L fr (siteRun T.l0Rows k 32) ≤
+      32 * (cW + 1400) + 60 := fun fr k ↦ by
+    have h1 := fwList_le h fr _ (siteRun_lt hT.l0Rows k 32)
+    rwa [length_siteRun] at h1
+  have hrow : ∀ fr k, Auto.LeanVM.Guest.DecodeR.rowOfWords.c0.price (fwList d L fr (siteRun T.l0Rows k 32)) ≤
+      32 * 2500 + 2000 := fun fr k ↦ by
+    have h1 := rowOfWords_le (fwList d L fr (siteRun T.l0Rows k 32))
+    rwa [length_fwList, length_siteRun] at h1
   have hfr : ∀ j (x₁ x₂ x₃ x₄ x₅ x₆ x₇ : E),
       frRC.price d j [x₁, x₂, x₃] [x₄, x₅, x₆, x₇] ≤ 33980 :=
     fun j _ _ _ _ _ _ _ ↦ (fr_le h j _ _ (w := 7) rfl (by omega)).trans (by omega)
@@ -177,7 +178,7 @@ theorem oqIter1R_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
   rw [Auto.LeanVM.Guest.DecodeR.oqIter1R.c0.price_eq]
   generalize Guest.DecodeR.logGTR d
     ((fwList d L fl (siteRun T.oqLoopL0 (sh * 8) 8)).toArray.getD 0 0) 128 = z at *
-  bound_by [hlq, hsr, hrow, hfr, hlg, hgd]
+  bound_by [hlq, hsr, hrow, hcl, hfr, hlg, hgd]
   bound_ops
   unfold iter1M
   simp only [length_fwList, length_siteRun] at *

@@ -57,7 +57,7 @@ def GlLQ (r : PRef) (J : Inst) : Prop :=
     ∃ a k m q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 8 < maxCells ∧ σ (.n (valf% «gkr_layer» «_loop0» "y")) = gen ^ k ∧
       σ (.n (valf% «gkr_layer» «_loop0» "bound")) = gen ^ m ∧ k < m ∧ m < 4 ∧
       LoadHolds r.img.read (σ (.n (valf% «gkr_layer» «_loop0» "head")) * σ (.n (valf% «gkr_layer» «_loop0» "y")) ^ 3) 1 (refMem r.img (a + 8) * gen ^ q) ∧
-      q + 32 * (m - k) ≤ 8192
+      q + 32 * (m - k) ≤ 4096
 
 end
 
@@ -114,7 +114,7 @@ theorem glLQ_step (hr : r.Ok) :
   suffices H : ∃ a k m q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 8 < maxCells ∧ σ (.n 0) = gen ^ k ∧
       σ (.n 1) = gen ^ m ∧ k ≤ m ∧ m < 4 ∧
       LoadHolds r.img.read (σ (.n 2) * σ (.n 0) ^ 3) 1 (refMem r.img (a + 8) * gen ^ q) ∧
-      q + 32 * (m - k) ≤ 8192 by
+      q + 32 * (m - k) ≤ 4096 by
     obtain ⟨a, k, m, q, h1, h2, h3, h4, hkm, h6, h7, h8⟩ := H
     obtain ⟨k', hk', h0'⟩ := loop_ctr_lt hr hJS hJt hfn hlp hend (hp'.trans glLoopParams_eq) h4 (by omega)
     obtain rfl : k = k' := gen_pow_inj (by omega) (by omega) (h3.symm.trans h0')

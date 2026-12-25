@@ -19,9 +19,9 @@ public import Std.Data.HashSet
 A `copy d s` (and an `assert a == b`) costs a `MUL` because its two values have cells of their
 own. When one of them, the mover, is named only from one statement `F` on, by statements of the
 block of `F` and blocks inside it, and the statements of that block from `F` to the copy are all
-atoms, the mover needs no cell of its own: placed right before `F`, it takes the cell of the other
-value (its partner) if that one is placed already, and the copy, its two values in one cell,
-emits nothing. `markJoinedLines` rewrites the trace so that placement does this:
+atoms and calls (`F` may be a fused `match` of calls), the mover needs no cell of its own: placed
+right before `F`, it takes the cell of the other value (its partner) if that one is placed already,
+and the copy, its two values in one cell, emits nothing. `markJoinedLines` rewrites the trace so that placement does this:
 
 * **run splitting**: a `Kind.cell` run is cut into the segments some statement needs in
   consecutive cells (a KECCAK's tail, cap and output runs, an `addr` run, a hint's destination);
@@ -33,12 +33,17 @@ emits nothing. `markJoinedLines` rewrites the trace so that placement does this:
   cells for a segment of several values, is made `Kind.joined` and moved to the end of the flush
   before `F`;
 * **reservation**: a partner allocated by a later flush of that run of atoms (a `Kind.cell`
-  segment, or the return area) moves to the same point, before the mover, so that it is placed
-  first.
+  segment, a sponge run or the return area) moves to the same point, before the mover, so that it is
+  placed first;
+* **targets**: a `match`'s target into which every arm copies one value, placed before the `match`, is
+  made `Kind.joined` too (`joinTargets`);
+* **the padding run** moves to where its block first takes a `0` or a `1` from the pool (`reservePad`),
+  which then takes the run's cell.
 
 `Kind.joined` placement binds the values to the partners' cells only where an atom among the
-next statements, reached through atoms only, equates each with a value placed in that cell, the
-cells consecutive, and otherwise takes the next free cells: the trace is advice. Nothing is
+next statements, reached through atoms and calls only, equates each with a value placed in that cell,
+or every arm of the `match` they end in copies that value into it, the cells consecutive, and
+otherwise takes the next free cells: the trace is advice. Nothing is
 proved of the pass or of placement: a wrong merge makes a placed function that the kernel's checks
 (`CheckT.chkBT`, `checkC`) refuse.
 -/
@@ -60,6 +65,10 @@ structure SInfo where
   /-- The index of the first event of the flush before it. -/
   start : Nat := 0
   atom : Option Atom
+  /-- A call, which returns to the statement after it. -/
+  call : Bool := false
+  /-- A fused `match` of calls. -/
+  dispatch : Bool := false
   deriving Inhabited
 
 /-- The walk of a core function with its trace, in placement's order. -/
@@ -76,6 +85,8 @@ structure WSt where
   blkStmts : Array (Array Nat) := #[#[]]
   /-- The statements naming each value, in order. -/
   names : Std.HashMap V (Array Nat) := {}
+  /-- The `match`es: the statement, and the blocks numbered during its arms, from the first to before the second. -/
+  matches_ : Array (Nat × Nat × Nat) := #[]
 
 abbrev W := StateM WSt
 
@@ -137,7 +148,8 @@ def newStmt (b : Nat) (s : Stmt) : W Nat := modifyGet fun st =>
     | _ => none
   let names := (ownVals s).foldl (fun m v => m.alter v fun o => some ((o.getD #[]).push sid))
     st.names
-  let stmts := st.stmts.push { blk := b, idx, start := st.pos, atom }
+  let stmts := st.stmts.push { blk := b, idx, start := st.pos, atom, call := s matches .call ..,
+                               dispatch := s matches .dispatch .. }
   let blkStmts := st.blkStmts.modify b (·.push sid)
   (sid, { st with stmts, blkStmts, names })
 
@@ -176,7 +188,9 @@ def walkStmt (evs : Array Event) (b : Nat) : Stmt → W Unit
   | .match_ x arms => do
     let sid ← newStmt b (.match_ x [])
     flushW evs evs.size
+    let first := (← get).parent.size
     walkArms evs b arms
+    modify fun st => { st with matches_ := st.matches_.push (sid, first, st.parent.size) }
     setEmit sid (← expectW evs isEmit)
   | s => do
     let sid ← newStmt b s
@@ -390,14 +404,15 @@ def tryJoin (o : Opts) (I : Info) (P : PSt) (aid : Nat) (m : V) : Option PSt := 
   if k == .pooled then
     let some fa := F.atom | none
     if n != 1 || !convertible I m fa then none
-  -- The run of atoms from `F`.
+  -- The run of atoms and calls from `F`, which may be a fused `match` of calls: its atoms.
   let blk := (I.w.blkStmts[B]?).getD #[]
   let win := Id.run do
     let mut win : Array (Nat × Atom) := #[]
     for sid in blk[F.idx:] do
-      match (I.w.stmts[sid]?).bind (·.atom) with
+      let some x := I.w.stmts[sid]? | break
+      match x.atom with
       | some a => win := win.push (sid, a)
-      | none => break
+      | none => if !(x.call || (sid == fid && x.dispatch)) then break
     return win.toList
   if !win.any (·.1 == aid) then none
   let F' ← I.evs[F.emit]?
@@ -423,8 +438,9 @@ def tryJoin (o : Opts) (I : Info) (P : PSt) (aid : Nat) (m : V) : Option PSt := 
               if let some (j, t, len, off', kind) := I.segOf u then
                 let R := I.segVals j t len
                 let upTo := (I.w.stmts[aid']?).any (j < ·.emit)
-                if (kind == .cell || kind == .ret) && !P.moved.contains (j, t) &&
+                if (kind == .cell || kind == .ret || kind == .joined) && !P.moved.contains (j, t) &&
                     F.start ≤ j && upTo && !R.any (fun r => P.fixed.contains r) then
+                  let kind := if kind == .joined then .cell else kind
                   let moved := P.moved.insert (j, t) (F.start, P.seq, kind)
                   P := { P with moved, seq := P.seq + 1, fixed := R.foldl (·.insert ·) P.fixed }
                   found := some (.seg j t, off', false)
@@ -439,6 +455,48 @@ def tryJoin (o : Opts) (I : Info) (P : PSt) (aid : Nat) (m : V) : Option PSt := 
     then none
   let fixed := (S ++ us.toList).foldl (·.insert ·) P.fixed
   some { P with moved := P.moved.insert (i, s) (F.start, P.seq, .joined), seq := P.seq + 1, fixed }
+
+/-- Join the targets of a `match` that every arm copies one value into, placed before it, to that value: the new plan.
+-/
+def joinTargets (I : Info) (P : PSt) (sid first last : Nat) : PSt := Id.run do
+  let some M := I.w.stmts[sid]? | return P
+  let arms := (List.range' first (last - first)).filter fun b => I.w.parent[b]? == some M.blk
+  let copies : List (List (V × V)) := arms.map fun b => ((I.w.blkStmts[b]?).getD #[]).toList.filterMap fun k =>
+    match (I.w.stmts[k]?).bind SInfo.atom with
+    | some (Atom.copy d s) => some (d, s)
+    | _ => none
+  let mut P := P
+  for (t, s) in copies.headD [] do
+    if !copies.all (·.contains (t, s)) then continue
+    let some (i, at_, n, _, k) := I.segOf t | continue
+    if k != .cell || n != 1 || P.moved.contains (i, at_) || P.fixed.contains t then continue
+    let named := ((I.w.names[t]?).getD #[]).toList
+    if !named.all fun k => sid < k && (I.w.stmts[k]?).any fun x =>
+        within I.w.parent M.blk (I.w.parent.size + 1) x.blk then continue
+    let some (_, _, key, _) := predict I P s | continue
+    if !Key.lt key (2 * M.start + 2, 0) then continue
+    P := { P with moved := P.moved.insert (i, at_) (M.start, P.seq, .joined), seq := P.seq + 1,
+                  fixed := (P.fixed.insert t).insert s }
+  return P
+
+/-- Whether placing a statement takes a `0` or a `1` from the pool, or may. -/
+def poolsPad (I : Info) (x : SInfo) : Bool :=
+  match x.atom with
+  | some (.const d c) => (c == 0 || c == 1) && (I.segOf d).any fun (_, _, _, _, k) => k == .pooled
+  | some (.copy ..) | some (.assertEq ..) | some (.assertInK ..) => true
+  | some _ => false
+  | none => true
+
+/-- Make the padding run where its block first takes one of its constants from the pool: the new plan. -/
+def reservePad (I : Info) (P : PSt) (i : Nat) : PSt := Id.run do
+  -- The statement whose flush makes the run: the innermost one around it, the last numbered.
+  let some X := I.w.stmts.findRev? fun x => x.start ≤ i && i < x.emit | return P
+  for sid in (I.w.blkStmts[X.blk]?).getD #[] do
+    let some Y := I.w.stmts[sid]? | return P
+    if X.start ≤ Y.start then return P
+    if poolsPad I Y then
+      return { P with moved := P.moved.insert (i, 0) (Y.start, P.seq, .padRun), seq := P.seq + 1 }
+  return P
 
 /-- The partners of a statement's anchors: the two values of a copy, or of an `assert ==`. -/
 def anchor (o : Opts) : Atom → Option (V × V)
@@ -481,6 +539,10 @@ def plan (o : Opts) (f : Fn) (evs : Array Event) : Option (Info × PSt) := do
           match tryJoin o I P aid y with
           | some P' => P := { P' with fixed := P'.fixed.insert x }
           | none => pure ()
+  for (sid, first, last) in w.matches_ do
+    P := joinTargets I P sid first last
+  for i in [0:evs.size] do
+    if let some (.alloc _ .padRun) := evs[i]? then P := reservePad I P i
   return (I, P)
 
 /-- What replaces each event of the trace under the plan. -/

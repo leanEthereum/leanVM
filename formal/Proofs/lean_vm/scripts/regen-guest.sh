@@ -26,7 +26,7 @@
 # The `export` step compiles the guest with the Lean back end at its fixed point (`scripts/compile-guest`:
 # `guest/compiled.txt` and its committed digest `guest/digests.txt`), which guest-export then
 # exports as the statement's program. The `programs` step writes the Lean back end's compilation of the test programs
-# (`tests/LeanVMTests/Programs/`) and the aggregation tests' snippets, which the Rust tests, the benchmark and the
+# (`tests/LeanVMTests/Programs/`), which the Rust tests, the benchmark and the
 # fixtures load. The `deployed` step writes the Lean back end's tables of the guest, which the counts read
 # (`guest-tables`: `Guest/Deployed/Data.lean`), and the decoder's places of its values (`guest-tables --decoder-inputs`,
 # then `scripts/decoder-places`: `Guest/DecoderTables/GuestPlaces*`). The `backend` step writes the Lean back end's
@@ -145,11 +145,10 @@ part_export() {
 }
 
 part_programs() {
-  # The test programs and the aggregation tests' snippets, as the Rust tests, the benchmark and the fixtures load them.
-  step "programs: the test programs compiled (guest-backend export programs, export snippets)"
+  # The test programs, as the Rust tests, the benchmark and the fixtures load them.
+  step "programs: the test programs compiled (guest-backend export programs)"
   lakebuild guest-backend
   capped .lake/build/bin/guest-backend export programs ../../../crates/prover/lean_vm_core/tests/compiled ${check[@]+"${check[@]}"}
-  capped .lake/build/bin/guest-backend export snippets ../../../crates/aggregation/snippets ${check[@]+"${check[@]}"}
 }
 
 part_core_ir() {

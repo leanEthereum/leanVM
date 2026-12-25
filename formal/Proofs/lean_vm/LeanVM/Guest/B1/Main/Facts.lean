@@ -70,21 +70,20 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   lss : σ (.n (val% «main» "lean_sphincs_slots_g")) = gen ^ (lg σ 3 + lg σ 4)
   total : σ (.n (val% «main» "n_total_g")) = gen ^ (lg σ 0 + lg σ 1 + (lg σ 3 + lg σ 4)) ∧
     lg σ 0 + lg σ 1 + (lg σ 3 + lg σ 4) < 2 ^ 32
-  /-- The counts and the coverage table's size are addresses of the memory (`assert_gpow`). -/
-  addr : ∀ v ∈ [0, 1, 2, 3, 4, 5, 24], ∃ t, LoadHolds rd (σ (.n v)) 0 t
+  /-- The counts and the number of slots are addresses of the memory (`assert_gpow`). -/
+  addr : ∀ v ∈ [0, 1, 2, 3, 4, 5, (val% «main» "n_total_g")], ∃ t, LoadHolds rd (σ (.n v)) 0 t
   exp : ExpTables rd (σ (.n (val% «main» "g_squares")))
   win : ExpWinTab rd (σ (.n (val% «main» "g_squares")))
   split : ExpSplitTab rd (σ (.n (val% «main» "g_squares")))
   xlist : ClaimListOut rd (σ (.n (val% «main» "lx_table"))) (lg σ 0) [σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1"))]
   slist : ClaimListOut rd (σ (.n (val% «main» "lean_sphincs_table"))) (lg σ 3) [σ (.n (val% «main» "sd_0")), σ (.n (val% «main» "sd_1"))]
   bytes : Sig.ByteBits rd (tabsW σ)
-  spcov : σ (.n (val% «main» "sp_cover")) = σ (.n (val% «main» "cover")) * σ (.n (val% «main» "lx_slots_g"))
-  rawx : ∀ i < lg σ 2, C fn_idx% «main_loop2» (gen ^ i :: l2Args σ) [] ∧
-    ∃ s, BelowLog (σ (.n (val% «main» "lx_slots_g"))) s ∧ LoadHolds rd (σ (.n (val% «main» "cover"))) s (gen ^ i)
-  raws : ∀ j < lg σ 5, C fn_idx% «main_loop3» (gen ^ j :: l3Args σ) [] ∧
-    ∃ s, BelowLog (σ (.n (val% «main» "lean_sphincs_slots_g"))) s ∧
-      LoadHolds rd (σ (.n (val% «main» "cover")) * (σ (.n (val% «main» "lx_slots_g")) * gen ^ s)) 0
-        (σ (.n (val% «main» "meta[2]")) * gen ^ j)
+  /-- The regions' last slots. -/
+  lxl : σ (.n (val% «main» "lx_last_g")) * gen ^ slotCells = gen ^ (slotCells * (lg σ 0 + lg σ 1))
+  lsl : σ (.n (val% «main» "lean_sphincs_last_g")) * gen ^ slotCells = gen ^ (slotCells * (lg σ 3 + lg σ 4))
+  spm : σ (.n (val% «main» "sp_marks")) = markE * gen ^ lg σ 2
+  rawx : ∀ i < lg σ 2, C fn_idx% «main_loop2» (gen ^ i :: l2Args σ) []
+  raws : ∀ j < lg σ 5, C fn_idx% «main_loop3» (gen ^ j :: l3Args σ) []
   own : σ (.n (val% «main» "own_da")) = σ (.n (val% «main» "da_digests")) * gen ^ (2 * lg σ 6)
   da : lg σ 7 = 1 →
     C fn_idx% «da_verify» [tabsW σ] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))] ∧
@@ -95,11 +94,11 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
       (digestHalves (keccak256 (cellsBytes [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")),
         E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0, ofK ((σ (.n (val% «main» "z"))).limb 2)]))).2
   daz : lg σ 7 = 0 → LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 0 ∧ LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 0
-  written0 : LoadHolds rd (σ (.n (val% «main» "written"))) 0 (gen ^ (lg σ 2 + lg σ 5))
-  children : ∀ c < lg σ 6, KidStepC C rd (σ (.n (val% «main» "written"))) (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "cover"))) (σ (.n (val% «main» "lx_slots_g")))
-    (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "sp_cover"))) (σ (.n (val% «main» "lean_sphincs_slots_g"))) (σ (.n (val% «main» "child_carried"))) (σ (.n (val% «main» "da_digests"))) (σ (.n (val% «main» "fiat_shamir_iv[0]"))) (σ (.n (val% «main» "fiat_shamir_iv[1]")))
+  written0 : LoadHolds rd (σ (.n (val% «main» "written"))) 0 (markE * gen ^ (lg σ 2 + lg σ 5))
+  children : ∀ c < lg σ 6, KidStepC C rd (σ (.n (val% «main» "written"))) (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lx_slots_g")))
+    (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "lean_sphincs_slots_g"))) (σ (.n (val% «main» "child_carried"))) (σ (.n (val% «main» "da_digests"))) (σ (.n (val% «main» "fiat_shamir_iv[0]"))) (σ (.n (val% «main» "fiat_shamir_iv[1]")))
     (σ (.n (val% «main» "child_pi"))) (σ (.n (val% «main» "g_squares"))) (σ (.n (val% «main» "child_fresh"))) (gen ^ c)
-  writtenN : LoadHolds rd (σ (.n (val% «main» "written"))) (lg σ 6) (σ (.n (val% «main» "n_total_g")))
+  writtenN : LoadHolds rd (σ (.n (val% «main» "written"))) (lg σ 6) (markE * σ (.n (val% «main» "n_total_g")))
   pick : σ (.n (val% «main» "da_pick")) = gen ^ lg σ (val% «main» "da_pick") ∧ lg σ (val% «main» "da_pick") ≤ lg σ 6 ∧ (lg σ 7 = 1 → lg σ (val% «main» "da_pick") = lg σ 6)
   picked : σ (.n (val% «main» "da")) = σ (.n (val% «main» "da_digests")) * gen ^ (2 * lg σ (val% «main» "da_pick"))
   leaf : lg σ 6 = 0 → ∀ k < 23, LoadHolds rd (σ (.n (val% «main» "defer_stmt"))) k 0
@@ -149,6 +148,9 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop3Out C rd args cl sig)
     {σ : Val} (h : Stmt.HoldsList C rd σ (Fn.body fn% «main») False (fun rs => rs = [])) :
     MainFacts C rd σ := by
+  have hexp' : ∀ a r, coreProgram.Rel rd fn_idx% «exponent_tables» a r → MeaningExponentTables rd a r := by
+    obtain ⟨κ, -, hκ, L, rfl⟩ := hm
+    exact hexp.1 hκ L
   rw [main_shape] at h
   simp only [List.append_assoc, holdsList_append] at h
   have hP := pre_ok
@@ -163,11 +165,11 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   simp only [midOk, Bool.and_eq_true, and_assoc] at hM
   simp only [leafOk, Bool.and_eq_true, and_assoc, List.all_eq_true, List.mem_range] at hL
   simp only [postOk, Bool.and_eq_true, and_assoc] at hQ
-  obtain ⟨pflat, prc, prc6, prc7, prc42, pm40, pm41, pm42, pexp, pxl, psl, pc44, pm44, pm67, pl3, pl4,
+  obtain ⟨pflat, prc, prc6, prc7, prc42, pm40, pm41, pm42, pexp, pxl, psl, pc44, pm44, pxz, psz, pcx, pxl', pcs, psl', pcm, psm, pl3, pl4,
     pm335, pm336, pa338, pc337⟩ := hP
   obtain ⟨dflat, dct, dmt, dver, -⟩ := hD
   obtain ⟨zflat, zc362, zl362, zc363, zl363⟩ := hZ
-  obtain ⟨mflat, mm381, ml381, ml5, mm385, ml386, meq, ml6, mrc, ma395, ma397, mc396,
+  obtain ⟨mflat, mm381, ml381, ml5, mm385, ml386, mcm, mmt, meq, ml6, mrc, ma395, ma397, mc396,
     mm398, mc399, mae, mm400, mm401, ma404, mc403⟩ := hM
   obtain ⟨lflat, lzero, l405, aflat, acall⟩ := hL
   obtain ⟨qflat, ql429, ql430, qsd, qc433, ql434, qe1, qc437, ql438, qe2⟩ := hQ
@@ -180,6 +182,8 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   rw [holds_ite_noRet _ _ _ noRet_mLeaf noRet_mAgg] at h
   obtain ⟨⟨-, hlz, hln⟩, h⟩ := h
   obtain ⟨hpost, -⟩ := holdsList_flat mPost qflat _ _ h
+  have hpm : ∀ s ∈ mPre ++ mMid, Stmt.Holds C rd σ s True (fun rs => rs = []) := fun s hs =>
+    (List.mem_append.mp hs).elim (hpre s) (hmid s)
   have atP := atoms_of_flat hpre
   have atM := atoms_of_flat hmid
   have atQ := atoms_of_flat hpost
@@ -217,16 +221,28 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   -- the loops
   have hguard3 := guard_soundC pl3 hpre
   have hguard4 := guard_soundC pl4 hpre
-  have h67 : σ (.n (val% «main» "sp_cover")) = σ (.n (val% «main» "cover")) * σ (.n (val% «main» "lx_slots_g")) := isMul_sound pm67 atP
+  have hxz : σ (.n (val% «main» "lx_table_size")) = gen ^ (slotCells * (lg σ 0 + lg σ 1)) := by
+    rw [mono_sound atP 40, ((List.isPerm_iff.mp pxz).map σ).prod_eq]
+    simp only [List.map_append, List.map_replicate, List.prod_append, List.prod_replicate]
+    rw [show (V.n (val% «main» "meta[0]")) = .n 0 from rfl, show (V.n (val% «main» "meta[1]")) = .n 1 from rfl, c0, c1,
+      ← mul_pow, ← pow_add, ← pow_mul, mul_comm]
+  have hsz : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (slotCells * (lg σ 3 + lg σ 4)) := by
+    rw [mono_sound atP 40, ((List.isPerm_iff.mp psz).map σ).prod_eq]
+    simp only [List.map_append, List.map_replicate, List.prod_append, List.prod_replicate]
+    rw [show (V.n (val% «main» "meta[3]")) = .n 3 from rfl, show (V.n (val% «main» "meta[4]")) = .n 4 from rfl, c3, c4,
+      ← mul_pow, ← pow_add, ← pow_mul, mul_comm]
+  have hsm : σ (.n (val% «main» "sp_marks")) = markE * gen ^ lg σ 2 := by
+    have hc : σ (.n (val% «main» "sp_marks~0")) = markE := atP _ (of_decide_eq_true pcm)
+    rw [isMul_sound psm atP, hc, c2]
   have ht44 : σ (.n (val% «main» "s44#4")) = tabsW σ := by
     rw [isMul_sound pm44 atP, const_sound pc44 atP]; rfl
   have hbytes : Sig.ByteBits rd (tabsW σ) := by
     intro v hv
-    have hw := ((hexp rd _ _).mp (hle _ _ _ (call_of_flat hpre pexp))).2.1
+    have hw := (hexp' _ _ (hle _ _ _ (call_of_flat hpre pexp))).2.1
     rw [tabsW, word_winTab, loadHolds_mul_gen_pow, word_eOfNat]
     exact hw v (lt_of_lt_of_le hv (by decide))
   refine ⟨fun v hv => ?_, ⟨l6, by omega⟩, ⟨l7, by omega⟩, h40, h41, ⟨h42', by omega⟩, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, h67, ?_, ?_, h336, ?_, ?_, ?_, ?_, ?_, ⟨lp, by omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, hsm, ?_, ?_, h336, ?_, ?_, ?_, ?_, ?_, ⟨lp, by omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hv
     rcases hv with rfl | rfl | rfl | rfl | rfl | rfl <;> exact hcl _ (by omega)
   · intro v hv
@@ -237,11 +253,11 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
       | exact ⟨_, touch_sound (prc _ (by omega)) atP⟩
   · -- the exponent tables
     have := hle _ _ _ (call_of_flat hpre pexp)
-    exact ((hexp rd _ _).mp this).1
+    exact (hexp' _ _ this).1
   · have := hle _ _ _ (call_of_flat hpre pexp)
-    exact ((hexp rd _ _).mp this).2.1
+    exact (hexp' _ _ this).2.1
   · have := hle _ _ _ (call_of_flat hpre pexp)
-    exact ((hexp rd _ _).mp this).2.2
+    exact (hexp' _ _ this).2.2
   · obtain ⟨n, hn, hng, hout⟩ :=
       hcld rd hm _ _ (hle _ _ _ (call_of_flat hpre pxl))
     rw [c0] at hng
@@ -255,28 +271,22 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     have := gen_pow_inj (by omega) (by omega) hng
     rwa [this]
   · exact hbytes
+  · have hl : σ (.n (val% «main» "lx_table_size")) = σ (.n (val% «main» "lx_last_g")) * σ (.n (val% «main» "s41#0")) :=
+      atP _ (of_decide_eq_true pxl')
+    rw [← hxz, hl, const_sound pcx atP, show word 64 0 = gen ^ slotCells from
+      word_two_pow (a := 6) (by decide)]
+  · have hl : σ (.n (val% «main» "lean_sphincs_table_size")) =
+        σ (.n (val% «main» "lean_sphincs_last_g")) * σ (.n (val% «main» "s42#0")) := atP _ (of_decide_eq_true psl')
+    rw [← hsz, hl, const_sound pcs atP, show word 64 0 = gen ^ slotCells from
+      word_two_pow (a := 6) (by decide)]
   · -- raw leanXMSS
-    refine loop_soundC (f := fn_idx% «main_loop2») (ps := l2Args σ)
-      (N := σ (.n (val% «main» "meta[2]"))) (B := fun x => C fn_idx% «main_loop2» (x :: l2Args σ) [] ∧
-        ∃ s, BelowLog (σ (.n (val% «main» "lx_slots_g"))) s ∧ LoadHolds rd (σ (.n (val% «main» "cover"))) s x)
-      (by unfold ordG; omega) c2 (fun x hx => ?_)
-      (fun hne => by simpa [l2Args] using hguard3 hne)
-    obtain ⟨h1, h2⟩ := l3_stepC hX hx
-    obtain ⟨cl, sig, hout⟩ := hX _ hx
-    obtain ⟨s, hbl, hl, -⟩ := rawX_of_out hm hout _ _ _ _ rfl
-    exact ⟨⟨h1, s, hbl, hl⟩, h2⟩
+    exact loop_soundC (f := fn_idx% «main_loop2») (ps := l2Args σ) (N := σ (.n (val% «main» "meta[2]")))
+      (B := fun x => C fn_idx% «main_loop2» (x :: l2Args σ) []) (by unfold ordG; omega) c2
+      (fun x hx => l3_stepC hX hx) (fun hne => by simpa [l2Args] using hguard3 hne)
   · -- raw leanSPHINCS
-    refine loop_soundC (f := fn_idx% «main_loop3») (ps := l3Args σ)
-      (N := σ (.n (val% «main» "meta[5]"))) (B := fun x => C fn_idx% «main_loop3» (x :: l3Args σ) [] ∧
-        ∃ s, BelowLog (σ (.n (val% «main» "lean_sphincs_slots_g"))) s ∧
-          LoadHolds rd (σ (.n (val% «main» "cover")) * (σ (.n (val% «main» "lx_slots_g")) * gen ^ s)) 0
-            (σ (.n (val% «main» "meta[2]")) * x))
-      (by unfold ordG; omega) c5 (fun x hx => ?_) (fun hne => by simpa [l3Args, ht44] using hguard4 hne)
-    obtain ⟨h1, h2⟩ := l4_stepC hS hx
-    obtain ⟨cl, sig, hout⟩ := hS _ hx
-    rw [l3Args, h67] at hout
-    obtain ⟨s, hbl, hl, -⟩ := rawS_of_out hm hout
-    exact ⟨⟨h1, s, hbl, hl⟩, h2⟩
+    exact loop_soundC (f := fn_idx% «main_loop3») (ps := l3Args σ) (N := σ (.n (val% «main» "meta[5]")))
+      (B := fun x => C fn_idx% «main_loop3» (x :: l3Args σ) []) (by unfold ordG; omega) c5
+      (fun x hx => l4_stepC hS hx) (fun hne => by simpa [l3Args, ht44] using hguard4 hne)
   · -- the direct DA check
     intro h71
     have h338 : σ (.n (val% «main» "s47#1")) = 0 := by
@@ -302,26 +312,27 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     rw [const_sound zc363 atZ, word_zero] at z1
     exact ⟨z0, z1⟩
   · have := load_sound ml381 atM
-    rwa [isMul_sound mm381 atM, c2, c5, ← pow_add] at this
+    rwa [isMul_sound mm381 atM, hsm, c5, mul_assoc, ← pow_add] at this
   · -- the children: each one's statement from `main_loop4`, its proof's check from `main_loop5`
     have hdig := loop_soundC (f := fn_idx% «main_loop4»)
-      (ps := [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "written")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "sp_cover")),
+      (ps := [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "written")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "lean_sphincs_table")),
         σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "da_digests")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "child_pi"))])
       (N := σ (.n (val% «main» "meta[6]"))) (by unfold ordG; omega) l6
-      (fun x hx => ⟨(l5_stepC hC hle hm hx).1 _ _ _ _ _ _ _ _ _ _ _ _ _ rfl, (l5_stepC hC hle hm hx).2⟩)
-      (fun hne => by simpa using guard_soundC ml5 hmid hne)
+      (fun x hx => ⟨(l5_stepC hC hle hm hx).1 _ _ _ _ _ _ _ _ _ _ _ rfl, (l5_stepC hC hle hm hx).2⟩)
+      (fun hne => by simpa using guard_soundC ml5 hpm hne)
     have hsub := loop_soundC (f := fn_idx% «main_loop5»)
       (ps := [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "g_squares")),
         σ (.n (val% «main» "child_fresh"))])
       (N := σ (.n (val% «main» "meta[6]"))) (by unfold ordG; omega) l6
       (fun x hx => ⟨(l6_stepC hC hx).1 _ _ _ _ _ _ rfl, (l6_stepC hC hx).2⟩)
-      (fun hne => by simpa using guard_soundC ml6 hmid hne)
+      (fun hne => by simpa using guard_soundC ml6 hpm hne)
     intro c hc
     obtain ⟨p0, p1, hd⟩ := hdig c hc
     obtain ⟨q0, q1, hs⟩ := hsub c hc
     exact hd.step hs
   · have := load_sound ml386 atM
-    rw [isMul_sound mm385 atM, l6, assertEq_sound meq atM] at this
+    have hc : σ (.n (val% «main» "s54#2")) = markE := atM _ (of_decide_eq_true mcm)
+    rw [isMul_sound mm385 atM, l6, assertEq_sound meq atM, isMul_sound mmt atM, hc] at this
     have := (loadHolds_mul_gen_pow rd _ (lg σ 6) 0 _).mp this
     simpa using this
   · -- with a direct DA check, the node's own slot

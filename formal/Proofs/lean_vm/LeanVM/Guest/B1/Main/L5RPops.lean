@@ -79,12 +79,11 @@ theorem l5_words_of_reads (σ : Val) {p : V} {a : ℕ} (hp : σ p = gen ^ a) {L 
 
 theorem l5_tail_args (σ : Val) :
     ([V.n (val% «main_loop4» "s20#4"), .n (val% «main_loop4» "bound"), .n (val% «main_loop4» "written"),
-      .n (val% «main_loop4» "lx_table"), .n (val% «main_loop4» "cover"), .n (val% «main_loop4» "lx_slots_g"),
-      .n (val% «main_loop4» "lean_sphincs_table"), .n (val% «main_loop4» "sp_cover"),
-      .n (val% «main_loop4» "lean_sphincs_slots_g"), .n (val% «main_loop4» "child_carried"),
+      .n (val% «main_loop4» "lx_table"), .n (val% «main_loop4» "lx_slots_g"),
+      .n (val% «main_loop4» "lean_sphincs_table"), .n (val% «main_loop4» "lean_sphincs_slots_g"), .n (val% «main_loop4» "child_carried"),
       .n (val% «main_loop4» "da_digests"), .n (val% «main_loop4» "iv_0"), .n (val% «main_loop4» "iv_1"),
       .n (val% «main_loop4» "child_pi")] : List V).map σ =
-      σ (.n (val% «main_loop4» "s20#4")) :: ((List.range 14).map V.n).tail.map σ := rfl
+      σ (.n (val% «main_loop4» "s20#4")) :: ((List.range 12).map V.n).tail.map σ := rfl
 
 end
 end LeanVM.Guest.B1.Main
@@ -382,7 +381,7 @@ theorem l5From_popsS {ex es : ℕ → ℕ} {Pxs Pss : ℕ → Tree → Prop} {px
     {defer : ℕ → List E} {da : ℕ → E × E}
     (hpx : ∀ c t, Pxs c t → t.pops coreProgram rd = px c) (hps : ∀ c t, Pss c t → t.pops coreProgram rd = ps c)
     {nk Cr D : ℕ} {rest : List E} (hnk34 : nk < 2 ^ 34) (hnk : rest.getD 0 0 = gen ^ nk)
-    (hCr : rest.getD 8 0 = gen ^ Cr) (hD : rest.getD 9 0 = gen ^ D)
+    (hCr : rest.getD 6 0 = gen ^ Cr) (hD : rest.getD 7 0 = gen ^ D)
     (hmem : ∀ c < nk, (defer c).length = 24 ∧ ReadsAt rd (gen ^ (Cr + 24 * c)) (defer c) ∧
       LoadHolds rd (gen ^ D) (2 * c) (da c).1 ∧ LoadHolds rd (gen ^ D) (2 * c + 1) (da c).2) :
     ∀ m c (t : Tree) (rets : List E), c + m = nk → t.Valid coreProgram rd (gen ^ c :: rest) rets →
@@ -408,18 +407,18 @@ theorem l5From_popsS {ex es : ℕ → ℕ} {Pxs Pss : ℕ → Tree → Prop} {px
   cases hw
   rw [l5_calls σ] at hkv
   -- the valuation
-  have hpar : ((List.range 14).map V.n).map σ = gen ^ c :: rest := by rw [← l5_params]; exact hp0
-  have pr : ∀ i (hi : i < 14), σ (.n i) = (gen ^ c :: rest).getD i 0 := by
+  have hpar : ((List.range 12).map V.n).map σ = gen ^ c :: rest := by rw [← l5_params]; exact hp0
+  have pr : ∀ i (hi : i < 12), σ (.n i) = (gen ^ c :: rest).getD i 0 := by
     intro i hi
     rw [← hpar, List.getD_eq_getElem _ _ (by simpa using hi)]
     simp
-  have hrest : ((List.range 14).map V.n).tail.map σ = rest := by
+  have hrest : ((List.range 12).map V.n).tail.map σ = rest := by
     have := congrArg List.tail hpar
     rwa [← List.map_tail] at this
   have h0 : σ (.n (val% «main_loop4» "xc")) = gen ^ c := pr 0 (by omega)
   have h1 : σ (.n (val% «main_loop4» "bound")) = gen ^ nk := (pr 1 (by omega)).trans hnk
-  have h9 : σ (.n (val% «main_loop4» "child_carried")) = gen ^ Cr := (pr 9 (by omega)).trans hCr
-  have h10 : σ (.n (val% «main_loop4» "da_digests")) = gen ^ D := (pr 10 (by omega)).trans hD
+  have h9 : σ (.n (val% «main_loop4» "child_carried")) = gen ^ Cr := (pr 7 (by omega)).trans hCr
+  have h10 : σ (.n (val% «main_loop4» "da_digests")) = gen ^ D := (pr 8 (by omega)).trans hD
   rw [l5_body, holdsList_append] at hb
   obtain ⟨hflat, hm33, hm35, hg55, hg52, ha53⟩ := l5_chk
   obtain ⟨hall, -⟩ := holdsList_flat _ hflat _ _ hb

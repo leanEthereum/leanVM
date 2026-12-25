@@ -40,7 +40,7 @@ def vsAllocVars : List ℕ :=
 
 /-- The own buffers' sizes. -/
 def vsSizes : List ℕ :=
-  [212, 8192, 6, 7, 8, 34, 30, 4, 30, 34, 34, 39, 64, 35, 63, 16, 64]
+  [212, 4096, 6, 7, 8, 34, 30, 4, 30, 34, 34, 39, 64, 35, 63, 16, 64]
 
 /-- **The allocations, by the kernel**: their values and sizes. -/
 theorem vs_allocs : vsCPre.filterMap LeanVM.Core.Memory.Stmt.allocSz =

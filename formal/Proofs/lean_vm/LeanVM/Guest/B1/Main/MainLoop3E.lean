@@ -85,9 +85,8 @@ theorem mainGoalL4RE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) 
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»))
     (h0 : (hm fs fp iv s w).nrs ≠ 0) :
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
-      [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
+      [1, gen ^ (hm fs fp iv s w).nrs, lastG ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+        B1.Digest.markE * gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       (fun rd t => t.pops coreProgram rd =
         (List.range' 0 (hRawS s w).length).flatMap (l3Pops (rawSD fs fp hn ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))))
         ∧ t.Every (ExactAt coreProgram rd))
@@ -97,18 +96,17 @@ theorem mainGoalL4RE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) 
   have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
   have hr : (hRawS s w).length < 2 ^ 34 := by omega
-  have e : ([gen ^ 0, gen ^ (hRawS s w).length, gen ^ rY s w, gen ^ (hPos iv s w fs fp 2 + rX s w),
-      gen ^ (hRawX s w).length, gen ^ hPos iv s w fs fp 1, gen ^ hTab fs fp iv s w] : List E) =
-      [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] := by
-    rw [pow_zero, pow_add (a := gen) (hPos iv s w fs fp 2), hm_tabsW]
+  have e : ([gen ^ 0, gen ^ (hRawS s w).length, gen ^ (B1.Digest.slotCells * (rY s w - 1)),
+      B1.Digest.markE * gen ^ (hRawX s w).length, gen ^ hPos iv s w fs fp 1, gen ^ hTab fs fp iv s w] : List E) =
+      [1, gen ^ (hm fs fp iv s w).nrs, lastG ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+        B1.Digest.markE * gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] := by
+    rw [pow_zero, ← lastG_eq (by omega), hm_tabsW]
     rfl
   rw [← e]
   refine B1.completeAtDTBR_of_relAtInT_on (T := fun rd t => t.pops coreProgram rd =
       (List.range' 0 (hRawS s w).length).flatMap (l3Pops (rawSD fs fp hn (hRawS s w)[0])) ∧
         t.Every (ExactAt coreProgram rd)) (fun fp' => ⟨_, fun rd hlow hL =>
-    (rawS_loopPQ fs cert (rawSD fs fp hn (hRawS s w)[0]) (by omega) hr hlow hL
+    (rawS_loopPQ fs cert (rawSD fs fp hn (hRawS s w)[0]) (by simp only [B1.Digest.slotCells]; omega) hr hlow hL
       (fun _ _ _ hw hes => main_loop3_exactAt hw hes)
       (fun _ _ _ hw hes => sp_layer_exactAt hw hes) 0 hpos fp'
       (fp' + (((hRawS s w).length - 0) * fs fn_idx% «main_loop3» + fs (tailKey fn_idx% «main_loop3»)))).relAtInPE⟩) hT
@@ -121,9 +119,8 @@ theorem mainGoalsRE_l4 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w
     {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
     (hq : ∀ rd, q.p3 rd = sRawPops s w) : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
-      [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
+      [1, gen ^ (hm fs fp iv s w).nrs, lastG ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
+        B1.Digest.markE * gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3») := fun h0 =>
   (mainGoalL4RE hn hl hS.l4 h0).mono le_rfl fun rd t h => ⟨h.1.trans (by

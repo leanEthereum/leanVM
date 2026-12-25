@@ -33,8 +33,7 @@ structure CallFit (c : Guest.Fast.OsCall) : Prop where
   folds : (Guest.B1.Whir.oqShapeAt c.sh).oq.folds ≤ 6
   base : (Guest.B1.Whir.oqShapeAt c.sh).oq.base < 2 ^ 64
 
-/-- The first path's bound: its five words, its row's call's frame, a row of at most `64`
-cells after at most `127` zeros, the position. -/
+/-- The first path's bound: its five words, its row's call's frame, its row's `32` cells, the position. -/
 def oddM (cW : ℕ) (s : Guest.B1.Oq) : ℕ :=
   queryM cW (2 * s.pd) s.pd + 2400 * s.pd + 71 * cW + 400000
 
@@ -89,13 +88,14 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
   have hsr : ∀ k n, k + n < 2 ^ 63 →
       Auto.LeanVM.Guest.DecodeR.siteRun.c0.price T.l0Row k n ≤ n * 1200 + 1000 :=
     fun k n hk ↦ siteRun_le hT.l0Row.s hk
-  have hrow : ∀ fr z k n, z < 2 ^ 64 → n ≤ 64 →
-      Auto.LeanVM.Guest.DecodeR.l0RowR.c0.price d L fr z (siteRun T.l0Row k n) ≤
-        64 * (cW + 2100) + z * 900 + 2000 := fun fr z k n hz hn ↦ by
-    have h1 := l0RowR_le h fr hz (siteRun_lt hT.l0Row k n)
-    rw [length_siteRun] at h1
-    exact h1.trans (Nat.add_le_add_right (Nat.add_le_add_right
-      (Nat.mul_le_mul_right (cW + 2100) hn) _) _)
+  have hcl : ∀ fr k, Auto.LeanVM.Guest.DecodeR.fwList.c0.price d L fr (siteRun T.l0Row k 32) ≤
+      32 * (cW + 1400) + 60 := fun fr k ↦ by
+    have h1 := fwList_le h fr _ (siteRun_lt hT.l0Row k 32)
+    rwa [length_siteRun] at h1
+  have hrow : ∀ fr k, Auto.LeanVM.Guest.DecodeR.rowOfWords.c0.price (fwList d L fr (siteRun T.l0Row k 32)) ≤
+      32 * 2500 + 2000 := fun fr k ↦ by
+    have h1 := rowOfWords_le (fwList d L fr (siteRun T.l0Row k 32))
+    rwa [length_fwList, length_siteRun] at h1
   have hfr : ∀ j (x₁ x₂ x₃ x₄ : E), frRC.price d j [x₁, x₂] [x₃, x₄] ≤ 21320 :=
     fun j _ _ _ _ ↦ (fr_le h j _ _ (w := 4) rfl (by omega)).trans (by omega)
   have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 500 :=
@@ -113,7 +113,7 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
   generalize Guest.DecodeR.logGTR d
     ((fwList d L ff (siteRun T.oqFnOdd (sh * 5) 5)).toArray.getD 0 0) 128 = z at *
   simp only [Guest.Sites.oqSibMax] at *
-  bound_with [hq, hsr, hrow, hfr, hlg, hgd]
+  bound_with [hq, hsr, hrow, hcl, hfr, hlg, hgd]
   bound_ops
   unfold oddM
   simp only [length_fwList, length_siteRun] at *

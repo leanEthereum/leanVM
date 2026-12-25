@@ -53,7 +53,7 @@ theorem claimRunR_le : ∀ (n : ℕ) (a : K), n < 2 ^ 64 →
     link_omega
   | n + 1, a, hn => by
     have ih := claimRunR_le n
-      (a * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g) (by omega)
+      (a * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g) (by omega)
     have h1 := claimFromR_le h a
     rw [Auto.LeanVM.Guest.DecodeR.claimRunR.c0.price_eq]
     simp only [show n < n + 1 by omega, ↓reduceIte]
@@ -142,7 +142,7 @@ obligations holding. **`readers_le`**: together at most `readersConst + 106·Dl 
   `kidClaims_kidsR_le`);
 * every mark's logarithm is the lane table's (`marksR_words_lane`), so the regions cost no
   fallback a slot;
-* each child's frame read at most `8192` scalars and `369` openings, their leaves of at most
+* each child's frame read at most `4096` scalars and `369` openings, their leaves of at most
   `128` words (`KidFit`, `kidRead_valid`), so its read and its walk cost at most `kidOutM`
   (`kidOutsK_price_le`: the skeleton from the bytecode's length, `926000` an opening).
 -/
@@ -308,10 +308,10 @@ theorem cursorLenR_le_scalars {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (d :
   simp only [vsPiR, List.length_append, length_wordsFromR]
   omega
 
-/-- What the bounds need of what a child's frame read: at most `8192` scalars and `369` openings,
+/-- What the bounds need of what a child's frame read: at most `4096` scalars and `369` openings,
 their leaves of at most `128` words, their positions below `2^64`. -/
 structure KidFit (r : Protocol.Compile.Read) : Prop where
-  scalars : r.scalars.length ≤ 8192
+  scalars : r.scalars.length ≤ 4096
   count : openCount r.openings ≤ 369
   openings : OpeningsFit r.openings
 
@@ -419,12 +419,13 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
   have hc := counts_valid hD hv
   have hM : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hraw := raws_le_slots hD hv
-  rw [← gLogR_replayDict hv 0, ← gLogR_replayDict hv 3, ← gLogR_replayDict hv 22,
-    ← gLogR_replayDict hv 23, ← gLogR_replayDict hv 2, ← gLogR_replayDict hv 5,
-    ← gLogR_replayDict hv 6] at hc
-  rw [← gLogR_replayDict hv 22, ← gLogR_replayDict hv 23, ← gLogR_replayDict hv 2,
+  rw [← gLogR_replayDict hv 0, ← gLogR_replayDict hv 3, ← gLogR_replayDict hv (val% «main» "lx_slots_g"),
+    ← gLogR_replayDict hv (val% «main» "lean_sphincs_slots_g"), ← gLogR_replayDict hv 2,
+    ← gLogR_replayDict hv 5, ← gLogR_replayDict hv 6] at hc
+  rw [← gLogR_replayDict hv (val% «main» "lx_slots_g"),
+    ← gLogR_replayDict hv (val% «main» "lean_sphincs_slots_g"), ← gLogR_replayDict hv 2,
     ← gLogR_replayDict hv 5] at hraw
-  obtain ⟨hs03, hs2223, hs2, hs5, hs6⟩ := hc
+  obtain ⟨hs03, hslots, hs2, hs5, hs6⟩ := hc
   -- the IV, the statement
   have e1 := decIvR_le (hR t.memory) hT.main
   have e2 := decStmtR_le (hR t.memory) hT.main
@@ -463,10 +464,10 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
         rw [gLogR_cell_replayDict hv, gLogR_cell_replayDict hv]
         exact written_mono hD hv (by rw [← gLogR_replayDict hv 6]; omega)
   have hz1 : (regionsR cellTabs (replayDict t) t.memory dlFallback).1.1.size =
-      gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 22) := by
+      gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory (val% «main» "lx_slots_g")) := by
     simp only [regionsR, size_regionR]
   have hz2 : (regionsR cellTabs (replayDict t) t.memory dlFallback).2.1.size =
-      gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 23) := by
+      gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory (val% «main» "lean_sphincs_slots_g")) := by
     simp only [regionsR, size_regionR]
   rw [hz1, hz2] at hk
   simp only [decWitR, hlen] at e3
@@ -476,8 +477,8 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
     (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
       (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0) 0) = kc at *
   generalize 2 ^ t.logMemorySize = M at *
-  generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 22) = nx at *
-  generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 23) = ns at *
+  generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory (val% «main» "lx_slots_g")) = nx at *
+  generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory (val% «main» "lean_sphincs_slots_g")) = ns at *
   generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6) = nk at *
   generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 2) = n2 at *
   generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 5) = n5 at *
@@ -490,13 +491,13 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
       omega
   generalize (nx + ns).log2 + 1 = B at *
   have p1 := Nat.mul_le_mul_left (nx + ns)
-    (show 1086 + 306 + 1800 * B + 8100 ≤ 63492 by omega)
+    (show 1086 + 306 + 1800 * B + 9700 ≤ 65092 by omega)
   have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl) hs6
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
   have p4 := Nat.mul_le_mul_left (5 * 1086 + 4000 + claimParse + 600) (show n03 ≤ M by omega)
   have p6 := Nat.mul_le_mul_right 4900000 hraw.1
   have p7 := Nat.mul_le_mul_right 5785000 hraw.2
-  have p8 := Nat.mul_le_mul_left (63492 + kidClaim + 5785000) (show nx + ns ≤ M by omega)
+  have p8 := Nat.mul_le_mul_left (65092 + kidClaim + 5785000) (show nx + ns ≤ M by omega)
   rw [Nat.mul_comm n03] at e2
   unfold readersConst readersWord kidOutM kidClaim claimParse at *
   omega

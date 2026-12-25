@@ -37,8 +37,8 @@ open LeanVM.Compiler LeanVM.Compiler.Obl LeanVM.Parameters LeanVM.Semantics Lean
 
 /-- **`exponent_tables` returns the exponent table and its window section** (B1-a). -/
 theorem expPost_B1 : ExpPost := by
-  intro rd a r h
-  have := (B1.exponent_tables_holds rd a r).mp h
+  intro κ hκ L a r h
+  have := B1.exponent_tables_holds.1 hκ L a r h
   match a, r, this with
   | [], [q], h => exact ⟨h.1, h.2.1⟩
 

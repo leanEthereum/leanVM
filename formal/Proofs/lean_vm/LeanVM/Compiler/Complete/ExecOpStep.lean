@@ -165,7 +165,7 @@ theorem WInv.sameQ {en : List Ev} {nb nxt : ℕ} {st st' : MSt} {a a' : Track}
   cur s := by rw [hc]; exact hI.cur s
   bufs := by rw [hs.2.2.1, hs.2.2.2]; exact hI.bufs
   hq := by rw [hs.1]; exact hI.hq
-  tables s h := hg _ (hI.tables s h)
+  tables s h ht := hg _ (hI.tables s h ht)
   pfx := hI.pfx
   last c h := hI.last c (hs.2.1 ▸ h)
 
@@ -488,7 +488,7 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
           ∀ b, (X.M (X.fp + x)).limb 0 * g ^ o2 = g ^ b → b < maxCells → a1.W b := by
         intro x first dst o2 e1 e2 b hb hbl
         subst e1 e2
-        obtain ⟨j, hjx, hjl⟩ := hsel x first dst rfl
+        obtain ⟨j, hjx, hjl, hjt⟩ := hsel x first dst rfl
         obtain ⟨-, e2', -, -⟩ := hspec
         have ht := hX.tablesU _ hjl
         have hge : g ^ b = g ^ (X.W.layout.tablesBase + (first + j)) := by
@@ -501,7 +501,7 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
         have hbe : b = X.W.layout.tablesBase + (first + j) :=
           gpow_inj (by omega) (by omega) hge
         rw [hbe]
-        exact hI.tables _ hjl
+        exact hI.tables _ hjl hjt
       have hjump : ∀ c d f, op = .jump c d f → X.M (X.fp + c) ≠ 0 →
           ∃ k < maxCells, (X.M (X.fp + f)).limb 0 = g ^ k := by
         intro c d f e

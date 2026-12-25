@@ -36,9 +36,9 @@ theorem program_exec_complete_of_fn (hA : FnTrackedStmt) : ProgramExecCompleteSt
 /-- **The calls run tracked** at every instance in its run. -/
 theorem ctl_stmt : CtlStmt := fun _ _ hX hE =>
   ⟨fun _ _ _ _ _ _ _ _ hm hT => IW.ts_chain_env hX hE head_tracked hm hT,
-    fun _ _ hc => IW.ts_call hX hE head_tracked IW.enter_stmt hc,
+    fun _ _ hc ht => IW.ts_call hX hE head_tracked IW.enter_stmt hc ht,
     fun _ _ _ _ _ _ _ _ hm => IW.ts_loop hX hE head_tracked IW.enter_stmt hm,
-    fun _ _ _ _ _ _ _ _ _ _ hds htb => IW.ts_disp hX hE hds htb,
+    fun _ _ _ _ _ _ _ _ _ _ hds htb ht => IW.ts_disp hX hE hds htb ht,
     fun hlp hu => IW.nxtOf_loop_end hX hE hlp hu⟩
 
 /-- **The executor's completeness on the back end's programs.** -/

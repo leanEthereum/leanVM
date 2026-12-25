@@ -102,7 +102,7 @@ theorem vsKept_at : ∀ i < vsBatched,
 
 /-- The exponent tables' words give `ExpTables`. -/
 theorem vs_expTables {rd : Reader} {sqE : ℕ} (hexp : MemL rd (vsExpLin sqE)) : ExpTables rd (ptr sqE) := by
-  have hr : ∀ o < 3052, LoadHolds rd (ptr sqE) o (expTabWord o) := by
+  have hr : ∀ o < 1260, LoadHolds rd (ptr sqE) o (expTabWord o) := by
     intro o ho
     have := hexp _ List.mem_cons_self o (by rw [length_expTabAllWords]; exact ho)
     simpa [expTabAllWords] using this

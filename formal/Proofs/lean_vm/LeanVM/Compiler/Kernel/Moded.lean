@@ -116,20 +116,23 @@ theorem tableSlotsFrom_iff : ∀ (r : List KVal) (es : List (Option FnId)), es.l
 
 /-- **`tablesB` for the kernel**: the slots as a list, their number `n`, each table's entries read
 walking the slots from its first. -/
-def tablesBK (slots : List KVal) (n : Nat) (body : List PStmt) : Bool :=
-  (tablesOf body).all fun t => decide (t.1 + t.2.length ≤ n) && tableSlotsFrom (slots.drop t.1) t.2
+def tablesBK (S : Slots) (f : FnId) (slots : List KVal) (n : Nat) (body : List PStmt) : Bool :=
+  (tablesOf body).all fun t => decide (t.1 + t.2.length ≤ n) && S.seesRun (S.keys.fn f) t.1 t.2.length &&
+    tableSlotsFrom (slots.drop t.1) t.2
 
-theorem tablesBK_eq (slots : Array KVal) (body : List PStmt) :
-    tablesBK slots.toList slots.size body = tablesB slots body := by
+theorem tablesBK_eq (S : Slots) (f : FnId) (body : List PStmt) :
+    tablesBK S f S.vals.toList S.size body = tablesB S f body := by
   unfold tablesBK tablesB
   congr 1
   funext t
-  by_cases hn : t.1 + t.2.length ≤ slots.size
+  by_cases hn : t.1 + t.2.length ≤ S.size
   · simp only [hn, decide_true, Bool.true_and]
+    congr 1
+    have hn : t.1 + t.2.length ≤ S.vals.size := hn
     rw [Bool.eq_iff_iff, tableSlotsFrom_iff _ _ (by simp; omega), List.all_eq_true]
     have hq : ∀ q : Option FnId × Nat, (match q.1 with
-        | some f => slots[t.1 + q.2]? == some (KVal.entry f)
-        | none => true) = tableSlotOk (slots.toList.drop t.1)[q.2]? q.1 := by
+        | some f => S.vals[t.1 + q.2]? == some (KVal.entry f)
+        | none => true) = tableSlotOk (S.vals.toList.drop t.1)[q.2]? q.1 := by
       intro q
       rw [List.getElem?_drop, Array.getElem?_toList]
       cases q.1 <;> rfl

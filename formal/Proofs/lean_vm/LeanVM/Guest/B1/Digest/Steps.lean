@@ -245,15 +245,20 @@ theorem loop_args {rd : Reader} {σ : Val} {atoms : List Atom} {args : List V} {
 
 /-! ## Flat blocks: atoms and calls -/
 
-/-- A statement without control flow of its own: an atom or a call. -/
+/-- A statement without control flow of its own: an atom, a call or an empty branch. -/
 def Stmt.flat : Stmt → Bool
-  | .atom _ | .call .. | .callIf .. | .dispatch .. => true
+  | .atom _ | .call .. | .callIf .. | .dispatch .. | .ite _ [] [] => true
   | _ => false
 
 theorem holds_flat_iff {C : CallRel} {rd : Reader} {σ : Val} {s : Stmt} (h : Stmt.flat s = true)
     (next : Prop) (kret : List E → Prop) :
     Stmt.Holds C rd σ s next kret ↔ Stmt.Holds C rd σ s True kret ∧ next := by
-  cases s <;> simp_all [Stmt.flat, Stmt.Holds, and_assoc]
+  match s, h with
+  | .ite c [] [], _ =>
+    simp only [Stmt.Holds, Stmt.HoldsList]
+    exact ⟨fun ⟨k, a, b⟩ => ⟨⟨k, fun _ => trivial, fun _ => trivial⟩, if h : σ c = 0 then a h else b h⟩,
+      fun ⟨⟨k, _, _⟩, h⟩ => ⟨k, fun _ => h, fun _ => h⟩⟩
+  | .atom _, _ | .call .., _ | .callIf .., _ | .dispatch .., _ => simp only [Stmt.Holds, and_assoc, and_true]
 
 /-- **A flat block holds**: each statement does, then the continuation. -/
 theorem holdsList_flat {C : CallRel} {rd : Reader} {σ : Val} :

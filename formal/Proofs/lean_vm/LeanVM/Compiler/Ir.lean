@@ -120,6 +120,11 @@ inductive LOp where
   | keccak (m0 m1 m2 m3 tail b8 cap out x0 x1 : Cell) (flags : KeccakFlags)
   deriving Inhabited
 
+/-- Whether a labelled instruction is a `JUMP`. -/
+def LOp.isJump : LOp → Bool
+  | .jump .. => true
+  | _ => false
+
 /-- An instruction and the hints that fire before it (`LInstr`). -/
 structure LInstr where
   op : LOp

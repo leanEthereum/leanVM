@@ -78,7 +78,7 @@ def LoopQ (r : PRef) (J : Inst) : Prop :=
     ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 12 < maxCells ∧ σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j < n ∧ n < 32 ∧
       LoadHolds r.img.read (σ (.n 2) * σ (.n 0)) krCap (refMem r.img (a + 12) * gen ^ q) ∧
-      q + stStep rem * (n - j) ≤ 8192
+      q + stStep rem * (n - j) ≤ 4096
 
 end
 
@@ -143,7 +143,7 @@ theorem stLoop_next {first : ℕ} (hf : first < 2) (rem : Bool) {x hg rec a3 a4 
       rw [hx, loadHolds_rec_succ, e] at h1
       exact h1
 
-theorem room_step {S q n j : ℕ} (h : j < n) (h' : q + S * (n - j) ≤ 8192) : q + S + S * (n - (j + 1)) ≤ 8192 := by
+theorem room_step {S q n j : ℕ} (h : j < n) (h' : q + S * (n - j) ≤ 4096) : q + S + S * (n - (j + 1)) ≤ 4096 := by
   have e : n - j = n - (j + 1) + 1 := by omega
   rw [e, Nat.mul_succ] at h'
   omega
@@ -211,7 +211,7 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
   suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 12 < maxCells ∧ σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧
       LoadHolds r.img.read (σ (.n 2) * σ (.n 0)) krCap (refMem r.img (a + 12) * gen ^ q) ∧
-      q + stStep rem * (n - j) ≤ 8192 by
+      q + stStep rem * (n - j) ≤ 4096 by
     obtain ⟨a, j, n, q, h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
     obtain ⟨j', hj', h0'⟩ := loop_ctr_lt hr hJS hJt (hfL ▸ hfl) hll hel hpl h4 (by omega)
     obtain rfl : j = j' := Value.gen_pow_inj (by omega) (by omega) (h3.symm.trans h0')

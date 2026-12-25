@@ -25,22 +25,22 @@ Completeness assumes two hypotheses beside `NodeRelation`, each a precise predic
 
 * **`DeployedLimits s w`, the deployed limits** of the node: its size budget (`nodeWeight`), which
   `aggregate` enforces and the guest does not. The guest's proofs take it with `NodeRelation`'s
-  at most `32` children, its signature claims held and the coverage table below `2^23`
+  at most `32` children, its signature claims held and the coverage slots below `2^20`
   (`GuestLimits`), which the budget gives.
 * **`ChildrenOk bytecode iv w`, every child one the guest accepts** (`AcceptableChild`,
   `LeanVM/Guest/AcceptableChild.lean`): besides `NodeRelation`'s conditions, a child's stack log at
-  least `20` and its proof sending at most `8192` scalars, both of which `NodeRelation`'s acceptance
+  least `20` and its proof sending at most `4096` scalars, both of which `NodeRelation`'s acceptance
   gives (`Child/Accepted.lean`); its openings agree (the guest writes each level's Merkle cap once,
   opens every query in position order and ties its path to the one before it, so two openings of one
   query step meeting at a node of the tree must give it one digest, and two at one position must be
   one), which the verifier's walk gives: it rebuilds an opening's paths from one partial tree
   (`Child/Agree.lean`). So with `NodeRelation`, `ChildrenOk` holds (`Child.acceptableChildren`).
 
-The coverage table's size (`coverageSlots`) is the number of claims made; an honest run lays it out
+The number of coverage slots (`coverageSlots`) is the number of claims made; an honest run lays it out
 by `Coverage.coveragePlan` (`planSlots`, equal to it under `SignatureClaimsHeld`:
-`B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^23` (`GuestLimits`, every count of `meta` and
-of a child's lists at most it), so below the guest's memory, which is at least `2^23` words
-(`Memory.logMem`); the deployed limits give it (`Budget/Fits.lean`'s `GuestLimits.of_limits`).
+`B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^20` (`GuestLimits`, every count of `meta` and
+of a child's lists at most it), so the slots' `SLOT_CELLS` cells each below the guest's memory, which is
+at least `2^23` words (`Memory.logMem`); the deployed limits give it (`Budget/Fits.lean`'s `GuestLimits.of_limits`).
 -/
 
 namespace LeanVM.Guest
@@ -52,7 +52,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 open Limits
 
-/-! ## The deployed limits and the coverage table -/
+/-! ## The deployed limits and the coverage slots -/
 
 /-- **The deployed limits with what `NodeRelation` adds**: at most `maxRecursions` children
 (`batch`'s check) and a blob matrix of at most `LeanDa.maxRows` rows (`MatrixWitness.Opens`). -/
@@ -85,18 +85,23 @@ theorem DeployedLimitsB.children_le {statement : NodeStatement} {witness : NodeW
     (hl : DeployedLimitsB statement witness) : witness.children.length ≤ 32 :=
   hl.atMostMaxRecursions
 
-/-- **The deployed limits, the signature claims held, the coverage table below `2^23`**: the
+/-- **The deployed limits, the signature claims held, the coverage slots below `2^20`**: the
 multiplicities of the declared claims (`SignatureClaimsHeld`, of `NodeRelation`) and the bound on
 `coverageSlots` the guest's proofs use (every count of `meta` and of a child's lists is at most it),
-below the guest's memory of at least `2^23` words. -/
+their `SLOT_CELLS` cells each below the guest's memory of at least `2^23` words. -/
 structure GuestLimits (statement : NodeStatement) (witness : NodeWitness) : Prop
     extends DeployedLimitsB statement witness where
   /-- The signature claims held, with their multiplicities. -/
   signatureClaimsHeld : SignatureClaimsHeld statement witness
-  /-- The coverage table below `2^23`. -/
-  coverageSlotsBelow2Pow23 : coverageSlots witness < 2 ^ 23
+  /-- The coverage slots below `2^20`. -/
+  coverageSlotsBelow2Pow20 : coverageSlots witness < 2 ^ 20
 
-/-- Every child's signature lists below `2^23`: each at most the coverage table's size. -/
+/-- The coverage slots below `2^23`. -/
+theorem GuestLimits.coverageSlotsBelow2Pow23 {statement : NodeStatement} {witness : NodeWitness}
+    (limits : GuestLimits statement witness) : coverageSlots witness < 2 ^ 23 :=
+  limits.coverageSlotsBelow2Pow20.trans (by decide)
+
+/-- Every child's signature lists below `2^23`: each at most the coverage slots. -/
 theorem GuestLimits.childClaimListsBelow2Pow23 {statement : NodeStatement} {witness : NodeWitness}
     (limits : GuestLimits statement witness) :
     ∀ child ∈ witness.children,

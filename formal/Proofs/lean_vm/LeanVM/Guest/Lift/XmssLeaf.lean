@@ -2,7 +2,7 @@
   LeanVM.Guest.Lift.XmssLeaf
 
   The leanXMSS check inline in `main_loop2` is a leaf block whose only loads are the claim's
-  `CLAIM_CELLS` words at the pointer `s3#3`, by the kernel over the core data.
+  `CLAIM_CELLS` words at the pointer `slot`, by the kernel over the core data.
 -/
 
 module
@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.Consts
 /-!
 # The check's loads, on the data
 
-`segLoad`: a load from the claim's pointer `s3#3` at an offset below `CLAIM_CELLS`, and no other
+`segLoad`: a load from the claim's pointer `slot` at an offset below `CLAIM_CELLS`, and no other
 load: the check reads no table (its bytes' values are pinned by the arms, `lx_levels`, and the
 claim's cells are the `signer` words `claim_cells` stores, read back by the load of each).
 `loop2Seg_leafOk`: the check's statements of `main_loop2`'s body (`fn% «main_loop2»`, from the
@@ -33,15 +33,15 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
-/-- A load of the claim's pointer (`s3#3`) at an offset below `CLAIM_CELLS`; no other load. -/
+/-- A load of the claim's pointer (`slot`) at an offset below `CLAIM_CELLS`; no other load. -/
 def segLoad : Atom → Bool
-  | .load _ p off => decide (p = .n (val% «main_loop2» "s3#3")) && decide (off < guest_const% CLAIM_CELLS)
+  | .load _ p off => decide (p = .n (val% «main_loop2» "slot")) && decide (off < guest_const% CLAIM_CELLS)
   | _ => true
 
 /-- `atomUnplaced a && segLoad a` in one dispatch, the pointer's fields compared by `Nat.beq`. -/
 private noncomputable def segAtomK : Atom → Bool
   | .load _ ⟨path, tag, idx⟩ off =>
-    path.isEmpty && Nat.beq tag 0 && Nat.beq idx (val% «main_loop2» "s3#3") && Nat.blt off (guest_const% CLAIM_CELLS)
+    path.isEmpty && Nat.beq tag 0 && Nat.beq idx (val% «main_loop2» "slot") && Nat.blt off (guest_const% CLAIM_CELLS)
   | .frameAddr .. => false
   | .hint (.alloc ..) => false
   | .hint (.allocDyn ..) => false
@@ -72,7 +72,7 @@ theorem loop2Seg_leafOk : Stmt.leafOkList segLoad (((fn% «main_loop2»).body.dr
 /-- What a walk of such statements loads: the claim's words at its pointer. -/
 theorem loads_seg {σ : Val} {es : List Ev} (h : ∀ e ∈ es, EvLeafOk segLoad e) :
     ∀ A ∈ loadAddrs σ es, ∃ off < guest_const% CLAIM_CELLS,
-      A = (σ (.n (val% «main_loop2» "s3#3"))).limb 0 * addressOfIndex off := by
+      A = (σ (.n (val% «main_loop2» "slot"))).limb 0 * addressOfIndex off := by
   intro A hA
   obtain ⟨e, he, hea⟩ := List.mem_filterMap.mp hA
   have hok := h e he

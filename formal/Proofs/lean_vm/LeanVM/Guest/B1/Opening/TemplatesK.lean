@@ -25,10 +25,10 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Core
 
--- `qFold`, `qMark` and `qWins` kept: the Whir and Bits copies copy them, and a module may import
+-- `qFold`, `qMark`, `qWins`, `conjT` and `eqw0` kept: the Whir and Bits copies copy them, and a module may import
 -- those with this one (`KernelCopy.lean`: one copy module copies a shared definition)
 kernel_copy verbatim l0RowT l0RowsT oqMainT oqLoop0T oqLoop1T oqFirstT within LeanVM.Guest.B1
-  keep qFold qMark qWins
+  keep qFold qMark qWins conjT eqw0
   replace ListK.appendK_eq ListK.rangeK_eq B2C.mapR_eq_map FormsK.ite_eq FormsK.gpow_eq
     FormsK.addressOfIndex_eq
 

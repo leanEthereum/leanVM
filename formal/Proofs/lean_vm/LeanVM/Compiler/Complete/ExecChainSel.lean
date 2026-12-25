@@ -14,7 +14,7 @@ public import LeanVM.Compiler.Complete.ExecBlock
 # The selectors of the jump-table reads
 
 `Ok.selIn`: a selector the path reads, held in cell `x`, on which `walkArms` picks an arm of a
-table at `first` within the slots, gives `SelIn x first`. `chainTied_cons`, `exitTied_sel`,
+table at `first` whose slots are written, gives `SelIn x first`. `chainTied_cons`, `exitTied_sel`,
 `exitLast_sel`: what the check's ties of a chain's stages give of each arm's exit (`SelExit`).
 -/
 
@@ -100,15 +100,16 @@ namespace IW
 variable {X : IW}
 
 /-- **A selector the path reads** held in cell `x`, on which the walk picks an arm of a table at
-`first` within the slots, is in the table. -/
+`first` whose slots are written, is in the table. -/
 theorem Ok.selIn (hX : X.Ok) {xv : V} {x first : ℕ} {arms : List (List Stmt)} (hr : xv ∈ X.reads)
     (hc : isCell X.cx xv x = true) (hns : NS (walkArms X.σ xv 0 arms))
-    (hb : first + arms.length ≤ X.W.slots.size) : X.SelIn x first := by
+    (hb : X.TabIn first arms.length) : X.SelIn x first := by
   obtain ⟨j, -, hj, hx⟩ := walkArms_sel arms 0 hns
   have hcell : cellP X.pf.locs xv = some x := by
     have : vcell X.cx.locs xv = some x := by simpa [isCell] using hc
     exact this
-  refine ⟨j, ?_, by omega⟩
+  obtain ⟨hb, ht⟩ := hb
+  refine ⟨j, ?_, by omega, ht j (by omega)⟩
   rw [(hX.cell xv hr x hcell).2, hx]
 
 /-- A block from statement `k` on, reversed. -/

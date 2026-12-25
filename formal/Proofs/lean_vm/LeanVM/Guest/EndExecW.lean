@@ -224,7 +224,7 @@ theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.f
       rw [hw] at hw'
       obtain ⟨rfl, -⟩ := Out.ret.inj hw'
       have hrel := Tree.KidsValid.rel σ kids (calls es) hk _ (mem_calls_of_call he) rfl
-      exact (B1.exponent_tables_holds _ _ _).mp hrel
+      exact B1.exponent_tables_holds.1 (hr.log28.trans (by decide)) _ _ _ hrel
 
 /-- **The carried facts pass down a call.** -/
 theorem carryQ_step (hr : r.Ok) :

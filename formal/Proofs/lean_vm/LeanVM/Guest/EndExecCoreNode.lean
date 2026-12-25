@@ -29,7 +29,7 @@ import LeanVM.Guest.CoreMode.Fam.ResF
 
 An honest instance's ghost words (`ghostsOf`): its own parameter words (`HSig.gw`, the memory's
 words at its cells), or the words at the cells `ghostDs` of the frame its header names (a stream
-cursor loop's stream, a frame loop's entries and bound, a ghost family's entries table).
+cursor loop's stream, a claim table and its count of slots, or the table alone).
 
 The certificate data: the heap certificates `hc`, and for each function the frame cells `xc` its
 entry knows to hold powers of `g`. `famB hc xc f fn`, per function: its residuals of families, `xc`
@@ -108,7 +108,7 @@ theorem ownGhosts (σ : Val) (g : List E) :
 /-! ## The per-function checks -/
 
 /-- **The listed nonzero values**: the registry's (`FnReg.nzs`) and each `mlNames` specialization's parameter
-`region`, its parameter `1`. -/
+`entries_ptr`, its parameter `1`. -/
 noncomputable def nzList : List (FnId × V) := CoreMode.FnReg.nzs ++ B1.Digest.mlNames.map fun n ↦ (n, .n 1)
 
 /-- Each `mlNames` specialization's parameter `1` is the value `1`. -/
@@ -618,8 +618,8 @@ theorem instFacts_of (hr : r.Ok) {hc : FnId → HCert} {xc : List ℕ}
     | some p =>
       obtain ⟨a, ha, hd, hsub⟩ := CoreMode.FnReg.cmLoops_ok (fn.id, p) (CoreMode.lookup_memL hcm) hr I hI σ
         bufs kids (by rw [hname]; exact ht) fn (by rw [hname]; exact hf) hcm
-      have hds : ghostDs f = p.2.2.2.2 := by rw [← hname]; exact CoreMode.ghostDs_cm hcm
-      have hg : (ghostDs f).map (hdrW r.img I.hdr.2) = p.2.2.2.2.map fun d ↦ refMem r.img (a + d) := by
+      have hds : ghostDs f = p.2 := by rw [← hname]; exact CoreMode.ghostDs_cm hcm
+      have hg : (ghostDs f).map (hdrW r.img I.hdr.2) = p.2.map fun d ↦ refMem r.img (a + d) := by
         rw [hds, ha]
         exact List.map_congr_left fun d hdm ↦ hdrW_ref hκ r.img (hd d hdm)
       rw [hg]

@@ -27,10 +27,7 @@ import LeanVM.Guest.B1.Main.ExpTablesAt
 
 * `idxOf_slot`: the slots are taken once each, so the taker of slot `(slotsOf p)[k]` is `k`;
 * `hMarkX_raw`, `hMarkS_raw`: the marks of the raw claims;
-* `hCover_x`, `hCover_s`: the coverage table's word at each region's slot `t` (the leanSPHINCS
-  region after the leanXMSS one); `hCover_takerX`, `hCover_takerS`: at the slot of taker `k`, `g`
-  to `k`'s mark;
-* on `hLmain` (`hPos i`: `main`'s buffer `i`'s first word): `coverX_load`, `coverS_load` (any taker),
+* on `hLmain` (`hPos i`: `main`'s buffer `i`'s first word): `tableX_mark`, `tableS_mark` (any taker),
   `tableX_claim`, `tableS_claim` (any slot), `bytes_hold`, and the words' regions.
 -/
 
@@ -41,7 +38,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.
 open LeanVM.Guest.Coverage (coveragePlan)
 open LeanVM.Guest.B1 (bufL)
 open LeanVM.Guest.B1.Da (reads_of_memL regionL_of_mem)
-open LeanVM.Guest.B1.Digest (claimCells)
+open LeanVM.Guest.B1.Digest (claimCells slotCells markE)
 
 @[expose] public section
 
@@ -62,25 +59,11 @@ theorem hMarkS_raw {k : ℕ} (hk : k < (hRawS s w).length) :
     hMarkS s w k = (hRawX s w).length + k := by
   simp [hMarkS, hk]
 
-/-! ## The coverage table's words -/
+/-! ## The regions -/
 
 /-- The leanXMSS and leanSPHINCS regions' sizes. -/
 abbrev rX : ℕ := s.claims.xmss.length + (xPlan s w).duplicates.length
 abbrev rY : ℕ := s.claims.sphincs.length + (sPlan s w).duplicates.length
-
-theorem hCover_length : (hCover s w).length = rX s w + rY s w := by
-  rw [hCover]
-  simp only [List.length_append, List.length_map, List.length_range, rX, rY]
-
-theorem hCover_x {t : ℕ} (ht : t < rX s w) :
-    (hCover s w)[t]? = some (gen ^ hMarkX s w ((slotsOf (xPlan s w)).idxOf t)) := by
-  rw [hCover, List.getElem?_append_left (by simpa using ht)]
-  simp [List.getElem?_map, List.getElem?_range (by simpa using ht)]
-
-theorem hCover_s {t : ℕ} (ht : t < rY s w) :
-    (hCover s w)[rX s w + t]? = some (gen ^ hMarkS s w ((slotsOf (sPlan s w)).idxOf t)) := by
-  rw [hCover, List.getElem?_append_right (by simp)]
-  simp [List.getElem?_map, List.getElem?_range (by simpa using ht)]
 
 theorem slotX_lt {k : ℕ} (hk : k < (slotsOf (xPlan s w)).length) : (slotsOf (xPlan s w))[k] < rX s w := by
   have := plan_lt _ _ _ _ (List.getElem_mem (l := slotsOf (xPlan s w)) hk)
@@ -92,25 +75,6 @@ theorem slotS_lt {k : ℕ} (hk : k < (slotsOf (sPlan s w)).length) : (slotsOf (s
   rw [List.length_append] at this
   exact this
 
-/-- **The coverage word at leanXMSS taker `k`'s slot** is `g` to its mark. -/
-theorem hCover_takerX {k : ℕ} (hk : k < (slotsOf (xPlan s w)).length) :
-    (hCover s w)[(slotsOf (xPlan s w))[k]]? = some (gen ^ hMarkX s w k) := by
-  rw [hCover_x s w (slotX_lt s w hk)]
-  rw [show (slotsOf (xPlan s w)).idxOf (slotsOf (xPlan s w))[k] = k from idxOf_slot _ _ _ hk]
-
-theorem hCover_takerS {k : ℕ} (hk : k < (slotsOf (sPlan s w)).length) :
-    (hCover s w)[rX s w + (slotsOf (sPlan s w))[k]]? = some (gen ^ hMarkS s w k) := by
-  rw [hCover_s s w (slotS_lt s w hk)]
-  rw [show (slotsOf (sPlan s w)).idxOf (slotsOf (sPlan s w))[k] = k from idxOf_slot _ _ _ hk]
-
-theorem length_flatMap_of {α β : Type} {f : α → List β} {w : ℕ} : ∀ (l : List α),
-    (∀ a ∈ l, (f a).length = w) → (l.flatMap f).length = w * l.length
-  | [], _ => by simp
-  | a :: l, h => by
-    rw [List.flatMap_cons, List.length_append, h a List.mem_cons_self,
-      length_flatMap_of l fun b hb => h b (List.mem_cons_of_mem _ hb), List.length_cons]
-    ring
-
 /-! ## On `main`'s honest words -/
 
 variable (fs : FnId → ℕ) (fp : ℕ)
@@ -118,12 +82,12 @@ variable (fs : FnId → ℕ) (fp : ℕ)
 /-- `main`'s buffer `i`'s first word. -/
 abbrev hPos (i : ℕ) : ℕ := (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0
 
-theorem hOwn_length : (hOwn iv s w).length = 9 := rfl
+theorem hOwn_length : (hOwn iv s w).length = 8 := rfl
 
-theorem hOwn_mem {i : ℕ} (hi : i < 9) :
+theorem hOwn_mem {i : ℕ} (hi : i < 8) :
     (hPos iv s w fs fp i, (hOwn iv s w).getD i []) ∈ hLmain fs fp iv s w := by
   refine List.mem_append_left _ ?_
-  have hb : (bases (fp + fs fn_idx% «main») (mSizes (hData iv s w))).length = 9 := by
+  have hb : (bases (fp + fs fn_idx% «main») (mSizes (hData iv s w))).length = 8 := by
     rw [length_bases]; rfl
   rw [bufL, List.mem_iff_getElem]
   refine ⟨i, by rw [List.length_zip, hb, hOwn_length]; omega, ?_⟩
@@ -134,94 +98,81 @@ theorem hOwn_mem {i : ℕ} (hi : i < 9) :
 
 variable {iv s w fs fp}
 
-theorem hOwn_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 9) :
+theorem hOwn_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 8) :
     ReadsAt rd (gen ^ hPos iv s w fs fp i) ((hOwn iv s w).getD i []) :=
   reads_of_memL h (hOwn_mem iv s w fs fp hi)
 
-theorem hOwn_region {i k : ℕ} (hi : i < 9) (hk : k < ((hOwn iv s w).getD i []).length) :
+theorem hOwn_region {i k : ℕ} (hi : i < 8) (hk : k < ((hOwn iv s w).getD i []).length) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp i + k) :=
   regionL_of_mem (hOwn_mem iv s w fs fp hi) hk
-
-/-- The coverage table's word at `t`. -/
-theorem cover_load {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {t : ℕ} {v : E}
-    (ht : (hCover s w)[t]? = some v) : LoadHolds rd (gen ^ hPos iv s w fs fp 2) t v := by
-  obtain ⟨htl, rfl⟩ := List.getElem?_eq_some_iff.mp ht
-  exact hOwn_reads h (i := 2) (by omega) t htl
-
-theorem cover_region {t : ℕ} (ht : t < rX s w + rY s w) :
-    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 2 + t) :=
-  hOwn_region (i := 2) (by omega) (by
-    show t < (hCover s w).length
-    rw [hCover_length]; exact ht)
-
-/-- **The coverage word at leanXMSS taker `k`'s slot**, read. -/
-theorem coverX_load {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {k : ℕ}
-    (hk : k < (slotsOf (xPlan s w)).length) :
-    LoadHolds rd (hm fs fp iv s w).a117 ((slotsOf (xPlan s w))[k]) (gen ^ hMarkX s w k) :=
-  cover_load h (hCover_takerX s w hk)
-
-/-- **The coverage word at leanSPHINCS taker `k`'s slot**, read. -/
-theorem coverS_load {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {k : ℕ}
-    (hk : k < (slotsOf (sPlan s w)).length) :
-    LoadHolds rd (hm fs fp iv s w).a117 (rX s w + (slotsOf (sPlan s w))[k]) (gen ^ hMarkS s w k) :=
-  cover_load h (hCover_takerS s w hk)
-
-/-- A claims table (`hOwn`'s first two buffers) holds the cells `f c` of the claim `c` at slot `t`. -/
-theorem table_claim {α : Type} {f : α → Claim} {rd : Reader} {p : E} {cs : List α}
-    (h : ReadsAt rd p (cs.flatMap fun c ↦ (f c).toList)) {t : ℕ} {c : α} (ht : cs[t]? = some c) :
-    Sig.ClaimAt rd (p * gen ^ (claimCells * t)) (f c) := by
-  obtain ⟨htl, rfl⟩ := List.getElem?_eq_some_iff.mp ht
-  have hr := B1.Main.readsAt_flatMap_of (f := fun c ↦ (f c).toList) (w := claimCells) _
-    (fun a _ => claimCells_length (f a)) h t htl
-  intro i hi
-  have := hr i (by rw [claimCells_length]; exact hi)
-  simpa [List.getD_eq_getElem?_getD, hi] using this
 
 /-- The leanXMSS table holds the claim at slot `t`. -/
 theorem tableX_claim {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {t : ℕ} {c : LeanXmssClaim}
     (ht : (s.claims.xmss ++ (xPlan s w).duplicates)[t]? = some c) :
-    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 0 + claimCells * t)) c.toClaim := by
-  rw [pow_add]; exact table_claim (f := LeanXmssClaim.toClaim) (hOwn_reads h (i := 0) (by omega)) ht
+    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 0 + slotCells * t)) c.toClaim := fun i hi ↦ by
+  rw [pow_add, loadHolds_mul_gen_pow]
+  exact (slotRows_slot (hOwn_reads h (i := 0) (by omega)) ht).1 i hi
 
-theorem tableX_region {t k : ℕ} (ht : t < rX s w) (hk : k < claimCells) :
-    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 0 + claimCells * t + k) := by
+/-- **The mark of leanXMSS taker `k`'s slot**, read. -/
+theorem tableX_mark {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {k : ℕ}
+    (hk : k < (slotsOf (xPlan s w)).length) :
+    LoadHolds rd (gen ^ (hPos iv s w fs fp 0 + slotCells * (slotsOf (xPlan s w))[k])) claimCells
+      (markE * gen ^ hMarkX s w k) := by
+  have hlt := slotX_lt s w hk
+  have := (slotRows_slot (hOwn_reads h (i := 0) (by omega))
+    (List.getElem?_eq_getElem (by rw [List.length_append]; exact hlt))).2
+  rw [hSlotX, show (slotsOf (xPlan s w)).idxOf (slotsOf (xPlan s w))[k] = k from idxOf_slot _ _ _ hk] at this
+  rw [pow_add, loadHolds_mul_gen_pow]
+  exact this
+
+theorem tableX_region {t k : ℕ} (ht : t < rX s w) (hk : k < slotCells) :
+    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 0 + slotCells * t + k) := by
   rw [Nat.add_assoc]
   refine hOwn_region (i := 0) (by omega) ?_
-  show claimCells * t + k < ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap _).length
-  rw [length_flatMap_of (f := fun c : LeanXmssClaim ↦ c.toClaim.toList) _ fun a _ => claimCells_length a.toClaim,
-    List.length_append]
+  show slotCells * t + k < (slotRows _ _ _).length
+  rw [length_slotRows, List.length_append]
   simp only [rX] at ht
-  have e : claimCells = 5 := rfl
-  rw [e] at hk ⊢
+  simp only [slotCells] at hk ⊢
   omega
 
 /-- The leanSPHINCS table holds the claim at slot `t`. -/
 theorem tableS_claim {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {t : ℕ} {c : LeanSphincsClaim}
     (ht : (s.claims.sphincs ++ (sPlan s w).duplicates)[t]? = some c) :
-    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 1 + claimCells * t)) c.toClaim := by
-  rw [pow_add]; exact table_claim (f := LeanSphincsClaim.toClaim) (hOwn_reads h (i := 1) (by omega)) ht
+    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 1 + slotCells * t)) c.toClaim := fun i hi ↦ by
+  rw [pow_add, loadHolds_mul_gen_pow]
+  exact (slotRows_slot (hOwn_reads h (i := 1) (by omega)) ht).1 i hi
 
-theorem tableS_region {t k : ℕ} (ht : t < rY s w) (hk : k < claimCells) :
-    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 1 + claimCells * t + k) := by
+/-- **The mark of leanSPHINCS taker `k`'s slot**, read. -/
+theorem tableS_mark {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {k : ℕ}
+    (hk : k < (slotsOf (sPlan s w)).length) :
+    LoadHolds rd (gen ^ (hPos iv s w fs fp 1 + slotCells * (slotsOf (sPlan s w))[k])) claimCells
+      (markE * gen ^ hMarkS s w k) := by
+  have hlt := slotS_lt s w hk
+  have := (slotRows_slot (hOwn_reads h (i := 1) (by omega))
+    (List.getElem?_eq_getElem (by rw [List.length_append]; exact hlt))).2
+  rw [hSlotS, show (slotsOf (sPlan s w)).idxOf (slotsOf (sPlan s w))[k] = k from idxOf_slot _ _ _ hk] at this
+  rw [pow_add, loadHolds_mul_gen_pow]
+  exact this
+
+theorem tableS_region {t k : ℕ} (ht : t < rY s w) (hk : k < slotCells) :
+    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 1 + slotCells * t + k) := by
   rw [Nat.add_assoc]
   refine hOwn_region (i := 1) (by omega) ?_
-  show claimCells * t + k < ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap _).length
-  rw [length_flatMap_of (f := fun c : LeanSphincsClaim ↦ c.toClaim.toList) _ fun a _ => claimCells_length a.toClaim,
-    List.length_append]
+  show slotCells * t + k < (slotRows _ _ _).length
+  rw [length_slotRows, List.length_append]
   simp only [rY] at ht
-  have e : claimCells = 5 := rfl
-  rw [e] at hk ⊢
+  simp only [slotCells] at hk ⊢
   omega
 
 /-- The window table's first word: `exponent_tables`' table at `WIN_TAB_AT`. -/
 abbrev hTab (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) : ℕ :=
-  etB fs (mK0 (hData iv s w) fs fp) + winTabAt
+  etB (mK0 (hData iv s w) fs fp) + winTabAt
 
 /-- `main`'s window table pointer `tabsW` is `g^hTab`. -/
 theorem hm_tabsW : (hm fs fp iv s w).tabsW = gen ^ hTab fs fp iv s w := by
   rw [MainIn.tabsW, word_winTab, hTab, pow_add]; rfl
 
-theorem et_mem : (etB fs (mK0 (hData iv s w) fs fp), expTabAllWords) ∈ hLmain fs fp iv s w :=
+theorem et_mem : (etB (mK0 (hData iv s w) fs fp), expTabAllWords) ∈ hLmain fs fp iv s w :=
   List.mem_append_right _ List.mem_cons_self
 
 /-- **The window table's first `256` words** are their indices. -/
@@ -247,9 +198,8 @@ For a statement `s` held by `w` (`NodeRelation`) within the deployed limits (`Li
 honest words `hLmain`:
 
 * `rawXD`, `rawSD`: the raw signatures' data (`RawXData`, `RawSData`): raw signature `i` takes
-  slot `(slotsOf p)[i]` of its region (`plan_raw`), whose coverage word is `g` to its mark
-  (`hMarkX_raw`, `hMarkS_raw`) and whose table entry is its claim, the regions below `2^23`
-  (`regions_lt`);
+  slot `(slotsOf p)[i]` of its region (`plan_raw`), which holds its claim, then `MARK · g` to its
+  index (`hMarkX_raw`, `hMarkS_raw`), the regions' slots below `2^20` (`regions_lt`);
 * `checked_da`: the checked DA claim's witness opens it, `da_verify`'s returns its cells.
 -/
 
@@ -260,7 +210,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.
 open LeanVM.Guest.Coverage (coveragePlan)
 open LeanVM.Guest.B1 (Returns)
 open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
-open LeanVM.Guest.B1.Digest (claimCells)
+open LeanVM.Guest.B1.Digest (claimCells slotCells markE)
 
 @[expose] public section
 
@@ -268,9 +218,9 @@ variable {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitne
 
 /-! ## Bounds -/
 
-/-- The coverage table is below `2^23`. -/
-theorem regions_lt (hl : GuestLimits s w) : rX s w + rY s w < 2 ^ 23 := by
-  have := hl.planSlotsBelow2Pow23
+/-- The regions' slots are below `2^20`. -/
+theorem regions_lt (hl : GuestLimits s w) : rX s w + rY s w < 2 ^ 20 := by
+  have := hl.planSlotsBelow2Pow20
   rw [coverage_eq] at this
   simp only [List.length_append] at this
   simp only [rX, rY]
@@ -313,36 +263,33 @@ theorem xs_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × Lea
   rw [List.getD_eq_getElem _ _ hi, ← LeanXmss.verify_eq_verifyWithKeccak]
   exact hn.1.1 _ (List.getElem_mem hi)
 
-theorem xs_cover {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {i : ℕ}
+theorem xs_mark {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {i : ℕ}
     (hi : i < (hRawX s w).length) :
-    LoadHolds rd (gen ^ hPos iv s w fs fp 2) ((slotsOf (xPlan s w)).getD i 0) (gen ^ i) := by
+    LoadHolds rd (gen ^ (hPos iv s w fs fp 0 + slotCells * (slotsOf (xPlan s w)).getD i 0)) claimCells
+      (markE * gen ^ i) := by
   obtain ⟨hk, -⟩ := xslot hi
-  have := coverX_load hL hk
+  have := tableX_mark hL hk
   rw [hMarkX_raw s w hi] at this
   rw [List.getD_eq_getElem _ _ hk]
   exact this
 
 theorem xs_claim {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w))
     (d0 : LeanXmssClaim × LeanXmss.Signature) {i : ℕ} (hi : i < (hRawX s w).length) :
-    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 0 + claimCells * (slotsOf (xPlan s w)).getD i 0))
+    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 0 + slotCells * (slotsOf (xPlan s w)).getD i 0))
       (LeanXmssClaim.toClaim (((hRawX s w).getD i d0).1.1, ((hRawX s w).getD i d0).1.2)) := by
   obtain ⟨hk, hc⟩ := xslot hi
   rw [List.getD_eq_getElem _ _ hk, List.getD_eq_getElem _ _ hi]
   exact tableX_claim hL hc
 
-theorem xs_regCover {i : ℕ} (hi : i < (hRawX s w).length) :
-    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 2 + (slotsOf (xPlan s w)).getD i 0) :=
-  cover_region (by have := xs_lt hi; omega)
-
-theorem xs_regClaim {i : ℕ} (hi : i < (hRawX s w).length) {k : ℕ} (hk : k < claimCells) :
-    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 0 + claimCells * (slotsOf (xPlan s w)).getD i 0 + k) :=
+theorem xs_regSlot {i : ℕ} (hi : i < (hRawX s w).length) {k : ℕ} (hk : k < slotCells) :
+    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 0 + slotCells * (slotsOf (xPlan s w)).getD i 0 + k) :=
   tableX_region (xs_lt hi) hk
 
 end
 
 /-- **The raw leanXMSS signatures' honest data.** -/
 def rawXD (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × LeanXmss.Signature) :
-    RawXData (hRawX s w).length (rX s w) (hPos iv s w fs fp 2) (hPos iv s w fs fp 0)
+    RawXData (hRawX s w).length (rX s w) (hPos iv s w fs fp 0)
       (hLmain fs fp iv s w) where
   slot i := (slotsOf (xPlan s w)).getD i 0
   pk i := ((hRawX s w).getD i d0).1.1
@@ -350,10 +297,9 @@ def rawXD (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × LeanXmss.Si
   sig i := ((hRawX s w).getD i d0).2
   slot_lt _ hi := xs_lt hi
   verify _ hi := xs_verify hn d0 hi
-  cover _ _ hL _ hi := xs_cover hL hi
+  mark _ _ hL _ hi := xs_mark hL hi
   claim _ _ hL _ hi := xs_claim hL d0 hi
-  regCover _ hi := xs_regCover hi
-  regClaim _ hi _ hk := xs_regClaim hi hk
+  regSlot _ hi _ hk := xs_regSlot hi hk
 
 /-! ## The raw leanSPHINCS signatures -/
 
@@ -372,50 +318,44 @@ theorem ss_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanSphincsClaim × 
   rw [List.getD_eq_getElem _ _ hj, ← Sphincs.verify_eq_verifyWithKeccak]
   exact hn.1.2.1 _ (List.getElem_mem hj)
 
-theorem ss_cover {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
+theorem ss_mark {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
     (hj : j < (hRawS s w).length) :
-    LoadHolds rd (gen ^ hPos iv s w fs fp 2) (rX s w + (slotsOf (sPlan s w)).getD j 0)
-      (gen ^ ((hRawX s w).length + j)) := by
+    LoadHolds rd (gen ^ (hPos iv s w fs fp 1 + slotCells * (slotsOf (sPlan s w)).getD j 0)) claimCells
+      (markE * gen ^ ((hRawX s w).length + j)) := by
   obtain ⟨hk, -⟩ := sslot hj
-  have := coverS_load hL hk
+  have := tableS_mark hL hk
   rw [hMarkS_raw s w hj] at this
   rw [List.getD_eq_getElem _ _ hk]
   exact this
 
 theorem ss_claim {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w))
     (d0 : LeanSphincsClaim × Sphincs.Signature) {j : ℕ} (hj : j < (hRawS s w).length) :
-    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 1 + claimCells * (slotsOf (sPlan s w)).getD j 0))
+    Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 1 + slotCells * (slotsOf (sPlan s w)).getD j 0))
       (LeanSphincsClaim.toClaim (((hRawS s w).getD j d0).1.1, ((hRawS s w).getD j d0).1.2)) := by
   obtain ⟨hk, hc⟩ := sslot hj
   rw [List.getD_eq_getElem _ _ hk, List.getD_eq_getElem _ _ hj]
   exact tableS_claim hL hc
 
-theorem ss_regCover {j : ℕ} (hj : j < (hRawS s w).length) :
-    RegionL (hLmain fs fp iv s w)
-      (hPos iv s w fs fp 2 + (rX s w + (slotsOf (sPlan s w)).getD j 0)) :=
-  cover_region (by have := ss_lt hj; omega)
-
-theorem ss_regClaim {j : ℕ} (hj : j < (hRawS s w).length) {k : ℕ} (hk : k < claimCells) :
-    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 1 + claimCells * (slotsOf (sPlan s w)).getD j 0 + k) :=
+theorem ss_regSlot {j : ℕ} (hj : j < (hRawS s w).length) {k : ℕ} (hk : k < slotCells) :
+    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 1 + slotCells * (slotsOf (sPlan s w)).getD j 0 + k) :=
   tableS_region (ss_lt hj) hk
 
 end
 
 /-- **The raw leanSPHINCS signatures' honest data.** -/
 def rawSD (hn : NodeRelation bytecode iv s w) (d0 : LeanSphincsClaim × Sphincs.Signature) :
-    RawSData (hRawS s w).length (rY s w) (rX s w) (hRawX s w).length (hPos iv s w fs fp 2)
-      (hPos iv s w fs fp 1) (hTab fs fp iv s w) (hLmain fs fp iv s w) where
+    RawSData (hRawS s w).length (rY s w) (hRawX s w).length (hPos iv s w fs fp 1)
+      (hTab fs fp iv s w) (hLmain fs fp iv s w) where
   slot j := (slotsOf (sPlan s w)).getD j 0
   pk j := ((hRawS s w).getD j d0).1.1
   msg j := ((hRawS s w).getD j d0).1.2
   sig j := ((hRawS s w).getD j d0).2
   slot_lt _ hj := ss_lt hj
   verify _ hj := ss_verify hn d0 hj
-  cover _ _ hL _ hj := ss_cover hL hj
+  mark _ _ hL _ hj := ss_mark hL hj
   claim _ _ hL _ hj := ss_claim hL d0 hj
   bytes _ _ hL := bytes_hold hL
-  regCover _ hj := ss_regCover hj
-  regClaim _ hj _ hk := ss_regClaim hj hk
+  regSlot _ hj _ hk := ss_regSlot hj hk
   regBytes _ hv := bytes_region hv
 
 /-! ## The direct DA claim -/

@@ -131,7 +131,7 @@ def FSOk {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : Placed) (fp : ℕ
         FrameClauses (loopTable W.p) tf pf fp σ es vs hdr (FS σ)) ∧
       ∀ {κ : ℕ} (L : MemoryImage κ) (ck : List (Opcode → ℕ)),
         FrameOK L (loopTable W.p) tf pf.fn.frameSize fp (FS σ) σ es kfps hdr →
-        (∀ e ∈ es, e.Holds L.read σ) → JTHolds L W.layout W.slots →
+        (∀ e ∈ es, e.Holds L.read σ) → JTHolds L W.layout W.slots.vals →
         World.KidsRunP (World.withL W L) σ es kfps ck →
         World.CplBody (World.withL W L) tf pf fp σ (kfps.zip ck)
 
@@ -198,7 +198,7 @@ def slotWordB (k : KVal) : E :=
 
 /-- The jump tables' cells, in `main`'s frame from `tablesBase`: every slot's `SET` word. -/
 def tableB : List (ℕ × E) :=
-  W.slots.toList.zipIdx.map fun q => (W.layout.tablesBase + q.2, W.slotWordB q.1)
+  W.slots.vals.toList.zipIdx.map fun q => (W.layout.tablesBase + q.2, W.slotWordB q.1)
 
 /-- **The cells of each frame of the honest memory**: an instance that runs, its frame family's
 words over its placed frame (`main`: then the jump tables); a phantom, its arguments and a

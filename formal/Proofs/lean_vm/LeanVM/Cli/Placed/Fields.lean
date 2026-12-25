@@ -49,7 +49,7 @@ def soundField (loops : Loops) (sigs : FMap (Nat × Nat)) (shared : List (List F
 
 /-! ## Completeness -/
 
-def completeField (loops : Loops) (shared : List (List FnId × Nat)) (run : Bool) : Field where
+def completeField (loops : Loops) (slots : List KVal) (shared : List (List FnId × Nat)) (run : Bool) : Field where
   name := "complete"
   tag := "Complete"
   pred := "CompleteE"
@@ -57,7 +57,7 @@ def completeField (loops : Loops) (shared : List (List FnId × Nat)) (run : Bool
   imports := fieldImports ++ ["meta import LeanVM.Guest.DataLit", natLit]
   opens := fieldOpens ++ " LeanVM.Compiler.Complete"
   budget := 8000
-  chunks := completeChunks loops shared run
+  chunks := completeChunks loops slots shared run
 
 /-! ## The other fields -/
 
@@ -101,7 +101,7 @@ def tableRows (name : String) (l : List Nat) : String :=
 def offsetsFile (fs : List FnData) : System.FilePath × String :=
   file "Offsets" "Where the entries start and their frame sizes." fieldImports fieldOpens <|
     s!"def pcsG : List ℕ :=\n  {pNats (fs.map (·.pc))}\n\n\
-      kernel_rfl pcsG_eq : pcsOf (tablesEnd outsG).len (outsG.map (·.size)) = pcsG\n\n" ++
+      kernel_rfl pcsG_eq : pcsOf slotsG.early (outsG.map (·.size)) = pcsG\n\n" ++
     s!"def framesG : List ℕ :=\n  {pNats (fs.map (·.frame))}\n\n\
       kernel_rfl framesG_eq : framesOf (tablesEnd outsG).len outsG = framesG\n\n" ++
     tableRows "pcsG" (fs.map (·.pc)) ++ tableRows "framesG" (fs.map (·.frame))
@@ -140,7 +140,8 @@ def modedField : Field where
       else
         s!"theorem hk{j} : SparseOk {j} pf{j}.fn {hints} := .of_body (ModedWalk.hintsN_eq _).symm pc{j} fr{j} hw{j}\n\n"
     let sites := s!"kernel_rfl lf{j} : Complete.loopFnB loopsG tf{j} = true\n\n" ++
-      s!"kernel_rfl st{j} : ModedWalk.sitesOk loopsG tf{j}.core.id tf{j}.core.loop tf{j}.core.body slotsG.toList \
+      s!"kernel_rfl st{j} : ModedWalk.sitesOk loopsG tf{j}.core.id tf{j}.core.loop tf{j}.core.body slotsG \
+      slotsG.vals.toList \
       Deployed.Data.jtSlots pf{j}.fn.body = true\n\n"
     let fin := s!"theorem moded{j} : ModedE {entry f} := ModedE.of hk{j} mo{j} lf{j} st{j}\n\n"
     if maxModed < f.size then

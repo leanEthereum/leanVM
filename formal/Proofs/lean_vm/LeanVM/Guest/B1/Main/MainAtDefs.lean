@@ -16,7 +16,7 @@ public import LeanVM.Guest.Memory.Uniform
 # `main`, placed: the definitions
 
 `MainData`: what `main`'s oracle supplies besides pointers. At `fp`, `main` allocates from
-`b0 = fp + fs fn_idx% «main»` the two claim tables, the coverage table, the DA digests, the
+`b0 = fp + fs fn_idx% «main»` the two claim tables, the DA digests, the
 children's digests, fresh and carried claims, the running counts and the deferred claim
 (`mSizes`); its first callee, `exponent_tables`, sits after them, its table
 after its frame. `MainData.toIn` is the oracle with those pointers. `mKids`: `main`'s other callees
@@ -56,11 +56,10 @@ variable (d : MainData)
 /-- The leanXMSS region's and the leanSPHINCS region's slots. -/
 def MainData.X : ℕ := d.nlx + d.nxd
 def MainData.Y : ℕ := d.nls + d.nsd
-def MainData.T : ℕ := d.X + d.Y
 
 /-- `main`'s `HeapBuf` sizes, in allocation order. -/
 def mSizes : List ℕ :=
-  [claimCells * d.X, claimCells * d.Y, d.T, 2 * (d.nc + 1), 2 * d.nc, 24 * d.nc, 24 * d.nc, d.nc + 1, 24]
+  [slotCells * d.X, slotCells * d.Y, 2 * (d.nc + 1), 2 * d.nc, 24 * d.nc, 24 * d.nc, d.nc + 1, 24]
 
 /-- The buffers' first words from `b0`. -/
 def mPos (b0 : ℕ) : List ℕ := Memory.bases b0 (mSizes d)
@@ -71,19 +70,19 @@ def mK0 (fs : FnId → ℕ) (fp : ℕ) : ℕ := fp + fs fn_idx% «main» + (mSiz
 /-- **`main`'s oracle at `fp`.** -/
 def MainData.toIn (fs : FnId → ℕ) (fp : ℕ) : MainIn :=
   let p := mPos d (fp + fs fn_idx% «main»)
-  let e := etB fs (mK0 d fs fp)
+  let e := etB (mK0 d fs fp)
   { nlx := d.nlx, nxd := d.nxd, nrx := d.nrx, nls := d.nls, nsd := d.nsd, nrs := d.nrs, nc := d.nc,
     nd := d.nd, pick := d.pick, iv := d.iv, et := gen ^ e,
-    a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0, a117 := gen ^ p.getD 2 0,
-    aDa := gen ^ p.getD 3 0, a394 := gen ^ p.getD 4 0, a400 := gen ^ p.getD 5 0, a406 := gen ^ p.getD 6 0,
-    a409 := gen ^ p.getD 7 0, a417 := gen ^ p.getD 8 0, xd := d.xd, sd := d.sd,
+    a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0,
+    aDa := gen ^ p.getD 2 0, a394 := gen ^ p.getD 3 0, a400 := gen ^ p.getD 4 0, a406 := gen ^ p.getD 5 0,
+    a409 := gen ^ p.getD 6 0, a417 := gen ^ p.getD 7 0, xd := d.xd, sd := d.sd,
     sdg := d.sdg, daR := d.daR, dap := d.dap, leaf := d.leaf }
 
 /-- `exponent_tables`' table, placed. -/
-def etL (fs : FnId → ℕ) (fp : ℕ) : B1.Main.Layout := [(etB fs (mK0 d fs fp), expTabAllWords)]
+def etL (fs : FnId → ℕ) (fp : ℕ) : B1.Main.Layout := [(etB (mK0 d fs fp), expTabAllWords)]
 
 /-- **`main`'s callees after `exponent_tables`**, in call order, reading `Lin`. -/
-def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
+noncomputable def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
   let one : E := 1
   let X := m.nlx + m.nxd
   let Y := m.nls + m.nsd
@@ -93,9 +92,9 @@ def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
         Returns []⟩,
     ⟨fn_idx% «main_loop1», decide (m.nsd ≠ 0), [one, gen ^ m.nsd, m.a80, gen ^ m.nls], Lin,
         Returns []⟩,
-    ⟨fn_idx% «main_loop2», decide (m.nrx ≠ 0), [one, gen ^ m.nrx, gen ^ X, m.a117, m.a77], Lin,
+    ⟨fn_idx% «main_loop2», decide (m.nrx ≠ 0), [one, gen ^ m.nrx, lastG X, m.a77], Lin,
       Returns []⟩,
-    ⟨fn_idx% «main_loop3», decide (m.nrs ≠ 0), [one, gen ^ m.nrs, gen ^ Y, m.a117 * gen ^ X, gen ^ m.nrx,
+    ⟨fn_idx% «main_loop3», decide (m.nrs ≠ 0), [one, gen ^ m.nrs, lastG Y, markE * gen ^ m.nrx,
       m.a80, m.tabsW], Lin, Returns []⟩] ++
   (if m.nd = 1 then [⟨fn_idx% «da_verify», true, [m.tabsW], Lin, Returns m.daR⟩] else []) ++
   [⟨fn_idx% «main_loop4», decide (m.nc ≠ 0), m.l5Args one, Lin, Returns []⟩,

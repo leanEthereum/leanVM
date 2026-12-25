@@ -323,7 +323,7 @@ theorem child_merkle_sameStreams {bytecode : List K} {iv : Digest256} {c : Node.
         Whir.lvSteps S.layout.stackLog 0 Ls) :
     SameStreams ((List.range (Whir.osCfgR (S.layout.stackLog - Whir.minOpenLog) (S.rate - 1)).levels.length).flatMap
         (Whir.lvPops Ls S.layout.stackLog S.rate S.layout.stackLanes))
-      (Hints.merkleHints true (2 ^ Whir.initialFold - S.layout.stackLanes)
+      (Hints.merkleHints (2 ^ Whir.initialFold - S.layout.stackLanes)
         (Coverage.childOpenings bytecode iv c)) := by
   obtain ⟨-, t, -, -, -, hrun, -, hto, -⟩ := child_accepts hvd
   subst ht

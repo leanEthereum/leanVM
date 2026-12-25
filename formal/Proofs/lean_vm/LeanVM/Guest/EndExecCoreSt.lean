@@ -20,7 +20,7 @@ At an honest instance of a stream-cursor loop (`stK`, each its function's own, `
 caller's frame `a`, whose cell `D` holds the proof stream, and the cursor the body loads from its record is `M (a +
 D)·g^q` with room for an iteration's words (`EndExec.StOk`, proved by the loop's function); with its ghost words that
 stream and the frame's address (`setG σ [M (a + D), g^a]`), each read of the family (`stSub`) lies in the stream, `q + c
-< 8192` (`stSub_holds`; `st_inst`, `EndExecCore`). `stK_mlK`, `cmK_mlK`, `cmK_stK`: the ghost families' functions are
+< 4096` (`stSub_holds`; `st_inst`, `EndExecCore`). `stK_mlK`, `cmK_mlK`, `cmK_stK`: the ghost families' functions are
 distinct, by their registries.
 -/
 
@@ -40,7 +40,7 @@ public section
 /-- **A read past a stream cursor holds** at the valuation whose first ghost is the stream `M`, the cursor
 `σ v = M·g^q` with room for `S` words. -/
 theorem stSub_holds {fn : Fn} {D v S : ℕ} (hk : stK fn = some (D, v, S)) (hv : v < CoreMode.GB) {σ : Val}
-    {M : E} {ws : List E} {q : ℕ} (hcur : σ (.n v) = M * gen ^ q) (hroom : q + S ≤ 8192) :
+    {M : E} {ws : List E} {q : ℕ} (hcur : σ (.n v) = M * gen ^ q) (hroom : q + S ≤ 4096) :
     ∀ x, stSub fn x = true → x.Holds (setG σ (M :: ws)) := by
   intro x hx
   match x, hx with
@@ -48,7 +48,7 @@ theorem stSub_holds {fn : Fn} {D v S : ℕ} (hk : stK fn = some (D, v, S)) (hv :
     simp only [stSub, hk, Option.any_some, Bool.and_eq_true, Nat.blt_eq, decide_eq_true_eq] at hx
     obtain ⟨⟨hcb, hc⟩, rfl⟩ := hx
     show CoreMode.RunSet _ _ _ _ _ _
-    refine ⟨0, 8192, q + c.off, rep_const (by unfold capE; omega), rep_const (by unfold capE; omega),
+    refine ⟨0, 4096, q + c.off, rep_const (by unfold capE; omega), rep_const (by unfold capE; omega),
       Nat.zero_le _, by omega, ?_⟩
     have hwg : vw (setG σ (M :: ws)) CoreMode.GB = M := by simp [vw, CoreMode.setG, V.n]
     have hwv : vw (setG σ (M :: ws)) v = σ (.n v) := setG_eq (show (V.n v).idx < CoreMode.GB from hv)
@@ -60,7 +60,7 @@ theorem stSub_holds {fn : Fn} {D v S : ℕ} (hk : stK fn = some (D, v, S)) (hv :
     ring_nf
   | .lt _ _, hx | .nz _, hx | .subR _ _, hx | .under _ _, hx | .subP _ _, hx => simp [stSub] at hx
 
-theorem room_of {q S n j : ℕ} (hjn : j < n) (h : q + S * (n - j) ≤ 8192) : q + S ≤ 8192 := by
+theorem room_of {q S n j : ℕ} (hjn : j < n) (h : q + S * (n - j) ≤ 4096) : q + S ≤ 4096 := by
   have : S ≤ S * (n - j) := Nat.le_mul_of_pos_right _ (by omega)
   omega
 
@@ -71,12 +71,12 @@ theorem stK_mlK {fn : Fn} {p : ℕ × ℕ × ℕ} (hk : stK fn = some p) : CoreM
       CoreMode.FnReg.mlLoops.lookup n = none := by decide +kernel
   exact hmk _ (List.mem_map_of_mem (f := (·.1)) (CoreMode.lookup_memL hk))
 
-/-- **A frame loop is not of the families `ml`, `st`.** -/
-theorem cmK_mlK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) : CoreMode.mlK fn = none := by
+/-- **A callee over its caller's claim table is not of the families `ml`, `st`.** -/
+theorem cmK_mlK {fn : Fn} {p : CoreMode.CmReads × List ℕ} (hk : CoreMode.cmK fn = some p) : CoreMode.mlK fn = none := by
   have hm : ∀ n ∈ CoreMode.FnReg.cmLoops.map (·.1), CoreMode.FnReg.mlLoops.lookup n = none := by decide +kernel
   exact hm _ (List.mem_map_of_mem (f := (·.1)) (CoreMode.lookup_memL hk))
 
-theorem cmK_stK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) : CoreMode.stK fn = none := by
+theorem cmK_stK {fn : Fn} {p : CoreMode.CmReads × List ℕ} (hk : CoreMode.cmK fn = some p) : CoreMode.stK fn = none := by
   have hm : ∀ n ∈ CoreMode.FnReg.cmLoops.map (·.1), CoreMode.stLoops.lookup n = none := by decide +kernel
   exact hm _ (List.mem_map_of_mem (f := (·.1)) (CoreMode.lookup_memL hk))
 

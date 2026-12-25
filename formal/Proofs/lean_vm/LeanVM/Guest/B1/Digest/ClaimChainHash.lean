@@ -21,7 +21,7 @@ holds the thirteen cells of the state its reader continues, record `0` the zero 
 reader of record `R` reads it (`recT_eq`), and every frame writes it for the next record
 (`recT_next`). The frames are then one chain from the zero state (`hash_frames`, by
 `ChainR.frames` and `ChainR.replicate_zero`), the rest's padded blocks its end (`padCells_append`):
-`ClaimChainM.hashR`, `HashR` of the `CLAIM_CELLS · n` cells at `entries`.
+`ClaimChainM.hashR`, `HashR` of the `CLAIM_CELLS · n` cells of the claims in the slots from `entries`.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -36,26 +36,17 @@ variable {rd : Reader}
 
 /-! ## Frames joined, generically -/
 
-/-- Two runs, the second after the first. -/
-theorem readsAt_cat {p : E} {xs ys : List E} (h1 : ReadsAt rd p xs)
-    (h2 : ReadsAt rd (p * gen ^ xs.length) ys) : ReadsAt rd p (xs ++ ys) := fun k hk => by
-  rcases Nat.lt_or_ge k xs.length with hk' | hk'
-  · rw [List.getElem_append_left hk']; exact h1 k hk'
-  · rw [List.getElem_append_right hk']
-    have := h2 (k - xs.length) (by simp at hk; omega)
-    rw [loadHolds_mul_gen_pow, show xs.length + (k - xs.length) = k by omega] at this
-    exact this
-
-/-- Runs of `w` words, run `j` at `p · g^(w j)`, are one run of `w N` words. -/
-theorem readsAt_runs {p : E} {w : ℕ} {F : ℕ → List E} :
-    ∀ N, (∀ j < N, (F j).length = w ∧ ReadsAt rd (p * gen ^ (w * j)) (F j)) →
-      ((List.range N).flatMap F).length = w * N ∧ ReadsAt rd p ((List.range N).flatMap F)
-  | 0, _ => ⟨by simp, by simp [readsAt_nil]⟩
+/-- Runs of `G` claims in slots, run `j` at `p · g^(SLOT_CELLS G j)`, are one run of `G N` claims. -/
+theorem slotsAt_runs {p : E} {G : ℕ} {F : ℕ → List E} :
+    ∀ N, (∀ j < N, (F j).length = claimCells * G ∧ SlotsAt rd (p * gen ^ (slotCells * G * j)) (F j)) →
+      ((List.range N).flatMap F).length = claimCells * G * N ∧ SlotsAt rd p ((List.range N).flatMap F)
+  | 0, _ => ⟨by simp, by simp [slotsAt_nil]⟩
   | N + 1, h => by
-    obtain ⟨hl, hr⟩ := readsAt_runs N fun j hj => h j (by omega)
+    obtain ⟨hl, hr⟩ := slotsAt_runs N fun j hj => h j (by omega)
     obtain ⟨hl', hr'⟩ := h N (by omega)
     rw [List.range_succ, List.flatMap_append, List.flatMap_singleton]
-    exact ⟨by rw [List.length_append, hl, hl', Nat.mul_succ], readsAt_cat hr (by rw [hl]; exact hr')⟩
+    exact ⟨by rw [List.length_append, hl, hl', Nat.mul_succ],
+      (slotsAt_append (n := G * N) (by rw [hl, Nat.mul_assoc])).mpr ⟨hr, by rw [← Nat.mul_assoc]; exact hr'⟩⟩
 
 /-- Runs of `w` words are `w N` words. -/
 theorem length_runs {w : ℕ} {F : ℕ → List E} :
@@ -140,7 +131,7 @@ theorem recT_next {chain : E} {ws : List E} {R : ℕ}
 /-- **Frame of record `R`**, its hash from `recT R`: its cells and the state of record `R + 1`. -/
 theorem frame_recT {G nb : ℕ} {chain blk : E} {R : ℕ} {init : List E} (ht0 : init = recT rd chain R)
     (h : FrameChainM G nb rd (chain * gen ^ (keccakState * R)) blk init) :
-    ∃ F : List E, F.length = claimCells * G ∧ ReadsAt rd blk F ∧
+    ∃ F : List E, F.length = claimCells * G ∧ SlotsAt rd blk F ∧
       ChainR (recT rd chain R) F nb false (recT rd chain (R + 1)) := by
   obtain ⟨F, hl, hr, out, hch, hs⟩ := h
   exact ⟨F, hl, hr, by rw [recT_next hs, ← ht0]; exact hch⟩
@@ -148,28 +139,28 @@ theorem frame_recT {G nb : ℕ} {chain blk : E} {R : ℕ} {init : List E} (ht0 :
 /-- **Loop frame `g^j` on the records from `base`**: the frame of record `base + j`. -/
 theorem loopFrame_recT {G nb : ℕ} {chain ent : E} {base j : ℕ}
     (h : LoopFrameM G nb rd (chain * gen ^ (keccakState * base)) ent (gen ^ j)) :
-    ∃ F : List E, F.length = claimCells * G ∧ ReadsAt rd (ent * gen ^ (claimCells * G * j)) F ∧
+    ∃ F : List E, F.length = claimCells * G ∧ SlotsAt rd (ent * gen ^ (slotCells * G * j)) F ∧
       ChainR (recT rd chain (base + j)) F nb false (recT rd chain (base + j + 1)) := by
   obtain ⟨init, hinit, hf⟩ := h
   have hst : chain * gen ^ (keccakState * base) * (gen ^ j) ^ keccakState =
       chain * gen ^ (keccakState * (base + j)) := by
     rw [← pow_mul, mul_assoc, ← pow_add]; congr 2; ring
-  have hblk : ent * (gen ^ j) ^ (claimCells * G) = ent * gen ^ (claimCells * G * j) := by
+  have hblk : ent * (gen ^ j) ^ (slotCells * G) = ent * gen ^ (slotCells * G * j) := by
     rw [← pow_mul, Nat.mul_comm j]
   rw [hst] at hinit
   rw [hst, hblk] at hf
   exact frame_recT (recT_eq hinit).symm hf
 
-/-- **A frame of the list**, at record `R`: its `CLAIM_CELLS · G` cells at `blk`, hashed in `nb`
+/-- **A frame of the list**, at record `R`: its `CLAIM_CELLS · G` cells of claims in the slots from `blk`, hashed in `nb`
 whole blocks from `recT R` into record `R + 1`'s state. -/
 def FrameAt (rd : Reader) (chain : E) (R G nb : ℕ) (blk : E) : Prop :=
-  ∃ F : List E, F.length = claimCells * G ∧ ReadsAt rd blk F ∧
+  ∃ F : List E, F.length = claimCells * G ∧ SlotsAt rd blk F ∧
     ChainR (recT rd chain R) F nb false (recT rd chain (R + 1))
 
 /-- **The tail of the list**, at record `R`: `r = g^k`, `k < CLAIM_GROUP`, and the `CLAIM_CELLS · k`
-cells at `blk` hashed, padded, from `recT R` into the digest. -/
+cells of the claims in the slots from `blk` hashed, padded, from `recT R` into the digest. -/
 def TailAt (rd : Reader) (chain : E) (R : ℕ) (blk r d0 d1 : E) : Prop :=
-  ∃ k < claimGroup, r = gen ^ k ∧ ∃ cs : List E, cs.length = claimCells * k ∧ ReadsAt rd blk cs ∧
+  ∃ k < claimGroup, r = gen ^ k ∧ ∃ cs : List E, cs.length = claimCells * k ∧ SlotsAt rd blk cs ∧
     ChainR (recT rd chain R) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) true
       [d0, d1]
 
@@ -188,11 +179,11 @@ theorem ClaimChainM.frames {e ng b g r d0 d1 : E} (h : ClaimChainM rd [e, ng, b,
     ∃ chain a bb, b = gen ^ a ∧ g = gen ^ bb ∧ (∀ e', b = gen ^ e' → e' < ordG → a ≤ e') ∧
       (∀ e', g = gen ^ e' → e' < ordG → bb ≤ e') ∧ b ^ claimBig * g ^ claimGroup * r = ng ∧
       recT rd chain 0 = zeroRec ∧
-      (∀ j < a, FrameAt rd chain j claimBig bigBlocks (e * gen ^ (claimCells * claimBig * j))) ∧
+      (∀ j < a, FrameAt rd chain j claimBig bigBlocks (e * gen ^ (slotCells * claimBig * j))) ∧
       (∀ j < bb, FrameAt rd chain (a + j) claimGroup groupBlocks
-        (e * gen ^ (claimCells * claimBig * a) * gen ^ (claimCells * claimGroup * j))) ∧
+        (e * gen ^ (slotCells * claimBig * a) * gen ^ (slotCells * claimGroup * j))) ∧
       TailAt rd chain (a + bb)
-        (e * gen ^ (claimCells * claimBig * a) * gen ^ (claimCells * claimGroup * bb)) r d0 d1 := by
+        (e * gen ^ (slotCells * claimBig * a) * gen ^ (slotCells * claimGroup * bb)) r d0 d1 := by
   obtain ⟨chain, hz, hl0, hl1, ht, -, -, -, heq, -⟩ := h
   have pw : ∀ (x : E) (a w : ℕ), x = gen ^ a → x ^ w = gen ^ (w * a) := fun x a w hx => by
     rw [hx, ← pow_mul, Nat.mul_comm]
@@ -204,7 +195,7 @@ theorem ClaimChainM.frames {e ng b g r d0 d1 : E} (h : ClaimChainM rd [e, ng, b,
   rw [pw b A _ hbA, pw b A _ hbA] at hl1
   obtain ⟨M, hgM, hmin, hallG⟩ := count_from_one
     (P := LoopFrameM claimGroup groupBlocks rd (chain * gen ^ (keccakState * A))
-      (e * gen ^ (claimCells * claimBig * A)))
+      (e * gen ^ (slotCells * claimBig * A)))
     (fun hr => (claim_list_chain_loop1_iff rd 0 g _ _).mp (by rw [pow_zero]; exact hr)) hl1
   rw [pw b A _ hbA, pw g M _ hgM, pw b A _ hbA, pw g M _ hgM, hlast] at ht
   refine ⟨chain, A, M, hbA, hgM, hamin, hmin, heq, recT_zero hz, fun j hj => ?_,
@@ -214,12 +205,12 @@ theorem ClaimChainM.frames {e ng b g r d0 d1 : E} (h : ClaimChainM rd [e, ng, b,
 
 /-- **`claim_list_chain`'s meaning is a hash**: `bigs = g^a`, `groups = g^bb`, `rest = g^c` with
 `c < CLAIM_GROUP`, `n_g = g^n`, `n = CLAIM_BIG a + CLAIM_GROUP bb + c`, and the digest is `HashR` of
-the `CLAIM_CELLS · n` cells at `entries`. -/
+the `CLAIM_CELLS · n` cells of the claims in the slots from `entries`. -/
 theorem ClaimChainM.hashR {e ng b g r d0 d1 : E} (h : ClaimChainM rd [e, ng, b, g, r] [d0, d1]) :
     ∃ a bb c, c < claimGroup ∧ b = gen ^ a ∧ g = gen ^ bb ∧ r = gen ^ c ∧
       (∀ e', b = gen ^ e' → e' < ordG → a ≤ e') ∧ (∀ e', g = gen ^ e' → e' < ordG → bb ≤ e') ∧
       ng = gen ^ (claimBig * a + claimGroup * bb + c) ∧ ∃ cells : List E,
-        cells.length = claimCells * (claimBig * a + claimGroup * bb + c) ∧ ReadsAt rd e cells ∧
+        cells.length = claimCells * (claimBig * a + claimGroup * bb + c) ∧ SlotsAt rd e cells ∧
         HashR cells [d0, d1] := by
   obtain ⟨chain, a, bb, rfl, rfl, hamin, hbmin, heq, h0, hB, hG, k, hk, rfl, cs, hcl, hcr, hct⟩ :=
     ClaimChainM.frames h
@@ -228,23 +219,26 @@ theorem ClaimChainM.hashR {e ng b g r d0 d1 : E} (h : ClaimChainM rd [e, ng, b, 
   let FB' : ℕ → List E := fun j => if hj : j < a then FB j hj else []
   let FG' : ℕ → List E := fun j => if hj : j < bb then FG j hj else []
   have hB' : ∀ j < a, (FB' j).length = claimCells * claimBig ∧
-      ReadsAt rd (e * gen ^ (claimCells * claimBig * j)) (FB' j) ∧
+      SlotsAt rd (e * gen ^ (slotCells * claimBig * j)) (FB' j) ∧
       ChainR (recT rd chain j) (FB' j) bigBlocks false (recT rd chain (j + 1)) := fun j hj => by
     simp only [FB', hj, ↓reduceDIte]; exact hFB j hj
   have hG' : ∀ j < bb, (FG' j).length = claimCells * claimGroup ∧
-      ReadsAt rd (e * gen ^ (claimCells * claimBig * a) * gen ^ (claimCells * claimGroup * j)) (FG' j) ∧
+      SlotsAt rd (e * gen ^ (slotCells * claimBig * a) * gen ^ (slotCells * claimGroup * j)) (FG' j) ∧
       ChainR (recT rd chain (a + j)) (FG' j) groupBlocks false (recT rd chain (a + j + 1)) := fun j hj => by
     simp only [FG', hj, ↓reduceDIte]; exact hFG j hj
-  obtain ⟨hlB, hrB⟩ := readsAt_runs (rd := rd) (p := e) (F := FB') a fun j hj => ⟨(hB' j hj).1, (hB' j hj).2.1⟩
-  obtain ⟨hlG, hrG⟩ := readsAt_runs (rd := rd) (p := e * gen ^ (claimCells * claimBig * a)) (F := FG') bb
+  obtain ⟨hlB, hrB⟩ := slotsAt_runs (rd := rd) (p := e) (G := claimBig) (F := FB') a fun j hj => ⟨(hB' j hj).1, (hB' j hj).2.1⟩
+  obtain ⟨hlG, hrG⟩ := slotsAt_runs (rd := rd) (p := e * gen ^ (slotCells * claimBig * a)) (G := claimGroup) (F := FG') bb
     fun j hj => ⟨(hG' j hj).1, (hG' j hj).2.1⟩
   refine ⟨a, bb, k, hk, rfl, rfl, rfl, hamin, hbmin, ?_,
     (List.range a).flatMap FB' ++ (List.range bb).flatMap FG' ++ cs, ?_, ?_, ?_⟩
   · rw [← heq, ← pow_mul, ← pow_mul, ← pow_add, ← pow_add]; congr 1; ring
   · simp only [List.length_append, hlB, hlG, hcl]; ring
-  · refine readsAt_cat (readsAt_cat hrB (by rw [hlB]; exact hrG)) ?_
-    rw [List.length_append, hlB, hlG, pow_add, ← mul_assoc]
-    exact hcr
+  · refine (slotsAt_append (n := claimBig * a + claimGroup * bb) ?_).mpr
+      ⟨(slotsAt_append (n := claimBig * a) (by rw [hlB, Nat.mul_assoc])).mpr
+        ⟨hrB, by rw [← Nat.mul_assoc]; exact hrG⟩, ?_⟩
+    · rw [List.length_append, hlB, hlG]; ring
+    · rw [Nat.mul_add, pow_add, ← mul_assoc, ← Nat.mul_assoc, ← Nat.mul_assoc]
+      exact hcr
   · exact hash_frames (recT rd chain) h0 (fun j hj => ⟨(hB' j hj).1, (hB' j hj).2.2⟩)
       (fun j hj => ⟨(hG' j hj).1, (hG' j hj).2.2⟩) hct
 

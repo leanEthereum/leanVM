@@ -52,6 +52,15 @@ def inferOwned (f : Fn) (r : Func X) (d : Nat) (x : X) : Map X :=
   | (⟨rev, _, _⟩, _) => Map.ofList (rev.reverse.map (·.getD (.const 0, false)))
 
 
+/-- **`inferOwned`, then a walk seeded** with its entries below `k`: a value only arithmetic reads, and a later
+one the body reads before any command names it. Unverified, as `infer`. -/
+def inferOwnedSeeded (f : Fn) (r : Func X) (d : Nat) (x : X) (k : Nat) : Map X :=
+  let a0 := (⟨[], 0, 0⟩ : Acc X).names f.params (r.params.map .v)
+  let s := (a0.stmts f.body r.body).1.seed (d + 1)
+  let s' : Acc X := ⟨s.rev.set (s.n - 1 - d) (some (.v x, true)), s.n, s.used ||| 1 <<< Coded.code x⟩
+  match ((s'.stmts f.body r.body).1.seed k).stmts f.body r.body with
+  | (⟨rev, _, _⟩, _) => Map.ofList (rev.reverse.map (·.getD (.const 0, false)))
+
 /-! ## Owners seeded throughout a straight-line body
 
 `inferSparse f r` seeds the second walk with every owner the first found, at its place, and no

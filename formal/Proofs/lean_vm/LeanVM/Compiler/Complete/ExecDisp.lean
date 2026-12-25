@@ -31,27 +31,27 @@ namespace IW
 
 variable {X : IW} {ck : List (Opcode → ℕ)}
 
-/-- **A jump table a function reads is within the slots**, a dispatch's slots its callees'
+/-- **A jump table a function reads is written**, a dispatch's slots its callees'
 entries (`World.Checked.tables`). -/
-theorem Env.tables (hE : X.Env ck) {t : ℕ × List (Option FnId)} (ht : t ∈ tablesOf X.pf.fn.body) :
-    t.1 + t.2.length ≤ X.W.slots.size ∧
-      ∀ i f, t.2[i]? = some (some f) → X.W.slots[t.1 + i]? = some (.entry f) := by
+theorem Env.tables (hX : X.Ok) (hE : X.Env ck) {t : ℕ × List (Option FnId)} (ht : t ∈ tablesOf X.pf.fn.body) :
+    X.TabIn t.1 t.2.length ∧
+      ∀ i f, t.2[i]? = some (some f) → X.W.slots.vals[t.1 + i]? = some (.entry f) := by
   obtain ⟨htf, -, hpa, -⟩ := fnOf_spec hE.fnOf
   have hb := List.all_eq_true.mp (hE.chk.tables X.tf htf X.pf hpa) t ht
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hb
-  refine ⟨hb.1, fun i f hi => ?_⟩
+  refine ⟨⟨hb.1.1, fun i hi => hX.tabSees _ (Slots.sees_of_run hb.1.2 hi)⟩, fun i f hi => ?_⟩
   have hm : (some f, i) ∈ t.2.zipIdx := List.mk_mem_zipIdx_iff_getElem?.mpr hi
   simpa using hb.2 _ hm
 
 /-- **A chain of `match`es at an instance in its run runs tracked**, given its arms' blocks: its
-stages' tables are within the slots. -/
+stages' tables are written. -/
 theorem ts_chain_env (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) {kret khalt : Prop}
     {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
     (hm : ∀ t ∈ tablesOf [.chain h join x entry one sfp firsts stages], t ∈ tablesOf X.pf.fn.body)
     (hT : ∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin kret khalt pa) :
     X.TS ck X.Fin kret khalt (.chain h join x entry one sfp firsts stages) :=
   ts_chain hX hH hT fun i hi => by
-    have := (hE.tables (hm _ (by simpa [tablesOf] using tablesStages_get firsts stages i hi))).1
+    have := (Env.tables hX hE (hm _ (by simpa [tablesOf] using tablesStages_get firsts stages i hi))).1
     simpa using this
 
 end IW
@@ -159,7 +159,7 @@ theorem Ok.resSel_hintAt (_hX : X.Ok) {a : Track} {nfp x : Cell} {callees : List
 theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint} {callees : List FnId}
     {nfp joinCell x entry one : Cell} {first : ℕ} {args rets : List Cell}
     (hds : (callees, nfp, x) ∈ dispatchSites X.pf.fn.body)
-    (htb : (first, callees.map some) ∈ tablesOf X.pf.fn.body) :
+    (htb : (first, callees.map some) ∈ tablesOf X.pf.fn.body) (hct : ∀ g ∈ callees, X.CallTab none g) :
     X.TS ck X.Fin kret khalt (.dispatch h callees nfp joinCell x entry one first args rets) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
     hex hsl hsk
@@ -303,11 +303,11 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
     have : vcell X.cx.locs xv = some x := by simpa [isCell] using hcx
     exact this
   have hMx : X.M (X.fp + x) = ofK (g ^ j) := by rw [(hX.cell xv hr x hcell).2, hσx]
-  have htab := hE.tables htb
+  have htab := Env.tables hX hE htb
   simp only [List.length_map] at htab
-  have hslot : X.W.slots[first + j]? = some (.entry callees[j]) :=
+  have hslot : X.W.slots.vals[first + j]? = some (.entry callees[j]) :=
     htab.2 j callees[j] (by simp [hj])
-  have hsel : X.SelIn x first := ⟨j, hMx, by omega⟩
+  have hsel : X.SelIn x first := ⟨j, hMx, by have := htab.1.1; omega, htab.1.2 j (by omega)⟩
   -- the reservation (C)
   obtain ⟨rd0, hH0⟩ := hE.honest
   have hresv := ((hE.hC X.W hW0 X.hdr rd0 X.T hE.main hH0 X.L hE.covers hE.log28 X.I hE.inst X.f X.σ X.bufs X.kids
@@ -356,7 +356,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
       · cases h'
       · cases h'
       · cases h'; exact hsel)
-    hfold hHd (fun x h => hg3 _ (hg2 _ h)) hm3 (fun s h => hg3 _ (hI2.tables s h))
+    hfold hHd (fun x h => hg3 _ (hg2 _ h)) hm3 (fun s h ht => hg3 _ (hI2.tables s h ht))
   have hq5 := foldlM_sameQ _ hfold
   have hI4 : X.WInv en1 nb1 (X.nxtOf X.bufs.length nc + k.block X.W.fsB X.W.core.loop) st5 a4 :=
     hI3.bump hq5.2.1 hq5.2.2.1 hq5.2.2.2 (by rw [hq5.1]; exact hq2) hg4 (by rw [hn4, hn3]) (by rw [hc4, hc3]) hm4
@@ -506,7 +506,8 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
         have hcon := loopTable_contains.mpr ⟨tf, htf, rfl, hreg.1⟩
         rw [hfn, hgn] at hcon
         simp [hcon] at this
-    tables := hI4.tables
+    tables := fun s hs h => hI4.tables s hs
+      (hct callees[j] (List.getElem_mem hj) (fun _ h => nomatch h) s (hJn ▸ h))
     written := hpre'
     ret := fun _ => ⟨X.pc0 + (pos + args.length + 5), X.fp, by
         rw [show retRegs X.L (addressOfIndex J.fp) = some r from hkr.1, hrr]; rfl,

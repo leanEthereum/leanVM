@@ -49,7 +49,7 @@ def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (cl : LeanXmssClaim)
     (sig : LeanXmss.Signature) : Prop :=
   ∃ σ : Val, (fn% «main_loop2»).params.map σ = args ∧
     Stmt.HoldsList C rd σ l2Fn.body False (fun rs => rs = []) ∧
-    Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#3"))) cl sig
+    Sig.XmssOut rd (σ (.n (val% «main_loop2» "slot"))) cl sig
 
 /-- **An iteration of `main_loop3` at `args`, its leanSPHINCS check read as its meaning**: as
 `Loop2Out`, the check on the byte table its last parameter names (`l3Fn`). -/
@@ -57,7 +57,7 @@ def Loop3Out (C : CallRel) (rd : Reader) (args : List E) (cl : LeanSphincsClaim)
     (sig : Sphincs.Signature) : Prop :=
   ∃ σ : Val, (fn% «main_loop3»).params.map σ = args ∧
     Stmt.HoldsList C rd σ l3Fn.body False (fun rs => rs = []) ∧
-      Sig.SphincsOut rd (σ (.n (val% «main_loop3» "s3#3"))) (σ (.n 6)) cl.1 cl.2 sig
+      Sig.SphincsOut rd (σ (.n (val% «main_loop3» "slot"))) (σ (.n (val% «main_loop3» "tabs"))) cl.1 cl.2 sig
 
 /-! ## A claim read back from its cells -/
 

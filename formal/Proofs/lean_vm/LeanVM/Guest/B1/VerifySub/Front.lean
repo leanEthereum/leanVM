@@ -240,7 +240,7 @@ theorem mem_size_le {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {p : E} {x
   have : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by norm_num) hκ
   omega
 
-/-- The window table at `g_squares·g^WIN_TAB_AT` gives the memory at least `2^11` words. -/
+/-- The window table at `g_squares·g^WIN_TAB_AT` gives the memory at least `2^8` words. -/
 theorem winTab_kappa {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {q : E} (h : ExpWinTab L.read q) :
     winTabBits ≤ κ := by
   have hs := mem_size hκ L (p := q * gen ^ winTabAt) (n := 2 ^ winTabBits) (by norm_num)

@@ -106,7 +106,7 @@ def GlQ (r : PRef) (J : Inst) : Prop :=
   ∀ p < 4, ∀ o < 2, ∀ σ bufs kids, J.t = .node (glName p o) σ bufs kids →
     ∃ m q, σ (.n (valf% «gkr_layer» "x_m")) = gen ^ m ∧ m < 4 ∧ σ (.n (valf% «gkr_layer» "x_j")) = gen ^ (4 * m + p) ∧ σ (.n (valf% «gkr_layer» "start_g")) = gen ^ (2 - o) ∧
       LoadHolds r.img.read (σ (.n (valf% «gkr_layer» "layers"))) (6 * (2 * (4 * m + p) + 2 - o) + 1) (σ (.n (valf% «gkr_layer» "stream")) * gen ^ q) ∧
-      q + 4 * (2 * (4 * m + p) + 2 - o) + 12 ≤ 8192
+      q + 4 * (2 * (4 * m + p) + 2 - o) + 12 ≤ 4096
 
 end
 

@@ -460,7 +460,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
           · exact hj.1 _ _ _ rfl
         · rw [hparl]
           exact (hwr _ _ (loopPre_get X.f nfp entry one args consts).1).1 nfp one _ rfl
-      tables := hI4.tables
+      tables := fun s hs h => hI4.tables s hs (hX.tabSees s (hJn ▸ h))
       written := fun x b hx hxb hb => hI4.written x b (by rw [dsteps_all hX hcur3 hnbE.le]; exact hx) hxb hb
       ret := fun _ => by
         obtain ⟨rpc, rfp, hr, hrpc, hrfp⟩ := hE.ret hkret

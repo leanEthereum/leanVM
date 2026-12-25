@@ -88,7 +88,7 @@ theorem namesDistinct_nodup {l : List FnId} (h : namesDistinct l = true) : l.Nod
 
 /-- A function of the lowered program is a function of the laid out one, with its name and code,
 its frame grown by at most the jump tables' slots. -/
-theorem withTables_split {fns : List Lowered} (slots : Array KVal) {pre post : List Lowered}
+theorem withTables_split {fns : List Lowered} (slots : Slots) {pre post : List Lowered}
     {f : Lowered} (h : fns = pre ++ f :: post) :
     ∃ pre' f', (withTables fns slots).1 = pre' ++ f' :: post ∧ f'.id = f.id ∧
       f'.code = f.code ∧ f.frameSize ≤ f'.frameSize ∧ f'.frameSize ≤ f.frameSize + slots.size := by
@@ -107,7 +107,7 @@ theorem withTables_split {fns : List Lowered} (slots : Array KVal) {pre post : L
       · exact ⟨_ :: _ :: pre, f, rfl, rfl, rfl, Nat.le_refl _, Nat.le_add_right _ _⟩
 
 /-- A function past the first keeps its frame size when `main`'s frame takes the tables. -/
-theorem withTables_keep {fns pre post : List Lowered} {f : Lowered} (slots : Array KVal)
+theorem withTables_keep {fns pre post : List Lowered} {f : Lowered} (slots : Slots)
     (h : fns = pre ++ f :: post) (hpre : pre ≠ []) :
     ∃ pre', (withTables fns slots).1 = pre' ++ f :: post := by
   subst h
@@ -119,8 +119,14 @@ theorem withTables_keep {fns pre post : List Lowered} {f : Lowered} (slots : Arr
       · exact ⟨m :: pre, rfl⟩
       · exact ⟨_ :: _ :: pre, rfl⟩
 
+/-- `__jump_tables` has an instruction a slot it writes. -/
+theorem jtOf_size {base : ℕ} {slots : Slots} (h : slots.early ≤ slots.size) : (jtOf base slots).code.size = slots.early := by
+  have : slots.early ≤ slots.vals.size := h
+  simp only [jtOf, List.size_toArray, List.length_map, List.length_zipIdx, List.length_take, Array.length_toList]
+  omega
+
 /-- The laid out functions have distinct names. -/
-theorem withTables_nodup {fns : List Lowered} (slots : Array KVal)
+theorem withTables_nodup {fns : List Lowered} (slots : Slots)
     (hnd : (fns.map (·.id)).Nodup) (hjt : 0 ∉ fns.map (·.id)) :
     ((withTables fns slots).1.map (·.id)).Nodup := by
   cases fns with
@@ -131,15 +137,6 @@ theorem withTables_nodup {fns : List Lowered} (slots : Array KVal)
       · exact hnd
       · simp only [List.map_cons] at hnd hjt ⊢
         exact List.nodup_cons.mpr ⟨hjt, hnd⟩
-
-/-- The jump tables' slots are no more than the code. -/
-theorem slots_le_total {fns : List Lowered} (slots : Array KVal) (hne : fns ≠ []) :
-    slots.size ≤ totalSize (withTables fns slots).1 + (if slots.isEmpty then slots.size else 0) := by
-  cases fns with
-  | nil => exact absurd rfl hne
-  | cons m rest =>
-      simp only [withTables]
-      split <;> simp
 
 /-- In a list of distinct keys, a member is the one `find?` returns for its key. -/
 theorem find?_of_nodup {α : Type} (key : α → FnId) : ∀ (l : List α) (x : α),
@@ -160,13 +157,60 @@ slots its `match`es filled and its places. -/
 structure FnAt {κ : ℕ} (W : World κ) (tf : TracedFn) (pf : Placed) (pre post : List Lowered)
     (f : Lowered) : Prop where
   mem : tf ∈ W.p
-  ok : PlacedOk (loopTable W.p) (sigTable W.p) W.slots tf pf
+  placed : W.PlacedAs tf pf
+  ok : PlacedOk (loopTable W.p) (sigTable W.p) (W.slots.forFn tf.core.id) tf pf
   split : (withTables W.fns W.slots).1 = pre ++ f :: post
   name : f.id = tf.core.id
   code : opsOf f.code = blockOps pf.fn.body 0
-  fills : FillsIn W.slots (blockFills tf.core.id pf.fn.body 0)
+  fills : FillsIn (W.slots.forFn tf.core.id) (blockFills tf.core.id pf.fn.body 0)
   frame : f.frameSize < 2 ^ 64 + W.slots.size
   locs : W.locs tf.core.id = pf.locs
+
+/-- `main` has no group. -/
+theorem World.Compiled.main_key {κ : ℕ} {W : World κ} (hW : W.Compiled) : W.slots.keys.fn 1 = 0 := by
+  have := hW.keys
+  simp only [keysB, keysMainB, Bool.and_eq_true, Nat.beq_eq] at this
+  exact this.1.1.2
+
+/-- `__jump_tables` writes no slot past the last. -/
+theorem World.Compiled.early_le {κ : ℕ} {W : World κ} (hW : W.Compiled) : W.slots.early ≤ W.slots.size := by
+  have := hW.keys
+  simp only [keysB, keysMainB, Bool.and_eq_true, Nat.ble_eq] at this
+  exact this.1.1.1
+
+/-- The calls of a placed function are those its group allows. -/
+theorem World.PlacedAs.calls {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
+    (h : W.PlacedAs tf pf) : callsL (W.slots.keys.callB tf.core.id) pf.fn.body = true := by
+  have := hW.keys
+  simp only [keysB, keysMainB, Bool.and_eq_true, List.all_eq_true] at this
+  have := this.2 pf h.1
+  rwa [h.2] at this
+
+/-- `main` is placed first. -/
+theorem World.PlacedAs.head {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
+    (h : W.PlacedAs tf pf) (hm : tf.core.id = 1) : ∃ rest, W.placed = pf :: rest := by
+  obtain ⟨m, rest, hpl⟩ : ∃ m rest, W.placed = m :: rest := by
+    cases h' : W.placed with
+    | nil => have := h.1; rw [h'] at this; cases this
+    | cons m rest => exact ⟨m, rest, rfl⟩
+  have hmid : m.fn.id = 1 := by
+    have := hW.main
+    rw [← hW.names, hpl] at this
+    simpa using this
+  obtain rfl : pf = m := by
+    have hnd := hW.nodup
+    rw [← hW.names] at hnd
+    exact List.inj_on_of_nodup_map hnd h.1 (hpl ▸ List.mem_cons_self) (by rw [h.2, hm, hmid])
+  exact ⟨rest, hpl⟩
+
+/-- `main`'s body writes the groups' slots in its branches. -/
+theorem World.PlacedAs.guards {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
+    (h : W.PlacedAs tf pf) (hm : tf.core.id = 1) :
+    guardsB W.slots pf.fn.frameSize none W.slots.keys.groups pf.fn.body = true := by
+  obtain ⟨rest, hpl⟩ := h.head hW hm
+  have hkeys := hW.keys
+  simp only [keysB, keysMainB, hpl, Bool.and_eq_true] at hkeys
+  exact hkeys.1.2
 
 /-- Every function of a compiled program is placed. -/
 theorem World.Compiled.exists_placed {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn}
@@ -182,20 +226,19 @@ says. -/
 theorem fnAt_of_placedAs {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn} {pf : Placed}
     (htf : tf ∈ W.p) (hpa : W.PlacedAs tf pf) : ∃ pre post f, FnAt W tf pf pre post f := by
   have hok := hW.fn tf htf pf hpa
+  have hpa' := hpa
   obtain ⟨hmem, hname⟩ := hpa
   obtain ⟨l, r, hlr⟩ := List.append_of_mem hmem
   have hsplit : W.fns = l.map (fun pf => (emitFn pf.fn).1) ++
       (emitFn pf.fn).1 :: r.map (fun pf => (emitFn pf.fn).1) := by
     rw [World.fns, hlr, List.map_append, List.map_cons]
   obtain ⟨pre', f', hs', hname', hcode, -, hframe⟩ := withTables_split W.slots hsplit
-  refine ⟨pre', _, f', htf, hok, hs', hname'.trans hname, ?_, fun x hx => ?_, ?_, ?_⟩
+  refine ⟨pre', _, f', htf, hpa', hok, hs', hname'.trans hname, ?_, fun x hx => ?_, ?_, ?_⟩
   · rw [hcode]
     exact emitFn_ops _
-  · refine hW.fills x ?_
-    simp only [fillsOf, List.mem_flatMap]
-    refine ⟨pf, hmem, ?_⟩
-    rw [emitFn_fills, hname]
-    exact hx
+  · have := hW.fills pf hmem
+    rw [emitFn_fills, hname] at this
+    exact this x hx
   · have : (emitFn pf.fn).1.frameSize = pf.fn.frameSize := rfl
     have := hok.frameLt
     omega

@@ -49,7 +49,7 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 * `decStmt σ rd`: the claims of the declared prefixes of the leanXMSS and leanSPHINCS tables, a
   slot's five cells (`claimAt`) read as a key and a message (`xmssAt`, `sphincsAt`), the DA digest
   at the slot `da_pick` of `da_digests`, the deferred claim at `defer_stmt`;
-* the children (child `c`'s statement read off the coverage table: its claims are the slots whose
+* the children (child `c`'s statement read off the claim tables' marks: its claims are the slots whose
   marks lie in its segment from its base `written[c]`, by slot for a gap-walked list, else by
   mark, `kidStmt`; its fresh claim at `child_fresh · g^(24c)`; its proof `wV` at its
   `verify_sub` call's words, `decKid`); the witness, `decWit` (`Decoders.lean`).
@@ -158,13 +158,16 @@ def SubSoundW (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof)
 `n_ls = .n 3`, `n_sdup = .n 4`, `n_raw_s = .n 5`, `n_children = .n 6`, `n_direct_da = .n 7`
 (each `g^count`); the region sizes `lx_slots = .n 22`, `ls_slots = .n 23`, `n_total = .n 24`;
 `fiat_shamir_iv = .n 26, .n 27`; the exponent table `.n 46`; the pointers
-`lx_table = .n 47`, `ls_table = .n 48`, `cover = .n 59`, and, by name (`val% «main»`),
+`lx_table = .n 49`, `ls_table = .n 50`, and, by name (`val% «main»`),
 `da_digests`, `child_pi`, `child_fresh`, `child_carried`, `written`, `defer_stmt`; the direct DA
 check's words `root_0`, `root_1`, `z`; `da_pick`; the window tables `s61.e.s0#1`. -/
 
-/-- The five cells of slot `s` of the table at `p`, from `p · g^(5s)`. -/
+/-- `SLOT_CELLS`: a claim table's cells a slot, a claim's five, then its coverage mark. -/
+abbrev slotLen : ℕ := guest_const% SLOT_CELLS
+
+/-- The five claim cells of slot `s` of the table at `p`, from `p · g^(SLOT_CELLS s)`. -/
 noncomputable def claimAt (rd : Reader) (p : E) (s : ℕ) : Claim :=
-  Vector.ofFn fun i ↦ cellAt rd p (5 * s + i)
+  Vector.ofFn fun i ↦ cellAt rd p (slotLen * s + i)
 
 /-- The leanXMSS claim of slot `s` of the table at `p`: its five cells read as a key and a
 message. -/
@@ -175,14 +178,24 @@ noncomputable def xmssAt (rd : Reader) (p : E) (s : ℕ) : LeanXmssClaim :=
 noncomputable def sphincsAt (rd : Reader) (p : E) (s : ℕ) : LeanSphincsClaim :=
   LeanSphincsClaim.ofClaim (claimAt rd p s)
 
-/-- The mark in coverage slot `s`, as a log. -/
-noncomputable def markOf (rd : Reader) (σ : Val) (s : ℕ) : ℕ := gLog (cellAt rd (σ (.n (val% «main» "cover"))) s)
+/-- The mark cell of slot `s`, the leanXMSS region's `lx` slots before the leanSPHINCS region's: the last cell of
+its slot in its scheme's table. -/
+noncomputable def markCell (rd : Reader) (lxt lst : E) (lx s : ℕ) : E :=
+  if s < lx then cellAt rd lxt (slotLen * s + 5) else cellAt rd lst (slotLen * (s - lx) + 5)
 
 /-- The running count `written[c]`, as a log. -/
 noncomputable def countOf (rd : Reader) (σ : Val) (c : ℕ) : ℕ := gLog (cellAt rd (σ (.n (val% «main» "written"))) c)
 
 /-- The number of children. -/
 noncomputable def nKids (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[6]")))
+
+/-- The region sizes, as logs: leanXMSS slots, leanSPHINCS slots. -/
+noncomputable def lxSlots (σ : Val) : ℕ := gLog (σ (.n (val% «main» "lx_slots_g")))
+noncomputable def lsSlots (σ : Val) : ℕ := gLog (σ (.n (val% «main» "lean_sphincs_slots_g")))
+
+/-- The mark in slot `s`, as a log (`gLog` reads its low limb: a mark is `MARK = 1 + y²` times a power of `g`). -/
+noncomputable def markOf (rd : Reader) (σ : Val) (s : ℕ) : ℕ :=
+  gLog (markCell rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (lxSlots σ) s)
 
 /-- The slot of the region `[lo, lo + len)` holding the mark `e` (relative to `lo`). -/
 noncomputable def slotOf (rd : Reader) (σ : Val) (lo len e : ℕ) : ℕ :=
@@ -192,16 +205,12 @@ noncomputable def slotOf (rd : Reader) (σ : Val) (lo len e : ℕ) : ℕ :=
 noncomputable def segCount (rd : Reader) (σ : Val) (lo len a b : ℕ) : ℕ :=
   ((List.range len).filter fun s => decide (a ≤ markOf rd σ (lo + s) ∧ markOf rd σ (lo + s) < b)).length
 
-/-- The region sizes, as logs: leanXMSS slots, leanSPHINCS slots. -/
-noncomputable def lxSlots (σ : Val) : ℕ := gLog (σ (.n (val% «main» "lx_slots_g")))
-noncomputable def lsSlots (σ : Val) : ℕ := gLog (σ (.n (val% «main» "lean_sphincs_slots_g")))
-
 /-- The DA digest of slot `k` of `da_digests`: its two cells at `g^(2k)` (child `c`'s at `k = c`,
 the node's own at `k = n_children`). -/
 noncomputable def daDigestAt (rd : Reader) (σ : Val) (k : ℕ) : Digest256 :=
   digestOfCells (cellAt rd (σ (.n (val% «main» "da_digests"))) (2 * k)) (cellAt rd (σ (.n (val% «main» "da_digests"))) (2 * k + 1))
 
-/-- **A child's list's slots** in the region `[lo, lo + len)` of the coverage table, its marks in
+/-- **A child's list's slots** in the region `[lo, lo + len)` of the slots, its marks in
 `[a, b)`: when as many of the region's slots hold the list's first mark `a` as hold a mark of
 `[a, b)` (a gap-walked list, `child_claim_list_mono`, marks every claim with `a`; or a list of at
 most one claim), the slots in slot order (the gap walk's slots strictly increase); else the slot
@@ -211,7 +220,7 @@ noncomputable def kidSlots (rd : Reader) (σ : Val) (lo len a b : ℕ) : List �
     (List.range len).filter fun s => decide (a ≤ markOf rd σ (lo + s) ∧ markOf rd σ (lo + s) < b)
   else (List.range (segCount rd σ lo len a b)).map fun j => slotOf rd σ lo len (a + j)
 
-/-- **Child `c`'s statement**, read off the coverage table: of the marks in its segment
+/-- **Child `c`'s statement**, read off the claim tables' marks: of the marks in its segment
 `[written[c], written[c + 1])`, the leanXMSS region's list, then the leanSPHINCS region's from
 the mark after the leanXMSS ones (`kidSlots`), each the claim of its slot; its DA digest at
 `da_digests · g^(2c)`; its deferred claim at `child_carried · g^(24c)`. -/
@@ -259,15 +268,15 @@ noncomputable def dvClaim (σ : Val) : DaClaim :=
 the compiler computes again at each of its uses. -/
 def tabsW (σ : Val) : E := σ (.n (val% «main» "g_squares")) * word 133823759239872512 0
 
-/-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`. -/
+/-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_last`, `lx_table`. -/
 def l2Args (σ : Val) : List E :=
-  [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))]
+  [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_last_g")), σ (.n (val% «main» "lx_table"))]
 
-/-- `main_loop3`'s arguments after its counter: `n_raw_s`, `lean_sphincs_slots`, `sp_cover`,
-`n_raw_x`, `lean_sphincs_table`, `tabs`. -/
+/-- `main_loop3`'s arguments after its counter: `n_raw_s`, `lean_sphincs_last`, `sp_marks`,
+`lean_sphincs_table`, `tabs`. -/
 def l3Args (σ : Val) : List E :=
-  [σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")),
-    σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), tabsW σ]
+  [σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_last_g")), σ (.n (val% «main» "sp_marks")),
+    σ (.n (val% «main» "lean_sphincs_table")), tabsW σ]
 
 /-! ## The functions, found -/
 

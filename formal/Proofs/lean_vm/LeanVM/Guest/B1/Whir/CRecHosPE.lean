@@ -43,13 +43,13 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 committed lanes. -/
 def vsPos (bytecode : List K) (iv : Digest256) (c : Child) (lanes : ℕ) (rd : Reader) (t : Tree) :
     Prop :=
-  SameStreams (t.pops coreProgram rd) (Hints.merkleHints true (2 ^ Whir.initialFold - lanes)
+  SameStreams (t.pops coreProgram rd) (Hints.merkleHints (2 ^ Whir.initialFold - lanes)
     (Coverage.childOpenings bytecode iv c))
 
 /-- **The exponent tables hold the split tables.** -/
 theorem splitTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
     SplitTabs rd (ptr sqE * gen ^ winTabAt) := by
-  have hr : ∀ o < 3052, LoadHolds rd (ptr sqE) o (expTabWord o) := by
+  have hr : ∀ o < 1260, LoadHolds rd (ptr sqE) o (expTabWord o) := by
     intro o ho
     have := h _ List.mem_cons_self o (by rw [length_expTabAllWords]; exact ho)
     simpa [expTabAllWords] using this

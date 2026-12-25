@@ -18,7 +18,8 @@ meta import LeanVM.Guest.B1.Digest.ChildAnyRef
 
 `an_linked` is one kernel evaluation of the link check, calls included, of `child_claim_list_any`
 against `anyRef`, given the map `anMap` computed when this module is elaborated (`an_map%`:
-`inferSeeded` past the record chain, a heap buffer). Its calls name the loops' relations and the
+`inferOwnedSeeded`: the quotient `prev` is read by arithmetic alone, and the seed goes past the record chain, a
+heap buffer). Its calls name the loops' relations and the
 last claims' meanings (`ccl_iff`), so its core relation gives its meaning `ChildAnyM`
 (`child_claim_list_any_fwd`).
 -/
@@ -42,7 +43,11 @@ def elabAnMap : TermElab := fun _ _ => do
     | throwError "an_map%: no hint"
   let n := (((f.body.take k).filterMap fun | .atom a => some a | _ => none).flatMap Atom.vals).foldl
     (fun m (v : V) => max m (v.idx + 1)) 0
-  return Ref.Elab.mapE (inferSeeded f anyRef (n + 1))
+  -- `prev`, the quotient `limit_g / g`: the hinted factor of the product that is `limit_g`
+  let some prev := f.body.findSome? (fun s => match s with
+      | .atom (.mul d x _) => if d == f.params.getD 2 default then some x else none
+      | _ => none) | throwError "an_map%: no quotient"
+  return Ref.Elab.mapE (inferOwnedSeeded f anyRef prev.idx .prev (n + 1))
 
 end
 

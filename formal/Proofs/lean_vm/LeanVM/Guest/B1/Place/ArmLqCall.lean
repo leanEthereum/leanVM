@@ -104,7 +104,7 @@ theorem arm_lq_call {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
 /-- An entry of `lqTable` is named once. -/
 theorem lqTable_nodup : (lqTable.map (·.1)).Nodup := by decide +kernel
 
-/-- The window table gives the memory at least `2^11` words. -/
+/-- The window table gives the memory at least `2^8` words. -/
 theorem winTabs_kappa {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {tabs : E} (h : WinTabs L.read tabs) :
     winTabBits ≤ κ := by
   have hs := mem_size hκ L (p := tabs) (n := 2 ^ winTabBits) (by norm_num) (fun j hj ↦ ⟨_, h j hj⟩)

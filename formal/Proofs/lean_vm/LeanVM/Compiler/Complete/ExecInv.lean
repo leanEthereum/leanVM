@@ -200,7 +200,7 @@ theorem WInv.extend (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Tr
             rw [hsid] at hs'
             exact Or.inr (List.mem_filter.mpr ⟨(List.mem_filter.mp hs).1, by simp [keep, hsid, hid]⟩)
         · exact absurd ((hnew s (List.mem_filter.mp hs).1).1 ▸ hsid).symm hid
-  refine ⟨hm, hnames, ?_, hnx, hcur, hbufs, hq, fun s hs => hg _ (hI.tables s hs),
+  refine ⟨hm, hnames, ?_, hnx, hcur, hbufs, hq, fun s hs ht => hg _ (hI.tables s hs ht),
     hpfx, hlast⟩
   intro x b hx hxb hb
   rcases hx with hx | hx | ⟨s, hs, hw'⟩ | ⟨s, hs, p, run, k, hev, hk, hN, hxc⟩

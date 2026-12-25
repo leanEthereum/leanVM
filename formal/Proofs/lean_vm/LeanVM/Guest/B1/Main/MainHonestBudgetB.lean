@@ -89,9 +89,9 @@ theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVar
   rw [List.length_map] at hc
   have hmem := List.getElem_mem hc
   obtain ⟨hf, hd⟩ := hsh _ hmem
-  have r6 := reads_hLmain fs fp iv s w hM (i := 4) (by omega)
-  have r7 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
-  have r8 := reads_hLmain fs fp iv s w hM (i := 6) (by omega)
+  have r6 := reads_hLmain fs fp iv s w hM (i := 3) (by omega)
+  have r7 := reads_hLmain fs fp iv s w hM (i := 4) (by omega)
+  have r8 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r6 r7 r8
   have p6 := readsAt_flatMap_of (w := 2) w.children (fun _ _ => rfl) r6 c hc
   have p7 := readsAt_flatMap_of (w := 24) w.children
@@ -149,7 +149,7 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ) (hrf :
     have hpt : s.deferredClaim.bytecodePoint.length = 23 := by rw [hrel.hasBytecodeShape, hlog]
     rw [(batch_out hb.2).1, aggOut, aggRun, bsRun_len] at hpt
     exact hpt
-  have hdst := mem_hLmain fs fp iv s w (i := 8) (by omega)
+  have hdst := mem_hLmain fs fp iv s w (i := 7) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at hdst
   have := aggregate_claims_completeAtTBR fs cert SB SK hrf hri h26 h27 hbs
     (m := w.children.length) (by omega) hl.children_le (cs := hKids iv w)
@@ -210,7 +210,7 @@ structure ClStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
 tree of honest shape, within `clB`**: a claim's cells `f c`, whose bytes are the claim's. -/
 theorem mainGoalClTB {i : ℕ} (hi : i < 2) {α : Type} {bytes : α → List UInt8} {f : α → Claim}
     (hf : ∀ c, Node.cellBytes (f c) = bytes c) (hcn : ∀ c, Canonical (f c)) {L dups : List α}
-    (he : (hOwn iv s w).getD i [] = L.flatMap (fun c ↦ (f c).toList) ++ dups.flatMap (fun c ↦ (f c).toList))
+    {mk : ℕ → E} (he : (hOwn iv s w).getD i [] = slotRows f mk (L ++ dups))
     (hn : L.length < 2 ^ 23) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [gen ^ mfB fs fp iv s w i, gen ^ L.length] (Returns (digestCells (claimListDigest bytes L)))
@@ -222,7 +222,7 @@ theorem mainGoalClTB {i : ℕ} (hi : i < 2) {α : Type} {bytes : α → List UIn
     (fun rd h => by
       have h1 := mf_reads fs fp iv s w h (i := i) (by omega)
       rw [he] at h1
-      exact (readsAt_append.mp h1).1)
+      exact slotRows_slotsAt h1)
     hS.ls hS.l0 hS.l1 hS.t (by rw [claimList_cells hf]; rfl)
 
 /-- **`claim_list_digest` on the leanXMSS table's declared claims.** -/
@@ -234,7 +234,7 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
     omega
   exact mainGoalClTB fs cert fp iv s w (i := 0) (by omega) LeanXmssClaim.cellBytes_toClaim
     LeanXmssClaim.canonical_toClaim
-    (dups := (xPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) hn hS
+    (dups := (xPlan s w).duplicates) rfl hn hS
 
 /-- **`claim_list_digest` on the leanSPHINCS table's declared claims.** -/
 theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
@@ -245,7 +245,7 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
     omega
   exact mainGoalClTB fs cert fp iv s w (i := 1) (by omega) LeanSphincsClaim.cellBytes_toClaim
     LeanSphincsClaim.canonical_toClaim
-    (dups := (sPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) hn hS
+    (dups := (sPlan s w).duplicates) rfl hn hS
 
 end
 end LeanVM.Guest.B1.Main
@@ -299,7 +299,7 @@ def mainBsH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (s : N
 
 /-- **`main`'s words on the honest run** at `fp`: its frame and buffers, `exponent_tables`', every
 other callee's bound (`mBs`, `kidsBoundL` over `mKids`). -/
-def Bmain (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
+noncomputable def Bmain (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
     (w : NodeWitness) : ℕ :=
   mainBH fs SB SK (hData iv s w) (hm fs fp iv s w) (hLmain fs fp iv s w) (mainBsH fs SB SK Bv s w)
 

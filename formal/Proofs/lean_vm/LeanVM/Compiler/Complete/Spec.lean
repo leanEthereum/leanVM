@@ -248,7 +248,8 @@ variable {W} in
 /-- A program compiled is compiled whatever the memory. -/
 theorem _root_.LeanVM.Compiler.World.Compiled.withL (h : W.Compiled) {κ' : ℕ} (L : MemoryImage κ') :
     (withL W L).Compiled :=
-  ⟨h.main, h.noTables, h.nodup, h.mainNoLoop, h.names, h.fills, h.consts, h.size, h.fn⟩
+  ⟨h.main, h.noTables, h.nodup, h.mainNoLoop, h.names, h.fills, h.keys, h.slotsLt, h.consts,
+    h.size, h.fn⟩
 
 /-- Function `g`'s code in the program: its entry and frame in the layout. The contracts are not
 read by the completeness side. -/
@@ -682,7 +683,7 @@ def AgOf {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (fp : ℕ) (σ : Val) (
     (∀ (i : ℕ) (c : Call) (kfp : ℕ), (calls es)[i]? = some c → kfps[i]? = some kfp →
       c.taken = true → ∀ k (hk : k < c.rets.length),
         L.read (addressOfIndex (kfp + (2 + c.args.length + k))) = some (σ c.rets[k])) ∧
-    (∀ e ∈ es, e.Holds L.read σ) ∧ JTHolds L W.layout W.slots
+    (∀ e ∈ es, e.Holds L.read σ) ∧ JTHolds L W.layout W.slots.vals
 
 /-- **`PathWords`**: the frame words of an instance's whole path; `main` ends at its closing
 jump, a function at its return. -/

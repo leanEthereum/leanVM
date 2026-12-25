@@ -13,10 +13,10 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.KernelRfl
 
 /-!
-# `claim_list_tail(state, blk, rest)`, linked
+# `claim_list_tail(state, slots, rest)`, linked
 
 `tailRef` is `claim_list_tail` of `LeanVM/Guest/Program/`: a `match` on `log(rest)` whose arm `k`
-calls `claim_list_last(state, blk, k)`, a call whose relation is that specialization's meaning
+calls `claim_list_last(state, slots, k)`, a call whose relation is that specialization's meaning
 `ClaimLastM k` (`cl_iff`). The link check (`tail_linked`, calls included) makes its core relation
 `ClaimTailM` (`claim_list_tail_iff`).
 -/
@@ -44,13 +44,13 @@ instance : Coded TlName where
 def tailArm (k : ℕ) : List (Cmd TlName) :=
   [.call (clNames.getD k 0) (ClaimLastM k) [.v .st, .v .blk] [.v .d0, .v .d1]]
 
-/-- **`claim_list_tail(state, blk, rest)`.** -/
+/-- **`claim_list_tail(state, slots, rest)`.** -/
 def tailRef : Func TlName where
   params := [.st, .blk, .rest]
   body := [.match_ (.v .rest) ((List.range claimGroup).map tailArm)]
   rets := [.v .d0, .v .d1]
 
-/-- **`claim_list_tail(state, blk, rest)`'s meaning**: `rest = g^k` for a `k < 17`, and the digest
+/-- **`claim_list_tail(state, slots, rest)`'s meaning**: `rest = g^k` for a `k < 17`, and the digest
 is `claim_list_last`'s at `k` (`ClaimLastM`). -/
 def ClaimTailM (rd : Reader) : List E → List E → Prop
   | [st, blk, rest], [d0, d1] => ∃ k < claimGroup, rest = ofK (addressOfIndex k) ∧

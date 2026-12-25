@@ -31,11 +31,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
-/-- Whether a labelled instruction is a `JUMP`. -/
-def LOp.isJump : LOp → Bool
-  | .jump .. => true
-  | _ => false
-
 /-- The instructions `ops` lie in `code` from instruction `pos`. -/
 def CodeAt (code : List LOp) (pos : ℕ) (ops : List LOp) : Prop :=
   ∀ i (h : i < ops.length), code[pos + i]? = some ops[i]

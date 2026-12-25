@@ -103,10 +103,6 @@ theorem holds_set_entry {pc o : ℕ} {f : FnId} (hpow : Γ.l.PowOk) (hlt : Γ.en
     wd Γ.L fp o = ofK (addressOfIndex (Γ.ent f)) :=
   (wd_of_read h).trans (Γ.l.immediateWord_pow hpow hlt)
 
-theorem holds_set_local {pc o i : ℕ} (hpow : Γ.l.PowOk) (hlt : Γ.pc0 + i < 2 ^ 128)
-    (h : Holds Γ.L pc fp (Γ.R (.set o (.local i)))) : wd Γ.L fp o = Γ.tgt i :=
-  (wd_of_read h).trans (Γ.l.immediateWord_pow hpow hlt)
-
 theorem holds_set_frame {pc o : ℕ} (hpow : Γ.l.PowOk) (hlt : Γ.frame < 2 ^ 128)
     (h : Holds Γ.L pc fp (Γ.R (.set o .frameSize))) :
     wd Γ.L fp o = ofK (addressOfIndex Γ.frame) :=

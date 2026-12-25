@@ -358,7 +358,7 @@ theorem oqIter1_relAtInCP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId
       (ofK (Parameters.addressOfIndex (fp + cert loop (.n 27)))) bpB)
     (hrl : alphas.length = s.folds) (hrowA : wA.2.1.length = 64) (hrowB : wB.2.1.length = 64)
     (hzA : wA.2.1.take z = List.replicate z 0) (hzB : wB.2.1.take z = List.replicate z 0)
-    (hR : EqwAt rd eqw alphas) (hRc : ∀ l < 64, InR R eqw l)
+    (hR : FoldTabAt rd 1 eqw alphas) (hRc : ∀ l < 24, InR R eqw l)
     (hRt : ∀ i, Rt i → R i ∨ (runCells cert loop fp (.n 27) (4 * s.pd + oqNpw s + 4) i ∨
       runCells cert loop fp (.n 29) (4 * s.pd + oqNpw s + 4) i))
     (hK : IsInK (gen ^ j * gen + N)) {kn : List Pop}
@@ -472,7 +472,7 @@ theorem oqLoop1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (hrl : alphas.length = s.folds)
     (hrow : ∀ j < N, (wA j).2.1.length = 64 ∧ (wB j).2.1.length = 64 ∧
       (wA j).2.1.take z = List.replicate z 0 ∧ (wB j).2.1.take z = List.replicate z 0)
-    (hR : EqwAt rd eqw alphas) (hRc : ∀ j < N, ∀ l < 64, InR (Rj j) eqw l)
+    (hR : FoldTabAt rd 1 eqw alphas) (hRc : ∀ j < N, ∀ l < 24, InR (Rj j) eqw l)
     (hRj : ∀ j i, Rj (j + 1) i → Rj j i ∨
       (runCells cert loop (fp + j * fs loop) (.n 27) (4 * s.pd + oqNpw s + 4) i ∨
         runCells cert loop (fp + j * fs loop) (.n 29) (4 * s.pd + oqNpw s + 4) i)) :

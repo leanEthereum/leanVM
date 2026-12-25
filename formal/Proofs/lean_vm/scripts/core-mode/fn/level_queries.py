@@ -4,6 +4,7 @@ from sigseed import cell, num, run, prun, sig
 import fnrules
 n_win = fnrules.rule('opening_queries').n_win
 Q_WINS, Q_FOLD = fnrules.guest_const('Q_WINS'), fnrules.guest_const('Q_FOLD')
+EQW_0 = fnrules.guest_const('EQW_0')
 SPLIT_TAB, SPLIT_TAB_LEN = fnrules.guest_const('SPLIT_TAB'), fnrules.guest_const('SPLIT_TAB_LEN')
 
 
@@ -27,7 +28,8 @@ CONTRACTS = {k: _contract(n, folds, depth - cap, 2 ** mu, final)
 
 def _words(fs, L, f):
     """A bound of `B1.lqNB Deployed.fs` at the specialization of compiler name `f` (`Place/LqWords.lean`): its placed
-    words at every count of zero lanes, the eq table's `2^(folds + 1) - 2`, `opening_queries` on `q / (1 + base)`
+    words at every count of zero lanes, its row weights (`EQW_0`, or the eq table's
+    `2^(folds + 1) - 2`), `opening_queries` on `q / (1 + base)`
     iterations after `q % 2` paths alone at level 0; a loop's last call's tail frame counted as its frame
     (`Deployed.tailFs f <= Deployed.fs f`). `fs`: the frame sizes by compiler name; `L`: a stable name's compiler name."""
     import re
@@ -38,7 +40,7 @@ def _words(fs, L, f):
     first = ((q % 2) * (fs(L('opening_first__L%d_L%d_L%d' % (folds, leaf, d - cd))) + rows('level0_row'))
              + N * rows('level0_rows') if base == 1 else 0)
     ff = loop('final_folds__L%d' % mu, q) if fin == 1 else 0
-    return fs(f) + 2 ** (folds + 1) - 2 + 6 * 2 ** cd + fs(L('verify_merkle_cap__L%d' % cd)) + \
+    return fs(f) + (EQW_0 if base == 1 else 2 ** (folds + 1) - 2) + 6 * 2 ** cd + fs(L('verify_merkle_cap__L%d' % cd)) + \
         loop('opening_queries__L%d_L%d_L%d_L%d' % (base, folds, leaf, d - cd), N) + \
         (2 * N + 2 if base == 1 else N + 2) + first + ff
 

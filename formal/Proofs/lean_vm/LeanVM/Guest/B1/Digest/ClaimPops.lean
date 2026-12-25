@@ -54,9 +54,9 @@ variable {rd : Reader}
 
 /-- **Claim `k` of a table at `g^e`**: its `CLAIM_CELLS` cells as the memory holds them. -/
 noncomputable def claimPop (rd : Reader) (e k : ℕ) : Pop :=
-  ("claims", (List.range claimCells).map fun c => (rd (addressOfIndex (e + claimCells * k + c))).getD 0)
+  ("claims", (List.range claimCells).map fun c => (rd (addressOfIndex (e + slotCells * k + c))).getD 0)
 
-theorem claimPop_shift (e s k : ℕ) : claimPop rd (e + claimCells * s) k = claimPop rd e (s + k) := by
+theorem claimPop_shift (e s k : ℕ) : claimPop rd (e + slotCells * s) k = claimPop rd e (s + k) := by
   unfold claimPop
   congr 2
   funext c
@@ -64,7 +64,7 @@ theorem claimPop_shift (e s k : ℕ) : claimPop rd (e + claimCells * s) k = clai
   ring
 
 theorem map_claimPop_shift (e s a n : ℕ) :
-    (List.range' a n).map (claimPop rd (e + claimCells * s)) = (List.range' (s + a) n).map (claimPop rd e) := by
+    (List.range' a n).map (claimPop rd (e + slotCells * s)) = (List.range' (s + a) n).map (claimPop rd e) := by
   rw [List.range'_eq_map_range, List.range'_eq_map_range, List.map_map, List.map_map]
   refine List.map_congr_left fun k _ => ?_
   simp only [Function.comp_apply, claimPop_shift]
@@ -162,13 +162,13 @@ def heapOf : List (String × Dest) → V
   | (_, .heap p _ _) :: _ => p
   | _ => .n 0
 
-/-- **A frame loop of `m` claims**: a loop helper of four parameters hinting `m` claims at `entries · x^(CLAIM_CELLS m)`,
+/-- **A frame loop of `m` claims**: a loop helper of four parameters hinting `m` claims at `entries · x^(SLOT_CELLS m)`,
 `entries` its third. -/
 noncomputable def grpPopsOk (fn : Fn) (f : FnId) (m : ℕ) : Bool :=
   loopShape fn f && decide (fn.params.length = 4) &&
-    monoIs (loopAtoms fn) (heapOf ((loopAtoms fn).flatMap atomWit)) (V.n 2) (V.n 0) (claimCells * m) &&
+    monoIs (loopAtoms fn) (heapOf ((loopAtoms fn).flatMap atomWit)) (V.n 2) (V.n 0) (slotCells * m) &&
     decide ((loopAtoms fn).flatMap atomWit = (List.range m).map fun k =>
-      ("claims", Dest.heap (heapOf ((loopAtoms fn).flatMap atomWit)) (claimCells * k) claimCells))
+      ("claims", Dest.heap (heapOf ((loopAtoms fn).flatMap atomWit)) (slotCells * k) claimCells))
 
 /-- **A frame loop of `m` claims** from the counter `g^i` to `g^M` pops claims `m i ..< m M` of the table at
 `g^e`. -/
@@ -185,7 +185,7 @@ theorem grp_pops {f : FnId} {fn : Fn} {m : ℕ} (hf : coreProgram.find? f = some
   have hown : ∀ i (σ : Val), σ (V.n 0) = gen ^ i → σ (V.n 2) = gen ^ e → (∀ a ∈ loopAtoms fn, a.Holds rd σ) →
       (loopAtoms fn).flatMap (Atom.pops rd σ) = (List.range' (m * i) m).map (claimPop rd e) := by
     intro i σ h0 h3 hat
-    have hE : σ (heapOf ((loopAtoms fn).flatMap atomWit)) = gen ^ (e + claimCells * m * i) := by
+    have hE : σ (heapOf ((loopAtoms fn).flatMap atomWit)) = gen ^ (e + slotCells * m * i) := by
       rw [monoIs_sound hmE hat, h3, h0, ← pow_mul, ← pow_add]
       congr 1
       ring
@@ -249,7 +249,7 @@ theorem lp_ok : grpPopsOk (fn% «claim_list_chain_loop0») fn_idx% «claim_list_
 def lastPopsOk (k : ℕ) (fn : Fn) : Bool :=
   match fn.params with
   | [_, b] => decide (((atomsRet fn.body).map fun p => p.1.flatMap atomWit) =
-      some ((List.range k).map fun j => ("claims", Dest.heap b (claimCells * j) claimCells)))
+      some ((List.range k).map fun j => ("claims", Dest.heap b (slotCells * j) claimCells)))
   | _ => false
 
 theorem cl_find : ∀ k < claimGroup, ∃ fn, coreProgram.find? (clNames.getD k 0) = some fn ∧
@@ -358,11 +358,11 @@ theorem chPre_pops : chPre.all flatNE = true ∧ chPre.filterMap Main.Stmt.popS 
 
 /-- The words `claim_list_chain`'s run computes before its calls. -/
 theorem chPre_atoms : monoIs (atomsIn chPre) (.n (val% «claim_list_chain» "mid_entries"))
-      (.n (val% «claim_list_chain» "entries_ptr")) (.n (val% «claim_list_chain» "bigs")) (claimCells * claimBig) = true ∧
+      (.n (val% «claim_list_chain» "entries_ptr")) (.n (val% «claim_list_chain» "bigs")) (slotCells * claimBig) = true ∧
     (monoOf (atomsIn chPre) 40 (.n (val% «claim_list_chain» "s6#17"))).isPerm
       (.n (val% «claim_list_chain» "entries_ptr") ::
-        List.replicate (claimCells * claimBig) (.n (val% «claim_list_chain» "bigs")) ++
-        List.replicate (claimCells * claimGroup) (.n (val% «claim_list_chain» "groups"))) = true := by
+        List.replicate (slotCells * claimBig) (.n (val% «claim_list_chain» "bigs")) ++
+        List.replicate (slotCells * claimGroup) (.n (val% «claim_list_chain» "groups"))) = true := by
   decide +kernel
 
 /-- **A valid tree of `claim_list_chain` on `n` claims at `g^eP`, of honest shape,** pops the `n` claims of the table
@@ -392,11 +392,11 @@ theorem ch_valid_pops {n eP : ℕ} (hn : n < 2 ^ 23) {t : Tree} {as rets : List 
     simp only [ha, hb', hr', bigsOf, groupsOf, claimBig, claimGroup]; omega
   have hr17 : r < claimGroup := Nat.mod_lt _ (by norm_num)
   have hpre : ∀ a' ∈ atomsIn chPre, a'.Holds rd σ := atoms_hold_of hes
-  have hmid : σ (.n (val% «claim_list_chain» "mid_entries")) = gen ^ (eP + claimCells * (claimBig * a)) := by
+  have hmid : σ (.n (val% «claim_list_chain» "mid_entries")) = gen ^ (eP + slotCells * (claimBig * a)) := by
     rw [monoIs_sound m0 hpre, h0e, hb, ← pow_mul, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
   have htail : σ (.n (val% «claim_list_chain» "s6#17")) =
-      gen ^ (eP + claimCells * (claimBig * a + claimGroup * b)) := by
+      gen ^ (eP + slotCells * (claimBig * a + claimGroup * b)) := by
     rw [mono_sound hpre 40, (List.isPerm_iff.mp m1).map σ |>.prod_eq]
     simp only [List.map_cons, List.map_append, List.map_replicate, List.prod_cons, List.prod_append,
       List.prod_replicate, h0e, hb, hg, ← pow_mul, ← pow_add]

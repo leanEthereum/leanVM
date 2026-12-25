@@ -92,7 +92,7 @@ theorem kid_sub {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.S
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) (MF : MainFacts C rd σ)
     (hK : ∀ c < lg σ 6, KidOk C rd σ c (Kr c))
-    {rx rs : ℕ → ℕ} (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ Kr) (LXS σ) (LSS σ) (slOf σ Kr rx rs))
+    {rx rs : ℕ → ℕ} (hR : RawSlots rd σ wX wS rx rs) (hW : Writers rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (segsOf σ Kr) (LXS σ) (LSS σ) (slOf σ Kr rx rs))
     {c : ℕ}
     (hc : c < lg σ 6) :
     (decKid rd σ wV c).freshClaim.bytecodePoint.length = bytecodeVars ∧
@@ -109,7 +109,7 @@ theorem kid_sub {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.S
       show σ (.n (val% «main» "fiat_shamir_iv[1]")) = (digestHalves iv).2 by rw [← hs], digestOfCells_scalars]
   have hpi : pi = statementDigest (decIv σ) (kidStmt rd σ c) := by
     apply digestCells_inj
-    rw [← kid_digest MF hK hW hc, digestCells, ← hp]
+    rw [← kid_digest MF hK hR hW hc, digestCells, ← hp]
   have hlen : (BytecodeClaim.toWords fresh).length = 24 := by
     simp [BytecodeClaim.toWords, hfl, bytecodeVars]
   have hfresh : (decKid rd σ wV c).freshClaim = fresh := by
@@ -163,8 +163,8 @@ theorem main_sound_C {bytecode : List K}
     have hex : ∀ c, c < lg σ 6 → ∃ k : KidRec, KidOk C rd σ c k := kid_rec hm hccl MF
     choose! Kr hK using hex
     exact ⟨Kr, hK⟩
-  obtain ⟨rx, rs, hrx, hrs⟩ := raw_slots MF
-  have hW := writers MF hK hrx hrs
+  obtain ⟨rx, rs, hR⟩ := raw_slots hm MF cw.xmss cw.sphincs
+  have hW := writers MF hK hR
   have hown := own_digest MF
   have hlog := log2_bytecode hbl
   -- the statement's digest
@@ -173,7 +173,7 @@ theorem main_sound_C {bytecode : List K}
     rw [← hown, loadHolds_unique MF.pub.1 hp0, loadHolds_unique MF.pub.2 hp1]
     rfl
   have hdlen : (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24).length = 24 := length_readCells _ _ _
-  refine ⟨hdig, nodeRel_iff.mpr ⟨?_, ?_, signatures_held MF hK hW hm cw, ?_, ?_⟩⟩
+  refine ⟨hdig, nodeRel_iff.mpr ⟨?_, ?_, signatures_held MF hK hW hm hR cw, ?_, ?_⟩⟩
   · -- the deferred claim's shape
     show (deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24)).bytecodePoint.length = _
     rw [deferOfCells_point hdlen, hlog]
@@ -181,7 +181,7 @@ theorem main_sound_C {bytecode : List K}
     intro ch hch
     obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hch
     rw [List.mem_range, nKids_eq] at hc
-    exact (kid_sub cw MF hK hW hc).2.2
+    exact (kid_sub cw MF hK hR hW hc).2.2
   · -- the DA digest
     obtain ⟨hsome, hnone⟩ := da_rel MF cw
     cases hd : (decWit σ rd wX wS wD wV wA).daMatrix with
@@ -229,9 +229,9 @@ theorem main_sound_C {bytecode : List K}
         refine hb _ (by simp) fun c hc => ?_
         simp only [List.length_map, List.length_range] at hc
         simp only [List.getElem_map, List.getElem_range]
-        obtain ⟨hfl, hfr, -⟩ := kid_sub cw MF hK hW hc
+        obtain ⟨hfl, hfr, -⟩ := kid_sub cw MF hK hR hW hc
         have k := hK c hc
-        have hkd := kid_digest MF hK hW hc
+        have hkd := kid_digest MF hK hR hW hc
         simp only [digestCells, List.cons.injEq, and_true] at hkd
         refine ⟨hfl, ?_, ?_, ?_, hfr, ?_⟩
         · show (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).bytecodePoint.length = _
@@ -255,7 +255,7 @@ theorem main_sound_C {bytecode : List K}
         obtain ⟨ch, hch', rfl⟩ := List.mem_map.mp hc
         obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hch'
         rw [List.mem_range] at hi
-        have hv := (kid_sub cw MF hK hW hi).2.2
+        have hv := (kid_sub cw MF hK hR hW hi).2.2
         refine ⟨verifyDeferred_shaped hv, ?_⟩
         show (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * i)) 24)).bytecodePoint.length = _
         rw [deferOfCells_point (length_readCells _ _ _), hlog]
@@ -287,7 +287,7 @@ noncomputable def decWitVX (clOf : Val → LeanXmssClaim)
   decWit σ rd (fun args => (clOf (V fn_idx% «main_loop2» args []),
       sigOf (V fn_idx% «main_loop2» args [])))
     (fun args => (LeanSphincsClaim.ofCells
-        (readCells rd (V fn_idx% «main_loop3» args [] (.n (val% «main_loop3» "s3#3"))) 5),
+        (readCells rd (V fn_idx% «main_loop3» args [] (.n (val% «main_loop3» "slot"))) 5),
       spSigOf (V fn_idx% «main_loop3» args []) (layersOf (V fn_idx% «main_loop3» args []) V)))
     (fun args rets => Da.dvWit (V fn_idx% «da_verify» args rets) V)
     (fun args => piOf rd (V fn_idx% «verify_sub» args []) V)
@@ -316,7 +316,7 @@ variable {clOf : Val → LeanXmssClaim}
   {layersOf : Val → FrameMap → ℕ → Sig.LName → E}
 
 /-- A raw leanXMSS iteration's `Loop2Out`, off the frame map. -/
-theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
+theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "slot")) clOf sigOf)
     {rd : Reader}
     {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
     {args : List E} (h : C fn_idx% «main_loop2» args []) :
@@ -327,13 +327,13 @@ theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «mai
 
 /-- A raw leanSPHINCS iteration's `Loop3Out`, off the frame map of a memory
 image. -/
-theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6)
+theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "slot")) (.n (val% «main_loop3» "tabs"))
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf)
     (hly : LayersOfV Layers layersOf)
     {rd : Reader} {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
     (hlay : LayerAt C rd) {args : List E} (h : C fn_idx% «main_loop3» args []) :
     Loop3Out C rd args (LeanSphincsClaim.ofCells
-        (readCells rd (V fn_idx% «main_loop3» args [] (.n (val% «main_loop3» "s3#3"))) 5))
+        (readCells rd (V fn_idx% «main_loop3» args [] (.n (val% «main_loop3» "slot"))) 5))
       (spSigOf (V fn_idx% «main_loop3» args []) (layersOf (V fn_idx% «main_loop3» args []) V)) := by
   obtain ⟨hp, hbx⟩ := body_ofV hV find_loop3 h
   exact loop3Out_of_body hs hlay hp hbx fun _ _ _ hh => hly rd C V _ _ _ _ hV hh
@@ -341,8 +341,8 @@ theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «
 /-- **What every child's `verify_sub` frame gives**: a property `Q` that a run of `verify_sub`'s
 body under its precondition has holds at each child's frame of a run of `main`'s body. -/
 theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6)
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "slot")) clOf sigOf)
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "slot")) (.n (val% «main_loop3» "tabs"))
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     (hq : ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader), rd = L.read → ∀ (C : CallRel) (V : FrameMap),
@@ -366,8 +366,8 @@ and leanSPHINCS checks' statements, the layer valuations' reader (`LayersOfV`), 
 `verify_sub`'s with its proof named, at a run whose `sp_layer` calls are in its relation
 (`LayerAt`). -/
 theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6)
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "slot")) clOf sigOf)
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "slot")) (.n (val% «main_loop3» "tabs"))
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     (hv : SubSoundW bytecode piOf) :

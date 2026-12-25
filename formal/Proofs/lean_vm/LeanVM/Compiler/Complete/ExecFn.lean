@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Compiler.Complete.ExecFnOk
 public import LeanVM.Compiler.Complete.ExecEnv
+public import LeanVM.Compiler.Complete.ExecGuards
 public import LeanVM.Compiler.Complete.ExecCall
 public import LeanVM.Compiler.Complete.ExecCtl
 public import LeanVM.Compiler.Complete.ExecOpStep
@@ -240,6 +241,7 @@ theorem entryS_rest (tf : TracedFn) : (entryS tf).H = {} ∧ (entryS tf).ones = 
 /-- **The walk's assumptions at an instance in its run**, at its place in the run's steps and
 pops. -/
 theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
+    (htab : ∀ s, X.W.slots.sees (X.W.slots.keys.fn X.f) s = true → X.tab s)
     (hplace : ∃ post, X.T.steps X.W.core [] = X.pre ++ X.I.t.steps X.W.core X.id ++ post)
     (hpplace : ∃ post, X.T.pops X.W.core X.rd = X.pops ++ X.I.t.pops X.W.core X.rd ++ post)
     (hpreId : ∀ s ∈ X.pre, ¬ X.id <+: s.id) : X.Ok := by
@@ -329,6 +331,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
       exact lopOf_exec (hoff pos hpos) hs1 (ctx_small hCtx' _ hc)
     opsSize := hops
     spec := hspec
+    tabSees := htab
     tablesU := by
       intro s hs'
       have hv0 := hH.toHonest.valid
@@ -573,8 +576,9 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     rw [hget]
     exact hcf i' c kfp hc hkfp ht
   -- the instance's walk
-  let X : IW := ⟨κ₀, W, hdr, T, L, C, streams, I, σ, bufs, kids, tf, pf, l, es, vs, id, pre, pops⟩
-  have hE : X.Env ck := {
+  let X : IW := ⟨κ₀, W, hdr, T, L, C, streams, I, σ, bufs, kids, tf, pf, l, es, vs, id, pre, pops,
+    fun s => W.slots.sees (W.slots.keys.fn tf.core.id) s = true⟩
+  have hEt : ∀ t : ℕ → Prop, (X.withTab t).Env ck := fun t => {
     hB := hB, hC := hC, hD := hD
     chk := hW
     comp := ⟨a, hp, hCtx⟩
@@ -600,7 +604,10 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     kidsValid := hkv
     kids := hkids
     ret := fun h => hpre.ret (by rw [hIt]; exact h) }
-  have hX : X.Ok := IW.ok_of_env hE hplace hpplace hpreId
+  have hE : X.Env ck := hEt X.tab
+  have hXt : ∀ t : ℕ → Prop, (∀ s, X.tab s → t s) → (X.withTab t).Ok := fun t ht =>
+    IW.ok_of_env (hEt t) ht hplace hpplace hpreId
+  have hX : X.Ok := hXt X.tab fun _ h => h
   -- the instructions' meaning on the memory
   have hcb : World.CplBody (World.withL W L) tf pf I.fp σ (I.kidFps.zip ck) :=
     ((famB_ok (hCond tf htf) hpa hfm I.kidFps I.hdr).2 σ es vs hw haddr).2 L ck hfok
@@ -633,8 +640,8 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     cases hlf : W.core.loop tf.core.id
     · exact IW.nxtOf_post hX hlf hkv2.1
     · exact (hctl X ck hX hE).2.2.2.2 hlf (hu hlf)
-  have hBH : X.BodyHyps ck (X.f ≠ 1) (X.f = 1) := {
-    ok := hX
+  have hBH : ∀ t : ℕ → Prop, (∀ s, X.tab s → t s) → (X.withTab t).BodyHyps ck (X.f ≠ 1) (X.f = 1) := fun t ht => {
+    ok := hXt t ht
     drain := IW.drain_stmt
     op := op_tracked
     head := head_tracked
@@ -642,12 +649,12 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     ret := hE.ret
     fnx := hfnx
     frets := placed_rets hWc htf hpa hw
-    ite := fun _ _ _ _ _ _ _ _ _ hz hn => IW.ts_ite (X := X) hX head_tracked IW.enter_stmt hz hn
-    chain := (hctl X ck hX hE).1
-    call := (hctl X ck hX hE).2.1
-    loop := (hctl X ck hX hE).2.2.1
-    disp := (hctl X ck hX hE).2.2.2.1
-    halt := IW.ts_halt (X := X) hX head_tracked IW.jump_tracked ck _ _ hfin hfnx (placed_rets hWc htf hpa hw) }
+    ite := fun _ _ _ _ _ _ _ _ _ hz hn => IW.ts_ite (X := X.withTab t) (hXt t ht) head_tracked IW.enter_stmt hz hn
+    chain := (hctl (X.withTab t) ck (hXt t ht) (hEt t)).1
+    call := (hctl (X.withTab t) ck (hXt t ht) (hEt t)).2.1
+    loop := (hctl (X.withTab t) ck (hXt t ht) (hEt t)).2.2.1
+    disp := (hctl (X.withTab t) ck (hXt t ht) (hEt t)).2.2.2.1
+    halt := IW.ts_halt (X := X.withTab t) (hXt t ht) head_tracked IW.jump_tracked ck _ _ hfin hfnx (placed_rets hWc htf hpa hw) }
   have hA : X.At [] 0 0 (entryS tf) a0 := {
     inv := {
       minv := {
@@ -680,7 +687,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
       cur := fun s => by rw [hpre.cur s]; simp [IW.popsOf, splice]; rfl
       bufs := by rw [hq.1, hq.2]; rfl
       hq := hrest.2.2.1
-      tables := hpre.tables
+      tables := fun s hs h => hpre.tables s hs (by rw [hIt]; exact h)
       pfx := List.nil_prefix
       last := fun c hc => by rw [hrest.2.2.2] at hc; cases hc }
     calls := rfl
@@ -700,7 +707,11 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
       X.bufs.length := by
     rw [List.length_nil, Nat.zero_add, Nat.add_zero, hpb.2.length_eq]
     exact hX.nbufs
-  have hTO := IW.body_tracked hBH 0 0 X.tf.core.body X.tf.core.body (entryS X.tf) st' (fun _ => False)
+  have hbody := IW.fn_body_tracked (X := X) head_tracked IW.enter_stmt (fun _ => Iff.rfl) hBH (hpa.calls hWc)
+    fun hmn => by
+      obtain ⟨hb, -⟩ := fsB_main hWc hpa hmn
+      exact ⟨by show W.layout.tablesBase = I.fp + _; rw [hb, hfm hmn, Nat.zero_add], hpa.guards hWc hmn⟩
+  have hTO := hbody 0 0 X.tf.core.body X.tf.core.body (entryS X.tf) st' (fun _ => False)
     (fun _ _ _ => False) [] 0 0 a0 [] [] (codeAt_self _) hchk hcb (fun _ _ _ h => h.elim) ⟨[], rfl⟩ hA hpath
     hpairs hlenb (fun _ _ => rfl) (fun _ => rfl) (fun _ _ _ _ _ _ _ _ hlt => absurd hlt (Nat.not_lt_zero _))
     (fun v hv => by simp only [IW.reads, readsP, List.mem_append]; exact Or.inr hv)

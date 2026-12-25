@@ -45,6 +45,8 @@ structure Inst where
   named : List V
   loopH : Bool
   kf : List ℕ
+  /-- The `SET`s of `main`'s jump tables, past the frame's own cells: each writes the word every memory holds there. -/
+  tab : ℕ → KVal → Prop
 
 /-- The frame pointer's word. -/
 def Inst.fpw (I : Inst) : E := ofK (addressOfIndex I.fp)
@@ -82,7 +84,7 @@ def fw (I : Inst) (Ψ : ℕ → E) (n : ℕ) : E :=
 and the path's events; an fp-`DEREF` (`selfFp`'s, the only one placement emits) also that its
 pointer cell holds the address of the next cell, as its `cellAddress` hint writes it. -/
 def OpW (I : Inst) (Ψ : ℕ → E) : LOp → Prop
-  | .set o k => fw I Ψ o = I.kw k
+  | .set o k => o < I.size ∧ fw I Ψ o = I.kw k ∨ I.tab o k
   | .xor a b c => fw I Ψ c = fw I Ψ a + fw I Ψ b
   | .mul a b c => fw I Ψ c = fw I Ψ a * fw I Ψ b
   | .deref p off d .cell => IsInK (fw I Ψ p) ∧ (I.tc d → I.TL (fw I Ψ p) off d) ∧
@@ -122,8 +124,8 @@ def holdsNT (rd : Reader) (σ : Val) : Atom → Prop
   | .touch _ p => IsInK (σ p)
   | a => a.Holds rd σ
 
-/-- Every cell of this frame the instructions name is below `n`. -/
-def OpsBelow (n : ℕ) (ops : List LOp) : Prop := ∀ o ∈ ops, ∀ c ∈ opCells o, c < n
+/-- Every cell of this frame the instructions but `SET`s name is below `n`. -/
+def OpsBelow (n : ℕ) (ops : List LOp) : Prop := ∀ o ∈ ops, (∀ c k, o ≠ .set c k) → ∀ c ∈ opCells o, c < n
 
 theorem isInK_of_mul_ofK {x : E} {y : K} (h : IsInK (x * ofK y)) (hy : y ≠ 0) : IsInK x := by
   obtain ⟨z, hz⟩ := (isInK_iff _).mp h
@@ -179,6 +181,8 @@ noncomputable def instOf {κ₀ : ℕ} (W : World κ₀) (tf : TracedFn) (pf : P
   named := Stmt.usesList tf.core.body ++ tf.core.params
   loopH := ((loopTable W.p)[tf.core.id]?).any (·.registered)
   kf := []
+  tab := fun c k => tf.core.id = 1 ∧ ∃ s w, c = pf.fn.frameSize + s ∧ W.slots.vals[s]? = some k ∧
+    SlotWord W.layout k = some w
 
 open Classical in
 /-- The frame words `Ψ` with each temporary's cell holding the temporary's word under `σ`. -/

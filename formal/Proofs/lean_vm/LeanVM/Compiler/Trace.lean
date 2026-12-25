@@ -40,7 +40,7 @@ The trace is advice. Placement takes from it when a value's cells are taken, how
 whether a pool is asked, never what an instruction relates: every cell is the next free one or a
 pooled cell holding the same word, and placement fails rather than use a value the trace gave no
 cell. None of this is proved: if a wrong trace makes a wrong placed function, the kernel's checks of it fail.
-Only the guest's functions have these checks (`Guest.Compiled.Cpl.GuestChecks`), the test programs and snippets none.
+Only the guest's functions have these checks (`Guest.Compiled.Cpl.GuestChecks`), the test programs none.
 -/
 
 namespace LeanVM.Compiler
@@ -68,8 +68,9 @@ inductive Kind where
   /-- The Keccak padding run, whose first cells are also the pooled `0x01` and `0`. -/
   | padRun
   /-- Cells shared with values already placed: the cells of the values the next statements,
-  reached through atoms only, equate with it (a copy either way round, an `assert ==`), when they
-  are consecutive; else the next free ones (`markJoinedLines`). -/
+  reached through atoms and calls only, equate with it (a copy either way round, an `assert ==`), or
+  every arm of the next `match` copies into it, when they are consecutive; else the next free ones
+  (`markJoinedLines`). -/
   | joined
   deriving DecidableEq, Repr, Inhabited
 

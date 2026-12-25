@@ -154,8 +154,8 @@ theorem pow3 (x a b : ℕ) : gen ^ x * (gen ^ a) ^ keccakState * (gen ^ b) ^ kec
     gen ^ (x + keccakState * (a + b)) := by
   rw [← pow_mul, ← pow_mul, ← pow_add, ← pow_add]; congr 1; ring
 
-private theorem powE (x a b : ℕ) : gen ^ x * (gen ^ a) ^ (claimCells * claimBig) *
-    (gen ^ b) ^ (claimCells * claimGroup) = gen ^ (x + claimCells * (claimBig * a + claimGroup * b)) := by
+private theorem powE (x a b : ℕ) : gen ^ x * (gen ^ a) ^ (slotCells * claimBig) *
+    (gen ^ b) ^ (slotCells * claimGroup) = gen ^ (x + slotCells * (claimBig * a + claimGroup * b)) := by
   rw [← pow_mul, ← pow_mul, ← pow_add, ← pow_add]; congr 1; ring
 
 theorem gen_isInK_one (a : ℕ) : IsInK (gen ^ a + 1) := by
@@ -181,7 +181,7 @@ theorem load_gpow23 (hlow : LowDef 23 rd) {a : ℕ} (ha : a < 2 ^ 23) : ∃ t, L
 buffer at `g^c0`; the digest is the claims'. -/
 theorem chainAt_of {c0 eP n : ℕ} {cells : List E} (hlow : LowDef 23 rd) (hn : n < 2 ^ 23)
     (hl : cells.length = claimCells * n)
-    (hz : ReadsAt rd (gen ^ c0) (chainBuf cells (bigsOf n) (frames n))) (hr : ReadsAt rd (gen ^ eP) cells)
+    (hz : ReadsAt rd (gen ^ c0) (chainBuf cells (bigsOf n) (frames n))) (hr : SlotsAt rd (gen ^ eP) cells)
     (hcs : ∀ x ∈ cells, x.limb 2 = 0) :
     ClaimChainAt rd (gen ^ c0)
       [gen ^ eP, gen ^ n, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
@@ -221,7 +221,7 @@ theorem chainAt_of {c0 eP n : ℕ} {cells : List E} (hlow : LowDef 23 rd) (hn : 
     have hb0 : b ≠ 0 := fun e => h ((gen_add_gen_eq_zero (by norm_num) (by omega)).mpr e.symm)
     have e1 : gen ^ c0 * (gen ^ a) ^ keccakState = gen ^ (c0 + keccakState * a) := by
       rw [← pow_mul, ← pow_add, Nat.mul_comm a]
-    have e2 : gen ^ eP * (gen ^ a) ^ (claimCells * claimBig) = gen ^ (eP + claimCells * (claimBig * a)) := by
+    have e2 : gen ^ eP * (gen ^ a) ^ (slotCells * claimBig) = gen ^ (eP + slotCells * (claimBig * a)) := by
       rw [← pow_mul, ← pow_add]; congr 1; ring
     rw [e1, e2]
     have := loop_rel claim_list_chain_loop1_iff (by decide) (by decide) (c := c0 + keccakState * a) (eP := eP)
@@ -257,11 +257,11 @@ noncomputable def chKids (Lin : Layout) (eP n c0 : ℕ) (cells : List E) : List 
   [⟨fn_idx% «claim_list_chain_loop0», decide (bigsOf n ≠ 0), [gen ^ 0, gen ^ bigsOf n, gen ^ eP, gen ^ c0], L,
       Returns []⟩,
     ⟨fn_idx% «claim_list_chain_loop1», decide (groupsOf n ≠ 0),
-      [gen ^ 0, gen ^ groupsOf n, gen ^ (eP + claimCells * (claimBig * bigsOf n)),
+      [gen ^ 0, gen ^ groupsOf n, gen ^ (eP + slotCells * (claimBig * bigsOf n)),
         gen ^ (c0 + keccakState * bigsOf n)], L, Returns []⟩,
     ⟨fn_idx% «claim_list_tail», true,
       [gen ^ (c0 + keccakState * (bigsOf n + groupsOf n)),
-        gen ^ (eP + claimCells * (claimBig * bigsOf n + claimGroup * groupsOf n)), gen ^ (n % claimGroup)], L,
+        gen ^ (eP + slotCells * (claimBig * bigsOf n + claimGroup * groupsOf n)), gen ^ (n % claimGroup)], L,
       Returns (digestCells (keccak256 (cellsBytes cells)))⟩]
 
 /-- The callees' bounds. -/
@@ -287,7 +287,7 @@ theorem filterMap_callSF {σ : Val} : ∀ l : List Stmt, l.all notDisp = true �
 cells at `g^eP` among the caller's words; its chain buffer the honest one, the digest the claims'. -/
 theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout} {eP n : ℕ}
     {cells : List E} (hn0 : 0 < n) (hn : n < 2 ^ 23) (hl : cells.length = claimCells * n)
-    (hcs : ∀ x ∈ cells, x.limb 2 = 0) (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells)
+    (hcs : ∀ x ∈ cells, x.limb 2 = 0) (hLe : ∀ rd, MemL rd Lin → SlotsAt rd (gen ^ eP) cells)
     {SB SK : FnId → ℕ}
     (hL0 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre (fun a => logG (a.getD 1 0) *
       iterK fs SK fn_idx% «claim_list_chain_loop0» + fs fn_idx% «claim_list_chain_loop0»))
@@ -312,7 +312,7 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
   have hB0 := ch_kidsBound fs SB SK Lin eP n 0 cells
   have hKB : ∀ c0, kidsBoundL fs (chKids Lin eP n c0 cells) (chBs fs SB SK n) =
       kidsBoundL fs (chKids Lin eP n 0 cells) (chBs fs SB SK n) := fun _ => rfl
-  have hmemK : ∀ c0 rd, MemL rd (Lin ++ [(c0, buf)]) → ReadsAt rd (gen ^ c0) buf ∧ ReadsAt rd (gen ^ eP) cells :=
+  have hmemK : ∀ c0 rd, MemL rd (Lin ++ [(c0, buf)]) → ReadsAt rd (gen ^ c0) buf ∧ SlotsAt rd (gen ^ eP) cells :=
     fun c0 rd h => ⟨Da.reads_of_memL (memL_append.mp h).2 (List.mem_singleton_self _), hLe rd (memL_append.mp h).1⟩
   have hbufL : ∀ c0, bufL c0 [keccakState * frames n] [buf] = [(c0, buf)] := fun _ => rfl
   have hrec : ∀ c0 rd, MemL rd (Lin ++ [(c0, buf)]) → ∀ q, q ≤ a + b → RecState rd (gen ^ (c0 + keccakState * q))
@@ -423,8 +423,8 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
         show [word 1 0, gen ^ a, gen ^ eP, gen ^ c0] = _
         rw [word_one, ← pow_zero gen]
       · rw [List.map_cons, List.map_cons, List.map_cons, List.map_singleton, c4, s3, smid, smide, e1, e2]
-        show [word 1 0, gen ^ b, gen ^ eP * (gen ^ a) ^ (claimCells * claimBig), gen ^ c0 * (gen ^ a) ^ keccakState] = _
-        have q1 : gen ^ eP * (gen ^ a) ^ (claimCells * claimBig) = gen ^ (eP + claimCells * (claimBig * a)) := by
+        show [word 1 0, gen ^ b, gen ^ eP * (gen ^ a) ^ (slotCells * claimBig), gen ^ c0 * (gen ^ a) ^ keccakState] = _
+        have q1 : gen ^ eP * (gen ^ a) ^ (slotCells * claimBig) = gen ^ (eP + slotCells * (claimBig * a)) := by
           rw [← pow_mul, ← pow_add]; congr 1; ring
         have q2 : gen ^ c0 * (gen ^ a) ^ keccakState = gen ^ (c0 + keccakState * a) := by
           rw [← pow_mul, ← pow_add]; congr 1; ring

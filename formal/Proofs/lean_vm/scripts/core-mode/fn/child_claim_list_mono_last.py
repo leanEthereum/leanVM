@@ -3,27 +3,27 @@ import re
 from fnrules import I, lean_def, guest_const
 from sigseed import cell, num, run, sig  # noqa: F401
 
-# a claim's cells in the table, the reads' stride (`CoreMode.claimStride`)
-_CC = guest_const('CLAIM_CELLS')
+# a claim's cells, at the head of its slot; a slot's, the reads' stride (`CoreMode.slotStride`)
+_CC, _SL = guest_const('CLAIM_CELLS'), guest_const('SLOT_CELLS')
 
 _ST, _GROUP = guest_const('KECCAK_STATE'), guest_const('CLAIM_GROUP')
-# the caller's table (its cell `2`), read below its `limit` (its cell `5`)
-_TABLE = [run('⟨0, 0, [((.hp 1 2), 1)]⟩', num(0), '(.ex (.hp 1 5) 0)', _CC, d) for d in range(_CC)]
+# the caller's table (its cell `2`), read in its first `limit` slots (its cell `4`)
+_TABLE = [run('⟨0, 0, [((.hp 1 2), 1)]⟩', num(0), '(.ex (.hp 1 4) 0)', _SL, d) for d in range(_CC)]
 
 
 def _last(k):
-    """`child_claim_list_mono_last__L{k}(rec, region, mark, limit)`: the record's state and walk, the caller's table
+    """`child_claim_list_mono_last__L{k}(rec, entries, mark, limit)`: the record's state and walk, the caller's table
     read for `k` claims."""
-    st = [run(cell(0, [(2, 1)]), num(0), num(_ST + 2), 1, 0)]
+    st = [run(cell(0, [(2, 1)]), num(0), num(_ST + 1), 1, 0)]
     return sig(range(6), None, [6, 7], preR=st + (_TABLE if k else []), postR=st)
 
 
 CONTRACTS = {'child_claim_list_mono_last__L%d' % k: _last(k) for k in range(_GROUP)}
 
 
-# its reads' shape (`CoreMode.mlSub`) and its links, as its Lean data says: entry, first gap, the
-# gaps' stride, the bound parameter, the caller's cells linked `(d, slot, k)`
-ENT, GAP, STRIDE, LIMIT, GL = lean_def('child_claim_list_mono_last', 'Data', 'mlShape')
+# its reads' shape (`CoreMode.mlSub`) and its links, as its Lean data says: the walk's slot,
+# first gap, the gaps' stride, the bound parameter, the caller's cells linked `(d, slot, k)`
+SLOT, GAP, STRIDE, LIMIT, GL = lean_def('child_claim_list_mono_last', 'Data', 'mlShape')
 
 
 def ml_k(k):
@@ -33,14 +33,14 @@ def ml_k(k):
 
 
 def sub(k, c):
-    """`CoreMode.mlSub`: its read of claim `jj`'s entry `c`, the run of its caller's table (its ghost, stride `CLAIM_CELLS`, below
-    the exponent of its parameter `limit`), or None."""
+    """`CoreMode.mlSub`: its read `c` in claim `jj`'s slot, the run of its caller's table (its ghost, stride `SLOT_CELLS`,
+    below the exponent of its parameter `limit`), or None."""
     kk = ml_k(k)
     bs, off = c
-    jj = off // _CC
-    if kk is None or jj >= kk or tuple(bs) != ((ENT, 1),) + tuple((GAP + STRIDE * i, _CC) for i in range(jj + 1)):
+    jj = off // _SL
+    if kk is None or jj >= kk or tuple(bs) != ((SLOT, 1),) + tuple((GAP + STRIDE * i, 1) for i in range(jj + 1)):
         return None
-    return ('sub', c, ((((I.GB, 1),), off % _CC), _CC, ('num', 0), ('val', LIMIT)))
+    return ('sub', c, ((((I.GB, 1),), off % _SL), _SL, ('num', 0), ('val', LIMIT)))
 
 
 def ghost(k, r):

@@ -56,12 +56,16 @@ function's own code whose soundness at its honest instances is proved once, in `
   checked against `k`, `p = k·g`, among the atoms the path passes (`Res.pathAtoms`, `rcGen`).
 
 These name no ghost value (`CRes.vals`, below `GB`), so they hold at an honest valuation whatever its
-ghost words (`CRes.holds_congr`). One family names a ghost:
-* `ml` (`mlSub`): a ghost family specialization's read of claim `jj`'s entry `[ent]·Π[gap_i]^4·g^(4jj+d)` lies in
-  its caller's table, the run `[ghost₀]·g^(4j+d)` below the exponent of its parameter `limit` (its ghost the
-  caller's cell `2`), its shape and its soundness its function's own (`FnReg.mlLoops`, `EndExec.MlLoopOk`).
+ghost words (`CRes.holds_congr`). These name ghosts:
+* `ml` (`mlSub`): a ghost family specialization's read in claim `jj`'s slot `[slot]·Π[gap_i]·g^(S jj+d)`,
+  `S = slotStride`, lies in its caller's claim table, the run `[ghost₀]·g^(S j+d)`, `j` below the exponent of its
+  parameter `limit` (its ghost the caller's cell `2`), its shape and its soundness its function's own
+  (`FnReg.mlLoops`, `EndExec.MlLoopOk`);
+* `cm` (`cmSub`): the same for a callee whose ghosts are its caller's table and count of slots, the slots it reads named
+  by gaps or by offsets (`CmReads`), its shape and its soundness its function's own (`FnReg.cmLoops`,
+  `EndExec.CmLoopOk`);
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
-  `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame)
+  `[ghost₀]·[0, 4096)` (its ghosts the caller's stream and frame)
   (`EndExecCoreSt`).
 
 Each function's own families, read off its own data, are in its own modules (`CoreMode/Fn/<f>/Fam.lean`, registered in
@@ -381,20 +385,21 @@ theorem CRes.holds_congr {σ σ' : Val} : ∀ {r : CRes}, (∀ k ∈ r.vals, σ'
 
 /-! ## The ghost family -/
 
-/-- `CLAIM_CELLS`: a claim's cells in a table, the stride of a gap walk's reads. -/
-abbrev claimStride : ℕ := guest_const% CLAIM_CELLS
-
-/-- A ghost family specialization's `(k, ent, gap, stride, limit, links)` (`FnReg.mlLoops`). -/
+/-- A ghost family specialization's `(k, slot, gap, stride, limit, links)` (`FnReg.mlLoops`). -/
 def mlK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) := FnReg.mlLoops.lookup fn.id
 
-/-- **A ghost family specialization's read of claim `jj`'s entry in its caller's table** (`ml`): the cell
-`[ent]·Π_{i ≤ jj}[gap + stride·i]^C·g^(C jj+d)`, `jj < k`, `C = claimStride`, a cell of the run `[ghost₀]·g^(C j+d)`,
-`j` below the exponent of the parameter `limit`. -/
+/-- **A cell past the slots before it**: `[slot]·Π_{i ≤ jj}[gap + stride·i]·g^(S jj+d)`, `jj < m`, `S = slotStride`,
+`d < S`. -/
+def walkCell (m slot gap stride : ℕ) (c : CCell) : Bool :=
+  Nat.blt (c.off / slotStride) m && decide (c.bases = (slot, 1) ::
+    (List.range (c.off / slotStride + 1)).map fun i ↦ (gap + stride * i, 1))
+
+/-- **A ghost family specialization's read in claim `jj`'s slot of its caller's table** (`ml`): the cell
+`[slot]·Π_{i ≤ jj}[gap + stride·i]·g^(S jj+d)`, `jj < k`, `S = slotStride` (`walkCell`), a cell of the run
+`[ghost₀]·g^(S j+d)`, `j` below the exponent of the parameter `limit`. -/
 def mlSub (fn : Fn) : CRes → Bool
-  | .sub c q => (mlK fn).any fun p ↦ Nat.blt (c.off / claimStride) p.1 &&
-      decide (q = ⟨⟨[(GB, 1)], c.off % claimStride⟩, claimStride, .num 0, .val p.2.2.2.2.1⟩) &&
-      decide (c.bases = (p.2.1, 1) ::
-        (List.range (c.off / claimStride + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, claimStride))
+  | .sub c q => (mlK fn).any fun p ↦ walkCell p.1 p.2.1 p.2.2.1 p.2.2.2.1 c &&
+      decide (q = ⟨⟨[(GB, 1)], c.off % slotStride⟩, slotStride, .num 0, .val p.2.2.2.2.1⟩)
   | _ => false
 
 /-! ## The proof stream's cursor loops -/
@@ -407,27 +412,33 @@ def stLoops : List (FnId × ℕ × ℕ × ℕ) := FnReg.stLoops
 /-- A stream-cursor loop's `(D, v, S)`. -/
 def stK (fn : Fn) : Option (ℕ × ℕ × ℕ) := stLoops.lookup fn.id
 
-/-- **A read past a stream cursor** (`st`): the cell `[v]·g^c`, `c < S`, a cell of the run `[ghost₀]·[0, 8192)` (its
+/-- **A read past a stream cursor** (`st`): the cell `[v]·g^c`, `c < S`, a cell of the run `[ghost₀]·[0, 4096)` (its
 ghost the caller's stream). -/
 def stSub (fn : Fn) : CRes → Bool
   | .sub c q => (stK fn).any fun p ↦ decide (c.bases = [(p.2.1, 1)]) && Nat.blt c.off p.2.2 &&
-      decide (q = ⟨⟨[(GB, 1)], 0⟩, 1, .num 0, .num 8192⟩)
+      decide (q = ⟨⟨[(GB, 1)], 0⟩, 1, .num 0, .num 4096⟩)
   | _ => false
 
-/-! ## The gap walk's frame loops -/
+/-! ## The callees over a caller's claim table -/
 
-/-- **The frame loops over a caller's table** (`cm`): their `(m, ent, gap, stride, cells)`, `m` claims a frame, the
-caller's cells linked (`FnReg.cmLoops`). -/
-def cmK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × List ℕ) := FnReg.cmLoops.lookup fn.id
+/-- **The callees over a caller's claim table** (`cm`): how they name the slots they read, the caller's cells linked
+(`FnReg.cmLoops`). -/
+def cmK (fn : Fn) : Option (CmReads × List ℕ) := FnReg.cmLoops.lookup fn.id
 
-/-- **A frame loop's read of claim `jj`'s entry in its caller's table** (`cm`): the cell
-`[ent]·Π_{i ≤ jj}[gap + stride·i]^C·g^(C jj+d)`, `jj < m`, `C = claimStride`, a cell of the run `[ghost₀]·g^(C j+d)`,
-`j` below the exponent of `ghost₁` (its caller's `limit`); and that exponent's existence. -/
+/-- **A cell in a slot a callee names** (`CmReads`): past the slots before it (`walkCell`), or in the slot at one of the
+offsets listed. -/
+def cmCell : CmReads → CCell → Bool
+  | .walk m slot gap stride, c => walkCell m slot gap stride c
+  | .idx ent offs, c => Nat.blt c.off slotStride && match c.bases with
+    | [(e, 1), (o, 1)] => Nat.beq e ent && offs.any (Nat.beq o)
+    | _ => false
+
+/-- **A callee's read in a slot of its caller's table** (`cm`): a cell `cmCell` names, a cell of the run
+`[ghost₀]·g^(S j+d)`, `S = slotStride`, `j` below the exponent of `ghost₁` (its caller's `limit`); and that exponent's
+existence. -/
 def cmSub (fn : Fn) : CRes → Bool
-  | .sub c q => (cmK fn).any fun p ↦ Nat.blt (c.off / claimStride) p.1 &&
-      decide (q = ⟨⟨[(GB, 1)], c.off % claimStride⟩, claimStride, .num 0, .val (GB + 1)⟩) &&
-      decide (c.bases = (p.2.1, 1) ::
-        (List.range (c.off / claimStride + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, claimStride))
+  | .sub c q => (cmK fn).any fun p ↦ cmCell p.1 c &&
+      decide (q = ⟨⟨[(GB, 1)], c.off % slotStride⟩, slotStride, .num 0, .val (GB + 1)⟩)
   | .lt a b => (cmK fn).isSome && decide (a = .num 0) && decide (b = .val (GB + 1))
   | _ => false
 

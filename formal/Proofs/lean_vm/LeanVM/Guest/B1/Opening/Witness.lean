@@ -73,7 +73,7 @@ def oqRowsFrame (rows : List FnId) (V : FrameMap) (σ : Val) : Val :=
 call's frame, one deeper. -/
 def oqIterOf (s : Oq) (rows : List FnId) (rd : Reader) (V : FrameMap) (σ : Val) : List QW :=
   if s.base = 1 then
-    [oqQuery1W s rd (σ (.n 18)) (l0Row (gLog7 (σ (.n oqZeros))) 3 (oqRowsFrame rows V σ)) oqAa σ,
+    [oqQuery1W s rd (σ (.n 18)) (l0Row (gLog7 (σ (.n oqZeros))) l0B0 (oqRowsFrame rows V σ)) oqAa σ,
       oqQuery1W s rd (σ (.n 24))
         (l0Row (gLog7 (σ (.n oqZeros))) (l0B1 (gLog7 (σ (.n oqZeros)))) (oqRowsFrame rows V σ))
         (oqAb s) σ]
@@ -83,7 +83,7 @@ def oqIterOf (s : Oq) (rows : List FnId) (rd : Reader) (V : FrameMap) (σ : Val)
 arm `log zeros` on the challenges and its record. -/
 def oqFirstW (s : Oq) (row : List FnId) (rd : Reader) (V : FrameMap) (σ : Val) : QW :=
   oqQuery1W s rd (σ (.n 13))
-    (l0Row (gLog7 (σ (.n oqFZeros))) 2
+    (l0Row (gLog7 (σ (.n oqFZeros))) l0B
       (V (row.getD (gLog7 (σ (.n oqFZeros))) 1) [σ (.n oqFEqw), σ (.n 13)]
         [σ (.n 15), σ (.n 16)])) oqAf σ
 

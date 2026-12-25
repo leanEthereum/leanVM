@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResMR
 public import LeanVM.Guest.CoreMode.CoreRes
+public import LeanVM.Guest.CoreMode.Fam.SlotRun
 import LeanVM.Core.Value.Bits
 import LeanVM.Guest.ValRef
 public import LeanVM.Guest.GuestConst
@@ -27,20 +28,19 @@ import Mathlib.RingTheory.SimpleRing.Principal
 /-!
 # The gap walk's families, sound
 
-`cm_inst`: at an honest instance of a frame loop (`cmK`), its header names its caller's frame `a` (`MonoQ`), whose
-cells `2` and `5` hold the entries table and `limit = g^L`; with its ghost words those two and the frame's address,
-each read of the family (`cmSub`) is a cell of the run `entries · g^(CLAIM_CELLS j + d)`, `j < L` (`cm_reads`).
-`ml_inst`: the same for the last claims (`mlK`), their one ghost word the entries table, `L` their parameter `limit_g`
+`cm_inst`: at an honest instance of a frame loop, its header names its caller's frame `a` (`MonoQ`), whose
+cells `2` and `4` hold the entries table and `limit = g^N`; with those two its ghost words, each read of the family
+(`cmSub`) is a cell of the run `entries · g^(SLOT_CELLS j + d)`, `j < N` (`cm_reads`, `cm_holds`).
+`ml_inst`: the same for the last claims (`mlK`), their one ghost word the entries table, `N` their parameter `limit_g`
 (`ml_read`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.CoreMode (CFun CRes mlK mlSub setG setG_eq ownG ownG_setG prodW vw capE rep_of
-  rep_const idxC baseC valW_baseC claimStride)
-open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmEnt cmGap cmStride cmLoops)
-open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlEnt mlGap mlStride mlShape)
+open LeanVM.Guest.CoreMode (CRes mlK mlSub setG setG_eq vw capE rep_of idxC valW_baseC slotStride)
+open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmSlot cmGap cmStride cmLoops)
+open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlSlot0 mlGap mlStride mlShape)
 open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1.Digest
 open LeanVM.Protocol.Verifier (gen)
@@ -56,65 +56,14 @@ theorem mlK_spec {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × 
   obtain ⟨j, hj, he, rfl⟩ := hm
   exact ⟨j + 1, rfl, by omega, by omega, he⟩
 
-/-- **A frame loop's entry** in the `cmLoops` registry, `child_claim_list_mono`'s own. -/
-theorem cmK_spec {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (h : CoreMode.cmK fn = some p) :
-    (fn.id, p) ∈ cmLoops := by
-  simpa only [CoreMode.FnReg.cmLoops, List.append_nil] using CoreMode.lookup_memL h
-
-theorem prodW_gaps (w : ℕ → E) (g0 s : ℕ) : ∀ n : ℕ,
-    prodW w ((List.range n).map fun i ↦ (g0 + s * i, claimStride)) =
-      ((List.range n).map fun i ↦ w (g0 + s * i) ^ claimCells).prod
-  | 0 => by simp [prodW]
-  | n + 1 => by
-    have happ : ∀ (a b : List (ℕ × ℕ)), prodW w (a ++ b) = prodW w a * prodW w b := by
-      intro a b
-      induction a with
-      | nil => simp [prodW]
-      | cons x l ih => simp only [List.cons_append, prodW, ih, mul_assoc]
-    rw [List.range_succ, List.map_append, happ, prodW_gaps w g0 s n, List.map_append, List.prod_append]
-    simp [prodW, claimCells, claimStride]
-
-/-- **A gap walk's read is a cell of its run**: claim `jj < k`'s cell `d` at
-`[e] · Π_{i ≤ jj} [g0 + s·i]^C · g^(C jj + d)` is the run's cell `j` from the ghost `M2`, `j` below the bound `L`. -/
-theorem gapSub {w : ℕ → E} {e g0 s k L : ℕ} {M2 : E} {hi : CoreMode.CIdx} (hg : w CoreMode.GB = M2)
-    (hhi : CoreMode.rep ((idxC hi).valW w) = some L)
-    (hrd : ∀ jj < k, ∃ o < L, w e * ((List.range (jj + 1)).map fun i => w (g0 + s * i) ^ claimCells).prod *
-      gen ^ (claimCells * jj) = M2 * gen ^ (claimCells * o))
-    {c : CoreMode.CCell} (hjj : c.off / claimStride < k)
-    (hcb : c.bases = (e, 1) :: (List.range (c.off / claimStride + 1)).map fun i ↦ (g0 + s * i, claimStride)) :
-    CoreMode.RunSet w ⟨[(CoreMode.GB, 1)], c.off % claimStride⟩ claimStride (idxC (.num 0)) (idxC hi)
-      (c.addrW w) := by
-  obtain ⟨o, hoL, ho⟩ := hrd (c.off / claimStride) hjj
-  refine ⟨0, L, o, rep_const (by unfold capE; omega), hhi, Nat.zero_le _, hoL, ?_⟩
-  unfold CoreMode.CCell.addrW CoreMode.CCell.valW
-  rw [hcb, prodW, prodW_gaps, pow_one, prodW, prodW, pow_one, mul_one, hg]
-  dsimp only
-  have hx : gen ^ c.off = gen ^ (claimCells * (c.off / claimStride)) * gen ^ (c.off % claimStride) := by
-    rw [← pow_add]; exact congrArg _ (Nat.div_add_mod c.off claimStride).symm
-  rw [← gen_pow_eq_ofK, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK]
-  refine congrArg (fun x : E ↦ x.limb 0) ?_
-  calc w e * ((List.range (c.off / claimStride + 1)).map fun i ↦ w (g0 + s * i) ^ claimCells).prod * gen ^ c.off
-      = w e * ((List.range (c.off / claimStride + 1)).map fun i ↦ w (g0 + s * i) ^ claimCells).prod *
-          gen ^ (claimCells * (c.off / claimStride)) * gen ^ (c.off % claimStride) := by rw [hx]; ring
-    _ = M2 * gen ^ (claimCells * o) * gen ^ (c.off % claimStride) := by rw [ho]
-    _ = _ := by simp only [claimStride, claimCells]; ring
-
-theorem setG_ghost (σ : Val) (gw : List E) (j : ℕ) (hj : j < gw.length) :
-    vw (setG σ gw) (CoreMode.GB + j) = gw.getD j 0 := by
-  have h := congrArg (·[j]?) (ownG_setG (G := ({ ghosts := gw.length } : CoreMode.HSig)) (σ := σ) (gw := gw) rfl)
-  simp only [CoreMode.ownG, List.getElem?_map, List.getElem?_range hj, Option.map_some] at h
-  simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj] using h
-
 /-- **A frame loop's family at an honest instance.** -/
 theorem cm_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
-    {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) :
-    ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧ ∀ x, CoreMode.cmSub fn x = true →
-      x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 5)]) := by
-  have hm := cmK_spec hk
-  rw [Program.id_of_find? hf] at hm
-  obtain ⟨G, rfl, hG⟩ : ∃ G, p = (G, cmEnt, cmGap, cmStride, [2, 5]) ∧
+    {p : CoreMode.CmReads × List ℕ} (hm : (f, p) ∈ cmLoops) (hk : CoreMode.cmK fn = some p) :
+    p.2 = [2, 4] ∧ ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 4 < maxCells ∧ ∀ x, CoreMode.cmSub fn x = true →
+      x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 4)]) := by
+  obtain ⟨G, rfl, hG⟩ : ∃ G, p = (.walk G cmSlot cmGap cmStride, [2, 4]) ∧
       ((f, G) = (fn_idx% «child_claim_list_mono_loop0», guest_const% CLAIM_BIG) ∨
         (f, G) = (fn_idx% «child_claim_list_mono_loop1», guest_const% CLAIM_GROUP)) := by
     simp only [cmLoops, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
@@ -122,44 +71,14 @@ theorem cm_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     · exact ⟨_, rfl, Or.inl (by rw [h])⟩
     · exact ⟨_, rfl, Or.inr (by rw [h])⟩
   have hGb : G ≤ 136 := by rcases hG with h | h <;> simp only [Prod.mk.injEq] at h <;> omega
-  obtain ⟨aP, L, hh2, ha5, hm5, hL, hG0, hrd⟩ := cm_reads hr hO hI ht hf hG
-  refine ⟨aP, hh2, ha5, fun x hx ↦ ?_⟩
-  set gs := [refMem r.img (aP + 2), refMem r.img (aP + 5)]
-  have hσ' : ∀ k < CoreMode.GB, vw (setG σ gs) k = σ (V.n k) := fun k hk ↦
-    setG_eq (show (V.n k).idx < CoreMode.GB from hk)
-  have hg0 : vw (setG σ gs) CoreMode.GB = refMem r.img (aP + 2) := setG_ghost σ gs 0 (by simp [gs])
-  have hg1 : vw (setG σ gs) (CoreMode.GB + 1) = refMem r.img (aP + 5) := setG_ghost σ gs 1 (by simp [gs])
-  have hcap : L < capE := by unfold capE; omega
-  have hlim : CoreMode.rep ((idxC (.val (CoreMode.GB + 1))).valW (vw (setG σ gs))) = some L := by
-    simp only [idxC, valW_baseC]
-    rw [hg1, hm5, gen_pow_eq_ofK]
-    exact rep_of hcap
-  have hb : ∀ i < G, cmGap + cmStride * i < CoreMode.GB := fun i hi ↦ by
-    have : cmGap + cmStride * 135 < CoreMode.GB := by decide
-    have := Nat.mul_le_mul_left cmStride (show i ≤ 135 by omega)
-    omega
-  have hrdw : ∀ jj < G, ∃ o < L, vw (setG σ gs) cmEnt * ((List.range (jj + 1)).map fun i =>
-      vw (setG σ gs) (cmGap + cmStride * i) ^ claimCells).prod * gen ^ (claimCells * jj) =
-        refMem r.img (aP + 2) * gen ^ (claimCells * o) := fun jj hjj ↦ by
-    obtain ⟨o, ho, he⟩ := hrd jj hjj
-    refine ⟨o, ho, ?_⟩
-    have hp : ((List.range (jj + 1)).map fun i => vw (setG σ gs) (cmGap + cmStride * i) ^ claimCells) =
-        (List.range (jj + 1)).map fun i => σ (.n (cmGap + cmStride * i)) ^ claimCells :=
-      List.map_congr_left fun i hi ↦ by rw [hσ' _ (hb i (by have := List.mem_range.mp hi; omega))]
-    rw [hσ' _ (by decide), hp]
-    exact he
-  match x, hx with
-  | .sub c q, hx =>
-    simp only [CoreMode.cmSub, hk, Option.any_some, Bool.and_eq_true, Nat.blt_eq, decide_eq_true_eq] at hx
-    obtain ⟨⟨hjj, rfl⟩, hcb⟩ := hx
-    exact gapSub hg0 hlim hrdw hjj hcb
-  | .lt a b, hx =>
-    simp only [CoreMode.cmSub, hk, Option.isSome_some, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq] at hx
-    obtain ⟨rfl, rfl⟩ := hx
-    obtain ⟨o, hoL, -⟩ := hrd 0 hG0
-    exact ⟨0, L, rep_const (by unfold capE; omega), hlim, by omega⟩
-  | .nz _, hx | .subR _ _, hx | .under _ _, hx | .subP _ _, hx =>
-    simp [CoreMode.cmSub] at hx
+  obtain ⟨aP, N, hh2, ha4, hm4, hN, hG0, hrd⟩ := cm_reads hr hO hI ht hf hG
+  refine ⟨rfl, aP, hh2, ha4, ?_⟩
+  rw [hm4]
+  refine cm_holds hk hN (by obtain ⟨o, ho, -⟩ := hrd 0 hG0; omega) fun c hc ↦ ?_
+  refine walkCell_val (σ := σ) (fun k hk ↦ setG_eq (show (V.n k).idx < CoreMode.GB from hk)) (by decide) ?_ hrd hc
+  have : cmGap + cmStride * 136 < CoreMode.GB := by decide
+  have := Nat.mul_le_mul_left cmStride hGb
+  omega
 
 /-- **The last claims' family at an honest instance.** -/
 theorem ml_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
@@ -167,45 +86,32 @@ theorem ml_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (hk : mlK fn = some p) :
     (fn.params.length = 4 ∧ fn.params[3]? = some (.n (valf% «child_claim_list_mono_last» "limit_g"))) ∧
-      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧
-        refMem r.img (a + 5) = σ (V.n (valf% «child_claim_list_mono_last» "limit_g")) ∧
+      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 4 < maxCells ∧
+        refMem r.img (a + 4) = σ (V.n (valf% «child_claim_list_mono_last» "limit_g")) ∧
         ∀ x, mlSub fn x = true → x.Holds (setG σ [refMem r.img (a + 2)]) := by
   obtain ⟨k, rfl, hk1, hk17, hkn⟩ := mlK_spec hk
   have hfn : f = mlNames.getD k 0 := by rw [hkn, Program.id_of_find? hf]
   subst hfn
-  obtain ⟨m, fn', hf', -, -, hlen, hp3⟩ := ml_link k hk1 hk17
+  obtain ⟨m, fn', hf', -, -, -, hlen, hp3⟩ := ml_link k hk1 hk17
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-  obtain ⟨aP, L, hh2, ha5, hm5, hlim3, hL, hrd⟩ := ml_read hr hO hI hk1 hk17 ht
-  refine ⟨⟨hlen, hp3⟩, aP, hh2, ha5, by rw [hm5, hlim3], fun x hx ↦ ?_⟩
-  set gs := [refMem r.img (aP + 2)]
-  have hσ' : ∀ k < CoreMode.GB, vw (setG σ gs) k = σ (V.n k) := fun k hk ↦
+  obtain ⟨aP, N, hh2, ha4, hm4, hlim3, hN, hrd⟩ := ml_read hr hO hI hk1 hk17 ht
+  refine ⟨⟨hlen, hp3⟩, aP, hh2, ha4, by rw [hm4, hlim3], fun x hx ↦ ?_⟩
+  have hσ' : ∀ k < CoreMode.GB, vw (setG σ [refMem r.img (aP + 2)]) k = σ (V.n k) := fun k hk ↦
     setG_eq (show (V.n k).idx < CoreMode.GB from hk)
-  have hg0 : vw (setG σ gs) CoreMode.GB = refMem r.img (aP + 2) := setG_ghost σ gs 0 (by simp [gs])
-  have hcap : L < capE := by unfold capE; omega
-  have hlim : CoreMode.rep ((idxC (.val (valf% «child_claim_list_mono_last» "limit_g"))).valW (vw (setG σ gs))) =
-      some L := by
+  have hlim : CoreMode.rep ((idxC (.val (valf% «child_claim_list_mono_last» "limit_g"))).valW
+      (vw (setG σ [refMem r.img (aP + 2)]))) = some N := by
     simp only [idxC, valW_baseC]
     rw [hσ' _ (by decide), hlim3, gen_pow_eq_ofK]
-    exact rep_of hcap
-  have hb : ∀ i < k, mlGap + mlStride * i < CoreMode.GB := fun i hi ↦ by
-    have : mlGap + mlStride * 16 < CoreMode.GB := by decide
-    have := Nat.mul_le_mul_left mlStride (show i ≤ 16 by omega)
-    omega
-  have hrdw : ∀ jj < k, ∃ o < L, vw (setG σ gs) mlEnt * ((List.range (jj + 1)).map fun i =>
-      vw (setG σ gs) (mlGap + mlStride * i) ^ claimCells).prod * gen ^ (claimCells * jj) =
-        refMem r.img (aP + 2) * gen ^ (claimCells * o) := fun jj hjj ↦ by
-    obtain ⟨o, ho, he⟩ := hrd jj hjj
-    refine ⟨o, ho, ?_⟩
-    have hp : ((List.range (jj + 1)).map fun i => vw (setG σ gs) (mlGap + mlStride * i) ^ claimCells) =
-        (List.range (jj + 1)).map fun i => σ (.n (mlGap + mlStride * i)) ^ claimCells :=
-      List.map_congr_left fun i hi ↦ by rw [hσ' _ (hb i (by have := List.mem_range.mp hi; omega))]
-    rw [hσ' _ (by decide), hp]
-    exact he
+    exact rep_of (by unfold capE; omega)
   match x, hx with
   | .sub c q, hx =>
-    simp only [mlSub, hk, Option.any_some, Bool.and_eq_true, Nat.blt_eq, decide_eq_true_eq] at hx
-    obtain ⟨⟨hjj, rfl⟩, hcb⟩ := hx
-    exact gapSub hg0 hlim hrdw hjj hcb
+    simp only [mlSub, hk, Option.any_some, Bool.and_eq_true, decide_eq_true_eq] at hx
+    obtain ⟨hc, rfl⟩ := hx
+    obtain ⟨o, ho, he⟩ := walkCell_val hσ' (by decide) (by
+      have : mlGap + mlStride * 17 < CoreMode.GB := by decide
+      have := Nat.mul_le_mul_left mlStride (show k ≤ 17 by omega)
+      omega) hrd hc
+    exact slotSub (setG_ghost σ [refMem r.img (aP + 2)] 0 (by simp)) hlim ho he
   | .lt _ _, hx | .nz _, hx | .subR _ _, hx | .under _ _, hx | .subP _ _, hx => simp [mlSub] at hx
 
 end

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Bits.GrindRc
 
-  The inlined grind's range checks pass on every memory defined below `2^11`, apart from its
+  The inlined grind's range checks pass on every memory defined below `2^8`, apart from its
   placement (`GrindPlaced`), so that a template's proof can use it without importing the guest's
   bodies.
 -/
@@ -19,9 +19,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Pro
 
 @[expose] public section
 
-/-- **The windows' range checks pass** on every memory defined below `2^κ`, `11 ≤ κ`. -/
-theorem gcRc_of_lowDef {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : LowDef κ rd) :
-    ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
+/-- **The windows' range checks pass** on every memory defined below `2^κ`, `8 ≤ κ`. -/
+theorem gcRc_of_lowDef {κ : ℕ} (hκ : 8 ≤ κ) {rd : Reader} (hlow : LowDef κ rd) :
+    ∀ v ≤ 8, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2 := by
   intro v hv e he
   obtain ⟨a, b, c⟩ := rc_complete_low hlow (K := 2 ^ v)

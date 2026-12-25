@@ -28,7 +28,7 @@ The hypotheses of `check_opening_terminal_completeAtBWE`, `rst_completeAtB` and 
 * `cs_fs_le`: each `column_selector__L{κ}`, `κ < 31`, within `157` words, its frame
   at most `157` (its certificate is its frame);
 * `rs_bound_fs`: `rs_eq_run` on `c ≤ 34` coordinates within `8529`
-  (`57 + (27 + 4 · 1643) + 1489 + 384`), as `RsBound`, what
+  (`56 + (27 + 4 · 1643) + 1489 + 384`), as `RsBound`, what
   `rsw_completeAtB` takes.
 -/
 
@@ -54,7 +54,7 @@ theorem fsB_idx {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) 
     rw [← h, ← hfn]
     exact wfs_eq hlt
 
-theorem fs_rs : Deployed.fs fn_idx% «rs_eq_run» = 57 := by
+theorem fs_rs : Deployed.fs fn_idx% «rs_eq_run» = 56 := by
   rw [fsB_idx (j := idx% «rs_eq_run») (by decide +kernel)]; decide +kernel
 
 theorem fs_l6 : Deployed.fs fn_idx% «rs_eq_run_loop0» = 27 := by
@@ -171,9 +171,9 @@ theorem rsRows_totalLe_fs : ∀ r < 8,
   exact (fs_totalLe ((wcertOf_of_idx h.1).trans hcb) rd t args rets hn hv hb).trans hbB
 
 /-- **`rs_eq_run`'s callees' words at `Deployed.fs`, its own on at most `34` coordinates within `8529`**
-(`RsBound`: `57 + (27 + 4 · 1643) + 1489 + 384 ≤ 8529`). -/
+(`RsBound`: `56 + (27 + 4 · 1643) + 1489 + 384 ≤ 8529`). -/
 theorem rs_bound_fs : RsBound Deployed.fs 8529 :=
-  ⟨Deployed.fs_tailKey_le, 1643, 1489, l6_totalLeOn_fs, rsRows_totalLe_fs, by rw [fs_rs, fs_l6]⟩
+  ⟨Deployed.fs_tailKey_le, 1643, 1489, l6_totalLeOn_fs, rsRows_totalLe_fs, by rw [fs_rs, fs_l6]; norm_num⟩
 
 end
 end LeanVM.Guest.B1.VerifySub

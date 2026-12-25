@@ -6,9 +6,11 @@
 
 module
 
+public import LeanVM.Guest.CoreMode.Fam.ParamRef
+import LeanVM.Guest.Program.AggregationNode
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.CoreMode.Fam.CmReads
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono_loop0
@@ -21,8 +23,8 @@ open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
-/-- The frame loops' entry value: the record's table entry (`rec[g^(KECCAK_STATE + 1)]`). -/
-def cmEnt : ℕ := val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "s1.i7:mono_frame.s1#1"
+/-- The frame loops' slot value: the walk's slot in the record (`rec[g^KECCAK_STATE]`). -/
+def cmSlot : ℕ := val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "slot0"
 
 /-- The frame loops' first gap value. -/
 def cmGap : ℕ := val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "gap@1"
@@ -31,11 +33,15 @@ def cmGap : ℕ := val% «child_claim_list_mono_loop0» «child_claim_list_mono_
 def cmStride : ℕ := val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "gap@2" - cmGap
 
 /-- **Its frame loops** (`CoreMode.cmK`): the big frames' loop (`CLAIM_BIG` claims a frame) and the groups'
-(`CLAIM_GROUP`); claim `jj`'s entry `[cmEnt]·Π_{i ≤ jj}[cmGap + cmStride·i]^CLAIM_CELLS`;
-its frame's cells `2` (the entries) and `5` (`limit`) their first two ghost slots. -/
-def cmLoops : List (FnId × ℕ × ℕ × ℕ × ℕ × List ℕ) :=
-  [(fn_idx% «child_claim_list_mono_loop0», guest_const% CLAIM_BIG, cmEnt, cmGap, cmStride, [2, 5]),
-    (fn_idx% «child_claim_list_mono_loop1», guest_const% CLAIM_GROUP, cmEnt, cmGap, cmStride, [2, 5])]
+(`CLAIM_GROUP`); claim `jj`'s slot `[cmSlot]·Π_{i ≤ jj}[cmGap + cmStride·i]·g^(SLOT_CELLS jj)`;
+its frame's cells `2` (the entries) and `4` (`limit`) their two ghost slots. -/
+def cmLoops : List (FnId × CmReads × List ℕ) :=
+  [(fn_idx% «child_claim_list_mono_loop0», .walk (guest_const% CLAIM_BIG) cmSlot cmGap cmStride, [2, 4]),
+    (fn_idx% «child_claim_list_mono_loop1», .walk (guest_const% CLAIM_GROUP) cmSlot cmGap cmStride, [2, 4])]
+
+/-- **Its count of slots' exponent bound**, carried from `main`'s product of two addresses. -/
+def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
+  [(fn_idx% «child_claim_list_mono», param% child_claim_list_mono "limit_g", 0, 8589934592)]
 
 end
 

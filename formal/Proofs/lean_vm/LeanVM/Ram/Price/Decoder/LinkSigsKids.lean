@@ -207,8 +207,8 @@ theorem claimFromR_le {L : MemoryImage κ} {cW cL : ℕ} (h : ReadOK d L dl₀ p
 /-- **A table's claim**: its five cells, at slot `s < 2^40`, read. -/
 theorem claimAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) {s : ℕ} (hs : s < 2 ^ 40) :
     claimAtR.c0.price d L a s ≤ 60000 := by
-  have := cellPow_le (c := 5 * s) (k := 43) (by omega) (by omega)
-  have := claimFromR_le (h L) (a * addressOfIndex (5 * s))
+  have := cellPow_le (c := 6 * s) (k := 43) (by omega) (by omega)
+  have := claimFromR_le (h L) (a * addressOfIndex (6 * s))
   rw [claimAtR.c0.price_eq]
   bound_ops
   link_norm

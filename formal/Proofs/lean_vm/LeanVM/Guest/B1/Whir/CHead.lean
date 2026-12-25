@@ -202,7 +202,7 @@ theorem osLanes_complete (c : OsCfg) (σ : Val) {placed n e e' : ℕ}
   simp only [List.getD_cons_zero, List.getD_cons_succ] at a1 a2 a3 a4 a5 a6 a7 a8 a9
   -- the range check's witness on `rd`
   have hz5 : lanes0 - n < 2 ^ 5 := hL.z
-  have hrc := rcWit_spec (gcRc_of_lowDef (le_refl 11) ((hag0 C rd hH).lowDef hl0) 5
+  have hrc := rcWit_spec (gcRc_of_lowDef (by decide) ((hag0 C rd hH).lowDef hl0) 5
     (by decide)
     (lanes0 - n) hz5)
   rw [rcWit_agree (hag0 C rd hH) (by decide) hz5, ← hw] at hrc

@@ -231,7 +231,7 @@ def Def.op (n : ℕ) : Def → LOp
 /-- **The instruction of a definition holds where the definition is true.** -/
 theorem DefOK.op (hO : InstOK e I) (h : Inv e I st Φ) {n : ℕ} {Ψ : ℕ → E} (hΨ : Ext Φ Ψ) :
     ∀ {x : Def}, x ≠ .fpw → x ≠ .self → DefOK I Φ n x → OpW I Ψ (x.op n)
-  | .const x y z, _, _, hd => (h.fw hd hΨ).trans (hO.kconst x y z).symm
+  | .const x y z, _, _, hd => .inl ⟨(h.dom _ _ hd).2.2.1, (h.fw hd hΨ).trans (hO.kconst x y z).symm⟩
   | .xor a b, _, _, ⟨wa, wb, h1, h2, h3⟩ | .mul a b, _, _, ⟨wa, wb, h1, h2, h3⟩ => by
     show Complete.fw I Ψ n = _
     rw [h.fw h1 hΨ, h.fw h2 hΨ, h.fw h3 hΨ]
@@ -299,6 +299,42 @@ theorem drainOp_ok (hO : InstOK e I) (h : Inv e I st Φ) {o : LOp} (hc : drainOp
     obtain ⟨p1, -, p3⟩ := ptr h (isDef_ok h hq) hf Ψ hΨ
     exact ⟨p1, fun ht => absurd ht (h.dom _ _ hf).2.2.2, fun _ rd hr _ => by
       rw [h.fw hf hΨ]; exact p3 rd hr⟩
+  · cases hc
+
+/-- **The jump table slots a block writes past the frame** have their words. -/
+theorem tabRun_ok (hE : EnvOK e I) (hc : tabRun e ps = true) (Φ : PF) : Ops I Φ ps := by
+  have key : ∀ {ps : List PStmt} {vs : List KVal} {c : ℕ}, setsB c ps vs = true →
+      (∀ i k, vs[i]? = some k → ((∃ f i, k = .at f i) ∨ ∃ f, k = .entry f) → I.tab (c + i) k) → Ops I Φ ps := by
+    intro ps
+    induction ps with
+    | nil => exact fun _ _ => Ops.nil _ _
+    | cons s ps ih =>
+      intro vs c h ht
+      unfold setsB at h
+      split at h
+      · exact absurd ‹s :: ps = []› (List.cons_ne_nil _ _)
+      · next heq =>
+        cases heq
+        simp only [Bool.and_eq_true, Nat.beq_eq] at h
+        obtain ⟨rfl, hk, h⟩ := h
+        obtain ⟨rfl, hk⟩ := KVal.eq_of_entryEq hk
+        refine Ops.cons (fun _ _ => .inr (ht 0 _ rfl hk)) (ih h fun i k hi hk => ?_)
+        rw [Nat.succ_add_eq_add_succ]
+        exact ht (i + 1) k hi hk
+      · cases h
+  unfold tabRun at hc
+  split at hc
+  · next c k ps' =>
+    obtain ⟨h1, h2⟩ := band_iff.mp hc
+    have h1 := Nat.le_of_ble_eq_true h1
+    rw [hE.size] at h1
+    refine key h2 fun i k hi hk => ?_
+    rw [List.getElem?_take] at hi
+    split at hi
+    · rw [List.getElem?_drop, hE.size] at hi
+      have := hE.tabs _ _ hi hk
+      rwa [show I.size + (Nat.sub c I.size + i) = c + i by simp only [Nat.sub_eq]; omega] at this
+    · cases hi
   · cases hc
 
 /-- **The drained instructions define their cells.** -/

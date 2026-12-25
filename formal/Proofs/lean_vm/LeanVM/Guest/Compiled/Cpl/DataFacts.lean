@@ -39,7 +39,6 @@ import all Spec.Data.Bytecode22
 import all Spec.Data.Bytecode23
 import all Spec.Data.Bytecode24
 import all Spec.Data.Bytecode25
-import all Spec.Data.Bytecode26
 
 /-!
 # Facts of the statement's data

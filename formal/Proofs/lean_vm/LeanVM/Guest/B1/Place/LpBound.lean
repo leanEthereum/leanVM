@@ -125,20 +125,20 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
   have hMle : M ≤ 64 * 192 := Nat.mul_le_mul hSB hQle
   set S0 : KeccakState := Vector.replicate 25 0 with hS0
   set w : ℕ → E := fun j ↦ if j = 0 then 0 else challengeOf (sqStates S0 j) with hwd
-  set pE := 2048 + qWins + M with hpE
+  set pE := 256 + qWins + M with hpE
   set fp0 := pE + 13 with hfp0
-  set tabW : List E := (List.range 2048).map eOfNat with htabW
+  set tabW : List E := (List.range 256).map eOfNat with htabW
   set posW : List E := (List.range M).map fun k ↦ eOfNat (qwPosOf d (w (k / Q)) (k % Q))
     with hposW
   set ptrW : List E := (List.range M).map fun k ↦
     qwPtrAt cert (dqwName d cd) (lpDecPos fs name loop S d cd fp0 (k / Q)) d cd (k % Q) with hptrW
-  set Lin0 : Layout := [(0, tabW), (2048, posW), (2048 + qWins, ptrW), (pE, cellsList S0)] with hLin0
+  set Lin0 : Layout := [(0, tabW), (256, posW), (256 + qWins, ptrW), (pE, cellsList S0)] with hLin0
   have hlC : (cellsList S0).length = 13 := by simp [cellsList]
   have hLW : Within Lin0 0 fp0 := by
     intro q hq
     simp only [hLin0, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl <;> simp [htabW, hposW, hptrW, hlC] <;> omega
-  have hlT : tabW.length = 2048 := by simp [htabW]
+  have hlT : tabW.length = 256 := by simp [htabW]
   have hlP : posW.length = M := by simp [hposW]
   have hlR : ptrW.length = M := by simp [hptrW]
   have hLD : DisjL Lin0 := by
@@ -170,10 +170,10 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
     · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hi]
   obtain ⟨Lown, hW, hD, hR⟩ := lp_placed fs cert κ hlp hl hS hSo hSB hpw hdec hfit
     (w := w) (t0 := ofK (addressOfIndex pE)) (S0 := S0)
-    (fun t _ ↦ by simp [hwd, Nat.add_comm 1 t]) (eq := 2048) (tabs := ofK (addressOfIndex 0))
+    (fun t _ ↦ by simp [hwd, Nat.add_comm 1 t]) (eq := 256) (tabs := ofK (addressOfIndex 0))
     (Lin := Lin0) fp0
-    (fun k hk ↦ ⟨⟨(2048, posW), by simp [hLin0], Nat.le_add_right _ _, by rw [hlP]; exact Nat.add_lt_add_left hk _⟩,
-      ⟨(2048 + qWins, ptrW), by simp [hLin0], by omega, by
+    (fun k hk ↦ ⟨⟨(256, posW), by simp [hLin0], Nat.le_add_right _ _, by rw [hlP]; exact Nat.add_lt_add_left hk _⟩,
+      ⟨(256 + qWins, ptrW), by simp [hLin0], by omega, by
         rw [hlR, Nat.add_assoc]
         exact Nat.add_lt_add_left (Nat.add_lt_add_left hk _) _⟩⟩)
     (fun t ht ↦ ⟨t, by rw [Main.addr_ofK, Nat.zero_add],
@@ -182,8 +182,8 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
       ⟨(pE, cellsList S0), by simp [hLin0], by omega, by rw [hlC]; omega⟩⟩)
     (fun rd _ hm ↦ by
       have hT0 := hm (0, tabW) (by simp [hLin0])
-      have hP0 := hm (2048, posW) (by simp [hLin0])
-      have hW0 := hm (2048 + qWins, ptrW) (by simp [hLin0])
+      have hP0 := hm (256, posW) (by simp [hLin0])
+      have hW0 := hm (256 + qWins, ptrW) (by simp [hLin0])
       have hC0 := hm (pE, cellsList S0) (by simp [hLin0])
       refine ⟨ptrAt_of_reads hC0, fun n hn ↦ ?_, fun j hj i hi ↦ ⟨?_, ?_⟩⟩
       · have h := hT0 n (by simp [htabW]; norm_num [winTabBits] at hn; omega)
@@ -195,7 +195,7 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
         simp only [hptrW, List.getElem_map, List.getElem_range, (hdm j hj i hi).1,
           (hdm j hj i hi).2] at h
         exact (loadHolds_ofK_iff (by
-          show 2048 + qWins + (j * Q + i) = 2048 + (qWins + (j * Q + i))
+          show 256 + qWins + (j * Q + i) = 256 + (qWins + (j * Q + i))
           omega)).mp h)
   have hlt := lpN_lt (name := name) (loop := loop) (d := d) (cd := cd) hfs hSB
   have hqW : qWins < 2 ^ 20 := by decide

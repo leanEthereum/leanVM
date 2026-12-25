@@ -3,9 +3,9 @@
 from sigseed import cell, num, ex, run, sig
 from fnrules import guest_const as _gc
 
-# the table read, below `limit` (its cell `5`), `CLAIM_CELLS` cells a claim
-_OWN = [run(cell(0, [(2, 1)]), num(0), ex(5), _gc('CLAIM_CELLS'), d) for d in range(_gc('CLAIM_CELLS'))]
-CONTRACTS = {'child_claim_list_digest': sig(range(7), None, [7, 8], preR=_OWN, postR=_OWN)}
+# the table read, its first `limit` slots (its cell `4`), the first `CLAIM_CELLS` cells of each
+_OWN = [run(cell(0, [(2, 1)]), num(0), ex(4), _gc('SLOT_CELLS'), d) for d in range(_gc('CLAIM_CELLS'))]
+CONTRACTS = {'child_claim_list_digest': sig(range(6), None, [6, 7], preR=_OWN, postR=_OWN)}
 
 # ---- its counts (`scripts/count`)
 

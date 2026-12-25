@@ -38,6 +38,10 @@ pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F192; CLAIM_CE
 /// The cells a claim of either scheme has in a list, 80 bytes, 16 a cell: its key's root, its public parameter `P`,
 /// then the message ([`claim_cells`]).
 pub(super) const CLAIM_CELLS: usize = 5;
+
+/// The cells of a slot of the guest's claim tables (`SLOT_CELLS`): a claim's cells, then its coverage mark.
+pub(super) const SLOT_CELLS: usize = CLAIM_CELLS + 1;
+
 /// The cells the guest hints for a raw signature's claim ([`claim_hint`]). The guest reads `h[0..6]`, the 32-bit
 /// values, each as a value slot's second cell, and `h[6..13]` in `K`, in pairs and the last beside an edge cell.
 pub(super) const CLAIM_HINT: usize = 13;

@@ -105,7 +105,7 @@ theorem listSplit_eq {n : ℕ} (hn : n < 2 ^ 63) :
 
 /-- **A list on the gap walk pops its slots' pushes.** -/
 theorem ccPops_mono_eq {os : List ℕ} (hinc : Hints.increasing os = true) (hn : os.length < 2 ^ 63)
-    (hb : ∀ j < os.length, os.getD j 0 < 2 ^ 63) :
+    (hb : ∀ j < os.length, os.getD j 0 < 2 ^ 32) :
     ccPopsW os.length gen (gapPops (fun j => os.getD j 0) 0 os.length) = Hints.childSlotPushes os := by
   unfold ccPopsW Hints.childSlotPushes
   by_cases h0 : os = []
@@ -118,11 +118,12 @@ theorem ccPops_mono_eq {os : List ℕ} (hinc : Hints.increasing os = true) (hn :
   refine congrArg (List.cons _) (congrArg (List.cons _) (List.map_congr_left fun j hj => ?_))
   have hj' := List.mem_range.mp hj
   simp only [Function.comp_apply, Nat.zero_add, mGap, mStart]
-  rw [gen_pow_count (lt_of_le_of_lt (Nat.sub_le _ _) (by have := hb j hj'; omega))]
+  rw [gen_pow_count (by have := hb j hj'; simp only [B1.Digest.slotCells]; omega)]
+  rfl
 
 /-- **A list on the walk by hinted indices pops its slots' pushes.** -/
 theorem ccPops_any_eq {os : List ℕ} (hinc : Hints.increasing os = false) (hn : os.length < 2 ^ 63)
-    (hb : ∀ j < os.length, os.getD j 0 < 2 ^ 63) :
+    (hb : ∀ j < os.length, os.getD j 0 < 2 ^ 32) :
     ccPopsW os.length (ccHint false) (idxPops (fun j => os.getD j 0) 0 os.length) =
       Hints.childSlotPushes os := by
   unfold ccPopsW Hints.childSlotPushes
@@ -135,7 +136,8 @@ theorem ccPops_any_eq {os : List ℕ} (hinc : Hints.increasing os = false) (hn :
   refine congrArg (List.cons _) (congrArg (List.cons _) (List.ext_getElem (by simp [idxPops]) fun j h1 h2 => ?_))
   have hj : j < os.length := by simpa [idxPops] using h1
   simp only [idxPops, List.getElem_map, List.getElem_range, Nat.zero_add]
-  rw [List.getD_eq_getElem _ _ hj, gen_pow_count (by have := hb j hj; rw [List.getD_eq_getElem _ _ hj] at this; omega)]
+  rw [List.getD_eq_getElem _ _ hj, gen_pow_count (by have := hb j hj; rw [List.getD_eq_getElem _ _ hj] at this; simp only [B1.Digest.slotCells]; omega)]
+  rfl
 
 /-- Child `c`'s leanXMSS list digest is its claims' cells'. -/
 theorem hKid_cx_cells {c : ℕ} (hc : c < w.children.length) :
@@ -157,31 +159,29 @@ theorem hKid_cs_cells {c : ℕ} (hc : c < w.children.length) :
 
 /-- **`ChildDigestAny`, the tree also satisfying `X`.** -/
 def ChildDigestAnyX (fs : FnId → ℕ) (cert : FnId → V → ℕ) (X : Tree → Prop) : Prop :=
-  ∀ {κ : ℕ} {Lin : Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E} {SB : FnId → ℕ},
+  ∀ {κ : ℕ} {Lin : Layout} {eP L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E} {SB : FnId → ℕ},
     23 ≤ κ → n < 2 ^ 23 → cells.length = B1.Digest.claimCells * n →
-    (∀ x ∈ cells, x.limb 2 = 0) → L < 2 ^ 23 →
-    (∀ rd, MemL rd Lin → B1.Digest.ChildMem rd rg eP L n o cells (fun j => base * gen ^ j)) →
-    (∀ j < n, RegionL Lin (rg + o j)) →
-    (∀ j < n, ∀ c < B1.Digest.claimCells, RegionL Lin (eP + B1.Digest.claimCells * o j + c)) →
+    (∀ x ∈ cells, x.limb 2 = 0) → B1.Digest.slotCells * L < 2 ^ 23 →
+    (∀ rd, MemL rd Lin → B1.Digest.ChildMem rd eP L n o cells (fun j => base * gen ^ j)) →
+    (∀ j < n, ∀ c < B1.Digest.slotCells, RegionL Lin (eP + B1.Digest.slotCells * o j + c)) →
     TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split») → ∀ d0 d1 : E,
     [d0, d1] = digestCells (keccak256 (cellsBytes cells)) →
-    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
+    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin [gen ^ eP, base, gen ^ L, gen ^ n]
       (Returns [d0, d1])
       (fun rd t => (ccHonest n false t ∧ t.pops coreProgram rd = ccPopsW n (ccHint false) (idxPops o 0 n)) ∧ X t)
       (ccBM fs SB false n)
 
 /-- **`ChildDigestMono`, the tree also satisfying `X`.** -/
 def ChildDigestMonoX (fs : FnId → ℕ) (cert : FnId → V → ℕ) (X : Tree → Prop) : Prop :=
-  ∀ {κ : ℕ} {Lin : Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E} {SB : FnId → ℕ},
+  ∀ {κ : ℕ} {Lin : Layout} {eP L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E} {SB : FnId → ℕ},
     23 ≤ κ → n < 2 ^ 23 → cells.length = B1.Digest.claimCells * n →
-    (∀ x ∈ cells, x.limb 2 = 0) → L < 2 ^ 23 →
+    (∀ x ∈ cells, x.limb 2 = 0) → B1.Digest.slotCells * L < 2 ^ 23 →
     (∀ j < n, mStart o j ≤ o j) → mStart o n ≤ L →
-    (∀ rd, MemL rd Lin → B1.Digest.ChildMem rd rg eP L n o cells (fun _ => base)) →
-    (∀ j < n, RegionL Lin (rg + o j)) →
-    (∀ j < n, ∀ c < B1.Digest.claimCells, RegionL Lin (eP + B1.Digest.claimCells * o j + c)) →
+    (∀ rd, MemL rd Lin → B1.Digest.ChildMem rd eP L n o cells (fun _ => base)) →
+    (∀ j < n, ∀ c < B1.Digest.slotCells, RegionL Lin (eP + B1.Digest.slotCells * o j + c)) →
     TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split») → ∀ d0 d1 : E,
     [d0, d1] = digestCells (keccak256 (cellsBytes cells)) →
-    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
+    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin [gen ^ eP, base, gen ^ L, gen ^ n]
       (Returns [d0, d1])
       (fun rd t => (ccHonest n true t ∧ t.pops coreProgram rd = ccPopsW n (ccHint true) (gapPops o 0 n)) ∧ X t)
       (ccBM fs SB true n)
@@ -189,14 +189,14 @@ def ChildDigestMonoX (fs : FnId → ℕ) (cert : FnId → V → ℕ) (X : Tree �
 theorem _root_.LeanVM.Guest.B1.Digest.ChildDigestAny.toX {cert : FnId → V → ℕ}
     (h : ChildDigestAny fs cert) :
     ChildDigestAnyX fs cert fun _ => True :=
-  fun hκ hn hl hcs hL hmem hR2 hR3 hLS d0 d1 hd =>
-    (h hκ hn hl hcs hL hmem hR2 hR3 hLS d0 d1 hd).mono le_rfl fun _ _ h => ⟨h, trivial⟩
+  fun hκ hn hl hcs hL hmem hR3 hLS d0 d1 hd =>
+    (h hκ hn hl hcs hL hmem hR3 hLS d0 d1 hd).mono le_rfl fun _ _ h => ⟨h, trivial⟩
 
 theorem _root_.LeanVM.Guest.B1.Digest.ChildDigestMono.toX {cert : FnId → V → ℕ}
     (h : ChildDigestMono fs cert) :
     ChildDigestMonoX fs cert fun _ => True :=
-  fun hκ hn hl hcs hL hinc hend hmem hR2 hR3 hLS d0 d1 hd =>
-    (h hκ hn hl hcs hL hinc hend hmem hR2 hR3 hLS d0 d1 hd).mono le_rfl fun _ _ h => ⟨h, trivial⟩
+  fun hκ hn hl hcs hL hinc hend hmem hR3 hLS d0 d1 hd =>
+    (h hκ hn hl hcs hL hinc hend hmem hR3 hLS d0 d1 hd).mono le_rfl fun _ _ h => ⟨h, trivial⟩
 
 /-- **Child `c`'s leanXMSS list is complete**, on the walk the honest prover takes, by a tree popping its slots'
 pushes and satisfying `X`. -/
@@ -205,7 +205,7 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
     (hl : GuestLimits s w) {c : ℕ} (hc : c < w.children.length) {SB : FnId → ℕ}
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
     CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
-      [(hm fs fp iv s w).a77, (hm fs fp iv s w).a117, (hKid s w c).base,
+      [(hm fs fp iv s w).a77, (hKid s w c).base,
         gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), gen ^ (hKid s w c).ex]
       (Returns [(hKid s w c).cx.1, (hKid s w c).cx.2])
       (fun rd t => (ccHonest (hKid s w c).ex (hMonoX s w c) t ∧
@@ -213,9 +213,6 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
       (ccBM fs SB (hMonoX s w c) (hKid s w c).ex) := by
   have hcov := cover_bound hl
   have hlen := (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).1
-  have hT := kid_length_flatMap_const (f := fun c : LeanXmssClaim ↦ c.toClaim.toList)
-    (s.claims.xmss ++ (xPlan s w).duplicates) fun a _ => claimCells_length a.toClaim
-  rw [List.length_append] at hT
   have slot := fun j (hj : j < w.children[c].statement.claims.xmss.length) =>
     plan_slot s.claims.xmss (w.xmssSignatures.map (·.1))
       (w.children.map (·.statement.claims.xmss)) (c := c) (j := j) (by simpa using hc)
@@ -238,55 +235,39 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
     rw [List.getD_eq_getElem _ _ (by rw [hcl]; exact hc)]
     simpa using e
   have hbnd : ∀ j < ((xPlan s w).childSlots.getD c []).length,
-      ((xPlan s w).childSlots.getD c []).getD j 0 < 2 ^ 63 :=
+      ((xPlan s w).childSlots.getD c []).getD j 0 < 2 ^ 32 :=
     fun j hj => lt_of_lt_of_le (hlt j (by omega)) (by omega)
+  have hget : ∀ j (hj : j < w.children[c].statement.claims.xmss.length),
+      (s.claims.xmss ++ (xPlan s w).duplicates)[o j]? = some w.children[c].statement.claims.xmss[j] := fun j hj => by
+    have h := (slot j hj).2.2
+    change (s.claims.xmss ++ (xPlan s w).duplicates)[o j]? = _ at h
+    simpa using h
   have hmk : ∀ rd, MemL rd (hLmain fs fp iv s w) → ∀ j < (hKid s w c).ex,
-      LoadHolds rd (gen ^ hP fs fp iv s w 2 * gen ^ o j) 0
+      LoadHolds rd (gen ^ hP fs fp iv s w 0) (B1.Digest.slotCells * o j + B1.Digest.claimCells)
         ((hKid s w c).base * gen ^ (if hMonoX s w c then 0 else j)) := by
     intro rd hM j hj
-    have hlt' := hlt j hj
     rw [hKid_ex hc] at hj
-    obtain ⟨-, hidx, -⟩ := slot j hj
-    obtain ⟨-, -, r4, -⟩ := reads_buf fs fp iv s w hM
-    rw [loadHolds_mul_gen_pow, Nat.add_zero, show (hKid s w c).base *
-      gen ^ (if hMonoX s w c then 0 else j) = gen ^ (hW s w c + if hMonoX s w c then 0 else j) from
-        (pow_add _ _ _).symm]
-    have := loadHolds_getD r4 (k := o j) (by rw [kid_length_hCover]; omega)
-    rw [kid_hCover_x hlt', show (slotsOf (xPlan s w)).idxOf (o j) = _ from hidx,
-      kid_hMarkX_child hc hj] at this
+    obtain ⟨r1, -⟩ := reads_buf fs fp iv s w hM
+    have := (slotRows_slot r1 (hget j hj)).2
+    rw [hSlotX, show (slotsOf (xPlan s w)).idxOf (o j) = _ from (slot j hj).2.1, kid_hMarkX_child hc hj, pow_add,
+      ← mul_assoc] at this
     exact this
   have hcl : ∀ rd, MemL rd (hLmain fs fp iv s w) → ∀ j < (hKid s w c).ex, ∀ i < B1.Digest.claimCells,
-      LoadHolds rd (gen ^ hP fs fp iv s w 0) (B1.Digest.claimCells * o j + i)
+      LoadHolds rd (gen ^ hP fs fp iv s w 0) (B1.Digest.slotCells * o j + i)
         ((w.children[c].statement.claims.xmss.flatMap
           (·.toClaim.toList)).getD (B1.Digest.claimCells * j + i) 0) := by
     intro rd hM j hj i hi
     rw [hKid_ex hc] at hj
-    obtain ⟨hlt2, -, hget⟩ := slot j hj
-    have h2 : o j < (s.claims.xmss ++ (xPlan s w).duplicates).length := hlt2
     obtain ⟨r1, -⟩ := reads_buf fs fp iv s w hM
-    have := loadHolds_getD r1 (k := B1.Digest.claimCells * o j + i) (by rw [hT]; rw [List.length_append] at h2; simp only [B1.Digest.claimCells] at hi ⊢; omega)
-    rw [getD_flatMap_uniform (f := fun c : LeanXmssClaim ↦ c.toClaim.toList) _
-      (fun a _ => claimCells_length a.toClaim) (o j) h2 i hi] at this
-    have eT : (s.claims.xmss ++ (xPlan s w).duplicates)[o j]'h2 =
-        w.children[c].statement.claims.xmss[j] := by
-      have h := hget
-      change (s.claims.xmss ++ (xPlan s w).duplicates)[o j]? = _ at h
-      rw [List.getElem?_eq_getElem h2] at h
-      simpa using h
-    rw [eT] at this
     rw [getD_flatMap_uniform (f := fun c : LeanXmssClaim ↦ c.toClaim.toList) _
       (fun a _ => claimCells_length a.toClaim) j hj i hi]
-    exact this
-  have hR2 : ∀ j < (hKid s w c).ex, RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 2 + o j) :=
-    fun j hj => region_buf fs fp iv s w (i := 2) (by omega)
-      (show _ < (hCover s w).length by have := hlt j hj; rw [kid_length_hCover]; omega)
-  have hR3 : ∀ j < (hKid s w c).ex, ∀ i < B1.Digest.claimCells,
-      RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 0 + B1.Digest.claimCells * o j + i) := fun j hj i hi => by
+    exact (slotRows_slot r1 (hget j hj)).1 i hi
+  have hR3 : ∀ j < (hKid s w c).ex, ∀ i < B1.Digest.slotCells,
+      RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 0 + B1.Digest.slotCells * o j + i) := fun j hj i hi => by
     have := hlt j hj
     rw [Nat.add_assoc]
-    exact region_buf fs fp iv s w (i := 0) (by omega)
-      (show _ < ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap
-        (·.toClaim.toList)).length by rw [hT]; simp only [B1.Digest.claimCells] at hi ⊢; omega)
+    exact region_buf fs fp iv s w (i := 0) (by omega) (show _ < (slotRows _ _ _).length by
+      rw [length_slotRows, List.length_append]; simp only [B1.Digest.slotCells] at hi ⊢; omega)
   have hcells : (w.children[c].statement.claims.xmss.flatMap
       (·.toClaim.toList)).length = B1.Digest.claimCells * (hKid s w c).ex := by
     rw [hKid_ex hc]; exact kid_length_flatMap_const _ fun a _ => claimCells_length a.toClaim
@@ -296,15 +277,13 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
     rw [hlenO]; omega
   cases hmono : hMonoX s w c
   · have := hA (κ := 23)
-      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 0) (rg := hP fs fp iv s w 2)
+      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 0)
       (L := L) (n := (hKid s w c).ex) (base := (hKid s w c).base) (o := o) (by norm_num) hn hcells hcs
-      (by omega)
+      (by simp only [B1.Digest.slotCells]; omega)
       (fun rd hM j hj => ⟨hlt j hj, by
         have := hmk rd hM j hj
         simp only [hmono, Bool.false_eq_true, ↓reduceIte] at this
-        rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
-        rw [loadHolds_mul_gen_pow, Nat.add_zero]
-        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cx.1 (hKid s w c).cx.2 (hKid_cx_cells hc)
+        exact this, hcl rd hM j hj⟩) hR3 hLS (hKid s w c).cx.1 (hKid s w c).cx.2 (hKid_cx_cells hc)
     refine this.mono le_rfl fun _ _ h => ⟨⟨h.1.1, h.1.2.trans ?_⟩, h.2⟩
     rw [← hlenO]
     exact ccPops_any_eq (by rw [← hmono]; rfl) hn63 hbnd
@@ -316,13 +295,13 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
       rw [hKid_ex hc] at hj
       exact this j (by simpa using hj)
     have := hMo (κ := 23)
-      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 0) (rg := hP fs fp iv s w 2)
+      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 0)
       (L := L) (n := (hKid s w c).ex) (base := (hKid s w c).base) (o := o) (by norm_num) hn hcells hcs
-      (by omega) hinc (mStart_le_of hlt)
+      (by simp only [B1.Digest.slotCells]; omega) hinc (mStart_le_of hlt)
       (fun rd hM j hj => ⟨hlt j hj, by
         have := hmk rd hM j hj
         simp only [hmono, ↓reduceIte, pow_zero, mul_one] at this
-        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cx.1 (hKid s w c).cx.2 (hKid_cx_cells hc)
+        exact this, hcl rd hM j hj⟩) hR3 hLS (hKid s w c).cx.1 (hKid s w c).cx.2 (hKid_cx_cells hc)
     refine this.mono le_rfl fun _ _ h => ⟨⟨h.1.1, h.1.2.trans ?_⟩, h.2⟩
     rw [← hlenO]
     exact ccPops_mono_eq (by rw [← hmono]; rfl) hn63 hbnd
@@ -332,7 +311,7 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo
     (hl : GuestLimits s w) {c : ℕ} (hc : c < w.children.length) {SB : FnId → ℕ}
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
     CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
-      [(hm fs fp iv s w).a77, (hm fs fp iv s w).a117, (hKid s w c).base,
+      [(hm fs fp iv s w).a77, (hKid s w c).base,
         gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), gen ^ (hKid s w c).ex]
       (Returns [(hKid s w c).cx.1, (hKid s w c).cx.2])
       (fun rd t => ccHonest (hKid s w c).ex (hMonoX s w c) t ∧
@@ -348,7 +327,6 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
     CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a80,
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hKid s w c).base * gen ^ (hKid s w c).ex,
         gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), gen ^ (hKid s w c).es]
       (Returns [(hKid s w c).cs.1, (hKid s w c).cs.2])
@@ -357,16 +335,12 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
       (ccBM fs SB (hMonoS s w c) (hKid s w c).es) := by
   have hcov := cover_bound hl
   have hlen := (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).2
-  have hT := kid_length_flatMap_const (f := fun c : LeanSphincsClaim ↦ c.toClaim.toList)
-    (s.claims.sphincs ++ (sPlan s w).duplicates) fun a _ => claimCells_length a.toClaim
-  rw [List.length_append] at hT
   have slot := fun j (hj : j < w.children[c].statement.claims.sphincs.length) =>
     plan_slot s.claims.sphincs (w.sphincsSignatures.map (·.1))
       (w.children.map (·.statement.claims.sphincs)) (c := c) (j := j) (by simpa using hc)
       (by simpa using hj)
   set o : ℕ → ℕ := fun j => ((sPlan s w).childSlots.getD c []).getD j 0 with ho
   set L := s.claims.sphincs.length + (sPlan s w).duplicates.length with hL
-  set rg := hP fs fp iv s w 2 + (s.claims.xmss.length + (xPlan s w).duplicates.length) with hrg
   have hlt : ∀ j < (hKid s w c).es, o j < L := fun j hj => by
     rw [hKid_es hc] at hj
     have := (slot j hj).1; rw [List.length_append] at this; exact this
@@ -383,79 +357,55 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
     rw [List.getD_eq_getElem _ _ (by rw [hcl]; exact hc)]
     simpa using e
   have hbnd : ∀ j < ((sPlan s w).childSlots.getD c []).length,
-      ((sPlan s w).childSlots.getD c []).getD j 0 < 2 ^ 63 :=
+      ((sPlan s w).childSlots.getD c []).getD j 0 < 2 ^ 32 :=
     fun j hj => lt_of_lt_of_le (hlt j (by omega)) (by omega)
+  have hget : ∀ j (hj : j < w.children[c].statement.claims.sphincs.length),
+      (s.claims.sphincs ++ (sPlan s w).duplicates)[o j]? = some w.children[c].statement.claims.sphincs[j] := fun j hj => by
+    have h := (slot j hj).2.2
+    change (s.claims.sphincs ++ (sPlan s w).duplicates)[o j]? = _ at h
+    simpa using h
   have hmk : ∀ rd, MemL rd (hLmain fs fp iv s w) → ∀ j < (hKid s w c).es,
-      LoadHolds rd (gen ^ rg * gen ^ o j) 0
+      LoadHolds rd (gen ^ hP fs fp iv s w 1) (B1.Digest.slotCells * o j + B1.Digest.claimCells)
         ((hKid s w c).base * gen ^ (hKid s w c).ex * gen ^ (if hMonoS s w c then 0 else j)) := by
     intro rd hM j hj
-    have hlt' := hlt j hj
     rw [hKid_es hc] at hj
-    obtain ⟨-, hidx, -⟩ := slot j hj
-    obtain ⟨-, -, r4, -⟩ := reads_buf fs fp iv s w hM
-    rw [loadHolds_mul_gen_pow, Nat.add_zero, hrg, pow_add, loadHolds_mul_gen_pow, show (hKid s w c).base * gen ^ (hKid s w c).ex *
-      gen ^ (if hMonoS s w c then 0 else j) =
-        gen ^ (hW s w c + hEx w c + if hMonoS s w c then 0 else j) by rw [pow_add, pow_add]; rfl]
-    have := loadHolds_getD r4 (k := s.claims.xmss.length + (xPlan s w).duplicates.length + o j)
-      (by rw [kid_length_hCover]; omega)
-    rw [kid_hCover_s hlt', show (slotsOf (sPlan s w)).idxOf (o j) = _ from hidx,
-      kid_hMarkS_child hc hj] at this
+    obtain ⟨-, r2, -⟩ := reads_buf fs fp iv s w hM
+    have := (slotRows_slot r2 (hget j hj)).2
+    rw [hSlotS, show (slotsOf (sPlan s w)).idxOf (o j) = _ from (slot j hj).2.1, kid_hMarkS_child hc hj, pow_add, pow_add,
+      ← mul_assoc, ← mul_assoc] at this
     exact this
   have hcl : ∀ rd, MemL rd (hLmain fs fp iv s w) → ∀ j < (hKid s w c).es, ∀ i < B1.Digest.claimCells,
-      LoadHolds rd (gen ^ hP fs fp iv s w 1) (B1.Digest.claimCells * o j + i)
+      LoadHolds rd (gen ^ hP fs fp iv s w 1) (B1.Digest.slotCells * o j + i)
         ((w.children[c].statement.claims.sphincs.flatMap
           (·.toClaim.toList)).getD (B1.Digest.claimCells * j + i) 0) := by
     intro rd hM j hj i hi
     rw [hKid_es hc] at hj
-    obtain ⟨hlt2, -, hget⟩ := slot j hj
-    have h2 : o j < (s.claims.sphincs ++ (sPlan s w).duplicates).length := hlt2
     obtain ⟨-, r2, -⟩ := reads_buf fs fp iv s w hM
-    have := loadHolds_getD r2 (k := B1.Digest.claimCells * o j + i) (by rw [hT]; rw [List.length_append] at h2; simp only [B1.Digest.claimCells] at hi ⊢; omega)
-    rw [getD_flatMap_uniform (f := fun c : LeanSphincsClaim ↦ c.toClaim.toList) _
-      (fun a _ => claimCells_length a.toClaim) (o j) h2 i hi] at this
-    have eT : (s.claims.sphincs ++ (sPlan s w).duplicates)[o j]'h2 =
-        w.children[c].statement.claims.sphincs[j] := by
-      have h := hget
-      change (s.claims.sphincs ++ (sPlan s w).duplicates)[o j]? = _ at h
-      rw [List.getElem?_eq_getElem h2] at h
-      simpa using h
-    rw [eT] at this
     rw [getD_flatMap_uniform (f := fun c : LeanSphincsClaim ↦ c.toClaim.toList) _
       (fun a _ => claimCells_length a.toClaim) j hj i hi]
-    exact this
-  have hR2 : ∀ j < (hKid s w c).es, RegionL (hLmain fs fp iv s w) (rg + o j) := fun j hj => by
-    have := hlt j hj
-    rw [hrg, Nat.add_assoc]
-    exact region_buf fs fp iv s w (i := 2) (by omega)
-      (show _ < (hCover s w).length by rw [kid_length_hCover]; omega)
-  have hR3 : ∀ j < (hKid s w c).es, ∀ i < B1.Digest.claimCells,
-      RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 1 + B1.Digest.claimCells * o j + i) := fun j hj i hi => by
+    exact (slotRows_slot r2 (hget j hj)).1 i hi
+  have hR3 : ∀ j < (hKid s w c).es, ∀ i < B1.Digest.slotCells,
+      RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 1 + B1.Digest.slotCells * o j + i) := fun j hj i hi => by
     have := hlt j hj
     rw [Nat.add_assoc]
-    exact region_buf fs fp iv s w (i := 1) (by omega)
-      (show _ < ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap
-        (·.toClaim.toList)).length by rw [hT]; simp only [B1.Digest.claimCells] at hi ⊢; omega)
+    exact region_buf fs fp iv s w (i := 1) (by omega) (show _ < (slotRows _ _ _).length by
+      rw [length_slotRows, List.length_append]; simp only [B1.Digest.slotCells] at hi ⊢; omega)
   have hcells : (w.children[c].statement.claims.sphincs.flatMap
       (·.toClaim.toList)).length = B1.Digest.claimCells * (hKid s w c).es := by
     rw [hKid_es hc]; exact kid_length_flatMap_const _ fun a _ => claimCells_length a.toClaim
   have hcs := claimCells_top LeanSphincsClaim.canonical_toClaim w.children[c].statement.claims.sphincs
   have hn : (hKid s w c).es < 2 ^ 23 := by rw [hKid_es hc]; exact hlen
-  have ea : (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd) =
-      gen ^ rg := by rw [hrg, pow_add (a := gen) (hP fs fp iv s w 2)]; rfl
-  rw [ea]
   have hn63 : ((sPlan s w).childSlots.getD c []).length < 2 ^ 63 := by
     rw [hlenO]; omega
   cases hmono : hMonoS s w c
   · have := hA (κ := 23)
-      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 1) (rg := rg)
+      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 1)
       (L := L) (n := (hKid s w c).es) (base := (hKid s w c).base * gen ^ (hKid s w c).ex) (o := o)
-      (by norm_num) hn hcells hcs (by omega)
+      (by norm_num) hn hcells hcs (by simp only [B1.Digest.slotCells]; omega)
       (fun rd hM j hj => ⟨hlt j hj, by
         have := hmk rd hM j hj
         simp only [hmono, Bool.false_eq_true, ↓reduceIte] at this
-        rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
-        rw [loadHolds_mul_gen_pow, Nat.add_zero]
-        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cs.1 (hKid s w c).cs.2 (hKid_cs_cells hc)
+        exact this, hcl rd hM j hj⟩) hR3 hLS (hKid s w c).cs.1 (hKid s w c).cs.2 (hKid_cs_cells hc)
     refine this.mono le_rfl fun _ _ h => ⟨⟨h.1.1, h.1.2.trans ?_⟩, h.2⟩
     rw [← hlenO]
     exact ccPops_any_eq (by rw [← hmono]; rfl) hn63 hbnd
@@ -467,13 +417,13 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
       rw [hKid_es hc] at hj
       exact this j (by simpa using hj)
     have := hMo (κ := 23)
-      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 1) (rg := rg)
+      (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 1)
       (L := L) (n := (hKid s w c).es) (base := (hKid s w c).base * gen ^ (hKid s w c).ex) (o := o)
-      (by norm_num) hn hcells hcs (by omega) hinc (mStart_le_of hlt)
+      (by norm_num) hn hcells hcs (by simp only [B1.Digest.slotCells]; omega) hinc (mStart_le_of hlt)
       (fun rd hM j hj => ⟨hlt j hj, by
         have := hmk rd hM j hj
         simp only [hmono, ↓reduceIte, pow_zero, mul_one] at this
-        exact this, hcl rd hM j hj⟩) hR2 hR3 hLS (hKid s w c).cs.1 (hKid s w c).cs.2 (hKid_cs_cells hc)
+        exact this, hcl rd hM j hj⟩) hR3 hLS (hKid s w c).cs.1 (hKid s w c).cs.2 (hKid_cs_cells hc)
     refine this.mono le_rfl fun _ _ h => ⟨⟨h.1.1, h.1.2.trans ?_⟩, h.2⟩
     rw [← hlenO]
     exact ccPops_mono_eq (by rw [← hmono]; rfl) hn63 hbnd
@@ -484,7 +434,6 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
     CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a80,
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hKid s w c).base * gen ^ (hKid s w c).ex,
         gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), gen ^ (hKid s w c).es]
       (Returns [(hKid s w c).cs.1, (hKid s w c).cs.2])

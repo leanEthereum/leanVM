@@ -73,8 +73,8 @@ theorem oqFirst_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (H : PosOk rd R s cd n queries tabs cap flags links 0 alphas slot tie 0 w pw
       (ofK (Parameters.addressOfIndex (fp + cert first (.n 15)))) prev bp)
     (hrl : alphas.length = s.folds) (hrow : w.2.1.length = 64)
-    (hzr : w.2.1.take z = List.replicate z 0) (hR : EqwAt rd eqw alphas)
-    (hRc : ∀ l < 64, InR R eqw l) :
+    (hzr : w.2.1.take z = List.replicate z 0) (hR : FoldTabAt rd 1 eqw alphas)
+    (hRc : ∀ l < 24, InR R eqw l) :
     RelAtInP coreProgram fs cert rd R (runCells cert first fp (.n 15) (4 * s.pd + oqNpw s + 4)) fp
       (fs first + fs (level0RowFns.getD z 1)) first
       [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z] []

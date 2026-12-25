@@ -324,7 +324,7 @@ theorem vt_sh_up (I : VtInP H B cert fs fp w rd) {t : ℕ} (ht : t < 6)
     exact vt_zeta1_ptr I (by omega)
   · rw [egs, kb, vt_p (by norm_num)]
     exact ptr_lin (q := (B.sq, expTableWordsW)) (by simp [VtHonest.linL]) (by
-      rw [length_expTableWordsW, show (2 : ℕ) ^ winTabBits = 2048 from rfl]; omega)
+      rw [length_expTableWordsW, show (2 : ℕ) ^ winTabBits = 256 from rfl]; omega)
 
 /-- A framework block's `kappa_g` value and its position. -/
 def vtFwKv (b : ℕ) : ℕ := [(val% «verify_tables» "kb[0]"), (val% «verify_tables» "kb[1]"), (val% «verify_tables» "kappa_g@2")].getD b 0

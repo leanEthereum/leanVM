@@ -176,9 +176,19 @@ theorem runsInjW0 : B1.RunsInj W0.cellB := by
     (mem_runVals ha' (List.getElem_mem hk'))
     (c + k) (hrun k hk) (by rw [hrun' k' hk', hc])
 
+/-- **`exponent_tables`' run is where `main`'s placement reads it** at `W0`'s cells. -/
+theorem etPlacedW0 : B1.Main.EtPlaced Deployed.fs W0.cellB := by
+  refine B1.Main.etPlaced_of runsFitW0 ?_
+  obtain ⟨i, hi, -, hn, -⟩ := idx_of_find B1.find_exponent_tables
+  have h : i + 1 = fn_idx% «exponent_tables» := (coreProgram_getElem_id hi).symm.trans hn
+  obtain rfl : i = idx% «exponent_tables» := Nat.succ.inj h
+  have hc : Complete.cellP (placedG idx% «exponent_tables»).locs (.n 0) = some B1.Main.etAt := by decide +kernel
+  rw [← hn, cellB_eq hi, hc]
+  rfl
+
 /-- **The back end's placement is as the deployed instance reads it**, at `W0`'s cells. -/
 theorem deployedRunsW0 : B1.VerifySub.DeployedRuns W0.cellB :=
-  ⟨runsFitW0, runsConsecW0, runsInjW0⟩
+  ⟨runsFitW0, runsConsecW0, runsInjW0, etPlacedW0⟩
 
 /-- **`W0`'s layout agrees with the deployed frame sizes** on every function, its phantom's frame
 included. -/
@@ -256,6 +266,10 @@ omit [GuestChecks] in
 /-- The guest's jump tables have `Deployed.Data.jtSlots` slots. -/
 theorem slots_size : W0.slots.size = Deployed.Data.jtSlots := slotsG_size_jt
 
+omit [GuestChecks] in
+/-- `__jump_tables` writes `Deployed.Data.jtEarly` slots. -/
+theorem slots_early : W0.slots.early = Deployed.Data.jtEarly := slotsG_early_jt
+
 /-! ## The run -/
 
 /-- **The guest's honest core run at `W0`** (`Budget.guest_run_hyps`). -/
@@ -276,7 +290,7 @@ theorem guest_run_hyps_W0 :
 /-- **`W0`'s budget of the re-chosen run is the deployed count of the run.** -/
 theorem progCost_reT_W0 (T : Tree) (ν : ℕ → FnId → Val → V → E) (op : Opcode) :
     W0.progCost keyedG (Complete.reT W0 T ν) op + Complete.prologueOps W0 op = Deployed.cnt T op :=
-  Budget.progCost_reT W0_core fnCost_eq slots_size T ν op
+  Budget.progCost_reT W0_core fnCost_eq slots_early T ν op
 
 /-- **`W0`'s budget of the re-chosen run is within `maxSteps`**, within a committed size of `2^30`. -/
 theorem steps_le_maxSteps_W0 {b : End.Budget} {u : End.Work} {T : Tree} (hb : b.size u ≤ 2 ^ 30)
@@ -284,8 +298,8 @@ theorem steps_le_maxSteps_W0 {b : End.Budget} {u : End.Work} {T : Tree} (hb : b.
     W0.progCost keyedG (Complete.reT W0 T ν) .xor + W0.progCost keyedG (Complete.reT W0 T ν) .mulNative +
       W0.progCost keyedG (Complete.reT W0 T ν) .setConstant +
       W0.progCost keyedG (Complete.reT W0 T ν) .deref + W0.progCost keyedG (Complete.reT W0 T ν) .jump +
-      W0.progCost keyedG (Complete.reT W0 T ν) .keccak + W0.slots.size ≤ LeanVM.Prover.Exec.maxSteps :=
-  Budget.steps_le_maxSteps W0_core fnCost_eq slots_size hb hc ν
+      W0.progCost keyedG (Complete.reT W0 T ν) .keccak + W0.slots.early ≤ LeanVM.Prover.Exec.maxSteps :=
+  Budget.steps_le_maxSteps W0_core fnCost_eq slots_early hb hc ν
 
 end
 end LeanVM.Guest.Compiled.Cpl

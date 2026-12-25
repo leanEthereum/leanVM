@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.MonoChain
+public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.SlotWalk
 public import LeanVM.Guest.CoreMode.Fam.Path
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
 public import LeanVM.Guest.B1.Digest.MonoWalk
@@ -30,10 +31,9 @@ import LeanVM.Guest.Data.ValNames.child_claim_list_mono
 
 `monoBody_walk` holds at a fresh valuation of `mbRef`'s names. `mono_replay` reads it at a valid node's own
 valuation `σ`: through the link (`mb_linked`, `Map.body_fwd`) with the calls read as the node's own
-(`KidEv`: a tree within its words and a call event of its body with those words), the chain is the one its
-calls name; the chain's first and last records are words of a memory of at most `2^28` words, which bounds the
-counts (`rec_span`), so the walk's end `O` stays below the order of
-`g`, equals the bound's exponent and lies below `L`, `limit = g^L`; and every call event of the body has the
+(`KidEv`: a tree of whole slots and a call event of its body with those words), the chain is the one its
+calls name; the walk's end `O` lies within `limit^SLOT_CELLS = g^(SLOT_CELLS N)`, so every record at an offset within it;
+the loops' calls put every record at a slot (`loop0_slots`, `loop1_slots`), at most `N`; and every call event of the body has the
 arguments `MonoBodyAt` gives its call site (`monoSite_of`), a loop's taken only past its condition (`callIf_taken`,
 the conditions' atoms, `pathAtoms_evs`).
 -/
@@ -49,29 +49,24 @@ open LeanVM.Protocol.Verifier (gen)
 
 /-! ## Calls as trees and as events -/
 
-/-- **Calls of a node's path**: a valid tree within `T` words, and a taken call event of the path on those
-words. -/
-def KidEv (fs : FnId → ℕ) (rd : Reader) (T : ℕ) (σ : Val) (es : List Ev) : CallRel :=
-  fun g args rets => KidRel coreProgram rd fs T g args rets ∧
+/-- **Calls of a node's path**: a valid tree of whole slots, and a taken call event of the path on those words. -/
+def KidEv (rd : Reader) (σ : Val) (es : List Ev) : CallRel :=
+  fun g args rets => EndExec.KidE rd g args rets ∧
     ∃ c ∈ calls es, c.taken = true ∧ c.f = g ∧ c.args.map σ = args
 
 /-- **A valid node's body holds at its own valuation**, its calls as `KidEv`. -/
-theorem holdsEv_of_valid {fs : FnId → ℕ} (hfs : ∀ f fn, coreProgram.find? f = some fn → 1 ≤ fs f) {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem holdsEv_of_valid {rd : Reader} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E} {fn : Fn} (hv : (Memory.Tree.node f σ bufs kids).Valid coreProgram rd args rets)
-    (hf : coreProgram.find? f = some fn) :
+    (hE : (Memory.Tree.node f σ bufs kids).Every EndExec.SlotQ) (hf : coreProgram.find? f = some fn) :
     ∃ es vs, walk σ fn.body = .ret es vs ∧ (∀ e ∈ es, e.Holds rd σ) ∧ fn.params.map σ = args ∧
-      Stmt.HoldsList (KidEv fs rd ((Memory.Tree.node f σ bufs kids).total fs) σ es) rd σ fn.body False
-        (· = rets) := by
+      Stmt.HoldsList (KidEv rd σ es) rd σ fn.body False (· = rets) := by
   obtain ⟨fn', hf', hp, es, vs, hw, hr, hes, hk⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-  have hT : ∀ k ∈ kids, k.total fs < (Memory.Tree.node f σ bufs kids).total fs := fun k hk' ↦ by
-    have := kid_total_lt (σ := σ) (bufs := bufs) hfs hf hk'
-    omega
   refine ⟨es, vs, hw, hes, hp, holdsList_of_walk fn.body ?_⟩
   rw [hw]
   refine ⟨fun e he => ⟨hes e he, fun g a r hg => ?_⟩, hr⟩
   subst hg
-  exact ⟨kidsValid_kidRel σ kids (calls es) hk hT _ (mem_calls_of_call he) rfl,
+  exact ⟨EndExec.kidsValid_kidE σ kids (calls es) hk (Tree.every_node.mp hE).2 _ (mem_calls_of_call he) rfl,
     _, mem_calls_of_call he, rfl, rfl, rfl⟩
 
 /-! ## The function's facts -/
@@ -129,8 +124,7 @@ structure MonoPaths : Prop where
     (pathAtoms (fn% «child_claim_list_mono»).body []).any (isAddAt (.n (val% «child_claim_list_mono» "s6#1"))
       (.n (val% «child_claim_list_mono» "s6#0")) (.n (val% «child_claim_list_mono» "groups")))
   params : (fn% «child_claim_list_mono»).params = [.n (val% «child_claim_list_mono» "entries_ptr"),
-    .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"),
-    .n (val% «child_claim_list_mono» "limit_g"), .n (val% «child_claim_list_mono» "bigs"),
+    .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g"), .n (val% «child_claim_list_mono» "bigs"),
     .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "rest")]
 
 set_option maxRecDepth 100000 in
@@ -151,55 +145,34 @@ theorem pow_add_one_ne {a : ℕ} (ha : a < 2 ^ 32) : gen ^ a + 1 = 0 ↔ a = 0 :
 theorem one_add_pow {a : ℕ} (ha : a < 2 ^ 32) : 1 + gen ^ a = 0 ↔ a = 0 := by
   rw [add_comm]; exact pow_add_one_ne ha
 
-/-- **A chain's records span less than the memory**: its record `0` and its record `q` are words of a memory whose
-words are at powers below `2^28`, so `monoRec · q < 2^28`. -/
-theorem rec_span {rd : Reader} (hlo : ∀ {x t : E}, LoadHolds rd x 0 t → ∃ e < 2 ^ 28, x = gen ^ e)
-    {ch region entries : E} {q O0 O1 : ℕ} (hq : q < 2 ^ 33)
-    (h0 : RecOk rd (monoRecAt ch 0) region entries O0) (h1 : RecOk rd (monoRecAt ch q) region entries O1) :
-    monoRec * q < 2 ^ 28 := by
-  obtain ⟨l0, -⟩ := h0
-  obtain ⟨l1, -⟩ := h1
-  rw [← Nat.add_zero keccakState, ← B1.loadHolds_mul_gen_pow] at l0 l1
-  obtain ⟨e0, he0, hx0⟩ := hlo l0
-  obtain ⟨e1, he1, hx1⟩ := hlo l1
-  rw [monoRecAt_zero] at hx0
-  have hrec : monoRecAt ch q * gen ^ keccakState = ch * gen ^ keccakState * gen ^ (monoRec * q) := by
-    unfold monoRecAt; rw [← pow_mul, mul_comm q monoRec]; ring
-  have he : gen ^ e1 = gen ^ (e0 + monoRec * q) := by rw [← hx1, hrec, hx0, pow_add]
-  have hmq : monoRec * q ≤ 2 ^ 8 * 2 ^ 33 := Nat.mul_le_mul (by decide) hq.le
-  have := gen_pow_inj (by omega) (by omega) he
-  omega
-
-/-- **`child_claim_list_mono` at a valid node's own valuation**, its tree within `2^28` words: `bigs = g^a`,
-`groups = g^b`, `limit = g^L`, the chain `ch` its value `chain`; every record `q ≤ a + b` of the chain `ch` at an
-offset at most `L`; the region nonzero on a nonempty list; and each taken call of the body on the arguments of its
+/-- **`child_claim_list_mono` at a valid node's own valuation**, its nodes' offsets whole slots, `limit = g^N`:
+`bigs = g^a`, `groups = g^b`, the chain `ch` its value `chain`; every record `q ≤ a + b` of the chain `ch` at a slot at
+most `N`; the table nonzero on a nonempty list; and each taken call of the body on the arguments of its
 site: the big frames' loop from `1` to `g^a` on `ch`, the groups' loop from `1` to `g^b` on
 `mid = ch·g^(MONO_REC a)`, the last claims on record `a + b`. -/
-theorem mono_replay {fs : FnId → ℕ} (hfs : ∀ f fn, coreProgram.find? f = some fn → 1 ≤ fs f) {rd : Reader} (hm : MemOk rd)
-    (hlo : ∀ {x t : E}, LoadHolds rd x 0 t → ∃ e < 2 ^ 28, x = gen ^ e) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E}
     (hv : (Memory.Tree.node fn_idx% «child_claim_list_mono» σ bufs kids).Valid coreProgram rd args rets)
-    (hs : sitesB monoSiteB (fn% «child_claim_list_mono»).body = true) :
-    ∃ (es : List Ev) (vs : List V) (ch : E) (a bb L : ℕ),
+    (hE : (Memory.Tree.node fn_idx% «child_claim_list_mono» σ bufs kids).Every EndExec.SlotQ)
+    (hs : sitesB monoSiteB (fn% «child_claim_list_mono»).body = true) {N : ℕ} (hN : N < 2 ^ 33)
+    (hlim : σ (.n (val% «child_claim_list_mono» "limit_g")) = gen ^ N) :
+    ∃ (es : List Ev) (vs : List V) (ch : E) (a bb : ℕ),
       walk σ (fn% «child_claim_list_mono»).body = .ret es vs ∧ σ (.n (val% «child_claim_list_mono» "chain")) = ch ∧
-      σ (.n (val% «child_claim_list_mono» "bigs")) = gen ^ a ∧
-      σ (.n (val% «child_claim_list_mono» "groups")) = gen ^ bb ∧ a < 2 ^ 32 ∧ bb < 2 ^ 32 ∧ L < 2 ^ 33 ∧
-      σ (.n (val% «child_claim_list_mono» "limit_g")) = gen ^ L ∧
-      (∀ q, q ≤ a + bb → ∃ O ≤ L, RecOk rd (monoRecAt ch q)
-        (σ (.n (val% «child_claim_list_mono» "region"))) (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) O) ∧
+      a < 2 ^ 32 ∧ bb < 2 ^ 32 ∧
+      (∀ q, q ≤ a + bb → ∃ s ≤ N, RecOk rd (monoRecAt ch q) (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) (slotCells * s)) ∧
       (σ (.n (val% «child_claim_list_mono» "bigs")) ≠ 1 ∨ σ (.n (val% «child_claim_list_mono» "groups")) ≠ 1 ∨
-        σ (.n (val% «child_claim_list_mono» "rest")) ≠ 1 → σ (.n (val% «child_claim_list_mono» "region")) ≠ 0) ∧
+        σ (.n (val% «child_claim_list_mono» "rest")) ≠ 1 → σ (.n (val% «child_claim_list_mono» "entries_ptr")) ≠ 0) ∧
       ∀ c ∈ calls es, c.taken = true →
         (c.f = fn_idx% «child_claim_list_mono_loop0» →
           c.args.map σ = [1, gen ^ a, ch, σ (.n (val% «child_claim_list_mono» "base"))] ∧ 0 < a) ∧
         (c.f = fn_idx% «child_claim_list_mono_loop1» →
           c.args.map σ = [1, gen ^ bb, monoRecAt ch a, σ (.n (val% «child_claim_list_mono» "base"))] ∧ 0 < bb) ∧
-        (c.f ∈ mlNames → c.args.map σ = [monoRecAt ch (a + bb), σ (.n (val% «child_claim_list_mono» "region")),
+        (c.f ∈ mlNames → c.args.map σ = [monoRecAt ch (a + bb), σ (.n (val% «child_claim_list_mono» "entries_ptr")),
           σ (.n (val% «child_claim_list_mono» "base")), σ (.n (val% «child_claim_list_mono» "limit_g"))]) := by
   have hf : coreProgram.find? fn_idx% «child_claim_list_mono» = some fn% «child_claim_list_mono» :=
     coreProgram_find?_at (j := idx% «child_claim_list_mono») rfl
-  obtain ⟨es, vs, hw, hh, -, hb⟩ := holdsEv_of_valid hfs hv hf
-  set C := KidEv fs rd ((Memory.Tree.node fn_idx% «child_claim_list_mono» σ bufs kids).total fs) σ es
+  obtain ⟨es, vs, hw, hh, -, hb⟩ := holdsEv_of_valid hv hE hf
+  set C := KidEv rd σ es
   have hP := monoPaths
   -- the link at `σ`
   obtain ⟨hd, K, hu, hpm, hbd⟩ := Map.checkC_parts mb_linked
@@ -211,60 +184,62 @@ theorem mono_replay {fs : FnId → ℕ} (hfs : ∀ f fn, coreProgram.find? f = s
     rw [ep, hpm, List.map_map]; exact List.map_congr_left fun _ _ => by simp only [Function.comp_apply, Tm.eval]
   rw [hP.params] at e2
   simp only [mbRef, List.map_cons, List.map_nil, List.cons.injEq] at e2
-  obtain ⟨hE, hReg, hBase, hLim, hB, hG, hR, -⟩ := e2
+  obtain ⟨hEn, hBase, hLim, hB, hG, hR, -⟩ := e2
   set ch := ρ .chain
   have hbody' : MonoBodyAt C rd ch [σ (.n (val% «child_claim_list_mono» "entries_ptr")),
-      σ (.n (val% «child_claim_list_mono» "region")), σ (.n (val% «child_claim_list_mono» "base")),
+      σ (.n (val% «child_claim_list_mono» "base")),
       σ (.n (val% «child_claim_list_mono» "limit_g")), σ (.n (val% «child_claim_list_mono» "bigs")),
       σ (.n (val% «child_claim_list_mono» "groups")), σ (.n (val% «child_claim_list_mono» "rest"))]
       [ρ .d0, ρ .d1] := by
-    rw [hE, hReg, hBase, hLim, hB, hG, hR]; exact hbody
-  have hC : ∀ g a r, C g a r → coreProgram.Rel rd g a r := fun _ _ _ h => KidRel.rel h.1
+    rw [hEn, hBase, hLim, hB, hG, hR]; exact hbody
+  have hC : ∀ g a r, C g a r → coreProgram.Rel rd g a r := fun _ _ _ h => EndExec.KidE.rel h.1
   obtain ⟨a, bb, c, ha, hbv, hbb, hgv, hc, hrv, os, cells, O, hlen, hwk, hat, -, -, hrec, q, hq, hrc⟩ :=
     monoBody_walk hm hC hbody'
-  obtain ⟨-, hreg0, he0, -, hl0, -, hl1, ⟨k, hk, -, hcall⟩, -, -⟩ := hbody'
+  obtain ⟨-, he0, -, hl0, -, hl1, ⟨k, hk, -, hcall⟩, -, -⟩ := hbody'
   rw [hbv] at hl0
   rw [hbv, hgv] at hl1 hcall
-  -- the counts: the chain's records `0` and `a + bb` are words of the memory
-  have hab : 15 * (a + bb) < 2 ^ 28 := by
-    have h15 : monoRec = 15 := by decide
-    rcases Nat.eq_zero_or_pos (a + bb) with h | h
-    · omega
-    obtain ⟨O', -, hr'⟩ := hrec (a + bb) h le_rfl
-    have hr0 : RecOk rd (monoRecAt ch 0) (σ (.n (val% «child_claim_list_mono» "region")))
-        (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) 0 := by
-      refine ⟨?_, ?_⟩
-      · rw [monoRecAt_zero, pow_zero, mul_one]; exact hreg0
-      · rw [monoRecAt_zero, Nat.mul_zero, pow_zero, mul_one]; exact he0
-    have := rec_span hlo (by omega) hr0 hr'
-    rwa [h15] at this
-  -- the walk's end and the bound
-  have hlen' : os.length < 2 ^ 32 := by
-    rw [hlen]; simp only [claimBig, claimGroup] at hc ⊢; omega
-  have hO := hwk.lt_order hlen'
-  obtain ⟨y, t1, t2, hy1, hy2, hy3⟩ := hrc
-  obtain ⟨e, e', he, he', -, hk'⟩ := rc_sound hm ⟨hy1, hy2, hy3⟩
-  have hreg : 0 < os.length → σ (.n (val% «child_claim_list_mono» "region")) ≠ 0 :=
+  -- the walk's end within the bound
+  have hent : 0 < os.length → σ (.n (val% «child_claim_list_mono» "entries_ptr")) ≠ 0 :=
     fun hpos => ne_zero_of_load hm (hat.2 0 hpos).1
-  have hOL : 0 < os.length → O ≤ e + e' := fun hpos => by
-    obtain ⟨L', hL', hl', hOL'⟩ := monoEnd hm hat hpos hO hq ⟨y, t1, t2, hy1, hy2, hy3⟩
-    have := gen_pow_inj (by omega) (by omega) (hl'.symm.trans hk')
+  have hOL : 0 < os.length → O ≤ slotCells * N := fun hpos => by
+    have hO : O < 2 ^ 34 := hwk.end_le (entries := σ (.n (val% «child_claim_list_mono» "entries_ptr"))) fun o ho => by
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ho
+      have := (hat.2 i hi).2 0 (by decide)
+      rw [Nat.add_zero, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some, ← Nat.add_zero os[i],
+        ← B1.loadHolds_mul_gen_pow] at this
+      exact load_gpow hm this
+    obtain ⟨y, t1, t2, hy1, hy2, hy3⟩ := hrc
+    obtain ⟨e, e', he, he', hx, hk'⟩ := rc_sound hm ⟨hy1, hy2, hy3⟩
+    rw [hx, mul_comm (gen ^ e)] at hq
+    have h1 := gen_pow_inj (by omega) (by omega) (mul_left_cancel₀ (hent hpos) hq)
+    rw [hlim, ← pow_mul, mul_comm] at hk'
+    have h2 := gen_pow_inj (by simp only [slotCells]; omega) (by omega) hk'
     omega
-  have hrec' : ∀ q', q' ≤ a + bb → ∃ O' ≤ e + e', RecOk rd (monoRecAt ch q')
-      (σ (.n (val% «child_claim_list_mono» "region"))) (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) O' :=
+  have h0 : RecOk rd (monoRecAt ch 0) (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) 0 := by
+    rw [monoRecAt_zero, RecOk, pow_zero, mul_one]; exact he0
+  have hrec' : ∀ q', q' ≤ a + bb → ∃ O' ≤ slotCells * N, RecOk rd (monoRecAt ch q') (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) O' :=
     fun q' h2 => by
       rcases Nat.eq_zero_or_pos q' with rfl | h1
-      · refine ⟨0, Nat.zero_le _, ?_, ?_⟩
-        · rw [monoRecAt_zero, pow_zero, mul_one]; exact hreg0
-        · rw [monoRecAt_zero, Nat.mul_zero, pow_zero, mul_one]; exact he0
+      · exact ⟨0, Nat.zero_le _, h0⟩
       · obtain ⟨O', hO', hr⟩ := hrec q' h1 h2
         have hpos : 0 < os.length := by rw [hlen]; simp only [claimBig, claimGroup]; omega
         exact ⟨O', le_trans hO' (hOL hpos), hr⟩
+  -- the loops' records at slots
+  have hs0 := EndExec.loop0_slots hm ha hN (fun q' h ↦ hrec' q' (by omega)) ⟨0, Nat.zero_le _, h0⟩
+    fun hpos ↦ (hl0 ((one_add_pow ha).not.mpr (by omega))).1
+  have hs1 := EndExec.loop1_slots (ch := monoRecAt ch a) hm hbb hN
+    (fun q' h ↦ by rw [monoRecAt_add]; exact hrec' (a + q') (by omega))
+    (by rw [monoRecAt_zero]; exact hs0 a le_rfl)
+    fun hpos ↦ (hl1 ((one_add_pow hbb).not.mpr (by omega))).1
+  have hslots : ∀ q', q' ≤ a + bb → ∃ s ≤ N, RecOk rd (monoRecAt ch q') (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) (slotCells * s) := fun q' h ↦ by
+    rcases Nat.le_total q' a with h1 | h1
+    · exact hs0 q' h1
+    · have := hs1 (q' - a) (by omega)
+      rwa [monoRecAt_add, Nat.add_sub_cancel' h1] at this
   have hch : σ (.n (val% «child_claim_list_mono» "chain")) = ch :=
     (Map.rho_owner hd σ (k := val% «child_claim_list_mono» "chain")
       (ownsName_iff.mp (by decide +kernel))).symm
-  refine ⟨es, vs, ch, a, bb, e + e', hw, hch, hbv, hgv, ha, hbb, by omega, hk', hrec', fun hne => hreg ?_,
-    fun c' hc' ht => ?_⟩
+  refine ⟨es, vs, ch, a, bb, hw, hch, ha, hbb, hslots, fun hne => hent ?_, fun c' hc' ht => ?_⟩
   · rw [hlen]
     rcases hne with h | h | h
     · have : a ≠ 0 := by rintro rfl; exact h (by rw [hbv, pow_zero])

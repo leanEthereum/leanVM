@@ -101,7 +101,7 @@ def vsOpen : List FnId :=
     fn_idx% «open_stacked__L10»]
 
 /-- `verify_sub`'s stream hint. -/
-def vsStreamA : Atom := .hint (.witness "stream" (.heap (.n (val% «verify_sub» "stream")) 0 8192))
+def vsStreamA : Atom := .hint (.witness "stream" (.heap (.n (val% «verify_sub» "stream")) 0 4096))
 
 /-- `verify_sub`'s table logs hint. -/
 def vsLogsA : Atom := .hint (.witness "table_logs" (.heap (.n (val% «verify_sub» "dims_g")) 1 Tables.nTables))

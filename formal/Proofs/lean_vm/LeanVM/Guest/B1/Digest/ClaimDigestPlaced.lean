@@ -141,10 +141,10 @@ noncomputable def cdKids (Lin : Layout) (eP n : ℕ) (d0 d1 : E) : List Kid :=
         Lin, Returns [d0, d1]⟩]
 
 /-- **`claim_list_digest` is complete, placed, by a tree of honest shape, within `clB`**: `n < 2^23`
-claims' cells at `g^eP` among the caller's words, their digest `[d0, d1]`. -/
+claims in the slots from `g^eP` among the caller's words, their digest `[d0, d1]`. -/
 theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout} {eP n : ℕ}
     {cells : List E} (hn : n < 2 ^ 23) (hl : cells.length = claimCells * n) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
-    (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells)
+    (hLe : ∀ rd, MemL rd Lin → SlotsAt rd (gen ^ eP) cells)
     {SB SK : FnId → ℕ}
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»))
     (hL0 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre (fun a => logG (a.getD 1 0) *

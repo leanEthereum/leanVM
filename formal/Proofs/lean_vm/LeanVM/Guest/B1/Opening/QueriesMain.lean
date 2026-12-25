@@ -248,7 +248,7 @@ theorem pairs_getD {α : Type} [Inhabited α] (f g : ℕ → α) : ∀ N : ℕ,
 theorem oqIterOf_one {s : Oq} (hb : s.base = 1) (rows : List FnId) (rd : Reader) (V : FrameMap)
     (σ : Val) :
     oqIterOf s rows rd V σ =
-      [oqQuery1W s rd (σ (.n 18)) (l0Row (gLog7 (σ (.n oqZeros))) 3 (oqRowsFrame rows V σ)) oqAa σ,
+      [oqQuery1W s rd (σ (.n 18)) (l0Row (gLog7 (σ (.n oqZeros))) l0B0 (oqRowsFrame rows V σ)) oqAa σ,
         oqQuery1W s rd (σ (.n 24))
           (l0Row (gLog7 (σ (.n oqZeros))) (l0B1 (gLog7 (σ (.n oqZeros)))) (oqRowsFrame rows V σ))
           (oqAb s) σ] := by

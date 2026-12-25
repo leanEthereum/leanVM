@@ -16,16 +16,16 @@ public import LeanVM.Core.StmtsAppend
 
 `grind_check(lane, tabs, nbits)` (`LeanVM/Guest/Program/`, G below), an `inline_fn`, hints the
 proof-of-work lane `lane` (a word of `K`, `challenge_lanes`' second value) from bit `nbits` on as
-`n_win` windows in the exponent, `W = n_win - 1` of `WIN_TAB_BITS = 11` bits and a top one of
+`n_win` windows in the exponent, `W = n_win - 1` of `WIN_TAB_BITS = 8` bits and a top one of
 `gcTop b` bits, range checks each (`assert_window`, a range check against `g^(2^w - 1)`,
 `wBound w`), reads each window's pattern from the table (`tabs[w]`), joins them by Horner's rule
-in `x^11` from the top window, shifts the result by `x^nbits` and asserts it equal to the lane.
+in `x^8` from the top window, shifts the result by `x^nbits` and asserts it equal to the lane.
 With the window variables `.n 2 .. .n (W + 1)` (window `j` at `.n (2 + j)`) and the top window
 `.n (W + 2)`, the lane at `.n 0` and the tables at `.n 1`:
 
 * `gcHead b`: the two hints, the top window's range check and read (`acc` at `W + 8`);
 * `gcIterAt W i`, `1 ≤ i ≤ W`, from `c = W + 9 i`: window `W - i`'s range check and read, the
-  running value times `x^11` plus it (`acc` at `c + 8`);
+  running value times `x^8` plus it (`acc` at `c + 8`);
 * `gcTailPre b`: the shift by `x^b` and the assertion against the lane.
 
 `gcPre b` is the whole expansion, values `.n 0 ..< .n (gcLen b)`. A caller inlining it renames
@@ -40,19 +40,19 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 @[expose] public section
 
 /-- The full windows below the top one, `n_win - 1`. -/
-def gcW (b : ℕ) : ℕ := (64 - b + 10) / 11 - 1
+def gcW (b : ℕ) : ℕ := (64 - b + 7) / 8 - 1
 
 /-- The top window's width. -/
-def gcTop (b : ℕ) : ℕ := 64 - b - 11 * gcW b
+def gcTop (b : ℕ) : ℕ := 64 - b - 8 * gcW b
 
 /-- `assert log(w) < 2^width`'s bound, `g^(2^width - 1)` (`assert_window`). -/
 def wBound (width : ℕ) : E := E.ofLimbs (K.ofBits (Pow.gpowM (2 ^ width - 1))) 0 0
 
 /-- The top window's hints, range check and read: the running value at `W + 8`. -/
 def gcHead (b : ℕ) : List Stmt :=
-  [.atom (.hint (.windowsExp (.n 0) b 11 (gcW b)
+  [.atom (.hint (.windowsExp (.n 0) b 8 (gcW b)
       (.stack ((List.range (gcW b)).map fun j => .n (2 + j))))),
-    .atom (.hint (.windowsExp (.n 0) (b + 11 * gcW b) (gcTop b) 1 (.stack [.n (gcW b + 2)]))),
+    .atom (.hint (.windowsExp (.n 0) (b + 8 * gcW b) (gcTop b) 1 (.stack [.n (gcW b + 2)]))),
     .atom (.const (.n (gcW b + 3)) (wBound (gcTop b))),
     .atom (.rangeCheck (.n (gcW b + 2)) (.n (gcW b + 4)) (.n (gcW b + 5)) (.n (gcW b + 6))
       (.n (gcW b + 3))),
@@ -60,12 +60,12 @@ def gcHead (b : ℕ) : List Stmt :=
     .atom (.load (.n (gcW b + 8)) (.n (gcW b + 7)) 0)]
 
 /-- Horner step `i` (`1 ≤ i ≤ W`) from `c = W + 9 i`: window `W - i` (`.n (W + 2 - i)`) range
-checked and read, the running value `c - 1` times `x^11` plus it, at `c + 8`. -/
+checked and read, the running value `c - 1` times `x^8` plus it, at `c + 8`. -/
 def gcIterAt (W i : ℕ) : List Stmt :=
-  [.atom (.const (.n (W + 9 * i)) (wBound 11)),
+  [.atom (.const (.n (W + 9 * i)) (wBound 8)),
     .atom (.rangeCheck (.n (W + 2 - i)) (.n (W + 9 * i + 1)) (.n (W + 9 * i + 2))
       (.n (W + 9 * i + 3)) (.n (W + 9 * i))),
-    .atom (.const (.n (W + 9 * i + 4)) (word 2048 0)),
+    .atom (.const (.n (W + 9 * i + 4)) (word 256 0)),
     .atom (.mul (.n (W + 9 * i + 5)) (.n (W + 9 * i - 1)) (.n (W + 9 * i + 4))),
     .atom (.mul (.n (W + 9 * i + 6)) (.n 1) (.n (W + 2 - i))),
     .atom (.load (.n (W + 9 * i + 7)) (.n (W + 9 * i + 6)) 0),

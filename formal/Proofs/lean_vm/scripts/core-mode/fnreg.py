@@ -36,9 +36,8 @@ KINDS = {
     'mlLoops': ('Data', 'List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ))', 'EndExec.MlLoopOk',
                 'the specializations of a ghost family over a caller\'s table: function, index, entry, first gap, the gaps\' '
                 'stride, the parameter bounding the reads, the caller\'s cells linked (`CoreMode.mlK`)'),
-    'cmLoops': ('Data', 'List (FnId × ℕ × ℕ × ℕ × ℕ × List ℕ)', 'EndExec.CmLoopOk',
-                'the frame loops over a caller\'s table: function, claims a frame, entry, first gap, the gaps\' stride, the '
-                'caller\'s cells linked (`CoreMode.cmK`)'),
+    'cmLoops': ('Data', 'List (FnId × CmReads × List ℕ)', 'EndExec.CmLoopOk',
+                'the callees over a caller\'s table: function, its reads, the caller\'s cells linked (`CoreMode.cmK`)'),
     'glCallers': ('Data', 'List (FnId × List FnId)', None,
                   'the callees whose facts are carried, and their callers (`Res.glCallers`, `Res.callersM`)'),
     'expCarry': ('Data', 'List (FnId × ℕ × ℕ × ℕ)', None,
