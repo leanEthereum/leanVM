@@ -294,8 +294,13 @@ pub fn verify_whir(
         transcript.grind_check(QUERY_GRINDING_BITS)?;
         let queries = sample_queries(transcript, depth, config.queries[level]);
         let lambda = transcript.sample();
-        let query_weights = powers(lambda, queries.len());
         let words = transcript.merkle(current_root, depth, &queries, row_words, leaf_words)?;
+        current_root = next_root;
+        // A replay records the openings. Only the terminal check needs the claims they add.
+        if !transcript.checked() {
+            continue;
+        }
+        let query_weights = powers(lambda, queries.len());
         let batched: E = words
             .iter()
             .zip(&query_weights)
@@ -315,7 +320,6 @@ pub fn verify_whir(
             fold_start: folds.len(),
             weight_at: Box::new(move |x| induced_weight(mu, &queries, &query_weights, x)),
         });
-        current_root = next_root;
     }
 
     Err(VerifierError::WhirNoTerminalLevel)
