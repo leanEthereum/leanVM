@@ -17,21 +17,21 @@ import Mathlib.Data.List.GetD
 /-!
 # A leaf run in order
 
-`runOk spec sts ss k hs zs ts` checks a block of atoms ending in a return, numbered densely from `k`:
+`runOk spec sts ss k zs ts` checks a block of atoms ending in a return, numbered densely from `k`:
 each atom reads values numbered below the next free number and defines the next ones (a constant,
 a sum, a product, a copy, a load through a parameter at an offset `spec` lists, a plain `KECCAK`
 (`plainB`) whose value slots are zero values (`zs`, the values a zero constant defined) and whose read
 cells have a zero top limb (`ts`, the ranges of such values: constants, sums and copies of them,
-products by a hinted word, `KECCAK` outputs; and the hinted words), a witness hint into frame cells),
-asserts hinted cells in `K` (`hs`, the hinted ranges), or stores a value: a load at a cell `sts`
-lists, whose word is a value already defined.
+`KECCAK` outputs and witness words), a witness hint into frame cells, a word's limbs hinted), or is
+late (`isLate`): a check that values are in `K`, or a store, a load at a cell `sts` lists, whose word
+is a value already defined.
 
-`exists_run`: such a block has a valuation satisfying every atom but its stores, equal to a given
-one below `k` and to the hints' words `h` (all in `K`) on the hinted cells, when the memory holds
-a word at every load `spec` allows. A store holds there when the memory holds its value's word,
-which its caller shows from the atoms before it (`noLoad`, `not_store_of_noLoad`: the atoms of a
-block without loads are no stores). `runOk_atoms`, `atomOk_kind`: the block is atoms and a return,
-its loads `spec`'s or `sts`', placing nothing.
+`exists_run`: such a block has a valuation satisfying every atom but the late ones, equal to a given
+one below `k`, to the witness hints' words `h` (each with a zero top limb) on their cells and to the
+words' limbs on the limb hints' cells, when the memory holds a word at every load `spec` allows. The
+late atoms hold there when their caller shows it from the others (`noLate`, `not_late_of_noLate`).
+`runOk_atoms`, `atomOk_kind`: the block is atoms and a return, its loads `spec`'s or `sts`', placing
+nothing.
 
 `runOkK` is the check as the kernel evaluates it, equal to `runOk` (`runOkK_eq`): one dispatch a
 statement, by the recursors, the next free number evaluated at each step
@@ -66,13 +66,10 @@ def consec : ℕ → List V → Bool
   | _, [] => true
   | k, v :: vs => isN k v && consec (k + 1) vs
 
-/-- `v` is numbered in one of the ranges `hs`. -/
-def hinted (hs : List (ℕ × ℕ)) : V → Bool
-  | ⟨[], 0, j⟩ => hs.any fun r ↦ Nat.ble r.1 j && Nat.blt j r.2
+/-- `v` has a zero top limb by the ranges `ts`: it is numbered in one of them. -/
+def topOk (ts : List (ℕ × ℕ)) : V → Bool
+  | ⟨[], 0, j⟩ => ts.any fun r ↦ Nat.ble r.1 j && Nat.blt j r.2
   | _ => false
-
-/-- `v` has a zero top limb by the ranges `ts`, or is hinted (in `K`). -/
-def topOk (hs ts : List (ℕ × ℕ)) (v : V) : Bool := hinted hs v || hinted ts v
 
 /-- `v` is numbered in `zs`. -/
 def zeroAt (zs : List ℕ) : V → Bool
@@ -89,41 +86,39 @@ def loadOk (spec : List (ℕ × ℕ × ℕ)) (p : V) (off : ℕ) : Bool :=
 def storeAt (sts : List (ℕ × ℕ)) (p : V) (off : ℕ) : Bool :=
   sts.any fun s ↦ isN s.1 p && Nat.beq s.2 off
 
-/-- A store of a leaf run: a load at a cell of `sts`. -/
-def isStore (sts : List (ℕ × ℕ)) : Atom → Bool
+/-- An atom a leaf run leaves to its caller: a store, a load at a cell of `sts`, or a check that values
+are in `K`. -/
+def isLate (sts : List (ℕ × ℕ)) : Atom → Bool
   | .load _ p off => storeAt sts p off
+  | .assertInK _ _ => true
   | _ => false
 
-/-- The values an atom of a leaf run defines, a store none. -/
+/-- The values an atom of a leaf run defines, a late one none. -/
 def _root_.LeanVM.Core.Atom.defs (sts : List (ℕ × ℕ)) : Atom → List V
   | .const d _ | .add d _ _ | .mul d _ _ | .copy d _ => [d]
   | .load d p off => bif storeAt sts p off then [] else [d]
   | .keccak _ outs _ => outs
   | .hint (.witness _ (.stack cells)) => cells
+  | .hint (.limbs _ cells) => cells
   | _ => []
 
 /-- A `KECCAK` without value slots or a placed write. -/
 def plainB (f : KeccakFlags) : Bool := !f.val && f.place.isNone
 
-/-- An atom of a leaf run, the next free number `k`, the hinted ranges `hs` and the zero values
-`zs`. -/
-def atomOk (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ)) (k : ℕ) (hs : List (ℕ × ℕ))
-    (zs : List ℕ) (ts : List (ℕ × ℕ)) : Atom → Bool
+/-- An atom of a leaf run, the next free number `k`, the zero values `zs` and the ranges `ts` of values
+with a zero top limb. -/
+def atomOk (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ)) (k : ℕ) (zs : List ℕ) (ts : List (ℕ × ℕ)) : Atom → Bool
   | .const d _ => isN k d
   | .add d a b | .mul d a b => isN k d && below k a && below k b
   | .copy d s => isN k d && below k s
   | .load d p off => bif storeAt sts p off then below k d else isN k d && loadOk spec p off
-  | .assertInK a b => hinted hs a && hinted hs b && below k a && below k b
+  | .assertInK a b => below k a && below k b
   | .keccak ins outs f => Nat.beq ins.length 17 && Nat.beq outs.length (keccakOutCount f) &&
-      plainB f && ins.all (below k) && (ins.drop 13).all (zeroAt zs) && ins.all (topOk hs ts) &&
+      plainB f && ins.all (below k) && (ins.drop 13).all (zeroAt zs) && ins.all (topOk ts) &&
       consec k outs
   | .hint (.witness _ (.stack cells)) => consec k cells
+  | .hint (.limbs v cells) => below k v && consec k cells
   | _ => false
-
-/-- The hinted ranges after an atom. -/
-def hintsOf (k : ℕ) (hs : List (ℕ × ℕ)) : Atom → List (ℕ × ℕ)
-  | .hint (.witness _ (.stack cells)) => (k, k + cells.length) :: hs
-  | _ => hs
 
 /-- The zero values after an atom: a zero constant adds its value. -/
 def zerosOf (k : ℕ) (zs : List ℕ) : Atom → List ℕ
@@ -134,25 +129,25 @@ def zerosOf (k : ℕ) (zs : List ℕ) : Atom → List ℕ
 def topsIf (k : ℕ) (ts : List (ℕ × ℕ)) (c : Bool) : List (ℕ × ℕ) := bif c then (k, k + 1) :: ts else ts
 
 /-- The ranges of values with a zero top limb after an atom: a constant with one, a sum or copy of
-such values, a product of one by a hinted word, a `KECCAK`'s outputs. -/
-def leafTopsOf (k : ℕ) (hs ts : List (ℕ × ℕ)) : Atom → List (ℕ × ℕ)
+such values, a `KECCAK`'s outputs, a witness hint's words. -/
+def leafTopsOf (k : ℕ) (ts : List (ℕ × ℕ)) : Atom → List (ℕ × ℕ)
   | .const _ c => topsIf k ts (decide (c.limb 2 = 0))
-  | .add _ a b => topsIf k ts (topOk hs ts a && topOk hs ts b)
-  | .mul _ a b => topsIf k ts (hinted hs a && topOk hs ts b || topOk hs ts a && hinted hs b)
-  | .copy _ a => topsIf k ts (topOk hs ts a)
+  | .add _ a b => topsIf k ts (topOk ts a && topOk ts b)
+  | .copy _ a => topsIf k ts (topOk ts a)
   | .keccak _ outs _ => (k, k + outs.length) :: ts
+  | .hint (.witness _ (.stack cells)) => (k, k + cells.length) :: ts
   | _ => ts
 
 /-- **A leaf run**: atoms in order from the next free number `k`, then a return. -/
 def runOk (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ)) :
-    List Stmt → ℕ → List (ℕ × ℕ) → List ℕ → List (ℕ × ℕ) → Bool
-  | [], _, _, _, _ => false
-  | .atom a :: ss, k, hs, zs, ts =>
-    atomOk spec sts k hs zs ts a &&
-      runOk spec sts ss (k + (a.defs sts).length) (hintsOf k hs a) (zerosOf k zs a)
-        (leafTopsOf k hs ts a)
-  | .ret vs :: ss, k, _, _, _ => ss.isEmpty && vs.all (below k)
-  | _ :: _, _, _, _, _ => false
+    List Stmt → ℕ → List ℕ → List (ℕ × ℕ) → Bool
+  | [], _, _, _ => false
+  | .atom a :: ss, k, zs, ts =>
+    atomOk spec sts k zs ts a &&
+      runOk spec sts ss (k + (a.defs sts).length) (zerosOf k zs a)
+        (leafTopsOf k ts a)
+  | .ret vs :: ss, k, _, _ => ss.isEmpty && vs.all (below k)
+  | _ :: _, _, _, _ => false
 
 /-! ## Numbers -/
 
@@ -166,13 +161,13 @@ theorem below_eq {k : ℕ} : ∀ {v : V}, below k v = true → ∃ j < k, v = .n
   | ⟨[], _ + 1, _⟩, h => by simp [below] at h
   | ⟨_ :: _, _, _⟩, h => by simp [below] at h
 
-theorem hinted_eq {hs : List (ℕ × ℕ)} : ∀ {v : V}, hinted hs v = true →
-    ∃ j, v = .n j ∧ ∃ r ∈ hs, r.1 ≤ j ∧ j < r.2
+theorem topOk_eq {ts : List (ℕ × ℕ)} : ∀ {v : V}, topOk ts v = true →
+    ∃ j, v = .n j ∧ ∃ r ∈ ts, r.1 ≤ j ∧ j < r.2
   | ⟨[], 0, j⟩, h => by
-    simp only [hinted, List.any_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h
+    simp only [topOk, List.any_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h
     exact ⟨j, rfl, h⟩
-  | ⟨[], _ + 1, _⟩, h => by simp [hinted] at h
-  | ⟨_ :: _, _, _⟩, h => by simp [hinted] at h
+  | ⟨[], _ + 1, _⟩, h => by simp [topOk] at h
+  | ⟨_ :: _, _, _⟩, h => by simp [topOk] at h
 
 theorem n_inj {i j : ℕ} (h : (V.n i) = .n j) : i = j := by
   simpa [V.n] using h
@@ -243,7 +238,10 @@ theorem keccak_holds_plain {rd : Reader} {σ : Val} {ins outs : List V} {f : Kec
     hw c (by rw [hol]; exact hc), leafOutCell,
     show Fin.ofNat 13 c.val = c from Fin.ext (Nat.mod_eq_of_lt c.isLt)]
 
-/-- The word an atom's run gives a value it defines, a hinted one `h`'s. -/
+/-- Limb `j` of a word, as a hint of its limbs writes it. -/
+def limbWord (x : E) (j : ℕ) : E := ofK ([x.limb 0, x.limb 1, x.limb 2].getD j 0)
+
+/-- The word an atom's run gives a value it defines, a witness hint's `h`'s. -/
 noncomputable def _root_.LeanVM.Core.Atom.outV (rd : Reader) (h σ : Val) : Atom → V → E
   | .const _ c, _ => c
   | .add _ a b, _ => σ a + σ b
@@ -253,6 +251,7 @@ noncomputable def _root_.LeanVM.Core.Atom.outV (rd : Reader) (h σ : Val) : Atom
   | .keccak ins outs f, v =>
       leafOutCell f (keccakF1600 (stateOfCells (cells13 (ins.map σ)) f.odd))
         (v.idx - (outs.headD v).idx)
+  | .hint (.limbs w cells), v => limbWord (σ w) (v.idx - (cells.headD v).idx)
   | _, v => h v
 
 /-- An atom run on `σ`: the values it defines set. -/
@@ -260,7 +259,7 @@ noncomputable def _root_.LeanVM.Core.Atom.run (sts : List (ℕ × ℕ)) (rd : Re
     (h σ : Val) (a : Atom) : Val :=
   fun v ↦ if v ∈ a.defs sts then a.outV rd h σ v else σ v
 
-variable {rd : Reader} {h σ : Val} {spec : List (ℕ × ℕ × ℕ)} {sts hs : List (ℕ × ℕ)}
+variable {rd : Reader} {h σ : Val} {spec : List (ℕ × ℕ × ℕ)} {sts : List (ℕ × ℕ)}
   {zs : List ℕ} {ts : List (ℕ × ℕ)} {k : ℕ}
 
 theorem _root_.LeanVM.Core.Atom.run_of_mem {a : Atom} {v : V} (hv : v ∈ a.defs sts) :
@@ -268,7 +267,7 @@ theorem _root_.LeanVM.Core.Atom.run_of_mem {a : Atom} {v : V} (hv : v ∈ a.defs
   ite_eq_left hv
 
 /-- The values an atom defines are numbered from `k`. -/
-theorem atomOk_defs {a : Atom} (hok : atomOk spec sts k hs zs ts a = true) {v : V}
+theorem atomOk_defs {a : Atom} (hok : atomOk spec sts k zs ts a = true) {v : V}
     (hv : v ∈ a.defs sts) : ∃ j, k ≤ j ∧ j < k + (a.defs sts).length ∧ v = .n j := by
   have one : ∀ {d : V}, isN k d = true → v ∈ [d] → ∃ j, k ≤ j ∧ j < k + 1 ∧ v = .n j :=
     fun hd hv ↦ ⟨k, le_rfl, by omega, by rw [List.mem_singleton.mp hv, isN_eq hd]⟩
@@ -298,12 +297,15 @@ theorem atomOk_defs {a : Atom} (hok : atomOk spec sts k hs zs ts a = true) {v : 
       cases d with
       | stack cells => exact consec_mem hok hv
       | heap => simp [atomOk] at hok
+    | limbs w cells =>
+      simp only [atomOk, Bool.and_eq_true] at hok
+      exact consec_mem hok.2 hv
     | _ => simp [atomOk] at hok
   | assertInK a b => simp [Atom.defs] at hv
   | _ => simp [atomOk] at hok
 
 /-- **A run keeps the values below `k`.** -/
-theorem _root_.LeanVM.Core.Atom.run_below {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
+theorem _root_.LeanVM.Core.Atom.run_below {a : Atom} (hok : atomOk spec sts k zs ts a = true)
     {j : ℕ} (hj : j < k) : a.run sts rd h σ (.n j) = σ (.n j) := by
   refine ite_eq_right fun hm ↦ ?_
   obtain ⟨i, hi, -, e⟩ := atomOk_defs hok hm
@@ -312,13 +314,13 @@ theorem _root_.LeanVM.Core.Atom.run_below {a : Atom} (hok : atomOk spec sts k hs
 
 /-- A run keeps a value numbered below `k`. -/
 theorem _root_.LeanVM.Core.Atom.run_of_below {a : Atom}
-    (hok : atomOk spec sts k hs zs ts a = true) {v : V} (hv : below k v = true) :
+    (hok : atomOk spec sts k zs ts a = true) {v : V} (hv : below k v = true) :
     a.run sts rd h σ v = σ v := by
   obtain ⟨j, hj, rfl⟩ := below_eq hv
   exact Atom.run_below hok hj
 
 /-- **An atom's values are numbered below the next free number.** -/
-theorem atomOk_vals {a : Atom} (hok : atomOk spec sts k hs zs ts a = true) (hsp : ∀ q ∈ spec, q.1 < k)
+theorem atomOk_vals {a : Atom} (hok : atomOk spec sts k zs ts a = true) (hsp : ∀ q ∈ spec, q.1 < k)
     (hst : ∀ s ∈ sts, s.1 < k) : NumBelow (k + (a.defs sts).length) a.vals := by
   have lo : ∀ {v : V}, below k v = true → ∃ j < k + (a.defs sts).length, v = .n j := fun hv ↦ by
     obtain ⟨j, hj, e⟩ := below_eq hv
@@ -370,7 +372,7 @@ theorem atomOk_vals {a : Atom} (hok : atomOk spec sts k hs zs ts a = true) (hsp 
     simp only [atomOk, Bool.and_eq_true] at hok
     simp only [Atom.vals, List.mem_cons, List.not_mem_nil, or_false] at hv
     rcases hv with rfl | rfl
-    · exact lo hok.1.2
+    · exact lo hok.1
     · exact lo hok.2
   | keccak ins outs f =>
     simp only [atomOk, Bool.and_eq_true, List.all_eq_true] at hok
@@ -384,30 +386,25 @@ theorem atomOk_vals {a : Atom} (hok : atomOk spec sts k hs zs ts a = true) (hsp 
       cases d with
       | stack cells => exact df hv
       | heap => simp [atomOk] at hok
+    | limbs w cells =>
+      simp only [atomOk, Bool.and_eq_true] at hok
+      rcases List.mem_cons.mp hv with rfl | hv
+      · exact lo hok.1
+      · exact df hv
     | _ => simp [atomOk] at hok
   | _ => simp [atomOk] at hok
 
 /-- **What a run keeps**: the pointers `spec` loads through and `sts` stores through are
-parameters, `spec`'s in `K` and readable; the hinted cells are in `K`; the zero values are zero;
+parameters, `spec`'s in `K` and readable; the zero values are zero;
 the values of `ts` have a zero top limb. -/
-structure RunInv (rd : Reader) (spec : List (ℕ × ℕ × ℕ)) (sts hs : List (ℕ × ℕ)) (zs : List ℕ)
+structure RunInv (rd : Reader) (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ)) (zs : List ℕ)
     (ts : List (ℕ × ℕ)) (k : ℕ) (σ : Val) : Prop where
   lt : ∀ q ∈ spec, q.1 < k
   st : ∀ s ∈ sts, s.1 < k
   ptr : ∀ q ∈ spec, IsInK (σ (.n q.1)) ∧
     ∀ off, q.2.1 ≤ off → off < q.2.2 → (rd ((σ (.n q.1)).limb 0 * addressOfIndex off)).isSome
-  hint : ∀ r ∈ hs, r.2 ≤ k ∧ ∀ j, r.1 ≤ j → j < r.2 → IsInK (σ (.n j))
   zero : ∀ j ∈ zs, j < k ∧ σ (.n j) = 0
   top : ∀ r ∈ ts, r.2 ≤ k ∧ ∀ j, r.1 ≤ j → j < r.2 → (σ (.n j)).limb 2 = 0
-
-theorem hintsOf_mem {a : Atom} {r : ℕ × ℕ} (hr : r ∈ hintsOf k hs a) :
-    r ∈ hs ∨ ∃ s cells, a = .hint (.witness s (.stack cells)) ∧ r = (k, k + cells.length) := by
-  unfold hintsOf at hr
-  split at hr
-  · rcases List.mem_cons.mp hr with rfl | hr
-    · exact Or.inr ⟨_, _, rfl, rfl⟩
-    · exact Or.inl hr
-  · exact Or.inl hr
 
 theorem mem_topsIf {k : ℕ} {ts : List (ℕ × ℕ)} {c : Bool} {r : ℕ × ℕ} (hr : r ∈ topsIf k ts c) :
     r ∈ ts ∨ (c = true ∧ r = (k, k + 1)) := by
@@ -417,34 +414,17 @@ theorem mem_topsIf {k : ℕ} {ts : List (ℕ × ℕ)} {c : Bool} {r : ℕ × ℕ
     · exact Or.inr ⟨rfl, rfl⟩
     · exact Or.inl hr
 
-theorem limb2_of_isInK {x : E} (hx : IsInK x) : x.limb 2 = 0 := by
-  obtain ⟨a, rfl⟩ := (isInK_iff x).mp hx
-  simp
-
-theorem limb2_mul_of_isInK {x z : E} (hx : IsInK x) (hz : z.limb 2 = 0) : (x * z).limb 2 = 0 := by
-  obtain ⟨a, rfl⟩ := (isInK_iff x).mp hx
-  rw [Value.eq_ofLimbs z, mul_comm, Value.ofLimbs_mul_ofK, hz]
-  simp
-
-/-- A hinted value is in `K`. -/
-theorem hinted_isInK (hI : RunInv rd spec sts hs zs ts k σ) {v : V} (hv : hinted hs v = true) :
-    IsInK (σ v) := by
-  obtain ⟨j, rfl, r, hr, h1, h2⟩ := hinted_eq hv
-  exact (hI.hint r hr).2 j h1 h2
-
 /-- **A value `topOk` names has a zero top limb.** -/
-theorem topOk_limb2 (hI : RunInv rd spec sts hs zs ts k σ) {v : V} (hv : topOk hs ts v = true) :
+theorem topOk_limb2 (hI : RunInv rd spec sts zs ts k σ) {v : V} (hv : topOk ts v = true) :
     (σ v).limb 2 = 0 := by
-  rcases Bool.or_eq_true_iff.mp hv with hv | hv
-  · exact limb2_of_isInK (hinted_isInK hI hv)
-  · obtain ⟨j, rfl, r, hr, h1, h2⟩ := hinted_eq hv
-    exact (hI.top r hr).2 j h1 h2
+  obtain ⟨j, rfl, r, hr, h1, h2⟩ := topOk_eq hv
+  exact (hI.top r hr).2 j h1 h2
 
 /-- **A run keeps `RunInv`'s top limbs**: the values below `k` keep theirs, and a new one has a
 zero top limb when `leafTopsOf` adds it. -/
-theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
-    (hI : RunInv rd spec sts hs zs ts k σ) {r : ℕ × ℕ}
-    (hr : r ∈ leafTopsOf k hs ts a) :
+theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k zs ts a = true)
+    (hK : ∀ v, (h v).limb 2 = 0) (hI : RunInv rd spec sts zs ts k σ) {r : ℕ × ℕ}
+    (hr : r ∈ leafTopsOf k ts a) :
     r.2 ≤ k + (a.defs sts).length ∧
       ∀ j, r.1 ≤ j → j < r.2 → (a.run sts rd h σ (.n j)).limb 2 = 0 := by
   have old : r ∈ ts → r.2 ≤ k + (a.defs sts).length ∧
@@ -462,7 +442,7 @@ theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k hs 
     obtain rfl : j = k := by simp only at hj1 hj2; omega
     rw [Atom.run_of_mem hm]
     exact hv
-  have top : ∀ {v : V}, below k v = true → topOk hs ts v = true → (σ v).limb 2 = 0 :=
+  have top : ∀ {v : V}, below k v = true → topOk ts v = true → (σ v).limb 2 = 0 :=
     fun _ hv ↦ topOk_limb2 hI hv
   cases a with
   | const d c =>
@@ -477,16 +457,6 @@ theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k hs 
       refine new d hok.1.1 (by simp [Atom.defs]) ?_ hr
       simp only [Atom.outV]
       rw [limb_add, top hok.1.2 hc.1, top hok.2 hc.2, add_zero]
-  | mul d a b =>
-    simp only [atomOk, Bool.and_eq_true] at hok
-    rcases mem_topsIf hr with hr | ⟨hc, hr⟩
-    · exact old hr
-    · refine new d hok.1.1 (by simp [Atom.defs]) ?_ hr
-      simp only [Atom.outV]
-      rcases Bool.or_eq_true_iff.mp hc with hc | hc <;> simp only [Bool.and_eq_true] at hc
-      · exact limb2_mul_of_isInK (hinted_isInK hI hc.1) (top hok.2 hc.2)
-      · rw [mul_comm]
-        exact limb2_mul_of_isInK (hinted_isInK hI hc.2) (top hok.1.2 hc.1)
   | copy d s =>
     simp only [atomOk, Bool.and_eq_true] at hok
     rcases mem_topsIf hr with hr | ⟨hc, hr⟩
@@ -502,28 +472,32 @@ theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k hs 
         hm ▸ List.getElem_mem _)]
       rfl
     · exact old hr
+  | hint x =>
+    cases x with
+    | witness s d =>
+      cases d with
+      | stack cells =>
+        rcases List.mem_cons.mp hr with rfl | hr
+        · refine ⟨by simp [Atom.defs], fun j hj1 hj2 ↦ ?_⟩
+          have hm := consec_get (show consec k cells = true from hok) (j - k) (by simp only at hj1 hj2; omega)
+          rw [show k + (j - k) = j by simp only at hj1; omega] at hm
+          rw [Atom.run_of_mem (show V.n j ∈ (Atom.hint (.witness s (.stack cells))).defs sts from
+            hm ▸ List.getElem_mem _)]
+          exact hK _
+        · exact old hr
+      | heap => exact old hr
+    | _ => exact old hr
   | _ => exact old hr
 
-/-- **A run keeps `RunInv`**, the hinted words in `K`. -/
-theorem _root_.LeanVM.Core.Atom.run_inv {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
-    (hK : ∀ v, IsInK (h v)) (hI : RunInv rd spec sts hs zs ts k σ) :
-    RunInv rd spec sts (hintsOf k hs a) (zerosOf k zs a) (leafTopsOf k hs ts a) (k + (a.defs sts).length)
+/-- **A run keeps `RunInv`**, the witness words' top limbs zero. -/
+theorem _root_.LeanVM.Core.Atom.run_inv {a : Atom} (hok : atomOk spec sts k zs ts a = true)
+    (hK : ∀ v, (h v).limb 2 = 0) (hI : RunInv rd spec sts zs ts k σ) :
+    RunInv rd spec sts (zerosOf k zs a) (leafTopsOf k ts a) (k + (a.defs sts).length)
       (a.run sts rd h σ) := by
   refine ⟨fun q hq ↦ by have := hI.lt q hq; omega, fun s hs ↦ by have := hI.st s hs; omega,
-    fun q hq ↦ ?_, fun r hr ↦ ?_, fun j hj ↦ ?_, fun r hr ↦ Atom.run_tops hok hI hr⟩
+    fun q hq ↦ ?_, fun j hj ↦ ?_, fun r hr ↦ Atom.run_tops hok hK hI hr⟩
   · rw [Atom.run_below hok (hI.lt q hq)]
     exact hI.ptr q hq
-  · rcases hintsOf_mem hr with hr | ⟨s, cells, rfl, rfl⟩
-    · obtain ⟨h1, h2⟩ := hI.hint r hr
-      exact ⟨by omega, fun j hj1 hj2 ↦ by rw [Atom.run_below hok (by omega)]; exact h2 j hj1 hj2⟩
-    · refine ⟨le_rfl, fun j hj1 hj2 ↦ ?_⟩
-      have hc : consec k cells = true := hok
-      have hm : V.n j ∈ cells := by
-        have := consec_get hc (j - k) (by simp only at hj1 hj2; omega)
-        rw [show k + (j - k) = j by simp only at hj1; omega] at this
-        exact this ▸ List.getElem_mem _
-      rw [Atom.run_of_mem (by exact hm)]
-      exact hK _
   · have old : j ∈ zs → j < k + (a.defs sts).length ∧ a.run sts rd h σ (.n j) = 0 := fun hj ↦ by
       obtain ⟨h1, h2⟩ := hI.zero j hj
       exact ⟨by omega, by rw [Atom.run_below hok h1]; exact h2⟩
@@ -540,9 +514,9 @@ theorem _root_.LeanVM.Core.Atom.run_inv {a : Atom} (hok : atomOk spec sts k hs z
         exact old hj
     | _ => exact old hj
 
-/-- **An atom that is no store holds after its run.** -/
-theorem _root_.LeanVM.Core.Atom.run_holds {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
-    (hI : RunInv rd spec sts hs zs ts k σ) (hns : isStore sts a = false) :
+/-- **An atom that is not late holds after its run.** -/
+theorem _root_.LeanVM.Core.Atom.run_holds {a : Atom} (hok : atomOk spec sts k zs ts a = true)
+    (hI : RunInv rd spec sts zs ts k σ) (hns : isLate sts a = false) :
     a.Holds rd (a.run sts rd h σ) := by
   have hok' := hok
   cases a with
@@ -574,15 +548,7 @@ theorem _root_.LeanVM.Core.Atom.run_holds {a : Atom} (hok : atomOk spec sts k hs
     rw [Atom.run_below (j := q.1) hok (hI.lt q hq),
       Atom.run_of_mem (v := d) (by simp [Atom.defs, hsa])]
     exact ⟨hk, by simp only [Atom.outV, hw, Option.getD_some]⟩
-  | assertInK a b =>
-    simp only [atomOk, Bool.and_eq_true] at hok'
-    have one : ∀ {v : V}, hinted hs v = true →
-        IsInK (Atom.run sts rd h σ (.assertInK a b) v) := fun hv ↦ by
-      obtain ⟨j, rfl, r, hr, h1, h2⟩ := hinted_eq hv
-      obtain ⟨h3, h4⟩ := hI.hint r hr
-      rw [Atom.run_below hok (by omega)]
-      exact h4 j h1 h2
-    exact ⟨one hok'.1.1.1, one hok'.1.1.2⟩
+  | assertInK a b => simp [isLate] at hns
   | keccak ins outs f =>
     simp only [atomOk, Bool.and_eq_true, List.all_eq_true] at hok'
     obtain ⟨⟨⟨⟨⟨⟨hin, hout⟩, hpl⟩, hins⟩, hzs⟩, htop⟩, hc⟩ := hok'
@@ -620,25 +586,27 @@ theorem _root_.LeanVM.Core.Atom.run_holds {a : Atom} (hok : atomOk spec sts k hs
 
 /-! ## A run's valuation -/
 
-/-- **A leaf run has a valuation**: equal to `σ` below `k`, satisfying every atom that is no
-store, the hinted cells holding `h`'s words. -/
-theorem exists_run (hK : ∀ v, IsInK (h v)) : ∀ (ss : List Stmt) (k : ℕ) (hs : List (ℕ × ℕ))
-    (zs : List ℕ) (ts : List (ℕ × ℕ)) (σ : Val), runOk spec sts ss k hs zs ts = true →
-    RunInv rd spec sts hs zs ts k σ →
+/-- **A leaf run has a valuation**: equal to `σ` below `k`, satisfying every atom that is not late, the
+witness hints' cells holding `h`'s words, the limb hints' cells their words' limbs. -/
+theorem exists_run (hK : ∀ v, (h v).limb 2 = 0) : ∀ (ss : List Stmt) (k : ℕ)
+    (zs : List ℕ) (ts : List (ℕ × ℕ)) (σ : Val), runOk spec sts ss k zs ts = true →
+    RunInv rd spec sts zs ts k σ →
     ∃ σ' : Val, (∀ j < k, σ' (.n j) = σ (.n j)) ∧
-      (∀ a, Stmt.atom a ∈ ss → isStore sts a = false → a.Holds rd σ') ∧
-      ∀ s cells, Stmt.atom (.hint (.witness s (.stack cells))) ∈ ss → ∀ v ∈ cells, σ' v = h v
-  | [], _, _, _, _, _, hok, _ => by simp [runOk] at hok
-  | .atom a :: ss, k, hs, zs, ts, σ, hok, hI => by
+      (∀ a, Stmt.atom a ∈ ss → isLate sts a = false → a.Holds rd σ') ∧
+      (∀ s cells, Stmt.atom (.hint (.witness s (.stack cells))) ∈ ss → ∀ v ∈ cells, σ' v = h v) ∧
+      ∀ w cells, Stmt.atom (.hint (.limbs w cells)) ∈ ss →
+        ∀ c (hc : c < cells.length), σ' cells[c] = limbWord (σ' w) c
+  | [], _, _, _, _, hok, _ => by simp [runOk] at hok
+  | .atom a :: ss, k, zs, ts, σ, hok, hI => by
     simp only [runOk, Bool.and_eq_true] at hok
     obtain ⟨ha, hss⟩ := hok
-    obtain ⟨σ', h1, h2, h3⟩ :=
-      exists_run hK ss _ _ _ _ (a.run sts rd h σ) hss (Atom.run_inv ha hK hI)
+    obtain ⟨σ', h1, h2, h3, h4⟩ :=
+      exists_run hK ss _ _ _ (a.run sts rd h σ) hss (Atom.run_inv ha hK hI)
     have hag : ∀ v ∈ a.vals, σ' v = a.run sts rd h σ v := fun v hv ↦ by
       obtain ⟨j, hj, rfl⟩ := atomOk_vals ha hI.lt hI.st v hv
       exact h1 j hj
     refine ⟨σ', fun j hj ↦ (h1 j (by omega)).trans (Atom.run_below ha hj), fun b hb hns ↦ ?_,
-      fun s cells hb v hv ↦ ?_⟩
+      fun s cells hb v hv ↦ ?_, fun w cells hb c hc ↦ ?_⟩
     · rcases List.mem_cons.mp hb with e | hb
       · obtain rfl : b = a := by simpa using e
         exact (atom_congr b hag).mpr (Atom.run_holds ha hI hns)
@@ -648,43 +616,60 @@ theorem exists_run (hK : ∀ v, IsInK (h v)) : ∀ (ss : List Stmt) (k : ℕ) (h
         rw [hag v (by simpa [Atom.vals, Hint.vals, Dest.vals] using hv)]
         exact Atom.run_of_mem (by simpa [Atom.defs] using hv)
       · exact h3 s cells hb v hv
-  | .ret vs :: ss, k, _, _, _, σ, hok, _ => by
+    · rcases List.mem_cons.mp hb with e | hb
+      · obtain rfl : Atom.hint (.limbs w cells) = a := by simpa using e
+        have ho := ha
+        simp only [atomOk, Bool.and_eq_true] at ho
+        have hm : cells[c] ∈ cells := List.getElem_mem hc
+        have e0 : cells.headD cells[c] = .n k := by
+          cases cells with
+          | nil => simp at hc
+          | cons v vs => exact consec_get ho.2 0 (Nat.succ_pos _)
+        rw [hag cells[c] (by simp [Atom.vals, Hint.vals, hm]), hag w (by simp [Atom.vals, Hint.vals]),
+          Atom.run_of_mem (show cells[c] ∈ (Atom.hint (.limbs w cells)).defs sts from hm),
+          Atom.run_of_below ha ho.1]
+        simp only [Atom.outV]
+        rw [e0, consec_get ho.2 c hc, show (V.n (k + c)).idx - (V.n k).idx = c by
+          show k + c - k = c; omega]
+      · exact h4 w cells hb c hc
+  | .ret vs :: ss, k, _, _, σ, hok, _ => by
     simp only [runOk, Bool.and_eq_true, List.isEmpty_iff] at hok
     obtain rfl := hok.1
-    exact ⟨σ, fun _ _ ↦ rfl, fun a ha ↦ by simp at ha, fun s cells ha ↦ by simp at ha⟩
-  | .ite .. :: _, _, _, _, _, _, hok, _ => by simp [runOk] at hok
-  | .match_ .. :: _, _, _, _, _, _, hok, _ => by simp [runOk] at hok
-  | .call .. :: _, _, _, _, _, _, hok, _ => by simp [runOk] at hok
-  | .callIf .. :: _, _, _, _, _, _, hok, _ => by simp [runOk] at hok
-  | .dispatch .. :: _, _, _, _, _, _, hok, _ => by simp [runOk] at hok
+    exact ⟨σ, fun _ _ ↦ rfl, fun a ha ↦ by simp at ha, fun s cells ha ↦ by simp at ha,
+      fun w cells ha ↦ by simp at ha⟩
+  | .ite .. :: _, _, _, _, _, hok, _ => by simp [runOk] at hok
+  | .match_ .. :: _, _, _, _, _, hok, _ => by simp [runOk] at hok
+  | .call .. :: _, _, _, _, _, hok, _ => by simp [runOk] at hok
+  | .callIf .. :: _, _, _, _, _, hok, _ => by simp [runOk] at hok
+  | .dispatch .. :: _, _, _, _, _, hok, _ => by simp [runOk] at hok
 
 /-! ## The block's shape -/
 
 /-- **A leaf run is atoms, each passing `atomOk` somewhere, then a return.** -/
-theorem runOk_atoms : ∀ (ss : List Stmt) (k : ℕ) (hs : List (ℕ × ℕ)) (zs : List ℕ)
-    (ts : List (ℕ × ℕ)), runOk spec sts ss k hs zs ts = true →
+theorem runOk_atoms : ∀ (ss : List Stmt) (k : ℕ) (zs : List ℕ)
+    (ts : List (ℕ × ℕ)), runOk spec sts ss k zs ts = true →
     ∃ (A : List Atom) (vs : List V), ss = A.map Stmt.atom ++ [.ret vs] ∧
-      ∀ a ∈ A, ∃ k' hs' zs' ts', atomOk spec sts k' hs' zs' ts' a = true
-  | [], _, _, _, _, hok => by simp [runOk] at hok
-  | .atom a :: ss, k, hs, zs, ts, hok => by
+      ∀ a ∈ A, ∃ k' zs' ts', atomOk spec sts k' zs' ts' a = true
+  | [], _, _, _, hok => by simp [runOk] at hok
+  | .atom a :: ss, k, zs, ts, hok => by
     simp only [runOk, Bool.and_eq_true] at hok
-    obtain ⟨A, vs, rfl, hA⟩ := runOk_atoms ss _ _ _ _ hok.2
+    obtain ⟨A, vs, rfl, hA⟩ := runOk_atoms ss _ _ _ hok.2
     refine ⟨a :: A, vs, rfl, fun b hb ↦ ?_⟩
     rcases List.mem_cons.mp hb with rfl | hb
-    · exact ⟨_, _, _, _, hok.1⟩
+    · exact ⟨_, _, _, hok.1⟩
     · exact hA b hb
-  | .ret vs :: ss, _, _, _, _, hok => by
+  | .ret vs :: ss, _, _, _, hok => by
     simp only [runOk, Bool.and_eq_true, List.isEmpty_iff] at hok
     obtain rfl := hok.1
     exact ⟨[], vs, rfl, fun _ h ↦ absurd h (by simp)⟩
-  | .ite .. :: _, _, _, _, _, hok => by simp [runOk] at hok
-  | .match_ .. :: _, _, _, _, _, hok => by simp [runOk] at hok
-  | .call .. :: _, _, _, _, _, hok => by simp [runOk] at hok
-  | .callIf .. :: _, _, _, _, _, hok => by simp [runOk] at hok
-  | .dispatch .. :: _, _, _, _, _, hok => by simp [runOk] at hok
+  | .ite .. :: _, _, _, _, hok => by simp [runOk] at hok
+  | .match_ .. :: _, _, _, _, hok => by simp [runOk] at hok
+  | .call .. :: _, _, _, _, hok => by simp [runOk] at hok
+  | .callIf .. :: _, _, _, _, hok => by simp [runOk] at hok
+  | .dispatch .. :: _, _, _, _, hok => by simp [runOk] at hok
 
 /-- **An atom of a leaf run places nothing and loads as `spec` says or stores as `sts` says.** -/
-theorem atomOk_kind {a : Atom} (hok : atomOk spec sts k hs zs ts a = true) :
+theorem atomOk_kind {a : Atom} (hok : atomOk spec sts k zs ts a = true) :
     atomAllocB a = false ∧ atomAddr? a = none ∧
       ∀ q, atomLoad? a = some q → (∃ r ∈ spec, q.1 = .n r.1 ∧ r.2.1 ≤ q.2 ∧ q.2 < r.2.2) ∨
         ∃ s ∈ sts, q.1 = .n s.1 ∧ q.2 = s.2 := by
@@ -700,34 +685,37 @@ theorem atomOk_kind {a : Atom} (hok : atomOk spec sts k hs zs ts a = true) :
   | hint x =>
     cases x with
     | witness s d => exact ⟨rfl, rfl, fun q hq ↦ by simp [atomLoad?] at hq⟩
+    | limbs w d => exact ⟨rfl, rfl, fun q hq ↦ by simp [atomLoad?] at hq⟩
     | _ => simp [atomOk] at hok
   | frameAddr p run => simp [atomOk] at hok
   | _ => exact ⟨rfl, rfl, fun q hq ↦ by simp [atomLoad?] at hq⟩
 
-/-! ## Blocks without loads -/
+/-! ## Blocks without late atoms -/
 
-/-- No statement of `ss` is a load. -/
-def noLoad (ss : List Stmt) : Bool := ss.all fun s ↦ match s with
+/-- No statement of `ss` is a load or a check that values are in `K`. -/
+def noLate (ss : List Stmt) : Bool := ss.all fun s ↦ match s with
   | .atom (.load ..) => false
+  | .atom (.assertInK ..) => false
   | _ => true
 
-theorem noLoad_append (xs ys : List Stmt) : noLoad (xs ++ ys) = (noLoad xs && noLoad ys) :=
+theorem noLate_append (xs ys : List Stmt) : noLate (xs ++ ys) = (noLate xs && noLate ys) :=
   List.all_append
 
-theorem noLoad_flatten_map {α : Type} {f : α → List Stmt} : ∀ {l : List α},
-    (∀ a ∈ l, noLoad (f a) = true) → noLoad (l.map f).flatten = true
+theorem noLate_flatten_map {α : Type} {f : α → List Stmt} : ∀ {l : List α},
+    (∀ a ∈ l, noLate (f a) = true) → noLate (l.map f).flatten = true
   | [], _ => rfl
   | a :: l, h => by
-    rw [List.map_cons, List.flatten_cons, noLoad_append, h a (by simp),
-      noLoad_flatten_map fun b hb ↦ h b (by simp [hb])]
+    rw [List.map_cons, List.flatten_cons, noLate_append, h a (by simp),
+      noLate_flatten_map fun b hb ↦ h b (by simp [hb])]
     rfl
 
-/-- **An atom of a block without loads is no store.** -/
-theorem not_store_of_noLoad {ss : List Stmt} (h : noLoad ss = true) (sts : List (ℕ × ℕ))
-    {a : Atom} (ha : Stmt.atom a ∈ ss) : isStore sts a = false := by
+/-- **An atom of a block without late atoms is not late.** -/
+theorem not_late_of_noLate {ss : List Stmt} (h : noLate ss = true) (sts : List (ℕ × ℕ))
+    {a : Atom} (ha : Stmt.atom a ∈ ss) : isLate sts a = false := by
   have := List.all_eq_true.mp h _ ha
   cases a with
   | load d p off => exact absurd this (by simp)
+  | assertInK a b => exact absurd this (by simp)
   | _ => rfl
 
 /-! ## The check, as the kernel evaluates it
@@ -749,10 +737,10 @@ noncomputable def isNK (i : ℕ) (v : V) : Bool := Nat.beq (numS v) (Nat.succ i)
 /-- `below`. -/
 noncomputable def belowK (k : ℕ) (v : V) : Bool := andK% (Nat.ble (numS v) k) (Nat.ble 1 (numS v))
 
-/-- `hinted`. -/
-noncomputable def hintedK (hs : List (ℕ × ℕ)) (v : V) : Bool :=
+/-- `topOk`. -/
+noncomputable def topOkK (ts : List (ℕ × ℕ)) (v : V) : Bool :=
   andK% (Nat.ble 1 (numS v))
-    (ListK.anyK hs fun r ↦ Nat.ble (Nat.succ r.1) (numS v) && Nat.ble (numS v) r.2)
+    (ListK.anyK ts fun r ↦ Nat.ble (Nat.succ r.1) (numS v) && Nat.ble (numS v) r.2)
 
 /-- `zeroAt`. -/
 noncomputable def zeroAtK (zs : List ℕ) (v : V) : Bool :=
@@ -760,9 +748,6 @@ noncomputable def zeroAtK (zs : List ℕ) (v : V) : Bool :=
 
 /-- `zerosOf` of a constant `c` at `k`. -/
 def zerosC (k : ℕ) (zs : List ℕ) (c : E) : List ℕ := if c = 0 then k :: zs else zs
-
-/-- `topOk`. -/
-noncomputable def topOkK (hs ts : List (ℕ × ℕ)) (v : V) : Bool := hintedK hs v || hintedK ts v
 
 /-- `loadOk`. -/
 noncomputable def loadOkK (spec : List (ℕ × ℕ × ℕ)) (p : V) (off : ℕ) : Bool :=
@@ -781,17 +766,19 @@ noncomputable def succK (k : ℕ) (nx : ℕ → Bool) : Bool :=
 noncomputable def consecK (vs : List V) (k : ℕ) (nx : ℕ → Bool) : Bool :=
   List.rec (motive := fun _ ↦ ℕ → Bool) nx (fun v _ ih k ↦ andK% (isNK k v) (succK k ih)) vs k
 
-/-- The checker's sets: the hinted ranges, the zero values, the ranges with a zero top limb. -/
-abbrev LeafSets : Type := List (ℕ × ℕ) × List ℕ × List (ℕ × ℕ)
+/-- The checker's sets: the zero values, the ranges with a zero top limb. -/
+abbrev LeafSets : Type := List ℕ × List (ℕ × ℕ)
 
 /-- A hint of a leaf run, then `nx` at the next free number and the sets. -/
 noncomputable def hintK : Hint → ℕ → LeafSets → (ℕ → LeafSets → Bool) → Bool :=
   Hint.rec (motive := fun _ ↦ ℕ → LeafSets → (ℕ → LeafSets → Bool) → Bool)
     (fun _ d k S nx ↦ Dest.rec (motive := fun _ ↦ Bool)
-      (fun cells ↦ consecK cells k fun k' ↦ nx k' ((k, k') :: S.1, S.2)) (fun _ _ _ ↦ false) d)
+      (fun cells ↦ consecK cells k fun k' ↦ nx k' (S.1, (k, k') :: S.2)) (fun _ _ _ ↦ false) d)
     (fun _ _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ _ _ _ _ _ ↦ false)
-    (fun _ _ _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false) (fun _ _ _ _ _ _ _ ↦ false)
-    (fun _ _ _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false)
+    (fun _ _ _ _ _ _ _ _ ↦ false)
+    (fun v cells k S nx ↦ andK% (belowK k v) (consecK cells k fun k' ↦ nx k' S))
+    (fun _ _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false)
+    (fun _ _ _ _ _ ↦ false)
 
 /-- An atom of a leaf run (`atomOk`), then `nx` at the next free number and the sets: one dispatch
 on the atom, its cases closed terms. -/
@@ -800,26 +787,22 @@ noncomputable def atomK : Atom → List (ℕ × ℕ × ℕ) → List (ℕ × ℕ
   Atom.rec (motive := fun _ ↦ List (ℕ × ℕ × ℕ) → List (ℕ × ℕ) → ℕ → LeafSets →
       (ℕ → LeafSets → Bool) → Bool)
     (fun d c _ _ k S nx ↦ andK% (isNK k d) (succK k fun k' ↦
-      nx k' (S.1, zerosC k S.2.1 c, topsIf k S.2.2 (decide (c.limb 2 = 0)))))
+      nx k' (zerosC k S.1 c, topsIf k S.2 (decide (c.limb 2 = 0)))))
     (fun d a b _ _ k S nx ↦ andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b)
-      (succK k fun k' ↦ nx k' (S.1, S.2.1,
-        topsIf k S.2.2 (topOkK S.1 S.2.2 a && topOkK S.1 S.2.2 b))))))
+      (succK k fun k' ↦ nx k' (S.1, topsIf k S.2 (topOkK S.2 a && topOkK S.2 b))))))
     (fun d a b _ _ k S nx ↦ andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b)
-      (succK k fun k' ↦ nx k' (S.1, S.2.1, topsIf k S.2.2
-        (hintedK S.1 a && topOkK S.1 S.2.2 b || topOkK S.1 S.2.2 a && hintedK S.1 b))))))
+      (succK k fun k' ↦ nx k' S))))
     (fun d a _ _ k S nx ↦ andK% (isNK k d) (andK% (belowK k a)
-      (succK k fun k' ↦ nx k' (S.1, S.2.1, topsIf k S.2.2 (topOkK S.1 S.2.2 a)))))
+      (succK k fun k' ↦ nx k' (S.1, topsIf k S.2 (topOkK S.2 a)))))
     (fun d p off spec sts k S nx ↦ Bool.rec (motive := fun _ ↦ Bool)
       (andK% (isNK k d) (andK% (loadOkK spec p off) (succK k fun k' ↦ nx k' S)))
       (andK% (belowK k d) (nx k S)) (storeAtK sts p off))
     (fun _ _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ _ _ _ ↦ false)
     (fun _ _ _ _ _ _ _ _ _ _ ↦ false)
-    (fun a b _ _ k S nx ↦ andK% (hintedK S.1 a) (andK% (hintedK S.1 b) (andK% (belowK k a)
-      (andK% (belowK k b) (nx k S)))))
+    (fun a b _ _ k S nx ↦ andK% (belowK k a) (andK% (belowK k b) (nx k S)))
     (fun ins outs f _ _ k S nx ↦ Nat.beq ins.length 17 && Nat.beq outs.length (keccakOutCount f) &&
-      plainB f && ListK.allK ins (belowK k) && ListK.allK (ins.drop 13) (zeroAtK S.2.1) &&
-      ListK.allK ins (topOkK S.1 S.2.2) &&
-      consecK outs k fun k' ↦ nx k' (S.1, S.2.1, (k, k') :: S.2.2))
+      plainB f && ListK.allK ins (belowK k) && ListK.allK (ins.drop 13) (zeroAtK S.1) &&
+      ListK.allK ins (topOkK S.2) && consecK outs k fun k' ↦ nx k' (S.1, (k, k') :: S.2))
     (fun _ _ _ _ _ _ _ ↦ false) (fun x _ _ k S nx ↦ hintK x k S nx)
     (fun _ _ _ _ _ _ _ ↦ false)
 
@@ -850,8 +833,8 @@ theorem belowK_eq (k : ℕ) : belowK k = below k := by
       show andK% (Nat.blt j k) (Nat.ble 1 (j + 1)) = Nat.blt j k
       rw [andK_eq, Nat.ble_eq_true_of_le (Nat.succ_le_succ (Nat.zero_le j)), Bool.and_true]
 
-theorem hintedK_eq (hs : List (ℕ × ℕ)) (v : V) : hintedK hs v = hinted hs v := by
-  obtain ⟨p, t, j⟩ := v
+theorem topOkK_eq (ts : List (ℕ × ℕ)) : topOkK ts = topOk ts := by
+  funext ⟨p, t, j⟩
   cases p with
   | cons => rfl
   | nil =>
@@ -859,7 +842,7 @@ theorem hintedK_eq (hs : List (ℕ × ℕ)) (v : V) : hintedK hs v = hinted hs v
     | succ => rfl
     | zero =>
       show andK% (Nat.ble 1 (j + 1))
-        (ListK.anyK hs fun r ↦ Nat.ble (Nat.succ r.1) (j + 1) && Nat.ble (j + 1) r.2) = _
+        (ListK.anyK ts fun r ↦ Nat.ble (Nat.succ r.1) (j + 1) && Nat.ble (j + 1) r.2) = _
       rw [andK_eq, Nat.ble_eq_true_of_le (Nat.succ_le_succ (Nat.zero_le j)), Bool.true_and,
         ListK.anyK_eq]
       rfl
@@ -899,84 +882,80 @@ theorem consecK_eq : ∀ (vs : List V) (k : ℕ) (nx : ℕ → Bool),
     rw [andK_eq, isNK_eq, succK_eq, consecK_eq vs, consec, List.length_cons, Bool.and_assoc,
       show k + 1 + vs.length = k + (vs.length + 1) by omega]
 
-theorem topOkK_eq (hs ts : List (ℕ × ℕ)) : topOkK hs ts = topOk hs ts := by
-  funext v
-  unfold topOkK topOk
-  rw [hintedK_eq, hintedK_eq]
-
 /-- **`atomK` is `atomOk`**, then the rest at the next free number and the sets. -/
 theorem atomK_eq (a : Atom) (nx : ℕ → LeafSets → Bool) :
-    atomK a spec sts k (hs, zs, ts) nx =
-      (atomOk spec sts k hs zs ts a &&
-        nx (k + (a.defs sts).length) (hintsOf k hs a, zerosOf k zs a, leafTopsOf k hs ts a)) := by
+    atomK a spec sts k (zs, ts) nx =
+      (atomOk spec sts k zs ts a &&
+        nx (k + (a.defs sts).length) (zerosOf k zs a, leafTopsOf k ts a)) := by
   cases a with
   | const d c =>
     show andK% (isNK k d) (succK k fun k' ↦
-        nx k' (hs, zerosC k zs c, topsIf k ts (decide (c.limb 2 = 0)))) = _
+        nx k' (zerosC k zs c, topsIf k ts (decide (c.limb 2 = 0)))) = _
     rw [andK_eq, isNK_eq, succK_eq]
     rfl
   | add d a b =>
     show andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b)
-      (succK k fun k' ↦ nx k' (hs, zs, topsIf k ts (topOkK hs ts a && topOkK hs ts b))))) = _
-    simp [andK_eq, isNK_eq, belowK_eq, succK_eq, topOkK_eq, atomOk, Atom.defs, hintsOf, zerosOf,
+      (succK k fun k' ↦ nx k' (zs, topsIf k ts (topOkK ts a && topOkK ts b))))) = _
+    simp [andK_eq, isNK_eq, belowK_eq, succK_eq, topOkK_eq, atomOk, Atom.defs, zerosOf,
       leafTopsOf, Bool.and_assoc]
   | mul d a b =>
     show andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b)
-      (succK k fun k' ↦ nx k' (hs, zs, topsIf k ts
-        (hintedK hs a && topOkK hs ts b || topOkK hs ts a && hintedK hs b))))) = _
-    simp [andK_eq, isNK_eq, belowK_eq, succK_eq, topOkK_eq, hintedK_eq, atomOk, Atom.defs, hintsOf,
-      zerosOf, leafTopsOf, Bool.and_assoc]
+      (succK k fun k' ↦ nx k' (zs, ts)))) = _
+    simp [andK_eq, isNK_eq, belowK_eq, succK_eq, atomOk, Atom.defs, zerosOf, leafTopsOf,
+      Bool.and_assoc]
   | copy d a =>
     show andK% (isNK k d) (andK% (belowK k a)
-      (succK k fun k' ↦ nx k' (hs, zs, topsIf k ts (topOkK hs ts a)))) = _
-    simp [andK_eq, isNK_eq, belowK_eq, succK_eq, topOkK_eq, atomOk, Atom.defs, hintsOf, zerosOf,
+      (succK k fun k' ↦ nx k' (zs, topsIf k ts (topOkK ts a)))) = _
+    simp [andK_eq, isNK_eq, belowK_eq, succK_eq, topOkK_eq, atomOk, Atom.defs, zerosOf,
       leafTopsOf, Bool.and_assoc]
   | load d p off =>
     show Bool.rec (motive := fun _ ↦ Bool)
-      (andK% (isNK k d) (andK% (loadOkK spec p off) (succK k fun k' ↦ nx k' (hs, zs, ts))))
-      (andK% (belowK k d) (nx k (hs, zs, ts))) (storeAtK sts p off) = _
+      (andK% (isNK k d) (andK% (loadOkK spec p off) (succK k fun k' ↦ nx k' (zs, ts))))
+      (andK% (belowK k d) (nx k (zs, ts))) (storeAtK sts p off) = _
     simp only [andK_eq, isNK_eq, belowK_eq, loadOkK_eq, storeAtK_eq, succK_eq]
     cases hsa : storeAt sts p off <;>
-      simp [atomOk, Atom.defs, hintsOf, zerosOf, leafTopsOf, hsa, Bool.and_assoc]
+      simp [atomOk, Atom.defs, zerosOf, leafTopsOf, hsa, Bool.and_assoc]
   | assertInK a b =>
-    show andK% (hintedK hs a) (andK% (hintedK hs b) (andK% (belowK k a)
-      (andK% (belowK k b) (nx k (hs, zs, ts))))) = _
-    simp [andK_eq, hintedK_eq, belowK_eq, atomOk, Atom.defs, hintsOf, zerosOf, leafTopsOf,
-      Bool.and_assoc]
+    show andK% (belowK k a) (andK% (belowK k b) (nx k (zs, ts))) = _
+    simp [andK_eq, belowK_eq, atomOk, Atom.defs, zerosOf, leafTopsOf, Bool.and_assoc]
   | keccak ins outs f =>
     show (Nat.beq ins.length 17 && Nat.beq outs.length (keccakOutCount f) && plainB f &&
       ListK.allK ins (belowK k) && ListK.allK (ins.drop 13) (zeroAtK zs) &&
-      ListK.allK ins (topOkK hs ts) &&
-      consecK outs k fun k' ↦ nx k' (hs, zs, (k, k') :: ts)) = _
-    simp [consecK_eq, belowK_eq, zeroAtK_eq, topOkK_eq, ListK.allK_eq, atomOk, Atom.defs, hintsOf,
+      ListK.allK ins (topOkK ts) &&
+      consecK outs k fun k' ↦ nx k' (zs, (k, k') :: ts)) = _
+    simp [consecK_eq, belowK_eq, zeroAtK_eq, topOkK_eq, ListK.allK_eq, atomOk, Atom.defs,
       zerosOf, leafTopsOf, Bool.and_assoc]
   | hint x =>
     cases x with
     | witness s d =>
       cases d with
       | stack cells =>
-        show consecK cells k (fun k' ↦ nx k' ((k, k') :: hs, zs, ts)) = _
+        show consecK cells k (fun k' ↦ nx k' (zs, (k, k') :: ts)) = _
         rw [consecK_eq]; rfl
       | heap => rfl
+    | limbs w cells =>
+      show andK% (belowK k w) (consecK cells k fun k' ↦ nx k' (zs, ts)) = _
+      rw [andK_eq, belowK_eq, consecK_eq, ← Bool.and_assoc]
+      rfl
     | _ => rfl
   | _ => rfl
 
 /-- **The kernel's form is the check.** -/
-theorem runOkK_eq : ∀ (ss : List Stmt) (k : ℕ) (hs : List (ℕ × ℕ)) (zs : List ℕ)
-    (ts : List (ℕ × ℕ)), runOkK spec sts ss k (hs, zs, ts) = runOk spec sts ss k hs zs ts
-  | [], _, _, _, _ => rfl
-  | .atom a :: ss, k, hs, zs, ts => by
-    show atomK a spec sts k (hs, zs, ts) (runOkK spec sts ss) = _
+theorem runOkK_eq : ∀ (ss : List Stmt) (k : ℕ) (zs : List ℕ)
+    (ts : List (ℕ × ℕ)), runOkK spec sts ss k (zs, ts) = runOk spec sts ss k zs ts
+  | [], _, _, _ => rfl
+  | .atom a :: ss, k, zs, ts => by
+    show atomK a spec sts k (zs, ts) (runOkK spec sts ss) = _
     rw [atomK_eq, runOkK_eq ss, runOk]
-  | .ret vs :: ss, k, _, _, _ => by
+  | .ret vs :: ss, k, _, _ => by
     show List.rec (motive := fun _ ↦ Bool) (ListK.allK vs (belowK k)) (fun _ _ _ ↦ false) ss = _
     rw [belowK_eq, ListK.allK_eq]
     cases ss <;> simp [runOk]
-  | .ite .. :: _, _, _, _, _ => rfl
-  | .match_ .. :: _, _, _, _, _ => rfl
-  | .call .. :: _, _, _, _, _ => rfl
-  | .callIf .. :: _, _, _, _, _ => rfl
-  | .dispatch .. :: _, _, _, _, _ => rfl
+  | .ite .. :: _, _, _, _ => rfl
+  | .match_ .. :: _, _, _, _ => rfl
+  | .call .. :: _, _, _, _ => rfl
+  | .callIf .. :: _, _, _, _ => rfl
+  | .dispatch .. :: _, _, _, _ => rfl
 
 /-- The first of two checks decided together. -/
 theorem band_left {a b : Bool} (h : (a && b) = true) : a = true := by
@@ -992,7 +971,7 @@ theorem band_right {a b : Bool} (h : (a && b) = true) : b = true := by
 
 /-- **A body equal to a template that passes the kernel's form is a leaf run.** -/
 theorem runOk_of_body {body tmpl : List Stmt} (hb : body = tmpl)
-    (h : runOkK spec sts body k (hs, zs, ts) = true) : runOk spec sts tmpl k hs zs ts = true := by
+    (h : runOkK spec sts body k (zs, ts) = true) : runOk spec sts tmpl k zs ts = true := by
   rw [← hb, ← runOkK_eq]
   exact h
 

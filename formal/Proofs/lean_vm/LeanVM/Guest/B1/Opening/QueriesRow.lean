@@ -99,7 +99,8 @@ theorem dot_foldRow {eqw : V} {D : ℕ} {v : ℕ → ℕ} {alphas lanes : List E
 def oqRow (s : Oq) (b : ℕ) (σ : Val) : List K :=
   (List.range s.ncells).flatMap fun j ↦ [(σ (.n (b + j))).limb 0, (σ (.n (b + j))).limb 1]
 
-private theorem pairs_length (n : ℕ) (f : ℕ → K × K) :
+/-- The pairs `f j`, one after the other: twice their count. -/
+theorem limbPairs_length (n : ℕ) (f : ℕ → K × K) :
     ((List.range n).flatMap fun j ↦ [(f j).1, (f j).2]).length = 2 * n := by
   induction n with
   | zero => rfl
@@ -108,7 +109,8 @@ private theorem pairs_length (n : ℕ) (f : ℕ → K × K) :
     simp only [List.flatMap_singleton, List.length_cons, List.length_nil]
     omega
 
-private theorem pairs_getD (n : ℕ) (f : ℕ → K × K) {i : ℕ} (hi : i < 2 * n) :
+/-- Entry `i` of the pairs `f j`, one after the other. -/
+theorem limbPairs_getD (n : ℕ) (f : ℕ → K × K) {i : ℕ} (hi : i < 2 * n) :
     ((List.range n).flatMap fun j ↦ [(f j).1, (f j).2]).getD i 0 =
       if i % 2 = 0 then (f (i / 2)).1 else (f (i / 2)).2 := by
   induction n generalizing i with
@@ -116,20 +118,20 @@ private theorem pairs_getD (n : ℕ) (f : ℕ → K × K) {i : ℕ} (hi : i < 2 
   | succ n ih =>
     rw [List.range_succ, List.flatMap_append]
     by_cases h : i < 2 * n
-    · rw [List.getD_append _ _ _ _ (by rw [pairs_length]; exact h), ih h]
-    · rw [List.getD_append_right _ _ _ _ (by rw [pairs_length]; omega), pairs_length]
+    · rw [List.getD_append _ _ _ _ (by rw [limbPairs_length]; exact h), ih h]
+    · rw [List.getD_append_right _ _ _ _ (by rw [limbPairs_length]; omega), limbPairs_length]
       have : i = 2 * n ∨ i = 2 * n + 1 := by omega
       rcases this with rfl | rfl
       · simp
       · simp [show (2 * n + 1) % 2 = 1 by omega, show (2 * n + 1) / 2 = n by omega]
 
 theorem length_oqRow (s : Oq) (b : ℕ) (σ : Val) : (oqRow s b σ).length = 2 * s.ncells :=
-  pairs_length s.ncells fun j ↦ ((σ (.n (b + j))).limb 0, (σ (.n (b + j))).limb 1)
+  limbPairs_length s.ncells fun j ↦ ((σ (.n (b + j))).limb 0, (σ (.n (b + j))).limb 1)
 
 theorem getD_oqRow (s : Oq) (b : ℕ) (σ : Val) {i : ℕ} (hi : i < 2 * s.ncells) :
     (oqRow s b σ).getD i 0 =
       if i % 2 = 0 then (σ (.n (b + i / 2))).limb 0 else (σ (.n (b + i / 2))).limb 1 :=
-  pairs_getD s.ncells (fun j ↦ ((σ (.n (b + j))).limb 0, (σ (.n (b + j))).limb 1)) hi
+  limbPairs_getD s.ncells (fun j ↦ ((σ (.n (b + j))).limb 0, (σ (.n (b + j))).limb 1)) hi
 
 theorem getD_extRow : ∀ (w : List K) (m : ℕ), 3 * m + 2 < w.length →
     (extRow w).getD m 0 =

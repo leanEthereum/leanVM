@@ -359,11 +359,10 @@ def climbSteps : Nat → Digest256 → List Digest256 → List (Nat × Digest256
     let (steps, root) := climbSteps (index / 2) parent ss
     ((index, node, s) :: steps, root)
 
-/-- A leaf's words as the guest's cells: level `0`'s a `K` word each, a deeper level's two `K` words
-each, limb `2` zero, three cells for every two of the leaf's `E` lanes. -/
-def leafCells (first : Bool) (leaf : List K) : Entry :=
-  if first then leaf.map ofK
-  else (List.range (leaf.length / 2)).map fun i ↦
+/-- A leaf's words as the guest's cells: two `K` words each, limb `2` zero, so two lanes a cell at
+level `0`, three cells for every two of the leaf's `E` lanes deeper. -/
+def leafCells (leaf : List K) : Entry :=
+  (List.range (leaf.length / 2)).map fun i ↦
     E.ofLimbs (leaf.getD (2 * i) 0) (leaf.getD (2 * i + 1) 0) 0
 
 /-- A level's cap depth: whole windows below the root, the last ending from
@@ -388,13 +387,12 @@ def pathTie (pathDepth : Nat) (before : Option Nat) (position : Nat) : Nat :=
     let parting := Nat.log2 (position ^^^ before)
     if parting < pathDepth then 2 + parting else 1
 
-/-- One level's Merkle hints, from whether it is level `0`, the zero words its leaves lead with and
-its queries' openings, as the guest walks them (`level_queries`). Per query, in position order
-(`openedQueries`): the query and its path's tie (`merkle_slots`), its leaf's cells past the zeros
-(`merkle_leaf_rows`) and its path's siblings below the cap (`merkle_children`). Then the cap's
+/-- One level's Merkle hints, from the zero words its leaves lead with and its queries' openings, as the guest walks them (`level_queries`). Per query, in position order
+(`openedQueries`): the query and its path's tie (`merkle_slots`), its leaf's cells past those of zeros
+alone (`merkle_leaf_rows`) and its path's siblings below the cap (`merkle_children`). Then the cap's
 nodes by index (`merkle_caps`), and a flag per index, `1` at each node below the root that a path
 climbs through (`merkle_cap_active`). -/
-def levelHints (first : Bool) (zeros : Nat) (openings : List Opening) : List (String × Entry) :=
+def levelHints (zeros : Nat) (openings : List Opening) : List (String × Entry) :=
   let depth := (openings.head?.map (·.path.length)).getD 0
   let capDepth := capDepthOf openings.length depth
   let pathDepth := depth - capDepth
@@ -403,7 +401,7 @@ def levelHints (first : Bool) (zeros : Nat) (openings : List Opening) : List (St
   let pushes := (List.zip befores opened).flatMap fun (before, o, query) ↦
     let tie := pathTie pathDepth before o.leafIndex
     [("merkle_slots", [count query, count tie]),
-        ("merkle_leaf_rows", leafCells first (o.leaf.drop zeros))] ++
+        ("merkle_leaf_rows", (leafCells o.leaf).drop (zeros / 2))] ++
       (o.path.take pathDepth).map ("merkle_children", digestCells ·)
   let climbs := opened.map fun (o, _) ↦
     climbSteps (2 ^ depth + o.leafIndex) (keccak256 (o.leaf.flatMap K.toBytes)) o.path
@@ -416,9 +414,9 @@ def levelHints (first : Bool) (zeros : Nat) (openings : List Opening) : List (St
     (Array.replicate (2 * 2 ^ capDepth) 0)
   pushes ++ [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
 
-/-- Every level's Merkle hints, the first `first`, whose leaves lead with `zeros` zero words. -/
-def merkleHints (first : Bool) (zeros : Nat) : List (List Opening) → List (String × Entry)
-  | openings :: rest => levelHints first zeros openings ++ merkleHints false 0 rest
+/-- Every level's Merkle hints, the first's leaves leading with `zeros` zero words. -/
+def merkleHints (zeros : Nat) : List (List Opening) → List (String × Entry)
+  | openings :: rest => levelHints zeros openings ++ merkleHints 0 rest
   | [] => []
 
 /-- A side's blocks in the order the stacked leaf cube lays them out, by offset. -/
@@ -484,7 +482,7 @@ def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String �
   match announcedLayoutAndRate bytecode c.proof, childRead bytecode iv c with
   | some (layout, _), some read =>
     let zeros := 2 ^ Whir.initialFold - layout.stackLanes
-    let queries := merkleHints true zeros read.openings
+    let queries := merkleHints zeros read.openings
     let rounds := layout.tableLogHeights.foldl max 0
     [("stream", read.scalars ++ List.replicate (streamCap - read.scalars.length) 0),
       ("zc_tau_max", [count rounds]),

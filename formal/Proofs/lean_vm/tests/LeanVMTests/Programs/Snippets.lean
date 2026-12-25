@@ -133,16 +133,15 @@ def residualSums : TestProgram := snippet "level_residual_slow" (extra := [LeanV
   assert p[GEN ^ 0] == slow + scale * h
   assert p[GEN ^ 0] == off
 
-/-- `level0_row` and `level0_rows` at a hinted count of zero lanes, against hinted digests and folds, over the eq table
+/-- `level0_row` and `level0_rows` at a hinted count of zero lanes, against hinted digests and folds, over the weights
 of hinted challenges and hinted query points. -/
 def levelZeroRows : TestProgram := snippet "level0_rows" do
   let folds := Nat.log2 LANES_0
   let zeros ← hint_witness "zeros"
   let alphas ← B.heapBuf folds
   hint_witness alphas[0:folds] "alphas"
-  let eqs ← B.heapBuf (2 ^ (folds + 1) - 2)
-  eqtree (Shifted.of alphas) eqs folds
-  let eqw ← val (eqs * GEN ^ (2 ^ folds - 2))
+  let eqw ← B.heapBuf EQW_0
+  level0Weights (Shifted.of alphas) eqw
   let want ← B.stackBuf 6
   hint_witness want[0:6] "want"
   let queries ← B.heapBuf (Q_FOLD + 3)

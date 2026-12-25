@@ -41,6 +41,15 @@ inline_fn topLimb (word : FW) : Word := do
   assert_in_k top[0] top[0]
   return top[0]
 
+/-- The word's conjugate over K that takes Y to `y`: x_0 + y (x_1 + y x_2) for its limbs x, hinted in K and weighed back to it. -/
+inline_fn conjugate (word : Word) (y : Nat) : Word := do
+  let limbs ← B.stackBuf 2
+  hint_limbs word limbs  -- advice, pinned by the K checks below
+  let top ← val (((word + limbs[0]) * Y_INV + limbs[1]) * Y_INV)
+  assert_in_k limbs[0] limbs[1]
+  assert_in_k top top
+  val (limbs[0] + y * (limbs[1] + y * top))
+
 /-- 1 if the word is zero, else 0: its three limbs, hinted in K and weighed back to it, tested in turn. -/
 guest_fn isZero (word : Word) : Word := do
   let limbs ← B.stackBuf 2

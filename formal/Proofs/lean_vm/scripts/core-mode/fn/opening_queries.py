@@ -3,6 +3,7 @@ and their loops, the counts runtime (`n_iters_g`, `odd_g`), the level's queries 
 from sigseed import cell, num, ex, run, prun, lt, sig
 import fnrules
 QW, Q_WINS, Q_FOLD = fnrules.guest_const('QW'), fnrules.guest_const('Q_WINS'), fnrules.guest_const('Q_FOLD')
+EQW_0 = fnrules.guest_const('EQW_0')
 SPLIT_TAB, SPLIT_TAB_LEN = fnrules.guest_const('SPLIT_TAB'), fnrules.guest_const('SPLIT_TAB_LEN')
 
 
@@ -16,12 +17,13 @@ def n_win(path_depth):
     return path_depth // QW + 1
 
 
-def reads(folds, path_depth, eqw, queries, tabs, n_last):
-    """What a level's opened paths read, by frame cell: the eq table's `2^folds` entries at `eqw`, the positions and
+def reads(base, folds, path_depth, eqw, queries, tabs, n_last):
+    """What a level's opened paths read, by frame cell: the weights at `eqw`, `EQW_0` at level 0 (`base = 1`) and
+    the eq table's `2^folds` entries deeper, the positions and
     the windows' pointers of the queries up to `n_last`'s exponent, each pointer's windows, and the split table past
     `tabs`. Returns `pre`, `preR`, `preP`."""
     wins = run(cell(Q_WINS, [(queries, 1)]), num(0), ex(n_last, 1), 1, 0)
-    return [cell(j, [(eqw, 1)]) for j in range(2 ** folds)], \
+    return [cell(j, [(eqw, 1)]) for j in range(EQW_0 if base else 2 ** folds)], \
         [run(cell(0, [(queries, 1)]), num(0), ex(n_last, 1), 1, 0), wins,
          run(cell(SPLIT_TAB, [(tabs, 1)]), num(0), num(SPLIT_TAB_LEN), 1, 0)], \
         [prun(wins, range(n_win(path_depth)))]
@@ -32,22 +34,22 @@ _FOLDS = run(cell(Q_FOLD, [(5, 1)]), num(0), ex(9, 1), 1, 0)
 
 
 # `opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros)`: every query's fold written
-def _main(folds, path_depth):
-    pre, preR, preP = reads(folds, path_depth, 4, 5, 6, 9)
+def _main(base, folds, path_depth):
+    pre, preR, preP = reads(base, folds, path_depth, 4, 5, 6, 9)
     return sig(range(11), None, [], pre=pre, preR=preR, preP=preP, postR=[_FOLDS])
 
 
 # its loop (`xi, n_iters_g, links, queries, n_last, zeros, eqw, tabs, cap, flags`): the run of the path before the
 # iteration's first read at `links·xi^paths`, `paths` the positions an iteration opens.
 def _loop(base, folds, path_depth):
-    pre, preR, preP = reads(folds, path_depth, 8, 5, 9, 6)
+    pre, preR, preP = reads(base, folds, path_depth, 8, 5, 9, 6)
     return sig(range(12), 12, [], pre=pre + [cell(0, [(2, 2 if base else 1), (4, 1)])], preR=preR, preP=preP,
                term=[lt(ex(2), ex(3))])
 
 
 CONTRACTS = {}
 for _k, (_b, _f, _, _d) in fnrules.shapes('opening_queries').items():
-    CONTRACTS[_k] = _main(_f, _d)
+    CONTRACTS[_k] = _main(_b, _f, _d)
     CONTRACTS[_k + '_loop0'] = _loop(_b, _f, _d)
 
 # The folds are its semantic contract's (`CoreMode/Fn/opening_queries/`): each path writes its query's, and the paths'

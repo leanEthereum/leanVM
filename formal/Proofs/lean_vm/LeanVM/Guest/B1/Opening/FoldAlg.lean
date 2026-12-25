@@ -18,7 +18,7 @@ public import Common.FieldLaws
 `foldRow` (`Spec/Verifier/Whir.lean`) folds adjacent lanes `(v₀, v₁)` to
 `(1 + α)·v₀ + α·v₁`, round `j` by `α_j`, which is `multilinearEval`. On a row of `2^n` lanes it is
 the row's dot product with the eq table `eqKernel alphas` (`foldRow_eq_sum`), the sum the guest
-runs (`opening_query`, `level0_fold`): `dotRun_eq` reads its running sum.
+runs deeper (`opening_query`; a level-0 row folds from its cells, `Level0Weights.lean`): `dotRun_eq` reads its running sum.
 
 `novel_eval` folds the coefficients the lowest bit first (`nvPair`, `nvTree`, `novelSum`).
 -/

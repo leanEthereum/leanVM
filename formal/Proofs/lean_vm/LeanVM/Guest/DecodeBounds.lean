@@ -142,11 +142,9 @@ theorem length_encode_sphincsRaw (p : LeanSphincsClaim × Sphincs.Signature) :
 
 /-! ## A child's proof -/
 
-/-- A level-0 row of fewer than `128` zero lanes has at most `127` words. -/
-theorem length_l0Row_le {z : ℕ} (hz : z < 128) (b : ℕ) (σ : Val) : (l0Row z b σ).length ≤ 127 := by
-  simp only [l0Row, l0N, List.length_append, List.length_replicate, List.length_map,
-    List.length_range]
-  omega
+/-- A level-0 row has at most `127` words. -/
+theorem length_l0Row_le (z b : ℕ) (σ : Val) : (l0Row z b σ).length ≤ 127 := by
+  rw [length_l0Row]; omega
 
 /-- An opened position's row: at most `127` words at level 0, two limbs a cell deeper. -/
 def rowMax (s : Oq) : ℕ := if s.base = 1 then 127 else 2 * s.ncells
@@ -166,8 +164,8 @@ theorem oqIterA_spec (s : Oq) (lanes : List ℕ) (rd : Reader) (Vn : NFrames) (�
     generalize Vn (level0RowsFns.getD z 1) _ _ = fr at hw
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl
-    · exact ⟨by rw [hr]; exact length_l0Row_le hz 3 fr, by simp [oqQuery1W, oqSibsOf]⟩
-    · exact ⟨by rw [hr]; exact length_l0Row_le hz (l0B1 z) fr, by simp [oqQuery1W, oqSibsOf]⟩
+    · exact ⟨by rw [hr]; exact length_l0Row_le z l0B0 fr, by simp [oqQuery1W, oqSibsOf]⟩
+    · exact ⟨by rw [hr]; exact length_l0Row_le z (l0B1 z) fr, by simp [oqQuery1W, oqSibsOf]⟩
   · have hr : rowMax s = 2 * s.ncells := by simp [rowMax, hb]
     have hrow : (oqRow s oqB0 σ).length = 2 * s.ncells := by
       unfold oqRow
@@ -204,7 +202,7 @@ theorem oqsOfA_spec (s : Oq) (lanes : List ℕ) (odd first loop N : ℕ) (ho : o
         (b := 128) (by omega)
       generalize logGTWith lanes _ 128 = z at hz
       generalize Vn (level0RowFns.getD z 1) _ _ = fr
-      exact ⟨by rw [hr]; exact length_l0Row_le hz 2 fr, by simp [oqQuery1W, oqSibsOf]⟩
+      exact ⟨by rw [hr]; exact length_l0Row_le z l0B fr, by simp [oqQuery1W, oqSibsOf]⟩
     · simp at hw
   · exact oqItersFrom_spec s lanes loop rd Vn _ N 1 w hw
 

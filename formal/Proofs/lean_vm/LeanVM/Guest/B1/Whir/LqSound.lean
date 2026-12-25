@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Whir.LqSound
 
-  `level_queries` (the eq table of the level's challenges, the level's cap checked to its root, its
+  `level_queries` (what the rows fold by, from the level's challenges, the level's cap checked to its root, its
   queries opened, `λ^q`), unfolded at a frame map.
 -/
 
@@ -14,6 +14,7 @@ import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Whir.DataSpecP
 public import LeanVM.Guest.B1.Opening.Interface
 import LeanVM.Protocol.Verifier.EqKernel
+public import LeanVM.Guest.B1.Whir.Level0Tab
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.NormNum
 
@@ -26,7 +27,7 @@ import Mathlib.Tactic.NormNum
   table `EqwAt` names (`eqw_of_row`).
 * `lq_unfold`: under a call relation `C` unfolding at the frame map `V`, a call of a specialization
   whose body is `lqBody q base folds leaf d cd mu fin` on `[lam, alphas, hs, queries, zeros, tabs]`, its
-  valuation `σ = V name args rets`: the eq table at `lqEqw` (`EqwAt`, for the challenges at `alphas`);
+  valuation `σ = V name args rets`: what the rows fold by at `lqEqw` (`FoldTabAt`, for the challenges at `alphas`);
   the cap and its flags checked to the root (`verify_merkle_cap__L{cd}`); the `opening_queries` call on
   `[cap·g^(2^(cd+1)), flags·g^(2^cd), eqw, queries, tabs, g^iters, g^odd, g^(q - 1), zeros]`, `iters`
   and `odd` the constants `lqIters q base`, `lqOdd q base`; at the final level the `final_folds` call on
@@ -159,14 +160,14 @@ theorem eqw_of_row {tab : E} {alphas : List E} (hn : 1 ≤ alphas.length)
 
 /-! ## The body -/
 
-/-- `level_queries`' values past the eq table, from `lqHead`: `odd_g`, `g^iters`, `g^(q - 1)`, the
-cap's leaves' and their flags' pointers, the eq table's last row. -/
-abbrev lqOddG (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.1
-abbrev lqItersG (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.1
-abbrev lqLast (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.1
-abbrev lqCapL (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.1
-abbrev lqFlagsL (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.2.1
-abbrev lqEqw (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.2.2.1
+/-- `level_queries`' values past what its rows fold by, from `lqHead`: `odd_g`, `g^iters`, `g^(q - 1)`, the
+cap's leaves' and their flags' pointers, where the rows read what they fold by. -/
+abbrev lqOddG (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (lqTabEnd base folds)).2.1
+abbrev lqItersG (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (lqTabEnd base folds)).2.2.1
+abbrev lqLast (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (lqTabEnd base folds)).2.2.2.1
+abbrev lqCapL (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (lqTabEnd base folds)).2.2.2.2.1
+abbrev lqFlagsL (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (lqTabEnd base folds)).2.2.2.2.2.1
+abbrev lqEqw (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (lqTabEnd base folds)).2.2.2.2.2.2.1
 
 theorem eqLevel_flat (t k : ℕ) : (eqLevel t k).all Stmt.flat = true := by
   simp [eqLevel, Stmt.flat, List.all_flatten, List.all_map]
@@ -177,9 +178,12 @@ theorem eqLevels_flat : ∀ (f t k : ℕ), (eqLevels t f k).all Stmt.flat = true
 
 theorem lqBodyR_flat (q base folds leaf d cd mu fin : ℕ) :
     (lqBodyR q base folds leaf d cd mu fin).1.all Stmt.flat = true := by
-  have he : (eqTreeT folds).all Stmt.flat = true := by
-    simp [eqTreeT, osHeap, Stmt.flat, eqLevels_flat]
-  have hw : ∀ k, (eqwT folds k).1.all Stmt.flat = true := fun k ↦ by
+  have he : (lqTabT base folds).all Stmt.flat = true := by
+    unfold lqTabT
+    split
+    · decide +kernel
+    · simp [eqTreeT, osHeap, Stmt.flat, eqLevels_flat]
+  have hw : ∀ k, (eqwT (lqTabOff base folds) k).1.all Stmt.flat = true := fun k ↦ by
     unfold eqwT; split <;> simp [Stmt.flat]
   by_cases hfin : fin = 1 <;>
     simp [lqBodyR, lqHead, hfin, osHeap, Stmt.flat, osPowSteps_flat, he, hw]
@@ -193,7 +197,7 @@ theorem lq_consts {C : CallRel} {rd : Reader} {σ : Val} {q base folds leaf d cd
       σ (.n (lqOddG q base folds cd)) = gen ^ lqOdd q base ∧
       σ (.n (lqLast q base folds cd)) = gen ^ (q - 1) := by
   rw [lqBody, holdsList_flat_ret _ (lqBodyR_flat _ _ _ _ _ _ _ _)] at hb
-  have hc : ∀ k e, osCst k e ∈ (lqHead q base folds cd (eqEnd folds)).1 → σ (.n k) = e :=
+  have hc : ∀ k e, osCst k e ∈ (lqHead q base folds cd (lqTabEnd base folds)).1 → σ (.n k) = e :=
     fun k e he ↦ by
       have h := hb.1 _ (by simp only [lqBodyR, List.mem_append]; exact .inr (.inl he))
       rwa [osCst, stmtOk_atom, holds_const] at h
@@ -211,16 +215,17 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
     {q base folds leaf d cd mu fin : ℕ}
     (hf : FnIsP P name (osParams 6) (lqBody q base folds leaf d cd mu fin))
     (hq1 : q < u128Bound) (hc1 : 2 ^ (cd + 1) < u128Bound) (hfo : 1 ≤ folds) (hfo' : folds < 7)
+    (hb6 : base = 1 → folds = 6)
     (hq : digitsVal (osPowDigits q) 1 = q)
     {args rets : List E} (hc : C name args rets) :
     let σ := V name args rets
     (∀ i < 6, σ (.n i) = args.getD i 0) ∧
       (∀ alphas : List E, alphas.length = folds → ReadsAt rd (args.getD 1 0) alphas →
-        EqwAt rd (σ (.n (lqEqw q base folds cd))) alphas) ∧
-      C (merkleCapName cd) [σ (.n (lqCap (eqEnd folds))), σ (.n (lqFlags (eqEnd folds)))]
-        [σ (.n (lqRoot (eqEnd folds))), σ (.n (lqRoot (eqEnd folds) + 1))] ∧
-      σ (.n (lqCapL q base folds cd)) = σ (.n (lqCap (eqEnd folds))) * gen ^ 2 ^ (cd + 1) ∧
-      σ (.n (lqFlagsL q base folds cd)) = σ (.n (lqFlags (eqEnd folds))) * gen ^ 2 ^ cd ∧
+        FoldTabAt rd base (σ (.n (lqEqw q base folds cd))) alphas) ∧
+      C (merkleCapName cd) [σ (.n (lqCap (lqTabEnd base folds))), σ (.n (lqFlags (lqTabEnd base folds)))]
+        [σ (.n (lqRoot (lqTabEnd base folds))), σ (.n (lqRoot (lqTabEnd base folds) + 1))] ∧
+      σ (.n (lqCapL q base folds cd)) = σ (.n (lqCap (lqTabEnd base folds))) * gen ^ 2 ^ (cd + 1) ∧
+      σ (.n (lqFlagsL q base folds cd)) = σ (.n (lqFlags (lqTabEnd base folds))) * gen ^ 2 ^ cd ∧
       σ (.n (lqItersG q base folds cd)) = gen ^ lqIters q base ∧
       σ (.n (lqOddG q base folds cd)) = gen ^ lqOdd q base ∧
       σ (.n (lqLast q base folds cd)) = gen ^ (q - 1) ∧
@@ -230,7 +235,7 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
           σ (.n (lqItersG q base folds cd)), σ (.n (lqOddG q base folds cd)),
           σ (.n (lqLast q base folds cd)), args.getD 4 0] [] ∧
       (fin = 1 → C (finalFoldsName mu) [args.getD 3 0, args.getD 2 0, gen ^ q] []) ∧
-      rets = [σ (.n (lqRoot (eqEnd folds))), σ (.n (lqRoot (eqEnd folds) + 1)),
+      rets = [σ (.n (lqRoot (lqTabEnd base folds))), σ (.n (lqRoot (lqTabEnd base folds) + 1)),
         args.getD 0 0 ^ q] := by
   obtain ⟨fn, hfind, hps, hb⟩ := hf
   obtain ⟨fn', hf', hp, hh⟩ := hU name args rets hc
@@ -251,30 +256,42 @@ theorem lq_unfold {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {name :
   obtain ⟨hok, hret⟩ := hh
   simp only [lqBodyR, allOk_append] at hok
   obtain ⟨hT, hH, hcalls, hfin, hcp, hpw, hk⟩ := hok
-  have mem : ∀ st ∈ (lqHead q base folds cd (eqEnd folds)).1, StmtOk C rd σ st := hH
-  -- the eq table
+  have mem : ∀ st ∈ (lqHead q base folds cd (lqTabEnd base folds)).1, StmtOk C rd σ st := hH
+  -- what the rows fold by
   have hE : ∀ alphas : List E, alphas.length = folds → ReadsAt rd (args.getD 1 0) alphas →
-      EqwAt rd (σ (.n (lqEqw q base folds cd))) alphas := fun alphas hl hR ↦ by
-    have hrow := eqTree_sound (σ := σ) hfo hl (by rw [ha 1 (by decide)]; exact hR) hT
-    have hw := eqw_of_row (rd := rd) (tab := σ (.n 7)) (alphas := alphas) (by omega)
-      (by rw [hl]; exact hrow)
-    rw [hl] at hw
-    have hval : σ (.n (lqEqw q base folds cd)) = σ (.n 7) * gen ^ (2 ^ folds - 2) := by
-      by_cases h0 : 2 ^ folds - 2 = 0
+      FoldTabAt rd base (σ (.n (lqEqw q base folds cd))) alphas := fun alphas hl hR ↦ by
+    have hR' : ReadsAt rd (σ (.n 1)) alphas := by rw [ha 1 (by decide)]; exact hR
+    have hval : σ (.n (lqEqw q base folds cd)) = σ (.n 7) * gen ^ lqTabOff base folds := by
+      by_cases h0 : lqTabOff base folds = 0
       · simp only [lqEqw, lqHead, eqwT, h0, ↓reduceIte, pow_zero, mul_one]
-      · have hlt : 2 ^ folds - 2 < u128Bound :=
-          lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_lt_of_le (Nat.pow_lt_pow_right (by norm_num) hfo')
-            (by decide))
-        set k := lqRoot (eqEnd folds) + 2 + 4 with hk
-        have c := mem (osCst k (gw (2 ^ folds - 2))) (by simp [lqHead, eqwT, h0, ← hk])
+      · have hlt : lqTabOff base folds < u128Bound := by
+          have : 2 ^ folds - 2 < u128Bound :=
+            lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_lt_of_le (Nat.pow_lt_pow_right (by norm_num) hfo')
+              (by decide))
+          unfold lqTabOff
+          split
+          · exact lt_of_le_of_lt (Nat.zero_le _) this
+          · exact this
+        set k := lqRoot (lqTabEnd base folds) + 2 + 4 with hk
+        have c := mem (osCst k (gw (lqTabOff base folds))) (by simp [lqHead, eqwT, h0, ← hk])
         have m := mem (osMul (k + 1) 7 k) (by simp [lqHead, eqwT, h0, ← hk])
         simp only [stmtOk_atom, holds_const, holds_mul, osCst, osMul] at c m
         have e : lqEqw q base folds cd = k + 1 := by simp [lqEqw, lqHead, eqwT, h0, ← hk]
         rw [e, m, c, gw_eq hlt]
     rw [hval]
-    exact hw
+    by_cases hb1 : base = 1
+    · subst hb1
+      rw [lqTabT, ite_eq_left rfl, allOk_append] at hT
+      have := l0Tab_sound (hl.trans (hb6 rfl)) hR' hT.2
+      simpa [FoldTabAt, lqTabOff] using this
+    · rw [lqTabT, ite_eq_right hb1] at hT
+      have hrow := eqTree_sound (σ := σ) hfo hl hR' hT
+      have hw := eqw_of_row (rd := rd) (tab := σ (.n 7)) (alphas := alphas) (by omega)
+        (by rw [hl]; exact hrow)
+      rw [hl] at hw
+      simpa [FoldTabAt, lqTabOff, hb1] using hw
   -- the head
-  set o := eqEnd folds with ho
+  set o := lqTabEnd base folds with ho
   set rt := lqRoot o with hrt
   set cc := rt + 2 with hcc
   have hvm := mem (.call (merkleCapName cd) [.n (lqCap o), .n (lqFlags o)] [.n rt, .n (rt + 1)])

@@ -2058,8 +2058,8 @@ fn level_residual_slow_is_the_factored_sum() {
 }
 
 /// `level0_row` and `level0_rows`, at every count of zero lanes, give the native verifier's leaf digest and fold of
-/// the leaf, its zeros then the row (`verifier::whir`'s `fold_row` of the leaf reversed), and refuse a row word outside
-/// `K`.
+/// the leaf, its zeros then the row (`verifier::whir`'s `fold_row` of the leaf reversed), and refuse a cell with a top
+/// limb and a zero lane that is not zero.
 #[test]
 fn level0_rows_are_the_native_leaves() {
     const FOLDS: usize = verifier::INITIAL_FOLDING_FACTOR;
@@ -2089,7 +2089,10 @@ fn level0_rows_are_the_native_leaves() {
         };
         let (leaf0, leaf1) = (leaf(), leaf());
         let [x0, x1] = [(); 2].map(|()| F192::new(rand::Rng::random(&mut rng), 0, 0));
-        let row = |leaf: &[u64]| -> Vec<F192> { leaf[z..].iter().map(|&word| F192::new(word, 0, 0)).collect() };
+        let row = |leaf: &[u64]| -> Vec<F192> {
+            let cells = leaf.as_chunks::<2>().0.iter().map(|&[w0, w1]| F192::new(w0, w1, 0));
+            cells.skip(z / 2).collect()
+        };
         let run = |forge: &dyn Fn(&mut Hints)| {
             let mut hints = Hints::default();
             hints.push("zeros", vec![count(z)]);
@@ -2108,12 +2111,19 @@ fn level0_rows_are_the_native_leaves() {
             execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
         };
         assert!(run(&|_| ()).is_ok(), "{z} zero lanes");
-        // The first hinted word of the single row, the last of the pair's second.
-        for (entry, word) in [(0, 0), (2, (1 << FOLDS) - z - 1)] {
-            let Err(err) = run(&|hints| hints.entry_mut("merkle_leaf_rows", entry)[word] += F192::new(0, 1, 0)) else {
-                panic!("a row word outside K passed, {z} zero lanes");
-            };
-            assert!(err.to_string().contains("K-valued"), "rejected elsewhere: {err}");
+        // A top limb in the first hinted cell of the single row, in the last of the pair's second.
+        for (entry, cell) in [(0, 0), (2, (1 << FOLDS) / 2 - z / 2 - 1)] {
+            let forged = run(&|hints| hints.entry_mut("merkle_leaf_rows", entry)[cell] += F192::new(0, 0, 1));
+            assert!(forged.is_err(), "a cell with a top limb passed, {z} zero lanes");
+        }
+        // An odd count's last zero lane shares a cell with the first hinted one.
+        if z % 2 == 1 {
+            for entry in [0, 1, 2] {
+                let Err(err) = run(&|hints| hints.entry_mut("merkle_leaf_rows", entry)[0] += F192::ONE) else {
+                    panic!("a zero lane that is not zero passed, {z} zero lanes");
+                };
+                assert!(err.to_string().contains("K-valued"), "rejected elsewhere: {err}");
+            }
         }
     }
 }

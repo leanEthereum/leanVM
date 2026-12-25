@@ -157,7 +157,7 @@ theorem pairAgrees_sameAt {rd : Reader} {cap : E} {cd D height : ℕ} {a a' b b'
 cap's check to the root, at the positions `qs` the queries' cells hold, the openings of the
 sampled queries (each the first path at its position, with the cap's siblings) are at `qs`, of
 path length `pd + cd`, pass `openOneWithHash` against the root and agree where they meet; at
-challenges `alphas` whose eq table `eqw` holds, query `s`'s fold cell holds its row's fold; at level
+challenges `alphas` whose weights `eqw` holds, query `s`'s fold cell holds its row's fold; at level
 0 every row leads with the zeros `zeros` names. -/
 theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
     {cap flags capL flagsL eqw queries tabs nG oddG nLast zeros r0 r1 : E}
@@ -170,7 +170,7 @@ theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
     (hno : n < ordG) (hwl : ws.length = n)
     (qs : List ℕ) (hqs : qs.length = n) (hq64 : ∀ q ∈ qs, q < 2 ^ 64)
     (hq : ∀ s < n, LoadHolds rd queries s (eOfNat (qs.getD s 0))) {alphas : List E}
-    (hal : alphas.length = sh.folds) (hE : EqwAt rd eqw alphas) :
+    (hal : alphas.length = sh.folds) (hE : FoldTabAt rd sh.base eqw alphas) :
     let os := (List.range n).map fun s ↦
       toOpening rd cap cd (sh.pd + cd) (osOpenedAt ws (osQPos rd queries s))
     os.map (·.leafIndex) = qs ∧

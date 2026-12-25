@@ -43,7 +43,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 committed lanes. -/
 def vsPos (bytecode : List K) (iv : Digest256) (c : Child) (lanes : ℕ) (rd : Reader) (t : Tree) :
     Prop :=
-  SameStreams (t.pops coreProgram rd) (Hints.merkleHints true (2 ^ Whir.initialFold - lanes)
+  SameStreams (t.pops coreProgram rd) (Hints.merkleHints (2 ^ Whir.initialFold - lanes)
     (Coverage.childOpenings bytecode iv c))
 
 /-- **The exponent tables hold the split tables.** -/

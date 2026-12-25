@@ -8,7 +8,7 @@ reads, win, n_win = _Q.reads, _Q.win, _Q.n_win
 # `opening_first(cap, flags, eqw, queries, links, tabs, n_last, zeros)`: what a path reads and `links·g^0`, the
 # path's run stored at `links·g^1`, its windows written.
 def _contract(folds, path_depth):
-    pre, preR, preP = reads(folds, path_depth, 4, 5, 7, 8)
+    pre, preR, preP = reads(1, folds, path_depth, 4, 5, 7, 8)
     own = run(cell(1, [(6, 1)]), num(0), num(1), 1, 0)
     return sig(range(10), None, [], pre=pre + [cell(0, [(6, 1)])], preR=preR, preP=preP, post=[cell(1, [(6, 1)])],
                postR=[own],

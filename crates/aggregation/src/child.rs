@@ -156,11 +156,11 @@ fn block_group_order(kbc: usize, sides: &[Vec<Block>; 3]) -> Vec<F192> {
 }
 
 /// The stacked WHIR opening's Merkle witness, per level, as the guest walks it (`opening_queries`): every query, in the
-/// order of its position and then of its index, with its path's tie to the one before, its row (at level 0 past its
-/// `zeros`) and its siblings below the cap. Then the cap's nodes (zero where no query reaches) and which of them the
-/// queries reach. The guest leaves unconstrained what no path needs, harmlessly: node 0 and the children of a node it
-/// does not hash, and the flags of cells 0 and 1 and of an unreached cap leaf under a hashed parent, which nothing
-/// reads.
+/// order of its position and then of its index, with its path's tie to the one before, its row (at level 0 past the
+/// cells of its `zeros`) and its siblings below the cap. Then the cap's nodes (zero where no query reaches) and which
+/// of them the queries reach. The guest leaves unconstrained what no path needs, harmlessly: node 0 and the children of
+/// a node it does not hash, and the flags of cells 0 and 1 and of an unreached cap leaf under a hashed parent, which
+/// nothing reads.
 fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Vec<verifier::MerklePath>]) -> SubHints {
     let mut hints = Vec::new();
     let levels = queries.iter().zip(depth);
@@ -186,18 +186,10 @@ fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Ve
             before = Some(opening.leaf_index);
             hints.push(("merkle_slots", vec![count(query), count(tie)]));
             let leaf: Vec<u64> = opening.leaf.iter().map(|word| word.0).collect();
-            // Level 0's rows are K lanes, a cell each; deeper ones the leaf's cells, two words each, three for every
-            // two E lanes.
-            let row = if level == 0 {
-                leaf[zeros..].iter().map(|&x| F192::new(x, 0, 0)).collect()
-            } else {
-                leaf.as_chunks()
-                    .0
-                    .iter()
-                    .map(|&[w0, w1]| F192::new(w0, w1, 0))
-                    .collect()
-            };
-            hints.push(("merkle_leaf_rows", row));
+            // A row is its leaf's cells, two words each: two K lanes at level 0, two thirds of an E lane deeper.
+            let cells = leaf.as_chunks().0.iter().map(|&[w0, w1]| F192::new(w0, w1, 0));
+            let zero_cells = if level == 0 { zeros / 2 } else { 0 };
+            hints.push(("merkle_leaf_rows", cells.skip(zero_cells).collect()));
             for sibling in &opening.siblings[..path_depth] {
                 hints.push(("merkle_children", hash_to_scalars(sibling).to_vec()));
             }

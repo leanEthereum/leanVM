@@ -16,10 +16,10 @@ public import LeanVM.Guest.B1.Whir.Calls
 # `level_queries`, placed
 
 `level_queries__L{q}_L{base}_…_L{d}_L{cd}_…(lam, alphas, hs, queries, zeros, tabs)` (`lqBody`) builds
-the eq table of its `folds` challenges in a `HeapBuf` of its own (`eqTreeT`), hints the cap
+what its rows fold by, from its `folds` challenges, in a `HeapBuf` of its own (`lqTabT`), hints the cap
 (`4·2^cd` cells) and its active flags (`2·2^cd`) into two more, checks the cap up to the root
-`(r0, r1)` by `verify_merkle_cap__L{cd}`, opens its `q` queries on the cap's leaves at the eq
-table's last row (`opening_queries`, the specialization `lqOqN …` of shape `lqOqS`,
+`(r0, r1)` by `verify_merkle_cap__L{cd}`, opens its `q` queries on the cap's leaves at
+those words (`opening_queries`, the specialization `lqOqN …` of shape `lqOqS`,
 `lqIters q base` iterations after `lqOdd q base` first paths), at the final level checks every
 query's fold
 (`final_folds`), and returns the root and `λ^q`.

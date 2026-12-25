@@ -41,6 +41,12 @@ def BASE_FIELD_BITS : Nat := 64
 def Y_TOWER : Nat := LeanVM.Guest.Placeholders.Y_TOWER
 def Y_SQ : Nat := LeanVM.Guest.Placeholders.Y_SQ
 def Y_INV : Nat := LeanVM.Guest.Placeholders.Y_INV
+/-- Y^2 + Y, whose square is Y: the image of Y by the inverse of the conjugation of E over K that takes Y to Y^2 -/
+def Y_CONJ : Nat := Y_SQ + Y_TOWER
+/-- Y^3 = Y + 1 -/
+def Y_CUBE : Nat := Y_TOWER + 1
+/-- Y^5 = Y^2 + Y + 1 -/
+def Y_FIFTH : Nat := Y_SQ + Y_TOWER + 1
 def COORD_BASIS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.COORD_BASIS
 
 /-! Phi, the F2-linear map that batches the 64 ring-switch slice claims, is drawn as two rows of RING_MAP_WIDTH challenges, f_p then g_b. RING_W[p] = x^(-2^(64 - 8p)), the inverse of the target's Horner point z_p. -/
@@ -298,6 +304,8 @@ def PCS_MIN_MU : Nat := LeanVM.Guest.Placeholders.PCS_MIN_MU
 
 def LANES_0 : Nat := LeanVM.Guest.Placeholders.LANES_0
 def ZERO_LANES_CAP : Nat := LeanVM.Guest.Placeholders.ZERO_LANES_CAP
+/-- the weights a level-0 row folds by (`level0Weights`) -/
+def EQW_0 : Nat := 24
 
 /-! Global maxima; StackBuf frame sizes are parse-time, so they must be baked. -/
 

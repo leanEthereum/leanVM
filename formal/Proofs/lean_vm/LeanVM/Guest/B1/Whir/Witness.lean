@@ -50,10 +50,10 @@ def osReadN (rd : Reader) (p : E) (n : ℕ) : List E := (List.range n).map (osMe
 /-! ## The levels' `level_queries` calls -/
 
 /-- The `opening_queries` call's arguments in `level_queries`' body (`lqBodyR`) at `q` queries, the
-base `base`, `folds` folds and the cap depth `cd`: the cap's leaves and their flags, the eq table's
-last row, `queries`, `tabs`, `g^iters` and `odd_g`, `g^(q - 1)`, `zeros`. -/
+base `base`, `folds` folds and the cap depth `cd`: the cap's leaves and their flags, what the
+rows fold by, `queries`, `tabs`, `g^iters` and `odd_g`, `g^(q - 1)`, `zeros`. -/
 def lqOqArgsV (q base folds cd : ℕ) : List V :=
-  let o := eqEnd folds
+  let o := lqTabEnd base folds
   let h := lqHead q base folds cd o
   [.n h.2.2.2.2.1, .n h.2.2.2.2.2.1, .n h.2.2.2.2.2.2.1, .n 3, .n 5, .n h.2.2.1, .n h.2.1,
     .n h.2.2.2.1, .n 4]
@@ -63,8 +63,8 @@ of base `base`. -/
 def osOqArgs (Vq : Val) (lv : OsLv) (base : ℕ) : List E :=
   (lqOqArgsV lv.queries base lv.folds lv.capDepth).map Vq
 
-/-- The cap pointer in level `lv`'s `level_queries` frame. -/
-def lqCapV (lv : OsLv) : V := .n (lqCap (eqEnd lv.folds))
+/-- The cap pointer in level `lvl`'s `level_queries` frame. -/
+def lqCapV (lvl : ℕ) (lv : OsLv) : V := .n (lqCap (lqTabEnd (lvBase lvl) lv.folds))
 
 /-! ## The openings -/
 
@@ -94,7 +94,7 @@ def osLevelW (rd : Reader) (V : FrameMap) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (a
   let Vq := V (osQueriesName c lvl lv) args rets
   let ws := osOpenedW rd V lvl lv Vq
   (List.range lv.queries).map fun j ↦
-    toOpening rd (Vq (lqCapV lv)) lv.capDepth lv.depth (osOpenedAt ws (osQPos rd (args.getD 3 0) j))
+    toOpening rd (Vq (lqCapV lvl lv)) lv.capDepth lv.depth (osOpenedAt ws (osQPos rd (args.getD 3 0) j))
 
 /-- **The witness's openings** of the levels from `lvl`: each level's at its `level_queries`
 call. -/

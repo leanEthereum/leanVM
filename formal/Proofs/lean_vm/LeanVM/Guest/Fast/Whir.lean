@@ -69,7 +69,7 @@ def levelOsN (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsCall) : List Opening
   let ws := oqsOfN c.shape.oq (lqOdd c.queries c.base) c.first c.loop (lqIters c.queries c.base) rd
     (Vn c.fn (lqArgsOf c Vq) []) Vn
   (List.range c.queries).map fun j ↦
-    toOpening rd (Vq (.n (lqCap (eqEnd c.shape.folds)))) c.cd c.depth
+    toOpening rd (Vq (.n (lqCap (lqTabEnd c.base c.shape.folds)))) c.cd c.depth
       (osOpenedAt ws (osQPos rd (A.getD 3 0) j))
 
 /-- **The child proof `verify_sub` checks** (`vsPiOf`), the frames numbered, `cl` the cursor's
@@ -228,7 +228,7 @@ theorem gLog7_eq_logGT (x : E) : gLog7 x = logGT x 128 := by
 
 /-- A level-0 iteration's two positions, its zero lanes `z` and its rows' frame `fr` given. -/
 def oqIter1At (s : Oq) (rd : Reader) (σ : Val) (z : ℕ) (fr : Val) : List QW :=
-  [oqQuery1W s rd (σ (.n 18)) (l0Row z 3 fr) oqAa σ,
+  [oqQuery1W s rd (σ (.n 18)) (l0Row z l0B0 fr) oqAa σ,
     oqQuery1W s rd (σ (.n 24)) (l0Row z (l0B1 z) fr) (oqAb s) σ]
 
 /-- A level-0 iteration's positions, its zero lanes `z` given: its rows' frame read once
@@ -269,7 +269,7 @@ theorem oqItersFrom_gen (s : Oq) (loop : ℕ) (rd : Reader) (Vn : NFrames) (la :
 its row's frame read once (`oqFirstW`). -/
 def oqFirstZ (s : Oq) (rd : Reader) (Vn : NFrames) (σ : Val) (z : ℕ) : QW :=
   oqQuery1W s rd (σ (.n 13))
-    (l0Row z 2 (Vn (level0RowFns.getD z 1) [σ (.n oqFEqw), σ (.n 13)]
+    (l0Row z l0B (Vn (level0RowFns.getD z 1) [σ (.n oqFEqw), σ (.n 13)]
       [σ (.n 15), σ (.n 16)])) oqAf σ
 
 /-- The first position of level 0 (`oqFirstW`), its zero lanes read once off the lanes. -/
@@ -304,7 +304,7 @@ def levelOsOf (rd : Reader) (c : OsCall) (cap qs : E) (ws : List QW) : List Open
 call's argument words `a` given (`levelOsN`). -/
 def levelOsAt (lanes : List ℕ) (rd : Reader) (fr : Val) (Vn : NFrames) (c : OsCall) (qs : E)
     (a : List E) : List Opening :=
-  levelOsOf rd c (fr (.n (lqCap (eqEnd c.shape.folds)))) qs
+  levelOsOf rd c (fr (.n (lqCap (lqTabEnd c.base c.shape.folds)))) qs
     (oqsOfA c.shape.oq lanes (lqOdd c.queries c.base) c.first c.loop (lqIters c.queries c.base) rd
       (Vn c.fn a []) Vn)
 
