@@ -893,15 +893,20 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
             hit_c |= Sv.fac_hit
             hit_r |= Sv.far_hit
         return certs, hit_c, hit_r
-    certs, hit_c, hit_r = arms()
-    if sp:
-        # the arms share `HCert.fac` and `far`, every candidate at first (`emitc.solve`): the pass again with those
-        # some arm's witnesses cite (their serials move)
-        H0 = certs[0]
-        used = [q for q in H0.fac if (tuple(q[0]), q[1], q[2]) in hit_c]
-        fused = [q for q in H0.far if tuple(q) in hit_r]
-        if len(used) < len(H0.fac) or len(fused) < len(H0.far):
-            certs = arms((used, fused))[0]
+    # a witness with a residual `allow` rejects tried last (`emitc.Solver.taken`)
+    EM.RES_OK[0] = (lambda k_, r: allow(k_, [r])) if allow else None
+    try:
+        certs, hit_c, hit_r = arms()
+        if sp:
+            # the arms share `HCert.fac` and `far`, every candidate at first (`emitc.solve`): the pass again with
+            # those some arm's witnesses cite (their serials move)
+            H0 = certs[0]
+            used = [q for q in H0.fac if (tuple(q[0]), q[1], q[2]) in hit_c]
+            fused = [q for q in H0.far if tuple(q) in hit_r]
+            if len(used) < len(H0.fac) or len(fused) < len(H0.far):
+                certs = arms((used, fused))[0]
+    finally:
+        EM.RES_OK[0] = None
     H = split_merge(k, certs, sp[0]) if sp else certs[0]
     # the callees' ghost words
     for g, ks, ms in H.gargs:

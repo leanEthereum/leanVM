@@ -70,11 +70,24 @@ theorem canon_pcsPathName {c w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hc : c < 
     canonIndex (pcsPathName c w) = pcsPathName c w :=
   canon_of_all witness_lists_canon.1 (ppPlace_shape w hw1 hw4 c hc).1
 
+private theorem idxBelow_lt_bound (w : ℕ) : ∀ (tab : List ℕ) (i m : ℕ), 0 < m →
+    idxBelow w tab i m < i + m
+  | [], _, _, h => by simp only [idxBelow]; omega
+  | _ :: _, _, 0, h => absurd h (Nat.lt_irrefl 0)
+  | _ :: ts, i, m + 1, _ => by
+    unfold idxBelow
+    split
+    · omega
+    · rcases Nat.eq_zero_or_pos m with rfl | hm
+      · cases ts <;> simp only [idxBelow] <;> omega
+      · have := idxBelow_lt_bound w ts (i + 1) m hm
+        omega
+
 /-- The exponent `logGT` finds is below its bound. -/
 theorem logGT_lt (x : E) {b : ℕ} (hb : 0 < b) : logGT x b < b := by
   unfold logGT
   split
-  · simpa using idxBelow_lt _ gLanes 0 b hb
+  · simpa using idxBelow_lt_bound _ gLanes 0 b hb
   · exact hb
 
 /-- The windows of a level of an opening of `2^n` words, `16 ≤ n ≤ 32`: one to four. -/
