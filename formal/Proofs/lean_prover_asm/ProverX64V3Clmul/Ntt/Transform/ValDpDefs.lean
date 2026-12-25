@@ -17,12 +17,18 @@ fixes what the segment's parts share (`ValDpSeg`'s `Call.seg_dp` and its slices)
   `deep_start` `560`, `outer` `192`, the sink's two words `296`, `log_task` `200`), the table at the entry's RSI
   with `TransformPre`'s buffers `ev`, `tb`; `log_task` the plan's (`Call.DpAt`'s ghost `156`); the defer flag and the
   sink exactly when the plan fuses rows (ghosts `157`, `159`). Its heap (`Call.dpH`) is the sink's with a sink and
-  none without (`DeepInPlaceSpec`'s `sink = none → H = []`): provisional, lane A's Q1.
+  none without (`DeepInPlaceSpec`'s `sink = none → H = []`, lane A's Q1): with no sink the kit and `drain` get the
+  empty heap and `transform`'s heap crosses the dispatch outside the kit (`Call.DoneAt.kit`, as the transpose's and
+  the gathered passes').
 - `Call.dpEff`, `Call.dpBase`, `Call.dpN`: the job's effect, `Same` after worker `0`'s cell, its task count, as
   `Deep.DArgs.eff`, `Deep.DArgs.base` and the job's `tasks` at `Call.dpArgs` (definitionally, for any `ev`, `tb`).
-- `Call.dpBfD d`: the output's bytes at the head's data `d`, the window's words and the hand-over's (`Call.hoBfD`:
-  the sink's bytes, the heap, the workers' `SCRATCH` cells, `Fresh` off the runtime's and the dispatch's).
-- `Call.dpValK`: what the dispatch did (`JobValLin`, its own bytes in the kit's call's stack or the pool's counter).
+- `Call.dpBfD d`: the output's bytes at the head's data `d`: the window's words, and with a sink the hand-over's
+  (`Call.hoBfD`: the sink's bytes, the heap, the workers' `SCRATCH` cells, `Fresh` off the runtime's and the
+  dispatch's), with no sink the workers' `SCRATCH` cells (lane A's Q1: inside `Call.Wr` or the cells, for
+  `Call.DoneAt.kit`).
+- `Call.dpValK`: what the dispatch did, by the route (lane A's Q2): with a sink the linearizable one (`JobValLin`,
+  `kit_drain_lin`, its own bytes in the kit's call's stack or the pool's counter, `Same` the sink's); with no sink
+  the race-free one (`JobVal`, `kit_drain` with `DrainSpecRaceFree`, the empty heap, `Same` up to worker `0`'s cell).
 - `Call.DpHd g`: the caller's facts at the head: `transform`'s precondition, the kit's context `transform`'s, the
   runtime and the scratches chosen at the head (`Call.hoRt`) with `Call.DoneAt` and `Call.HeapAt`, the deep job's
   ghosts (`Call.DpAt`) and the cut's fact at `1022`.
@@ -94,18 +100,26 @@ end Call
 section
 variable [Host] (c : Call)
 
-/-- **The deep dispatch's output's bytes at the head's data** `d`: the window's words and the hand-over's
-(`Call.hoBfD`). -/
-noncomputable def Call.dpBfD (d : MachineData) (q : BitVec 64) : Prop :=
-  InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q ∨ c.hoBfD d q
+/-- The window's words. -/
+abbrev Call.dpWin (q : BitVec 64) : Prop := InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q
 
-/-- **What the deep dispatch did** (the site's `Val`): `JobValLin` for the deep job, its own bytes in the kit's call's
-stack or the pool's counter. -/
+/-- **The deep dispatch's output's bytes at the head's data** `d`: the window's words, and with a sink the
+hand-over's (`Call.hoBfD`), with no sink the workers' `SCRATCH` cells. -/
+noncomputable def Call.dpBfD (d : MachineData) (q : BitVec 64) : Prop :=
+  c.dpWin q ∨ if c.plan.fusesRows then c.hoBfD d q else c.dpFree q
+
+/-- **What the deep dispatch did** (the site's `Val`): with a sink `JobValLin` for the deep job, its own bytes in the
+kit's call's stack or the pool's counter; with no sink `JobVal` on the window's words and the cells, the empty heap,
+`Same` up to worker `0`'s cell, the claims keeping the live blocks. -/
 def Call.dpValK (σ : RtState) (l : Nat → BitVec 64 × Nat) (σ' : RtState) (l' : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
-  JobValLin c.T c.dpN c.dpEff c.dpBase
-    (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.dpFree c.sc.tbs
-    c.sc.off c.dpH σ l σ' l' m m'
+  if c.plan.fusesRows then
+    JobValLin c.T c.dpN c.dpEff c.dpBase
+      (fun _ q ↦ dpK.Stk (c.kctx 0) q ∨ InRange (c.pool + BitVec.ofNat 64 poolCounter) 8 q) c.dpFree c.sc.tbs
+      c.sc.off c.H σ l σ' l' m m'
+  else
+    JobVal c.T c.dpN c.dpEff (SameAfterCell (c.sc.tbs 0) c.sc.off Eq) (fun q ↦ c.dpWin q ∨ c.dpFree q) c.dpFree
+      c.sc.tbs c.sc.off (fun _ ↦ []) True σ l σ' l' m m'
 
 /-- **The caller's facts at the deep dispatch's head**, at the cut's ghosts `g`: `transform`'s precondition, the
 kit's context `transform`'s, the runtime and the scratches the chosen ones (`Call.hoRt`) with the dispatches' facts
