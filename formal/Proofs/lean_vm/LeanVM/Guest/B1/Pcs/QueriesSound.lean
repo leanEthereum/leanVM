@@ -39,7 +39,7 @@ loop. Iteration `j`, at the frame `V loop (g^j :: …) []`:
   frame gives `PathAt` of the walked path the witness reads there (`pathBodySound`).
 
 `walkedOn …` is the iteration's walked path, read off its frame and its callees' frames; the
-witness's `walkedAt` is it at the frame map's frame. `PqIter` is what an iteration starts from,
+witness's `walkedAt` is it at the frame map's frame. `PqIterAt` is what an iteration starts from,
 `pqIter_pre` what it hands `pcs_path`, `pqIter_sound` the iteration, `pcs_queries_sound` the
 function: by induction on `j` the records of the paths before lie in `links`, and
 `meaningPcsQueries_of_paths` gives `MeaningPcsQueries` at the witness's walk.
@@ -204,7 +204,7 @@ theorem qwN_windows (w cd : ℕ) : qwN (qw * w + cd) cd = w + 1 := by
 block holds, `n_last = g^(n - 1)`, the records name positions, the split tables lie at `tabs`,
 `xi = g^j`, the record before the first has the windows pointer `0`, and the records of the `j`
 paths `ws` before it, each in the tree, lie in `links`. -/
-structure PqIter (C : CallRel) (rd : Reader) (i w cd n : ℕ) (τ : Val) (j : ℕ) (ws : List Walked)
+structure PqIterAt (C : CallRel) (rd : Reader) (i w cd n : ℕ) (τ : Val) (j : ℕ) (ws : List Walked)
     (folds : List E) : Prop where
   small : n < 512
   block : BlockOkC C rd τ (pqLoopA (levelBase i) w)
@@ -223,7 +223,7 @@ its query's record holds and the row off its leaf's call's frame; and a walked p
 position and of that row opens the query's slot, its record's fold its row's. -/
 theorem pqIter_pre (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : FrameMap}
     (hU : UnfoldsVP coreProgram rd C V) {i w cd n : ℕ} {τ : Val} {j : ℕ} {ws : List Walked}
-    {folds : List E} (h : PqIter C rd i w cd n τ j ws folds) :
+    {folds : List E} (h : PqIterAt C rd i w cd n τ j ws folds) :
     ∃ slot q : ℕ,
       PathPre w cd rd (τ pqLeaf) (τ pqRec) (τ pqPrev) (τ pqLinks) (τ pqXi) (τ pqTabs) j ws folds q
         (leafRow i (V (leafFn i) [τ pqEqw, τ pqQuery] [τ pqLeaf])) (τ (.n pqW)) (τ pqFold) ∧
@@ -295,13 +295,13 @@ theorem pqIter_pre (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : Fram
   · rw [hlf]
     exact loadHolds_unique l3 (hfold alphas hal hE)
 
-/-- **One iteration**, the `j`-th, at its frame `τ` (`PqIter`): the walked path `walkedOn` reads
+/-- **One iteration**, the `j`-th, at its frame `τ` (`PqIterAt`): the walked path `walkedOn` reads
 off the frames is in the tree, opens a query marked `g^j`, satisfies `PathAt` among `ws`, and its
 record's fold is its row's; its tie is the arm `c` its dispatch enters. -/
 theorem pqIter_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : FrameMap}
     (hU : UnfoldsVP coreProgram rd C V) (hCle : CallRel.Le C (coreProgram.Rel rd))
     {i w cd n : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hcd : 2 ≤ cd) (hcd8 : cd ≤ 8) {τ : Val} {j : ℕ}
-    {ws : List Walked} {folds : List E} (h : PqIter C rd i w cd n τ j ws folds) :
+    {ws : List Walked} {folds : List E} (h : PqIterAt C rd i w cd n τ j ws folds) :
     ∃ slot c : ℕ,
       (walkedOn rd V i w (τ pqLinks) (τ pqEqw) (τ pqTabs) (τ pqCap) (τ pqFlags) j
           τ).leafIndex < 2 ^ (qw * w + cd) ∧

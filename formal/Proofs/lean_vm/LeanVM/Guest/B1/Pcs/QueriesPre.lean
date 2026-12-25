@@ -28,13 +28,13 @@ public section
 
 variable {κ : ℕ} {L : MemoryImage κ} {rd : Reader}
 
-/-- **An iteration's walked path and its record**, the `j`-th, at its frame `τ` (`PqIter`): a
+/-- **An iteration's walked path and its record**, the `j`-th, at its frame `τ` (`PqIterAt`): a
 walked path in the tree whose record lies at the `j`-th place of `links`, with the fold of the
 iteration. -/
 theorem pqIter_rec (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : FrameMap}
     (hU : UnfoldsVP coreProgram rd C V) (hCle : CallRel.Le C (coreProgram.Rel rd))
     {i w cd n : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hcd : 2 ≤ cd) (hcd8 : cd ≤ 8) {τ : Val} {j : ℕ}
-    {ws : List Walked} {folds : List E} (h : PqIter C rd i w cd n τ j ws folds) :
+    {ws : List Walked} {folds : List E} (h : PqIterAt C rd i w cd n τ j ws folds) :
     ∃ p : Walked, p.leafIndex < 2 ^ (qw * w + cd) ∧
       PathRecOf rd w cd (pathRecPtr (τ pqLinks) j) p (τ pqFold) := by
   obtain ⟨-, -, hlt, -, hat, -⟩ := pqIter_sound hκ hrd hU hCle hw1 hw4 hcd hcd8 h
@@ -62,13 +62,13 @@ theorem tieOk_pos {cap : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop
     obtain ⟨-, _, _, hp, -⟩ := ht
     exact pos_of_walkedBefore hp
 
-/-- **An iteration's tie**, the `j`-th, at its frame `τ` (`PqIter`): its dispatch enters the arm
+/-- **An iteration's tie**, the `j`-th, at its frame `τ` (`PqIterAt`): its dispatch enters the arm
 `c < 3 + QW · w` of the hinted tie, and under an arm other than the first's there is a path
 before. -/
 theorem pqIter_tie (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : FrameMap}
     (hU : UnfoldsVP coreProgram rd C V) (hCle : CallRel.Le C (coreProgram.Rel rd))
     {i w cd n : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hcd : 2 ≤ cd) (hcd8 : cd ≤ 8) {τ : Val} {j : ℕ}
-    {ws : List Walked} {folds : List E} (h : PqIter C rd i w cd n τ j ws folds) :
+    {ws : List Walked} {folds : List E} (h : PqIterAt C rd i w cd n τ j ws folds) :
     ∃ c < 3 + 6 * w, τ pqTie = ofK (addressOfIndex c) ∧ (0 < c → 0 < j) := by
   obtain ⟨-, c, -, -, hat, -, hc, hxc, htie⟩ := pqIter_sound hκ hrd hU hCle hw1 hw4 hcd hcd8 h
   refine ⟨c, hc, hxc, fun h0 ↦ ?_⟩
