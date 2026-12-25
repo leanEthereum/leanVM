@@ -20,7 +20,7 @@ Defined here, apart from B1's proofs, so that the check context, and with it the
 certificates of the compiled functions (`B2C`), do not import them.
 
 `exponent_tables()` (`Guest/Program`) fills one read-only
-`HeapBuf(WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN)`, `236 + 2048 + 768` words, indexed by
+`HeapBuf(WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN)`, `236 + 256 + 768` words, indexed by
 g-powers, in six sections:
 
 | offsets | words | readers |
@@ -29,8 +29,8 @@ g-powers, in six sections:
 | `34 + 16 j + u`, `j < 9`, `u < 16` | `g^(u·16^j)`, the nibble shares | `assert_small_g_power`, `check_opening_terminal` |
 | `178 + k`, `k < 34` | `g^(k·196)`, the rank keys | `verify_tables`, `certify_placement` |
 | `212 + gi`, `gi < 24` | `E(s)`, block group `gi`'s side `s` | `verify_tables` |
-| `236 + n`, `n < 2^11` | `E(n)`, a bit window's pattern | `grind_check`, `query_window` (`WinTabs`, at `q·g^236`) |
-| `236 + 2048 + 64 b + n`, then `384` on, `b < 6`, `n < 64` | a path window's shift past its bit `b`, where the bit is `0`, then where it is `1` | `walk_link` (`SplitTabs`, at `q·g^236`) |
+| `236 + n`, `n < 2^8` | `E(n)`, a bit window's pattern | `grind_check`, `query_window` (`WinTabs`, at `q·g^236`) |
+| `236 + 256 + 64 b + n`, then `384` on, `b < 6`, `n < 64` | a path window's shift past its bit `b`, where the bit is `0`, then where it is `1` | `walk_link` (`SplitTabs`, at `q·g^236`) |
 -/
 
 namespace LeanVM.Guest.B1
@@ -83,7 +83,7 @@ abbrev winTabAt : ℕ := guest_const% WIN_TAB_AT
 
 /-- **The bit-window table at `tabs`** (`exponent_tables`' last section, read as `tabs[w]` with
 `tabs = g_squares * GEN ** WIN_TAB_AT`): the word at `tabs·g^n` is the integer `n`, for every
-`n < 2^11`. `grind_check` and `query_window` take it as a hypothesis on their `tabs`. -/
+`n < 2^8`. `grind_check` and `query_window` take it as a hypothesis on their `tabs`. -/
 def WinTabs (rd : K → Option E) (tabs : E) : Prop :=
   ∀ n < 2 ^ winTabBits, LoadHolds rd tabs n (eOfNat n)
 

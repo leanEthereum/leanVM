@@ -87,9 +87,9 @@ guest_fn log2CeilInTheExponent (floor nbits : Nat) (gN gSquares : Word) : Word :
     assertSmallGPower.call (gN * INV_GEN / gSquares[(gLog * INV_GEN : Ex)]) gSquares  -- N - 2^(L-1) - 1 >= 0
   return gLog
 
-/-- log(w) < 2^width, a range check at the compile-time bound 2^width. Windows are 1 to 11 bits wide. -/
+/-- log(w) < 2^width, a range check at the compile-time bound 2^width. Windows are 1 to WIN_TAB_BITS bits wide. -/
 inline_fn assertWindow (w : Word) (width : Nat) : Unit := do
-  if 1 ≤ width ∧ width ≤ 11 then
+  if 1 ≤ width ∧ width ≤ WIN_TAB_BITS then
     assert log w < 2 ^ width
   else
     assert 0 == 1  -- no window is wider than the window table covers

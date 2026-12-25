@@ -1321,9 +1321,9 @@ eq_prefix_run_rev__L9	chain	0	d76c7f65f70a	e994f0e66f31
 eq_prefix_run_rev__L9	out	0	17a5f29a100f	59d9e9dbb5e3
 eq_prefix_run_rev__L9	s0#0	0	59d9e9dbb5e3	12fd3147c3a5
 eq_prefix_run_rev__L9	src	0	7232cd7e745b	340327765efa
-exponent_tables	g_squares	0	0e57219337e9	71f9764f9de7
-exponent_tables	s2.u0.s0#0	0	89af994d1f19	63d376eed0ac
-exponent_tables	s9#0	0	f9549659d102	38eb88699169
+exponent_tables	g_squares	0	74514208519b	6a3fbfdc1cdc
+exponent_tables	s2.u0.s0#0	0	454b4b104d78	63d376eed0ac
+exponent_tables	s9#0	0	1ea5667b9122	38eb88699169
 fold_final_msg__L2	msg	0	d76c7f65f70a	340327765efa
 fold_final_msg__L2	point	0	17a5f29a100f	06d49bc88ec4
 fold_final_msg__L2	weights[0]	0	06d49bc88ec4	764bbd00d6da

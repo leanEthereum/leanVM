@@ -42,11 +42,11 @@ theorem loadHolds_gpow_iff (r : Reader) (j : ℕ) (t : E) :
   rw [Main.addr_ofK, Nat.add_zero]
   exact ⟨fun h ↦ h.2, fun h ↦ ⟨(isInK_iff _).mpr ⟨_, rfl⟩, h⟩⟩
 
-/-- **A range check's witness** at `g^e`, `e < 2^v ≤ 2^11`, is the same on memories agreeing below
+/-- **A range check's witness** at `g^e`, `e < 2^v ≤ 2^8`, is the same on memories agreeing below
 `2^11`. -/
-theorem rcWit_agree (h : LowAgree rd rd0) {e v : ℕ} (hv : v ≤ 11) (he : e < 2 ^ v) :
+theorem rcWit_agree (h : LowAgree rd rd0) {e v : ℕ} (hv : v ≤ 8) (he : e < 2 ^ v) :
     rcWit rd (gen ^ e) (wBound v) = rcWit rd0 (gen ^ e) (wBound v) := by
-  have h2 : 2 ^ v ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) hv
+  have h2 : 2 ^ v ≤ 2 ^ 11 := Nat.pow_le_pow_right (by decide) (by omega)
   have hw : wBound v = gen ^ e * gen ^ (2 ^ v - 1 - e) := by
     rw [wBound_eq hv, ← pow_add, show e + (2 ^ v - 1 - e) = 2 ^ v - 1 by omega]
   have hy : ∀ y : E, wBound v = gen ^ e * y ↔ y = gen ^ (2 ^ v - 1 - e) := by
@@ -74,7 +74,7 @@ theorem rcWit_agree (h : LowAgree rd rd0) {e v : ℕ} (hv : v ≤ 11) (he : e < 
 
 theorem gcIterVal_agree (h : LowAgree rd rd0) (b : ℕ) (w tabs : E) (i r : ℕ) :
     gcIterVal rd b w tabs i r = gcIterVal rd0 b w tabs i r := by
-  have e := rcWit_agree h (le_refl 11) (Nat.mod_lt (gcV b w i) (by norm_num : 0 < 2 ^ 11))
+  have e := rcWit_agree h (le_refl 8) (Nat.mod_lt (gcV b w i) (by norm_num : 0 < 2 ^ 8))
   rcases r with _ | _ | _ | _ | r <;> simp only [gcIterVal, e]
 
 /-- **An inline grind's honest values** are the same on memories agreeing below `2^11`. -/

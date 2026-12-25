@@ -16,7 +16,7 @@ import Mathlib.Tactic.Positivity
 # `grind_check` inlined, exact at its honest values
 
 `gcInline_exact_of_vals`: on a valuation that is the honest one (`gcVals`) on the expansion's own values, every atom of
-`gcInlineT b o w tabs` is exact on every memory: its two hints write the base-`2^11` windows of the word's low limb
+`gcInlineT b o w tabs` is exact on every memory: its two hints write the base-`2^8` windows of the word's low limb
 above bit `b`, the executor's windows (`windowsExp`), and every other atom is no hint.
 -/
 
@@ -58,17 +58,17 @@ theorem gcInline_exact_of_vals {rd0 : Reader} {σ : Val} {b o : ℕ} (hb : b ∈
       refine ⟨_, rfl, fun rd ↦ ?_⟩
     · show (((List.range (gcW b)).map fun j => V.n (2 + j)).map (gcRen o w tabs)).map σ =
         (List.range (gcW b)).map fun i ↦
-          ofK (g ^ ((LeanVM.Prover.Exec.wordNat (σ (gcRen o w tabs (.n 0))) >>> (b + i * 11)) % 2 ^ 11))
+          ofK (g ^ ((LeanVM.Prover.Exec.wordNat (σ (gcRen o w tabs (.n 0))) >>> (b + i * 8)) % 2 ^ 8))
       rw [gcRen_word, List.map_map, List.map_map]
       refine List.map_congr_left fun j hj ↦ ?_
       have hj : j < gcW b := List.mem_range.mp hj
       show σ (gcRen o w tabs (.n (2 + j))) = _
       rw [hR (2 + j) (by omega) (by unfold gcLen; omega), show 2 + j = gcW b + 2 - (gcW b - j) by omega,
         gv_win (by omega) (by omega), wordNat_window _ (by omega), gen_pow_eq_ofK, gcV,
-        show gcW b - (gcW b - j) = j by omega, Nat.mul_comm 11 j]
+        show gcW b - (gcW b - j) = j by omega, Nat.mul_comm 8 j]
     · show [σ (gcRen o w tabs (.n (gcW b + 2)))] = (List.range 1).map fun i ↦ ofK (g ^ ((LeanVM.Prover.Exec.wordNat
-        (σ (gcRen o w tabs (.n 0))) >>> (b + 11 * gcW b + i * gcTop b)) % 2 ^ gcTop b))
-      have hlt : kToNat ((σ w).limb 0) / 2 ^ (b + 11 * gcW b) < 2 ^ gcTop b := gcV_zero_lt hsum (σ w)
+        (σ (gcRen o w tabs (.n 0))) >>> (b + 8 * gcW b + i * gcTop b)) % 2 ^ gcTop b))
+      have hlt : kToNat ((σ w).limb 0) / 2 ^ (b + 8 * gcW b) < 2 ^ gcTop b := gcV_zero_lt hsum (σ w)
       simp only [List.range_one, List.map_cons, List.map_nil, Nat.zero_mul, Nat.add_zero]
       rw [hR (gcW b + 2) (by omega) (by unfold gcLen; omega), gv_top, gcRen_word, wordNat_window _ (by omega),
         Nat.mod_eq_of_lt hlt, gen_pow_eq_ofK, gcV, Nat.sub_zero]

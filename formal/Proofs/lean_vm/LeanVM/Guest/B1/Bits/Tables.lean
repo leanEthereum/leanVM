@@ -389,7 +389,7 @@ theorem splitTabs_of_expSplitTab {rd : Reader} {q : E} (h : ExpSplitTab rd q) :
 then the split tables' words. -/
 def expTabWord (o : ℕ) : E :=
   if o < 236 then expTableWords.getD o 0
-  else if o < 2284 then eOfNat (o - 236) else eOfNat (splitN (o - 2284))
+  else if o < 492 then eOfNat (o - 236) else eOfNat (splitN (o - 492))
 
 /-- **The table's size**: its `236` words, the bit windows and the two split tables
 (`WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN`), what `main`'s proofs restate as
@@ -410,26 +410,26 @@ theorem expTabAll_iff (rd : Reader) (q : E) :
     ExpTables rd q ∧ ExpWinTab rd q ∧ ExpSplitTab rd q ↔
       ∀ o < lit% expTabN, LoadHolds rd q o (expTabWord o) := by
   rw [expTables_iff_words]
-  have eLo : ∀ b n, winTabAt + splitTab + 64 * b + n = 2284 + (64 * b + n) := fun b n ↦ by
+  have eLo : ∀ b n, winTabAt + splitTab + 64 * b + n = 492 + (64 * b + n) := fun b n ↦ by
     simp only [winTabAt, splitTab]; omega
-  have eHi : ∀ b n, winTabAt + splitTab + splitTabLen + 64 * b + n = 2284 + (384 + (64 * b + n)) :=
+  have eHi : ∀ b n, winTabAt + splitTab + splitTabLen + 64 * b + n = 492 + (384 + (64 * b + n)) :=
     fun b n ↦ by simp only [winTabAt, splitTab, splitTabLen]; omega
   constructor
   · rintro ⟨h1, h2, h3⟩ o ho
     by_cases a : o < 236
     · rw [expTabWord, ite_pos' a]; exact h1 o a
-    by_cases c : o < 2284
+    by_cases c : o < 492
     · rw [expTabWord, ite_neg' a, ite_pos' c]
       have := h2 (o - 236) (by simp only [winTabBits]; omega)
       rwa [winTabAt, Nat.add_sub_cancel' (by omega)] at this
     rw [expTabWord, ite_neg' a, ite_neg' c]
-    by_cases d : o < 2668
-    · obtain ⟨b, n, hb, hn, rfl⟩ : ∃ b n, b < 6 ∧ n < 64 ∧ o = 2284 + (64 * b + n) :=
-        ⟨(o - 2284) / 64, (o - 2284) % 64, by omega, by omega, by omega⟩
+    by_cases d : o < 876
+    · obtain ⟨b, n, hb, hn, rfl⟩ : ∃ b n, b < 6 ∧ n < 64 ∧ o = 492 + (64 * b + n) :=
+        ⟨(o - 492) / 64, (o - 492) % 64, by omega, by omega, by omega⟩
       rw [Nat.add_sub_cancel_left, eOfNat_splitN_lo hb hn, ← eLo]
       exact (h3 b hb n hn).1
-    · obtain ⟨b, n, hb, hn, rfl⟩ : ∃ b n, b < 6 ∧ n < 64 ∧ o = 2284 + (384 + (64 * b + n)) :=
-        ⟨(o - 2668) / 64, (o - 2668) % 64, by omega, by omega, by omega⟩
+    · obtain ⟨b, n, hb, hn, rfl⟩ : ∃ b n, b < 6 ∧ n < 64 ∧ o = 492 + (384 + (64 * b + n)) :=
+        ⟨(o - 876) / 64, (o - 876) % 64, by omega, by omega, by omega⟩
       rw [Nat.add_sub_cancel_left, eOfNat_splitN_hi hb hn, ← eHi]
       exact (h3 b hb n hn).2
   · intro h
@@ -438,14 +438,14 @@ theorem expTabAll_iff (rd : Reader) (q : E) :
     · simp only [winTabBits] at hn
       have := h (236 + n) (by omega)
       rwa [expTabWord, ite_neg' (show ¬236 + n < 236 by omega),
-        ite_pos' (show 236 + n < 2284 by omega), Nat.add_sub_cancel_left] at this
-    · have := h (2284 + (64 * b + n)) (by omega)
-      rwa [expTabWord, ite_neg' (show ¬2284 + (64 * b + n) < 236 by omega),
-        ite_neg' (show ¬2284 + (64 * b + n) < 2284 by omega), Nat.add_sub_cancel_left,
+        ite_pos' (show 236 + n < 492 by omega), Nat.add_sub_cancel_left] at this
+    · have := h (492 + (64 * b + n)) (by omega)
+      rwa [expTabWord, ite_neg' (show ¬492 + (64 * b + n) < 236 by omega),
+        ite_neg' (show ¬492 + (64 * b + n) < 492 by omega), Nat.add_sub_cancel_left,
         eOfNat_splitN_lo hb hn, ← eLo] at this
-    · have := h (2284 + (384 + (64 * b + n))) (by omega)
-      rwa [expTabWord, ite_neg' (show ¬2284 + (384 + (64 * b + n)) < 236 by omega),
-        ite_neg' (show ¬2284 + (384 + (64 * b + n)) < 2284 by omega), Nat.add_sub_cancel_left,
+    · have := h (492 + (384 + (64 * b + n))) (by omega)
+      rwa [expTabWord, ite_neg' (show ¬492 + (384 + (64 * b + n)) < 236 by omega),
+        ite_neg' (show ¬492 + (384 + (64 * b + n)) < 492 by omega), Nat.add_sub_cancel_left,
         eOfNat_splitN_hi hb hn, ← eHi] at this
 
 /-! ## The function -/
@@ -454,12 +454,12 @@ theorem expTabAll_iff (rd : Reader) (q : E) :
 the windows, then the split tables, a word of the first then a word of the second. -/
 def etOff (t : ℕ) : ℕ :=
   if t < 34 then t else if t < 92 then t + 144 else if t < 236 then t - 58
-  else if t < 2284 then t else 2284 + ((t - 2284) / 2 + (t - 2284) % 2 * 384)
+  else if t < 492 then t else 492 + ((t - 492) / 2 + (t - 492) % 2 * 384)
 
 /-- The word body position `t` writes, folded. -/
 def etWord (t : ℕ) : ℕ :=
   if t < 236 then Bridge.getR etWordsN (etOff t) 0
-  else if t < 2284 then t - 236 else splitN ((t - 2284) / 2 + (t - 2284) % 2 * 384)
+  else if t < 492 then t - 236 else splitN ((t - 492) / 2 + (t - 492) % 2 * 384)
 
 /-- `g_squares[g^o] = w`, folded: the word at offset `etOff t`. -/
 def etBlk (t : ℕ) : List Stmt :=
@@ -487,13 +487,13 @@ theorem word_etWord (t : ℕ) : word (etWord t) 0 = expTabWord (etOff t) := by
     rw [ite_pos' a, ite_pos' e, expTableWords, List.getD_eq_getElem?_getD,
       List.getD_eq_getElem?_getD, List.getElem?_map]
     cases etWordsN[etOff t]? <;> simp [eOfNat_zero]
-  · by_cases c : t < 2284
+  · by_cases c : t < 492
     · have e : etOff t = t := by simp only [etOff]; split_ifs <;> omega
       rw [ite_neg' a, ite_pos' c, e, ite_neg' a, ite_pos' c]
-    · have e : etOff t = 2284 + ((t - 2284) / 2 + (t - 2284) % 2 * 384) := by
+    · have e : etOff t = 492 + ((t - 492) / 2 + (t - 492) % 2 * 384) := by
         simp only [etOff]; split_ifs <;> omega
       have h1 : ¬etOff t < 236 := by rw [e]; omega
-      have h2 : ¬etOff t < 2284 := by rw [e]; omega
+      have h2 : ¬etOff t < 492 := by rw [e]; omega
       rw [ite_neg' a, ite_neg' c, ite_neg' h1, ite_neg' h2, e, Nat.add_sub_cancel_left]
 
 /-- The offsets the body writes are every offset below `expTabN`, once. -/
@@ -509,11 +509,11 @@ theorem etOff_iff (rd : Reader) (q : E) :
       · exact ⟨o + 58, by omega, by simp only [etOff]; split_ifs <;> omega⟩
       by_cases c : o < 236
       · exact ⟨o - 144, by omega, by simp only [etOff]; split_ifs <;> omega⟩
-      by_cases d : o < 2284
+      by_cases d : o < 492
       · exact ⟨o, ho, by simp only [etOff]; split_ifs <;> omega⟩
-      by_cases e : o < 2668
-      · exact ⟨2284 + 2 * (o - 2284), by omega, by simp only [etOff]; split_ifs <;> omega⟩
-      · exact ⟨2284 + 2 * (o - 2668) + 1, by omega, by simp only [etOff]; split_ifs <;> omega⟩
+      by_cases e : o < 876
+      · exact ⟨492 + 2 * (o - 492), by omega, by simp only [etOff]; split_ifs <;> omega⟩
+      · exact ⟨492 + 2 * (o - 876) + 1, by omega, by simp only [etOff]; split_ifs <;> omega⟩
     exact h t ht
   · intro h t ht
     exact h _ (etOff_lt ht)

@@ -62,7 +62,7 @@ theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
     (hrd : rd = L.read) {C : CallRel}
     (hle : CallRel.Le C (coreProgram.Rel rd)) {σ : Val} : Callees rd C σ := by
   refine ⟨gcOk_of fun b hb σ o w tabs ht h ↦
-      (gcInline_sound hκ (by have : winTabBits = 11 := rfl; omega) L hrd hb ht h).1,
+      (gcInline_sound hκ (by have : winTabBits = 8 := rfl; omega) L hrd hb ht h).1,
     fun p hp a r hc ↦ (opening_message_holds p hp rd a r).mp (hle _ _ _ hc),
     fun n hn a r hc ↦ (squeeze_point_from_holds n hn rd a r).mp (hle _ _ _ hc),
     fun p hp a r ha hc ↦ by

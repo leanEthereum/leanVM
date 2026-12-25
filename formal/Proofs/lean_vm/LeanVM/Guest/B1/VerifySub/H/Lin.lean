@@ -108,9 +108,9 @@ theorem expTabAll_W : expTabAllWords.take (winTabAt + 2 ^ winTabBits) = Tables.e
   apply List.ext_getElem (by rw [Tables.length_expTableWordsW, winTabAt_eq]; simp [length_expTabAllWords, winTabBits])
   intro k h1 h2
   simp only [List.getElem_take]
-  have hk2 : k < 2284 := by simp [length_expTabAllWords, winTabBits] at h1; omega
+  have hk2 : k < 492 := by simp [length_expTabAllWords, winTabBits] at h1; omega
   rw [← List.getD_eq_getElem _ 0, expTabAllWords_getD,
-    ite_eq_left_of_eq_true _ _ (eq_true (lt_of_lt_of_le hk2 (by decide : 2284 ≤ lit% expTabN))), expTabWord]
+    ite_eq_left_of_eq_true _ _ (eq_true (lt_of_lt_of_le hk2 (by decide : 492 ≤ lit% expTabN))), expTabWord]
   by_cases hk : k < 236
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hk)]
     simp only [Tables.expTableWordsW]

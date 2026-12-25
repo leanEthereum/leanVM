@@ -346,7 +346,7 @@ def RANK_KEY_BOUND : Nat := SIZE_BITS * RANK_STRIDE
 def SIDE_TAB_AT : Nat := RANK_KEYS_AT + SIZE_BITS
 /-- a bit window's pattern by its g-power: [g^n] = n -/
 def WIN_TAB_AT : Nat := SIDE_TAB_AT + N_BLOCK_GROUPS
-def WIN_TAB_BITS : Nat := 11
+def WIN_TAB_BITS : Nat := 8
 def WIN_TAB_LEN : Nat := 2 ^ WIN_TAB_BITS
 
 /-! A byte hinted in the exponent, its value below BYTE_VALUES, reads its bits off the window table (`byte_value`), and so does the blob count (`da_verify`). -/
