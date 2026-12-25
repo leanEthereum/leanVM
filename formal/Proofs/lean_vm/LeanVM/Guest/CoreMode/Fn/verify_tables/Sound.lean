@@ -57,8 +57,8 @@ theorem vtStC_inst_of (hQ : VtQAll) {r : PRef} (hr : r.Ok) {I : Inst}
         σ (.n (val% «verify_tables» "stream")) * Protocol.Verifier.gen ^ (p + 6 + 3 * n) := by
       rw [vt_cur5 hH hn34 hgn, e5]; ring
     have hcE : B1.Tables.nColEvals = 204 := rfl
-    have hcap : (8192 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
-    refine ⟨0, 8192, p + 6 + 3 * n + c.off, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
+    have hcap : (4096 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
+    refine ⟨0, 4096, p + 6 + 3 * n + c.off, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
       CoreMode.rep_const hcap, Nat.zero_le _, by rw [hcE] at hroom; omega, ?_⟩
     obtain ⟨cb, co⟩ := c
     simp only at hcb
@@ -99,7 +99,7 @@ theorem st_vt_of (hQ : VtQAll) {r : PRef} (hr : r.Ok) {I : Inst}
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_tables_loop0» σ bufs kids) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + val% «verify_tables» "stream") < maxCells ∧
       σ (.n (val% «verify_tables_loop0» "s1#0")) = refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q ∧
-      q + 3 ≤ 8192 := by
+      q + 3 ≤ 4096 := by
   obtain ⟨a, jj, n, q, hhd, ha22, -, -, hjn, -, hld, hroom⟩ := vtLQ_all_of hQ hr I hI σ bufs kids ht
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn' = fn% «verify_tables_loop0» := Option.some.inj (hf'.symm.trans find_l10)

@@ -77,7 +77,7 @@ theorem vk_inst (hQ : VkQAll) {r : PRef} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hn : fn.id = fn_idx% «verify_keccak») :
-    ∃ τ p, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkWords τ ≤ 8192 ∧ (∀ v e, vkE τ v = some e → vw σ v = gen ^ e) ∧
+    ∃ τ p, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkWords τ ≤ 4096 ∧ (∀ v e, vkE τ v = some e → vw σ v = gen ^ e) ∧
       (∀ s < 12, vw σ (vkCurs.getD s 0) = vw σ (val% «verify_keccak» "stream") *
         gen ^ (p + 1 + (s + 1) * (83 + 2 * (τ - 3)))) ∧
       vw σ CoreMode.vkOpen = vw σ (val% «verify_keccak» "stream") *
@@ -127,7 +127,7 @@ cursor `p + 1 + s·(83 + 2y)` words into its stream (`vkLayer`'s third value), `
 theorem vk_layer_cur (hQ : VkQAll) {r : PRef} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node fn_idx% «verify_keccak» σ bufs kids) :
-    ∃ p τ, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkWords τ ≤ 8192 ∧ σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 3) / 8) ∧
+    ∃ p τ, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkWords τ ≤ 4096 ∧ σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 3) / 8) ∧
       σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((τ - 3) % 8) ∧ ∀ s < 12, σ (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.1) =
         σ (.n (val% «verify_keccak» "stream")) * gen ^ (p + 1 + s * (83 + 2 * (τ - 3))) := by
   obtain ⟨p, τ, e1, e2, hτ9, hτ28, hroom⟩ := hQ r hr I hI σ bufs kids ht
@@ -290,7 +290,7 @@ theorem vkQC_inst (hQ : VkQAll) {r : PRef} (hr : r.Ok) {I : Inst}
     simp only [vkQC, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨hn, rfl⟩, h⟩ := h
     obtain ⟨τ, p, h9, h28, hroom, -, hcur, hop⟩ := vk_inst hQ hr hI ht hf hn
-    have hcap : (8192 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
+    have hcap : (4096 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
     obtain ⟨cb, co⟩ := c
     -- the cell `[x]·g^co`
     obtain ⟨x, rfl, h⟩ : ∃ x, cb = [(x, 1)] ∧
@@ -302,10 +302,10 @@ theorem vkQC_inst (hQ : VkQAll) {r : PRef} (hr : r.Ok) {I : Inst}
         · subst hk; exact ⟨x, rfl, h⟩
         · simp [hk] at h
       · simp at h
-    -- `x` is the stream times `g^k`, `k + co < 8192`
-    suffices H : ∃ k, vw σ x = vw σ (val% «verify_keccak» "stream") * gen ^ k ∧ k + co < 8192 by
+    -- `x` is the stream times `g^k`, `k + co < 4096`
+    suffices H : ∃ k, vw σ x = vw σ (val% «verify_keccak» "stream") * gen ^ k ∧ k + co < 4096 by
       obtain ⟨k, hk, hkr⟩ := H
-      refine ⟨0, 8192, k + co, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num), CoreMode.rep_const hcap,
+      refine ⟨0, 4096, k + co, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num), CoreMode.rep_const hcap,
         Nat.zero_le _, hkr, ?_⟩
       simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, pow_one, mul_one, one_mul, hk,
         ← Value.gen_pow_eq_ofK, addressOfIndex]
@@ -332,7 +332,7 @@ theorem vkL_cur (hQ : VkQAll) {r : PRef} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node fn_idx% «verify_keccak_loop0» σ bufs kids) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧
-      σ (.n (val% «verify_keccak_loop0» "cur")) = refMem r.img (a + vkD) * gen ^ q ∧ q + 2 ≤ 8192 := by
+      σ (.n (val% «verify_keccak_loop0» "cur")) = refMem r.img (a + vkD) * gen ^ q ∧ q + 2 ≤ 4096 := by
   obtain ⟨a, j, n, q, hhd, haD, h0, -, hjn, -, hld, hroom⟩ :=
     vkLQ_all hr hQ (layRet_all _) I hI σ bufs kids ht
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht

@@ -26,11 +26,11 @@ def layCur (fn : Fn) : Option ℕ :=
   else bif fn.id == fn_idx% «keccak_layer__L1» then some (val% «keccak_layer__L1» "cursor@2") else none
 
 /-- **`keccak_layer`'s family** (`EndExec.LayQ`): a read `c < 36` words past its last record's cursor, one of its
-stream's, parameter `stream`'s `[0, 8192)`; its pack rounds' words `e(step_g), e(rem_g) < n`, `32 ≤ n`; either under branch
+stream's, parameter `stream`'s `[0, 4096)`; its pack rounds' words `e(step_g), e(rem_g) < n`, `32 ≤ n`; either under branch
 conditions (`EndExec.layQC_inst`). -/
 def layQC (fn : Fn) : CRes → Bool
   | .sub c q => (layCur fn).any (fun v ↦ decide (c.bases = [(v, 1)])) && decide (c.off < 36) &&
-      decide (q = ⟨⟨[(valf% «keccak_layer» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩)
+      decide (q = ⟨⟨[(valf% «keccak_layer» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩)
   | .lt (.val x) (.num n) => (layCur fn).isSome &&
       (Nat.beq x (valf% «keccak_layer» "step_g") || Nat.beq x (valf% «keccak_layer» "rem_g")) && decide (32 ≤ n) &&
       decide (n < capE)

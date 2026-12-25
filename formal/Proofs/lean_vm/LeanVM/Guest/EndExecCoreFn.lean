@@ -92,7 +92,7 @@ def StLoopOk (c : FnId × ℕ × ℕ × ℕ) : Prop :=
     ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn →
         ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + c.2.1 < maxCells ∧
-        σ (.n c.2.2.1) = refMem r.img (a + c.2.1) * gen ^ q ∧ q + c.2.2.2 ≤ 8192
+        σ (.n c.2.2.1) = refMem r.img (a + c.2.1) * gen ^ q ∧ q + c.2.2.2 ≤ 4096
 
 /-- **A ghost family specialization's reads** (`CoreMode.mlK`) at every honest instance: its header names its caller's
 frame `a`, at whose cell `2` as its ghost word its reads (`CoreMode.mlSub`) hold. -/

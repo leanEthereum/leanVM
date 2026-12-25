@@ -659,12 +659,12 @@ CM_LOOPS = R.table('CM_LOOPS') or {}
 
 
 def st_sub(k, c):
-    """`CoreMode.stSub`: a stream-cursor loop's read `[v]·g^c`, `c < S`, a cell of the run `[ghost₀]·[0, 8192)`, or
+    """`CoreMode.stSub`: a stream-cursor loop's read `[v]·g^c`, `c < S`, a cell of the run `[ghost₀]·[0, 4096)`, or
     None."""
     p = ST_LOOPS.get(I.callee(k)) or ST_LOOPS.get(k)
     if p is None or tuple(c[0]) != ((p[1], 1),) or not c[1] < p[2]:
         return None
-    return ('sub', c, ((((I.GB, 1),), 0), 1, ('num', 0), ('num', 8192)))
+    return ('sub', c, ((((I.GB, 1),), 0), 1, ('num', 0), ('num', 4096)))
 
 
 def rc_pts(k, r):

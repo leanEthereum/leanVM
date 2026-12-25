@@ -69,13 +69,13 @@ theorem glQC_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     obtain rfl : fn = fnV := Option.some.inj (hf.symm.trans hfV)
     obtain ⟨e21, -, e77⟩ := gl_cursS hp ho hm hf hpar' hb' hw hh
       (holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) fn.body id (fun _ h ↦ h) hbK) h3 h4 h5 hsl
-    have hcap : (8192 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
+    have hcap : (4096 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
     obtain ⟨cb, co⟩ := c
     have key : ∀ (v k : ℕ), σ (.n v) = σ (.n (valf% «gkr_layer» "stream")) * Protocol.Verifier.gen ^ q * Protocol.Verifier.gen ^ k →
-        q + k + co < 8192 → cb = [(v, 1)] → (CRes.sub ⟨cb, co⟩ ⟨⟨[(valf% «gkr_layer» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩).Holds σ := by
+        q + k + co < 4096 → cb = [(v, 1)] → (CRes.sub ⟨cb, co⟩ ⟨⟨[(valf% «gkr_layer» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩).Holds σ := by
       intro v k hvk hk hcb
       subst hcb
-      refine ⟨0, 8192, q + k + co, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
+      refine ⟨0, 4096, q + k + co, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
         CoreMode.rep_const hcap, Nat.zero_le _, by omega, ?_⟩
       simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, vw, pow_one, mul_one, one_mul, hvk,
         ← Value.gen_pow_eq_ofK, addressOfIndex]
@@ -122,7 +122,7 @@ theorem st_gl {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProg
     {p o : ℕ} (hp : p < 4) (ho : o < 2) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node (B1.Tables.glLoopName p o) σ bufs kids) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + valf% «gkr_layer» "stream") < maxCells ∧
-      σ (.n (valf% «gkr_layer» «_loop0» "cur")) = refMem r.img (a + (2 + valf% «gkr_layer» "stream")) * gen ^ q ∧ q + 32 ≤ 8192 := by
+      σ (.n (valf% «gkr_layer» «_loop0» "cur")) = refMem r.img (a + (2 + valf% «gkr_layer» "stream")) * gen ^ q ∧ q + 32 ≤ 4096 := by
   obtain ⟨a, k, m, q, hhd, ha8, -, -, hkm, -, hld, hroom⟩ := glLQ_all hr I hI p hp o ho σ bufs kids ht
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain ⟨fn, hf, -, hb⟩ := gl_fnIs_loops p hp o ho

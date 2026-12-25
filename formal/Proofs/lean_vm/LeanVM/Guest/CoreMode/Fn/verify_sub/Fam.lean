@@ -37,7 +37,7 @@ def vsLes : List (ℕ × ℕ × ℕ) :=
   [(val% «verify_sub» "kb[7]", val% «verify_sub» "g_zc_n", 0), (val% «verify_sub» "tau_keccak_g", val% «verify_sub» "g_zc_n", 0),
     (val% «verify_sub» "gmv", val% «verify_sub» "size_sel", 20)]
 
-/-- `verify_sub`'s cursors in its stream `[stream]·[0, 8192)`, each with room for `208` words. -/
+/-- `verify_sub`'s cursors in its stream `[stream]·[0, 4096)`, each with room for `208` words. -/
 def vsCurs : List ℕ :=
   [val% «verify_sub» "cursor@1", val% «verify_sub» "cursor@2", val% «verify_sub» "cursor@3"]
 
@@ -91,12 +91,12 @@ inside its stream, a run within `208` words past a cursor inside it (`vsRoom`), 
 (`EndExec.vsExp_inst`). -/
 def vsExp (fn : Fn) : CRes → Bool
   | .lt a b => fn.id == fn_idx% «verify_sub» && vsLt a b
-  | .sub c q => fn.id == fn_idx% «verify_sub» && decide (q = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) &&
+  | .sub c q => fn.id == fn_idx% «verify_sub» && decide (q = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) &&
       (match c.bases with
         | [(x, 1)] => vsCurs.contains x
         | _ => false) && decide (c.off < 208)
   | .subR q r => fn.id == fn_idx% «verify_sub» &&
-      decide (r = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) && (vsRoom q).any (· < 208)
+      decide (r = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) && (vsRoom q).any (· < 208)
   | .under _ r => vsExp fn r
   | _ => false
 

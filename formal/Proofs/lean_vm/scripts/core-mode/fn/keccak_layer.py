@@ -16,9 +16,9 @@ STREAM, PACK = valf('keccak_layer', 'stream'), (valf('keccak_layer', 'step_g'), 
 
 def sub(k, c):
     """`CoreMode.laySt`: a read `c` words past its last record's cursor, `c < 36`, one of its stream's
-    `[stream]·[0, 8192)`."""
+    `[stream]·[0, 4096)`."""
     if k in LAY_CUR and c[0] == ((LAY_CUR[k], 1),) and c[1] < 36:
-        return ('sub', c, ((((STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)))
+        return ('sub', c, ((((STREAM, 1),), 0), 1, ('num', 0), ('num', 4096)))
     return None
 
 
@@ -56,7 +56,7 @@ def _loop(bound, rounds, prev, point, step):
         range(2 + LOOP_PARAMS), 2 + LOOP_PARAMS, [],
         pre=[cell(KR_CAP * s, [(2, 1), (rounds, 1)]) for s in range(KR_SLOTS)],
         preR=[run(cell(0, [(prev, 1)]), x, b, step, q) for q in range(step)] +
-        ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + STREAM), fs],
+        ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 4096), 1, 0⟩' % (2 + STREAM), fs],
         term=['(%s, %s)' % (x, b)],
         postL=[run(cell(0, [(rounds, 1)]), x, b, 1, KR_CAP * s + 1) for s in range(KR_SLOTS)] +
         [run(cell(0, [(point, 1)]), x, b, step, q) for q in range(step)],
@@ -88,7 +88,7 @@ def _hp(k, q, d, bs=()):
 def _layer1():
     point = [run(_hp(0, 9, 2), num(0), ex(7), 8, q) for q in range(8)]
     out_point = [run(_hp(0, 10, 2), num(0), ex(7), 8, q) for q in range(8)]
-    tab = [run(cell(0, [(12, 1)]), num(0), num(8192), 1, 0)]
+    tab = [run(cell(0, [(12, 1)]), num(0), num(4096), 1, 0)]
     return sig(
         range(13), None, [13, 14],
         pre=[cell(k, [(5, 1)]) for k in range(48)] + [cell(k, [(9, 1)]) for k in list(range(4)) + list(range(6, 22))] +

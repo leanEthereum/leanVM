@@ -226,4 +226,4 @@ pub(super) const MU_CAP: usize = 40;
 const _: () = assert!(verifier::MAX_STACKED_LOG < MU_CAP);
 /// The scalars of a child's proof the guest reads, zero-padded to it: one definition, which `placeholder_map` compiles
 /// in and `gen_verify` admits against.
-pub(super) const STREAM_CAP: usize = 8192;
+pub(super) const STREAM_CAP: usize = 4096;

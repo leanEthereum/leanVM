@@ -29,7 +29,7 @@ Completeness assumes two hypotheses beside `NodeRelation`, each a precise predic
   (`GuestLimits`), which the budget gives.
 * **`ChildrenOk bytecode iv w`, every child one the guest accepts** (`AcceptableChild`,
   `LeanVM/Guest/AcceptableChild.lean`): besides `NodeRelation`'s conditions, a child's stack log at
-  least `20` and its proof sending at most `8192` scalars, both of which `NodeRelation`'s acceptance
+  least `20` and its proof sending at most `4096` scalars, both of which `NodeRelation`'s acceptance
   gives (`Child/Accepted.lean`); its openings agree (the guest writes each level's Merkle cap once,
   opens every query in position order and ties its path to the one before it, so two openings of one
   query step meeting at a node of the tree must give it one digest, and two at one position must be

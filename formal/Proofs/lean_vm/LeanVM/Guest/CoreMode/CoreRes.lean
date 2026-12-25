@@ -61,7 +61,7 @@ ghost words (`CRes.holds_congr`). One family names a ghost:
   its caller's table, the run `[ghost₀]·g^(4j+d)` below the exponent of its parameter `limit` (its ghost the
   caller's cell `2`), its shape and its soundness its function's own (`FnReg.mlLoops`, `EndExec.MlLoopOk`).
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
-  `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame)
+  `[ghost₀]·[0, 4096)` (its ghosts the caller's stream and frame)
   (`EndExecCoreSt`).
 
 Each function's own families, read off its own data, are in its own modules (`CoreMode/Fn/<f>/Fam.lean`, registered in
@@ -407,11 +407,11 @@ def stLoops : List (FnId × ℕ × ℕ × ℕ) := FnReg.stLoops
 /-- A stream-cursor loop's `(D, v, S)`. -/
 def stK (fn : Fn) : Option (ℕ × ℕ × ℕ) := stLoops.lookup fn.id
 
-/-- **A read past a stream cursor** (`st`): the cell `[v]·g^c`, `c < S`, a cell of the run `[ghost₀]·[0, 8192)` (its
+/-- **A read past a stream cursor** (`st`): the cell `[v]·g^c`, `c < S`, a cell of the run `[ghost₀]·[0, 4096)` (its
 ghost the caller's stream). -/
 def stSub (fn : Fn) : CRes → Bool
   | .sub c q => (stK fn).any fun p ↦ decide (c.bases = [(p.2.1, 1)]) && Nat.blt c.off p.2.2 &&
-      decide (q = ⟨⟨[(GB, 1)], 0⟩, 1, .num 0, .num 8192⟩)
+      decide (q = ⟨⟨[(GB, 1)], 0⟩, 1, .num 0, .num 4096⟩)
   | _ => false
 
 /-! ## The gap walk's frame loops -/

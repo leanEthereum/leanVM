@@ -45,7 +45,7 @@ theorem layCur_inst (hL : LayQAll) {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈
     (hf : coreProgram.find? f = some fn) {v : ℕ} (hv : CoreMode.layCur fn = some v) :
     ∃ p y, σ (.n (valf% «keccak_layer» "step_g")) = Protocol.Verifier.gen ^ (y / B1.VerifySub.krStep) ∧
       σ (.n (valf% «keccak_layer» "rem_g")) = Protocol.Verifier.gen ^ (y % B1.VerifySub.krStep) ∧ y < 32 ∧
-      σ (.n v) = σ (.n (valf% «keccak_layer» "stream")) * Protocol.Verifier.gen ^ (p + 47 + 2 * y) ∧ p + 83 + 2 * y ≤ 8192 := by
+      σ (.n v) = σ (.n (valf% «keccak_layer» "stream")) * Protocol.Verifier.gen ^ (p + 47 + 2 * y) ∧ p + 83 + 2 * y ≤ 4096 := by
   have hn : ∃ first < 2, fn.id = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + 1031 := by
     simp only [CoreMode.layCur, Bool.cond_eq_ite, beq_iff_eq] at hv
     split_ifs at hv with h0 h1
@@ -76,8 +76,8 @@ theorem layQC_inst (hL : LayQAll) {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ 
     simp only [CoreMode.layQC, Bool.and_eq_true, decide_eq_true_eq, Option.any_eq_true] at h
     obtain ⟨⟨⟨v, hv, hcb⟩, hco⟩, rfl⟩ := h
     obtain ⟨p, y, -, -, -, hcur, hroom⟩ := layCur_inst hL hr hI ht hf hv
-    have hcap : (8192 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
-    refine ⟨0, 8192, p + 47 + 2 * y + c.off, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
+    have hcap : (4096 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
+    refine ⟨0, 4096, p + 47 + 2 * y + c.off, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
       CoreMode.rep_const hcap, Nat.zero_le _, by omega, ?_⟩
     obtain ⟨cb, co⟩ := c
     simp only at hcb
@@ -123,7 +123,7 @@ theorem st_keccak (hL : LayQAll) {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ h
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {first : ℕ} (hfi : first < 2) (rem : Bool) (hn : f = stLoop first rem) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + valf% «keccak_layer» "stream") < maxCells ∧
-      σ (loopCur rem) = refMem r.img (a + (2 + valf% «keccak_layer» "stream")) * gen ^ q ∧ q + stStep rem ≤ 8192 := by
+      σ (loopCur rem) = refMem r.img (a + (2 + valf% «keccak_layer» "stream")) * gen ^ q ∧ q + stStep rem ≤ 4096 := by
   obtain ⟨a, j, n, q, hhd, ha13, -, -, hjn, -, hld, hroom⟩ := loopQ_all hr hL I hI f σ bufs kids ht first hfi rem hn
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')

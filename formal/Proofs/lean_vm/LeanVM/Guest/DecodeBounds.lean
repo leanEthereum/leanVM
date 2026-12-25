@@ -30,7 +30,7 @@ The decoder's obligations holding (`DecoderObligations`, `Guest/EndFinal.lean`):
 * `decoderExplains_decode`: `decode`'s decodings explain the public input (`guest_knowledge`);
 * **`encode_decode_length_le`**: on a valid execution, the encoding of `decode`'s decoding
   has at most `outBound κ = 25557746 + 11916 · 2^κ` numbers;
-* `kid_scalars_le`: on a valid execution, each child's `verify_sub` frame read at most `8192`
+* `kid_scalars_le`: on a valid execution, each child's `verify_sub` frame read at most `4096`
   scalars;
 * `decoderInput_length_le`: the decoder's input, the program and the execution, at most
   `6815747 + 3 · 2^κ` numbers.
@@ -46,7 +46,7 @@ witness `decWitN`, so its length is a sum of:
 * the children, at most `32`, each a statement whose claims lie in the two regions of the coverage
   table (`kidSlots`, at most `2^κ` slots together), a claim, and a proof, a number a byte: the
   deferring verifier's typed run accepts what the child's frame read
-  (`guest_children_typed`), so the bytes are at most `24` a scalar of at most `8192`
+  (`guest_children_typed`), so the bytes are at most `24` a scalar of at most `4096`
   (`DecodeR.length_childBytes_le`) and the openings' (`DecodeR.phasesBytes`), at most `569136`
   whatever the frames hold (`proofBytesTab_le`, by evaluation over the `44` sizes and rates: one
   opening a sampled query, a level-0 leaf of at most `127` words, a deeper one of `2 I`, a path of
@@ -564,17 +564,17 @@ theorem valid_counts (hD : DecoderObligations) {input : PublicInput} {t : Execut
   validCounts_of hv.1.2.1 (DecodeR.mainFacts_valid hD hv)
 
 /-- **Each child's read is accepted**, in the form the bounds take: on a valid execution, at
-`decode`'s readers (`decode_eq`), the proof of child `c` is at most `24 * 8192 + 569136` bytes,
-and its frame read at most `8192` scalars. -/
+`decode`'s readers (`decode_eq`), the proof of child `c` is at most `24 * 4096 + 569136` bytes,
+and its frame read at most `4096` scalars. -/
 theorem kid_bounds (hD : DecoderObligations) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) {c : ℕ}
     (hc : c < nKids (End.mainValWith t.memory.read)) :
     (VerifySub.vsBytesOf bytecode t.memory.read (kidFrame t.memory.read
       (End.mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
-      (Located.replayFrameV t.memory)).length ≤ 24 * 8192 + 569136 ∧
+      (Located.replayFrameV t.memory)).length ≤ 24 * 4096 + 569136 ∧
     (VerifySub.vsPiOf t.memory.read (kidFrame t.memory.read
       (End.mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
-      (Located.replayFrameV t.memory)).scalars.length ≤ 8192 := by
+      (Located.replayFrameV t.memory)).scalars.length ≤ 4096 := by
   obtain ⟨claim, pi, iv, st', hrun, hst⟩ := guest_children_typed hD hv hc
   have h1 := DecodeR.length_childBytes_le hrun
   have h2 := DecodeR.typed_scalars_le hrun
@@ -583,21 +583,21 @@ theorem kid_bounds (hD : DecoderObligations) {input : PublicInput} {t : Executio
     (fun k ↦ Located.replayFrameV t.memory (canonIndex k)) VerifySub.cursorLen).1
   rw [vsPiOfN_eq] at h3
   rw [hst, List.length_nil] at h2
-  have hcap : LeanVM.Guest.Coverage.childStreamCap = 8192 := rfl
+  have hcap : LeanVM.Guest.Coverage.childStreamCap = 4096 := rfl
   exact ⟨by unfold VerifySub.vsBytesOf; omega, by omega⟩
 
-/-- **On a valid execution, each child's `verify_sub` frame read at most `8192` scalars.** -/
+/-- **On a valid execution, each child's `verify_sub` frame read at most `4096` scalars.** -/
 public theorem kid_scalars_le (hD : DecoderObligations) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) {c : ℕ}
     (hc : c < nKids (End.mainValWith t.memory.read)) :
     (VerifySub.vsPiOf t.memory.read (kidFrame t.memory.read
       (End.mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
-      (Located.replayFrameV t.memory)).scalars.length ≤ 8192 :=
+      (Located.replayFrameV t.memory)).scalars.length ≤ 4096 :=
   (kid_bounds hD hv hc).2
 
 /-- **The decoder's output is short**: on a valid execution of the guest, the decoding's encoding
 has at most `outBound κ = 25557746 + 11916 · 2^κ` numbers. Each child's proof is at most
-`24 * 8192 + 569136` bytes: the deferring verifier's typed run accepts what the child's frame read
+`24 * 4096 + 569136` bytes: the deferring verifier's typed run accepts what the child's frame read
 (`guest_children_typed`). -/
 public theorem encode_decode_length_le (hD : DecoderObligations) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
@@ -620,7 +620,7 @@ public theorem encode_decode_length_le (hD : DecoderObligations) {input : Public
   have hp : ∀ c < nKids (mainValWith t.memory.read),
       (kidBytesN bytecode t.memory.read (Vn (fn_idx% verify_sub)
         (subArgs t.memory.read (mainValWith t.memory.read) c) []) Vn cl).length ≤
-          24 * 8192 + 569136 := by
+          24 * 4096 + 569136 := by
     intro c hc'
     have h1 := congrArg (fun l : List Child ↦ l[c]?) hkids
     change ((List.range _).map _)[c]? = ((List.range _).map _)[c]? at h1

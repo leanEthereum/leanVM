@@ -71,7 +71,7 @@ theorem ownW_le (hbl : bytecode.length = 2 ^ 23)
   have hd := S.d_bounds hbl
   have hτ := S.tau_bounds hbl
   have hn : S.nT ≤ 30 := S.nT_le hbl
-  have hcap : Coverage.childStreamCap = 8192 := by decide +kernel
+  have hcap : Coverage.childStreamCap = 4096 := by decide +kernel
   have hq : qkeccakSlotBits = 6 := by decide +kernel
   have hct : S.ctab.length = 64 := by
     rw [ChildSegs.ctab, ringCoefficients_length (by simp [S.rchs_length, ringMapWidth])

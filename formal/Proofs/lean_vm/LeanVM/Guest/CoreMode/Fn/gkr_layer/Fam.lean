@@ -40,11 +40,11 @@ def glCurs : List (FnId × List (ℕ × ℕ)) :=
     (fn_idx% «gkr_layer__L3_L1», [(valf% «gkr_layer» "layer_cur", 24), (val% «gkr_layer__L3_L1» "tcur", 16)])]
 
 /-- **`gkr_layer`'s family** (`EndExec.GlQ`): a read `c` words past one of its cursors (`glCurs`), below its count, one
-of its stream's, parameter `stream`'s `[0, 8192)`, either under branch conditions (`EndExec.glQC_inst`). -/
+of its stream's, parameter `stream`'s `[0, 4096)`, either under branch conditions (`EndExec.glQC_inst`). -/
 def glQC (fn : Fn) : CRes → Bool
   | .sub c q => (glCurs.lookup fn.id).any (fun cs ↦ match c.bases with
       | [(x, 1)] => cs.any fun p ↦ Nat.beq p.1 x && Nat.blt c.off p.2
-      | _ => false) && decide (q = ⟨⟨[(valf% «gkr_layer» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩)
+      | _ => false) && decide (q = ⟨⟨[(valf% «gkr_layer» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩)
   | .under _ r => glQC fn r
   | _ => false
 

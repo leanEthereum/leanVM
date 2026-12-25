@@ -60,7 +60,7 @@ def digitGroup : Nat := 4
 def lxWindow : Nat := 8
 
 /-- The guest's `STREAM_CAP`: the scalars a child's proof sends are zero-padded to it. -/
-def streamCap : Nat := 8192
+def streamCap : Nat := 4096
 
 /-- The guest's `QW`: the bits of a query position it dispatches on at a time. -/
 def queryWindowBits : Nat := 6

@@ -112,7 +112,7 @@ stream, `table_rows`. -/
 def vsHeadT : List Stmt :=
   [vsAlloc 6 Tables.nClaims] ⧺ padRunT 7 ⧺
   [permA [.n (val% «verify_sub» "iv_0"), .n (val% «verify_sub» "iv_1"), .n (val% «verify_sub» "pi_0"), .n (val% «verify_sub» "pi_1"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")] (vRun 12 13) 8,
-    vsAlloc 25 8192, .atom (.hint (.witness "stream" (.heap (.n (val% «verify_sub» "stream")) 0 8192))), vsAlloc 26 Tables.nTables]
+    vsAlloc 25 4096, .atom (.hint (.witness "stream" (.heap (.n (val% «verify_sub» "stream")) 0 4096))), vsAlloc 26 Tables.nTables]
 
 /-- Announced word `k`'s value. -/
 def vsRB (k : ℕ) : ℕ := 27 + 9 * k + 13 * (k / 4)

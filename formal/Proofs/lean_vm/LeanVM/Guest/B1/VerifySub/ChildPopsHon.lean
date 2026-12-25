@@ -87,9 +87,9 @@ theorem vsPops_honest {rd : Reader} {σ : Val} {lm : ℕ} {stream : List E} {hs 
     (hm3 : ReadsAt rd (σ (.n (val% «verify_sub» "dims_g"))) (vsDimsW lm hs))
     (hst : stream.length ≤ Coverage.childStreamCap) (hl : hs.length = 6) :
     vsPops rd σ = [("stream", vsStreamW stream), ("table_logs", hs.map Hints.count)] := by
-  have hw : (vsStreamW stream).length = 8192 := by
+  have hw : (vsStreamW stream).length = 4096 := by
     simp only [vsStreamW, List.length_append, List.length_replicate]
-    have : Coverage.childStreamCap = 8192 := rfl
+    have : Coverage.childStreamCap = 4096 := rfl
     omega
   rw [vsPops, heap_words hm1 (by omega), heap_words hm3 (by simp [vsDimsW, hl, Tables.nTables]), List.drop_zero,
     List.take_of_length_le (by omega)]
@@ -98,7 +98,7 @@ theorem vsPops_honest {rd : Reader} {σ : Val} {lm : ℕ} {stream : List E} {hs 
 theorem vsStreamW_ne_nil (stream : List E) : vsStreamW stream ≠ [] := by
   intro h
   have e := congrArg List.length h
-  have : Coverage.childStreamCap = 8192 := rfl
+  have : Coverage.childStreamCap = 4096 := rfl
   simp only [vsStreamW, List.length_append, List.length_replicate, List.length_nil] at e
   omega
 
