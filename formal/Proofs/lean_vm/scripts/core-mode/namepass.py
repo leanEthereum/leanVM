@@ -176,18 +176,23 @@ def atoms_of(key):
 
 
 def nz_of(key):
-    """`EndExec.nzOf`: the registry's nonzero values of the function of stable name `key` (`FnReg.nzs`) and an
-    `mlNames` specialization's region (`.n 1`)."""
+    """`EndExec.nzOf`: the registry's nonzero values of the function of stable name `key` (`FnReg.nzs`) and the
+    region (`.n 1`) of a gap walk's last step, `child_claim_list_mono_last__L{k}_L{cells}` (every list's `monoLast`). A function's `nzs` is read from its `Data.lean` (`fnrules.lean_def`),
+    or, where that is no literal `lean_def` reads, by its rule file's hook `nzs(key)`, which reads the values off the
+    bodies."""
     import glob
     import fnrules
     import re
     out = []
     for p in sorted(glob.glob(os.path.join(fnrules.OWNDIR, '*', 'Data.lean'))):
         if re.search(r'^def nzs\b', open(p, encoding='utf-8').read(), re.M):
-            out += [v for f, v in fnrules.lean_def(os.path.basename(os.path.dirname(p)), 'Data', 'nzs') if f == key]
-    ml = os.path.join(fnrules.GUEST, 'B1', 'Digest', 'MonoDefs.lean')
-    m = re.search(r'^def mlNames : List FnId :=\s*\[([^\]]*)\]', open(ml, encoding='utf-8').read(), re.M)
-    if key in re.findall(r'fn_idx% «([^»]+)»', m.group(1)):
+            f = os.path.basename(os.path.dirname(p))
+            hook = getattr(fnrules.MODS.get(f), 'nzs', None)
+            if callable(hook):
+                out += hook(key) or []
+            else:
+                out += [v for g, v in fnrules.lean_def(f, 'Data', 'nzs') if g == key]
+    if key in fnrules.shapes('child_claim_list_mono_last'):
         out.append(1)
     return out
 

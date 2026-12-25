@@ -28,6 +28,10 @@ open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
+set_option linter.concreteInstances false
+
+variable [Compiled.Cpl.GuestChecks]
+
 variable {input : PublicInput} {t : Execution guestProgram}
 
 /-- **Each chain cell the decoder reads holds `g^A`, `A ≤ PCS_MAX_OPENINGS`**: the cells of

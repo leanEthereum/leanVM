@@ -283,6 +283,31 @@ def fact(EM, base):
 
 
 SEM_XPRE = {_k: (lambda _k=_k: _xpre(_k)) for _k in fnrules.shapes('pcs_path')} if SEMANTIC else {}
+
+
+def nzs(key):
+    """`CoreMode.Own.pcs_path.nzs` of the specialization of stable name `key` (`namepass.nz_of`), read off its body: the
+    other factor of each back-solved product that no nonzero constant or nonzero product gives. A merge whose parting
+    bit is neither the lowest nor the top one of its window has one, the power of `g` it divides the window by. `None`
+    for a function that is no `pcs_path`."""
+    if key not in fnrules.shapes('pcs_path'):
+        return None
+    import namepass
+
+    class Divisors(namepass.Pass):
+        def __init__(self):
+            super().__init__((0, 1 << 60), ())
+            self.out = []
+
+        def atom(self, S, K, a):
+            if a[0] == 'mul':
+                d, x, y = a[1:]
+                self.out += [q for p, q in ((x, y), (y, x)) if not self.has(S, p) and q not in K and d not in K]
+            return super().atom(S, K, a)
+    params, body, _ = namepass.BD.core_fn(namepass.BD.core_texts()[key])
+    p = Divisors()
+    p.block(p.adds((((0, 0), None), frozenset()), params), frozenset(), body)
+    return sorted(set(p.out))
 if not SEMANTIC:
     del sub, ghost, fam, fact, arm_range
 

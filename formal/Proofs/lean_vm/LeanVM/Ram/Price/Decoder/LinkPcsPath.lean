@@ -169,7 +169,7 @@ theorem walkedAtP_fit (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i : ℕ) {
     omega
   unfold walkedAtP
   exact pathWitnessR_fit T d L ((logGTR_lt d _ hpos).trans hT) hw _
-    (LeanVM.Guest.Value.kToNat_lt _) (length_leafRowR_le T d L i _)
+    (LeanVM.Core.Value.kToNat_lt _) (length_leafRowR_le T d L i _)
 
 /-- As many walked paths by products as asked. -/
 theorem length_walkedsP (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
@@ -240,7 +240,7 @@ private theorem length_pathFrames_le4 (T : CellTabs) (d : Dict) (L : MemoryImage
 private theorem siteWords_le' (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a : Array ℕ}
     (ha : Small a) {k n : ℕ} (hk : k + n < 2 ^ 63) :
     siteWordsC.price d L fo a k n ≤ n * (cW + 2625) + 1270 := by
-  have h1 := siteRun_le ha hk
+  have h1 := siteRun_le ha.s hk
   have h2 := fwList_le h fo (siteRun a k n) fun c hc ↦ mem_siteRun_lt ha hc
   rw [length_siteRun] at h2
   rw [siteWordsC.price_eq, length_fwList, length_siteRun]
@@ -605,14 +605,14 @@ theorem leafRowR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     leafRowRC.price T d L i fo ≤ 64 * (cW + 2625) + 28000 := by
   have h0 : pcsLanes0 ≤ 64 := by decide
   have h1 : pcsRowCells ≤ 48 := by decide
-  have a1 := siteRun_le hT.pcsLeaf0Row (k := 0) (n := pcsLanes0) (by omega)
+  have a1 := siteRun_le hT.pcsLeaf0Row.s (k := 0) (n := pcsLanes0) (by omega)
   have a2 := fwList_le h fo (siteRun T.pcsLeaf0Row 0 pcsLanes0) fun c hc ↦
     mem_siteRun_lt hT.pcsLeaf0Row hc
   have a3 := Sharp.map_le (fun x : E ↦ x.limb 0) (fun x ↦ leafRowRC.lam0.price x + capture 0)
     (c := 0) (fwList d L fo (siteRun T.pcsLeaf0Row 0 pcsLanes0)) fun x _ ↦ by
       rw [leafRowRC.lam0.price_eq]; link_norm; link_omega
   have a4 : pcsLanes0 * (cW + 1400) ≤ 64 * (cW + 1400) := Nat.mul_le_mul_right _ h0
-  have b1 := siteRun_le hT.pcsLeaf1Row (k := 0) (n := pcsRowCells) (by omega)
+  have b1 := siteRun_le hT.pcsLeaf1Row.s (k := 0) (n := pcsRowCells) (by omega)
   have b2 := fwList_le h fo (siteRun T.pcsLeaf1Row 0 pcsRowCells) fun c hc ↦
     mem_siteRun_lt hT.pcsLeaf1Row hc
   have b3 := pathRowOfWords_le (fwList d L fo (siteRun T.pcsLeaf1Row 0 pcsRowCells))
