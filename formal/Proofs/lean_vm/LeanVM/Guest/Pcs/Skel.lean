@@ -42,13 +42,18 @@ open LeanVM.Guest.B1.Whir (WhirEnd)
 
 /-! ## The fold rounds -/
 
+/-- A proof of work before a program prepends its operation to the program's skeleton. -/
+private theorem skelP_grind {α : Type} {bits : ℕ} {k : VerifierProgram α} {sk : List Op}
+    {Q : α → Prop} (hk : SkelP k sk Q) : SkelP (.grind bits k) (.grind bits :: sk) Q :=
+  ⟨fun _ ↦ SkelAt.grind (hk.1 []), fun b hb ↦ by cases hb with | grind _ h => exact hk.2 b h⟩
+
 /-- The skeleton of a proof of work of `bits` bits. -/
 theorem skel_grindProofOfWork (bits : ℕ) :
     SkelP (VerifierProgram.grindProofOfWork bits) (skGrind bits) fun _ ↦ True := by
   unfold VerifierProgram.grindProofOfWork skGrind
   split
   · exact SkelP.ret trivial
-  · exact SkelP.grind (SkelP.ret trivial)
+  · exact skelP_grind (SkelP.ret trivial)
 
 /-- The skeleton of one fold round: the round's two coefficients, the grind, the challenge. -/
 def skFoldRound (bits : ℕ) : List Op := skRound 3 false ++ skGrind bits ++ [Op.sample]
