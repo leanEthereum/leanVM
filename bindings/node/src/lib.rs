@@ -1,5 +1,5 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::{mpsc, Arc, Mutex, PoisonError};
+use std::sync::{mpsc, Arc};
 use std::thread;
 
 use lean_pq::{pcs, sphincs, vrf, xmss, Message};
@@ -329,17 +329,14 @@ impl Aggregate {
 
 #[napi]
 pub struct PcsCommitted {
-    /// `None` once opened.
-    inner: Arc<Mutex<Option<pcs::Committed>>>,
-    variables: usize,
-    commitment: pcs::Commitment,
+    inner: Arc<pcs::Committed>,
 }
 
 #[napi]
 impl PcsCommitted {
     #[napi]
     pub fn commitment(&self) -> Buffer {
-        self.commitment.to_vec().into()
+        self.inner.commitment().to_vec().into()
     }
 
     #[napi(ts_return_type = "Promise<PcsOpening>")]
@@ -348,7 +345,6 @@ impl PcsCommitted {
             env,
             PcsOpenTask {
                 committed: self.inner.clone(),
-                variables: self.variables,
                 point: point.to_vec(),
             },
         )
@@ -369,16 +365,13 @@ impl Task for PcsCommitTask {
 
     fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
         Ok(PcsCommitted {
-            variables: output.variables(),
-            commitment: output.commitment(),
-            inner: Arc::new(Mutex::new(Some(output))),
+            inner: Arc::new(output),
         })
     }
 }
 
 pub struct PcsOpenTask {
-    committed: Arc<Mutex<Option<pcs::Committed>>>,
-    variables: usize,
+    committed: Arc<pcs::Committed>,
     point: Vec<u8>,
 }
 
@@ -387,22 +380,7 @@ impl Task for PcsOpenTask {
     type JsValue = PcsOpening;
 
     fn compute(&mut self) -> Result<Self::Output> {
-        // Checked before the commitment is taken: a refused point leaves it to open.
-        let expected = pcs::point_len(self.variables);
-        if self.point.len() != expected {
-            return Err(api_error(lean_pq::Error::InvalidPcsPoint {
-                expected,
-                actual: self.point.len(),
-            }));
-        }
-        // The lock is released before the opening is proven.
-        let committed = self
-            .committed
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-            .ok_or_else(|| api_error(lean_pq::Error::PcsOpened))?;
-        committed.open(&self.point).map_err(api_error)
+        self.committed.open(&self.point).map_err(api_error)
     }
 
     fn resolve(&mut self, _: Env, (claim, opening): Self::Output) -> Result<Self::JsValue> {

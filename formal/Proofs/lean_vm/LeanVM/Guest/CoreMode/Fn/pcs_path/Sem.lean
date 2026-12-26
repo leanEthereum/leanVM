@@ -19,6 +19,7 @@ import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Guest.B1.Pcs.PathCommon
 import LeanVM.Guest.B1.Pcs.Walk
 import LeanVM.Guest.B1.Opening.WalkPath
+import LeanVM.Guest.B1.Common.PopsSeg
 import LeanVM.Core.Lemmas
 import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
@@ -77,7 +78,7 @@ theorem dispatch_idx_walk {x : V} {fs : List FnId} {args rets : List V} :
   | s :: ss, es, h, hd => by
     obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall h
     rcases List.mem_cons.mp hd with rfl | hd
-    · obtain ⟨a, ha, hx, rfl⟩ := pick_fall_idx fs 0 h1
+    · obtain ⟨a, ha, hx, rfl⟩ := Memory.pick_fall fs 0 h1
       exact ⟨a, ha, by rw [hx, Nat.zero_add], List.mem_append_left _ (List.mem_singleton_self _)⟩
     · obtain ⟨a, ha, hx, he⟩ := dispatch_idx_walk h2 hd
       exact ⟨a, ha, hx, List.mem_append_right _ he⟩

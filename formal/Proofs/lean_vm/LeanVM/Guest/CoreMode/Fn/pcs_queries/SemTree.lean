@@ -11,6 +11,7 @@ public import LeanVM.Guest.CoreMode.Fam.PcsRecDefs
 public import LeanVM.Guest.B1.Pcs.Tree
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
+import LeanVM.Guest.B1.Common.PopsSeg
 import LeanVM.Core.Memory.Straight
 import LeanVM.Core.Value.Bits
 
@@ -61,7 +62,7 @@ theorem call_idx_walk {g : FnId} {args rets : List V} :
       rcases call_mem_walk hs hw he with hc | ⟨x, fs, hd, -⟩
       · exact .inl (List.mem_cons.mpr (.inl (List.mem_singleton.mp hc)))
       · obtain rfl := List.mem_singleton.mp hd
-        obtain ⟨a, ha, hx, rfl⟩ := pick_fall_idx fs 0 h1
+        obtain ⟨a, ha, hx, rfl⟩ := Memory.pick_fall fs 0 h1
         rw [List.mem_singleton, Ev.call.injEq] at he
         exact .inr ⟨x, fs, a, ha, List.mem_cons_self, by rw [hx, Nat.zero_add], he.1⟩
     · rcases call_idx_walk (flatC_cons hF) h2 he with h | ⟨x, fs, a, ha, h, hx, hg⟩

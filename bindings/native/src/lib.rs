@@ -7,7 +7,6 @@ use std::cell::RefCell;
 use std::ffi::c_int;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::{self, NonNull};
-use std::sync::{Mutex, PoisonError};
 
 pub const LPQ_OK: c_int = 0;
 pub const LPQ_ERROR: c_int = 1;
@@ -37,12 +36,7 @@ pub struct AggregateHandle(Aggregate);
 /// Opaque ownership handle. Bindings only ever pass its address back to this library.
 pub struct VrfKeyHandle(vrf::Key);
 /// Opaque ownership handle. Bindings only ever pass its address back to this library.
-pub struct PcsCommittedHandle {
-    commitment: pcs::Commitment,
-    variables: usize,
-    /// `None` once opened.
-    committed: Mutex<Option<pcs::Committed>>,
-}
+pub struct PcsCommittedHandle(pcs::Committed);
 
 fn set_error(message: impl Into<String>) {
     LAST_ERROR.with(|error| *error.borrow_mut() = message.into());
@@ -866,22 +860,20 @@ pub unsafe extern "C" fn lpq_pcs_commit(
         if words.is_null() {
             return Err("words must not be null".to_owned());
         }
-        let mut copy = vec![0u64; word_count];
+        let mut copy: Vec<u64> = Vec::new();
+        copy.try_reserve_exact(word_count)
+            .map_err(|_| format!("cannot allocate a copy of {word_count} words"))?;
         // SAFETY: `words` is non-null, and the C ABI requires it to point to `word_count` readable
-        // 64-bit words, which are `8 * word_count <= 2^35` bytes. They are copied as bytes, so
-        // `words` needs no alignment, into a buffer of that many words, which it cannot overlap.
+        // 64-bit words. They are copied as bytes, so `words` needs no alignment, into the capacity
+        // reserved for that many words, which it cannot overlap and which is then initialized.
         ptr::copy_nonoverlapping(
             words.cast::<u8>(),
             copy.as_mut_ptr().cast::<u8>(),
             8 * word_count,
         );
+        copy.set_len(word_count);
         let committed = pcs::commit(copy).map_err(|e| e.to_string())?;
-        let handle = PcsCommittedHandle {
-            commitment: committed.commitment(),
-            variables,
-            committed: Mutex::new(Some(committed)),
-        };
-        put_handle(out, handle);
+        put_handle(out, PcsCommittedHandle(committed));
         Ok(())
     })
 }
@@ -893,7 +885,7 @@ pub unsafe extern "C" fn lpq_pcs_committed_commitment(
 ) -> c_int {
     ffi(|| {
         let committed = handle(committed, "leanPCS commitment")?;
-        put_buffer(out, committed.commitment.to_vec())
+        put_buffer(out, committed.0.commitment().to_vec())
     })
 }
 
@@ -907,27 +899,12 @@ pub unsafe extern "C" fn lpq_pcs_committed_open(
 ) -> c_int {
     ffi(|| {
         let committed = handle(committed, "leanPCS commitment")?;
-        // Every argument is checked before the commitment is taken, so that a refused call leaves
-        // it to open.
+        // Checked before the commitment opens, so that a refused call leaves it to open.
         if claim.is_null() || opening.is_null() {
             return Err("buffer output pointer must not be null".to_owned());
         }
-        let expected = pcs::point_len(committed.variables);
-        if point_len != expected {
-            return Err(lean_pq::Error::InvalidPcsPoint {
-                expected,
-                actual: point_len,
-            }
-            .to_string());
-        }
         let point = bytes(point, point_len, "point")?;
-        let taken = committed
-            .committed
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
-        let taken = taken.ok_or_else(|| lean_pq::Error::PcsOpened.to_string())?;
-        let (opened, proof) = taken.open(point).map_err(|e| e.to_string())?;
+        let (opened, proof) = committed.0.open(point).map_err(|e| e.to_string())?;
         put_buffer(claim, opened.to_bytes())?;
         put_buffer(opening, proof)
     })

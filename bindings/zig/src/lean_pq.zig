@@ -91,7 +91,7 @@ pub const Claim = extern struct {
 /// A leanPCS claim and the opening that proves it: what `PcsCommitted.open` returns and what
 /// `Aggregate.create` takes. A claim is the version byte 1, `n`, the commitment (64 bytes), the
 /// point (`24 n`) and the value (24), its last bytes.
-pub const PcsClaimOpening = struct {
+pub const PcsOpening = struct {
     claim: []const u8,
     opening: []const u8,
 };
@@ -341,8 +341,8 @@ pub fn vrfVerify(root: VrfRoot, slot: u64, proof: *const VrfProof) Error!void {
     try checkVerification(c.lpq_vrf_verify(&root, root.len, slot, proof, proof.len));
 }
 
-/// A leanPCS commitment to `2^n` words, which opens once. It holds the words and their encoding,
-/// about `40 * 2^n` bytes and more, until it is opened or `deinit`ed.
+/// A leanPCS commitment to `2^n` words, which opens once. It holds the words and their encoding
+/// until it is opened or `deinit`ed.
 pub const PcsCommitted = struct {
     handle: *c.lpq_pcs_committed,
 
@@ -372,7 +372,7 @@ pub const PcsCommitted = struct {
     /// a later call is `error.NativeFailure`. A point of another length is `error.NativeFailure` too
     /// and leaves it unopened. If `allocator` fails after the proof, the commitment is opened and
     /// the result is lost.
-    pub fn open(self: *const PcsCommitted, allocator: std.mem.Allocator, point: []const u8) (Error || std.mem.Allocator.Error)!PcsClaimOpening {
+    pub fn open(self: *const PcsCommitted, allocator: std.mem.Allocator, point: []const u8) (Error || std.mem.Allocator.Error)!PcsOpening {
         var claim_output: c.lpq_buffer = .{ .data = null, .len = 0 };
         var opening_output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_pcs_committed_open(self.handle, bytesPtr(point), point.len, &claim_output, &opening_output));
@@ -418,14 +418,14 @@ pub const Aggregate = struct {
     /// Verifies the raw signatures and leanPCS openings, then proves the union of their claims and
     /// statements and the children's. At least one input is required. Children are neither consumed
     /// nor retained. Each entry of `pcs` is one statement: 1 to `pcs_max_claims_per_statement`
-    /// claims with their openings, in order, `pcs_max_raw_openings` openings in all; pass `&.{}` for
-    /// none. The result proves the statement of each list (`pcsStatement`). `pcs` is encoded in
-    /// memory of `std.heap.c_allocator`.
+    /// claims with their openings, in order, at most `pcs_max_raw_openings` openings in all; pass
+    /// `&.{}` for none. The result proves the statement of each list (`pcsStatement`). `pcs` is
+    /// encoded in memory of `std.heap.c_allocator`.
     pub fn create(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
-        pcs: []const []const PcsClaimOpening,
+        pcs: []const []const PcsOpening,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
         return createWith(children, xmss, sphincs, pcs, null);
     }
@@ -438,7 +438,7 @@ pub const Aggregate = struct {
         sphincs: []const SphincsSignedMessage,
         xmss_claims: []const Claim,
         sphincs_claims: []const Claim,
-        pcs: []const []const PcsClaimOpening,
+        pcs: []const []const PcsOpening,
         pcs_statements: []const PcsStatement,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
         return createWith(children, xmss, sphincs, pcs, .{ xmss_claims, sphincs_claims, pcs_statements });
@@ -448,7 +448,7 @@ pub const Aggregate = struct {
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
-        pcs: []const []const PcsClaimOpening,
+        pcs: []const []const PcsOpening,
         only: ?struct { []const Claim, []const Claim, []const PcsStatement },
     ) (Error || std.mem.Allocator.Error)!Aggregate {
         if (children.len > max_children) return error.TooManyChildren;

@@ -20,10 +20,13 @@
 //! functions of the words.
 
 use std::fmt;
+use std::sync::{Mutex, PoisonError};
 
 use lean_vm::lean_pcs::{self, PcsClaim, E};
 
-use crate::aggregate::{memory, on_library_thread, on_own_thread, start, Proving};
+use crate::aggregate::{
+    lock, memory, on_library_thread, on_own_thread, release_freed, start, Proving,
+};
 use crate::Error;
 
 /// The fewest variables of a committed polynomial: a commitment binds at least `2^16` words.
@@ -37,7 +40,7 @@ pub const MAX_CLAIMS_PER_STATEMENT: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
 /// The most raw openings one aggregation takes, over all its statements: a statement of the most
 /// claims fits one aggregation. The size budget admits fewer beside other inputs.
-pub const MAX_RAW_OPENINGS: usize = MAX_CLAIMS_PER_STATEMENT;
+pub const MAX_RAW_OPENINGS: usize = lean_pcs::MAX_RAW_PCS_OPENINGS;
 
 /// The version of a claim's bytes, their first byte.
 pub const VERSION: u8 = lean_pcs::VERSION;
@@ -116,16 +119,26 @@ pub fn commit(words: Vec<u64>) -> Result<Committed, Error> {
         let committed = lean_pcs::commit(words);
         Ok(Committed {
             variables,
-            committed,
+            commitment: commitment_bytes(&committed.commitment()),
+            unopened: Mutex::new(Some(committed)),
         })
     })
 }
 
-/// Committed words and the prover's state for one opening. It holds the words and their encoding:
-/// drop it or open it to free them.
+fn commitment_bytes(commitment: &lean_pcs::Commitment) -> Commitment {
+    let mut bytes = [0; COMMITMENT_LEN];
+    bytes[..ROOT_LEN].copy_from_slice(&commitment.root.0);
+    bytes[ROOT_LEN..].copy_from_slice(&element_bytes(commitment.ood));
+    bytes
+}
+
+/// Committed words and the prover's state for one opening. It holds the words and their encoding
+/// until it is opened or dropped, and its commitment for as long as it lives.
 pub struct Committed {
     variables: usize,
-    committed: lean_pcs::Committed,
+    commitment: Commitment,
+    /// `None` once opened.
+    unopened: Mutex<Option<lean_pcs::Committed>>,
 }
 
 impl Committed {
@@ -138,25 +151,23 @@ impl Committed {
     /// Returns the public commitment.
     #[must_use]
     pub fn commitment(&self) -> Commitment {
-        let commitment = self.committed.commitment();
-        let mut bytes = [0; COMMITMENT_LEN];
-        bytes[..ROOT_LEN].copy_from_slice(&commitment.root.0);
-        bytes[ROOT_LEN..].copy_from_slice(&element_bytes(commitment.ood));
-        bytes
+        self.commitment
     }
 
     /// Opens the committed polynomial at `point`, `n` elements, and returns the claim, which
-    /// carries the value there, and the opening that proves it. A commitment opens once: commit
-    /// again for another point.
+    /// carries the value there, and the opening that proves it. A commitment opens once: the call
+    /// frees the words and their encoding, and a later one fails. Commit again for another point.
     ///
     /// The opening runs on the library's thread, as [`commit`] does.
     ///
     /// # Errors
     ///
-    /// - Fails when the point is not `24 n` bytes long.
+    /// - Fails when the point is not `24 n` bytes long: the commitment is then still to open.
+    /// - Fails with [`Error::PcsOpened`] once a call has opened the commitment, or failed in one of
+    ///   the two ways below.
     /// - Fails in a process forked while or after its parent started the pool.
     /// - Fails when the library's thread does not start.
-    pub fn open(self, point: &[u8]) -> Result<(Claim, Vec<u8>), Error> {
+    pub fn open(&self, point: &[u8]) -> Result<(Claim, Vec<u8>), Error> {
         let (coordinates, rest) = point.as_chunks::<ELEMENT_LEN>();
         if coordinates.len() != self.variables || !rest.is_empty() {
             return Err(Error::InvalidPcsPoint {
@@ -165,12 +176,24 @@ impl Committed {
             });
         }
         let point: Vec<E> = coordinates.iter().map(element).collect();
+        let committed = lock(&self.unopened).take().ok_or(Error::PcsOpened)?;
         on_library_thread(move || {
             start(0)?;
             let _proving = Proving(memory());
-            let (claim, opening) = lean_pcs::open(self.committed, &point);
+            let (claim, opening) = lean_pcs::open(committed, &point);
             Ok((Claim(claim), opening))
         })
+    }
+}
+
+impl Drop for Committed {
+    fn drop(&mut self) {
+        let unopened = self.unopened.get_mut();
+        // Unopened, the words are freed here, outside a prover call.
+        if let Some(committed) = unopened.unwrap_or_else(PoisonError::into_inner).take() {
+            drop(committed);
+            release_freed();
+        }
     }
 }
 

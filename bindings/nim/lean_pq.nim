@@ -67,7 +67,7 @@ type
   VrfProof* = array[VrfProofLen, byte]
   PcsCommitment* = array[PcsCommitmentLen, byte]
   PcsStatement* = array[PcsStatementLen, byte]
-  PcsClaimOpening* = tuple[claim: seq[byte], opening: seq[byte]]
+  PcsOpening* = tuple[claim: seq[byte], opening: seq[byte]]
     ## A claim and the opening that proves it: the result of `open`, and a raw input to
     ## `LeanPqAggregate.init`.
 
@@ -504,14 +504,18 @@ doAssert lpqPcsMaxClaimsPerStatement == PcsMaxClaimsPerStatement,
   "the header's LPQ_PCS_MAX_CLAIMS_PER_STATEMENT"
 doAssert lpqPcsMaxRawOpenings == PcsMaxRawOpenings, "the header's LPQ_PCS_MAX_RAW_OPENINGS"
 
-func addLength(buffer: var seq[byte], length: int) =
+func addLength(buffer: var seq[byte], length: int): Result[void, string] =
   ## A length or a count as the bridge reads it: 4 bytes, little-endian.
+  if uint64(length) > uint64(high(uint32)):
+    return err("a leanPCS length or count of " & $length & " does not fit 32 bits")
   for shift in [0, 8, 16, 24]:
     buffer.add byte((uint32(length) shr shift) and 0xff'u32)
+  ok()
 
-func addPrefixed(buffer: var seq[byte], data: openArray[byte]) =
-  buffer.addLength(data.len)
+func addPrefixed(buffer: var seq[byte], data: openArray[byte]): Result[void, string] =
+  ? buffer.addLength(data.len)
   buffer.add data
+  ok()
 
 proc pcsCommit*(words: openArray[uint64]): Result[PcsCommitted, string] =
   ## Commits to `2^n` words, `16 <= n <= 32` (`2^16` to `2^32` words), which it copies. Bit `i` of a
@@ -531,7 +535,7 @@ proc commitment*(committed: PcsCommitted): Result[PcsCommitment, string] =
   ? check(lpqPcsCommittedCommitment(handle, addr buffer))
   takeArray[PcsCommitmentLen](buffer, "leanPCS commitment")
 
-proc open*(committed: PcsCommitted, point: openArray[byte]): Result[PcsClaimOpening, string] =
+proc open*(committed: PcsCommitted, point: openArray[byte]): Result[PcsOpening, string] =
   ## Opens the committed polynomial at `point`, `n` elements of 24 bytes. The claim ends with the
   ## value there. A commitment opens once; a point of another length is refused and leaves it to open.
   let handle = ? committed.nativeHandle()
@@ -561,7 +565,7 @@ proc pcsStatement*(claims: openArray[seq[byte]]): Result[PcsStatement, string] =
   ## repeats. It checks no opening.
   var encoded: seq[byte]
   for claim in claims:
-    encoded.addPrefixed(claim)
+    ? encoded.addPrefixed(claim)
   var buffer: LpqBuffer
   ? check(lpqPcsStatement(bytesPtr(encoded), csize_t(encoded.len), addr buffer))
   takeArray[PcsStatementLen](buffer, "leanPCS statement")
@@ -602,7 +606,7 @@ proc create(
     only: bool,
     xmssClaims: openArray[LeanPqClaim] = [],
     sphincsClaims: openArray[LeanPqClaim] = [],
-    pcs: openArray[seq[PcsClaimOpening]] = [],
+    pcs: openArray[seq[PcsOpening]] = [],
     pcsStatements: openArray[PcsStatement] = [],
 ): Result[LeanPqAggregate, string] =
   if children.len > MaxAggregateChildren:
@@ -619,10 +623,10 @@ proc create(
     sphincsClaimsPtr = if sphincsClaims.len == 0: nil else: cast[ptr byte](addr sphincsClaims[0])
   var encoded: seq[byte]
   for statement in pcs:
-    encoded.addLength(statement.len)
+    ? encoded.addLength(statement.len)
     for (claim, opening) in statement:
-      encoded.addPrefixed(claim)
-      encoded.addPrefixed(opening)
+      ? encoded.addPrefixed(claim)
+      ? encoded.addPrefixed(opening)
   let statementsPtr =
     if pcsStatements.len == 0: nil else: cast[ptr byte](addr pcsStatements[0])
   var handle: ptr LpqAggregate
@@ -652,7 +656,7 @@ proc init*(
     children: openArray[LeanPqAggregate] = [],
     xmss: openArray[XmssSignedMessage] = [],
     sphincs: openArray[SphincsSignedMessage] = [],
-    pcs: openArray[seq[PcsClaimOpening]] = [],
+    pcs: openArray[seq[PcsOpening]] = [],
 ): Result[LeanPqAggregate, string] =
   ## Verifies the raw signatures and leanPCS openings, then proves the union of their claims and
   ## statements and the children's. At least one input is required. Children are neither consumed
@@ -669,7 +673,7 @@ proc initOnly*(
     sphincs: openArray[SphincsSignedMessage] = [],
     xmssClaims: openArray[LeanPqClaim] = [],
     sphincsClaims: openArray[LeanPqClaim] = [],
-    pcs: openArray[seq[PcsClaimOpening]] = [],
+    pcs: openArray[seq[PcsOpening]] = [],
     pcsStatements: openArray[PcsStatement] = [],
 ): Result[LeanPqAggregate, string] =
   ## `init`, but the result proves exactly `xmssClaims`, `sphincsClaims` and `pcsStatements`, in

@@ -41,6 +41,7 @@ namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile (climbWithHash)
 open LeanPcs
 
 @[expose] public section

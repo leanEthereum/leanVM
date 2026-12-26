@@ -49,9 +49,9 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 - An aggregation refuses more than 32 children, and a node that weighs more than `200000`: `8200` a child, `16` a leanXMSS signature's claim, `100` a leanSPHINCS one, `12500` a raw leanPCS opening, `1` a child's claim or statement. At most 24 children fit, and at most 16 raw openings.
 - `setup(threads)`, before the first aggregation, leanPCS commitment or `warm_memory`, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism. Proofs, leanPCS commitments and leanPCS openings run one at a time per process.
 - `set_low_memory(true)` lowers the peak memory and slows proving, except on macOS on Apple silicon, where it changes nothing. It is off by default.
-- When the build leaves a faster tier unused on this CPU, the first aggregation prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
-- Memory returns to the kernel 12 seconds after the last aggregation, leanPCS commitment or leanPCS opening ends. One starting within those 12 seconds reuses it, and the 12 seconds count again from its end.
-- `warm_memory(bytes)` prepares memory so that the next aggregation runs faster. The memory stays until 12 seconds after that aggregation. Pass about that aggregation's peak memory. Warming more than the free memory can get the process killed. It does nothing on Windows.
+- When the build leaves a faster tier unused on this CPU, the prover's start prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
+- Memory returns to the kernel 12 seconds after the last aggregation, leanPCS commitment or leanPCS opening ends, or after a leanPCS commitment is released unopened. One starting within those 12 seconds reuses it, and the 12 seconds count again from its end.
+- `warm_memory(bytes)` prepares memory so that the next aggregation runs faster. The memory stays until 12 seconds after the next aggregation, leanPCS commitment or leanPCS opening ends. Pass about that aggregation's peak memory. Warming more than the free memory can get the process killed. It does nothing on Windows.
 
 ## leanPCS
 
@@ -85,7 +85,7 @@ Words are unsigned 64-bit integers, bit `i` of a word its coefficient of `x^i` i
 | statement | 40 | the hash of a list of claims |
 
 - A claim's value is its last 24 bytes. A verifier that holds a commitment, a point and a value builds the claim from them.
-- `commit` refuses a number of words that is not `2^n` with `16 <= n <= 32`, and `open` a point that is not `24 n` bytes. A commitment opens once: commit again for another point. It holds the words and their encoding until it is opened or released.
+- `commit` refuses a number of words that is not `2^n` with `16 <= n <= 32`, and `open` a point that is not `24 n` bytes. A commitment opens once: commit again for another point. It holds the words, 8 bytes each, and their encoding besides until it is opened or released: a commitment larger than the free memory can get the process killed.
 - `verify` refuses bytes that are not a claim, and an opening that does not prove the claim.
 - A statement keeps the order and the repeats of its claims: `[a, b]`, `[b, a]` and `[a, a]` are three statements. It takes 1 to 16 claims.
 - `aggregate` takes the statements it adds, each a list of 1 to 16 claims with their openings, at most 16 openings in all and fewer beside other inputs ([Proving](#proving)). It verifies each opening before proving and names one that does not verify by its statement and its index there. The result proves the statement of each list and its children's statements, not the claims: keep the claims to check a statement against them.

@@ -139,8 +139,8 @@ func TestPcs(t *testing.T) {
 	}
 
 	// Aggregation: openings alone.
-	first, second := PcsOpenedClaim{c1, o1}, PcsOpenedClaim{c2, o2}
-	leaf, err := AggregateSignatures(nil, nil, nil, [][]PcsOpenedClaim{{first, second}})
+	first, second := PcsOpening{c1, o1}, PcsOpening{c2, o2}
+	leaf, err := AggregateSignatures(nil, nil, nil, [][]PcsOpening{{first, second}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestPcs(t *testing.T) {
 		t.Fatal(err)
 	}
 	mixed, err := AggregateSignatures(
-		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, [][]PcsOpenedClaim{{first}},
+		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, [][]PcsOpening{{first}},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -223,18 +223,18 @@ func TestPcs(t *testing.T) {
 	}
 
 	// Raw openings are verified, and the limits refused, before any proving.
-	sixteen := make([]PcsOpenedClaim, 16)
+	sixteen := make([]PcsOpening, 16)
 	for i := range sixteen {
 		sixteen[i] = first
 	}
 	for _, check := range []struct {
-		pcs  [][]PcsOpenedClaim
+		pcs  [][]PcsOpening
 		want string
 	}{
-		{[][]PcsOpenedClaim{{first}, {second, {c1, tampered}}}, "leanpq: leanPCS opening 1 of statement 1 does not verify"},
-		{[][]PcsOpenedClaim{sixteen, {second}}, "leanpq: aggregation takes at most 16 raw leanPCS openings, got 17"},
-		{[][]PcsOpenedClaim{append(sixteen[:16:16], first)}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 17"},
-		{[][]PcsOpenedClaim{{}}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 0"},
+		{[][]PcsOpening{{first}, {second, {c1, tampered}}}, "leanpq: leanPCS opening 1 of statement 1 does not verify"},
+		{[][]PcsOpening{sixteen, {second}}, "leanpq: aggregation takes at most 16 raw leanPCS openings, got 17"},
+		{[][]PcsOpening{append(sixteen[:16:16], first)}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 17"},
+		{[][]PcsOpening{{}}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 0"},
 	} {
 		refused, err := AggregateSignatures(nil, nil, nil, check.pcs)
 		refused.Close()

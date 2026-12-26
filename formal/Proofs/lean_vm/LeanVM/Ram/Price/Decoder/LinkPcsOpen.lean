@@ -545,14 +545,6 @@ theorem digestAtLanesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (p : E) :
   link_norm
   link_omega
 
-private theorem length_flatMap_elementBytes (xs : List E) :
-    (xs.flatMap LeanPcs.elementBytes).length = 24 * xs.length := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    rw [List.flatMap_cons, List.length_append, ih, LeanPcs.elementBytes_length, List.length_cons]
-    omega
-
 /-- **A claim's bytes**: the commitment's `64`, then `24` a coordinate of the point and the
 value's. -/
 theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (ood : E)
@@ -591,14 +583,14 @@ theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (o
     exact LeanPcs.digestBytes_length root
   have l2 : (point.map LeanPcs.elementBytes).flatten.length = 24 * point.length := by
     rw [← List.flatMap_def]
-    exact length_flatMap_elementBytes point
+    exact LeanPcs.length_flatMap_elementBytes point
   rw [l1, List.length_map, Vector.length_toList] at f1
   rw [l2, List.length_map] at f2
   rw [Vector.length_toList] at m1
   rw [Guest.DecodeR.length_toBytes] at r1 r2
   rw [LeanPcs.digestBytes_length] at a1
   simp only [List.length_append, List.length_cons, List.length_nil, LeanPcs.digestBytes_length,
-    LeanPcs.elementBytes_length, length_flatMap_elementBytes] at a2 a3 a4
+    LeanPcs.elementBytes_length, LeanPcs.length_flatMap_elementBytes] at a2 a3 a4
   rw [claimBytesLC.price_eq]
   simp only [wordBytesOnto_price]
   bound_ops

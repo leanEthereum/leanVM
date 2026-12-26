@@ -141,8 +141,7 @@ pub enum Error {
     #[error("leanPCS opening does not verify")]
     PcsVerify,
 
-    /// A leanPCS commitment was opened a second time. [`Committed::open`](crate::pcs::Committed::open)
-    /// consumes its commitment: a binding that keeps it behind a handle returns this.
+    /// A leanPCS commitment was opened a second time: `pcs::Committed::open` opens once.
     #[error("this leanPCS commitment is already opened")]
     PcsOpened,
 

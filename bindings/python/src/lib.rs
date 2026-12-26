@@ -1,5 +1,4 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::{Mutex, PoisonError};
 
 use lean_pq::{pcs, sphincs, vrf, xmss, Message};
 use pyo3::buffer::PyUntypedBuffer;
@@ -270,16 +269,13 @@ fn pcs_claim(bytes: &[u8]) -> PyResult<pcs::Claim> {
 
 #[pyclass(name = "PcsCommitted", frozen, module = "py_lean_pq")]
 struct PyPcsCommitted {
-    /// `None` once opened.
-    inner: Mutex<Option<pcs::Committed>>,
-    commitment: pcs::Commitment,
-    variables: usize,
+    inner: pcs::Committed,
 }
 
 #[pymethods]
 impl PyPcsCommitted {
     fn commitment<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
-        PyBytes::new(py, &self.commitment)
+        PyBytes::new(py, &self.inner.commitment())
     }
 
     /// Opens at `point`, `24 n` bytes, and returns `(claim, opening)`. A commitment opens once.
@@ -288,21 +284,7 @@ impl PyPcsCommitted {
         py: Python<'py>,
         point: &[u8],
     ) -> PyResult<(Bound<'py, PyBytes>, Bound<'py, PyBytes>)> {
-        // Checked before the commitment is taken: a wrong length leaves it to open.
-        let expected = pcs::point_len(self.variables);
-        if point.len() != expected {
-            return Err(api_error(lean_pq::Error::InvalidPcsPoint {
-                expected,
-                actual: point.len(),
-            }));
-        }
-        let committed = self
-            .inner
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-            .ok_or_else(|| api_error(lean_pq::Error::PcsOpened))?;
-        let (claim, opening) = native(py, move || committed.open(point))?.map_err(api_error)?;
+        let (claim, opening) = native(py, || self.inner.open(point))?.map_err(api_error)?;
         Ok((
             PyBytes::new(py, &claim.to_bytes()),
             PyBytes::new(py, &opening),
@@ -328,12 +310,8 @@ fn pcs_commit(py: Python<'_>, words: &Bound<'_, PyAny>) -> PyResult<PyPcsCommitt
         // Copied while the GIL is held: the caller may write to the buffer once it is released.
         buffer.as_typed::<u64>()?.to_vec(py)?
     };
-    let committed = native(py, move || pcs::commit(words))?.map_err(api_error)?;
-    Ok(PyPcsCommitted {
-        commitment: committed.commitment(),
-        variables: committed.variables(),
-        inner: Mutex::new(Some(committed)),
-    })
+    let inner = native(py, move || pcs::commit(words))?.map_err(api_error)?;
+    Ok(PyPcsCommitted { inner })
 }
 
 /// Raises `LeanPqError` if `opening` does not prove `claim`.

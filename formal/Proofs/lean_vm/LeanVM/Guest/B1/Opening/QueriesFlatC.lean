@@ -15,9 +15,10 @@ public import LeanVM.Guest.B1.Common.Basic
 
 `opening_queries`' blocks are atoms, `match`es of atom arms (a position's walk, `walk_path` inline),
 calls and dispatches (a level-0 row's, on `zeros`). `FlatC ss`: every statement is an atom, a
-`match` of atom arms, a call or a dispatch (`flatCb`, `flatC_of_all`). `holdsList_flatC`: such a block holds exactly when every
+`match` of atom arms, a call or a dispatch. `holdsList_flatC`: such a block holds exactly when every
 statement does (`StmtOkC C`: a call holds in the call relation `C`, a dispatch on `g^j` calls its
-`j`-th function), then `next`.
+`j`-th function), then `next`. `flatCb` is `FlatC`'s `Bool` check of a statement, `flatC_of_all`
+its soundness.
 -/
 
 namespace LeanVM.Guest.B1
@@ -63,6 +64,7 @@ def flatCb : Stmt → Bool
     | _ => false
   | _ => false
 
+/-- A block whose statements all pass `flatCb` is flat with calls. -/
 theorem flatC_of_all {ss : List Stmt} (h : ss.all flatCb = true) : FlatC ss := fun s hs ↦ by
   have hb := List.all_eq_true.mp h s hs
   cases s with

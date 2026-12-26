@@ -175,15 +175,15 @@ theorem basisRow_exactOk : ExactOk fn_idx% «pcs_basis_row» :=
 
 /-- Function `j`'s callee `g` has no witness hint in its subtree, and that subtree's computed hints
 are pinned locally. The two checks walk the same bodies, so they are one decision. -/
-noncomputable def staticCallee (j : ℕ) (g : FnId) : Bool := noWitCallee j g && exactCallee j g
+private noncomputable def staticCallee (j : ℕ) (g : FnId) : Bool := noWitCallee j g && exactCallee j g
 
-theorem static_of_callee {j : ℕ} {g : FnId} (h : staticCallee j g = true) :
+private theorem static_of_callee {j : ℕ} {g : FnId} (h : staticCallee j g = true) :
     NoWitG g ∧ ExactOk g := by
   rw [staticCallee, Bool.and_eq_true] at h
   exact ⟨noWitG_of_callee h.1, .free (exactFreeG_of_callee h.2)⟩
 
 /-- A list checked in two parts, each a decision of its own. -/
-theorem all_of_parts {α : Type} {p : α → Bool} (n : ℕ) {l : List α}
+private theorem all_of_parts {α : Type} {p : α → Bool} (n : ℕ) {l : List α}
     (h1 : (l.take n).all p = true) (h2 : (l.drop n).all p = true) : ∀ a ∈ l, p a = true := by
   intro a ha
   rw [← List.take_append_drop n l, List.mem_append] at ha
@@ -205,13 +205,13 @@ private theorem slow_static_hi :
     (slowNames.drop 11).all (staticCallee idx% «pcs_glued») = true := by decide +kernel
 
 /-- `pcs_glued`'s callees. -/
-theorem glued_callees : Stmt.blockCallees Fn.«pcs_glued».core.body =
+private theorem glued_callees : Stmt.blockCallees Fn.«pcs_glued».core.body =
     vanishInvsNames ++ [fn_idx% «pcs_basis_row»] ++ lrNames ++ slowNames ++
       [fn_idx% «eq_prefix_chain»] := by decide +kernel
 
 /-- No function under a callee of `pcs_glued` pops a witness entry, and every valid tree of each
 callee is exact at every node. -/
-theorem glued_kids :
+private theorem glued_kids :
     ∀ g ∈ Stmt.blockCallees Fn.«pcs_glued».core.body, NoWitG g ∧ ExactOk g := by
   intro g hg
   rw [glued_callees] at hg

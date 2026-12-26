@@ -10,7 +10,9 @@ use lean_pq::{aggregate, aggregate_only, xmss, Aggregate, Error, Message};
 const MESSAGE: Message = [0x33; 40];
 
 /// The commitments, values, opening lengths and opening hashes (FNV-1a 64) every binding's tests
-/// pin, for the seeds 1 and 2.
+/// pin, for the seeds 1 and 2. They are what this tree's `lean_pcs` gave through `lean-pq`, not
+/// known answers from elsewhere: they pin that every binding passes the same bytes through, and
+/// `lean_pcs`'s own tests pin leanPCS's bytes.
 const VECTORS: [(&str, &str, usize, u64); 2] = [
     (
         "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134\
@@ -28,12 +30,14 @@ const VECTORS: [(&str, &str, usize, u64); 2] = [
     ),
 ];
 
-/// The statements of `[c1, c2]`, `[c2, c1]`, `[c1]` and `[c1, c1]`, which every binding's tests pin.
+/// The statements of `[c1, c2]`, `[c2, c1]`, `[c1]`, `[c2]` and `[c1, c1]`, which every binding's
+/// tests pin.
 const S12: &str =
     "d8664d3571042dbca1ecaf3c66198d65eb795d81e7a9c2e19be3c30d43da23c10c191167cd6132c6";
 const S21: &str =
     "6ccf7367ca02e15d432eda1b841bbf4e1f37e5625d6272476cb7d1773879450fde7b738d01d4d258";
 const S1: &str = "d8ef6caec862cec7c2437a2576b10e6a83d177e1ef19fe8e8640af25c725700444ab046c78b7974c";
+const S2: &str = "0a4dfd05703f347025ecc840c9bc695ee9036855baac3cc2eeba875c98cebeba6574a7979028470d";
 const S11: &str =
     "08e7f6ed2316631254c9d39834c14b56be9f6dcd2b33fc84b3e80f29d2a6a4fe0d7b2fffe1f9c8ec";
 
@@ -124,8 +128,9 @@ fn shared_vectors() {
     let ((c1, _), (c2, _)) = openings();
     let statement = |claims: &[Claim]| hex(&pcs::statement(claims).unwrap());
     assert_eq!(statement(&[c1.clone(), c2.clone()]), S12);
-    assert_eq!(statement(&[c2, c1.clone()]), S21);
+    assert_eq!(statement(&[c2.clone(), c1.clone()]), S21);
     assert_eq!(statement(std::slice::from_ref(&c1)), S1);
+    assert_eq!(statement(std::slice::from_ref(&c2)), S2);
     assert_eq!(statement(&[c1.clone(), c1]), S11);
 }
 
@@ -143,10 +148,11 @@ fn rejects_a_number_of_words_that_is_not_a_supported_power_of_two() {
 }
 
 #[test]
-fn rejects_a_point_of_another_length() {
+fn a_commitment_opens_once_and_a_refused_point_leaves_it_to_open() {
+    let committed = pcs::commit(words(1)).unwrap();
+    let commitment = committed.commitment();
     let long = point(1).repeat(2);
     for actual in [0, 360, 383, 385] {
-        let committed = pcs::commit(words(1)).unwrap();
         assert_eq!(
             committed.open(&long[..actual]).unwrap_err(),
             Error::InvalidPcsPoint {
@@ -163,11 +169,28 @@ fn rejects_a_point_of_another_length() {
         error.to_string(),
         "leanPCS point must be 384 bytes, got 383"
     );
-    // What a binding over a handle answers to a second opening.
+    assert_eq!(committed.open(&point(1)).unwrap(), OPENINGS[0]);
+    let again = committed.open(&point(1)).unwrap_err();
+    assert_eq!(again, Error::PcsOpened);
     assert_eq!(
-        Error::PcsOpened.to_string(),
+        again.to_string(),
         "this leanPCS commitment is already opened"
     );
+    // It keeps its commitment.
+    assert_eq!(committed.commitment(), commitment);
+    assert_eq!(hex(&commitment), VECTORS[0].0);
+}
+
+#[test]
+fn two_threads_open_one_commitment_once() {
+    let committed = pcs::commit(words(1)).unwrap();
+    let point = point(1);
+    let results = std::thread::scope(|scope| {
+        let threads = [(); 2].map(|()| scope.spawn(|| committed.open(&point)));
+        threads.map(|thread| thread.join().unwrap())
+    });
+    assert!(results.contains(&Ok(OPENINGS[0].clone())));
+    assert!(results.contains(&Err(Error::PcsOpened)));
 }
 
 #[test]
@@ -298,6 +321,51 @@ fn aggregates_openings_alone_with_signatures_and_recursively() {
 }
 
 #[test]
+fn a_repeated_statement_counts_once_and_a_dropped_one_is_still_verified() {
+    let ((c1, o1), (c2, o2)) = openings();
+    let [s1, s2] = [S1, S2].map(statement_of);
+    let first = vec![(c1.clone(), o1.clone())];
+    let second = vec![(c2, o2)];
+
+    // The same statement twice: once in the result.
+    let twice = aggregate(&[], &[], &[], &[first.clone(), first.clone()]).unwrap();
+    assert_eq!(twice.pcs_statements(), [s1]);
+    // Its openings count each time toward the most one aggregation takes.
+    let nine = vec![first[0].clone(); 9];
+    let error = aggregate(&[], &[], &[], &[nine.clone(), nine]).unwrap_err();
+    assert_eq!(error, Error::TooManyPcsOpenings { count: 18, max: 16 });
+
+    // `aggregate_only` keeps the raw statements it is given and drops the others.
+    let pcs = [first, second.clone()];
+    let kept = aggregate_only(&[], &[], &[], &[], &[], &pcs, &[s2]).unwrap();
+    assert_eq!(kept.pcs_statements(), [s2]);
+    Aggregate::from_bytes(&kept.to_bytes(), &[], &[], &[s2]).unwrap();
+    // A dropped statement's openings are verified all the same.
+    let forged = vec![(c1, tampered(&o1))];
+    let error = aggregate_only(&[], &[], &[], &[], &[], &[forged, second], &[s2]).unwrap_err();
+    assert_eq!(
+        error,
+        Error::InvalidPcsInput {
+            statement: 0,
+            index: 0
+        }
+    );
+}
+
+#[test]
+fn sixteen_openings_leave_no_room_in_the_size_budget() {
+    // Refused by the prover before it proves anything.
+    let sixteen = vec![OPENINGS[0].clone(); pcs::MAX_RAW_OPENINGS];
+    let key = xmss::SecretKey::pruned([9; 32], 3).unwrap();
+    let signed = (key.public_key(), MESSAGE, key.sign(&MESSAGE, 0).unwrap());
+    let error = aggregate(&[], &[signed], &[], &[sixteen]).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "aggregation failed: invalid input: the node exceeds the size budget"
+    );
+}
+
+#[test]
 fn rejects_an_invalid_raw_opening_by_statement_and_index() {
     let ((c1, o1), (c2, o2)) = openings();
     // Mutation: the last bit of the second statement's second opening.
@@ -325,7 +393,10 @@ fn rejects_more_claims_and_more_openings_than_one_proof_takes() {
     // The counts are checked before any opening is verified.
     let ((c1, o1), second) = openings();
     let first = (c1, o1);
-    assert_eq!(pcs::MAX_RAW_OPENINGS, 16);
+    assert_eq!(
+        (pcs::MAX_RAW_OPENINGS, pcs::MAX_CLAIMS_PER_STATEMENT),
+        (16, 16)
+    );
 
     let error = aggregate(&[], &[], &[], &[vec![first.clone(); 16], vec![second]]).unwrap_err();
     assert_eq!(error, Error::TooManyPcsOpenings { count: 17, max: 16 });

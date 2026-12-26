@@ -5,8 +5,7 @@ import java.util.Objects;
 
 /**
  * A leanPCS commitment with what opens it, from {@link LeanPq#pcsCommit(long[])}. It opens once. Until
- * then it holds the words and their encoding, about {@code 40 * 2^n} bytes and more: close it to free
- * them.
+ * then it holds the words and their encoding: close it to free them.
  */
 public final class PcsCommitted implements AutoCloseable {
     private final NativeHandle handle;

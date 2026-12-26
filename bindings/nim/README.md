@@ -147,10 +147,10 @@ main()
 
 - A claim is a `seq[byte]` of `90 + 24 n` bytes: the version `1`, `n`, the commitment (64 bytes), the point (`24 n` bytes) and the value, its last 24 bytes. To build the claim you expect, concatenate them in that order.
 - An element (a coordinate of a point, or a value) is 24 bytes: `c_0 + c_1 y + c_2 y^2` as the big-endian integer `c_0 + c_1 2^64 + c_2 2^128`. A point is `n` elements. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
-- A `PcsCommitted` opens once. It holds the words and their encoding, about `40 * 2^n` bytes and more, until it is opened; `close` frees it. A point of another length is refused and leaves it to open.
+- A `PcsCommitted` opens once. It holds the words and their encoding until it is opened; `close` frees it. A point of another length is refused and leaves it to open.
 - `pcsVerify` returns `false` for an opening that does not prove the claim and for bytes that are not a claim.
 - `pcsStatement` hashes an ordered list of 1 to 16 claims, which may repeat, into 40 bytes, without checking any opening.
-- Each entry of the `pcs` argument of `LeanPqAggregate.init` is one statement, a `seq[PcsClaimOpening]` of 1 to 16 claims with their openings, and one aggregation takes at most 16 raw openings in all (`PcsMaxRawOpenings`); the size budget admits fewer beside other inputs. The result proves the statements, not the claims, and a parent carries a child's statements up. `pcsStatements` lists them sorted by their bytes.
+- Each entry of the `pcs` argument of `LeanPqAggregate.init` is one statement, a `seq[PcsOpening]` of 1 to 16 claims with their openings, and one aggregation takes at most 16 raw openings in all (`PcsMaxRawOpenings`); the size budget admits fewer beside other inputs. The result proves the statements, not the claims, and a parent carries a child's statements up. `pcsStatements` lists them sorted by their bytes.
 - `pcsCommit` and `open` run on the prover's threads, as an aggregation does ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)): call `leanPqSetup` first to choose the thread count.
 - leanPCS is not zero knowledge: an opening reveals linear functions of the words.
 

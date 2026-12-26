@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.Pcs.OpenPruned
 import LeanVM.Protocol.Pcs.Shake
+import LeanVM.Protocol.KeccakHash
 import Mathlib.Tactic.Ring
 
 /-!
@@ -83,7 +84,8 @@ theorem PcsClaim.encode_eq (claim : PcsClaim) :
   simp only [PcsClaim.encode, List.flatMap_cons, List.flatMap_append, List.flatMap_nil,
     List.append_nil, List.cons_append, List.nil_append]
 
-private theorem length_flatMap_elementBytes (xs : List E) :
+/-- The bytes of elements: `24` an element. -/
+theorem length_flatMap_elementBytes (xs : List E) :
     (xs.flatMap elementBytes).length = 24 * xs.length := by
   induction xs with
   | nil => rfl

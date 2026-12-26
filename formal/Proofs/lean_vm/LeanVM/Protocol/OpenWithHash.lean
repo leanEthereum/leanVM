@@ -420,7 +420,7 @@ section Partial
 variable (H : Bytes → Option (Digest w))
 
 /-- A list hashed element by element, each answered. -/
-theorem mapM_eq_some {α β : Type} (f : α → Option β) : ∀ (l : List α) {l' : List β},
+private theorem mapM_eq_some {α β : Type} (f : α → Option β) : ∀ (l : List α) {l' : List β},
     l.mapM f = some l' → List.Forall₂ (fun a b ↦ f a = some b) l l'
   | [], l', h => by
     simp only [List.mapM_nil, pure, Option.some.injEq] at h
@@ -511,6 +511,10 @@ theorem climbLevelsWithHash_some : ∀ (height : ℕ) {nodes : List (ℕ × Dige
         rw [siblingsOf_cons, hp.siblingIn_eq hlr, climbWithHash]
         split_ifs at hd ⊢ with hi <;> subst hd <;> simp only [hparent, bind, Option.bind_some, hc]
 
+end Partial
+
+section PartialKeccak
+
 variable (H : Bytes → Option Digest256)
 
 /-- **`openWithHash`, its pieces named**: the leaves, their digests, the climb, the root's check and
@@ -592,7 +596,7 @@ theorem openWithHash_some {root : Digest256} {height width row : ℕ} {ps : List
   simp only [openOneWithHash, hw, length_siblingsOf, hlen, and_self, ↓reduceIte, bind, hd,
     Option.bind_some, hc, htr, pure, decide_true]
 
-end Partial
+end PartialKeccak
 
 /-! ## Any monad -/
 
@@ -601,6 +605,7 @@ section Natural
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
   (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
+  (H : Bytes → m Digest256)
 
 include hpure hbind
 
@@ -613,6 +618,16 @@ theorem climbWithHash_natural (H : Bytes → m (Digest w)) :
   | s :: ss, node, q => by
     simp only [climbWithHash]
     split <;> simp only [hbind, climbWithHash_natural H ss]
+
+omit [LawfulMonad m] [LawfulMonad n] in
+/-- A monad morphism commutes with the check of one opening. -/
+theorem openOneWithHash_natural (root : Digest256) (height width q : ℕ) (o : Opening) :
+    φ (openOneWithHash H root height width q o) =
+      openOneWithHash (fun x ↦ φ (H x)) root height width q o := by
+  unfold openOneWithHash
+  split
+  · simp only [hbind, hpure, climbWithHash_natural φ hpure hbind]
+  · exact hpure _
 
 theorem climbLevelsWithHash_natural (H : Bytes → m (Digest w)) :
     ∀ (height : ℕ) (nodes : List (ℕ × Digest w))
@@ -627,18 +642,6 @@ theorem climbLevelsWithHash_natural (H : Bytes → m (Digest w)) :
         climbLevelsWithHash_natural H height]
       refine bind_congr fun up ↦ bind_congr fun r ↦ ?_
       split <;> exact hpure _
-
-variable (H : Bytes → m Digest256)
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with the check of one opening. -/
-theorem openOneWithHash_natural (root : Digest256) (height width q : ℕ) (o : Opening) :
-    φ (openOneWithHash H root height width q o) =
-      openOneWithHash (fun x ↦ φ (H x)) root height width q o := by
-  unfold openOneWithHash
-  split
-  · simp only [hbind, hpure, climbWithHash_natural φ hpure hbind]
-  · exact hpure _
 
 /-- **A monad morphism commutes with an opening.** -/
 theorem openWithHash_natural (root : Digest256) (height width row : ℕ) (ps : List ℕ)

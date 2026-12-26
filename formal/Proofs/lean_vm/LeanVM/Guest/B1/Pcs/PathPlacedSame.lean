@@ -203,12 +203,12 @@ theorem dispOk_of {σ : Val} {l : List Stmt}
   | _ => trivial
 
 /-- A body that sets up no frame has no dispatch to pick. -/
-theorem quiet_disp {l : List Stmt} (h : l.all quietB = true) (σ : Val) :
+private theorem quiet_disp {l : List Stmt} (h : l.all quietB = true) (σ : Val) :
     ∀ s ∈ l, DispOk σ s :=
   dispOk_of (by rw [quiet_dispOf h]; exact fun _ hq ↦ absurd hq List.not_mem_nil)
 
 /-- A body that sets up no frame calls nothing. -/
-theorem quiet_calls {l : List Stmt} (h : l.all quietB = true) (σ : Val) : flatCalls l σ = [] := by
+private theorem quiet_calls {l : List Stmt} (h : l.all quietB = true) (σ : Val) : flatCalls l σ = [] := by
   rw [flatCalls, quiet_callSF h σ]
   rfl
 

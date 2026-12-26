@@ -184,20 +184,20 @@ def program : List (String × List GFn) := [
   ("pcs_cap", [pcsCap]),
   ("pcs_power", [pcsPower]),
   ("pcs_final", [pcsFinal] ++ (List.range PCS_GRIND_ARMS).map pcsFoldRounds ++ [openingMessage 2 1,
-    levelPositions 8 2, levelPositions 9 3, levelPositions 10 4, levelPositions 11 5, pcsTree 0 5]
+    levelPositions 8 2, levelPositions 9 3, levelPositions 10 4, levelPositions 11 5, pcsTree 0 PCS_FOLD]
     ++ (List.range' 1 PCS_YR_CAP).map pcsFinalFolds ++ (List.range' 1 PCS_YR_CAP).map pcsClosing ++ [foldFinalMsg 1,
     decodeQueryWindows 8 2, decodeQueryWindows 9 3, decodeQueryWindows 10 4, decodeQueryWindows 11 5]
     ++ (List.range' PCS_CAP_MIN PCS_CAPS).map pcsCapHints ++ (List.range' 1 PCS_WINDOWS).map (pcsQueries 0)
     ++ [finalFolds 1]
     ++ (List.range' 1 PCS_WINDOWS).flatMap (fun w => (List.range (PCS_TIE_LEVEL + QW * w)).map (pcsPath · w))
-    ++ (List.range 64).map shakeWindow ++ (List.range 62).map shakePart),
+    ++ (List.range PCS_WINDOW_ARMS).map shakeWindow ++ (List.range PCS_PART_ARMS).map shakePart),
   ("pcs_basis_row", [pcsBasisRow]),
   ("pcs_glued", [pcsGlued] ++ (List.range' PCS_LEVEL_MU_MIN PCS_MUS).map pcsVanishInvs
     ++ [levelResidual 25, levelResidual 26]
     ++ (List.range PCS_MUS).map (fun m => pcsResidualSlow (m + PCS_LEVEL_MU_MIN) (arrInt PCS_SLOW_YR m))
     ++ [levelResidualSlow 20 5 325, levelResidualSlow 24 2 351, levelResidualSum 20 5 325,
     levelResidualSum 24 2 351, residualQuerySlow 20 5 325, residualQuerySlow 24 2 351]),
-  ("pcs_open", [pcsOpen] ++ (List.range PCS_N_SIZES).map pcsShape ++ [pcsLevel 1 6, pcsTree 1 6, pcsLevel 0 5]
+  ("pcs_open", [pcsOpen] ++ (List.range PCS_N_SIZES).map pcsShape ++ [pcsLevel 1 PCS_FOLD_0, pcsTree 1 PCS_FOLD_0, pcsLevel 0 PCS_FOLD]
     ++ (List.range' 1 PCS_WINDOWS).map (pcsQueries 1)),
   ("sp_layer", [spLayer]),
   ("statement_digest", [statementDigest]),

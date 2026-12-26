@@ -265,21 +265,6 @@ internal static unsafe partial class Native
         return true;
     }
 
-    /// <summary>
-    /// <see cref="Verified"/> for a verification that starts a thread: a thread that cannot start is no verdict, and
-    /// throws.
-    /// </summary>
-    internal static bool VerifiedOnThread(int status)
-    {
-        if (status == CheckedError)
-        {
-            string message = ErrorMessage();
-            return message.StartsWith("cannot start a thread", StringComparison.Ordinal) ? throw new LeanPqException(message) : false;
-        }
-        Check(status);
-        return true;
-    }
-
     private static string ErrorMessage()
     {
         if (LastError(out Buffer buffer) != Ok)

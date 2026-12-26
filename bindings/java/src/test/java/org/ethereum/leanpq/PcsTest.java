@@ -133,7 +133,7 @@ class PcsTest {
         byte[] variables = claim.clone();
         variables[1] = 15;
         for (byte[] malformed : List.of(Arrays.copyOf(claim, claim.length - 1), version, variables, new byte[0])) {
-            assertFails(MALFORMED, () -> LeanPq.pcsVerify(malformed, first.opening()));
+            assertFalse(LeanPq.pcsVerify(malformed, first.opening()));
             assertFails(MALFORMED, () -> LeanPq.pcsStatement(List.of(malformed)));
             assertFails(MALFORMED, () -> LeanPq.aggregate(
                 List.of(), List.of(), List.of(), List.of(List.of(new PcsOpening(malformed, first.opening())))));

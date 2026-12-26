@@ -52,9 +52,6 @@ def rootScalars (root : Digest320) : E × E :=
   (E.ofLimbs (K.ofLane root[0]) (K.ofLane root[1]) (K.ofLane root[2]),
     E.ofLimbs (K.ofLane root[3]) (K.ofLane root[4]) 0)
 
--- A path's climb and the position beside one are leanVM's, named in this namespace too.
-export LeanVM.Protocol.Compile (climbWithHash besideAt)
-
 /-! ## SHAKE256-320's tree is the tree of five words -/
 
 theorem digestBytes_eq_merkle (digest : Digest320) :

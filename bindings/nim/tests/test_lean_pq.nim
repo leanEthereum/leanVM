@@ -374,7 +374,7 @@ func flipLast(data: seq[byte]): seq[byte] =
   result = data
   result[^1] = result[^1] xor 1
 
-proc pcsOpen(seed: uint64): PcsClaimOpening =
+proc pcsOpen(seed: uint64): PcsOpening =
   pcsCommit(pcsWords(seed)).expect("commit").open(pcsPoint(seed)).expect("opening")
 
 suite "lean_pq leanPCS":
@@ -501,7 +501,7 @@ suite "lean_pq leanPCS":
       "leanPCS opening 1 of statement 1 does not verify"
 
   test "refuses too many openings and claims":
-    let none: seq[PcsClaimOpening] = @[]
+    let none: seq[PcsOpening] = @[]
     check:
       LeanPqAggregate.init(pcs = [newSeqWith(16, one), @[two]]).error() ==
         "aggregation takes at most 16 raw leanPCS openings, got 17"

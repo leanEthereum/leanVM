@@ -16,7 +16,7 @@ use std::mem::MaybeUninit;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::thread::JoinHandle;
 
 pub use lean_vm::PROTOCOL_VERSION;
@@ -53,11 +53,38 @@ pub(crate) struct Release {
 /// runs.
 pub(crate) fn memory() -> MutexGuard<'static, Option<Release>> {
     let mut memory = lock(&MEMORY);
-    if let Some(Release { thread, cancel }) = memory.take() {
-        drop(cancel);
-        let _ = thread.join();
-    }
+    cancel_release(&mut memory);
     memory
+}
+
+/// Cancels the pending release, or waits for it to end if it already runs. Returns whether there
+/// was one.
+fn cancel_release(memory: &mut Option<Release>) -> bool {
+    let Some(Release { thread, cancel }) = memory.take() else {
+        return false;
+    };
+    drop(cancel);
+    let _ = thread.join();
+    true
+}
+
+/// Starts the release again once memory was freed outside a prover call, as when a leanPCS
+/// commitment is dropped unopened. It never waits for a prover call.
+pub(crate) fn release_freed() {
+    // A forked child has none of the parent's threads, and its own memory only.
+    if unclaimed_or_ours(&POOL_OWNER).is_err() {
+        return;
+    }
+    let mut memory = match MEMORY.try_lock() {
+        Ok(memory) => memory,
+        Err(TryLockError::Poisoned(memory)) => memory.into_inner(),
+        // A prover call runs: its end starts the release.
+        Err(TryLockError::WouldBlock) => return,
+    };
+    // No release after `warm_memory`: the memory stays for the next prover call.
+    if cancel_release(&mut memory) {
+        *memory = release_later();
+    }
 }
 
 /// The process that started the pool, and the one building the guest (`BUILT` once built), each
@@ -93,8 +120,8 @@ pub fn set_low_memory(on: bool) {
 }
 
 /// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
-/// seconds after that aggregation ends. Call [`setup`] first to choose the thread count. Does
-/// nothing on Windows.
+/// seconds after the next aggregation, leanPCS commitment or leanPCS opening ends. Call [`setup`]
+/// first to choose the thread count. Does nothing on Windows.
 ///
 /// # Errors
 ///
@@ -122,7 +149,7 @@ pub fn warm_memory(bytes: usize) -> Result<(), Error> {
     })
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

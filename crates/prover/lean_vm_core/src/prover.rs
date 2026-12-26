@@ -111,6 +111,10 @@ impl BaseProver {
 
     /// Commits to `words`, `2^n` words of `K`, at the code rate `2^-log_inv_rate`, in a Merkle tree of SHAKE256-320.
     /// Returns the oracle and its root.
+    ///
+    /// # Panics
+    ///
+    /// If the number of words is not a power of two, or is too small for the first fold.
     pub fn commit_shake(words: &[u64], log_inv_rate: usize) -> (ShakeOracle, [u8; 40]) {
         assert!(words.len().is_power_of_two(), "2^n words");
         let oracle = commit_oracle(cast_slice(words), words.len().ilog2() as usize, log_inv_rate);
@@ -118,7 +122,12 @@ impl BaseProver {
         (ShakeOracle(oracle), root)
     }
 
-    /// The value at `point` of the multilinear extension of `words`, `2^point.len()` words of `K`.
+    /// The value at `point` of the multilinear extension of `words`, at most `2^point.len()` words of `K`, zero past
+    /// their end.
+    ///
+    /// # Panics
+    ///
+    /// If there are more words.
     pub fn evaluate(words: &[u64], point: &[E]) -> E {
         let point: Vec<F192> = point.iter().copied().map(from_scalar).collect();
         to_scalar(&mle_eval_par(cast_slice(words), &point))

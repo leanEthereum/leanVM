@@ -102,9 +102,9 @@ using Aggregate received = Aggregate.FromBytes(proof.ToBytes(), [], [], [stateme
 
 - An element is 24 bytes: `c_0 + c_1 y + c_2 y^2` of the cubic extension as `c_2`, `c_1`, `c_0`, 8 bytes big-endian each. A point is `n` elements, and a commitment 64 bytes: its root (40), then its out-of-domain value (one element).
 - A claim says that a committed polynomial takes a value at a point. It is `90 + 24 n` bytes: the version `1` (1 byte), `n` (1 byte), the commitment (64), the point (`24 n`) and the value (24), so its value is its last 24 bytes, and `[1, n, .. commitment, .. point, .. value]` builds one.
-- `PcsCommitted.Commit(words)` takes `2^16` to `2^32` words. A .NET span holds at most `2^31 - 1` items, so this binding commits to at most `2^30` words. The commitment holds about `40 * 2^n` bytes and more until it is opened or disposed.
+- `PcsCommitted.Commit(words)` takes `2^n` words, `16 <= n <= 30`: leanPCS goes to `n = 32`, but a .NET span holds at most `2^31 - 1` items. The commitment holds the words and their encoding until it is opened or disposed.
 - `Open(point)` consumes the commitment: a second call throws `LeanPqException`. `GetCommitment()` stays available.
-- `LeanPq.PcsVerify(claim, opening)` returns `false` for an opening that does not prove the claim and for bytes that are not a claim. It needs no `Setup`.
+- `LeanPq.PcsVerify(claim, opening)` returns `false` for an opening that does not prove the claim, for bytes that are not a claim, and if the verifying thread cannot start. It needs no `Setup`.
 - A statement is the 40-byte hash of an ordered list of 1 to 16 claims: the order and the repeats count. `LeanPq.PcsStatement(claims)` does not check any opening.
 - Aggregation takes raw statements, each a list of claims with their openings, at most 16 openings in all. It verifies them first, and the result proves each list's statement, not the claims themselves. `GetPcsStatements()` returns the proven statements sorted by their bytes. The proof does not hold them: send them alongside it.
 - `Commit` and `Open` run on the prover's threads, one prover call at a time, as an aggregation does ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)).

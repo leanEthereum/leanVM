@@ -134,15 +134,17 @@ public static unsafe class LeanPq
         }
     }
 
-    /// <summary>Returns whether the opening proves the leanPCS claim. It is false for bytes that are not a claim.</summary>
-    /// <exception cref="LeanPqException">The library cannot start the thread that verifies.</exception>
+    /// <summary>
+    /// Returns whether the opening proves the leanPCS claim. It is also false for bytes that are not a claim, and if the
+    /// verifying thread cannot start.
+    /// </summary>
     /// <remarks>The native verifier reads the two spans in place: keep them readable and unchanged, by every thread, until the call returns, or pass copies the call alone owns.</remarks>
     public static bool PcsVerify(ReadOnlySpan<byte> claim, ReadOnlySpan<byte> opening)
     {
         fixed (byte* claimPointer = claim)
         fixed (byte* openingPointer = opening)
         {
-            return Native.VerifiedOnThread(Native.PcsVerify(claimPointer, (nuint)claim.Length, openingPointer, (nuint)opening.Length));
+            return Native.Verified(Native.PcsVerify(claimPointer, (nuint)claim.Length, openingPointer, (nuint)opening.Length));
         }
     }
 

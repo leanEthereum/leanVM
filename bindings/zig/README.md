@@ -62,7 +62,7 @@ pub fn main() !void {
 - `toBytes()` is the key's 32-byte seed, which is secret, so `fromBytes` rebuilds the full key. Restore a pruned leanXMSS key with `fromSeedPruned` and its `b`, or from its cache.
 - `XmssSecretKey.cacheToBytes(allocator)` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the full key). `XmssSecretKey.fromCacheBytes(seed, public_key, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass a trusted public key, not one stored next to the cache: a forged root and cache could make the key reuse a one-time key.
 - Each `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `PcsCommitted` and `Aggregate` owns a native handle its copies share: call `deinit` on one copy, exactly once, then use none. Returned slices belong to the allocator you pass.
-- A bad signature or VRF proof returns `error.InvalidSignature`. After `error.InvalidSignature`, `error.NativeFailure` or `error.NativePanic`, call `lastError` once on the same thread to get the native message. Errors detected in Zig, such as `error.TooManyChildren`, do not set a native message.
+- A bad signature or VRF proof returns `error.InvalidSignature`. After `error.InvalidSignature`, `error.InvalidOpening`, `error.NativeFailure` or `error.NativePanic`, call `lastError` once on the same thread to get the native message. Errors detected in Zig, such as `error.TooManyChildren`, do not set a native message.
 
 ## Aggregate
 
@@ -135,7 +135,8 @@ defer pcs_received.deinit();
 
 - Words are a `[]const u64`; bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first. `commit` copies them.
 - A claim is `90 + 24 n` bytes: the version byte 1, `n`, the commitment (64 bytes), the point (`n` elements of 24 bytes) and the value (24 bytes), its last. To build the claim a verifier expects from a commitment, a point and a value, concatenate them in that order after the two bytes. A commitment is a `PcsCommitment` (64 bytes) and a statement a `PcsStatement` (40 bytes).
-- A `PcsCommitted` opens once: a later `open` is `error.NativeFailure`, while a point of another length leaves it unopened. `deinit` it once, opened or not. `open` returns a `PcsClaimOpening`, whose two slices belong to the allocator you pass.
+- An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian.
+- A `PcsCommitted` opens once: a later `open` is `error.NativeFailure`, while a point of another length leaves it unopened. `deinit` it once, opened or not. `open` returns a `PcsOpening`, whose two slices belong to the allocator you pass.
 - `pcsVerify` returns `error.InvalidOpening` for a malformed claim or an opening that does not prove it.
 - A statement is the hash of an ordered list of 1 to 16 claims (`pcsStatement`), repeats counted.
 - Each entry of the last argument of `Aggregate.create` is one statement: a list of claims with their openings. The result proves the statement of each list, not the claims, and a parent carries its children's statements. One call takes at most 16 raw openings in all, fewer beside signatures or children.

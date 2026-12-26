@@ -31,9 +31,9 @@ use std::sync::{Mutex, PoisonError};
 /// The most a node weighs.
 const NODE_BUDGET: usize = 200_000;
 
-/// The most raw leanPCS openings of a node, which the guest checks (`PCS_MAX_OPENINGS`): a statement of the most claims
-/// fits one node.
-pub(super) const MAX_RAW_PCS_OPENINGS: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
+/// The most raw leanPCS openings of a node, over all its statements, which the guest checks (`PCS_MAX_OPENINGS`): a
+/// statement of the most claims fits one node.
+pub const MAX_RAW_PCS_OPENINGS: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
 /// The weight of a raw leanPCS opening in a node's size budget, which admits [`MAX_RAW_PCS_OPENINGS`] of them.
 const RAW_PCS_WEIGHT: usize = NODE_BUDGET / MAX_RAW_PCS_OPENINGS;

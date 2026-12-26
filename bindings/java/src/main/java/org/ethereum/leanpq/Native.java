@@ -36,7 +36,6 @@ final class Native {
     private static final int OK = 0;
     private static final int CHECKED_ERROR = 1;
     private static final long U32_MAX = 0xffff_ffffL;
-    private static final String PCS_DOES_NOT_VERIFY = "leanPCS opening does not verify";
     private static final ValueLayout.OfLong SIZE = ValueLayout.JAVA_LONG;
     private static final MemoryLayout BUFFER = MemoryLayout.structLayout(ValueLayout.ADDRESS, SIZE);
     private static final Linker LINKER = Linker.nativeLinker();
@@ -376,18 +375,9 @@ final class Native {
         invoke(PCS_COMMITTED_DESTROY, pointer);
     }
 
-    /** False only for an opening that does not prove the claim: every other failure throws. */
     static boolean pcsVerify(byte[] claim, byte[] opening) {
         try (Arena arena = Arena.ofConfined()) {
-            int status = status(PCS_VERIFY, copy(arena, claim), (long) claim.length, copy(arena, opening), (long) opening.length);
-            if (status == OK) {
-                return true;
-            }
-            String message = errorMessage();
-            if (status == CHECKED_ERROR && message.equals(PCS_DOES_NOT_VERIFY)) {
-                return false;
-            }
-            throw new LeanPqException(message);
+            return verified(status(PCS_VERIFY, copy(arena, claim), (long) claim.length, copy(arena, opening), (long) opening.length));
         }
     }
 

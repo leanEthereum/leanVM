@@ -94,9 +94,9 @@ try (PcsCommitted committed = LeanPq.pcsCommit(words)) {
 ```
 
 - Words are unsigned 64-bit integers in a `long[]`, or in a `MemorySegment` in native byte order. A `long[]` holds fewer than `2^31` of them, so `n = 31` and `n = 32` need a `MemorySegment`. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
-- Claims, openings, points, commitments and statements are `byte[]`. An element is 24 bytes and a point is `n` elements. A commitment is 64 bytes. A claim is `90 + 24 n` bytes: the version `1`, `n`, the commitment, the point and the value, which is its last 24 bytes, so it can be built from those parts.
+- Claims, openings, points, commitments and statements are `byte[]`. An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A commitment is 64 bytes. A claim is `90 + 24 n` bytes: the version `1`, `n`, the commitment, the point and the value, which is its last 24 bytes, so it can be built from those parts.
 - `PcsCommitted.open` consumes the commitment: a second call throws `LeanPqException`. A point of another length also throws, and leaves the commitment to open. The same words and point give the same claim and opening.
-- `pcsVerify` returns `false` for an opening that does not prove the claim, and throws `LeanPqException` for bytes that are not a claim. It needs no prover.
+- `pcsVerify` returns `false` for an opening that does not prove the claim, for bytes that are not a claim, and if the verifying thread cannot start. It needs no prover.
 - `pcsCommit` and `open` run on the prover's threads, under the rules of aggregation: call `setup` first to choose the thread count.
 - leanPCS is not zero knowledge: an opening reveals linear functions of the words.
 

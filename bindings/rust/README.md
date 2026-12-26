@@ -94,7 +94,7 @@ let received = Aggregate::from_bytes(&node.to_bytes(), &[], &[], &[statement])?;
 ```
 
 - The bytes of an element, a point, a commitment, a claim and a statement, and what each call refuses: [leanPCS](../README.md#leanpcs). A claim's value is the last 24 bytes of `Claim::to_bytes()`, and `Claim::from_bytes` builds a claim from `[1, n]`, a commitment, a point and a value.
-- `pcs::commit` takes `2^n` words, `pcs::MIN_VARIABLES` (16) `<= n <= pcs::MAX_VARIABLES` (32). The `Committed` holds the words and their encoding until `open` consumes it or it is dropped.
+- `pcs::commit` takes `2^n` words, `pcs::MIN_VARIABLES` (16) `<= n <= pcs::MAX_VARIABLES` (32). The `Committed` holds the words and their encoding until it is opened or dropped. `open` takes `&self` and opens once: a second call fails with `Error::PcsOpened`, and `commitment` still answers.
 - `pcs::statement` takes 1 to `pcs::MAX_CLAIMS_PER_STATEMENT` (16) claims, in order and with their repeats.
 - `aggregate`'s last argument is the statements it adds, each a list of `(claim, opening)`: at most `pcs::MAX_RAW_OPENINGS` (16) openings in all, fewer beside other inputs. An opening that does not verify fails with `Error::InvalidPcsInput`, which names its statement and its index there.
 - `Aggregate::pcs_statements` lists the proven statements, sorted by their bytes.

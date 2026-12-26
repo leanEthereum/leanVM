@@ -102,8 +102,8 @@ public final class LeanPq {
     }
 
     /**
-     * Returns whether the opening proves the leanPCS claim. Throws {@link LeanPqException} if the
-     * bytes are not a claim.
+     * Returns whether the opening proves the leanPCS claim. It is also false for bytes that are not a
+     * claim, and if the verifying thread cannot start.
      */
     public static boolean pcsVerify(byte[] claim, byte[] opening) {
         return Native.pcsVerify(Objects.requireNonNull(claim, "claim"), Objects.requireNonNull(opening, "opening"));

@@ -143,7 +143,7 @@ inline_fn pcsSame (leaf rec prev : Word) (w : Nat) : Unit := do
     assert leaf[GEN ^ j] == pleaf[GEN ^ j]
   rec[GEN ^ REC_REST] := GEN ^ (QW * w)
 
-/-- A path of w windows that parts from the one before it, `prev`, d levels below the cap's leaves, at bit b of window i. It is hashed up to its node at that level only, which must be the sibling an earlier path, the owner, hinted there (`pcs_same_digest`). The owner is hinted as g^(its place in the level's walk): it comes before this path, its rest is at most d, so it hashed that level, and the two positions part at the same bit, the owner's to the left. So this node is authenticated as that sibling is, and each such step goes to an earlier path and a higher level, so the chain ends at a cap leaf. The honest owner is the last path before this one whose rest is at most d. -/
+/-- A path of w windows that parts from the one before it, `prev`, d levels below the cap's leaves, at bit b of window i. It is hashed up to its node at that level only, which must be the sibling an earlier path, the owner, hinted there (`pcs_same_digest`). The owner is hinted as g^(its place in the level's walk): it comes before this path, its rest is at most d, so it hashed that level, and the two positions part at the same bit, the owner's to the left. The owner hashed their parent from its own node and that sibling, so this node is authenticated as the sibling is. Each such step goes to an earlier path and a higher level, and the first path is hashed up to the cap, so the chain ends at a cap leaf. The honest owner is the last path before this one whose rest is at most d. -/
 inline_fn pcsMerge (leaf rec prev links xi tabs : Word) (d w : Nat) : Unit := do
   let above := d / QW
   let i := w - 1 - above

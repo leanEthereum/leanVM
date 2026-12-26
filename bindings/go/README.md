@@ -202,7 +202,7 @@ statement, err := leanpq.PcsStatement([][]byte{claim})
 if err != nil {
     log.Fatal(err)
 }
-proof, err := leanpq.AggregateSignatures(nil, nil, nil, [][]leanpq.PcsOpenedClaim{{{Claim: claim, Opening: opening}}})
+proof, err := leanpq.AggregateSignatures(nil, nil, nil, [][]leanpq.PcsOpening{{{Claim: claim, Opening: opening}}})
 if err != nil {
     log.Fatal(err)
 }
@@ -224,7 +224,7 @@ log.Printf("committed to %x and proved statement %x", commitment, statement)
 - `Open` takes a point of `n` elements. A commitment opens once; a point of another length leaves it unopened. `Close` it in every case.
 - A statement is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `AggregateSignatures` takes one list of claims and openings per statement, at most 16 openings in all, and the result proves the statements, not the claims. Sixteen openings fill the node's size budget, leaving no room for a signature or a child.
 - `PcsStatements()` returns the proven statements strictly sorted by their bytes, without repeats.
-- `PcsCommit` and `Open` run on the prover, one prover call at a time per process, as an aggregation does: call `Setup` before the first one to choose the thread count. A commitment holds about `40 * 2^n` bytes and more until it is opened or closed. `PcsVerify` and `PcsStatement` do not use the prover.
+- `PcsCommit` and `Open` run on the prover, one prover call at a time per process, as an aggregation does: call `Setup` before the first one to choose the thread count. A commitment holds the words and their encoding until it is opened or closed. `PcsVerify` and `PcsStatement` do not use the prover.
 
 ## Build from source
 

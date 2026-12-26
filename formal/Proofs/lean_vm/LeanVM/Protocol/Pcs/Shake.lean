@@ -115,14 +115,6 @@ theorem drop_flatMap_wordBytes : ∀ (words : List UInt64) (k : ℕ),
       rw [wordBytes_length]; ring, ← List.drop_drop, List.drop_left, List.drop_succ_cons,
       drop_flatMap_wordBytes words k]
 
-theorem length_flatMap_wordBytes (words : List UInt64) :
-    (words.flatMap wordBytes).length = 8 * words.length := by
-  induction words with
-  | nil => rfl
-  | cons w words ih =>
-    rw [List.flatMap_cons, List.length_append, ih, wordBytes_length, List.length_cons]
-    ring
-
 /-- **Lane `i` of the bytes of words is word `i`**, zero past them. -/
 theorem littleEndianLane_flatMap_wordBytes (words : List UInt64) (i : ℕ) :
     littleEndianLane (words.flatMap wordBytes) i = words.getD i 0 := by

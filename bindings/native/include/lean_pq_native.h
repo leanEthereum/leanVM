@@ -66,8 +66,9 @@ int32_t lpq_setup(size_t threads);
 /* Nonzero on: lower peak memory, slower proving. Off by default. */
 void lpq_set_low_memory(int32_t on);
 /*
- * Prepares bytes of memory so that the next aggregation runs faster. The memory stays until 12 seconds after that
- * aggregation ends. Call lpq_setup first to choose the thread count. Does nothing on Windows.
+ * Prepares bytes of memory so that the next aggregation runs faster. The memory stays until 12 seconds after the
+ * next aggregation, leanPCS commitment or leanPCS opening ends. Call lpq_setup first to choose the thread count.
+ * Does nothing on Windows.
  */
 int32_t lpq_warm_memory(size_t bytes);
 /* Proofs and signatures are compatible only between builds with the same protocol version. */
@@ -179,8 +180,10 @@ void lpq_aggregate_destroy(lpq_aggregate *aggregate);
 
 /*
  * Commits to word_count 64-bit words, which the call copies: words needs no alignment. Fails unless
- * word_count is 2^n with LPQ_PCS_MIN_VARIABLES <= n <= LPQ_PCS_MAX_VARIABLES. Bit i of a word is its
- * coefficient of x^i. The handle holds the words and their encoding until it is opened or destroyed.
+ * word_count is 2^n with LPQ_PCS_MIN_VARIABLES <= n <= LPQ_PCS_MAX_VARIABLES, and when the copy
+ * cannot be allocated. Bit i of a word is its coefficient of x^i. The handle holds the copy, 8 bytes a
+ * word, and its encoding besides until it is opened or destroyed: a commitment larger than the free
+ * memory can get the process killed. A handle may be used from several threads.
  *
  * Committing and opening run on the prover's threads, one prover call at a time, as an aggregation
  * does: lpq_setup first chooses the thread count, and both fail in a process forked after the prover
@@ -194,15 +197,17 @@ int32_t lpq_pcs_committed_commitment(lpq_pcs_committed *committed, lpq_buffer *o
  * with the value there, and the opening that proves it. A commitment opens once: the call frees the
  * words and their encoding, a later one fails, and the handle is still destroyed with
  * lpq_pcs_committed_destroy. A call refused for an argument, such as a point of another length,
- * writes neither buffer and leaves the commitment to open.
+ * writes neither buffer and leaves the commitment to open. A call that fails in the prover, as in a
+ * forked process, writes neither buffer and opens the commitment all the same.
  */
 int32_t lpq_pcs_committed_open(lpq_pcs_committed *committed, const uint8_t *point, size_t point_len, lpq_buffer *claim, lpq_buffer *opening);
 void lpq_pcs_committed_destroy(lpq_pcs_committed *committed);
 /*
  * Returns 0 when the opening proves the claim; 1, with lpq_last_error set, when it does not or when
- * the claim is malformed (not version 1, 16 <= n <= 32 and 90 + 24 n bytes); and 2 when Rust caught a panic. The check runs on a thread of this
- * library's own: the caller's stack size does not matter. Returning 1 also happens when that thread
- * cannot start, a resource failure whose lpq_last_error message starts with "cannot start a thread".
+ * the claim is malformed: anything but version 1, 16 <= n <= 32, and 90 + 24 n bytes; and 2 when Rust
+ * caught a panic. The check runs on a thread of this library's own: the caller's stack size does not
+ * matter. Returning 1 also happens when that thread cannot start, a resource failure whose
+ * lpq_last_error message starts with "cannot start a thread".
  */
 int32_t lpq_pcs_verify(const uint8_t *claim, size_t claim_len, const uint8_t *opening, size_t opening_len);
 /*

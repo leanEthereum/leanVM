@@ -70,7 +70,7 @@ mod tests;
 pub use claims::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
 pub use error::AggregateError;
 pub use guest::unified_guest;
-pub use node::aggregate;
+pub use node::{MAX_RAW_PCS_OPENINGS, aggregate};
 pub use proof::AggregateProof;
 
 /// The most children of a node. [`aggregate`]'s size budget admits fewer.

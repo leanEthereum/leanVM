@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Pcs.LevelKids
 
-  A leanPCS level's callees at the accepted level's words: those every level calls, and
-  `pcs_level`'s own, each complete by a tree of the one predicate `LevelKidT`.
+  A leanPCS level's callees at the accepted level's words: those every level calls, complete by
+  trees of any predicate, and `pcs_level`'s own, complete by trees of `LevelKidT`.
 -/
 
 module

@@ -42,6 +42,15 @@ def digestFromHalves (halves : E × E) : Digest256 :=
 
 theorem wordBytes_length (w : UInt64) : (wordBytes w).length = 8 := rfl
 
+/-- The bytes of words: eight a word. -/
+theorem length_flatMap_wordBytes (words : List UInt64) :
+    (words.flatMap wordBytes).length = 8 * words.length := by
+  induction words with
+  | nil => rfl
+  | cons w words ih =>
+    rw [List.flatMap_cons, List.length_append, ih, wordBytes_length, List.length_cons]
+    omega
+
 /-- A word is read back from its eight bytes. -/
 theorem wordBytes_injective : Function.Injective wordBytes := by
   intro a b h

@@ -519,7 +519,8 @@ fn pcs_statement_input(openings: &[(impl AsRef<[u8]>, impl AsRef<[u8]>)]) -> Vec
 }
 
 /// The vectors every binding's tests pin: the `2^16` words `i + seed`, and the point whose
-/// coordinate `j` is the element `(j + seed, 1, 2)`.
+/// coordinate `j` is the element `(j + seed, 1, 2)`. `bindings/rust/tests/pcs.rs` says where the
+/// expected values come from.
 fn pcs_words_and_point(seed: u64) -> (Vec<u64>, Vec<u8>) {
     let words = (0..1 << 16).map(|i| i + seed).collect();
     let point = (0..16)
@@ -586,15 +587,21 @@ fn native_abi_commits_opens_and_verifies_lean_pcs() {
 
         // A call refused for an argument writes no buffer and leaves the commitment to open.
         let (mut claim, mut opening) = (LpqBuffer::default(), LpqBuffer::default());
-        for len in [0, 360, 383, 385, usize::MAX] {
+        for len in [0, 360, 383, 385] {
             assert_error(
                 lpq_pcs_committed_open(committed, point.as_ptr(), len, &mut claim, &mut opening),
                 &format!("leanPCS point must be 384 bytes, got {len}"),
             );
         }
+        // The point is a byte string as any other: its pointer and length are checked first.
         assert_error(
             lpq_pcs_committed_open(committed, ptr::null(), 384, &mut claim, &mut opening),
             "point must not be null when its length is non-zero",
+        );
+        let len = usize::MAX;
+        assert_error(
+            lpq_pcs_committed_open(committed, point.as_ptr(), len, &mut claim, &mut opening),
+            "point length overflow",
         );
         for (claim, opening) in [
             (ptr::null_mut(), &raw mut opening),
@@ -838,6 +845,54 @@ fn native_abi_aggregates_lean_pcs_openings() {
 }
 
 #[test]
+fn the_header_states_the_limits_of_the_library() {
+    use lean_pq::pcs;
+    let header = include_str!("../include/lean_pq_native.h");
+    for (name, value) in [
+        ("LPQ_MAX_CHILDREN", lean_pq::MAX_CHILDREN),
+        ("LPQ_PCS_MIN_VARIABLES", pcs::MIN_VARIABLES),
+        ("LPQ_PCS_MAX_VARIABLES", pcs::MAX_VARIABLES),
+        (
+            "LPQ_PCS_MAX_CLAIMS_PER_STATEMENT",
+            pcs::MAX_CLAIMS_PER_STATEMENT,
+        ),
+        ("LPQ_PCS_MAX_RAW_OPENINGS", pcs::MAX_RAW_OPENINGS),
+    ] {
+        let define = format!("#define {name} {value}");
+        assert!(header.lines().any(|line| line == define), "{define}");
+    }
+}
+
+#[test]
+fn native_abi_releases_the_memory_of_a_commitment_destroyed_unopened() {
+    /// `2^24` words.
+    const WORDS: usize = 1 << 24;
+    let _prover = prover();
+    if resident().is_none() {
+        return;
+    }
+    unsafe {
+        let mut committed = ptr::null_mut();
+        let words = vec![1u64; WORDS];
+        assert_eq!(lpq_pcs_commit(words.as_ptr(), WORDS, &mut committed), OK);
+        drop(words);
+        // Past the release that follows the commitment, which the handle's memory outlives.
+        std::thread::sleep(IDLE);
+        let held = resident().unwrap();
+        lpq_pcs_committed_destroy(committed);
+        let idle = Instant::now();
+        // The handle held its copy of the words, 8 bytes each, at least.
+        while let Some(after) = resident().filter(|after| after + 4 * WORDS > held) {
+            assert!(
+                idle.elapsed() < IDLE,
+                "a destroyed commitment returns its memory: {held} -> {after} bytes resident"
+            );
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
+#[test]
 fn native_abi_checks_a_whole_tree_key_before_building_it() {
     unsafe {
         let mut key = ptr::null_mut();
@@ -1039,7 +1094,6 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
 
         // Children: a count above `MAX_CHILDREN` fails before any handle is read.
         let max = lean_pq::MAX_CHILDREN;
-        assert_eq!(max, 32, "LPQ_MAX_CHILDREN in the header");
         let nulls = [ptr::null_mut::<AggregateHandle>(); lean_pq::MAX_CHILDREN + 1];
         for count in [max + 1, usize::MAX] {
             let code = lpq_aggregate_create(

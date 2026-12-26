@@ -122,13 +122,7 @@ private theorem lanes_digestBytes (d : Digest256) :
 
 /-- A digest of `w` words has `8 w` bytes. -/
 theorem Merkle.digestBytes_length (d : Digest w) : (Merkle.digestBytes d).length = 8 * w := by
-  have h : ∀ ws : List UInt64, (ws.flatMap wordBytes).length = 8 * ws.length := fun ws ↦ by
-    induction ws with
-    | nil => rfl
-    | cons a ws ih =>
-      rw [List.flatMap_cons, List.length_append, ih, wordBytes_length, List.length_cons]
-      ring
-  rw [Merkle.digestBytes, h, Vector.length_toList]
+  rw [Merkle.digestBytes, length_flatMap_wordBytes, Vector.length_toList]
 
 /-- A digest's lanes, read back off its bytes. -/
 private theorem ofFn_lanes_digestBytes (d : Digest w) :
@@ -240,8 +234,7 @@ private theorem beside_lookup (lookup : ℕ → Digest w) (i : ℕ) :
   · next h => rw [sibling_even h, show 2 * (i / 2) = i by omega]
   · next h => rw [sibling_odd h, show 2 * (i / 2) = i - 1 by omega, show i - 1 + 1 = i by omega]
 
-/-- A position whose parent is below the rest's adds its parent to theirs. -/
-theorem parentsOf_cons_of_lt {i : ℕ} {tl : List ℕ} (h : ∀ k ∈ tl, i / 2 < k / 2) :
+private theorem parentsOf_cons_of_lt {i : ℕ} {tl : List ℕ} (h : ∀ k ∈ tl, i / 2 < k / 2) :
     parentsOf (i :: tl) = i / 2 :: parentsOf tl := by
   unfold parentsOf
   rw [List.map_cons, List.eraseDups_cons, List.filter_eq_self.mpr]
