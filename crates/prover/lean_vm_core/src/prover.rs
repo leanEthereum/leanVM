@@ -122,8 +122,7 @@ impl BaseProver {
         (ShakeOracle(oracle), root)
     }
 
-    /// The value at `point` of the multilinear extension of `words`, at most `2^point.len()` words of `K`, zero past
-    /// their end.
+    /// The value at `point` of the multilinear extension of `words`, `2^point.len()` words of `K`.
     ///
     /// # Panics
     ///
