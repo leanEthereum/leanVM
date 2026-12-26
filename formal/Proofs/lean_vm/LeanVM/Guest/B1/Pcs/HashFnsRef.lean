@@ -34,11 +34,11 @@ open LeanVM.Protocol.Verifier (gen)
 variable {rd : Reader}
 
 /-- The names of `pcs_shake`. -/
-inductive ShName where
+inductive HashName where
   | msg | pg | sel | pad | st | blk | y | t1 | t2 | d0 | d1 | d2
   deriving DecidableEq
 
-instance : Coded ShName where
+instance : Coded HashName where
   code
     | .msg => 0
     | .pg => 1
@@ -55,17 +55,17 @@ instance : Coded ShName where
 
 /-- The tails' calls, one an arm, on the record, the cells after the pairs and the pad. -/
 def tailArms (tails : List FnId) (R : FnId → Reader → List E → List E → Prop) :
-    List (List (Cmd ShName)) :=
+    List (List (Cmd HashName)) :=
   tails.map fun f => [.call f (R f) [.v .st, .v .blk, .v .pad] [.v .d0, .v .d1, .v .d2]]
 
 /-- The pairs' call, then the range check of `sel`. -/
-def hashHead (absorb : FnId) (R : FnId → Reader → List E → List E → Prop) : List (Cmd ShName) :=
+def hashHead (absorb : FnId) (R : FnId → Reader → List E → List E → Prop) : List (Cmd HashName) :=
   [.call absorb (R absorb) [.v .msg, .v .pg] [.v .st, .v .blk],
     .range (.v .sel) (.v .y) (.v .t1) (.v .t2) (.const (word (2 ^ (pcsTails - 1)) 0))]
 
 /-- **`pcs_shake(msg, pairs_g, sel, pad)`**, its callees' relations `R`. -/
 def shRef (absorb : FnId) (tails : List FnId) (R : FnId → Reader → List E → List E → Prop) :
-    Func ShName where
+    Func HashName where
   params := [.msg, .pg, .sel, .pad]
   body := hashHead absorb R ++ [.match_ (.v .sel) (tailArms tails R)]
   rets := [.v .d0, .v .d1, .v .d2]
@@ -82,7 +82,7 @@ def HashM (absorb : FnId) (tails : List FnId) (R : FnId → List E → List E �
   rets.length = 3 ∧ ∃ st blk, R absorb [msg, pg] [st, blk] ∧ TailRange rd sel ∧
     ∃ s, ∃ h : s < tails.length, sel = gen ^ s ∧ R tails[s] [st, blk, pad] rets
 
-theorem tailArms_iff (ρ : ShName → E) (tails : List FnId)
+theorem tailArms_iff (ρ : HashName → E) (tails : List FnId)
     (R : FnId → Reader → List E → List E → Prop) (w : E) :
     Cmd.SatArms rd ρ w 0 (tailArms tails R) ↔
       ∃ s, ∃ h : s < tails.length, w = gen ^ s ∧
@@ -91,7 +91,7 @@ theorem tailArms_iff (ρ : ShName → E) (tails : List FnId)
   simp only [tailArms, List.length_map, List.getElem_map, Cmd.satList_cons, Cmd.satList_nil,
     and_true, Cmd.Sat, List.map_cons, List.map_nil, Tm.eval, Nat.zero_add, gen_pow_eq_ofK]
 
-theorem hashHead_iff (ρ : ShName → E) (absorb : FnId)
+theorem hashHead_iff (ρ : HashName → E) (absorb : FnId)
     (R : FnId → Reader → List E → List E → Prop) :
     Cmd.SatList rd ρ (hashHead absorb R) ↔
       R absorb rd [ρ .msg, ρ .pg] [ρ .st, ρ .blk] ∧ LoadHolds rd (ρ .sel) 0 (ρ .t1) ∧
@@ -100,7 +100,7 @@ theorem hashHead_iff (ρ : ShName → E) (absorb : FnId)
     List.map_nil, Tm.eval]
 
 /-- The honest valuation of the names. -/
-def shVal (msg pg sel pad st blk y t1 t2 d0 d1 d2 : E) : ShName → E
+def hashVal (msg pg sel pad st blk y t1 t2 d0 d1 d2 : E) : HashName → E
   | .msg => msg
   | .pg => pg
   | .sel => sel
@@ -128,7 +128,7 @@ theorem shRef_sem (absorb : FnId) (tails : List FnId)
     exact ⟨rfl, _, _, hab, ⟨_, _, _, h1, h2, h3⟩, s, hs, hsel, ht⟩
   · rintro ⟨hl, st, blk, hab, ⟨y, t1, t2, h1, h2, h3⟩, s, hs, hsel, ht⟩
     obtain ⟨d0, d1, d2, rfl⟩ := List.length_eq_three.mp hl
-    refine ⟨shVal msg pg sel pad st blk y t1 t2 d0 d1 d2, rfl, ?_, rfl⟩
+    refine ⟨hashVal msg pg sel pad st blk y t1 t2 d0 d1 d2, rfl, ?_, rfl⟩
     rw [shRef, Cmd.satList_append, hashHead_iff, Cmd.satList_cons, Cmd.Sat, tailArms_iff]
     exact ⟨⟨hab, h1, h2, h3⟩, ⟨s, hs, hsel, ht⟩, trivial⟩
 

@@ -4,7 +4,8 @@ own routing facts and families, from its own modules `CoreMode/Fn/<f>/Data.lean`
 concatenation, nested to the right (`a ++ (b ++ …)`, so that the kernel reaches an entry through one `++`, not one per
 list after it). A registry of data is that list evaluated (`kernel_lit`, with `<kind>_eq`): the per-function checks
 look functions up in it at every call site, and the kernel shares no evaluation between them. One whose entries hold
-functions (`CLOSURES`, the families) stays the concatenation. Its soundness (`<kind>_ok` in the function's `Sound.lean`, of each entry the kind's predicate) theirs.
+functions (`CLOSURES`, the families) stays the concatenation. Its soundness (`<kind>_ok` in the function's
+`Sound.lean`, of each entry the kind's predicate) is theirs.
 The shared checks and theorems read the registries only, so no shared file names a function, and a guest edit to one
 function changes that function's own modules at most. The registries are keyed by
 function index (`FnId`, `fn_idx%`). `Gen/Own/<f>.lean` holds a function's own generated data, from its rule file's `own_gen`. It also

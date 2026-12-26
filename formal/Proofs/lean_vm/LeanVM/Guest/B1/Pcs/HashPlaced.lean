@@ -23,10 +23,10 @@ import Mathlib.Data.List.GetD
 /-!
 # `pcs_shake`, placed
 
-`pcs_shake` calls `pcs_absorb`, range checks its selector and dispatches on it to a tail. The tail reads
-the record `pcs_absorb` returns, in `pcs_absorb`'s own chain, and the message's cells after the
-pairs. So the tail's words are the caller's and the chain that `pcs_absorb` returns as its output
-layout (`pcs_absorb_completeAt`), at `pcs_absorb`'s frame pointer.
+`pcs_shake` calls `pcs_absorb`, range checks its selector and dispatches on it to a tail. The tail
+reads the record `pcs_absorb` returns, in `pcs_absorb`'s own chain, and the message's cells after
+the pairs. So the tail's words are the caller's and the chain that `pcs_absorb` returns as its
+output layout (`pcs_absorb_completeAt`), at `pcs_absorb`'s frame pointer.
 
 The tails place nothing: they are complete placed from their relation
 (`pcs_shake_tail_completeAt`), one statement for the eighteen specializations.
@@ -311,7 +311,7 @@ noncomputable def sh_body : HashBody fn_idx% «pcs_shake» (fn% «pcs_shake») s
   callsB := by decide +kernel
 
 /-- **The core values at a valuation of `shRef`'s names.** -/
-theorem shσ (ρ : ShName → E) :
+theorem shσ (ρ : HashName → E) :
     shMap.sig ρ (.n (val% «pcs_shake» "sel")) = ρ .sel ∧
     shMap.sig ρ (.n (val% «pcs_shake» "msg")) = ρ .msg ∧
     shMap.sig ρ (.n (val% «pcs_shake» "pairs_g")) = ρ .pg ∧
@@ -356,7 +356,7 @@ theorem pcs_shake_completeAt {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s <
   set d0 := cellN (hashState cells p s pad) false 0
   set d1 := cellN (hashState cells p s pad) false 1
   set d2 := cellN (hashState cells p s pad) false 2
-  set ρ := shVal (gen ^ msgE) (gen ^ p) (gen ^ s) pad (gen ^ (c + keccakState * p))
+  set ρ := hashVal (gen ^ msgE) (gen ^ p) (gen ^ s) pad (gen ^ (c + keccakState * p))
     (gen ^ (msgE + pairCells * p)) y t1 t2 d0 d1 d2 with hρ
   have hsat : Cmd.SatList rd ρ (shRef fn_idx% «pcs_absorb» stailFns coreR).body := by
     rw [shRef, Cmd.satList_append, hashHead_iff, Cmd.satList_cons, Cmd.Sat, tailArms_iff]

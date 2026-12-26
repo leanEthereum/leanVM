@@ -56,18 +56,17 @@ def absorbCallB (st blk : V) (g : FnId) (args rets : List V) : Bool :=
 
 /-- **The kernel's check of a hash's body**: its call sites (`hashSiteB`), three returned words, a
 top-level call of `pcs_absorb` returning `st` and `blk`, the range check of `sel` below the tails'
-count, and its `3 + pads` parameters, the first three `msg`, `pairs_g`, `sel`. -/
-noncomputable def hashBodyB (fn : Fn) (tails : List FnId) (st blk : V) (pads : ℕ) : Bool :=
-  sitesXB (hashSiteB fn_idx% «pcs_absorb» tails st blk pads) fn.body && stmtsAll
+count, and its four parameters, the first three `msg`, `pairs_g`, `sel`. -/
+noncomputable def hashBodyB (fn : Fn) (tails : List FnId) (st blk : V) : Bool :=
+  sitesXB (hashSiteB fn_idx% «pcs_absorb» tails st blk) fn.body && stmtsAll
       (retIs 3) fn.body &&
     scanCall (absorbCallB st blk) fn.body &&
     decide (Res.rcBound (Res.topAtoms fn.body) (.n 2) = some pcsTails) &&
-    decide (fn.params.take 3 = [.n 0, .n 1, .n 2]) && Nat.beq fn.params.length (3 + pads)
+    decide (fn.params.take 3 = [.n 0, .n 1, .n 2]) && Nat.beq fn.params.length 4
 
-/-- **The kernel's check of a tail**: `np` parameters, two at least, three returned words, no call.
--/
-noncomputable def tailBodyB (np : ℕ) (f : FnId) : Bool :=
-  (coreProgram.find? f).any fun fn ↦ Nat.beq fn.params.length np && Nat.ble 2 np &&
+/-- **The kernel's check of a tail**: three parameters, three returned words, no call. -/
+noncomputable def tailBodyB (f : FnId) : Bool :=
+  (coreProgram.find? f).any fun fn ↦ Nat.beq fn.params.length 3 &&
     stmtsAll (retIs 3) fn.body && sitesXB (fun _ _ _ _ ↦ false) fn.body
 
 end
@@ -127,14 +126,14 @@ theorem hash_semAt {r : PRef} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (hIt : I.t = .node f σ bufs kids) {Cf : CFun}
-    (hfind : coreProgram.find? f = some Cf.fn) {tails : List FnId} {st blk : V} {pads : ℕ}
-    (hbody : hashBodyB Cf.fn tails st blk pads = true) (hbk : blk.idx < GB)
-    (hsm : Cf.sm = FnReg.semOf) {S : SemC} (hS : FnReg.semOf f = some S) (hnp : S.np = 3 + pads)
+    (hfind : coreProgram.find? f = some Cf.fn) {tails : List FnId} {st blk : V}
+    (hbody : hashBodyB Cf.fn tails st blk = true) (hbk : blk.idx < GB)
+    (hsm : Cf.sm = FnReg.semOf) {S : SemC} (hS : FnReg.semOf f = some S) (hnp : S.np = 4)
     (hnr : S.nr = 3)
     (hpre : ∀ rd' ws y, hashMsg (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0) y → S.pre rd' ws y)
     (hpost : ∀ rd' ws y, ¬ S.post rd' ws y)
-    (htl : ∀ j (hj : j < tails.length), ∃ T, FnReg.semOf tails[j] = some T ∧ T.np = 2 +
-        pads ∧ T.nr = 3 ∧
+    (htl : ∀ j (hj : j < tails.length), ∃ T, FnReg.semOf tails[j] = some T ∧ T.np = 3 ∧
+        T.nr = 3 ∧
       ∀ rd' ws y, T.pre rd' ws y → tailMsg j (ws.getD 1 0) y)
     (hlen : tails.length = pcsTails)
     (hxpre : ∀ q ∈ Cf.xpre, hashXpre q = true) (hxpost : ∀ q ∈ Cf.xpost, false = true)
@@ -163,7 +162,7 @@ theorem hash_semAt {r : PRef} (hr : r.Ok) {I : Inst}
 /-- **A hash's exponent fact**: its number of pairs is `pcs_absorb`'s, which its range check bounds.
 -/
 theorem hash_expOk {f : FnId} {fn : Fn} (hfn : coreProgram.find? f = some fn) {tails : List FnId}
-    {st blk : V} {pads : ℕ} (hbody : hashBodyB fn tails st blk pads = true) :
+    {st blk : V} (hbody : hashBodyB fn tails st blk = true) :
     ExpOk (f, 1, none, pcsMaxBlockPairs + 1) := by
   intro r hr J hJ σ bufs kids ht fn' hf v hv
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf)
@@ -179,16 +178,16 @@ theorem hash_expOk {f : FnId} {fn : Fn} (hfn : coreProgram.find? f = some fn) {t
 
 /-- **A tail's obligations**, for core data of a function the kernel checked (`tailBodyB`), with the
 registry's contract `S`, needing no more than the cells the tail `s` reads. -/
-theorem tail_semAt {np s : ℕ} {f : FnId} (hok : tailBodyB np f = true) {Cf : CFun}
+theorem tail_semAt {s : ℕ} {f : FnId} (hok : tailBodyB f = true) {Cf : CFun}
     (hfind : coreProgram.find? f = some Cf.fn) (hsm : Cf.sm = FnReg.semOf) {S : SemC}
-    (hS : FnReg.semOf f = some S) (hnp : S.np = np) (hnr : S.nr = 3)
+    (hS : FnReg.semOf f = some S) (hnp : S.np = 3) (hnr : S.nr = 3)
     (hpre : ∀ rd' ws y, tailMsg s (ws.getD 1 0) y → S.pre rd' ws y)
     (hpost : ∀ rd' ws y, ¬ S.post rd' ws y) (hxpre : ∀ q ∈ Cf.xpre, tailXpre s q = true)
     (hxpost : ∀ q ∈ Cf.xpost, false = true) {rd : Reader} {σ : Val} : SemF Cf rd σ := by
   unfold tailBodyB at hok
   rw [hfind, Option.any_some] at hok
-  simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at hok
-  obtain ⟨⟨⟨hl, h2⟩, hret⟩, hsites⟩ := hok
+  simp only [Bool.and_eq_true, Nat.beq_eq] at hok
+  obtain ⟨⟨hl, hret⟩, hsites⟩ := hok
   have hid : Cf.fn.id = f := Program.id_of_find? hfind
   exact tail_semF hsites hret (by omega) (by rw [hsm, hid]; exact hS) (hnp.trans hl.symm)
       hnr hpre hpost hxpre
@@ -198,12 +197,10 @@ theorem tail_semAt {np s : ℕ} {f : FnId} (hok : tailBodyB np f = true) {Cf : C
 checked by the kernel, their contracts in the registry: its own needing the message's cells, each
 tail's the cells it reads. -/
 theorem hash_semFns_ok {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {tails : List FnId}
-    {st blk : V} {pads : ℕ} (hbody : hashBodyB fn tails st blk pads = true) (hbk : blk.idx < GB)
-    (htails : ∀ p ∈ tails.zipIdx, tailBodyB (2 + pads) p.1 = true) (hlen : tails.length = pcsTails)
-    (hS : FnReg.semOf f = some ⟨3 + pads, 3,
-      fun _ ws ↦ hashMsg (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0), fun _ _ _ ↦ False⟩)
-    (hT : ∀ p ∈ tails.zipIdx, FnReg.semOf p.1 = some ⟨2 + pads, 3,
-      fun _ ws ↦ tailMsg p.2 (ws.getD 1 0), fun _ _ _ ↦ False⟩) :
+    {st blk : V} (hbody : hashBodyB fn tails st blk = true) (hbk : blk.idx < GB)
+    (htails : ∀ p ∈ tails.zipIdx, tailBodyB p.1 = true) (hlen : tails.length = pcsTails)
+    (hS : FnReg.semOf f = some pcsShakeSem)
+    (hT : ∀ p ∈ tails.zipIdx, FnReg.semOf p.1 = some (shakeTailSem p.2)) :
     ∀ c ∈ ((f, hashXpre, fun _ ↦ false) :: tails.zipIdx.map fun p ↦
       (p.1, tailXpre p.2, fun _ ↦ false) : List (FnId × (CRun → Bool) × (CRun → Bool))),
       SemFnOk c := by

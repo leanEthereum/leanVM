@@ -42,14 +42,14 @@ open LeanVM.Protocol.Verifier (gen)
 
 /-- **A call site of a hash's body**: `absorb`'s, on the message and the pairs' count, returning the
 record `st` and the cells `blk`; or the dispatch on `sel` over `tails`, in their order, on `st`,
-`blk` and `pads` more words, returning three. -/
-noncomputable def hashSiteB (absorb : FnId) (tails : List FnId) (st blk : V) (pads : ℕ)
+`blk` and the pad, returning three. -/
+noncomputable def hashSiteB (absorb : FnId) (tails : List FnId) (st blk : V)
     (o : Option (V × ℕ)) (g : FnId) (args rets : List V) : Bool :=
   match o, args, rets with
   | none, [m, p], [r0, r1] =>
       Nat.beq g absorb && vBeq m (.n 0) && vBeq p (.n 1) && vBeq r0 st && vBeq r1 blk
   | some (x, j), a0 :: a1 :: ps, [_, _, _] =>
-      vBeq x (.n 2) && vBeq a0 st && vBeq a1 blk && Nat.beq ps.length pads &&
+      vBeq x (.n 2) && vBeq a0 st && vBeq a1 blk && Nat.beq ps.length 1 &&
       match tails[j]? with
       | some t => Nat.beq t g
       | none => false
@@ -62,13 +62,13 @@ public section
 variable {σ : Val}
 
 /-- **A call at a hash's site**: `absorb`'s, or the tail at `sel`'s exponent on the record, the
-cells and the pads. -/
-theorem hashSite_spec {absorb : FnId} {tails : List FnId} {st blk : V} {pads : ℕ} {g : FnId}
-    {args rets : List V} (h : AtSite σ (hashSiteB absorb tails st blk pads) ⟨g, args, rets, true⟩) :
+cells and the pad. -/
+theorem hashSite_spec {absorb : FnId} {tails : List FnId} {st blk : V} {g : FnId}
+    {args rets : List V} (h : AtSite σ (hashSiteB absorb tails st blk) ⟨g, args, rets, true⟩) :
     (g = absorb ∧ args = [.n 0, .n 1] ∧ rets = [st, blk]) ∨
       ∃ j, ∃ hj :
           j < tails.length, tails[j] = g ∧ σ (.n 2) = ofK (addressOfIndex j) ∧ rets.length = 3 ∧
-        ∃ ps, args = st :: blk :: ps ∧ ps.length = pads := by
+        ∃ ps, args = st :: blk :: ps ∧ ps.length = 1 := by
   obtain ⟨o, ho, hx⟩ := h
   dsimp only at ho
   unfold hashSiteB at ho
@@ -110,16 +110,15 @@ returning three words, whose contract `S` needs the message's cells, `absorb` wi
 (`hashXpre`), none at return; at a valuation where `sel` is a tail's power of `g` and `blk` is the
 message's cells past the `g^m` pairs. -/
 theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId}
-    {st blk : V} {pads : ℕ}
-    {S : SemC} {tl : List E}
-    (hsites : sitesXB (hashSiteB absorb tails st blk pads) Cf.fn.body = true)
+    {st blk : V} {S : SemC} {tl : List E}
+    (hsites : sitesXB (hashSiteB absorb tails st blk) Cf.fn.body = true)
     (hret : stmtsAll (retIs 3) Cf.fn.body = true)
     (hps : Cf.fn.params.map σ = σ (.n 0) :: σ (.n 1) :: σ (.n 2) :: tl)
     (hsm : Cf.sm Cf.fn.id = some S) (hnp : S.np = Cf.fn.params.length) (hnr : S.nr = 3)
     (hpre : ∀ rd' ws y, hashMsg (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0) y → S.pre rd' ws y)
     (hpost : ∀ rd' ws y, ¬ S.post rd' ws y)
     (hab : Cf.sm absorb = none)
-    (htl : ∀ j (hj : j < tails.length), ∃ T, Cf.sm tails[j] = some T ∧ T.np = 2 + pads ∧ T.nr = 3 ∧
+    (htl : ∀ j (hj : j < tails.length), ∃ T, Cf.sm tails[j] = some T ∧ T.np = 3 ∧ T.nr = 3 ∧
       ∀ rd' ws y, T.pre rd' ws y → tailMsg j (ws.getD 1 0) y)
     (hlen : tails.length = pcsTails)
     (hxpre : ∀ q ∈ Cf.xpre, hashXpre q = true) (hxpost : Cf.xpost = [])
@@ -128,7 +127,7 @@ theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId}
     SemF Cf rd σ := by
   have hsite :
       ∀ {pre es vs g args rets}, walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs →
-      AtSite σ (hashSiteB absorb tails st blk pads) ⟨g, args, rets, true⟩ := fun h ↦
+      AtSite σ (hashSiteB absorb tails st blk) ⟨g, args, rets, true⟩ := fun h ↦
     calls_sitesX hsites h _ (mem_calls_of_call (List.mem_append_right _ List.mem_cons_self))
   -- the message's cells are the own entry set
   have hin : ∀ (pre : List Ev) y, hashMsg (σ (.n 0)) (σ (.n 1)) (σ (.n 2)) y → SemW Cf rd σ pre y :=
@@ -153,7 +152,7 @@ theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId}
       obtain ⟨T', hT', hnp', hnr', hpre'⟩ := htl j hj
       rw [hT', Option.some.injEq] at hT
       subst hT
-      refine ⟨by rw [hnp', List.length_cons, List.length_cons, hpl]; omega, by rw [hnr', hr3],
+      refine ⟨by rw [hnp']; simp only [List.length_cons]; omega, by rw [hnr', hr3],
           fun y hy ↦ ?_⟩
       obtain ⟨i, hi, rfl⟩ := hpre' _ _ _ hy
       obtain ⟨m, hm, hp1, hb⟩ := hblk

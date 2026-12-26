@@ -35,11 +35,11 @@ public section
 
 /-- **The kernel's check of `pcs_shake`'s body.** -/
 theorem shake_body : hashBodyB (fn% «pcs_shake») tails (.n (val% «pcs_shake» "st"))
-    (.n (val% «pcs_shake» "blk")) 1 = true := by
+    (.n (val% «pcs_shake» "blk")) = true := by
   decide +kernel
 
 /-- **The kernel's check of its tails.** -/
-theorem tails_ok : ∀ p ∈ tails.zipIdx, tailBodyB 3 p.1 = true := by decide +kernel
+theorem tails_ok : ∀ p ∈ tails.zipIdx, tailBodyB p.1 = true := by decide +kernel
 
 /-- `pcs_shake`'s contract in the registry. -/
 theorem sem_shake : FnReg.semOf fn_idx% «pcs_shake» = some pcsShakeSem :=

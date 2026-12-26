@@ -231,7 +231,8 @@ theorem lastBlock_iff {ρ : TlName → E} {j : ℕ} {odd : Bool} {S' : KeccakSta
     KeccakWords ((lastIns j odd).map (Tm.eval ρ)) outs flags ↔
       outs.length = keccakOutCount flags ∧
         (∀ i < 9, ((lastCells cs j odd (ρ .pad)).getD i 0).limb 2 = 0) ∧
-        KeccakWrites flags (absorbBlock S' (blockBytes odd (lastCells cs j odd (ρ .pad)))) outs := by
+        KeccakWrites flags (absorbBlock S' (blockBytes odd (lastCells cs j odd (ρ .pad))))
+          outs := by
   subst ho
   have hb : ∀ i < 13, (lastBase flags.odd i).eval ρ = cellN S' flags.odd i := fun i hi => by
     rw [← hbase i hi, lastBase]

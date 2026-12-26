@@ -139,8 +139,8 @@ theorem tailState_eq_absorbChunks {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (S :
   -- The last block's nine cells are the padded cells'.
   have hlast : ∀ c < 9, (lastCells (cs.drop (tailOff odd)) j odd (byteCell M.length sfx)).getD c 0 =
       ((padCellsWith sfx cs M.length).drop (tailOff odd)).getD c 0 := fun c hc => by
-    rw [getD_lastCells _ _ _ _ hc, List.getD_drop, List.getD_drop, padCellsWith_getD _ _ _ (by omega), h16,
-      hB, byteCell_end]
+    rw [getD_lastCells _ _ _ _ hc, List.getD_drop, List.getD_drop,
+      padCellsWith_getD _ _ _ (by omega), h16, hB, byteCell_end]
     have e1 : (tailOff odd + c = tailOff odd + j) ↔ c = j := by omega
     have e2 :
         (tailOff odd + c = (rate * ((if odd = true then 1 else 0) + 1) - 1) / 16) ↔ c = 8 := by

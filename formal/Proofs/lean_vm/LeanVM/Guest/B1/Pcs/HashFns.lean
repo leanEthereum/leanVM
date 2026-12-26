@@ -35,7 +35,7 @@ open LeanVM.Guest LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 
-deriving instance Lean.ToExpr for ShName
+deriving instance Lean.ToExpr for HashName
 
 /-- `sh_map%`: the map of `pcs_shake`'s core function and `shRef`, as a literal. -/
 syntax (name := shMapStx) "sh_map%" : term
@@ -59,7 +59,7 @@ open LeanVM.Protocol.Verifier (gen)
 abbrev coreR : FnId → Reader → List E → List E → Prop := fun f rd => coreProgram.Rel rd f
 
 /-- `pcs_shake`'s map, computed at elaboration. -/
-noncomputable def shMap : Map ShName := sh_map%
+noncomputable def shMap : Map HashName := sh_map%
 
 /-- **`pcs_shake`'s core function is linked to `shRef`**, calls included. -/
 theorem sh_linked : shMap.checkC Fn.«pcs_shake».core

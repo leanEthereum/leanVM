@@ -678,43 +678,6 @@ theorem pqMainT_holds {loop : FnId} (hn : 0 < n) (hloads : LoadsHeld rd (pqMainL
 
 end Main
 
-/-! ## On the relation -/
-
-/-- **What the memory holds for the `j`-th path's iteration**, of a level of `n` queries and `w`
-windows, on the path's record `pathRecPtr links j`: the query's slot and the tie's number are in
-range, the query's record holds the mark `g^j`, the windows pointer and the fold, and the path's
-record holds the same windows pointer and fold and the leaf's pointer. -/
-structure IterHeld (rd : Reader) (w n : ℕ) (links queries : E) (j : ℕ) (d : PqIter) : Prop where
-  slot_lt : d.slot < n
-  tie_lt : d.tie < 3 + qw * w
-  mark : LoadHolds rd queries (qMark + d.slot) (gen ^ j)
-  qwins : LoadHolds rd queries (qWins + d.slot) d.wins
-  qfold : LoadHolds rd queries (qFold + d.slot) d.fold
-  rwins : LoadHolds rd (pathRecPtr links j) recWins d.wins
-  rfold : LoadHolds rd (pathRecPtr links j) recFold d.fold
-  rleaf : LoadHolds rd (pathRecPtr links j) recLeaf d.leaf
-
-section Rel
-
-variable {base w n κ : ℕ} {cap flags eqw queries tabs links : E}
-
-/-- A cell of the path's record, read through the record before it. -/
-theorem loadHolds_prev {j off : ℕ} {v : E} (h : LoadHolds rd (pathRecPtr links j) off v) :
-    LoadHolds rd (links * gen ^ (pcsRec * j)) (pcsRec + off) v := by
-  rw [pathRecPtr, loadHolds_mul_gen_pow, Nat.mul_succ, Nat.add_assoc] at h
-  rw [loadHolds_mul_gen_pow]
-  exact h
-
-/-- A cell of a query's record, read through the record. -/
-theorem loadHolds_query {slot off : ℕ} {v : E} (h : LoadHolds rd queries (off + slot) v) :
-    LoadHolds rd (queries * gen ^ slot) off v := by
-  rw [loadHolds_mul_gen_pow, Nat.add_comm]
-  exact h
-
-variable {D : ℕ → PqIter}
-
-end Rel
-
 /-! ## On the record chain -/
 
 /-- **A walked path's tie has a number the loop's range check passes**: below `3 + depth`, for a
