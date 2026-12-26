@@ -2,7 +2,7 @@
 //! (`scripts/export-lean-pcs-rust.sh`, which documents them).
 
 use lean_pcs::{
-    DIGEST_BYTES, EXT_BYTES, F64, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, VERSION, commit,
+    DIGEST_BYTES, EXT_BYTES, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, VERSION, commit,
     config, open, replay, statement, verify, verify_with,
 };
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -157,7 +157,7 @@ fn sizes(args: impl Iterator<Item = String>) -> Vec<usize> {
 /// Writes the opening of `2^n` words at a point to `out/<n>/`, with its cases ([`write_cases`]), and returns its claim.
 fn export(out: &Path, n: usize, flips: (usize, usize)) -> PcsClaim {
     let mut rng = StdRng::seed_from_u64(SEED + n as u64);
-    let words: Vec<F64> = (0..1usize << n).map(|_| F64(rng.random())).collect();
+    let words: Vec<u64> = (0..1usize << n).map(|_| rng.random()).collect();
     let point: Vec<E> = (0..n).map(|_| element(&mut rng)).collect();
     let opening = open(commit(words), &point);
     let dir = out.join(n.to_string());

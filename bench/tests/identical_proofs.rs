@@ -4,8 +4,8 @@
 //! `loops_of_22_iterations_may_run_as_segments` pins), a recursion node over them, at the four rates, and a
 //! second-level node over that node, a leaf and a raw signature; the same refusal of a node child with a flipped proof
 //! byte, which the replay walks and the guest refuses; every compiler test program, or the same refusal; a
-//! hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of hand-assembled `KECCAK`
-//! rows, every valid flag word's among them.
+//! hand-assembled `DEREF` past the cells its run used; the same proof or the same fault of hand-assembled `KECCAK`
+//! rows, every valid flag word's among them; and the same leanPCS commitment and opening.
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
 use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
@@ -80,6 +80,28 @@ fn every_tier_gives_identical_proofs() {
             );
         }
         assert_eq!(tiered_refusal, base_refusal, "{tier:?}");
+    }
+}
+
+/// Every tier gives the build's own claim, commitment included, and opening of `2^n` words in leanPCS, which the
+/// verifier accepts.
+#[test]
+fn every_tier_gives_identical_lean_pcs_openings() {
+    for n in [16, 20] {
+        let opening = || {
+            P::init();
+            let words = (0..1u64 << n).map(|i| i.wrapping_mul(0x9e37_79b9_7f4a_7c15)).collect();
+            let point: Vec<E> = (0..n).map(|i| E::new(i, i + 1, i + 2)).collect();
+            lean_pcs::open(lean_pcs::commit(words), &point)
+        };
+        let base = __with_tier(Tier::base, opening);
+        assert!(lean_pcs::verify(&base.0, &base.1), "n = {n}");
+        for tier in other_tiers() {
+            assert!(
+                __with_tier(tier, opening) == base,
+                "{tier:?}: the openings of 2^{n} words differ"
+            );
+        }
     }
 }
 

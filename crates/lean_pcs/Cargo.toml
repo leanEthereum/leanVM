@@ -9,12 +9,10 @@ description = "leanPCS, leanVM's WHIR as a polynomial commitment scheme"
 workspace = true
 
 [dependencies]
-fiat_shamir_prover.workspace = true
-pcs.workspace = true
-primitives.workspace = true
+# The prover, in the fastest CPU tier the build holds.
+dispatch.workspace = true
 tracing.workspace = true
 verifier.workspace = true
 
 [dev-dependencies]
-primitives = { workspace = true, features = ["test-util"] }
 rand.workspace = true

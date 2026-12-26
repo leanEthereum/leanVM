@@ -27,8 +27,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use fiat_shamir_prover::ProverState;
 use parallel::SendPtr;
-use primitives::field::F64;
-use primitives::hash::{OUT_LEN, RATE, STATE_LANES, hash_many_from_state_uninit, lanes, zero_prefix_state};
+use primitives::field::{F64, F192};
+use primitives::hash::{
+    OUT_LEN, RATE, STATE_LANES, hash_many_from_state_uninit, lanes, shake256_320_hash_many_from_state_uninit,
+    zero_prefix_state,
+};
 use primitives::{cast_slice, cast_slice_mut};
 
 /// The hash of a tree of `N`-byte digests, of Keccak-f\[1600\] sponges with the rate of Keccak-256, and how a root is
@@ -57,6 +60,23 @@ unsafe impl TreeHash<OUT_LEN> for Keccak256 {
 
     fn add_root(ps: &mut ProverState, root: &[u8; OUT_LEN]) {
         ps.add_root(root);
+    }
+}
+
+/// Trees of SHAKE256-320, of 40-byte digests.
+pub struct Shake256_320;
+
+// SAFETY: `shake256_320_hash_many_from_state_uninit` writes every byte of `out`, or panics on inputs of the wrong
+// length.
+unsafe impl TreeHash<40> for Shake256_320 {
+    fn hash_many(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
+        shake256_320_hash_many_from_state_uninit(data, len, state, out);
+    }
+
+    /// A root travels as two scalars: its first three words, then its last two and a zero word.
+    fn add_root(ps: &mut ProverState, root: &[u8; 40]) {
+        let [w0, w1, w2, w3, w4] = std::array::from_fn(|i| u64::from_le_bytes(root.as_chunks().0[i]));
+        ps.add_scalars(&[F192::new(w0, w1, w2), F192::new(w3, w4, 0)]);
     }
 }
 

@@ -16,7 +16,7 @@ use lean_da::BLOB_SYMBOLS;
 use dispatch::TieredProver;
 use lean_pcs::PcsClaim;
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
-use primitives::field::{F64, F192};
+use primitives::field::F192;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use rand::rngs::StdRng;
@@ -28,7 +28,7 @@ type Openings = Vec<(PcsClaim, Vec<u8>)>;
 
 /// A claim of a polynomial of `2^n` words and its opening, distinct for each `seed`.
 fn opening(n: u64, seed: u64) -> (PcsClaim, Vec<u8>) {
-    let words = (0..1u64 << n).map(|i| F64(i ^ seed)).collect();
+    let words = (0..1u64 << n).map(|i| i ^ seed).collect();
     let point: Vec<verifier::E> = (0..n).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
     lean_pcs::open(lean_pcs::commit(words), &point)
 }

@@ -19,7 +19,7 @@ use lean_pcs::PcsClaim;
 use lean_sphincs::LeanSphincsSignature;
 use lean_vm_core::cpu::{execute, from_scalar, layout_of, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
-use primitives::field::{F64, F192};
+use primitives::field::F192;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use std::sync::LazyLock;
@@ -2576,7 +2576,7 @@ fn verify_refuses_repeated_or_unsorted_statements() {
 fn opening(n: usize, seed: u64) -> (PcsClaim, Vec<u8>) {
     let mut rng = StdRng::seed_from_u64(seed << 8 | n as u64);
     let mut word = || rand::Rng::random::<u64>(&mut rng);
-    let words = (0..1usize << n).map(|_| F64(word())).collect();
+    let words = (0..1usize << n).map(|_| word()).collect();
     let point: Vec<verifier::E> = (0..n).map(|_| verifier::E::new(word(), word(), word())).collect();
     lean_pcs::open(lean_pcs::commit(words), &point)
 }

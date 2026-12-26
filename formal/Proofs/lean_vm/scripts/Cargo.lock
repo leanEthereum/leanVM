@@ -85,9 +85,7 @@ dependencies = [
 name = "lean_pcs"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover",
- "pcs",
- "primitives",
+ "dispatch",
  "tracing",
  "verifier",
 ]

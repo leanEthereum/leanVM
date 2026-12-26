@@ -20,9 +20,10 @@
 //! WHIR opening (`verifier::verify_whir`) in a Merkle tree of SHAKE256-320, with the query counts and the fold grinds
 //! of [`config`]. It is not zero knowledge: an opening reveals linear functions of the words.
 //!
-//! [`commit`] commits to the words and [`open`] proves a claim, with leanVM's WHIR prover (`pcs`).
+//! [`commit`] commits to the words and [`open`] proves a claim, with leanVM's WHIR prover, in the fastest CPU tier
+//! (`dispatch`).
 
-#![deny(unsafe_code)]
+#![forbid(unsafe_code)]
 
 mod hash;
 mod params;
@@ -33,7 +34,7 @@ pub use hash::{DIGEST_BYTES, Digest, ShakePath, shake256_320};
 pub use params::{
     INITIAL_REDUCTION, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, SUBSEQUENT_FOLD, config,
 };
-pub use prover::{Committed, F64, commit, open};
+pub use prover::{Committed, commit, open};
 #[doc(hidden)]
 pub use statement::tag32;
 pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, statement};

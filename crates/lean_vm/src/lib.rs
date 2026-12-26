@@ -109,8 +109,8 @@ pub mod lean_sphincs {
 /// list of claims, which an aggregate proof carries.
 pub mod lean_pcs {
     pub use lean_pcs::{
-        Commitment, Committed, DIGEST_BYTES, Digest, F64, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES,
-        PcsClaim, STATEMENT_BYTES, VERSION, commit, open, statement, verify,
+        Commitment, Committed, DIGEST_BYTES, Digest, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim,
+        STATEMENT_BYTES, VERSION, commit, open, statement, verify,
     };
     /// The field of a claim's out-of-domain value, point and value.
     pub use verifier::E;

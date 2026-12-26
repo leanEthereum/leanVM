@@ -189,10 +189,10 @@ fn public_api_end_to_end() {
 
 #[test]
 fn public_api_lean_pcs() {
-    use lean_vm::lean_pcs::{Commitment, Committed, DIGEST_BYTES, Digest, E, F64, PcsClaim, commit, open, statement};
+    use lean_vm::lean_pcs::{Commitment, Committed, DIGEST_BYTES, Digest, E, PcsClaim, commit, open, statement};
     setup(0);
     let opening = |seed: u64| -> (PcsClaim, Vec<u8>) {
-        let words: Vec<F64> = (0..1u64 << 16).map(|i| F64(i + seed)).collect();
+        let words: Vec<u64> = (0..1u64 << 16).map(|i| i + seed).collect();
         let committed: Committed = commit(words);
         let commitment: Commitment = committed.commitment();
         let point: Vec<_> = (0..16).map(|i| E::new(i + seed, 1, 2)).collect();

@@ -5,7 +5,6 @@
 use aggregation::{AggregateClaims, AggregateProof, OutputClaims, aggregate, signers_cache};
 use bench_harness::{Plan, Timing};
 use isa::{Stats, pretty_f64, pretty_integer};
-use lean_pcs::F64;
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -77,7 +76,7 @@ fn openings(n: usize, variables: usize) -> Vec<(lean_pcs::PcsClaim, Vec<u8>)> {
     let (mut commit_time, mut open_time) = (Timing::default(), Timing::default());
     let openings: Vec<_> = (0..n as u64)
         .map(|seed| {
-            let words = (0..1u64 << variables).map(|i| F64(i ^ seed)).collect();
+            let words = (0..1u64 << variables).map(|i| i ^ seed).collect();
             let point: Vec<verifier::E> = (0..variables as u64)
                 .map(|i| verifier::E::new(i + seed, 1, 2))
                 .collect();

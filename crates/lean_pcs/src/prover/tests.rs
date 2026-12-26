@@ -1,8 +1,7 @@
 use std::collections::BTreeSet;
 
-use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
-use verifier::{E, QUERY_GRINDING_BITS, VerifierError, WhirConfig};
+use verifier::{E, QUERY_GRINDING_BITS, VerifierError, WhirConfig, keccak_hash};
 
 use crate::{
     Commitment, Committed, DIGEST_BYTES, Digest, EXT_BYTES, MAX_VARIABLES, PcsClaim, Replay, ShakePath, VERSION,
@@ -10,10 +9,12 @@ use crate::{
 };
 
 fn point(n: usize, rng: &mut StdRng) -> Vec<E> {
-    (0..n).map(|_| E::from(rng.random::<F192>())).collect()
+    (0..n)
+        .map(|_| E::new(rng.random(), rng.random(), rng.random()))
+        .collect()
 }
 
-fn words(n: usize, rng: &mut StdRng) -> Vec<F64> {
+fn words(n: usize, rng: &mut StdRng) -> Vec<u64> {
     (0..1 << n).map(|_| rng.random()).collect()
 }
 
@@ -213,7 +214,7 @@ fn a_false_opening_fails_the_final_check() {
     type Change = fn(&mut Committed);
     let changes: [(&str, Change); 2] = [
         ("a false OOD value", |committed| committed.commitment.ood += E::ONE),
-        ("a changed word", |committed| committed.words[5] += F64::ONE),
+        ("a changed word", |committed| committed.words[5] ^= 1),
     ];
     for (name, change) in changes {
         let mut rng = StdRng::seed_from_u64(7);
@@ -230,7 +231,7 @@ fn a_false_opening_fails_the_final_check() {
 
 /// The Keccak-256 digest of `bytes`, in hexadecimal.
 fn keccak_hex(bytes: &[u8]) -> String {
-    crate::hex(&primitives::hash::hash(bytes))
+    crate::hex(&keccak_hash(bytes).0)
 }
 
 /// Limb `b` of the test claim's value.
