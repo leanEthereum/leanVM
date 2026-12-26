@@ -139,9 +139,10 @@ theorem vsMapsT_holds (hz : PadRunOk σ 7) {s : Fs} (ht : PtrOf rd (σ (.n (val%
       simp only [chs, List.getElem_map, List.getElem_range]
   have hend : ((⟨N, []⟩ : Fs).squeezeN 15).2 = ⟨((⟨N, []⟩ : Fs).squeezeN 15).2.state, []⟩ :=
     vs_fs_eta (vs_squeezeN_pend 15 _ rfl)
-  have h16 : s.squeezeN 16 = (chs, ((⟨N, []⟩ : Fs).squeezeN 15).2) := by
-    rw [← hchs']
-    rfl
+  obtain ⟨hs1, hs2⟩ := Fs.squeezeN_parts
+    (show s.squeezeN 16 = (chs, ((⟨N, []⟩ : Fs).squeezeN 15).2) by
+      rw [← hchs']
+      rfl)
   refine ⟨chs, _, by simp [chs], fun i hi ↦ by simp [chs, List.getD_eq_getElem?_getD, hi],
     fun k hk ↦ ?_, fun point sl ↦ ?_, by simpa [vsMapPrev] using hc15, hn⟩
   · simp only [chs, List.length_map, List.length_range] at hk
@@ -152,7 +153,7 @@ theorem vsMapsT_holds (hz : PadRunOk σ 7) {s : Fs} (ht : PtrOf rd (σ (.n (val%
         let coefficients := ringCoefficients f g
         let target := ringTarget sl f g
         return (target, fun rPrime ↦ ringWeight point rPrime coefficients)) (runsTo_ret _ _)
-    rw [h16] at r
+    rw [hs1, hs2] at r
     exact r.of_eq rfl rfl rfl hend
 
 /-! ## `c_table` -/

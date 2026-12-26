@@ -295,7 +295,9 @@ theorem bus_inv : S.xsB = [] ∧
         ((⟨S.busSt, []⟩ : Fs).squeezeN (busBits - 1)).2) := by
     rw [show busBits = busBits - 1 + 1 from rfl, Fs.squeezeN_succ, S.busSt_eq]
     rfl
-  rw [hsq] at e1 e3
+  obtain ⟨hs1, hs2⟩ := Fs.squeezeN_parts hsq
+  rw [hs1, hs2] at e1
+  rw [hs2] at e3
   exact ⟨hz.symm, e1, by rw [e3] at hsim; exact hsim.symm⟩
 
 theorem s3_pend : S.s3.pend = [] := S.bus_inv.2.2.2.trans rfl
@@ -343,7 +345,9 @@ theorem ring_inv : S.xsR = [] ∧
       (challengeOf S.ringSt :: ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).1, ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2) := by
     rw [show 2 * ringMapWidth = 15 + 1 from rfl, Fs.squeezeN_succ]
     rfl
-  rw [hsq] at e1 e3
+  obtain ⟨hs1, hs2⟩ := Fs.squeezeN_parts hsq
+  rw [hs1] at e1
+  rw [hs2] at e3
   exact ⟨hz.symm, by rw [e1]; rfl, by rw [e3] at hsim; exact hsim.symm, by rw [e1]; rfl⟩
 
 theorem rchs_length : S.rchs.length = 16 := by

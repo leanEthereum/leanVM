@@ -166,12 +166,14 @@ theorem vsOodT_holds (hC : CallRel.Le C (coreProgram.Rel rd)) (hz7 : PadRunOk σ
   have h3 := (runsTo_readE t (σ (.n (val% «verify_sub» "x@11")))).bind
     (f := fun value ↦ (pure (fun x ↦ eqEval (challengeOf s0.perm :: ((⟨s0.perm, []⟩ : Fs).squeezeN k).1)
       x, value) : VerifierProgram StackClaim)) (runsTo_ret _ _)
+  obtain ⟨hs1, hs2⟩ := Fs.squeezeN_parts (show s0.squeezeN (k + 1) =
+    (challengeOf s0.perm :: ((⟨s0.perm, []⟩ : Fs).squeezeN k).1, t) by
+      simp [Fs.squeezeN, Fs.squeeze, ht'])
   have h2' := (runsTo_sampleN (k + 1) s0).bind
     (f := fun z ↦ do
       let value ← VerifierProgram.readScalar
       return ((fun x ↦ eqEval z x, value) : StackClaim)) (by
-        rw [show (s0.squeezeN (k + 1)) = (challengeOf s0.perm :: ((⟨s0.perm, []⟩ : Fs).squeezeN k).1,
-          t) by simp [Fs.squeezeN, Fs.squeeze, ht']]
+        rw [hs1, hs2]
         exact h3)
   unfold readOod
   exact h2'.of_eq rfl (by simp) rfl ht2
@@ -325,11 +327,12 @@ theorem vsFpwT_holds (hz : PadRunOk σ 7) {s1 : Fs}
     exact hW i hi
   · have hR := ((runsTo_sampleE T).bind
       (f := fun beta ↦ (pure (slots, beta) : VerifierProgram (List E × E))) (runsTo_ret _ _))
+    obtain ⟨hs1, hs2⟩ := Fs.squeezeN_parts (show s1.squeezeN busBits = (slots, T) by
+      simp [Fs.squeezeN, Fs.squeeze, hT, N, hslots, busBits])
     have h2 := (runsTo_sampleN busBits s1).bind
       (f := fun slotPoint ↦ VerifierProgram.sampleChallenge.bind fun beta ↦
         VerifierProgram.ret (slotPoint, beta)) (by
-          rw [show s1.squeezeN busBits = (slots, T) by
-            simp [Fs.squeezeN, Fs.squeeze, hT, N, hslots, busBits]]
+          rw [hs1, hs2]
           exact hR)
     refine h2.of_eq rfl (by simp) (by rw [hβ1]) ?_
     show T.squeeze.2 = ⟨T.squeeze.2.state, []⟩
