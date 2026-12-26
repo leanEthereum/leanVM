@@ -20,20 +20,20 @@ x86_64 needs AVX2 and PCLMULQDQ.
 
 <!-- x-release-please-start-version -->
 ```sh
-pip install py-lean-pq==0.26.0
-npm install @kevaundray/lean-pq@0.26.0
-dotnet add package Ethereum.LeanPq --version 0.26.0
-go get leanvm.org/go@v0.26.0
-version=0.26.0
+pip install py-lean-pq==0.27.0
+npm install @kevaundray/lean-pq@0.27.0
+dotnet add package Ethereum.LeanPq --version 0.27.0
+go get leanvm.org/go@v0.27.0
+version=0.27.0
 zig fetch --save=lean_pq "https://github.com/leanEthereum/leanVM/releases/download/bindings-v$version/lean-pq-zig-$version.tar.gz"
 ```
 
 ```kotlin
-implementation("io.github.crate-crypto:lean-pq:0.26.0") // Java, Gradle
+implementation("io.github.crate-crypto:lean-pq:0.27.0") // Java, Gradle
 ```
 
 ```nim
-requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.26.0" # Nim, .nimble
+requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.27.0" # Nim, .nimble
 ```
 <!-- x-release-please-end -->
 
