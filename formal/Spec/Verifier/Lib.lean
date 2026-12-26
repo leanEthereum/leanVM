@@ -84,7 +84,10 @@ def keccakClaims (out input : List E) : VerifierProgram ((List E × E) × (List 
     (inputWeights, dot inputWeights input))
 
 /-- Step 6, `KECCAK`'s validity: the table's claims on its output and input words (`keccakClaims`)
-go to the Keccak reduction, which leaves `q_keccak`'s `64` slices at a point, for ring switching. -/
+go to the Keccak reduction, which leaves `q_keccak`'s `64` slices at a point, for ring switching.
+`layout.tableLogHeights` and `evaluations` each need an entry at `opKeccak`. The `evaluations`
+entry needs at least `keccakInw + keccakInputWords` values. In `verifyExecution`, `buildLayout`
+and `tablePhase` give these lengths, so `keccakPhase` does not check them. -/
 def keccakPhase (layout : Layout) (evaluations : List (List E × List E)) :
     VerifierProgram (List E × List E) := do
   let (point, values) := evaluations.getD opKeccak ([], [])
