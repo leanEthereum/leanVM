@@ -19,7 +19,6 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«pcs_statement»
 import LeanVM.KernelRfl
 import Mathlib.Data.List.GetD
-import Mathlib.Tactic.Ring
 
 /-!
 # `pcs_statement`, placed
