@@ -35,8 +35,7 @@ fn opening(n: u64, seed: u64) -> (PcsClaim, Vec<u8>) {
 
 /// The statement of the claims of `openings`.
 fn statement_of(openings: &Openings) -> LeanPcsStatement {
-    let claims: Vec<PcsClaim> = openings.iter().map(|(claim, _)| claim.clone()).collect();
-    lean_pcs::statement(&claims).expect("1 to 16 claims")
+    lean_pcs::statement(openings.iter().map(|(claim, _)| claim)).expect("1 to 16 claims")
 }
 
 thread_local! {

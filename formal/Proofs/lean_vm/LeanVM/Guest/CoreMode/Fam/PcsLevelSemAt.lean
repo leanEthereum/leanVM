@@ -30,10 +30,9 @@ guarantees it: the hypotheses name those cells and runs in the callees' signatur
 * `countRun b off c`: the run of the cells `off + j` behind slot `b`, `j` below the exponent of slot
   `c`'s word: `pcs_fold_rounds`' challenges (`countRun 3 0 5`), `pcs_tree`'s folds
   (`countRun 0 qFold 3`);
-* `pcs_level_ret_at`: `levelPost folds` for a row of `levelTable`, at a level's shape before the
-  final one;
-* `pcs_level0_ret`, `pcs_level_ret`: `levelPost 0` of `pcs_level__L1_L6` and `levelPost pcsFold` of
-  `pcs_level__L0_L5` at an honest instance, its shape the family's (`ShapeQ`).
+* `level_shape`: the shape of a level before the final one at an honest instance of a row of
+  `levelTable` (`ShapeQ`);
+* `pcs_level_ret`: `levelPost folds` for a row of `levelTable`, at an honest instance.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.pcs_level
@@ -100,15 +99,34 @@ theorem treeFolds_written (hq : countRun 0 qFold 3 ∈ (sigOf g).postR)
 
 /-! ## A level before the final one -/
 
-/-- **A level's return set is written at its return**, for a row `e` of `levelTable`: for core data
-of its function on an honest frame, at the shape of level `l` of `2^n` words before the final one,
-where the heap signatures of the fold arms, of the out-of-domain point's arms, of the positions'
-arms and of the tree have the runs; the point's two smallest arms state its cells one by one
-(`hoodC`), the others its run (`hoodR`). -/
-theorem pcs_level_ret_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ' : Val}
-    {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) (hfind : coreProgram.find? e.2.2.1 = some Cf.fn)
-    (hB : HonP img Cf σ') {n l : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hl : l + 1 < levelCount n)
-    (hsh : LevelShapeAt img.read (σ' (.n 1)) n l)
+/-- **A level before the final one is at a row of its record**: an honest instance of a row `e` of
+`levelTable` has the shape of a level `l` of `2^n` words at its cells, level `0` for the first row
+(`ShapeQ`), on a valuation that agrees with the instance's below `GB`. -/
+theorem level_shape {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) {r : PRef} {I : Inst}
+    (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hIt : I.t = .node e.2.2.1 σ bufs kids) {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v) :
+    ∃ n l, 16 ≤ n ∧ n ≤ 32 ∧ l + 1 < levelCount n ∧ LevelShapeAt r.img.read (σ' (.n 1)) n l := by
+  obtain ⟨-, -, h0, h1, -⟩ := hQ
+  rw [hag (.n 1) (by show 1 < GB; unfold GB; omega)]
+  simp only [levelTable, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl
+  · obtain ⟨n, hLA⟩ := h0 σ bufs kids hIt
+    obtain ⟨h16, h32, -, hsh⟩ := hLA.shape
+    exact ⟨n, 0, h16, h32, by have := (levelCount_bounds h16 h32).1; omega, hsh⟩
+  · obtain ⟨n, l, -, hl, hLA⟩ := h1 σ bufs kids hIt
+    obtain ⟨h16, h32, -, hsh⟩ := hLA.shape
+    exact ⟨n, l, h16, h32, hl, hsh⟩
+
+/-- **A level's return set is written at its return** (`SemF.ret` at `levelPost`), for a row `e` of
+`levelTable`: for core data of its function at an honest instance, whose shape is the family's
+(`ShapeQ`), where the heap signatures of the fold arms, of the out-of-domain point's arms, of the
+positions' arms and of the tree have the runs; the point's two smallest arms state its cells one by
+one (`hoodC`), the others its run (`hoodR`). -/
+theorem pcs_level_ret {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) {r : PRef} {I : Inst}
+    (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hIt : I.t = .node e.2.2.1 σ bufs kids) {Cf : CFun}
+    (hfind : coreProgram.find? e.2.2.1 = some Cf.fn) {σ' : Val}
+    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ')
     (hfold : ∀ g ∈ foldArms, countRun 3 0 5 ∈ (Cf.sigOf g).postR)
     (hoodC : ∀ m < 2, ∀ j < m + pcsMuMin, (⟨[(2, 1)], j⟩ : CCell) ∈
         (Cf.sigOf (spfName (m + pcsMuMin))).post)
@@ -118,9 +136,10 @@ theorem pcs_level_ret_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ' : Va
       q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postR)
     (htree : countRun 0 qFold 3 ∈ (Cf.sigOf e.2.2.2).postR) :
     ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ y,
-      levelPost e.2.1 img.read (Cf.fn.params.map σ' ++ vs.map σ') y →
-        WrittenS Cf.sigOf Cf.H img.read σ' (Cf.fn.params.map σ') es y := by
+      levelPost e.2.1 r.img.read (Cf.fn.params.map σ' ++ vs.map σ') y →
+        WrittenS Cf.sigOf Cf.H r.img.read σ' (Cf.fn.params.map σ') es y := by
   intro es vs hw y hy
+  obtain ⟨n, l, h16, h32, hl, hsh⟩ := level_shape he hQ hIt hag
   obtain ⟨fn, hf, hpar, hbody⟩ := levelTable_ok e he
   obtain rfl : fn = Cf.fn := Option.some.inj (hf.symm.trans hfind)
   have hrow := List.all_eq_true.mp levelRows_ok e he
@@ -129,7 +148,7 @@ theorem pcs_level_ret_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ' : Va
   have hh := hB.holds es vs hw
   rw [hbody] at hw
   rw [hpar] at hy
-  exact level_ret (G := fun y ↦ WrittenS Cf.sigOf Cf.H img.read σ' (Cf.fn.params.map σ') es y)
+  exact level_ret (G := fun y ↦ WrittenS Cf.sigOf Cf.H r.img.read σ' (Cf.fn.params.map σ') es y)
       (of_endsRet hend)
     (flatC_of_all hFb) hf64 hw hh h16 h32 hl hsh
     (fun g hg _ _ hev _ hp ↦ foldRoundsPost_written (hfold g hg) hev hp)
@@ -141,72 +160,6 @@ theorem pcs_level_ret_at {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ' : Va
     (fun p hp _ _ hev _ hq ↦ positionsPost_written
       (lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)) (hpos p hp) hev hq)
     (fun _ _ hev _ hq ↦ treeFolds_written htree hev hq) hy
-
-/-- **`pcs_level__L1_L6`'s return set is written at its return** (`SemF.ret` at `levelPost 0`), at
-an honest instance, whose shape is level `0`'s (`ShapeQ`). -/
-theorem pcs_level0_ret {r : PRef} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
-    {kids : List Tree}
-    (hIt : I.t = .node fn_idx% «pcs_level__L1_L6» σ bufs kids) {Cf : CFun}
-    (hfind : coreProgram.find? fn_idx% «pcs_level__L1_L6» = some Cf.fn) {σ' : Val}
-    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ')
-    (hfold : ∀ g ∈ foldArms, countRun 3 0 5 ∈ (Cf.sigOf g).postR)
-    (hoodC : ∀ m < 2, ∀ j < m + pcsMuMin, (⟨[(2, 1)], j⟩ : CCell) ∈
-        (Cf.sigOf (spfName (m + pcsMuMin))).post)
-    (hoodR : ∀ m < pcsMus, 2 ≤ m → slotRun 2 (m + pcsMuMin) ∈
-        (Cf.sigOf (spfName (m + pcsMuMin))).postR)
-    (hpos : ∀ p < pcsPairs, ∀ q ∈ positionsRuns (192 / pairDepth p),
-      q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postR)
-    (htree : countRun 0 qFold 3 ∈ (Cf.sigOf fn_idx% «pcs_tree__L1_L6»).postR) :
-    ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ y,
-      levelPost 0 r.img.read (Cf.fn.params.map σ' ++ vs.map σ') y →
-        WrittenS Cf.sigOf Cf.H r.img.read σ' (Cf.fn.params.map σ') es y ∨
-            SemW Cf r.img.read σ' es y ∨
-          (faNeed Cf = true ∧ FAW σ' Cf.H.fas es y) := by
-  intro es vs hw y hy
-  obtain ⟨-, -, h3, -⟩ := hQ
-  obtain ⟨n, hLA⟩ := h3 σ bufs kids hIt
-  obtain ⟨h16, h32, -, hsh⟩ := hLA.shape
-  have hsh' : LevelShapeAt r.img.read (σ' (.n 1)) n 0 := by
-    rw [hag (.n 1) (by show 1 < GB; unfold GB; omega)]
-    exact hsh
-  have hc := (levelCount_bounds h16 h32).1
-  exact .inl (pcs_level_ret_at
-    (e := (1, pcsFold0, fn_idx% «pcs_level__L1_L6», fn_idx% «pcs_tree__L1_L6»))
-        List.mem_cons_self hfind hB
-    h16 h32 (by omega) hsh' hfold hoodC hoodR hpos htree es vs hw y (levelPost_zero pcsFold0 hy))
-
-/-- **`pcs_level__L0_L5`'s return set is written at its return** (`SemF.ret` at
-`levelPost pcsFold`), at an honest instance, whose shape is a level's between the first and the
-final one (`ShapeQ`). -/
-theorem pcs_level_ret {r : PRef} {I : Inst} (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ}
-    {kids : List Tree}
-    (hIt : I.t = .node fn_idx% «pcs_level__L0_L5» σ bufs kids) {Cf : CFun}
-    (hfind : coreProgram.find? fn_idx% «pcs_level__L0_L5» = some Cf.fn) {σ' : Val}
-    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ')
-    (hfold : ∀ g ∈ foldArms, countRun 3 0 5 ∈ (Cf.sigOf g).postR)
-    (hoodC : ∀ m < 2, ∀ j < m + pcsMuMin, (⟨[(2, 1)], j⟩ : CCell) ∈
-        (Cf.sigOf (spfName (m + pcsMuMin))).post)
-    (hoodR : ∀ m < pcsMus, 2 ≤ m → slotRun 2 (m + pcsMuMin) ∈
-        (Cf.sigOf (spfName (m + pcsMuMin))).postR)
-    (hpos : ∀ p < pcsPairs, ∀ q ∈ positionsRuns (192 / pairDepth p),
-      q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postR)
-    (htree : countRun 0 qFold 3 ∈ (Cf.sigOf fn_idx% «pcs_tree__L0_L5»).postR) :
-    ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ y,
-      levelPost pcsFold r.img.read (Cf.fn.params.map σ' ++ vs.map σ') y →
-        WrittenS Cf.sigOf Cf.H r.img.read σ' (Cf.fn.params.map σ') es y ∨
-            SemW Cf r.img.read σ' es y ∨
-          (faNeed Cf = true ∧ FAW σ' Cf.H.fas es y) := by
-  intro es vs hw y hy
-  obtain ⟨-, -, -, h4, -⟩ := hQ
-  obtain ⟨n, l, -, hl, hLA⟩ := h4 σ bufs kids hIt
-  obtain ⟨h16, h32, -, hsh⟩ := hLA.shape
-  have hsh' : LevelShapeAt r.img.read (σ' (.n 1)) n l := by
-    rw [hag (.n 1) (by show 1 < GB; unfold GB; omega)]
-    exact hsh
-  exact .inl (pcs_level_ret_at
-    (e := (0, pcsFold, fn_idx% «pcs_level__L0_L5», fn_idx% «pcs_tree__L0_L5»))
-    (List.mem_cons_of_mem _ List.mem_cons_self)
-        hfind hB h16 h32 hl hsh' hfold hoodC hoodR hpos htree es vs hw y hy)
 
 end
 

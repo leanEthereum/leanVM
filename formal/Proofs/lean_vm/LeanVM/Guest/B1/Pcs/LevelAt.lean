@@ -25,6 +25,8 @@ the statement is `PlacedAtF`.
 
 * `levelOodAt`, `levelQueriesAt`, `levelFsAt`: the out-of-domain point's buffer, the query
   records' buffer and the run of `λ`'s permutation, the level entered at `fp`.
+* `sqWord`, `sqPos`, `levelPosW`, `levelFoldsW`, `levelMarksW`: the words and the positions a
+  state's squeezes give, the positions' cells, the rows' folds and the marks, at any level.
 * `LevelHonest`: what an accepted level read and drew, as its call sees it; `LevelHonest.Ok`: the
   fold rounds run, the next root's second scalar is two limbs, the query grind passes and the
   openings are at the sampled positions.
@@ -76,6 +78,32 @@ def levelQueryRunAt (cert : FnId → V → ℕ) (i fp : ℕ) : ℕ :=
 def levelFsAt (cert : FnId → V → ℕ) (i fp : ℕ) : ℕ :=
   fp + cert (levelFn i) (.n LevelV.sl)
 
+/-! ## The queries' words
+
+What a level, final or not, draws and writes for its queries, by the state `Q` its positions are
+drawn from, its fold challenges and its openings. -/
+
+/-- The positions' squeeze `j`, from the state `Q`. -/
+def sqWord (Q : KeccakState) (j : ℕ) : E := challengeOf (sqStates Q j)
+
+/-- Position `k` the squeezes from `Q` give at a tree of depth `d`: every squeeze gives
+`192 / d`. -/
+def sqPos (Q : KeccakState) (d k : ℕ) : ℕ := qwPosOf d (sqWord Q (k / (192 / d))) (k % (192 / d))
+
+/-- The positions' cells of level `i` of `2^n` words: every squeeze's, as words. -/
+def levelPosW (Q : KeccakState) (n i : ℕ) : List E :=
+  (List.range (levelSqueezes n i * (192 / levelDepth n i))).map fun k ↦
+    eOfNat (sqPos Q (levelDepth n i) k)
+
+/-- The rows' folds at level `i`'s challenges, a query each. -/
+def levelFoldsW (i : ℕ) (alphas : List E) (openings : List LeanPcs.Opening) : List E :=
+  openings.map fun o ↦ foldRow (lanesOf (levelBase i) o.leaf) alphas
+
+/-- The marks the tree writes: each query's place among the queries sorted by position. -/
+def levelMarksW (openings : List LeanPcs.Opening) : List E :=
+  (List.range openings.length).map fun s ↦
+    gen ^ ((Prover.pcsOpenedQueries openings).map (·.2)).idxOf s
+
 /-! ## The honest words -/
 
 /-- **What an accepted level before the final one read and drew**, as its call sees it: the sponge
@@ -113,9 +141,6 @@ def S3 (mu : ℕ) : KeccakState := ((⟨H.S2, []⟩ : Fs).squeezeN (mu - 1)).2.s
 /-- The state the positions are drawn from. -/
 def Q (mu : ℕ) : KeccakState := queryState (H.S3 mu) H.y0 H.nn
 
-/-- The positions' squeeze `j`. -/
-def word (mu j : ℕ) : E := challengeOf (sqStates (H.Q mu) j)
-
 /-- The state after the positions' `sq` squeezes. -/
 def S5 (mu sq : ℕ) : KeccakState := sqStates (H.Q mu) (sq - 1)
 
@@ -127,18 +152,6 @@ def lam (mu sq : ℕ) : E := challengeOf (H.S6 mu sq)
 
 /-- The word the level stores as `λ`'s inverse: the inverse of `λ` plus its zero flag. -/
 def lamInv (mu sq : ℕ) : E := (H.lam mu sq + zeroOf (H.lam mu sq))⁻¹
-
-/-- Position `k` the squeezes give at a tree of depth `d`: every squeeze gives `192 / d`. -/
-def pos (mu d k : ℕ) : ℕ := qwPosOf d (H.word mu (k / (192 / d))) (k % (192 / d))
-
-/-- The rows' folds at the level's challenges, a query each. -/
-def folds (i : ℕ) : List E :=
-  H.openings.map fun o ↦ foldRow (lanesOf (levelBase i) o.leaf) H.alphas
-
-/-- The marks the tree writes: each query's place among the queries sorted by position. -/
-def marks : List E :=
-  (List.range H.openings.length).map fun s ↦
-    gen ^ ((Prover.pcsOpenedQueries H.openings).map (·.2)).idxOf s
 
 /-- **The level is accepted**, at level `i` of `2^n` words: its fold rounds run from its sponge and
 claim, the next root's second scalar has two limbs, the query grind passes, its openings are its
@@ -152,7 +165,7 @@ structure Ok (n i : ℕ) : Prop where
     Whir.queryGrindingBits H.nn
   queries : H.openings.length = levelQueries n i
   at_pos : ∀ s < levelQueries n i,
-    (H.openings.getD s default).leafIndex = H.pos (levelVars n i) (levelDepth n i) s
+    (H.openings.getD s default).leafIndex = sqPos (H.Q (levelVars n i)) (levelDepth n i) s
   rows : ∀ o ∈ H.openings, o.leaf.length = rowLen (levelBase i) (levelFolds i)
   walk : Walk treeHash H.root (levelDepth n i) ((Prover.pcsOpenedQueries H.openings).map (·.1))
 
@@ -257,18 +270,14 @@ theorem length_levelQueriesW {pos wins marks folds : List E} (hp : pos.length �
   simp only [levelQueriesW, List.length_append, List.length_replicate]
   omega
 
-/-- The positions' cells of level `i` of `2^n` words: every squeeze's, as words. -/
-def levelPosW (H : LevelHonest) (n i : ℕ) : List E :=
-  (List.range (levelSqueezes n i * (192 / levelDepth n i))).map fun k ↦
-    eOfNat (H.pos (levelVars n i) (levelDepth n i) k)
-
 /-- **What `pcs_level` hands back**, entered at `fp`: no word, and of its own block the
 out-of-domain point's buffer, the query records' buffer, whose windows' pointers `wins` name runs
 of its positions' decoders, and the run of `λ`'s permutation. -/
 def LevelOut (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) : ℕ → List E → Layout → Prop := fun fp rets Lout ↦
   rets = [] ∧ ∃ wins : List E, wins.length = levelSqueezes n i * (192 / levelDepth n i) ∧
     Lout = [(levelOodAt i fp, H.oodW (levelVars n i)),
-      (levelQueriesAt i fp, levelQueriesW (levelPosW H n i) wins H.marks (H.folds i)),
+      (levelQueriesAt i fp, levelQueriesW (levelPosW (H.Q (levelVars n i)) n i) wins
+        (levelMarksW H.openings) (levelFoldsW i H.alphas H.openings)),
       (levelFsAt cert i fp, cellsList (H.S6 (levelVars n i) (levelSqueezes n i)))]
 
 /-! ## The tree -/
@@ -284,9 +293,8 @@ def LevelTreeKid (cert : FnId → V → ℕ) (n i : ℕ) (openings : List LeanPc
   ∀ (Lin : Layout) (sqE queriesE ptE : ℕ) (winsE : ℕ → ℕ),
     (sqE, expTabAllWords) ∈ Lin → (ptE, alphas) ∈ Lin →
     (queriesE + qWins, (List.range (levelQueries n i)).map fun s ↦ ptr (winsE s)) ∈ Lin →
-    (queriesE + qMark, (List.range openings.length).map fun s ↦
-      gen ^ ((Prover.pcsOpenedQueries openings).map (·.2)).idxOf s) ∈ Lin →
-    (queriesE + qFold, openings.map fun o ↦ foldRow (lanesOf (levelBase i) o.leaf) alphas) ∈ Lin →
+    (queriesE + qMark, levelMarksW openings) ∈ Lin →
+    (queriesE + qFold, levelFoldsW i alphas openings) ∈ Lin →
     (∀ s < levelQueries n i, (winsE s, levelWinsW n i (pos s)) ∈ Lin) →
     PlacedAt cert (treeFn i) Lin
       ([ptr queriesE, ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n i)

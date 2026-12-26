@@ -34,6 +34,9 @@ demand, and the function lays the chain out after it.
 
 * `foldLoopLin`, `FoldLoopOut`, `FoldLoopAt`: what the iterations from round `k` on read, what
   they return and demand, and the helper placed (`CompleteAtLRDem`) at every round.
+* `foldLoop_bound`, `foldLoopOut_cons`, `chain_cells`: what an iteration's placement takes from the
+  rest's, at any grind width: its words' bound, its result and demand, and the chain's cells it
+  reads and writes.
 * `completeAtDem_keep`: a function complete with a demand returns less, the rest among its own
   words. `regionL_within`: an entry within an entry of a layout lies in its region.
 * `foldRoundsFn_completeAt`: from the helper placed, the function is complete on its caller's
@@ -99,6 +102,67 @@ def FoldLoopAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (e : �
       [gen ^ k, gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE]
       (fun _ ↦ FoldLoopOut chE k rounds.length out) T
       (rounds.length * fs e.2.2 + fs (tailKey e.2.2)) (· ≤ foldLoopWords fs e rounds.length)
+
+/-! ## An iteration on the rest of the loop -/
+
+/-- The words of a demand's first entry. -/
+def demWords (L : Main.Layout) : List E := (L.headD (0, [])).2
+
+/-- **An iteration's words with the rest's are within the loop's**: its frame `F` and its callee's
+`y`, at most `W` a round, then the rest's `x`, the tail's `T` when the round is the last. -/
+theorem foldLoop_bound {F W T m x y : ℕ} {tk : Bool} (hm : tk = false → m = 0)
+    (h1 : tk = true → x ≤ m * W + T) (h2 : tk = false → x = T) (hy : F + y ≤ W) :
+    F + y + x ≤ (m + 1) * W + T := by
+  rw [Nat.succ_mul]
+  cases tk
+  · rw [h2 rfl, hm rfl]
+    omega
+  · have := h1 rfl
+    omega
+
+/-- **An iteration's result, from the rest's**: after the pair `k + 1` it writes, a pointer to its
+run at `q` of the state `S'` and the folded claim `cl`, the rest's demand; its run, then the rest's
+layout. -/
+theorem foldLoopOut_cons {bits chE k q : ℕ} {rest : List (E × E × E)} {S' : KeccakState}
+    {cl c : E} {t : List E × E × KeccakState} {R1 R2 : Main.Layout} {tk : Bool}
+    (htk : tk = decide (rest ≠ [])) (ht : foldRun bits rest S' cl = some t)
+    (hrest : tk = true → ∃ r, FoldLoopOut chE (k + 1) rest.length t r R1 R2) :
+    FoldLoopOut chE k (rest.length + 1) (c :: t.1, t.2) []
+      ((q, cellsList S') :: if tk then R1 else [])
+      [(chE + 2 * (k + 1), ptr q :: cl :: if tk then demWords R2 else [])] := by
+  subst htk
+  by_cases hr0 : rest = []
+  · subst hr0
+    obtain rfl : t = ([], cl, S') := (Option.some.inj ht).symm
+    exact ⟨rfl, [ptr q, cl], q, [], by simp, rfl, by simp, rfl, rfl⟩
+  · obtain ⟨_, -, ws', q', Lmid', hd', hwl', hLo', hq', hcl'⟩ := hrest (by simp [hr0])
+    subst hd' hLo'
+    have hm : 0 < rest.length := List.length_pos_iff.mpr hr0
+    refine ⟨rfl, ptr q :: cl :: ws', q', (q, cellsList S') :: Lmid', by simp [hr0, demWords], ?_,
+      by simp [hr0], ?_, ?_⟩
+    · rw [List.length_cons, List.length_cons, hwl']
+      ring
+    · rw [show 2 * (rest.length + 1) - 2 = (2 * rest.length - 2) + 1 + 1 by omega,
+        List.getD_cons_succ, List.getD_cons_succ]
+      exact hq'
+    · rw [show 2 * (rest.length + 1) - 1 = (2 * rest.length - 1) + 1 + 1 by omega,
+        List.getD_cons_succ, List.getD_cons_succ]
+      exact hcl'
+
+/-- The chain's four cells of round `k`, from its start: the round's pair and the pair after
+it. -/
+theorem chain_cells {rd : Reader} {chE k : ℕ} {p cl p' cl' : E} {ws : List E}
+    (h : ReadsAt rd (ptr (chE + 2 * k)) [p, cl])
+    (h' : ReadsAt rd (ptr (chE + 2 * (k + 1))) (p' :: cl' :: ws)) :
+    LoadHolds rd (ptr chE) (2 * k) p ∧ LoadHolds rd (ptr chE) (2 * k + 1) cl ∧
+      LoadHolds rd (ptr chE) (2 * k + 2) p' ∧ LoadHolds rd (ptr chE) (2 * k + 3) cl' := by
+  have c0 := load_ptr_add.mp (h 0 (by simp))
+  have c1 := load_ptr_add.mp (h 1 (by simp))
+  have c2 := load_ptr_add.mp (h' 0 (by simp))
+  have c3 := load_ptr_add.mp (h' 1 (by simp))
+  rw [show 2 * (k + 1) + 0 = 2 * k + 2 by ring] at c2
+  rw [show 2 * (k + 1) + 1 = 2 * k + 3 by ring] at c3
+  exact ⟨c0, c1, c2, c3⟩
 
 /-! ## Returning less -/
 
@@ -220,9 +284,6 @@ theorem foldRoundsFn_val (bits : ℕ) (loop : FnId) {fs0 cur claim alphas tabs c
       congrArg (fun x ↦ [p, x, cl]) hcur⟩
 
 /-! ## The function -/
-
-/-- The words of a demand's first entry. -/
-def demWords (L : Main.Layout) : List E := (L.headD (0, [])).2
 
 /-- The function's call of its loop helper, the chain at `chE`: entered, from round `0`, on the
 sponge's run at `fsE`. -/

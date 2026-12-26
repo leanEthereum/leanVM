@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.B1.Digest.Steps
 import LeanVM.Guest.CoreMode.Fam.ResF
 import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.B1.Common.PopsSeg
 
 /-!
 # Arguments at a call site, read off the caller's atoms
@@ -189,19 +190,6 @@ theorem constIs_sound {atoms : List Atom} {x : V} {j : ℕ} (h : constIs atoms x
 theorem atoms_hold {body : List Stmt} {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs)
     (hh : ∀ e ∈ es, e.Holds rd σ) : ∀ a ∈ Res.topAtoms body, a.Holds rd σ :=
   fun _ ha ↦ hh _ (topAtoms_on_path hw ha)
-
-/-- A dispatch that falls through entered the callee at its selector's exponent. -/
-theorem pick_fall {x : V} {args rets : List V} : ∀ (gs : List FnId) (j : ℕ) {es1 : List Ev},
-    pick σ x args rets j gs = .fall es1 →
-      ∃ i, ∃ h : i < gs.length, σ x = ofK (addressOfIndex (j + i)) ∧ es1 = [.call gs[i] args rets]
-  | [], _, _, h => by simp [pick] at h
-  | g :: gs, j, es1, h => by
-    unfold pick at h
-    split_ifs at h with hx
-    · obtain rfl := Out.fall.inj h
-      exact ⟨0, Nat.succ_pos _, by rw [Nat.add_zero]; exact hx, rfl⟩
-    · obtain ⟨i, hi, h1, h2⟩ := pick_fall gs (j + 1) h
-      exact ⟨i + 1, Nat.succ_lt_succ hi, by rw [h1, Nat.add_assoc, Nat.add_comm 1 i], h2⟩
 
 /-- **A returning path enters a scanned dispatch's callee**, the one at its selector's exponent. -/
 theorem scanDisp_sound {p : V → List FnId → List V → List V → Bool} :

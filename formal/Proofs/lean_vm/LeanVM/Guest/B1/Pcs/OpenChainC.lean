@@ -294,12 +294,6 @@ theorem level_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < le
 
 /-! ## The final level, backwards -/
 
-/-- The final level's variables are the final polynomial's. -/
-theorem levelVars_last {n : ℕ} (h16 : 16 ≤ n) :
-    levelVars n (levelCount n - 1) = residualVars n := by
-  unfold levelVars residualVars levelCount
-  omega
-
 /-- A level after the first folds `PCS_FOLD` variables. -/
 theorem levelFold_pos {i : ℕ} (hi : i ≠ 0) : levelFold i = pcsFold := by
   have h1 : pcsFold = levelFold 1 := constTables.fold_eq
@@ -342,7 +336,7 @@ theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = le
   have hQpos := levelQueries_pos h16 h32 hin
   have hvars : n - (ws.alphas.length + levelFold (levelCount n - 1)) =
       levelVars n (levelCount n - 1) := by omega
-  have hres := levelVars_last h16
+  have hres := (levelVars_last h16 h32).1
   obtain ⟨rounds, as, claim1, S1, root', height, width, row, mu, fold, nn, qs, F3, phase, crounds,
     tail, claimF, S2, xs', orest, hrl, hfold, hrt, hmu, hfl, hok, hqs, hF3, hpl, hopen, hreq, hcl,
     hclose, hxs, hos, he, -, hst⟩ :=
@@ -748,7 +742,7 @@ theorem LevelHonest.folds_fn {H : LevelHonest} {n i : ℕ} (h16 : 16 ≤ n) (h32
     intro o ho
     obtain ⟨s, hs, rfl⟩ := List.getElem_of_mem ho
     rw [← List.getD_eq_getElem _ default hs, hok.at_pos s (by rw [← hok.queries]; exact hs),
-      LevelHonest.pos]
+      sqPos]
     exact lt_of_lt_of_le (qwPosOf_lt _ _ _)
       (Nat.pow_le_pow_right (by norm_num) (levelDepth_le h32 (by omega)))
   refine ⟨fun x ↦ if h : ∃ o ∈ H.openings, eOfNat o.leafIndex = x then

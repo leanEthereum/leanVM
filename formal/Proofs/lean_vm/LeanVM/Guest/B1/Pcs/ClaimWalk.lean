@@ -191,21 +191,10 @@ theorem claimPre_congr {rd : Reader} {nsel tabs out : E}
       K msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2 ↔
           K' msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2) :
     ClaimPre rd nsel tabs out K ↔ ClaimPre rd nsel tabs out K' := by
-  constructor
-  · rintro ⟨msg, hm0, hm1, y, t1, hy1, hy2, t2, hy3, r0, a0, a1, a2, a3, a4, hl0, ho0, r1, b0, b1,
-      b2, b3, b4, hl1, ho1, r2, d0, d1, d2, d3, d4, hl2, ho2, r3, e0, e1, e2, e3, e4, hl3, ho3, r4,
-      f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca, hk⟩
-    exact ⟨msg, hm0, hm1, y, t1, hy1, hy2, t2, hy3, r0, a0, a1, a2, a3, a4, hl0, ho0, r1, b0, b1,
-      b2, b3, b4, hl1, ho1, r2, d0, d1, d2, d3, d4, hl2, ho2, r3, e0, e1, e2, e3, e4, hl3, ho3, r4,
-      f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca,
-      (h _ _ _ _ _ _ _ _ _ _ _ _ _).mp hk⟩
-  · rintro ⟨msg, hm0, hm1, y, t1, hy1, hy2, t2, hy3, r0, a0, a1, a2, a3, a4, hl0, ho0, r1, b0, b1,
-      b2, b3, b4, hl1, ho1, r2, d0, d1, d2, d3, d4, hl2, ho2, r3, e0, e1, e2, e3, e4, hl3, ho3, r4,
-      f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca, hk⟩
-    exact ⟨msg, hm0, hm1, y, t1, hy1, hy2, t2, hy3, r0, a0, a1, a2, a3, a4, hl0, ho0, r1, b0, b1,
-      b2, b3, b4, hl1, ho1, r2, d0, d1, d2, d3, d4, hl2, ho2, r3, e0, e1, e2, e3, e4, hl3, ho3, r4,
-      f0, f1, f2, f3, f4, hl4, ho4, nv, hnv, hc0, hc1, carry, hca,
-      (h _ _ _ _ _ _ _ _ _ _ _ _ _).mpr hk⟩
+  have e : K = K' := by
+    funext msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2
+    exact propext (h msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2)
+  rw [e]
 
 /-- What follows the body's start holds of some of its words. -/
 theorem claimPre_elim {rd : Reader} {nsel tabs out : E}
@@ -213,9 +202,14 @@ theorem claimPre_elim {rd : Reader} {nsel tabs out : E}
     (h : ClaimPre rd nsel tabs out K)
     (hK : ∀ msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2,
       K msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2 → P) : P := by
-  obtain ⟨msg, -, -, y, t1, -, -, t2, -, r0, a0, a1, a2, a3, a4, -, -, r1, b0, b1, b2, b3, b4, -,
-    -, r2, d0, d1, d2, d3, d4, -, -, r3, e0, e1, e2, e3, e4, -, -, r4, f0, f1, f2, f3, f4, -, -,
-    nv, -, -, -, carry, -, hk⟩ := h
+  -- a lane a step: one long pattern is slow to take apart
+  obtain ⟨msg, -, -, y, t1, -, -, t2, -, h⟩ := h
+  obtain ⟨r0, a0, a1, a2, a3, a4, -, -, h⟩ := h
+  obtain ⟨r1, b0, b1, b2, b3, b4, -, -, h⟩ := h
+  obtain ⟨r2, d0, d1, d2, d3, d4, -, -, h⟩ := h
+  obtain ⟨r3, e0, e1, e2, e3, e4, -, -, h⟩ := h
+  obtain ⟨r4, f0, f1, f2, f3, f4, -, -, h⟩ := h
+  obtain ⟨nv, -, -, -, carry, -, hk⟩ := h
   exact hK _ _ _ _ _ _ _ _ _ _ _ _ _ hk
 
 /-- **`pcs_claim`'s body, walked to its arm**: its start, then the arm of `nsel`, the four words
@@ -891,9 +885,14 @@ theorem claimRaw_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs
     have ht' := ht n (lt_of_le_of_lt hn (by decide))
     exact ⟨fun h ↦ loadHolds_unique h ht', fun h ↦ h ▸ ht'⟩
   constructor
-  · rintro ⟨msg, hm0, hm1, -, -, -, -, -, -, r0, a0, a1, a2, a3, a4, hl0, ho0, r1, b0, b1, b2, b3,
-      b4, hl1, ho1, r2, d0, d1, d2, d3, d4, hl2, ho2, r3, e0, e1, e2, e3, e4, hl3, ho3, r4, f0, f1,
-      f2, f3, f4, hl4, ho4, nv, hv, hc0, hc1, carry, hca, i, hi, hn, harm⟩
+  · intro h
+    obtain ⟨msg, hm0, hm1, -, -, -, -, -, -, h⟩ := h
+    obtain ⟨r0, a0, a1, a2, a3, a4, hl0, ho0, h⟩ := h
+    obtain ⟨r1, b0, b1, b2, b3, b4, hl1, ho1, h⟩ := h
+    obtain ⟨r2, d0, d1, d2, d3, d4, hl2, ho2, h⟩ := h
+    obtain ⟨r3, e0, e1, e2, e3, e4, hl3, ho3, h⟩ := h
+    obtain ⟨r4, f0, f1, f2, f3, f4, hl4, ho4, h⟩ := h
+    obtain ⟨nv, hv, hc0, hc1, carry, hca, i, hi, hn, harm⟩ := h
     rw [← gen_pow_eq_ofK] at hn
     subst hn
     rw [h16, ← pow_add, Nat.add_comm i 16] at hv harm

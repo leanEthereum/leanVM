@@ -55,17 +55,5 @@ theorem lpFrom_every {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
     · exact hPp j t hT
     · exact ih (j + 1) t _ _ htv hT
 
-/-- **`LpFrom`, the callees' predicates weakened.** -/
-theorem LpFrom.mono {slot : ℕ → ℕ} {Pps Qps : ℕ → Tree → Prop} (h : ∀ j t, Pps j t → Qps j t) :
-    ∀ m j (t : Tree), LpFrom slot Pps m j t → LpFrom slot Qps m j t
-  | 0, _, _, h' => h'.elim
-  | m + 1, j, _, ⟨σ, bufs, ks, e, ho, hK⟩ => by
-    refine ⟨σ, bufs, ks, e, ho, ?_⟩
-    match ks, hK with
-    | [], _ => trivial
-    | [_], hK => exact ⟨fun ht => h j _ (hK.1 ht), trivial⟩
-    | _ :: _ :: _, hK =>
-      exact ⟨fun ht => h j _ (hK.1 ht), fun ht => LpFrom.mono h m (j + 1) _ (hK.2.1 ht), hK.2.2⟩
-
 end
 end LeanVM.Guest.B1.Main

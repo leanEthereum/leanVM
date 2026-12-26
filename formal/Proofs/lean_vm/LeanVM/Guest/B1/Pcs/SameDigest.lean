@@ -63,8 +63,6 @@ theorem pcsSameDigest_found :
 
 private theorem yInvW_eq : yInvW = y⁻¹ := by rw [y_inv]; rfl
 
-private theorem word_y : word 0 1 = y := by rw [y_eq]; rfl
-
 /-- A cell `(a, b, 0)` split: its low limb, and its high limb in `K`. -/
 private theorem split_cell {x lo hi : E} {a b : K} (hx : x = E.ofLimbs a b 0)
     (hk : IsInK lo ∧ IsInK hi) (hhi : hi = (x + lo) * y⁻¹) : lo = ofK a ∧ hi = ofK b := by

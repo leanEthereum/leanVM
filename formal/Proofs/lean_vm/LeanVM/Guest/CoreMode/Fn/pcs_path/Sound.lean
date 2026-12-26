@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.pcs_path.Data
 public import LeanVM.Guest.CoreMode.Fn.pcs_path.Fam
-public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQAll
+public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQDefs
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
@@ -144,10 +144,6 @@ theorem vg_path : ∀ p ∈ rows, FnReg.vgLoops.lookup p.1 = some (pathGhosts p.
 /-- The shake functions are no loops. -/
 theorem shake_notLoop : ∀ f ∈ shakeWindowNames ++ shakePartNames, notLoopB f = true := by
   decide +kernel
-
-theorem partLevels_le (a : ℕ) : partLevels a ≤ 6 := by
-  unfold partLevels
-  split_ifs <;> omega
 
 /-- **A shake function's obligations**, for core data of the deployed function `f`, its body the
 template of `levels ≤ 6` levels, with its contract and no exempt run. -/

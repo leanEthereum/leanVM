@@ -175,12 +175,14 @@ structure Facts (n : ℕ) : Prop where
       fo (eOfNat ((D.levels[k].data n k).queries.getD j 0))
   g_q : ∀ k (hk : k < D.levels.length) (wins : List E),
     wins.length = levelSqueezes n k * (192 / levelDepth n k) →
-    SubAt (levelQueriesW (levelPosW D.levels[k] n k) wins D.levels[k].marks
-      (D.levels[k].folds k)) 0 ((D.levels[k].data n k).queries.map eOfNat)
+    SubAt (levelQueriesW (levelPosW (D.levels[k].Q (levelVars n k)) n k) wins
+      (levelMarksW D.levels[k].openings) (levelFoldsW k D.levels[k].alphas D.levels[k].openings))
+      0 ((D.levels[k].data n k).queries.map eOfNat)
   g_f : ∀ k (hk : k < D.levels.length) (wins : List E),
     wins.length = levelSqueezes n k * (192 / levelDepth n k) →
-    SubAt (levelQueriesW (levelPosW D.levels[k] n k) wins D.levels[k].marks
-      (D.levels[k].folds k)) qFold ((D.levels[k].data n k).folds k)
+    SubAt (levelQueriesW (levelPosW (D.levels[k].Q (levelVars n k)) n k) wins
+      (levelMarksW D.levels[k].openings) (levelFoldsW k D.levels[k].alphas D.levels[k].openings))
+      qFold ((D.levels[k].data n k).folds k)
   acc_step : ∀ k (hk : k < D.levels.length),
     D.acc.getD (2 * k + 2) 0 = D.acc.getD (2 * k) 0 +
         (D.levels[k].data n k).lam * eqEval (D.levels[k].data n k).oodPoint (D.xAt k) +
@@ -493,13 +495,13 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       exact h2
     have e : D.ops.tail.dropLast = D.Hs.map (·.openings) := by simp
     intro fp
-    have hl := openLoop0_placed h32 hlev hne (by decide) hch
-      (fsE := levelFsAt cert 0 ((ps ++ [fp]).getD 1 0)) (curE := A.streamE + levelWordsLen n 0)
-      (Lin := D.linLoop0 A n cert ((ps ++ [fp]).getD 1 0)) (sqE := A.sqE) (chainE := A.chainE)
-      (levelsE := A.levelsE) (ptE := A.ptE) List.mem_cons_self
+    have hl := completeAt_ofLRDem (openLoop0_complete h32 hlev (sqE := A.sqE)
+      (chainE := A.chainE) (levelsE := A.levelsE) (ptE := A.ptE) D.Hs 1 _ _ _ D.F hne (by decide)
+      hch (levelFsAt cert 0 ((ps ++ [fp]).getD 1 0)) (A.streamE + levelWordsLen n 0)
+      (D.linLoop0 A n cert ((ps ++ [fp]).getD 1 0)) v2 List.mem_cons_self
       (List.mem_cons_of_mem _ (List.mem_append_right _ (levelNext_start hx1)))
       (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self))
-      (fun q hq ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hq)) h2'
+      (fun q hq ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hq)) h2') fun _ hx ↦ hx
     exact CompleteAtDem.monoN hl le_rfl (fun rd t _ hn _ hp ↦ ⟨2, hn, by
       show PlacedT (levelsShp n (levelCount n - 2) 1)
         (D.ops.tail.dropLast.flatMap Prover.pcsLevelHints) rd t

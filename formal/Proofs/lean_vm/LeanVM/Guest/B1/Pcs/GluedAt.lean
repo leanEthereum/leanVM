@@ -9,7 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Pcs.GluedPlaced
 public import LeanVM.Guest.B1.Pcs.Placed
-public import LeanVM.Guest.Budget.PcsCount
+public import LeanVM.Guest.Budget.PcsShape
+public import LeanVM.Guest.Count.StaticV
+public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Data.Consts

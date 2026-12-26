@@ -400,11 +400,6 @@ namespace OpenIn.Ptrs
 
 variable {I : OpenIn} {b ptE pt1E chainE accE eqcE pointE oodpE L r : ℕ}
 
-theorem word_one : word 1 0 = 1 := by
-  have h := word_two_pow (a := 0) (by omega)
-  rw [pow_zero] at h
-  exact h
-
 theorem eqStride_eq : OpenIn.eqStride = gen ^ (pcsMaxVars + 1) := word_two_pow (by decide)
 
 section

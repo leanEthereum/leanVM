@@ -340,7 +340,8 @@ theorem open_chain (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
   obtain rfl : fn = fn% «pcs_open» := Option.some.inj (hf.symm.trans (find% «pcs_open»))
   have hat : ∀ a ∈ openAtoms, a.Holds r.img.read σ := atoms_hold hw hh
   obtain ⟨hstore, hlast, hsites, hcall, hguard⟩ := open_cur
-  obtain ⟨h16, h32, ⟨hmid, -, -⟩, hrows⟩ := hsz
+  have hsz' := hsz
+  obtain ⟨h16, h32, ⟨hmid, -, -⟩, hrows⟩ := hsz'
   have hlv := levelCount_bounds h16 h32
   have hgr : ∀ i < levelCount n,
       LoadHolds r.img.read (σ openShape * gen ^ pcsHead * gen ^ (pcsLs * i)) lsGrind
@@ -364,21 +365,16 @@ theorem open_chain (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
     obtain ⟨k, -, hkn, hkv⟩ := kids_valid σ kids (calls es) hk _ hc rfl
     obtain ⟨⟨hd, hnx⟩, hplv⟩ := level1_cur
     obtain ⟨-, ⟨hpls, -⟩, -⟩ := shape_params
-    unfold openLevelB at hs2
+    obtain ⟨a', ha', ea'⟩ := openLevel_words hat hs2
     split at hs1
     · rename_i a ha
-      split at hs2
-      · rename_i a' ha'
-        have ea : σ a = σ openChain := congrArg σ (Memory.vBeq_iff.mp hs1)
-        have ea' : σ a' = σ openShape * gen ^ pcsHead := by
-          rw [prodIs_sound hs2 hat, pow_zero, mul_one]
-        intro c b hb hc0 hg0
-        have := level_adv hd hnx hplv hpls hkv (by rw [hkn]; exact find% «pcs_level__L1_L6»)
-          (lvw := σ a) (lsw := σ a') (by rw [List.getElem?_map, ha]; rfl)
-          (by rw [List.getElem?_map, ha']; rfl) hb (by rw [ea]; exact hc0) (by rw [ea']; exact hg0)
-        rw [ea] at this
-        exact this
-      · cases hs2
+      have ea : σ a = σ openChain := congrArg σ (Memory.vBeq_iff.mp hs1)
+      intro c b hb hc0 hg0
+      have := level_adv hd hnx hplv hpls hkv (by rw [hkn]; exact find% «pcs_level__L1_L6»)
+        (lvw := σ a) (lsw := σ a') (by rw [List.getElem?_map, ha]; rfl)
+        (by rw [List.getElem?_map, ha']; rfl) hb (by rw [ea]; exact hc0) (by rw [ea']; exact hg0)
+      rw [ea] at this
+      exact this
     · cases hs1
   -- the levels between, along the loop
   have hAL : ∀ i, 1 ≤ i → i + 1 < levelCount n →
@@ -411,27 +407,16 @@ theorem open_chain (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
         obtain ⟨⟨-, hs1⟩, -⟩ := hs1
         obtain ⟨⟨⟨-, hs2⟩, -⟩, -⟩ := hs2
         obtain ⟨k, -, hkn, hkv⟩ := kids_valid σ kids (calls es) hk _ hc rfl
-        unfold openLoopB at hs2
+        obtain ⟨a0, a1, a3, ha0, ha1, ha3, -, e0, e1, e3⟩ := openLoop_words hat hsz hs2
         split at hs1
         · rename_i a2 ha2
-          split at hs2
-          · rename_i a0 a1 a3 ha0 ha1 ha3
-            simp only [Bool.and_eq_true] at hs2
-            obtain ⟨⟨hc0, hc1⟩, hc3⟩ := hs2
-            obtain ⟨w, hw1, hw2⟩ := loadMulIs_sound hc1 hat
-            have e1 : σ a1 = gen ^ (levelCount n - 1) := by
-              rw [hw2, loadHolds_unique hw1 hmid, ← pow_add,
-                show levelCount n - 2 + 1 = levelCount n - 1 by omega]
-            obtain ⟨d', hd'⟩ : ∃ d', levelCount n - 1 = 1 + d' + 1 := ⟨levelCount n - 3, by omega⟩
-            exact loop_adv (m := levelCount n - 1) (by omega) d' 1 hd' hkn hkv
-              (by rw [List.getElem?_map, ha0, Option.map_some, constIs_sound hc0 hat])
-              (by rw [List.getElem?_map, ha1, Option.map_some, e1])
-              (by rw [List.getElem?_map, ha2, Option.map_some,
-                show σ a2 = σ openChain from congrArg σ (Memory.vBeq_iff.mp hs1)])
-              (by rw [List.getElem?_map, ha3, Option.map_some, prodIs_sound hc3 hat, pow_zero,
-                  mul_one]) i hi1
-              (by omega)
-          · cases hs2
+          obtain ⟨d', hd'⟩ : ∃ d', levelCount n - 1 = 1 + d' + 1 := ⟨levelCount n - 3, by omega⟩
+          exact loop_adv (m := levelCount n - 1) (by omega) d' 1 hd' hkn hkv
+            (by rw [List.getElem?_map, ha0, Option.map_some, e0])
+            (by rw [List.getElem?_map, ha1, Option.map_some, e1])
+            (by rw [List.getElem?_map, ha2, Option.map_some,
+              show σ a2 = σ openChain from congrArg σ (Memory.vBeq_iff.mp hs1)])
+            (by rw [List.getElem?_map, ha3, Option.map_some, e3]) i hi1 (by omega)
         · cases hs1
     | _ => cases hadd
   -- the records in order

@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Price.Decoder.PcsOwed
 public import LeanVM.Ram.Price.Decoder.LinkWhirQuery
+import LeanVM.Ram.Price.Decoder.LinkWhirOpen
 import LeanVM.Ram.Price.Decoder.LinkKit
 import LeanVM.Ram.Price.Extractor.LinkKit
 
@@ -16,8 +17,7 @@ one bound a reader:
   path and the part of a window, `pathWinM` a window;
 * `pathWitnessR_le`, `leafRowR_le`, `walkedAtP_le`: a walked path off its frames;
 * `walkedsP_le`, `walkedsR_le`: a level's walked paths, `walkedM` a path;
-* `walkedsR_fit`, `length_walkedsR`: each walked path fits (`WalkedFit`), as many as asked;
-* **`pathOwed`**: `Pcs.PathOwed`.
+* `walkedsR_fit`, `length_walkedsR`: each walked path fits (`WalkedFit`), as many as asked.
 -/
 
 namespace LeanVM.Ram.Price.Dec.Pcs
@@ -33,16 +33,6 @@ open LeanVM.Guest.Sites
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
 
 /-! ## The sizes of what the readers return -/
-
-private theorem length_siteRun (a : Array ℕ) (k n : ℕ) : (siteRun a k n).length = n := by
-  unfold siteRun
-  rw [List.length_map, List.length_range]
-
-private theorem mem_siteRun_lt {a : Array ℕ} (ha : Small a) {k n c : ℕ}
-    (hc : c ∈ siteRun a k n) : c < 2 ^ 14 := by
-  unfold siteRun at hc
-  obtain ⟨j, -, rfl⟩ := List.mem_map.1 hc
-  exact siteAt_lt14 ha _
 
 private theorem length_rowOfWords : ∀ row : List E, (rowOfWords row).length = 2 * row.length
   | [] => rfl
@@ -95,7 +85,7 @@ theorem length_partFrameR_le (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pw 
   · rw [ite_eq_right hb]
     simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
     rw [(length_shakeDataR _ _ _ _ _ _).1, (length_shakeDataR _ _ _ _ _ _).2]
-    exact ⟨LeanVM.Guest.DecodeR.partLevels_le _, LeanVM.Guest.DecodeR.partLevels_le _⟩
+    exact ⟨partLevels_le _, partLevels_le _⟩
 
 /-- The frames of a path of `w ≤ 4` windows hold at most `24` siblings and `24` nodes above. -/
 theorem length_pathFrames_le (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pw : Array E)
@@ -241,7 +231,7 @@ private theorem siteWords_le' (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K
     (ha : Small a) {k n : ℕ} (hk : k + n < 2 ^ 63) :
     siteWordsC.price d L fo a k n ≤ n * (cW + 2625) + 1270 := by
   have h1 := siteRun_le ha.s hk
-  have h2 := fwList_le h fo (siteRun a k n) fun c hc ↦ mem_siteRun_lt ha hc
+  have h2 := fwList_le h fo (siteRun a k n) (siteRun_lt ha k n)
   rw [length_siteRun] at h2
   rw [siteWordsC.price_eq, length_fwList, length_siteRun]
   link_norm
@@ -474,7 +464,7 @@ theorem partFrameR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : T
   have hpa : pcsPartArms ≤ 62 := by decide
   have hpb : ppB dd ≤ qw - 1 := Nat.sub_le _ _
   have hlt := logGTR_lt d (pw.getD 14 0) (b := pcsPartArms) (by decide)
-  have hpl := LeanVM.Guest.DecodeR.partLevels_le (logGTR d (pw.getD 14 0) pcsPartArms)
+  have hpl := partLevels_le (logGTR d (pw.getD 14 0) pcsPartArms)
   have e0 := ppB_price_le hd
   have e1 := logGTR_le h (pw.getD 14 0) (b := pcsPartArms) (by decide)
   have e2 := shakePartNames_le
@@ -577,13 +567,11 @@ theorem leafRowR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
   have h0 : pcsLanes0 / 2 ≤ 32 := by decide
   have h1 : pcsRowCells ≤ 48 := by decide
   have a1 := siteRun_le hT.pcsLeaf0Row.s (k := 0) (n := pcsLanes0 / 2) (by omega)
-  have a2 := fwList_le h fo (siteRun T.pcsLeaf0Row 0 (pcsLanes0 / 2)) fun c hc ↦
-    mem_siteRun_lt hT.pcsLeaf0Row hc
+  have a2 := fwList_le h fo (siteRun T.pcsLeaf0Row 0 (pcsLanes0 / 2)) (siteRun_lt hT.pcsLeaf0Row _ _)
   have a3 := pathRowOfWords_le (fwList d L fo (siteRun T.pcsLeaf0Row 0 (pcsLanes0 / 2)))
   have a4 : pcsLanes0 / 2 * (cW + 1400) ≤ 32 * (cW + 1400) := Nat.mul_le_mul_right _ h0
   have b1 := siteRun_le hT.pcsLeaf1Row.s (k := 0) (n := pcsRowCells) (by omega)
-  have b2 := fwList_le h fo (siteRun T.pcsLeaf1Row 0 pcsRowCells) fun c hc ↦
-    mem_siteRun_lt hT.pcsLeaf1Row hc
+  have b2 := fwList_le h fo (siteRun T.pcsLeaf1Row 0 pcsRowCells) (siteRun_lt hT.pcsLeaf1Row _ _)
   have b3 := pathRowOfWords_le (fwList d L fo (siteRun T.pcsLeaf1Row 0 pcsRowCells))
   have b4 : pcsRowCells * (cW + 1400) ≤ 48 * (cW + 1400) := Nat.mul_le_mul_right _ h1
   rw [length_fwList, length_siteRun] at a3 b3
@@ -704,16 +692,6 @@ theorem walkedsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
   bound_ops
   link_norm
   link_omega
-
-/-! ## The path readers -/
-
-/-- **The path readers' prices and sizes**: a site's words, a level's walked paths, their count,
-each fitting. -/
-theorem pathOwed : PathOwed where
-  siteWords := siteWords_le
-  walkeds := walkedsR_le
-  length := length_walkedsR
-  fit := walkedsR_fit
 
 end
 

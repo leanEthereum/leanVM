@@ -34,6 +34,8 @@ pub use params::{
     INITIAL_REDUCTION, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, SUBSEQUENT_FOLD, config,
 };
 pub use prover::{Committed, F64, commit, open};
+#[doc(hidden)]
+pub use statement::tag32;
 pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, statement};
 
 use hash::ShakeTree;
@@ -62,6 +64,12 @@ pub struct PcsClaim {
     pub commitment: Commitment,
     pub point: Vec<E>,
     pub value: E,
+}
+
+/// `bytes` in hexadecimal.
+#[cfg(test)]
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The big-endian bytes of an element of `E`.

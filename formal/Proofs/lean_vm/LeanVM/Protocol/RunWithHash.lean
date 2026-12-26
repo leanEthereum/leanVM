@@ -10,6 +10,7 @@
 module
 
 public import Common.FieldLaws
+public import LeanVM.Protocol.Merkle
 public import Spec.Verifier.Lib
 
 /-!
@@ -18,8 +19,9 @@ public import Spec.Verifier.Lib
 The compiled verifier with a hash `H : Bytes → m Digest256` beside the permutation `F`, where the
 statement hashes with `keccak256With F` (`runWithHash`, `openWithHash`, `climbLevelsWithHash`,
 `verifyWithHash`, `verifyDeferredWithHash`, `seedWithHash`), equal to the statement's at
-`H = keccak256With F` (`LeanVM.Protocol.WithHashBridge`). Its forms of its own, which the proofs
-read:
+`H = keccak256With F` (`LeanVM.Protocol.WithHashBridge`). The climbs (`climbWithHash`,
+`climbLevelsWithHash`) are for a digest of any width (`LeanVM.Protocol.Merkle`), leanPCS's tree
+reading them at five words. Its forms of its own, which the proofs read:
 
 * a program's acceptance as its result: the verifiers' programs returning `true`
   (`leanVmVerifierProgram`, `deferringVerifierProgram`), run by `runProofWithHash` and
@@ -54,18 +56,39 @@ namespace LeanVM.Protocol.Compile
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
-section Run
+section Climb
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] {w : ℕ} (H : Bytes → m (Digest w))
 
 /-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
 whether `node` is the left child (the statement's `climb`). -/
-def climbWithHash : Digest256 → ℕ → List Digest256 → m Digest256
+def climbWithHash : Digest w → ℕ → List (Digest w) → m (Digest w)
   | node, _, [] => pure node
   | node, q, s :: ss => do
-    let parent ← if q % 2 = 0 then H (digestBytes node ++ digestBytes s)
-      else H (digestBytes s ++ digestBytes node)
+    let parent ← if q % 2 = 0 then H (Merkle.digestBytes node ++ Merkle.digestBytes s)
+      else H (Merkle.digestBytes s ++ Merkle.digestBytes node)
     climbWithHash parent (q / 2) ss
+
+/-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling no node
+gives: every level's pairs, leaves first, and the nodes they reach (the statement's
+`climbLevels`). -/
+def climbLevelsWithHash : ℕ → List (ℕ × Digest w) → Bytes →
+    m (Option (List (List (ℕ × Digest w × Digest w)) × List (ℕ × Digest w) × Bytes))
+  | 0, nodes, bytes => pure (some ([], nodes, bytes))
+  | height + 1, nodes, bytes => match Merkle.pairUp nodes bytes with
+    | none => pure none
+    | some (pairs, bytes) => do
+      let up ← pairs.mapM fun (i, l, r) ↦ do
+        pure (i, ← H (Merkle.digestBytes l ++ Merkle.digestBytes r))
+      match ← climbLevelsWithHash height up bytes with
+      | none => pure none
+      | some (levels, top, bytes) => pure (some (pairs :: levels, top, bytes))
+
+end Climb
+
+section Run
+
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- Check one opening against a root of the given shape at position `q`: its leaf's width, its
 path's length, and its path's climb from its leaf's digest. -/
@@ -75,21 +98,6 @@ def openOneWithHash (root : Digest256) (height width q : ℕ) (o : Opening) : m 
     let top ← climbWithHash H leafDigest q o.path
     pure (decide (top.toList = root.toList))
   else pure false
-
-/-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling no node
-gives: every level's pairs, leaves first, and the nodes they reach (the statement's
-`climbLevels`). -/
-def climbLevelsWithHash : ℕ → List (ℕ × Digest256) → Bytes →
-    m (Option (List (List (ℕ × Digest256 × Digest256)) × List (ℕ × Digest256) × Bytes))
-  | 0, nodes, bytes => pure (some ([], nodes, bytes))
-  | height + 1, nodes, bytes => match pairUp nodes bytes with
-    | none => pure none
-    | some (pairs, bytes) => do
-      let up ← pairs.mapM fun (i, l, r) ↦ do
-        pure (i, ← H (digestBytes l ++ digestBytes r))
-      match ← climbLevelsWithHash height up bytes with
-      | none => pure none
-      | some (levels, top, bytes) => pure (some (pairs :: levels, top, bytes))
 
 /-- Open a commitment at `positions` from the back of the proof's bytes (the statement's
 `openWith`): the leaves at the distinct positions, ascending, then the siblings a level at a time;
@@ -112,7 +120,7 @@ def openWithHash (root : Digest256) (height width row : ℕ) (positions : List �
       if top.all (·.2 = root) then
         pure (some (positions.map (fun q ↦
           ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [],
-            levels.zipIdx.map fun (pairs, level) ↦ siblingIn pairs (q / 2 ^ level)⟩), bytes))
+            levels.zipIdx.map fun (pairs, level) ↦ Merkle.siblingIn pairs (q / 2 ^ level)⟩), bytes))
       else pure none
 
 /-- The compiled reading of a program: run it on the state, every challenge squeezed out of the

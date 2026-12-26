@@ -23,6 +23,7 @@ public import LeanVM.Guest.B1.Pcs.QueriesT
   queries; at a loop iteration, the level, its marks distinct, and the records of the paths walked
   so far (`WalkRecs`, the invariant of the function's soundness proof); at an instance of
   `pcs_path`, what it starts from (`PathPre`).
+* `PqQAll`: `PqQ` at every honest instance, the statement the functions' own soundness rests on.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -70,6 +71,10 @@ def PqQ (r : PRef) (J : Inst) : Prop :=
       PathPre w cd r.img.read (σ ppLeaf) (σ ppRec) (σ ppPrev) (σ ppLinks) (σ ppXi) (σ ppTabs)
           j ws folds q row
         wins fold)
+
+/-- **The level at every honest instance** (`PqQ`), of every reference run. -/
+def PqQAll : Prop :=
+  ∀ {r : PRef}, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, PqQ r J
 
 end
 

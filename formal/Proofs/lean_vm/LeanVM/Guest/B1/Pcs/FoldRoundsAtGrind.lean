@@ -19,7 +19,6 @@ import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
 import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.LitRef
-import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
@@ -320,13 +319,7 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
     simpa using hfit _ _ hf _ _ _ hm
   set tk := decide (rest ≠ []) with htk
   set c54 := cert loop (.n 54) with hc54
-  have hBeq : (fs loop + if tk then rest.length * fs loop + fs (tailKey loop)
-      else fs (tailKey loop)) = (rest.length + 1) * fs loop + fs (tailKey loop) := by
-    rcases rest with _ | ⟨r', rest'⟩
-    · simp [htk]
-    · simp only [htk, ne_eq, reduceCtorEq, not_false_eq_true, decide_true, ↓reduceIte]
-      rw [Nat.succ_mul (List.length (r' :: rest'))]
-      omega
+  have hlast : tk = false → rest.length = 0 := fun h ↦ by simpa [htk] using h
   have hL := loop_stepDemK (fs := fs) (cert := cert) hf hl κ
     (fun _ ↦ foldLoopLin bits chE curE alE sqE k a (r :: rest) S claim (c :: t.1))
     [gen ^ k, gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE]
@@ -344,15 +337,7 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
     (rest.length * fs loop + fs (tailKey loop)) (· ≤ rest.length * fs loop + fs (tailKey loop))
     (fun h fp _ _ _ ↦ htail (by simpa [htk] using h) (fp + c54) _ _ _ ht)
     (· ≤ (rest.length + 1) * fs loop + fs (tailKey loop))
-    (fun x h1 h2 y hy ↦ by
-      show _ ≤ (rest.length + 1) * fs loop + fs (tailKey loop)
-      rw [Nat.succ_mul]
-      rcases rest with _ | ⟨r', rest'⟩
-      · have := h2 (by simp [htk])
-        simp only [List.length_nil, Nat.zero_mul]
-        omega
-      · have := h1 (by simp [htk])
-        omega)
+    (fun x h1 h2 y hy ↦ foldLoop_bound hlast h1 h2 (by omega))
     (fun _ _ _ _ _ ↦ [])
     (fun fp _ _ _ rest' ↦ [(chE + 2 * (k + 1),
       ptr (fp + c54) :: claim' :: if tk then demWords rest'.2 else [])])
@@ -360,7 +345,7 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
     (fun _ _ _ σ ↦ ∀ s ∈ gcInlineT bits 74 (.n 70) (.n 4), ∃ a, s = .atom a ∧ ∀ rd, a.Exact rd σ)
     ?_
   · -- the node is exact: its window hints the honest ones, its other hints pinned
-    rw [hBeq] at hL
+    rw [← loop_frames (c := rest.length) (more := tk) _ _ hlast] at hL
     exact hL.monoV fun rd t' rets hv ⟨fp, fps, σ, ks, hQ, ht', hK⟩ ↦ by
       subst ht'
       exact grindNode_exact hf hbody hpin hF hD hv hQ (fun T hT t h ↦ by
@@ -375,7 +360,7 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
     rcases outs with _ | ⟨o, os⟩
     · rfl
     · simp [atAllD, OutsOk] at ho
-  set q0 := fp + c54 with hq0
+  set q0 := fp + c54
   -- the words of the caller
   have mPairL : (chE + 2 * k, [ptr a, claim]) ∈
       foldLoopLin bits chE curE alE sqE k a (r :: rest) S claim (c :: t.1) := by
@@ -406,26 +391,7 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
     simpa [foldLoopLin, hb0, e, Nat.add_assoc] using hq
   refine ⟨?_, fun rd hlow hRL' hLin hDem _ hR1 ↦ ?_⟩
   · -- what it returns and demands
-    by_cases hr0 : rest = []
-    · subst hr0
-      obtain rfl : t = ([], claim', S') := (Option.some.inj ht).symm
-      refine ⟨rfl, [ptr q0, claim'], q0, [], ?_, rfl, ?_, rfl, rfl⟩
-      · simp [htk, hq0]
-      · simp [htk, hq0]
-    · obtain ⟨_, -, ws', q', Lmid', hd', hwl', hLo', hq', hcl'⟩ := hrest (by simp [htk, hr0])
-      subst hd' hLo'
-      have hm : 0 < rest.length := List.length_pos_iff.mpr hr0
-      refine ⟨rfl, ptr q0 :: claim' :: ws', q', (q0, cellsList S') :: Lmid', ?_, ?_, ?_, ?_, ?_⟩
-      · simp [htk, hr0, demWords, hq0]
-      · rw [List.length_cons, List.length_cons, hwl']
-        ring
-      · simp [htk, hr0, hq0]
-      · rw [show 2 * (rest.length + 1) - 2 = (2 * rest.length - 2) + 1 + 1 by omega,
-          List.getD_cons_succ, List.getD_cons_succ]
-        exact hq'
-      · rw [show 2 * (rest.length + 1) - 1 = (2 * rest.length - 1) + 1 + 1 by omega,
-          List.getD_cons_succ, List.getD_cons_succ]
-        exact hcl'
+    exact foldLoopOut_cons htk ht hrest
   -- the memory
   have mPair : ReadsAt rd (ptr (chE + 2 * k)) [ptr a, claim] :=
     hLin (chE + 2 * k, [ptr a, claim]) mPairL
@@ -443,18 +409,7 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
   have mW2 := (readsAt_append (xs := [r.1, r.2.1, r.2.2]) (ys := W)).mp mW
   have mA2 := (readsAt_append (xs := [c]) (ys := t.1)).mp mA
   -- the round's honest memory
-  have c0 : LoadHolds rd (ptr chE) (2 * k) (ptr a) := by
-    have := mPair 0 (by simp)
-    rwa [ptr_add, loadHolds_mul_gen_pow] at this
-  have c1 : LoadHolds rd (ptr chE) (2 * k + 1) claim := by
-    have := mPair 1 (by simp)
-    rwa [ptr_add, loadHolds_mul_gen_pow] at this
-  have c2 : LoadHolds rd (ptr chE) (2 * k + 2) (ptr q0) := by
-    have := mD 0 (by simp)
-    rwa [ptr_add, loadHolds_mul_gen_pow, show 2 * (k + 1) + 0 = 2 * k + 2 by ring] at this
-  have c3 : LoadHolds rd (ptr chE) (2 * k + 3) claim' := by
-    have := mD 1 (by simp)
-    rwa [ptr_add, loadHolds_mul_gen_pow, show 2 * (k + 1) + 1 = 2 * k + 3 by ring] at this
+  obtain ⟨c0, c1, c2, c3⟩ := chain_cells mPair mD
   have la : LoadHolds rd (ptr alE) k c := by
     have := mA 0 (by simp)
     rwa [ptr_add, loadHolds_mul_gen_pow] at this
@@ -466,9 +421,6 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
     ⟨c0, c1, ptrAt_of_reads mS, hstep, hcurR, la, c2, c3, stateAt_of_readsAt mQ⟩
   obtain ⟨σ, hpar, hHolds, s7, s8, s11, sR, sA, sg, sargs, G, hQ⟩ :=
     grindLoop_valAt (C := fun _ _ _ ↦ True) hκ hlow hb hb0 (n := n) (winTabs_of_expTab mT) hheld
-  have hkn : k + 1 < n ↔ rest ≠ [] := by
-    rw [← List.length_pos_iff]
-    omega
   refine ⟨fun q hq ↦ absurd hq (by simp [atAllD, Kid.lins]), fun htk' ↦ ?_,
     by simp [atAllD, RegionsOk], fun htk' i hi ↦ ?_, σ, ?_, Tables.gw_dispOk hD, ?_, hA, ?_,
     fun i hi ↦ ⟨(.n 54, 13), List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n (grindEnd bits + 6))
@@ -542,13 +494,9 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
     rw [Tables.gw_callSF hD, hCs]
     simp [atAllD, CallsMatch]
   · -- the guard of the next iteration
-    rw [sg, htk, decide_eq_true_iff, ← hkn]
-    constructor
-    · intro h
-      by_contra hc
-      rw [← pow_succ, show k + 1 = n by omega] at h
-      exact h (e_add_self _)
-    · exact fun h ↦ VerifySub.gen_succ_add_ne h (by omega)
+    rw [sg, loop_guard (i := k) (m := n) (by omega) (by omega), htk, decide_eq_true_iff,
+      ← List.length_pos_iff]
+    omega
   · show [σ (.n (grindEnd bits + 12)), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5)] = _
     rw [sargs, pow_succ gen k]
   · -- the loads

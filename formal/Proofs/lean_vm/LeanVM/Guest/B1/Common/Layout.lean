@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Common.Layout
 
-  Small facts of a layout's memory and region, of the runs inside a layout, and of a flat body's
-  dispatches.
+  Small facts of a layout's memory and region, of the runs inside a layout, of a flat body's
+  dispatches, and of a loop's frames and guard.
 -/
 
 module
@@ -18,6 +18,7 @@ public import LeanVM.Guest.B1.KeccakGkr.WinTab
 * `SubAt W k ys`: the words `ys` sit in `W` from the offset `k`, with its lemmas.
 * `InRun L q`: the run `q` lies inside an entry of the layout `L`. A memory that holds `L` holds `q` (`InRun.reads`, from `readsAt_run`), and the cells of `q` are in `L`'s region (`InRun.region`); `memL_of_inRun` and `regionL_of_inRun` say so of a layout of runs inside one layout, `memL_of_subs` and `region_of_subs` of one of runs inside three.
 * `dispIn`, `dispOk_of_dispIn`, `dispOk_of_noDisp`: the dispatches of a body that a `Bool` check reads are in range; `dispS`, `dispOk_of_dispS`: those of a body whose dispatches are computed.
+* `loop_frames`, `loop_words`, `loop_guard`: a loop's frames and words, an iteration's and the rest's, and its guard at a counter, entered unless the counter is the last.
 -/
 
 namespace LeanVM.Guest.B1
@@ -338,6 +339,37 @@ theorem dispOk_of_dispS {σ : Val} {l : List Stmt}
   cases s with
   | dispatch x fs a r => exact h (x, fs) (List.mem_filterMap.mpr ⟨_, hs, rfl⟩)
   | _ => trivial
+
+/-! ## A loop's frames and guard -/
+
+/-- **A loop's frames**, `c + 1` iterations of `F` words and the tail's `T`: this iteration's and,
+unless it is the last, the rest's (the bound of `loop_stepDemK`). -/
+theorem loop_frames (F T : ℕ) {c : ℕ} {more : Bool} (h : more = false → c = 0) :
+    (c + 1) * F + T = F + if more then c * F + T else T := by
+  cases more
+  · simp [h rfl]
+  · rw [ite_eq_left rfl, Nat.succ_mul]
+    omega
+
+/-- **A loop's words**: an iteration's frame `F` and its callees' `y ≤ a`, then the rest's `x`, at
+most `r` when entered and the tail's `T` when not, are within `F + a + r` where `r` is `T` at the
+last iteration (the bounds of `loop_stepDemK`). -/
+theorem loop_words {F a r T x y : ℕ} {more : Bool} (h1 : more = true → x ≤ r)
+    (h2 : more = false → x = T) (hr : more = false → r = T) (hy : y ≤ a) :
+    F + y + x ≤ F + a + r := by
+  cases more
+  · rw [h2 rfl, hr rfl]
+    omega
+  · have := h1 rfl
+    omega
+
+/-- **A loop's guard** at the counter `g^i`, its end `g^m`: the next iteration is entered unless
+it would be iteration `m`. -/
+theorem loop_guard {i m : ℕ} (hm : m < 2 ^ 64 - 1) (hi : i < m) :
+    gen ^ i * gen + gen ^ m ≠ 0 ↔ i + 1 < m := by
+  rw [Ne, gen_pow_add_eq_zero_iff]
+  exact ⟨fun h ↦ by by_contra hc; exact h (by rw [show m = i + 1 by omega]),
+    fun h e ↦ by have := gen_pow_inj hm (by omega) e; omega⟩
 
 end
 end LeanVM.Guest.B1

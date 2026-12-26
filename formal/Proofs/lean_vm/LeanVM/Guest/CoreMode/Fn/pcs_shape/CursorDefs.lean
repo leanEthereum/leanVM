@@ -27,7 +27,6 @@ the levels before it have read their words.
 * `substRes u al r`: the residual `r` with each value `v` of `al` replaced by the word of the slot
   `u` times `g^x`, `(v, x) ∈ al`. It holds where `r` does when the values are those products
   (`CursorSound.lean`).
-* `evalC env r`: `evalRes`, and a run inside a run whose stride divides its own.
 * `curFam u kind vals curs`: the family of a function whose listed counts `vals` are at the rows of
   `kind` and whose cursor values `curs` (value number, code) stand at the row's offsets past the
   stream's word, the slot `u`: `r` holds at each row.
@@ -111,28 +110,6 @@ def substRes (u : ℕ) (al : List (ℕ × ℕ)) : CRes → CRes
   | .under g r => .under g (substRes u al r)
   | .subP c cs => .subP (substC u al c) (cs.map (substC u al))
 
-/-! ## A residual at exponents, strides that divide -/
-
-/-- Every cell of the first run is one of the second's, the second's stride dividing the first's:
-cell `j` of the first is cell `t + (S / S') j` of the second. An empty first run passes. -/
-def subRmB (env : List (ℕ × ℕ)) (q r : CRun) : Bool :=
-  Nat.beq (Nat.mod q.stride r.stride) 0 &&
-    match stepOf env q.base r.base r.stride, expI env q.lo, expI env q.hi, expI env r.lo,
-        expI env r.hi with
-    | some t, some ql, some qh, some rl, some rh =>
-      Nat.blt ql cap && Nat.blt qh cap && Nat.blt rl cap && Nat.blt rh cap &&
-        (Nat.ble qh ql ||
-          (Nat.ble rl (Nat.add t (Nat.mul (Nat.div q.stride r.stride) ql)) &&
-            Nat.blt (Nat.add t (Nat.mul (Nat.div q.stride r.stride) (Nat.sub qh 1))) rh))
-    | _, _, _, _, _ => false
-
-/-- **A residual at the exponents `env`**: `evalRes`, and a run inside a run of a stride dividing
-its own. -/
-def evalC (env : List (ℕ × ℕ)) : CRes → Bool
-  | .subR q r => subRB env q r || subRmB env q r
-  | .under g r => g.any (condNo env) || evalC env r
-  | r => evalRes env r
-
 /-! ## The family -/
 
 /-- The offsets of the cursor values `curs` (value number, code) at the row `p`. -/
@@ -142,7 +119,7 @@ noncomputable def curAt (curs : List (ℕ × ℕ)) (p : ℕ × ℕ) : List (ℕ 
 /-- **A residual on cursor values that holds at every row of `kind`**: the listed counts `vals` at
 the row's fields, the cursor values `curs` at the row's offsets past the word of the slot `u`. -/
 noncomputable def curFam (u kind : ℕ) (vals curs : List (ℕ × ℕ)) (_ : Fn) (r : CRes) : Bool :=
-  (rowsOf kind).all fun p ↦ evalC (envAt vals p) (substRes u (curAt curs p) r)
+  (rowsOf kind).all fun p ↦ evalRes (envAt vals p) (substRes u (curAt curs p) r)
 
 end
 

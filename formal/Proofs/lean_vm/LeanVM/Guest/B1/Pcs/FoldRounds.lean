@@ -174,43 +174,19 @@ def FoldRoundsIs (e : ℕ × FnId × FnId) : Prop :=
   FnIs e.2.1 (osParams 6) (foldRoundsBody e.1 e.2.2) ∧
     FnIs e.2.2 (osParams 6) (foldLoopBody e.1 e.2.2)
 
+open Lean in
+/-- `fold_rounds_ok% n`: the first `n` specializations and their loop helpers, found by their
+stable names, are their templates, each body compared by the kernel. -/
+local macro "fold_rounds_ok% " n:num : term => do
+  (List.range n.getNat).foldrM (fun k acc ↦ do
+    let f := mkIdent (.mkSimple s!"pcs_fold_rounds__L{k}")
+    let l := mkIdent (.mkSimple s!"pcs_fold_rounds__L{k}_loop0")
+    `(List.forall_mem_cons.2
+      ⟨⟨⟨_, find% $f, rfl, by kernel_rfl⟩, ⟨_, find% $l, rfl, by kernel_rfl⟩⟩, $acc⟩))
+    (← `(List.forall_mem_nil _))
+
 /-- **Every specialization's core functions are their templates.** -/
-theorem foldRoundsTable_ok : ∀ e ∈ foldRoundsTable, FoldRoundsIs e :=
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L0», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L0_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L1», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L1_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L2», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L2_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L3», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L3_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L4», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L4_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L5», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L5_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L6», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L6_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L7», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L7_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L8», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L8_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L9», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L9_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L10», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L10_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L11», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L11_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L12», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L12_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L13», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L13_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L14», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L14_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L15», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L15_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_cons.2 ⟨⟨⟨_, find% «pcs_fold_rounds__L16», rfl, by kernel_rfl⟩,
-    ⟨_, find% «pcs_fold_rounds__L16_loop0», rfl, by kernel_rfl⟩⟩,
-  List.forall_mem_nil _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
+theorem foldRoundsTable_ok : ∀ e ∈ foldRoundsTable, FoldRoundsIs e := fold_rounds_ok% 17
 
 /-- A width of the table that grinds is a deployed grind. -/
 theorem foldRoundsTable_bits : ∀ e ∈ foldRoundsTable, e.1 = 0 ∨ e.1 ∈ grindBitsDeployed := by

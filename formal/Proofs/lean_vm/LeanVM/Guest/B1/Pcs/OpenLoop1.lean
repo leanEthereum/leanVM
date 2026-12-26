@@ -11,10 +11,9 @@ public import LeanVM.Guest.B1.Pcs.OpenLeaves
 public import LeanVM.Guest.B1.Pcs.GluedAt
 public import LeanVM.Guest.B1.Common.DemandsO
 public import LeanVM.Guest.B1.Common.Layout
+import LeanVM.Guest.B1.Pcs.PlacedNode
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Exact.Ok
-import LeanVM.Core.Value.Bits
-import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -31,7 +30,7 @@ callee's five pointers.
   every valid tree of the loop is exact at every node;
 * **`openLoop1_complete`**: from `pcs_glued`'s placed lemma at every level before the final one, on
   one layout, the loop from level `i` is complete (`CompleteAtLRDem`, no demand, no returned
-  layout) by a tree of the shape `gluedsShp n (c + 1) i`, within the shape's words.
+  layout) by a tree of the shape `gluedsShp n c i`, within the shape's words.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -201,16 +200,6 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
   have hbody : fn.body = openLoop1Pre ++
       [.callIf o1Cond fn_idx% «pcs_open_loop1» loop1TailArgs, .ret []] := by
     rw [hb, openLoop1Body_pre]
-  have hB : (c + 1) * Deployed.fs fn_idx% «pcs_open_loop1» +
-      Deployed.fs (tailKey fn_idx% «pcs_open_loop1») =
-      Deployed.fs fn_idx% «pcs_open_loop1» + if decide (0 < c) = true then
-        c * Deployed.fs fn_idx% «pcs_open_loop1» + Deployed.fs (tailKey fn_idx% «pcs_open_loop1»)
-      else Deployed.fs (tailKey fn_idx% «pcs_open_loop1») := by
-    by_cases h0 : 0 < c
-    · rw [ite_eq_left (decide_eq_true h0), Nat.succ_mul]
-      omega
-    · obtain rfl : c = 0 := by omega
-      simp
   have hkd : CompleteAtDem Deployed.fs cert 16 fn_idx% «pcs_glued» (fun _ ↦ Lin)
       (gluedArgs chainE levelsE ptE pt1E accE i) Loop1Out (Loop1T n c i) a :=
     (CompleteAtDem.ofFBT (Lin := fun _ ↦ Lin) (Out := fun _ ↦ Returns [])
@@ -220,7 +209,8 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
       have h' := ht.1.1
       rw [gluedShp, Shp.Holds] at h'
       exact Or.inl ⟨name_of_flatShape h', ht.1.1⟩) le_rfl
-  rw [hB]
+  rw [loop_frames (c := c) (more := decide (0 < c)) _ _ fun h ↦
+    Nat.eq_zero_of_not_pos (of_decide_eq_false h)]
   refine CompleteAtLRDem.monoV (loop_stepDemK (fs := Deployed.fs) (cert := cert) hf openLoop1_isLoop
     16 (fun _ ↦ Lin) (loop1Args n chainE levelsE ptE pt1E accE i) hbody openLoop1Pre_flat
     openLoop1Pre_noLoadIte (fun _ _ ↦ []) (fun _ _ ↦ [])
@@ -239,15 +229,8 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
         rw [gluedsShp, Shp.Holds] at h'
         exact Or.inr ⟨name_of_flatShape h', ht⟩) fun _ hx ↦ hx)
     (· ≤ Deployed.fs fn_idx% «pcs_open_loop1» + a + r)
-    (fun x h1 h2 y hy ↦ by
-      by_cases h0 : 0 < c
-      · have := h1 (decide_eq_true h0)
-        show Deployed.fs fn_idx% «pcs_open_loop1» + y + x ≤ _
-        omega
-      · have hx := h2 (decide_eq_false h0)
-        have := hlast (by omega)
-        show Deployed.fs fn_idx% «pcs_open_loop1» + y + x ≤ _
-        omega)
+    (fun x h1 h2 y hy ↦ loop_words h1 h2
+      (fun h ↦ hlast (Nat.eq_zero_of_not_pos (of_decide_eq_false h))) hy)
     (fun _ _ _ _ _ ↦ []) (fun _ _ _ _ _ ↦ []) Loop1Out (fun _ _ _ _ ↦ True) ?_) ?_
   · -- the iteration
     intro fp fps outs dems rest hlf hld ho hrest
@@ -301,17 +284,9 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
       exact ⟨rfl, rfl, fun _ ↦ ⟨loop1_args i _ chainE levelsE ptE pt1E accE, ho1.symm⟩, trivial⟩
     · -- the tail call is entered unless this is the last level
       show gen ^ i * word 2 0 + gen ^ (levelCount n - 1) ≠ 0 ↔ decide (0 < c) = true
-      rw [word_gen, ← pow_succ, decide_eq_true_iff]
-      constructor
-      · intro hne
-        by_contra h0
-        obtain rfl : c = 0 := by omega
-        rw [show i + 1 = levelCount n - 1 by omega] at hne
-        exact hne (e_add_self _)
-      · intro h0 heq
-        have := gen_pow_inj (a := i + 1) (b := levelCount n - 1) (by omega) (by omega)
-          (e_add_eq_zero_iff.mp heq)
-        omega
+      rw [word_gen, loop_guard (i := i) (m := levelCount n - 1) (by omega) (by omega),
+        decide_eq_true_iff]
+      omega
     · -- the tail call's words
       show [gen ^ i * word 2 0, _, _, _, _, _, _] = loop1Args n chainE levelsE ptE pt1E accE (i + 1)
       rw [word_gen, ← pow_succ]
@@ -338,14 +313,7 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
         loop1TailArgs]).flatMap (flEvs σ)) = _ :=
       ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop1_walkCalls σ)
     -- the two callees' trees, by their names
-    have hkv : Tree.KidsValid coreProgram rd σ (calls ((openLoop1Pre ++
-        [Stmt.callIf o1Cond fn_idx% «pcs_open_loop1» loop1TailArgs]).flatMap (flEvs σ))) ks := by
-      obtain ⟨fn', hf', -, es, vs, hw'', -, -, hkv⟩ := id hv
-      rw [hf, Option.some.injEq] at hf'
-      subst hf'
-      rw [hw', Out.ret.injEq] at hw''
-      rw [← hw''.1] at hkv
-      exact hkv
+    have hkv := kidsValid_of_node hf hv hw'
     rw [hcalls] at hkv hKT ⊢
     match ks, hkv, hKT with
     | [k0, k1], hkv, hKT =>
@@ -361,45 +329,25 @@ theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : 
           (show (fn_idx% «pcs_open_loop1» : FnId) ≠ fn_idx% «pcs_glued» by decide)
       · exact hs
 
-/-- **`pcs_open`'s loop over the glued weights is complete, placed, from level `i`**, `c + 1`
+/-- **`pcs_open`'s loop over the glued weights is complete, placed, from level `i`**, `c ≥ 1`
 levels before the final one left: from `pcs_glued`'s placed lemma at each of them on the layout
-`Lin`, by a tree of the shape `gluedsShp n (c + 1) i`, within the shape's words. -/
+`Lin`, by a tree of the shape `gluedsShp n c i`, within the shape's words. -/
 theorem openLoop1_complete {n : ℕ} (h32 : n ≤ 32) {Lin : Layout}
     {chainE levelsE ptE pt1E accE : ℕ}
     (hkid : ∀ k, k + 1 < levelCount n → PlacedAt cert fn_idx% «pcs_glued» Lin
       (gluedArgs chainE levelsE ptE pt1E accE k) (Returns []) (gluedShp n k) []) :
-    ∀ (c i v : ℕ), i + c + 2 = levelCount n →
-      (gluedsShp n (c + 1) i).eval true wcertOf Deployed.fs = some v →
+    ∀ (c i v : ℕ), 0 < c → i + c + 1 = levelCount n →
+      (gluedsShp n c i).eval true wcertOf Deployed.fs = some v →
       CompleteAtLRDem Deployed.fs cert 16 fn_idx% «pcs_open_loop1» (fun _ ↦ Lin)
         (loop1Args n chainE levelsE ptE pt1E accE i) Loop1Out
-        (fun _ t ↦ (gluedsShp n (c + 1) i).Holds coreProgram t)
-        ((c + 1) * Deployed.fs fn_idx% «pcs_open_loop1» + Deployed.fs (tailKey fn_idx% «pcs_open_loop1»))
+        (fun _ t ↦ (gluedsShp n c i).Holds coreProgram t)
+        (c * Deployed.fs fn_idx% «pcs_open_loop1» + Deployed.fs (tailKey fn_idx% «pcs_open_loop1»))
         (· ≤ v) := by
   intro c
   induction c with
-  | zero =>
-    intro i v hi hv
-    rw [gluedsShp] at hv
-    obtain ⟨m, hm, hvm⟩ := Shp.eval_node_some hv
-    have hvm' := hvm.symm
-    subst hvm'
-    obtain ⟨a, b, ha, hb, hab⟩ := Shp.evalL_cons_some hm
-    subst hab
-    obtain ⟨r, z, hr, hz, hrz⟩ := Shp.evalL_cons_some hb
-    subst hrz
-    rw [Shp.evalL] at hz
-    obtain rfl : 0 = z := Option.some.inj hz
-    rw [gluedsShp, Shp.eval] at hr
-    have hr' : Deployed.fs (tailKey fn_idx% «pcs_open_loop1») = r := Option.some.inj hr
-    subst hr'
-    obtain ⟨vi, hvi, hki⟩ := hkid i (by omega)
-    obtain rfl : vi = a := Option.some.inj (hvi.symm.trans ha)
-    refine CompleteAtLRDem.mono (openLoop1_step (n := n) (c := 0) (i := i) hi h32 hki (fun _ ↦ rfl)
-      (fun h ↦ absurd h (Nat.lt_irrefl 0))) (fun _ _ h ↦ h) fun x hx ↦ ?_
-    refine le_trans hx (le_of_eq ?_)
-    simp only [Bool.cond_true, Nat.add_zero, Nat.add_assoc]
+  | zero => exact fun _ _ h ↦ absurd h (Nat.lt_irrefl 0)
   | succ c ih =>
-    intro i v hi hv
+    intro i v _ hi hv
     rw [gluedsShp] at hv
     obtain ⟨m, hm, hvm⟩ := Shp.eval_node_some hv
     have hvm' := hvm.symm
@@ -412,11 +360,13 @@ theorem openLoop1_complete {n : ℕ} (h32 : n ≤ 32) {Lin : Layout}
     obtain rfl : 0 = z := Option.some.inj hz
     obtain ⟨vi, hvi, hki⟩ := hkid i (by omega)
     obtain rfl : vi = a := Option.some.inj (hvi.symm.trans ha)
-    refine CompleteAtLRDem.mono (openLoop1_step (n := n) (c := c + 1) (i := i) hi h32 hki
-      (fun h ↦ absurd h (Nat.succ_ne_zero c))
-      (fun _ ↦ ih (i + 1) r (by omega) hr)) (fun _ _ h ↦ h) fun x hx ↦ ?_
-    refine le_trans hx (le_of_eq ?_)
-    simp only [Bool.cond_true, Nat.add_zero, Nat.add_assoc]
+    refine CompleteAtLRDem.mono (openLoop1_step (n := n) (c := c) (i := i) (by omega) h32 hki
+      (fun h ↦ ?_) fun h ↦ ih (i + 1) r h (by omega) hr) (fun _ _ h ↦ h) fun x hx ↦ ?_
+    · subst h
+      rw [gluedsShp, Shp.eval] at hr
+      exact (Option.some.inj hr).symm
+    · refine le_trans hx (le_of_eq ?_)
+      simp only [Bool.cond_true, Nat.add_zero, Nat.add_assoc]
 
 end
 end LeanVM.Guest.B1.Pcs

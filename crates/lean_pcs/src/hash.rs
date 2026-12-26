@@ -91,7 +91,7 @@ mod tests {
     use verifier::E;
 
     use super::*;
-    use crate::{element_bytes, ood_point};
+    use crate::{element_bytes, hex, ood_point};
 
     fn transcript(proof: &[u8]) -> Transcript<'_> {
         Transcript::new(proof, verifier::Digest([0; 32]), verifier::Digest([0; 32]), true)
@@ -143,15 +143,13 @@ mod tests {
     fn shake256_320_matches_the_reference() {
         for (len, expected) in VECTORS {
             let data: Vec<u8> = (0..len).map(|i| i as u8).collect();
-            let hex: String = shake256_320(&data).0.iter().map(|byte| format!("{byte:02x}")).collect();
-            assert_eq!(hex, expected, "{len} bytes");
+            assert_eq!(hex(&shake256_320(&data).0), expected, "{len} bytes");
         }
     }
 
     /// Pins the root over the one-byte leaves `0x00` and `0x01`, and the out-of-domain point of that root at `n = 1`.
     #[test]
     fn the_root_and_its_ood_point_are_pinned() {
-        let hex = |bytes: &[u8]| bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
         let root = hash_pair(&shake256_320(&[0]), &shake256_320(&[1]));
         assert_eq!(
             hex(&root.0),

@@ -297,7 +297,7 @@ noncomputable def linkB (hc : FnId → HCert) (f : FnId) (fn : Fn) : Bool :=
         (((hc g).sig.gw.zip (gargsOf (hc f).gargs g args)).all fun p ↦ gwArgB (hc f) fn args p.1.1 p.2) &&
         lkArgB (hc f) fn (gargsOf (hc f).gargs g args)[(hc g).sig.gw.length]?
     else bif g == f then decide (gargsOf (hc f).gargs g args = (List.range (hc f).sig.ghosts).map fun j ↦ ⟨[(GB + j, 1)], 0⟩) &&
-      fn.loop && (hc f).sig.gw.isEmpty && !(Stmt.blockCallees (loopBody fn)).contains f
+      fn.loop && (hc f).sig.gw.isEmpty && Memory.calleeOkLR (fun g ↦ !Nat.beq g f) (loopBody fn)
     else bif (hc g).sig.gw.isEmpty then
       decide (gargsOf (hc f).gargs g args = (ghostDs g).map fun d ↦ ⟨[(d - 2, 1)], 0⟩) &&
         (ghostDs g).all fun d ↦ Nat.ble 2 d && Nat.blt (d - 2) fn.params.length && Nat.blt (d - 2) GB
@@ -1199,8 +1199,7 @@ theorem kidCtx_ghosts (hr : r.Ok) {hc : FnId → HCert} {xcOf : FnId → List �
     simp only [ghostsOf, hJt, hgc, hvc]
   by_cases hcf : c.f = f
   · -- a loop's tail call: its header and ghost words kept
-    simp only [hcf, beq_self_eq_true, Bool.cond_true, Bool.and_eq_true, decide_eq_true_eq,
-      Bool.not_eq_true'] at hs
+    simp only [hcf, beq_self_eq_true, Bool.cond_true, Bool.and_eq_true, decide_eq_true_eq] at hs
     obtain ⟨⟨⟨hga, hl⟩, hgw⟩, hnc⟩ := hs
     have hvf : CoreMode.FnReg.vgLoops.lookup f = none := by rw [← hcf]; exact hvc
     have hvk : CoreMode.vgK fn = none := by simp only [CoreMode.vgK, hfid]; exact hvf
@@ -1210,7 +1209,8 @@ theorem kidCtx_ghosts (hr : r.Ok) {hc : FnId → HCert} {xcOf : FnId → List �
     rw [kindB, hvk] at hkind
     replace hGI := hGI hvf
     have hnc' : f ∉ Stmt.blockCallees (loopBody fn) := fun hm ↦ by
-      rw [List.contains_iff_mem.mpr hm] at hnc; cases hnc
+      have h := List.all_eq_true.mp ((Memory.calleeOkLR_eq _ _).symm.trans hnc) f hm
+      rw [Nat.beq_refl] at h; exact Bool.false_ne_true h
     obtain ⟨-, -, -, -, -, -, hH⟩ := loop_tail_hdr hr hf hl hnc' hI hIt hw hh hci hcf
     rw [hcf, hga]
     rw [hcf] at hgc

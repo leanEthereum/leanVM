@@ -68,10 +68,8 @@ theorem openLoop1_placed {n : ℕ} (h32 : n ≤ 32) (hL : 2 ≤ levelCount n) {L
     PlacedAt cert fn_idx% «pcs_open_loop1» Lin (loop1Args n chainE levelsE ptE pt1E accE 0)
       (Returns []) (gluedsShp n (levelCount n - 1) 0) [] := by
   refine ⟨v, hv, ?_⟩
-  obtain ⟨c, hc⟩ : ∃ c, levelCount n - 1 = c + 1 := ⟨levelCount n - 2, by omega⟩
-  rw [hc] at hv ⊢
   have h := completeAt_ofLRDem
-    (openLoop1_complete h32 hkid c 0 v (by omega) hv) (fun _ hx ↦ hx)
+    (openLoop1_complete h32 hkid (levelCount n - 1) 0 v (by omega) (by omega) hv) (fun _ hx ↦ hx)
   exact completeAtDTBR_of_fbt (Out := fun _ ↦ Returns []) (CompleteAtDem.toFBT h)
     (fun _ _ _ ho ↦ ho.1) fun rd t rets hn hval hT ↦
       ⟨⟨hT, SameStreams.of_eq (pops_nil_of_noWitness openLoop1_noWit hval hn rd)⟩,

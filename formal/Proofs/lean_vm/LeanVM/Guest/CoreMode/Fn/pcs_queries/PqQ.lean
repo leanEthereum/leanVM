@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQDefs
-public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQAll
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.Data.NameStrings

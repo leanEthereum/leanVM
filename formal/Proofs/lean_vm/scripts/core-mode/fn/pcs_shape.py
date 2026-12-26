@@ -152,12 +152,16 @@ def eval_res(env, r):
         j, lo, hi = _step(env, c, base, S), _exp_i(env, lo), _exp_i(env, hi)
         return j is not None and lo is not None and hi is not None and lo <= j < hi < CAP
     if k == 'subR':
+        # (`subRB`: a run inside a run whose stride divides its own)
         (qb, qs, qlo, qhi), (rb, rs, rlo, rhi) = r[1], r[2]
-        if qs != rs:
+        if rs == 0 or qs % rs:
             return False
         t = _step(env, qb, rb, rs)
         ql, qh, rl, rh = (_exp_i(env, i) for i in (qlo, qhi, rlo, rhi))
-        return None not in (t, ql, qh, rl, rh) and rl <= ql + t and qh + t <= rh and max(ql, qh, rl, rh) < CAP
+        if None in (t, ql, qh, rl, rh) or max(ql, qh, rl, rh) >= CAP:
+            return False
+        m = qs // rs
+        return qh <= ql or (rl <= t + m * ql and t + m * (qh - 1) < rh)
     if k == 'under':
         def no(c):
             e = _env_get(env, c[1]) if c[0] == 'arm' else None
@@ -268,31 +272,6 @@ def subst_res(u, al, r):
     return r
 
 
-def _sub_rm(env, q, r):
-    """`subRmB`: a run inside a run whose stride divides its own."""
-    (qb, qs, qlo, qhi), (rb, rs, rlo, rhi) = q, r
-    if rs == 0 or qs % rs:
-        return False
-    t = _step(env, qb, rb, rs)
-    ql, qh, rl, rh = (_exp_i(env, i) for i in (qlo, qhi, rlo, rhi))
-    if None in (t, ql, qh, rl, rh) or max(ql, qh, rl, rh) >= CAP:
-        return False
-    m = qs // rs
-    return qh <= ql or (rl <= t + m * ql and t + m * (qh - 1) < rh)
-
-
-def eval_c(env, r):
-    """`evalC`: `eval_res`, and a run inside a run of a stride dividing its own."""
-    if r[0] == 'subR':
-        return eval_res(env, r) or _sub_rm(env, r[1], r[2])
-    if r[0] == 'under':
-        def no(c):
-            e = _env_get(env, c[1]) if c[0] == 'arm' else None
-            return e is not None and e != c[2] and e < CAP and c[2] < CAP
-        return any(no(c) for c in r[1]) or eval_c(env, r[2])
-    return eval_res(env, r)
-
-
 def cur_fam(k, v, r):
     """`CoreMode.Own.pcs_shape.curFams` for the function `k`: the residual `r` holds at every row of `k`'s kind, its
     listed counts at the row's fields and its cursor values at the row's offsets past the word of the value `v`."""
@@ -301,8 +280,8 @@ def cur_fam(k, v, r):
         return False
     for name, kind, vals in _rows():
         if name == k:
-            return all(eval_c([(x, _at(row_fields(n, l), c)) for x, c in vals],
-                              subst_res(v, [(x, cur_field(n, l, c)) for x, c in curs], r))
+            return all(eval_res([(x, _at(row_fields(n, l), c)) for x, c in vals],
+                                subst_res(v, [(x, cur_field(n, l, c)) for x, c in curs], r))
                        for n, l in rows_of(kind))
     return False
 
@@ -352,12 +331,15 @@ def stream_hooks(names):
     return ghost, sub
 
 
-def rooted_hooks(names):
-    """The hooks `arm_root` and `res_filter` of the functions `names`, whose heap certificate is split at a selector
-    (their `split`). Each arm starts on the path holding its arm's condition (`HCert.rooted`): its residuals are stated
-    under it, for the rows family, which takes them at the rows of that arm. The residuals the solver states at it are
-    of a family: a fact of the pass that no family takes is left to the families' own facts, stated under the arm
-    (`callcres.fam_facts`)."""
+def split_hooks(names, sel):
+    """The hooks `split`, `arm_root` and `res_filter` of the functions `names`, whose heap certificate is split at the
+    selector `sel(k)`, `(x, n)`: its value and its arms. Each arm starts on the path holding its arm's condition
+    (`HCert.rooted`): a residual that needs it is stated under it, for the rows family, which takes it at the rows of
+    that arm. The residuals the solver states at it are of a family: a fact of the pass that no family takes is left to
+    the families' own facts, stated under the arm (`callcres.fam_facts`)."""
+    def split(k):
+        return sel(k) if fnrules.I.callee(k) in names else None
+
     def arm_root(k):
         return fnrules.I.callee(k) in names
 
@@ -366,4 +348,4 @@ def rooted_hooks(names):
             return True
         import callcres
         return callcres.res_ok(k, [r])
-    return arm_root, res_filter
+    return split, arm_root, res_filter

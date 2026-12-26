@@ -60,7 +60,7 @@ open LeanVM.Guest.B1 (flEvs atomsOf DispOk walk_flat word_gpowM)
 open LeanVM.Guest.B1.Digest (notDisp dispOk_of)
 open LeanVM.Guest.B1.Pcs (hashLast pcsTails pcsMaxClaims statementHalf statementWhole statementSel
   statementShape_ok snPre snSel snSelOk snSel_parts sn_body sn_arms)
-open LeanVM.Guest.EndExec (constIs constIs_sound)
+open LeanVM.Guest.EndExec (prodIs prodIs_sound)
 open LeanVM.Guest.CoreMode.Own.opening_queries (prefix_of_mem)
 open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Protocol.Verifier (gen)
@@ -97,31 +97,16 @@ def atomS : Stmt → Option Atom
   | .atom a => some a
   | _ => none
 
-/-- `x` is a copy of the constant `g^e`, `e < 64`. -/
-def powIs (atoms : List Atom) (x : V) (e : ℕ) : Bool := atoms.any fun
-  | .copy d c => vBeq d x && constIs atoms c e
-  | _ => false
-
 /-- `x` is a copy of the constant `g^e`, `e < 2^20`, the constant by its bits (`Pow.gpowM`). -/
-def powMIs (atoms : List Atom) (x : V) (e : ℕ) : Bool :=
+def powIs (atoms : List Atom) (x : V) (e : ℕ) : Bool :=
   Nat.blt e 1048576 && atoms.any fun
     | .copy d c => vBeq d x && atoms.any (B1.Digest.isConstAt c (Pow.gpowM e) 0)
     | _ => false
 
-/-- `x = a · g^e`, `g^e` a constant, `e < 64`. -/
-def mulConstIs (atoms : List Atom) (x a : V) (e : ℕ) : Bool := atoms.any fun
-  | .mul d a' c => vBeq d x && vBeq a' a && constIs atoms c e
-  | _ => false
-
-/-- `x = a · b`. -/
-def mulIs (atoms : List Atom) (x a b : V) : Bool := atoms.any fun
-  | .mul d a' b' => vBeq d x && vBeq a' a && vBeq b' b
-  | _ => false
-
 /-- **The check of the statements `A` before `pcs_shake`'s call**, at the shape `half_g = g^h`,
 `pairs_g = g^p`, `sel = g^s`: the stores of the two tag cells, `pack`'s call on the lanes, the cells
-from `msg·g^2` and `half_g`, a branch storing at `tail·g^2` on either side, `tail = msg·half_g`, and
-the shape's constants. -/
+from `msg·g^2` and `half_g`, a branch storing at `tail·g^2` on either side, `tail = msg·half_g`
+(`EndExec.prodIs`), and the shape's constants. -/
 noncomputable def snSemB (pack : FnId) (A : List Stmt) (h p s : ℕ) : Bool :=
   A.any (isLoadS vMsg 0) && A.any (isLoadS vMsg 1) &&
     A.any (fun st ↦ match st with
@@ -130,7 +115,7 @@ noncomputable def snSemB (pack : FnId) (A : List Stmt) (h p s : ℕ) : Bool :=
     A.any (fun st ↦ match st with
       | .ite _ z n => z.any (isLoadS vTail 2) && n.any (isLoadS vTail 2)
       | _ => false) &&
-    mulConstIs (A.filterMap atomS) vS6 vMsg 2 && mulIs (A.filterMap atomS) vTail vMsg vHalf &&
+    prodIs (A.filterMap atomS) vS6 vMsg vMsg 0 2 && prodIs (A.filterMap atomS) vTail vMsg vHalf 1 0 &&
     powIs (A.filterMap atomS) vHalf h && powIs (A.filterMap atomS) vPairs p && powIs
         (A.filterMap atomS) vSel s
 
@@ -144,7 +129,7 @@ noncomputable def snArmB (r : ℕ) : Bool :=
     snSemB fn_idx% «pcs_pack» ((snSel r).takeWhile (callFree fn_idx% «pcs_shake»))
         (statementHalf (r + 1))
       (statementWhole (r + 1) / 2) (statementSel (r + 1)) &&
-    powMIs ((snSel r).filterMap atomS) vLane (5 * (r + 1) - 1)
+    powIs ((snSel r).filterMap atomS) vLane (5 * (r + 1) - 1)
 
 end
 
@@ -167,17 +152,7 @@ theorem sn_params :
 
 theorem powIs_sound {atoms : List Atom} {x : V} {e : ℕ} (h : powIs atoms x e = true)
     (hat : ∀ a ∈ atoms, a.Holds rd σ) : σ x = gen ^ e := by
-  obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
-  cases a with
-  | copy d c =>
-    simp only [Bool.and_eq_true] at hp
-    obtain rfl := vBeq_iff.mp hp.1
-    rw [show σ d = σ c from hat _ ha, constIs_sound hp.2 hat]
-  | _ => cases hp
-
-theorem powMIs_sound {atoms : List Atom} {x : V} {e : ℕ} (h : powMIs atoms x e = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) : σ x = gen ^ e := by
-  unfold powMIs at h
+  unfold powIs at h
   rw [Bool.and_eq_true] at h
   obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h.2
   cases a with
@@ -186,29 +161,6 @@ theorem powMIs_sound {atoms : List Atom} {x : V} {e : ℕ} (h : powMIs atoms x e
     obtain rfl := vBeq_iff.mp hp.1
     rw [show σ d = σ c from hat _ ha, B1.Digest.const_sound hp.2 hat]
     exact word_gpowM (lt_of_lt_of_le (by simpa only [Nat.blt_eq] using h.1) (by decide))
-  | _ => cases hp
-
-theorem mulConstIs_sound {atoms : List Atom} {x a : V} {e : ℕ} (h : mulConstIs atoms x a e = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) : σ x = σ a * gen ^ e := by
-  obtain ⟨t, ht, hp⟩ := List.any_eq_true.mp h
-  cases t with
-  | mul d a' c =>
-    simp only [Bool.and_eq_true] at hp
-    obtain rfl := vBeq_iff.mp hp.1.1
-    obtain rfl := vBeq_iff.mp hp.1.2
-    rw [show σ d = σ a' * σ c from hat _ ht, constIs_sound hp.2 hat]
-  | _ => cases hp
-
-theorem mulIs_sound {atoms : List Atom} {x a b : V} (h : mulIs atoms x a b = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) : σ x = σ a * σ b := by
-  obtain ⟨t, ht, hp⟩ := List.any_eq_true.mp h
-  cases t with
-  | mul d a' b' =>
-    simp only [Bool.and_eq_true] at hp
-    obtain rfl := vBeq_iff.mp hp.1.1
-    obtain rfl := vBeq_iff.mp hp.1.2
-    obtain rfl := vBeq_iff.mp hp.2
-    exact hat _ ht
   | _ => cases hp
 
 /-- A statement that enters no call of `f` has no call event of `f`. -/
@@ -330,8 +282,9 @@ theorem msg_written {Cf : CFun} {pack : FnId} {A : List Stmt} {h p s : ℕ} {pre
   have hin : ∀ {st : Stmt}, st ∈ A → ∀ e ∈ flEvs σ st, e ∈ A.flatMap (flEvs σ) :=
     fun hst e he ↦ List.mem_flatMap.mpr ⟨_, hst, he⟩
   have hat := atoms_of_evs hev
-  have es6 : σ vS6 = σ vMsg * gen ^ 2 := mulConstIs_sound hs6 hat
-  have etail : σ vTail = σ vMsg * gen ^ h := by rw [mulIs_sound htail hat, powIs_sound hhalf hat]
+  have es6 : σ vS6 = σ vMsg * gen ^ 2 := by rw [prodIs_sound hs6 hat, pow_zero, mul_one]
+  have etail : σ vTail = σ vMsg * gen ^ h := by
+    rw [prodIs_sound htail hat, pow_one, pow_zero, mul_one, powIs_sound hhalf hat]
   have ehalf : σ vHalf = gen ^ h := powIs_sound hhalf hat
   have epairs : σ vPairs = gen ^ p := powIs_sound hpairs hat
   have esel : σ vSel = gen ^ s := powIs_sound hsel hat
@@ -550,7 +503,7 @@ theorem lane_holds (hksel : ∃ r < pcsMaxClaims, σ vKsel = gen ^ r) {es : List
   unfold snArmB at harm
   rw [Bool.and_eq_true] at harm
   have elane : σ vLane = gen ^ (5 * (r + 1) - 1) :=
-    powMIs_sound harm.2 (atoms_of_evs (by rw [← hes]; exact hall))
+    powIs_sound harm.2 (atoms_of_evs (by rw [← hes]; exact hall))
   have hcell : CCell.addrW (vw σ)
       ⟨[(val% «pcs_statement» "hl", 1), (val% «pcs_statement» "lane_g", 1)], 0⟩ =
         (vw σ 0).limb 0 * addressOfIndex (4 + 5 * r) := by

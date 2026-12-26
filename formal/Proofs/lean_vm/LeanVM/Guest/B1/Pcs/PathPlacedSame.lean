@@ -23,8 +23,10 @@ demands the record's run pointers, pops the path's entries and is exact.
 
 * `pcsPath_notLoop`: no specialisation of `pcs_path` is a loop;
 * `blockNextOk_of_all`: a body whose statements each pass has no unpinned computed hint;
-* `sameStB`, `sameStB_facts`, `ppSamePre_st`: the statements of `pcs_same` are loads, equality
-  checks and constants, and what the placed framework asks of such statements;
+* `pathStB`, `quietB`, `dispOf`: the statements of `pcs_path`'s shapes, those that set up no frame
+  and pop nothing, and a dispatch's parts, with what the placed framework asks of them (`st_*`,
+  `quiet_*`);
+* `ppSamePre_quiet`: the statements of `pcs_same` set up no frame and pop nothing;
 * `ppSameLoads_in`: on a memory that holds the layout, each of `pcs_same`'s loads holds and reads
   the layout's region;
 * **`ppSame_placed`**: the tie at one position, which calls nothing: within the function's frame,
@@ -71,31 +73,146 @@ theorem blockNextOk_of_all {p : Atom → Bool} {q : Atom → Atom → Bool} :
       blockNextOk_of_all fun t ht ↦ h t (List.Mem.tail _ ht)]
     rfl
 
-/-! ## The statements of `pcs_same` -/
+/-! ## The statements of `pcs_path`'s shapes -/
 
-/-- A load, an equality check or a constant. -/
-def sameStB : Stmt → Bool
+/-- A statement of `pcs_path`'s shapes: a load, a check, a constant, a product, a range check, a
+witness hint, a dispatch or a call. -/
+def pathStB : Stmt → Bool
   | .atom (.load _ _ _) => true
   | .atom (.assertEq _ _) => true
   | .atom (.const _ _) => true
+  | .atom (.mul _ _ _) => true
+  | .atom (.rangeCheck _ _ _ _ _) => true
+  | .atom (.hint (.witness _ _)) => true
+  | .dispatch _ _ _ _ => true
+  | .call _ _ _ => true
   | _ => false
 
-/-- **What the placed framework asks of a load, an equality check or a constant**: it is flat,
-allocates nothing, names no run, pops nothing, sets up no frame and is no computed hint. -/
-theorem sameStB_facts : ∀ s : Stmt, sameStB s = true →
+/-- An atom that is no computed hint passes, whatever follows it. -/
+theorem nextOk_of_not_computed {a : Atom} (h : isComputed a = false) (rest : List Stmt) :
+    Stmt.nextOk isComputed pinsInverse (.atom a) rest = true := by
+  cases rest with
+  | nil => simp [Stmt.nextOk, Stmt.headOk, h]
+  | cons t _ => cases t <;> simp [Stmt.nextOk, Stmt.headOk, h]
+
+/-- **What the placed framework asks of every statement of `pcs_path`'s shapes**: it is flat,
+allocates nothing, names no run and is no computed hint. -/
+theorem pathStB_facts : ∀ s : Stmt, pathStB s = true →
     Stmt.flat s = true ∧ noLoadIte s = true ∧ flatND s = true ∧ Main.Stmt.allocSz s = none ∧
-      Main.Stmt.addrS s = none ∧ popSD s = none ∧ (∀ σ : Val, Stmt.callSF σ s = none) ∧
-      (∀ σ : Val, DispOk σ s) ∧ ∀ rest, Stmt.nextOk isComputed pinsInverse s rest = true := by
+      Main.Stmt.addrS s = none ∧ ∀ rest, Stmt.nextOk isComputed pinsInverse s rest = true := by
+  intro s h
+  cases s with
+  | atom a =>
+    cases a with
+    | hint x =>
+      cases x with
+      | witness _ _ => exact ⟨rfl, rfl, rfl, rfl, rfl, nextOk_of_not_computed rfl⟩
+      | _ => exact absurd h (by simp [pathStB])
+    | _ =>
+      first
+        | exact ⟨rfl, rfl, rfl, rfl, rfl, nextOk_of_not_computed rfl⟩
+        | exact absurd h (by simp [pathStB])
+  | dispatch _ _ _ _ => exact ⟨rfl, rfl, rfl, rfl, rfl, fun _ ↦ rfl⟩
+  | call _ _ _ => exact ⟨rfl, rfl, rfl, rfl, rfl, fun _ ↦ rfl⟩
+  | _ => exact absurd h (by simp [pathStB])
+
+/-- A dispatch's selector, callees, arguments and results. -/
+def dispOf : Stmt → Option (V × List FnId × List V × List V)
+  | .dispatch x fs args rets => some (x, fs, args, rets)
+  | _ => none
+
+/-- A statement that sets up no frame and pops nothing: a load, a check, a constant, a product or
+a range check. -/
+def quietB : Stmt → Bool
+  | .atom (.load _ _ _) => true
+  | .atom (.assertEq _ _) => true
+  | .atom (.const _ _) => true
+  | .atom (.mul _ _ _) => true
+  | .atom (.rangeCheck _ _ _ _ _) => true
+  | _ => false
+
+theorem quietB_facts : ∀ s : Stmt, quietB s = true →
+    pathStB s = true ∧ popSD s = none ∧ dispOf s = none ∧ ∀ σ : Val, Stmt.callSF σ s = none := by
   intro s h
   cases s with
   | atom a =>
     cases a <;> first
-      | exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun _ ↦ rfl, fun _ ↦ trivial, fun rest ↦ by
-          cases rest with
-          | nil => rfl
-          | cons t _ => cases t <;> rfl⟩
-      | exact absurd h (by simp [sameStB])
-  | _ => exact absurd h (by simp [sameStB])
+      | exact ⟨rfl, rfl, rfl, fun _ ↦ rfl⟩
+      | exact absurd h (by simp [quietB])
+  | _ => exact absurd h (by simp [quietB])
+
+section Quiet
+
+variable {l : List Stmt}
+
+theorem quiet_st (h : l.all quietB = true) : l.all pathStB = true :=
+  List.all_eq_true.mpr fun s hs ↦ (quietB_facts s (List.all_eq_true.mp h s hs)).1
+
+theorem quiet_popSD (h : l.all quietB = true) : l.filterMap popSD = [] :=
+  List.filterMap_eq_nil_iff.mpr fun s hs ↦ (quietB_facts s (List.all_eq_true.mp h s hs)).2.1
+
+theorem quiet_dispOf (h : l.all quietB = true) : l.filterMap dispOf = [] :=
+  List.filterMap_eq_nil_iff.mpr fun s hs ↦ (quietB_facts s (List.all_eq_true.mp h s hs)).2.2.1
+
+theorem quiet_callSF (h : l.all quietB = true) (σ : Val) : l.filterMap (Stmt.callSF σ) = [] :=
+  List.filterMap_eq_nil_iff.mpr fun s hs ↦ (quietB_facts s (List.all_eq_true.mp h s hs)).2.2.2 σ
+
+end Quiet
+
+section Static
+
+variable {l : List Stmt} (h : l.all pathStB = true)
+include h
+
+theorem st_flat : l.all Stmt.flat = true :=
+  List.all_eq_true.mpr fun s hs ↦ (pathStB_facts s (List.all_eq_true.mp h s hs)).1
+
+theorem st_noLoadIte : l.all noLoadIte = true :=
+  List.all_eq_true.mpr fun s hs ↦ (pathStB_facts s (List.all_eq_true.mp h s hs)).2.1
+
+theorem st_flatND : l.all flatND = true :=
+  List.all_eq_true.mpr fun s hs ↦ (pathStB_facts s (List.all_eq_true.mp h s hs)).2.2.1
+
+theorem st_allocSz : l.filterMap Main.Stmt.allocSz = [] :=
+  List.filterMap_eq_nil_iff.mpr fun s hs ↦
+    (pathStB_facts s (List.all_eq_true.mp h s hs)).2.2.2.1
+
+theorem st_addrS : l.filterMap Main.Stmt.addrS = [] :=
+  List.filterMap_eq_nil_iff.mpr fun s hs ↦
+    (pathStB_facts s (List.all_eq_true.mp h s hs)).2.2.2.2.1
+
+/-- A body of such statements and its return has no unpinned computed hint. -/
+theorem st_pinned (vs : List V) :
+    Stmt.blockNextOk isComputed pinsInverse (l ⧺ [.ret vs]) = true := by
+  refine blockNextOk_of_all fun s hs rest ↦ ?_
+  rcases List.mem_append.mp hs with hs | hs
+  · exact (pathStB_facts s (List.all_eq_true.mp h s hs)).2.2.2.2.2 rest
+  · rw [List.mem_singleton.mp hs]
+    rfl
+
+end Static
+
+/-- Every dispatch of a body picks a callee, where each one's selector is a power of `g` naming
+one. -/
+theorem dispOk_of {σ : Val} {l : List Stmt}
+    (h : ∀ q ∈ l.filterMap dispOf, ∃ j < q.2.1.length, j < 2 ^ 64 - 1 ∧
+      σ q.1 = ofK (addressOfIndex j)) : ∀ s ∈ l, DispOk σ s := by
+  intro s hs
+  cases s with
+  | dispatch x fs a r => exact h (x, fs, a, r) (List.mem_filterMap.mpr ⟨_, hs, rfl⟩)
+  | _ => trivial
+
+/-- A body that sets up no frame has no dispatch to pick. -/
+theorem quiet_disp {l : List Stmt} (h : l.all quietB = true) (σ : Val) :
+    ∀ s ∈ l, DispOk σ s :=
+  dispOk_of (by rw [quiet_dispOf h]; exact fun _ hq ↦ absurd hq List.not_mem_nil)
+
+/-- A body that sets up no frame calls nothing. -/
+theorem quiet_calls {l : List Stmt} (h : l.all quietB = true) (σ : Val) : flatCalls l σ = [] := by
+  rw [flatCalls, quiet_callSF h σ]
+  rfl
+
+/-! ## The statements of `pcs_same` -/
 
 /-- `pcs_path`'s statements before its return, at the tie at one position. -/
 def ppSamePre (w : ℕ) : List Stmt :=
@@ -105,56 +222,9 @@ theorem pcsPathA_same (w : ℕ) : pcsPathA 2 w = ppSameT w := by
   unfold pcsPathA
   rw [ite_eq_right (by decide), ite_eq_left rfl]
 
-theorem ppSamePre_st (w : ℕ) : (ppSamePre w).all sameStB = true := by
+theorem ppSamePre_quiet (w : ℕ) : (ppSamePre w).all quietB = true := by
   rw [ppSamePre, pcsPathA_same]
-  simp [ppSameT, sameStB]
-
-section SameStatic
-
-variable (w : ℕ)
-
-theorem ppSamePre_facts : ∀ s ∈ ppSamePre w,
-    Stmt.flat s = true ∧ noLoadIte s = true ∧ flatND s = true ∧ Main.Stmt.allocSz s = none ∧
-      Main.Stmt.addrS s = none ∧ popSD s = none ∧ (∀ σ : Val, Stmt.callSF σ s = none) ∧
-      (∀ σ : Val, DispOk σ s) ∧ ∀ rest, Stmt.nextOk isComputed pinsInverse s rest = true :=
-  fun s hs ↦ sameStB_facts s (List.all_eq_true.mp (ppSamePre_st w) s hs)
-
-theorem ppSamePre_flat : (ppSamePre w).all Stmt.flat = true :=
-  List.all_eq_true.mpr fun s hs ↦ (ppSamePre_facts w s hs).1
-
-theorem ppSamePre_noLoadIte : (ppSamePre w).all noLoadIte = true :=
-  List.all_eq_true.mpr fun s hs ↦ (ppSamePre_facts w s hs).2.1
-
-theorem ppSamePre_flatND : (ppSamePre w).all flatND = true :=
-  List.all_eq_true.mpr fun s hs ↦ (ppSamePre_facts w s hs).2.2.1
-
-theorem ppSamePre_allocSz : (ppSamePre w).filterMap Main.Stmt.allocSz = [] :=
-  List.filterMap_eq_nil_iff.mpr fun s hs ↦ (ppSamePre_facts w s hs).2.2.2.1
-
-theorem ppSamePre_addrS : (ppSamePre w).filterMap Main.Stmt.addrS = [] :=
-  List.filterMap_eq_nil_iff.mpr fun s hs ↦ (ppSamePre_facts w s hs).2.2.2.2.1
-
-theorem ppSamePre_popSD : (ppSamePre w).filterMap popSD = [] :=
-  List.filterMap_eq_nil_iff.mpr fun s hs ↦ (ppSamePre_facts w s hs).2.2.2.2.2.1
-
-theorem ppSamePre_calls (σ : Val) : flatCalls (ppSamePre w) σ = [] := by
-  rw [flatCalls, List.filterMap_eq_nil_iff.mpr fun s hs ↦
-    (ppSamePre_facts w s hs).2.2.2.2.2.2.1 σ]
-  rfl
-
-theorem ppSamePre_disp (σ : Val) : ∀ s ∈ ppSamePre w, DispOk σ s :=
-  fun s hs ↦ (ppSamePre_facts w s hs).2.2.2.2.2.2.2.1 σ
-
-/-- The body at the tie at one position has no unpinned computed hint. -/
-theorem ppSame_pinned : Stmt.blockNextOk isComputed pinsInverse (pcsPathT 2 w) = true := by
-  rw [pcsPathT_eq]
-  refine blockNextOk_of_all fun s hs rest ↦ ?_
-  rcases List.mem_append.mp hs with h | h
-  · exact (ppSamePre_facts w s h).2.2.2.2.2.2.2.2 rest
-  · rw [List.mem_singleton.mp h]
-    rfl
-
-end SameStatic
+  simp [ppSameT, quietB]
 
 /-! ## The loads, in the layout -/
 
@@ -273,9 +343,11 @@ theorem ppSame_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) {k : ℕ}
   have hpops : pathPops (X.path (k + 1)) = [] := by
     rw [pathPops, htie, hsibs]
     rfl
+  have hq := ppSamePre_quiet X.w
+  have hst := quiet_st hq
   have hstep := completeAt_flatDemO (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
     hf hl 16 (fun _ ↦ L) (pathArgs A P (k + 1)) (pre := ppSamePre X.w)
-    (vs := [.n (ppRet 2 X.w)]) hbody (ppSamePre_flat X.w) (ppSamePre_noLoadIte X.w) []
+    (vs := [.n (ppRet 2 X.w)]) hbody (st_flat hst) (st_noLoadIte hst) []
     (fun _ _ ↦ []) (fun _ _ ↦ []) (fun _ _ q hq ↦ absurd hq List.not_mem_nil)
     (fun _ _ ↦ List.Pairwise.nil) (fun _ ↦ []) [] 0
     (fun rd t ↦ t.Every (ExactAt coreProgram rd)) (fun _ ↦ trivial) (fun _ ↦ le_rfl)
@@ -286,10 +358,10 @@ theorem ppSame_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) {k : ℕ}
     subst ht
     have hwk : walk σ fn.body = .ret ((ppSamePre X.w).flatMap (flEvs σ)) [.n (ppRet 2 X.w)] := by
       rw [hbody]
-      exact walk_flat σ _ _ (ppSamePre_flat X.w) (ppSamePre_disp X.w σ)
+      exact walk_flat σ _ _ (st_flat hst) (quiet_disp hq σ)
     have hc : calls ((ppSamePre X.w).flatMap (flEvs σ)) = [] := by
-      rw [(flat_parts σ _ (ppSamePre_flat X.w)).2.2.2.1]
-      exact ppSamePre_calls X.w σ
+      rw [(flat_parts σ _ (st_flat hst)).2.2.2.1]
+      exact quiet_calls hq σ
     have hv' := hv
     obtain ⟨fn', hf', -, es, vs, hwv, -, hes, -⟩ := hv'
     rw [hf, Option.some.injEq] at hf'
@@ -297,9 +369,9 @@ theorem ppSame_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) {k : ℕ}
     rw [hwk, Out.ret.injEq] at hwv
     obtain ⟨rfl, rfl⟩ := hwv
     refine ⟨?_, every_node_of_exact (Ts := []) hf hwk
-      (exact_of_pinned (by rw [hb]; exact ppSame_pinned X.w) hwk hes rd) hv
+      (exact_of_pinned (by rw [hbody]; exact st_pinned hst _) hwk hes rd) hv
       (by rw [hc]; exact le_rfl) (fun T hT ↦ absurd hT List.not_mem_nil) (by rw [hc]; trivial)⟩
-    rw [hpops, Tree.pops_node hf hwk, splice_flatND _ (ppSamePre_flatND X.w), ppSamePre_popSD]
+    rw [hpops, Tree.pops_node hf hwk, splice_flatND _ (st_flatND hst), quiet_popSD hq]
     exact SameStreams.of_eq rfl
   -- the valuation
   intro fp fps outs dems hfps houts hdems _ _ _
@@ -315,20 +387,20 @@ theorem ppSame_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) {k : ℕ}
       (ptr A.sqE * gen ^ winTabAt) (ptr A.capE) (ptr A.flagsE) (ptr (A.winsE (k + 1)))
       (ptr (A.winsE k)) (X.folds.getD (k + 1) 0) (ptr (P.leafE k))
       (fun i ↦ gen ^ qwVal (qw * X.w + X.cd) X.cd (X.path (k + 1)).leafIndex i)
-      ((X.path (k + 1)).nodes.getD 0 default), ?_, ppSamePre_disp X.w _, ?_, ?_, ?_, ?_, ?_, ?_,
+      ((X.path (k + 1)).nodes.getD 0 default), ?_, quiet_disp hq _, ?_, ?_, ?_, ?_, ?_, ?_,
     ?_, trivial⟩
   · rw [hp]
     exact ppSameVal_params _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
   · rw [hb]
     exact ppSame_holds hw fun x hx ↦ (hld x hx).1
-  · rw [ppSamePre_allocSz]
+  · rw [st_allocSz hst]
     rfl
-  · rw [ppSamePre_allocSz]
+  · rw [st_allocSz hst]
     rfl
-  · rw [ppSamePre_addrS]
+  · rw [st_addrS hst]
     exact fun q hq ↦ absurd hq List.not_mem_nil
   · exact fun i ⟨_, hq, _⟩ ↦ absurd hq List.not_mem_nil
-  · rw [ppSamePre_calls]
+  · rw [quiet_calls hq]
     trivial
   · intro y hy
     obtain ⟨v, hv⟩ := ppSame_loadS hw y hy

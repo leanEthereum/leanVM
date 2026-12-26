@@ -8,13 +8,14 @@
 module
 
 public import LeanVM.Guest.B1.Pcs.FinalAt
+public import LeanVM.Guest.B1.Pcs.FinalNode
 import LeanVM.Guest.B1.KeccakGkr.FlatGI
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # `pcs_final`'s static facts
 
-What `completeAt_flatGRBK` and `pcs_final_placed_of_node` take of `pcs_final`'s body that no
+What `completeAt_flatGRBK` and `pcs_final_placed_of_tree` take of `pcs_final`'s body that no
 valuation decides.
 
 * `finalFlat_allocs`, `finalFlat_addrs`: two `HeapBuf`s and no frame pointer.

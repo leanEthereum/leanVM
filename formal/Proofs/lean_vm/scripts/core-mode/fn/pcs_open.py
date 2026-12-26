@@ -18,12 +18,9 @@ _LV = [_C(k) for k in ('LV_FS', 'LV_CURSOR', 'LV_CLAIM', 'LV_ROOT_LO', 'LV_ROOT_
 _LS = [_C(k) for k in ('LS_GRIND', 'LS_SQZ', 'LS_MUSEL', 'LS_PAIR', 'LS_Q', 'LS_W', 'LS_CAP')]
 # what a level writes: its record's glue cells, then the next record's start
 _OUT = range(_C('LV_QUERIES'), _PCS_LV + _C('LV_ROOT_HI') + 1)
-# the sponge's cells a permutation keeps, past a pointer to it (`sigc.SPONGE_CELLS`)
-_SP = range(8, _C('KECCAK_STATE'))
-
-
-# what the levels read through `tabs`: the window tables' runs and the split tables (`fn/pcs_level.py`)
-_tabs = fnrules.rule('pcs_level').tabs
+# what the levels read through `tabs`, the window tables' runs and the split tables, and the sponge's cells a
+# permutation keeps, past a pointer to it (`fn/pcs_level.py`)
+_tabs, _SP = fnrules.rule('pcs_level').tabs, fnrules.rule('pcs_level').SP
 
 
 def _open():
@@ -86,16 +83,9 @@ def arg_bound(k, x):
     return None
 
 # ---- its heap certificate split at the size selector (`CoreMode.heapOkC`, `HCert.arms`): each size's arm checked with
-# its own `pcs_shape` arm's cells, the shape rows its loops read
-
-def split(k):
-    """`(x, n)`: the size selector `nsel`, its first parameter, and its arms."""
-    if fnrules.I.callee(k) != 'pcs_open':
-        return None
-    return fnrules.I.CORE[k][0][0], _C('PCS_N_SIZES')
-
-
-arm_root, res_filter = fnrules.rule('pcs_shape').rooted_hooks({'pcs_open'})
+# its own `pcs_shape` arm's cells, the shape rows its loops read: the size selector `nsel`, its first parameter
+split, arm_root, res_filter = fnrules.rule('pcs_shape').split_hooks(
+    {'pcs_open'}, lambda k: (fnrules.I.CORE[k][0][0], _C('PCS_N_SIZES')))
 
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

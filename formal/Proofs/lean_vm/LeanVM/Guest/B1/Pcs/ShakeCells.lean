@@ -28,8 +28,8 @@ the cells of a `KECCAK` that reads no state, the padding as data:
 
 `digestSib_sibOfCells`: a hinted sibling's cells are those of the digest read off them
 (`sibOfCells`).
-`keccak_pairOdd`, `keccak_pairEven`: such a `KECCAK`, writing its state in the odd layout, leaves
-the node's digest in its first three cells (`digestOdd`), every cell's top limb zero.
+`keccak_pair`: such a `KECCAK`, writing its state in the odd layout, leaves the node's digest in
+its first three cells (`digestOdd`), every cell's top limb zero.
 `climbNode_succ`: a path's node one level up.
 -/
 
@@ -144,35 +144,16 @@ section Keccak
 
 variable {f : KeccakFlags} {ins outs : List E} {l r : Digest320}
 
-/-- **A node's `KECCAK`, the left child as it lies**: reading `pairOdd` in the odd layout and
-writing its state in the odd layout, it leaves the node's digest in its first three cells. -/
-theorem keccak_pairOdd (h : KeccakHolds f ins outs) (hv : f.val = false) (hodd : f.odd = true)
-    (hp : f.place = none) (hs : f.state = true) (ho : f.outOdd = true)
-    (hI : ∀ c : Fin 13, cells13 ins c = (pairOdd l r).getD c 0) :
+/-- **A node's `KECCAK`**: on the cells of the node's block in its layout (`stateOfCells_pairOdd`,
+`stateOfCells_pairEven`) and writing its state in the odd layout, it leaves the node's digest in
+its first three cells. -/
+theorem keccak_pair (h : KeccakHolds f ins outs) (hv : f.val = false) (hp : f.place = none)
+    (hs : f.state = true) (ho : f.outOdd = true)
+    (hI : stateOfCells (cells13 ins) f.odd = pairBlock l r) :
     (∀ j < 3, outs.getD j 0 = (digestOdd (nodeOf l r)).getD j 0) ∧
       ∀ j < 13, (outs.getD j 0).limb 2 = 0 := by
   have hw := h.out_plain hv
-  rw [hodd, stateOfCells_pairOdd hI] at hw
-  have hc : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c :=
-    fun c ↦ by
-      have := hw.cell_all hp hs c
-      rwa [ho] at this
-  refine ⟨fun j hj ↦ ?_, fun j hj ↦ ?_⟩
-  · rw [hc ⟨j, by omega⟩, nodeOf_eq]
-    exact digestOdd_digest320Of _ ⟨j, by omega⟩ hj
-  · rw [hc ⟨j, hj⟩]
-    exact cellsOfState_limb2 _ _ _
-
-/-- **A node's `KECCAK`, the right child beside its sibling**: reading `pairEven` in the even
-layout and writing its state in the odd layout, it leaves the node's digest in its first three
-cells. -/
-theorem keccak_pairEven (h : KeccakHolds f ins outs) (hv : f.val = false) (hodd : f.odd = false)
-    (hp : f.place = none) (hs : f.state = true) (ho : f.outOdd = true)
-    (hI : ∀ c : Fin 13, cells13 ins c = (pairEven l r).getD c 0) :
-    (∀ j < 3, outs.getD j 0 = (digestOdd (nodeOf l r)).getD j 0) ∧
-      ∀ j < 13, (outs.getD j 0).limb 2 = 0 := by
-  have hw := h.out_plain hv
-  rw [hodd, stateOfCells_pairEven hI] at hw
+  rw [hI] at hw
   have hc : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c :=
     fun c ↦ by
       have := hw.cell_all hp hs c

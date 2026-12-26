@@ -21,7 +21,7 @@ import LeanVM.Parameters.Generator
 /-!
 # What the shapes of `pcs_path` share
 
-* `blockOkC_append`, `flatCb`, `flatC_of_all`: a block with calls, part by part;
+* `blockOkC_append`: a block with calls, part by part;
 * `WinsRun.window`, `WinsRun.capIndex`: a word loaded through a position's windows pointer;
   `eq_of_pathWindows`: positions with the same windows are one;
 * `climbNode_prefix`, `climbNode_low`, `climbNode_split`: a path's node reads the siblings below it
@@ -54,20 +54,6 @@ theorem blockOkC_append {xs ys : List Stmt} :
   simp only [BlockOkC, List.mem_append]
   exact ⟨fun h ↦ ⟨fun s hs ↦ h s (Or.inl hs), fun s hs ↦ h s (Or.inr hs)⟩,
     fun h s hs ↦ hs.elim (h.1 s) (h.2 s)⟩
-
-/-- A statement of a block of atoms, calls and dispatches. -/
-def flatCb : Stmt → Bool
-  | .atom _ => true
-  | .call _ _ _ => true
-  | .dispatch _ _ _ _ => true
-  | _ => false
-
-theorem flatC_of_all {ss : List Stmt} (h : ss.all flatCb = true) : FlatC ss := fun s hs ↦ by
-  have hb := List.all_eq_true.mp h s hs
-  match s, hb with
-  | .atom a, _ => exact Or.inl ⟨a, rfl⟩
-  | .call f args rets, _ => exact Or.inr (Or.inr (Or.inl ⟨f, args, rets, rfl⟩))
-  | .dispatch x fs args rets, _ => exact Or.inr (Or.inr (Or.inr ⟨x, fs, args, rets, rfl⟩))
 
 /-- A statement of block `i` is one of the blocks' statements. -/
 theorem mem_range_blocks {n i : ℕ} {f : ℕ → List Stmt} (hi : i < n) {s : Stmt} (hs : s ∈ f i) :

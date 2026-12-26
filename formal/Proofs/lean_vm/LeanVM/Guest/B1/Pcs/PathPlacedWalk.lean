@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.PathPlacedWalk
 
-  `pcs_path`, placed: a function's calls by their index, the statements of its shapes, and the
-  calls of the walked windows.
+  `pcs_path`, placed: a function's calls by their index and the calls of the walked windows.
 -/
 
 module
@@ -24,9 +23,7 @@ the window before in that call's run, and leaves a run that the path returns. Th
   `memL_lins_at`, `kidsDemO_map`, `kidsOBound_map`: what the framework asks of the calls
   `(List.range m).map kid`, call by call;
 * `kidsValid_range'`: a valid node's callees, call by call;
-* `pathStB`, `quietB`, `dispOf`: the statements of `pcs_path`'s shapes, those that set up no frame
-  and pop nothing, and a dispatch's parts; `filterMap_around`, `filterMap_blocks`: what a body
-  filters to around its walk;
+* `filterMap_around`, `filterMap_blocks`: what a body filters to around its walk;
 * `pwWinT_*`, `pcsWalkT_*`: the walk's statements, frames and dispatches;
 * `winKid`, `winKid_dem`: window `v`'s call, complete from `shake_window`'s placed lemma;
 * `winKid_out`, `winKid_lin`, `winNode_held`, `winNode_region`: its results, the node it reads and
@@ -351,135 +348,6 @@ open LeanPcs
 @[expose] public noncomputable section
 
 variable {cert : FnId → V → ℕ}
-
-/-! ## The statements of `pcs_path`'s shapes -/
-
-/-- A statement of `pcs_path`'s shapes: a load, a check, a constant, a product, a range check, a
-witness hint, a dispatch or a call. -/
-def pathStB : Stmt → Bool
-  | .atom (.load _ _ _) => true
-  | .atom (.assertEq _ _) => true
-  | .atom (.const _ _) => true
-  | .atom (.mul _ _ _) => true
-  | .atom (.rangeCheck _ _ _ _ _) => true
-  | .atom (.hint (.witness _ _)) => true
-  | .dispatch _ _ _ _ => true
-  | .call _ _ _ => true
-  | _ => false
-
-/-- An atom that is no computed hint passes, whatever follows it. -/
-theorem nextOk_of_not_computed {a : Atom} (h : isComputed a = false) (rest : List Stmt) :
-    Stmt.nextOk isComputed pinsInverse (.atom a) rest = true := by
-  cases rest with
-  | nil => simp [Stmt.nextOk, Stmt.headOk, h]
-  | cons t _ => cases t <;> simp [Stmt.nextOk, Stmt.headOk, h]
-
-/-- **What the placed framework asks of every statement of `pcs_path`'s shapes**: it is flat,
-allocates nothing, names no run and is no computed hint. -/
-theorem pathStB_facts : ∀ s : Stmt, pathStB s = true →
-    Stmt.flat s = true ∧ noLoadIte s = true ∧ flatND s = true ∧ Main.Stmt.allocSz s = none ∧
-      Main.Stmt.addrS s = none ∧ ∀ rest, Stmt.nextOk isComputed pinsInverse s rest = true := by
-  intro s h
-  cases s with
-  | atom a =>
-    cases a with
-    | hint x =>
-      cases x with
-      | witness _ _ => exact ⟨rfl, rfl, rfl, rfl, rfl, nextOk_of_not_computed rfl⟩
-      | _ => exact absurd h (by simp [pathStB])
-    | _ =>
-      first
-        | exact ⟨rfl, rfl, rfl, rfl, rfl, nextOk_of_not_computed rfl⟩
-        | exact absurd h (by simp [pathStB])
-  | dispatch _ _ _ _ => exact ⟨rfl, rfl, rfl, rfl, rfl, fun _ ↦ rfl⟩
-  | call _ _ _ => exact ⟨rfl, rfl, rfl, rfl, rfl, fun _ ↦ rfl⟩
-  | _ => exact absurd h (by simp [pathStB])
-
-/-- A dispatch's selector, callees, arguments and results. -/
-def dispOf : Stmt → Option (V × List FnId × List V × List V)
-  | .dispatch x fs args rets => some (x, fs, args, rets)
-  | _ => none
-
-/-- A statement that sets up no frame and pops nothing: a load, a check, a constant, a product or
-a range check. -/
-def quietB : Stmt → Bool
-  | .atom (.load _ _ _) => true
-  | .atom (.assertEq _ _) => true
-  | .atom (.const _ _) => true
-  | .atom (.mul _ _ _) => true
-  | .atom (.rangeCheck _ _ _ _ _) => true
-  | _ => false
-
-theorem quietB_facts : ∀ s : Stmt, quietB s = true →
-    pathStB s = true ∧ popSD s = none ∧ dispOf s = none ∧ ∀ σ : Val, Stmt.callSF σ s = none := by
-  intro s h
-  cases s with
-  | atom a =>
-    cases a <;> first
-      | exact ⟨rfl, rfl, rfl, fun _ ↦ rfl⟩
-      | exact absurd h (by simp [quietB])
-  | _ => exact absurd h (by simp [quietB])
-
-section Quiet
-
-variable {l : List Stmt}
-
-theorem quiet_st (h : l.all quietB = true) : l.all pathStB = true :=
-  List.all_eq_true.mpr fun s hs ↦ (quietB_facts s (List.all_eq_true.mp h s hs)).1
-
-theorem quiet_popSD (h : l.all quietB = true) : l.filterMap popSD = [] :=
-  List.filterMap_eq_nil_iff.mpr fun s hs ↦ (quietB_facts s (List.all_eq_true.mp h s hs)).2.1
-
-theorem quiet_dispOf (h : l.all quietB = true) : l.filterMap dispOf = [] :=
-  List.filterMap_eq_nil_iff.mpr fun s hs ↦ (quietB_facts s (List.all_eq_true.mp h s hs)).2.2.1
-
-theorem quiet_callSF (h : l.all quietB = true) (σ : Val) : l.filterMap (Stmt.callSF σ) = [] :=
-  List.filterMap_eq_nil_iff.mpr fun s hs ↦ (quietB_facts s (List.all_eq_true.mp h s hs)).2.2.2 σ
-
-end Quiet
-
-section Static
-
-variable {l : List Stmt} (h : l.all pathStB = true)
-include h
-
-theorem st_flat : l.all Stmt.flat = true :=
-  List.all_eq_true.mpr fun s hs ↦ (pathStB_facts s (List.all_eq_true.mp h s hs)).1
-
-theorem st_noLoadIte : l.all noLoadIte = true :=
-  List.all_eq_true.mpr fun s hs ↦ (pathStB_facts s (List.all_eq_true.mp h s hs)).2.1
-
-theorem st_flatND : l.all flatND = true :=
-  List.all_eq_true.mpr fun s hs ↦ (pathStB_facts s (List.all_eq_true.mp h s hs)).2.2.1
-
-theorem st_allocSz : l.filterMap Main.Stmt.allocSz = [] :=
-  List.filterMap_eq_nil_iff.mpr fun s hs ↦
-    (pathStB_facts s (List.all_eq_true.mp h s hs)).2.2.2.1
-
-theorem st_addrS : l.filterMap Main.Stmt.addrS = [] :=
-  List.filterMap_eq_nil_iff.mpr fun s hs ↦
-    (pathStB_facts s (List.all_eq_true.mp h s hs)).2.2.2.2.1
-
-/-- A body of such statements and its return has no unpinned computed hint. -/
-theorem st_pinned (vs : List V) :
-    Stmt.blockNextOk isComputed pinsInverse (l ⧺ [.ret vs]) = true := by
-  refine blockNextOk_of_all fun s hs rest ↦ ?_
-  rcases List.mem_append.mp hs with hs | hs
-  · exact (pathStB_facts s (List.all_eq_true.mp h s hs)).2.2.2.2.2 rest
-  · rw [List.mem_singleton.mp hs]
-    rfl
-
-end Static
-
-/-- Every dispatch of a body picks a callee, where each one's selector is a power of `g` naming
-one. -/
-theorem dispOk_of {σ : Val} {l : List Stmt}
-    (h : ∀ q ∈ l.filterMap dispOf, ∃ j < q.2.1.length, j < 2 ^ 64 - 1 ∧
-      σ q.1 = ofK (addressOfIndex j)) : ∀ s ∈ l, DispOk σ s := by
-  intro s hs
-  cases s with
-  | dispatch x fs a r => exact h (x, fs, a, r) (List.mem_filterMap.mpr ⟨_, hs, rfl⟩)
-  | _ => trivial
 
 /-! ## The walk's statements -/
 

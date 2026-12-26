@@ -21,7 +21,6 @@ LeanVM.Guest.B1.Sig.XmssSegPops	50.0	50.0	4600	3800	240.0
 LeanVM.Guest.B1.Sumcheck.Gkr	60.0	90.0	2400	1400	330.0
 LeanVM.Guest.B1.Tables.VtC.ATExact	30.0	30.0	5400	3700	120.0
 LeanVM.Guest.B1.VerifySub.C.Body	40.0	40.0	4800	3700	170.0
-LeanVM.Guest.Budget.PcsCount	60.0	60.0	1800	700	280.0
 LeanVM.Guest.Compiled.Cpl.DataFacts	40.0	40.0	6500	5200	150.0
 LeanVM.Guest.Compiled.Cpl.Heads	60.0	60.0	5100	4000	240.0
 LeanVM.Guest.Compiled.Obl.Eval.E00	40.0	40.0	4200	3200	160.0

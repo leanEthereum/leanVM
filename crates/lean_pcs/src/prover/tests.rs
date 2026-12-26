@@ -229,11 +229,8 @@ fn a_false_opening_fails_the_final_check() {
 }
 
 /// The Keccak-256 digest of `bytes`, in hexadecimal.
-fn hex(bytes: &[u8]) -> String {
-    primitives::hash::hash(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+fn keccak_hex(bytes: &[u8]) -> String {
+    crate::hex(&primitives::hash::hash(bytes))
 }
 
 /// Limb `b` of the test claim's value.
@@ -304,7 +301,7 @@ fn digests(n: usize) -> [String; 3] {
     assert_eq!(claim.commitment, public);
     assert!(verify(&claim, &proof));
     let commitment = [&claim.commitment.root.0[..], &claim.commitment.ood.to_bytes()].concat();
-    [hex(&commitment), hex(&claim.encode()), hex(&proof)]
+    [keccak_hex(&commitment), keccak_hex(&claim.encode()), keccak_hex(&proof)]
 }
 
 /// `(n, [commitment, claim, proof])`.

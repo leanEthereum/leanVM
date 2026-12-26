@@ -54,6 +54,28 @@ theorem stmtIn_atom {a : Atom} (hs : Stmt.loadS (.atom a) = none) (h : a.Holds r
 theorem assertEq_holds {a b : V} (h : σ a = σ b) : (Atom.assertEq a b).Holds rd σ :=
   e_add_eq_zero_iff.mpr h
 
+/-- A load whose pointer and word are known is in a list that has its entry. -/
+theorem stmtIn_load_of {d p : V} {off : ℕ} {pe ve : E} (hp : σ p = pe) (hd : σ d = ve)
+    (h : (pe, off, ve) ∈ L) : StmtIn C rd σ L (.atom (.load d p off)) := by
+  rw [stmtIn_load, hp, hd]
+  exact h
+
+/-- A product whose factors and value are known holds. -/
+theorem stmtIn_mul_of {d a b : V} {ae be : E} (ha : σ a = ae) (hb : σ b = be)
+    (hd : σ d = ae * be) : StmtIn C rd σ L (.atom (.mul d a b)) := by
+  show σ d = σ a * σ b
+  rw [hd, ha, hb]
+
+/-- A dispatch on a selector `g^j` holds where its arm `j` does, on the argument's and the
+result's words. -/
+theorem stmtIn_dispatch_of {x a r : V} {fs : List FnId} {j : ℕ} {ae re : E} (hj : j < fs.length)
+    (hx : σ x = gen ^ j) (ha : σ a = ae) (hr : σ r = re) (hc : C (fs.getD j 0) [ae] [re]) :
+    StmtIn C rd σ L (.dispatch x fs [a] [r]) := by
+  show ∃ (i : ℕ) (h : i < fs.length), σ x = ofK (addressOfIndex i) ∧ C fs[i] [σ a] [σ r]
+  refine ⟨j, hj, by rw [hx, gen_pow_eq_ofK], ?_⟩
+  rw [← List.getD_eq_getElem fs 0 hj, ha, hr]
+  exact hc
+
 /-- A node's cell, loaded. -/
 theorem NodeAt.load {p : E} {d : Digest320} (h : NodeAt rd p d) {j : ℕ} (hj : j < 3) :
     LoadHolds rd p j ((digestOdd d).getD j 0) := by
@@ -311,9 +333,8 @@ theorem pwWin_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {leaf wins re
     [.dispatch (.n (pwAt c v)) shakeWindowNames [pwUp leaf c v] [.n (pwRun c v)],
       .atom (.load (.n (pwRun c v)) rec v)])
   refine blockIn_append.mpr ⟨blockIn_append.mpr ⟨?_, ?_⟩, ?_⟩
-  · refine blockIn_cons.mpr ⟨?_, blockIn_cons.mpr ⟨?_, blockIn_cons.mpr ⟨?_, blockIn_nil⟩⟩⟩
-    · rw [stmtIn_load, w0]
-      exact hwin
+  · refine blockIn_cons.mpr ⟨stmtIn_load_of rfl w0 hwin, blockIn_cons.mpr ⟨?_, blockIn_cons.mpr
+      ⟨?_, blockIn_nil⟩⟩⟩
     · exact stmtIn_atom rfl w1
     · exact stmtIn_atom rfl (rangeCheck_holds hlow h64 hk64 w0
         (by rw [w1]; exact word_two_pow (by decide)) w2 w3 w4)
@@ -325,23 +346,14 @@ theorem pwWin_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {leaf wins re
       have c6 : σ (.n (pwAt c v + 6)) = run (v - 1) * gen ^ pcsTop :=
         hσ v hv 6 (by omega) (fun h' ↦ absurd h' h0)
       rw [ite_eq_right h0]
-      refine blockIn_cons.mpr ⟨stmtIn_atom rfl c5, blockIn_cons.mpr ⟨stmtIn_atom rfl ?_,
-        blockIn_nil⟩⟩
-      show σ (.n (pwAt c v + 6)) = σ (.n (pwRun c (v - 1))) * σ (.n (pwAt c v + 5))
-      rw [c6, c5, hσ.run_eq (show v - 1 < w by omega), pcsTopW_eq]
-  · refine blockIn_cons.mpr ⟨stmtIn_of rfl ?_, blockIn_cons.mpr ⟨?_, blockIn_nil⟩⟩
-    · have hlen : pathWindow q v < shakeWindowNames.length := by
-        rw [shakeWindowNames_length]
-        exact hk64
-      show ∃ (j : ℕ) (h : j < shakeWindowNames.length), σ (.n (pwAt c v)) = ofK (addressOfIndex j) ∧
-        C shakeWindowNames[j] ([pwUp leaf c v].map σ) ([V.n (pwRun c v)].map σ)
-      refine ⟨pathWindow q v, hlen, by rw [w0, gen_pow_eq_ofK], ?_⟩
-      rw [← List.getD_eq_getElem shakeWindowNames 0 hlen]
-      show C (shakeWindowNames.getD (pathWindow q v) 0) [σ (pwUp leaf c v)] [σ (.n (pwRun c v))]
-      rw [hσ.up_eq leaf hv, hr]
-      exact hcall
-    · rw [stmtIn_load, hr]
-      exact hrec
+      exact blockIn_cons.mpr ⟨stmtIn_atom rfl c5, blockIn_cons.mpr
+        ⟨stmtIn_mul_of (hσ.run_eq (show v - 1 < w by omega)) c5 (c6.trans (by rw [pcsTopW_eq])),
+          blockIn_nil⟩⟩
+  · have hlen : pathWindow q v < shakeWindowNames.length := by
+      rw [shakeWindowNames_length]
+      exact hk64
+    exact blockIn_cons.mpr ⟨stmtIn_dispatch_of hlen w0 (hσ.up_eq leaf hv) hr hcall,
+      blockIn_cons.mpr ⟨stmtIn_load_of rfl hr hrec, blockIn_nil⟩⟩
 
 /-- **The walk holds at its honest values**: on a memory defined below `2^κ`, `6 ≤ κ`, at a
 valuation holding the walk's honest values, the windows loaded through the windows pointer and the

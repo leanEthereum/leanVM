@@ -160,62 +160,6 @@ theorem substRes_holds {σ : Val} (h : AlOk (vw σ) u al) :
     · rintro ⟨d, hd, he⟩
       exact ⟨substC u al d, List.mem_map_of_mem hd, by rw [he, substC_addrW h]⟩
 
-/-! ## Strides that divide -/
-
-variable {env : List (ℕ × ℕ)}
-
-theorem subRmB_ok (h : EnvOk w env) {q r : CRun} (hs : subRmB env q r = true) :
-    ∀ x, q.Set w x → r.Set w x := by
-  unfold subRmB at hs
-  rw [Bool.and_eq_true] at hs
-  obtain ⟨hst, hs⟩ := hs
-  have hmod : q.stride % r.stride = 0 := Nat.eq_of_beq_eq_true hst
-  have hS : q.stride = r.stride * (q.stride / r.stride) := by
-    have := Nat.div_add_mod q.stride r.stride
-    omega
-  split at hs
-  · rename_i t ql qh rl rh ht hql hqh hrl hrh
-    simp only [Bool.and_eq_true, Bool.or_eq_true] at hs
-    obtain ⟨⟨⟨⟨h3, h4⟩, h5⟩, h6⟩, hb⟩ := hs
-    rintro x ⟨ylo, yhi, j, e1, e2, hlo, hhi, rfl⟩
-    rw [rep_expI h hql (lt_capE h3)] at e1
-    rw [rep_expI h hqh (lt_capE h4)] at e2
-    obtain rfl := Option.some.inj e1
-    obtain rfl := Option.some.inj e2
-    rcases hb with hb | ⟨h1, h2⟩
-    · have : qh ≤ ql := Nat.le_of_ble_eq_true hb
-      omega
-    · have h1' : rl ≤ t + q.stride / r.stride * ql := Nat.le_of_ble_eq_true h1
-      have h2' : t + q.stride / r.stride * (qh - 1) < rh := Eq.mp Nat.blt_eq h2
-      have hj1 : q.stride / r.stride * ql ≤ q.stride / r.stride * j := Nat.mul_le_mul_left _ hlo
-      have hj2 : q.stride / r.stride * j ≤ q.stride / r.stride * (qh - 1) :=
-        Nat.mul_le_mul_left _ (by omega)
-      refine ⟨rl, rh, t + q.stride / r.stride * j, rep_expI h hrl (lt_capE h5),
-          rep_expI h hrh (lt_capE h6),
-        by omega, by omega, ?_⟩
-      have e : r.stride * (t + q.stride / r.stride * j) = r.stride * t + q.stride * j := by
-        rw [Nat.mul_add, ← Nat.mul_assoc, ← hS]
-      rw [stepOf_ok h ht, mul_assoc, ← gpow_add, e]
-  · cases hs
-
-/-- **A residual accepted at `env` holds** at a valuation whose listed values are `env`'s powers of
-`g`. -/
-theorem evalC_sound {σ : Val} (h : EnvOk (vw σ) env) : ∀ r : CRes, evalC env r = true → r.Holds σ
-  | .subR q r, hr => by
-    rcases Bool.or_eq_true_iff.mp hr with hr | hr
-    · exact subRB_ok h hr
-    · exact subRmB_ok h hr
-  | .under g r, hr => by
-    intro hg
-    rcases Bool.or_eq_true_iff.mp hr with hn | hr
-    · obtain ⟨c, hc, hno⟩ := List.any_eq_true.mp hn
-      exact absurd (hg c hc) (condNo_ok h hno)
-    · exact evalC_sound h r hr
-  | .lt a b, hr => evalRes_sound h _ hr
-  | .nz v, hr => evalRes_sound h _ hr
-  | .sub c r, hr => evalRes_sound h _ hr
-  | .subP c cs, hr => evalRes_sound h _ hr
-
 /-- **A residual of a cursor family holds** at a valuation whose listed counts are at one of the
 family's rows and whose cursor values are the stream's word, the slot `u`'s, times `g` to the row's
 offsets. -/
@@ -229,7 +173,7 @@ theorem curFam_sound {kind : ℕ} {vals curs : List (ℕ × ℕ)} {fn : Fn} {r :
     obtain ⟨vc, hvc, rfl⟩ := List.mem_map.mp hq
     exact hc vc hvc
   refine (substRes_holds hal r).mp
-      (evalC_sound (env := envAt vals p) ?_ _ (List.all_eq_true.mp hr p hp))
+      (evalRes_sound (env := envAt vals p) ?_ _ (List.all_eq_true.mp hr p hp))
   intro q hq
   obtain ⟨vc, hvc, rfl⟩ := List.mem_map.mp hq
   exact hv vc hvc

@@ -9,7 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Pcs.LevelKids
 public import LeanVM.Guest.B1.Pcs.FinalStatic
-public import LeanVM.Guest.Budget.PcsCount
+public import LeanVM.Guest.Budget.PcsShape
+public import LeanVM.Guest.Count.StaticV
+public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts

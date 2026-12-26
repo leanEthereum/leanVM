@@ -29,7 +29,7 @@ def tabs(o):
 
 
 # the sponge's cells a permutation keeps, past a pointer to it (`sigc.SPONGE_CELLS`)
-_SP = range(8, fnrules.guest_const('KECCAK_STATE'))
+SP = range(8, fnrules.guest_const('KECCAK_STATE'))
 
 
 # the next record's pointer to its sponge, the heap cell `lv·g^(PCS_LV + LV_FS)`: a pointer run of one point, which a
@@ -37,7 +37,7 @@ _SP = range(8, fnrules.guest_const('KECCAK_STATE'))
 _NEXT = run(cell(_PCS_LV + fnrules.guest_const('LV_FS'), [(2, 1)]), num(0), num(1), 1, 0)
 
 
-def _sponge(k):
+def sponge(k):
     """Cell `k` of the sponge behind the record's pointer, the heap word `lv·g^LV_FS`."""
     return '⟨0, %d, [((.hp 2 %d), 1)]⟩' % (k, fnrules.guest_const('LV_FS'))
 
@@ -45,7 +45,7 @@ def _sponge(k):
 def _contract(base, folds):
     return sig(range(6), None, [],
                pre=[cell(k, [(2, 1)]) for k in _LV] + [cell(k, [(3, 1)]) for k in _LS] +
-               [cell(k, [(2, 1)]) for k in _ROOT] + [_sponge(k) for k in _SP],
+               [cell(k, [(2, 1)]) for k in _ROOT] + [sponge(k) for k in SP],
                preR=tabs(5),
                post=[cell(k, [(2, 1)]) for k in _OUT],
                postR=[run(cell(0, [(4, 1)]), num(0), num(folds), 1, 0), _NEXT],
@@ -64,15 +64,8 @@ ghost, sub = fnrules.rule('pcs_shape').stream_hooks(LK_LOOPS)
 
 # ---- its heap certificate split at the pair selector (`CoreMode.heapOkC`, `HCert.arms`): each pair's arm checked with
 # its own `level_positions` arm's guarantees, the records `pcs_tree` reads up to `n_g`
-
-def split(k):
-    """`(x, n)`: the pair selector, loaded from the shape row, and its arms."""
-    if fnrules.I.callee(k) not in LK_LOOPS:
-        return None
-    return fnrules.valf('pcs_level', 'pair'), fnrules.guest_const('PCS_PAIRS')
-
-
-arm_root, res_filter = fnrules.rule('pcs_shape').rooted_hooks(LK_LOOPS)
+split, arm_root, res_filter = fnrules.rule('pcs_shape').split_hooks(
+    LK_LOOPS, lambda k: (fnrules.valf('pcs_level', 'pair'), fnrules.guest_const('PCS_PAIRS')))
 
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

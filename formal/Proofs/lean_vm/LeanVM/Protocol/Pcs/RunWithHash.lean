@@ -18,11 +18,15 @@ The statement reads a program in the tree of SHAKE256-320 over the permutation i
 roots' two scalars included, and for each opening, each query's leaf and path (`Opening`). The
 proofs read it with a hash `H : Bytes → m Digest320` beside the permutation `F`. They are the
 siblings of leanVM's `Compile.runWithHash` and `Compile.openWithHash`
-(`LeanVM.Protocol.RunWithHash`), for digests of five words.
+(`LeanVM.Protocol.RunWithHash`), for digests of five words. A level and the climbs are leanVM's,
+which are for a digest of any width (`Merkle.pairUp`, `climbWithHash`, `climbLevelsWithHash`,
+`siblingsOf`).
 
-* `climbWithHash`, `openOneWithHash`: one path's climb and the check of one rebuilt opening;
-* `climbLevelsWithHash`, `openWithHash`: the statement's `climbLevels` and `openWith`
-  (`climbLevels_eq_withHash`, `openWith_eq_withHash`);
+* the statement's tree is the tree of five words: `pairUp_eq_merkle`, `siblingIn_eq_merkle`,
+  `takeDigestBack_eq_merkle`, `digestBytes_eq_merkle`;
+* `openOneWithHash`: the check of one rebuilt opening;
+* `openWithHash`: the statement's `openWith` (`openWith_eq_withHash`, over
+  `climbLevels_eq_withHash`);
 * `runWithHash`: the statement's `run` (`run_eq_withHash`);
 * in `Id`: a sequence's run (`runWithHash_bind`) and each step's (`runWithHash_read_eq_some_iff`,
   `runWithHash_grind_eq_some_iff`, `runWithHash_commit_eq_some_iff`,
@@ -48,18 +52,38 @@ def rootScalars (root : Digest320) : E × E :=
   (E.ofLimbs (K.ofLane root[0]) (K.ofLane root[1]) (K.ofLane root[2]),
     E.ofLimbs (K.ofLane root[3]) (K.ofLane root[4]) 0)
 
+-- A path's climb and the position beside one are leanVM's, named in this namespace too.
+export LeanVM.Protocol.Compile (climbWithHash besideAt)
+
+/-! ## SHAKE256-320's tree is the tree of five words -/
+
+theorem digestBytes_eq_merkle (digest : Digest320) :
+    digestBytes digest = Merkle.digestBytes digest := rfl
+
+theorem takeDigestBack_eq_merkle (bytes : Bytes) :
+    takeDigestBack bytes = Merkle.takeDigestBack bytes := rfl
+
+theorem siblingIn_eq_merkle (pairs : List (ℕ × Digest320 × Digest320)) (q : ℕ) :
+    siblingIn pairs q = Merkle.siblingIn pairs q := by
+  unfold siblingIn Merkle.siblingIn
+  generalize List.find? _ pairs = o
+  rcases o with _ | ⟨_, l, r⟩ <;> rfl
+
+theorem pairUp_eq_merkle : ∀ (nodes : List (ℕ × Digest320)) (bytes : Bytes),
+    pairUp nodes bytes = Merkle.pairUp nodes bytes
+  | [], bytes => by rw [pairUp, Merkle.pairUp]
+  | [(i, node)], bytes => by
+    rw [pairUp, Merkle.pairUp, takeDigestBack_eq_merkle]
+    rfl
+  | (i, node) :: (j, next) :: rest, bytes => by
+    rw [pairUp, Merkle.pairUp, pairUp_eq_merkle rest bytes,
+      funext fun b ↦ pairUp_eq_merkle ((j, next) :: rest) b, takeDigestBack_eq_merkle]
+    rfl
+termination_by nodes => nodes.length
+
 section Run
 
 variable {m : Type → Type} [Monad m] (H : Bytes → m Digest320) (F : KeccakState → m KeccakState)
-
-/-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
-whether `node` is the left child. -/
-def climbWithHash : Digest320 → ℕ → List Digest320 → m Digest320
-  | node, _, [] => pure node
-  | node, q, s :: ss => do
-    let parent ← if q % 2 = 0 then H (digestBytes node ++ digestBytes s)
-      else H (digestBytes s ++ digestBytes node)
-    climbWithHash parent (q / 2) ss
 
 /-- Check one opening against a root of the given shape at position `q`: its leaf's width, its
 path's length, and its path's climb from its leaf's digest. -/
@@ -69,21 +93,6 @@ def openOneWithHash (root : Digest320) (height width q : ℕ) (o : Opening) : m 
     let top ← climbWithHash H leafDigest q o.path
     pure (decide (top.toList = root.toList))
   else pure false
-
-/-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling no node
-gives: every level's pairs, leaves first, and the nodes they reach (the statement's
-`climbLevels`). -/
-def climbLevelsWithHash : ℕ → List (ℕ × Digest320) → Bytes →
-    m (Option (List (List (ℕ × Digest320 × Digest320)) × List (ℕ × Digest320) × Bytes))
-  | 0, nodes, bytes => pure (some ([], nodes, bytes))
-  | height + 1, nodes, bytes => match pairUp nodes bytes with
-    | none => pure none
-    | some (pairs, bytes) => do
-      let up ← pairs.mapM fun (i, l, r) ↦ do
-        pure (i, ← H (digestBytes l ++ digestBytes r))
-      match ← climbLevelsWithHash height up bytes with
-      | none => pure none
-      | some (levels, top, bytes) => pure (some (pairs :: levels, top, bytes))
 
 /-- Open a commitment at `positions` from the back of the proof's bytes (the statement's
 `openWith`): the leaves at the distinct positions, ascending, then the siblings a level at a time;
@@ -106,7 +115,7 @@ def openWithHash (root : Digest320) (height width row : ℕ) (positions : List �
       if top.all (·.2 = root) then
         pure (some (positions.map (fun q ↦
           ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [],
-            levels.zipIdx.map fun (pairs, level) ↦ siblingIn pairs (q / 2 ^ level)⟩), bytes))
+            levels.zipIdx.map fun (pairs, level) ↦ Merkle.siblingIn pairs (q / 2 ^ level)⟩), bytes))
       else pure none
 
 /-- The compiled reading of a program (the statement's `run`), every scalar read and every opening
@@ -150,10 +159,6 @@ def runWithHash {α : Type} : VerifierProgram α → PcsState → m (Option (α 
 
 end Run
 
-/-- The siblings of position `q` from the leaves up, among the levels' pairs: an opening's path. -/
-def siblingsOf (levels : List (List (ℕ × Digest320 × Digest320))) (q : ℕ) : List Digest320 :=
-  levels.zipIdx.map fun (pairs, level) ↦ siblingIn pairs (q / 2 ^ level)
-
 /-- **`openWithHash`, its pieces named**: the leaves, their digests, the climb, the root's check and
 each position's opening. -/
 theorem openWithHash_eq {m : Type → Type} [Monad m] (H : Bytes → m Digest320) (root : Digest320)
@@ -184,15 +189,18 @@ theorem climbLevels_eq_withHash : ∀ (height : ℕ) (nodes : List (ℕ × Diges
       climbLevelsWithHash (shake256_320With F) height nodes bytes
   | 0, _, _ => rfl
   | height + 1, nodes, bytes => by
-    simp only [climbLevels, climbLevelsWithHash, climbLevels_eq_withHash height]
-    rfl
+    simp only [climbLevels, climbLevelsWithHash, pairUp_eq_merkle, hashPairWith,
+      digestBytes_eq_merkle, climbLevels_eq_withHash height]
+    rcases Merkle.pairUp nodes bytes with _ | ⟨pairs, rest⟩
+    · rfl
+    · exact bind_congr fun up ↦ bind_congr fun r ↦ by rcases r with _ | ⟨levels, top, rest⟩ <;> rfl
 
 /-- **The statement's opening is the opening with SHAKE256-320.** -/
 theorem openWith_eq_withHash (root : Digest320) (height width row : ℕ) (positions : List ℕ)
     (bytes : Bytes) :
     openWith F root height width row positions bytes =
       openWithHash (shake256_320With F) root height width row positions bytes := by
-  simp only [openWith, openWithHash, climbLevels_eq_withHash]
+  simp only [openWith, openWithHash, climbLevels_eq_withHash, siblingIn_eq_merkle]
   rfl
 
 /-- **The statement's run is the run with SHAKE256-320.** -/

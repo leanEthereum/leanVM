@@ -73,21 +73,6 @@ end
 
 public section
 
-/-- A call entered among a valid node's calls is a call of the program's relation. -/
-theorem kidsValid_rel {P : Core.Program} {rd : Reader} {σ : Val} :
-    ∀ {cs : List Call} {ks : List Tree},
-    Tree.KidsValid P rd σ cs ks → ∀ c ∈ cs, c.taken = true →
-        P.Rel rd c.f (c.args.map σ) (c.rets.map σ)
-  | [], [], _, _, hc, _ => (List.not_mem_nil hc).elim
-  | c :: cs, k :: ks, ⟨hn, hk, hks⟩, c', hc', ht => by
-      rcases List.mem_cons.mp hc' with rfl | hc'
-      · rw [ite_eq_left ht] at hk
-        rw [← hn]
-        exact Tree.Valid.rel k hk
-      · exact kidsValid_rel hks c' hc' ht
-  | [], _ :: _, h, _, _, _ => h.elim
-  | _ :: _, [], h, _, _, _ => h.elim
-
 /-- **The pairs' call at an honest instance** of a function whose body calls `pcs_absorb` at top
 level on its first two parameters: `pairs_g = g^e`, `e ≤ PCS_MAX_BLOCK_PAIRS`, and the cells
 returned are the message's past the pairs. -/
@@ -105,7 +90,7 @@ theorem absorb_at {r : PRef} (hr : r.Ok) {I : Inst}
   simp only [absorbCallB, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq] at hp
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hp
   have hrel : coreProgram.Rel r.img.read fn_idx% «pcs_absorb» [σ (.n 0), σ (.n 1)] [σ st, σ blk] :=
-    kidsValid_rel hk _ (mem_calls_of_call he) rfl
+    Tree.KidsValid.rel _ _ _ hk _ (mem_calls_of_call he) rfl
   obtain ⟨⟨y, t1, t2, hrange⟩, chain, -, -, hrets⟩ := (pcs_absorb_iff _ _ _).mp hrel
   have hb : σ blk = σ (.n 0) * σ (.n 1) ^ pairCells := (List.cons.inj (List.cons.inj hrets).2).1
   obtain ⟨e, he4, hpe⟩ := rangeCheck_lt hκ rfl (c := pcsMaxBlockPairs + 1) (by decide) hrange

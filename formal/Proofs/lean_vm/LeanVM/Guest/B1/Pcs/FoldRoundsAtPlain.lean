@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Pcs.PlainRoundAt
 public import LeanVM.Guest.B1.Gkr.GlsWords
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
-import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
@@ -99,13 +98,7 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
   obtain ⟨hF, hNL, hD, hA, hAd, hLd, hC⟩ := plainLoopA_chk
   set tk := decide (rest ≠ []) with htk
   set c31 := cert fn_idx% «plain_round» (.n 31) with hc31
-  have hBeq : (fs loop + if tk then rest.length * fs loop + fs (tailKey loop)
-      else fs (tailKey loop)) = (rest.length + 1) * fs loop + fs (tailKey loop) := by
-    rcases rest with _ | ⟨r', rest'⟩
-    · simp [htk]
-    · simp only [htk, ne_eq, reduceCtorEq, not_false_eq_true, decide_true, ↓reduceIte]
-      rw [Nat.succ_mul (List.length (r' :: rest'))]
-      omega
+  have hlast : tk = false → rest.length = 0 := fun h ↦ by simpa [htk] using h
   have hL := loop_stepDemO (fs := fs) (cert := cert) hf hl κ
     (fun _ ↦ foldLoopLin 0 chE curE alE sqE k a (r :: rest) S claim (sq.1 :: t.1))
     [gen ^ k, gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE]
@@ -124,20 +117,12 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
     (· ≤ rest.length * (fs loop + fs fn_idx% «plain_round») + fs (tailKey loop))
     (fun h _ fps _ _ ↦ htail (by simpa [htk] using h) (fps.getD 0 0 + c31) _ _ _ ht)
     (· ≤ (rest.length + 1) * (fs loop + fs fn_idx% «plain_round») + fs (tailKey loop))
-    (fun x h1 h2 y hy ↦ by
-      show _ ≤ (rest.length + 1) * (fs loop + fs fn_idx% «plain_round») + fs (tailKey loop)
-      rw [Nat.succ_mul]
-      rcases rest with _ | ⟨r', rest'⟩
-      · have := h2 (by simp [htk])
-        simp only [List.length_nil, Nat.zero_mul]
-        omega
-      · have := h1 (by simp [htk])
-        omega)
+    (fun x h1 h2 y hy ↦ foldLoop_bound hlast h1 h2 (Nat.add_le_add_left hy _))
     (fun _ _ _ _ _ ↦ [])
     (fun _ fps _ _ rest' ↦ [(chE + 2 * (k + 1),
       ptr (fps.getD 0 0 + c31) :: claim' :: if tk then demWords rest'.2 else [])])
     (fun _ ↦ FoldLoopOut chE k (rest.length + 1) (sq.1 :: t.1, t.2)) (fun _ _ _ _ ↦ True) ?_
-  · rw [hBeq] at hL
+  · rw [← loop_frames (c := rest.length) (more := tk) _ _ hlast] at hL
     exact hL.mono (fun _ _ _ ↦ trivial) fun _ h ↦ h
   · -- `plain_round`, its run at its exact position
     intro _
@@ -160,7 +145,7 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
   obtain ⟨⟨hrk, hLk⟩, hdk⟩ : PlainRoundOutAt cert sq (ptr (curE + 2 * k)) claim r.1 r.2.1
       pP rk Lk ∧ dk = [] := ho.1 rfl
   subst hrk hLk hdk
-  set q0 := pP + c31 with hq0
+  set q0 := pP + c31
   have hTO : takenOuts (atAllO [] [] [] [plainKid cert a (curE + 2 * k) S claim r] [pP]
       [([ptr q0, ptr (curE + 2 * k) * gen ^ 2, claim', sq.1], [(q0, cellsList sq.2.state)])]
       [[]]) [([ptr q0, ptr (curE + 2 * k) * gen ^ 2, claim', sq.1],
@@ -195,27 +180,7 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
     simpa [foldLoopLin, e, Nat.add_assoc] using hq
   refine ⟨?_, fun rd _ _ hLin hDem hto hR1 ↦ ?_⟩
   · -- what it returns and demands
-    by_cases hr0 : rest = []
-    · subst hr0
-      obtain rfl : t = ([], claim', sq.2.state) := (Option.some.inj ht).symm
-      refine ⟨rfl, [ptr q0, claim'], q0, [], ?_, rfl, ?_, rfl, rfl⟩
-      · simp [htk, hq0]
-      · simp [htk]
-    · obtain ⟨_, -, ws', q', Lmid', hd', hwl', hLo', hq', hcl'⟩ := hrest (by simp [htk, hr0])
-      subst hd' hLo'
-      have hm : 0 < rest.length := List.length_pos_iff.mpr hr0
-      refine ⟨rfl, ptr q0 :: claim' :: ws', q', (q0, cellsList sq.2.state) :: Lmid', ?_, ?_, ?_,
-        ?_, ?_⟩
-      · simp [htk, hr0, demWords, hq0]
-      · rw [List.length_cons, List.length_cons, hwl']
-        ring
-      · simp [htk, hr0]
-      · rw [show 2 * (rest.length + 1) - 2 = (2 * rest.length - 2) + 1 + 1 by omega,
-          List.getD_cons_succ, List.getD_cons_succ]
-        exact hq'
-      · rw [show 2 * (rest.length + 1) - 1 = (2 * rest.length - 1) + 1 + 1 by omega,
-          List.getD_cons_succ, List.getD_cons_succ]
-        exact hcl'
+    exact foldLoopOut_cons htk ht hrest
   -- the memory
   have mPair : ReadsAt rd (ptr (chE + 2 * k)) [ptr a, claim] := hLin _ mPairL
   have mS : ReadsAt rd (ptr a) (cellsList S) := hLin _ mSL
@@ -229,25 +194,11 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
   have mW2 := (readsAt_append (xs := [r.1, r.2.1]) (ys := W)).mp mW
   have mA2 := (readsAt_append (xs := [sq.1]) (ys := t.1)).mp mA
   -- the chain's four cells and the challenge's
-  have c0 : LoadHolds rd (ptr chE) (2 * k + 0) (ptr a) := by
-    have := mPair 0 (by simp)
-    rwa [ptr_add, loadHolds_mul_gen_pow] at this
-  have c1 : LoadHolds rd (ptr chE) (2 * k + 1) claim := by
-    have := mPair 1 (by simp)
-    rwa [ptr_add, loadHolds_mul_gen_pow] at this
-  have c2 : LoadHolds rd (ptr chE) (2 * k + 2) (ptr q0) := by
-    have := mD 0 (by simp)
-    rwa [ptr_add, loadHolds_mul_gen_pow, show 2 * (k + 1) + 0 = 2 * k + 2 by ring] at this
-  have c3 : LoadHolds rd (ptr chE) (2 * k + 3) claim' := by
-    have := mD 1 (by simp)
-    rwa [ptr_add, loadHolds_mul_gen_pow, show 2 * (k + 1) + 1 = 2 * k + 3 by ring] at this
+  obtain ⟨c0, c1, c2, c3⟩ := chain_cells mPair mD
   have la : LoadHolds rd (ptr alE * gen ^ k) 0 sq.1 := by
     have := mA 0 (by simp)
     rwa [ptr_add] at this
   have e7 : ptr chE * (gen ^ k * gen ^ k) = ptr chE * gen ^ (2 * k) := by ring
-  have hkn : k + 1 < n ↔ rest ≠ [] := by
-    rw [← List.length_pos_iff]
-    omega
   have hRegT : tk = true → ∀ i,
       RegionL (foldLoopLin 0 chE curE alE sqE (k + 1) q0 rest sq.2.state claim' t.1 ++ R2) i →
       RegionL (foldLoopLin 0 chE curE alE sqE k a (r :: rest) S claim (sq.1 :: t.1)) i ∨
@@ -336,13 +287,9 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
     rw [ptr_add, two_mul, pow_add]
   · -- the guard of the next iteration
     show gen ^ k * gen + gen ^ n ≠ 0 ↔ tk = true
-    rw [htk, decide_eq_true_iff, ← hkn]
-    constructor
-    · intro h
-      by_contra hc
-      rw [← pow_succ, show k + 1 = n by omega] at h
-      exact h (e_add_self _)
-    · exact fun h ↦ VerifySub.gen_succ_add_ne h (by omega)
+    rw [loop_guard (i := k) (m := n) (by omega) (by omega), htk, decide_eq_true_iff,
+      ← List.length_pos_iff]
+    omega
   · show [gen ^ k * gen, gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE] = _
     rw [pow_succ gen k]
   · -- the loads: the chain's two pairs and the challenge's cell

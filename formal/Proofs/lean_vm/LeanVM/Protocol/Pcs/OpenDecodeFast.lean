@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Protocol.Pcs.OpenDecode
-import LeanVM.Protocol.OpenDecodeFast
+public import LeanVM.Protocol.OpenDecodeFast
 
 /-!
 # The pruned bytes of a phase of leanPCS openings, a level at a time
@@ -15,9 +15,9 @@ import LeanVM.Protocol.OpenDecodeFast
 The sibling of `LeanVM.Protocol.OpenDecodeFast` for leanPCS's tree of five-word digests.
 `prunedOfOpenings` looks every node's label up among the openings, and a label is a hash.
 `prunedOfOpeningsF` computes its tokens a level at a time: the nodes of a level in ascending
-positions, each with its first opening's place and path (`repAt`); a level's pass (`levelF`) writes
-the siblings no node gives and pairs the nodes into their parents. No hash is computed.
-**`prunedOfOpeningsF_eq`**: it is `prunedOfOpenings`.
+positions, each with its first opening's place and path (`repAt`); a level's pass (leanVM's
+`levelF`, at five words) writes the siblings no node gives and pairs the nodes into their parents.
+No hash is computed. **`prunedOfOpeningsF_eq`**: it is `prunedOfOpenings`.
 -/
 
 @[expose] public section
@@ -96,115 +96,10 @@ theorem firstFrom_or {P Q : Opening → Bool} : ∀ {ops : List Opening} {n : �
       obtain rfl := Option.some.inj hy
       simp
 
-/-! ## A level of nodes -/
-
-private theorem sib_ne (i : ℕ) : sibling i ≠ i := by unfold sibling; split <;> omega
-
-/-- Two nodes of one parent at the head of a level: neither's sibling is written. -/
-theorem level_pair (lookup : ℕ → Digest320) {i : ℕ} {tl : List ℕ} (hi : i % 2 = 0)
-    (hasc : (i :: (i + 1) :: tl).Pairwise (· < ·)) :
-    levelSiblings lookup (i :: (i + 1) :: tl) = levelSiblings lookup tl ∧
-      parentsOf (i :: (i + 1) :: tl) = i / 2 :: parentsOf tl := by
-  simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp] at hasc
-  obtain ⟨-, hjtl, -⟩ := hasc
-  constructor
-  · unfold levelSiblings
-    congr 1
-    rw [List.filter_cons_of_neg (by simp [sibling_even hi]),
-      List.filter_cons_of_neg (by simp [sibling_odd (show ¬ (i + 1) % 2 = 0 by omega)])]
-    refine List.filter_congr fun k hk ↦ ?_
-    have hk1 := hjtl k hk
-    have h1 : sibling k ≠ i := by unfold sibling; split <;> omega
-    have h2 : sibling k ≠ i + 1 := by unfold sibling; split <;> omega
-    simp [h1, h2]
-  · unfold parentsOf
-    rw [List.map_cons, List.map_cons, List.eraseDups_cons,
-      List.filter_cons_of_neg (by
-        simp only [Bool.not_eq_eq_eq_not, Bool.not_true, beq_eq_false_iff_ne, ne_eq]; omega),
-      List.filter_eq_self.mpr]
-    intro a ha
-    obtain ⟨k, hk, rfl⟩ := List.mem_map.mp ha
-    have := hjtl k hk
-    simp only [Bool.not_eq_eq_eq_not, Bool.not_true, beq_eq_false_iff_ne, ne_eq]
-    omega
-
-/-- A node at the head of a level without its sibling: its sibling is written. -/
-theorem level_single (lookup : ℕ → Digest320) {i j : ℕ} {tl : List ℕ}
-    (hasc : (i :: j :: tl).Pairwise (· < ·)) (hc : ¬(i % 2 = 0 ∧ j = i + 1)) :
-    sibling i ∉ i :: j :: tl ∧
-      levelSiblings lookup (i :: j :: tl) =
-        digestBytes (lookup (sibling i)) :: levelSiblings lookup (j :: tl) ∧
-      parentsOf (i :: j :: tl) = i / 2 :: parentsOf (j :: tl) := by
-  have hasc' := hasc
-  simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp] at hasc'
-  obtain ⟨⟨hij, hitl⟩, hjtl, -⟩ := hasc'
-  have hsi : sibling i ∉ i :: j :: tl := by
-    intro hm
-    rcases List.mem_cons.mp hm with h | hm
-    · exact sib_ne i h
-    · have hk : j ≤ sibling i := by
-        rcases List.mem_cons.mp hm with h | hm
-        · exact h.ge
-        · exact (hjtl _ hm).le
-      have hne : sibling i ≠ j := by
-        intro h
-        unfold sibling at h
-        split at h
-        · next hi => exact hc ⟨hi, h.symm⟩
-        · omega
-      unfold sibling at hk hne
-      split at hk <;> omega
-  refine ⟨hsi, ?_, ?_⟩
-  · unfold levelSiblings
-    rw [List.filter_cons_of_pos (by simpa using hsi), List.map_cons]
-    congr 2
-    refine List.filter_congr fun k hk ↦ ?_
-    have hne : sibling k ≠ i := by
-      intro h
-      apply hsi
-      rw [← h, sib_sib]
-      exact List.mem_cons_of_mem _ hk
-    simp [hne]
-  · unfold parentsOf
-    rw [List.map_cons, List.eraseDups_cons, List.filter_eq_self.mpr]
-    intro a ha
-    obtain ⟨k, hk, rfl⟩ := List.mem_map.mp ha
-    have hjk : j ≤ k := by
-      rcases List.mem_cons.mp hk with rfl | hk
-      · exact le_rfl
-      · exact (hjtl k hk).le
-    simp only [Bool.not_eq_eq_eq_not, Bool.not_true, beq_eq_false_iff_ne, ne_eq]
-    by_cases hi : i % 2 = 0
-    · have : j ≠ i + 1 := fun h ↦ hc ⟨hi, h⟩
-      omega
-    · omega
-
 /-! ## The pruned bytes -/
 
-/-- A node's first opening among a phase's: its place, and its path from the node's level up. -/
-abbrev Rep : Type := ℕ × List Digest320
-
-/-- **A level's pass**: the siblings no node gives, a token each, and the parents, each with the
-earlier of its children's first openings. The nodes come in ascending positions. -/
-def levelF : List (ℕ × Rep) → List Bytes × List (ℕ × Rep)
-  | [] => ([], [])
-  | [(i, r)] => ([digestBytes (r.2.headD default)], [(i / 2, r.1, r.2.tail)])
-  | (i, r) :: (j, s) :: tl =>
-    if i % 2 = 0 ∧ j = i + 1 then
-      ((levelF tl).1,
-        (i / 2, if r.1 ≤ s.1 then (r.1, r.2.tail) else (s.1, s.2.tail)) :: (levelF tl).2)
-    else
-      (digestBytes (r.2.headD default) :: (levelF ((j, s) :: tl)).1,
-        (i / 2, r.1, r.2.tail) :: (levelF ((j, s) :: tl)).2)
-termination_by l => l.length
-
-/-- The siblings of `h` levels, a pass a level. -/
-def siblingsF : ℕ → List (ℕ × Rep) → List Bytes
-  | 0, _ => []
-  | h + 1, reps => (levelF reps).1 ++ siblingsF h (levelF reps).2
-
 /-- The first opening at position `q`: its place and its path. -/
-def rep0 (ops : List Opening) (q : ℕ) : Rep :=
+def rep0 (ops : List Opening) (q : ℕ) : Rep 5 :=
   match firstFrom (fun o ↦ o.leafIndex = q) ops 0 with
   | some (a, o) => (a, o.path)
   | none => (0, [])
@@ -216,60 +111,6 @@ def prunedOfOpeningsF (height row : ℕ) (ops : List Opening) : Bytes :=
       ((leafOf ops q).drop ((leafOf ops q).length - row)).flatMap K.toBytes) ++
     siblingsF height ((distinctPositions (ops.map (·.leafIndex))).map fun q ↦ (q, rep0 ops q))
     ).reverse.flatten
-
-/-- A level's pass over nodes labelled by `r` gives the level's siblings and the parents labelled
-by `r'`, where a lone node's path starts with its sibling. -/
-theorem levelF_spec (lookup : ℕ → Digest320) (r r' : ℕ → Rep) : ∀ (is : List ℕ),
-    is.Pairwise (· < ·) →
-    (∀ i ∈ is, sibling i ∉ is →
-      (r i).2.headD default = lookup (sibling i) ∧ r' (i / 2) = ((r i).1, (r i).2.tail)) →
-    (∀ i ∈ is, i % 2 = 0 → i + 1 ∈ is → r' (i / 2) =
-      if (r i).1 ≤ (r (i + 1)).1 then ((r i).1, (r i).2.tail)
-      else ((r (i + 1)).1, (r (i + 1)).2.tail)) →
-    levelF (is.map fun i ↦ (i, r i)) =
-      (levelSiblings lookup is, (parentsOf is).map fun p ↦ (p, r' p))
-  | [], _, _, _ => by
-    rw [List.map_nil, levelF]
-    rfl
-  | [i], _, h1, _ => by
-    have hs : sibling i ∉ [i] := by simp [sib_ne]
-    obtain ⟨e1, e2⟩ := h1 i List.mem_cons_self hs
-    have hl : levelSiblings lookup [i] = [digestBytes (lookup (sibling i))] := by
-      simp [levelSiblings, sib_ne]
-    rw [List.map_singleton, levelF, hl, e1, ← e2]
-    rfl
-  | i :: j :: tl, hasc, h1, h2 => by
-    rw [List.map_cons, List.map_cons, levelF]
-    split
-    · next hc =>
-      obtain ⟨hi, rfl⟩ := hc
-      obtain ⟨hs, hp⟩ := level_pair lookup hi hasc
-      have hasc' := hasc
-      simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp] at hasc'
-      obtain ⟨-, hjtl, htl⟩ := hasc'
-      have ih := levelF_spec lookup r r' tl htl
-        (fun k hk hsk ↦ h1 k (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hk)) fun hm ↦ by
-          have hk1 := hjtl k hk
-          rcases List.mem_cons.mp hm with h | hm
-          · unfold sibling at h; split at h <;> omega
-          · rcases List.mem_cons.mp hm with h | hm
-            · unfold sibling at h; split at h <;> omega
-            · exact hsk hm)
-        (fun k hk he hk1 ↦ h2 k (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hk)) he
-          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hk1)))
-      rw [ih, hs, hp, List.map_cons,
-        h2 i List.mem_cons_self hi (List.mem_cons_of_mem _ List.mem_cons_self)]
-    · next hc =>
-      obtain ⟨hsi, hs, hp⟩ := level_single lookup hasc hc
-      obtain ⟨e1, e2⟩ := h1 i List.mem_cons_self hsi
-      have ih := levelF_spec lookup r r' (j :: tl) (List.pairwise_cons.mp hasc).2
-        (fun k hk hsk ↦ h1 k (List.mem_cons_of_mem _ hk) fun hm ↦
-          (List.mem_cons.mp hm).elim
-            (fun h ↦ hsi (by rw [← h, sib_sib]; exact List.mem_cons_of_mem _ hk)) hsk)
-        (fun k hk he hk1 ↦ h2 k (List.mem_cons_of_mem _ hk) he (List.mem_cons_of_mem _ hk1))
-      rw [List.map_cons] at ih
-      rw [ih, hs, hp, List.map_cons, e1, e2]
-termination_by is => is.length
 
 /-- The nodes of level `l` on the openings' paths, in ascending positions. -/
 def nodesAt (ops : List Opening) (l : ℕ) : List ℕ :=
@@ -293,7 +134,7 @@ theorem parentsOf_nodesAt (ops : List Opening) (l : ℕ) :
       by rw [pow_succ, Nat.div_div_eq_div_mul]⟩
 
 /-- The first opening through node `i` of level `l`: its place, its path from level `l` up. -/
-def repAt (ops : List Opening) (l i : ℕ) : Rep :=
+def repAt (ops : List Opening) (l i : ℕ) : Rep 5 :=
   match firstFrom (fun o ↦ o.leafIndex / 2 ^ l = i) ops 0 with
   | some (a, o) => (a, o.path.drop l)
   | none => (0, [])

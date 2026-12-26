@@ -74,29 +74,36 @@ pub(super) fn levels(n: usize) -> Vec<PcsLevel> {
         .collect()
 }
 
-/// The variables of the final polynomial of an opening of `2^n` words.
-pub(super) fn final_variables(n: usize) -> usize {
-    let levels = levels(n);
+/// The levels of every size, in the order of [`sizes`].
+pub(super) fn all_levels() -> Vec<Vec<PcsLevel>> {
+    sizes().map(levels).collect()
+}
+
+/// The variables of the final polynomial of an opening of `levels`.
+pub(super) fn final_variables(levels: &[PcsLevel]) -> usize {
     levels[levels.len() - 1].mu
 }
 
-/// The most variables of a final polynomial, over every size.
-pub(super) fn final_variables_cap() -> usize {
-    sizes().map(final_variables).max().expect("a size")
+/// The most variables of a final polynomial, over every size of `shapes`.
+pub(super) fn final_variables_cap(shapes: &[Vec<PcsLevel>]) -> usize {
+    shapes
+        .iter()
+        .map(|levels| final_variables(levels))
+        .max()
+        .expect("a size")
 }
 
-/// The scalars an opening of `2^n` words reads: each fold round's two, and its nonce under a grind; a level's next
+/// The scalars an opening of `levels` reads: each fold round's two, and its nonce under a grind; a level's next
 /// root, out-of-domain value and query nonce; the final polynomial, its query nonce and the closing rounds.
-pub(super) fn stream_len(n: usize) -> usize {
-    let levels = levels(n);
+pub(super) fn stream_len(levels: &[PcsLevel]) -> usize {
     let rounds: usize = levels.iter().map(|l| l.folds * (2 + usize::from(l.grind > 0))).sum();
-    let yr = final_variables(n);
+    let yr = final_variables(levels);
     rounds + 4 * (levels.len() - 1) + (1 << yr) + 1 + 2 * yr
 }
 
 /// The most scalars an opening reads, which the guest's stream is padded to.
-pub(super) fn stream_cap() -> usize {
-    sizes().map(stream_len).max().expect("a size")
+pub(super) fn stream_cap(shapes: &[Vec<PcsLevel>]) -> usize {
+    shapes.iter().map(|levels| stream_len(levels)).max().expect("a size")
 }
 
 /// A node of a tree as the guest holds it, in the odd layout: `(0, d0) (d1, d2) (d3, d4)`.
@@ -188,14 +195,14 @@ fn tree_hints(shape: &PcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
 pub(super) fn opening_hints(claim: &PcsClaim, proof: &[u8]) -> Result<SubHints, AggregateError> {
     let replay = lean_pcs::replay(claim, proof).map_err(|_| AggregateError::InvalidOpening)?;
     let mut stream: Vec<F192> = replay.scalars.iter().copied().map(from_scalar).collect();
+    let levels = levels(claim.n());
     assert_eq!(
         stream.len(),
-        stream_len(claim.n()),
+        stream_len(&levels),
         "the scalars of an opening of this size"
     );
-    stream.resize(stream_cap(), F192::ZERO);
+    stream.resize(stream_cap(&all_levels()), F192::ZERO);
     let mut hints: SubHints = vec![("pcs_stream", stream)];
-    let levels = levels(claim.n());
     for (shape, paths) in levels.iter().zip(&replay.openings) {
         tree_hints(shape, paths, &mut hints);
     }

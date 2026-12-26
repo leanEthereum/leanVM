@@ -49,6 +49,14 @@ theorem word_gpowM_one {e c : ℕ} (he : e < 2 ^ 20) (hc : c = Pow.gpowM e ^^^ 1
   rw [word_eOfNat, hc, eOfNat_xor, eOfNat_one, eOfNat_eq_ofLimbs, Pow.ofBits_gpowM he,
     ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
 
+/-- `pcs_power`'s nine factor constants: the words of `1 + g^(2^k)`, `k < PCS_Q_BITS`. -/
+theorem power_consts : word 3 0 = gen ^ 2 ^ 0 + 1 ∧ word 5 0 = gen ^ 2 ^ 1 + 1 ∧
+    word 17 0 = gen ^ 2 ^ 2 + 1 ∧ word 257 0 = gen ^ 2 ^ 3 + 1 ∧ word 65537 0 = gen ^ 2 ^ 4 + 1 ∧
+    word 4294967297 0 = gen ^ 2 ^ 5 + 1 ∧ word 26 0 = gen ^ 2 ^ 6 + 1 ∧
+    word 324 0 = gen ^ 2 ^ 7 + 1 ∧ word 69648 0 = gen ^ 2 ^ 8 + 1 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    exact word_gpowM_one (by norm_num) (by decide +kernel)
+
 /-- `x` squared `k` times, as `pcs_power` computes it. -/
 def sqIter (x : E) : ℕ → E
   | 0 => x
@@ -81,18 +89,10 @@ theorem prod_pow_of_bool (x : E) {n : ℕ} {b : ℕ → E} (hb : ∀ j < n, b j 
 /-- **`pcs_power`'s core IR is its meaning.** -/
 theorem pcs_power_holds (rd : Reader) (args rets : List E) :
     coreProgram.Rel rd fn_idx% «pcs_power» args rets ↔ MeaningPcsPower args rets := by
+  obtain ⟨w0, w1, w2, w3, w4, w5, w6, w7, w8⟩ := power_consts
   rw [rel_iff_fnSem (find% «pcs_power»)]
   rcases args with _ | ⟨x, _ | ⟨ng, _ | ⟨_, _⟩⟩⟩ <;>
-    vc [word_one, word_gpowM_one (e := 2 ^ 0) (c := 3) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 1) (c := 5) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 2) (c := 17) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 3) (c := 257) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 4) (c := 65537) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 5) (c := 4294967297) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 6) (c := 26) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 7) (c := 324) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 8) (c := 69648) (by norm_num) (by decide +kernel)] <;>
-    simp only [MeaningPcsPower]
+    vc [word_one, w0, w1, w2, w3, w4, w5, w6, w7, w8] <;> simp only [MeaningPcsPower]
   constructor
   · rintro ⟨b0, h0, b1, h1, b2, h2, b3, h3, b4, h4, b5, h5, b6, h6, b7, h7, b8, h8, hs, rfl⟩
     let b : ℕ → E := fun j ↦ [b0, b1, b2, b3, b4, b5, b6, b7, b8].getD j 0

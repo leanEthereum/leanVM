@@ -299,36 +299,25 @@ private theorem capHints_iff {depth : ℕ} {rd : Reader} {args rets : List E} {w
     match args, h with
     | [], ⟨cap, flags, hr, h0, h1, h2, hc⟩ => exact ⟨rfl, cap, h0, flags, h1, h2, hc, hr.symm⟩
 
+/-- An arm of `pcs_cap_hints_holds`: the specialization `f`'s relation, from its core IR. -/
+local macro "cap_hints_arm " f:ident : tactic => `(tactic| (
+  show coreProgram.Rel _ fn_idx% $f _ _ ↔ _
+  rw [rel_iff_fnSem find% $f]
+  vc
+  exact capHints_iff (by decide +kernel) (by decide +kernel)))
+
 /-- **`pcs_cap_hints`' relation is its meaning**, at the deployed cap depths. -/
 theorem pcs_cap_hints_holds : ∀ p ∈ capHintsNames, ∀ (rd : Reader) (args rets : List E),
     coreProgram.Rel rd p.1 args rets ↔ MeaningPcsCapHints p.2 rd args rets := by
   intro p hp rd args rets
   simp only [capHintsNames, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L2» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L2»]
-    vc
-    exact capHints_iff (by decide +kernel) (by decide +kernel)
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L3» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L3»]
-    vc
-    exact capHints_iff (by decide +kernel) (by decide +kernel)
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L4» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L4»]
-    vc
-    exact capHints_iff (by decide +kernel) (by decide +kernel)
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L5» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L5»]
-    vc
-    exact capHints_iff (by decide +kernel) (by decide +kernel)
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L6» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L6»]
-    vc
-    exact capHints_iff (by decide +kernel) (by decide +kernel)
-  · show coreProgram.Rel rd fn_idx% «pcs_cap_hints__L7» args rets ↔ _
-    rw [rel_iff_fnSem find% «pcs_cap_hints__L7»]
-    vc
-    exact capHints_iff (by decide +kernel) (by decide +kernel)
+  · cap_hints_arm «pcs_cap_hints__L2»
+  · cap_hints_arm «pcs_cap_hints__L3»
+  · cap_hints_arm «pcs_cap_hints__L4»
+  · cap_hints_arm «pcs_cap_hints__L5»
+  · cap_hints_arm «pcs_cap_hints__L6»
+  · cap_hints_arm «pcs_cap_hints__L7»
 
 /-- **The cap a call of `pcs_cap_hints` returns is checked**: `CapHeap` of the nodes and flags read
 off memory, for a cap of at least one level. -/

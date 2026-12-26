@@ -109,7 +109,7 @@ theorem horner8 (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256) (h3 : b3 < 256) 
       word b4 0) * word 256 0 + word b3 0) * word 256 0 + word b2 0) * word 256 0 +
         word b1 0) * word 256 0 + word b0 0 = word (leNat [b0, b1, b2, b3, b4, b5, b6, b7]) 0 := by
   simp (disch := omega) only [word_shl_add 8 (c := 256) (by norm_num)]
-  congr 1
+  refine congrArg (word · 0) ?_
   simp only [leNat]
   omega
 
@@ -120,7 +120,7 @@ theorem horner6 (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256) (h3 : b3 < 256) 
       word b2 0) * word 256 0 + word b1 0) * word 256 0 + word b0 0 =
         word (leNat [b0, b1, b2, b3, b4, b5]) 0 := by
   simp (disch := omega) only [word_shl_add 8 (c := 256) (by norm_num)]
-  congr 1
+  refine congrArg (word · 0) ?_
   simp only [leNat]
   omega
 
@@ -128,7 +128,7 @@ theorem horner6 (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256) (h3 : b3 < 256) 
 theorem horner2 (h0 : b0 < 256) (h1 : b1 < 256) :
     word b1 0 * word 256 0 + word b0 0 = word (leNat [b0, b1]) 0 := by
   rw [word_shl_add 8 (by norm_num) h0 (by omega)]
-  congr 1
+  refine congrArg (word · 0) ?_
   simp only [leNat]
   omega
 
@@ -138,7 +138,7 @@ theorem piece_head (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256) (h3 : b3 < 25
     word (leNat [b0, b1, b2, b3, b4, b5]) 0 * word 65536 0 =
       word (leNat [0, 0, b0, b1, b2, b3, b4, b5]) 0 := by
   rw [word_shl 16 (by norm_num) (by simp only [leNat]; omega)]
-  congr 1
+  refine congrArg (word · 0) ?_
   simp only [leNat]
   omega
 
@@ -148,7 +148,7 @@ theorem piece_join {t0 t1 : ℕ} (g0 : t0 < 256) (g1 : t1 < 256) (h0 : b0 < 256)
     word (leNat [t0, t1]) 0 + word (leNat [b0, b1, b2, b3, b4, b5]) 0 * word 65536 0 =
       word (leNat [t0, t1, b0, b1, b2, b3, b4, b5]) 0 := by
   rw [word_add_shl 16 (by norm_num) (by simp only [leNat]; omega) (by simp only [leNat]; omega)]
-  congr 1
+  refine congrArg (word · 0) ?_
   simp only [leNat]
   omega
 
@@ -158,7 +158,7 @@ theorem tail_join {t0 t1 : ℕ} (g0 : t0 < 256) (g1 : t1 < 256) (h0 : b0 < 256) 
     word (leNat [t0, t1]) 0 * word 281474976710656 0 + word (leNat [b0, b1, b2, b3, b4, b5]) 0 =
       word (leNat [b0, b1, b2, b3, b4, b5, t0, t1]) 0 := by
   rw [word_shl_add 48 (by norm_num) (by simp only [leNat]; omega) (by simp only [leNat]; omega)]
-  congr 1
+  refine congrArg (word · 0) ?_
   simp only [leNat]
   omega
 
@@ -215,9 +215,9 @@ theorem reverseK_word {b0 b1 b2 b3 b4 b5 b6 b7 : ℕ} (h0 : b0 < 256) (h1 : b1 <
     (h7 : b7 < 256) :
     ofK (reverseK ((word (leNat [b0, b1, b2, b3, b4, b5, b6, b7]) 0).limb 0)) =
       word (leNat [b7, b6, b5, b4, b3, b2, b1, b0]) 0 := by
-  have hlt : leNat [b0, b1, b2, b3, b4, b5, b6, b7] < 2 ^ 64 := by
-    simp only [leNat]
-    omega
+  have hlt : leNat [b0, b1, b2, b3, b4, b5, b6, b7] < 2 ^ 64 :=
+    lt_of_lt_of_eq (leNat_lt (bs := [b0, b1, b2, b3, b4, b5, b6, b7])
+      (by simp [h0, h1, h2, h3, h4, h5, h6, h7])) (by norm_num)
   rw [reverseK_eq, kToNat_word hlt, digits8_leNat h0 h1 h2 h3 h4 h5 h6 h7]
   rfl
 

@@ -179,11 +179,6 @@ noncomputable def gluedWords (m Q : ℕ) : ℕ :=
 
 /-! ## Small facts -/
 
-theorem getD_map_lt {α : Type} (f : α → E) (l : List α) (a : α) {k : ℕ} (hk : k < l.length) :
-    (l.map f).getD k 0 = f (l.getD k a) := by
-  rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hk), List.getElem_map,
-    List.getD_eq_getElem _ _ hk]
-
 /-- **A callee complete placed, by a tree that is its leaf in the caller's shape.** -/
 theorem _root_.LeanVM.Guest.B1.CompleteAtDTB.leafR {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
     {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {T : Tree → Prop}
@@ -279,7 +274,7 @@ theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm
   have hpos : ∀ rd, MemL rd Lin → ∀ k < Q,
       LoadHolds rd (ofK (addressOfIndex queriesE)) k (eOfNat (d.queries.getD k 0)) :=
     fun rd hL k hk ↦ load_of_memL hL hq (by rw [hlq]; exact hk)
-      (getD_map_lt _ _ 0 (by rw [hql]; exact hk))
+      (by rw [← eOfNat_zero, List.getD_map])
   have hxs : ∀ rd, MemL rd Lin → ∀ t < m + 6,
       LoadHolds rd (ofK (addressOfIndex ptsE)) t (x.getD t 0) :=
     fun rd hL t ht ↦ load_of_memL hL hpts (by rw [hxl]; exact ht) rfl
@@ -318,7 +313,7 @@ theorem pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm
     (fun fp k hk _ j hj ↦ ?_) (fun fp rd hB hLin k hk ↦ ?_)
     (fun fp outs ho rd hlow hB hLin hKF ↦ ?_)).mono ?_ (fun _ _ h ↦ h)).monoNV
       fun rd t rets hn hv hT ↦
-        ⟨⟨?_, SameStreams.of_eq (pops_nil_of_noWitness glued_noWit hv hn rd)⟩,
+        ⟨⟨?_, SameStreams.of_eq (glued_pops_nil hv hn rd)⟩,
           every_exact_of_ok glued_exactOk hv hn⟩
   · -- the vanishing inverses
     exact (vanishInvs_placed hm 16 (List.mem_append_left _ (mem_bufL_head _ _ _ _ _))

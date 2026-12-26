@@ -14,6 +14,7 @@ public import LeanVM.Guest.Memory.LowDef
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Tables.FlatAt
+import LeanVM.Guest.B1.Pcs.QueriesSound
 import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Core.Memory.Straight
@@ -411,22 +412,6 @@ theorem pqLoopA_in {base κ : ℕ} (hlow : LowDef κ rd) (hn : n ≤ 2 ^ κ)
     · show σ (.n (pqW + 9 + 4)) = σ pqXi * σ (.n (pqW + 9 + 3))
       rw [v24, xXi, v23, pow_succ]
 
-/-- An iteration is atoms, a call and a dispatch. A copy of `pqLoopA_flatC`
-(`B1/Pcs/QueriesSound.lean`), which this module does not import. -/
-theorem pqLoopA_flatC' (base w : ℕ) : FlatC (pqLoopA base w) := by
-  intro x hx
-  unfold pqLoopA at hx
-  simp only [List.mem_append] at hx
-  rcases hx with ((((h | h) | h) | h) | h) | h
-  · exact Or.inl (allAtoms_atoms [_, _, _, _] x h)
-  · exact Or.inl (oqSlotT_atoms _ _ _ _ x h)
-  · obtain rfl := List.mem_singleton.mp h
-    exact Or.inr (Or.inr (Or.inl ⟨_, _, _, rfl⟩))
-  · exact Or.inl (allAtoms_atoms [_, _, _, _, _, _, _, _, _] x h)
-  · obtain rfl := List.mem_singleton.mp h
-    exact Or.inr (Or.inr (Or.inr ⟨_, _, _, _, rfl⟩))
-  · exact Or.inl (allAtoms_atoms [_, _, _, _, _] x h)
-
 /-- **The iteration's one dispatch is on the tie's number**, in range (`DispOk`). -/
 theorem pqIterVal_dispOk {base : ℕ} (htie : d.tie < 3 + qw * w) (hw4 : w ≤ 4) :
     ∀ s ∈ pqLoopA base w, DispOk (pqIterVal rd w n links queries eqw tabs cap flags j d) s := by
@@ -473,7 +458,7 @@ theorem pqLoopT_holds {base κ : ℕ} {loop : FnId} (hlow : LowDef κ rd) (hn : 
     Stmt.HoldsList C rd (pqIterVal rd w n links queries eqw tabs cap flags j d)
       (pqLoopT base w loop) False (fun rs ↦ rs = []) := by
   unfold pqLoopT
-  rw [holdsList_append, holdsList_flatC (pqLoopA_flatC' _ _)]
+  rw [holdsList_append, holdsList_flatC (pqLoopA_flatC _ _)]
   refine ⟨pqLoopA_holds hlow hn hwκ hw4 hslot htie hloads hleaf hpath, ?_⟩
   show IsInK (pqIterVal rd w n links queries eqw tabs cap flags j d (.n (pqW + 11))) ∧
     (pqIterVal rd w n links queries eqw tabs cap flags j d (.n (pqW + 11)) ≠ 0 →

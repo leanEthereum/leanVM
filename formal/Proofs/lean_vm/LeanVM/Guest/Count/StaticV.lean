@@ -20,7 +20,8 @@ public import LeanVM.Guest.Data.NameStrings
 helper's per iteration (`0` otherwise). `kvOkB op j f` (`kvOkK op j f`) checks that core function
 `j` is `f` and its certificate a constant (a loop's per iteration, ending at its argument `1`);
 then `kvSB_weightLe` (`kvSK_loop`) bounds `f`'s weight. `ωArm_idx`: a frame's weight by its core
-index; `ωArmFast`: the weights through the lookup by index.
+index; `ωArmFast`: the weights through the lookup by index. `kvCertFast` and `wcertFast`: the `V`
+certificates and the words' through it.
 -/
 
 namespace LeanVM.Guest.Count
@@ -171,6 +172,32 @@ theorem ωArmFast_eq : ωArmFast = Deployed.ωArm Deployed.xmssArmC := by
     split_ifs with hx
     · rfl
     · rw [ωArm_idx (wNameIdx_spec h) hx]
+
+/-- `kvCert`, by the function's core index. -/
+noncomputable def kvCertFast (op : Opcode) (f : FnId) : Cert :=
+  match wNameIdx f with
+  | some j => kvCertJ op j
+  | none => kvCert op f
+
+theorem kvCertFast_eq : kvCertFast = kvCert := by
+  funext op f
+  unfold kvCertFast
+  rcases h : wNameIdx f with _ | j
+  · rfl
+  · dsimp only; rw [kvCert_idx (wNameIdx_spec h)]
+
+/-- `wcertOf`, by the function's core index. -/
+noncomputable def wcertFast (f : FnId) : Cert :=
+  match wNameIdx f with
+  | some j => wcertJ j
+  | none => wcertOf f
+
+theorem wcertFast_eq : wcertFast = wcertOf := by
+  funext f
+  unfold wcertFast
+  rcases h : wNameIdx f with _ | j
+  · rfl
+  · dsimp only; rw [wcertOf_of_idx (wNameIdx_spec h)]
 
 end
 end LeanVM.Guest.Count

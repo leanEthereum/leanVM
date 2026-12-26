@@ -2583,8 +2583,7 @@ fn opening(n: usize, seed: u64) -> (PcsClaim, Vec<u8>) {
 
 /// The statement of the claims of `openings`.
 fn statement_of(openings: &[(PcsClaim, Vec<u8>)]) -> LeanPcsStatement {
-    let claims: Vec<PcsClaim> = openings.iter().map(|(claim, _)| claim.clone()).collect();
-    lean_pcs::statement(&claims).expect("1 to 16 claims")
+    lean_pcs::statement(openings.iter().map(|(claim, _)| claim)).expect("1 to 16 claims")
 }
 
 fn sorted(mut statements: Vec<LeanPcsStatement>) -> Vec<LeanPcsStatement> {
@@ -2809,7 +2808,7 @@ fn pcs_open_refuses_another_claim() {
 /// meets an earlier path at. From `2^19` words on, the forged ties and owners include merges above a path's first
 /// window.
 fn pcs_open_refuses_forgeries(n: usize) {
-    use super::pcs_openings::{levels, stream_cap, stream_len};
+    use super::pcs_openings::{all_levels, levels, stream_cap, stream_len};
     let mut rng = StdRng::seed_from_u64(0x9C5 + n as u64);
     let leaf = pcs_leaf(&opening(n, 0));
     assert_eq!(pcs_leaf_refusal(&leaf, &|_| {}), None, "n = {n}");
@@ -2822,16 +2821,15 @@ fn pcs_open_refuses_forgeries(n: usize) {
         );
     };
     // Every scalar the opening reads; the zero padding past them is not read.
-    for at in 0..stream_len(n) {
+    let read = stream_len(&levels(n));
+    for at in 0..read {
         refuses(&format!("scalar {at}"), &|hints| {
             hints.entry_mut("pcs_stream", 0)[at] += F192::ONE
         });
     }
     // The size whose opening reads the most scalars has no padding.
-    if stream_len(n) < stream_cap() {
-        let padded = pcs_leaf_refusal(&leaf, &|hints| {
-            hints.entry_mut("pcs_stream", 0)[stream_len(n)] += F192::ONE
-        });
+    if read < stream_cap(&all_levels()) {
+        let padded = pcs_leaf_refusal(&leaf, &|hints| hints.entry_mut("pcs_stream", 0)[read] += F192::ONE);
         assert_eq!(padded, None, "the padding is not read");
     }
     // Rows and siblings: a changed lane, and a lane outside K.

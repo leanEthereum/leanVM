@@ -45,9 +45,10 @@ caller's words it reads and writes:
   it calls (`level_residual_slow_completeAt`), within its frame and that callee's leaf;
 * `eq_prefix_chain` is `eqc_kid_completeB`.
 
-`glued_noWit`, `glued_exactOk`: no function under `pcs_glued` pops a witness entry, and every valid
-tree of `pcs_glued` is exact at every node: `is_zero`'s limbs hint is pinned by its body
-(`iz_events_exact`), no other function under it has a computed hint.
+`glued_pops_nil`, `glued_exactOk`: a valid tree of `pcs_glued` pops no witness entry and is exact at
+every node: `is_zero`'s limbs hint is pinned by its body (`iz_events_exact`), no other function
+under it has a computed hint, and none has a witness hint (`glued_kids`, a decision a part of each
+list of callees).
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -141,10 +142,6 @@ theorem flatShape_of_nodeHonest {P : Core.Program} {f : FnId} {Q : Val → Prop}
 
 /-! ## No witness entry, exact at every node -/
 
-/-- No function under `pcs_glued` pops a witness entry. -/
-theorem glued_noWit : NoWitG fn_idx% «pcs_glued» :=
-  ⟨8, idx% «pcs_glued», by decide +kernel, by decide +kernel⟩
-
 theorem find_basisRow :
     coreProgram.find? fn_idx% «pcs_basis_row» = some Fn.«pcs_basis_row».core :=
   find% «pcs_basis_row»
@@ -176,29 +173,71 @@ theorem basisRow_exactOk : ExactOk fn_idx% «pcs_basis_row» :=
       · exact isZero_exactOk
       · exact .free (exactFreeG_of (j := idx% «pcs_basis_row_loop1») (by decide +kernel))
 
-private theorem vanish_exact :
-    vanishInvsNames.all (fun g ↦ exactCallee idx% «pcs_glued» g) = true := by decide +kernel
+/-- Function `j`'s callee `g` has no witness hint in its subtree, and that subtree's computed hints
+are pinned locally. The two checks walk the same bodies, so they are one decision. -/
+noncomputable def staticCallee (j : ℕ) (g : FnId) : Bool := noWitCallee j g && exactCallee j g
 
-private theorem lr_exact : lrNames.all (fun g ↦ exactCallee idx% «pcs_glued» g) = true := by
-  decide +kernel
+theorem static_of_callee {j : ℕ} {g : FnId} (h : staticCallee j g = true) :
+    NoWitG g ∧ ExactOk g := by
+  rw [staticCallee, Bool.and_eq_true] at h
+  exact ⟨noWitG_of_callee h.1, .free (exactFreeG_of_callee h.2)⟩
 
-private theorem slow_exact : slowNames.all (fun g ↦ exactCallee idx% «pcs_glued» g) = true := by
-  decide +kernel
+/-- A list checked in two parts, each a decision of its own. -/
+theorem all_of_parts {α : Type} {p : α → Bool} (n : ℕ) {l : List α}
+    (h1 : (l.take n).all p = true) (h2 : (l.drop n).all p = true) : ∀ a ∈ l, p a = true := by
+  intro a ha
+  rw [← List.take_append_drop n l, List.mem_append] at ha
+  exact ha.elim (List.all_eq_true.mp h1 a) (List.all_eq_true.mp h2 a)
+
+private theorem vanish_static :
+    vanishInvsNames.all (staticCallee idx% «pcs_glued») = true := by decide +kernel
+
+private theorem lr_static_lo :
+    (lrNames.take 11).all (staticCallee idx% «pcs_glued») = true := by decide +kernel
+
+private theorem lr_static_hi :
+    (lrNames.drop 11).all (staticCallee idx% «pcs_glued») = true := by decide +kernel
+
+private theorem slow_static_lo :
+    (slowNames.take 11).all (staticCallee idx% «pcs_glued») = true := by decide +kernel
+
+private theorem slow_static_hi :
+    (slowNames.drop 11).all (staticCallee idx% «pcs_glued») = true := by decide +kernel
+
+/-- `pcs_glued`'s callees. -/
+theorem glued_callees : Stmt.blockCallees Fn.«pcs_glued».core.body =
+    vanishInvsNames ++ [fn_idx% «pcs_basis_row»] ++ lrNames ++ slowNames ++
+      [fn_idx% «eq_prefix_chain»] := by decide +kernel
+
+/-- No function under a callee of `pcs_glued` pops a witness entry, and every valid tree of each
+callee is exact at every node. -/
+theorem glued_kids :
+    ∀ g ∈ Stmt.blockCallees Fn.«pcs_glued».core.body, NoWitG g ∧ ExactOk g := by
+  intro g hg
+  rw [glued_callees] at hg
+  simp only [List.mem_append, List.mem_singleton] at hg
+  rcases hg with (((h | rfl) | h) | h) | rfl
+  · exact static_of_callee (List.all_eq_true.mp vanish_static g h)
+  · exact ⟨noWitG_of_callee (j := idx% «pcs_glued») (by decide +kernel), basisRow_exactOk⟩
+  · exact static_of_callee (all_of_parts 11 lr_static_lo lr_static_hi g h)
+  · exact static_of_callee (all_of_parts 11 slow_static_lo slow_static_hi g h)
+  · exact static_of_callee (j := idx% «pcs_glued») (by decide +kernel)
 
 /-- **Every valid tree of `pcs_glued` is exact at every node.** -/
 theorem glued_exactOk : ExactOk fn_idx% «pcs_glued» :=
-  exactOk_node find_glued
-    (fun rd _ _ _ hw hes ↦ exact_of_pinned (by decide +kernel) hw hes rd)
-    (cs := vanishInvsNames ++ [fn_idx% «pcs_basis_row»] ++ lrNames ++ slowNames ++
-      [fn_idx% «eq_prefix_chain»])
-    (by decide +kernel) fun g' hg' ↦ by
-      simp only [List.mem_append, List.mem_singleton] at hg'
-      rcases hg' with (((h | rfl) | h) | h) | rfl
-      · exact .free (exactFreeG_of_callee (List.all_eq_true.mp vanish_exact g' h))
-      · exact basisRow_exactOk
-      · exact .free (exactFreeG_of_callee (List.all_eq_true.mp lr_exact g' h))
-      · exact .free (exactFreeG_of_callee (List.all_eq_true.mp slow_exact g' h))
-      · exact .free (exactFreeG_of (j := idx% «eq_prefix_chain») (by decide +kernel))
+  .node find_glued (fun rd _ _ _ hw hes ↦ exact_of_pinned (by decide +kernel) hw hes rd)
+    fun g hg _ ↦ (glued_kids g hg).2
+
+/-- **A valid tree of `pcs_glued` pops no witness entry.** -/
+theorem glued_pops_nil {rd : Reader} {t : Tree} {args rets : List E}
+    (hv : t.Valid coreProgram rd args rets) (hn : t.name = fn_idx% «pcs_glued») (rd' : Reader) :
+    t.pops coreProgram rd' = [] := by
+  refine pops_nil_of_noWitIn (S := fun g ↦ g = fn_idx% «pcs_glued» ∨ NoWitG g)
+    (fun f hf fn hfn ↦ ?_) t hv (.inl hn)
+  rcases hf with rfl | hf
+  · obtain rfl := Option.some.inj (find_glued.symm.trans hfn)
+    exact ⟨by decide +kernel, fun g hg ↦ .inr (glued_kids g hg).1⟩
+  · exact (coreProgram_noWitIn f hf fn hfn).imp_right fun h g hg ↦ .inr (h g hg)
 
 /-! ## `pcs_vanish_invs` -/
 

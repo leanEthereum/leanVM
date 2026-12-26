@@ -192,43 +192,44 @@ theorem stored {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {ws0 : List E} 
 /-! ## `pcs_pair` and `pcs_odd_value` -/
 
 /-- What `pair_semF` reads of `pcs_pair`. -/
-@[expose] def pairB (f : Fn) : Bool :=
+@[expose] noncomputable def pairB (f : Fn) : Bool :=
   f.params == [prTabs, prEl, prCells, .n (val% «pcs_pair» "carry")] && endsB f.body &&
     hasB f.body.dropLast (.atom (.load prX prEl 0)) &&
     hasB f.body.dropLast (.atom (.load prXNext prEl 1)) &&
     hasB f.body.dropLast (.atom (.load (.n (val% «pcs_pair» "cells[2]")) prCells 2)) &&
     hasB f.body.dropLast (.atom (.load (.n (val% «pcs_pair» "cells[3]")) prCells 3)) &&
     hasB f.body.dropLast (.atom (.load (.n (val% «pcs_pair» "cells[4]")) prCells 4)) &&
-    (callsL f.body.dropLast ==
+    Res.sitesB (callIn
       [(fn_idx% «pcs_element», [prTabs, prX],
           [.n (val% «pcs_pair» "p"), .n (val% «pcs_pair» "q"), .n (val% «pcs_pair» "r"),
             .n (val% «pcs_pair» "s")]),
         (fn_idx% «pcs_element», [prTabs, prXNext],
           [.n (val% «pcs_pair» "p_next"), .n (val% «pcs_pair» "q_next"),
-            .n (val% «pcs_pair» "r_next"), .n (val% «pcs_pair» "s_next")])])
+            .n (val% «pcs_pair» "r_next"), .n (val% «pcs_pair» "s_next")])]) f.body.dropLast
 
 theorem pair_facts : (coreProgram.find? (fn_idx% «pcs_pair»)).any pairB = true := by decide +kernel
 
 /-- What `odd_semF` reads of `pcs_odd_value`. -/
-@[expose] def oddB (f : Fn) : Bool :=
+@[expose] noncomputable def oddB (f : Fn) : Bool :=
   f.params == [odTabs, odEl, .n (val% «pcs_odd_value» "carry"), odAt] && endsB f.body &&
     hasB f.body.dropLast (.atom (.load odX odEl 0)) &&
     hasB f.body.dropLast (.atom (.load (.n (val% «pcs_odd_value» "at[0]")) odAt 0)) &&
     hasB f.body.dropLast (.atom (.load (.n (val% «pcs_odd_value» "at[1]")) odAt 1)) &&
     hasB f.body.dropLast (.atom (.load odS odAt 2)) &&
-    (callsL f.body.dropLast ==
+    Res.sitesB (callIn
       [(fn_idx% «pcs_element», [odTabs, odX],
         [.n (val% «pcs_odd_value» "p"), .n (val% «pcs_odd_value» "q"),
-          .n (val% «pcs_odd_value» "r"), odS])])
+          .n (val% «pcs_odd_value» "r"), odS])]) f.body.dropLast
 
 theorem odd_facts : (coreProgram.find? (fn_idx% «pcs_odd_value»)).any oddB = true := by
   decide +kernel
 
-/-- **A function of stores alone**: its contract has no entry set, its callees none, and its return
-set is written. -/
+/-- **A function of stores alone**: its contract has no entry set, its callees, those of `L`, none,
+and its return set is written. -/
 theorem straight_semF {Cf : CFun} {rd : Reader} {S : SemC} (hsm : Cf.sm Cf.fn.id = some S)
     (hnp : S.np = Cf.fn.params.length) (hnr : S.nr = 0) (hends : endsB Cf.fn.body = true)
-    (hcal : ∀ c ∈ callsL Cf.fn.body.dropLast, c.1 ≠ Cf.fn.id ∧ Cf.sm c.1 = none)
+    {L : List CallT} (hsites : Res.sitesB (callIn L) Cf.fn.body.dropLast = true)
+    (hcal : ∀ c ∈ L, c.1 ≠ Cf.fn.id ∧ Cf.sm c.1 = none)
     (hxpre : Cf.xpre = [])
     (hxpost : Cf.xpost = [])
     (hret : ∀ es, walk σ Cf.fn.body.dropLast = .fall es → ∀ y, S.post rd (Cf.fn.params.map σ) y →
@@ -236,7 +237,7 @@ theorem straight_semF {Cf : CFun} {rd : Reader} {S : SemC} (hsm : Cf.sm Cf.fn.id
   -- a call event names a callee without a contract
   have hcall : ∀ {es vs g args rets}, walk σ Cf.fn.body = .ret es vs → Ev.call g args rets ∈ es →
       g ≠ Cf.fn.id ∧ Cf.sm g = none := fun hw he ↦
-    hcal (_, _, _) (walk_calls _ (ends_walk hends hw).1 he)
+    hcal (_, _, _) (walk_callIn hsites (ends_walk hends hw).1 he)
   refine
     { own := fun S' hS ↦ ?_
       call := fun t g _ _ pre args rets es vs S' hw hS ↦ ?_
@@ -265,10 +266,9 @@ theorem pair_semF {Cf : CFun} {rd : Reader}
   simp only [pairB, Bool.and_eq_true, beq_iff_eq] at hb
   obtain ⟨⟨⟨⟨⟨⟨⟨hp, he⟩, h0⟩, h1⟩, h2⟩, h3⟩, h4⟩, hc⟩ := hb
   have hid : Cf.fn.id = fn_idx% «pcs_pair» := Program.id_of_find? hfind
-  refine straight_semF hsm (by rw [hp]; rfl) rfl he (fun c hcm ↦ ?_)
+  refine straight_semF hsm (by rw [hp]; rfl) rfl he hc (fun c hcm ↦ ?_)
       hxpre hxpost fun es hw y hy ↦ ?_
-  · rw [hc] at hcm
-    have h1 : c.1 = fn_idx% «pcs_element» := by
+  · have h1 : c.1 = fn_idx% «pcs_element» := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hcm
       rcases hcm with rfl | rfl
       · rfl
@@ -295,10 +295,9 @@ theorem odd_semF {Cf : CFun} {rd : Reader}
   simp only [oddB, Bool.and_eq_true, beq_iff_eq] at hb
   obtain ⟨⟨⟨⟨⟨⟨hp, he⟩, h0⟩, h1⟩, h2⟩, h3⟩, hc⟩ := hb
   have hid : Cf.fn.id = fn_idx% «pcs_odd_value» := Program.id_of_find? hfind
-  refine straight_semF hsm (by rw [hp]; rfl) rfl he (fun c hcm ↦ ?_)
+  refine straight_semF hsm (by rw [hp]; rfl) rfl he hc (fun c hcm ↦ ?_)
       hxpre hxpost fun es hw y hy ↦ ?_
-  · rw [hc] at hcm
-    have h1 : c.1 = fn_idx% «pcs_element» := by
+  · have h1 : c.1 = fn_idx% «pcs_element» := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hcm
       rw [hcm]
     rw [h1, hid]
@@ -316,7 +315,7 @@ theorem odd_semF {Cf : CFun} {rd : Reader}
 /-! ## The pairs' loop -/
 
 /-- What `loop0_semF` reads of `pcs_claim_loop0`. -/
-@[expose] def loop0B (f : Fn) : Bool :=
+@[expose] noncomputable def loop0B (f : Fn) : Bool :=
   f.params == [l0M, l0Bound, l0Tabs, l0El, l0Cells, l0Carry] && endsB f.body &&
     hasB f.body.dropLast (.atom (.mul l0M2 l0M l0M)) &&
     hasB f.body.dropLast (.atom (.mul l0PairEl l0El l0M2)) &&
@@ -332,9 +331,10 @@ theorem odd_semF {Cf : CFun} {rd : Reader}
     hasB f.body.dropLast
         (.callIf l0Cond (fn_idx% «pcs_claim_loop0»)
           [l0Next, l0Bound, l0Tabs, l0El, l0Cells, l0Carry]) &&
-    (callsL f.body.dropLast ==
+    Res.sitesB (callIn
       [(fn_idx% «pcs_pair», [l0Tabs, l0PairEl, l0PairCells, l0PairCarry], []),
         (fn_idx% «pcs_claim_loop0», [l0Next, l0Bound, l0Tabs, l0El, l0Cells, l0Carry], [])])
+      f.body.dropLast
 
 theorem loop0_facts : (coreProgram.find? (fn_idx% «pcs_claim_loop0»)).any loop0B = true := by
   decide +kernel
@@ -357,8 +357,7 @@ theorem loop0_semF {Cf : CFun} {rd : Reader}
       (g = fn_idx% «pcs_pair» ∧ args = [l0Tabs, l0PairEl, l0PairCells, l0PairCarry] ∧ rets = []) ∨
         (g = Cf.fn.id ∧ args = [l0Next, l0Bound, l0Tabs, l0El, l0Cells, l0Carry] ∧ rets = []) :=
       fun hw hev ↦ by
-    have := walk_calls _ (ends_walk he hw).1 hev
-    rw [hc] at this
+    have := walk_callIn hc (ends_walk he hw).1 hev
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at this
     rw [hid]
     exact this
@@ -433,14 +432,15 @@ theorem loop0_semF {Cf : CFun} {rd : Reader}
 /-! ## The points' loop -/
 
 /-- What `loop1_semF` reads of `pcs_claim_loop1`. -/
-@[expose] def loop1B (f : Fn) : Bool :=
+@[expose] noncomputable def loop1B (f : Fn) : Bool :=
   f.params == [l1B, l1Bound, l1Point, l1El, l1Oodp, l1Tabs, l1C0, l1C1, l1C2, l1RootEnd] &&
     endsB f.body &&
-    (callsL f.body.dropLast ==
+    Res.sitesB (callIn
       [(fn_idx% «pcs_ood_coordinate», [l1Tabs, l1C0, l1C1, l1C2, l1RootEnd, l1B],
           [.n (val% «pcs_claim_loop1» "ood_coordinate")]),
         (fn_idx% «pcs_claim_loop1»,
           [l1Next, l1Bound, l1Point, l1El, l1Oodp, l1Tabs, l1C0, l1C1, l1C2, l1RootEnd], [])])
+      f.body.dropLast
 
 theorem loop1_facts : (coreProgram.find? (fn_idx% «pcs_claim_loop1»)).any loop1B = true := by
   decide +kernel
@@ -464,8 +464,7 @@ theorem loop1_semF {Cf : CFun} {rd : Reader}
         args = [l1Next, l1Bound, l1Point, l1El, l1Oodp, l1Tabs, l1C0, l1C1, l1C2, l1RootEnd] ∧
           rets = [] :=
       fun hw hev ↦ by
-    have := walk_calls _ (ends_walk he hw).1 hev
-    rw [hc] at this
+    have := walk_callIn hc (ends_walk he hw).1 hev
     simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at this
     rw [hid]
     exact this.imp_left (·.1)
@@ -623,8 +622,8 @@ copied to the record's cell `out[6]`. -/
   [.atom (.const vCells2G (word 4 0)), .atom (.mul vCells2 vMsg vCells2G)]
 
 /-- What `claim_semF` reads of `pcs_claim`'s body before its `ret`. -/
-@[expose] def claimB (f : Fn) : Bool :=
-  endsB f.body && matchB f.body.dropLast && (callsL f.body.dropLast == claimCalls) &&
+@[expose] noncomputable def claimB (f : Fn) : Bool :=
+  endsB f.body && matchB f.body.dropLast && Res.sitesB (callIn claimCalls) f.body.dropLast &&
     claimPre.all (hasB (f.body.dropLast.take hashAt)) &&
     claimMid.all (hasB (f.body.dropLast.take seedAt))
 
@@ -632,8 +631,8 @@ theorem claim_facts : (coreProgram.find? (fn_idx% «pcs_claim»)).any claimB = t
   decide +kernel
 
 /-- No call of `g` among the first `k` statements. -/
-@[expose] def freshB (l : List Stmt) (k : ℕ) (g : FnId) :
-    Bool := (callsL (l.take k)).all fun c ↦ c.1 != g
+@[expose] noncomputable def freshB (l : List Stmt) (k : ℕ) (g : FnId) : Bool :=
+  Res.sitesB (fun f _ _ ↦ f != g) (l.take k)
 
 theorem claim_fresh : (coreProgram.find? (fn_idx% «pcs_claim»)).any (fun f ↦
     freshB f.body.dropLast hashAt (fn_idx% «pcs_shake») &&
@@ -645,7 +644,7 @@ theorem before_call {l : List Stmt} {k : ℕ} {g : FnId} (hf : freshB l k g = tr
     ∃ eA, walk σ (l.take k) = .fall eA ∧ ∀ e ∈ eA, e ∈ pre := by
   obtain ⟨eA, eB, hA, h⟩ := walk_take hw k
   refine ⟨eA, hA, (CoreMode.Own.opening_queries.prefix_of_mem h fun hm ↦ ?_).1⟩
-  have := List.all_eq_true.mp hf _ (walk_calls _ hA hm)
+  have := walk_calls hf hA hm
   simp at this
 
 /-- **The arm of the size**: a path through the `match` walks the arm `r` its selector's word names,
@@ -692,7 +691,7 @@ theorem claim_size {rd : Reader} {f : Fn} (hb : claimB f = true) {eC : List Ev}
       σ vKsel = (B1.Pcs.claimShape (16 + r)).getD 4 0 ∧
       σ vSpairs = (B1.Pcs.claimShape (16 + r)).getD 5 0 ∧
       σ vSsel = (B1.Pcs.claimShape (16 + r)).getD 6 0 := by
-  simp only [claimB, Bool.and_eq_true, beq_iff_eq] at hb
+  simp only [claimB, Bool.and_eq_true] at hb
   obtain ⟨⟨⟨⟨-, hm⟩, -⟩, hatPre⟩, -⟩ := hb
   obtain ⟨r, hr, eNsel, eOdd, ePairs, eEnd, eKpairs, eKsel, eSpairs, eSsel⟩ :=
     claim_arm hm (by decide) hC hhC
@@ -733,7 +732,7 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
   simp only [hfind, Option.any_some, Bool.and_eq_true] at hfr
   obtain ⟨frs, fr1⟩ := hfr
   have hb0 := hb
-  simp only [claimB, Bool.and_eq_true, beq_iff_eq] at hb
+  simp only [claimB, Bool.and_eq_true] at hb
   obtain ⟨⟨⟨⟨he, -⟩, hc⟩, hatPre⟩, hatMid⟩ := hb
   have hPre : ∀ {s : Stmt}, s ∈ claimPre → hasB (Cf.fn.body.dropLast.take hashAt) s = true :=
     fun h ↦ List.all_eq_true.mp hatPre _ h
@@ -748,7 +747,7 @@ theorem claim_semF {Cf : CFun} {rd : Reader}
   obtain ⟨hf, -⟩ := ends_walk he hw
   have hev := hholds _ _ hw
   have hmemc : (g, args, rets) ∈ claimCalls :=
-    hc ▸ walk_calls _ hf (List.mem_append_right _ List.mem_cons_self)
+    walk_callIn hc hf (List.mem_append_right _ List.mem_cons_self)
   -- the three calls with an entry set
   have main : ∀ {k : ℕ}, hashAt ≤ k → freshB Cf.fn.body.dropLast k g = true →
       ∃ r < 17, (∀ t < 2 * ((16 + r) / 2 + 1),

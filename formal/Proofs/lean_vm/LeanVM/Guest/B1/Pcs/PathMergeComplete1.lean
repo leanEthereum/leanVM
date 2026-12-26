@@ -42,12 +42,6 @@ open LeanPcs
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
-/-- A load whose pointer and word are known is in a list that has its entry. -/
-theorem stmtIn_load_of {L : Loads} {d p : V} {off : ℕ} {pe ve : E} (hp : σ p = pe)
-    (hd : σ d = ve) (h : (pe, off, ve) ∈ L) : StmtIn C rd σ L (.atom (.load d p off)) := by
-  rw [stmtIn_load, hp, hd]
-  exact h
-
 /-! ## Positions that part -/
 
 /-- Positions that part at a level agree above it. -/
@@ -198,11 +192,9 @@ theorem ppParted_in {owins : V} {wins owinsE tabs : E} {i above b n w cd q q' : 
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact stmtIn_load_of howins v0 (List.mem_append_right _ (.head _))
-    · show σ (.n (n + 2 * above + 1)) = σ ppTabs * σ (.n (n + 2 * above))
-      rw [v1, v0, htabs]
+    · exact stmtIn_mul_of htabs v0 v1
     · exact stmtIn_load_of hwins v2 (List.mem_append_right _ (.tail _ (.head _)))
-    · show σ (.n (n + 2 * above + 3)) = σ ppTabs * σ (.n (n + 2 * above + 2))
-      rw [v3, v2, htabs]
+    · exact stmtIn_mul_of htabs v2 v3
     · exact stmtIn_load_of v3 v4 (List.mem_append_right _ (.tail _ (.tail _ (.head _))))
     · exact stmtIn_load_of v1 v5
         (List.mem_append_right _ (.tail _ (.tail _ (.tail _ (.head _)))))
@@ -319,25 +311,21 @@ theorem ppOwner_in {κ : ℕ} (hκ : 5 ≤ κ) (hlow : LowDef κ rd) {d w cd j o
     rfl
   · trivial
   · exact v1
-  · show σ (.n (ppOwner d + 2)) = σ ppXi * σ (.n (ppOwner d + 1))
-    rw [v2, v1, hxi, gen_pow_mul_oqGInv (by omega)]
+  · exact stmtIn_mul_of hxi v1 (v2.trans (gen_pow_mul_oqGInv (by omega)).symm)
   · exact rangeCheck_holds hlow hj hoj v0 v2 (v 3 (by decide)) (v 4 (by decide))
       (v 5 (by decide))
   · exact v6.trans word_gen.symm
-  · show σ (.n (ppOwner d + 7)) = σ (.n (ppOwner d)) * σ (.n (ppOwner d + 6))
-    rw [v7, v0, v6, pow_succ]
-  · show σ (.n (ppOwner d + 8)) = σ (.n (ppOwner d + 7)) * σ (.n (ppOwner d + 7))
-    rw [v8, v7, ← pow_add, two_mul]
-  · show σ (.n (ppOwner d + 9)) = σ (.n (ppOwner d + 8)) * σ (.n (ppOwner d + 8))
-    rw [v9, v8, ← pow_add]
+  · exact stmtIn_mul_of v0 v6 (v7.trans (pow_succ gen o))
+  · exact stmtIn_mul_of v7 v7 (v8.trans (by rw [← pow_add, two_mul]))
+  · refine stmtIn_mul_of v8 v8 (v9.trans ?_)
+    rw [← pow_add]
     congr 1
     omega
-  · show σ (.n (ppOwner d + 10)) = σ (.n (ppOwner d + 9)) * σ (.n (ppOwner d + 9))
-    rw [v10, v9, ← pow_add, show pcsRec = 8 from rfl]
+  · refine stmtIn_mul_of v9 v9 (v10.trans ?_)
+    rw [← pow_add, show pcsRec = 8 from rfl]
     congr 1
     omega
-  · show σ (.n (ppOrec d)) = σ ppLinks * σ (.n (ppOwner d + 10))
-    rw [v11, v10, hlinks, pathRecPtr]
+  · exact stmtIn_mul_of hlinks v10 (v11.trans (by rw [pathRecPtr]))
   · exact v12.trans (word_two_pow (by omega)).symm
   · exact stmtIn_load_of v11 v13 (List.mem_append_left _ (.head _))
   · exact rangeCheck_holds hlow (n := d + 1) (by omega) (by omega) v13
@@ -393,10 +381,12 @@ def selVal (b nh k : ℕ) : E :=
 
 /-- **The honest values after the selector**, value `ppPartV b x + k`, `1 ≤ k`: the range check
 of the arm `a` below `g^PCS_PART_ARMS`, past the first window the pointer `top` to the node above
-the walked windows, and the part's run. -/
+the walked windows, and the part's run. The bound is the template's word, not
+`g^(PCS_PART_ARMS - 1)`: to compare a closed power with a value read off this definition, the kernel
+computes it. -/
 noncomputable def partTailVal (rd : Reader) (a i : ℕ) (top run : E) (k : ℕ) : E :=
   match k with
-  | 1 => gen ^ (pcsPartArms - 1)
+  | 1 => word (2 ^ (pcsPartArms - 1)) 0
   | 2 => (rcLow rd a pcsPartArms).1
   | 3 => (rcLow rd a pcsPartArms).2.1
   | 4 => (rcLow rd a pcsPartArms).2.2
@@ -461,7 +451,7 @@ theorem ppPart_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {d w nh : �
   have t : ∀ k, 1 ≤ k → k ≤ 5 → σ (.n (ppPartV (ppB d) (ppMergeX d w) + k)) =
       partTailVal rd (partArmOf (ppB d) nh) (ppI w d) top run k := fun k h1 hk ↦
     htail k h1 (hk.trans (Nat.le_add_right _ _))
-  have t1 : σ (.n (ppPartV (ppB d) (ppMergeX d w) + 1)) = gen ^ (pcsPartArms - 1) :=
+  have t1 : σ (.n (ppPartV (ppB d) (ppMergeX d w) + 1)) = word (2 ^ (pcsPartArms - 1)) 0 :=
     t 1 (by decide) (by decide)
   have t6 : ppI w d ≠ 0 → σ (.n (ppPartV (ppB d) (ppMergeX d w) + 6)) = top := fun hi0 ↦
     htail 6 (by decide) (by rw [ite_eq_right hi0]; decide)
@@ -508,11 +498,10 @@ theorem ppPart_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {d w nh : �
       rcases hs with rfl | rfl | rfl | rfl | rfl
       · exact stmtIn_load_of hwins s0 (.head _)
       · exact s1
-      · show σ (.n (ppMergeX d w + 2)) = σ (.n (ppMergeX d w)) * σ (.n (ppMergeX d w + 1))
-        rw [s2, s0, s1, gen_pow_mul_oqGInv (by omega)]
+      · exact stmtIn_mul_of s0 s1 (s2.trans (gen_pow_mul_oqGInv (by omega)).symm)
       · exact s3
-      · show σ (.n (ppMergeX d w + 4)) = σ (.n (ppMergeX d w + 2)) * σ (.n (ppMergeX d w + 3))
-        rw [s4, s2, s3, gen_pow_mul_oqGInv (by omega)]
+      · refine stmtIn_mul_of s2 s3 (s4.trans ?_)
+        rw [gen_pow_mul_oqGInv (by omega)]
         congr 1
         omega
     · rw [ite_eq_right htopb]
@@ -548,35 +537,31 @@ theorem ppPart_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {d w nh : �
         subst hs
         have q0 : σ (.n (ppMergeX d w)) = gen ^ (nh / 2 ^ (ppB d + 1) * 2) :=
           sq 0 (Nat.zero_le _)
-        show σ (.n (ppMergeX d w)) = σ (.n (ppUpper d)) * σ (.n (ppUpper d))
-        rw [q0, hup, ← pow_add, Nat.mul_two]
+        exact stmtIn_mul_of hup hup (q0.trans (by rw [← pow_add, Nat.mul_two]))
       · obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hs
         have hk := List.mem_range.mp hk
-        show σ (.n (ppMergeX d w + 1 + k)) = σ (.n (ppMergeX d w + k)) * σ (.n (ppMergeX d w + k))
-        rw [show ppMergeX d w + 1 + k = ppMergeX d w + (k + 1) by omega, sq (k + 1) hk, sq k hk.le,
-          ← pow_add, show (2 : ℕ) ^ (k + 1 + 1) = 2 ^ (k + 1) * 2 from Nat.pow_succ 2 (k + 1),
+        refine stmtIn_mul_of (sq k hk.le) (sq k hk.le) ?_
+        rw [show ppMergeX d w + 1 + k = ppMergeX d w + (k + 1) by omega, sq (k + 1) hk, ← pow_add,
+          show (2 : ℕ) ^ (k + 1 + 1) = 2 ^ (k + 1) * 2 from Nat.pow_succ 2 (k + 1),
           ← Nat.mul_assoc, Nat.mul_two]
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
         rcases hs with rfl | rfl | rfl | rfl | rfl | rfl
         · exact stmtIn_load_of hwins s1 (.head _)
-        · show σ (.n (ppMergeX d w + ppB d + 1)) =
-            σ (.n (ppMergeX d w + ppB d + 2)) * σ (.n (ppMergeX d w + ppB d))
-          rw [s1, s2, sq _ le_rfl, ← pow_add, Nat.mod_add_div']
+        · exact stmtIn_mul_of s2 (sq _ le_rfl)
+            (s1.trans (by rw [← pow_add, Nat.mod_add_div']))
         · exact s3
-        · show σ (.n (ppMergeX d w + ppB d + 4)) =
-            σ (.n (ppMergeX d w + ppB d + 2)) * σ (.n (ppMergeX d w + ppB d + 3))
-          rw [s4, s2, s3, gen_pow_mul_oqGInv (by omega)]
+        · exact stmtIn_mul_of s2 s3 (s4.trans (gen_pow_mul_oqGInv (by omega)).symm)
         · exact s5
-        · show σ (.n (ppMergeX d w + ppB d + 6)) =
-            σ (.n (ppMergeX d w + ppB d + 4)) * σ (.n (ppMergeX d w + ppB d + 5))
-          rw [s6, s4, s5, gen_pow_mul_oqGInv (by omega)]
-          rfl
+        · refine stmtIn_mul_of s4 s5 (s6.trans ?_)
+          rw [gen_pow_mul_oqGInv (by omega)]
+          exact congrArg (gen ^ ·) (by omega)
   · -- its range check
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl
-    · exact t1.trans (word_two_pow (by decide)).symm
-    · exact rangeCheck_holds hlow (n := pcsPartArms) (show 62 ≤ 2 ^ κ by omega) ha62 vsel t1
-        (t 2 (by decide) (by decide)) (t 3 (by decide) (by decide)) (t 4 (by decide) (by decide))
+    · exact t1
+    · exact rangeCheck_holds hlow (n := pcsPartArms) (show 62 ≤ 2 ^ κ by omega) ha62 vsel
+        (t1.trans (word_two_pow (by decide))) (t 2 (by decide) (by decide))
+        (t 3 (by decide) (by decide)) (t 4 (by decide) (by decide))
   · -- the node above the walked windows
     by_cases hi0 : ppI w d = 0
     · rw [ite_eq_left hi0]
@@ -589,27 +574,12 @@ theorem ppPart_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {d w nh : �
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
       rcases hs with rfl | rfl
       · exact t5
-      · show σ (.n (ppPartV (ppB d) (ppMergeX d w) + 6)) =
-          σ (.n (pwRun (ppMergeK d) (ppI w d - 1))) * σ (.n (ppPartV (ppB d) (ppMergeX d w) + 5))
-        rw [t6, t5, htop, pwTop, ite_eq_right hi0, pcsTopW_eq]
+      · exact stmtIn_mul_of rfl t5
+          (t6.trans (by rw [htop, pwTop, ite_eq_right hi0, pcsTopW_eq]))
   · -- the dispatch and the run's store
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl
-    · have hlen : partArmOf (ppB d) nh < shakePartNames.length := by
-        rw [shakePartNames_length]
-        exact ha62
-      show ∃ (j : ℕ) (h : j < shakePartNames.length),
-        σ (.n (ppPartV (ppB d) (ppMergeX d w))) = ofK (addressOfIndex j) ∧
-          C shakePartNames[j]
-            ([if ppI w d = 0 then ppLeaf else .n (ppPartV (ppB d) (ppMergeX d w) + 6)].map σ)
-            ([V.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))].map σ)
-      refine ⟨partArmOf (ppB d) nh, hlen, by rw [vsel, gen_pow_eq_ofK], ?_⟩
-      rw [← List.getD_eq_getElem shakePartNames 0 hlen]
-      show C (shakePartNames.getD (partArmOf (ppB d) nh) 0)
-        [σ (if ppI w d = 0 then ppLeaf else .n (ppPartV (ppB d) (ppMergeX d w) + 6))]
-        [σ (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w)))]
-      rw [vtop, vrun]
-      exact hcall
+    · exact stmtIn_dispatch_of (by rw [shakePartNames_length]; exact ha62) vsel vtop vrun hcall
     · exact stmtIn_load_of hrec vrun (.tail _ (.head _))
 
 end

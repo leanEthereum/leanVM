@@ -93,6 +93,10 @@ def shakePartNames : List FnId :=
 def partLevels (a : ℕ) : ℕ :=
   if 30 ≤ a then 5 else if 14 ≤ a then 4 else if 6 ≤ a then 3 else if 2 ≤ a then 2 else 1
 
+theorem partLevels_le (a : ℕ) : partLevels a ≤ 6 := by
+  unfold partLevels
+  split_ifs <;> omega
+
 /-- The order bits of the part `a`. -/
 def partBits (a : ℕ) : ℕ := a - (2 ^ partLevels a - 2)
 

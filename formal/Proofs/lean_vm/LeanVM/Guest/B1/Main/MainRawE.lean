@@ -134,6 +134,13 @@ theorem mainGoalsRE_rawS (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s
 
 /-! ## `main_loop5`, every node exact -/
 
+/-- **`LpFrom`, the callees' predicates weakened.** -/
+theorem LpFrom.mono {slot : ℕ → ℕ} {Pps Qps : ℕ → Tree → Prop} (h : ∀ j t, Pps j t → Qps j t) :
+    ∀ m j (t : Tree), LpFrom slot Pps m j t → LpFrom slot Qps m j t
+  | 0, _, _, h' => h'.elim
+  | m + 1, j, _, ⟨σ, bufs, ks, e, ho, hK⟩ =>
+    ⟨σ, bufs, ks, e, ho, kidsT_imp hK (.cons (h j) (.cons (LpFrom.mono h m (j + 1)) .nil))⟩
+
 /-- **Raw leanPCS statement `i`'s slot is `coveragePlan`'s direct slot.** -/
 theorem rawPD_slot {i : ℕ} (hi : i < (hRawP s w).length) :
     (slotsOf (pPlan s w)).getD i 0 = (pPlan s w).directSlots.getD i 0 := by

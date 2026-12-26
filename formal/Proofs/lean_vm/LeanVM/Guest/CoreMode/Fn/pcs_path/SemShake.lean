@@ -22,7 +22,7 @@ body's `frameAddr`, and cell `PCS_BLK·r + PCS_SIB + j` of the run is the value 
 destination of level `r`'s `pcs_siblings` hint: frame run cells guaranteed at return (`FAW`,
 `faNeed`).
 
-* `shRunCell_sib`, `shRun_sib`: the run's cells of a level's sibling.
+* `shRun_sib`: the run's cells of a level's sibling.
 * `shake_semF`: the obligations of core data whose body is the template, of at most six levels, on a
   path whose events hold.
 -/
@@ -36,22 +36,11 @@ open LeanVM.Guest.CoreMode.Own.opening_queries (atom_of_mem_flatMap)
 
 public section
 
-/-- Cell `j < 3` of level `r`'s sibling in the run: the level's value `shC k r + j`. -/
-theorem shRunCell_sib {k levels r j : ℕ} (hr : r < levels) (hj : j < 3) :
-    shRunCell k levels (20 * r + 13 + j) = .n (shC k r + j) := by
-  have h1 : (20 * r + 13 + j) / 20 = r := by omega
-  have h2 : (20 * r + 13 + j) % 20 = 13 + j := by omega
-  unfold shRunCell
-  simp only [h1, h2]
-  rw [ite_eq_left hr, ite_eq_right (by omega), ite_eq_right (by omega),
-      ite_eq_left (Or.inl (by omega)),
-    Nat.add_sub_cancel_left]
-
 /-- The run holds that cell, at six levels or fewer. -/
 theorem shRun_sib {k levels r j : ℕ} (hl : levels ≤ 6) (hr : r < levels) (hj : j < 3) :
     (shRun k levels)[20 * r + 13 + j]? = some (.n (shC k r + j)) := by
   have hi : 20 * r + 13 + j < 133 := by omega
-  simp only [shRun, List.getElem?_map, List.getElem?_range hi, Option.map_some, shRunCell_sib hr hj]
+  simp only [shRun, List.getElem?_map, List.getElem?_range hi, Option.map_some, shRunCell_sib k hr hj]
 
 /-- Level `r`'s hint of its sibling's three cells is a statement of the body. -/
 theorem mem_shakeLevelsA_hint {k levels r : ℕ} (hr : r < levels) :

@@ -9,7 +9,9 @@ module
 public import LeanVM.Guest.B1.Pcs.FinalStatic
 public import LeanVM.Guest.B1.Pcs.GluedLeaves
 public import LeanVM.Guest.B1.Pcs.RoundsPlaced
-public import LeanVM.Guest.Budget.PcsCount
+public import LeanVM.Guest.Budget.PcsShape
+public import LeanVM.Guest.Count.StaticV
+public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.B1.Place.FfAt
 public import LeanVM.Guest.B1.Place.ArmKids
 public import LeanVM.Guest.B1.Place.ArmPtrs
@@ -364,8 +366,9 @@ theorem finalFolds_completeAt {Y Q : ℕ} (hY1 : 1 ≤ Y) (hY5 : Y ≤ 5) (hQ : 
 their fold cells and the final polynomial at `fmsgE`, it returns `0`. -/
 theorem pcs_final_folds_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest)
     (hok : H.Ok n) {Lin : Layout} {queriesE fmsgE : ℕ}
-    (hq : (queriesE, (finalPosW H n).take (levelQueries n (levelCount n - 1))) ∈ Lin)
-    (hf : (queriesE + qFold, H.folds (levelCount n - 1)) ∈ Lin)
+    (hq : (queriesE, (levelPosW H.Q n (levelCount n - 1)).take
+      (levelQueries n (levelCount n - 1))) ∈ Lin)
+    (hf : (queriesE + qFold, levelFoldsW (levelCount n - 1) H.alphas H.openings) ∈ Lin)
     (hmsg : (fmsgE, H.fold) ∈ Lin) :
     PlacedAt cert ((finalFoldsTable.map (·.2.1)).getD (residualVars n - 1) 0) Lin
       [ptr queriesE, ptr fmsgE, gen ^ levelQueries n (levelCount n - 1)] (Returns [0])
@@ -380,12 +383,14 @@ theorem pcs_final_folds_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : 
   swap
   · exact absurd hc Bool.false_ne_true
   next v hv =>
-  have hposl : ((finalPosW H n).take (levelQueries n (levelCount n - 1))).length =
+  have hposl : ((levelPosW H.Q n (levelCount n - 1)).take
+      (levelQueries n (levelCount n - 1))).length =
       levelQueries n (levelCount n - 1) := by
-    rw [List.length_take, finalPosW, List.length_map, List.length_range]
+    rw [List.length_take, levelPosW, List.length_map, List.length_range]
     exact Nat.min_eq_left hQsq
-  have hfl : (H.folds (levelCount n - 1)).length = levelQueries n (levelCount n - 1) := by
-    rw [FinalHonest.folds, List.length_map, hok.queries]
+  have hfl : (levelFoldsW (levelCount n - 1) H.alphas H.openings).length =
+      levelQueries n (levelCount n - 1) := by
+    rw [levelFoldsW, List.length_map, hok.queries]
   have hvan := vanish_cols (residualVars n) (by omega)
   have hvals : ∀ j < residualVars n, (osVals (lrVo (residualVars n)) (residualVars n)).getD j 0 =
       ofK ((subspaceRoots (residualVars n)).getD j 0) :=
@@ -396,14 +401,15 @@ theorem pcs_final_folds_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : 
   · rw [List.mem_singleton.mp hq']
     exact gen_pow_eq_ofK _
   · have hso : s < H.openings.length := by rw [hok.queries]; exact hs
-    have hsp : s < (finalPosW H n).length := by
-      rw [finalPosW, List.length_map, List.length_range]
+    have hsp : s < (levelPosW H.Q n (levelCount n - 1)).length := by
+      rw [levelPosW, List.length_map, List.length_range]
       exact lt_of_lt_of_le hs hQsq
-    have epos : ((finalPosW H n).take (levelQueries n (levelCount n - 1))).getD s 0 =
-        eOfNat (H.pos (levelDepth n (levelCount n - 1)) s) := by
+    have epos : ((levelPosW H.Q n (levelCount n - 1)).take
+        (levelQueries n (levelCount n - 1))).getD s 0 =
+        eOfNat (sqPos H.Q (levelDepth n (levelCount n - 1)) s) := by
       rw [List.getD_eq_getElem _ _ (by rw [hposl]; exact hs), List.getElem_take]
-      simp only [finalPosW, List.getElem_map, List.getElem_range]
-    rw [epos, FinalHonest.folds, List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hso),
+      simp only [levelPosW, List.getElem_map, List.getElem_range]
+    rw [epos, levelFoldsW, List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hso),
       List.getElem_map]
     have hch := hok.check s hs
     rw [List.getD_eq_getElem _ _ hso, ← lanesOf_base] at hch

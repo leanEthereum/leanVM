@@ -33,7 +33,7 @@ a callee with a demand, and the loop returns its levels' layouts.
   `levelsDem_drop`: their entries by level;
 * `openLoop0Pre`, `loop0Val`, `loop0_holds`: the body before its tail call and the honest
   valuation at a counter, on which the body holds whatever its callees are;
-* **`openLoop0_complete`**, `openLoop0_placed`: on a chain of accepted levels from level `i ≥ 1`,
+* **`openLoop0_complete`**: on a chain of accepted levels from level `i ≥ 1`,
   the loop is complete, by a tree of the shape `levelsShp n Hs.length i` that pops the levels'
   Merkle hints and is exact at every node, within the shape's words.
 -/
@@ -162,7 +162,8 @@ three entries, the out-of-domain point's buffer, the query records' and the run 
 permutation. -/
 noncomputable def levelOutL (cert : FnId → V → ℕ) (H : LevelHonest) (n i fp : ℕ) (wins : List E) : Layout :=
   [(levelOodAt i fp, H.oodW (levelVars n i)),
-    (levelQueriesAt i fp, levelQueriesW (levelPosW H n i) wins H.marks (H.folds i)),
+    (levelQueriesAt i fp, levelQueriesW (levelPosW (H.Q (levelVars n i)) n i) wins
+      (levelMarksW H.openings) (levelFoldsW i H.alphas H.openings)),
     (levelFsAt cert i fp, cellsList (H.S6 (levelVars n i) (levelSqueezes n i)))]
 
 /-- **The returned layouts of the levels `Hs` from level `i`**, in order, level `i + j` entered at
@@ -365,16 +366,6 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
   have hbody : fn.body = openLoop0Pre ++
       [.callIf o0Cond fn_idx% «pcs_open_loop0» loop0TailArgs, .ret []] := by
     rw [hb, openLoop0Body_pre]
-  have hB : (Hs.length + 1) * Deployed.fs fn_idx% «pcs_open_loop0» +
-      Deployed.fs (tailKey fn_idx% «pcs_open_loop0») =
-      Deployed.fs fn_idx% «pcs_open_loop0» + if decide (0 < Hs.length) = true then
-        Hs.length * Deployed.fs fn_idx% «pcs_open_loop0» + Deployed.fs (tailKey fn_idx% «pcs_open_loop0»)
-      else Deployed.fs (tailKey fn_idx% «pcs_open_loop0») := by
-    by_cases h0 : 0 < Hs.length
-    · rw [ite_eq_left (decide_eq_true h0), Nat.succ_mul]
-      omega
-    · rw [ite_eq_right (by simpa using h0), show Hs.length = 0 by omega]
-      simp
   -- the level, its tree's predicate by its name
   have hkd : CompleteAtDem Deployed.fs cert 16 fn_idx% «pcs_level__L0_L5» (fun _ ↦ Lin)
       (levelArgs chainE levelsE ptE sqE i) (LevelDemOut cert H n i (chainE + pcsLv * i) curE)
@@ -382,7 +373,8 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
     have h' := ht.1.1
     rw [levelShp, Shp.Holds] at h'
     exact Or.inl ⟨(name_of_flatShape h').trans (ite_eq_right hi0), ht⟩) le_rfl
-  rw [hB]
+  rw [loop_frames (c := Hs.length) (more := decide (0 < Hs.length)) _ _ fun h ↦
+    Nat.eq_zero_of_not_pos (of_decide_eq_false h)]
   refine CompleteAtLRDem.monoV (loop_stepDemOK (fs := Deployed.fs) (cert := cert) hf openLoop0_isLoop
     16 (fun _ ↦ Lin) (loop0Args n chainE levelsE ptE sqE i) hbody openLoop0Pre_flat
     openLoop0Pre_noLoadIte (fun _ _ ↦ []) (fun _ _ ↦ [])
@@ -412,15 +404,8 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
         rw [List.length_cons, levelsShp, Shp.Holds] at h'
         exact Or.inr ⟨name_of_flatShape h', ht⟩) fun _ hx ↦ hx)
     (· ≤ Deployed.fs fn_idx% «pcs_open_loop0» + a + r)
-    (fun x h1 h2 y hy ↦ by
-      by_cases h0 : 0 < Hs.length
-      · have := h1 (decide_eq_true h0)
-        show Deployed.fs fn_idx% «pcs_open_loop0» + y + x ≤ _
-        omega
-      · have hx := h2 (decide_eq_false h0)
-        have := hlast (List.eq_nil_of_length_eq_zero (by omega))
-        show Deployed.fs fn_idx% «pcs_open_loop0» + y + x ≤ _
-        omega)
+    (fun x h1 h2 y hy ↦ loop_words h1 h2 (fun h ↦ hlast (List.eq_nil_of_length_eq_zero
+      (Nat.eq_zero_of_not_pos (of_decide_eq_false h)))) hy)
     (fun _ _ _ _ _ ↦ [])
     (fun _ fps _ _ rest ↦ levelDem cert H n i (chainE + pcsLv * i) curE (fps.headD 0) ++
       if decide (0 < Hs.length) = true then rest.2 else [])
@@ -514,16 +499,9 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
       exact ⟨rfl, rfl, fun _ ↦ ⟨loop0_args i _ _ chainE levelsE ptE, ho1.symm⟩, trivial⟩
     · -- the tail call is entered unless this is the last level
       show gen ^ i * word 2 0 + gen ^ (levelCount n - 1) ≠ 0 ↔ decide (0 < Hs.length) = true
-      rw [word_gen, ← pow_succ, decide_eq_true_iff]
-      constructor
-      · intro hne
-        by_contra h0
-        rw [show i + 1 = levelCount n - 1 by omega] at hne
-        exact hne (e_add_self _)
-      · intro h0 heq
-        have := gen_pow_inj (a := i + 1) (b := levelCount n - 1) (by omega) (by omega)
-          (e_add_eq_zero_iff.mp heq)
-        omega
+      rw [word_gen, loop_guard (i := i) (m := levelCount n - 1) (by omega) (by omega),
+        decide_eq_true_iff]
+      omega
     · -- the tail call's words
       show [gen ^ i * word 2 0, _, _, _, _, _] = loop0Args n chainE levelsE ptE sqE (i + 1)
       rw [word_gen, ← pow_succ]
@@ -550,14 +528,7 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
         loop0TailArgs]).flatMap (flEvs σ)) = _ :=
       ((flat_parts σ _ hflat).2.2.2.1).trans (openLoop0_walkCalls σ)
     -- the two callees' trees, by their names
-    have hkv : Tree.KidsValid coreProgram rd σ (calls ((openLoop0Pre ++ [Stmt.callIf o0Cond
-        fn_idx% «pcs_open_loop0» loop0TailArgs]).flatMap (flEvs σ))) ks := by
-      obtain ⟨fn', hf', -, es, vs, hw'', -, -, hkv⟩ := id hv
-      rw [hf, Option.some.injEq] at hf'
-      subst hf'
-      rw [hw, Out.ret.injEq] at hw''
-      rw [← hw''.1] at hkv
-      exact hkv
+    have hkv := kidsValid_of_node hf hv hw
     rw [hcalls] at hkv hKT
     match ks, hkv, hKT with
     | [k0, k1], hkv, hKT =>
@@ -657,26 +628,6 @@ theorem openLoop0_complete {n : ℕ} (h32 : n ≤ 32)
       exact hr'.symm
     · refine le_trans hx (le_of_eq ?_)
       simp only [Bool.cond_true, Nat.add_zero, Nat.add_assoc]
-
-/-- **`pcs_open`'s loop over the levels, entered** (`openLoop0_complete`): a callee with a
-demand, within the words `v` of its shape. -/
-theorem openLoop0_placed {n : ℕ} (h32 : n ≤ 32)
-    (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k →
-      PcsLevelPlaced cert H n k)
-    {sqE chainE levelsE ptE : ℕ} {Hs : List LevelHonest} {i : ℕ} {S : KeccakState} {g : E}
-    {root : Digest320} {F : FinalHonest} (hne : Hs ≠ []) (hi0 : i ≠ 0)
-    (hch : ChainC n i S g root Hs F) {fsE curE : ℕ} {Lin : Layout} {v : ℕ}
-    (hsq : (sqE, expTabAllWords) ∈ Lin)
-    (hstart : (chainE + pcsLv * i, [ptr fsE, ptr curE, g, (rootScalars root).1,
-      (rootScalars root).2]) ∈ Lin)
-    (hfs : (fsE, cellsList S) ∈ Lin)
-    (hfix : ∀ q ∈ levelsFix n levelsE ptE i curE Hs, q ∈ Lin)
-    (hv : (levelsShp n Hs.length i).eval true wcertOf Deployed.fs = some v) :
-    CompleteAtDem Deployed.fs cert 16 fn_idx% «pcs_open_loop0» (fun _ ↦ Lin)
-      (loop0Args n chainE levelsE ptE sqE i) (Loop0Out cert n chainE i curE Hs)
-      (PlacedT (levelsShp n Hs.length i) (levelsHints Hs)) v :=
-  completeAt_ofLRDem (openLoop0_complete h32 hlev Hs i S g root F hne hi0 hch fsE curE Lin v hsq
-    hstart hfs hfix hv) fun _ hx ↦ hx
 
 end
 end LeanVM.Guest.B1.Pcs

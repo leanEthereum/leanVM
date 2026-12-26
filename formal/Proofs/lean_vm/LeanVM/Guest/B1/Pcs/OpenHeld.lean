@@ -71,7 +71,8 @@ theorem lo_get (n : ℕ) {Hs : List LevelHonest} {fps : List ℕ} {winss : List 
         some (levelOodAt j (fps.getD j 0), Hs[j].oodW (levelVars n j)) ∧
       (levelsOutL cert n 0 Hs fps winss)[3 * j + 1]? =
         some (levelQueriesAt j (fps.getD j 0),
-          levelQueriesW (levelPosW Hs[j] n j) (winss.getD j []) Hs[j].marks (Hs[j].folds j)) ∧
+          levelQueriesW (levelPosW (Hs[j].Q (levelVars n j)) n j) (winss.getD j [])
+            (levelMarksW Hs[j].openings) (levelFoldsW j Hs[j].alphas Hs[j].openings)) ∧
       (levelsOutL cert n 0 Hs fps winss)[3 * j + 2]? =
         some (levelFsAt cert j (fps.getD j 0),
           cellsList (Hs[j].S6 (levelVars n j) (levelSqueezes n j))) := by

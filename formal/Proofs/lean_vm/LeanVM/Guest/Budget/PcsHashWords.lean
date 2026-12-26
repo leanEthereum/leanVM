@@ -7,7 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Budget.PcsCount
+public import LeanVM.Guest.Budget.Shape
+public import LeanVM.Guest.Count.StaticV
+public import LeanVM.Guest.Count.Fast
+public import LeanVM.Guest.B1.Lmax
 public import LeanVM.Guest.B1.Pcs.Tail
 public import LeanVM.Guest.B1.Pcs.HashShape
 public import LeanVM.Guest.B1.Pcs.Interface

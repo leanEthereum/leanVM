@@ -88,19 +88,21 @@ factors is `n_g`. -/
 theorem power_pathExact : PathExactFn fn% «pcs_power» := by
   refine pathExact_of_sites power_sites fun rd σ es vs hw hes a ha _ ↦ ?_
   rw [List.mem_singleton.mp ha]
+  obtain ⟨w0, w1, w2, w3, w4, w5, w6, w7, w8⟩ := power_consts
   have h : Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (fn% «pcs_power»).body False (fun _ ↦ True) :=
     holdsList_of_walk _ (by rw [hw]; exact ⟨fun e he ↦ ⟨hes e he, fun _ _ _ _ ↦ trivial⟩, trivial⟩)
   rw [show (fn% «pcs_power»).body = Fn.«pcs_power».core.body from rfl,
     Fn.«pcs_power».core.body] at h
-  obtain ⟨-, b0, o0, c0, t0, f0, -, -, -, -, -, -,
-    b1, o1, c1, t1, f1, r1, -, -, -, -, -, -, -,
-    b2, o2, c2, t2, f2, r2, -, -, -, -, -, -, -,
-    b3, o3, c3, t3, f3, r3, -, -, -, -, -, -, -,
-    b4, o4, c4, t4, f4, r4, -, -, -, -, -, -, -,
-    b5, o5, c5, t5, f5, r5, -, -, -, -, -, -, -,
-    b6, o6, c6, t6, f6, r6, -, -, -, -, -, -, -,
-    b7, o7, c7, t7, f7, r7, -, -, -, -, -, -, -,
-    b8, o8, c8, t8, f8, r8, -, -, -, -, -, -, -, ha, -⟩ := h
+  -- a pattern a round: `obtain` slows with its pattern's length
+  obtain ⟨-, b0, o0, c0, t0, f0, -, -, -, -, -, -, h⟩ := h
+  obtain ⟨b1, o1, c1, t1, f1, r1, -, -, -, -, -, -, -, h⟩ := h
+  obtain ⟨b2, o2, c2, t2, f2, r2, -, -, -, -, -, -, -, h⟩ := h
+  obtain ⟨b3, o3, c3, t3, f3, r3, -, -, -, -, -, -, -, h⟩ := h
+  obtain ⟨b4, o4, c4, t4, f4, r4, -, -, -, -, -, -, -, h⟩ := h
+  obtain ⟨b5, o5, c5, t5, f5, r5, -, -, -, -, -, -, -, h⟩ := h
+  obtain ⟨b6, o6, c6, t6, f6, r6, -, -, -, -, -, -, -, h⟩ := h
+  obtain ⟨b7, o7, c7, t7, f7, r7, -, -, -, -, -, -, -, h⟩ := h
+  obtain ⟨b8, o8, c8, t8, f8, r8, -, -, -, -, -, -, -, ha, -⟩ := h
   simp only [Atom.Holds] at b0 b1 b2 b3 b4 b5 b6 b7 b8 o0 o1 o2 o3 o4 o5 o6 o7 o8 c0 c1 c2 c3 c4 c5
   simp only [Atom.Holds] at c6 c7 c8 t0 t1 t2 t3 t4 t5 t6 t7 t8 f0 f1 f2 f3 f4 f5 f6 f7 f8 r1 r2 r3
   simp only [Atom.Holds] at r4 r5 r6 r7 r8 ha
@@ -109,16 +111,7 @@ theorem power_pathExact : PathExactFn fn% «pcs_power» := by
     exacts [b0.symm, b1.symm, b2.symm, b3.symm, b4.symm, b5.symm, b6.symm, b7.symm, b8.symm]
   · rw [← e_add_eq_zero_iff.mp ha, r8, r7, r6, r5, r4, r3, r2, r1, f8, f7, f6, f5, f4, f3, f2, f1,
       f0, t8, t7, t6, t5, t4, t3, t2, t1, t0, o8, o7, o6, o5, o4, o3, o2, o1, o0, c8, c7, c6, c5,
-      c4, c3, c2, c1, c0, word_one,
-      word_gpowM_one (e := 2 ^ 0) (c := 3) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 1) (c := 5) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 2) (c := 17) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 3) (c := 257) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 4) (c := 65537) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 5) (c := 4294967297) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 6) (c := 26) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 7) (c := 324) (by norm_num) (by decide +kernel),
-      word_gpowM_one (e := 2 ^ 8) (c := 69648) (by norm_num) (by decide +kernel)]
+      c4, c3, c2, c1, c0, word_one, w0, w1, w2, w3, w4, w5, w6, w7, w8]
     simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
 
 /-- **`pcs_power` is exact on every valid tree.** -/

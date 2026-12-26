@@ -163,16 +163,17 @@ def subB (env : List (ℕ × ℕ)) (c : CCell) (r : CRun) : Bool :=
   | some j, some lo, some hi => Nat.ble lo j && Nat.blt j hi && Nat.blt hi cap
   | _, _, _ => false
 
-/-- Every cell of the first run is one of the second's: one stride, the first run's bounds shifted
-into the second's. -/
+/-- Every cell of the first run is one of the second's, the second's stride dividing the first's:
+cell `j` of the first is cell `t + (S / S') j` of the second. An empty first run passes. -/
 def subRB (env : List (ℕ × ℕ)) (q r : CRun) : Bool :=
-  Nat.beq q.stride r.stride &&
+  Nat.beq (Nat.mod q.stride r.stride) 0 &&
     match stepOf env q.base r.base r.stride, expI env q.lo, expI env q.hi, expI env r.lo,
         expI env r.hi with
     | some t, some ql, some qh, some rl, some rh =>
-      Nat.ble rl (Nat.add ql t) && Nat.ble (Nat.add qh t)
-          rh && Nat.blt ql cap && Nat.blt qh cap && Nat.blt rl cap &&
-        Nat.blt rh cap
+      Nat.blt ql cap && Nat.blt qh cap && Nat.blt rl cap && Nat.blt rh cap &&
+        (Nat.ble qh ql ||
+          (Nat.ble rl (Nat.add t (Nat.mul (Nat.div q.stride r.stride) ql)) &&
+            Nat.blt (Nat.add t (Nat.mul (Nat.div q.stride r.stride) (Nat.sub qh 1))) rh))
     | _, _, _, _, _ => false
 
 /-- Two cells have one address: the unlisted bases equal, the listed parts' exponents equal. -/

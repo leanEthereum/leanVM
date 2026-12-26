@@ -12,7 +12,9 @@ public import LeanVM.Guest.B1.Pcs.Placed
 public import LeanVM.Guest.B1.Pcs.PairFns
 public import LeanVM.Guest.B1.Pcs.Ood
 public import LeanVM.Guest.B1.KeccakGkr.WinTab
-public import LeanVM.Guest.Budget.PcsCount
+public import LeanVM.Guest.Budget.PcsShape
+public import LeanVM.Guest.Count.StaticV
+public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.Budget.PcsLeafWords
 import Mathlib.Data.List.GetD
 

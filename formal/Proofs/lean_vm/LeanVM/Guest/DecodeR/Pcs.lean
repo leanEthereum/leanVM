@@ -476,10 +476,6 @@ theorem walkFramesR_eq (hpw : ∀ t < pcsPathReads, pw.getD t 0 = σ (.n (pcsPat
       (fun t ht ↦ pcsWindowWords_at hk ht) (le_refl _)
 
 omit hls in
-theorem partLevels_le (a : ℕ) : partLevels a ≤ qw := by
-  unfold partLevels; split_ifs <;> decide
-
-omit hls in
 theorem pcsPathVal_14 (hc3 : 3 ≤ c) (hb : ppB (c - 3) ≠ 0) :
     pcsPathVal c w 14 = ppPartV (ppB (c - 3)) (ppMergeX (c - 3) w) := by
   unfold pcsPathVal

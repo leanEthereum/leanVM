@@ -87,7 +87,7 @@ end
 public section
 
 /-- `littleEndianLane` reads only its eight bytes. -/
-private theorem leLane_congr {b b' : List UInt8} {i i' : Nat}
+theorem leLane_congr {b b' : List UInt8} {i i' : Nat}
     (h : ∀ k < 8, b.getD (8 * i + k) 0 = b'.getD (8 * i' + k) 0) :
     littleEndianLane b i = littleEndianLane b' i' := by
   unfold littleEndianLane

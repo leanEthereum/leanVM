@@ -48,17 +48,6 @@ open LeanPcs
 
 @[expose] public section
 
-/-- A statement of a flat block with calls: an atom, a call, a dispatch, or a `match` of atom arms.
--/
-def flatCb : Stmt → Bool
-  | .atom _ => true
-  | .call _ _ _ => true
-  | .dispatch _ _ _ _ => true
-  | .match_ _ arms => arms.all fun a ↦ a.all fun s ↦ match s with
-    | .atom _ => true
-    | _ => false
-  | _ => false
-
 /-- A block ends with `ret []`. -/
 def endsRet (ss : List Stmt) : Bool :=
   match ss.getLast? with
@@ -78,20 +67,6 @@ public section
 variable {σ : Val}
 
 /-! ## Flat blocks -/
-
-theorem flatC_of_all {ss : List Stmt} (h : ss.all flatCb = true) : FlatC ss := fun s hs ↦ by
-  have hb := List.all_eq_true.mp h s hs
-  cases s with
-  | atom a => exact .inl ⟨a, rfl⟩
-  | match_ x arms =>
-    refine .inr (.inl ⟨x, arms, rfl, fun arm ha t ht ↦ ?_⟩)
-    have ht' := List.all_eq_true.mp (List.all_eq_true.mp hb arm ha) t ht
-    cases t <;> first | exact ⟨_, rfl⟩ | cases ht'
-  | call f a r => exact .inr (.inr (.inl ⟨f, a, r, rfl⟩))
-  | dispatch x fs a r => exact .inr (.inr (.inr ⟨x, fs, a, r, rfl⟩))
-  | ite c z nz => cases hb
-  | callIf c f a => cases hb
-  | ret vs => cases hb
 
 theorem of_endsRet {ss : List Stmt} (h : endsRet ss = true) : ss = ss.dropLast ++ [.ret []] := by
   unfold endsRet at h

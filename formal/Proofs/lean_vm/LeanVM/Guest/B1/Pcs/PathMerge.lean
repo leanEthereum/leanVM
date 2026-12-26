@@ -20,6 +20,8 @@ A path of tie `3 + d` parts from the path before `d` levels below the cap's leav
 
 * `ppParted_sound`: `pcs_parted`, the positions part at that bit, and the returned word is
   `g^(the window's bits above b)`;
+* `range_pows`, `owner_chain`: the hinted owner is an earlier path, its record the one read, whose
+  rest is at most `d`;
 * `MergeTies`, `ppMerge_ties`: what `pcs_merge` checks before it hashes. The load through the
   windows pointer of the record before gives a path before, from which the position parts. The
   hinted owner is an earlier path, by the range check against `xi · g⁻¹`. Its record is the one at
@@ -150,6 +152,73 @@ theorem ppMerge_parts {d w : ℕ} (hB : BlockOkC C rd σ (ppMergeT d w)) :
   obtain ⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, -⟩, -⟩, -⟩ := hB
   exact ⟨h0, h1, h2, h3, h4⟩
 
+/-- **A range check's words**, on a memory of at most `2^32` words: its value is `g^i` and its bound
+`g^(i + j)`, `i, j < 2^32`. -/
+theorem range_pows (hκ : κ ≤ 32) (hrd : rd = L.read) {x y t1 t2 k : E}
+    (h : LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2) :
+    ∃ i j, i < 2 ^ 32 ∧ j < 2 ^ 32 ∧ x = gen ^ i ∧ k = gen ^ (i + j) := by
+  rw [hrd] at h
+  have hκ64 : κ < 64 := by omega
+  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
+  obtain ⟨⟨hx, h1⟩, hxy, ⟨hy, h2⟩⟩ := h
+  rw [addressOfIndex, pow_zero, mul_one] at h1 h2
+  obtain ⟨i, hi, -⟩ := (read_some_iff hκ64 L _ _).mp h1
+  obtain ⟨j, hj, -⟩ := (read_some_iff hκ64 L _ _).mp h2
+  have ex : x = gen ^ (i : ℕ) := by rw [eq_ofK_limb hx, hi, gen_pow_eq_ofK]
+  have ey : y = gen ^ (j : ℕ) := by rw [eq_ofK_limb hy, hj, gen_pow_eq_ofK]
+  exact ⟨i, j, lt_of_lt_of_le i.isLt h32, lt_of_lt_of_le j.isLt h32,
+      ex, by rw [hxy, ex, ey, pow_add]⟩
+
+/-- **The owner of a merged path**, from its checks: the path's counter is `g^n`, `n < 2^34`, the
+hinted owner `g^o` an earlier path, `o < n`, its record the one read, whose rest is at most `d`. -/
+theorem owner_chain (hκ : κ ≤ 32) (hrd : rd = L.read) {d w : ℕ} (hw4 : w ≤ 4)
+    (hd : d < qw * w) (hO : BlockOkC C rd σ (ppOwnerT d w)) :
+    ∃ n o rest, n < 2 ^ 34 ∧ σ ppXi = gen ^ n ∧ o < n ∧ σ (.n (ppOwner d)) = gen ^ o ∧
+      σ (.n (ppOrec d)) = pathRecPtr (σ ppLinks) o ∧
+      LoadHolds rd (σ (.n (ppOrec d))) recRest (gen ^ rest) ∧ rest ≤ d := by
+  have h24 : qw * w ≤ 24 := by rw [qw_eq]; omega
+  unfold ppOwnerT ppOwnerHint ppOwnerA at hO
+  rw [blockOkC_append] at hO
+  obtain ⟨hOa, -⟩ := hO
+  -- the owner, an earlier path
+  have o1 : σ (.n (ppOwner d + 1)) = oqGInv :=
+    hOa.atom (a := .const (.n (ppOwner d + 1)) oqGInv) (by simp)
+  have o2 : σ (.n (ppOwner d + 2)) = σ ppXi * σ (.n (ppOwner d + 1)) :=
+    hOa.atom (a := .mul (.n (ppOwner d + 2)) ppXi (.n (ppOwner d + 1))) (by simp)
+  have orc := hOa.atom (a := .rangeCheck (.n (ppOwner d)) (.n (ppOwner d + 3))
+    (.n (ppOwner d + 4)) (.n (ppOwner d + 5)) (.n (ppOwner d + 2))) (by simp)
+  obtain ⟨o, j, ho, hj, hown, hk⟩ := range_pows hκ hrd orc
+  have hxi : σ ppXi = gen ^ (o + j + 1) := by
+    rw [pow_succ, ← hk, o2, o1, mul_oqGInv_mul_gen]
+  -- its record
+  have o6 : σ (.n (ppOwner d + 6)) = word 2 0 :=
+    hOa.atom (a := .const (.n (ppOwner d + 6)) (word 2 0)) (by simp)
+  have o7 : σ (.n (ppOwner d + 7)) = σ (.n (ppOwner d)) * σ (.n (ppOwner d + 6)) :=
+    hOa.atom (a := .mul (.n (ppOwner d + 7)) (.n (ppOwner d)) (.n (ppOwner d + 6))) (by simp)
+  have o8 : σ (.n (ppOwner d + 8)) = σ (.n (ppOwner d + 7)) * σ (.n (ppOwner d + 7)) :=
+    hOa.atom (a := .mul (.n (ppOwner d + 8)) (.n (ppOwner d + 7)) (.n (ppOwner d + 7))) (by simp)
+  have o9 : σ (.n (ppOwner d + 9)) = σ (.n (ppOwner d + 8)) * σ (.n (ppOwner d + 8)) :=
+    hOa.atom (a := .mul (.n (ppOwner d + 9)) (.n (ppOwner d + 8)) (.n (ppOwner d + 8))) (by simp)
+  have o10 : σ (.n (ppOwner d + 10)) = σ (.n (ppOwner d + 9)) * σ (.n (ppOwner d + 9)) :=
+    hOa.atom (a := .mul (.n (ppOwner d + 10)) (.n (ppOwner d + 9)) (.n (ppOwner d + 9)))
+      (by simp)
+  have o11 : σ (.n (ppOrec d)) = σ ppLinks * σ (.n (ppOwner d + 10)) :=
+    hOa.atom (a := .mul (.n (ppOrec d)) ppLinks (.n (ppOwner d + 10))) (by simp)
+  have horec : σ (.n (ppOrec d)) = pathRecPtr (σ ppLinks) o := by
+    rw [o11, o10, o9, o8, o7, o6, word_gen, hown, pathRecPtr, show pcsRec = 8 from rfl]
+    ring
+  -- its rest is at most `d`
+  have o12 : σ (.n (ppOwner d + 12)) = word (2 ^ d) 0 :=
+    hOa.atom (a := .const (.n (ppOwner d + 12)) (word (2 ^ d) 0)) (by simp)
+  have orest : LoadHolds rd (σ (.n (ppOrec d))) recRest (σ (.n (ppOwner d + 13))) :=
+    hOa.atom (a := .load (.n (ppOwner d + 13)) (.n (ppOrec d)) recRest) (by simp)
+  have orc2 := hOa.atom (a := .rangeCheck (.n (ppOwner d + 13)) (.n (ppOwner d + 14))
+    (.n (ppOwner d + 15)) (.n (ppOwner d + 16)) (.n (ppOwner d + 12))) (by simp)
+  obtain ⟨e, he, hre⟩ := rangeCheck_lt hκ hrd (c := d + 1) (by omega) orc2
+    (by rw [o12, word_two_pow (by omega), pow_succ])
+  rw [hre] at orest
+  exact ⟨o + j + 1, o, e, by omega, hxi, by omega, hown, horec, orest, by omega⟩
+
 /-- **`pcs_merge`'s checks before its hashes.** -/
 theorem ppMerge_ties (hκ : κ ≤ 32) (hrd : rd = L.read) {d w cd : ℕ} (hw4 : w ≤ 4)
     (hd : d < qw * w) (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (ppMergeT d w)) {j : ℕ}
@@ -176,51 +245,18 @@ theorem ppMerge_ties (hκ : κ ≤ 32) (hrd : rd = L.read) {d w cd : ℕ} (hw4 :
   obtain ⟨hparts, hup, hbit⟩ := ppParted_sound hia ha hbq hcd8 hP hpre.split hpre.pos
     (hpre.inTree _ (List.getElem_mem hk)) hW (hprec.winsRun l1)
   rw [hlev] at hparts
-  -- the owner, an earlier path
-  unfold ppOwnerT ppOwnerHint ppOwnerA at hO
-  rw [blockOkC_append] at hO
-  obtain ⟨hOa, hOp⟩ := hO
-  have o1 : σ (.n (ppOwner d + 1)) = oqGInv :=
-    hOa.atom (a := .const (.n (ppOwner d + 1)) oqGInv) (by simp)
-  have o2 : σ (.n (ppOwner d + 2)) = σ ppXi * σ (.n (ppOwner d + 1)) :=
-    hOa.atom (a := .mul (.n (ppOwner d + 2)) ppXi (.n (ppOwner d + 1))) (by simp)
-  have orc := hOa.atom (a := .rangeCheck (.n (ppOwner d)) (.n (ppOwner d + 3))
-    (.n (ppOwner d + 4)) (.n (ppOwner d + 5)) (.n (ppOwner d + 2))) (by simp)
-  obtain ⟨o, hoj, hown⟩ := rangeCheck_lt hκ hrd hpre.lt orc
-    (by rw [o2, o1, hpre.hxi, mul_oqGInv_mul_gen])
+  -- the owner: an earlier path, its record, which hashes the parting level
+  obtain ⟨n, o, e, hn, hxi, hoj, hown, horec, orest, he⟩ := owner_chain hκ hrd hw4 hd hO
+  rw [gen_pow_inj (by omega) hpre.lt (hxi.symm.trans hpre.hxi)] at hoj
   have hol : o < ws.length := by rw [hpre.len]; exact hoj
-  -- its record
-  have o6 : σ (.n (ppOwner d + 6)) = word 2 0 :=
-    hOa.atom (a := .const (.n (ppOwner d + 6)) (word 2 0)) (by simp)
-  have o7 : σ (.n (ppOwner d + 7)) = σ (.n (ppOwner d)) * σ (.n (ppOwner d + 6)) :=
-    hOa.atom (a := .mul (.n (ppOwner d + 7)) (.n (ppOwner d)) (.n (ppOwner d + 6))) (by simp)
-  have o8 : σ (.n (ppOwner d + 8)) = σ (.n (ppOwner d + 7)) * σ (.n (ppOwner d + 7)) :=
-    hOa.atom (a := .mul (.n (ppOwner d + 8)) (.n (ppOwner d + 7)) (.n (ppOwner d + 7))) (by simp)
-  have o9 : σ (.n (ppOwner d + 9)) = σ (.n (ppOwner d + 8)) * σ (.n (ppOwner d + 8)) :=
-    hOa.atom (a := .mul (.n (ppOwner d + 9)) (.n (ppOwner d + 8)) (.n (ppOwner d + 8))) (by simp)
-  have o10 : σ (.n (ppOwner d + 10)) = σ (.n (ppOwner d + 9)) * σ (.n (ppOwner d + 9)) :=
-    hOa.atom (a := .mul (.n (ppOwner d + 10)) (.n (ppOwner d + 9)) (.n (ppOwner d + 9)))
-      (by simp)
-  have o11 : σ (.n (ppOrec d)) = σ ppLinks * σ (.n (ppOwner d + 10)) :=
-    hOa.atom (a := .mul (.n (ppOrec d)) ppLinks (.n (ppOwner d + 10))) (by simp)
-  have horec : σ (.n (ppOrec d)) = pathRecPtr (σ ppLinks) o := by
-    rw [o11, o10, o9, o8, o7, o6, word_gen, hown, pathRecPtr, show pcsRec = 8 from rfl]
-    ring
   have hprecO : PathRecOf rd w cd (σ (.n (ppOrec d))) ws[o] (folds.getD o 0) := by
     rw [horec]
     exact hpre.recs o hol
-  -- it hashes the parting level: its rest is at most `d`
-  have o12 : σ (.n (ppOwner d + 12)) = word (2 ^ d) 0 :=
-    hOa.atom (a := .const (.n (ppOwner d + 12)) (word (2 ^ d) 0)) (by simp)
-  have orest : LoadHolds rd (σ (.n (ppOrec d))) recRest (σ (.n (ppOwner d + 13))) :=
-    hOa.atom (a := .load (.n (ppOwner d + 13)) (.n (ppOrec d)) recRest) (by simp)
-  have orc2 := hOa.atom (a := .rangeCheck (.n (ppOwner d + 13)) (.n (ppOwner d + 14))
-    (.n (ppOwner d + 15)) (.n (ppOwner d + 16)) (.n (ppOwner d + 12))) (by simp)
-  obtain ⟨e, he, hre⟩ := rangeCheck_lt hκ hrd (c := d + 1) (by omega) orc2
-    (by rw [o12, word_two_pow (by omega), pow_succ])
-  rw [hprecO.rest_eq orest] at hre
-  have hrest := gen_pow_inj (by omega) (by omega) hre
+  have hrest := gen_pow_inj (by omega) (by omega) (hprecO.rest_eq orest)
   -- the position parts from its position
+  unfold ppOwnerT ppOwnerA at hO
+  rw [blockOkC_append] at hO
+  obtain ⟨hOa, hOp⟩ := hO
   have owins : LoadHolds rd (σ (.n (ppOrec d))) recWins (σ (.n (ppOwins d))) :=
     hOa.atom (a := .load (.n (ppOwins d)) (.n (ppOrec d)) recWins) (by simp)
   obtain ⟨hpartsO, -, -⟩ := ppParted_sound hia ha hbq hcd8 hOp hpre.split hpre.pos

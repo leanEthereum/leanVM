@@ -95,21 +95,6 @@ theorem lkLoops_passed : ∀ p ∈ CoreMode.FnReg.lkLoops, p.1 ∈ passedFns := 
 
 variable {r : PRef}
 
-/-- A loop of `pcs_open` on a record at `shape · g^PCS_HEAD` is at that record's size. -/
-theorem loopAt_size {rd : Reader} {σ : Val} {n n' l : ℕ} {shape : E} (hq : LoopAt rd σ n' l)
-    (hsz : SizeAt rd shape n) (h3 : σ (.n 3) = shape * gen ^ pcsHead) : n' = n := by
-  obtain ⟨shape', hsz', -, -, -, h3'⟩ := hq
-  obtain rfl : shape' = shape :=
-      mul_right_cancel₀ (Value.gen_pow_ne_zero pcsHead) (h3'.symm.trans h3)
-  obtain ⟨h16, h32, ⟨-, -, hr1⟩, -⟩ := hsz
-  obtain ⟨h16', h32', ⟨-, -, hr2⟩, -⟩ := hsz'
-  have h16a : 16 ≤ n := h16
-  have h16b : 16 ≤ n' := h16'
-  have h32a : n ≤ 32 := h32
-  have h32b : n' ≤ 32 := h32'
-  have e : n' - 6 = n - 6 := gen_pow_inj (by omega) (by omega) (loadHolds_unique hr2 hr1)
-  omega
-
 /-! ## The steps -/
 
 /-- **The stream cursor passes down an entered call**, the stream `M` its caller's value `stream` where the
@@ -126,7 +111,7 @@ theorem cursorM_step (hS : ShapeSound) (hr : r.Ok) {I J : Inst} {fI : FnId} {σI
   have hh := K.hh
   obtain ⟨i, hci⟩ := K.hci
   obtain ⟨⟨hl0, he0, hp0, hn0⟩, -⟩ := open_loops
-  obtain ⟨⟨hno, hnl1, hnl0, hnf, -⟩, ⟨hpl1, hpl0, -, hpf, hpy⟩, -⟩ := shape_params
+  obtain ⟨⟨-, hnl1, hnl0, hnf, -⟩, ⟨-, hpl0, -⟩, -⟩ := shape_params
   obtain ⟨c0, -, cl1, cl0, -, cf, -⟩ := shape_callers
   obtain ⟨-, -, hsites, -, -⟩ := open_cur
   -- the stream, by the caller
@@ -147,34 +132,21 @@ theorem cursorM_step (hS : ShapeSound) (hr : r.Ok) {I J : Inst} {fI : FnId} {σI
     rcases gl_caller hfI hw K.hc c0 hcf with h | ⟨rfl, -⟩
     · obtain rfl := List.mem_singleton.mp h
       obtain rfl := hopen rfl
-      obtain rfl : fnI = fn% «pcs_open» := Option.some.inj (hfI.symm.trans (find% «pcs_open»))
+      obtain rfl := K.fn (find% «pcs_open»)
       obtain ⟨n, hsz, -⟩ := open_size hS hr hI hIt
-      have hch := open_chain hr hI hIt hsz
-      have hb := (open_site K).1.2
-      rw [hcf, bne_self_eq_false, Bool.false_or] at hb
-      obtain ⟨n', hq⟩ := open_loop hS hr K hb (find% «pcs_open_loop0») hp0 hl0 he0 hJt
       have hs := Res.calls_sites hsites hw c K.hc
       simp only [openChainB, Bool.and_eq_true] at hs
       obtain ⟨⟨-, hs2⟩, -⟩ := hs
       rw [hcf, bne_self_eq_false, Bool.false_or] at hs2
-      unfold openLoopB at hb
       split at hs2
       · rename_i a2 ha2
-        split at hb
-        · rename_i a0 a1 a3 ha0 ha1 ha3
-          simp only [Bool.and_eq_true] at hb
-          have h3 : σ (.n 3) = σI openShape * gen ^ pcsHead := by
-            rw [K.words hJt (find% «pcs_open_loop0») (k := 3) (by rw [hp0]; rfl) ha3,
-              prodIs_sound hb.2 (open_atoms K), pow_zero, mul_one]
-          have h2 : σ (.n 2) = σI openChain := by
-            rw [K.words hJt (find% «pcs_open_loop0») (k := 2) (by rw [hp0]; rfl) ha2,
-                Memory.vBeq_iff.mp hs2]
-          obtain rfl : n' = n := loopAt_size hq hsz h3
-          exact ⟨n', 1, le_rfl, hq, by rw [h2]; exact hch⟩
-        · cases hb
+        refine ⟨n, 1, le_rfl,
+          open_loop hr K hsz ((open_site K).2.1 hcf) (find% «pcs_open_loop0») hp0 hl0 he0 hJt, ?_⟩
+        rw [K.words hJt (find% «pcs_open_loop0») (k := 2) (by rw [hp0]; rfl) ha2,
+          Memory.vBeq_iff.mp hs2]
+        exact open_chain hr hI hIt hsz
       · cases hs2
-    · obtain rfl : fnI = fn% «pcs_open_loop0» :=
-        Option.some.inj (hfI.symm.trans (find% «pcs_open_loop0»))
+    · obtain rfl := K.fn (find% «pcs_open_loop0»)
       obtain ⟨q0, -, -, -⟩ := hloop rfl
       obtain ⟨n, l, h1, hq, hch⟩ := q0 σI bufsI kidsI hIt
       obtain ⟨i0, p0, prest, hps, hargs, hi0, -⟩ := loop_tail_hdr hr hfI hl0 hn0 hI hIt hw hh hci hcf
@@ -188,41 +160,29 @@ theorem cursorM_step (hS : ShapeSound) (hr : r.Ok) {I J : Inst} {fI : FnId} {σI
     have hcf := K.callee hJt
     obtain rfl := K.caller hcf cl1 (find% «pcs_level__L1_L6») hnl1
     obtain rfl := hopen rfl
-    obtain rfl : fnI = fn% «pcs_open» := Option.some.inj (hfI.symm.trans (find% «pcs_open»))
+    obtain rfl := K.fn (find% «pcs_open»)
     obtain ⟨n, hsz, -⟩ := open_size hS hr hI hIt
-    have hch := open_chain hr hI hIt hsz
     have hlv := (SizeAt.levels hsz).1
-    have hb := (open_site K).1.1
-    rw [hcf, bne_self_eq_false, Bool.false_or] at hb
     have hs := Res.calls_sites hsites hw c K.hc
     simp only [openChainB, Bool.and_eq_true] at hs
     obtain ⟨⟨hs1, -⟩, -⟩ := hs
     rw [hcf, bne_self_eq_false, Bool.false_or] at hs1
-    unfold openLevelB at hb
     split at hs1
     · rename_i a ha
-      split at hb
-      · rename_i a' ha'
-        refine ⟨n, ⟨σI openShape, hsz, by omega, ?_⟩, ?_⟩
-        · rw [K.words hJt (find% «pcs_level__L1_L6») hpl1 ha', prodIs_sound hb (open_atoms K),
-            levelShapePtr]
-          ring
-        · rw [K.words hJt (find% «pcs_level__L1_L6») level1_cur.2 ha, Memory.vBeq_iff.mp hs1]
-          have := hch 0 (by omega)
-          rwa [Nat.mul_zero, pow_zero, mul_one] at this
-      · cases hb
+      refine ⟨n, open_level K hsz hJt, ?_⟩
+      rw [K.words hJt (find% «pcs_level__L1_L6») level1_cur.2 ha, Memory.vBeq_iff.mp hs1]
+      have := open_chain hr hI hIt hsz 0 (by omega)
+      rwa [Nat.mul_zero, pow_zero, mul_one] at this
     · cases hs1
   · -- a level between, from the levels' loop
     intro σ bufs kids hJt
     have hcf := K.callee hJt
     obtain rfl := K.caller hcf cl0 (find% «pcs_level__L0_L5») hnl0
-    obtain rfl : fnI = fn% «pcs_open_loop0» :=
-        Option.some.inj (hfI.symm.trans (find% «pcs_open_loop0»))
+    obtain rfl := K.fn (find% «pcs_open_loop0»)
     obtain ⟨q0, -, -, -⟩ := hloop rfl
     obtain ⟨n, l, h1, hq, hch⟩ := q0 σI bufsI kidsI hIt
-    have hb := Res.calls_sites loop0_sites hw c K.hc
-    have hb2 := Res.calls_sites loop0_cur.1 hw c K.hc
-    rw [hcf, bne_self_eq_false, Bool.false_or] at hb hb2
+    have hb := K.site loop0_sites hcf
+    have hb2 := K.site loop0_cur.1 hcf
     have hlt : l + 1 < levelCount n := by
       obtain ⟨-, -, h, -⟩ := hq
       exact h
@@ -243,45 +203,27 @@ theorem cursorM_step (hS : ShapeSound) (hr : r.Ok) {I J : Inst} {fI : FnId} {σI
     have hcf := K.callee hJt
     obtain rfl := K.caller hcf cf (find% «pcs_final») hnf
     obtain rfl := hopen rfl
-    obtain rfl : fnI = fn% «pcs_open» := Option.some.inj (hfI.symm.trans (find% «pcs_open»))
+    obtain rfl := K.fn (find% «pcs_open»)
     obtain ⟨n, hsz, -⟩ := open_size hS hr hI hIt
-    have hch := open_chain hr hI hIt hsz
     have hlv := SizeAt.levels hsz
-    have hat := open_atoms K
-    have hb := (open_site K).2.2
-    rw [hcf, bne_self_eq_false, Bool.false_or] at hb
+    obtain ⟨hla, hy⟩ := open_final K hsz hJt
     have hs := Res.calls_sites hsites hw c K.hc
     simp only [openChainB, Bool.and_eq_true] at hs
     obtain ⟨-, hs3⟩ := hs
     rw [hcf, bne_self_eq_false, Bool.false_or] at hs3
-    unfold openFinalB at hb
     split at hs3
     · rename_i a0 ha0
-      split at hb
-      · rename_i a y ha hy
-        simp only [Bool.and_eq_true] at hb
-        obtain ⟨hb1, hb2⟩ := hb
-        obtain ⟨w, hw1, hw2⟩ := prodLoadIs_sound hb1 hat
-        have hmid := loadHolds_unique hw1 (SizeAt.head hsz).1
-        obtain ⟨w', hw1', hw2'⟩ := prodLoadIs_sound hs3 hat
-        have hmid' := loadHolds_unique hw1' (SizeAt.head hsz).1
-        obtain ⟨m, hm⟩ : ∃ m, levelCount n = m + 2 := ⟨levelCount n - 2, by omega⟩
-        have hlast := hch (levelCount n - 1) (by omega)
-        refine ⟨n, ⟨σI openShape, hsz, by omega, ?_⟩, ?_, ?_⟩
-        · rw [K.words hJt (find% «pcs_final») hpf ha, hw2, hmid, levelShapePtr, hm]
-          simp only [Nat.add_sub_cancel, show m + 2 - 1 = m + 1 from rfl]
+      obtain ⟨w, hw1, hw2⟩ := prodLoadIs_sound hs3 (open_atoms K)
+      have e : σI openChain * (gen ^ (levelCount n - 2)) ^ pcsLv * gen ^ pcsLv =
+          σI openChain * gen ^ (pcsLv * (levelCount n - 1)) := by
+        have hk : (levelCount n - 2) * pcsLv + pcsLv = pcsLv * (levelCount n - 1) := by
+          rw [show levelCount n - 1 = levelCount n - 2 + 1 by omega]
           ring
-        · rw [K.words hJt (find% «pcs_final») hpy hy]
-          exact loadHolds_unique (loadIs_sound hb2 hat) (SizeAt.head hsz).2
-        · have e : σI openChain * (gen ^ (levelCount n - 2)) ^ pcsLv * gen ^ pcsLv =
-              σI openChain * gen ^ (pcsLv * (levelCount n - 1)) := by
-            have hk : (levelCount n - 2) * pcsLv + pcsLv = pcsLv * (levelCount n - 1) := by
-              rw [show levelCount n - 1 = levelCount n - 2 + 1 by omega]
-              ring
-            rw [← pow_mul, mul_assoc, ← pow_add, hk]
-          rw [K.words hJt (find% «pcs_final») final_cur.2 ha0, hw2', hmid', e]
-          exact hlast
-      · cases hb
+        rw [← pow_mul, mul_assoc, ← pow_add, hk]
+      refine ⟨n, hla, hy, ?_⟩
+      rw [K.words hJt (find% «pcs_final») final_cur.2 ha0, hw2,
+        loadHolds_unique hw1 (SizeAt.head hsz).1, e]
+      exact open_chain hr hI hIt hsz (levelCount n - 1) (by omega)
     · cases hs3
 
 /-- **The stream cursor at every instance and every word passed down to it as its stream**, given `pcs_shape`'s

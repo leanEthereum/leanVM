@@ -9,7 +9,7 @@ import LeanVM.ToMathlib.List
 # The rebuilt openings of a raw leanPCS statement within their bounds
 
 The readers that rebuild a level's openings from its walked paths (`Guest/DecodeR/Pcs.lean`)
-compiled, under `ReadOK`: the layer `Pcs.FullOwed` of `PcsOwed.lean`.
+compiled, under `ReadOK`.
 
 * the cap's siblings of a path: `capDownR_le` (`capNodeM` a level), `capPathR_le` (the power of `g`
   of the position above the cap), `withCapR_le` (`capTopM` a path);
@@ -17,8 +17,7 @@ compiled, under `ReadOK`: the layer `Pcs.FullOwed` of `PcsOwed.lean`.
   openings before it by the lists' lengths), `fullFromP_le` (after any openings);
 * one opening a sampled query: `queryMarksR_le`, from any query;
 * the sizes: `withCapR_length`, `withCapR_fit`, `fullFromP_length`, `fullFromP_fit`,
-  `queryMarksR_length`, `queryMarksR_fit`;
-* **`fullOwed`**: `Pcs.FullOwed`.
+  `queryMarksR_length`, `queryMarksR_fit`.
 -/
 
 namespace LeanVM.Ram.Price.Dec.Pcs
@@ -366,40 +365,6 @@ theorem queryMarksR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (full : Array Opening
     rw [Nat.succ_mul]
     link_norm
     link_omega
-
-/-! ## The layer -/
-
-/-- **The rebuilt openings' prices and sizes.** -/
-theorem fullOwed : FullOwed where
-  withCap := by
-    intro _ _ _ _ _ _ _ h cap _ _ hpd _ hws _
-    exact withCapR_le h cap hpd _ hws
-  capLength := by
-    intro _ d L cap pd cd ws
-    exact withCapR_length d L cap pd cd ws
-  capFit := by
-    intro _ d L cap pd cd _ hws
-    exact withCapR_fit d L cap pd cd hws
-  fullFrom := by
-    intro _ hd _ _ hl ps hps _
-    have := fullFromP_le hd hl ps [] fun p hp ↦ (hps p hp).1
-    rwa [List.length_nil, Nat.zero_add] at this
-  fullLength := by
-    intro _ _ _
-    rw [fullFromP_length, List.length_nil, Nat.zero_add]
-  fullFit := by
-    intro _ _ _ _ ps hps
-    exact fullFromP_fit ps [] (fun p hp ↦ (hps p hp).1) (by simp)
-  marks := by
-    intro _ _ _ _ _ _ _ h _ _ queries n hn
-    have hm : Guest.B1.qMark + 512 ≤ 2 ^ 14 := by decide
-    exact queryMarksR_le h _ queries n 0 (by omega)
-  marksLength := by
-    intro _ d L full queries n q
-    exact queryMarksR_length d L full queries n q
-  marksFit := by
-    intro _ d L _ h queries n q
-    exact queryMarksR_fit d L h queries n q
 
 end
 

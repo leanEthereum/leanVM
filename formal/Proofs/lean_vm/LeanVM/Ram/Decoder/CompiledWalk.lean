@@ -75,7 +75,7 @@ theorem flatMap_kToBytes (l : List K) : l.flatMap K.toBytes = ksBytesOnto l [] :
 /-! ## A phase's pruned bytes before the back, each part computed once -/
 
 /-- `levelF`, its siblings put before `acc` in turn, the rest of the level computed once. -/
-def levelFL : List (ℕ × Rep) → Bytes → Bytes × List (ℕ × Rep)
+def levelFL : List (ℕ × Rep 4) → Bytes → Bytes × List (ℕ × Rep 4)
   | [], acc => (acc, [])
   | [(i, r)], acc => (digestBytesOnto (r.2.headD default) acc, [(i / 2, r.1, r.2.tail)])
   | (i, r) :: (j, s) :: tl, acc =>
@@ -87,28 +87,28 @@ def levelFL : List (ℕ × Rep) → Bytes → Bytes × List (ℕ × Rep)
       (rest.1, (i / 2, r.1, r.2.tail) :: rest.2)
 termination_by l => l.length
 
-theorem levelFL_eq : ∀ (l : List (ℕ × Rep)) (acc : Bytes),
+theorem levelFL_eq : ∀ (l : List (ℕ × Rep 4)) (acc : Bytes),
     levelFL l acc = ((levelF l).1.reverse.flatten ++ acc, (levelF l).2)
   | [], acc => by rw [levelFL, levelF]; rfl
   | [(i, r)], acc => by
     rw [levelFL, levelF, digestBytesOnto_eq]
-    simp
+    simp [digestBytes_eq_merkle]
   | (i, r) :: (j, s) :: tl, acc => by
     by_cases h : i % 2 = 0 ∧ j = i + 1
     · rw [levelFL, levelF, ite_eq_left h, ite_eq_left h, levelFL_eq tl acc]
     · rw [levelFL, levelF, ite_eq_right h, ite_eq_right h, levelFL_eq ((j, s) :: tl),
         digestBytesOnto_eq]
-      simp
+      simp [digestBytes_eq_merkle]
 termination_by l => l.length
 
 /-- `siblingsF` before `acc`, a level's pass computed once. -/
-def siblingsFL : ℕ → List (ℕ × Rep) → Bytes → Bytes
+def siblingsFL : ℕ → List (ℕ × Rep 4) → Bytes → Bytes
   | 0, _, acc => acc
   | h + 1, reps, acc =>
     let lv := levelFL reps acc
     siblingsFL h lv.2 lv.1
 
-theorem siblingsFL_eq : ∀ (h : ℕ) (reps : List (ℕ × Rep)) (acc : Bytes),
+theorem siblingsFL_eq : ∀ (h : ℕ) (reps : List (ℕ × Rep 4)) (acc : Bytes),
     siblingsFL h reps acc = (siblingsF h reps).reverse.flatten ++ acc
   | 0, _, _ => rfl
   | h + 1, reps, acc => by

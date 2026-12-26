@@ -25,8 +25,8 @@ at each size from `PCS_MIN_VARIABLES`: the instructions of each opcode at the fr
 `Deployed.ωArm Deployed.xmssArmC op`, and the words at the frame sizes `Deployed.fs`. `pcsBaseT`, `pcsBaseW`: the
 same of a statement's check without its claims, and `pcsIterT` the weight of a frame of its loop.
 The kernel evaluates the shapes once (`kernel_lit`: `pcsOpenE`, `pcsOpenWE`, `pcsBaseE`,
-`pcsBaseWE`), through the certificates' lookups by index, and every shape has a bound
-(`pcsOpen_ok`, `pcsBase_ok`). `pcsStmtC`, `pcsClaimC`, `pcsStmtW` and
+`pcsBaseWE`), through the certificates' lookups by index, a table by size in one evaluation
+(`seqAll`), and every shape has a bound (`pcsOpen_ok`, `pcsBase_ok`). `pcsStmtC`, `pcsClaimC`, `pcsStmtW` and
 `pcsClaimW` are entries of such literals, so a bound that reads them unfolds them to numbers.
 
 * `statement_eval`: the bound of `statementShp ns` is the statement's and each claim's.
@@ -41,34 +41,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Gu
 open LeanVM.Guest.Data LeanVM.Guest.Budget LeanVM.Guest.B1.Pcs
 
 @[expose] public section
-
-/-! ## The certificates by index, for the kernel -/
-
-/-- `kvCert`, by the function's core index. -/
-noncomputable def kvCertFast (op : Opcode) (f : FnId) : Cert :=
-  match wNameIdx f with
-  | some j => kvCertJ op j
-  | none => kvCert op f
-
-theorem kvCertFast_eq : kvCertFast = kvCert := by
-  funext op f
-  unfold kvCertFast
-  rcases h : wNameIdx f with _ | j
-  · rfl
-  · dsimp only; rw [kvCert_idx (wNameIdx_spec h)]
-
-/-- `wcertOf`, by the function's core index. -/
-noncomputable def wcertFast (f : FnId) : Cert :=
-  match wNameIdx f with
-  | some j => wcertJ j
-  | none => wcertOf f
-
-theorem wcertFast_eq : wcertFast = wcertOf := by
-  funext f
-  unfold wcertFast
-  rcases h : wNameIdx f with _ | j
-  · rfl
-  · dsimp only; rw [wcertOf_of_idx (wNameIdx_spec h)]
 
 /-! ## The tables -/
 
@@ -111,12 +83,33 @@ private theorem getD_opcodes {β : Type} (f : Opcode → β) (d : β) (op : Opco
 private theorem opIdx_lt (op : Opcode) : LeanVM.Compiler.Complete.opIx op < 6 := by
   cases op <;> decide
 
+/-- `k o`, the bound of `o` evaluated first: the kernel computes `Nat.succ x` and gives the
+recursor's step the literal `x`. -/
+def seqBound {β : Type} (o : Option ℕ) (k : Option ℕ → β) : β :=
+  Option.rec (motive := fun _ ↦ β) (k none)
+    (fun x ↦ Nat.rec (motive := fun _ ↦ β) (k none) (fun v _ ↦ k (some v)) (Nat.succ x)) o
+
+/-- `k l`, each entry of `l` evaluated first, by `seq`. `kernel_lit` evaluates the entries of a
+list one by one, and the kernel shares nothing between two evaluations: a list whose entries read
+the same shapes and certificates is evaluated whole, as `seqAll seq l id`. -/
+def seqAll {α β : Type} (seq : α → (α → β) → β) : List α → (List α → β) → β
+  | [], k => k []
+  | a :: as, k => seq a fun a ↦ seqAll seq as fun as ↦ k (a :: as)
+
+private theorem seqBound_eq {β : Type} (o : Option ℕ) (k : Option ℕ → β) : seqBound o k = k o := by
+  cases o <;> rfl
+
+private theorem seqAll_eq {α β : Type} {seq : α → (α → β) → β} (h : ∀ a k, seq a k = k a) :
+    ∀ (l : List α) (k : List α → β), seqAll seq l k = k l
+  | [], _ => rfl
+  | a :: as, k => by rw [seqAll, h, seqAll_eq h as]
+
 /-- One claim with its opening: the bound of its shape, by opcode then by size. -/
 kernel_lit pcsOpenE : List (List (Option ℕ)) :=
-  opcodes.map fun op ↦ pcsRow false (kvCertFast op) (ωArmFast op)
+  seqAll (seqAll seqBound) (opcodes.map fun op ↦ pcsRow false (kvCertFast op) (ωArmFast op)) id
 
 /-- One claim with its opening: the bound of its shape's words, by size. -/
-kernel_lit pcsOpenWE : List (Option ℕ) := pcsRow true wcertFast fsFast
+kernel_lit pcsOpenWE : List (Option ℕ) := seqAll seqBound (pcsRow true wcertFast fsFast) id
 
 /-- A statement's check without its claims: the bound of its shape, by opcode. -/
 kernel_lit pcsBaseE : List (Option ℕ) :=
@@ -198,15 +191,16 @@ theorem openingShp_eval (op : Opcode) {n : ℕ} (hmin : pcsMinVars ≤ n) (hmax 
   have h := List.all_eq_true.mp (List.all_eq_true.mp pcsOpen_ok (LeanVM.Compiler.Complete.opIx op)
     (List.mem_range.mpr (opIdx_lt op))) (n - pcsMinVars)
     (List.mem_range.mpr (by rw [pcsSizes, List.length_range']; omega))
-  rw [← pcsOpenE_eq, getD_opcodes, pcsRow, getD_sizes _ _ hmin hmax, kvCertFast_eq,
-    ωArmFast_eq] at h
+  rw [← pcsOpenE_eq, seqAll_eq (seqAll_eq seqBound_eq), id_eq, getD_opcodes, pcsRow,
+    getD_sizes _ _ hmin hmax, kvCertFast_eq, ωArmFast_eq] at h
   exact evalIs_iff.mp h
 
 theorem openingShp_words {n : ℕ} (hmin : pcsMinVars ≤ n) (hmax : n ≤ pcsMaxVars) :
     (openingShp n).eval true wcertOf Deployed.fs = some (pcsOpenW.getD (n - pcsMinVars) 0) := by
   have h := List.all_eq_true.mp pcsOpenW_ok (n - pcsMinVars)
     (List.mem_range.mpr (by rw [pcsSizes, List.length_range']; omega))
-  rw [← pcsOpenWE_eq, pcsRow, getD_sizes _ _ hmin hmax, wcertFast_eq, fsFast_eq] at h
+  rw [← pcsOpenWE_eq, seqAll_eq seqBound_eq, id_eq, pcsRow, getD_sizes _ _ hmin hmax, wcertFast_eq,
+    fsFast_eq] at h
   exact evalIs_iff.mp h
 
 /-- A statement's check without its claims has its bound, the table's. -/

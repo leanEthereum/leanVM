@@ -196,24 +196,17 @@ theorem toBytes_eq_digits (a : K) : K.toBytes a = (digits8 (kToNat a)).map UInt8
   conv_lhs => rw [← ofBits_kToNat a]
   exact toBytes_ofBits_digits (kToNat_lt a)
 
-/-- A lane depends only on its eight bytes. -/
-theorem leLane_congr {a b : Bytes} (i : ℕ)
-    (h : ∀ k < 8, a.getD (8 * i + k) 0 = b.getD (8 * i + k) 0) :
-    littleEndianLane a i = littleEndianLane b i := by
-  unfold littleEndianLane
-  exact List.foldl_ext _ _ _ fun acc k hk ↦ by rw [h k (List.mem_range.mp hk)]
-
 /-- Zero bytes after a string change none of its lanes. -/
 theorem leLane_append_zeros (a : Bytes) (m i : ℕ) :
     littleEndianLane (a ++ List.replicate m 0) i = littleEndianLane a i := by
-  refine leLane_congr i fun k _ ↦ ?_
+  refine Node.leLane_congr fun k _ ↦ ?_
   simp only [List.getD_eq_getElem?_getD, List.getElem?_append, List.getElem?_replicate]
   split_ifs <;> simp_all
 
 /-- The first lane of a string of eight bytes or more is its first eight bytes'. -/
 theorem leLane_append_left {a : Bytes} (rest : Bytes) (ha : a.length = 8) :
     littleEndianLane (a ++ rest) 0 = littleEndianLane a 0 := by
-  refine leLane_congr 0 fun k hk ↦ ?_
+  refine Node.leLane_congr fun k hk ↦ ?_
   rw [Nat.mul_zero, Nat.zero_add, List.getD_append _ _ _ _ (by omega)]
 
 /-- **The lane of at most eight bytes** is their number's word. -/

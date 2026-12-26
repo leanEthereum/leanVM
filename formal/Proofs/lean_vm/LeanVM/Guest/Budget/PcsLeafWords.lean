@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Budget.PcsCount
+public import LeanVM.Guest.Budget.PcsShape
+public import LeanVM.Guest.Count.StaticV
+public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` and `param%` insert literals, so importers need not see the guest.
 import LeanVM.Guest.CoreMode.Fam.ParamRef

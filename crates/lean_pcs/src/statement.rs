@@ -14,16 +14,21 @@ pub const CLAIM_TAG: &[u8] = b"leanPCS-claim";
 /// The tag of a statement's hash.
 pub const STATEMENT_TAG: &[u8] = b"leanPCS-statement";
 
-/// SHAKE256-320 ([`crate::shake256_320`]) of `tag32 || x`, where `tag32` is the tag then zeros to 32 bytes, so that
-/// `x` starts on a word of the hash.
+/// The tag then zeros to 32 bytes.
 ///
 /// # Panics
 ///
 /// If the tag is longer than 32 bytes.
+#[doc(hidden)]
+pub fn tag32(tag: &[u8]) -> [u8; 32] {
+    let mut padded = [0; 32];
+    padded[..tag.len()].copy_from_slice(tag);
+    padded
+}
+
+/// SHAKE256-320 ([`crate::shake256_320`]) of `tag32(tag) || x` ([`tag32`]), so that `x` starts on a word of the hash.
 fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
-    let mut tag32 = [0; 32];
-    tag32[..tag.len()].copy_from_slice(tag);
-    crate::shake256_320(&[&tag32, x].concat()).0
+    crate::shake256_320(&[&tag32(tag), x].concat()).0
 }
 
 /// The statement of `claims`, in order and with duplicates: `h40("leanPCS-statement", c_1 || ... || c_k)`, where
@@ -45,7 +50,7 @@ pub fn statement<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Commitment, shake256_320};
+    use crate::{Commitment, hex, shake256_320};
     use verifier::E;
 
     /// The claim `0x0101 || root || 0 || i || 0`: one variable, the point `i`, zeros for `ood` and `value`.
@@ -120,9 +125,5 @@ mod tests {
         assert_eq!(statement(&[]), None);
         assert!(statement(&vec![first.clone(); MAX_CLAIMS_PER_STATEMENT]).is_some());
         assert_eq!(statement(&vec![first; MAX_CLAIMS_PER_STATEMENT + 1]), None);
-    }
-
-    fn hex(bytes: &[u8]) -> String {
-        bytes.iter().map(|b| format!("{b:02x}")).collect()
     }
 }

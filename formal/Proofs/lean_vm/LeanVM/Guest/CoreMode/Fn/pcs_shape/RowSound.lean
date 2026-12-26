@@ -163,21 +163,33 @@ theorem subRB_ok (h : EnvOk w env) {q r : CRun} (hs : subRB env q r = true) :
   unfold subRB at hs
   rw [Bool.and_eq_true] at hs
   obtain ⟨hst, hs⟩ := hs
-  have hst' : q.stride = r.stride := Nat.eq_of_beq_eq_true hst
+  have hmod : q.stride % r.stride = 0 := Nat.eq_of_beq_eq_true hst
+  have hS : q.stride = r.stride * (q.stride / r.stride) := by
+    have := Nat.div_add_mod q.stride r.stride
+    omega
   split at hs
   · rename_i t ql qh rl rh ht hql hqh hrl hrh
-    simp only [Bool.and_eq_true] at hs
-    obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := hs
-    have h1' : rl ≤ ql + t := Nat.le_of_ble_eq_true h1
-    have h2' : qh + t ≤ rh := Nat.le_of_ble_eq_true h2
+    simp only [Bool.and_eq_true, Bool.or_eq_true] at hs
+    obtain ⟨⟨⟨⟨h3, h4⟩, h5⟩, h6⟩, hb⟩ := hs
     rintro x ⟨ylo, yhi, j, e1, e2, hlo, hhi, rfl⟩
     rw [rep_expI h hql (lt_capE h3)] at e1
     rw [rep_expI h hqh (lt_capE h4)] at e2
     obtain rfl := Option.some.inj e1
     obtain rfl := Option.some.inj e2
-    refine ⟨rl, rh, j + t, rep_expI h hrl (lt_capE h5),
-        rep_expI h hrh (lt_capE h6), by omega, by omega, ?_⟩
-    rw [stepOf_ok h ht, hst', mul_assoc, ← gpow_add, ← Nat.mul_add, Nat.add_comm t j]
+    rcases hb with hb | ⟨h1, h2⟩
+    · have : qh ≤ ql := Nat.le_of_ble_eq_true hb
+      omega
+    · have h1' : rl ≤ t + q.stride / r.stride * ql := Nat.le_of_ble_eq_true h1
+      have h2' : t + q.stride / r.stride * (qh - 1) < rh := Eq.mp Nat.blt_eq h2
+      have hj1 : q.stride / r.stride * ql ≤ q.stride / r.stride * j := Nat.mul_le_mul_left _ hlo
+      have hj2 : q.stride / r.stride * j ≤ q.stride / r.stride * (qh - 1) :=
+        Nat.mul_le_mul_left _ (by omega)
+      refine ⟨rl, rh, t + q.stride / r.stride * j, rep_expI h hrl (lt_capE h5),
+          rep_expI h hrh (lt_capE h6),
+        by omega, by omega, ?_⟩
+      have e : r.stride * (t + q.stride / r.stride * j) = r.stride * t + q.stride * j := by
+        rw [Nat.mul_add, ← Nat.mul_assoc, ← hS]
+      rw [stepOf_ok h ht, mul_assoc, ← gpow_add, e]
   · cases hs
 
 theorem eqB_ok (h : EnvOk w env) {c c' : CCell} (hs : eqB env c c' = true) :

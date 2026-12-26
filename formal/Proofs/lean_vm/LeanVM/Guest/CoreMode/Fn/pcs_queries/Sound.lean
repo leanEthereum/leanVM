@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.pcs_queries.Data
 public import LeanVM.Guest.CoreMode.Fn.pcs_queries.Fam
-public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQAll
+public import LeanVM.Guest.CoreMode.Fn.pcs_queries.PqQDefs
 public import LeanVM.Guest.EndExecCoreFn
 import LeanVM.Guest.CoreMode.Fn.pcs_queries.SemLoop
 import LeanVM.Guest.CoreMode.Fn.pcs_queries.SemMain

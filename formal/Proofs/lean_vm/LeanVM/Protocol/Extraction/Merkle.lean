@@ -326,7 +326,7 @@ theorem climb_append (H : Bytes → Option Digest256) (node : Digest256) (q : �
 theorem climb_single (H : Bytes → Option Digest256) (c : Digest256) (q : ℕ) (s : Digest256) :
     climbWithHash H c q [s] =
       if q % 2 = 0 then H (digestBytes c ++ digestBytes s) else H (digestBytes s ++ digestBytes c) := by
-  simp only [climbWithHash]
+  simp only [climbWithHash, ← digestBytes_eq_merkle]
   split <;> cases H _ <;> rfl
 
 theorem div_two_pow_mod_two (q h : ℕ) : q / 2 ^ h % 2 = 0 ↔ q.testBit h = false := by

@@ -145,7 +145,7 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
       rfl
     have hI : ∀ c : Fin 13, cells13 ((shIns k r).map σ) c = (pairOdd d s).getD c 0 := fun c ↦ by
       rw [hins, cells13, List.getD_append _ _ _ _ (by rw [length_pairOdd]; exact c.isLt)]
-    obtain ⟨hd, htop⟩ := keccak_pairOdd hK rfl rfl rfl rfl rfl hI
+    obtain ⟨hd, htop⟩ := keccak_pair hK rfl rfl rfl rfl (stateOfCells_pairOdd hI)
     exact ⟨hsib, fun j hj ↦ by rw [← hout j (by omega)]; exact hd j hj,
       fun j hj ↦ by rw [← hout j hj]; exact htop j hj⟩
   · -- the node on the right
@@ -185,7 +185,7 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
       rfl
     have hI : ∀ c : Fin 13, cells13 ((shIns k r).map σ) c = (pairEven s d).getD c 0 := fun c ↦ by
       rw [hins, cells13, List.getD_append _ _ _ _ (by rw [length_pairEven]; exact c.isLt)]
-    obtain ⟨hd, htop⟩ := keccak_pairEven hK rfl rfl rfl rfl rfl hI
+    obtain ⟨hd, htop⟩ := keccak_pair hK rfl rfl rfl rfl (stateOfCells_pairEven hI)
     exact ⟨hsib, fun j hj ↦ by rw [← hout j (by omega)]; exact hd j hj,
       fun j hj ↦ by rw [← hout j hj]; exact htop j hj⟩
 
@@ -380,10 +380,6 @@ theorem shakeNodes_call {P : Program} {C : CallRel} {V : FrameMap} (hU : Unfolds
   exact ⟨_, hpar.symm, fun d hd r hr ↦ shakeNodes_holds h1 hbody hd hr⟩
 
 theorem partLevels_pos (a : ℕ) : 1 ≤ partLevels a := by
-  unfold partLevels
-  split_ifs <;> omega
-
-theorem partLevels_le (a : ℕ) : partLevels a ≤ 6 := by
   unfold partLevels
   split_ifs <;> omega
 

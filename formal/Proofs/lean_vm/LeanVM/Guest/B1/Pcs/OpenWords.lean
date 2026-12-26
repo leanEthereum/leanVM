@@ -276,7 +276,7 @@ theorem length_tailPoint (h16 : 16 ≤ n) (h32 : n ≤ 32) (h : ChainC n i S g r
     obtain rfl : i = levelCount n - 1 := by omega
     show (F.alphas ++ F.tail).length = _
     rw [List.length_append, hok.length_alphas, hok.length_tail, levelFold_pos (by omega),
-      LeanVM.Guest.B1.Pcs.levelVars_last h16]
+      (levelVars_last h16 h32).1]
   | @level i S g root H Hs F hi hS hg hr hok hx hrest ih =>
     have h5 : levelFold (i + 1) = 5 := by
       rw [levelFold, ite_eq_right (Nat.succ_ne_zero i)]
@@ -727,14 +727,15 @@ theorem levelQueries_le_pos (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCou
   rw [Nat.mul_comm] at h1
   omega
 
-theorem length_levelPosW (H : LevelHonest) (n i : ℕ) :
-    (levelPosW H n i).length = levelSqueezes n i * (192 / levelDepth n i) := by
+theorem length_levelPosW (Q : KeccakState) (n i : ℕ) :
+    (levelPosW Q n i).length = levelSqueezes n i * (192 / levelDepth n i) := by
   rw [levelPosW, List.length_map, List.length_range]
 
 /-- **A level's queries' positions head its query buffer**, as words. -/
 theorem LevelHonest.Ok.queries_slice (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     (hok : H.Ok n i) (wins : List E) :
-    SubAt (levelQueriesW (levelPosW H n i) wins H.marks (H.folds i)) 0
+    SubAt (levelQueriesW (levelPosW (H.Q (levelVars n i)) n i) wins (levelMarksW H.openings)
+      (levelFoldsW i H.alphas H.openings)) 0
       ((H.data n i).queries.map eOfNat) := by
   intro j hj
   have hl : ((H.data n i).queries.map eOfNat).length = H.openings.length := by
@@ -748,32 +749,35 @@ theorem LevelHonest.Ok.queries_slice (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
     exact hjo
   have hjp : j < levelSqueezes n i * (192 / levelDepth n i) :=
     lt_of_lt_of_le hjQ (levelQueries_le_pos h16 h32 hi)
-  have hk : j < (levelPosW H n i).length := by
+  have hk : j < (levelPosW (H.Q (levelVars n i)) n i).length := by
     rw [length_levelPosW]
     exact hjp
   have e : ((H.data n i).queries.map eOfNat)[j]? =
-      some (eOfNat (H.pos (levelVars n i) (levelDepth n i) j)) := by
+      some (eOfNat (sqPos (H.Q (levelVars n i)) (levelDepth n i) j)) := by
     show ((H.openings.map (·.leafIndex)).map eOfNat)[j]? = _
     rw [List.getElem?_map, List.getElem?_map, List.getElem?_eq_getElem hjo, Option.map_some,
       Option.map_some, ← hok.at_pos j hjQ, List.getD_eq_getElem _ _ hjo]
   rw [Nat.zero_add, ← List.getElem?_eq_getElem hj, e,
-    levelQueriesW_pos (levelPosW H n i) wins H.marks (H.folds i) hk, levelPosW]
+    levelQueriesW_pos (levelPosW (H.Q (levelVars n i)) n i) wins (levelMarksW H.openings)
+      (levelFoldsW i H.alphas H.openings) hk, levelPosW]
   exact getElem?_range_map _ hjp
 
 /-- **A level's folds sit in its query buffer from `Q_FOLD`**, whatever its windows' pointers. -/
 theorem LevelHonest.Ok.folds_slice (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     (hok : H.Ok n i) {wins : List E}
     (hw : wins.length = levelSqueezes n i * (192 / levelDepth n i)) :
-    SubAt (levelQueriesW (levelPosW H n i) wins H.marks (H.folds i)) qFold
+    SubAt (levelQueriesW (levelPosW (H.Q (levelVars n i)) n i) wins (levelMarksW H.openings)
+      (levelFoldsW i H.alphas H.openings)) qFold
       ((H.data n i).folds i) := by
   intro j hj
   have hfit := levelPos_fit h16 h32 hi
   have hQ := levelQueries_le_pos h16 h32 hi
-  have hml : H.marks.length = levelQueries n i := by
-    rw [LevelHonest.marks, List.length_map, List.length_range, hok.queries]
+  have hml : (levelMarksW H.openings).length = levelQueries n i := by
+    rw [levelMarksW, List.length_map, List.length_range, hok.queries]
   have h1 : qMark - qWins = qWins := by decide
   have h2 : qFold - qMark = qWins := by decide
-  rw [levelQueriesW_folds (levelPosW H n i) wins H.marks (H.folds i)
+  rw [levelQueriesW_folds (levelPosW (H.Q (levelVars n i)) n i) wins (levelMarksW H.openings)
+    (levelFoldsW i H.alphas H.openings)
     (by rw [length_levelPosW]; exact hfit) (by rw [h1, hw]; exact hfit)
     (by rw [h2, hml]; exact le_trans hQ hfit) (by decide) (by decide) j]
   exact List.getElem?_eq_getElem hj

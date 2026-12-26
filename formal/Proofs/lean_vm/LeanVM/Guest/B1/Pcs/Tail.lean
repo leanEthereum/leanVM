@@ -10,9 +10,8 @@ public import LeanVM.Guest.B1.Pcs.TailRef
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
-import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Family
 import LeanVM.KernelRfl
-import Mathlib.Tactic.IntervalCases
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Pcs.TailRef
 
@@ -20,8 +19,8 @@ meta import LeanVM.Guest.B1.Pcs.TailRef
 # The tails, linked
 
 `pcs_shake_tail__L{sel}`, `sel = j + 9 odd < PCS_TAILS`, is linked to `stailRef j odd`
-(`stail_linked`: one kernel evaluation of the link check a specialization, against a map computed
-when this module is elaborated).
+(`stail_linked`: one kernel evaluation of the specializations' link checks, each against a map
+computed when this module is elaborated).
 
 * `stailFns`: the specializations, by `sel`; `stailMaps`: their maps.
 * **`pcs_shake_tail_iff`**: from a record holding `S`, a specialization's core relation is `STailM`
@@ -71,28 +70,10 @@ noncomputable def stailMaps : List (Map TlName) :=
     st_map% 12, st_map% 13, st_map% 14, st_map% 15, st_map% 16, st_map% 17]
 
 /-- **Every `pcs_shake_tail__L{sel}` is linked to `stailRef`** at its `sel`. -/
-theorem stail_linked : ∀ s < pcsTails, ∃ fn, coreProgram.find? (stailFns.getD s 0) = some fn ∧
-    (stailMaps.getD s ⟨[]⟩).check fn (stailRef (tailJ s) (tailOdd s)) = true := by
-  intro s hs
-  interval_cases s
-  · exact ⟨_, find% «pcs_shake_tail__L0», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L1», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L2», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L3», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L4», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L5», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L6», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L7», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L8», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L9», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L10», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L11», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L12», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L13», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L14», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L15», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L16», by decide +kernel⟩
-  · exact ⟨_, find% «pcs_shake_tail__L17», by decide +kernel⟩
+private theorem stail_linked :
+    coreRunB (idxs% «pcs_shake_tail__L» 0 18) (stailFns.getD · 0)
+      (fun s fn ↦ (stailMaps.getD s ⟨[]⟩).check fn (stailRef (tailJ s) (tailOdd s))) = true := by
+  decide +kernel
 
 /-- **`pcs_shake_tail`'s core IR is its meaning**, at every specialization, from a record holding
 `S`. -/
@@ -100,7 +81,7 @@ theorem pcs_shake_tail_iff {s : ℕ} (hs : s < pcsTails) {rd : Reader} {st blk p
     {S : KeccakState} (hS : RecState rd st S) (rets : List E) :
     coreProgram.Rel rd (stailFns.getD s 0) [st, blk, pad] rets ↔
       STailM (tailJ s) (tailOdd s) rd S blk pad rets := by
-  obtain ⟨fn, hf, hl⟩ := stail_linked s hs
+  obtain ⟨fn, hf, hl⟩ := coreRunB_find stail_linked hs
   exact ((rel_iff_sem hf _ _).trans (Map.check_sem_iff hl _ _)).trans
     (stailRef_sem (Nat.le_of_lt_succ (Nat.mod_lt _ (by decide))) _ hS rets)
 
