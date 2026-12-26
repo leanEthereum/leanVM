@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.27.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.26.0...bindings-v0.27.0) (2026-12-26)
+
+
+### Features
+
+* **formal:** prove the pinned leanVM verifier on x86-64 and AArch64 ([#1094](https://github.com/leanEthereum/leanVM/issues/1094)) ([652b0d5](https://github.com/leanEthereum/leanVM/commit/652b0d5b70044988073c5ebb1ae542adae741809))
+* **protocol:** batch the bus slots and the KECCAK words with fewer challenges ([#1239](https://github.com/leanEthereum/leanVM/issues/1239)) ([345fad6](https://github.com/leanEthereum/leanVM/commit/345fad6194756e5e690261baa7dfc9cd1eb75e1a))
+* **protocol:** make the guest cheaper to prove ([#1258](https://github.com/leanEthereum/leanVM/issues/1258)) ([eb4376b](https://github.com/leanEthereum/leanVM/commit/eb4376b65a647e916d96cc12ddee3803f1796fa9))
+* **protocol:** replace table constraints with a bus interaction ([#1237](https://github.com/leanEthereum/leanVM/issues/1237)) ([e3869eb](https://github.com/leanEthereum/leanVM/commit/e3869eba4a948d1f9156583ae060de658f0733a7))
+* **protocol:** write the guest and its compiler in Lean ([#756](https://github.com/leanEthereum/leanVM/issues/756)) ([a6dbe02](https://github.com/leanEthereum/leanVM/commit/a6dbe02005b94faaf5a57adb9438e2455ae7bbfa))
+
 ## [0.26.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.25.0...bindings-v0.26.0) (2026-12-20)
 
 
