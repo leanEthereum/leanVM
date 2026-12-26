@@ -143,7 +143,7 @@ aggregation, 32 blobs
 
 ### leanPCS aggregation
 
-leanPCS is a polynomial commitment on leanVM's WHIR ([`crates/lean_pcs`](crates/lean_pcs)). The first block is the work before the aggregation, committing to each polynomial and opening it. The second wraps the 16 openings into one proof.
+Specification: [leanPCS](https://github.com/leanEthereum/leanPCS), at commit [`784e312`](https://github.com/leanEthereum/leanPCS/tree/784e312ef546aedc616c4bc0aff0b5a4304272fa).
 
 ```bash
 cargo leanvm-bench aggregate --pcs 16 --pcs-variables 20 --log-inv-rate 1 --repeat 3
