@@ -61,7 +61,7 @@ open LeanVM.Protocol.Compile (challengeOf)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir (lpTable lpKey lp_names zeroOf dqwName)
 open LeanVM.Guest.Lift
-open LeanVM.Guest.B1.VerifySub (ptr loadHolds_ptr_add cellsList_length)
+open LeanVM.Guest.B1.VerifySub (ptr loadHolds_ptr_add cellsList_length memL_entry)
 open LeanPcs
 
 @[expose] public section
@@ -75,7 +75,7 @@ theorem positionsArms_eq : pcsPositionsArms = positionsArms := by decide +kernel
 theorem oodArms_eq' : pcsSqueezeArms = oodArms := by decide +kernel
 
 /-- **Every level's squeezes' positions fit the records' first region**, one kernel check. -/
-theorem levelPos_fit_all : (List.range' 16 17).all (fun n ↦
+theorem levelPos_fit_all : sizes.all (fun n ↦
     (List.range (levelCount n)).all fun i ↦
       decide (levelSqueezes n i * (192 / levelDepth n i) ≤ qWins)) = true := by
   decide +kernel
@@ -83,7 +83,7 @@ theorem levelPos_fit_all : (List.range' 16 17).all (fun n ↦
 theorem levelPos_fit {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     levelSqueezes n i * (192 / levelDepth n i) ≤ qWins :=
   of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp levelPos_fit_all n
-    (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i (List.mem_range.mpr hi))
+    (mem_sizes h16 h32)) i (List.mem_range.mpr hi))
 
 /-- **The positions' arm, placed**, at level `i` of `2^n` words, within the bound `v` of its leaf
 in the level's shape: with `loop` the helper's loop, from the sponge `S0` behind `t0`, the squeezed
@@ -207,7 +207,7 @@ theorem pcs_positions_at (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 
   refine ⟨loop, fun S0 rE bufE sqE L hrun hpos hwins hsq ↦ ?_⟩
   refine h (fun j ↦ challengeOf (sqStates S0 j)) (ptr rE) S0 bufE (ptr sqE * gen ^ winTabAt) L
     (fun t _ ↦ by rw [Nat.add_comm]) (fun p k hk ↦ ?_) (fun p t ht ↦ ?_) (fun p o h8 h13 ↦ ?_)
-    (fun p rd _ hm ↦ ⟨ptrAt_of_reads (hm _ (hrun p)), winTabs_of_expTab (memL_reads hm (hsq p)),
+    (fun p rd _ hm ↦ ⟨ptrAt_of_reads (hm _ (hrun p)), winTabs_of_expTab (memL_entry hm (hsq p)),
       fun j hj k hk ↦ ?_⟩)
   · exact ⟨⟨_, hpos p, Nat.le_add_right _ _, by
         rw [List.length_map, List.length_range]; omega⟩,

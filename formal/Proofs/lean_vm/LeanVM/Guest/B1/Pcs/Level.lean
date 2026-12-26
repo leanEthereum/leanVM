@@ -109,12 +109,12 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   obtain ⟨-, -, -, haddr2, cTwo, mSq, hpd, hb⟩ := (holds_gcInlineT _ _ _ _ _ _).mp hgc
   simp only [Atom.Holds] at cTwo mSq
   -- the tail: `λ`, the tree, the record
-  simp only [levelTail, holdsList_append, holds_stLoadT, holds_challengeT, permA, addrT,
-    Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hb
-  obtain ⟨hst3, hk3, hch3, cOne, hiz, aLamSum, mInv, lCap, htc, lLo, cYInv, mLo, cY, mHi, aRoot,
-    qLo, lHi, qHi, gQueries, gLam, gLamInv, mLam2, hpw, mScale, gScale, gOod, haddr3, nFs, cFour,
-    mCur, nCur, mOod, aClaim, nClaim, nLo, nHi, hret⟩ := hb
-  simp only [Atom.Holds] at cOne aLamSum mInv lCap lLo cYInv mLo cY mHi aRoot qLo lHi qHi
+  simp only [levelTail, holdsList_append, holds_stLoadT, holds_challengeT, holds_pinT, permA,
+    addrT, Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hb
+  obtain ⟨hst3, hk3, hch3, cOne, hiz, aLamSum, mInv, lCap, htc, hpin, gQueries, gLam, gLamInv,
+    mLam2, hpw, mScale, gScale, gOod, haddr3, nFs, cFour, mCur, nCur, mOod, aClaim, nClaim, nLo,
+    nHi, hret⟩ := hb
+  simp only [Atom.Holds] at cOne aLamSum mInv lCap
   simp only [Atom.Holds] at gQueries gLam gLamInv mLam2 mScale gScale gOod nFs cFour mCur nCur
   simp only [Atom.Holds] at mOod aClaim nClaim nLo nHi
   refine ⟨hret.symm, fun S st hG hst hS hls hwt hsp ↦ ?_⟩
@@ -309,12 +309,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
     fun j hj ↦ by
       have := hpos j (hqlen ▸ hj)
       rwa [List.getD_eq_getElem _ _ hj] at this
-  have hrooteq : root = st.root := by
-    refine root_pin hst hroot lLo ?_ lHi qHi
-    have h := qLo
-    rw [aRoot, mLo, cYInv, mHi, cY, word_y_inv, word_y] at h
-    exact h
-  subst hrooteq
+  obtain rfl : root = st.root := root_pin hst hroot hpin
   have hphlen : phase.length = Q := by
     rw [← hqlen, ← hopens.index, List.length_map]
   -- what the level read and drew

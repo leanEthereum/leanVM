@@ -741,7 +741,7 @@ public theorem encode_decode_length_le (hD : DecoderObligations) {input : Public
     dsimp only [decKid] at h2
     rw [h2]
     exact hb
-  have hcap := guest_rawPcsCapped hD hv
+  have hcap := (guest_rawPcsCapped hD hv).1
   rw [hN] at hcap ⊢
   have h16 : pcsMaxOpenings = 16 := rfl
   exact (length_decoding_le _ _ _ _ _ hc hp hcap).trans (by unfold outBound; omega)

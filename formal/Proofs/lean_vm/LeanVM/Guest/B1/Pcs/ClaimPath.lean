@@ -22,10 +22,9 @@ import LeanVM.Guest.Data.Consts
 
 `pcs_claim`'s body has one `match`, on its first parameter, of seventeen arms of constants, and one
 branch, whose zero arm calls `pcs_odd_value` and whose other arm copies the last carry and the
-value. At a valuation whose selector is `g^r` and whose
-branch condition vanishes exactly when `b` holds, the body walks the flat list `claimPath r b`:
-the `match` replaced by its arm `r` (`Memory.selL`), the branch by its condition and its taken arm
-(`brPath`).
+value. At a valuation whose selector is `g^r` and whose branch condition vanishes exactly when `b`
+holds, the body walks the flat list `claimPath r b`: the `match` replaced by its arm `r`
+(`Memory.selL`), the branch by its condition and its taken arm (`brPath`).
 
 * `brPath`, `selL_brPath`, `walk_selBr`: a body with a selector and branches of one known
   condition walks its flat list;

@@ -197,32 +197,22 @@ theorem iterSum_getD : ∀ (l : List ℕ) (c : ℕ) (f : ℕ → ℕ),
       rw [show c + (i + 1) = c + 1 + i by omega] at this
       simpa using this]
 
-theorem hEx_lt {s : NodeStatement} {w : NodeWitness}
-    (hl : GuestLimits s w) (c : ℕ) : B1.Main.hEx w c < 2 ^ 23 := by
-  unfold B1.Main.hEx
-  by_cases hc : c < w.children.length
-  · rw [B1.Main.getD_map_lt _ _ _ hc]
-    exact (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).1
-  · rw [List.getD_eq_default _ _ (by simpa using hc)]
-    norm_num
+/-- An entry of a mapped list, `0` past its end, is below a positive bound on every entry. -/
+theorem getD_map_lt_of {α : Type} {l : List α} {f : α → ℕ} {B : ℕ} (hB : 0 < B) (h : ∀ x ∈ l, f x < B)
+    (c : ℕ) : (l.map f).getD c 0 < B := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map]
+  cases hc : l[c]? with
+  | none => exact hB
+  | some x => exact h x (List.mem_of_getElem? hc)
 
-theorem hEs_lt {s : NodeStatement} {w : NodeWitness}
-    (hl : GuestLimits s w) (c : ℕ) : B1.Main.hEs w c < 2 ^ 23 := by
-  unfold B1.Main.hEs
-  by_cases hc : c < w.children.length
-  · rw [B1.Main.getD_map_lt _ _ _ hc]
-    exact (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).2.1
-  · rw [List.getD_eq_default _ _ (by simpa using hc)]
-    norm_num
+theorem hEx_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) (c : ℕ) : B1.Main.hEx w c < 2 ^ 23 :=
+  getD_map_lt_of (by norm_num) (fun _ h => (hl.childClaimListsBelow2Pow23 _ h).1) c
 
-theorem hEp_lt {s : NodeStatement} {w : NodeWitness}
-    (hl : GuestLimits s w) (c : ℕ) : B1.Main.hEp w c < 2 ^ 23 := by
-  unfold B1.Main.hEp
-  by_cases hc : c < w.children.length
-  · rw [B1.Main.getD_map_lt _ _ _ hc]
-    exact (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).2.2
-  · rw [List.getD_eq_default _ _ (by simpa using hc)]
-    norm_num
+theorem hEs_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) (c : ℕ) : B1.Main.hEs w c < 2 ^ 23 :=
+  getD_map_lt_of (by norm_num) (fun _ h => (hl.childClaimListsBelow2Pow23 _ h).2.1) c
+
+theorem hEp_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) (c : ℕ) : B1.Main.hEp w c < 2 ^ 23 :=
+  getD_map_lt_of (by norm_num) (fun _ h => (hl.childClaimListsBelow2Pow23 _ h).2.2) c
 
 /-- **The honest children's loop's instructions of `op`**: on the tree `main`'s completeness gives it (`mainPredsH`'s `T5`), at most `kidStC op` per child and `ccS op` per child's claim or leanPCS statement. -/
 theorem kidSt_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}

@@ -136,33 +136,6 @@ theorem popsOf_of_wits (rd : Reader) (σ : Val) {ss : List Stmt}
         pops_of_atomWit rd σ (h' a (by simp)),
       ih fun b hb ↦ h' b (by simp [hb])]
 
-/-- The loads of a block: pointer and offset. -/
-def loadsOf (ss : List Stmt) : List (V × ℕ) := (atomsOf ss).filterMap atomLoad?
-
-/-- The `frameAddr`s of a block: pointer and first cell. -/
-def addrsOf (ss : List Stmt) : List (V × V) := (atomsOf ss).filterMap atomAddr?
-
-/-- The runs of a block: first cell and length. -/
-def runsOf (ss : List Stmt) : List (V × ℕ) := (atomsOf ss).filterMap atomRun?
-
-theorem mem_loadsOf {ss : List Stmt} {a : Atom} {q : V × ℕ} (ha : Stmt.atom a ∈ ss)
-    (hq : atomLoad? a = some q) : q ∈ loadsOf ss :=
-  List.mem_filterMap.mpr ⟨a, mem_atomsOf.mpr ha, hq⟩
-
-theorem mem_addrsOf {ss : List Stmt} {a : Atom} {q : V × V} (ha : Stmt.atom a ∈ ss)
-    (hq : atomAddr? a = some q) : q ∈ addrsOf ss :=
-  List.mem_filterMap.mpr ⟨a, mem_atomsOf.mpr ha, hq⟩
-
-theorem exists_of_mem_runsOf {ss : List Stmt} {q : V × ℕ} (hq : q ∈ runsOf ss) :
-    ∃ a, Stmt.atom a ∈ ss ∧ atomRun? a = some q := by
-  obtain ⟨a, ha, h⟩ := List.mem_filterMap.mp hq
-  exact ⟨a, mem_atomsOf.mp ha, h⟩
-
-theorem noAlloc_of_all {ss : List Stmt} (h : (atomsOf ss).all (fun a ↦ !atomAllocB a) = true)
-    {a : Atom} (ha : Stmt.atom a ∈ ss) : atomAllocB a = false := by
-  have := List.all_eq_true.mp h a (mem_atomsOf.mpr ha)
-  simpa using this
-
 /-! ## A valid tree of a block of atoms -/
 
 /-- **A valid tree of a function whose body is atoms and a return is one node**, at a valuation

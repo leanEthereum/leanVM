@@ -65,25 +65,6 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## Layouts and words -/
 
-/-- A word of a layout's entry, read at its pointer. -/
-theorem load_of_memL {rd : Reader} {L : Layout} (h : MemL rd L) {b : ℕ} {ws : List E}
-    (hq : (b, ws) ∈ L) {k : ℕ} (hk : k < ws.length) {v : E} (hv : ws.getD k 0 = v) :
-    LoadHolds rd (ofK (addressOfIndex b)) k v := by
-  rw [← hv, List.getD_eq_getElem _ _ hk]
-  exact h (b, ws) hq k hk
-
-/-- A load through the pointer `j` cells on is the load `j` offsets on. -/
-theorem load_ptr_add {rd : Reader} {b j k : ℕ} {w : E} :
-    LoadHolds rd (ofK (addressOfIndex (b + j))) k w ↔
-      LoadHolds rd (ofK (addressOfIndex b)) (j + k) w := by
-  rw [← ofK_addr_mul_gen_pow, loadHolds_mul_gen_pow]
-
-/-- A word of a layout's entry `j` cells past a pointer, read at the pointer. -/
-theorem load_of_memL_add {rd : Reader} {L : Layout} (h : MemL rd L) {b j : ℕ} {ws : List E}
-    (hq : (b + j, ws) ∈ L) {k : ℕ} (hk : k < ws.length) {v : E} (hv : ws.getD k 0 = v) :
-    LoadHolds rd (ofK (addressOfIndex b)) (j + k) v :=
-  load_ptr_add.mp (load_of_memL h hq hk hv)
-
 /-- A region of two layouts is one's or the other's. -/
 theorem regionL_of_append {L L' : Layout} {i : ℕ} (h : RegionL (L ++ L') i) :
     RegionL L' i ∨ RegionL L i := by

@@ -16,10 +16,11 @@ public import LeanVM.KernelRfl
 
 The function at position `j` is the one its index finds (`coreProgram_find?_at`), from
 `coreProgram[j]? = some f` and `f.id = n`. A proof that names a function writes `find% «f»`: the
-kernel alone reads the position, so no proof depends on it. The elaborator's `rfl` on
-`coreProgram[j]? = some f` walks the list to position `j` and fails at its recursion depth for a
-large `j`: never write it. A family of specializations checked against a template, at positions by
-stable names, uses `coreRunB` (`Common/Family.lean`).
+kernel alone reads the position, so no proof depends on it. The other form,
+`coreProgram_find?_at (j := idx% «f») rfl`, has the elaborator walk the list to position `j`: it
+builds at a small `j` and fails at the elaborator's recursion depth at a large one. A family of
+specializations checked against a template, at positions by stable names, uses `coreRunB`
+(`Common/Family.lean`).
 -/
 
 namespace LeanVM.Guest

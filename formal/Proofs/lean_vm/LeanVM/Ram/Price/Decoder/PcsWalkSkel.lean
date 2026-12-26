@@ -258,11 +258,11 @@ def levelsCheck (n : ℕ) : Bool :=
       l.foldGrindingBits ≤ 64) ∧
     ((levelsOf n).map (·.whir.fold)).sum ≤ 64 ∧ n - ((levelsOf n).map (·.whir.fold)).sum ≤ 5)
 
-theorem levelsCheck_all : (List.range' 16 17).all levelsCheck = true := by decide +kernel
+theorem levelsCheck_all : sizes.all levelsCheck = true := by decide +kernel
 
 /-- **The skeleton of an opening of `2^n` words, built**, for `16 ≤ n ≤ 32`. -/
 theorem skOpen_price_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : skOpenC.price n ≤ 6500000 := by
-  have hc := List.all_eq_true.mp levelsCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)
+  have hc := List.all_eq_true.mp levelsCheck_all n (mem_sizes h16 h32)
   rw [levelsCheck, decide_eq_true_eq] at hc
   obtain ⟨hlen, hsmall, hsum, hres⟩ := hc
   have hk : levelCount n ≤ 6 := by rwa [length_levelsOf] at hlen
@@ -314,11 +314,11 @@ def skOpenCheck (n : ℕ) : Bool :=
   decide ((skOpen n).length ≤ 320 ∧ (commitShapes (skOpen n)).length ≤ 5 ∧
     (queryShapes (skOpen n)).length ≤ 6) && (skOpen n).all opFitB
 
-theorem skOpenCheck_all : (List.range' 16 17).all skOpenCheck = true := by decide +kernel
+theorem skOpenCheck_all : sizes.all skOpenCheck = true := by decide +kernel
 
 /-- **The skeleton of an opening of `2^n` words fits**, for `16 ≤ n ≤ 32`. -/
 theorem skOpen_fit {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : SkelFit (skOpen n) := by
-  have hc := List.all_eq_true.mp skOpenCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)
+  have hc := List.all_eq_true.mp skOpenCheck_all n (mem_sizes h16 h32)
   rw [skOpenCheck, Bool.and_eq_true, decide_eq_true_eq] at hc
   obtain ⟨⟨h1, h2, h3⟩, h4⟩ := hc
   exact ⟨h1, h2, h3, fun op hop ↦ opFit_of_opFitB (List.all_eq_true.mp h4 op hop)⟩

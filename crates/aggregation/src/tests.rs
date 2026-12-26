@@ -2815,7 +2815,11 @@ fn pcs_open_refuses_forgeries(n: usize) {
     assert_eq!(pcs_leaf_refusal(&leaf, &|_| {}), None, "n = {n}");
     let entries = |name: &str| leaf.0.0.iter().find(|(stream, _)| stream == name).unwrap().1.clone();
     let refuses = |what: &str, forge: &dyn Fn(&mut Hints)| {
-        assert!(pcs_leaf_refusal(&leaf, forge).is_some(), "n = {n}: {what}");
+        let refused = pcs_leaf_refusal(&leaf, forge).unwrap_or_else(|| panic!("n = {n}: {what}"));
+        assert!(
+            !refused.contains("witness"),
+            "n = {n}: {what}: a check refuses: {refused}"
+        );
     };
     // Every scalar the opening reads; the zero padding past them is not read.
     for at in 0..stream_len(n) {

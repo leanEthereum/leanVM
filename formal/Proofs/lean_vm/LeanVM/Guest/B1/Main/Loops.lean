@@ -32,6 +32,13 @@ open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
+/-- **A loop helper's `n` parameters** are its cells `0` to `n - 1`, in order. -/
+theorem loopShapeF_params {fn : Fn} {f : FnId} (hs : loopShapeF fn f = true) {n : ℕ}
+    (hn : fn.params.length = n) : fn.params = (List.range n).map V.n := by
+  simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
+  subst hn
+  exact hs.1.2
+
 /-! ## A two-digest hash in a block -/
 
 /-- The chain of `keccak([a, b], [c, d])`: four cells, `64` bytes, fresh. -/

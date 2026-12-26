@@ -22,8 +22,9 @@ values a placed proof reads of its body, in the body's order: its three buffers,
 lanes, the pointer of `n`'s byte, the eight words its `match` on the size sets (odd, the pad, the
 pairs, the last cell, the claim hash's pairs and tail, the seed's pairs and tail), the loops'
 conditions and arguments, the branch's condition, the pointer of the record's value cell, the
-pointer of the last element, the hashes' message pointers and the out-of-domain words. `claimObsW` gives each its honest word, written as the body computes it, so
-that every equation of the forward condition on an observed value holds by definition.
+pointer of the last element, the hashes' message pointers and the out-of-domain words. `claimObsW`
+gives each its honest word, written as the body computes it, so that every equation of the forward
+condition on an observed value holds by definition.
 
 * `claimC`: the call relation that gives each callee's returns: a lane's pieces, the two hashes'
   words, told apart by their tails (`rowAt_sel_ne`), nothing for the loops and `pcs_odd_value`;

@@ -6,8 +6,8 @@
 //!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the prover's proof-of-work search over it.
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, [`hash_many`], its batched form over equal-length inputs, and
 //!   [`pad`], a message as its blocks hold it.
-//! - [`shake256`], FIPS 202's SHAKE256, for the signature schemes' secrets, [`shake256_many`], its batched form over
-//!   one-block inputs, [`shake256_320_hash_many_from_state_uninit`], over public inputs, and [`hash_secret`], of a secret.
+//! - [`shake256`], FIPS 202's SHAKE256 (the schemes' secrets), [`shake256_many`], over one-block inputs,
+//!   [`shake256_320_hash_many_from_state_uninit`], over public inputs, and [`hash_secret`], Keccak-256 of a secret.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
 //! - [`th`], the tweakable hash of leanXMSS and leanSPHINCS, keyed by FIPS 205's compressed address [`adrs`], and
 //!   [`frame`], FIPS 205's pure framing of a context.

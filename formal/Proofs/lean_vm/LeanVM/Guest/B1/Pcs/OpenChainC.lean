@@ -716,8 +716,7 @@ end ChainC
 
 /-- **Every size's scalars fit the stream's buffer.** -/
 theorem streamLen_le_all :
-    (List.range' 16 17).all (fun n ↦ Nat.ble (streamLen n) pcsStreamCap) = true := by
-  decide +kernel
+    sizes.all (fun n ↦ Nat.ble (streamLen n) pcsStreamCap) = true := by decide +kernel
 
 /-- **The scalars an accepted opening reads fit the stream's buffer**, `PCS_STREAM_CAP` words. -/
 theorem ChainC.stream_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {S : KeccakState} {g : E}
@@ -725,8 +724,7 @@ theorem ChainC.stream_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {S : Keccak
     (h : ChainC n 0 S g root Hs F) :
     (chainWords n 0 Hs ++ F.words n).length ≤ pcsStreamCap := by
   have hl := h.length
-  have hle := Nat.le_of_ble_eq_true (List.all_eq_true.mp streamLen_le_all n
-    (List.mem_range'_1.mpr ⟨h16, by omega⟩))
+  have hle := Nat.le_of_ble_eq_true (List.all_eq_true.mp streamLen_le_all n (mem_sizes h16 h32))
   rw [List.length_append, h.length_words, h.finalOk.length_words,
     show Hs.length = levelCount n - 1 by omega]
   exact hle

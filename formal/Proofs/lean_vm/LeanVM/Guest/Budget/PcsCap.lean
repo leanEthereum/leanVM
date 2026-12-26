@@ -15,7 +15,8 @@ public import LeanVM.Guest.B1.Main.Interface
 `main` refuses a node whose raw leanPCS statements hold more than `PCS_MAX_OPENINGS` claims
 together. The size budget gives that cap: a raw opening weighs `rawPcsWeight`, so a node within
 `nodeBudget` has at most `nodeBudget / rawPcsWeight` of them (`rawPcsOpenings_le_div`), which is at
-most the guest's cap (`budget_div_rawPcsWeight`, the one place the weight's value is read).
+most the guest's cap (`budget_div_rawPcsWeight`; `Fits.lean`'s `words_le` and `instrs_le` read the
+weight's value too).
 -/
 
 namespace LeanVM.Guest.Budget

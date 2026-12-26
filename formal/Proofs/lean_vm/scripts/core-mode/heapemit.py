@@ -459,12 +459,13 @@ def files_of(R):
         fam = ''.join(res_runs(k) +
                       f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf {names[k]}) (xpreOf {names[k]}, xpostOf {names[k]}) '
                       f'{names[k]} Fn.«{k}».core = true :=\n  EndExec.famB_of (EndExec.famRest_of ' +
-                      (f'Fn.«{k}».res_ok' if res_runs(k) else DK) + f'{" (by decide +kernel)" * 5} {SEMK})' +
+                      (f'Fn.«{k}».res_ok' if res_runs(k) else DK) + f'{(" " + DK) * 5} {SEMK})' +
                       f'\n    (Res.namePassB_mulNz Fn.«{k}».names_ok (by decide +kernel))\n' for k in ks)
         files[os.path.join(GEN, pack, 'Fam.lean')] = (
             head(f'{NS}.«{pack}».Fam', f'The family checks of `{ks[0]}` and {len(ks) - 1} more (`EndExec.famB`).') +
             f'public import {NS}.Hc\npublic import LeanVM.Guest.CoreMode.FamK\n' +
-            f'public import {NS}.«{pack}».Names\n' + cores + 'public meta import LeanVM.Guest.KernelLit\n' +
+            f'public import {NS}.«{pack}».Names\n' + cores +
+            ('meta import LeanVM.Guest.KernelLit\n' if 'kernel_lit ' in fam else '') +
             # the longest bodies' checks pass the default heartbeats
             '\nset_option maxRecDepth 100000\nset_option maxHeartbeats 0\nset_option linter.all false\n\n'
             'namespace LeanVM.Guest\n\nopen LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + fam + '\nend\n\nend LeanVM.Guest\n')

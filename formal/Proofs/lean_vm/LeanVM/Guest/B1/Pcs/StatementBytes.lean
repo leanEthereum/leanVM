@@ -27,8 +27,8 @@ odd and a zero cell after them when `k` is even.
 * `pairCell ls j`: lanes `2 j` and `2 j + 1` of `ls` as a cell, zero past the lanes.
 * `statementCells hashes`: the message's cells; **`statement_holdsBytes`**: they hold the padded
   tag and the hashes' bytes.
-* `slotCells_eq`: the three cells of a tagged hash and `8` zero bytes, from the cells of its two
-  Keccak-256 states.
+* `slotCells_eq`: the three cells of a tagged hash and `8` zero bytes, from the cells of SHAKE256's
+  state of the padded tag and the data.
 -/
 
 namespace LeanVM.Guest.B1.Pcs

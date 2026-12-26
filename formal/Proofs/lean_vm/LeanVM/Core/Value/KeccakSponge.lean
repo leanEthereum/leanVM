@@ -294,8 +294,8 @@ theorem getD_xorByte (cs : List E) {pos : ℕ} (v : ℕ) (hpos : pos / 16 < cs.l
   · simp only [Ne.symm h, h, ↓reduceIte, UInt8.xor_zero]
     rcases cs[j / 16]? <;> rfl
 
-/-- **A byte below `32`, or `0x80`, in a cell is where `byteCell` puts it**: the counter bytes, the
-paddings' `0x01`, `0x1F` and `0x80`, and an out-of-domain coordinate's index. -/
+/-- **A byte below `32`, or `0x80`, in a cell is where `byteCell` puts it**: the paddings' `0x01`,
+`0x1F` and `0x80`, and an out-of-domain coordinate's index. -/
 theorem cellByte_byteCell {v : ℕ} (hv : v < 32 ∨ v = 0x80) {p b : ℕ} (hp : p < 16) (hb : b < 16) :
     cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by
   have h : ∀ v ∈ 0x80 :: List.range 32, ∀ p, p < 16 → ∀ b, b < 16 →

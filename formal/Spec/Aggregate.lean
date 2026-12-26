@@ -148,34 +148,26 @@ def AggregateClaims.toBytes (claims : AggregateClaims) : List UInt8 :=
     | none => [0]
     | some root => 1 :: root.toList
 
-/-- A count and that many `40 + 40`-byte claims off the front of `bytes`. -/
-def claimsOfBytes {α : Type} (claim : Vector UInt8 40 → Vector UInt8 40 → α) (bytes : List UInt8) :
-    Option (List α × List UInt8) := do
+/-- A count and that many items of `size` bytes off the front of `bytes`. -/
+def itemsOfBytes (size : Nat) (bytes : List UInt8) : Option (List (List UInt8) × List UInt8) := do
   let (count, rest) ← takeBytes 8 bytes
-  let (pairs, rest) ← takeBytes (ofLittleEndian count * 80) rest
-  let claims := (List.range (ofLittleEndian count)).map fun i ↦
-    let pair := pairs.drop (80 * i)
-    claim (Vector.ofFn fun j ↦ pair.getD j.val 0) (Vector.ofFn fun j ↦ pair.getD (40 + j.val) 0)
-  pure (claims, rest)
+  let (items, rest) ← takeBytes (ofLittleEndian count * size) rest
+  pure ((List.range (ofLittleEndian count)).map fun i ↦ (items.drop (size * i)).take size, rest)
 
-/-- A count and that many `40`-byte leanPCS statements off the front of `bytes`. -/
-def statementsOfBytes (bytes : List UInt8) : Option (List LeanPcs.Statement × List UInt8) := do
-  let (count, rest) ← takeBytes 8 bytes
-  let (statements, rest) ← takeBytes (ofLittleEndian count * 40) rest
-  let statements := (List.range (ofLittleEndian count)).map fun i ↦
-    Vector.ofFn fun j ↦ statements.getD (40 * i + j.val) 0
-  pure (statements, rest)
-
-/-- **The claims of their bytes**, `none` unless the bytes are exactly one encoding. -/
+/-- **The claims of their bytes**, `none` unless the bytes are exactly one encoding: a claim's key
+is its item's first `40` bytes and its message the next `40`. -/
 def AggregateClaims.ofBytes (bytes : List UInt8) : Option AggregateClaims := do
-  let (xmss, rest) ← claimsOfBytes (fun key message ↦ (⟨key⟩, ⟨message⟩)) bytes
-  let (sphincs, rest) ← claimsOfBytes (fun key message ↦ (⟨key⟩, ⟨message⟩)) rest
-  let (pcs, rest) ← statementsOfBytes rest
+  let (xmss, rest) ← itemsOfBytes 80 bytes
+  let (sphincs, rest) ← itemsOfBytes 80 rest
+  let (pcs, rest) ← itemsOfBytes 40 rest
   let daCommitment ← match rest with
     | [0] => some none
     | 1 :: root => if h : root.length = 32 then some (some ⟨root.toArray, by simpa using h⟩) else none
     | _ => none
-  pure ⟨xmss, sphincs, pcs, daCommitment⟩
+  let part (item : List UInt8) (start : Nat) : Vector UInt8 40 :=
+    Vector.ofFn fun j ↦ item.getD (start + j.val) 0
+  pure ⟨xmss.map fun item ↦ (⟨part item 0⟩, ⟨part item 40⟩),
+    sphincs.map fun item ↦ (⟨part item 0⟩, ⟨part item 40⟩), pcs.map (part · 0), daCommitment⟩
 
 /-- **The statement's claims**: the lists, and the DA root as its digest (`daClaimDigest`, under
 its membership challenge), zeros without one. -/

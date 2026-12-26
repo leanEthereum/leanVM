@@ -28,9 +28,10 @@ the words it writes (`heapRunLe`) at most `len`, and its pointer pinned by the s
 function, the spine's pointers in two maps built once (`pinSet`) instead of `ptrOk`'s scans of the
 spine at each atom (`heapRunsFn_sound`).
 
-`all_core`, `all_past`: a check of every function by ranges, one theorem each: the functions before `main_loop3`
-(the largest, found by name), it alone, then a hundred at a time (`past`), so that each declaration's kernel check
-stays within a few GB wherever a guest edit moves the functions.
+`range_checks`: a check of every function by ranges, one theorem each (`all_core`, `all_past`): the functions before
+`main_loop3` (the largest, found by name), it alone, then a hundred at a time (`past`), so that each declaration's
+kernel check stays within a few GB wherever a guest edit moves the functions. The hundreds reach the last function
+(`past_end`): a guest that outgrows them fails there, and takes one more.
 -/
 
 namespace LeanVM.Guest
@@ -91,11 +92,30 @@ theorem all_past {P : Fn → Bool} (k : ℕ) (h₁ : ((past k).take 100).all P =
   rw [past, List.drop_drop, show bigAt + 1 + 100 * k + 100 = bigAt + 1 + 100 * (k + 1) by omega]
   exact h₂
 
+/-- Fourteen hundreds past `main_loop3` reach the end of `coreProgram`. -/
+theorem past_end {P : Fn → Bool} : (past 14).all P = true := by
+  rw [List.isEmpty_iff.mp (show (past 14).isEmpty = true by decide +kernel), List.all_nil]
+
 /-- **A check of every function by ranges**: those before `main_loop3`, it alone, those past it. -/
 theorem all_core {P : Fn → Bool} (h₀ : (coreProgram.take bigAt).all P = true)
     (h₁ : ((coreProgram.drop bigAt).take 1).all P = true) (h₂ : (past 0).all P = true) :
     coreProgram.all P = true :=
   all_take_drop bigAt h₀ (all_take_drop 1 h₁ (by rw [List.drop_drop]; exact h₂))
+
+/-- `range_checks x : P` proves `x : coreProgram.all P = true` by ranges (`all_core`), each range's kernel check a
+theorem of its own: `x_head`, `x_big`, and `x_0` to `x_13` for the hundreds past `main_loop3`. -/
+macro "range_checks " x:ident " : " P:term : command => do
+  let thm (s : String) := Lean.mkIdent (x.getId.appendAfter s)
+  let mut cmds := #[
+    ← `(theorem $(thm "_head") : (coreProgram.take bigAt).all $P = true := by decide +kernel),
+    ← `(theorem $(thm "_big") : ((coreProgram.drop bigAt).take 1).all $P = true := by decide +kernel)]
+  let mut rest ← `(past_end)
+  for k in (List.range 14).reverse do
+    let w := thm s!"_{k}"
+    cmds := cmds.push (← `(theorem $w : ((past $(Lean.quote k)).take 100).all $P = true := by decide +kernel))
+    rest ← `(all_past $(Lean.quote k) $w $rest)
+  cmds := cmds.push (← `(theorem $x : coreProgram.all $P = true := all_core $(thm "_head") $(thm "_big") $rest))
+  return ⟨Lean.mkNullNode cmds⟩
 
 /-! ## The heap runs -/
 

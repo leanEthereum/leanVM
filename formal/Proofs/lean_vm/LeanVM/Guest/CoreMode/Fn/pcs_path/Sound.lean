@@ -27,7 +27,6 @@ import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Pcs.ShakeBody
 import LeanVM.Guest.B1.Pcs.PathSound
 import LeanVM.Guest.B1.Pcs.PathMerge
-import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.CoreMode.StmtWalk
 import Clean.Circuit.Explicit
 

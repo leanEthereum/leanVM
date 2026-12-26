@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.OpenPlacedAll
 
-  `pcs_open` is complete, placed, on every accepted opening, with nothing assumed.
+  `pcs_open` is complete, placed, on every accepted opening, from the deployed runs alone.
 -/
 
 module

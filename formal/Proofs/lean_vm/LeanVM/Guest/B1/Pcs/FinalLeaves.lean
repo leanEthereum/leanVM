@@ -129,12 +129,11 @@ def finalFoldsOkG (cert : FnId → Cert) (fs : FnId → ℕ) (n : ℕ) : Bool :=
     | none => false
 
 /-- Every size's checks are counted, at the certificates and the frame sizes by index. -/
-theorem finalFoldsOk_all : (List.range' 16 17).all (finalFoldsOkG wcertFast fsFast) = true := by
-  decide +kernel
+theorem finalFoldsOk_all : sizes.all (finalFoldsOkG wcertFast fsFast) = true := by decide +kernel
 
 theorem finalFoldsOk {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     finalFoldsOkG wcertOf Deployed.fs n = true := by
-  have h := List.all_eq_true.mp finalFoldsOk_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)
+  have h := List.all_eq_true.mp finalFoldsOk_all n (mem_sizes h16 h32)
   rw [wcertFast_eq, fsFast_eq] at h
   exact h
 

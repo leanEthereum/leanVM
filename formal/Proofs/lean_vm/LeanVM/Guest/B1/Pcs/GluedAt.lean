@@ -93,14 +93,14 @@ def gluedOkG (cert : FnId → Cert) (fs : FnId → ℕ) (n i : ℕ) : Bool :=
 
 /-- **Every level before the final one of every size is counted**, at the certificates and the
 frame sizes by index. -/
-theorem gluedOk_all : (List.range' 16 17).all (fun n ↦
+theorem gluedOk_all : sizes.all (fun n ↦
     (List.range (levelCount n - 1)).all fun i ↦ gluedOkG wcertFast fsFast n i) = true := by
   decide +kernel
 
 theorem gluedOk {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n) :
     gluedOkG wcertOf Deployed.fs n i = true := by
   have h := List.all_eq_true.mp
-    (List.all_eq_true.mp gluedOk_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i
+    (List.all_eq_true.mp gluedOk_all n (mem_sizes h16 h32)) i
     (List.mem_range.mpr (by omega))
   rw [wcertFast_eq, fsFast_eq] at h
   exact h

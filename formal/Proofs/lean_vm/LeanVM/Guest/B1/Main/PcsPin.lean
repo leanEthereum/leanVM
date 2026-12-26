@@ -57,11 +57,7 @@ theorem pcsPin_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {x : E} {ps
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC pcsPin_idx hshape h
   refine ⟨fun N pct s hN hs => ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (fn% «main_loop6»).params = (List.range 3).map V.n := by
-    have hs := hshape
-    simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
-    rw [hs.1.2, hlen]
-  rw [hpar, hN] at hps
+  rw [loopShapeF_params hshape hlen, hN] at hps
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons,
     List.map_nil, List.cons_append, List.tail_cons, List.cons.injEq, and_true] at hps
   obtain ⟨-, hpct⟩ := hps

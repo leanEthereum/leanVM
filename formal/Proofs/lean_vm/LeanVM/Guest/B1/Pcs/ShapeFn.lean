@@ -11,7 +11,6 @@ public import LeanVM.Core.Pow
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Family
-import LeanVM.Core.Value.Bits
 public import LeanVM.Core.StmtsAppend
 
 /-!
@@ -107,10 +106,6 @@ theorem shapeCells_exp_lt {i : ℕ} (hi : i < 17) {c : ℕ × ℕ} (hc : c ∈ s
     c.2 < 2 ^ 20 :=
   Nat.blt_eq.mp (List.all_eq_true.mp (List.all_eq_true.mp shapeCells_lt i (List.mem_range.mpr hi))
     c hc)
-
-/-- The constant of an exponent below `2^20` is that power of `g`. -/
-private theorem word_gpowM {e : ℕ} (he : e < 2 ^ 20) : word (Pow.gpowM e) 0 = gen ^ e := by
-  rw [word_eOfNat, eOfNat_eq_ofLimbs, Pow.ofBits_gpowM he, ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
 
 /-! ## The relation -/
 

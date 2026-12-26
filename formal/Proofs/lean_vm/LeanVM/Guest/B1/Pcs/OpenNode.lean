@@ -32,7 +32,7 @@ shape, its pops and its exactness (`placedT_flat`).
   `eq_prefix_chain` share a name, a shape and their pops, and the other six names are distinct
   (`openNames_nodup`), so calls of one function have one shape and one list of pops
   (`openKids_same`).
-* `pcsMerkleHints_split`: an opening's Merkle hints are level `0`'s, the middle levels' and the
+* `levelHints_split`: an opening's Merkle hints are level `0`'s, the middle levels' and the
   final level's.
 * **`openNode_placedT`**: a valid node at a valuation whose dispatches are in range, at the
   size's selector, its callees' trees of `OpenKidT`, is placed at `openShp n`, popping the
@@ -194,7 +194,7 @@ theorem openShp_eq (n : ℕ) : openShp n = .node fn_idx% «pcs_open» openHeap (
 /-- **The callees' pops**: level `0`'s Merkle hints, the levels' after it before the final one,
 and the final level's. `ops`: the levels' openings in order, the final level's last. -/
 def openKidPops (ops : List (List LeanPcs.Opening)) : List (List Pop) :=
-  [[], Prover.pcsLevelHints (ops.headD []), Prover.pcsMerkleHints ops.tail.dropLast,
+  [[], Prover.pcsLevelHints (ops.headD []), ops.tail.dropLast.flatMap Prover.pcsLevelHints,
     Prover.pcsLevelHints (ops.getLastD []), [], [], [], [], [], []]
 
 /-- **The callees' predicate**: a tree named as callee `j` is placed at callee `j`'s shape and
@@ -247,36 +247,22 @@ theorem openKids_same {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
 
 /-! ## The Merkle hints, by level -/
 
-/-- The levels after the first: the levels before the last, then the last. -/
-theorem pcsMerkleHints_last : ∀ (rest : List (List LeanPcs.Opening)) (d : List LeanPcs.Opening),
-    rest ≠ [] → Prover.pcsMerkleHints rest =
-      Prover.pcsMerkleHints rest.dropLast ++ Prover.pcsLevelHints (rest.getLastD d)
-  | [], _, h => absurd rfl h
-  | [x], _, _ => by
-    show Prover.pcsMerkleHints [x] = Prover.pcsMerkleHints [] ++ _
-    rw [Prover.pcsMerkleHints, Prover.pcsMerkleHints, List.append_nil, List.nil_append]
-    rfl
-  | x :: y :: r, d, _ => by
-    have ih := pcsMerkleHints_last (y :: r) x (List.cons_ne_nil _ _)
-    show Prover.pcsMerkleHints (x :: y :: r) =
-      Prover.pcsMerkleHints (x :: (y :: r).dropLast) ++
-        Prover.pcsLevelHints ((y :: r).getLastD x)
-    rw [Prover.pcsMerkleHints, ih, Prover.pcsMerkleHints, List.append_assoc]
-
 /-- **An opening's Merkle hints are level `0`'s, the levels' after it before the final one, and
 the final level's**, at two levels or more. -/
-theorem pcsMerkleHints_split {ops : List (List LeanPcs.Opening)} (h : 2 ≤ ops.length) :
-    Prover.pcsMerkleHints ops = Prover.pcsLevelHints (ops.headD []) ++
-      (Prover.pcsMerkleHints ops.tail.dropLast ++
+theorem levelHints_split {ops : List (List LeanPcs.Opening)} (h : 2 ≤ ops.length) :
+    ops.flatMap Prover.pcsLevelHints = Prover.pcsLevelHints (ops.headD []) ++
+      (ops.tail.dropLast.flatMap Prover.pcsLevelHints ++
         Prover.pcsLevelHints (ops.getLastD [])) := by
   match ops, h with
   | a :: b :: r, _ =>
-    rw [Prover.pcsMerkleHints, pcsMerkleHints_last (b :: r) a (List.cons_ne_nil _ _)]
+    conv_lhs =>
+      rw [List.flatMap_cons, ← List.dropLast_concat_getLast (List.cons_ne_nil b r),
+        List.flatMap_append, List.flatMap_singleton]
     rfl
 
 /-- The loop over the levels after the first pops nothing at two levels. -/
 theorem openKidPops_two {ops : List (List LeanPcs.Opening)} (h : ops.length = 2) :
-    Prover.pcsMerkleHints ops.tail.dropLast = [] := by
+    ops.tail.dropLast.flatMap Prover.pcsLevelHints = [] := by
   match ops, h with
   | [a, b], _ => rfl
 
@@ -296,12 +282,12 @@ theorem openNode_placedT {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     (hws : Dest.words rd σ (.heap oStream 0 pcsStreamCap) = ws)
     (hskip : σ oLevelsCond = 0 → ops.length = 2)
     (hK : KidsT (flatCalls openPre σ) (List.replicate 10 (OpenKidT n ops rd)) ks) :
-    PlacedT (openShp n) (("pcs_stream", ws) :: Prover.pcsMerkleHints ops) rd
+    PlacedT (openShp n) (("pcs_stream", ws) :: ops.flatMap Prover.pcsLevelHints) rd
       (Memory.Tree.node fn_idx% «pcs_open» σ bufs ks) := by
   obtain ⟨fn, hfind, -, hbody⟩ := open_body
   have hpops : Main.spliceS rd σ (openPre.filterMap Digest.popSD) (openKidPops ops) =
-      ("pcs_stream", ws) :: Prover.pcsMerkleHints ops := by
-    rw [openPre_pops, pcsMerkleHints_split hops]
+      ("pcs_stream", ws) :: ops.flatMap Prover.pcsLevelHints := by
+    rw [openPre_pops, levelHints_split hops]
     simp only [Main.spliceS, openKidPops, List.headD_cons, List.tail_cons, List.nil_append,
       List.append_nil, hws]
   rw [← hpops, openShp_eq]

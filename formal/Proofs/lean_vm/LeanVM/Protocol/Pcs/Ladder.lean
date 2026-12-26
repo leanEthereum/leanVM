@@ -17,6 +17,7 @@ fold grinds read from tables. For `16 ≤ n ≤ 32` it is `levelsOf n` (**`ladde
 check of the seventeen sizes): `levelCount n = (n - 2) / 5` levels, level `i` folding `levelFold i`
 variables (`6` then `5`) at the rate exponent `levelRate i` (`1`, then `4 i - 1`), with
 `levelQueries n i` queries and a fold grind of `levelFoldGrind n i` bits, the tables' entries.
+A kernel check of every size ranges over `sizes`, and its reader cites `mem_sizes`.
 
 What a run of the opening meets, in these terms:
 
@@ -60,15 +61,21 @@ def levelAt (n i : ℕ) : Level :=
 /-- The levels of `2^n` words, in closed form. -/
 def levelsOf (n : ℕ) : List Level := (List.range (levelCount n)).map (levelAt n)
 
+/-- The sizes of leanPCS, `minVariables` to `maxVariables`: what a kernel check of every size
+ranges over. -/
+def sizes : List ℕ := List.range' minVariables (maxVariables + 1 - minVariables)
+
+theorem mem_sizes {n : ℕ} (hmin : minVariables ≤ n) (hmax : n ≤ maxVariables) : n ∈ sizes :=
+  List.mem_range'_1.mpr ⟨hmin, by omega⟩
+
 /-- Whether `ladder n` is `levelsOf n`. -/
 def ladderCheck (n : ℕ) : Bool := decide (ladder n = some (levelsOf n))
 
-theorem ladderCheck_all : (List.range' 16 17).all ladderCheck = true := by decide +kernel
+theorem ladderCheck_all : sizes.all ladderCheck = true := by decide +kernel
 
 /-- **The levels of `2^n` words are `levelsOf n`**, for `16 ≤ n ≤ 32`. -/
 theorem ladder_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : ladder n = some (levelsOf n) :=
-  of_decide_eq_true
-    (List.all_eq_true.mp ladderCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
+  of_decide_eq_true (List.all_eq_true.mp ladderCheck_all n (mem_sizes h16 h32))
 
 theorem length_levelsOf (n : ℕ) : (levelsOf n).length = levelCount n := by
   simp [levelsOf]
@@ -136,8 +143,7 @@ def levelBoundsCheck (n : ℕ) : Bool :=
     decide (14 ≤ levelQueries n i ∧ levelQueries n i ≤ 292 ∧ levelFoldGrind n i ≤ 16 ∧
       8 ≤ levelDepth n i ∧ levelDepth n i ≤ 27)
 
-theorem levelBoundsCheck_all : (List.range' 16 17).all levelBoundsCheck = true := by
-  decide +kernel
+theorem levelBoundsCheck_all : sizes.all levelBoundsCheck = true := by decide +kernel
 
 /-- **Every level's counts are within fixed bounds**: `14` to `292` queries, a fold grind of at most
 `16` bits, a tree of height `8` to `27`. The floor on the queries is for a guest that sums them
@@ -146,8 +152,7 @@ theorem level_bounds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < lev
     14 ≤ levelQueries n i ∧ levelQueries n i ≤ 292 ∧ levelFoldGrind n i ≤ 16 ∧
       8 ≤ levelDepth n i ∧ levelDepth n i ≤ 27 :=
   of_decide_eq_true (List.all_eq_true.mp
-    (List.all_eq_true.mp levelBoundsCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i
-    (List.mem_range.mpr hi))
+    (List.all_eq_true.mp levelBoundsCheck_all n (mem_sizes h16 h32)) i (List.mem_range.mpr hi))
 
 end LeanPcs
 

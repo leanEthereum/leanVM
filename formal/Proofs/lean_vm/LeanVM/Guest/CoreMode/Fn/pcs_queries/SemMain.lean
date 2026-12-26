@@ -16,7 +16,6 @@ import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.Pcs.PathCommon
-import LeanVM.Core.StmtsAppend
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Bits
 

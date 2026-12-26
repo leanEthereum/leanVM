@@ -182,7 +182,7 @@ guest_fn main : Unit := do
   let pcsOpenedSize ← val (nRawPG * GEN)
   -- ---- the claim lists ----
   let gSquares ← exponentTables.call
-  -- One table per list: its declared entries (strictly sorted, checked by the outer verifier, which holds them) followed by its own duplicate slots. The claim offsets below run over one space: leanXMSS, then leanSPHINCS, then leanPCS.
+  -- One table per list: its declared entries (strictly sorted, checked by the outer verifier, which holds them) followed by its own duplicate slots. A writer's offset is into its own list's table; the marks count over one space: raw leanXMSS, raw leanSPHINCS, raw leanPCS, then each child's lists.
   --
   -- Each list's digest is a plain hash of its entries, 80 bytes each, its padding binding its length; the statement carries the three digests side by side.
   let lxTable ← B.heapBufDyn lxTableSize

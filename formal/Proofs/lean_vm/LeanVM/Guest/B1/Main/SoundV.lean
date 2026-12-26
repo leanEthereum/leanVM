@@ -34,7 +34,8 @@ gives the statement of the public input's digest, held by `decWitV σ rd V piOf 
 the claim lists' statements, `verify_sub`'s with its proof named by `piOf` and
 `verify_lean_pcs_statement`'s with its claims named by `pcsOf`: `SoundVX`'s `main_sound_VX` at the
 checks' proofs (`Sig.verify_lean_xmss_sound`, `Sig.verify_lean_sphincs_sound`).
-`main_rawPcsCapped_V`: the run's raw leanPCS openings are at most `PCS_MAX_OPENINGS`.
+`main_rawPcsCapped_V`: the run's raw leanPCS openings are at most `PCS_MAX_OPENINGS`, and so is
+the exponent of each cell of its chain `pcs_opened`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -71,7 +72,8 @@ theorem main_sound_V_of_sub {bytecode : List K} {piOf : Reader → Val → Frame
     (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
 
 /-- **`main` caps the node's raw leanPCS openings, its witness decoded from the frame map**: the
-claims of `decWitV`'s raw statements are together at most `PCS_MAX_OPENINGS`. -/
+claims of `decWitV`'s raw statements are together at most `PCS_MAX_OPENINGS`, and so is the exponent
+of each cell of the chain `pcs_opened`. -/
 theorem main_rawPcsCapped_V {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
     {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
@@ -79,21 +81,9 @@ theorem main_rawPcsCapped_V {bytecode : List K} {piOf : Reader → Val → Frame
     bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val),
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
-          RawPcsCapped pcsMaxOpenings (decWitV σ rd V piOf pcsOf) :=
+          RawPcsCapped pcsMaxOpenings (decWitV σ rd V piOf pcsOf) ∧
+            ∀ j ≤ lg σ 8, ∃ A ≤ pcsMaxOpenings, LoadHolds rd (pcsOpened σ) j (gen ^ A) :=
   main_rawPcsCapped_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
-    (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
-
-/-- **The chain of the raw leanPCS statements' claims holds small powers of `g`**: each cell of
-`pcs_opened`, up to the raw statements' count, holds `g^A` with `A ≤ PCS_MAX_OPENINGS`. -/
-theorem main_pcsOpened_V {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
-    (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hv : SubSoundW bytecode piOf) (hpcs : Pcs.PcsSoundW pcsOf) :
-    bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
-      LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val),
-        Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
-          ∀ j ≤ lg σ 8, ∃ A ≤ pcsMaxOpenings, LoadHolds rd (pcsOpened σ) j (gen ^ A) :=
-  main_pcsOpened_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
     (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
 
 /-- **What every child's `verify_sub` frame gives** (`kids_of_sub`), at the checks' proofs. -/

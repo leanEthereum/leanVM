@@ -11,6 +11,7 @@ module
 public import LeanVM.Core.Renumber
 public import LeanVM.Core.Word
 public import LeanVM.Core.Lemmas
+public import LeanVM.Core.Pow
 import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Parameters.Field
@@ -85,6 +86,10 @@ theorem word_gen : word 2 0 = gen := by rw [word_eOfNat]; rfl
 /-- `E(2^a)` is `g^a` below the first reduction. -/
 theorem word_two_pow {a : ℕ} (h : a < 64) : word (2 ^ a) 0 = gen ^ a := by
   rw [word_eOfNat, gen_pow_eq_eOfNat h]
+
+/-- `E(Pow.gpowM e)` is `g^e`: the form of a power the kernel reads past `g^63`. -/
+theorem word_gpowM {e : ℕ} (he : e < 2 ^ 20) : word (Pow.gpowM e) 0 = gen ^ e := by
+  rw [word_eOfNat, eOfNat_eq_ofLimbs, Pow.ofBits_gpowM he, ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
 
 theorem word_y : word 0 1 = y := by rw [y_eq]; rfl
 

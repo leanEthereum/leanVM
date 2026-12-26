@@ -40,7 +40,8 @@ reader's (`LayersOfV`), the claim lists' statements, `verify_sub`'s (`SubSoundW`
 `verify_lean_pcs_statement`'s (`Pcs.PcsSoundW`), a run of `main`'s body whose `sp_layer` calls are
 in its relation (`LayerAt`) gives the statement of the public input's digest, held by the decoded
 witness.
-`main_rawPcsCapped_VX`: such a run's raw leanPCS openings are at most `PCS_MAX_OPENINGS`.
+`main_rawPcsCapped_VX`: such a run's raw leanPCS openings are at most `PCS_MAX_OPENINGS`, and so is
+the exponent of each cell of its chain `pcs_opened`.
 -/
 
 /-!
@@ -319,9 +320,10 @@ theorem main_sound_C {bytecode : List K}
   exact ⟨hdig, NodeRelation.intro (signatures_held MF hK hW hm hR cw) (pcs_held MF hK hW hR)
     (da_held cw MF) (children_proven cw MF hK hR hW hpad) (deferred_batched hbl cw MF hK hR hW hpad)⟩
 
-/-- **`main` caps the node's raw leanPCS openings**: the claims of the decoded witness's raw
-statements are together at most `PCS_MAX_OPENINGS`, under `main_sound_C`'s hypotheses on the
-run. -/
+/-- **`main` caps the node's raw leanPCS openings**, under `main_sound_C`'s hypotheses on the run:
+the claims of the decoded witness's raw statements are together at most `PCS_MAX_OPENINGS`, and each
+cell of the chain `pcs_opened`, up to the raw statements' count, holds `g^A` with
+`A ≤ PCS_MAX_OPENINGS`. -/
 theorem main_rawPcsCapped_C {bytecode : List K} (hm : MemOk rd)
     (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
@@ -330,26 +332,12 @@ theorem main_rawPcsCapped_C {bytecode : List K} (hm : MemOk rd)
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA)
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) :
-    RawPcsCapped pcsMaxOpenings (decWit σ rd wX wS wP wD wV wA) := by
+    RawPcsCapped pcsMaxOpenings (decWit σ rd wX wS wP wD wV wA) ∧
+      ∀ j ≤ lg σ 8, ∃ A ≤ pcsMaxOpenings, LoadHolds rd (pcsOpened σ) j (gen ^ A) := by
   obtain ⟨MF, Kr, rx, rs, rp, hK, hR, hW⟩ := main_world hm hCu hle hcld hccl cw (σ := σ) hb
-  exact raw_pcs_capped MF hK hW hR
-
-/-- **The chain of the raw leanPCS statements' claims holds small powers of `g`**: each cell of
-`pcs_opened`, up to the raw statements' count, holds `g^A` with `A ≤ PCS_MAX_OPENINGS`, under
-`main_sound_C`'s hypotheses on the run. -/
-theorem main_pcsOpened_C {bytecode : List K} (hm : MemOk rd)
-    (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
-    (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List E → List (Bytes × Proof)}
-    {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA)
-    (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) :
-    ∀ j ≤ lg σ 8, ∃ A ≤ pcsMaxOpenings, LoadHolds rd (pcsOpened σ) j (gen ^ A) := by
-  obtain ⟨MF, Kr, rx, rs, rp, hK, hR, hW⟩ := main_world hm hCu hle hcld hccl cw (σ := σ) hb
-  intro j hj
-  obtain ⟨A, hA, hl⟩ := opened_pow MF hK hW hR j hj
-  exact ⟨A, opened_le MF hK hW hR (lg σ 8 - j) j (by omega) A hA hl, hl⟩
+  refine ⟨raw_pcs_capped MF hK hW hR, fun j hj => ?_⟩
+  obtain ⟨hA, hl⟩ := opened_eq MF hK hW hR j hj
+  exact ⟨_, opened_le MF hK hW hR (lg σ 8 - j) j (by omega) _ hA hl, hl⟩
 
 end
 end LeanVM.Guest.B1.Main
@@ -550,7 +538,8 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
     (calleesWC_ofV hx hs hly hv hpcs hbl hm hV hlay hle _) hp0 hp1 hb
 
 /-- **`main` caps the node's raw leanPCS openings, its witness decoded from the frame map**: the
-claims of `decWitVX`'s raw statements are together at most `PCS_MAX_OPENINGS`. -/
+claims of `decWitVX`'s raw statements are together at most `PCS_MAX_OPENINGS`, and so is the
+exponent of each cell of the chain `pcs_opened`. -/
 theorem main_rawPcsCapped_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
     {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
     (hx : Sig.verify_lean_xmss_sound_Spec rawXSeg (.n (val% «main_loop3» "slot")) clOf sigOf)
@@ -561,27 +550,10 @@ theorem main_rawPcsCapped_VX {bytecode : List K} {piOf : Reader → Val → Fram
     bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val),
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
-          RawPcsCapped pcsMaxOpenings (decWitVX clOf sigOf spSigOf layersOf σ rd V piOf pcsOf) := by
+          RawPcsCapped pcsMaxOpenings (decWitVX clOf sigOf spSigOf layersOf σ rd V piOf pcsOf) ∧
+            ∀ j ≤ lg σ 8, ∃ A ≤ pcsMaxOpenings, LoadHolds rd (pcsOpened σ) j (gen ^ A) := by
   intro hbl rd hm C V hV hlay hle σ hb
   exact main_rawPcsCapped_C hm (unfolds_of_V hV) hle hcld hccl
-    (calleesWC_ofV hx hs hly hv hpcs hbl hm hV hlay hle _) hb
-
-/-- **The chain of the raw leanPCS statements' claims holds small powers of `g`**, under
-`main_sound_VX`'s hypotheses: each cell of `pcs_opened`, up to the raw statements' count, holds
-`g^A` with `A ≤ PCS_MAX_OPENINGS`. -/
-theorem main_pcsOpened_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
-    (hx : Sig.verify_lean_xmss_sound_Spec rawXSeg (.n (val% «main_loop3» "slot")) clOf sigOf)
-    (hs : Sig.verify_lean_sphincs_sound_Spec rawSSeg (.n (val% «main_loop4» "slot")) (.n (val% «main_loop4» "tabs"))
-      fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
-    (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hv : SubSoundW bytecode piOf) (hpcs : Pcs.PcsSoundW pcsOf) :
-    bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
-      LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val),
-        Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
-          ∀ j ≤ lg σ 8, ∃ A ≤ pcsMaxOpenings, LoadHolds rd (pcsOpened σ) j (gen ^ A) := by
-  intro hbl rd hm C V hV hlay hle σ hb
-  exact main_pcsOpened_C hm (unfolds_of_V hV) hle hcld hccl
     (calleesWC_ofV hx hs hly hv hpcs hbl hm hV hlay hle _) hb
 
 end Decoded

@@ -73,11 +73,11 @@ theorem loopEval_plain {c : Cert} {a e : ℕ} (h : isPlainLoop c = true) (hae : 
 /-- **A hash of pairs of blocks** (`pcs_shake`), counted in its `pairs_g`: its
 frame, `pcs_absorb`'s frame and chain, the loop's frame once (the frame of the call not entered is
 at most it), the largest tail, and an iteration of the loop a pair. -/
-noncomputable def hashEntry (fs : FnId → ℕ) (cert : FnId → Cert) (f : FnId) (tails : List FnId) :
-    LeafWords :=
-  ⟨f, some (param% pcs_shake "pairs_g"), 0,
-    fs f + (fs fn_idx% «pcs_absorb» + pcsChainCells + fs fn_idx% «pcs_absorb_loop0») +
-      B1.lmax (tails.map fun g ↦ (affOf (cert g)).1),
+noncomputable def hashEntry (fs : FnId → ℕ) (cert : FnId → Cert) : LeafWords :=
+  ⟨fn_idx% «pcs_shake», some (param% pcs_shake "pairs_g"), 0,
+    fs fn_idx% «pcs_shake» +
+      (fs fn_idx% «pcs_absorb» + pcsChainCells + fs fn_idx% «pcs_absorb_loop0») +
+      B1.lmax (stailFns.map fun g ↦ (affOf (cert g)).1),
     loopK (cert fn_idx% «pcs_absorb_loop0»)⟩
 
 /-- **`pcs_statement`**: its frame and message, `pcs_pack` on the most cells, `pcs_shake` on the
@@ -87,12 +87,11 @@ noncomputable def statementEntry (fs : FnId → ℕ) (cert : FnId → Cert) : Le
     fs fn_idx% «pcs_statement» + pcsStmtMsg +
       ((affOf (cert fn_idx% «pcs_pack»)).1 +
         (affOf (cert fn_idx% «pcs_pack»)).2 * guest_const% PCS_STMT_CELLS) +
-      ((hashEntry fs cert fn_idx% «pcs_shake» stailFns).c +
-        (hashEntry fs cert fn_idx% «pcs_shake» stailFns).s * stmtPairsMax), 0⟩
+      ((hashEntry fs cert).c + (hashEntry fs cert).s * stmtPairsMax), 0⟩
 
 /-- Every count's constant and slope are at most its words certificate's. -/
-theorem hashWords_ok : ([hashEntry fsFast wcertFast fn_idx% «pcs_shake» stailFns,
-    statementEntry fsFast wcertFast]).all (LeafWords.ok wcertFast) = true := by
+theorem hashWords_ok : ([hashEntry fsFast wcertFast, statementEntry fsFast wcertFast]).all
+    (LeafWords.ok wcertFast) = true := by
   decide +kernel
 
 /-- The forms of the callees' certificates: the tails' constant, the loop's plain, `pcs_pack`'s
@@ -161,22 +160,22 @@ theorem pack_total_le {m : ℕ} (hm0 : 1 ≤ m) (hm : m < 2 ^ 64 - 1) {rd : Read
 
 /-- A hash's words but the pairs': its frame, `pcs_absorb`'s frame and chain, the loop's frame
 and the largest tail. -/
-noncomputable def hashC (f : FnId) (tails : List FnId) : ℕ :=
-  Deployed.fs f + (Deployed.fs fn_idx% «pcs_absorb» + pcsChainCells + Deployed.fs fn_idx% «pcs_absorb_loop0») +
-    tailWords tails
+noncomputable def hashC : ℕ :=
+  Deployed.fs fn_idx% «pcs_shake» +
+    (Deployed.fs fn_idx% «pcs_absorb» + pcsChainCells + Deployed.fs fn_idx% «pcs_absorb_loop0») +
+    tailWords stailFns
 
-private theorem hashEntry_eq (f : FnId) (tails : List FnId) :
-    hashEntry Deployed.fs wcertOf f tails =
-      ⟨f, some (param% pcs_shake "pairs_g"), 0, hashC f tails, absorbIter⟩ := rfl
+private theorem hashEntry_eq : hashEntry Deployed.fs wcertOf =
+    ⟨fn_idx% «pcs_shake», some (param% pcs_shake "pairs_g"), 0, hashC, absorbIter⟩ := rfl
 
 /-- **`pcs_shake`'s words at `p` pairs within its leaf's bound.** -/
 theorem shake_words_le {p : ℕ} (hp : p < 2 ^ 64 - 1) :
     ∃ v, (Shp.leaf fn_idx% «pcs_shake» [(param% pcs_shake "pairs_g", p)]).eval true wcertOf
         Deployed.fs = some v ∧
-      hashC fn_idx% «pcs_shake» stailFns + absorbIter * p ≤ v := by
+      hashC + absorbIter * p ≤ v := by
   have h := hashWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
-  exact LeafWords.le (e := hashEntry Deployed.fs wcertOf fn_idx% «pcs_shake» stailFns)
+  exact LeafWords.le (e := hashEntry Deployed.fs wcertOf)
     (List.all_eq_true.mp h _ (by simp)) true Deployed.fs (Nat.zero_le p) hp
 
 /-- **`pcs_statement`'s words within its leaf's bound**: at most `PCS_STMT_CELLS` cells packed
@@ -185,7 +184,7 @@ theorem pcsStatement_words_le :
     ∃ v, (Shp.leaf fn_idx% «pcs_statement» []).eval true wcertOf Deployed.fs = some v ∧
       Deployed.fs fn_idx% «pcs_statement» + pcsStmtMsg +
           (packC + packS * guest_const% PCS_STMT_CELLS) +
-          (hashC fn_idx% «pcs_shake» stailFns + absorbIter * stmtPairsMax) ≤ v := by
+          (hashC + absorbIter * stmtPairsMax) ≤ v := by
   have h := hashWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
   obtain ⟨v, hv, hle⟩ := LeafWords.le (e := statementEntry Deployed.fs wcertOf)

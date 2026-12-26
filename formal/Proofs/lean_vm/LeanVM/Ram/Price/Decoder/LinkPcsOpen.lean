@@ -503,13 +503,12 @@ theorem pcsLevelsM_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (cW : ℕ) : �
 
 /-- The squares of the levels' numbers of queries, at most `100000`. -/
 theorem openSquareCountCheck_all :
-    (List.range' 16 17).all (fun n ↦ decide (Pcs.openSquareCount n ≤ 100000)) = true := by
+    LeanPcs.sizes.all (fun n ↦ decide (Pcs.openSquareCount n ≤ 100000)) = true := by
   decide +kernel
 
 theorem openSquareCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     Pcs.openSquareCount n ≤ 100000 :=
-  of_decide_eq_true
-    (List.all_eq_true.mp openSquareCountCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
+  of_decide_eq_true (List.all_eq_true.mp openSquareCountCheck_all n (LeanPcs.mem_sizes h16 h32))
 
 /-! ## The scalars' count, a commitment's root, a claim's bytes -/
 

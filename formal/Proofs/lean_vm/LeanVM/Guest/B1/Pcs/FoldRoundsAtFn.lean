@@ -16,7 +16,6 @@ public import LeanVM.Guest.B1.KeccakGkr.WinTab
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.B1.Gkr.GlsWords
-import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
 import LeanVM.Core.StmtsAppend
 import LeanVM.Core.Value.Bits

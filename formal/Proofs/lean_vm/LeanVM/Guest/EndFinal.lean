@@ -144,26 +144,17 @@ theorem guest_knowledge (hD : DecoderObligations) : MemoryGuestKnowledge decode 
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ _ h0 h1 hb
 
 /-- **A node opens at most `PCS_MAX_OPENINGS` raw leanPCS claims**: on a valid execution of the
-guest, the claims of the decoded witness's raw statements are together at most the guest's cap. -/
+guest, the claims of the decoded witness's raw statements are together at most the guest's cap, and
+each cell of `main`'s chain `pcs_opened`, up to the raw statements' count, holds `g^A` with
+`A ≤ PCS_MAX_OPENINGS`. -/
 theorem guest_rawPcsCapped (hD : DecoderObligations) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
-    B1.Main.RawPcsCapped B1.Main.pcsMaxOpenings (decode t.memory).witness := by
+    B1.Main.RawPcsCapped B1.Main.pcsMaxOpenings (decode t.memory).witness ∧
+      ∀ j ≤ B1.Main.lg (mainValWith t.memory.read) 8, ∃ A ≤ B1.Main.pcsMaxOpenings,
+        LoadHolds t.memory.read (B1.Main.pcsOpened (mainValWith t.memory.read)) j (Verifier.gen ^ A) := by
   rw [decode_eq (logMemorySize_lt hv)]
   obtain ⟨hb, -, -⟩ := mainBodyP_of hv
   exact B1.Main.main_rawPcsCapped_V hD.claimList hD.childClaimList
-    (B1.VerifySub.verify_sub_sound_w bytecode) hD.pcs bytecode_length
-    t.memory.read (memOk_of hv) _ _ (Located.unfoldsV_replay Located.placesAgree hv)
-    (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ hb
-
-/-- **The chain of the raw leanPCS statements' claims holds small powers of `g`**: on a valid
-execution of the guest, each cell of `main`'s `pcs_opened`, up to the raw statements' count, holds
-`g^A` with `A ≤ PCS_MAX_OPENINGS`. -/
-theorem guest_pcsOpened_pow (hD : DecoderObligations) {input : PublicInput}
-    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
-    ∀ j ≤ B1.Main.lg (mainValWith t.memory.read) 8, ∃ A ≤ B1.Main.pcsMaxOpenings,
-      LoadHolds t.memory.read (B1.Main.pcsOpened (mainValWith t.memory.read)) j (Verifier.gen ^ A) := by
-  obtain ⟨hb, -, -⟩ := mainBodyP_of hv
-  exact B1.Main.main_pcsOpened_V hD.claimList hD.childClaimList
     (B1.VerifySub.verify_sub_sound_w bytecode) hD.pcs bytecode_length
     t.memory.read (memOk_of hv) _ _ (Located.unfoldsV_replay Located.placesAgree hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ hb

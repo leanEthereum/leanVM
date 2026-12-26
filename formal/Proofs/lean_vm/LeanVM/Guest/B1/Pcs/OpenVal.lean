@@ -142,7 +142,7 @@ abbrev last (I : OpenIn) : E := I.mid * word 2 0
 /-- The last level's counter to the fifth power. -/
 abbrev last5 (I : OpenIn) : E := I.last * I.last * (I.last * I.last) * I.last
 
-/-- The stride between two eq chains: `g^(PCS_MAX_VARS + 1)`. -/
+/-- The stride between two eq chains: `g^(PCS_MAX_VARIABLES + 1)`. -/
 abbrev eqStride : E := word (2 ^ (pcsMaxVars + 1)) 0
 
 end OpenIn

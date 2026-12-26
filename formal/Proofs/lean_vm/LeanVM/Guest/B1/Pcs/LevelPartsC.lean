@@ -15,7 +15,6 @@ import LeanVM.Guest.B1.Whir.Commit
 import LeanVM.Guest.B1.Bits.GrindRc
 import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.B1.Bits.Grind
-import LeanVM.Core.Pow
 import LeanVM.Core.Value.Bits
 import LeanVM.ToMathlib.List
 import Mathlib.Data.List.GetD
@@ -32,6 +31,8 @@ words there.
   **`valOfRuns_run`**: the valuation of a list of runs in the order of their values holds each;
 * `rcRun`, **`rcOk_of_run`**, `rcT_complete`: a range check `assert log(x) < n` holds at `x = g^e`,
   `e < n`, on a memory defined below `2^κ ≥ n` (`LowDef`), at the honest words `rcLow`;
+* `pinRun`, `pinT_complete`: the pin of a tree's root holds where the record holds the root's two
+  scalars;
 * `dispatch_of`: a dispatch on `g^k` holds where its arm `k` does;
 * `gcRun`, **`queryGrind_complete`**, `queryGrind_holds`: the inline query grind holds at the
   grind's honest values (`gcVals`) on a lane of `K` that passes the proof of work;
@@ -134,12 +135,6 @@ theorem valOfRuns_run {lo : ℕ} {rs : List (ℕ × List E)} (h : runsFrom lo rs
 
 /-! ## Range checks -/
 
-/-- A range check's bound is `g^(n - 1)`. -/
-theorem rcBound_eq {n : ℕ} (hn : n - 1 < 2 ^ 20) : rcBound n = ofK (addressOfIndex (n - 1)) := by
-  rw [rcBound, word_eOfNat]
-  show ofK (K.ofBits (Pow.gpowM (n - 1))) = _
-  rw [Pow.ofBits_gpowM hn]
-
 /-- What `assert log(x) < n` asks of a valuation: the bound at `b`, and the range check's three
 words after it. -/
 def RcOk (rd : Reader) (σ : Val) (x b n : ℕ) : Prop :=
@@ -166,7 +161,7 @@ theorem rcOk_of_run {κ : ℕ} (hlow : LowDef κ rd) {x b n e : ℕ} (hn : n ≤
   have h2 : σ (.n (b + 2)) = (rcLow rd e n).2.1 := h.get 2 rfl
   have h3 : σ (.n (b + 3)) = (rcLow rd e n).2.2 := h.get 3 rfl
   unfold RcOk
-  rw [hx, hb, h1, h2, h3, gen_pow_eq_ofK, rcBound_eq hn20]
+  rw [hx, hb, h1, h2, h3, gen_pow_eq_ofK, rcBound_eq_gen_pow hn20, gen_pow_eq_ofK]
   exact ⟨rfl, la, hk, lb⟩
 
 /-- The same as a flat block. -/
@@ -177,6 +172,25 @@ theorem rcT_complete {κ : ℕ} (hlow : LowDef κ rd) {x b n e : ℕ} (hn : n �
   simp only [rcT, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
   exact ⟨hb', la, hk, lb⟩
 
+/-! ## The root's pin -/
+
+/-- The honest words of the pin of the root `r0`, `r1`, `r2`. -/
+def pinRun (r0 r1 r2 : E) : List E :=
+  [r0 * word 1 0 1 + r1 * word 0 1, word 1 0 1, r0 * word 1 0 1, word 0 1, r1 * word 0 1,
+    r0 * word 1 0 1 + r1 * word 0 1, r2]
+
+/-- **The root's pin holds** where the record holds the root's two scalars, at a valuation holding
+the pin's honest words from the value `b` on. -/
+theorem pinT_complete {lv r0 r1 r2 b : ℕ} {a0 a1 a2 : E} (h0 : σ (.n r0) = a0)
+    (h1 : σ (.n r1) = a1) (h2 : σ (.n r2) = a2) (h : RunIs σ b (pinRun a0 a1 a2))
+    (hLo : LoadHolds rd (σ (.n lv)) lvRootLo (a0 * y⁻¹ + a1 * y))
+    (hHi : LoadHolds rd (σ (.n lv)) lvRootHi a2) : AllOk C rd σ (pinT lv r0 r1 r2 b) := by
+  simp only [pinT, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
+  rw [h.head, h.get 1 rfl, h.get 2 rfl, h.get 3 rfl, h.get 4 rfl, h.get 5 rfl, h.get 6 rfl, h0,
+    h1, h2]
+  exact ⟨by rw [word_y_inv, word_y]; exact hLo, rfl, rfl, rfl, rfl, rfl, e_add_self _, hHi,
+    e_add_self _⟩
+
 /-! ## Dispatches -/
 
 /-- **A dispatch on `g^k` holds where its arm `k` does.** -/
@@ -186,9 +200,6 @@ theorem dispatch_of {x : V} {fs : List FnId} {args rets : List V} {k : ℕ} (hk 
   ⟨k, hk, by rw [hx, gen_pow_eq_ofK], by rw [← List.getD_eq_getElem fs 0 hk]; exact hc⟩
 
 /-! ## The query grind -/
-
-/-- The values of the inline query grind's expansion, its lane and its table counted. -/
-theorem gcLen_queryGrind : gcLen queryGrind = 61 := by decide
 
 /-- The inline query grind's own honest values on the lane `pow` and the table `tabs`, from its
 first one on. -/
@@ -226,11 +237,9 @@ theorem queryGrind_holds {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {o : 
     (hσ : ∀ k, 2 ≤ k → k < gcLen queryGrind →
       σ (.n (o + k - 2)) = gcVals rd queryGrind pow tb k)
     {next : Prop} (hn : next) {kret : List E → Prop} :
-    Stmt.HoldsList C rd σ (gcInlineT queryGrind o w tabs) next kret := by
-  refine gcInline_complete_of (gcRc_of_lowDef hκ hlow) (by decide) (by rw [htb]; exact ht)
-    (by rw [hw]; exact hpk) (by rw [hw]; exact hpow) (fun k h2 hk ↦ ?_) hn
-  rw [hw, htb]
-  exact hσ k h2 hk
+    Stmt.HoldsList C rd σ (gcInlineT queryGrind o w tabs) next kret :=
+  (holdsList_flat _ (gcInlineT_flat _ _ _ _) next kret).mpr
+    ⟨queryGrind_complete hκ hlow hw htb ht hpk hpow hσ, hn⟩
 
 /-! ## The sponge's permutations -/
 
@@ -371,7 +380,7 @@ theorem challengeLanesOk_of_run {o b : ℕ} {S : KeccakState} (ho : RunIs σ o (
 /-! ## The squeezes -/
 
 /-- **Every level's squeezes are below the level's range check.** -/
-theorem levelSqueezes_lt_all : (List.range' 16 17).all (fun n ↦
+theorem levelSqueezes_lt_all : sizes.all (fun n ↦
     (List.range (levelCount n)).all fun i ↦
       decide (levelSqueezes n i < guest_const% PCS_SQZ_CAP)) = true := by
   decide +kernel
@@ -382,7 +391,7 @@ theorem levelSqueezes_lt {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i <
   have h2 := levelSqueezes_two h16 h32 hi
   have h : levelSqueezes n i < guest_const% PCS_SQZ_CAP :=
     of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp levelSqueezes_lt_all n
-      (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i (List.mem_range.mpr hi))
+      (mem_sizes h16 h32)) i (List.mem_range.mpr hi))
   omega
 
 end

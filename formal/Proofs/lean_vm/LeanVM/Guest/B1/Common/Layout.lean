@@ -13,8 +13,8 @@ public import LeanVM.Guest.B1.KeccakGkr.WinTab
 /-!
 # Layouts and flat bodies: small facts
 
-* `mem_at1` to `mem_at4`: an entry of a list, by its place; `cons_len`, `list_six`, `list_eight`, `list_ten`: a list of a known length, by its entries.
-* `memL_nil`, `memL_reads`, `regionL_nil`, `regionL_of_mem`, `regionL_within`, `regionL_right`: a layout's memory and region, entry by entry.
+* `mem_at1` to `mem_at4`: an entry of a list, by its place; `cons_len`, `list_six`, `list_ten`: a list of a known length, by its entries.
+* `memL_nil`, `load_of_readsAt`, `load_of_memL`, `load_ptr_add`, `load_of_memL_add`, `regionL_nil`, `regionL_of_mem`, `regionL_within`, `regionL_right`: a layout's memory and region, entry by entry.
 * `SubAt W k ys`: the words `ys` sit in `W` from the offset `k`, with its lemmas.
 * `InRun L q`: the run `q` lies inside an entry of the layout `L`. A memory that holds `L` holds `q` (`InRun.reads`, from `readsAt_run`), and the cells of `q` are in `L`'s region (`InRun.region`); `memL_of_inRun` and `regionL_of_inRun` say so of a layout of runs inside one layout, `memL_of_subs` and `region_of_subs` of one of runs inside three.
 * `dispIn`, `dispOk_of_dispIn`, `dispOk_of_noDisp`: the dispatches of a body that a `Bool` check reads are in range; `dispS`, `dispOk_of_dispS`: those of a body whose dispatches are computed.
@@ -56,11 +56,6 @@ theorem list_six {α : Type} {l : List α} (h : l.length = 6) :
   match l, h with
   | [a, b, c, d, e, f], _ => exact ⟨a, b, c, d, e, f, rfl⟩
 
-theorem list_eight {α : Type} {l : List α} (h : l.length = 8) :
-    ∃ a b c d e f g h', l = [a, b, c, d, e, f, g, h'] := by
-  match l, h with
-  | [a, b, c, d, e, f, g, h'], _ => exact ⟨a, b, c, d, e, f, g, h', rfl⟩
-
 theorem list_ten {α : Type} {l : List α} (h : l.length = 10) :
     ∃ a b c d e f g h' i j, l = [a, b, c, d, e, f, g, h', i, j] := by
   match l, h with
@@ -72,9 +67,29 @@ theorem memL_nil {rd : Reader} : MemL rd [] := fun _ h ↦ absurd h List.not_mem
 
 theorem regionL_nil {i : ℕ} : ¬ RegionL [] i := fun ⟨_, h, _⟩ ↦ absurd h List.not_mem_nil
 
-/-- A memory that holds a layout holds its entries. -/
-theorem memL_reads {rd : Reader} {L : Layout} {a : ℕ} {xs : List E} (h : MemL rd L)
-    (hm : (a, xs) ∈ L) : ReadsAt rd (ptr a) xs := h _ hm
+/-- A word of a run the memory holds, loaded. -/
+theorem load_of_readsAt {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs) {k : ℕ}
+    (hk : k < xs.length) : LoadHolds rd p k (xs.getD k 0) := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
+  exact h k hk
+
+/-- A word of a layout's entry, read at its pointer. -/
+theorem load_of_memL {rd : Reader} {L : Layout} (h : MemL rd L) {b : ℕ} {ws : List E}
+    (hq : (b, ws) ∈ L) {k : ℕ} (hk : k < ws.length) {v : E} (hv : ws.getD k 0 = v) :
+    LoadHolds rd (ptr b) k v := by
+  subst hv
+  exact load_of_readsAt (h _ hq) hk
+
+/-- A load through the pointer `j` cells on is the load `j` offsets on. -/
+theorem load_ptr_add {rd : Reader} {b j k : ℕ} {w : E} :
+    LoadHolds rd (ptr (b + j)) k w ↔ LoadHolds rd (ptr b) (j + k) w := by
+  rw [ptr_add, loadHolds_mul_gen_pow]
+
+/-- A word of a layout's entry `j` cells past a pointer, read at the pointer. -/
+theorem load_of_memL_add {rd : Reader} {L : Layout} (h : MemL rd L) {b j : ℕ} {ws : List E}
+    (hq : (b + j, ws) ∈ L) {k : ℕ} (hk : k < ws.length) {v : E} (hv : ws.getD k 0 = v) :
+    LoadHolds rd (ptr b) (j + k) v :=
+  load_ptr_add.mp (load_of_memL h hq hk hv)
 
 /-- A cell of a layout's entry is in its region. -/
 theorem regionL_of_mem {L : Layout} {b : ℕ} {ws : List E} (h : (b, ws) ∈ L) {i : ℕ} (h1 : b ≤ i)
@@ -227,7 +242,7 @@ theorem InRun.reads {rd : Reader} {L : Layout} {q : ℕ × List E} (h : InRun L 
   obtain ⟨b, ys, k, hb, hq, hy⟩ := h
   obtain ⟨a, xs⟩ := q
   obtain rfl : a = b + k := hq
-  exact readsAt_run (memL_reads hm hb) hy
+  exact readsAt_run (VerifySub.memL_entry hm hb) hy
 
 /-- A cell of a run inside a layout is in the layout's region. -/
 theorem InRun.region {L : Layout} {q : ℕ × List E} (h : InRun L q) {i : ℕ} (h1 : q.1 ≤ i)

@@ -115,8 +115,7 @@ abbrev cur2 : ℕ := val% «pcs_final» "cursor@3"
 abbrev grind0 : ℕ := val% «pcs_final» "grind[0]"
 
 /-- `g^2`, the squeezes' count and the pointer the positions return; the cap's selector and the
-tree's root; the record's root's low cell with its pin's terms, and its high cell; what the
-queries' checks return. -/
+tree's root; the first value of the root's pin; what the queries' checks return. -/
 abbrev sqzTwo : ℕ := val% «pcs_final» "sqz_two"
 abbrev sqzG : ℕ := val% «pcs_final» "sqz_g"
 abbrev p3 : ℕ := val% «pcs_final» "fs0@4"
@@ -124,13 +123,7 @@ abbrev capsel : ℕ := val% «pcs_final» "capsel"
 abbrev r0 : ℕ := val% «pcs_final» "r0"
 abbrev r1 : ℕ := val% «pcs_final» "r1"
 abbrev r2 : ℕ := val% «pcs_final» "r2"
-abbrev pinLo : ℕ := val% «pcs_final» "pin_lo"
-abbrev yInv : ℕ := val% «pcs_final» "y_inv"
-abbrev r0y : ℕ := val% «pcs_final» "r0y"
-abbrev y : ℕ := val% «pcs_final» "y"
-abbrev r1y : ℕ := val% «pcs_final» "r1y"
-abbrev pinSum : ℕ := val% «pcs_final» "pin_sum"
-abbrev pinHi : ℕ := val% «pcs_final» "pin_hi"
+abbrev pin : ℕ := val% «pcs_final» "pin_lo"
 abbrev checked : ℕ := val% «pcs_final» "checked"
 
 /-- `g^PCS_FOLD` and the closing point's pointer; the closing claim and the final polynomial at the
@@ -192,17 +185,9 @@ def finalQueries : List Stmt :=
     .call fn_idx% «pcs_tree__L0_L5»
       [.n FinalV.queries, .n FinalV.pt, .n FinalV.tabs, .n FinalV.nq, .n FinalV.capsel,
         .n FinalV.wsel]
-      [.n FinalV.r0, .n FinalV.r1, .n FinalV.r2],
-    .atom (.load (.n FinalV.pinLo) (.n FinalV.lv) lvRootLo),
-    .atom (.const (.n FinalV.yInv) (word 1 0 1)),
-    .atom (.mul (.n FinalV.r0y) (.n FinalV.r0) (.n FinalV.yInv)),
-    .atom (.const (.n FinalV.y) (word 0 1)),
-    .atom (.mul (.n FinalV.r1y) (.n FinalV.r1) (.n FinalV.y)),
-    .atom (.add (.n FinalV.pinSum) (.n FinalV.r0y) (.n FinalV.r1y)),
-    .atom (.assertEq (.n FinalV.pinLo) (.n FinalV.pinSum)),
-    .atom (.load (.n FinalV.pinHi) (.n FinalV.lv) lvRootHi),
-    .atom (.assertEq (.n FinalV.pinHi) (.n FinalV.r2)),
-    .dispatch (.n FinalV.yrsel) (finalFoldsTable.map (·.2.1))
+      [.n FinalV.r0, .n FinalV.r1, .n FinalV.r2]] ⧺
+  pinT FinalV.lv FinalV.r0 FinalV.r1 FinalV.r2 FinalV.pin ⧺
+  [.dispatch (.n FinalV.yrsel) (finalFoldsTable.map (·.2.1))
       [.n FinalV.queries, .n FinalV.fmsg, .n FinalV.nq] [.n FinalV.checked]]
 
 /-- **The closing**: the closing rounds from the positions' sponge, their challenges after the
@@ -349,9 +334,9 @@ theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C
   have hgok : ((⟨S1, []⟩ : Fs).absorbAll fold dsObserve).GrindOk Whir.queryGrindingBits nn :=
     (grindOk_iff nn).mpr (by rw [ePow] at hgc; exact hgc)
   -- the positions
-  simp only [finalQueries, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds, List.map_cons,
-    List.map_nil] at hQ
-  obtain ⟨cTwo, mSq, hpd, lcap, htc, lLo, cYi, mLo, cY, mHi, aRoot, aeq, lHi, aeq2, hffd⟩ := hQ
+  simp only [finalQueries, allOk_append, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds,
+    List.map_cons, List.map_nil] at hQ
+  obtain ⟨⟨⟨cTwo, mSq, hpd, lcap, htc⟩, hpin⟩, hffd⟩ := hQ
   have eSq : σ (.n FinalV.sqzG) = gen ^ levelSqueezes n i := by
     rw [mSq, cTwo, word_two_pow (show 2 < 64 by decide), eSqz, ← pow_add,
       Nat.sub_add_cancel (levelSqueezes_two h16 h32 hi)]
@@ -387,9 +372,7 @@ theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C
     hasR hqsl fun j hj ↦ by
       have := hpos j (hqsl ▸ hj)
       rwa [List.getD_eq_getElem _ _ hj] at this
-  obtain rfl : root = st.root :=
-    root_pin hst hroot lLo
-      (by rw [← word_y_inv, ← word_y, ← cYi, ← cY, ← mLo, ← mHi, ← aRoot]; exact aeq) lHi aeq2
+  obtain rfl : root = st.root := root_pin hst hroot hpin
   have hphl : phase.length = qs.length := by rw [← hopens.index, List.length_map]
   -- every query against the polynomial
   obtain ⟨hk3, hffc⟩ := dispatch_arm hffd hyr (by omega) (by decide)

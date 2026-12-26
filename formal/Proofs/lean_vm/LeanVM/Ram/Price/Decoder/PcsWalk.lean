@@ -213,13 +213,11 @@ def openWalkBound (n : ℕ) : ℕ :=
   9300000 + openQueryCount n * 430400 + openSquareCount n * 1300
 
 theorem openWalkBoundCheck_all :
-    (List.range' 16 17).all (fun n ↦ decide (openWalkBound n ≤ 348000000)) = true := by
-  decide +kernel
+    sizes.all (fun n ↦ decide (openWalkBound n ≤ 348000000)) = true := by decide +kernel
 
 /-- The bound is at most `348000000`, for `16 ≤ n ≤ 32`. -/
 theorem openWalkBound_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openWalkBound n ≤ 348000000 :=
-  of_decide_eq_true
-    (List.all_eq_true.mp openWalkBoundCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
+  of_decide_eq_true (List.all_eq_true.mp openWalkBoundCheck_all n (mem_sizes h16 h32))
 
 end
 

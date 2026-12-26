@@ -38,7 +38,7 @@ namespace LeanVM.Guest.Budget
 
 open LeanVM.Core LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Node LeanVM.Protocol
-open LeanVM.Guest.End (work bytecode instrLog wordsLog)
+open LeanVM.Guest.End (work bytecode)
 
 @[expose] public section
 
@@ -67,6 +67,10 @@ noncomputable def childMax : Opcode → ℕ
 theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
     (Count.deployedInstrs op).childShape μ r ≤ childMax op := by
   cases op <;> exact add_getD_le (by decide) (by decide) (μ - 20)
+
+/-- The log of the bound on each opcode's instructions within the deployed limits. -/
+def instrLog : Opcode → ℕ
+  | .xor => 23 | .mulNative => 23 | .setConstant => 23 | .deref => 23 | .jump => 21 | .keccak => 22
 
 section
 
@@ -105,7 +109,7 @@ theorem da_le (hlim : DeployedLimitsB s w) :
 /-- **The deployed budget's words within the deployed limits**, a child charged at the largest arm. -/
 theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
     (heldPcs : PcsStatementsHeld s w) :
-    (Count.deployedWords deployedBvAt).eval (work s w) ≤ 2 ^ wordsLog := by
+    (Count.deployedWords deployedBvAt).eval (work s w) ≤ 2 ^ 25 := by
   obtain ⟨e1, e2, e3, e4, p1, p2, e5, e6, e7, e8, e9, e10⟩ := work_fields held heldPcs
   obtain ⟨d1, d2, d3⟩ := da_le hlim
   have hd := declared_le_coverageSlots held heldPcs
@@ -115,8 +119,8 @@ theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
   unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget rawPcsWeight at hw
   unfold nodeBudget at h
   have hb := shapes_sum_le (ps := (work s w).childShapes) deployedBvAt deployedBvAt_le
-  simp only [End.Linear.eval, Count.deployedWords, deployedBvMax, wordsLog, Count.pcsStmtW,
-    Count.pcsBaseW, Count.pcsClaimW] at hb ⊢
+  simp only [End.Linear.eval, Count.deployedWords, deployedBvMax, Count.pcsStmtW, Count.pcsBaseW,
+    Count.pcsClaimW] at hb ⊢
   omega
 
 /-- **The deployed budget's instructions of each opcode within the deployed limits**, a child charged
@@ -148,7 +152,7 @@ theorem size_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
   rw [Count.deployedBudget_words]
   simp only [Count.deployedBudget_instrs]
   refine (End.sizeOf_mono (words_le hlim held heldPcs) (instrs_le hlim held heldPcs)).trans ?_
-  simp only [End.sizeOf, Memory.logMem, instrLog, wordsLog, guest_logSize, Nat.clog_pow 2 _ (by norm_num)]
+  simp only [End.sizeOf, Memory.logMem, instrLog, guest_logSize, Nat.clog_pow 2 _ (by norm_num)]
   norm_num
 
 end

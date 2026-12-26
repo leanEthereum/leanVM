@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Pcs.Shake
 import LeanVM.Guest.B1.Opening.QueriesLeaf
-import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
 import Mathlib.Tactic.FinCases
 

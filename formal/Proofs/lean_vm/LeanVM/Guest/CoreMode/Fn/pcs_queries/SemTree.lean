@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Pcs.Tree
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Core.Memory.Straight
-import LeanVM.Core.StmtsAppend
 import LeanVM.Core.Value.Bits
 
 /-!

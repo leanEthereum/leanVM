@@ -20,9 +20,9 @@ cell, their two low limbs'.
 
 * `LeanXmssClaim.ofCells`, `LeanSphincsClaim.ofCells`: the claim read from cells;
 * `LeanSphincsClaim.ofCells_cells`: a claim's cells read back give the claim;
-* `pcsStatementOfCells`, `pcsStatementOfCells_cells`, `pcsStatementOfCells_written`: a leanPCS
-  statement is the first `40` bytes of its five cells (`pcsStatementCells`), so its cells read back
-  give the statement, and so do its first three before any others;
+* `pcsStatementOfCells`, `pcsStatementOfCells_written`: a leanPCS statement is the first `40` bytes
+  of its five cells (`pcsStatementCells`), so its first three cells read back give the statement,
+  whatever follows them;
 * `pcsStatementCells_pad`, `pcsStatementBytes_ofCells`: the padding of a statement's cells is zero
   (the third cell's second lane, the fourth and fifth cells), and five cells whose padding is zero
   hold the bytes of the statement read from them.
@@ -97,13 +97,6 @@ theorem pcsStatementOfCells_firstThree (a b c : E) (rest : List E) :
   rw [pcsStatementOfCells, pcsStatementOfCells, cellsBytesRange, cellsBytesRange,
     show a :: b :: c :: rest = [a, b, c] ++ rest from rfl, List.flatMap_append, List.drop_zero, List.drop_zero,
     List.take_append_of_le_length (by simp [hk])]
-
-/-- **A leanPCS statement read back from its cells** is the statement. -/
-theorem pcsStatementOfCells_cells (s : LeanPcs.Statement) :
-    pcsStatementOfCells (LeanVM.Guest.Prover.pcsStatementCells s) = s := by
-  rw [pcsStatementOfCells, cellsBytesRange, LeanVM.Guest.Prover.pcsStatementCells,
-    cellsBytes_cellsOfBytes80 (length_pcsStatementBytes s), List.drop_zero, pcsStatementBytes,
-    List.take_left' (by simp), bytesVector_toList]
 
 /-- The bytes of a zero lane. -/
 theorem toBytes_zero : K.toBytes (0 : K) = List.replicate 8 0 := rfl

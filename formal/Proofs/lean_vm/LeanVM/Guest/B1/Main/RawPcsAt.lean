@@ -12,11 +12,9 @@ public import LeanVM.Guest.B1.Main.LoopPcs
 public import LeanVM.Guest.B1.Main.MainGoalsHKidStTB
 public import LeanVM.Guest.Budget.BoundedL
 public import LeanVM.Guest.Budget.BoundedR
-public import LeanVM.Guest.B1.Digest.Interface
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop5
 import LeanVM.Guest.KernelLit
-import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Main.KidsT
 import LeanVM.Guest.B1.Main.RawAt

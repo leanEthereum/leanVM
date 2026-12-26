@@ -13,7 +13,7 @@ public import LeanVM.Core.Pow
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
-import LeanVM.Core.Value.Bits
+import LeanVM.Protocol.Pcs.Ladder
 
 /-!
 # The hashes' shapes, by size
@@ -107,10 +107,6 @@ def claimShape (n : ℕ) : List E :=
     word (2 ^ (claimWhole n / 2)) 0, word (2 ^ claimSel n) 0,
     word (2 ^ (seedWhole n / 2)) 0, word (2 ^ seedSel n) 0, litField (31 * 2 ^ (8 * claimOff n))]
 
-/-- The sizes of leanPCS. -/
-theorem mem_sizes {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : n ∈ List.range' 16 17 := by
-  rw [List.mem_range'_1]; omega
-
 /-- **Every size's claim is hashed as its shape says**: the tag and the claim in
 `claimWhole n / 2` pairs and the tail `claimSel n`, over the tag's two cells and the claim's; the
 claim in `seedWhole n / 2` pairs and the tail `seedSel n`, over the claim's cells; and the claim
@@ -122,7 +118,7 @@ theorem claimShape_ok {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
       hashLast (seedWhole n / 2) (seedSel n) = claimLast n ∧
       (122 + 24 * n) % 16 = claimOff n ∧ (90 + 24 * n) % 16 = claimOff n ∧
       (claimOff n = 2 ∨ claimOff n = 10) ∧ claimSel n < 64 ∧ seedSel n < 64 := by
-  have h : ∀ n ∈ List.range' 16 17,
+  have h : ∀ n ∈ LeanPcs.sizes,
       ShakeShapeOk (122 + 24 * n) (claimWhole n / 2) (claimSel n) ∧
       hashLast (claimWhole n / 2) (claimSel n) = claimLast n + 2 ∧
       ShakeShapeOk (90 + 24 * n) (seedWhole n / 2) (seedSel n) ∧
@@ -130,7 +126,7 @@ theorem claimShape_ok {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
       (122 + 24 * n) % 16 = claimOff n ∧ (90 + 24 * n) % 16 = claimOff n ∧
       (claimOff n = 2 ∨ claimOff n = 10) ∧ claimSel n < 64 ∧ seedSel n < 64 := by
     decide +kernel
-  exact h n (mem_sizes h16 h32)
+  exact h n (LeanPcs.mem_sizes h16 h32)
 
 /-- The first three words of a claim's shape: `g` to the elements' pairs, the parity, `g` to the
 last claim cell. -/
@@ -154,11 +150,6 @@ def statementOff (k : ℕ) : ℕ := 8 * (k % 2)
 /-- The tail of the hashes of a statement of `k` claims. -/
 def statementSel (k : ℕ) : ℕ :=
   2 + statementHalf k - 17 * statementWhole k / 2 + 9 * (statementWhole k % 2)
-
-/-- The word of `g^e`, by its bits (`Pow.gpowM`): the form of a power the kernel reads past
-`g^63`. -/
-theorem word_gpowM {e : ℕ} (he : e < 2 ^ 20) : word (Pow.gpowM e) 0 = gen ^ e := by
-  rw [word_eOfNat, Verifier.eOfNat, Pow.ofBits_gpowM he, gen_pow_eq_ofK]
 
 /-- **`pcs_statement_shape(k)`**: `g` to the whole cells of the hashes, `k`'s parity, `g` to the
 last lane, the block pairs and the tail of its hash, and what it adds to the cell after the whole

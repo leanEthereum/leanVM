@@ -92,13 +92,12 @@ private theorem evalIs_iff {o : Option ℕ} {v : ℕ} : evalIs o v = true ↔ o 
   cases o <;> simp [evalIs]
 
 /-- A size's entry of a table by size. -/
-private theorem getD_sizes {β : Type} (f : ℕ → β) (d : β) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
-    (pcsSizes.map f).getD (n - pcsMinVars) d = f n := by
+private theorem getD_sizes {β : Type} (f : ℕ → β) (d : β) {n : ℕ} (hmin : pcsMinVars ≤ n)
+    (hmax : n ≤ pcsMaxVars) : (pcsSizes.map f).getD (n - pcsMinVars) d = f n := by
   have h : (List.range' pcsMinVars (pcsMaxVars + 1 - pcsMinVars))[n - pcsMinVars]? = some n := by
     rw [List.getElem?_eq_some_iff]
-    refine ⟨by rw [List.length_range']; change n - 16 < 32 + 1 - 16; omega, ?_⟩
+    refine ⟨by rw [List.length_range']; omega, ?_⟩
     rw [List.getElem_range']
-    change 16 + 1 * (n - 16) = n
     omega
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, pcsSizes, h]
   rfl
@@ -149,11 +148,11 @@ kernel_lit pcsIterW : ℕ := fsFast fn_idx% verify_lean_pcs_statement_loop0
 missing or one of its preconditions fails at the shape's exponents. Some of `level_residual`'s
 certificates ask `0 < Q % RES_BATCH` of a level's queries `Q`: a query table with a level before the
 final one whose count is a multiple of `RES_BATCH` at such an arm fails here. -/
-theorem pcsOpen_ok : (List.range 6).all (fun k ↦ (List.range 17).all fun i ↦
+theorem pcsOpen_ok : (List.range 6).all (fun k ↦ (List.range pcsSizes.length).all fun i ↦
     evalIs ((pcsOpenE.getD k []).getD i none) ((pcsOpenT.getD k []).getD i 0)) = true := by
   decide +kernel
 
-theorem pcsOpenW_ok : (List.range 17).all (fun i ↦
+theorem pcsOpenW_ok : (List.range pcsSizes.length).all (fun i ↦
     evalIs (pcsOpenWE.getD i none) (pcsOpenW.getD i 0)) = true := by
   decide +kernel
 
@@ -194,19 +193,20 @@ theorem pcsClaimC_eq (op : Opcode) : pcsClaimC op =
       B1.lmax (pcsOpenT.getD (LeanVM.Compiler.Complete.opIx op) []) := by
   rw [pcsClaimC, ← pcsClaimT_eq, getD_opcodes]
 
-theorem openingShp_eval (op : Opcode) {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
+theorem openingShp_eval (op : Opcode) {n : ℕ} (hmin : pcsMinVars ≤ n) (hmax : n ≤ pcsMaxVars) :
     (openingShp n).eval false (kvCert op) (Deployed.ωArm Deployed.xmssArmC op) = some (pcsOpenC op n) := by
   have h := List.all_eq_true.mp (List.all_eq_true.mp pcsOpen_ok (LeanVM.Compiler.Complete.opIx op)
     (List.mem_range.mpr (opIdx_lt op))) (n - pcsMinVars)
-    (List.mem_range.mpr (by change n - 16 < 17; omega))
-  rw [← pcsOpenE_eq, getD_opcodes, pcsRow, getD_sizes _ _ h16 h32, kvCertFast_eq, ωArmFast_eq] at h
+    (List.mem_range.mpr (by rw [pcsSizes, List.length_range']; omega))
+  rw [← pcsOpenE_eq, getD_opcodes, pcsRow, getD_sizes _ _ hmin hmax, kvCertFast_eq,
+    ωArmFast_eq] at h
   exact evalIs_iff.mp h
 
-theorem openingShp_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
+theorem openingShp_words {n : ℕ} (hmin : pcsMinVars ≤ n) (hmax : n ≤ pcsMaxVars) :
     (openingShp n).eval true wcertOf Deployed.fs = some (pcsOpenW.getD (n - pcsMinVars) 0) := by
   have h := List.all_eq_true.mp pcsOpenW_ok (n - pcsMinVars)
-    (List.mem_range.mpr (by change n - 16 < 17; omega))
-  rw [← pcsOpenWE_eq, pcsRow, getD_sizes _ _ h16 h32, wcertFast_eq, fsFast_eq] at h
+    (List.mem_range.mpr (by rw [pcsSizes, List.length_range']; omega))
+  rw [← pcsOpenWE_eq, pcsRow, getD_sizes _ _ hmin hmax, wcertFast_eq, fsFast_eq] at h
   exact evalIs_iff.mp h
 
 /-- A statement's check without its claims has its bound, the table's. -/
@@ -276,8 +276,9 @@ private theorem sum_le_mul {ns : List ℕ} {f : ℕ → ℕ} {M : ℕ} (h : ∀ 
 
 /-- **A raw statement's check's instructions of `op`**: a valid tree of the shape of a statement
 whose claims have the sizes `ns` executes at most `pcsStmtC op` and `pcsClaimC op` per claim. -/
-theorem statement_weight_le (op : Opcode) {ns : List ℕ} (hns : ∀ n ∈ ns, 16 ≤ n ∧ n ≤ 32)
-    {rd : Reader} {t : Tree} {args rets : List E} (hs : (statementShp ns).Holds coreProgram t)
+theorem statement_weight_le (op : Opcode) {ns : List ℕ}
+    (hns : ∀ n ∈ ns, pcsMinVars ≤ n ∧ n ≤ pcsMaxVars) {rd : Reader} {t : Tree}
+    {args rets : List E} (hs : (statementShp ns).Holds coreProgram t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
     t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ pcsStmtC op + pcsClaimC op * ns.length := by
   have he := statement_eval (statementShp_nil_eval op) fun n hn ↦
@@ -289,7 +290,7 @@ theorem statement_weight_le (op : Opcode) {ns : List ℕ} (hns : ∀ n ∈ ns, 1
 
 /-- **A raw statement's check's words**: the bound of the shape of a statement whose claims have
 the sizes `ns` is at most `pcsStmtW` and `pcsClaimW` per claim. -/
-theorem statement_words_le {ns : List ℕ} (hns : ∀ n ∈ ns, 16 ≤ n ∧ n ≤ 32) :
+theorem statement_words_le {ns : List ℕ} (hns : ∀ n ∈ ns, pcsMinVars ≤ n ∧ n ≤ pcsMaxVars) :
     ∃ v, (statementShp ns).eval true wcertOf Deployed.fs = some v ∧
       v ≤ pcsStmtW + pcsClaimW * ns.length := by
   refine ⟨_, statement_eval statementShp_nil_words fun n hn ↦

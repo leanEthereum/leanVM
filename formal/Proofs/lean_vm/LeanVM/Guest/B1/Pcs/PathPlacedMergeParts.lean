@@ -696,7 +696,7 @@ theorem mergeLoads_held {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ �
     exact h1
   have hT : SplitTabs rd tabs := by
     rw [htabs]
-    exact splitTabs_of_tabs (memL_reads hm hL.tabs)
+    exact splitTabs_of_tabs (VerifySub.memL_entry hm hL.tabs)
   exact ppMergeLoads_held (M := mergeM X A P (jp + 1) jp d tabs r) hd hok.lt hokP.lt hokO.lt
     hpartsP hpartsO hT
     (tj.loadAt hm (k := 0) (by rw [hTl]; omega) (e := A.recE (jp + 1)) (off := recWins) rfl).1

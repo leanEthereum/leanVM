@@ -33,8 +33,8 @@ in the tree they call, so one template over the two serves both:
   permutation, the out-of-domain point's dispatch; the out-of-domain value and the query nonce,
   their permutation, its challenge and proof-of-work lane, the inline `grind_check`; the squeezes'
   count, the stored one times `g^2`, and the positions' dispatch;
-* `levelTail tree`: `λ`'s permutation, its inverse, the tree's call and the root's pin, the
-  record's last cells and the next record's start.
+* `levelTail tree`: `λ`'s permutation, its inverse, the tree's call and the root's pin (`pinT`),
+  the record's last cells and the next record's start.
 
 `levelTable_ok` is the kernel's check that the two specializations' core functions are the
 template.
@@ -144,7 +144,7 @@ abbrev lamChal : ℕ := valf% «pcs_level» "sl.chal"
 abbrev lam : ℕ := lamChal + 2
 
 /-- `1`, `λ`'s zero flag, their sum with `λ` and its inverse; the cap's selector and the tree's
-root; the record's root's low cell with its pin's terms, and its high cell. -/
+root; the first value of the root's pin. -/
 abbrev one : ℕ := valf% «pcs_level» "one"
 abbrev lamZero : ℕ := valf% «pcs_level» "lam_zero"
 abbrev lamSum : ℕ := valf% «pcs_level» "lam_sum"
@@ -153,13 +153,7 @@ abbrev capsel : ℕ := valf% «pcs_level» "capsel"
 abbrev r0 : ℕ := valf% «pcs_level» "r0"
 abbrev r1 : ℕ := valf% «pcs_level» "r1"
 abbrev r2 : ℕ := valf% «pcs_level» "r2"
-abbrev pinLo : ℕ := valf% «pcs_level» "pin_lo"
-abbrev yInv : ℕ := valf% «pcs_level» "y_inv"
-abbrev r0y : ℕ := valf% «pcs_level» "r0y"
-abbrev y : ℕ := valf% «pcs_level» "y"
-abbrev r1y : ℕ := valf% «pcs_level» "r1y"
-abbrev pinSum : ℕ := valf% «pcs_level» "pin_sum"
-abbrev pinHi : ℕ := valf% «pcs_level» "pin_hi"
+abbrev pin : ℕ := valf% «pcs_level» "pin_lo"
 
 /-- `λ^2`, `λ` to the queries' count and the scale; the pointer to `λ`'s permutation's run; `g^4`
 and the next cursor; `λ` times the out-of-domain value and the next claim. -/
@@ -179,10 +173,22 @@ end LevelV
 /-- The bound of `assert log(x) < n`: `g^(n - 1)`. -/
 def rcBound (n : ℕ) : E := word (Pow.gpowM (n - 1)) 0
 
+theorem rcBound_eq_gen_pow {n : ℕ} (hn : n - 1 < 2 ^ 20) : rcBound n = gen ^ (n - 1) :=
+  word_gpowM hn
+
 /-- `assert log(x) < n`: the bound into `b`, the check's three values after it. -/
 def rcT (x b n : ℕ) : List Stmt :=
   [.atom (.const (.n b) (rcBound n)),
     .atom (.rangeCheck (.n x) (.n (b + 1)) (.n (b + 2)) (.n (b + 3)) (.n b))]
+
+/-- **The root's pin**: the record's two root scalars are `r0 · y⁻¹ + r1 · y` and `r2`, the cells
+of the root a tree returned. Its seven values from `b` on. -/
+def pinT (lv r0 r1 r2 b : ℕ) : List Stmt :=
+  [.atom (.load (.n b) (.n lv) lvRootLo), .atom (.const (.n (b + 1)) (word 1 0 1)),
+    .atom (.mul (.n (b + 2)) (.n r0) (.n (b + 1))), .atom (.const (.n (b + 3)) (word 0 1)),
+    .atom (.mul (.n (b + 4)) (.n r1) (.n (b + 3))),
+    .atom (.add (.n (b + 5)) (.n (b + 2)) (.n (b + 4))), .atom (.assertEq (.n b) (.n (b + 5))),
+    .atom (.load (.n (b + 6)) (.n lv) lvRootHi), .atom (.assertEq (.n (b + 6)) (.n r2))]
 
 /-- The rate cells of the next root's two scalars. -/
 def rootRate : List V :=
@@ -261,17 +267,9 @@ def levelTail (tree : FnId) : List Stmt :=
     .call tree
       [.n LevelV.queries, .n LevelV.pt, .n LevelV.tabs, .n LevelV.nq, .n LevelV.capsel,
         .n LevelV.wsel]
-      [.n LevelV.r0, .n LevelV.r1, .n LevelV.r2],
-    .atom (.load (.n LevelV.pinLo) (.n LevelV.lv) lvRootLo),
-    .atom (.const (.n LevelV.yInv) (word 1 0 1)),
-    .atom (.mul (.n LevelV.r0y) (.n LevelV.r0) (.n LevelV.yInv)),
-    .atom (.const (.n LevelV.y) (word 0 1)),
-    .atom (.mul (.n LevelV.r1y) (.n LevelV.r1) (.n LevelV.y)),
-    .atom (.add (.n LevelV.pinSum) (.n LevelV.r0y) (.n LevelV.r1y)),
-    .atom (.assertEq (.n LevelV.pinLo) (.n LevelV.pinSum)),
-    .atom (.load (.n LevelV.pinHi) (.n LevelV.lv) lvRootHi),
-    .atom (.assertEq (.n LevelV.pinHi) (.n LevelV.r2)),
-    .atom (.load (.n LevelV.queries) (.n LevelV.lv) lvQueries),
+      [.n LevelV.r0, .n LevelV.r1, .n LevelV.r2]] ⧺
+  pinT LevelV.lv LevelV.r0 LevelV.r1 LevelV.r2 LevelV.pin ⧺
+  [.atom (.load (.n LevelV.queries) (.n LevelV.lv) lvQueries),
     .atom (.load (.n LevelV.lam) (.n LevelV.lv) lvLam),
     .atom (.load (.n LevelV.lamInv) (.n LevelV.lv) lvLamInv),
     .atom (.mul (.n LevelV.lamSq) (.n LevelV.lam) (.n LevelV.lam)),

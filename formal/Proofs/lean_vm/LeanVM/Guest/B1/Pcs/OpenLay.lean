@@ -502,7 +502,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       (fun q hq ↦ List.mem_cons_of_mem _ (List.mem_append_left _ hq)) h2'
     exact CompleteAtDem.monoN hl le_rfl (fun rd t _ hn _ hp ↦ ⟨2, hn, by
       show PlacedT (levelsShp n (levelCount n - 2) 1)
-        (Prover.pcsMerkleHints D.ops.tail.dropLast) rd t
+        (D.ops.tail.dropLast.flatMap Prover.pcsLevelHints) rd t
       rw [e, ← hlen]
       exact hp⟩) fp
   · -- the final level

@@ -126,13 +126,7 @@ theorem pcsWritten_hashes {w : List (Bytes × Proof)} {st : LeanPcs.Statement}
 /-! ## The loop over the claims -/
 
 /-- The loop's statements before its tail call. -/
-def stmtLoopPre : List Stmt :=
-  [.atom (.mul (.n 4) (.n 0) (.n 0)), .atom (.mul (.n 5) (.n 4) (.n 4)),
-    .atom (.mul (.n 6) (.n 5) (.n 0)), .atom (.mul (.n 7) (.n 2) (.n 6)),
-    .call fn_idx% «pcs_claim_opening» [.n 7, .n 3] [],
-    .atom (.const (.n 8) (word 2 0)), .atom (.mul (.n 9) (.n 0) (.n 8)),
-    .atom (.add (.n 10) (.n 9) (.n 1)), .atom (.const (.n 11) (word 2 0)),
-    .atom (.mul (.n 12) (.n 0) (.n 11))]
+def stmtLoopPre : List Stmt := stmtLoopBody.dropLast.dropLast
 
 /-- The arguments of the loop's tail call. -/
 def stmtLoopTailArgs : List V := [.n 12, .n 1, .n 2, .n 3]
@@ -171,9 +165,6 @@ section Honest
 
 variable {c k hlE : ℕ} {tabs : E}
 
-theorem stmtLoopσ_n (i : ℕ) :
-    stmtLoopσ c k hlE tabs (.n i) = (stmtLoopVals c k hlE tabs).getD i 0 := rfl
-
 /-- The claim's hash's pointer `hl · xc^5`. -/
 theorem ptr_mul_pow5 (b c : ℕ) :
     ptr b * (gen ^ c * gen ^ c * (gen ^ c * gen ^ c) * gen ^ c) = ptr (b + 5 * c) := by
@@ -200,10 +191,10 @@ theorem stmtLoop_tailArgs :
 theorem stmtLoop_holds (rd : Reader) :
     ∀ st ∈ stmtLoopPre ++ [stmtLoopTail], SlOk rd (stmtLoopσ c k hlE tabs) st := by
   intro st hst
-  simp only [stmtLoopPre, stmtLoopTail, List.cons_append, List.nil_append, List.mem_cons,
-    List.not_mem_nil, or_false] at hst
+  simp only [stmtLoopPre, stmtLoopBody, List.dropLast, stmtLoopTail, List.cons_append,
+    List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hst
   rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  all_goals simp only [SlOk, Atom.Holds, stmtLoopσ_n, stmtLoopVals, List.getD_cons_succ,
+  all_goals simp only [SlOk, Atom.Holds, stmtLoopσ, ofArgs_n, stmtLoopVals, List.getD_cons_succ,
     List.getD_cons_zero]
   rw [word_gen, ← pow_succ]
   exact Digest.gen_pow_add_isInK _ _
@@ -357,17 +348,7 @@ theorem stmtLoop_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced ce
 /-! ## `verify_lean_pcs_statement` -/
 
 /-- `verify_lean_pcs_statement`'s statements before its `ret`. -/
-def stmtPre : List Stmt :=
-  [.atom (.hint (.witness "pcs_claims" (.stack [.n 2]))),
-    .atom (.const (.n 3) (rcBound pcsMaxClaims)),
-    .atom (.rangeCheck (.n 2) (.n 4) (.n 5) (.n 6) (.n 3)),
-    .atom (.hint (.alloc (.n 7) (5 * pcsMaxClaims))),
-    .atom (.const (.n 8) (word 2 0)), .atom (.mul (.n 9) (.n 2) (.n 8)),
-    .atom (.const (.n 10) (word 1 0)), .atom (.add (.n 11) (.n 10) (.n 9)),
-    .atom (.const (.n 12) (word 1 0)),
-    .callIf (.n 11) fn_idx% «verify_lean_pcs_statement_loop0» [.n 12, .n 9, .n 7, .n 1],
-    .call fn_idx% «pcs_statement» [.n 7, .n 0, .n 2] [],
-    .atom (.copy (.n 13) (.n 9))]
+def stmtPre : List Stmt := stmtBody.dropLast
 
 /-- `verify_lean_pcs_statement`'s template is its statements before its `ret`, then the `ret`. -/
 theorem stmtBody_eq : stmtBody = stmtPre ⧺ [.ret [.n 13]] := rfl
@@ -511,8 +492,8 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
       exact walk_flat _ _ _ rfl (dispOk_of_noDisp rfl)
     · rw [hb, stmtBody_eq]
       refine (holdsList_flat_ret stmtPre rfl _ _).mpr ⟨?_, rfl⟩
-      simp only [stmtPre, allOk_cons, allOk_nil, and_true, true_and, StmtOk, Atom.Holds,
-        List.map_cons, List.map_nil]
+      simp only [stmtPre, stmtBody, rcT, List.dropLast, List.cons_append, List.nil_append,
+        allOk_cons, allOk_nil, and_true, true_and, StmtOk, Atom.Holds, List.map_cons, List.map_nil]
       exact ⟨rfl, ⟨c1, (rcBound_eq_gen_pow (n := pcsMaxClaims) (by decide)).trans d1, f1⟩, rfl,
         hk9, rfl, rfl, (pow_zero gen).trans word_one.symm, ⟨hin, fun _ ↦ hlp⟩, hps', rfl⟩
     · rw [flatMap_loadsEv _ _ rfl, show stmtPre.filterMap Stmt.loadS = [] from rfl] at hq'

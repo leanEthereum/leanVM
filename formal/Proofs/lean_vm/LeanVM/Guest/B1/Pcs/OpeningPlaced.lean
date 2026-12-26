@@ -79,28 +79,10 @@ theorem PlacedAt.at {f : FnId} {Lin : Layout} {args : List E} {Out : List E → 
   obtain rfl : v' = v := Option.some.inj (hv'.symm.trans hv)
   exact hc
 
-/-- A word of a run read at its pointer. -/
-theorem load_of_readsAt {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs) {k : ℕ}
-    (hk : k < xs.length) : LoadHolds rd p k (xs.getD k 0) := by
-  rw [List.getD_eq_getElem _ _ hk]
-  exact h k hk
-
 /-! ## The body -/
 
 /-- `pcs_claim_opening`'s statements before its `ret`. -/
-def claimOpeningPre : List Stmt :=
-  [.atom (.hint (.witness "pcs_n" (.stack [.n 2]))),
-    .atom (.const (.n 3) (rcBound pcsNSizes)),
-    .atom (.rangeCheck (.n 2) (.n 4) (.n 5) (.n 6) (.n 3)),
-    .atom (.hint (.alloc (.n 7) pcsMaxVars)), .atom (.hint (.alloc (.n 8) pcsMaxVars)),
-    .atom (.hint (.alloc (.n 9) pcsClaimRec)),
-    .call fn_idx% «pcs_claim» [.n 2, .n 1, .n 7, .n 8, .n 9] [],
-    .atom (.load (.n 10) (.n 9) 10), .atom (.load (.n 10) (.n 0) 0),
-    .atom (.load (.n 11) (.n 9) 11), .atom (.load (.n 11) (.n 0) 1),
-    .atom (.load (.n 12) (.n 9) 12), .atom (.load (.n 12) (.n 0) 2),
-    .atom (.load (.n 13) (.n 9) 13), .atom (.load (.n 13) (.n 0) 3),
-    .atom (.load (.n 14) (.n 9) 14), .atom (.load (.n 14) (.n 0) 4),
-    .call fn_idx% «pcs_open» [.n 2, .n 9, .n 7, .n 8, .n 1] []]
+def claimOpeningPre : List Stmt := claimOpeningBody.dropLast
 
 /-- `pcs_claim_opening`'s template is its statements before its `ret`, then the `ret`. -/
 theorem claimOpeningBody_eq : claimOpeningBody = claimOpeningPre ⧺ [.ret []] := rfl
@@ -287,7 +269,8 @@ theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpen
       exact walk_flat _ _ _ rfl (dispOk_of_noDisp rfl)
     · rw [hb, claimOpeningBody_eq]
       refine (holdsList_flat_ret claimOpeningPre rfl _ _).mpr ⟨?_, rfl⟩
-      simp only [claimOpeningPre, allOk_cons, allOk_nil, and_true, true_and, StmtOk, Atom.Holds,
+      simp only [claimOpeningPre, claimOpeningBody, rcT, List.dropLast, List.cons_append,
+        List.nil_append, allOk_cons, allOk_nil, and_true, true_and, StmtOk, Atom.Holds,
         List.map_cons, List.map_nil]
       exact ⟨rfl, ⟨c1, (rcBound_eq_gen_pow (n := pcsNSizes) (by decide)).trans d1, f1⟩, hcl,
         hR 0 (by omega), hH 0 (by omega), hR 1 (by omega), hH 1 (by omega),

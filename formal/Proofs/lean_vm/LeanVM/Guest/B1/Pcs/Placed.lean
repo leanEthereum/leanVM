@@ -159,7 +159,7 @@ noncomputable def pcsB (w : List (Bytes × Proof)) : ℕ :=
 
 /-- The sizes of accepted openings are leanPCS's. -/
 theorem pcsSizes_bounds {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) :
-    ∀ n ∈ pcsSizes w, 16 ≤ n ∧ n ≤ 32 := by
+    ∀ n ∈ pcsSizes w, pcsMinVars ≤ n ∧ n ≤ pcsMaxVars := by
   intro n hn
   obtain ⟨o, ho, rfl⟩ := List.mem_map.mp (show n ∈ w.map fun o ↦ claimSize o.1 from hn)
   have hs := LeanPcs.pcsRead_isSome o.1 o.2

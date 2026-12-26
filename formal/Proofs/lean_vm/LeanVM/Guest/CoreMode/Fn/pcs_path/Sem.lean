@@ -19,7 +19,6 @@ import LeanVM.Guest.B1.Pcs.PathMerge
 import LeanVM.Guest.B1.Pcs.PathCommon
 import LeanVM.Guest.B1.Pcs.Walk
 import LeanVM.Guest.B1.Opening.WalkPath
-import LeanVM.Core.StmtsAppend
 import LeanVM.Core.Lemmas
 import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring

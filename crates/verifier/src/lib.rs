@@ -41,7 +41,7 @@ pub use multilinear::{Placement, stack_offsets};
 pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 
 // What leanPCS reads of the protocol.
-pub use hash::{RATE, keccak_hash, sponge};
+pub use hash::{keccak_hash, sponge};
 pub use multilinear::eq_eval;
 pub use transcript::Transcript;
 pub use whir::{Tree, verify_whir};

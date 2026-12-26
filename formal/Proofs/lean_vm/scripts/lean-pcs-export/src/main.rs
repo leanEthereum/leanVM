@@ -3,8 +3,8 @@
 
 use lean_pcs_prover::{commit, open};
 use lean_pcs_verifier::{
-    DIGEST_BYTES, EXT_BYTES, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, VERSION, config, replay, statement, verify,
-    verify_with,
+    DIGEST_BYTES, EXT_BYTES, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, VERSION, config, replay,
+    statement, verify, verify_with,
 };
 use primitives::field::F64;
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -184,4 +184,9 @@ fn main() {
     // The statement of the first two sizes' claims, or of the only one.
     let listed = &claims[..claims.len().min(2)];
     std::fs::write(out.join("statement.bin"), statement(listed).expect("one or two claims")).unwrap();
+    // Copies of the first claim: six end the hashed bytes on a block, and the other count is the most.
+    for count in [6, MAX_CLAIMS_PER_STATEMENT] {
+        let copies = statement(&vec![claims[0].clone(); count]).expect("a count of claims");
+        write(&out, &format!("statement{count}.bin"), &copies);
+    }
 }

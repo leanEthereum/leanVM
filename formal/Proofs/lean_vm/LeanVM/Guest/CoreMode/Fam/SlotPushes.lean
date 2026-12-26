@@ -137,21 +137,17 @@ private theorem pcsQueryPushes_name {walked : ℕ} {positions : List ℕ} {place
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hp
     simp
 
-private theorem pcsMerkleHints_name : ∀ (levels : List (List LeanPcs.Opening)),
-    ∀ p ∈ Hints.pcsMerkleHints levels, SlotPop p
-  | openings :: rest, p, hp => by
-    rw [Hints.pcsMerkleHints] at hp
-    rcases List.mem_append.mp hp with hp | hp
-    · unfold Hints.pcsLevelHints at hp
-      dsimp only at hp
-      rcases List.mem_append.mp hp with hp | hp
-      · refine slotPop_of_name ?_
-        simp only [Hints.pcsCapPushes, List.mem_cons, List.not_mem_nil, or_false] at hp
-        rcases hp with rfl | rfl <;> simp
-      · obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
-        exact pcsQueryPushes_name p hp
-    · exact pcsMerkleHints_name rest p hp
-  | [], p, hp => by simp [Hints.pcsMerkleHints] at hp
+private theorem pcsLevelHints_name {openings : List LeanPcs.Opening} :
+    ∀ p ∈ Hints.pcsLevelHints openings, SlotPop p := by
+  intro p hp
+  unfold Hints.pcsLevelHints at hp
+  dsimp only at hp
+  rcases List.mem_append.mp hp with hp | hp
+  · refine slotPop_of_name ?_
+    simp only [Hints.pcsCapPushes, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl <;> simp
+  · obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
+    exact pcsQueryPushes_name p hp
 
 private theorem pcsStatementHints_name {openings : List (Bytes × Proof)} :
     ∀ p ∈ Hints.pcsStatementHints openings, SlotPop p := by
@@ -174,7 +170,8 @@ private theorem pcsStatementHints_name {openings : List (Bytes × Proof)} :
         · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hp
           simp
       · rw [List.mem_singleton.mp hp]; exact slotPop_of_name (by simp)
-    · exact pcsMerkleHints_name _ p hp
+    · obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
+      exact pcsLevelHints_name p hp
   · simp at hp
 
 variable {s : NodeStatement} {w : NodeWitness}

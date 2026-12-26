@@ -17,10 +17,6 @@ import LeanVM.Guest.B1.Pcs.Walk
 import LeanVM.Core.Lemmas
 import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_lean_pcs_statement»
-import LeanVM.Guest.Data.ValNames.«pcs_claim_opening»
-import LeanVM.Guest.Data.ValNames.«pcs_open»
 import Mathlib.Tactic.Ring
 
 /-!
@@ -66,11 +62,6 @@ theorem body_of (hU : UnfoldsV rd C V) {f : FnId} {ps : List Core.V} {body : Lis
   obtain ⟨fn', hfind', hargs, hb⟩ := hU _ _ _ hc
   obtain rfl : fn' = fn := Option.some.inj (hfind'.symm.trans hfind)
   exact ⟨hps ▸ hargs, hbody ▸ hb⟩
-
-/-- The bound of `assert log(x) < n` is `g^(n - 1)`. -/
-theorem rcBound_eq_gen_pow {n : ℕ} (hn : n - 1 < 2 ^ 20) : rcBound n = gen ^ (n - 1) := by
-  rw [rcBound, word_eOfNat, eOfNat_eq_ofLimbs, Pow.ofBits_gpowM hn, ← ofK_eq_ofLimbs,
-    gen_pow_eq_ofK]
 
 /-- **`assert log(x) < n` on a memory image**: `x = g^e` with `e < n`. -/
 theorem rcT_sound {σ : Val} (hm : MemOk rd) {x b n : ℕ} (hn1 : 1 ≤ n) (hn : n ≤ 2 ^ 20)
@@ -138,8 +129,8 @@ def OpenSoundW (rd : Reader) (C : CallRel) (V : FrameMap) : Prop :=
     C fn_idx% «pcs_open» [gen ^ i, crec, point, oodp, tabs] rets → WinTabs rd tabs →
     SplitTabs rd tabs → ∀ claim : PcsClaim, ClaimOut rd (pcsMinVars + i) point oodp crec claim →
       rets = [] ∧ OpenRun (pcsMinVars + i) claim
-        (readN rd (V fn_idx% «pcs_open» [gen ^ i, crec, point, oodp, tabs] []
-          (.n (val% «pcs_open» "stream"))) (openScalars (pcsMinVars + i)))
+        (readN rd (V fn_idx% «pcs_open» [gen ^ i, crec, point, oodp, tabs] [] oStream)
+          (openScalars (pcsMinVars + i)))
         ((List.range (levelCount (pcsMinVars + i))).map
           (pcsLevelOf rd V (pcsMinVars + i)
             (V fn_idx% «pcs_open» [gen ^ i, crec, point, oodp, tabs] []) tabs))
@@ -213,14 +204,14 @@ theorem claimOpening_sound (hU : UnfoldsV rd C V) (hcal : Callees rd C V)
   obtain ⟨hargs, hb⟩ := body_of hU claimOpening_body hc
   rw [claimOpeningBody, holdsList_append, holdsList_append] at hb
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, true_and] at hb
-  obtain ⟨⟨i, hi, hnsel⟩, hclaim, l10, s10, l11, s11, l12, s12, l13, s13, l14, s14, hopenc,
+  obtain ⟨⟨i, hi, hnsel⟩, hclaim, ld0, st0, ld1, st1, ld2, st2, ld3, st3, ld4, st4, hopenc,
     hret⟩ := rcT_sound hG.memOk (by decide) (by decide) hb
   obtain rfl : rets = [] := hret.symm
   refine ⟨rfl, ?_⟩
   unfold pcsOpeningOf
   dsimp only
   set σ := V fn_idx% «pcs_claim_opening» [hl, tabs] [] with hσ
-  obtain ⟨e0, e1⟩ : σ (.n 0) = hl ∧ σ (.n 1) = tabs := by
+  obtain ⟨e0, e1⟩ : σ coHl = hl ∧ σ coTabs = tabs := by
     simpa [osParams, List.range_succ] using hargs
   have hi' : pcsMinVars + i ≤ pcsMaxVars := by
     have : i < 17 := hi
@@ -229,7 +220,7 @@ theorem claimOpening_sound (hU : UnfoldsV rd C V) (hcal : Callees rd C V)
   rw [e1] at hclaim hopenc
   obtain ⟨-, hcl⟩ := hcal.claim _ _ _ _ _ _ hclaim
   obtain ⟨claim, hco⟩ := hcl i hi' hnsel hG hwt
-  have hnsel' : σ (.n (val% «pcs_claim_opening» "nsel")) = gen ^ i := hnsel
+  have hnsel' : σ coNsel = gen ^ i := hnsel
   rw [hnsel] at hopenc
   obtain ⟨-, hrun⟩ := hopen i _ _ _ _ _ hi' hopenc hwt hsp claim hco
   -- the claim's hash, copied to `hl`
@@ -237,7 +228,7 @@ theorem claimOpening_sound (hU : UnfoldsV rd C V) (hcal : Callees rd C V)
   have hh : ReadsAt rd hl (digestLanes (claimRecOf claim).hash) := by
     have hlen : (digestLanes (claimRecOf claim).hash).length = 5 := by
       simp [digestLanes]
-    have hk : ∀ k (hk : k < 5) (w : E), LoadHolds rd (σ (.n 9)) (10 + k) w →
+    have hk : ∀ k (hk : k < 5) (w : E), LoadHolds rd (σ coCrec) (10 + k) w →
         w = (digestLanes (claimRecOf claim).hash)[k]'(by
           rw [hlen]; exact hk) := fun k hk w hw ↦ by
       have := hhash k (by rw [hlen]; exact hk)
@@ -247,11 +238,11 @@ theorem claimOpening_sound (hU : UnfoldsV rd C V) (hcal : Callees rd C V)
     rw [hlen] at hk'
     rw [← e0]
     rcases k with _ | _ | _ | _ | _ | k
-    · rw [← hk 0 (by omega) _ l10]; exact s10
-    · rw [← hk 1 (by omega) _ l11]; exact s11
-    · rw [← hk 2 (by omega) _ l12]; exact s12
-    · rw [← hk 3 (by omega) _ l13]; exact s13
-    · rw [← hk 4 (by omega) _ l14]; exact s14
+    · rw [← hk 0 (by omega) _ ld0]; exact st0
+    · rw [← hk 1 (by omega) _ ld1]; exact st1
+    · rw [← hk 2 (by omega) _ ld2]; exact st2
+    · rw [← hk 3 (by omega) _ ld3]; exact st3
+    · rw [← hk 4 (by omega) _ ld4]; exact st4
     · omega
   have hout := claimOpeningOut_of_open hh hrun
   -- the witness's reading is this claim and this run
@@ -259,10 +250,8 @@ theorem claimOpening_sound (hU : UnfoldsV rd C V) (hcal : Callees rd C V)
   rw [hnsel']
   generalize logGT (gen ^ i) pcsNSizes = m at hlog ⊢
   obtain rfl : i = m := hlog.symm
-  have hcm : commitmentAt rd (σ (.n (val% «pcs_claim_opening» "crec"))) = claim.commitment :=
-    commitmentAt_of hco.record
-  have hcla : claimAt rd (pcsMinVars + i) (σ (.n (val% «pcs_claim_opening» "point")))
-      (σ (.n (val% «pcs_claim_opening» "crec"))) = claim :=
+  have hcm : commitmentAt rd (σ coCrec) = claim.commitment := commitmentAt_of hco.record
+  have hcla : claimAt rd (pcsMinVars + i) (σ coPoint) (σ coCrec) = claim :=
     claimAt_of hco.size hco.record hco.point
   rw [hcm, hcla]
   exact hout
@@ -280,21 +269,21 @@ theorem stmtLoop_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32) {hl ta
   obtain ⟨hargs, hb⟩ := body_of hU stmtLoop_body hc
   generalize V fn_idx% «verify_lean_pcs_statement_loop0» [gen ^ j, gen ^ m, hl, tabs] [] = σ
     at hargs hb
-  obtain ⟨e0, e1, e2, e3⟩ : σ (.n 0) = gen ^ j ∧ σ (.n 1) = gen ^ m ∧ σ (.n 2) = hl ∧
-      σ (.n 3) = tabs := by
+  obtain ⟨e0, e1, e2, e3⟩ : σ s0Xc = gen ^ j ∧ σ s0Bound = gen ^ m ∧ σ s0Hl = hl ∧
+      σ s0Tabs = tabs := by
     simpa [osParams, List.range_succ] using hargs
   simp only [stmtLoopBody, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
     List.map_nil] at hb
-  obtain ⟨m4, m5, m6, m7, hcall, c8, m9, a10, c11, m12, -, hnext, -⟩ := hb
+  obtain ⟨mP2, mP4, mP5, mPtr, hcall, cStep, mStep, aCond, cNext, mNext, -, hnext, -⟩ := hb
   refine ⟨?_, fun hlt ↦ ?_⟩
-  · rw [m7, m6, m5, m4, e0, e2, e3] at hcall
+  · rw [mPtr, mP5, mP4, mP2, e0, e2, e3] at hcall
     rw [hashPtr, show gen ^ (5 * j) = gen ^ j * gen ^ j * (gen ^ j * gen ^ j) * gen ^ j by ring]
     exact hcall
-  · have hne : σ (.n 10) ≠ 0 := by
-      rw [a10, m9, c8, e0, e1, word_gen, ← pow_succ]
+  · have hne : σ s0Cond ≠ 0 := by
+      rw [aCond, mStep, cStep, e0, e1, word_gen, ← pow_succ]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)
     have := hnext hne
-    rw [m12, c11, e0, e1, e2, e3, word_gen, ← pow_succ] at this
+    rw [mNext, cNext, e0, e1, e2, e3, word_gen, ← pow_succ] at this
     exact this
 
 /-- **`verify_lean_pcs_statement` is sound, its claims and openings read off the frames**, from its
@@ -311,12 +300,12 @@ theorem pcsSoundW_of
     Option.some.inj (hfind.symm.trans (find% «verify_lean_pcs_statement»))
   rw [hbody] at hb
   rw [hps] at hpre
-  obtain ⟨hwt, hsp⟩ : WinTabs rd (σ (.n 1)) ∧ SplitTabs rd (σ (.n 1)) := by
+  obtain ⟨hwt, hsp⟩ : WinTabs rd (σ sTabs) ∧ SplitTabs rd (σ sTabs) := by
     simpa [osParams, List.range_succ, PcsPre] using hpre
   -- the memory holds the window table, so it has at least `2^8` words
   have hκ8 : 8 ≤ κ := by
     subst hrd
-    have hs := mem_size hκ L (p := σ (.n 1)) (n := 2 ^ 8) (by norm_num)
+    have hs := mem_size hκ L (p := σ sTabs) (n := 2 ^ 8) (by norm_num)
       (fun j hj ↦ ⟨_, hwt j hj⟩)
     by_contra hlt
     have : 2 ^ κ < 2 ^ 8 := Nat.pow_lt_pow_right (by norm_num) (by omega)
@@ -326,32 +315,31 @@ theorem pcsSoundW_of
   have hO := hopen rd C V hU hle hG hC
   rw [stmtBody, holdsList_append, holdsList_append] at hb
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, true_and] at hb
-  obtain ⟨⟨e, he, hlast⟩, c8, m9, c10, a11, c12, -, hloop, hstmt, hcopy, hret⟩ :=
+  obtain ⟨⟨e, he, hlast⟩, cGen, mCount, cOne, aCond, cFrom, -, hloop, hstmt, hcopy, hret⟩ :=
     rcT_sound hG.memOk (by decide) (by decide) hb
   have he16 : e < 16 := he
-  have h9 : σ (.n 9) = gen ^ (e + 1) := by rw [m9, c8, hlast, word_gen, ← pow_succ]
-  have hne : σ (.n 11) ≠ 0 := by
-    rw [a11, c10, h9, word_one, ← pow_zero gen]
+  have hcount : σ sNClaims = gen ^ (e + 1) := by rw [mCount, cGen, hlast, word_gen, ← pow_succ]
+  have hne : σ sClaimsCond ≠ 0 := by
+    rw [aCond, cOne, hcount, word_one, ← pow_zero gen]
     exact gen_pow_add_ne (by omega) (by omega) (by omega)
   have hl0 := hloop hne
-  rw [c12, h9, word_one, ← pow_zero gen] at hl0
+  rw [cFrom, hcount, word_one, ← pow_zero gen] at hl0
   have hcalls := stmtLoop_calls hU (m := e + 1) (by omega) 0 (by omega) hl0
   -- the claims the witness reads
   have hw : pcsWitOf rd σ V = (List.range (e + 1)).map fun c ↦
-      pcsOpeningOf rd V (hashPtr (σ (.n 7)) c) (σ (.n 1)) := by
+      pcsOpeningOf rd V (hashPtr (σ sHl) c) (σ sTabs) := by
     unfold pcsWitOf
     dsimp only
-    rw [show σ (.n (val% «verify_lean_pcs_statement» "last")) = gen ^ e from hlast,
-      logGT_gen_pow he16 (by decide)]
+    rw [show σ sLast = gen ^ e from hlast, logGT_gen_pow he16 (by decide)]
   have hlen : (pcsWitOf rd σ V).length = e + 1 := by rw [hw, List.length_map, List.length_range]
   have hclaims : ∀ c (hc : c < (pcsWitOf rd σ V).length),
-      ClaimOpeningOut rd (hashPtr (σ (.n 7)) c) (pcsWitOf rd σ V)[c] := fun c hc ↦ by
+      ClaimOpeningOut rd (hashPtr (σ sHl) c) (pcsWitOf rd σ V)[c] := fun c hc ↦ by
     rw [hlen] at hc
     have := (claimOpening_sound hU hC hO hG hwt hsp (hcalls c (Nat.zero_le _) hc)).2
     simpa [hw] using this
   obtain ⟨-, hst⟩ := hC.statement _ _ _ _ hstmt
   refine ⟨?_, ?_⟩
-  · rw [← hret, pcsRets, hlen, hcopy, h9]
+  · rw [← hret, pcsRets, hlen, hcopy, hcount]
   · -- the statement's cells from the claims' hashes
     set w := pcsWitOf rd σ V with hwd
     have hl2 : ((w.map (·.1)).map (h40 claimTag)).length = e + 1 := by

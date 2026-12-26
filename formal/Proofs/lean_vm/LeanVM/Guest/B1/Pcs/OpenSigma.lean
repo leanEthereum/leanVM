@@ -512,9 +512,9 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
   have hside : OpenSide rd I :=
     { sel := ⟨n - pcsMinVars, by show n - 16 < 17; omega, rfl⟩
       selRange := ⟨hr0a, by rw [rcBound_eq_gen_pow (by decide)]; exact hr0b, hr0c⟩
-      seed0 := openLoad rCrec (hcr 7 (by omega))
-      seed1 := openLoad rCrec (hcr 8 (by omega))
-      seed2 := openLoad rCrec (hcr 9 (by omega))
+      seed0 := load_of_readsAt rCrec (hcr 7 (by omega))
+      seed1 := load_of_readsAt rCrec (hcr 8 (by omega))
+      seed2 := load_of_readsAt rCrec (hcr 9 (by omega))
       seedTop0 := hR.seedTop0
       seedTop1 := hR.seedTop1
       seedTop2 := hR.seedTop2
@@ -523,66 +523,66 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
         exact stateAt_of_readsAt rFs
       fsStored := rStart lvFs (h5s _ (by decide))
       streamStored := rStart lvCursor (h5s _ (by decide))
-      value := openLoad rCrec (hcr 6 (by omega))
-      oodValue := openLoad rCrec (hcr 5 (by omega))
+      value := load_of_readsAt rCrec (hcr 6 (by omega))
+      oodValue := load_of_readsAt rCrec (hcr 5 (by omega))
       claimStored := by
         show LoadHolds rd (ptr A.chainE) lvClaim (crec.getD 6 0 + I.eps * crec.getD 5 0)
         rw [heps, ← hR.claim]
         exact rStart lvClaim (h5s _ (by decide))
-      root0 := openLoad rCrec (hcr 0 (by omega))
-      root1 := openLoad rCrec (hcr 1 (by omega))
-      root2 := openLoad rCrec (hcr 2 (by omega))
+      root0 := load_of_readsAt rCrec (hcr 0 (by omega))
+      root1 := load_of_readsAt rCrec (hcr 1 (by omega))
+      root2 := load_of_readsAt rCrec (hcr 2 (by omega))
       rootLoStored := by
         show LoadHolds rd (ptr A.chainE) lvRootLo
           (crec.getD 0 0 + word 0 1 * crec.getD 1 0 + word 0 0 1 * crec.getD 2 0)
         rw [← hR.rootLo]
         exact rStart lvRootLo (h5s _ (by decide))
-      root3 := openLoad rCrec (hcr 3 (by omega))
-      root4 := openLoad rCrec (hcr 4 (by omega))
+      root3 := load_of_readsAt rCrec (hcr 3 (by omega))
+      root4 := load_of_readsAt rCrec (hcr 4 (by omega))
       rootHiStored := by
         show LoadHolds rd (ptr A.chainE) lvRootHi (crec.getD 3 0 + word 0 1 * crec.getD 4 0)
         rw [← hR.rootHi]
         exact rStart lvRootHi (h5s _ (by decide))
       mid := by
-        have h := openLoad rSh (k := shMid) (by rw [hF.shape_len]; decide)
+        have h := load_of_readsAt rSh (k := shMid) (by rw [hF.shape_len]; decide)
         rwa [hF.sh_mid] at h
       yr := by
-        have h := openLoad rSh (k := shYr) (by rw [hF.shape_len]; decide)
+        have h := load_of_readsAt rSh (k := shYr) (by rw [hF.shape_len]; decide)
         rwa [hF.sh_yr] at h
       rest := by
-        have h := openLoad rSh (k := shRest) (by rw [hF.shape_len]; decide)
+        have h := load_of_readsAt rSh (k := shRest) (by rw [hF.shape_len]; decide)
         rwa [hF.sh_rest] at h
       midInK := gen_pow_isInK _
       lastRange := by
         rw [hP.last, rcBound_eq_gen_pow (by decide)]
         exact ⟨hr1a, hr1b, hr1c⟩
       accZero := by
-        have h := openLoad rAcc (k := 0) (by rw [hF.acc_len]; omega)
+        have h := load_of_readsAt rAcc (k := 0) (by rw [hF.acc_len]; omega)
         rwa [hF.acc0] at h
       closingStored := by
-        have h := openLoad rAcc (k := 1) (by rw [hF.acc_len]; omega)
+        have h := load_of_readsAt rAcc (k := 1) (by rw [hF.acc_len]; omega)
         rwa [hF.acc1] at h
       pointMid := by
         rw [hP.eqcRest]
-        have h := openLoad rEqc (k := n - pcsFold0) (by rw [hF.eqc_len]; omega)
+        have h := load_of_readsAt rEqc (k := n - pcsFold0) (by rw [hF.eqc_len]; omega)
         rw [hF.eq_r0] at h
         exact VerifySub.loadHolds_ptr_add.mpr h
       oodMid := by
         rw [hP.eqcRest]
-        have h := openLoad rEqc (k := 2 * (pcsMaxVars + 1) + (n - pcsFold0))
+        have h := load_of_readsAt rEqc (k := 2 * (pcsMaxVars + 1) + (n - pcsFold0))
           (by rw [hF.eqc_len]; omega)
         rw [hF.eq_r2, Nat.add_comm] at h
         exact VerifySub.loadHolds_ptr_add.mpr h
       glued := by
         rw [hP.accEnd, hc]
         exact VerifySub.loadHolds_ptr_add.mpr
-          (openLoad rAcc (k := 2 * D.levels.length) (by rw [hF.acc_len]; omega))
+          (load_of_readsAt rAcc (k := 2 * D.levels.length) (by rw [hF.acc_len]; omega))
       lastClaim := by
         rw [hP.accEnd, hc]
         exact VerifySub.loadHolds_ptr_add.mpr
-          (openLoad rAcc (k := 2 * D.levels.length + 1) (by rw [hF.acc_len]; omega))
-      pointEq := openLoad rEqc (by rw [hF.eqc_len]; omega)
-      oodEq := openLoad rEqc (by rw [hF.eqc_len]; omega)
+          (load_of_readsAt rAcc (k := 2 * D.levels.length + 1) (by rw [hF.acc_len]; omega))
+      pointEq := load_of_readsAt rEqc (by rw [hF.eqc_len]; omega)
+      oodEq := load_of_readsAt rEqc (by rw [hF.eqc_len]; omega)
       fin := hF.terminal }
   have hdo : ∀ s ∈ openPre, DispOk (openVal I) s :=
     openPre_dispOk (i := n - pcsMinVars) (by show n - 16 < 17; omega) (openVal_sel I)

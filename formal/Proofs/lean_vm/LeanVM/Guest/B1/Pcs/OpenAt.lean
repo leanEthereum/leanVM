@@ -22,7 +22,7 @@ and the commitment's out-of-domain point, the call
 
 returns nothing, by a tree of the shape `openShp n`, exact at every node, within that shape's words,
 which pops the opening's scalars, zero padded to `PCS_STREAM_CAP` (`pcs_stream`), then every level's
-Merkle hints (`Prover.pcsMerkleHints`): the entries of `Prover.pcsOpeningHints` after the claim's.
+Merkle hints (`Prover.pcsLevelHints`): the entries of `Prover.pcsOpeningHints` after the claim's.
 
 Definitions only: the module that proves it imports the levels' placed lemmas.
 -/
@@ -46,7 +46,7 @@ variable {cert : FnId → V → ℕ}
 def pcsOpenHints (read : LeanPcs.Read) : List Pop :=
   ("pcs_stream",
       read.scalars ++ List.replicate (LeanVM.Guest.Prover.pcsStreamCap - read.scalars.length) 0) ::
-    LeanVM.Guest.Prover.pcsMerkleHints read.openings
+    read.openings.flatMap LeanVM.Guest.Prover.pcsLevelHints
 
 /-- The words of a call of `pcs_open` on a claim of `2^n` words whose record is at `crecE`, its
 point at `pointE`, the out-of-domain point at `oodpE`, on a memory whose exponent table is at

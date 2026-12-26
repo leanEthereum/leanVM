@@ -135,9 +135,9 @@ executor runs the guest on it. -/
 theorem guestExecution_complete_of (hB : BackendOk W a) (hR : RunOk W keyed) :
     GuestExecutionComplete := fun s w hrel hlim ↦
   have hok := Child.acceptableChildren End.bytecode_length hrel
-  have ⟨t, he, hv, hsz⟩ := execute_guest_of hB hR _ s w hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1
-      hrel.pcsStatementsHeld)
-    hok (budget_of_limits (hlim.toB hrel) hrel.1 hrel.pcsStatementsHeld hok)
+  have ⟨t, he, hv, hsz⟩ := execute_guest_of hB hR _ s w hrel
+    (GuestLimits.of_limits (hlim.toB hrel) hrel.signatureClaimsHeld hrel.pcsStatementsHeld)
+    hok (budget_of_limits (hlim.toB hrel) hrel.signatureClaimsHeld hrel.pcsStatementsHeld hok)
   ⟨t, he, hv, hsz⟩
 
 end

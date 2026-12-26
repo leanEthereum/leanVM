@@ -654,21 +654,16 @@ def pcsLevelHints (openings : List LeanPcs.Opening) : List (String × Entry) :=
   pcsCapPushes depth (opened.map (·.1)) ++
     opened.zipIdx.flatMap fun (p, place) ↦ pcsQueryPushes walked positions place p
 
-/-- Every level's Merkle hints of an opening. -/
-def pcsMerkleHints : List (List LeanPcs.Opening) → List (String × Entry)
-  | openings :: rest => pcsLevelHints openings ++ pcsMerkleHints rest
-  | [] => []
-
 /-- One claim's hints, from its bytes and its opening (`pcs_claim_opening`): its number of variables
 above `LeanPcs.minVariables` (`pcs_n`), the claim's hints (`pcsClaimHints`), the scalars the
 verifier reads of the opening, zero-padded to `pcsStreamCap` (`pcs_stream`), and every level's
-Merkle hints (`pcsMerkleHints`). Nothing for an opening the verifier rejects. -/
+Merkle hints (`pcsLevelHints`). Nothing for an opening the verifier rejects. -/
 def pcsOpeningHints (bytes proof : Bytes) : List (String × Entry) :=
   match pcsRead bytes proof with
   | some (n, read) =>
     ("pcs_n", [count (n - LeanPcs.minVariables)]) :: pcsClaimHints n bytes ++
       [("pcs_stream", read.scalars ++ List.replicate (pcsStreamCap - read.scalars.length) 0)] ++
-      pcsMerkleHints read.openings
+      read.openings.flatMap pcsLevelHints
   | none => []
 
 /-- A raw leanPCS statement's hints, from its claims' bytes with their openings

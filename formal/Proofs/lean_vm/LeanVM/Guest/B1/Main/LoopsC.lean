@@ -266,11 +266,7 @@ theorem lp_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd)
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC lp_idx hshape h
   refine ⟨fun N last marks pct tabs opened hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (fn% «main_loop5»).params = (List.range 7).map V.n := by
-    have hs := hshape
-    simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
-    rw [hs.1.2, hlen]
-  rw [hpar, hN] at hps
+  rw [loopShapeF_params hshape hlen, hN] at hps
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons,
     List.map_nil, List.cons_append, List.tail_cons, List.cons.injEq, and_true] at hps
   obtain ⟨-, hlast, hmarks, hpct, htabs, hopened⟩ := hps
@@ -356,11 +352,7 @@ theorem kidSt_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC hf hshape h
   refine ⟨fun N written lxt lxs lst lss pct pcs carried dadig s0 s1 cpi hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (fn% «main_loop7»).params = (List.range 14).map V.n := by
-    have hs := hshape
-    simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
-    rw [hs.1.2, hlen]
-  rw [hpar, hN] at hps
+  rw [loopShapeF_params hshape hlen, hN] at hps
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons,
     List.map_nil, List.cons_append, List.tail_cons, List.cons.injEq, and_true] at hps
   obtain ⟨-, hwr, hlxt, hlxs, hlst, hlss, hpct, hpcs, hcar, hdad, hs0, hs1, hcpi⟩ := hps
@@ -402,11 +394,7 @@ theorem kidPf_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {x : E} {ps 
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC kidPf_idx hshape h
   refine ⟨fun N cpi s0 s1 gsq cfresh hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
-  have hpar : (fn% «main_loop8»).params = (List.range 7).map V.n := by
-    have hs := hshape
-    simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
-    rw [hs.1.2, hlen]
-  rw [hpar, hN] at hps
+  rw [loopShapeF_params hshape hlen, hN] at hps
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons,
     List.map_nil, List.cons_append, List.tail_cons, List.cons.injEq, and_true] at hps
   obtain ⟨-, hcpi, hs0, hs1, hgsq, hcf⟩ := hps

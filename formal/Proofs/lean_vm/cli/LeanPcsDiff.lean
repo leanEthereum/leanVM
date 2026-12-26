@@ -16,7 +16,9 @@ byte that the verifier reads from neither end, a root whose sixth word is not ze
 changed at positions spread over the scalars and over the whole proof.
 
 Then the statement (`statementWith`) of the claims of the first two sizes, or of the only one, is
-the Rust's (`statement.bin`).
+the Rust's (`statement.bin`), and so are those of 6 and of 16 copies of the first claim
+(`statement6.bin`, `statement16.bin`): six claims end the hashed bytes on a block, and 16 are the
+most.
 
 The last line counts the cases and the verdicts that differ from the Rust's. The exit code is `0`
 when every check passes. Not a proof: evidence that the statement's verifier is the crate's.
@@ -106,7 +108,8 @@ def openings (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO (Nat × Nat) 
           differ := differ + 1
   return (lines.length, differ)
 
-/-- The statement of the claims of the sizes `ns`, in Lean, against the Rust's. -/
+/-- The statements of the claims of the sizes `ns`, and of 6 and 16 copies of the first, in Lean,
+against the Rust's. -/
 def statement (failures : IO.Ref Nat) (dir : String) (ns : List Nat) : IO Unit := do
   let claims ← ns.mapM fun n ↦ readBytes (dir ++ s!"/{n}/claim.bin")
   let rust ← readBytes (dir ++ "/statement.bin")
@@ -114,6 +117,10 @@ def statement (failures : IO.Ref Nat) (dir : String) (ns : List Nat) : IO Unit :
   report failures "statement: the claims' statement is the Rust's" (lean == some rust)
   report failures "statement: so is it as its 40 bytes"
     ((LeanPcs.statement claims).map (·.toList) == some rust)
+  for count in [6, 16] do
+    let rust ← readBytes (dir ++ s!"/statement{count}.bin")
+    let lean := Id.run (statementWith (M := Id) keccakF1600 (List.replicate count claims[0]!))
+    report failures s!"statement: {count} copies of the first claim have the Rust's" (lean == some rust)
   report failures "statement: no claim has none" (Id.run (statementWith (M := Id) keccakF1600 [])).isNone
   report failures "statement: 17 claims have none"
     (Id.run (statementWith (M := Id) keccakF1600 (List.replicate 17 claims[0]!))).isNone

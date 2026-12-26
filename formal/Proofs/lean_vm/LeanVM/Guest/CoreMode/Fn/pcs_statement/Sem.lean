@@ -56,10 +56,10 @@ the constants that are the arm's shape.
 namespace LeanVM.Guest.CoreMode.Own.pcs_statement
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.B1 (flEvs atomsOf DispOk walk_flat)
+open LeanVM.Guest.B1 (flEvs atomsOf DispOk walk_flat word_gpowM)
 open LeanVM.Guest.B1.Digest (notDisp dispOk_of)
 open LeanVM.Guest.B1.Pcs (hashLast pcsTails pcsMaxClaims statementHalf statementWhole statementSel
-  statementShape_ok snPre snSel snSelOk snSel_parts sn_body sn_arms word_gpowM)
+  statementShape_ok snPre snSel snSelOk snSel_parts sn_body sn_arms)
 open LeanVM.Guest.EndExec (constIs constIs_sound)
 open LeanVM.Guest.CoreMode.Own.opening_queries (prefix_of_mem)
 open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)

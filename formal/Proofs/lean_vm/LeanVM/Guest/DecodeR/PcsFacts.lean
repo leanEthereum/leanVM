@@ -15,7 +15,7 @@ On a valid execution of the guest:
 
 * `pcsOpened_words_pow`, `pcsOpened_words_lane`: each cell of `main`'s chain `pcs_opened` that the
   decoder reads, up to the raw statements' count, holds `g^A` with `A ≤ PCS_MAX_OPENINGS`
-  (`End.guest_pcsOpened_pow`), so the lane table answers its logarithm;
+  (`End.guest_rawPcsCapped`), so the lane table answers its logarithm;
 * `decodeSites_rawPcsCapped`: the raw statements `decodeSites` reads hold at most
   `PCS_MAX_OPENINGS` claims together (`End.guest_rawPcsCapped`).
 -/
@@ -51,7 +51,7 @@ theorem pcsOpened_words_pow (hD : End.DecoderObligations)
       memAt t.memory.read (End.mainValWith t.memory.read (.n (val% «main» "pcs_opened"))) j := by
     rw [mw_eq d t.memory, wordR, rdR_eq hd hN hκ]
     rfl
-  obtain ⟨A, hA, h⟩ := End.guest_pcsOpened_pow hD hv j (by rw [lg_eq_gLog]; exact hj)
+  obtain ⟨A, hA, h⟩ := (End.guest_rawPcsCapped hD hv).2 j (by rw [lg_eq_gLog]; exact hj)
   have h' : memAt t.memory.read
       (End.mainValWith t.memory.read (.n (val% «main» "pcs_opened"))) j = gen ^ A := by
     -- on `h`: matching it against the goal would evaluate the table of places
@@ -83,7 +83,7 @@ theorem decodeSites_rawPcsCapped (hD : End.DecoderObligations)
     RawPcsCapped pcsMaxOpenings
       (decodeSites d dl₀ guestProgram t.memory t.stepCount).witness := by
   rw [decodeSites_eq hl he hdl hv]
-  exact End.guest_rawPcsCapped hD hv
+  exact (End.guest_rawPcsCapped hD hv).1
 
 end
 

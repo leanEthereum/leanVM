@@ -263,16 +263,14 @@ def openQueriesCheck (n : ℕ) : Bool :=
       (List.range (levelCount n)).map fun i ↦
         (levelDepth n i, levelWidth i, levelWidth i, levelQueries n i))
 
-private theorem openQueriesCheck_all : (List.range' 16 17).all openQueriesCheck = true := by
-  decide +kernel
+private theorem openQueriesCheck_all : sizes.all openQueriesCheck = true := by decide +kernel
 
 private theorem openScalarsCheck_all :
-    (List.range' 16 17).all (fun n ↦ decide (openScalars n ≤ 137)) = true := by decide +kernel
+    sizes.all (fun n ↦ decide (openScalars n ≤ 137)) = true := by decide +kernel
 
 /-- **An opening of `2^n` words reads at most `137` scalars**, for `16 ≤ n ≤ 32`. -/
 theorem openScalars_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openScalars n ≤ 137 :=
-  of_decide_eq_true
-    (List.all_eq_true.mp openScalarsCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
+  of_decide_eq_true (List.all_eq_true.mp openScalarsCheck_all n (mem_sizes h16 h32))
 
 /-- **What a typed run of the opening of `2^n` words takes**, from the commitment's tree: exactly
 `openScalars n` scalars and `levelCount n` phases of openings; phase `i` has `levelQueries n i`
@@ -290,8 +288,7 @@ theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakStat
             o.leafIndex < 2 ^ levelDepth n i := by
   obtain ⟨h1, used, h2, h3⟩ := reads_of_fits H F _ _ _ _ _ _ hrun
     (fits_typedHist H F (skel_whirOpen (levelsOf n) n value oodValue []) hrun)
-  have hcheck := List.all_eq_true.mp openQueriesCheck_all n
-    (List.mem_range'_1.mpr ⟨h16, by omega⟩)
+  have hcheck := List.all_eq_true.mp openQueriesCheck_all n (mem_sizes h16 h32)
   rw [openQueriesCheck, Bool.and_eq_true, decide_eq_true_eq] at hcheck
   obtain ⟨hok, hmap⟩ := hcheck
   have hlen : (openQueries n).length = levelCount n := by
@@ -325,12 +322,11 @@ theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakStat
 def openQueryCount (n : ℕ) : ℕ := ((List.range (levelCount n)).map (levelQueries n)).sum
 
 private theorem openQueryCountCheck_all :
-    (List.range' 16 17).all (fun n ↦ decide (openQueryCount n ≤ 492)) = true := by decide +kernel
+    sizes.all (fun n ↦ decide (openQueryCount n ≤ 492)) = true := by decide +kernel
 
 /-- **An opening of `2^n` words has at most `492` queries**, over its levels, for `16 ≤ n ≤ 32`. -/
 theorem openQueryCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openQueryCount n ≤ 492 :=
-  of_decide_eq_true
-    (List.all_eq_true.mp openQueryCountCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩))
+  of_decide_eq_true (List.all_eq_true.mp openQueryCountCheck_all n (mem_sizes h16 h32))
 
 end LeanPcs
 

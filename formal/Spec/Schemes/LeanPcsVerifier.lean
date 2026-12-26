@@ -151,10 +151,10 @@ def ladder (n : Nat) : Option (List Level) :=
 /-! ## The hash
 
 leanPCS hashes with SHAKE256 (FIPS 202) read to 320 bits: the leaves and the nodes of its Merkle
-trees, the seed of the transcript, and a statement and its claims (`h40With`). The digest length is chosen for the target `securityBits`:
-`2 * securityBits` bits, for a generic collision search to cost `2^securityBits` hashes, which the
-sponge's capacity of 512 bits does not lower. No statement bounds a collision
-(`formal/LIMITATIONS.md`, the leanPCS item). -/
+trees, the seed of the transcript, and a statement and its claims (`h40With`). The digest length is
+chosen for the target `securityBits`: `2 * securityBits` bits, for a generic collision search to
+cost `2^securityBits` hashes, which the sponge's capacity of 512 bits does not lower. No statement
+bounds a collision (`formal/LIMITATIONS.md`, the leanPCS item). -/
 
 /-- A SHAKE256-320 digest: its `40` bytes as five little-endian 64-bit words, the first five lanes
 of the last state. -/

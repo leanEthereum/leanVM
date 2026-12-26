@@ -37,7 +37,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Protocol.Compile (dsObserve dsPowNonce challengeOf)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.VerifySub (ptr ptr_limb loadHolds_ptr_add cellsList_length)
+open LeanVM.Guest.B1.VerifySub (ptr ptr_limb loadHolds_ptr_add cellsList_length memL_entry)
 open LeanVM.Guest.B1.Whir (osParams zeroOf queryGrind FnIs)
 open LeanPcs
 
@@ -91,17 +91,6 @@ def levelW (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) (lvE lsE pt
   q3 := ptr (levelFsAt cert i fp)
 
 /-! ## The body -/
-
-private theorem load_of_memL {rd : Reader} {L : Layout} (h : MemL rd L) {b : ℕ} {ws : List E}
-    (hq : (b, ws) ∈ L) {k : ℕ} (hk : k < ws.length) {v : E} (hv : ws.getD k 0 = v) :
-    LoadHolds rd (ptr b) k v := by
-  rw [← hv, List.getD_eq_getElem _ _ hk]
-  exact h (b, ws) hq k hk
-
-private theorem load_of_memL_add {rd : Reader} {L : Layout} (h : MemL rd L) {b j : ℕ}
-    {ws : List E} (hq : (b + j, ws) ∈ L) {k : ℕ} (hk : k < ws.length) {v : E}
-    (hv : ws.getD k 0 = v) : LoadHolds rd (ptr b) (j + k) v :=
-  loadHolds_ptr_add.mp (load_of_memL h hq hk hv)
 
 private theorem stream_at {rd : Reader} {L : Layout} (hL : MemL rd L) {curE : ℕ}
     {ws tl : List E} (hm : (curE, ws ++ tl) ∈ L) {m : ℕ} (hlen : ws.length = m) {j : ℕ}
@@ -159,7 +148,7 @@ theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
   have lHi := load_of_memL hL hlv (k := 4) (by simp) (v := (rootScalars H.root).2) rfl
   rw [← hlo] at lLo
   rw [← hhi] at lHi
-  have hwt : WinTabs rd (ptr sqE * gen ^ winTabAt) := winTabs_of_expTab (memL_reads hL hsq)
+  have hwt : WinTabs rd (ptr sqE * gen ^ winTabAt) := winTabs_of_expTab (memL_entry hL hsq)
   have hfw : (foldWords (levelFoldGrind n i) H.rounds).length =
       roundLen (levelFoldGrind n i) * levelFold i := by
     rw [length_foldWords, hok.rounds]

@@ -17,7 +17,6 @@ import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.Exec
 import LeanVM.Guest.B1.Pcs.PathCommon
 import LeanVM.Guest.B1.Pcs.PathMerge
-import LeanVM.Core.StmtsAppend
 
 /-!
 # A window through a record's windows pointer

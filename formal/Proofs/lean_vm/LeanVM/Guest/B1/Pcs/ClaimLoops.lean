@@ -141,9 +141,6 @@ section Loop0
 
 variable {j p elE cellsE carryE : ℕ} {tabs : E}
 
-theorem claimLoop0σ_n (i : ℕ) : claimLoop0σ j p elE cellsE carryE tabs (.n i) =
-    (claimLoop0Vals j p elE cellsE carryE tabs).getD i 0 := rfl
-
 /-- **The words of the `pcs_pair` call**: the table and pair `j`'s three pointers. -/
 theorem claimLoop0_kidArgs : [V.n 2, .n 7, .n 9, .n 10].map
     (claimLoop0σ j p elE cellsE carryE tabs) =
@@ -167,7 +164,7 @@ theorem claimLoop0_holds (rd : Reader) :
   intro st hst
   simp only [claimLoop0Blk, List.mem_cons, List.not_mem_nil, or_false] at hst
   rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  all_goals simp only [SlOk, Atom.Holds, claimLoop0σ_n, claimLoop0Vals, List.getD_cons_succ,
+  all_goals simp only [SlOk, Atom.Holds, claimLoop0σ, ofArgs_n, claimLoop0Vals, List.getD_cons_succ,
     List.getD_cons_zero]
   rw [word_gen, ← pow_succ]
   exact isInK_add (gen_pow_isInK _) (gen_pow_isInK _)
@@ -370,9 +367,6 @@ section Loop1
 
 variable {i n pointE elE oodpE : ℕ} {tabs c0 c1 c2 rend v w : E}
 
-theorem claimLoop1σ_n (k : ℕ) : claimLoop1σ i n pointE elE oodpE tabs c0 c1 c2 rend v w (.n k) =
-    (claimLoop1Vals i n pointE elE oodpE tabs c0 c1 c2 rend v w).getD k 0 := rfl
-
 /-- The tail call's words are the next coordinate's. -/
 theorem claimLoop1_tailArgs :
     [V.n 19, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9].map
@@ -390,7 +384,7 @@ theorem claimLoop1_holds {rd : Reader} (hel : LoadHolds rd (ptr elE * gen ^ i) 1
   intro st hst
   simp only [claimLoop1Blk, List.mem_cons, List.not_mem_nil, or_false] at hst
   rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  all_goals simp only [SlOk, Atom.Holds, claimLoop1σ_n, claimLoop1Vals, List.getD_cons_succ,
+  all_goals simp only [SlOk, Atom.Holds, claimLoop1σ, ofArgs_n, claimLoop1Vals, List.getD_cons_succ,
     List.getD_cons_zero]
   · exact hel
   · exact hpoint

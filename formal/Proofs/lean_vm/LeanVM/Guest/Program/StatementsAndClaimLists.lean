@@ -128,7 +128,7 @@ guest_fn claimListChain (entriesPtr nG bigs groups rest : Word) : Word × Word :
   assert_gpow nG
   return (d0, d1)
 
-/-- The hash of one scheme's declared claims, `g^n` of them in the slots from `entriesPtr`. An empty list hashes the empty string, and the padding binds the length. -/
+/-- The hash of one list's declared entries, `g^n` of them in the slots from `entriesPtr`. An empty list hashes the empty string, and the padding binds the length. -/
 guest_fn claimListDigest (entriesPtr nG : Word) : Word × Word := do
   let digest ← B.stackBuf 2
   vm_if nG == 1 then
@@ -142,7 +142,7 @@ guest_fn claimListDigest (entriesPtr nG : Word) : Word × Word := do
   assert_gpow nG
   return (digest[0], digest[1])
 
-/-- n of a child's claims, each read at a hinted offset into THIS node's table and marked there. The offset is into the scheme's region (from `entriesPtr`) and at most its last slot's, log last_g, so a child's claim can only ever land in its own scheme's region; `main` says why it then lands on a slot. Claim j's slot gets the mark `marks · g^j` and its cells are copied into `blk[CLAIM_CELLS j ..]`. -/
+/-- n of a child's claims, each read at a hinted offset into THIS node's table and marked there. The offset is into the list's region (from `entriesPtr`) and at most its last slot's, log last_g, so a child's claim can only ever land in its own list's region; `main` says why it then lands on a slot. Claim j's slot gets the mark `marks · g^j` and its cells are copied into `blk[CLAIM_CELLS j ..]`. -/
 inline_fn childClaims (entriesPtr marks lastG : Word) (blk : List V) (n : Nat) : Unit := do
   for j in [0:n] do
     let offHint ← hint_witness "child_claim_index"

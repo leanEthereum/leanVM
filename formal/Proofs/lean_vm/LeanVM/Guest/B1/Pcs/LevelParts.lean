@@ -35,7 +35,8 @@ root their tree returns to the one in the level's record.
 * `levelQueries_pos`, `levelSqueezes_two`: every level has a query and squeezes two words at
   least, one kernel check each; `level_positions_recs`: the query records `level_positions`
   leaves, from its relation alone.
-* `root_pin`: a root's node, pinned to the record's two scalars, is the record's root;
+* `holds_pinT`, `root_pin`: a root's node, pinned to the record's two scalars (`pinT`), is the
+  record's root;
   `rootScalars_rootOfScalars`: two scalars read as a root are its scalars.
 -/
 
@@ -44,7 +45,8 @@ namespace LeanVM.Guest.B1.Pcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (FnIs osParams lpTable lpTable_ok lp_names lpKey lp_sound
-  MeaningLevelPositions dqwName digitsVal osPowDigits sq_positions)
+  MeaningLevelPositions dqwName digitsVal osPowDigits sq_positions AllOk StmtOk allOk_cons allOk_nil
+  holdsList_flat)
 open LeanPcs
 
 @[expose] public section
@@ -146,24 +148,24 @@ theorem positionsDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.R
 /-! ## The queries -/
 
 /-- **Every level has a query.** -/
-theorem levelQueries_pos_all : (List.range' 16 17).all (fun n ↦
+theorem levelQueries_pos_all : sizes.all (fun n ↦
     (List.range (levelCount n)).all fun i ↦ decide (0 < levelQueries n i)) = true := by
   decide +kernel
 
 theorem levelQueries_pos {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     0 < levelQueries n i :=
   of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp levelQueries_pos_all n
-    (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i (List.mem_range.mpr hi))
+    (mem_sizes h16 h32)) i (List.mem_range.mpr hi))
 
 /-- **Every level squeezes two words at least.** -/
-theorem levelSqueezes_two_all : (List.range' 16 17).all (fun n ↦
+theorem levelSqueezes_two_all : sizes.all (fun n ↦
     (List.range (levelCount n)).all fun i ↦ decide (2 ≤ levelSqueezes n i)) = true := by
   decide +kernel
 
 theorem levelSqueezes_two {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     2 ≤ levelSqueezes n i :=
   of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp levelSqueezes_two_all n
-    (List.mem_range'_1.mpr ⟨h16, by omega⟩)) i (List.mem_range.mpr hi))
+    (mem_sizes h16 h32)) i (List.mem_range.mpr hi))
 
 /-- A level squeezes fewer words than the order of `g`. -/
 theorem levelSqueezes_lt_ordG {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
@@ -207,6 +209,13 @@ theorem level_positions_recs {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi :
 
 /-! ## The root's pin -/
 
+/-- The pin before `next`, as a flat block. -/
+theorem holds_pinT {C : CallRel} {σ : Val} (lv r0 r1 r2 b : ℕ) (next : Prop)
+    (kret : List E → Prop) :
+    Stmt.HoldsList C rd σ (pinT lv r0 r1 r2 b) next kret ↔
+      AllOk C rd σ (pinT lv r0 r1 r2 b) ∧ next :=
+  holdsList_flat _ rfl next kret
+
 /-- **A node's three cells are its root's two scalars**: the first times `y⁻¹` plus the second
 times `y`, and the third. -/
 theorem digestOdd_scalars (d : Digest320) {r0 r1 r2 : E} (h : [r0, r1, r2] = digestOdd d) :
@@ -219,10 +228,13 @@ theorem digestOdd_scalars (d : Digest320) {r0 r1 r2 : E} (h : [r0, r1, r2] = dig
 
 /-- **The root a tree returns, pinned to the level's record, is the record's root**: the node's
 cells, as the two scalars, are the cells `LV_ROOT_LO` and `LV_ROOT_HI`. -/
-theorem root_pin {lv : E} {st : LevelStart} (hst : LevelStartAt rd lv st) {root : Digest320}
-    {r0 r1 r2 a b : E} (hr : [r0, r1, r2] = digestOdd root) (la : LoadHolds rd lv lvRootLo a)
-    (ha : a + (r0 * y⁻¹ + r1 * y) = 0) (lb : LoadHolds rd lv lvRootHi b) (hb : b + r2 = 0) :
-    root = st.root := by
+theorem root_pin {C : CallRel} {σ : Val} {lv r0 r1 r2 b : ℕ} {st : LevelStart}
+    (hst : LevelStartAt rd (σ (.n lv)) st) {root : Digest320}
+    (hr : [σ (.n r0), σ (.n r1), σ (.n r2)] = digestOdd root)
+    (h : AllOk C rd σ (pinT lv r0 r1 r2 b)) : root = st.root := by
+  simp only [pinT, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds] at h
+  obtain ⟨la, cYInv, mLo, cY, mHi, aRoot, ha, lb, hb⟩ := h
+  rw [aRoot, mLo, cYInv, mHi, cY, word_y_inv, word_y] at ha
   obtain ⟨-, -, -, tLo, tHi⟩ := hst
   obtain ⟨h1, h2⟩ := digestOdd_scalars root hr
   have e1 : (rootScalars root).1 = (rootScalars st.root).1 := by

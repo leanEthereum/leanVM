@@ -372,7 +372,7 @@ fn the_bytes_are_pinned_at_each_size() {
 }
 
 #[test]
-#[ignore]
+#[ignore = "commits to up to 2^28 words"]
 fn the_bytes_are_pinned_at_large_sizes() {
     check(&PINNED_LARGE);
 }

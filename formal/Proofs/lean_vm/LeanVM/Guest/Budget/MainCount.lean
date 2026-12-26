@@ -134,7 +134,8 @@ structure MainCounts (ω fs : FnId → ℕ) : Type where
   pcsS : ℕ
   pcs : ∀ (rd : Reader) (t : Tree) (args rets : List E) (ns : List ℕ),
     t.name = fn_idx% «verify_lean_pcs_statement» → t.Valid coreProgram rd args rets →
-    t.BufsOk coreProgram → (statementShp ns).Holds coreProgram t → (∀ n ∈ ns, 16 ≤ n ∧ n ≤ 32) →
+    t.BufsOk coreProgram → (statementShp ns).Holds coreProgram t →
+    (∀ n ∈ ns, B1.Pcs.pcsMinVars ≤ n ∧ n ≤ B1.Pcs.pcsMaxVars) →
     t.weight ω ≤ pcsA + pcsS * ns.length
 
 variable {ω fs : FnId → ℕ}

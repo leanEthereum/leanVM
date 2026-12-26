@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Pcs.ShakeCells
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.B1.Opening.QueriesLeaf
-import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
 
 /-!

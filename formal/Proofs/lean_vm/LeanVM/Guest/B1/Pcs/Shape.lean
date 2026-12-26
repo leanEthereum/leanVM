@@ -217,10 +217,10 @@ def tablesCheck (n : ℕ) : Bool :=
 theorem constTables : ConstTables := by decide +kernel
 
 /-- **The guest's shape tables are the verifier's levels**, for the seventeen sizes. -/
-theorem tablesCheck_all : (List.range' 16 17).all tablesCheck = true := by decide +kernel
+theorem tablesCheck_all : sizes.all tablesCheck = true := by decide +kernel
 
 private theorem tablesCheck_of {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : tablesCheck n = true :=
-  List.all_eq_true.mp tablesCheck_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)
+  List.all_eq_true.mp tablesCheck_all n (mem_sizes h16 h32)
 
 /-- **A size's rows of the guest's tables**, for `16 ≤ n ≤ 32`. -/
 theorem sizeTables {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : SizeTables n :=
@@ -232,7 +232,7 @@ theorem levelTables {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < leve
   of_decide_eq_true (List.all_eq_true.mp (Bool.and_eq_true_iff.mp (tablesCheck_of h16 h32)).2 i
     (List.mem_range.mpr hi))
 
-/-- A level's queries are fewer than `2^PCS_QBITS`. -/
+/-- A level's queries are fewer than `2^PCS_Q_BITS`. -/
 theorem levelQueries_lt {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     levelQueries n i < 512 :=
   (levelTables h16 h32 hi).queries_lt

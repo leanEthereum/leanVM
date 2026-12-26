@@ -53,12 +53,6 @@ theorem subAt_four {W : List E} {k : ℕ} (h : k + 4 ≤ W.length) :
   · exact e 2 (by omega)
   · exact e 3 (by omega)
 
-/-- A word of a run the memory holds, loaded. -/
-theorem openLoad {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs) {k : ℕ}
-    (hk : k < xs.length) : LoadHolds rd p k (xs.getD k 0) := by
-  rw [List.getD_eq_getElem _ _ hk]
-  exact h k hk
-
 /-! ## The cursor, the levels' layouts and demands by index -/
 
 theorem openCur_succ (n k : ℕ) : openCur n (k + 1) = openCur n k + levelWordsLen n k := by

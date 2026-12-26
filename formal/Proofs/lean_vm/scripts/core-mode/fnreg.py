@@ -82,6 +82,11 @@ KINDS = {
 CLOSURES = {'sems', 'semFns'}
 
 
+def literal(k):
+    """Whether kind `k`'s registry is a literal (`kernel_lit`)."""
+    return KINDS[k][0] == 'Data' and k not in CLOSURES
+
+
 def own_files():
     """Each rule file's `OWN` (`fn/<f>.py`, read as a literal, the file not run): its function's own hand files, as globs
     under `lean_vm/`, its `CoreMode/Fn/<f>/` modules implied. Every rule file has one, every entry matches a file, no
@@ -158,11 +163,11 @@ def render():
                 continue
             terms = ['Own.%s.%s' % (f, k) for f, got in fns.items() if k in got.get(part, ())]
             title, ref = what.split(' (`')
-            lit = part == 'Data' and k not in CLOSURES
+            lit = literal(k)
             t.append('/-- **%s**, each function\'s own (`%s. -/\n%s %s : %s :=\n  %s[]%s\n\n' % (
                 title[0].upper() + title[1:], ref,
                 'kernel_lit compiled' if lit else 'noncomputable def' if part == 'Fam' else 'def', k, ty,
-                ''.join(x + ' ++\n  ' for x in [' ++\n  ('.join(terms)] if x), ')' * max(len(terms) - 1, 0)))
+                ' ++\n  ('.join(terms) + ' ++\n  ' if terms else '', ')' * max(len(terms) - 1, 0)))
             for f, got in fns.items():
                 if k in got.get(part, ()):
                     t.append('theorem %s_of_%s : ∀ x ∈ Own.%s.%s, x ∈ %s := by\n  intro x hx\n  %s\n\n' % (
@@ -203,7 +208,7 @@ def render():
             proof = 'all_append %s\n    %s' % (x, proof if proof == 'all_nil' else '(%s)' % proof)
         t.append('/-- **%s**: each holds (`%s`). -/\ntheorem %s_ok : ∀ c ∈ %s, %s c :=%s %s\n\n' % (
             what[0].upper() + what[1:].split(' (`')[0], pred, k, k, pred,
-            ' by\n  rw [← %s_eq]\n  exact' % k if part == 'Data' and k not in CLOSURES else '\n ', proof))
+            ' by\n  rw [← %s_eq]\n  exact' % k if literal(k) else '\n ', proof))
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnSound.lean')] = ''.join(t)
     sys.path.insert(0, HERE)

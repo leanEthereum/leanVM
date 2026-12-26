@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.NoWitness
 public import LeanVM.Core.Memory.LoopPre
-public import LeanVM.Core.Memory.Size
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop6
 import LeanVM.Guest.KernelLit

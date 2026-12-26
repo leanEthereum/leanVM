@@ -11,7 +11,6 @@ module
 public import LeanVM.Guest.B1.Pcs.Final
 public import LeanVM.Guest.B1.Pcs.LevelPartsC
 import LeanVM.Core.Lemmas
-import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -99,9 +98,7 @@ noncomputable def finalRuns (rd : Reader) (W : FinalWords) : List (ℕ × List E
     (FinalV.p2, [W.p2]), (FinalV.cur2, [W.cur2]), (FinalV.grind0, gcRun rd W.pow0 W.tabs),
     (FinalV.sqzTwo, [gen ^ 2]), (FinalV.sqzG, [gen ^ (W.sq + 2)]), (FinalV.p3, [W.p3]),
     (FinalV.capsel, [W.capsel]), (FinalV.r0, [W.r0]), (FinalV.r1, [W.r1]), (FinalV.r2, [W.r2]),
-    (FinalV.pinLo, [W.r0 * word 1 0 1 + W.r1 * word 0 1]), (FinalV.yInv, [word 1 0 1]),
-    (FinalV.r0y, [W.r0 * word 1 0 1]), (FinalV.y, [word 0 1]), (FinalV.r1y, [W.r1 * word 0 1]),
-    (FinalV.pinSum, [W.r0 * word 1 0 1 + W.r1 * word 0 1]), (FinalV.pinHi, [W.r2]),
+    (FinalV.pin, pinRun W.r0 W.r1 W.r2),
     (FinalV.checked, [0]), (FinalV.tailG, [gen ^ pcsFold]), (FinalV.tail, [W.pt * gen ^ pcsFold]),
     (FinalV.claimF, [W.claimF]), (FinalV.res, [W.res]), (FinalV.retClaim, [W.claimF]),
     (FinalV.retRes, [W.res])]
@@ -157,14 +154,7 @@ theorem capsel : σ (.n FinalV.capsel) = W.capsel := (h FinalV.capsel).head
 theorem r0 : σ (.n FinalV.r0) = W.r0 := (h FinalV.r0).head
 theorem r1 : σ (.n FinalV.r1) = W.r1 := (h FinalV.r1).head
 theorem r2 : σ (.n FinalV.r2) = W.r2 := (h FinalV.r2).head
-theorem pinLo : σ (.n FinalV.pinLo) = W.r0 * word 1 0 1 + W.r1 * word 0 1 := (h FinalV.pinLo).head
-theorem yInv : σ (.n FinalV.yInv) = word 1 0 1 := (h FinalV.yInv).head
-theorem r0y : σ (.n FinalV.r0y) = W.r0 * word 1 0 1 := (h FinalV.r0y).head
-theorem y : σ (.n FinalV.y) = word 0 1 := (h FinalV.y).head
-theorem r1y : σ (.n FinalV.r1y) = W.r1 * word 0 1 := (h FinalV.r1y).head
-theorem pinSum : σ (.n FinalV.pinSum) = W.r0 * word 1 0 1 + W.r1 * word 0 1 :=
-  (h FinalV.pinSum).head
-theorem pinHi : σ (.n FinalV.pinHi) = W.r2 := (h FinalV.pinHi).head
+theorem pin : RunIs σ FinalV.pin (pinRun W.r0 W.r1 W.r2) := h FinalV.pin
 theorem checked : σ (.n FinalV.checked) = 0 := (h FinalV.checked).head
 theorem tailG : σ (.n FinalV.tailG) = gen ^ pcsFold := (h FinalV.tailG).head
 theorem tail : σ (.n FinalV.tail) = W.pt * gen ^ pcsFold := (h FinalV.tail).head
@@ -261,28 +251,18 @@ squeezes, the positions, the tree with its root pinned to the record's, and the 
 theorem finalQueries_holds (hV : FinalValAt rd σ W) (hW : W.Ok) (hM : FinalMem rd W)
     (hC : ∀ f a r, C f a r) : AllOk C rd σ finalQueries := by
   have hlf : W.yi < (finalFoldsTable.map (·.2.1)).length := hW.yi
-  simp only [finalQueries, allOk_cons, allOk_nil, and_true]
-  refine ⟨?_, ?_, dispatch_of (by rw [length_positionsArms]; exact hW.pair) hV.pair (hC _ _ _),
-    ?_, hC _ _ _, ?_, hV.yInv, ?_, hV.y, ?_, ?_, ?_, ?_, ?_, dispatch_of hlf hV.yrsel (hC _ _ _)⟩
+  simp only [finalQueries, allOk_append, allOk_cons, allOk_nil, and_true]
+  refine ⟨⟨⟨?_, ?_, dispatch_of (by rw [length_positionsArms]; exact hW.pair) hV.pair (hC _ _ _),
+    ?_, hC _ _ _⟩, pinT_complete hV.r0 hV.r1 hV.r2 hV.pin (by rw [hV.lv]; exact hM.rootLo)
+      (by rw [hV.lv]; exact hM.rootHi)⟩, dispatch_of hlf hV.yrsel (hC _ _ _)⟩
   all_goals simp only [StmtOk, Atom.Holds]
   -- the squeezes
   · rw [hV.sqzTwo, word_two_pow (a := 2) (by decide)]
   · rw [hV.sqzG, hV.stored, hV.sqzTwo]
     exact pow_add gen W.sq 2
-  -- the tree and the root's pin
+  -- the tree
   · rw [hV.ls, hV.capsel]
     exact hM.capsel
-  · rw [hV.lv, hV.pinLo, word_y_inv, word_y]
-    exact hM.rootLo
-  · rw [hV.r0y, hV.r0, hV.yInv]
-  · rw [hV.r1y, hV.r1, hV.y]
-  · rw [hV.pinSum, hV.r0y, hV.r1y]
-  · rw [hV.pinLo, hV.pinSum]
-    exact e_add_self _
-  · rw [hV.lv, hV.pinHi]
-    exact hM.rootHi
-  · rw [hV.pinHi, hV.r2]
-    exact e_add_self _
 
 /-- **The closing holds**, under a call relation that holds of every call: the closing point's
 pointer, the closing rounds and the two returned words. -/

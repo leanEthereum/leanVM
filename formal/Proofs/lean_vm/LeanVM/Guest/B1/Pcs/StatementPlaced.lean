@@ -174,7 +174,7 @@ theorem sn_static : NoWitG fn_idx% «pcs_statement» ∧ ExactOk fn_idx% «pcs_s
 noncomputable def statementB (k : ℕ) : ℕ :=
   Deployed.fs fn_idx% «pcs_statement» + pcsStmtMsg +
     (packC + packS * statementHalf k +
-      (hashC fn_idx% «pcs_shake» stailFns + absorbIter * (statementWhole k / 2)))
+      (hashC + absorbIter * (statementWhole k / 2)))
 
 /-- `pcs_statement`'s callees at `k` hashes: `pcs_pack` on the lanes and the message, `pcs_shake`
 on the message, at the buffer `g^c`. -/
@@ -226,9 +226,9 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     (fun fp ↦ snKids hashes hlE (fp + Deployed.fs fn_idx% «pcs_statement»)) (fun _ _ ↦ True)
     (fun _ ↦ [fun _ ↦ True, fun _ ↦ True])
     [packC + packS * statementHalf k,
-      hashC fn_idx% «pcs_shake» stailFns + absorbIter * (statementWhole k / 2)]
+      hashC + absorbIter * (statementWhole k / 2)]
     (packC + packS * statementHalf k +
-      (hashC fn_idx% «pcs_shake» stailFns + absorbIter * (statementWhole k / 2)))
+      (hashC + absorbIter * (statementWhole k / 2)))
     (fun fp ↦ ⟨fun _ ↦ ?_, fun _ ↦ ?_, trivial⟩)
     (fun fp ↦ by simp [snKids, kidsBoundL])
     (fun _ _ ↦ le_rfl) (fun fp kd hkd _ i hi ↦ ?_) (fun fp rd hB hLin kd hkd ↦ ?_) ?_
@@ -248,7 +248,7 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
       (msgE := fp + Deployed.fs fn_idx% «pcs_statement»)
       (Lin := [(fp + Deployed.fs fn_idx% «pcs_statement», statementCells hashes)])
       fun _ hL ↦ Da.reads_of_memL hL (List.mem_singleton_self _)
-    exact CompleteAtDTBR.mono (T := exT) h (hash_bound _ _ _).le fun _ _ _ ↦ trivial
+    exact CompleteAtDTBR.mono (T := exT) h (hash_bound _).le fun _ _ _ ↦ trivial
   · -- the callees read the caller's words and the message
     simp only [snKids, List.mem_cons, List.not_mem_nil, or_false] at hkd
     obtain ⟨q, hq, h1', h2'⟩ := hi

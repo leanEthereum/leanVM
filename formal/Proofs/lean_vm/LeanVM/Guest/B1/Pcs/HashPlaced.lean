@@ -377,8 +377,8 @@ theorem pcs_shake_completeAt {p s : ℕ} (hp : p ≤ pcsMaxBlockPairs) (hs : s <
 theorem hash_noWit : NoWitG fn_idx% «pcs_shake» :=
   noWitG_of_callee (j := idx% «pcs_claim») (by decide +kernel)
 
-theorem hash_bound (f : FnId) (tails : List FnId) (p : ℕ) :
-    Deployed.fs f + (absorbB p + tailWords tails) = hashC f tails + absorbIter * p := by
+theorem hash_bound (p : ℕ) : Deployed.fs fn_idx% «pcs_shake» + (absorbB p + tailWords stailFns) =
+    hashC + absorbIter * p := by
   simp only [absorbB, hashC, Nat.mul_comm p]
   omega
 
@@ -415,7 +415,7 @@ theorem pcs_shake_sponge_placed {cells : List E} {data : LeanVM.Protocol.Compile
       (.leaf fn_idx% «pcs_shake» [(1, p)]) [] := by
   obtain ⟨v, hv, hle⟩ := shake_words_le (p := p) (lt_of_le_of_lt hp (by decide))
   rw [show VerifySub.ptr msgE = gen ^ msgE from (gen_pow_eq_ofK msgE).symm]
-  refine placedAt_of_leaf hv ((hash_bound _ _ p).le.trans hle) (fun q hq ↦ ?_)
+  refine placedAt_of_leaf hv ((hash_bound p).le.trans hle) (fun q hq ↦ ?_)
     (CompleteAtFBT.noPops hash_noWit (pcs_shake_sponge_completeAt hok hp hl htop hdata
       fun _ h ↦ Da.reads_of_memL h hmsg))
   rw [List.mem_singleton.mp hq]

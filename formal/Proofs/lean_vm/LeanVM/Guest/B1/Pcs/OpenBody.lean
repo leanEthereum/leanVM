@@ -15,6 +15,9 @@ public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_lean_pcs_statement»
+import LeanVM.Guest.Data.ValNames.«verify_lean_pcs_statement_loop0»
+import LeanVM.Guest.Data.ValNames.«pcs_claim_opening»
 import LeanVM.Guest.Data.ValNames.«pcs_open»
 import LeanVM.Guest.Data.ValNames.«pcs_open_loop0»
 import LeanVM.Guest.Data.ValNames.«pcs_open_loop1»
@@ -34,7 +37,8 @@ compiler's numbering, equal to its core IR by a kernel check (`FnIs`):
   first and the final one, and its loop over the glued weights;
 * `plusOneArms`: the arms of `pcs_open`'s dispatch of `plus_one_run` on the size (`shapeFns`, the
   arms of `pcs_shape`'s, is `ShapeFn.lean`'s);
-* `oNsel`, `oCrec`, …, `o0Xl`, …, `o1Xl`, …: the values of `pcs_open` and of its two loops that
+* `sLast`, …, `s0Xc`, …, `coNsel`, …, `oNsel`, …, `o0Xl`, …, `o1Xl`, …: the values of the
+  statement's check, of its loop, of `pcs_claim_opening`, of `pcs_open` and of its two loops that
   the proofs name, each by its name in `scripts/val-names/names.tsv`. The templates give the
   values by number, the kernel checks them against the bodies, and every proof cites a value by
   these names.
@@ -55,6 +59,29 @@ def plusOneArms : List FnId :=
   (List.range pcsNSizes).map fun i ↦ plusOneRunNames.getD (pcsMinVars + i) 0
 
 /-! ## The values the proofs name -/
+
+/-- `verify_lean_pcs_statement`'s values the proofs name: `tabs`, the hinted `last`, the hashes'
+buffer `hl`, the count `n_claims = last · g` and the guard of the loop over the claims. -/
+abbrev sTabs : V := .n (val% «verify_lean_pcs_statement» "tabs")
+abbrev sLast : V := .n (val% «verify_lean_pcs_statement» "last")
+abbrev sHl : V := .n (val% «verify_lean_pcs_statement» "hl")
+abbrev sNClaims : V := .n (val% «verify_lean_pcs_statement» "n_claims")
+abbrev sClaimsCond : V := .n (val% «verify_lean_pcs_statement» "claims_cond")
+
+/-- `verify_lean_pcs_statement_loop0`'s: its parameters and its condition. -/
+abbrev s0Xc : V := .n (val% «verify_lean_pcs_statement_loop0» "xc")
+abbrev s0Bound : V := .n (val% «verify_lean_pcs_statement_loop0» "bound")
+abbrev s0Hl : V := .n (val% «verify_lean_pcs_statement_loop0» "hl")
+abbrev s0Tabs : V := .n (val% «verify_lean_pcs_statement_loop0» "tabs")
+abbrev s0Cond : V := .n (val% «verify_lean_pcs_statement_loop0» "cond")
+
+/-- `pcs_claim_opening`'s: its parameters, the hinted `nsel`, and the buffers `point` and
+`crec`. -/
+abbrev coHl : V := .n (val% «pcs_claim_opening» "hl")
+abbrev coTabs : V := .n (val% «pcs_claim_opening» "tabs")
+abbrev coNsel : V := .n (val% «pcs_claim_opening» "nsel")
+abbrev coPoint : V := .n (val% «pcs_claim_opening» "point")
+abbrev coCrec : V := .n (val% «pcs_claim_opening» "crec")
 
 /-- `pcs_open`'s values the proofs name, by their names in `scripts/val-names/names.tsv`: its
 parameters, its buffers, the sponge's zeros, the first squeeze's state `se` and its pointer, the

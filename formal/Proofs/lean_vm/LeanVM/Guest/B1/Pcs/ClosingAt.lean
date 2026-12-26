@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Pcs.PowerAt
 public import LeanVM.Guest.B1.Pcs.PlainRoundAt
 public import LeanVM.Guest.B1.Common.DemandsO
 public import LeanVM.Guest.B1.Fs.LeafPlaced
-import LeanVM.Core.StmtsAppend
 
 /-!
 # `pcs_closing`, placed

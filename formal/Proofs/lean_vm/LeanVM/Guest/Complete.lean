@@ -23,8 +23,7 @@ The deployed budget is linear in the node's work (`Budget`: the words a run allo
 opcode it executes, each a constant plus a coefficient per declared claim, coverage slot, raw signature or blob,
 raw leanPCS statement and opening, blob row, child and child's claim, and a function of each child's announced stack
 log and rate, the opening arm its `verify_sub` takes, `work s w`), at `Execution.committedSize`'s formula (`Budget.size`,
-`sizeOf`). The memory is `2^23` words at least (`Memory.logMem`). `instrLog`, `wordsLog`: the caps on each opcode's
-instructions and on the words within which the size is at most `2^30`.
+`sizeOf`). The memory is `2^23` words at least (`Memory.logMem`).
 -/
 
 namespace LeanVM.Guest.End
@@ -83,13 +82,6 @@ def sizeOf (words : ℕ) (instrs : Opcode → ℕ) : ℕ :=
 
 /-- The committed size of a run within the budget at the work `u`. -/
 def Budget.size (b : Budget) (u : Work) : ℕ := sizeOf (b.words.eval u) fun op ↦ (b.instrs op).eval u
-
-/-- The log of the cap on each opcode's instructions that the deployed limits keep. -/
-def instrLog : Opcode → ℕ
-  | .xor => 23 | .mulNative => 23 | .setConstant => 23 | .deref => 23 | .jump => 21 | .keccak => 22
-
-/-- The log of the cap on the words that the deployed limits keep. -/
-def wordsLog : ℕ := 25
 
 theorem logMem_mono {m n : ℕ} (h : m ≤ n) : Memory.logMem m ≤ Memory.logMem n :=
   max_le_max le_rfl (Nat.clog_mono_right 2 h)

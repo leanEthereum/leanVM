@@ -10,11 +10,8 @@ module
 public import LeanVM.Guest.B1.Pcs.Level
 public import LeanVM.Guest.B1.Pcs.LevelPartsC
 public import LeanVM.Guest.B1.Whir.SlowSpec
-import LeanVM.Guest.B1.Tables.Perms
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
-import LeanVM.Core.StmtsAppend
-import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -146,9 +143,7 @@ noncomputable def levelRuns (rd : Reader) (W : LevelWords) : List (ℕ × List E
     (LevelV.lamChal, challengeRun W.S6), (LevelV.one, [1]), (LevelV.lamZero, [zeroOf W.lam]),
     (LevelV.lamSum, [W.lam + zeroOf W.lam]), (LevelV.lamInv, [W.lamInv]),
     (LevelV.capsel, [W.capsel]), (LevelV.r0, [W.r0]), (LevelV.r1, [W.r1]), (LevelV.r2, [W.r2]),
-    (LevelV.pinLo, [W.r0 * word 1 0 1 + W.r1 * word 0 1]), (LevelV.yInv, [word 1 0 1]),
-    (LevelV.r0y, [W.r0 * word 1 0 1]), (LevelV.y, [word 0 1]), (LevelV.r1y, [W.r1 * word 0 1]),
-    (LevelV.pinSum, [W.r0 * word 1 0 1 + W.r1 * word 0 1]), (LevelV.pinHi, [W.r2]),
+    (LevelV.pin, pinRun W.r0 W.r1 W.r2),
     (LevelV.lamSq, [W.lam * W.lam]), (LevelV.lamPow, [W.lam ^ W.q]),
     (LevelV.scale, [W.lam * W.lam * W.lam ^ W.q]), (LevelV.q3, [W.q3]), (LevelV.gFour, [gen ^ 4]),
     (LevelV.curNext, [W.cur1 * gen ^ 4]), (LevelV.lamY, [W.lam * W.y0]),
@@ -212,14 +207,7 @@ theorem capsel : σ (.n LevelV.capsel) = W.capsel := (h LevelV.capsel).head
 theorem r0 : σ (.n LevelV.r0) = W.r0 := (h LevelV.r0).head
 theorem r1 : σ (.n LevelV.r1) = W.r1 := (h LevelV.r1).head
 theorem r2 : σ (.n LevelV.r2) = W.r2 := (h LevelV.r2).head
-theorem pinLo : σ (.n LevelV.pinLo) = W.r0 * word 1 0 1 + W.r1 * word 0 1 := (h LevelV.pinLo).head
-theorem yInv : σ (.n LevelV.yInv) = word 1 0 1 := (h LevelV.yInv).head
-theorem r0y : σ (.n LevelV.r0y) = W.r0 * word 1 0 1 := (h LevelV.r0y).head
-theorem y : σ (.n LevelV.y) = word 0 1 := (h LevelV.y).head
-theorem r1y : σ (.n LevelV.r1y) = W.r1 * word 0 1 := (h LevelV.r1y).head
-theorem pinSum : σ (.n LevelV.pinSum) = W.r0 * word 1 0 1 + W.r1 * word 0 1 :=
-  (h LevelV.pinSum).head
-theorem pinHi : σ (.n LevelV.pinHi) = W.r2 := (h LevelV.pinHi).head
+theorem pin : RunIs σ LevelV.pin (pinRun W.r0 W.r1 W.r2) := h LevelV.pin
 theorem lamSq : σ (.n LevelV.lamSq) = W.lam * W.lam := (h LevelV.lamSq).head
 theorem lamPow : σ (.n LevelV.lamPow) = W.lam ^ W.q := (h LevelV.lamPow).head
 theorem scale : σ (.n LevelV.scale) = W.lam * W.lam * W.lam ^ W.q := (h LevelV.scale).head
@@ -432,32 +420,23 @@ theorem levelTail_holds (hV : LevelValAt rd σ W) (hW : W.Ok) (hM : LevelMem rd 
       (by simp [pendCells])
   have hk3 := permA_holds_runs (rd := rd) (rate := rateIns 0 [] LevelV.zero) rfl hV.zero hrate
     hV.cap3 hV.sl
-  simp only [levelTail, holdsList_append, holds_stLoadT, holds_challengeT, permA, addrT,
-    Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil]
+  simp only [levelTail, holdsList_append, holds_stLoadT, holds_challengeT, holds_pinT, permA,
+    addrT, Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil]
   refine ⟨stLoadOk_of hV.p3 hM.p3 hV.cap3, hk3, challengeOk_of_run hV.sl hV.lamChal, ?_, hC _ _ _,
-    ?_, ?_, ?_, hC _ _ _, ?_, hV.yInv, ?_, hV.y, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hC _ _ _, ?_,
-    ?_, ?_, addrT_holds_of hV.q3 hM.q3 (runOf_of_run hV.sl), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    trivial⟩
+    ?_, ?_, ?_, hC _ _ _,
+    pinT_complete hV.r0 hV.r1 hV.r2 hV.pin (by rw [hV.lv]; exact hM.rootLo)
+      (by rw [hV.lv]; exact hM.rootHi),
+    ?_, ?_, ?_, ?_, hC _ _ _, ?_, ?_, ?_, addrT_holds_of hV.q3 hM.q3 (runOf_of_run hV.sl), ?_, ?_,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   all_goals simp only [Atom.Holds]
   -- `λ`'s inverse
   · rw [hV.one, word_one]
   · rw [hV.lamSum, hV.lam, hV.lamZero]
   · rw [hV.one, hV.lamInv, hV.lamSum]
     exact hW.inv
-  -- the tree and the root's pin
+  -- the tree
   · rw [hV.ls, hV.capsel]
     exact hM.capsel
-  · rw [hV.lv, hV.pinLo, word_y_inv, word_y]
-    exact hM.rootLo
-  · rw [hV.r0y, hV.r0, hV.yInv]
-  · rw [hV.r1y, hV.r1, hV.y]
-  · rw [hV.pinSum, hV.r0y, hV.r1y]
-  · rw [hV.pinLo, hV.pinSum]
-    exact e_add_self _
-  · rw [hV.lv, hV.pinHi]
-    exact hM.rootHi
-  · rw [hV.pinHi, hV.r2]
-    exact e_add_self _
   -- the record's last cells
   · rw [hV.lv, hV.queries]
     exact hM.queries

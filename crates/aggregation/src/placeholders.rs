@@ -1095,7 +1095,15 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     // one, as a statement of six claims does). The 0x1F goes in the claim's last cell, at byte 10 - 8 (n % 2): a claim
     // never ends on a cell.
     for n in pcs::MIN_VARIABLES..=pcs::MAX_VARIABLES {
-        let length = 2 + pcs::DIGEST_BYTES + pcs::EXT_BYTES * (n + 2);
+        let (root, zero) = (pcs::Digest([0; pcs::DIGEST_BYTES]), verifier::E::ZERO);
+        let commitment = pcs::Commitment { root, ood: zero };
+        let point = vec![zero; n];
+        let claim = pcs::PcsClaim {
+            commitment,
+            point,
+            value: zero,
+        };
+        let length = claim.encode().len();
         assert!(length % 16 == 10 - 8 * (n % 2), "a claim of {n} variables");
     }
     ph.set("PCS_OOD_HEAD", pack_16_bytes(&head));

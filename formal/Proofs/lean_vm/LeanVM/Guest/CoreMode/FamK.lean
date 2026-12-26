@@ -39,7 +39,7 @@ theorem semFns_lookup_none {f : FnId} (h : semFnsBits.testBit f = false) :
   | some x => rw [hl] at h; cases h
 
 /-- **`semB` for the kernel**: a function on the list (`semFnsBits`) has `semB`'s check; one off it
-has no exempt run, no contract, and no callee with a contract, each read off `semsBits`. -/
+has no exempt run, and neither it nor a callee has a contract (`semsBits`). -/
 noncomputable def semBK (hc : FnId → HCert) (xpre xpost : List CRun) (f : FnId) (fn : Fn) : Bool :=
   bif semFnsBits.testBit f then semB hc xpre xpost f fn
   else xpre.isEmpty && xpost.isEmpty && !semsBits.testBit f &&

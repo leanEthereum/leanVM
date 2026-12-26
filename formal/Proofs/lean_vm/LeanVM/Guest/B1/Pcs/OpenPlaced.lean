@@ -75,7 +75,7 @@ theorem placed (hDR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n 
     {Lin : Layout} (hsq : (sqE, expTabAllWords) ∈ Lin) (hcrec : (crecE, crec) ∈ Lin)
     (hpoint : (pointE, D.point) ∈ Lin) (hoodp : (oodpE, D.oodp) ∈ Lin) :
     PlacedAt cert fn_idx% «pcs_open» Lin (pcsOpenArgs n crecE pointE oodpE sqE) (Returns [])
-      (openShp n) (("pcs_stream", D.stream) :: Prover.pcsMerkleHints D.ops) := by
+      (openShp n) (("pcs_stream", D.stream) :: D.ops.flatMap Prover.pcsLevelHints) := by
   obtain ⟨fn, hfind, hps, hbody⟩ := open_body
   have hL := hF.count
   have hLb := levelCount_bounds h16 h32

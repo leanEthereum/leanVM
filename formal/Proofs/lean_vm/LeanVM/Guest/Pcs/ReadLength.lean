@@ -101,7 +101,7 @@ theorem length_skelBytesF_le : ∀ (sk : List Op) (roots : List (Digest320 × �
           omega
 
 private theorem skOpen_commitFit_all :
-    (List.range' 16 17).all (fun n ↦ (skOpen n).all commitFit) = true := by decide +kernel
+    sizes.all (fun n ↦ (skOpen n).all commitFit) = true := by decide +kernel
 
 /-- **The proof written from any scalars and openings is short**: for `16 ≤ n ≤ 32`, at most
 `24 * openScalars n` bytes and `1848` an opening of `os`. -/
@@ -110,7 +110,7 @@ theorem length_proofOfRead_count_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) 
     (proofOfRead n root xs os).length ≤
       24 * openScalars n + 1848 * (os.map List.length).sum := by
   have hd := (level_bounds h16 h32 (i := 0) (by have := levelCount_bounds h16 h32; omega)).2.2.2.2
-  have hall := List.all_eq_true.mp skOpen_commitFit_all n (List.mem_range'_1.mpr ⟨h16, by omega⟩)
+  have hall := List.all_eq_true.mp skOpen_commitFit_all n (mem_sizes h16 h32)
   rw [proofOfRead, List.length_append]
   exact length_skelBytesF_le _ _ xs os (List.all_eq_true.mp hall) fun e he ↦ by
       obtain rfl := List.mem_singleton.1 he

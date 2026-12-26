@@ -234,7 +234,7 @@ theorem levelsDem_drop (n chainE : ℕ) :
 
 /-- The levels' Merkle hints, in order. -/
 abbrev levelsHints (Hs : List LevelHonest) : List Pop :=
-  Prover.pcsMerkleHints (Hs.map (·.openings))
+  (Hs.map (·.openings)).flatMap Prover.pcsLevelHints
 
 /-! ## The body -/
 

@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Pcs.PlainRoundAt
 public import LeanVM.Guest.B1.Gkr.GlsWords
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Core.Lemmas
-import LeanVM.Core.StmtsAppend
 import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring

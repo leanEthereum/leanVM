@@ -342,7 +342,7 @@ of each declared claim's slot are canonical and the claim's bytes are its slot's
 the slot holding the mark `n_raw_x + n_raw_s + j` (`rawPcsSlot`, `rawPcsSlot_eq`); its check's
 contract (`CalleesWC.pcs`, read in `raw_slots`) holds at the word the call returned (`pcs_raw_call`),
 `g^(its claims)`,
-so the chain `pcs_opened`'s cells are powers of `g` (`opened_pow`), each at most the last, which is
+so the chain `pcs_opened`'s cells are powers of `g`, each at most the last, which is
 range-checked (`opened_le`). The decoder names the returned word by the exponents of two cells of
 the chain (`rawPcsRets`), which is that word (`pcs_raw_step`), so the cells in the statement's slot
 hold the statement of its claims and every opening is accepted (`pcs_raw_out`, `pcs_raw_verify`).
@@ -398,20 +398,14 @@ variable (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (Kr c))
   (hW : MainWriters rd σ Kr rx rs rp)
 include MF hW
 
-omit MF in
-/-- The raw writers are among the writers. -/
-theorem raw_le_total : (segsOf σ Kr).raws ≤ LXS σ + LSS σ + LPS σ := by
-  have h := (segsOf σ Kr).a_mono (Nat.zero_le (segsOf σ Kr).NC)
-  rw [hW.total, Segs.a.eq_1] at h
-  exact h
-
 /-- **The slot of a region holding a raw writer's mark** is its writer's, relative to the region
 `[lo, lo + len)` its slot lies in. -/
 theorem slotOf_raw {lo len m : ℕ} (hm : m < (segsOf σ Kr).raws)
     (h1 : lo ≤ slOf σ Kr rx rs rp m) (h2 : slOf σ Kr rx rs rp m < lo + len)
     (hlen : lo + len ≤ LXS σ + LSS σ + LPS σ) :
     slotOf rd σ lo len m = slOf σ Kr rx rs rp m - lo := by
-  have hRT := raw_le_total hW
+  have hRT := (segsOf σ Kr).a_mono (Nat.zero_le (segsOf σ Kr).NC)
+  rw [hW.total, Segs.a.eq_1] at hRT
   unfold slotOf
   refine find_unique (by omega) ?_ (fun t ht hp => ?_)
   · simp only [markOf_eq MF, decide_eq_true_eq, Nat.add_sub_cancel' h1]
@@ -556,22 +550,6 @@ theorem pcs_raw_call (hR : RawSlots rd σ wX wS wP rx rs rp) {j A : ℕ}
   refine ⟨nc, ?_, ?_, hb1⟩
   · rw [pcsArgs, hslot]; exact hout
   · rw [pcsArgs, hslot]; exact hnc
-
-/-- **The chain `pcs_opened`'s cells are powers of `g`**: cell `j`'s exponent is at most
-`LeanPcs.maxClaimsPerStatement · j`. -/
-theorem opened_pow (hR : RawSlots rd σ wX wS wP rx rs rp) :
-    ∀ j ≤ lg σ 8, ∃ A ≤ LeanPcs.maxClaimsPerStatement * j,
-      LoadHolds rd (pcsOpened σ) j (gen ^ A) := by
-  intro j
-  induction j with
-  | zero => intro _; exact ⟨0, Nat.le_refl _, by rw [pow_zero]; exact MF.opened0⟩
-  | succ j ih =>
-    intro hj
-    obtain ⟨A, hA, hl⟩ := ih (by omega)
-    obtain ⟨nc, hout, hnc, hnext⟩ := pcs_raw_call MF hK hW hR (by omega) hl
-    have := hout.length.2
-    rw [hnc, ← pow_add] at hnext
-    exact ⟨_, by rw [Nat.mul_succ]; omega, hnext⟩
 
 /-- **Every cell of the chain holds at most `g^PCS_MAX_OPENINGS`**: its exponent is at most the
 last cell's, which `main` range-checks. -/

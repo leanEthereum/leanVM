@@ -57,11 +57,6 @@ variable {cert : FnId → V → ℕ}
 /-- `g^n` as the guest's literal. -/
 def gLit (n : ℕ) : E := word (Pow.gpowM n) 0
 
-theorem gLit_eq {n : ℕ} (hn : n < 2 ^ 20) : gLit n = ofK (addressOfIndex n) := by
-  rw [gLit, word_eOfNat]
-  show ofK (K.ofBits (Pow.gpowM n)) = _
-  rw [Pow.ofBits_gpowM hn]
-
 /-- **`pcs_cap_hints`' atoms before its call** at a cap of `d` levels: the two buffers, the three
 stores, the two hints and the count of the cap's leaves. -/
 def chHints (d : ℕ) : List Atom :=
@@ -285,10 +280,11 @@ theorem pcs_cap_hints_placed {p : FnId × ℕ} (hp : p ∈ capHintsNames) {heigh
     simp only [List.sum_cons, List.sum_nil, pow_succ]
     omega
   have hg0 : gLit (3 * 2 ^ (d + 1)) = ofK (addressOfIndex (3 * 2 ^ (d + 1))) :=
-    gLit_eq (by omega)
-  have hg2 : gLit (2 ^ (d + 1)) = ofK (addressOfIndex (2 ^ (d + 1))) := gLit_eq (by omega)
-  have hg9 : gLit (2 ^ d) = gen ^ 2 ^ d := by rw [gLit_eq (by omega), gen_pow_eq_ofK]
-  have hg3 : gLit (3 * 2 ^ d) = gen ^ (3 * 2 ^ d) := by rw [gLit_eq (by omega), gen_pow_eq_ofK]
+    (word_gpowM (by omega)).trans (gen_pow_eq_ofK _)
+  have hg2 : gLit (2 ^ (d + 1)) = ofK (addressOfIndex (2 ^ (d + 1))) :=
+    (word_gpowM (by omega)).trans (gen_pow_eq_ofK _)
+  have hg9 : gLit (2 ^ d) = gen ^ 2 ^ d := word_gpowM (by omega)
+  have hg3 : gLit (3 * 2 ^ d) = gen ^ (3 * 2 ^ d) := word_gpowM (by omega)
   -- the buffers, and what a memory holding them holds
   set sizes : List ℕ := [3 * 2 ^ (d + 1), 2 ^ (d + 1)] with hsizes
   set own : List (List E) := [capBuf height d ops, flagsBuf height d ops] with hown
