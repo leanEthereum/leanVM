@@ -53,8 +53,7 @@ SEMK = '(EndExec.semB_of_K (by decide +kernel))'
 # holds at most, and its functions at most
 OK_COST, OK_FNS = 200000, 40
 # a certificate of more residuals has its residuals' check decided in runs of this many (`CoreMode.resRunB`,
-# `resOkF_of_runs`): one evaluation's memory grows with the residuals it meets. The runs read the atoms the residuals
-# need as a value computed once (`kernel_lit`)
+# `resOkF_of_runs`): one evaluation's memory grows with the residuals it meets
 RES_RUN = 512
 # the atoms after which the walk of a body's named values is cut (`namepass.cuts`), for the same reason
 NAMES_PIECE = 50000
@@ -443,16 +442,18 @@ def files_of(R):
             'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(names_text(k, hints[k][1:]) for k in ks) +
             '\nend\n\nend LeanVM.Guest\n')
         def res_runs(k):
-            """`k`'s residuals' check in runs, for a certificate of more than `RES_RUN` residuals: the atoms its
-            residuals need (`Fn.«k».resAtoms`), the runs' theorems and `Fn.«k».res_ok`, else nothing."""
+            """`k`'s residuals' check in runs, for a certificate of more than `RES_RUN` residuals: the runs' theorems
+            and `Fn.«k».res_ok`, else nothing. From three runs on they read the atoms the residuals need as a value
+            computed once (`Fn.«k».resAtoms`, a `kernel_lit`, which evaluates them twice)."""
             f, n, m = f'Fn.«{k}»', names[k], -(-len(R[k]['cert'].res) // RES_RUN)
             if m < 2:
                 return ''
-            return (f'kernel_lit {f}.resAtoms : List Core.Atom := resAtoms {f}.core (hcertOf {n})\n' +
-                    ''.join(f'theorem {f}.res_r{i} : resRunB {f}.core (hcertOf {n}) (xcOf {n}) {f}.resAtoms '
+            lit, eq = (f'{f}.resAtoms', f'{f}.resAtoms_eq') if m > 2 else (f'(resAtoms {f}.core (hcertOf {n}))', 'rfl')
+            return ((f'kernel_lit {lit} : List Core.Atom := resAtoms {f}.core (hcertOf {n})\n' if m > 2 else '') +
+                    ''.join(f'theorem {f}.res_r{i} : resRunB {f}.core (hcertOf {n}) (xcOf {n}) {lit} '
                             f'{RES_RUN * i} {RES_RUN} = true := by decide +kernel\n' for i in range(m)) +
                     f'theorem {f}.res_ok : resOkF {f}.core (hcertOf {n}) (xcOf {n}) = true :=\n'
-                    f'  resOkF_of_runs {f}.resAtoms_eq {RES_RUN} {m} (by decide +kernel) fun i hi ↦ match i, hi with\n' +
+                    f'  resOkF_of_runs {eq} {RES_RUN} {m} (by decide +kernel) fun i hi ↦ match i, hi with\n' +
                     ''.join(f'    | {i}, _ => {f}.res_r{i}\n' for i in range(m)) +
                     f'    | _ + {m}, h => absurd h (by omega)\n')
         fam = ''.join(res_runs(k) +
