@@ -61,7 +61,6 @@ impl BaseProver {
             width.is_multiple_of(8) && weights.len().is_multiple_of(GROUP),
             "whole groups of whole lanes"
         );
-        let rows: &[F64] = cast_slice(rows);
         let weights: Vec<F192> = weights.iter().copied().map(from_scalar).collect();
         let (groups, weights) = (
             rows.chunks(GROUP * width).collect::<Vec<_>>(),
@@ -74,7 +73,7 @@ impl BaseProver {
                 let splats = weights[g].map(F192x8::splat);
                 for (x, acc) in acc.iter_mut().enumerate() {
                     for (splat, row) in splats.iter().zip(groups[g].chunks(width)) {
-                        *acc ^= splat.mul_base_unreduced(F64x8::from_array(&row.as_chunks::<8>().0[x]));
+                        *acc ^= splat.mul_base_unreduced(F64x8::from_array(&row.as_chunks::<8>().0[x].map(F64)));
                     }
                 }
             },
