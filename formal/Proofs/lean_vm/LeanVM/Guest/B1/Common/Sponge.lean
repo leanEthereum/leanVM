@@ -201,6 +201,13 @@ def squeezeN : ℕ → Fs → List E × Fs
 theorem squeezeN_succ (n : ℕ) (s : Fs) :
     s.squeezeN (n + 1) = (s.squeeze.1 :: (s.squeeze.2.squeezeN n).1, (s.squeeze.2.squeezeN n).2) := rfl
 
+/-- The challenges and the sponge of `n` squeezes, to rewrite by one at a time. A rewrite by `h`
+itself leaves `(xs, t).2`, and where `t` is in turn the sponge of some squeezes, the checker Doppio
+may not finish comparing the two. -/
+theorem squeezeN_parts {n : ℕ} {s t : Fs} {xs : List E} (h : s.squeezeN n = (xs, t)) :
+    (s.squeezeN n).1 = xs ∧ (s.squeezeN n).2 = t := by
+  rw [h]; exact ⟨rfl, rfl⟩
+
 /-- The Spec's sponge `sp` is the one the guest carries as `s`: the capacity, all the next
 permutation reads of the state, is `s.state`'s, the waiting scalars are `s.pend`, and no grind's
 challenge waits. -/
