@@ -70,36 +70,6 @@ A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the key over the full tr
 
 `cacheToBytes()` encodes the key's cache, its range and cached layer (about `40 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 
-## leanPCS
-
-leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their polynomial takes at a point. A statement is the 40-byte hash of an ordered list of 1 to 16 claims, and an aggregate proves statements.
-
-```java
-import java.util.List;
-import org.ethereum.leanpq.*;
-
-long[] words = new long[1 << 16];
-byte[] point = new byte[16 * LeanPq.PCS_ELEMENT_LENGTH];
-try (PcsCommitted committed = LeanPq.pcsCommit(words)) {
-    byte[] commitment = committed.commitment();
-    PcsOpening opened = committed.open(point); // once
-    boolean valid = LeanPq.pcsVerify(opened.claim(), opened.opening());
-    byte[] statement = LeanPq.pcsStatement(List.of(opened.claim()));
-
-    try (Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(List.of(opened)));
-         Aggregate received = Aggregate.fromBytes(leaf.toBytes(), List.of(), List.of(), List.of(statement))) {
-        List<byte[]> statements = received.pcsStatements();
-    }
-}
-```
-
-- Words are unsigned 64-bit integers in a `long[]`, or in a `MemorySegment` in native byte order. A `long[]` holds fewer than `2^31` of them, so `n = 31` and `n = 32` need a `MemorySegment`. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
-- Claims, openings, points, commitments and statements are `byte[]`. An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A commitment is 64 bytes. A claim is `90 + 24 n` bytes: the version `1`, `n`, the commitment, the point and the value, which is its last 24 bytes, so it can be built from those parts.
-- `PcsCommitted.open` consumes the commitment: a second call throws `LeanPqException`. A point of another length also throws, and leaves the commitment to open. The same words and point give the same claim and opening.
-- `pcsVerify` returns `false` for an opening that does not prove the claim, for bytes that are not a claim, and if the verifying thread cannot start. It needs no prover.
-- `pcsCommit` and `open` run on the prover's threads, under the rules of aggregation: call `setup` first to choose the thread count.
-- leanPCS is not zero knowledge: an opening reveals linear functions of the words.
-
 ## Aggregate
 
 ```java
@@ -118,11 +88,42 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 10);
 }
 ```
 
-- `aggregate(children, xmss, sphincs, pcs)` verifies raw signatures and openings before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements. Each list in `pcs` is one statement: 1 to 16 `PcsOpening`s in their claims' order, at most 16 openings in all. `pcs` may be left out.
-- `aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, pcs, pcsStatements)` proves exactly the given claims and statements, in any order; each must be one the inputs cover. `pcs` and `pcsStatements` may be left out together.
+- `aggregate(children, xmss, sphincs, pcsOpenings)` verifies raw signatures and openings before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements. `pcsOpenings`, the raw [leanPCS](#leanpcs) openings, may be left out.
+- `aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, pcsOpenings, pcsStatements)` proves exactly the given claims and statements, in any order; each must be one the inputs cover. `pcsOpenings` and `pcsStatements` may be left out together.
 - `toBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
 - `Aggregate.fromBytes(bytes, xmssClaims, sphincsClaims, pcsStatements)` accepts exactly those claims and statements, in any order, and throws `LeanPqException` otherwise. `pcsStatements` may be left out. `xmssClaims()`, `sphincsClaims()` and `pcsStatements()` are sorted, statements by their bytes.
 - `setup` throws `LeanPqException` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
+
+## leanPCS
+
+leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening reveals linear functions of the words.
+
+```java
+import java.util.List;
+import org.ethereum.leanpq.*;
+
+long[] words = new long[1 << 16];
+byte[] point = new byte[16 * LeanPq.PCS_ELEMENT_LENGTH];
+try (PcsCommitted committed = LeanPq.pcsCommit(words)) {
+    byte[] commitment = committed.commitment();
+    PcsOpenedClaim opened = committed.open(point); // once
+    boolean valid = LeanPq.pcsVerify(opened.claim(), opened.opening());
+    byte[] statement = LeanPq.pcsStatement(List.of(opened.claim()));
+
+    try (Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(List.of(opened)));
+         Aggregate received = Aggregate.fromBytes(leaf.toBytes(), List.of(), List.of(), List.of(statement))) {
+        List<byte[]> statements = received.pcsStatements();
+    }
+}
+```
+
+- Words are unsigned 64-bit integers in a `long[]`, or in a `MemorySegment` in native byte order. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
+- Claims, openings, points, commitments and statements are `byte[]`. An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A commitment is 64 bytes. A claim is `90 + 24 n` bytes: the version `1`, `n`, the commitment, the point and the value, which is its last 24 bytes, so a verifier builds it from those parts.
+- `PcsCommitted.open` consumes the commitment: a second call throws `LeanPqException`. A point of another length also throws, and leaves the commitment to open. The commitment holds the words and their encoding until it is opened or closed.
+- `pcsVerify` returns `false` for an opening that does not prove the claim, for bytes that are not a claim, and if the verifying thread cannot start.
+- A statement is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `pcsOpenings` holds one list of `PcsOpenedClaim`s for each statement, at most 16 openings in all, fewer beside other inputs. The result proves each list's statement, not its claims.
+- `pcsCommit` and `open` run on the prover's threads, under the rules of aggregation: call `setup` first to choose the thread count. `pcsVerify` and `pcsStatement` need no prover.
+- A `long[]` holds fewer than `2^31` words, so `n = 31` and `n = 32` need a `MemorySegment`.
 
 ## Build and test
 

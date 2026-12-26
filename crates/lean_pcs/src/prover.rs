@@ -25,8 +25,9 @@ impl Committed {
     }
 }
 
-/// Commits to `2^n` words at rate `1/2`, for `16 <= n <= 32`. Bit `i` of a word is its coefficient of `x^i`. The
-/// process's thread pool starts here, if nothing started it: set its thread count first (`lean_vm::setup`).
+/// Commits to `2^n` words at rate `1/2`, for `n` from [`MIN_VARIABLES`](crate::MIN_VARIABLES) to
+/// [`MAX_VARIABLES`](crate::MAX_VARIABLES). Bit `i` of a word is its coefficient of `x^i`. The process's thread pool
+/// starts here, if nothing started it: set its thread count first (`lean_vm::setup`).
 ///
 /// # Panics
 ///
@@ -38,7 +39,7 @@ pub fn commit(words: Vec<u64>) -> Committed {
     let config = config(n).expect("a supported number of words");
     let (oracle, root) = TieredProver::commit_shake(&words, LOG_INV_RATE);
     let root = Digest(root);
-    let ood = tracing::info_span!("OOD").in_scope(|| TieredProver::evaluate(&words, &ood_point(n as u8, &root)));
+    let ood = tracing::info_span!("OOD").in_scope(|| TieredProver::mle_eval(&words, &ood_point(n as u8, &root)));
     Committed {
         commitment: Commitment { root, ood },
         config,
@@ -62,7 +63,7 @@ pub fn open(committed: Committed, point: &[E]) -> (PcsClaim, Vec<u8>) {
         oracle,
     } = committed;
     assert_eq!(point.len(), config.log_n, "a point of n coordinates");
-    let value = tracing::info_span!("Evaluate").in_scope(|| TieredProver::evaluate(&words, point));
+    let value = tracing::info_span!("Evaluate").in_scope(|| TieredProver::mle_eval(&words, point));
     let ood_point = ood_point(config.log_n as u8, &commitment.root);
     let claim = PcsClaim {
         commitment,

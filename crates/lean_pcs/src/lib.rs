@@ -138,7 +138,6 @@ impl PcsClaim {
 }
 
 /// The tag of the hash that gives an out-of-domain point.
-#[doc(hidden)]
 pub const OOD_TAG: &[u8] = b"leanPCS-ood";
 
 /// The out-of-domain point for `n` and `root`. Its coordinate `b` is the last [`EXT_BYTES`] bytes of
@@ -196,7 +195,7 @@ pub fn verify_with(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Resul
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Replay {
     pub scalars: Vec<E>,
-    pub openings: Vec<Vec<ShakePath>>,
+    pub paths: Vec<Vec<ShakePath>>,
 }
 
 /// Verifies the opening as [`verify`] does, and returns what it read.
@@ -209,8 +208,8 @@ pub fn replay(claim: &PcsClaim, proof: &[u8]) -> Result<Replay, VerifierError> {
     let config = config(claim.n()).ok_or(VerifierError::WhirShape)?;
     let mut tree = ShakeTree(Some(Vec::new()));
     let scalars = verify_read(&mut tree, claim, &config, proof)?;
-    let openings = tree.0.unwrap_or_default();
-    Ok(Replay { scalars, openings })
+    let paths = tree.0.unwrap_or_default();
+    Ok(Replay { scalars, paths })
 }
 
 /// Verifies the opening of `claim`.

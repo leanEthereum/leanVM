@@ -189,7 +189,7 @@ proc lpqAggregateCreate*(
   children: ptr ptr LpqAggregate, childCount: csize_t,
   xmss: ptr byte, xmssCount: csize_t,
   sphincs: ptr byte, sphincsCount: csize_t,
-  pcs: ptr byte, pcsLen: csize_t,
+  pcsOpenings: ptr byte, pcsOpeningsLen: csize_t,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_create", header: lpqHeader.}
 proc lpqAggregateCreateOnly*(
@@ -198,7 +198,7 @@ proc lpqAggregateCreateOnly*(
   sphincs: ptr byte, sphincsCount: csize_t,
   xmssClaims: ptr byte, xmssClaimCount: csize_t,
   sphincsClaims: ptr byte, sphincsClaimCount: csize_t,
-  pcs: ptr byte, pcsLen: csize_t,
+  pcsOpenings: ptr byte, pcsOpeningsLen: csize_t,
   pcsStatements: ptr byte, pcsStatementCount: csize_t,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_create_only", header: lpqHeader.}

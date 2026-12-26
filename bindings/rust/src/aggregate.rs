@@ -258,8 +258,8 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///                          sorted, one entry per statement
 /// ```
 ///
-/// - `pcs` holds the leanPCS statements this aggregate adds, in any order: each an ordered list of
-///   1 to 16 claims, repeats allowed, each with its opening. The result proves the statement
+/// - `pcs_openings` holds the raw leanPCS openings, one list per statement: each list is 1 to 16
+///   claims in order, repeats allowed, each with its opening. The result proves the statement
 ///   ([`pcs::statement`]) of each list, not the claims themselves.
 /// - Raw signatures and raw openings are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
@@ -270,7 +270,7 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// # Errors
 ///
 /// - Fails when more than 32 children are given, or when the node is past the size budget.
-/// - Fails when a leanPCS statement has no claim or more than 16, or when the statements hold more
+/// - Fails when a list of `pcs_openings` has no claim or more than 16, or when the lists hold more
 ///   than 16 openings in all.
 /// - Fails when a raw signature does not verify, naming its list and index.
 /// - Fails when a raw leanPCS opening does not verify, naming its statement and its index there.
@@ -281,9 +281,9 @@ pub fn aggregate(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
-    pcs: &[Vec<(pcs::Claim, Vec<u8>)>],
+    pcs_openings: &[Vec<(pcs::Claim, Vec<u8>)>],
 ) -> Result<Aggregate, Error> {
-    prove(children, xmss, sphincs, pcs, None)
+    prove(children, xmss, sphincs, pcs_openings, None)
 }
 
 /// [`aggregate`], but the result proves exactly these claims and these leanPCS statements, in any order, a repeat
@@ -298,15 +298,15 @@ pub fn aggregate_only(
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     xmss_claims: &[(xmss::PublicKey, Message)],
     sphincs_claims: &[(sphincs::PublicKey, Message)],
-    pcs: &[Vec<(pcs::Claim, Vec<u8>)>],
+    pcs_openings: &[Vec<(pcs::Claim, Vec<u8>)>],
     pcs_statements: &[pcs::Statement],
 ) -> Result<Aggregate, Error> {
     prove(
         children,
         xmss,
         sphincs,
-        pcs,
-        Some(statement(xmss_claims, sphincs_claims, pcs_statements)),
+        pcs_openings,
+        Some(exact_claims(xmss_claims, sphincs_claims, pcs_statements)),
     )
 }
 
@@ -314,7 +314,7 @@ fn prove(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
-    pcs: &[Vec<(pcs::Claim, Vec<u8>)>],
+    pcs_openings: &[Vec<(pcs::Claim, Vec<u8>)>],
     only: Option<AggregateClaims>,
 ) -> Result<Aggregate, Error> {
     // A forked child fails before verifying anything; `on_library_thread` claims the pool once the
@@ -326,13 +326,13 @@ fn prove(
             max: MAX_CHILDREN,
         });
     }
-    let pcs_statements = (pcs.iter())
+    let pcs_statements = (pcs_openings.iter())
         .map(|openings| pcs::statement_of(openings.iter().map(|(claim, _)| claim)))
         .collect::<Result<Vec<_>, _>>()?;
-    let openings: usize = pcs.iter().map(Vec::len).sum();
-    if openings > pcs::MAX_RAW_OPENINGS {
+    let count: usize = pcs_openings.iter().map(Vec::len).sum();
+    if count > pcs::MAX_RAW_OPENINGS {
         return Err(Error::TooManyPcsOpenings {
-            count: openings,
+            count,
             max: pcs::MAX_RAW_OPENINGS,
         });
     }
@@ -350,7 +350,7 @@ fn prove(
             .verify(message, signature)
             .map_err(|_| Error::InvalidSphincsInput { index })?;
     }
-    pcs::verify_inputs(pcs)?;
+    pcs::verify_openings(pcs_openings)?;
     let children: Vec<_> = children
         .iter()
         .map(|child| (child.claims.clone(), child.proof.clone()))
@@ -363,7 +363,7 @@ fn prove(
         .iter()
         .map(|(public_key, message, signature)| (public_key.0, *message, signature.0.clone()))
         .collect();
-    let pcs: Vec<Vec<_>> = pcs
+    let pcs_openings: Vec<Vec<_>> = pcs_openings
         .iter()
         .map(|openings| {
             let opening =
@@ -393,12 +393,18 @@ fn prove(
         let _proving = Proving(memory());
         let output = only.as_ref().map_or(OutputClaims::All, OutputClaims::Only);
         // No DA blobs.
-        let (claims, proof) =
-            lean_vm::aggregate(&children, xmss, sphincs, pcs, None, output, LOG_INV_RATE).map_err(
-                |reason| Error::Aggregation {
-                    reason: reason.to_string(),
-                },
-            )?;
+        let (claims, proof) = lean_vm::aggregate(
+            &children,
+            xmss,
+            sphincs,
+            pcs_openings,
+            None,
+            output,
+            LOG_INV_RATE,
+        )
+        .map_err(|reason| Error::Aggregation {
+            reason: reason.to_string(),
+        })?;
         Ok(Aggregate { claims, proof })
     })
 }
@@ -530,7 +536,7 @@ impl Aggregate {
         sphincs_claims: &[(sphincs::PublicKey, Message)],
         pcs_statements: &[pcs::Statement],
     ) -> Result<Self, Error> {
-        let claims = statement(xmss_claims, sphincs_claims, pcs_statements);
+        let claims = exact_claims(xmss_claims, sphincs_claims, pcs_statements);
         on_own_thread(|| {
             build_guest()?;
             let proof = AggregateProof::from_bytes(bytes).ok_or(Error::MalformedAggregate)?;
@@ -604,8 +610,8 @@ impl fmt::Debug for Aggregate {
     }
 }
 
-/// The statement proving exactly these claims: each list strictly sorted, as a proof lists them.
-fn statement(
+/// Exactly these claims and statements: each list strictly sorted, as a proof lists them.
+fn exact_claims(
     xmss_claims: &[(xmss::PublicKey, Message)],
     sphincs_claims: &[(sphincs::PublicKey, Message)],
     pcs_statements: &[pcs::Statement],

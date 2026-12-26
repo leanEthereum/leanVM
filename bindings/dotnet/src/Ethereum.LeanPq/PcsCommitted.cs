@@ -8,24 +8,7 @@ public sealed unsafe class PcsCommitted : IDisposable
 {
     private readonly PcsCommittedHandle _handle;
 
-    private PcsCommitted(PcsCommittedHandle handle) => _handle = handle;
-
-    /// <summary>
-    /// Commits to <c>2^n</c> words, <c>16 &lt;= n &lt;= 30</c> as a span holds at most <c>2^30</c> words, which are
-    /// copied. Bit <c>i</c> of a word is its coefficient of <c>x^i</c>. It runs on the prover's threads, one prover call at a time, as an aggregation does:
-    /// call <see cref="LeanPq.Setup"/> first to choose the thread count.
-    /// </summary>
-    /// <exception cref="LeanPqException">
-    /// The number of words is not <c>2^16</c> to <c>2^30</c>, the most a span holds, or the prover cannot run, as in a forked process.
-    /// </exception>
-    /// <remarks>The words are read in place: keep them readable and unchanged, by every thread, until the call returns, or pass a copy the call alone owns.</remarks>
-    public static PcsCommitted Commit(ReadOnlySpan<ulong> words)
-    {
-        fixed (ulong* data = words)
-        {
-            return new(Native.Created(Native.PcsCommit(data, (nuint)words.Length, out PcsCommittedHandle handle), handle));
-        }
-    }
+    internal PcsCommitted(PcsCommittedHandle handle) => _handle = handle;
 
     /// <summary>Returns the 64-byte commitment: its root (40 bytes), then its out-of-domain value (24). It stays available once opened.</summary>
     public byte[] GetCommitment() => Native.Take(Native.PcsCommittedCommitment(_handle, out Native.Buffer buffer), buffer);

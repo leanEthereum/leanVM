@@ -44,7 +44,7 @@ public class PcsTests
         var openings = new (byte[] Claim, byte[] Opening)[2];
         for (int seed = 1; seed <= 2; seed++)
         {
-            using PcsCommitted committed = PcsCommitted.Commit(Words(seed));
+            using PcsCommitted committed = LeanPq.PcsCommit(Words(seed));
             _commitments[seed - 1] = committed.GetCommitment();
             openings[seed - 1] = committed.Open(Point(seed));
         }
@@ -77,7 +77,7 @@ public class PcsTests
     {
         foreach (int count in new[] { (1 << 16) - 1, 1 << 15, 3 << 15, 0 })
         {
-            Assert.That(Assert.Throws<LeanPqException>(() => PcsCommitted.Commit(new ulong[count]).Dispose())!.Message,
+            Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.PcsCommit(new ulong[count]).Dispose())!.Message,
                 Is.EqualTo($"leanPCS commits to 2^n words with 16 <= n <= 32, got {count} words"));
         }
     }
@@ -85,7 +85,7 @@ public class PcsTests
     [Test]
     public void ACommitmentOpensOnce()
     {
-        PcsCommitted committed = PcsCommitted.Commit(Words(1));
+        PcsCommitted committed = LeanPq.PcsCommit(Words(1));
         byte[] point = Point(1);
         foreach (int length in new[] { 383, 360, 0 })
         {

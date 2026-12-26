@@ -67,7 +67,7 @@ type
   VrfProof* = array[VrfProofLen, byte]
   PcsCommitment* = array[PcsCommitmentLen, byte]
   PcsStatement* = array[PcsStatementLen, byte]
-  PcsOpening* = tuple[claim: seq[byte], opening: seq[byte]]
+  PcsOpenedClaim* = tuple[claim: seq[byte], opening: seq[byte]]
     ## A claim and the opening that proves it: the result of `open`, and a raw input to
     ## `LeanPqAggregate.init`.
 
@@ -535,7 +535,7 @@ proc commitment*(committed: PcsCommitted): Result[PcsCommitment, string] =
   ? check(lpqPcsCommittedCommitment(handle, addr buffer))
   takeArray[PcsCommitmentLen](buffer, "leanPCS commitment")
 
-proc open*(committed: PcsCommitted, point: openArray[byte]): Result[PcsOpening, string] =
+proc open*(committed: PcsCommitted, point: openArray[byte]): Result[PcsOpenedClaim, string] =
   ## Opens the committed polynomial at `point`, `n` elements of 24 bytes. The claim ends with the
   ## value there. A commitment opens once; a point of another length is refused and leaves it to open.
   let handle = ? committed.nativeHandle()
@@ -606,7 +606,7 @@ proc create(
     only: bool,
     xmssClaims: openArray[LeanPqClaim] = [],
     sphincsClaims: openArray[LeanPqClaim] = [],
-    pcs: openArray[seq[PcsOpening]] = [],
+    pcsOpenings: openArray[seq[PcsOpenedClaim]] = [],
     pcsStatements: openArray[PcsStatement] = [],
 ): Result[LeanPqAggregate, string] =
   if children.len > MaxAggregateChildren:
@@ -622,7 +622,7 @@ proc create(
     xmssClaimsPtr = if xmssClaims.len == 0: nil else: cast[ptr byte](addr xmssClaims[0])
     sphincsClaimsPtr = if sphincsClaims.len == 0: nil else: cast[ptr byte](addr sphincsClaims[0])
   var encoded: seq[byte]
-  for statement in pcs:
+  for statement in pcsOpenings:
     ? encoded.addLength(statement.len)
     for (claim, opening) in statement:
       ? encoded.addPrefixed(claim)
@@ -656,15 +656,16 @@ proc init*(
     children: openArray[LeanPqAggregate] = [],
     xmss: openArray[XmssSignedMessage] = [],
     sphincs: openArray[SphincsSignedMessage] = [],
-    pcs: openArray[seq[PcsOpening]] = [],
+    pcsOpenings: openArray[seq[PcsOpenedClaim]] = [],
 ): Result[LeanPqAggregate, string] =
   ## Verifies the raw signatures and leanPCS openings, then proves the union of their claims and
   ## statements and the children's. At least one input is required. Children are neither consumed
   ## nor closed.
   ##
-  ## Each entry of `pcs` is one statement: 1 to 16 claims with their openings, in order, and at most
-  ## 16 openings in all (`PcsMaxRawOpenings`). The result proves the `pcsStatement` of its claims.
-  create(children, xmss, sphincs, only = false, pcs = pcs)
+  ## `pcsOpenings` holds the raw openings, one list per statement: 1 to 16 claims with their
+  ## openings, in order, and at most 16 openings in all (`PcsMaxRawOpenings`). The result proves the
+  ## `pcsStatement` of each list's claims.
+  create(children, xmss, sphincs, only = false, pcsOpenings = pcsOpenings)
 
 proc initOnly*(
     T: type LeanPqAggregate,
@@ -673,12 +674,12 @@ proc initOnly*(
     sphincs: openArray[SphincsSignedMessage] = [],
     xmssClaims: openArray[LeanPqClaim] = [],
     sphincsClaims: openArray[LeanPqClaim] = [],
-    pcs: openArray[seq[PcsOpening]] = [],
+    pcsOpenings: openArray[seq[PcsOpenedClaim]] = [],
     pcsStatements: openArray[PcsStatement] = [],
 ): Result[LeanPqAggregate, string] =
   ## `init`, but the result proves exactly `xmssClaims`, `sphincsClaims` and `pcsStatements`, in
   ## any order, a repeat counting once; each must be one the inputs cover.
-  create(children, xmss, sphincs, only = true, xmssClaims, sphincsClaims, pcs, pcsStatements)
+  create(children, xmss, sphincs, only = true, xmssClaims, sphincsClaims, pcsOpenings, pcsStatements)
 
 proc fromBytes*(
     T: type LeanPqAggregate,

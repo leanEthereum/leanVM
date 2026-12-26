@@ -5,7 +5,7 @@ use std::fmt::Write;
 use std::sync::LazyLock;
 
 use lean_pq::pcs::{self, Claim, Statement};
-use lean_pq::{aggregate, aggregate_only, xmss, Aggregate, Error, Message};
+use lean_pq::{aggregate, aggregate_only, xmss, Aggregate, Encoding, Error, Message};
 
 const MESSAGE: Message = [0x33; 40];
 
@@ -106,7 +106,6 @@ fn shared_vectors() {
     for ((seed, vector), shared) in (1..).zip(VECTORS).zip(&*OPENINGS) {
         let (commitment, value, opening_len, opening_hash) = vector;
         let committed = pcs::commit(words(seed)).unwrap();
-        assert_eq!(committed.variables(), 16);
         assert_eq!(hex(&committed.commitment()), commitment);
         assert_eq!(format!("{committed:?}"), "Committed { variables: 16, .. }");
         let (claim, opening) = committed.open(&point(seed)).unwrap();
@@ -114,7 +113,7 @@ fn shared_vectors() {
         let bytes = claim.to_bytes();
         let expected = format!("0110{commitment}{}{value}", hex(&point(seed)));
         assert_eq!(hex(&bytes), expected);
-        assert_eq!(bytes.len(), pcs::claim_len(16));
+        assert_eq!(bytes.len(), 90 + 24 * 16);
         assert_eq!(Claim::from_bytes(&bytes).unwrap(), claim);
         assert_eq!(
             (opening.len(), fnv1a(&opening)),
@@ -155,14 +154,16 @@ fn a_commitment_opens_once_and_a_refused_point_leaves_it_to_open() {
     for actual in [0, 360, 383, 385] {
         assert_eq!(
             committed.open(&long[..actual]).unwrap_err(),
-            Error::InvalidPcsPoint {
+            Error::InvalidLength {
+                encoding: Encoding::PcsPoint,
                 expected: 384,
                 actual
             }
         );
     }
-    let error = Error::InvalidPcsPoint {
-        expected: pcs::point_len(16),
+    let error = Error::InvalidLength {
+        encoding: Encoding::PcsPoint,
+        expected: 384,
         actual: 383,
     };
     assert_eq!(
@@ -243,8 +244,8 @@ fn rejects_bytes_that_are_not_a_claim() {
     );
     // Any bytes of a claim's length, with its version and a supported `n`, are a claim.
     for n in [16, 32] {
-        let mut zeros = vec![0; pcs::claim_len(n.into())];
-        zeros[..2].copy_from_slice(&[pcs::VERSION, n]);
+        let mut zeros = vec![0; 90 + 24 * usize::from(n)];
+        zeros[..2].copy_from_slice(&[1, n]);
         assert_eq!(Claim::from_bytes(&zeros).unwrap().to_bytes(), zeros);
     }
 }
@@ -335,9 +336,9 @@ fn a_repeated_statement_counts_once_and_a_dropped_one_is_still_verified() {
     let error = aggregate(&[], &[], &[], &[nine.clone(), nine]).unwrap_err();
     assert_eq!(error, Error::TooManyPcsOpenings { count: 18, max: 16 });
 
-    // `aggregate_only` keeps the raw statements it is given and drops the others.
-    let pcs = [first, second.clone()];
-    let kept = aggregate_only(&[], &[], &[], &[], &[], &pcs, &[s2]).unwrap();
+    // `aggregate_only` keeps the statements it is given and drops the others.
+    let pcs_openings = [first, second.clone()];
+    let kept = aggregate_only(&[], &[], &[], &[], &[], &pcs_openings, &[s2]).unwrap();
     assert_eq!(kept.pcs_statements(), [s2]);
     Aggregate::from_bytes(&kept.to_bytes(), &[], &[], &[s2]).unwrap();
     // A dropped statement's openings are verified all the same.
@@ -370,9 +371,9 @@ fn rejects_an_invalid_raw_opening_by_statement_and_index() {
     let ((c1, o1), (c2, o2)) = openings();
     // Mutation: the last bit of the second statement's second opening.
     //
-    //     pcs[0][0]    valid
-    //     pcs[1][0]    valid
-    //     pcs[1][1]    (c1, o1 with a flipped bit)  -> rejected
+    //     pcs_openings[0][0]    valid
+    //     pcs_openings[1][0]    valid
+    //     pcs_openings[1][1]    (c1, o1 with a flipped bit)  -> rejected
     let forged = (c1.clone(), tampered(&o1));
     let error = aggregate(&[], &[], &[], &[vec![(c1, o1)], vec![(c2, o2), forged]]).unwrap_err();
     assert_eq!(
@@ -444,9 +445,9 @@ fn a_refused_commitment_leaves_the_thread_count_to_setup() {
     }
     pcs::commit(vec![0; 3]).unwrap_err();
     // Verifying and hashing a statement do not start the prover.
-    let zeros = vec![pcs::VERSION, 16]
+    let zeros = vec![1, 16]
         .into_iter()
-        .chain(vec![0; pcs::claim_len(16) - 2])
+        .chain(vec![0; 90 + 24 * 16 - 2])
         .collect::<Vec<_>>();
     let claim = Claim::from_bytes(&zeros).unwrap();
     assert_eq!(claim.verify(&[]), Err(Error::PcsVerify));

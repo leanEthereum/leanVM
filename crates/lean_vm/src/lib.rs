@@ -2,7 +2,7 @@
 //! - leanXMSS signature (stateful, for the consensus layer)
 //! - leanSPHINCS (stateless, for the execution layer)
 //! - LeanDA (PQ blobs)
-//! - leanPCS openings, under the statements of lists of their claims
+//! - leanPCS statements, each the hash of a list of claims
 //!
 //! A proof attests each leanPCS statement it carries: the node that adds a statement verifies the opening of each of its
 //! claims in its guest, and a node above covers it through its child's proof.
@@ -46,9 +46,10 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
-/// - `raw_lean_pcs`: the statements this node adds, in any order, each an ordered list of 1 to
-///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs, listed under its statement
-///   ([`lean_pcs::statement`]). [`lean_pcs::verify`] must accept every opening.
+/// - `raw_lean_pcs`: lists of `(claim, opening)` pairs, in any order. Each list holds 1 to
+///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] pairs, in order, and adds one statement to the proof's claims:
+///   [`lean_pcs::statement`] of its claims. If [`lean_pcs::verify`] refuses an opening, the call returns
+///   [`AggregateError::InvalidOpening`].
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix::build`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]; higher gives a smaller proof

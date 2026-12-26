@@ -51,7 +51,7 @@ proof = root.to_bytes()
 received = lpq.Aggregate.from_bytes(proof, root.xmss_claims, root.sphincs_claims)
 ```
 
-- `aggregate(children=(), xmss=(), sphincs=(), pcs=())` verifies raw signatures and raw [leanPCS](#leanpcs) openings before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements, or with `xmss_claims`, `sphincs_claims` or `pcs_statements` exactly those, in any order, each one the inputs cover; an omitted list means none.
+- `aggregate(children=(), xmss=(), sphincs=(), pcs_openings=())` verifies raw signatures and raw [leanPCS](#leanpcs) openings before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements, or with `xmss_claims`, `sphincs_claims` or `pcs_statements` exactly those, in any order, each one the inputs cover; an omitted list means none.
 - `to_bytes()` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
 - `Aggregate.from_bytes(data, xmss_claims=(), sphincs_claims=(), pcs_statements=())` accepts exactly those `(public_key, message)` claims and statements, in any order, and raises `LeanPqError` otherwise. `xmss_claims`, `sphincs_claims` and `pcs_statements` are sorted lists.
 - `setup` raises `LeanPqError` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
@@ -59,31 +59,30 @@ received = lpq.Aggregate.from_bytes(proof, root.xmss_claims, root.sphincs_claims
 
 ## leanPCS
 
-leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value the words' multilinear polynomial takes at a point. It is not zero knowledge: an opening reveals linear functions of the words.
+leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening reveals linear functions of the words.
 
 ```python
 from array import array
 
-words = array("Q", range(1 << 16))  # any one-dimensional buffer of unsigned 64-bit integers
+words = array("Q", range(1 << 16))
 committed = lpq.pcs_commit(words)
 commitment = committed.commitment()  # 64 bytes
 
 point = bytes(24 * 16)  # n elements of 24 bytes each
-claim, opening = committed.open(point)  # a commitment opens once
-lpq.pcs_verify(claim, opening)  # raises LeanPqError if invalid
+claim, opening = committed.open(point)
+lpq.pcs_verify(claim, opening)
 
 statement = lpq.pcs_statement([claim])  # 40 bytes
-node = lpq.aggregate(pcs=[[(claim, opening)]])  # a list of statements, each a list of openings
+node = lpq.aggregate(pcs_openings=[[(claim, opening)]])
 assert node.pcs_statements == [statement]
 received = lpq.Aggregate.from_bytes(node.to_bytes(), pcs_statements=[statement])
 ```
 
-- A claim is `90 + 24 n` bytes: the version `1`, `n`, the commitment (64 bytes), the point (`24 n` bytes) and the value (24 bytes), so its value is `claim[-24:]` and a verifier that holds the commitment, the point and the value builds it as `bytes([1, n]) + commitment + point + value`.
-- An element is 24 bytes: `c_0 + c_1 y + c_2 y^2` as the big-endian integer `c_0 + c_1 2^64 + c_2 2^128`.
-- `words` is a buffer of native unsigned 64-bit items, such as `array("Q")`, a NumPy `uint64` array or a `memoryview` cast to `"Q"`; NumPy is not required. The words are copied. A list, or a buffer of another item type, raises `TypeError` or `BufferError`.
-- A `PcsCommitted` holds the words and their encoding until it is opened or garbage collected.
-- A statement is the hash of an ordered list of 1 to 16 claims, which may repeat. One aggregation takes at most 16 raw openings over all its statements, fewer beside other inputs.
-- A wrong number of words, or a point of the wrong length, raises `ValueError`; a second `open`, a malformed claim and an opening that does not verify raise `LeanPqError`.
+- `words` is a one-dimensional buffer of native unsigned 64-bit integers, such as `array("Q")`, a NumPy `uint64` array or a `memoryview` cast to `"Q"`; NumPy is not required. The words are copied. A list, or a buffer of another item type, raises `TypeError` or `BufferError`, and a wrong number of words raises `ValueError`. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
+- An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A claim is `90 + 24 n` bytes: the byte `1`, the byte `n`, the commitment (64 bytes), the point, then the value, its last 24 bytes. So a verifier that holds a commitment, a point and a value builds the claim as `bytes([1, n]) + commitment + point + value`.
+- A commitment opens once: a second `open` raises `LeanPqError`. A point of another length raises `ValueError` and leaves it to open. A `PcsCommitted` holds the words and their encoding until it is opened or garbage collected.
+- `pcs_verify` raises `LeanPqError` for a malformed claim or an opening that does not verify.
+- A statement is the hash of 1 to 16 claims in order, which may repeat. `pcs_openings` is one list of `(claim, opening)` per statement, at most 16 openings in all, fewer beside other inputs. The result proves the statement of each list, not the claims themselves, and lists its statements sorted by their bytes.
 - `pcs_commit` and `open` run on the prover's threads, one prover call at a time: call `setup` first to choose the thread count. `pcs_verify` and `pcs_statement` need no prover.
 
 ## VRF

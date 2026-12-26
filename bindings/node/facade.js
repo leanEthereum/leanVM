@@ -55,10 +55,10 @@ Aggregate.fromBytes = async function fromBytes(data, claims) {
   return native.aggregateFromBytes(data, xmss, sphincs, pcsStatements)
 }
 async function aggregate(input) {
-  const { children = [], xmss = [], sphincs = [], pcs = [], only } = input ?? {}
-  if (only == null) return native.aggregate(children, xmss, sphincs, null, null, pcs)
+  const { children = [], xmss = [], sphincs = [], pcsOpenings = [], only } = input ?? {}
+  if (only == null) return native.aggregate(children, xmss, sphincs, null, null, pcsOpenings)
   const { xmss: onlyXmss = [], sphincs: onlySphincs = [], pcsStatements = [] } = only
-  return native.aggregate(children, xmss, sphincs, onlyXmss, onlySphincs, pcs, pcsStatements)
+  return native.aggregate(children, xmss, sphincs, onlyXmss, onlySphincs, pcsOpenings, pcsStatements)
 }
 
 // One assignment per name: Node's CommonJS-to-ESM interop finds named exports only in this form, so

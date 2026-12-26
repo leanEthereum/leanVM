@@ -91,7 +91,7 @@ pub const Claim = extern struct {
 /// A leanPCS claim and the opening that proves it: what `PcsCommitted.open` returns and what
 /// `Aggregate.create` takes. A claim is the version byte 1, `n`, the commitment (64 bytes), the
 /// point (`24 n`) and the value (24), its last bytes.
-pub const PcsOpening = struct {
+pub const PcsOpenedClaim = struct {
     claim: []const u8,
     opening: []const u8,
 };
@@ -372,7 +372,7 @@ pub const PcsCommitted = struct {
     /// a later call is `error.NativeFailure`. A point of another length is `error.NativeFailure` too
     /// and leaves it unopened. If `allocator` fails after the proof, the commitment is opened and
     /// the result is lost.
-    pub fn open(self: *const PcsCommitted, allocator: std.mem.Allocator, point: []const u8) (Error || std.mem.Allocator.Error)!PcsOpening {
+    pub fn open(self: *const PcsCommitted, allocator: std.mem.Allocator, point: []const u8) (Error || std.mem.Allocator.Error)!PcsOpenedClaim {
         var claim_output: c.lpq_buffer = .{ .data = null, .len = 0 };
         var opening_output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_pcs_committed_open(self.handle, bytesPtr(point), point.len, &claim_output, &opening_output));
@@ -417,17 +417,17 @@ pub const Aggregate = struct {
 
     /// Verifies the raw signatures and leanPCS openings, then proves the union of their claims and
     /// statements and the children's. At least one input is required. Children are neither consumed
-    /// nor retained. Each entry of `pcs` is one statement: 1 to `pcs_max_claims_per_statement`
-    /// claims with their openings, in order, at most `pcs_max_raw_openings` openings in all; pass
-    /// `&.{}` for none. The result proves the statement of each list (`pcsStatement`). `pcs` is
-    /// encoded in memory of `std.heap.c_allocator`.
+    /// nor retained. `pcs_openings` holds the raw openings, one list per statement: 1 to
+    /// `pcs_max_claims_per_statement` claims with their openings, in order, at most
+    /// `pcs_max_raw_openings` openings in all; pass `&.{}` for none. The result proves the statement
+    /// of each list (`pcsStatement`). `pcs_openings` is encoded in memory of `std.heap.c_allocator`.
     pub fn create(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
-        pcs: []const []const PcsOpening,
+        pcs_openings: []const []const PcsOpenedClaim,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
-        return createWith(children, xmss, sphincs, pcs, null);
+        return createWith(children, xmss, sphincs, pcs_openings, null);
     }
 
     /// `create`, but the result proves exactly `xmss_claims`, `sphincs_claims` and `pcs_statements`,
@@ -438,17 +438,17 @@ pub const Aggregate = struct {
         sphincs: []const SphincsSignedMessage,
         xmss_claims: []const Claim,
         sphincs_claims: []const Claim,
-        pcs: []const []const PcsOpening,
+        pcs_openings: []const []const PcsOpenedClaim,
         pcs_statements: []const PcsStatement,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
-        return createWith(children, xmss, sphincs, pcs, .{ xmss_claims, sphincs_claims, pcs_statements });
+        return createWith(children, xmss, sphincs, pcs_openings, .{ xmss_claims, sphincs_claims, pcs_statements });
     }
 
     fn createWith(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
-        pcs: []const []const PcsOpening,
+        pcs_openings: []const []const PcsOpenedClaim,
         only: ?struct { []const Claim, []const Claim, []const PcsStatement },
     ) (Error || std.mem.Allocator.Error)!Aggregate {
         if (children.len > max_children) return error.TooManyChildren;
@@ -459,14 +459,14 @@ pub const Aggregate = struct {
         const sphincs_ptr = bytesPtr(std.mem.sliceAsBytes(sphincs));
         var encoded: std.ArrayList(u8) = .empty;
         defer encoded.deinit(scratch);
-        for (pcs) |statement| {
+        for (pcs_openings) |statement| {
             try appendLen(&encoded, statement.len);
             for (statement) |input| {
                 try appendPrefixed(&encoded, input.claim);
                 try appendPrefixed(&encoded, input.opening);
             }
         }
-        const pcs_ptr = bytesPtr(encoded.items);
+        const openings_ptr = bytesPtr(encoded.items);
 
         var output: ?*c.lpq_aggregate = null;
         if (only) |claims| {
@@ -481,14 +481,14 @@ pub const Aggregate = struct {
                 claims[0].len,
                 bytesPtr(std.mem.sliceAsBytes(claims[1])),
                 claims[1].len,
-                pcs_ptr,
+                openings_ptr,
                 encoded.items.len,
                 bytesPtr(std.mem.sliceAsBytes(claims[2])),
                 claims[2].len,
                 &output,
             ));
         } else {
-            try checkStatus(c.lpq_aggregate_create(children_ptr, children.len, xmss_ptr, xmss.len, sphincs_ptr, sphincs.len, pcs_ptr, encoded.items.len, &output));
+            try checkStatus(c.lpq_aggregate_create(children_ptr, children.len, xmss_ptr, xmss.len, sphincs_ptr, sphincs.len, openings_ptr, encoded.items.len, &output));
         }
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
     }

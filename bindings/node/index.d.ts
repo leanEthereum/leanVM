@@ -9,7 +9,7 @@ export declare class Aggregate {
 
 export declare class PcsCommitted {
   commitment(): Buffer
-  open(point: Buffer): Promise<PcsOpening>
+  open(point: Buffer): Promise<PcsOpenedClaim>
 }
 
 export declare class SphincsSecretKey {
@@ -39,7 +39,7 @@ export declare class XmssSecretKey {
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
-export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, pcs?: Array<Array<PcsOpening>> | undefined | null, onlyPcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
+export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, pcsOpenings?: Array<Array<PcsOpenedClaim>> | undefined | null, onlyPcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
 export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>, pcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
@@ -77,7 +77,7 @@ export const PCS_STATEMENT_LEN: number
 export declare function pcsCommit(words: BigUint64Array): Promise<PcsCommitted>
 
 /** A leanPCS claim and the opening that proves it. */
-export interface PcsOpening {
+export interface PcsOpenedClaim {
   claim: Buffer
   opening: Buffer
 }

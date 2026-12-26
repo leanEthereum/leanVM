@@ -3,10 +3,10 @@
 
 use verifier::{INITIAL_FOLDING_FACTOR, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR, WhirConfig};
 
-/// The bits the domain shrinks by after level 0's fold (leanVM `3`).
+/// The bits the domain shrinks by after level 0's fold (leanVM's is `verifier::RS_DOMAIN_INITIAL_REDUCTION_FACTOR`).
 pub const INITIAL_REDUCTION: usize = 4;
 
-/// The variables every later level folds (leanVM `4`).
+/// The variables every later level folds (leanVM's is `verifier::SUBSEQUENT_FOLDING_FACTOR`).
 pub const SUBSEQUENT_FOLD: usize = 5;
 
 // A fold raises the rate by its size minus the domain's reduction (`WhirConfig::new`).
@@ -37,7 +37,6 @@ const WHIR_FOLD_GRINDING: [&[u32]; MAX_VARIABLES - MIN_VARIABLES + 1] = [
 ];
 
 /// The rate exponent: leanPCS commits at rate `1/2`.
-#[doc(hidden)]
 pub const LOG_INV_RATE: usize = 1;
 
 /// The opening of `2^n` words: leanVM's level 0 (`2^6` lanes), residual and later reductions, with

@@ -81,24 +81,24 @@ macro_rules! tiers {
                     $(#[$cfg] Tier::$tier => {
                         let (oracle, root) = $tier::BaseProver::commit_shake(words, log_inv_rate);
                         let open: Box<OpenShake> = Box::new(move |words, config, seed, claims| {
-                            $tier::BaseProver::open_shake(oracle, words, config, seed, claims)
+                            oracle.open(words, config, seed, claims)
                         });
                         (ShakeOracle(open), root)
                     })*
                     Tier::base => {
                         let (oracle, root) = base::BaseProver::commit_shake(words, log_inv_rate);
                         let open: Box<OpenShake> = Box::new(move |words, config, seed, claims| {
-                            base::BaseProver::open_shake(oracle, words, config, seed, claims)
+                            oracle.open(words, config, seed, claims)
                         });
                         (ShakeOracle(open), root)
                     }
                 }
             }
 
-            fn evaluate(self, words: &[u64], point: &[E]) -> E {
+            fn mle_eval(self, words: &[u64], point: &[E]) -> E {
                 match self {
-                    $(#[$cfg] Tier::$tier => $tier::BaseProver::evaluate(words, point),)*
-                    Tier::base => base::BaseProver::evaluate(words, point),
+                    $(#[$cfg] Tier::$tier => $tier::BaseProver::mle_eval(words, point),)*
+                    Tier::base => base::BaseProver::mle_eval(words, point),
                 }
             }
         }
@@ -112,11 +112,11 @@ include!("tiers.rs");
 /// resolves signatures without the build's target features, so it sees tiers that the build does not link.
 pub struct ShakeOracle(Box<OpenShake>);
 
-/// [`base::BaseProver::open_shake`] on an oracle.
+/// [`base::ShakeOracle::open`] on an oracle.
 type OpenShake = dyn FnOnce(Vec<u64>, &WhirConfig, [[u64; 4]; 2], [(&[E], E); 2]) -> Vec<u8> + Send + Sync;
 
 impl ShakeOracle {
-    /// [`base::BaseProver::open_shake`], in the tier that committed.
+    /// [`base::ShakeOracle::open`], in the tier that committed.
     pub fn open(self, words: Vec<u64>, config: &WhirConfig, seed: [[u64; 4]; 2], claims: [(&[E], E); 2]) -> Vec<u8> {
         (self.0)(words, config, seed, claims)
     }
@@ -253,8 +253,8 @@ impl TieredProver {
         tier().commit_shake(words, log_inv_rate)
     }
 
-    /// [`base::BaseProver::evaluate`].
-    pub fn evaluate(words: &[u64], point: &[E]) -> E {
-        tier().evaluate(words, point)
+    /// [`base::BaseProver::mle_eval`].
+    pub fn mle_eval(words: &[u64], point: &[E]) -> E {
+        tier().mle_eval(words, point)
     }
 }

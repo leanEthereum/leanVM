@@ -508,9 +508,9 @@ fn prefixed(bytes: &[u8]) -> Vec<u8> {
     [&len[..], bytes].concat()
 }
 
-/// A raw leanPCS statement as an aggregation takes it: its number of claims, then each claim and
-/// its opening, each after its length.
-fn pcs_statement_input(openings: &[(impl AsRef<[u8]>, impl AsRef<[u8]>)]) -> Vec<u8> {
+/// One list of raw leanPCS openings as an aggregation takes it: its number of claims, then each
+/// claim and its opening, each after its length.
+fn pcs_opening_list(openings: &[(impl AsRef<[u8]>, impl AsRef<[u8]>)]) -> Vec<u8> {
     let count = u32::try_from(openings.len()).unwrap().to_le_bytes();
     let pairs = openings.iter().flat_map(|(claim, opening)| {
         [prefixed(claim.as_ref()), prefixed(opening.as_ref())].concat()
@@ -694,7 +694,7 @@ fn native_abi_aggregates_lean_pcs_openings() {
         };
         let (s12, s1) = (statement(&[&c1, &c2]), statement(&[&c1]));
         let null: *const u8 = ptr::null();
-        let create = |children: &[*mut AggregateHandle], pcs: &[u8], out: &mut *mut _| {
+        let create = |children: &[*mut AggregateHandle], pcs_openings: &[u8], out: &mut *mut _| {
             let (children, count) = (children.as_ptr(), children.len());
             lpq_aggregate_create(
                 children,
@@ -703,8 +703,8 @@ fn native_abi_aggregates_lean_pcs_openings() {
                 0,
                 null,
                 0,
-                pcs.as_ptr(),
-                pcs.len(),
+                pcs_openings.as_ptr(),
+                pcs_openings.len(),
                 out,
             )
         };
@@ -726,8 +726,8 @@ fn native_abi_aggregates_lean_pcs_openings() {
 
         // One statement of two openings: the aggregate proves it.
         let mut leaf = ptr::null_mut();
-        let pcs = pcs_statement_input(&[(&c1, &o1), (&c2, &o2)]);
-        assert_eq!(create(&[], &pcs, &mut leaf), OK);
+        let pcs_openings = pcs_opening_list(&[(&c1, &o1), (&c2, &o2)]);
+        assert_eq!(create(&[], &pcs_openings, &mut leaf), OK);
         assert_eq!(pcs_statements(leaf), s12);
         let mut buffer = LpqBuffer::default();
         assert_eq!(lpq_aggregate_to_bytes(leaf, &mut buffer), OK);
@@ -750,8 +750,8 @@ fn native_abi_aggregates_lean_pcs_openings() {
 
         // A parent adds a statement, and the statements come sorted by their bytes.
         let mut parent = ptr::null_mut();
-        let pcs = pcs_statement_input(&[(&c1, &o1)]);
-        assert_eq!(create(&[leaf], &pcs, &mut parent), OK);
+        let pcs_openings = pcs_opening_list(&[(&c1, &o1)]);
+        assert_eq!(create(&[leaf], &pcs_openings, &mut parent), OK);
         assert!(s12 < s1);
         assert_eq!(pcs_statements(parent), both);
 
@@ -795,39 +795,39 @@ fn native_abi_aggregates_lean_pcs_openings() {
         // A raw opening that does not verify is named by its statement and its index there.
         let mut forged = o1.clone();
         *forged.last_mut().unwrap() ^= 1;
-        let pcs = [
-            pcs_statement_input(&[(&c2, &o2)]),
-            pcs_statement_input(&[(&c1, &o1), (&c1, &forged)]),
+        let pcs_openings = [
+            pcs_opening_list(&[(&c2, &o2)]),
+            pcs_opening_list(&[(&c1, &o1), (&c1, &forged)]),
         ]
         .concat();
         assert_error(
-            create(&[], &pcs, &mut rejected),
+            create(&[], &pcs_openings, &mut rejected),
             "leanPCS opening 1 of statement 1 does not verify",
         );
 
         // The limits: 16 claims a statement, 16 openings in all.
-        let sixteen = pcs_statement_input(&[(&c1, &o1); 16]);
-        let pcs = [sixteen, pcs_statement_input(&[(&c2, &o2)])].concat();
+        let sixteen = pcs_opening_list(&[(&c1, &o1); 16]);
+        let pcs_openings = [sixteen, pcs_opening_list(&[(&c2, &o2)])].concat();
         assert_error(
-            create(&[], &pcs, &mut rejected),
+            create(&[], &pcs_openings, &mut rejected),
             "aggregation takes at most 16 raw leanPCS openings, got 17",
         );
         for count in [17, 0] {
-            let pcs = pcs_statement_input(&vec![(&c1[..], &o1[..]); count]);
+            let pcs_openings = pcs_opening_list(&vec![(&c1[..], &o1[..]); count]);
             assert_error(
-                create(&[], &pcs, &mut rejected),
+                create(&[], &pcs_openings, &mut rejected),
                 &format!("a leanPCS statement takes 1 to 16 claims, got {count}"),
             );
         }
 
         // A buffer that ends early, a forged count, and bytes that are not a claim.
-        let pcs = pcs_statement_input(&[(&c1, &o1)]);
-        let mut forged_count = pcs.clone();
+        let pcs_openings = pcs_opening_list(&[(&c1, &o1)]);
+        let mut forged_count = pcs_openings.clone();
         forged_count[..4].copy_from_slice(&u32::MAX.to_le_bytes());
         for truncated in [
-            &pcs[..pcs.len() - 1],
-            &pcs[..3],
-            &pcs[..4],
+            &pcs_openings[..pcs_openings.len() - 1],
+            &pcs_openings[..3],
+            &pcs_openings[..4],
             &forged_count[..],
         ] {
             assert_error(
@@ -835,9 +835,9 @@ fn native_abi_aggregates_lean_pcs_openings() {
                 "leanPCS openings are truncated",
             );
         }
-        let pcs = pcs_statement_input(&[(&c1[1..], &o1)]);
+        let pcs_openings = pcs_opening_list(&[(&c1[1..], &o1)]);
         assert_error(
-            create(&[], &pcs, &mut rejected),
+            create(&[], &pcs_openings, &mut rejected),
             &lean_pq::Error::MalformedPcsClaim.to_string(),
         );
         assert!(rejected.is_null());

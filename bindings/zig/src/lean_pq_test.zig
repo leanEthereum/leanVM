@@ -335,13 +335,13 @@ fn fromHex(comptime len: usize, hex: []const u8) ![len]u8 {
     return bytes;
 }
 
-var pcs_fixture: ?[2]lpq.PcsOpening = null;
+var pcs_fixture: ?[2]lpq.PcsOpenedClaim = null;
 
 /// The two claims and openings of the vectors, built once for every test and never freed.
-fn pcsOpenings() ![2]lpq.PcsOpening {
+fn pcsOpenings() ![2]lpq.PcsOpenedClaim {
     if (pcs_fixture) |openings| return openings;
     const allocator = std.heap.page_allocator;
-    var openings: [2]lpq.PcsOpening = undefined;
+    var openings: [2]lpq.PcsOpenedClaim = undefined;
     for (&openings, 1..) |*opening, seed| {
         const words = try pcsWords(allocator, seed);
         defer allocator.free(words);
@@ -524,12 +524,12 @@ test "refuses leanPCS openings before proving" {
     const tampered = try allocator.dupe(u8, first.opening);
     defer allocator.free(tampered);
     tampered[tampered.len - 1] ^= 1;
-    const bad: lpq.PcsOpening = .{ .claim = first.claim, .opening = tampered };
+    const bad: lpq.PcsOpenedClaim = .{ .claim = first.claim, .opening = tampered };
 
     try expectNative(error.NativeFailure, "leanPCS opening 1 of statement 1 does not verify", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ &.{first}, &.{ second, bad } }));
-    const sixteen = [_]lpq.PcsOpening{first} ** lpq.pcs_max_raw_openings;
+    const sixteen = [_]lpq.PcsOpenedClaim{first} ** lpq.pcs_max_raw_openings;
     try expectNative(error.NativeFailure, "aggregation takes at most 16 raw leanPCS openings, got 17", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ &sixteen, &.{second} }));
-    const seventeen = [_]lpq.PcsOpening{first} ** 17;
+    const seventeen = [_]lpq.PcsOpenedClaim{first} ** 17;
     try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 17", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&seventeen}));
     try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 0", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&.{}}));
 }

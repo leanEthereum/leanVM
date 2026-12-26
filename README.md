@@ -152,7 +152,7 @@ cargo leanvm-bench aggregate --pcs 16 --pcs-variables 20 --log-inv-rate 1 --repe
 ```
 leanPCS, 16 polynomials of 2^20 words
   commit                      : 1.821 ms ± 25.1%
-  opening                     : 6.793 ms ± 9.0%
+  open                        : 6.793 ms ± 9.0%
   opening size                : 338.0 KiB
 
 aggregation, 16 leanPCS openings

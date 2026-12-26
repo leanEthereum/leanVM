@@ -340,7 +340,7 @@ test('leanPCS rejects bad words, points, openings and claims', async () => {
 test('aggregates leanPCS openings', async () => {
   const [first, second] = await pcsOpenings()
 
-  const leaf = await lpq.aggregate({ pcs: [[first, second]] })
+  const leaf = await lpq.aggregate({ pcsOpenings: [[first, second]] })
   assert.deepEqual(leaf.pcsStatements, [S12])
   assert.deepEqual(leaf.xmssClaims, [])
   assert.deepEqual(leaf.sphincsClaims, [])
@@ -365,7 +365,7 @@ test('aggregates leanPCS openings', async () => {
   const mixed = await lpq.aggregate({
     children: [leaf],
     xmss: [{ publicKey: key.publicKey, message, signature: await key.sign(message, 0) }],
-    pcs: [[first]],
+    pcsOpenings: [[first]],
   })
   const xmssClaims = [{ publicKey: key.publicKey, message }]
   assert.deepEqual(mixed.pcsStatements, [S12, S1])
@@ -385,19 +385,19 @@ test('aggregates leanPCS openings', async () => {
 test('aggregation refuses bad leanPCS openings before proving', async () => {
   const [first, second] = await pcsOpenings()
   const bad = { claim: first.claim, opening: flipped(first.opening) }
-  await assert.rejects(lpq.aggregate({ pcs: [[first], [second, bad]] }), {
+  await assert.rejects(lpq.aggregate({ pcsOpenings: [[first], [second, bad]] }), {
     message: 'leanPCS opening 1 of statement 1 does not verify',
   })
-  await assert.rejects(lpq.aggregate({ pcs: [Array(16).fill(first), [second]] }), {
+  await assert.rejects(lpq.aggregate({ pcsOpenings: [Array(16).fill(first), [second]] }), {
     message: 'aggregation takes at most 16 raw leanPCS openings, got 17',
   })
   for (const [statement, count] of [[Array(17).fill(first), 17], [[], 0]]) {
-    await assert.rejects(lpq.aggregate({ pcs: [statement] }), {
+    await assert.rejects(lpq.aggregate({ pcsOpenings: [statement] }), {
       message: `a leanPCS statement takes 1 to 16 claims, got ${count}`,
     })
   }
   await assert.rejects(
-    lpq.aggregate({ pcs: [[{ claim: first.claim.subarray(1), opening: first.opening }]] }),
+    lpq.aggregate({ pcsOpenings: [[{ claim: first.claim.subarray(1), opening: first.opening }]] }),
     /malformed leanPCS claim/,
   )
 })

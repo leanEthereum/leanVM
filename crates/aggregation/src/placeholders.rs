@@ -1069,35 +1069,34 @@ fn da_placeholders(ph: &mut Placeholders) {
 
 /// The leanPCS claim's version, variable counts and hash tags (`lean_pcs`).
 fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
-    use lean_pcs as pcs;
-    ph.set("PCS_VERSION", usize::from(pcs::VERSION));
-    ph.set("PCS_MIN_VARIABLES", pcs::MIN_VARIABLES);
-    ph.set("PCS_MAX_VARIABLES", pcs::MAX_VARIABLES);
-    ph.set("PCS_MAX_CLAIMS", pcs::MAX_CLAIMS_PER_STATEMENT);
+    ph.set("PCS_VERSION", usize::from(lean_pcs::VERSION));
+    ph.set("PCS_MIN_VARIABLES", lean_pcs::MIN_VARIABLES);
+    ph.set("PCS_MAX_VARIABLES", lean_pcs::MAX_VARIABLES);
+    ph.set("PCS_MAX_CLAIMS", lean_pcs::MAX_CLAIMS_PER_STATEMENT);
     ph.set("PCS_MAX_OPENINGS", super::node::MAX_RAW_PCS_OPENINGS);
     // `h40`'s tags, padded to 32 bytes, two cells.
-    for (name, tag) in [("CLAIM", pcs::CLAIM_TAG), ("STATEMENT", pcs::STATEMENT_TAG)] {
-        let tag32 = pcs::tag32(tag);
+    for (name, tag) in [("CLAIM", lean_pcs::CLAIM_TAG), ("STATEMENT", lean_pcs::STATEMENT_TAG)] {
+        let tag32 = lean_pcs::tag32(tag);
         ph.set(&format!("PCS_{name}_TAG_0"), pack_16_bytes(&tag32));
         ph.set(&format!("PCS_{name}_TAG_1"), pack_16_bytes(&tag32[16..]));
     }
     // `ood_point`'s input is the tag, the version, n, the root and a coordinate's byte. The guest builds it at the
     // byte offsets of an 11-byte tag and a 40-byte root, and reads the claim at those of 24-byte elements.
-    let tag = pcs::OOD_TAG;
-    assert!(tag.len() == 11 && pcs::DIGEST_BYTES == 40 && pcs::EXT_BYTES == 24);
+    let tag = lean_pcs::OOD_TAG;
+    assert!(tag.len() == 11 && lean_pcs::DIGEST_BYTES == 40 && lean_pcs::EXT_BYTES == 24);
     let mut head = [0; 16];
     head[..tag.len()].copy_from_slice(tag);
-    head[tag.len()] = pcs::VERSION;
+    head[tag.len()] = lean_pcs::VERSION;
     // The guest hashes `tag32 || x`, `x` a claim or a statement's claim hashes, by SHAKE256: its whole blocks in a
     // chain, then a last block holding what is left of `x` and the padding, 0x1F after `x` and 0x80 at the block's
     // last byte (one byte 0x9F when `x` ends one byte short of a block, and a block of padding alone when it ends on
     // one, as a statement of six claims does). The 0x1F goes in the claim's last cell, at byte 10 - 8 (n % 2): a claim
     // never ends on a cell.
     for n in pcs_openings::sizes() {
-        let (root, zero) = (pcs::Digest([0; pcs::DIGEST_BYTES]), verifier::E::ZERO);
-        let commitment = pcs::Commitment { root, ood: zero };
+        let (root, zero) = (lean_pcs::Digest([0; lean_pcs::DIGEST_BYTES]), verifier::E::ZERO);
+        let commitment = lean_pcs::Commitment { root, ood: zero };
         let point = vec![zero; n];
-        let claim = pcs::PcsClaim {
+        let claim = lean_pcs::PcsClaim {
             commitment,
             point,
             value: zero,
@@ -1106,7 +1105,7 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
         assert!(length % 16 == 10 - 8 * (n % 2), "a claim of {n} variables");
     }
     ph.set("PCS_OOD_HEAD", pack_16_bytes(&head));
-    ph.set("PCS_OOD_LEN", tag.len() + 2 + pcs::DIGEST_BYTES + 1);
+    ph.set("PCS_OOD_LEN", tag.len() + 2 + lean_pcs::DIGEST_BYTES + 1);
 }
 
 /// Both signature schemes' addresses and dispatch tables.

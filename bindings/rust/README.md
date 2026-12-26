@@ -84,21 +84,18 @@ let commitment = committed.commitment(); // 64 bytes
 let point = [0; 24 * 16]; // n elements of 24 bytes each
 let (claim, opening) = committed.open(&point)?; // a commitment opens once
 claim.verify(&opening)?;
-assert_eq!(claim.to_bytes()[2..66], commitment);
 
 let statement = pcs::statement(&[claim.clone()])?; // 40 bytes
-let node = aggregate(&[], &[], &[], &[vec![(claim, opening)]])?; // statements, each a list of openings
+let node = aggregate(&[], &[], &[], &[vec![(claim, opening)]])?; // one list of openings per statement
 assert_eq!(node.pcs_statements(), [statement]);
 let received = Aggregate::from_bytes(&node.to_bytes(), &[], &[], &[statement])?;
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- The bytes of an element, a point, a commitment, a claim and a statement, and what each call refuses: [leanPCS](../README.md#leanpcs). A claim's value is the last 24 bytes of `Claim::to_bytes()`, and `Claim::from_bytes` builds a claim from `[1, n]`, a commitment, a point and a value.
-- `pcs::commit` takes `2^n` words, `pcs::MIN_VARIABLES` (16) `<= n <= pcs::MAX_VARIABLES` (32). The `Committed` holds the words and their encoding until it is opened or dropped. `open` takes `&self` and opens once: a second call fails with `Error::PcsOpened`, and `commitment` still answers.
-- `pcs::statement` takes 1 to `pcs::MAX_CLAIMS_PER_STATEMENT` (16) claims, in order and with their repeats.
-- `aggregate`'s last argument is the statements it adds, each a list of `(claim, opening)`: at most `pcs::MAX_RAW_OPENINGS` (16) openings in all, fewer beside other inputs. An opening that does not verify fails with `Error::InvalidPcsInput`, which names its statement and its index there.
-- `Aggregate::pcs_statements` lists the proven statements, sorted by their bytes.
-- `pcs::commit` and `Committed::open` run on the prover's threads, one prover call at a time, as an aggregation: `setup(threads)` first chooses the thread count. `Claim::verify` and `pcs::statement` need no prover.
+- The bytes of an element, a point, a commitment, a claim and a statement, the limits and what each call refuses: [leanPCS](../README.md#leanpcs). The limits are `pcs::MIN_VARIABLES`, `pcs::MAX_VARIABLES`, `pcs::MAX_CLAIMS_PER_STATEMENT` and `pcs::MAX_RAW_OPENINGS`.
+- `Claim::from_bytes` builds a claim from `[1, n]`, a commitment, a point and a value.
+- `open` takes `&self` and opens once: a second call fails with `Error::PcsOpened`, and `commitment` still answers.
+- An opening that does not verify fails `aggregate` with `Error::InvalidPcsInput`, which names its statement and its index there.
 
 ## Build and test
 

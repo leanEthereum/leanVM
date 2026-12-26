@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -46,9 +47,23 @@ const (
 
 const pcsMalformed = "leanpq: malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words"
 
-func TestPcs(t *testing.T) {
-	// Vectors and the round trip.
-	var claims, openings [2][]byte
+// pcsOpenedClaims opens both vectors' commitments, once for all the tests.
+var pcsOpenedClaims = sync.OnceValues(func() (opened [2]PcsOpenedClaim, err error) {
+	for i, vector := range pcsVectors {
+		committed, err := PcsCommit(pcsWords(vector.seed))
+		if err != nil {
+			return opened, err
+		}
+		defer committed.Close()
+		if opened[i].Claim, opened[i].Opening, err = committed.Open(pcsPoint(vector.seed)); err != nil {
+			return opened, err
+		}
+	}
+	return opened, nil
+})
+
+func TestPcsVectors(t *testing.T) {
+	opened := mustPcsOpenedClaims(t)
 	for i, vector := range pcsVectors {
 		committed := mustPcsCommit(t, pcsWords(vector.seed))
 		commitment, err := committed.Commitment()
@@ -58,13 +73,9 @@ func TestPcs(t *testing.T) {
 		if got := hex.EncodeToString(commitment[:]); got != vector.commitment {
 			t.Fatalf("commitment %d = %s, want %s", vector.seed, got, vector.commitment)
 		}
-		point := pcsPoint(vector.seed)
-		claim, opening, err := committed.Open(point)
-		if err != nil {
-			t.Fatal(err)
-		}
+		claim, opening := opened[i].Claim, opened[i].Opening
 		want := append([]byte{1, 16}, commitment[:]...)
-		want = append(want, point...)
+		want = append(want, pcsPoint(vector.seed)...)
 		want = append(want, unhex(t, vector.value)...)
 		if !bytes.Equal(claim, want) {
 			t.Fatalf("claim %d = %x, want %x", vector.seed, claim, want)
@@ -78,9 +89,8 @@ func TestPcs(t *testing.T) {
 		if err := PcsVerify(claim, opening); err != nil {
 			t.Fatalf("opening %d must verify: %v", vector.seed, err)
 		}
-		claims[i], openings[i] = claim, opening
 	}
-	c1, c2, o1, o2 := claims[0], claims[1], openings[0], openings[1]
+	c1, c2 := opened[0].Claim, opened[1].Claim
 
 	s12, s21, s1, s11 := mustPcsStatement(t, c1, c2), mustPcsStatement(t, c2, c1), mustPcsStatement(t, c1), mustPcsStatement(t, c1, c1)
 	for _, check := range []struct {
@@ -91,8 +101,12 @@ func TestPcs(t *testing.T) {
 			t.Fatalf("statement = %s, want %s", got, check.want)
 		}
 	}
+}
 
-	// Errors of commit, open, verify and statement.
+func TestPcsRejectsBadInput(t *testing.T) {
+	opened := mustPcsOpenedClaims(t)
+	c1, c2, o1, o2 := opened[0].Claim, opened[1].Claim, opened[0].Opening, opened[1].Opening
+
 	for _, count := range []int{1<<16 - 1, 1 << 15, 3 << 15, 0} {
 		refused, err := PcsCommit(make([]uint64, count))
 		refused.Close()
@@ -137,10 +151,14 @@ func TestPcs(t *testing.T) {
 	if _, err := PcsStatement(repeat(c1, 16)); err != nil {
 		t.Fatal(err)
 	}
+}
 
-	// Aggregation: openings alone.
-	first, second := PcsOpening{c1, o1}, PcsOpening{c2, o2}
-	leaf, err := AggregateSignatures(nil, nil, nil, [][]PcsOpening{{first, second}})
+func TestPcsAggregates(t *testing.T) {
+	opened := mustPcsOpenedClaims(t)
+	first, second := opened[0], opened[1]
+	c1, c2 := first.Claim, second.Claim
+	s12, s21, s1 := mustPcsStatement(t, c1, c2), mustPcsStatement(t, c2, c1), mustPcsStatement(t, c1)
+	leaf, err := AggregateSignatures(nil, nil, nil, [][]PcsOpenedClaim{{first, second}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +194,7 @@ func TestPcs(t *testing.T) {
 		t.Fatal(err)
 	}
 	mixed, err := AggregateSignatures(
-		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, [][]PcsOpening{{first}},
+		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, [][]PcsOpenedClaim{{first}},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -221,22 +239,29 @@ func TestPcs(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
 		t.Fatalf("a statement the inputs do not cover must be rejected, got %v", err)
 	}
+}
 
-	// Raw openings are verified, and the limits refused, before any proving.
-	sixteen := make([]PcsOpening, 16)
+// Raw openings are verified, and the limits refused, before any proving.
+func TestPcsAggregationRefusesBadOpenings(t *testing.T) {
+	opened := mustPcsOpenedClaims(t)
+	first, second := opened[0], opened[1]
+	tampered := bytes.Clone(second.Opening)
+	tampered[len(tampered)-1] ^= 1
+
+	sixteen := make([]PcsOpenedClaim, 16)
 	for i := range sixteen {
 		sixteen[i] = first
 	}
 	for _, check := range []struct {
-		pcs  [][]PcsOpening
-		want string
+		pcsOpenings [][]PcsOpenedClaim
+		want        string
 	}{
-		{[][]PcsOpening{{first}, {second, {c1, tampered}}}, "leanpq: leanPCS opening 1 of statement 1 does not verify"},
-		{[][]PcsOpening{sixteen, {second}}, "leanpq: aggregation takes at most 16 raw leanPCS openings, got 17"},
-		{[][]PcsOpening{append(sixteen[:16:16], first)}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 17"},
-		{[][]PcsOpening{{}}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 0"},
+		{[][]PcsOpenedClaim{{first}, {second, {second.Claim, tampered}}}, "leanpq: leanPCS opening 1 of statement 1 does not verify"},
+		{[][]PcsOpenedClaim{sixteen, {second}}, "leanpq: aggregation takes at most 16 raw leanPCS openings, got 17"},
+		{[][]PcsOpenedClaim{append(sixteen[:16:16], first)}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 17"},
+		{[][]PcsOpenedClaim{{}}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 0"},
 	} {
-		refused, err := AggregateSignatures(nil, nil, nil, check.pcs)
+		refused, err := AggregateSignatures(nil, nil, nil, check.pcsOpenings)
 		refused.Close()
 		wantPcsError(t, err, check.want)
 	}
@@ -260,6 +285,15 @@ func pcsPoint(seed uint64) []byte {
 		point = binary.BigEndian.AppendUint64(point, j+seed)
 	}
 	return point
+}
+
+func mustPcsOpenedClaims(t *testing.T) [2]PcsOpenedClaim {
+	t.Helper()
+	opened, err := pcsOpenedClaims()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return opened
 }
 
 func mustPcsCommit(t *testing.T, words []uint64) *PcsCommitted {

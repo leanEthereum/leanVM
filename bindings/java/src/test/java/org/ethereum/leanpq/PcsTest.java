@@ -45,8 +45,8 @@ class PcsTest {
     private static final String MALFORMED =
         "malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words";
 
-    private static PcsOpening first;
-    private static PcsOpening second;
+    private static PcsOpenedClaim first;
+    private static PcsOpenedClaim second;
 
     private record Vector(int seed, String commitment, String value, int openingLength, String openingSha256) {}
 
@@ -59,10 +59,10 @@ class PcsTest {
     @Test
     void matchesThePinnedVectors() throws NoSuchAlgorithmException {
         List<Vector> vectors = List.of(VECTOR1, VECTOR2);
-        List<PcsOpening> openings = List.of(first, second);
+        List<PcsOpenedClaim> openings = List.of(first, second);
         for (int index = 0; index < vectors.size(); index++) {
             Vector vector = vectors.get(index);
-            PcsOpening opened = openings.get(index);
+            PcsOpenedClaim opened = openings.get(index);
             byte[] claim = opened.claim();
             byte[] value = hex(vector.value());
             assertArrayEquals(claim(vector), claim);
@@ -136,7 +136,7 @@ class PcsTest {
             assertFalse(LeanPq.pcsVerify(malformed, first.opening()));
             assertFails(MALFORMED, () -> LeanPq.pcsStatement(List.of(malformed)));
             assertFails(MALFORMED, () -> LeanPq.aggregate(
-                List.of(), List.of(), List.of(), List.of(List.of(new PcsOpening(malformed, first.opening())))));
+                List.of(), List.of(), List.of(), List.of(List.of(new PcsOpenedClaim(malformed, first.opening())))));
         }
     }
 
@@ -196,7 +196,7 @@ class PcsTest {
 
     @Test
     void namesARawOpeningThatDoesNotVerify() {
-        PcsOpening bad = new PcsOpening(first.claim(), tampered(first.opening()));
+        PcsOpenedClaim bad = new PcsOpenedClaim(first.claim(), tampered(first.opening()));
         assertFails("leanPCS opening 1 of statement 1 does not verify", () -> LeanPq.aggregate(
             List.of(), List.of(), List.of(), List.of(List.of(first), List.of(second, bad))));
     }
@@ -212,7 +212,7 @@ class PcsTest {
     }
 
     /** Opens the commitment of the vector's words at its point, checking the commitment. */
-    private static PcsOpening opened(Vector vector) {
+    private static PcsOpenedClaim opened(Vector vector) {
         try (PcsCommitted committed = LeanPq.pcsCommit(words(vector.seed()))) {
             assertArrayEquals(hex(vector.commitment()), committed.commitment());
             return committed.open(point(vector.seed()));

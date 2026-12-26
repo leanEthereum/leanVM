@@ -128,8 +128,8 @@ const TIE_LEVEL: usize = 3;
 /// where it meets an earlier path: the cap for the first path and for one that parts from the path before inside
 /// the cap, none at the position of the path before, and else the level where the two part, with the owner of
 /// that level, the last earlier path hashed past it, counted in the order the paths are walked.
-fn tree_hints(shape: &PcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
-    let (cap, walked) = (shape.cap, shape.depth - shape.cap);
+fn tree_hints(level: &PcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
+    let (cap, walked) = (level.cap, level.depth - level.cap);
     let mut nodes = vec![[0u64; 5]; 2 << cap];
     let mut active = vec![F192::ZERO; 2 << cap];
     let mut by_position: Vec<usize> = (0..paths.len()).collect();
@@ -163,7 +163,7 @@ fn tree_hints(shape: &PcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
         owners[..hashed].fill(at);
         let bytes: Vec<u8> = leaf.iter().flat_map(|word| word.to_le_bytes()).collect();
         let mut node = shake256_320(&bytes);
-        let mut index = (1usize << shape.depth) + path.leaf_index as usize;
+        let mut index = (1usize << level.depth) + path.leaf_index as usize;
         for (height, sibling) in path.siblings.iter().enumerate() {
             let (left, right) = if index & 1 == 0 {
                 (&node, sibling)
@@ -203,15 +203,15 @@ pub(super) fn opening_hints(claim: &PcsClaim, proof: &[u8]) -> Result<SubHints, 
     );
     stream.resize(stream_cap(&all_levels()), F192::ZERO);
     let mut hints: SubHints = vec![("pcs_stream", stream)];
-    for (shape, paths) in levels.iter().zip(&replay.openings) {
-        tree_hints(shape, paths, &mut hints);
+    for (level, paths) in levels.iter().zip(&replay.paths) {
+        tree_hints(level, paths, &mut hints);
     }
     Ok(hints)
 }
 
 /// The guest's `pcs_claim` hints: the root's five lanes (`pcs_root`), then `ood`, the point's coordinates and the
 /// value, one entry each (`pcs_elem`).
-fn lean_pcs_claim_hints(claim: &PcsClaim) -> SubHints {
+fn claim_hints(claim: &PcsClaim) -> SubHints {
     let root = claim.commitment.root.words().map(|lane| F192::new(lane, 0, 0));
     let elements = std::iter::once(&claim.commitment.ood)
         .chain(&claim.point)
@@ -222,7 +222,7 @@ fn lean_pcs_claim_hints(claim: &PcsClaim) -> SubHints {
 }
 
 /// A raw leanPCS statement's witness (`verify_lean_pcs_statement`): its claims' count, then for each claim its size,
-/// its bytes' hints ([`lean_pcs_claim_hints`]) and its opening's ([`opening_hints`]).
+/// its bytes' hints ([`claim_hints`]) and its opening's ([`opening_hints`]).
 ///
 /// # Errors
 ///
@@ -239,7 +239,7 @@ pub(super) fn lean_pcs_hints(openings: &[(PcsClaim, Vec<u8>)]) -> Result<SubHint
         // size below is in range.
         let opening = opening_hints(claim, proof)?;
         hints.push(("pcs_n", vec![count(claim.n() - MIN_VARIABLES)]));
-        hints.extend(lean_pcs_claim_hints(claim));
+        hints.extend(claim_hints(claim));
         hints.extend(opening);
     }
     Ok(hints)

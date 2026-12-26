@@ -43,10 +43,10 @@ const RAW_PCS_WEIGHT: usize = NODE_BUDGET / MAX_RAW_PCS_OPENINGS;
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
-/// - `raw_lean_pcs`: the statements this node adds, in any order, each an ordered list of 1 to
-///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs, listed under its statement
-///   ([`lean_pcs::statement`]). [`lean_pcs::verify`] must accept every opening, and the guest
-///   verifies each one again.
+/// - `raw_lean_pcs`: lists of `(claim, opening)` pairs, in any order. Each list holds 1 to
+///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] pairs, in order, and adds one statement to the proof's claims:
+///   [`lean_pcs::statement`] of its claims. If [`lean_pcs::verify`] refuses an opening, the call returns
+///   [`AggregateError::InvalidOpening`]. The guest verifies each opening again.
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];

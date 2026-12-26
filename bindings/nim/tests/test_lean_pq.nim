@@ -365,6 +365,7 @@ func pcsPoint(seed: uint64): seq[byte] =
       for shift in countdown(56, 0, 8):
         result.add byte((limb shr shift) and 0xff)
 
+# Nim's standard library has no SHA-256, which the other bindings pin the opening by.
 func fnv1a(data: openArray[byte]): uint64 =
   result = 0xcbf29ce484222325'u64
   for value in data:
@@ -374,7 +375,7 @@ func flipLast(data: seq[byte]): seq[byte] =
   result = data
   result[^1] = result[^1] xor 1
 
-proc pcsOpen(seed: uint64): PcsOpening =
+proc pcsOpen(seed: uint64): PcsOpenedClaim =
   pcsCommit(pcsWords(seed)).expect("commit").open(pcsPoint(seed)).expect("opening")
 
 suite "lean_pq leanPCS":
@@ -451,7 +452,7 @@ suite "lean_pq leanPCS":
       check:
         not pcsVerify(claim, o1)
         pcsStatement([claim]).error() == malformedClaim
-        LeanPqAggregate.init(pcs = [@[(claim: claim, opening: o1)]]).error() == malformedClaim
+        LeanPqAggregate.init(pcsOpenings = [@[(claim: claim, opening: o1)]]).error() == malformedClaim
 
   test "a statement takes 1 to 16 claims":
     let none: seq[seq[byte]] = @[]
@@ -462,7 +463,7 @@ suite "lean_pq leanPCS":
 
   test "aggregates openings, alone and with signatures":
     let
-      leaf = LeanPqAggregate.init(pcs = [@[one, two]]).expect("leaf")
+      leaf = LeanPqAggregate.init(pcsOpenings = [@[one, two]]).expect("leaf")
       encoded = leaf.toBytes().expect("bytes")
     check:
       leaf.pcsStatements().expect("statements") == @[s12]
@@ -481,7 +482,7 @@ suite "lean_pq leanPCS":
       publicKey = key.publicKey().expect("public key")
       mixed = LeanPqAggregate.init([leaf], [XmssSignedMessage(
         publicKey: publicKey, message: message,
-        signature: key.sign(message, 1).expect("signature"))], pcs = [@[one]]).expect("mixed")
+        signature: key.sign(message, 1).expect("signature"))], pcsOpenings = [@[one]]).expect("mixed")
       claim = LeanPqClaim(publicKey: publicKey, message: message)
     check:
       mixed.pcsStatements().expect("statements") == @[s12, s1]
@@ -497,14 +498,14 @@ suite "lean_pq leanPCS":
       LeanPqAggregate.initOnly([leaf], pcsStatements = [s1]).error().contains(notCovered)
 
   test "names a raw opening that does not verify":
-    check LeanPqAggregate.init(pcs = [@[one], @[two, (claim: c1, opening: flipLast(o1))]]).error() ==
+    check LeanPqAggregate.init(pcsOpenings = [@[one], @[two, (claim: c1, opening: flipLast(o1))]]).error() ==
       "leanPCS opening 1 of statement 1 does not verify"
 
   test "refuses too many openings and claims":
-    let none: seq[PcsOpening] = @[]
+    let none: seq[PcsOpenedClaim] = @[]
     check:
-      LeanPqAggregate.init(pcs = [newSeqWith(16, one), @[two]]).error() ==
+      LeanPqAggregate.init(pcsOpenings = [newSeqWith(16, one), @[two]]).error() ==
         "aggregation takes at most 16 raw leanPCS openings, got 17"
-      LeanPqAggregate.init(pcs = [newSeqWith(17, one)]).error() ==
+      LeanPqAggregate.init(pcsOpenings = [newSeqWith(17, one)]).error() ==
         "a leanPCS statement takes 1 to 16 claims, got 17"
-      LeanPqAggregate.init(pcs = [none]).error() == "a leanPCS statement takes 1 to 16 claims, got 0"
+      LeanPqAggregate.init(pcsOpenings = [none]).error() == "a leanPCS statement takes 1 to 16 claims, got 0"

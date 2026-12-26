@@ -90,9 +90,9 @@ fn openings(n: usize, variables: usize) -> Vec<(lean_pcs::PcsClaim, Vec<u8>)> {
         })
         .collect();
     println!("leanPCS, {} polynomials of 2^{variables} words", pretty_integer(n));
-    for (label, time) in [("commit ", commit_time), ("opening", open_time)] {
+    for (label, time) in [("commit", commit_time), ("open", open_time)] {
         println!(
-            "  {label}                     : {} ms{}",
+            "  {label:<28}: {} ms{}",
             pretty_f64(time.mean() * 1000.0),
             time.spread()
         );

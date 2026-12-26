@@ -15,7 +15,6 @@ fn api_error(error: lean_pq::Error) -> PyErr {
     match error {
         lean_pq::Error::InvalidLength { .. }
         | lean_pq::Error::InvalidPcsWords { .. }
-        | lean_pq::Error::InvalidPcsPoint { .. }
         | lean_pq::Error::InvalidXmssCache
         | lean_pq::Error::InvalidVrfCache => PyValueError::new_err(error.to_string()),
         _ => LeanPqError::new_err(error.to_string()),
@@ -507,8 +506,8 @@ fn claim_lists(xmss_claims: &[Claim], sphincs_claims: &[Claim]) -> PyResult<Clai
 
 #[pyfunction]
 #[pyo3(
-    signature = (children = Vec::new(), xmss = Vec::new(), sphincs = Vec::new(), xmss_claims = None, sphincs_claims = None, pcs = Vec::new(), pcs_statements = None),
-    text_signature = "(children=(), xmss=(), sphincs=(), xmss_claims=None, sphincs_claims=None, pcs=(), pcs_statements=None)"
+    signature = (children = Vec::new(), xmss = Vec::new(), sphincs = Vec::new(), xmss_claims = None, sphincs_claims = None, pcs_openings = Vec::new(), pcs_statements = None),
+    text_signature = "(children=(), xmss=(), sphincs=(), xmss_claims=None, sphincs_claims=None, pcs_openings=(), pcs_statements=None)"
 )]
 #[allow(clippy::too_many_arguments)]
 fn aggregate(
@@ -518,7 +517,7 @@ fn aggregate(
     sphincs: Vec<SignedMessage>,
     xmss_claims: Option<Vec<Claim>>,
     sphincs_claims: Option<Vec<Claim>>,
-    pcs: Vec<Vec<(PyBackedBytes, PyBackedBytes)>>,
+    pcs_openings: Vec<Vec<(PyBackedBytes, PyBackedBytes)>>,
     pcs_statements: Option<Vec<PyBackedBytes>>,
 ) -> PyResult<PyAggregate> {
     let children = children
@@ -545,7 +544,7 @@ fn aggregate(
             ))
         })
         .collect::<PyResult<Vec<_>>>()?;
-    let pcs = pcs
+    let pcs_openings = pcs_openings
         .iter()
         .map(|openings| {
             openings
@@ -566,14 +565,14 @@ fn aggregate(
         Some((xmss_claims, sphincs_claims, pcs_statements))
     };
     native(py, || match &only {
-        None => lean_pq::aggregate(&children, &xmss, &sphincs, &pcs),
+        None => lean_pq::aggregate(&children, &xmss, &sphincs, &pcs_openings),
         Some((xmss_claims, sphincs_claims, pcs_statements)) => lean_pq::aggregate_only(
             &children,
             &xmss,
             &sphincs,
             xmss_claims,
             sphincs_claims,
-            &pcs,
+            &pcs_openings,
             pcs_statements,
         ),
     })?

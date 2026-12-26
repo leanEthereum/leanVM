@@ -129,13 +129,14 @@ public final class LeanPq {
 
     /**
      * Proves the union of the children's claims and statements, the raw signatures' claims and the
-     * statement ({@link #pcsStatement}) of each list in {@code pcs}: 1 to 16 openings in their
+     * statement ({@link #pcsStatement}) of each list in {@code pcsOpenings}: 1 to 16 openings in their
      * claims' order, at most 16 openings in all. Raw signatures and openings are verified first; at
      * most 32 children are accepted, within the size budget, and the input must not be empty.
      */
     public static Aggregate aggregate(
-            List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs, List<List<PcsOpening>> pcs) {
-        return prove(children, xmss, sphincs, pcs, null, null, null);
+            List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
+            List<List<PcsOpenedClaim>> pcsOpenings) {
+        return prove(children, xmss, sphincs, pcsOpenings, null, null, null);
     }
 
     /** {@link #aggregateOnly(List, List, List, List, List, List, List)} with no leanPCS opening or statement. */
@@ -153,9 +154,9 @@ public final class LeanPq {
     public static Aggregate aggregateOnly(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
             List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims,
-            List<List<PcsOpening>> pcs, List<byte[]> pcsStatements) {
+            List<List<PcsOpenedClaim>> pcsOpenings, List<byte[]> pcsStatements) {
         return prove(
-            children, xmss, sphincs, pcs,
+            children, xmss, sphincs, pcsOpenings,
             Aggregate.claimRecords(Objects.requireNonNull(xmssClaims, "xmssClaims")),
             Aggregate.claimRecords(Objects.requireNonNull(sphincsClaims, "sphincsClaims")),
             Aggregate.statementRecords(Objects.requireNonNull(pcsStatements, "pcsStatements")));
@@ -166,12 +167,12 @@ public final class LeanPq {
      * covered claim and statement.
      */
     private static Aggregate prove(
-            List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs, List<List<PcsOpening>> pcs,
-            byte[] xmssClaims, byte[] sphincsClaims, byte[] pcsStatements) {
+            List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
+            List<List<PcsOpenedClaim>> pcsOpenings, byte[] xmssClaims, byte[] sphincsClaims, byte[] pcsStatements) {
         Objects.requireNonNull(children, "children");
         byte[] xmssRecords = records(Objects.requireNonNull(xmss, "xmss"), Native.XMSS_SIGNATURE_LENGTH, "leanXMSS");
         byte[] sphincsRecords = records(Objects.requireNonNull(sphincs, "sphincs"), Native.SPHINCS_SIGNATURE_LENGTH, "leanSPHINCS");
-        byte[] pcsRecords = openingRecords(Objects.requireNonNull(pcs, "pcs"));
+        byte[] pcsRecords = openingRecords(Objects.requireNonNull(pcsOpenings, "pcsOpenings"));
         List<NativeHandle.Borrow> borrowed = new ArrayList<>(children.size());
         try {
             for (Aggregate child : children) {
@@ -197,13 +198,13 @@ public final class LeanPq {
     }
 
     /** Each statement's number of openings, then each claim and opening after its length. */
-    private static byte[] openingRecords(List<List<PcsOpening>> statements) {
+    private static byte[] openingRecords(List<List<PcsOpenedClaim>> statements) {
         ByteArrayOutputStream records = new ByteArrayOutputStream();
-        for (List<PcsOpening> statement : statements) {
+        for (List<PcsOpenedClaim> statement : statements) {
             // A copy, so that the count written is the number of entries that follow it.
-            List<PcsOpening> openings = List.copyOf(statement);
+            List<PcsOpenedClaim> openings = List.copyOf(statement);
             writeLength(records, openings.size());
-            for (PcsOpening opening : openings) {
+            for (PcsOpenedClaim opening : openings) {
                 writePrefixed(records, opening.claim());
                 writePrefixed(records, opening.opening());
             }

@@ -12,7 +12,7 @@ export interface SignedMessage {
 }
 
 /** A leanPCS claim and the opening that proves it. A claim on `2^n` words is `90 + 24 n` bytes. */
-export interface PcsOpening {
+export interface PcsOpenedClaim {
   claim: Buffer
   opening: Buffer
 }
@@ -163,7 +163,7 @@ export declare class PcsCommitted {
    * claim, whose last 24 bytes are the value there, and its opening. A commitment opens once. A point
    * of another length rejects and leaves it to open.
    */
-  open(point: Buffer): Promise<PcsOpening>
+  open(point: Buffer): Promise<PcsOpenedClaim>
 }
 
 /**
@@ -209,9 +209,9 @@ export declare class Aggregate {
 }
 
 /**
- * Proves every raw signature, every raw leanPCS statement and every child's claims and statements in
+ * Proves every raw signature, every raw leanPCS opening and every child's claims and statements in
  * one aggregate that proves their union, or exactly `only`'s claims and statements, in any order, each
- * one the inputs cover (an omitted list means none). Each entry of `pcs` is one statement: an ordered
+ * one the inputs cover (an omitted list means none). `pcsOpenings` is one list per statement: an ordered
  * list of 1 to 16 openings, of which the result proves the statement (`pcsStatement`), at most 16 raw
  * openings in all. Raw signatures and openings are verified first; at most 32 children, within the size
  * budget; empty input is rejected.
@@ -220,6 +220,6 @@ export declare function aggregate(input?: {
   children?: Array<Aggregate>
   xmss?: Array<SignedMessage>
   sphincs?: Array<SignedMessage>
-  pcs?: Array<Array<PcsOpening>>
+  pcsOpenings?: Array<Array<PcsOpenedClaim>>
   only?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; pcsStatements?: Array<Buffer> }
 }): Promise<Aggregate>

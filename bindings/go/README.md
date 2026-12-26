@@ -174,7 +174,7 @@ defer received.Close()
 
 ## leanPCS
 
-A polynomial commitment to `2^n` 64-bit words, `16 <= n <= 32`: commit to them, open them at a point, and aggregate the openings into a proof. It is not zero knowledge: an opening reveals linear functions of the words.
+leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening reveals linear functions of the words.
 
 ```go
 words := make([]uint64, 1<<16)
@@ -202,7 +202,7 @@ statement, err := leanpq.PcsStatement([][]byte{claim})
 if err != nil {
     log.Fatal(err)
 }
-proof, err := leanpq.AggregateSignatures(nil, nil, nil, [][]leanpq.PcsOpening{{{Claim: claim, Opening: opening}}})
+proof, err := leanpq.AggregateSignatures(nil, nil, nil, [][]leanpq.PcsOpenedClaim{{{Claim: claim, Opening: opening}}})
 if err != nil {
     log.Fatal(err)
 }
@@ -219,12 +219,12 @@ defer decoded.Close()
 log.Printf("committed to %x and proved statement %x", commitment, statement)
 ```
 
-- A claim says a committed polynomial takes a value at a point. It is `90 + 24n` bytes: the version (`1`), `n`, the commitment (64), the point (`24n`) and the value (its last 24). To build one from a commitment, a point and a value, concatenate them in that order after the version and `n`.
-- An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
-- `Open` takes a point of `n` elements. A commitment opens once; a point of another length leaves it unopened. `Close` it in every case.
-- A statement is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `AggregateSignatures` takes one list of claims and openings per statement, at most 16 openings in all, and the result proves the statements, not the claims. Sixteen openings fill the node's size budget, leaving no room for a signature or a child.
-- `PcsStatements()` returns the proven statements strictly sorted by their bytes, without repeats.
-- `PcsCommit` and `Open` run on the prover, one prover call at a time per process, as an aggregation does: call `Setup` before the first one to choose the thread count. A commitment holds the words and their encoding until it is opened or closed. `PcsVerify` and `PcsStatement` do not use the prover.
+- Words are a `[]uint64`. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
+- An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A claim is `90 + 24n` bytes: the version (`1`), `n`, the commitment (64), the point (`24n`) and the value (its last 24). A verifier builds the claim it expects by concatenating them in that order.
+- A commitment opens once; a point of another length is refused and leaves it to open. It holds the words and their encoding until it is opened or closed: `Close` it in every case.
+- `PcsVerify` returns an error for bytes that are not a claim and for an opening that does not prove the claim.
+- A statement (`PcsStatement`) is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `pcsOpenings` takes one list of `PcsOpenedClaim` per statement, at most 16 openings in all, fewer beside other inputs. The result proves the statements, not the claims; `PcsStatements()` returns them sorted by their bytes, without repeats.
+- `PcsCommit` and `Open` run on the prover, under the rules of an aggregation: call `Setup` before the first one to choose the thread count. `PcsVerify` and `PcsStatement` do not use the prover.
 
 ## Build from source
 

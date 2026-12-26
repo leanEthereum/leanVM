@@ -139,11 +139,11 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * bytes, for leanSPHINCS. Children are at most LPQ_MAX_CHILDREN aggregates; the call neither
  * consumes nor retains them.
  *
- * pcs holds the raw leanPCS statements the aggregate adds, pcs_len bytes, in any order. Each
- * statement is its number of claims (4 bytes little-endian, 1 to 16), then for each claim, in the
- * statement's order: claim length (4 bytes little-endian) | claim | opening length (4 bytes
- * little-endian) | opening. The statements hold at most LPQ_PCS_MAX_RAW_OPENINGS openings in all.
- * The result proves the statement (lpq_pcs_statement) of each list of claims.
+ * pcs_openings holds the raw leanPCS openings, pcs_openings_len bytes, one list per statement, in
+ * any order. Each list is its number of claims (4 bytes little-endian, 1 to 16), then for each
+ * claim, in order, repeats allowed: claim length (4 bytes little-endian) | claim | opening length
+ * (4 bytes little-endian) | opening. The lists hold at most LPQ_PCS_MAX_RAW_OPENINGS openings in
+ * all. The result proves the statement (lpq_pcs_statement) of each list's claims.
  *
  * Proving runs on a thread of this library's own, as does the verification in
  * lpq_aggregate_from_bytes: the caller's stack size does not matter to either. The raw signatures
@@ -153,12 +153,12 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * lpq_pcs_verify verifies them; one that does not verify is named by the position of its
  * statement and its position there.
  */
-int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *pcs, size_t pcs_len, lpq_aggregate **out);
+int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *pcs_openings, size_t pcs_openings_len, lpq_aggregate **out);
 /*
  * lpq_aggregate_create, but the result proves exactly these claims and these leanPCS statements, given
  * as lpq_aggregate_from_bytes takes them; each must be one the inputs cover.
  */
-int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, const uint8_t *pcs, size_t pcs_len, const uint8_t *pcs_statements, size_t pcs_statement_count, lpq_aggregate **out);
+int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, const uint8_t *pcs_openings, size_t pcs_openings_len, const uint8_t *pcs_statements, size_t pcs_statement_count, lpq_aggregate **out);
 /*
  * Verifies that a proof proves exactly these claims, given as concatenated 80-byte public key (40)
  * | message (40) records in any order, and exactly these leanPCS statements, given as concatenated

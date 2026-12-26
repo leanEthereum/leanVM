@@ -135,6 +135,26 @@ public static unsafe class LeanPq
     }
 
     /// <summary>
+    /// Commits to <c>2^n</c> words, <c>16 &lt;= n &lt;= 30</c>: a span holds fewer than <c>2^31</c>. Bit <c>i</c> of a
+    /// word is its coefficient of <c>x^i</c>.
+    /// </summary>
+    /// <exception cref="LeanPqException">
+    /// The number of words is not <c>2^16</c> to <c>2^30</c>, or the prover cannot run, as in a forked process.
+    /// </exception>
+    /// <remarks>
+    /// It runs on the prover's threads, one prover call at a time, as an aggregation does: call <see cref="Setup"/> first
+    /// to choose the thread count. The words are read in place: keep them readable and unchanged, by every thread, until
+    /// the call returns, or pass a copy the call alone owns.
+    /// </remarks>
+    public static PcsCommitted PcsCommit(ReadOnlySpan<ulong> words)
+    {
+        fixed (ulong* data = words)
+        {
+            return new(Native.Created(Native.PcsCommit(data, (nuint)words.Length, out PcsCommittedHandle handle), handle));
+        }
+    }
+
+    /// <summary>
     /// Returns whether the opening proves the leanPCS claim. It is also false for bytes that are not a claim, and if the
     /// verifying thread cannot start.
     /// </summary>
@@ -170,15 +190,15 @@ public static unsafe class LeanPq
 
     /// <summary>
     /// Proves the union of the children's claims and statements, the raw signatures' claims and the statement of each
-    /// raw leanPCS statement. Raw signatures and openings are verified first; at most 32 children are accepted, within
+    /// list in <paramref name="pcsOpenings"/>. Raw signatures and openings are verified first; at most 32 children are accepted, within
     /// the size budget, and the input must not be empty.
     /// </summary>
     /// <param name="children">Aggregates to fold in; they stay owned by the caller.</param>
     /// <param name="xmss">leanXMSS signatures, each 2264 bytes.</param>
     /// <param name="sphincs">leanSPHINCS signatures, each 6772 bytes.</param>
-    /// <param name="pcs">
-    /// Raw leanPCS statements, each an ordered list of 1 to 16 claims with their openings, at most 16 openings in all;
-    /// the result proves the <see cref="PcsStatement"/> of each list's claims.
+    /// <param name="pcsOpenings">
+    /// The raw leanPCS openings, one list per statement: 1 to 16 claims with their openings, at most 16 openings in all.
+    /// The result proves the <see cref="PcsStatement"/> of each list's claims.
     /// </param>
     /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
     /// <exception cref="LeanPqException">
@@ -187,8 +207,8 @@ public static unsafe class LeanPq
     /// </exception>
     public static Aggregate Aggregate(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
-        IReadOnlyList<IReadOnlyList<(byte[] Claim, byte[] Opening)>>? pcs = null) =>
-        Prove(children, xmss, sphincs, null, null, PcsRecords(pcs), []);
+        IReadOnlyList<IReadOnlyList<(byte[] Claim, byte[] Opening)>>? pcsOpenings = null) =>
+        Prove(children, xmss, sphincs, null, null, PcsRecords(pcsOpenings), []);
 
     /// <summary>
     /// Like <c>Aggregate</c>,
@@ -202,11 +222,12 @@ public static unsafe class LeanPq
     public static Aggregate AggregateOnly(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
         IReadOnlyList<SignatureClaim> xmssClaims, IReadOnlyList<SignatureClaim> sphincsClaims,
-        IReadOnlyList<IReadOnlyList<(byte[] Claim, byte[] Opening)>>? pcs = null, IReadOnlyList<byte[]>? pcsStatements = null) =>
+        IReadOnlyList<IReadOnlyList<(byte[] Claim, byte[] Opening)>>? pcsOpenings = null,
+        IReadOnlyList<byte[]>? pcsStatements = null) =>
         Prove(
             children, xmss, sphincs,
             Ethereum.PostQuantum.Aggregate.ClaimRecords(xmssClaims), Ethereum.PostQuantum.Aggregate.ClaimRecords(sphincsClaims),
-            PcsRecords(pcs), Ethereum.PostQuantum.Aggregate.StatementRecords(pcsStatements));
+            PcsRecords(pcsOpenings), Ethereum.PostQuantum.Aggregate.StatementRecords(pcsStatements));
 
     /// <summary><paramref name="xmssClaims"/> and <paramref name="sphincsClaims"/> are both null to prove every covered claim.</summary>
     private static Aggregate Prove(
@@ -273,7 +294,7 @@ public static unsafe class LeanPq
     }
 
     /// <summary>
-    /// Packs raw statements as the native side takes them: each its number of claims, then each claim and opening after
+    /// Packs the raw openings as the native side takes them: each statement's number of claims, then each claim and opening after
     /// its length, every number 4 bytes little-endian.
     /// </summary>
     private static byte[] PcsRecords(IReadOnlyList<IReadOnlyList<(byte[] Claim, byte[] Opening)>>? statements)
@@ -282,14 +303,14 @@ public static unsafe class LeanPq
         for (int index = 0; index < (statements?.Count ?? 0); index++)
         {
             IReadOnlyList<(byte[] Claim, byte[] Opening)> statement =
-                statements![index] ?? throw new ArgumentNullException("pcs", "a statement is null");
+                statements![index] ?? throw new ArgumentNullException("pcsOpenings", "a statement is null");
             // The count written is the number of entries written, should the list's size change meanwhile.
             (byte[] Claim, byte[] Opening)[] openings = [.. statement];
             WriteLength(packed, openings.Length);
             foreach ((byte[] claim, byte[] opening) in openings)
             {
-                WritePrefixed(packed, claim ?? throw new ArgumentNullException("pcs", "a claim is null"));
-                WritePrefixed(packed, opening ?? throw new ArgumentNullException("pcs", "an opening is null"));
+                WritePrefixed(packed, claim ?? throw new ArgumentNullException("pcsOpenings", "a claim is null"));
+                WritePrefixed(packed, opening ?? throw new ArgumentNullException("pcsOpenings", "an opening is null"));
             }
         }
         return packed.WrittenSpan.ToArray();

@@ -8,11 +8,11 @@ import java.util.Objects;
  * A leanPCS claim with the opening that proves it. The claim is {@code 90 + 24 n} bytes: version 1,
  * {@code n}, the commitment (64), the point ({@code 24 n}) and the value (24).
  */
-public final class PcsOpening {
+public final class PcsOpenedClaim {
     private final byte[] claim;
     private final byte[] opening;
 
-    public PcsOpening(byte[] claim, byte[] opening) {
+    public PcsOpenedClaim(byte[] claim, byte[] opening) {
         this.claim = Objects.requireNonNull(claim, "claim").clone();
         this.opening = Objects.requireNonNull(opening, "opening").clone();
     }
@@ -27,7 +27,7 @@ public final class PcsOpening {
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof PcsOpening that
+        return other instanceof PcsOpenedClaim that
             && Arrays.equals(claim, that.claim)
             && Arrays.equals(opening, that.opening);
     }
@@ -39,6 +39,6 @@ public final class PcsOpening {
 
     @Override
     public String toString() {
-        return "PcsOpening[claim=" + HexFormat.of().formatHex(claim) + ", opening=" + opening.length + " bytes]";
+        return "PcsOpenedClaim[claim=" + HexFormat.of().formatHex(claim) + ", opening=" + opening.length + " bytes]";
     }
 }

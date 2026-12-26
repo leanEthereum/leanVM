@@ -236,16 +236,16 @@ final class Native {
 
     /**
      * Records are concatenated {@code pk|msg|sig} entries of the scheme's fixed record width;
-     * {@code pcs} is the raw leanPCS statements in the C ABI's length-prefixed form.
+     * {@code pcsOpenings} is the raw leanPCS openings, one list per statement, in the C ABI's length-prefixed form.
      */
     static MemorySegment aggregate(
-            List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] pcs) {
+            List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] pcsOpenings) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE,
                 pointerArray(arena, children), (long) children.size(),
                 copy(arena, xmss), xmssCount,
                 copy(arena, sphincs), sphincsCount,
-                copy(arena, pcs), (long) pcs.length);
+                copy(arena, pcsOpenings), (long) pcsOpenings.length);
         }
     }
 
@@ -253,7 +253,7 @@ final class Native {
     static MemorySegment aggregateOnly(
             List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount,
             byte[] xmssClaims, long xmssClaimCount, byte[] sphincsClaims, long sphincsClaimCount,
-            byte[] pcs, byte[] pcsStatements) {
+            byte[] pcsOpenings, byte[] pcsStatements) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE_ONLY,
                 pointerArray(arena, children), (long) children.size(),
@@ -261,7 +261,7 @@ final class Native {
                 copy(arena, sphincs), sphincsCount,
                 copy(arena, xmssClaims), xmssClaimCount,
                 copy(arena, sphincsClaims), sphincsClaimCount,
-                copy(arena, pcs), (long) pcs.length,
+                copy(arena, pcsOpenings), (long) pcsOpenings.length,
                 copy(arena, pcsStatements), (long) pcsStatements.length / PCS_STATEMENT_LENGTH);
         }
     }
@@ -362,12 +362,12 @@ final class Native {
         return buffer(PCS_COMMITTED_COMMITMENT, committed);
     }
 
-    static PcsOpening pcsOpen(MemorySegment committed, byte[] point) {
+    static PcsOpenedClaim pcsOpen(MemorySegment committed, byte[] point) {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment claim = arena.allocate(BUFFER);
             MemorySegment opening = arena.allocate(BUFFER);
             check(status(PCS_COMMITTED_OPEN, committed, copy(arena, point), (long) point.length, claim, opening));
-            return new PcsOpening(take(claim), take(opening));
+            return new PcsOpenedClaim(take(claim), take(opening));
         }
     }
 

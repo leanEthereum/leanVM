@@ -27,7 +27,7 @@ use lean_vm::lean_pcs::{self, PcsClaim, E};
 use crate::aggregate::{
     lock, memory, on_library_thread, on_own_thread, release_freed, start, Proving,
 };
-use crate::Error;
+use crate::{Encoding, Error};
 
 /// The fewest variables of a committed polynomial: a commitment binds at least `2^16` words.
 pub const MIN_VARIABLES: usize = lean_pcs::MIN_VARIABLES;
@@ -38,27 +38,21 @@ pub const MAX_VARIABLES: usize = lean_pcs::MAX_VARIABLES;
 /// The most claims in a statement.
 pub const MAX_CLAIMS_PER_STATEMENT: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
-/// The most raw openings one aggregation takes, over all its statements: a statement of the most
-/// claims fits one aggregation. The size budget admits fewer beside other inputs.
+/// The most raw openings one aggregation takes, over all its statements. The size budget admits
+/// fewer beside other inputs.
 pub const MAX_RAW_OPENINGS: usize = lean_pcs::MAX_RAW_PCS_OPENINGS;
-
-/// The version of a claim's bytes, their first byte.
-pub const VERSION: u8 = lean_pcs::VERSION;
 
 /// Byte length of an element: a coordinate of a point, a value.
 pub const ELEMENT_LEN: usize = 24;
 
 /// Byte length of a commitment's Merkle root.
-pub const ROOT_LEN: usize = lean_pcs::DIGEST_BYTES;
+const ROOT_LEN: usize = lean_pcs::DIGEST_BYTES;
 
 /// Byte length of a [`Commitment`].
 pub const COMMITMENT_LEN: usize = ROOT_LEN + ELEMENT_LEN;
 
 /// Byte length of a [`Statement`].
 pub const STATEMENT_LEN: usize = lean_pcs::STATEMENT_BYTES;
-
-/// A value of the committed polynomial or a coordinate of a point.
-pub type Element = [u8; ELEMENT_LEN];
 
 /// A commitment: the Merkle root of the encoded words, then the polynomial's value at the
 /// out-of-domain point that the root fixes.
@@ -67,20 +61,11 @@ pub type Commitment = [u8; COMMITMENT_LEN];
 /// The hash of an ordered list of claims, which an aggregate proves.
 pub type Statement = [u8; STATEMENT_LEN];
 
-// A statement is `lean_vm`'s.
+// `Statement` is `lean_vm::LeanPcsStatement`: this fails to compile otherwise.
 const _: fn(lean_vm::LeanPcsStatement) -> Statement = |statement| statement;
 
-/// Byte length of a point of `variables` coordinates.
-#[must_use]
-pub const fn point_len(variables: usize) -> usize {
-    ELEMENT_LEN * variables
-}
-
-/// Byte length of a claim on a polynomial of `variables` variables.
-#[must_use]
-pub const fn claim_len(variables: usize) -> usize {
-    2 + COMMITMENT_LEN + point_len(variables) + ELEMENT_LEN
-}
+/// A value of the committed polynomial or a coordinate of a point.
+type Element = [u8; ELEMENT_LEN];
 
 fn element_bytes(element: E) -> Element {
     let mut bytes = element.to_bytes();
@@ -96,11 +81,10 @@ fn element(bytes: &Element) -> E {
     E::new(word(2), word(1), word(0))
 }
 
-/// Commits to `2^n` words, `16 <= n <= 32`, on the prover's threads.
+/// Commits to `2^n` words, `16 <= n <= 32`.
 ///
-/// The commitment runs on the library's thread, one prover call at a time, as an aggregation does.
-/// It starts the prover if nothing did: call [`setup`](crate::setup) first to choose the thread
-/// count.
+/// It runs one prover call at a time, as an aggregation does, and starts the prover if nothing did:
+/// call [`setup`](crate::setup) first to choose the thread count.
 ///
 /// # Errors
 ///
@@ -142,12 +126,6 @@ pub struct Committed {
 }
 
 impl Committed {
-    /// The number of variables `n` of the committed polynomial: it has `2^n` words.
-    #[must_use]
-    pub fn variables(&self) -> usize {
-        self.variables
-    }
-
     /// Returns the public commitment.
     #[must_use]
     pub fn commitment(&self) -> Commitment {
@@ -158,7 +136,7 @@ impl Committed {
     /// carries the value there, and the opening that proves it. A commitment opens once: the call
     /// frees the words and their encoding, and a later one fails. Commit again for another point.
     ///
-    /// The opening runs on the library's thread, as [`commit`] does.
+    /// It runs as [`commit`] does, one prover call at a time.
     ///
     /// # Errors
     ///
@@ -170,8 +148,9 @@ impl Committed {
     pub fn open(&self, point: &[u8]) -> Result<(Claim, Vec<u8>), Error> {
         let (coordinates, rest) = point.as_chunks::<ELEMENT_LEN>();
         if coordinates.len() != self.variables || !rest.is_empty() {
-            return Err(Error::InvalidPcsPoint {
-                expected: point_len(self.variables),
+            return Err(Error::InvalidLength {
+                encoding: Encoding::PcsPoint,
+                expected: ELEMENT_LEN * self.variables,
                 actual: point.len(),
             });
         }
@@ -267,12 +246,12 @@ pub(crate) fn statement_of<'a>(
 
 /// Checks the raw openings of an aggregation, on one thread of the library's own, naming the first
 /// that does not verify by its statement and its index there.
-pub(crate) fn verify_inputs(statements: &[Vec<(Claim, Vec<u8>)>]) -> Result<(), Error> {
-    if statements.is_empty() {
+pub(crate) fn verify_openings(pcs_openings: &[Vec<(Claim, Vec<u8>)>]) -> Result<(), Error> {
+    if pcs_openings.is_empty() {
         return Ok(());
     }
     on_own_thread(|| {
-        for (statement, openings) in statements.iter().enumerate() {
+        for (statement, openings) in pcs_openings.iter().enumerate() {
             for (index, (claim, opening)) in openings.iter().enumerate() {
                 if !lean_pcs::verify(&claim.0, opening) {
                     return Err(Error::InvalidPcsInput { statement, index });

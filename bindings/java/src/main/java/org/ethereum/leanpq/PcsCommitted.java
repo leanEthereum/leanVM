@@ -27,7 +27,7 @@ public final class PcsCommitted implements AutoCloseable {
      * length, which leaves the commitment to open, and if it is already opened. Runs on the prover,
      * as an aggregation does.
      */
-    public PcsOpening open(byte[] point) {
+    public PcsOpenedClaim open(byte[] point) {
         Objects.requireNonNull(point, "point");
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.pcsOpen(borrowed.pointer(), point);

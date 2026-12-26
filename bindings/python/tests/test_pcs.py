@@ -131,7 +131,7 @@ def test_rejects_malformed_claims(openings):
         with pytest.raises(lpq.LeanPqError, match=MALFORMED):
             lpq.pcs_statement([claim])
         with pytest.raises(lpq.LeanPqError, match=MALFORMED):
-            lpq.aggregate(pcs=[[(claim, o1)]])
+            lpq.aggregate(pcs_openings=[[(claim, o1)]])
 
 
 def test_counts_the_claims_of_a_statement(openings):
@@ -146,7 +146,7 @@ def test_aggregates_openings(openings):
     first, second = openings[1], openings[2]
     (c1, o1), (c2, o2) = first, second
 
-    leaf = lpq.aggregate(pcs=[[first, second]])
+    leaf = lpq.aggregate(pcs_openings=[[first, second]])
     assert leaf.pcs_statements == [S12]
     assert leaf.xmss_claims == []
     assert leaf.sphincs_claims == []
@@ -163,7 +163,7 @@ def test_aggregates_openings(openings):
     message = b"\x44" * 40
     key = lpq.XmssSecretKey.from_seed_pruned(b"\x0a" * 32, 4)
     claim = (key.public_key, message)
-    mixed = lpq.aggregate([leaf], [(*claim, key.sign(message, 0))], pcs=[[first]])
+    mixed = lpq.aggregate([leaf], [(*claim, key.sign(message, 0))], pcs_openings=[[first]])
     assert mixed.pcs_statements == [S12, S1]
     assert mixed.xmss_claims == [claim]
     received = lpq.Aggregate.from_bytes(mixed.to_bytes(), [claim], [], [S1, S12])
@@ -177,13 +177,13 @@ def test_aggregates_openings(openings):
         lpq.aggregate([leaf], pcs_statements=[S1])
 
     with pytest.raises(lpq.LeanPqError, match="leanPCS opening 1 of statement 1 does not verify"):
-        lpq.aggregate(pcs=[[first], [second, (c1, flip_last(o1))]])
+        lpq.aggregate(pcs_openings=[[first], [second, (c1, flip_last(o1))]])
 
 
 def test_refuses_too_many_openings(openings):
     first, second = openings[1], openings[2]
     with pytest.raises(lpq.LeanPqError, match="aggregation takes at most 16 raw leanPCS openings, got 17"):
-        lpq.aggregate(pcs=[[first] * 16, [second]])
+        lpq.aggregate(pcs_openings=[[first] * 16, [second]])
     for count in (17, 0):
         with pytest.raises(lpq.LeanPqError, match=f"a leanPCS statement takes 1 to 16 claims, got {count}"):
-            lpq.aggregate(pcs=[[first] * count])
+            lpq.aggregate(pcs_openings=[[first] * count])

@@ -136,7 +136,7 @@ def aggregate(
     sphincs: Sequence[tuple[bytes, bytes, bytes]] = (),
     xmss_claims: Sequence[tuple[bytes, bytes]] | None = None,
     sphincs_claims: Sequence[tuple[bytes, bytes]] | None = None,
-    pcs: Sequence[Sequence[tuple[bytes, bytes]]] = (),
+    pcs_openings: Sequence[Sequence[tuple[bytes, bytes]]] = (),
     pcs_statements: Sequence[bytes] | None = None,
 ) -> Aggregate:
-    """Each entry of `pcs` is one statement: 1 to 16 (claim, opening), at most 16 openings in all."""
+    """`pcs_openings` is one list per statement, of 1 to 16 (claim, opening), at most 16 openings in all."""

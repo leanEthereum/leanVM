@@ -11,12 +11,12 @@ use crate::xmss::LeafIndex;
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
-    /// A byte encoding does not have its fixed length.
+    /// A byte encoding does not have the one length it is decoded at.
     #[error("{encoding} must be {expected} bytes, got {actual}")]
     InvalidLength {
         /// The encoding that was being decoded.
         encoding: Encoding,
-        /// The only length that encoding has.
+        /// That length: a leanPCS point's is the one its commitment gives.
         expected: usize,
         /// The length that was supplied.
         actual: usize,
@@ -122,16 +122,6 @@ pub enum Error {
         count: usize,
     },
 
-    /// A leanPCS point does not have the length its commitment gives: 24 bytes for each of its
-    /// `n` coordinates.
-    #[error("leanPCS point must be {expected} bytes, got {actual}")]
-    InvalidPcsPoint {
-        /// The length of a point of `n` coordinates.
-        expected: usize,
-        /// The length that was supplied.
-        actual: usize,
-    },
-
     /// The bytes are not a leanPCS claim: another version, a number of variables outside 16 to
     /// 32, or a length other than the one they give.
     #[error("malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words")]
@@ -155,9 +145,9 @@ pub enum Error {
     /// A raw leanPCS opening handed to aggregation does not verify.
     #[error("leanPCS opening {index} of statement {statement} does not verify")]
     InvalidPcsInput {
-        /// Position of the statement in the list of raw leanPCS statements.
+        /// Position of the opening's list in `pcs_openings`, which has one list per statement.
         statement: usize,
-        /// Position of the opening in that statement's list.
+        /// Position of the opening in that list.
         index: usize,
     },
 
@@ -215,7 +205,7 @@ pub enum Error {
     ForkedAfterSetup,
 }
 
-/// A fixed-length byte encoding this crate decodes.
+/// A byte encoding this crate decodes at one length.
 ///
 /// It names the culprit of a length error.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -233,6 +223,8 @@ pub enum Encoding {
     SphincsSecretKey,
     /// A 6772-byte leanSPHINCS signature.
     SphincsSignature,
+    /// A leanPCS point: 24 bytes for each of the `n` variables of its commitment.
+    PcsPoint,
 }
 
 impl fmt::Display for Encoding {
@@ -245,6 +237,7 @@ impl fmt::Display for Encoding {
             Self::SphincsPublicKey => "leanSPHINCS public key",
             Self::SphincsSecretKey => "leanSPHINCS secret key",
             Self::SphincsSignature => "leanSPHINCS signature",
+            Self::PcsPoint => "leanPCS point",
         })
     }
 }

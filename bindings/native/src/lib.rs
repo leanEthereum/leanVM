@@ -549,15 +549,16 @@ unsafe fn pcs_claims(data: *const u8, len: usize) -> Result<Vec<pcs::Claim>, Str
     Ok(claims)
 }
 
-/// An aggregation call's raw leanPCS statements, each a list of claims with their openings.
-type PcsInputs = Vec<Vec<(pcs::Claim, Vec<u8>)>>;
+/// An aggregation call's raw leanPCS openings, one list per statement: its claims, each with its
+/// opening.
+type PcsOpenings = Vec<Vec<(pcs::Claim, Vec<u8>)>>;
 
-/// Reads the raw leanPCS statements: each its number of claims, then each claim and its opening,
+/// Reads the raw leanPCS openings: each list its number of claims, then each claim and its opening,
 /// each after its length.
-unsafe fn pcs_inputs(data: *const u8, len: usize) -> Result<PcsInputs, String> {
+unsafe fn pcs_openings(data: *const u8, len: usize) -> Result<PcsOpenings, String> {
     let name = "leanPCS openings";
     let mut rest = bytes(data, len, name)?;
-    let mut statements = Vec::new();
+    let mut lists = Vec::new();
     while !rest.is_empty() {
         // A forged count allocates nothing: each claim is read before it is counted.
         let count = take_u32(&mut rest, name)?;
@@ -567,9 +568,9 @@ unsafe fn pcs_inputs(data: *const u8, len: usize) -> Result<PcsInputs, String> {
                 .map_err(|e| e.to_string())?;
             openings.push((claim, take_prefixed(&mut rest, name)?.to_vec()));
         }
-        statements.push(openings);
+        lists.push(openings);
     }
-    Ok(statements)
+    Ok(lists)
 }
 
 /// leanPCS statements, from concatenated 40-byte records.
@@ -685,8 +686,8 @@ pub unsafe extern "C" fn lpq_aggregate_create(
     xmss_count: usize,
     sphincs_records: *const u8,
     sphincs_count: usize,
-    pcs: *const u8,
-    pcs_len: usize,
+    pcs_openings_data: *const u8,
+    pcs_openings_len: usize,
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
@@ -699,9 +700,9 @@ pub unsafe extern "C" fn lpq_aggregate_create(
             sphincs_records,
             sphincs_count,
         )?;
-        let pcs = pcs_inputs(pcs, pcs_len)?;
-        let aggregate =
-            lean_pq::aggregate(&children, &xmss, &sphincs, &pcs).map_err(|e| e.to_string())?;
+        let pcs_openings = pcs_openings(pcs_openings_data, pcs_openings_len)?;
+        let aggregate = lean_pq::aggregate(&children, &xmss, &sphincs, &pcs_openings)
+            .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));
         Ok(())
     })
@@ -719,8 +720,8 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
     xmss_claim_count: usize,
     sphincs_claims: *const u8,
     sphincs_claim_count: usize,
-    pcs: *const u8,
-    pcs_len: usize,
+    pcs_openings_data: *const u8,
+    pcs_openings_len: usize,
     pcs_statement_records: *const u8,
     pcs_statement_count: usize,
     out: *mut *mut AggregateHandle,
@@ -741,7 +742,7 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
             sphincs_claims,
             sphincs_claim_count,
         )?;
-        let pcs = pcs_inputs(pcs, pcs_len)?;
+        let pcs_openings = pcs_openings(pcs_openings_data, pcs_openings_len)?;
         let pcs_statements = pcs_statements(pcs_statement_records, pcs_statement_count)?;
         let aggregate = lean_pq::aggregate_only(
             &children,
@@ -749,7 +750,7 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
             &sphincs,
             &xmss_claims,
             &sphincs_claims,
-            &pcs,
+            &pcs_openings,
             &pcs_statements,
         )
         .map_err(|e| e.to_string())?;
@@ -773,10 +774,14 @@ pub unsafe extern "C" fn lpq_aggregate_from_bytes(
     ffi(|| {
         let out = handle_slot(out, "aggregate")?;
         let (xmss, sphincs) = claim_lists(xmss_claims, xmss_count, sphincs_claims, sphincs_count)?;
-        let pcs = pcs_statements(pcs_statement_records, pcs_statement_count)?;
-        let aggregate =
-            Aggregate::from_bytes(bytes(data, len, "aggregate")?, &xmss, &sphincs, &pcs)
-                .map_err(|e| e.to_string())?;
+        let pcs_statements = pcs_statements(pcs_statement_records, pcs_statement_count)?;
+        let aggregate = Aggregate::from_bytes(
+            bytes(data, len, "aggregate")?,
+            &xmss,
+            &sphincs,
+            &pcs_statements,
+        )
+        .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));
         Ok(())
     })

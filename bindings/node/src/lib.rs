@@ -144,18 +144,18 @@ impl From<SignedMessage> for RawSignedMessage {
 
 /// A leanPCS claim and the opening that proves it.
 #[napi(object)]
-pub struct PcsOpening {
+pub struct PcsOpenedClaim {
     pub claim: Buffer,
     pub opening: Buffer,
 }
 
-struct RawPcsOpening {
+struct RawPcsOpenedClaim {
     claim: Vec<u8>,
     opening: Vec<u8>,
 }
 
-impl From<PcsOpening> for RawPcsOpening {
-    fn from(entry: PcsOpening) -> Self {
+impl From<PcsOpenedClaim> for RawPcsOpenedClaim {
+    fn from(entry: PcsOpenedClaim) -> Self {
         Self {
             claim: entry.claim.to_vec(),
             opening: entry.opening.to_vec(),
@@ -163,12 +163,12 @@ impl From<PcsOpening> for RawPcsOpening {
     }
 }
 
-/// The raw statements of an aggregation, each an ordered list of openings.
-fn raw_statements(statements: Option<Vec<Vec<PcsOpening>>>) -> Vec<Vec<RawPcsOpening>> {
-    statements
+/// The raw openings of an aggregation, one ordered list per statement.
+fn raw_openings(pcs_openings: Option<Vec<Vec<PcsOpenedClaim>>>) -> Vec<Vec<RawPcsOpenedClaim>> {
+    pcs_openings
         .unwrap_or_default()
         .into_iter()
-        .map(|openings| openings.into_iter().map(RawPcsOpening::from).collect())
+        .map(|openings| openings.into_iter().map(RawPcsOpenedClaim::from).collect())
         .collect()
 }
 
@@ -339,7 +339,7 @@ impl PcsCommitted {
         self.inner.commitment().to_vec().into()
     }
 
-    #[napi(ts_return_type = "Promise<PcsOpening>")]
+    #[napi(ts_return_type = "Promise<PcsOpenedClaim>")]
     pub fn open<'env>(&self, env: &'env Env, point: Buffer) -> Result<Object<'env>> {
         on_own_thread(
             env,
@@ -377,14 +377,14 @@ pub struct PcsOpenTask {
 
 impl Task for PcsOpenTask {
     type Output = (pcs::Claim, Vec<u8>);
-    type JsValue = PcsOpening;
+    type JsValue = PcsOpenedClaim;
 
     fn compute(&mut self) -> Result<Self::Output> {
         self.committed.open(&self.point).map_err(api_error)
     }
 
     fn resolve(&mut self, _: Env, (claim, opening): Self::Output) -> Result<Self::JsValue> {
-        Ok(PcsOpening {
+        Ok(PcsOpenedClaim {
             claim: claim.to_bytes().into(),
             opening: opening.into(),
         })
@@ -649,7 +649,7 @@ pub struct AggregateTask {
     children: Vec<Arc<lean_pq::Aggregate>>,
     xmss: Vec<RawSignedMessage>,
     sphincs: Vec<RawSignedMessage>,
-    pcs: Vec<Vec<RawPcsOpening>>,
+    pcs_openings: Vec<Vec<RawPcsOpenedClaim>>,
     /// The claims to prove, all covered ones if `None`.
     only: Option<Only>,
 }
@@ -688,7 +688,7 @@ impl Task for AggregateTask {
                 ))
             })
             .collect::<Result<Vec<_>>>()?;
-        let pcs = std::mem::take(&mut self.pcs)
+        let pcs_openings = std::mem::take(&mut self.pcs_openings)
             .into_iter()
             .map(|openings| {
                 openings
@@ -699,7 +699,7 @@ impl Task for AggregateTask {
             .collect::<Result<Vec<_>>>()?;
         let children = self.children.iter().map(Arc::as_ref).collect::<Vec<_>>();
         match &self.only {
-            None => lean_pq::aggregate(&children, &xmss, &sphincs, &pcs),
+            None => lean_pq::aggregate(&children, &xmss, &sphincs, &pcs_openings),
             Some(only) => {
                 let (xmss_claims, sphincs_claims) = claim_lists(&only.xmss, &only.sphincs)?;
                 let pcs_statements = statement_list(&only.pcs_statements)?;
@@ -709,7 +709,7 @@ impl Task for AggregateTask {
                     &sphincs,
                     &xmss_claims,
                     &sphincs_claims,
-                    &pcs,
+                    &pcs_openings,
                     &pcs_statements,
                 )
             }
@@ -991,7 +991,7 @@ pub fn aggregate<'env>(
     sphincs: Vec<SignedMessage>,
     only_xmss: Option<Vec<Claim>>,
     only_sphincs: Option<Vec<Claim>>,
-    pcs: Option<Vec<Vec<PcsOpening>>>,
+    pcs_openings: Option<Vec<Vec<PcsOpenedClaim>>>,
     only_pcs_statements: Option<Vec<Buffer>>,
 ) -> Result<Object<'env>> {
     let raw = |claims: Option<Vec<Claim>>| {
@@ -1017,7 +1017,7 @@ pub fn aggregate<'env>(
             children: children.iter().map(|child| child.inner.clone()).collect(),
             xmss: xmss.into_iter().map(RawSignedMessage::from).collect(),
             sphincs: sphincs.into_iter().map(RawSignedMessage::from).collect(),
-            pcs: raw_statements(pcs),
+            pcs_openings: raw_openings(pcs_openings),
             only,
         },
     )

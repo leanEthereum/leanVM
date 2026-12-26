@@ -106,7 +106,7 @@ defer received.deinit();
 
 ## leanPCS
 
-leanPCS is a polynomial commitment: commit to `2^n` 64-bit words, `16 <= n <= 32`, and open the polynomial they form at a point. It is not zero knowledge: an opening reveals linear functions of the words. With the imports and `message` above:
+leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening reveals linear functions of the words. With the imports above:
 
 ```zig
 const pcs_allocator = std.heap.page_allocator;
@@ -133,15 +133,13 @@ var pcs_received = try lpq.Aggregate.fromBytes(pcs_encoded, &.{}, &.{}, &.{state
 defer pcs_received.deinit();
 ```
 
-- Words are a `[]const u64`; bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first. `commit` copies them.
-- A claim is `90 + 24 n` bytes: the version byte 1, `n`, the commitment (64 bytes), the point (`n` elements of 24 bytes) and the value (24 bytes), its last. To build the claim a verifier expects from a commitment, a point and a value, concatenate them in that order after the two bytes. A commitment is a `PcsCommitment` (64 bytes) and a statement a `PcsStatement` (40 bytes).
-- An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian.
-- A `PcsCommitted` opens once: a later `open` is `error.NativeFailure`, while a point of another length leaves it unopened. `deinit` it once, opened or not. `open` returns a `PcsOpening`, whose two slices belong to the allocator you pass.
+- Words are a `[]const u64`, which `commit` copies. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
+- An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A claim is `90 + 24 n` bytes: the version (`1`), `n`, the commitment (64), the point (`24 n`) and the value (its last 24). A verifier builds the claim it expects by concatenating them in that order. A commitment is a `PcsCommitment` (64 bytes) and a statement a `PcsStatement` (40 bytes).
+- A `PcsCommitted` opens once: a later `open` is `error.NativeFailure`, while a point of another length leaves it to open. It holds the words and their encoding until it is opened or `deinit`ed: `deinit` it once, opened or not.
 - `pcsVerify` returns `error.InvalidOpening` for a malformed claim or an opening that does not prove it.
-- A statement is the hash of an ordered list of 1 to 16 claims (`pcsStatement`), repeats counted.
-- Each entry of the last argument of `Aggregate.create` is one statement: a list of claims with their openings. The result proves the statement of each list, not the claims, and a parent carries its children's statements. One call takes at most 16 raw openings in all, fewer beside signatures or children.
-- `create`, `createOnly` and `pcsStatement` encode these lists in memory of `std.heap.c_allocator`.
-- `commit` and `open` run on the prover's threads, as an aggregation does: call `setup` first to choose their number, and they fail in a process forked after the prover started. `pcsVerify` and `pcsStatement` have neither constraint.
+- A statement (`pcsStatement`) is the hash of an ordered list of 1 to 16 claims, repeats counted. `pcs_openings` takes one list of `PcsOpenedClaim` per statement, at most 16 openings in all, fewer beside other inputs. The result proves the statements, not the claims; `pcsStatements` returns them sorted by their bytes.
+- `commit` and `open` run on the prover's threads, under the rules of an aggregation: call `setup` first to choose their number. `pcsVerify` and `pcsStatement` do not use the prover.
+- `open` returns a `PcsOpenedClaim`, whose two slices belong to the allocator you pass. `create`, `createOnly` and `pcsStatement` encode their lists in memory of `std.heap.c_allocator`.
 
 ## VRF
 

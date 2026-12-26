@@ -13,7 +13,7 @@ use verifier::{E, WhirConfig};
 /// The prover, as compiled for one set of target features: the build's own, or a CPU tier's (`crates/tiers`).
 pub struct BaseProver;
 
-/// Words committed in a Merkle tree of SHAKE256-320, which [`BaseProver::open_shake`] opens.
+/// Words committed in a Merkle tree of SHAKE256-320 ([`BaseProver::commit_shake`]).
 pub struct ShakeOracle(ProverData<40, Shake256_320>);
 
 /// Rows [`BaseProver::combine_rows`] adds into its accumulators between two reads of them.
@@ -128,25 +128,21 @@ impl BaseProver {
     /// # Panics
     ///
     /// If there are more words.
-    pub fn evaluate(words: &[u64], point: &[E]) -> E {
+    pub fn mle_eval(words: &[u64], point: &[E]) -> E {
         let point: Vec<F192> = point.iter().copied().map(from_scalar).collect();
         to_scalar(&mle_eval_par(cast_slice(words), &point))
     }
+}
 
-    /// Opens `words`, committed in `oracle`, at both `claims`, each a point and the value there, in one WHIR opening
-    /// on `config`. The transcript starts from `seed`, its IV then its public input, and its first challenge batches
-    /// the second claim. Returns the proof.
+impl ShakeOracle {
+    /// Opens `words`, committed in this oracle, at both `claims`, each a point and the value there, in one WHIR
+    /// opening on `config`. The transcript starts from `seed`, its IV then its public input, and its first challenge
+    /// batches the second claim. Returns the proof.
     ///
     /// # Panics
     ///
     /// If a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
-    pub fn open_shake(
-        oracle: ShakeOracle,
-        words: Vec<u64>,
-        config: &WhirConfig,
-        seed: [[u64; 4]; 2],
-        claims: [(&[E], E); 2],
-    ) -> Vec<u8> {
+    pub fn open(self, words: Vec<u64>, config: &WhirConfig, seed: [[u64; 4]; 2], claims: [(&[E], E); 2]) -> Vec<u8> {
         let mut ps = ProverState::new(seed[0], seed[1]);
         let epsilon = ps.sample();
         let claims = claims.map(|(point, value)| StackClaim::Point {
@@ -155,7 +151,7 @@ impl BaseProver {
             value: from_scalar(value),
         });
         let scalars = [F192::ONE, epsilon];
-        open_points(&mut ps, config, oracle.0, cast_vec(words), &claims, &scalars).expect("a grind finds a nonce");
+        open_points(&mut ps, config, self.0, cast_vec(words), &claims, &scalars).expect("a grind finds a nonce");
         ps.into_proof()
     }
 }

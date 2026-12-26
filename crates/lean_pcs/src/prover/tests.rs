@@ -62,7 +62,7 @@ fn root_positions(config: &WhirConfig) -> Vec<usize> {
 /// positions, ascending, and the siblings no path gives, bottom level first, left to right.
 fn proof_of(replay: &Replay) -> Vec<u8> {
     let mut tokens: Vec<Vec<u8>> = Vec::new();
-    for paths in &replay.openings {
+    for paths in &replay.paths {
         let mut distinct = paths.clone();
         distinct.sort_by_key(|path| path.leaf_index);
         distinct.dedup();
@@ -108,10 +108,10 @@ fn a_replay_is_what_the_verifier_reads() {
         let words = [low.c0, low.c1, low.c2, high.c0, high.c1].map(u64::to_le_bytes);
         Digest(words.as_flattened().try_into().unwrap())
     }));
-    assert_eq!(read.openings.len(), config.folds.len());
+    assert_eq!(read.paths.len(), config.folds.len());
     let mut variables = 16;
     let mut repeated = 0;
-    for (level, paths) in read.openings.iter().enumerate() {
+    for (level, paths) in read.paths.iter().enumerate() {
         variables -= config.folds[level];
         let height = variables + config.log_inv_rates[level];
         // A leaf of level 0 is a word of `K` a lane, a later one an element of `E` a lane.

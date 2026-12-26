@@ -127,13 +127,13 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_create")]
     internal static partial int AggregateCreate(
         nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount,
-        byte* pcs, nuint pcsLength, out AggregateHandle output);
+        byte* pcsOpenings, nuint pcsOpeningsLength, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_create_only")]
     internal static partial int AggregateCreateOnly(
         nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount,
         byte* xmssClaims, nuint xmssClaimCount, byte* sphincsClaims, nuint sphincsClaimCount,
-        byte* pcs, nuint pcsLength, byte* pcsStatements, nuint pcsStatementCount, out AggregateHandle output);
+        byte* pcsOpenings, nuint pcsOpeningsLength, byte* pcsStatements, nuint pcsStatementCount, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_from_bytes")]
     internal static partial int AggregateFromBytes(

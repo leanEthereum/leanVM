@@ -91,8 +91,8 @@ type SphincsSignedMessage struct {
 	Signature SphincsSignature
 }
 
-// PcsOpening is a leanPCS claim with the opening that proves it, as input to aggregation.
-type PcsOpening struct {
+// PcsOpenedClaim is a leanPCS claim with the opening that proves it, as input to aggregation.
+type PcsOpenedClaim struct {
 	Claim   []byte
 	Opening []byte
 }
@@ -651,21 +651,22 @@ func PcsStatement(claims [][]byte) ([40]byte, error) {
 }
 
 // AggregateSignatures proves the union of the children's claims and statements, the raw
-// signatures' claims and the statement (PcsStatement) of each list in pcs. Raw signatures and
-// openings are verified first; children are neither consumed nor closed. At least one input is
-// required, and at most 32 children, within the size budget. Each list in pcs holds 1 to 16
-// claims, with at most PcsMaxRawOpenings (16) openings over all of them.
-func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, pcs [][]PcsOpening) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, nil, nil, pcs, nil, false)
+// signatures' claims and the statement (PcsStatement) of each list in pcsOpenings. Raw signatures
+// and openings are verified first; children are neither consumed nor closed. At least one input is
+// required, and at most 32 children, within the size budget. pcsOpenings holds the raw openings,
+// one list per statement: 1 to 16 claims each with its opening, at most PcsMaxRawOpenings (16) in
+// all.
+func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, pcsOpenings [][]PcsOpenedClaim) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, nil, nil, pcsOpenings, nil, false)
 }
 
 // AggregateSignaturesOnly is AggregateSignatures, but the result proves exactly the given claims
 // and leanPCS statements, in any order, a repeat counting once; each must be one the inputs cover.
-func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, pcs [][]PcsOpening, pcsStatements [][40]byte) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, pcs, pcsStatements, true)
+func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, pcsOpenings [][]PcsOpenedClaim, pcsStatements [][40]byte) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, pcsOpenings, pcsStatements, true)
 }
 
-func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, pcs [][]PcsOpening, pcsStatements [][40]byte, only bool) (*Aggregate, error) {
+func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, pcsOpenings [][]PcsOpenedClaim, pcsStatements [][40]byte, only bool) (*Aggregate, error) {
 	handles, release, err := acquireAggregates(children)
 	if err != nil {
 		return nil, err
@@ -685,7 +686,7 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 	}
 	xmssClaimRecords := claimRecords(xmssClaims)
 	sphincsClaimRecords := claimRecords(sphincsClaims)
-	pcsLists, err := openingLists(pcs)
+	pcsLists, err := openingLists(pcsOpenings)
 	if err != nil {
 		return nil, err
 	}
@@ -840,12 +841,12 @@ func statementRecords(statements [][40]byte) []byte {
 	return records
 }
 
-// openingLists packs raw leanPCS statements as the native bridge takes them: each its number of
-// claims, then each claim and its opening, each after its length.
-func openingLists(statements [][]PcsOpening) ([]byte, error) {
+// openingLists packs the raw leanPCS openings as the native bridge takes them: for each list its
+// number of claims, then each claim and its opening, each after its length.
+func openingLists(pcsOpenings [][]PcsOpenedClaim) ([]byte, error) {
 	var lists []byte
 	var err error
-	for _, statement := range statements {
+	for _, statement := range pcsOpenings {
 		if lists, err = appendLength(lists, len(statement)); err != nil {
 			return nil, err
 		}
